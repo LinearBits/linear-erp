@@ -1,5 +1,7 @@
 import {
+  lazy,
   memo,
+  Suspense,
   useEffect,
   useId,
   useMemo,
@@ -36,7 +38,6 @@ import { findCustomTemplateByName, saveCustomTemplate } from '../../templates/cu
 import { navigateTo } from '../app/appNavigation';
 import { Segmented } from '../inspector/controls';
 import { OfferDateField } from '../products/OfferDateField';
-import { ProductsPanel } from '../products/ProductsPanel';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import { regionFallback } from '../app/RegionBoundary';
 import { BadgesSection, PreviewArt } from './BadgesSection';
@@ -57,6 +58,10 @@ import {
 import { Note, type NoteTone } from './Note';
 import './designPanel.css';
 import type { JSX } from 'react';
+
+const ProductsPanel = lazy(() =>
+  import('../products/ProductsPanel').then((module) => ({ default: module.ProductsPanel })),
+);
 
 interface DesignPanelProps {
   /** Opens the CSV import, from dropped files if given; onImported receives the result line. */
@@ -757,13 +762,15 @@ export function DesignPanel({
       >
         {tab === 'products' ? (
           <PanelBoundary what="the products panel" fallback={regionFallback('products panel')}>
-            <ProductsPanel
-              onOpenImport={onOpenImport}
-              onMatchPhotos={onMatchPhotos}
-              openProductId={productToOpen?.productId ?? null}
-              openProductIsNew={productToOpen?.isNew}
-              onProductOpened={() => setProductToOpen(null)}
-            />
+            <Suspense fallback={<span role="status">Loading products…</span>}>
+              <ProductsPanel
+                onOpenImport={onOpenImport}
+                onMatchPhotos={onMatchPhotos}
+                openProductId={productToOpen?.productId ?? null}
+                openProductIsNew={productToOpen?.isNew}
+                onProductOpened={() => setProductToOpen(null)}
+              />
+            </Suspense>
           </PanelBoundary>
         ) : (
           <>

@@ -43,7 +43,7 @@ import { useModalDialog } from '../../hooks/useModalDialog';
 import { designDisplayName, MINIMAP_HIDDEN_QUERY } from '../canvas/canvasChrome';
 import { useCanvasPreferences } from '../canvas/canvasPreferences';
 import { useProjectStore } from '../../store/projectStore';
-import { downloadProductsCsv } from '../products/ProductsPanel';
+import { downloadProductsCsv } from '../products/productsExport';
 import {
   activeDesignId,
   detectShortcutPlatform,

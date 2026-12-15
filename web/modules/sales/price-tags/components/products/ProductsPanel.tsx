@@ -53,7 +53,6 @@ import {
 import { dragHasFiles, productsDragKind, productsDropAction } from '../design/designPanelModel';
 import { AdjustPricesPopover } from './AdjustPricesPopover';
 import { ExportProductsPopover } from './ExportProductsPopover';
-import { downloadProductsFile } from './productsExport';
 import { ProductEditDialog } from './ProductEditDialog';
 import { ProductEditForm } from './ProductEditForm';
 import { GeneratePopover } from './GeneratePopover';
@@ -92,23 +91,7 @@ function saveChoice(key: string, value: string): void {
   }
 }
 
-/**
- * Downloads every product, in list order, as a CSV named after the project.
- * The file starts with a byte order mark: without one, Excel reads it in the
- * Windows code page and garbles Arabic names.
- */
-export function downloadProductsCsv(): void {
-  const { products, productOrder, settings, meta } = useProjectStore.getState();
-  void downloadProductsFile(
-    {
-      products: orderedProducts({ products, productOrder }),
-      currency: settings.currency,
-      locale: settings.locale,
-      projectName: meta.name,
-    },
-    'csv',
-  );
-}
+export { downloadProductsCsv } from './productsExport';
 
 interface UndoNotice {
   text: string;
