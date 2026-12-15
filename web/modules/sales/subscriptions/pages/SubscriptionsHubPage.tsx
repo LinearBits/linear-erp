@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AlarmClock,
   CalendarClock,
@@ -109,7 +109,8 @@ export default function SubscriptionsHubPage() {
   const churn = churnRate(left.length, running);
   const plans = useMemo(() => planMix(billing, currency), [billing, currency]);
 
-  const allowed = (ids: readonly string[]) => (row: ErpRecord) => quickActions(row, ids, can);
+  const allowed = (ids: readonly string[]) => (row: ErpRecord) =>
+    data.error ? [] : quickActions(row, ids, can);
   const amountOf = (row: ErpRecord) => {
     const rowCurrency = subscriptionCurrency(row, currency);
     return perMonth
@@ -117,7 +118,19 @@ export default function SubscriptionsHubPage() {
       : formatMoney(Number(row['amount']) || 0, rowCurrency);
   };
 
+  const currentStep = ({ record, action }: PendingStep) => {
+    if (!data.data || data.error) return false;
+    const matches = (row: ErpRecord) => row.id === record.id && row['status'] === record['status'];
+    const current = billing.find(matches) ?? data.data.paused.find(matches);
+    return !!current && quickActions(current, [action.id], can).length > 0;
+  };
+  const confirmation = pending && currentStep(pending) ? pending : null;
+  useEffect(() => {
+    if (pending && !confirmation) setPending(null);
+  }, [pending, confirmation]);
+
   const run = async ({ record, action }: PendingStep, reason = '') => {
+    if (runningStep || !currentStep({ record, action })) return;
     setRunningStep(stepKey(record, action));
     try {
       await action.run(record, reason ? { reason } : {});
@@ -261,7 +274,9 @@ export default function SubscriptionsHubPage() {
                 <SubList
                   {...listProps}
                   label="Renewals coming up"
-                  rows={due.slice(0, 10)}
+                  rows={due}
+                  pageSize={10}
+                  key={horizonDays}
                   total={due.length}
                   empty={
                     <EmptyState
@@ -293,7 +308,7 @@ export default function SubscriptionsHubPage() {
                 <SubList
                   {...listProps}
                   label="Overdue subscriptions"
-                  rows={overdue.slice(0, 8)}
+                  rows={overdue}
                   total={counts?.overdue}
                   empty={
                     <EmptyState
@@ -324,7 +339,7 @@ export default function SubscriptionsHubPage() {
                 <SubList
                   {...listProps}
                   label="Paused subscriptions"
-                  rows={data.data?.paused.slice(0, 8) ?? []}
+                  rows={data.data?.paused ?? []}
                   total={counts?.paused}
                   empty={
                     <EmptyState
@@ -387,7 +402,7 @@ export default function SubscriptionsHubPage() {
         )}
       </ErpStack>
       <StepDialog
-        pending={pending}
+        pending={confirmation}
         busy={runningStep !== null}
         onRun={(step, reason) => void run(step, reason)}
         onClose={() => setPending(null)}

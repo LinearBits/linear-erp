@@ -95,6 +95,44 @@ const page = () => (
 );
 
 describe('SubscriptionsHubPage', () => {
+  it('pages and searches loaded subscriptions without changing total counts or taking an action', () => {
+    read.data = {
+      ...hub,
+      paused: Array.from({ length: 12 }, (_, i) =>
+        sub(String(i + 1), { status: 'paused', subscription_number: `SUB-${i + 1}` }),
+      ),
+      counts: { ...hub.counts, paused: 14 },
+    };
+    render(page());
+    const paused = within(screen.getByRole('region', { name: /^Paused/ }));
+    expect(paused.getByText('Showing 8 of 14 subscriptions')).toBeTruthy();
+    expect(paused.getByText('Searching 12 loaded subscriptions')).toBeTruthy();
+    fireEvent.click(paused.getByRole('button', { name: 'Next page' }));
+    expect(paused.getByText('Customer 12')).toBeTruthy();
+    const search = paused.getByRole('searchbox', { name: 'Search paused subscriptions' });
+    fireEvent.change(search, { target: { value: 'SUB-2' } });
+    expect(paused.getByText('Customer 2')).toBeTruthy();
+    expect(paused.queryByText('Customer 12')).toBeNull();
+    fireEvent.change(search, { target: { value: 'missing' } });
+    fireEvent.click(paused.getByRole('button', { name: 'Clear search' }));
+    expect(paused.getByText('Customer 1')).toBeTruthy();
+    expect(callErpFunction).not.toHaveBeenCalled();
+  });
+
+  it('removes stale cancellation details immediately if a paused subscription disappears', () => {
+    const view = render(page());
+    fireEvent.click(
+      within(screen.getByRole('list', { name: 'Paused subscriptions' })).getByRole('button', {
+        name: 'Cancel',
+      }),
+    );
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    read.data = { ...hub, paused: [] };
+    view.rerender(page());
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(callErpFunction).not.toHaveBeenCalled();
+  });
+
   it('lists renewals with their billing day and says how much of a list it shows', () => {
     render(page());
     const renewals = screen.getByRole('list', { name: 'Renewals coming up' });

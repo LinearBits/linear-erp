@@ -1,9 +1,10 @@
-import { useRef, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Btn, chromeText, cn, focusRing, Skeleton } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, focusRing, Pager, Skeleton, TextInput } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpEntityAction, ErpRecord } from '@erp/kit/entity';
-import { showingOf } from '@erp/kit/format';
+import './subscriptionList.css';
+import { formatCount, showingOf } from '@erp/kit/format';
 import { useFocusRescue } from '@erp/components/focusRescue';
 
 const recordPath = (row: ErpRecord) =>
@@ -32,7 +33,7 @@ function SubRow({
   return (
     <li
       data-row-key={String(row.id)}
-      className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded px-1.5 py-1.5 hover:bg-panel2"
+      className="erp-sub-row flex flex-wrap items-center gap-x-2 gap-y-1 px-2 py-2 hover:bg-panel2"
     >
       <Link
         to={recordPath(row)}
@@ -47,7 +48,7 @@ function SubRow({
             .join(' · ')}
         </span>
       </Link>
-      <span className="ms-auto flex shrink-0 items-center gap-2">
+      <span className="erp-sub-row-values ms-auto flex min-w-0 flex-wrap items-center gap-2">
         <span className={cn(chromeText.xs, 'whitespace-nowrap text-ink3 tabular-nums')}>
           {meta}
         </span>
@@ -88,6 +89,7 @@ function SubRow({
 export function SubList({
   label,
   rows,
+  pageSize = 8,
   total,
   loading,
   empty,
@@ -99,6 +101,7 @@ export function SubList({
 }: {
   readonly label: string;
   readonly rows: readonly ErpRecord[];
+  readonly pageSize?: number;
   /** Every subscription the list stands for, beyond the rows shown. */
   readonly total?: number | undefined;
   readonly loading: boolean;
@@ -109,18 +112,65 @@ export function SubList({
   readonly onAction: (row: ErpRecord, action: ErpEntityAction) => void;
   readonly running: string | null;
 }) {
+  const [query, setQuery] = useState('');
+  const [page, setPage] = useState(0);
+  const search = query.trim().toLowerCase();
+  const filtered = search
+    ? rows.filter((row) =>
+        ['customer_name', 'plan_name', 'subscription_number'].some((key) =>
+          String(row[key] ?? '')
+            .toLowerCase()
+            .includes(search),
+        ),
+      )
+    : rows;
+  const pageCount = Math.ceil(filtered.length / pageSize);
+  const current = Math.min(page, Math.max(0, pageCount - 1));
+  const start = current * pageSize;
+  const visible = filtered.slice(start, start + pageSize);
+  const setFilter = (value: string) => {
+    setQuery(value);
+    setPage(0);
+  };
+  const count = search ? filtered.length : Math.max(total ?? 0, rows.length);
   const wrapRef = useRef<HTMLDivElement>(null);
   useFocusRescue(wrapRef, { control: 'a' });
 
   if (loading)
     return <Skeleton className="m-1.5 h-24" ariaLabel={`Loading ${label.toLowerCase()}`} />;
   return (
-    <div ref={wrapRef} tabIndex={-1} className="outline-none">
-      {rows.length === 0 ? (
+    <div ref={wrapRef} tabIndex={-1} className="erp-sub-list outline-none">
+      {(rows.length > pageSize || query) && (
+        <div data-print="hide" className="border-b border-edge p-1.5">
+          <TextInput
+            type="search"
+            aria-label={`Search ${label.toLowerCase()}`}
+            value={query}
+            placeholder="Customer, plan or subscription…"
+            onChange={(event) => setFilter(event.target.value)}
+          />
+          {total !== undefined && total > rows.length && (
+            <p className={cn(chromeText.xs, 'mt-1 text-ink3')}>
+              Searching {formatCount(rows.length)} loaded subscriptions
+            </p>
+          )}
+        </div>
+      )}
+      {search && !visible.length ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm text-ink2"
+        >
+          No matching subscriptions
+          <Btn size="xs" variant="quiet" onClick={() => setFilter('')}>
+            Clear search
+          </Btn>
+        </div>
+      ) : rows.length === 0 ? (
         empty
       ) : (
-        <ul aria-label={label} className="flex flex-col">
-          {rows.map((row) => (
+        <ul aria-label={label} className="flex flex-col divide-y divide-edge">
+          {visible.map((row) => (
             <SubRow
               key={String(row.id)}
               row={row}
@@ -133,10 +183,23 @@ export function SubList({
           ))}
         </ul>
       )}
-      {total !== undefined && total > rows.length && rows.length > 0 && (
-        <p className={cn(chromeText.xs, 'px-1.5 pt-1 text-ink3 tabular-nums')}>
-          {showingOf(rows.length, total, 'subscription')}
-        </p>
+      {visible.length > 0 && (count > visible.length || search) && (
+        <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-edge px-2 pt-2">
+          <span role="status" className={cn(chromeText.xs, 'text-ink3 tabular-nums')}>
+            {current === 0
+              ? showingOf(visible.length, count, 'subscription')
+              : `${formatCount(start + 1)}–${formatCount(start + visible.length)} of ${formatCount(count)} subscriptions`}
+          </span>
+          {pageCount > 1 && (
+            <Pager
+              label={`${label} pages`}
+              page={current}
+              pageCount={pageCount}
+              onPageChange={setPage}
+              data-print="hide"
+            />
+          )}
+        </footer>
       )}
     </div>
   );
