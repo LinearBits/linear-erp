@@ -61,7 +61,8 @@ export default function StockMatrixPage() {
   const [pageParam, setPage] = useQueryParam('page', '');
   const query = applied.trim();
   const search = text.trim();
-  const page = Math.max(1, Number.parseInt(pageParam || '1', 10) || 1);
+  const requestedPage = Number(pageParam);
+  const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
   const [hideEmpty, setHideEmpty] = useScreenPref<boolean>('hideEmptyWarehouses', false);
   const typeSearch = (next: string) => {
     setText(next);
@@ -139,6 +140,11 @@ export default function StockMatrixPage() {
   );
   const total = mode === 'all' ? (products.data?.total ?? 0) : matched.length;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  useEffect(() => {
+    if (products.data && !products.loading && !products.error && !visible.length && page > pages) {
+      setPage(pages > 1 ? String(pages) : null);
+    }
+  }, [products.data, products.loading, products.error, visible.length, page, pages, setPage]);
 
   const warehouseRows = useMemo(() => warehouses.data?.items ?? [], [warehouses.data]);
   const totals = useMemo(
@@ -152,14 +158,15 @@ export default function StockMatrixPage() {
   // A warehouse holding none of the rows shown can be folded away; it still counts above.
   // Nothing is folded before the stock levels load, when every cell still reads as empty.
   const levelsLoaded = Boolean(levels.data);
+  const partial = levels.data?.complete === false;
   const shownWarehouses = useMemo(
     () =>
-      hideEmpty && levelsLoaded && visible.length > 0
+      hideEmpty && levelsLoaded && !partial && visible.length > 0
         ? warehouseRows.filter((w) =>
             visible.some((row) => (row.cells.get(String(w.id)) ?? 0) !== 0),
           )
         : warehouseRows,
-    [hideEmpty, levelsLoaded, visible, warehouseRows],
+    [hideEmpty, levelsLoaded, partial, visible, warehouseRows],
   );
   const loading = products.loading || warehouses.loading || (allIds.length > 0 && levels.loading);
   const error = products.error ?? warehouses.error ?? levels.error;
@@ -210,17 +217,19 @@ export default function StockMatrixPage() {
         const quantity = row.cells.get(String(w.id));
         return (
           <span className={cn('erp-num', cellClass(quantity))}>
-            {quantity === undefined ? '—' : formatQuantity(quantity)}
+            {quantity === undefined ? (partial ? 'Unknown' : '—') : formatQuantity(quantity)}
           </span>
         );
       },
     })),
     {
       key: 'total',
-      header: 'Total',
+      header: partial ? 'Recorded' : 'Total',
       align: 'right',
       render: (row) => (
-        <span className="erp-num font-semibold text-ink">{formatQuantity(row.total)}</span>
+        <span className="erp-num font-semibold text-ink">
+          {partial && !row.cells.size ? 'Unknown' : formatQuantity(row.total)}
+        </span>
       ),
     },
     {
@@ -238,15 +247,15 @@ export default function StockMatrixPage() {
       key: 'health',
       header: 'Status',
       render: (row) => (
-        <Chip tone={CHIP_TONE[HEALTH_TONE[row.health]]} icon={null}>
-          {HEALTH_LABEL[row.health]}
+        <Chip tone={CHIP_TONE[partial ? 'warn' : HEALTH_TONE[row.health]]} icon={null}>
+          {partial ? 'Partial stock' : HEALTH_LABEL[row.health]}
         </Chip>
       ),
     },
   ];
 
   const footer =
-    visible.length > 0 ? (
+    visible.length > 0 && !partial ? (
       <tr className="border-t border-edge bg-panel2">
         <th scope="row" className={cn(chromeText.xs, 'text-start font-medium text-ink3')}>
           {mode === 'all' ? `This page (${formatCount(visible.length)})` : 'Shown'}
@@ -323,11 +332,13 @@ export default function StockMatrixPage() {
                 ]}
                 onChange={(next) => setView(next, { push: true })}
               />
-              <ErpSwitch
-                label="Hide empty warehouses"
-                checked={hideEmpty}
-                onChange={setHideEmpty}
-              />
+              {!partial && (
+                <ErpSwitch
+                  label="Hide empty warehouses"
+                  checked={hideEmpty}
+                  onChange={setHideEmpty}
+                />
+              )}
               <span className={cn(chromeText.xs, 'inline-flex items-center gap-1 text-ink3')}>
                 <Warehouse aria-hidden="true" className="size-3.5" />
                 {showingOf(
@@ -350,9 +361,16 @@ export default function StockMatrixPage() {
             {`Only the first ${formatCount(warehouseRows.length)} warehouses by name have columns.`}
           </p>
         )}
-        {levels.data && !levels.data.complete && (
-          <p className={cn(chromeText.xs, 'text-warn')}>
-            These items hold more stock rows than one read returns; some cells may be short.
+        {partial && (
+          <p
+            role="status"
+            className={cn(
+              chromeText.xs,
+              'rounded-[var(--radius)] border border-edge bg-panel2 p-3 text-warn',
+            )}
+          >
+            Only part of the stock data loaded. Quantities reflect the records received. All
+            available locations are shown because missing quantities may still have stock.
           </p>
         )}
 
@@ -389,7 +407,7 @@ export default function StockMatrixPage() {
             onSelect={setActiveKey}
             productPath={canOpenProduct ? productPath : undefined}
             canSeeMovements={can('stockmovement:view')}
-            hiddenEmpty={hideEmpty && warehouseRows.length > 0}
+            hiddenEmpty={!partial && hideEmpty && warehouseRows.length > 0}
             complete={levels.data?.complete === true}
           />
         ) : (

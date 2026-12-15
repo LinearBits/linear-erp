@@ -653,7 +653,32 @@ describe('StockMatrixPage', () => {
     const locations = within(review).getByRole('list', { name: 'Stock by location' });
     expect(within(locations).getByText('0')).toBeTruthy();
     expect(within(locations).getByText('Unknown')).toBeTruthy();
+    expect(within(review).getByText('Partial stock')).toBeTruthy();
+    expect(within(review).getByText('Quantity recorded')).toBeTruthy();
+    expect(within(review).queryByText('Total on hand')).toBeNull();
+    expect(screen.queryByText('Hide empty warehouses')).toBeNull();
     expect(within(review).queryByRole('link')).toBeNull();
+  });
+
+  it('avoids empty-stock claims and page totals when the matrix received only some rows', () => {
+    reads['entity:StockLevel:matrix:'] = { data: { items: [], complete: false }, error: null };
+    show(StockMatrixPage, '/erp/inventory/matrix?view=table');
+    const table = within(
+      screen.getByRole('table', { name: 'Stock on hand by item and warehouse' }),
+    );
+    expect(screen.getByText(/Only part of the stock data loaded/)).toBeTruthy();
+    expect(table.getByRole('columnheader', { name: 'Recorded' })).toBeTruthy();
+    expect(table.getAllByText('Partial stock')).toHaveLength(2);
+    expect(table.getAllByText('Unknown')).toHaveLength(6);
+    expect(table.queryByText('This page (2)')).toBeNull();
+  });
+
+  it('recovers from an obsolete server page while preserving the stock layout', async () => {
+    reads['entity:Product:matrix:all::3'] = { data: { items: [], total: 2 }, error: null };
+    show(StockMatrixPage, '/erp/inventory/matrix?view=review&page=3');
+    await waitFor(() => expect(where()).toBe('/erp/inventory/matrix?view=review'));
+    expect(screen.getByRole('region', { name: 'Bolt' })).toBeTruthy();
+    expect(screen.queryByText('No tracked items yet')).toBeNull();
   });
 
   it('does not label items out of stock before the level read settles', () => {

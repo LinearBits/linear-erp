@@ -48,24 +48,28 @@ export function StockMatrixReview({
       }}
       summary={(row) => ({
         title: row.name,
-        subtitle: [row.sku, HEALTH_LABEL[row.health]].filter(Boolean).join(' · '),
-        tone: HEALTH_TONE[row.health],
-        meta: quantity(row.total, row.unit),
+        subtitle: [row.sku, complete ? HEALTH_LABEL[row.health] : 'Partial stock']
+          .filter(Boolean)
+          .join(' · '),
+        tone: complete ? HEALTH_TONE[row.health] : 'warn',
+        meta: !complete && !row.cells.size ? 'Unknown' : quantity(row.total, row.unit),
       })}
     >
       {(row) => (
         <div className="flex min-w-0 flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-base font-semibold text-ink">{row.name}</h2>
-            <Chip tone={CHIP_TONE[HEALTH_TONE[row.health]]} icon={null}>
-              {HEALTH_LABEL[row.health]}
+            <Chip tone={CHIP_TONE[complete ? HEALTH_TONE[row.health] : 'warn']} icon={null}>
+              {complete ? HEALTH_LABEL[row.health] : 'Partial stock'}
             </Chip>
           </div>
           <dl className="flex flex-wrap gap-x-6 gap-y-2">
             <div>
-              <dt className={cn(chromeText.xs, 'text-ink3')}>Total on hand</dt>
+              <dt className={cn(chromeText.xs, 'text-ink3')}>
+                {complete ? 'Total on hand' : 'Quantity recorded'}
+              </dt>
               <dd className="font-semibold text-ink tabular-nums">
-                {quantity(row.total, row.unit)}
+                {!complete && !row.cells.size ? 'Unknown' : quantity(row.total, row.unit)}
               </dd>
             </div>
             {row.reorderLevel > 0 && (
