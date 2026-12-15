@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Database, Download, Package, Search } from 'lucide-react';
 import {
   Btn,
@@ -8,11 +8,14 @@ import {
   EmptyState,
   Field,
   INPUT_CLS,
+  Sheet,
+  focusRing,
   TextInput,
   useToast,
 } from '@linearbits/sdk/ui';
 import { browsePlatformEntity, exportErpEntities, fetchPlatformTenants } from './api/platformApi';
-import { useErpResource } from './api/useErpResource';
+import { usePlatformRead } from './usePlatformRead';
+import { PlatformReadNotice } from './PlatformResults';
 import { downloadBlob } from '@/lib/utils/downloadBlob';
 import {
   isPlatformEntityName,
@@ -52,49 +55,90 @@ export function PlatformDataToolsTab() {
   const [exportFormat, setExportFormat] = useState<'csv' | 'json'>('csv');
   const [exportBusy, setExportBusy] = useState(false);
   const [browseBusy, setBrowseBusy] = useState(false);
-  const [rows, setRows] = useState<readonly Record<string, unknown>[]>([]);
-  const [total, setTotal] = useState<number | null>(null);
+  const tenants = usePlatformRead('platform:tenants', fetchPlatformTenants);
+  const source = entityName.trim();
+  const allowed =
+    (isOwner || isPlatformEntityName(source)) &&
+    !!source &&
+    (!tenantId || !!tenants.data?.some((tenant) => tenant.id === tenantId));
+  const scope = JSON.stringify([source, tenantId, allowed, canManage]);
+  const [result, setResult] = useState<{
+    scope: string;
+    page: number;
+    items: readonly Record<string, unknown>[];
+    total: number;
+  } | null>(null);
+  const [failure, setFailure] = useState<{ scope: string; page: number; message: string } | null>(
+    null,
+  );
+  const [selected, setSelected] = useState<number | null>(null);
+  const browseRequest = useRef<AbortController | null>(null);
+  const exportRequest = useRef<AbortController | null>(null);
+  const active = result?.scope === scope && allowed ? result : null;
+  const rows = active?.items ?? [];
+  const total = active?.total ?? null;
+  const inspected = selected === null ? undefined : rows[selected];
+  const error = failure?.scope === scope ? failure.message : null;
+  useEffect(() => {
+    setResult(null);
+    setSelected(null);
+    setFailure(null);
+    setBrowseBusy(false);
+    setExportBusy(false);
+    return () => {
+      browseRequest.current?.abort();
+      exportRequest.current?.abort();
+    };
+  }, [scope]);
 
-  const tenants = useErpResource('platform:tenants', fetchPlatformTenants, { unscoped: true });
-
-  const handleBrowse = async () => {
-    if (!entityName.trim()) return;
+  const handleBrowse = async (page = 1) => {
+    if (!allowed || browseBusy) return;
+    const request = new AbortController();
+    browseRequest.current = request;
+    setResult(null);
+    setFailure(null);
+    setSelected(null);
     setBrowseBusy(true);
     try {
       const res = await browsePlatformEntity(
-        entityName.trim(),
-        1,
+        source,
+        page,
         25,
-        undefined,
+        request.signal,
         tenantId || undefined,
       );
-      setRows(res.items);
-      setTotal(res.total);
+      if (!request.signal.aborted) setResult({ scope, page, items: res.items, total: res.total });
     } catch (err) {
-      toast.push(err instanceof Error ? err.message : 'Entity query failed.', 'error');
+      if (!request.signal.aborted)
+        setFailure({
+          scope,
+          page,
+          message: err instanceof Error ? err.message : 'Entity query failed.',
+        });
     } finally {
-      setBrowseBusy(false);
+      if (!request.signal.aborted) setBrowseBusy(false);
     }
   };
 
   const handleExport = async () => {
-    if (!entityName.trim()) return;
+    if (!allowed || !canManage || exportBusy) return;
+    const request = new AbortController();
+    exportRequest.current = request;
     setExportBusy(true);
     try {
       const res = await exportErpEntities(
-        {
-          entity_name: entityName.trim(),
-          format: exportFormat,
-        },
-        undefined,
+        { entity_name: source, format: exportFormat },
+        request.signal,
         { tenantId: tenantId || undefined, platform: true },
       );
+      if (request.signal.aborted) return;
       downloadBlob(res.filename, new Blob([res.content], { type: res.mimeType }));
       toast.push(`Exported ${res.filename}.`, 'success');
     } catch (err) {
-      toast.push(err instanceof Error ? err.message : 'Export failed.', 'error');
+      if (!request.signal.aborted)
+        toast.push(err instanceof Error ? err.message : 'Export failed.', 'error');
     } finally {
-      setExportBusy(false);
+      if (!request.signal.aborted) setExportBusy(false);
     }
   };
 
@@ -108,6 +152,7 @@ export function PlatformDataToolsTab() {
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Entity name" dense>
                 <TextInput
+                  aria-label="Entity name"
                   list="platform-entities-datalist"
                   value={entityName}
                   onChange={(e) => setEntityName(e.target.value)}
@@ -123,6 +168,7 @@ export function PlatformDataToolsTab() {
                 <select
                   className={INPUT_CLS}
                   value={exportFormat}
+                  disabled={exportBusy}
                   onChange={(e) => setExportFormat(e.target.value as 'csv' | 'json')}
                 >
                   <option value="csv">CSV spreadsheet</option>
@@ -130,13 +176,20 @@ export function PlatformDataToolsTab() {
                 </select>
               </Field>
             </div>
+            {tenants.error && <PlatformReadNotice read={tenants} label="tenant filters" />}
             <Field label="Target tenant (required for tenant-scoped entities & exports)" dense>
               <select
                 className={INPUT_CLS}
+                aria-label="Target tenant"
                 value={tenantId}
                 onChange={(e) => setTenantId(e.target.value)}
               >
                 <option value="">Platform / cross-tenant (global entities)</option>
+                {tenantId && !tenants.data?.some((t) => t.id === tenantId) && (
+                  <option value={tenantId} disabled>
+                    Tenant unavailable
+                  </option>
+                )}
                 {(tenants.data ?? []).map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.name} ({t.slug || t.code || t.id.slice(0, 8)})
@@ -149,8 +202,8 @@ export function PlatformDataToolsTab() {
                 size="sm"
                 variant="primary"
                 {...(isPlatformEntityName(entityName)
-                  ? { disabled: browseBusy || !entityName.trim(), title: undefined }
-                  : ownerControl(isOwner, browseBusy || !entityName.trim()))}
+                  ? { disabled: browseBusy || !allowed, title: undefined }
+                  : ownerControl(isOwner, browseBusy || !allowed))}
                 icon={<Search className="size-3.5" />}
                 onClick={() => void handleBrowse()}
               >
@@ -162,8 +215,8 @@ export function PlatformDataToolsTab() {
                 {...(!canManage
                   ? manageControl(canManage)
                   : isPlatformEntityName(entityName)
-                    ? manageControl(canManage, exportBusy || !entityName.trim())
-                    : ownerControl(isOwner, exportBusy || !entityName.trim()))}
+                    ? manageControl(canManage, exportBusy || !allowed)
+                    : ownerControl(isOwner, exportBusy || !allowed))}
                 icon={<Download className="size-3.5" />}
                 onClick={() => void handleExport()}
               >
@@ -213,11 +266,24 @@ export function PlatformDataToolsTab() {
             : 'Entity inspector output'
         }
       >
-        {rows.length === 0 ? (
+        <PlatformReadNotice
+          read={{
+            loading: browseBusy,
+            error,
+            data: active || undefined,
+            reload: () => void handleBrowse(failure?.page),
+          }}
+          label="entity records"
+        />
+        {browseBusy || error ? null : rows.length === 0 ? (
           <EmptyState
             icon={<Database />}
-            title="No records loaded yet"
-            hint="Choose any registered entity above and click Inspect records to run an unscoped platform query."
+            title={active ? 'No records found' : 'No records loaded yet'}
+            hint={
+              active
+                ? 'Try another entity or tenant.'
+                : 'Choose an entity and tenant, then select Inspect records.'
+            }
           />
         ) : (
           <div
@@ -226,7 +292,10 @@ export function PlatformDataToolsTab() {
             role="region"
             aria-label="Platform entity inspector table"
           >
-            <table className="w-full text-left font-mono text-xs">
+            <table
+              aria-label="Entity records"
+              className="erp-directory erp-directory--inspector w-full text-left font-mono text-xs"
+            >
               <thead className="border-b border-edge bg-panel2 text-ink3 uppercase">
                 <tr>
                   {columns.map((col) => (
@@ -238,7 +307,11 @@ export function PlatformDataToolsTab() {
               </thead>
               <tbody className="divide-y divide-edge">
                 {rows.map((row, idx) => (
-                  <tr key={String(row['id'] ?? idx)} className="hover:bg-panel2/50">
+                  <tr
+                    key={String(row['id'] ?? idx)}
+                    className="cursor-pointer hover:bg-panel2/50"
+                    onClick={() => setSelected(idx)}
+                  >
                     {columns.map((col) => {
                       const val = row[col];
                       const display =
@@ -249,7 +322,18 @@ export function PlatformDataToolsTab() {
                             : String(val).slice(0, 60);
                       return (
                         <td key={col} className="max-w-xs truncate px-3 py-1.5 text-ink2">
-                          {display}
+                          {col === columns[0] ? (
+                            <button
+                              type="button"
+                              aria-haspopup="dialog"
+                              aria-label={`Inspect record ${idx + 1}`}
+                              className={cn(focusRing, 'erp-directory-trigger')}
+                            >
+                              {display}
+                            </button>
+                          ) : (
+                            display
+                          )}
                         </td>
                       );
                     })}
@@ -259,7 +343,50 @@ export function PlatformDataToolsTab() {
             </table>
           </div>
         )}
+        {active && (active.page > 1 || active.total > 25) && (
+          <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-edge px-3 py-2">
+            <span role="status" className="text-xs text-ink2">
+              Page {active.page} of {Math.max(1, Math.ceil(active.total / 25))}
+            </span>
+            <div className="flex items-center gap-2">
+              <Btn
+                size="sm"
+                variant="quiet"
+                disabled={active.page === 1}
+                onClick={() => void handleBrowse(active.page - 1)}
+              >
+                Previous
+              </Btn>
+              <Btn
+                size="sm"
+                variant="quiet"
+                disabled={active.page * 25 >= active.total}
+                onClick={() => void handleBrowse(active.page + 1)}
+              >
+                Next
+              </Btn>
+            </div>
+          </footer>
+        )}
       </ErpPanel>
+      <Sheet title={`${source} record`} open={!!inspected} onClose={() => setSelected(null)}>
+        {inspected && (
+          <div className="erp-platform-details">
+            <dl className="erp-platform-fields">
+              {columns.map((column) => (
+                <div key={column}>
+                  <dt>{column}</dt>
+                  <dd className="whitespace-pre-wrap">
+                    {typeof inspected[column] === 'object'
+                      ? JSON.stringify(inspected[column], null, 2)
+                      : String(inspected[column] ?? '—')}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        )}
+      </Sheet>
     </div>
   );
 }

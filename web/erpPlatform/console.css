@@ -27,7 +27,7 @@
 }
 
 .erp-platform-tabs > button[aria-pressed='true'] {
-  border-block-end-color: var(--eh, var(--accent));
+  border-block-end-color: var(--accent);
   box-shadow: none;
 }
 
@@ -242,6 +242,12 @@
 
 @container erp-console (max-width: 36rem) {
   .erp-directory--entities :is(th, td):is(:first-child, :last-child) {
+    display: none;
+  }
+}
+
+@container erp-console (max-width: 40rem) {
+  .erp-directory--inspector :is(th, td):nth-child(n + 4) {
     display: none;
   }
 }
