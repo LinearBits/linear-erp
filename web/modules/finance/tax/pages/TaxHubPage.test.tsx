@@ -135,6 +135,33 @@ describe('TaxHubPage', () => {
     );
   });
 
+  it('quotes another zone from its row and reopens the calculator with the same inputs', () => {
+    renderPage();
+    fireEvent.change(screen.getByLabelText('Net amount'), { target: { value: '280' } });
+    fireEvent.change(screen.getByLabelText('Tax category'), { target: { value: 'Service' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Hide Tax on an amount' }));
+    const quote = screen.getByRole('button', { name: 'Quote tax in Dubai' });
+    fireEvent.click(quote);
+    expect(quote.getAttribute('aria-pressed')).toBe('true');
+    expect(document.activeElement).toBe(screen.getByLabelText('Net amount'));
+    expect(screen.getByLabelText<HTMLInputElement>('Net amount').value).toBe('280');
+    expect(screen.getByLabelText<HTMLInputElement>('Tax category').value).toBe('Service');
+    expect(screen.getByLabelText<HTMLSelectElement>('Zone').value).toBe('ae');
+    expect(screen.getByText('Tax at 5%')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Quote tax in Egypt' }));
+    expect(screen.getByText('Tax at 14%')).toBeTruthy();
+    expect(quote.getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('limits shortcuts to authorized routes and still allows quoting a visible rate', () => {
+    mocks.can = (permission) => permission === 'taxrule:view';
+    renderPage();
+    expect(screen.queryByRole('link', { name: 'Egypt' })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Generate a tax return/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Tax compliance/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Quote tax in Egypt' })).toBeTruthy();
+  });
+
   it('lists what needs fixing when no zone is the default', () => {
     mocks.zones = [{ id: 'eg', name: 'Egypt' }];
     renderPage();

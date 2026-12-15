@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { MapPin } from 'lucide-react';
+import { Calculator, MapPin } from 'lucide-react';
 import { Chip, chromeText, cn, EmptyState, focusRing, Skeleton } from '@linearbits/sdk/ui';
+import './taxZones.css';
 import { showingOf } from '@erp/kit/format';
 import { useQueryText } from '@erp/hooks/useQueryParam';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
@@ -10,6 +11,12 @@ import { NewButton } from '@erp/components/NewButton';
 import { ErpSection, ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
 import { formatPercent, rateNote, taxRecordPath } from '../lib/format';
 import { filterZones, type TaxRuleRow, type ZoneCoverage } from '../lib/taxCoverage';
+
+interface CalculatorLink {
+  readonly onQuote?: ((id: string) => void) | undefined;
+  readonly quotedZoneId?: string | undefined;
+  readonly canOpenZone?: boolean | undefined;
+}
 
 const CELL = 'px-[var(--erp-cell-x,0.625rem)] py-[var(--erp-cell-y,0.4rem)]';
 
@@ -23,7 +30,8 @@ export function RatesByZone({
   zones,
   loading,
   createTo,
-}: {
+  ...calculator
+}: CalculatorLink & {
   readonly zones: readonly ZoneCoverage[];
   readonly loading: boolean;
   /** Where a new zone is added, when the viewer may add one. */
@@ -119,7 +127,12 @@ export function RatesByZone({
               bare
             />
           ) : (
-            <ZoneTable zones={shown} showInactive={showInactive} showCategories={showCategories} />
+            <ZoneTable
+              {...calculator}
+              zones={shown}
+              showInactive={showInactive}
+              showCategories={showCategories}
+            />
           )}
         </>
       )}
@@ -140,14 +153,17 @@ function ZoneTable({
   zones,
   showInactive,
   showCategories,
-}: {
+  onQuote,
+  quotedZoneId,
+  canOpenZone = true,
+}: CalculatorLink & {
   readonly zones: readonly ZoneCoverage[];
   readonly showInactive: boolean;
   readonly showCategories: boolean;
 }) {
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[38rem]">
+    <div className="erp-tax-zones overflow-x-auto">
+      <table className="w-full">
         <caption className="sr-only">
           Each zone’s rates in the order they apply, and what a sale there pays.
         </caption>
@@ -170,15 +186,20 @@ function ZoneTable({
             return (
               <tr
                 key={zone.id}
+                data-quoted={zone.id === quotedZoneId || undefined}
                 className={cn(chromeText.sm, 'border-b border-edge align-top last:border-0')}
               >
                 <th scope="row" className={cn(CELL, 'text-start font-normal')}>
-                  <Link
-                    to={taxRecordPath('zones', zone.id)}
-                    className={cn(focusRing, 'rounded font-medium text-ink hover:underline')}
-                  >
-                    {zone.name}
-                  </Link>
+                  {canOpenZone ? (
+                    <Link
+                      to={taxRecordPath('zones', zone.id)}
+                      className={cn(focusRing, 'rounded font-medium text-ink hover:underline')}
+                    >
+                      {zone.name}
+                    </Link>
+                  ) : (
+                    <span className="font-medium text-ink">{zone.name}</span>
+                  )}
                   {zone.isDefault && (
                     <Chip tone="accent" className="ms-1.5">
                       Default
@@ -203,6 +224,23 @@ function ZoneTable({
                 </td>
                 <td className={cn(CELL, 'erp-num')}>
                   <span className="font-semibold text-ink">{formatPercent(generalRate)}</span>
+                  {onQuote && (
+                    <button
+                      type="button"
+                      data-print="hide"
+                      aria-label={`Quote tax in ${zone.name}`}
+                      aria-pressed={zone.id === quotedZoneId}
+                      className={cn(
+                        focusRing,
+                        chromeText.xs,
+                        'ms-1 inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-[var(--radius)] border border-edge bg-panel px-2 font-medium text-ink2 hover:text-ink print:hidden',
+                      )}
+                      onClick={() => onQuote(zone.id)}
+                    >
+                      <Calculator aria-hidden="true" className="size-3.5" />
+                      Quote
+                    </button>
+                  )}
                   {showCategories &&
                     categories.map((c) => (
                       <span key={c.category} className={cn(chromeText.xs, 'block text-ink3')}>
@@ -227,7 +265,7 @@ function RateChip({ rate }: { readonly rate: TaxRuleRow }) {
       className={cn(
         focusRing,
         chromeText.xs,
-        'inline-flex items-center gap-1 rounded-full border px-2 py-0.5',
+        'inline-flex max-w-full flex-wrap items-center gap-1 rounded-full border px-2 py-0.5 [overflow-wrap:anywhere]',
         rate.active
           ? 'border-[var(--eh-line)] bg-[var(--eh-soft)] text-[var(--eh-ink)]'
           : 'border-edge text-ink3 line-through',

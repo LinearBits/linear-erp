@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CalendarCheck,
@@ -20,7 +20,9 @@ import { KpiStripSkeleton, LoadFailed as RefreshFailed } from '@erp/components/C
 import { ErpPage } from '@erp/components/ErpPage';
 import { HubLink, KpiRow, LoadFailed } from '@erp/components/HubParts';
 import { NewButton } from '@erp/components/NewButton';
-import { ErpGrid, ErpSection, ErpStack, SplitView } from '@erp/components/PageKit';
+import { useScreenPref } from '@erp/hooks/useScreenPref';
+import { OverviewLinks } from '@erp/components/OverviewLinks';
+import { ErpSection, ErpStack, SplitView } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { StatTile } from '@erp/components/charts/StatParts';
 import { RatesByZone } from '../components/RatesByZone';
@@ -40,6 +42,17 @@ export default function TaxHubPage() {
   const currency = useErpCurrency();
   const money = (value: number) => formatMoney(value, currency);
   const calculatorInputs = useTaxCalculatorInputs();
+  const [calculatorOpen, setCalculatorOpen] = useScreenPref<boolean>('calculator', true);
+  const [quoteRequest, setQuoteRequest] = useState(0);
+  const amountRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (quoteRequest) amountRef.current?.focus();
+  }, [quoteRequest]);
+  const selectZone = (id: string) => {
+    calculatorInputs.setZoneId(id);
+    setCalculatorOpen(true);
+    setQuoteRequest((n) => n + 1);
+  };
 
   const zonesRes = useErpResource<EntityPage>('entity:TaxZone:tax-hub', (signal) =>
     listEntities('TaxZone', {
@@ -139,10 +152,12 @@ export default function TaxHubPage() {
               hint={
                 zonesWithoutRates > 0
                   ? `${formatCount(zonesWithoutRates)} without a rate`
-                  : 'Each has a rate'
+                  : zones.length
+                    ? 'Each has a rate'
+                    : 'No zones configured'
               }
               tone={zonesWithoutRates > 0 ? 'warn' : 'neutral'}
-              to={erpModulePath('tax', 'zones')}
+              to={can('taxzones:view') ? erpModulePath('tax', 'zones') : undefined}
             />
             <StatTile
               icon={Percent}
@@ -181,10 +196,13 @@ export default function TaxHubPage() {
           <SplitView
             inspectorTitle="Tax on an amount"
             prefKey="calculator"
+            open={calculatorOpen}
+            onOpenChange={setCalculatorOpen}
             width="22rem"
             inspector={
               <TaxCalculator
                 inputs={calculatorInputs}
+                amountRef={amountRef}
                 zones={coverage.zones}
                 rules={rules}
                 categories={categories}
@@ -222,11 +240,24 @@ export default function TaxHubPage() {
                 </ErpSection>
               )}
 
-              <RatesByZone zones={coverage.zones} loading={loading} createTo={newZoneTo} />
+              <RatesByZone
+                zones={coverage.zones}
+                loading={loading}
+                createTo={newZoneTo}
+                onQuote={selectZone}
+                canOpenZone={can('taxzones:view')}
+                quotedZoneId={
+                  calculatorOpen
+                    ? zones.some((zone) => zone.id === calculatorInputs.zoneId)
+                      ? calculatorInputs.zoneId
+                      : (defaultZone?.zone.id ?? zones[0]?.id)
+                    : undefined
+                }
+              />
 
               <ErpSection id="go-to" title="Go to" icon={Compass} padded>
-                <ErpGrid as="ul" min="15rem" fit label="Tax screens">
-                  <li>
+                <OverviewLinks label="Tax screens" compact>
+                  {can('taxrule:view') && (
                     <HubLink
                       to={erpModulePath('tax', 'rates')}
                       icon={Percent}
@@ -234,8 +265,8 @@ export default function TaxHubPage() {
                       hint="Add, change, and retire rates"
                       meta={loading ? undefined : formatCount(rules.length)}
                     />
-                  </li>
-                  <li>
+                  )}
+                  {can('taxzones:view') && (
                     <HubLink
                       to={erpModulePath('tax', 'zones')}
                       icon={MapPin}
@@ -243,24 +274,24 @@ export default function TaxHubPage() {
                       hint="Where each set of rates applies"
                       meta={loading ? undefined : formatCount(zones.length)}
                     />
-                  </li>
-                  <li>
+                  )}
+                  {can('taxreport:view') && (
                     <HubLink
                       to={erpModulePath('finance', 'tax-compliance')}
                       icon={CalendarCheck}
                       title="Tax compliance"
                       hint="Returns due, filed, and accepted"
                     />
-                  </li>
-                  <li>
+                  )}
+                  {can('taxreport:create') && (
                     <HubLink
                       to={erpModulePath('finance', 'generate-tax-return')}
                       icon={FileSpreadsheet}
                       title="Generate a tax return"
                       hint="Preview a period, then save it as a draft"
                     />
-                  </li>
-                </ErpGrid>
+                  )}
+                </OverviewLinks>
               </ErpSection>
             </ErpStack>
           </SplitView>

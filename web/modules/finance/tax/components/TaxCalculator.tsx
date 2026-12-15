@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useState, type Ref } from 'react';
 import { Calculator } from 'lucide-react';
 import { chromeText, cn, Field, INPUT_CLS, Skeleton, TextInput } from '@linearbits/sdk/ui';
 import { ErpStack } from '@erp/components/PageKit';
@@ -19,6 +19,7 @@ function netAmount(text: string): number | null {
  */
 export function TaxCalculator({
   inputs,
+  amountRef,
   zones,
   rules,
   categories,
@@ -28,6 +29,7 @@ export function TaxCalculator({
   money,
 }: {
   readonly inputs: TaxCalculatorInputs;
+  readonly amountRef?: Ref<HTMLInputElement> | undefined;
   readonly zones: readonly ZoneCoverage[];
   readonly rules: readonly TaxRuleRow[];
   readonly categories: readonly string[];
@@ -86,6 +88,7 @@ export function TaxCalculator({
           error={amountFlagged && net === null ? 'Enter an amount of zero or more.' : undefined}
         >
           <TextInput
+            ref={amountRef}
             inputMode="decimal"
             autoComplete="off"
             value={amount}
@@ -115,13 +118,16 @@ export function TaxCalculator({
         <dl
           className={cn(
             chromeText.sm,
-            'm-0 flex flex-col gap-1 rounded-[var(--radius)] bg-[var(--eh-soft,var(--panel2))] px-2.5 py-2',
+            'm-0 flex flex-col divide-y divide-edge rounded-[var(--radius)] border border-edge bg-panel2 px-3',
           )}
           aria-live="polite"
         >
           {quote.lines.map((line) => (
-            <div key={line.rule.id} className="flex items-baseline justify-between gap-2">
-              <dt className="min-w-0 truncate text-ink2">
+            <div
+              key={line.rule.id}
+              className="flex flex-wrap items-baseline justify-between gap-2 py-2"
+            >
+              <dt className="min-w-0 text-ink2 [overflow-wrap:anywhere]">
                 {line.rule.name}
                 {line.rule.compound && line.rate !== line.rule.rate
                   ? ` (${formatPercent(line.rate)} with compounding)`
@@ -130,11 +136,11 @@ export function TaxCalculator({
               <dd className="erp-num m-0 text-ink">{money(line.tax)}</dd>
             </div>
           ))}
-          <div className="flex items-baseline justify-between gap-2 border-t border-edge pt-1 font-semibold">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 py-2 font-semibold">
             <dt className="text-ink">Tax at {formatPercent(quote.rate)}</dt>
             <dd className="erp-num m-0 text-ink">{money(quote.tax)}</dd>
           </div>
-          <div className="flex items-baseline justify-between gap-2">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 py-2">
             <dt className="text-ink3">Total with tax</dt>
             <dd className="erp-num m-0 text-ink2">{money(quote.gross)}</dd>
           </div>
