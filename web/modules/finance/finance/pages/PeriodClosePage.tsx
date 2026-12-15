@@ -2,11 +2,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarCheck2, CheckCircle2, Lock, LockOpen, RotateCcw } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, Field, TextInput, useToast } from '@linearbits/sdk/ui';
 import { localIsoDay } from '@erp/kit/days';
+import { collectPages } from '@erp/kit/collectPages';
 import type { ErpFieldOption } from '@erp/kit/entity';
 import { countOf, formatCount } from '@erp/kit/format';
 import { plural } from '@/lib/utils/plural';
-import { callErpFunction, listEntities, type EntityPage } from '@erp-platform/api/client';
-import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { callErpFunction, listEntities } from '@erp-platform/api/client';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { StatusChip } from '@erp/components/CommerceBlocks';
@@ -63,20 +65,29 @@ export default function PeriodClosePage() {
   const [error, setError] = useState<string | null>(null);
   const [hideDone, setHideDone] = useScreenPref<boolean>('hideDoneChecks', false);
 
-  const periodsRes = useErpResource<EntityPage>('entity:FiscalPeriod:finance-close', (signal) =>
-    listEntities('FiscalPeriod', {
-      sort: '-start_date',
-      size: 36,
-      fields: ['name', 'fiscal_year', 'start_date', 'end_date', 'status', 'closed_at'],
-      signal,
-    }),
+  const periodsRes = useReviewResource('entity:FiscalPeriod:finance-close', (signal) =>
+    collectPages((page, size) =>
+      listEntities('FiscalPeriod', {
+        sort: '-start_date',
+        page,
+        size,
+        fields: ['id', 'name', 'fiscal_year', 'start_date', 'end_date', 'status', 'closed_at'],
+        signal,
+      }),
+    ),
   );
   const periods = useMemo(() => readPeriods(periodsRes.data?.items), [periodsRes.data]);
   const picked = params.get('period') ?? '';
-  const period = periods.find((p) => p.id === picked) ?? defaultClosePeriod(periods, today);
+  const period = picked
+    ? (periods.find((p) => p.id === picked) ?? null)
+    : defaultClosePeriod(periods, today);
   const actions = period ? periodActions(period.status) : [];
   const activeConfirm =
-    canAdmin && confirm && period?.id === confirm.periodId && actions.includes(confirm.step)
+    canAdmin &&
+    !periodsRes.error &&
+    confirm &&
+    period?.id === confirm.periodId &&
+    actions.includes(confirm.step)
       ? confirm.step
       : null;
   useEffect(() => {
@@ -107,7 +118,7 @@ export default function PeriodClosePage() {
     fn: 'closeFiscalPeriod' | 'reopenFiscalPeriod' | 'lockFiscalPeriod',
     done: string,
   ) => {
-    if (!period || !canAdmin || busy) return;
+    if (!period || !canAdmin || busy || periodsRes.error) return;
     if (
       fn === 'reopenFiscalPeriod'
         ? !actions.includes('reopen') || !reason.trim()
@@ -202,14 +213,28 @@ export default function PeriodClosePage() {
           title="No fiscal periods yet"
           hint="Add the months of the fiscal year, then close each one as it ends."
           action={
-            <ButtonLink variant="primary" to={financePath('fiscal-periods', { new: '1' })}>
-              Add a fiscal period
-            </ButtonLink>
+            can('fiscalperiod:create') && (
+              <ButtonLink variant="primary" to={financePath('fiscal-periods', { new: '1' })}>
+                Add a fiscal period
+              </ButtonLink>
+            )
           }
         />
       ) : (
         <ErpColumns template="16rem minmax(0, 1fr)">
           <ErpSection title="Periods" count={periodsRes.data ? periods.length : undefined} landmark>
+            {periodsRes.data?.truncated && (
+              <Notice tone="warn" size="xs">
+                Showing the latest {formatCount(periods.length)} of{' '}
+                {formatCount(periodsRes.data.total)} periods. Open All periods to find older
+                records.
+              </Notice>
+            )}
+            {periodsRes.error && (
+              <Notice tone="warn" size="xs">
+                Period statuses could not be refreshed. Refresh before changing a period.
+              </Notice>
+            )}
             {periodsRes.data ? (
               <PeriodList
                 periods={periods}
@@ -226,6 +251,22 @@ export default function PeriodClosePage() {
             )}
           </ErpSection>
 
+          {picked && periodsRes.data && !period && (
+            <ErpEmpty
+              icon={<CalendarCheck2 />}
+              title="The requested period is unavailable"
+              hint="Choose a period from the list to review its dates and checklist."
+              action={
+                <Btn
+                  size="sm"
+                  variant="quiet"
+                  onClick={() => setParam({ period: '' }, { push: true })}
+                >
+                  Show default period
+                </Btn>
+              }
+            />
+          )}
           {period && (
             <ErpStack className="min-w-0">
               <ErpSection
@@ -247,7 +288,7 @@ export default function PeriodClosePage() {
                   </p>
                   <CloseProgress summary={summary} />
                   {error && <Notice>{error}</Notice>}
-                  {canAdmin && actions.length > 0 && (
+                  {canAdmin && !periodsRes.error && actions.length > 0 && (
                     <ErpToolbar
                       label="Period actions"
                       align="end"

@@ -52,6 +52,11 @@ export function PeriodList({
           value={activeId ?? ''}
           onChange={(event) => onPick(event.target.value)}
         >
+          {!activeId && (
+            <option value="" disabled>
+              Choose a period
+            </option>
+          )}
           {periods.map((period) => (
             <option key={period.id} value={period.id}>
               {period.name} ·{' '}

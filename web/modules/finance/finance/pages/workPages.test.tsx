@@ -27,16 +27,30 @@ const mocks = vi.hoisted(() => {
     };
   };
   const call: { next: (...args: unknown[]) => Promise<unknown> } = { next: async () => ({}) };
-  return { answers, failing, denied, resource, call };
+  const reads = new Map<string, (signal: AbortSignal) => Promise<unknown>>();
+  const list = vi.fn(
+    async (
+      _entity: string,
+      _params: { page: number; size: number; signal: AbortSignal },
+    ): Promise<{ items: readonly Record<string, unknown>[]; total: number; hasMore: boolean }> => ({
+      items: [],
+      total: 0,
+      hasMore: false,
+    }),
+  );
+  return { answers, failing, denied, resource, call, reads, list };
 });
 
 vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: () => undefined,
-  useErpResource: (key: string | null) => mocks.resource(key),
+  useErpResource: (key: string | null, read: (signal: AbortSignal) => Promise<unknown>) => {
+    if (key) mocks.reads.set(key, read);
+    return mocks.resource(key);
+  },
 }));
 vi.mock('@erp-platform/api/client', () => ({
   callErpFunction: (...args: unknown[]) => mocks.call.next(...args),
-  listEntities: async () => ({ items: [], total: 0, hasMore: false }),
+  listEntities: mocks.list,
   getEntity: async () => ({}),
   createEntity: async () => ({}),
   updateEntity: async () => ({}),
@@ -203,6 +217,8 @@ afterEach(() => {
   for (const key of Object.keys(mocks.answers)) delete mocks.answers[key];
   mocks.failing.clear();
   mocks.denied.clear();
+  mocks.reads.clear();
+  mocks.list.mockReset();
   mocks.call.next = async () => ({});
   updateErpPrefs(() => DEFAULT_ERP_PREFS);
 });
@@ -295,6 +311,45 @@ describe('Finance overview', () => {
 });
 
 describe('Period close', () => {
+  it('reads fiscal periods past the first page, honoring a smaller server limit', async () => {
+    renderAt(<PeriodClosePage />);
+    const records = Array.from({ length: 40 }, (_, index) => ({ id: `p${index}` }));
+    mocks.list
+      .mockResolvedValueOnce({ items: records.slice(0, 36), total: 40, hasMore: true })
+      .mockResolvedValueOnce({ items: records.slice(36), total: 40, hasMore: false });
+    const signal = new AbortController().signal;
+    const result = await mocks.reads.get('entity:FiscalPeriod:finance-close')?.(signal);
+    expect(result).toEqual({ items: records, total: 40, truncated: false });
+    expect(mocks.list).toHaveBeenLastCalledWith(
+      'FiscalPeriod',
+      expect.objectContaining({ page: 2, size: 36, signal }),
+    );
+  });
+
+  it('never substitutes another period for an unavailable deep link', () => {
+    renderAt(<PeriodClosePage />, '/?period=removed');
+    expect(screen.getByText('The requested period is unavailable')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Close period' })).toBeNull();
+    expect(screen.getByLabelText('Choose fiscal period')).toHaveProperty('value', '');
+    fireEvent.click(screen.getByRole('button', { name: 'Show default period' }));
+    expect(screen.getByRole('button', { name: 'Close period' })).toBeTruthy();
+    expect(location()).not.toContain('period=');
+  });
+
+  it('keeps period creation out of a read-only empty directory', () => {
+    seed();
+    mocks.denied.add('fiscalperiod:create');
+    mocks.answers['entity:FiscalPeriod:finance-close'] = page([]);
+    render(
+      <MemoryRouter>
+        <PeriodClosePage />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText('No fiscal periods yet')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Add a fiscal period' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'All periods' })).toBeTruthy();
+  });
+
   it('filters long period lists and switches periods from the compact picker', () => {
     seed();
     mocks.answers['entity:FiscalPeriod:finance-close'] = page(
