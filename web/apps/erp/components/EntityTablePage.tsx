@@ -14,7 +14,8 @@ import {
 import { actionWhenFields } from '@erp/kit/actionRules';
 import { boardField, cardFields } from '@erp/kit/entityViews';
 import { getEntity, getEntityLifecycle, listEntities } from '@erp-platform/api/client';
-import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from './useReviewResource';
 import { useActionAvailable } from '@erp/hooks/useErpActionContext';
 import { useErpPrefs } from '@erp/hooks/useErpPrefs';
 import { applyColumnLayout } from './ColumnMenu';
@@ -37,12 +38,7 @@ import { useEntityTableBulkAndExport } from './useEntityTableBulkAndExport';
 import { ALL, BOARD_SIZE, resolveRecordTitle, useEntityTableParams } from './useEntityTableParams';
 import { useEntityTableSheetActions } from './useEntityTableSheetActions';
 
-/**
- * One generic ERP entity screen: status tabs, search, sort, paging, a detail
- * sheet with the record's lifecycle actions, and create / edit / delete where
- * the surface and the viewer's permissions allow. `/` searches, `n` starts a
- * new record.
- */
+/** Shared list, review, board, record sheets and permission-checked actions. */
 export function EntityTablePage({
   surface,
   moduleTitle,
@@ -108,7 +104,7 @@ export function EntityTablePage({
     [prefs.hiddenColumns, surfaceKey],
   );
   const baseColumns = useMemo(() => tableFields(surface), [surface]);
-  const { orderedColumns: allColumns, shownFields, pinnedCount } = useMemo(
+  const { orderedColumns, shownFields, pinnedCount } = useMemo(
     () =>
       applyColumnLayout(
         baseColumns,
@@ -167,7 +163,7 @@ export function EntityTablePage({
   }, [surface, statusKey]);
 
   const tableKey = `${prefix}${surface.id}:${JSON.stringify(filter)}:${page}:${pageSize}:${sort ?? ''}:${q}`;
-  const resource = useErpResource(mode !== 'board' ? tableKey : null, (signal) =>
+  const resource = useReviewResource(mode !== 'board' ? tableKey : null, (signal) =>
     listEntities(surface.entity, {
       page: page + 1,
       size: pageSize,
@@ -197,7 +193,7 @@ export function EntityTablePage({
     [surface.baseFilter, filters],
   );
   const boardCardFields = useMemo(() => cardFields(surface), [surface]);
-  const board = useErpResource(
+  const board = useReviewResource(
     mode === 'board' && groupField
       ? `${prefix}${surface.id}:board:${JSON.stringify(boardFilter)}:${sort ?? ''}:${q}`
       : null,
@@ -230,7 +226,7 @@ export function EntityTablePage({
   const mayEdit = surface.allowEdit === true && can(`${surface.resource}:update`);
   const hasDeletePermission = can(`${surface.resource}:delete`);
   const hasArchivePermission = can(`${surface.resource}:update`);
-  const lifecycle = useErpResource(
+  const lifecycle = useReviewResource(
     surface.allowDelete && (hasDeletePermission || hasArchivePermission)
       ? `entity-lifecycle:${surface.entity}`
       : null,
@@ -271,7 +267,7 @@ export function EntityTablePage({
   });
 
   const openId = sheets.sheet.kind !== 'closed' ? sheets.sheet.record?.id : undefined;
-  const fullRecord = useErpResource(openId ? `${prefix}record:${openId}` : null, (signal) =>
+  const fullRecord = useReviewResource(openId ? `${prefix}record:${openId}` : null, (signal) =>
     getEntity(surface.entity, openId ?? '', signal),
   );
   const loadedRecord =
@@ -332,17 +328,19 @@ export function EntityTablePage({
 
   // `/` search, and in the table `j`/`k` move a cursor, `Enter` opens, `x` ticks (`n` is NewButton's).
   const tableRows = mode === 'table' && rows.length > 0;
-  const cursorRow = mode === 'table' && bulk.cursor >= 0 ? rows[bulk.cursor] : undefined;
+  const reviewing = view.layout === 'review';
+  const cursorIndex = reviewing ? Math.max(0, bulk.cursor) : bulk.cursor;
+  const cursorRow = mode === 'table' ? rows[cursorIndex] : undefined;
   const moveCursor = (step: 1 | -1) =>
     bulk.setCursorKey((current) => {
-      const index = current === null ? -1 : bulk.rowKeys.indexOf(current);
+      const index = current === null ? (reviewing ? 0 : -1) : bulk.rowKeys.indexOf(current);
       return (
         bulk.rowKeys[index < 0 ? 0 : Math.min(rows.length - 1, Math.max(0, index + step))] ?? null
       );
     });
   const tickCursor = (range: boolean) =>
-    mayBulk && cursorRow && bulk.cursorKey !== null
-      ? bulk.toggleRow(bulk.cursorKey, bulk.cursor, range)
+    mayBulk && cursorRow && bulk.rowKeys[cursorIndex] !== undefined
+      ? bulk.toggleRow(bulk.rowKeys[cursorIndex], cursorIndex, range)
       : false;
   usePageKeys(
     {
@@ -404,6 +402,8 @@ export function EntityTablePage({
             loading={listResource.loading}
             onClick={() => {
               listResource.reload();
+              if (reviewing && cursorRow?.id)
+                invalidateErpResources(`${prefix}record:${cursorRow.id}`);
               counts.reload();
               approvals.reload();
             }}
@@ -423,7 +423,7 @@ export function EntityTablePage({
         surfaceKey={surfaceKey}
         tabs={tabs}
         status={status}
-        mode={mode}
+        mode={view.layout}
         hasBoard={Boolean(groupField)}
         groupBy={view.groupBy}
         groupByFields={view.groupByFields}
@@ -437,7 +437,7 @@ export function EntityTablePage({
         filterTrigger={filterTrigger}
         searchFor={view.searchFor}
         summaryText={presentation.summaryText}
-        allColumns={allColumns}
+        allColumns={orderedColumns}
         shownFields={shownFields}
         hidden={hidden}
         exporting={bulk.exporting}
@@ -464,6 +464,11 @@ export function EntityTablePage({
         icon={icon}
         mode={mode}
         explicitView={view.explicitView}
+        review={
+          reviewing
+            ? { onSelect: bulk.setCursorKey, actions: presentation.actionButtons }
+            : undefined
+        }
         groupField={groupField}
         groupByField={activeGroupByField}
         shownFields={shownFields}

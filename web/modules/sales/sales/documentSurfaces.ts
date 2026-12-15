@@ -1,4 +1,5 @@
-import { defineEntitySurface } from '@erp/kit/entity';
+import { defineEntitySurface, type ErpEntityField } from '@erp/kit/entity';
+import { documentLines } from './lib/documents';
 import {
   CREDIT_NOTE_ACTIONS,
   INVOICE_ACTIONS,
@@ -12,6 +13,27 @@ import {
   QUOTATION_STATUSES,
   SALES_ORDER_STATUSES,
 } from './statuses';
+
+const documentItems: ErpEntityField = {
+  key: 'items',
+  label: 'Line items',
+  type: 'json',
+  column: false,
+  form: false,
+  readOnly: true,
+  rows: {
+    noun: 'line',
+    fields: [
+      { key: 'name', label: 'Item', type: 'text' },
+      { key: 'quantity', label: 'Qty', type: 'number' },
+      { key: 'net', label: 'Before tax', type: 'money' },
+    ],
+    toRow: (item) => {
+      const [line] = documentLines({ items: [item] });
+      return line ? { name: line.name, quantity: line.quantity, net: line.net } : {};
+    },
+  },
+};
 
 /**
  * The sales documents' lists: quotations, orders, invoices, and credit notes.
@@ -47,6 +69,7 @@ export const DOCUMENT_SURFACES = [
       { key: 'total', label: 'Amount', type: 'money', column: true },
       { key: 'status', label: 'Status', type: 'enum', column: true, options: QUOTATION_STATUSES },
       { key: 'valid_until', label: 'Expires', type: 'date', column: true },
+      documentItems,
       { key: 'subtotal', label: 'Subtotal', type: 'money', column: false },
       { key: 'discount_amount', label: 'Discount', type: 'money', column: false },
       { key: 'tax_amount', label: 'Tax', type: 'money', column: false },
@@ -96,6 +119,7 @@ export const DOCUMENT_SURFACES = [
         column: true,
         options: SALES_ORDER_STATUSES,
       },
+      documentItems,
       { key: 'subtotal', label: 'Subtotal', type: 'money', column: false },
       { key: 'discount_amount', label: 'Discount', type: 'money', column: false },
       { key: 'tax_amount', label: 'Tax', type: 'money', column: false },
@@ -151,6 +175,7 @@ export const DOCUMENT_SURFACES = [
       { key: 'total', label: 'Amount', type: 'money', column: true },
       { key: 'balance_due', label: 'Balance', type: 'money', column: true },
       { key: 'status', label: 'Status', type: 'enum', column: true, options: INVOICE_STATUSES },
+      documentItems,
       {
         key: 'external_source',
         label: 'Source',
@@ -214,6 +239,7 @@ export const DOCUMENT_SURFACES = [
         column: true,
         options: CREDIT_NOTE_STATUSES,
       },
+      documentItems,
       {
         key: 'external_source',
         label: 'Source',

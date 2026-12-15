@@ -235,6 +235,50 @@ describe('EntityTablePage ticks', () => {
 });
 
 describe('EntityTablePage views', () => {
+  it('reviews the active order with resolved fields, keyboard movement and an independent bulk selection', async () => {
+    renderPage(boardSurface, '/?view=review');
+    const queue = await screen.findByRole('list', { name: 'Orders' });
+    const first = within(queue).getByRole('button', { name: /^Order 1\b/ });
+    expect(first.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(within(queue).getByRole('checkbox', { name: 'Tick Order 1' }));
+    first.focus();
+    fireEvent.keyDown(first, { key: 'ArrowDown' });
+    const second = within(queue).getByRole('button', { name: /^Order 2\b/ });
+    expect(document.activeElement).toBe(second);
+    press('k', second);
+    expect(document.activeElement).toBe(first);
+    press('j', first);
+    expect(document.activeElement).toBe(second);
+    const detail = await screen.findByRole('region', { name: 'Order 2' });
+    expect(await within(detail).findByText('Customer 2')).toBeTruthy();
+    expect(
+      (within(queue).getByRole('checkbox', { name: 'Tick Order 1' }) as HTMLInputElement).checked,
+    ).toBe(true);
+    fireEvent.click(within(detail).getByRole('button', { name: /Open order/i }));
+    expect(await screen.findByRole('dialog', { name: 'Order 2' })).toBeTruthy();
+  });
+
+  it('makes Review the default for approval records and supports the explicit table URL', async () => {
+    const approvals = defineEntitySurface({ ...readOnly, entity: 'ApprovalWorkflow' });
+    renderPage(approvals);
+    expect(await screen.findByRole('list', { name: 'Orders' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Table layout' }));
+    expect(await screen.findByRole('table', { name: 'Orders' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Review layout' }));
+    expect(await screen.findByRole('list', { name: 'Orders' })).toBeTruthy();
+  });
+
+  it('keeps j, k and Enter tied to the visible record when reviewing', async () => {
+    renderPage(readOnly);
+    fireEvent.click(screen.getByRole('button', { name: 'Review layout' }));
+    await screen.findByRole('list', { name: 'Orders' });
+    press('j');
+    expect(screen.getByRole('region', { name: 'Order 2' })).toBeTruthy();
+    press('k');
+    press('Enter');
+    expect(await screen.findByRole('dialog', { name: 'Order 1' })).toBeTruthy();
+  });
+
   it('applies search immediately with Enter and clears it with Escape', async () => {
     renderPage();
     await screen.findByText('Order 1');

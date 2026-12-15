@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, Clock, ShieldCheck, XCircle } from 'lucide-react';
+import { CheckCircle2, Clock, LayoutGrid, PanelRight, ShieldCheck, XCircle } from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -14,11 +14,12 @@ import {
 import { useAuth } from '@/platform/session/authContext';
 import { countOf, formatCount, formatMoney } from '@erp/kit/format';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { ErpPage } from '@erp/components/ErpPage';
-import { ErpGrid, ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
-import { useScreenPref } from '@erp/hooks/useScreenPref';
+import { ErpGrid, ErpStack, ErpSwitch, ErpToolbar, ViewToggle } from '@erp/components/PageKit';
+import { ReviewQueue } from '@erp/components/ReviewQueue';
+import { useScreenPref, useViewMode } from '@erp/hooks/useScreenPref';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Monogram } from '@erp/components/CommerceBlocks';
 import { focusLanding } from '@erp/components/focusRescue';
@@ -37,8 +38,20 @@ function waitedFor(submittedAt: number | null, now: number): string {
   return mins < 1 ? 'under a minute' : countOf(mins, 'minute');
 }
 
+interface DecisionDraft {
+  readonly rejecting: boolean;
+  readonly reason: string;
+  readonly busy: 'approve' | 'reject' | null;
+  readonly error: string | null;
+}
+
+const initialDraft: DecisionDraft = { rejecting: false, reason: '', busy: null, error: null };
+
 function RequestCard({
   request,
+  draft,
+  updateDraft,
+  review,
   now,
   money,
   mayDecide,
@@ -46,6 +59,9 @@ function RequestCard({
   onDecided,
 }: {
   readonly request: TillRequest;
+  readonly draft: DecisionDraft;
+  readonly updateDraft: (patch: Partial<DecisionDraft>) => void;
+  readonly review: boolean;
   readonly now: number;
   readonly money: (n: number) => string;
   readonly mayDecide: boolean;
@@ -53,14 +69,11 @@ function RequestCard({
   readonly onDecided: () => void;
 }) {
   const toast = useToast();
-  const [rejecting, setRejecting] = useState(false);
-  const [reason, setReason] = useState('');
-  const [busy, setBusy] = useState<'approve' | 'reject' | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { rejecting, reason, busy, error } = draft;
 
   const decide = async (decision: 'approve' | 'reject') => {
-    setBusy(decision);
-    setError(null);
+    if (busy || request.stale || !mayDecide) return;
+    updateDraft({ busy: decision, error: null });
     try {
       await callErpFunction(
         'decidePosRemoteApproval',
@@ -72,17 +85,18 @@ function RequestCard({
       );
       onDecided();
     } catch (err) {
-      setError(errorText(err, 'The decision was not saved.'));
+      updateDraft({ error: errorText(err, 'The decision was not saved.') });
     } finally {
-      setBusy(null);
+      updateDraft({ busy: null });
     }
   };
 
   return (
     <li
       className={cn(
-        RADIUS_SHELL,
-        'erp-card flex flex-col gap-2 border border-edge bg-panel p-3',
+        'flex flex-col gap-2',
+        !review && RADIUS_SHELL,
+        !review && 'erp-card border border-edge bg-panel p-3',
         request.stale && 'opacity-60',
       )}
     >
@@ -129,7 +143,7 @@ function RequestCard({
                 value={reason}
                 maxLength={200}
                 autoFocus
-                onChange={(e) => setReason(e.target.value)}
+                onChange={(e) => updateDraft({ reason: e.target.value })}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && busy === null) {
                     e.preventDefault();
@@ -146,7 +160,7 @@ function RequestCard({
                   size="sm"
                   variant="quiet"
                   disabled={busy !== null}
-                  onClick={() => setRejecting(false)}
+                  onClick={() => updateDraft({ rejecting: false, reason: '' })}
                 >
                   Back
                 </Btn>
@@ -166,7 +180,7 @@ function RequestCard({
                   size="sm"
                   variant="ghost"
                   disabled={busy !== null}
-                  onClick={() => setRejecting(true)}
+                  onClick={() => updateDraft({ rejecting: true })}
                 >
                   Turn down…
                 </Btn>
@@ -200,7 +214,7 @@ export default function TillApprovalsPage() {
   const currency = useErpCurrency();
   const money = (n: number) => formatMoney(n, currency);
   const [now, setNow] = useState(() => Date.now());
-  const requests = useErpResource(REQUESTS_KEY, (signal) =>
+  const requests = useReviewResource(REQUESTS_KEY, (signal) =>
     listEntities('ApprovalWorkflow', {
       page: 1,
       size: 50,
@@ -236,6 +250,21 @@ export default function TillApprovalsPage() {
   const waiting = list.filter((r) => !r.stale);
   const [showExpired, setShowExpired] = useScreenPref<boolean>('show-expired', true);
   const shown = showExpired ? list : waiting;
+  const [layout, setLayout] = useViewMode(['review', 'cards'] as const, 'review', 'approvalLayout');
+  const [selected, setSelected] = useState<string | null>(null);
+  const selectedId = shown.find((request) => request.id === selected)?.id ?? shown[0]?.id ?? null;
+  useEffect(() => {
+    if (selectedId !== selected) setSelected(selectedId);
+  }, [selectedId, selected]);
+  const [drafts, setDrafts] = useState<ReadonlyMap<string, DecisionDraft>>(new Map());
+  useEffect(() => {
+    setDrafts((current) => {
+      if (!current.size) return current;
+      const live = new Set(list.map((request) => request.id));
+      const retained = new Map([...current].filter(([id]) => live.has(id)));
+      return current.size === retained.size ? current : retained;
+    });
+  }, [list]);
   const expired = list.length - waiting.length;
   const mayDecide = can('pos:approve');
   const approverName = auth.profile?.display_name ?? '';
@@ -245,6 +274,27 @@ export default function TillApprovalsPage() {
     if (status.current) focusLanding(status.current);
     reload();
   };
+  const card = (request: TillRequest) => (
+    <RequestCard
+      key={request.id}
+      request={request}
+      draft={drafts.get(request.id) ?? initialDraft}
+      updateDraft={(patch) =>
+        setDrafts((current) =>
+          new Map(current).set(request.id, {
+            ...(current.get(request.id) ?? initialDraft),
+            ...patch,
+          }),
+        )
+      }
+      review={layout === 'review'}
+      now={now}
+      money={money}
+      mayDecide={mayDecide}
+      approverName={approverName}
+      onDecided={decided}
+    />
+  );
 
   return (
     <ErpPage
@@ -283,17 +333,28 @@ export default function TillApprovalsPage() {
             </p>
           }
           end={
-            <ErpSwitch
-              checked={showExpired}
-              onChange={setShowExpired}
-              label="Show expired requests"
-              hint={
-                expired > 0
-                  ? `${formatCount(expired)} expired, ${showExpired ? 'dimmed at the end' : 'hidden'}`
-                  : undefined
-              }
-              className="items-center"
-            />
+            <>
+              <ErpSwitch
+                checked={showExpired}
+                onChange={setShowExpired}
+                label="Show expired requests"
+                hint={
+                  expired > 0
+                    ? `${formatCount(expired)} expired, ${showExpired ? 'dimmed at the end' : 'hidden'}`
+                    : undefined
+                }
+                className="items-center"
+              />
+              <ViewToggle
+                label="Till approvals layout"
+                options={[
+                  { value: 'review', label: 'Review', icon: PanelRight },
+                  { value: 'cards', label: 'Cards', icon: LayoutGrid },
+                ]}
+                value={layout}
+                onChange={setLayout}
+              />
+            </>
           }
         />
         {requestsError && !requests.data ? (
@@ -331,19 +392,29 @@ export default function TillApprovalsPage() {
               )
             }
           />
+        ) : layout === 'review' ? (
+          <ReviewQueue
+            label="Till requests"
+            items={shown}
+            itemKey={(request) => request.id}
+            activeIndex={shown.findIndex((request) => request.id === selectedId)}
+            onSelect={(index) => setSelected(shown[index]?.id ?? null)}
+            summary={(request) => ({
+              title: request.cashier || request.register || 'Cashier',
+              subtitle: [request.register, request.title].filter(Boolean).join(' · '),
+              meta: request.stale
+                ? 'Expired'
+                : request.shownAmount === null
+                  ? ''
+                  : money(request.shownAmount),
+              tone: request.stale ? 'neutral' : 'warn',
+            })}
+          >
+            {(request) => <ul className="m-0 list-none p-0">{card(request)}</ul>}
+          </ReviewQueue>
         ) : (
           <ErpGrid as="ul" min="20rem" label="Till requests">
-            {shown.map((request) => (
-              <RequestCard
-                key={request.id}
-                request={request}
-                now={now}
-                money={money}
-                mayDecide={mayDecide}
-                approverName={approverName}
-                onDecided={decided}
-              />
-            ))}
+            {shown.map(card)}
           </ErpGrid>
         )}
       </ErpStack>

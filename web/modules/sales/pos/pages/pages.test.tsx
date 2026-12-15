@@ -259,6 +259,47 @@ describe('Live tills', () => {
 });
 
 describe('Till approvals', () => {
+  it('keeps each till’s draft and approval amount tied to its selected request', async () => {
+    state.reads.set('entity:ApprovalWorkflow:pos-till-approvals', {
+      data: {
+        items: ['Omar', 'Mira'].map((cashier, i) => ({
+          id: `apr-${i}`,
+          status: 'pending',
+          created_at: new Date(NOW - (i === 0 ? 2 : 1) * 60_000).toISOString(),
+          raw_payload: {
+            binding: { action: 'apply_discount', resource_id: `till-${i}`, amount: i + 5 },
+            metadata: { cashier_name: cashier, register_name: `Register ${i}` },
+          },
+        })),
+        total: 2,
+      },
+      updatedAt: NOW,
+    });
+    show(<TillApprovalsPage />);
+    const requests = screen.getByRole('list', { name: 'Till requests' });
+    fireEvent.click(screen.getByRole('button', { name: 'Turn down…' }));
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Check the line items' } });
+    fireEvent.click(within(requests).getByRole('button', { name: /Mira/ }));
+    expect(screen.queryByRole('textbox')).toBeNull();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    });
+    expect(state.call).toHaveBeenCalledWith(
+      'decidePosRemoteApproval',
+      expect.objectContaining({
+        id: 'apr-1',
+        decision: 'approve',
+        approval_resource_id: 'till-1',
+        approval_amount: 6,
+      }),
+    );
+    fireEvent.click(within(requests).getByRole('button', { name: /Omar/ }));
+    expect(screen.getByDisplayValue('Check the line items')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Cards' }));
+    expect(screen.getByDisplayValue('Check the line items')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+  });
+
   it('lists a waiting request with how long it has waited', () => {
     state.reads.set('entity:ApprovalWorkflow:pos-till-approvals', {
       data: {

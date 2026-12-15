@@ -1,6 +1,6 @@
 import { type ErpRecord } from '@erp/kit/entity';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { newestFirst, type InboxBox } from '../lib/approvalInbox';
 
 const FIELDS = [
@@ -19,7 +19,7 @@ const FIELDS = [
 export const WAITING_SIZE = 100;
 
 export function useInboxReads(canView: boolean, box: InboxBox) {
-  const waiting = useErpResource(canView ? 'operations:inbox:waiting' : null, (signal) =>
+  const waiting = useReviewResource(canView ? 'operations:inbox:waiting' : null, (signal) =>
     listEntities('ApprovalWorkflow', {
       page: 1,
       size: WAITING_SIZE,
@@ -29,7 +29,7 @@ export function useInboxReads(canView: boolean, box: InboxBox) {
       signal,
     }),
   );
-  const decided = useErpResource(
+  const decided = useReviewResource(
     canView && box === 'decided' ? 'operations:inbox:decided' : null,
     (signal) =>
       listEntities('ApprovalWorkflow', {
@@ -41,7 +41,7 @@ export function useInboxReads(canView: boolean, box: InboxBox) {
         signal,
       }),
   );
-  const mine = useErpResource(box === 'mine' ? 'operations:inbox:mine' : null, (signal) =>
+  const mine = useReviewResource(box === 'mine' ? 'operations:inbox:mine' : null, (signal) =>
     Promise.all(
       ['pending', 'approved', 'rejected', 'cancelled'].map((status) =>
         callErpFunction<{ readonly items?: readonly ErpRecord[] | null } | null>(

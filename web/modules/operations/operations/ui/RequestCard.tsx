@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight, Check, X } from 'lucide-react';
 import { hueForName } from '@linearbits/sdk';
@@ -30,8 +30,11 @@ export function RequestCard({
   now,
   active,
   compact,
+  review = false,
   canDecide,
   rejecting,
+  reason,
+  setReason,
   busy,
   deciding,
   onFocus,
@@ -44,8 +47,11 @@ export function RequestCard({
   readonly now: Date;
   readonly active: boolean;
   readonly compact: boolean;
+  readonly review?: boolean;
   readonly canDecide: boolean;
   readonly rejecting: boolean;
+  readonly reason: string;
+  readonly setReason: (value: string) => void;
   readonly busy: boolean;
   /** This card's decision is being sent. */
   readonly deciding: boolean;
@@ -56,13 +62,9 @@ export function RequestCard({
   readonly onCancelReject: () => void;
 }) {
   const ref = useRef<HTMLLIElement>(null);
-  const [reason, setReason] = useState('');
   useEffect(() => {
-    if (active) ref.current?.scrollIntoView({ block: 'nearest' });
-  }, [active]);
-  useEffect(() => {
-    if (!rejecting) setReason('');
-  }, [rejecting]);
+    if (active && !review) ref.current?.scrollIntoView({ block: 'nearest' });
+  }, [active, review]);
   const link = recordPath(request.type, request.recordId);
   const label = requestLabel(request.type);
   const chip = STATUS_CHIP[request.status] ?? WAITING_CHIP;
@@ -78,11 +80,15 @@ export function RequestCard({
       onFocus={onFocus}
       aria-current={active || undefined}
       className={cn(
-        'flex scroll-mt-[var(--erp-sticky-offset,0px)] flex-col rounded-[var(--radius)] border bg-panel outline-none',
-        compact
-          ? 'gap-1.5 px-[var(--erp-panel-pad,0.75rem)] py-2'
-          : 'gap-2 p-[var(--erp-panel-pad,0.75rem)]',
-        active ? 'border-[var(--eh-line)] ring-1 ring-[var(--eh-line)]' : 'border-edge',
+        'flex scroll-mt-[var(--erp-sticky-offset,0px)] flex-col outline-none',
+        !review && 'rounded-[var(--radius)] border bg-panel',
+        review
+          ? 'gap-4'
+          : compact
+            ? 'gap-1.5 px-[var(--erp-panel-pad,0.75rem)] py-2'
+            : 'gap-2 p-[var(--erp-panel-pad,0.75rem)]',
+        !review &&
+          (active ? 'border-[var(--eh-line)] ring-1 ring-[var(--eh-line)]' : 'border-edge'),
       )}
     >
       <div className="flex flex-wrap items-center gap-2">

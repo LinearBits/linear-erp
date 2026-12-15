@@ -123,6 +123,12 @@ function renderQueue(url = '/erp/timesheets/approvals') {
   return { rerender: () => view.rerender(tree()) };
 }
 
+function renderTable(url?: string) {
+  const view = renderQueue(url);
+  fireEvent.click(screen.getByRole('button', { name: 'Table' }));
+  return view;
+}
+
 const table = () => screen.getByRole('table', { name: 'Submitted timesheets' });
 const employees = () =>
   within(table())
@@ -131,8 +137,26 @@ const employees = () =>
 const location = () => screen.getByRole('status', { name: 'Location' }).textContent;
 
 describe('TimesheetApprovalsPage', () => {
-  it('lists the queue newest period first, with a total row and when it was read', () => {
+  it('reviews the active timesheet with the employee’s own entries', () => {
     renderQueue();
+    const queue = screen.getByRole('list', { name: 'Submitted timesheets' });
+    expect(screen.getByRole('list', { name: 'Logged entries' }).textContent).toContain('6.5 h');
+    fireEvent.click(within(queue).getByRole('button', { name: /Bo Lund/ }));
+    expect(screen.getByRole('list', { name: 'Logged entries' }).textContent).toContain('8 h');
+    expect(screen.getByRole('button', { name: 'Approve Bo Lund’s timesheet' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Approve Ana Ruiz’s timesheet' })).toBeNull();
+  });
+
+  it('withholds individual and batch decisions until approval-chain membership is known', () => {
+    errors['entity:Timesheet:timesheets-approvals-chained'] = 'Could not read the chain';
+    renderQueue();
+    expect(screen.getByRole('list', { name: 'Submitted timesheets' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Approve/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Send back/ })).toBeNull();
+  });
+
+  it('lists the queue newest period first, with a total row and when it was read', () => {
+    renderTable();
     expect(employees()).toEqual(['Ana Ruiz', 'Bo Lund']);
     const footer = table().querySelector('tfoot');
     expect(footer?.textContent).toContain('2 timesheets');
@@ -146,7 +170,7 @@ describe('TimesheetApprovalsPage', () => {
   });
 
   it('sorts by a column and keeps the order in the link', () => {
-    renderQueue();
+    renderTable();
     fireEvent.click(within(table()).getByRole('button', { name: /Employee/ }));
     expect(employees()).toEqual(['Ana Ruiz', 'Bo Lund']);
     expect(location()).toContain('sort=employee');
@@ -156,7 +180,7 @@ describe('TimesheetApprovalsPage', () => {
   });
 
   it('says when the search hides every timesheet, and clears it', () => {
-    renderQueue('/erp/timesheets/approvals?q=zed');
+    renderTable('/erp/timesheets/approvals?q=zed');
     expect(screen.getByText('No matches for “zed”')).toBeTruthy();
     expect(
       screen.getByText('Clear the search, pick another week, or show approval-chain timesheets.'),
@@ -172,7 +196,7 @@ describe('TimesheetApprovalsPage', () => {
   });
 
   it('opens the row under the keyboard cursor', () => {
-    renderQueue();
+    renderTable();
     fireEvent.keyDown(document.body, { key: 'j' });
     expect(table().querySelector('tr[data-active="true"]')?.getAttribute('data-row-key')).toBe(
       't2',
@@ -202,7 +226,7 @@ describe('TimesheetApprovalsPage', () => {
   });
 
   it('leaves focus alone once the viewer moved on from a cancelled send-back and that timesheet later leaves', async () => {
-    const { rerender } = renderQueue();
+    const { rerender } = renderTable();
     fireEvent.click(screen.getByRole('button', { name: 'Send back Ana Ruiz’s timesheet' }));
     const sheet = await screen.findByRole('dialog', { name: 'Send the timesheet back?' });
     fireEvent.click(within(sheet).getByRole('button', { name: 'Cancel' }));
@@ -258,7 +282,7 @@ describe('TimesheetApprovalsPage', () => {
       ],
       total: 3,
     };
-    renderQueue('/erp/timesheets/approvals?week=');
+    renderTable('/erp/timesheets/approvals?week=');
     const weeks = screen.getByRole('group', { name: 'Week the period starts' });
     expect(
       within(weeks)
@@ -276,7 +300,7 @@ describe('TimesheetApprovalsPage', () => {
   it('raises a failed hours read, keeps a failed refresh quiet, and retries', () => {
     errors['entity:TimesheetEntry:timesheets-approvals'] = 'Entries are away.';
     staleErrors['entity:Timesheet:timesheets-approvals'] = 'The server is away.';
-    renderQueue();
+    renderTable();
     const hours = screen.getByText(/^Could not load the hours\./);
     expect(hours.closest('[role]')?.getAttribute('role')).toBe('alert');
     const stale = screen.getByText(/^Could not load the latest figures\. The server is away\./);

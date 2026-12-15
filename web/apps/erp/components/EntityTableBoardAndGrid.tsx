@@ -15,6 +15,7 @@ import { useCellCopyShortcut } from '@erp/hooks/useCellCopyShortcut';
 import { usePinnedTableColumns } from '@erp/hooks/usePinnedTableColumns';
 import { DataTable, type DataTableColumn, type SortValue } from './DataTable';
 import { EntityBulkBar } from './EntityBulkBar';
+import { EntityReview, type EntityReviewControls } from './EntityReview';
 import { ErpBoard, type ErpBoardColumn } from './ErpBoard';
 import { FieldValue, type FieldValueContext } from './FieldValue';
 import { GridFooter } from './GridFooter';
@@ -71,6 +72,7 @@ interface EntityTableBoardAndGridProps {
   surface: ErpEntitySurface;
   icon: LucideIcon;
   mode: 'table' | 'cards' | 'board';
+  review?: EntityReviewControls | undefined;
   explicitView?: boolean | undefined;
   groupField: ErpEntityField | null;
   groupByField?: ErpEntityField | null | undefined;
@@ -144,6 +146,7 @@ export function EntityTableBoardAndGrid({
   surface,
   icon: Icon,
   mode,
+  review,
   explicitView = false,
   groupField,
   groupByField = null,
@@ -296,6 +299,23 @@ export function EntityTableBoardAndGrid({
             )}
           />
         </>
+      ) : review && rows.length > 0 ? (
+        <LoadingOpacity loading={resourceLoading}>
+          <EntityReview
+            {...review}
+            surface={surface}
+            rows={rows}
+            shownFields={shownFields}
+            context={context}
+            cursorKey={cursorKey}
+            selected={selected}
+            mayBulk={mayBulk}
+            onToggleRow={onToggleRow}
+            recordTitle={onRecordTitle}
+            onOpenDetail={onOpenDetail}
+            onMenu={openContextMenu}
+          />
+        </LoadingOpacity>
       ) : effectiveMode === 'cards' && (rows.length > 0 || resourceLoading) ? (
         <LoadingOpacity loading={resourceLoading && rows.length > 0}>
           <MobileEntityCardList
@@ -314,7 +334,12 @@ export function EntityTableBoardAndGrid({
         </LoadingOpacity>
       ) : groupByField && rows.length > 0 ? (
         <LoadingOpacity loading={resourceLoading}>
-          <div ref={tableWrapRef} onMouseOver={cellCopy.onMouseOver} onMouseLeave={cellCopy.onMouseLeave}>
+          <div
+            className="erp-studio-grid"
+            ref={tableWrapRef}
+            onMouseOver={cellCopy.onMouseOver}
+            onMouseLeave={cellCopy.onMouseLeave}
+          >
             <GroupedEntityTable
               label={surface.title}
               groupByField={groupByField}
@@ -335,11 +360,14 @@ export function EntityTableBoardAndGrid({
       ) : (
         <LoadingOpacity loading={resourceLoading && rows.length > 0}>
           <div
+            className="erp-studio-grid"
             ref={tableWrapRef}
             onMouseOver={cellCopy.onMouseOver}
             onMouseLeave={cellCopy.onMouseLeave}
             onContextMenu={(event) => {
-              const tr = (event.target as HTMLElement | null)?.closest<HTMLElement>('tr[data-row-key]');
+              const tr = (event.target as HTMLElement | null)?.closest<HTMLElement>(
+                'tr[data-row-key]',
+              );
               const key = tr?.getAttribute('data-row-key');
               if (!key) return;
               const match = rows.find((r, i) => String(r.id ?? i) === key);
@@ -366,7 +394,8 @@ export function EntityTableBoardAndGrid({
                   ? noMatchesEmpty({
                       query: q,
                       onClear: onClearSearch,
-                      clearLabel: Object.keys(filters).length > 0 ? 'Clear filters' : 'Clear search',
+                      clearLabel:
+                        Object.keys(filters).length > 0 ? 'Clear filters' : 'Clear search',
                     })
                   : {
                       icon: (
@@ -378,7 +407,9 @@ export function EntityTableBoardAndGrid({
                         ? `No ${statusLabel.toLowerCase()} ${surface.title.toLowerCase()}`
                         : `No ${surface.title.toLowerCase()} yet`,
                       ...(mayCreate && !status
-                        ? { hint: `Create the first ${nounInSentence(surface.noun)} to get started.` }
+                        ? {
+                            hint: `Create the first ${nounInSentence(surface.noun)} to get started.`,
+                          }
                         : {}),
                       ...(mayCreate && !status
                         ? {

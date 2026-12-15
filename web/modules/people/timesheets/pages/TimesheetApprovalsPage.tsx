@@ -1,23 +1,23 @@
-import { useCallback, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CheckCheck, ClipboardCheck, Inbox } from 'lucide-react';
+import { CheckCheck, ClipboardCheck, Inbox, PanelRight, Table2 } from 'lucide-react';
 import { Btn, chromeText, cn } from '@linearbits/sdk/ui';
 import { collectPages } from '@erp/kit/collectPages';
 import { dayRangeLabel } from '@erp/kit/days';
 import type { ErpEntityField } from '@erp/kit/entity';
 import { countOf, formatCount, showingOf } from '@erp/kit/format';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { useRefLabels } from '@erp/hooks/useRefLabels';
 import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
-import { useScreenPref } from '@erp/hooks/useScreenPref';
+import { useScreenPref, useViewMode } from '@erp/hooks/useScreenPref';
 import { LoadFailed as InlineLoadFailed } from '@erp/components/CommerceBlocks';
 import { ErpPage } from '@erp/components/ErpPage';
 import { useFocusRescue } from '@erp/components/focusRescue';
 import { LoadFailed, SearchField } from '@erp/components/HubParts';
 import { useListCursor } from '@erp/components/pageKeys';
-import { ErpSection, ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
+import { ErpSection, ErpStack, ErpSwitch, ErpToolbar, ViewToggle } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
 import {
@@ -39,6 +39,7 @@ import {
 import { ApprovalDecisionSheet } from './ApprovalDecisionSheet';
 import { ApprovalKpis } from './ApprovalKpis';
 import { ApprovalQueueTable } from './ApprovalQueueTable';
+import { LoggedEntries } from './LoggedEntries';
 import { useApprovalDecisions } from './useApprovalDecisions';
 
 const ENTRY_PAGES = 10;
@@ -61,8 +62,9 @@ export default function TimesheetApprovalsPage() {
   const [sort, setSort] = useQueryParam<QueueSort>('sort', '-period', { allowed: QUEUE_SORTS });
   const [weekParam, setWeekParam] = useQueryParam<string>('week', ALL_WEEKS, { keepEmpty: true });
   const [hideChained, setHideChained] = useScreenPref<boolean>('hide-chained', false);
+  const [layout, setLayout] = useViewMode(['review', 'table'] as const, 'review', 'approvalLayout');
 
-  const sheets = useErpResource('entity:Timesheet:timesheets-approvals', (signal) =>
+  const sheets = useReviewResource('entity:Timesheet:timesheets-approvals', (signal) =>
     collectPages(
       (page, size) =>
         listEntities('Timesheet', {
@@ -77,7 +79,7 @@ export default function TimesheetApprovalsPage() {
     ),
   );
   // Entries cannot be filtered by timesheet on the server, so the newest are summed here.
-  const entries = useErpResource('entity:TimesheetEntry:timesheets-approvals', (signal) =>
+  const entries = useReviewResource('entity:TimesheetEntry:timesheets-approvals', (signal) =>
     collectPages(
       (page, size) =>
         listEntities('TimesheetEntry', {
@@ -91,7 +93,7 @@ export default function TimesheetApprovalsPage() {
       { maxPages: ENTRY_PAGES },
     ),
   );
-  const chained = useErpResource(
+  const chained = useReviewResource(
     'entity:Timesheet:timesheets-approvals-chained',
     async (signal) => {
       const result = await callErpFunction<{ readonly ids?: readonly string[] } | null>(
@@ -153,6 +155,10 @@ export default function TimesheetApprovalsPage() {
   const waitDays = useMemo(() => oldestWaitDays(queue, new Date()), [queue]);
   const openSheet = (sheet: QueuedSheet) => void navigate(timesheetLink(sheet.id));
   const cursor = useListCursor(rows, (s) => s.id, { onOpen: openSheet });
+  const { activeKey, setActiveKey } = cursor;
+  useEffect(() => {
+    if (layout === 'review' && !activeKey && rows[0]) setActiveKey(rows[0].id);
+  }, [layout, activeKey, rows, setActiveKey]);
 
   const queueRef = useRef<HTMLElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -189,9 +195,7 @@ export default function TimesheetApprovalsPage() {
               icon={<CheckCheck className="size-3.5" />}
               disabled={busy || working !== null}
               onClick={() => {
-                armFocus(() =>
-                  queueRef.current?.querySelector<HTMLElement>('tbody tr[data-row-key]'),
-                );
+                armFocus(() => queueRef.current?.querySelector<HTMLElement>('[data-row-key]'));
                 decisions.approveAll(actionable);
               }}
             >
@@ -291,15 +295,29 @@ export default function TimesheetApprovalsPage() {
                   </>
                 }
                 end={
-                  (chainCount > 0 || hideChained) && (
-                    <ErpSwitch
-                      checked={hideChained}
-                      onChange={setHideChained}
-                      label="Hide approval-chain timesheets"
-                      hint={`${formatCount(chainCount)} decided by chain approvers`}
-                      className="items-center"
+                  <>
+                    {(chainCount > 0 || hideChained) && (
+                      <ErpSwitch
+                        checked={hideChained}
+                        onChange={setHideChained}
+                        label="Hide approval-chain timesheets"
+                        hint={`${formatCount(chainCount)} decided by chain approvers`}
+                        className="items-center"
+                      />
+                    )}
+                    <ViewToggle
+                      label="Timesheet layout"
+                      value={layout}
+                      onChange={(value) => {
+                        if (value === 'table') setActiveKey(null);
+                        setLayout(value);
+                      }}
+                      options={[
+                        { value: 'review', label: 'Review', icon: PanelRight },
+                        { value: 'table', label: 'Table', icon: Table2 },
+                      ]}
                     />
-                  )
+                  </>
                 }
               />
 
@@ -323,7 +341,7 @@ export default function TimesheetApprovalsPage() {
                   hours={hoursKnown ? hours : null}
                   nameOf={nameOf}
                   onChain={onChain}
-                  canDecide={canDecide}
+                  canDecide={canDecide && chainedIds !== undefined}
                   working={working}
                   busy={busy}
                   onApprove={(sheet) => void decisions.approve(sheet)}
@@ -333,7 +351,27 @@ export default function TimesheetApprovalsPage() {
                   sort={sort}
                   onSort={(next) => setSort(QUEUE_SORTS.find((key) => key === next) ?? null)}
                   onOpen={openSheet}
-                  activeKey={cursor.activeKey}
+                  activeKey={activeKey}
+                  review={
+                    layout === 'review'
+                      ? {
+                          select: setActiveKey,
+                          entries: (sheet) =>
+                            entries.data ? (
+                              <LoggedEntries
+                                sheetChosen
+                                locked
+                                loading={false}
+                                error={null}
+                                onRetry={entries.reload}
+                                records={entries.data.items.filter(
+                                  (row) => row['timesheet_id'] === sheet.id,
+                                )}
+                              />
+                            ) : null,
+                        }
+                      : undefined
+                  }
                   query={query}
                   onClearFilters={clearFilters}
                 />

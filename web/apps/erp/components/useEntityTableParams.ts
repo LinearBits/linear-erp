@@ -26,6 +26,7 @@ import { viewSearch } from './EntityViewsMenu';
 
 export const PAGE_SIZE = 25;
 export const PAGE_SIZES = [25, 50, 100];
+export type EntityLayout = 'table' | 'cards' | 'board' | 'review';
 /** The board reads this many records at once (every status). */
 export const BOARD_SIZE = 200;
 /** CSV export reads the filtered view in pages of this size, up to EXPORT_LIMIT rows. */
@@ -95,15 +96,14 @@ export function useEntityTableParams(surface: ErpEntitySurface, tabValues: reado
   const groupByFields = useMemo(() => groupableFields(surface), [surface]);
   const rawView = params.get('view');
   const mode: 'table' | 'cards' | 'board' =
-    rawView === 'board' && boardField(surface)
-      ? 'board'
-      : rawView === 'cards'
-        ? 'cards'
-        : 'table';
-  const explicitView = rawView === 'table' || rawView === 'cards' || rawView === 'board';
+    rawView === 'board' && boardField(surface) ? 'board' : rawView === 'cards' ? 'cards' : 'table';
+  const reviewByDefault = surface.entity === 'ApprovalWorkflow';
+  const layout: EntityLayout =
+    rawView === 'review' || (rawView === null && reviewByDefault) ? 'review' : mode;
+  const explicitView =
+    rawView === 'table' || rawView === 'cards' || rawView === 'board' || layout === 'review';
   const rawGroup = params.get('group');
-  const groupBy =
-    rawGroup && groupByFields.some((f) => f.key === rawGroup) ? rawGroup : null;
+  const groupBy = rawGroup && groupByFields.some((f) => f.key === rawGroup) ? rawGroup : null;
   const fixedStatus = surface.baseFilter && (surface.statusField ?? 'status') in surface.baseFilter;
   const defaultStatus = fixedStatus ? ALL : (surface.initialStatus ?? tabValues[0] ?? ALL);
   const rawStatus = params.get('status');
@@ -159,6 +159,7 @@ export function useEntityTableParams(surface: ErpEntitySurface, tabValues: reado
     groupByFields,
     groupBy,
     mode,
+    layout,
     explicitView,
     searchFor: (draft: string) => {
       const next = new URLSearchParams(params);
@@ -176,8 +177,8 @@ export function useEntityTableParams(surface: ErpEntitySurface, tabValues: reado
         status: null,
         ...Object.fromEntries(filterFields.map((f) => [`${FILTER_PARAM_PREFIX}${f.key}`, null])),
       }),
-    setMode: (value: 'table' | 'cards' | 'board') =>
-      update({ view: value === 'table' ? null : value }),
+    setMode: (value: EntityLayout) =>
+      update({ view: value === (reviewByDefault ? 'review' : 'table') ? null : value }),
     applySearch: (saved: string) =>
       setParams(
         (prev) => {

@@ -1,17 +1,19 @@
 import { useMemo, useState } from 'react';
-import { CalendarCheck, CalendarDays } from 'lucide-react';
+import { CalendarCheck, CalendarDays, KanbanSquare, PanelRight } from 'lucide-react';
 import { useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { addDays, dayRangeLabel, localIsoDay } from '@erp/kit/days';
 import { countOf, formatList } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
-import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
-import { useScreenPref } from '@erp/hooks/useScreenPref';
+import { useScreenPref, useViewMode } from '@erp/hooks/useScreenPref';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpBoard, type ErpBoardColumn } from '@erp/components/ErpBoard';
 import { ErpPage } from '@erp/components/ErpPage';
-import { ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
+import { ErpStack, ErpSwitch, ErpToolbar, ViewToggle } from '@erp/components/PageKit';
+import { ReviewQueue } from '@erp/components/ReviewQueue';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
 import { LoadFailed, NoMatches } from '@erp/components/HubParts';
@@ -56,7 +58,7 @@ const WHEN_LABELS: Readonly<Record<StartWindow, string>> = {
 };
 
 /**
- * `/erp/hr/approvals`: leave waiting for a decision as a board. Each card
+ * `/erp/hr/approvals`: leave waiting for a decision as a queue or a board. Each card
  * shows what the request leaves of the balance (`getLeaveReviewDetails`) and
  * who else is away then. Dragging a card, its "Move to" menu, or its buttons
  * decide it: directly through the leave functions, or through its approval
@@ -68,6 +70,8 @@ export default function LeaveApprovalsPage() {
   const today = localIsoDay();
   const [params, patch] = usePatchParams();
   const [showDetails, setShowDetails] = useScreenPref<boolean>('cardDetails', true);
+  const [view, setView] = useViewMode(['review', 'board'] as const, 'review', 'approvalLayout');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const when: When = startWindowParam(params.get('when'));
   const [rejecting, setRejecting] = useState<LeaveRow | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -76,17 +80,18 @@ export default function LeaveApprovalsPage() {
 
   const staff = useStaff();
   const types = useLeaveTypeNames();
-  const pending = useErpResource('entity:LeaveRequest:hr-approvals-pending', (signal) =>
+  const pending = useReviewResource('entity:LeaveRequest:hr-approvals-pending', (signal) =>
     loadLeaveByStatus(['pending'], null, signal),
   );
   const since = addDays(today, -DECIDED_DAYS);
-  const recent = useErpResource(`entity:LeaveRequest:hr-approvals-decided:${since}`, (signal) =>
+  const recent = useReviewResource(`entity:LeaveRequest:hr-approvals-decided:${since}`, (signal) =>
     loadLeaveByStatus(['approved', 'rejected'], since, signal),
   );
   const pendingRows = useMemo(() => pending.data?.rows ?? [], [pending.data]);
   const ids = useMemo(() => pendingRows.map((r) => r.id).sort(), [pendingRows]);
-  const reviews = useErpResource(ids.length ? `hr:leave-review:${ids.join(',')}` : null, (signal) =>
-    loadReviewDetails(ids, signal),
+  const reviews = useReviewResource(
+    ids.length ? `hr:leave-review:${ids.join(',')}` : null,
+    (signal) => loadReviewDetails(ids, signal),
   );
   const range = useMemo(() => {
     if (!pendingRows.length) return null;
@@ -95,7 +100,7 @@ export default function LeaveApprovalsPage() {
       to: pendingRows.reduce((max, r) => (r.end > max ? r.end : max), pendingRows[0]!.end),
     };
   }, [pendingRows]);
-  const away = useErpResource(
+  const away = useReviewResource(
     range ? `entity:LeaveRequest:hr-approvals-away:${range.from}:${range.to}` : null,
     (signal) => loadLeaveOverlapping(range!.from, range!.to, ['approved'], signal),
   );
@@ -109,7 +114,7 @@ export default function LeaveApprovalsPage() {
       years: [...new Set(rows.map((r) => Number(r.start.slice(0, 4))))].sort(),
     };
   }, [pendingRows, reviews.data]);
-  const balances = useErpResource(
+  const balances = useReviewResource(
     reviews.data && fallback.ids.length
       ? `entity:LeaveBalance:hr-approvals:${fallback.years.join(',')}:${fallback.ids.join(',')}`
       : null,
@@ -317,7 +322,7 @@ export default function LeaveApprovalsPage() {
         )}
 
         <ErpToolbar
-          label="Board controls"
+          label="Approval controls"
           sticky
           start={
             <Segments<When>
@@ -338,6 +343,15 @@ export default function LeaveApprovalsPage() {
           end={
             <>
               <ErpSwitch label="Details on cards" checked={showDetails} onChange={setShowDetails} />
+              <ViewToggle
+                label="Approvals layout"
+                options={[
+                  { value: 'review', label: 'Review', icon: PanelRight },
+                  { value: 'board', label: 'Board', icon: KanbanSquare },
+                ]}
+                value={view}
+                onChange={setView}
+              />
               <ButtonLink
                 to={erpModulePath('hr', 'leave-calendar')}
                 icon={<CalendarDays className="size-3.5" />}
@@ -348,22 +362,49 @@ export default function LeaveApprovalsPage() {
           }
         />
 
-        <PanelBoundary what="the approvals board">
-          <ErpBoard
-            label="Leave requests by decision"
-            columns={columns}
-            items={items}
-            itemKey={(item) => item.row.id}
-            columnOf={(item) => item.column}
-            renderCard={card}
-            loading={loading && !pending.data}
-            canMove={(item, to) =>
-              item.column === 'pending' && to !== 'pending' && canDecide(item.row) && busy === null
-            }
-            onMove={move}
-            emptyColumn="Nothing here"
-            headingLevel={2}
-          />
+        <PanelBoundary what="the leave requests">
+          {view === 'review' && items.length > 0 ? (
+            <>
+              {waitingHidden && columns[0]?.empty}
+              <ReviewQueue
+                label="Leave requests"
+                items={items}
+                itemKey={(item) => item.row.id}
+                activeIndex={Math.max(
+                  0,
+                  items.findIndex((item) => item.row.id === selectedId),
+                )}
+                onSelect={(index) => setSelectedId(items[index]?.row.id ?? null)}
+                summary={({ row, column }) => ({
+                  title: nameOf(row.employeeId),
+                  subtitle: `${typeOf(row.typeId)} · ${dayRangeLabel(row.start, row.end)}`,
+                  meta: columns.find((option) => option.id === column)?.title ?? column,
+                  tone: columns.find((option) => option.id === column)?.tone,
+                })}
+              >
+                {card}
+              </ReviewQueue>
+            </>
+          ) : (
+            <ErpBoard
+              label="Leave requests by decision"
+              columns={columns}
+              items={items}
+              itemKey={(item) => item.row.id}
+              columnOf={(item) => item.column}
+              renderCard={card}
+              loading={loading && !pending.data}
+              canMove={(item, to) =>
+                item.column === 'pending' &&
+                to !== 'pending' &&
+                canDecide(item.row) &&
+                busy === null
+              }
+              onMove={move}
+              emptyColumn="Nothing here"
+              headingLevel={2}
+            />
+          )}
         </PanelBoundary>
       </ErpStack>
 

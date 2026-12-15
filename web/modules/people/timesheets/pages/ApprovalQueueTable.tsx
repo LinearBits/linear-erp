@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCheck } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
@@ -5,6 +6,8 @@ import { dayRangeLabel } from '@erp/kit/days';
 import { showingOf } from '@erp/kit/format';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { NoMatches } from '@erp/components/HubParts';
+import { ReviewQueue } from '@erp/components/ReviewQueue';
+import { DetailRow } from '@erp/components/DetailRow';
 import { Timestamp } from '@erp/components/Timestamp';
 import { sumHours, timesheetLink, type QueuedSheet, type QueueSort } from '../lib/approvals';
 import { hoursLabel } from '../lib/format';
@@ -27,6 +30,7 @@ export function ApprovalQueueTable({
   onSort,
   onOpen,
   activeKey,
+  review,
   query,
   onClearFilters,
 }: {
@@ -50,6 +54,12 @@ export function ApprovalQueueTable({
   readonly onOpen: (sheet: QueuedSheet) => void;
   /** The keyboard cursor's row. */
   readonly activeKey: string | null;
+  readonly review?:
+    | {
+        select: (id: string) => void;
+        entries: (sheet: QueuedSheet) => ReactNode;
+      }
+    | undefined;
   readonly query: string;
   /** Clears the search, the week, and the approval-chain filter. */
   readonly onClearFilters: () => void;
@@ -146,6 +156,51 @@ export function ApprovalQueueTable({
         ) : null,
     },
   ];
+  if (review && rows.length > 0)
+    return (
+      <ReviewQueue
+        label="Submitted timesheets"
+        items={rows}
+        itemKey={(sheet) => sheet.id}
+        activeIndex={Math.max(
+          0,
+          rows.findIndex((sheet) => sheet.id === activeKey),
+        )}
+        onSelect={(index) => {
+          const sheet = rows[index];
+          if (sheet) review.select(sheet.id);
+        }}
+        summary={(sheet) => ({
+          title: nameOf(sheet.employeeId),
+          subtitle: [
+            sheet.name,
+            sheet.start ? dayRangeLabel(sheet.start, sheet.end ?? sheet.start) : 'No period',
+          ]
+            .filter(Boolean)
+            .join(' · '),
+          meta: hours ? hoursLabel(hours.get(sheet.id) ?? 0) : '',
+          tone: onChain(sheet) ? 'accent' : 'warn',
+        })}
+      >
+        {(sheet) => (
+          <>
+            <dl className={cn(chromeText.sm, 'mb-3')}>
+              {columns
+                .filter((column) => column.key !== 'actions')
+                .map((column) => (
+                  <DetailRow key={column.key} property={column.header}>
+                    {column.render(sheet)}
+                  </DetailRow>
+                ))}
+            </dl>
+            {review.entries(sheet)}
+            <div className="erp-review__actions flex justify-end">
+              {columns.find((column) => column.key === 'actions')?.render(sheet)}
+            </div>
+          </>
+        )}
+      </ReviewQueue>
+    );
   return (
     <DataTable
       label="Submitted timesheets"

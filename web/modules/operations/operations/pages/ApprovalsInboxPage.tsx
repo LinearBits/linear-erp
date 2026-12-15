@@ -1,9 +1,9 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Inbox, LayoutList, ListFilter, Rows3 } from 'lucide-react';
+import { Inbox, LayoutList, ListFilter, PanelRight, Rows3 } from 'lucide-react';
 import { chromeText, cn, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
-import { showingOf } from '@erp/kit/format';
+import { formatDateTime, showingOf } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { useErpViewer } from '@erp/hooks/useErpActionContext';
@@ -18,6 +18,7 @@ import { LoadFailed } from '@erp/components/HubParts';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import { ErpStack, ErpSwitch, ErpToolbar, SplitView, ViewToggle } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
+import { ReviewQueue } from '@erp/components/ReviewQueue';
 import { Segments } from '@erp/components/Segments';
 import { usePageKeys } from '@erp/components/pageKeys';
 import { mayDecideApproval } from '../approvals';
@@ -48,12 +49,47 @@ const BOXES: readonly { value: InboxBox; label: string }[] = [
   { value: 'mine', label: 'Sent by me' },
 ];
 
-type CardView = 'detailed' | 'compact';
-const CARD_VIEWS = ['detailed', 'compact'] as const;
+const CARD_VIEWS = ['review', 'detailed', 'compact'] as const;
 const CARD_VIEW_OPTIONS = [
+  { value: 'review', label: 'Review', icon: PanelRight },
   { value: 'detailed', label: 'Detailed cards', icon: LayoutList },
   { value: 'compact', label: 'Compact cards', icon: Rows3 },
 ] as const;
+
+function InboxLayout({
+  review,
+  box,
+  inspector,
+  children,
+}: {
+  review: boolean;
+  box: InboxBox;
+  inspector: ReactNode;
+  children: ReactNode;
+}) {
+  if (!review)
+    return (
+      <SplitView
+        inspectorTitle="Inbox overview"
+        width="18rem"
+        inspector={inspector}
+        inspectorResetKeys={[box]}
+      >
+        {children}
+      </SplitView>
+    );
+  return (
+    <>
+      {children}
+      <details>
+        <summary className={cn(chromeText.sm, 'py-2 font-medium text-ink2')}>
+          Inbox overview
+        </summary>
+        {inspector}
+      </details>
+    </>
+  );
+}
 
 /**
  * `/erp/operations/inbox`: approval requests as cards, each with its chain's
@@ -75,10 +111,12 @@ export default function ApprovalsInboxPage() {
   const box: InboxBox = canView ? boxParam || 'waiting' : 'mine';
   const canDecide = canApprove && box !== 'mine';
   const [type, setType] = useQueryParam('type', '');
-  const [rejecting, setRejecting] = useState<string | null>(null);
+  const [rejection, setRejection] = useState<{ id: string; reason: string } | null>(null);
+  const startReject = (id: string) =>
+    setRejection((previous) => (previous?.id === id ? previous : { id, reason: '' }));
   const [deciding, setDeciding] = useState<string | null>(null);
   const busy = deciding !== null;
-  const [cardView, setCardView] = useViewMode<CardView>(CARD_VIEWS, 'detailed', 'cards');
+  const [cardView, setCardView] = useViewMode(CARD_VIEWS, 'review', 'cards');
   const [overdueOnly, setOverdueOnly] = useScreenPref<boolean>('overdueOnly', false);
   const overdueFilter = overdueOnly && box === 'waiting';
   const now = useMemo(() => new Date(), []);
@@ -143,7 +181,7 @@ export default function ApprovalsInboxPage() {
       invalidateErpResources('operations:inbox');
       invalidateErpResources('operations:hub');
       invalidateErpResources('entity:ApprovalWorkflow');
-      setRejecting(null);
+      setRejection((previous) => (previous?.id === request.id ? null : previous));
       rescueAfterDecision();
       toast.push(
         decision === 'approved'
@@ -163,7 +201,12 @@ export default function ApprovalsInboxPage() {
   const move = (step: number) =>
     setCursorAt({ view, index: Math.max(0, Math.min(last, Math.min(cursor, last) + step)) });
   const decidable =
-    active && !busy && canDecide && active.status === 'pending' && !notTheirs.has(active.id);
+    active &&
+    !busy &&
+    canDecide &&
+    active.status === 'pending' &&
+    !notTheirs.has(active.id) &&
+    rejection?.id !== active.id;
   const activeLink = active && !busy ? recordPath(active.type, active.recordId) : null;
   usePageKeys({
     ...(shown.length > 0
@@ -177,7 +220,7 @@ export default function ApprovalsInboxPage() {
     ...(decidable
       ? {
           a: { run: () => void decide(active, 'approved'), label: 'Approve the request' },
-          r: { run: () => setRejecting(active.id), label: 'Reject the request' },
+          r: { run: () => startReject(active.id), label: 'Reject the request' },
         }
       : {}),
     ...(activeLink
@@ -185,7 +228,29 @@ export default function ApprovalsInboxPage() {
       : {}),
   });
 
+  const review = cardView === 'review';
   const compact = cardView === 'compact';
+  const card = (request: InboxRequest, i: number) => (
+    <RequestCard
+      key={request.id}
+      request={request}
+      now={now}
+      active={i === activeIndex}
+      compact={compact}
+      review={review}
+      canDecide={canDecide && !notTheirs.has(request.id)}
+      rejecting={rejection?.id === request.id}
+      reason={rejection?.id === request.id ? rejection.reason : ''}
+      setReason={(reason) => setRejection({ id: request.id, reason })}
+      busy={busy}
+      deciding={deciding === request.id}
+      onFocus={() => setCursorAt({ view, index: i })}
+      onApprove={() => void decide(request, 'approved')}
+      onReject={(reason) => void decide(request, 'rejected', reason)}
+      onStartReject={() => startReject(request.id)}
+      onCancelReject={() => setRejection(null)}
+    />
+  );
   const reads = canView && box !== 'waiting' ? [source, waiting] : [source];
   const reloadAll = () => {
     for (const read of reads) read.reload();
@@ -205,7 +270,7 @@ export default function ApprovalsInboxPage() {
             updatedAt={reads.map((read) => read.updatedAt ?? null)}
           />
           <ButtonLink
-            to={`${APPROVALS_LIST}${type ? `?f.entity_type=${encodeURIComponent(type)}&status=all` : ''}`}
+            to={`${APPROVALS_LIST}?view=table${type ? `&f.entity_type=${encodeURIComponent(type)}&status=all` : ''}`}
             variant="quiet"
             icon={<ListFilter className="size-3.5" />}
           >
@@ -236,11 +301,10 @@ export default function ApprovalsInboxPage() {
             />
           ) : null)}
 
-        <SplitView
-          inspectorTitle="Inbox overview"
-          width="18rem"
+        <InboxLayout
+          review={review}
+          box={box}
           inspector={<InboxOverview mix={box === 'waiting' ? mix : null} canDecide={canDecide} />}
-          inspectorResetKeys={[box]}
         >
           <ErpStack tight>
             <ErpToolbar
@@ -332,26 +396,43 @@ export default function ApprovalsInboxPage() {
                     onClear={clearFilters}
                     onBox={showBox}
                   />
+                ) : review ? (
+                  <ReviewQueue
+                    label="Approval requests"
+                    items={shown}
+                    itemKey={(request) => request.id}
+                    activeIndex={activeIndex}
+                    onSelect={(index) => setCursorAt({ view, index })}
+                    summary={(request) => ({
+                      title: request.reference || requestLabel(request.type),
+                      subtitle: [
+                        request.reference && requestLabel(request.type),
+                        formatDateTime(request.createdAt),
+                      ]
+                        .filter(Boolean)
+                        .join(' · '),
+                      meta: isOverdue(request)
+                        ? 'Overdue'
+                        : request.status === 'pending'
+                          ? 'Waiting'
+                          : request.status,
+                      tone:
+                        isOverdue(request) || request.status === 'rejected'
+                          ? 'bad'
+                          : request.status === 'approved'
+                            ? 'good'
+                            : request.status === 'pending'
+                              ? 'warn'
+                              : 'neutral',
+                    })}
+                  >
+                    {(request, index) => (
+                      <ul className="m-0 list-none p-0">{card(request, index)}</ul>
+                    )}
+                  </ReviewQueue>
                 ) : (
                   <ErpStack as="ul" tight aria-label="Approval requests">
-                    {shown.map((request, i) => (
-                      <RequestCard
-                        key={request.id}
-                        request={request}
-                        now={now}
-                        active={i === activeIndex}
-                        compact={compact}
-                        canDecide={canDecide && !notTheirs.has(request.id)}
-                        rejecting={rejecting === request.id}
-                        busy={busy}
-                        deciding={deciding === request.id}
-                        onFocus={() => setCursorAt({ view, index: i })}
-                        onApprove={() => void decide(request, 'approved')}
-                        onReject={(reason) => void decide(request, 'rejected', reason)}
-                        onStartReject={() => setRejecting(request.id)}
-                        onCancelReject={() => setRejecting(null)}
-                      />
-                    ))}
+                    {shown.map(card)}
                   </ErpStack>
                 )}
               </PanelBoundary>
@@ -359,13 +440,16 @@ export default function ApprovalsInboxPage() {
             {box === 'waiting' && waiting.data && waiting.data.total > WAITING_SIZE && (
               <p className={cn(chromeText.xs, 'text-ink3')}>
                 {`${showingOf(WAITING_SIZE, waiting.data.total, 'request')}, newest first. `}
-                <Link className="text-[var(--eh-ink)] underline" to={APPROVALS_LIST}>
+                <Link
+                  className="text-[var(--eh-ink)] underline"
+                  to={`${APPROVALS_LIST}?view=table`}
+                >
                   See them all as a list
                 </Link>
               </p>
             )}
           </ErpStack>
-        </SplitView>
+        </InboxLayout>
       </ErpStack>
     </ErpPage>
   );

@@ -9,6 +9,7 @@ const MINE = 'operations:inbox:mine';
 const DECIDED = 'operations:inbox:decided';
 const failing = new Set<string>();
 const lastErrors = new Map<string, string>();
+const refused = new Set<string>();
 let waitingItems: Record<string, unknown>[] = [];
 const request = (id: string, type: string, createdAt = '2026-12-01T09:00:00Z') => ({
   id,
@@ -40,6 +41,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
           : undefined,
       error: failed ? 'Offline' : null,
       errorStatus: null,
+      lastErrorStatus: key && refused.has(key) ? 403 : null,
       loading: false,
       updatedAt: key && !failed ? Date.now() - 120_000 : null,
       lastError: key ? (lastErrors.get(key) ?? (failed ? 'Offline' : null)) : null,
@@ -105,6 +107,7 @@ afterEach(() => {
   cleanup();
   failing.clear();
   lastErrors.clear();
+  refused.clear();
   denied.clear();
   reloads.clear();
   waitingItems = [];
@@ -149,6 +152,20 @@ describe('ApprovalsInboxPage', () => {
     renderInbox('/erp/operations/inbox?box=decided');
     expect(screen.queryByRole('status', { name: 'Loading requests' })).toBeNull();
     expect(screen.getByText('You have not asked for any approval')).toBeTruthy();
+  });
+
+  it('removes cached requests and decision shortcuts when a refresh is refused', () => {
+    waitingItems = [request('a', 'expense')];
+    const path = '/erp/operations/inbox';
+    const view = render(inbox(path));
+    expect(screen.getByRole('list', { name: 'Approval requests' })).toBeTruthy();
+    lastErrors.set(WAITING, 'Access revoked');
+    refused.add(WAITING);
+    view.rerender(inbox(path));
+    expect(screen.queryByRole('list', { name: 'Approval requests' })).toBeNull();
+    expect(screen.queryByLabelText('Approvals at a glance')).toBeNull();
+    fireEvent.keyDown(document.body, { key: 'a' });
+    expect(decideCall).not.toHaveBeenCalled();
   });
 
   it('says when the requests were read', () => {
@@ -196,6 +213,49 @@ describe('ApprovalsInboxPage', () => {
     );
   });
 
+  it('reviews one request at a time and sends the selected id', async () => {
+    waitingItems = [request('a', 'expense'), request('b', 'leave_request')];
+    renderInbox('/erp/operations/inbox');
+    const queue = screen.getByRole('list', { name: 'Approval requests' });
+    const leave = within(queue).getByRole('button', { name: /Leave request/ });
+    expect(screen.getAllByRole('button', { name: 'Approve' })).toHaveLength(1);
+    fireEvent.click(leave);
+    expect(leave.getAttribute('aria-pressed')).toBe('true');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    });
+    expect(decideCall).toHaveBeenCalledWith('decideApprovalRequest', {
+      approval_id: 'b',
+      decision: 'approved',
+    });
+  });
+
+  it('keeps a rejection draft attached to its own request during review', () => {
+    waitingItems = [request('a', 'expense'), request('b', 'leave_request')];
+    renderInbox('/erp/operations/inbox');
+    const queue = screen.getByRole('list', { name: 'Approval requests' });
+    fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Why is it rejected?' }), {
+      target: { value: 'Missing receipt' },
+    });
+    fireEvent.click(within(queue).getByRole('button', { name: /Leave request/ }));
+    expect(screen.queryByRole('textbox', { name: 'Why is it rejected?' })).toBeNull();
+    fireEvent.click(within(queue).getByRole('button', { name: /Expense/ }));
+    expect(screen.getByDisplayValue('Missing receipt')).toBeTruthy();
+    expect(decideCall).not.toHaveBeenCalled();
+  });
+
+  it('does not expose decision actions or hotkeys to a viewer without approval rights', () => {
+    waitingItems = [request('a', 'expense')];
+    denied.add('approvalworkflow:approve');
+    renderInbox('/erp/operations/inbox');
+    expect(screen.getByRole('list', { name: 'Approval requests' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Reject' })).toBeNull();
+    fireEvent.keyDown(document.body, { key: 'a' });
+    expect(decideCall).not.toHaveBeenCalled();
+  });
+
   it('keeps focus on Approve while the decision is sent', async () => {
     waitingItems = [request('a', 'expense'), request('b', 'leave_request')];
     let settle: (value: null) => void = () => undefined;
@@ -206,6 +266,7 @@ describe('ApprovalsInboxPage', () => {
         }),
     );
     renderInbox('/erp/operations/inbox');
+    fireEvent.click(screen.getByRole('button', { name: 'Detailed cards' }));
     const [approve, other] = screen.getAllByRole('button', { name: 'Approve' });
     if (!approve || !other) throw new Error('no approve buttons');
     approve.focus();

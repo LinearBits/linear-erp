@@ -16,11 +16,16 @@ const DEFAULT_ACTIVE_SELECTOR =
 export interface ScrollFadeProps extends HTMLAttributes<HTMLDivElement> {
   /** Selector for the active item kept inside the visible strip when it changes. */
   readonly activeSelector?: string | undefined;
+  readonly revealOnResize?: boolean;
   /** Edge fade width in pixels (default 24). */
   readonly fade?: number | undefined;
 }
 
-function readEdges(el: HTMLElement): { readonly start: boolean; readonly end: boolean; readonly rtl: boolean } {
+function readEdges(el: HTMLElement): {
+  readonly start: boolean;
+  readonly end: boolean;
+  readonly rtl: boolean;
+} {
   const max = el.scrollWidth - el.clientWidth;
   if (max <= 1) return { start: false, end: false, rtl: false };
   const rtl = typeof getComputedStyle === 'function' && getComputedStyle(el).direction === 'rtl';
@@ -48,7 +53,15 @@ function supportsScrollTimeline(): boolean {
  * + Modern Web Guidance scrollability affordance hints).
  */
 export const ScrollFade = forwardRef<HTMLDivElement, ScrollFadeProps>(function ScrollFade(
-  { className, style, children, activeSelector = DEFAULT_ACTIVE_SELECTOR, fade = 24, ...props },
+  {
+    className,
+    style,
+    children,
+    activeSelector = DEFAULT_ACTIVE_SELECTOR,
+    revealOnResize,
+    fade = 24,
+    ...props
+  },
   forwardedRef,
 ) {
   const innerRef = useRef<HTMLDivElement | null>(null);
@@ -101,7 +114,12 @@ export const ScrollFade = forwardRef<HTMLDivElement, ScrollFadeProps>(function S
     if (!el) return undefined;
     el.addEventListener('scroll', update, { passive: true });
     const resize =
-      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => update()) : null;
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => {
+            if (revealOnResize) reveal('auto');
+            update();
+          })
+        : null;
     resize?.observe(el);
     if (el.firstElementChild) resize?.observe(el.firstElementChild);
 
@@ -124,7 +142,7 @@ export const ScrollFade = forwardRef<HTMLDivElement, ScrollFadeProps>(function S
       resize?.disconnect();
       mutation?.disconnect();
     };
-  }, [reveal, update]);
+  }, [reveal, revealOnResize, update]);
 
   const useFallbackMask = !supportsScrollTimeline();
   const fadeLeft = edges.rtl ? edges.end : edges.start;

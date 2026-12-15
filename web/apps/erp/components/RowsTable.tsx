@@ -18,7 +18,13 @@ export function RowsTable({
   };
 }) {
   const spec = rowsSpec(field);
-  const rows = useMemo(() => rowsFromValue(field, value), [field, value]);
+  const rows = useMemo(() => {
+    const nested =
+      field.readOnly && value && typeof value === 'object' && !Array.isArray(value)
+        ? (value as Record<string, unknown>)[field.key]
+        : undefined;
+    return rowsFromValue(field, nested ?? value);
+  }, [field, value]);
   const columns = useMemo(() => spec?.fields.filter((sub) => sub.column !== false) ?? [], [spec]);
   const fetched = useRefLabels(columns, rows);
   if (!spec || rows.length === 0) return <span className="text-ink3">—</span>;

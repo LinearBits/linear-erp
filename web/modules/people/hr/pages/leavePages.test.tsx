@@ -236,8 +236,49 @@ describe('LeaveCalendarPage', () => {
 });
 
 describe('LeaveApprovalsPage', () => {
+  it('withholds review actions without the leave approval permission', () => {
+    state.denied.add('leave_requests:approve');
+    show(<LeaveApprovalsPage />);
+    expect(screen.getByRole('list', { name: 'Leave requests' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Approve Ada Lovelace’s leave' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Reject Ada Lovelace’s leave' })).toBeNull();
+  });
+  it('reviews leave with its balance and routes chain decisions through the approval id', async () => {
+    reads.set(
+      'hr:leave-review:',
+      new Map([
+        [
+          'p1',
+          {
+            id: 'p1',
+            decision: 'workflow',
+            approvalId: 'ap1',
+            years: [{ year: 2026, days: 1, available: 10 }],
+          },
+        ],
+      ]),
+    );
+    show(<LeaveApprovalsPage />);
+    const queue = screen.getByRole('list', { name: 'Leave requests' });
+    expect(
+      within(queue)
+        .getByRole('button', { name: /Ada Lovelace/ })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
+    expect(screen.getByText('Family visit')).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Approve Ada Lovelace’s leave' }));
+    });
+    expect(call).toHaveBeenCalledWith('decideApprovalRequest', {
+      approval_id: 'ap1',
+      decision: 'approved',
+    });
+    expect(within(queue).getByText('Approved')).toBeTruthy();
+  });
+
   it('approves a request and keeps focus on its card in the new column', async () => {
     show(<LeaveApprovalsPage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Board' }));
     const approve = screen.getByRole('button', { name: 'Approve Ada Lovelace’s leave' });
     approve.focus();
     await act(async () => {
@@ -254,6 +295,7 @@ describe('LeaveApprovalsPage', () => {
 
   it('keeps focus on a rejected card in its new column', async () => {
     show(<LeaveApprovalsPage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Board' }));
     const reject = screen.getByRole('button', { name: 'Reject Ada Lovelace’s leave' });
     reject.focus();
     fireEvent.click(reject);

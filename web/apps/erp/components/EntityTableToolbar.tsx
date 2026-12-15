@@ -4,6 +4,7 @@ import {
   KanbanSquare,
   Layers,
   LayoutGrid,
+  PanelRight,
   Rows3,
   Rows4,
   Search,
@@ -31,13 +32,15 @@ import { EntityViewsMenu } from './EntityViewsMenu';
 import { ErpMenu } from './ErpMenu';
 import { ScrollFade } from './ScrollFade';
 import { Segments, type SegmentOption } from './Segments';
+import type { EntityLayout } from './useEntityTableParams';
+import './studioList.css';
 
 interface EntityTableToolbarProps {
   surface: ErpEntitySurface;
   surfaceKey: string;
   tabs: readonly SegmentOption<string>[];
   status: string;
-  mode: 'table' | 'cards' | 'board';
+  mode: EntityLayout;
   hasBoard: boolean;
   groupBy?: string | null | undefined;
   groupByFields?: readonly ErpEntityField[] | undefined;
@@ -64,7 +67,7 @@ interface EntityTableToolbarProps {
   onFilterChange: (key: string, value: ErpFilterValue | null) => void;
   onClearFilters: () => void;
   onGroupByChange?: ((key: string | null) => void) | undefined;
-  onModeChange: (mode: 'table' | 'cards' | 'board') => void;
+  onModeChange: (mode: EntityLayout) => void;
   onApplySavedSearch: (search: string) => void;
   onOpenAutomations: () => void;
   onExportCsv: (selection?: readonly ErpRecord[], format?: ExportFormat) => Promise<void>;
@@ -115,9 +118,9 @@ export function EntityTableToolbar({
 
   return (
     <>
-      <div className="mb-1.5 flex min-w-0 flex-wrap items-center gap-1.5">
+      <div className="erp-studio-tools flex min-w-0 flex-wrap items-center gap-1.5">
         {tabs.length > 0 && mode !== 'board' && (
-          <ScrollFade className="max-w-full">
+          <ScrollFade className="erp-studio-filters max-w-full basis-full" revealOnResize>
             <Segments
               label={`${surface.noun} status`}
               options={tabs}
@@ -193,15 +196,12 @@ export function EntityTableToolbar({
         />
         <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:ms-auto">
           <p
-            className={cn(
-              chromeText.xs,
-              'rounded-full border border-edge/70 bg-panel2/60 px-2 py-0.5 font-medium text-ink3 tabular-nums',
-            )}
+            className={cn(chromeText.xs, 'px-1 py-0.5 font-medium text-ink3 tabular-nums')}
             aria-live="polite"
           >
             {summaryText}
           </p>
-          <div className="inline-flex flex-wrap items-center gap-0.5 rounded-[var(--radius)] border border-edge/75 bg-panel2/45 p-0.5">
+          <div className="inline-flex max-w-full flex-wrap items-center gap-0.5">
             <div
               role="group"
               aria-label="Layout"
@@ -210,6 +210,7 @@ export function EntityTableToolbar({
               {(
                 [
                   ['table', 'Table', Table2],
+                  ['review', 'Review', PanelRight],
                   ['cards', 'Cards', LayoutGrid],
                   ...(hasBoard ? ([['board', 'Board', KanbanSquare]] as const) : []),
                 ] as const
@@ -343,7 +344,7 @@ export function EntityTableToolbar({
                     pinnedColumn={prefs.pinnedColumns[surfaceKey]}
                     hasCustomLayout={Boolean(
                       (prefs.columnOrder[surfaceKey]?.length ?? 0) > 0 ||
-                        prefs.pinnedColumns[surfaceKey],
+                      prefs.pinnedColumns[surfaceKey],
                     )}
                     hasHiddenColumns={hidden.size > 0}
                     onToggle={(key) =>
