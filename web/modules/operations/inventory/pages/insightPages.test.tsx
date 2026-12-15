@@ -202,7 +202,14 @@ const fixtures = (): Record<string, Read> => ({
       product_count: 2,
       item_count: 3,
       items: [
-        { product_id: 'p1', name: 'Bolt', sku: 'B', on_hand: 4, threshold: 5, low_items: 1 },
+        {
+          product_id: 'p1',
+          name: 'Bolt',
+          sku: 'B',
+          on_hand: 4,
+          threshold: 5,
+          low_items: 1,
+        },
         {
           product_id: 'p2',
           variant_id: 'v1',
@@ -552,7 +559,9 @@ describe('InventoryDashboardPage', () => {
 
   it('keeps warehouse and period in stock drill-through and labels company-wide reorder alerts', () => {
     show(InventoryDashboardPage, '/erp/inventory?warehouse=w2');
-    const links = screen.getByRole('navigation', { name: 'Inventory shortcuts' });
+    const links = screen.getByRole('navigation', {
+      name: 'Inventory shortcuts',
+    });
     expect(within(links).getByRole('link', { name: 'Stock flow' }).getAttribute('href')).toBe(
       '/erp/inventory/flow?range=14&warehouse=w2',
     );
@@ -631,7 +640,9 @@ describe('StockMatrixPage', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Matrix' }));
       expect(where()).toContain('view=table');
       expect(
-        screen.getByRole('table', { name: 'Stock on hand by item and warehouse' }),
+        screen.getByRole('table', {
+          name: 'Stock on hand by item and warehouse',
+        }),
       ).toBeTruthy();
     } finally {
       media.mockRestore();
@@ -645,36 +656,55 @@ describe('StockMatrixPage', () => {
       data: {
         items: [{ product_id: 'p1', warehouse_id: 'w1', quantity_on_hand: 0 }],
         complete: false,
+        covered: new Set(['p1']),
       },
       error: null,
     };
     show(StockMatrixPage, '/erp/inventory/matrix?view=review');
     const review = screen.getByRole('region', { name: 'Bolt' });
-    const locations = within(review).getByRole('list', { name: 'Stock by location' });
+    const locations = within(review).getByRole('list', {
+      name: 'Stock by location',
+    });
     expect(within(locations).getByText('0')).toBeTruthy();
-    expect(within(locations).getByText('Unknown')).toBeTruthy();
-    expect(within(review).getByText('Partial stock')).toBeTruthy();
-    expect(within(review).getByText('Quantity recorded')).toBeTruthy();
-    expect(within(review).queryByText('Total on hand')).toBeNull();
-    expect(screen.queryByText('Hide empty warehouses')).toBeNull();
+    expect(within(locations).getByText('No stock record')).toBeTruthy();
+    expect(within(review).getByText('Total on hand')).toBeTruthy();
     expect(within(review).queryByRole('link')).toBeNull();
+    press('j');
+    const incomplete = screen.getByRole('region', { name: 'Nut' });
+    const unknown = within(incomplete).getByRole('list', {
+      name: 'Stock by location',
+    });
+    expect(within(unknown).getAllByText('Unknown')).toHaveLength(2);
+    expect(within(incomplete).getByText('Partial stock')).toBeTruthy();
+    expect(within(incomplete).getByText('Incomplete records')).toBeTruthy();
+    expect(within(incomplete).queryByText('Total on hand')).toBeNull();
+    expect(screen.queryByText('Hide empty warehouses')).toBeNull();
+    expect(within(incomplete).queryByRole('link')).toBeNull();
   });
 
   it('avoids empty-stock claims and page totals when the matrix received only some rows', () => {
-    reads['entity:StockLevel:matrix:'] = { data: { items: [], complete: false }, error: null };
+    reads['entity:StockLevel:matrix:'] = {
+      data: { items: [], complete: false, covered: new Set() },
+      error: null,
+    };
     show(StockMatrixPage, '/erp/inventory/matrix?view=table');
     const table = within(
-      screen.getByRole('table', { name: 'Stock on hand by item and warehouse' }),
+      screen.getByRole('table', {
+        name: 'Stock on hand by item and warehouse',
+      }),
     );
     expect(screen.getByText(/Only part of the stock data loaded/)).toBeTruthy();
-    expect(table.getByRole('columnheader', { name: 'Recorded' })).toBeTruthy();
+    expect(table.getByRole('columnheader', { name: 'Total' })).toBeTruthy();
     expect(table.getAllByText('Partial stock')).toHaveLength(2);
     expect(table.getAllByText('Unknown')).toHaveLength(6);
     expect(table.queryByText('This page (2)')).toBeNull();
   });
 
   it('recovers from an obsolete server page while preserving the stock layout', async () => {
-    reads['entity:Product:matrix:all::3'] = { data: { items: [], total: 2 }, error: null };
+    reads['entity:Product:matrix:all::3'] = {
+      data: { items: [], total: 2 },
+      error: null,
+    };
     show(StockMatrixPage, '/erp/inventory/matrix?view=review&page=3');
     await waitFor(() => expect(where()).toBe('/erp/inventory/matrix?view=review'));
     expect(screen.getByRole('region', { name: 'Bolt' })).toBeTruthy();
@@ -682,7 +712,11 @@ describe('StockMatrixPage', () => {
   });
 
   it('does not label items out of stock before the level read settles', () => {
-    reads['entity:StockLevel:matrix:'] = { data: undefined, error: null, loading: true };
+    reads['entity:StockLevel:matrix:'] = {
+      data: undefined,
+      error: null,
+      loading: true,
+    };
     show(StockMatrixPage, '/erp/inventory/matrix?view=review');
     expect(screen.getByRole('status', { name: 'Loading stock levels' })).toBeTruthy();
     expect(screen.queryByRole('list', { name: 'Stock items' })).toBeNull();
@@ -1021,7 +1055,9 @@ describe('LandedCostPage', () => {
     };
     show(LandedCostPage, '/erp/inventory/landed-costs');
     expect(
-      screen.queryByRole('list', { name: 'Received deliveries without landed costs' }),
+      screen.queryByRole('list', {
+        name: 'Received deliveries without landed costs',
+      }),
     ).toBeNull();
     expect(screen.getByRole('button', { name: 'Allocate costs' })).toHaveProperty('disabled', true);
   });
@@ -1142,11 +1178,29 @@ describe('SerialTracePage', () => {
   });
 
   it('says older movements may be missing when the search for them was cut short', () => {
-    const unit = { id: 's1', serial: 'SN-1', product_id: 'p1', status: 'sold', created_at: recent };
-    const sale = { id: 'm1', movement_type: 'sale', quantity: -1, serial_number: 'SN-1' };
-    reads['entity:SerialNumber:trace:'] = { data: { items: [unit] }, error: null };
+    const unit = {
+      id: 's1',
+      serial: 'SN-1',
+      product_id: 'p1',
+      status: 'sold',
+      created_at: recent,
+    };
+    const sale = {
+      id: 'm1',
+      movement_type: 'sale',
+      quantity: -1,
+      serial_number: 'SN-1',
+    };
+    reads['entity:SerialNumber:trace:'] = {
+      data: { items: [unit] },
+      error: null,
+    };
     reads['entity:StockMovement:serial-trace:'] = {
-      data: { items: [{ ...sale, moved_at: recent }], total: 9000, truncated: true },
+      data: {
+        items: [{ ...sale, moved_at: recent }],
+        total: 9000,
+        truncated: true,
+      },
       error: null,
     };
     const note = /^Older movements may be missing: only the newest 1 that mention this serial/;
@@ -1154,11 +1208,19 @@ describe('SerialTracePage', () => {
     expect(screen.getByText(note)).toBeTruthy();
     unmount();
     reads['entity:StockMovement:serial-trace:'] = {
-      data: { items: [{ ...sale, moved_at: recent }], total: 1, truncated: false },
+      data: {
+        items: [{ ...sale, moved_at: recent }],
+        total: 1,
+        truncated: false,
+      },
       error: null,
     };
     show(SerialTracePage, '/erp/inventory/serial-trace?serial=SN-1');
-    expect(screen.getByRole('list', { name: 'Movements of this unit, oldest first' })).toBeTruthy();
+    expect(
+      screen.getByRole('list', {
+        name: 'Movements of this unit, oldest first',
+      }),
+    ).toBeTruthy();
     expect(screen.queryByText(note)).toBeNull();
   });
 });

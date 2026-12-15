@@ -109,7 +109,11 @@ vi.mock('@erp/hooks/useErpSession', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@erp/hooks/useErpSession')>();
   return {
     ...actual,
-    useErpBootstrap: () => ({ data: navMock.bootstrap, loading: false, error: null }),
+    useErpBootstrap: () => ({
+      data: navMock.bootstrap,
+      loading: false,
+      error: null,
+    }),
   };
 });
 
@@ -194,7 +198,10 @@ describe('Unified ERP shell integration', () => {
         </WorkspaceGate>
       </MemoryRouter>,
     );
-    expect(navMock.open).toHaveBeenCalledWith({ tenantId: 't-1', companyId: 'c-1' });
+    expect(navMock.open).toHaveBeenCalledWith({
+      tenantId: 't-1',
+      companyId: 'c-1',
+    });
     first.unmount();
 
     navMock.open.mockClear();
@@ -217,7 +224,9 @@ describe('Unified ERP shell integration', () => {
     );
 
     expect(screen.getByText(/Personal & Learning Mode/i)).toBeTruthy();
-    const learnLink = screen.getByRole('link', { name: /Learn Studio/i });
+    const learnLink = screen.getByRole('link', {
+      name: /^LinearBits Learn\b/i,
+    });
     fireEvent.click(learnLink);
     const studioHref = ERP_MODULES.find((m) => m.id === 'learn-studio')?.pages?.[0]?.href;
     expect(studioHref).toBeTruthy();
@@ -287,7 +296,9 @@ describe('Unified ERP shell integration', () => {
     // Career items are no longer dumped inline inside Tech Prep — switch cleanly via top switcher.
     expect(screen.queryByRole('link', { name: 'Find Jobs' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /Switch product/ }));
-    const jobsItem = await screen.findByRole('menuitem', { name: /Linear Jobs/ });
+    const jobsItem = await screen.findByRole('menuitem', {
+      name: /Linear Jobs/,
+    });
     fireEvent.click(jobsItem);
     expect(navMock.navigateToAppUrl).toHaveBeenCalledWith('/jobs');
   });
@@ -452,7 +463,9 @@ describe('Unified ERP shell integration', () => {
     const slot = screen
       .getByText('Continue where you left off')
       .closest('[data-erp-learn-section]');
-    const nav = screen.getByRole('navigation', { name: 'Tech Prep navigation' });
+    const nav = screen.getByRole('navigation', {
+      name: 'Tech Prep navigation',
+    });
     expect(slot).toBeTruthy();
     expect(nav.contains(slot as Node)).toBe(true);
     view.unmount();
@@ -538,7 +551,9 @@ describe('Unified ERP shell integration', () => {
       );
     }
     const view = render(<Shell open={false} />);
-    const trigger = screen.getByRole('button', { name: 'Open workspace navigation' });
+    const trigger = screen.getByRole('button', {
+      name: 'Open workspace navigation',
+    });
     trigger.focus();
     view.rerender(<Shell open />);
     const dialog = screen.getByRole('dialog', { name: 'Workspace navigation' });
@@ -546,7 +561,9 @@ describe('Unified ERP shell integration', () => {
       within(dialog).getByRole('button', { name: 'Close navigation menu' }),
     );
     expect(within(dialog).getByRole('button', { name: 'Light theme' })).toBeTruthy();
-    const rail = screen.getByRole('complementary', { name: 'Workspace sidebar' });
+    const rail = screen.getByRole('complementary', {
+      name: 'Workspace sidebar',
+    });
     const link = within(rail).getAllByRole('link')[0]!;
     link.focus();
     fireEvent.keyDown(link, { key: 'Escape' });
@@ -583,7 +600,9 @@ describe('Unified ERP shell integration', () => {
     );
     view.rerender(<Shell phone={false} />);
     await waitFor(() => {
-      const rail = screen.getByRole('complementary', { name: 'Workspace sidebar' });
+      const rail = screen.getByRole('complementary', {
+        name: 'Workspace sidebar',
+      });
       expect(rail.contains(document.activeElement)).toBe(true);
     });
   });
@@ -646,7 +665,9 @@ describe('Unified ERP shell integration', () => {
       expect(readAppSidebarBehavior()).toBe('closed');
     });
     expect(
-      screen.getByRole('complementary', { name: 'Workspace sidebar' }).getAttribute('data-behavior'),
+      screen
+        .getByRole('complementary', { name: 'Workspace sidebar' })
+        .getAttribute('data-behavior'),
     ).toBe('closed');
     first.unmount();
 
@@ -657,7 +678,9 @@ describe('Unified ERP shell integration', () => {
       expect(readErpPrefs().sidebarBehavior).toBe('open');
     });
     expect(
-      screen.getByRole('complementary', { name: 'Workspace sidebar' }).getAttribute('data-behavior'),
+      screen
+        .getByRole('complementary', { name: 'Workspace sidebar' })
+        .getAttribute('data-behavior'),
     ).toBe('open');
     second.unmount();
 
