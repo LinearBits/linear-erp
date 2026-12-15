@@ -169,7 +169,13 @@ export function OpenOrders({
       }),
     [shown, sort, supplierName],
   );
-  const listColumns = useMemo(() => orderColumns(context), [context]);
+  const listColumns = useMemo(
+    () =>
+      orderColumns(context).filter(
+        (column) => context.canSeeSuppliers || column.key !== 'supplier',
+      ),
+    [context],
+  );
   const openOrder = (o: ErpRecord) => void navigate(orderPath(String(o.id)));
   const { activeKey } = useListCursor(rows, orderKey, {
     onOpen: openOrder,
@@ -184,7 +190,9 @@ export function OpenOrders({
   const noMatches = {
     query: search,
     title: search.trim() ? `${unmatched} “${search.trim()}”` : unmatched,
-    hint: 'Search by order number or supplier name.',
+    hint: context.canSeeSuppliers
+      ? 'Search by order number or supplier name.'
+      : 'Search by order number.',
     onClear: clearFilters,
   };
   const toggleLate = (on: boolean) => {
@@ -228,7 +236,7 @@ export function OpenOrders({
               onClear={() => setQuery('')}
               label="Find an open order"
               printLabel="Search"
-              placeholder="Order or supplier"
+              placeholder={context.canSeeSuppliers ? 'Order or supplier' : 'Order number'}
               className="w-full sm:w-56"
             />
           </>
@@ -296,7 +304,7 @@ export function OpenOrders({
             footer={
               rows.length > 1 ? (
                 <tr>
-                  <th scope="row" colSpan={4} className={TOTAL_LABEL}>
+                  <th scope="row" colSpan={listColumns.length - 1} className={TOTAL_LABEL}>
                     Total
                   </th>
                   <td className="erp-num text-end">{totalsLine}</td>

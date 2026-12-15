@@ -22,6 +22,7 @@ const context: OrderContext = {
   approveOutcome: () => undefined,
   canReceive: false,
   canEmail: false,
+  canSeeSuppliers: true,
 };
 
 describe('OrderCard', () => {

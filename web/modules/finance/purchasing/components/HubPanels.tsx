@@ -78,7 +78,7 @@ export function QuotesToAward({
 
   return (
     <ErpSection
-      title="Quotes to award"
+      title={canAward ? 'Quotes to award' : 'Received quotes'}
       icon={FileText}
       landmark
       count={loaded && !error ? groups.length : undefined}
@@ -114,7 +114,7 @@ export function QuotesToAward({
         ) : (
           <ul className="m-0 list-none divide-y divide-edge p-0">
             {groups.slice(0, QUOTES_SHOWN).map((group) => {
-              const rfq = rfqs?.get(group.rfqId);
+              const rfq = canSeeRfqs ? rfqs?.get(group.rfqId) : undefined;
               const comparePath = erpModulePath('purchasing', `rfqs/${group.rfqId}`);
               return (
                 <li
@@ -122,21 +122,27 @@ export function QuotesToAward({
                   className="flex flex-col gap-1.5 px-[var(--erp-panel-pad,0.75rem)] py-2.5"
                 >
                   <p className={cn(chromeText.sm, 'm-0 flex items-baseline gap-2')}>
-                    <Link
-                      to={comparePath}
-                      className={cn(
-                        focusRing,
-                        'min-w-0 flex-1 truncate font-semibold text-ink hover:underline',
-                      )}
-                    >
-                      {str(rfq?.['title']) || 'Request for quotation'}
-                    </Link>
+                    {canSeeRfqs ? (
+                      <Link
+                        to={comparePath}
+                        className={cn(
+                          focusRing,
+                          'min-w-0 flex-1 truncate font-semibold text-ink hover:underline',
+                        )}
+                      >
+                        {str(rfq?.['title']) || 'Request for quotation'}
+                      </Link>
+                    ) : (
+                      <span className="min-w-0 flex-1 truncate font-semibold text-ink">
+                        Request for quotation
+                      </span>
+                    )}
                     <span className={cn(chromeText.xs, 'shrink-0 text-ink3')}>
                       {[str(rfq?.['rfq_number']), countOf(group.quotes.length, 'quote')]
                         .filter(Boolean)
                         .join(' · ')}
                     </span>
-                    <PanelLink to={comparePath}>Compare</PanelLink>
+                    {canSeeRfqs && <PanelLink to={comparePath}>Compare</PanelLink>}
                   </p>
                   <ul className="m-0 flex list-none flex-col gap-1 p-0">
                     {group.quotes.map((q) => {

@@ -13,6 +13,9 @@ const mocks = vi.hoisted(() => ({
   orders: [] as Record<string, unknown>[],
   metricsError: null as string | null,
   ordersError: null as string | null,
+  denied: new Set<string>(),
+  keys: [] as string[],
+  quotations: [] as Record<string, unknown>[],
 }));
 
 const ORDERS = [
@@ -48,6 +51,10 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
   useErpResource: (key: string | null) => {
     const base = { error: null, loading: false, reload: vi.fn(), updatedAt: Date.now() - 120_000 };
     if (key === null) return { ...base, data: undefined, updatedAt: null };
+    mocks.keys.push(key);
+    if (key === 'entity:VendorQuotation:to-award') {
+      return { ...base, data: { items: mocks.quotations, total: mocks.quotations.length } };
+    }
     if (key === 'purchasing:metrics')
       return mocks.metricsError
         ? { ...base, data: undefined, error: mocks.metricsError }
@@ -74,7 +81,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({
   useErpBootstrap: () => ({ data: undefined }),
-  useErpCan: () => () => true,
+  useErpCan: () => (permission: string) => !mocks.denied.has(permission),
   useErpCurrency: () => 'USD',
 }));
 vi.mock('@erp/components/ErpPage', () => ({
@@ -113,6 +120,9 @@ beforeEach(() => {
   mocks.orders = ORDERS;
   mocks.metricsError = null;
   mocks.ordersError = null;
+  mocks.denied.clear();
+  mocks.keys = [];
+  mocks.quotations = [];
 });
 afterEach(() => {
   cleanup();
@@ -120,6 +130,30 @@ afterEach(() => {
 });
 
 describe('ProcurementHubPage', () => {
+  it('limits the flow, board and list to the records this buyer can open', () => {
+    mocks.denied = new Set(['vendor:view', 'rfq:view', 'rfq:edit', 'goodsreceipt:view']);
+    mocks.quotations = [{ id: 'q1', rfq_id: 'r1', supplier_name: 'Textiles', total_amount: 40 }];
+    renderHub();
+    const flow = within(screen.getByRole('navigation', { name: 'Procurement flow' }));
+    expect(flow.getAllByRole('link')).toHaveLength(3);
+    expect(flow.queryByText('Open RFQs')).toBeNull();
+    expect(flow.queryByText('Received this month')).toBeNull();
+    expect(screen.getByText('Textiles')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'All quotations' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Compare' })).toBeNull();
+    expect(screen.queryByText('Top suppliers')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Acme Supplies' })).toBeNull();
+    expect(mocks.keys.some((key) => /^entity:(Vendor|RFQ):/.test(key))).toBe(false);
+    expect(mocks.keys).not.toContain('entity:PurchaseOrder:recent');
+    fireEvent.click(screen.getByRole('button', { name: 'List' }));
+    const table = screen.getByRole('table', { name: 'Open purchase orders' });
+    expect(within(table).queryByRole('columnheader', { name: /Supplier/ })).toBeNull();
+    expect(within(table).getByText('Total', { selector: 'tfoot th' }).getAttribute('colspan')).toBe(
+      '3',
+    );
+    expect(screen.getByPlaceholderText('Order number')).toBeTruthy();
+  });
+
   it('shows the open orders and when they were read', () => {
     renderHub();
     expect(screen.getByRole('heading', { name: 'Open orders' })).toBeTruthy();

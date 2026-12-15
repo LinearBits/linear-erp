@@ -28,6 +28,7 @@ export interface OrderContext {
   readonly approveOutcome: (orderId: string) => string | undefined;
   readonly canReceive: boolean;
   readonly canEmail: boolean;
+  readonly canSeeSuppliers: boolean;
 }
 
 /** One open order on the board: number, total, supplier, when it is due, and its next step. */
@@ -79,7 +80,7 @@ export function OrderCard({
           {formatMoney(num(order['total']), str(order['currency']) || context.currency)}
         </span>
       </div>
-      {supplierId && (
+      {context.canSeeSuppliers && supplierId && (
         <Link
           to={erpModulePath('purchasing', `suppliers/${supplierId}`)}
           className={cn(

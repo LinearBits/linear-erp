@@ -13,13 +13,13 @@ import { erpModulePath } from '@erp/erpPaths';
 import { formatCount } from '@erp/kit/format';
 import { ErpGrid } from '@erp/components/PageKit';
 
-/** Live counts per stage; undefined while loading or when the viewer may not see it. */
+/** Undefined counts are loading. Null stages are outside this viewer's permissions. */
 interface FlowCounts {
-  readonly rfqs: number | undefined;
-  readonly quotes: number | undefined;
+  readonly rfqs: number | null | undefined;
+  readonly quotes: number | null | undefined;
   readonly inProgress: number | undefined;
   readonly incoming: number | undefined;
-  readonly received: number | undefined;
+  readonly received: number | null | undefined;
 }
 
 interface FlowStage {
@@ -70,10 +70,11 @@ const STAGES: readonly FlowStage[] = [
 
 /** RFQ → quote → order → receipt as linked stages, each with its live count. */
 export function FlowStages({ counts }: { readonly counts: FlowCounts }) {
+  const stages = STAGES.filter(({ id }) => counts[id] !== null);
   return (
     <nav aria-label="Procurement flow">
       <ErpGrid as="ol" fit min="11rem">
-        {STAGES.map(({ id, icon: Icon, label, hint, to }, index) => {
+        {stages.map(({ id, icon: Icon, label, hint, to }, index) => {
           const count = counts[id];
           return (
             <li key={id} className="flex min-w-0 items-center gap-1.5">
@@ -90,12 +91,12 @@ export function FlowStages({ counts }: { readonly counts: FlowCounts }) {
                 <span className="min-w-0">
                   <span className={cn(chromeText.xs, 'block truncate text-ink3')}>{label}</span>
                   <span className="block text-[length:var(--fs-lg,1.125rem)] leading-tight font-semibold tabular-nums text-ink">
-                    {count === undefined ? '—' : formatCount(count)}
+                    {count == null ? '—' : formatCount(count)}
                   </span>
                   <span className={cn(chromeText.xs, 'block truncate text-ink3')}>{hint}</span>
                 </span>
               </Link>
-              {index < STAGES.length - 1 && (
+              {index < stages.length - 1 && (
                 <ArrowRight
                   aria-hidden="true"
                   className="hidden size-4 shrink-0 text-ink3 xl:block rtl:-scale-x-100"

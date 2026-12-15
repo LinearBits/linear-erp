@@ -71,6 +71,7 @@ export default function ProcurementHubPage() {
   const monthStart = `${today.slice(0, 7)}-01T00:00:00Z`;
   const canReceive = can('purchaseorder:receive') && isBackendOn(enabled, 'receiving');
   const canEmail = can('purchaseorder:edit');
+  const canSeeSuppliers = can('vendor:view');
   const canSeeRfq = can('rfq:view');
   const canSeeQuotes = can('vendorquotation:view');
   const canSeeReceipts = can('goodsreceipt:view') && isBackendOn(enabled, 'inventory');
@@ -105,13 +106,15 @@ export default function ProcurementHubPage() {
       signal,
     }),
   );
-  const recentOrders = useErpResource('entity:PurchaseOrder:recent', (signal) =>
-    listEntities('PurchaseOrder', {
-      size: BOARD_SAMPLE,
-      sort: '-issued_at',
-      fields: ORDER_FIELDS,
-      signal,
-    }),
+  const recentOrders = useErpResource(
+    canSeeSuppliers ? 'entity:PurchaseOrder:recent' : null,
+    (signal) =>
+      listEntities('PurchaseOrder', {
+        size: BOARD_SAMPLE,
+        sort: '-issued_at',
+        fields: ORDER_FIELDS,
+        signal,
+      }),
   );
   const quotes = useErpResource(canSeeQuotes ? 'entity:VendorQuotation:to-award' : null, (signal) =>
     listEntities('VendorQuotation', {
@@ -185,7 +188,7 @@ export default function ProcurementHubPage() {
     [openOrders, sampleOrders],
   );
   const suppliers = useErpResource(
-    supplierIds.length ? `entity:Vendor:labels:${supplierIds.join(',')}` : null,
+    canSeeSuppliers && supplierIds.length ? `entity:Vendor:labels:${supplierIds.join(',')}` : null,
     async (signal) => {
       const rows = await fetchEntitiesById('Vendor', supplierIds, signal);
       return new Map(rows.map((r) => [String(r.id), pickRecordLabel(r)]));
@@ -197,7 +200,7 @@ export default function ProcurementHubPage() {
   );
   const rfqIds = useMemo(() => quoteGroups.map((g) => g.rfqId).sort(), [quoteGroups]);
   const rfqs = useErpResource(
-    rfqIds.length ? `entity:RFQ:labels:${rfqIds.join(',')}` : null,
+    canSeeRfq && rfqIds.length ? `entity:RFQ:labels:${rfqIds.join(',')}` : null,
     async (signal) => {
       const rows = await fetchEntitiesById('RFQ', rfqIds, signal);
       return new Map(rows.map((r) => [String(r.id), r]));
@@ -213,10 +216,12 @@ export default function ProcurementHubPage() {
       currency,
       canReceive,
       canEmail,
-      supplierName: (supplierId: string) => suppliers.data?.get(supplierId),
+      canSeeSuppliers,
+      supplierName: (supplierId: string) =>
+        canSeeSuppliers ? suppliers.data?.get(supplierId) : undefined,
       approveOutcome: (orderId: string) => approveOutcomes.data?.outcomes?.[orderId],
     }),
-    [today, currency, canReceive, canEmail, suppliers.data, approveOutcomes.data],
+    [today, currency, canReceive, canEmail, canSeeSuppliers, suppliers.data, approveOutcomes.data],
   );
 
   // Exact counts per stage from the server; the board's sample may be cut short.
@@ -266,7 +271,7 @@ export default function ProcurementHubPage() {
   const quotesPanel = canSeeQuotes && (
     <QuotesToAward
       groups={quoteGroups}
-      rfqs={rfqs.data}
+      rfqs={canSeeRfq ? rfqs.data : undefined}
       loaded={Boolean(quotes.data)}
       error={quotes.error}
       onRetry={quotes.reload}
@@ -275,7 +280,7 @@ export default function ProcurementHubPage() {
       canSeeRfqs={canSeeRfq}
     />
   );
-  const topPanel = (
+  const topPanel = canSeeSuppliers && (
     <TopSuppliers
       top={top}
       supplierName={(supplierId) => suppliers.data?.get(supplierId)}
@@ -341,13 +346,13 @@ export default function ProcurementHubPage() {
 
         <FlowStages
           counts={{
-            rfqs: canSeeRfq ? rfqOpen.data : undefined,
-            quotes: canSeeQuotes ? quotesOpen.data : undefined,
+            rfqs: canSeeRfq ? rfqOpen.data : null,
+            quotes: canSeeQuotes ? quotesOpen.data : null,
             inProgress: orders.data
               ? stageCount('draft') + stageCount('submitted') + stageCount('approved')
               : undefined,
             incoming: orders.data ? toReceive : undefined,
-            received: canSeeReceipts ? receivedThisMonth.data : undefined,
+            received: canSeeReceipts ? receivedThisMonth.data : null,
           }}
         />
 
@@ -379,7 +384,7 @@ export default function ProcurementHubPage() {
           }
         />
 
-        {quotesPanel ? (
+        {topPanel && quotesPanel ? (
           <>
             <ErpColumns template="2fr 1fr">
               {quotesPanel}
@@ -387,13 +392,13 @@ export default function ProcurementHubPage() {
             </ErpColumns>
             {deliveriesPanel}
           </>
-        ) : deliveriesPanel ? (
+        ) : (topPanel || quotesPanel) && deliveriesPanel ? (
           <ErpColumns template="2fr 1fr">
-            {topPanel}
+            {topPanel || quotesPanel}
             {deliveriesPanel}
           </ErpColumns>
         ) : (
-          topPanel
+          topPanel || quotesPanel || deliveriesPanel
         )}
       </ErpStack>
     </ErpPage>
