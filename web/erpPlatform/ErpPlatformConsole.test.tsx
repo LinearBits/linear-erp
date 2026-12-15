@@ -312,3 +312,79 @@ describe('Tenant modules', () => {
     expect(screen.getByRole('alert').textContent).toContain('Permission denied');
   });
 });
+
+describe('Platform operations', () => {
+  it.each([
+    ['dlq', 'queued events', 'Dead-letter queue is empty', { id: 'event', topic: 'private' }],
+    [
+      'announcements',
+      'announcements',
+      'No announcements yet.',
+      { id: 'post', title: 'private', message: 'secret' },
+    ],
+    ['demos', 'demo requests', 'No demo requests', { id: 'request', email: 'private' }],
+  ] as const)(
+    'distinguishes loading, unavailable and empty results in %s',
+    (tab, label, empty, entry) => {
+      const key = `platform:${tab}`;
+      reads.set(key, { loading: true });
+      const view = render(<ErpPlatformConsole tab={tab} />);
+      expect(screen.getByLabelText(`Loading ${label}`)).toBeTruthy();
+      expect(screen.queryByText(empty)).toBeNull();
+      reads.set(key, { data: [entry], error: 'Access revoked' });
+      view.rerender(<ErpPlatformConsole tab={tab} />);
+      expect(screen.queryByText(/private/)).toBeNull();
+      expect(screen.queryByText(empty)).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+      expect(reload).toHaveBeenCalledOnce();
+      reads.set(key, { data: [] });
+      view.rerender(<ErpPlatformConsole tab={tab} />);
+      expect(screen.getByText(empty)).toBeTruthy();
+    },
+  );
+
+  it('searches by tenant and shows attempt counts without exposing queue payloads', () => {
+    reads.set('platform:dlq', {
+      data: [
+        {
+          id: 'one',
+          topic: 'billing',
+          attempts: 3,
+          tenant_id: 'tenant-A',
+          payload: 'confidential',
+        },
+        { id: 'two', topic: 'payments', tenant_id: 'tenant-B' },
+      ],
+    });
+    render(<ErpPlatformConsole tab="dlq" />);
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search queued events' }), {
+      target: { value: 'tenant-a' },
+    });
+    expect(screen.getByText(/Attempts · 3/)).toBeTruthy();
+    expect(screen.queryByText('payments')).toBeNull();
+    expect(screen.queryByText('confidential')).toBeNull();
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Replay' }).disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Delete' }).disabled).toBe(true);
+  });
+
+  it('keeps demo request status and search filters together for a viewer', () => {
+    reads.set('platform:demos', {
+      data: [
+        { id: '1', name: 'Ali' },
+        { id: '2', name: 'Helen', handled: true },
+        { id: '3', name: 'Ray', handled: true },
+      ],
+    });
+    render(<ErpPlatformConsole tab="demos" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Handled' }));
+    expect(screen.queryByText('Ali')).toBeNull();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search demo requests' }), {
+      target: { value: 'Hel' },
+    });
+    expect(screen.getByText('Helen')).toBeTruthy();
+    expect(screen.queryByText('Ray')).toBeNull();
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Handled (reopen)' }).disabled,
+    ).toBe(true);
+  });
+});

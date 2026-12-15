@@ -1,10 +1,9 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { Megaphone, MessageSquare, Play, ShieldAlert, Trash2 } from 'lucide-react';
+import { Megaphone, Play, Trash2 } from 'lucide-react';
 import {
   Btn,
   Chip,
   cn,
-  EmptyState,
   Field,
   INPUT_CLS,
   Notice,
@@ -24,7 +23,7 @@ import {
   setDemoRequestHandled,
   togglePlatformPlugin,
 } from './api/platformApi';
-import { invalidateErpResources, useErpResource } from './api/useErpResource';
+import { invalidateErpResources } from './api/useErpResource';
 import { PlatformCollection } from './PlatformCollection';
 import { usePlatformRead } from './usePlatformRead';
 import { ErpPlatformAccessProvider } from './access';
@@ -117,19 +116,16 @@ export function ErpPlatformConsole({
     tab === 'plugins' ? 'platform:enablement' : null,
     fetchPlatformEnablementMatrix,
   );
-  const dlq = useErpResource(tab === 'dlq' ? 'platform:dlq' : null, fetchPlatformDlq, {
-    unscoped: true,
-  });
-  const announcements = useErpResource(
+  const dlq = usePlatformRead(tab === 'dlq' ? 'platform:dlq' : null, fetchPlatformDlq);
+  const announcements = usePlatformRead(
     tab === 'announcements' ? 'platform:announcements' : null,
     fetchPlatformAnnouncements,
-    { unscoped: true },
   );
-  const demos = useErpResource(
+  const demos = usePlatformRead(
     tab === 'demos' ? 'platform:demos' : null,
     fetchPlatformDemoRequests,
-    { unscoped: true },
   );
+  const publishing = pendingFor('platform:announcements', null);
 
   const runMutation = async ({
     resource,
@@ -339,31 +335,31 @@ export function ErpPlatformConsole({
         )}
 
         {tab === 'dlq' && (
-          <ErpPanel title="Outbox Dead-Letter Queue">
-            {dlq.error && (
-              <Notice
-                className="m-3"
-                badge="Error"
-                badgeTone="warning"
-                title="Could not load DLQ"
-                description={dlq.error}
-              />
-            )}
-            {(dlq.data ?? []).length === 0 ? (
-              <EmptyState
-                icon={<ShieldAlert />}
-                title="Dead-letter queue is empty"
-                hint="All background outbox events delivered cleanly."
-              />
-            ) : (
-              <ul className="divide-y divide-edge">
-                {(dlq.data ?? []).map((entry) => (
+          <PlatformCollection
+            title="Outbox Dead-Letter Queue"
+            label="queued events"
+            empty="Dead-letter queue is empty"
+            read={dlq}
+            terms={(row) => [row.topic, row.tenant_id, row.error, row.id]}
+          >
+            {(visible) => (
+              <ul className="divide-y divide-edge [overflow-wrap:anywhere]">
+                {visible.map((entry) => (
                   <li
                     key={entry.id}
                     className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm"
                   >
                     <div className="min-w-0 flex-1">
                       <div className="font-medium text-ink">{entry.topic || entry.id}</div>
+                      <p className="text-xs text-ink3">
+                        {[
+                          entry.tenant_id,
+                          entry.attempts != null ? `Attempts · ${entry.attempts}` : null,
+                          entry.created_at && new Date(entry.created_at).toLocaleString(),
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </p>
                       <div className="text-xs text-bad">{entry.error || 'Unknown failure'}</div>
                     </div>
                     <div className="flex items-center gap-2">
@@ -406,11 +402,11 @@ export function ErpPlatformConsole({
                 ))}
               </ul>
             )}
-          </ErpPanel>
+          </PlatformCollection>
         )}
 
         {tab === 'announcements' && (
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="erp-platform-announcements grid gap-4">
             <ErpPanel title="Publish Announcement">
               <form
                 onSubmit={(e) => void handleSaveAnnouncement(e)}
@@ -420,7 +416,7 @@ export function ErpPlatformConsole({
                   <TextInput
                     value={announcementTitle}
                     onChange={(e) => setAnnouncementTitle(e.target.value)}
-                    disabled={!canManage}
+                    disabled={!canManage || publishing}
                     required
                   />
                 </Field>
@@ -428,7 +424,7 @@ export function ErpPlatformConsole({
                   <select
                     className={cn(INPUT_CLS, 'erp-select')}
                     value={announcementSeverity}
-                    disabled={!canManage}
+                    disabled={!canManage || publishing}
                     onChange={(e) =>
                       setAnnouncementSeverity(e.target.value as 'info' | 'warning' | 'critical')
                     }
@@ -443,7 +439,7 @@ export function ErpPlatformConsole({
                     rows={3}
                     value={announcementMessage}
                     onChange={(e) => setAnnouncementMessage(e.target.value)}
-                    disabled={!canManage}
+                    disabled={!canManage || publishing}
                     required
                   />
                 </Field>
@@ -453,87 +449,109 @@ export function ErpPlatformConsole({
                     value={announcementActionUrl}
                     onChange={(e) => setAnnouncementActionUrl(e.target.value)}
                     placeholder="https://… or /erp/…"
-                    disabled={!canManage}
+                    disabled={!canManage || publishing}
                   />
                 </Field>
                 <Btn
                   type="submit"
                   variant="primary"
-                  disabled={!canManage || pendingFor('platform:announcements', null)}
+                  loading={publishing}
+                  disabled={
+                    !canManage ||
+                    publishing ||
+                    !announcementTitle.trim() ||
+                    !announcementMessage.trim()
+                  }
                   icon={<Megaphone className="size-3.5" />}
                 >
                   Publish
                 </Btn>
               </form>
             </ErpPanel>
-            <ErpPanel title="Existing Announcements">
-              <ul className="divide-y divide-edge">
-                {(announcements.data ?? []).map((item) => (
-                  <li key={item.id} className="flex items-start justify-between gap-2 p-3 text-sm">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2 font-medium text-ink">
-                        <span>{item.title}</span>
-                        {item.severity && (
-                          <Chip
-                            tone={
-                              item.severity === 'critical'
-                                ? 'bad'
-                                : item.severity === 'warning'
-                                  ? 'warn'
-                                  : 'muted'
-                            }
-                            icon={null}
+            <PlatformCollection
+              title="Existing Announcements"
+              label="announcements"
+              empty="No announcements yet."
+              read={announcements}
+              terms={(row) => [row.title, row.message, row.severity]}
+            >
+              {(visible) => (
+                <ul className="divide-y divide-edge [overflow-wrap:anywhere]">
+                  {visible.map((item) => (
+                    <li
+                      key={item.id}
+                      className="flex flex-wrap items-start justify-between gap-2 p-3 text-sm"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2 font-medium text-ink">
+                          <span>{item.title}</span>
+                          {item.severity && (
+                            <Chip
+                              tone={
+                                item.severity === 'critical'
+                                  ? 'bad'
+                                  : item.severity === 'warning'
+                                    ? 'warn'
+                                    : 'muted'
+                              }
+                              icon={null}
+                            >
+                              {item.severity}
+                            </Chip>
+                          )}
+                        </div>
+                        <p className="text-xs text-ink2">{item.message}</p>
+                        {item.action_url && (
+                          <a
+                            href={item.action_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="mt-1 inline-block text-xs text-accent hover:underline"
                           >
-                            {item.severity}
-                          </Chip>
+                            {item.action_url}
+                          </a>
                         )}
                       </div>
-                      <p className="text-xs text-ink2">{item.message}</p>
-                      {item.action_url && (
-                        <a
-                          href={item.action_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="mt-1 inline-block text-xs text-accent hover:underline"
-                        >
-                          {item.action_url}
-                        </a>
-                      )}
-                    </div>
-                    <Btn
-                      size="xs"
-                      variant="ghost"
-                      disabled={!canManage || pendingFor('platform:announcements', item.id)}
-                      icon={<Trash2 className="size-3" />}
-                      onClick={() =>
-                        void runMutation({
-                          resource: 'platform:announcements',
-                          id: item.id,
-                          execute: () => deletePlatformAnnouncement(item.id),
-                          success: 'Announcement removed',
-                          failure: 'Could not delete announcement',
-                        })
-                      }
-                    >
-                      Remove
-                    </Btn>
-                  </li>
-                ))}
-                {!announcements.loading && (announcements.data?.length ?? 0) === 0 && (
-                  <li className="px-3 py-4 text-center text-xs text-ink3">No announcements yet.</li>
-                )}
-              </ul>
-            </ErpPanel>
+                      <Btn
+                        size="xs"
+                        variant="ghost"
+                        disabled={!canManage || pendingFor('platform:announcements', item.id)}
+                        icon={<Trash2 className="size-3" />}
+                        onClick={() =>
+                          void runMutation({
+                            resource: 'platform:announcements',
+                            id: item.id,
+                            execute: () => deletePlatformAnnouncement(item.id),
+                            success: 'Announcement removed',
+                            failure: 'Could not delete announcement',
+                          })
+                        }
+                      >
+                        Remove
+                      </Btn>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </PlatformCollection>
           </div>
         )}
 
         {tab === 'demos' && (
-          <ErpPanel title="Sales Demo Requests">
-            {(demos.data ?? []).length === 0 ? (
-              <EmptyState icon={<MessageSquare />} title="No demo requests" />
-            ) : (
-              <ul className="divide-y divide-edge">
-                {(demos.data ?? []).map((item) => (
+          <PlatformCollection
+            title="Sales Demo Requests"
+            label="demo requests"
+            empty="No demo requests"
+            read={demos}
+            terms={(row) => [row.name, row.email, row.company, row.message]}
+            filters={[
+              { label: 'Open', matches: (row) => !row.handled },
+              { label: 'Handled', matches: (row) => !!row.handled },
+            ]}
+          >
+            {(visible) => (
+              <ul className="divide-y divide-edge [overflow-wrap:anywhere]">
+                {visible.map((item) => (
                   <li
                     key={item.id}
                     className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm"
@@ -543,6 +561,11 @@ export function ErpPlatformConsole({
                         {item.name || item.email} {item.company ? `· ${item.company}` : ''}
                       </div>
                       <div className="text-xs text-ink2">{item.email}</div>
+                      {item.created_at && (
+                        <time className="text-xs text-ink3" dateTime={item.created_at}>
+                          {new Date(item.created_at).toLocaleString()}
+                        </time>
+                      )}
                       {item.message && <p className="mt-1 text-xs text-ink3">{item.message}</p>}
                     </div>
                     <Btn
@@ -567,7 +590,7 @@ export function ErpPlatformConsole({
                 ))}
               </ul>
             )}
-          </ErpPanel>
+          </PlatformCollection>
         )}
       </div>
     </ErpPlatformAccessProvider>

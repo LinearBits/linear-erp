@@ -202,3 +202,10 @@
     min-block-size: 2.75rem;
   }
 }
+
+@container erp-console (min-width: 54rem) {
+  .erp-platform-announcements {
+    grid-template-columns: minmax(17rem, 2fr) minmax(0, 3fr);
+    align-items: start;
+  }
+}
