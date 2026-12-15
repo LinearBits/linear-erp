@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, type FormEvent, type MouseEvent } from 'reac
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Building2, Search } from 'lucide-react';
 import { hueForCategory } from '@linearbits/sdk';
-import { chromeText, cn, focusRing, INPUT_CLS } from '@linearbits/sdk/ui';
+import { chromeText, cn, focusRing, InnerSideBarTitle, INPUT_CLS } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import {
   ErpConfigurationContext,
@@ -189,7 +189,7 @@ export function SettingsWorkspace() {
           <div className="flex min-h-0 min-w-0 flex-1 flex-col @min-[58rem]/settings:flex-row">
             <aside
               data-erp-hue={settingsModule && hueForCategory(settingsModule.category)}
-              className="shrink-0 border-edge bg-panel2/35 @min-[58rem]/settings:w-52 @min-[58rem]/settings:overflow-y-auto @min-[58rem]/settings:border-e"
+              className="shrink-0 border-edge bg-surface-75 @min-[58rem]/settings:w-56 @min-[58rem]/settings:overflow-y-auto @min-[58rem]/settings:border-e"
             >
               <div className="flex flex-wrap items-center gap-2 border-b border-edge px-3 py-2 @min-[58rem]/settings:flex-col @min-[58rem]/settings:items-stretch @min-[58rem]/settings:gap-2.5 @min-[58rem]/settings:py-3">
                 {company?.name && (
@@ -241,37 +241,48 @@ export function SettingsWorkspace() {
               </div>
               <nav
                 aria-label="Settings sections"
-                className="hidden space-y-3 px-2 py-3 @min-[58rem]/settings:block"
+                className="hidden space-y-3.5 px-2 py-3 @min-[58rem]/settings:block"
               >
                 {groups
                   .filter((group) => group.destinations.length)
                   .map((group) => (
                     <div key={group.title}>
-                      <p className={cn(chromeText.xs, 'px-2 pb-1 font-semibold text-ink3')}>
+                      <InnerSideBarTitle className="px-2 pb-1">
                         {group.title}
-                      </p>
-                      <ul>
-                        {group.destinations.map(({ app, href, title }) => (
-                          <li key={href}>
-                            <Link
-                              to={href}
-                              onClick={(event) => follow(event, href)}
-                              aria-current={active === href ? 'page' : undefined}
-                              className={cn(
-                                chromeText.sm,
-                                focusRing,
-                                'flex min-h-8 items-center gap-2 rounded-md px-2 py-1 text-ink2 hover:bg-panel2 hover:text-ink',
-                                active === href &&
-                                  'bg-[var(--eh-soft)] font-medium text-[var(--eh-ink)]',
-                              )}
-                            >
-                              {app && <app.icon aria-hidden="true" className="size-3.5 shrink-0" />}
-                              <span className="truncate" title={title}>
-                                {title}
-                              </span>
-                            </Link>
-                          </li>
-                        ))}
+                      </InnerSideBarTitle>
+                      <ul className="space-y-0.5">
+                        {group.destinations.map(({ app, href, title }) => {
+                          const isActive = active === href;
+                          return (
+                            <li key={href}>
+                              <Link
+                                to={href}
+                                onClick={(event) => follow(event, href)}
+                                aria-current={isActive ? 'page' : undefined}
+                                className={cn(
+                                  chromeText.sm,
+                                  focusRing,
+                                  'relative flex min-h-7 items-center gap-2 rounded-[var(--radius)] px-2 py-1 text-ink2 transition-colors hover:bg-panel2 hover:text-ink pointer-coarse:min-h-11',
+                                  isActive &&
+                                    'bg-[var(--eh-soft)] font-medium text-[var(--eh-ink)]',
+                                )}
+                              >
+                                {isActive ? (
+                                  <span
+                                    aria-hidden="true"
+                                    className="absolute inset-y-1 start-0 w-0.5 rounded-full bg-[var(--eh-ink,var(--accent))]"
+                                  />
+                                ) : null}
+                                {app && (
+                                  <app.icon aria-hidden="true" className="size-3.5 shrink-0" />
+                                )}
+                                <span className="truncate" title={title}>
+                                  {title}
+                                </span>
+                              </Link>
+                            </li>
+                          );
+                        })}
                       </ul>
                     </div>
                   ))}

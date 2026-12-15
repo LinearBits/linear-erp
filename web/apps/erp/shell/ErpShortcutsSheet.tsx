@@ -91,16 +91,16 @@ function ShortcutList({ groups }: { readonly groups: readonly ShortcutGroup[] })
       )}
       {visible.map((group) => (
         <section key={group.title}>
-          <h3
-            className={cn(chromeText.xs, 'mb-1.5 font-semibold tracking-wide text-ink3 uppercase')}
-          >
+          <h3 className="mb-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-ink3">
             {group.title}
           </h3>
-          <dl className="flex flex-col divide-y divide-edge rounded-[var(--radius)] border border-edge">
+          <dl className="flex flex-col divide-y divide-edge rounded-[var(--radius)] border border-edge bg-panel">
             {group.keys.map(([key, what]) => (
               <div key={`${key}\u0000${what}`} className="flex items-center gap-3 px-3 py-2">
-                <dt className="w-20 shrink-0">
-                  <kbd className="erp-kbd">{key}</kbd>
+                <dt className="w-24 shrink-0">
+                  <kbd className="erp-kbd inline-flex min-h-[20px] min-w-[20px] items-center justify-center rounded border border-edge bg-surface-75 px-1.5 font-mono text-[11px] leading-none text-ink2">
+                    {key}
+                  </kbd>
                 </dt>
                 <dd className={cn(chromeText.sm, 'm-0 min-w-0 wrap-anywhere text-ink2')}>{what}</dd>
               </div>

@@ -751,4 +751,4 @@ The ERP is drawn in one vibrant, compact language (`styles/erp.css`, imported by
 
 ## License
 
-The ERP backend (`backend/`), web modules (`web/`), and shared ERP domain packages (`packages/erp-shared/`) are licensed under GNU Affero General Public License v3.0 or later (`AGPL-3.0-or-later`). See [LICENSE](../../../../LICENSE), [backend/LICENSE](../../../../backend/LICENSE), and [packages/erp-shared/LICENSE](../../../../packages/erp-shared/LICENSE).
+The [ERP application](../../../LICENSE-MAP.md#application-code) uses [BUSL-1.1](../../../LICENSE) with [Canvas exclusions](../../../LICENSE-CANVAS.md). The [shared contracts](../../../packages/erp-shared/LICENSE), add-ons and ERP ML service retain AGPL-3.0-or-later. Keep the applicable [notices](../../../NOTICE) and previous grants.

@@ -1,6 +1,6 @@
 # Security policy for LinearBits ERP
 
-Contact the repository administrator (@ahmedsamirahmedsamir) directly using the team’s approved private channel. If you cannot reach them, contact another LinearBits administrator privately. Keep vulnerability details out of issues, discussions and pull requests.
+Email [security@linearbits.com](mailto:security@linearbits.com), the address listed in [security.txt](https://linearbits.com/.well-known/security.txt). If the repository’s **Security** tab offers **Report a vulnerability**, you can also use that private form. Keep vulnerability details out of issues, discussions and pull requests.
 
 ## What to include
 

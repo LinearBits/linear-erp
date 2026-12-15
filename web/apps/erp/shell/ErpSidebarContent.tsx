@@ -18,7 +18,14 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
 } from 'lucide-react';
-import { chromeText, cn, focusRing, ProgressRingSvg, RADIUS_CTRL } from '@linearbits/sdk/ui';
+import {
+  chromeText,
+  cn,
+  focusRing,
+  KeyboardShortcut,
+  ProgressRingSvg,
+  RADIUS_CTRL,
+} from '@linearbits/sdk/ui';
 import { navigateToAppUrl } from '@/lib/navigation/appRoute';
 import { subscribeAppLocation } from '@/lib/navigation/useAppLocation';
 import { shortcutHint } from '@/lib/utils/keyboard';
@@ -326,9 +333,7 @@ export function ErpSidebarContent({
             ) : (
               <>
                 <span className="flex-1 truncate text-left">Jump to…</span>
-                <kbd aria-hidden="true" className="erp-kbd">
-                  {shortcutHint('K')}
-                </kbd>
+                <KeyboardShortcut keys={['Meta', 'K']} variant="pill" className="erp-kbd" />
               </>
             )}
           </button>
@@ -508,7 +513,7 @@ export function ErpSidebarContent({
       {!isGuest && !collapsed && visible.length > 0 && (
         <footer
           aria-label="Workspace suite coverage"
-          className="flex shrink-0 items-center justify-between gap-2 border-t border-edge/70 px-2.5 py-1.5"
+          className="flex shrink-0 items-center justify-between gap-2 border-t border-edge bg-surface-75 px-2.5 py-1.5"
         >
           <span className="inline-flex min-w-0 items-center gap-1.5">
             <ProgressRingSvg

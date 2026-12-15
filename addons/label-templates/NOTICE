@@ -1,21 +1,18 @@
-LinearBits ERP (linear-erp)
+LinearBits ERP label templates (@linearbits/label-templates)
 Copyright (C) 2026 Ahmed Abdelmaaboud
 Linear Bits LLC operates LinearBits.
 
-The LinearBits ERP suite includes the Go backend, web modules, shared
-contracts, ERP ML and data add-ons mounted into the LinearBits platform.
+The first-party material in this label template add-on is licensed under
+the GNU Affero General Public License, version 3 or (at your option) any
+later version (AGPL-3.0-or-later). See the accompanying LICENSE for the
+full text. The additional terms below apply only to covered material.
 
-First-party ERP software, including Premium features, is licensed
-under the GNU Affero General Public License, version 3 or (at your option)
-any later version (AGPL-3.0-or-later), except for the Canvas paths in
-LICENSE-MAP.md. Those paths are governed by LICENSE-CANVAS.md. Earlier
-grants remain in force. See LICENSE for the full AGPL text. The additional
-terms below apply only to AGPL-covered material.
+Independent packages, third-party code, assets and trademarks retain their
+own terms. Earlier permissions remain in force.
 
-Separately licensed packages, content, artwork, brands and third-party
-material retain their own terms. Earlier permissions remain in force.
-See LICENSE-MAP.md, COMMERCIAL-LICENSE.md and CLA.md in the repository
-for the license map, commercial licensing and contributor agreement.
+Project credits and trademark policy:
+https://github.com/LinearBits/linear-erp-oss/blob/main/ATTRIBUTIONS.md
+https://github.com/LinearBits/linear-erp-oss/blob/main/TRADEMARKS.md
 
 ===============================================================================
 Additional terms under section 7 of the GNU Affero General Public License v3

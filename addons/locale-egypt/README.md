@@ -111,8 +111,8 @@ An accountant should confirm these before the pack is relied on for a company's 
 
 ## Contributing
 
-Corrections and improvements are welcome. Read [CONTRIBUTING.md](../../CONTRIBUTING.md), and use the **Add-on data error** issue template to report a mistake. Everyone taking part follows the [Code of Conduct](../../CODE_OF_CONDUCT.md). Report security issues as described in [SECURITY.md](../../SECURITY.md).
+Read the [contribution guide](../../CONTRIBUTING.md) and use the [Add-on data error form](https://github.com/LinearBits/linear-erp-oss/issues/new?template=addon_data_error.yml) to identify the affected account or rule. Include its effective date and a public source when available. Follow the [Code of Conduct](../../CODE_OF_CONDUCT.md) and [report security issues privately](../../SECURITY.md).
 
 ## License
 
-Copyright © 2026 Ahmed Abdelmaaboud / LinearBits. Licensed under the [GNU Affero General Public License v3.0 or later](LICENSE), the same license as Linear Pad.
+Copyright © 2026 Ahmed Abdelmaaboud / LinearBits. This add-on uses the [GNU Affero General Public License v3.0 or later](LICENSE). See [NOTICE](NOTICE) for attribution.
