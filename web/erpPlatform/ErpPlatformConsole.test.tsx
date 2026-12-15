@@ -537,3 +537,29 @@ describe('Governance', () => {
     expect(screen.getByRole('alert').textContent).toContain('Access denied');
   });
 });
+
+describe('Feature flag revisions', () => {
+  it('clears edits on tenant switch and never presents defaults after a failed revision read', () => {
+    reads.set('platform:tenants', { data: tenants });
+    reads.set('platform:feature-flags:default', { data: [] });
+    reads.set('platform:feature-flags:a', { data: [], error: 'Revision unavailable' });
+    const view = render(<ErpPlatformConsole tab="flags" canManage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Loyalty points' }));
+    expect(screen.getByText('Changed')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Target tenant'), { target: { value: 'a' } });
+    expect(screen.queryByText('No feature flag revisions recorded yet.')).toBeNull();
+    expect(screen.queryByText('Submit revision')).toBeNull();
+    expect(screen.getByRole('alert').textContent).toContain('Revision unavailable');
+    reads.set('platform:feature-flags:a', { data: [] });
+    view.rerender(<ErpPlatformConsole tab="flags" canManage />);
+    expect(screen.queryByText('Changed')).toBeNull();
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Submit revision' }).disabled,
+    ).toBe(true);
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Filter flags' }), {
+      target: { value: 'missing' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(screen.getByRole('button', { name: 'Loyalty points' })).toBeTruthy();
+  });
+});
