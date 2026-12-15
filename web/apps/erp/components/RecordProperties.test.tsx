@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ErpEntitySurface } from '@erp/kit/entity';
 import { formatMoney } from '@erp/kit/format';
@@ -25,7 +25,14 @@ const surface: ErpEntitySurface = {
       label: 'Lines',
       type: 'json',
       readOnly: true,
-      rows: { noun: 'line', fields: [{ key: 'amount', type: 'money', label: 'Amount' }] },
+      rows: {
+        noun: 'line',
+        fields: [
+          { key: 'label', type: 'text', label: 'Item' },
+          { key: 'amount', type: 'money', label: 'Amount' },
+          { key: 'internal', type: 'text', label: 'Internal', column: false },
+        ],
+      },
     },
   ],
 };
@@ -43,6 +50,29 @@ const props = {
 };
 
 describe('RecordProperties', () => {
+  it('keeps hidden row fields out of a keyboard-scrollable RTL line table', () => {
+    render(
+      <div dir="rtl">
+        <RecordProperties
+          {...props}
+          record={{
+            ...props.record,
+            items: [{ label: 'خدمة ABC', amount: 0, internal: 'Secret fee' }, { amount: 9850032 }],
+          }}
+        />
+      </div>,
+    );
+    expect(screen.getByRole('group', { name: 'Lines' }).tabIndex).toBe(0);
+    const table = within(screen.getByRole('table', { name: 'Lines' }));
+    expect(table.getByRole('rowheader', { name: 'line 2' })).toBeTruthy();
+    expect(table.getByText('خدمة ABC').tagName).toBe('BDI');
+    expect(table.getByText(formatMoney(0, 'EUR')).closest('td')?.className).toContain(
+      'tabular-nums',
+    );
+    expect(table.queryByText('Secret fee')).toBeNull();
+    expect(table.queryByRole('columnheader', { name: 'Internal' })).toBeNull();
+  });
+
   it('keeps zero and false values and never exposes hidden fields when showing empty properties', () => {
     render(<RecordProperties {...props} review />);
     expect(screen.getByText('No')).toBeTruthy();

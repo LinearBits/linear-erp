@@ -1,0 +1,39 @@
+.erp-record-lines {
+  max-inline-size: 100%;
+  scroll-padding-inline-start: 3rem;
+}
+
+.erp-record-lines th[scope='col']:not(:first-child) {
+  min-inline-size: 6rem;
+  overflow-wrap: break-word;
+}
+
+.erp-record-lines td {
+  max-inline-size: 20rem;
+  overflow-wrap: anywhere;
+}
+
+.erp-record-lines tr > th:first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  border-inline-end: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+@media print {
+  .erp-record-lines {
+    overflow: visible;
+  }
+
+  .erp-record-lines tr > th:first-child {
+    position: static;
+  }
+
+  .erp-record-lines th[scope='col']:not(:first-child),
+  .erp-record-lines td {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}

@@ -3,6 +3,9 @@ import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { formatFieldValue, type ErpEntityField } from '@erp/kit/entity';
 import { rowsFromValue, rowsSpec, visibleRowFields } from '@erp/kit/rows';
 import { useRefLabels } from '@erp/hooks/useRefLabels';
+import './recordLines.css';
+
+const NUMERIC = new Set(['money', 'number', 'integer', 'percent']);
 
 /** A `rows` field read-only: a compact table of its rows, one column per sub-field that holds a value. */
 export function RowsTable({
@@ -38,8 +41,9 @@ export function RowsTable({
     );
   });
   const shown = columns
-    .map((sub, at) => ({ sub, at }))
+    .map((sub, at) => ({ sub, at, numeric: NUMERIC.has(sub.type) }))
     .filter(({ at }) => cells.some((row) => row[at]));
+  if (!shown.length) return <span className="text-ink3">—</span>;
   const cell = 'border-b border-edge/60 px-1.5 py-1 text-start align-top';
   return (
     <div
@@ -48,14 +52,21 @@ export function RowsTable({
       role="group"
       aria-label={field.label}
     >
-      <table aria-label={field.label} className={cn(chromeText.xs, 'w-full border-collapse')}>
+      <table
+        aria-label={field.label}
+        className={cn(chromeText.xs, 'w-full border-separate border-spacing-0')}
+      >
         <thead className="text-ink3">
           <tr>
             <th scope="col" className={cn(cell, 'w-6 font-normal')}>
               <span className="sr-only">{spec.noun}</span>#
             </th>
-            {shown.map(({ sub }) => (
-              <th key={sub.key} scope="col" className={cn(cell, 'font-normal')}>
+            {shown.map(({ sub, numeric }) => (
+              <th
+                key={sub.key}
+                scope="col"
+                className={cn(cell, 'font-normal', numeric && 'text-end')}
+              >
                 {sub.label}
               </th>
             ))}
@@ -64,10 +75,19 @@ export function RowsTable({
         <tbody>
           {cells.map((row, index) => (
             <tr key={index}>
-              <td className={cn(cell, 'text-ink3 tabular-nums')}>{index + 1}</td>
-              {shown.map(({ sub, at }) => (
-                <td key={sub.key} className={cell}>
-                  {row[at] || <span className="text-ink3">—</span>}
+              <th
+                scope="row"
+                aria-label={`${spec.noun} ${index + 1}`}
+                className={cn(cell, 'font-normal text-ink3 tabular-nums')}
+              >
+                {index + 1}
+              </th>
+              {shown.map(({ sub, at, numeric }) => (
+                <td
+                  key={sub.key}
+                  className={cn(cell, numeric && 'text-end tabular-nums whitespace-nowrap')}
+                >
+                  {row[at] ? <bdi>{row[at]}</bdi> : <span className="text-ink3">—</span>}
                 </td>
               ))}
             </tr>
