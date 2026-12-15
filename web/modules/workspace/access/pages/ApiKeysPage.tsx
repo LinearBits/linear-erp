@@ -116,7 +116,8 @@ export default function ApiKeysPage() {
       key: 'name',
       header: 'Name',
       sortable: true,
-      render: (key) => <span className="font-medium text-ink">{key.name}</span>,
+      wrap: true,
+      render: (key) => <span className="font-medium wrap-anywhere text-ink">{key.name}</span>,
     },
     {
       key: 'prefix',
@@ -214,7 +215,7 @@ export default function ApiKeysPage() {
             start={
               <SearchField
                 label="Search API keys"
-                placeholder="Name, prefix or permission"
+                placeholder="Search API keys"
                 inputRef={searchRef}
                 value={search}
                 onChange={setSearch}
@@ -245,7 +246,7 @@ export default function ApiKeysPage() {
             <LoadFailed title="API keys could not load" error={keys.error} onRetry={keys.reload} />
           )}
           {(keys.data || !keys.error) && (
-            <div ref={listRef} className="min-w-0">
+            <div ref={listRef} className="erp-access-records">
               <DataTable
                 label={LIST_LABEL}
                 columns={columns}

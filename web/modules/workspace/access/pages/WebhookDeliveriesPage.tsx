@@ -139,7 +139,12 @@ export default function WebhookDeliveriesPage() {
     return timed.length ? timed.reduce((sum, r) => sum + r.durationMs, 0) / timed.length : 0;
   }, [rows]);
   const volumeBuckets = useMemo(
-    () => bucketLogVolume(rows, (r) => r.createdAt, (r) => !r.success),
+    () =>
+      bucketLogVolume(
+        rows,
+        (r) => r.createdAt,
+        (r) => !r.success,
+      ),
     [rows],
   );
   const openDelivery = (row: DeliveryRow) => setDelivery(row.id);
@@ -359,31 +364,33 @@ export default function WebhookDeliveriesPage() {
             <LoadFailed title="Deliveries could not load" error={log.error} onRetry={log.reload} />
           )}
           {(log.data || !log.error) && (
-            <DataTable
-              label="Deliveries"
-              columns={columns}
-              rows={rows}
-              rowKey={(row) => row.id}
-              loading={log.loading}
-              failed={Boolean(log.error)}
-              onRowActivate={openDelivery}
-              activeKey={cursor.activeKey ?? openId}
-              empty={
-                q || outcome
-                  ? noMatchesEmpty({
-                      query: q,
-                      onClear: showEvery,
-                      clearLabel: 'Show every delivery',
-                      title: 'No delivery matches',
-                      hint: 'Clear the search or show every outcome.',
-                    })
-                  : {
-                      icon: <Send />,
-                      title: 'Nothing sent yet',
-                      hint: 'Deliveries appear here once one of its events happens in the shop, or when you send a test event.',
-                    }
-              }
-            />
+            <div className="erp-access-records">
+              <DataTable
+                label="Deliveries"
+                columns={columns}
+                rows={rows}
+                rowKey={(row) => row.id}
+                loading={log.loading}
+                failed={Boolean(log.error)}
+                onRowActivate={openDelivery}
+                activeKey={cursor.activeKey ?? openId}
+                empty={
+                  q || outcome
+                    ? noMatchesEmpty({
+                        query: q,
+                        onClear: showEvery,
+                        clearLabel: 'Show every delivery',
+                        title: 'No delivery matches',
+                        hint: 'Clear the search or show every outcome.',
+                      })
+                    : {
+                        icon: <Send />,
+                        title: 'Nothing sent yet',
+                        hint: 'Deliveries appear here once one of its events happens in the shop, or when you send a test event.',
+                      }
+                }
+              />
+            </div>
           )}
           <ListPager
             page={page}

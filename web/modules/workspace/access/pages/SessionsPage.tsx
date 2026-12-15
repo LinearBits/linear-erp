@@ -210,7 +210,7 @@ function WorkspaceSessionsPage() {
           />
         )}
         {(sessions.data || !sessions.error) && (
-          <div ref={listRef} className="min-w-0">
+          <div ref={listRef} className="erp-access-records">
             <DataTable
               label={LIST_LABEL}
               columns={columns}
