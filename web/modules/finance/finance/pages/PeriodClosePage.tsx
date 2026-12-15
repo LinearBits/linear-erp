@@ -53,7 +53,7 @@ export default function PeriodClosePage() {
   const today = localIsoDay();
   const [params, setParam] = useUrlParams();
   const canAdmin = can('fiscalperiod:admin');
-  const [confirm, setConfirm] = useState<Step | null>(null);
+  const [confirm, setConfirm] = useState<{ step: Step; periodId: string } | null>(null);
   const [reason, setReason] = useState('');
   const [working, setWorking] = useState<'move' | 'retry' | null>(null);
   const busy = working !== null;
@@ -74,6 +74,19 @@ export default function PeriodClosePage() {
   const periods = useMemo(() => readPeriods(periodsRes.data?.items), [periodsRes.data]);
   const picked = params.get('period') ?? '';
   const period = periods.find((p) => p.id === picked) ?? defaultClosePeriod(periods, today);
+  const actions = period ? periodActions(period.status) : [];
+  const activeConfirm =
+    canAdmin && confirm && period?.id === confirm.periodId && actions.includes(confirm.step)
+      ? confirm.step
+      : null;
+  useEffect(() => {
+    setConfirm(null);
+    setReason('');
+    setError(null);
+  }, [period?.id]);
+  useEffect(() => {
+    if (confirm && !activeConfirm) setConfirm(null);
+  }, [confirm, activeConfirm]);
   const close = useCloseChecks(period, today);
   const { checks, journals } = close;
   const summary = closeSummary(checks);
@@ -94,7 +107,13 @@ export default function PeriodClosePage() {
     fn: 'closeFiscalPeriod' | 'reopenFiscalPeriod' | 'lockFiscalPeriod',
     done: string,
   ) => {
-    if (!period) return;
+    if (!period || !canAdmin || busy) return;
+    if (
+      fn === 'reopenFiscalPeriod'
+        ? !actions.includes('reopen') || !reason.trim()
+        : activeConfirm !== (fn === 'lockFiscalPeriod' ? 'lock' : 'close')
+    )
+      return;
     setWorking('move');
     setError(null);
     try {
@@ -128,6 +147,7 @@ export default function PeriodClosePage() {
   };
 
   const retrySaleJournals = async () => {
+    if (busy || !can('journalentry:create')) return;
     setWorking('retry');
     setError(null);
     try {
@@ -146,8 +166,7 @@ export default function PeriodClosePage() {
     }
   };
 
-  const actions = period ? periodActions(period.status) : [];
-  const unsettled = summary.blockers + summary.warnings;
+  const unsettled = summary.total - summary.done;
   const statusOption = STATUS_OPTIONS.find((o) => o.value === period?.status);
   const unposted = journals.data?.items ?? [];
 
@@ -196,11 +215,9 @@ export default function PeriodClosePage() {
                 periods={periods}
                 activeId={period?.id}
                 statusOptions={STATUS_OPTIONS}
+                disabled={busy}
                 onPick={(id) => {
-                  if (id !== period?.id) {
-                    setError(null);
-                    setReason('');
-                  }
+                  if (busy) return;
                   setParam({ period: id }, { push: true });
                 }}
               />
@@ -241,7 +258,7 @@ export default function PeriodClosePage() {
                             <Btn
                               variant="primary"
                               icon={<Lock className="size-3.5" />}
-                              onClick={() => setConfirm('close')}
+                              onClick={() => setConfirm({ step: 'close', periodId: period.id })}
                               disabled={busy}
                             >
                               Close period
@@ -281,7 +298,7 @@ export default function PeriodClosePage() {
                             <Btn
                               variant="danger"
                               icon={<Lock className="size-3.5" />}
-                              onClick={() => setConfirm('lock')}
+                              onClick={() => setConfirm({ step: 'lock', periodId: period.id })}
                               disabled={busy}
                             >
                               Lock period
@@ -359,7 +376,7 @@ export default function PeriodClosePage() {
       )}
 
       <ConfirmDialog
-        open={confirm === 'close'}
+        open={activeConfirm === 'close'}
         title={`Close ${period?.name ?? 'the period'}?`}
         body={`${unsettled > 0 ? `${countOf(unsettled, 'check')} still ${plural(unsettled, 'needs', 'need')} attention. ` : ''}Closing revalues open foreign-currency items at the period-end rates; after that only finance administrators can post into the period.`}
         confirmLabel="Close period"
@@ -370,7 +387,7 @@ export default function PeriodClosePage() {
         onClose={() => setConfirm(null)}
       />
       <ConfirmDialog
-        open={confirm === 'lock'}
+        open={activeConfirm === 'lock'}
         title={`Lock ${period?.name ?? 'the period'}?`}
         body="Locking is final: nothing can post into the period again, and it cannot be reopened."
         confirmLabel="Lock period"

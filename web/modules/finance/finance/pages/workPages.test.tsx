@@ -295,6 +295,61 @@ describe('Finance overview', () => {
 });
 
 describe('Period close', () => {
+  it('filters long period lists and switches periods from the compact picker', () => {
+    seed();
+    mocks.answers['entity:FiscalPeriod:finance-close'] = page(
+      Array.from({ length: 6 }, (_, index) => ({
+        id: `p${index}`,
+        name: `Month ${index + 1}`,
+        status: index === 0 ? 'open' : 'closed',
+        start_date: `2026-0${index + 1}-01`,
+        end_date: `2026-0${index + 1}-28`,
+      })),
+    );
+    render(
+      <MemoryRouter>
+        <PeriodClosePage />
+        <Where />
+      </MemoryRouter>,
+    );
+    const search = screen.getByRole('searchbox', { name: 'Find fiscal periods' });
+    fireEvent.change(search, { target: { value: 'missing' } });
+    expect(screen.getByText('No matching periods')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(screen.getByRole('button', { name: /Month 2/ })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Choose fiscal period'), { target: { value: 'p1' } });
+    expect(location()).toContain('period=p1');
+    expect(screen.getByRole('heading', { name: 'Month 2' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Lock period' })).toBeTruthy();
+  });
+
+  it('discards an open confirmation when a refresh replaces its period', () => {
+    seed();
+    const view = render(
+      <MemoryRouter>
+        <PeriodClosePage />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Close period' }));
+    expect(screen.getByRole('alertdialog')).toBeTruthy();
+    mocks.answers['entity:FiscalPeriod:finance-close'] = page([
+      {
+        id: 'p2',
+        name: 'December 2026',
+        start_date: '2026-12-01',
+        end_date: '2026-12-31',
+        status: 'open',
+      },
+    ]);
+    view.rerender(
+      <MemoryRouter>
+        <PeriodClosePage />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'December 2026' })).toBeTruthy();
+  });
+
   it('opens the period to review with its checklist and actions', () => {
     renderAt(<PeriodClosePage />);
     expect(screen.getByRole('heading', { name: 'November 2026' })).toBeTruthy();

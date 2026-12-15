@@ -1,0 +1,21 @@
+.erp-close-select {
+  display: none;
+}
+
+.erp-close-directory button[aria-current] {
+  box-shadow: inset 2px 0 var(--eh-ink);
+}
+
+@media screen and (max-width: 54rem) {
+  .erp-close-select {
+    display: block;
+  }
+
+  .erp-close-directory {
+    display: none;
+  }
+
+  .erp-close-select .erp-select {
+    min-height: 2.75rem;
+  }
+}
