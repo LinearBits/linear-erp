@@ -11,42 +11,42 @@ export interface PublicCategory {
 export const PUBLIC_CATEGORIES: PublicCategory[] = [
   {
     key: 'sell',
-    label: 'Sell',
-    blurb: 'Win and keep customers — checkout, orders, online store, and loyalty on one record.',
+    label: 'Sales',
+    blurb: 'Take payments, manage orders, and reward returning customers.',
     order: 0,
   },
   {
     key: 'operate',
-    label: 'Operate',
-    blurb: 'Move product with confidence — inventory, warehousing, and purchasing.',
+    label: 'Operations',
+    blurb: 'Track stock, transfer goods between warehouses, and place purchase orders.',
     order: 1,
   },
   {
     key: 'finance',
     label: 'Finance',
     blurb:
-      'Close the books faster — accounting, spend, tax, and the full asset lifecycle in one ledger.',
+      'Record transactions, manage taxes and fixed assets, and close the books.',
     order: 2,
   },
   {
     key: 'people',
     label: 'People',
     blurb:
-      'Run your workforce — HR and access, payroll, hiring, and scheduling with a full audit trail.',
+      'Manage employee records, payroll, recruitment, and shift schedules.',
     order: 3,
   },
   {
     key: 'service',
-    label: 'Service',
+    label: 'Customer service',
     blurb:
-      'Serve and engage — helpdesk, knowledge, bookings, and events tied to the customer record.',
+      'Resolve support requests, share articles, and manage bookings and events.',
     order: 4,
   },
   {
     key: 'platform',
     label: 'Platform',
     blurb:
-      'Extend the whole system — analytics, workflow automation, and integrations across every module.',
+      'Build reports, automate approvals, and connect other systems.',
     order: 5,
   },
 ];

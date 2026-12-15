@@ -142,6 +142,12 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 		)
 		functions.RegisterTyped(
 			registry,
+			"previewCreditNote",
+			def.PreviewCreditNote,
+			functions.WithPermission("invoice", plugincaps.ActionCreate),
+		)
+		functions.RegisterTyped(
+			registry,
 			"issueCreditNote",
 			def.IssueCreditNote,
 			functions.WithPermission("invoice", plugincaps.ActionCreate),

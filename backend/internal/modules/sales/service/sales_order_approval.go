@@ -223,9 +223,7 @@ func salesOrderLineNets(lines []salesDocumentLine, headerDiscount float64, d int
 		}
 	}
 	if headerDiscount > 0 {
-		for i, share := range money.Allocate(money.ToMinor(headerDiscount, d), nets) {
-			nets[i] = math.Max(0, money.Round(nets[i]-money.FromMinor(share, d), d))
-		}
+		nets = docpricing.DiscountedNets(nets, money.ToMinor(headerDiscount, d), d)
 	}
 	return nets, maxLinePct
 }

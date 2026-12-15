@@ -10,6 +10,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 
 	"github.com/LinearBits/linear-erp/internal/domain/events"
 	types "github.com/LinearBits/linear-erp/internal/modules/finance/types" //nolint:depguard
@@ -37,6 +38,54 @@ func (s *stubApprovalRouteExecutor) HasTables(_ context.Context, _ string) (bool
 
 func (s *stubApprovalRouteExecutor) IsPublished(_ context.Context, _ string) (bool, error) {
 	return true, nil
+}
+
+type approvalBudget struct {
+	plugincaps.BudgetingPort
+	calls []plugincaps.BudgetCheckRequest
+}
+
+func (b *approvalBudget) CheckBudget(_ context.Context, req plugincaps.BudgetCheckRequest) (plugincaps.BudgetCheckResult, error) {
+	b.calls = append(b.calls, req)
+	return plugincaps.BudgetCheckResult{Warnings: []string{"above plan"}}, nil
+}
+
+func TestExpenseApprovalFinalization(t *testing.T) {
+	runner.Register(&stubApprovalRouteExecutor{result: &runner.Result{Output: map[string]any{"auto_approve": true}}})
+	t.Cleanup(func() { runner.Register(nil) })
+	for _, status := range []string{"Draft", "pending"} {
+		t.Run(status, func(t *testing.T) {
+			mock := testutil.NewMockEntityRepository()
+			owner := "other"
+			if status == "Draft" {
+				owner = "u1"
+			}
+			mock.Seed("Expense", map[string]any{"id": "exp", "tenant_id": "t1", "company_id": "c1", "amount": 50.0, "status": status, "created_by_id": owner})
+			finance := accrualFinance()
+			svc, ctx := newHookTestService(t, mock, finance)
+			budget := &approvalBudget{}
+			svc.budgeting = budget
+			var out map[string]any
+			var err error
+			actor := "u1"
+			if status == "Draft" {
+				actor = expensePolicyApprover
+				out, err = svc.SubmitExpenseForApproval(ctx, types.SubmitExpenseForApprovalRequest{ExpenseID: "exp"})
+			} else {
+				out, err = svc.ApproveExpense(ctx, types.ApproveExpenseRequest{ExpenseID: "exp"})
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			warnings, _ := out["budget_warnings"].([]string)
+			if len(budget.calls) != 1 || budget.calls[0].Amount != 50 || len(warnings) != 1 || warnings[0] != "above plan" {
+				t.Fatalf("budget calls %v and warnings %v", budget.calls, warnings)
+			}
+			if row := expenseStatus(t, ctx, mock, "exp"); row["approved_by"] != actor || len(finance.journalsByKey) != 1 {
+				t.Fatalf("expense %v, journals %v", row, finance.journalsByKey)
+			}
+		})
+	}
 }
 
 func TestSubmitExpenseForApproval_AutoApprove(t *testing.T) {

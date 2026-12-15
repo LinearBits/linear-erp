@@ -53,7 +53,7 @@ function useCanOpenJobs(): boolean {
 }
 
 export function PublicHomePage({ embedded = false }: { readonly embedded?: boolean | undefined }) {
-  useDocumentTitle(pageTitle('Linear ERP — Business operations on one system'), {
+  useDocumentTitle(pageTitle('Linear ERP — Sales, inventory, and finance'), {
     enabled: !embedded,
   });
   const canOpenJobs = useCanOpenJobs();
@@ -73,10 +73,10 @@ export function PublicHomePage({ embedded = false }: { readonly embedded?: boole
         }
         title={
           <>
-            Run your business from <span className="lbx-accent">one system.</span>
+            Manage sales, inventory, and <span className="lbx-accent">finance.</span>
           </>
         }
-        lede="Sales, inventory, purchasing, finance, and HR share one ledger, one catalog, and one set of permissions."
+        lede="Follow an order from quote to payment, check stock across locations, and manage purchasing, HR, and payroll in one workspace."
         actions={
           <>
             {account.id ? (
@@ -89,7 +89,7 @@ export function PublicHomePage({ embedded = false }: { readonly embedded?: boole
                 onClick={() => openAuthDialog({ tab: 'login', source: 'erp-home-hero' })}
                 className="lbx-btn lbx-btn--primary"
               >
-                Sign in to Workspace <ArrowRight aria-hidden="true" className="rtl:-scale-x-100" />
+                Sign in to your workspace <ArrowRight aria-hidden="true" className="rtl:-scale-x-100" />
               </button>
             )}
             {action && (
@@ -108,7 +108,7 @@ export function PublicHomePage({ embedded = false }: { readonly embedded?: boole
       <IndustrySolutions />
       <ApplicationDirectory />
       <div className="mx-auto max-w-7xl px-4 pb-6 sm:px-6">
-        <DemoRequestPanel heading="Book a guided ERP demo" compact />
+        <DemoRequestPanel heading="Request a Linear ERP demo" compact />
       </div>
     </PublicSiteFrame>
   );
@@ -117,16 +117,16 @@ export function PublicHomePage({ embedded = false }: { readonly embedded?: boole
 /* ── Product Overview (`/product`) ──────────────────────────────────────── */
 
 export function PublicProductOverviewPage() {
-  useDocumentTitle(pageTitle('Product modules · Linear ERP'));
+  useDocumentTitle(pageTitle('Modules · Linear ERP'));
   const groups = getModulesGroupedByCategory();
 
   return (
     <PublicSiteFrame>
       <div className="mx-auto max-w-7xl space-y-10 px-4 py-12 sm:px-6">
         <div>
-          <h1 className="text-3xl font-bold text-ink">Product suite</h1>
+          <h1 className="text-3xl font-bold text-ink">Linear ERP modules</h1>
           <p className="mt-2 max-w-2xl text-ink2">
-            Every module in Linear ERP is native, permission-scoped, and ready to toggle per tenant.
+            Choose a module to see what your team can do and which other modules work with it.
           </p>
         </div>
         {groups.map((group) => (
@@ -171,7 +171,7 @@ export function PublicModulePage() {
         <div className="mx-auto max-w-3xl px-4 py-16">
           <EmptyState
             title="Module not found"
-            hint={`No product module matches "${slug}".`}
+            hint={`No module matches "${slug}".`}
             action={
               <Link
                 to={ERP_PATHS.publicProduct}
@@ -197,7 +197,7 @@ export function PublicModulePage() {
             to={ERP_PATHS.publicProduct}
             className={cn(chromeText.xs, 'inline-flex items-center gap-1 text-ink3 hover:text-ink')}
           >
-            <ArrowLeft className="size-3.5" /> All product modules
+            <ArrowLeft className="size-3.5" /> All modules
           </Link>
           <div className="mt-4 flex items-center gap-3">
             <span className="grid size-11 place-items-center rounded-[var(--radius)] bg-panel2 text-accent">
@@ -241,7 +241,7 @@ export function PublicModulePage() {
 
         {related.length > 0 && (
           <section className="space-y-3 border-t border-edge pt-8">
-            <h2 className="text-lg font-semibold text-ink">Works seamlessly with</h2>
+            <h2 className="text-lg font-semibold text-ink">Related modules</h2>
             <div className="grid gap-3 sm:grid-cols-3">
               {related.map((rel) => {
                 const RelIcon = rel.icon;
@@ -271,6 +271,8 @@ export function PublicModulePage() {
 
 /* ── Features Index (`/features`) ───────────────────────────────────────── */
 
+const featureStageLabels = { ga: 'Available', beta: 'Beta', planned: 'Planned' };
+
 export function PublicFeaturesIndexPage() {
   useDocumentTitle(pageTitle('Feature catalog · Linear ERP'));
   const searchRef = useRef<HTMLInputElement>(null);
@@ -297,8 +299,8 @@ export function PublicFeaturesIndexPage() {
           <div>
             <h1 className="text-3xl font-bold text-ink">Feature catalog</h1>
             <p className="mt-1 text-ink2">
-              {PUBLIC_FEATURES.length} documented platform capabilities across commerce, inventory,
-              finance, HR, and automation.
+              Explore {PUBLIC_FEATURES.length} features across sales, inventory, finance, HR,
+              customer service, and automation.
             </p>
           </div>
           <label className="relative w-full sm:w-72">
@@ -314,7 +316,7 @@ export function PublicFeaturesIndexPage() {
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search capabilities…"
+              placeholder="Search features…"
               className="ps-8"
             />
           </label>
@@ -386,7 +388,7 @@ export function PublicFeaturesIndexPage() {
                 <div className="flex items-center justify-between gap-2">
                   <Icon className="size-4 text-accent" aria-hidden="true" />
                   <Chip tone={feat.stage === 'ga' ? 'good' : 'warn'}>
-                    {feat.stage.toUpperCase()}
+                    {featureStageLabels[feat.stage]}
                   </Chip>
                 </div>
                 <h2 className="text-base font-semibold text-ink">{feat.title}</h2>
@@ -447,7 +449,7 @@ export function PublicFeatureDetailPage() {
             <span className="grid size-10 place-items-center rounded-[var(--radius)] bg-panel2 text-accent">
               <Icon className="size-5" />
             </span>
-            <Chip tone={feat.stage === 'ga' ? 'good' : 'warn'}>{feat.stage.toUpperCase()}</Chip>
+            <Chip tone={feat.stage === 'ga' ? 'good' : 'warn'}>{featureStageLabels[feat.stage]}</Chip>
             <Chip>{getCategoryLabel(feat.category)}</Chip>
           </div>
           <h1 className="mt-3 text-3xl font-bold text-ink">{feat.title}</h1>
@@ -538,11 +540,10 @@ export function PublicPricingPage() {
       <div className="mx-auto max-w-6xl space-y-12 px-4 py-12 sm:px-6">
         <div className="text-center">
           <h1 className="text-3xl font-bold text-ink sm:text-4xl">
-            Simple, transparent ERP pricing
+            Linear ERP plans and pricing
           </h1>
           <p className="mx-auto mt-2 max-w-2xl text-ink2">
-            Start with one company and expand across outlets, warehouses, and automated workflows at
-            your own pace.
+            Compare plans by number of users, locations, and support needs.
           </p>
         </div>
 
@@ -605,7 +606,7 @@ export function PublicPricingPage() {
               <thead className="border-b border-edge bg-panel2 text-xs text-ink3 uppercase">
                 <tr>
                   <th scope="col" className="px-4 py-3">
-                    Capability
+                    Feature
                   </th>
                   <th scope="col" className="px-4 py-3">
                     Starter
@@ -646,7 +647,7 @@ export function PublicPricingPage() {
           </dl>
         </section>
 
-        <DemoRequestPanel heading="Need a custom enterprise quote?" />
+        <DemoRequestPanel heading="Request a quote" />
       </div>
     </PublicSiteFrame>
   );
@@ -745,7 +746,7 @@ export function PublicSolutionPage() {
           </section>
         )}
 
-        <DemoRequestPanel heading={`Plan your ${sol.title.toLowerCase()} rollout`} />
+        <DemoRequestPanel heading="Request a demo for your business" />
       </div>
     </PublicSiteFrame>
   );

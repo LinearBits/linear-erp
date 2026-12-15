@@ -338,11 +338,7 @@ func (h purchaseOrderHooks) purchaseOrderTax(ctx context.Context, po map[string]
 	for i, item := range items {
 		nets[i] = purchaseOrderLineNet(item, decimals)
 	}
-	shares := money.Allocate(money.ToMinor(conv.ToFloat64(po["discount_total"]), decimals), nets)
-	taxable := make([]float64, len(items))
-	for i := range items {
-		taxable[i] = math.Max(0, money.Round(nets[i]-money.FromMinor(shares[i], decimals), decimals))
-	}
+	taxable := docpricing.DiscountedNets(nets, money.ToMinor(conv.ToFloat64(po["discount_total"]), decimals), decimals)
 	var taxes []plugincaps.LineTax
 	var err error
 	if h.catalog != nil {

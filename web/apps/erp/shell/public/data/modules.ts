@@ -52,25 +52,25 @@ export const PUBLIC_MODULES: PublicModuleDefinition[] = [
     label: 'Point of Sale',
     icon: ShoppingCart,
     category: 'sell',
-    tagline: 'Ring sales anywhere, even offline',
+    tagline: 'Take payments and balance the till',
     description:
-      'A register that keeps checking out customers when the connection drops, then reconciles drawers, tips, and shifts back to finance at close.',
+      'Check out customers even when the connection drops. At the end of the shift, compare cash counts, tips, and sales with the register totals.',
     screen: 'pos',
     relatedModuleIds: ['sales', 'loyalty', 'b2b'],
-    highlights: ['Offline checkout', 'Drawer reconciliation', 'Returns & RMA'],
+    highlights: ['Offline checkout', 'Drawer reconciliation', 'Returns and refunds'],
     featured: true,
     sections: [
       {
-        title: 'Checkout Floor',
+        title: 'Checkout and payments',
         description:
-          'Everything a cashier needs to move the line fast and take payment any way the customer wants.',
+          'Split a sale across payment methods, accept partial payments, or redeem a gift card.',
         bullets: ['Split & partial payments', 'Tip capture at close', 'Gift card redemption'],
       },
       {
-        title: 'Shift & Cash Control',
+        title: 'Cash drawer and shift reports',
         description:
-          'Close every shift with counted cash, tips, and variances tied straight to the books.',
-        bullets: ['Open & close drawer counts', 'Variance flagging', 'Per-cashier shift reports'],
+          'Count cash at the start and end of each shift and review differences by cashier.',
+        bullets: ['Opening and closing counts', 'Variance flagging', 'Per-cashier shift reports'],
       },
     ],
   },
@@ -78,25 +78,25 @@ export const PUBLIC_MODULES: PublicModuleDefinition[] = [
     id: 'sales',
     slug: 'sales',
     pageName: 'PublicSales',
-    label: 'Sales & Orders',
+    label: 'Sales',
     icon: Receipt,
     category: 'sell',
-    tagline: 'Quote to cash, no re-keying',
+    tagline: 'Turn quotes into orders and invoices',
     description:
-      "Turn quotations into sales orders, apply each customer's price list, and hand invoicing the same record end to end.",
+      "Use the customer's price list to prepare a quote, then carry the agreed prices through to the invoice.",
     screen: 'sales',
     relatedModuleIds: ['pos', 'loyalty', 'b2b'],
     highlights: ['Quotes to orders', 'Tiered price lists', 'Order invoicing'],
     sections: [
       {
-        title: 'Quote & Order',
+        title: 'Quotes and orders',
         description:
-          'Build a quote, convert it in one click, and track the order through to invoice.',
+          'Convert an approved quote into an order and track its invoice.',
         bullets: ['Quotation drafting', 'One-click order conversion', 'Order-to-invoice tracking'],
       },
       {
-        title: 'Pricing Control',
-        description: 'Charge each customer the agreed price without manual overrides.',
+        title: 'Customer pricing',
+        description: 'Apply agreed prices, volume discounts, and approved pricing rules.',
         bullets: ['Customer price lists', 'Volume & tier pricing', 'Approved discount rules'],
       },
     ],
@@ -110,23 +110,23 @@ export const PUBLIC_MODULES: PublicModuleDefinition[] = [
     category: 'sell',
     tagline: 'Wholesale contracts and recurring billing',
     description:
-      'Give wholesale accounts contracted terms and tier pricing that sales applies automatically, and bill subscription customers on a monthly, quarterly, or annual cycle from the same catalog and ledger.',
+      'Set prices and minimum orders for wholesale customers. For subscriptions, schedule monthly, quarterly, or annual invoices.',
     screen: 'b2b',
     relatedModuleIds: ['pos', 'sales', 'loyalty'],
-    highlights: ['B2B contracts', 'Tier pricing', 'Subscription billing'],
+    highlights: ['B2B contracts', 'Tier pricing', 'Subscription billing (beta)'],
     sections: [
       {
         title: 'B2B contracts',
-        description: 'Serve each wholesale account its negotiated deal.',
+        description: 'Set the terms for each wholesale account.',
         bullets: [
           'Contracts per customer',
-          'Tier discounts applied in sales pricing',
+          'Volume discounts on sales orders',
           'Minimum order amounts',
         ],
       },
       {
-        title: 'Subscriptions',
-        description: 'Recurring revenue without manual re-entry.',
+        title: 'Subscriptions (beta)',
+        description: 'Set a billing schedule and track renewals and overdue payments.',
         bullets: [
           'Renewal invoices on schedule',
           'Grace period and overdue tracking',
@@ -142,21 +142,21 @@ export const PUBLIC_MODULES: PublicModuleDefinition[] = [
     label: 'Loyalty & Gift Cards',
     icon: Gift,
     category: 'sell',
-    tagline: 'Reward spend, lift return visits',
+    tagline: 'Reward repeat purchases',
     description:
-      'Run points ledgers, membership tiers, and gift cards that work at the register and online off one shared balance.',
+      'Track points and membership tiers for each customer. Issue gift cards and check the remaining balance at checkout.',
     screen: 'loyalty',
     relatedModuleIds: ['pos', 'sales', 'b2b'],
-    highlights: ['Points ledgers', 'Membership tiers', 'Gift card balances'],
+    highlights: ['Points balances', 'Membership tiers', 'Gift card balances'],
     sections: [
       {
-        title: 'Loyalty Program',
-        description: 'Award and redeem points that follow the customer across every channel.',
+        title: 'Loyalty program',
+        description: 'Set rules for earning points and let customers redeem them at checkout.',
         bullets: ['Point accrual rules', 'Tiered membership', 'Redemption at checkout'],
       },
       {
-        title: 'Gift Cards',
-        description: 'Issue and honor stored-value cards with a fully tracked balance.',
+        title: 'Gift cards',
+        description: 'Track each card from issue through redemption.',
         bullets: ['Card issuance', 'Cross-channel redemption', 'Balance & ledger audit'],
       },
     ],
@@ -168,18 +168,18 @@ export const PUBLIC_MODULES: PublicModuleDefinition[] = [
     label: 'Inventory',
     icon: Package,
     category: 'operate',
-    tagline: 'Every unit, every location, live',
+    tagline: 'Track stock across warehouses',
     description:
-      'Track stock across every location and warehouse with barcode, serial, and batch precision so on-hand counts match reality. Landed cost and unit-of-measure conversions keep valuation honest from receipt to sale.',
+      'See how much stock each location holds. Record transfers, count inventory, and trace items by barcode, serial number, or batch.',
     screen: 'products',
     relatedModuleIds: ['purchasing', 'sales', 'analytics'],
-    highlights: ['Serial & batch tracking', 'Landed cost valuation', 'Transfers & adjustments'],
+    highlights: ['Serial and batch tracking', 'Landed cost valuation', 'Transfers & adjustments'],
     featured: true,
     sections: [
       {
-        title: 'Accurate Stock',
+        title: 'Stock counts and transfers',
         description:
-          'Keep on-hand quantities trustworthy across locations with structured counts and controlled movements.',
+          'Compare physical counts with recorded quantities and review stock adjustments.',
         bullets: [
           'Cycle and full stock counts',
           'Adjustments with audit trail',
@@ -187,13 +187,13 @@ export const PUBLIC_MODULES: PublicModuleDefinition[] = [
         ],
       },
       {
-        title: 'Traceable Units',
+        title: 'Item tracking and valuation',
         description:
-          'Follow individual units through their whole lifecycle with barcode, serial, and lot identifiers.',
+          'Trace items from receipt to sale and include freight and other costs in their value.',
         bullets: [
           'Barcode, serial & batch IDs',
           'Unit-of-measure conversions',
-          'Landed-cost cost basis',
+          'Landed cost per unit',
         ],
       },
     ],
@@ -205,26 +205,26 @@ export const PUBLIC_MODULES: PublicModuleDefinition[] = [
     label: 'Purchasing',
     icon: ShoppingBag,
     category: 'operate',
-    tagline: 'Buy right, pay right',
+    tagline: 'Compare quotes and track deliveries',
     description:
-      'Run the full source-to-receipt cycle: request quotes, compare vendors, raise purchase orders with approvals, and reconcile goods receipts against what was ordered. Vendor contracts and RFQs keep buying disciplined.',
+      'Request supplier quotes, approve purchase orders, and check deliveries against the quantities ordered.',
     screen: 'purchasing',
     relatedModuleIds: ['inventory', 'finance', 'analytics'],
-    highlights: ['RFQs & vendor quotes', 'Goods receipts', 'Vendor contracts'],
+    highlights: ['Supplier quotes', 'Goods receipts', 'Vendor contracts'],
     sections: [
       {
-        title: 'Smart Sourcing',
-        description: 'Compare suppliers and lock terms before you commit spend.',
+        title: 'Supplier quotes',
+        description: 'Compare prices and contract terms before placing an order.',
         bullets: [
-          'RFQs to multiple vendors',
-          'Side-by-side quote compare',
-          'Vendor contract terms',
+          'Requests for quotes from multiple suppliers',
+          'Side-by-side quote comparison',
+          'Supplier contract terms',
         ],
       },
       {
-        title: 'Receipt Control',
-        description: 'Match what arrives against what you ordered before it hits stock.',
-        bullets: ['Goods receipt matching', 'Partial-receipt handling', 'Supplier record linkage'],
+        title: 'Goods receipts',
+        description: 'Record full or partial deliveries against the original purchase order.',
+        bullets: ['Goods receipt matching', 'Partial-receipt handling', 'Supplier records'],
       },
     ],
   },
@@ -232,20 +232,20 @@ export const PUBLIC_MODULES: PublicModuleDefinition[] = [
     id: 'finance',
     slug: 'finance',
     pageName: 'PublicFinance',
-    label: 'Accounting & Finance',
+    label: 'Finance',
     icon: Wallet,
     category: 'finance',
-    tagline: 'Close the books, not the door',
+    tagline: 'Reconcile accounts and close the books',
     description:
-      'A double-entry accounting core with a live general ledger, chart of accounts, and journal entries that ties every transaction back to the trial balance. It produces P&L, balance sheet, and cash flow on demand so finance stops waiting on spreadsheets.',
+      'Post journal entries, match bank transactions, and review the trial balance. Generate income statements, balance sheets, and cash flow statements from the ledger.',
     screen: 'finance',
     relatedModuleIds: ['tax', 'assets', 'analytics'],
     highlights: ['General ledger', 'Bank reconciliation', 'Financial statements'],
     featured: true,
     sections: [
       {
-        title: 'Ledger & Close',
-        description: 'Run a clean double-entry ledger and lock each period with confidence.',
+        title: 'General ledger and period close',
+        description: 'Check the trial balance and lock the period when the accounts are ready.',
         bullets: [
           'Chart of accounts & journals',
           'Fiscal period locking',
@@ -253,9 +253,9 @@ export const PUBLIC_MODULES: PublicModuleDefinition[] = [
         ],
       },
       {
-        title: 'Receivables & Payables',
-        description: "Track what you owe and what you're owed with aging you can act on.",
-        bullets: ['AR & AP aging buckets', 'Payment allocation', 'Bank reconciliation'],
+        title: 'Receivables and payables',
+        description: 'See which customer and supplier invoices are overdue and by how long.',
+        bullets: ['Aging reports', 'Payment allocation', 'Bank reconciliation'],
       },
     ],
   },
@@ -263,28 +263,28 @@ export const PUBLIC_MODULES: PublicModuleDefinition[] = [
     id: 'tax',
     slug: 'tax',
     pageName: 'PublicTax',
-    label: 'Tax Compliance',
+    label: 'Tax',
     icon: Landmark,
     category: 'finance',
-    tagline: 'Right tax, every jurisdiction',
+    tagline: 'Set tax rates by location',
     description:
-      'Configure tax rates by zone and apply them automatically across sales, purchases, and invoices so the correct amount is captured at the point of transaction. Period-end reports reconcile collected against payable without manual recalculation.',
+      'Configure rates for sales, purchases, and invoices. Compare the tax collected with the amount payable for each reporting period.',
     screen: 'tax',
     relatedModuleIds: ['finance', 'assets', 'analytics'],
-    highlights: ['Tax rates & zones', 'Automatic application', 'Filing-ready reports'],
+    highlights: ['Tax rates & zones', 'Automatic application', 'Period reports'],
     sections: [
       {
-        title: 'Rates & Zones',
-        description: 'Model your tax obligations by geography and transaction type.',
+        title: 'Tax rates and zones',
+        description: 'Set rules by location and transaction type.',
         bullets: ['Zone-based rate rules', 'Multiple tax rates', 'Inclusive & exclusive pricing'],
       },
       {
-        title: 'Reporting & Filing',
-        description: 'Reconcile and report tax without rebuilding it in a spreadsheet.',
+        title: 'Tax reporting',
+        description: 'Review period totals and export tax records for filing.',
         bullets: [
-          'Collected-vs-payable reports',
+          'Tax collected and tax payable',
           'Period tax summaries',
-          'Compliance-ready exports',
+          'Tax data exports',
         ],
       },
     ],
@@ -293,19 +293,19 @@ export const PUBLIC_MODULES: PublicModuleDefinition[] = [
     id: 'assets',
     slug: 'assets',
     pageName: 'PublicAssets',
-    label: 'Assets & Maintenance',
+    label: 'Fixed Assets',
     icon: Building2,
     category: 'finance',
-    tagline: 'Own the whole asset lifecycle',
+    tagline: 'Track purchases, depreciation, and disposals',
     description:
-      'Register fixed assets, run their depreciation schedules straight into the ledger, and post disposals with the gain or loss. Book value and asset history live in one place instead of a spreadsheet.',
+      'Register assets, schedule depreciation, and review each asset’s book value and transaction history.',
     screen: 'assets',
     relatedModuleIds: ['finance', 'tax', 'analytics'],
     highlights: ['Fixed asset register', 'Depreciation schedules', 'Asset disposal'],
     sections: [
       {
-        title: 'Asset Accounting',
-        description: 'Track book value and post depreciation without manual journals.',
+        title: 'Asset accounting',
+        description: 'Post scheduled depreciation to the ledger.',
         bullets: [
           'Fixed asset register',
           'Depreciation schedules',
@@ -313,9 +313,9 @@ export const PUBLIC_MODULES: PublicModuleDefinition[] = [
         ],
       },
       {
-        title: 'Asset Lifecycle',
+        title: 'Asset disposal',
         description:
-          'Follow every asset from acquisition to disposal with the gain or loss posted.',
+          'Record a disposal and post the resulting gain or loss.',
         bullets: ['Asset acquisition', 'Asset categories', 'Disposal with gain/loss posting'],
       },
     ],
@@ -324,31 +324,31 @@ export const PUBLIC_MODULES: PublicModuleDefinition[] = [
     id: 'hr',
     slug: 'hr',
     pageName: 'PublicHr',
-    label: 'HR & Access',
+    label: 'HR',
     icon: Users,
     category: 'people',
-    tagline: 'Every employee, one source of truth',
+    tagline: 'Manage employee records and time off',
     description:
-      'One authoritative record of every employee, department, and reporting line, tied to role-based permissions, attendance, and leave. It keeps who-reports-to-whom and who-can-see-what in sync across the entire ERP, plus performance reviews, training, and benefits enrollment.',
+      'Organize employees by department and manager. Track leave, attendance, training, and benefits alongside each employee’s record.',
     screen: 'people',
     relatedModuleIds: ['payroll', 'recruitment', 'scheduling'],
-    highlights: ['Org hierarchy', 'Leave & attendance', 'Reviews & training'],
+    highlights: ['Org chart', 'Leave & attendance', 'Reviews & training'],
     featured: true,
     sections: [
       {
-        title: 'People records',
+        title: 'Employee directory',
         description:
-          'Maintain employees, departments, and reporting structure as one directory the whole platform reads from.',
+          'Keep reporting lines and access permissions up to date as teams change.',
         bullets: [
-          'Employee & department master data',
-          'Org and user hierarchy mapping',
-          'Role templates & permission grants',
+          'Employee and department records',
+          'Organization chart',
+          'Roles and permissions',
         ],
       },
       {
-        title: 'Grow & retain',
+        title: 'Reviews, training, and benefits',
         description:
-          'Run reviews, training, and benefits enrollment alongside day-to-day time off and attendance.',
+          'Set review goals, check training progress, and manage benefits enrollment.',
         bullets: [
           'Performance goals & reviews',
           'Training courses & compliance',
@@ -364,17 +364,17 @@ export const PUBLIC_MODULES: PublicModuleDefinition[] = [
     label: 'Payroll',
     icon: Banknote,
     category: 'people',
-    tagline: 'Pay runs that reconcile themselves',
+    tagline: 'Calculate pay and issue payslips',
     description:
-      'Build salary components, run payroll cycles, and issue payslips with commissions and benefit deductions already factored in. Every run ties back to attendance and finance so what you pay matches what you owe.',
+      'Set up earnings and deductions, review commissions and benefits, and prepare payslips for each pay period.',
     screen: 'payroll',
     relatedModuleIds: ['hr', 'recruitment', 'scheduling'],
     highlights: ['Payroll runs', 'Salary components', 'Payslip generation'],
     sections: [
       {
-        title: 'Run the cycle',
+        title: 'Payroll runs',
         description:
-          'Process a full payroll period from components to distributed payslips in one controlled flow.',
+          'Review pay for each employee before issuing payslips.',
         bullets: [
           'Configurable salary components',
           'Scheduled payroll runs',
@@ -382,9 +382,9 @@ export const PUBLIC_MODULES: PublicModuleDefinition[] = [
         ],
       },
       {
-        title: 'Earnings & deductions',
+        title: 'Earnings and deductions',
         description:
-          'Fold variable pay and benefits into gross-to-net without manual side calculations.',
+          'Include commissions and benefit deductions when calculating take-home pay.',
         bullets: ['Commission payouts', 'Benefit-plan deductions', 'Attendance-linked adjustments'],
       },
     ],
@@ -396,17 +396,17 @@ export const PUBLIC_MODULES: PublicModuleDefinition[] = [
     label: 'Recruitment',
     icon: UserSearch,
     category: 'people',
-    tagline: 'From job post to first day',
+    tagline: 'Track applicants from job posting to onboarding',
     description:
-      'Publish openings, collect and track applications, and move candidates through interviews on a single pipeline that hands winners straight to onboarding. Hiring managers see status without chasing inboxes.',
+      'Publish openings, review applications, and schedule interviews. See where each candidate stands before making an offer.',
     screen: 'recruitment',
     relatedModuleIds: ['hr', 'payroll', 'scheduling'],
     highlights: ['Job postings', 'Application tracking', 'Interview scheduling'],
     sections: [
       {
-        title: 'Open & source',
+        title: 'Job postings and applications',
         description:
-          'Post roles and gather applicants into one structured pipeline instead of scattered threads.',
+          'Collect applications and track their status for each open role.',
         bullets: [
           'Job posting management',
           'Application intake & status',
@@ -414,9 +414,9 @@ export const PUBLIC_MODULES: PublicModuleDefinition[] = [
         ],
       },
       {
-        title: 'Interview & convert',
+        title: 'Interviews and onboarding',
         description:
-          'Coordinate interviews and turn accepted candidates into onboarding employees.',
+          'Coordinate interviews and begin onboarding when a candidate accepts an offer.',
         bullets: ['Interview scheduling', 'Evaluation tracking', 'Handoff to onboarding'],
       },
     ],
@@ -425,24 +425,24 @@ export const PUBLIC_MODULES: PublicModuleDefinition[] = [
     id: 'scheduling',
     slug: 'scheduling',
     pageName: 'PublicScheduling',
-    label: 'Scheduling & Time',
+    label: 'Staff Scheduling',
     icon: CalendarClock,
     category: 'people',
-    tagline: 'Right people, right shifts',
+    tagline: 'Plan shifts and approve hours',
     description:
-      'Build shift rosters, capture timesheets, and schedule staff against appointments so coverage matches demand. Approved hours flow into payroll without re-keying.',
+      'Build schedules around appointments and staffing needs. Review timesheets before sending approved hours to payroll.',
     screen: 'scheduling',
     relatedModuleIds: ['hr', 'payroll', 'recruitment'],
-    highlights: ['Shift rosters', 'Timesheets', 'Appointments'],
+    highlights: ['Shift rosters', 'Timesheets (beta)', 'Appointments'],
     sections: [
       {
-        title: 'Plan coverage',
-        description: 'Assign shifts so every slot and location is staffed correctly.',
+        title: 'Shift coverage',
+        description: 'Assign people to locations and publish the shift schedule.',
         bullets: ['Shift roster building', 'Schedule publishing', 'Appointment scheduling'],
       },
       {
-        title: 'Capture time',
-        description: 'Record worked hours and feed them cleanly into pay.',
+        title: 'Timesheets (beta)',
+        description: 'Review recorded hours and export approved time for payroll.',
         bullets: ['Timesheet capture', 'Approval workflows', 'Payroll-ready hour export'],
       },
     ],
@@ -451,20 +451,20 @@ export const PUBLIC_MODULES: PublicModuleDefinition[] = [
     id: 'support',
     slug: 'support',
     pageName: 'PublicSupport',
-    label: 'Helpdesk & Support',
+    label: 'Support',
     icon: LifeBuoy,
     category: 'service',
-    tagline: 'Resolve tickets before the clock runs out',
+    tagline: 'Track customer requests and response deadlines',
     description:
-      'Track every customer issue as a support case with tickets, threaded comments, and SLA timers, so nothing dies in an inbox. Agents reply with the linked order and stock record open on the same screen.',
+      'Assign support tickets by priority, follow each conversation, and check related orders and returns while you reply.',
     screen: 'support',
     relatedModuleIds: ['knowledge', 'bookings'],
-    highlights: ['Priority SLA timers', 'Threaded case comments', 'Order-linked tickets'],
+    highlights: ['Response deadlines', 'Threaded case comments', 'Order-linked tickets'],
     sections: [
       {
-        title: 'Case Management',
+        title: 'Ticket management',
         description:
-          'Each request becomes a support case your team can assign, prioritize, and close on time.',
+          'Set deadlines by priority and keep public replies and internal notes on the same ticket.',
         bullets: [
           'Open and route support cases',
           'Set SLA due times by priority',
@@ -472,9 +472,9 @@ export const PUBLIC_MODULES: PublicModuleDefinition[] = [
         ],
       },
       {
-        title: 'Connected Context',
+        title: 'Order history',
         description:
-          "Cases carry the customer's real order and stock data, not a walled-off help desk.",
+          'Review orders, returns, and available stock while helping a customer.',
         bullets: [
           'Link cases to orders and returns',
           'Read purchase history on the ticket',
@@ -490,30 +490,30 @@ export const PUBLIC_MODULES: PublicModuleDefinition[] = [
     label: 'Knowledge Base',
     icon: BookOpen,
     category: 'service',
-    tagline: 'Write the answer once, reuse it forever',
+    tagline: 'Publish searchable help articles',
     description:
-      'Publish help-desk articles and API docs in one searchable knowledge base so customers self-serve and agents stop retyping replies. Articles link into cases, turning a solved ticket into lasting documentation.',
+      'Organize help articles and developer guides by topic. Link relevant answers to support tickets so agents can reuse them.',
     screen: 'knowledge',
     relatedModuleIds: ['support', 'bookings'],
-    highlights: ['Help-desk articles', 'Versioned API docs', 'Full-text search'],
+    highlights: ['Help articles', 'Versioned API docs', 'Full-text search'],
     sections: [
       {
-        title: 'Article Library',
+        title: 'Article library',
         description:
-          'Author, categorize, and publish articles that customers and agents can actually find.',
+          'Write, categorize, and publish answers to common questions.',
         bullets: [
-          'Write help-desk articles',
+          'Write help articles',
           'Organize by topic and category',
           'Search the full knowledge base',
         ],
       },
       {
-        title: 'Docs For Builders',
+        title: 'Developer documentation',
         description:
-          'Keep API references and integration guides in the same base as your help content.',
+          'Publish API references and integration guides alongside help articles.',
         bullets: [
           'Publish structured API docs',
-          'Link articles into support cases',
+          'Link articles to support tickets',
           'Edit and republish in place',
         ],
       },
@@ -526,16 +526,16 @@ export const PUBLIC_MODULES: PublicModuleDefinition[] = [
     label: 'Bookings & Events',
     icon: CalendarCheck,
     category: 'service',
-    tagline: 'Fill every table, slot, and seat',
+    tagline: 'Manage reservations, appointments, and tickets',
     description:
-      'Take reservations, appointments, and event tickets against real service capacities and table layouts so a room or slot is never double-booked.',
+      'Check capacity before booking a service, reserving a table, or selling tickets for an event.',
     screen: 'bookings',
     relatedModuleIds: ['support', 'knowledge'],
-    highlights: ['Reservation calendar', 'Capacity-aware slots', 'Event ticketing'],
+    highlights: ['Reservation calendar', 'Available time slots', 'Event ticketing'],
     sections: [
       {
-        title: 'Reservations & Appointments',
-        description: 'Book services and tables against live capacity instead of a paper diary.',
+        title: 'Reservations and appointments',
+        description: 'Set service durations, table layouts, and available time slots.',
         bullets: [
           'Schedule appointments and reservations',
           'Map table layouts and capacity',
@@ -543,8 +543,8 @@ export const PUBLIC_MODULES: PublicModuleDefinition[] = [
         ],
       },
       {
-        title: 'Events & Tickets',
-        description: 'Run event sessions with typed tickets and issued admissions.',
+        title: 'Events and tickets',
+        description: 'Schedule sessions, set ticket prices, and track admissions.',
         bullets: [
           'Create events and event sessions',
           'Configure ticket types and pricing',
@@ -557,21 +557,21 @@ export const PUBLIC_MODULES: PublicModuleDefinition[] = [
     id: 'analytics',
     slug: 'analytics',
     pageName: 'PublicAnalytics',
-    label: 'Analytics & BI',
+    label: 'Reports & Dashboards',
     icon: BarChart3,
     category: 'platform',
-    tagline: 'The whole business on one screen',
+    tagline: 'Compare sales, stock, and financial results',
     description:
-      'Configurable dashboards, KPI tiles, and pivot and transaction reports turn operational data into decisions, while demand forecasting tools surface what to act on. It reads from POS, inventory, finance, and HR so leaders stop stitching exports together.',
+      'Build dashboards for each team or location, review transactions, and use sales history to forecast demand.',
     screen: 'analytics',
     relatedModuleIds: ['workflow', 'integrations'],
-    highlights: ['Configurable dashboards', 'Pivot reporting', 'Demand forecasting'],
+    highlights: ['Configurable dashboards', 'Pivot reporting', 'Demand forecasting (beta)'],
     featured: true,
     sections: [
       {
-        title: 'Dashboards & KPIs',
+        title: 'Dashboards and key metrics',
         description:
-          'Build role-specific views that surface the metrics each team actually runs on.',
+          'Choose the metrics each team needs and save views by role or location.',
         bullets: [
           'Drag-and-drop widget library',
           'Live KPI tiles with drill-down',
@@ -579,11 +579,11 @@ export const PUBLIC_MODULES: PublicModuleDefinition[] = [
         ],
       },
       {
-        title: 'Reporting & intelligence',
-        description: 'Slice transactions any direction with pivot and transaction reports.',
+        title: 'Reports and forecasts',
+        description: 'Group transactions in pivot tables and review stock and demand forecasts.',
         bullets: [
           'Pivot and transaction reports',
-          'Demand and stock forecasting tools',
+          'Demand and inventory forecasts (beta)',
           'Configurable stock threshold alerts',
         ],
       },
@@ -593,19 +593,19 @@ export const PUBLIC_MODULES: PublicModuleDefinition[] = [
     id: 'workflow',
     slug: 'workflow',
     pageName: 'PublicWorkflow',
-    label: 'Workflow Automation',
+    label: 'Workflows',
     icon: Workflow,
     category: 'platform',
-    tagline: 'Automate the busywork, keep control',
+    tagline: 'Automate approvals and notifications',
     description:
-      'A visual canvas and logic editor wire triggers, conditions, and actions across any module without code, so approvals, alerts, and hand-offs run themselves. Templates ship automations fast and an execution log shows exactly what fired and when.',
+      'Choose what starts a workflow, add conditions, and assign actions. Use the run history to see which steps succeeded or failed.',
     screen: 'workflow',
     relatedModuleIds: ['analytics', 'integrations'],
     highlights: ['Visual canvas', 'Approval routing', 'Execution history'],
     sections: [
       {
-        title: 'Build without code',
-        description: 'Compose multi-step logic on a canvas anyone on the team can read.',
+        title: 'Workflow editor',
+        description: 'Start with a template or build a workflow by connecting steps on the canvas.',
         bullets: [
           'Drag-and-drop workflow canvas',
           'Conditional logic editor',
@@ -613,11 +613,11 @@ export const PUBLIC_MODULES: PublicModuleDefinition[] = [
         ],
       },
       {
-        title: 'Run & audit',
-        description: 'Every automation is traceable, testable, and safe to change.',
+        title: 'Approvals and run history',
+        description: 'Review approval steps and check when a workflow ran or failed.',
         bullets: [
           'Multi-stage approval routing',
-          'Full execution history log',
+          'Workflow run history',
           'Notifications on trigger and failure',
         ],
       },
@@ -630,25 +630,25 @@ export const PUBLIC_MODULES: PublicModuleDefinition[] = [
     label: 'Integrations & API',
     icon: Plug,
     category: 'platform',
-    tagline: 'Connect anything, extend everything',
+    tagline: 'Connect Linear ERP to other systems',
     description:
-      'A documented API, signed webhooks, and edge functions let Linear ERP talk to the rest of your stack and stay in sync. Scoped API keys and row-level tenant isolation give developers a clean, secure surface to build against.',
+      'Use the REST API to exchange records and signed webhooks to notify other systems when data changes.',
     screen: 'integrations',
     relatedModuleIds: ['analytics', 'workflow'],
-    highlights: ['REST API', 'Webhooks', 'Edge functions'],
+    highlights: ['REST API', 'Webhooks', 'Edge functions (beta)'],
     sections: [
       {
-        title: 'API & developer tools',
-        description: 'A documented surface for building on top of your data.',
+        title: 'API and developer tools',
+        description: 'Review the API documentation and set permissions for each key.',
         bullets: [
-          'Endpoint hub with schemas',
+          'API endpoints and schemas',
           'Scoped API key management',
-          'Edge functions for custom logic',
+          'Edge functions for custom logic (beta)',
         ],
       },
       {
-        title: 'Events & automation',
-        description: 'Keep external systems current as things happen.',
+        title: 'Events and automation',
+        description: 'Send and receive signed events and review delivery attempts.',
         bullets: [
           'Signed outbound event webhooks',
           'Signed inbound workflow triggers',
