@@ -68,6 +68,10 @@
   box-shadow: inset 2px 0 var(--eh-ink);
 }
 
+.erp-draft-row:focus-within:dir(rtl) {
+  box-shadow: inset -2px 0 var(--eh-ink);
+}
+
 .erp-draft-row-heading {
   display: flex;
   flex-wrap: wrap;

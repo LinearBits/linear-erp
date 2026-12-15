@@ -3,8 +3,12 @@
 }
 
 .erp-sub-row:focus-within {
-  background: var(--eh-soft, var(--panel2));
+  background: var(--eh-soft, var(--surface-2));
   box-shadow: inset 2px 0 var(--eh-ink);
+}
+
+.erp-sub-row:focus-within:dir(rtl) {
+  box-shadow: inset -2px 0 var(--eh-ink);
 }
 
 @container subscriptions (max-width: 27rem) {

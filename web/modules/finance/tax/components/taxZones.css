@@ -4,8 +4,12 @@
 }
 
 .erp-tax-zones tbody tr[data-quoted] {
-  background: var(--eh-soft, var(--panel2));
+  background: var(--eh-soft, var(--surface-2));
   box-shadow: inset 2px 0 var(--eh-ink);
+}
+
+.erp-tax-zones tbody tr[data-quoted]:dir(rtl) {
+  box-shadow: inset -2px 0 var(--eh-ink);
 }
 
 .erp-tax-zones td:last-child {
