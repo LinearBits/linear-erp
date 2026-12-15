@@ -87,7 +87,13 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: vi.fn(),
   useErpResource: (key: string | null) => {
     state.keys.push(key);
-    return { data: state.insights, loading: false, error: state.error, reload: vi.fn() };
+    return {
+      data: state.insights,
+      loading: false,
+      error: state.error,
+      lastError: state.error,
+      reload: vi.fn(),
+    };
   },
 }));
 vi.mock('@erp-platform/api/client', () => ({ callErpFunction: vi.fn() }));
@@ -161,6 +167,32 @@ describe('CustomerInsightsPage', () => {
     expect(within(best).getByRole('link', { name: 'Amira Hassan' })).toBeTruthy();
     expect(within(best).getByText('amira@example.com')).toBeTruthy();
     expect(within(best).getByText('$500.00')).toBeTruthy();
+  });
+
+  it('narrows only the two ranked lists and keeps segment totals for the entire window', () => {
+    show();
+    const input = screen.getByRole('searchbox', { name: 'Search customer lists' });
+    fireEvent.change(input, { target: { value: 'Básil +2010' } });
+    expect(screen.getByText('Win back 1 of 2 · Best customers 0 of 1')).toBeTruthy();
+    expect(screen.getByText('Basil Nour')).toBeTruthy();
+    expect(screen.queryByText('Unnamed customer')).toBeNull();
+    expect(screen.queryByText('Amira Hassan')).toBeNull();
+    expect(screen.getByText('Try a different name, phone, email or segment.')).toBeTruthy();
+    expect(screen.getByRole('table', { name: 'Customer segments' })).toBeTruthy();
+    expect(screen.getByText('$10,090.00 spent, $403.60 an order')).toBeTruthy();
+    fireEvent.change(input, { target: { value: 'example.com hassan' } });
+    expect(screen.getByText('Amira Hassan')).toBeTruthy();
+    expect(screen.queryByText('Basil Nour')).toBeNull();
+    expect(new Set(state.keys).size).toBe(1);
+  });
+
+  it('flags stale results without dropping the last successful customer lists', () => {
+    state.error = 'Refresh failed';
+    show();
+    expect(screen.getByText(/Could not load the latest customer insights/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    expect(screen.getByText('Basil Nour')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('re-reads the base over another window', () => {

@@ -1,16 +1,18 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { HeartHandshake, PieChart, Repeat, Sparkles, UserRoundX, Users } from 'lucide-react';
 import { Chip, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { dayLongLabel } from '@erp/kit/days';
 import { formatCount, formatMoney } from '@erp/kit/format';
+import { matchTerms } from '@erp/kit/termSearch';
 import { useErpCurrency } from '@erp/hooks/useErpSession';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { callErpFunction } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage, ErpPanel } from '@erp/components/ErpPage';
-import { KpiRow, LoadFailed } from '@erp/components/HubParts';
+import { KpiRow, LoadFailed, noMatchesEmpty, SearchField } from '@erp/components/HubParts';
+import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
@@ -59,6 +61,7 @@ function CustomerCell({ score }: { readonly score: CustomerScore }) {
  * on how few.
  */
 export default function CustomerInsightsPage() {
+  const [query, setQuery] = useState('');
   const currency = useErpCurrency();
   const money = (value: number) => formatMoney(value, currency);
   const [windowDays, setWindowDays] = useScreenPref<WindowChoice>('insightWindow', '365', {
@@ -70,6 +73,17 @@ export default function CustomerInsightsPage() {
   const insights = resource.data;
   const summary = insights?.summary;
   const segments = useMemo(() => summary?.segments ?? [], [summary]);
+  const matches = matchTerms(query);
+  const matchesCustomer = (s: CustomerScore) =>
+    matches(s.name || 'Unnamed customer', s.phone, s.email, segmentCopy(s.segment).label);
+  const winBack = insights?.win_back.filter(matchesCustomer) ?? [];
+  const best = insights?.best.filter(matchesCustomer) ?? [];
+  const clear = () => setQuery('');
+  const noMatch = noMatchesEmpty({
+    query,
+    hint: 'Try a different name, phone, email or segment.',
+    onClear: clear,
+  });
 
   const segmentColumns: readonly DataTableColumn<SegmentSummary>[] = [
     {
@@ -186,7 +200,13 @@ export default function CustomerInsightsPage() {
       eyebrow="Customers"
       title="Customer insights"
       description="Who your best customers are, and who is slipping away."
-      actions={<RefreshButton loading={resource.loading} onClick={resource.reload} />}
+      actions={
+        <RefreshButton
+          loading={resource.loading}
+          onClick={resource.reload}
+          updatedAt={resource.updatedAt}
+        />
+      }
     >
       <ErpStack>
         <ErpToolbar
@@ -200,6 +220,14 @@ export default function CustomerInsightsPage() {
             />
           }
         />
+        {resource.lastError && insights && (
+          <RefreshFailed
+            quiet
+            what="the latest customer insights"
+            error={resource.lastError}
+            onRetry={resource.reload}
+          />
+        )}
         {resource.error !== null && !insights && (
           <LoadFailed
             title="Could not load customer insights"
@@ -263,6 +291,27 @@ export default function CustomerInsightsPage() {
         )}
         {insights && (
           <>
+            {(insights.win_back.length > 0 || insights.best.length > 0 || query) && (
+              <ErpToolbar
+                label="Customer lists"
+                start={
+                  <SearchField
+                    label="Search customer lists"
+                    value={query}
+                    onChange={setQuery}
+                    onClear={clear}
+                    slashFocus
+                    className="w-full max-w-sm"
+                  />
+                }
+                end={
+                  <span role="status" className={cn(chromeText.sm, 'erp-num text-ink2')}>
+                    Win back {winBack.length} of {insights.win_back.length} · Best customers{' '}
+                    {best.length} of {insights.best.length}
+                  </span>
+                }
+              />
+            )}
             <ErpPanel title="Win back" collapsible={false}>
               <p className={cn(chromeText.sm, 'mt-0 mb-2 text-ink3')}>
                 Customers whose next purchase is late against their own rhythm, the most valuable
@@ -271,13 +320,17 @@ export default function CustomerInsightsPage() {
               <DataTable
                 label="Customers to win back"
                 columns={winBackColumns}
-                rows={insights.win_back}
+                rows={winBack}
                 rowKey={scoreKey}
-                empty={{
-                  icon: <HeartHandshake />,
-                  title: 'Nobody to win back',
-                  hint: 'Every customer who bought in this window is still buying on rhythm.',
-                }}
+                empty={
+                  insights.win_back.length > 0 && query.trim()
+                    ? noMatch
+                    : {
+                        icon: <HeartHandshake />,
+                        title: 'Nobody to win back',
+                        hint: 'Every customer who bought in this window is still buying on rhythm.',
+                      }
+                }
               />
             </ErpPanel>
             <ErpPanel title="Segments">
@@ -293,13 +346,17 @@ export default function CustomerInsightsPage() {
               <DataTable
                 label="Best customers"
                 columns={bestColumns}
-                rows={insights.best}
+                rows={best}
                 rowKey={scoreKey}
-                empty={{
-                  icon: <Sparkles />,
-                  title: 'No champions yet',
-                  hint: 'Customers who buy lately, often and a lot will show here.',
-                }}
+                empty={
+                  insights.best.length > 0 && query.trim()
+                    ? noMatch
+                    : {
+                        icon: <Sparkles />,
+                        title: 'No champions yet',
+                        hint: 'Customers who buy lately, often and a lot will show here.',
+                      }
+                }
               />
             </ErpPanel>
           </>
