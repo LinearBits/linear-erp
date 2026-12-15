@@ -6,7 +6,6 @@ export const MAX_PRODUCTION_FILE_LINES = 600;
  * and net-new >600 LOC files fail scripts/check-arch.mjs.
  */
 export const FILE_SIZE_RATCHET = {
-  'apps/erp/shell/public/GuestFlowsPages.tsx': 844,
   'apps/erp/shell/public/PublicSitePages.tsx': 863,
   'apps/erp/shell/public/data/features.ts': 1414,
   'apps/erp/shell/public/data/modules.ts': 696,

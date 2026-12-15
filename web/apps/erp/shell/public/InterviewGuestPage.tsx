@@ -1,0 +1,277 @@
+import { useEffect, useRef, useState } from 'react';
+import { useParams } from 'react-router-dom';
+import { ArrowRight, Code2, Wifi, WifiOff, WrapText } from 'lucide-react';
+import {
+  Btn,
+  Chip,
+  chromeText,
+  cn,
+  EmptyState,
+  Field,
+  Skeleton,
+  TextArea,
+  TextInput,
+} from '@linearbits/sdk/ui';
+import {
+  fetchPublicInterviewSession,
+  interviewCanvasWsUrl,
+  type PublicInterviewSession,
+} from '@erp/platform/publicApi';
+import { CopyButton } from '@erp/components/CopyButton';
+import { PublicSiteFrame } from './PublicSiteFrame';
+
+export function InterviewGuestPage() {
+  const { token = '' } = useParams();
+  return <InterviewRoom key={token} token={token} />;
+}
+
+function InterviewRoom({ token }: { readonly token: string }) {
+  const [wrap, setWrap] = useState(true);
+  const [session, setSession] = useState<PublicInterviewSession | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [guestName, setGuestName] = useState('');
+  const [joined, setJoined] = useState(false);
+  const [code, setCode] = useState('');
+  const [wsState, setWsState] = useState<'disconnected' | 'connecting' | 'connected'>(
+    'disconnected',
+  );
+  const wsRef = useRef<WebSocket | null>(null);
+
+  useEffect(() => {
+    if (!token) {
+      setError('Missing interview link token.');
+      setLoading(false);
+      return;
+    }
+    const ctrl = new AbortController();
+    setLoading(true);
+    setError(null);
+    void fetchPublicInterviewSession(token, ctrl.signal)
+      .then((res) => {
+        if (ctrl.signal.aborted) return;
+        setSession(res);
+        setCode(res.initial_code ?? '');
+        if (res.candidate_name) setGuestName(res.candidate_name);
+      })
+      .catch((err) => {
+        if (!ctrl.signal.aborted) {
+          setError(err instanceof Error ? err.message : 'Interview session not found or expired.');
+        }
+      })
+      .finally(() => {
+        if (!ctrl.signal.aborted) setLoading(false);
+      });
+    return () => ctrl.abort();
+  }, [token]);
+
+  useEffect(() => {
+    if (!joined || !token || typeof WebSocket === 'undefined') return;
+    setWsState('connecting');
+    let ws: WebSocket;
+    try {
+      ws = new WebSocket(interviewCanvasWsUrl(token));
+    } catch {
+      setWsState('disconnected');
+      return;
+    }
+    wsRef.current = ws;
+
+    ws.onopen = () => {
+      setWsState('connected');
+      ws.send(JSON.stringify({ type: 'join', name: guestName.trim() || 'Candidate' }));
+    };
+    ws.onmessage = (evt) => {
+      try {
+        const msg = JSON.parse(String(evt.data)) as {
+          type?: string;
+          op?: { kind?: string; content?: string };
+          state?: { content?: string };
+        };
+        if (msg.type === 'room_state' && typeof msg.state?.content === 'string') {
+          setCode(msg.state.content);
+        } else if (msg.op?.kind === 'code_update' && typeof msg.op.content === 'string') {
+          setCode(msg.op.content);
+        }
+      } catch {
+        // ignore non-JSON frames
+      }
+    };
+    ws.onclose = () => setWsState('disconnected');
+    ws.onerror = () => setWsState('disconnected');
+
+    return () => {
+      ws.onopen = ws.onmessage = ws.onerror = ws.onclose = null;
+      ws.close();
+      wsRef.current = null;
+    };
+  }, [joined, token, guestName]);
+
+  const handleCodeChange = (next: string) => {
+    setCode(next);
+    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+      wsRef.current.send(
+        JSON.stringify({ type: 'op', op: { kind: 'code_update', content: next } }),
+      );
+    }
+  };
+
+  return (
+    <PublicSiteFrame showHeader={false}>
+      <div className="mx-auto w-full max-w-6xl space-y-4 px-3 py-5 sm:px-6 sm:py-8">
+        {loading ? (
+          <div className="space-y-3">
+            <Skeleton className="h-10 w-64" />
+            <Skeleton className="h-96 w-full" />
+          </div>
+        ) : error || !session ? (
+          <EmptyState
+            icon={<Code2 />}
+            title="Interview link unavailable"
+            hint={error ?? 'This interview session may have ended or rotated its link.'}
+          />
+        ) : !joined ? (
+          <section className="mx-auto max-w-lg rounded-[var(--radius)] border border-edge bg-panel p-4 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Chip tone="accent" icon={<Code2 aria-hidden="true" className="size-3" />}>
+                Live Technical Interview
+              </Chip>
+              {session.language && (
+                <span className="min-w-0 break-all font-mono text-xs text-ink2">
+                  {session.language}
+                </span>
+              )}
+            </div>
+            <h1 className="mt-4 break-words text-xl font-semibold tracking-tight text-ink">
+              {session.title || 'Collaborative Interview Canvas'}
+            </h1>
+            {session.company_name && (
+              <p className={cn(chromeText.sm, 'mt-1 break-words text-ink2')}>
+                Hosted by {session.company_name}
+              </p>
+            )}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!guestName.trim()) return;
+                setGuestName(guestName.trim());
+                setJoined(true);
+              }}
+              className="mt-5 space-y-4 border-t border-edge pt-4"
+            >
+              <Field label="Your display name">
+                <TextInput
+                  value={guestName}
+                  onChange={(e) => setGuestName(e.target.value)}
+                  placeholder="Enter your name"
+                  autoComplete="nickname"
+                  required
+                />
+              </Field>
+              <Btn
+                type="submit"
+                disabled={!guestName.trim()}
+                className="w-full"
+                variant="primary"
+                icon={<ArrowRight className="size-3.5" />}
+              >
+                Join interview room
+              </Btn>
+            </form>
+          </section>
+        ) : (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius)] border border-edge bg-panel px-4 py-3">
+              <div className="min-w-0 break-words">
+                <h1 className="text-base font-semibold text-ink">
+                  {session.title || 'Interview Canvas'}
+                </h1>
+                <p className={cn(chromeText.xs, 'text-ink3')}>
+                  Participant: {guestName || 'Candidate'} · Language:{' '}
+                  {session.language || 'plaintext'}
+                </p>
+              </div>
+              <span role="status">
+                <Chip
+                  tone={wsState === 'connected' ? 'good' : 'warn'}
+                  icon={
+                    wsState === 'connected' ? (
+                      <Wifi className="size-3" />
+                    ) : (
+                      <WifiOff className="size-3" />
+                    )
+                  }
+                >
+                  {wsState === 'connected'
+                    ? 'Live synced'
+                    : wsState === 'connecting'
+                      ? 'Connecting…'
+                      : 'Offline'}
+                </Chip>
+              </span>
+            </div>
+            <div className="grid min-w-0 overflow-hidden rounded-[var(--radius)] border border-edge bg-panel lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+              <details open className="min-w-0 border-b border-edge lg:border-e lg:border-b-0">
+                <summary className="cursor-pointer bg-panel2 px-4 py-3 text-sm font-medium text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent">
+                  Problem statement
+                </summary>
+                <div className="max-h-[42dvh] overflow-auto px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap break-words text-ink2 lg:max-h-[65dvh]">
+                  {session.prompt || 'Follow your interviewer’s instructions on the live canvas.'}
+                </div>
+              </details>
+              <section className="flex min-w-0 flex-col">
+                <div className="flex flex-wrap items-center justify-between gap-2 bg-panel2 px-3 py-2">
+                  <h2 className="text-sm font-medium text-ink">Shared workspace editor</h2>
+                  <div className="flex items-center gap-1">
+                    <Btn
+                      variant="quiet"
+                      size="xs"
+                      icon={<WrapText aria-hidden="true" className="size-3.5" />}
+                      aria-pressed={wrap}
+                      onClick={() => setWrap((current) => !current)}
+                    >
+                      Wrap lines
+                    </Btn>
+                    <CopyButton value={code} label="Copy code" text="Copy code" />
+                  </div>
+                </div>
+                <TextArea
+                  aria-label="Shared workspace editor"
+                  wrap={wrap ? 'soft' : 'off'}
+                  spellCheck={false}
+                  autoCapitalize="off"
+                  autoCorrect="off"
+                  rows={18}
+                  value={code}
+                  onChange={(e) => handleCodeChange(e.target.value)}
+                  className={cn(
+                    'min-h-64 flex-1 rounded-none border-0 px-4 py-3 font-mono text-sm leading-6',
+                    !wrap && 'overflow-x-auto whitespace-pre',
+                  )}
+                  placeholder="Start typing your solution…"
+                />
+                <div
+                  className={cn(
+                    chromeText.xs,
+                    'flex flex-wrap items-center justify-between gap-2 border-t border-edge bg-panel2 px-3 py-2 text-ink2',
+                  )}
+                >
+                  <span className="tabular-nums">
+                    {code.split('\n').length} {code.includes('\n') ? 'lines' : 'line'}
+                  </span>
+                  {wsState !== 'connected' && (
+                    <span className="text-warn">
+                      {wsState === 'connecting'
+                        ? 'Waiting for the shared document.'
+                        : 'Offline. Copy your edits before leaving.'}
+                    </span>
+                  )}
+                </div>
+              </section>
+            </div>
+          </div>
+        )}
+      </div>
+    </PublicSiteFrame>
+  );
+}
