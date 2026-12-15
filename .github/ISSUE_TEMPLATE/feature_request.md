@@ -1,20 +1,19 @@
 ---
 name: Feature request
-about: Suggest an idea for this project
-title: ''
-labels: ''
-assignees: ''
-
+about: Describe a use case and a way to verify the improvement.
+labels: "enhancement, needs triage"
 ---
 
-**Is your feature request related to a problem? Please describe.**
-A clear and concise description of what the problem is. Ex. I'm always frustrated when [...]
+Use [private reporting](https://github.com/LinearBits/linear-erp-oss/blob/main/SECURITY.md) for security issues. Remove secrets, private URLs and personal data before posting.
 
-**Describe the solution you'd like**
-A clear and concise description of what you want to happen.
+### Problem to solve
 
-**Describe alternatives you've considered**
-A clear and concise description of any alternative solutions or features you've considered.
+<!-- Which module, role and transaction are involved? Who is affected and what are they trying to do? -->
 
-**Additional context**
-Add any other context or screenshots about the feature request here.
+### Proposed behavior
+
+<!-- Describe the smallest useful change and any workarounds you considered. -->
+
+### How to check the result
+
+<!-- Give a concrete example that shows when the proposal works. -->
