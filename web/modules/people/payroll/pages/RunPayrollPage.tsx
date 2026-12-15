@@ -12,7 +12,14 @@ import {
   TextInput,
   useToast,
 } from '@linearbits/sdk/ui';
-import { localIsoDay, monthEnd, monthStart } from '@erp/kit/days';
+import {
+  addDays,
+  dayMediumLabel,
+  dayRangeLabel,
+  localIsoDay,
+  monthEnd,
+  monthStart,
+} from '@erp/kit/days';
 import type { ErpEntityField, ErpRecord } from '@erp/kit/entity';
 import { showingOf } from '@erp/kit/format';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
@@ -85,6 +92,26 @@ export default function RunPayrollPage() {
     }),
   );
   const recentFailure = loadFailureKind([recent]);
+  const previous = addDays(month.start, -1);
+  const next = addDays(month.end, 1);
+  const periods = [
+    { name: 'Last month', start: monthStart(previous), end: previous },
+    { name: 'This month', ...month },
+    { name: 'Next month', start: next, end: monthEnd(next) },
+  ];
+  const matchingRun =
+    !recentFailure &&
+    periodStart &&
+    periodEnd &&
+    recent.data?.items.find(
+      (record) =>
+        record.id &&
+        String(record['period_start'] ?? '').slice(0, 10) === periodStart &&
+        String(record['period_end'] ?? '').slice(0, 10) === periodEnd &&
+        !['cancelled', 'canceled', 'reversed'].includes(
+          String(record['status'] ?? '').toLowerCase(),
+        ),
+    );
   const context = useMemo<FieldValueContext>(
     () => ({ refLabels: new Map(), fallbackCurrency: currency }),
     [currency],
@@ -191,6 +218,35 @@ export default function RunPayrollPage() {
           >
             <ErpStack as="form" tight ref={formRef} onSubmit={(e) => void calculate(e)}>
               {error && <ErpFormError>{error}</ErpFormError>}
+              <div
+                role="group"
+                aria-label="Fill pay period and pay date"
+                className="flex flex-wrap items-center gap-1"
+              >
+                {periods.map(({ name, start, end }) => {
+                  const active = periodStart === start && periodEnd === end && payDate === end;
+                  return (
+                    <Btn
+                      key={name}
+                      type="button"
+                      size="sm"
+                      variant={active ? 'quiet' : 'ghost'}
+                      aria-pressed={active}
+                      title={`${dayRangeLabel(start, end)} · Pay on ${dayMediumLabel(end)}`}
+                      disabled={calculating}
+                      onClick={() => {
+                        setPeriodStart(start);
+                        setPeriodEnd(end);
+                        setPayDate(end);
+                        setRangeError(null);
+                        setError(null);
+                      }}
+                    >
+                      {name}
+                    </Btn>
+                  );
+                })}
+              </div>
               <ErpToolbar
                 label="Pay period"
                 align="end"
@@ -200,6 +256,7 @@ export default function RunPayrollPage() {
                       <TextInput
                         type="date"
                         value={periodStart}
+                        disabled={calculating}
                         onChange={(e) => {
                           setPeriodStart(e.target.value);
                           setRangeError(null);
@@ -211,6 +268,7 @@ export default function RunPayrollPage() {
                       <TextInput
                         type="date"
                         value={periodEnd}
+                        disabled={calculating}
                         onChange={(e) => {
                           setPeriodEnd(e.target.value);
                           setRangeError(null);
@@ -222,6 +280,7 @@ export default function RunPayrollPage() {
                       <TextInput
                         type="date"
                         value={payDate}
+                        disabled={calculating}
                         onChange={(e) => setPayDate(e.target.value)}
                         required
                       />
@@ -240,6 +299,27 @@ export default function RunPayrollPage() {
                   </Btn>
                 }
               />
+              <div
+                role="status"
+                className={cn(
+                  chromeText.xs,
+                  'flex flex-wrap items-center justify-between gap-2 border-t border-edge pt-3 text-ink2',
+                )}
+              >
+                {periodStart && periodEnd && payDate && periodEnd >= periodStart && (
+                  <span>
+                    {dayRangeLabel(periodStart, periodEnd)} · Pay on {dayMediumLabel(payDate)}
+                  </span>
+                )}
+                {matchingRun && (
+                  <Link
+                    className={cn(focusRing, 'font-medium text-accent hover:underline')}
+                    to={runDetailPath(String(matchingRun.id))}
+                  >
+                    Review existing run for this period
+                  </Link>
+                )}
+              </div>
             </ErpStack>
           </ErpSection>
         )}

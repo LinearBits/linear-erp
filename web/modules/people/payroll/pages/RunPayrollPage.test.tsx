@@ -123,6 +123,47 @@ describe('RunPayrollPage', () => {
     }
   });
 
+  it('fills dates across leap months and year boundaries without starting a calculation', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2024-01-15T12:00:00Z'));
+    try {
+      state.recent = {
+        data: {
+          items: [
+            { ...RUNS[0], period_start: '2024-02-01', period_end: '2024-02-29' },
+            {
+              ...RUNS[1],
+              period_start: '2023-12-01',
+              period_end: '2023-12-31',
+              status: 'cancelled',
+            },
+          ],
+          total: 2,
+        },
+        error: null,
+        loading: false,
+      };
+      render(page());
+      const value = (name: RegExp) => screen.getByLabelText<HTMLInputElement>(name).value;
+      fireEvent.click(screen.getByRole('button', { name: 'Next month' }));
+      expect(value(/^Period start/)).toBe('2024-02-01');
+      expect(value(/^Period end/)).toBe('2024-02-29');
+      expect(value(/^Pay date/)).toBe('2024-02-29');
+      expect(
+        screen
+          .getByRole('link', { name: 'Review existing run for this period' })
+          .getAttribute('href'),
+      ).toContain('id=run-2');
+      fireEvent.click(screen.getByRole('button', { name: 'Last month' }));
+      expect(value(/^Period start/)).toBe('2023-12-01');
+      expect(value(/^Pay date/)).toBe('2023-12-31');
+      expect(screen.queryByText('Review existing run for this period')).toBeNull();
+      expect(callErpFunction).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('keeps a period that ends before it starts on the end field, without calculating', () => {
     state.recent = { data: { items: [], total: 0 }, error: null, loading: false };
     render(page());
@@ -163,6 +204,7 @@ describe('RunPayrollPage', () => {
     state.recent = { data: { items: RUNS, total: 2 }, error: null, loading: false };
     render(page());
     expect(screen.queryByRole('button', { name: 'Calculate run' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Fill pay period and pay date' })).toBeNull();
     expect(screen.queryByLabelText(/^Period start/)).toBeNull();
     expect(screen.getByText('You can view payroll runs')).toBeTruthy();
     expect(screen.getByRole('table', { name: 'Recent payroll runs' })).toBeTruthy();
