@@ -16,16 +16,17 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Search,
-  X,
   type LucideIcon,
 } from 'lucide-react';
-import { chromeText, cn, focusRing, INPUT_CLS, RADIUS_CTRL } from '@linearbits/sdk/ui';
+import { chromeText, cn, focusRing, RADIUS_CTRL } from '@linearbits/sdk/ui';
 import type { PlatformModule } from '@linearbits/sdk';
 import { isExtendedFeatureFlagEnabled } from '@/lib/featureFlags';
 import { shortcutHint } from '@/lib/utils/keyboard';
 import { useSiteConfig } from '@/platform/config/siteConfigContext';
 import { GuestSignIn } from './GuestSignIn';
 import { AdminLinks, LearnSectionSlot, UnifiedLink } from './ErpSidebarLinks';
+import { matchNavQuery } from './navSearch';
+import { RailSearch, useRailSearch } from './RailSearch';
 import { searchScreens } from './screens';
 
 interface TrackNavItem {
@@ -50,9 +51,21 @@ const TECH_PREP_ITEMS: readonly TrackNavItem[] = [
     icon: Code2,
     hue: 'cyan',
   },
-  { id: 'system-design', label: 'System Design', href: '/learn/map/design', icon: Network, hue: 'indigo' },
+  {
+    id: 'system-design',
+    label: 'System Design',
+    href: '/learn/map/design',
+    icon: Network,
+    hue: 'indigo',
+  },
   { id: 'courses', label: 'Courses', href: '/learn/map', icon: Compass, hue: 'cyan' },
-  { id: 'company-prep', label: 'Company Prep', href: '/company-prep', icon: Building2, hue: 'indigo' },
+  {
+    id: 'company-prep',
+    label: 'Company Prep',
+    href: '/company-prep',
+    icon: Building2,
+    hue: 'indigo',
+  },
   {
     id: 'plans-dojos',
     label: 'Plans & Dojos',
@@ -80,7 +93,14 @@ const TECH_PREP_ITEMS: readonly TrackNavItem[] = [
 ];
 
 const CAREER_ITEMS: readonly TrackNavItem[] = [
-  { id: 'jobs-home', label: 'Linear Jobs', href: '/jobs', exact: true, icon: Briefcase, hue: 'teal' },
+  {
+    id: 'jobs-home',
+    label: 'Linear Jobs',
+    href: '/jobs',
+    exact: true,
+    icon: Briefcase,
+    hue: 'teal',
+  },
   { id: 'jobs-search', label: 'Find Jobs', href: '/jobs/search', icon: Search, hue: 'teal' },
   {
     id: 'jobs-resumes',
@@ -90,7 +110,14 @@ const CAREER_ITEMS: readonly TrackNavItem[] = [
     icon: FileText,
     hue: 'teal',
   },
-  { id: 'jobs-pipeline', label: 'Pipeline', href: '/jobs/pipeline', exact: true, icon: Kanban, hue: 'teal' },
+  {
+    id: 'jobs-pipeline',
+    label: 'Pipeline',
+    href: '/jobs/pipeline',
+    exact: true,
+    icon: Kanban,
+    hue: 'teal',
+  },
   {
     id: 'jobs-interviews',
     label: 'Interviews',
@@ -98,7 +125,13 @@ const CAREER_ITEMS: readonly TrackNavItem[] = [
     icon: CalendarClock,
     hue: 'teal',
   },
-  { id: 'jobs-companies', label: 'Companies', href: '/jobs/companies', icon: Building2, hue: 'teal' },
+  {
+    id: 'jobs-companies',
+    label: 'Companies',
+    href: '/jobs/companies',
+    icon: Building2,
+    hue: 'teal',
+  },
 ];
 
 function RailItemLink({
@@ -128,7 +161,11 @@ function RailItemLink({
       <span aria-hidden="true" className="erp-chip size-6">
         <Icon className="size-3.5" />
       </span>
-      {collapsed ? <span className="sr-only">{item.label}</span> : <span className="truncate">{item.label}</span>}
+      {collapsed ? (
+        <span className="sr-only">{item.label}</span>
+      ) : (
+        <span className="truncate">{item.label}</span>
+      )}
     </UnifiedLink>
   );
 }
@@ -163,7 +200,10 @@ export function TechPrepRail({
   readonly modules: readonly PlatformModule[];
   readonly enabled: ReadonlySet<string> | undefined;
   readonly can: (permission: string | undefined) => boolean;
-  readonly canViewPage: (module: PlatformModule, page: NonNullable<PlatformModule['pages']>[number]) => boolean;
+  readonly canViewPage: (
+    module: PlatformModule,
+    page: NonNullable<PlatformModule['pages']>[number],
+  ) => boolean;
   readonly canOpenAdmin: boolean;
   readonly canLaunchPlatformAdmin: boolean;
   readonly onNavigate?: (() => void) | undefined;
@@ -172,6 +212,7 @@ export function TechPrepRail({
   readonly onOpenPalette?: (() => void) | undefined;
 }) {
   const [query, setQuery] = useState('');
+  const { searchProps, onResultKeyDown } = useRailSearch(navRef, query, setQuery);
   const { config: siteConfig, configTrusted: siteConfigTrusted } = useSiteConfig();
   const erpEnabled = isExtendedFeatureFlagEnabled(siteConfig, 'erp', {
     configTrusted: siteConfigTrusted,
@@ -183,13 +224,22 @@ export function TechPrepRail({
   const hasCareer = prepModules.some((m) => m.category === 'Career');
   const hasTech =
     hasLearn &&
-    prepModules.some((m) => m.id === 'learn-practice' && (m.pages ?? []).some((p) => p.href === '/learn/tech' && canViewPage(m, p)));
+    prepModules.some(
+      (m) =>
+        m.id === 'learn-practice' &&
+        (m.pages ?? []).some((p) => p.href === '/learn/tech' && canViewPage(m, p)),
+    );
 
   const techPrepItems = hasLearn
     ? TECH_PREP_ITEMS.filter((item) => item.id !== 'full-stack' || hasTech)
     : [];
   const careerItems = hasCareer ? CAREER_ITEMS : [];
-  const trackItems = [...techPrepItems, ...careerItems];
+  const isCareer = hasCareer && (currentPath === '/jobs' || currentPath.startsWith('/jobs/'));
+  const prep = { label: 'Tech Prep', items: techPrepItems };
+  const career = { label: 'Career', items: careerItems };
+  const groups = (isCareer ? [career, prep] : [prep, career]).filter((group) => group.items.length);
+  const trackItems = groups.flatMap((group) => group.items);
+  const matches = matchNavQuery(needle);
 
   const moduleMatches = needle
     ? searchScreens(prepModules, can, enabled, needle, canViewPage).filter(
@@ -198,9 +248,7 @@ export function TechPrepRail({
     : [];
   const trackMatches = needle
     ? trackItems.filter(
-        (item) =>
-          item.label.toLowerCase().includes(needle.toLowerCase()) &&
-          !moduleMatches.some((match) => match.href === item.href),
+        (item) => matches(item.label) && !moduleMatches.some((match) => match.href === item.href),
       )
     : [];
 
@@ -211,23 +259,31 @@ export function TechPrepRail({
       ) : (
         <div className="erp-rail__identity flex shrink-0 flex-col gap-1 border-b border-edge">
           <UnifiedLink
-            href="/learn"
+            href={isCareer ? '/jobs' : '/learn'}
             exact
             hue="teal"
-            title={collapsed ? 'Tech Prep Dashboard' : undefined}
+            title={collapsed ? (isCareer ? 'Jobs Dashboard' : 'Tech Prep Dashboard') : undefined}
             onSelect={onSelect}
             className={cn(
               'erp-rail__workspace flex min-w-0 items-center gap-2',
               collapsed ? 'justify-center px-0' : 'px-2',
             )}
           >
-            <span aria-hidden="true" data-erp-hue="teal" className={cn(chromeText.tight, 'erp-chip size-8 font-bold')}>
-              <Compass className="size-4" />
+            <span
+              aria-hidden="true"
+              data-erp-hue="teal"
+              className={cn(chromeText.tight, 'erp-chip size-8 font-bold')}
+            >
+              {isCareer ? <Briefcase className="size-4" /> : <Compass className="size-4" />}
             </span>
             {!collapsed && (
               <span className="min-w-0 flex-1">
-                <span className={cn(chromeText.sm, 'block truncate font-semibold text-ink')}>Tech Prep</span>
-                <span className={cn(chromeText.xs, 'block truncate text-ink3')}>Full Stack · DSA · Career</span>
+                <span className={cn(chromeText.sm, 'block truncate font-semibold text-ink')}>
+                  {isCareer ? 'Linear Jobs' : 'Tech Prep'}
+                </span>
+                <span className={cn(chromeText.xs, 'block truncate text-ink3')}>
+                  {isCareer ? 'Search · Pipeline · Interviews' : 'Full Stack · DSA · Career'}
+                </span>
               </span>
             )}
           </UnifiedLink>
@@ -235,36 +291,14 @@ export function TechPrepRail({
       )}
 
       {!collapsed && (
-        <div className="erp-rail__search shrink-0 px-2 pt-2">
-          <div className="relative">
-            <Search
-              aria-hidden="true"
-              className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-ink3 rtl:right-2.5 rtl:left-auto"
-            />
-            <input
-              id="erp-rail-search"
-              name="rail-search"
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search tracks & tools…"
-              aria-label="Search Tech Prep & Career tracks"
-              className={cn(INPUT_CLS, 'h-8 ps-8 pe-7 text-[0.8rem]')}
-            />
-            {query && (
-              <button
-                type="button"
-                aria-label="Clear filter"
-                onClick={() => setQuery('')}
-                className="absolute top-1/2 right-1.5 grid size-5 -translate-y-1/2 place-items-center rounded text-ink3 hover:text-ink rtl:right-auto rtl:left-1.5"
-              >
-                <X aria-hidden="true" className="size-3" />
-              </button>
-            )}
-          </div>
+        <div className="shrink-0 px-2 pt-2">
+          <RailSearch
+            {...searchProps}
+            label="Search Tech Prep & Career tracks"
+            placeholder={isCareer ? 'Search Jobs & tracks…' : 'Search tracks & tools…'}
+          />
         </div>
       )}
-
       <nav
         ref={navRef}
         aria-label="Tech Prep navigation"
@@ -272,9 +306,21 @@ export function TechPrepRail({
       >
         {needle ? (
           moduleMatches.length === 0 && trackMatches.length === 0 ? (
-            <p className={cn(chromeText.sm, 'px-2 py-4 text-center text-ink3')}>Nothing matches “{needle}”.</p>
+            <p
+              role="status"
+              className={cn(
+                chromeText.sm,
+                'px-2 py-4 text-center text-ink3 [overflow-wrap:anywhere]',
+              )}
+            >
+              Nothing matches “{needle}”.
+            </p>
           ) : (
-            <ul className="mt-1 flex flex-col gap-0.5" aria-label="Matching screens">
+            <ul
+              className="mt-1 flex flex-col gap-0.5"
+              aria-label="Matching screens"
+              onKeyDown={onResultKeyDown}
+            >
               {trackMatches.map((item) => {
                 const Icon = item.icon;
                 return (
@@ -314,7 +360,9 @@ export function TechPrepRail({
                       <span className="min-w-0 flex-1 py-1">
                         <span className="block truncate leading-tight">{screen.label}</span>
                         {!sameAsModule && (
-                          <span className={cn(chromeText.xs, 'block truncate text-ink3')}>{screen.module.title}</span>
+                          <span className={cn(chromeText.xs, 'block truncate text-ink3')}>
+                            {screen.module.title}
+                          </span>
                         )}
                       </span>
                     </UnifiedLink>
@@ -325,40 +373,35 @@ export function TechPrepRail({
           )
         ) : (
           <>
-            {techPrepItems.length > 0 && (
-              <div className={collapsed ? 'mt-1' : 'mt-2'}>
+            {groups.map(({ label, items }, index) => (
+              <div key={label} className={index === 0 ? 'mt-1' : 'mt-3 border-t border-edge pt-2'}>
                 {!collapsed && (
-                  <p className={cn(chromeText.xs, 'px-2 pb-1 font-semibold tracking-wider text-ink3 uppercase')}>
-                    Tech Prep
+                  <p
+                    className={cn(
+                      chromeText.xs,
+                      'px-2 pb-1 font-semibold tracking-wider text-ink3 uppercase',
+                    )}
+                  >
+                    {label}
                   </p>
                 )}
-                <ul className="flex flex-col gap-0.5">
-                  {techPrepItems.map((item) => (
+                <ul aria-label={label} className="flex flex-col gap-0.5">
+                  {items.map((item) => (
                     <li key={item.id}>
-                      <RailItemLink item={item} collapsed={collapsed} currentPath={currentPath} onSelect={onSelect} />
+                      <RailItemLink
+                        item={item}
+                        collapsed={collapsed}
+                        currentPath={currentPath}
+                        onSelect={onSelect}
+                      />
                     </li>
                   ))}
                 </ul>
-                {learnSlot && <LearnSectionSlot>{learnSlot}</LearnSectionSlot>}
-              </div>
-            )}
-
-            {careerItems.length > 0 && (
-              <div className={collapsed ? 'mt-1.5 border-t border-edge pt-1.5' : 'mt-3'}>
-                {!collapsed && (
-                  <p className={cn(chromeText.xs, 'px-2 pb-1 font-semibold tracking-wider text-ink3 uppercase')}>
-                    Career
-                  </p>
+                {label === prep.label && learnSlot && (
+                  <LearnSectionSlot>{learnSlot}</LearnSectionSlot>
                 )}
-                <ul className="flex flex-col gap-0.5">
-                  {careerItems.map((item) => (
-                    <li key={item.id}>
-                      <RailItemLink item={item} collapsed={collapsed} currentPath={currentPath} onSelect={onSelect} />
-                    </li>
-                  ))}
-                </ul>
               </div>
-            )}
+            ))}
 
             {(canOpenAdmin || canLaunchPlatformAdmin) && (
               <div className="mt-2 border-t border-edge pt-2">
@@ -374,7 +417,12 @@ export function TechPrepRail({
             {!isGuest && erpEnabled && (
               <div className={collapsed ? 'mt-auto pt-2' : 'mt-auto border-t border-edge pt-2'}>
                 {!collapsed && (
-                  <p className={cn(chromeText.xs, 'px-2 pb-1 font-semibold tracking-wider text-ink3 uppercase')}>
+                  <p
+                    className={cn(
+                      chromeText.xs,
+                      'px-2 pb-1 font-semibold tracking-wider text-ink3 uppercase',
+                    )}
+                  >
                     Other product
                   </p>
                 )}
@@ -407,7 +455,11 @@ export function TechPrepRail({
               type="button"
               onClick={onOpenPalette}
               aria-label={collapsed ? `Jump to (${shortcutHint('K')})` : undefined}
-              title={collapsed ? `Jump to (${shortcutHint('K')})` : `Search every track and job (${shortcutHint('K')})`}
+              title={
+                collapsed
+                  ? `Jump to (${shortcutHint('K')})`
+                  : `Search every track and job (${shortcutHint('K')})`
+              }
               className={cn(
                 chromeText.sm,
                 focusRing,
@@ -420,7 +472,9 @@ export function TechPrepRail({
               {!collapsed && (
                 <>
                   <span className="min-w-0 flex-1 truncate text-start">Jump to…</span>
-                  <kbd className={cn(chromeText.xs, 'font-mono text-ink3')}>{shortcutHint('K')}</kbd>
+                  <kbd className={cn(chromeText.xs, 'font-mono text-ink3')}>
+                    {shortcutHint('K')}
+                  </kbd>
                 </>
               )}
             </button>

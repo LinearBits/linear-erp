@@ -993,6 +993,10 @@ a.erp-launcher__tile:active .erp-launcher__icon {
 .erp-rail__command {
   min-block-size: 2.25rem;
 }
+.erp-rail__search::-webkit-search-cancel-button,
+.erp-directory input[type='search']::-webkit-search-cancel-button {
+  appearance: none;
+}
 .erp-rail__search-icon {
   inset-inline-start: 0.625rem;
 }

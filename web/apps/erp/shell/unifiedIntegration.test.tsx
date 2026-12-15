@@ -299,8 +299,12 @@ describe('Unified ERP shell integration', () => {
     expect(navMock.openAuthDialog).toHaveBeenCalledWith({ source: 'erp-rail' });
 
     expect(screen.getByRole('link', { name: 'Linear Jobs' }).getAttribute('href')).toBe('/jobs');
-    expect(screen.getByRole('link', { name: 'Full-Stack Hub' }).getAttribute('href')).toBe('/learn/tech');
-    expect(screen.getByRole('link', { name: 'DSA & Coding' }).getAttribute('href')).toBe('/learn/studio');
+    expect(screen.getByRole('link', { name: 'Full-Stack Hub' }).getAttribute('href')).toBe(
+      '/learn/tech',
+    );
+    expect(screen.getByRole('link', { name: 'DSA & Coding' }).getAttribute('href')).toBe(
+      '/learn/studio',
+    );
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Résumé Parser' } });
     expect((await screen.findByRole('link', { name: 'Résumé Parser' })).getAttribute('href')).toBe(
       '/jobs/resume-parser',
@@ -358,6 +362,35 @@ describe('Unified ERP shell integration', () => {
     expect(within(nav).getByRole('link', { name: 'DSA & Coding' })).toBeTruthy();
     expect(within(nav).getByRole('link', { name: 'Full-Stack Hub' })).toBeTruthy();
     expect(within(nav).queryByRole('button', { name: /^Show \d+ other apps?$/ })).toBeNull();
+  });
+
+  it.each([
+    ['/jobs/settings', 'Career'],
+    ['/learn/map', 'Tech Prep'],
+  ])('puts the active product first on %s', (path, first) => {
+    window.history.replaceState(null, '', path);
+    render(<ErpSidebarContent collapsed={false} />);
+    const nav = screen.getByRole('navigation', { name: 'Tech Prep navigation' });
+    const groups = within(nav).getAllByRole('list', { name: /^(Tech Prep|Career)$/ });
+    expect(groups[0]?.getAttribute('aria-label')).toBe(first);
+  });
+
+  it('matches accents in the Jobs rail and restores track navigation with Escape', () => {
+    window.history.replaceState(null, '', '/jobs/search');
+    render(<ErpSidebarContent collapsed={false} />);
+    const search = screen.getByRole('searchbox', { name: 'Search Tech Prep & Career tracks' });
+    fireEvent.change(search, { target: { value: 'resumes' } });
+    const results = screen.getByRole('list', { name: 'Matching screens' });
+    expect(within(results).getAllByRole('link').length).toBeGreaterThan(0);
+    fireEvent.keyDown(search, { key: 'ArrowDown' });
+    expect(results.contains(document.activeElement)).toBe(true);
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowUp' });
+    expect(document.activeElement).toBe(search);
+    fireEvent.keyDown(search, { key: 'ArrowUp' });
+    expect(results.contains(document.activeElement)).toBe(true);
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    expect(document.activeElement).toBe(search);
+    expect(screen.getByRole('list', { name: 'Career' })).toBeTruthy();
   });
 
   it('finds screens of Tech Prep and Career modules from the rail search', () => {

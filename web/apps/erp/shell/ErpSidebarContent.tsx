@@ -17,16 +17,8 @@ import {
   LayoutGrid,
   PanelLeftClose,
   PanelLeftOpen,
-  Search,
 } from 'lucide-react';
-import {
-  chromeText,
-  cn,
-  focusRing,
-  INPUT_CLS,
-  ProgressRingSvg,
-  RADIUS_CTRL,
-} from '@linearbits/sdk/ui';
+import { chromeText, cn, focusRing, ProgressRingSvg, RADIUS_CTRL } from '@linearbits/sdk/ui';
 import { navigateToAppUrl } from '@/lib/navigation/appRoute';
 import { subscribeAppLocation } from '@/lib/navigation/useAppLocation';
 import { shortcutHint } from '@/lib/utils/keyboard';
@@ -38,6 +30,7 @@ import { useErpViewerAccess } from '@erp/hooks/useErpViewerAccess';
 import { useErpWorkspaces } from '@erp/hooks/useErpWorkspaces';
 import { ERP_MODULES, groupErpModules, isErpModuleEnabled } from './moduleRegistry';
 import { GuestSignIn } from './GuestSignIn';
+import { RailSearch, useRailSearch } from './RailSearch';
 import { TechPrepRail } from './TechPrepRail';
 import { focusRailGroups, OtherAppsToggle } from './ErpRailFocus';
 import { isErpOnlyHref, moduleScreens, opensOutsideErp, searchScreens } from './screens';
@@ -83,6 +76,7 @@ export function ErpSidebarContent({
   const [revealedFor, setRevealedFor] = useState<string | null>(null);
   const othersId = useId();
   const navRef = useRef<HTMLElement>(null);
+  const { searchProps, onResultKeyDown } = useRailSearch(navRef, query, setQuery);
   const categoryHeadings = useRef(new Map<string, HTMLButtonElement>());
   const pendingJump = useRef<string | null>(null);
   const lastReveal = useRef('');
@@ -360,56 +354,39 @@ export function ErpSidebarContent({
 
       {!collapsed && (
         <div className="flex shrink-0 items-center gap-1 px-2 pt-1.5">
-          <label className="relative block min-w-0 flex-1">
-            <span className="sr-only">Find a screen</span>
-            <Search
-              aria-hidden="true"
-              className="erp-rail__search-icon pointer-events-none absolute top-1/2 size-3.5 -translate-y-1/2 text-ink3"
-            />
-            <input
-              id="erp-rail-search"
-              name="rail-search"
-              type="search"
-              value={query}
-              placeholder="Find a screen"
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(event) => {
-                if (event.key !== 'Escape' || !query) return;
-                event.preventDefault();
-                setQuery('');
-              }}
-              className={cn(INPUT_CLS, 'erp-rail__search w-full ps-8')}
-            />
-          </label>
-          {groups.length > 1 && (() => {
-            const allCats = groups.map((g) => g.category);
-            const allFolded = allCats.every((c) => prefs.foldedCategories.includes(c));
-            return (
-              <button
-                type="button"
-                aria-pressed={allFolded}
-                onClick={() =>
-                  updateErpPrefs((p) => ({
-                    ...p,
-                    foldedCategories: allFolded ? [] : allCats,
-                  }))
-                }
-                aria-label={allFolded ? 'Expand all app categories' : 'Collapse all app categories'}
-                title={allFolded ? 'Expand all categories' : 'Collapse all categories'}
-                className={cn(
-                  focusRing,
-                  RADIUS_CTRL,
-                  'grid size-8 shrink-0 place-items-center border border-edge bg-panel text-ink3 hover:border-edge2 hover:text-ink pointer-coarse:size-11',
-                )}
-              >
-                {allFolded ? (
-                  <ChevronsUpDown aria-hidden="true" className="size-3.5" />
-                ) : (
-                  <ChevronsDownUp aria-hidden="true" className="size-3.5" />
-                )}
-              </button>
-            );
-          })()}
+          <RailSearch {...searchProps} label="Find a screen" />
+          {groups.length > 1 &&
+            (() => {
+              const allCats = groups.map((g) => g.category);
+              const allFolded = allCats.every((c) => prefs.foldedCategories.includes(c));
+              return (
+                <button
+                  type="button"
+                  aria-pressed={allFolded}
+                  onClick={() =>
+                    updateErpPrefs((p) => ({
+                      ...p,
+                      foldedCategories: allFolded ? [] : allCats,
+                    }))
+                  }
+                  aria-label={
+                    allFolded ? 'Expand all app categories' : 'Collapse all app categories'
+                  }
+                  title={allFolded ? 'Expand all categories' : 'Collapse all categories'}
+                  className={cn(
+                    focusRing,
+                    RADIUS_CTRL,
+                    'grid size-8 shrink-0 place-items-center border border-edge bg-panel text-ink3 hover:border-edge2 hover:text-ink pointer-coarse:size-11',
+                  )}
+                >
+                  {allFolded ? (
+                    <ChevronsUpDown aria-hidden="true" className="size-3.5" />
+                  ) : (
+                    <ChevronsDownUp aria-hidden="true" className="size-3.5" />
+                  )}
+                </button>
+              );
+            })()}
         </div>
       )}
       <nav
@@ -419,7 +396,11 @@ export function ErpSidebarContent({
       >
         {needle ? (
           matches.length ? (
-            <ul className="flex flex-col gap-0.5" aria-label="Matching screens">
+            <ul
+              className="flex flex-col gap-0.5"
+              aria-label="Matching screens"
+              onKeyDown={onResultKeyDown}
+            >
               {matches.map((match) => {
                 const Icon = match.module.icon;
                 return (
