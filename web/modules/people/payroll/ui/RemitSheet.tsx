@@ -71,6 +71,8 @@ export function RemitSheet({
   }));
   const [amount, setAmount] = useState(initial.amount);
   const [accountId, setAccountId] = useState('');
+  const [autoAccountId, setAutoAccountId] = useState('');
+  const autoAccountPicked = useRef(false);
   const [date, setDate] = useState(initial.date);
   const [reference, setReference] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -79,9 +81,19 @@ export function RemitSheet({
     readonly error: string;
   } | null>(null);
   const [failedTries, setFailedTries] = useState(0);
+  useEffect(() => {
+    if (autoAccountPicked.current || accountId !== '') return;
+    const items = accounts.data?.items ?? [];
+    if (items.length === 1 && typeof items[0]?.['id'] === 'string') {
+      autoAccountPicked.current = true;
+      const id = String(items[0]['id']);
+      setAutoAccountId(id);
+      setAccountId(id);
+    }
+  }, [accountId, accounts.data]);
   const dirty =
     amount !== initial.amount ||
-    accountId !== '' ||
+    accountId !== autoAccountId ||
     date !== initial.date ||
     reference.trim() !== '';
   const { guard, prompt } = useUnsavedChanges(dirty, {

@@ -182,4 +182,16 @@ describe('Checklist', () => {
     expect(add.hasAttribute('disabled')).toBe(true);
     await waitFor(() => expect(document.activeElement).toBe(box));
   });
+
+  it('switches role onboarding packs and adds role-specific steps in one click', async () => {
+    render(<Host />);
+    fireEvent.click(screen.getByRole('button', { name: 'POS cashier' }));
+    expect(screen.getByText('POS cashier template')).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Add all 4' }));
+    });
+    expect(
+      screen.getByRole('checkbox', { name: 'Issue employee badge & set till PIN' }),
+    ).toBeTruthy();
+  });
 });

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { CheckCircle2 } from 'lucide-react';
 import { Btn, Field, INPUT_CLS, TextInput, useToast } from '@linearbits/sdk/ui';
@@ -65,6 +65,17 @@ export function SellPanel({
   }, [types.data, eventId, openEventIds]);
   const eventNames = useRefLabels(TYPE_REFS, rows);
   const picked = rows.some((row) => String(row.id) === typeId) ? typeId : '';
+  const autoPickedScope = useRef<string | null>(null);
+  useEffect(() => {
+    if (picked || autoPickedScope.current === eventId) return;
+    const available = rows.filter(
+      (row) => row['quantity_available'] === undefined || Number(row['quantity_available']) > 0,
+    );
+    if (available.length === 1 && typeof available[0]?.id === 'string') {
+      autoPickedScope.current = eventId;
+      setTypeId(available[0].id);
+    }
+  }, [eventId, picked, rows]);
   const pickedRow = rows.find((row) => String(row.id) === picked);
   const priced = Number(pickedRow?.['price'] ?? 0) > 0;
 

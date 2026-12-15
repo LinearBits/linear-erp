@@ -17,12 +17,18 @@ import {
   inputValueOf,
   type ErpEntityField,
   type ErpEntitySurface,
+  type ErpFormPreset,
   type ErpRecord,
 } from '@erp/kit/entity';
+import type { ErpFormDefaultContext } from '@erp/kit/formDefaults';
 import { rowsSpec } from '@erp/kit/rows';
+import { useErpCompany } from '@erp/hooks/useErpSession';
+import { EntityFormPresets } from './EntityFormPresets';
 import { ErpFormError, focusFirstInvalid } from './ErpFormError';
 import { RefPicker } from './RefPicker';
 import { RowsField } from './RowsField';
+import { SelectOrCustomInput } from './SelectOrCustomInput';
+import { UnitValuePicker } from './UnitValuePicker';
 import './recordForm.css';
 
 type Draft = Record<string, string | boolean>;
@@ -31,6 +37,7 @@ function initialDraft(
   fields: readonly ErpEntityField[],
   record: ErpRecord | null,
   seed: ErpRecord | null,
+  defaultContext?: ErpFormDefaultContext,
 ): Draft {
   const draft: Draft = {};
   const isNew = record === null;
@@ -41,7 +48,7 @@ function initialDraft(
         ? value === undefined || value === null
           ? isNew && field.defaultValue === true
           : value === true
-        : inputValueOf(field, value, isNew);
+        : inputValueOf(field, value, isNew, defaultContext);
   }
   return draft;
 }
@@ -77,6 +84,7 @@ export function FieldInput({
   value,
   onChange,
   disabled = false,
+  isNew = false,
   'aria-describedby': describedBy,
   'aria-invalid': invalid,
 }: {
@@ -84,6 +92,7 @@ export function FieldInput({
   readonly value: string | boolean;
   readonly onChange: (value: string | boolean) => void;
   readonly disabled?: boolean;
+  readonly isNew?: boolean;
   readonly 'aria-describedby'?: string | undefined;
   readonly 'aria-invalid'?: boolean | undefined;
 }) {
@@ -114,12 +123,31 @@ export function FieldInput({
       </span>
     );
   }
-  if (field.type === 'enum') {
+  if (field.refEntity === 'UnitOfMeasure' && field.refValueField) {
+    return (
+      <UnitValuePicker
+        name={field.key}
+        value={String(value)}
+        required={field.required === true}
+        disabled={disabled}
+        placeholder={field.placeholder}
+        onChange={onChange}
+        aria-describedby={describedBy}
+        aria-invalid={invalid}
+      />
+    );
+  }
+  if (field.type === 'enum' || (field.options && field.options.length > 0)) {
+    const strVal = String(value);
+    const selectable =
+      field.options?.filter((option) => option.selectable !== false || option.value === strVal) ??
+      [];
+    const hasCurrent = strVal === '' || selectable.some((option) => option.value === strVal);
     return (
       <select
         {...common}
         className={cn(INPUT_CLS, 'erp-select')}
-        value={String(value)}
+        value={strVal}
         onChange={(e) => onChange(e.target.value)}
       >
         {field.required ? (
@@ -129,14 +157,28 @@ export function FieldInput({
         ) : (
           <option value="">—</option>
         )}
-        {field.options
-          ?.filter((option) => option.selectable !== false || option.value === value)
-          .map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
+        {!hasCurrent && <option value={strVal}>{strVal}</option>}
+        {selectable.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
       </select>
+    );
+  }
+  if (field.suggestions && field.suggestions.length > 0) {
+    return (
+      <SelectOrCustomInput
+        name={field.key}
+        value={String(value)}
+        suggestions={field.suggestions}
+        required={field.required === true}
+        disabled={disabled}
+        placeholder={field.placeholder}
+        onChange={onChange}
+        aria-describedby={describedBy}
+        aria-invalid={invalid}
+      />
     );
   }
   if (rowsSpec(field)) {
@@ -159,6 +201,7 @@ export function FieldInput({
         label={field.label}
         value={String(value)}
         required={field.required === true}
+        autoSelect={isNew ? field.autoSelect : undefined}
         placeholder={field.placeholder}
         onChange={onChange}
         aria-describedby={describedBy}
@@ -225,11 +268,31 @@ export function EntityForm({
   readonly onChangedCountChange?: ((changedCount: number) => void) | undefined;
   readonly error?: string | null | undefined;
 }) {
-  const fields = formFields(surface, record === null);
+  const isNew = record === null;
+  const company = useErpCompany();
+  const defaultContext = useMemo<ErpFormDefaultContext>(
+    () => ({ currency: company?.currency, timezone: company?.timezone }),
+    [company?.currency, company?.timezone],
+  );
+  const fields = formFields(surface, isNew);
   const formRef = useRef<HTMLFormElement>(null);
   const restoreFocus = useRef<HTMLElement | null>(null);
-  const [initial] = useState<Draft>(() => initialDraft(fields, record, seed ?? null));
+  const [initial] = useState<Draft>(() =>
+    initialDraft(fields, record, seed ?? null, defaultContext),
+  );
   const [draft, setDraft] = useState<Draft>(initial);
+  const [activePresetId, setActivePresetId] = useState<string | null>(null);
+
+  const applyPreset = (preset: ErpFormPreset | null) => {
+    setValueError(null);
+    if (!preset) {
+      setActivePresetId(null);
+      setDraft(initial);
+      return;
+    }
+    setActivePresetId(preset.id);
+    setDraft(initialDraft(fields, null, preset.values, defaultContext));
+  };
   useLayoutEffect(() => {
     restoreFocus.current
       ?.querySelector<HTMLElement>(
@@ -318,6 +381,7 @@ export function EntityForm({
               field={field}
               value={draft[field.key] ?? ''}
               disabled={disabled}
+              isNew={isNew}
               onChange={update}
             />
           </Field>
@@ -358,6 +422,13 @@ export function EntityForm({
       aria-describedby={error ? errorId : undefined}
     >
       {error && <ErpFormError id={errorId}>{error}</ErpFormError>}
+      {isNew && !seed && surface.presets && surface.presets.length > 0 && (
+        <EntityFormPresets
+          presets={surface.presets}
+          activeId={activePresetId}
+          onSelect={applyPreset}
+        />
+      )}
       {split ? (
         <>
           <div>{fields.slice(0, optionalStart).map(renderField)}</div>

@@ -5,6 +5,7 @@ import { defineEntitySurface, type ErpActionInput, type ErpRecord } from '@erp/k
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { EMPLOYEE_REF, LEAVE_STATUS_OPTIONS, LEAVE_TYPE_REF } from './leaveFields';
+import { LEAVE_TYPE_PRESETS, LEAVE_TYPE_STARTERS } from './lib/hrPresets';
 
 /** Approving and cancelling leave move the employee's balance. */
 function movingBalances(fn: string) {
@@ -189,6 +190,8 @@ export const leaveTypesSurface = defineEntitySurface({
   allowCreate: true,
   allowEdit: true,
   allowDelete: true,
+  presets: LEAVE_TYPE_PRESETS,
+  starterTemplates: LEAVE_TYPE_STARTERS,
   fields: [
     { key: 'name', label: 'Leave type', type: 'text', required: true, column: true },
     { key: 'days_per_year', label: 'Days / year', type: 'number', column: true },

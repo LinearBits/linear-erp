@@ -107,7 +107,10 @@ describe('app context', () => {
       'My Learning',
       'Course Map',
     ]);
-    expect(appSections(JOBS, undefined)[0]).toEqual({ label: 'Overview', href: '/jobs' });
+    expect(appSections(JOBS, undefined)[0]).toMatchObject({
+      label: 'Overview',
+      href: '/jobs',
+    });
   });
 
   it('opens the deepest section above the page, and a shared tree only exactly', () => {
@@ -176,6 +179,7 @@ describe('AppContextIdentity', () => {
       'Course Map',
     ]);
     expect(links[2]!.getAttribute('aria-current')).toBe('page');
+    expect(links[2]?.querySelector('svg')).toBeTruthy();
     expect(document.activeElement).toBe(links[2]);
 
     fireEvent.keyDown(links[2]!, { key: 'ArrowDown' });
@@ -184,6 +188,7 @@ describe('AppContextIdentity', () => {
     fireEvent.click(links[1]!, { button: 0 });
     expect(mocks.navigateToAppUrl).toHaveBeenCalledWith('/learn');
     expect(screen.queryByRole('navigation')).toBeNull();
+    expect(nav.parentElement?.hasAttribute('inert')).toBe(true);
   });
 
   it('closes on Escape and hands focus back to the name', () => {

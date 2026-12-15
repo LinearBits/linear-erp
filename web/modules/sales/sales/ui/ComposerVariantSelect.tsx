@@ -1,3 +1,4 @@
+import { useEffect, useEffectEvent, useRef } from 'react';
 import { cn, Field, INPUT_CLS } from '@linearbits/sdk/ui';
 import { listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
@@ -11,6 +12,7 @@ export function ComposerVariantSelect({
   readonly value: string;
   readonly onChange: (id: string) => void;
 }) {
+  const autoPickedFor = useRef('');
   const variants = useErpResource(`entity:ProductVariant:composer:${productId}`, (signal) =>
     listEntities('ProductVariant', {
       size: 100,
@@ -21,6 +23,17 @@ export function ComposerVariantSelect({
     }),
   );
   const rows = variants.data?.items ?? [];
+  const applyAuto = useEffectEvent((id: string) => {
+    autoPickedFor.current = productId;
+    onChange(id);
+  });
+  useEffect(() => {
+    if (!productId || value !== '' || autoPickedFor.current === productId) return;
+    if (rows.length === 1 && typeof rows[0]?.id === 'string') {
+      applyAuto(rows[0].id);
+    }
+  }, [productId, rows, value]);
+
   if (variants.data && rows.length === 0) return null;
   return (
     <Field label="Variant" dense required>

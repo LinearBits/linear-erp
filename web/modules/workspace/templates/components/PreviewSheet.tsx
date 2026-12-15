@@ -13,8 +13,9 @@ import { designerPath, loadStandardLayout, templateRecordPath } from '../lib/req
 
 export interface PreviewTarget {
   readonly kind: DocumentKind;
-  /** A template id, or null for the standard layout. */
+  /** A template id, or null for the standard layout / inline starter markup. */
   readonly templateId: string | null;
+  readonly inlineContent?: string | undefined;
   readonly title: string;
 }
 
@@ -29,9 +30,11 @@ async function renderPreview(
   target: PreviewTarget,
   signal: AbortSignal,
 ): Promise<{ html: string; content: string }> {
-  const content = target.templateId
-    ? await templateMarkup(target.templateId, signal)
-    : await loadStandardLayout(signal);
+  const content =
+    target.inlineContent ??
+    (target.templateId
+      ? await templateMarkup(target.templateId, signal)
+      : await loadStandardLayout(signal));
   const rendered = unwrapData<{ html?: unknown } | null>(
     await erpRequest('/api/v1/templates/preview', {
       method: 'POST',
@@ -51,7 +54,9 @@ export function PreviewSheet({
   readonly target: PreviewTarget | null;
   readonly onClose: () => void;
 }) {
-  const key = target ? `templates:preview:${target.kind}:${target.templateId ?? 'standard'}` : null;
+  const key = target
+    ? `templates:preview:${target.kind}:${target.templateId ?? (target.inlineContent ? target.title : 'standard')}`
+    : null;
   const preview = useErpResource(key, (signal) =>
     target ? renderPreview(target, signal) : Promise.resolve({ html: '', content: '' }),
   );

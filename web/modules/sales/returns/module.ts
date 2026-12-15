@@ -180,6 +180,7 @@ export default defineModule({
           label: 'Disposition',
           type: 'enum',
           column: false,
+          defaultValue: 'restock',
           options: [
             { value: 'restock', label: 'Restock' },
             { value: 'refurbish', label: 'Refurbish' },

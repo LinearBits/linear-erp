@@ -1,6 +1,7 @@
 import { Award, ClipboardList, FileQuestion, RefreshCcw, Truck } from 'lucide-react';
 import { callForRecord, saveStatus } from '@erp/components/entityActions';
 import { defineEntitySurface, type ErpRecord } from '@erp/kit/entity';
+import { ISO_CURRENCY_OPTIONS } from '@erp/kit/formDefaults';
 import { defineModule } from '@linearbits/sdk';
 import { callErpFunction } from '@erp-platform/api/client';
 import { PAYMENT_TERMS, QUOTE_STATUSES, RFQ_STATUSES, VENDOR_STATUSES } from './lib/options';
@@ -145,6 +146,7 @@ export default defineModule({
           label: 'Terms',
           type: 'enum',
           column: true,
+          defaultValue: 'net_30',
           options: PAYMENT_TERMS,
         },
         // The balance is kept in the company's base currency, not the supplier's.
@@ -170,6 +172,8 @@ export default defineModule({
           label: 'Currency',
           type: 'text',
           column: false,
+          defaultFrom: 'companyCurrency',
+          suggestions: ISO_CURRENCY_OPTIONS,
           placeholder: 'USD',
           hint: 'The currency they quote and bill in. Leave empty to use the company currency.',
         },
@@ -332,7 +336,15 @@ export default defineModule({
           column: true,
           defaultValue: 0,
         },
-        { key: 'currency', label: 'Currency', type: 'text', column: false, placeholder: 'USD' },
+        {
+          key: 'currency',
+          label: 'Currency',
+          type: 'text',
+          column: false,
+          defaultFrom: 'companyCurrency',
+          suggestions: ISO_CURRENCY_OPTIONS,
+          placeholder: 'USD',
+        },
         { key: 'description', label: 'Description', type: 'longtext', column: false },
       ],
     }),

@@ -3,6 +3,7 @@ import { callForRecord } from '@erp/components/entityActions';
 import { defineEntitySurface, type ErpRecord } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
 import { callErpFunction } from '@erp-platform/api/client';
+import { ASSET_CATEGORY_STARTERS, FIXED_ASSET_PRESETS } from './lib/assetPresets';
 import { SELL_ASSET } from './lib/disposal';
 import { ASSET_CATEGORIES, DEPRECIATION_METHODS } from './options';
 
@@ -55,6 +56,7 @@ export default defineModule({
       allowEdit: true,
       statusTabs: ['draft', 'active', 'disposed'],
       initialStatus: '',
+      presets: FIXED_ASSET_PRESETS,
       actions: [
         {
           id: 'acquire',
@@ -100,6 +102,7 @@ export default defineModule({
           type: 'enum',
           required: true,
           column: true,
+          defaultValue: 'equipment',
           options: ASSET_CATEGORIES,
         },
         {
@@ -107,6 +110,7 @@ export default defineModule({
           label: 'Bought',
           type: 'date',
           column: false,
+          defaultFrom: 'today',
           editableIn: UNCAPITALISED,
         },
         {
@@ -136,6 +140,7 @@ export default defineModule({
           type: 'integer',
           required: true,
           column: false,
+          defaultValue: 60,
         },
         {
           key: 'depreciation_method',
@@ -183,6 +188,7 @@ export default defineModule({
       allowCreate: true,
       allowEdit: true,
       allowDelete: true,
+      starterTemplates: ASSET_CATEGORY_STARTERS,
       fields: [
         { key: 'name', label: 'Category', type: 'text', required: true, column: true },
         { key: 'category_code', label: 'Code', type: 'text', required: true, column: true },
@@ -194,7 +200,13 @@ export default defineModule({
           defaultValue: 'straight_line',
           options: [...METHODS, { value: 'none', label: 'Not depreciated' }],
         },
-        { key: 'useful_life_months', label: 'Useful life (months)', type: 'integer', column: true },
+        {
+          key: 'useful_life_months',
+          label: 'Useful life (months)',
+          type: 'integer',
+          column: true,
+          defaultValue: 60,
+        },
         {
           key: 'status',
           label: 'Status',
@@ -270,6 +282,7 @@ export default defineModule({
           type: 'integer',
           required: true,
           column: true,
+          defaultValue: 60,
           editableIn: DRAFT_ONLY,
         },
         {
@@ -285,6 +298,7 @@ export default defineModule({
           label: 'Starts',
           type: 'date',
           column: true,
+          defaultFrom: 'today',
           editableIn: DRAFT_ONLY,
         },
         {

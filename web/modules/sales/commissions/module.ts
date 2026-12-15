@@ -153,7 +153,13 @@ export default defineModule({
           defaultValue: 0,
           hint: 'A percent for percent of sale, an amount per sale for fixed amount. Tiered rules evaluate through the commissions.calculate decision table in Workflows.',
         },
-        { key: 'effective_from', label: 'Effective from', type: 'date', column: true },
+        {
+          key: 'effective_from',
+          label: 'Effective from',
+          type: 'date',
+          column: true,
+          defaultFrom: 'today',
+        },
         {
           key: 'status',
           label: 'Status',
@@ -172,6 +178,7 @@ export default defineModule({
           label: 'Sales channel',
           type: 'enum',
           column: false,
+          defaultValue: 'pos',
           options: SALES_CHANNELS,
           hint: 'Sales are rung up at the till, so a rule pays on POS, or on every sale when left blank.',
         },

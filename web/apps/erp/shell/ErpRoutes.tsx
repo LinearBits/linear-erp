@@ -481,11 +481,15 @@ export function ErpRoutes() {
           <Route path={erpRelativePath(ERP_PATHS.workspaces)} element={<WorkspacesRoute />} />
           <Route
             path="big-o-city/*"
-            element={<ExternalAppRedirect fromPrefix="/erp/big-o-city" toPrefix="/learn/memory/city" />}
+            element={
+              <ExternalAppRedirect fromPrefix="/erp/big-o-city" toPrefix="/learn/memory/city" />
+            }
           />
           <Route
             path="palaces/*"
-            element={<ExternalAppRedirect fromPrefix="/erp/palaces" toPrefix="/learn/memory/palaces" />}
+            element={
+              <ExternalAppRedirect fromPrefix="/erp/palaces" toPrefix="/learn/memory/palaces" />
+            }
           />
           {routes}
           <Route path="*" element={<NotFound />} />

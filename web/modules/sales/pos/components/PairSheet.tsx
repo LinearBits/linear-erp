@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
   Btn,
   Chip,
@@ -36,6 +36,7 @@ export function PairSheet({
   const registers = useRegisters();
   const rows = registers.data?.items ?? [];
   const [registerId, setRegisterId] = useState('');
+  const autoPicked = useRef(false);
   const [label, setLabel] = useState('');
   const [link, setLink] = useState<PairingCode | null>(null);
   const [left, setLeft] = useState(0);
@@ -44,6 +45,14 @@ export function PairSheet({
   const [error, setError] = useState<string | null>(null);
   const fields = useFieldErrors<'register'>();
   const formId = useId();
+
+  useEffect(() => {
+    if (autoPicked.current || registerId !== '') return;
+    if (rows.length === 1 && typeof rows[0]?.id === 'string') {
+      autoPicked.current = true;
+      setRegisterId(rows[0].id);
+    }
+  }, [registerId, rows]);
 
   useEffect(() => {
     if (!link) return;

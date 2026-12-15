@@ -2,6 +2,10 @@ import { FileCode2, LayoutTemplate, Library, Package } from 'lucide-react';
 import { defineEntitySurface, type ErpRecord } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
 import { updateEntity } from '@erp-platform/api/client';
+import {
+  DOCUMENT_STARTER_TEMPLATES,
+  DOCUMENT_TEMPLATE_PRESETS,
+} from './lib/starterDocumentTemplates';
 
 function makeDefault(record: ErpRecord) {
   const id = typeof record.id === 'string' ? record.id.trim() : '';
@@ -40,6 +44,8 @@ export default defineModule({
       allowEdit: true,
       allowDelete: true,
       invalidates: ['templates:'],
+      presets: DOCUMENT_TEMPLATE_PRESETS,
+      starterTemplates: DOCUMENT_STARTER_TEMPLATES,
       fields: [
         { key: 'name', label: 'Template', type: 'text', required: true, column: true },
         {
@@ -48,6 +54,7 @@ export default defineModule({
           type: 'enum',
           required: true,
           column: true,
+          defaultValue: 'invoice',
           options: [
             { value: 'invoice', label: 'Invoice' },
             { value: 'quotation', label: 'Quotation' },

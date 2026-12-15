@@ -40,6 +40,7 @@ import { loadPartials, newPartialPath } from '../lib/requests';
 import { KindCard } from '../components/KindCard';
 import { PartialSheet } from '../components/PartialSheet';
 import { PreviewSheet, type PreviewTarget } from '../components/PreviewSheet';
+import { StarterTemplatesSection } from '../components/StarterTemplatesSection';
 import { TemplateTable } from '../components/TemplateTable';
 
 const TEMPLATE_LIMIT = 200;
@@ -330,6 +331,13 @@ export default function TemplateCatalogPage() {
           />
         )}
         {body}
+
+        <StarterTemplatesSection
+          kindFilter={kind}
+          existingRows={rows}
+          onPreview={setPreview}
+          onInstalled={templates.reload}
+        />
 
         <ErpSection
           title="Partials"

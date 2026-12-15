@@ -1,5 +1,6 @@
 import { LayoutDashboard, Percent } from 'lucide-react';
 import { defineEntitySurface } from '@erp/kit/entity';
+import { COUNTRY_CODE_OPTIONS } from '@erp/kit/formDefaults';
 import { defineModule } from '@linearbits/sdk';
 
 /**
@@ -61,6 +62,7 @@ export default defineModule({
           label: 'Zone',
           type: 'ref',
           refEntity: 'TaxZone',
+          autoSelect: 'default',
           required: true,
           column: true,
         },
@@ -98,7 +100,14 @@ export default defineModule({
       allowDelete: true,
       fields: [
         { key: 'name', label: 'Zone', type: 'text', required: true, column: true },
-        { key: 'country_code', label: 'Country', type: 'text', column: true, placeholder: 'EG' },
+        {
+          key: 'country_code',
+          label: 'Country',
+          type: 'text',
+          column: true,
+          suggestions: COUNTRY_CODE_OPTIONS,
+          placeholder: 'EG',
+        },
         { key: 'state_code', label: 'State', type: 'text', column: true },
         { key: 'city', label: 'City', type: 'text', column: true },
         {

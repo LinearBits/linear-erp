@@ -486,11 +486,11 @@ describe('Unified ERP shell integration', () => {
   it('holds the rail width with a skeleton while the rail chunk loads', () => {
     const view = render(<ErpRailSkeleton />);
     const skeleton = view.container.querySelector<HTMLElement>('[data-erp-rail-skeleton]');
-    expect(skeleton?.style.width).toBe('14.5rem');
+    expect(skeleton?.style.width).toBe('var(--studio-rail-w, 14.5rem)');
     expect(skeleton?.getAttribute('aria-hidden')).toBe('true');
 
     act(() => updateErpPrefs((p) => ({ ...p, railCollapsed: true })));
-    expect(skeleton?.style.width).toBe('3.5rem');
+    expect(skeleton?.style.width).toBe('var(--studio-icon-rail-w, 3rem)');
     view.unmount();
 
     const drawer = render(<ErpRailSkeleton mobileOpen />);
@@ -572,7 +572,7 @@ describe('Unified ERP shell integration', () => {
   it('sizes the skeleton collapsed on immersive pages', () => {
     const view = render(<ErpRailSkeleton defaultCollapsed />);
     const skeleton = view.container.querySelector<HTMLElement>('[data-erp-rail-skeleton]');
-    expect(skeleton?.style.width).toBe('3.5rem');
+    expect(skeleton?.style.width).toBe('var(--studio-icon-rail-w, 3rem)');
   });
 
   it('moves focus to the persistent rail when the open drawer loses its phone trigger', async () => {

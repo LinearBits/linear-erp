@@ -416,7 +416,7 @@ export function AppLauncherGrid({
             }}
             className={cn(
               focusRing,
-              'absolute end-0.5 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded text-ink3 hover:bg-panel2 hover:text-ink',
+              'erp-launcher__clear absolute end-0 top-1/2 grid -translate-y-1/2 place-items-center rounded text-ink3 hover:bg-panel2 hover:text-ink',
             )}
           >
             <X aria-hidden="true" className="size-4" />
@@ -427,20 +427,13 @@ export function AppLauncherGrid({
         <div
           role="group"
           aria-label="Filter apps by suite"
-          className="flex shrink-0 items-center gap-1 overflow-x-auto px-2 pb-1"
+          className="erp-launcher__suites flex shrink-0 items-center overflow-x-auto"
         >
           <button
             type="button"
             aria-pressed={activeCategory === 'all'}
             onClick={() => setSelectedCategory('all')}
-            className={cn(
-              chromeText.xs,
-              focusRing,
-              'shrink-0 rounded-full border px-2 py-0.5 font-medium transition-colors pointer-coarse:min-h-11 pointer-coarse:px-3',
-              activeCategory === 'all'
-                ? 'border-[var(--eh-line,var(--accent))] bg-panel text-ink shadow-xs'
-                : 'border-edge/70 bg-panel2/50 text-ink3 hover:text-ink',
-            )}
+            className={cn(focusRing, 'erp-launcher__suite')}
           >
             All ({apps.length})
           </button>
@@ -450,14 +443,7 @@ export function AppLauncherGrid({
               type="button"
               aria-pressed={activeCategory === group.category}
               onClick={() => setSelectedCategory(group.category)}
-              className={cn(
-                chromeText.xs,
-                focusRing,
-                'shrink-0 rounded-full border px-2 py-0.5 font-medium transition-colors pointer-coarse:min-h-11 pointer-coarse:px-3',
-                activeCategory === group.category
-                  ? 'border-[var(--eh-line,var(--accent))] bg-panel text-ink shadow-xs'
-                  : 'border-edge/70 bg-panel2/50 text-ink3 hover:text-ink',
-              )}
+              className={cn(focusRing, 'erp-launcher__suite')}
             >
               {group.category}
             </button>

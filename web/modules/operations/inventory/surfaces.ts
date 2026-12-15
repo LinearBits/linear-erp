@@ -1,5 +1,6 @@
 import { erpModulePath } from '@erp/erpPaths';
 import { defineEntitySurface, type ErpRecord } from '@erp/kit/entity';
+import { COUNTRY_OPTIONS } from '@erp/kit/formDefaults';
 import { PRODUCT_REF, WAREHOUSE_REF } from './fields';
 
 /**
@@ -49,7 +50,13 @@ export const warehousesSurface = defineEntitySurface({
       ],
     },
     { key: 'city', label: 'City', type: 'text', column: true },
-    { key: 'country', label: 'Country', type: 'text', column: true },
+    {
+      key: 'country',
+      label: 'Country',
+      type: 'text',
+      column: true,
+      suggestions: COUNTRY_OPTIONS,
+    },
     { key: 'is_active', label: 'Active', type: 'boolean', column: true, defaultValue: true },
     { key: 'address', label: 'Address', type: 'longtext', column: false },
     { key: 'state', label: 'State / region', type: 'text', column: false },

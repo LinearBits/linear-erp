@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BookOpenText, FilePlus2, NotebookPen, Send } from 'lucide-react';
-import { Btn } from '@linearbits/sdk/ui';
+import { BookOpenText, FilePlus2, NotebookPen, Send, Sparkles } from 'lucide-react';
+import { Btn, chromeText, cn, focusRing, RADIUS_CTRL } from '@linearbits/sdk/ui';
 import { localIsoDay } from '@erp/kit/days';
 import type { ErpFieldOption, ErpRecord } from '@erp/kit/entity';
 import { formatMoney } from '@erp/kit/format';
@@ -31,6 +31,11 @@ import {
   linesFromEntries,
   type JournalLineDraft,
 } from '../lib/journalDraft';
+import {
+  applyJournalPreset,
+  JOURNAL_STARTER_PRESETS,
+  type JournalStarterPreset,
+} from '../lib/journalPresets';
 import { financePath } from '../lib/links';
 import { sourceDocumentLink } from '../lib/sourceDocs';
 import { JournalLinesEditor, JournalLinesView } from '../ui/JournalLines';
@@ -109,6 +114,20 @@ export default function JournalEntryPage() {
   const [loadedFor, setLoadedFor] = useState('');
   const [touched, setTouched] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [activePresetId, setActivePresetId] = useState<string | null>(null);
+
+  const selectPreset = (preset: JournalStarterPreset | null) => {
+    if (!preset) {
+      setActivePresetId(null);
+      setHeader(headerOf(undefined, header.journal_date || today));
+      setLines([emptyLine(), emptyLine()]);
+      return;
+    }
+    const next = applyJournalPreset(preset, header, accounts.data?.items ?? []);
+    setActivePresetId(preset.id);
+    setHeader(next.header);
+    setLines(next.lines);
+  };
 
   // What the server holds as far as the editor knows: the journal last loaded or saved.
   const savedContent = useRef('');
@@ -281,6 +300,63 @@ export default function JournalEntryPage() {
 
           {editable ? (
             <ErpStack ref={editorRef}>
+              {!journalId && (
+                <div
+                  role="region"
+                  aria-label="Journal templates"
+                  className="rounded-[var(--radius)] border border-edge bg-panel2/60 p-2.5"
+                >
+                  <div className="mb-1.5 flex items-center justify-between gap-2">
+                    <span
+                      className={cn(
+                        chromeText.xs,
+                        'inline-flex items-center gap-1.5 font-medium text-ink2',
+                      )}
+                    >
+                      <Sparkles aria-hidden="true" className="size-3.5 text-[var(--eh-ink)]" />
+                      <span>Start from template</span>
+                    </span>
+                    {activePresetId && (
+                      <button
+                        type="button"
+                        onClick={() => selectPreset(null)}
+                        className={cn(
+                          chromeText.xs,
+                          focusRing,
+                          'rounded px-1.5 py-0.5 text-ink3 hover:text-ink',
+                        )}
+                      >
+                        Reset
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {JOURNAL_STARTER_PRESETS.map((preset) => {
+                      const selected = preset.id === activePresetId;
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          aria-pressed={selected}
+                          title={preset.description}
+                          onClick={() => selectPreset(selected ? null : preset)}
+                          className={cn(
+                            chromeText.xs,
+                            RADIUS_CTRL,
+                            focusRing,
+                            'border px-2.5 py-1 font-medium transition-colors',
+                            selected
+                              ? 'border-[var(--eh-line)] bg-[var(--eh-soft)] text-[var(--eh-ink)]'
+                              : 'border-edge bg-panel text-ink2 hover:border-edge2 hover:text-ink',
+                          )}
+                        >
+                          {preset.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
               <ErpSection title="Journal" padded landmark>
                 <JournalHeaderFields
                   header={header}

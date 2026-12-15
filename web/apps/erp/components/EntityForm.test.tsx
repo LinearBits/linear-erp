@@ -73,4 +73,79 @@ describe('EntityForm', () => {
     expect(JSON.parse(input.value)).toEqual(seed.config);
     expect(save).not.toHaveBeenCalled();
   });
+
+  it('applies form presets, dynamic defaults, integer option dropdowns, and unit pickers on create', () => {
+    const save = vi.fn();
+    const productSurface: ErpEntitySurface = {
+      id: 'products',
+      title: 'Products',
+      noun: 'Product',
+      entity: 'Product',
+      resource: 'product',
+      presets: [
+        {
+          id: 'service',
+          label: 'Billable service',
+          description: 'Hourly service without stock tracking.',
+          values: { unit_of_measure: 'hr', fiscal_month: 7 },
+        },
+      ],
+      fields: [
+        { key: 'name', label: 'Name', type: 'text', required: true },
+        {
+          key: 'unit_of_measure',
+          label: 'Unit',
+          type: 'text',
+          refEntity: 'UnitOfMeasure',
+          refValueField: 'abbreviation',
+          defaultValue: 'unit',
+        },
+        {
+          key: 'currency',
+          label: 'Currency',
+          type: 'text',
+          defaultFrom: 'companyCurrency',
+          suggestions: [
+            { value: 'USD', label: 'USD — US Dollar ($)' },
+            { value: 'EUR', label: 'EUR — Euro (€)' },
+          ],
+        },
+        {
+          key: 'fiscal_month',
+          label: 'Fiscal month',
+          type: 'integer',
+          defaultValue: 1,
+          options: [
+            { value: '1', label: 'January' },
+            { value: '7', label: 'July' },
+          ],
+        },
+      ],
+    };
+    const { container } = render(
+      <EntityForm formId="prod" surface={productSurface} record={null} onSubmit={save} />,
+    );
+    expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Unit' }).value).toBe('unit');
+    expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Currency' }).value).toBe('USD');
+    expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Fiscal month' }).value).toBe(
+      '1',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Billable service' }));
+    expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Unit' }).value).toBe('hr');
+    expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Fiscal month' }).value).toBe(
+      '7',
+    );
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), {
+      target: { value: 'Consulting' },
+    });
+    fireEvent.submit(container.querySelector('form')!);
+    expect(save).toHaveBeenCalledWith({
+      name: 'Consulting',
+      unit_of_measure: 'hr',
+      currency: 'USD',
+      fiscal_month: 7,
+    });
+  });
 });

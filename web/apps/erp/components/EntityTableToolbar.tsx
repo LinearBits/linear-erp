@@ -28,6 +28,7 @@ import {
 import { ColumnMenu } from './ColumnMenu';
 import { DownloadResultsButton, type ExportFormat } from './DownloadResultsButton';
 import { EntityFilterChips, EntityFilterMenu } from './EntityFilterBar';
+import { EntityStarterToolbarButton } from './EntityStarterGallery';
 import { EntityViewsMenu } from './EntityViewsMenu';
 import { ErpMenu } from './ErpMenu';
 import { ScrollFade } from './ScrollFade';
@@ -368,6 +369,7 @@ export function EntityTableToolbar({
                 )}
               </ErpMenu>
             )}
+            <EntityStarterToolbarButton surface={surface} />
             <button
               type="button"
               title="Automations and business rules for this entity"

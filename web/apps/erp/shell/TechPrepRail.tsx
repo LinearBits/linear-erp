@@ -70,7 +70,7 @@ const TECH_PREP_ITEMS: readonly TrackNavItem[] = [
     id: 'plans-dojos',
     label: 'Plans & Dojos',
     href: '/learn/plans',
-    alias: '/learn/dojo',
+    aliases: ['/learn/dojo', '/dojo/duel'],
     icon: ListChecks,
     hue: 'teal',
   },
@@ -374,17 +374,11 @@ export function TechPrepRail({
         ) : (
           <>
             {groups.map(({ label, items }, index) => (
-              <div key={label} className={index === 0 ? 'mt-1' : 'mt-3 border-t border-edge pt-2'}>
-                {!collapsed && (
-                  <p
-                    className={cn(
-                      chromeText.xs,
-                      'px-2 pb-1 font-semibold tracking-wider text-ink3 uppercase',
-                    )}
-                  >
-                    {label}
-                  </p>
-                )}
+              <div
+                key={label}
+                className={index === 0 ? 'mt-1' : 'mt-2 border-t border-edge/70 pt-1.5'}
+              >
+                {!collapsed && <p className="erp-rail__group-label px-2 pb-1">{label}</p>}
                 <ul aria-label={label} className="flex flex-col gap-0.5">
                   {items.map((item) => (
                     <li key={item.id}>
@@ -416,16 +410,7 @@ export function TechPrepRail({
 
             {!isGuest && erpEnabled && (
               <div className={collapsed ? 'mt-auto pt-2' : 'mt-auto border-t border-edge pt-2'}>
-                {!collapsed && (
-                  <p
-                    className={cn(
-                      chromeText.xs,
-                      'px-2 pb-1 font-semibold tracking-wider text-ink3 uppercase',
-                    )}
-                  >
-                    Other product
-                  </p>
-                )}
+                {!collapsed && <p className="erp-rail__group-label px-2 pb-1">Other product</p>}
                 <UnifiedLink
                   href="/erp"
                   hue="slate"
@@ -448,7 +433,7 @@ export function TechPrepRail({
         )}
       </nav>
 
-      <div className="erp-rail__foot shrink-0 border-t border-edge p-2">
+      <div className="erp-rail__foot shrink-0 border-t border-edge/70 p-1.5">
         <div className={cn('flex items-center gap-1', collapsed && 'flex-col')}>
           {onOpenPalette && (
             <button
@@ -464,7 +449,7 @@ export function TechPrepRail({
                 chromeText.sm,
                 focusRing,
                 RADIUS_CTRL,
-                'erp-rail__foot-btn flex h-8 flex-1 items-center gap-2 border border-edge bg-panel2/50 px-2 text-ink2 hover:bg-panel2 hover:text-ink',
+                'erp-rail__foot-btn flex flex-1 items-center gap-2 border border-edge bg-panel px-2 text-ink2 hover:bg-panel2 hover:text-ink',
                 collapsed && 'w-full justify-center px-0',
               )}
             >

@@ -1,7 +1,7 @@
 /**
  * @vitest-environment happy-dom
  */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -36,6 +36,7 @@ vi.mock('@/lib/navigation/appRoute', async (importOriginal) => ({
 }));
 
 import { PublicFeaturesIndexPage, PublicHomePage, PublicPricingPage } from './PublicSitePages';
+import { PublicSiteFrame } from './PublicSiteFrame';
 
 describe('Public feature catalog', () => {
   afterEach(cleanup);
@@ -58,6 +59,28 @@ describe('Public feature catalog', () => {
     expect(finance.getAttribute('aria-pressed')).toBe('false');
     expect(screen.getByText('Payroll Runs')).toBeTruthy();
     expect(screen.queryByText('No matching features')).toBeNull();
+  });
+});
+
+describe('Public site navigation', () => {
+  afterEach(cleanup);
+
+  it('reveals industry routes, marks the current solution, and restores focus on Escape', () => {
+    render(
+      <MemoryRouter initialEntries={['/erp/solutions/wholesale']}>
+        <PublicSiteFrame>Wholesale</PublicSiteFrame>
+      </MemoryRouter>,
+    );
+    const nav = within(screen.getByRole('navigation', { name: 'Public site navigation' }));
+    const solutions = nav.getByRole('button', { name: 'Solutions' });
+    expect(nav.queryByRole('link', { name: 'Retail stores' })).toBeNull();
+    fireEvent.click(solutions);
+    const wholesale = nav.getByRole('link', { name: 'Wholesale & distribution' });
+    expect(wholesale.getAttribute('aria-current')).toBe('page');
+    expect(nav.getByRole('link', { name: 'Overview' }).hasAttribute('aria-current')).toBe(false);
+    fireEvent.keyDown(wholesale, { key: 'Escape' });
+    expect(nav.queryByRole('link', { name: 'Retail stores' })).toBeNull();
+    expect(document.activeElement).toBe(solutions);
   });
 });
 

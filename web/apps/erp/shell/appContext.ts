@@ -1,3 +1,4 @@
+import { LayoutDashboard } from 'lucide-react';
 import type { PlatformModule } from '@linearbits/sdk';
 import { currentLauncherAppId, type LauncherApp, type LauncherScreen } from './launcherApps';
 
@@ -25,12 +26,15 @@ export function appSections(
   app: LauncherApp,
   module: PlatformModule | undefined,
 ): readonly AppSection[] {
-  const landingTitle =
-    app.screens.find((section) => section.href === app.href)?.label ??
-    module?.pages?.find((page) => page.path === '')?.title ??
-    'Overview';
+  const landingScreen = app.screens.find((section) => section.href === app.href);
+  const landingPage = module?.pages?.find((page) => page.path === '');
+  const landing = landingScreen ?? {
+    label: landingPage?.title ?? 'Overview',
+    href: app.href,
+    icon: landingPage?.icon ?? LayoutDashboard,
+  };
   const seen = new Set<string>();
-  return [{ label: landingTitle, href: app.href }, ...app.screens].filter((section) => {
+  return [landing, ...app.screens].filter((section) => {
     if (seen.has(section.href)) return false;
     seen.add(section.href);
     return true;

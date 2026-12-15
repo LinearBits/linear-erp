@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Btn, Field, INPUT_CLS, TextArea, TextInput, useToast } from '@linearbits/sdk/ui';
+import { Btn, cn, Field, INPUT_CLS, TextArea, TextInput, useToast } from '@linearbits/sdk/ui';
 import {
   coerceFormValue,
   FieldValueError,
@@ -14,6 +14,7 @@ import {
 import { createEntity } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { ErpFormError, focusFirstInvalid } from './ErpFormError';
+import { SelectOrCustomInput } from './SelectOrCustomInput';
 import { Sheet } from './Sheet';
 
 const MAX_INLINE_FIELDS = 6;
@@ -180,14 +181,20 @@ export function InlineCreateSheet({
                   />
                   <span>{val === true ? 'Yes' : 'No'}</span>
                 </label>
-              ) : field.type === 'enum' ? (
+              ) : field.type === 'enum' || (field.options && field.options.length > 0) ? (
                 <select
-                  className={`${INPUT_CLS} erp-select`}
+                  className={cn(INPUT_CLS, 'erp-select')}
                   required={field.required === true}
                   value={String(val)}
                   onChange={(e) => setVal(e.target.value)}
                 >
-                  <option value="">Choose…</option>
+                  {field.required ? (
+                    <option value="" disabled hidden>
+                      Choose…
+                    </option>
+                  ) : (
+                    <option value="">—</option>
+                  )}
                   {field.options
                     ?.filter((opt) => opt.selectable !== false)
                     .map((opt) => (
@@ -196,6 +203,15 @@ export function InlineCreateSheet({
                       </option>
                     ))}
                 </select>
+              ) : field.suggestions && field.suggestions.length > 0 ? (
+                <SelectOrCustomInput
+                  name={field.key}
+                  value={String(val)}
+                  suggestions={field.suggestions}
+                  required={field.required === true}
+                  placeholder={field.placeholder}
+                  onChange={setVal}
+                />
               ) : field.type === 'longtext' ? (
                 <TextArea
                   rows={3}

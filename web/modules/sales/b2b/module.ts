@@ -1,5 +1,6 @@
 import { Building2, LayoutDashboard } from 'lucide-react';
 import { defineEntitySurface, type ErpEntityAction } from '@erp/kit/entity';
+import { ISO_CURRENCY_OPTIONS } from '@erp/kit/formDefaults';
 import { callForRecord } from '@erp/components/entityActions';
 import { defineModule } from '@linearbits/sdk';
 import { CONTRACT_STATUSES } from './statuses';
@@ -70,7 +71,14 @@ export default defineModule({
           required: true,
           column: true,
         },
-        { key: 'tier_id', label: 'B2B tier', type: 'ref', refEntity: 'B2bTier', column: true },
+        {
+          key: 'tier_id',
+          label: 'B2B tier',
+          type: 'ref',
+          refEntity: 'B2bTier',
+          autoSelect: 'sole',
+          column: true,
+        },
         { key: 'start_date', label: 'Starts', type: 'date', column: true },
         { key: 'end_date', label: 'Ends', type: 'date', column: true },
         { key: 'contract_value', label: 'Value', type: 'money', column: true, defaultValue: 0 },
@@ -87,6 +95,8 @@ export default defineModule({
           label: 'Currency',
           type: 'text',
           column: false,
+          defaultFrom: 'companyCurrency',
+          suggestions: ISO_CURRENCY_OPTIONS,
           hint: 'Blank uses the company currency.',
         },
         { key: 'description', label: 'Description', type: 'longtext', column: false },
@@ -154,6 +164,8 @@ export default defineModule({
           label: 'Currency',
           type: 'text',
           column: true,
+          defaultFrom: 'companyCurrency',
+          suggestions: ISO_CURRENCY_OPTIONS,
           hint: 'Blank uses the company currency.',
         },
         {

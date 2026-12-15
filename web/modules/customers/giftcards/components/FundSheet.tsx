@@ -60,6 +60,8 @@ export function FundSheet({
   const formId = useId();
   const formRef = useRef<HTMLElement>(null);
   const [form, setForm] = useState<FundingForm>(EMPTY_FUNDING);
+  const [autoSessionId, setAutoSessionId] = useState('');
+  const autoDrawerPicked = useRef(false);
   const [customerId, setCustomerId] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [invalid, setInvalid] = useState<{
@@ -76,13 +78,35 @@ export function FundSheet({
   const drawers = useOpenDrawers(
     form.mode === 'payment' && form.method === 'cash' && drawersAllowed,
   );
+  useEffect(() => {
+    if (
+      form.mode !== 'payment' ||
+      form.method !== 'cash' ||
+      form.sessionId !== '' ||
+      autoDrawerPicked.current
+    )
+      return;
+    const items = drawers.data?.items ?? [];
+    if (items.length === 1 && typeof items[0]?.id === 'string') {
+      autoDrawerPicked.current = true;
+      const id = items[0].id;
+      setAutoSessionId(id);
+      setForm((current) => (current.sessionId === '' ? { ...current, sessionId: id } : current));
+    }
+  }, [drawers.data, form.method, form.mode, form.sessionId]);
   const drawersError = drawers.error ?? drawers.lastError;
   const cardCurrency = target.kind === 'topup' ? currencyOf(target.card, currency) : currency;
   const digits = currencyDigits(cardCurrency);
   const code = target.kind === 'topup' ? String(target.card['card_number'] ?? '') : '';
-  const { guard, prompt } = useUnsavedChanges(fundingDirty(form, customerId), {
-    body: 'The amount and payment details you entered have not been added to a card.',
-  });
+  const { guard, prompt } = useUnsavedChanges(
+    fundingDirty(
+      autoSessionId && form.sessionId === autoSessionId ? { ...form, sessionId: '' } : form,
+      customerId,
+    ),
+    {
+      body: 'The amount and payment details you entered have not been added to a card.',
+    },
+  );
   const set = <K extends keyof FundingForm>(key: K, value: FundingForm[K]) => {
     setForm((current) => ({ ...current, [key]: value }));
     if (invalid && (invalid.field === key || key === 'mode' || key === 'method')) setInvalid(null);

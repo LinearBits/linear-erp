@@ -1,4 +1,46 @@
-import { defineEntitySurface } from '@erp/kit/entity';
+import { defineEntitySurface, type ErpFormPreset } from '@erp/kit/entity';
+import { ISO_CURRENCY_OPTIONS } from '@erp/kit/formDefaults';
+
+const COUPON_PRESETS: readonly ErpFormPreset[] = [
+  {
+    id: 'welcome-10',
+    label: 'Welcome 10% (WELCOME10)',
+    description: '10% off a customer’s first order (1 use per customer).',
+    values: {
+      code: 'WELCOME10',
+      name: 'Welcome 10% off',
+      discount_type: 'percentage',
+      discount_value: 10,
+      max_uses_per_customer: 1,
+      status: 'active',
+    },
+  },
+  {
+    id: 'flat-50-off-500',
+    label: 'Flat 50 Off 500+',
+    description: '50 amount off on baskets of 500 or more.',
+    values: {
+      code: 'SAVE50',
+      name: '50 off orders over 500',
+      discount_type: 'fixed_amount',
+      discount_value: 50,
+      min_order_amount: 500,
+      status: 'active',
+    },
+  },
+  {
+    id: 'weekend-20',
+    label: 'Weekend 20%',
+    description: '20% percentage-off promo code for weekend campaigns.',
+    values: {
+      code: 'WEEKEND20',
+      name: 'Weekend 20% off',
+      discount_type: 'percentage',
+      discount_value: 20,
+      status: 'active',
+    },
+  },
+];
 
 /** What sets a sale's price: price lists, coupons, customer groups, and segments. */
 export const PRICING_SURFACES = [
@@ -24,7 +66,15 @@ export const PRICING_SURFACES = [
         column: true,
         placeholder: 'Standard retail',
       },
-      { key: 'currency', label: 'Currency', type: 'text', column: true, placeholder: 'USD' },
+      {
+        key: 'currency',
+        label: 'Currency',
+        type: 'text',
+        column: true,
+        defaultFrom: 'companyCurrency',
+        suggestions: ISO_CURRENCY_OPTIONS,
+        placeholder: 'USD',
+      },
       { key: 'effective_from', label: 'Valid from', type: 'date', column: true },
       { key: 'effective_to', label: 'Valid to', type: 'date', column: true },
       {
@@ -54,6 +104,7 @@ export const PRICING_SURFACES = [
     searchFields: ['code', 'name'],
     allowCreate: true,
     allowEdit: true,
+    presets: COUPON_PRESETS,
     fields: [
       {
         key: 'code',

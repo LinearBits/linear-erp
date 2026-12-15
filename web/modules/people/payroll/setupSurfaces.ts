@@ -126,6 +126,7 @@ export const salaryAssignmentsSurface = defineEntitySurface({
       label: 'Component',
       type: 'ref',
       refEntity: 'SalaryComponent',
+      autoSelect: 'sole',
       required: true,
       column: true,
     },

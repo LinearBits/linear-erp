@@ -1,6 +1,23 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ArrowRight, CheckCircle2, Layers, Menu, Send, X } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  BriefcaseBusiness,
+  Building2,
+  CheckCircle2,
+  ChevronDown,
+  CircleDollarSign,
+  House,
+  Layers,
+  LayoutGrid,
+  Menu,
+  Send,
+  Shapes,
+  Store,
+  Warehouse,
+  X,
+} from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -13,6 +30,7 @@ import {
 } from '@linearbits/sdk/ui';
 import { useAppHeader } from '@/shell/AppHeaderContext';
 import { navigateToAppUrl } from '@/lib/navigation/appRoute';
+import { useMediaQuery } from '@/lib/utils/useMediaQuery';
 import { ERP_PATHS } from '@erp/erpPaths';
 import { usePadAccountId } from '@erp/hooks/useErpWorkspaces';
 import { submitDemoRequest } from '@erp/platform/publicApi';
@@ -20,12 +38,19 @@ import { useErpRuntimeMounted, useWorkspaceCreation } from '../erpRuntime';
 import { PUBLIC_SOLUTIONS } from './data/solutions';
 
 const NAV_LINKS = [
-  { to: ERP_PATHS.home, label: 'Overview' },
-  { to: ERP_PATHS.publicProduct, label: 'Product' },
-  { to: ERP_PATHS.publicFeatures, label: 'Features' },
-  { to: '/erp/solutions/retail', label: 'Solutions', section: '/erp/solutions' },
-  { to: ERP_PATHS.publicPricing, label: 'Pricing' },
+  { to: ERP_PATHS.home, label: 'Overview', Icon: House },
+  { to: ERP_PATHS.publicProduct, label: 'Product', Icon: Layers },
+  { to: ERP_PATHS.publicFeatures, label: 'Features', Icon: LayoutGrid },
+  { to: '/erp/solutions', label: 'Solutions', Icon: Shapes },
+  { to: ERP_PATHS.publicPricing, label: 'Pricing', Icon: CircleDollarSign },
 ] as const;
+
+const SOLUTION_ICONS = new Map([
+  ['retail', Store],
+  ['wholesale', Warehouse],
+  ['multi-location', Building2],
+  ['services', BriefcaseBusiness],
+]);
 
 const LEGAL_LINKS = [
   { to: '/erp/legal/privacy', label: 'Privacy Policy' },
@@ -45,28 +70,68 @@ export function usePublicWorkspaceAction() {
 
 function PublicSiteHeader({ pathname }: { readonly pathname: string }) {
   const [open, setOpen] = useState(false);
+  const [solutionsOpen, setSolutionsOpen] = useState(false);
+  const compact = useMediaQuery('(width < 64rem)');
+  const headerRef = useRef<HTMLElement>(null);
+  const navRef = useRef<HTMLElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
+  const solutionsButton = useRef<HTMLButtonElement>(null);
+  const solutionsItem = useRef<HTMLLIElement>(null);
+  const solutionsId = useId();
   const action = usePublicWorkspaceAction();
+  const hiddenNav = compact && !open;
+
+  const closeMenu = useCallback(() => {
+    setOpen(false);
+    setSolutionsOpen(false);
+  }, []);
+
+  useEffect(() => {
+    closeMenu();
+    if (compact && navRef.current?.contains(document.activeElement)) {
+      menuButton.current?.focus({ preventScroll: true });
+    }
+  }, [closeMenu, compact]);
+
+  useEffect(() => {
+    if (!open && !solutionsOpen) return;
+    const closeOutside = (event: PointerEvent) => {
+      if (!(event.target instanceof Node)) return;
+      if (!headerRef.current?.contains(event.target)) {
+        closeMenu();
+      } else if (!solutionsItem.current?.contains(event.target)) {
+        setSolutionsOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', closeOutside);
+    return () => document.removeEventListener('pointerdown', closeOutside);
+  }, [closeMenu, open, solutionsOpen]);
 
   return (
     <header
-      className="sticky top-0 z-30 shrink-0 border-b border-edge bg-[var(--studio-rail,var(--surface))] pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]"
+      ref={headerRef}
+      className="erp-public-header sticky top-0 z-30 shrink-0 border-b bg-[var(--studio-rail,var(--surface))] pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]"
       onKeyDown={(event) => {
-        if (event.key !== 'Escape' || !open) return;
+        if (event.key !== 'Escape' || (!open && !solutionsOpen)) return;
         event.preventDefault();
-        setOpen(false);
-        menuButton.current?.focus();
+        if (solutionsOpen) {
+          setSolutionsOpen(false);
+          solutionsButton.current?.focus();
+        } else {
+          closeMenu();
+          menuButton.current?.focus();
+        }
       }}
     >
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-5 px-4 sm:px-6 lg:flex-nowrap">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 px-4 sm:px-6 lg:flex-nowrap">
         <Link
           to={ERP_PATHS.home}
           className={cn(
             focusRing,
-            'inline-flex min-h-14 shrink-0 items-center gap-2.5 rounded text-ink',
+            'erp-public-header__brand inline-flex shrink-0 items-center gap-2 rounded text-ink',
           )}
         >
-          <span className="grid size-8 place-items-center rounded-md border border-edge bg-panel text-[var(--studio-active,var(--text))]">
+          <span className="grid size-7 place-items-center rounded-md bg-accent/10 text-accent">
             <Layers className="size-4" aria-hidden="true" />
           </span>
           <span className="text-sm font-semibold tracking-tight">Linear ERP</span>
@@ -81,7 +146,7 @@ function PublicSiteHeader({ pathname }: { readonly pathname: string }) {
           aria-label={open ? 'Close navigation menu' : 'Open navigation menu'}
           aria-expanded={open}
           aria-controls="erp-public-navigation"
-          onClick={() => setOpen((value) => !value)}
+          onClick={() => (open ? closeMenu() : setOpen(true))}
         >
           {open ? (
             <X aria-hidden="true" className="size-5" />
@@ -90,35 +155,97 @@ function PublicSiteHeader({ pathname }: { readonly pathname: string }) {
           )}
         </button>
         <nav
+          ref={navRef}
           id="erp-public-navigation"
           aria-label="Public site navigation"
-          className={cn(
-            'max-h-[calc(100dvh-3.5rem-env(safe-area-inset-top))] w-full min-w-0 flex-1 basis-full flex-col gap-3 overflow-y-auto overscroll-contain border-t border-edge py-3 lg:flex lg:basis-auto lg:flex-row lg:items-center lg:justify-between lg:gap-6 lg:overflow-visible lg:border-0 lg:py-0',
-            open ? 'flex' : 'hidden',
-          )}
+          data-mobile-expanded={open}
+          inert={hiddenNav}
+          aria-hidden={hiddenNav || undefined}
+          className="erp-public-navigation flex w-full min-w-0 flex-1 basis-full flex-col gap-2 overflow-y-auto overscroll-contain border-t border-edge py-2 lg:basis-auto lg:flex-row lg:items-center lg:justify-between lg:gap-3 lg:overflow-visible lg:border-0 lg:py-0"
         >
           <ul className="flex flex-col gap-1 lg:flex-row">
             {NAV_LINKS.map((item) => {
-              const section = 'section' in item ? item.section : item.to;
+              const { Icon } = item;
               const current =
                 pathname === item.to ||
                 (item.to === ERP_PATHS.home &&
                   (pathname === ERP_PATHS.publicSite || pathname === '/erp/welcome'));
-              const withinSection = !current && pathname.startsWith(`${section}/`);
+              const withinSection =
+                !current && item.to !== ERP_PATHS.home && pathname.startsWith(`${item.to}/`);
+              const navClass = cn(
+                focusRing,
+                chromeText.sm,
+                'erp-public-nav__link flex items-center gap-1.5 px-2.5 font-medium whitespace-nowrap text-ink2 transition-colors hover:bg-panel2 hover:text-ink',
+              );
+              if (item.to === '/erp/solutions') {
+                return (
+                  <li
+                    className="relative"
+                    ref={solutionsItem}
+                    key={item.to}
+                    onBlur={(event) => {
+                      if (!event.currentTarget.contains(event.relatedTarget)) setSolutionsOpen(false);
+                    }}
+                  >
+                    <button
+                      ref={solutionsButton}
+                      type="button"
+                      className={cn(navClass, 'w-full text-start')}
+                      aria-expanded={solutionsOpen}
+                      aria-controls={solutionsId}
+                      aria-current={withinSection ? 'location' : undefined}
+                      onClick={() => setSolutionsOpen((value) => !value)}
+                      onKeyDown={(event) => {
+                        if (event.key !== 'ArrowDown') return;
+                        event.preventDefault();
+                        setSolutionsOpen(true);
+                        requestAnimationFrame(() => {
+                          const submenu = document.getElementById(solutionsId);
+                          (submenu?.querySelector<HTMLElement>('[aria-current="page"]') ??
+                            submenu?.querySelector<HTMLElement>('a'))?.focus();
+                        });
+                      }}
+                    >
+                      <Icon aria-hidden="true" className="erp-public-nav__icon size-4" />
+                      {item.label}
+                      <ChevronDown aria-hidden="true" className="erp-public-nav__chevron ms-auto size-3.5" />
+                    </button>
+                    <ul
+                      id={solutionsId}
+                      className="erp-public-nav__submenu"
+                      hidden={!solutionsOpen}
+                      inert={!solutionsOpen}
+                      aria-hidden={!solutionsOpen || undefined}
+                    >
+                      {PUBLIC_SOLUTIONS.map((solution) => {
+                        const to = `${item.to}/${solution.slug}`;
+                        const SolutionIcon = SOLUTION_ICONS.get(solution.slug) ?? Shapes;
+                        return (
+                          <li key={solution.slug}>
+                            <Link
+                              to={to}
+                              aria-current={pathname === to ? 'page' : undefined}
+                              onClick={closeMenu}
+                              className={cn(focusRing, 'erp-public-nav__solution')}
+                            >
+                              <SolutionIcon aria-hidden="true" className="size-4 shrink-0 text-accent" />
+                              {solution.title}
+                            </Link>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </li>
+                );
+              }
               return (
                 <li key={item.to}>
                   <Link
                     to={item.to}
                     aria-current={current ? 'page' : withinSection ? 'location' : undefined}
-                    className={cn(
-                      focusRing,
-                      chromeText.sm,
-                      'erp-public-nav__link flex min-h-11 items-center rounded-lg px-3 font-medium whitespace-nowrap transition-colors lg:min-h-9',
-                      current || withinSection
-                        ? 'bg-accent/10 text-ink'
-                        : 'text-ink2 hover:bg-panel2 hover:text-ink',
-                    )}
+                    className={navClass}
                   >
+                    <Icon aria-hidden="true" className="erp-public-nav__icon size-4" />
                     {item.label}
                   </Link>
                 </li>
@@ -144,17 +271,18 @@ function PublicSiteHeader({ pathname }: { readonly pathname: string }) {
               className={cn(
                 focusRing,
                 chromeText.xs,
-                'inline-flex min-h-9 items-center rounded-lg px-2.5 font-medium whitespace-nowrap text-ink3 hover:bg-panel2 hover:text-ink',
+                'erp-public-nav__action inline-flex items-center gap-1.5 px-2 font-medium whitespace-nowrap text-ink3 hover:bg-panel2 hover:text-ink',
               )}
             >
-              ← Tech Prep
+              <ArrowLeft aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
+              Tech Prep
             </a>
             <Link
               to={ERP_PATHS.workspace}
               className={cn(
                 focusRing,
                 chromeText.sm,
-                'inline-flex min-h-11 flex-1 items-center justify-center rounded-lg border border-edge px-3 font-medium whitespace-nowrap text-ink2 hover:bg-panel2 lg:min-h-9 lg:border-transparent',
+                'erp-public-nav__action inline-flex flex-1 items-center justify-center border border-edge px-3 font-medium whitespace-nowrap text-ink2 hover:bg-panel2 lg:border-transparent',
               )}
             >
               Open workspace
@@ -166,7 +294,7 @@ function PublicSiteHeader({ pathname }: { readonly pathname: string }) {
                 className={cn(
                   focusRing,
                   chromeText.sm,
-                  'inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg bg-accent px-3 font-medium whitespace-nowrap text-accent-ink hover:opacity-95 lg:min-h-9',
+                  'erp-public-nav__action inline-flex flex-1 items-center justify-center gap-1.5 bg-accent px-3 font-medium whitespace-nowrap text-accent-ink hover:opacity-95',
                 )}
               >
                 {action.label}{' '}

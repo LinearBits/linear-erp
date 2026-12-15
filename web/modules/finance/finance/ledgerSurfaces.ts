@@ -1,5 +1,6 @@
 import { callForRecord } from '@erp/components/entityActions';
 import { defineEntitySurface, type ErpFieldOption } from '@erp/kit/entity';
+import { ISO_CURRENCY_OPTIONS } from '@erp/kit/formDefaults';
 import { heldForApproval, journalPostHeld } from './lib/approvalHold';
 
 const ACCOUNT_TYPES: readonly ErpFieldOption[] = [
@@ -124,6 +125,7 @@ export const accountsSurface = defineEntitySurface({
       type: 'enum',
       required: true,
       column: true,
+      defaultValue: 'expense',
       options: ACCOUNT_TYPES,
     },
     {
@@ -132,10 +134,18 @@ export const accountsSurface = defineEntitySurface({
       type: 'enum',
       required: true,
       column: true,
+      defaultValue: 'operating_expense',
       options: ACCOUNT_SUBTYPES,
       hint: 'Pick one that matches the type. Automatic postings find their accounts by subtype.',
     },
-    { key: 'currency', label: 'Currency', type: 'text', column: true, placeholder: 'USD' },
+    {
+      key: 'currency',
+      label: 'Currency',
+      type: 'text',
+      column: true,
+      suggestions: ISO_CURRENCY_OPTIONS,
+      placeholder: 'USD',
+    },
     { key: 'is_active', label: 'Active', type: 'boolean', column: true, defaultValue: true },
     { key: 'parent_id', label: 'Parent account', type: 'ref', refEntity: 'Account', column: false },
     { key: 'description', label: 'Description', type: 'longtext', column: false },

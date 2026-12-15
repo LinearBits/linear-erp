@@ -1,8 +1,53 @@
 import { LayoutDashboard, Repeat } from 'lucide-react';
-import { defineEntitySurface } from '@erp/kit/entity';
+import { defineEntitySurface, type ErpFormPreset } from '@erp/kit/entity';
+import { ISO_CURRENCY_OPTIONS } from '@erp/kit/formDefaults';
 import { defineModule } from '@linearbits/sdk';
 import { SUBSCRIPTION_ACTIONS } from './actions';
 import { BILLING_CYCLES, SUBSCRIPTION_STATUSES } from './statuses';
+
+const PLAN_PRESETS: readonly ErpFormPreset[] = [
+  {
+    id: 'starter-monthly',
+    label: 'Starter Monthly',
+    description: 'Entry monthly tier with immediate revenue recognition and no trial.',
+    values: {
+      name: 'Starter',
+      plan_code: 'STARTER',
+      price_monthly: 29,
+      trial_days: 0,
+      revenue_recognition: 'immediate',
+      status: 'draft',
+    },
+  },
+  {
+    id: 'pro-monthly-trial',
+    label: 'Pro Monthly (14d Trial)',
+    description: 'Standard growth plan with a 14-day free trial and annual discount.',
+    values: {
+      name: 'Pro',
+      plan_code: 'PRO',
+      price_monthly: 79,
+      price_yearly: 790,
+      trial_days: 14,
+      revenue_recognition: 'immediate',
+      status: 'draft',
+    },
+  },
+  {
+    id: 'enterprise-annual',
+    label: 'Enterprise Annual',
+    description: 'High-tier plan with deferred revenue spread across the billing period.',
+    values: {
+      name: 'Enterprise',
+      plan_code: 'ENTERPRISE',
+      price_monthly: 249,
+      price_yearly: 2490,
+      trial_days: 0,
+      revenue_recognition: 'deferred',
+      status: 'draft',
+    },
+  },
+];
 
 /**
  * Subscriptions (linear-erp `domains/subscriptions`). Status, periods, and the
@@ -60,6 +105,7 @@ export default defineModule({
           label: 'Plan',
           type: 'ref',
           refEntity: 'SubscriptionPlan',
+          autoSelect: 'sole',
           column: false,
         },
         {
@@ -102,6 +148,8 @@ export default defineModule({
           label: 'Currency',
           type: 'text',
           column: false,
+          defaultFrom: 'companyCurrency',
+          suggestions: ISO_CURRENCY_OPTIONS,
           hint: 'Blank uses the company currency.',
         },
         {
@@ -149,6 +197,7 @@ export default defineModule({
       searchFields: ['name', 'plan_code'],
       allowCreate: true,
       allowEdit: true,
+      presets: PLAN_PRESETS,
       fields: [
         { key: 'name', label: 'Plan', type: 'text', required: true, column: true },
         { key: 'plan_code', label: 'Code', type: 'text', column: true },
@@ -172,6 +221,8 @@ export default defineModule({
           label: 'Currency',
           type: 'text',
           column: false,
+          defaultFrom: 'companyCurrency',
+          suggestions: ISO_CURRENCY_OPTIONS,
           hint: 'Blank uses the company currency.',
         },
         {

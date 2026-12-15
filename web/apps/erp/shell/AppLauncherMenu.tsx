@@ -8,7 +8,7 @@ import {
   type KeyboardEvent,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowRight, LayoutGrid } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { navigateToAppUrl } from '@/lib/navigation/appRoute';
 import { useAppPathname } from '@/lib/navigation/useAppLocation';
@@ -39,12 +39,18 @@ export function AppLauncherMenu({
   const { isGuest } = useErpViewerAccess();
   const pathname = useAppPathname();
   const [open, setOpen] = useState(false);
+  const [menuVersion, setMenuVersion] = useState(0);
   const [anchor, setAnchor] = useState<CSSProperties>({});
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const panelId = useId();
   const currentId = currentLauncherAppId(apps, pathname);
+
+  const showMenu = () => {
+    setMenuVersion((version) => version + 1);
+    setOpen(true);
+  };
 
   const openApp = (href: string) => {
     setOpen(false);
@@ -137,29 +143,45 @@ export function AppLauncherMenu({
         title="Apps"
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-controls={open ? panelId : undefined}
-        onClick={() => setOpen((was) => !was)}
+        aria-controls={menuVersion > 0 ? panelId : undefined}
+        onClick={() => (open ? setOpen(false) : showMenu())}
         onKeyDown={(event) => {
           if (event.key !== 'ArrowDown' || open) return;
           event.preventDefault();
-          setOpen(true);
+          showMenu();
         }}
       >
-        <LayoutGrid className="size-5" aria-hidden="true" />
+        <svg
+          viewBox="0 0 20 20"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.45"
+          className="erp-launcher__trigger-icon size-5"
+          aria-hidden="true"
+        >
+          <rect x="2.75" y="2.75" width="5.5" height="5.5" rx="1.4" />
+          <rect x="2.75" y="11.75" width="5.5" height="5.5" rx="1.4" />
+          <rect x="11.75" y="11.75" width="5.5" height="5.5" rx="1.4" />
+          <rect x="11.75" y="2.75" width="5.5" height="5.5" rx="1.4" fill="currentColor" />
+        </svg>
       </button>
-      {open &&
+      {menuVersion > 0 &&
         createPortal(
           <div
             ref={panelRef}
             id={panelId}
             role="dialog"
             aria-label="Apps"
+            hidden={!open}
+            inert={!open}
+            aria-hidden={!open || undefined}
             tabIndex={-1}
             style={anchor}
             className="erp-launcher-menu"
             onKeyDown={onPanelKeyDown}
           >
             <AppLauncherGrid
+              key={menuVersion}
               apps={apps}
               variant="menu"
               onOpen={openApp}

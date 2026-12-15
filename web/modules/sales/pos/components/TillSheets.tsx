@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   chromeText,
   cn,
@@ -42,6 +42,8 @@ export function OpenTillSheet({
   const rows = registers.data?.items ?? [];
   const [registerId, setRegisterId] = useState('');
   const [float, setFloat] = useState('');
+  const [autoDefaults, setAutoDefaults] = useState({ registerId: '', float: '' });
+  const autoPickedRegister = useRef(false);
   const [notes, setNotes] = useState('');
   const [approval, setApproval] = useState<ApprovalNeed | null>(null);
   const [busy, setBusy] = useState(false);
@@ -68,6 +70,20 @@ export function OpenTillSheet({
     const preset = Number(rows.find((r) => r.id === id)?.['opening_balance']);
     if (Number.isFinite(preset) && preset > 0) setFloat(String(preset));
   };
+
+  useEffect(() => {
+    if (autoPickedRegister.current || registerId !== '') return;
+    const unlocked = rows.filter((r) => r['status'] !== 'open' && typeof r.id === 'string');
+    if (unlocked.length === 1 && typeof unlocked[0]?.id === 'string') {
+      autoPickedRegister.current = true;
+      const id = unlocked[0].id;
+      const preset = Number(unlocked[0]['opening_balance']);
+      const presetFloat = Number.isFinite(preset) && preset > 0 ? String(preset) : '';
+      setAutoDefaults({ registerId: id, float: presetFloat });
+      setRegisterId(id);
+      if (presetFloat) setFloat(presetFloat);
+    }
+  }, [registerId, rows]);
 
   const submit = async (approvalToken?: string) => {
     const amount = float.trim() === '' ? 0 : parseAmount(float, decimals);
@@ -114,7 +130,11 @@ export function OpenTillSheet({
       subtitle="Starts your cashier session on a register"
       submitLabel="Open till"
       busy={busy}
-      dirty={registerId !== '' || float.trim() !== '' || notes.trim() !== ''}
+      dirty={
+        registerId !== autoDefaults.registerId ||
+        float.trim() !== autoDefaults.float ||
+        notes.trim() !== ''
+      }
       formRef={fields.formRef}
       onSubmit={() => void submit()}
     >
@@ -200,12 +220,24 @@ export function CashSheet({
   });
   const [amount, setAmount] = useState('');
   const [reasonId, setReasonId] = useState('');
+  const [autoReasonId, setAutoReasonId] = useState('');
+  const autoPickedReason = useRef(false);
   const [other, setOther] = useState('');
   const [notes, setNotes] = useState('');
   const [approval, setApproval] = useState<ApprovalNeed | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fields = useFieldErrors<'amount' | 'reason' | 'other'>();
+
+  useEffect(() => {
+    if (autoPickedReason.current || reasonId !== '') return;
+    const first = options[0];
+    if (first && typeof first.id === 'string') {
+      autoPickedReason.current = true;
+      setAutoReasonId(first.id);
+      setReasonId(first.id);
+    }
+  }, [options, reasonId]);
 
   const submit = async (approvalToken?: string) => {
     const value = parseAmount(amount, decimals);
@@ -266,7 +298,7 @@ export function CashSheet({
       subtitle={tillLabel(session)}
       submitLabel={direction === 'in' ? 'Pay in' : 'Pay out'}
       busy={busy}
-      dirty={amount.trim() !== '' || reasonId !== '' || notes.trim() !== ''}
+      dirty={amount.trim() !== '' || reasonId !== autoReasonId || notes.trim() !== ''}
       formRef={fields.formRef}
       onSubmit={() => void submit()}
     >

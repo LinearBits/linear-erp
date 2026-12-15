@@ -1,6 +1,6 @@
 import { fold, WORD_BREAK } from './navSearch';
 import { useMemo } from 'react';
-import { ServerCog, ShieldCheck } from 'lucide-react';
+import { LayoutList, ServerCog, Settings2, ShieldCheck } from 'lucide-react';
 import {
   hueForCategory,
   type ModuleHue,
@@ -27,6 +27,7 @@ import {
 export interface LauncherScreen {
   readonly label: string;
   readonly href: string;
+  readonly icon?: PlatformModule['icon'] | undefined;
 }
 
 /** One tile of the app launcher: an app this viewer can open, and where it opens. */
@@ -85,11 +86,16 @@ export function launcherApps(
     const landing = moduleLandingAvailable(module, viewer.can, viewer.enabled, viewer.canViewPage);
     const screens = moduleScreens(module, viewer.can, viewer.enabled, viewer.canViewPage)
       .filter((screen) => !viewer.isGuest || !isErpOnlyHref(screen.href))
-      .map((screen) => ({ label: screen.label, href: screen.href }));
+      .map((screen) => ({
+        label: screen.label,
+        href: screen.href,
+        icon: screen.page?.icon ?? (screen.surface ? LayoutList : undefined),
+      }));
     const href = landing ? resolveModuleScreenHref(module) : screens[0]?.href;
     if (!href || (viewer.isGuest && isErpOnlyHref(href))) return [];
     const configuration = configPaths.get(module.id);
-    if (configuration) screens.unshift({ label: 'Configuration', href: configuration });
+    if (configuration)
+      screens.unshift({ label: 'Configuration', href: configuration, icon: Settings2 });
     const appRoot = moduleAppRoot(module);
     const pageHrefs = (module.pages ?? []).flatMap((page) =>
       page.href && viewer.canViewPage(module, page) ? [page.href] : [],

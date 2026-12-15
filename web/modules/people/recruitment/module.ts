@@ -1,7 +1,47 @@
 import { Briefcase, KanbanSquare, LayoutDashboard, MonitorPlay } from 'lucide-react';
 import { callForRecord, saveStatus } from '@erp/components/entityActions';
-import { defineEntitySurface } from '@erp/kit/entity';
+import { defineEntitySurface, type ErpFormPreset } from '@erp/kit/entity';
+import { ISO_CURRENCY_OPTIONS } from '@erp/kit/formDefaults';
 import { defineModule } from '@linearbits/sdk';
+
+const JOB_POSTING_PRESETS: readonly ErpFormPreset[] = [
+  {
+    id: 'full-time-onsite',
+    label: 'Full-time On-site',
+    description: 'Standard full-time store, warehouse, or office position.',
+    values: {
+      employment_type: 'full_time',
+      location: 'On-site',
+    },
+  },
+  {
+    id: 'full-time-remote',
+    label: 'Full-time Remote',
+    description: 'Full-time distributed role working remotely.',
+    values: {
+      employment_type: 'full_time',
+      location: 'Remote',
+    },
+  },
+  {
+    id: 'part-time-shift',
+    label: 'Part-time Shift',
+    description: 'Flexible part-time or weekend shift role.',
+    values: {
+      employment_type: 'part_time',
+      location: 'On-site',
+    },
+  },
+  {
+    id: 'internship',
+    label: 'Internship',
+    description: 'Entry-level or seasonal internship placement.',
+    values: {
+      employment_type: 'intern',
+      location: 'Hybrid',
+    },
+  },
+];
 
 /**
  * Recruitment (linear-erp `domains/recruitment`): job openings and the
@@ -68,6 +108,7 @@ export default defineModule({
       allowEdit: true,
       allowDelete: true,
       statusTabs: ['active', 'draft', 'inactive'],
+      presets: JOB_POSTING_PRESETS,
       actions: [
         {
           id: 'open',
@@ -103,7 +144,13 @@ export default defineModule({
             { value: 'intern', label: 'Intern' },
           ],
         },
-        { key: 'posted_date', label: 'Posted', type: 'date', column: true },
+        {
+          key: 'posted_date',
+          label: 'Posted',
+          type: 'date',
+          column: true,
+          defaultFrom: 'today',
+        },
         { key: 'closing_date', label: 'Closes', type: 'date', column: true },
         {
           key: 'status',
@@ -125,6 +172,8 @@ export default defineModule({
           type: 'text',
           required: true,
           column: false,
+          defaultFrom: 'companyCurrency',
+          suggestions: ISO_CURRENCY_OPTIONS,
           placeholder: 'e.g. EGP',
           hint: 'The three-letter code the salary range is in.',
         },
@@ -203,6 +252,7 @@ export default defineModule({
           label: 'Opening',
           type: 'ref',
           refEntity: 'JobPosting',
+          autoSelect: 'sole',
           required: true,
           column: true,
           hint: 'Only an open opening takes new applications.',
@@ -222,7 +272,13 @@ export default defineModule({
             { value: 'rejected', label: 'Rejected', tone: 'bad' },
           ],
         },
-        { key: 'applied_date', label: 'Applied', type: 'date', column: true },
+        {
+          key: 'applied_date',
+          label: 'Applied',
+          type: 'date',
+          column: true,
+          defaultFrom: 'today',
+        },
         { key: 'resume_url', label: 'Résumé link', type: 'url', column: false },
         { key: 'description', label: 'Notes', type: 'longtext', column: false },
         {

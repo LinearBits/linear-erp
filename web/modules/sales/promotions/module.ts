@@ -1,9 +1,54 @@
 import { BadgePercent, LayoutDashboard, SlidersHorizontal } from 'lucide-react';
-import { defineEntitySurface } from '@erp/kit/entity';
+import { defineEntitySurface, type ErpFormPreset } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
 import { LIFECYCLE } from './actions';
 import { SPEND_TIER_ROWS } from './lib/tierRows';
 import { PROMOTION_STATUSES, PROMOTION_TYPES } from './statuses';
+
+const PROMOTION_PRESETS: readonly ErpFormPreset[] = [
+  {
+    id: 'storewide-10',
+    label: '10% Off Storewide',
+    description: 'Automatic 10% basket discount across all products.',
+    values: {
+      name: '10% Off Storewide',
+      promotion_type: 'percentage',
+      discount_value: 10,
+      applies_to: 'all',
+      requires_coupon_code: false,
+      priority: 0,
+    },
+  },
+  {
+    id: 'bogo-2-1',
+    label: 'Buy 2 Get 1 Free',
+    description: 'Buy 2 items and receive 1 item at 100% off.',
+    values: {
+      name: 'Buy 2 Get 1 Free',
+      promotion_type: 'buy_x_get_y',
+      buy_quantity: 2,
+      get_quantity: 1,
+      discount_value: 100,
+      applies_to: 'all',
+      requires_coupon_code: false,
+      priority: 0,
+    },
+  },
+  {
+    id: 'vip-coupon-15',
+    label: 'VIP Coupon 15% Off',
+    description: '15% discount unlocked at checkout with code VIP15.',
+    values: {
+      name: 'VIP 15% Off',
+      promotion_type: 'percentage',
+      discount_value: 15,
+      applies_to: 'all',
+      requires_coupon_code: true,
+      coupon_code: 'VIP15',
+      priority: 10,
+    },
+  },
+];
 
 /**
  * Promotions (linear-erp `domains/promotions`). Status and uses are
@@ -53,6 +98,7 @@ export default defineModule({
       actions: LIFECYCLE,
       allowCreate: true,
       allowEdit: true,
+      presets: PROMOTION_PRESETS,
       fields: [
         { key: 'name', label: 'Name', type: 'text', required: true, column: true },
         {

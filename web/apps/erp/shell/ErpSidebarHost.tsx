@@ -19,7 +19,6 @@ import { useAutoWorkspaceConnect } from '@erp/hooks/useAutoWorkspaceConnect';
 import { ERP_RAIL_EXPANDED_W, useCompactErpRail } from './ErpRailSkeleton';
 import { ErpSidebarContent } from './ErpSidebarContent';
 
-// `.erp-app` defines the rail width (`14.5rem` = 232px); the shell-owned PlatformSidebar mounts outside it.
 const DEFAULT_RAIL_PX = 232;
 const MIN_RAIL_PX = 180;
 const MAX_RAIL_PX = 360;

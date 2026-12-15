@@ -42,7 +42,14 @@ export const projectsSurface = defineEntitySurface({
       ],
     },
     { key: 'owner_id', label: 'Manager', type: 'ref', refEntity: 'Employee', column: true },
-    { key: 'start_date', label: 'Starts', type: 'date', required: true, column: true },
+    {
+      key: 'start_date',
+      label: 'Starts',
+      type: 'date',
+      required: true,
+      column: true,
+      defaultFrom: 'today',
+    },
     { key: 'end_date', label: 'Ends', type: 'date', column: true },
     { key: 'progress', label: 'Progress', type: 'percent', column: true, defaultValue: 0 },
     {

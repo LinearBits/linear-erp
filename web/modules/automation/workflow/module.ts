@@ -1,6 +1,7 @@
 import { Activity, BookOpen, LayoutTemplate, Sliders, Workflow } from 'lucide-react';
 import { defineEntitySurface } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
+import { APPROVAL_CHAIN_PRESETS, TENANT_TEMPLATE_STATUS_OPTIONS } from './lib/approvalPresets';
 import { APPROVAL_STAGE_ROWS } from './lib/approvalStages';
 
 const FIRST_STAGE = JSON.stringify(
@@ -97,6 +98,7 @@ export default defineModule({
       allowCreate: true,
       allowEdit: true,
       allowDelete: true,
+      presets: APPROVAL_CHAIN_PRESETS,
       fields: [
         { key: 'name', label: 'Name', type: 'text', required: true, column: true },
         {
@@ -105,6 +107,7 @@ export default defineModule({
           type: 'enum',
           required: true,
           column: true,
+          defaultValue: 'purchase_order',
           options: [
             { value: 'purchase_order', label: 'Purchase orders' },
             { value: 'expense', label: 'Expenses' },
@@ -221,7 +224,14 @@ export default defineModule({
         { key: 'name', label: 'Name', type: 'text', required: true, column: true },
         { key: 'template_key', label: 'Key', type: 'text', column: true },
         { key: 'category', label: 'Category', type: 'text', column: true },
-        { key: 'status', label: 'Status', type: 'text', column: true },
+        {
+          key: 'status',
+          label: 'Status',
+          type: 'text',
+          column: true,
+          defaultValue: 'published',
+          suggestions: TENANT_TEMPLATE_STATUS_OPTIONS,
+        },
         { key: 'version', label: 'Version', type: 'integer', column: true, readOnly: true },
         { key: 'description', label: 'Description', type: 'longtext', column: false },
         { key: 'updated_at', label: 'Updated', type: 'datetime', readOnly: true, column: true },
