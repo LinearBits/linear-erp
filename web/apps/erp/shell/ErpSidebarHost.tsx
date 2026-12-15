@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -9,19 +10,33 @@ import {
   type ReactNode,
 } from 'react';
 import { X } from 'lucide-react';
-import { cn, focusRing, RADIUS_CTRL } from '@linearbits/sdk/ui';
-import { setUnifiedRailCollapsed } from '@/lib/chrome/unifiedRail';
+import {
+  cn,
+  focusRing,
+  RADIUS_CTRL,
+  useHoverExpandSidebar,
+  type SidebarBehavior,
+} from '@linearbits/sdk/ui';
+import {
+  setAppSidebarBehavior,
+  setUnifiedRailCollapsed,
+  useAppSidebarBehavior,
+} from '@/lib/chrome/unifiedRail';
 import { openGlobalSearch } from '@/shell/search/searchEvents';
-import { ERP_PATHS } from '@erp/erpPaths';
 import { usePageKeys } from '@erp/components/pageKeys';
-import { updateErpPrefs, useErpPrefs, withRailWidth } from '@erp/hooks/useErpPrefs';
+import {
+  updateErpPrefs,
+  useErpPrefs,
+  withRailWidth,
+  withSidebarBehavior,
+} from '@erp/hooks/useErpPrefs';
 import { useAutoWorkspaceConnect } from '@erp/hooks/useAutoWorkspaceConnect';
 import { ERP_RAIL_EXPANDED_W, useCompactErpRail } from './ErpRailSkeleton';
 import { ErpSidebarContent } from './ErpSidebarContent';
 
-const DEFAULT_RAIL_PX = 232;
+const DEFAULT_RAIL_PX = 216;
 const MIN_RAIL_PX = 180;
-const MAX_RAIL_PX = 360;
+const MAX_RAIL_PX = 340;
 const DRAWER_TRIGGER = '[aria-controls="app-workspace-navigation"]';
 
 function clampRailPx(width: number): number {
@@ -30,8 +45,10 @@ function clampRailPx(width: number): number {
 
 /**
  * Single persistent platform sidebar mounted by AppFrame across Learn, Jobs,
- * ERP workspaces, and signed-in Home. Clicking "Jump to…" opens the unified `⌘K`
- * Command & Search Palette.
+ * ERP workspaces, and signed-in Home. Supports Supabase-style 3-mode control
+ * (`Expanded`, `Collapsed`, `Expand on hover` floating overlay), smart route
+ * auto-collapse, and on-demand slide-over drawer mode on phones and Tier 1
+ * full-canvas/inner-sidebar views.
  */
 export function ErpSidebarHost({
   mobileOpen = false,
@@ -44,25 +61,67 @@ export function ErpSidebarHost({
   readonly onCloseMobile?: (() => void) | undefined;
   readonly learnSection?: ReactNode;
   readonly mobileFooter?: ReactNode;
-  /** Immersive pages start collapsed; toggling there never writes the saved pref. */
+  /** Immersive / mid-density pages auto-collapse `'open'` to `'expandable'` without mutating the saved pref. */
   readonly defaultCollapsed?: boolean | undefined;
 }) {
   useAutoWorkspaceConnect();
   const prefs = useErpPrefs();
+  const [appBehavior, setSharedBehavior] = useAppSidebarBehavior();
   const persistentRailRef = useRef<HTMLElement>(null);
   const compactTablet = useCompactErpRail();
-  const railMode = defaultCollapsed ? 'immersive' : compactTablet ? 'tablet' : 'desktop';
-  const [override, setOverride] = useState<boolean | null>(null);
-  const [overrideFor, setOverrideFor] = useState(railMode);
+  const autoCollapse = defaultCollapsed || compactTablet;
   const [dragWidth, setDragWidth] = useState<number | null>(null);
   const draggingRef = useRef<{ startX: number; startW: number; dir: number } | null>(null);
   const resizeStatusRef = useRef<HTMLSpanElement>(null);
-  if (overrideFor !== railMode) {
-    setOverrideFor(railMode);
-    setOverride(null);
-  }
-  const collapsed =
-    !mobileOpen && (railMode === 'desktop' ? prefs.railCollapsed : (override ?? true));
+  const [openPopovers, setOpenPopovers] = useState(0);
+
+  // Keep ERP cloud-synced prefs and shared appSidebarPrefs (Settings > Appearance) in lockstep.
+  const prevAppBehaviorRef = useRef(appBehavior);
+  const prevErpBehaviorRef = useRef(prefs.sidebarBehavior);
+  useEffect(() => {
+    if (appBehavior !== prevAppBehaviorRef.current) {
+      prevAppBehaviorRef.current = appBehavior;
+      prevErpBehaviorRef.current = appBehavior;
+      updateErpPrefs((p) => withSidebarBehavior(p, appBehavior));
+    } else if (prefs.sidebarBehavior !== prevErpBehaviorRef.current) {
+      prevErpBehaviorRef.current = prefs.sidebarBehavior;
+      prevAppBehaviorRef.current = prefs.sidebarBehavior;
+      setAppSidebarBehavior(prefs.sidebarBehavior);
+    }
+  }, [appBehavior, prefs.sidebarBehavior]);
+
+  const behavior: SidebarBehavior = appBehavior;
+
+  const handleChangeBehavior = useCallback(
+    (next: SidebarBehavior) => {
+      prevAppBehaviorRef.current = next;
+      prevErpBehaviorRef.current = next;
+      setSharedBehavior(next);
+      updateErpPrefs((p) => withSidebarBehavior(p, next));
+    },
+    [setSharedBehavior],
+  );
+
+  const handlePopoverOpenChange = useCallback((isOpen: boolean) => {
+    setOpenPopovers((count) => Math.max(0, count + (isOpen ? 1 : -1)));
+  }, []);
+
+  const {
+    effectiveBehavior,
+    isOverlayMode,
+    isPinnedOpen,
+    isExpanded,
+    isHoverExpanded,
+    isCollapsed,
+    setOverlayOpen,
+    pointerHandlers,
+  } = useHoverExpandSidebar({
+    behavior,
+    autoCollapse,
+    lockedOpen: openPopovers > 0,
+    disabled: mobileOpen,
+  });
+
   const currentRailPx = dragWidth ?? prefs.railWidth ?? DEFAULT_RAIL_PX;
   const expandedRailStyle = {
     '--erp-rail-w':
@@ -124,25 +183,42 @@ export function ErpSidebarHost({
       commitRailWidth(undefined);
     }
   };
-  const toggleCollapse = () => {
-    if (railMode === 'desktop') updateErpPrefs((p) => ({ ...p, railCollapsed: !p.railCollapsed }));
-    else setOverride(!collapsed);
-  };
+
+  const toggleShortcut = useCallback(() => {
+    if (autoCollapse) {
+      if (effectiveBehavior === 'expandable') {
+        setOverlayOpen(!isHoverExpanded);
+      } else {
+        handleChangeBehavior('expandable');
+        setOverlayOpen(true);
+      }
+      return;
+    }
+    handleChangeBehavior(behavior === 'open' ? 'expandable' : 'open');
+  }, [
+    autoCollapse,
+    behavior,
+    effectiveBehavior,
+    handleChangeBehavior,
+    isHoverExpanded,
+    setOverlayOpen,
+  ]);
+
   usePageKeys(
     {
       '[': () => {
-        const path = window.location.pathname;
-        if (path !== ERP_PATHS.home && !path.startsWith(`${ERP_PATHS.home}/`)) return false;
-        toggleCollapse();
+        toggleShortcut();
         return undefined;
       },
     },
-    railMode !== 'desktop' && !mobileOpen,
+    !mobileOpen,
   );
+
   useLayoutEffect(() => {
-    setUnifiedRailCollapsed(collapsed);
+    setUnifiedRailCollapsed(!mobileOpen && isCollapsed);
     return () => setUnifiedRailCollapsed(false);
-  }, [collapsed]);
+  }, [isCollapsed, mobileOpen]);
+
   useLayoutEffect(() => {
     const rail = persistentRailRef.current;
     if (!rail) return undefined;
@@ -180,41 +256,56 @@ export function ErpSidebarHost({
   }
 
   return (
-    <aside
-      ref={persistentRailRef}
-      aria-label="Workspace sidebar"
-      data-erp-hue="indigo"
-      data-erp-persistent-rail=""
-      data-suite-jumps={!collapsed && currentRailPx >= 224 ? '' : undefined}
-      data-collapsed={collapsed}
-      style={collapsed ? undefined : expandedRailStyle}
-      className="erp-rail relative z-20 hidden min-h-0 shrink-0 flex-col border-e border-edge md:flex"
+    <div
+      data-erp-rail-slot=""
+      data-behavior={effectiveBehavior}
+      data-overlay={isOverlayMode ? 'true' : 'false'}
+      data-expanded={isExpanded ? 'true' : 'false'}
+      style={isPinnedOpen ? expandedRailStyle : undefined}
+      className="erp-rail-slot relative hidden min-h-0 shrink-0 md:block"
     >
-      <ErpSidebarContent
-        collapsed={collapsed}
-        onToggleCollapse={toggleCollapse}
-        onOpenPalette={openGlobalSearch}
-        learnSection={learnSection}
-      />
-      {!collapsed && railMode === 'desktop' && (
-        <div
-          role="separator"
-          aria-orientation="vertical"
-          aria-label="Resize sidebar"
-          aria-valuemin={MIN_RAIL_PX}
-          aria-valuemax={MAX_RAIL_PX}
-          aria-valuenow={currentRailPx}
-          tabIndex={0}
-          title="Drag to resize sidebar (double-click to reset)"
-          data-dragging={dragWidth !== null ? 'true' : undefined}
-          onMouseDown={startResize}
-          onDoubleClick={() => commitRailWidth(undefined)}
-          onKeyDown={onResizeKeyDown}
-          className="erp-rail-resizer focus-visible:ring-2 focus-visible:ring-accent/70 focus-visible:outline-none"
+      <aside
+        ref={persistentRailRef}
+        aria-label="Workspace sidebar"
+        data-erp-hue="indigo"
+        data-erp-persistent-rail=""
+        data-behavior={effectiveBehavior}
+        data-overlay={isOverlayMode ? 'true' : 'false'}
+        data-hover-expanded={isHoverExpanded ? 'true' : 'false'}
+        data-collapsed={isCollapsed}
+        style={isExpanded ? expandedRailStyle : undefined}
+        className="erp-rail flex h-full min-h-0 flex-col border-e border-edge"
+        {...pointerHandlers}
+      >
+        <ErpSidebarContent
+          collapsed={isCollapsed}
+          sidebarBehavior={behavior}
+          autoCollapsed={autoCollapse}
+          onChangeBehavior={handleChangeBehavior}
+          onPopoverOpenChange={handlePopoverOpenChange}
+          onOpenPalette={openGlobalSearch}
+          learnSection={learnSection}
         />
-      )}
-      <span ref={resizeStatusRef} className="sr-only" aria-live="polite" aria-atomic="true" />
-    </aside>
+        {isPinnedOpen && (
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize sidebar"
+            aria-valuemin={MIN_RAIL_PX}
+            aria-valuemax={MAX_RAIL_PX}
+            aria-valuenow={currentRailPx}
+            tabIndex={0}
+            title="Drag to resize sidebar (double-click to reset)"
+            data-dragging={dragWidth !== null ? 'true' : undefined}
+            onMouseDown={startResize}
+            onDoubleClick={() => commitRailWidth(undefined)}
+            onKeyDown={onResizeKeyDown}
+            className="erp-rail-resizer focus-visible:ring-2 focus-visible:ring-accent/70 focus-visible:outline-none"
+          />
+        )}
+        <span ref={resizeStatusRef} className="sr-only" aria-live="polite" aria-atomic="true" />
+      </aside>
+    </div>
   );
 }
 
@@ -249,7 +340,7 @@ function WorkspaceDrawer({
         const opener = returnFocusRef.current;
         const phone = window.innerWidth < 768;
         if (dialog.open || (active !== document.body && (phone || active !== opener))) return;
-        if (phone && opener?.isConnected) {
+        if (opener?.isConnected) {
           opener.focus({ preventScroll: true });
           return;
         }

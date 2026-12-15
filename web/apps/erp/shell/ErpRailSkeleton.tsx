@@ -1,4 +1,5 @@
 import {
+  readAppSidebarBehavior,
   UNIFIED_RAIL_COLLAPSED_W as ERP_RAIL_COLLAPSED_W,
   UNIFIED_RAIL_EXPANDED_W as ERP_RAIL_EXPANDED_W,
 } from '@/lib/chrome/unifiedRail';
@@ -13,7 +14,9 @@ export function useCompactErpRail(): boolean {
 
 /**
  * Holds the unified rail's width while its chunk loads, so the page beside it
- * does not paint full-width and then jump. Mirrors App's SidebarPlaceholder.
+ * does not paint full-width and then jump. In `'expandable'` (default) and
+ * `'closed'` modes only the 48px icon rail is reserved in layout flow; only
+ * pinned `'open'` reserves the expanded width.
  */
 export function ErpRailSkeleton({
   mobileOpen = false,
@@ -25,12 +28,13 @@ export function ErpRailSkeleton({
   const prefs = useErpPrefs();
   const compact = useCompactErpRail();
   if (mobileOpen) return null;
-  const collapsed = defaultCollapsed || compact || prefs.railCollapsed;
+  const behavior = prefs.sidebarBehavior ?? readAppSidebarBehavior();
+  const pinnedOpen = !defaultCollapsed && !compact && behavior === 'open';
   return (
     <div
       aria-hidden="true"
       data-erp-rail-skeleton=""
-      style={{ width: collapsed ? ERP_RAIL_COLLAPSED_W : ERP_RAIL_EXPANDED_W }}
+      style={{ width: pinnedOpen ? ERP_RAIL_EXPANDED_W : ERP_RAIL_COLLAPSED_W }}
       className="hidden h-full shrink-0 border-e border-edge bg-panel md:block"
     />
   );

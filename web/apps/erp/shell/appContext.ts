@@ -8,13 +8,15 @@ export type AppSection = LauncherScreen;
 /** The app that owns the current page, its sections, and which section is open. */
 export interface AppContext {
   readonly app: LauncherApp;
-  readonly sections: readonly AppSection[];
+  readonly tabs: readonly AppSection[];
+  readonly tools: readonly AppSection[];
   /** The open section's href, or null on a page of the app that no section names. */
   readonly current: string | null;
 }
 
 // Several apps share these trees (`/learn/map` is not My Learning), so they match only exactly.
 const EXACT_ONLY: ReadonlySet<string> = new Set(['/', '/learn', '/jobs', '/erp']);
+const STUDIO_TOOLS = new Set(['/learn/scratch', '/learn/analytics', '/learn/certifications']);
 
 function cleanPath(href: string): string {
   const path = href.split(/[?#]/)[0] ?? '/';
@@ -75,5 +77,15 @@ export function resolveAppContext(
     app,
     modules.find((module) => module.id === app.id),
   );
-  return { app, sections, current: currentSectionHref(sections, pathname) };
+  const current = currentSectionHref(sections, pathname);
+  if (app.id !== 'learn-studio') return { app, tabs: sections, tools: [], current };
+
+  const tabs = sections.filter((section) => !STUDIO_TOOLS.has(section.href));
+  const tools = sections.filter((section) => STUDIO_TOOLS.has(section.href));
+  // A restricted Practice app may land on another screen, such as Dojo.
+  const practice = apps.find(
+    (entry) => entry.id === 'learn-practice' && entry.href === '/learn/plans',
+  );
+  if (practice) tabs.push({ href: practice.href, label: 'Practice', icon: practice.icon });
+  return { app, tabs, tools, current };
 }

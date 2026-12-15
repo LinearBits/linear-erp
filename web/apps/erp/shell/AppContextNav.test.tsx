@@ -287,6 +287,79 @@ describe('AppContextIdentity', () => {
 });
 
 describe('AppContextSections', () => {
+  const tools = [
+    { label: 'My Scratch', href: '/learn/scratch' },
+    { label: 'Learning Analytics', href: '/learn/analytics' },
+    { label: 'Certifications', href: '/learn/certifications' },
+  ];
+  const studio = {
+    ...STUDIO,
+    roots: [...STUDIO.roots, ...tools.map((tool) => tool.href)],
+    screens: [...STUDIO.screens, ...tools],
+  };
+  const practice: LauncherApp = {
+    ...STUDIO,
+    id: 'learn-practice',
+    title: 'Practice & Dojo',
+    href: '/learn/plans',
+    roots: ['/learn/plans'],
+    exact: [],
+    screens: [],
+  };
+
+  it('puts Practice immediately before My Tools and highlights the current tool', () => {
+    mocks.apps = [studio, practice];
+    mocks.pathname = '/learn/analytics';
+    render(<AppContextSections />);
+    const link = screen.getByRole('link', { name: 'Practice' });
+    const trigger = screen.getByRole('button', { name: 'My Tools' });
+    expect(link.closest('li')?.nextElementSibling).toBe(trigger.closest('li'));
+    expect(link.getAttribute('href')).toBe('/learn/plans');
+    expect(trigger.getAttribute('aria-current')).toBe('true');
+    expect(screen.queryByRole('link', { name: 'My Scratch' })).toBeNull();
+
+    fireEvent.keyDown(trigger, { key: 'ArrowDown' });
+    const menu = screen.getByRole('navigation', { name: 'My Tools' });
+    expect(Array.from(menu.querySelectorAll('a'), (item) => item.textContent)).toEqual(
+      tools.map((tool) => tool.label),
+    );
+    const current = screen.getByRole('link', { name: 'Learning Analytics', current: 'page' });
+    expect(document.activeElement).toBe(current);
+    fireEvent.keyDown(current, { key: 'Escape' });
+    expect(document.activeElement).toBe(trigger);
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole('link', { name: 'Certifications' }));
+    expect(mocks.navigateToAppUrl).toHaveBeenCalledWith('/learn/certifications');
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(link);
+    expect(mocks.navigateToAppUrl).toHaveBeenCalledWith('/learn/plans');
+  });
+
+  it('omits unavailable tools and does not link Practice to a fallback landing', () => {
+    mocks.apps = [
+      { ...studio, screens: [...STUDIO.screens, tools[0]!] },
+      { ...practice, href: '/learn/dojo' },
+    ];
+    render(<AppContextSections />);
+    expect(screen.queryByRole('link', { name: 'Practice' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'My Tools' }));
+    expect(screen.getByRole('link', { name: 'My Scratch' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Learning Analytics' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Certifications' })).toBeNull();
+  });
+
+  it('keeps Practice and each tool directly accessible in the compact app menu', () => {
+    mocks.apps = [studio, practice];
+    render(<AppContextIdentity />);
+    fireEvent.click(screen.getByRole('button'));
+    expect(
+      screen
+        .getAllByRole('link')
+        .slice(-4)
+        .map((link) => link.textContent),
+    ).toEqual(['Practice', ...tools.map((tool) => tool.label)]);
+  });
+
   it('draws the sections as tabs with the open one current', () => {
     render(<AppContextSections />);
     const tabs = screen.getAllByRole('link');

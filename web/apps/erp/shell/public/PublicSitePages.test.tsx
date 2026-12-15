@@ -36,6 +36,8 @@ vi.mock('@/lib/navigation/appRoute', async (importOriginal) => ({
 }));
 
 import { PublicFeaturesIndexPage, PublicHomePage, PublicPricingPage } from './PublicSitePages';
+import { PUBLIC_MODULES } from './data/modules';
+import { PUBLIC_SOLUTIONS } from './data/solutions';
 import { PublicSiteFrame } from './PublicSiteFrame';
 
 describe('Public feature catalog', () => {
@@ -104,6 +106,22 @@ describe('Public home calls to action', () => {
     state.navigateToAppUrl.mockReset();
   });
   afterEach(cleanup);
+
+  it('keeps every module and industry reachable from the overview', () => {
+    renderHome();
+    const destinations = (name: string) =>
+      within(screen.getByRole('region', { name }))
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href'))
+        .sort();
+
+    expect(destinations('Application directory')).toEqual(
+      PUBLIC_MODULES.map((mod) => `/erp/product/${mod.slug}`).sort(),
+    );
+    expect(destinations('Industry solutions')).toEqual(
+      PUBLIC_SOLUTIONS.map((solution) => `/erp/solutions/${solution.slug}`).sort(),
+    );
+  });
 
   it('explains a blank demo name and clears the error after correction', () => {
     renderHome();

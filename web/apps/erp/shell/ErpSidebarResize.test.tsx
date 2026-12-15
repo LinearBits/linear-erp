@@ -3,12 +3,13 @@
  */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { resetAppSidebarPrefsForTests, setAppSidebarBehavior } from '@/lib/chrome/unifiedRail';
 import { DEFAULT_ERP_PREFS, readErpPrefs, updateErpPrefs } from '@erp/hooks/useErpPrefs';
 import { ErpSidebarHost } from './ErpSidebarHost';
 
 vi.mock('@erp/hooks/useAutoWorkspaceConnect', () => ({ useAutoWorkspaceConnect: () => undefined }));
 vi.mock('./ErpRailSkeleton', () => ({
-  ERP_RAIL_EXPANDED_W: '14.5rem',
+  ERP_RAIL_EXPANDED_W: '13.5rem',
   useCompactErpRail: () => false,
 }));
 vi.mock('./ErpSidebarContent', () => ({
@@ -19,19 +20,25 @@ afterEach(() => {
   cleanup();
   updateErpPrefs(() => DEFAULT_ERP_PREFS);
   window.localStorage.clear();
+  resetAppSidebarPrefsForTests();
 });
 
 describe('ErpSidebarHost resize handle', () => {
-  it('resizes sidebar width via keyboard arrows and resets on double-click', () => {
+  it('hides the resize handle in hover-expandable mode and resizes when pinned Expanded', () => {
+    const view = render(<ErpSidebarHost />);
+    expect(screen.queryByRole('separator', { name: 'Resize sidebar' })).toBeNull();
+    view.unmount();
+
+    setAppSidebarBehavior('open');
     render(<ErpSidebarHost />);
     const sep = screen.getByRole('separator', { name: 'Resize sidebar' });
-    expect(sep.getAttribute('aria-valuenow')).toBe('232');
+    expect(sep.getAttribute('aria-valuenow')).toBe('216');
 
     fireEvent.keyDown(sep, { key: 'ArrowRight' });
-    expect(readErpPrefs().railWidth).toBe(244);
+    expect(readErpPrefs().railWidth).toBe(228);
 
     fireEvent.keyDown(sep, { key: 'ArrowLeft' });
-    expect(readErpPrefs().railWidth).toBe(232);
+    expect(readErpPrefs().railWidth).toBe(216);
 
     fireEvent.doubleClick(sep);
     expect(readErpPrefs().railWidth).toBeUndefined();

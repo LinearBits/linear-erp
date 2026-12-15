@@ -159,9 +159,6 @@ export function ErpLayout({ children }: { readonly children: ReactNode }) {
         help = window.setTimeout(() => {
           if (!event.defaultPrevented && !isBehindModal()) setShortcutsOpen(true);
         });
-      } else if (event.key === '[') {
-        event.preventDefault();
-        updateErpPrefs((p) => ({ ...p, railCollapsed: !p.railCollapsed }));
       } else if (event.shiftKey) {
         const toggle = VIEW_SHORTCUTS[event.code];
         if (!toggle) return;

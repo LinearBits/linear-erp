@@ -231,7 +231,7 @@ export function ErpPage({
               {actions}
             </div>
           )}
-          <div className="erp-page__tools inline-flex items-center gap-0.5 rounded-lg border border-edge/70 bg-panel2/50 p-0.5 @max-[48.01rem]/erp-page:col-start-2 @max-[48.01rem]/erp-page:row-start-1">
+          <div className="erp-page__tools inline-flex items-center gap-0.5 rounded-[var(--radius)] border border-edge bg-surface-75 p-0.5 @max-[48.01rem]/erp-page:col-start-2 @max-[48.01rem]/erp-page:row-start-1">
             <button
               type="button"
               aria-label={`Cycle density (currently ${ERP_DENSITY_LABEL[density]})`}

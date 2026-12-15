@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -51,6 +59,10 @@ const SOLUTION_ICONS = new Map([
   ['multi-location', Building2],
   ['services', BriefcaseBusiness],
 ]);
+
+export function solutionIcon(slug: string) {
+  return SOLUTION_ICONS.get(slug) ?? Shapes;
+}
 
 const LEGAL_LINKS = [
   { to: '/erp/legal/privacy', label: 'Privacy Policy' },
@@ -184,7 +196,8 @@ function PublicSiteHeader({ pathname }: { readonly pathname: string }) {
                     ref={solutionsItem}
                     key={item.to}
                     onBlur={(event) => {
-                      if (!event.currentTarget.contains(event.relatedTarget)) setSolutionsOpen(false);
+                      if (!event.currentTarget.contains(event.relatedTarget))
+                        setSolutionsOpen(false);
                     }}
                   >
                     <button
@@ -201,14 +214,19 @@ function PublicSiteHeader({ pathname }: { readonly pathname: string }) {
                         setSolutionsOpen(true);
                         requestAnimationFrame(() => {
                           const submenu = document.getElementById(solutionsId);
-                          (submenu?.querySelector<HTMLElement>('[aria-current="page"]') ??
-                            submenu?.querySelector<HTMLElement>('a'))?.focus();
+                          (
+                            submenu?.querySelector<HTMLElement>('[aria-current="page"]') ??
+                            submenu?.querySelector<HTMLElement>('a')
+                          )?.focus();
                         });
                       }}
                     >
                       <Icon aria-hidden="true" className="erp-public-nav__icon size-4" />
                       {item.label}
-                      <ChevronDown aria-hidden="true" className="erp-public-nav__chevron ms-auto size-3.5" />
+                      <ChevronDown
+                        aria-hidden="true"
+                        className="erp-public-nav__chevron ms-auto size-3.5"
+                      />
                     </button>
                     <ul
                       id={solutionsId}
@@ -219,7 +237,7 @@ function PublicSiteHeader({ pathname }: { readonly pathname: string }) {
                     >
                       {PUBLIC_SOLUTIONS.map((solution) => {
                         const to = `${item.to}/${solution.slug}`;
-                        const SolutionIcon = SOLUTION_ICONS.get(solution.slug) ?? Shapes;
+                        const SolutionIcon = solutionIcon(solution.slug);
                         return (
                           <li key={solution.slug}>
                             <Link
@@ -228,7 +246,10 @@ function PublicSiteHeader({ pathname }: { readonly pathname: string }) {
                               onClick={closeMenu}
                               className={cn(focusRing, 'erp-public-nav__solution')}
                             >
-                              <SolutionIcon aria-hidden="true" className="size-4 shrink-0 text-accent" />
+                              <SolutionIcon
+                                aria-hidden="true"
+                                className="size-4 shrink-0 text-accent"
+                              />
                               {solution.title}
                             </Link>
                           </li>
@@ -311,9 +332,11 @@ function PublicSiteHeader({ pathname }: { readonly pathname: string }) {
 export function PublicSiteFrame({
   children,
   showHeader = true,
+  compact = false,
 }: {
   readonly children: ReactNode;
   readonly showHeader?: boolean | undefined;
+  readonly compact?: boolean;
 }) {
   const { pathname } = useLocation();
   const account = usePadAccountId();
@@ -329,7 +352,12 @@ export function PublicSiteFrame({
       <div className="min-w-0 grow shrink-0">{children}</div>
 
       <footer className="shrink-0 border-t border-edge bg-panel">
-        <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
+        <div
+          className={cn(
+            'mx-auto grid max-w-7xl px-4 sm:px-6 lg:grid-cols-4',
+            compact ? 'grid-cols-2 gap-5 py-6' : 'gap-8 py-10 sm:grid-cols-2',
+          )}
+        >
           <div className="space-y-2">
             <div className="flex items-center gap-2 font-bold text-ink">
               <Layers className="size-4 text-accent" aria-hidden="true" /> Linear ERP
@@ -404,7 +432,13 @@ export function PublicSiteFrame({
   );
 }
 
-export function DemoRequestPanel({ heading = 'Talk to our team' }: { readonly heading?: string }) {
+export function DemoRequestPanel({
+  heading = 'Talk to our team',
+  compact = false,
+}: {
+  readonly heading?: string;
+  readonly compact?: boolean;
+}) {
   const toast = useToast();
   const panel = useRef<HTMLElement>(null);
   const location = useLocation();
@@ -450,13 +484,18 @@ export function DemoRequestPanel({ heading = 'Talk to our team' }: { readonly he
     <section
       id="demo"
       ref={panel}
-      className="scroll-mt-20 rounded-[var(--radius)] border border-edge bg-panel p-6"
+      className={cn(
+        'scroll-mt-20 rounded-[var(--radius)] border border-edge bg-panel',
+        compact ? 'grid gap-4 p-4 lg:grid-cols-[1fr_3fr] lg:gap-8 lg:p-5' : 'p-6',
+      )}
     >
-      <h2 className="text-lg font-semibold text-ink">{heading}</h2>
-      <p className={cn(chromeText.sm, 'mt-1 text-ink2')}>
-        Tell us about your stores, warehouses, or accounting setup and we will tailor a live
-        walkthrough.
-      </p>
+      <div>
+        <h2 className="text-lg font-semibold text-ink">{heading}</h2>
+        <p className={cn(chromeText.sm, 'mt-1 text-ink2')}>
+          Tell us about your stores, warehouses, or accounting setup and we will tailor a live
+          walkthrough.
+        </p>
+      </div>
       {!runtimeMounted ? (
         <p role="status" className={cn(chromeText.sm, 'mt-4 text-ink3')}>
           Guided demos open once company workspaces launch on LinearBits.
@@ -470,7 +509,10 @@ export function DemoRequestPanel({ heading = 'Talk to our team' }: { readonly he
           Thanks, {name.trim()}! Your request is queued with our platform team.
         </div>
       ) : (
-        <form onSubmit={(e) => void onSubmit(e)} className="mt-4 grid gap-3 sm:grid-cols-2">
+        <form
+          onSubmit={(e) => void onSubmit(e)}
+          className={cn('grid gap-3', compact ? 'sm:grid-cols-3' : 'mt-4 sm:grid-cols-2')}
+        >
           <div>
             <Field label="Full name">
               <TextInput
@@ -513,21 +555,27 @@ export function DemoRequestPanel({ heading = 'Talk to our team' }: { readonly he
               onChange={(e) => setCompany(e.target.value)}
             />
           </Field>
-          <div className="sm:col-span-2">
-            <Field label="How can we help?">
-              <TextArea
-                rows={3}
-                maxLength={4000}
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
-                placeholder="Tell us about your team size, outlets, or modules of interest"
-              />
-            </Field>
-          </div>
-          <div className="sm:col-span-2">
+          <div
+            className={cn(
+              'col-span-full flex flex-col items-start gap-3',
+              compact && 'md:flex-row md:items-end',
+            )}
+          >
+            <div className="w-full">
+              <Field label="How can we help?">
+                <TextArea
+                  rows={compact ? 2 : 3}
+                  maxLength={4000}
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value)}
+                  placeholder="Tell us about your team size, outlets, or modules of interest"
+                />
+              </Field>
+            </div>
             <Btn
               type="submit"
               variant="primary"
+              className="shrink-0"
               disabled={busy}
               icon={<Send className="size-3.5" />}
             >

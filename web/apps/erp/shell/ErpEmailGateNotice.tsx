@@ -1,6 +1,6 @@
 import { useState, type MouseEvent } from 'react';
 import { MailWarning, X } from 'lucide-react';
-import { Btn, chromeText, cn, focusRing, Notice } from '@linearbits/sdk/ui';
+import { Admonition, Btn, chromeText, cn, focusRing, Notice } from '@linearbits/sdk/ui';
 import { platformAuthRequest } from '@linearbits/shared/api/client';
 import { navigateToAppUrl, pagePath } from '@/lib/navigation/appRoute';
 import { useAuthOptional } from '@/platform/session/authContext';
@@ -90,39 +90,43 @@ export function ErpEmailGateNotice({
   if (variant === 'banner') {
     if (dismissed) return null;
     return (
-      <div
+      <Admonition
+        type="warning"
+        flush
         role="status"
-        className={cn(
-          chromeText.xs,
-          'flex shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-warn/30 bg-warn/10 px-4 py-1.5 text-warn',
-        )}
-      >
-        <MailWarning aria-hidden="true" className="size-3.5 shrink-0" />
-        <span>
-          <strong className="font-semibold">{title}.</strong>{' '}
-          {needsEmail ? 'Company workspaces find their members by email.' : null}
-        </span>
-        {primary}
-        <button
-          type="button"
-          onClick={onRetry}
-          className={cn(focusRing, 'font-semibold underline underline-offset-2')}
-        >
-          Try again
-        </button>
-        {resendError ? <span className="text-bad">{resendError}</span> : null}
-        <button
-          type="button"
-          onClick={() => setDismissed(true)}
-          aria-label="Dismiss"
-          className={cn(
-            focusRing,
-            'grid size-5 place-items-center rounded opacity-75 hover:opacity-100',
-          )}
-        >
-          <X aria-hidden="true" className="size-3.5" />
-        </button>
-      </div>
+        icon={<MailWarning aria-hidden="true" className="size-3.5" />}
+        title={`${title}.`}
+        description={
+          <>
+            {needsEmail ? 'Company workspaces find their members by email.' : null}
+            {resendError ? <span className="ms-2 text-bad">{resendError}</span> : null}
+          </>
+        }
+        className="shrink-0 border-b border-warn/30 px-4 py-2"
+        actions={
+          <>
+            {primary}
+            <button
+              type="button"
+              onClick={onRetry}
+              className={cn(focusRing, 'text-xs font-semibold text-ink underline underline-offset-2')}
+            >
+              Try again
+            </button>
+            <button
+              type="button"
+              onClick={() => setDismissed(true)}
+              aria-label="Dismiss"
+              className={cn(
+                focusRing,
+                'grid size-6 place-items-center rounded text-ink3 hover:bg-panel2 hover:text-ink',
+              )}
+            >
+              <X aria-hidden="true" className="size-3.5" />
+            </button>
+          </>
+        }
+      />
     );
   }
 
