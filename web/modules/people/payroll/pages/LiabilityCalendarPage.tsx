@@ -1,11 +1,11 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CalendarClock, CalendarDays, Landmark } from 'lucide-react';
 import { chromeText, cn, EmptyState, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import { collectPages } from '@erp/kit/collectPages';
 import { countOf, formatMoney, monthLabel } from '@erp/kit/format';
 import { listEntities } from '@erp-platform/api/client';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { useViewMode } from '@erp/hooks/useScreenPref';
@@ -78,7 +78,7 @@ export default function LiabilityCalendarPage() {
   const decimals = currencyDecimals(currency);
   const money = (value: number) => formatMoney(value, currency);
 
-  const liabilities = useErpResource(
+  const liabilities = useReviewResource(
     'entity:PayrollLiability:payroll-owed',
     async (signal) =>
       (
@@ -90,7 +90,7 @@ export default function LiabilityCalendarPage() {
       ).items,
   );
   // Runs filter only by status on the server, so approvals are bucketed here.
-  const runs = useErpResource('entity:PayrollRun:payroll-accruals', (signal) =>
+  const runs = useReviewResource('entity:PayrollRun:payroll-accruals', (signal) =>
     collectPages(
       (page, size) =>
         listEntities('PayrollRun', {
@@ -104,7 +104,7 @@ export default function LiabilityCalendarPage() {
       { maxPages: 5 },
     ),
   );
-  const remittances = useErpResource('entity:PayrollRemittance:payroll-calendar', (signal) =>
+  const remittances = useReviewResource('entity:PayrollRemittance:payroll-calendar', (signal) =>
     collectPages(
       (page, size) =>
         listEntities('PayrollRemittance', {
@@ -120,6 +120,10 @@ export default function LiabilityCalendarPage() {
 
   const owed = useMemo(() => outstandingByLiability(liabilities.data ?? []), [liabilities.data]);
   const totalOwed = totalOutstanding(owed);
+  const mayOpenSheet = canRemit && Boolean(liabilities.data);
+  useEffect(() => {
+    if (remitting && (!canRemit || (!liabilities.data && liabilities.error))) setRemitting(null);
+  }, [canRemit, remitting, liabilities.data, liabilities.error]);
   const runRows = useMemo(() => runs.data?.items ?? [], [runs.data]);
   const remitRows = useMemo(() => remittances.data?.items ?? [], [remittances.data]);
   const accrued = useMemo(() => sumByMonth(runRows, accrualMonth, runAccrual), [runRows]);
@@ -307,7 +311,7 @@ export default function LiabilityCalendarPage() {
         </p>
       </ErpStack>
 
-      {remitting && (
+      {remitting && mayOpenSheet && (
         <RemitSheet
           key={remitting.id}
           remitting={remitting}

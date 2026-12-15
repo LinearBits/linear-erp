@@ -9,6 +9,7 @@ import LiabilityCalendarPage from './LiabilityCalendarPage';
 
 interface Resource {
   data: unknown;
+  lastErrorStatus?: number | null;
   error: string | null;
   loading: boolean;
   updatedAt?: number | null;
@@ -19,6 +20,7 @@ const IDLE: Resource = { data: undefined, error: null, loading: false };
 
 const state = vi.hoisted(() => ({
   owed: { data: undefined, error: null, loading: false } as Resource,
+  canRemit: true,
   runs: { data: undefined, error: null, loading: false } as Resource,
   remits: { data: undefined, error: null, loading: false } as Resource,
   reloadRuns: vi.fn(),
@@ -52,7 +54,7 @@ vi.mock('@erp-platform/api/client', () => ({
   listEntities: vi.fn(),
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({
-  useErpCan: () => () => true,
+  useErpCan: () => (permission: string) => permission !== 'payroll_runs:edit' || state.canRemit,
   useErpCurrency: () => 'USD',
 }));
 vi.mock('@erp/components/ErpPage', () => ({
@@ -123,6 +125,7 @@ afterEach(() => {
   cleanup();
   updateErpPrefs(() => DEFAULT_ERP_PREFS);
   state.owed = IDLE;
+  state.canRemit = true;
   state.runs = IDLE;
   state.remits = IDLE;
   state.reloadRuns.mockReset();
@@ -132,6 +135,26 @@ afterEach(() => {
 });
 
 describe('LiabilityCalendarPage', () => {
+  it.each(['payment access', 'the liability read'])(
+    'retires an open remittance after losing %s',
+    (loss) => {
+      loaded();
+      const view = render(page());
+      fireEvent.click(screen.getByRole('button', { name: 'Remit income tax withheld' }));
+      expect(screen.getByRole('dialog', { name: 'Remit income tax withheld' })).toBeTruthy();
+      if (loss === 'payment access') state.canRemit = false;
+      else state.owed = { ...state.owed, error: 'Access denied', lastErrorStatus: 403 };
+      view.rerender(page());
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Remit income tax withheld' })).toBeNull();
+      state.canRemit = true;
+      loaded();
+      view.rerender(page());
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(callErpFunction).not.toHaveBeenCalled();
+    },
+  );
+
   it('shows what is owed, the year of months, and the runs that added to it', () => {
     loaded();
     render(page());
