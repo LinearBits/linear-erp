@@ -1,3 +1,8 @@
+import {
+  buildPayslipStatement,
+  type PayslipSection,
+  type StatementRow as PayslipRow,
+} from '@erp/kit/payslipStatement';
 import type { ErpFieldOption, ErpRecord } from '@erp/kit/entity';
 import { formatPercent } from '@erp/kit/format';
 import { num, text } from './values';
@@ -57,35 +62,7 @@ export function toPayslipLine(record: ErpRecord, index = 0): PayslipLine {
   };
 }
 
-/** Lines that come off the gross (tax included); unpaid leave comes off before the gross. */
-const DEDUCTED = new Set([
-  'unpaid_leave',
-  'deduction',
-  'benefit_pre_tax',
-  'benefit_post_tax',
-  'tax',
-]);
-const EMPLOYER = new Set(['employer_benefit', 'employer_contribution']);
-
-/** The lines payroll names itself, in plain words; a salary component keeps the company's name. */
-function lineLabel(line: PayslipLine): string {
-  switch (line.type) {
-    case 'base':
-      return 'Base pay';
-    case 'tax':
-      return 'Income tax';
-    case 'benefit_pre_tax':
-      return 'Benefits (pre-tax)';
-    case 'benefit_post_tax':
-      return 'Benefits';
-    case 'employer_benefit':
-      return 'Employer benefit contribution';
-    default:
-      return line.name || 'Line';
-  }
-}
-
-type PayslipSection = 'earnings' | 'deductions' | 'employer';
+export type { StatementRow as PayslipRow } from '@erp/kit/payslipStatement';
 
 /** The statement's section headings, on screen and in print. */
 export const PAYSLIP_SECTION_TITLES: Readonly<Record<PayslipSection, string>> = {
@@ -93,16 +70,6 @@ export const PAYSLIP_SECTION_TITLES: Readonly<Record<PayslipSection, string>> = 
   deductions: 'Deductions',
   employer: 'Paid by the employer',
 };
-
-export interface PayslipRow {
-  readonly key: string;
-  readonly section: PayslipSection;
-  readonly label: string;
-  /** Signed: what comes off is negative. */
-  readonly amount: number;
-  /** The gross and net totals. */
-  readonly total: boolean;
-}
 
 /**
  * The statement's rows from the payslip's lines, in the order payroll wrote
@@ -113,53 +80,7 @@ export function payslipRows(
   lines: readonly PayslipLine[],
 ): PayslipRow[] {
   const ordered = [...lines].sort((a, b) => a.order - b.order);
-  const pay = ordered.filter((l) => !EMPLOYER.has(l.type));
-  const rows: PayslipRow[] = [];
-  for (const line of pay) {
-    if (DEDUCTED.has(line.type) && line.type !== 'unpaid_leave') continue;
-    rows.push({
-      key: line.id,
-      section: 'earnings',
-      label: lineLabel(line),
-      amount: line.type === 'unpaid_leave' ? -Math.abs(line.amount) : line.amount,
-      total: false,
-    });
-  }
-  rows.push({
-    key: 'gross',
-    section: 'earnings',
-    label: 'Gross pay',
-    amount: payslip.gross,
-    total: true,
-  });
-  for (const line of pay) {
-    if (!DEDUCTED.has(line.type) || line.type === 'unpaid_leave') continue;
-    rows.push({
-      key: line.id,
-      section: 'deductions',
-      label: lineLabel(line),
-      amount: -Math.abs(line.amount),
-      total: false,
-    });
-  }
-  rows.push({
-    key: 'net',
-    section: 'deductions',
-    label: 'Net pay',
-    amount: payslip.net,
-    total: true,
-  });
-  for (const line of ordered) {
-    if (!EMPLOYER.has(line.type)) continue;
-    rows.push({
-      key: line.id,
-      section: 'employer',
-      label: lineLabel(line),
-      amount: line.amount,
-      total: false,
-    });
-  }
-  return rows;
+  return buildPayslipStatement(payslip, ordered);
 }
 
 /** The statement's rows in runs of one section each, in order, for one heading per run. */
@@ -180,42 +101,34 @@ export function payslipSections(
  * read (or an old one written before lines): the same shape, fewer details.
  */
 export function payslipSummaryRows(record: ErpRecord): PayslipRow[] {
-  const rows: PayslipRow[] = [];
-  const add = (key: string, section: PayslipSection, label: string, amount: number) => {
-    if (amount !== 0) rows.push({ key, section, label, amount, total: false });
-  };
-  add('base', 'earnings', 'Base pay', num(record['base_salary']));
-  add('leave', 'earnings', 'Unpaid leave', -Math.abs(num(record['unpaid_leave_deduction'])));
-  rows.push({
-    key: 'gross',
-    section: 'earnings',
-    label: 'Gross pay',
-    amount: num(record['gross_pay']),
-    total: true,
-  });
-  add(
-    'pre',
-    'deductions',
-    'Benefits (pre-tax)',
-    -Math.abs(num(record['benefit_deduction_pre_tax'])),
+  const totals = { gross: num(record['gross_pay']), net: num(record['net_pay']) };
+  const lines = [
+    { id: 'base', type: 'base', amount: num(record['base_salary']) },
+    {
+      id: 'leave',
+      type: 'unpaid_leave',
+      name: 'Unpaid leave',
+      amount: num(record['unpaid_leave_deduction']),
+    },
+    { id: 'pre', type: 'benefit_pre_tax', amount: num(record['benefit_deduction_pre_tax']) },
+    { id: 'post', type: 'benefit_post_tax', amount: num(record['benefit_deduction_post_tax']) },
+    { id: 'tax', type: 'tax', amount: num(record['tax_amount']) },
+    {
+      id: 'employer',
+      type: 'employer_contribution',
+      name: 'Employer contributions',
+      amount: num(record['employer_contributions']),
+    },
+    {
+      id: 'employer-benefit',
+      type: 'employer_benefit',
+      amount: num(record['employer_benefit_contribution']),
+    },
+  ];
+  return buildPayslipStatement(
+    totals,
+    lines.filter((line) => line.amount !== 0),
   );
-  add('post', 'deductions', 'Benefits', -Math.abs(num(record['benefit_deduction_post_tax'])));
-  add('tax', 'deductions', 'Income tax', -Math.abs(num(record['tax_amount'])));
-  rows.push({
-    key: 'net',
-    section: 'deductions',
-    label: 'Net pay',
-    amount: num(record['net_pay']),
-    total: true,
-  });
-  add('employer', 'employer', 'Employer contributions', num(record['employer_contributions']));
-  add(
-    'employer-benefit',
-    'employer',
-    'Employer benefit contribution',
-    num(record['employer_benefit_contribution']),
-  );
-  return rows;
 }
 
 interface PayDetail {

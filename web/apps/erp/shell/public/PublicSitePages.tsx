@@ -73,7 +73,7 @@ export function PublicHomePage({ embedded = false }: { readonly embedded?: boole
         }
         title={
           <>
-            Manage sales, inventory, and <span className="lbx-accent">finance.</span>
+            Keep orders, stock, and payments <span className="lbx-accent">in sync.</span>
           </>
         }
         lede="Follow an order from quote to payment, check stock across locations, and manage purchasing, HR, and payroll in one workspace."
@@ -89,7 +89,7 @@ export function PublicHomePage({ embedded = false }: { readonly embedded?: boole
                 onClick={() => openAuthDialog({ tab: 'login', source: 'erp-home-hero' })}
                 className="lbx-btn lbx-btn--primary"
               >
-                Sign in to your workspace <ArrowRight aria-hidden="true" className="rtl:-scale-x-100" />
+                Sign in to Linear ERP <ArrowRight aria-hidden="true" className="rtl:-scale-x-100" />
               </button>
             )}
             {action && (
@@ -449,7 +449,9 @@ export function PublicFeatureDetailPage() {
             <span className="grid size-10 place-items-center rounded-[var(--radius)] bg-panel2 text-accent">
               <Icon className="size-5" />
             </span>
-            <Chip tone={feat.stage === 'ga' ? 'good' : 'warn'}>{featureStageLabels[feat.stage]}</Chip>
+            <Chip tone={feat.stage === 'ga' ? 'good' : 'warn'}>
+              {featureStageLabels[feat.stage]}
+            </Chip>
             <Chip>{getCategoryLabel(feat.category)}</Chip>
           </div>
           <h1 className="mt-3 text-3xl font-bold text-ink">{feat.title}</h1>
@@ -539,9 +541,7 @@ export function PublicPricingPage() {
     <PublicSiteFrame>
       <div className="mx-auto max-w-6xl space-y-12 px-4 py-12 sm:px-6">
         <div className="text-center">
-          <h1 className="text-3xl font-bold text-ink sm:text-4xl">
-            Linear ERP plans and pricing
-          </h1>
+          <h1 className="text-3xl font-bold text-ink sm:text-4xl">Linear ERP plans and pricing</h1>
           <p className="mx-auto mt-2 max-w-2xl text-ink2">
             Compare plans by number of users, locations, and support needs.
           </p>
@@ -647,7 +647,7 @@ export function PublicPricingPage() {
           </dl>
         </section>
 
-        <DemoRequestPanel heading="Request a quote" />
+        <DemoRequestPanel heading="Discuss pricing and request a demo" />
       </div>
     </PublicSiteFrame>
   );

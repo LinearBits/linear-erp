@@ -164,7 +164,7 @@ func TestOriginalPaymentRefundCombinesAccountAliases(t *testing.T) {
 		})
 	}
 	var svc DefaultService
-	refunds, err := svc.allocateReturnRefund(ctx, crud.NewCRUDPort(repo), "t1", "c1",
+	_, refunds, err := svc.allocateReturnRefund(ctx, crud.NewCRUDPort(repo), "t1", "c1",
 		map[string]any{"id": "sale-1", "customer_id": "customer-1", "currency": "USD"}, ProcessReturnRequest{RefundMethod: refundOriginalPayment}, 10)
 	if err != nil {
 		t.Fatal(err)
@@ -185,7 +185,7 @@ func TestRefundTenderCannotExceedCapturedCardByRoundingSlack(t *testing.T) {
 	var svc DefaultService
 	sale := map[string]any{"id": "sale-1", "currency": "USD"}
 	for _, method := range []string{"card", refundOriginalPayment} {
-		if tenders, err := svc.allocateReturnRefund(ctx, crud.NewCRUDPort(repo), "t1", "c1", sale, ProcessReturnRequest{RefundMethod: method}, 10.01); !apperr.IsClientStatus(err) {
+		if _, tenders, err := svc.allocateReturnRefund(ctx, crud.NewCRUDPort(repo), "t1", "c1", sale, ProcessReturnRequest{RefundMethod: method}, 10.01); !apperr.IsClientStatus(err) {
 			t.Fatalf("%s refund exceeded captured card: tenders=%+v, err=%v", method, tenders, err)
 		}
 	}

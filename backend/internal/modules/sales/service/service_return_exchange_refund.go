@@ -166,11 +166,11 @@ func (s *DefaultService) RefundExchangeCredit(ctx context.Context, req RefundExc
 		if err := checkRefundMethod(method, strings.TrimSpace(crud.Stringify(saleRow["customer_id"])) != ""); err != nil {
 			return err
 		}
-		remaining, err := s.saleRefundableTenders(txCtx, repo, tenantID, companyID, saleRow)
+		history, err := s.loadSaleRefundHistory(txCtx, repo, tenantID, companyID, saleRow)
 		if err != nil {
 			return err
 		}
-		tenders, err := allocateRefundTenders(saleRow, remaining, method, left)
+		tenders, err := allocateRefundTenders(saleRow, history.remaining, method, left)
 		if err != nil {
 			return err
 		}
@@ -179,7 +179,7 @@ func (s *DefaultService) RefundExchangeCredit(ctx context.Context, req RefundExc
 				return apperr.Validation("a cash refund needs the open register session paying it out (register_id and session_id)")
 			}
 		}
-		if err := s.checkCashRefundOfNonCash(txCtx, repo, authority, tenantID, companyID, saleRow, tenders); err != nil {
+		if err := s.checkCashRefundOfNonCash(txCtx, history, authority, tenantID, companyID, saleRow, tenders); err != nil {
 			return err
 		}
 
@@ -188,6 +188,7 @@ func (s *DefaultService) RefundExchangeCredit(ctx context.Context, req RefundExc
 		earlier := len(conv.ExtractItems(raw["exchange_refunds"]))
 		now := time.Now().UTC()
 		refunds, err := s.payReturnRefund(txCtx, repo, returnPayout{
+			history:  history,
 			tenantID: tenantID, companyID: companyID, returnID: returnID, returnNumber: number,
 			sale: saleRow, registerID: registerID, sessionID: sessionID, now: now,
 			payoutKey: fmt.Sprintf("%s:exchange-refund:%d", returnID, earlier),

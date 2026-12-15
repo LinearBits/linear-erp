@@ -2,12 +2,10 @@ package service
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"math"
 	"strings"
-	"time"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/possettings"
 	"github.com/LinearBits/linear-erp/internal/platform/approval"
@@ -173,33 +171,26 @@ func (s *DefaultService) consumeDiscountApproval(ctx context.Context, p salePara
 		return "", refuse("approval_required", fmt.Sprintf(
 			"a %.2f%% discount is over your %.0f%% limit; it needs approval", pct, cap))
 	}
-	claims, err := approval.Consume(ctx, p.DiscountApprovalToken, p.TenantID, p.CompanyID, approval.Binding{
+	denied := fmt.Sprintf("the approver's discount limit does not cover %.2f%%", pct)
+	claims, err := s.approveTillAction(ctx, p.DiscountApprovalToken, p.TenantID, p.CompanyID, approval.Binding{
 		Action:          approval.ActionApplyDiscount,
 		ResourceID:      p.SessionID,
 		Amount:          &amount,
 		AmountRequired:  true,
 		AmountTolerance: saleFromMinor(p, 1),
-	}, time.Now())
-	if errors.Is(err, approval.ErrNonceClaim) {
-		return "", err
-	}
-	if err != nil {
-		return "", refuse("approval_refused", approval.RefusalMessage(err))
-	}
-	if claims.ApproverUserID == tenant.FromContext(ctx).UserID {
-		return "", refuse("approval_refused", "you cannot approve your own discount")
-	}
-	approver, err := plugincaps.RoleLimitsForUser(ctx, s.auth, plugincaps.AuthorizeRequest{
-		UserID: claims.ApproverUserID, TenantID: p.TenantID, CompanyID: p.CompanyID,
-		Action: plugincaps.ActionCreate, Resource: "sale",
+	}, tillApprovalPolicy{
+		resource: "sale", action: plugincaps.ActionCreate, reference: fmt.Sprintf("Discount of %.2f%% over the limit", pct),
+		selfMessage: "you cannot approve your own discount", deniedMessage: denied,
+		refuse: func(msg string) error { return refuse("approval_refused", msg) },
+		check: func(limits plugincaps.RoleLimits) error {
+			maximum := posRules.DiscountCap(limits.DiscountTier, limits.MaxDiscountPercent)
+			if !withinDiscountCap(p, subtotal, amount, maximum) || pct > maximum+discountPctEpsilon {
+				return refuse("approval_refused", denied)
+			}
+			return nil
+		},
 	})
-	if err == nil {
-		approver.MaxDiscountPercent = posRules.DiscountCap(approver.DiscountTier, approver.MaxDiscountPercent)
-	}
-	if err != nil || !withinDiscountCap(p, subtotal, amount, approver.MaxDiscountPercent) || pct > approver.MaxDiscountPercent+discountPctEpsilon {
-		return "", refuse("approval_refused", fmt.Sprintf("the approver's discount limit does not cover %.2f%%", pct))
-	}
-	if err := s.recordTillApproval(ctx, claims, fmt.Sprintf("Discount of %.2f%% over the limit", pct)); err != nil {
+	if err != nil {
 		return "", err
 	}
 	logging.LogAuditTrail(ctx, "sales.discount.over_limit_approved", "Sale", p.SaleID, "approve_discount",

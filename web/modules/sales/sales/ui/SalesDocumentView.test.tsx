@@ -1,5 +1,5 @@
 /** @vitest-environment happy-dom */
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -37,8 +37,32 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
       ? { items: [{ id: 'west', name: 'West warehouse' }], total: 1 }
       : key === 'entity:Warehouse:label:west'
         ? 'West warehouse'
-        : key?.startsWith('sales:credit-notes-of:')
-          ? []
+        : key?.startsWith('sales:credit-')
+          ? {
+              lines: [
+                {
+                  index: 0,
+                  name: 'Desk',
+                  detail: '',
+                  isProduct: true,
+                  quantity: 2,
+                  unitPrice: 50,
+                  net: 10000,
+                  creditedNet: 0,
+                  creditedQty: 0,
+                  restockedQty: 0,
+                  creditableQty: 2,
+                  defaultAmount: key.startsWith('sales:credit-preview:') ? 5000 : 10000,
+                },
+              ],
+              estimate: {
+                lines: 10000,
+                discount: 0,
+                total: 11400,
+                creditedBefore: 0,
+                leftToCredit: 11400,
+              },
+            }
           : undefined;
     return { data, error: null, loading: false, reload: vi.fn() };
   },
@@ -137,7 +161,12 @@ describe('SalesDocumentView', () => {
       status: 'sent',
       total: 135,
       items: [
-        { product_name: 'Desk', quantity: 2, unit_price: 60, discount_amount: 5 },
+        {
+          product_name: 'Desk',
+          quantity: 2,
+          unit_price: 60,
+          discount_amount: 5,
+        },
         { product_name: 'Lamp', quantity: 1, unit_price: 20 },
       ],
     };
@@ -185,10 +214,14 @@ describe('SalesDocumentView', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Create invoice' }));
     const sheet = screen.getByRole('dialog', { name: 'Create invoice' });
-    const create = within(sheet).getByRole('button', { name: 'Create invoice' });
+    const create = within(sheet).getByRole('button', {
+      name: 'Create invoice',
+    });
     fireEvent.click(create);
     expect((await within(sheet).findByRole('alert')).textContent).toContain('Choose the warehouse');
-    expect(invoke).toHaveBeenNthCalledWith(1, 'invoiceSalesOrder', { sales_order_id: 'order-1' });
+    expect(invoke).toHaveBeenNthCalledWith(1, 'invoiceSalesOrder', {
+      sales_order_id: 'order-1',
+    });
     fireEvent.focus(within(sheet).getByRole('combobox', { name: 'Ship-from warehouse' }));
     fireEvent.click(await within(sheet).findByRole('option', { name: 'West warehouse' }));
     fireEvent.click(create);
@@ -207,8 +240,18 @@ describe('SalesDocumentView', () => {
       order_number: 'SO-1',
       status: 'processing',
       items: [
-        { product_name: 'Bolt', quantity: 4, unit_price: 10, invoiced_quantity: 1 },
-        { description: 'Setup', quantity: 1, unit_price: 20, invoiced_quantity: 1 },
+        {
+          product_name: 'Bolt',
+          quantity: 4,
+          unit_price: 10,
+          invoiced_quantity: 1,
+        },
+        {
+          description: 'Setup',
+          quantity: 1,
+          unit_price: 20,
+          invoiced_quantity: 1,
+        },
       ],
     };
     invoke.mockResolvedValueOnce({ invoice_id: 'inv-2' });
@@ -218,9 +261,13 @@ describe('SalesDocumentView', () => {
       </MemoryRouter>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Invoice part' }));
-    const sheet = screen.getByRole('dialog', { name: 'Invoice part of the order' });
+    const sheet = screen.getByRole('dialog', {
+      name: 'Invoice part of the order',
+    });
     expect(within(sheet).getByText('Fully invoiced')).toBeTruthy();
-    const quantity = within(sheet).getByRole('textbox', { name: 'Quantity to invoice, Bolt' });
+    const quantity = within(sheet).getByRole('textbox', {
+      name: 'Quantity to invoice, Bolt',
+    });
     expect((quantity as HTMLInputElement).value).toBe('3');
     fireEvent.change(quantity, { target: { value: '5' } });
     fireEvent.click(within(sheet).getByRole('button', { name: 'Create invoice' }));
@@ -332,9 +379,19 @@ describe('SalesDocumentView', () => {
       currency: 'USD',
       total: 114,
       balance_due: 0,
-      items: [{ product_id: 'desk', product_name: 'Desk', quantity: 2, unit_price: 50 }],
+      items: [
+        {
+          product_id: 'desk',
+          product_name: 'Desk',
+          quantity: 2,
+          unit_price: 50,
+        },
+      ],
     };
-    invoke.mockResolvedValueOnce({ credit_note_id: 'cn-9', credit_note_number: 'CN-0009' });
+    invoke.mockResolvedValueOnce({
+      credit_note_id: 'cn-9',
+      credit_note_number: 'CN-0009',
+    });
     render(
       <MemoryRouter initialEntries={['/erp/sales/invoice?id=inv-5']}>
         <SalesDocumentView kind="invoice" />
@@ -351,10 +408,12 @@ describe('SalesDocumentView', () => {
     });
     expect([quantity.value, amount.value]).toEqual(['2', '100.00']);
     fireEvent.change(quantity, { target: { value: '1' } });
-    expect(amount.value).toBe('50.00');
+    await waitFor(() => expect(amount.value).toBe('50.00'));
     fireEvent.click(within(sheet).getByRole('checkbox', { name: /^Put back in stock, / }));
-    expect(within(sheet).getByText(/INV-0050 is paid, so the credit goes/)).toBeTruthy();
-    const issue = within(sheet).getByRole('button', { name: 'Issue credit note' });
+    expect(await within(sheet).findByText(/INV-0050 is paid, so the credit goes/)).toBeTruthy();
+    const issue = within(sheet).getByRole('button', {
+      name: 'Issue credit note',
+    });
     fireEvent.click(issue);
     expect(await within(sheet).findByText('Say why you are crediting this invoice.')).toBeTruthy();
     expect(invoke).not.toHaveBeenCalled();
@@ -433,7 +492,9 @@ describe('SalesDocumentView', () => {
       </MemoryRouter>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    let ask = screen.getByRole('alertdialog', { name: 'Cancel this quotation?' });
+    let ask = screen.getByRole('alertdialog', {
+      name: 'Cancel this quotation?',
+    });
     expect(within(ask).getByRole('button', { name: 'Cancel' }).className).toContain(
       'shared-btn--danger',
     );
@@ -465,10 +526,14 @@ describe('SalesDocumentView', () => {
       </MemoryRouter>
     );
     const { rerender } = render(view());
-    const send = screen.getByRole<HTMLButtonElement>('button', { name: 'Mark sent' });
+    const send = screen.getByRole<HTMLButtonElement>('button', {
+      name: 'Mark sent',
+    });
     send.focus();
     fireEvent.click(send);
-    expect(updateEntity).toHaveBeenCalledWith('Quotation', 'q-2', { status: 'sent' });
+    expect(updateEntity).toHaveBeenCalledWith('Quotation', 'q-2', {
+      status: 'sent',
+    });
     expect(send.disabled).toBe(false);
     expect(send.getAttribute('aria-busy')).toBe('true');
     expect(send.getAttribute('aria-disabled')).toBe('true');

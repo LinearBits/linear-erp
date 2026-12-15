@@ -90,8 +90,7 @@ export const PUBLIC_MODULES: PublicModuleDefinition[] = [
     sections: [
       {
         title: 'Quotes and orders',
-        description:
-          'Convert an approved quote into an order and track its invoice.',
+        description: 'Convert an approved quote into an order and track its invoice.',
         bullets: ['Quotation drafting', 'One-click order conversion', 'Order-to-invoice tracking'],
       },
       {
@@ -281,11 +280,7 @@ export const PUBLIC_MODULES: PublicModuleDefinition[] = [
       {
         title: 'Tax reporting',
         description: 'Review period totals and export tax records for filing.',
-        bullets: [
-          'Tax collected and tax payable',
-          'Period tax summaries',
-          'Tax data exports',
-        ],
+        bullets: ['Tax collected and tax payable', 'Period tax summaries', 'Tax data exports'],
       },
     ],
   },
@@ -314,8 +309,7 @@ export const PUBLIC_MODULES: PublicModuleDefinition[] = [
       },
       {
         title: 'Asset disposal',
-        description:
-          'Record a disposal and post the resulting gain or loss.',
+        description: 'Record a disposal and post the resulting gain or loss.',
         bullets: ['Asset acquisition', 'Asset categories', 'Disposal with gain/loss posting'],
       },
     ],
@@ -337,18 +331,12 @@ export const PUBLIC_MODULES: PublicModuleDefinition[] = [
     sections: [
       {
         title: 'Employee directory',
-        description:
-          'Keep reporting lines and access permissions up to date as teams change.',
-        bullets: [
-          'Employee and department records',
-          'Organization chart',
-          'Roles and permissions',
-        ],
+        description: 'Keep reporting lines and access permissions up to date as teams change.',
+        bullets: ['Employee and department records', 'Organization chart', 'Roles and permissions'],
       },
       {
         title: 'Reviews, training, and benefits',
-        description:
-          'Set review goals, check training progress, and manage benefits enrollment.',
+        description: 'Set review goals, check training progress, and manage benefits enrollment.',
         bullets: [
           'Performance goals & reviews',
           'Training courses & compliance',
@@ -373,8 +361,7 @@ export const PUBLIC_MODULES: PublicModuleDefinition[] = [
     sections: [
       {
         title: 'Payroll runs',
-        description:
-          'Review pay for each employee before issuing payslips.',
+        description: 'Review pay for each employee before issuing payslips.',
         bullets: [
           'Configurable salary components',
           'Scheduled payroll runs',
@@ -383,8 +370,7 @@ export const PUBLIC_MODULES: PublicModuleDefinition[] = [
       },
       {
         title: 'Earnings and deductions',
-        description:
-          'Include commissions and benefit deductions when calculating take-home pay.',
+        description: 'Include commissions and benefit deductions when calculating take-home pay.',
         bullets: ['Commission payouts', 'Benefit-plan deductions', 'Attendance-linked adjustments'],
       },
     ],
@@ -405,8 +391,7 @@ export const PUBLIC_MODULES: PublicModuleDefinition[] = [
     sections: [
       {
         title: 'Job postings and applications',
-        description:
-          'Collect applications and track their status for each open role.',
+        description: 'Collect applications and track their status for each open role.',
         bullets: [
           'Job posting management',
           'Application intake & status',
@@ -473,8 +458,7 @@ export const PUBLIC_MODULES: PublicModuleDefinition[] = [
       },
       {
         title: 'Order history',
-        description:
-          'Review orders, returns, and available stock while helping a customer.',
+        description: 'Review orders, returns, and available stock while helping a customer.',
         bullets: [
           'Link cases to orders and returns',
           'Read purchase history on the ticket',
@@ -499,8 +483,7 @@ export const PUBLIC_MODULES: PublicModuleDefinition[] = [
     sections: [
       {
         title: 'Article library',
-        description:
-          'Write, categorize, and publish answers to common questions.',
+        description: 'Write, categorize, and publish answers to common questions.',
         bullets: [
           'Write help articles',
           'Organize by topic and category',
@@ -509,8 +492,7 @@ export const PUBLIC_MODULES: PublicModuleDefinition[] = [
       },
       {
         title: 'Developer documentation',
-        description:
-          'Publish API references and integration guides alongside help articles.',
+        description: 'Publish API references and integration guides alongside help articles.',
         bullets: [
           'Publish structured API docs',
           'Link articles to support tickets',
@@ -570,8 +552,7 @@ export const PUBLIC_MODULES: PublicModuleDefinition[] = [
     sections: [
       {
         title: 'Dashboards and key metrics',
-        description:
-          'Choose the metrics each team needs and save views by role or location.',
+        description: 'Choose the metrics each team needs and save views by role or location.',
         bullets: [
           'Drag-and-drop widget library',
           'Live KPI tiles with drill-down',

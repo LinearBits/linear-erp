@@ -2,11 +2,9 @@ package service
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"math"
 	"strings"
-	"time"
 
 	"github.com/LinearBits/linear-erp/internal/modules/sales/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
@@ -15,7 +13,6 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
-	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 // checkReturnRefundAuthority lets the return through when the caller's role
@@ -56,7 +53,13 @@ func (s *DefaultService) checkReturnRefundAuthority(
 		})
 	}
 	amount := netRefund
-	claims, err := approval.Consume(ctx, token, tenantID, companyID, approval.Binding{
+	refuse := func(msg string) error {
+		return apperr.Forbidden(msg).WithDetails(map[string]any{
+			"reason": "approval_refused", "approval_action": approval.ActionProcessReturn, "net_refund": netRefund,
+		})
+	}
+	const denied = "the approving user's role does not allow processing refunds"
+	claims, err := s.approveTillAction(ctx, token, tenantID, companyID, approval.Binding{
 		Action:          approval.ActionProcessReturn,
 		ResourceID:      req.SaleID,
 		Amount:          &amount,
@@ -64,52 +67,22 @@ func (s *DefaultService) checkReturnRefundAuthority(
 		// An approval names the refund it approves: one given without an
 		// amount would cover any refund on the sale.
 		AmountRequired: true,
-	}, time.Now())
-	if errors.Is(err, approval.ErrNonceClaim) {
-		return "", err
-	}
-	if err != nil {
-		return "", apperr.Forbidden(approval.RefusalMessage(err)).WithDetails(map[string]any{
-			"reason":          "approval_refused",
-			"approval_action": approval.ActionProcessReturn,
-			"net_refund":      netRefund,
-		})
-	}
-	if claims.ApproverUserID == tenant.FromContext(ctx).UserID {
-		return "", apperr.Forbidden("you cannot approve your own refund").WithDetails(map[string]any{
-			"reason":          "approval_refused",
-			"approval_action": approval.ActionProcessReturn,
-			"net_refund":      netRefund,
-		})
-	}
-	// The approver needs refund authority of their own, up to their own role
-	// limit (a supervisor approves up to 500; a manager without limit).
-	approverLimits, err := plugincaps.RoleLimitsForUser(ctx, s.auth, plugincaps.AuthorizeRequest{
-		UserID:    claims.ApproverUserID,
-		TenantID:  tenantID,
-		CompanyID: companyID,
-		Action:    plugincaps.ActionCreate,
-		Resource:  "return",
+	}, tillApprovalPolicy{
+		resource: "return", action: plugincaps.ActionCreate, reference: "Refund",
+		selfMessage: "you cannot approve your own refund", deniedMessage: denied, refuse: refuse,
+		check: func(limits plugincaps.RoleLimits) error {
+			if !limits.CanRefund {
+				return refuse(denied)
+			}
+			if limits.MaxRefundAmount > 0 && exceedsLimit(netRefund, limits.MaxRefundAmount, decimals) {
+				return apperr.Forbidden(fmt.Sprintf("refund of %.2f exceeds the approving user's refund limit of %.2f; a manager must approve it", netRefund, limits.MaxRefundAmount)).WithDetails(map[string]any{
+					"reason": "approver_limit_exceeded", "approval_action": approval.ActionProcessReturn, "net_refund": netRefund, "approver_max_refund": limits.MaxRefundAmount,
+				})
+			}
+			return nil
+		},
 	})
-	if err != nil || !approverLimits.CanRefund {
-		return "", apperr.Forbidden("the approving user's role does not allow processing refunds").WithDetails(map[string]any{
-			"reason":          "approval_refused",
-			"approval_action": approval.ActionProcessReturn,
-			"net_refund":      netRefund,
-		})
-	}
-	if approverLimits.MaxRefundAmount > 0 && exceedsLimit(netRefund, approverLimits.MaxRefundAmount, decimals) {
-		return "", apperr.Forbidden(fmt.Sprintf(
-			"refund of %.2f exceeds the approving user's refund limit of %.2f; a manager must approve it",
-			netRefund, approverLimits.MaxRefundAmount,
-		)).WithDetails(map[string]any{
-			"reason":              "approver_limit_exceeded",
-			"approval_action":     approval.ActionProcessReturn,
-			"net_refund":          netRefund,
-			"approver_max_refund": approverLimits.MaxRefundAmount,
-		})
-	}
-	if err := s.recordTillApproval(ctx, claims, "Refund"); err != nil {
+	if err != nil {
 		return "", err
 	}
 	return claims.ApproverUserID, nil
@@ -121,7 +94,7 @@ func (s *DefaultService) checkReturnRefundAuthority(
 // to the sale), from someone else with refund authority.
 func (s *DefaultService) checkCashRefundOfNonCash(
 	ctx context.Context,
-	repo plugincaps.CRUDPort,
+	history *saleRefundHistory,
 	req ProcessReturnRequest,
 	tenantID, companyID string,
 	saleRow map[string]any,
@@ -137,10 +110,7 @@ func (s *DefaultService) checkCashRefundOfNonCash(
 	if cashOut = money.Round(cashOut, d); cashOut <= 0 {
 		return nil
 	}
-	refundable, err := s.saleRefundableTenders(ctx, repo, tenantID, companyID, saleRow)
-	if err != nil {
-		return err
-	}
+	refundable := history.remaining
 	var cashBack float64
 	for _, t := range refundable {
 		if tender.Classify(t.Method) == tender.Cash {
@@ -168,30 +138,25 @@ func (s *DefaultService) checkCashRefundOfNonCash(
 		return refuse("approval_required", fmt.Sprintf(
 			"%.2f of this refund was paid by card or another non-cash method; a manager must approve refunding it in cash", excess))
 	}
-	claims, err := approval.Consume(ctx, token, tenantID, companyID, approval.Binding{
+	const denied = "the approving user's role does not allow refunds"
+	_, err := s.approveTillAction(ctx, token, tenantID, companyID, approval.Binding{
 		Action:          approval.ActionCashRefund,
 		ResourceID:      req.SaleID,
 		Amount:          &excess,
 		AmountRequired:  true,
 		AmountTolerance: money.FromMinor(1, d),
-	}, time.Now())
-	if errors.Is(err, approval.ErrNonceClaim) {
-		return err
-	}
-	if err != nil {
-		return refuse("approval_refused", approval.RefusalMessage(err))
-	}
-	if claims.ApproverUserID == tenant.FromContext(ctx).UserID {
-		return refuse("approval_refused", "you cannot approve your own cash refund")
-	}
-	approver, err := plugincaps.RoleLimitsForUser(ctx, s.auth, plugincaps.AuthorizeRequest{
-		UserID: claims.ApproverUserID, TenantID: tenantID, CompanyID: companyID,
-		Action: plugincaps.ActionCreate, Resource: "return",
+	}, tillApprovalPolicy{
+		resource: "return", action: plugincaps.ActionCreate, reference: "Cash refund of a non-cash sale",
+		selfMessage: "you cannot approve your own cash refund", deniedMessage: denied,
+		refuse: func(msg string) error { return refuse("approval_refused", msg) },
+		check: func(limits plugincaps.RoleLimits) error {
+			if !limits.CanRefund {
+				return refuse("approval_refused", denied)
+			}
+			return nil
+		},
 	})
-	if err != nil || !approver.CanRefund {
-		return refuse("approval_refused", "the approving user's role does not allow refunds")
-	}
-	return s.recordTillApproval(ctx, claims, "Cash refund of a non-cash sale")
+	return err
 }
 
 // refuseGiftCardReturnLines refuses returning a gift card sold on the sale: its

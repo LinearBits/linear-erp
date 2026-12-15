@@ -4,6 +4,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PRODUCT_APPS } from '@/lib/products/productCatalog';
 
 const state = vi.hoisted(() => ({
   jobsFlag: true,
@@ -128,6 +129,16 @@ describe('Public home calls to action', () => {
     );
   });
 
+  it('uses the same module names and links as the shared ERP tiles', () => {
+    renderHome();
+    const directory = within(screen.getByRole('region', { name: 'All modules' }));
+    for (const app of PRODUCT_APPS.filter((app) => app.layer === 'erp')) {
+      expect(directory.getByRole('link', { name: app.name }).getAttribute('href')).toBe(
+        `/erp${app.appPath}`,
+      );
+    }
+  });
+
   it('explains a blank demo name and clears the error after correction', () => {
     renderHome();
     const name = screen.getByLabelText('Full name');
@@ -146,7 +157,7 @@ describe('Public home calls to action', () => {
 
   it('links to a real demo section when workspace creation is closed', () => {
     renderHome();
-    expect(screen.getByRole('button', { name: 'Sign in to your workspace' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Sign in to Linear ERP' })).toBeTruthy();
     const demo = screen.getByRole('link', { name: 'Request a demo' });
     expect(demo.getAttribute('href')).toBe('/erp#demo');
     expect(document.querySelector('#demo form')).toBeTruthy();
@@ -158,7 +169,7 @@ describe('Public home calls to action', () => {
     state.selfServe = true;
     renderHome();
     expect(screen.queryByText('Create a LinearBits account')).toBeNull();
-    expect(screen.queryByText('Sign in to your workspace')).toBeNull();
+    expect(screen.queryByText('Sign in to Linear ERP')).toBeNull();
     expect(screen.getByRole('link', { name: 'Create workspace' }).getAttribute('href')).toBe(
       '/erp/onboarding',
     );
@@ -217,12 +228,14 @@ describe('Public home calls to action', () => {
     expect(screen.queryByRole('link', { name: 'Linear Jobs' })).toBeNull();
   });
 
-  it('holds the demo request form until company workspaces launch', () => {
+  it('only offers a demo request when ERP is available', () => {
     state.erp = false;
     renderHome();
     expect(screen.queryByRole('button', { name: 'Request a demo' })).toBeNull();
     expect(
-      screen.getByText('Demos are currently unavailable. You can still explore the modules and features.'),
+      screen.getByText(
+        'Demos are currently unavailable. You can still explore the modules and features.',
+      ),
     ).toBeTruthy();
     cleanup();
 

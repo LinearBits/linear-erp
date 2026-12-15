@@ -127,7 +127,11 @@ export default function StockMatrixPage() {
   );
 
   const allRows = useMemo(() => {
-    const rows = buildMatrixRows(products.data?.items ?? [], levels.data?.items ?? []);
+    const rows = buildMatrixRows(
+      products.data?.items ?? [],
+      levels.data?.items ?? [],
+      levels.data?.covered,
+    );
     return mode === 'low' ? markLow(rows) : rows;
   }, [products.data, levels.data, mode]);
   const matched = useMemo(
@@ -214,21 +218,22 @@ export default function StockMatrixPage() {
       header: str(w['code']) || str(w['name']) || 'Warehouse',
       align: 'right',
       render: (row) => {
+        if (!row.complete) return <span className="text-ink3">Unknown</span>;
         const quantity = row.cells.get(String(w.id));
         return (
           <span className={cn('erp-num', cellClass(quantity))}>
-            {quantity === undefined ? (partial ? 'Unknown' : '—') : formatQuantity(quantity)}
+            {quantity === undefined ? '—' : formatQuantity(quantity)}
           </span>
         );
       },
     })),
     {
       key: 'total',
-      header: partial ? 'Recorded' : 'Total',
+      header: 'Total',
       align: 'right',
       render: (row) => (
         <span className="erp-num font-semibold text-ink">
-          {partial && !row.cells.size ? 'Unknown' : formatQuantity(row.total)}
+          {row.complete ? formatQuantity(row.total) : 'Unknown'}
         </span>
       ),
     },
@@ -247,8 +252,8 @@ export default function StockMatrixPage() {
       key: 'health',
       header: 'Status',
       render: (row) => (
-        <Chip tone={CHIP_TONE[partial ? 'warn' : HEALTH_TONE[row.health]]} icon={null}>
-          {partial ? 'Partial stock' : HEALTH_LABEL[row.health]}
+        <Chip tone={CHIP_TONE[row.complete ? HEALTH_TONE[row.health] : 'warn']} icon={null}>
+          {row.complete ? HEALTH_LABEL[row.health] : 'Partial stock'}
         </Chip>
       ),
     },
@@ -369,8 +374,8 @@ export default function StockMatrixPage() {
               'rounded-[var(--radius)] border border-edge bg-panel2 p-3 text-warn',
             )}
           >
-            Only part of the stock data loaded. Quantities reflect the records received. All
-            available locations are shown because missing quantities may still have stock.
+            Only part of the stock data loaded. Quantities for items with incomplete records are
+            unknown. All available locations are shown.
           </p>
         )}
 
@@ -408,7 +413,6 @@ export default function StockMatrixPage() {
             productPath={canOpenProduct ? productPath : undefined}
             canSeeMovements={can('stockmovement:view')}
             hiddenEmpty={!partial && hideEmpty && warehouseRows.length > 0}
-            complete={levels.data?.complete === true}
           />
         ) : (
           <DataTable

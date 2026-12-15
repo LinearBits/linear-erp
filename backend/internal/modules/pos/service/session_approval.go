@@ -79,7 +79,10 @@ func (s *DefaultService) verifySessionApproval(ctx context.Context, token, cashi
 	if err != nil {
 		return "", err
 	}
-	claims, err := approval.Consume(ctx, token, scope.TenantID, scope.CompanyID, want, time.Now())
+	claims, err := approval.ConsumeSecondPerson(ctx, token, scope.TenantID, scope.CompanyID, want, time.Now())
+	if errors.Is(err, approval.ErrSelfApproval) {
+		return "", apperr.Forbidden(approvalMustBeFromSomeoneElse)
+	}
 	if errors.Is(err, approval.ErrNonceClaim) {
 		return "", err
 	}
@@ -92,9 +95,6 @@ func (s *DefaultService) verifySessionApproval(ctx context.Context, token, cashi
 		return "", apperr.Forbidden(approval.RefusalMessage(err))
 	}
 	approver := strings.TrimSpace(claims.ApproverUserID)
-	if approver == "" || approver == strings.TrimSpace(scope.UserID) {
-		return "", apperr.Forbidden(approvalMustBeFromSomeoneElse)
-	}
 	cashierUser, err := s.employeeUserID(ctx, cashierID)
 	if err != nil {
 		return "", err

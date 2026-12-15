@@ -48,23 +48,24 @@ func (s *DefaultService) allocateReturnRefund(
 	saleRow map[string]any,
 	req ProcessReturnRequest,
 	net float64,
-) ([]returnRefundTender, error) {
+) (*saleRefundHistory, []returnRefundTender, error) {
 	d := saleRowDecimals(saleRow)
 	net = money.Round(net, d)
 	if net <= 0 {
-		return nil, nil
+		return &saleRefundHistory{}, nil, nil
 	}
 	if req.ExchangeCredit < 0 || math.IsNaN(req.ExchangeCredit) || math.IsInf(req.ExchangeCredit, 0) {
-		return nil, apperr.Validation("exchange_credit cannot be negative")
+		return nil, nil, apperr.Validation("exchange_credit cannot be negative")
 	}
 	hasCustomer := strings.TrimSpace(crud.Stringify(saleRow["customer_id"])) != ""
 	if err := checkRefundMethod(req.RefundMethod, hasCustomer); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	remaining, err := s.saleRefundableTenders(ctx, repo, tenantID, companyID, saleRow)
+	history, err := s.loadSaleRefundHistory(ctx, repo, tenantID, companyID, saleRow)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
+	remaining := history.remaining
 	var out []returnRefundTender
 	for _, t := range remaining {
 		if tender.Classify(t.Method) != tender.Loyalty || t.Amount <= 0 || money.ToMinor(net, d) <= 0 {
@@ -75,20 +76,20 @@ func (s *DefaultService) allocateReturnRefund(
 		net = money.Round(net-take, d)
 	}
 	if money.ToMinor(net, d) <= 0 {
-		return out, nil
+		return history, out, nil
 	}
 	if exchange := money.Round(math.Min(req.ExchangeCredit, net), d); exchange > 0 {
 		out = append(out, returnRefundTender{Method: exchangeCreditTender, Amount: exchange})
 		net = money.Round(net-exchange, d)
 		if net <= 0 {
-			return out, nil
+			return history, out, nil
 		}
 	}
 	rest, err := allocateRefundTenders(saleRow, remaining, req.RefundMethod, net)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return append(out, rest...), nil
+	return history, append(out, rest...), nil
 }
 
 func checkRefundMethod(method string, hasCustomer bool) error {
@@ -160,20 +161,25 @@ func allocateRefundTenders(saleRow map[string]any, remaining []voidTender, metho
 	return out, nil
 }
 
-// saleRefundableTenders is what each of the sale's tenders took, less what
-// earlier returns refunded through the same kind of tender.
-func (s *DefaultService) saleRefundableTenders(
+type saleRefundHistory struct {
+	remaining       []voidTender
+	reloaded        map[string]float64
+	loyaltyTendered float64
+}
+
+func (s *DefaultService) loadSaleRefundHistory(
 	ctx context.Context,
 	repo plugincaps.CRUDPort,
 	tenantID, companyID string,
 	saleRow map[string]any,
-) ([]voidTender, error) {
+) (*saleRefundHistory, error) {
 	saleID := crud.Stringify(saleRow["id"])
 	tenders, err := loadSalePaymentTenders(ctx, repo, tenantID, companyID, saleID)
 	if err != nil {
 		return nil, err
 	}
 	d := saleRowDecimals(saleRow)
+	history := &saleRefundHistory{remaining: make([]voidTender, 0, len(tenders)), reloaded: map[string]float64{}}
 	refunded := map[string]float64{}
 	filters := map[string]any{
 		"tenant_id":      tenantID,
@@ -182,6 +188,7 @@ func (s *DefaultService) saleRefundableTenders(
 		"reference_id":   saleID,
 		"payment_type":   paymentTypeReturnRefund,
 		"__skip_total":   true,
+		"__fields":       []string{"status", "amount", "payment_method", "raw_payload"},
 	}
 	for offset := int32(0); ; offset += refundPage {
 		rows, _, err := repo.List(ctx, "Payment", filters, refundPage, offset)
@@ -206,17 +213,24 @@ func (s *DefaultService) saleRefundableTenders(
 				return nil, apperr.Validation("a prior return refund has no payment method")
 			}
 			refunded[tender.Key(method)] += amount
+			for _, card := range conv.ExtractItems(asObject(row["raw_payload"])["gift_cards"]) {
+				if c, ok := card.(map[string]any); ok {
+					history.reloaded[crud.Stringify(c["key"])] += conv.ToFloat64(c["amount"])
+				}
+			}
 		}
 		if int32(len(rows)) < refundPage {
 			break
 		}
 	}
-	out := make([]voidTender, 0, len(tenders))
 	for _, t := range tenders {
+		if tender.Classify(t.Method) == tender.Loyalty {
+			history.loyaltyTendered += t.Amount
+		}
 		key := tender.Key(t.Method)
 		take := math.Min(refunded[key], t.Amount)
 		refunded[key] -= take
-		out = append(out, voidTender{Method: t.Method, Amount: money.Round(t.Amount-take, d)})
+		history.remaining = append(history.remaining, voidTender{Method: t.Method, Amount: money.Round(t.Amount-take, d)})
 	}
-	return out, nil
+	return history, nil
 }

@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import {
   Btn,
   chromeText,
@@ -11,7 +11,7 @@ import {
 } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { currencyMinorUnits, formatMinorUnits, formatMoney, formatQuantity } from '@erp/kit/format';
-import { callErpFunction, listEntities } from '@erp-platform/api/client';
+import { callErpFunction } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
 import { LoadFailed } from '@erp/components/HubParts';
@@ -19,8 +19,7 @@ import { Sheet } from '@erp/components/Sheet';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import {
   checkCreditDraft,
-  creditableQty,
-  creditEstimate,
+  minorInput,
   creditNoteRequest,
   creditOutcome,
   emptyCreditDraft,
@@ -30,7 +29,7 @@ import {
   MAX_REASON,
   quantityInput,
   withQuantity,
-  creditableLines,
+  type CreditNotePreview,
   type CreditableLine,
   type CreditDraftLine,
   type CreditLineError,
@@ -39,7 +38,17 @@ import {
 import { num, text } from '../lib/documents';
 import { errorText } from '../lib/format';
 
-const NOTE_FIELDS = ['id', 'status', 'total', 'discount', 'items'] as const;
+function useEditedCreditPreview(id: string, request: string) {
+  const [settled, setSettled] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(request), 180);
+    return () => clearTimeout(timer);
+  }, [request]);
+  const key = request && request === settled ? `sales:credit-preview:${id}:${request}` : null;
+  return useErpResource(key, (signal) =>
+    callErpFunction<CreditNotePreview>('previewCreditNote', JSON.parse(request), signal),
+  );
+}
 
 /**
  * "Issue credit note" on a sales invoice: each line prefilled with what is
@@ -66,17 +75,9 @@ export function CreditNoteSheet({
   const formId = useId();
   const formRef = useRef<HTMLFormElement>(null);
   const notes = useErpResource(id ? `sales:credit-notes-of:${id}` : null, (signal) =>
-    listEntities('Invoice', {
-      filter: { credited_invoice_id: id, invoice_type: 'credit_note' },
-      fields: [...NOTE_FIELDS],
-      size: 200,
-      signal,
-    }).then((page) => page.items),
+    callErpFunction<CreditNotePreview>('previewCreditNote', { invoice_id: id }, signal),
   );
-  const lines = useMemo(
-    () => (notes.data ? creditableLines(invoice, notes.data, digits) : null),
-    [invoice, notes.data, digits],
-  );
+  const lines = notes.data?.lines;
   const [edited, setEdited] = useState<readonly CreditDraftLine[] | null>(null);
   const [reason, setReason] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -88,8 +89,13 @@ export function CreditNoteSheet({
 
   const draft = edited ?? (lines ? fullCreditDraft(lines, digits) : []);
   const check = lines ? checkCreditDraft(lines, draft, reason, digits, minor) : null;
-  const estimate =
-    lines && check ? creditEstimate(invoice, lines, check.planned, notes.data ?? [], digits) : null;
+  const request =
+    edited && check?.planned.length && !Object.keys(check.lineErrors).length
+      ? JSON.stringify(creditNoteRequest(id, '', check.planned, digits))
+      : '';
+  const preview = useEditedCreditPreview(id, request);
+  const current = edited ? preview.data : notes.data;
+  const estimate = notes.data?.estimate;
   const nothingLeft =
     !!lines && (lines.every((l) => leftNet(l) <= 0) || estimate?.leftToCredit === 0);
 
@@ -109,13 +115,24 @@ export function CreditNoteSheet({
       setAttempt((n) => n + 1);
       return;
     }
+    if (!current || preview.error) return;
     setBusy(true);
     setServerError(null);
     try {
       const result =
         (await callErpFunction<IssuedCreditNote | null>(
           'issueCreditNote',
-          creditNoteRequest(id, reason, check.planned, digits),
+          creditNoteRequest(
+            id,
+            reason,
+            check.planned.map((line) => {
+              const suggested = current.lines[line.line]?.defaultAmount;
+              return line.amount === undefined && suggested !== undefined
+                ? { ...line, amount: suggested }
+                : line;
+            }),
+            digits,
+          ),
         )) ?? {};
       toast.push(
         issuedCreditText(result, (value) => formatMoney(value, currency)),
@@ -152,7 +169,7 @@ export function CreditNoteSheet({
               form={formId}
               variant="primary"
               loading={busy}
-              disabled={!lines || nothingLeft}
+              disabled={!lines || nothingLeft || (!!request && (!current || !!preview.error))}
             >
               Issue credit note
             </Btn>
@@ -210,8 +227,15 @@ export function CreditNoteSheet({
                     <CreditLineRow
                       key={line.index}
                       line={line}
-                      entry={draft[line.index] ?? { quantity: '0', amount: '', restock: false }}
+                      entry={
+                        draft[line.index] ?? {
+                          quantity: '0',
+                          amount: '',
+                          restock: false,
+                        }
+                      }
                       error={check.lineErrors[line.index]}
+                      suggestion={current?.lines[line.index]?.defaultAmount}
                       digits={digits}
                       money={(value) => formatMoney(value, currency)}
                       minor={minor}
@@ -236,15 +260,25 @@ export function CreditNoteSheet({
                     }}
                   />
                 </Field>
-                <CreditTotals
-                  invoice={invoice}
-                  number={number}
-                  lines={estimate.lines}
-                  discount={estimate.discount}
-                  total={estimate.total}
-                  digits={digits}
-                  minor={minor}
-                />
+                {request && preview.error ? (
+                  <LoadFailed
+                    title="Could not update the credit preview."
+                    error={preview.error}
+                    onRetry={preview.reload}
+                  />
+                ) : current ? (
+                  <CreditTotals
+                    invoice={invoice}
+                    number={number}
+                    lines={current.estimate.lines}
+                    discount={current.estimate.discount}
+                    total={current.estimate.total}
+                    digits={digits}
+                    minor={minor}
+                  />
+                ) : request ? (
+                  <p role="status">Updating credit preview…</p>
+                ) : null}
               </>
             )}
           </form>
@@ -259,6 +293,7 @@ function CreditLineRow({
   line,
   entry,
   error,
+  suggestion,
   digits,
   money,
   minor,
@@ -267,6 +302,7 @@ function CreditLineRow({
   readonly line: CreditableLine;
   readonly entry: CreditDraftLine;
   readonly error: CreditLineError | undefined;
+  readonly suggestion: number | undefined;
   readonly digits: number;
   readonly money: (value: number) => string;
   readonly minor: (value: number) => string;
@@ -297,7 +333,7 @@ function CreditLineRow({
           <Field
             dense
             label="Quantity"
-            hint={`Up to ${quantityInput(creditableQty(line))}`}
+            hint={`Up to ${quantityInput(line.creditableQty)}`}
             error={error?.quantity}
           >
             <TextInput
@@ -305,7 +341,7 @@ function CreditLineRow({
               autoComplete="off"
               aria-label={`Quantity to credit, ${line.name}`}
               value={entry.quantity}
-              onChange={(e) => onChange(withQuantity(line, entry, e.target.value, digits))}
+              onChange={(e) => onChange(withQuantity(entry, e.target.value))}
             />
           </Field>
           <Field
@@ -318,9 +354,13 @@ function CreditLineRow({
               inputMode="decimal"
               autoComplete="off"
               aria-label={`Amount before tax to credit, ${line.name}`}
-              value={entry.amount}
+              value={
+                entry.automatic && suggestion !== undefined
+                  ? minorInput(suggestion, digits)
+                  : entry.amount
+              }
               disabled={!credited}
-              onChange={(e) => onChange({ ...entry, amount: e.target.value })}
+              onChange={(e) => onChange({ ...entry, amount: e.target.value, automatic: false })}
             />
           </Field>
           {line.isProduct && (

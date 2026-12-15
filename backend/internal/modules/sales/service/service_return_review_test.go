@@ -41,7 +41,7 @@ func TestReturnReloadsDuplicateGiftCardRedemptionsOnce(t *testing.T) {
 			if tc.priorRefunded > 0 {
 				h.repo.Seed("Payment", map[string]any{
 					"id": "prior-refund", "tenant_id": "t1", "company_id": "c1", "reference_type": "sale", "reference_id": "s1",
-					"payment_type": paymentTypeReturnRefund, "status": "completed",
+					"payment_type": paymentTypeReturnRefund, "status": "completed", "amount": tc.priorRefunded, "payment_method": "gift_card",
 					"raw_payload": map[string]any{"gift_cards": []any{map[string]any{"key": "g1", "amount": tc.priorRefunded}}},
 				})
 			}
@@ -51,8 +51,12 @@ func TestReturnReloadsDuplicateGiftCardRedemptionsOnce(t *testing.T) {
 					map[string]any{"card_id": "g1", "amount": 10.0}, map[string]any{"card_id": "g1", "amount": 20.0},
 				}}},
 			}
+			history, err := h.svc.loadSaleRefundHistory(ctx, h.svc.Repo(), "t1", "c1", saleRow)
+			if err != nil {
+				t.Fatal(err)
+			}
 			entries, err := h.svc.reloadReturnGiftCards(ctx, h.svc.Repo(), returnPayout{
-				tenantID: "t1", companyID: "c1", returnID: "r2", sale: saleRow,
+				tenantID: "t1", companyID: "c1", returnID: "r2", sale: saleRow, history: history,
 			}, tc.amount)
 			if err != nil {
 				t.Fatal(err)
@@ -82,7 +86,7 @@ func TestReturnGiftCardReloadCannotExceedOriginalRedemption(t *testing.T) {
 		}}},
 	}
 	entries, err := h.svc.reloadReturnGiftCards(ctx, h.svc.Repo(), returnPayout{
-		tenantID: "t1", companyID: "c1", returnID: "r1", sale: saleRow,
+		tenantID: "t1", companyID: "c1", returnID: "r1", sale: saleRow, history: &saleRefundHistory{reloaded: map[string]float64{}},
 	}, 10.01)
 	if !apperr.IsClientStatus(err) || len(entries) != 0 {
 		t.Fatalf("over-reload = %v, %v; want validation", entries, err)
@@ -156,7 +160,7 @@ func TestReturnJournalMirrorsSaleJournalForEveryTenderMix(t *testing.T) {
 			for _, share := range []float64{1, 0.5} {
 				net := money.Round(resolved.Total.InexactFloat64()*share, 2)
 				tax := money.Round(saleTax*share, 2)
-				tenders, err := h.svc.allocateReturnRefund(ctx, h.svc.Repo(), "t1", "c1", saleRow, ProcessReturnRequest{RefundMethod: refundOriginalPayment}, net)
+				_, tenders, err := h.svc.allocateReturnRefund(ctx, h.svc.Repo(), "t1", "c1", saleRow, ProcessReturnRequest{RefundMethod: refundOriginalPayment}, net)
 				if err != nil {
 					t.Fatalf("allocate %.0f%%: %v", share*100, err)
 				}
@@ -681,7 +685,7 @@ func TestAllocateReturnRefund_ExchangeHoldsNoPoints(t *testing.T) {
 			ctx := testutil.ScopedContext(t, "t1", "c1", "u1", "admin")
 			sale := listRows(t, h, "Sale", map[string]any{"id": "s1"})[0]
 			sale["customer_id"] = "cust-1"
-			out, err := h.svc.allocateReturnRefund(ctx, crud.NewCRUDPort(h.repo), "t1", "c1", sale, req, 55)
+			_, out, err := h.svc.allocateReturnRefund(ctx, crud.NewCRUDPort(h.repo), "t1", "c1", sale, req, 55)
 			if err != nil {
 				t.Fatal(err)
 			}

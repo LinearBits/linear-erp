@@ -1,11 +1,14 @@
 package service
 
 import (
+	"context"
 	"strings"
 	"testing"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
 func TestPreviewCreditNoteUsesIssuePlan(t *testing.T) {
@@ -66,5 +69,54 @@ func TestPreviewCreditNoteDoesNotReserveRestock(t *testing.T) {
 	current, err := svc.PreviewCreditNote(ctx, req)
 	if err != nil || current.Lines[0].CreditedNet != 0 || current.Lines[1].RestockedQty != 1 || current.Lines[1].DefaultAmount != 500 {
 		t.Fatalf("updated %+v, %v", current, err)
+	}
+}
+
+type creditBeforeInvoiceLock struct {
+	plugincaps.CRUDPort
+	before func()
+}
+
+func (p *creditBeforeInvoiceLock) ListForUpdate(ctx context.Context, entity string, filters map[string]any, limit, offset int32) ([]map[string]any, int64, error) {
+	if entity == "Invoice" && filters["id"] == "inv-1" && p.before != nil {
+		before := p.before
+		p.before = nil
+		before()
+	}
+	return p.CRUDPort.ListForUpdate(ctx, entity, filters, limit, offset)
+}
+
+func TestIssueCreditNoteRechecksPreviewWhenAnotherCreditWinsTheLock(t *testing.T) {
+	first, _, finance, ctx, _ := creditNoteFixture(t)
+	lock := &creditBeforeInvoiceLock{CRUDPort: first.Repo()}
+	deps := first.deps
+	deps.CRUD = lock
+	second := newService(deps, first.salesRepo)
+	second.orderInvoiceCreator = finance
+
+	req := IssueCreditNoteRequest{InvoiceID: "inv-1", Reason: "return", Lines: []CreditNoteLineInput{{Line: 0, Quantity: 1}}}
+	lock.before = func() {
+		_, err := first.IssueCreditNote(ctx, IssueCreditNoteRequest{InvoiceID: "inv-1", Reason: "competing credit", Lines: []CreditNoteLineInput{{Line: 0, Quantity: 2, Amount: amountOf(19.34)}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	preview, err := second.PreviewCreditNote(ctx, req)
+	if err != nil || preview.Lines[0].DefaultAmount != 967 || finance.calls != 0 {
+		t.Fatalf("preview %+v, %v, writes %d", preview, err, finance.calls)
+	}
+	req.Lines[0].Amount = amountOf(money.FromMinor(preview.Lines[0].DefaultAmount, 2))
+	issued, err := second.IssueCreditNote(ctx, req)
+	if issued != nil || !apperr.IsBadRequest(err) || !strings.Contains(err.Error(), "only EUR 9.66 is left") || finance.calls != 1 {
+		t.Fatalf("stale credit issued %+v, %v, writes %d", issued, err, finance.calls)
+	}
+
+	req.Lines[0].Amount = nil
+	updated, err := second.PreviewCreditNote(ctx, req)
+	if err != nil || updated.Lines[0].DefaultAmount != 966 || updated.Lines[0].CreditedNet != 1934 {
+		t.Fatalf("refreshed preview %+v, %v", updated, err)
+	}
+	if _, err := second.IssueCreditNote(ctx, req); err != nil || finance.calls != 2 {
+		t.Fatalf("retry %v, writes %d", err, finance.calls)
 	}
 }
