@@ -228,6 +228,29 @@ describe('Unified ERP shell integration', () => {
     expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Company' }).value).toBe('c-2');
   });
 
+  it('clears the screen filter and focuses the selected suite group', () => {
+    window.history.replaceState(null, '', '/erp/workspace');
+    navMock.workspaces = [
+      {
+        tenantId: 't-1',
+        tenantName: 'Acme',
+        erpUserId: 'eu-1',
+        email: 'user@linearbits.com',
+        role: 'tenant_admin',
+        defaultCompanyId: 'c-1',
+        companies: [{ id: 'c-1', name: 'Acme' }],
+        enabledModules: ['sales', 'finance'],
+      },
+    ];
+    render(<ErpSidebarContent collapsed={false} onToggleCollapse={() => {}} />);
+    const search = screen.getByLabelText<HTMLInputElement>('Find a screen');
+    fireEvent.change(search, { target: { value: 'no matching screens' } });
+    const jumps = screen.getByRole('navigation', { name: 'Jump to suite group' });
+    fireEvent.click(within(jumps).getByRole('button', { name: 'Jump to Sales' }));
+    expect(search.value).toBe('');
+    expect(document.activeElement?.textContent).toBe('Sales');
+  });
+
   it('renders streamlined Tech Prep navigation on /learn/* without ERP workspace clutter', async () => {
     window.history.replaceState(null, '', '/learn/courses');
     navMock.workspaces = [

@@ -214,7 +214,13 @@ describe('ErpHome', () => {
     renderHome();
     expect(await screen.findByRole('heading', { name: 'Learning Pulse' })).toBeTruthy();
     expect(screen.getByText('Practice & Trace')).toBeTruthy();
-    expect(screen.getByRole('region', { name: 'Pinned' })).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Workspace totals' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /^Modules on \d/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Screens \d/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Pinned \d/ }));
+    expect(screen.getByRole('region', { name: 'Pinned' }).contains(document.activeElement)).toBe(
+      true,
+    );
     expect(screen.getByRole('region', { name: 'Continue' })).toBeTruthy();
     expect(screen.queryByText('Retired screen')).toBeNull();
   });

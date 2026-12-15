@@ -1,4 +1,12 @@
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react';
 import {
   ChevronDown,
   ChevronsDownUp,
@@ -75,6 +83,8 @@ export function ErpSidebarContent({
   const [revealedFor, setRevealedFor] = useState<string | null>(null);
   const othersId = useId();
   const navRef = useRef<HTMLElement>(null);
+  const categoryHeadings = useRef(new Map<string, HTMLButtonElement>());
+  const pendingJump = useRef<string | null>(null);
   const lastReveal = useRef('');
   const currentPath = useSyncExternalStore(
     subscribeAppLocation,
@@ -145,6 +155,18 @@ export function ErpSidebarContent({
   const learnInline = learningShown && !prefs.foldedCategories.includes('Learning');
   const learnTop = !learnInline && (!learningListed || learningShown);
 
+  function revealCategory() {
+    const category = pendingJump.current;
+    const nav = navRef.current;
+    if (!category || !nav) return;
+    const heading = categoryHeadings.current.get(category);
+    if (!heading) return;
+    pendingJump.current = null;
+    heading.focus({ preventScroll: true });
+    nav.scrollTop += heading.getBoundingClientRect().top - nav.getBoundingClientRect().top - 4;
+  }
+  useLayoutEffect(revealCategory);
+
   if (!isErpWorkspaceRoute) {
     return (
       <TechPrepRail
@@ -178,6 +200,10 @@ export function ErpSidebarContent({
         {!collapsed && (
           <button
             type="button"
+            ref={(node) => {
+              if (node) categoryHeadings.current.set(group.category, node);
+              else categoryHeadings.current.delete(group.category);
+            }}
             aria-expanded={!folded}
             onClick={() => updateErpPrefs((p) => withFoldToggled(p, group.category))}
             className={cn(
@@ -245,6 +271,36 @@ export function ErpSidebarContent({
 
   return (
     <>
+      {!collapsed && onToggleCollapse && groups.length > 1 && (
+        <nav className="erp-rail__jump" aria-label="Jump to suite group">
+          {groups.map(({ category, modules }) => {
+            const Icon = modules[0]?.icon;
+            if (!Icon) return null;
+            return (
+              <button
+                type="button"
+                key={category}
+                aria-label={`Jump to ${category}`}
+                title={category}
+                aria-current={modules.some(moduleOpen) ? 'location' : undefined}
+                className={focusRing}
+                onClick={() => {
+                  pendingJump.current = category;
+                  setQuery('');
+                  if (focus.others.some((other) => other.category === category)) {
+                    setRevealedFor(openCategory);
+                  }
+                  if (prefs.foldedCategories.includes(category)) {
+                    updateErpPrefs((p) => withFoldToggled(p, category));
+                  } else if (!needle) revealCategory();
+                }}
+              >
+                <Icon className="size-4" aria-hidden="true" />
+              </button>
+            );
+          })}
+        </nav>
+      )}
       {isGuest ? (
         <GuestSignIn collapsed={collapsed} onNavigate={onNavigate} />
       ) : (

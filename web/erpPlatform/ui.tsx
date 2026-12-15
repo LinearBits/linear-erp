@@ -69,7 +69,7 @@ export function Segments<T extends string>({
     <div
       role="group"
       aria-label={label}
-      className="erp-segments inline-flex max-w-full flex-wrap gap-0.5 rounded-[var(--radius)] border border-edge bg-panel2 p-0.5"
+      className="erp-segments inline-flex max-w-full flex-wrap gap-0.5 border-b border-edge"
     >
       {options.map((option) => {
         const active = option.value === value;
@@ -147,7 +147,7 @@ export function StatTile({
     <div
       data-tone={tone}
       className={cn(
-        'erp-stat relative flex min-w-0 flex-col gap-1 rounded-[var(--radius)] border border-edge bg-panel px-3 py-2.5',
+        'erp-stat relative flex min-w-0 flex-col gap-2 rounded-lg border border-edge bg-panel p-3.5',
         to && 'hover:border-[var(--eh,var(--border-strong))]',
       )}
     >
@@ -157,12 +157,12 @@ export function StatTile({
             <Icon className="size-3" />
           </span>
         )}
-        <span className="truncate">{label}</span>
+        <span className="min-w-0 break-words">{label}</span>
       </dt>
       <dd className="m-0 flex min-w-0 flex-col gap-1">
         <span
           className={cn(
-            'truncate text-[length:var(--fs-xl)] leading-tight font-semibold tabular-nums',
+            'break-words text-xl leading-tight font-semibold tracking-tight tabular-nums',
             TILE_VALUE_TONE[tone],
           )}
         >

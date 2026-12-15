@@ -186,6 +186,7 @@ export function ErpSidebarHost({
       aria-label="Workspace sidebar"
       data-erp-hue="indigo"
       data-erp-persistent-rail=""
+      data-suite-jumps={!collapsed && currentRailPx >= 224 ? '' : undefined}
       data-collapsed={collapsed}
       style={collapsed ? undefined : expandedRailStyle}
       className="erp-rail relative z-20 hidden min-h-0 shrink-0 flex-col border-e border-edge md:flex"

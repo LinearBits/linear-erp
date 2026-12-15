@@ -50,7 +50,7 @@ function PublicSiteHeader({ pathname }: { readonly pathname: string }) {
 
   return (
     <header
-      className="sticky top-0 z-30 shrink-0 border-b border-edge bg-panel/95 pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] backdrop-blur"
+      className="sticky top-0 z-30 shrink-0 border-b border-edge bg-[var(--studio-rail,var(--surface))] pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]"
       onKeyDown={(event) => {
         if (event.key !== 'Escape' || !open) return;
         event.preventDefault();
@@ -66,7 +66,7 @@ function PublicSiteHeader({ pathname }: { readonly pathname: string }) {
             'inline-flex min-h-14 shrink-0 items-center gap-2.5 rounded text-ink',
           )}
         >
-          <span className="grid size-8 place-items-center rounded-[var(--erp-tile-radius)] bg-accent/10 text-accent">
+          <span className="grid size-8 place-items-center rounded-md border border-edge bg-panel text-[var(--studio-active,var(--text))]">
             <Layers className="size-4" aria-hidden="true" />
           </span>
           <span className="text-sm font-semibold tracking-tight">Linear ERP</span>

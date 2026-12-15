@@ -1,7 +1,8 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
+  ArrowUpRight,
   Building2,
   ChevronDown,
   Clock,
@@ -190,6 +191,7 @@ export function ErpHome() {
   };
   const pinnedScreens = (prefs.pinned[scopeKey] ?? []).filter(canReturnTo);
   const pinnedPaths = new Set(pinnedScreens.map((screen) => screen.path));
+  const shortcuts = useRef<HTMLDivElement>(null);
   const recentScreens = (prefs.recents[scopeKey] ?? [])
     .filter((screen) => !pinnedPaths.has(screen.path) && canReturnTo(screen))
     .slice(0, 6);
@@ -204,7 +206,7 @@ export function ErpHome() {
   return (
     <ErpPage icon={Home} eyebrow={name} title="Home">
       <div className="flex flex-col gap-3">
-        <section data-erp-hue={hueForName(name)} className="erp-hero p-3" aria-label="Workspace">
+        <section data-erp-hue={hueForName(name)} className="erp-hero" aria-label="Workspace">
           <div className="erp-hero__identity">
             <span aria-hidden="true" className="erp-chip erp-chip--solid size-11 text-lg font-bold">
               {viewerAccess.isPersonalMode ? <Sparkles className="size-5" /> : initialsOf(name)}
@@ -226,30 +228,6 @@ export function ErpHome() {
               </p>
             </div>
           </div>
-          <div className="flex flex-col gap-1">
-            <dl className="erp-hero__stats erp-metric-strip" aria-label="Workspace totals">
-              {[
-                ['Modules on', formatCount(on.length)],
-                ['Screens', formatCount(totalScreens)],
-                ['Pinned', formatCount(pinnedScreens.length)],
-              ].map(([label, value]) => (
-                <div key={label}>
-                  <dt className={cn(chromeText.xs, 'text-ink3')}>{label}</dt>
-                  <dd className="m-0 text-base leading-tight font-semibold text-ink tabular-nums">
-                    {value}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-            {categorySegments.length > 1 && (
-              <SegmentedBarSvg
-                segments={categorySegments}
-                width={156}
-                height={4}
-                title="Enabled modules by suite group"
-              />
-            )}
-          </div>
           <div className="erp-hero__actions">
             <Link
               to={ERP_PATHS.apps}
@@ -269,7 +247,7 @@ export function ErpHome() {
               className={cn(
                 chromeText.sm,
                 focusRing,
-                'inline-flex min-h-9 items-center gap-1.5 rounded-[var(--erp-tile-radius)] [background:var(--eh-grad)] px-2.5 font-semibold text-[var(--eh-contrast)] hover:brightness-105',
+                'inline-flex min-h-9 items-center gap-1.5 rounded-[var(--erp-tile-radius)] bg-accent px-2.5 font-medium text-accent-contrast hover:brightness-105',
               )}
             >
               <Command aria-hidden="true" className="size-3.5 shrink-0" />
@@ -280,6 +258,39 @@ export function ErpHome() {
             </button>
           </div>
         </section>
+        <div role="group" aria-label="Workspace totals" className="erp-overview">
+          <Link to={ERP_PATHS.apps} className={focusRing}>
+            <span>
+              Modules on <ArrowUpRight aria-hidden="true" />
+            </span>
+            <strong>{formatCount(on.length)}</strong>
+            {categorySegments.length > 1 && (
+              <SegmentedBarSvg
+                segments={categorySegments}
+                width={156}
+                height={4}
+                title="Enabled modules by suite group"
+              />
+            )}
+          </Link>
+          <button type="button" className={focusRing} onClick={chrome.openPalette}>
+            <span>
+              Screens <Search aria-hidden="true" />
+            </span>
+            <strong>{formatCount(totalScreens)}</strong>
+          </button>
+          <button
+            type="button"
+            className={focusRing}
+            disabled={pinnedScreens.length === 0}
+            onClick={() => shortcuts.current?.querySelector('a')?.focus()}
+          >
+            <span>
+              Pinned <Pin aria-hidden="true" />
+            </span>
+            <strong>{formatCount(pinnedScreens.length)}</strong>
+          </button>
+        </div>
 
         {viewerAccess.isPersonalMode && (
           <section
@@ -355,7 +366,7 @@ export function ErpHome() {
         )}
 
         {(pinnedScreens.length > 0 || recentScreens.length > 0) && (
-          <div className="flex flex-col gap-2">
+          <div ref={shortcuts} className="flex flex-col gap-2">
             <ErpHomeScreenChips title="Pinned" icon={Pin} screens={pinnedScreens} />
             <ErpHomeScreenChips title="Continue" icon={Clock} screens={recentScreens} />
           </div>

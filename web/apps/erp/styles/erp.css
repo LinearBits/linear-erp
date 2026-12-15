@@ -79,15 +79,15 @@
 /* ── App frame + density ─────────────────────────────────────────────── */
 
 :root {
-  --erp-section-radius: 1.25rem;
-  --erp-card-radius: 0.75rem;
-  --erp-tile-radius: 0.5rem;
+  --erp-section-radius: var(--studio-card, 0.5rem);
+  --erp-card-radius: var(--studio-card, 0.5rem);
+  --erp-tile-radius: var(--studio-control, 0.375rem);
 }
 
 .erp-app,
 .erp-overlay {
-  --erp-cell-y: 0.3rem;
-  --erp-cell-x: 0.5rem;
+  --erp-cell-y: 0.375rem;
+  --erp-cell-x: 0.625rem;
   --erp-rail-w: 13.75rem;
   /* Ultra-compact spacing scale: item gap, section rhythm, panel padding, page gutter. */
   --erp-gap: 0.375rem;
@@ -98,7 +98,7 @@
 }
 .erp-app[data-density='comfortable'],
 :root[data-erp-density='comfortable'] .erp-overlay {
-  --erp-cell-y: 0.45rem;
+  --erp-cell-y: 0.5625rem;
   --erp-cell-x: 0.675rem;
   --erp-gap: 0.55rem;
   --erp-section-gap: 0.75rem;
@@ -154,8 +154,9 @@
   gap: clamp(0.5rem, 1cqi, 0.75rem);
 }
 .erp-page__title {
-  font-size: clamp(1.1rem, 1.9cqi, 1.45rem);
-  line-height: 1.15;
+  font-size: clamp(1.125rem, 2cqi, 1.375rem);
+  line-height: 1.25;
+  letter-spacing: -0.035em;
   overflow-wrap: anywhere;
 }
 .erp-page__lede {
@@ -407,13 +408,22 @@
   place-items: center;
   flex-shrink: 0;
   border-radius: var(--erp-tile-radius);
-  background: var(--eh-soft-2);
-  color: var(--eh-ink);
+  background: var(--studio-rail, var(--surface-2));
+  color: var(--text-2);
 }
 .erp-chip--solid {
-  background: var(--eh-grad);
-  color: var(--eh-contrast);
-  box-shadow: 0 1px 0 color-mix(in oklab, var(--eh) 40%, transparent);
+  background: var(--surface);
+  color: var(--eh-ink, var(--text));
+  border: 1px solid var(--border);
+}
+.erp-page__icon,
+.app-context__chip {
+  background: var(--studio-selected, var(--surface-2));
+  color: var(--text);
+}
+.erp-page__tools {
+  background: var(--studio-rail, var(--surface-2));
+  border-radius: var(--erp-tile-radius);
 }
 
 /* ── App launcher ────────────────────────────────────────────────────── */
@@ -493,7 +503,7 @@ a.erp-launcher__tile:is(:hover, :focus-visible) {
     box-shadow 140ms ease;
 }
 a.erp-launcher__tile:is(:hover, :focus-visible) .erp-launcher__icon {
-  box-shadow: 0 8px 18px -8px color-mix(in oklab, var(--eh) 70%, transparent);
+  border-color: var(--eh-line);
 }
 a.erp-launcher__tile:active .erp-launcher__icon {
   box-shadow: none;
@@ -856,7 +866,7 @@ a.erp-launcher__tile:active .erp-launcher__icon {
   align-items: center;
   min-block-size: 2rem;
   padding-inline: 0.75rem;
-  border-radius: 0.5rem;
+  border-radius: var(--erp-tile-radius);
   color: var(--text-2);
   font-size: 0.8125rem;
   font-weight: 550;
@@ -868,9 +878,9 @@ a.erp-launcher__tile:active .erp-launcher__icon {
   color: var(--text);
 }
 .app-context-tabs__tab[aria-current='page'] {
-  background: var(--eh-soft);
-  color: var(--eh-ink);
-  font-weight: 650;
+  background: var(--studio-selected, var(--surface-2));
+  color: var(--text);
+  font-weight: 600;
 }
 
 @media (max-width: 767px) {
@@ -903,7 +913,46 @@ a.erp-launcher__tile:active .erp-launcher__icon {
 
 .erp-rail {
   width: var(--erp-rail-w, 14.5rem);
-  background: var(--surface);
+  background: var(--studio-rail, var(--surface));
+}
+.erp-rail__jump {
+  display: none;
+}
+@media (min-width: 75rem) and (pointer: fine) {
+  .erp-rail[data-suite-jumps]:has(> .erp-rail__jump) {
+    --jump-width: 2.75rem;
+    padding-inline-start: var(--jump-width);
+  }
+  .erp-rail[data-suite-jumps] > .erp-rail__jump {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.375rem;
+    width: var(--jump-width);
+    overflow: hidden auto;
+    padding-block: 0.75rem;
+    border-inline-end: 1px solid var(--border);
+    scrollbar-width: thin;
+  }
+  .erp-rail__jump button {
+    display: grid;
+    place-items: center;
+    flex: none;
+    inline-size: 2rem;
+    block-size: 2rem;
+    border-radius: var(--erp-tile-radius);
+    color: var(--studio-ink, var(--text-2));
+  }
+  .erp-rail__jump button:is(:hover, [aria-current]) {
+    background: var(--studio-selected, var(--surface-2));
+    color: var(--text);
+  }
+  .erp-rail__jump button[aria-current] {
+    box-shadow: inset 0 0 0 1px var(--border);
+  }
 }
 .erp-rail[data-collapsed='true'] {
   --erp-rail-w: 3.5rem;
@@ -923,7 +972,12 @@ a.erp-launcher__tile:active .erp-launcher__icon {
 }
 .erp-rail__category {
   min-block-size: 1.75rem;
-  letter-spacing: 0.01em;
+  letter-spacing: 0.055em;
+  font-family: var(--mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  color: var(--studio-ink, var(--text-2));
 }
 .erp-rail__nav {
   margin-block-start: 0.25rem;
@@ -932,13 +986,20 @@ a.erp-launcher__tile:active .erp-launcher__icon {
 .erp-rail__link {
   position: relative;
   min-block-size: 2rem;
+  border-radius: var(--erp-tile-radius);
+  font-size: 0.8125rem;
+  font-weight: 450;
+}
+.erp-rail__link .erp-chip {
+  background: transparent;
+  color: inherit;
 }
 .erp-rail__link[data-context] {
-  background-color: var(--eh-soft);
+  background-color: var(--studio-selected, var(--surface-2));
   color: var(--text);
 }
 .erp-rail__link[aria-current='page'] {
-  background: var(--eh-soft);
+  background: var(--studio-selected, var(--surface-2));
   color: var(--text);
   font-weight: 600;
 }
@@ -950,14 +1011,13 @@ a.erp-launcher__tile:active .erp-launcher__icon {
   inset-inline-start: 0;
   inline-size: 2px;
   border-radius: 2px;
-  background: var(--eh-ink);
+  background: var(--studio-active, var(--ring));
 }
 .erp-rail__link[aria-current='page'] .erp-chip {
-  background: var(--eh-soft-2);
-  color: var(--eh-ink);
+  color: var(--studio-active, var(--text));
 }
 .erp-rail__cat-dot {
-  background: var(--eh-ink);
+  display: none;
 }
 .erp-rail__sub {
   border-color: var(--border);
@@ -1016,29 +1076,52 @@ a.erp-launcher__tile:active .erp-launcher__icon {
 
 /* ── Segments (status tabs, periods) ─────────────────────────────────── */
 
+.erp-segments {
+  border-radius: 0;
+  border-width: 0 0 1px;
+  border-color: var(--border);
+  padding: 0;
+  background: transparent;
+}
+.erp-segments > button {
+  border-radius: var(--erp-tile-radius) var(--erp-tile-radius) 0 0;
+  min-height: 2rem;
+  color: var(--studio-ink, var(--text-2));
+}
+@media (pointer: coarse) {
+  .erp-segments > button,
+  .erp-rail__link,
+  .erp-rail__sub .erp-rail__link {
+    min-block-size: 2.75rem;
+  }
+}
 .erp-segments [aria-pressed='true'] {
-  background: var(--surface);
-  color: var(--eh-ink, var(--text));
-  box-shadow:
-    inset 0 -2px 0 var(--eh, var(--accent)),
-    0 1px 2px color-mix(in oklab, var(--text) 12%, transparent);
+  background: transparent;
+  color: var(--text);
+  box-shadow: inset 0 -2px 0 var(--studio-active, var(--ring));
 }
 .erp-segments__count {
   background: color-mix(in oklab, var(--text) 8%, transparent);
 }
 .erp-segments [aria-pressed='true'] .erp-segments__count {
-  background: var(--eh-soft-2, var(--accent-bg));
-  color: var(--eh-ink, var(--text));
+  background: var(--studio-selected, var(--surface-2));
+  color: var(--text);
 }
 
 /* ── Tables ──────────────────────────────────────────────────────────── */
 
 .erp-table thead {
-  background: color-mix(in oklab, var(--eh, var(--accent)) 6%, var(--surface-2));
+  background: var(--studio-rail, var(--surface-2));
+}
+.erp-table :is(th, td) + :is(th, td) {
+  border-inline-start: 1px solid var(--studio-line, var(--border));
+}
+.erp-table tbody {
+  font-variant-numeric: tabular-nums;
 }
 .erp-table tbody tr[tabindex]:hover,
 .erp-table tbody tr[tabindex]:focus-visible {
-  background: var(--eh-soft, var(--surface-2));
+  background: var(--studio-rail, var(--surface-2));
 }
 .erp-table tbody tr[tabindex]:hover td:first-child {
   box-shadow: inset 2px 0 0 var(--eh, var(--accent));
@@ -1061,26 +1144,19 @@ a.erp-launcher__tile:active .erp-launcher__icon {
 .erp-stat {
   position: relative;
   overflow: hidden;
-  background:
-    linear-gradient(160deg, var(--eh-soft, var(--surface)) 0%, var(--surface) 70%), var(--surface);
-  border-color: var(--eh-line, var(--border));
+  background: var(--surface);
+  border-color: var(--border);
+  border-radius: var(--erp-card-radius);
+  font-variant-numeric: tabular-nums;
 }
-.erp-stat::after {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 2px;
-  background: var(--eh-grad, var(--accent));
-  opacity: 0.85;
+.erp-stat[data-tone='good'] {
+  --eh: var(--good);
 }
-.erp-stat[data-tone='good']::after {
-  background: var(--good);
+.erp-stat[data-tone='warn'] {
+  --eh: var(--warn);
 }
-.erp-stat[data-tone='warn']::after {
-  background: var(--warn);
-}
-.erp-stat[data-tone='bad']::after {
-  background: var(--bad);
+.erp-stat[data-tone='bad'] {
+  --eh: var(--bad);
 }
 .erp-stat__spark path {
   stroke: var(--eh, var(--accent));
@@ -1141,17 +1217,7 @@ a.erp-launcher__tile:active .erp-launcher__icon {
   outline-offset: 2px;
 }
 .erp-panel > header {
-  background: linear-gradient(90deg, var(--eh-soft, transparent), transparent 70%);
-}
-.erp-panel > header h2::before {
-  content: '';
-  display: inline-block;
-  width: 0.4rem;
-  height: 0.4rem;
-  margin-inline-end: 0.45rem;
-  border-radius: 999px;
-  background: var(--eh-grad, var(--accent));
-  vertical-align: 0.1em;
+  background: var(--studio-rail, var(--surface));
 }
 
 /* ── Boards ──────────────────────────────────────────────────────────── */
@@ -1194,9 +1260,8 @@ a.erp-launcher__tile:active .erp-launcher__icon {
 /* ── Sheets ──────────────────────────────────────────────────────────── */
 
 .erp-sheet > header {
-  background:
-    linear-gradient(135deg, var(--eh-soft-2, var(--surface-2)), var(--surface) 75%), var(--surface);
-  box-shadow: inset 0 3px 0 var(--eh, var(--accent));
+  background: var(--studio-rail, var(--surface));
+  border-block-end: 1px solid var(--border);
 }
 
 /* ── Empty / locked states ───────────────────────────────────────────── */
@@ -1214,20 +1279,60 @@ a.erp-launcher__tile:active .erp-launcher__icon {
   flex-wrap: wrap;
   align-items: center;
   gap: 1rem 1.5rem;
-  border: 1px solid var(--eh-line);
-  border-radius: var(--erp-section-radius);
-  background:
-    radial-gradient(
-      90% 140% at 100% 0%,
-      color-mix(in oklab, var(--eh-2) 22%, transparent),
-      transparent 60%
-    ),
-    radial-gradient(
-      80% 120% at 0% 100%,
-      color-mix(in oklab, var(--eh) 20%, transparent),
-      transparent 55%
-    ),
-    var(--surface);
+  padding-block: 0.5rem;
+}
+.erp-overview {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(0.375rem, 1.25cqi, 0.875rem);
+}
+.erp-overview > * {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  padding: clamp(0.5rem, 1.6cqi, 1rem);
+  gap: 0.625rem;
+  text-align: start;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--erp-card-radius);
+}
+.erp-overview > :is(a, button:enabled):hover {
+  background: var(--studio-rail, var(--surface-2));
+}
+.erp-overview > * > span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem;
+  color: var(--studio-ink, var(--text-2));
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+.erp-overview > * > span svg {
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+.erp-overview strong {
+  font-size: clamp(1.25rem, 3cqi, 1.625rem);
+  font-weight: 550;
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+}
+.erp-overview > * > svg {
+  max-inline-size: 100%;
+}
+@container erp-page (max-width: 30rem) {
+  .erp-overview > * > span svg {
+    display: none;
+  }
+  .erp-overview > * > span {
+    min-block-size: 2.5em;
+    align-items: start;
+    font-size: 0.75rem;
+  }
 }
 .erp-hero__identity {
   display: flex;
@@ -1237,7 +1342,7 @@ a.erp-launcher__tile:active .erp-launcher__icon {
   gap: 0.75rem;
 }
 .erp-hero__title {
-  color: var(--eh-ink);
+  color: var(--text);
 }
 .erp-metric-strip {
   display: grid;
@@ -1271,7 +1376,7 @@ a.erp-launcher__tile:active .erp-launcher__icon {
   }
 }
 .erp-band {
-  border: 1px solid var(--eh-line);
+  border: 1px solid var(--border);
   border-radius: var(--erp-section-radius);
   background: var(--surface);
 }
@@ -1436,14 +1541,6 @@ a.erp-launcher__tile:active .erp-launcher__icon {
 .erp-stat,
 .erp-section {
   position: relative;
-}
-:root.dark .erp-stat::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  background: linear-gradient(180deg, oklch(1 0 0 / 0.035) 0%, transparent 45%);
 }
 
 .erp-skeleton-shimmer {

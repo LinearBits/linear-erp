@@ -1,6 +1,6 @@
 # Linear ERP (`/erp`)
 
-The linear-erp tenant frontend, integrated as LinearBits' primary signed-in workspace (`/` -> `ErpRootHome`, alongside `/erp/*`, unified `ErpSidebarContent` across Learn/Jobs/ERP, and Personal & Learning Mode for tenantless users):
+The linear-erp tenant frontend, mounted as LinearBits' separated business product suite (`/erp` overview, `/erp/workspace` home, unified `ErpSidebarContent` across Learn/Jobs/ERP, and Personal & Learning Mode for tenantless users):
 Learn's design primitives and tokens, Learn's auth, Learn's React Flow setup. The ERP API is the
 in-process runtime mounted by the Pad API (`backend/internal/app/subsystem_erp.go`,
 `backend/erp`), so `/erp` talks to the same origin as the rest of LinearBits.
@@ -30,12 +30,7 @@ to edit.
 - **Keyboard.** The tiles are one Tab stop; arrows, Home and End move between them. The header menu
   keeps Tab inside itself and Escape returns focus to the button.
 
-`/` is the company front door. Signed-out visitors get the LinearBits platform page
-(`shell/public/PublicRootHome.tsx` rendering `PublicHomePage`), and its SEO describes the company
-platform. It opens with the suite's shared hero (`@/components/shared/product-layers`): the ERP
-layer in front with its module tiles, and the Learn and Jobs layers beneath it linking to their own
-landings — Learn at `/home`, which keeps Learn's own SEO and is never redirected to `/`, and Jobs at
-`/jobs` only for viewers its route admits.
+`/` is the LinearBits Tech Prep landing page. Linear ERP opens at `/erp` (`shell/public/PublicSitePages.tsx` rendering `PublicHomePage`), keeping its SEO and navigation scoped to the ERP product suite. Signed-in business workspace home opens at `/erp/workspace`, while Tech Prep workspaces mount at `/learn` and `/jobs` (leaving the workspace sidebar focused on `TechPrepRail` outside `/erp/*`).
 
 ## Session
 
@@ -95,6 +90,14 @@ Resolved sessions are cached for 10 seconds per member. Joining a workspace or c
 | `shell/`      | Module registry (discovers `src/modules/*/*/module.ts`), routes, unified `PlatformSidebar`, workspace gate and picker                                                                                                     |
 
 All domain modules, imported apps, studios, and pure `@linearbits/sdk` modules live in the unified `web/src/modules/<domain>/<id>/` directory, where `<domain>` is the manifest `category` in lower case ([domain map](../../../../docs/MODULES.md#platform-module-domains)). `src/apps/erp/` never statically imports any module folder, and sibling modules never import one another.
+
+## Workspace layouts
+
+The expanded Studio rail lets users jump to a visible suite group, clearing the screen filter
+and expanding a folded group. Home's Overview uses the same permissions as the launcher for
+module, screen and pin counts. Use the shared `EntityTablePage` for record lists. The
+`?view=review` layout pairs the filtered queue with the selected record, keeping row actions
+and permissions in the owning module. Approval screens start in Review and keep their list view.
 
 ## Adding an ERP domain
 
@@ -397,6 +400,13 @@ The ERP is drawn in one vibrant, compact language (`styles/erp.css`, imported by
   cached under the entity's prefix, so writes refresh them). The toolbar has a density toggle
   that cycles all three densities, a column chooser (hidden columns persist per surface), and a CSV export of the filtered view
   (`kit/csv.ts`, formula-safe, capped at 2,000 rows). `?new=1` opens the create form.
+- **Review.** Choose Review on a list (`?view=review`) to browse records beside a detail panel.
+  Up and Down select a queue row. Open uses the same document route or sheet as Table.
+  The queue stacks above the detail on small screens. Sales documents show read-only lines
+  from the selected record. Review opens by default on the Approvals list, Approvals inbox,
+  leave, timesheet and till approvals. The inbox also offers detailed and compact cards.
+  Leave approvals retains its board, timesheets retain their sortable table and till requests
+  retain their cards. Decision rights are the same in each layout.
 - **Filters.** Every list offers its enum, flag, and reference fields that the server can filter
   on (`kit/filterFields.ts` mirrors `filter_fields` in `backend/docs/openapi-metadata.json`;
   `filterFields.test.ts` fails on drift, regenerate with `go run ./cmd/openapi metadata` in
