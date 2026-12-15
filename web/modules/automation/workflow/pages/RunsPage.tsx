@@ -48,7 +48,8 @@ export default function RunsPage() {
   const [test, setTest] = useQueryParam('test', '', { allowed: ON });
   const [pageParam, setPage] = useQueryParam('page', '');
   const includeTest = test === '1';
-  const page = Math.max(1, Math.floor(Number(pageParam)) || 1);
+  const requestedPage = Number(pageParam);
+  const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
   const filter = useMemo(
     () => ({ status, workflowId, page, size: PAGE_SIZE, includeTest }),
     [status, workflowId, page, includeTest],
@@ -82,7 +83,9 @@ export default function RunsPage() {
   const { activeKey } = useListCursor(runs, (run) => run.id, { onOpen: openRun });
 
   const workflowName = (run: WorkflowRun) =>
-    run.workflowName || names.get(run.workflowId) || 'Deleted workflow';
+    run.workflowName ||
+    names.get(run.workflowId) ||
+    (workflows.loading ? 'Loading workflow…' : 'Workflow unavailable');
 
   const columns: DataTableColumn<WorkflowRun>[] = [
     { key: 'status', header: 'Status', render: (run) => <RunStatusChip status={run.status} /> },
@@ -140,7 +143,14 @@ export default function RunsPage() {
       title="Runs"
       description="Every time a workflow ran: what started it, how long it took, and where it stopped."
       actions={
-        <RefreshButton loading={resource.loading} onClick={tick} updatedAt={resource.updatedAt} />
+        <RefreshButton
+          loading={resource.loading || workflows.loading}
+          onClick={() => {
+            tick();
+            workflows.reload();
+          }}
+          updatedAt={resource.updatedAt}
+        />
       }
     >
       <ErpStack>
@@ -198,6 +208,14 @@ export default function RunsPage() {
             )
           }
         />
+        {workflows.error && (
+          <RefreshFailed
+            quiet
+            what="workflow names and filters"
+            error={workflows.error}
+            onRetry={workflows.reload}
+          />
+        )}
         {resource.error && !resource.data ? (
           <LoadFailed
             title="Runs could not be loaded"
@@ -218,30 +236,34 @@ export default function RunsPage() {
               <LogsBarChart data={volumeBuckets} title="Run volume (this page)" />
             )}
             <LoadingOpacity loading={resource.loading && runs.length > 0}>
-              <DataTable
-                label="Workflow runs"
-                columns={columns}
-                rows={runs}
-                rowKey={(run) => run.id}
-                loading={resource.loading && runs.length === 0}
-                failed={Boolean(resource.error)}
-                onRowActivate={openRun}
-                activeKey={activeKey}
-                empty={
-                  filtered
-                    ? noMatchesEmpty({
-                        title: 'No run matches these filters',
-                        hint: 'Try another status or workflow.',
-                        onClear: clearFilters,
-                      })
-                    : {
-                        icon: <Activity />,
-                        title: 'No runs yet',
-                        hint: `A run appears here each time a workflow that is on starts: by hand, on a schedule, on an ERP event, or from a webhook.${includeTest ? '' : ' Test runs show with Include test runs.'}`,
-                        action: <TextLink to={erpModulePath('workflow')}>Go to workflows</TextLink>,
-                      }
-                }
-              />
+              <div className="erp-stacked-records">
+                <DataTable
+                  label="Workflow runs"
+                  columns={columns}
+                  rows={runs}
+                  rowKey={(run) => run.id}
+                  loading={resource.loading && runs.length === 0}
+                  failed={Boolean(resource.error)}
+                  onRowActivate={openRun}
+                  activeKey={activeKey}
+                  empty={
+                    filtered
+                      ? noMatchesEmpty({
+                          title: 'No run matches these filters',
+                          hint: 'Try another status or workflow.',
+                          onClear: clearFilters,
+                        })
+                      : {
+                          icon: <Activity />,
+                          title: 'No runs yet',
+                          hint: `A run appears here each time a workflow that is on starts: by hand, on a schedule, on an ERP event, or from a webhook.${includeTest ? '' : ' Test runs show with Include test runs.'}`,
+                          action: (
+                            <TextLink to={erpModulePath('workflow')}>Go to workflows</TextLink>
+                          ),
+                        }
+                  }
+                />
+              </div>
             </LoadingOpacity>
           </>
         )}

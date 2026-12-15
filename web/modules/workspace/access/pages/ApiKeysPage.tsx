@@ -246,7 +246,7 @@ export default function ApiKeysPage() {
             <LoadFailed title="API keys could not load" error={keys.error} onRetry={keys.reload} />
           )}
           {(keys.data || !keys.error) && (
-            <div ref={listRef} className="erp-access-records">
+            <div ref={listRef} className="erp-stacked-records">
               <DataTable
                 label={LIST_LABEL}
                 columns={columns}

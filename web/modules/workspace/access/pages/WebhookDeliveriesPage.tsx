@@ -364,7 +364,7 @@ export default function WebhookDeliveriesPage() {
             <LoadFailed title="Deliveries could not load" error={log.error} onRetry={log.reload} />
           )}
           {(log.data || !log.error) && (
-            <div className="erp-access-records">
+            <div className="erp-stacked-records">
               <DataTable
                 label="Deliveries"
                 columns={columns}

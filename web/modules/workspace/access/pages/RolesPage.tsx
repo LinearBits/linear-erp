@@ -138,7 +138,7 @@ export default function RolesPage() {
           <LoadFailed title="Roles could not load" error={roles.error} onRetry={roles.reload} />
         )}
         {(roles.data || !roles.error) && (
-          <div ref={listRef} className="erp-access-records">
+          <div ref={listRef} className="erp-stacked-records">
             <DataTable
               label="Roles"
               columns={COLUMNS}

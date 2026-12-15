@@ -299,7 +299,9 @@ export default function WorkflowListPage() {
                       strokeWidth={2}
                       tone={counts.failing > 0 ? 'warn' : 'good'}
                     />
-                    <span>{counts.on}/{all.length} on</span>
+                    <span>
+                      {counts.on}/{all.length} on
+                    </span>
                   </span>
                 )}
                 <span role="status" className={cn(chromeText.xs, 'text-ink3 tabular-nums')}>
@@ -325,37 +327,39 @@ export default function WorkflowListPage() {
                 onRetry={resource.reload}
               />
             )}
-            <DataTable
-              label="Workflows"
-              columns={columns}
-              rows={rows}
-              rowKey={(row) => row.id}
-              loading={resource.loading}
-              failed={Boolean(resource.error)}
-              onRowActivate={(row) => open(row.id)}
-              activeKey={activeKey}
-              sort={sort || undefined}
-              onSort={(next) => setSort(isWorkflowSort(next) ? next : '')}
-              empty={
-                narrowed
-                  ? noMatchesEmpty({
-                      query,
-                      onClear: showAll,
-                      ...(query.trim() ? {} : { title: 'No workflow matches this filter' }),
-                      hint: 'Try another name or state.',
-                    })
-                  : {
-                      illustration: 'empty-board' as const,
-                      title: 'No workflows yet',
-                      hint: 'Create one to send a notification, file a task, or call an API when something happens.',
-                      action: (
-                        <TextLink to={erpModulePath('workflow', 'templates')}>
-                          Start from a template
-                        </TextLink>
-                      ),
-                    }
-              }
-            />
+            <div className="erp-stacked-records">
+              <DataTable
+                label="Workflows"
+                columns={columns}
+                rows={rows}
+                rowKey={(row) => row.id}
+                loading={resource.loading}
+                failed={Boolean(resource.error)}
+                onRowActivate={(row) => open(row.id)}
+                activeKey={activeKey}
+                sort={sort || undefined}
+                onSort={(next) => setSort(isWorkflowSort(next) ? next : '')}
+                empty={
+                  narrowed
+                    ? noMatchesEmpty({
+                        query,
+                        onClear: showAll,
+                        ...(query.trim() ? {} : { title: 'No workflow matches this filter' }),
+                        hint: 'Try another name or state.',
+                      })
+                    : {
+                        illustration: 'empty-board' as const,
+                        title: 'No workflows yet',
+                        hint: 'Create one to send a notification, file a task, or call an API when something happens.',
+                        action: (
+                          <TextLink to={erpModulePath('workflow', 'templates')}>
+                            Start from a template
+                          </TextLink>
+                        ),
+                      }
+                }
+              />
+            </div>
           </div>
         )}
       </ErpStack>

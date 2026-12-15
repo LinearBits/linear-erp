@@ -8,6 +8,8 @@ import type { RunPage, WorkflowRun } from '../lib/runs';
 const mocks = vi.hoisted(() => ({
   page: undefined as RunPage | undefined,
   error: null as string | null,
+  nameError: null as string | null,
+  reloadNames: vi.fn(),
   reload: vi.fn(),
 }));
 
@@ -16,11 +18,15 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
   useErpResource: (key: string | null) => {
     const runs = key?.startsWith('workflow:runs:list:') ?? false;
     return {
-      data: runs ? mocks.page : [{ id: 'w1', name: 'Invoice reminders' }],
-      error: runs ? mocks.error : null,
+      data: runs
+        ? mocks.page
+        : mocks.nameError
+          ? undefined
+          : [{ id: 'w1', name: 'Invoice reminders' }],
+      error: runs ? mocks.error : mocks.nameError,
       errorStatus: null,
       loading: false,
-      reload: mocks.reload,
+      reload: runs ? mocks.reload : mocks.reloadNames,
       updatedAt: runs && mocks.page ? Date.now() - 180_000 : null,
     };
   },
@@ -87,10 +93,24 @@ afterEach(() => {
   cleanup();
   mocks.page = undefined;
   mocks.error = null;
+  mocks.nameError = null;
+  mocks.reloadNames.mockClear();
   mocks.reload.mockClear();
 });
 
 describe('RunsPage', () => {
+  it('keeps runs readable without inferring deletion from a failed workflow lookup', () => {
+    mocks.page = { runs: [RUN], total: 1, page: 1, size: 25 };
+    mocks.nameError = 'Directory unavailable';
+    renderPage();
+    expect(screen.getByText('Workflow unavailable')).toBeTruthy();
+    expect(screen.queryByText('Deleted workflow')).toBeNull();
+    expect(document.body.textContent).toContain('workflow names and filters');
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(mocks.reloadNames).toHaveBeenCalledOnce();
+    expect(mocks.reload).toHaveBeenCalledOnce();
+  });
+
   it('lists the runs with their workflow, times, and when the list was read', () => {
     mocks.page = { runs: [RUN], total: 1, page: 1, size: 25 };
     renderPage();

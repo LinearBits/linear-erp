@@ -238,7 +238,7 @@ export default function WebhooksPage() {
             />
           )}
           {(hooks.data || !hooks.error) && (
-            <div ref={listRef} className="erp-access-records">
+            <div ref={listRef} className="erp-stacked-records">
               <DataTable
                 label={LIST_LABEL}
                 columns={columns}
