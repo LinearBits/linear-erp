@@ -1,0 +1,164 @@
+.erp-price-tags .dash__main {
+  container: pt-dashboard / inline-size;
+}
+
+.erp-price-tags .dash-hero {
+  margin-block-end: var(--pt-flow);
+  padding: var(--pt-flow);
+  border: 1px solid var(--pt-line);
+  border-radius: var(--pt-radius-lg);
+  background: var(--pt-surface);
+}
+
+.erp-price-tags .dash-hero__title {
+  max-inline-size: 26ch;
+  font-size: clamp(1.375rem, 2.8cqi, 2rem);
+  font-weight: 600;
+  line-height: 1.18;
+}
+
+.erp-price-tags .dash-hero__lead {
+  margin-block-start: var(--pt-s-2);
+  font-size: var(--pt-text-md);
+}
+
+.erp-price-tags .dash-hero__greeting {
+  margin-block-end: var(--pt-s-2);
+  font-size: var(--pt-text-sm);
+}
+
+.erp-price-tags .dash-hero-art__glow {
+  display: none;
+}
+
+.erp-price-tags .dash-o-recent {
+  container: pt-projects / inline-size;
+}
+
+.erp-price-tags .dash-o-recent .dash-section__header--tools .dash-tools {
+  min-inline-size: 0;
+  flex-wrap: wrap;
+  row-gap: var(--pt-s-2);
+}
+
+.erp-price-tags .dash-o-recent .dash-segmented button {
+  min-inline-size: 2rem;
+  min-block-size: 2rem;
+}
+
+.erp-price-tags .dash-projects[data-view='grid'] {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  gap: var(--pt-s-3);
+}
+
+.erp-price-tags .dash-projects[data-view='list'] {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  border: 1px solid var(--pt-line);
+  border-radius: var(--pt-radius-lg);
+  background: var(--pt-surface);
+}
+
+.erp-price-tags .dash-projects[data-view='list'] .dash-projects__item + .dash-projects__item {
+  border-block-start: 1px solid var(--pt-line);
+}
+
+.erp-price-tags .dash-projects[data-view='list'] .dash-project {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  align-items: center;
+  gap: var(--pt-s-3);
+  padding: var(--pt-s-2);
+  border: 0;
+  border-radius: var(--pt-radius-sm);
+  transform: none;
+}
+
+.erp-price-tags .dash-projects[data-view='list'] .dash-project:hover {
+  background: var(--pt-surface-hover);
+}
+
+.erp-price-tags .dash-projects[data-view='list'] .dash-project::before {
+  display: none;
+}
+
+.erp-price-tags .dash-projects[data-view='list'] .dash-project.is-current {
+  box-shadow: inset 2px 0 var(--pt-blue);
+}
+
+.erp-price-tags .dash-projects[data-view='list'] .dash-thumb {
+  grid-area: 1 / 1;
+  border: 1px solid var(--pt-line);
+  border-radius: var(--pt-radius-xs);
+}
+
+.erp-price-tags .dash-projects[data-view='list'] .dash-project__badge {
+  position: static;
+  z-index: 1;
+  grid-area: 1 / 1;
+  align-self: end;
+  justify-self: center;
+  padding-inline: var(--pt-s-1);
+  border-radius: var(--pt-radius-xs);
+}
+
+.erp-price-tags .dash-projects[data-view='list'] .dash-project__body {
+  min-inline-size: 0;
+  grid-area: 1 / 2;
+  padding: 0;
+}
+
+.erp-price-tags .dash-projects[data-view='list'] .dash-project__meta {
+  flex-flow: row wrap;
+  gap: var(--pt-s-1) var(--pt-s-3);
+}
+
+.erp-price-tags .dash-projects[data-view='list'] .dash-project:has(.dash-project__confirm) {
+  min-block-size: 14rem;
+}
+
+@container pt-dashboard (max-width: 52rem) {
+  .erp-price-tags .dash-hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .erp-price-tags .dash-hero-art {
+    display: none;
+  }
+}
+
+@container pt-projects (max-width: 44rem) {
+  .erp-price-tags .dash-o-recent .dash-section__header--tools {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .erp-price-tags .dash-o-recent .dash-search {
+    flex: 1 1 12rem;
+    min-inline-size: 0;
+  }
+
+  .erp-price-tags .dash-o-recent .dash-search__input {
+    width: 100%;
+  }
+}
+
+@container pt-projects (max-width: 28rem) {
+  .erp-price-tags .dash-o-recent .dash-search {
+    flex-basis: 100%;
+    order: -1;
+  }
+
+  .erp-price-tags .dash-o-recent .dash-segmented button {
+    min-block-size: 2.5rem;
+  }
+
+  .erp-price-tags .dash-o-recent .dash-segmented button span {
+    display: none;
+  }
+
+  .erp-price-tags .dash-projects[data-view='list'] .dash-project {
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+    gap: var(--pt-s-2);
+  }
+}

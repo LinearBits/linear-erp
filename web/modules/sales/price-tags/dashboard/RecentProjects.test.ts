@@ -196,9 +196,11 @@ describe('RecentProjects focus after a card action', () => {
   });
 });
 
+const SEVEN = [...'defg'].map((id) => project(id, 1)).concat(PROJECTS);
+
 describe('RecentProjects search field', () => {
   // The field appears once there are more than six projects.
-  const SEVEN = [...'defg'].map((id) => project(id, 1)).concat(PROJECTS);
+
   const field = () => {
     const html = renderToStaticMarkup(
       createElement(RecentProjects, listProps({ projects: SEVEN })),
@@ -226,5 +228,23 @@ describe('RecentProjects search field', () => {
       createElement(RecentProjects, listProps({ projects: SEVEN, search: ['g', setQuery] })),
     );
     expect(html).toContain('value="g"');
+  });
+});
+
+describe('Project view', () => {
+  it('keeps the same projects and sort controls in the compact project list', () => {
+    const renderView = (mode: 'grid' | 'list') =>
+      renderToStaticMarkup(
+        createElement(RecentProjects, listProps({ projects: SEVEN, view: [mode, vi.fn()] })),
+      );
+    const grid = renderView('grid');
+    const list = renderView('list');
+    expect(grid).toContain('data-view="grid"');
+    expect(list).toContain('data-view="list"');
+    expect(list).toMatch(/aria-label="Project list"[^>]*aria-pressed="true"/);
+    expect(list).toContain('aria-label="Sort projects"');
+    expect(list.match(/class="dash-projects__item"/g)?.length).toBe(
+      grid.match(/class="dash-projects__item"/g)?.length,
+    );
   });
 });

@@ -50,6 +50,7 @@ import { GettingStarted } from './GettingStarted';
 import { BrandKitCard, ImportProjectCard, WhatsNew, WorkspaceOverview } from './RailCards';
 import { CustomizeCard } from './CustomizeCard';
 import './dashboard.css';
+import './studioProjects.css';
 
 export { DashboardToastCard, DashboardToastRegion, toastTimeout } from './DashboardToast';
 
@@ -83,6 +84,9 @@ export function DashboardPage({
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const [showSuggestions, setShowSuggestions] = useScreenPref<boolean>('suggestions', true);
   const [showNews, setShowNews] = useScreenPref<boolean>('whats-new', true);
+  const projectView = useScreenPref<'grid' | 'list'>('recent-projects-view', 'grid', {
+    allowed: ['grid', 'list'],
+  });
 
   const searchRef = useRef<HTMLInputElement>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
@@ -326,6 +330,7 @@ export function DashboardPage({
               writable={workspace.writable}
               searchRef={searchRef}
               search={projectSearch}
+              view={projectView}
               onOpen={openProject}
               onDuplicate={duplicateProject}
               onExport={exportProject}

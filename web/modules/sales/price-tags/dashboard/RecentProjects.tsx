@@ -1,5 +1,15 @@
 import { useMemo, useRef, useState, type RefObject } from 'react';
-import { ArrowDownAZ, ChevronDown, Clock3, Plus, Search, Upload, X } from 'lucide-react';
+import {
+  ArrowDownAZ,
+  ChevronDown,
+  Clock3,
+  LayoutGrid,
+  List,
+  Plus,
+  Search,
+  Upload,
+  X,
+} from 'lucide-react';
 import type { ProjectDoc, ProjectSummary } from '../types';
 import { tooltipProps } from '../components/app/useTooltip';
 import { useMediaQuery } from '../hooks/useMediaQuery';
@@ -29,6 +39,7 @@ interface RecentProjectsProps {
   searchRef: RefObject<HTMLInputElement | null>;
   /** The search text and its setter when the page keeps it; local otherwise. */
   search?: readonly [string, (query: string) => void] | undefined;
+  view?: readonly ['grid' | 'list', (view: 'grid' | 'list') => void];
   onOpen(id: string): void;
   /** Returns the copy's id, or null when no copy was made. */
   onDuplicate(id: string): string | null;
@@ -48,6 +59,7 @@ export function RecentProjects({
   writable,
   searchRef,
   search,
+  view,
   onOpen,
   onDuplicate,
   onExport,
@@ -188,6 +200,26 @@ export function RecentProjects({
           </span>
         </div>
         <div className="dash-tools">
+          {view && (
+            <div className="dash-segmented" role="group" aria-label="Project view">
+              {(['grid', 'list'] as const).map((mode) => {
+                const Icon = mode === 'grid' ? LayoutGrid : List;
+                const label = mode === 'grid' ? 'Project grid' : 'Project list';
+                return (
+                  <button
+                    key={mode}
+                    type="button"
+                    aria-label={label}
+                    aria-pressed={mode === view[0]}
+                    {...tooltipProps(label)}
+                    onClick={() => view[1](mode)}
+                  >
+                    <Icon size={15} aria-hidden="true" />
+                  </button>
+                );
+              })}
+            </div>
+          )}
           {searchable ? (
             <>
               <div className="dash-search">
@@ -237,6 +269,7 @@ export function RecentProjects({
                 <button
                   type="button"
                   aria-pressed={sort === 'recent'}
+                  aria-label="Recent"
                   {...tooltipProps('Sort by last edited')}
                   onClick={() => setSort('recent')}
                 >
@@ -246,6 +279,7 @@ export function RecentProjects({
                 <button
                   type="button"
                   aria-pressed={sort === 'name'}
+                  aria-label="A–Z"
                   {...tooltipProps('Sort by name')}
                   onClick={() => setSort('name')}
                 >
@@ -284,7 +318,7 @@ export function RecentProjects({
           </button>
         </div>
       ) : (
-        <ul className="dash-projects" role="list">
+        <ul className="dash-projects" data-view={view?.[0] ?? 'grid'} role="list">
           {visible.map((summary) => (
             <li key={summary.id} className="dash-projects__item">
               <CardBoundary name="project card" resetKey={summary}>
