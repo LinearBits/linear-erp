@@ -8,14 +8,14 @@ import {
   Send,
   Sigma,
 } from 'lucide-react';
-import { chromeText, cn, useToast } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, useToast } from '@linearbits/sdk/ui';
 import { localIsoDay } from '@erp/kit/days';
 import { formatCount, formatMoney } from '@erp/kit/format';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { ButtonLink } from '@erp/components/ButtonLink';
-import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
+import { KpiStripSkeleton, LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { DataTable } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
 import { KpiRow, LoadFailed } from '@erp/components/HubParts';
@@ -27,6 +27,7 @@ import { financePath } from '../lib/links';
 import { num } from '../lib/statements';
 import {
   FILING_FREQUENCIES,
+  FILING_STATE_LABELS,
   TAX_RETURN_TYPES,
   filingFrequencyOrDefault,
   filingPeriods,
@@ -34,12 +35,15 @@ import {
   filingSummary,
   type FilingFrequency,
   type FilingRow,
+  type FilingState,
   type TaxReturn,
   type TaxReturnType,
 } from '../lib/taxFiling';
 import { filingColumns } from '../ui/filingColumns';
 import { statementPayload } from '../ui/useStatement';
 import { useUrlParams } from '../ui/useUrlParams';
+
+const STATES: readonly FilingState[] = ['open', 'to-generate', 'draft', 'submitted', 'approved'];
 
 /** `getTaxSummary`: output tax less input tax for a window. */
 interface TaxSummary {
@@ -76,6 +80,7 @@ export default function TaxCompliancePage() {
   const today = localIsoDay();
   const type: TaxReturnType = params.get('type') === 'sales_tax' ? 'sales_tax' : 'vat_return';
   const [busy, setBusy] = useState<string | null>(null);
+  const status = STATES.find((state) => state === params.get('status')) ?? 'all';
 
   const setting = useErpResource<string | null>(
     can('systemsetting:view') ? 'entity:SystemSetting:tax-filing-frequency' : null,
@@ -119,6 +124,7 @@ export default function TaxCompliancePage() {
     () => filingSummary(rows, returns.data ?? [], type, today),
     [rows, returns.data, type, today],
   );
+  const visible = status === 'all' ? rows : rows.filter((row) => row.state === status);
   const open = periods[0];
   const accruing = useErpResource<TaxSummary>(
     open ? `fn:getTaxSummary:${open.start}:${today}` : null,
@@ -128,7 +134,7 @@ export default function TaxCompliancePage() {
 
   const move = async (row: FilingRow, fn: 'submitTaxReport' | 'approveTaxReport') => {
     const id = row.taxReturn?.id;
-    if (!id) return;
+    if (!id || !canFile || busy || !ready) return;
     setBusy(id);
     try {
       await callErpFunction(fn, { id });
@@ -149,13 +155,14 @@ export default function TaxCompliancePage() {
 
   const canGenerate = can('taxreport:create');
   const canFile = can('taxreport:edit');
+  const ready = !!returns.data && !returns.error && !returns.loading;
   const generatePath = (row: FilingRow) =>
     financePath('generate-tax-return', { type, start: row.start, end: row.end });
 
   const columns = filingColumns({
     money,
-    canGenerate,
-    canFile,
+    canGenerate: canGenerate && ready,
+    canFile: canFile && ready,
     busy,
     generatePath,
     onMove: (row, fn) => void move(row, fn),
@@ -229,6 +236,30 @@ export default function TaxCompliancePage() {
           }
         />
 
+        {setting.error && (
+          <RefreshFailed
+            quiet
+            what="the filing frequency"
+            error={setting.error}
+            onRetry={setting.reload}
+          />
+        )}
+        {returns.error && returns.data && (
+          <RefreshFailed
+            quiet
+            what="the latest tax returns"
+            error={returns.error}
+            onRetry={returns.reload}
+          />
+        )}
+        {accruing.error && (
+          <RefreshFailed
+            quiet
+            what="the current tax summary"
+            error={accruing.error}
+            onRetry={accruing.reload}
+          />
+        )}
         {returns.loading && !returns.data ? (
           <KpiStripSkeleton count={5} />
         ) : returns.error && !returns.data ? null : (
@@ -281,22 +312,56 @@ export default function TaxCompliancePage() {
         ) : (
           <ErpSection
             title="Filing calendar"
-            count={returns.data ? rows.length : undefined}
+            count={returns.data ? visible.length : undefined}
             description={`${frequency === 'monthly' ? 'Monthly' : 'Quarterly'} periods, the one in progress first.`}
             landmark
             resetKeys={[type, frequency]}
           >
+            <ErpToolbar
+              label="Filter filing periods"
+              print="params"
+              start={
+                <Segments<FilingState | 'all'>
+                  label="Filing status"
+                  value={status}
+                  disabled={busy !== null || !returns.data}
+                  onChange={(next) => set({ status: next === 'all' ? '' : next }, { push: true })}
+                  options={[
+                    { value: 'all', label: 'All', count: returns.data ? rows.length : undefined },
+                    ...STATES.map((state) => ({
+                      value: state,
+                      label: state === 'draft' ? 'Draft' : FILING_STATE_LABELS[state],
+                      count: returns.data
+                        ? rows.filter((row) => row.state === state).length
+                        : undefined,
+                    })),
+                  ]}
+                />
+              }
+            />
             <DataTable
               label="Tax filing calendar"
               columns={columns}
-              rows={rows}
+              rows={visible}
               rowKey={(row) => row.key}
               loading={returns.loading}
               failed={returns.error !== null}
               empty={{
                 icon: <FileSpreadsheet />,
-                title: 'No filing periods',
-                hint: 'Periods appear for the filing frequency picked above.',
+                title: status === 'all' ? 'No filing periods' : 'No periods match this status',
+                hint:
+                  status === 'all'
+                    ? 'Periods appear for the filing frequency picked above.'
+                    : 'Try another status or filing frequency.',
+                action: status !== 'all' && (
+                  <Btn
+                    size="sm"
+                    variant="quiet"
+                    onClick={() => set({ status: '' }, { push: true })}
+                  >
+                    Show all periods
+                  </Btn>
+                ),
               }}
             />
           </ErpSection>

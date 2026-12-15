@@ -525,6 +525,31 @@ describe('Bank reconciliation', () => {
 });
 
 describe('Tax compliance', () => {
+  it('filters the filing calendar through a shareable URL and keeps frequency when clearing it', () => {
+    renderAt(<TaxCompliancePage />, '/?frequency=monthly&status=draft');
+    expect(screen.getByText('No periods match this status')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Show all periods' }));
+    expect(location()).toContain('frequency=monthly');
+    expect(location()).not.toContain('status=');
+    const filters = within(screen.getByRole('group', { name: 'Filing status' }));
+    fireEvent.click(filters.getByRole('button', { name: /Not generated/ }));
+    expect(location()).toContain('status=to-generate');
+    expect(
+      within(screen.getByRole('table', { name: 'Tax filing calendar' })).queryByText('In progress'),
+    ).toBeNull();
+    expect(screen.getAllByRole('link', { name: 'Generate' }).length).toBeGreaterThan(0);
+  });
+
+  it('preserves the reader view with no generate actions and offers a retry for a missing tax summary', () => {
+    mocks.denied.add('taxreport:create');
+    mocks.failing.add('fn:getTaxSummary:');
+    mocks.answers['fn:getTaxSummary:'] = {};
+    renderAt(<TaxCompliancePage />, '/?status=to-generate');
+    expect(screen.queryByRole('link', { name: 'Generate' })).toBeNull();
+    expect(screen.getByRole('table', { name: 'Tax filing calendar' })).toBeTruthy();
+    expect(screen.getByText(/Could not load the current tax summary/)).toBeTruthy();
+  });
+
   it('shows the filing calendar and the printed parameters', () => {
     renderAt(<TaxCompliancePage />);
     expect(screen.getByRole('table', { name: 'Tax filing calendar' })).toBeTruthy();
