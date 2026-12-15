@@ -133,9 +133,11 @@ export function UnifiedLink({
 
 export function WorkspaceSwitcher({
   collapsed,
+  showTooltips = collapsed,
   onSelect,
 }: {
   readonly collapsed: boolean;
+  readonly showTooltips?: boolean | undefined;
   readonly onSelect: (href: string) => void;
 }) {
   const session = useErpSession();
@@ -151,7 +153,7 @@ export function WorkspaceSwitcher({
 
   return (
     <div className="erp-rail__identity flex shrink-0 flex-col gap-1.5 border-b border-edge">
-      <SidebarTooltip label={`${name} — Switch workspace`} enabled={collapsed}>
+      <SidebarTooltip label={`${name} — Switch workspace`} enabled={showTooltips}>
         <a
           href={ERP_PATHS.workspaces}
           onClick={(e) => {
@@ -219,11 +221,13 @@ export function WorkspaceSwitcher({
 /** Admin console for Learn admins, and the ERP platform tab for platform operators. */
 export function AdminLinks({
   collapsed,
+  showTooltips = collapsed,
   showConsole,
   showPlatform,
   onSelect,
 }: {
   readonly collapsed: boolean;
+  readonly showTooltips?: boolean | undefined;
   readonly showConsole: boolean;
   readonly showPlatform: boolean;
   readonly onSelect: (href: string) => void;
@@ -232,7 +236,7 @@ export function AdminLinks({
   if (!showConsole && !showPlatform) return null;
   if (!showConsole) {
     return (
-      <SidebarTooltip label="Platform Admin" enabled={collapsed}>
+      <SidebarTooltip label="Platform Admin" enabled={showTooltips}>
         <UnifiedLink
           href={platformHref}
           hue="indigo"
@@ -249,7 +253,7 @@ export function AdminLinks({
   }
   return (
     <>
-      <SidebarTooltip label="Admin console" enabled={collapsed}>
+      <SidebarTooltip label="Admin console" enabled={showTooltips}>
         <UnifiedLink
           href={getAdminUrl()}
           hue="indigo"
@@ -313,9 +317,11 @@ function resolvePinnedHref(rawPath: string): string {
 
 export function PinnedScreens({
   collapsed,
+  showTooltips = collapsed,
   onSelect,
 }: {
   readonly collapsed: boolean;
+  readonly showTooltips?: boolean | undefined;
   readonly onSelect: (href: string) => void;
 }) {
   const session = useErpSession();
@@ -348,7 +354,7 @@ export function PinnedScreens({
           const label = context ? `${screen.label} · ${context}` : screen.label;
           return (
             <li key={screen.path} className="erp-rail__pinned-row group/pin relative">
-              <SidebarTooltip label={label} enabled={collapsed}>
+              <SidebarTooltip label={label} enabled={showTooltips}>
                 <UnifiedLink
                   href={href}
                   exact
@@ -396,12 +402,14 @@ export function PinnedScreens({
 export function ModuleLink({
   module,
   collapsed,
+  showTooltips = collapsed,
   open,
   hasChildren,
   onSelect,
 }: {
   readonly module: PlatformModule;
   readonly collapsed: boolean;
+  readonly showTooltips?: boolean | undefined;
   readonly open: boolean;
   readonly hasChildren: boolean;
   readonly onSelect: (href: string) => void;
@@ -409,7 +417,7 @@ export function ModuleLink({
   const Icon = module.icon;
   const href = resolveModuleScreenHref(module);
   return (
-    <SidebarTooltip label={module.title} enabled={collapsed}>
+    <SidebarTooltip label={module.title} enabled={showTooltips}>
       <UnifiedLink
         href={href}
         exact={hasChildren && open}

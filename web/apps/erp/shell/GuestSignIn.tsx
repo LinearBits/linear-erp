@@ -5,14 +5,16 @@ import { openAuthDialog } from '@/platform/session/authDialogStore';
 /** Takes the workspace switcher's place for signed-out viewers: workspaces need an account. */
 export function GuestSignIn({
   collapsed,
+  showTooltips = collapsed,
   onNavigate,
 }: {
   readonly collapsed: boolean;
+  readonly showTooltips?: boolean | undefined;
   readonly onNavigate?: (() => void) | undefined;
 }) {
   return (
     <div className="erp-rail__identity flex shrink-0 flex-col border-b border-edge">
-      <SidebarTooltip label="Sign in" enabled={collapsed}>
+      <SidebarTooltip label="Sign in" enabled={showTooltips}>
         <button
           type="button"
           onClick={() => {

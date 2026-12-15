@@ -148,18 +148,20 @@ const CAREER_WORKSPACE_ITEMS: readonly TrackNavItem[] = [
 function RailItemLink({
   item,
   collapsed,
+  showTooltips,
   currentPath,
   onSelect,
 }: {
   readonly item: TrackNavItem;
   readonly collapsed: boolean;
+  readonly showTooltips: boolean;
   readonly currentPath: string;
   readonly onSelect: (href: string) => void;
 }) {
   const Icon = item.icon;
   const exactForCourses = item.id === 'courses' && currentPath.startsWith('/learn/map/design');
   return (
-    <SidebarTooltip label={item.label} enabled={collapsed}>
+    <SidebarTooltip label={item.label} enabled={showTooltips}>
       <UnifiedLink
         href={item.href}
         exact={Boolean(item.exact || exactForCourses)}
@@ -190,6 +192,7 @@ function RailItemLink({
  */
 export function TechPrepRail({
   collapsed,
+  showTooltips = collapsed,
   isGuest,
   currentPath,
   navRef,
@@ -207,6 +210,7 @@ export function TechPrepRail({
   onOpenPalette,
 }: {
   readonly collapsed: boolean;
+  readonly showTooltips?: boolean | undefined;
   readonly isGuest: boolean;
   readonly currentPath: string;
   readonly navRef: React.RefObject<HTMLElement | null>;
@@ -265,11 +269,12 @@ export function TechPrepRail({
   return (
     <div className="flex h-full min-h-0 flex-col">
       {isGuest ? (
-        <GuestSignIn collapsed={collapsed} onNavigate={onNavigate} />
+        <GuestSignIn collapsed={collapsed} showTooltips={showTooltips} onNavigate={onNavigate} />
       ) : (
         <ProductSwitcher
           activeProduct={isCareer ? 'jobs' : 'learn'}
           collapsed={collapsed}
+          showTooltips={showTooltips}
           isGuest={isGuest}
           hasLearn={hasLearn}
           hasCareer={hasCareer}
@@ -288,7 +293,7 @@ export function TechPrepRail({
             collapsed && 'justify-center px-0',
           )}
         >
-          <SidebarTooltip label="Search & Jump to…" shortcut={shortcutHint('K')} enabled={collapsed}>
+          <SidebarTooltip label="Search & Jump to…" shortcut={shortcutHint('K')} enabled={showTooltips}>
             <button
               type="button"
               onClick={onOpenPalette}
@@ -331,6 +336,7 @@ export function TechPrepRail({
                   <RailItemLink
                     item={item}
                     collapsed={collapsed}
+                    showTooltips={showTooltips}
                     currentPath={currentPath}
                     onSelect={onSelect}
                   />
@@ -356,7 +362,7 @@ export function TechPrepRail({
             >
               {isCareer && hasLearn ? (
                 <li className={collapsed ? 'w-full' : undefined}>
-                  <SidebarTooltip label="Tech Prep" enabled={collapsed}>
+                  <SidebarTooltip label="Tech Prep" enabled={showTooltips}>
                     <UnifiedLink
                       href="/learn"
                       hue="teal"
@@ -376,7 +382,7 @@ export function TechPrepRail({
                 </li>
               ) : !isCareer && hasCareer ? (
                 <li className={collapsed ? 'w-full' : undefined}>
-                  <SidebarTooltip label="Linear Jobs" enabled={collapsed}>
+                  <SidebarTooltip label="Linear Jobs" enabled={showTooltips}>
                     <UnifiedLink
                       href="/jobs"
                       hue="teal"
@@ -417,6 +423,7 @@ export function TechPrepRail({
         ) : null}
         <ErpSidebarHelpPopover
           collapsed={collapsed}
+          showTooltips={showTooltips}
           onNavigate={onNavigate}
           onOpenChange={onPopoverOpenChange}
         />

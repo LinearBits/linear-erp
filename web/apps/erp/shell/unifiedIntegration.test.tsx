@@ -12,8 +12,17 @@ import {
   resetErpSessionForTests,
 } from '@erp-platform/api/session';
 import { isPersonalReady, PLATFORM_CATEGORIES, type PlatformModule } from '@linearbits/sdk';
-import { resetAppSidebarPrefsForTests, setAppSidebarBehavior } from '@/shell/chrome';
-import { DEFAULT_ERP_PREFS, updateErpPrefs, withSidebarBehavior } from '@erp/hooks/useErpPrefs';
+import {
+  readAppSidebarBehavior,
+  resetAppSidebarPrefsForTests,
+  setAppSidebarBehavior,
+} from '@/shell/chrome';
+import {
+  DEFAULT_ERP_PREFS,
+  readErpPrefs,
+  updateErpPrefs,
+  withSidebarBehavior,
+} from '@erp/hooks/useErpPrefs';
 import { ERP_MODULES, groupErpModules } from './moduleRegistry';
 
 const navMock = vi.hoisted(() => ({
@@ -626,5 +635,35 @@ describe('Unified ERP shell integration', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: /Switch product/ }));
     expect(screen.queryByRole('menuitem', { name: /Linear ERP/ })).toBeNull();
+  });
+
+  it('reconciles migrated legacy ERP rail prefs and offline Settings changes on mount', async () => {
+    window.history.replaceState(null, '', '/learn');
+    // Case 1: existing user had ERP rail collapsed before appSidebarPrefs stored behavior.
+    updateErpPrefs(() => withSidebarBehavior(DEFAULT_ERP_PREFS, 'closed'));
+    const first = render(<ErpSidebarHost />);
+    await waitFor(() => {
+      expect(readAppSidebarBehavior()).toBe('closed');
+    });
+    expect(
+      screen.getByRole('complementary', { name: 'Workspace sidebar' }).getAttribute('data-behavior'),
+    ).toBe('closed');
+    first.unmount();
+
+    // Case 2: user changes Sidebar control in Settings while ErpSidebarHost is unmounted.
+    setAppSidebarBehavior('open');
+    const second = render(<ErpSidebarHost />);
+    await waitFor(() => {
+      expect(readErpPrefs().sidebarBehavior).toBe('open');
+    });
+    expect(
+      screen.getByRole('complementary', { name: 'Workspace sidebar' }).getAttribute('data-behavior'),
+    ).toBe('open');
+    second.unmount();
+
+    // Skeleton matches the explicit Settings choice on next paint before host mounts.
+    const skeletonView = render(<ErpRailSkeleton />);
+    const skeleton = skeletonView.container.querySelector<HTMLElement>('[data-erp-rail-skeleton]');
+    expect(skeleton?.style.width).toBe('var(--studio-rail-w, 13.5rem)');
   });
 });

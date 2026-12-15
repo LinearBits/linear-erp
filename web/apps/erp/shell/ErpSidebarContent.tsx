@@ -60,6 +60,7 @@ import {
  */
 export function ErpSidebarContent({
   collapsed,
+  showTooltips = collapsed,
   sidebarBehavior = 'expandable',
   autoCollapsed = false,
   onChangeBehavior,
@@ -70,6 +71,7 @@ export function ErpSidebarContent({
   learnSection,
 }: {
   readonly collapsed: boolean;
+  readonly showTooltips?: boolean | undefined;
   readonly sidebarBehavior?: SidebarBehavior | undefined;
   readonly autoCollapsed?: boolean | undefined;
   readonly onChangeBehavior?: ((next: SidebarBehavior) => void) | undefined;
@@ -164,6 +166,7 @@ export function ErpSidebarContent({
     return (
       <TechPrepRail
         collapsed={collapsed}
+        showTooltips={showTooltips}
         isGuest={isGuest}
         currentPath={currentPath}
         navRef={navRef}
@@ -229,6 +232,7 @@ export function ErpSidebarContent({
                   <ModuleLink
                     module={module}
                     collapsed={collapsed}
+                    showTooltips={showTooltips}
                     open={open}
                     hasChildren={children.length > 0}
                     onSelect={handleSelect}
@@ -262,9 +266,13 @@ export function ErpSidebarContent({
   return (
     <div className="flex h-full min-h-0 flex-col">
       {isGuest ? (
-        <GuestSignIn collapsed={collapsed} onNavigate={onNavigate} />
+        <GuestSignIn collapsed={collapsed} showTooltips={showTooltips} onNavigate={onNavigate} />
       ) : (
-        <WorkspaceSwitcher collapsed={collapsed} onSelect={handleSelect} />
+        <WorkspaceSwitcher
+          collapsed={collapsed}
+          showTooltips={showTooltips}
+          onSelect={handleSelect}
+        />
       )}
       {onOpenPalette && (
         <div
@@ -273,7 +281,7 @@ export function ErpSidebarContent({
             collapsed && 'justify-center px-0',
           )}
         >
-          <SidebarTooltip label="Search & Jump to…" shortcut={shortcutHint('K')} enabled={collapsed}>
+          <SidebarTooltip label="Search & Jump to…" shortcut={shortcutHint('K')} enabled={showTooltips}>
             <button
               type="button"
               onClick={onOpenPalette}
@@ -378,7 +386,7 @@ export function ErpSidebarContent({
           <>
             {learnSlot && learnTop && <LearnSectionSlot>{learnSlot}</LearnSectionSlot>}
             <div className={cn('flex flex-col gap-0.5', collapsed && 'items-center')}>
-              <SidebarTooltip label="Home" enabled={collapsed}>
+              <SidebarTooltip label="Home" enabled={showTooltips}>
                 <UnifiedLink
                   href={ERP_PATHS.workspace}
                   alias={ERP_PATHS.home}
@@ -394,7 +402,7 @@ export function ErpSidebarContent({
                 </UnifiedLink>
               </SidebarTooltip>
               {!isGuest && (
-                <SidebarTooltip label="Apps" enabled={collapsed}>
+                <SidebarTooltip label="Apps" enabled={showTooltips}>
                   <UnifiedLink
                     href={ERP_PATHS.apps}
                     exact
@@ -409,7 +417,7 @@ export function ErpSidebarContent({
                   </UnifiedLink>
                 </SidebarTooltip>
               )}
-              <SidebarTooltip label="Back to Tech Prep" enabled={collapsed}>
+              <SidebarTooltip label="Back to Tech Prep" enabled={showTooltips}>
                 <UnifiedLink
                   href="/learn"
                   exact
@@ -425,10 +433,15 @@ export function ErpSidebarContent({
               </SidebarTooltip>
             </div>
 
-            <PinnedScreens collapsed={collapsed} onSelect={handleSelect} />
+            <PinnedScreens
+              collapsed={collapsed}
+              showTooltips={showTooltips}
+              onSelect={handleSelect}
+            />
 
             <AdminLinks
               collapsed={collapsed}
+              showTooltips={showTooltips}
               showConsole={viewerAccess.canOpenAdmin}
               showPlatform={!isGuest && directory.data?.canLaunchPlatformAdmin === true}
               onSelect={handleSelect}
@@ -487,6 +500,7 @@ export function ErpSidebarContent({
         )}
         <ErpSidebarHelpPopover
           collapsed={collapsed}
+          showTooltips={showTooltips}
           onNavigate={onNavigate}
           onOpenChange={onPopoverOpenChange}
         />
