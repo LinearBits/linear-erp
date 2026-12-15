@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { usePageShortcuts } from '@erp/components/pageKeys';
+import { formatMoney } from '@erp/kit/format';
 import { SalesDocumentView } from './SalesDocumentView';
 
 const { reload, doc, invoke, printElement, updateEntity, denied } = vi.hoisted(() => ({
@@ -84,6 +85,45 @@ afterEach(() => {
 });
 
 describe('SalesDocumentView', () => {
+  it('switches between the full paper and searchable lines without changing the printed document', () => {
+    doc.error = null;
+    doc.data = {
+      id: 'inv-1',
+      invoice_number: 'INV-0042',
+      invoice_type: 'sales',
+      currency: 'EUR',
+      status: 'sent',
+      total: 135,
+      items: [
+        { product_name: 'Desk', quantity: 2, unit_price: 60, discount_amount: 5 },
+        { product_name: 'Lamp', quantity: 1, unit_price: 20 },
+      ],
+    };
+    render(
+      <MemoryRouter initialEntries={['/erp/sales/invoice?id=inv-1']}>
+        <SalesDocumentView kind="invoice" />
+      </MemoryRouter>,
+    );
+    const paper = document.querySelector('[data-paper]');
+    expect(screen.getByRole('button', { name: 'Fit' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Actual size' }));
+    expect(screen.getByRole('region', { name: 'Print preview' }).tabIndex).toBe(0);
+    fireEvent.click(screen.getByRole('button', { name: /^Line items/ }));
+    const list = screen.getByRole('list', { name: 'Document line items' });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(2);
+    expect(within(list).getByText(formatMoney(115, 'EUR'))).toBeTruthy();
+    const search = screen.getByRole('searchbox', { name: 'Search line items' });
+    fireEvent.change(search, { target: { value: 'lamp' } });
+    expect(within(list).queryByText('Desk')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Print' }));
+    expect(printElement).toHaveBeenCalledWith(paper, expect.any(String));
+    expect(paper?.textContent).toContain('Desk');
+    fireEvent.change(search, { target: { value: 'missing' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(document.activeElement).toBe(search);
+    expect(screen.getByRole('list', { name: 'Document line items' }).textContent).toContain('Desk');
+  });
+
   it('lets a salesperson supply a warehouse after automatic selection is refused', async () => {
     doc.error = null;
     doc.data = {

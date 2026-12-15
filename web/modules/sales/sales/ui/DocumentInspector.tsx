@@ -15,6 +15,7 @@ export interface LinkedGroup {
   readonly query: LinkQuery;
   readonly rows: readonly ErpRecord[];
   readonly failed: boolean;
+  readonly denied?: boolean;
 }
 
 function Block({
@@ -44,7 +45,14 @@ function SideRow({ label, children }: { readonly label: string; readonly childre
   return (
     <div className="flex min-w-0 items-baseline justify-between gap-3">
       <dt className={cn(chromeText.xs, 'text-ink3')}>{label}</dt>
-      <dd className={cn(chromeText.sm, 'erp-num m-0 min-w-0 truncate text-ink')}>{children}</dd>
+      <dd
+        className={cn(
+          chromeText.sm,
+          'm-0 min-w-0 text-end text-ink tabular-nums [overflow-wrap:anywhere]',
+        )}
+      >
+        {children}
+      </dd>
     </div>
   );
 }
@@ -64,9 +72,11 @@ export function DocumentInspector({
   money,
   currency,
   canRecordPayment,
+  canOpenCustomer,
   queries,
   links,
   linksLoading,
+  onRetryLinks,
   footer,
 }: {
   readonly id: string;
@@ -79,9 +89,11 @@ export function DocumentInspector({
   readonly money: (value: number) => string;
   readonly currency: string | undefined;
   readonly canRecordPayment: boolean;
+  readonly canOpenCustomer: boolean;
   readonly queries: readonly LinkQuery[];
   readonly links: readonly LinkedGroup[] | null;
   readonly linksLoading: boolean;
+  readonly onRetryLinks: () => void;
   readonly footer?: ReactNode;
 }) {
   const customerId = text(record['customer_id']);
@@ -154,7 +166,7 @@ export function DocumentInspector({
       )}
 
       <Block title="Customer">
-        {customerId ? (
+        {customerId && canOpenCustomer ? (
           <Link
             to={`${erpModulePath('customers', 'profile')}?id=${encodeURIComponent(customerId)}`}
             className={cn(
@@ -166,6 +178,10 @@ export function DocumentInspector({
             <UserRound aria-hidden="true" className="size-3.5" />
             {text(record['customer_name']) || 'Open the customer'}
           </Link>
+        ) : text(record['customer_name']) ? (
+          <p className={cn(chromeText.sm, 'break-words text-ink')}>
+            {text(record['customer_name'])}
+          </p>
         ) : (
           <p className={cn(chromeText.sm, 'text-ink3')}>No customer on this document.</p>
         )}
@@ -192,11 +208,24 @@ export function DocumentInspector({
         ) : linksLoading && !links ? (
           <Skeleton className="h-12 w-full" />
         ) : (
-          (links ?? []).map(({ query, rows, failed }) => (
+          (links ?? []).map(({ query, rows, failed, denied }) => (
             <div key={query.id} className="flex flex-col gap-1">
               <p className={cn(chromeText.xs, 'font-medium text-ink3')}>{query.label}</p>
-              {failed ? (
+              {denied ? (
                 <p className={cn(chromeText.xs, 'text-ink3')}>You cannot see these.</p>
+              ) : failed ? (
+                <button
+                  type="button"
+                  className={cn(
+                    chromeText.xs,
+                    focusRing,
+                    'min-h-8 self-start rounded border border-edge px-2 hover:bg-panel2',
+                  )}
+                  onClick={onRetryLinks}
+                  disabled={linksLoading}
+                >
+                  Retry {query.label.toLowerCase()}
+                </button>
               ) : rows.length === 0 ? (
                 <p className={cn(chromeText.xs, 'text-ink3')}>None yet.</p>
               ) : (

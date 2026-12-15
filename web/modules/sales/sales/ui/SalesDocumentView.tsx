@@ -12,7 +12,8 @@ import {
   getEntity,
   listEntities,
 } from '@erp-platform/api/client';
-import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan, useErpCompany, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { ButtonLink } from '@erp/components/ButtonLink';
@@ -50,6 +51,7 @@ import { CreditNoteSheet } from './CreditNoteSheet';
 import { PartInvoiceSheet } from './PartInvoiceSheet';
 import { hasOpenLines, orderInvoiceLines } from '../lib/orderInvoicing';
 import { DocumentPaper, paperCompany } from './DocumentPaper';
+import { DocumentPreview } from './DocumentPreview';
 import { OpenRecordPage } from './OpenRecordPage';
 import { actionConfirmTitle } from '@erp/kit/actionRules';
 import { RecordAutomationsButton } from '@erp/components/EntityAutomations';
@@ -81,8 +83,9 @@ async function loadLinks(
                 })
               ).items;
         return { query, rows, failed: false };
-      } catch {
-        return { query, rows: [], failed: true };
+      } catch (error) {
+        const status = (error as { status?: unknown } | null)?.status;
+        return { query, rows: [], failed: true, denied: status === 401 || status === 403 };
       }
     }),
   );
@@ -144,7 +147,7 @@ function DocumentScreen({
   const [invoicingPart, setInvoicingPart] = useState(false);
   const busy = running !== null;
 
-  const doc = useErpResource(`entity:${requested.entity}:sales-doc:${id}`, (signal) =>
+  const doc = useReviewResource(`entity:${requested.entity}:sales-doc:${id}`, (signal) =>
     getEntity(requested.entity, id, signal),
   );
   const record = doc.data;
@@ -152,18 +155,18 @@ function DocumentScreen({
     record && requested.entity === 'Invoice' ? DOCUMENT_SPECS[invoiceKind(record)] : requested;
   const customerId = record ? text(record['customer_id']) : '';
   const needsCustomer = spec.entity !== 'Invoice' || !text(record?.['customer_address']);
-  const customer = useErpResource(
+  const customer = useReviewResource(
     customerId && needsCustomer && can('customers:view')
       ? `entity:Customer:sales-doc-billto:${customerId}`
       : null,
     (signal) => getEntity('Customer', customerId, signal).catch(() => null),
   );
-  const companyRecord = useErpResource(
+  const companyRecord = useReviewResource(
     company?.id ? `entity:Company:sales-doc-header:${company.id}` : null,
     (signal) => getEntity('Company', company?.id ?? '', signal).catch(() => null),
   );
   const queries = record ? linkQueries(spec.kind, record) : [];
-  const links = useErpResource(
+  const links = useReviewResource(
     record && queries.length ? `sales:doc-links:${spec.kind}:${id}` : null,
     (signal) => loadLinks(queries, signal),
   );
@@ -360,6 +363,14 @@ function DocumentScreen({
         </div>
       }
     >
+      {doc.error && (
+        <LoadFailed
+          quiet
+          title="This document could not be refreshed."
+          error={doc.error}
+          onRetry={doc.reload}
+        />
+      )}
       <SplitView
         inspectorTitle="Document details"
         width="18rem"
@@ -375,9 +386,11 @@ function DocumentScreen({
             money={money}
             currency={currency}
             canRecordPayment={can('payment:create')}
+            canOpenCustomer={can('customers:view')}
             queries={queries}
             links={links.data ?? null}
             linksLoading={links.loading}
+            onRetryLinks={links.reload}
             footer={
               actions.length === 0 && spec.actions.length > 0 && !canPay && !canCredit ? (
                 <EmptyState
@@ -390,8 +403,8 @@ function DocumentScreen({
           />
         }
       >
-        <div className="min-w-0 overflow-x-auto rounded-[var(--radius)] border border-edge bg-panel2 p-3 sm:p-5">
-          <PanelBoundary what={`the ${spec.title.toLowerCase()}`} resetKeys={[record]}>
+        <PanelBoundary what={`the ${spec.title.toLowerCase()}`} resetKeys={[record]}>
+          <DocumentPreview key={id} record={record} total={totals.total} money={money}>
             <DocumentPaper
               ref={paperRef}
               spec={spec}
@@ -400,8 +413,8 @@ function DocumentScreen({
               customer={customer.data ?? null}
               currency={currency}
             />
-          </PanelBoundary>
-        </div>
+          </DocumentPreview>
+        </PanelBoundary>
       </SplitView>
 
       {pending?.input && (

@@ -1,0 +1,33 @@
+.erp-document-preview {
+  min-inline-size: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.erp-document-preview__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.5rem 0.75rem;
+  border-block-end: 1px solid var(--border);
+}
+
+.erp-document-preview__bar .erp-segments {
+  border: none;
+}
+
+.erp-document-preview__paper {
+  background: var(--surface-2);
+  padding: clamp(0.5rem, 1.5vw, 1.25rem);
+}
+
+.erp-document-preview__page {
+  inline-size: 210mm;
+  margin-inline: auto;
+  overflow-wrap: normal;
+}
