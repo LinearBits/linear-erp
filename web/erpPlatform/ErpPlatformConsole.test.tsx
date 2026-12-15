@@ -388,3 +388,56 @@ describe('Platform operations', () => {
     ).toBe(true);
   });
 });
+
+describe('Billing plan access', () => {
+  const plan = {
+    name: 'Growth',
+    code: 'pro',
+    currency: 'USD',
+    price_monthly_cents: 1200,
+    price_yearly_cents: 12000,
+    included_modules: ['inventory', 'crm'],
+    is_active: true,
+  };
+  it('shows pricing and accurate subscription counts while keeping manager delegates in view mode', () => {
+    reads.set('platform:plans', { data: [plan] });
+    reads.set('platform:tenants', {
+      data: [{ subscription_plan: ' PRO ' }, { subscription_plan: 'free' }],
+    });
+    const view = render(<ErpPlatformConsole tab="billing" canManage />);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'New plan' }).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'View Growth' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'View Plan · pro' }));
+    const overview = within(dialog.getByLabelText('Plan overview'));
+    expect(overview.getByText('1')).toBeTruthy();
+    expect(overview.getByText('2')).toBeTruthy();
+    expect(dialog.getByDisplayValue('Growth').closest('fieldset')?.disabled).toBe(true);
+    expect(dialog.getByRole<HTMLButtonElement>('button', { name: 'Save plan' }).disabled).toBe(
+      true,
+    );
+    reads.set('platform:plans', { data: [plan], error: 'No access' });
+    view.rerender(<ErpPlatformConsole tab="billing" canManage />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByText('Growth')).toBeNull();
+  });
+
+  it('allows owners to preview plan fields even when tenant counts are unavailable', () => {
+    reads.set('platform:plans', { data: [plan] });
+    reads.set('platform:tenants', { data: [], error: 'Tenant counts unavailable' });
+    render(<ErpPlatformConsole tab="billing" canManage isOwner />);
+    expect(screen.getByRole('alert').textContent).toContain('Tenant counts unavailable');
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search billing plans' }), {
+      target: { value: 'crm' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Growth' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Edit Plan · pro' }));
+    expect(dialog.getByDisplayValue('Growth').closest('fieldset')?.disabled).toBe(false);
+    expect(dialog.getByRole<HTMLButtonElement>('button', { name: 'Save plan' }).disabled).toBe(
+      false,
+    );
+    const overview = within(dialog.getByLabelText('Plan overview'));
+    expect(overview.getByText('—')).toBeTruthy();
+    fireEvent.change(dialog.getByDisplayValue('USD'), { target: { value: 'E' } });
+    expect(overview.getAllByText('—')).toHaveLength(3);
+  });
+});

@@ -1,16 +1,6 @@
-import { useState, type FormEvent } from 'react';
-import { CreditCard, Pencil, Plus } from 'lucide-react';
-import {
-  Btn,
-  Chip,
-  EmptyState,
-  Field,
-  Notice,
-  Skeleton,
-  TextArea,
-  TextInput,
-  useToast,
-} from '@linearbits/sdk/ui';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Eye, Pencil, Plus } from 'lucide-react';
+import { Btn, Chip, Field, TextArea, TextInput, useToast } from '@linearbits/sdk/ui';
 import {
   fetchPlatformPlans,
   fetchPlatformTenantSummaries,
@@ -18,17 +8,20 @@ import {
   type PlatformPlan,
 } from './api/platformApi';
 import { formatMinorUnits } from '@erp/kit/format';
-import { invalidateErpResources, useErpResource } from './api/useErpResource';
+import { invalidateErpResources } from './api/useErpResource';
 import {
   manageControl,
   ownerControl,
   useErpPlatformCanManage,
   useErpPlatformIsOwner,
 } from './access';
-import { ErpPanel } from './ui';
+import { usePlatformRead } from './usePlatformRead';
+import { PlatformCollection } from './PlatformCollection';
+import { PlatformReadNotice } from './PlatformResults';
 import { Sheet } from '@linearbits/sdk/ui';
 
 function money(cents: number, currency: string): string {
+  if (currency && !/^[a-z]{3}$/i.test(currency)) return '—';
   return formatMinorUnits(cents, currency || 'USD');
 }
 
@@ -50,14 +43,24 @@ export function PlatformBillingTab() {
   const toast = useToast();
   const canManage = useErpPlatformCanManage();
   const isOwner = useErpPlatformIsOwner();
-  const plans = useErpResource('platform:plans', fetchPlatformPlans, { unscoped: true });
-  const tenants = useErpResource('platform:tenants', fetchPlatformTenantSummaries, {
-    unscoped: true,
-  });
+  const canEdit = canManage && isOwner;
+  const plans = usePlatformRead('platform:plans', fetchPlatformPlans);
+  const tenants = usePlatformRead('platform:tenants', fetchPlatformTenantSummaries);
 
-  const [editing, setEditing] = useState<{ plan: PlatformPlan; isNew: boolean } | null>(null);
+  const [draft, setEditing] = useState<{ plan: PlatformPlan; isNew: boolean } | null>(null);
   const [modulesText, setModulesText] = useState('');
   const [saving, setSaving] = useState(false);
+
+  const editing =
+    draft && (draft.isNew ? canEdit : plans.data?.some((plan) => plan.code === draft.plan.code))
+      ? draft
+      : null;
+  useEffect(() => {
+    if (draft && !editing) {
+      setEditing(null);
+      setModulesText('');
+    }
+  }, [draft, editing]);
 
   const tenantsByPlan = new Map<string, number>();
   for (const t of tenants.data ?? []) {
@@ -74,7 +77,7 @@ export function PlatformBillingTab() {
 
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
-    if (!editing) return;
+    if (!canEdit || !editing || saving) return;
     setSaving(true);
     try {
       const included_modules = modulesText
@@ -94,8 +97,17 @@ export function PlatformBillingTab() {
 
   return (
     <div className="space-y-4">
-      <ErpPanel
+      {tenants.error && <PlatformReadNotice read={tenants} label="tenant counts" />}
+      <PlatformCollection
         title="Platform Billing Plans"
+        label="billing plans"
+        read={plans}
+        empty="No billing plans configured"
+        terms={(plan) => [plan.name, plan.code, plan.description, ...(plan.included_modules ?? [])]}
+        filters={[
+          { label: 'Active', matches: (plan) => plan.is_active },
+          { label: 'Inactive', matches: (plan) => !plan.is_active },
+        ]}
         actions={
           <Btn
             size="sm"
@@ -108,39 +120,42 @@ export function PlatformBillingTab() {
           </Btn>
         }
       >
-        {plans.error && (
-          <Notice
-            className="m-3"
-            badge="Error"
-            badgeTone="warning"
-            title="Could not load plans"
-            description={plans.error}
-          />
-        )}
-        {plans.loading && !plans.data ? (
-          <div className="space-y-2 p-4">
-            <Skeleton className="h-8 w-full" />
-            <Skeleton className="h-8 w-full" />
-          </div>
-        ) : (plans.data ?? []).length === 0 ? (
-          <EmptyState icon={<CreditCard />} title="No billing plans configured" />
-        ) : (
+        {(visible) => (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+            <table
+              aria-label="Billing plans"
+              className="erp-directory erp-directory--plans w-full text-left text-sm"
+            >
               <thead className="border-b border-edge bg-panel2 text-xs text-ink3 uppercase">
                 <tr>
-                  <th className="px-3 py-2">Plan</th>
-                  <th className="px-3 py-2 text-right">Monthly</th>
-                  <th className="px-3 py-2 text-right">Yearly</th>
-                  <th className="px-3 py-2">Stripe</th>
-                  <th className="px-3 py-2 text-right">Modules</th>
-                  <th className="px-3 py-2 text-right">Tenants</th>
-                  <th className="px-3 py-2">Status</th>
-                  <th className="px-3 py-2 text-right">Edit</th>
+                  <th scope="col" className="px-3 py-2">
+                    Plan
+                  </th>
+                  <th scope="col" className="px-3 py-2 text-right">
+                    Monthly
+                  </th>
+                  <th scope="col" className="px-3 py-2 text-right">
+                    Yearly
+                  </th>
+                  <th scope="col" className="px-3 py-2">
+                    Stripe
+                  </th>
+                  <th scope="col" className="px-3 py-2 text-right">
+                    Modules
+                  </th>
+                  <th scope="col" className="px-3 py-2 text-right">
+                    Tenants
+                  </th>
+                  <th scope="col" className="px-3 py-2">
+                    Status
+                  </th>
+                  <th scope="col" className="px-3 py-2 text-right">
+                    {canEdit ? 'Edit' : 'View'}
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-edge">
-                {(plans.data ?? []).map((plan) => (
+                {visible.map((plan) => (
                   <tr key={plan.code} className="hover:bg-panel2/60">
                     <td className="px-3 py-2">
                       <div className="font-medium text-ink">{plan.name}</div>
@@ -164,7 +179,7 @@ export function PlatformBillingTab() {
                       {plan.included_modules?.length ?? 0}
                     </td>
                     <td className="px-3 py-2 text-right tabular-nums text-ink2">
-                      {tenantsByPlan.get(plan.code.toLowerCase()) ?? 0}
+                      {tenants.data ? (tenantsByPlan.get(plan.code.toLowerCase()) ?? 0) : '—'}
                     </td>
                     <td className="px-3 py-2">
                       <Chip tone={plan.is_active ? 'good' : 'muted'}>
@@ -175,10 +190,12 @@ export function PlatformBillingTab() {
                       <Btn
                         size="xs"
                         variant="ghost"
-                        icon={<Pencil className="size-3" />}
+                        icon={canEdit ? <Pencil className="size-3" /> : <Eye className="size-3" />}
+                        aria-haspopup="dialog"
+                        aria-label={`${canEdit ? 'Edit' : 'View'} ${plan.name}`}
                         onClick={() => openEditor(plan, false)}
                       >
-                        {canManage ? 'Edit' : 'View'}
+                        {canEdit ? 'Edit' : 'View'}
                       </Btn>
                     </td>
                   </tr>
@@ -187,16 +204,42 @@ export function PlatformBillingTab() {
             </table>
           </div>
         )}
-      </ErpPanel>
+      </PlatformCollection>
 
       <Sheet
         open={editing !== null}
         onClose={() => setEditing(null)}
-        title={editing?.isNew ? 'Create Billing Plan' : `Edit Plan · ${editing?.plan.code ?? ''}`}
+        title={
+          editing?.isNew
+            ? 'Create Billing Plan'
+            : `${canEdit ? 'Edit' : 'View'} Plan · ${editing?.plan.code ?? ''}`
+        }
       >
         {editing && (
-          <form onSubmit={(e) => void handleSave(e)} className="space-y-3">
-            <fieldset disabled={!canManage} className="m-0 min-w-0 space-y-3 border-0 p-0">
+          <form onSubmit={(e) => void handleSave(e)} className="erp-platform-details space-y-4">
+            {!editing.isNew && (
+              <dl className="erp-platform-fields" aria-label="Plan overview">
+                <div>
+                  <dt>Monthly</dt>
+                  <dd>{money(editing.plan.price_monthly_cents, editing.plan.currency)}</dd>
+                </div>
+                <div>
+                  <dt>Yearly</dt>
+                  <dd>{money(editing.plan.price_yearly_cents, editing.plan.currency)}</dd>
+                </div>
+                <div>
+                  <dt>Tenants</dt>
+                  <dd>
+                    {tenants.data ? (tenantsByPlan.get(editing.plan.code.toLowerCase()) ?? 0) : '—'}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Included modules</dt>
+                  <dd>{modulesText.split(',').filter((item) => item.trim()).length}</dd>
+                </div>
+              </dl>
+            )}
+            <fieldset disabled={!canEdit || saving} className="m-0 min-w-0 space-y-3 border-0 p-0">
               <Field label="Code" dense>
                 <TextInput
                   value={editing.plan.code}
@@ -229,7 +272,7 @@ export function PlatformBillingTab() {
                   }
                 />
               </Field>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="erp-platform-plan-fields grid grid-cols-3 gap-2">
                 <Field label="Currency" dense>
                   <TextInput
                     value={editing.plan.currency}
@@ -268,7 +311,7 @@ export function PlatformBillingTab() {
                   />
                 </Field>
               </div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="erp-platform-plan-fields grid grid-cols-2 gap-2">
                 <Field label="Stripe monthly price ID" dense>
                   <TextInput
                     value={editing.plan.stripe_price_monthly ?? ''}
@@ -318,7 +361,7 @@ export function PlatformBillingTab() {
             </fieldset>
             <div className="flex justify-end gap-2 pt-2">
               <Btn type="button" variant="ghost" onClick={() => setEditing(null)}>
-                Cancel
+                {canEdit ? 'Cancel' : 'Close plan'}
               </Btn>
               <Btn
                 type="submit"

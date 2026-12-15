@@ -7,6 +7,7 @@ import { ErpPanel, Segments } from './ui';
 
 interface CollectionProps<T> {
   readonly title: string;
+  readonly actions?: ReactNode;
   readonly label: string;
   readonly empty: string;
   readonly read: ErpResource<readonly T[]>;
@@ -18,6 +19,7 @@ interface CollectionProps<T> {
 
 export function PlatformCollection<T>({
   title,
+  actions,
   label,
   empty,
   read,
@@ -69,6 +71,7 @@ export function PlatformCollection<T>({
           >
             Refresh
           </Btn>
+          {actions}
         </div>
       }
     >

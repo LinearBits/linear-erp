@@ -209,3 +209,27 @@
     align-items: start;
   }
 }
+
+@container erp-console (max-width: 55rem) {
+  .erp-directory--plans :is(th, td):is(:nth-child(4), :nth-child(5)) {
+    display: none;
+  }
+}
+
+@container erp-console (max-width: 40rem) {
+  .erp-directory--plans :is(th, td):is(:nth-child(3), :nth-child(6)) {
+    display: none;
+  }
+}
+
+@container erp-console (max-width: 29rem) {
+  .erp-directory--plans :is(th, td):nth-child(2) {
+    display: none;
+  }
+}
+
+@container platform-sheet (max-width: 24rem) {
+  .erp-platform-details .erp-platform-plan-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
