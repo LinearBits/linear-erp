@@ -82,9 +82,7 @@
   margin-inline: calc(var(--pt-tg-gutter) * -1);
   padding: var(--pt-s-3) var(--pt-tg-gutter);
   border-bottom: 1px solid transparent;
-  background: color-mix(in srgb, var(--pt-canvas) 90%, transparent);
-  -webkit-backdrop-filter: saturate(1.4) blur(10px);
-  backdrop-filter: saturate(1.4) blur(10px);
+  background: var(--pt-canvas);
   transition:
     border-color var(--pt-dur) var(--pt-ease-out),
     box-shadow var(--pt-dur) var(--pt-ease-out);
@@ -233,9 +231,14 @@
 
 .erp-price-tags .template-gallery__filters {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 6px;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--pt-scrollbar) transparent;
+  padding-block: 4px;
+  gap: 4px;
 }
 
 .erp-price-tags .template-gallery__pill {
@@ -243,10 +246,10 @@
   flex: none;
   align-items: center;
   gap: 6px;
-  height: var(--pt-control-h-sm);
+  min-height: var(--pt-control-h);
   padding: 0 var(--pt-s-1) 0 var(--pt-s-3);
   border: 1px solid var(--pt-line);
-  border-radius: var(--pt-radius-pill);
+  border-radius: var(--pt-radius);
   color: var(--pt-muted);
   background: var(--pt-surface);
   font-size: var(--pt-text-sm);
@@ -270,9 +273,9 @@
 }
 
 .erp-price-tags .template-gallery__pill.is-active {
-  border-color: var(--pt-ink);
-  color: var(--pt-surface);
-  background: var(--pt-ink);
+  border-color: var(--eh-line, var(--pt-blue));
+  color: var(--pt-accent-text);
+  background: var(--pt-blue-soft);
 }
 
 .erp-price-tags .template-gallery__pill svg {
@@ -294,8 +297,8 @@
 }
 
 .erp-price-tags .template-gallery__pill.is-active .template-gallery__count {
-  color: var(--pt-surface);
-  background: color-mix(in srgb, var(--pt-surface) 20%, transparent);
+  color: var(--pt-accent-text);
+  background: var(--pt-surface);
 }
 
 .erp-price-tags .template-gallery__pill.is-empty .template-gallery__count {
@@ -1336,7 +1339,7 @@
   .erp-price-tags .template-gallery__filters {
     flex-wrap: nowrap;
     margin-inline: calc(var(--pt-tg-gutter) * -1);
-    padding: 2px var(--pt-tg-gutter);
+    padding: 4px var(--pt-tg-gutter);
     overflow-x: auto;
     scrollbar-width: none;
     -webkit-mask-image: var(--pt-fade-x-mask);
@@ -1345,6 +1348,10 @@
 
   .erp-price-tags .template-gallery__filters::-webkit-scrollbar {
     display: none;
+  }
+
+  .erp-price-tags .template-gallery__pill {
+    min-height: var(--pt-touch-row);
   }
 
   .erp-price-tags .template-gallery__grid {

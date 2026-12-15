@@ -94,6 +94,31 @@ describe('template details on a phone', () => {
 });
 
 describe('filter pills', () => {
+  it.each(['templates', 'labels'] as const)(
+    'keeps %s filter focus in the strip without changing selection on arrow keys',
+    (mode) => {
+      screenWidth(true);
+      renderGallery(mode);
+      const strip = screen.getByRole('group', { name: `Filter ${mode}` });
+      const buttons = within(strip).getAllByRole('button');
+      const first = buttons[0]!;
+      const last = buttons.at(-1)!;
+      first.focus();
+      fireEvent.keyDown(first, { key: 'End' });
+      expect(document.activeElement).toBe(last);
+      expect(first.getAttribute('aria-pressed')).toBe('true');
+      fireEvent.keyDown(last, { key: 'Home' });
+      expect(document.activeElement).toBe(first);
+      fireEvent.keyDown(first, { key: 'ArrowRight' });
+      expect(document.activeElement).toBe(buttons[1]);
+      fireEvent.click(buttons[1]!);
+      expect(buttons[1]!.getAttribute('aria-pressed')).toBe('true');
+      strip.style.direction = 'rtl';
+      fireEvent.keyDown(buttons[1]!, { key: 'ArrowRight' });
+      expect(document.activeElement).toBe(first);
+    },
+  );
+
   it.each([
     ['templates', TEMPLATE_CATEGORIES],
     ['labels', LABEL_CATEGORIES],

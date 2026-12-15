@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode, RefObject } from 'react';
 import { BookmarkPlus, Clock, Grid3x3, LayoutGrid, Search, Star, X } from 'lucide-react';
 import { countOf, formatCount } from '@erp/kit/format';
@@ -56,6 +57,39 @@ export function filterLabel(filter: GalleryFilter, isLabelsMode: boolean): strin
  * The gallery's sticky toolbar: the search (focused by "/"), the card-size
  * segments, and the filter pills with their live counts.
  */
+function revealFilter(strip: HTMLElement, button: HTMLElement) {
+  const row = strip.getBoundingClientRect();
+  const item = button.getBoundingClientRect();
+  const inset = 8;
+  if (item.left < row.left + inset) strip.scrollLeft += item.left - row.left - inset;
+  else if (item.right > row.right - inset) strip.scrollLeft += item.right - row.right + inset;
+}
+
+function moveFilterFocus(event: ReactKeyboardEvent<HTMLDivElement>) {
+  if (
+    event.altKey ||
+    event.metaKey ||
+    event.ctrlKey ||
+    !['Home', 'End', 'ArrowLeft', 'ArrowRight'].includes(event.key)
+  )
+    return;
+  const host = event.currentTarget;
+  const buttons = Array.from(host.querySelectorAll('button'));
+  const index = buttons.findIndex((button) => button === event.target);
+  if (index === -1) return;
+  const rtl = getComputedStyle(host).direction === 'rtl';
+  const step = (event.key === 'ArrowRight') !== rtl ? 1 : -1;
+  const next =
+    event.key === 'Home'
+      ? 0
+      : event.key === 'End'
+        ? buttons.length - 1
+        : (index + step + buttons.length) % buttons.length;
+  event.preventDefault();
+  event.stopPropagation();
+  buttons[next]?.focus({ preventScroll: true });
+}
+
 export function GalleryToolbar({
   toolbarRef,
   searchRef,
@@ -90,6 +124,22 @@ export function GalleryToolbar({
   counts: Record<GalleryFilter, number>;
   onSelectFilter(filter: GalleryFilter): void;
 }) {
+  const filtersRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const strip = filtersRef.current;
+    if (!strip) return;
+    const reveal = () => {
+      const button =
+        strip.querySelector<HTMLButtonElement>('button:focus') ??
+        strip.querySelector<HTMLButtonElement>('[aria-pressed="true"]');
+      if (button) revealFilter(strip, button);
+    };
+    reveal();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(reveal);
+    observer.observe(strip);
+    return () => observer.disconnect();
+  }, [filter, isLabelsMode]);
   const renderPill = (id: GalleryFilter, content: ReactNode, extraClass?: string) => {
     const selected = filter === id;
     const count = counts[id];
@@ -197,6 +247,12 @@ export function GalleryToolbar({
 
       <div
         className="template-gallery__filters"
+        ref={filtersRef}
+        onKeyDown={moveFilterFocus}
+        onFocus={(event) => {
+          if (event.target instanceof HTMLButtonElement)
+            revealFilter(event.currentTarget, event.target);
+        }}
         role="group"
         aria-label={isLabelsMode ? 'Filter labels' : 'Filter templates'}
       >
