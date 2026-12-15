@@ -1,0 +1,115 @@
+package service
+
+import (
+	"context"
+	"strings"
+
+	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/observability"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
+)
+
+func (s *Service) applyTimesheetTransition(ctx context.Context, spanName string, data map[string]any, transition entityplugin.LifecycleTransition) error {
+	ctx, span := observability.StartServiceSpan(ctx, "service.Service."+spanName)
+	defer span.End()
+	transition.EntityLabel = "timesheet"
+	transition.RequiredMessage = "timesheet is required"
+	return entityplugin.ApplyLifecycleAction(ctx, data, entityplugin.LifecycleAction{
+		Transition: transition,
+		Normalize:  NormalizeTimesheetUpdate,
+	})
+}
+
+// SubmitTimesheet transitions a draft (or rejected, after the owner fixed it)
+// timesheet to submitted, and routes it through the approval chain covering
+// its hours, if one does.
+func (s *Service) SubmitTimesheet(ctx context.Context, data map[string]any) error {
+	if err := s.applyTimesheetTransition(ctx, "SubmitTimesheet", data, entityplugin.LifecycleTransition{
+		From:           []string{"draft", "rejected"},
+		To:             "submitted",
+		TimestampField: "submitted_at",
+		DefaultFrom:    "draft",
+		FromMessage:    "only draft or rejected timesheets can be submitted",
+	}); err != nil {
+		return err
+	}
+	if _, ok := data["rejection_reason"]; ok {
+		data["rejection_reason"] = nil
+	}
+	return s.routeApproval(ctx, data)
+}
+
+// ApproveTimesheet transitions a submitted timesheet to approved.
+func (s *Service) ApproveTimesheet(ctx context.Context, data map[string]any) error {
+	if err := entityplugin.RejectSelfApprovalOfStored(ctx, "Timesheet", data, "timesheet"); err != nil {
+		return err
+	}
+	if err := s.rejectOwnEmployeeUser(ctx, data, "approve"); err != nil {
+		return err
+	}
+	if err := s.refuseChainedDecision(ctx, data); err != nil {
+		return err
+	}
+	return s.applyTimesheetTransition(ctx, "ApproveTimesheet", data, entityplugin.LifecycleTransition{
+		From:        []string{"submitted"},
+		To:          "approved",
+		FromMessage: "only submitted timesheets can be approved",
+	})
+}
+
+// RejectTimesheet sends a submitted timesheet back to its owner with the
+// reviewer's reason.
+func (s *Service) RejectTimesheet(ctx context.Context, req entityplugin.RejectionRequest) (map[string]any, error) {
+	id, reason, err := req.Parse()
+	if err != nil {
+		return nil, err
+	}
+	return crud.ApplyEntityActionLocked(ctx, s.deps, crud.ApplyActionConfig{
+		EntityName:    "Timesheet",
+		DefaultAction: "reject",
+		Actions: map[string]crud.ActionFunc{
+			"reject": func(ctx context.Context, data map[string]any) error {
+				if err := entityplugin.RejectSelfRejectionOfStored(ctx, "Timesheet", data, "timesheet"); err != nil {
+					return err
+				}
+				if err := s.rejectOwnEmployeeUser(ctx, data, "reject"); err != nil {
+					return err
+				}
+				if err := s.refuseChainedDecision(ctx, data); err != nil {
+					return err
+				}
+				if err := s.applyTimesheetTransition(ctx, "RejectTimesheet", data, entityplugin.LifecycleTransition{
+					From:        []string{"submitted"},
+					To:          "rejected",
+					FromMessage: "only submitted timesheets can be rejected",
+				}); err != nil {
+					return err
+				}
+				data["rejection_reason"] = reason
+				return nil
+			},
+		},
+	}, id, "reject")
+}
+
+// rejectOwnEmployeeUser refuses a review by the user linked to the
+// timesheet's employee: the session may not carry that employee (e.g. the
+// link was made after sign-in). data's employee_id is the stored one.
+func (s *Service) rejectOwnEmployeeUser(ctx context.Context, data map[string]any, verb string) error {
+	scope := tenant.FromContext(ctx)
+	employeeID := strings.TrimSpace(conv.AsString(data["employee_id"]))
+	if scope.IsSuperAdmin() || employeeID == "" || strings.TrimSpace(scope.UserID) == "" {
+		return nil
+	}
+	emp, err := s.deps.CRUD.Get(ctx, "Employee", employeeID)
+	if err != nil && !apperr.IsNotFound(err) {
+		return err
+	}
+	if strings.TrimSpace(conv.AsString(emp["user_id"])) == strings.TrimSpace(scope.UserID) {
+		return apperr.Forbidden("you cannot " + verb + " your own timesheet")
+	}
+	return nil
+}

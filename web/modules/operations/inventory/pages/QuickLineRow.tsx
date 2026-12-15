@@ -1,0 +1,160 @@
+import { useEffect, type Ref } from 'react';
+import { Trash2 } from 'lucide-react';
+import { Btn, chromeText, cn, Field, INPUT_CLS, TextInput } from '@linearbits/sdk/ui';
+import { pickRecordLabel } from '@erp/kit/entity';
+import { formatMoney, formatQuantity } from '@erp/kit/format';
+import { useDefaultCost } from '../lib/useDefaultCost';
+import { listEntities } from '@erp-platform/api/client';
+import { useErpResource } from '@erp-platform/api/useErpResource';
+import { RefPicker } from '@erp/components/RefPicker';
+import {
+  EMPTY_ENTRY,
+  entryQuantity,
+  type QuickLine,
+  type ReceiveField,
+  type Tracked,
+} from '../lib/receive';
+import { BatchInput, SerialEntry } from './tracking';
+
+export function QuickLineRow({
+  line,
+  index,
+  tracked,
+  currency,
+  canRemove,
+  onChange,
+  onRemove,
+  onDefaultCost,
+  itemRef,
+  problemAt,
+}: {
+  readonly line: QuickLine;
+  readonly index: number;
+  readonly tracked: Tracked;
+  readonly currency: string | undefined;
+  readonly canRemove: boolean;
+  readonly onChange: (patch: Partial<QuickLine>) => void;
+  readonly onRemove: () => void;
+  readonly onDefaultCost: (cost: number | null) => void;
+  /** Takes the line's item finder, so a new line can be focused. */
+  readonly itemRef?: Ref<HTMLInputElement> | undefined;
+  /** What is wrong with one of the line's fields, if anything. */
+  readonly problemAt: (field: ReceiveField) => string | undefined;
+}) {
+  const variants = useErpResource(
+    line.productId ? `entity:ProductVariant:of:${line.productId}` : null,
+    (signal) =>
+      listEntities('ProductVariant', {
+        size: 100,
+        sort: 'name',
+        filter: { product_id: line.productId },
+        fields: ['id', 'name', 'sku'],
+        signal,
+      }),
+  );
+  const defaultCost = useDefaultCost(line.productId, line.variantId);
+  const variantRows = variants.data?.items ?? [];
+  const label = `Line ${index + 1}`;
+  const quantity = entryQuantity(line.entry, tracked);
+  const cost = Number(line.unitCost || defaultCost || 0);
+  const setEntry = (patch: Partial<QuickLine['entry']>) =>
+    onChange({ entry: { ...line.entry, ...patch } });
+
+  // The page sends the default when the cost is left blank.
+  useEffect(() => {
+    onDefaultCost(defaultCost);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [defaultCost]);
+
+  return (
+    <li className="flex flex-col gap-[var(--erp-gap,0.5rem)] p-[var(--erp-panel-pad,0.75rem)]">
+      <div className="grid gap-[var(--erp-gap,0.5rem)] sm:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_6rem_7rem_auto] sm:items-end">
+        <Field label={`${label}: item`} required dense error={problemAt('item')}>
+          <RefPicker
+            inputRef={itemRef}
+            entity="Product"
+            name={`product-${line.key}`}
+            label={`${label} item`}
+            value={line.productId}
+            onChange={(productId) =>
+              onChange({ productId, variantId: '', unitCost: '', entry: EMPTY_ENTRY })
+            }
+          />
+        </Field>
+        <Field label="Variant" dense>
+          <select
+            className={INPUT_CLS}
+            value={line.variantId}
+            disabled={variantRows.length === 0}
+            onChange={(e) => onChange({ variantId: e.target.value, entry: EMPTY_ENTRY })}
+          >
+            <option value="">{variantRows.length ? 'The product itself' : 'No variants'}</option>
+            {variantRows.map((v) => (
+              <option key={String(v.id)} value={String(v.id)}>
+                {pickRecordLabel(v)}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Quantity" dense error={tracked.serial ? undefined : problemAt('quantity')}>
+          {tracked.serial ? (
+            <span className={cn(chromeText.sm, 'erp-num block px-2 py-1.5 text-ink2')}>
+              {formatQuantity(quantity)}
+            </span>
+          ) : (
+            <TextInput
+              type="number"
+              min={0}
+              step="any"
+              inputMode="decimal"
+              value={line.entry.quantity}
+              onChange={(e) => setEntry({ quantity: e.target.value })}
+            />
+          )}
+        </Field>
+        <Field label="Unit cost" dense error={problemAt('cost')}>
+          <TextInput
+            type="number"
+            min={0}
+            step="any"
+            inputMode="decimal"
+            placeholder={defaultCost !== null ? String(defaultCost) : '0.00'}
+            value={line.unitCost}
+            onChange={(e) => onChange({ unitCost: e.target.value })}
+          />
+        </Field>
+        <Btn
+          variant="quiet"
+          aria-label={`Remove ${label.toLowerCase()}`}
+          disabled={!canRemove}
+          icon={<Trash2 className="size-3.5" />}
+          onClick={onRemove}
+        />
+      </div>
+      {tracked.serial && (
+        <SerialEntry
+          value={line.entry.serials}
+          error={problemAt('serials')}
+          onChange={(serials) => setEntry({ serials })}
+        />
+      )}
+      {tracked.batch && line.productId && (
+        <BatchInput
+          productId={line.productId}
+          incoming
+          value={line.entry.batch}
+          expiry={line.entry.expiry}
+          error={problemAt('batch')}
+          onChange={(batch) => setEntry({ batch })}
+          onExpiryChange={(expiry) => setEntry({ expiry })}
+        />
+      )}
+      {line.productId && quantity > 0 && (
+        <p className={cn(chromeText.xs, 'erp-num text-ink3')}>
+          {`${formatQuantity(quantity)} × ${formatMoney(cost, currency)} = `}
+          <span className="font-medium text-ink2">{formatMoney(quantity * cost, currency)}</span>
+        </p>
+      )}
+    </li>
+  );
+}

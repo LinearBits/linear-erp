@@ -1,0 +1,121 @@
+package jobs
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/LinearBits/linear-erp/internal/domain/events"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
+	"github.com/LinearBits/linear-erp/internal/testutil"
+)
+
+type monitorEventRecorder struct {
+	events []events.Event
+}
+
+func (r *monitorEventRecorder) Enqueue(_ context.Context, e events.Event) error {
+	r.events = append(r.events, e)
+	return nil
+}
+
+// The scan reads the columns the invoices table has (due_at, total) and the
+// statuses an unpaid invoice can be in; an invoice due today is not overdue yet.
+func TestRunERPMonitors_EmitsInvoiceOverdue(t *testing.T) {
+	repo := testutil.NewMockEntityRepository()
+	repo.Seed("Tenant", map[string]any{"id": "t1"})
+	repo.Seed("Company", map[string]any{"id": "c1", "tenant_id": "t1"})
+	now := time.Now().UTC()
+	invoice := func(id, status string, dueAt time.Time) {
+		repo.Seed("Invoice", map[string]any{
+			"id": id, "tenant_id": "t1", "company_id": "c1",
+			"status": status, "due_at": dueAt.Format(time.RFC3339), "total": 100.0,
+		})
+	}
+	invoice("inv-sent", "sent", now.Add(-48*time.Hour))
+	invoice("inv-partial", "partially_paid", now.Add(-72*time.Hour))
+	invoice("inv-paid", "paid", now.Add(-48*time.Hour))
+	invoice("inv-draft", "draft", now.Add(-48*time.Hour))
+	invoice("inv-due-today", "sent", time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC))
+	repo.Seed("Invoice", map[string]any{
+		"id": "cn-sent", "tenant_id": "t1", "company_id": "c1", "invoice_type": "credit_note",
+		"status": "sent", "due_at": now.Add(-48 * time.Hour).Format(time.RFC3339), "total": 50.0,
+	})
+
+	rec := &monitorEventRecorder{}
+	pub := &DomainEventPublisher{Outbox: rec}
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})
+
+	if RunERPMonitors(ctx, repo, pub, nil) {
+		t.Fatal("expected no failures")
+	}
+	got := map[string]events.Event{}
+	for _, e := range rec.events {
+		if e.Type == events.InvoiceOverdue {
+			got[e.EntityID] = e
+		}
+	}
+	if len(got) != 2 || got["inv-sent"].EntityID == "" || got["inv-partial"].EntityID == "" {
+		t.Fatalf("overdue events = %v, want inv-sent and inv-partial only", got)
+	}
+	if amount := got["inv-sent"].Payload["amount"]; amount != 100.0 {
+		t.Fatalf("amount = %v, want the invoice total", amount)
+	}
+}
+
+func TestRunERPMonitors_EmitsTaskOverdue(t *testing.T) {
+	repo := testutil.NewMockEntityRepository()
+	repo.Seed("Tenant", map[string]any{"id": "t1"})
+	repo.Seed("Company", map[string]any{"id": "c1", "tenant_id": "t1"})
+	past := time.Now().UTC().Add(-2 * time.Hour).Format(time.RFC3339)
+	for id, status := range map[string]string{"task-open": "todo", "task-done": "completed"} {
+		repo.Seed("Task", map[string]any{
+			"id": id, "tenant_id": "t1", "company_id": "c1", "status": status, "due_at": past, "title": id,
+		})
+	}
+
+	rec := &monitorEventRecorder{}
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})
+	if RunERPMonitors(ctx, repo, &DomainEventPublisher{Outbox: rec}, nil) {
+		t.Fatal("expected no failures")
+	}
+	var ids []string
+	for _, e := range rec.events {
+		if e.Type == events.TaskOverdue {
+			ids = append(ids, e.EntityID)
+		}
+	}
+	if len(ids) != 1 || ids[0] != "task-open" {
+		t.Fatalf("task.overdue events = %v, want task-open only", ids)
+	}
+}
+
+// Every run (and every replica) enqueues the same key for a record on a given
+// day, so the outbox keeps one event per record and day.
+func TestRunERPMonitors_OverdueEventsCarryDailyDedupKey(t *testing.T) {
+	repo := testutil.NewMockEntityRepository()
+	repo.Seed("Tenant", map[string]any{"id": "t1"})
+	repo.Seed("Company", map[string]any{"id": "c1", "tenant_id": "t1"})
+	repo.Seed("Invoice", map[string]any{
+		"id": "inv-1", "tenant_id": "t1", "company_id": "c1", "status": "sent",
+		"due_at": time.Now().UTC().Add(-48 * time.Hour).Format(time.RFC3339), "total": 10.0,
+	})
+	rec := &monitorEventRecorder{}
+	pub := &DomainEventPublisher{Outbox: rec}
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})
+
+	RunERPMonitors(ctx, repo, pub, nil)
+	RunERPMonitors(ctx, repo, pub, nil)
+
+	if len(rec.events) != 2 {
+		t.Fatalf("recorded %d events, want one per run", len(rec.events))
+	}
+	first, second := rec.events[0].DedupKey, rec.events[1].DedupKey
+	if first == "" || first != second {
+		t.Fatalf("dedup keys = %q and %q, want one stable non-empty key", first, second)
+	}
+	day := time.Now().UTC()
+	if other := overdueDedupKey(events.InvoiceOverdue, "c1", "inv-1", day.AddDate(0, 0, 1)); other == first {
+		t.Fatalf("the next day's key %q must differ", other)
+	}
+}

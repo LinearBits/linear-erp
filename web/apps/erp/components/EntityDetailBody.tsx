@@ -1,0 +1,289 @@
+import { useId, useState } from 'react';
+import {
+  ChevronDown,
+  Copy,
+  Eye,
+  EyeOff,
+  Link2,
+  Network,
+  Printer,
+  Workflow,
+  type LucideIcon,
+} from 'lucide-react';
+import { chromeText, cn, focusRing, Skeleton, useToast } from '@linearbits/sdk/ui';
+import {
+  formatFieldValue,
+  type ErpEntityAction,
+  type ErpEntitySurface,
+  type ErpRecord,
+} from '@erp/kit/entity';
+import { duplicateSeed } from '@erp/kit/entityViews';
+import { ArchivedRibbon } from './ArchivedRibbon';
+import { CopyableIdPill, DetailRow } from './DetailRow';
+import { EditPaginationBar } from './EditPaginationBar';
+import { EntityRevisionsPanel } from './EntityRevisions';
+import { FieldValue, type FieldValueContext } from './FieldValue';
+import { RecordLogicDecisionHints } from './RecordLogicDecisionHints';
+import { RelatedRecords } from './RelatedRecords';
+import { EntitySmartButtons } from './SmartButtonsBar';
+import { buildEntityStatusPipeline, StatusPipeline } from './StatusPipeline';
+import type { SheetState } from './useEntityTableParams';
+
+function SheetTool({
+  icon: ToolIcon,
+  label,
+  ariaPressed,
+  onClick,
+}: {
+  readonly icon: LucideIcon;
+  readonly label: string;
+  readonly ariaPressed?: boolean | undefined;
+  readonly onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={ariaPressed}
+      onClick={onClick}
+      className={cn(
+        chromeText.xs,
+        'inline-flex h-6 items-center gap-1 rounded-[calc(var(--radius)-2px)] px-2 font-medium text-ink2 hover:bg-panel hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/70 focus-visible:outline-none pointer-coarse:h-11',
+      )}
+    >
+      <ToolIcon aria-hidden="true" className="size-3" />
+      {label}
+    </button>
+  );
+}
+
+const SHEET_EXTRAS_KEY = 'lb:erp-sheet-extras';
+
+function readSheetExtrasOpen(): boolean {
+  try {
+    return typeof window !== 'undefined' && window.localStorage.getItem(SHEET_EXTRAS_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export interface SheetPagination {
+  readonly currentIndex: number;
+  readonly total: number;
+  readonly onPrev: () => void;
+  readonly onNext: () => void;
+}
+
+/**
+ * Detail drawer body for any entity surface: archived/voided ribbon, Odoo-style
+ * interactive status pipeline, top-of-sheet smart buttons, prev/next stepper,
+ * quick tools, formatted fields, related records, and revision trail.
+ */
+export function EntityDetailBody({
+  surface,
+  openRecord,
+  fullRecordHasData,
+  recordLoading,
+  mayCreateInForm,
+  context,
+  eligibleActions,
+  busyAction,
+  pagination,
+  recordTitle,
+  onClearRecordParam,
+  onSetFormDirty,
+  onSetSheet,
+  onStartAction,
+  onSetAutomationsTarget,
+}: {
+  readonly surface: ErpEntitySurface;
+  readonly openRecord: ErpRecord;
+  readonly fullRecordHasData: boolean;
+  readonly recordLoading: boolean;
+  readonly mayCreateInForm: boolean;
+  readonly context: FieldValueContext;
+  readonly eligibleActions: readonly ErpEntityAction[];
+  readonly busyAction: string | null;
+  readonly pagination: SheetPagination | null;
+  readonly recordTitle: (record: ErpRecord) => string;
+  readonly onClearRecordParam: () => void;
+  readonly onSetFormDirty: (dirty: boolean, count?: number) => void;
+  readonly onSetSheet: (state: SheetState) => void;
+  readonly onStartAction?: ((record: ErpRecord, action: ErpEntityAction) => void) | undefined;
+  readonly onSetAutomationsTarget: (
+    target: {
+      readonly recordId?: string | undefined;
+      readonly recordLabel?: string | undefined;
+      readonly record?: ErpRecord | undefined;
+    } | null,
+  ) => void;
+}) {
+  const toast = useToast();
+  const relatedId = useId();
+  const [showExtras, setShowExtras] = useState<boolean>(readSheetExtrasOpen);
+  const toggleExtras = () => {
+    const next = !showExtras;
+    setShowExtras(next);
+    try {
+      window.localStorage.setItem(SHEET_EXTRAS_KEY, next ? '1' : '0');
+    } catch {
+      // Ignore storage restrictions
+    }
+  };
+
+  const pipeline = !recordLoading
+    ? buildEntityStatusPipeline({
+        surface,
+        record: openRecord,
+        eligibleActions,
+        busy: busyAction !== null,
+        onStartAction,
+      })
+    : null;
+
+  return (
+    <>
+      <div className="erp-sheet-tools -mt-1 mb-2 flex flex-wrap items-center justify-between gap-1.5">
+        <div className="inline-flex flex-wrap items-center gap-0.5 rounded-lg border border-edge/70 bg-panel2/55 p-0.5">
+          <SheetTool
+            icon={Link2}
+            label="Copy link"
+            onClick={() => {
+              void navigator.clipboard
+                ?.writeText(window.location.href)
+                .then(() => toast.push('Link copied', 'success'))
+                .catch(() => toast.push('Could not copy the link.', 'error'));
+            }}
+          />
+          {mayCreateInForm && fullRecordHasData && (
+            <SheetTool
+              icon={Copy}
+              label="Duplicate"
+              onClick={() => {
+                const seed = duplicateSeed(surface, openRecord);
+                onClearRecordParam();
+                onSetFormDirty(false, 0);
+                onSetSheet({ kind: 'form', record: null, seed });
+              }}
+            />
+          )}
+          <SheetTool icon={Printer} label="Print" onClick={() => window.print()} />
+          {typeof openRecord.id === 'string' && (
+            <SheetTool
+              icon={Workflow}
+              label="Automations"
+              onClick={() =>
+                onSetAutomationsTarget({
+                  recordId: String(openRecord.id),
+                  recordLabel: recordTitle(openRecord),
+                  record: openRecord,
+                })
+              }
+            />
+          )}
+          <SheetTool
+            icon={showExtras ? EyeOff : Eye}
+            label={showExtras ? 'Hide related' : 'Related'}
+            ariaPressed={showExtras}
+            onClick={toggleExtras}
+          />
+        </div>
+        {typeof openRecord.id === 'string' && !recordLoading && (
+          <CopyableIdPill id={openRecord.id} />
+        )}
+        {pagination && (
+          <EditPaginationBar
+            currentIndex={pagination.currentIndex}
+            total={pagination.total}
+            onPrev={pagination.onPrev}
+            onNext={pagination.onNext}
+            disabled={busyAction !== null}
+          />
+        )}
+      </div>
+
+      {!recordLoading && (
+        <ArchivedRibbon record={openRecord} statusField={surface.statusField ?? 'status'} />
+      )}
+
+      {pipeline && (
+        <StatusPipeline
+          steps={pipeline.steps}
+          currentStep={pipeline.current}
+          label={`${surface.noun} status progression`}
+        />
+      )}
+
+      {!recordLoading && <RecordLogicDecisionHints record={openRecord} />}
+
+      {typeof openRecord.id === 'string' && !recordLoading && (
+        <EntitySmartButtons entity={surface.entity} id={openRecord.id} />
+      )}
+
+      <dl className={cn(chromeText.sm, 'm-0 flex flex-col')} aria-busy={recordLoading}>
+        {surface.fields
+          .filter((field) => field.detail !== false)
+          .map((field) => {
+            const loadingCell = recordLoading && openRecord[field.key] === undefined;
+            const copyable =
+              !loadingCell && field.type !== 'json' && field.type !== 'boolean' && field.type !== 'datetime'
+                ? formatFieldValue(field, openRecord, context)
+                : '';
+            return (
+              <DetailRow
+                key={field.key}
+                property={field.label}
+                copyValue={copyable || undefined}
+              >
+                {loadingCell ? (
+                  <Skeleton className="h-3.5 w-24" />
+                ) : (
+                  <FieldValue
+                    field={field}
+                    record={openRecord}
+                    context={context}
+                    variant="detail"
+                  />
+                )}
+              </DetailRow>
+            );
+          })}
+      </dl>
+
+      {typeof openRecord.id === 'string' && !recordLoading && (
+        <div className="mt-2 space-y-1.5 border-t border-edge/60 pt-2">
+          <div>
+            <button
+              type="button"
+              onClick={toggleExtras}
+              aria-expanded={showExtras}
+              aria-controls={showExtras ? relatedId : undefined}
+              className={cn(
+                chromeText.xs,
+                focusRing,
+                'inline-flex w-full items-center justify-between gap-2 rounded-lg border border-edge/70 bg-panel2/45 px-2.5 py-1 font-medium text-ink2 transition-colors hover:border-[var(--eh-line)] hover:text-ink pointer-coarse:min-h-11',
+              )}
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <Network aria-hidden="true" className="size-3.5 text-[var(--eh-ink)]" />
+                <span>Related records</span>
+              </span>
+              <ChevronDown
+                aria-hidden="true"
+                className={cn(
+                  'size-3.5 transition-transform motion-reduce:transition-none',
+                  !showExtras && '-rotate-90',
+                )}
+              />
+            </button>
+            {showExtras && (
+              <div id={relatedId} className="mt-1.5">
+                <RelatedRecords entity={surface.entity} id={openRecord.id} />
+              </div>
+            )}
+          </div>
+          <EntityRevisionsPanel entity={surface.entity} recordId={openRecord.id} />
+        </div>
+      )}
+    </>
+  );
+}

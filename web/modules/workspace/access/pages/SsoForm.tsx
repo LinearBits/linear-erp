@@ -1,0 +1,312 @@
+import { useId, useRef, useState, type FormEvent } from 'react';
+import { Trash2 } from 'lucide-react';
+import {
+  Btn,
+  chromeText,
+  cn,
+  Field,
+  Hint,
+  Label,
+  TextArea,
+  TextInput,
+  useToast,
+} from '@linearbits/sdk/ui';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
+import { ErpStack } from '@erp/components/PageKit';
+import { ConfirmDialog } from '@erp/components/Sheet';
+import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
+import { SettingSwitch } from '../AdminControls';
+import { CopyValue } from '../CopyValue';
+import { removeSsoConfig, updateSsoConfig, type SsoConfig, type SsoPatch } from '../workspace';
+import { parseDomains } from '../workspaceAdmin';
+import { errorText } from '../lib/format';
+
+/** Only the fields that changed, so a save never overwrites what the form did not touch. */
+function patchOf(
+  saved: SsoConfig,
+  form: {
+    enabled: boolean;
+    label: string;
+    issuer: string;
+    clientId: string;
+    secret: string;
+    domains: readonly string[];
+    trust: boolean;
+  },
+): SsoPatch {
+  const patch: { -readonly [K in keyof SsoPatch]: SsoPatch[K] } = {};
+  if (form.enabled !== saved.enabled) patch.enabled = form.enabled;
+  if (form.label.trim() !== saved.providerLabel) patch.provider_label = form.label.trim();
+  if (form.issuer.trim() !== saved.issuer) patch.issuer = form.issuer.trim();
+  if (form.clientId.trim() !== saved.clientId) patch.client_id = form.clientId.trim();
+  if (form.secret.trim()) patch.client_secret = form.secret.trim();
+  if (form.domains.join(',') !== saved.domainAllowlist.join(','))
+    patch.domain_allowlist = form.domains;
+  if (form.trust !== saved.trustProviderEmail) patch.trust_provider_email = form.trust;
+  return patch;
+}
+
+type SsoField = 'issuer' | 'clientId' | 'secret' | 'domains';
+
+export function SsoForm({
+  saved,
+  canEdit,
+}: {
+  readonly saved: SsoConfig;
+  readonly canEdit: boolean;
+}) {
+  const toast = useToast();
+  const formRef = useRef<HTMLFormElement>(null);
+  const [base, setBase] = useState(saved);
+  const [enabled, setEnabled] = useState(saved.enabled);
+  const [label, setLabel] = useState(saved.providerLabel);
+  const [issuer, setIssuer] = useState(saved.issuer);
+  const [clientId, setClientId] = useState(saved.clientId);
+  const [secret, setSecret] = useState('');
+  const [domainText, setDomainText] = useState(saved.domainAllowlist.join('\n'));
+  const [trust, setTrust] = useState(saved.trustProviderEmail);
+  const [invalid, setInvalid] = useState<{
+    readonly field: SsoField;
+    readonly message: string;
+  } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [removing, setRemoving] = useState<'ask' | 'busy' | null>(null);
+  const redirectHintId = useId();
+  const domains = parseDomains(domainText);
+  const patch = patchOf(base, {
+    enabled,
+    label,
+    issuer,
+    clientId,
+    secret,
+    domains: domains.valid,
+    trust,
+  });
+  const dirty = Object.keys(patch).length > 0;
+  const off = !canEdit || saving;
+  useUnsavedChanges(dirty);
+  const errorOf = (field: SsoField) => (invalid?.field === field ? invalid.message : null);
+  const edited = (field: SsoField) => {
+    if (invalid?.field === field) setInvalid(null);
+  };
+
+  const reject = (field: SsoField, message: string) => {
+    setInvalid({ field, message });
+    window.requestAnimationFrame(() => focusFirstInvalid(formRef.current));
+  };
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (domains.invalid.length > 0) {
+      reject('domains', `Not an email domain: ${domains.invalid.join(', ')}`);
+      return;
+    }
+    if (patch.domain_allowlist && patch.domain_allowlist.length === 0) {
+      reject(
+        'domains',
+        'The domain list cannot be emptied here. Keep at least one domain, or remove the configuration.',
+      );
+      return;
+    }
+    if (issuer.trim() && !/^https:\/\//i.test(issuer.trim())) {
+      reject('issuer', 'The issuer is the identity provider’s https address.');
+      return;
+    }
+    const missing: SsoField | null = !enabled
+      ? null
+      : !issuer.trim()
+        ? 'issuer'
+        : !clientId.trim()
+          ? 'clientId'
+          : !base.hasClientSecret && !secret.trim()
+            ? 'secret'
+            : null;
+    if (missing) {
+      reject(
+        missing,
+        'Turning single sign-on on needs the issuer, the client ID and the client secret.',
+      );
+      return;
+    }
+    setSaving(true);
+    setInvalid(null);
+    setError(null);
+    try {
+      await updateSsoConfig(patch);
+      setBase({
+        ...base,
+        enabled,
+        providerLabel: label.trim(),
+        issuer: issuer.trim(),
+        clientId: clientId.trim(),
+        domainAllowlist: domains.valid,
+        trustProviderEmail: trust,
+        hasClientSecret: base.hasClientSecret || Boolean(secret.trim()),
+      });
+      setSecret('');
+      invalidateErpResources('access:sso');
+      toast.push(enabled ? 'Single sign-on saved' : 'Single sign-on settings saved', 'success');
+    } catch (err) {
+      setError(errorText(err, 'Single sign-on did not save.'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const remove = async () => {
+    setRemoving('busy');
+    try {
+      await removeSsoConfig();
+      invalidateErpResources('access:sso');
+      toast.push('Single sign-on removed: everyone signs in with a password', 'success');
+      setRemoving(null);
+    } catch (err) {
+      toast.push(errorText(err, 'Could not remove single sign-on.'), 'error');
+      setRemoving('ask');
+    }
+  };
+
+  return (
+    <ErpStack as="form" tight ref={formRef} noValidate onSubmit={(e) => void submit(e)}>
+      {error && <ErpFormError>{error}</ErpFormError>}
+      <SettingSwitch
+        checked={enabled}
+        onChange={setEnabled}
+        disabled={off}
+        label="Allow sign-in through the identity provider"
+        hint="People with an allowed email domain can sign in to the workspace with their company account."
+      />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Provider name" hint="Shown on the sign-in button, e.g. Okta or Microsoft.">
+          <TextInput
+            value={label}
+            maxLength={80}
+            disabled={off}
+            onChange={(e) => setLabel(e.target.value)}
+          />
+        </Field>
+        <Field
+          label="Issuer"
+          hint="The provider’s https address (its OpenID configuration lives under it)."
+          error={errorOf('issuer')}
+        >
+          <TextInput
+            type="url"
+            inputMode="url"
+            autoComplete="off"
+            value={issuer}
+            disabled={off}
+            spellCheck={false}
+            placeholder="https://login.example.com"
+            onChange={(e) => {
+              setIssuer(e.target.value);
+              edited('issuer');
+            }}
+          />
+        </Field>
+        <Field label="Client ID" error={errorOf('clientId')}>
+          <TextInput
+            value={clientId}
+            autoComplete="off"
+            disabled={off}
+            spellCheck={false}
+            onChange={(e) => {
+              setClientId(e.target.value);
+              edited('clientId');
+            }}
+          />
+        </Field>
+        <Field
+          label="Client secret"
+          hint={
+            base.hasClientSecret
+              ? 'A secret is saved. Enter a new one only to replace it.'
+              : 'Required before turning sign-on on.'
+          }
+          error={errorOf('secret')}
+        >
+          <TextInput
+            type="password"
+            autoComplete="new-password"
+            value={secret}
+            disabled={off}
+            placeholder={base.hasClientSecret ? 'Saved' : ''}
+            onChange={(e) => {
+              setSecret(e.target.value);
+              edited('secret');
+            }}
+          />
+        </Field>
+      </div>
+      <Field
+        label="Allowed email domains"
+        hint="One per line. Only people with these email domains can use single sign-on."
+        error={errorOf('domains')}
+      >
+        <TextArea
+          rows={3}
+          value={domainText}
+          disabled={off}
+          spellCheck={false}
+          placeholder="example.com"
+          onChange={(e) => {
+            setDomainText(e.target.value);
+            edited('domains');
+          }}
+          aria-invalid={domains.invalid.length > 0 || invalid?.field === 'domains'}
+        />
+      </Field>
+      <SettingSwitch
+        checked={trust}
+        onChange={setTrust}
+        disabled={off}
+        label="Trust the provider’s email address"
+        hint="For providers that do not mark emails as verified (Microsoft Entra ID): links existing members by email."
+      />
+      {saved.signInRedirectUri && (
+        <div className="shared-field flex flex-col gap-1">
+          <Label className="shared-field__label">Redirect address</Label>
+          <CopyValue
+            label="Redirect address"
+            value={saved.signInRedirectUri}
+            describedBy={redirectHintId}
+          />
+          <Hint id={redirectHintId} className="shared-field__hint">
+            Register this with the identity provider as the sign-in redirect URI.
+          </Hint>
+        </div>
+      )}
+      {canEdit && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Btn type="submit" variant="primary" disabled={!dirty} loading={saving}>
+            Save
+          </Btn>
+          {(base.enabled || base.issuer || base.clientId) && (
+            <Btn
+              variant="quiet"
+              icon={<Trash2 className="size-3.5" />}
+              disabled={saving}
+              onClick={() => setRemoving('ask')}
+            >
+              Remove configuration
+            </Btn>
+          )}
+          {dirty && !saving && (
+            <span className={cn(chromeText.xs, 'text-ink3')}>Unsaved changes</span>
+          )}
+        </div>
+      )}
+      <ConfirmDialog
+        open={removing !== null}
+        title="Remove single sign-on?"
+        body="Clears the provider, client details and domains. Everyone signs in with their password from then on."
+        confirmLabel="Remove"
+        busy={removing === 'busy'}
+        onClose={() => setRemoving(null)}
+        onConfirm={() => void remove()}
+      />
+    </ErpStack>
+  );
+}

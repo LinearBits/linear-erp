@@ -1,0 +1,110 @@
+import { Link } from 'react-router-dom';
+import {
+  ArrowRight,
+  ClipboardList,
+  FileQuestion,
+  FileText,
+  PackageCheck,
+  Truck,
+  type LucideIcon,
+} from 'lucide-react';
+import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
+import { erpModulePath } from '@erp/erpPaths';
+import { formatCount } from '@erp/kit/format';
+import { ErpGrid } from '@erp/components/PageKit';
+
+/** Live counts per stage; undefined while loading or when the viewer may not see it. */
+interface FlowCounts {
+  readonly rfqs: number | undefined;
+  readonly quotes: number | undefined;
+  readonly inProgress: number | undefined;
+  readonly incoming: number | undefined;
+  readonly received: number | undefined;
+}
+
+interface FlowStage {
+  readonly id: keyof FlowCounts;
+  readonly icon: LucideIcon;
+  readonly label: string;
+  readonly hint: string;
+  readonly to: string;
+}
+
+const STAGES: readonly FlowStage[] = [
+  {
+    id: 'rfqs',
+    icon: FileQuestion,
+    label: 'Open RFQs',
+    hint: 'Draft or sent',
+    to: erpModulePath('purchasing', 'rfqs'),
+  },
+  {
+    id: 'quotes',
+    icon: FileText,
+    label: 'Quotes to review',
+    hint: 'Received, not awarded',
+    to: `${erpModulePath('purchasing', 'quotations')}?f.status=received`,
+  },
+  {
+    id: 'inProgress',
+    icon: ClipboardList,
+    label: 'Orders in progress',
+    hint: 'Draft to approved',
+    to: erpModulePath('purchasing', 'orders'),
+  },
+  {
+    id: 'incoming',
+    icon: Truck,
+    label: 'On the way',
+    hint: 'Sent or partly received',
+    to: `${erpModulePath('purchasing', 'orders')}?status=sent`,
+  },
+  {
+    id: 'received',
+    icon: PackageCheck,
+    label: 'Received this month',
+    hint: 'Goods receipts',
+    to: erpModulePath('inventory', 'receipts'),
+  },
+];
+
+/** RFQ → quote → order → receipt as linked stages, each with its live count. */
+export function FlowStages({ counts }: { readonly counts: FlowCounts }) {
+  return (
+    <nav aria-label="Procurement flow">
+      <ErpGrid as="ol" fit min="11rem">
+        {STAGES.map(({ id, icon: Icon, label, hint, to }, index) => {
+          const count = counts[id];
+          return (
+            <li key={id} className="flex min-w-0 items-center gap-1.5">
+              <Link
+                to={to}
+                className={cn(
+                  focusRing,
+                  'erp-card flex min-w-0 flex-1 items-center gap-2.5 rounded-[var(--radius)] border p-[var(--erp-panel-pad,0.75rem)]',
+                )}
+              >
+                <span aria-hidden="true" className="erp-chip erp-chip--solid size-8">
+                  <Icon className="size-4" />
+                </span>
+                <span className="min-w-0">
+                  <span className={cn(chromeText.xs, 'block truncate text-ink3')}>{label}</span>
+                  <span className="block text-[length:var(--fs-lg,1.125rem)] leading-tight font-semibold tabular-nums text-ink">
+                    {count === undefined ? '—' : formatCount(count)}
+                  </span>
+                  <span className={cn(chromeText.xs, 'block truncate text-ink3')}>{hint}</span>
+                </span>
+              </Link>
+              {index < STAGES.length - 1 && (
+                <ArrowRight
+                  aria-hidden="true"
+                  className="hidden size-4 shrink-0 text-ink3 xl:block rtl:-scale-x-100"
+                />
+              )}
+            </li>
+          );
+        })}
+      </ErpGrid>
+    </nav>
+  );
+}

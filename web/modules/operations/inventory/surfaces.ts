@@ -1,0 +1,179 @@
+import { erpModulePath } from '@erp/erpPaths';
+import { defineEntitySurface, type ErpRecord } from '@erp/kit/entity';
+import { PRODUCT_REF, WAREHOUSE_REF } from './fields';
+
+/**
+ * Moves the app router to the return page (React Router follows popstate).
+ * The promise never settles: on settling, the table would close the record
+ * sheet, and that navigates back over the move.
+ */
+function openReturnToSupplier(record: ErpRecord): Promise<never> {
+  const receipt = encodeURIComponent(String(record.id ?? ''));
+  window.history.pushState(
+    {},
+    '',
+    `${erpModulePath('inventory', 'return-to-supplier')}?receipt=${receipt}`,
+  );
+  window.dispatchEvent(new PopStateEvent('popstate'));
+  return new Promise<never>(() => undefined);
+}
+
+export const warehousesSurface = defineEntitySurface({
+  id: 'warehouses',
+  entity: 'Warehouse',
+  title: 'Warehouses',
+  noun: 'Warehouse',
+  description: 'Where stock is kept: warehouses, branches, shops, and transit points.',
+  resource: 'warehouse',
+  titleField: 'name',
+  defaultSort: 'name',
+  searchFields: ['name', 'code', 'city'],
+  allowCreate: true,
+  allowEdit: true,
+  allowDelete: true,
+  fields: [
+    { key: 'name', label: 'Name', type: 'text', required: true, column: true },
+    { key: 'code', label: 'Code', type: 'text', required: true, column: true },
+    {
+      key: 'warehouse_type',
+      label: 'Kind',
+      type: 'enum',
+      column: true,
+      defaultValue: 'main',
+      options: [
+        { value: 'main', label: 'Main warehouse' },
+        { value: 'branch', label: 'Branch warehouse' },
+        { value: 'outlet', label: 'Retail outlet' },
+        { value: 'transit', label: 'Transit point' },
+        { value: 'virtual', label: 'Virtual / dropship' },
+      ],
+    },
+    { key: 'city', label: 'City', type: 'text', column: true },
+    { key: 'country', label: 'Country', type: 'text', column: true },
+    { key: 'is_active', label: 'Active', type: 'boolean', column: true, defaultValue: true },
+    { key: 'address', label: 'Address', type: 'longtext', column: false },
+    { key: 'state', label: 'State / region', type: 'text', column: false },
+    { key: 'postal_code', label: 'Postal code', type: 'text', column: false },
+    { key: 'phone', label: 'Phone', type: 'phone', column: false },
+    { key: 'email', label: 'Email', type: 'email', column: false },
+  ],
+});
+
+export const receiptsSurface = defineEntitySurface({
+  id: 'receipts',
+  entity: 'GoodsReceipt',
+  title: 'Goods receipts',
+  noun: 'Goods receipt',
+  description:
+    'Deliveries received against purchase orders. Receiving an order writes its receipt and posts the stock.',
+  resource: 'goodsreceipt',
+  titleField: 'receipt_number',
+  defaultSort: '-received_at',
+  searchFields: ['receipt_number', 'po_number', 'supplier_name', 'invoice_number'],
+  fields: [
+    { key: 'receipt_number', label: 'Receipt', type: 'text', column: true },
+    { key: 'supplier_name', label: 'Supplier', type: 'text', column: true },
+    { key: 'warehouse_name', label: 'Warehouse', type: 'text', column: true },
+    { key: 'received_at', label: 'Received', type: 'datetime', column: true },
+    { key: 'invoice_amount', label: 'Bill amount', type: 'money', column: true },
+    {
+      key: 'status',
+      label: 'Status',
+      type: 'enum',
+      column: true,
+      options: [
+        { value: 'draft', label: 'Draft', tone: 'neutral' },
+        { value: 'received', label: 'Received', tone: 'good' },
+      ],
+    },
+    { key: 'po_number', label: 'Purchase order', type: 'text', column: false },
+    { key: 'invoice_number', label: 'Supplier invoice', type: 'text', column: false },
+    { key: 'invoice_date', label: 'Invoice date', type: 'date', column: false },
+    { key: 'quality_check_passed', label: 'Passed inspection', type: 'boolean', column: false },
+    { key: 'discrepancy_noted', label: 'Discrepancy noted', type: 'boolean', column: false },
+    { key: 'discrepancy_details', label: 'Discrepancy', type: 'longtext', column: false },
+    { key: 'notes', label: 'Notes', type: 'longtext', column: false },
+  ],
+  actions: [
+    {
+      id: 'return-to-supplier',
+      label: 'Return to supplier',
+      from: ['received'],
+      permission: 'purchaseorder:receive',
+      run: openReturnToSupplier,
+      done: 'Opening the return',
+    },
+  ],
+});
+
+export const batchesSurface = defineEntitySurface({
+  id: 'batches',
+  entity: 'Batch',
+  title: 'Batches',
+  noun: 'Batch',
+  description:
+    'Lots recorded by goods receipts, with what is left and when they expire. Only the expiry date is edited here.',
+  resource: 'batch',
+  titleField: 'batch_number',
+  defaultSort: '-created_at',
+  searchFields: ['batch_number'],
+  allowEdit: true,
+  fields: [
+    { key: 'batch_number', label: 'Batch', type: 'text', column: true, readOnly: true },
+    { ...PRODUCT_REF, column: true, readOnly: true },
+    { key: 'quantity', label: 'On hand', type: 'number', column: true, readOnly: true },
+    { key: 'expiry_date', label: 'Expires', type: 'date', column: true },
+    {
+      key: 'status',
+      label: 'Status',
+      type: 'enum',
+      column: true,
+      readOnly: true,
+      options: [
+        { value: 'active', label: 'In stock', tone: 'good' },
+        { value: 'depleted', label: 'Used up', tone: 'neutral' },
+      ],
+    },
+    { key: 'created_at', label: 'Received', type: 'datetime', column: true, readOnly: true },
+  ],
+});
+
+export const serialsSurface = defineEntitySurface({
+  id: 'serials',
+  entity: 'SerialNumber',
+  title: 'Serial numbers',
+  noun: 'Serial number',
+  description:
+    'Individual units recorded by receipts and followed through sales and returns. Notes and warranty dates are editable.',
+  resource: 'serialnumber',
+  titleField: 'serial',
+  defaultSort: '-created_at',
+  searchFields: ['serial', 'notes'],
+  allowEdit: true,
+  fields: [
+    { key: 'serial', label: 'Serial', type: 'text', column: true, readOnly: true },
+    { ...PRODUCT_REF, column: true, readOnly: true },
+    {
+      key: 'status',
+      label: 'Status',
+      type: 'enum',
+      column: true,
+      readOnly: true,
+      options: [
+        { value: 'available', label: 'Available', tone: 'good' },
+        { value: 'reserved', label: 'Reserved', tone: 'warn' },
+        { value: 'sold', label: 'Sold', tone: 'accent' },
+        { value: 'returned', label: 'Returned', tone: 'neutral' },
+        { value: 'in_repair', label: 'In repair', tone: 'warn' },
+        { value: 'retired', label: 'Retired', tone: 'neutral' },
+        { value: 'in_transit', label: 'In transit', tone: 'accent' },
+        { value: 'written_off', label: 'Written off', tone: 'bad' },
+      ],
+    },
+    { ...WAREHOUSE_REF, column: true, readOnly: true },
+    { key: 'warranty_end', label: 'Warranty ends', type: 'date', column: true },
+    { key: 'created_at', label: 'Received', type: 'datetime', column: true, readOnly: true },
+    { key: 'warranty_start', label: 'Warranty starts', type: 'date', column: false },
+    { key: 'notes', label: 'Notes', type: 'longtext', column: false },
+  ],
+});

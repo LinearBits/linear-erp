@@ -1,0 +1,80 @@
+package service
+
+import (
+	"context"
+
+	"github.com/LinearBits/linear-erp/internal/platform/functions"
+
+	"github.com/LinearBits/linear-erp/internal/modules/inventory/types"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+)
+
+func RegisterFunctions(registry *functions.Registry, svc Service) {
+	// adjustStock records a StockAdjustment and applies it in one transaction,
+	// enforcing the role's CanAdjustStock / MaxStockAdjustment limits.
+	functions.RegisterTyped(registry, "adjustStock", func(ctx context.Context, req types.AdjustStockRequest) (any, error) {
+		return svc.AdjustStock(ctx, req)
+	}, functions.WithPermission("stocklevel", plugincaps.ActionEdit))
+
+	functions.RegisterTyped(registry, "getInventoryHubStats", func(ctx context.Context, req types.GetInventoryHubStatsRequest) (any, error) {
+		return svc.GetInventoryHubStats(ctx, req)
+	}, functions.WithPermission("stocklevel", plugincaps.ActionView), functions.WithReadOnly())
+
+	// getLowStockItems backs the low stock page and the dashboard low-stock
+	// widgets; its product_count is the figure every screen shows (one
+	// definition of "low", productfields.LowStockProductsCTE).
+	functions.RegisterTyped(registry, "getLowStockItems", func(ctx context.Context, req types.GetLowStockItemsRequest) (any, error) {
+		return svc.GetLowStockItems(ctx, req)
+	}, functions.WithPermission("stocklevel", plugincaps.ActionView), functions.WithReadOnly())
+
+	// The till holds stock for a cart while it is rung up, and frees the hold
+	// when a line is removed: whoever may sell (sale:create) places and
+	// releases it. stocklevel:edit refused every cashier's add-to-cart.
+	functions.RegisterTyped(registry, "reserveStock", func(ctx context.Context, req types.ReserveStockRequest) (any, error) {
+		return svc.ReserveStock(ctx, req)
+	}, functions.WithPermission("sale", plugincaps.ActionCreate))
+	functions.RegisterTyped(registry, "releaseStockReservation", func(ctx context.Context, req types.ReserveStockRequest) (any, error) {
+		return svc.ReleaseStockReservation(ctx, req)
+	}, functions.WithPermission("sale", plugincaps.ActionCreate))
+
+	functions.RegisterTyped(registry, "createStockTransfer", func(ctx context.Context, req types.CreateStockTransferRequest) (any, error) {
+		return svc.CreateStockTransfer(ctx, req)
+	}, functions.WithPermission("stocktransfer", plugincaps.ActionCreate))
+	for name, action := range map[string]func(context.Context, types.StockTransferActionRequest) (*types.StockTransferActionResponse, error){
+		"shipStockTransfer":    svc.ShipStockTransfer,
+		"receiveStockTransfer": svc.ReceiveStockTransfer,
+		"cancelStockTransfer":  svc.CancelStockTransfer,
+	} {
+		functions.RegisterTyped(registry, name, func(ctx context.Context, req types.StockTransferActionRequest) (any, error) {
+			return action(ctx, req)
+		}, functions.WithPermission("stocktransfer", plugincaps.ActionEdit),
+			functions.WithLifecycle(functions.Lifecycle{Entity: "stockTransfer", IDKey: "transfer_id"}))
+	}
+
+	functions.RegisterTyped(registry, "createStockCount", func(ctx context.Context, req types.CreateStockCountRequest) (any, error) {
+		return svc.CreateStockCount(ctx, req)
+	}, functions.WithPermission("stockcount", plugincaps.ActionCreate))
+	functions.RegisterTyped(registry, "approveStockCount", func(ctx context.Context, req types.ApproveStockCountRequest) (any, error) {
+		return svc.ApproveStockCount(ctx, req)
+	}, functions.WithPermission("stockcount", plugincaps.ActionEdit),
+		functions.WithLifecycle(functions.Lifecycle{Entity: "stockCount", IDKey: "stock_count_id"}))
+	functions.RegisterTyped(registry, "cancelStockCount", func(ctx context.Context, req types.CancelStockCountRequest) (any, error) {
+		return svc.CancelStockCount(ctx, req)
+	}, functions.WithPermission("stockcount", plugincaps.ActionEdit),
+		functions.WithLifecycle(functions.Lifecycle{Entity: "stockCount", IDKey: "stock_count_id"}))
+	functions.RegisterTyped(registry, "getWarehouseStock", func(ctx context.Context, req types.GetWarehouseStockRequest) (any, error) {
+		return svc.GetWarehouseStock(ctx, req)
+	}, functions.WithPermission("stocklevel", plugincaps.ActionView), functions.WithReadOnly())
+
+	// Cost of goods sold is cost data: the inventory reports grant (the
+	// report page's own), not the stock view every cashier holds.
+	functions.RegisterTyped(registry, "getCOGSReport", func(ctx context.Context, req types.GetCOGSReportRequest) (any, error) {
+		return svc.GetCOGSReport(ctx, req)
+	}, functions.WithPermission("inventory_reports", plugincaps.ActionView), functions.WithReadOnly())
+
+	// Allocating landed costs capitalises amounts into the products' average
+	// cost and posts their journal: the landed cost grant, not stock editing.
+	functions.RegisterTyped(registry, "allocateLandedCosts", func(ctx context.Context, req types.AllocateLandedCostsRequest) (any, error) {
+		return svc.AllocateLandedCosts(ctx, req)
+	}, functions.WithPermission("landedcost", plugincaps.ActionCreate))
+}

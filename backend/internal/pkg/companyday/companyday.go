@@ -1,0 +1,62 @@
+// Package companyday answers "what day is it" for a company. Business dates
+// (an end-of-day snapshot, a termination date, a document's issue date, an
+// overdue cut-off) follow the company's calendar, not UTC or the server's.
+package companyday
+
+import (
+	"context"
+	"strings"
+	"time"
+
+	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+)
+
+// CompanyReader reads a Company row (plugincaps.CRUDPort satisfies it).
+type CompanyReader interface {
+	Get(ctx context.Context, entity string, id string) (map[string]any, error)
+}
+
+// LocationNamed loads an IANA timezone name, UTC when empty or unknown.
+func LocationNamed(name string) *time.Location {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return time.UTC
+	}
+	loc, err := time.LoadLocation(name)
+	if err != nil {
+		return time.UTC
+	}
+	return loc
+}
+
+// Location is the company's timezone, UTC when it has none or it cannot be read.
+func Location(ctx context.Context, reader CompanyReader, companyID string) *time.Location {
+	if reader == nil || strings.TrimSpace(companyID) == "" {
+		return time.UTC
+	}
+	company, err := reader.Get(ctx, "Company", companyID)
+	if err != nil || company == nil {
+		return time.UTC
+	}
+	return LocationNamed(conv.AsString(company["timezone"]))
+}
+
+// Date is t's calendar date in loc, as the UTC midnight a DATE column reads
+// and writes.
+func Date(t time.Time, loc *time.Location) time.Time {
+	if loc == nil {
+		loc = time.UTC
+	}
+	y, m, d := t.In(loc).Date()
+	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+}
+
+// Today is now's calendar date for the company (see Date).
+func Today(ctx context.Context, reader CompanyReader, companyID string, now time.Time) time.Time {
+	return Date(now, Location(ctx, reader, companyID))
+}
+
+// TodayString is Today as YYYY-MM-DD.
+func TodayString(ctx context.Context, reader CompanyReader, companyID string, now time.Time) string {
+	return Today(ctx, reader, companyID, now).Format(time.DateOnly)
+}

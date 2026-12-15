@@ -1,0 +1,440 @@
+import { useDeferredValue, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { BarChart3, Banknote, FileText, HandCoins, Receipt, Users, X } from 'lucide-react';
+import { Btn, chromeText, cn, useToast } from '@linearbits/sdk/ui';
+import { localIsoDay } from '@erp/kit/days';
+import { countOf, currencyMinorUnits, formatMoney } from '@erp/kit/format';
+import { sortRowsBy } from '@erp/kit/sort';
+import { callErpFunction } from '@erp-platform/api/client';
+import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
+import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
+import { ButtonLink } from '@erp/components/ButtonLink';
+import { DataTable } from '@erp/components/DataTable';
+import { ErpPage } from '@erp/components/ErpPage';
+import { LoadFailed, noMatchesEmpty, SearchField } from '@erp/components/HubParts';
+import { useListCursor } from '@erp/components/pageKeys';
+import { ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
+import { RefreshButton } from '@erp/components/RefreshButton';
+import { ReportCsvButton } from '@erp/components/ReportCsvButton';
+import { Segments } from '@erp/components/Segments';
+import {
+  bucketCounts,
+  bucketLabels,
+  filterOpenItems,
+  isDueWithin,
+  isOverdue,
+  limitsFromBucketOrder,
+  openItemsSummary,
+  partyAging,
+  readOpenItems,
+  type AgingReportResponse,
+  type OpenItem,
+  type OpenItemSide,
+  type OpenItemsResponse,
+  type PartyAging,
+} from '../lib/aging';
+import { financePath, openItemPath, recordPaymentPath } from '../lib/links';
+import { LEDGER_CACHES } from '../lib/ledgerCaches';
+import { OpenItemsKpis } from './OpenItemsKpis';
+import { OPEN_ITEMS_COPY } from './openItemsCopy';
+import {
+  openItemColumns,
+  openItemsCsv,
+  partyAgingColumns,
+  partySortValue,
+} from './openItemsColumns';
+
+/** What applying a payment changes: the open items, the agings, and the ledger. */
+const APPLY_INVALIDATES = [
+  'fn:getOpenItems:',
+  'fn:getARAgingReport:',
+  'fn:getAPAgingReport:',
+  'entity:Invoice:',
+  'entity:Payment:',
+  ...LEDGER_CACHES,
+] as const;
+
+type View = 'party' | 'items';
+
+const VIEWS: readonly { readonly value: View; readonly label: string }[] = [
+  { value: 'party', label: 'By party' },
+  { value: 'items', label: 'Open items' },
+];
+const VIEW_VALUES = VIEWS.map((v) => v.value);
+const DUE_FILTERS = [
+  { value: '', label: 'Any due date' },
+  { value: 'overdue', label: 'Overdue' },
+  { value: 'soon', label: 'Due in 7 days' },
+] as const;
+type DueFilter = (typeof DUE_FILTERS)[number]['value'];
+const DUE_FILTER_VALUES = DUE_FILTERS.map((filter) => filter.value);
+
+function itemSortValue(item: OpenItem, key: string): string | number | undefined {
+  switch (key) {
+    case 'party':
+      return item.party_name;
+    case 'date':
+      return item.date.slice(0, 10);
+    case 'due':
+      return item.kind === 'invoice' && item.amount > 0 ? item.due_date.slice(0, 10) : '';
+    case 'amount':
+      return item.amount;
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * A side's open items (`getOpenItems`): what each party owes split by how
+ * late it is, and every open document, credit note, and unapplied payment
+ * with the way to settle it.
+ */
+export function OpenItemsView({ side }: { readonly side: OpenItemSide }) {
+  const copy = OPEN_ITEMS_COPY[side];
+  const toast = useToast();
+  const navigate = useNavigate();
+  const can = useErpCan();
+  const currency = useErpCurrency();
+  const money = (value: number) => formatMoney(value, currency);
+  const [viewParam, setView] = useQueryParam<View>('view', 'party', { allowed: VIEW_VALUES });
+  const [partyId, setParty] = useQueryParam('party', '');
+  const [query, setQuery] = useQueryText('q');
+  const [bucketParam, setBucket] = useQueryParam('bucket', '');
+  const [sort, setSort] = useQueryParam('sort', '');
+  const [due, setDue] = useQueryParam<DueFilter>('due', '', { allowed: DUE_FILTER_VALUES });
+  const view: View = viewParam === 'items' || partyId ? 'items' : 'party';
+  const openPartyItems = (row: PartyAging) => {
+    setParty(row.partyId, { push: true });
+    setView('items', { push: true });
+  };
+  const deferredQuery = useDeferredValue(query);
+  const [applying, setApplying] = useState<string | null>(null);
+
+  const openItems = useErpResource<OpenItemsResponse>(`fn:getOpenItems:${side}`, (signal) =>
+    callErpFunction<OpenItemsResponse>('getOpenItems', { side }, signal),
+  );
+  const aging = useErpResource<AgingReportResponse>(`fn:${copy.agingFn}:`, (signal) =>
+    callErpFunction<AgingReportResponse>(copy.agingFn, {}, signal),
+  );
+
+  const asOf = openItems.data?.as_of?.slice(0, 10) || localIsoDay();
+  const items = useMemo(() => readOpenItems(openItems.data), [openItems.data]);
+  const limits = useMemo(
+    () => limitsFromBucketOrder(aging.data?.bucket_order),
+    [aging.data?.bucket_order],
+  );
+  const labels = bucketLabels(limits);
+  const summary = useMemo(() => openItemsSummary(items, asOf), [items, asOf]);
+  const bucket =
+    /^\d+$/.test(bucketParam) && Number(bucketParam) < labels.length ? Number(bucketParam) : null;
+
+  const filteredItems = useMemo(() => {
+    const byAge = filterOpenItems(items, { partyId, bucket, query: deferredQuery, limits, asOf });
+    if (due === 'overdue') return byAge.filter((item) => isOverdue(item, asOf));
+    if (due === 'soon') return byAge.filter((item) => isDueWithin(item, asOf, 7));
+    return byAge;
+  }, [items, partyId, bucket, deferredQuery, limits, asOf, due]);
+  const parties = useMemo(
+    () => partyAging(filteredItems, asOf, limits),
+    [filteredItems, asOf, limits],
+  );
+  const shownParties = useMemo(() => sortRowsBy(parties, sort, partySortValue), [parties, sort]);
+  const shownItems = useMemo(
+    () => sortRowsBy(filteredItems, sort, itemSortValue),
+    [filteredItems, sort],
+  );
+  const partyCursor = useListCursor(shownParties, (row) => row.partyId || 'none', {
+    enabled: view === 'party',
+    onOpen: openPartyItems,
+  });
+  const itemCursor = useListCursor(shownItems, (item) => `${item.kind}:${item.id}`, {
+    enabled: view === 'items',
+    onOpen: (item) => void navigate(openItemPath(item)),
+  });
+  const partyName = partyId ? (items.find((i) => i.party_id === partyId)?.party_name ?? '') : '';
+
+  const countsByBucket = useMemo(() => bucketCounts(items, limits, asOf), [items, limits, asOf]);
+
+  const apply = async (item: OpenItem) => {
+    setApplying(item.id);
+    try {
+      const result = await callErpFunction<{
+        allocations?: readonly unknown[] | null;
+        unapplied?: number;
+      }>('applyPaymentToOpenInvoices', { payment_id: item.id });
+      const applied = result.allocations?.length ?? 0;
+      const left = Number(result.unapplied) || 0;
+      // What stays unapplied is in the payment's own currency.
+      const rest = left ? `; ${formatMoney(left, item.currency || currency)} stays on account` : '';
+      toast.push(
+        applied === 0
+          ? `Nothing open to apply it to${rest}`
+          : `Applied to ${countOf(applied, 'document')}${rest}`,
+        applied === 0 ? 'info' : 'success',
+      );
+      for (const prefix of APPLY_INVALIDATES) invalidateErpResources(prefix);
+    } catch (err) {
+      toast.push(
+        err instanceof Error && err.message ? err.message : 'Could not apply the payment.',
+        'error',
+      );
+    } finally {
+      setApplying(null);
+    }
+  };
+
+  const canPay = can('payment:create');
+  const canApply = can('payment:edit');
+
+  const partyColumns = partyAgingColumns({ party: copy.party, labels, money, detail: true });
+  const itemColumns = openItemColumns({
+    side,
+    party: copy.party,
+    asOf,
+    money,
+    canPay,
+    canApply,
+    applying,
+    onApply: (item) => void apply(item),
+  });
+
+  const loading = openItems.loading && !openItems.data;
+  const openItemsError = openItems.lastError || openItems.error;
+  const csv = openItemsCsv({
+    view,
+    party: copy.party,
+    labels,
+    parties: shownParties,
+    items: shownItems,
+    asOf,
+    decimals: currencyMinorUnits(currency),
+  });
+  const filtered = query.trim() !== '' || bucket !== null || due !== '';
+  const clearFilters = () => {
+    setQuery('');
+    setBucket(null);
+    setDue(null);
+    setParty(null);
+  };
+
+  return (
+    <ErpPage
+      icon={side === 'receivable' ? HandCoins : Receipt}
+      eyebrow="Finance"
+      title={copy.title}
+      description={copy.description}
+      actions={
+        <>
+          <ButtonLink
+            size="sm"
+            variant="quiet"
+            to={financePath(copy.agingPath)}
+            icon={<BarChart3 className="size-3.5" />}
+          >
+            Aging report
+          </ButtonLink>
+          {canPay && (
+            <ButtonLink
+              size="sm"
+              variant="primary"
+              to={recordPaymentPath(side)}
+              icon={<Banknote className="size-3.5" />}
+            >
+              Record payment
+            </ButtonLink>
+          )}
+          <RefreshButton
+            loading={openItems.loading || aging.loading}
+            onClick={() => {
+              openItems.reload();
+              aging.reload();
+            }}
+            updatedAt={[openItems.updatedAt, aging.updatedAt]}
+          />
+        </>
+      }
+    >
+      <ErpStack>
+        {(!openItemsError || openItems.data) && (
+          <OpenItemsKpis
+            copy={copy}
+            summary={summary}
+            asOf={asOf}
+            money={money}
+            loading={loading}
+            busy={openItems.loading}
+          />
+        )}
+
+        {openItemsError && openItems.data && (
+          <LoadFailed
+            title="Could not refresh open items"
+            error={openItemsError}
+            onRetry={openItems.reload}
+            quiet
+          />
+        )}
+        {openItemsError && !openItems.data ? (
+          <LoadFailed
+            title={`Could not load ${copy.title.toLowerCase()}`}
+            error={openItemsError}
+            onRetry={openItems.reload}
+          />
+        ) : (
+          <ErpStack tight>
+            <ErpToolbar
+              label={`${copy.title} filters`}
+              sticky
+              print="params"
+              start={
+                <>
+                  <Segments<View>
+                    label="Show"
+                    options={VIEWS}
+                    value={view}
+                    onChange={(next) => {
+                      setView(next, { push: true });
+                      setParty(null, { push: true });
+                    }}
+                  />
+                  <Segments<string>
+                    label="Aging column"
+                    options={[
+                      { value: '', label: 'Any age', count: items.length },
+                      ...labels.map((label, i) => ({
+                        value: String(i),
+                        label,
+                        count: countsByBucket[i] ?? 0,
+                        tone:
+                          i === 0
+                            ? ('good' as const)
+                            : i >= 2
+                              ? ('bad' as const)
+                              : ('warn' as const),
+                      })),
+                    ]}
+                    value={bucket === null ? '' : String(bucket)}
+                    onChange={(next) => setBucket(next)}
+                  />
+                  <Segments<DueFilter>
+                    label="Due date"
+                    options={DUE_FILTERS}
+                    value={due}
+                    onChange={(next) => setDue(next, { push: true })}
+                  />
+                  <SearchField
+                    className="w-full sm:w-56"
+                    label={`Search ${copy.party.toLowerCase()} or number`}
+                    printLabel="Search"
+                    value={query}
+                    onChange={setQuery}
+                    slashFocus
+                  />
+                </>
+              }
+              end={
+                <ReportCsvButton
+                  title={`${copy.title} ${view === 'party' ? 'by party' : 'open items'}`}
+                  header={csv.header}
+                  rows={csv.rows}
+                  disabled={
+                    loading ||
+                    (view === 'party' ? shownParties.length === 0 : shownItems.length === 0)
+                  }
+                />
+              }
+            />
+            {partyId && (
+              <p className={cn(chromeText.xs, 'm-0 flex items-center gap-2 text-ink3')}>
+                Showing {partyName || 'one party'}
+                <Btn
+                  size="xs"
+                  variant="quiet"
+                  icon={<X className="size-3" />}
+                  onClick={() => setParty(null)}
+                  aria-label="Clear, show every party"
+                  data-print="hide"
+                >
+                  Clear
+                </Btn>
+              </p>
+            )}
+            {view === 'party' ? (
+              <ErpSection
+                id="by-party"
+                title={`By ${copy.party.toLowerCase()}`}
+                count={openItems.data ? shownParties.length : undefined}
+                description="Open a row for that party's open items."
+                landmark
+              >
+                <DataTable
+                  label={`${copy.title} by ${copy.party.toLowerCase()}`}
+                  columns={partyColumns}
+                  rows={shownParties}
+                  rowKey={(row) => row.partyId || 'none'}
+                  loading={openItems.loading}
+                  failed={openItems.error !== null}
+                  sort={sort || undefined}
+                  onSort={(next) => setSort(next ?? null)}
+                  activeKey={partyCursor.activeKey}
+                  onRowActivate={openPartyItems}
+                  empty={
+                    filtered
+                      ? noMatchesEmpty({
+                          title: query.trim()
+                            ? `No party matches “${query.trim()}”`
+                            : 'No party matches',
+                          hint: 'Clear the search or pick another column.',
+                          onClear: clearFilters,
+                        })
+                      : {
+                          icon: <Users />,
+                          title: copy.empty,
+                          hint: 'Balances appear once invoices or bills are issued.',
+                        }
+                  }
+                />
+              </ErpSection>
+            ) : (
+              <ErpSection
+                id="open-items"
+                title="Open items"
+                count={openItems.data ? shownItems.length : undefined}
+                landmark
+              >
+                <DataTable
+                  label={`${copy.title} open items`}
+                  columns={itemColumns}
+                  rows={shownItems}
+                  rowKey={(item) => `${item.kind}:${item.id}`}
+                  loading={openItems.loading}
+                  failed={openItems.error !== null}
+                  sort={sort || undefined}
+                  onSort={(next) => setSort(next ?? null)}
+                  activeKey={itemCursor.activeKey}
+                  onRowActivate={(item) => void navigate(openItemPath(item))}
+                  empty={
+                    filtered || partyId
+                      ? noMatchesEmpty({
+                          title: query.trim()
+                            ? `No open item matches “${query.trim()}”`
+                            : 'No open item matches',
+                          hint: 'Open invoices, bills, credit notes, and unapplied payments are listed here.',
+                          onClear: clearFilters,
+                        })
+                      : {
+                          icon: <FileText />,
+                          title: copy.empty,
+                          hint: 'Open invoices, bills, credit notes, and unapplied payments are listed here.',
+                        }
+                  }
+                />
+              </ErpSection>
+            )}
+          </ErpStack>
+        )}
+      </ErpStack>
+    </ErpPage>
+  );
+}

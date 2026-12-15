@@ -1,0 +1,84 @@
+[
+  {
+    "name": "cashier_small_void",
+    "label": "Cashier voids a 50 sale",
+    "description": "Small voids need no manager PIN.",
+    "input": {
+      "amount": 50,
+      "cashier_role": "cashier",
+      "operation": "void",
+      "void_pin_above_cashier": 500,
+      "void_pin_above_supervisor": 2000,
+      "price_override_pin_above": 100
+    },
+    "expected": {
+      "requires_manager_pin": false
+    }
+  },
+  {
+    "name": "cashier_large_void",
+    "label": "Cashier voids a 600 sale",
+    "description": "Manager override needed for cashier voids above 500.",
+    "input": {
+      "amount": 600,
+      "cashier_role": "cashier",
+      "operation": "void",
+      "void_pin_above_cashier": 500,
+      "void_pin_above_supervisor": 2000,
+      "price_override_pin_above": 100
+    },
+    "expected": {
+      "requires_manager_pin": true,
+      "rejection_reason": "Manager PIN required to void a sale this large"
+    }
+  },
+  {
+    "name": "supervisor_large_void",
+    "label": "Supervisor voids a 2,500 sale",
+    "description": "Supervisors need a manager PIN above 2,000.",
+    "input": {
+      "amount": 2500,
+      "cashier_role": "supervisor",
+      "operation": "void",
+      "void_pin_above_cashier": 500,
+      "void_pin_above_supervisor": 2000,
+      "price_override_pin_above": 100
+    },
+    "expected": {
+      "requires_manager_pin": true,
+      "rejection_reason": "Manager PIN required to void a sale this large"
+    }
+  },
+  {
+    "name": "cashier_price_override",
+    "label": "Cashier overrides a price by 150",
+    "description": "Price overrides above 100 need a manager PIN.",
+    "input": {
+      "amount": 150,
+      "cashier_role": "cashier",
+      "operation": "price_override",
+      "void_pin_above_cashier": 500,
+      "void_pin_above_supervisor": 2000,
+      "price_override_pin_above": 100
+    },
+    "expected": {
+      "requires_manager_pin": true
+    }
+  },
+  {
+    "name": "settings_raise_cashier_void_limit",
+    "label": "Cashier voids 600, limit 1,000",
+    "description": "With the cashier void limit raised to 1,000 in Settings → POS, a 600 void needs no PIN.",
+    "input": {
+      "amount": 600,
+      "cashier_role": "cashier",
+      "operation": "void",
+      "void_pin_above_cashier": 1000,
+      "void_pin_above_supervisor": 2000,
+      "price_override_pin_above": 100
+    },
+    "expected": {
+      "requires_manager_pin": false
+    }
+  }
+]

@@ -1,0 +1,390 @@
+import { Link } from 'react-router-dom';
+import {
+  BadgePercent,
+  FilePlus2,
+  Filter,
+  KanbanSquare,
+  ScrollText,
+  ShoppingBag,
+  Tags,
+} from 'lucide-react';
+import { chromeText, cn, EmptyState, focusRing, Skeleton } from '@linearbits/sdk/ui';
+import { erpModulePath } from '@erp/erpPaths';
+import { ButtonLink } from '@erp/components/ButtonLink';
+import { HubLink, LoadFailed } from '@erp/components/HubParts';
+import { ErpGrid } from '@erp/components/PageKit';
+import type { ErpRecord } from '@erp/kit/entity';
+import { countOf, formatCount, formatMoney } from '@erp/kit/format';
+import { Monogram, StatusChip } from '@erp/components/CommerceBlocks';
+import { DOCUMENT_SPECS, dayDiff, documentPath, num, statusOptionOf, text } from '../lib/documents';
+import { percent } from '../lib/format';
+import type { AgingBucket, FunnelStep, LatestDocument, TopCustomer } from '../lib/overview';
+import type { DocumentCounts, TillSale } from '../lib/overviewLoad';
+import { FootNote, ShortDay } from './layout';
+
+const ROW_LINK = cn(focusRing, 'flex items-center gap-2 rounded hover:bg-panel2');
+const BAR_FILL = 'bg-[linear-gradient(90deg,var(--eh),var(--eh-2))]';
+
+const STEP_LINKS: Readonly<Record<FunnelStep['key'], string>> = {
+  quoted: erpModulePath('sales', 'quotations'),
+  won: `${erpModulePath('sales', 'quotations')}?status=accepted`,
+  ordered: erpModulePath('sales', 'orders'),
+  invoiced: erpModulePath('sales', 'invoices'),
+  paid: `${erpModulePath('sales', 'invoices')}?status=paid`,
+};
+
+/** Quote → won → ordered → invoiced → paid, each a link to its list. */
+export function FunnelList({ steps }: { readonly steps: readonly FunnelStep[] }) {
+  return (
+    <>
+      <ol aria-label="Quote to cash funnel" className="flex flex-col gap-[var(--erp-gap,0.5rem)]">
+        {steps.map((step) => (
+          <li key={step.key}>
+            <Link
+              to={STEP_LINKS[step.key]}
+              className={cn(
+                focusRing,
+                'group flex flex-col gap-1 rounded px-1 py-0.5 hover:bg-panel2',
+              )}
+            >
+              <span className="flex items-baseline gap-2">
+                <span className={cn(chromeText.sm, 'flex-1 text-ink')}>{step.label}</span>
+                <span className={cn(chromeText.sm, 'erp-num font-semibold text-ink')}>
+                  {formatCount(step.count)}
+                </span>
+                <span className={cn(chromeText.xs, 'erp-num w-12 text-ink3')}>
+                  {step.rate === null ? '' : percent(step.rate)}
+                </span>
+              </span>
+              <span aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-panel2">
+                <span
+                  className={cn('block h-full rounded-full', BAR_FILL)}
+                  style={{ width: `${Math.max(step.count > 0 ? 3 : 0, step.width * 100)}%` }}
+                />
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ol>
+      <FootNote className="mt-2">
+        Each step is counted on its own: orders raised without a quote count as orders, so a rate
+        can pass 100%.
+      </FootNote>
+    </>
+  );
+}
+
+/** Customers ranked by what was invoiced to them, with a bar against the leader. */
+export function TopCustomerList({
+  leaders,
+  money,
+}: {
+  readonly leaders: readonly TopCustomer[];
+  readonly money: (value: number) => string;
+}) {
+  const topRevenue = leaders[0]?.revenue ?? 0;
+  return (
+    <ol aria-label="Customers by invoiced amount" className="flex flex-col">
+      {leaders.map((row, index) => (
+        <li key={row.id}>
+          <Link
+            to={`${erpModulePath('customers', 'profile')}?id=${encodeURIComponent(row.id)}`}
+            className={cn(ROW_LINK, 'gap-2.5 px-1.5 py-1.5')}
+          >
+            <span className={cn(chromeText.xs, 'erp-num w-4 text-ink3')}>{index + 1}</span>
+            <Monogram name={row.name} size="sm" />
+            <span className="min-w-0 flex-1">
+              <span className={cn(chromeText.sm, 'block truncate text-ink')}>{row.name}</span>
+              <span className={cn(chromeText.xs, 'block truncate text-ink3')}>
+                {`${countOf(row.invoices, 'invoice')}${row.owed > 0 ? ` · owes ${money(row.owed)}` : ''}`}
+              </span>
+            </span>
+            <span className="flex w-28 shrink-0 flex-col items-end gap-1">
+              <span className={cn(chromeText.sm, 'erp-num font-semibold text-ink')}>
+                {money(row.revenue)}
+              </span>
+              <span
+                aria-hidden="true"
+                className={cn('h-1 rounded-full', BAR_FILL)}
+                style={{
+                  width: `${topRevenue > 0 ? Math.max(6, (row.revenue / topRevenue) * 100) : 0}%`,
+                }}
+              />
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** Aging buckets, then the oldest past-due invoices. */
+export function PastDueList({
+  aging,
+  rows,
+  today,
+  currency,
+  compact,
+}: {
+  readonly aging: readonly AgingBucket[];
+  readonly rows: readonly ErpRecord[];
+  readonly today: string;
+  readonly currency: string | undefined;
+  readonly compact: (value: number) => string;
+}) {
+  return (
+    <>
+      <ErpGrid as="dl" min="6.5rem">
+        {aging.map((bucket) => (
+          <div
+            key={bucket.key}
+            className="flex min-w-0 flex-col gap-0.5 rounded border border-edge px-2 py-1.5"
+          >
+            <dt className={cn(chromeText.xs, 'truncate text-ink3')}>{bucket.label}</dt>
+            <dd
+              className={cn(
+                chromeText.sm,
+                'm-0 truncate font-semibold tabular-nums',
+                bucket.amount > 0
+                  ? bucket.key === '1-30'
+                    ? 'text-warn'
+                    : 'text-bad'
+                  : 'text-ink3',
+              )}
+            >
+              {compact(bucket.amount)}
+            </dd>
+          </div>
+        ))}
+      </ErpGrid>
+      <ul aria-label="Oldest past-due invoices" className="flex flex-col">
+        {rows.slice(0, 6).map((row) => {
+          const id = String(row.id ?? '');
+          const late = dayDiff(text(row['due_at']).slice(0, 10), today);
+          return (
+            <li key={id}>
+              <Link to={documentPath('invoice', id)} className={cn(ROW_LINK, 'px-1 py-1')}>
+                <span className={cn(chromeText.sm, 'w-24 shrink-0 truncate font-medium text-ink')}>
+                  {text(row['invoice_number']) || 'Invoice'}
+                </span>
+                <span className={cn(chromeText.sm, 'min-w-0 flex-1 truncate text-ink2')}>
+                  {text(row['customer_name']) || 'Customer'}
+                </span>
+                <span className={cn(chromeText.xs, 'erp-num shrink-0 text-bad')}>
+                  {`${formatCount(late)}d late`}
+                </span>
+                <span className={cn(chromeText.sm, 'erp-num w-24 shrink-0 font-medium text-ink')}>
+                  {formatMoney(num(row['balance_due']), text(row['currency']) || currency)}
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </>
+  );
+}
+
+/** The newest quotations, orders, and invoices in one list. */
+function LatestDocumentList({
+  items,
+  currency,
+}: {
+  readonly items: readonly LatestDocument[];
+  readonly currency: string | undefined;
+}) {
+  return (
+    <ul aria-label="Latest sales documents" className="flex flex-col">
+      {items.map(({ kind, row, at }) => {
+        const spec = DOCUMENT_SPECS[kind];
+        const id = String(row.id ?? '');
+        return (
+          <li key={`${kind}:${id}`}>
+            <Link to={documentPath(kind, id)} className={cn(ROW_LINK, 'px-1.5 py-1.5')}>
+              <span className={cn(chromeText.xs, 'hidden w-20 shrink-0 text-ink3 sm:inline')}>
+                {spec.title}
+              </span>
+              <span className={cn(chromeText.sm, 'w-24 min-w-0 truncate font-medium text-ink')}>
+                <span className="sr-only sm:hidden">{`${spec.title} `}</span>
+                {text(row[spec.numberField]) || 'Draft'}
+              </span>
+              <span className={cn(chromeText.sm, 'min-w-0 flex-1 truncate text-ink2')}>
+                {text(row['customer_name'])}
+              </span>
+              <StatusChip option={statusOptionOf(spec, row)} />
+              <ShortDay
+                value={at}
+                className={cn(chromeText.xs, 'erp-num hidden w-14 shrink-0 text-ink3 sm:inline')}
+              />
+              <span className={cn(chromeText.sm, 'erp-num w-24 shrink-0 text-ink')}>
+                {formatMoney(num(row['total']), text(row['currency']) || currency)}
+              </span>
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/**
+ * The latest documents, or what stands in for them: a skeleton on the first
+ * read, a retry when a read failed, and a way to start one when there are none.
+ */
+export function LatestDocuments({
+  items,
+  currency,
+  loading,
+  onRetry,
+  canCompose,
+}: {
+  readonly items: readonly LatestDocument[];
+  readonly currency: string | undefined;
+  readonly loading: boolean;
+  /** Set when a read failed. */
+  readonly onRetry: (() => void) | undefined;
+  readonly canCompose: boolean;
+}) {
+  if (items.length > 0) return <LatestDocumentList items={items} currency={currency} />;
+  if (loading) return <Skeleton className="m-1.5 h-32" />;
+  if (onRetry) {
+    return <LoadFailed title="Sales documents did not load" onRetry={onRetry} bare quiet />;
+  }
+  return (
+    <EmptyState
+      className="py-6"
+      icon={<ScrollText />}
+      title="No sales documents yet"
+      hint="Start with a quotation or an order under New document."
+      action={
+        canCompose ? (
+          <ButtonLink
+            to={erpModulePath('sales', 'compose')}
+            variant="primary"
+            icon={<FilePlus2 className="size-3.5" />}
+          >
+            New document
+          </ButtonLink>
+        ) : undefined
+      }
+    />
+  );
+}
+
+function AllTimeTile({
+  label,
+  counts,
+  money,
+}: {
+  readonly label: string;
+  readonly counts: DocumentCounts;
+  readonly money: (value: number) => string;
+}) {
+  return (
+    <div className="rounded-[var(--radius)] border border-edge bg-panel2 px-2.5 py-2">
+      <span className={cn(chromeText.xs, 'block text-ink3')}>{label}</span>
+      <span className={cn(chromeText.sm, 'font-semibold text-ink tabular-nums')}>
+        {formatCount(counts.total_count ?? 0)}
+      </span>
+      <span className={cn(chromeText.tight, 'block text-ink3 tabular-nums')}>
+        {money(counts.total_amount ?? 0)}
+      </span>
+    </div>
+  );
+}
+
+/** All-time order and quote figures, and the latest till sales. */
+export function CommercialSnapshot({
+  orders,
+  quotes,
+  sales,
+  money,
+}: {
+  readonly orders: DocumentCounts | undefined;
+  readonly quotes: DocumentCounts | undefined;
+  readonly sales: readonly TillSale[];
+  readonly money: (value: number) => string;
+}) {
+  return (
+    <div className="flex flex-col gap-[var(--erp-gap,0.5rem)]">
+      <ErpGrid min="9rem" fit>
+        {orders && <AllTimeTile label="All-time orders" counts={orders} money={money} />}
+        {quotes && <AllTimeTile label="All-time quotes" counts={quotes} money={money} />}
+      </ErpGrid>
+      {sales.length > 0 && (
+        <ul aria-label="Latest till sales" className={cn(chromeText.xs, 'divide-y divide-edge')}>
+          {sales.slice(0, 4).map((sale, idx) => (
+            <li
+              key={sale.id ?? String(idx)}
+              className="flex items-center justify-between gap-2 py-1.5"
+            >
+              <span className="min-w-0 truncate text-ink">
+                {sale.sale_number || 'Sale'}
+                {sale.customer_name ? ` · ${sale.customer_name}` : ''}
+              </span>
+              <span className="erp-num shrink-0 font-medium text-ink">
+                {money(Number(sale.total ?? 0))}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** Doors to the module's other screens, each shown only to those who may open it. */
+export function SalesToolLinks({ can }: { readonly can: (permission: string) => boolean }) {
+  return (
+    <ErpGrid min="14rem">
+      {can('quotations:create') && (
+        <HubLink
+          to={erpModulePath('sales', 'compose')}
+          icon={FilePlus2}
+          title="New document"
+          hint="A quotation or an order, line by line"
+        />
+      )}
+      {can('quotations:view') && (
+        <HubLink
+          to={erpModulePath('sales', 'pipeline')}
+          icon={KanbanSquare}
+          title="Pipeline"
+          hint="Quotes and orders as a board"
+        />
+      )}
+      {can('sales_orders:view') && (
+        <HubLink
+          to={`${erpModulePath('sales', 'orders')}?status=confirmed`}
+          icon={ShoppingBag}
+          title="Orders to invoice"
+          hint="Confirmed orders waiting for an invoice"
+        />
+      )}
+      {can('coupons:view') && (
+        <HubLink
+          to={erpModulePath('sales', 'coupon-usage')}
+          icon={BadgePercent}
+          title="Coupon usage"
+          hint="Redemptions, limits, and batch codes"
+        />
+      )}
+      {can('customer_groups:view') && (
+        <HubLink
+          to={erpModulePath('sales', 'audiences')}
+          icon={Filter}
+          title="Groups and segments"
+          hint="Who gets which discount"
+        />
+      )}
+      {can('price_lists:view') && (
+        <HubLink
+          to={erpModulePath('sales', 'price-lists')}
+          icon={Tags}
+          title="Price lists"
+          hint="Product prices and quantity breaks"
+        />
+      )}
+    </ErpGrid>
+  );
+}

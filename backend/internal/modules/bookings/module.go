@@ -1,0 +1,53 @@
+package bookings
+
+import (
+	"context"
+
+	bookingsservice "github.com/LinearBits/linear-erp/internal/modules/bookings/service"
+	bookingstypes "github.com/LinearBits/linear-erp/internal/modules/bookings/types"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
+	"github.com/LinearBits/linear-erp/internal/platform/functions"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+)
+
+func init() {
+	pluginkit.RegisterModule(pluginManifest, func(deps pluginkit.ServiceDeps, _ any) pluginkit.Module {
+		return NewModule(deps)
+	})
+}
+
+type Module struct{ pluginkit.Plugin }
+
+func NewModule(deps pluginkit.ServiceDeps) *Module {
+	spec := bookingstypes.PluginSpec()
+	svc := bookingsservice.New(deps)
+	return &Module{Plugin: entityplugin.NewPromotedModule(deps, spec, pluginManifest, entityplugin.PromotedOptions{
+		Configurers: map[string]entityplugin.EntityConfigMutator{
+			bookingstypes.EntityBookingService: entityplugin.WithCreateUpdateNormalizers(
+				bookingsservice.NormalizeBookingServiceCreate,
+				bookingsservice.NormalizeBookingServiceUpdate,
+			),
+			bookingstypes.EntityAppointment: func(cfg *crud.EntityConfig) {
+				cfg.NormalizeCreate = bookingsservice.NormalizeAppointmentCreate
+				cfg.NormalizeUpdate = func(ctx context.Context, id string, data map[string]any) error {
+					if _, _, err := deps.CRUD.ListForUpdate(ctx, bookingstypes.EntityAppointment, map[string]any{"id": id}, 1, 0); err != nil {
+						return err
+					}
+					return bookingsservice.NormalizeAppointmentUpdate(ctx, data)
+				}
+				cfg.BeforeCreate = svc.ValidateAppointmentCreate
+				cfg.BeforeUpdate = svc.ValidateAppointmentUpdate
+				// staff_id is an employee of this company, not any id.
+				entityplugin.WithPartyRefs(deps.CRUD, bookingstypes.EntityAppointment,
+					entityplugin.PartyRef{Field: "staff_id", Kind: entityplugin.PartyEmployee, Label: "staff member"},
+				)(cfg)
+			},
+		},
+		Functions: entityplugin.WithFunctionRegistry(func(registry *functions.Registry) {
+			bookingsservice.RegisterFunctions(registry, svc)
+		}),
+	})}
+}
+
+var _ pluginkit.Plugin = (*Module)(nil)

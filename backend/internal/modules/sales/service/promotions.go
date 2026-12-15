@@ -1,0 +1,111 @@
+package service
+
+import (
+	"context"
+	"strings"
+
+	"github.com/shopspring/decimal"
+
+	"github.com/LinearBits/linear-erp/internal/modules/sales/types"
+	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/observability"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+)
+
+// PromotionEngine evaluates promotions against cart items and returns
+// calculated discounts.
+type PromotionEngine struct {
+	repo           plugincaps.CRUDPort
+	promotions     plugincaps.PromotionsLookupPort
+	customerLookup plugincaps.CustomerLookupPort
+	// linePrice, when set, prices a preview line as checkout will: the
+	// pricing engine's price for the customer, not the bare catalog price.
+	linePrice func(ctx context.Context, req types.ResolvePriceRequest) (float64, error)
+}
+
+func NewPromotionEngine(repo plugincaps.CRUDPort, promotions plugincaps.PromotionsLookupPort, customerLookup plugincaps.CustomerLookupPort) *PromotionEngine {
+	return &PromotionEngine{repo: repo, promotions: promotions, customerLookup: customerLookup}
+}
+
+// ApplyPromotions previews the promotions checkout would grant for the cart.
+func (e *PromotionEngine) ApplyPromotions(
+	ctx context.Context,
+	req types.ApplyPromotionsRequest,
+) (*types.ApplyPromotionsResponse, error) {
+	ctx, span := observability.StartServiceSpan(ctx, "service.PromotionEngine.ApplyPromotions")
+	defer span.End()
+	ctx = logging.WithOperation(ctx, "sales", "ApplyPromotions")
+
+	in, err := e.pricedPromotionInput(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	matched, err := e.matchPromotions(ctx, in)
+	if err != nil {
+		return nil, err
+	}
+
+	applyPolicy := evaluatePromotionsApplyPolicy(
+		ctx,
+		matched.GoodsTotal,
+		req.Channel,
+		matched.CustomerGroupID,
+		float64(len(matched.Items)),
+	)
+	decimals := promotionDecimals(ctx, e.repo, in.CompanyID)
+	applied, totalDiscount := capPromotionDiscounts(matched, applyPolicy, int32(decimals))
+	cartTotal := decimal.NewFromFloat(matched.CartTotal).Round(int32(decimals))
+	return &types.ApplyPromotionsResponse{
+		Items:             matched.Items,
+		AppliedPromotions: applied,
+		TotalDiscount:     totalDiscount,
+		CartTotal:         cartTotal,
+		FinalTotal:        cartTotal.Sub(totalDiscount),
+	}, nil
+}
+
+func capPromotionDiscounts(matched PromotionMatchResult, policy promotionsApplyPolicy, decimals int32) ([]types.PromotionMatch, decimal.Decimal) {
+	if !policy.AutoApply {
+		return nil, decimal.Zero
+	}
+	cap := decimal.NewFromFloat(matched.GoodsTotal).Round(decimals)
+	if policy.MaxTotalDiscountPct >= 0 {
+		rate := decimal.NewFromFloat(policy.MaxTotalDiscountPct).Shift(-2)
+		cap = decimal.Min(cap, cap.Mul(rate))
+	}
+	var applied []types.PromotionMatch
+	total := decimal.Zero
+	remaining := cap.RoundFloor(decimals)
+	for _, promotion := range matched.Applied {
+		if !remaining.IsPositive() {
+			break
+		}
+		promotion.Discount = decimal.Min(promotion.Discount, remaining)
+		applied = append(applied, promotion)
+		total = total.Add(promotion.Discount)
+		remaining = remaining.Sub(promotion.Discount)
+	}
+	return applied, total
+}
+
+// promotionDecimals is the company's ISO 4217 minor units (2 unless JPY/KWD
+// and the rest of the table say otherwise). Missing company data keeps 2.
+func promotionDecimals(ctx context.Context, repo plugincaps.CRUDPort, companyID string) int {
+	if repo == nil || strings.TrimSpace(companyID) == "" {
+		return 2
+	}
+	d, err := plugincaps.CompanyDecimals(ctx, repo, companyID)
+	if err != nil {
+		return 2
+	}
+	return d
+}
+
+func (s *DefaultService) ApplyPromotions(
+	ctx context.Context,
+	req types.ApplyPromotionsRequest,
+) (*types.ApplyPromotionsResponse, error) {
+	ctx, span := observability.StartServiceSpan(ctx, "service.DefaultService.ApplyPromotions")
+	defer span.End()
+	return s.promos.ApplyPromotions(ctx, req)
+}

@@ -1,0 +1,136 @@
+.erp-price-tags .region-fallback {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--pt-s-2);
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: var(--pt-s-4);
+  border: 1px dashed var(--pt-line-strong);
+  border-radius: var(--pt-radius);
+  background: var(--pt-surface-sunken);
+  color: var(--pt-ink);
+  font-size: var(--pt-text-base);
+  text-align: start;
+}
+
+.erp-price-tags .region-fallback__icon {
+  color: var(--pt-amber);
+  flex: none;
+}
+
+.erp-price-tags .region-fallback__title {
+  margin: 0;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.erp-price-tags .region-fallback__body {
+  margin: 0;
+  color: var(--pt-muted);
+  line-height: 1.5;
+}
+
+.erp-price-tags .region-fallback__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pt-s-2);
+  margin-top: var(--pt-s-1);
+}
+
+.erp-price-tags .region-fallback__details summary {
+  width: fit-content;
+  border-radius: var(--pt-radius-xs);
+  font-size: var(--pt-text-sm);
+  color: var(--pt-muted);
+  cursor: pointer;
+}
+
+.erp-price-tags .region-fallback__details summary:focus-visible {
+  outline: none;
+  box-shadow: var(--pt-shadow-focus);
+}
+
+.erp-price-tags .region-fallback__details code {
+  display: block;
+  margin-top: var(--pt-s-2);
+  padding: var(--pt-s-2);
+  border-radius: var(--pt-radius-sm);
+  background: var(--pt-surface);
+  color: var(--pt-ink);
+  font-size: var(--pt-text-xs);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* Sits with the dialogs it stands in for, under the tooltip layer. */
+.erp-price-tags .region-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--pt-s-6);
+  background: var(--pt-overlay);
+}
+
+.erp-price-tags .region-dialog__card {
+  width: 100%;
+  max-width: 420px;
+  padding: var(--pt-s-5);
+  border: 1px solid var(--pt-line);
+  border-radius: var(--pt-radius-lg);
+  background: var(--pt-surface);
+  box-shadow: var(--pt-shadow-3);
+}
+
+.erp-price-tags .region-dialog__card .region-fallback {
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+
+.erp-price-tags .region-fallback--compact {
+  gap: var(--pt-s-1);
+  padding: var(--pt-s-3);
+  font-size: var(--pt-text-sm);
+}
+
+.erp-price-tags .region-fallback--compact .region-fallback__details {
+  display: none;
+}
+
+/* A design that can't be drawn keeps the node's footprint on the canvas, so
+   neighbouring designs stay where they were. */
+.erp-price-tags .canvas-workspace .label-node.label-node--broken {
+  --pt-node-ring: var(--pt-amber);
+  --pt-node-ring-width: 2px;
+  position: relative;
+  background: var(--pt-surface);
+}
+
+.erp-price-tags .label-node__broken {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: var(--pt-s-3);
+  overflow: hidden;
+  background: var(--pt-surface);
+}
+
+.erp-price-tags .label-node__broken .region-fallback {
+  width: auto;
+  max-width: 100%;
+  align-items: center;
+  text-align: center;
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+
+.erp-price-tags .label-node__broken .region-fallback__actions {
+  justify-content: center;
+}

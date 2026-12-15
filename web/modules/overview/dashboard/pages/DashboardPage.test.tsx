@@ -1,0 +1,299 @@
+/**
+ * @vitest-environment happy-dom
+ */
+import type { ReactNode } from 'react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, useLocation } from 'react-router-dom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
+import type { SalesWidgetProps } from '../components/SalesWidgets';
+
+const state = vi.hoisted(() => ({
+  crashTenders: false,
+  hideAll: false,
+  comparisons: false,
+  companyWindow: false,
+  homeError: null as string | null,
+  compareError: null as string | null,
+  compareRetrying: false,
+}));
+const invalidate = vi.hoisted(() => vi.fn());
+const reloadCompare = vi.hoisted(() => vi.fn());
+const crash = vi.hoisted(() => vi.fn());
+
+const READ_AT = Date.now() - 2 * 60_000;
+
+const HOME = {
+  data: {
+    metrics: { total_customers: 4, pending_orders: 1, low_stock_count: 0, total_sales: 3 },
+    top_products: [{ product_id: 'p-1', name: 'Mug', revenue: 400, quantity: 6 }],
+    sales_by_tender: [{ method: 'cash', net: 300 }],
+    recent_sales: [],
+  },
+  sales: { daily_sales: [], total_sales: 400, prior_total_sales: 200 },
+  kpi: { revenue: 400, orders_count: 3, average_order: 133 },
+  partial: false,
+};
+
+vi.mock('@/lib/telemetry/crashReporter', () => ({ reportCrash: crash }));
+vi.mock('@erp-platform/api/useErpResource', () => ({
+  useErpResource: (key: string | null) => {
+    const compare = key?.startsWith('dashboard:compare:') === true;
+    const home = key?.startsWith('dashboard:home:') === true;
+    const window = { from: '2026-11-21', to: '2026-11-27', timezone: 'America/Los_Angeles' };
+    return {
+      data: home
+        ? state.companyWindow
+          ? { ...HOME, sales: { ...HOME.sales, window } }
+          : HOME
+        : undefined,
+      loading: compare && state.compareRetrying,
+      error: compare && !state.compareRetrying ? state.compareError : null,
+      errorStatus: null,
+      updatedAt: key?.startsWith('dashboard:home:') ? READ_AT : null,
+      lastError: compare ? state.compareError : home ? state.homeError : null,
+      reload: compare ? reloadCompare : vi.fn(),
+    };
+  },
+  invalidateErpResources: invalidate,
+}));
+vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpSession: () => ({ status: 'idle' }),
+  useErpBootstrap: () => ({ data: undefined }),
+  useErpCan: () => () => true,
+  useErpCurrency: () => 'USD',
+}));
+vi.mock('@erp/components/ErpPage', () => ({
+  ErpPage: ({
+    title,
+    actions,
+    children,
+  }: {
+    readonly title: string;
+    readonly actions?: ReactNode;
+    readonly children: ReactNode;
+  }) => (
+    <section aria-label={title}>
+      {actions}
+      {children}
+    </section>
+  ),
+}));
+vi.mock('../useAdvisors', () => ({
+  useAdvisors: () => ({
+    data: undefined,
+    loading: false,
+    error: null,
+    errorStatus: null,
+    reload: vi.fn(),
+    checks: [],
+    pending: false,
+  }),
+}));
+vi.mock('../useDashboardDisplay', () => ({
+  useDashboardDisplay: () => ({
+    charts: false,
+    setCharts: vi.fn(),
+    comparisons: state.comparisons,
+    setComparisons: vi.fn(),
+  }),
+}));
+vi.mock('../useDashboardLayout', async () => {
+  const { useState } = await import('react');
+  const { DEFAULT_DASHBOARD_LAYOUT } = await import('../lib/dashboardLayout');
+  type Layout = typeof DEFAULT_DASHBOARD_LAYOUT;
+  return {
+    useDashboardLayout: () => {
+      const [layout, setLayout] = useState<Layout>(() =>
+        state.hideAll
+          ? { ...DEFAULT_DASHBOARD_LAYOUT, hidden: [...DEFAULT_DASHBOARD_LAYOUT.order] }
+          : DEFAULT_DASHBOARD_LAYOUT,
+      );
+      return [layout, (change: (current: Layout) => Layout) => setLayout(change)] as const;
+    },
+  };
+});
+vi.mock('../components/SalesListWidgets', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../components/SalesListWidgets')>();
+  return {
+    ...actual,
+    TendersWidget: (props: SalesWidgetProps) => {
+      if (state.crashTenders) throw new Error('Unreadable tender');
+      return <actual.TendersWidget {...props} />;
+    },
+  };
+});
+
+import DashboardPage from './DashboardPage';
+
+afterEach(() => {
+  cleanup();
+  state.crashTenders = false;
+  state.hideAll = false;
+  state.comparisons = false;
+  state.companyWindow = false;
+  state.homeError = null;
+  state.compareError = null;
+  state.compareRetrying = false;
+  invalidate.mockClear();
+  reloadCompare.mockClear();
+  updateErpPrefs(() => DEFAULT_ERP_PREFS);
+});
+
+function Search() {
+  return <output aria-label="Query">{useLocation().search}</output>;
+}
+
+function pageAt(search: string) {
+  return (
+    <MemoryRouter initialEntries={[`/erp/dashboard${search}`]}>
+      <DashboardPage />
+      <Search />
+    </MemoryRouter>
+  );
+}
+
+function renderPage(search = '') {
+  return render(pageAt(search));
+}
+
+describe('DashboardPage', () => {
+  it('shows the period’s widgets with when they were read', () => {
+    renderPage();
+    const page = screen.getByRole('region', { name: 'Dashboard' });
+    expect(within(page).getByText(/^Updated/)).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Best sellers' })).toBeTruthy();
+    expect(screen.getByText('Mug')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Payment methods' })).toBeTruthy();
+  });
+
+  it('keeps the period and arranging in the address', () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: '7 days' }));
+    expect(screen.getByLabelText('Query').textContent).toBe('?period=7d');
+    fireEvent.click(screen.getByRole('button', { name: 'Arrange' }));
+    expect(screen.getByLabelText('Query').textContent).toBe('?period=7d&arrange=1');
+    expect(screen.getByRole('group', { name: 'Best sellers (arranging)' })).toBeTruthy();
+  });
+
+  it('hands focus to the next widget when one is hidden while arranging', async () => {
+    renderPage('?arrange=1');
+    const hide = screen.getByRole('button', { name: 'Hide Best sellers' });
+    hide.focus();
+    fireEvent.click(hide);
+    expect(screen.queryByRole('group', { name: 'Best sellers (arranging)' })).toBeNull();
+    const next = screen.getByRole('button', { name: 'Hide Sales per day' });
+    await waitFor(() => expect(document.activeElement).toBe(next));
+  });
+
+  it('stops arranging and lands on Customise once the last widget is hidden', async () => {
+    renderPage('?period=7d&arrange=1');
+    for (;;) {
+      const hide = screen.queryAllByRole('button', { name: /^Hide / })[0];
+      if (!hide) break;
+      hide.focus();
+      fireEvent.click(hide);
+    }
+    expect(screen.getByText('Your dashboard is empty')).toBeTruthy();
+    expect(screen.getByLabelText('Query').textContent).toBe('?period=7d');
+    expect(screen.getByRole('button', { name: 'Arrange' })).toHaveProperty('disabled', true);
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Customise' })),
+    );
+  });
+
+  it('drops arranging on an empty board, so a widget turned back on does not resume it', () => {
+    state.hideAll = true;
+    renderPage('?period=7d&arrange=1');
+    expect(screen.getByText('Your dashboard is empty')).toBeTruthy();
+    expect(screen.getByLabelText('Query').textContent).toBe('?period=7d');
+    fireEvent.click(screen.getByRole('button', { name: 'Customise' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /Best sellers/ }));
+    expect(screen.getByRole('heading', { name: 'Best sellers' })).toBeTruthy();
+    expect(screen.queryByRole('group', { name: 'Best sellers (arranging)' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Arrange' }).getAttribute('aria-pressed')).toBe(
+      'false',
+    );
+  });
+
+  it('reports a previous-period read that failed under the figures, spoken without focus', async () => {
+    state.comparisons = true;
+    state.compareError = 'Offline';
+    renderPage('?period=7d');
+    const message = 'Could not load the figures for the 7 days before. Offline';
+    const failure = screen.getByText(message).closest('p');
+    expect(failure?.getAttribute('role')).toBe('status');
+    expect(document.activeElement).toBe(document.body);
+    await waitFor(() =>
+      expect(document.querySelector('[data-announcer="polite"]')?.textContent).toContain(message),
+    );
+    fireEvent.click(within(failure!).getByRole('button', { name: 'Try again' }));
+    expect(reloadCompare).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the previous-period failure and focus on its retry while the read runs again', () => {
+    state.comparisons = true;
+    state.compareError = 'Offline';
+    const page = renderPage('?period=7d');
+    const retry = screen.getByRole('button', { name: 'Try again' });
+    retry.focus();
+    fireEvent.click(retry);
+    state.compareRetrying = true;
+    page.rerender(pageAt('?period=7d'));
+    expect(
+      screen.getByText('Could not load the figures for the 7 days before. Offline'),
+    ).toBeTruthy();
+    expect(document.activeElement).toBe(retry);
+  });
+
+  it('leaves the previous-period failure out while the summary tiles are hidden', () => {
+    state.comparisons = true;
+    state.compareError = 'Offline';
+    updateErpPrefs((prefs) => ({ ...prefs, showKpis: false }));
+    renderPage('?period=7d');
+    expect(screen.queryByText(/^Could not load the figures for/)).toBeNull();
+  });
+
+  it('opens the sales report on the exact company dates in the selected period', () => {
+    state.companyWindow = true;
+    state.comparisons = true;
+    state.compareError = 'Legacy comparison request failed';
+    renderPage('?period=7d');
+    expect(screen.getByText(/America\/Los_Angeles/)).toBeTruthy();
+    expect(screen.getAllByRole('link', { name: 'Sales report' })[0]?.getAttribute('href')).toBe(
+      '/erp/reports/sales?range=custom&from=2026-11-21&to=2026-11-27',
+    );
+    expect(screen.queryByText(/Legacy comparison request failed/)).toBeNull();
+  });
+
+  it('keeps prior dashboard figures visible and labels a failed refresh', () => {
+    state.homeError = 'Offline';
+    renderPage();
+    expect(screen.getByText(/Showing the last loaded figures/)).toBeTruthy();
+    expect(screen.getByText('Mug')).toBeTruthy();
+  });
+
+  it('prints the period as the dashboard’s parameter', () => {
+    renderPage();
+    const toolbar = screen.getByRole('group', { name: 'Dashboard controls' });
+    expect(toolbar.getAttribute('data-print')).toBe('params');
+  });
+
+  it('keeps a widget that cannot be drawn to its own cell', () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    state.crashTenders = true;
+    renderPage();
+    expect(screen.getByText('Could not show “Payment methods”.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    expect(screen.getByText('Mug')).toBeTruthy();
+    expect(crash).toHaveBeenCalled();
+    quiet.mockRestore();
+  });
+
+  it('re-reads the stock and receivables widgets on refresh', () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(invalidate).toHaveBeenCalledWith('dashboard:widget:');
+    expect(invalidate).toHaveBeenCalledWith('dashboard:custom:');
+  });
+});

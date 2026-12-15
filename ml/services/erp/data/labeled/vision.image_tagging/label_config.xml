@@ -1,0 +1,11 @@
+<View>
+  <Image name="image" value="$image"/>
+  <Choices name="label" toName="image">
+    <Choice value="apparel"/>
+    <Choice value="electronics"/>
+    <Choice value="grocery"/>
+    <Choice value="home"/>
+    <Choice value="beauty"/>
+    <Choice value="other"/>
+  </Choices>
+</View>

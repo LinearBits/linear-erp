@@ -1,0 +1,46 @@
+import type { ReactNode } from 'react';
+import { AlertCircle, AlertTriangle, CircleCheck, X } from 'lucide-react';
+import { tooltipProps } from '../app/useTooltip';
+import type { JSX } from 'react';
+
+export type NoteTone = 'success' | 'warning' | 'error';
+
+const NOTE_ICONS = {
+  success: CircleCheck,
+  warning: AlertTriangle,
+  error: AlertCircle,
+} as const;
+
+export function Note({
+  tone,
+  children,
+  action,
+  onDismiss,
+}: {
+  tone: NoteTone;
+  children: ReactNode;
+  action?: ReactNode | undefined;
+  onDismiss?: (() => void) | undefined;
+}): JSX.Element {
+  const Icon = NOTE_ICONS[tone];
+  return (
+    <div className={`lp-note lp-note--${tone}`} role={tone === 'error' ? 'alert' : 'status'}>
+      <Icon className="lp-note__icon" size={14} aria-hidden="true" />
+      <div className="lp-note__body">
+        <span>{children}</span>
+        {action}
+      </div>
+      {onDismiss ? (
+        <button
+          type="button"
+          className="lp-note__dismiss"
+          aria-label="Dismiss message"
+          {...tooltipProps('Dismiss')}
+          onClick={onDismiss}
+        >
+          <X size={12} />
+        </button>
+      ) : null}
+    </div>
+  );
+}

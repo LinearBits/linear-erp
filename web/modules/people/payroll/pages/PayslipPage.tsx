@@ -1,0 +1,347 @@
+import { useMemo } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  Building2,
+  CalendarMinus,
+  CircleDollarSign,
+  Landmark,
+  Printer,
+  ReceiptText,
+  Scale,
+} from 'lucide-react';
+import { Btn, chromeText, cn, focusRing, Skeleton } from '@linearbits/sdk/ui';
+import { dayMediumLabel, localIsoDay } from '@erp/kit/days';
+import type { ErpRecord } from '@erp/kit/entity';
+import { formatMoney, formatQuantity } from '@erp/kit/format';
+import { plural } from '@/lib/utils/plural';
+import { getEntity, listEntities } from '@erp-platform/api/client';
+import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useErpCompany } from '@erp/hooks/useErpSession';
+import { useQueryParam } from '@erp/hooks/useQueryParam';
+import type { DataTableColumn } from '@erp/components/DataTable';
+import { ErpPage } from '@erp/components/ErpPage';
+import { ErpSection, ErpStack, SplitView } from '@erp/components/PageKit';
+import { RefreshButton } from '@erp/components/RefreshButton';
+import { StatTile } from '@erp/components/charts/StatParts';
+import { KpiStrip, KpiStripSkeleton, LoadFailed, StatusChip } from '@erp/components/CommerceBlocks';
+import { LoadFailed as PageLoadFailed } from '@erp/components/HubParts';
+import { downloadHtml, printHtml } from '@erp/components/printFrame';
+import { dayLabel, periodLabel } from '../lib/labels';
+import { PAYSLIPS_PATH, payslipPath, runDetailPath } from '../lib/paths';
+import {
+  PAYSLIP_LINE_FIELDS,
+  payslipRows,
+  payslipStatusOption,
+  payslipSummaryRows,
+  toPayslipLine,
+} from '../lib/payslip';
+import { buildPayslipHtml } from '../lib/payslipPrint';
+import { num, text } from '../lib/values';
+import { PayDetails } from '../ui/PayDetails';
+import { RecordPicker } from '../ui/RecordPicker';
+import { StatementTable } from '../ui/StatementTable';
+
+const PICK_FIELDS = [
+  'id',
+  'employee_name',
+  'period_start',
+  'period_end',
+  'net_pay',
+  'status',
+  'currency',
+];
+
+/** No `?id=`: the latest payslips to open. */
+function PickPayslip() {
+  const company = useErpCompany();
+  const recent = useErpResource('entity:Payslip:payroll-pick', (signal) =>
+    listEntities('Payslip', { size: 15, sort: '-period_end', fields: PICK_FIELDS, signal }),
+  );
+  const columns: DataTableColumn<ErpRecord>[] = [
+    {
+      key: 'employee',
+      header: 'Employee',
+      render: (r) => (
+        <span className="font-medium text-ink">{String(r['employee_name'] ?? '')}</span>
+      ),
+    },
+    { key: 'period', header: 'Period', render: periodLabel },
+    {
+      key: 'net',
+      header: 'Net',
+      align: 'right',
+      render: (r) =>
+        formatMoney(num(r['net_pay']), String(r['currency'] ?? '') || company?.currency),
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      render: (r) => <StatusChip option={payslipStatusOption(r['status'])} />,
+    },
+  ];
+  return (
+    <RecordPicker
+      icon={ReceiptText}
+      title="Payslip"
+      description="A payslip as the employee reads it, ready to print or save as a PDF."
+      heading="Open a payslip"
+      seeAll={{ to: PAYSLIPS_PATH, label: 'All payslips' }}
+      what="the payslips"
+      noun="payslip"
+      tableLabel="Recent payslips"
+      columns={columns}
+      resource={recent}
+      recordPath={payslipPath}
+      empty={{
+        icon: <ReceiptText />,
+        title: 'No payslips yet',
+        hint: 'Payslips are written when a payroll run is calculated.',
+      }}
+    />
+  );
+}
+
+/**
+ * `/erp/payroll/payslip?id=…` (linear-erp `PayslipDetail` + the printed
+ * payslip): every line up to the gross, what comes off down to the net, and
+ * what the employer pays on top.
+ */
+export default function PayslipPage() {
+  const [idParam] = useQueryParam('id', '');
+  const id = idParam.trim();
+  if (!id) return <PickPayslip />;
+  return <Payslip key={id} id={id} />;
+}
+
+function Payslip({ id }: { readonly id: string }) {
+  const company = useErpCompany();
+  const slip = useErpResource(`entity:Payslip:payroll-record:${id}`, (signal) =>
+    getEntity('Payslip', id, signal),
+  );
+  const lines = useErpResource(`entity:PayslipLine:payroll-lines:${id}`, async (signal) =>
+    (
+      await listEntities('PayslipLine', {
+        filter: { payslip_id: id },
+        sort: 'sort_order',
+        fields: PAYSLIP_LINE_FIELDS,
+        size: 200,
+        signal,
+      })
+    ).items.map(toPayslipLine),
+  );
+
+  const record = slip.data;
+  const currency = text(record?.['currency']) || company?.currency;
+  const money = (value: number) => formatMoney(value, currency);
+  const rows = useMemo(() => {
+    if (!record) return [];
+    // Lines are what the payslip is made of; without them its own totals still tell the story.
+    if (lines.data && lines.data.length > 0)
+      return payslipRows(
+        { gross: num(record['gross_pay']), net: num(record['net_pay']) },
+        lines.data,
+      );
+    return lines.data || lines.error ? payslipSummaryRows(record) : [];
+  }, [record, lines.data, lines.error]);
+
+  const employee = record ? String(record['employee_name'] ?? '') || 'Employee' : 'Payslip';
+  const runId = text(record?.['payroll_run_id']);
+  const run = useErpResource(
+    runId ? `entity:PayrollRun:payroll-label:${runId}` : null,
+    async (signal) => {
+      const row = await getEntity('PayrollRun', runId, signal);
+      return { number: String(row['run_number'] ?? ''), payDate: row['pay_date'] };
+    },
+  );
+  const status = payslipStatusOption(record?.['status']);
+  const employerCost =
+    num(record?.['employer_contributions']) + num(record?.['employer_benefit_contribution']);
+  const notes = text(record?.['notes']);
+  const leaveDays = num(record?.['unpaid_leave_days']);
+
+  const statementHtml = () =>
+    buildPayslipHtml({
+      company: company?.name ?? 'Payslip',
+      employee,
+      period: record ? periodLabel(record) : '—',
+      payDate: dayLabel(run.data?.payDate),
+      status: status.label,
+      runNumber: run.data?.number ?? '',
+      rows,
+      money,
+      issued: `Printed ${dayMediumLabel(localIsoDay())}`,
+    });
+  const print = () => {
+    const html = statementHtml();
+    if (!printHtml(html)) {
+      const slug = employee.replace(/[^\w-]+/g, '-');
+      downloadHtml(
+        html,
+        `payslip-${slug}-${String(record?.['period_end'] ?? '').slice(0, 7)}.html`,
+      );
+    }
+  };
+  const refresh = () => {
+    slip.reload();
+    lines.reload();
+  };
+
+  return (
+    <ErpPage
+      icon={ReceiptText}
+      eyebrow="Payslip"
+      title={record ? employee : 'Payslip'}
+      description={record ? `Pay period ${periodLabel(record)}` : undefined}
+      actions={
+        <>
+          <Btn
+            variant="primary"
+            size="sm"
+            icon={<Printer className="size-3.5" />}
+            disabled={!record || (lines.loading && !lines.data)}
+            onClick={print}
+          >
+            Print or save as PDF
+          </Btn>
+          <RefreshButton
+            loading={slip.loading || lines.loading}
+            onClick={refresh}
+            updatedAt={[slip.updatedAt, lines.updatedAt]}
+          />
+        </>
+      }
+    >
+      {slip.error && !record ? (
+        <PageLoadFailed
+          title="Could not load this payslip."
+          error={slip.error}
+          onRetry={slip.reload}
+        />
+      ) : !record ? (
+        <ErpStack role="status" aria-label="Loading the payslip">
+          <KpiStripSkeleton count={5} />
+          <Skeleton className="h-72 w-full" />
+        </ErpStack>
+      ) : (
+        <ErpStack>
+          {slip.error && (
+            <LoadFailed
+              quiet
+              what="the latest payslip; the last one read is shown"
+              error={slip.error}
+              onRetry={slip.reload}
+            />
+          )}
+          <KpiStrip label="Payslip totals">
+            <StatTile
+              label="Net pay"
+              value={money(num(record['net_pay']))}
+              tone="good"
+              icon={CircleDollarSign}
+            />
+            <StatTile
+              label="Gross pay"
+              value={money(num(record['gross_pay']))}
+              icon={ReceiptText}
+            />
+            <StatTile label="Income tax" value={money(num(record['tax_amount']))} icon={Landmark} />
+            <StatTile
+              label="Deductions"
+              value={money(num(record['total_deductions']))}
+              icon={Scale}
+            />
+            <StatTile
+              label="Employer cost"
+              value={money(employerCost)}
+              hint="On top of gross pay"
+              icon={Building2}
+            />
+            {leaveDays > 0 && (
+              <StatTile
+                label="Unpaid leave"
+                value={`${formatQuantity(leaveDays)} ${plural(leaveDays, 'day')}`}
+                hint={money(num(record['unpaid_leave_deduction']))}
+                tone="warn"
+                icon={CalendarMinus}
+              />
+            )}
+          </KpiStrip>
+
+          <SplitView
+            inspectorTitle="Pay details"
+            width="18rem"
+            inspector={<PayDetails record={record} payDate={run.data?.payDate} money={money} />}
+          >
+            <ErpSection
+              title="Statement"
+              icon={ReceiptText}
+              landmark
+              padded
+              description="What the payslip pays up to the gross, what comes off down to the net, and what the employer adds."
+              actions={
+                runId ? (
+                  <Link
+                    to={runDetailPath(runId)}
+                    className={cn(
+                      chromeText.xs,
+                      focusRing,
+                      'font-medium text-[var(--eh-ink)] hover:underline',
+                    )}
+                  >
+                    {run.data?.number ? `Run ${run.data.number}` : 'Payroll run'}
+                  </Link>
+                ) : undefined
+              }
+            >
+              <ErpStack as="article" aria-label={`Payslip of ${employee}`}>
+                <header className="flex flex-wrap items-start justify-between gap-[var(--erp-section-gap,0.75rem)]">
+                  <div className="min-w-0">
+                    <p className={cn(chromeText.title, 'text-ink')}>{company?.name ?? 'Payslip'}</p>
+                    <p className={cn(chromeText.xs, 'text-ink3')}>
+                      Payslip · {periodLabel(record)}
+                    </p>
+                  </div>
+                  <dl
+                    className={cn(chromeText.xs, 'm-0 grid grid-cols-[auto_auto] gap-x-3 gap-y-1')}
+                  >
+                    <dt className="text-ink3">Employee</dt>
+                    <dd className="m-0 text-end text-ink">{employee}</dd>
+                    <dt className="text-ink3">Pay period</dt>
+                    <dd className="m-0 text-end text-ink tabular-nums">{periodLabel(record)}</dd>
+                    <dt className="text-ink3">Status</dt>
+                    <dd className="m-0 text-end">
+                      <StatusChip option={status} />
+                    </dd>
+                  </dl>
+                </header>
+                {lines.error && (
+                  <LoadFailed
+                    quiet={lines.data !== undefined}
+                    what={
+                      lines.data
+                        ? 'the latest lines; the last ones read are shown'
+                        : 'the payslip’s lines; its totals are below'
+                    }
+                    error={lines.error}
+                    onRetry={lines.reload}
+                  />
+                )}
+                {lines.loading && !lines.data ? (
+                  <Skeleton ariaLabel="Loading the payslip lines" className="h-48 w-full" />
+                ) : (
+                  <StatementTable rows={rows} money={money} />
+                )}
+                {notes && (
+                  <p className={cn(chromeText.xs, 'whitespace-pre-line text-ink3')}>{notes}</p>
+                )}
+              </ErpStack>
+            </ErpSection>
+          </SplitView>
+          <p className={cn(chromeText.xs, 'text-ink3')}>
+            Approved and paid payslips are final. A correction goes into the next run.
+          </p>
+        </ErpStack>
+      )}
+    </ErpPage>
+  );
+}

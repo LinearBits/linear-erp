@@ -1,0 +1,172 @@
+/**
+ * @vitest-environment happy-dom
+ */
+import type { ReactNode } from 'react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetAccountCloudStorageForTests } from '@/lib/persistence/accountCloudStorage';
+import { resetAccountSessionForTests } from '@/lib/session/accountSession';
+import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
+
+const mocks = vi.hoisted(() => ({
+  reloadZones: vi.fn(),
+  reloadRules: vi.fn(),
+  zonesError: null as string | null,
+  rulesStaleError: null as string | null,
+  zones: [] as Record<string, unknown>[],
+}));
+
+const page = (items: readonly Record<string, unknown>[]) => ({
+  items,
+  total: items.length,
+  page: 1,
+  size: 200,
+  hasMore: false,
+});
+
+const READ_AT = Date.now() - 2 * 60_000;
+
+vi.mock('@erp-platform/api/client', () => ({ listEntities: vi.fn() }));
+vi.mock('@erp-platform/api/useErpResource', () => ({
+  useErpResource: (key: string | null) => {
+    const base = { error: null, errorStatus: null, loading: false, updatedAt: null };
+    if (key === 'entity:TaxZone:tax-hub') {
+      return mocks.zonesError
+        ? { ...base, data: undefined, error: mocks.zonesError, reload: mocks.reloadZones }
+        : { ...base, updatedAt: READ_AT, data: page(mocks.zones), reload: mocks.reloadZones };
+    }
+    if (key === 'entity:TaxRule:tax-hub') {
+      return {
+        ...base,
+        error: mocks.rulesStaleError,
+        updatedAt: READ_AT,
+        reload: mocks.reloadRules,
+        data: page([
+          { id: 'vat', name: 'VAT', rate: 14, tax_zone_id: 'eg', is_active: true },
+          { id: 'ae-vat', name: 'UAE VAT', rate: 5, tax_zone_id: 'ae', is_active: true },
+        ]),
+      };
+    }
+    return { ...base, data: undefined, reload: vi.fn() };
+  },
+}));
+vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpCan: () => () => true,
+  useErpCurrency: () => 'USD',
+}));
+vi.mock('@erp/components/ErpPage', () => ({
+  ErpPage: ({
+    title,
+    actions,
+    children,
+  }: {
+    readonly title: string;
+    readonly actions?: ReactNode;
+    readonly children: ReactNode;
+  }) => (
+    <main aria-label={title}>
+      <div>{actions}</div>
+      {children}
+    </main>
+  ),
+}));
+
+import TaxHubPage from './TaxHubPage';
+
+function renderPage(entry = '/erp/tax') {
+  render(
+    <MemoryRouter initialEntries={[entry]}>
+      <TaxHubPage />
+    </MemoryRouter>,
+  );
+}
+
+function resetPrefs() {
+  act(() => updateErpPrefs(() => DEFAULT_ERP_PREFS));
+}
+
+beforeEach(() => {
+  window.localStorage.clear();
+  resetAccountSessionForTests();
+  resetAccountCloudStorageForTests();
+  resetPrefs();
+  mocks.zonesError = null;
+  mocks.rulesStaleError = null;
+  mocks.zones = [
+    { id: 'eg', name: 'Egypt', country_code: 'EG', is_default: true },
+    { id: 'ae', name: 'Dubai', country_code: 'AE' },
+  ];
+});
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+  resetPrefs();
+  resetAccountCloudStorageForTests();
+  resetAccountSessionForTests();
+});
+
+describe('TaxHubPage', () => {
+  it('shows every zone with its rates and the tax a sale pays', () => {
+    renderPage();
+    expect(screen.getByRole('link', { name: 'Egypt' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Dubai' })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: /Needs fixing/ })).toBeNull();
+    expect(screen.getByText(/^Updated/)).toBeTruthy();
+    const create = screen.getByRole('link', { name: 'New rate' });
+    expect(create.getAttribute('href')).toBe('/erp/tax/rates?new=1');
+    expect(create.getAttribute('aria-keyshortcuts')).toBe('n');
+    expect(screen.getByRole('link', { name: 'New zone' }).hasAttribute('aria-keyshortcuts')).toBe(
+      false,
+    );
+  });
+
+  it('lists what needs fixing when no zone is the default', () => {
+    mocks.zones = [{ id: 'eg', name: 'Egypt' }];
+    renderPage();
+    expect(screen.getByText(/No zone is the default/)).toBeTruthy();
+  });
+
+  it('opens with the search from the address and clears it back to every zone', () => {
+    renderPage('/erp/tax?q=nowhere');
+    const search = screen.getByRole('searchbox', { name: 'Find a zone or rate' });
+    expect((search as HTMLInputElement).value).toBe('nowhere');
+    expect(screen.getByText('No zone matches')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+
+    expect(screen.getByRole('link', { name: 'Egypt' })).toBeTruthy();
+    expect(document.activeElement).toBe(search);
+  });
+
+  it('keeps the setup on screen when a refresh fails, says so quietly, and retries that read', () => {
+    mocks.rulesStaleError = 'Server unavailable';
+    renderPage();
+    expect(screen.queryByRole('alert')).toBeNull();
+    const notice = screen
+      .getByText(/Could not load the latest tax setup\./)
+      .closest('[role="status"]') as HTMLElement;
+    expect(notice.textContent).toContain('Server unavailable');
+    expect(screen.getByRole('link', { name: 'Egypt' })).toBeTruthy();
+
+    fireEvent.click(within(notice).getByRole('button', { name: 'Try again' }));
+
+    expect(mocks.reloadRules).toHaveBeenCalledOnce();
+    expect(mocks.reloadZones).not.toHaveBeenCalled();
+  });
+
+  it('shows a setup that could not be read as the page card, with a retry for both reads', () => {
+    mocks.zonesError = 'Server unavailable';
+    renderPage();
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toContain('Could not load the tax setup');
+    expect(alert.textContent).toContain('Server unavailable');
+    expect(screen.queryByText(/^Updated/)).toBeNull();
+
+    fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
+
+    expect(mocks.reloadZones).toHaveBeenCalledOnce();
+    expect(mocks.reloadRules).toHaveBeenCalledOnce();
+  });
+});

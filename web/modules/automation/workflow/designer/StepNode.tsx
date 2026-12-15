@@ -1,0 +1,170 @@
+import { memo, useContext, useEffect } from 'react';
+import {
+  Handle,
+  Position,
+  useUpdateNodeInternals,
+  type NodeProps,
+  type NodeTypes,
+} from '@xyflow/react';
+import { CheckCircle2, Loader2, Lock, TriangleAlert } from 'lucide-react';
+import { cn, nodeText, RADIUS_CTRL, RADIUS_SHELL } from '@linearbits/sdk/ui';
+import { HANDLE_DOT_CLASS } from '@linearbits/design/canvasMetrics';
+import { KIND_TITLES } from '../lib/graph';
+import { exitsOf } from '../lib/stepKinds';
+import type { WorkflowNode } from '../lib/types';
+import { KIND_VISUALS, PORT_TEXT, stepIcon, stepKindLabel, stepSummary } from '../ui/visuals';
+import { StepFlagsContext } from './stepFlags';
+
+/** Entry and plain exit sit level with the header icon, like n8n's ports. */
+const HEADER_PORT = { top: 30 } as const;
+
+/**
+ * One workflow step on Learn's canvas skin (`.panel-node`: soft shadow, a
+ * kind-coloured top rail, accent ring when selected): header, a summary line,
+ * then one row per named exit with its handle on the row.
+ */
+const StepNode = memo(function StepNode({ id, type, data, selected }: NodeProps<WorkflowNode>) {
+  const visual = KIND_VISUALS[type];
+  const Icon = stepIcon(type, data);
+  const exits = exitsOf(type, data);
+  const title = data.title.trim() || KIND_TITLES[type];
+  const updateInternals = useUpdateNodeInternals();
+  const portKey = `${exits.plain ? '+' : ''}${exits.ports.map((p) => p.id).join('|')}`;
+  useEffect(() => updateInternals(id), [id, portKey, updateInternals]);
+  const flag = useContext(StepFlagsContext).get(id);
+
+  return (
+    <div
+      className={cn(
+        'panel-node relative w-60 bg-panel text-ink',
+        RADIUS_SHELL,
+        visual.rail,
+        selected && 'selected',
+        flag && 'outline-2 outline-offset-2',
+        flag &&
+          (flag.severity === 'error'
+            ? 'outline-bad'
+            : flag.severity === 'ok'
+              ? 'outline-good'
+              : 'outline-warn'),
+      )}
+      data-step-kind={type}
+      {...(flag ? { title: flag.message } : {})}
+    >
+      {type !== 'trigger' && (
+        <Handle
+          type="target"
+          position={Position.Left}
+          style={HEADER_PORT}
+          className={HANDLE_DOT_CLASS}
+          aria-label={`Into ${title}`}
+        />
+      )}
+      <header className="flex items-center gap-2 px-3 pt-3 pb-1.5">
+        <span
+          aria-hidden="true"
+          className={cn(RADIUS_CTRL, 'grid size-8 shrink-0 place-items-center', visual.tile)}
+        >
+          <Icon className="size-4" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className={cn(nodeText.sm, 'block truncate font-semibold')}>{title}</span>
+          <span className={cn(nodeText.xs, 'flex items-center gap-1 truncate text-ink3')}>
+            {type === 'logic' && <Lock aria-hidden="true" className="size-3 shrink-0" />}
+            <span className="truncate">{stepKindLabel(type, data)}</span>
+          </span>
+        </span>
+        {flag && (
+          <span
+            className={cn(
+              'shrink-0',
+              flag.severity === 'error'
+                ? 'text-bad'
+                : flag.severity === 'ok'
+                  ? 'text-good'
+                  : 'text-warn',
+            )}
+            role="img"
+            aria-label={flag.message}
+          >
+            {flag.runStatus === 'running' ? (
+              <Loader2
+                aria-hidden="true"
+                className="size-4 animate-spin motion-reduce:animate-none"
+              />
+            ) : flag.runStatus === 'completed' ? (
+              <CheckCircle2 aria-hidden="true" className="size-4" />
+            ) : (
+              <TriangleAlert aria-hidden="true" className="size-4" />
+            )}
+          </span>
+        )}
+      </header>
+      <p className={cn(nodeText.xs, 'line-clamp-2 px-3 pb-3 font-mono break-all text-ink2')}>
+        {stepSummary(type, data)}
+      </p>
+      {exits.plain && (
+        <Handle
+          type="source"
+          position={Position.Right}
+          style={HEADER_PORT}
+          className={HANDLE_DOT_CLASS}
+          aria-label={`Out of ${title}`}
+        />
+      )}
+      {exits.ports.length > 0 && (
+        <ul className="border-t border-edge py-1" aria-label={`Exits of ${title}`}>
+          {exits.ports.map((port) => (
+            <li key={port.id} className="relative flex h-6 items-center justify-end pe-4 ps-3">
+              <span className={cn(nodeText.xs, 'truncate font-medium', PORT_TEXT[port.tone])}>
+                {port.label}
+              </span>
+              <Handle
+                id={port.id}
+                type="source"
+                position={Position.Right}
+                className={HANDLE_DOT_CLASS}
+                aria-label={`${port.label} exit of ${title}`}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+});
+
+/** A sticky note: canvas-only, saved in the document's view and never run. */
+const NoteNode = memo(function NoteNode({ data, selected }: NodeProps<WorkflowNode>) {
+  return (
+    <div
+      className={cn(
+        'panel-node relative w-56 bg-warnbg px-3 py-2.5 text-ink [--panel-accent:var(--warn)]',
+        RADIUS_SHELL,
+        selected && 'selected',
+      )}
+    >
+      <p
+        className={cn(
+          nodeText.sm,
+          'whitespace-pre-wrap break-words',
+          !data.text?.trim() && 'text-ink3',
+        )}
+      >
+        {data.text?.trim() || 'Empty note'}
+      </p>
+    </div>
+  );
+});
+
+export const WORKFLOW_NODE_TYPES: NodeTypes = {
+  trigger: StepNode,
+  condition: StepNode,
+  branch: StepNode,
+  action: StepNode,
+  output: StepNode,
+  delay: StepNode,
+  script: StepNode,
+  logic: StepNode,
+  note: NoteNode,
+};

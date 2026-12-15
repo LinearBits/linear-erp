@@ -1,0 +1,41 @@
+package service
+
+import (
+	"context"
+	"time"
+
+	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
+)
+
+// clampOpenedAt runs on the full document before a support case is written (on
+// create, created_at is the time it is being logged). A request is opened
+// when or before it is logged: an opened_at after created_at is moved back to
+// it, so a later edit cannot restart the service clocks that run from
+// opened_at and hide a missed target. An earlier time (a phone call logged
+// afterwards) stands.
+func clampOpenedAt(data map[string]any) {
+	if entityplugin.IsBlank(data["opened_at"]) {
+		return
+	}
+	logged := conv.ToTime(data["created_at"])
+	opened := conv.ToTime(data["opened_at"])
+	if logged.IsZero() || opened.IsZero() || !opened.After(logged) {
+		return
+	}
+	data["opened_at"] = logged.UTC().Format(time.RFC3339Nano)
+}
+
+// OpenedAtBeforeCreate is the support case BeforeCreate hook that keeps opened_at
+// no later than now.
+func OpenedAtBeforeCreate(_ context.Context, data map[string]any) error {
+	clampOpenedAt(data)
+	return nil
+}
+
+// OpenedAtBeforeUpdate is the support case BeforeUpdate hook (on the merged
+// document) that keeps opened_at no later than created_at.
+func OpenedAtBeforeUpdate(_ context.Context, _ string, data map[string]any) error {
+	clampOpenedAt(data)
+	return nil
+}

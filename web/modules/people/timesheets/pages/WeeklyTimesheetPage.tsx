@@ -1,0 +1,390 @@
+import { useMemo, useRef, useState } from 'react';
+import { CalendarDays, ClipboardList, Send } from 'lucide-react';
+import {
+  Btn,
+  chromeText,
+  cn,
+  EmptyState,
+  Field,
+  INPUT_CLS,
+  TextInput,
+  useToast,
+} from '@linearbits/sdk/ui';
+import { erpModulePath } from '@erp/erpPaths';
+import type { ErpEntityField } from '@erp/kit/entity';
+import { collectPages } from '@erp/kit/collectPages';
+import { dayRangeLabel, localIsoDay } from '@erp/kit/days';
+import { countOf, formatList, formatWeekday } from '@erp/kit/format';
+import { callErpFunction, createEntity, listEntities } from '@erp-platform/api/client';
+import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { useErpCan } from '@erp/hooks/useErpSession';
+import { useRefLabels } from '@erp/hooks/useRefLabels';
+import { useQueryParam } from '@erp/hooks/useQueryParam';
+import { useScreenPref } from '@erp/hooks/useScreenPref';
+import { LoadFailed } from '@erp/components/CommerceBlocks';
+import { ErpPage } from '@erp/components/ErpPage';
+import { NewButton } from '@erp/components/NewButton';
+import {
+  ErpGrid,
+  ErpSection,
+  ErpStack,
+  ErpSwitch,
+  ErpToolbar,
+  SplitView,
+} from '@erp/components/PageKit';
+import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
+import { errorText, hoursLabel } from '../lib/format';
+import {
+  dayHoursError,
+  hoursToLog,
+  MAX_DAY_HOURS,
+  isSheetOpen,
+  sheetOptionLabel,
+  sheetStatus,
+  sheetStatusLabel,
+  takesHours,
+  totalHours,
+  weekOf,
+  withoutDays,
+} from '../lib/weekly';
+import { LoggedEntries } from './LoggedEntries';
+import { useCompanyWeekend } from './useCompanyWeekend';
+
+type Busy = 'log' | 'submit' | null;
+
+const EMPLOYEE_REF: readonly ErpEntityField[] = [
+  { key: 'employee_id', label: 'Employee', type: 'ref', refEntity: 'Employee' },
+];
+
+/** `/erp/timesheets/weekly`: this week's hours typed per day onto one timesheet. */
+export default function WeeklyTimesheetPage() {
+  const toast = useToast();
+  const can = useErpCan();
+  const formRef = useRef<HTMLElement>(null);
+  const [projectId, setProjectId] = useState('');
+  const [hoursByDay, setHoursByDay] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState<Busy>(null);
+  const [showWeekend, setShowWeekend] = useScreenPref<boolean>('weekend', true);
+  const weekend = useCompanyWeekend();
+
+  const sheets = useErpResource('entity:Timesheet:weekly', (signal) =>
+    listEntities('Timesheet', { page: 1, size: 50, sort: '-created_at', signal }),
+  );
+  const sheetRows = sheets.data?.items ?? [];
+  // Each employee has a timesheet per period: the picker names whose it is.
+  const sheetOwners = useRefLabels(EMPLOYEE_REF, sheetRows);
+  const sheetIds = useMemo(
+    () => (sheets.data?.items ?? []).map((s) => String(s.id)),
+    [sheets.data],
+  );
+  const [selectedSheetId, setSelectedSheetId] = useQueryParam('sheet', '', {
+    allowed: sheetIds,
+  });
+  const projects = useErpResource('entity:Project:weekly', (signal) =>
+    listEntities('Project', { page: 1, size: 50, sort: 'name', signal }),
+  );
+  // TimesheetEntry cannot be filtered by timesheet on the server (400), so the
+  // newest entries are read and the selected sheet's are picked out here.
+  const entries = useErpResource(
+    selectedSheetId ? `entity:TimesheetEntry:weekly-sheet:${selectedSheetId}` : null,
+    async (signal) => {
+      const read = await collectPages(
+        (page, size) =>
+          listEntities('TimesheetEntry', {
+            page,
+            size,
+            sort: '-created_at',
+            fields: ['id', 'timesheet_id', 'employee_id', 'work_date', 'hours', 'status', 'source'],
+            signal,
+          }),
+        { maxPages: 5 },
+      );
+      return { items: read.items.filter((entry) => entry['timesheet_id'] === selectedSheetId) };
+    },
+  );
+
+  // The Monday week holding the company's today; the approvals queue groups sheets the same way.
+  const weekDays = useMemo(() => weekOf(localIsoDay(), weekend), [weekend]);
+  const weekendNames = formatList(
+    weekDays.filter((day) => day.weekend).map((day) => formatWeekday(day.date, 'long')),
+  );
+  const weekRange = dayRangeLabel(weekDays[0]?.date ?? '', weekDays[6]?.date ?? '');
+  const shownDays = showWeekend ? weekDays : weekDays.filter((day) => !day.weekend);
+  const toLog = hoursToLog(hoursByDay, shownDays);
+  const unlogged = hoursToLog(hoursByDay, weekDays).length > 0;
+  const invalidDay = shownDays.some((day) => dayHoursError(hoursByDay[day.date]) !== null);
+  const { guard, prompt } = useUnsavedChanges(unlogged, {
+    title: 'Submit without the typed hours?',
+    body: 'Hours typed in the grid are not logged yet. A submitted timesheet is locked, so they cannot be added to it later. Cancel, then choose Log entered hours, to keep them.',
+    confirmLabel: 'Submit anyway',
+  });
+
+  const selectedStatus = sheetStatus(sheetRows.find((s) => String(s.id) === selectedSheetId));
+  const sheetChosen = selectedSheetId !== '';
+  // Logging creates entries; submitting edits the timesheet (submitTimesheet).
+  const mayLog = can('timesheet_entries:create');
+  const maySubmit = can('timesheets:edit');
+  const hoursLocked = sheetChosen && !takesHours(selectedStatus);
+  const submitLocked = sheetChosen && !isSheetOpen(selectedStatus);
+  const canLog = mayLog && busy === null && sheetChosen && !hoursLocked;
+  const logDisabled = !mayLog || busy === 'submit' || !sheetChosen || hoursLocked;
+  const submitDisabled = !maySubmit || busy === 'log' || !sheetChosen || submitLocked;
+  const statusText = sheetStatusLabel(selectedStatus).toLowerCase();
+  const lockHint = !mayLog
+    ? 'Your role can see timesheets but not log hours on them.'
+    : hoursLocked
+      ? `This timesheet is ${statusText}, so its hours are locked.`
+      : submitLocked
+        ? `This timesheet is ${statusText}, so it cannot be submitted.`
+        : null;
+  const noSheets = sheets.data !== undefined && sheetRows.length === 0;
+  const sheetsLoading = sheets.loading && !sheets.data;
+
+  const handleSaveHours = async () => {
+    if (!canLog) return;
+    if (invalidDay) {
+      formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+      return;
+    }
+    setBusy('log');
+    const logged: string[] = [];
+    try {
+      for (const day of toLog) {
+        await createEntity('TimesheetEntry', {
+          timesheet_id: selectedSheetId,
+          work_date: day.date,
+          hours: day.hours,
+          ...(projectId ? { project_id: projectId } : {}),
+        });
+        logged.push(day.date);
+      }
+      // Hours typed on a hidden weekend were not saved, so they are kept for when it shows again.
+      setHoursByDay((prev) =>
+        withoutDays(
+          prev,
+          shownDays.map((day) => day.date),
+        ),
+      );
+      invalidateErpResources('entity:TimesheetEntry');
+      toast.push(
+        logged.length
+          ? `Saved ${countOf(logged.length, 'daily entry', 'daily entries')}`
+          : 'No non-zero hours to log',
+        'success',
+      );
+    } catch (err) {
+      const reason = errorText(err, 'Could not save hours');
+      if (logged.length === 0) {
+        toast.push(reason, 'error');
+      } else {
+        // The days already saved are cleared so logging again does not add them twice.
+        setHoursByDay((prev) => withoutDays(prev, logged));
+        invalidateErpResources('entity:TimesheetEntry');
+        toast.push(
+          `Saved ${countOf(logged.length, 'daily entry', 'daily entries')}, then stopped: ${reason}`,
+          'error',
+        );
+      }
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleSubmitSheet = async () => {
+    if (!maySubmit || !selectedSheetId || busy !== null) return;
+    setBusy('submit');
+    try {
+      await callErpFunction('submitTimesheet', { id: selectedSheetId });
+      invalidateErpResources('entity:Timesheet');
+      toast.push('Timesheet submitted for approval', 'success');
+    } catch (err) {
+      toast.push(errorText(err, 'Submit failed'), 'error');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <ErpPage
+      icon={CalendarDays}
+      eyebrow="Timesheets"
+      title="Weekly grid"
+      description="Log daily hours against a timesheet and project, then submit the week for approval."
+      actions={
+        <Btn
+          variant="primary"
+          disabled={submitDisabled}
+          loading={busy === 'submit'}
+          icon={<Send className="size-3.5" />}
+          onClick={() => guard(() => void handleSubmitSheet())}
+        >
+          {busy === 'submit' ? 'Submitting…' : 'Submit timesheet'}
+        </Btn>
+      }
+    >
+      <SplitView
+        inspectorTitle="Logged entries"
+        prefKey="logged-entries"
+        inspectorResetKeys={[selectedSheetId]}
+        inspector={
+          <LoggedEntries
+            sheetChosen={sheetChosen}
+            locked={hoursLocked}
+            loading={entries.loading && !entries.data}
+            error={entries.data ? null : entries.error}
+            onRetry={entries.reload}
+            records={entries.data?.items}
+          />
+        }
+      >
+        <ErpSection
+          id="enter-weekly-hours"
+          title="Enter weekly hours"
+          description={weekRange ? `Week of ${weekRange}` : undefined}
+          icon={CalendarDays}
+          resetKeys={[selectedSheetId]}
+          landmark
+          padded
+        >
+          {noSheets ? (
+            <EmptyState
+              icon={<ClipboardList />}
+              title="No timesheets yet"
+              hint="Create a timesheet for the pay period, then log its hours here."
+              action={
+                can('timesheets:create') ? (
+                  <NewButton
+                    noun="timesheet"
+                    to={`${erpModulePath('timesheets', 'timesheets')}?new=1`}
+                  />
+                ) : undefined
+              }
+            />
+          ) : (
+            <ErpStack
+              as="form"
+              ref={formRef}
+              noValidate
+              aria-label="Weekly hours"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void handleSaveHours();
+              }}
+            >
+              {sheets.error && !sheets.data && (
+                <LoadFailed what="timesheets" error={sheets.error} onRetry={sheets.reload} />
+              )}
+              {projects.error && !projects.data && (
+                <LoadFailed what="projects" error={projects.error} onRetry={projects.reload} />
+              )}
+              <ErpGrid min="14rem" fit>
+                <Field
+                  label="Timesheet"
+                  dense
+                  required
+                  className="min-w-0"
+                  {...(lockHint ? { hint: lockHint } : {})}
+                >
+                  <select
+                    className={cn(INPUT_CLS, 'erp-select')}
+                    value={selectedSheetId}
+                    disabled={sheetsLoading}
+                    aria-busy={sheetsLoading}
+                    onChange={(e) => setSelectedSheetId(e.target.value)}
+                  >
+                    <option value="">
+                      {sheetsLoading ? 'Loading timesheets…' : 'Select timesheet…'}
+                    </option>
+                    {sheetRows.map((s) => (
+                      <option key={String(s.id)} value={String(s.id)}>
+                        {sheetOptionLabel(s, sheetOwners.get(String(s['employee_id'] ?? '')))}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label="Project (optional)" dense className="min-w-0">
+                  <select
+                    className={cn(INPUT_CLS, 'erp-select')}
+                    value={projectId}
+                    onChange={(e) => setProjectId(e.target.value)}
+                  >
+                    <option value="">General / no project</option>
+                    {(projects.data?.items ?? []).map((p) => (
+                      <option key={String(p.id)} value={String(p.id)}>
+                        {String(p['name'] ?? p.id)}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              </ErpGrid>
+
+              <ErpGrid min="5rem" fit role="group" label="Hours per day">
+                {shownDays.map((day) => {
+                  const error = dayHoursError(hoursByDay[day.date]);
+                  return (
+                    <Field
+                      key={day.date}
+                      label={`${day.label} (${dayRangeLabel(day.date, day.date)})`}
+                      dense
+                      className="min-w-0"
+                      {...(error ? { error } : {})}
+                    >
+                      <TextInput
+                        type="number"
+                        inputMode="decimal"
+                        autoComplete="off"
+                        min="0"
+                        max={String(MAX_DAY_HOURS)}
+                        step="0.25"
+                        placeholder="0"
+                        className="erp-num"
+                        readOnly={busy === 'log'}
+                        value={hoursByDay[day.date] ?? ''}
+                        onChange={(e) =>
+                          setHoursByDay((prev) => ({ ...prev, [day.date]: e.target.value }))
+                        }
+                      />
+                    </Field>
+                  );
+                })}
+              </ErpGrid>
+
+              <ErpToolbar
+                label="Week actions"
+                start={
+                  <p className={cn(chromeText.sm, 'm-0 text-ink2')}>
+                    Week total{' '}
+                    <strong className="erp-num font-semibold text-ink">
+                      {hoursLabel(totalHours(toLog))}
+                    </strong>
+                  </p>
+                }
+                end={
+                  <>
+                    {weekendNames && (
+                      <ErpSwitch
+                        checked={showWeekend}
+                        onChange={setShowWeekend}
+                        label="Weekend"
+                        hint={`Show ${weekendNames}`}
+                      />
+                    )}
+                    <Btn
+                      type="submit"
+                      variant="ghost"
+                      disabled={logDisabled}
+                      loading={busy === 'log'}
+                    >
+                      {busy === 'log' ? 'Saving…' : 'Log entered hours'}
+                    </Btn>
+                  </>
+                }
+              />
+            </ErpStack>
+          )}
+        </ErpSection>
+      </SplitView>
+      {prompt}
+    </ErpPage>
+  );
+}

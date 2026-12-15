@@ -1,0 +1,200 @@
+import {
+  ArrowRightLeft,
+  Building2,
+  CalendarRange,
+  FolderTree,
+  Landmark,
+  Percent,
+} from 'lucide-react';
+import { Skeleton } from '@linearbits/sdk/ui';
+import { erpModulePath } from '@erp/erpPaths';
+import { countOf, formatCount } from '@erp/kit/format';
+import { useErpCan, useErpCompany } from '@erp/hooks/useErpSession';
+import { ErpPage } from '@erp/components/ErpPage';
+import { KpiRow, LoadFailed } from '@erp/components/HubParts';
+import { ErpGrid, ErpStack, SplitView } from '@erp/components/PageKit';
+import { RefreshButton } from '@erp/components/RefreshButton';
+import { StatTile, StatTileSkeleton } from '@erp/components/charts/StatParts';
+import {
+  FISCAL_MONTHS,
+  agingLabels,
+  missingPostingAccounts,
+  postingState,
+  readFinanceForm,
+} from '../lib/financeSettings';
+import { companyProfilePath, unreadableHint } from '../lib/common';
+import { ReadOnlyNote, SettingsLinkList, type SettingsLink } from '../components/SettingsParts';
+import { useCompanyRecord, useModulesOn, usePostingAccounts } from '../data';
+import { useSettingFocus } from '../components/useSettingFocus';
+import { CompanyDefaultsForm } from './FinanceDefaultsForm';
+import { PostingAccountsPanel } from './FinancePostingAccounts';
+
+function financeLinks(companyId: string | undefined): SettingsLink[] {
+  return [
+    {
+      to: erpModulePath('finance', 'accounts'),
+      label: 'Chart of accounts',
+      description: 'Add, rename or archive accounts.',
+      icon: FolderTree,
+    },
+    {
+      to: erpModulePath('finance', 'fiscal-periods'),
+      label: 'Fiscal periods',
+      description: 'Create a year, close, reopen or lock periods.',
+      icon: CalendarRange,
+    },
+    {
+      to: erpModulePath('finance', 'exchange-rates'),
+      label: 'Exchange rates',
+      description: 'Dated rates for foreign-currency documents.',
+      icon: ArrowRightLeft,
+    },
+    {
+      to: erpModulePath('settings', 'configure/tax'),
+      label: 'Tax settings',
+      description: 'Supplier prices and how often VAT is filed.',
+      icon: Percent,
+    },
+    {
+      to: companyProfilePath(companyId),
+      label: 'Company profile',
+      description: 'Base currency, time zone and the details documents print.',
+      icon: Building2,
+    },
+  ];
+}
+
+/**
+ * Settings → Finance (`/erp/settings/finance`): the default accounts each
+ * posting books to (`getPostingAccounts` / `setPostingAccount`) and the
+ * company's fiscal defaults (Company columns and `settings` jsonb), with the
+ * finance set-up screens in a side panel.
+ */
+export default function FinanceSettingsPage() {
+  useSettingFocus();
+  const can = useErpCan();
+  const company = useErpCompany();
+  const has = useModulesOn();
+  const canViewAccounts = can('account:view');
+  const canEditCompany = can('companies:update');
+  const record = useCompanyRecord(company?.id);
+  const posting = usePostingAccounts(canViewAccounts);
+  const form = record.data ? readFinanceForm(record.data) : null;
+  const rows = posting.data ?? [];
+  const missing = missingPostingAccounts(rows);
+  const state = postingState(rows);
+
+  return (
+    <ErpPage
+      icon={Landmark}
+      eyebrow="Settings"
+      title="Finance settings"
+      description="The accounts postings book to, the fiscal year, currencies, aging and bill terms."
+      actions={
+        <RefreshButton
+          loading={record.loading || posting.loading}
+          onClick={() => {
+            record.reload();
+            posting.reload();
+          }}
+        />
+      }
+    >
+      <ErpStack>
+        <KpiRow label="Finance summary" busy={record.loading || posting.loading}>
+          {posting.data || posting.error || !canViewAccounts ? (
+            <StatTile
+              label="Default accounts"
+              value={
+                posting.data
+                  ? `${formatCount(rows.length - missing)} / ${formatCount(rows.length)}`
+                  : '—'
+              }
+              hint={
+                !canViewAccounts
+                  ? 'No access'
+                  : !posting.data
+                    ? unreadableHint(posting.errorStatus)
+                    : state === 'empty'
+                      ? 'No posting profile yet'
+                      : state === 'missing'
+                        ? `${formatCount(missing)} still to set`
+                        : 'All set'
+              }
+              tone={!posting.data ? 'neutral' : state === 'complete' ? 'good' : 'warn'}
+            />
+          ) : (
+            <StatTileSkeleton />
+          )}
+          {form ? (
+            <>
+              <StatTile
+                label="Base currency"
+                value={
+                  typeof record.data?.['currency'] === 'string' ? record.data['currency'] : '—'
+                }
+                hint={`${countOf(form.documentCurrencies.length, 'other currency', 'other currencies')} allowed`}
+              />
+              <StatTile
+                label="Fiscal year starts"
+                value={FISCAL_MONTHS[form.fiscalYearStart - 1] ?? 'January'}
+                hint="New periods follow it"
+              />
+              <StatTile
+                label="Aging columns"
+                value={formatCount(form.agingBuckets.length + 2)}
+                hint={agingLabels(form.agingBuckets).slice(1).join(' · ')}
+              />
+            </>
+          ) : record.error ? null : (
+            <>
+              <StatTileSkeleton />
+              <StatTileSkeleton />
+              <StatTileSkeleton />
+            </>
+          )}
+        </KpiRow>
+
+        <SplitView
+          inspectorTitle="Set up"
+          inspector={
+            <SettingsLinkList label="Finance set-up screens" links={financeLinks(company?.id)} />
+          }
+        >
+          <ErpStack>
+            <PostingAccountsPanel canView={canViewAccounts} canEdit={can('account:edit')} />
+            {!company ? (
+              <Skeleton className="h-48" />
+            ) : record.error && !record.data ? (
+              <LoadFailed
+                title="Could not load the company’s finance settings"
+                error={record.error}
+                onRetry={record.reload}
+              />
+            ) : !record.data ? (
+              <ErpGrid min="24rem" role="status" label="Loading the fiscal defaults">
+                <Skeleton className="h-56" />
+                <Skeleton className="h-56" />
+              </ErpGrid>
+            ) : (
+              <>
+                {!canEditCompany && (
+                  <ReadOnlyNote>
+                    You can see the fiscal defaults. An owner or admin can change them.
+                  </ReadOnlyNote>
+                )}
+                <CompanyDefaultsForm
+                  company={record.data}
+                  companyId={company.id}
+                  canEdit={canEditCompany}
+                  showBudgets={has(['budgeting'])}
+                  showSubscriptions={has(['subscriptions'])}
+                />
+              </>
+            )}
+          </ErpStack>
+        </SplitView>
+      </ErpStack>
+    </ErpPage>
+  );
+}

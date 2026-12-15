@@ -1,0 +1,66 @@
+[
+  {
+    "name": "manager_normal_open",
+    "label": "Manager opens with 500",
+    "description": "A normal opening float needs no approval.",
+    "input": {
+      "opening_float": 500,
+      "cashier_role": "manager",
+      "register_id": "reg-front-1",
+      "cashier_id": "usr-karim",
+      "opening_float_approval_above": 0
+    },
+    "expected": {
+      "allowed": true,
+      "require_manager": false
+    }
+  },
+  {
+    "name": "cashier_elevated_float_no_approval_by_default",
+    "label": "Cashier opens with 1,500",
+    "description": "The opening float rule in Settings → POS is off by default.",
+    "input": {
+      "opening_float": 1500,
+      "cashier_role": "cashier",
+      "register_id": "reg-front-1",
+      "cashier_id": "usr-salma",
+      "opening_float_approval_above": 0
+    },
+    "expected": {
+      "allowed": true,
+      "require_manager": false
+    }
+  },
+  {
+    "name": "cashier_large_float_no_approval_by_default",
+    "label": "Cashier opens with 6,000",
+    "description": "Even a large float needs no approval here; Settings → POS sets the supervisor limit.",
+    "input": {
+      "opening_float": 6000,
+      "cashier_role": "cashier",
+      "register_id": "reg-front-1",
+      "cashier_id": "usr-salma",
+      "opening_float_approval_above": 0
+    },
+    "expected": {
+      "allowed": true,
+      "require_manager": false
+    }
+  },
+  {
+    "name": "negative_float",
+    "label": "Negative opening float",
+    "description": "A session cannot open with a negative float.",
+    "input": {
+      "opening_float": -10,
+      "cashier_role": "cashier",
+      "register_id": "reg-front-1",
+      "cashier_id": "usr-salma",
+      "opening_float_approval_above": 0
+    },
+    "expected": {
+      "allowed": false,
+      "rejection_reason": "Opening float cannot be negative"
+    }
+  }
+]

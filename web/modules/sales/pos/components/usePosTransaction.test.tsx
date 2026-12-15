@@ -1,0 +1,220 @@
+// @vitest-environment happy-dom
+import { act, cleanup, renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { giftCardLine } from '../lib/giftCardSale';
+import { summarizeTenders, type TenderEntry } from '../lib/tender';
+import { useCheckout } from './useCheckout';
+import { useReturnRefund } from './useReturnRefund';
+
+const api = vi.hoisted(() => ({ call: vi.fn(), toast: vi.fn() }));
+vi.mock('@erp-platform/api/client', () => ({ callErpFunction: api.call }));
+vi.mock('@linearbits/sdk/ui', () => ({ useToast: () => ({ push: api.toast }) }));
+vi.mock('@erp-platform/api/useErpResource', () => ({ invalidateErpResources: vi.fn() }));
+vi.mock('@erp-platform/api/session', () => ({
+  currentSessionOwner: () => 'account-1',
+  currentSelection: () => ({ tenantId: 'tenant-1', companyId: 'company-1' }),
+}));
+vi.mock('../lib/posPolicies', () => ({ evaluatePosCheckoutValidate: vi.fn(async () => null) }));
+vi.mock('../lib/hardware/printerManager', () => ({ printerManager: { isConnected: () => false } }));
+
+const money = (n: number) => `$${n.toFixed(2)}`;
+const tenders: readonly TenderEntry[] = [{ id: 'cash-1', method: 'cash', amount: 10 }];
+const summary = summarizeTenders(10, tenders, 2, money);
+
+function saleProps() {
+  return {
+    session: { id: 'session-1', register_id: 'register-1' },
+    registerId: 'register-1',
+    lines: [{ key: 'p1', productId: 'p1', name: 'Product', quantity: 1, tax: null }],
+    units: [10],
+    totals: {
+      lines: [{ gross: 10, lineDiscount: 0, cartShare: 0, net: 10, tax: 0 }],
+      subtotal: 10,
+      lineDiscounts: 0,
+      cartDiscount: 0,
+      discount: 0,
+      tax: 0,
+      total: 10,
+    },
+    customerId: '',
+    customerName: '',
+    cartDiscount: null,
+    currency: 'USD',
+    decimals: 2,
+    money,
+    onRefused: vi.fn(),
+    onSavedOffline: vi.fn(),
+  };
+}
+
+beforeEach(() => {
+  vi.mocked(invalidateErpResources).mockClear();
+  api.call.mockReset();
+  api.toast.mockReset();
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe('POS transaction acknowledgement', () => {
+  it('does not issue a receipt for an unconfirmed sale and retries with the same key', async () => {
+    const { result } = renderHook(() => useCheckout(saleProps()));
+    api.call.mockResolvedValueOnce(null);
+    await act(() => result.current.complete(tenders, summary, ''));
+    expect(result.current.receipt).toBeNull();
+    expect(result.current.payError).toContain('did not confirm the sale');
+    // The sale may be booked: the till keeps no reload copy of the cart.
+    expect(result.current.unsettled).toBe(true);
+    const firstKey = api.call.mock.calls[0]?.[1].idempotency_key;
+    api.call.mockResolvedValueOnce({ sale_id: 'sale-1', total: 10 });
+    await act(() => result.current.complete(tenders, summary, ''));
+    expect(result.current.receipt?.saleId).toBe('sale-1');
+    expect(result.current.unsettled).toBe(false);
+    expect(api.call.mock.calls[1]?.[1].idempotency_key).toBe(firstKey);
+    expect(invalidateErpResources).toHaveBeenCalledWith('pos:till-summary:');
+  });
+
+  it('queues a hospitality sale offline with the tickets and table it has to settle', async () => {
+    const stored = new Map<string, string>();
+    vi.stubGlobal('indexedDB', undefined);
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => stored.get(key) ?? null,
+      setItem: (key: string, value: string) => void stored.set(key, value),
+    });
+    const kitchen = { ticketIds: ['kt-1'], tableLayoutId: 'tbl-4', tableLabel: 'Table 4' };
+    const props = { ...saleProps(), kitchen };
+    const { result } = renderHook(() => useCheckout(props));
+    api.call.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await act(() => result.current.complete(tenders, summary, ''));
+    expect(props.onSavedOffline).toHaveBeenCalledTimes(1);
+    const [queued] = JSON.parse([...stored.values()][0] ?? '[]') as { kitchen?: unknown }[];
+    expect(queued?.kitchen).toEqual(kitchen);
+  });
+
+  it('does not queue a sale paid from a gift card balance while offline', async () => {
+    const stored = new Map<string, string>();
+    vi.stubGlobal('indexedDB', undefined);
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => stored.get(key) ?? null,
+      setItem: (key: string, value: string) => void stored.set(key, value),
+    });
+    const giftCard: readonly TenderEntry[] = [
+      {
+        id: 'gc-1',
+        method: 'gift_card',
+        amount: 10,
+        cardId: 'card-1',
+        code: 'GC1',
+        token: 't',
+        balance: 50,
+      },
+    ];
+    const props = saleProps();
+    const { result } = renderHook(() => useCheckout(props));
+    api.call.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await act(() =>
+      result.current.complete(giftCard, summarizeTenders(10, giftCard, 2, money), ''),
+    );
+    expect(props.onSavedOffline).not.toHaveBeenCalled();
+    expect(stored.size).toBe(0);
+    expect(result.current.payError).toContain('needs the server');
+    const firstKey = api.call.mock.calls[0]?.[1].idempotency_key;
+    api.call.mockResolvedValueOnce({ sale_id: 'sale-1', total: 10 });
+    await act(() =>
+      result.current.complete(giftCard, summarizeTenders(10, giftCard, 2, money), ''),
+    );
+    expect(api.call.mock.calls[1]?.[1].idempotency_key).toBe(firstKey);
+  });
+
+  it('sells gift cards online only: a dropped connection queues nothing and keeps the key', async () => {
+    const stored = new Map<string, string>();
+    vi.stubGlobal('indexedDB', undefined);
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => stored.get(key) ?? null,
+      setItem: (key: string, value: string) => void stored.set(key, value),
+    });
+    const props = { ...saleProps(), lines: [giftCardLine({ amount: 10, decimals: 2 })] };
+    const { result } = renderHook(() => useCheckout(props));
+    api.call.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await act(() => result.current.complete(tenders, summary, ''));
+    expect(props.onSavedOffline).not.toHaveBeenCalled();
+    expect(stored.size).toBe(0);
+    expect(result.current.payError).toContain('Gift cards are sold only online');
+    const firstKey = api.call.mock.calls[0]?.[1].idempotency_key;
+    expect(api.call.mock.calls[0]?.[1].items[0]).toMatchObject({
+      product_id: 'gift_card',
+      is_gift_card: true,
+      unit_price: 10,
+    });
+    api.call.mockResolvedValueOnce({ sale_id: 'sale-1', total: 10 });
+    await act(() => result.current.complete(tenders, summary, ''));
+    expect(api.call.mock.calls[1]?.[1].idempotency_key).toBe(firstKey);
+  });
+
+  it("shows a new card's PIN once, from memory: not on the receipt, in storage, or after the next sale", async () => {
+    const stored = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => stored.get(key) ?? null,
+      setItem: (key: string, value: string) => void stored.set(key, value),
+    });
+    const props = { ...saleProps(), lines: [giftCardLine({ amount: 10, decimals: 2 })] };
+    const { result } = renderHook(() => useCheckout(props));
+    api.call.mockResolvedValueOnce({
+      sale_id: 'sale-1',
+      total: 10,
+      gift_cards: [{ card_id: 'c1', card_number: 'GC-NEW1', pin: '9137', amount: 10, balance: 10 }],
+    });
+    await act(() => result.current.complete(tenders, summary, ''));
+    expect(result.current.issuedCards).toMatchObject([{ number: 'GC-NEW1', pin: '9137' }]);
+    expect(JSON.stringify(result.current.receipt)).not.toContain('9137');
+    expect(result.current.receipt?.lines).toEqual([
+      { name: 'New gift card', quantity: 1, amount: 10 },
+    ]);
+    expect(stored.size).toBe(0);
+    act(() => result.current.reset());
+    expect(result.current.issuedCards).toEqual([]);
+  });
+
+  it('keeps the cart when the network and persistent queue storage both fail', async () => {
+    const props = saleProps();
+    const { result } = renderHook(() => useCheckout(props));
+    vi.stubGlobal('indexedDB', undefined);
+    vi.stubGlobal('localStorage', {
+      getItem: () => null,
+      setItem: () => {
+        throw new Error('Quota exceeded');
+      },
+    });
+    api.call.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await act(() => result.current.complete(tenders, summary, ''));
+    expect(props.onSavedOffline).not.toHaveBeenCalled();
+    expect(result.current.receipt).toBeNull();
+    expect(result.current.payError).toContain('Could not save the offline queue');
+    expect(result.current.busy).toBe(false);
+  });
+
+  it('does not acknowledge an unconfirmed return and keeps its retry key', async () => {
+    const picks: never[] = [];
+    const { result } = renderHook(() =>
+      useReturnRefund({ saleId: 'sale-1', picks, method: 'cash' }),
+    );
+    api.call.mockResolvedValueOnce({ return_number: 'RET-1', net_refund: 10 });
+    await act(() => result.current.refund({ sale_id: 'sale-1' }));
+    expect(result.current.done).toBeNull();
+    expect(result.current.error).toContain('did not confirm the return');
+    const firstKey = api.call.mock.calls[0]?.[1].idempotency_key;
+    api.call.mockResolvedValueOnce({
+      return_id: 'return-1',
+      return_number: 'RET-1',
+      net_refund: 10,
+      refunds: [],
+    });
+    await act(() => result.current.refund({ sale_id: 'sale-1' }));
+    expect(result.current.done?.number).toBe('RET-1');
+    expect(api.call.mock.calls[1]?.[1].idempotency_key).toBe(firstKey);
+    expect(invalidateErpResources).toHaveBeenCalledWith('pos:till-summary:');
+    expect(invalidateErpResources).toHaveBeenCalledWith('pos:shift-report:');
+  });
+});

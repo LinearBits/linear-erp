@@ -1,0 +1,8 @@
+# recommendations.reorder_timing  (TabularSupervisedTask)
+# maps onto linearml_erp.core.schemas.TaskConfig
+epochs: 15
+batch_size: 256
+learning_rate: 0.001
+val_split: 0.2
+test_split: 0.1
+seed: 42

@@ -1,0 +1,70 @@
+package entitypolicy
+
+// parentPermissionResources maps an entity to the parent RBAC resources that
+// also grant access to it: sub-entities that are managed under a parent
+// resource (leave and payroll records under employee and payrollrun, budget
+// lines under budget, RFQs under purchaseorder, ...). A permission check on the
+// entity itself is always tried first; these are the fallbacks, in order.
+var parentPermissionResources = map[string][]string{
+	// Access-control entities are granted through the Companies access UI.
+	"role":           {"accesscontrol"},
+	"roletemplate":   {"accesscontrol"},
+	"rolepermission": {"accesscontrol"},
+	"userrole":       {"accesscontrol"},
+
+	// Leave, payroll and training sub-entities gate on their parent resource.
+	"leaverequest":            {"employee"},
+	"leavebalance":            {"employee"},
+	"leavebalanceadjustment":  {"employee"},
+	"leavetype":               {"employee"},
+	"companyholiday":          {"employee"},
+	"trainingmodule":          {"employee"},
+	"timelog":                 {"employee"},
+	"salarycomponent":         {"payrollrun"},
+	"employeesalarycomponent": {"payrollrun"},
+	"payrolltaxbracket":       {"payrollrun"},
+	"payslipline":             {"payrollrun"},
+	"payrollleaveday":         {"payrollrun"},
+	"payrollliability":        {"payrollrun"},
+	"payrollremittance":       {"payrollrun"},
+	// Budget lines are maintained under their budget.
+	"budgetline": {"budget"},
+	// An article's saved versions are its history, kept under the article.
+	"documentversion": {"document"},
+	// RFQs and vendor quotations are part of the purchase-order flow.
+	"rfq":              {"purchaseorder"},
+	"vendorquotation":  {"purchaseorder"},
+	"stockreservation": {"stocklevel"},
+	// Cash-transaction reasons and hospitality modifiers/KDS tickets are managed within POS.
+	"cashtransactionreason": {"pos"},
+	"posmodifiergroup":      {"pos"},
+	"posmodifieroption":     {"pos"},
+	"poskitchenticket":      {"pos"},
+	"poskitchenticketitem":  {"pos"},
+	// Cashier ledger lines are listed from POS and from transaction reports.
+	// Generic writes are rejected; these parents only open list/view.
+	"cashierledger": {"pos", "report"},
+	// Journal lines are append-only and listed on the transaction report.
+	"transactionledger":      {"report"},
+	"workflowexecution":      {"workflow"},
+	"workflowtemplate":       {"workflow"},
+	"decisiontable":          {"workflow"},
+	"tenantworkflowtemplate": {"workflow"},
+	"tasktemplate":           {"task"},
+	"templatepartial":        {"template"},
+	"subscriptionplan":       {"customersubscriptions"},
+	"webhookdeliveryqueue":   {"systemsetting"},
+	"webhooklog":             {"systemsetting"},
+	"companysettings":        {"systemsetting"},
+	"userpreference":         {"systemsetting"},
+	// The POS sales ledger uses the POS resource so cashier and inventory
+	// roles read it through their POS grant.
+	"sale":         {"pos"},
+	"pricehistory": {"product"},
+}
+
+// ParentPermissionResources returns the parent RBAC resources that also grant
+// access to entity, beyond the entity's own resource key.
+func ParentPermissionResources(entity string) []string {
+	return parentPermissionResources[NormalizeEntity(entity)]
+}

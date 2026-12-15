@@ -1,0 +1,124 @@
+{
+  "nodes": [
+    {
+      "id": "b5ed3128-5dd3-5e4a-baaa-94a156407360",
+      "type": "inputNode",
+      "position": {
+        "x": 120,
+        "y": 48
+      },
+      "name": "Reorder policy input"
+    },
+    {
+      "id": "44cea1dd-9a47-540e-987c-d2f9aa8e8054",
+      "type": "decisionTableNode",
+      "position": {
+        "x": 120,
+        "y": 228
+      },
+      "name": "Reorder policy",
+      "content": {
+        "hitPolicy": "first",
+        "inputs": [
+          {
+            "field": "on_hand",
+            "id": "inpOnHand",
+            "name": "On hand",
+            "type": "expression"
+          },
+          {
+            "field": "reorder_point",
+            "id": "inpPoint",
+            "name": "Reorder point",
+            "type": "expression"
+          },
+          {
+            "field": "reorder_quantity",
+            "id": "inpQty",
+            "name": "Reorder quantity",
+            "type": "expression"
+          },
+          {
+            "field": "max_stock_level",
+            "id": "inpMax",
+            "name": "Max stock level",
+            "type": "expression"
+          }
+        ],
+        "outputs": [
+          {
+            "field": "low_stock_level",
+            "id": "outLevel",
+            "name": "Low-stock level",
+            "type": "expression"
+          },
+          {
+            "field": "reorder",
+            "id": "outReorder",
+            "name": "Reorder",
+            "type": "expression"
+          },
+          {
+            "field": "suggested_quantity",
+            "id": "outQty",
+            "name": "Suggested quantity",
+            "type": "expression"
+          },
+          {
+            "field": "priority",
+            "id": "outPriority",
+            "name": "Priority",
+            "type": "expression"
+          }
+        ],
+        "rules": [
+          {
+            "_id": "rule-out-of-stock",
+            "inpOnHand": "<= 0",
+            "inpPoint": "",
+            "inpQty": "",
+            "inpMax": "",
+            "outLevel": "reorder_point",
+            "outReorder": "true",
+            "outQty": "reorder_quantity > 0 ? reorder_quantity : (max_stock_level > 0 ? max_stock_level - on_hand : reorder_point * 2 - on_hand)",
+            "outPriority": "\"urgent\""
+          },
+          {
+            "_id": "rule-low",
+            "inpOnHand": "",
+            "inpPoint": "",
+            "inpQty": "",
+            "inpMax": "",
+            "outLevel": "reorder_point",
+            "outReorder": "true",
+            "outQty": "reorder_quantity > 0 ? reorder_quantity : (max_stock_level > 0 ? max_stock_level - on_hand : reorder_point * 2 - on_hand)",
+            "outPriority": "\"normal\""
+          }
+        ]
+      }
+    },
+    {
+      "id": "8bce70c4-7939-5c1e-a501-1fa0f9309c3f",
+      "type": "outputNode",
+      "position": {
+        "x": 120,
+        "y": 408
+      },
+      "name": "Response"
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-in-table",
+      "sourceId": "b5ed3128-5dd3-5e4a-baaa-94a156407360",
+      "type": "edge",
+      "targetId": "44cea1dd-9a47-540e-987c-d2f9aa8e8054"
+    },
+    {
+      "id": "edge-table-out",
+      "sourceId": "44cea1dd-9a47-540e-987c-d2f9aa8e8054",
+      "type": "edge",
+      "targetId": "8bce70c4-7939-5c1e-a501-1fa0f9309c3f"
+    }
+  ]
+}

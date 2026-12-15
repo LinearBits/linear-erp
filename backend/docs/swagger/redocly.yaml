@@ -1,0 +1,13 @@
+# Redocly CLI (optional): run from backend/
+#   npx @redocly/cli lint docs/swagger/swagger.json --config docs/swagger/redocly.yaml
+extends:
+  - recommended
+
+rules:
+  operation-operationId: off
+  operation-4xx-response: warn
+  operation-2xx-response: warn
+  # The API ambiguity gate checks intersections per HTTP method.
+  no-ambiguous-paths: off
+  no-server-example.com: off
+  info-license-strict: off

@@ -1,0 +1,186 @@
+/**
+ * @vitest-environment happy-dom
+ */
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const state = vi.hoisted(() => ({
+  jobsFlag: true,
+  jobsAudience: true,
+  erp: true,
+  selfServe: false,
+  accountId: null as string | null,
+  navigateToAppUrl: vi.fn(),
+}));
+
+vi.mock('@erp/hooks/useErpWorkspaces', () => ({
+  usePadAccountId: () => ({ id: state.accountId, loading: false }),
+}));
+vi.mock('@/hooks/useJobsAccess', () => ({
+  useJobsAccess: () => state.jobsAudience,
+}));
+vi.mock('@/platform/config/useSiteConfigFeatures', () => ({
+  useFeatureFlag: (key: string) => (key === 'jobs' ? state.jobsFlag : true),
+}));
+vi.mock('@/platform/config/siteConfigContext', () => ({
+  useSiteConfig: () => ({
+    config: { featureFlags: { erp: state.erp, erp_self_serve_workspaces: state.selfServe } },
+    settled: true,
+    configTrusted: true,
+  }),
+}));
+vi.mock('@/lib/navigation/appRoute', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/navigation/appRoute')>()),
+  navigateToAppUrl: state.navigateToAppUrl,
+}));
+
+import { PublicFeaturesIndexPage, PublicHomePage, PublicPricingPage } from './PublicSitePages';
+
+describe('Public feature catalog', () => {
+  afterEach(cleanup);
+
+  it('announces an empty search and resets the category and query together', () => {
+    render(
+      <MemoryRouter initialEntries={['/erp/features']}>
+        <PublicFeaturesIndexPage />
+      </MemoryRouter>,
+    );
+    const search = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search features' });
+    const finance = screen.getByRole('button', { name: 'Finance' });
+    fireEvent.click(finance);
+    fireEvent.change(search, { target: { value: 'missing-capability' } });
+    expect(screen.getByText('No matching features')).toBeTruthy();
+    expect(screen.queryByText('Payroll Runs')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(search.value).toBe('');
+    expect(document.activeElement).toBe(search);
+    expect(finance.getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByText('Payroll Runs')).toBeTruthy();
+    expect(screen.queryByText('No matching features')).toBeNull();
+  });
+});
+
+function renderHome() {
+  return render(
+    <MemoryRouter initialEntries={['/site']}>
+      <main aria-label="Home">
+        <PublicHomePage embedded />
+      </main>
+    </MemoryRouter>,
+  );
+}
+
+describe('Public home calls to action', () => {
+  beforeEach(() => {
+    state.jobsFlag = true;
+    state.jobsAudience = true;
+    state.erp = true;
+    state.selfServe = false;
+    state.accountId = null;
+    state.navigateToAppUrl.mockReset();
+  });
+  afterEach(cleanup);
+
+  it('explains a blank demo name and clears the error after correction', () => {
+    renderHome();
+    const name = screen.getByLabelText('Full name');
+    fireEvent.change(name, { target: { value: '   ' } });
+    fireEvent.change(screen.getByLabelText('Work email'), {
+      target: { value: 'demo@example.invalid' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Request demo' }));
+    expect(screen.getByRole('alert').textContent).toBe('Enter your full name.');
+    expect(name.getAttribute('aria-invalid')).toBe('true');
+    expect(document.activeElement).toBe(name);
+    fireEvent.change(name, { target: { value: 'Ada Lovelace' } });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(name.getAttribute('aria-invalid')).not.toBe('true');
+  });
+
+  it('links to a real demo section when workspace creation is closed', () => {
+    renderHome();
+    const demo = screen.getByRole('link', { name: 'Request a demo' });
+    expect(demo.getAttribute('href')).toBe('/erp/site#demo');
+    expect(document.querySelector('#demo form')).toBeTruthy();
+    expect(document.querySelector('a[href="/erp/onboarding"]')).toBeNull();
+  });
+
+  it('opens the existing workspace for members and offers setup when enabled', () => {
+    state.accountId = 'member';
+    state.selfServe = true;
+    renderHome();
+    expect(screen.queryByText('Create a LinearBits account')).toBeNull();
+    expect(screen.queryByText('Sign in to Workspace')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Start workspace' }).getAttribute('href')).toBe(
+      '/erp/onboarding',
+    );
+    expect(
+      screen
+        .getAllByRole('link', { name: 'Open workspace' })
+        .every((link) => link.getAttribute('href') === '/erp'),
+    ).toBe(true);
+  });
+
+  it('sends the starter plan to the pricing demo when provisioning is disabled', () => {
+    render(
+      <MemoryRouter initialEntries={['/erp/pricing']}>
+        <PublicPricingPage />
+      </MemoryRouter>,
+    );
+    expect(document.querySelector('a[href="/erp/onboarding"]')).toBeNull();
+    expect(document.querySelectorAll('#demo')).toHaveLength(1);
+    expect(
+      screen
+        .getAllByRole('link', { name: 'Request a demo' })
+        .some((link) => link.getAttribute('href') === '/erp/pricing#demo'),
+    ).toBe(true);
+  });
+
+  it('uses the application shell as its only main landmark', () => {
+    renderHome();
+    const main = screen.getByRole('main', { name: 'Home' });
+    expect(screen.getAllByRole('main')).toEqual([main]);
+  });
+
+  it("opens Learn's landing at /home, the same URL its layer advertises", () => {
+    renderHome();
+    const learn = screen.getByRole('link', { name: 'LinearBits Learn' });
+    expect(learn.getAttribute('href')).toBe('/home');
+    fireEvent.click(learn);
+    expect(state.navigateToAppUrl).toHaveBeenCalledExactlyOnceWith('/home');
+  });
+
+  it('links the Jobs layer only for viewers its route would admit', () => {
+    renderHome();
+    const jobs = screen.getByRole('link', { name: 'Linear Job' });
+    expect(jobs.getAttribute('href')).toBe('/jobs');
+    fireEvent.click(jobs);
+    expect(state.navigateToAppUrl).toHaveBeenCalledWith('/jobs');
+    cleanup();
+
+    state.jobsAudience = false;
+    renderHome();
+    expect(screen.queryByRole('link', { name: 'Linear Job' })).toBeNull();
+    cleanup();
+
+    state.jobsAudience = true;
+    state.jobsFlag = false;
+    renderHome();
+    expect(screen.queryByRole('link', { name: 'Linear Job' })).toBeNull();
+  });
+
+  it('holds the demo request form until company workspaces launch', () => {
+    state.erp = false;
+    renderHome();
+    expect(screen.queryByRole('button', { name: 'Request demo' })).toBeNull();
+    expect(
+      screen.getByText('Guided demos open once company workspaces launch on LinearBits.'),
+    ).toBeTruthy();
+    cleanup();
+
+    state.erp = true;
+    renderHome();
+    expect(screen.getByRole('button', { name: 'Request demo' })).toBeTruthy();
+  });
+});

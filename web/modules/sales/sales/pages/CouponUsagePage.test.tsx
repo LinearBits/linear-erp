@@ -1,0 +1,156 @@
+/** @vitest-environment happy-dom */
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { MemoryRouter, useLocation } from 'react-router-dom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { listEntities } from '@erp-platform/api/client';
+import { loadRedemptions } from '../lib/couponsLoad';
+import CouponUsagePage from './CouponUsagePage';
+
+const coupons = {
+  items: [
+    {
+      id: 'c1',
+      code: 'SAVE10',
+      discount_type: 'percentage',
+      discount_value: 10,
+      current_uses: 2,
+      max_uses: 10,
+    },
+    {
+      id: 'c2',
+      code: 'AUTUMN',
+      discount_type: 'percentage',
+      discount_value: 5,
+      current_uses: 1,
+      valid_to: '2020-01-01',
+    },
+  ],
+  total: 2,
+};
+const redemptions = {
+  rows: [
+    { id: 'r1', coupon_id: 'c1', discount_amount: 4, created_at: new Date().toISOString() },
+    { id: 'r2', coupon_id: 'c1', discount_amount: 6, created_at: new Date().toISOString() },
+  ],
+  total: 2,
+  capped: false,
+};
+
+vi.mock('@erp-platform/api/client', () => ({ createEntity: vi.fn(), listEntities: vi.fn() }));
+vi.mock('@erp-platform/api/useErpResource', () => ({
+  invalidateErpResources: vi.fn(),
+  useErpResource: (key: string) => ({
+    data: key.startsWith('entity:Coupon:') ? coupons : redemptions,
+    error: null,
+    errorStatus: null,
+    loading: false,
+    reload: vi.fn(),
+    updatedAt: Date.now(),
+  }),
+}));
+vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpCan: () => () => true,
+  useErpCurrency: () => 'USD',
+}));
+vi.mock('@erp/components/ErpPage', () => ({
+  ErpPage: ({ actions, children }: { actions?: ReactNode; children: ReactNode }) => (
+    <main>
+      <header>{actions}</header>
+      {children}
+    </main>
+  ),
+}));
+vi.mock('@erp/components/charts/TrendChart', () => ({
+  TrendChart: ({ title }: { title: string }) => <figure aria-label={title} />,
+}));
+
+function Location() {
+  const { pathname, search } = useLocation();
+  return <output data-testid="location">{`${pathname}${search}`}</output>;
+}
+
+function renderPage(entry = '/erp/sales/coupon-usage') {
+  render(
+    <MemoryRouter initialEntries={[entry]}>
+      <CouponUsagePage />
+      <Location />
+    </MemoryRouter>,
+  );
+}
+
+const codes = () =>
+  within(screen.getByRole('table', { name: 'Coupons by use' }))
+    .getAllByRole('row')
+    .slice(1, -1)
+    .map((row) => within(row).getAllByRole('cell')[0]?.textContent);
+
+afterEach(cleanup);
+
+describe('CouponUsagePage', () => {
+  it("reads redemptions from the viewer's midnight on the first day", async () => {
+    vi.mocked(listEntities).mockResolvedValue({
+      items: [],
+      total: 0,
+      page: 1,
+      size: 200,
+      hasMore: false,
+    });
+    await loadRedemptions('2026-11-01', new AbortController().signal);
+    expect(vi.mocked(listEntities).mock.lastCall?.[1]?.filter).toEqual({
+      created_at: { $gte: new Date(2026, 10, 1).toISOString() },
+    });
+  });
+
+  it('lists the codes by redemptions with a totals row and when they were read', () => {
+    renderPage();
+    expect(codes()).toEqual(['SAVE10', 'AUTUMN']);
+    const footer = screen.getAllByRole('row').at(-1)!;
+    expect(footer.textContent).toContain('2 codes');
+    expect(footer.textContent).toContain('$10.00');
+    expect(screen.getByText(/^Updated/)).toBeTruthy();
+  });
+
+  it('sorts by a column header, and keeps the order in the URL', () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: /^Code/ }));
+    expect(codes()).toEqual(['AUTUMN', 'SAVE10']);
+    expect(screen.getByTestId('location').textContent).toBe('/erp/sales/coupon-usage?sort=code');
+  });
+
+  it('opens in the order a link names', () => {
+    renderPage('/erp/sales/coupon-usage?sort=-code');
+    expect(codes()).toEqual(['SAVE10', 'AUTUMN']);
+  });
+
+  it('offers a way out when the filters hide every code, and keeps them in the URL', () => {
+    renderPage('/erp/sales/coupon-usage?show=scheduled');
+    expect(screen.queryByText('No coupons yet')).toBeNull();
+    expect(screen.getByText('No coupons in this state')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByTestId('location').textContent).toBe('/erp/sales/coupon-usage');
+    expect(codes()).toHaveLength(2);
+  });
+
+  it('moves a row cursor with j and opens the code with Enter', () => {
+    renderPage();
+    expect(
+      screen.getByRole('button', { name: 'Batch codes' }).getAttribute('aria-keyshortcuts'),
+    ).toBe('n');
+    act(() => {
+      fireEvent.keyDown(document.body, { key: 'j' });
+    });
+    act(() => {
+      fireEvent.keyDown(document.body, { key: 'Enter' });
+    });
+    expect(screen.getByTestId('location').textContent).toBe('/erp/sales/coupons?record=c1');
+  });
+
+  it('opens the batch sheet with n', () => {
+    renderPage();
+    act(() => {
+      fireEvent.keyDown(document.body, { key: 'n' });
+    });
+    expect(screen.getByRole('dialog', { name: 'Make a batch of codes' })).toBeTruthy();
+  });
+});

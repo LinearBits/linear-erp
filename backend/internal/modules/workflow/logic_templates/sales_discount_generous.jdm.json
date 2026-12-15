@@ -1,0 +1,96 @@
+{
+  "nodes": [
+    {
+      "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567901",
+      "type": "inputNode",
+      "position": { "x": 120, "y": 48 },
+      "name": "Discount context"
+    },
+    {
+      "id": "b2c3d4e5-f6a7-8901-bcde-f12345678902",
+      "type": "decisionTableNode",
+      "position": { "x": 120, "y": 228 },
+      "name": "Generous discount approval",
+      "content": {
+        "hitPolicy": "first",
+        "inputs": [
+          { "field": "discount_pct", "id": "inpPct", "name": "Discount %", "type": "expression" },
+          { "field": "role", "id": "inpRole", "name": "Role", "type": "expression" },
+          { "field": "sale_total", "id": "inpTotal", "name": "Sale total", "type": "expression" }
+        ],
+        "outputs": [
+          { "field": "requires_manager", "id": "outManager", "name": "Requires manager", "type": "expression" },
+          { "field": "auto_approve", "id": "outAuto", "name": "Auto approve", "type": "expression" },
+          { "field": "rejection_reason", "id": "outReason", "name": "Rejection reason", "type": "expression" }
+        ],
+        "rules": [
+          {
+            "_id": "rule-block-extreme",
+            "inpPct": "> 60",
+            "inpRole": "",
+            "inpTotal": "",
+            "outManager": "true",
+            "outAuto": "false",
+            "outReason": "\"Discounts above 60% require manager approval\""
+          },
+          {
+            "_id": "rule-cashier-high",
+            "inpPct": "> 35",
+            "inpRole": "== \"cashier\"",
+            "inpTotal": "",
+            "outManager": "true",
+            "outAuto": "false",
+            "outReason": "\"Cashiers require manager approval above 35% discount\""
+          },
+          {
+            "_id": "rule-large-sale",
+            "inpPct": "> 25",
+            "inpRole": "",
+            "inpTotal": "> 2500",
+            "outManager": "true",
+            "outAuto": "false",
+            "outReason": "\"Large orders above 2500 require manager approval for discounts over 25%\""
+          },
+          {
+            "_id": "rule-cashier-auto",
+            "inpPct": "<= 20",
+            "inpRole": "== \"cashier\"",
+            "inpTotal": "",
+            "outManager": "false",
+            "outAuto": "true",
+            "outReason": "\"\""
+          },
+          {
+            "_id": "rule-default",
+            "inpPct": "",
+            "inpRole": "",
+            "inpTotal": "",
+            "outManager": "false",
+            "outAuto": "true",
+            "outReason": "\"\""
+          }
+        ]
+      }
+    },
+    {
+      "id": "c3d4e5f6-a7b8-9012-cdef-123456790013",
+      "type": "outputNode",
+      "position": { "x": 120, "y": 408 },
+      "name": "Response"
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-in-table",
+      "sourceId": "a1b2c3d4-e5f6-7890-abcd-ef1234567901",
+      "type": "edge",
+      "targetId": "b2c3d4e5-f6a7-8901-bcde-f12345678902"
+    },
+    {
+      "id": "edge-table-out",
+      "sourceId": "b2c3d4e5-f6a7-8901-bcde-f12345678902",
+      "type": "edge",
+      "targetId": "c3d4e5f6-a7b8-9012-cdef-123456790013"
+    }
+  ]
+}

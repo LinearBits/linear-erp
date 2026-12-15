@@ -1,0 +1,56 @@
+import { type ErpRecord } from '@erp/kit/entity';
+import { callErpFunction, listEntities } from '@erp-platform/api/client';
+import { useErpResource } from '@erp-platform/api/useErpResource';
+import { newestFirst, type InboxBox } from '../lib/approvalInbox';
+
+const FIELDS = [
+  'id',
+  'entity_type',
+  'entity_id',
+  'status',
+  'current_level',
+  'chain',
+  'approvals',
+  'required_approvers',
+  'raw_payload',
+  'created_at',
+  'updated_at',
+];
+export const WAITING_SIZE = 100;
+
+export function useInboxReads(canView: boolean, box: InboxBox) {
+  const waiting = useErpResource(canView ? 'operations:inbox:waiting' : null, (signal) =>
+    listEntities('ApprovalWorkflow', {
+      page: 1,
+      size: WAITING_SIZE,
+      sort: '-created_at',
+      filter: { status: 'pending' },
+      fields: FIELDS,
+      signal,
+    }),
+  );
+  const decided = useErpResource(
+    canView && box === 'decided' ? 'operations:inbox:decided' : null,
+    (signal) =>
+      listEntities('ApprovalWorkflow', {
+        page: 1,
+        size: 50,
+        sort: '-updated_at',
+        filter: { status: { $in: ['approved', 'rejected', 'cancelled'] } },
+        fields: FIELDS,
+        signal,
+      }),
+  );
+  const mine = useErpResource(box === 'mine' ? 'operations:inbox:mine' : null, (signal) =>
+    Promise.all(
+      ['pending', 'approved', 'rejected', 'cancelled'].map((status) =>
+        callErpFunction<{ readonly items?: readonly ErpRecord[] | null } | null>(
+          'getMyApprovalRequests',
+          { status },
+          signal,
+        ),
+      ),
+    ).then((pages) => newestFirst(pages.flatMap((p) => p?.items ?? []))),
+  );
+  return { waiting, decided, mine };
+}

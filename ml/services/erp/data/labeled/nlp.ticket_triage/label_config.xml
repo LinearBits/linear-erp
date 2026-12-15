@@ -1,0 +1,11 @@
+<View>
+  <Text name="text" value="$text"/>
+  <Choices name="label" toName="text">
+    <Choice value="billing"/>
+    <Choice value="shipping"/>
+    <Choice value="returns"/>
+    <Choice value="technical"/>
+    <Choice value="account"/>
+    <Choice value="other"/>
+  </Choices>
+</View>

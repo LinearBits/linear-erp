@@ -1,0 +1,158 @@
+import { useId } from 'react';
+import { History } from 'lucide-react';
+import { Btn, chromeText, cn, INPUT_CLS } from '@linearbits/sdk/ui';
+import { formatCount, formatList } from '@erp/kit/format';
+import { ErpSection, ErpToolbar } from '@erp/components/PageKit';
+import type { CsvTable } from '../lib/csvParse';
+import type { ImportField, ImportTarget } from '../lib/importCatalog';
+import { mappedColumn, type ColumnMapping } from '../lib/importPlan';
+
+const CELL = 'px-[var(--erp-cell-x,0.75rem)] py-[var(--erp-cell-y,0.375rem)]';
+
+/** `mapping` with `key` taking file column `column`, or left empty when it is negative. */
+function withColumn(mapping: ColumnMapping, key: string, column: number): ColumnMapping {
+  const next: Record<string, number> = { ...mapping };
+  if (column < 0) delete next[key];
+  else next[key] = column;
+  return next;
+}
+
+/**
+ * Step two of the import: one row per field with the file column it takes,
+ * the first row's value as a check, and the choices recalled from last time.
+ */
+export function ColumnMapper({
+  target,
+  table,
+  fileName,
+  mapping,
+  recalled,
+  missing,
+  onMappingChange,
+  onForget,
+  onAnotherFile,
+  onNext,
+}: {
+  readonly target: ImportTarget;
+  readonly table: CsvTable;
+  readonly fileName: string;
+  readonly mapping: ColumnMapping;
+  readonly recalled: readonly string[];
+  readonly missing: readonly ImportField[];
+  readonly onMappingChange: (update: (current: ColumnMapping) => ColumnMapping) => void;
+  readonly onForget: () => void;
+  readonly onAnotherFile: () => void;
+  readonly onNext: () => void;
+}) {
+  const missingId = useId();
+  return (
+    <ErpSection
+      id="match-columns"
+      title={`Match the columns of ${fileName}`}
+      count={target.fields.length}
+      description="Each field takes one column of the file. Fields marked * need one."
+      collapsible={false}
+      landmark
+    >
+      {recalled.length > 0 && (
+        <p
+          className={cn(
+            chromeText.xs,
+            'flex flex-wrap items-center gap-2 border-b border-edge bg-[var(--eh-soft)] px-[var(--erp-cell-x,0.75rem)] py-1.5 text-ink2',
+          )}
+        >
+          <History aria-hidden="true" className="size-3.5 text-[var(--eh-ink)]" />
+          {`${formatCount(recalled.length)} ${recalled.length === 1 ? 'column is' : 'columns are'} matched the way you did last time for ${target.label.toLowerCase()}.`}
+          <Btn size="xs" variant="quiet" onClick={onForget}>
+            Forget and match again
+          </Btn>
+        </p>
+      )}
+      <div className="overflow-x-auto">
+        <table
+          aria-label="Fields and the file columns they take"
+          className={cn(chromeText.sm, 'w-full min-w-[32rem] border-collapse text-start')}
+        >
+          <thead className="bg-panel2">
+            <tr>
+              <th scope="col" className={cn(chromeText.xs, CELL, 'font-medium text-ink3')}>
+                Field
+              </th>
+              <th scope="col" className={cn(chromeText.xs, CELL, 'font-medium text-ink3')}>
+                Column in the file
+              </th>
+              <th scope="col" className={cn(chromeText.xs, CELL, 'font-medium text-ink3')}>
+                First row
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {target.fields.map((field) => {
+              const column = mappedColumn(mapping, field.key);
+              const sample = column === null ? '' : (table.rows[0]?.[column] ?? '');
+              const absent = field.required && column === null;
+              return (
+                <tr key={field.key} className="border-t border-edge">
+                  <th scope="row" className={cn(CELL, 'text-start font-normal')}>
+                    <span className="font-medium text-ink">{field.label}</span>
+                    {field.required && (
+                      <span className="text-bad">
+                        {' *'}
+                        <span className="sr-only">(required)</span>
+                      </span>
+                    )}
+                  </th>
+                  <td className={CELL}>
+                    <select
+                      aria-label={`Column for ${field.label}`}
+                      aria-required={field.required || undefined}
+                      aria-invalid={absent || undefined}
+                      aria-describedby={absent ? missingId : undefined}
+                      className={cn(INPUT_CLS, 'erp-select', absent && 'border-bad')}
+                      value={column ?? -1}
+                      onChange={(e) => {
+                        const value = Number(e.target.value);
+                        onMappingChange((current) => withColumn(current, field.key, value));
+                      }}
+                    >
+                      <option value={-1}>— Leave empty —</option>
+                      {table.headers.map((header, i) => (
+                        <option key={`${header}-${i}`} value={i}>
+                          {header}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                  <td className={cn(chromeText.xs, CELL, 'max-w-[14rem] truncate text-ink3')}>
+                    {sample || '—'}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <ErpToolbar
+        label="Next step"
+        className="border-t border-edge px-[var(--erp-cell-x,0.75rem)] py-2"
+        start={
+          missing.length > 0 ? (
+            <p id={missingId} role="alert" className={cn(chromeText.xs, 'text-bad')}>
+              {`Choose a column for ${formatList(missing.map((f) => f.label))}.`}
+            </p>
+          ) : undefined
+        }
+        end={
+          <>
+            <Btn variant="quiet" onClick={onAnotherFile}>
+              Another file
+            </Btn>
+            <Btn variant="primary" disabled={missing.length > 0} onClick={onNext}>
+              Check the rows
+            </Btn>
+          </>
+        }
+      />
+    </ErpSection>
+  );
+}

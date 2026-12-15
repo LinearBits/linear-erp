@@ -1,0 +1,415 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { CalendarCheck, Columns3, List } from 'lucide-react';
+import { announce, cn, EmptyState, Notice, SegmentedBarSvg, Skeleton } from '@linearbits/sdk/ui';
+import { erpModulePath } from '@erp/erpPaths';
+import { dayLongLabel, dayRangeLabel, localIsoDay } from '@erp/kit/days';
+import { collectPages } from '@erp/kit/collectPages';
+import { formatFieldValue, type ErpEntityField, type ErpRecord } from '@erp/kit/entity';
+import { countOf, showingOf } from '@erp/kit/format';
+import { listEntities } from '@erp-platform/api/client';
+import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { useErpCan } from '@erp/hooks/useErpSession';
+import { useQueryParam } from '@erp/hooks/useQueryParam';
+import { useRefLabels } from '@erp/hooks/useRefLabels';
+import { useScreenPref, useViewMode } from '@erp/hooks/useScreenPref';
+import { ButtonLink } from '@erp/components/ButtonLink';
+import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
+import { ErpPage } from '@erp/components/ErpPage';
+import { LoadFailed, NoMatches } from '@erp/components/HubParts';
+import { NewButton } from '@erp/components/NewButton';
+import { ErpSection, ErpStack, ErpSwitch, ErpToolbar, ViewToggle } from '@erp/components/PageKit';
+import { PeriodStepper } from '@erp/components/PeriodStepper';
+import { QuickActionSheet } from '@erp/components/QuickActionSheet';
+import { RefreshButton } from '@erp/components/RefreshButton';
+import { Segments } from '@erp/components/Segments';
+import { APPOINTMENT_ACTIONS } from '../actions';
+import { appointmentLabel, startTime } from '../components/AppointmentChip';
+import { BookingFigures } from '../components/BookingFigures';
+import { DayColumn, WeekView, type WeekLayout } from '../components/CalendarViews';
+import { RecordFilter } from '../components/RecordFilter';
+import {
+  anchorFrom,
+  bookingStats,
+  bucketByDay,
+  calendarRange,
+  inStatusView,
+  shiftAnchor,
+  type CalendarView,
+  type StatusView,
+} from '../lib/calendar';
+import { APPOINTMENT_FIELDS, APPOINTMENT_REFS, APPOINTMENT_STATUS_FIELD } from '../statuses';
+
+const VIEWS = [
+  { value: 'day', label: 'Day' },
+  { value: 'week', label: 'Week' },
+] as const;
+const VIEW_VALUES: readonly CalendarView[] = ['day', 'week'];
+
+const WEEK_LAYOUTS: readonly WeekLayout[] = ['columns', 'agenda'];
+const WEEK_LAYOUT_OPTIONS = [
+  { value: 'columns', label: 'Day columns', icon: Columns3 },
+  { value: 'agenda', label: 'Agenda', icon: List },
+] as const;
+
+const STATUS_VIEWS: readonly StatusView[] = ['all', 'open', 'done'];
+const STATUS_LABELS: Readonly<Record<StatusView, string>> = {
+  all: 'All',
+  open: 'Open',
+  done: 'Done',
+};
+
+const MAX_PAGES = 5;
+const NO_RECORDS: readonly ErpRecord[] = [];
+
+const SHEET_FIELDS: readonly ErpEntityField[] = [
+  APPOINTMENT_STATUS_FIELD,
+  { key: 'appointment_start', label: 'Starts', type: 'datetime' },
+  { key: 'appointment_end', label: 'Ends', type: 'datetime' },
+  ...APPOINTMENT_REFS,
+  { key: 'contact_phone', label: 'Phone', type: 'phone' },
+  { key: 'description', label: 'Notes', type: 'longtext' },
+  { key: 'cancellation_reason', label: 'Cancellation reason', type: 'text' },
+];
+
+/**
+ * `/erp/bookings`: the bookings hub (linear-erp `BookingsHub` calendar tab) —
+ * a day or a week of appointments, with confirm, no-show and cancel on each.
+ */
+export default function BookingsPage() {
+  const can = useErpCan();
+  const [view, setView] = useQueryParam<CalendarView>('view', 'day', { allowed: VIEW_VALUES });
+  const [date, setDate] = useQueryParam('date', '');
+  const anchor = anchorFrom(date);
+  const [statusView, setStatusView] = useQueryParam<StatusView>('show', 'all', {
+    allowed: STATUS_VIEWS,
+  });
+  const [openId, setOpenId] = useState<string | null>(null);
+  const range = calendarRange(anchor, view);
+  const today = localIsoDay();
+
+  const setPeriod = (nextView: CalendarView, nextAnchor: Date) => {
+    setView(nextView);
+    setDate(localIsoDay(nextAnchor));
+  };
+
+  const [staffId, setStaff] = useQueryParam('staff', '');
+  const [serviceId, setService] = useQueryParam('service', '');
+  const announceFilter = useRef(false);
+  const staffFilter = useRef<HTMLSelectElement>(null);
+  const setFilter = (set: typeof setStaff, value: string) => {
+    announceFilter.current = true;
+    set(value);
+  };
+  const clearFilters = () => {
+    announceFilter.current = true;
+    setStaff(null);
+    setService(null);
+    setStatusView(null);
+  };
+
+  const fromIso = range.from.toISOString();
+  const toIso = range.to.toISOString();
+  const list = useErpResource(
+    `entity:Appointment:calendar:${fromIso}:${toIso}:${staffId}:${serviceId}`,
+    (signal) =>
+      collectPages(
+        (page, size) =>
+          listEntities('Appointment', {
+            page,
+            size,
+            sort: 'appointment_start',
+            filter: {
+              appointment_start: { $gte: fromIso, $lt: toIso },
+              ...(staffId ? { staff_id: staffId } : {}),
+              ...(serviceId ? { service_id: serviceId } : {}),
+            },
+            fields: APPOINTMENT_FIELDS,
+            signal,
+          }),
+        { maxPages: MAX_PAGES },
+      ),
+  );
+  const services = useErpResource(
+    can('bookingservices:view') ? 'entity:BookingService:bookings-filter' : null,
+    (signal) =>
+      listEntities('BookingService', {
+        filter: { status: 'active' },
+        sort: 'name',
+        size: 100,
+        fields: ['id', 'name'],
+        signal,
+      }),
+  );
+  const staff = useErpResource(
+    can('employees:view') ? 'entity:Employee:bookings-filter' : null,
+    (signal) =>
+      listEntities('Employee', {
+        sort: 'full_name',
+        size: 200,
+        fields: ['id', 'first_name', 'last_name', 'full_name'],
+        signal,
+      }),
+  );
+  const staffRows = staff.data?.items ?? NO_RECORDS;
+  const serviceRows = services.data?.items ?? NO_RECORDS;
+  const all = useMemo(() => list.data?.items ?? [], [list.data]);
+  const refs = useRefLabels(APPOINTMENT_REFS, all);
+  const shown = useMemo(() => all.filter((r) => inStatusView(r, statusView)), [all, statusView]);
+  const byDay = useMemo(() => bucketByDay(shown, 'appointment_start'), [shown]);
+  const stats = useMemo(() => bookingStats(all), [all]);
+  const open = openId ? (all.find((r) => r.id === openId) ?? null) : null;
+  const loadingFirst = list.loading && !list.data;
+  const failed = Boolean(list.error) && !list.data;
+  const filtered = Boolean(staffId || serviceId);
+
+  useEffect(() => {
+    if (!announceFilter.current || list.loading) return;
+    announceFilter.current = false;
+    const noMatches = filtered && all.length === 0;
+    if (list.data && !noMatches) announce(countOf(shown.length, 'appointment'));
+  }, [staffId, serviceId, list.loading, list.data, filtered, all.length, shown.length]);
+
+  const statusOptions = useMemo(() => {
+    const openCount = stats.confirmed + stats.unconfirmed;
+    const count = (n: number) => (loadingFirst || failed ? undefined : n);
+    return [
+      { value: 'all', label: STATUS_LABELS.all, count: count(stats.total) },
+      { value: 'open', label: STATUS_LABELS.open, count: count(openCount) },
+      { value: 'done', label: STATUS_LABELS.done, count: count(stats.total - openCount) },
+    ] as const;
+  }, [stats, loadingFirst, failed]);
+  const [weekLayout, setWeekLayout] = useViewMode<WeekLayout>(
+    WEEK_LAYOUTS,
+    'columns',
+    'weekLayout',
+  );
+  const [showFree, setShowFree] = useScreenPref<boolean>('freeSlots', true);
+  const freeToggles = view === 'day' || weekLayout === 'agenda';
+  const showEverything = () => {
+    setShowFree(true);
+    setStatusView('all');
+  };
+  const dayFlush = view === 'day' && !loadingFirst && !failed && all.length > 0;
+
+  const periodLabel =
+    view === 'day'
+      ? dayLongLabel(range.days[0] ?? today)
+      : dayRangeLabel(range.days[0] ?? today, range.days.at(-1) ?? today);
+  const newHref = `${erpModulePath('bookings', 'appointments')}?new=1`;
+
+  const openRecord = (record: ErpRecord) =>
+    setOpenId(typeof record.id === 'string' ? record.id : null);
+
+  return (
+    <ErpPage
+      icon={CalendarCheck}
+      eyebrow="Bookings"
+      title="Bookings calendar"
+      description="Appointments by day or week. Open one to confirm it, record the visit, mark a no-show, or cancel it."
+      actions={
+        <>
+          {can('appointments:create') && <NewButton noun="appointment" to={newHref} />}
+          <RefreshButton loading={list.loading} onClick={list.reload} updatedAt={list.updatedAt} />
+        </>
+      }
+    >
+      <ErpStack>
+        <ErpToolbar
+          label="Calendar options"
+          sticky
+          print="params"
+          start={
+            <>
+              <Segments
+                label="Calendar view"
+                options={VIEWS}
+                value={view}
+                onChange={(next) => setPeriod(next, anchor)}
+              />
+              <PeriodStepper
+                label={periodLabel}
+                unit={view}
+                onStep={(step) => setPeriod(view, shiftAnchor(anchor, view, step))}
+                onToday={() => setPeriod(view, new Date())}
+                shortcuts
+              />
+              <RecordFilter
+                ref={staffFilter}
+                label="Staff"
+                allLabel="All staff"
+                value={staffId}
+                rows={staffRows}
+                selectedLabel={refs.get(staffId)}
+                onChange={(value) => setFilter(setStaff, value)}
+              />
+              <RecordFilter
+                label="Service"
+                allLabel="All services"
+                value={serviceId}
+                rows={serviceRows}
+                selectedLabel={refs.get(serviceId)}
+                onChange={(value) => setFilter(setService, value)}
+              />
+              <Segments<StatusView>
+                label="Show appointments"
+                options={statusOptions}
+                value={statusView}
+                onChange={(next) => setStatusView(next)}
+              />
+            </>
+          }
+          end={
+            <>
+              {freeToggles && (
+                <ErpSwitch label="Free slots" checked={showFree} onChange={setShowFree} />
+              )}
+              {view === 'week' && (
+                <ViewToggle<WeekLayout>
+                  label="Week layout"
+                  options={WEEK_LAYOUT_OPTIONS}
+                  value={weekLayout}
+                  onChange={setWeekLayout}
+                />
+              )}
+            </>
+          }
+        />
+
+        {list.data && list.lastError && (
+          <RefreshFailed quiet what="appointments" error={list.lastError} onRetry={list.reload} />
+        )}
+
+        {!failed && (
+          <BookingFigures
+            stats={stats}
+            view={view}
+            isToday={range.days[0] === today}
+            loading={loadingFirst}
+            busy={list.loading && !loadingFirst}
+          />
+        )}
+
+        {list.data?.truncated && (
+          <Notice
+            badge="Sample"
+            badgeTone="warning"
+            title={showingOf(all.length, list.data.total, 'appointment')}
+            description="Counts and days may be incomplete. Narrow to a day, or use the appointments list for the full record."
+          />
+        )}
+
+        <ErpSection
+          title="Appointments"
+          count={loadingFirst || failed ? undefined : shown.length}
+          landmark
+          collapsible={false}
+          padded={!dayFlush}
+          resetKeys={[view, range.days[0], staffId, serviceId, statusView, weekLayout]}
+          actions={
+            !loadingFirst && !failed && stats.total > 0 ? (
+              <SegmentedBarSvg
+                width={72}
+                height={5}
+                title="Confirmed vs unconfirmed vs completed appointments"
+                segments={[
+                  { label: 'Confirmed', value: stats.confirmed, tone: 'good' },
+                  { label: 'Unconfirmed', value: stats.unconfirmed, tone: 'warn' },
+                  { label: 'Done', value: Math.max(0, stats.total - stats.confirmed - stats.unconfirmed), tone: 'muted' },
+                ]}
+              />
+            ) : undefined
+          }
+        >
+          {loadingFirst ? (
+            <div
+              role="status"
+              aria-busy="true"
+              aria-label="Loading appointments"
+              className={cn(
+                'grid gap-[var(--erp-gap,0.5rem)]',
+                view === 'week' && 'sm:grid-cols-2 lg:grid-cols-7',
+              )}
+            >
+              {Array.from({ length: view === 'week' ? 7 : 1 }, (_, i) => (
+                <Skeleton key={i} className="h-40 w-full" />
+              ))}
+            </div>
+          ) : failed ? (
+            <LoadFailed
+              title="Could not load appointments."
+              error={list.error}
+              onRetry={list.reload}
+            />
+          ) : all.length === 0 && filtered ? (
+            <NoMatches
+              bare
+              hint={`Try all staff and all services, or step to another ${view}.`}
+              onClear={clearFilters}
+              focusAfterClear={staffFilter}
+            />
+          ) : all.length === 0 ? (
+            <EmptyState
+              illustration="empty-calendar"
+              title={view === 'day' ? 'No appointments this day' : 'No appointments this week'}
+              hint="Book one, or step to another day."
+              {...(can('appointments:create')
+                ? {
+                    action: (
+                      <ButtonLink to={newHref} variant="primary">
+                        New appointment
+                      </ButtonLink>
+                    ),
+                  }
+                : {})}
+            />
+          ) : view === 'day' ? (
+            <DayColumn
+              records={byDay.get(range.days[0] ?? '') ?? []}
+              refs={refs}
+              isToday={range.days[0] === today}
+              showFree={showFree}
+              onOpen={openRecord}
+              onShowAll={showEverything}
+            />
+          ) : (
+            <WeekView
+              days={range.days}
+              byDay={byDay}
+              refs={refs}
+              today={today}
+              layout={weekLayout}
+              showFree={showFree}
+              onOpen={openRecord}
+              onOpenDay={(day) => setPeriod('day', anchorFrom(day))}
+              onShowAll={showEverything}
+            />
+          )}
+        </ErpSection>
+      </ErpStack>
+
+      <QuickActionSheet
+        record={open}
+        onClose={() => setOpenId(null)}
+        title={open ? appointmentLabel(open, refs) : 'Appointment'}
+        subtitle={
+          open
+            ? `${startTime(open)} · ${formatFieldValue(APPOINTMENT_STATUS_FIELD, open)}`
+            : undefined
+        }
+        fields={SHEET_FIELDS}
+        refLabels={refs}
+        actions={APPOINTMENT_ACTIONS}
+        resource="appointments"
+        onDone={() => invalidateErpResources('entity:Appointment:')}
+        recordLink={
+          open?.id
+            ? {
+                to: `${erpModulePath('bookings', 'appointments')}?record=${encodeURIComponent(open.id)}`,
+                label: 'Open the appointment',
+              }
+            : undefined
+        }
+      />
+    </ErpPage>
+  );
+}

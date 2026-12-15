@@ -1,0 +1,292 @@
+// @vitest-environment happy-dom
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetErpResourcesForTests } from '@erp-platform/api/useErpResource';
+import { fetchEntitiesById, listEntities } from '@erp-platform/api/client';
+import { registerRefSource } from '@erp/kit/refSources';
+import { placeResults, RefPicker } from './RefPicker';
+
+vi.mock('@erp-platform/api/client', () => ({
+  listEntities: vi.fn(async (_entity: string, { q = '' }: { readonly q?: string } = {}) => ({
+    items: q
+      ? [{ id: 'c-3', name: 'Zeta Foods' }].filter((r) => r.name.toLowerCase().includes(q))
+      : [
+          { id: 'c-1', name: 'Nile Coffee' },
+          { id: 'c-2', name: 'Delta Tea' },
+        ],
+  })),
+  fetchEntitiesById: vi.fn(async () => []),
+}));
+
+const rect = (top: number, left = 40, width = 200, height = 32) =>
+  ({ top, left, width, height, bottom: top + height, right: left + width }) as DOMRect;
+
+describe('placeResults', () => {
+  it('opens under the field when there is room', () => {
+    expect(placeResults(rect(100), 800)).toEqual({
+      left: 40,
+      width: 200,
+      top: 136,
+      bottom: null,
+      maxHeight: 256,
+    });
+  });
+
+  it('opens upward near the bottom of the viewport, capped to the room above', () => {
+    const at = placeResults(rect(700), 800);
+    expect(at.top).toBeNull();
+    expect(at.bottom).toBe(104);
+    expect(at.maxHeight).toBe(256);
+    expect(placeResults(rect(150, 0, 100, 32), 230).maxHeight).toBe(142);
+  });
+
+  it('opens upward above an on-screen keyboard, measured from the layout viewport', () => {
+    const at = placeResults(rect(400), 480, 800);
+    expect(at.top).toBeNull();
+    expect(at.bottom).toBe(404);
+  });
+});
+
+function Harness({ onChange }: { readonly onChange: (id: string) => void }) {
+  return <RefPicker entity="Customer" name="customer_id" value="" onChange={onChange} />;
+}
+
+async function openResults() {
+  fireEvent.focus(screen.getByRole('combobox', { name: 'customer' }));
+  return screen.findByRole('option', { name: 'Nile Coffee' });
+}
+
+beforeEach(() => {
+  resetErpResourcesForTests();
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+describe('RefPicker results without the Popover API', () => {
+  it('falls back to the inline dropdown and still picks a record', async () => {
+    const onChange = vi.fn();
+    render(<Harness onChange={onChange} />);
+    const option = await openResults();
+    const panel = screen.getByRole('listbox').parentElement;
+    expect(panel?.hasAttribute('popover')).toBe(false);
+    expect(panel?.className).toContain('absolute');
+    fireEvent.click(option);
+    expect(onChange).toHaveBeenCalledWith('c-1');
+  });
+
+  it('submits the record id under its name, not the label shown', () => {
+    const { container } = render(
+      <RefPicker entity="Customer" name="customer_id" value="c-9" onChange={vi.fn()} />,
+    );
+    const hidden = container.querySelector<HTMLInputElement>('input[type="hidden"]');
+    expect(hidden?.name).toBe('customer_id');
+    expect(hidden?.value).toBe('c-9');
+    expect(screen.getByRole('combobox').getAttribute('name')).toBeNull();
+    expect(screen.getByRole('combobox').getAttribute('autocomplete')).toBe('off');
+  });
+});
+
+describe('RefPicker keyboard', () => {
+  it('picks a match for the typed text when Enter beats the search debounce', async () => {
+    const onChange = vi.fn();
+    render(<Harness onChange={onChange} />);
+    await openResults();
+    const input = screen.getByRole('combobox');
+    expect(input.getAttribute('aria-activedescendant')).not.toBeNull();
+    fireEvent.change(input, { target: { value: 'zeta' } });
+    expect(input.getAttribute('aria-activedescendant')).toBeNull();
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onChange).not.toHaveBeenCalled();
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith('c-3'));
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('forgets a pending Enter once Escape closes the results, so a refocus picks nothing', async () => {
+    const onChange = vi.fn();
+    render(<Harness onChange={onChange} />);
+    await openResults();
+    const input = screen.getByRole('combobox');
+    fireEvent.change(input, { target: { value: 'zeta' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    fireEvent.keyDown(input, { key: 'Escape' });
+    fireEvent.blur(input);
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    fireEvent.focus(input);
+    await screen.findByRole('option', { name: 'Nile Coffee' });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('keeps focus in the field after Clear', () => {
+    function Controlled() {
+      const [value, setValue] = useState('c-1');
+      return <RefPicker entity="Customer" name="customer_id" value={value} onChange={setValue} />;
+    }
+    render(<Controlled />);
+    const clear = screen.getByRole('button', { name: 'Clear customer' });
+    clear.focus();
+    fireEvent.click(clear);
+    expect(screen.queryByRole('button', { name: 'Clear customer' })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('combobox'));
+  });
+});
+
+describe('RefPicker results in the top layer', () => {
+  const show = vi.fn();
+  const hide = vi.fn();
+
+  beforeEach(() => {
+    show.mockReset();
+    hide.mockReset();
+    Object.assign(HTMLElement.prototype, { showPopover: show, hidePopover: hide });
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(800);
+  });
+
+  afterEach(() => {
+    const proto = HTMLElement.prototype as unknown as Record<string, unknown>;
+    delete proto['showPopover'];
+    delete proto['hidePopover'];
+  });
+
+  it('shows the results as a popover pinned under the field, inside the DOM tree', async () => {
+    const onChange = vi.fn();
+    const { container } = render(<Harness onChange={onChange} />);
+    vi.spyOn(screen.getByRole('combobox'), 'getBoundingClientRect').mockReturnValue(rect(100));
+    const option = await openResults();
+    const panel = screen.getByRole('listbox').parentElement as HTMLElement;
+
+    expect(panel.getAttribute('popover')).toBe('manual');
+    expect(container.contains(panel)).toBe(true);
+    expect(show).toHaveBeenCalled();
+    expect(panel.style.position).toBe('fixed');
+    expect(panel.style.top).toBe('136px');
+    expect(panel.style.left).toBe('40px');
+    expect(panel.style.width).toBe('200px');
+
+    fireEvent.click(option);
+    expect(onChange).toHaveBeenCalledWith('c-1');
+  });
+
+  it('follows the field when an ancestor scrolls, flipping upward near the bottom', async () => {
+    render(<Harness onChange={vi.fn()} />);
+    const input = screen.getByRole('combobox');
+    const box = vi.spyOn(input, 'getBoundingClientRect').mockReturnValue(rect(100));
+    await openResults();
+    const panel = screen.getByRole('listbox').parentElement as HTMLElement;
+
+    const frames: FrameRequestCallback[] = [];
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      frames.push(cb);
+      return frames.length;
+    });
+    box.mockReturnValue(rect(700));
+    fireEvent.scroll(document.body);
+    frames.forEach((cb) => cb(0));
+    expect(panel.style.top).toBe('auto');
+    expect(panel.style.bottom).toBe('104px');
+  });
+
+  it('closes once the field scrolls out of view, and hides the popover', async () => {
+    render(<Harness onChange={vi.fn()} />);
+    const input = screen.getByRole('combobox');
+    const box = vi.spyOn(input, 'getBoundingClientRect').mockReturnValue(rect(100));
+    await openResults();
+
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      cb(0);
+      return 1;
+    });
+    box.mockReturnValue(rect(-200));
+    fireEvent.scroll(document.body);
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(input.getAttribute('aria-expanded')).toBe('false');
+    expect(hide).toHaveBeenCalled();
+  });
+
+  it('closes on Escape without leaving a popover behind', async () => {
+    render(<Harness onChange={vi.fn()} />);
+    vi.spyOn(screen.getByRole('combobox'), 'getBoundingClientRect').mockReturnValue(rect(100));
+    await openResults();
+    fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Escape' });
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(hide).toHaveBeenCalled();
+  });
+});
+
+describe('RefPicker as the page finder', () => {
+  it('takes focus on "/" and hands its input to an outer ref', () => {
+    let outer: HTMLInputElement | null = null;
+    render(
+      <RefPicker
+        entity="Customer"
+        name="customer_id"
+        value=""
+        onChange={vi.fn()}
+        slashFocus
+        inputRef={(node) => {
+          outer = node;
+        }}
+      />,
+    );
+    const input = screen.getByRole('combobox', { name: 'customer' });
+    expect(outer).toBe(input);
+    expect(input.getAttribute('aria-keyshortcuts')).toBe('/');
+    fireEvent.keyDown(document.body, { key: '/' });
+    expect(document.activeElement).toBe(input);
+  });
+});
+
+describe('RefPicker through a registered source', () => {
+  it('searches and labels through the source, never the entity API', async () => {
+    const search = vi.fn(async (query: string) =>
+      [
+        { id: 'u2', name: 'Omar Said' },
+        { id: 'u3', name: 'Nadia Farouk' },
+      ].filter((m) => m.name.toLowerCase().includes(query)),
+    );
+    const byIds = vi.fn(async (ids: readonly string[]) =>
+      ids.includes('u3') ? [{ id: 'u3', name: 'Nadia Farouk' }] : [],
+    );
+    registerRefSource('TestMember', { search, byIds });
+    const onChange = vi.fn();
+    const { rerender } = render(
+      <RefPicker
+        entity="TestMember"
+        name="assigned_to"
+        label="Assign to"
+        value=""
+        onChange={onChange}
+      />,
+    );
+    fireEvent.focus(screen.getByRole('combobox', { name: 'Assign to' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Omar Said' }));
+    expect(onChange).toHaveBeenCalledWith('u2');
+    expect(search).toHaveBeenCalledWith('', 8, expect.any(AbortSignal));
+
+    rerender(
+      <RefPicker
+        entity="TestMember"
+        name="assigned_to"
+        label="Assign to"
+        value="u3"
+        onChange={onChange}
+      />,
+    );
+    await waitFor(() =>
+      expect(screen.getByRole<HTMLInputElement>('combobox', { name: 'Assign to' }).value).toBe(
+        'Nadia Farouk',
+      ),
+    );
+    expect(byIds).toHaveBeenCalledWith(['u3'], expect.any(AbortSignal));
+    expect(listEntities).not.toHaveBeenCalledWith('TestMember', expect.anything());
+    expect(fetchEntitiesById).not.toHaveBeenCalledWith(
+      'TestMember',
+      expect.anything(),
+      expect.anything(),
+    );
+  });
+});

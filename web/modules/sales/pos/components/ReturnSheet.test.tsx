@@ -1,0 +1,208 @@
+// @vitest-environment happy-dom
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ReturnSheet } from './ReturnSheet';
+
+const state = vi.hoisted(() => ({
+  reads: new Map<string, unknown>(),
+  errors: new Map<string, string>(),
+  callErpFunction: vi.fn(async () => ({
+    return_id: 'return-1',
+    return_number: 'RET-1',
+    net_refund: 10,
+    refunds: [],
+  })),
+  announce: vi.fn(),
+  queued: [] as Record<string, unknown>[],
+  putOfflineEntry: vi.fn(async (entry: Record<string, unknown>) => entry),
+}));
+
+vi.mock('../lib/offlineQueue', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/offlineQueue')>()),
+  captureOfflineQueueScope: () => ({ accountId: 'a', tenantId: 't', companyId: 'c' }),
+  scopeIsCurrent: () => true,
+  listOfflineEntries: async () => state.queued,
+  putOfflineEntry: state.putOfflineEntry,
+}));
+
+vi.mock('@erp-platform/api/useErpResource', () => ({
+  invalidateErpResources: vi.fn(),
+  useErpResource: (key: string | null) => ({
+    data:
+      key === null
+        ? undefined
+        : [...state.reads.entries()].find(([prefix]) => key.startsWith(prefix))?.[1],
+    error:
+      key === null
+        ? null
+        : ([...state.errors.entries()].find(([prefix]) => key.startsWith(prefix))?.[1] ?? null),
+    errorStatus: null,
+    loading: false,
+    reload: vi.fn(),
+    updatedAt: null,
+  }),
+}));
+vi.mock('@erp-platform/api/client', () => ({
+  callErpFunction: state.callErpFunction,
+  getEntity: vi.fn(),
+  listEntities: vi.fn(),
+}));
+vi.mock('@erp/hooks/useErpSession', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@erp/hooks/useErpSession')>()),
+  useErpCan: () => () => true,
+}));
+vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@linearbits/sdk/ui')>()),
+  useToast: () => ({ push: vi.fn() }),
+  announce: state.announce,
+}));
+
+afterEach(() => {
+  cleanup();
+  state.reads.clear();
+  state.errors.clear();
+  state.callErpFunction.mockClear();
+  state.announce.mockClear();
+  state.putOfflineEntry.mockClear();
+  state.queued = [];
+});
+
+const SALE = {
+  id: 'sale-1',
+  sale_number: 'POS-1',
+  sale_date: '2026-11-18T10:00:00Z',
+  status: 'completed',
+  payment_method: 'card',
+  total: 10,
+  items: [{ product_id: 'p1', product_name: 'Mug', quantity: 1, unit_price: 10 }],
+};
+
+async function settle() {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+}
+
+describe('ReturnSheet', () => {
+  it('reports a failed sales lookup as a status, not an alert that takes focus', () => {
+    state.errors.set('entity:Sale:pos-return-recent:', 'Network down');
+    render(
+      <ReturnSheet
+        session={{ id: 'sess-1', register_id: 'reg-1' }}
+        currency="USD"
+        onClose={vi.fn()}
+      />,
+    );
+    const failure = screen.getByText(/Could not load this till’s sales\. Network down/);
+    expect(failure.closest('[role="status"]')).toBeTruthy();
+    expect(failure.closest('[role="alert"]')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    expect(
+      state.announce.mock.calls.filter(([text]) => String(text).startsWith('Could not load')),
+    ).toEqual([['Could not load this till’s sales. Network down', 'polite', { merge: true }]]);
+    expect(failure.closest('[role="status"]')?.contains(document.activeElement)).toBe(false);
+  });
+
+  it('does not refund on Enter until the card refund is confirmed on the terminal', async () => {
+    state.reads.set('entity:Sale:pos-return-recent:', {
+      items: [SALE],
+      total: 1,
+    });
+    state.reads.set('entity:Sale:record:', SALE);
+    state.reads.set('pos:return-preview:', {
+      valid: true,
+      reason: '',
+      issues: [],
+      subtotal: 10,
+      tax: 0,
+      fee: 0,
+      net: 10,
+    });
+    render(
+      <ReturnSheet
+        session={{ id: 'sess-1', register_id: 'reg-1' }}
+        currency="USD"
+        onClose={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /POS-1/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'One more Mug' }));
+    const notes = screen.getByRole('textbox', { name: 'Notes' });
+    const form = notes.closest('form') as HTMLFormElement;
+
+    fireEvent.submit(form);
+    await settle();
+    expect(state.callErpFunction).not.toHaveBeenCalledWith('processReturn', expect.anything());
+
+    fireEvent.click(screen.getByLabelText('I refunded the card part on the card terminal'));
+    fireEvent.submit(form);
+    await settle();
+    expect(state.callErpFunction).toHaveBeenCalledWith(
+      'processReturn',
+      expect.objectContaining({ idempotency_key: expect.any(String) }),
+    );
+  });
+
+  describe('when the connection drops', () => {
+    const CASH_SALE = { ...SALE, payment_method: 'cash' };
+    const refundOffline = async (onSavedOffline = vi.fn()) => {
+      state.reads.set('entity:Sale:pos-return-recent:', { items: [CASH_SALE], total: 1 });
+      state.reads.set('entity:Sale:record:', CASH_SALE);
+      state.reads.set('pos:return-preview:', {
+        valid: true,
+        reason: '',
+        issues: [],
+        subtotal: 10,
+        tax: 0,
+        fee: 0,
+        net: 10,
+      });
+      state.callErpFunction.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+      render(
+        <ReturnSheet
+          session={{ id: 'sess-1', register_id: 'reg-1' }}
+          currency="USD"
+          onSavedOffline={onSavedOffline}
+          onClose={vi.fn()}
+        />,
+      );
+      fireEvent.click(screen.getByRole('button', { name: /POS-1/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'One more Mug' }));
+      fireEvent.submit(screen.getByRole('textbox', { name: 'Notes' }).closest('form')!);
+      await settle();
+      return onSavedOffline;
+    };
+
+    it('queues a cash refund the server already previewed, under the same key', async () => {
+      const saved = await refundOffline();
+      const call = state.callErpFunction.mock.calls.find(([fn]) => fn === 'processReturn') as
+        [string, Record<string, unknown>] | undefined;
+      expect(state.putOfflineEntry).toHaveBeenCalledWith(
+        expect.objectContaining({
+          kind: 'return',
+          saleId: 'sale-1',
+          registerId: 'reg-1',
+          sessionId: 'sess-1',
+          amount: 10,
+          status: 'pending',
+          idempotencyKey: call?.[1]['idempotency_key'],
+          payload: expect.objectContaining({ sale_id: 'sale-1', session_id: 'sess-1' }),
+        }),
+      );
+      expect(saved).toHaveBeenCalledTimes(1);
+      expect(screen.getByText(/Refund saved offline/)).toBeTruthy();
+      expect(screen.getByText(/Hand the cash back from this till’s drawer/)).toBeTruthy();
+    });
+
+    it('refunds nothing more of a sale that already has a refund waiting', async () => {
+      state.queued = [{ kind: 'return', saleId: 'sale-1', status: 'pending' }];
+      const saved = await refundOffline();
+      expect(state.callErpFunction).not.toHaveBeenCalledWith('processReturn', expect.anything());
+      expect(state.putOfflineEntry).not.toHaveBeenCalled();
+      expect(saved).not.toHaveBeenCalled();
+      expect(
+        screen.getByText(/A refund of this sale is waiting in the offline queue/),
+      ).toBeTruthy();
+    });
+  });
+});

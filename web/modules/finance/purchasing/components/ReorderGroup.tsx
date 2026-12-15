@@ -1,0 +1,314 @@
+import { useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ClipboardPlus, PackageCheck, Truck } from 'lucide-react';
+import { Btn, Chip, chromeText, cn, Field, focusRing, INPUT_CLS } from '@linearbits/sdk/ui';
+import { erpModulePath } from '@erp/erpPaths';
+import type { ErpRecord } from '@erp/kit/entity';
+import { countOf, formatCount, formatMoney, formatQuantity } from '@erp/kit/format';
+import { str } from '@erp/kit/supplyStock';
+import { ErpFormError } from '@erp/components/ErpFormError';
+import { useFocusRescue } from '@erp/components/focusRescue';
+import { ErpSection } from '@erp/components/PageKit';
+import { RefPicker } from '@erp/components/RefPicker';
+import {
+  draftLines,
+  isCovered,
+  linesTotal,
+  type Suggestion,
+  type SupplierGroup,
+} from '../lib/reorder';
+import { PanelLink } from './parts';
+
+/** A draft purchase order raised from one supplier group. */
+export interface Drafted {
+  readonly id: string;
+  readonly number: string;
+}
+
+const CELL = 'px-[var(--erp-cell-x,0.625rem)] py-[var(--erp-cell-y,0.4rem)]';
+const HEAD = cn(chromeText.xs, CELL, 'font-medium text-ink3');
+
+/**
+ * One supplier's low-stock items: tick, size and price each line, then draft
+ * them as one purchase order. `rows` are the lines shown; the draft always
+ * takes the whole group's ticked lines. An item open orders already cover
+ * cannot be ticked: nothing more of it is to be ordered.
+ */
+export function ReorderGroup({
+  group,
+  rows,
+  vendor,
+  currency,
+  picked,
+  quantities,
+  costs,
+  drafted,
+  error,
+  busy,
+  blocked,
+  onPick,
+  onQuantity,
+  onCost,
+  onDraft,
+  canOpenProduct,
+}: {
+  readonly group: SupplierGroup;
+  readonly rows: readonly Suggestion[];
+  readonly vendor: ErpRecord | undefined;
+  readonly currency: string | undefined;
+  readonly picked: ReadonlySet<string>;
+  readonly quantities: Readonly<Record<string, string>>;
+  readonly costs: Readonly<Record<string, string>>;
+  readonly drafted: Drafted | undefined;
+  /** Why drafting this group's order failed. */
+  readonly error: string | null;
+  /** This group's order is being drafted. */
+  readonly busy: boolean;
+  /** Another group's order is being drafted; one draft runs at a time. */
+  readonly blocked: boolean;
+  readonly onPick: (key: string, on: boolean) => void;
+  readonly onQuantity: (key: string, value: string) => void;
+  readonly onCost: (key: string, value: string) => void;
+  readonly onDraft: (supplierId: string, group: SupplierGroup) => void;
+  /** Item names link to their product only when the viewer may open it. */
+  readonly canOpenProduct: boolean;
+}) {
+  const [chosen, setChosen] = useState('');
+  const footerRef = useRef<HTMLDivElement>(null);
+  const resultRef = useRef<HTMLParagraphElement>(null);
+  useFocusRescue(footerRef, { fallback: resultRef });
+  const supplierId = group.supplierId || chosen;
+  const { lines, error: inputError } = draftLines(group.suggestions, picked, quantities, costs);
+  const total = linesTotal(lines);
+  const code = currency;
+  // Orders go only to active suppliers that are not archived.
+  const supplierStatus = str(vendor?.['status']).toLowerCase();
+  const unorderable =
+    vendor !== undefined && (supplierStatus !== 'active' || vendor['archived'] === true);
+  const title = group.supplierId ? str(vendor?.['name']) || 'Supplier' : 'No usual supplier';
+  const locked = Boolean(drafted);
+
+  return (
+    <ErpSection
+      id={`supplier-${group.supplierId || 'none'}`}
+      remember={false}
+      title={title}
+      icon={Truck}
+      count={group.suggestions.length}
+      description={
+        rows.length < group.suggestions.length
+          ? `${formatCount(group.suggestions.length - rows.length)} already on order and hidden`
+          : undefined
+      }
+      actions={
+        group.supplierId ? (
+          <PanelLink to={erpModulePath('purchasing', `suppliers/${group.supplierId}`)}>
+            Supplier
+          </PanelLink>
+        ) : undefined
+      }
+    >
+      {!group.supplierId && !drafted && (
+        <div
+          data-print="hide"
+          className="border-b border-edge px-[var(--erp-panel-pad,0.75rem)] py-2"
+        >
+          <Field
+            label="Order these from"
+            hint="Set a usual supplier on each product to group it next time."
+            required
+            dense
+          >
+            <RefPicker
+              entity="Vendor"
+              name="supplier_id"
+              label="Supplier"
+              required
+              value={chosen}
+              onChange={setChosen}
+            />
+          </Field>
+        </div>
+      )}
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse">
+          <caption className="sr-only">{`Items to order from ${title}`}</caption>
+          <thead>
+            <tr className="border-b border-edge bg-panel2">
+              <th scope="col" className={cn(CELL, 'w-8')}>
+                <span className="sr-only">Order</span>
+              </th>
+              <th scope="col" className={cn(HEAD, 'text-start')}>
+                Item
+              </th>
+              <th scope="col" className={cn(HEAD, 'erp-num')}>
+                On hand
+              </th>
+              <th scope="col" className={cn(HEAD, 'erp-num')}>
+                On order
+              </th>
+              <th scope="col" className={cn(HEAD, 'erp-num w-28')}>
+                Order
+              </th>
+              <th scope="col" className={cn(HEAD, 'erp-num w-28')}>
+                Unit cost
+              </th>
+              <th scope="col" className={cn(HEAD, 'erp-num')}>
+                Line
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((s) => {
+              const on = picked.has(s.key);
+              const qty = quantities[s.key] ?? String(s.quantity);
+              const cost = costs[s.key] ?? String(s.unitCost);
+              const label = `${s.name}${s.variantName ? ` · ${s.variantName}` : ''}`;
+              const covered = isCovered(s);
+              return (
+                <tr
+                  key={s.key}
+                  className={cn('border-b border-edge last:border-b-0', !on && 'opacity-60')}
+                >
+                  <td className={CELL}>
+                    <input
+                      type="checkbox"
+                      aria-label={`Order ${label}`}
+                      className="size-4 accent-[var(--accent)]"
+                      checked={on}
+                      disabled={locked || covered}
+                      title={covered ? 'Open orders already cover this item' : undefined}
+                      onChange={(e) => onPick(s.key, e.target.checked)}
+                    />
+                  </td>
+                  <th scope="row" className={cn(CELL, 'text-start font-normal')}>
+                    {canOpenProduct ? (
+                      <Link
+                        to={erpModulePath('catalog', `products/${s.productId}`)}
+                        className={cn(
+                          chromeText.sm,
+                          focusRing,
+                          'block truncate text-ink hover:underline',
+                        )}
+                      >
+                        {label}
+                      </Link>
+                    ) : (
+                      <span className={cn(chromeText.sm, 'block truncate text-ink')}>{label}</span>
+                    )}
+                    {s.sku && (
+                      <span className={cn(chromeText.xs, 'block font-mono text-ink3')}>
+                        {s.sku}
+                      </span>
+                    )}
+                  </th>
+                  <td className={cn(CELL, 'erp-num')}>
+                    <Chip tone={s.onHand <= 0 ? 'bad' : 'warn'} icon={null} mono>
+                      {formatQuantity(s.onHand)}
+                    </Chip>
+                    <span className={cn(chromeText.xs, 'block text-ink3')}>
+                      {`reorder at ${formatQuantity(s.threshold)}`}
+                    </span>
+                  </td>
+                  <td
+                    className={cn(
+                      chromeText.sm,
+                      CELL,
+                      'erp-num',
+                      s.onOrder > 0 ? 'text-ink' : 'text-ink3',
+                    )}
+                  >
+                    {s.onOrder > 0 ? formatQuantity(s.onOrder) : '—'}
+                    {covered && (
+                      <span className={cn(chromeText.xs, 'block text-ink3')}>
+                        covers the shortfall
+                      </span>
+                    )}
+                  </td>
+                  <td className="px-[var(--erp-cell-x,0.625rem)] py-1 text-end">
+                    <input
+                      type="number"
+                      min={0}
+                      step="any"
+                      inputMode="decimal"
+                      aria-label={`Quantity of ${label}`}
+                      className={cn(INPUT_CLS, 'w-24 text-end tabular-nums')}
+                      value={qty}
+                      disabled={!on || locked}
+                      onChange={(e) => onQuantity(s.key, e.target.value)}
+                    />
+                  </td>
+                  <td className="px-[var(--erp-cell-x,0.625rem)] py-1 text-end">
+                    <input
+                      type="number"
+                      min={0}
+                      step="any"
+                      inputMode="decimal"
+                      aria-label={`Unit cost of ${label}`}
+                      className={cn(INPUT_CLS, 'w-24 text-end tabular-nums')}
+                      value={cost}
+                      disabled={!on || locked}
+                      onChange={(e) => onCost(s.key, e.target.value)}
+                    />
+                  </td>
+                  <td className={cn(chromeText.sm, CELL, 'erp-num text-ink')}>
+                    {on ? formatMoney((Number(qty) || 0) * (Number(cost) || 0), code) : '—'}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {(inputError || error) && (
+        <div className="border-t border-edge px-[var(--erp-panel-pad,0.75rem)] py-2">
+          <ErpFormError>{inputError || error}</ErpFormError>
+        </div>
+      )}
+      <div
+        ref={footerRef}
+        className="flex flex-wrap items-center gap-2 border-t border-edge px-[var(--erp-panel-pad,0.75rem)] py-2"
+      >
+        {drafted ? (
+          <p
+            ref={resultRef}
+            tabIndex={-1}
+            className={cn(
+              chromeText.sm,
+              focusRing,
+              'm-0 flex flex-wrap items-center gap-2 rounded-sm text-ink',
+            )}
+          >
+            <PackageCheck aria-hidden="true" className="size-4 text-good" />
+            {`Draft ${drafted.number || 'order'} created.`}
+            <PanelLink
+              to={`${erpModulePath('purchasing', 'order')}?id=${encodeURIComponent(drafted.id)}`}
+            >
+              Review and submit
+            </PanelLink>
+          </p>
+        ) : (
+          <>
+            <span className={cn(chromeText.xs, 'me-auto text-ink3 tabular-nums')}>
+              {unorderable
+                ? `This supplier is ${supplierStatus === 'suspended' ? 'suspended' : 'not active'}; order from another or activate it first.`
+                : `${countOf(lines.length, 'line')} · ${formatMoney(total, code)}`}
+            </span>
+            <Btn
+              variant="primary"
+              size="sm"
+              className="min-h-8"
+              data-print="hide"
+              loading={busy}
+              disabled={blocked || !currency || lines.length === 0 || !supplierId || unorderable}
+              icon={<ClipboardPlus className="size-3.5" />}
+              onClick={() => onDraft(supplierId, group)}
+            >
+              Draft purchase order
+            </Btn>
+          </>
+        )}
+      </div>
+    </ErpSection>
+  );
+}

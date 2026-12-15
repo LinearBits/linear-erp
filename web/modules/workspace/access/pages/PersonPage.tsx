@@ -1,0 +1,379 @@
+import { useRef, useState } from 'react';
+import { useParams } from 'react-router-dom';
+import {
+  Building2,
+  History,
+  KeyRound,
+  Mail,
+  MonitorSmartphone,
+  ShieldCheck,
+  UserCog,
+  UserRound,
+} from 'lucide-react';
+import { Btn, Chip, chromeText, cn, Skeleton, useToast } from '@linearbits/sdk/ui';
+import { erpModulePath } from '@erp/erpPaths';
+import { humanize } from '@erp/kit/entity';
+import { countOf, formatCount } from '@erp/kit/format';
+import { callErpFunction } from '@erp-platform/api/client';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useErpCan } from '@erp/hooks/useErpSession';
+import { useErpCurrentWorkspace } from '@erp/hooks/useErpWorkspaces';
+import { ButtonLink } from '@erp/components/ButtonLink';
+import { Monogram } from '@erp/components/CommerceBlocks';
+import { ErpPage } from '@erp/components/ErpPage';
+import { useFocusRescue } from '@erp/components/focusRescue';
+import { KpiRow, LoadFailed } from '@erp/components/HubParts';
+import { ErpSection, ErpStack, SplitView } from '@erp/components/PageKit';
+import { RefreshButton } from '@erp/components/RefreshButton';
+import { ConfirmDialog } from '@erp/components/Sheet';
+import { StatTile, StatTileSkeleton } from '@erp/components/charts/StatParts';
+import { assignmentState } from '../lib/assignments';
+import { deviceLabel, errorText, formatDateTime } from '../lib/format';
+import { useErpAuthMode } from '../authMode';
+import { When } from '../ui/When';
+import { PasswordResetSheet } from './PasswordResetSheet';
+import {
+  CompanyAccessList,
+  PersonRolesSection,
+  PersonSessionsSection,
+  type SessionRow,
+} from './PersonPanels';
+import { usePersonResources } from './usePersonResources';
+
+/**
+ * `/erp/access/person/:userId`: one member of the workspace: their account,
+ * the companies they can open with which role, every role assignment, and
+ * where they are signed in, with sign-out per device or everywhere and a link
+ * to what they did in the audit trail. Each panel shows only what the
+ * viewer's role may read.
+ */
+export default function PersonPage() {
+  const { userId = '' } = useParams<{ userId: string }>();
+  const toast = useToast();
+  const can = useErpCan();
+  const currentWorkspace = useErpCurrentWorkspace();
+  const isSelf = Boolean(currentWorkspace?.erpUserId && currentWorkspace.erpUserId === userId);
+  // LinearBits sign-in leaves no workspace password or session to manage here.
+  const linearbits = useErpAuthMode() === 'linearbits';
+  const canSessions = !linearbits && can('user_sessions:view');
+  const canRoles = can('access_control:manage');
+  const canAudit = can('audit_logs:view');
+  const canSendReset = !linearbits && !isSelf && can('users:edit');
+  const canSetPassword = !linearbits && !isSelf && can('users:admin');
+  const [signingOut, setSigningOut] = useState<readonly SessionRow[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [sendingReset, setSendingReset] = useState(false);
+  const [resetOpen, setResetOpen] = useState(false);
+
+  const { user, email, companies, roles, sessions } = usePersonResources(userId, {
+    canRoles,
+    canSessions,
+  });
+  const name = user.data?.full_name?.trim() || email.split('@')[0] || 'Member';
+  const assignmentsLink = `${erpModulePath('access', 'assignments')}?q=${encodeURIComponent(email)}`;
+
+  const companyRows = (companies.data?.companies ?? []).filter((c) => !c.archived);
+  // Only a workspace owner or admin may read another member's companies.
+  const companiesHidden = Boolean(companies.error) && companies.errorStatus === 403;
+  const roleRows = roles.data ?? [];
+  const sessionRows = sessions.data ?? [];
+  const activeSessions = sessionRows.filter((s) => s.active && s.id);
+  const now = new Date();
+  const activeRoles = roleRows.filter((r) => assignmentState(r, now) === 'active').length;
+  const sessionsRef = useRef<HTMLDivElement>(null);
+  const rescue = useFocusRescue(sessionsRef);
+  const lastActive = sessionRows
+    .map((s) => s.last_activity ?? '')
+    .filter(Boolean)
+    .sort()
+    .at(-1);
+
+  const signOut = async () => {
+    const targets = (signingOut ?? []).map((s) => s.id).filter((id): id is string => !!id);
+    if (targets.length === 0) return;
+    setBusy(true);
+    try {
+      await callErpFunction('revokeUserSessions', { session_ids: targets });
+      rescue();
+      invalidateErpResources(`access:person:${userId}:sessions`);
+      invalidateErpResources('access:sessions');
+      toast.push(
+        targets.length === 1
+          ? `${name} is signed out on that device`
+          : `${name} is signed out everywhere`,
+        'success',
+      );
+      setSigningOut(null);
+    } catch (err) {
+      toast.push(errorText(err, 'Could not sign out.'), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const sendReset = async () => {
+    setSendingReset(true);
+    try {
+      await callErpFunction('sendPasswordResetEmail', { user_id: userId });
+      toast.push(`Password reset link sent to ${email || name}.`, 'success');
+    } catch (err) {
+      toast.push(errorText(err, 'Could not send password reset email.'), 'error');
+    } finally {
+      setSendingReset(false);
+    }
+  };
+
+  const reload = () => {
+    user.reload();
+    companies.reload();
+    roles.reload();
+    sessions.reload();
+  };
+
+  if (user.error && !user.data) {
+    return (
+      <ErpPage icon={UserRound} eyebrow="People and access" title="Member">
+        <LoadFailed title="This member could not load" error={user.error} onRetry={user.reload} />
+      </ErpPage>
+    );
+  }
+
+  const companyList = (
+    <CompanyAccessList
+      rows={companyRows}
+      loading={!companies.data}
+      error={companies.error}
+      hidden={companiesHidden}
+      onRetry={companies.reload}
+    />
+  );
+  const detailPanels = (canRoles || canSessions) && (
+    <ErpStack>
+      {canRoles && (
+        <PersonRolesSection
+          changeLink={assignmentsLink}
+          data={{
+            rows: roleRows,
+            loaded: Boolean(roles.data),
+            loading: roles.loading || (!roles.data && !roles.error && !user.data),
+            error: roles.error,
+            reload: roles.reload,
+          }}
+        />
+      )}
+      {canSessions && (
+        <div ref={sessionsRef} className="min-w-0">
+          <PersonSessionsSection
+            onSignOut={canRoles ? setSigningOut : undefined}
+            data={{
+              rows: sessionRows,
+              loaded: Boolean(sessions.data),
+              loading: sessions.loading || (!sessions.data && !sessions.error && !user.data),
+              error: sessions.error,
+              reload: sessions.reload,
+            }}
+          />
+        </div>
+      )}
+    </ErpStack>
+  );
+
+  return (
+    <ErpPage
+      icon={UserRound}
+      eyebrow="People and access"
+      title={user.data ? name : 'Member'}
+      description={email || undefined}
+      actions={
+        <>
+          {canAudit && email && (
+            <ButtonLink
+              to={`${erpModulePath('reports', 'audit-log')}?q=${encodeURIComponent(email)}&period=30d`}
+              variant="quiet"
+              icon={<History className="size-3.5" />}
+            >
+              What they did
+            </ButtonLink>
+          )}
+          {canRoles && email && (
+            <ButtonLink
+              to={assignmentsLink}
+              variant="quiet"
+              icon={<UserCog className="size-3.5" />}
+            >
+              Manage roles
+            </ButtonLink>
+          )}
+          {canSendReset && user.data && (
+            <Btn
+              variant="quiet"
+              size="sm"
+              loading={sendingReset}
+              icon={<Mail className="size-3.5" />}
+              onClick={() => void sendReset()}
+            >
+              Send reset email
+            </Btn>
+          )}
+          {canSetPassword && user.data && (
+            <Btn
+              variant="quiet"
+              size="sm"
+              icon={<KeyRound className="size-3.5" />}
+              onClick={() => setResetOpen(true)}
+            >
+              Reset password
+            </Btn>
+          )}
+          <RefreshButton
+            loading={user.loading}
+            onClick={reload}
+            updatedAt={[
+              user.updatedAt,
+              companies.updatedAt,
+              ...(canRoles && email ? [roles.updatedAt] : []),
+              ...(canSessions && email ? [sessions.updatedAt] : []),
+            ]}
+          />
+        </>
+      }
+    >
+      <ErpStack>
+        <div className="flex flex-wrap items-center gap-[var(--erp-gap,0.5rem)] rounded-[var(--radius)] border border-edge bg-panel p-[var(--erp-panel-pad,0.75rem)]">
+          {user.data ? (
+            <>
+              <Monogram name={name} />
+              <div className="min-w-0 flex-1">
+                <p className={cn(chromeText.sm, 'truncate font-semibold text-ink')}>{name}</p>
+                <p className={cn(chromeText.xs, 'truncate text-ink3')}>{email}</p>
+              </div>
+              <Chip
+                tone={(user.data.status ?? 'active') === 'active' ? 'good' : 'muted'}
+                icon={null}
+              >
+                {humanize(user.data.status || 'active')}
+              </Chip>
+            </>
+          ) : (
+            <Skeleton className="h-9 w-64 max-w-full" />
+          )}
+        </div>
+        {linearbits && (
+          <p className={cn(chromeText.xs, 'text-ink3')}>
+            Sign-in is managed by {user.data ? `${name}'s` : 'their'} LinearBits account, so there
+            is no workspace password to reset or session to sign out here.
+          </p>
+        )}
+
+        <KpiRow
+          label="Member at a glance"
+          className="xl:grid-cols-4"
+          busy={user.loading || companies.loading || roles.loading || sessions.loading}
+        >
+          {companies.data || companies.error ? (
+            <StatTile
+              label="Companies"
+              value={companies.data ? formatCount(companyRows.length) : '—'}
+              icon={Building2}
+              hint={
+                companies.data
+                  ? 'They can open'
+                  : companiesHidden
+                    ? 'Admins see companies'
+                    : 'Could not load'
+              }
+            />
+          ) : (
+            <StatTileSkeleton />
+          )}
+          {!canRoles || roles.data || roles.error ? (
+            <StatTile
+              label="Active roles"
+              value={roles.data ? formatCount(activeRoles) : '—'}
+              icon={ShieldCheck}
+              hint={
+                roles.data
+                  ? `${formatCount(roleRows.length)} in all`
+                  : canRoles
+                    ? 'Could not load'
+                    : 'Managers see roles'
+              }
+            />
+          ) : (
+            <StatTileSkeleton />
+          )}
+          {linearbits ? (
+            <StatTile
+              label="Sign-in"
+              value="LinearBits"
+              icon={KeyRound}
+              hint="Their own LinearBits account"
+            />
+          ) : !canSessions || sessions.data || sessions.error ? (
+            <>
+              <StatTile
+                label="Signed in on"
+                value={sessions.data ? formatCount(activeSessions.length) : '—'}
+                icon={MonitorSmartphone}
+                hint={
+                  sessions.data ? 'Devices right now' : canSessions ? 'Could not load' : 'No access'
+                }
+                tone={activeSessions.length > 2 ? 'warn' : 'neutral'}
+              />
+              <StatTile
+                label="Last active"
+                value={<When value={lastActive} show="relative" />}
+                hint={
+                  lastActive
+                    ? formatDateTime(lastActive)
+                    : sessions.data || !canSessions
+                      ? 'No session seen'
+                      : 'Could not load'
+                }
+              />
+            </>
+          ) : (
+            <>
+              <StatTileSkeleton />
+              <StatTileSkeleton />
+            </>
+          )}
+        </KpiRow>
+
+        {detailPanels ? (
+          <SplitView inspectorTitle="Companies they can open" inspector={companyList}>
+            {detailPanels}
+          </SplitView>
+        ) : (
+          <ErpSection
+            title="Companies they can open"
+            icon={Building2}
+            count={companies.data ? companyRows.length : undefined}
+            landmark
+          >
+            {companyList}
+          </ErpSection>
+        )}
+      </ErpStack>
+      <ConfirmDialog
+        open={signingOut !== null}
+        title={(signingOut?.length ?? 0) > 1 ? 'Sign out everywhere?' : 'Sign out this session?'}
+        body={
+          (signingOut?.length ?? 0) > 1
+            ? `${name} is signed out on ${countOf(signingOut?.length ?? 0, 'device')} and has to open the workspace again.`
+            : `${name} is signed out on ${signingOut?.[0] ? deviceLabel(signingOut[0]) : 'this device'}.`
+        }
+        confirmLabel="Sign out"
+        busy={busy}
+        onConfirm={() => void signOut()}
+        onClose={() => setSigningOut(null)}
+      />
+      <PasswordResetSheet
+        open={resetOpen}
+        userId={userId}
+        name={name}
+        onClose={() => setResetOpen(false)}
+      />
+    </ErpPage>
+  );
+}

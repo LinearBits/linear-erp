@@ -1,0 +1,348 @@
+import {
+  scheduleAccountCloudWrite,
+  type AccountCloudWriteOutcome,
+} from '@/lib/persistence/accountCloudStorage';
+import { accountLocalKey, createModuleStateStore } from '@/lib/persistence/moduleState';
+import { currentAccountSession } from '@/lib/session/accountSession';
+import { readJson, writeJson } from '../lib/storage';
+import type { ProjectDoc, ProjectSummary } from '../types';
+
+const EXTENSION = 'erp-price-tags';
+const INDEX = 'projects.index.v1';
+const cloud = createModuleStateStore(EXTENSION, { localPrefix: 'lb.erp.price-tags.' });
+
+/**
+ * The project list this browser means the account's cloud copy to hold.
+ * A project joins it only once its document is stored there, so another
+ * device is never pointed at a document it cannot fetch.
+ */
+const CLOUD_INDEX_KEY = 'lb.erp.price-tags.cloud-projects:v1';
+/** That list as the cloud last confirmed it, so the same list is not sent twice. */
+const CLOUD_SENT_KEY = 'lb.erp.price-tags.cloud-projects-sent:v1';
+/** Projects saved here whose upload was not seen to finish; the next visit sends them. */
+const PENDING_KEY = 'lb.erp.price-tags.cloud-pending:v1';
+
+/**
+ * The host gives a session 120 writes a minute for everything it does, two
+ * back each second. A project stored in n parts costs 2n + 2 of them (new
+ * parts, manifest, old parts, list), so the first upload after a pause waits
+ * only for the burst of edits to end, and the next keeps far enough behind
+ * it to spend a quarter of what comes back.
+ */
+const QUIET_MS = 2_000;
+const MIN_SPACING_MS = 10_000;
+const SPACING_PER_WRITE_MS = 2_000;
+/** Leaving the page sends at once, though no faster than writes come back. */
+const REFILL_PER_WRITE_MS = 500;
+const RETRY_MS = [15_000, 60_000, 240_000];
+const WHOLE_CHARS = 30 * 1024;
+const PART_CHARS = 28 * 1024;
+
+export function summaryOf(doc: ProjectDoc): ProjectSummary {
+  return {
+    id: doc.meta.id,
+    name: doc.meta.name,
+    updatedAt: doc.meta.updatedAt,
+    labelCount: doc.nodes.length,
+    productCount: doc.productOrder.length,
+  };
+}
+
+function writesFor(doc: ProjectDoc): number {
+  const chars = JSON.stringify(doc).length;
+  return chars <= WHOLE_CHARS ? 2 : 2 * Math.ceil(chars / PART_CHARS) + 2;
+}
+
+/** Null until this browser has recorded a list for the account. */
+function knownCloudIndex(accountId: string): ProjectSummary[] | null {
+  return readJson(accountLocalKey(CLOUD_INDEX_KEY, accountId), (raw) =>
+    Array.isArray(raw)
+      ? (raw as ProjectSummary[]).filter((entry) => typeof entry?.id === 'string')
+      : null,
+  );
+}
+
+function rememberCloudIndex(accountId: string, entries: ProjectSummary[]): void {
+  writeJson(accountLocalKey(CLOUD_INDEX_KEY, accountId), entries);
+}
+
+/**
+ * The cloud's list as known here. Before this browser kept one, every saved
+ * project was listed there, so `listedHere` stands in for it the first time.
+ */
+function cloudIndex(accountId: string, listedHere: ProjectSummary[]): ProjectSummary[] {
+  const known = knownCloudIndex(accountId);
+  if (known) return known;
+  rememberCloudIndex(accountId, listedHere);
+  return listedHere;
+}
+
+function publishCloudIndex(accountId: string, entries: ProjectSummary[], attempt = 0): void {
+  rememberCloudIndex(accountId, entries);
+  const sentKey = accountLocalKey(CLOUD_SENT_KEY, accountId);
+  const list = JSON.stringify(entries);
+  if (readJson(sentKey, (raw) => raw) === list) return;
+  const wait = attempt === 0 ? undefined : RETRY_MS[attempt - 1];
+  scheduleAccountCloudWrite(EXTENSION, INDEX, entries, wait, (stored) => {
+    if (stored) writeJson(sentKey, list);
+    // A list published since goes up by itself; only the one still meant is sent again.
+    const meant = JSON.stringify(knownCloudIndex(accountId)) === list;
+    if (!stored && meant && RETRY_MS[attempt] !== undefined) {
+      publishCloudIndex(accountId, entries, attempt + 1);
+    }
+  });
+}
+
+function idList(key: string, accountId: string): string[] {
+  return readJson(accountLocalKey(key, accountId), (raw) =>
+    Array.isArray(raw) ? raw.filter((id): id is string => typeof id === 'string') : [],
+  );
+}
+
+function setPending(accountId: string, id: string, pending: boolean): void {
+  const ids = idList(PENDING_KEY, accountId);
+  if (ids.includes(id) === pending) return;
+  const next = pending ? [...ids, id] : ids.filter((held) => held !== id);
+  writeJson(accountLocalKey(PENDING_KEY, accountId), next);
+}
+
+export type LocalOnlyReason = 'too-large' | 'full';
+
+const localOnly = new Map<string, LocalOnlyReason | 'dismissed'>();
+const localOnlyListeners = new Set<() => void>();
+
+function noteLocalOnly(id: string, reason: LocalOnlyReason | null): void {
+  // One notice a project: a dismissed one stays so until the project syncs again.
+  if (localOnly.has(id) === (reason !== null)) return;
+  if (reason === null) localOnly.delete(id);
+  else localOnly.set(id, reason);
+  for (const listener of localOnlyListeners) listener();
+}
+
+/** Why a project stays on this device only, until the user dismisses the notice. */
+export function localOnlyReason(id: string): LocalOnlyReason | null {
+  const reason = localOnly.get(id);
+  return reason === undefined || reason === 'dismissed' ? null : reason;
+}
+
+export function dismissLocalOnly(id: string): void {
+  if (localOnlyReason(id) === null) return;
+  localOnly.set(id, 'dismissed');
+  for (const listener of localOnlyListeners) listener();
+}
+
+export function subscribeLocalOnly(listener: () => void): () => void {
+  localOnlyListeners.add(listener);
+  return () => {
+    localOnlyListeners.delete(listener);
+  };
+}
+
+interface Upload {
+  /** The latest saved copy. */
+  doc: ProjectDoc;
+  /** Whether the project is still on this browser's list. */
+  listed: () => boolean;
+  /** When the upload now scheduled starts; in the past once it has. */
+  dueAt: number;
+  /** When the one before it started. */
+  startedAt: number;
+  /** What an upload of the project costs the host's allowance. */
+  writes: number;
+  retries: number;
+}
+
+const uploads = new Map<string, Upload>();
+const lastOpened = new Map<string, string>();
+
+function send(accountId: string, upload: Upload): void {
+  const { doc } = upload;
+  const wait = Math.max(0, upload.dueAt - Date.now());
+  scheduleAccountCloudWrite(EXTENSION, `project.${doc.meta.id}`, doc, wait, (_stored, outcome) =>
+    settle(accountId, upload, doc, outcome),
+  );
+}
+
+function queueUpload(accountId: string, doc: ProjectDoc, listed: () => boolean): void {
+  const key = `${accountId}:${doc.meta.id}`;
+  const upload: Upload = uploads.get(key) ?? {
+    doc,
+    listed,
+    dueAt: 0,
+    startedAt: 0,
+    writes: writesFor(doc),
+    retries: 0,
+  };
+  uploads.set(key, upload);
+  Object.assign(upload, { doc, listed, retries: 0 });
+  const now = Date.now();
+  if (upload.dueAt <= now) {
+    const spacing = Math.max(MIN_SPACING_MS, upload.writes * SPACING_PER_WRITE_MS);
+    upload.startedAt = upload.dueAt;
+    upload.dueAt = Math.max(
+      now + QUIET_MS,
+      upload.startedAt === 0 ? 0 : upload.startedAt + spacing,
+    );
+  }
+  setPending(accountId, doc.meta.id, true);
+  send(accountId, upload);
+}
+
+function settle(
+  accountId: string,
+  upload: Upload,
+  doc: ProjectDoc,
+  outcome: AccountCloudWriteOutcome,
+): void {
+  const { id } = doc.meta;
+  if (currentAccountSession().accountId !== accountId) return;
+  if (!upload.listed()) {
+    // Deleted here while it was on its way up, so what landed comes down again.
+    if (outcome === 'stored') eraseCloudProject(id);
+    return;
+  }
+  const latest = upload.doc === doc;
+  if (outcome === 'failed') {
+    const wait = RETRY_MS[upload.retries];
+    if (!latest || wait === undefined) return;
+    upload.retries += 1;
+    upload.startedAt = upload.dueAt;
+    upload.dueAt = Date.now() + wait;
+    send(accountId, upload);
+    return;
+  }
+  if (latest) noteLocalOnly(id, outcome === 'stored' ? null : outcome);
+  // A project too large to send cost nothing, so its next save need not wait long.
+  upload.writes = outcome === 'too-large' ? 0 : writesFor(doc);
+  if (outcome !== 'stored') return;
+  if (latest) setPending(accountId, id, false);
+  const others = cloudIndex(accountId, []).filter((entry) => entry.id !== id);
+  publishCloudIndex(accountId, [summaryOf(doc), ...others]);
+}
+
+/**
+ * Uploads a saved project. `listedBefore` is this browser's project list
+ * from before the save; `listed` says whether the project is still on it.
+ */
+export function uploadProject(
+  doc: ProjectDoc,
+  listedBefore: ProjectSummary[],
+  listed: () => boolean,
+): void {
+  const { accountId } = currentAccountSession();
+  if (!accountId) return;
+  cloudIndex(accountId, listedBefore);
+  queueUpload(accountId, doc, listed);
+  if (lastOpened.get(accountId) === doc.meta.id) return;
+  lastOpened.set(accountId, doc.meta.id);
+  cloud.scheduleWrite('last-project.v1', doc.meta.id);
+}
+
+/** Sends what is waiting as the page is left. */
+export function flushCloudUploads(): void {
+  const { accountId } = currentAccountSession();
+  const now = Date.now();
+  for (const [key, upload] of uploads) {
+    if (!accountId || !key.startsWith(`${accountId}:`) || upload.dueAt <= now) continue;
+    upload.dueAt = Math.max(now, upload.startedAt + upload.writes * REFILL_PER_WRITE_MS);
+    send(accountId, upload);
+  }
+}
+
+/** Takes a project off the cloud's list and leaves its document there. */
+export function unlistCloudProject(id: string, listedBefore: ProjectSummary[]): void {
+  const { accountId } = currentAccountSession();
+  if (!accountId) return;
+  const listed = cloudIndex(accountId, listedBefore);
+  publishCloudIndex(
+    accountId,
+    listed.filter((entry) => entry.id !== id),
+  );
+}
+
+/** Deletes a project's document from the cloud, with any upload of it still waiting. */
+export function eraseCloudProject(id: string): void {
+  const { accountId } = currentAccountSession();
+  if (accountId) {
+    uploads.delete(`${accountId}:${id}`);
+    setPending(accountId, id, false);
+  }
+  noteLocalOnly(id, null);
+  void cloud.deleteCloud(`project.${id}`);
+}
+
+export interface CloudProjectHost {
+  normalizeIndex(raw: unknown): ProjectSummary[];
+  normalizeDoc(raw: unknown): ProjectDoc | null;
+  listProjects(accountId: string): ProjectSummary[];
+  /** The account's stored copy of a project, or null without a readable one. */
+  load(id: string, accountId: string): ProjectDoc | null;
+  /** The `updatedAt` of the account's stored copy of a project, or null without one. */
+  storedAt(id: string, accountId: string): string | null;
+  /** Stores a fetched project for the account. False when storage refused it. */
+  adopt(doc: ProjectDoc, accountId: string): boolean;
+  writeIndex(entries: ProjectSummary[], accountId: string): void;
+}
+
+/** Sends the projects a visit ended before uploading, unless the cloud's copy is the newer. */
+function resumeUploads(
+  host: CloudProjectHost,
+  accountId: string,
+  remoteIndex: ProjectSummary[],
+): void {
+  const listed = (id: string) => host.listProjects(accountId).some((entry) => entry.id === id);
+  for (const id of idList(PENDING_KEY, accountId)) {
+    const doc = listed(id) ? host.load(id, accountId) : null;
+    const remote = remoteIndex.find((entry) => entry.id === id);
+    if (!doc || (remote && remote.updatedAt > doc.meta.updatedAt)) {
+      setPending(accountId, id, false);
+    } else {
+      queueUpload(accountId, doc, () => listed(id));
+    }
+  }
+}
+
+/**
+ * Brings the account's projects from other devices into this browser, once
+ * per sign-in. Returns the function that stops it.
+ */
+export function hydrateCloudProjects(host: CloudProjectHost): () => void {
+  return cloud.hydrate<unknown>(INDEX, (remote, accountId) => {
+    const remoteIndex = host.normalizeIndex(remote);
+    rememberCloudIndex(accountId, remoteIndex);
+    writeJson(accountLocalKey(CLOUD_SENT_KEY, accountId), JSON.stringify(remoteIndex));
+    resumeUploads(host, accountId, remoteIndex);
+    const stillSignedIn = () => currentAccountSession().accountId === accountId;
+    const listedAtStart = new Map(host.listProjects(accountId).map((entry) => [entry.id, entry]));
+    const toFetch = remoteIndex.filter((entry) => {
+      const local = listedAtStart.get(entry.id);
+      const newer = !local || entry.updatedAt > local.updatedAt;
+      return newer || host.storedAt(entry.id, accountId) === null;
+    });
+    if (toFetch.length === 0) return;
+    const fetches = toFetch.map(async (entry) => {
+      const doc = host.normalizeDoc(await cloud.readCloud<unknown>(`project.${entry.id}`));
+      if (!doc || !stillSignedIn()) return null;
+      // Deleted here while the fetch was under way: it stays deleted.
+      const listedNow = host.listProjects(accountId).some((listed) => listed.id === entry.id);
+      if (listedAtStart.has(entry.id) && !listedNow) return null;
+      // The cloud's list can be ahead of its document, so a newer copy held here is kept.
+      const held = host.storedAt(entry.id, accountId);
+      if (held !== null && doc.meta.updatedAt <= held) return null;
+      return host.adopt(doc, accountId) ? summaryOf(doc) : null;
+    });
+    void Promise.all(fetches).then((fetched) => {
+      if (!stillSignedIn()) return;
+      // A project deleted here since its copy arrived is not listed again.
+      const adopted = fetched.filter(
+        (summary): summary is ProjectSummary =>
+          summary !== null && host.storedAt(summary.id, accountId) !== null,
+      );
+      if (adopted.length === 0) return;
+      const ids = new Set(adopted.map((summary) => summary.id));
+      // Read again: a project saved or deleted here during the fetches keeps its place.
+      const kept = host.listProjects(accountId).filter((entry) => !ids.has(entry.id));
+      host.writeIndex([...adopted, ...kept], accountId);
+    });
+  });
+}

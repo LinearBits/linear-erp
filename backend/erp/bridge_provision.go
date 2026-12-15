@@ -1,0 +1,163 @@
+package erp
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	systemtypes "github.com/LinearBits/linear-erp/internal/modules/system/types"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
+)
+
+// ProvisionWorkspaceForPadUser ensures a verified Linear Pad member has an ERP
+// user account and provisions a complete ERP tenant + company + warehouse + POS
+// register + chart of accounts via ERP's native system.Service.ProvisionTenant.
+func (r *Runtime) ProvisionWorkspaceForPadUser(ctx context.Context, req ProvisionWorkspaceRequest) (*ProvisionWorkspaceResult, error) {
+	if r == nil || r.app == nil || r.app.ModuleServices() == nil {
+		return nil, fmt.Errorf("erp runtime is not initialized")
+	}
+	email := normalizeEmail(req.Email)
+	if email == "" {
+		return nil, ErrWorkspaceAccessDenied
+	}
+
+	rawSvc, ok := r.app.ModuleServices().GetExtension(pluginkit.ModuleServiceSystem)
+	if !ok {
+		return nil, fmt.Errorf("erp system provisioning service is unavailable")
+	}
+	sysSvc, ok := rawSvc.(systemtypes.Service)
+	if !ok || sysSvc == nil {
+		return nil, fmt.Errorf("erp system service does not implement ProvisionTenant")
+	}
+
+	erpUserID, err := r.ensureUnscopedUserForProvisioning(ctx, req.ProfileID, email, req.DisplayName)
+	if err != nil {
+		return nil, err
+	}
+
+	// ProvisionTenant requires a tenant-less setup_admin scope: IsSuperAdmin()
+	// stays false so the Pad member becomes tenant_admin of the new workspace,
+	// while IsSetupAdmin() sends its database work to the RLS bypass pool, as
+	// the tenant it creates does not exist yet.
+	provCtx := tenant.WithScope(ctx, tenant.Scope{
+		UserID: erpUserID,
+		Role:   "setup_admin",
+	})
+
+	resp, err := sysSvc.ProvisionTenant(provCtx, systemtypes.ProvisionTenantRequest{
+		StoreName:        req.StoreName,
+		Host:             req.Host,
+		Currency:         req.Currency,
+		Timezone:         req.Timezone,
+		Industry:         req.Industry,
+		Country:          req.Country,
+		Phone:            req.Phone,
+		SalesTaxRate:     req.SalesTaxRate,
+		PricesIncludeTax: req.PricesIncludeTax,
+		OwnerPOSPIN:      req.OwnerPOSPIN,
+	})
+	if err != nil {
+		if st := apperr.HTTPStatus(err); st >= 400 && st < 500 {
+			return nil, &ClientError{Status: st, Message: apperr.ClientMessage(err)}
+		}
+		return nil, err
+	}
+	r.sessionCache.forget(email)
+	return &ProvisionWorkspaceResult{
+		ERPUserID: erpUserID,
+		TenantID:  resp.TenantID,
+		CompanyID: resp.CompanyID,
+		Host:      resp.Host,
+		StoreName: strings.TrimSpace(req.StoreName),
+		Status:    resp.Status,
+	}, nil
+}
+
+func (r *Runtime) CanCreateWorkspaceForProfile(ctx context.Context, profileID, email string) (bool, error) {
+	_, canCreate, err := workspaceProvisioningAccount(tenant.BypassContext(ctx), r.app.DBPool(), normalizeEmail(email), nullableUUID(profileID))
+	return canCreate, err
+}
+
+func workspaceProvisioningAccount(ctx context.Context, db rowQuerier, email string, padProfile any) (string, bool, error) {
+	var userID string
+	var canCreate bool
+	// The account that owns the member's workspace, so a repeated request
+	// replays and a second workspace is refused as before; else one that
+	// has not joined a workspace yet. An account that only belongs to other
+	// workspaces cannot own one (an account works in one tenant), so the
+	// member then gets a new account for the new workspace.
+	err := db.QueryRow(ctx, `
+		SELECT u.id, u.tenant_id IS NULL
+		  FROM users u
+		 WHERE (u.pad_profile_id = $2::uuid OR (lower(u.email) = $1 AND (u.pad_profile_id IS NULL OR $2::uuid IS NULL)))
+		   AND u.deleted_at IS NULL
+		   AND NOT `+operatorAccountSQL+`
+		   AND (u.tenant_id IS NULL OR EXISTS (
+		     SELECT 1 FROM tenants t
+		      WHERE t.id = u.tenant_id AND t.created_by_id = u.id AND t.deleted_at IS NULL
+		   ))
+		 ORDER BY (u.tenant_id IS NOT NULL) DESC, u.created_at ASC
+		 LIMIT 1`, email, padProfile).Scan(&userID, &canCreate)
+	if err == nil {
+		return userID, canCreate, nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return "", false, err
+	}
+	operator, err := emailHasOperatorAccount(ctx, db, email)
+	return "", !operator && err == nil, err
+}
+
+func (r *Runtime) ensureUnscopedUserForProvisioning(ctx context.Context, profileID, email, displayName string) (string, error) {
+	var userID string
+	padProfile := nullableUUID(profileID)
+	// Take a fresh snapshot after acquiring the lock, including on pools that
+	// normally use repeatable read.
+	err := r.inBypassTxWithOptions(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(ctx context.Context, tx pgx.Tx) error {
+		// An unscoped email has no uniqueness constraint. Select or create the
+		// account under one lock before ProvisionTenant starts locking by user ID.
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('erp:workspace-member:' || $1::text, 0))`, email); err != nil {
+			return fmt.Errorf("lock workspace member: %w", err)
+		}
+		candidateID, canCreate, err := workspaceProvisioningAccount(ctx, tx, email, padProfile)
+		if err != nil {
+			return err
+		}
+		if candidateID != "" {
+			userID = candidateID
+			if padProfile != nil {
+				if _, err := tx.Exec(ctx, `
+					UPDATE users
+					   SET pad_profile_id = COALESCE(pad_profile_id, $2::uuid)
+					 WHERE id = $1`, userID, padProfile); err != nil {
+					return fmt.Errorf("link pad profile to erp user: %w", err)
+				}
+			}
+			return nil
+		}
+		if !canCreate {
+			return operatorEmailConflict()
+		}
+		now := time.Now().UTC()
+		userID = uuid.NewString()
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO users (
+				id, tenant_id, email, password_hash, full_name, status, linearbits_member, pad_profile_id, created_at, updated_at
+			) VALUES ($1, NULL, $2, NULL, $3, 'active', true, $4::uuid, $5, $5)`,
+			userID, email, memberName(displayName, email), padProfile, now); err != nil {
+			return fmt.Errorf("erp create member account: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return "", err
+	}
+	return userID, nil
+}

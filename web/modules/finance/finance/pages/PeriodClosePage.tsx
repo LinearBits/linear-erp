@@ -1,0 +1,384 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { CalendarCheck2, CheckCircle2, Lock, LockOpen, RotateCcw } from 'lucide-react';
+import { Btn, chromeText, cn, EmptyState, Field, TextInput, useToast } from '@linearbits/sdk/ui';
+import { localIsoDay } from '@erp/kit/days';
+import type { ErpFieldOption } from '@erp/kit/entity';
+import { countOf, formatCount } from '@erp/kit/format';
+import { plural } from '@/lib/utils/plural';
+import { callErpFunction, listEntities, type EntityPage } from '@erp-platform/api/client';
+import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { useErpCan } from '@erp/hooks/useErpSession';
+import { ButtonLink } from '@erp/components/ButtonLink';
+import { StatusChip } from '@erp/components/CommerceBlocks';
+import { rescueFocus } from '@erp/components/focusRescue';
+import { ErpPage } from '@erp/components/ErpPage';
+import { LoadFailed } from '@erp/components/HubParts';
+import {
+  ErpColumns,
+  ErpEmpty,
+  ErpSection,
+  ErpStack,
+  ErpSwitch,
+  ErpToolbar,
+} from '@erp/components/PageKit';
+import { useScreenPref } from '@erp/hooks/useScreenPref';
+import { RefreshButton } from '@erp/components/RefreshButton';
+import { ConfirmDialog } from '@erp/components/Sheet';
+import { fiscalPeriodsSurface } from '../setupSurfaces';
+import { financePath } from '../lib/links';
+import { closeSummary, defaultClosePeriod, periodActions, readPeriods } from '../lib/periodClose';
+import { rangeTitle } from '../lib/periods';
+import { num } from '../lib/statements';
+import { CloseChecklist } from '../ui/CloseChecklist';
+import { Notice } from '../ui/Notice';
+import { CloseProgress, PeriodList, UnpostedJournals } from '../ui/PeriodCloseParts';
+import { PanelSkeleton } from '../ui/ReportParts';
+import { useCloseChecks } from '../ui/useCloseChecks';
+import { useUrlParams } from '../ui/useUrlParams';
+
+const STATUS_OPTIONS: readonly ErpFieldOption[] =
+  fiscalPeriodsSurface.fields.find((f) => f.key === 'status')?.options ?? [];
+
+type Step = 'close' | 'lock';
+
+/**
+ * The close of a fiscal period: a checklist of what is still loose in it
+ * (unposted journals, till sales waiting to post, unapproved expenses, the
+ * trial balance, the receivables and payables subledgers, depreciation, the
+ * bank), then closing, reopening, or locking the period.
+ */
+export default function PeriodClosePage() {
+  const toast = useToast();
+  const can = useErpCan();
+  const today = localIsoDay();
+  const [params, setParam] = useUrlParams();
+  const canAdmin = can('fiscalperiod:admin');
+  const [confirm, setConfirm] = useState<Step | null>(null);
+  const [reason, setReason] = useState('');
+  const [working, setWorking] = useState<'move' | 'retry' | null>(null);
+  const busy = working !== null;
+  const reopening = working === 'move' && confirm === null;
+  const statusRef = useRef<HTMLParagraphElement>(null);
+  const focusAfterMove = useRef(false);
+  const [error, setError] = useState<string | null>(null);
+  const [hideDone, setHideDone] = useScreenPref<boolean>('hideDoneChecks', false);
+
+  const periodsRes = useErpResource<EntityPage>('entity:FiscalPeriod:finance-close', (signal) =>
+    listEntities('FiscalPeriod', {
+      sort: '-start_date',
+      size: 36,
+      fields: ['name', 'fiscal_year', 'start_date', 'end_date', 'status', 'closed_at'],
+      signal,
+    }),
+  );
+  const periods = useMemo(() => readPeriods(periodsRes.data?.items), [periodsRes.data]);
+  const picked = params.get('period') ?? '';
+  const period = periods.find((p) => p.id === picked) ?? defaultClosePeriod(periods, today);
+  const close = useCloseChecks(period, today);
+  const { checks, journals } = close;
+  const summary = closeSummary(checks);
+  const shownChecks = hideDone ? checks.filter((c) => c.state !== 'ok') : checks;
+
+  useEffect(() => {
+    if (!focusAfterMove.current) return;
+    focusAfterMove.current = false;
+    rescueFocus(statusRef);
+  }, [period?.status]);
+
+  const reloadAll = () => {
+    periodsRes.reload();
+    close.reload();
+  };
+
+  const move = async (
+    fn: 'closeFiscalPeriod' | 'reopenFiscalPeriod' | 'lockFiscalPeriod',
+    done: string,
+  ) => {
+    if (!period) return;
+    setWorking('move');
+    setError(null);
+    try {
+      await callErpFunction(fn, {
+        period_id: period.id,
+        ...(fn === 'reopenFiscalPeriod' ? { reason: reason.trim() } : {}),
+      });
+      invalidateErpResources('entity:FiscalPeriod:');
+      if (fn === 'closeFiscalPeriod') {
+        // Closing revalues open foreign-currency items into the period.
+        for (const prefix of [
+          'entity:JournalEntry:',
+          'entity:TransactionLedger:',
+          'fn:getTrialBalance:',
+          'fn:getBalanceSheet:',
+          'fn:getProfitLoss:',
+        ]) {
+          invalidateErpResources(prefix);
+        }
+      }
+      setReason('');
+      focusAfterMove.current = true;
+      setConfirm(null);
+      toast.push(done, 'success');
+    } catch (err) {
+      setError(err instanceof Error && err.message ? err.message : 'The period did not change.');
+      setConfirm(null);
+    } finally {
+      setWorking(null);
+    }
+  };
+
+  const retrySaleJournals = async () => {
+    setWorking('retry');
+    setError(null);
+    try {
+      const result = await callErpFunction<Record<string, unknown>>('retryPendingSaleJournals', {});
+      invalidateErpResources('fn:listPendingSaleJournals:');
+      invalidateErpResources('entity:JournalEntry:');
+      const stillPending = num(result?.['still_pending']);
+      toast.push(
+        `Sale journals: ${formatCount(num(result?.['posted']))} posted, ${formatCount(stillPending)} still waiting`,
+        stillPending > 0 ? 'warn' : 'success',
+      );
+    } catch (err) {
+      setError(err instanceof Error && err.message ? err.message : 'The retry failed.');
+    } finally {
+      setWorking(null);
+    }
+  };
+
+  const actions = period ? periodActions(period.status) : [];
+  const unsettled = summary.blockers + summary.warnings;
+  const statusOption = STATUS_OPTIONS.find((o) => o.value === period?.status);
+  const unposted = journals.data?.items ?? [];
+
+  return (
+    <ErpPage
+      icon={CalendarCheck2}
+      eyebrow="Finance"
+      title="Period close"
+      description="Review what is still loose in a fiscal period, then close it. A closed period takes postings only from finance administrators; a locked one takes none."
+      actions={
+        <>
+          <ButtonLink size="sm" variant="quiet" to={financePath('fiscal-periods')}>
+            All periods
+          </ButtonLink>
+          <RefreshButton
+            loading={periodsRes.loading || close.loading}
+            onClick={reloadAll}
+            updatedAt={[periodsRes.updatedAt, ...close.readTimes]}
+          />
+        </>
+      }
+    >
+      {periodsRes.error && !periodsRes.data ? (
+        <LoadFailed
+          title="Could not load the fiscal periods"
+          error={periodsRes.error}
+          onRetry={periodsRes.reload}
+        />
+      ) : periodsRes.data && periods.length === 0 ? (
+        <ErpEmpty
+          className="py-3"
+          icon={<CalendarCheck2 />}
+          title="No fiscal periods yet"
+          hint="Add the months of the fiscal year, then close each one as it ends."
+          action={
+            <ButtonLink variant="primary" to={financePath('fiscal-periods', { new: '1' })}>
+              Add a fiscal period
+            </ButtonLink>
+          }
+        />
+      ) : (
+        <ErpColumns template="16rem minmax(0, 1fr)">
+          <ErpSection title="Periods" count={periodsRes.data ? periods.length : undefined} landmark>
+            {periodsRes.data ? (
+              <PeriodList
+                periods={periods}
+                activeId={period?.id}
+                statusOptions={STATUS_OPTIONS}
+                onPick={(id) => {
+                  if (id !== period?.id) {
+                    setError(null);
+                    setReason('');
+                  }
+                  setParam({ period: id }, { push: true });
+                }}
+              />
+            ) : (
+              <PanelSkeleton label="Loading the fiscal periods" lines={6} />
+            )}
+          </ErpSection>
+
+          {period && (
+            <ErpStack className="min-w-0">
+              <ErpSection
+                id="period"
+                title={period.name}
+                actions={statusOption ? <StatusChip option={statusOption} /> : undefined}
+                padded
+                landmark
+                resetKeys={[period.id]}
+              >
+                <ErpStack tight>
+                  <p
+                    ref={statusRef}
+                    tabIndex={-1}
+                    className={cn(chromeText.sm, 'm-0 rounded-sm text-ink2')}
+                  >
+                    {rangeTitle(period.start, period.end)}
+                    {period.status !== 'open' && ' · the books for this period are closed.'}
+                  </p>
+                  <CloseProgress summary={summary} />
+                  {error && <Notice>{error}</Notice>}
+                  {canAdmin && actions.length > 0 && (
+                    <ErpToolbar
+                      label="Period actions"
+                      align="end"
+                      print="hide"
+                      start={
+                        <>
+                          {actions.includes('close') && (
+                            <Btn
+                              variant="primary"
+                              icon={<Lock className="size-3.5" />}
+                              onClick={() => setConfirm('close')}
+                              disabled={busy}
+                            >
+                              Close period
+                            </Btn>
+                          )}
+                          {actions.includes('reopen') && (
+                            <>
+                              <Field
+                                label="Why reopen it?"
+                                hint="Required before the period can be reopened."
+                                dense
+                                required
+                                className="w-full sm:w-64"
+                              >
+                                <TextInput
+                                  value={reason}
+                                  onChange={(e) => setReason(e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key !== 'Enter' || busy || !reason.trim()) return;
+                                    e.preventDefault();
+                                    void move('reopenFiscalPeriod', 'Period reopened');
+                                  }}
+                                />
+                              </Field>
+                              <Btn
+                                variant="ghost"
+                                icon={<LockOpen className="size-3.5" />}
+                                disabled={(busy && !reopening) || !reason.trim()}
+                                loading={reopening}
+                                onClick={() => void move('reopenFiscalPeriod', 'Period reopened')}
+                              >
+                                Reopen
+                              </Btn>
+                            </>
+                          )}
+                          {actions.includes('lock') && (
+                            <Btn
+                              variant="danger"
+                              icon={<Lock className="size-3.5" />}
+                              onClick={() => setConfirm('lock')}
+                              disabled={busy}
+                            >
+                              Lock period
+                            </Btn>
+                          )}
+                        </>
+                      }
+                    />
+                  )}
+                  {!canAdmin && actions.length > 0 && (
+                    <p className={cn(chromeText.xs, 'm-0 text-ink3')}>
+                      Only finance administrators close, reopen, and lock periods.
+                    </p>
+                  )}
+                </ErpStack>
+              </ErpSection>
+
+              <ErpSection
+                title="Close checklist"
+                count={checks.length}
+                landmark
+                resetKeys={[period.id]}
+                actions={
+                  <ErpSwitch checked={hideDone} onChange={setHideDone} label="Hide done checks" />
+                }
+              >
+                {shownChecks.length === 0 ? (
+                  <EmptyState
+                    className="py-6"
+                    icon={<CheckCircle2 />}
+                    title="Every check is done."
+                    action={
+                      hideDone ? (
+                        <Btn size="sm" variant="quiet" onClick={() => setHideDone(false)}>
+                          Show done checks
+                        </Btn>
+                      ) : undefined
+                    }
+                  />
+                ) : (
+                  <CloseChecklist
+                    checks={shownChecks}
+                    extra={(check) =>
+                      check.key === 'sale-journals' &&
+                      check.state === 'bad' &&
+                      can('journalentry:create') ? (
+                        <Btn
+                          size="xs"
+                          variant="ghost"
+                          icon={<RotateCcw className="size-3" />}
+                          disabled={busy && working !== 'retry'}
+                          loading={working === 'retry'}
+                          onClick={() => void retrySaleJournals()}
+                        >
+                          Retry
+                        </Btn>
+                      ) : null
+                    }
+                  />
+                )}
+              </ErpSection>
+
+              {unposted.length > 0 && (
+                <ErpSection
+                  title="Unposted journals in the period"
+                  count={journals.data?.total ?? unposted.length}
+                  resetKeys={[period.id]}
+                >
+                  <UnpostedJournals journals={unposted} />
+                </ErpSection>
+              )}
+            </ErpStack>
+          )}
+        </ErpColumns>
+      )}
+
+      <ConfirmDialog
+        open={confirm === 'close'}
+        title={`Close ${period?.name ?? 'the period'}?`}
+        body={`${unsettled > 0 ? `${countOf(unsettled, 'check')} still ${plural(unsettled, 'needs', 'need')} attention. ` : ''}Closing revalues open foreign-currency items at the period-end rates; after that only finance administrators can post into the period.`}
+        confirmLabel="Close period"
+        tone="primary"
+        restoreFocusTo={statusRef}
+        busy={busy}
+        onConfirm={() => void move('closeFiscalPeriod', 'Period closed')}
+        onClose={() => setConfirm(null)}
+      />
+      <ConfirmDialog
+        open={confirm === 'lock'}
+        title={`Lock ${period?.name ?? 'the period'}?`}
+        body="Locking is final: nothing can post into the period again, and it cannot be reopened."
+        confirmLabel="Lock period"
+        restoreFocusTo={statusRef}
+        busy={busy}
+        onConfirm={() => void move('lockFiscalPeriod', 'Period locked')}
+        onClose={() => setConfirm(null)}
+      />
+    </ErpPage>
+  );
+}

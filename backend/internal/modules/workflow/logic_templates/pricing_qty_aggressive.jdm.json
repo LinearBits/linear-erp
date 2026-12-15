@@ -1,0 +1,111 @@
+{
+  "nodes": [
+    {
+      "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+      "type": "inputNode",
+      "position": { "x": 120, "y": 48 },
+      "name": "Request"
+    },
+    {
+      "id": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
+      "type": "decisionTableNode",
+      "position": { "x": 120, "y": 228 },
+      "name": "Aggressive quantity breaks",
+      "content": {
+        "hitPolicy": "first",
+        "inputs": [
+          {
+            "field": "quantity",
+            "id": "inpQty",
+            "name": "Quantity",
+            "type": "expression"
+          },
+          {
+            "field": "customer_group_id",
+            "id": "inpGroup",
+            "name": "Customer group",
+            "type": "expression"
+          }
+        ],
+        "outputs": [
+          {
+            "field": "unit_price",
+            "id": "outPrice",
+            "name": "Unit price",
+            "type": "expression"
+          },
+          {
+            "field": "price_source",
+            "id": "outSource",
+            "name": "Price source",
+            "type": "expression"
+          }
+        ],
+        "rules": [
+          {
+            "_id": "rule-wholesale-100",
+            "inpQty": ">= 100",
+            "inpGroup": "== \"wholesale\"",
+            "outPrice": "base_price * 0.75",
+            "outSource": "\"quantity_break\""
+          },
+          {
+            "_id": "rule-wholesale-50",
+            "inpQty": ">= 50",
+            "inpGroup": "== \"wholesale\"",
+            "outPrice": "base_price * 0.8",
+            "outSource": "\"quantity_break\""
+          },
+          {
+            "_id": "rule-retail-50",
+            "inpQty": ">= 50",
+            "inpGroup": "",
+            "outPrice": "base_price * 0.875",
+            "outSource": "\"quantity_break\""
+          },
+          {
+            "_id": "rule-retail-25",
+            "inpQty": ">= 25",
+            "inpGroup": "",
+            "outPrice": "base_price * 0.9",
+            "outSource": "\"quantity_break\""
+          },
+          {
+            "_id": "rule-retail-10",
+            "inpQty": ">= 10",
+            "inpGroup": "",
+            "outPrice": "base_price * 0.925",
+            "outSource": "\"quantity_break\""
+          },
+          {
+            "_id": "rule-default",
+            "inpQty": "",
+            "inpGroup": "",
+            "outPrice": "base_price",
+            "outSource": "\"base_price\""
+          }
+        ]
+      }
+    },
+    {
+      "id": "c3d4e5f6-a7b8-9012-cdef-123456789012",
+      "type": "outputNode",
+      "position": { "x": 120, "y": 408 },
+      "name": "Response"
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-in-table",
+      "sourceId": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+      "type": "edge",
+      "targetId": "b2c3d4e5-f6a7-8901-bcde-f12345678901"
+    },
+    {
+      "id": "edge-table-out",
+      "sourceId": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
+      "type": "edge",
+      "targetId": "c3d4e5f6-a7b8-9012-cdef-123456789012"
+    }
+  ]
+}

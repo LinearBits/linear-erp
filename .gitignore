@@ -1,0 +1,12 @@
+node_modules/
+dist/
+addons/*/preview/
+bin/
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.log

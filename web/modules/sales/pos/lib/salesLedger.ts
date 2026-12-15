@@ -1,0 +1,194 @@
+import { addDays } from '@erp/kit/days';
+import type { ErpRecord } from '@erp/kit/entity';
+import { num } from '@erp/kit/salesAnalytics';
+
+/**
+ * Till sales over company calendar days (linear-erp `POSSales`). A window is
+ * the UTC span of whole days in the company's time zone, so "today" means the
+ * shop's today wherever the viewer is.
+ */
+
+/** Minutes `timeZone` is ahead of UTC at `instant` (negative west of Greenwich). */
+function zoneOffsetMinutes(instant: number, timeZone: string): number {
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    }).formatToParts(new Date(instant));
+    const get = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
+    const asUtc = Date.UTC(
+      get('year'),
+      get('month') - 1,
+      get('day'),
+      get('hour'),
+      get('minute'),
+      get('second'),
+    );
+    return Math.round((asUtc - Math.floor(instant / 1000) * 1000) / 60_000);
+  } catch {
+    return 0;
+  }
+}
+
+/** The instant `day` (YYYY-MM-DD) begins in `timeZone` (UTC when unknown). */
+export function zonedDayStart(day: string, timeZone: string | undefined): Date {
+  const midnightUtc = Date.parse(`${day}T00:00:00Z`);
+  if (!timeZone) return new Date(midnightUtc);
+  // Two passes settle a day that starts on a daylight-saving change.
+  let start = midnightUtc - zoneOffsetMinutes(midnightUtc, timeZone) * 60_000;
+  start = midnightUtc - zoneOffsetMinutes(start, timeZone) * 60_000;
+  return new Date(start);
+}
+
+export type SalesPeriod = 'today' | '7d' | '30d' | 'all';
+
+export const SALES_PERIODS: readonly { readonly value: SalesPeriod; readonly label: string }[] = [
+  { value: 'today', label: 'Today' },
+  { value: '7d', label: '7 days' },
+  { value: '30d', label: '30 days' },
+  { value: 'all', label: 'All time' },
+];
+
+export function isSalesPeriod(value: unknown): value is SalesPeriod {
+  return SALES_PERIODS.some((p) => p.value === value);
+}
+
+export interface PeriodWindow {
+  readonly fromDay: string;
+  readonly toDay: string;
+  /** ISO instants: `[from, to)`. */
+  readonly from: string;
+  readonly to: string;
+}
+
+/** The company days a period covers, ending `today` (a company day), as a UTC window. Null for all time. */
+export function periodWindow(
+  period: SalesPeriod,
+  today: string,
+  timeZone: string | undefined,
+): PeriodWindow | null {
+  if (period === 'all') return null;
+  const span = period === 'today' ? 1 : period === '7d' ? 7 : 30;
+  const fromDay = addDays(today, -(span - 1));
+  return {
+    fromDay,
+    toDay: today,
+    from: zonedDayStart(fromDay, timeZone).toISOString(),
+    to: zonedDayStart(addDays(today, 1), timeZone).toISOString(),
+  };
+}
+
+/** The `sale_date` filter for a window: from its first instant, up to (not into) the next day. */
+export function saleDateFilter(span: PeriodWindow | null): Record<string, unknown> {
+  return span ? { sale_date: { $gte: span.from, $lt: span.to } } : {};
+}
+
+/** Sales that stand: completed, or refunded in part (their takings less what went back). */
+const STANDING = new Set(['completed', 'partially_refunded']);
+
+/** What a sale kept: its total less any refund its returns paid back. */
+export function keptTotal(sale: ErpRecord): number {
+  const payload = sale['raw_payload'];
+  const refunded =
+    payload && typeof payload === 'object'
+      ? num((payload as Record<string, unknown>)['refund_amount'])
+      : 0;
+  return Math.max(0, num(sale['total']) - refunded);
+}
+
+export interface SalesSummary {
+  readonly takings: number;
+  readonly sales: number;
+  readonly average: number;
+  readonly tenders: readonly {
+    readonly method: string;
+    readonly amount: number;
+    readonly count: number;
+  }[];
+}
+
+/** Takings, count, average, and the split by payment method, over standing sales. */
+export function summarizeSales(rows: readonly ErpRecord[]): SalesSummary {
+  let takings = 0;
+  let sales = 0;
+  const tenders = new Map<string, { amount: number; count: number }>();
+  for (const row of rows) {
+    if (!STANDING.has(String(row['status'] ?? '').toLowerCase())) continue;
+    const kept = keptTotal(row);
+    takings += kept;
+    sales += 1;
+    const method = String(row['payment_method'] ?? '').toLowerCase() || 'other';
+    const tender = tenders.get(method) ?? { amount: 0, count: 0 };
+    tender.amount += kept;
+    tender.count += 1;
+    tenders.set(method, tender);
+  }
+  return {
+    takings,
+    sales,
+    average: sales > 0 ? takings / sales : 0,
+    tenders: [...tenders.entries()]
+      .map(([method, t]) => ({ method, ...t }))
+      .sort((a, b) => b.amount - a.amount),
+  };
+}
+
+interface ReceiptLine {
+  readonly name: string;
+  readonly quantity: number;
+  readonly unitPrice: number;
+  readonly amount: number;
+  readonly discount: number;
+}
+
+/** A sale's `items` snapshot as receipt lines (the server's own receipt reads the same). */
+export function receiptLines(items: unknown): readonly ReceiptLine[] {
+  let list: unknown = items;
+  if (typeof list === 'string') {
+    try {
+      list = JSON.parse(list);
+    } catch {
+      return [];
+    }
+  }
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((item): item is Record<string, unknown> => !!item && typeof item === 'object')
+    .map((item) => {
+      const quantity = num(item['quantity']);
+      const unitPrice = num(item['unit_price']);
+      const raw = item['line_total'] ?? item['subtotal'];
+      const amount = raw === undefined || raw === null ? quantity * unitPrice : num(raw);
+      const name =
+        ['product_name', 'item_name', 'name']
+          .map((key) => (typeof item[key] === 'string' ? (item[key] as string).trim() : ''))
+          .find(Boolean) ?? '';
+      const variant = typeof item['variant_name'] === 'string' ? item['variant_name'].trim() : '';
+      return {
+        name:
+          variant && !variant.toLowerCase().startsWith(name.toLowerCase())
+            ? `${name || 'Item'} · ${variant}`
+            : variant || name || 'Item',
+        quantity,
+        unitPrice,
+        amount,
+        discount: num(item['discount_total'] ?? item['discount']),
+      };
+    });
+}
+
+/** The tip on a sale, kept in its payment details. */
+export function saleTip(sale: ErpRecord): number {
+  const payload = sale['raw_payload'];
+  if (!payload || typeof payload !== 'object') return 0;
+  const details = (payload as Record<string, unknown>)['payment_details'];
+  return details && typeof details === 'object'
+    ? num((details as Record<string, unknown>)['tip_amount'])
+    : 0;
+}

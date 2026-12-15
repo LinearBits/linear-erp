@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "description": "Authoritative index of seed manifests and step registries. Runtime loaders should reference this file instead of hardcoding scattered paths.",
+  "last_updated": "2026-11-30",
+  "profiles": {
+    "default": "development",
+    "supported": ["development", "production"]
+  },
+  "data_root": "db/seed/data",
+  "shared_tenants": {
+    "root": "db/seed/data/tenants",
+    "bundles": [],
+    "optional_private_bundles": ["LINEARBITS"],
+    "description": "Tenant bundles every profile loads: public checkouts load development/tenants/DEV; internal maintainer checkouts overlay optional private bundles from ../linear-private/linear-erp/backend/db/seed/data (the development profile upserts them on every run; every other profile imports a bundle once (ON CONFLICT (id) DO NOTHING), recording seed_metadata mode tenant_bundle_imported:<CODE> after every step succeeded, and skips it while that marker exists)",
+    "email_domains": "auth/email-domains.txt",
+    "development_overlay": "db/seed/data/development/tenants/<CODE>",
+    "refresh": {
+      "source": "internal/adapters/seed/refresh.go",
+      "function": "RefreshTenantBundle",
+      "command": "go run ./cmd/seed refresh --bundle db/seed/data/tenants/<CODE>"
+    }
+  },
+  "step_registries": [
+    {
+      "id": "core_seed_steps",
+      "source": "internal/adapters/seed/seeder_run.go",
+      "function": "SeedSteps",
+      "description": "FK-ordered core entity seed files merged from profile, profile tenant, shared tenant and company layers"
+    },
+    {
+      "id": "stub_seed_steps",
+      "source": "internal/adapters/seed/stub_seed_steps.go",
+      "function": "StubSeedSteps",
+      "description": "Bulk plugin stub entity tables driven by logic-workflow-stub-manifest"
+    }
+  ],
+  "manifests": [
+    {
+      "id": "logic-workflow-stub",
+      "json": "db/seed/manifests/logic-workflow-stub-manifest.json",
+      "generator": "scripts/backend/generate_logic_seed_pack.py",
+      "used_by": ["stub_seed_steps"]
+    }
+  ],
+  "auxiliary_files": [
+    {
+      "path": "db/seed/data/development/platform/industry_packs.json",
+      "purpose": "Industry starter pack catalog rows (retail, fnb, wholesale), generated from @linearbits/industry-packs (addons/industry-packs) by scripts/generators/build-erp-packs.mjs; the ERP serves packs from internal/platform/industrypacks/packs.json"
+    }
+  ],
+  "metadata": {
+    "audit_table": "seed_metadata",
+    "checksum_function": "internal/adapters/seed/metadata.go:ComputeSeedFilesChecksum",
+    "record_function": "internal/adapters/seed/metadata.go:RecordSeedMetadata"
+  }
+}

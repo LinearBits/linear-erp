@@ -1,0 +1,16 @@
+[
+  {
+    "id": "971bbbde-ee6a-5918-8b41-1f93ee54fcc5",
+    "email": "platform-admin@linearbits.com",
+    "password": "",
+    "full_name": "Platform Admin",
+    "status": "active",
+    "tenant_id": "",
+    "default_tenant_id": "",
+    "default_company_id": "",
+    "seed_role": "platform_bootstrap",
+    "created_date": "2026-01-01T00:00:00Z",
+    "updated_date": "2026-01-01T00:00:00Z",
+    "employee_id": null
+  }
+]

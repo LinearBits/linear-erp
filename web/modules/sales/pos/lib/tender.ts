@@ -1,0 +1,344 @@
+import type { ErpRecord } from '@erp/kit/entity';
+import { countOf } from '@erp/kit/format';
+import { roundMoney } from './checkout';
+import { fromMinor, lineNote, toMinor, type CartLine, type CartTotals } from './cart';
+import { giftCardSaleItem } from './giftCardSale';
+import type { AppliedPromotionMatch } from './posApi';
+
+/**
+ * How a sale is paid, checked the way checkout settles it (sales
+ * `resolveSaleTenders`): gift cards and loyalty points settle part of the
+ * amount due first; cash, card, store credit, and exchange credit pay the
+ * rest. Non-cash tenders may never pay more than what is left, so only cash
+ * gives change. Every sum runs in minor units of the sale currency.
+ */
+
+export type TenderEntry =
+  | { readonly id: string; readonly method: 'cash'; readonly amount: number }
+  | {
+      readonly id: string;
+      readonly method: 'card';
+      readonly amount: number;
+      readonly reference: string;
+    }
+  | {
+      readonly id: string;
+      readonly method: 'gift_card';
+      readonly amount: number;
+      /** The card id the PIN check (`POST /giftcards/verify`) returned. */
+      readonly cardId: string;
+      readonly code: string;
+      readonly token: string;
+      readonly balance: number;
+    }
+  | {
+      readonly id: string;
+      readonly method: 'loyalty';
+      readonly points: number;
+      /** The points' value at the program's redemption rate. */
+      readonly amount: number;
+    }
+  | {
+      readonly id: string;
+      readonly method: 'store_credit';
+      readonly amount: number;
+      readonly balance: number;
+    }
+  | {
+      readonly id: string;
+      readonly method: 'exchange_credit';
+      readonly amount: number;
+      readonly balance: number;
+      readonly returnId: string;
+      readonly originalSaleId: string;
+    };
+
+export interface TenderSummary {
+  readonly due: number;
+  readonly giftCards: number;
+  readonly loyalty: number;
+  readonly storeCredit: number;
+  readonly exchangeCredit: number;
+  readonly cash: number;
+  readonly card: number;
+  readonly paid: number;
+  /** Still to pay (0 once covered). */
+  readonly outstanding: number;
+  /** Cash handed back: the overpayment, never more than the cash taken. */
+  readonly change: number;
+  readonly problems: readonly string[];
+  readonly ready: boolean;
+}
+
+export function summarizeTenders(
+  due: number,
+  entries: readonly TenderEntry[],
+  decimals: number,
+  formatAmount: (n: number) => string,
+): TenderSummary {
+  const m = (n: number) => toMinor(n, decimals);
+  const dueM = m(due);
+  let gift = 0;
+  let loyalty = 0;
+  let storeCredit = 0;
+  let exchangeCredit = 0;
+  let cash = 0;
+  let card = 0;
+  const problems: string[] = [];
+  for (const entry of entries) {
+    const amount = m(entry.amount);
+    if (amount <= 0) {
+      problems.push('Every payment needs an amount above zero.');
+      continue;
+    }
+    if (entry.method === 'gift_card') {
+      if (amount > m(entry.balance)) {
+        problems.push(`Gift card ${entry.code} holds only ${formatAmount(entry.balance)}.`);
+      }
+      gift += amount;
+    } else if (entry.method === 'loyalty') loyalty += amount;
+    else if (entry.method === 'store_credit') {
+      if (amount > m(entry.balance)) {
+        problems.push(`Store credit holds only ${formatAmount(entry.balance)}.`);
+      }
+      storeCredit += amount;
+    } else if (entry.method === 'exchange_credit') {
+      if (amount > m(entry.balance)) {
+        problems.push(`Exchange credit holds only ${formatAmount(entry.balance)}.`);
+      }
+      exchangeCredit += amount;
+    } else if (entry.method === 'cash') cash += amount;
+    else card += amount;
+  }
+  if (gift > dueM) problems.push('Gift cards cover more than the amount due.');
+  const afterGift = Math.max(0, dueM - gift);
+  if (loyalty > afterGift) problems.push('Points are worth more than what is left to pay.');
+  const remaining = Math.max(0, afterGift - loyalty);
+  const nonCashRemainder = storeCredit + exchangeCredit + card;
+  if (card > remaining && storeCredit === 0 && exchangeCredit === 0) {
+    problems.push('Card payments are more than what is left to pay.');
+  } else if (nonCashRemainder > remaining) {
+    problems.push('Non-cash payments are more than what is left to pay.');
+  }
+  const paid = gift + loyalty + storeCredit + exchangeCredit + cash + card;
+  const outstanding = Math.max(0, dueM - paid);
+  const change = paid > dueM ? Math.min(paid - dueM, cash) : 0;
+  const unique = [...new Set(problems)];
+  return {
+    due: fromMinor(dueM, decimals),
+    giftCards: fromMinor(gift, decimals),
+    loyalty: fromMinor(loyalty, decimals),
+    storeCredit: fromMinor(storeCredit, decimals),
+    exchangeCredit: fromMinor(exchangeCredit, decimals),
+    cash: fromMinor(cash, decimals),
+    card: fromMinor(card, decimals),
+    paid: fromMinor(paid, decimals),
+    outstanding: fromMinor(outstanding, decimals),
+    change: fromMinor(change, decimals),
+    problems: unique,
+    ready: outstanding === 0 && unique.length === 0,
+  };
+}
+
+/**
+ * Points are worth the server's `redemption_rate` (`GET /loyalty/points`, the
+ * rate checkout values them at). There is no fallback: at 0 no active loyalty
+ * program gives points a value, and checkout refuses any redemption.
+ */
+export const POINTS_NOT_REDEEMABLE =
+  'Points can’t be redeemed right now: no active loyalty program gives them a value.';
+
+/** Whether points can pay at `rate`. */
+export function pointsRedeemable(rate: number): boolean {
+  return Number.isFinite(rate) && rate > 0;
+}
+
+/** Value of redeemed points at the program rate, as checkout values them (0 when they have none). */
+export function pointsValue(points: number, rate: number, decimals: number): number {
+  if (!(points > 0) || !pointsRedeemable(rate)) return 0;
+  return roundMoney(points * rate, decimals);
+}
+
+/** The most points worth no more than `room` at `rate` (whole points; none when points have no value). */
+export function maxPointsFor(room: number, balance: number, rate: number): number {
+  if (!(room > 0) || !(balance > 0) || !pointsRedeemable(rate)) return 0;
+  return Math.max(0, Math.min(Math.floor(balance), Math.floor(room / rate + 1e-9)));
+}
+
+/** Notes worth suggesting for a cash payment of `amount`: exact, then rounded up. */
+export function quickCash(amount: number, decimals: number): number[] {
+  if (!(amount > 0)) return [];
+  const steps = decimals === 0 ? [100, 500, 1000, 5000, 10000] : [1, 5, 10, 20, 50, 100];
+  const out = [roundMoney(amount, decimals)];
+  for (const step of steps) {
+    const next = Math.ceil(amount / step) * step;
+    if (next > amount && !out.includes(next)) out.push(next);
+    if (out.length >= 4) break;
+  }
+  return out;
+}
+
+export interface CheckoutLine {
+  readonly line: CartLine;
+  readonly unitPrice: number;
+}
+
+/** The `processSaleTransaction` request for a cart and its tenders. */
+export function buildCheckoutPayload(input: {
+  readonly session: ErpRecord;
+  readonly customer: { readonly id: string; readonly name: string } | null;
+  readonly lines: readonly CheckoutLine[];
+  readonly totals: CartTotals;
+  readonly currency: string;
+  readonly decimals: number;
+  readonly tenders: readonly TenderEntry[];
+  readonly summary: TenderSummary;
+  readonly tipAmount?: number | undefined;
+  readonly appliedPromotions?: readonly AppliedPromotionMatch[] | undefined;
+  readonly couponCode?: string | undefined;
+  readonly couponDiscount?: number | undefined;
+  readonly notes?: string | undefined;
+  readonly formatAmount: (n: number) => string;
+  readonly idempotencyKey: string;
+}): Record<string, unknown> {
+  const { totals, decimals, tenders, summary } = input;
+  const r = (n: number) => roundMoney(n, decimals);
+  const payable = tenders.filter(
+    (
+      t,
+    ): t is Extract<
+      TenderEntry,
+      { method: 'cash' | 'card' | 'store_credit' | 'exchange_credit' }
+    > =>
+      t.method === 'cash' ||
+      t.method === 'card' ||
+      t.method === 'store_credit' ||
+      t.method === 'exchange_credit',
+  );
+  const giftCards = tenders.filter(
+    (t): t is Extract<TenderEntry, { method: 'gift_card' }> => t.method === 'gift_card',
+  );
+  const loyalty = tenders.filter(
+    (t): t is Extract<TenderEntry, { method: 'loyalty' }> => t.method === 'loyalty',
+  );
+  const points = loyalty.reduce((sum, t) => sum + t.points, 0);
+  const cards = payable.filter(
+    (t): t is Extract<TenderEntry, { method: 'card' }> => t.method === 'card',
+  );
+  const exchange = payable.find(
+    (t): t is Extract<TenderEntry, { method: 'exchange_credit' }> => t.method === 'exchange_credit',
+  );
+  let paymentMethod: string;
+  if (payable.length > 1) paymentMethod = 'split';
+  else if (payable[0]) paymentMethod = payable[0].method;
+  else if (giftCards.length > 0) paymentMethod = 'gift_card';
+  // A sale discounted to nothing takes no tender; it is not a points sale.
+  else paymentMethod = loyalty.length > 0 ? 'loyalty_points' : 'cash';
+
+  const paymentDetails: Record<string, unknown> = {};
+  if (cards.length > 0) {
+    paymentDetails['card_references'] = cards
+      .filter((c) => c.reference.trim())
+      .map((c) => ({ amount: r(c.amount), reference: c.reference.trim() }));
+  }
+  if (exchange) {
+    paymentDetails['exchange_return_id'] = exchange.returnId;
+    paymentDetails['original_sale_id'] = exchange.originalSaleId;
+  }
+
+  const tip = r(Math.max(0, input.tipAmount ?? 0));
+  const receivedTotal = r(
+    summary.cash + summary.card + summary.storeCredit + summary.exchangeCredit,
+  );
+
+  return {
+    register_id: input.session['register_id'],
+    session_id: input.session.id,
+    ...(input.customer ? { customer_id: input.customer.id } : {}),
+    customer_name: input.customer?.name ?? 'Walk-in customer',
+    items: input.lines.map(({ line, unitPrice }, i) => {
+      if (line.giftCard) return giftCardSaleItem({ ...line, giftCard: line.giftCard }, decimals);
+      const t = totals.lines[i];
+      const note = lineNote(line, input.formatAmount);
+      const openPrice = line.openPrice !== undefined && line.openPrice > 0;
+      // The server adds the modifiers to an open price itself, so an
+      // open-price line sends its base price without them.
+      const modifierDelta = openPrice
+        ? (line.modifiers ?? []).reduce(
+            (sum, m) => sum + (Number.isFinite(m.priceDelta) ? m.priceDelta : 0),
+            0,
+          )
+        : 0;
+      return {
+        product_id: line.productId,
+        ...(line.variantId ? { variant_id: line.variantId } : {}),
+        product_name: line.name,
+        quantity: line.quantity,
+        unit_price: openPrice ? r(unitPrice - modifierDelta) : unitPrice,
+        discount_total: t?.lineDiscount ?? 0,
+        tax_total: t?.tax ?? 0,
+        line_total: t?.net ?? 0,
+        ...(line.modifiers && line.modifiers.length > 0
+          ? { modifier_option_ids: line.modifiers.map((m) => m.id) }
+          : {}),
+        ...(openPrice ? { open_price: true } : {}),
+        ...(note ? { notes: note } : {}),
+      };
+    }),
+    subtotal: totals.subtotal,
+    discount: totals.discount,
+    tax: totals.tax,
+    total: totals.total,
+    tip_amount: tip,
+    currency: input.currency,
+    payment_method: paymentMethod,
+    ...(paymentMethod === 'split'
+      ? { split_payments: payable.map((t) => ({ method: t.method, amount: r(t.amount) })) }
+      : {}),
+    amount_received: receivedTotal,
+    change_given: summary.change,
+    amount_to_account: 0,
+    ...(input.appliedPromotions && input.appliedPromotions.length > 0
+      ? { applied_promotions: input.appliedPromotions }
+      : {}),
+    ...(input.couponCode?.trim() ? { coupon_code: input.couponCode.trim() } : {}),
+    ...(input.couponDiscount && input.couponDiscount > 0
+      ? { coupon_discount: r(input.couponDiscount) }
+      : {}),
+    ...(giftCards.length > 0
+      ? {
+          gift_card_redemptions: giftCards.map((g) => ({ card_id: g.cardId, amount: r(g.amount) })),
+          gift_card_tokens: Object.fromEntries(giftCards.map((g) => [g.cardId, g.token])),
+        }
+      : {}),
+    ...(points > 0 ? { loyalty_points_redeemed: points, loyalty_discount: summary.loyalty } : {}),
+    payment_details: paymentDetails,
+    ...(input.notes?.trim() ? { notes: input.notes.trim() } : {}),
+    idempotency_key: input.idempotencyKey,
+  };
+}
+
+/** One line per tender for the receipt: "Cash 20.00", "Gift card •1234 5.00". */
+export function tenderLines(
+  entries: readonly TenderEntry[],
+): readonly { readonly label: string; readonly amount: number }[] {
+  return entries.map((t) => {
+    switch (t.method) {
+      case 'cash':
+        return { label: 'Cash', amount: t.amount };
+      case 'card':
+        return {
+          label: t.reference.trim() ? `Card · ${t.reference.trim()}` : 'Card',
+          amount: t.amount,
+        };
+      case 'gift_card':
+        return { label: `Gift card ·${t.code.slice(-4)}`, amount: t.amount };
+      case 'loyalty':
+        return { label: countOf(t.points, 'point'), amount: t.amount };
+      case 'store_credit':
+        return { label: 'Store credit', amount: t.amount };
+      case 'exchange_credit':
+        return { label: 'Exchange credit', amount: t.amount };
+    }
+  });
+}

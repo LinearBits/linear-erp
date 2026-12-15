@@ -1,0 +1,214 @@
+# golangci-lint configuration for ERP backend
+# Enforces CAPDI architecture: zero cross-module direct imports
+
+run:
+  timeout: 5m
+  modules-download-mode: readonly
+
+linters:
+  enable:
+    - depguard
+    - goimports
+    - govet
+
+linters-settings:
+  depguard:
+    rules:
+      # Prevent feature modules from directly importing one another.
+      # Cross-module wiring belongs only in internal/platform/app/wiring*.
+      # Consume capabilities via plugincaps ports instead.
+      no-cross-module-imports:
+        # Exclude dashboard so depguard can still run there for the
+        # no-direct-platformauth-outside-auth ratchet (self-imports would
+        # otherwise match the dashboard deny entry below).
+        files:
+          - "**/internal/modules/**/*.go"
+          - "!**/internal/modules/dashboard/**/*.go"
+          - "!**/internal/modules/tax/**/*.go"
+          - "!**/internal/modules/export/**/*.go"
+          - "!**/internal/modules/promotions/**/*.go"
+          - "!**/internal/modules/giftcards/**/*.go"
+          - "!**/internal/modules/loyalty/**/*.go"
+          - "!**/internal/modules/observability/**/*.go"
+          - "!**/internal/modules/pos/**/*.go"
+          - "!**/internal/modules/returns/**/*.go"
+        deny:
+          # BEGIN GENERATED DENY LIST — do not edit by hand
+          - pkg: "github.com/linearbits/platform/internal/modules/ai"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          - pkg: "github.com/linearbits/platform/internal/modules/apikeys"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          - pkg: "github.com/linearbits/platform/internal/modules/assets"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          - pkg: "github.com/linearbits/platform/internal/modules/auth"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          - pkg: "github.com/linearbits/platform/internal/modules/b2b"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          - pkg: "github.com/linearbits/platform/internal/modules/benefits"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          - pkg: "github.com/linearbits/platform/internal/modules/billing"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          - pkg: "github.com/linearbits/platform/internal/modules/bookings"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          - pkg: "github.com/linearbits/platform/internal/modules/budgeting"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          - pkg: "github.com/linearbits/platform/internal/modules/catalog"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          - pkg: "github.com/linearbits/platform/internal/modules/collaboration"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          - pkg: "github.com/linearbits/platform/internal/modules/commissions"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          - pkg: "github.com/linearbits/platform/internal/modules/customers"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          - pkg: "github.com/linearbits/platform/internal/modules/dashboard"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          - pkg: "github.com/linearbits/platform/internal/modules/edge_functions"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          - pkg: "github.com/linearbits/platform/internal/modules/events"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          - pkg: "github.com/linearbits/platform/internal/modules/export"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          - pkg: "github.com/linearbits/platform/internal/modules/finance"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          - pkg: "github.com/linearbits/platform/internal/modules/forecasting"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          - pkg: "github.com/linearbits/platform/internal/modules/giftcards"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          - pkg: "github.com/linearbits/platform/internal/modules/hr"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          - pkg: "github.com/linearbits/platform/internal/modules/inventory"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          - pkg: "github.com/linearbits/platform/internal/modules/invitations"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          - pkg: "github.com/linearbits/platform/internal/modules/knowledge"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          - pkg: "github.com/linearbits/platform/internal/modules/loyalty"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          - pkg: "github.com/linearbits/platform/internal/modules/memberships"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          - pkg: "github.com/linearbits/platform/internal/modules/observability"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          - pkg: "github.com/linearbits/platform/internal/modules/payroll"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          - pkg: "github.com/linearbits/platform/internal/modules/performance"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          - pkg: "github.com/linearbits/platform/internal/modules/platformadmin"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          - pkg: "github.com/linearbits/platform/internal/modules/pos"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          - pkg: "github.com/linearbits/platform/internal/modules/pos_session"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          - pkg: "github.com/linearbits/platform/internal/modules/promotions"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          - pkg: "github.com/linearbits/platform/internal/modules/purchasing"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          - pkg: "github.com/linearbits/platform/internal/modules/receiving"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          - pkg: "github.com/linearbits/platform/internal/modules/recruitment"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          - pkg: "github.com/linearbits/platform/internal/modules/reports"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          - pkg: "github.com/linearbits/platform/internal/modules/reservations"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          - pkg: "github.com/linearbits/platform/internal/modules/returns"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          - pkg: "github.com/linearbits/platform/internal/modules/rma"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          - pkg: "github.com/linearbits/platform/internal/modules/sales"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          - pkg: "github.com/linearbits/platform/internal/modules/scheduling"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          - pkg: "github.com/linearbits/platform/internal/modules/subscriptions"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          - pkg: "github.com/linearbits/platform/internal/modules/support"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          - pkg: "github.com/linearbits/platform/internal/modules/system"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          - pkg: "github.com/linearbits/platform/internal/modules/tax"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          - pkg: "github.com/linearbits/platform/internal/modules/templates"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          - pkg: "github.com/linearbits/platform/internal/modules/ticketing"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          - pkg: "github.com/linearbits/platform/internal/modules/tickets"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          - pkg: "github.com/linearbits/platform/internal/modules/timesheets"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          - pkg: "github.com/linearbits/platform/internal/modules/tips"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          - pkg: "github.com/linearbits/platform/internal/modules/training"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          - pkg: "github.com/linearbits/platform/internal/modules/vendors"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          - pkg: "github.com/linearbits/platform/internal/modules/webhooks"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          - pkg: "github.com/linearbits/platform/internal/modules/workflow"
+            desc: "use plugincaps capability ports instead of direct module imports"
+          # END GENERATED DENY LIST
+
+      # Phase 1b ratchet: modules must consume AuthorizationPort via DI.
+      no-direct-platformauth-outside-auth:
+        files:
+          - "**/internal/modules/dashboard/**/*.go"
+          - "**/internal/modules/tax/**/*.go"
+          - "**/internal/modules/invitations/**/*.go"
+          - "**/internal/modules/sales/**/*.go"
+          - "**/internal/modules/inventory/**/*.go"
+          - "**/internal/modules/purchasing/**/*.go"
+          - "**/internal/modules/billing/**/*.go"
+          - "**/internal/modules/catalog/**/*.go"
+          - "**/internal/modules/customers/**/*.go"
+          - "**/internal/modules/apikeys/**/*.go"
+          - "**/internal/modules/pos_session/**/*.go"
+          - "**/internal/modules/export/**/*.go"
+          - "**/internal/modules/promotions/**/*.go"
+          - "**/internal/modules/giftcards/**/*.go"
+          - "**/internal/modules/loyalty/**/*.go"
+          - "**/internal/modules/system/**/*.go"
+          - "**/internal/modules/observability/**/*.go"
+          - "**/internal/modules/pos/**/*.go"
+          - "**/internal/modules/returns/**/*.go"
+          - "**/internal/modules/ai/**/*.go"
+          - "**/internal/modules/hr/**/*.go"
+          - "**/internal/modules/manufacturing/**/*.go"
+          - "**/internal/modules/templates/**/*.go"
+          - "**/internal/modules/finance/**/*.go"
+          - "**/internal/modules/workflow/**/*.go"
+          - "!**/internal/modules/workflow/logic/platform/permissions.go"
+          - "!**/internal/modules/workflow/handlers/core/ws.go"
+          - "**/internal/adapters/http/entity_handler.go"
+          - "**/internal/adapters/http/entity_handler_crud.go"
+          - "**/internal/adapters/http/entity_handler_list.go"
+          - "**/internal/adapters/http/entity_handler_bulk.go"
+          - "**/internal/adapters/http/functions_permissions.go"
+          - "**/internal/adapters/http/integrations_permission.go"
+          - "**/internal/platform/app/plugins_handler.go"
+        deny:
+          - pkg: "github.com/linearbits/platform/internal/platform/authcore"
+            desc: "use plugincaps.AuthorizationPort via DI instead of platformauth"
+
+  goimports:
+    local-prefixes: "github.com/linearbits/platform"
+
+issues:
+  # Report every finding, not the first three per linter.
+  max-issues-per-linter: 0
+  max-same-issues: 0
+  exclude-rules:
+    # Wiring and bootstrap are the ONLY places where cross-module imports are permitted.
+    - path: "internal/platform/app/wiring"
+      linters:
+        - depguard
+    - path: "cmd/"
+      linters:
+        - depguard
+    # Nested module layout requires intra-module subpackage imports (repository→types,
+    # handlers→service, module.go→handlers). Cross-module imports are enforced by
+    # scripts/design-patterns-audit.sh (G2) in backend-refactor-verify.sh.
+    # path-except keeps depguard active for AuthorizationPort ratchet modules
+    # (the regex already anchors on "internal/modules/", so a separate "path"
+    # filter would be redundant — and newer golangci-lint rejects combining
+    # path + path-except on the same exclude rule).
+    - path-except: "internal/modules/(dashboard|tax|invitations|sales|inventory|purchasing|billing|catalog|customers|apikeys|pos_session|export|promotions|giftcards|loyalty|system|observability|pos|returns|ai|hr|templates|finance|workflow)/"
+      linters:
+        - depguard

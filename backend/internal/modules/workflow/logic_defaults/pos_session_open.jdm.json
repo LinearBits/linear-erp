@@ -1,0 +1,99 @@
+{
+  "nodes": [
+    {
+      "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567801",
+      "type": "inputNode",
+      "position": { "x": 120, "y": 48 },
+      "name": "Session open context"
+    },
+    {
+      "id": "b2c3d4e5-f6a7-8901-bcde-f12345678002",
+      "type": "decisionTableNode",
+      "position": { "x": 120, "y": 228 },
+      "name": "Session open policy",
+      "content": {
+        "hitPolicy": "first",
+        "inputs": [
+          {
+            "field": "opening_float",
+            "id": "inpFloat",
+            "name": "Opening float",
+            "type": "expression"
+          },
+          {
+            "field": "cashier_role",
+            "id": "inpRole",
+            "name": "Cashier role",
+            "type": "expression"
+          },
+          {
+            "field": "register_id",
+            "id": "inpRegister",
+            "name": "Register",
+            "type": "expression"
+          }
+        ],
+        "outputs": [
+          {
+            "field": "allowed",
+            "id": "outAllowed",
+            "name": "Allowed",
+            "type": "expression"
+          },
+          {
+            "field": "require_manager",
+            "id": "outManager",
+            "name": "Require manager",
+            "type": "expression"
+          },
+          {
+            "field": "rejection_reason",
+            "id": "outReason",
+            "name": "Rejection reason",
+            "type": "expression"
+          }
+        ],
+        "rules": [
+          {
+            "_id": "rule-negative-float",
+            "inpFloat": "< 0",
+            "inpRole": "",
+            "inpRegister": "",
+            "outAllowed": "false",
+            "outManager": "false",
+            "outReason": "\"Opening float cannot be negative\""
+          },
+          {
+            "_id": "rule-default",
+            "inpFloat": "",
+            "inpRole": "",
+            "inpRegister": "",
+            "outAllowed": "true",
+            "outManager": "false",
+            "outReason": "\"\""
+          }
+        ]
+      }
+    },
+    {
+      "id": "c3d4e5f6-a7b8-9012-cdef-123456780013",
+      "type": "outputNode",
+      "position": { "x": 120, "y": 408 },
+      "name": "Response"
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-in-table",
+      "sourceId": "a1b2c3d4-e5f6-7890-abcd-ef1234567801",
+      "type": "edge",
+      "targetId": "b2c3d4e5-f6a7-8901-bcde-f12345678002"
+    },
+    {
+      "id": "edge-table-out",
+      "sourceId": "b2c3d4e5-f6a7-8901-bcde-f12345678002",
+      "type": "edge",
+      "targetId": "c3d4e5f6-a7b8-9012-cdef-123456780013"
+    }
+  ]
+}

@@ -1,0 +1,85 @@
+package pos
+
+import (
+	"context"
+	"time"
+
+	"github.com/LinearBits/linear-erp/internal/adapters/repository"
+	"github.com/LinearBits/linear-erp/internal/modules/pos/registerprov"
+	posrepo "github.com/LinearBits/linear-erp/internal/modules/pos/repository"
+	"github.com/LinearBits/linear-erp/internal/modules/pos/service"
+	"github.com/LinearBits/linear-erp/internal/platform/db"
+	"github.com/LinearBits/linear-erp/internal/platform/features"
+	"github.com/LinearBits/linear-erp/internal/platform/functions"
+	"github.com/LinearBits/linear-erp/internal/platform/jobs"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+)
+
+type POSModule struct {
+	svc  service.Service
+	deps pluginkit.ServiceDeps
+	pluginkit.NoOpMethods
+}
+
+func NewModule(svc service.Service, deps pluginkit.ServiceDeps) *POSModule {
+	return &POSModule{svc: svc, deps: deps}
+}
+
+func init() {
+	pluginkit.RegisterModule(posManifest, func(deps pluginkit.ServiceDeps, container any) pluginkit.Module {
+		ms := pluginkit.MustModuleServices(container, "pos")
+		svc := service.NewService(deps, newPOSRepository(deps.DB, deps.Registry))
+		pluginkit.BindModuleService(ms, pluginkit.ModuleServicePOS, svc)
+		RegisterCRUDServices(deps.EntityCRUD, svc)
+		return NewModule(svc, deps)
+	})
+}
+
+func (m *POSModule) Name() string { return "pos" }
+
+func (m *POSModule) RegisterJobs(jdeps pluginkit.BackgroundJobDeps, register func(pluginkit.BackgroundJobSpec)) {
+	pool := jdeps.EffectivePool(m.deps.DB)
+	posReconciliation := service.NewReconciliationJob(
+		repository.NewPostgresEntityRepository(pool),
+		newPOSRepository(pool, m.deps.Registry),
+		pluginkit.SystemLookupFromRegistry(m.deps.Registry),
+		m.deps.IsPluginEnabled,
+	)
+	register(pluginkit.BackgroundJobSpec{
+		Name: "pos-reconciliation",
+		Run: func(ctx context.Context) {
+			// 02:00 UTC daily on one replica; RunDaily reconciles the prior UTC day.
+			jobs.RunDailyAt(ctx, pool, "pos-reconciliation", jobs.AdvisoryLockKeyPOSReconciliation, 2*time.Hour, posReconciliation.RunDaily)
+		},
+	})
+}
+
+func (m *POSModule) RegisterFunctions(registry any) {
+	reg := functions.MustRegistry(registry, "pos")
+	service.RegisterFunctions(reg, m.svc, m.deps)
+	service.RegisterPosFeatureSwitchFunctions(reg, features.NewService(repository.NewPostgresEntityRepository(m.deps.DB)))
+}
+
+func (m *POSModule) RegisterRoutes(any) {}
+
+func (m *POSModule) RegisterCapabilities(registry pluginkit.ServiceRegistry, extensions pluginkit.ModuleServices) {
+	sessionOps := NewSessionOpsPort(m.svc)
+	lookupPort := NewPOSLookupPort(m.svc)
+	pluginkit.RegisterCapabilityBindings(registry,
+		pluginkit.BindCapability(plugincaps.CapPOSSessionOps, sessionOps),
+		pluginkit.BindCapability(plugincaps.CapPOSLookup, lookupPort),
+		pluginkit.BindCapability(plugincaps.CapPOSRegisters, NewRegistersPort(m.deps.DB)),
+		pluginkit.BindCapability(plugincaps.CapPOSProvisioning, registerprov.New(m.deps.DB)),
+	)
+}
+
+// newPOSRepository is the POS repository reading the sale payments finance
+// recorded (finance.documents) for the drawer and tender totals.
+func newPOSRepository(pool db.Pool, registry pluginkit.ServiceRegistry) *posrepo.PostgresRepository {
+	repo := posrepo.NewRepository(pool)
+	if registry == nil {
+		return repo
+	}
+	return repo.WithSalePayments(pluginkit.NewPort(registry, pluginkit.FinanceDocumentsCapability).Resolve)
+}

@@ -1,0 +1,1253 @@
+[
+ {
+  "id": "2e214348-a9c8-5355-b412-a2005aa6685f",
+  "code": "core_dashboard",
+  "name": "Dashboard",
+  "raw_payload": {},
+  "created_at": "2025-11-09T06:12:19.038-06:00",
+  "updated_at": "2026-01-24T01:51:04.035-06:00",
+  "deleted_at": null,
+  "created_by_id": "971bbbde-ee6a-5918-8b41-1f93ee54fcc5",
+  "created_by": null,
+  "description": "Overview and analytics dashboard",
+  "icon": "LayoutDashboard",
+  "category": "core",
+  "version": "1.0.0",
+  "pages": [
+   {
+    "icon": "LayoutDashboard",
+    "name": "Dashboard",
+    "path": "Dashboard",
+    "category": null,
+    "required_permission": "dashboard"
+   }
+  ],
+  "is_active": true,
+  "is_core": true,
+  "display_order": 1
+ },
+ {
+  "id": "25b7b51a-cf7e-54b9-a393-61088bcb9977",
+  "code": "knowledge_management",
+  "name": "Knowledge Management",
+  "raw_payload": {},
+  "created_at": "2025-11-09T06:16:15.951-06:00",
+  "updated_at": "2026-01-24T01:51:04.035-06:00",
+  "deleted_at": null,
+  "created_by_id": "971bbbde-ee6a-5918-8b41-1f93ee54fcc5",
+  "created_by": null,
+  "description": "Document management and knowledge base",
+  "icon": "BookOpen",
+  "category": "core",
+  "version": "1.0.0",
+  "pages": [
+   {
+    "icon": "FileText",
+    "name": "Documents",
+    "path": "Documents",
+    "required_permission": "documents:view"
+   },
+   {
+    "icon": "BookOpen",
+    "name": "Knowledge Base",
+    "path": "KnowledgeBase",
+    "required_permission": "documents:view"
+   }
+  ],
+  "is_active": true,
+  "is_core": true,
+  "display_order": 14
+ },
+ {
+  "id": "b0a2a260-d785-570b-97b3-182b7ba3af2f",
+  "code": "platform_admin",
+  "name": "Platform Admin",
+  "raw_payload": {},
+  "created_at": "2025-11-11T02:19:07.603-06:00",
+  "updated_at": "2026-01-24T01:51:04.035-06:00",
+  "deleted_at": null,
+  "created_by_id": "971bbbde-ee6a-5918-8b41-1f93ee54fcc5",
+  "created_by": null,
+  "description": "Multi-tenant platform administration",
+  "icon": "Crown",
+  "category": "core",
+  "version": "1.0.0",
+  "pages": [
+   {
+    "icon": "Users",
+    "name": "Users",
+    "path": "PlatformUsersPage",
+    "category": null,
+    "required_permission": "users:manage"
+   },
+   {
+    "icon": "Building2",
+    "name": "Tenants",
+    "path": "PlatformTenantsPage",
+    "category": null,
+    "required_permission": "tenants:manage"
+   },
+   {
+    "icon": "FileText",
+    "name": "Audit Logs",
+    "path": "PlatformAuditLogsPage",
+    "category": null,
+    "required_permission": "audit_logs:view"
+   }
+  ],
+  "is_active": true,
+  "is_core": false,
+  "display_order": 999
+ },
+ {
+  "id": "0b1e8d9a-ae0e-5ad9-ad36-f0a938803ff4",
+  "code": "core",
+  "name": "Core",
+  "raw_payload": {},
+  "created_at": "2025-11-13T04:29:59.699-06:00",
+  "updated_at": "2026-01-24T01:51:04.035-06:00",
+  "deleted_at": null,
+  "created_by_id": "971bbbde-ee6a-5918-8b41-1f93ee54fcc5",
+  "created_by": null,
+  "description": "Essential system features and user management",
+  "icon": "LayoutDashboard",
+  "category": "core",
+  "version": "1.0.0",
+  "pages": [
+   {
+    "icon": "Shield",
+    "name": "Roles",
+    "path": "Roles",
+    "category": null,
+    "required_permission": "roles"
+   }
+  ],
+  "is_active": true,
+  "is_core": true,
+  "display_order": 1
+ },
+ {
+  "id": "5b11b03a-1474-5b90-ba05-f1e926593ff4",
+  "code": "hr",
+  "name": "HR",
+  "raw_payload": {},
+  "created_at": "2025-11-13T04:44:10.199-06:00",
+  "updated_at": "2026-01-24T01:51:04.035-06:00",
+  "deleted_at": null,
+  "created_by_id": "971bbbde-ee6a-5918-8b41-1f93ee54fcc5",
+  "created_by": null,
+  "description": "Employees, departments, attendance, leave and payroll",
+  "icon": "IdCard",
+  "category": "HR",
+  "version": "1.0.0",
+  "pages": [
+   {
+    "icon": "LayoutDashboard",
+    "name": "Overview",
+    "path": "CompanyHub",
+    "category": "Workspace",
+    "required_permission": "companies:view"
+   },
+   {
+    "icon": "Users",
+    "name": "Team",
+    "path": "CompanyHubTeam",
+    "category": "Workspace",
+    "required_permission": "users:view"
+   },
+   {
+    "icon": "ChartArea",
+    "name": "Usage",
+    "path": "CompanyHubUsage",
+    "category": "Workspace",
+    "required_permission": "settings:view"
+   },
+   {
+    "icon": "Receipt",
+    "name": "Billing",
+    "path": "CompanyHubBilling",
+    "category": "Workspace",
+    "required_permission": "settings:view"
+   },
+   {
+    "icon": "Settings",
+    "name": "Workspace Settings",
+    "path": "CompanyHubSettings",
+    "category": "Workspace",
+    "required_permission": "settings:configure"
+   },
+   {
+    "icon": "Users",
+    "name": "Employees",
+    "path": "Employees",
+    "category": "People",
+    "required_permission": "employees:view"
+   },
+   {
+    "icon": "UserCircle",
+    "name": "Users",
+    "path": "Users",
+    "category": "People",
+    "required_permission": "users:view"
+   },
+   {
+    "icon": "Network",
+    "name": "User Hierarchy",
+    "path": "UserHierarchy",
+    "category": "People",
+    "required_permission": "users:view"
+   },
+   {
+    "icon": "Boxes",
+    "name": "Departments",
+    "path": "Departments",
+    "category": "Organization",
+    "required_permission": "departments:view"
+   },
+   {
+    "icon": "ShieldCheck",
+    "name": "Access Control",
+    "path": "AccessControl",
+    "category": "Access Control",
+    "required_permission": "access_control:view"
+   },
+   {
+    "icon": "Shield",
+    "name": "Roles",
+    "path": "Roles",
+    "category": "Access Control",
+    "required_permission": "access_control:view"
+   },
+   {
+    "icon": "KeyRound",
+    "name": "Role Permissions",
+    "path": "RolePermissions",
+    "category": "Access Control",
+    "required_permission": "access_control:view"
+   },
+   {
+    "icon": "FileText",
+    "name": "Role Templates",
+    "path": "RoleTemplates",
+    "category": "Access Control",
+    "required_permission": "access_control:view"
+   },
+   {
+    "icon": "UserCog",
+    "name": "User Role Assignment",
+    "path": "UserRoleAssignment",
+    "category": "Access Control",
+    "required_permission": "access_control:manage"
+   },
+   {
+    "icon": "Clock",
+    "name": "User Sessions",
+    "path": "UserSessions",
+    "category": "Access Control",
+    "required_permission": "user_sessions:view"
+   },
+   {
+    "icon": "Clock",
+    "name": "Attendance",
+    "path": "Attendance",
+    "category": "Time & Attendance",
+    "required_permission": "employees:view"
+   },
+   {
+    "icon": "Calendar",
+    "name": "Leave Types",
+    "path": "LeaveTypes",
+    "category": "Time & Attendance",
+    "required_permission": "employees:view"
+   },
+   {
+    "icon": "CalendarCheck",
+    "name": "Leave Requests",
+    "path": "LeaveRequests",
+    "category": "Time & Attendance",
+    "required_permission": "employees:view"
+   },
+   {
+    "icon": "CalendarDays",
+    "name": "Leave Balances",
+    "path": "LeaveBalances",
+    "category": "Time & Attendance",
+    "required_permission": "employees:view"
+   },
+   {
+    "icon": "Banknote",
+    "name": "Payroll Runs",
+    "path": "PayrollRuns",
+    "category": "Payroll",
+    "required_permission": "payroll_runs:view"
+   },
+   {
+    "icon": "FileText",
+    "name": "Payslips",
+    "path": "Payslips",
+    "category": "Payroll",
+    "required_permission": "employees:view"
+   },
+   {
+    "icon": "Coins",
+    "name": "Salary Components",
+    "path": "SalaryComponents",
+    "category": "Payroll",
+    "required_permission": "employees:view"
+   },
+   {
+    "icon": "Rocket",
+    "name": "Onboarding Hub",
+    "path": "OnboardingHub",
+    "category": "Onboarding",
+    "required_permission": "hr:view"
+   }
+  ],
+  "is_active": true,
+  "is_core": true,
+  "display_order": 10
+ },
+ {
+  "id": "1c3fbfc3-0939-5909-bea5-52963c3657b6",
+  "code": "collaboration",
+  "name": "Collaboration",
+  "raw_payload": {},
+  "created_at": "2025-11-13T06:19:15.524-06:00",
+  "updated_at": "2026-01-24T01:51:04.035-06:00",
+  "deleted_at": null,
+  "created_by_id": "971bbbde-ee6a-5918-8b41-1f93ee54fcc5",
+  "created_by": null,
+  "description": "Team collaboration, tasks, and project management",
+  "icon": "MessageSquare",
+  "category": "Operations",
+  "version": "1.0.0",
+  "pages": [
+   {
+    "icon": "LayoutDashboard",
+    "name": "Collaboration Hub",
+    "path": "CollaborationHub",
+    "category": "Dashboard",
+    "required_permission": "tasks:view"
+   },
+   {
+    "icon": "CheckSquare",
+    "name": "Tasks",
+    "path": "Tasks",
+    "category": "General",
+    "required_permission": "tasks:view"
+   },
+   {
+    "icon": "FileText",
+    "name": "Documents",
+    "path": "Documents",
+    "category": "General",
+    "required_permission": "documents:view"
+   }
+  ],
+  "is_active": true,
+  "is_core": true,
+  "display_order": 50
+ },
+ {
+  "id": "fbd45ac2-19a9-543f-9f3a-868a91b9d764",
+  "code": "workflow",
+  "name": "Workflow",
+  "raw_payload": {},
+  "created_at": "2025-11-16T03:09:01.953-06:00",
+  "updated_at": "2026-06-12T00:00:00.000-06:00",
+  "deleted_at": null,
+  "created_by_id": "971bbbde-ee6a-5918-8b41-1f93ee54fcc5",
+  "created_by": null,
+  "description": "Business workflow automation and visual designer",
+  "icon": "GitBranch",
+  "category": "Intelligence",
+  "version": "1.0.0",
+  "pages": [
+   {
+    "icon": "GitBranch",
+    "name": "Workflow",
+    "path": "Workflow",
+    "category": "Dashboard",
+    "required_permission": "workflows:view"
+   },
+   {
+    "icon": "Activity",
+    "name": "Runs",
+    "path": "WorkflowExecutions",
+    "category": "Operations",
+    "required_permission": "workflows:view"
+   },
+   {
+    "icon": "GitMerge",
+    "name": "Approval chains",
+    "path": "WorkflowApprovalChains",
+    "category": "Configuration",
+    "required_permission": "workflows:view"
+   },
+   {
+    "icon": "LayoutTemplate",
+    "name": "Templates",
+    "path": "WorkflowTemplateMarketplace",
+    "category": "Templates",
+    "required_permission": "workflows:view"
+   },
+   {
+    "icon": "Layers",
+    "name": "Logic",
+    "path": "TenantLogicTemplates",
+    "category": "Templates",
+    "required_permission": "workflows:view"
+   },
+   {
+    "icon": "Workflow",
+    "name": "Designer",
+    "path": "WorkflowCanvas",
+    "category": "Designer",
+    "required_permission": "workflows:view"
+   },
+   {
+    "icon": "Table",
+    "name": "Logic Editor",
+    "path": "WorkflowLogicEditor",
+    "category": "Logic",
+    "required_permission": "workflows:view"
+   }
+  ],
+  "is_active": true,
+  "is_core": false,
+  "display_order": 51
+ },
+ {
+  "id": "7e6aa177-e6c6-5d1b-b3cf-db24cf2a97fe",
+  "code": "operations",
+  "name": "Operations",
+  "raw_payload": {},
+  "created_at": "2026-06-17T00:00:00.000-06:00",
+  "updated_at": "2026-06-17T00:00:00.000-06:00",
+  "deleted_at": null,
+  "created_by_id": "971bbbde-ee6a-5918-8b41-1f93ee54fcc5",
+  "created_by": null,
+  "description": "Data import pipeline, approvals queue, and operations hub",
+  "icon": "Activity",
+  "category": "Operations",
+  "version": "1.0.0",
+  "pages": [
+   {
+    "icon": "Activity",
+    "name": "Operations Hub",
+    "path": "OperationsHub",
+    "category": "Dashboard",
+    "required_permission": "operations:view"
+   },
+   {
+    "icon": "Upload",
+    "name": "Import Hub",
+    "path": "ImportHub",
+    "category": "Imports",
+    "required_permission": "import_history:view"
+   },
+   {
+    "icon": "Activity",
+    "name": "Import Monitor",
+    "path": "ImportMonitor",
+    "category": "Imports",
+    "required_permission": "import_history:view"
+   },
+   {
+    "icon": "History",
+    "name": "Import History",
+    "path": "ImportHistory",
+    "category": "Imports",
+    "required_permission": "import_history:view"
+   },
+   {
+    "icon": "CheckCircle",
+    "name": "Approvals",
+    "path": "Approvals",
+    "category": "Approvals",
+    "required_permission": "approvals:view"
+   }
+  ],
+  "is_active": true,
+  "is_core": false,
+  "display_order": 52
+ },
+ {
+  "id": "ba595815-552c-53be-9509-3c388f003489",
+  "code": "pos",
+  "name": "Point of Sale",
+  "raw_payload": {},
+  "created_at": "2025-11-17T16:43:19.725-06:00",
+  "updated_at": "2026-01-24T01:51:04.035-06:00",
+  "deleted_at": null,
+  "created_by_id": "971bbbde-ee6a-5918-8b41-1f93ee54fcc5",
+  "created_by": null,
+  "description": "Complete POS system with terminal, registers, and session management",
+  "icon": "Receipt",
+  "category": "Sales",
+  "version": "1.0.0",
+  "pages": [
+   {
+    "icon": "Store",
+    "name": "POS Terminal",
+    "path": "PosTerminal",
+    "category": "Operations",
+    "required_permission": "pos:access"
+   },
+   {
+    "icon": "Monitor",
+    "name": "Customer Display",
+    "path": "CustomerDisplay",
+    "category": "Operations",
+    "required_permission": "pos:access"
+   },
+   {
+    "icon": "Receipt",
+    "name": "Sales History",
+    "path": "POSSales",
+    "category": "Sales",
+    "required_permission": "sales:view"
+   },
+   {
+    "icon": "Users",
+    "name": "Cashier Sessions",
+    "path": "CashierSessions",
+    "category": "Sessions",
+    "required_permission": "cashier_sessions:view"
+   },
+   {
+    "icon": "FileText",
+    "name": "End of Day",
+    "path": "EndOfDayReport",
+    "category": "Sessions",
+    "required_permission": "reports:view"
+   },
+   {
+    "icon": "Settings",
+    "name": "Registers",
+    "path": "Registers",
+    "category": "Configuration",
+    "required_permission": "settings:edit"
+   },
+   {
+    "icon": "Settings",
+    "name": "Settings",
+    "path": "SettingsPOS",
+    "category": "Configuration",
+    "required_permission": "settings:view"
+   },
+   {
+    "icon": "FileText",
+    "name": "Receipt Templates",
+    "path": "ReceiptTemplates",
+    "category": "Configuration",
+    "required_permission": "settings:edit"
+   }
+  ],
+  "is_active": true,
+  "is_core": true,
+  "display_order": 3
+ },
+ {
+  "id": "043a00c6-1f0d-5b47-8484-b00de768ce3d",
+  "code": "sales",
+  "name": "Sales & CRM",
+  "raw_payload": {},
+  "created_at": "2025-11-19T07:14:03.702-06:00",
+  "updated_at": "2026-01-24T01:51:04.035-06:00",
+  "deleted_at": null,
+  "created_by_id": "971bbbde-ee6a-5918-8b41-1f93ee54fcc5",
+  "created_by": null,
+  "description": "Complete sales management with orders, invoices, returns, and customer relationships",
+  "icon": "ShoppingCart",
+  "category": "Sales",
+  "version": "1.0.0",
+  "pages": [
+   {
+    "icon": "FileText",
+    "name": "Sales Orders",
+    "path": "SalesOrders",
+    "category": "Sales",
+    "required_permission": "sales_orders:view"
+   },
+   {
+    "icon": "Receipt",
+    "name": "Invoices",
+    "path": "Invoices",
+    "category": "Sales",
+    "required_permission": "invoices:view"
+   },
+   {
+    "icon": "RotateCcw",
+    "name": "Returns",
+    "path": "ReturnOrders",
+    "category": "Sales",
+    "required_permission": "returns:view"
+   },
+   {
+    "icon": "FileEdit",
+    "name": "Quotations",
+    "path": "Quotations",
+    "category": "Sales",
+    "required_permission": "quotations:view"
+   },
+   {
+    "icon": "Users",
+    "name": "Customers",
+    "path": "Customers",
+    "category": "CRM",
+    "required_permission": "customers:view"
+   },
+   {
+    "icon": "Truck",
+    "name": "Suppliers",
+    "path": "Suppliers",
+    "category": "Purchasing",
+    "required_permission": "suppliers"
+   },
+   {
+    "icon": "UsersRound",
+    "name": "Customer Groups",
+    "path": "CustomerGroups",
+    "category": "CRM",
+    "required_permission": "customer_groups:view"
+   },
+   {
+    "icon": "Gift",
+    "name": "Loyalty Programs",
+    "path": "LoyaltyPrograms",
+    "category": "CRM",
+    "required_permission": "loyalty_programs:view"
+   },
+   {
+    "icon": "CreditCard",
+    "name": "Gift Cards",
+    "path": "GiftCards",
+    "category": "CRM",
+    "required_permission": "gift_cards:view"
+   },
+   {
+    "icon": "Ticket",
+    "name": "Coupons",
+    "path": "Coupons",
+    "category": "Pricing",
+    "required_permission": "coupons:view"
+   },
+   {
+    "icon": "Tag",
+    "name": "Promotions",
+    "path": "SalesPromotionsHub",
+    "category": "Pricing",
+    "required_permission": "promotions:view"
+   },
+   {
+    "icon": "DollarSign",
+    "name": "Price Lists",
+    "path": "PriceLists",
+    "category": "Pricing",
+    "required_permission": "price_lists:view"
+   }
+  ],
+  "is_active": true,
+  "is_core": true,
+  "display_order": 0
+ },
+ {
+  "id": "70963840-97b2-518f-a818-902eafff120f",
+  "code": "reports",
+  "name": "Reports",
+  "raw_payload": {},
+  "created_at": "2025-11-19T07:14:03.702-06:00",
+  "updated_at": "2026-01-24T01:51:04.035-06:00",
+  "deleted_at": null,
+  "created_by_id": "971bbbde-ee6a-5918-8b41-1f93ee54fcc5",
+  "created_by": null,
+  "description": "Business intelligence and analytics",
+  "icon": "BarChart3",
+  "category": "Intelligence",
+  "version": "1.0.0",
+  "pages": [
+   {
+    "icon": "LayoutDashboard",
+    "name": "Reports Hub",
+    "path": "ReportsDashboard",
+    "category": "Dashboard",
+    "required_permission": "reports:view"
+   },
+   {
+    "icon": "Package",
+    "name": "Inventory Analytics",
+    "path": "Inventory",
+    "category": "Analytics",
+    "required_permission": "reports:view"
+   },
+   {
+    "icon": "BarChart3",
+    "name": "Reports",
+    "path": "Reports",
+    "category": "Reports",
+    "required_permission": "reports:view"
+   },
+   {
+    "icon": "Table",
+    "name": "Pivot Reports",
+    "path": "PivotReports",
+    "category": "Reports",
+    "required_permission": "reports:view"
+   }
+  ],
+  "is_active": true,
+  "is_core": true,
+  "display_order": 5
+ },
+ {
+  "id": "fb81ead4-2e14-5687-83dd-fe9b369ecfb6",
+  "code": "accounting",
+  "name": "Finance & Accounting",
+  "raw_payload": {},
+  "created_at": "2025-11-19T07:14:03.702-06:00",
+  "updated_at": "2026-01-24T01:51:04.035-06:00",
+  "deleted_at": null,
+  "created_by_id": "971bbbde-ee6a-5918-8b41-1f93ee54fcc5",
+  "created_by": null,
+  "description": "Complete financial management with accounts, journals, and reporting",
+  "icon": "DollarSign",
+  "category": "Finance",
+  "version": "1.0.0",
+  "pages": [
+   {
+    "icon": "LayoutDashboard",
+    "name": "Finance Dashboard",
+    "path": "FinanceDashboard",
+    "category": "Dashboard",
+    "required_permission": "accounting:view"
+   },
+   {
+    "icon": "Book",
+    "name": "Chart of Accounts",
+    "path": "ChartOfAccounts",
+    "category": "Ledger",
+    "required_permission": "accounting:view"
+   },
+   {
+    "icon": "BookOpen",
+    "name": "Journals",
+    "path": "Journals",
+    "category": "Ledger",
+    "required_permission": "journals:view"
+   },
+   {
+    "icon": "FileText",
+    "name": "General Ledger",
+    "path": "GeneralLedger",
+    "category": "Ledger",
+    "required_permission": "general_ledger:view"
+   },
+   {
+    "icon": "Scale",
+    "name": "Trial Balance",
+    "path": "TrialBalance",
+    "category": "Reports",
+    "required_permission": "reports:view"
+   },
+   {
+    "icon": "Receipt",
+    "name": "Invoices",
+    "path": "Invoices",
+    "category": "Transactions",
+    "required_permission": "invoices:view"
+   },
+   {
+    "icon": "DollarSign",
+    "name": "Payments",
+    "path": "Payments",
+    "category": "Transactions",
+    "required_permission": "payments:view"
+   },
+   {
+    "icon": "ArrowDownToLine",
+    "name": "Accounts Receivable",
+    "path": "AccountsReceivable",
+    "category": "Transactions",
+    "required_permission": "accounts_receivable:view"
+   }
+  ],
+  "is_active": true,
+  "is_core": true,
+  "display_order": 6
+ },
+ {
+  "id": "b292060c-1cab-576d-bb10-f98f0ef0a9af",
+  "code": "settings",
+  "name": "Settings",
+  "raw_payload": {},
+  "created_at": "2025-11-19T07:14:03.702-06:00",
+  "updated_at": "2026-02-03T16:55:19.02-06:00",
+  "deleted_at": null,
+  "created_by_id": "971bbbde-ee6a-5918-8b41-1f93ee54fcc5",
+  "created_by": null,
+  "description": "System configuration and preferences",
+  "icon": "Settings",
+  "category": "core",
+  "version": "1.0.0",
+  "pages": [
+   {
+    "icon": "User",
+    "name": "User Settings",
+    "path": "Settings",
+    "category": "General",
+    "required_permission": "settings:view"
+   },
+   {
+    "icon": "Sliders",
+    "name": "System Settings",
+    "path": "SettingsSystem",
+    "category": "System",
+    "required_permission": "system_settings:manage"
+   },
+   {
+    "icon": "Shield",
+    "name": "Security Settings",
+    "path": "SettingsSecurity",
+    "category": "Security",
+    "required_permission": "security_settings:manage"
+   },
+   {
+    "icon": "Shield",
+    "name": "Permissions Control",
+    "path": "Roles",
+    "category": "Security",
+    "required_permission": "roles:manage"
+   }
+  ],
+  "is_active": true,
+  "is_core": true,
+  "display_order": 7
+ },
+ {
+  "id": "557e36e6-6ffb-53bb-9252-85d999cfb4de",
+  "code": "settings_admin",
+  "name": "⚙️ Settings",
+  "raw_payload": {},
+  "created_at": "2025-11-19T15:21:00.746-06:00",
+  "updated_at": "2026-01-24T01:51:04.035-06:00",
+  "deleted_at": null,
+  "created_by_id": "971bbbde-ee6a-5918-8b41-1f93ee54fcc5",
+  "created_by": null,
+  "description": "Complete system configuration, administration, and platform management hub",
+  "icon": "Settings",
+  "category": "System",
+  "version": "2.0.0",
+  "pages": [
+   {
+    "icon": "Settings",
+    "name": "General Settings",
+    "path": "Settings",
+    "category": "General"
+   },
+   {
+    "icon": "UserCircle",
+    "name": "My Profile",
+    "path": "MyProfile",
+    "category": "General"
+   },
+   {
+    "icon": "Building",
+    "name": "Company Profile",
+    "path": "CompanyHubSettings",
+    "category": "Organization",
+    "required_permission": "settings.company"
+   },
+   {
+    "icon": "Network",
+    "name": "Departments",
+    "path": "Departments",
+    "category": "Organization",
+    "required_permission": "settings.company"
+   },
+   {
+    "icon": "Briefcase",
+    "name": "Projects",
+    "path": "Projects",
+    "category": "Organization",
+    "required_permission": "settings.company"
+   },
+   {
+    "icon": "DollarSign",
+    "name": "Financial Settings",
+    "path": "SettingsFinance",
+    "category": "Finance",
+    "required_permission": "settings.financial"
+   },
+   {
+    "icon": "BookOpen",
+    "name": "Chart of Accounts",
+    "path": "ChartOfAccounts",
+    "category": "Finance",
+    "required_permission": "accounting.view"
+   },
+   {
+    "icon": "Store",
+    "name": "POS Settings",
+    "path": "SettingsPOS",
+    "category": "Sales & Operations",
+    "required_permission": "settings:view"
+   },
+   {
+    "icon": "Monitor",
+    "name": "Registers",
+    "path": "Registers",
+    "category": "Sales & Operations",
+    "required_permission": "settings.pos"
+   },
+   {
+    "icon": "FileText",
+    "name": "Receipt Templates",
+    "path": "ReceiptTemplates",
+    "category": "Sales & Operations",
+    "required_permission": "settings.pos"
+   },
+   {
+    "icon": "Package",
+    "name": "Inventory Config",
+    "path": "SettingsInventory",
+    "category": "Sales & Operations",
+    "required_permission": "settings.inventory"
+   },
+   {
+    "icon": "Database",
+    "name": "System Settings",
+    "path": "SettingsSystem",
+    "category": "System",
+    "required_permission": "settings.system"
+   },
+   {
+    "icon": "Boxes",
+    "name": "App Store",
+    "path": "ModuleSettings",
+    "category": "System",
+    "required_permission": "settings.modules"
+   },
+   {
+    "icon": "Shield",
+    "name": "Security Settings",
+    "path": "SettingsSecurity",
+    "category": "Security",
+    "required_permission": "settings.security"
+   },
+   {
+    "icon": "Users",
+    "name": "Users & Roles",
+    "path": "Users",
+    "category": "Security",
+    "required_permission": "users.view"
+   },
+   {
+    "icon": "Clock",
+    "name": "User Sessions",
+    "path": "UserSessions",
+    "category": "Security",
+    "required_permission": "settings.security"
+   },
+   {
+    "icon": "ShieldAlert",
+    "name": "Audit Logs",
+    "path": "WorkspaceSettingsAuditLogs",
+    "category": "Security",
+    "required_permission": "audit.view"
+   }
+  ],
+  "is_active": true,
+  "is_core": true,
+  "display_order": 100
+ },
+ {
+  "id": "4f093e8d-2534-526f-8725-b0ea187c68df",
+  "code": "inventory",
+  "name": "Inventory",
+  "raw_payload": {},
+  "created_at": "2025-11-21T11:09:51.856-06:00",
+  "updated_at": "2026-01-24T01:51:04.035-06:00",
+  "deleted_at": null,
+  "created_by_id": "971bbbde-ee6a-5918-8b41-1f93ee54fcc5",
+  "created_by": null,
+  "description": "Complete inventory management with stock operations and multi-location tracking",
+  "icon": "Package",
+  "category": "Inventory",
+  "version": "1.0.0",
+  "pages": [
+   {
+    "icon": "LayoutDashboard",
+    "name": "Dashboard",
+    "path": "Inventory",
+    "category": "Dashboard",
+    "required_permission": "inventory:view"
+   },
+   {
+    "icon": "Package",
+    "name": "Products",
+    "path": "Products",
+    "category": "Master Data",
+    "required_permission": "products:view"
+   },
+   {
+    "icon": "Package",
+    "name": "Packages",
+    "path": "Packages",
+    "category": "Master Data",
+    "required_permission": "products:view"
+   },
+   {
+    "icon": "Layers",
+    "name": "Product Variants",
+    "path": "ProductVariants",
+    "category": "Master Data",
+    "required_permission": "products:view"
+   },
+   {
+    "icon": "FolderTree",
+    "name": "Categories",
+    "path": "Categories",
+    "category": "Master Data",
+    "required_permission": "categories:view"
+   },
+   {
+    "icon": "Tag",
+    "name": "Brands",
+    "path": "Brands",
+    "category": "Master Data",
+    "required_permission": "brands:view"
+   },
+   {
+    "icon": "Warehouse",
+    "name": "Warehouses",
+    "path": "Warehouses",
+    "category": "Master Data",
+    "required_permission": "warehouse:view"
+   },
+   {
+    "icon": "TrendingUp",
+    "name": "Stock Movements",
+    "path": "StockMovements",
+    "category": "Operations",
+    "required_permission": "stock_movements:view"
+   },
+   {
+    "icon": "ArrowRightLeft",
+    "name": "Stock Transfers",
+    "path": "StockTransfers",
+    "category": "Operations",
+    "required_permission": "stock_transfers:view"
+   },
+   {
+    "icon": "ClipboardCheck",
+    "name": "Stock Counts",
+    "path": "StockCounts",
+    "category": "Operations",
+    "required_permission": "stock_counts:view"
+   },
+   {
+    "icon": "Edit3",
+    "name": "Inventory Adjustments",
+    "path": "InventoryAdjustment",
+    "category": "Operations",
+    "required_permission": "inventory:edit"
+   },
+   {
+    "icon": "PackageCheck",
+    "name": "Goods Receipts",
+    "path": "GoodsReceipts",
+    "category": "Operations",
+    "required_permission": "goods_receipts:view"
+   },
+   {
+    "icon": "Boxes",
+    "name": "Batch Tracking",
+    "path": "BatchTracking",
+    "category": "Tracking",
+    "required_permission": "batch_tracking:view"
+   },
+   {
+    "icon": "Barcode",
+    "name": "Serial Numbers",
+    "path": "SerialNumbers",
+    "category": "Tracking",
+    "required_permission": "serial_numbers:view"
+   },
+   {
+    "icon": "AlertTriangle",
+    "name": "Low Stock Alerts",
+    "path": "LowStockAlertManager",
+    "category": "Intelligence",
+    "required_permission": "inventory:view"
+   },
+   {
+    "icon": "Scale",
+    "name": "Units of Measure",
+    "path": "UnitOfMeasure",
+    "category": "Configuration",
+    "required_permission": "inventory:view"
+   },
+   {
+    "icon": "Settings",
+    "name": "Product Attributes",
+    "path": "ProductAttributes",
+    "category": "Configuration",
+    "required_permission": "products:view"
+   },
+   {
+    "icon": "DollarSign",
+    "name": "Landed Cost",
+    "path": "LandedCost",
+    "category": "Configuration",
+    "required_permission": "inventory:view"
+   }
+  ],
+  "is_active": true,
+  "is_core": true,
+  "display_order": 2
+ },
+ {
+  "id": "ed1c4389-070c-52e8-9f0b-5f4653321b29",
+  "code": "onboarding",
+  "name": "🚀 Onboarding",
+  "raw_payload": {},
+  "created_at": "2025-12-19T11:48:10.246-06:00",
+  "updated_at": "2026-01-24T01:51:04.035-06:00",
+  "deleted_at": null,
+  "created_by_id": "971bbbde-ee6a-5918-8b41-1f93ee54fcc5",
+  "created_by": null,
+  "description": "World-class onboarding experience with interactive tutorials, checklists, progress tracking, and training management",
+  "icon": "Rocket",
+  "category": "System",
+  "version": "1.0.0",
+  "pages": [
+   {
+    "icon": "Rocket",
+    "name": "Onboarding Hub",
+    "path": "OnboardingHub",
+    "category": "General",
+    "required_permission": "onboarding:view"
+   },
+   {
+    "icon": "Building",
+    "name": "Tenant Setup",
+    "path": "TenantOnboarding",
+    "category": "Setup",
+    "required_permission": "onboarding:manage"
+   }
+  ],
+  "is_active": true,
+  "is_core": true,
+  "display_order": 95
+ },
+ {
+  "id": "e52f0754-d1e9-4436-ab3d-73dd8c1e717b",
+  "code": "purchasing",
+  "name": "Purchasing",
+  "raw_payload": {},
+  "created_at": "2026-06-26T00:00:00.000-06:00",
+  "updated_at": "2026-06-26T00:00:00.000-06:00",
+  "deleted_at": null,
+  "created_by_id": "971bbbde-ee6a-5918-8b41-1f93ee54fcc5",
+  "created_by": null,
+  "description": "Purchase orders, vendor quotations, and procurement",
+  "icon": "ShoppingBag",
+  "category": "Inventory",
+  "version": "1.0.0",
+  "pages": [
+   {
+    "icon": "ShoppingCart",
+    "name": "Purchase Orders",
+    "path": "PurchaseOrders",
+    "category": "Purchasing",
+    "required_permission": "purchase_orders:view"
+   },
+   {
+    "icon": "Users",
+    "name": "Suppliers",
+    "path": "Suppliers",
+    "category": "Purchasing",
+    "required_permission": "suppliers:view"
+   },
+   {
+    "icon": "ClipboardList",
+    "name": "Sourcing",
+    "path": "ProcurementSourcingHub",
+    "category": "Purchasing",
+    "required_permission": "purchase_orders:view"
+   }
+  ],
+  "is_active": true,
+  "is_core": true,
+  "display_order": 2
+ },
+ {
+  "id": "0b217bbf-fcb7-4523-8dfe-80121883b7b3",
+  "code": "pos_session",
+  "name": "POS Device & Cashier Sessions",
+  "raw_payload": {},
+  "created_at": "2026-06-26T00:00:00.000-06:00",
+  "updated_at": "2026-06-26T00:00:00.000-06:00",
+  "deleted_at": null,
+  "created_by_id": "971bbbde-ee6a-5918-8b41-1f93ee54fcc5",
+  "created_by": null,
+  "description": "Device pairing, cashier sessions, and POS terminal security",
+  "icon": "Monitor",
+  "category": "Sales",
+  "version": "1.0.0",
+  "pages": [
+   {
+    "icon": "Users",
+    "name": "Cashier Sessions",
+    "path": "CashierSessions",
+    "category": "Sessions",
+    "required_permission": "cashier_sessions:view"
+   },
+   {
+    "icon": "Smartphone",
+    "name": "Device Pairing",
+    "path": "PosDevicePairing",
+    "category": "Devices",
+    "required_permission": "pos:access"
+   }
+  ],
+  "is_active": true,
+  "is_core": true,
+  "display_order": 3
+ },
+ {
+  "id": "b2d4684e-f141-4eb2-8dfd-b47839de86ea",
+  "code": "payroll",
+  "name": "Payroll",
+  "raw_payload": {},
+  "created_at": "2026-06-26T00:00:00.000-06:00",
+  "updated_at": "2026-06-26T00:00:00.000-06:00",
+  "deleted_at": null,
+  "created_by_id": "971bbbde-ee6a-5918-8b41-1f93ee54fcc5",
+  "created_by": null,
+  "description": "Payroll runs, payslips, and salary components",
+  "icon": "Wallet",
+  "category": "HR",
+  "version": "1.0.0",
+  "pages": [
+   {
+    "icon": "Banknote",
+    "name": "Payroll Runs",
+    "path": "PayrollRuns",
+    "category": "Dashboard",
+    "required_permission": "payroll_runs:view"
+   },
+   {
+    "icon": "FileText",
+    "name": "Payslips",
+    "path": "Payslips",
+    "category": "Payroll",
+    "required_permission": "employees:view"
+   }
+  ],
+  "is_active": true,
+  "is_core": false,
+  "display_order": 11
+ }
+]

@@ -1,0 +1,227 @@
+// @vitest-environment happy-dom
+import { describe, expect, it, vi } from 'vitest';
+import { connectErpWorkspace, resetErpSessionForTests } from '@erp-platform/api/session';
+
+const erp = vi.hoisted(() => ({ callErpFunction: vi.fn(), erpRequest: vi.fn() }));
+vi.mock('@erp-platform/api/client', () => erp);
+
+import {
+  fetchWorkflowSettingsInfo,
+  hasRuleSwitch,
+  parseDecisionTables,
+  parseLogicRevisions,
+  publishRule,
+  ruleSwitchesFrom,
+  saveDecisionTable,
+  setRuleSwitch,
+} from './logicStudio';
+
+describe('parseDecisionTables', () => {
+  it('reads rows, each with where its draft stands against the published copy', () => {
+    const content = { inputs: ['amount'] };
+    expect(
+      parseDecisionTables([
+        {
+          id: 't1',
+          name: 'Tiers',
+          content,
+          draftStatus: 'published',
+          publishedRevisionId: 'r1',
+          version: 7,
+        },
+        { id: 't2', name: 'Bands', draftStatus: 'draft', publishedRevisionId: 'r1' },
+        { id: 't3', draftStatus: 'draft' },
+        // A copy that says published with no revision behind it is not live.
+        { id: 't4', draftStatus: 'published', is_active: true },
+        'junk',
+      ]),
+    ).toEqual([
+      { id: 't1', name: 'Tiers', content, state: 'published', version: 7 },
+      { id: 't2', name: 'Bands', content: undefined, state: 'changed', version: null },
+      { id: 't3', name: '', content: undefined, state: 'draft', version: null },
+      { id: 't4', name: '', content: undefined, state: 'draft', version: null },
+    ]);
+  });
+
+  it('reads the list the endpoint answers, in its envelope', () => {
+    const content = { nodes: [], edges: [] };
+    expect(
+      parseDecisionTables({
+        decisionTables: [{ id: 't1', logicKey: 'pricing.resolve', name: 'Tiers', content }],
+      }),
+    ).toEqual([{ id: 't1', name: 'Tiers', content, state: 'draft', version: null }]);
+    expect(parseDecisionTables({ decisionTables: null })).toEqual([]);
+  });
+
+  it('reads anything but a list as empty', () => {
+    expect(parseDecisionTables({ tables: [] })).toEqual([]);
+    expect(parseDecisionTables(null)).toEqual([]);
+  });
+});
+
+describe('saveDecisionTable', () => {
+  it('updates on the version it was based on and creates without one', async () => {
+    resetErpSessionForTests();
+    connectErpWorkspace({ tenantId: 't1' }, 'pad-user');
+    erp.erpRequest.mockReset();
+    erp.erpRequest.mockResolvedValueOnce({ data: { id: 'dt_1', version: 5 } });
+    await expect(
+      saveDecisionTable('pricing.resolve', 'dt_1', 'Tiers', { n: 1 }, 4),
+    ).resolves.toEqual({ id: 'dt_1', version: 5 });
+    expect(erp.erpRequest).toHaveBeenLastCalledWith(
+      '/api/v1/workflow/tenants/t1/decision-tables/dt_1',
+      { method: 'PUT', body: { name: 'Tiers', content: { n: 1 }, version: 4 } },
+    );
+
+    erp.erpRequest.mockResolvedValueOnce({ data: { id: 'dt_2', version: 1 } });
+    await expect(saveDecisionTable('pricing.resolve', '', 'New', { n: 2 })).resolves.toEqual({
+      id: 'dt_2',
+      version: 1,
+    });
+    expect(erp.erpRequest).toHaveBeenLastCalledWith(
+      '/api/v1/workflow/tenants/t1/logic/pricing.resolve/decision-tables',
+      { method: 'POST', body: { name: 'New', content: { n: 2 } } },
+    );
+    resetErpSessionForTests();
+  });
+});
+
+describe('parseLogicRevisions', () => {
+  it('reads a bare list with its fallbacks', () => {
+    expect(
+      parseLogicRevisions([
+        {
+          id: 'abcdef1234',
+          version: 3,
+          status: 'published',
+          change_summary: 'Raised the cap',
+          created_at: '2026-11-30T10:00:00Z',
+        },
+        { id: '0123456789ab', summary: 'Draft' },
+        { id: 'x', version: 0 },
+      ]),
+    ).toEqual([
+      {
+        id: 'abcdef1234',
+        version: '3',
+        status: 'published',
+        summary: 'Raised the cap',
+        createdAt: '2026-11-30T10:00:00Z',
+      },
+      {
+        id: '0123456789ab',
+        version: '01234567',
+        status: 'revision',
+        summary: 'Draft',
+        createdAt: '',
+      },
+      {
+        id: 'x',
+        version: '0',
+        status: 'revision',
+        summary: 'Published rule update',
+        createdAt: '',
+      },
+    ]);
+  });
+
+  it('reads the revision number, summary and time the API sends', () => {
+    expect(
+      parseLogicRevisions({
+        revisions: [
+          {
+            id: 'abcdef1234',
+            revisionNumber: 4,
+            status: 'published',
+            changeSummary: 'Raised the cap',
+            createdAt: '2026-11-30T10:00:00Z',
+          },
+        ],
+      }),
+    ).toEqual([
+      {
+        id: 'abcdef1234',
+        version: '4',
+        status: 'published',
+        summary: 'Raised the cap',
+        createdAt: '2026-11-30T10:00:00Z',
+      },
+    ]);
+  });
+
+  it('reads a `revisions` envelope', () => {
+    expect(parseLogicRevisions({ revisions: [{ id: 'r1', version: '2' }] })).toHaveLength(1);
+    expect(parseLogicRevisions({})).toEqual([]);
+  });
+});
+
+describe('fetchWorkflowSettingsInfo', () => {
+  it('lets a failed read fail instead of reading as no switches (every rule on)', async () => {
+    erp.callErpFunction.mockRejectedValueOnce(new Error('The server is away.'));
+    await expect(fetchWorkflowSettingsInfo()).rejects.toThrow('The server is away.');
+  });
+});
+
+describe('ruleSwitchesFrom', () => {
+  it('prefers rule_switches and keeps only boolean switches', () => {
+    expect(
+      ruleSwitchesFrom({
+        rule_switches: { 'pricing.resolve': false, 'pos.validate': true, odd: 'yes' },
+        switches: { ignored: false },
+      }),
+    ).toEqual({ 'pricing.resolve': false, 'pos.validate': true });
+  });
+
+  it('falls back to switches, and to nothing', () => {
+    expect(ruleSwitchesFrom({ switches: { a: false } })).toEqual({ a: false });
+    expect(ruleSwitchesFrom(null)).toEqual({});
+    expect(ruleSwitchesFrom({ rule_switches: ['a'] })).toEqual({});
+  });
+
+  it('reads the pricing and promotion switches the settings answer with', () => {
+    expect(
+      ruleSwitchesFrom({ pricing_rules: false, promotion_rules: true, limits: { max: 1 } }),
+    ).toEqual({ 'pricing.resolve': false, 'promotions.apply': true });
+  });
+});
+
+describe('setRuleSwitch', () => {
+  it('sends the setting that holds the rule’s switch', async () => {
+    erp.callErpFunction.mockResolvedValue({});
+    await setRuleSwitch('pricing.resolve', false);
+    await setRuleSwitch('promotions.apply', true);
+    expect(erp.callErpFunction.mock.calls).toEqual([
+      ['setWorkflowRuleSwitches', { pricing_rules: false }],
+      ['setWorkflowRuleSwitches', { promotion_rules: true }],
+    ]);
+  });
+
+  it('refuses a rule the settings cannot switch', async () => {
+    erp.callErpFunction.mockClear();
+    expect(hasRuleSwitch('pricing.resolve')).toBe(true);
+    expect(hasRuleSwitch('pos.checkout.validate')).toBe(false);
+    await expect(setRuleSwitch('pos.checkout.validate', false)).rejects.toThrow('has no switch');
+    expect(erp.callErpFunction).not.toHaveBeenCalled();
+  });
+});
+
+describe('publishRule', () => {
+  // With the approval gate on, the revision waits for a reviewer: it is not live yet.
+  it('tells a revision left for approval from one that went live', async () => {
+    resetErpSessionForTests();
+    connectErpWorkspace({ tenantId: 't1' }, 'pad-user');
+    erp.erpRequest.mockResolvedValueOnce({
+      data: { bundle: {}, revision: { id: 'r2', status: 'pending_approval' } },
+    });
+    expect(await publishRule('pricing.resolve')).toBe('pending');
+    erp.erpRequest.mockResolvedValueOnce({
+      data: { bundle: {}, revision: { id: 'r3', status: 'published' } },
+    });
+    expect(await publishRule('pricing.resolve')).toBe('published');
+    expect(erp.erpRequest.mock.calls[0]).toEqual([
+      '/api/v1/workflow/tenants/t1/logic/pricing.resolve/publish',
+      expect.objectContaining({ method: 'POST' }),
+    ]);
+    resetErpSessionForTests();
+  });
+});

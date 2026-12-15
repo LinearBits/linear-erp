@@ -1,0 +1,107 @@
+[
+  {
+    "name": "retail_single_qty",
+    "label": "One bottle at shelf price",
+    "description": "A walk-in shopper buys one bottle: no quantity break, the base price applies.",
+    "input": {
+      "product_id": "prd-water-1500ml",
+      "quantity": 1,
+      "customer_group_id": "retail",
+      "base_price": 10.0
+    },
+    "expected": {
+      "price_source": "base_price",
+      "final_price": 10.0
+    }
+  },
+  {
+    "name": "retail_qty_10",
+    "label": "Retail pack of 10",
+    "description": "Ten bottles reach the first retail quantity break.",
+    "input": {
+      "product_id": "prd-water-1500ml",
+      "quantity": 10,
+      "customer_group_id": "retail",
+      "base_price": 10.0
+    },
+    "expected": {
+      "price_source": "quantity_break",
+      "final_price_min": 9.0
+    },
+    "templates": {
+      "variant:pricing.qty.aggressive": {
+        "price_source": "quantity_break",
+        "final_price": 9.25
+      }
+    }
+  },
+  {
+    "name": "retail_qty_50",
+    "label": "Retail case of 50",
+    "description": "Fifty bottles reach the deeper retail break.",
+    "input": {
+      "product_id": "prd-water-1500ml",
+      "quantity": 50,
+      "customer_group_id": "retail",
+      "base_price": 10.0
+    },
+    "expected": {
+      "price_source": "quantity_break"
+    }
+  },
+  {
+    "name": "wholesale_qty_break",
+    "label": "Wholesale order of 100",
+    "description": "A wholesale customer buying 100 gets the wholesale unit price.",
+    "input": {
+      "product_id": "prd-water-1500ml",
+      "quantity": 100,
+      "customer_group_id": "wholesale",
+      "base_price": 10.0
+    },
+    "expected": {
+      "price_source": "quantity_break",
+      "final_price": 8.5
+    },
+    "templates": {
+      "variant:pricing.qty.aggressive": {
+        "price_source": "quantity_break",
+        "final_price": 7.5
+      }
+    }
+  },
+  {
+    "name": "pos_channel_single_qty",
+    "label": "Till sale of one variant",
+    "description": "One sparkling bottle rung up at the till keeps its base price.",
+    "input": {
+      "product_id": "prd-water-1500ml",
+      "variant_id": "var-sparkling",
+      "quantity": 1,
+      "customer_group_id": "retail",
+      "channel": "pos",
+      "base_price": 10.0
+    },
+    "expected": {
+      "price_source": "base_price",
+      "final_price": 10.0
+    }
+  },
+  {
+    "name": "pos_channel_qty_break",
+    "label": "Till sale of 10 of a variant",
+    "description": "Ten sparkling bottles at the till get the retail quantity break.",
+    "input": {
+      "product_id": "prd-water-1500ml",
+      "variant_id": "var-sparkling",
+      "quantity": 10,
+      "customer_group_id": "retail",
+      "channel": "pos",
+      "base_price": 10.0
+    },
+    "expected": {
+      "price_source": "quantity_break",
+      "final_price_min": 9.0
+    }
+  }
+]

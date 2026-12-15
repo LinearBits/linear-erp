@@ -1,0 +1,106 @@
+/**
+ * A keyboard-wedge barcode scanner types the code as a burst of keys far
+ * faster than a person, then presses Enter. The detector keeps the keys that
+ * arrive within `maxGapMs` of each other and, on Enter, reports the burst as
+ * a scan when it is long enough. A slower typist never trips it.
+ */
+
+export interface WedgeOptions {
+  readonly minLength?: number;
+  /** The longest pause between two scanned keys. */
+  readonly maxGapMs?: number;
+}
+
+export interface WedgeDetector {
+  /** Feeds one key; returns the scanned code when this key completes a scan. */
+  feed(key: string, at: number): string | null;
+  reset(): void;
+}
+
+export function createWedgeDetector({
+  minLength = 4,
+  maxGapMs = 50,
+}: WedgeOptions = {}): WedgeDetector {
+  let buffer = '';
+  let last = -Infinity;
+  return {
+    feed(key, at) {
+      const gap = at - last;
+      if (key === 'Enter') {
+        const code = gap <= maxGapMs && buffer.length >= minLength ? buffer : null;
+        buffer = '';
+        last = -Infinity;
+        return code;
+      }
+      if (key.length !== 1) return null;
+      buffer = gap <= maxGapMs ? buffer + key : key;
+      last = at;
+      return null;
+    },
+    reset() {
+      buffer = '';
+      last = -Infinity;
+    },
+  };
+}
+
+export type ScanMatch =
+  | { readonly kind: 'product'; readonly productId: string; readonly variantId: string | null }
+  | { readonly kind: 'customer'; readonly customerId: string; readonly label: string }
+  | { readonly kind: 'giftcard'; readonly code: string }
+  | { readonly kind: 'coupon'; readonly code: string }
+  | { readonly kind: 'none' };
+
+export interface ScaleBarcode {
+  readonly plu: string;
+  readonly weightKg: number;
+}
+
+/**
+ * Parses a standard 13-digit EAN-13 variable-weight scale barcode (`20`–`29`
+ * prefix: `2P IIIII WWWWW C`, where `IIIII` is the 5-digit PLU / scale_number
+ * and `WWWWW` is the weight in grams). Returns null when the code is not one.
+ */
+export function parseScaleBarcode(code: string): ScaleBarcode | null {
+  const digits = code.trim();
+  if (!/^2[0-9]\d{11}$/.test(digits)) return null;
+  const rawPlu = digits.slice(2, 7);
+  const plu = String(Number(rawPlu));
+  const grams = Number(digits.slice(7, 12));
+  if (!Number.isFinite(grams) || grams <= 0 || plu === '0') return null;
+  return { plu, weightKg: Math.round(grams) / 1000 };
+}
+
+/**
+ * `lookupBarcode` → what the till does with a scan: sell the product or
+ * variant, attach the customer, apply a coupon, or start a gift card payment.
+ */
+export function scanMatchOf(response: unknown, code: string): ScanMatch {
+  const res = (response ?? {}) as Record<string, unknown>;
+  const matches = Array.isArray(res['matches']) ? (res['matches'] as unknown[]) : [];
+  const rows = matches.filter((m): m is Record<string, unknown> => !!m && typeof m === 'object');
+  const variant = rows.find((m) => m['entityType'] === 'variant');
+  if (variant && typeof variant['product_id'] === 'string') {
+    return {
+      kind: 'product',
+      productId: variant['product_id'],
+      variantId: String(variant['entityId'] ?? '') || null,
+    };
+  }
+  const product = rows.find((m) => m['entityType'] === 'product');
+  if (product && typeof product['entityId'] === 'string') {
+    return { kind: 'product', productId: product['entityId'], variantId: null };
+  }
+  const customer = rows.find((m) => m['entityType'] === 'customer');
+  if (customer && typeof customer['entityId'] === 'string') {
+    return {
+      kind: 'customer',
+      customerId: customer['entityId'],
+      label: String(customer['label'] ?? ''),
+    };
+  }
+  if (rows.some((m) => m['entityType'] === 'giftcard')) return { kind: 'giftcard', code };
+  const coupon = rows.find((m) => m['entityType'] === 'coupon');
+  if (coupon) return { kind: 'coupon', code: String(coupon['label'] ?? code).trim() || code };
+  return { kind: 'none' };
+}

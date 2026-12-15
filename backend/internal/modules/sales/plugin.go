@@ -1,0 +1,191 @@
+package sales
+
+import (
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+)
+
+var salesManifest = pluginkit.New("sales").
+	Title("Sales").
+	Description("Sales orders, promotions, price lists, coupons, receipt templates and POS sales policies.").
+	MountAtRoot().
+	EnabledByDefault().
+	Provides(
+		pluginkit.Capability(plugincaps.CapSalesPolicy),
+		pluginkit.Capability(plugincaps.CapSalesPricing),
+		pluginkit.Capability(plugincaps.CapSalesPromotions),
+		pluginkit.Capability(plugincaps.CapSalesCheckout),
+		pluginkit.Capability(plugincaps.CapSalesLookup),
+		pluginkit.Capability(plugincaps.CapSalesReporting),
+	).
+	Requires(
+		pluginkit.Capability(plugincaps.CapAuthorization),
+		pluginkit.Capability(plugincaps.CapCatalogLookup),
+		pluginkit.Capability(plugincaps.CapPOSLookup),
+		pluginkit.Capability(plugincaps.CapPOSSessionOps),
+		pluginkit.Capability(plugincaps.CapGiftCard),
+		pluginkit.Capability(plugincaps.CapLoyaltyPoints),
+		pluginkit.Capability(plugincaps.CapPromotionsLookup),
+	).
+	// Cross-suite capabilities and returns validation degrade when their provider suite is disabled or absent.
+	Uses(
+		pluginkit.Capability(plugincaps.CapWorkflow),
+		pluginkit.Capability(plugincaps.CapFinancePost),
+		// Sale, void and return journals: posted now, or kept by finance (or the
+		// outbox when finance is off) and retried.
+		pluginkit.Capability(plugincaps.CapJournalRequests),
+		pluginkit.Capability(plugincaps.CapFinanceReceivables),
+		pluginkit.Capability(plugincaps.CapTaxCalculation),
+		pluginkit.Capability(plugincaps.CapCurrencyExchange),
+		pluginkit.Capability(plugincaps.CapCustomerLookup),
+		pluginkit.Capability(plugincaps.CapCustomerCredit),
+		pluginkit.Capability(plugincaps.CapFinanceLookup),
+		pluginkit.Capability(plugincaps.CapInventoryLookup),
+		pluginkit.Capability(plugincaps.CapInventoryStock),
+		pluginkit.Capability(plugincaps.CapReturnsProcess),
+	).
+	CatalogStatus("production").
+	PermSet("sale", "view", "create", "edit", "void").
+	PermSet("salesorder").
+	Perm("payment", "create").
+	Perm("invoice", "view", "create").
+	Perm("tax", "view").
+	Perm("journalentry", "view", "create").
+	EntityWithListPolicy("sale", "sales", pluginkit.FlagStandardIsolation|pluginkit.FlagVoidable, []string{
+		"customer_id", "register_id", "cashier_id", "sale_date",
+		"idempotency_key", "invoice_number", "session_id",
+	}, []string{"sale_date"}).
+	WithEntityLifecycle([]string{"pending", "completed", "cancelled", "voided", "refunded", "partially_refunded"}, "pending", []string{
+		"sale_date", "customer_id", "total", "items",
+	},
+		pluginkit.StatusTransition{From: "pending", To: "completed"},
+		pluginkit.StatusTransition{From: "completed", To: "voided"},
+		pluginkit.StatusTransition{From: "completed", To: "refunded"},
+		pluginkit.StatusTransition{From: "completed", To: "partially_refunded"},
+		pluginkit.StatusTransition{From: "pending", To: "cancelled"},
+	).
+	WithEntityReadOnly().
+	// Quotations and sales orders: lines, totals and numbers are the sales
+	// service's; a quotation becomes an order only through convertQuotation,
+	// and an order becomes invoiced only through invoiceSalesOrder.
+	EntityWithRestrictedFieldsAndListPolicy("salesorder", "sales_orders", pluginkit.FlagStandardIsolation,
+		[]string{"order_number", "subtotal", "total", "quotation_id", "converted_to_invoice", "converted_invoice_id", "approval_note"},
+		[]string{"customer_id", "quotation_id"}, []string{"order_date"}).
+	// A confirmation that needs approval waits as pending_approval; the
+	// decision confirms the order or sends it back to pending.
+	WithEntityLifecycle([]string{"pending", "pending_approval", "confirmed", "processing", "invoiced", "cancelled"}, "pending", []string{"customer_id"},
+		pluginkit.StatusTransition{From: "pending", To: "confirmed"},
+		pluginkit.StatusTransition{From: "pending", To: "pending_approval"},
+		pluginkit.StatusTransition{From: "pending_approval", To: "confirmed"},
+		pluginkit.StatusTransition{From: "pending_approval", To: "pending"},
+		pluginkit.StatusTransition{From: "pending_approval", To: "cancelled"},
+		pluginkit.StatusTransition{From: "confirmed", To: "processing"},
+		pluginkit.StatusTransition{From: "pending", To: "cancelled"},
+		pluginkit.StatusTransition{From: "confirmed", To: "cancelled"},
+		pluginkit.StatusTransition{From: "processing", To: "cancelled"},
+	).
+	// A return is created completed by processReturn and is final: its refund
+	// and restock stand, and voiding it would free its units to be returned
+	// (and refunded) again.
+	EntityWithListPolicy("return", "returns", pluginkit.FlagStandardIsolation, []string{
+		"customer_id", "sale_id", "session_id",
+	}, []string{"return_date"}).
+	WithEntityLifecycle([]string{plugincaps.ReturnStatusCompleted}, plugincaps.ReturnStatusCompleted, []string{"sale_id"}).
+	WithEntityReadOnly().
+	// Checkout inserts a sale's lines. Void and return processing are the only
+	// later changes. A generic write cannot create, edit, or delete a line.
+	EntityWithListPolicy("saleitem", "sale_items", pluginkit.FlagStandardIsolation, []string{
+		"sale_id", "product_id", "product_variant_id",
+	}, nil).
+	WithEntityReadOnly().
+	EntityWithRestrictedFieldsAndListPolicy("quotation", "quotations", pluginkit.FlagStandardIsolation,
+		[]string{"quotation_number", "subtotal", "total", "sales_order_id"},
+		[]string{"customer_id"}, []string{"valid_until"}).
+	WithEntityLifecycle([]string{"draft", "sent", "accepted", "rejected", "expired", "converted", "cancelled"}, "draft", []string{"customer_id"},
+		pluginkit.StatusTransition{From: "draft", To: "sent"},
+		pluginkit.StatusTransition{From: "sent", To: "accepted"},
+		pluginkit.StatusTransition{From: "sent", To: "rejected"},
+		pluginkit.StatusTransition{From: "sent", To: "expired"},
+		pluginkit.StatusTransition{From: "draft", To: "cancelled"},
+		pluginkit.StatusTransition{From: "sent", To: "cancelled"},
+		pluginkit.StatusTransition{From: "accepted", To: "cancelled"},
+	).
+	// The till parks an order, then retrieves it or voids it. Retrieved and
+	// voided stay final so the order cannot return to the parked list.
+	EntityWithListPolicy("parkedorder", "parked_orders", pluginkit.FlagStandardIsolation, []string{"register_id"}, nil).
+	WithEntityLifecycle([]string{"parked", "retrieved", "voided"}, "parked", nil,
+		pluginkit.StatusTransition{From: "parked", To: "retrieved"},
+		pluginkit.StatusTransition{From: "parked", To: "voided"},
+	).
+	// Checkout inserts a promotion claim. A void marks it released. A generic
+	// write cannot create, edit, or delete one, so a save cannot grant or
+	// return a promotion use.
+	EntityWithListPolicy("salepromotionclaim", "sale_promotion_claims", pluginkit.FlagStandardIsolation, []string{
+		"sale_id", "promotion_id", "customer_id", "released",
+	}, nil).
+	WithEntityReadOnly().
+	// Checkout inserts a coupon redemption and records the discount. A void
+	// marks it released. A generic write cannot create, edit, or delete one,
+	// so a save cannot grant or return a coupon use.
+	Entity("couponredemption", "coupon_redemptions").
+	WithEntityReadOnly().
+	// A price list is live when its status is active and its approval is approved.
+	// A save may set active or inactive. A blank create becomes active. The
+	// Active checkbox and approval follow that status. Retiring a list uses
+	// the archive flag, not an approval value.
+	EntityWithListPolicy("pricelist", "price_lists", pluginkit.FlagStandardIsolation, []string{"is_active"}, []string{"priority"}).
+	WithEntityLifecycle([]string{"active", "inactive"}, "active", []string{"name"}).
+	// A coupon is a catalog row. A save may set active or inactive. A blank
+	// create becomes active. Checkout redeems only an active coupon and owns
+	// current_uses. A coupon is removed by archiving, which keeps its redemptions.
+	EntityWithRestrictedFieldsAndListPolicy("coupon", "coupons", pluginkit.FlagStandardIsolation|pluginkit.FlagArchivable,
+		[]string{"current_uses"}, []string{"code"}, []string{"code"}).
+	WithEntityLifecycle([]string{"active", "inactive"}, "active", []string{"code"}).
+	// A template has no status. Checkout prints the company's active default.
+	EntityWithListPolicy("receipttemplate", "receipt_templates", pluginkit.FlagStandardIsolation, []string{"is_active"}, nil).
+	// The receipt functions issue and number each copy. A generic write cannot
+	// create, edit, delete, archive, or void one.
+	EntityWithListPolicy("receipt", "receipts", pluginkit.FlagStandardIsolation,
+		[]string{"sale_id", "receipt_type"}, []string{"issued_at"}).
+	WithEntityReadOnly().
+	PermSet("receipt", "view", "create", "edit", "delete").
+	PermSet("quotation").
+	PermSet("receipttemplate", "view").
+	Functions(
+		"getSaleTaxRates",
+		"getShopSetupStatus",
+		"processSaleTransaction",
+		"processVoidTransaction",
+		"settleCustomerDue",
+		"getRecentSales",
+		"processReturn",
+		"resolveOfflineReturn",
+		"refundExchangeCredit",
+		"getSaleExchangeCredit",
+		"discardOfflineSale",
+		"resolvePrice",
+		"resolveBulkPrices",
+		"applyPromotions",
+		"calculateLoyaltyPoints",
+		"listPendingRefunds",
+		"markPendingRefundManual",
+		"listPendingSaleJournals",
+		"retryPendingSaleJournals",
+		"depositStoreCredit",
+		"convertQuotation",
+		"invoiceSalesOrder",
+		"issueCreditNote",
+		"getSaleReceipt",
+		"printSaleReceipt",
+		"emailSaleReceipt",
+		"emailSalesDocument",
+		"getCustomerStatement",
+		"previewReceiptTemplate",
+		"getSalesOrderMetrics",
+		"getQuotationMetrics",
+	).
+	Build()
+
+func (m *SalesModule) Manifest() pluginkit.Manifest { return salesManifest }
+
+var _ pluginkit.Plugin = (*SalesModule)(nil)

@@ -1,0 +1,61 @@
+[
+  {
+    "name": "stack_allowed",
+    "label": "Two promotions, 20% off in total",
+    "description": "Two ordinary promotions within the cap may stack.",
+    "input": {
+      "promo_count": 2,
+      "has_exclusive": false,
+      "total_discount_pct": 20
+    },
+    "expected": {
+      "allowed": true
+    }
+  },
+  {
+    "name": "exclusive_stack_blocked",
+    "label": "Exclusive promotion with another",
+    "description": "An exclusive promotion cannot be combined with any other.",
+    "input": {
+      "promo_count": 2,
+      "has_exclusive": true,
+      "total_discount_pct": 15
+    },
+    "expected": {
+      "allowed": false,
+      "rejection_reason": "Exclusive promotion cannot stack with others"
+    }
+  },
+  {
+    "name": "discount_cap_blocked",
+    "label": "Stacked discounts reach 55%",
+    "description": "Together the promotions exceed the 50% cap.",
+    "input": {
+      "promo_count": 2,
+      "has_exclusive": false,
+      "total_discount_pct": 55
+    },
+    "expected": {
+      "allowed": false,
+      "rejection_reason": "Total discount exceeds 50% cap"
+    },
+    "templates": {
+      "variant:promotions.stack.permissive": {
+        "allowed": true
+      }
+    }
+  },
+  {
+    "name": "single_exclusive_allowed",
+    "label": "One exclusive promotion alone",
+    "description": "An exclusive promotion on its own is fine.",
+    "input": {
+      "promo_count": 1,
+      "has_exclusive": true,
+      "total_discount_pct": 30
+    },
+    "expected": {
+      "allowed": true
+    }
+  }
+]

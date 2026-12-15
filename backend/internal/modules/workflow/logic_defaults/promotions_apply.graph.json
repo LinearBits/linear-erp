@@ -1,0 +1,41 @@
+{
+  "nodes": [
+    {
+      "id": "in",
+      "type": "logic-input",
+      "name": "Input",
+      "position": { "x": 80, "y": 200 }
+    },
+    {
+      "id": "eval",
+      "type": "promotions-evaluate-cart",
+      "name": "Match promotions",
+      "position": { "x": 280, "y": 200 }
+    },
+    {
+      "id": "policy",
+      "type": "decision-table",
+      "name": "Apply policy",
+      "position": { "x": 480, "y": 200 },
+      "metadata": { "tableId": "platform-default" }
+    },
+    {
+      "id": "finalize",
+      "type": "promotions-finalize",
+      "name": "Finalize discounts",
+      "position": { "x": 680, "y": 200 }
+    },
+    {
+      "id": "out",
+      "type": "logic-output",
+      "name": "Output",
+      "position": { "x": 880, "y": 200 }
+    }
+  ],
+  "edges": [
+    { "source": "in", "target": "eval", "sourceOutput": "payload", "targetInput": "input" },
+    { "source": "eval", "target": "policy", "sourceOutput": "context", "targetInput": "input" },
+    { "source": "policy", "target": "finalize", "sourceOutput": "context", "targetInput": "context" },
+    { "source": "finalize", "target": "out", "sourceOutput": "result", "targetInput": "result" }
+  ]
+}

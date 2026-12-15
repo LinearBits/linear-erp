@@ -1,0 +1,356 @@
+package repository
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+
+	typedrepo "github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
+	"github.com/LinearBits/linear-erp/internal/pkg/entityid"
+	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/pagination"
+	"github.com/LinearBits/linear-erp/internal/platform/refguard"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
+)
+
+func (r *PostgresEntityRepository) Update(
+	ctx context.Context,
+	entity string,
+	id string,
+	payload map[string]any,
+) (map[string]any, error) {
+	defer TrackQuery(ctx, "Update", entity, time.Now(), "postgres_entity_repository_crud.Update")()
+
+	entityKey := normalizeEntityKey(entity)
+	scope := tenant.FromContext(ctx)
+	if err := validateWriteScope(entityKey, scope); err != nil {
+		return nil, err
+	}
+	if err := r.rowPolicy().BeforeUpdate(ctx, entityKey, id, payload); err != nil {
+		return nil, err
+	}
+	if err := validatePayloadScopeMatch(entityKey, payload, scope); err != nil {
+		return nil, err
+	}
+	if newCompanyID := strings.TrimSpace(asString(payload["company_id"])); newCompanyID != "" &&
+		canMoveEntityAcrossCompany(entityKey) && scope.TenantID != "" {
+		if err := r.validateCompanyBelongsToTenant(ctx, newCompanyID, scope.TenantID); err != nil {
+			return nil, err
+		}
+	}
+	validatedID, err := entityid.ValidateParam("id", id)
+	if err != nil {
+		return nil, err
+	}
+	id = validatedID
+
+	table, err := r.resolveTable(entity)
+	if err != nil {
+		return nil, err
+	}
+	if err := refguard.Default().CheckWrite(ctx, r.querier(ctx), table, payload); err != nil {
+		return nil, err
+	}
+	typedrepo.DropPayloadColumns(payload, "id", "tenant_id")
+	if !canMoveEntityAcrossCompany(entityKey) {
+		typedrepo.DropPayloadColumns(payload, "company_id")
+	}
+	var expectedVersion any
+	if v, ok := payload["version"]; ok {
+		expectedVersion = v
+		delete(payload, "version")
+	}
+	if len(payload) == 0 && expectedVersion == nil {
+		return r.Get(ctx, entity, id)
+	}
+	r.applyWriteDefaults(ctx, table, entityKey, payload, false)
+	if unknown := r.unknownPayloadColumns(ctx, table, payload); len(unknown) > 0 {
+		return nil, apperr.BadRequest(
+			fmt.Sprintf("entity %s has no field(s): %s", entity, strings.Join(unknown, ", ")),
+		)
+	}
+	if len(payload) == 0 && expectedVersion == nil {
+		return r.Get(ctx, entity, id)
+	}
+
+	keys := make([]string, 0, len(payload))
+	for k := range payload {
+		if !safeColumn.MatchString(k) {
+			return nil, apperr.BadRequest("unsafe column name: " + k)
+		}
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	assignments := make([]string, 0, len(keys)+1)
+	args := make([]any, 0, len(keys)+2)
+	for idx, k := range keys {
+		assignments = append(assignments, fmt.Sprintf("%s = $%d", k, idx+1))
+		args = append(args, coerceWholeNumber(payload[k]))
+	}
+	allowSoftRestore := payloadAllowsSoftRestore(payload, keys)
+	argIdx := len(args) + 1
+	// Every write moves the row's version, not only one that names the
+	// version it expects: a domain write checking version would otherwise
+	// pass over a generic edit made in between.
+	hasVersion := r.tableHasColumn(ctx, table, "version")
+	if expectedVersion != nil && !hasVersion {
+		return nil, apperr.BadRequest(fmt.Sprintf("entity %s keeps no version to compare", entity))
+	}
+	if hasVersion {
+		assignments = append(assignments, "version = version + 1")
+	}
+	args = append(args, id)
+	where := fmt.Sprintf("id = $%d", argIdx)
+	if expectedVersion != nil {
+		argIdx++
+		where += fmt.Sprintf(" AND version = $%d", argIdx)
+		args = append(args, expectedVersion)
+	}
+	where, args = appendScopedEntityWhere(where, args, entityKey, scope, !allowSoftRestore)
+	sql := fmt.Sprintf(
+		"UPDATE %s SET %s WHERE %s RETURNING row_to_json(%s.*)",
+		table,
+		strings.Join(assignments, ", "),
+		where,
+		table,
+	)
+	return r.guardedUpdate(ctx, table, id, keys, func(ctx context.Context) (map[string]any, error) {
+		var raw []byte
+		err = r.querier(ctx).QueryRow(ctx, sql, args...).Scan(&raw)
+		if err != nil {
+			var pgErr *pgconn.PgError
+			if entityKey == "userrole" && errors.As(err, &pgErr) && pgErr.Code == "23505" {
+				return nil, apperr.Conflict("active role already exists for this user and company")
+			}
+			if errors.Is(err, pgx.ErrNoRows) {
+				if expectedVersion != nil {
+					// A record that is gone (or out of scope) is not a version
+					// conflict: tell the two apart with a scoped read.
+					if _, getErr := r.Get(ctx, entity, id); getErr != nil {
+						return nil, getErr
+					}
+					return nil, apperr.Conflict("this record was changed by someone else; reload it and apply your changes again")
+				}
+				// The UPDATE RETURNING matched no row: the entity either doesn't exist,
+				// was soft-deleted, or belongs to a different tenant/company scope.
+				return nil, apperr.NotFound(entity, id)
+			}
+			logEntityAttrFailure(ctx, "db.entity.update.failed", "repository.PostgresEntityRepository.Update", "update", "entity", entityKey, err)
+			return nil, err
+		}
+		var out map[string]any
+		if err := json.Unmarshal(raw, &out); err != nil {
+			logEntityAttrFailure(ctx, "db.entity.update.unmarshal_failed", "repository.PostgresEntityRepository.Update", "unmarshal", "entity", entityKey, err)
+			return nil, err
+		}
+		return out, nil
+	})
+}
+
+// UpdateMany applies the same payload to every id in one statement per chunk.
+func (r *PostgresEntityRepository) UpdateMany(
+	ctx context.Context,
+	entity string,
+	ids []string,
+	payload map[string]any,
+) (int64, error) {
+	defer TrackQuery(ctx, "UpdateMany", entity, time.Now(), "postgres_entity_repository_crud.UpdateMany")()
+
+	cleanIDs := make([]string, 0, len(ids))
+	for _, id := range ids {
+		id = strings.TrimSpace(id)
+		if id == "" {
+			continue
+		}
+		validatedID, err := entityid.ValidateParam("id", id)
+		if err != nil {
+			return 0, err
+		}
+		cleanIDs = append(cleanIDs, validatedID)
+	}
+	if len(cleanIDs) == 0 || len(payload) == 0 {
+		return 0, nil
+	}
+
+	entityKey := normalizeEntityKey(entity)
+	scope := tenant.FromContext(ctx)
+	if err := validateWriteScope(entityKey, scope); err != nil {
+		return 0, err
+	}
+	if err := validatePayloadScopeMatch(entityKey, payload, scope); err != nil {
+		return 0, err
+	}
+
+	table, err := r.resolveTable(entity)
+	if err != nil {
+		return 0, err
+	}
+	if err := refguard.Default().CheckWrite(ctx, r.querier(ctx), table, payload); err != nil {
+		return 0, err
+	}
+	patch := make(map[string]any, len(payload))
+	for k, v := range payload {
+		patch[k] = v
+	}
+	typedrepo.DropPayloadColumns(patch, "id", "tenant_id")
+	if !canMoveEntityAcrossCompany(entityKey) {
+		typedrepo.DropPayloadColumns(patch, "company_id")
+	}
+	r.applyWriteDefaults(ctx, table, entityKey, patch, false)
+
+	if unknown := r.unknownPayloadColumns(ctx, table, patch); len(unknown) > 0 {
+		return 0, apperr.BadRequest(
+			fmt.Sprintf("entity %s has no field(s): %s", entity, strings.Join(unknown, ", ")),
+		)
+	}
+	keys := make([]string, 0, len(patch))
+	for k := range patch {
+		if !safeColumn.MatchString(k) {
+			return 0, apperr.BadRequest("unsafe column name: " + k)
+		}
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	if len(keys) == 0 {
+		return 0, nil
+	}
+
+	var updated int64
+	chunkSize := pagination.InternalScanBatch
+	for start := 0; start < len(cleanIDs); start += chunkSize {
+		end := start + chunkSize
+		if end > len(cleanIDs) {
+			end = len(cleanIDs)
+		}
+		chunk := cleanIDs[start:end]
+		n, err := r.execUpdateManyChunk(ctx, table, entityKey, scope, keys, patch, chunk)
+		if err != nil {
+			return updated, err
+		}
+		updated += n
+	}
+	return updated, nil
+}
+
+func (r *PostgresEntityRepository) execUpdateManyChunk(
+	ctx context.Context,
+	table, entityKey string,
+	scope tenant.Scope,
+	keys []string,
+	patch map[string]any,
+	ids []string,
+) (int64, error) {
+	assignments := make([]string, 0, len(keys)+2)
+	args := make([]any, 0, len(keys)+4)
+	for _, k := range keys {
+		args = append(args, patch[k])
+		assignments = append(assignments, fmt.Sprintf("%s = $%d", k, len(args)))
+	}
+	args = append(args, ids)
+	where := fmt.Sprintf("id = ANY($%d::text[])", len(args))
+	where, args = appendScopedEntityWhere(where, args, entityKey, scope, true)
+	sql := fmt.Sprintf("UPDATE %s SET %s WHERE %s", table, strings.Join(assignments, ", "), where)
+	tag, err := r.querier(ctx).Exec(ctx, sql, args...)
+	if err != nil {
+		logEntityAttrFailure(ctx, "db.entity.update_many.failed", "repository.PostgresEntityRepository.UpdateMany", "update_many", "entity", entityKey, err)
+		return 0, err
+	}
+	return tag.RowsAffected(), nil
+}
+
+// injectGlobalEntityTenantOnCreate forces tenant_id for tenant-scoped creates of global entities
+// (e.g. cashtransactionreason) so tenant-owned rows are never written with tenant_id IS NULL.
+func (r *PostgresEntityRepository) injectGlobalEntityTenantOnCreate(
+	ctx context.Context,
+	table string,
+	entityKey string,
+	payload map[string]any,
+	scope tenant.Scope,
+) {
+	if shouldStampGlobalEntityTenant(entityKey, scope, r.tableHasColumn(ctx, table, "tenant_id")) {
+		payload["tenant_id"] = scope.TenantID
+	}
+}
+
+func (r *PostgresEntityRepository) validateCompanyBelongsToTenant(ctx context.Context, companyID, tenantID string) error {
+	var id string
+	err := r.querier(ctx).QueryRow(ctx,
+		`SELECT id FROM companies WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL LIMIT 1`,
+		companyID, tenantID,
+	).Scan(&id)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return apperr.Forbidden("company does not belong to tenant")
+		}
+		logging.InfraEvent(
+			ctx, slog.LevelError, "db.entity.company_tenant_check_failed",
+			logging.ErrorAttr(err),
+			slog.String(logging.FieldFailureLocation, "repository.PostgresEntityRepository.validateCompanyBelongsToTenant"),
+			slog.String(logging.FieldFailureStep, "query"),
+			slog.String("company_id", companyID),
+			slog.String("tenant_id", tenantID),
+		)
+		return err
+	}
+	return nil
+}
+
+func (r *PostgresEntityRepository) Delete(ctx context.Context, entity string, id string) (bool, error) {
+	defer TrackQuery(ctx, "Delete", entity, time.Now(), "postgres_entity_repository_crud.Delete")()
+
+	entityKey := normalizeEntityKey(entity)
+	scope := tenant.FromContext(ctx)
+	if err := validateWriteScope(entityKey, scope); err != nil {
+		return false, err
+	}
+	if err := r.rowPolicy().BeforeDelete(ctx, entityKey, id); err != nil {
+		return false, err
+	}
+	table, err := r.resolveTable(entity)
+	if err != nil {
+		return false, err
+	}
+	where, args, err := buildIDScopeWhere(entityKey, id, scope, scopeWhereOpts{})
+	if err != nil {
+		return false, err
+	}
+
+	// Enforce lifecycle policy at this single chokepoint so voidable transactional
+	// records (sales, invoices, journals, payments, POs) and archive-only entities
+	// are never silently hard-deleted by the generic delete path.
+	store := typedrepo.NewEntityStore(r.db, table, typedrepo.EntityScopePolicy{})
+	var rowsAffected int64
+	switch entitypolicy.DeleteStrategyFor(entityKey) {
+	case entitypolicy.DeleteRejectVoid:
+		return false, apperr.Conflict(fmt.Sprintf("%s is a transactional record and must be voided, not deleted", entityKey))
+	case entitypolicy.DeleteRejectArchive:
+		return false, apperr.Conflict(fmt.Sprintf("%s must be archived, not deleted", entityKey))
+	case entitypolicy.DeleteSoft:
+		rowsAffected, err = store.SoftDeleteWhere(ctx, where, args)
+	default: // DeleteHard
+		if err = refguard.Default().BeforeHardDelete(ctx, r.querier(ctx), table, id); err != nil {
+			return false, err
+		}
+		rowsAffected, err = store.HardDeleteWhere(ctx, where, args)
+	}
+	if err != nil {
+		logEntityAttrFailure(ctx, "db.entity.delete.failed", "repository.PostgresEntityRepository.Delete", "exec", "entity", entityKey, err)
+		return false, err
+	}
+	return rowsAffected > 0, nil
+}
+
+// HardDelete permanently removes a record from the database. This is intended
+// for admin cleanup of soft-deleted records and should not be used in normal
+// application flows. Only platform_admin is allowed to perform hard deletes.
+// Tenant/company scope is enforced even for platform_admin.

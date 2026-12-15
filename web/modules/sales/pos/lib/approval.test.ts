@@ -1,0 +1,227 @@
+import { describe, expect, it } from 'vitest';
+import { ErpApiError } from '@erp-platform/api/http';
+import {
+  approvalNeedFrom,
+  approvalTarget,
+  decisionPayload,
+  pollDelayMs,
+  remoteOutcome,
+  timeLeft,
+  tillRequestFrom,
+  tokenFrom,
+} from './approval';
+
+const refused = (details: unknown, status = 403) =>
+  new ErpApiError(
+    'a 25.00% discount is over your 10% limit; it needs approval',
+    status,
+    'FORBIDDEN',
+    details,
+  );
+
+describe('approval needs from a refusal', () => {
+  it('reads an over-limit discount bound to the till session', () => {
+    const need = approvalNeedFrom(
+      refused({
+        reason: 'approval_required',
+        approval_action: 'apply_discount',
+        resource_id: 'sess-1',
+        amount: 12.5,
+        discount_pct: 25,
+      }),
+    );
+    expect(need).toMatchObject({
+      action: 'apply_discount',
+      resourceId: 'sess-1',
+      amount: 12.5,
+      refused: false,
+      tokenField: 'discount_approval_token',
+      title: 'Discount over the limit',
+    });
+    expect(approvalTarget(need!)).toEqual({
+      approval_action: 'apply_discount',
+      approval_resource_id: 'sess-1',
+      approval_amount: 12.5,
+    });
+  });
+
+  it.each([
+    ['open_session', 'manager_approval_required', 422],
+    ['close_session_with_variance', 'variance_approval_required', 422],
+    ['cash_out', 'cash_out_approval_required', 403],
+  ] as const)('reads the exact drawer approval for %s', (action, reason, status) => {
+    const details = { approval_action: action, reason, resource_id: 'drawer-or-shift', amount: 11 };
+    const need = approvalNeedFrom(refused(details, status));
+    expect(need).toMatchObject({
+      action,
+      resourceId: 'drawer-or-shift',
+      amount: 11,
+      refused: false,
+      tokenField: 'approval_token',
+    });
+    expect(approvalTarget(need!)).toEqual({
+      approval_action: action,
+      approval_resource_id: 'drawer-or-shift',
+      approval_amount: 11,
+    });
+    expect(approvalNeedFrom(refused({ ...details, amount: null }, status))).toBeNull();
+    expect(approvalNeedFrom(refused({ ...details, resource_id: '' }, status))).toBeNull();
+  });
+
+  it('binds a refund to the sale being returned and its net refund', () => {
+    const need = approvalNeedFrom(
+      refused({
+        reason: 'approval_required',
+        approval_action: 'process_return',
+        net_refund: '80.4',
+      }),
+      { saleId: 'sale-9' },
+    );
+    expect(need).toMatchObject({
+      resourceId: 'sale-9',
+      amount: 80.4,
+      tokenField: 'approval_token',
+    });
+    expect(
+      approvalNeedFrom(refused({ reason: 'approval_required', approval_action: 'process_return' })),
+    ).toBeNull();
+  });
+
+  it('reads a return past its window as an override on the sale (a 422)', () => {
+    const need = approvalNeedFrom(
+      refused(
+        {
+          reason: 'return_window_expired',
+          approval_action: 'return_window_override',
+          return_window_days: 30,
+        },
+        422,
+      ),
+      { saleId: 'sale-9' },
+    );
+    expect(need).toMatchObject({
+      action: 'return_window_override',
+      resourceId: 'sale-9',
+      amount: null,
+      tokenField: 'window_override_token',
+      refused: false,
+    });
+    expect(approvalTarget(need!)).toEqual({
+      approval_action: 'return_window_override',
+      approval_resource_id: 'sale-9',
+    });
+  });
+
+  it('asks again when a token was refused, and ignores other refusals', () => {
+    const need = approvalNeedFrom(
+      refused({
+        reason: 'approver_limit_exceeded',
+        approval_action: 'cash_refund',
+        resource_id: 'sale-2',
+        amount: 30,
+      }),
+    );
+    expect(need).toMatchObject({ refused: true, tokenField: 'cash_refund_approval_token' });
+    expect(approvalNeedFrom(refused({ reason: 'insufficient_stock' }))).toBeNull();
+    expect(
+      approvalNeedFrom(
+        refused({
+          reason: 'approval_required',
+          approval_action: 'mfa_enrollment',
+          resource_id: 'x',
+        }),
+      ),
+    ).toBeNull();
+    expect(approvalNeedFrom(refused({ reason: 'approval_required' }, 409))).toBeNull();
+    expect(approvalNeedFrom(new Error('network'))).toBeNull();
+  });
+});
+
+describe('tokens and remote requests', () => {
+  it('finds the token in a credential check, wrapped or not', () => {
+    expect(tokenFrom({ success: true, data: { verified: true, approval_token: ' t1 ' } })).toBe(
+      't1',
+    );
+    expect(tokenFrom({ approval_token: 't2' })).toBe('t2');
+    expect(tokenFrom({ success: true, data: { verified: true } })).toBeNull();
+    expect(tokenFrom(null)).toBeNull();
+  });
+
+  it('reads a claim, treating anything unknown as still waiting', () => {
+    expect(
+      remoteOutcome({ status: 'approved', approval_token: 'tok', approved_by_name: 'Mona' }),
+    ).toEqual({
+      status: 'approved',
+      token: 'tok',
+      decidedBy: 'Mona',
+    });
+    expect(remoteOutcome({ status: 'weird' }).status).toBe('pending');
+    expect(remoteOutcome(undefined)).toEqual({ status: 'pending', token: null, decidedBy: '' });
+  });
+
+  it('polls quickly first, then every 4 s, and counts down the 10 minutes', () => {
+    expect([0, 1, 2, 10].map(pollDelayMs)).toEqual([1500, 2000, 2500, 4000]);
+    expect(timeLeft(0, 0)).toBe('10:00');
+    expect(timeLeft(0, 61_500)).toBe('8:59');
+    expect(timeLeft(0, 11 * 60_000)).toBe('0:00');
+  });
+});
+
+describe('the manager screen', () => {
+  const now = Date.parse('2026-11-28T12:05:00Z');
+  const row = {
+    id: 'apr-1',
+    created_at: '2026-11-28T12:00:00Z',
+    raw_payload: {
+      binding: { action: 'apply_discount', resource_id: 'sess-1', amount: 12.5 },
+      metadata: {
+        cashier_name: 'Omar',
+        register_name: 'Front till',
+        reason: 'Loyal regular',
+        submitted_at: '2026-11-28T12:00:00Z',
+        amount: 12.5,
+      },
+    },
+  };
+
+  it('shows who asks, on which till, for how much, and when', () => {
+    expect(tillRequestFrom(row, now)).toMatchObject({
+      id: 'apr-1',
+      title: 'Discount over the limit',
+      boundAmount: 12.5,
+      shownAmount: 12.5,
+      cashier: 'Omar',
+      register: 'Front till',
+      reason: 'Loyal regular',
+      stale: false,
+    });
+    expect(tillRequestFrom(row, now + 10 * 60_000)?.stale).toBe(true);
+  });
+
+  it('shows a void at the sale total but decides it with no bound amount', () => {
+    const voidRow = {
+      id: 'apr-2',
+      raw_payload: JSON.stringify({
+        binding: { action: 'void_sale', resource_id: 'sale-1' },
+        metadata: { amount: 99, submitted_at: '2026-11-28T12:04:00Z' },
+      }),
+    };
+    const request = tillRequestFrom(voidRow, now)!;
+    expect(request).toMatchObject({ title: 'Void a sale', boundAmount: null, shownAmount: 99 });
+    expect(decisionPayload(request, 'approve', ' Mona ', '')).toEqual({
+      id: 'apr-2',
+      decision: 'approve',
+      approval_action: 'void_sale',
+      approval_resource_id: 'sale-1',
+      approval_amount: null,
+      approver_name: 'Mona',
+    });
+    expect(decisionPayload(request, 'reject', 'Mona', ' Not this time ')['reason']).toBe(
+      'Not this time',
+    );
+  });
+
+  it('skips rows that are not a till request', () => {
+    expect(tillRequestFrom({ id: 'x', raw_payload: {} }, now)).toBeNull();
+  });
+});

@@ -1,0 +1,18 @@
+import { describe, expect, it } from 'vitest';
+import { parseScaleBarcode, scanMatchOf } from './scanner';
+
+describe('POS scanner helpers', () => {
+  it('parses EAN-13 variable-weight scale barcodes with prefix 20-29', () => {
+    expect(parseScaleBarcode('2000123004509')).toEqual({ plu: '123', weightKg: 0.45 });
+    expect(parseScaleBarcode('2900005012501')).toEqual({ plu: '5', weightKg: 1.25 });
+    expect(parseScaleBarcode('1234567890123')).toBeNull();
+    expect(parseScaleBarcode('2000000005001')).toBeNull();
+    expect(parseScaleBarcode('2000123000001')).toBeNull();
+  });
+
+  it('recognizes coupon matches from lookupBarcode responses', () => {
+    expect(
+      scanMatchOf({ matches: [{ entityType: 'coupon', entityId: 'cp-1', label: 'SAVE10' }] }, 'save10'),
+    ).toEqual({ kind: 'coupon', code: 'SAVE10' });
+  });
+});

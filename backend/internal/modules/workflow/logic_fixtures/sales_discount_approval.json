@@ -1,0 +1,106 @@
+[
+  {
+    "name": "cashier_over_limit_needs_manager",
+    "label": "Cashier gives 15% off",
+    "description": "Above the cashier's own limit a manager must approve.",
+    "input": {
+      "discount_pct": 15,
+      "role": "cashier",
+      "sale_total": 200
+    },
+    "expected": {
+      "requires_manager": true,
+      "auto_approve": false,
+      "rejection_reason": "This discount is above your limit. A manager or supervisor must approve it."
+    },
+    "templates": {
+      "variant:sales.discount.generous": {
+        "requires_manager": false,
+        "auto_approve": true
+      }
+    }
+  },
+  {
+    "name": "cashier_big_discount",
+    "label": "Cashier gives 40% off",
+    "description": "A large cashier discount needs a manager.",
+    "input": {
+      "discount_pct": 40,
+      "role": "cashier",
+      "sale_total": 300
+    },
+    "expected": {
+      "requires_manager": true,
+      "auto_approve": false
+    },
+    "templates": {
+      "variant:sales.discount.generous": {
+        "requires_manager": true,
+        "auto_approve": false,
+        "rejection_reason": "Cashiers require manager approval above 35% discount"
+      }
+    }
+  },
+  {
+    "name": "supervisor_over_limit_needs_manager",
+    "label": "Supervisor gives 30% off",
+    "description": "Above the supervisor's limit a manager must approve.",
+    "input": {
+      "discount_pct": 30,
+      "role": "supervisor",
+      "sale_total": 150
+    },
+    "expected": {
+      "requires_manager": true,
+      "auto_approve": false,
+      "rejection_reason": "This discount is above your limit. A manager or supervisor must approve it."
+    },
+    "templates": {
+      "variant:sales.discount.generous": {
+        "requires_manager": false,
+        "auto_approve": true
+      }
+    }
+  },
+  {
+    "name": "large_order_discount",
+    "label": "30% off a 3,000 order",
+    "description": "Big discounts on large orders need a manager.",
+    "input": {
+      "discount_pct": 30,
+      "role": "supervisor",
+      "sale_total": 3000
+    },
+    "expected": {
+      "requires_manager": true,
+      "auto_approve": false
+    },
+    "templates": {
+      "variant:sales.discount.generous": {
+        "requires_manager": true,
+        "auto_approve": false
+      }
+    }
+  },
+  {
+    "name": "manager_over_limit_needs_manager",
+    "label": "Manager gives 65% off",
+    "description": "Even managers need a second approval above their limit.",
+    "input": {
+      "discount_pct": 65,
+      "role": "manager",
+      "sale_total": 1500
+    },
+    "expected": {
+      "requires_manager": true,
+      "auto_approve": false
+    },
+    "templates": {
+      "variant:sales.discount.generous": {
+        "requires_manager": true,
+        "auto_approve": false,
+        "rejection_reason": "Discounts above 60% require manager approval"
+      }
+    }
+  }
+]

@@ -1,0 +1,151 @@
+package tax
+
+import (
+	"context"
+	"math"
+	"testing"
+
+	"github.com/LinearBits/linear-erp/internal/modules/tax/types"
+	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
+)
+
+type fakeTaxService struct {
+	types.Service
+	tenantID, companyID string
+}
+
+func (f *fakeTaxService) LineTaxes(_ context.Context, tenantID, companyID string, lines []plugincaps.LineTaxInput) ([]plugincaps.LineTax, error) {
+	f.tenantID, f.companyID = tenantID, companyID
+	return make([]plugincaps.LineTax, len(lines)), nil
+}
+
+type taxableFakeTaxService struct{ types.Service }
+
+func (taxableFakeTaxService) LineTaxes(_ context.Context, _, _ string, lines []plugincaps.LineTaxInput) ([]plugincaps.LineTax, error) {
+	out := make([]plugincaps.LineTax, len(lines))
+	for i, line := range lines {
+		if line.TaxCategory != plugincaps.TaxCategoryExempt {
+			out[i] = plugincaps.LineTax{Tax: line.Net * 0.1, Rate: 10}
+		}
+	}
+	return out, nil
+}
+
+// The port taxes in the caller's company.
+func TestTaxCalculationPort(t *testing.T) {
+	svc := &fakeTaxService{}
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})
+	if _, err := NewTaxCalculationPort(svc, nil).LineTaxes(ctx, []plugincaps.LineTaxInput{{Net: 1}}); err != nil || svc.tenantID != "t1" || svc.companyID != "c1" {
+		t.Fatalf("LineTaxes = %v, scope %s/%s", err, svc.tenantID, svc.companyID)
+	}
+}
+
+func TestFinalizeDocumentTaxOutput_InclusiveShipping(t *testing.T) {
+	out, err := finalizeDocumentTaxOutput(map[string]any{
+		"subtotal": 0.0, "line_tax_total": 0.0, "shipping_amount": 110.0,
+		"shipping_tax_rate": 10.0, "shipping_taxable": true, "prices_include_tax": true,
+	}, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if conv.ToFloat64(out["shipping_tax"]) != 10 || conv.ToFloat64(out["grand_total"]) != 110 {
+		t.Fatalf("inclusive shipping = %+v, want shipping_tax 10 grand 110", out)
+	}
+}
+
+func TestEvaluateDocumentLinesRejectsInvalidAmounts(t *testing.T) {
+	port := NewTaxCalculationPort(&fakeTaxService{}, nil)
+	for _, tc := range []struct {
+		name  string
+		input map[string]any
+	}{
+		{"invalid item", map[string]any{"items": []any{map[string]any{"amount": "unknown"}}}},
+		{"nonfinite item", map[string]any{"items": []any{map[string]any{"amount": math.NaN()}}}},
+		{"negative item", map[string]any{"items": []any{map[string]any{"amount": -1.0}}}},
+		{"negative item below one minor unit", map[string]any{"items": []any{map[string]any{"amount": -0.001}}}},
+		{"oversized item", map[string]any{"items": []any{map[string]any{"amount": math.MaxFloat64}}}},
+		{"invalid item shape", map[string]any{"items": []any{"not an item"}}},
+		{"invalid items list", map[string]any{"items": "not a list"}},
+		{"invalid shipping", map[string]any{"shipping_amount": "unknown"}},
+		{"negative shipping", map[string]any{"shipping_amount": -1.0}},
+		{"oversized shipping", map[string]any{"shipping_amount": math.MaxFloat64}},
+		{"invalid shipping rate", map[string]any{"shipping_tax_rate": "unknown"}},
+		{"oversized subtotal", map[string]any{"items": []any{
+			map[string]any{"amount": 4e16}, map[string]any{"amount": 4e16}, map[string]any{"amount": 4e16},
+		}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.input["currency"] = "USD"
+			if _, err := port.EvaluateDocumentLines(context.Background(), tc.input); err == nil {
+				t.Fatal("invalid document was accepted")
+			}
+		})
+	}
+}
+
+func TestEvaluateDocumentLinesAcceptsTypedItems(t *testing.T) {
+	port := NewTaxCalculationPort(&fakeTaxService{}, nil)
+	out, err := port.EvaluateDocumentLines(context.Background(), map[string]any{
+		"currency": "USD", "items": []map[string]any{{"amount": "12.50"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines, ok := out["lines"].([]map[string]any)
+	if !ok || len(lines) != 1 || conv.ToFloat64(lines[0]["amount"]) != 12.5 {
+		t.Fatalf("typed items = %+v", out["lines"])
+	}
+}
+
+func TestFinalizeDocumentTaxRejectsTotalOverflow(t *testing.T) {
+	port := NewTaxCalculationPort(&fakeTaxService{}, nil)
+	_, err := port.FinalizeDocumentTax(context.Background(), map[string]any{
+		"currency": "USD",
+		"items": []any{
+			map[string]any{"amount": 4e16},
+			map[string]any{"amount": 4e16},
+		},
+		"shipping_amount": 4e16,
+	})
+	if err == nil {
+		t.Fatal("document total beyond the supported minor-unit range was accepted")
+	}
+}
+
+func TestFinalizeDocumentTaxShippingOnly(t *testing.T) {
+	port := NewTaxCalculationPort(&fakeTaxService{}, nil)
+	out, err := port.FinalizeDocumentTax(context.Background(), map[string]any{
+		"currency": "USD", "shipping_amount": 110.0, "shipping_tax_rate": 10.0,
+		"shipping_taxable": true, "prices_include_tax": true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if conv.ToFloat64(out["shipping_tax"]) != 10 || conv.ToFloat64(out["grand_total"]) != 110 {
+		t.Fatalf("shipping-only document = %+v", out)
+	}
+}
+
+func TestFinalizeDocumentTaxZeroOverrideClearsLineAndShippingTax(t *testing.T) {
+	port := NewTaxCalculationPort(taxableFakeTaxService{}, nil)
+	input := map[string]any{
+		"currency": "USD", "items": []any{map[string]any{"amount": 100.0}},
+		"shipping_amount": 10.0, "shipping_tax_rate": 10.0, "shipping_taxable": true,
+	}
+	taxed, err := port.FinalizeDocumentTax(context.Background(), input)
+	if err != nil || conv.ToFloat64(taxed["tax_total"]) != 11 {
+		t.Fatalf("taxed document = %+v, err %v", taxed, err)
+	}
+	input["apply_zero_tax"] = true
+	zero, err := port.FinalizeDocumentTax(context.Background(), input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := zero["lines"].([]map[string]any)
+	if conv.ToFloat64(zero["tax_total"]) != 0 || conv.ToFloat64(zero["grand_total"]) != 110 ||
+		len(lines) != 1 || conv.ToFloat64(lines[0]["tax_amount"]) != 0 || len(lines[0]["taxes"].([]map[string]any)) != 0 {
+		t.Fatalf("zero-tax document = %+v", zero)
+	}
+}

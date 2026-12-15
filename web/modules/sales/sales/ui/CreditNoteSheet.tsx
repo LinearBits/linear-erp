@@ -1,0 +1,397 @@
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
+import {
+  Btn,
+  chromeText,
+  cn,
+  Field,
+  Skeleton,
+  TextArea,
+  TextInput,
+  useToast,
+} from '@linearbits/sdk/ui';
+import type { ErpRecord } from '@erp/kit/entity';
+import { currencyMinorUnits, formatMinorUnits, formatMoney, formatQuantity } from '@erp/kit/format';
+import { callErpFunction, listEntities } from '@erp-platform/api/client';
+import { useErpResource } from '@erp-platform/api/useErpResource';
+import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
+import { LoadFailed } from '@erp/components/HubParts';
+import { Sheet } from '@erp/components/Sheet';
+import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
+import {
+  checkCreditDraft,
+  creditableQty,
+  creditEstimate,
+  creditNoteRequest,
+  creditOutcome,
+  emptyCreditDraft,
+  fullCreditDraft,
+  issuedCreditText,
+  leftNet,
+  MAX_REASON,
+  quantityInput,
+  withQuantity,
+  creditableLines,
+  type CreditableLine,
+  type CreditDraftLine,
+  type CreditLineError,
+  type IssuedCreditNote,
+} from '../lib/creditNote';
+import { num, text } from '../lib/documents';
+import { errorText } from '../lib/format';
+
+const NOTE_FIELDS = ['id', 'status', 'total', 'discount', 'items'] as const;
+
+/**
+ * "Issue credit note" on a sales invoice: each line prefilled with what is
+ * left to credit, to lower by quantity or amount, a reason, and where the
+ * credit will go. The server prices, numbers, posts and applies the note.
+ */
+export function CreditNoteSheet({
+  invoice,
+  currency: companyCurrency,
+  onClose,
+  onIssued,
+}: {
+  readonly invoice: ErpRecord;
+  readonly currency: string | undefined;
+  readonly onClose: () => void;
+  readonly onIssued: (result: IssuedCreditNote) => void;
+}) {
+  const id = typeof invoice.id === 'string' ? invoice.id : '';
+  const number = text(invoice['invoice_number']) || 'this invoice';
+  const currency = text(invoice['currency']) || companyCurrency;
+  const digits = currencyMinorUnits(currency);
+  const minor = (value: number) => formatMinorUnits(value, currency);
+  const toast = useToast();
+  const formId = useId();
+  const formRef = useRef<HTMLFormElement>(null);
+  const notes = useErpResource(id ? `sales:credit-notes-of:${id}` : null, (signal) =>
+    listEntities('Invoice', {
+      filter: { credited_invoice_id: id, invoice_type: 'credit_note' },
+      fields: [...NOTE_FIELDS],
+      size: 200,
+      signal,
+    }).then((page) => page.items),
+  );
+  const lines = useMemo(
+    () => (notes.data ? creditableLines(invoice, notes.data, digits) : null),
+    [invoice, notes.data, digits],
+  );
+  const [edited, setEdited] = useState<readonly CreditDraftLine[] | null>(null);
+  const [reason, setReason] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  const [serverError, setServerError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const { guard, prompt } = useUnsavedChanges(!busy && (edited !== null || reason.trim() !== ''), {
+    body: 'The credit note has not been issued.',
+  });
+
+  const draft = edited ?? (lines ? fullCreditDraft(lines, digits) : []);
+  const check = lines ? checkCreditDraft(lines, draft, reason, digits, minor) : null;
+  const estimate =
+    lines && check ? creditEstimate(invoice, lines, check.planned, notes.data ?? [], digits) : null;
+  const nothingLeft =
+    !!lines && (lines.every((l) => leftNet(l) <= 0) || estimate?.leftToCredit === 0);
+
+  useEffect(() => {
+    if (attempt > 0) focusFirstInvalid(formRef.current);
+  }, [attempt]);
+
+  const setLine = (index: number, next: CreditDraftLine) => {
+    setEdited(draft.map((line, i) => (i === index ? next : line)));
+    setServerError(null);
+  };
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!check || busy) return;
+    if (check.reasonError || check.formError || Object.keys(check.lineErrors).length > 0) {
+      setAttempt((n) => n + 1);
+      return;
+    }
+    setBusy(true);
+    setServerError(null);
+    try {
+      const result =
+        (await callErpFunction<IssuedCreditNote | null>(
+          'issueCreditNote',
+          creditNoteRequest(id, reason, check.planned, digits),
+        )) ?? {};
+      toast.push(
+        issuedCreditText(result, (value) => formatMoney(value, currency)),
+        'success',
+      );
+      onIssued(result);
+    } catch (err) {
+      setServerError(errorText(err, 'The credit note was not issued. Try again.'));
+      setAttempt((n) => n + 1);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const close = () => {
+    if (!busy) guard(onClose);
+  };
+  const shown = attempt > 0;
+
+  return (
+    <>
+      <Sheet
+        open
+        onClose={close}
+        title="Issue credit note"
+        subtitle={[`Invoice ${number}`, text(invoice['customer_name'])].filter(Boolean).join(' · ')}
+        footer={
+          <>
+            <Btn variant="quiet" disabled={busy} onClick={close}>
+              Cancel
+            </Btn>
+            <Btn
+              type="submit"
+              form={formId}
+              variant="primary"
+              loading={busy}
+              disabled={!lines || nothingLeft}
+            >
+              Issue credit note
+            </Btn>
+          </>
+        }
+      >
+        {notes.error ? (
+          <LoadFailed
+            title="Could not load the credit notes already issued for this invoice."
+            error={notes.error}
+            onRetry={notes.reload}
+          />
+        ) : !lines || !check || !estimate ? (
+          <div role="status" aria-label="Loading the invoice lines" className="flex flex-col gap-2">
+            <Skeleton className="h-20 w-full" />
+            <Skeleton className="h-20 w-full" />
+          </div>
+        ) : (
+          <form
+            id={formId}
+            ref={formRef}
+            noValidate
+            onSubmit={(e) => void submit(e)}
+            className="flex flex-col gap-3"
+          >
+            {serverError && <ErpFormError>{serverError}</ErpFormError>}
+            {shown && check.formError && <ErpFormError>{check.formError}</ErpFormError>}
+            <p className={cn(chromeText.sm, 'text-ink2')}>
+              {`Invoiced ${formatMoney(num(invoice['total']), currency)}`}
+              {estimate.creditedBefore > 0 &&
+                ` · credited before ${minor(estimate.creditedBefore)}`}
+              {` · left to credit ${minor(estimate.leftToCredit)}`}
+            </p>
+            {nothingLeft ? (
+              <p className={cn(chromeText.sm, 'text-ink')}>
+                {`Everything on ${number} is already credited.`}
+              </p>
+            ) : (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className={cn(chromeText.xs, 'text-ink3')}>
+                    Lower a quantity to credit part of a line, or the amount to lower its price.
+                  </p>
+                  <div className="flex gap-1">
+                    <Btn variant="quiet" onClick={() => setEdited(fullCreditDraft(lines, digits))}>
+                      Credit all
+                    </Btn>
+                    <Btn variant="quiet" onClick={() => setEdited(emptyCreditDraft(lines))}>
+                      Clear
+                    </Btn>
+                  </div>
+                </div>
+                <ul aria-label="Lines to credit" className="flex flex-col gap-2">
+                  {lines.map((line) => (
+                    <CreditLineRow
+                      key={line.index}
+                      line={line}
+                      entry={draft[line.index] ?? { quantity: '0', amount: '', restock: false }}
+                      error={check.lineErrors[line.index]}
+                      digits={digits}
+                      money={(value) => formatMoney(value, currency)}
+                      minor={minor}
+                      onChange={(next) => setLine(line.index, next)}
+                    />
+                  ))}
+                </ul>
+                <Field
+                  label="Reason"
+                  hint="Printed on the credit note."
+                  required
+                  error={shown ? (check.reasonError ?? undefined) : undefined}
+                >
+                  <TextArea
+                    rows={2}
+                    maxLength={MAX_REASON}
+                    value={reason}
+                    placeholder="For example: two items arrived damaged"
+                    onChange={(e) => {
+                      setReason(e.target.value);
+                      setServerError(null);
+                    }}
+                  />
+                </Field>
+                <CreditTotals
+                  invoice={invoice}
+                  number={number}
+                  lines={estimate.lines}
+                  discount={estimate.discount}
+                  total={estimate.total}
+                  digits={digits}
+                  minor={minor}
+                />
+              </>
+            )}
+          </form>
+        )}
+      </Sheet>
+      {prompt}
+    </>
+  );
+}
+
+function CreditLineRow({
+  line,
+  entry,
+  error,
+  digits,
+  money,
+  minor,
+  onChange,
+}: {
+  readonly line: CreditableLine;
+  readonly entry: CreditDraftLine;
+  readonly error: CreditLineError | undefined;
+  readonly digits: number;
+  readonly money: (value: number) => string;
+  readonly minor: (value: number) => string;
+  readonly onChange: (next: CreditDraftLine) => void;
+}) {
+  const left = leftNet(line);
+  const credited = Number(entry.quantity) > 0;
+  return (
+    <li className="rounded-[var(--radius)] border border-edge p-2.5">
+      <div className="flex items-baseline justify-between gap-2">
+        <div className="min-w-0">
+          <p className={cn(chromeText.sm, 'truncate font-medium text-ink')}>{line.name}</p>
+          {line.detail && <p className={cn(chromeText.xs, 'truncate text-ink3')}>{line.detail}</p>}
+        </div>
+        <p className={cn(chromeText.xs, 'shrink-0 text-ink2 tabular-nums')}>
+          {`${formatQuantity(line.quantity)} × ${money(line.unitPrice)} · ${minor(line.net)}`}
+        </p>
+      </div>
+      {line.creditedNet > 0 && (
+        <p className={cn(chromeText.xs, 'text-ink3')}>
+          {`Credited before: ${minor(line.creditedNet)}`}
+        </p>
+      )}
+      {left <= 0 ? (
+        <p className={cn(chromeText.xs, 'mt-1 font-medium text-ink2')}>Fully credited</p>
+      ) : (
+        <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-start">
+          <Field
+            dense
+            label="Quantity"
+            hint={`Up to ${quantityInput(creditableQty(line))}`}
+            error={error?.quantity}
+          >
+            <TextInput
+              inputMode="decimal"
+              autoComplete="off"
+              aria-label={`Quantity to credit, ${line.name}`}
+              value={entry.quantity}
+              onChange={(e) => onChange(withQuantity(line, entry, e.target.value, digits))}
+            />
+          </Field>
+          <Field
+            dense
+            label="Amount before tax"
+            hint={`Up to ${minor(left)}`}
+            error={error?.amount}
+          >
+            <TextInput
+              inputMode="decimal"
+              autoComplete="off"
+              aria-label={`Amount before tax to credit, ${line.name}`}
+              value={entry.amount}
+              disabled={!credited}
+              onChange={(e) => onChange({ ...entry, amount: e.target.value })}
+            />
+          </Field>
+          {line.isProduct && (
+            <label
+              className={cn(
+                chromeText.sm,
+                'col-span-2 flex items-center gap-1.5 text-ink2 sm:col-span-1 sm:mt-6',
+              )}
+            >
+              <input
+                type="checkbox"
+                aria-label={`Put back in stock, ${line.name}`}
+                checked={entry.restock}
+                disabled={!credited}
+                onChange={(e) => onChange({ ...entry, restock: e.target.checked })}
+              />
+              Put back in stock
+            </label>
+          )}
+        </div>
+      )}
+    </li>
+  );
+}
+
+function CreditTotals({
+  invoice,
+  number,
+  lines,
+  discount,
+  total,
+  digits,
+  minor,
+}: {
+  readonly invoice: ErpRecord;
+  readonly number: string;
+  readonly lines: number;
+  readonly discount: number;
+  readonly total: number;
+  readonly digits: number;
+  readonly minor: (value: number) => string;
+}) {
+  const { offInvoice, toCustomer } = creditOutcome(invoice, total, digits);
+  const row = 'flex justify-between gap-3 tabular-nums';
+  return (
+    <div
+      className={cn(chromeText.sm, 'flex flex-col gap-1 rounded-[var(--radius)] bg-panel2 p-2.5')}
+    >
+      <p className={row}>
+        <span className="text-ink2">Lines before tax</span>
+        <span className="text-ink">{minor(lines)}</span>
+      </p>
+      {discount > 0 && (
+        <p className={row}>
+          <span className="text-ink2">Share of the invoice discount</span>
+          <span className="text-ink">{`−${minor(discount)}`}</span>
+        </p>
+      )}
+      <p className={cn(row, 'font-semibold')}>
+        <span className="text-ink">Credit with tax, about</span>
+        <span className="text-ink">{minor(total)}</span>
+      </p>
+      <p className={cn(chromeText.xs, 'text-ink3')}>
+        {total <= 0
+          ? 'Enter what to credit to see where it goes.'
+          : offInvoice <= 0
+            ? `${number} is paid, so the credit goes to the customer's other open invoices or stays on their account. You can apply it from the credit note later.`
+            : toCustomer <= 0
+              ? `It comes off what ${number} still owes.`
+              : `${minor(offInvoice)} comes off what ${number} still owes; the other ${minor(toCustomer)} goes to the customer's other open invoices or stays on their account.`}
+      </p>
+    </div>
+  );
+}

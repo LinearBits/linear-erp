@@ -1,0 +1,367 @@
+/** @vitest-environment happy-dom */
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { MemoryRouter, useLocation } from 'react-router-dom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { usePageShortcuts } from '@erp/components/pageKeys';
+import { SalesDocumentView } from './SalesDocumentView';
+
+const { reload, doc, invoke, printElement, updateEntity, denied } = vi.hoisted(() => ({
+  denied: new Set<string>(),
+  reload: vi.fn(),
+  invoke: vi.fn(),
+  updateEntity: vi.fn<() => Promise<unknown>>(),
+  doc: {
+    data: undefined as Record<string, unknown> | undefined,
+    error: 'Not found' as string | null,
+  },
+  printElement: vi.fn(),
+}));
+
+vi.mock('@erp-platform/api/client', () => ({
+  callErpFunction: invoke,
+  fetchEntitiesById: vi.fn(),
+  getEntity: vi.fn(),
+  listEntities: vi.fn(),
+  updateEntity,
+}));
+vi.mock('@erp-platform/api/useErpResource', () => ({
+  invalidateErpResources: vi.fn(),
+  useErpResource: (key: string | null) => {
+    if (key?.includes(':sales-doc:'))
+      return { ...doc, loading: false, reload, updatedAt: Date.now() };
+    const data = key?.startsWith('entity:Warehouse:pick:')
+      ? { items: [{ id: 'west', name: 'West warehouse' }], total: 1 }
+      : key === 'entity:Warehouse:label:west'
+        ? 'West warehouse'
+        : key?.startsWith('sales:credit-notes-of:')
+          ? []
+          : undefined;
+    return { data, error: null, loading: false, reload: vi.fn() };
+  },
+}));
+vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpCan: () => (permission: string) => !denied.has(permission),
+  useErpCompany: () => ({ id: 'co-1', name: 'Linear' }),
+  useErpCurrency: () => 'USD',
+}));
+vi.mock('@erp/components/ErpPage', () => ({
+  ErpPage: ({ actions, children }: { actions?: ReactNode; children: ReactNode }) => (
+    <main>
+      <header>{actions}</header>
+      {children}
+    </main>
+  ),
+}));
+vi.mock('@erp/components/printFrame', () => ({ printElement }));
+vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@linearbits/sdk/ui')>()),
+  useToast: () => ({ push: vi.fn() }),
+}));
+
+function Where() {
+  const location = useLocation();
+  return <output data-testid="where">{`${location.pathname}${location.search}`}</output>;
+}
+
+function Shortcuts() {
+  const keys = usePageShortcuts();
+  return (
+    <output data-testid="shortcuts">
+      {keys.map((shortcut) => `${shortcut.key}: ${shortcut.label}`).join(', ')}
+    </output>
+  );
+}
+
+afterEach(() => {
+  cleanup();
+  denied.clear();
+  doc.data = undefined;
+  doc.error = 'Not found';
+  printElement.mockClear();
+  invoke.mockReset();
+  updateEntity.mockReset();
+});
+
+describe('SalesDocumentView', () => {
+  it('lets a salesperson supply a warehouse after automatic selection is refused', async () => {
+    doc.error = null;
+    doc.data = {
+      id: 'order-1',
+      order_number: 'SO-0001',
+      status: 'confirmed',
+      total: 75,
+      items: [{ product_id: 'bolt', quantity: 1, unit_price: 75 }],
+    };
+    invoke
+      .mockRejectedValueOnce(new Error('Choose the warehouse the goods ship from'))
+      .mockResolvedValueOnce({ invoice_id: 'inv-1' });
+    render(
+      <MemoryRouter initialEntries={['/erp/sales/order?id=order-1']}>
+        <SalesDocumentView kind="order" />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Create invoice' }));
+    const sheet = screen.getByRole('dialog', { name: 'Create invoice' });
+    const create = within(sheet).getByRole('button', { name: 'Create invoice' });
+    fireEvent.click(create);
+    expect((await within(sheet).findByRole('alert')).textContent).toContain('Choose the warehouse');
+    expect(invoke).toHaveBeenNthCalledWith(1, 'invoiceSalesOrder', { sales_order_id: 'order-1' });
+    fireEvent.focus(within(sheet).getByRole('combobox', { name: 'Ship-from warehouse' }));
+    fireEvent.click(await within(sheet).findByRole('option', { name: 'West warehouse' }));
+    fireEvent.click(create);
+    expect(invoke).toHaveBeenNthCalledWith(2, 'invoiceSalesOrder', {
+      sales_order_id: 'order-1',
+      warehouse_id: 'west',
+    });
+    await act(async () => {});
+    expect(screen.queryByRole('dialog', { name: 'Create invoice' })).toBeNull();
+  });
+
+  it('asks which invoice a credit note applies to, with or without warehouse access', () => {
+    denied.add('warehouse:view');
+    doc.error = null;
+    doc.data = {
+      id: 'cn-1',
+      invoice_number: 'CN-0001',
+      invoice_type: 'credit_note',
+      status: 'sent',
+      total: 30,
+      balance_due: 30,
+      items: [],
+    };
+    render(
+      <MemoryRouter initialEntries={['/erp/sales/credit-note?id=cn-1']}>
+        <SalesDocumentView kind="credit-note" />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Apply to invoice' }));
+    const sheet = screen.getByRole('dialog', { name: 'Apply to invoice' });
+    expect(within(sheet).getByRole('combobox', { name: 'Sales invoice' })).toBeTruthy();
+  });
+
+  it('shows the page-level failure card when the document does not load', () => {
+    render(
+      <MemoryRouter initialEntries={['/erp/sales/invoice?id=inv-1']}>
+        <SalesDocumentView kind="invoice" />
+      </MemoryRouter>,
+    );
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toContain('Could not load this invoice.');
+    expect(alert.textContent).toContain('Not found');
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it('asks which document to open when the link names none', () => {
+    render(
+      <MemoryRouter initialEntries={['/erp/sales/invoice']}>
+        <SalesDocumentView kind="invoice" />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('heading', { name: 'Open an invoice' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Browse all invoices' })).toBeTruthy();
+  });
+
+  it('says an overdue invoice has no next step, with the right article', () => {
+    denied.add('payment:create');
+    denied.add('invoices:create');
+    doc.error = null;
+    doc.data = {
+      id: 'inv-2',
+      invoice_number: 'INV-0043',
+      invoice_type: 'sales',
+      status: 'overdue',
+      total: 80,
+      items: [],
+    };
+    render(
+      <MemoryRouter initialEntries={['/erp/sales/invoice?id=inv-2']}>
+        <SalesDocumentView kind="invoice" />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText('An overdue invoice has nothing more you can do here.')).toBeTruthy();
+  });
+
+  it('offers a payment instead of saying an open invoice has no next step', () => {
+    doc.error = null;
+    doc.data = {
+      id: 'inv-3',
+      invoice_number: 'INV-0044',
+      invoice_type: 'sales',
+      status: 'overdue',
+      total: 80,
+      balance_due: 80,
+      items: [],
+    };
+    render(
+      <MemoryRouter initialEntries={['/erp/sales/invoice?id=inv-3']}>
+        <SalesDocumentView kind="invoice" />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('link', { name: /Record payment/ })).toBeTruthy();
+    expect(screen.queryByText(/has nothing more you can do here/)).toBeNull();
+  });
+
+  it('issues a credit note for part of a paid invoice, then opens it', async () => {
+    doc.error = null;
+    doc.data = {
+      id: 'inv-5',
+      invoice_number: 'INV-0050',
+      invoice_type: 'sales',
+      customer_name: 'Acme',
+      status: 'paid',
+      currency: 'USD',
+      total: 114,
+      balance_due: 0,
+      items: [{ product_id: 'desk', product_name: 'Desk', quantity: 2, unit_price: 50 }],
+    };
+    invoke.mockResolvedValueOnce({ credit_note_id: 'cn-9', credit_note_number: 'CN-0009' });
+    render(
+      <MemoryRouter initialEntries={['/erp/sales/invoice?id=inv-5']}>
+        <SalesDocumentView kind="invoice" />
+        <Where />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Issue credit note' }));
+    const sheet = screen.getByRole('dialog', { name: 'Issue credit note' });
+    const quantity = within(sheet).getByRole<HTMLInputElement>('textbox', {
+      name: 'Quantity to credit, Desk',
+    });
+    const amount = within(sheet).getByRole<HTMLInputElement>('textbox', {
+      name: 'Amount before tax to credit, Desk',
+    });
+    expect([quantity.value, amount.value]).toEqual(['2', '100.00']);
+    fireEvent.change(quantity, { target: { value: '1' } });
+    expect(amount.value).toBe('50.00');
+    fireEvent.click(within(sheet).getByRole('checkbox', { name: /^Put back in stock, / }));
+    expect(within(sheet).getByText(/INV-0050 is paid, so the credit goes/)).toBeTruthy();
+    const issue = within(sheet).getByRole('button', { name: 'Issue credit note' });
+    fireEvent.click(issue);
+    expect(await within(sheet).findByText('Say why you are crediting this invoice.')).toBeTruthy();
+    expect(invoke).not.toHaveBeenCalled();
+    fireEvent.change(within(sheet).getByRole('textbox', { name: /Reason/ }), {
+      target: { value: 'Scratched' },
+    });
+    fireEvent.click(issue);
+    await act(async () => {});
+    expect(invoke).toHaveBeenCalledWith('issueCreditNote', {
+      invoice_id: 'inv-5',
+      reason: 'Scratched',
+      lines: [{ line: 0, quantity: 1, amount: 50, restock: true }],
+    });
+    expect(screen.getByTestId('where').textContent).toBe('/erp/sales/credit-note?id=cn-9');
+  });
+
+  it('sends a till sale back through a POS return, not a credit note', () => {
+    doc.error = null;
+    doc.data = {
+      id: 'inv-6',
+      invoice_number: 'INV-0051',
+      invoice_type: 'sales',
+      sale_id: 'sale-1',
+      status: 'paid',
+      total: 10,
+      balance_due: 0,
+      items: [],
+    };
+    render(
+      <MemoryRouter initialEntries={['/erp/sales/invoice?id=inv-6']}>
+        <SalesDocumentView kind="invoice" />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole('button', { name: 'Issue credit note' })).toBeNull();
+  });
+
+  it('shows the document as the customer sees it, and prints it with p', () => {
+    doc.error = null;
+    doc.data = {
+      id: 'inv-1',
+      invoice_number: 'INV-0042',
+      invoice_type: 'sales',
+      customer_name: 'Acme',
+      status: 'sent',
+      total: 120,
+      items: [{ product_name: 'Desk', quantity: 1, unit_price: 120 }],
+    };
+    render(
+      <MemoryRouter initialEntries={['/erp/sales/invoice?id=inv-1']}>
+        <SalesDocumentView kind="invoice" />
+        <Shortcuts />
+      </MemoryRouter>,
+    );
+    expect(document.querySelector('[data-paper]')?.textContent).toContain('Desk');
+    expect(screen.getByTestId('shortcuts').textContent).toBe('p: Print');
+    expect(screen.getByText(/^Updated/)).toBeTruthy();
+    const print = screen.getByRole('button', { name: 'Print' });
+    expect(print.getAttribute('aria-keyshortcuts')).toBe('p');
+    fireEvent.keyDown(document.body, { key: 'p' });
+    expect(printElement).toHaveBeenCalledOnce();
+  });
+
+  it('confirms a cancel with a distinct way to keep the document, and sends as a primary step', () => {
+    doc.error = null;
+    doc.data = {
+      id: 'q-1',
+      quotation_number: 'Q-0007',
+      customer_name: 'Acme',
+      status: 'sent',
+      total: 50,
+      items: [],
+    };
+    render(
+      <MemoryRouter initialEntries={['/erp/sales/quotation?id=q-1']}>
+        <SalesDocumentView kind="quotation" />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    let ask = screen.getByRole('alertdialog', { name: 'Cancel this quotation?' });
+    expect(within(ask).getByRole('button', { name: 'Cancel' }).className).toContain(
+      'shared-btn--danger',
+    );
+    fireEvent.click(within(ask).getByRole('button', { name: 'Keep quotation' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Email' }));
+    ask = screen.getByRole('alertdialog', { name: 'Email this quotation?' });
+    expect(within(ask).getByRole('button', { name: 'Send' }).className).toContain(
+      'shared-btn--primary',
+    );
+  });
+
+  it('keeps focus on a running step, then hands it to the next step once it no longer applies', async () => {
+    let settle: (value: unknown) => void = () => {};
+    updateEntity.mockImplementation(() => new Promise((resolve) => (settle = resolve)));
+    doc.error = null;
+    doc.data = {
+      id: 'q-2',
+      quotation_number: 'Q-0008',
+      customer_name: 'Acme',
+      status: 'draft',
+      total: 50,
+      items: [],
+    };
+    const view = () => (
+      <MemoryRouter initialEntries={['/erp/sales/quotation?id=q-2']}>
+        <SalesDocumentView kind="quotation" />
+      </MemoryRouter>
+    );
+    const { rerender } = render(view());
+    const send = screen.getByRole<HTMLButtonElement>('button', { name: 'Mark sent' });
+    send.focus();
+    fireEvent.click(send);
+    expect(updateEntity).toHaveBeenCalledWith('Quotation', 'q-2', { status: 'sent' });
+    expect(send.disabled).toBe(false);
+    expect(send.getAttribute('aria-busy')).toBe('true');
+    expect(send.getAttribute('aria-disabled')).toBe('true');
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Cancel' }).disabled).toBe(true);
+    expect(document.activeElement).toBe(send);
+
+    await act(async () => settle({}));
+    expect(send.getAttribute('aria-busy')).toBeNull();
+    doc.data = { ...doc.data, status: 'sent' };
+    rerender(view());
+    expect(screen.queryByRole('button', { name: 'Mark sent' })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Mark accepted' }));
+  });
+});

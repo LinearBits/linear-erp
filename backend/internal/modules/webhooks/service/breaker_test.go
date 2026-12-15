@@ -1,0 +1,80 @@
+package service
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/LinearBits/linear-erp/internal/platform/resilience"
+)
+
+// tripBreaker fails breakerMaxFailures deliveries to url.
+func tripBreaker(t *testing.T, r *breakerRegistry, url string) {
+	t.Helper()
+	for i := 0; i < breakerMaxFailures; i++ {
+		err := r.run(context.Background(), url, func(context.Context) error {
+			return resilience.EndpointError(nil, 503)
+		})
+		if err == nil || errors.Is(err, resilience.ErrCircuitOpen) {
+			t.Fatalf("failure %d: err = %v, want the endpoint error", i+1, err)
+		}
+	}
+}
+
+// A failing destination opens its own breaker; other destinations stay open
+// for delivery.
+func TestBreakerOpensPerDestination(t *testing.T) {
+	r := newBreakerRegistry()
+	const url = "https://dead.example.com/hook"
+	ctx := context.Background()
+	tripBreaker(t, r, url)
+
+	delivered := false
+	err := r.run(ctx, url, func(context.Context) error { delivered = true; return nil })
+	if !errors.Is(err, resilience.ErrCircuitOpen) || delivered {
+		t.Fatalf("open breaker let a delivery through: err=%v delivered=%v", err, delivered)
+	}
+	if err := r.run(ctx, "https://healthy.example.com/hook", func(context.Context) error { return nil }); err != nil {
+		t.Fatalf("unrelated destination breaker must remain closed: %v", err)
+	}
+}
+
+// After the cooldown one delivery probes the destination: a success closes
+// the breaker, so deliveries deferred while it was open are sent again.
+func TestBreakerRecoversAfterCooldown(t *testing.T) {
+	r := newBreakerRegistry()
+	r.resetTimeout = 20 * time.Millisecond
+	const url = "https://flaky.example.com/hook"
+	ctx := context.Background()
+	tripBreaker(t, r, url)
+	if err := r.run(ctx, url, func(context.Context) error { return nil }); !errors.Is(err, resilience.ErrCircuitOpen) {
+		t.Fatalf("breaker should be open before the cooldown: %v", err)
+	}
+
+	time.Sleep(40 * time.Millisecond)
+	probed := false
+	if err := r.run(ctx, url, func(context.Context) error { probed = true; return nil }); err != nil || !probed {
+		t.Fatalf("no probe after the cooldown: err=%v probed=%v", err, probed)
+	}
+	if err := r.run(ctx, url, func(context.Context) error { return nil }); err != nil {
+		t.Fatalf("breaker should be closed after a successful probe: %v", err)
+	}
+}
+
+// A failed probe reopens the breaker for another cooldown.
+func TestBreakerFailedProbeReopens(t *testing.T) {
+	r := newBreakerRegistry()
+	r.resetTimeout = 20 * time.Millisecond
+	const url = "https://down.example.com/hook"
+	ctx := context.Background()
+	tripBreaker(t, r, url)
+
+	time.Sleep(40 * time.Millisecond)
+	if err := r.run(ctx, url, func(context.Context) error { return resilience.EndpointError(nil, 502) }); err == nil || errors.Is(err, resilience.ErrCircuitOpen) {
+		t.Fatalf("probe did not run: %v", err)
+	}
+	if err := r.run(ctx, url, func(context.Context) error { return nil }); !errors.Is(err, resilience.ErrCircuitOpen) {
+		t.Fatalf("breaker should reopen after a failed probe: %v", err)
+	}
+}

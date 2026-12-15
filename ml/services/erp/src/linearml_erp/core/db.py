@@ -1,0 +1,198 @@
+"""Postgres access layer (read-only for the ERP; owns the ``ml`` schema).
+
+All engine creation is lazy so the package imports fine with no database. Data
+pulls should go through ``linearml_erp.core.data_access`` which adds tenant scoping
+and synthetic fallback.
+"""
+
+from __future__ import annotations
+
+import re
+import threading
+from functools import lru_cache
+from typing import Any
+
+import pandas as pd
+from sqlalchemy import Engine, create_engine, text
+from sqlalchemy.exc import ProgrammingError
+
+from linearml_erp.core.config import get_settings
+from linearml_erp.core.logging import get_logger
+
+log = get_logger(__name__)
+
+_PG_IDENT_RE = re.compile(r"^[a-z_][a-z0-9_]{0,62}$")
+_engine_lock = threading.Lock()
+
+
+def _validate_pg_ident(value: str, *, kind: str) -> str:
+    if not isinstance(value, str) or not _PG_IDENT_RE.fullmatch(value):
+        raise ValueError(f"invalid Postgres {kind} identifier: {value!r}")
+    return value
+
+
+class DatabaseUnavailable(RuntimeError):
+    """Raised when the ERP database can't be reached or queried."""
+
+
+class SchemaError(RuntimeError):
+    """Raised when an ERP SQL query fails due to a schema, column, or syntax error."""
+
+
+@lru_cache
+def get_engine() -> Engine:
+    s = get_settings().db
+    connect_args: dict[str, Any] = {}
+    if s.url.startswith("postgresql"):
+        connect_args = {
+            "connect_timeout": s.connect_timeout,
+            "options": f"-c statement_timeout={s.statement_timeout_ms}",
+        }
+    return create_engine(
+        s.url,
+        pool_pre_ping=True,
+        pool_size=s.pool_size,
+        connect_args=connect_args,
+        future=True,
+    )
+
+
+def dispose_engine() -> None:
+    """Dispose the cached SQLAlchemy engine if one has been initialized."""
+    with _engine_lock:
+        if get_engine.cache_info().currsize == 0:
+            return
+        engine = get_engine()
+        get_engine.cache_clear()
+    engine.dispose()
+
+
+def _apply_rls(conn: Any, tenant_id: str | None) -> None:
+    """Set the ERP's RLS GUC for this transaction.
+
+    The ERP enforces ``FORCE ROW LEVEL SECURITY`` with policies keyed on
+    ``current_setting('app.tenant_id')``. We set it per-transaction so the
+    read-only role only sees the requested tenant. Without a tenant the GUC is
+    cleared: pooled (all-tenant) training sees every tenant only when
+    ``pooled_bypass_rls`` is on and the role itself has BYPASSRLS, since no
+    session setting lifts tenant isolation.
+    """
+    s = get_settings().db
+    if not s.url.startswith("postgresql"):
+        return
+    if tenant_id:
+        conn.execute(
+            text("SELECT set_config('app.tenant_id', :tid, true)"), {"tid": str(tenant_id)}
+        )
+        return
+    conn.execute(text("SELECT set_config('app.tenant_id', '', true)"))
+    if s.pooled_bypass_rls:
+        _require_bypass_role(conn, s.url)
+
+
+_bypass_role_checked: set[str] = set()
+
+
+def _require_bypass_role(conn: Any, url: str) -> None:
+    """Fail pooled reads on a role row-level security still binds.
+
+    Such a role would read no tenant rows at all, and a model trained on that
+    looks healthy. Checked once per database URL.
+    """
+    if url in _bypass_role_checked:
+        return
+    bypasses = conn.execute(
+        text("SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = current_user")
+    ).scalar()
+    if not bypasses:
+        raise PermissionError(
+            "db.pooled_bypass_rls needs a database role with BYPASSRLS: "
+            "no session setting lifts the ERP's tenant isolation"
+        )
+    _bypass_role_checked.add(url)
+
+
+def fetch_df(sql: str, params: dict[str, Any] | None = None) -> pd.DataFrame:
+    """Run a SELECT and return a DataFrame.
+
+    Opens a transaction so ``SET LOCAL``-style RLS scoping applies to the query.
+    SQL syntax/schema failures (``ProgrammingError``) raise :class:`SchemaError`
+    so broken queries are not silently masked as an unreachable database; all
+    other failures raise :class:`DatabaseUnavailable`.
+    """
+    params = params or {}
+    try:
+        with get_engine().begin() as conn:
+            _apply_rls(conn, params.get("tenant_id"))
+            return pd.read_sql(text(sql), conn, params=params)
+    except ProgrammingError as exc:
+        log.error("db.schema_error", error=str(exc))
+        raise SchemaError(str(exc)) from exc
+    except Exception as exc:
+        log.warning("db.fetch_failed", error=str(exc))
+        raise DatabaseUnavailable(str(exc)) from exc
+
+
+def execute(
+    sql: str,
+    params: dict[str, Any] | None = None,
+    *,
+    tenant_id: str | None = None,
+) -> None:
+    resolved_tenant_id = tenant_id
+    if resolved_tenant_id is None and isinstance(params, dict):
+        raw_tid = params.get("tenant_id")
+        resolved_tenant_id = None if raw_tid is None else str(raw_tid)
+    with get_engine().begin() as conn:
+        _apply_rls(conn, resolved_tenant_id)
+        conn.execute(text(sql), params or {})
+
+
+def executemany(
+    sql: str,
+    rows: list[dict[str, Any]],
+    *,
+    tenant_id: str | None = None,
+) -> int:
+    """Run a parameterised INSERT/UPDATE for many rows in one transaction.
+
+    Used by the opt-in ERP writeback adapters where we need explicit ``CAST``s
+    (uuid/jsonb/vector) that pandas ``to_sql`` can't express. Returns row count.
+    """
+    if not rows:
+        return 0
+    resolved_tenant_id = tenant_id
+    if resolved_tenant_id is None:
+        raw_tid = rows[0].get("tenant_id")
+        resolved_tenant_id = None if raw_tid is None else str(raw_tid)
+    with get_engine().begin() as conn:
+        _apply_rls(conn, resolved_tenant_id)
+        conn.execute(text(sql), rows)
+    return len(rows)
+
+
+def ensure_ml_schema(schema: str | None = None) -> None:
+    """Create the ML-owned schema if it doesn't exist."""
+    target = _validate_pg_ident(schema or get_settings().db.ml_schema, kind="schema")
+    execute(f'CREATE SCHEMA IF NOT EXISTS "{target}"')
+
+
+def write_df(
+    df: pd.DataFrame, table: str, if_exists: str = "append", schema: str | None = None
+) -> int:
+    """Write a DataFrame into the ML-owned schema. Returns row count."""
+    if df.empty:
+        return 0
+    target_schema = _validate_pg_ident(schema or get_settings().db.ml_schema, kind="schema")
+    target_table = _validate_pg_ident(table, kind="table")
+    ensure_ml_schema(target_schema)
+    df.to_sql(
+        target_table,
+        get_engine(),
+        schema=target_schema,
+        if_exists=if_exists,
+        index=False,
+        method="multi",
+        chunksize=1000,
+    )
+    return len(df)

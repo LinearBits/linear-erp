@@ -1,0 +1,162 @@
+{
+  "nodes": [
+    {
+      "id": "e4f66e1e-dea7-5856-a935-41059426d414",
+      "type": "inputNode",
+      "position": {
+        "x": 120,
+        "y": 48
+      },
+      "name": "Leave request policy input"
+    },
+    {
+      "id": "8b557354-3628-5eec-81db-a0cc4d8e7e69",
+      "type": "decisionTableNode",
+      "position": {
+        "x": 120,
+        "y": 228
+      },
+      "name": "Leave request policy",
+      "content": {
+        "hitPolicy": "first",
+        "inputs": [
+          {
+            "field": "requested_by_hr",
+            "id": "inpHR",
+            "name": "Booked by HR",
+            "type": "expression"
+          },
+          {
+            "field": "notice_days",
+            "id": "inpNotice",
+            "name": "Notice days",
+            "type": "expression"
+          },
+          {
+            "field": "min_notice_days",
+            "id": "inpMinNotice",
+            "name": "Notice needed",
+            "type": "expression"
+          },
+          {
+            "field": "balance_capped",
+            "id": "inpCapped",
+            "name": "Draws on a balance",
+            "type": "expression"
+          },
+          {
+            "field": "requested_days",
+            "id": "inpDays",
+            "name": "Working days",
+            "type": "expression"
+          },
+          {
+            "field": "balance_available",
+            "id": "inpBalance",
+            "name": "Days available",
+            "type": "expression"
+          },
+          {
+            "field": "is_paid",
+            "id": "inpPaid",
+            "name": "Paid leave",
+            "type": "expression"
+          }
+        ],
+        "outputs": [
+          {
+            "field": "allowed",
+            "id": "outAllowed",
+            "name": "Allowed",
+            "type": "expression"
+          },
+          {
+            "field": "reason",
+            "id": "outReason",
+            "name": "Reason",
+            "type": "expression"
+          },
+          {
+            "field": "max_days",
+            "id": "outMaxDays",
+            "name": "Max days per request",
+            "type": "expression"
+          },
+          {
+            "field": "deduct_pay",
+            "id": "outDeduct",
+            "name": "Deducts pay",
+            "type": "expression"
+          }
+        ],
+        "rules": [
+          {
+            "_id": "rule-short-notice",
+            "inpHR": "false",
+            "inpNotice": "< min_notice_days",
+            "inpMinNotice": "> 0",
+            "inpCapped": "",
+            "inpDays": "",
+            "inpBalance": "",
+            "inpPaid": "",
+            "outAllowed": "false",
+            "outReason": "\"short_notice\"",
+            "outMaxDays": "0",
+            "outDeduct": "is_paid == false"
+          },
+          {
+            "_id": "rule-over-balance",
+            "inpHR": "",
+            "inpNotice": "",
+            "inpMinNotice": "",
+            "inpCapped": "true",
+            "inpDays": "> balance_available",
+            "inpBalance": "",
+            "inpPaid": "",
+            "outAllowed": "false",
+            "outReason": "\"over_balance\"",
+            "outMaxDays": "0",
+            "outDeduct": "is_paid == false"
+          },
+          {
+            "_id": "rule-allowed",
+            "inpHR": "",
+            "inpNotice": "",
+            "inpMinNotice": "",
+            "inpCapped": "",
+            "inpDays": "",
+            "inpBalance": "",
+            "inpPaid": "",
+            "outAllowed": "true",
+            "outReason": "\"\"",
+            "outMaxDays": "0",
+            "outDeduct": "is_paid == false"
+          }
+        ]
+      }
+    },
+    {
+      "id": "4803a960-51d9-5775-a976-33d0dcdac092",
+      "type": "outputNode",
+      "position": {
+        "x": 120,
+        "y": 408
+      },
+      "name": "Response"
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-in-table",
+      "sourceId": "e4f66e1e-dea7-5856-a935-41059426d414",
+      "type": "edge",
+      "targetId": "8b557354-3628-5eec-81db-a0cc4d8e7e69"
+    },
+    {
+      "id": "edge-table-out",
+      "sourceId": "8b557354-3628-5eec-81db-a0cc4d8e7e69",
+      "type": "edge",
+      "targetId": "4803a960-51d9-5775-a976-33d0dcdac092"
+    }
+  ]
+}

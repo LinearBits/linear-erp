@@ -1,0 +1,122 @@
+[
+  {
+    "id": "USD",
+    "code": "USD",
+    "name": "US Dollar",
+    "symbol": "$",
+    "decimal_places": 2,
+    "is_active": true,
+    "created_at": "2026-01-01T00:00:00Z",
+    "updated_at": "2026-01-01T00:00:00Z"
+  },
+  {
+    "id": "EUR",
+    "code": "EUR",
+    "name": "Euro",
+    "symbol": "€",
+    "decimal_places": 2,
+    "is_active": true,
+    "created_at": "2026-01-01T00:00:00Z",
+    "updated_at": "2026-01-01T00:00:00Z"
+  },
+  {
+    "id": "GBP",
+    "code": "GBP",
+    "name": "British Pound",
+    "symbol": "£",
+    "decimal_places": 2,
+    "is_active": true,
+    "created_at": "2026-01-01T00:00:00Z",
+    "updated_at": "2026-01-01T00:00:00Z"
+  },
+  {
+    "id": "CAD",
+    "code": "CAD",
+    "name": "Canadian Dollar",
+    "symbol": "C$",
+    "decimal_places": 2,
+    "is_active": true,
+    "created_at": "2026-01-01T00:00:00Z",
+    "updated_at": "2026-01-01T00:00:00Z"
+  },
+  {
+    "id": "AUD",
+    "code": "AUD",
+    "name": "Australian Dollar",
+    "symbol": "A$",
+    "decimal_places": 2,
+    "is_active": true,
+    "created_at": "2026-01-01T00:00:00Z",
+    "updated_at": "2026-01-01T00:00:00Z"
+  },
+  {
+    "id": "CHF",
+    "code": "CHF",
+    "name": "Swiss Franc",
+    "symbol": "Fr.",
+    "decimal_places": 2,
+    "is_active": true,
+    "created_at": "2026-01-01T00:00:00Z",
+    "updated_at": "2026-01-01T00:00:00Z"
+  },
+  {
+    "id": "CNY",
+    "code": "CNY",
+    "name": "Chinese Yuan",
+    "symbol": "¥",
+    "decimal_places": 2,
+    "is_active": true,
+    "created_at": "2026-01-01T00:00:00Z",
+    "updated_at": "2026-01-01T00:00:00Z"
+  },
+  {
+    "id": "SAR",
+    "code": "SAR",
+    "name": "Saudi Riyal",
+    "symbol": "SR",
+    "decimal_places": 2,
+    "is_active": true,
+    "created_at": "2026-01-01T00:00:00Z",
+    "updated_at": "2026-01-01T00:00:00Z"
+  },
+  {
+    "id": "AED",
+    "code": "AED",
+    "name": "UAE Dirham",
+    "symbol": "DH",
+    "decimal_places": 2,
+    "is_active": true,
+    "created_at": "2026-01-01T00:00:00Z",
+    "updated_at": "2026-01-01T00:00:00Z"
+  },
+  {
+    "id": "KWD",
+    "code": "KWD",
+    "name": "Kuwaiti Dinar",
+    "symbol": "KD",
+    "decimal_places": 3,
+    "is_active": true,
+    "created_at": "2026-01-01T00:00:00Z",
+    "updated_at": "2026-01-01T00:00:00Z"
+  },
+  {
+    "id": "QAR",
+    "code": "QAR",
+    "name": "Qatari Rial",
+    "symbol": "QR",
+    "decimal_places": 2,
+    "is_active": true,
+    "created_at": "2026-01-01T00:00:00Z",
+    "updated_at": "2026-01-01T00:00:00Z"
+  },
+  {
+    "id": "EGP",
+    "code": "EGP",
+    "name": "Egyptian Pound",
+    "symbol": "E£",
+    "decimal_places": 2,
+    "is_active": true,
+    "created_at": "2026-01-01T00:00:00Z",
+    "updated_at": "2026-01-01T00:00:00Z"
+  }
+]

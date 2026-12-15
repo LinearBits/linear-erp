@@ -1,0 +1,387 @@
+import { useMemo, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  Boxes,
+  Building2,
+  Compass,
+  LayoutGrid,
+  LayoutTemplate,
+  Landmark,
+  List,
+  ListTree,
+  Package,
+  Puzzle,
+  Settings,
+  SlidersHorizontal,
+  Store,
+  Table2,
+  UserCircle,
+  type LucideIcon,
+} from 'lucide-react';
+import { chromeText, cn } from '@linearbits/sdk/ui';
+import { erpModulePath } from '@erp/erpPaths';
+import { formatCount } from '@erp/kit/format';
+import { useErpCan, useErpCompany } from '@erp/hooks/useErpSession';
+import { useScreenPref, useViewMode } from '@erp/hooks/useScreenPref';
+import { ButtonLink } from '@erp/components/ButtonLink';
+import { ErpPage } from '@erp/components/ErpPage';
+import { NoMatches } from '@erp/components/HubParts';
+import { PanelBoundary } from '@erp/components/PanelBoundary';
+import {
+  ErpGrid,
+  ErpSection,
+  ErpStack,
+  ErpSwitch,
+  ErpToolbar,
+  ViewToggle,
+} from '@erp/components/PageKit';
+import { MODULE_SETTINGS } from '../lib/settingsSchema';
+import { companyProfilePath } from '../lib/common';
+import { useModulesOn } from '../data';
+import {
+  SettingsResults,
+  SettingsSearchField,
+  useSettingsSearch,
+  useVisibleSettings,
+} from '../components/SettingsFinder';
+import { HubCard, type HubLayout } from './HubCard';
+import {
+  AppsSummary,
+  CompanySummary,
+  FinanceSummary,
+  HubKpis,
+  ModuleSummary,
+  PreferencesSummary,
+  ProfileSummary,
+  SetupSummary,
+  StockSummary,
+  TillSummary,
+} from './HubSummaries';
+
+const LAYOUTS = ['cards', 'list'] as const satisfies readonly HubLayout[];
+const LAYOUT_OPTIONS = [
+  { value: 'cards', label: 'Cards', icon: LayoutGrid },
+  { value: 'list', label: 'List', icon: List },
+] as const;
+const MATCH_LIMIT = 8;
+
+interface CardDef {
+  readonly id: string;
+  readonly group: 'business' | 'operations' | 'modules' | 'automation' | 'you';
+  readonly to: string;
+  readonly icon: LucideIcon;
+  readonly title: string;
+  readonly description: string;
+  readonly keywords: string;
+  readonly summary: ReactNode;
+}
+
+const GROUPS: readonly {
+  readonly id: CardDef['group'];
+  readonly title: string;
+  readonly hint: string;
+}[] = [
+  { id: 'business', title: 'Your business', hint: 'The company, its apps and the first steps.' },
+  {
+    id: 'operations',
+    title: 'Money, stock and the till',
+    hint: 'The rules every sale, receipt and posting follows.',
+  },
+  {
+    id: 'modules',
+    title: 'Module settings',
+    hint: 'Terms, numbering, approvals and pay for each app.',
+  },
+  {
+    id: 'automation',
+    title: 'Templates and automation',
+    hint: 'Printed documents, starter packs and business rules.',
+  },
+  { id: 'you', title: 'You', hint: 'Only you see these.' },
+];
+
+/**
+ * `/erp/settings`: every settings area as a card with its current values, so
+ * an owner sees how the business is set up at a glance and opens the one to
+ * change. Cards follow the enabled apps and the viewer's permissions; the
+ * viewer picks cards or a list, and whether current values show.
+ */
+export default function SettingsHubPage() {
+  const can = useErpCan();
+  const company = useErpCompany();
+  const has = useModulesOn();
+  const canAccounts = can('account:view') && has(['accounting']);
+  const [layout, setLayout] = useViewMode<HubLayout>(LAYOUTS, 'cards');
+  const [showValues, setShowValues] = useScreenPref<boolean>('values', true);
+  const search = useSettingsSearch(useVisibleSettings(), MATCH_LIMIT);
+  const { query, finder } = search;
+  const allPath = erpModulePath('settings', 'all');
+
+  const cards = useMemo<CardDef[]>(() => {
+    const out: CardDef[] = [
+      {
+        id: 'setup',
+        group: 'business',
+        to: erpModulePath('settings', 'getting-started'),
+        icon: Compass,
+        title: 'Getting started',
+        description: 'The first steps to get the business ready to sell.',
+        keywords: 'setup onboarding checklist first steps',
+        summary: <SetupSummary />,
+      },
+      {
+        id: 'company',
+        group: 'business',
+        to: companyProfilePath(company?.id),
+        icon: Building2,
+        title: 'Company profile',
+        description: 'Name, address, currency, time zone and what documents print.',
+        keywords: 'company address phone tax id logo currency timezone',
+        summary: <CompanySummary />,
+      },
+    ];
+    if (can('plugins:view'))
+      out.push({
+        id: 'apps',
+        group: 'business',
+        to: erpModulePath('settings', 'apps'),
+        icon: Puzzle,
+        title: 'Apps',
+        description: 'Turn the apps your business runs on or off.',
+        keywords: 'modules plugins enable disable',
+        summary: <AppsSummary />,
+      });
+    if (has(['accounting']))
+      out.push({
+        id: 'finance',
+        group: 'operations',
+        to: erpModulePath('settings', 'finance'),
+        icon: Landmark,
+        title: 'Finance',
+        description: 'Default accounts, fiscal year, currencies, aging and bill terms.',
+        keywords: 'accounting posting accounts fiscal year currency aging bills budgets',
+        summary: <FinanceSummary canAccounts={canAccounts} />,
+      });
+    if (has(['inventory']))
+      out.push({
+        id: 'inventory',
+        group: 'operations',
+        to: erpModulePath('settings', 'inventory'),
+        icon: Boxes,
+        title: 'Inventory',
+        description: 'Selling below zero, counts, barcodes and receiving.',
+        keywords: 'stock negative barcode counts receiving warehouse purchasing',
+        summary: <StockSummary />,
+      });
+    if (has(['pos']))
+      out.push({
+        id: 'pos',
+        group: 'operations',
+        to: erpModulePath('settings', 'pos'),
+        icon: Store,
+        title: 'Point of sale',
+        description: 'Payment methods, closing, discounts, voids, returns and till features.',
+        keywords: 'till pos cash card returns discounts registers gift cards',
+        summary: <TillSummary />,
+      });
+    for (const schema of MODULE_SETTINGS) {
+      if (!has(schema.backendModules)) continue;
+      out.push({
+        id: `module-${schema.category}`,
+        group: 'modules',
+        to: erpModulePath('settings', `configure/${schema.category}`),
+        icon: SlidersHorizontal,
+        title: schema.title,
+        description: schema.description,
+        keywords: schema.sections
+          .flatMap((s) => [s.title, ...s.fields.map((f) => f.label)])
+          .join(' '),
+        summary: <ModuleSummary schema={schema} />,
+      });
+    }
+    if (has(['templates']))
+      out.push(
+        {
+          id: 'templates',
+          group: 'automation',
+          to: erpModulePath('templates', 'catalog'),
+          icon: LayoutTemplate,
+          title: 'Document templates',
+          description: 'The layouts invoices, quotations and orders print with.',
+          keywords: 'templates invoice print layout partials',
+          summary: 'Defaults, partials and previews',
+        },
+        {
+          id: 'packs',
+          group: 'automation',
+          to: erpModulePath('templates', 'packs'),
+          icon: Package,
+          title: 'Industry packs',
+          description: 'Turn on the apps a retail, café or wholesale business needs.',
+          keywords: 'industry pack retail cafe wholesale starter',
+          summary: 'Retail · Café · Wholesale',
+        },
+      );
+    if (has(['workflow']))
+      out.push({
+        id: 'logic',
+        group: 'automation',
+        to: erpModulePath('workflow', 'logic'),
+        icon: Table2,
+        title: 'Business rules',
+        description: 'The decision rules pricing, promotions and the till follow.',
+        keywords: 'logic rules decision tables workflow templates',
+        summary: 'Rule catalog and starter templates',
+      });
+    out.push(
+      {
+        id: 'preferences',
+        group: 'you',
+        to: erpModulePath('settings', 'preferences'),
+        icon: Settings,
+        title: 'Preferences',
+        description: 'Your language, date and currency formats, and screen density.',
+        keywords: 'locale language date format currency density',
+        summary: <PreferencesSummary />,
+      },
+      {
+        id: 'profile',
+        group: 'you',
+        to: erpModulePath('settings', 'profile'),
+        icon: UserCircle,
+        title: 'My profile',
+        description: 'Your account and the contact details on your employee record.',
+        keywords: 'me profile phone emergency contact photo',
+        summary: <ProfileSummary />,
+      },
+    );
+    return out;
+  }, [has, can, company?.id, canAccounts]);
+
+  const q = query.trim().toLowerCase();
+  const shown = q
+    ? cards.filter((c) => `${c.title} ${c.description} ${c.keywords}`.toLowerCase().includes(q))
+    : cards;
+
+  return (
+    <ErpPage
+      icon={Settings}
+      eyebrow="Settings"
+      title="Settings"
+      description="How the business is set up, at a glance. Open a card to change it."
+      actions={
+        <ButtonLink to={allPath} variant="quiet" icon={<ListTree className="size-3.5" />}>
+          All settings
+        </ButtonLink>
+      }
+    >
+      <ErpStack>
+        <ErpToolbar
+          label="Find and arrange settings"
+          sticky
+          start={
+            <SettingsSearchField
+              search={search}
+              label="Search settings"
+              placeholder="Search settings…"
+              className="max-w-md"
+            />
+          }
+          end={
+            <>
+              <ErpSwitch label="Current values" checked={showValues} onChange={setShowValues} />
+              <ViewToggle
+                label="Layout"
+                options={LAYOUT_OPTIONS}
+                value={layout}
+                onChange={setLayout}
+              />
+            </>
+          }
+        />
+        {!q && (
+          <PanelBoundary what="the settings summary">
+            <HubKpis canAccounts={canAccounts} canApps={can('plugins:view')} />
+          </PanelBoundary>
+        )}
+        {q && finder.results.length > 0 && (
+          <ErpSection
+            id="matches"
+            title="Settings"
+            count={finder.results.length}
+            collapsible={false}
+            landmark
+            padded
+            resetKeys={[q]}
+          >
+            <SettingsResults
+              finder={finder}
+              query={query}
+              limit={MATCH_LIMIT}
+              footer={
+                <p className={cn(chromeText.xs, 'text-ink3')}>
+                  {'↑ ↓ to choose, Enter to open. '}
+                  {finder.results.length > MATCH_LIMIT && (
+                    <Link
+                      className="text-[var(--eh-ink)] underline"
+                      to={`${allPath}?q=${encodeURIComponent(query)}`}
+                    >
+                      {`See all ${formatCount(finder.results.length)}`}
+                    </Link>
+                  )}
+                </p>
+              }
+            />
+          </ErpSection>
+        )}
+        {shown.length === 0 && finder.results.length === 0 ? (
+          <NoMatches
+            title={`No settings match “${query.trim()}”`}
+            hint="Try another word, like currency, till or payroll."
+            onClear={search.clear}
+            clearLabel="Clear search"
+          />
+        ) : (
+          GROUPS.map((group) => {
+            const inGroup = shown.filter((c) => c.group === group.id);
+            if (inGroup.length === 0) return null;
+            const items = inGroup.map((card) => (
+              <HubCard
+                key={card.id}
+                layout={layout}
+                to={card.to}
+                icon={card.icon}
+                title={card.title}
+                description={card.description}
+                summary={showValues ? card.summary : undefined}
+              />
+            ));
+            return (
+              <ErpSection
+                key={group.id}
+                id={`settings-${group.id}`}
+                title={group.title}
+                description={group.hint}
+                count={inGroup.length}
+                collapsible={!q}
+                landmark
+                padded={layout === 'cards'}
+                resetKeys={[q, showValues]}
+              >
+                {layout === 'cards' ? (
+                  <ErpGrid as="ul" min="18rem" label={group.title}>
+                    {items}
+                  </ErpGrid>
+                ) : (
+                  <ul aria-label={group.title} className="m-0 list-none divide-y divide-edge p-0">
+                    {items}
+                  </ul>
+                )}
+              </ErpSection>
+            );
+          })
+        )}
+      </ErpStack>
+    </ErpPage>
+  );
+}

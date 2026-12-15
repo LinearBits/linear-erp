@@ -1,0 +1,41 @@
+{
+  "nodes": [
+    {
+      "id": "in",
+      "type": "logic-input",
+      "name": "Input",
+      "position": { "x": 80, "y": 200 }
+    },
+    {
+      "id": "context",
+      "type": "loyalty-resolve-context",
+      "name": "Resolve loyalty context",
+      "position": { "x": 280, "y": 200 }
+    },
+    {
+      "id": "tier-table",
+      "type": "decision-table",
+      "name": "Tier multiplier",
+      "position": { "x": 480, "y": 200 },
+      "metadata": { "tableId": "platform-default" }
+    },
+    {
+      "id": "finalize",
+      "type": "loyalty-finalize",
+      "name": "Finalize points",
+      "position": { "x": 680, "y": 200 }
+    },
+    {
+      "id": "out",
+      "type": "logic-output",
+      "name": "Output",
+      "position": { "x": 880, "y": 200 }
+    }
+  ],
+  "edges": [
+    { "source": "in", "target": "context", "sourceOutput": "payload", "targetInput": "input" },
+    { "source": "context", "target": "tier-table", "sourceOutput": "context", "targetInput": "input" },
+    { "source": "tier-table", "target": "finalize", "sourceOutput": "context", "targetInput": "context" },
+    { "source": "finalize", "target": "out", "sourceOutput": "result", "targetInput": "result" }
+  ]
+}

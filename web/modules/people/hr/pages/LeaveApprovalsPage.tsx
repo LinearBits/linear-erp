@@ -1,0 +1,388 @@
+import { useMemo, useState } from 'react';
+import { CalendarCheck, CalendarDays } from 'lucide-react';
+import { useToast } from '@linearbits/sdk/ui';
+import { erpModulePath } from '@erp/erpPaths';
+import { addDays, dayRangeLabel, localIsoDay } from '@erp/kit/days';
+import { countOf, formatList } from '@erp/kit/format';
+import { callErpFunction } from '@erp-platform/api/client';
+import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { useErpCan } from '@erp/hooks/useErpSession';
+import { useScreenPref } from '@erp/hooks/useScreenPref';
+import { ButtonLink } from '@erp/components/ButtonLink';
+import { ErpBoard, type ErpBoardColumn } from '@erp/components/ErpBoard';
+import { ErpPage } from '@erp/components/ErpPage';
+import { ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
+import { RefreshButton } from '@erp/components/RefreshButton';
+import { Segments } from '@erp/components/Segments';
+import { LoadFailed, NoMatches } from '@erp/components/HubParts';
+import { LoadFailed as InlineLoadFailed } from '@erp/components/CommerceBlocks';
+import { PanelBoundary } from '@erp/components/PanelBoundary';
+import {
+  loadBalancesOf,
+  loadLeaveByStatus,
+  loadLeaveOverlapping,
+  loadReviewDetails,
+} from '../data';
+import { useLeaveTypeNames, usePatchParams, useStaff } from '../hooks';
+import { useEmployeeNames } from '../useEmployeeNames';
+import {
+  awayAlongside,
+  peakAway,
+  pendingSummary,
+  START_WINDOWS,
+  startWindow,
+  startWindowParam,
+  type ReviewDetails,
+  type StartWindow,
+} from '../lib/leaveApprovals';
+import { errorText } from '../lib/errors';
+import type { LeaveRow } from '../lib/people';
+import { ApprovalTiles } from '../ui/approvals/ApprovalTiles';
+import { LeaveCard, type DecisionColumn as Column } from '../ui/approvals/LeaveCard';
+import { ReasonSheet } from '../ui/ReasonSheet';
+
+type When = 'all' | StartWindow;
+interface BoardItem {
+  readonly row: LeaveRow;
+  readonly column: Column;
+}
+
+const DECIDED_DAYS = 14;
+const WHEN_LABELS: Readonly<Record<StartWindow, string>> = {
+  started: 'Already started',
+  week: 'Next 7 days',
+  month: 'Within a month',
+  later: 'Later',
+};
+
+/**
+ * `/erp/hr/approvals`: leave waiting for a decision as a board. Each card
+ * shows what the request leaves of the balance (`getLeaveReviewDetails`) and
+ * who else is away then. Dragging a card, its "Move to" menu, or its buttons
+ * decide it: directly through the leave functions, or through its approval
+ * request when it waits on an approval chain.
+ */
+export default function LeaveApprovalsPage() {
+  const can = useErpCan();
+  const toast = useToast();
+  const today = localIsoDay();
+  const [params, patch] = usePatchParams();
+  const [showDetails, setShowDetails] = useScreenPref<boolean>('cardDetails', true);
+  const when: When = startWindowParam(params.get('when'));
+  const [rejecting, setRejecting] = useState<LeaveRow | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  // Decisions made since the lists were read, kept until the next read lands.
+  const [decided, setDecided] = useState<ReadonlyMap<string, Column>>(new Map());
+
+  const staff = useStaff();
+  const types = useLeaveTypeNames();
+  const pending = useErpResource('entity:LeaveRequest:hr-approvals-pending', (signal) =>
+    loadLeaveByStatus(['pending'], null, signal),
+  );
+  const since = addDays(today, -DECIDED_DAYS);
+  const recent = useErpResource(`entity:LeaveRequest:hr-approvals-decided:${since}`, (signal) =>
+    loadLeaveByStatus(['approved', 'rejected'], since, signal),
+  );
+  const pendingRows = useMemo(() => pending.data?.rows ?? [], [pending.data]);
+  const ids = useMemo(() => pendingRows.map((r) => r.id).sort(), [pendingRows]);
+  const reviews = useErpResource(ids.length ? `hr:leave-review:${ids.join(',')}` : null, (signal) =>
+    loadReviewDetails(ids, signal),
+  );
+  const range = useMemo(() => {
+    if (!pendingRows.length) return null;
+    return {
+      from: pendingRows.reduce((min, r) => (r.start < min ? r.start : min), pendingRows[0]!.start),
+      to: pendingRows.reduce((max, r) => (r.end > max ? r.end : max), pendingRows[0]!.end),
+    };
+  }, [pendingRows]);
+  const away = useErpResource(
+    range ? `entity:LeaveRequest:hr-approvals-away:${range.from}:${range.to}` : null,
+    (signal) => loadLeaveOverlapping(range!.from, range!.to, ['approved'], signal),
+  );
+  // Requests the viewer cannot see balances for (not theirs to decide) fall back to the stored
+  // balance of the year the leave starts in, which is the year it is taken from.
+  const year = Number(today.slice(0, 4));
+  const fallback = useMemo(() => {
+    const rows = pendingRows.filter((r) => !reviews.data?.get(r.id)?.years.length);
+    return {
+      ids: [...new Set(rows.map((r) => r.employeeId))].sort(),
+      years: [...new Set(rows.map((r) => Number(r.start.slice(0, 4))))].sort(),
+    };
+  }, [pendingRows, reviews.data]);
+  const balances = useErpResource(
+    reviews.data && fallback.ids.length
+      ? `entity:LeaveBalance:hr-approvals:${fallback.years.join(',')}:${fallback.ids.join(',')}`
+      : null,
+    (signal) => loadBalancesOf(fallback.ids, fallback.years, signal),
+  );
+
+  const people = useMemo(() => staff.data?.rows ?? [], [staff.data]);
+  const employeeIds = useMemo(
+    () =>
+      [...pendingRows, ...(recent.data?.rows ?? []), ...(away.data?.rows ?? [])].map(
+        (r) => r.employeeId,
+      ),
+    [pendingRows, recent.data, away.data],
+  );
+  const { nameOf } = useEmployeeNames(people, employeeIds, staff.data !== undefined);
+  const typeOf = (id: string) => types.data?.get(id) ?? 'Leave';
+  const awayRows = useMemo(() => away.data?.rows ?? [], [away.data]);
+
+  const base = useMemo<BoardItem[]>(
+    () => [
+      ...pendingRows.map((row) => ({ row, column: 'pending' as const })),
+      ...(recent.data?.rows ?? []).map((row) => ({
+        row,
+        column: row.status === 'approved' ? ('approved' as const) : ('rejected' as const),
+      })),
+    ],
+    [pendingRows, recent.data],
+  );
+  const items = useMemo(
+    () =>
+      base
+        .map((item) => ({ ...item, column: decided.get(item.row.id) ?? item.column }))
+        .filter(
+          (item) =>
+            when === 'all' ||
+            item.column !== 'pending' ||
+            startWindow(item.row.start, today) === when,
+        ),
+    [base, decided, when, today],
+  );
+  const waiting = useMemo(
+    () => base.filter((item) => (decided.get(item.row.id) ?? item.column) === 'pending').length,
+    [base, decided],
+  );
+  const waitingHidden =
+    when !== 'all' && waiting > 0 && !items.some((item) => item.column === 'pending');
+  const summary = useMemo(
+    () => pendingSummary(pendingRows, reviews.data, today),
+    [pendingRows, reviews.data, today],
+  );
+  const windowCounts = summary.windows;
+
+  const decisionOf = (row: LeaveRow): ReviewDetails['decision'] =>
+    reviews.data?.get(row.id)?.decision ?? 'none';
+  const canDecide = (row: LeaveRow) => {
+    const decision = decisionOf(row);
+    if (decision === 'direct') return can('leave_requests:approve');
+    if (decision === 'workflow') return can('approval_workflows:approve');
+    return false;
+  };
+
+  const settle = (row: LeaveRow, column: Column) => {
+    setDecided((current) => new Map(current).set(row.id, column));
+    invalidateErpResources('entity:LeaveRequest:');
+    invalidateErpResources('entity:LeaveBalance:');
+    invalidateErpResources('hr:leave-review:');
+  };
+
+  const decide = async (row: LeaveRow, column: 'approved' | 'rejected', reason = '') => {
+    const details = reviews.data?.get(row.id);
+    setBusy(row.id);
+    try {
+      if (details?.decision === 'workflow') {
+        await callErpFunction('decideApprovalRequest', {
+          approval_id: details.approvalId,
+          decision: column,
+          ...(reason ? { reason } : {}),
+        });
+      } else if (column === 'approved') {
+        await callErpFunction('approveLeaveRequest', { id: row.id });
+      } else {
+        await callErpFunction('rejectLeaveRequest', { id: row.id, reason });
+      }
+      settle(row, column);
+      setRejecting(null);
+      toast.push(
+        `${nameOf(row.employeeId)}’s ${typeOf(row.typeId).toLowerCase()} ${column === 'approved' ? 'approved' : 'rejected'}`,
+        'success',
+      );
+    } catch (err) {
+      toast.push(errorText(err, 'That decision did not save.'), 'error');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const move = async (item: BoardItem, to: string) => {
+    if (to === 'approved') await decide(item.row, 'approved');
+    else if (to === 'rejected') setRejecting(item.row);
+  };
+
+  const columns: ErpBoardColumn[] = [
+    {
+      id: 'pending',
+      title: 'Waiting',
+      tone: 'warn',
+      meta: when === 'all' ? 'Soonest start first' : WHEN_LABELS[when],
+      empty: waitingHidden ? (
+        <NoMatches
+          bare
+          title="No waiting leave starts then"
+          hint={`Other start dates hold ${countOf(waiting, 'waiting request')}.`}
+          clearLabel="Show all waiting"
+          onClear={() => patch({ when: null }, { push: true })}
+        />
+      ) : undefined,
+    },
+    { id: 'approved', title: 'Approved', tone: 'good', meta: `Last ${DECIDED_DAYS} days` },
+    { id: 'rejected', title: 'Rejected', tone: 'bad', meta: `Last ${DECIDED_DAYS} days` },
+  ];
+
+  const loading = pending.loading || recent.loading || staff.loading;
+  const reload = () => {
+    pending.reload();
+    recent.reload();
+    reviews.reload();
+    away.reload();
+    staff.reload();
+    balances.reload();
+    setDecided(new Map());
+  };
+
+  const card = ({ row, column }: BoardItem) => {
+    const others = column === 'pending' ? awayAlongside(row, awayRows) : new Set<string>();
+    const startYear = Number(row.start.slice(0, 4));
+    return (
+      <LeaveCard
+        row={row}
+        column={column}
+        name={nameOf(row.employeeId)}
+        type={typeOf(row.typeId)}
+        reason={pending.data?.reasons.get(row.id) ?? recent.data?.reasons.get(row.id)}
+        details={reviews.data?.get(row.id)}
+        away={others.size}
+        awayNames={formatList([...others].map(nameOf))}
+        peak={others.size ? peakAway(row, awayRows) : 0}
+        fallbackLeft={balances.data?.get(`${row.employeeId}|${row.typeId}|${startYear}`)?.left}
+        year={startYear}
+        showYear={startYear !== year}
+        decidable={column === 'pending' && canDecide(row)}
+        busy={busy !== null}
+        showDetails={showDetails}
+        onApprove={() => void decide(row, 'approved')}
+        onReject={() => setRejecting(row)}
+      />
+    );
+  };
+
+  return (
+    <ErpPage
+      icon={CalendarCheck}
+      eyebrow="HR"
+      title="Leave approvals"
+      description="Leave waiting for a decision, with what each request leaves of the balance and who else is away then. Drag a card, or use its buttons, to decide."
+      actions={
+        <RefreshButton
+          loading={loading}
+          onClick={reload}
+          updatedAt={[pending.updatedAt, recent.updatedAt]}
+        />
+      }
+    >
+      <ErpStack>
+        {pending.error && !pending.data ? (
+          <LoadFailed
+            title="Could not load leave requests."
+            error={pending.error}
+            onRetry={pending.reload}
+          />
+        ) : (
+          <ApprovalTiles
+            waiting={pending.data?.total}
+            windowCounts={windowCounts}
+            short={reviews.data ? summary.short : undefined}
+            chained={reviews.data ? summary.chained : undefined}
+            decided={recent.data?.total}
+            decidedDays={DECIDED_DAYS}
+            busy={loading}
+          />
+        )}
+        {reviews.error && (
+          <InlineLoadFailed
+            quiet={reviews.data !== undefined}
+            what="balances and decision rights"
+            error={reviews.error}
+            onRetry={reviews.reload}
+          />
+        )}
+        {recent.error && !recent.data && (
+          <InlineLoadFailed
+            what={`the decisions of the last ${DECIDED_DAYS} days`}
+            error={recent.error}
+            onRetry={recent.reload}
+          />
+        )}
+
+        <ErpToolbar
+          label="Board controls"
+          sticky
+          start={
+            <Segments<When>
+              label="When the leave starts"
+              value={when}
+              onChange={(value) => patch({ when: value === 'all' ? null : value }, { push: true })}
+              options={[
+                { value: 'all', label: 'All', count: pendingRows.length },
+                ...START_WINDOWS.map((w) => ({
+                  value: w,
+                  label: WHEN_LABELS[w],
+                  count: windowCounts[w],
+                  ...(w === 'started' && windowCounts.started ? { tone: 'bad' as const } : {}),
+                })),
+              ]}
+            />
+          }
+          end={
+            <>
+              <ErpSwitch label="Details on cards" checked={showDetails} onChange={setShowDetails} />
+              <ButtonLink
+                to={erpModulePath('hr', 'leave-calendar')}
+                icon={<CalendarDays className="size-3.5" />}
+              >
+                Leave calendar
+              </ButtonLink>
+            </>
+          }
+        />
+
+        <PanelBoundary what="the approvals board">
+          <ErpBoard
+            label="Leave requests by decision"
+            columns={columns}
+            items={items}
+            itemKey={(item) => item.row.id}
+            columnOf={(item) => item.column}
+            renderCard={card}
+            loading={loading && !pending.data}
+            canMove={(item, to) =>
+              item.column === 'pending' && to !== 'pending' && canDecide(item.row) && busy === null
+            }
+            onMove={move}
+            emptyColumn="Nothing here"
+            headingLevel={2}
+          />
+        </PanelBoundary>
+      </ErpStack>
+
+      <ReasonSheet
+        open={rejecting !== null}
+        title="Reject leave"
+        subtitle={
+          rejecting
+            ? `${nameOf(rejecting.employeeId)} · ${typeOf(rejecting.typeId)} · ${dayRangeLabel(rejecting.start, rejecting.end)}`
+            : undefined
+        }
+        label="Reason (the employee sees this)"
+        confirmLabel="Reject leave"
+        busy={busy !== null}
+        onConfirm={(reason) => {
+          if (rejecting) void decide(rejecting, 'rejected', reason);
+        }}
+        onClose={() => setRejecting(null)}
+      />
+    </ErpPage>
+  );
+}

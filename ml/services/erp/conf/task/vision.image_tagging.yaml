@@ -1,0 +1,8 @@
+# vision.image_tagging  (VisionClassifierTask)
+# maps onto linearml_erp.core.schemas.TaskConfig
+epochs: 5
+batch_size: 32
+learning_rate: 0.001
+val_split: 0.2
+test_split: 0.1
+seed: 42

@@ -1,0 +1,86 @@
+[
+  {
+    "name": "regular_cart",
+    "label": "Regular till basket",
+    "description": "An ordinary basket may receive up to 50% in promotions.",
+    "input": {
+      "cart_total": 350,
+      "channel": "pos",
+      "customer_group_id": "",
+      "item_count": 4
+    },
+    "expected": {
+      "max_total_discount_pct": 50,
+      "auto_apply": true
+    },
+    "templates": {
+      "variant:promotions.apply.generous": {
+        "max_total_discount_pct": 75,
+        "auto_apply": true
+      }
+    }
+  },
+  {
+    "name": "small_cart_no_promos",
+    "label": "Very small basket",
+    "description": "Baskets under 10 get no automatic promotions.",
+    "input": {
+      "cart_total": 4,
+      "channel": "pos",
+      "customer_group_id": "",
+      "item_count": 1
+    },
+    "expected": {
+      "max_total_discount_pct": 0,
+      "auto_apply": false
+    },
+    "templates": {
+      "variant:promotions.apply.generous": {
+        "max_total_discount_pct": 10,
+        "auto_apply": true
+      }
+    }
+  },
+  {
+    "name": "wholesale_cap",
+    "label": "Wholesale order",
+    "description": "Wholesale orders are capped at 25% total discount.",
+    "input": {
+      "cart_total": 500,
+      "channel": "wholesale",
+      "customer_group_id": "",
+      "item_count": 24
+    },
+    "expected": {
+      "max_total_discount_pct": 25,
+      "auto_apply": true
+    },
+    "templates": {
+      "variant:promotions.apply.generous": {
+        "max_total_discount_pct": 35,
+        "auto_apply": true
+      }
+    }
+  },
+  {
+    "name": "vip_group",
+    "label": "VIP customer online",
+    "description": "VIP customers may receive up to 40% off.",
+    "input": {
+      "cart_total": 120,
+      "channel": "web",
+      "customer_group_id": "vip",
+      "item_count": 2
+    },
+    "expected": {
+      "max_total_discount_pct": 40,
+      "auto_apply": true
+    },
+    "templates": {
+      "variant:promotions.apply.generous": {
+        "max_total_discount_pct": 55,
+        "auto_apply": true
+      }
+    }
+  }
+]

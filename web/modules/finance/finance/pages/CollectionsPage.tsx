@@ -1,0 +1,327 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { BellRing, CalendarX, CircleCheck, Hourglass, Users, Wallet } from 'lucide-react';
+import { Chip, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
+import { dayLongLabel } from '@erp/kit/days';
+import { formatCount, formatMoney } from '@erp/kit/format';
+import { useErpCurrency } from '@erp/hooks/useErpSession';
+import { callErpFunction } from '@erp-platform/api/client';
+import { useErpResource } from '@erp-platform/api/useErpResource';
+import { ButtonLink } from '@erp/components/ButtonLink';
+import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
+import { ErpPage, ErpPanel } from '@erp/components/ErpPage';
+import { KpiRow, LoadFailed } from '@erp/components/HubParts';
+import { ErpStack } from '@erp/components/PageKit';
+import { RefreshButton } from '@erp/components/RefreshButton';
+import { Sheet } from '@erp/components/Sheet';
+import { StatTile, StatTileSkeleton } from '@erp/components/charts/StatParts';
+import {
+  activeStages,
+  accountName,
+  customerPath,
+  daysLabel,
+  payInvoicePath,
+  policyNote,
+  stageCopy,
+  type CollectionAccount,
+  type CollectionsWorklist,
+  type OverdueDoc,
+} from '../lib/collections';
+import { financePath } from '../lib/links';
+
+const accountKey = (account: CollectionAccount) => account.party_id;
+const docKey = (doc: OverdueDoc) => doc.id;
+const nameOf = accountName;
+
+/**
+ * Who to chase for payment, in order (`getCollectionsWorklist`): the
+ * customers with invoices past due, the money that has waited longest first,
+ * each at the stage its oldest invoice has reached. Credit notes and
+ * unapplied payments are taken off a customer's oldest invoices first.
+ */
+export default function CollectionsPage() {
+  const currency = useErpCurrency();
+  const money = (value: number) => formatMoney(value, currency);
+  const [open, setOpen] = useState<string | null>(null);
+  const resource = useErpResource('entity:Invoice:collections', (signal) =>
+    callErpFunction<CollectionsWorklist>('getCollectionsWorklist', {}, signal),
+  );
+  const worklist = resource.data;
+  const summary = worklist?.summary;
+  const openAccount = worklist?.accounts.find((account) => account.party_id === open);
+
+  const columns: readonly DataTableColumn<CollectionAccount>[] = [
+    {
+      key: 'customer',
+      header: 'Customer',
+      render: (account) => (
+        <span className="flex min-w-0 flex-col">
+          <span className="truncate text-ink">{nameOf(account)}</span>
+          {(account.email || account.phone) && (
+            <span className={cn(chromeText.xs, 'truncate text-ink3')}>
+              {[account.email, account.phone].filter(Boolean).join(' · ')}
+            </span>
+          )}
+        </span>
+      ),
+    },
+    {
+      key: 'stage',
+      header: 'Stage',
+      render: (account) => {
+        const copy = stageCopy(account.stage);
+        return (
+          <span className="inline-flex flex-wrap items-center gap-1.5">
+            <Chip tone={copy.tone} icon={null}>
+              {copy.label}
+            </Chip>
+            {account.over_credit_limit && (
+              <Chip tone="bad" icon={null}>
+                Over credit limit
+              </Chip>
+            )}
+          </span>
+        );
+      },
+    },
+    {
+      key: 'oldest',
+      header: 'Oldest invoice',
+      render: (account) => (
+        <span className="flex flex-col">
+          <span>{daysLabel(account.days_overdue)} overdue</span>
+          <span className={cn(chromeText.xs, 'text-ink3')}>
+            Due {dayLongLabel(account.oldest_due)}
+          </span>
+        </span>
+      ),
+    },
+    {
+      key: 'docs',
+      header: 'Invoices',
+      align: 'right',
+      render: (account) => <span className="erp-num">{formatCount(account.overdue_docs)}</span>,
+    },
+    {
+      key: 'overdue',
+      header: 'Overdue',
+      align: 'right',
+      render: (account) => (
+        <span className="erp-num font-semibold text-ink">{money(account.overdue)}</span>
+      ),
+    },
+    {
+      key: 'outstanding',
+      header: 'Owes in all',
+      align: 'right',
+      render: (account) => <span className="erp-num">{money(account.outstanding)}</span>,
+    },
+  ];
+
+  const docColumns: readonly DataTableColumn<OverdueDoc>[] = [
+    {
+      key: 'number',
+      header: 'Invoice',
+      render: (doc) => <span className="text-ink">{doc.number || doc.id}</span>,
+    },
+    {
+      key: 'due',
+      header: 'Due',
+      render: (doc) => (
+        <span className="flex flex-col">
+          <span>{dayLongLabel(doc.due)}</span>
+          <span className={cn(chromeText.xs, 'text-ink3')}>
+            {daysLabel(doc.days_overdue)} overdue
+          </span>
+        </span>
+      ),
+    },
+    {
+      key: 'amount',
+      header: 'To collect',
+      align: 'right',
+      render: (doc) => <span className="erp-num">{money(doc.amount)}</span>,
+    },
+    {
+      key: 'pay',
+      header: 'Record payment',
+      headerHidden: true,
+      align: 'right',
+      render: (doc) =>
+        openAccount ? (
+          <Link
+            to={payInvoicePath(openAccount, doc)}
+            className={cn(
+              chromeText.sm,
+              'text-accent underline-offset-2 hover:underline',
+              focusRing,
+            )}
+          >
+            Record payment
+          </Link>
+        ) : null,
+    },
+  ];
+
+  const stages = summary ? activeStages(summary) : [];
+
+  return (
+    <ErpPage
+      icon={BellRing}
+      eyebrow="Finance"
+      title="Collections"
+      description="Who to chase for payment first."
+      actions={
+        <>
+          <ButtonLink size="sm" variant="quiet" to={financePath('ar-aging')}>
+            Receivables aging
+          </ButtonLink>
+          <ButtonLink size="sm" variant="quiet" to={financePath('cash-forecast')}>
+            Cash forecast
+          </ButtonLink>
+          <RefreshButton loading={resource.loading} onClick={resource.reload} />
+        </>
+      }
+    >
+      <ErpStack>
+        {resource.error !== null && !worklist && (
+          <LoadFailed
+            title="Could not load the collections worklist"
+            error={resource.error}
+            onRetry={resource.reload}
+          />
+        )}
+        {(worklist || resource.loading) && (
+          <KpiRow label="Collections summary">
+            {summary ? (
+              <>
+                <StatTile
+                  label="Overdue"
+                  value={money(summary.overdue)}
+                  hint={
+                    summary.overdue
+                      ? `${summary.overdue_share.toFixed(0)}% of the ${money(summary.outstanding)} owed to you`
+                      : `${money(summary.outstanding)} owed, none of it late`
+                  }
+                  tone={summary.overdue ? 'warn' : 'good'}
+                  icon={Wallet}
+                />
+                <StatTile
+                  label="Customers to chase"
+                  value={formatCount(summary.overdue_accounts)}
+                  hint={`Of ${formatCount(summary.accounts)} who owe something`}
+                  icon={Users}
+                />
+                <StatTile
+                  label="Typical delay"
+                  value={
+                    summary.overdue ? daysLabel(Math.round(summary.average_days_overdue)) : '—'
+                  }
+                  hint="Days overdue, weighted by the money"
+                  icon={Hourglass}
+                />
+                <StatTile
+                  label="Furthest along"
+                  value={
+                    stages.length ? stageCopy(stages[stages.length - 1]?.stage ?? '').label : 'None'
+                  }
+                  hint={
+                    stages.length
+                      ? stages
+                          .map(
+                            (s) =>
+                              `${formatCount(s.accounts)} ${stageCopy(s.stage).label.toLowerCase()}`,
+                          )
+                          .join(' · ')
+                      : 'No account is past due'
+                  }
+                  tone={stages.some((s) => s.stage === 'escalate') ? 'bad' : 'neutral'}
+                  icon={CalendarX}
+                />
+              </>
+            ) : (
+              <>
+                <StatTileSkeleton />
+                <StatTileSkeleton />
+                <StatTileSkeleton />
+                <StatTileSkeleton />
+              </>
+            )}
+          </KpiRow>
+        )}
+        {worklist && (
+          <ErpPanel title="Worklist" collapsible={false}>
+            <DataTable
+              label="Customers with invoices past due"
+              columns={columns}
+              rows={worklist.accounts}
+              rowKey={accountKey}
+              onRowActivate={(account) => setOpen(account.party_id)}
+              activeKey={open ?? undefined}
+              empty={{
+                icon: <CircleCheck />,
+                title: 'Nobody to chase',
+                hint: 'No customer has an invoice past its due day.',
+              }}
+            />
+            <p className={cn(chromeText.sm, 'mt-2 mb-0 text-ink3')}>
+              {worklist.truncated ? 'Showing the heaviest accounts only. ' : ''}
+              {policyNote(worklist.policy)} Nothing is sent from here.
+            </p>
+          </ErpPanel>
+        )}
+      </ErpStack>
+      <Sheet
+        open={openAccount !== undefined}
+        onClose={() => setOpen(null)}
+        title={openAccount ? nameOf(openAccount) : ''}
+        subtitle={
+          openAccount
+            ? [openAccount.email, openAccount.phone].filter(Boolean).join(' · ') || undefined
+            : undefined
+        }
+      >
+        {openAccount && (
+          <div className="flex flex-col gap-3 p-4">
+            <p className={cn(chromeText.sm, 'm-0 text-ink')}>
+              <Chip tone={stageCopy(openAccount.stage).tone} icon={null}>
+                {stageCopy(openAccount.stage).label}
+              </Chip>{' '}
+              {stageCopy(openAccount.stage).action}
+            </p>
+            {openAccount.over_credit_limit && (
+              <p className={cn(chromeText.sm, 'm-0 text-bad')}>
+                This customer owes more than their credit limit.
+              </p>
+            )}
+            <p className={cn(chromeText.sm, 'm-0 text-ink3')}>
+              {money(openAccount.overdue)} overdue of {money(openAccount.outstanding)} owed
+              {openAccount.not_yet_due ? `; ${money(openAccount.not_yet_due)} is not due yet` : ''}
+              {openAccount.credits
+                ? `. ${money(openAccount.credits)} of credit was taken off the oldest invoices`
+                : ''}
+              .
+            </p>
+            <DataTable
+              label="Overdue invoices"
+              columns={docColumns}
+              rows={openAccount.invoices}
+              rowKey={docKey}
+              empty={{ icon: <CircleCheck />, title: 'No overdue invoices' }}
+            />
+            {openAccount.overdue_docs > openAccount.invoices.length && (
+              <p className={cn(chromeText.xs, 'm-0 text-ink3')}>
+                Showing the {openAccount.invoices.length} oldest of {openAccount.overdue_docs}.
+              </p>
+            )}
+            {openAccount.party_id && (
+              <ButtonLink variant="quiet" to={customerPath(openAccount.party_id)}>
+                Open the customer
+              </ButtonLink>
+            )}
+          </div>
+        )}
+      </Sheet>
+    </ErpPage>
+  );
+}

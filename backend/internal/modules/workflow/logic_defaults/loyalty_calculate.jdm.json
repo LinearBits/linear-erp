@@ -1,0 +1,125 @@
+{
+  "nodes": [
+    {
+      "id": "d1e2f3a4-b5c6-7890-abcd-ef1234567893",
+      "type": "inputNode",
+      "position": { "x": 120, "y": 48 },
+      "name": "Loyalty context"
+    },
+    {
+      "id": "e2f3a4b5-c6d7-8901-bcde-f12345678904",
+      "type": "decisionTableNode",
+      "position": { "x": 120, "y": 228 },
+      "name": "Points multiplier",
+      "content": {
+        "hitPolicy": "first",
+        "inputs": [
+          {
+            "field": "customer_tier",
+            "id": "inpTier",
+            "name": "Customer tier",
+            "type": "expression"
+          },
+          {
+            "field": "channel",
+            "id": "inpChannel",
+            "name": "Channel",
+            "type": "expression"
+          }
+        ],
+        "outputs": [
+          {
+            "field": "multiplier",
+            "id": "outMult",
+            "name": "Multiplier",
+            "type": "expression"
+          },
+          {
+            "field": "tier",
+            "id": "outTier",
+            "name": "Tier",
+            "type": "expression"
+          }
+        ],
+        "rules": [
+          {
+            "_id": "rule-platinum-pos",
+            "inpTier": "== \"platinum\"",
+            "inpChannel": "== \"pos\"",
+            "outMult": "3.3",
+            "outTier": "\"platinum\""
+          },
+          {
+            "_id": "rule-platinum",
+            "inpTier": "== \"platinum\"",
+            "inpChannel": "",
+            "outMult": "3.0",
+            "outTier": "\"platinum\""
+          },
+          {
+            "_id": "rule-gold-pos",
+            "inpTier": "== \"gold\"",
+            "inpChannel": "== \"pos\"",
+            "outMult": "2.2",
+            "outTier": "\"gold\""
+          },
+          {
+            "_id": "rule-gold",
+            "inpTier": "== \"gold\"",
+            "inpChannel": "",
+            "outMult": "2.0",
+            "outTier": "\"gold\""
+          },
+          {
+            "_id": "rule-silver-pos",
+            "inpTier": "== \"silver\"",
+            "inpChannel": "== \"pos\"",
+            "outMult": "1.65",
+            "outTier": "\"silver\""
+          },
+          {
+            "_id": "rule-silver",
+            "inpTier": "== \"silver\"",
+            "inpChannel": "",
+            "outMult": "1.5",
+            "outTier": "\"silver\""
+          },
+          {
+            "_id": "rule-bronze-pos",
+            "inpTier": "",
+            "inpChannel": "== \"pos\"",
+            "outMult": "1.1",
+            "outTier": "\"bronze\""
+          },
+          {
+            "_id": "rule-default",
+            "inpTier": "",
+            "inpChannel": "",
+            "outMult": "1.0",
+            "outTier": "\"bronze\""
+          }
+        ]
+      }
+    },
+    {
+      "id": "f3a4b5c6-d7e8-9012-cdef-123456789015",
+      "type": "outputNode",
+      "position": { "x": 120, "y": 408 },
+      "name": "Response"
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-in-table",
+      "sourceId": "d1e2f3a4-b5c6-7890-abcd-ef1234567893",
+      "type": "edge",
+      "targetId": "e2f3a4b5-c6d7-8901-bcde-f12345678904"
+    },
+    {
+      "id": "edge-table-out",
+      "sourceId": "e2f3a4b5-c6d7-8901-bcde-f12345678904",
+      "type": "edge",
+      "targetId": "f3a4b5c6-d7e8-9012-cdef-123456789015"
+    }
+  ]
+}

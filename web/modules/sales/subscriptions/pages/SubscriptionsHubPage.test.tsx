@@ -1,0 +1,208 @@
+// @vitest-environment happy-dom
+import type { ReactNode } from 'react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { addDays, dayShortLabel, localIsoDay } from '@erp/kit/days';
+import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
+
+const today = localIsoDay();
+const sub = (id: string, extra: Record<string, unknown>) => ({
+  id,
+  customer_name: `Customer ${id}`,
+  plan_name: 'Pro',
+  amount: 30,
+  billing_cycle: 'monthly',
+  status: 'active',
+  next_billing_date: addDays(today, 3),
+  ...extra,
+});
+const hub = {
+  billing: [
+    sub('a', {}),
+    sub('b', { next_billing_date: addDays(today, 5) }),
+    sub('c', { status: 'overdue', next_billing_date: addDays(today, -4) }),
+  ],
+  billingSampled: false,
+  paused: [sub('p', { status: 'paused', billing_cycle: 'quarterly' })],
+  cancelled: [],
+  counts: { pending: 2, active: 2, paused: 3, overdue: 1, cancelled: 0 },
+};
+
+const reload = vi.fn();
+const read: { data: unknown; error: string | null } = {
+  data: hub,
+  error: null,
+};
+const callErpFunction = vi.fn();
+const announce = vi.hoisted(() => vi.fn());
+
+vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@linearbits/sdk/ui')>()),
+  announce,
+}));
+
+vi.mock('@erp-platform/api/useErpResource', () => ({
+  invalidateErpResources: vi.fn(),
+  useErpResource: () => ({
+    ...read,
+    loading: false,
+    reload,
+    updatedAt: read.data ? Date.now() - 120_000 : null,
+  }),
+}));
+vi.mock('@erp-platform/api/client', () => ({
+  listEntities: vi.fn(),
+  callErpFunction: (...args: unknown[]) => callErpFunction(...args),
+}));
+vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpCan: () => () => true,
+  useErpCurrency: () => 'USD',
+}));
+vi.mock('@erp/components/ErpPage', () => ({
+  ErpPage: ({
+    title,
+    actions,
+    children,
+  }: {
+    readonly title: string;
+    readonly actions?: ReactNode;
+    readonly children: ReactNode;
+  }) => (
+    <section aria-label={title}>
+      <div>{actions}</div>
+      {children}
+    </section>
+  ),
+}));
+
+import SubscriptionsHubPage from './SubscriptionsHubPage';
+
+afterEach(() => {
+  cleanup();
+  reload.mockClear();
+  callErpFunction.mockReset();
+  announce.mockClear();
+  read.data = hub;
+  read.error = null;
+  updateErpPrefs(() => DEFAULT_ERP_PREFS);
+});
+
+const page = () => (
+  <MemoryRouter initialEntries={['/erp/subscriptions']}>
+    <SubscriptionsHubPage />
+  </MemoryRouter>
+);
+
+describe('SubscriptionsHubPage', () => {
+  it('lists renewals with their billing day and says how much of a list it shows', () => {
+    render(page());
+    const renewals = screen.getByRole('list', { name: 'Renewals coming up' });
+    expect(
+      within(renewals)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual(['Customer aPro', 'Customer bPro']);
+    const due = renewals.querySelector('time');
+    expect(due?.getAttribute('dateTime')).toBe(addDays(today, 3));
+    expect(due?.textContent).toBe(dayShortLabel(addDays(today, 3)));
+    const paused = screen.getByRole('region', { name: /^Paused/ });
+    expect(within(paused).getByText('Quarterly')).toBeTruthy();
+    expect(within(paused).getByText('Showing 1 of 3 subscriptions')).toBeTruthy();
+    expect(screen.getByText(/^Updated/)).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: 'New subscription' }).getAttribute('aria-keyshortcuts'),
+    ).toBe('n');
+  });
+
+  it('moves focus to the next row when a step takes the focused row out of its list', () => {
+    const { rerender } = render(page());
+    const renewals = screen.getByRole('list', { name: 'Renewals coming up' });
+    const pause = within(renewals).getAllByRole('button', { name: 'Pause' })[0];
+    if (!pause) throw new Error('no pause button');
+    pause.focus();
+    read.data = { ...hub, billing: hub.billing.slice(1) };
+    pause.blur();
+    rerender(page());
+    expect(document.activeElement?.textContent).toBe('Customer bPro');
+  });
+
+  it('keeps focus in a list whose last row a step takes away', () => {
+    const { rerender } = render(page());
+    const paused = screen.getByRole('list', { name: 'Paused subscriptions' });
+    const resume = within(paused).getByRole('button', { name: 'Resume' });
+    resume.focus();
+    read.data = { ...hub, paused: [] };
+    resume.blur();
+    rerender(page());
+    const section = screen.getByRole('region', { name: /^Paused/ });
+    expect(within(section).getByText('No paused subscriptions')).toBeTruthy();
+    expect(section.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement?.textContent).toContain('No paused subscriptions');
+    expect(document.activeElement?.hasAttribute('data-erp-landing')).toBe(true);
+  });
+
+  it('keeps focus on a quick step while it runs and after it fails', async () => {
+    let refuse: (reason: Error) => void = () => undefined;
+    callErpFunction.mockReturnValue(new Promise((_, reject) => (refuse = reject)));
+    render(page());
+    const renewals = screen.getByRole('list', { name: 'Renewals coming up' });
+    const [pause, other] = within(renewals).getAllByRole('button', {
+      name: 'Pause',
+    });
+    if (!pause || !other) throw new Error('no pause buttons');
+    pause.focus();
+    fireEvent.click(pause);
+    expect(callErpFunction).toHaveBeenCalledWith('pauseSubscription', {
+      id: 'a',
+    });
+    expect(pause.hasAttribute('disabled')).toBe(false);
+    expect(pause.getAttribute('aria-busy')).toBe('true');
+    expect(other.hasAttribute('disabled')).toBe(true);
+    fireEvent.click(pause);
+    expect(callErpFunction).toHaveBeenCalledTimes(1);
+    refuse(new Error('Billing is locked.'));
+    await waitFor(() => expect(pause.getAttribute('aria-busy')).not.toBe('true'));
+    expect(document.activeElement).toBe(pause);
+    expect(other.hasAttribute('disabled')).toBe(false);
+  });
+
+  it('reads a midnight-UTC billing date as its calendar day', () => {
+    read.data = {
+      ...hub,
+      billing: [sub('a', { next_billing_date: `${addDays(today, 3)}T00:00:00Z` })],
+    };
+    render(page());
+    const renewals = screen.getByRole('list', { name: 'Renewals coming up' });
+    expect(renewals.querySelector('time')?.getAttribute('dateTime')).toBe(addDays(today, 3));
+  });
+
+  it('keeps the figures and says so quietly when a refresh fails', () => {
+    read.error = 'The server is away.';
+    render(page());
+    expect(screen.queryByRole('alert')).toBeNull();
+    const status = screen
+      .getAllByRole('status')
+      .find((node) => node.textContent?.includes('Could not load subscriptions.'));
+    if (!status) throw new Error('no refresh failure');
+    expect(screen.getByLabelText('Subscription figures')).toBeTruthy();
+    expect(announce).toHaveBeenCalledWith(
+      'Could not load subscriptions. The server is away.',
+      'polite',
+      { merge: true },
+    );
+    fireEvent.click(within(status).getByRole('button', { name: 'Try again' }));
+    expect(reload).toHaveBeenCalled();
+  });
+
+  it('offers a retry instead of empty panels when nothing could be read', () => {
+    read.data = undefined;
+    read.error = 'The server is away.';
+    render(page());
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toContain('Could not load subscriptions.');
+    expect(screen.queryByText('Nobody is behind on payment')).toBeNull();
+    fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
+    expect(reload).toHaveBeenCalled();
+  });
+});

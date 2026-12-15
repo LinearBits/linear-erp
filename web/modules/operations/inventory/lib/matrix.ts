@@ -1,0 +1,71 @@
+import type { ErpRecord } from '@erp/kit/entity';
+import { num, stockHealth, stockMatrix, str, type StockHealth } from '@erp/kit/supplyStock';
+
+export interface MatrixRow {
+  readonly id: string;
+  readonly name: string;
+  readonly sku: string;
+  readonly unit: string;
+  readonly reorderLevel: number;
+  /** On hand per warehouse id (variants summed); a warehouse without a level is absent. */
+  readonly cells: ReadonlyMap<string, number>;
+  readonly total: number;
+  readonly health: StockHealth;
+}
+
+/** One row per product, in the products' order, with its stock in each warehouse. */
+export function buildMatrixRows(
+  products: readonly ErpRecord[],
+  levels: readonly ErpRecord[],
+): MatrixRow[] {
+  const matrix = stockMatrix(levels);
+  return products.map((product) => {
+    const id = str(product.id);
+    const cells = matrix.get(id) ?? new Map<string, number>();
+    const total = [...cells.values()].reduce((sum, q) => sum + q, 0);
+    const reorderLevel = num(product['reorder_level']);
+    return {
+      id,
+      name: str(product['name']) || 'Unnamed product',
+      sku: str(product['sku']),
+      unit: str(product['unit_of_measure']),
+      reorderLevel,
+      cells,
+      total,
+      health: stockHealth(total, reorderLevel),
+    };
+  });
+}
+
+/**
+ * Rows the server reported low (`getLowStockItems`): low or out whatever the
+ * product's own reorder level says, since a variant's level or the company's
+ * low-stock level can make a product low.
+ */
+export function markLow(rows: readonly MatrixRow[]): MatrixRow[] {
+  return rows.map((row) => ({ ...row, health: row.total <= 0 ? 'out' : 'low' }));
+}
+
+/** Rows whose name or SKU contains the query (case-insensitive). */
+export function filterRows<T extends { readonly name: string; readonly sku: string }>(
+  rows: readonly T[],
+  query: string,
+): T[] {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return [...rows];
+  return rows.filter(
+    (row) => row.name.toLowerCase().includes(needle) || row.sku.toLowerCase().includes(needle),
+  );
+}
+
+/** Per-warehouse column totals over the rows shown. */
+export function columnTotals(
+  rows: readonly MatrixRow[],
+  warehouseIds: readonly string[],
+): Map<string, number> {
+  const totals = new Map<string, number>(warehouseIds.map((id) => [id, 0]));
+  for (const row of rows) {
+    for (const id of warehouseIds) totals.set(id, (totals.get(id) ?? 0) + (row.cells.get(id) ?? 0));
+  }
+  return totals;
+}

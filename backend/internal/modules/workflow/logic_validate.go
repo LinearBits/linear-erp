@@ -1,0 +1,150 @@
+package workflow
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"sort"
+	"strings"
+
+	workflowbundle "github.com/LinearBits/linear-erp/internal/modules/workflow/logic/bundle"
+	workflowcatalog "github.com/LinearBits/linear-erp/internal/modules/workflow/logic/catalog"
+	workflowlifecycle "github.com/LinearBits/linear-erp/internal/modules/workflow/logic/lifecycle"
+	decisiontable "github.com/LinearBits/linear-erp/internal/modules/workflow/service/decision_table"
+	logicsvc "github.com/LinearBits/linear-erp/internal/modules/workflow/service/logic"
+	wftypes "github.com/LinearBits/linear-erp/internal/modules/workflow/types"
+)
+
+// validateLogicGraph checks the graph of a bundle: allowed node types, one
+// input and one output, no cycle, compilable expressions, and decision-table
+// nodes that reference a table of this rule in their settings and nowhere
+// else.
+func validateLogicGraph(logicKey string, bundle *workflowbundle.Bundle) error {
+	graph := bundle.Graph
+	if len(graph.Nodes) == 0 {
+		return nil
+	}
+	if len(graph.Nodes) > workflowlifecycle.MaxGraphNodes {
+		return fmt.Errorf("graph exceeds max node count (%d)", workflowlifecycle.MaxGraphNodes)
+	}
+	allowed := allowedNodeTypesForLogic(logicKey)
+	inputCount := 0
+	outputCount := 0
+	for _, n := range graph.Nodes {
+		if allowed != nil && !allowed[n.Type] {
+			return fmt.Errorf("node type %q is not allowed for logic key %q", n.Type, logicKey)
+		}
+		switch n.Type {
+		case "logic-input":
+			inputCount++
+		case "logic-output":
+			outputCount++
+		case "decision-table":
+			if err := validateDecisionTableNodeRef(bundle, n); err != nil {
+				return err
+			}
+		}
+	}
+	if inputCount != 1 {
+		return fmt.Errorf("graph must contain exactly one logic-input node (found %d)", inputCount)
+	}
+	if outputCount != 1 {
+		return fmt.Errorf("graph must contain exactly one logic-output node (found %d)", outputCount)
+	}
+	if err := logicsvc.CheckTableInputs(graph); err != nil {
+		return err
+	}
+	if _, err := wftypes.TopoSort(graph.Nodes, graph.Edges); err != nil {
+		return fmt.Errorf("graph is not acyclic: %w", err)
+	}
+	return validateLogicGraphCEL(graph)
+}
+
+// validateDecisionTableNodeRef accepts a node that names one of the rule's
+// tables, or no stored table at all (the rule's own table is used).
+func validateDecisionTableNodeRef(bundle *workflowbundle.Bundle, n wftypes.Node) error {
+	tableID := strings.TrimSpace(n.Metadata["tableId"])
+	if decisiontable.IsSyntheticTableID(tableID) {
+		return nil
+	}
+	for _, table := range bundle.Tables {
+		if table.ID == tableID {
+			return nil
+		}
+	}
+	return fmt.Errorf("decision-table node %q references table %q, which is not a table of this rule", n.ID, tableID)
+}
+
+// validateLogicTables checks that the engine can load every table of the bundle.
+func validateLogicTables(bundle *workflowbundle.Bundle) error {
+	for _, table := range bundle.Tables {
+		content, err := decisiontable.MarshalDecisionTableContent(table.Content)
+		if err == nil {
+			err = decisiontable.ValidateJDM(content)
+		}
+		if err != nil {
+			return fmt.Errorf("decision table %q: %s", table.Name, logicsvc.EvaluationError(err))
+		}
+	}
+	return nil
+}
+
+// lintLogicTables runs the decision-table lint over every table of the bundle
+// against what the rule expects from its tables.
+func lintLogicTables(entry *workflowcatalog.Entry, bundle *workflowbundle.Bundle) []decisiontable.LintIssue {
+	contract := tableLintContract(entry)
+	var issues []decisiontable.LintIssue
+	for _, table := range bundle.Tables {
+		issues = append(issues, decisiontable.LintTable(table.Content, contract)...)
+	}
+	return issues
+}
+
+// tableLintContract derives what a rule expects from its decision tables.
+// Every rule reads one result object. A table-only rule feeds its table the
+// rule input (with the engine's defaults), and when no mapper adapts the
+// result the table columns are the rule's output fields.
+func tableLintContract(entry *workflowcatalog.Entry) decisiontable.LintContract {
+	contract := decisiontable.LintContract{
+		SingleResult:   true,
+		DecisionFields: logicsvc.DecisionFields(entry.Key),
+	}
+	if catalogUsesGraph(entry.Key) {
+		return contract
+	}
+	if fields := schemaProperties(entry.InputSchema); fields != nil {
+		for field := range enrichLogicTableInput(entry.Key, nil) {
+			fields = append(fields, field)
+		}
+		contract.InputFields = fields
+	}
+	if !logicsvc.MapsTableOutput(entry.Key) {
+		contract.OutputFields = schemaProperties(entry.OutputSchema)
+	}
+	return contract
+}
+
+// schemaProperties returns the property names a JSON Schema declares, or nil
+// when it declares none.
+func schemaProperties(schema json.RawMessage) []string {
+	var doc struct {
+		Properties map[string]json.RawMessage `json:"properties"`
+	}
+	if len(schema) == 0 || json.Unmarshal(schema, &doc) != nil || len(doc.Properties) == 0 {
+		return nil
+	}
+	fields := make([]string, 0, len(doc.Properties))
+	for field := range doc.Properties {
+		fields = append(fields, field)
+	}
+	sort.Strings(fields)
+	return fields
+}
+
+func (s *Service) validateLogicBundleForPublish(ctx context.Context, logicKey string, bundle *workflowbundle.Bundle) error {
+	report := s.validateLogicBundleReport(ctx, logicKey, bundle)
+	if !report.Valid {
+		return &workflowlifecycle.PublishValidationError{Report: *report}
+	}
+	return nil
+}

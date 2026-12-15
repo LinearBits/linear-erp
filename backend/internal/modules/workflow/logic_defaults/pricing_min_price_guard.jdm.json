@@ -1,0 +1,69 @@
+{
+  "nodes": [
+    {
+      "id": "5757b3e7-d4f1-4dfa-86c3-2f78ec915bdb",
+      "type": "inputNode",
+      "position": { "x": 120, "y": 48 },
+      "name": "Pricing Min Price Guard input"
+    },
+    {
+      "id": "6d9f909a-2e61-4fca-ab2d-714e126191bf",
+      "type": "decisionTableNode",
+      "position": { "x": 120, "y": 228 },
+      "name": "Pricing Min Price Guard",
+      "content": {
+        "hitPolicy": "first",
+        "inputs": [
+          {
+            "field": "amount",
+            "id": "inpAmount",
+            "name": "Amount",
+            "type": "expression"
+          }
+        ],
+        "outputs": [
+          {
+            "field": "allowed",
+            "id": "outAllowed",
+            "name": "Allowed",
+            "type": "expression"
+          },
+          {
+            "field": "reason",
+            "id": "outReason",
+            "name": "Reason",
+            "type": "expression"
+          }
+        ],
+        "rules": [
+          {
+            "_id": "rule-default-allow",
+            "inpAmount": "",
+            "outAllowed": "true",
+            "outReason": "\"\""
+          }
+        ]
+      }
+    },
+    {
+      "id": "c23c8b49-63e2-4a43-bee2-5b3ef9ae4297",
+      "type": "outputNode",
+      "position": { "x": 120, "y": 408 },
+      "name": "Response"
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-in-table",
+      "sourceId": "5757b3e7-d4f1-4dfa-86c3-2f78ec915bdb",
+      "type": "edge",
+      "targetId": "6d9f909a-2e61-4fca-ab2d-714e126191bf"
+    },
+    {
+      "id": "edge-table-out",
+      "sourceId": "6d9f909a-2e61-4fca-ab2d-714e126191bf",
+      "type": "edge",
+      "targetId": "c23c8b49-63e2-4a43-bee2-5b3ef9ae4297"
+    }
+  ]
+}

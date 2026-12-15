@@ -1,0 +1,65 @@
+package service
+
+import (
+	"context"
+
+	payrolltypes "github.com/LinearBits/linear-erp/internal/modules/payroll/types"
+	"github.com/LinearBits/linear-erp/internal/platform/functions"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+)
+
+// RunActions are the payroll run lifecycle actions after calculation.
+type RunActions interface {
+	SubmitPayrollRun(context.Context, payrolltypes.PayrollRunRequest) (payrolltypes.PayrollRunResult, error)
+	ApprovePayrollRun(context.Context, payrolltypes.PayrollRunRequest) (payrolltypes.PayrollRunResult, error)
+	CancelPayrollRun(context.Context, payrolltypes.CancelPayrollRunRequest) (payrolltypes.CancelPayrollRunResult, error)
+	PayPayrollRun(context.Context, payrolltypes.PayPayrollRunRequest) (payrolltypes.PayPayrollRunResult, error)
+	RemitPayrollLiability(context.Context, payrolltypes.RemitPayrollLiabilityRequest) (payrolltypes.RemitPayrollLiabilityResult, error)
+	ReversePayrollRun(context.Context, payrolltypes.ReversePayrollRunRequest) (payrolltypes.ReversePayrollRunResult, error)
+	PayrollBankFile(context.Context, payrolltypes.PayrollBankFileRequest) (payrolltypes.PayrollBankFile, error)
+}
+
+// RegisterFunctions wires payroll into the platform function registry:
+// calculating a run (svc) and the run lifecycle after it (runs).
+func RegisterFunctions(registry *functions.Registry, svc *Service, runs RunActions) {
+	// Calculating a payroll run (payrollrun:create) is one duty; approving it
+	// (payrollrun:approve) and paying it (payrollrun:edit) are others.
+	functions.RegisterTyped(registry, "processPayroll", svc.ProcessPayroll,
+		functions.WithPermission("payrollrun", plugincaps.ActionCreate))
+	// Everyone reads their own issued payslips; payroll staff the year's totals.
+	functions.RegisterTyped(registry, "getMyPayslips", svc.GetMyPayslips, functions.WithAllowAll(), functions.WithReadOnly())
+	functions.RegisterTyped(registry, "getPayrollYearSummary", svc.GetPayrollYearSummary,
+		functions.WithPermission("payrollrun", plugincaps.ActionView), functions.WithReadOnly())
+	// Asking for a calculated run's approval belongs to whoever calculates
+	// runs; the workflow (approval chain or approval.route) names who decides.
+	functions.RegisterTyped(registry, "submitPayrollRun", func(ctx context.Context, req payrolltypes.PayrollRunRequest) (any, error) {
+		return runs.SubmitPayrollRun(ctx, req)
+	}, functions.WithPermission("payrollrun", plugincaps.ActionCreate),
+		functions.WithLifecycle(functions.Lifecycle{Entity: "payrollRun", IDKey: "payroll_run_id"}))
+	functions.RegisterTyped(registry, "approvePayrollRun", func(ctx context.Context, req payrolltypes.PayrollRunRequest) (any, error) {
+		return runs.ApprovePayrollRun(ctx, req)
+	}, functions.WithPermission("payrollrun", plugincaps.ActionApprove),
+		functions.WithLifecycle(functions.Lifecycle{Entity: "payrollRun", IDKey: "payroll_run_id"}))
+	// Discarding an unapproved run belongs to whoever calculates runs.
+	functions.RegisterTyped(registry, "cancelPayrollRun", func(ctx context.Context, req payrolltypes.CancelPayrollRunRequest) (any, error) {
+		return runs.CancelPayrollRun(ctx, req)
+	}, functions.WithPermission("payrollrun", plugincaps.ActionCreate),
+		functions.WithLifecycle(functions.Lifecycle{Entity: "payrollRun", IDKey: "payroll_run_id"}))
+	functions.RegisterTyped(registry, "payPayrollRun", func(ctx context.Context, req payrolltypes.PayPayrollRunRequest) (any, error) {
+		return runs.PayPayrollRun(ctx, req)
+	}, functions.WithPermission("payrollrun", plugincaps.ActionEdit),
+		functions.WithLifecycle(functions.Lifecycle{Entity: "payrollRun", IDKey: "payroll_run_id"}))
+	// Undoing an approval is the approver's duty.
+	functions.RegisterTyped(registry, "reversePayrollRun", func(ctx context.Context, req payrolltypes.ReversePayrollRunRequest) (any, error) {
+		return runs.ReversePayrollRun(ctx, req)
+	}, functions.WithPermission("payrollrun", plugincaps.ActionApprove),
+		functions.WithLifecycle(functions.Lifecycle{Entity: "payrollRun", IDKey: "payroll_run_id", ReasonKey: "reason"}))
+	// The bank file is part of paying a run.
+	functions.RegisterTyped(registry, "getPayrollBankFile", func(ctx context.Context, req payrolltypes.PayrollBankFileRequest) (any, error) {
+		return runs.PayrollBankFile(ctx, req)
+	}, functions.WithPermission("payrollrun", plugincaps.ActionEdit), functions.WithReadOnly())
+	// Paying withholdings over is a payment duty like paying a run.
+	functions.RegisterTyped(registry, "remitPayrollLiability", func(ctx context.Context, req payrolltypes.RemitPayrollLiabilityRequest) (any, error) {
+		return runs.RemitPayrollLiability(ctx, req)
+	}, functions.WithPermission("payrollrun", plugincaps.ActionEdit))
+}

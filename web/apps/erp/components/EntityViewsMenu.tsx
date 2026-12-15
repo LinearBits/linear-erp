@@ -1,0 +1,361 @@
+import { useId, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { Bookmark, Check, Pencil, Trash2 } from 'lucide-react';
+import { Btn, chromeText, cn, focusRing, INPUT_CLS } from '@linearbits/sdk/ui';
+import {
+  accountLocalKey,
+  createModuleStateStore,
+  readAccountLocalItem,
+} from '@/lib/persistence/moduleState';
+import { currentAccountSession, subscribeAccountSession } from '@/lib/session/accountSession';
+import { ErpMenu } from './ErpMenu';
+
+const ERP_VIEWS_CLOUD_EXTENSION = 'erp-prefs';
+const ERP_VIEWS_CLOUD_KEY = 'saved-views.v1';
+const stateStore = createModuleStateStore(ERP_VIEWS_CLOUD_EXTENSION);
+
+/** A named list view: the list's query string without paging or an open record. */
+interface SavedView {
+  readonly name: string;
+  readonly search: string;
+}
+
+type ViewStore = Readonly<Record<string, readonly SavedView[]>>;
+
+const STORAGE_KEY = 'erp:saved-views:v1';
+const MAX_VIEWS = 12;
+const listeners = new Set<() => void>();
+let cache: { raw: string | null; value: ViewStore } = { raw: null, value: {} };
+
+function notifyAll(): void {
+  for (const listener of listeners) listener();
+}
+
+function read(accountId?: string | null): ViewStore {
+  if (typeof localStorage === 'undefined') return {};
+  const raw = readAccountLocalItem(localStorage, STORAGE_KEY, accountId);
+  if (raw === cache.raw) return cache.value;
+  let value: ViewStore = {};
+  try {
+    const parsed: unknown = raw ? JSON.parse(raw) : {};
+    if (parsed && typeof parsed === 'object') value = parsed as ViewStore;
+  } catch {
+    value = {};
+  }
+  cache = { raw, value };
+  return value;
+}
+
+function write(change: (store: ViewStore) => ViewStore): boolean {
+  const current = read();
+  const next = change(current);
+  if (next === current) return false;
+  try {
+    localStorage.setItem(accountLocalKey(STORAGE_KEY), JSON.stringify(next));
+  } catch {
+    return false;
+  }
+  stateStore.scheduleWrite(ERP_VIEWS_CLOUD_KEY, next);
+  notifyAll();
+  return true;
+}
+
+let stopCloudHydration: (() => void) | null = null;
+let stopAccountWatch: (() => void) | null = null;
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  if (!stopAccountWatch) stopAccountWatch = subscribeAccountSession(notifyAll);
+  if (!stopCloudHydration) {
+    stopCloudHydration = stateStore.hydrate<unknown>(ERP_VIEWS_CLOUD_KEY, (remote, accountId) => {
+      if (!remote || typeof remote !== 'object' || Array.isArray(remote)) return;
+      const local = read(accountId);
+      const merged: Record<string, readonly SavedView[]> = {
+        ...(remote as ViewStore),
+        ...local,
+      };
+      const raw = JSON.stringify(merged);
+      if (raw === cache.raw) return;
+      try {
+        localStorage.setItem(accountLocalKey(STORAGE_KEY, accountId), raw);
+        cache = { raw, value: merged };
+      } catch {
+        return;
+      }
+      notifyAll();
+    });
+  }
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === accountLocalKey(STORAGE_KEY)) listener();
+  };
+  window.addEventListener('storage', onStorage);
+  return () => {
+    listeners.delete(listener);
+    window.removeEventListener('storage', onStorage);
+    if (listeners.size === 0) {
+      stopCloudHydration?.();
+      stopCloudHydration = null;
+      stopAccountWatch?.();
+      stopAccountWatch = null;
+    }
+  };
+}
+
+const TRANSIENT = new Set(['page', 'record', 'new']);
+
+/** The part of a list URL worth saving: filters, status, sort, search, layout. */
+export function viewSearch(params: URLSearchParams): string {
+  const next = new URLSearchParams();
+  for (const [key, value] of params) if (!TRANSIENT.has(key)) next.append(key, value);
+  next.sort();
+  return next.toString();
+}
+
+/**
+ * Saved views for one list (per browser): name what's on screen, come back
+ * to it from the menu. The active view gets a tick.
+ */
+interface EntityViewsMenuProps {
+  readonly surfaceKey: string;
+  /** `viewSearch` of the list as shown now. */
+  readonly current: string;
+  readonly onApply: (search: string) => void;
+}
+
+export function EntityViewsMenu(props: EntityViewsMenuProps) {
+  const accountEpoch = useSyncExternalStore(
+    subscribeAccountSession,
+    () => currentAccountSession().identityEpoch,
+    () => 0,
+  );
+  return <ScopedEntityViewsMenu key={`${accountEpoch}:${props.surfaceKey}`} {...props} />;
+}
+
+function ScopedEntityViewsMenu({ surfaceKey, current, onApply }: EntityViewsMenuProps) {
+  const store = useSyncExternalStore(
+    subscribe,
+    () => read(),
+    () => ({}) as ViewStore,
+  );
+  const views = store[surfaceKey] ?? [];
+  const [name, setName] = useState('');
+  const [rename, setRename] = useState<string | null>(null);
+  const [removed, setRemoved] = useState<{
+    readonly view: SavedView;
+    readonly index: number;
+  } | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const inputId = useId();
+  const renameErrorId = useId();
+  const activeView = views.find((v) => v.search === current);
+  const trimmed = name.trim();
+  const existing = trimmed ? views.find((v) => v.name === trimmed) : undefined;
+  const conflict = rename !== null && existing !== undefined && existing.name !== rename;
+  const full = rename === null && views.length >= MAX_VIEWS && existing === undefined;
+  const restoreConflict = removed ? views.some((view) => view.name === removed.view.name) : false;
+  const restoreFull = views.length >= MAX_VIEWS;
+
+  const resetName = () => {
+    setName('');
+    setRename(null);
+  };
+
+  const save = (event: FormEvent, close: () => void) => {
+    event.preventDefault();
+    if (!trimmed || full || conflict) return;
+    const saved = write((all) => {
+      const currentViews = all[surfaceKey] ?? [];
+      if (rename !== null) {
+        if (
+          !currentViews.some((view) => view.name === rename) ||
+          currentViews.some((view) => view.name === trimmed && view.name !== rename)
+        ) {
+          return all;
+        }
+        return {
+          ...all,
+          [surfaceKey]: currentViews.map((view) =>
+            view.name === rename ? { ...view, name: trimmed } : view,
+          ),
+        };
+      }
+      if (currentViews.some((view) => view.name === trimmed)) {
+        return {
+          ...all,
+          [surfaceKey]: currentViews.map((view) =>
+            view.name === trimmed ? { name: trimmed, search: current } : view,
+          ),
+        };
+      }
+      if (currentViews.length >= MAX_VIEWS) return all;
+      return { ...all, [surfaceKey]: [...currentViews, { name: trimmed, search: current }] };
+    });
+    if (saved) {
+      resetName();
+      close();
+    }
+  };
+
+  const remove = (nameToRemove: string) => {
+    const currentViews = read()[surfaceKey] ?? [];
+    const index = currentViews.findIndex((view) => view.name === nameToRemove);
+    const view = currentViews[index];
+    if (!view) return;
+    const deleted = write((all) => ({
+      ...all,
+      [surfaceKey]: (all[surfaceKey] ?? []).filter((entry) => entry.name !== nameToRemove),
+    }));
+    if (!deleted) return;
+    if (rename === nameToRemove) resetName();
+    setRemoved({ view, index });
+  };
+
+  const restore = () => {
+    if (!removed) return;
+    const restored = write((all) => {
+      const currentViews = all[surfaceKey] ?? [];
+      if (
+        currentViews.length >= MAX_VIEWS ||
+        currentViews.some((view) => view.name === removed.view.name)
+      ) {
+        return all;
+      }
+      const next = [...currentViews];
+      next.splice(removed.index, 0, removed.view);
+      return { ...all, [surfaceKey]: next };
+    });
+    if (restored) {
+      inputRef.current?.focus();
+      setRemoved(null);
+    }
+  };
+
+  return (
+    <ErpMenu
+      label="Saved views"
+      icon={<Bookmark aria-hidden="true" className="size-3.5" />}
+      text={activeView ? activeView.name : undefined}
+    >
+      {(close) => (
+        <div className="flex w-64 max-w-full flex-col gap-1">
+          <p className={cn(chromeText.xs, 'px-1.5 font-semibold text-ink3')}>Saved views</p>
+          {views.length === 0 && (
+            <p className={cn(chromeText.xs, 'px-1.5 pb-1 text-ink3')}>
+              Filter, sort, or search the list, then save it here to come back in one click.
+            </p>
+          )}
+          <ul className="flex max-h-64 flex-col gap-0.5 overflow-y-auto">
+            {views.map((view) => (
+              <li key={view.name} className="flex items-center gap-1">
+                <button
+                  type="button"
+                  className={cn(
+                    chromeText.sm,
+                    focusRing,
+                    'flex min-w-0 flex-1 items-center gap-2 rounded px-1.5 py-1 text-left text-ink2 hover:bg-panel2 hover:text-ink',
+                    view.search === current && 'font-medium text-ink',
+                  )}
+                  onClick={() => {
+                    onApply(view.search);
+                    resetName();
+                    close();
+                  }}
+                >
+                  <Check
+                    aria-hidden="true"
+                    className={cn('size-3.5 shrink-0', view.search !== current && 'invisible')}
+                  />
+                  <span className="truncate" title={view.name}>
+                    {view.name}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Rename the view ${view.name}`}
+                  className={cn(
+                    focusRing,
+                    'grid size-7 shrink-0 place-items-center rounded text-ink3 hover:bg-panel2 hover:text-ink',
+                  )}
+                  onClick={() => {
+                    setRename(view.name);
+                    setName(view.name);
+                    inputRef.current?.focus();
+                    inputRef.current?.select();
+                  }}
+                >
+                  <Pencil aria-hidden="true" className="size-3.5" />
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Delete the view ${view.name}`}
+                  className={cn(
+                    focusRing,
+                    'grid size-7 shrink-0 place-items-center rounded text-ink3 hover:bg-panel2 hover:text-bad',
+                  )}
+                  onClick={() => remove(view.name)}
+                >
+                  <Trash2 aria-hidden="true" className="size-3" />
+                </button>
+              </li>
+            ))}
+          </ul>
+          <form
+            className="mt-1 flex items-center gap-1 border-t border-edge pt-1.5"
+            onSubmit={(event) => save(event, close)}
+          >
+            <label className="sr-only" htmlFor={inputId}>
+              {rename === null ? 'Name this view' : 'Rename this view'}
+            </label>
+            <input
+              id={inputId}
+              ref={inputRef}
+              value={name}
+              maxLength={40}
+              placeholder={rename === null ? 'Name this view' : 'Rename this view'}
+              aria-invalid={conflict || undefined}
+              aria-describedby={conflict ? renameErrorId : undefined}
+              onChange={(e) => setName(e.target.value)}
+              className={cn(INPUT_CLS, 'shared-text-input h-7 min-w-0 flex-1 text-[0.78rem]')}
+            />
+            <Btn size="xs" variant="primary" type="submit" disabled={!trimmed || full || conflict}>
+              {rename !== null ? 'Rename' : existing ? 'Replace' : 'Save'}
+            </Btn>
+            {rename !== null && (
+              <Btn size="xs" variant="quiet" type="button" onClick={resetName}>
+                Cancel
+              </Btn>
+            )}
+          </form>
+          {full && (
+            <p className={cn(chromeText.xs, 'px-1.5 text-ink3')}>
+              {MAX_VIEWS} saved views. Delete one to save another.
+            </p>
+          )}
+          {conflict && (
+            <p id={renameErrorId} className={cn(chromeText.xs, 'px-1.5 text-bad')}>
+              A saved view already uses this name.
+            </p>
+          )}
+          {removed && (
+            <div className="flex items-center justify-between gap-2 rounded bg-panel2 px-2 py-1">
+              <p role="status" className={cn(chromeText.xs, 'min-w-0 wrap-anywhere text-ink3')}>
+                {restoreConflict
+                  ? `The name “${removed.view.name}” is in use.`
+                  : restoreFull
+                    ? 'The saved view list is full.'
+                    : `Removed “${removed.view.name}”.`}
+              </p>
+              <Btn
+                size="xs"
+                variant="quiet"
+                onClick={restore}
+                disabled={restoreConflict || restoreFull}
+              >
+                Undo
+              </Btn>
+            </div>
+          )}
+        </div>
+      )}
+    </ErpMenu>
+  );
+}

@@ -1,0 +1,126 @@
+{
+  "nodes": [
+    {
+      "id": "d1e2f3a4-b5c6-7890-abcd-ef1234567894",
+      "type": "inputNode",
+      "position": { "x": 120, "y": 48 },
+      "name": "Return context"
+    },
+    {
+      "id": "e2f3a4b5-c6d7-8901-bcde-f12345678905",
+      "type": "decisionTableNode",
+      "position": { "x": 120, "y": 228 },
+      "name": "Return policy",
+      "content": {
+        "hitPolicy": "first",
+        "inputs": [
+          {
+            "field": "sale_age_days",
+            "id": "inpAge",
+            "name": "Sale age (days)",
+            "type": "expression"
+          },
+          {
+            "field": "reason",
+            "id": "inpReason",
+            "name": "Return reason",
+            "type": "expression"
+          },
+          {
+            "field": "item_count",
+            "id": "inpItems",
+            "name": "Item count",
+            "type": "expression"
+          }
+        ],
+        "outputs": [
+          {
+            "field": "allowed",
+            "id": "outAllowed",
+            "name": "Allowed",
+            "type": "expression"
+          },
+          {
+            "field": "restocking_fee_pct",
+            "id": "outFee",
+            "name": "Restocking fee %",
+            "type": "expression"
+          },
+          {
+            "field": "rejection_reason",
+            "id": "outReason",
+            "name": "Rejection reason",
+            "type": "expression"
+          }
+        ],
+        "rules": [
+          {
+            "_id": "rule-final-sale",
+            "inpAge": "",
+            "inpReason": "== \"final_sale\"",
+            "inpItems": "",
+            "outAllowed": "false",
+            "outFee": "0",
+            "outReason": "\"Final sale items cannot be returned\""
+          },
+          {
+            "_id": "rule-expired",
+            "inpAge": "> return_window_days",
+            "inpReason": "",
+            "inpItems": "",
+            "outAllowed": "false",
+            "outFee": "0",
+            "outReason": "\"Return window exceeded\""
+          },
+          {
+            "_id": "rule-damaged",
+            "inpAge": "",
+            "inpReason": "== \"damaged\"",
+            "inpItems": "",
+            "outAllowed": "true",
+            "outFee": "0",
+            "outReason": "\"\""
+          },
+          {
+            "_id": "rule-change-of-mind-late",
+            "inpAge": "> return_fee_free_days",
+            "inpReason": "== \"change_of_mind\"",
+            "inpItems": "",
+            "outAllowed": "true",
+            "outFee": "return_change_of_mind_fee_pct",
+            "outReason": "\"\""
+          },
+          {
+            "_id": "rule-default",
+            "inpAge": "",
+            "inpReason": "",
+            "inpItems": "",
+            "outAllowed": "true",
+            "outFee": "0",
+            "outReason": "\"\""
+          }
+        ]
+      }
+    },
+    {
+      "id": "f3a4b5c6-d7e8-9012-cdef-123456789016",
+      "type": "outputNode",
+      "position": { "x": 120, "y": 408 },
+      "name": "Response"
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-in-table",
+      "sourceId": "d1e2f3a4-b5c6-7890-abcd-ef1234567894",
+      "type": "edge",
+      "targetId": "e2f3a4b5-c6d7-8901-bcde-f12345678905"
+    },
+    {
+      "id": "edge-table-out",
+      "sourceId": "e2f3a4b5-c6d7-8901-bcde-f12345678905",
+      "type": "edge",
+      "targetId": "f3a4b5c6-d7e8-9012-cdef-123456789016"
+    }
+  ]
+}

@@ -1,0 +1,323 @@
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ArrowLeft, Package, Pencil, SlidersHorizontal, Tag } from 'lucide-react';
+import { chromeText, cn, focusRing, Skeleton } from '@linearbits/sdk/ui';
+import { erpModulePath } from '@erp/erpPaths';
+import { pickRecordLabel } from '@erp/kit/entity';
+import { oldestRead } from '@erp/kit/format';
+import { isBackendOn, marginPercent, num, stockHealth, str } from '@erp/kit/supplyStock';
+import { callErpFunction, fetchEntitiesById, listEntities } from '@erp-platform/api/client';
+import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { useErpBootstrap, useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
+import { useQueryParam } from '@erp/hooks/useQueryParam';
+import { ButtonLink } from '@erp/components/ButtonLink';
+import { KpiStripSkeleton, LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
+import { ErpPage } from '@erp/components/ErpPage';
+import { LoadFailed } from '@erp/components/HubParts';
+import { ErpEmpty, ErpStack } from '@erp/components/PageKit';
+import { PanelBoundary } from '@erp/components/PanelBoundary';
+import { RefreshButton } from '@erp/components/RefreshButton';
+import { Segments } from '@erp/components/Segments';
+import { holdsStock, productTab, PRODUCT_TABS, type ProductTab } from '../lib/product';
+import {
+  ProductFigures,
+  ProductPager,
+  ProductSummary,
+  type Navigation,
+  type QuickStats,
+} from './ProductDetailHeader';
+import { ProductMovementsTab } from './ProductMovementsTab';
+import { ProductOverviewTab } from './ProductOverviewTab';
+import { ProductPricingTab } from './ProductPricingTab';
+import { ProductStockTab } from './ProductStockTab';
+import { ProductSuppliersTab } from './ProductSuppliersTab';
+import { ProductVariantsTab } from './ProductVariantsTab';
+
+const PRODUCT_FIELDS = [
+  'id',
+  'name',
+  'sku',
+  'barcode',
+  'price',
+  'cost_price',
+  'msrp',
+  'min_price',
+  'tax_rate',
+  'image_url',
+  'description',
+  'short_description',
+  'is_active',
+  'product_type',
+  'track_inventory',
+  'track_serial_numbers',
+  'track_batches',
+  'reorder_level',
+  'reorder_quantity',
+  'unit_of_measure',
+  'category_id',
+  'brand_id',
+  'supplier_id',
+  'available_in_pos',
+  'lead_time_days',
+  'updated_at',
+];
+
+/** The reads behind the tab panels, by key prefix: Refresh re-reads the open one too. */
+const panelReads = (id: string) => [
+  `entity:Product:history:${id}`,
+  `entity:StockLevel:product:${id}`,
+  `entity:StockMovement:product:${id}:`,
+  `entity:ProductVariant:of:${id}:`,
+  `entity:PriceHistory:product:${id}`,
+  `entity:PurchaseOrder:product-lines:${id}`,
+  `entity:PurchaseOrder:product-orders:${id}:`,
+];
+
+/**
+ * `/erp/catalog/products/:id`: one product in the round (linear-erp
+ * `ProductDetailsContent` / `ProductSheetV2` tabs): its figures
+ * (`getProductQuickStats`) over tabs held in `?tab=`: overview, variants,
+ * stock by warehouse, movements, suppliers and pricing; previous and next in
+ * catalog order (`getProductNavigation`).
+ */
+export default function ProductDetailPage() {
+  const { id = '' } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const [rawTab, setTabParam] = useQueryParam('tab', '');
+  const tab = productTab(rawTab);
+  const can = useErpCan();
+  const currency = useErpCurrency();
+  const enabled = useErpBootstrap().data?.enabledModules;
+  const showStock = can('stocklevel:view') && isBackendOn(enabled, 'inventory');
+
+  const product = useErpResource(id ? `entity:Product:detail:${id}` : null, async (signal) => {
+    const page = await listEntities('Product', {
+      size: 1,
+      filter: { id },
+      fields: PRODUCT_FIELDS,
+      signal,
+    });
+    return page.items[0] ?? null;
+  });
+  const stats = useErpResource(id ? `entity:Product:stats:${id}` : null, (signal) =>
+    callErpFunction<QuickStats>('getProductQuickStats', { product_id: id }, signal),
+  );
+  const nav = useErpResource(id ? `entity:Product:nav:${id}` : null, (signal) =>
+    callErpFunction<Navigation>('getProductNavigation', { product_id: id }, signal),
+  );
+  const variantCount = useErpResource(
+    id ? `entity:ProductVariant:count:of:${id}` : null,
+    (signal) =>
+      listEntities('ProductVariant', {
+        size: 1,
+        filter: { product_id: id },
+        fields: ['id'],
+        signal,
+      }).then((page) => page.total),
+  );
+  const p = product.data;
+  const refIds = p
+    ? ([
+        ['Category', str(p['category_id'])],
+        ['Brand', str(p['brand_id'])],
+        ['Vendor', str(p['supplier_id'])],
+      ] as const)
+    : [];
+  const refs = useErpResource(
+    p ? `refs:product:${refIds.map(([, v]) => v).join(',')}` : null,
+    async (signal) => {
+      const out = new Map<string, string>();
+      await Promise.all(
+        refIds
+          .filter(([, value]) => value)
+          .map(async ([entity, value]) => {
+            const [row] = await fetchEntitiesById(entity, [value], signal);
+            if (row) out.set(entity, pickRecordLabel(row));
+          }),
+      );
+      return out;
+    },
+  );
+
+  const reload = () => {
+    product.reload();
+    stats.reload();
+    nav.reload();
+    variantCount.reload();
+    for (const prefix of panelReads(id)) invalidateErpResources(prefix);
+  };
+  const setTab = (next: ProductTab) => setTabParam(next, { push: true });
+
+  if (product.error && !p) {
+    return (
+      <ErpPage icon={Package} eyebrow="Catalog" title="Product">
+        <LoadFailed
+          title="Could not load this product."
+          error={product.error}
+          onRetry={product.reload}
+        />
+      </ErpPage>
+    );
+  }
+  if (product.data === null) {
+    return (
+      <ErpPage icon={Package} eyebrow="Catalog" title="Product not found">
+        <ErpEmpty
+          className="py-3"
+          icon={<Package />}
+          title="This product was not found"
+          hint="It may have been deleted, or belong to another company."
+          action={
+            <ButtonLink
+              to={erpModulePath('catalog')}
+              icon={<ArrowLeft aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />}
+            >
+              Back to the catalog
+            </ButtonLink>
+          }
+        />
+      </ErpPage>
+    );
+  }
+  if (!p) {
+    return (
+      <ErpPage icon={Package} eyebrow="Catalog" title="Product">
+        <ErpStack>
+          <Skeleton className="h-24" ariaLabel="Loading the product" />
+          <KpiStripSkeleton count={6} />
+          <Skeleton className="h-64" />
+        </ErpStack>
+      </ErpPage>
+    );
+  }
+
+  const name = str(p['name']) || 'Unnamed product';
+  const cost = num(p['cost_price']);
+  const margin = marginPercent(num(p['price']), cost);
+  const s = stats.data;
+  const unit = str(s?.unit) || str(p['unit_of_measure']);
+  const stocked = holdsStock(p);
+  const health = stockHealth(num(s?.stockQty), num(p['reorder_level']));
+  const stockVisible = showStock && stocked;
+  const movementsVisible = stockVisible && can('stockmovement:view');
+  const go = (target: string | undefined) => {
+    if (target)
+      void navigate(`${erpModulePath('catalog', `products/${target}`)}${tab ? `?tab=${tab}` : ''}`);
+  };
+  const tabs = PRODUCT_TABS.filter((t) =>
+    t.value === 'stock' ? stockVisible : t.value === 'movements' ? movementsVisible : true,
+  ).map((t) =>
+    t.value === 'variants' && variantCount.data !== undefined
+      ? { ...t, count: variantCount.data }
+      : t,
+  );
+  const activeTab: ProductTab = tabs.some((t) => t.value === tab) ? tab : '';
+  const tabLabel = tabs.find((t) => t.value === activeTab)?.label ?? 'Overview';
+
+  return (
+    <ErpPage
+      icon={Package}
+      eyebrow="Catalog · Product"
+      title={name}
+      description={str(p['short_description']) || undefined}
+      actions={
+        <>
+          {nav.data && (nav.data.total ?? 0) > 1 && <ProductPager nav={nav.data} onGo={go} />}
+          {can('product:edit') && (
+            <ButtonLink
+              to={`${erpModulePath('catalog', 'products')}?record=${encodeURIComponent(id)}`}
+              icon={<Pencil aria-hidden="true" className="size-3.5" />}
+            >
+              Edit
+            </ButtonLink>
+          )}
+          <ButtonLink
+            to={`${erpModulePath('catalog', 'labels')}?ids=${encodeURIComponent(id)}`}
+            icon={<Tag aria-hidden="true" className="size-3.5" />}
+          >
+            Labels
+          </ButtonLink>
+          {stockVisible && can('stocklevel:edit') && (
+            <ButtonLink
+              to={erpModulePath('inventory', 'adjust')}
+              icon={<SlidersHorizontal aria-hidden="true" className="size-3.5" />}
+            >
+              Adjust stock
+            </ButtonLink>
+          )}
+          <RefreshButton
+            loading={product.loading || stats.loading}
+            onClick={reload}
+            updatedAt={oldestRead(product.updatedAt, stats.updatedAt) ?? product.updatedAt}
+          />
+        </>
+      }
+    >
+      <ErpStack>
+        <Link
+          to={erpModulePath('catalog')}
+          data-print="hide"
+          className={cn(
+            chromeText.xs,
+            focusRing,
+            'inline-flex w-fit items-center gap-1 text-ink3 hover:text-ink',
+          )}
+        >
+          <ArrowLeft aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
+          Catalog
+        </Link>
+
+        {product.error && (
+          <RefreshFailed
+            quiet
+            what="the latest product details"
+            error={product.error}
+            onRetry={product.reload}
+          />
+        )}
+
+        <ProductSummary
+          product={p}
+          categoryName={refs.data?.get('Category')}
+          unit={unit}
+          currency={currency}
+          health={stocked && s ? health : null}
+        />
+
+        <ProductFigures
+          stats={stats}
+          stocked={stocked}
+          health={health}
+          unit={unit}
+          margin={margin}
+          cost={cost}
+          currency={currency}
+        />
+
+        <Segments label="Product sections" options={tabs} value={activeTab} onChange={setTab} />
+
+        <PanelBoundary what={`the ${tabLabel.toLowerCase()} tab`} resetKeys={[activeTab]}>
+          {activeTab === '' && (
+            <ProductOverviewTab
+              product={p}
+              refs={refs.data}
+              stocked={stocked}
+              stockVisible={stockVisible}
+              movementsVisible={movementsVisible}
+              currency={currency}
+              onOpenTab={setTab}
+            />
+          )}
+          {activeTab === 'variants' && (
+            <ProductVariantsTab product={p} currency={currency} showStock={stockVisible} />
+          )}
+          {activeTab === 'stock' && (
+            <ProductStockTab product={p} hasVariants={(variantCount.data ?? 0) > 0} />
+          )}
+          {activeTab === 'movements' && <ProductMovementsTab product={p} />}
+          {activeTab === 'suppliers' && <ProductSuppliersTab product={p} currency={currency} />}
+          {activeTab === 'pricing' && <ProductPricingTab product={p} currency={currency} />}
+        </PanelBoundary>
+      </ErpStack>
+    </ErpPage>
+  );
+}

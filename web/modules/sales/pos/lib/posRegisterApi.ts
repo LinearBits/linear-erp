@@ -1,0 +1,197 @@
+import type { ErpRecord } from '@erp/kit/entity';
+import {
+  callErpFunction,
+  createEntity,
+  getEntity,
+  listEntities,
+  updateEntity,
+} from '@erp-platform/api/client';
+import { loadPages } from './loadPages';
+
+/**
+ * A register's start-up reads (its context, init data, the POS users),
+ * product-click telemetry, and the carts parked on the server for a register.
+ */
+
+function asRecord(value: unknown): ErpRecord | null {
+  return value && typeof value === 'object' ? (value as ErpRecord) : null;
+}
+
+export async function recordPosProductClick(productId: string): Promise<void> {
+  if (!productId) return;
+  await callErpFunction('recordPosProductClick', { product_id: productId }).catch(() => undefined);
+}
+
+export async function resolvePosRegisterContext(
+  registerId: string,
+  signal?: AbortSignal,
+): Promise<Record<string, unknown> | null> {
+  return callErpFunction<Record<string, unknown> | null>(
+    'resolvePosRegisterContext',
+    { register_id: registerId },
+    signal,
+  );
+}
+
+export async function fetchPosInitData(
+  registerId: string,
+  mode: 'register_only' | 'essential' | 'secondary' | 'full' = 'register_only',
+  signal?: AbortSignal,
+): Promise<Record<string, unknown> | null> {
+  return callErpFunction<Record<string, unknown> | null>(
+    'getPosInitData',
+    { register_id: registerId, mode },
+    signal,
+  );
+}
+
+export async function fetchPosUsers(signal?: AbortSignal): Promise<readonly ErpRecord[]> {
+  const res = await callErpFunction<unknown>('getPosUsers', {}, signal);
+  if (Array.isArray(res)) return res as ErpRecord[];
+  const obj = asRecord(res);
+  const users = obj?.['users'] ?? obj?.['items'] ?? obj?.['data'];
+  return Array.isArray(users) ? (users as ErpRecord[]) : [];
+}
+
+export async function listServerParkedOrders(
+  registerId?: string,
+  signal?: AbortSignal,
+): Promise<readonly ErpRecord[]> {
+  const page = await listEntities('ParkedOrder', {
+    filter: {
+      status: 'parked',
+      ...(registerId ? { register_id: registerId } : {}),
+    },
+    sort: '-created_at',
+    size: 25,
+    fields: [
+      'id',
+      'name',
+      'register_id',
+      'session_id',
+      'status',
+      'total',
+      'cart',
+      'cart_discount',
+      'order_context',
+      'customer',
+      'notes',
+      'parked_at',
+      'created_at',
+    ],
+    signal,
+  });
+  return page.items;
+}
+
+export async function createServerParkedOrder(input: {
+  readonly id: string;
+  readonly registerId: string;
+  readonly sessionId: string;
+  readonly name: string;
+  readonly total: number;
+  readonly cart: unknown;
+  readonly cartDiscount?: unknown;
+  /** The order's table, fired kitchen tickets, and coupon (`order_context`). */
+  readonly orderContext?: unknown;
+  readonly customer?: unknown;
+  readonly notes?: string | undefined;
+}): Promise<ErpRecord> {
+  return createEntity('ParkedOrder', {
+    id: input.id,
+    register_id: input.registerId,
+    session_id: input.sessionId,
+    name: input.name,
+    status: 'parked',
+    total: input.total,
+    cart: input.cart,
+    ...(input.cartDiscount ? { cart_discount: input.cartDiscount } : {}),
+    ...(input.orderContext ? { order_context: input.orderContext } : {}),
+    ...(input.customer ? { customer: input.customer } : {}),
+    ...(input.notes ? { notes: input.notes } : {}),
+    parked_at: new Date().toISOString(),
+  });
+}
+
+export async function markServerParkedOrderRecalled(
+  id: string,
+  registerId: string,
+  expectedUpdatedAt: string,
+): Promise<ErpRecord> {
+  return updateEntity(
+    'ParkedOrder',
+    id,
+    {
+      status: 'retrieved',
+      recalled_by_register_id: registerId,
+      retrieved_at: new Date().toISOString(),
+    },
+    expectedUpdatedAt,
+  );
+}
+
+export async function getServerParkedOrder(id: string): Promise<ErpRecord> {
+  return getEntity('ParkedOrder', id);
+}
+
+export async function deleteServerParkedOrder(
+  id: string,
+  expectedUpdatedAt: string,
+): Promise<void> {
+  const row = await updateEntity('ParkedOrder', id, { status: 'voided' }, expectedUpdatedAt);
+  if (row['id'] !== id || row['status'] !== 'voided')
+    throw new Error('The server did not confirm the discard. The saved cart is kept.');
+}
+
+export interface QuickCustomerInput {
+  readonly fullName: string;
+  readonly phone?: string | undefined;
+  readonly email?: string | undefined;
+  readonly taxExempt?: boolean | undefined;
+}
+
+/** Creates a Customer inline from the till so cashiers can attach/earn loyalty in one step. */
+export async function createQuickCustomer(input: QuickCustomerInput): Promise<ErpRecord> {
+  const fullName = input.fullName.trim();
+  if (!fullName) throw new Error('Customer name is required.');
+  return createEntity('Customer', {
+    full_name: fullName,
+    customer_type: 'individual',
+    ...(input.phone?.trim() ? { phone: input.phone.trim() } : {}),
+    ...(input.email?.trim() ? { email: input.email.trim() } : {}),
+    ...(input.taxExempt ? { tax_exempt: true } : {}),
+  });
+}
+
+export interface RegisterStockMaps {
+  readonly byProduct: Readonly<Record<string, number>>;
+  readonly byVariant: Readonly<Record<string, number>>;
+}
+
+/** Loads on-hand stock counts for a register's warehouse keyed by product & variant id. */
+export async function fetchRegisterStockLevels(
+  warehouseId: string,
+  signal?: AbortSignal,
+): Promise<RegisterStockMaps> {
+  if (!warehouseId) return { byProduct: {}, byVariant: {} };
+  const page = await loadPages(
+    'StockLevel',
+    {
+      filter: { warehouse_id: warehouseId },
+      fields: ['id', 'product_id', 'product_variant_id', 'quantity_on_hand'],
+    },
+    signal ?? new AbortController().signal,
+  );
+  const byProduct: Record<string, number> = {};
+  const byVariant: Record<string, number> = {};
+  for (const row of page.rows) {
+    const qty = Number(row['quantity_on_hand']);
+    if (!Number.isFinite(qty)) continue;
+    const variantId =
+      typeof row['product_variant_id'] === 'string' ? row['product_variant_id'] : '';
+    const productId = typeof row['product_id'] === 'string' ? row['product_id'] : '';
+    if (variantId) byVariant[variantId] = (byVariant[variantId] ?? 0) + qty;
+    if (productId) byProduct[productId] = (byProduct[productId] ?? 0) + qty;
+  }
+  return { byProduct, byVariant };
+}

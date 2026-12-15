@@ -1,0 +1,189 @@
+import {
+  EMPTY_RESPONSE_ERROR_MESSAGE,
+  NETWORK_ERROR_MESSAGE,
+  REQUEST_TIMEOUT_MS,
+  SERVER_ERROR_MESSAGE,
+  apiUrl,
+  isServerFailureStatus,
+  parseJsonText,
+  requestAbortScope,
+} from '@linearbits/shared/api/request';
+// The module, not the `@linearbits/shared/api` barrel: ERP suite chunks take in
+// their manifests' imports, and the barrel would carry Learn's API contracts in.
+import { publishSessionUnauthorized } from '@linearbits/shared/api/sessionSignal';
+import { observeServerDateHeader } from './clockSkew';
+
+/** A failed ERP or bridge call. `status` 0 means the network never answered. */
+export class ErpApiError extends Error {
+  readonly status: number;
+  readonly code: string | undefined;
+  /** The server's structured `details` (e.g. `{ recount_required: true }`), when it sent any. */
+  readonly details: unknown;
+
+  constructor(message: string, status: number, code?: string, details?: unknown) {
+    super(message);
+    this.name = 'ErpApiError';
+    this.status = status;
+    this.code = code;
+    this.details = details;
+  }
+}
+
+type QueryValue = string | number | boolean | null | undefined;
+
+export interface HttpOptions {
+  readonly method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | undefined;
+  readonly body?: unknown;
+  readonly query?: Readonly<Record<string, QueryValue>> | undefined;
+  readonly headers?: Readonly<Record<string, string>> | undefined;
+  readonly signal?: AbortSignal | undefined;
+  readonly timeoutMs?: number | undefined;
+  /** Read a successful answer as text (a CSV export), not JSON. */
+  readonly text?: boolean | undefined;
+}
+
+function withQuery(path: string, query: HttpOptions['query']): string {
+  if (!query) return path;
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value === undefined || value === null || value === '') continue;
+    params.set(key, String(value));
+  }
+  const qs = params.toString();
+  return qs ? `${path}${path.includes('?') ? '&' : '?'}${qs}` : path;
+}
+
+/**
+ * A server message as a sentence: "name is required" reads "Name is required".
+ * A one-word answer is a code some callers read ("expired") and stays as sent.
+ */
+function asSentence(message: string): string {
+  const text = message.trim();
+  return text.includes(' ') ? text.charAt(0).toUpperCase() + text.slice(1) : message;
+}
+
+function readErrorMessage(
+  body: unknown,
+  status: number,
+): { message: string; code?: string; details?: unknown } {
+  if (isServerFailureStatus(status)) return { message: SERVER_ERROR_MESSAGE };
+  if (body && typeof body === 'object') {
+    const record = body as Record<string, unknown>;
+    const error = record['error'];
+    if (typeof error === 'string') {
+      const code = record['code'];
+      return { message: asSentence(error), ...(typeof code === 'string' && code ? { code } : {}) };
+    }
+    if (error && typeof error === 'object') {
+      const detail = error as Record<string, unknown>;
+      const message = [detail['message'], detail['detail'], detail['title']].find(
+        (v): v is string => typeof v === 'string' && v.trim() !== '',
+      );
+      const code = typeof detail['code'] === 'string' ? detail['code'] : undefined;
+      if (message) {
+        return {
+          message: asSentence(message),
+          ...(code ? { code } : {}),
+          ...(detail['details'] !== undefined ? { details: detail['details'] } : {}),
+        };
+      }
+    }
+    if (typeof record['message'] === 'string') return { message: asSentence(record['message']) };
+  }
+  return { message: `Request failed (${status})` };
+}
+
+/**
+ * One JSON round trip to the unified Pad + ERP API origin. Same-origin Pad
+ * session cookies (`credentials: 'include'`) authenticate both `/api/erp/*`
+ * and `/api/v1/*` / `/api/platform/*`.
+ */
+export async function sendJson<T>(
+  path: string,
+  options: HttpOptions = {},
+): Promise<{ status: number; data: T }> {
+  const headers = new Headers(options.headers);
+  const hasBody = options.body !== undefined;
+  if (hasBody) headers.set('Content-Type', 'application/json');
+  return send<T>(
+    path,
+    options,
+    headers,
+    options.method ?? (hasBody ? 'POST' : 'GET'),
+    hasBody ? JSON.stringify(options.body) : undefined,
+  );
+}
+
+/**
+ * One multipart POST to the same origin (a file upload), answered in JSON.
+ * No Content-Type is set: the browser writes it, with the form's boundary.
+ */
+export async function sendForm<T>(
+  path: string,
+  form: FormData,
+  options: Omit<HttpOptions, 'body' | 'method'> = {},
+): Promise<{ status: number; data: T }> {
+  return send<T>(path, options, new Headers(options.headers), 'POST', form);
+}
+
+async function send<T>(
+  path: string,
+  options: HttpOptions,
+  headers: Headers,
+  method: string,
+  body: BodyInit | undefined,
+): Promise<{ status: number; data: T }> {
+  headers.set('Accept', options.text ? 'text/csv, application/json;q=0.9' : 'application/json');
+  const scope = requestAbortScope(options.signal, options.timeoutMs ?? REQUEST_TIMEOUT_MS);
+  let res: Response;
+  try {
+    res = await fetch(apiUrl(withQuery(path, options.query)), {
+      method,
+      headers,
+      credentials: 'include',
+      signal: scope.signal,
+      ...(body !== undefined ? { body } : {}),
+    });
+  } catch (err) {
+    scope.cleanup();
+    if (options.signal?.aborted) throw err;
+    throw new ErpApiError(NETWORK_ERROR_MESSAGE, 0);
+  }
+  try {
+    observeServerDateHeader(res.headers.get('Date'));
+    if (res.status === 204) return { status: res.status, data: null as T };
+    let body: unknown = null;
+    try {
+      const raw = await res.text();
+      if (options.text && res.ok && !/json/i.test(res.headers.get('Content-Type') ?? '')) {
+        return { status: res.status, data: raw as T };
+      }
+      body = parseJsonText(raw);
+    } catch (err) {
+      if (options.signal?.aborted) throw err;
+      if (res.ok) throw new ErpApiError(NETWORK_ERROR_MESSAGE, 0);
+    }
+    if (!res.ok) {
+      if (res.status === 401) publishSessionUnauthorized(path);
+      const { message, code, details } = readErrorMessage(body, res.status);
+      throw new ErpApiError(message, res.status, code, details);
+    }
+    if (body === null) {
+      throw new ErpApiError(EMPTY_RESPONSE_ERROR_MESSAGE, 502, 'invalid_response');
+    }
+    return { status: res.status, data: body as T };
+  } finally {
+    scope.cleanup();
+  }
+}
+
+/** `{ data, meta }` envelopes → `data`; anything else passes through. */
+export function unwrapData<T>(payload: unknown): T {
+  if (payload && typeof payload === 'object' && !Array.isArray(payload) && 'data' in payload) {
+    const keys = Object.keys(payload);
+    if (keys.every((k) => k === 'data' || k === 'meta' || k === 'success')) {
+      return (payload as { data: T }).data;
+    }
+  }
+  return payload as T;
+}

@@ -1,0 +1,3 @@
+# Packages that name a Linear Learn public table, as "<package dir>\tpublic.<table>".
+# Shrink-only: move a read behind the core contract and delete its line; never add one.
+cmd/migrate	public.schema_migrations

@@ -1,0 +1,62 @@
+{
+  "name": "@linearbits/industry-packs",
+  "version": "1.0.2",
+  "description": "Industry starter packs for the LinearBits ERP: the apps a retail shop, a café or a wholesaler needs, with their receipt templates, business rules and workflows.",
+  "author": "Ahmed Abdelmaaboud",
+  "license": "AGPL-3.0-or-later",
+  "homepage": "https://github.com/LinearBits/linear-addons/tree/main/addons/industry-packs#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/LinearBits/linear-addons.git",
+    "directory": "addons/industry-packs"
+  },
+  "bugs": {
+    "url": "https://github.com/LinearBits/linear-addons/issues"
+  },
+  "keywords": [
+    "erp",
+    "retail",
+    "cafe",
+    "wholesale",
+    "starter-pack",
+    "linearbits"
+  ],
+  "type": "module",
+  "engines": {
+    "node": ">=24.19.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "sideEffects": false,
+  "linearbits": {
+    "kind": "addon",
+    "targetModule": "erp"
+  },
+  "files": [
+    "NOTICE",
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./addon": {
+      "types": "./dist/addon.d.ts",
+      "import": "./dist/addon.js"
+    },
+    "./packs.json": "./dist/packs.json"
+  },
+  "peerDependencies": {
+    "@linearbits/sdk": ">=1.0.0"
+  },
+  "scripts": {
+    "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "build": "npm run clean && tsc -p tsconfig.json && node scripts/build-packs.mjs",
+    "pages:build": "npm run build && node scripts/build-pages.mjs",
+    "prepack": "npm run build",
+    "test": "npm run pages:build && node --test test/*.test.mjs"
+  }
+}

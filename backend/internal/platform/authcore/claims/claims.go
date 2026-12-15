@@ -1,0 +1,50 @@
+package claims
+
+import (
+	"github.com/golang-jwt/jwt/v5"
+)
+
+// CompanyClaim represents a single company the user has access to.
+type CompanyClaim struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	TenantID string `json:"tenant_id"`
+	Role     string `json:"role,omitempty"`
+}
+
+// Claims extends [jwt.RegisteredClaims] with application-specific fields
+// embedded in every JWT token: identity, scope, and role context.
+//
+// Fields added in the RBAC enrichment (Phase 0):
+//   - CompanyID:       trusted company scope (replaces X-Company-ID header)
+//   - BaseRoleType:    for custom role inheritance resolution
+//   - EmployeeID:      POS/HR identity without extra DB lookup
+//   - RoleID:          links to custom role record in roles table
+//   - PermissionsHash: cache-invalidation key when role permissions change
+type Claims struct {
+	UserID          string         `json:"user_id"`
+	TenantID        string         `json:"tenant_id"`
+	CompanyID       string         `json:"company_id,omitempty"`
+	Email           string         `json:"email"`
+	Role            string         `json:"role,omitempty"`
+	BaseRoleType    string         `json:"base_role_type,omitempty"`
+	EmployeeID      string         `json:"employee_id,omitempty"`
+	CustomerID      string         `json:"customer_id,omitempty"`
+	RoleID          string         `json:"role_id,omitempty"`
+	PermissionsHash string         `json:"ph,omitempty"`
+	APIScopes       []string       `json:"api_scopes,omitempty"`
+	Companies       []CompanyClaim `json:"companies,omitempty"`
+	// DeviceID and DeviceEpoch are set on POS device JWTs. DeviceEpoch is
+	// checked against Redis on every validation; bumping the epoch revokes all
+	// outstanding device tokens for that terminal without unbinding it.
+	DeviceID    string `json:"device_id,omitempty"`
+	DeviceEpoch uint64 `json:"device_epoch,omitempty"`
+	// SessionID is the sign-in this token belongs to: the refresh-token
+	// family every token of one sign-in shares. Ending a session revokes it.
+	SessionID string `json:"sid,omitempty"`
+	// DelegatedPlatformOperator is an in-process marker set when the host
+	// resolves a non-owner erp-platform delegate into platform_admin claims.
+	// It is never serialized into JWTs.
+	DelegatedPlatformOperator bool `json:"-"`
+	jwt.RegisteredClaims
+}

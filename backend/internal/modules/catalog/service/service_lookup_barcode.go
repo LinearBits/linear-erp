@@ -1,0 +1,173 @@
+package service
+
+import (
+	"context"
+	"strings"
+
+	"github.com/LinearBits/linear-erp/internal/modules/catalog/types"
+
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	"github.com/LinearBits/linear-erp/internal/platform/observability"
+	"github.com/LinearBits/linear-erp/internal/platform/pagination"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/stringutil"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
+)
+
+func (s *DefaultService) LookupBarcode(
+	ctx context.Context,
+	req types.LookupBarcodeRequest,
+) (*types.LookupBarcodeResponse, error) {
+	ctx, span := observability.StartServiceSpan(ctx, "service.DefaultService.LookupBarcode")
+	defer span.End()
+
+	code := strings.TrimSpace(req.Barcode)
+	if code == "" {
+		return &types.LookupBarcodeResponse{Matches: nil}, nil
+	}
+
+	resolved, err := tenant.ResolveScope(ctx, "", req.CompanyID)
+	if err != nil {
+		return nil, err
+	}
+	companyID := resolved.CompanyID
+
+	var matches []types.BarcodeLookupMatch
+
+	// Products and variants: one indexed query (barcode registry, SKUs,
+	// scale numbers).
+	hit, err := s.scanCodes.LookupScanCode(ctx, resolved.TenantID, companyID, code)
+	if err != nil {
+		return nil, err
+	}
+	if hit.Variant != nil {
+		matches = append(matches, variantToBarcodeMatch(hit.Variant))
+	}
+	if hit.Product != nil {
+		matches = append(matches, productToBarcodeMatch(hit.Product))
+	}
+
+	for _, spec := range barcodeEntitySpecs {
+		// The function is gated by product:view; a customer, gift card,
+		// coupon or employee is named only to a caller who may see that record.
+		if !s.mayView(ctx, spec.entity) {
+			continue
+		}
+		for _, field := range spec.fields {
+			row, err := s.lookupEntityByCode(ctx, spec.entity, companyID, code, field)
+			if err != nil {
+				return nil, err
+			}
+			if row != nil {
+				matches = append(matches, entityToBarcodeMatch(spec.entityType, row, field))
+				break
+			}
+		}
+	}
+
+	resp := &types.LookupBarcodeResponse{Matches: matches}
+	if len(matches) == 1 && matches[0].EntityType == "variant" {
+		resp.Variant = map[string]any{
+			"id":         matches[0].EntityID,
+			"name":       matches[0].Label,
+			"sku":        matches[0].Sublabel,
+			"product_id": matches[0].ProductID,
+		}
+	}
+	if len(matches) == 1 && matches[0].EntityType == "product" {
+		resp.Product = map[string]any{
+			"id":   matches[0].EntityID,
+			"name": matches[0].Label,
+			"sku":  matches[0].Sublabel,
+		}
+	}
+	return resp, nil
+}
+
+// mayView reports whether the caller may view entity (a silent probe: a
+// denial here narrows the lookup, it does not refuse the request).
+func (s *DefaultService) mayView(ctx context.Context, entity string) bool {
+	if s.authz == nil {
+		return false
+	}
+	return plugincaps.CheckEntityPermission(plugincaps.WithSilentPermissionCheck(ctx), s.authz, entity, plugincaps.ActionView) == nil
+}
+
+type barcodeEntitySpec struct {
+	entity     string
+	entityType string
+	fields     []string // looked up in order; the first match wins
+}
+
+var barcodeEntitySpecs = []barcodeEntitySpec{
+	{entity: "Customer", entityType: "customer", fields: []string{"barcode", "customer_number"}},
+	{entity: "GiftCard", entityType: "giftcard", fields: []string{"card_number"}},
+	{entity: "Coupon", entityType: "coupon", fields: []string{"code"}},
+	{entity: "Employee", entityType: "employee", fields: []string{"barcode", "employee_number"}},
+}
+
+func (s *DefaultService) lookupEntityByCode(
+	ctx context.Context,
+	entity, companyID, code, field string,
+) (map[string]any, error) {
+	target := strings.TrimSpace(code)
+	if target == "" {
+		return nil, nil
+	}
+	if entity == "Coupon" {
+		// Coupon codes are stored upper-case; a code is printed or typed in any case.
+		target = strings.ToUpper(target)
+	}
+	// The matched column is asked for by name: a Customer or Employee list
+	// carries no barcode otherwise, and the check below could never match one.
+	filters := map[string]any{field: target, "__fields": []string{"id", field, "full_name", "name", "code"}}
+	if strings.TrimSpace(companyID) != "" {
+		filters["company_id"] = companyID
+	}
+	items, _, err := s.repo.List(ctx, entity, pagination.SkipTotal(filters), 5, 0)
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range items {
+		if strings.TrimSpace(crud.Stringify(row[field])) == target {
+			return row, nil
+		}
+	}
+	return nil, nil
+}
+
+func variantToBarcodeMatch(row map[string]any) types.BarcodeLookupMatch {
+	return types.BarcodeLookupMatch{
+		EntityType:  "variant",
+		EntityID:    crud.Stringify(row["id"]),
+		Label:       stringutil.FirstNonEmpty(crud.Stringify(row["name"]), crud.Stringify(row["id"])),
+		Sublabel:    stringutil.FirstNonEmpty(crud.Stringify(row["sku"]), crud.Stringify(row["barcode"])),
+		SourceField: "barcode",
+		ProductID:   crud.Stringify(row["product_id"]),
+	}
+}
+
+func productToBarcodeMatch(row map[string]any) types.BarcodeLookupMatch {
+	return types.BarcodeLookupMatch{
+		EntityType:  "product",
+		EntityID:    crud.Stringify(row["id"]),
+		Label:       stringutil.FirstNonEmpty(crud.Stringify(row["name"]), crud.Stringify(row["id"])),
+		Sublabel:    stringutil.FirstNonEmpty(crud.Stringify(row["sku"]), crud.Stringify(row["barcode"])),
+		SourceField: "barcode",
+	}
+}
+
+func entityToBarcodeMatch(entityType string, row map[string]any, field string) types.BarcodeLookupMatch {
+	return types.BarcodeLookupMatch{
+		EntityType: entityType,
+		EntityID:   crud.Stringify(row["id"]),
+		Label: stringutil.FirstNonEmpty(
+			crud.Stringify(row["full_name"]),
+			crud.Stringify(row["name"]),
+			crud.Stringify(row["code"]),
+			crud.Stringify(row["id"]),
+		),
+		Sublabel:    crud.Stringify(row[field]),
+		SourceField: field,
+	}
+}

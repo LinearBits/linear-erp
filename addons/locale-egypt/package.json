@@ -1,0 +1,63 @@
+{
+  "name": "@linearbits/locale-egypt",
+  "version": "1.0.3",
+  "description": "Egypt localization pack for the LinearBits ERP: a bilingual Arabic/English chart of accounts and its posting accounts, the VAT zone and rules, and payroll income-tax brackets, in EGP.",
+  "author": "Ahmed Abdelmaaboud",
+  "license": "AGPL-3.0-or-later",
+  "homepage": "https://github.com/LinearBits/linear-addons/tree/main/addons/locale-egypt#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/LinearBits/linear-addons.git",
+    "directory": "addons/locale-egypt"
+  },
+  "bugs": {
+    "url": "https://github.com/LinearBits/linear-addons/issues"
+  },
+  "keywords": [
+    "erp",
+    "egypt",
+    "chart-of-accounts",
+    "vat",
+    "payroll",
+    "localization",
+    "linearbits"
+  ],
+  "type": "module",
+  "engines": {
+    "node": ">=24.19.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "sideEffects": false,
+  "linearbits": {
+    "kind": "addon",
+    "targetModule": "finance"
+  },
+  "files": [
+    "NOTICE",
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./addon": {
+      "types": "./dist/addon.d.ts",
+      "import": "./dist/addon.js"
+    },
+    "./locale.json": "./dist/locale.json"
+  },
+  "peerDependencies": {
+    "@linearbits/sdk": ">=1.0.0"
+  },
+  "scripts": {
+    "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "build": "npm run clean && tsc -p tsconfig.json && node scripts/build-locale.mjs",
+    "pages:build": "npm run build && node scripts/build-pages.mjs",
+    "prepack": "npm run build",
+    "test": "npm run pages:build && node --test test/*.test.mjs"
+  }
+}

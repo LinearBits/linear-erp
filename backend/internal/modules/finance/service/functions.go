@@ -1,0 +1,162 @@
+package service
+
+import (
+	"context"
+
+	"github.com/LinearBits/linear-erp/internal/modules/finance/types" //nolint:depguard
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+
+	"github.com/LinearBits/linear-erp/internal/platform/functions"
+)
+
+func RegisterFunctions(registry *functions.Registry, svc Service) {
+	// Closing, reopening and locking a period are finance administration.
+	functions.RegisterTyped(registry, "closeFiscalPeriod", svc.CloseFiscalPeriod,
+		functions.WithPermission("fiscalperiod", plugincaps.ActionAdmin),
+		functions.WithLifecycle(functions.Lifecycle{Entity: "fiscalPeriod", IDKey: "period_id"}))
+	functions.RegisterTyped(registry, "reopenFiscalPeriod", svc.ReopenFiscalPeriod,
+		functions.WithPermission("fiscalperiod", plugincaps.ActionAdmin),
+		functions.WithLifecycle(functions.Lifecycle{Entity: "fiscalPeriod", IDKey: "period_id", ReasonKey: "reason", ReasonRequired: true}))
+	functions.RegisterTyped(registry, "lockFiscalPeriod", svc.LockFiscalPeriod,
+		functions.WithPermission("fiscalperiod", plugincaps.ActionAdmin),
+		functions.WithLifecycle(functions.Lifecycle{Entity: "fiscalPeriod", IDKey: "period_id"}))
+	// Posting a draft journal is journal authority, like reversing one.
+	functions.RegisterTyped(
+		registry,
+		"postJournal",
+		svc.PostJournal,
+		functions.WithPermission("journalentry", plugincaps.ActionCreate),
+		functions.WithLifecycle(functions.Lifecycle{Entity: "journalEntry", IDKey: "journal_id"}),
+	)
+	functions.RegisterTyped(
+		registry,
+		"seedChartOfAccounts",
+		svc.SeedChartOfAccounts,
+		functions.WithPermission("account", plugincaps.ActionCreate),
+	)
+	// The posting profile: which account each posting symbol books to.
+	functions.RegisterMapFunc(registry, "getPostingAccounts",
+		func(ctx context.Context, payload map[string]any) (any, error) {
+			return svc.GetPostingAccounts(ctx, payload)
+		},
+		functions.WithPermission("account", plugincaps.ActionView), functions.WithReadOnly())
+	functions.RegisterTyped(registry, "setPostingAccount", svc.SetPostingAccount,
+		functions.WithPermission("account", plugincaps.ActionEdit))
+	functions.RegisterTyped(
+		registry,
+		"reverseJournal",
+		svc.ReverseJournal,
+		functions.WithPermission("journalentry", plugincaps.ActionCreate),
+		functions.WithLifecycle(functions.Lifecycle{Entity: "journalEntry", IDKey: "journal_id", ReasonKey: "reason"}),
+	)
+	// Invoices and payments are journaled by their own save; voiding a
+	// payment reverses its journal and allocations.
+	functions.RegisterTyped(
+		registry,
+		"voidPaymentAccounting",
+		svc.VoidPaymentAccounting,
+		functions.WithPermission("payment", plugincaps.ActionEdit),
+		functions.WithLifecycle(functions.Lifecycle{Entity: "payment", Verb: "void", IDKey: "payment_id", ReasonKey: "reason"}),
+	)
+	// Approval accrues the expense (ProcessExpenseAccounting runs inside
+	// approveExpense), so there is no separate accrual function.
+	functions.RegisterTyped(
+		registry,
+		"submitExpenseForApproval",
+		svc.SubmitExpenseForApproval,
+		functions.WithPermission("expense", plugincaps.ActionEdit),
+		functions.WithLifecycle(functions.Lifecycle{Entity: "expense", IDKey: "expense_id", Verb: "submit"}),
+	)
+	// Deciding and paying out an expense is approval authority (managers and
+	// accountants), not the expense:edit that files one.
+	functions.RegisterTyped(
+		registry,
+		"approveExpense",
+		svc.ApproveExpense,
+		functions.WithPermission("expense", plugincaps.ActionApprove),
+		functions.WithLifecycle(functions.Lifecycle{Entity: "expense", IDKey: "expense_id"}),
+	)
+	functions.RegisterTyped(
+		registry,
+		"rejectExpense",
+		svc.RejectExpense,
+		functions.WithPermission("expense", plugincaps.ActionApprove),
+		functions.WithLifecycle(functions.Lifecycle{Entity: "expense", IDKey: "expense_id", ReasonKey: "reason", ReasonRequired: true}),
+	)
+	functions.RegisterTyped(
+		registry,
+		"cancelExpense",
+		svc.CancelExpense,
+		functions.WithPermission("expense", plugincaps.ActionEdit),
+		functions.WithLifecycle(functions.Lifecycle{Entity: "expense", IDKey: "expense_id"}),
+	)
+	functions.RegisterTyped(
+		registry,
+		"reimburseExpense",
+		svc.ReimburseExpense,
+		functions.WithPermission("expense", plugincaps.ActionApprove),
+		functions.WithLifecycle(functions.Lifecycle{Entity: "expense", IDKey: "expense_id"}),
+	)
+	// Petty cash from an open POS drawer: the drawer permission, like any
+	// cash pay-out.
+	functions.RegisterTyped(
+		registry,
+		"recordPaidExpense",
+		svc.RecordPaidExpense,
+		functions.WithPermission("expense", plugincaps.ActionApprove),
+	)
+	functions.RegisterTyped(
+		registry,
+		"recordPettyCashExpense",
+		svc.RecordPettyCashExpense,
+		functions.WithPermission("cashmovement", plugincaps.ActionCreate),
+	)
+	functions.RegisterTyped(
+		registry,
+		"getFinanceMetrics",
+		svc.GetFinanceMetrics,
+		functions.WithPermission("report", plugincaps.ActionView),
+		functions.WithReadOnly(),
+	)
+	functions.RegisterTyped(
+		registry,
+		"getInvoiceMetrics",
+		svc.GetInvoiceMetrics,
+		functions.WithPermission("invoice", plugincaps.ActionView),
+		functions.WithReadOnly(),
+	)
+	functions.RegisterTyped(registry, "applyCreditNote", svc.ApplyCreditNote,
+		functions.WithPermission("invoice", plugincaps.ActionEdit))
+	functions.RegisterTyped(registry, "allocatePayment", svc.AllocatePayment,
+		functions.WithPermission("payment", plugincaps.ActionEdit))
+	functions.RegisterTyped(registry, "applyPaymentToOpenInvoices", svc.ApplyPaymentToOpenInvoices,
+		functions.WithPermission("payment", plugincaps.ActionEdit))
+	functions.RegisterTyped(registry, "getSubledgerReconciliation", svc.GetSubledgerReconciliation,
+		functions.WithPermission("report", plugincaps.ActionView), functions.WithReadOnly())
+	functions.RegisterTyped(registry, "getOpenItems", svc.GetOpenItems,
+		functions.WithPermission("invoice", plugincaps.ActionView), functions.WithReadOnly())
+	// Refunding a credit balance moves money like any outgoing payment.
+	functions.RegisterTyped(registry, "getRefundableCredit", svc.GetRefundableCredit,
+		functions.WithPermission("invoice", plugincaps.ActionView), functions.WithReadOnly())
+	functions.RegisterTyped(registry, "refundCredit", svc.RefundCredit,
+		functions.WithPermission("payment", plugincaps.ActionCreate))
+	functions.RegisterTyped(registry, "revalueForeignCurrency", svc.RevalueForeignCurrency,
+		functions.WithPermission("journalentry", plugincaps.ActionCreate))
+	// Bank reconciliation is accounting work: journal entry rights.
+	functions.RegisterTyped(registry, "importBankStatement", svc.ImportBankStatement,
+		functions.WithPermission("journalentry", plugincaps.ActionCreate))
+	functions.RegisterTyped(registry, "getBankReconciliation", svc.GetBankReconciliation,
+		functions.WithPermission("journalentry", plugincaps.ActionView), functions.WithReadOnly())
+	functions.RegisterTyped(registry, "matchBankStatementLine", svc.MatchBankStatementLine,
+		functions.WithPermission("journalentry", plugincaps.ActionCreate))
+	functions.RegisterTyped(registry, "unmatchBankStatementLine", svc.UnmatchBankStatementLine,
+		functions.WithPermission("journalentry", plugincaps.ActionCreate))
+
+	functions.RegisterTyped(registry, "convertCurrency", func(ctx context.Context, req types.ConvertCurrencyRequest) (any, error) {
+		converted, rate, err := svc.ConvertCurrency(ctx, req.Amount, req.From, req.To)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"amount": req.Amount, "from": req.From, "to": req.To, "rate": rate, "converted": converted}, nil
+	}, functions.WithPermission("sale", plugincaps.ActionView), functions.WithReadOnly())
+}

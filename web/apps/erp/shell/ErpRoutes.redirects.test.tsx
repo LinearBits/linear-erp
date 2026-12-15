@@ -1,0 +1,119 @@
+/**
+ * @vitest-environment happy-dom
+ */
+import type { ReactNode } from 'react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const state = vi.hoisted(() => ({
+  erp: true,
+}));
+
+vi.mock('@/platform/config/siteConfigContext', () => ({
+  useSiteConfig: () => ({
+    config: { featureFlags: { erp: state.erp } },
+    settled: true,
+    configTrusted: true,
+  }),
+}));
+
+vi.mock('@erp/shell/WorkspaceGate', () => ({
+  WorkspaceGate: ({ children }: { children: ReactNode }) => <>{children}</>,
+}));
+vi.mock('@erp/shell/ErpLayout', () => ({
+  ErpLayout: ({ children }: { children: ReactNode }) => <>{children}</>,
+}));
+vi.mock('@erp/hooks/useErpViewerAccess', () => ({
+  useErpViewerAccess: () => ({
+    isPersonalMode: true,
+    canViewModule: () => true,
+    canViewPage: () => true,
+  }),
+}));
+vi.mock('@erp/hooks/useErpWorkspaces', () => ({
+  usePadAccountId: () => ({ id: 'user-1', loading: false }),
+  useErpWorkspaces: () => ({ data: undefined, loading: false, error: null, reload: vi.fn() }),
+}));
+vi.mock('@erp/shell/public/PublicSitePages', () => {
+  const page = (name: string) => () => <h1>{name}</h1>;
+  return {
+    PublicHomePage: page('Public home'),
+    PublicProductOverviewPage: page('Product'),
+    PublicModulePage: page('Module'),
+    PublicFeaturesIndexPage: page('Features'),
+    PublicFeatureDetailPage: page('Feature'),
+    PublicPricingPage: page('Pricing'),
+    PublicSolutionPage: page('Solution'),
+    PublicLegalPage: page('Legal'),
+  };
+});
+vi.mock('@erp/shell/public/GuestFlowsPages', () => {
+  const page = (name: string) => () => <h1>{name}</h1>;
+  return {
+    InterviewGuestPage: page('Interview guest'),
+    WorkflowSharePage: page('Workflow share'),
+    AcceptInvitePage: page('Accept invite'),
+    TenantOnboardingPage: page('Tenant onboarding'),
+    PublicCustomerSignupPage: page('Customer signup'),
+  };
+});
+vi.mock('@memory/palaces/pages/PalacesPage', () => ({
+  default: () => <h1>Palaces page</h1>,
+}));
+
+import { ErpRouterShell } from './ErpRouterShell';
+
+function open(url: string) {
+  return render(
+    <MemoryRouter initialEntries={[url]}>
+      <Routes>
+        <Route path="*" element={<ErpRouterShell />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+describe('/erp without the ERP runtime', () => {
+  const fetchSpy = vi.spyOn(globalThis, 'fetch');
+
+  beforeEach(() => {
+    state.erp = false;
+    fetchSpy.mockReset();
+  });
+  afterEach(cleanup);
+  afterAll(() => fetchSpy.mockRestore());
+
+  it('keeps the public site open', async () => {
+    open('/erp/pricing');
+    expect(await screen.findByRole('heading', { name: 'Pricing' })).toBeTruthy();
+  });
+
+  it('explains that company onboarding is not available yet', async () => {
+    open('/erp/onboarding');
+    expect(await screen.findByText("Company ERP onboarding isn't available yet")).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Tenant onboarding' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Explore the LinearBits platform' })).toBeTruthy();
+  });
+
+  it('opens guest flows unchanged while the runtime is mounted', async () => {
+    state.erp = true;
+    open('/erp/onboarding');
+    expect(await screen.findByRole('heading', { name: 'Tenant onboarding' })).toBeTruthy();
+  });
+
+  it('opens personal modules that need no runtime', async () => {
+    open('/erp/palaces');
+    expect(await screen.findByRole('heading', { name: 'Palaces page' })).toBeTruthy();
+    expect(screen.queryByText(/isn't available yet/)).toBeNull();
+  });
+
+  it('fails company modules closed without calling the ERP API', async () => {
+    open('/erp/sales');
+    expect(await screen.findByText("Sales isn't available yet")).toBeTruthy();
+    cleanup();
+    open('/erp/workspaces');
+    expect(await screen.findByText("Company workspaces isn't available yet")).toBeTruthy();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+});

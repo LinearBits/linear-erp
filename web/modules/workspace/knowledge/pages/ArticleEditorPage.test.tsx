@@ -1,0 +1,238 @@
+// @vitest-environment happy-dom
+import type { ReactNode } from 'react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, useLocation } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ErpApiError } from '@erp-platform/api/http';
+import { resetErpResourcesForTests } from '@erp-platform/api/useErpResource';
+import ArticleEditorPage from './ArticleEditorPage';
+
+const getEntity = vi.fn();
+const createEntity = vi.fn();
+const updateEntity = vi.fn();
+
+vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@linearbits/sdk/ui')>()),
+  useToast: () => ({ push: vi.fn() }),
+}));
+vi.mock('@erp/components/ErpPage', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@erp/components/ErpPage')>()),
+  ErpPage: ({
+    title,
+    actions,
+    children,
+  }: {
+    readonly title: string;
+    readonly actions?: ReactNode;
+    readonly children: ReactNode;
+  }) => (
+    <section aria-label={title}>
+      {actions}
+      {children}
+    </section>
+  ),
+}));
+vi.mock('@erp/hooks/useErpSession', () => ({ useErpCan: () => () => true }));
+vi.mock('@erp-platform/api/client', () => ({
+  getEntity: (...args: unknown[]) => getEntity(...args) as Promise<unknown>,
+  createEntity: (...args: unknown[]) => createEntity(...args) as Promise<unknown>,
+  updateEntity: (...args: unknown[]) => updateEntity(...args) as Promise<unknown>,
+  listEntities: () => Promise.resolve({ items: [], total: 0 }),
+  callErpFunction: () => Promise.resolve({ locked: true }),
+}));
+
+function Where() {
+  const location = useLocation();
+  return <output aria-label="Location">{location.pathname}</output>;
+}
+
+function renderAt(search = '') {
+  return render(
+    <MemoryRouter initialEntries={[`/erp/knowledge/write${search}`]}>
+      <ArticleEditorPage />
+      <Where />
+    </MemoryRouter>,
+  );
+}
+
+const articleText = () =>
+  screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Article text' });
+
+beforeEach(() => {
+  resetErpResourcesForTests();
+  getEntity.mockReset();
+  createEntity.mockReset();
+  updateEntity.mockReset();
+  getEntity.mockResolvedValue({
+    id: 'a1',
+    title: 'Closing the till',
+    category: 'Store operations',
+    content: 'Count the cash.',
+    approval_status: 'pending_review',
+    updated_at: '2026-11-18T10:00:00Z',
+  });
+});
+afterEach(cleanup);
+
+describe('ArticleEditorPage', () => {
+  it('opens a saved article with its review state', async () => {
+    renderAt('?id=a1');
+    expect(await screen.findByDisplayValue('Closing the till')).toBeTruthy();
+    expect(articleText().value).toBe('Count the cash.');
+    expect(screen.getByText('Waiting for review')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(true);
+  });
+
+  it('asks before leaving with unsaved text', async () => {
+    renderAt('?id=a1');
+    await screen.findByDisplayValue('Closing the till');
+    fireEvent.change(articleText(), { target: { value: 'Count the cash twice.' } });
+
+    fireEvent.click(screen.getByRole('link', { name: 'Review and publishing' }));
+    const ask = screen.getByRole('alertdialog', { name: 'Discard changes?' });
+    fireEvent.click(within(ask).getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByRole('status', { name: 'Location' }).textContent).toBe(
+      '/erp/knowledge/write',
+    );
+    expect(articleText().value).toBe('Count the cash twice.');
+
+    fireEvent.click(screen.getByRole('link', { name: 'Review and publishing' }));
+    fireEvent.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Discard changes' }),
+    );
+    expect(screen.getByRole('status', { name: 'Location' }).textContent).toBe(
+      '/erp/knowledge/articles',
+    );
+  });
+
+  it('puts a missing title on its field and focuses it', () => {
+    renderAt();
+    fireEvent.change(articleText(), { target: { value: 'Some steps' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+
+    const title = screen.getByRole('textbox', { name: /Title/ });
+    expect(title.getAttribute('aria-invalid')).toBe('true');
+    expect(document.activeElement).toBe(title);
+    expect(screen.getByText('Give the article a title.')).toBeTruthy();
+    expect(createEntity).not.toHaveBeenCalled();
+  });
+
+  it('puts the cursor in the text on arrival from a new article, once', async () => {
+    function State() {
+      const location = useLocation();
+      return <output aria-label="Arrival">{JSON.stringify(location.state)}</output>;
+    }
+    render(
+      <MemoryRouter
+        initialEntries={[
+          { pathname: '/erp/knowledge/write', search: '?id=a1', state: { created: true } },
+        ]}
+      >
+        <ArticleEditorPage />
+        <State />
+      </MemoryRouter>,
+    );
+    await screen.findByDisplayValue('Closing the till');
+    await waitFor(() =>
+      expect(screen.getByRole('status', { name: 'Arrival' }).textContent).toBe('null'),
+    );
+    expect(document.activeElement).toBe(articleText());
+  });
+
+  it('hands focus to the text when a save disables the button or removes the field in use', async () => {
+    renderAt('?id=a1');
+    await screen.findByDisplayValue('Closing the till');
+    getEntity.mockReturnValue(new Promise(() => undefined));
+    updateEntity.mockImplementation((_entity: string, _id: string, patch: object) =>
+      Promise.resolve({ id: 'a1', title: 'Closing the till', ...patch }),
+    );
+
+    fireEvent.change(articleText(), { target: { value: 'Count the cash twice.' } });
+    const save = screen.getByRole('button', { name: 'Save' });
+    save.focus();
+    fireEvent.click(save);
+    await waitFor(() => expect(save.hasAttribute('disabled')).toBe(true));
+    await waitFor(() => expect(document.activeElement).toBe(articleText()));
+
+    fireEvent.change(articleText(), { target: { value: 'Count the cash three times.' } });
+    const summary = screen.getByRole('textbox', { name: /What changed/ });
+    summary.focus();
+    fireEvent.keyDown(summary, { key: 's', ctrlKey: true });
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: /What changed/ })).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(articleText()));
+  });
+
+  it('keeps text typed while a save is under way', async () => {
+    renderAt('?id=a1');
+    await screen.findByDisplayValue('Closing the till');
+    getEntity.mockReturnValue(new Promise(() => undefined));
+    let finish: (row: object) => void = () => undefined;
+    updateEntity.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+
+    fireEvent.change(articleText(), { target: { value: 'Count the cash twice.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(updateEntity).toHaveBeenCalled());
+    fireEvent.change(articleText(), { target: { value: 'Count the cash twice. Lock the safe.' } });
+    await act(async () =>
+      finish({ id: 'a1', content: 'Count the cash twice.', updated_at: '2026-11-19T10:00:00Z' }),
+    );
+
+    expect(articleText().value).toBe('Count the cash twice. Lock the safe.');
+    expect(screen.getByText('Unsaved changes')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(false);
+  });
+
+  it('does not ask before leaving right after a save', async () => {
+    renderAt('?id=a1');
+    await screen.findByDisplayValue('Closing the till');
+    getEntity.mockReturnValue(new Promise(() => undefined));
+    updateEntity.mockResolvedValue({
+      id: 'a1',
+      title: 'Closing the till',
+      content: 'Count the cash twice.',
+      updated_at: '2026-11-19T10:00:00Z',
+    });
+    fireEvent.change(articleText(), { target: { value: 'Count the cash twice.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByText('Unsaved changes')).toBeNull());
+    expect(updateEntity).toHaveBeenCalledWith(
+      'Document',
+      'a1',
+      { content: 'Count the cash twice.' },
+      '2026-11-18T10:00:00Z',
+    );
+
+    fireEvent.click(screen.getByRole('link', { name: 'Review and publishing' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.getByRole('status', { name: 'Location' }).textContent).toBe(
+      '/erp/knowledge/articles',
+    );
+  });
+
+  it('keeps the replaced text as a version only once the save went through', async () => {
+    renderAt('?id=a1');
+    await screen.findByDisplayValue('Closing the till');
+    updateEntity.mockRejectedValueOnce(new ErpApiError('stale', 412));
+    fireEvent.change(articleText(), { target: { value: 'Count the cash twice.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText(/Someone saved this article since you opened it/)).toBeTruthy();
+    expect(createEntity).not.toHaveBeenCalled();
+
+    getEntity.mockReturnValue(new Promise(() => undefined));
+    updateEntity.mockResolvedValue({ id: 'a1', content: 'Count the cash twice.' });
+    createEntity.mockResolvedValue({ id: 'v1' });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(createEntity).toHaveBeenCalledTimes(1));
+    expect(createEntity).toHaveBeenCalledWith(
+      'DocumentVersion',
+      expect.objectContaining({ document_id: 'a1', title: 'Closing the till' }),
+    );
+    expect(updateEntity.mock.invocationCallOrder[1]).toBeLessThan(
+      createEntity.mock.invocationCallOrder[0] ?? 0,
+    );
+  });
+});

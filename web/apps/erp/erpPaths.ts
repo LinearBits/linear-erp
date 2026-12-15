@@ -1,0 +1,33 @@
+/**
+ * Canonical ERP URLs on the app router. Every link resolves directly
+ * against `/` — no nested `<BrowserRouter basename="/erp">` required.
+ */
+export const ERP_PATHS = {
+  home: '/erp',
+  apps: '/erp/apps',
+  workspaces: '/erp/workspaces',
+  gettingStarted: '/erp/settings/getting-started',
+  publicSite: '/erp/site',
+  publicProduct: '/erp/product',
+  publicFeatures: '/erp/features',
+  publicPricing: '/erp/pricing',
+  onboarding: '/erp/onboarding',
+  acceptInvite: '/erp/accept-invite',
+  customerSignup: '/erp/customer-signup',
+} as const;
+
+/** Canonical `/erp/<module>` or `/erp/<module>/<sub>` path. */
+export function erpModulePath(moduleId: string, sub?: string): string {
+  const tail = sub?.replace(/^\/+|\/+$/g, '');
+  return tail ? `/erp/${moduleId}/${tail}` : `/erp/${moduleId}`;
+}
+
+/** Strips the `/erp` prefix for nested `<Route>` patterns inside `<Route path="/erp/*">`. */
+export function erpRelativePath(path: string): string {
+  if (path === '/erp' || path === '/erp/') return '';
+  if (path.startsWith('/erp/')) return path.slice('/erp/'.length);
+  return path.replace(/^\/+/, '');
+}
+
+/** Query keys the Pad side uses to deep-link a workspace (`/erp?tenant=…&company=…`). */
+export const ERP_LAUNCH_PARAMS = { tenant: 'tenant', company: 'company' } as const;

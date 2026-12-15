@@ -1,0 +1,69 @@
+[
+  {
+    "id": "pack.retail",
+    "name": "Retail starter pack",
+    "description": "A shop with a till: strict checkout, thermal receipts, promotion stacking and low-stock reorder.",
+    "industries": [
+      "retail"
+    ],
+    "required_modules": [
+      "pos",
+      "inventory",
+      "sales",
+      "promotions",
+      "loyalty"
+    ],
+    "bundle_ids": [
+      "doc.receipt.thermal",
+      "logic.pos.checkout.validate",
+      "logic.promotions.stack",
+      "wf.low.stock.reorder"
+    ],
+    "version": "1.0.2",
+    "status": "published"
+  },
+  {
+    "id": "pack.fnb",
+    "name": "F&B / café starter pack",
+    "description": "A café counter with tips, thermal receipts and promotion stacking.",
+    "industries": [
+      "fnb"
+    ],
+    "required_modules": [
+      "pos",
+      "inventory",
+      "sales",
+      "promotions",
+      "tips"
+    ],
+    "bundle_ids": [
+      "doc.receipt.thermal",
+      "logic.pos.checkout.validate",
+      "logic.promotions.stack"
+    ],
+    "version": "1.0.2",
+    "status": "published"
+  },
+  {
+    "id": "pack.wholesale",
+    "name": "Wholesale starter pack",
+    "description": "A trade counter with A4 receipts, discount approval thresholds, purchasing and a welcome for new customers.",
+    "industries": [
+      "wholesale"
+    ],
+    "required_modules": [
+      "pos",
+      "inventory",
+      "sales",
+      "purchasing",
+      "vendors"
+    ],
+    "bundle_ids": [
+      "doc.receipt.a4",
+      "logic.sales.discount.approval",
+      "wf.customer.onboarding"
+    ],
+    "version": "1.0.2",
+    "status": "published"
+  }
+]

@@ -1,0 +1,1254 @@
+[
+  {
+    "method": "GET",
+    "pattern": "/api/health"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/platform/pluginz"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/platform/tenants"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/ai/assistant"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/ai/assistant"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/ai/bill"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/ai/chat"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/ai/report"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/auth/admin/jwt/rotate"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/auth/admin/oidc/config"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/auth/change-password"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/auth/device-link/generate"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/auth/device-link/revoke"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/auth/device-link/status"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/auth/handoff"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/auth/logout"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/auth/me"
+  },
+  {
+    "method": "PATCH",
+    "pattern": "/api/v1/auth/me"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/auth/mfa/confirm"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/auth/mfa/disable"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/auth/mfa/recovery-codes"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/auth/mfa/setup"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/auth/mfa/status"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/auth/permission-revision"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/auth/session-policy"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/auth/switch-company"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/auth/switch-role"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/billing/checkout"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/billing/customer"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/billing/invoices"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/billing/payment-methods"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/billing/plans"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/billing/portal"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/billing/subscription"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/bootstrap/context"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/code-revisions/pending"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/code-revisions/revisions/{id}"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/code-revisions/revisions/{id}/approve"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/code-revisions/revisions/{id}/reject"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/code-revisions/revisions/{id}/request-live-restore"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/code-revisions/{resourceType}/{resourceId}/revisions"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/code-revisions/{resourceType}/{resourceId}/submit"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/companies/{companyId}/api-keys"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/companies/{companyId}/api-keys"
+  },
+  {
+    "method": "DELETE",
+    "pattern": "/api/v1/companies/{companyId}/api-keys/{keyId}"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/companies/{companyId}/api-keys/{keyId}/roll"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/companies/{companyId}/invitations"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/companies/{companyId}/invitations"
+  },
+  {
+    "method": "DELETE",
+    "pattern": "/api/v1/companies/{companyId}/invitations/{id}"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/companies/{companyId}/invitations/{id}/resend"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/entities/{entityName}/"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/entities/{entityName}/"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/entities/{entityName}/bulk-create"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/entities/{entityName}/bulk-delete"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/entities/{entityName}/bulk-update"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/entities/{entityName}/filter"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/entities/{entityName}/lifecycle"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/entities/{entityName}/list"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/entities/{entityName}/schema"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/entities/{entityName}/search"
+  },
+  {
+    "method": "DELETE",
+    "pattern": "/api/v1/entities/{entityName}/{id}"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/entities/{entityName}/{id}"
+  },
+  {
+    "method": "PATCH",
+    "pattern": "/api/v1/entities/{entityName}/{id}"
+  },
+  {
+    "method": "PUT",
+    "pattern": "/api/v1/entities/{entityName}/{id}"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/entities/{entityName}/{id}/archive"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/entities/{entityName}/{id}/restore"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/entities/{entityName}/{id}/revisions"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/entities/{entityName}/{id}/rollback/{revisionId}"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/entities/{entityName}/{id}/void"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/export/"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/files"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/functions/{fn}"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/giftcards/balance/{code}"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/giftcards/breakage"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/giftcards/issue"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/giftcards/load/{code}"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/giftcards/outstanding"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/giftcards/replace/{id}"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/giftcards/reset-pin/{id}"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/giftcards/verify"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/integrations/core/GenerateImage"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/integrations/core/InvokeLLM"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/integrations/core/SendEmail"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/integrations/core/SendSMS"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/loyalty/award"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/loyalty/points/{customerId}"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/loyalty/redeem"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/loyalty/take-back"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/observability/index-suggestions"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/observability/query-insights"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/observability/query-performance"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/platform/dlq/"
+  },
+  {
+    "method": "DELETE",
+    "pattern": "/api/v1/platform/dlq/{id}"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/platform/dlq/{id}/replay"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/platform/logging/level"
+  },
+  {
+    "method": "PUT",
+    "pattern": "/api/v1/platform/logging/level"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/platform/plugins/enablement"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/plugins/"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/plugins/assets/status"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/plugins/b2b/status"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/plugins/benefits/status"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/plugins/bookings/status"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/plugins/commissions/status"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/plugins/events/status"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/plugins/forecasting/status"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/plugins/memberships/status"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/plugins/packs"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/plugins/packs/{id}/apply"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/plugins/payroll/status"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/plugins/performance/status"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/plugins/receiving/status"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/plugins/recruitment/interview-canvas/sessions"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/plugins/recruitment/interview-canvas/sessions"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/plugins/recruitment/interview-canvas/sessions/{id}"
+  },
+  {
+    "method": "PATCH",
+    "pattern": "/api/v1/plugins/recruitment/interview-canvas/sessions/{id}"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/plugins/recruitment/interview-canvas/sessions/{id}/end"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/plugins/recruitment/interview-canvas/sessions/{id}/reopen"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/plugins/recruitment/interview-canvas/sessions/{id}/rotate-token"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/plugins/recruitment/status"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/plugins/reservations/status"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/plugins/returns/status"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/plugins/rma/status"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/plugins/scheduling/status"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/plugins/subscriptions/status"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/plugins/support/status"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/plugins/ticketing/status"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/plugins/tickets/status"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/plugins/timesheets/status"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/plugins/tips/status"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/plugins/toggle/{id}"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/plugins/training/status"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/plugins/vendors/status"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/pos/device/bind"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/pos/device/unbind"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/pos/devices"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/pos/tenant-security"
+  },
+  {
+    "method": "PUT",
+    "pattern": "/api/v1/pos/tenant-security"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/auth/device-link/claim"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/auth/handoff/redeem"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/auth/login"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/auth/mfa/enrollment/begin"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/auth/mfa/enrollment/confirm"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/auth/oidc/callback"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/public/auth/oidc/config"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/auth/oidc/mfa"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/auth/refresh"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/auth/session-logout"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/billing/webhooks/stripe"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/demo-request"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/public/files/*"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/public/interview-canvas/{token}"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/public/interview-canvas/{token}/ws"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/pos/device/cashier-bundle"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/public/pos/device/me"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/pos/device/verify"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/pos/sessions/cashier-login"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/pos/sessions/cashier-logout"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/pos/sessions/cashier-refresh"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/public-settings"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/system/web-vitals"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/public/workflow/share/{token}"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/public/workflow/tenants/{tenantId}/ws/{workflowId}"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/workflow/trigger/{tenantId}/workflows/{id}"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/status"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/system/logs"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/templates/partials"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/templates/partials"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/templates/preview"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/templates/render"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/templates/standard"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/templates/validate"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/tenants/{tenantId}/security/ip-allowlist"
+  },
+  {
+    "method": "PUT",
+    "pattern": "/api/v1/tenants/{tenantId}/security/ip-allowlist"
+  },
+  {
+    "method": "PUT",
+    "pattern": "/api/v1/users/me/developer-mode"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/platform/feature-flags/revisions"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/platform/feature-flags/revisions/{revisionId}/approve"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/platform/feature-flags/revisions/{revisionId}/reject"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/platform/feature-flags/revisions/{revisionId}/request-live-restore"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/platform/feature-flags/submit"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/platform/logic/catalog"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/platform/logic/templates"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/platform/logic/templates"
+  },
+  {
+    "method": "DELETE",
+    "pattern": "/api/v1/workflow/platform/logic/templates/{id}"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/platform/logic/templates/{id}"
+  },
+  {
+    "method": "PUT",
+    "pattern": "/api/v1/workflow/platform/logic/templates/{id}"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/platform/logic/templates/{id}/revisions"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/platform/logic/templates/{id}/revisions/{revisionId}/approve"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/platform/logic/templates/{id}/revisions/{revisionId}/reject"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/platform/logic/templates/{id}/revisions/{revisionId}/request-live-restore"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/platform/logic/templates/{id}/submit"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/platform/logic/validate/{logicKey}"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/platform/logic/{logicKey}"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/platform/workflow/templates"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/platform/workflow/templates"
+  },
+  {
+    "method": "DELETE",
+    "pattern": "/api/v1/workflow/platform/workflow/templates/{id}"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/platform/workflow/templates/{id}"
+  },
+  {
+    "method": "PUT",
+    "pattern": "/api/v1/workflow/platform/workflow/templates/{id}"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/platform/workflow/templates/{id}/revisions"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/platform/workflow/templates/{id}/revisions/{revisionId}/approve"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/platform/workflow/templates/{id}/revisions/{revisionId}/reject"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/platform/workflow/templates/{id}/revisions/{revisionId}/request-live-restore"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/platform/workflow/templates/{id}/submit"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/templates/{id}"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/canvas/documents"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/canvas/templates"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/canvas/templates"
+  },
+  {
+    "method": "DELETE",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/canvas/templates/{id}"
+  },
+  {
+    "method": "PUT",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/canvas/templates/{id}"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/canvas/templates/{id}/instantiate"
+  },
+  {
+    "method": "DELETE",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/decision-tables/{id}"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/decision-tables/{id}"
+  },
+  {
+    "method": "PUT",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/decision-tables/{id}"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/decision-tables/{id}/evaluate"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/executions"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/executions/{id}"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/executions/{id}/cancel"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/executions/{id}/retry"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/expression/functions"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/expression/preview"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/feature-flags/revisions"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/feature-flags/revisions/{revisionId}/approve"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/feature-flags/revisions/{revisionId}/reject"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/feature-flags/revisions/{revisionId}/request-live-restore"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/feature-flags/submit"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/layout/evaluate"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/logic-executions/{id}"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/logic-processes/runs"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/logic-processes/{runId}"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/logic-processes/{runId}/cancel"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/logic-processes/{runId}/signal"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/approval-gate"
+  },
+  {
+    "method": "PUT",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/approval-gate"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/catalog"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/revisions/pending"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/templates"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/templates/{templateId}/fork-tenant"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/templates/{templateId}/install"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/tenant-templates"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/decision-tables"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/decision-tables"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/decision-tables/evaluate"
+  },
+  {
+    "method": "PATCH",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/entity-links"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/execute"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/executions"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/export"
+  },
+  {
+    "method": "PUT",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/graph"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/import"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/platform-default"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/process/runs"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/process/start"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/publish"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/reset"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/revisions"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/revisions/{revisionId}/approve"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/revisions/{revisionId}/reject"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/revisions/{revisionId}/request-live-restore"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/revisions/{revisionId}/restore-draft"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/revisions/{revisionId}/withdraw"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/simulate"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/submit"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/templates"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/validate"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/secrets/"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/secrets/"
+  },
+  {
+    "method": "DELETE",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/secrets/{id}"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/secrets/{id}"
+  },
+  {
+    "method": "PUT",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/secrets/{id}"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/workflow/templates"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/workflow/templates/{templateId}/fork-tenant"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/workflow/tenant-templates"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/workflows"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/workflows"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/workflows/execute-node"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/workflows/from-template"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/workflows/schedule/preview"
+  },
+  {
+    "method": "DELETE",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/workflows/{id}"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/workflows/{id}"
+  },
+  {
+    "method": "PUT",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/workflows/{id}"
+  },
+  {
+    "method": "PATCH",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/workflows/{id}/enabled"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/workflows/{id}/endpoint-trigger"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/workflows/{id}/execute"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/workflows/{id}/execute/dev"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/workflows/{id}/revisions"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/workflows/{id}/revisions/{revisionId}/approve"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/workflows/{id}/revisions/{revisionId}/reject"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/workflows/{id}/revisions/{revisionId}/request-live-restore"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/workflows/{id}/revisions/{revisionId}/restore-draft"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/workflows/{id}/run-node"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/workflows/{id}/schedule"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/workflows/{id}/sharing"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/workflows/{id}/sharing/collaborators"
+  },
+  {
+    "method": "DELETE",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/workflows/{id}/sharing/collaborators/{userId}"
+  },
+  {
+    "method": "PUT",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/workflows/{id}/sharing/collaborators/{userId}"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/workflows/{id}/sharing/link"
+  },
+  {
+    "method": "PUT",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/workflows/{id}/sharing/visibility"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/workflows/{id}/submit"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/workflows/{id}/trigger-test"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/workflows/{id}/webhook-secret"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/types"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/ws-ticket"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/ws"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/ws/ticket"
+  },
+  {
+    "method": "GET",
+    "pattern": "/docs"
+  },
+  {
+    "method": "GET",
+    "pattern": "/docs/"
+  },
+  {
+    "method": "GET",
+    "pattern": "/health"
+  },
+  {
+    "method": "GET",
+    "pattern": "/healthz"
+  },
+  {
+    "method": "GET",
+    "pattern": "/metrics"
+  },
+  {
+    "method": "GET",
+    "pattern": "/openapi.json"
+  },
+  {
+    "method": "GET",
+    "pattern": "/readyz"
+  },
+  {
+    "method": "GET",
+    "pattern": "/startupz"
+  },
+  {
+    "method": "GET",
+    "pattern": "/version"
+  },
+  {
+    "method": "GET",
+    "pattern": "/workerz"
+  }
+]

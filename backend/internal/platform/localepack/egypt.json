@@ -1,0 +1,810 @@
+{
+  "package": "@linearbits/locale-egypt",
+  "version": "1.0.3",
+  "id": "eg",
+  "name": "Egypt",
+  "country": "EG",
+  "currency": "EGP",
+  "accounts": [
+    {
+      "code": "1000",
+      "nameEn": "Cash on Hand",
+      "nameAr": "الخزينة",
+      "type": "asset",
+      "subtype": "cash",
+      "system": true,
+      "parent": null
+    },
+    {
+      "code": "1010",
+      "nameEn": "Bank Account",
+      "nameAr": "البنك الجاري",
+      "type": "asset",
+      "subtype": "cash",
+      "system": true,
+      "parent": null
+    },
+    {
+      "code": "1020",
+      "nameEn": "Petty Cash",
+      "nameAr": "صندوق النثريات",
+      "type": "asset",
+      "subtype": "cash",
+      "system": false,
+      "parent": null
+    },
+    {
+      "code": "1030",
+      "nameEn": "Card Clearing",
+      "nameAr": "حساب وسيط البطاقات",
+      "type": "asset",
+      "subtype": "card_clearing",
+      "system": true,
+      "parent": null
+    },
+    {
+      "code": "1040",
+      "nameEn": "Cash in Safe",
+      "nameAr": "نقدية بالخزنة",
+      "type": "asset",
+      "subtype": "cash_in_transit",
+      "system": true,
+      "parent": null
+    },
+    {
+      "code": "1100",
+      "nameEn": "Accounts Receivable",
+      "nameAr": "العملاء المدينون",
+      "type": "asset",
+      "subtype": "accounts_receivable",
+      "system": true,
+      "parent": null
+    },
+    {
+      "code": "1200",
+      "nameEn": "Merchandise Inventory",
+      "nameAr": "مخزون البضاعة",
+      "type": "asset",
+      "subtype": "inventory",
+      "system": true,
+      "parent": null
+    },
+    {
+      "code": "1210",
+      "nameEn": "Raw Materials Inventory",
+      "nameAr": "مخزون المواد الخام",
+      "type": "asset",
+      "subtype": "raw_materials_inventory",
+      "system": true,
+      "parent": null
+    },
+    {
+      "code": "1220",
+      "nameEn": "Finished Goods Inventory",
+      "nameAr": "مخزون الإنتاج التام",
+      "type": "asset",
+      "subtype": "finished_goods_inventory",
+      "system": true,
+      "parent": null
+    },
+    {
+      "code": "1250",
+      "nameEn": "Input VAT / Input Tax",
+      "nameAr": "ضريبة المدخلات",
+      "type": "asset",
+      "subtype": "input_tax",
+      "system": true,
+      "parent": null
+    },
+    {
+      "code": "1300",
+      "nameEn": "Prepaid Expenses",
+      "nameAr": "مصروفات مدفوعة مقدماً",
+      "type": "asset",
+      "subtype": "prepaid_expense",
+      "system": false,
+      "parent": null
+    },
+    {
+      "code": "1500",
+      "nameEn": "Fixed Assets",
+      "nameAr": "الأصول الثابتة",
+      "type": "asset",
+      "subtype": "fixed_asset",
+      "system": true,
+      "parent": null
+    },
+    {
+      "code": "1510",
+      "nameEn": "Accumulated Depreciation",
+      "nameAr": "مجمع الاستهلاك",
+      "type": "asset",
+      "subtype": "accumulated_depreciation",
+      "system": true,
+      "parent": null
+    },
+    {
+      "code": "2000",
+      "nameEn": "Accounts Payable",
+      "nameAr": "الموردون الدائنون",
+      "type": "liability",
+      "subtype": "accounts_payable",
+      "system": true,
+      "parent": null
+    },
+    {
+      "code": "2010",
+      "nameEn": "Goods Received Not Invoiced",
+      "nameAr": "بضائع مستلمة لم تصل فواتيرها",
+      "type": "liability",
+      "subtype": "goods_received_not_invoiced",
+      "system": true,
+      "parent": null
+    },
+    {
+      "code": "2050",
+      "nameEn": "Landed Cost Clearing",
+      "nameAr": "حساب وسيط تكاليف الشحن والاستيراد",
+      "type": "liability",
+      "subtype": "landed_cost_clearing",
+      "system": true,
+      "parent": null
+    },
+    {
+      "code": "2100",
+      "nameEn": "Accrued Expenses",
+      "nameAr": "مصروفات مستحقة",
+      "type": "liability",
+      "subtype": "current_liability",
+      "system": false,
+      "parent": null
+    },
+    {
+      "code": "2110",
+      "nameEn": "Salaries Payable",
+      "nameAr": "رواتب وأجور مستحقة",
+      "type": "liability",
+      "subtype": "payroll_payable",
+      "system": true,
+      "parent": null
+    },
+    {
+      "code": "2120",
+      "nameEn": "Payroll Tax Payable",
+      "nameAr": "ضريبة كسب العمل المستحقة",
+      "type": "liability",
+      "subtype": "payroll_tax_payable",
+      "system": true,
+      "parent": null
+    },
+    {
+      "code": "2130",
+      "nameEn": "Payroll Deductions Payable",
+      "nameAr": "استقطاعات الرواتب المستحقة",
+      "type": "liability",
+      "subtype": "payroll_deductions_payable",
+      "system": true,
+      "parent": null
+    },
+    {
+      "code": "2140",
+      "nameEn": "Employee Benefits Payable",
+      "nameAr": "مزايا العاملين المستحقة",
+      "type": "liability",
+      "subtype": "benefits_payable",
+      "system": true,
+      "parent": null
+    },
+    {
+      "code": "2145",
+      "nameEn": "Employer Contributions Payable",
+      "nameAr": "اشتراكات صاحب العمل المستحقة",
+      "type": "liability",
+      "subtype": "employer_contributions_payable",
+      "system": true,
+      "parent": null
+    },
+    {
+      "code": "2150",
+      "nameEn": "Tips Payable",
+      "nameAr": "إكراميات مستحقة للعاملين",
+      "type": "liability",
+      "subtype": "tips_payable",
+      "system": true,
+      "parent": null
+    },
+    {
+      "code": "2160",
+      "nameEn": "Commissions Payable",
+      "nameAr": "عمولات مستحقة",
+      "type": "liability",
+      "subtype": "commissions_payable",
+      "system": true,
+      "parent": null
+    },
+    {
+      "code": "2170",
+      "nameEn": "Employee Reimbursements Payable",
+      "nameAr": "مصروفات مستردة مستحقة للعاملين",
+      "type": "liability",
+      "subtype": "employee_payable",
+      "system": true,
+      "parent": null
+    },
+    {
+      "code": "2200",
+      "nameEn": "VAT Payable",
+      "nameAr": "ضريبة القيمة المضافة المستحقة",
+      "type": "liability",
+      "subtype": "tax_payable",
+      "system": true,
+      "parent": null
+    },
+    {
+      "code": "2300",
+      "nameEn": "Unearned Revenue",
+      "nameAr": "إيرادات مقدمة",
+      "type": "liability",
+      "subtype": "current_liability",
+      "system": false,
+      "parent": null
+    },
+    {
+      "code": "2350",
+      "nameEn": "Gift Card Liability",
+      "nameAr": "التزامات بطاقات الهدايا",
+      "type": "liability",
+      "subtype": "gift_card_liability",
+      "system": true,
+      "parent": null
+    },
+    {
+      "code": "2360",
+      "nameEn": "Customer Credit Liability",
+      "nameAr": "أرصدة دائنة للعملاء",
+      "type": "liability",
+      "subtype": "customer_credit_liability",
+      "system": true,
+      "parent": null
+    },
+    {
+      "code": "2500",
+      "nameEn": "Long-term Loans",
+      "nameAr": "قروض طويلة الأجل",
+      "type": "liability",
+      "subtype": "long_term_liability",
+      "system": false,
+      "parent": null
+    },
+    {
+      "code": "3000",
+      "nameEn": "Owner's Capital",
+      "nameAr": "رأس المال",
+      "type": "equity",
+      "subtype": "equity",
+      "system": true,
+      "parent": null
+    },
+    {
+      "code": "3100",
+      "nameEn": "Retained Earnings",
+      "nameAr": "الأرباح المحتجزة",
+      "type": "equity",
+      "subtype": "retained_earnings",
+      "system": true,
+      "parent": null
+    },
+    {
+      "code": "3200",
+      "nameEn": "Owner's Drawings",
+      "nameAr": "مسحوبات المالك",
+      "type": "equity",
+      "subtype": "equity",
+      "system": false,
+      "parent": null
+    },
+    {
+      "code": "3900",
+      "nameEn": "Opening Balance Equity",
+      "nameAr": "حقوق ملكية الأرصدة الافتتاحية",
+      "type": "equity",
+      "subtype": "opening_balance_equity",
+      "system": true,
+      "parent": null
+    },
+    {
+      "code": "4000",
+      "nameEn": "Sales Revenue",
+      "nameAr": "إيرادات المبيعات",
+      "type": "revenue",
+      "subtype": "sales_revenue",
+      "system": true,
+      "parent": null
+    },
+    {
+      "code": "4100",
+      "nameEn": "Service Revenue",
+      "nameAr": "إيرادات الخدمات",
+      "type": "revenue",
+      "subtype": "service_revenue",
+      "system": false,
+      "parent": null
+    },
+    {
+      "code": "4200",
+      "nameEn": "Discount Given",
+      "nameAr": "خصم مسموح به",
+      "type": "revenue",
+      "subtype": "sales_revenue",
+      "system": true,
+      "parent": null
+    },
+    {
+      "code": "4300",
+      "nameEn": "Sales Returns",
+      "nameAr": "مردودات المبيعات",
+      "type": "revenue",
+      "subtype": "sales_returns",
+      "system": true,
+      "parent": null
+    },
+    {
+      "code": "4900",
+      "nameEn": "Other Income",
+      "nameAr": "إيرادات أخرى",
+      "type": "revenue",
+      "subtype": "other_revenue",
+      "system": false,
+      "parent": null
+    },
+    {
+      "code": "4950",
+      "nameEn": "Gift Card Breakage",
+      "nameAr": "إيرادات أرصدة بطاقات الهدايا المنتهية",
+      "type": "revenue",
+      "subtype": "gift_card_breakage",
+      "system": true,
+      "parent": null
+    },
+    {
+      "code": "5000",
+      "nameEn": "Cost of Goods Sold",
+      "nameAr": "تكلفة البضاعة المباعة",
+      "type": "expense",
+      "subtype": "cost_of_goods_sold",
+      "system": true,
+      "parent": null
+    },
+    {
+      "code": "5100",
+      "nameEn": "Purchase Discounts",
+      "nameAr": "خصم مكتسب",
+      "type": "expense",
+      "subtype": "cost_of_goods_sold",
+      "system": true,
+      "parent": null
+    },
+    {
+      "code": "5150",
+      "nameEn": "Purchase Price Variance",
+      "nameAr": "فروق أسعار الشراء",
+      "type": "expense",
+      "subtype": "purchase_price_variance",
+      "system": true,
+      "parent": null
+    },
+    {
+      "code": "5200",
+      "nameEn": "Inventory Adjustments",
+      "nameAr": "تسويات المخزون",
+      "type": "expense",
+      "subtype": "inventory_adjustment",
+      "system": true,
+      "parent": null
+    },
+    {
+      "code": "6000",
+      "nameEn": "Salaries & Wages",
+      "nameAr": "رواتب وأجور",
+      "type": "expense",
+      "subtype": "payroll_expense",
+      "system": true,
+      "parent": null
+    },
+    {
+      "code": "6010",
+      "nameEn": "Employee Benefits Expense",
+      "nameAr": "مصروف مزايا العاملين",
+      "type": "expense",
+      "subtype": "benefits_expense",
+      "system": true,
+      "parent": null
+    },
+    {
+      "code": "6020",
+      "nameEn": "Employer Statutory Contributions",
+      "nameAr": "اشتراكات صاحب العمل القانونية",
+      "type": "expense",
+      "subtype": "employer_contributions_expense",
+      "system": true,
+      "parent": null
+    },
+    {
+      "code": "6050",
+      "nameEn": "Sales Commission Expense",
+      "nameAr": "مصروف عمولات المبيعات",
+      "type": "expense",
+      "subtype": "commission_expense",
+      "system": true,
+      "parent": null
+    },
+    {
+      "code": "6100",
+      "nameEn": "Rent Expense",
+      "nameAr": "إيجار المحل",
+      "type": "expense",
+      "subtype": "rent_expense",
+      "system": false,
+      "parent": null
+    },
+    {
+      "code": "6200",
+      "nameEn": "Utilities",
+      "nameAr": "الكهرباء والمياه",
+      "type": "expense",
+      "subtype": "utilities_expense",
+      "system": false,
+      "parent": null
+    },
+    {
+      "code": "6300",
+      "nameEn": "Marketing & Advertising",
+      "nameAr": "تسويق وإعلان",
+      "type": "expense",
+      "subtype": "marketing_expense",
+      "system": false,
+      "parent": null
+    },
+    {
+      "code": "6350",
+      "nameEn": "Loyalty Program Expense",
+      "nameAr": "مصروف برنامج الولاء",
+      "type": "expense",
+      "subtype": "loyalty_expense",
+      "system": true,
+      "parent": null
+    },
+    {
+      "code": "6360",
+      "nameEn": "Customer Goodwill Expense",
+      "nameAr": "مصروف ترضية العملاء",
+      "type": "expense",
+      "subtype": "customer_goodwill_expense",
+      "system": true,
+      "parent": null
+    },
+    {
+      "code": "6400",
+      "nameEn": "Store Supplies",
+      "nameAr": "مستلزمات المتجر",
+      "type": "expense",
+      "subtype": "operating_expense",
+      "system": false,
+      "parent": null
+    },
+    {
+      "code": "6500",
+      "nameEn": "Insurance",
+      "nameAr": "مصروف التأمين",
+      "type": "expense",
+      "subtype": "operating_expense",
+      "system": false,
+      "parent": null
+    },
+    {
+      "code": "6600",
+      "nameEn": "Depreciation Expense",
+      "nameAr": "مصروف الاستهلاك",
+      "type": "expense",
+      "subtype": "depreciation_expense",
+      "system": true,
+      "parent": null
+    },
+    {
+      "code": "6650",
+      "nameEn": "Gain/Loss on Asset Disposal",
+      "nameAr": "أرباح وخسائر استبعاد الأصول",
+      "type": "expense",
+      "subtype": "asset_disposal_gain_loss",
+      "system": true,
+      "parent": null
+    },
+    {
+      "code": "6700",
+      "nameEn": "Bank Charges",
+      "nameAr": "مصاريف بنكية",
+      "type": "expense",
+      "subtype": "other_expense",
+      "system": false,
+      "parent": null
+    },
+    {
+      "code": "6710",
+      "nameEn": "Cash Over/Short",
+      "nameAr": "عجز وزيادة النقدية",
+      "type": "expense",
+      "subtype": "cash_over_short",
+      "system": true,
+      "parent": null
+    },
+    {
+      "code": "6800",
+      "nameEn": "Interest Expense",
+      "nameAr": "مصروف الفوائد",
+      "type": "expense",
+      "subtype": "other_expense",
+      "system": false,
+      "parent": null
+    },
+    {
+      "code": "6900",
+      "nameEn": "General Expenses",
+      "nameAr": "مصروفات عامة",
+      "type": "expense",
+      "subtype": "general_expense",
+      "system": true,
+      "parent": null
+    },
+    {
+      "code": "6950",
+      "nameEn": "Foreign Exchange Gain/Loss",
+      "nameAr": "أرباح وخسائر فروق العملة",
+      "type": "expense",
+      "subtype": "exchange_gain_loss",
+      "system": true,
+      "parent": null
+    }
+  ],
+  "postingAccounts": [
+    {
+      "symbol": "cash",
+      "code": "1000"
+    },
+    {
+      "symbol": "bank",
+      "code": "1010"
+    },
+    {
+      "symbol": "cash_payroll",
+      "code": "1010"
+    },
+    {
+      "symbol": "card_clearing",
+      "code": "1030"
+    },
+    {
+      "symbol": "undeposited_funds",
+      "code": "1030"
+    },
+    {
+      "symbol": "cash_in_transit",
+      "code": "1040"
+    },
+    {
+      "symbol": "accounts_receivable",
+      "code": "1100"
+    },
+    {
+      "symbol": "inventory",
+      "code": "1200"
+    },
+    {
+      "symbol": "raw_materials_inventory",
+      "code": "1210"
+    },
+    {
+      "symbol": "finished_goods_inventory",
+      "code": "1220"
+    },
+    {
+      "symbol": "input_tax",
+      "code": "1250"
+    },
+    {
+      "symbol": "fixed_asset",
+      "code": "1500"
+    },
+    {
+      "symbol": "accumulated_depreciation",
+      "code": "1510"
+    },
+    {
+      "symbol": "accounts_payable",
+      "code": "2000"
+    },
+    {
+      "symbol": "goods_received_not_invoiced",
+      "code": "2010"
+    },
+    {
+      "symbol": "landed_cost_clearing",
+      "code": "2050"
+    },
+    {
+      "symbol": "payroll_payable",
+      "code": "2110"
+    },
+    {
+      "symbol": "payroll_tax_payable",
+      "code": "2120"
+    },
+    {
+      "symbol": "payroll_deductions_payable",
+      "code": "2130"
+    },
+    {
+      "symbol": "benefits_payable",
+      "code": "2140"
+    },
+    {
+      "symbol": "employer_contributions_payable",
+      "code": "2145"
+    },
+    {
+      "symbol": "tips_payable",
+      "code": "2150"
+    },
+    {
+      "symbol": "commissions_payable",
+      "code": "2160"
+    },
+    {
+      "symbol": "employee_payable",
+      "code": "2170"
+    },
+    {
+      "symbol": "sales_tax_payable",
+      "code": "2200"
+    },
+    {
+      "symbol": "gift_card_liability",
+      "code": "2350"
+    },
+    {
+      "symbol": "customer_credit_liability",
+      "code": "2360"
+    },
+    {
+      "symbol": "opening_balance_equity",
+      "code": "3900"
+    },
+    {
+      "symbol": "sales_revenue",
+      "code": "4000"
+    },
+    {
+      "symbol": "sales_returns",
+      "code": "4300"
+    },
+    {
+      "symbol": "gift_card_breakage",
+      "code": "4950"
+    },
+    {
+      "symbol": "cost_of_goods_sold",
+      "code": "5000"
+    },
+    {
+      "symbol": "purchase_price_variance",
+      "code": "5150"
+    },
+    {
+      "symbol": "inventory_adjustment",
+      "code": "5200"
+    },
+    {
+      "symbol": "payroll_expense",
+      "code": "6000"
+    },
+    {
+      "symbol": "benefits_expense",
+      "code": "6010"
+    },
+    {
+      "symbol": "employer_contributions_expense",
+      "code": "6020"
+    },
+    {
+      "symbol": "commission_expense",
+      "code": "6050"
+    },
+    {
+      "symbol": "loyalty_expense",
+      "code": "6350"
+    },
+    {
+      "symbol": "customer_goodwill_expense",
+      "code": "6360"
+    },
+    {
+      "symbol": "depreciation_expense",
+      "code": "6600"
+    },
+    {
+      "symbol": "asset_disposal_gain_loss",
+      "code": "6650"
+    },
+    {
+      "symbol": "cash_over_short",
+      "code": "6710"
+    },
+    {
+      "symbol": "general_expense",
+      "code": "6900"
+    },
+    {
+      "symbol": "exchange_gain_loss",
+      "code": "6950"
+    }
+  ],
+  "taxZones": [
+    {
+      "id": "eg-vat",
+      "name": "Egypt",
+      "description": "Egyptian VAT",
+      "countryCode": "EG",
+      "isDefault": true,
+      "rules": [
+        {
+          "code": "VAT",
+          "name": "VAT",
+          "rate": 14
+        }
+      ]
+    }
+  ],
+  "payrollBrackets": [
+    {
+      "name": "Up to 40,000",
+      "from": 0,
+      "upTo": 40000,
+      "rate": 0
+    },
+    {
+      "name": "40,000 - 55,000",
+      "from": 40000,
+      "upTo": 55000,
+      "rate": 10
+    },
+    {
+      "name": "55,000 - 70,000",
+      "from": 55000,
+      "upTo": 70000,
+      "rate": 15
+    },
+    {
+      "name": "70,000 - 200,000",
+      "from": 70000,
+      "upTo": 200000,
+      "rate": 20
+    },
+    {
+      "name": "200,000 - 400,000",
+      "from": 200000,
+      "upTo": 400000,
+      "rate": 22.5
+    },
+    {
+      "name": "400,000 - 1,200,000",
+      "from": 400000,
+      "upTo": 1200000,
+      "rate": 25
+    },
+    {
+      "name": "Above 1,200,000",
+      "from": 1200000,
+      "upTo": null,
+      "rate": 27.5
+    }
+  ]
+}

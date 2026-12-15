@@ -1,0 +1,136 @@
+{
+  "version": 1,
+  "tiers": {
+    "core": {
+      "required": [
+        "types",
+        "service",
+        "module.go",
+        "plugin.go"
+      ],
+      "optional": [
+        "repository",
+        "domain",
+        "handlers/http/routes.go"
+      ],
+      "http_strict": true
+    },
+    "promoted-entity": {
+      "required": [
+        "types",
+        "service",
+        "module.go",
+        "plugin.go"
+      ],
+      "optional": [
+        "service/validation.go"
+      ],
+      "http_strict": false
+    },
+    "pure-entity": {
+      "required": [
+        "types",
+        "plugin.go"
+      ],
+      "optional": [
+        "service"
+      ],
+      "http_strict": false
+    },
+    "exception": {
+      "required": [],
+      "optional": [],
+      "http_strict": false
+    }
+  },
+  "modules": {
+    "ai": "core",
+    "allimports": "exception",
+    "apikeys": "core",
+    "assets": "promoted-entity",
+    "auth": "exception",
+    "b2b": "promoted-entity",
+    "benefits": "promoted-entity",
+    "billing": "core",
+    "bookings": "promoted-entity",
+    "budgeting": "promoted-entity",
+    "catalog": "core",
+    "collaboration": "promoted-entity",
+    "commissions": "promoted-entity",
+    "customers": "core",
+    "dashboard": "core",
+    "edge_functions": "core",
+    "events": "promoted-entity",
+    "export": "core",
+    "finance": "core",
+    "forecasting": "promoted-entity",
+    "giftcards": "core",
+    "hr": "core",
+    "inventory": "core",
+    "invitations": "core",
+    "knowledge": "promoted-entity",
+    "loyalty": "core",
+    "memberships": "promoted-entity",
+    "observability": "core",
+    "payroll": "promoted-entity",
+    "performance": "promoted-entity",
+    "platformadmin": "exception",
+    "pos": "core",
+    "pos_session": "core",
+    "promotions": "core",
+    "purchasing": "core",
+    "receiving": "promoted-entity",
+    "recruitment": "promoted-entity",
+    "reports": "core",
+    "reservations": "promoted-entity",
+    "returns": "promoted-entity",
+    "rma": "promoted-entity",
+    "sales": "core",
+    "scheduling": "promoted-entity",
+    "subscriptions": "promoted-entity",
+    "support": "promoted-entity",
+    "system": "core",
+    "tax": "core",
+    "templates": "core",
+    "ticketing": "promoted-entity",
+    "tickets": "promoted-entity",
+    "timesheets": "promoted-entity",
+    "tips": "promoted-entity",
+    "training": "promoted-entity",
+    "vendors": "promoted-entity",
+    "webhooks": "core",
+    "workflow": "exception"
+  },
+  "http_strict_modules": [
+    "ai",
+    "apikeys",
+    "billing",
+    "export",
+    "giftcards",
+    "invitations",
+    "loyalty",
+    "pos_session",
+    "system",
+    "templates"
+  ],
+  "deferred_capabilities": [],
+  "promotion_candidates": [],
+  "handler_auth_allowlist": {
+    "auth": [
+      "all"
+    ],
+    "pos_session": [
+      "handleCashierLogin",
+      "handleCashierLogout",
+      "handleCashierRefresh",
+      "handleClaimDeviceLink",
+      "handleVerifyDevice",
+      "handleCashierBundle",
+      "handleDeviceMe",
+      "handleStepUp"
+    ],
+    "system": [
+      "handleWebVitals"
+    ]
+  }
+}

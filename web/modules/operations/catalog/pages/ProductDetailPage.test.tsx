@@ -1,0 +1,310 @@
+/** @vitest-environment happy-dom */
+import type { ReactNode } from 'react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
+
+const mocks = vi.hoisted(() => ({
+  failing: new Set<string>(),
+  stale: new Set<string>(),
+  reloads: new Map<string, () => void>(),
+  levels: [] as Record<string, unknown>[],
+  variants: null as Record<string, unknown>[] | null,
+  denied: new Set<string>(),
+  history: [
+    {
+      id: 'h1',
+      at: '2026-11-18T10:00:00Z',
+      by: 'Ana',
+      reason: '',
+      fields: ['price'],
+      variant: false,
+      rollback: false,
+    },
+  ] as Record<string, unknown>[],
+  call: vi.fn(),
+}));
+
+const PRODUCT = {
+  id: 'p1',
+  name: 'Linen shirt',
+  sku: 'LS-1',
+  price: 40,
+  cost_price: 20,
+  is_active: true,
+  product_type: 'variant',
+  track_inventory: true,
+  unit_of_measure: 'pcs',
+  category_id: 'c1',
+};
+
+const VARIANTS = [
+  { id: 'v1', name: 'Linen shirt - M', sku: 'LS-1-M', pricing_mode: 'fixed', price: 45 },
+  { id: 'v2', name: 'Linen shirt - S', sku: 'LS-1-S', pricing_mode: 'same' },
+];
+
+const answers: Record<string, () => unknown> = {
+  'entity:Product:detail:p1': () => PRODUCT,
+  'entity:Product:stats:p1': () => ({ stockQty: 4, forecastedQty: 4, soldQty: 2 }),
+  'entity:Product:nav:p1': () => ({ previous_id: 'p0', next_id: 'p2', position: 2, total: 3 }),
+  'entity:ProductVariant:count:of:p1': () => VARIANTS.length,
+  'refs:product:': () => new Map([['Category', 'Shirts']]),
+  'entity:Product:history:p1': () => ({ entries: mocks.history, total: mocks.history.length }),
+  'entity:StockLevel:product:p1': () => ({ items: mocks.levels, total: mocks.levels.length }),
+  'entity:Warehouse:labels:': () => new Map([['w1', 'Main']]),
+  'entity:StockMovement:product:p1:': () => ({ items: [], total: 0 }),
+  'entity:ProductVariant:of:p1:detail': () => {
+    const items = mocks.variants ?? VARIANTS;
+    return { items, total: items.length };
+  },
+};
+
+vi.mock('@erp-platform/api/useErpResource', () => ({
+  invalidateErpResources: vi.fn(),
+  useErpResource: (key: string | null) => {
+    const name = Object.keys(answers).find((prefix) => key?.startsWith(prefix));
+    const failed = name !== undefined && mocks.failing.has(name);
+    const stale = name !== undefined && mocks.stale.has(name);
+    const reload = vi.fn();
+    if (name) mocks.reloads.set(name, reload);
+    return {
+      data: name && !failed ? answers[name]?.() : undefined,
+      error: failed || stale ? 'Offline' : null,
+      errorStatus: null,
+      loading: false,
+      reload,
+      updatedAt: name && !failed ? Date.now() : null,
+    };
+  },
+}));
+vi.mock('@erp-platform/api/client', () => ({
+  listEntities: vi.fn(),
+  callErpFunction: mocks.call,
+  fetchEntitiesById: vi.fn(),
+}));
+vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpCan: () => (permission: string) => !mocks.denied.has(permission),
+  useErpCurrency: () => 'USD',
+  useErpBootstrap: () => ({ data: { enabledModules: new Set<string>() } }),
+}));
+vi.mock('@erp/components/StockFlowChart', () => ({
+  StockFlowChart: ({ title }: { readonly title: string }) => <figure aria-label={title} />,
+}));
+vi.mock('@erp/components/ErpPage', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@erp/components/ErpPage')>();
+  return {
+    ...original,
+    ErpPage: ({
+      title,
+      actions,
+      children,
+    }: {
+      readonly title: string;
+      readonly actions?: ReactNode;
+      readonly children: ReactNode;
+    }) => (
+      <section aria-label={title}>
+        <div>{actions}</div>
+        {children}
+      </section>
+    ),
+  };
+});
+
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import ProductDetailPage from './ProductDetailPage';
+
+function Where() {
+  const location = useLocation();
+  return <output aria-label="Location">{`${location.pathname}${location.search}`}</output>;
+}
+
+function renderProduct(entry = '/erp/catalog/products/p1') {
+  render(
+    <MemoryRouter initialEntries={[entry]}>
+      <Routes>
+        <Route path="/erp/catalog/products/:id" element={<ProductDetailPage />} />
+        <Route path="*" element={null} />
+      </Routes>
+      <Where />
+    </MemoryRouter>,
+  );
+}
+
+const location = () => screen.getByRole('status', { name: 'Location' }).textContent;
+
+afterEach(() => {
+  cleanup();
+  mocks.failing.clear();
+  mocks.stale.clear();
+  mocks.reloads.clear();
+  mocks.levels = [];
+  mocks.variants = null;
+  mocks.denied.clear();
+  mocks.history = mocks.history.map((h) => ({ ...h, rollback: false }));
+  mocks.call.mockReset();
+  vi.mocked(invalidateErpResources).mockClear();
+  updateErpPrefs(() => DEFAULT_ERP_PREFS);
+});
+
+describe('ProductDetailPage', () => {
+  it('shows the product, its figures, and its latest edit with its time', () => {
+    renderProduct();
+    expect(screen.getByRole('region', { name: 'Linen shirt' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Summary' }).textContent).toContain('Shirts');
+    const edits = screen.getByRole('list', { name: 'Edits, newest first' });
+    expect(edits.querySelector('time')?.getAttribute('dateTime')).toBe('2026-11-18T10:00:00.000Z');
+    expect(edits.textContent).toContain('Ana');
+    expect(screen.getByText(/^Updated/)).toBeTruthy();
+  });
+
+  it('keeps the tab in the URL and sorts and opens variants', () => {
+    renderProduct();
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Product sections' })).getByRole('button', {
+        name: /^Variants/,
+      }),
+    );
+    expect(location()).toBe('/erp/catalog/products/p1?tab=variants');
+    const table = screen.getByRole('table', { name: 'Variants' });
+    fireEvent.click(within(table).getByRole('button', { name: /Price/ }));
+    const first = () => table.querySelector('tbody tr')?.getAttribute('data-row-key');
+    expect(first()).toBe('v2');
+    fireEvent.keyDown(document.body, { key: 'j' });
+    fireEvent.keyDown(document.body, { key: 'Enter' });
+    expect(location()).toBe('/erp/catalog/variants?record=v2');
+  });
+
+  it('clears the in-stock filter from its no-matches state and totals each warehouse', () => {
+    mocks.levels = [
+      { id: 'l1', product_variant_id: 'v1', warehouse_id: 'w1', quantity_on_hand: 0 },
+      { id: 'l2', product_variant_id: 'v2', warehouse_id: 'w1', quantity_on_hand: 0 },
+    ];
+    renderProduct('/erp/catalog/products/p1?tab=stock');
+    const grid = () => screen.getByRole('table', { name: /On hand of each variant/ });
+    expect(within(grid()).getByRole('rowheader', { name: 'Total' })).toBeTruthy();
+    const inStockOnly = screen.getByRole('switch', { name: 'Only variants in stock' });
+    fireEvent.click(inStockOnly);
+    expect(screen.getByText('No variant is in stock')).toBeTruthy();
+    expect(
+      screen.getByText('Turn off “Only variants in stock” to see every variant.'),
+    ).toBeTruthy();
+    const showAll = screen.getByRole('button', { name: 'Show every variant' });
+    showAll.focus();
+    fireEvent.click(showAll);
+    expect(grid()).toBeTruthy();
+    expect(inStockOnly.getAttribute('aria-checked')).toBe('false');
+    expect(document.activeElement).toBe(inStockOnly);
+  });
+
+  it('re-reads the open tab on Refresh, so its stock agrees with the figures above', () => {
+    renderProduct('/erp/catalog/products/p1?tab=stock');
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(mocks.reloads.get('entity:Product:stats:p1')).toHaveBeenCalled();
+    for (const prefix of ['entity:StockLevel:product:p1', 'entity:StockMovement:product:p1:']) {
+      expect(invalidateErpResources).toHaveBeenCalledWith(prefix);
+    }
+  });
+
+  it('keeps the product on screen when a refresh fails, saying so without taking focus', () => {
+    mocks.stale.add('entity:Product:detail:p1');
+    renderProduct();
+    expect(screen.getByRole('region', { name: 'Linen shirt' })).toBeTruthy();
+    const note = screen
+      .getAllByRole('status')
+      .find((node) => node.textContent?.includes('Could not load the latest product details.'));
+    expect(note).toBeTruthy();
+    expect(document.activeElement).toBe(document.body);
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(mocks.reloads.get('entity:Product:detail:p1')).toHaveBeenCalled();
+  });
+
+  it('raises a figures failure with no figures to show, and keeps it quiet over stale ones', () => {
+    const figuresNote = (role: 'alert' | 'status') =>
+      screen
+        .queryAllByRole(role)
+        .find((node) => node.textContent?.includes("Could not load the product's figures."));
+    mocks.failing.add('entity:Product:stats:p1');
+    renderProduct();
+    expect(figuresNote('alert')).toBeTruthy();
+    expect(document.activeElement).toBe(figuresNote('alert'));
+    cleanup();
+    mocks.failing.clear();
+    mocks.stale.add('entity:Product:stats:p1');
+    renderProduct();
+    expect(figuresNote('status')).toBeTruthy();
+    expect(figuresNote('alert')).toBeUndefined();
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('hides movements from a role that may see stock but not stock movements', () => {
+    renderProduct();
+    const sections = () => screen.getByRole('group', { name: 'Product sections' });
+    expect(within(sections()).getByRole('button', { name: /^Movements/ })).toBeTruthy();
+    expect(screen.getByRole('figure', { name: /over the last 30 days/ })).toBeTruthy();
+    cleanup();
+
+    mocks.denied.add('stockmovement:view');
+    renderProduct('/erp/catalog/products/p1?tab=movements');
+    expect(within(sections()).queryByRole('button', { name: /^Movements/ })).toBeNull();
+    expect(within(sections()).getByRole('button', { name: /^Stock/ })).toBeTruthy();
+    expect(screen.queryByRole('figure', { name: /over the last 30 days/ })).toBeNull();
+    expect(screen.queryByText('Last 30 days')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Every movement' })).toBeNull();
+    expect(screen.getByRole('list', { name: 'Edits, newest first' })).toBeTruthy();
+  });
+
+  it('rolls an edit back after asking, then re-reads the product and its history', async () => {
+    mocks.call.mockResolvedValue({ id: 'h2' });
+    renderProduct();
+    fireEvent.click(screen.getByRole('button', { name: 'Roll back to before this change' }));
+    expect(screen.getByText('Roll back this change?')).toBeTruthy();
+    expect(mocks.call).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Roll back' }));
+    await waitFor(() =>
+      expect(mocks.call).toHaveBeenCalledWith('productEditHistory', {
+        action: 'rollback',
+        history_id: 'h1',
+      }),
+    );
+    await waitFor(() =>
+      expect(invalidateErpResources).toHaveBeenCalledWith('entity:Product:history:p1'),
+    );
+    expect(invalidateErpResources).toHaveBeenCalledWith('entity:Product:detail:p1');
+  });
+
+  it('offers no rollback of a rollback, nor to a role that may not edit products', () => {
+    mocks.history = mocks.history.map((h) => ({ ...h, rollback: true }));
+    renderProduct();
+    expect(screen.getByText('Rolled back')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Roll back to before this change' })).toBeNull();
+    cleanup();
+
+    mocks.history = mocks.history.map((h) => ({ ...h, rollback: false }));
+    mocks.denied.add('product:edit');
+    renderProduct();
+    expect(screen.queryByRole('button', { name: 'Roll back to before this change' })).toBeNull();
+  });
+
+  it('lists only variants priced their own way, an imported one without a mode at the product price', () => {
+    mocks.variants = [
+      ...VARIANTS,
+      { id: 'v3', name: 'Linen shirt - L', sku: 'LS-1-L', pricing_mode: '', price: 0 },
+      { id: 'v4', name: 'Linen shirt - XL', sku: 'LS-1-XL', pricing_mode: 'fixed', price: 0 },
+    ];
+    renderProduct('/erp/catalog/products/p1?tab=pricing');
+    const list = screen.getByRole('list', { name: 'Variant prices' });
+    expect(list.textContent).toContain('Linen shirt - M');
+    expect(list.textContent).not.toContain('Linen shirt - L');
+    expect(list.textContent).toContain("No own price set, so the product's price");
+  });
+
+  it('offers a retry when the product does not load', () => {
+    mocks.failing.add('entity:Product:detail:p1');
+    renderProduct();
+    expect(screen.getByRole('alert').textContent).toContain('Could not load this product.');
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(mocks.reloads.get('entity:Product:detail:p1')).toHaveBeenCalled();
+  });
+});

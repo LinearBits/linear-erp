@@ -1,0 +1,114 @@
+[
+  {
+    "name": "valid_cash_sale",
+    "label": "Cash sale, exact change",
+    "description": "Three items paid in cash with enough money received.",
+    "input": {
+      "item_count": 3,
+      "cart_total": 99.5,
+      "payment_method": "cash",
+      "amount_received": 100,
+      "customer_id": ""
+    },
+    "expected": {
+      "valid": true
+    }
+  },
+  {
+    "name": "empty_cart",
+    "label": "Empty basket",
+    "description": "Checkout is refused when the basket has no items.",
+    "input": {
+      "item_count": 0,
+      "cart_total": 0,
+      "payment_method": "cash",
+      "amount_received": 0,
+      "customer_id": ""
+    },
+    "expected": {
+      "valid": false,
+      "rejection_reason": "Cart must include at least one item"
+    }
+  },
+  {
+    "name": "negative_total",
+    "label": "Basket total below zero",
+    "description": "Returns rung up as a sale make the total negative.",
+    "input": {
+      "item_count": 1,
+      "cart_total": -40,
+      "payment_method": "cash",
+      "amount_received": 0,
+      "customer_id": ""
+    },
+    "expected": {
+      "valid": false,
+      "rejection_reason": "Cart total cannot be negative"
+    },
+    "templates": {
+      "variant:pos.checkout.strict": {
+        "valid": false,
+        "rejection_reason": "Minimum order total is 5"
+      }
+    }
+  },
+  {
+    "name": "account_without_customer",
+    "label": "On account without a customer",
+    "description": "Selling on account needs a customer on the sale.",
+    "input": {
+      "item_count": 2,
+      "cart_total": 150,
+      "payment_method": "account_credit",
+      "amount_received": 0,
+      "customer_id": ""
+    },
+    "expected": {
+      "valid": false,
+      "rejection_reason": "On-account sales require a customer"
+    }
+  },
+  {
+    "name": "cash_short",
+    "label": "Not enough cash received",
+    "description": "The cashier received 40 for a 50 basket.",
+    "input": {
+      "item_count": 1,
+      "cart_total": 50,
+      "payment_method": "cash",
+      "amount_received": 40,
+      "customer_id": ""
+    },
+    "expected": {
+      "valid": false,
+      "rejection_reason": "Insufficient cash received"
+    },
+    "templates": {
+      "variant:pos.checkout.strict": {
+        "valid": false,
+        "rejection_reason": "Cash received must cover the cart total"
+      }
+    }
+  },
+  {
+    "name": "card_walk_in",
+    "label": "Card payment, walk-in shopper",
+    "description": "A card payment without a customer is accepted by default.",
+    "input": {
+      "item_count": 2,
+      "cart_total": 480,
+      "payment_method": "card",
+      "amount_received": 480,
+      "customer_id": ""
+    },
+    "expected": {
+      "valid": true
+    },
+    "templates": {
+      "variant:pos.checkout.strict": {
+        "valid": false,
+        "rejection_reason": "Card payments require a linked customer"
+      }
+    }
+  }
+]

@@ -1,0 +1,58 @@
+package types
+
+import (
+	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+)
+
+const (
+	EntityVendor         = "Vendor"
+	EntityVendorContract = "VendorContract"
+)
+
+// Vendors and their contracts have no voided status: they are archived, never voided.
+const archiveOnly = pluginkit.FlagStandardIsolation | pluginkit.FlagArchivable
+
+// PluginSpec returns the vendors entityplugin registration spec.
+func PluginSpec() entityplugin.Spec {
+	return entityplugin.Spec{
+		ID:               "vendors",
+		Title:            "Vendor Management",
+		Description:      "Vendor records and the contracts agreed with them",
+		CatalogStatus:    "production",
+		EnabledByDefault: true,
+		Entities: []entityplugin.EntitySpec{
+			{
+				Name:            EntityVendor,
+				Table:           "vendors",
+				PolicyFlags:     archiveOnly,
+				AllowedStatuses: []string{"active", "inactive", "draft", "pending", "suspended"},
+				DefaultStatus:   "active",
+				RequiredFields:  []string{"name"},
+				Transitions: []pluginkit.StatusTransition{
+					{From: "inactive", To: "active"},
+					{From: "pending", To: "active"},
+					{From: "draft", To: "active"},
+					{From: "suspended", To: "active"},
+					{From: "active", To: "suspended"},
+				},
+			},
+			{
+				Name:                EntityVendorContract,
+				Table:               "vendor_contracts",
+				PolicyFlags:         archiveOnly,
+				AllowedFilterFields: []string{"vendor_id", "end_date"},
+				AllowedSortFields:   []string{"end_date"},
+				AllowedStatuses:     []string{"draft", "active", "expired", "terminated"},
+				DefaultStatus:       "draft",
+				RequiredFields:      []string{"name"},
+			},
+		},
+		Provides: []pluginkit.Capability{plugincaps.CapVendorLookup},
+		Functions: []string{
+			"activateVendor",
+			"suspendVendor",
+		},
+	}
+}

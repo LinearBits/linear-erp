@@ -1,0 +1,44 @@
+version: "2"
+sql:
+  - engine: "postgresql"
+    schema:
+      - "../../linear-bits-oss/backend/db/migrations/001_platform_extensions_and_schemas.sql"
+      - "../../linear-bits-oss/backend/db/migrations/002_erp_enterprise_schema.sql"
+      - "../../linear-bits-oss/backend/db/migrations/003_identity_and_access.sql"
+      - "../../linear-bits-oss/backend/db/migrations/004_learning_and_content.sql"
+      - "../../linear-bits-oss/backend/db/migrations/005_billing_and_revenue.sql"
+      - "../../linear-bits-oss/backend/db/migrations/006_jobs_and_resumes.sql"
+      - "../../linear-bits-oss/backend/db/migrations/007_collab_and_interviews.sql"
+      - "../../linear-bits-oss/backend/db/migrations/008_erp_unified_enterprise_pillars.sql"
+      - "../../linear-bits-oss/backend/db/migrations/20261201013503_erp_drop_duplicate_indexes.sql"
+      - "../../linear-bits-oss/backend/db/migrations/20261201101357_erp_forecast_methods_and_ranges.sql"
+      - "../../linear-bits-oss/backend/db/migrations/20261202033107_erp_forecast_history_and_range_check.sql"
+      - "../../linear-bits-oss/backend/db/migrations/20261202154000_erp_stock_transfer_received_quantity_scale.sql"
+      - "../../linear-bits-oss/backend/db/migrations/20261202154500_erp_subscription_recurrence_anchor.sql"
+      - "../../linear-bits-oss/backend/db/migrations/20261202154510_erp_subscription_cancellation_history_index.sql"
+      - "../../linear-bits-oss/backend/db/migrations/20261202155000_erp_payroll_payout_intent.sql"
+      - "../../linear-bits-oss/backend/db/migrations/20261202155500_erp_profile_sync_schema_layout.sql"
+      - "db/sqlc/schema/codegen_batch_expiry_and_attendance.sql"
+      - "../../linear-bits-oss/backend/db/migrations/20261204014132_erp_ml_schema.sql"
+      - "../../linear-bits-oss/backend/db/migrations/20261205084248_erp_pos_hospitality_kds.sql"
+      - "../../linear-bits-oss/backend/db/migrations/20261207141327_erp_parked_order_context.sql"
+      - "../../linear-bits-oss/backend/db/migrations/20261208070846_erp_pos_late_sale_session_window.sql"
+      - "../../linear-bits-oss/backend/db/migrations/20261211222202_erp_webhook_test_sends.sql"
+      - "../../linear-bits-oss/backend/db/migrations/20261212010000_erp_credit_balance_refunds.sql"
+      # sqlc-only: drops tables whose names singularize onto another's struct.
+      - "db/sqlc/schema/codegen_deduplicate.sql"
+    queries: "db/sqlc/queries"
+    gen:
+      go:
+        package: "dbgen"
+        out: "internal/adapters/repository/dbgen"
+        sql_package: "pgx/v5"
+        emit_json_tags: true
+        emit_interface: true
+        emit_empty_slices: true
+        omit_unused_structs: true
+        overrides:
+          - db_type: "pgvector.vector"
+            go_type:
+              import: "github.com/pgvector/pgvector-go"
+              type: "Vector"

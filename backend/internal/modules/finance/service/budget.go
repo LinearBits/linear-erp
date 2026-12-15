@@ -1,0 +1,130 @@
+package service
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"math"
+	"strings"
+	"time"
+
+	"github.com/LinearBits/linear-erp/internal/pkg/money"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+)
+
+// checkBudget runs the budgeting check for a document. Over budget returns
+// warnings, or an error when the company enforces "block". With the Budgeting
+// app off for the company there are no budgets to check against.
+func (s *DefaultService) checkBudget(ctx context.Context, req plugincaps.BudgetCheckRequest) ([]string, error) {
+	res, err := s.budgeting.CheckBudget(ctx, req)
+	if errors.Is(err, plugincaps.ErrCapabilityUnavailable) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return res.Warnings, nil
+}
+
+// purchaseInvoiceBudgetRequests charges what a bill expenses to the general
+// expense account it posts to: its share of the bill's net value that is
+// neither goods received into stock (the order was checked when approved, the
+// goods reached the ledger when received) nor landed costs already allocated
+// into stock. A receipt's bill is checked for its freight-like extras too.
+func (s *DefaultService) purchaseInvoiceBudgetRequests(
+	ctx context.Context,
+	tenantID, companyID, invoiceID string,
+	raw map[string]any,
+	date time.Time,
+	net float64,
+) ([]plugincaps.BudgetCheckRequest, error) {
+	if net <= 0 {
+		return nil, nil
+	}
+	stockless, err := s.stocklessBillProducts(ctx, raw["items"])
+	if err != nil {
+		return nil, err
+	}
+	lines, err := billLinesFromItems(raw["items"], documentFX{}, stockless)
+	if err != nil {
+		return nil, err
+	}
+	forReceivedGoods := crud.Stringify(raw["goods_receipt_id"]) != "" || crud.Stringify(raw["purchase_order_id"]) != ""
+	var all, expensed float64
+	for _, l := range lines {
+		all += l.Value
+		if !l.Landed && (!forReceivedGoods || strings.HasPrefix(l.Key, billLineWithoutProduct)) {
+			expensed += l.Value
+		}
+	}
+	amount := net
+	if all > 0 {
+		amount = net * math.Min(1, math.Max(0, expensed/all))
+	} else if forReceivedGoods {
+		amount = 0
+	}
+	decimals, err := plugincaps.CompanyDecimals(ctx, s.Repo(), companyID)
+	if err != nil {
+		return nil, err
+	}
+	if amount = money.Round(amount, decimals); amount <= 0 {
+		return nil, nil
+	}
+	req := plugincaps.BudgetCheckRequest{
+		TenantID:     tenantID,
+		CompanyID:    companyID,
+		DocumentType: plugincaps.BudgetDocPurchaseInvoice,
+		DocumentID:   invoiceID,
+		AccountID:    s.budgetAccount(ctx, tenantID, companyID, expenseAccountSymbol),
+		Date:         date,
+		Amount:       amount,
+	}
+	return []plugincaps.BudgetCheckRequest{req}, nil
+}
+
+// Posting symbols of expenses: an approved expense claim, a petty cash
+// payment and a supplier bill for goods or services not received into stock
+// are booked to the general expense account; an expense claim is owed to the
+// employee until it is reimbursed.
+const (
+	expenseAccountSymbol = "general_expense"
+	expensePayableSymbol = "employee_payable"
+)
+
+// expenseBudgetRequest charges an approved expense to the expense account its
+// accrual posts to: its category's account, else the general expense account.
+func (s *DefaultService) expenseBudgetRequest(ctx context.Context, tenantID, companyID, expenseID string, expense map[string]any) plugincaps.BudgetCheckRequest {
+	account := s.expenseDebitLine(ctx, tenantID, companyID, expense, 0, "").AccountID
+	if account == "" {
+		account = s.budgetAccount(ctx, tenantID, companyID, expenseAccountSymbol)
+	}
+	return plugincaps.BudgetCheckRequest{
+		TenantID:     tenantID,
+		CompanyID:    companyID,
+		DocumentType: plugincaps.BudgetDocExpense,
+		DocumentID:   expenseID,
+		AccountID:    account,
+		Date:         s.expenseAccountingDay(ctx, companyID, expense),
+		Amount:       expenseAmount(expense),
+	}
+}
+
+// budgetAccount is the account a budget check is made against: the posting
+// account of symbol, or none when the profile lacks it (the posting itself
+// then refuses).
+func (s *DefaultService) budgetAccount(ctx context.Context, tenantID, companyID, symbol string) string {
+	id, err := s.postingAccount(ctx, tenantID, companyID, symbol)
+	if err != nil {
+		if !apperr.IsBadRequest(err) {
+			logging.InfraEvent(ctx, slog.LevelWarn, "finance.budget.resolve_posting_account_failed",
+				logging.ErrorAttr(err),
+				slog.String("symbol", symbol),
+			)
+		}
+		return ""
+	}
+	return id
+}

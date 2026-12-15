@@ -1,0 +1,208 @@
+package repository
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/redis/go-redis/v9"
+
+	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
+	"github.com/LinearBits/linear-erp/internal/modules/pos_session/types"
+	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+)
+
+// accountRoleInSQL is true when the person's account (u) holds, in e's company
+// or tenant-wide, an assignment in force whose role (the custom role's base, or
+// the role type) is one of roles. Roles are assigned per company on the account,
+// so a cashier's HR record usually carries no pos_role; the account role counts
+// at the till exactly as at password sign-in. Only an assignment in force
+// counts: a scheduled one (valid_from ahead) does not.
+func accountRoleInSQL(roles string) string {
+	return `EXISTS (
+			SELECT 1 FROM user_roles ur
+			WHERE ur.auth_user_id = u.id AND ur.tenant_id = u.tenant_id AND ur.deleted_at IS NULL
+				AND COALESCE(ur.is_active, true)
+				AND LOWER(COALESCE(NULLIF(ur.status, ''), 'active')) = 'active'
+				AND (ur.valid_from IS NULL OR ur.valid_from <= NOW())
+				AND (ur.expires_at IS NULL OR ur.expires_at > NOW())
+				AND (COALESCE(ur.company_id, '') = '' OR ur.company_id = e.company_id)
+				AND LOWER(COALESCE(NULLIF(ur.base_role_type, ''), ur.role_type, '')) IN (` + roles + `)
+		)`
+}
+
+const (
+	posAdminRolesSQL      = `'platform_admin', 'tenant_admin', 'company_admin', 'owner', 'admin'`
+	posSupervisorRolesSQL = `'manager', 'supervisor', 'inventory_manager'`
+	posStaffRolesSQL      = `'platform_admin', 'company_admin', 'tenant_admin', 'admin',
+		'manager', 'supervisor', 'cashier', 'sales_rep', 'inventory_staff', 'inventory_clerk', 'inventory_manager'`
+)
+
+// posRoleTierSQL maps an employee to the PIN role tier: pos_admin, supervisor
+// or cashier. The tier is the higher of the employee's HR pos_role and the
+// person's account role in that company (u and e are the users and employees
+// rows of the query): a company admin whose HR record says "manager" keeps admin
+// tools at the till, and a manager assigned per company approves as one.
+// It compares the role trimmed and lower-cased, as activeEmployeeSQL does.
+var posRoleTierSQL = `CASE
+	WHEN LOWER(TRIM(COALESCE(e.pos_role, ''))) IN ('platform_admin', 'tenant_admin', 'company_admin', 'admin')
+		OR ` + accountRoleInSQL(posAdminRolesSQL) + ` THEN 'pos_admin'
+	WHEN LOWER(TRIM(COALESCE(e.pos_role, ''))) IN (` + posSupervisorRolesSQL + `)
+		OR ` + accountRoleInSQL(posSupervisorRolesSQL) + ` THEN 'supervisor'
+	ELSE 'cashier'
+END`
+
+// accountRoleNameSQL is the name of the custom role the person's account holds
+// in e's company (or tenant-wide), empty for a built-in role type: the till shows
+// "Shift lead", not its base tier. A company assignment wins over a tenant one.
+const accountRoleNameSQL = `COALESCE((
+		SELECT NULLIF(TRIM(r.name), '') FROM user_roles ur
+		JOIN roles r ON r.id = ur.role_id AND r.deleted_at IS NULL
+		WHERE ur.auth_user_id = u.id AND ur.tenant_id = u.tenant_id AND ur.deleted_at IS NULL
+			AND COALESCE(ur.is_active, true)
+			AND LOWER(COALESCE(NULLIF(ur.status, ''), 'active')) = 'active'
+			AND (ur.valid_from IS NULL OR ur.valid_from <= NOW())
+			AND (ur.expires_at IS NULL OR ur.expires_at > NOW())
+			AND (COALESCE(ur.company_id, '') = '' OR ur.company_id = e.company_id)
+		ORDER BY (COALESCE(ur.company_id, '') = '') LIMIT 1
+	), '')`
+
+// activeEmployeeSQL restricts e to employees that may sign in at a till: active,
+// with a POS staff role on the HR record or on the account in that company (the
+// roster the terminal lists, pos isPosTerminalStaffRole and auth posAllowedRoles).
+// Without the role check a viewer or an accountant with a PIN signed in at the
+// till as a cashier. u must be the employee's account.
+var activeEmployeeSQL = `e.deleted_at IS NULL
+	AND LOWER(COALESCE(e.employment_status, 'active')) = 'active'
+	AND (LOWER(TRIM(COALESCE(e.pos_role, ''))) IN (` + posStaffRolesSQL + `)
+		OR ` + accountRoleInSQL(posStaffRolesSQL) + `)`
+
+// activeUserSQL restricts u to accounts that may still sign in: not deleted,
+// not switched off, and in none of the statuses the auth module refuses a
+// password sign-in for (auth types.StatusBlocksAuthentication).
+const activeUserSQL = `u.deleted_at IS NULL
+	AND COALESCE(u.is_active, true)
+	AND LOWER(COALESCE(u.status, 'active')) NOT IN
+		('banned', 'locked', 'disabled', 'inactive', 'deleted', 'suspended', 'terminated', 'deactivated')`
+
+// LoadPin loads the POS PIN of the user's active employee record in the
+// company (set through HR). It is read from Postgres on every login, so a PIN
+// change, a role change, a termination or a suspended account applies at once.
+// Returns nil when the user has no active employee in the company, may not
+// sign in, or has no PIN.
+func (s *Store) LoadPin(ctx context.Context, tenantID, companyID, userID string) (*types.PinRecord, error) {
+	if companyID == "" || userID == "" {
+		return nil, nil
+	}
+	ctx = postgres.ReadQueryCtx(ctx, s.Db)
+	staff, err := s.tillStaff(ctx, plugincaps.TillStaffQuery{TenantID: tenantID, CompanyID: companyID, UserID: userID})
+	if err != nil {
+		return nil, fmt.Errorf("pos: load pin: %w", err)
+	}
+	if len(staff) == 0 {
+		return nil, nil
+	}
+	staffJSON, err := json.Marshal(staff)
+	if err != nil {
+		return nil, fmt.Errorf("pos: load pin: %w", err)
+	}
+	var pinHash, roleTier, employeeID, roleName string
+	err = s.Db.QueryRow(ctx, `SELECT COALESCE(e.pos_pin_hash, ''), `+posRoleTierSQL+`, e.id, `+accountRoleNameSQL+`
+		FROM `+fmt.Sprintf(tillStaffRecordsetSQL, "$4")+`
+		JOIN users u ON u.id = e.user_id AND u.tenant_id::text = e.tenant_id AND `+activeUserSQL+`
+		WHERE e.user_id = $1 AND e.tenant_id = $2 AND e.company_id = $3 AND `+activeEmployeeSQL+`
+		LIMIT 1`, userID, tenantID, companyID, staffJSON).Scan(&pinHash, &roleTier, &employeeID, &roleName)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("pos: load pin: %w", err)
+	}
+	if pinHash == "" {
+		return nil, nil
+	}
+	return &types.PinRecord{UserID: userID, EmployeeID: employeeID, TenantID: tenantID, RoleTier: roleTier, RoleName: roleName, PinHash: pinHash}, nil
+}
+
+// ── Rate-limit helpers (Redis-only, ephemeral by design) ─────────────
+
+// beginPINAttemptScript counts one PIN attempt unless the user is locked out
+// (-1). Past the attempt limit it locks the user and returns the lockout's
+// number: the attempt count starts over for when the lock ends, the lockout
+// count lasts until a lockout window has passed after the lock.
+var beginPINAttemptScript = redis.NewScript(`
+if redis.call('EXISTS', KEYS[1]) == 1 then
+	return -1
+end
+local count = redis.call('INCR', KEYS[2])
+if count == 1 or redis.call('PTTL', KEYS[2]) < 0 then
+	redis.call('PEXPIRE', KEYS[2], ARGV[2])
+end
+if count <= tonumber(ARGV[1]) then
+	return 0
+end
+local lockouts = redis.call('INCR', KEYS[3])
+local lock = tonumber(ARGV[3])
+if lockouts == 1 then
+	lock = tonumber(ARGV[4])
+elseif lockouts == 2 then
+	lock = tonumber(ARGV[5])
+end
+redis.call('PEXPIRE', KEYS[3], lock + tonumber(ARGV[3]))
+redis.call('SET', KEYS[1], '1', 'PX', lock)
+redis.call('DEL', KEYS[2])
+return lockouts
+`)
+
+// BeginPINAttempt counts one PIN attempt before the PIN is verified, so
+// concurrent guesses cannot overrun the limit. The attempt past
+// MaxAttemptsBeforeLk within PINAttemptWindow locks the user out, for longer
+// at each repeated lockout (FirstPINLockout, SecondPINLockout, then
+// PINLockoutWindow): with the hourly attempt count alone a guesser had five
+// PIN checks per user every hour. A successful login clears the attempt count
+// (ClearAttempts), not the lockout count. It fails closed: a store error
+// rejects the attempt.
+func (s *Store) BeginPINAttempt(ctx context.Context, tenantID, userID string) error {
+	if s.Rdb == nil {
+		return errors.New("pos: pin attempt store unavailable")
+	}
+	keys := []string{s.LockoutKey(tenantID, userID), s.AttemptsKey(tenantID, userID), s.LockoutsKey(tenantID, userID)}
+	res, err := beginPINAttemptScript.Run(ctx, s.Rdb, keys, MaxAttemptsBeforeLk,
+		PINAttemptWindow.Milliseconds(), PINLockoutWindow.Milliseconds(),
+		FirstPINLockout.Milliseconds(), SecondPINLockout.Milliseconds(),
+	).Int64()
+	if err != nil {
+		return fmt.Errorf("pos: count pin attempt: %w", err)
+	}
+	if res != 0 {
+		return types.ErrLockedOut
+	}
+	return nil
+}
+
+func (s *Store) ClearAttempts(ctx context.Context, tenantID, userID string) {
+	if s.Rdb == nil {
+		return
+	}
+	if err := s.Rdb.Del(
+		ctx,
+		s.AttemptsKey(tenantID, userID),
+		s.LockoutKey(tenantID, userID),
+	).Err(); err != nil {
+		logging.InfraEvent(
+			ctx,
+			slog.LevelError,
+			"pos_session.pin.clear_attempts_failed",
+			logging.ErrorAttr(err),
+			slog.String(logging.FieldFailureLocation, "pos_session.repository.ClearAttempts"),
+			slog.String(logging.FieldFailureStep, "redis_del"),
+			slog.String(logging.FieldErrorKind, string(logging.ErrorKindTransient)),
+			slog.String("module", "pos_session"),
+			slog.String("operation", "clear_attempts"),
+		)
+	}
+}

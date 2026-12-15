@@ -1,0 +1,310 @@
+import { useMemo } from 'react';
+import { Link } from 'react-router-dom';
+import { HeartHandshake, PieChart, Repeat, Sparkles, UserRoundX, Users } from 'lucide-react';
+import { Chip, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
+import { dayLongLabel } from '@erp/kit/days';
+import { formatCount, formatMoney } from '@erp/kit/format';
+import { useErpCurrency } from '@erp/hooks/useErpSession';
+import { useScreenPref } from '@erp/hooks/useScreenPref';
+import { callErpFunction } from '@erp-platform/api/client';
+import { useErpResource } from '@erp-platform/api/useErpResource';
+import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
+import { ErpPage, ErpPanel } from '@erp/components/ErpPage';
+import { KpiRow, LoadFailed } from '@erp/components/HubParts';
+import { ErpStack, ErpToolbar } from '@erp/components/PageKit';
+import { RefreshButton } from '@erp/components/RefreshButton';
+import { Segments } from '@erp/components/Segments';
+import { StatTile, StatTileSkeleton } from '@erp/components/charts/StatParts';
+import {
+  concentrationNote,
+  daysAgo,
+  overdueLabel,
+  profilePath,
+  rhythmLabel,
+  RISK,
+  segmentCopy,
+  WINDOW_CHOICES,
+  WINDOW_LABELS,
+  type CustomerInsights,
+  type CustomerScore,
+  type SegmentSummary,
+  type WindowChoice,
+} from '../lib/insights';
+
+const scoreKey = (score: CustomerScore) => score.customer_id;
+const segmentKey = (segment: SegmentSummary) => segment.segment;
+
+function CustomerCell({ score }: { readonly score: CustomerScore }) {
+  return (
+    <span className="flex min-w-0 flex-col">
+      <Link
+        to={profilePath(score.customer_id)}
+        className={cn('truncate text-ink underline-offset-2 hover:underline', focusRing)}
+      >
+        {score.name || 'Unnamed customer'}
+      </Link>
+      {(score.email || score.phone) && (
+        <span className={cn(chromeText.xs, 'truncate text-ink3')}>
+          {[score.email, score.phone].filter(Boolean).join(' · ')}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/**
+ * The customer base scored on how recently, how often and how much each
+ * customer bought (`getCustomerInsights`): who the best customers are, who is
+ * slipping away by their own buying rhythm, and how much of the takings rests
+ * on how few.
+ */
+export default function CustomerInsightsPage() {
+  const currency = useErpCurrency();
+  const money = (value: number) => formatMoney(value, currency);
+  const [windowDays, setWindowDays] = useScreenPref<WindowChoice>('insightWindow', '365', {
+    allowed: WINDOW_CHOICES,
+  });
+  const resource = useErpResource(`entity:Customer:insights:${windowDays}`, (signal) =>
+    callErpFunction<CustomerInsights>('getCustomerInsights', { days: Number(windowDays) }, signal),
+  );
+  const insights = resource.data;
+  const summary = insights?.summary;
+  const segments = useMemo(() => summary?.segments ?? [], [summary]);
+
+  const segmentColumns: readonly DataTableColumn<SegmentSummary>[] = [
+    {
+      key: 'segment',
+      header: 'Segment',
+      render: (s) => {
+        const copy = segmentCopy(s.segment);
+        return (
+          <span className="flex min-w-0 flex-col gap-0.5">
+            <Chip tone={copy.tone} icon={null}>
+              {copy.label}
+            </Chip>
+            <span className={cn(chromeText.xs, 'whitespace-normal text-ink3')}>{copy.hint}</span>
+          </span>
+        );
+      },
+    },
+    {
+      key: 'customers',
+      header: 'Customers',
+      align: 'right',
+      render: (s) => <span className="erp-num">{formatCount(s.customers)}</span>,
+    },
+    {
+      key: 'spent',
+      header: 'Spent',
+      align: 'right',
+      render: (s) => <span className="erp-num">{money(s.spent)}</span>,
+    },
+    {
+      key: 'share',
+      header: 'Of takings',
+      align: 'right',
+      render: (s) => <span className="erp-num">{s.share.toFixed(1)}%</span>,
+    },
+  ];
+
+  const winBackColumns: readonly DataTableColumn<CustomerScore>[] = [
+    { key: 'customer', header: 'Customer', render: (s) => <CustomerCell score={s} /> },
+    {
+      key: 'risk',
+      header: 'Standing',
+      render: (s) => (
+        <Chip tone={RISK[s.churn_risk].tone} icon={null}>
+          {RISK[s.churn_risk].label}
+        </Chip>
+      ),
+    },
+    {
+      key: 'last',
+      header: 'Last bought',
+      render: (s) => (
+        <span className="flex flex-col">
+          <span>{daysAgo(s.recency_days)}</span>
+          <span className={cn(chromeText.xs, 'text-ink3')}>
+            Buys {rhythmLabel(s.usual_gap_days)}
+          </span>
+        </span>
+      ),
+    },
+    { key: 'overdue', header: 'How late', render: (s) => overdueLabel(s) },
+    {
+      key: 'orders',
+      header: 'Orders',
+      align: 'right',
+      render: (s) => <span className="erp-num">{formatCount(s.orders)}</span>,
+    },
+    {
+      key: 'spent',
+      header: 'Spent',
+      align: 'right',
+      render: (s) => <span className="erp-num font-semibold text-ink">{money(s.spent)}</span>,
+    },
+  ];
+
+  const bestColumns: readonly DataTableColumn<CustomerScore>[] = [
+    { key: 'customer', header: 'Customer', render: (s) => <CustomerCell score={s} /> },
+    {
+      key: 'segment',
+      header: 'Segment',
+      render: (s) => {
+        const copy = segmentCopy(s.segment);
+        return (
+          <Chip tone={copy.tone} icon={null}>
+            {copy.label}
+          </Chip>
+        );
+      },
+    },
+    { key: 'last', header: 'Last bought', render: (s) => dayLongLabel(s.last_order) },
+    {
+      key: 'orders',
+      header: 'Orders',
+      align: 'right',
+      render: (s) => <span className="erp-num">{formatCount(s.orders)}</span>,
+    },
+    {
+      key: 'average',
+      header: 'Average order',
+      align: 'right',
+      render: (s) => <span className="erp-num">{money(s.average_order)}</span>,
+    },
+    {
+      key: 'spent',
+      header: 'Spent',
+      align: 'right',
+      render: (s) => <span className="erp-num font-semibold text-ink">{money(s.spent)}</span>,
+    },
+  ];
+
+  return (
+    <ErpPage
+      icon={Sparkles}
+      eyebrow="Customers"
+      title="Customer insights"
+      description="Who your best customers are, and who is slipping away."
+      actions={<RefreshButton loading={resource.loading} onClick={resource.reload} />}
+    >
+      <ErpStack>
+        <ErpToolbar
+          label="Insight window"
+          start={
+            <Segments
+              label="Purchases in the last"
+              value={windowDays}
+              onChange={setWindowDays}
+              options={WINDOW_CHOICES.map((value) => ({ value, label: WINDOW_LABELS[value] }))}
+            />
+          }
+        />
+        {resource.error !== null && !insights && (
+          <LoadFailed
+            title="Could not load customer insights"
+            error={resource.error}
+            onRetry={resource.reload}
+          />
+        )}
+        {(insights || resource.loading) && (
+          <KpiRow label="Customer base summary">
+            {summary ? (
+              <>
+                <StatTile
+                  label="Customers who bought"
+                  value={formatCount(summary.customers)}
+                  hint={`${money(summary.spent)} spent, ${money(summary.average_order)} an order`}
+                  icon={Users}
+                />
+                <StatTile
+                  label="Came back"
+                  value={`${summary.repeat_rate.toFixed(0)}%`}
+                  hint={
+                    summary.typical_gap_days
+                      ? `${formatCount(summary.repeat)} bought again, typically ${rhythmLabel(summary.typical_gap_days)}`
+                      : 'Nobody has bought twice yet'
+                  }
+                  icon={Repeat}
+                />
+                <StatTile
+                  label="Best fifth of customers"
+                  value={`${summary.top_fifth_share.toFixed(0)}%`}
+                  hint={concentrationNote(summary)}
+                  tone={summary.top_fifth_share >= 80 ? 'warn' : 'neutral'}
+                  icon={PieChart}
+                />
+                <StatTile
+                  label="Takings in doubt"
+                  value={money(summary.at_risk_spent)}
+                  hint={
+                    summary.at_risk_customers
+                      ? `${formatCount(summary.at_risk_customers)} customers are late by their own rhythm`
+                      : 'Everyone is buying on rhythm'
+                  }
+                  tone={summary.at_risk_customers ? 'warn' : 'good'}
+                  icon={UserRoundX}
+                />
+              </>
+            ) : (
+              <>
+                <StatTileSkeleton />
+                <StatTileSkeleton />
+                <StatTileSkeleton />
+                <StatTileSkeleton />
+              </>
+            )}
+          </KpiRow>
+        )}
+        {insights?.truncated && (
+          <p className={cn(chromeText.sm, 'm-0 text-warn')}>
+            More customers bought than one scoring reads; the smallest spenders were left out.
+          </p>
+        )}
+        {insights && (
+          <>
+            <ErpPanel title="Win back" collapsible={false}>
+              <p className={cn(chromeText.sm, 'mt-0 mb-2 text-ink3')}>
+                Customers whose next purchase is late against their own rhythm, the most valuable
+                first.
+              </p>
+              <DataTable
+                label="Customers to win back"
+                columns={winBackColumns}
+                rows={insights.win_back}
+                rowKey={scoreKey}
+                empty={{
+                  icon: <HeartHandshake />,
+                  title: 'Nobody to win back',
+                  hint: 'Every customer who bought in this window is still buying on rhythm.',
+                }}
+              />
+            </ErpPanel>
+            <ErpPanel title="Segments">
+              <DataTable
+                label="Customer segments"
+                columns={segmentColumns}
+                rows={segments}
+                rowKey={segmentKey}
+                empty={{ icon: <PieChart />, title: 'No purchases in this window' }}
+              />
+            </ErpPanel>
+            <ErpPanel title="Best customers">
+              <DataTable
+                label="Best customers"
+                columns={bestColumns}
+                rows={insights.best}
+                rowKey={scoreKey}
+                empty={{
+                  icon: <Sparkles />,
+                  title: 'No champions yet',
+                  hint: 'Customers who buy lately, often and a lot will show here.',
+                }}
+              />
+            </ErpPanel>
+          </>
+        )}
+      </ErpStack>
+    </ErpPage>
+  );
+}

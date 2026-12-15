@@ -1,0 +1,391 @@
+import {
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+} from 'react';
+import { flushSync } from 'react-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { History, PenLine, Save } from 'lucide-react';
+import { Btn, Skeleton, useToast } from '@linearbits/sdk/ui';
+import type { ErpRecord } from '@erp/kit/entity';
+import { createEntity, getEntity, updateEntity } from '@erp-platform/api/client';
+import { ErpApiError } from '@erp-platform/api/http';
+import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { useErpCan } from '@erp/hooks/useErpSession';
+import { useQueryParam } from '@erp/hooks/useQueryParam';
+import { useViewMode } from '@erp/hooks/useScreenPref';
+import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
+import { ErpPage } from '@erp/components/ErpPage';
+import { useFocusRescue } from '@erp/components/focusRescue';
+import { LoadFailed } from '@erp/components/HubParts';
+import { ErpColumns, ErpStack, SplitView } from '@erp/components/PageKit';
+import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
+import { articleBlocks } from '../articleText';
+import {
+  ArticleFields,
+  ArticleStatusBar,
+  OutlineNav,
+  PreviewPanel,
+  WritingPane,
+} from '../components/EditorParts';
+import { VersionsPanel } from '../components/VersionsPanel';
+import { draftChanges, draftOf, EMPTY_DRAFT, newArticle, type Draft } from '../lib/draft';
+import {
+  applyBlock,
+  EDITOR_MODES,
+  outline,
+  readingMinutes,
+  versionPayload,
+  wordCount,
+  type BlockKind,
+  type EditorMode,
+} from '../lib/editor';
+import { articlesPath, editorPath } from '../lib/paths';
+import { recordText as text } from '../lib/record';
+import { reviewState } from '../lib/review';
+import { useDocumentLock } from '../useDocumentLock';
+
+const MODE_VALUES: readonly EditorMode[] = EDITOR_MODES.map((m) => m.value);
+const MODE_PARAMS: readonly (EditorMode | '')[] = MODE_VALUES;
+const HISTORY_PARAMS = ['1'] as const;
+
+/** Router state the editor arrives with right after creating the article. */
+interface EditorArrival {
+  readonly created?: boolean;
+}
+
+function justCreated(state: unknown): boolean {
+  return typeof state === 'object' && state !== null && (state as EditorArrival).created === true;
+}
+
+/**
+ * `/erp/knowledge/write` (new) and `/erp/knowledge/write?id=<id>`: the
+ * article editor (linear-erp KnowledgeBase editor) — Markdown with block
+ * buttons, a live preview the way readers see it, the outline, and the
+ * version history (`?history=1`): each save keeps the text it replaces as a
+ * `DocumentVersion`, which can be put back into the editor. The layout is
+ * remembered and shareable (`?mode=`); leaving with unsaved text asks first.
+ */
+export default function ArticleEditorPage() {
+  const [id] = useQueryParam('id', '');
+  const article = useErpResource(id ? `entity:Document:record:${id}` : null, (signal) =>
+    getEntity('Document', id, signal),
+  );
+
+  if (id && !article.data) {
+    return (
+      <ErpPage icon={PenLine} eyebrow="Knowledge" title="Article">
+        {article.error ? (
+          <LoadFailed
+            title="This article could not open"
+            error={article.error}
+            onRetry={article.reload}
+          />
+        ) : (
+          <ErpStack tight>
+            <Skeleton className="h-9 w-2/3" ariaLabel="Loading the article" />
+            <Skeleton className="h-80" />
+          </ErpStack>
+        )}
+      </ErpPage>
+    );
+  }
+  // A new id starts a fresh editor with that article's text.
+  return <ArticleEditor key={id || 'new'} id={id} record={article.data} />;
+}
+
+function ArticleEditor({
+  id,
+  record,
+}: {
+  readonly id: string;
+  readonly record: ErpRecord | undefined;
+}) {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const toast = useToast();
+  const can = useErpCan();
+  const [rememberedMode, rememberMode] = useViewMode<EditorMode>(MODE_VALUES, 'split', 'mode');
+  const [modeParam, setModeParam] = useQueryParam<EditorMode | ''>('mode', '', {
+    allowed: MODE_PARAMS,
+  });
+  const mode: EditorMode = modeParam || rememberedMode;
+  const [historyParam, setHistoryParam] = useQueryParam<'1' | ''>('history', '', {
+    allowed: HISTORY_PARAMS,
+  });
+  const showHistory = historyParam === '1';
+  const editorRef = useRef<HTMLTextAreaElement>(null);
+  const formRef = useRef<HTMLDivElement>(null);
+  const armSaved = useFocusRescue(formRef);
+  const [draft, setDraft] = useState<Draft>(() => (record ? draftOf(record) : EMPTY_DRAFT));
+  const [summary, setSummary] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [titleError, setTitleError] = useState<string | null>(null);
+  // What the last save stored, until the re-read of the article replaces `record`.
+  const [stored, setStored] = useState<{
+    readonly from: ErpRecord;
+    readonly record: ErpRecord;
+  } | null>(null);
+  const current = stored && stored.from === record ? stored.record : record;
+
+  const saved = useMemo(() => (current ? draftOf(current) : EMPTY_DRAFT), [current]);
+  const patch = draftChanges(draft, saved);
+  const dirty = Object.keys(patch).length > 0;
+  const shown = useDeferredValue(draft.content);
+  const blocks = useMemo(() => articleBlocks(shown), [shown]);
+  const words = useMemo(() => wordCount(shown), [shown]);
+  const minutes = useMemo(() => readingMinutes(shown), [shown]);
+  const headings = useMemo(() => outline(draft.content), [draft.content]);
+  const mayWrite = id ? can('documents:edit') : can('documents:create');
+  const lock = useDocumentLock(id, mayWrite);
+  const { guard, prompt } = useUnsavedChanges(dirty && mayWrite, {
+    body: 'This article has changes that are not saved. Leaving now drops them.',
+  });
+  const created = justCreated(location.state);
+
+  // The arrival note is read once: a reload or a return to this entry leaves focus alone.
+  useEffect(() => {
+    if (!created) return;
+    const active = document.activeElement;
+    if (active === null || active === document.body) editorRef.current?.focus();
+    void navigate(
+      { pathname: location.pathname, search: location.search, hash: location.hash },
+      { replace: true, state: null },
+    );
+  }, [created, navigate, location.pathname, location.search, location.hash]);
+
+  const chooseMode = (next: EditorMode) => {
+    rememberMode(next);
+    setModeParam(next === 'split' ? null : next, { push: true });
+  };
+
+  const setHistory = (open: boolean) => setHistoryParam(open ? '1' : null, { push: true });
+
+  const backTo = articlesPath(id || undefined);
+  const leave = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (!dirty || !mayWrite) return;
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+      return;
+    }
+    event.preventDefault();
+    guard(() => void navigate(backTo));
+  };
+
+  const insert = (kind: BlockKind) => {
+    const el = editorRef.current;
+    const from = el?.selectionStart ?? draft.content.length;
+    const to = el?.selectionEnd ?? from;
+    const result = applyBlock(draft.content, from, to, kind);
+    setDraft((d) => ({ ...d, content: result.text }));
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(result.cursor, result.cursor);
+    });
+  };
+
+  const jumpTo = (at: number) => {
+    const el = editorRef.current;
+    if (!el) return;
+    el.focus();
+    el.setSelectionRange(at, at);
+  };
+
+  const save = async () => {
+    if (saving || !mayWrite) return;
+    if (!draft.title.trim()) {
+      flushSync(() => setTitleError('Give the article a title.'));
+      focusFirstInvalid(formRef.current);
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    setTitleError(null);
+    try {
+      if (!id) {
+        const made = await createEntity('Document', newArticle(draft));
+        invalidateErpResources('entity:Document:');
+        toast.push('Draft saved. Submit it for review when it is ready.', 'success');
+        const newId = typeof made.id === 'string' ? made.id : '';
+        const arrival: EditorArrival = { created: true };
+        if (newId) void navigate(editorPath(newId), { replace: true, state: arrival });
+        return;
+      }
+      if (!record || !current) return;
+      const sent = draft;
+      const textChanged = draft.title !== saved.title || draft.content !== saved.content;
+      const updated = await updateEntity(
+        'Document',
+        id,
+        patch,
+        text(current, 'updated_at') || undefined,
+      );
+      // The replaced text is kept once the save went through: a refused save
+      // (someone saved in between) replaced nothing.
+      let kept = true;
+      if (textChanged) {
+        try {
+          await createEntity(
+            'DocumentVersion',
+            versionPayload({ id, title: saved.title, content: saved.content }, summary, ''),
+          );
+        } catch {
+          kept = false;
+        }
+      }
+      const next = { ...current, ...updated };
+      armSaved(editorRef);
+      setStored({ from: record, record: next });
+      setDraft((d) => (d === sent ? draftOf(next) : d));
+      invalidateErpResources('entity:Document:');
+      invalidateErpResources('entity:DocumentVersion:');
+      setSummary('');
+      toast.push(
+        kept
+          ? 'Saved. The earlier text is in the version history.'
+          : 'Saved, but the earlier version could not be kept.',
+        kept ? 'success' : 'error',
+      );
+    } catch (err) {
+      setError(
+        err instanceof ErpApiError && err.status === 412
+          ? 'Someone saved this article since you opened it. Copy your text, reload, and apply it again.'
+          : err instanceof Error && err.message
+            ? err.message
+            : 'Could not save the article.',
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
+      event.preventDefault();
+      void save();
+    }
+  };
+
+  const review = reviewState(text(record, 'approval_status'));
+
+  const workspace = (
+    <ErpStack className="min-w-0">
+      <ArticleFields
+        fieldsRef={formRef}
+        draft={draft}
+        readOnly={!mayWrite}
+        titleError={titleError}
+        onChange={(change) => {
+          setDraft((d) => ({ ...d, ...change }));
+          if (change.title !== undefined) setTitleError(null);
+        }}
+      />
+
+      <ErpColumns
+        from={showHistory && id ? 'xl' : 'lg'}
+        template={mode === 'split' ? undefined : 'minmax(0, 1fr)'}
+        align="stretch"
+        className="min-w-0 gap-[var(--erp-gap,0.5rem)]"
+      >
+        {mode !== 'preview' && (
+          <WritingPane
+            editorRef={editorRef}
+            content={draft.content}
+            readOnly={!mayWrite}
+            askSummary={!!id && mayWrite && dirty}
+            summary={summary}
+            onInsert={insert}
+            onContentChange={(content) => setDraft((d) => ({ ...d, content }))}
+            onSummaryChange={setSummary}
+          />
+        )}
+        {mode !== 'write' && (
+          <PreviewPanel title={draft.title} blocks={blocks} resetKeys={[blocks]} />
+        )}
+      </ErpColumns>
+
+      {headings.length > 1 && <OutlineNav headings={headings} onJump={jumpTo} />}
+    </ErpStack>
+  );
+
+  return (
+    <ErpPage
+      icon={PenLine}
+      eyebrow="Knowledge"
+      title={id ? draft.title || 'Untitled article' : 'New article'}
+      description="Write in Markdown or with the block buttons; the preview shows it the way readers will. Each save keeps the text it replaces."
+      actions={
+        <>
+          {id && (
+            <Btn
+              variant={showHistory ? 'primary' : 'ghost'}
+              icon={<History className="size-3.5" />}
+              aria-pressed={showHistory}
+              onClick={() => setHistory(!showHistory)}
+            >
+              History
+            </Btn>
+          )}
+          {mayWrite && (
+            <Btn
+              variant="primary"
+              icon={<Save className="size-3.5" />}
+              loading={saving}
+              disabled={!!id && !dirty}
+              aria-keyshortcuts="Meta+S Control+S"
+              onClick={() => void save()}
+            >
+              {id ? 'Save' : 'Save draft'}
+            </Btn>
+          )}
+        </>
+      }
+    >
+      <ErpStack onKeyDown={onKeyDown}>
+        <ArticleStatusBar
+          backTo={backTo}
+          backLabel={id ? 'Review and publishing' : 'All articles'}
+          onLeave={leave}
+          review={review}
+          dirty={dirty}
+          lock={lock}
+          words={words}
+          minutes={minutes}
+          mode={mode}
+          onModeChange={chooseMode}
+        />
+        {error && <ErpFormError>{error}</ErpFormError>}
+
+        {id ? (
+          <SplitView
+            inspectorTitle="Version history"
+            open={showHistory}
+            onOpenChange={setHistory}
+            width="18rem"
+            inspector={
+              <VersionsPanel
+                documentId={id}
+                current={draft.content}
+                unsaved={dirty}
+                onRestore={(title, content) => {
+                  setDraft((d) => ({ ...d, title: title || d.title, content }));
+                  setSummary('Put back an earlier version');
+                  toast.push('The earlier version is in the editor. Save to keep it.', 'success');
+                }}
+              />
+            }
+          >
+            {workspace}
+          </SplitView>
+        ) : (
+          workspace
+        )}
+      </ErpStack>
+      {prompt}
+    </ErpPage>
+  );
+}

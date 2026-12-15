@@ -1,0 +1,375 @@
+import { useCallback, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Filter, LayoutGrid, Percent, Plus, Rows3, Shapes, Users, UsersRound } from 'lucide-react';
+import { EmptyState, Skeleton } from '@linearbits/sdk/ui';
+import { erpModulePath } from '@erp/erpPaths';
+import { countOf, formatCount, formatMoney, formatPercent, readTimeOf } from '@erp/kit/format';
+import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
+import { useQueryParam } from '@erp/hooks/useQueryParam';
+import { useScreenPref, useViewMode } from '@erp/hooks/useScreenPref';
+import { ButtonLink } from '@erp/components/ButtonLink';
+import { StatTile } from '@erp/components/charts/StatParts';
+import { DataTable } from '@erp/components/DataTable';
+import { ErpPage } from '@erp/components/ErpPage';
+import { NewButton } from '@erp/components/NewButton';
+import {
+  ErpColumns,
+  ErpGrid,
+  ErpSection,
+  ErpStack,
+  ErpSwitch,
+  ErpToolbar,
+  ViewToggle,
+} from '@erp/components/PageKit';
+import {
+  LoadFailed as SectionLoadFailed,
+  NoMatches,
+  noMatchesEmpty,
+} from '@erp/components/HubParts';
+import { RefreshButton } from '@erp/components/RefreshButton';
+import { KpiStrip, KpiStripSkeleton, LoadFailed, SeeAll } from '@erp/components/CommerceBlocks';
+import { ungrouped } from '../lib/audiences';
+import { loadGroups, loadSegments } from '../lib/audiencesLoad';
+import { num } from '../lib/documents';
+import {
+  GroupRow,
+  isActiveGroup,
+  isActiveSegment,
+  recordPath,
+  SegmentCard,
+  segmentColumns,
+  sortSegments,
+} from '../ui/AudienceParts';
+import { FootNote, HeaderNote } from '../ui/layout';
+
+const SEGMENT_VIEWS = ['cards', 'table'] as const;
+type SegmentView = (typeof SEGMENT_VIEWS)[number];
+
+/**
+ * `/erp/sales/audiences`: customer groups and segments side by side
+ * (linear-erp `CustomerGroupsContent`, `CustomerSegmentsContent`): each
+ * group's standing discount and how many customers are in it, and each
+ * segment's size, value, rules, and recommended actions.
+ */
+export default function AudiencesPage() {
+  const can = useErpCan();
+  const navigate = useNavigate();
+  const currency = useErpCurrency();
+  const money = useCallback((value: number) => formatMoney(value, currency), [currency]);
+  const groupsOn = can('customer_groups:view');
+  const segmentsOn = can('customer_segments:view');
+  const [showInactive, setShowInactive] = useScreenPref<boolean>('showInactive', true);
+  const [segmentView, setSegmentView] = useViewMode<SegmentView>(
+    SEGMENT_VIEWS,
+    'cards',
+    'segmentView',
+  );
+  const groups = useErpResource(
+    groupsOn ? 'entity:CustomerGroup:sales-audiences' : null,
+    loadGroups,
+  );
+  const segments = useErpResource(
+    segmentsOn ? 'entity:CustomerSegment:sales-audiences' : null,
+    loadSegments,
+  );
+  const totalCustomers = groups.data?.customers ?? 0;
+  const groupRows = useMemo(
+    () =>
+      (groups.data?.groups ?? []).map((group, i) => ({
+        group,
+        members: groups.data?.members[i] ?? 0,
+      })),
+    [groups.data],
+  );
+  const outside = ungrouped(
+    totalCustomers,
+    groupRows.map((row) => row.members).filter((n) => n >= 0),
+  );
+  const activeGroups = groupRows.filter((row) => isActiveGroup(row.group));
+  const bestDiscount = Math.max(
+    0,
+    ...activeGroups.map((row) => num(row.group['discount_percentage'])),
+  );
+  const shownGroups = showInactive ? groupRows : activeGroups;
+  const [segmentSort, setSegmentSort] = useQueryParam('sort', '');
+  const segmentRows = useMemo(() => segments.data?.items ?? [], [segments.data]);
+  const shownSegments = useMemo(
+    () => (showInactive ? segmentRows : segmentRows.filter(isActiveSegment)),
+    [segmentRows, showInactive],
+  );
+  const segmented = segmentRows.reduce((sum, s) => sum + num(s['customer_count']), 0);
+  const topSegment = Math.max(1, ...segmentRows.map((s) => num(s['customer_count'])));
+  const hiddenCount =
+    groupRows.length - activeGroups.length + segmentRows.length - shownSegments.length;
+  const columns = useMemo(() => segmentColumns(money), [money]);
+  const sortedSegments = useMemo(
+    () => sortSegments(shownSegments, segmentSort),
+    [shownSegments, segmentSort],
+  );
+  const groupCreate = can('customer_groups:create');
+  const segmentCreate = can('customer_segments:create');
+  const newGroupPath = `${erpModulePath('sales', 'customer-groups')}?new=1`;
+  const newSegmentPath = `${erpModulePath('sales', 'customer-segments')}?new=1`;
+  const newGroup = groupCreate ? (
+    <ButtonLink to={newGroupPath} icon={<Plus className="size-3.5" />}>
+      New group
+    </ButtonLink>
+  ) : undefined;
+  const newSegment = segmentCreate ? (
+    <ButtonLink to={newSegmentPath} icon={<Plus className="size-3.5" />}>
+      New segment
+    </ButtonLink>
+  ) : undefined;
+  const showAll = () => setShowInactive(true);
+  const inactiveSegments = {
+    onClear: showAll,
+    clearLabel: 'Show inactive',
+    icon: <Shapes />,
+    title: 'No active segments',
+    hint: 'Every segment is inactive; show inactive segments to see them.',
+  };
+
+  return (
+    <ErpPage
+      icon={Filter}
+      eyebrow="Sales"
+      title="Groups and segments"
+      description="Who gets a standing discount, and how customers cluster by what they buy."
+      actions={
+        <>
+          <RefreshButton
+            loading={groups.loading || segments.loading}
+            onClick={() => {
+              groups.reload();
+              segments.reload();
+            }}
+            updatedAt={[readTimeOf(groups), readTimeOf(segments)]}
+          />
+          {groupCreate ? (
+            <>
+              <NewButton noun="group" to={newGroupPath} />
+              {newSegment}
+            </>
+          ) : (
+            segmentCreate && <NewButton noun="segment" to={newSegmentPath} />
+          )}
+        </>
+      }
+    >
+      <ErpStack>
+        {groups.error && (
+          <LoadFailed
+            what="customer groups"
+            error={groups.error}
+            onRetry={groups.reload}
+            quiet={groups.data !== undefined}
+          />
+        )}
+        {segments.error && (
+          <LoadFailed
+            what="segments"
+            error={segments.error}
+            onRetry={segments.reload}
+            quiet={segments.data !== undefined}
+          />
+        )}
+        {(groupsOn && !groups.data && !groups.error) ||
+        (segmentsOn && !segments.data && !segments.error) ? (
+          <KpiStripSkeleton count={4} />
+        ) : (
+          <KpiStrip label="Audience figures" busy={groups.loading || segments.loading}>
+            {groupsOn && (
+              <StatTile
+                label="Active groups"
+                value={formatCount(activeGroups.length)}
+                hint={`${formatCount(groupRows.length)} in all`}
+                icon={UsersRound}
+                to={erpModulePath('sales', 'customer-groups')}
+              />
+            )}
+            {groupsOn && (
+              <StatTile
+                label="Customers in a group"
+                value={formatCount(
+                  totalCustomers >= 0
+                    ? Math.max(0, totalCustomers - outside)
+                    : groupRows.reduce((sum, row) => sum + Math.max(0, row.members), 0),
+                )}
+                hint={
+                  totalCustomers >= 0
+                    ? `${formatCount(outside)} in none`
+                    : 'The customer total could not be read'
+                }
+                icon={Users}
+              />
+            )}
+            {groupsOn && (
+              <StatTile
+                label="Best group discount"
+                value={formatPercent(bestDiscount, 2)}
+                icon={Percent}
+              />
+            )}
+            {segmentsOn && (
+              <StatTile
+                label="Segments"
+                value={formatCount(segmentRows.length)}
+                hint={`${countOf(segmented, 'customer')} placed`}
+                icon={Shapes}
+                to={erpModulePath('sales', 'customer-segments')}
+              />
+            )}
+          </KpiStrip>
+        )}
+
+        <ErpToolbar
+          label="Audience options"
+          print="params"
+          start={
+            !showInactive && hiddenCount > 0 ? (
+              <HeaderNote>{`${formatCount(hiddenCount)} inactive hidden`}</HeaderNote>
+            ) : undefined
+          }
+          end={
+            <ErpSwitch label="Show inactive" checked={showInactive} onChange={setShowInactive} />
+          }
+        />
+
+        <ErpColumns
+          template={groupsOn && segmentsOn ? 'minmax(0, 2fr) minmax(0, 3fr)' : 'minmax(0, 1fr)'}
+        >
+          {groupsOn && (
+            <ErpSection
+              title="Customer groups"
+              icon={UsersRound}
+              count={groups.data ? shownGroups.length : undefined}
+              actions={<SeeAll to={erpModulePath('sales', 'customer-groups')}>Manage</SeeAll>}
+              bodyClassName="p-1.5"
+              landmark
+              resetKeys={[showInactive]}
+            >
+              {groups.error && !groups.data ? (
+                <SectionLoadFailed
+                  title="Customer groups did not load"
+                  onRetry={groups.reload}
+                  bare
+                  quiet
+                />
+              ) : groups.loading && !groups.data ? (
+                <Skeleton className="m-1.5 h-32" />
+              ) : shownGroups.length === 0 && groupRows.length > 0 ? (
+                <NoMatches
+                  onClear={showAll}
+                  clearLabel="Show inactive"
+                  icon={<UsersRound />}
+                  title="No active customer groups"
+                  hint="Every customer group is inactive; show inactive groups to see them."
+                  bare
+                />
+              ) : shownGroups.length === 0 ? (
+                <EmptyState
+                  className="py-6"
+                  icon={<UsersRound />}
+                  title="No customer groups"
+                  hint="A group gives its members a standing discount; add one, then put customers in it."
+                  action={newGroup}
+                />
+              ) : (
+                <ul aria-label="Customer groups" className="flex flex-col gap-0.5">
+                  {shownGroups.map(({ group, members }) => (
+                    <li key={String(group.id)}>
+                      <GroupRow group={group} members={members} totalCustomers={totalCustomers} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <FootNote className="px-1.5 pt-1">
+                Put a customer in a group from their details; checkout takes the group’s discount
+                off their prices.
+              </FootNote>
+            </ErpSection>
+          )}
+
+          {segmentsOn && (
+            <ErpSection
+              title="Segments"
+              icon={Shapes}
+              count={segments.data ? shownSegments.length : undefined}
+              actions={
+                <>
+                  <ViewToggle<SegmentView>
+                    label="Show segments as"
+                    value={segmentView}
+                    onChange={setSegmentView}
+                    options={[
+                      { value: 'cards', label: 'Cards', icon: LayoutGrid },
+                      { value: 'table', label: 'Table', icon: Rows3 },
+                    ]}
+                  />
+                  <SeeAll to={erpModulePath('sales', 'customer-segments')}>Manage</SeeAll>
+                </>
+              }
+              bodyClassName="p-2"
+              landmark
+              resetKeys={[segmentView, showInactive]}
+            >
+              {segments.error && !segments.data ? (
+                <SectionLoadFailed
+                  title="Segments did not load"
+                  onRetry={segments.reload}
+                  bare
+                  quiet
+                />
+              ) : segmentView === 'table' ? (
+                <DataTable
+                  label="Customer segments"
+                  columns={columns}
+                  rows={sortedSegments}
+                  sort={segmentSort || undefined}
+                  onSort={(next) => setSegmentSort(next ?? null)}
+                  rowKey={(segment, i) => String(segment.id ?? i)}
+                  loading={segments.loading && !segments.data}
+                  failed={segments.error !== null}
+                  onRowActivate={(segment) =>
+                    void navigate(recordPath('customer-segments', segment))
+                  }
+                  empty={
+                    segmentRows.length > 0
+                      ? noMatchesEmpty(inactiveSegments)
+                      : {
+                          icon: <Shapes />,
+                          title: 'No segments',
+                          hint: 'Segments group customers by how they buy: their size and value show here.',
+                          ...(newSegment ? { action: newSegment } : {}),
+                        }
+                  }
+                />
+              ) : segments.loading && !segments.data ? (
+                <Skeleton className="h-40 w-full" />
+              ) : shownSegments.length === 0 && segmentRows.length > 0 ? (
+                <NoMatches {...inactiveSegments} bare />
+              ) : shownSegments.length === 0 ? (
+                <EmptyState
+                  className="py-6"
+                  icon={<Shapes />}
+                  title="No segments"
+                  hint="Segments group customers by how they buy: their size and value show here."
+                  action={newSegment}
+                />
+              ) : (
+                <ErpGrid as="ul" min="16rem" label="Customer segments">
+                  {shownSegments.map((segment) => (
+                    <li key={String(segment.id)}>
+                      <SegmentCard segment={segment} largest={topSegment} money={money} />
+                    </li>
+                  ))}
+                </ErpGrid>
+              )}
+            </ErpSection>
+          )}
+        </ErpColumns>
+      </ErpStack>
+    </ErpPage>
+  );
+}

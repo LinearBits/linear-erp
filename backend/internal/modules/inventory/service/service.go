@@ -1,0 +1,74 @@
+package service
+
+import (
+	"context"
+
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
+
+	"github.com/LinearBits/linear-erp/internal/modules/inventory/types"
+)
+
+// Service defines the inventory-module contract: the one stock mutation path,
+// adjustments, transfers, counts, reservations, landed costs and valuation.
+type Service interface {
+	crud.Service
+	Warehouses() crud.Service
+	StockLevels() crud.Service
+	ListStockLevelsForUpdate(ctx context.Context, filters map[string]any, limit, offset int32) ([]map[string]any, int64, error)
+	Adjustments() crud.Service
+	Reservations() crud.Service
+	GoodsReceipts() crud.Service
+	Movements() crud.Service
+	SerialNumbers() crud.Service
+	StockTransfers() crud.Service
+	StockCounts() crud.Service
+	Batches() crud.Service
+	LandedCosts() crud.Service
+	StockTransferItems() crud.Service
+	StockCountItems() crud.Service
+
+	// GetStockLevel returns the stock of a product (or one of its variants)
+	// in a warehouse, zero when it has none there.
+	GetStockLevel(ctx context.Context, key types.StockKey) (*types.StockLevelResponse, error)
+	AvailableStockQuantity(ctx context.Context, productID string) (float64, error)
+	// ProductReorderPoint is a product's low-stock level: its own reorder
+	// (or minimum) level, else the company's level for products without one.
+	ProductReorderPoint(ctx context.Context, productID string) float64
+	AtomicStockUpdate(ctx context.Context, req types.AtomicStockUpdateRequest) (*types.AtomicStockUpdateResponse, error)
+	AdjustStock(ctx context.Context, req types.AdjustStockRequest) (*types.AdjustStockResponse, error)
+	// Web sales invoice stock (plugincaps.InvoiceStockPort).
+	IssueInvoiceStock(ctx context.Context, invoice map[string]any) error
+	RestockVoidedInvoice(ctx context.Context, invoice map[string]any) error
+	RestockCreditNote(ctx context.Context, note map[string]any) error
+	UnstockVoidedCreditNote(ctx context.Context, note map[string]any) error
+	GetInventoryHubStats(ctx context.Context, req types.GetInventoryHubStatsRequest) (*types.GetInventoryHubStatsResponse, error)
+	// GetLowStockItems lists the sellable items (variants, or products without
+	// variants) at or below their reorder threshold.
+	GetLowStockItems(ctx context.Context, req types.GetLowStockItemsRequest) (*types.GetLowStockItemsResponse, error)
+
+	// Reservations (POS holds)
+	ReserveStock(ctx context.Context, req types.ReserveStockRequest) (*types.ReserveStockResponse, error)
+	ReleaseStockReservation(ctx context.Context, req types.ReserveStockRequest) (*types.ReserveStockResponse, error)
+
+	// Transfers
+	CreateStockTransfer(ctx context.Context, req types.CreateStockTransferRequest) (*types.StockTransferActionResponse, error)
+	ShipStockTransfer(ctx context.Context, req types.StockTransferActionRequest) (*types.StockTransferActionResponse, error)
+	ReceiveStockTransfer(ctx context.Context, req types.StockTransferActionRequest) (*types.StockTransferActionResponse, error)
+	CancelStockTransfer(ctx context.Context, req types.StockTransferActionRequest) (*types.StockTransferActionResponse, error)
+
+	// Stock counts
+	CreateStockCount(ctx context.Context, req types.CreateStockCountRequest) (*types.CreateStockCountResponse, error)
+	ApproveStockCount(ctx context.Context, req types.ApproveStockCountRequest) (*types.ApproveStockCountResponse, error)
+	CancelStockCount(ctx context.Context, req types.CancelStockCountRequest) (*types.CancelStockCountResponse, error)
+	GetWarehouseStock(ctx context.Context, req types.GetWarehouseStockRequest) (*types.GetWarehouseStockResponse, error)
+
+	// Valuation (on-hand at the moving weighted average cost)
+	CalculateInventoryValuation(
+		ctx context.Context,
+		req types.CalculateInventoryValuationRequest,
+	) (*types.CalculateInventoryValuationResponse, error)
+
+	GetCOGSReport(ctx context.Context, req types.GetCOGSReportRequest) (*types.GetCOGSReportResponse, error)
+
+	AllocateLandedCosts(ctx context.Context, req types.AllocateLandedCostsRequest) (*types.AllocateLandedCostsResponse, error)
+}

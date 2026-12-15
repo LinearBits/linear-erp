@@ -1,0 +1,4081 @@
+[
+  {
+    "id": "1ceafae5-f6cb-5f43-b56a-50abd6f26a82",
+    "name": "Owner",
+    "role_code": "owner",
+    "description": "Full access to all tenant data and settings",
+    "color": "#ef4444",
+    "priority": 100,
+    "is_system_role": true,
+    "is_active": true,
+    "version": 1,
+    "permissions": {
+      "*": {
+        "*": true
+      }
+    },
+    "created_at": "2026-01-01T00:00:00Z",
+    "updated_at": "2026-01-01T00:00:00Z"
+  },
+  {
+    "id": "06838cc2-6e58-5ad2-12b3-3c069332a04a",
+    "name": "Setup Admin",
+    "role_code": "setup_admin",
+    "description": "New account setting up its workspace",
+    "color": "#f59e0b",
+    "priority": 100,
+    "is_system_role": true,
+    "is_active": true,
+    "version": 1,
+    "permissions": {
+      "dashboard": {
+        "view": true
+      },
+      "tenants": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "manage": true
+      },
+      "companies": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "users": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "manage": true
+      },
+      "roles": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "user_roles": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "pos": {
+        "view": true,
+        "access": true,
+        "admin_panel": true,
+        "approve_action": true
+      },
+      "settings": {
+        "view": true,
+        "edit": true,
+        "configure": true
+      },
+      "modules": {
+        "view": true,
+        "activate": true,
+        "deactivate": true,
+        "configure": true
+      },
+      "notifications": {
+        "view": true
+      }
+    },
+    "created_at": "2026-01-01T00:00:00Z",
+    "updated_at": "2026-01-01T00:00:00Z"
+  },
+  {
+    "id": "0e3bc293-3bb3-5a64-7919-2c2c0bbd9dc5",
+    "name": "Tenant Admin",
+    "role_code": "tenant_admin",
+    "description": "Full access to every company in the workspace",
+    "color": "#dc2626",
+    "priority": 100,
+    "is_system_role": true,
+    "is_active": true,
+    "version": 1,
+    "permissions": {
+      "dashboard": {
+        "view": true,
+        "export": true
+      },
+      "products": {
+        "view": true,
+        "export": true,
+        "create": true,
+        "edit": true,
+        "import": true,
+        "delete": true,
+        "archive": true,
+        "restore": true
+      },
+      "product_variants": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "import": true,
+        "export": true
+      },
+      "categories": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "archive": true,
+        "restore": true,
+        "import": true,
+        "export": true
+      },
+      "brands": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "archive": true,
+        "restore": true,
+        "import": true,
+        "export": true
+      },
+      "inventory": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "adjust": true,
+        "transfer": true,
+        "count": true,
+        "delete": true,
+        "configure": true
+      },
+      "warehouse": {
+        "view": true,
+        "manage": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "archive": true,
+        "restore": true,
+        "import": true,
+        "export": true
+      },
+      "inventory_reports": {
+        "view": true,
+        "export": true
+      },
+      "stock_movements": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "import": true,
+        "export": true
+      },
+      "batch_tracking": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true
+      },
+      "serial_numbers": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true
+      },
+      "pos": {
+        "view": true,
+        "access": true,
+        "open_register": true,
+        "close_session": true,
+        "view_cost": true,
+        "apply_discount": true,
+        "cash_in_out": true,
+        "return": true,
+        "lock_terminal": true,
+        "reprint_receipt": true,
+        "access_stock_management": true,
+        "manage_gift_cards": true,
+        "park_order": true,
+        "view_history": true,
+        "credit_sale": true,
+        "redeem_loyalty": true,
+        "remove_item": true,
+        "add_note": true,
+        "delete_parked_order": true,
+        "approve_action": true,
+        "configure": true,
+        "approve": true,
+        "void_sale": true,
+        "close_register": true,
+        "close_terminal": true,
+        "edit_products": true,
+        "add_coupons": true,
+        "price_override": true,
+        "quick_receive": true,
+        "access_indexed_db": true,
+        "admin": true,
+        "admin_panel": true,
+        "record_expense": true,
+        "manage_settings": true,
+        "manage": true
+      },
+      "pos_configuration": {
+        "view": true,
+        "edit": true,
+        "configure": true
+      },
+      "pos_reconciliation": {
+        "view": true,
+        "export": true
+      },
+      "tips_reports": {
+        "view": true,
+        "export": true
+      },
+      "cashier_sessions": {
+        "view": true,
+        "view_all": true,
+        "export": true
+      },
+      "registers": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "archive": true,
+        "restore": true
+      },
+      "sales": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "refund": true,
+        "void": true,
+        "export": true,
+        "delete": true
+      },
+      "sales_orders": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "approve": true,
+        "delete": true,
+        "import": true,
+        "export": true
+      },
+      "invoices": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "send": true,
+        "delete": true,
+        "export": true
+      },
+      "returns": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "approve": true,
+        "delete": true
+      },
+      "receipts": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "quotations": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true
+      },
+      "end_of_day_reports": {
+        "view": true,
+        "export": true
+      },
+      "promotions": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "activate": true,
+        "delete": true,
+        "archive": true,
+        "restore": true,
+        "deactivate": true,
+        "schedule": true
+      },
+      "price_lists": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "archive": true,
+        "restore": true,
+        "activate": true,
+        "import": true,
+        "export": true
+      },
+      "coupons": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "archive": true,
+        "restore": true,
+        "activate": true
+      },
+      "customers": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "export": true,
+        "delete": true,
+        "archive": true,
+        "restore": true,
+        "import": true,
+        "merge": true
+      },
+      "loyalty_programs": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "archive": true,
+        "restore": true,
+        "configure": true
+      },
+      "gift_cards": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "archive": true,
+        "restore": true
+      },
+      "accounting": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "post": true,
+        "configure": true,
+        "import": true,
+        "export": true
+      },
+      "finance": {
+        "view": true,
+        "export": true
+      },
+      "payments": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true
+      },
+      "reports": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "export": true,
+        "delete": true,
+        "schedule": true
+      },
+      "documents": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "share": true,
+        "delete": true,
+        "version": true,
+        "publish": true
+      },
+      "knowledge_base": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "publish": true
+      },
+      "tasks": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "assign": true,
+        "delete": true
+      },
+      "comments": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true
+      },
+      "approvals": {
+        "view": true,
+        "approve": true,
+        "create": true,
+        "edit": true,
+        "reject": true,
+        "delete": true
+      },
+      "notifications": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true
+      },
+      "companies": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true
+      },
+      "hr": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "archive": true,
+        "restore": true,
+        "configure": true
+      },
+      "issued_tickets": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "export": true
+      },
+      "ticket_types": {
+        "view": true
+      },
+      "events": {
+        "view": true
+      },
+      "expenses": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "export": true,
+        "approve": true
+      },
+      "product_attributes": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true
+      },
+      "unit_of_measure": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "archive": true,
+        "restore": true,
+        "import": true,
+        "export": true
+      },
+      "stock_transfers": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "approve": true,
+        "delete": true
+      },
+      "stock_counts": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "approve": true,
+        "delete": true
+      },
+      "inventory_configuration": {
+        "view": true,
+        "edit": true,
+        "configure": true
+      },
+      "receipt_templates": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "archive": true,
+        "restore": true
+      },
+      "customer_groups": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "archive": true,
+        "restore": true
+      },
+      "suppliers": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "archive": true,
+        "restore": true,
+        "import": true,
+        "export": true
+      },
+      "vendors": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "archive": true,
+        "restore": true,
+        "import": true,
+        "export": true
+      },
+      "vendor_contracts": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "archive": true,
+        "restore": true
+      },
+      "purchase_orders": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "approve": true,
+        "receive": true,
+        "delete": true,
+        "import": true,
+        "export": true
+      },
+      "goods_receipts": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true
+      },
+      "purchasing": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "approve": true,
+        "delete": true
+      },
+      "accounts_receivable": {
+        "view": true,
+        "edit": true,
+        "create": true,
+        "delete": true
+      },
+      "operations": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true
+      },
+      "employees": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "import": true,
+        "export": true
+      },
+      "departments": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "archive": true,
+        "restore": true,
+        "import": true,
+        "export": true
+      },
+      "projects": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "archive": true,
+        "restore": true,
+        "assign": true
+      },
+      "users": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "invite": true,
+        "suspend": true
+      },
+      "audit_logs": {
+        "view": true,
+        "export": true
+      },
+      "automations": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "archive": true,
+        "restore": true
+      },
+      "templates": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "archive": true,
+        "restore": true
+      },
+      "workflows": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "configure": true
+      },
+      "workflowlogic": {
+        "view": true,
+        "edit": true,
+        "publish": true
+      },
+      "access_control": {
+        "view": true,
+        "manage": true
+      },
+      "accounts": {
+        "view": true
+      },
+      "accounts_payable": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true
+      },
+      "api_documentation": {
+        "view": true
+      },
+      "appointments": {
+        "view": true
+      },
+      "asset_categories": {
+        "view": true
+      },
+      "automation": {
+        "view": true
+      },
+      "b2b_contracts": {
+        "view": true
+      },
+      "b2b_tiers": {
+        "view": true
+      },
+      "benefit_enrollments": {
+        "view": true
+      },
+      "benefit_plans": {
+        "view": true
+      },
+      "billing": {
+        "view": true
+      },
+      "booking_services": {
+        "view": true
+      },
+      "commission_entries": {
+        "view": true
+      },
+      "commission_rules": {
+        "view": true
+      },
+      "customer_loyalties": {
+        "view": true
+      },
+      "customer_loyalty": {
+        "view": true
+      },
+      "customer_subscriptions": {
+        "view": true
+      },
+      "depreciation_entries": {
+        "view": true
+      },
+      "depreciation_schedules": {
+        "view": true
+      },
+      "event_sessions": {
+        "view": true
+      },
+      "fixed_assets": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "archive": true,
+        "restore": true,
+        "import": true,
+        "export": true
+      },
+      "forecast_models": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "forecast_predictions": {
+        "view": true,
+        "export": true
+      },
+      "import_history": {
+        "view": true
+      },
+      "invitation": {
+        "view": true
+      },
+      "job_applications": {
+        "view": true
+      },
+      "job_postings": {
+        "view": true
+      },
+      "journals": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "post": true,
+        "import": true,
+        "export": true
+      },
+      "loyalty_accounts": {
+        "view": true
+      },
+      "loyalty_ledgers": {
+        "view": true
+      },
+      "members": {
+        "view": true
+      },
+      "membership_tiers": {
+        "view": true
+      },
+      "modules": {
+        "view": true,
+        "activate": true,
+        "deactivate": true,
+        "configure": true
+      },
+      "pay_stubs": {
+        "view": true
+      },
+      "payroll_runs": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "approve": true
+      },
+      "payslips": {
+        "view": true
+      },
+      "performance_goals": {
+        "view": true
+      },
+      "performance_reviews": {
+        "view": true
+      },
+      "reservations": {
+        "view": true
+      },
+      "rma_items": {
+        "view": true
+      },
+      "rma_requests": {
+        "view": true
+      },
+      "salary_components": {
+        "view": true
+      },
+      "schedules": {
+        "view": true
+      },
+      "settings": {
+        "view": true,
+        "edit": true,
+        "configure": true
+      },
+      "shifts": {
+        "view": true
+      },
+      "singletons": {
+        "view": true
+      },
+      "subscriptions": {
+        "view": true
+      },
+      "support_articles": {
+        "view": true
+      },
+      "support_cases": {
+        "view": true
+      },
+      "table_layouts": {
+        "view": true
+      },
+      "tax": {
+        "view": true
+      },
+      "taxrule": {
+        "view": true
+      },
+      "tax_zones": {
+        "view": true
+      },
+      "template": {
+        "view": true
+      },
+      "ticket_comments": {
+        "view": true
+      },
+      "tickets": {
+        "view": true
+      },
+      "timesheet_entries": {
+        "view": true
+      },
+      "timesheets": {
+        "view": true
+      },
+      "tip_entries": {
+        "view": true
+      },
+      "training_courses": {
+        "view": true
+      },
+      "training_enrollments": {
+        "view": true
+      },
+      "user_sessions": {
+        "view": true,
+        "export": true
+      },
+      "webhook": {
+        "view": true
+      },
+      "widget_builder": {
+        "view": true
+      },
+      "widget_catalog": {
+        "view": true
+      },
+      "landed_cost": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true
+      },
+      "chart_of_accounts": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "archive": true,
+        "restore": true,
+        "import": true,
+        "export": true
+      },
+      "general_ledger": {
+        "view": true,
+        "export": true
+      },
+      "trial_balance": {
+        "view": true,
+        "export": true
+      },
+      "profit_loss": {
+        "view": true,
+        "export": true
+      },
+      "cash_flow": {
+        "view": true,
+        "export": true
+      },
+      "balance_sheet": {
+        "view": true,
+        "export": true
+      },
+      "tax_reports": {
+        "view": true,
+        "export": true
+      },
+      "budgets": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "archive": true,
+        "restore": true
+      },
+      "cost_centers": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "archive": true,
+        "restore": true
+      },
+      "compliance_reports": {
+        "view": true,
+        "export": true
+      },
+      "security_dashboard": {
+        "view": true
+      },
+      "roles": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "assign": true
+      },
+      "tenants": {
+        "view": true,
+        "edit": true
+      },
+      "data_backup": {
+        "view": true,
+        "create": true,
+        "restore": true
+      },
+      "form_builder": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "archive": true,
+        "restore": true
+      },
+      "gap_analysis": {
+        "view": true
+      },
+      "security_audit": {
+        "view": true
+      }
+    },
+    "created_at": "2026-01-01T00:00:00Z",
+    "updated_at": "2026-01-01T00:00:00Z"
+  },
+  {
+    "id": "8fb96aca-57f8-5b1b-672a-1e5b4e21ce5e",
+    "name": "Company Admin",
+    "role_code": "company_admin",
+    "description": "Full access to one company",
+    "color": "#ea580c",
+    "priority": 90,
+    "is_system_role": true,
+    "is_active": true,
+    "version": 1,
+    "permissions": {
+      "dashboard": {
+        "view": true,
+        "export": true
+      },
+      "products": {
+        "view": true,
+        "export": true,
+        "create": true,
+        "edit": true,
+        "import": true,
+        "delete": true,
+        "archive": true,
+        "restore": true
+      },
+      "product_variants": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "import": true,
+        "export": true
+      },
+      "categories": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "archive": true,
+        "restore": true,
+        "import": true,
+        "export": true
+      },
+      "brands": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "archive": true,
+        "restore": true,
+        "import": true,
+        "export": true
+      },
+      "inventory": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "adjust": true,
+        "transfer": true,
+        "count": true,
+        "delete": true,
+        "configure": true
+      },
+      "warehouse": {
+        "view": true,
+        "manage": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "archive": true,
+        "restore": true,
+        "import": true,
+        "export": true
+      },
+      "inventory_reports": {
+        "view": true,
+        "export": true
+      },
+      "stock_movements": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "import": true,
+        "export": true
+      },
+      "batch_tracking": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true
+      },
+      "serial_numbers": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true
+      },
+      "pos": {
+        "view": true,
+        "access": true,
+        "open_register": true,
+        "close_session": true,
+        "view_cost": true,
+        "apply_discount": true,
+        "cash_in_out": true,
+        "return": true,
+        "lock_terminal": true,
+        "reprint_receipt": true,
+        "access_stock_management": true,
+        "manage_gift_cards": true,
+        "park_order": true,
+        "view_history": true,
+        "credit_sale": true,
+        "redeem_loyalty": true,
+        "remove_item": true,
+        "add_note": true,
+        "delete_parked_order": true,
+        "approve_action": true,
+        "configure": true,
+        "approve": true,
+        "void_sale": true,
+        "close_register": true,
+        "close_terminal": true,
+        "edit_products": true,
+        "add_coupons": true,
+        "price_override": true,
+        "quick_receive": true,
+        "access_indexed_db": true,
+        "admin": true,
+        "admin_panel": true,
+        "record_expense": true,
+        "manage_settings": true,
+        "manage": true
+      },
+      "pos_configuration": {
+        "view": true,
+        "edit": true,
+        "configure": true
+      },
+      "pos_reconciliation": {
+        "view": true,
+        "export": true
+      },
+      "tips_reports": {
+        "view": true,
+        "export": true
+      },
+      "cashier_sessions": {
+        "view": true,
+        "view_all": true,
+        "export": true
+      },
+      "registers": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "archive": true,
+        "restore": true
+      },
+      "sales": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "refund": true,
+        "void": true,
+        "export": true,
+        "delete": true
+      },
+      "sales_orders": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "approve": true,
+        "delete": true,
+        "import": true,
+        "export": true
+      },
+      "invoices": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "send": true,
+        "delete": true,
+        "export": true
+      },
+      "returns": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "approve": true,
+        "delete": true
+      },
+      "receipts": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "quotations": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true
+      },
+      "end_of_day_reports": {
+        "view": true,
+        "export": true
+      },
+      "promotions": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "activate": true,
+        "delete": true,
+        "archive": true,
+        "restore": true,
+        "deactivate": true,
+        "schedule": true
+      },
+      "price_lists": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "archive": true,
+        "restore": true,
+        "activate": true,
+        "import": true,
+        "export": true
+      },
+      "coupons": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "archive": true,
+        "restore": true,
+        "activate": true
+      },
+      "customers": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "export": true,
+        "delete": true,
+        "archive": true,
+        "restore": true,
+        "import": true,
+        "merge": true
+      },
+      "loyalty_programs": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "archive": true,
+        "restore": true,
+        "configure": true
+      },
+      "gift_cards": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "archive": true,
+        "restore": true
+      },
+      "accounting": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "post": true,
+        "configure": true,
+        "import": true,
+        "export": true
+      },
+      "finance": {
+        "view": true,
+        "export": true
+      },
+      "payments": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true
+      },
+      "reports": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "export": true,
+        "delete": true,
+        "schedule": true
+      },
+      "documents": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "share": true,
+        "delete": true,
+        "version": true,
+        "publish": true
+      },
+      "knowledge_base": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "publish": true
+      },
+      "tasks": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "assign": true,
+        "delete": true
+      },
+      "comments": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true
+      },
+      "approvals": {
+        "view": true,
+        "approve": true,
+        "create": true,
+        "edit": true,
+        "reject": true,
+        "delete": true
+      },
+      "notifications": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true
+      },
+      "companies": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true
+      },
+      "hr": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "archive": true,
+        "restore": true,
+        "configure": true
+      },
+      "issued_tickets": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "export": true
+      },
+      "ticket_types": {
+        "view": true
+      },
+      "events": {
+        "view": true
+      },
+      "expenses": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "export": true,
+        "approve": true
+      },
+      "product_attributes": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true
+      },
+      "unit_of_measure": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "archive": true,
+        "restore": true,
+        "import": true,
+        "export": true
+      },
+      "stock_transfers": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "approve": true,
+        "delete": true
+      },
+      "stock_counts": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "approve": true,
+        "delete": true
+      },
+      "inventory_configuration": {
+        "view": true,
+        "edit": true,
+        "configure": true
+      },
+      "receipt_templates": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "archive": true,
+        "restore": true
+      },
+      "customer_groups": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "archive": true,
+        "restore": true
+      },
+      "suppliers": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "archive": true,
+        "restore": true,
+        "import": true,
+        "export": true
+      },
+      "vendors": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "archive": true,
+        "restore": true,
+        "import": true,
+        "export": true
+      },
+      "vendor_contracts": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "archive": true,
+        "restore": true
+      },
+      "purchase_orders": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "approve": true,
+        "receive": true,
+        "delete": true,
+        "import": true,
+        "export": true
+      },
+      "goods_receipts": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true
+      },
+      "purchasing": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "approve": true,
+        "delete": true
+      },
+      "accounts_receivable": {
+        "view": true,
+        "edit": true,
+        "create": true,
+        "delete": true
+      },
+      "operations": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true
+      },
+      "employees": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "import": true,
+        "export": true
+      },
+      "departments": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "archive": true,
+        "restore": true,
+        "import": true,
+        "export": true
+      },
+      "projects": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "archive": true,
+        "restore": true,
+        "assign": true
+      },
+      "users": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "invite": true,
+        "suspend": true
+      },
+      "audit_logs": {
+        "view": true,
+        "export": true
+      },
+      "automations": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "archive": true,
+        "restore": true
+      },
+      "templates": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "archive": true,
+        "restore": true
+      },
+      "workflows": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "configure": true
+      },
+      "workflowlogic": {
+        "view": true,
+        "edit": true,
+        "publish": true
+      },
+      "access_control": {
+        "view": true,
+        "manage": true
+      },
+      "accounts": {
+        "view": true
+      },
+      "accounts_payable": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true
+      },
+      "api_documentation": {
+        "view": true
+      },
+      "appointments": {
+        "view": true
+      },
+      "asset_categories": {
+        "view": true
+      },
+      "automation": {
+        "view": true
+      },
+      "b2b_contracts": {
+        "view": true
+      },
+      "b2b_tiers": {
+        "view": true
+      },
+      "benefit_enrollments": {
+        "view": true
+      },
+      "benefit_plans": {
+        "view": true
+      },
+      "billing": {
+        "view": true
+      },
+      "booking_services": {
+        "view": true
+      },
+      "commission_entries": {
+        "view": true
+      },
+      "commission_rules": {
+        "view": true
+      },
+      "customer_loyalties": {
+        "view": true
+      },
+      "customer_loyalty": {
+        "view": true
+      },
+      "customer_subscriptions": {
+        "view": true
+      },
+      "depreciation_entries": {
+        "view": true
+      },
+      "depreciation_schedules": {
+        "view": true
+      },
+      "event_sessions": {
+        "view": true
+      },
+      "fixed_assets": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "archive": true,
+        "restore": true,
+        "import": true,
+        "export": true
+      },
+      "forecast_models": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "forecast_predictions": {
+        "view": true,
+        "export": true
+      },
+      "import_history": {
+        "view": true
+      },
+      "invitation": {
+        "view": true
+      },
+      "job_applications": {
+        "view": true
+      },
+      "job_postings": {
+        "view": true
+      },
+      "journals": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "post": true,
+        "import": true,
+        "export": true
+      },
+      "loyalty_accounts": {
+        "view": true
+      },
+      "loyalty_ledgers": {
+        "view": true
+      },
+      "members": {
+        "view": true
+      },
+      "membership_tiers": {
+        "view": true
+      },
+      "modules": {
+        "view": true,
+        "activate": true,
+        "deactivate": true,
+        "configure": true
+      },
+      "pay_stubs": {
+        "view": true
+      },
+      "payroll_runs": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "approve": true
+      },
+      "payslips": {
+        "view": true
+      },
+      "performance_goals": {
+        "view": true
+      },
+      "performance_reviews": {
+        "view": true
+      },
+      "reservations": {
+        "view": true
+      },
+      "rma_items": {
+        "view": true
+      },
+      "rma_requests": {
+        "view": true
+      },
+      "salary_components": {
+        "view": true
+      },
+      "schedules": {
+        "view": true
+      },
+      "settings": {
+        "view": true,
+        "edit": true,
+        "configure": true
+      },
+      "shifts": {
+        "view": true
+      },
+      "singletons": {
+        "view": true
+      },
+      "subscriptions": {
+        "view": true
+      },
+      "support_articles": {
+        "view": true
+      },
+      "support_cases": {
+        "view": true
+      },
+      "table_layouts": {
+        "view": true
+      },
+      "tax": {
+        "view": true
+      },
+      "taxrule": {
+        "view": true
+      },
+      "tax_zones": {
+        "view": true
+      },
+      "template": {
+        "view": true
+      },
+      "ticket_comments": {
+        "view": true
+      },
+      "tickets": {
+        "view": true
+      },
+      "timesheet_entries": {
+        "view": true
+      },
+      "timesheets": {
+        "view": true
+      },
+      "tip_entries": {
+        "view": true
+      },
+      "training_courses": {
+        "view": true
+      },
+      "training_enrollments": {
+        "view": true
+      },
+      "user_sessions": {
+        "view": true
+      },
+      "webhook": {
+        "view": true
+      },
+      "widget_builder": {
+        "view": true
+      },
+      "widget_catalog": {
+        "view": true
+      },
+      "landed_cost": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true
+      },
+      "chart_of_accounts": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "archive": true,
+        "restore": true,
+        "import": true,
+        "export": true
+      },
+      "general_ledger": {
+        "view": true,
+        "export": true
+      },
+      "trial_balance": {
+        "view": true,
+        "export": true
+      },
+      "profit_loss": {
+        "view": true,
+        "export": true
+      },
+      "cash_flow": {
+        "view": true,
+        "export": true
+      },
+      "balance_sheet": {
+        "view": true,
+        "export": true
+      },
+      "tax_reports": {
+        "view": true,
+        "export": true
+      },
+      "budgets": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "archive": true,
+        "restore": true
+      },
+      "cost_centers": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "archive": true,
+        "restore": true
+      },
+      "compliance_reports": {
+        "view": true,
+        "export": true
+      },
+      "security_dashboard": {
+        "view": true
+      },
+      "roles": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "assign": true
+      },
+      "tenants": {
+        "view": true,
+        "edit": true
+      },
+      "data_backup": {
+        "view": true,
+        "create": true,
+        "restore": true
+      },
+      "form_builder": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "archive": true,
+        "restore": true
+      },
+      "gap_analysis": {
+        "view": true
+      },
+      "security_audit": {
+        "view": true
+      }
+    },
+    "created_at": "2026-01-01T00:00:00Z",
+    "updated_at": "2026-01-01T00:00:00Z"
+  },
+  {
+    "id": "be623ca3-fcfa-5e5f-0c8c-4695fce5c088",
+    "name": "KB Admin",
+    "role_code": "kb_admin",
+    "description": "Manages the knowledge base",
+    "color": "#7c3aed",
+    "priority": 80,
+    "is_system_role": true,
+    "is_active": true,
+    "version": 1,
+    "permissions": {
+      "dashboard": {
+        "view": true
+      },
+      "companies": {
+        "view": true
+      },
+      "knowledge_base": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "version": true,
+        "publish": true,
+        "delete": true,
+        "share": true
+      },
+      "documents": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true
+      },
+      "comments": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true
+      },
+      "approvals": {
+        "view": true,
+        "create": true,
+        "approve": true,
+        "reject": true
+      },
+      "notifications": {
+        "view": true,
+        "create": true,
+        "edit": true
+      }
+    },
+    "created_at": "2026-01-01T00:00:00Z",
+    "updated_at": "2026-01-01T00:00:00Z"
+  },
+  {
+    "id": "faf9dfb0-66fc-5ef2-19b3-682bde12d0b7",
+    "name": "KB Editor",
+    "role_code": "kb_editor",
+    "description": "Edits and publishes knowledge base articles",
+    "color": "#8b5cf6",
+    "priority": 70,
+    "is_system_role": true,
+    "is_active": true,
+    "version": 1,
+    "permissions": {
+      "dashboard": {
+        "view": true
+      },
+      "companies": {
+        "view": true
+      },
+      "knowledge_base": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "version": true,
+        "publish": true
+      },
+      "documents": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "comments": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "approvals": {
+        "view": true,
+        "create": true
+      },
+      "notifications": {
+        "view": true,
+        "create": true,
+        "edit": true
+      }
+    },
+    "created_at": "2026-01-01T00:00:00Z",
+    "updated_at": "2026-01-01T00:00:00Z"
+  },
+  {
+    "id": "c412ee52-1241-5205-5349-223089a63b8b",
+    "name": "POS Cashier",
+    "role_code": "pos_cashier",
+    "description": "Sells at the till",
+    "color": "#14b8a6",
+    "priority": 60,
+    "is_system_role": true,
+    "is_active": true,
+    "version": 1,
+    "permissions": {
+      "companies": {
+        "view": true
+      },
+      "products": {
+        "view": true
+      },
+      "pos": {
+        "view": true,
+        "access": true,
+        "open_register": true,
+        "close_register": true,
+        "close_terminal": true,
+        "cash_in_out": true,
+        "lock_terminal": true,
+        "park_order": true,
+        "view_history": true,
+        "redeem_loyalty": true,
+        "remove_item": true,
+        "add_note": true,
+        "reprint_receipt": true
+      },
+      "cashier_sessions": {
+        "view": true
+      },
+      "registers": {
+        "view": true
+      },
+      "sales": {
+        "view": true,
+        "create": true
+      },
+      "invoices": {
+        "view": true
+      },
+      "returns": {
+        "view": true
+      },
+      "receipts": {
+        "view": true
+      },
+      "end_of_day_reports": {
+        "view": true
+      },
+      "customers": {
+        "view": true,
+        "create": true
+      },
+      "loyalty_programs": {
+        "view": true
+      },
+      "gift_cards": {
+        "view": true
+      },
+      "inventory": {
+        "view": true
+      },
+      "tasks": {
+        "view": true
+      },
+      "comments": {
+        "view": true,
+        "create": true
+      },
+      "notifications": {
+        "view": true,
+        "create": true,
+        "edit": true
+      }
+    },
+    "created_at": "2026-01-01T00:00:00Z",
+    "updated_at": "2026-01-01T00:00:00Z"
+  },
+  {
+    "id": "bb423490-73d3-5b56-bdaa-2e90dd8cfdec",
+    "name": "POS User",
+    "role_code": "pos_user",
+    "description": "Uses the till",
+    "color": "#06b6d4",
+    "priority": 60,
+    "is_system_role": true,
+    "is_active": true,
+    "version": 1,
+    "permissions": {
+      "companies": {
+        "view": true
+      },
+      "products": {
+        "view": true
+      },
+      "pos": {
+        "view": true,
+        "access": true,
+        "open_register": true,
+        "close_register": true,
+        "close_terminal": true,
+        "cash_in_out": true,
+        "lock_terminal": true,
+        "park_order": true,
+        "view_history": true,
+        "redeem_loyalty": true,
+        "remove_item": true,
+        "add_note": true,
+        "reprint_receipt": true
+      },
+      "cashier_sessions": {
+        "view": true
+      },
+      "registers": {
+        "view": true
+      },
+      "sales": {
+        "view": true,
+        "create": true
+      },
+      "invoices": {
+        "view": true
+      },
+      "returns": {
+        "view": true
+      },
+      "receipts": {
+        "view": true
+      },
+      "end_of_day_reports": {
+        "view": true
+      },
+      "customers": {
+        "view": true,
+        "create": true
+      },
+      "loyalty_programs": {
+        "view": true
+      },
+      "gift_cards": {
+        "view": true
+      },
+      "inventory": {
+        "view": true
+      },
+      "tasks": {
+        "view": true
+      },
+      "comments": {
+        "view": true,
+        "create": true
+      },
+      "notifications": {
+        "view": true,
+        "create": true,
+        "edit": true
+      }
+    },
+    "created_at": "2026-01-01T00:00:00Z",
+    "updated_at": "2026-01-01T00:00:00Z"
+  },
+  {
+    "id": "70d2a798-3f29-5485-f1c1-f0c6656a338e",
+    "name": "KB Author",
+    "role_code": "kb_author",
+    "description": "Writes knowledge base articles",
+    "color": "#a78bfa",
+    "priority": 60,
+    "is_system_role": true,
+    "is_active": true,
+    "version": 1,
+    "permissions": {
+      "dashboard": {
+        "view": true
+      },
+      "companies": {
+        "view": true
+      },
+      "knowledge_base": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "version": true
+      },
+      "documents": {
+        "view": true,
+        "create": true
+      },
+      "comments": {
+        "view": true,
+        "create": true
+      },
+      "approvals": {
+        "view": true,
+        "create": true
+      },
+      "notifications": {
+        "view": true,
+        "create": true,
+        "edit": true
+      }
+    },
+    "created_at": "2026-01-01T00:00:00Z",
+    "updated_at": "2026-01-01T00:00:00Z"
+  },
+  {
+    "id": "03ec521a-057d-5ec5-3edf-650a1ffdb005",
+    "name": "KB Reviewer",
+    "role_code": "kb_reviewer",
+    "description": "Reviews knowledge base articles before they are published",
+    "color": "#c4b5fd",
+    "priority": 60,
+    "is_system_role": true,
+    "is_active": true,
+    "version": 1,
+    "permissions": {
+      "dashboard": {
+        "view": true
+      },
+      "companies": {
+        "view": true
+      },
+      "knowledge_base": {
+        "view": true,
+        "edit": true
+      },
+      "documents": {
+        "view": true
+      },
+      "comments": {
+        "view": true,
+        "create": true
+      },
+      "approvals": {
+        "view": true,
+        "approve": true,
+        "reject": true
+      },
+      "notifications": {
+        "view": true,
+        "create": true,
+        "edit": true
+      }
+    },
+    "created_at": "2026-01-01T00:00:00Z",
+    "updated_at": "2026-01-01T00:00:00Z"
+  },
+  {
+    "id": "ad8ab494-a7eb-5e65-8a79-fe36a01ddeaf",
+    "name": "Manager",
+    "role_code": "manager",
+    "description": "General store/office manager with access to sales, inventory, and reporting",
+    "color": "#3b82f6",
+    "priority": 50,
+    "is_system_role": true,
+    "is_active": true,
+    "version": 1,
+    "permissions": {
+      "dashboard": {
+        "view": true,
+        "export": true
+      },
+      "products": {
+        "view": true,
+        "export": true,
+        "create": true,
+        "edit": true,
+        "import": true
+      },
+      "product_variants": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "categories": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "brands": {
+        "view": true
+      },
+      "inventory": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "adjust": true,
+        "transfer": true,
+        "count": true
+      },
+      "warehouse": {
+        "view": true,
+        "manage": true
+      },
+      "inventory_reports": {
+        "view": true,
+        "export": true
+      },
+      "stock_movements": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "batch_tracking": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "serial_numbers": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "pos": {
+        "view": true,
+        "access": true,
+        "open_register": true,
+        "close_session": true,
+        "view_cost": true,
+        "apply_discount": true,
+        "cash_in_out": true,
+        "return": true,
+        "lock_terminal": true,
+        "reprint_receipt": true,
+        "access_stock_management": true,
+        "manage_gift_cards": true,
+        "park_order": true,
+        "view_history": true,
+        "credit_sale": true,
+        "redeem_loyalty": true,
+        "remove_item": true,
+        "add_note": true,
+        "delete_parked_order": true,
+        "approve_action": true,
+        "configure": true,
+        "approve": true,
+        "void_sale": true,
+        "close_register": true,
+        "close_terminal": true,
+        "edit_products": true,
+        "add_coupons": true,
+        "price_override": true,
+        "quick_receive": true,
+        "access_indexed_db": true,
+        "admin": true,
+        "admin_panel": true,
+        "record_expense": true,
+        "manage": true
+      },
+      "pos_configuration": {
+        "view": true,
+        "edit": true
+      },
+      "pos_reconciliation": {
+        "view": true,
+        "export": true
+      },
+      "tips_reports": {
+        "view": true,
+        "export": true
+      },
+      "cashier_sessions": {
+        "view": true,
+        "view_all": true,
+        "export": true
+      },
+      "registers": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "sales": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "refund": true,
+        "void": true,
+        "export": true
+      },
+      "sales_orders": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "approve": true
+      },
+      "invoices": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "send": true
+      },
+      "returns": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "approve": true
+      },
+      "receipts": {
+        "view": true,
+        "create": true
+      },
+      "quotations": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "end_of_day_reports": {
+        "view": true,
+        "export": true
+      },
+      "promotions": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "activate": true
+      },
+      "price_lists": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "coupons": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "customers": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "export": true
+      },
+      "loyalty_programs": {
+        "view": true
+      },
+      "gift_cards": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "accounting": {
+        "view": true
+      },
+      "finance": {
+        "view": true,
+        "export": true
+      },
+      "payments": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "reports": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "export": true
+      },
+      "tax_reports": {
+        "view": true,
+        "export": true
+      },
+      "documents": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "share": true
+      },
+      "knowledge_base": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "tasks": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "assign": true,
+        "delete": true
+      },
+      "comments": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "approvals": {
+        "view": true,
+        "approve": true,
+        "create": true,
+        "edit": true,
+        "reject": true
+      },
+      "notifications": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "companies": {
+        "view": true
+      },
+      "hr": {
+        "view": true
+      },
+      "issued_tickets": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "export": true
+      },
+      "ticket_types": {
+        "view": true
+      },
+      "events": {
+        "view": true
+      },
+      "expenses": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "export": true,
+        "approve": true
+      },
+      "product_attributes": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "unit_of_measure": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "stock_transfers": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "approve": true
+      },
+      "stock_counts": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "approve": true
+      },
+      "inventory_configuration": {
+        "view": true,
+        "edit": true
+      },
+      "receipt_templates": {
+        "view": true
+      },
+      "customer_groups": {
+        "view": true
+      },
+      "suppliers": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "vendors": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "vendor_contracts": {
+        "view": true
+      },
+      "purchase_orders": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "approve": true,
+        "receive": true
+      },
+      "goods_receipts": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "purchasing": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "approve": true
+      },
+      "accounts_receivable": {
+        "view": true,
+        "edit": true
+      },
+      "operations": {
+        "view": true
+      },
+      "employees": {
+        "view": true
+      },
+      "departments": {
+        "view": true
+      },
+      "projects": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "users": {
+        "view": true
+      },
+      "audit_logs": {
+        "view": true
+      },
+      "automations": {
+        "view": true
+      },
+      "templates": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "workflows": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true
+      },
+      "workflowlogic": {
+        "view": true
+      },
+      "access_control": {
+        "view": true
+      },
+      "accounts": {
+        "view": true
+      },
+      "accounts_payable": {
+        "view": true
+      },
+      "appointments": {
+        "view": true
+      },
+      "asset_categories": {
+        "view": true
+      },
+      "automation": {
+        "view": true
+      },
+      "b2b_contracts": {
+        "view": true
+      },
+      "b2b_tiers": {
+        "view": true
+      },
+      "benefit_enrollments": {
+        "view": true
+      },
+      "benefit_plans": {
+        "view": true
+      },
+      "billing": {
+        "view": true
+      },
+      "booking_services": {
+        "view": true
+      },
+      "commission_entries": {
+        "view": true
+      },
+      "commission_rules": {
+        "view": true
+      },
+      "customer_loyalties": {
+        "view": true
+      },
+      "customer_loyalty": {
+        "view": true
+      },
+      "customer_subscriptions": {
+        "view": true
+      },
+      "depreciation_entries": {
+        "view": true
+      },
+      "depreciation_schedules": {
+        "view": true
+      },
+      "event_sessions": {
+        "view": true
+      },
+      "fixed_assets": {
+        "view": true
+      },
+      "forecast_models": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "forecast_predictions": {
+        "view": true,
+        "export": true
+      },
+      "import_history": {
+        "view": true
+      },
+      "invitation": {
+        "view": true
+      },
+      "job_applications": {
+        "view": true
+      },
+      "job_postings": {
+        "view": true
+      },
+      "journals": {
+        "view": true
+      },
+      "loyalty_accounts": {
+        "view": true
+      },
+      "loyalty_ledgers": {
+        "view": true
+      },
+      "members": {
+        "view": true
+      },
+      "membership_tiers": {
+        "view": true
+      },
+      "modules": {
+        "view": true
+      },
+      "pay_stubs": {
+        "view": true
+      },
+      "payroll_runs": {
+        "view": true
+      },
+      "payslips": {
+        "view": true
+      },
+      "performance_goals": {
+        "view": true
+      },
+      "performance_reviews": {
+        "view": true
+      },
+      "reservations": {
+        "view": true
+      },
+      "rma_items": {
+        "view": true
+      },
+      "rma_requests": {
+        "view": true
+      },
+      "salary_components": {
+        "view": true
+      },
+      "schedules": {
+        "view": true
+      },
+      "settings": {
+        "view": true
+      },
+      "shifts": {
+        "view": true
+      },
+      "subscriptions": {
+        "view": true
+      },
+      "support_articles": {
+        "view": true
+      },
+      "support_cases": {
+        "view": true
+      },
+      "table_layouts": {
+        "view": true
+      },
+      "tax": {
+        "view": true
+      },
+      "taxrule": {
+        "view": true
+      },
+      "tax_zones": {
+        "view": true
+      },
+      "template": {
+        "view": true
+      },
+      "ticket_comments": {
+        "view": true
+      },
+      "tickets": {
+        "view": true
+      },
+      "timesheet_entries": {
+        "view": true
+      },
+      "timesheets": {
+        "view": true
+      },
+      "tip_entries": {
+        "view": true
+      },
+      "training_courses": {
+        "view": true
+      },
+      "training_enrollments": {
+        "view": true
+      },
+      "user_sessions": {
+        "view": true
+      },
+      "webhook": {
+        "view": true
+      },
+      "widget_builder": {
+        "view": true
+      },
+      "widget_catalog": {
+        "view": true
+      },
+      "budgets": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "export": true,
+        "archive": true,
+        "restore": true
+      }
+    },
+    "created_at": "2026-01-01T00:00:00Z",
+    "updated_at": "2026-01-01T00:00:00Z"
+  },
+  {
+    "id": "e344f675-f043-542a-c367-e14df30a2c2d",
+    "name": "Inventory Clerk",
+    "role_code": "inventory_clerk",
+    "description": "Counts, receives and moves stock",
+    "color": "#c084fc",
+    "priority": 50,
+    "is_system_role": true,
+    "is_active": true,
+    "version": 1,
+    "permissions": {
+      "expenses": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "dashboard": {
+        "view": true
+      },
+      "companies": {
+        "view": true
+      },
+      "hr": {
+        "view": true
+      },
+      "products": {
+        "view": true,
+        "edit": true,
+        "export": true
+      },
+      "product_variants": {
+        "view": true,
+        "edit": true
+      },
+      "inventory": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "adjust": true,
+        "transfer": true,
+        "count": true
+      },
+      "warehouse": {
+        "view": true
+      },
+      "stock_movements": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "stock_transfers": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "stock_counts": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "batch_tracking": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "serial_numbers": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "suppliers": {
+        "view": true
+      },
+      "purchase_orders": {
+        "view": true,
+        "receive": true
+      },
+      "rfqs": {
+        "view": true
+      },
+      "vendor_quotations": {
+        "view": true
+      },
+      "goods_receipts": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "purchasing": {
+        "view": true
+      },
+      "accounting": {
+        "view": true
+      },
+      "tasks": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "comments": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "notifications": {
+        "view": true,
+        "create": true,
+        "edit": true
+      }
+    },
+    "created_at": "2026-01-01T00:00:00Z",
+    "updated_at": "2026-01-01T00:00:00Z"
+  },
+  {
+    "id": "7f7f2d6b-2f07-5e63-f8c2-01dc53774c2e",
+    "name": "Inventory Staff",
+    "role_code": "inventory_staff",
+    "description": "Works with products and stock",
+    "color": "#a855f7",
+    "priority": 50,
+    "is_system_role": true,
+    "is_active": true,
+    "version": 1,
+    "permissions": {
+      "expenses": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "dashboard": {
+        "view": true
+      },
+      "companies": {
+        "view": true
+      },
+      "products": {
+        "view": true,
+        "edit": true,
+        "export": true,
+        "import": true
+      },
+      "product_variants": {
+        "view": true,
+        "edit": true
+      },
+      "inventory": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "adjust": true,
+        "transfer": true,
+        "count": true
+      },
+      "warehouse": {
+        "view": true
+      },
+      "stock_movements": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "stock_transfers": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "stock_counts": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "batch_tracking": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "serial_numbers": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "suppliers": {
+        "view": true
+      },
+      "purchase_orders": {
+        "view": true,
+        "receive": true,
+        "create": true
+      },
+      "rfqs": {
+        "view": true,
+        "create": true
+      },
+      "vendor_quotations": {
+        "view": true,
+        "create": true
+      },
+      "goods_receipts": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "purchasing": {
+        "view": true,
+        "create": true
+      },
+      "tasks": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "comments": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "notifications": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "product_attributes": {
+        "view": true,
+        "edit": true
+      },
+      "categories": {
+        "view": true
+      },
+      "brands": {
+        "view": true
+      },
+      "unit_of_measure": {
+        "view": true,
+        "edit": true
+      },
+      "registers": {
+        "view": true
+      },
+      "pos": {
+        "view": true,
+        "access": true,
+        "access_stock_management": true
+      },
+      "documents": {
+        "view": true
+      }
+    },
+    "created_at": "2026-01-01T00:00:00Z",
+    "updated_at": "2026-01-01T00:00:00Z"
+  },
+  {
+    "id": "904d115d-34d8-5c13-9380-f15372dd44c0",
+    "name": "Supervisor",
+    "role_code": "supervisor",
+    "description": "Shift supervisor with limited management access",
+    "color": "#6366f1",
+    "priority": 40,
+    "is_system_role": true,
+    "is_active": true,
+    "version": 1,
+    "permissions": {
+      "dashboard": {
+        "view": true
+      },
+      "products": {
+        "view": true,
+        "export": true
+      },
+      "product_variants": {
+        "view": true
+      },
+      "categories": {
+        "view": true
+      },
+      "brands": {
+        "view": true
+      },
+      "inventory": {
+        "view": true
+      },
+      "warehouse": {
+        "view": true
+      },
+      "inventory_reports": {
+        "view": true,
+        "export": true
+      },
+      "stock_movements": {
+        "view": true
+      },
+      "batch_tracking": {
+        "view": true
+      },
+      "serial_numbers": {
+        "view": true
+      },
+      "pos": {
+        "view": true,
+        "access": true,
+        "open_register": true,
+        "close_session": true,
+        "view_cost": true,
+        "apply_discount": true,
+        "cash_in_out": true,
+        "return": true,
+        "lock_terminal": true,
+        "reprint_receipt": true,
+        "access_stock_management": true,
+        "manage_gift_cards": true,
+        "park_order": true,
+        "view_history": true,
+        "credit_sale": true,
+        "redeem_loyalty": true,
+        "remove_item": true,
+        "add_note": true,
+        "delete_parked_order": true,
+        "approve_action": true,
+        "configure": true,
+        "approve": true,
+        "void_sale": true
+      },
+      "pos_configuration": {
+        "view": true
+      },
+      "pos_reconciliation": {
+        "view": true,
+        "export": true
+      },
+      "tips_reports": {
+        "view": true,
+        "export": true
+      },
+      "cashier_sessions": {
+        "view": true,
+        "view_all": true,
+        "export": true
+      },
+      "registers": {
+        "view": true
+      },
+      "sales": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "refund": true,
+        "void": true
+      },
+      "sales_orders": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "invoices": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "returns": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "receipts": {
+        "view": true
+      },
+      "quotations": {
+        "view": true
+      },
+      "end_of_day_reports": {
+        "view": true
+      },
+      "promotions": {
+        "view": true
+      },
+      "price_lists": {
+        "view": true
+      },
+      "coupons": {
+        "view": true
+      },
+      "customers": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "loyalty_programs": {
+        "view": true
+      },
+      "gift_cards": {
+        "view": true
+      },
+      "accounting": {
+        "view": true
+      },
+      "finance": {
+        "view": true
+      },
+      "payments": {
+        "view": true
+      },
+      "reports": {
+        "view": true
+      },
+      "documents": {
+        "view": true,
+        "create": true
+      },
+      "knowledge_base": {
+        "view": true
+      },
+      "tasks": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "assign": true
+      },
+      "comments": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "approvals": {
+        "view": true,
+        "approve": true
+      },
+      "notifications": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "companies": {
+        "view": true
+      },
+      "hr": {
+        "view": true
+      },
+      "issued_tickets": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "ticket_types": {
+        "view": true
+      },
+      "events": {
+        "view": true
+      },
+      "expenses": {
+        "view": true,
+        "create": true,
+        "edit": true
+      }
+    },
+    "created_at": "2026-01-01T00:00:00Z",
+    "updated_at": "2026-01-01T00:00:00Z"
+  },
+  {
+    "id": "10edaea4-d747-54d7-81f9-8de4586b7895",
+    "name": "Inventory Manager",
+    "role_code": "inventory_manager",
+    "description": "Full inventory and warehouse management",
+    "color": "#f59e0b",
+    "priority": 30,
+    "is_system_role": true,
+    "is_active": true,
+    "version": 1,
+    "permissions": {
+      "expenses": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "dashboard": {
+        "view": true
+      },
+      "companies": {
+        "view": true
+      },
+      "hr": {
+        "view": true
+      },
+      "products": {
+        "view": true,
+        "edit": true,
+        "export": true,
+        "import": true,
+        "create": true,
+        "delete": true,
+        "archive": true,
+        "restore": true
+      },
+      "product_variants": {
+        "view": true,
+        "edit": true,
+        "create": true,
+        "delete": true
+      },
+      "inventory": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "adjust": true,
+        "transfer": true,
+        "count": true,
+        "delete": true
+      },
+      "warehouse": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "manage": true,
+        "archive": true,
+        "restore": true
+      },
+      "stock_movements": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true
+      },
+      "stock_transfers": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "approve": true
+      },
+      "stock_counts": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "approve": true
+      },
+      "batch_tracking": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true
+      },
+      "serial_numbers": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true
+      },
+      "suppliers": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "archive": true,
+        "restore": true
+      },
+      "purchase_orders": {
+        "view": true,
+        "receive": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "approve": true
+      },
+      "rfqs": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true
+      },
+      "vendor_quotations": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true
+      },
+      "goods_receipts": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true
+      },
+      "purchasing": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "approve": true
+      },
+      "accounting": {
+        "view": true
+      },
+      "tasks": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "comments": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "notifications": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "product_attributes": {
+        "view": true,
+        "edit": true,
+        "create": true,
+        "delete": true
+      },
+      "categories": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "archive": true,
+        "restore": true
+      },
+      "brands": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "archive": true,
+        "restore": true
+      },
+      "unit_of_measure": {
+        "view": true,
+        "edit": true,
+        "create": true,
+        "delete": true
+      },
+      "registers": {
+        "view": true
+      },
+      "pos": {
+        "view": true,
+        "access": true,
+        "access_stock_management": true
+      },
+      "documents": {
+        "view": true
+      },
+      "reports": {
+        "view": true
+      },
+      "inventory_reports": {
+        "view": true,
+        "export": true
+      },
+      "inventory_configuration": {
+        "view": true,
+        "edit": true,
+        "configure": true
+      },
+      "forecast_models": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "forecast_predictions": {
+        "view": true,
+        "export": true
+      }
+    },
+    "created_at": "2026-01-01T00:00:00Z",
+    "updated_at": "2026-01-01T00:00:00Z"
+  },
+  {
+    "id": "c27939c3-b8bd-5948-9876-739fe564014a",
+    "name": "Accountant",
+    "role_code": "accountant",
+    "description": "Financial management and reporting",
+    "color": "#8b5cf6",
+    "priority": 30,
+    "is_system_role": true,
+    "is_active": true,
+    "version": 1,
+    "permissions": {
+      "dashboard": {
+        "view": true,
+        "export": true
+      },
+      "companies": {
+        "view": true
+      },
+      "hr": {
+        "view": true
+      },
+      "reports": {
+        "view": true,
+        "export": true
+      },
+      "sales": {
+        "view": true
+      },
+      "invoices": {
+        "view": true
+      },
+      "accounts_receivable": {
+        "view": true,
+        "edit": true
+      },
+      "products": {
+        "view": true
+      },
+      "customers": {
+        "view": true
+      },
+      "suppliers": {
+        "view": true
+      },
+      "purchase_orders": {
+        "view": true
+      },
+      "rfqs": {
+        "view": true
+      },
+      "vendor_quotations": {
+        "view": true
+      },
+      "accounting": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "delete": true,
+        "post": true
+      },
+      "chart_of_accounts": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "journals": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "post": true
+      },
+      "general_ledger": {
+        "view": true,
+        "export": true
+      },
+      "trial_balance": {
+        "view": true,
+        "export": true
+      },
+      "profit_loss": {
+        "view": true,
+        "export": true
+      },
+      "cash_flow": {
+        "view": true,
+        "export": true
+      },
+      "balance_sheet": {
+        "view": true,
+        "export": true
+      },
+      "accounts_payable": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "tax_reports": {
+        "view": true,
+        "export": true
+      },
+      "budgets": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "fixed_assets": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "cost_centers": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "exchange_rates": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "export": true
+      },
+      "finance": {
+        "view": true,
+        "export": true
+      },
+      "payments": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "expenses": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "export": true,
+        "approve": true
+      },
+      "audit_logs": {
+        "view": true,
+        "export": true
+      },
+      "documents": {
+        "view": true
+      },
+      "tasks": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "comments": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "notifications": {
+        "view": true,
+        "create": true,
+        "edit": true
+      }
+    },
+    "created_at": "2026-01-01T00:00:00Z",
+    "updated_at": "2026-01-01T00:00:00Z"
+  },
+  {
+    "id": "d4c109b9-91ef-58db-8d1f-2fd76d6d05fc",
+    "name": "Sales Representative",
+    "role_code": "sales_rep",
+    "description": "Sales team with customer and order management",
+    "color": "#10b981",
+    "priority": 20,
+    "is_system_role": true,
+    "is_active": true,
+    "version": 1,
+    "permissions": {
+      "expenses": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "dashboard": {
+        "view": true
+      },
+      "companies": {
+        "view": true
+      },
+      "hr": {
+        "view": true
+      },
+      "products": {
+        "view": true,
+        "export": true
+      },
+      "inventory": {
+        "view": true
+      },
+      "pos": {
+        "view": true,
+        "access": true,
+        "apply_discount": true,
+        "return": true,
+        "park_order": true,
+        "view_history": true,
+        "redeem_loyalty": true,
+        "remove_item": true,
+        "add_note": true
+      },
+      "registers": {
+        "view": true
+      },
+      "sales": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "sales_orders": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "invoices": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "send": true
+      },
+      "returns": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "receipts": {
+        "view": true
+      },
+      "quotations": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "promotions": {
+        "view": true
+      },
+      "coupons": {
+        "view": true
+      },
+      "customers": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "export": true
+      },
+      "customer_groups": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "loyalty_programs": {
+        "view": true
+      },
+      "gift_cards": {
+        "view": true
+      },
+      "price_lists": {
+        "view": true,
+        "edit": true
+      },
+      "accounting": {
+        "view": true
+      },
+      "reports": {
+        "view": true,
+        "export": true
+      },
+      "documents": {
+        "view": true
+      },
+      "tasks": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "comments": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "notifications": {
+        "view": true,
+        "create": true,
+        "edit": true
+      }
+    },
+    "created_at": "2026-01-01T00:00:00Z",
+    "updated_at": "2026-01-01T00:00:00Z"
+  },
+  {
+    "id": "5e4f1fa8-7f70-5316-0281-84bc1f01a644",
+    "name": "Customer",
+    "role_code": "customer",
+    "description": "A store customer's own account",
+    "color": "#78716c",
+    "priority": 20,
+    "is_system_role": true,
+    "is_active": true,
+    "version": 1,
+    "permissions": {
+      "portal": {
+        "view": true
+      },
+      "customers": {
+        "view": true
+      },
+      "sales": {
+        "view": true
+      },
+      "loyalty_programs": {
+        "view": true
+      },
+      "notifications": {
+        "view": true
+      }
+    },
+    "created_at": "2026-01-01T00:00:00Z",
+    "updated_at": "2026-01-01T00:00:00Z"
+  },
+  {
+    "id": "61f3eee7-37c0-5b2b-9ee7-e8181ffce5bb",
+    "name": "Cashier",
+    "role_code": "cashier",
+    "description": "POS operators with basic sales permissions",
+    "color": "#3b82f6",
+    "priority": 10,
+    "is_system_role": true,
+    "is_active": true,
+    "version": 1,
+    "permissions": {
+      "companies": {
+        "view": true
+      },
+      "products": {
+        "view": true
+      },
+      "pos": {
+        "view": true,
+        "access": true,
+        "open_register": true,
+        "close_register": true,
+        "close_terminal": true,
+        "cash_in_out": true,
+        "lock_terminal": true,
+        "park_order": true,
+        "view_history": true,
+        "redeem_loyalty": true,
+        "remove_item": true,
+        "add_note": true,
+        "reprint_receipt": true
+      },
+      "cashier_sessions": {
+        "view": true
+      },
+      "registers": {
+        "view": true
+      },
+      "sales": {
+        "view": true,
+        "create": true
+      },
+      "invoices": {
+        "view": true
+      },
+      "returns": {
+        "view": true
+      },
+      "receipts": {
+        "view": true
+      },
+      "end_of_day_reports": {
+        "view": true
+      },
+      "customers": {
+        "view": true,
+        "create": true
+      },
+      "loyalty_programs": {
+        "view": true
+      },
+      "gift_cards": {
+        "view": true
+      },
+      "inventory": {
+        "view": true
+      },
+      "tasks": {
+        "view": true
+      },
+      "comments": {
+        "view": true,
+        "create": true
+      },
+      "notifications": {
+        "view": true,
+        "create": true,
+        "edit": true
+      }
+    },
+    "created_at": "2026-01-01T00:00:00Z",
+    "updated_at": "2026-01-01T00:00:00Z"
+  },
+  {
+    "id": "f1558262-68bf-531c-9fc1-d9f5aefaab91",
+    "name": "Read Only",
+    "role_code": "read_only",
+    "description": "Views records without changing them",
+    "color": "#94a3b8",
+    "priority": 10,
+    "is_system_role": true,
+    "is_active": true,
+    "version": 1,
+    "permissions": {
+      "dashboard": {
+        "view": true
+      },
+      "companies": {
+        "view": true
+      },
+      "hr": {
+        "view": true
+      },
+      "products": {
+        "view": true
+      },
+      "categories": {
+        "view": true
+      },
+      "brands": {
+        "view": true
+      },
+      "inventory": {
+        "view": true
+      },
+      "sales": {
+        "view": true
+      },
+      "customers": {
+        "view": true
+      },
+      "accounting": {
+        "view": true
+      },
+      "finance": {
+        "view": true
+      },
+      "reports": {
+        "view": true
+      },
+      "documents": {
+        "view": true
+      },
+      "knowledge_base": {
+        "view": true
+      },
+      "tasks": {
+        "view": true
+      },
+      "comments": {
+        "view": true
+      },
+      "notifications": {
+        "view": true,
+        "create": true,
+        "edit": true
+      }
+    },
+    "created_at": "2026-01-01T00:00:00Z",
+    "updated_at": "2026-01-01T00:00:00Z"
+  },
+  {
+    "id": "249795bb-603b-5a40-aa99-0774ecb66d18",
+    "name": "Viewer",
+    "role_code": "viewer",
+    "description": "Read-only access across all modules",
+    "color": "#6b7280",
+    "priority": 5,
+    "is_system_role": true,
+    "is_active": true,
+    "version": 1,
+    "permissions": {
+      "dashboard": {
+        "view": true,
+        "export": true
+      },
+      "companies": {
+        "view": true
+      },
+      "products": {
+        "view": true,
+        "export": true
+      },
+      "product_variants": {
+        "view": true
+      },
+      "categories": {
+        "view": true
+      },
+      "brands": {
+        "view": true
+      },
+      "inventory": {
+        "view": true
+      },
+      "warehouse": {
+        "view": true
+      },
+      "stock_movements": {
+        "view": true
+      },
+      "stock_transfers": {
+        "view": true
+      },
+      "pos": {
+        "view": true
+      },
+      "sales": {
+        "view": true
+      },
+      "sales_orders": {
+        "view": true
+      },
+      "invoices": {
+        "view": true
+      },
+      "returns": {
+        "view": true
+      },
+      "customers": {
+        "view": true
+      },
+      "suppliers": {
+        "view": true
+      },
+      "purchase_orders": {
+        "view": true
+      },
+      "rfqs": {
+        "view": true
+      },
+      "vendor_quotations": {
+        "view": true
+      },
+      "accounting": {
+        "view": true
+      },
+      "finance": {
+        "view": true
+      },
+      "reports": {
+        "view": true,
+        "export": true
+      },
+      "chart_of_accounts": {
+        "view": true
+      },
+      "journals": {
+        "view": true
+      },
+      "payments": {
+        "view": true
+      },
+      "employees": {
+        "view": true
+      },
+      "users": {
+        "view": true
+      },
+      "registers": {
+        "view": true
+      },
+      "cashier_sessions": {
+        "view": true
+      },
+      "documents": {
+        "view": true
+      },
+      "knowledge_base": {
+        "view": true
+      },
+      "tasks": {
+        "view": true
+      },
+      "comments": {
+        "view": true
+      },
+      "notifications": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "access_control": {
+        "view": true
+      },
+      "templates": {
+        "view": true
+      },
+      "hr": {
+        "view": true
+      },
+      "projects": {
+        "view": true
+      },
+      "automations": {
+        "view": true
+      },
+      "workflows": {
+        "view": true
+      },
+      "import_history": {
+        "view": true
+      },
+      "end_of_day_reports": {
+        "view": true
+      },
+      "pos_configuration": {
+        "view": true
+      },
+      "forecast_models": {
+        "view": true
+      },
+      "forecast_predictions": {
+        "view": true
+      }
+    },
+    "created_at": "2026-01-01T00:00:00Z",
+    "updated_at": "2026-01-01T00:00:00Z"
+  }
+]

@@ -1,0 +1,225 @@
+// @vitest-environment happy-dom
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { listEntities } from '@erp-platform/api/client';
+import { resetErpResourcesForTests } from '@erp-platform/api/useErpResource';
+import { ProductSearch } from './ProductSearch';
+
+vi.mock('@erp-platform/api/client', async (actual) => {
+  const real = await actual<typeof import('@erp-platform/api/client')>();
+  return {
+    ...real,
+    listEntities: vi.fn(),
+  };
+});
+
+vi.mock('@erp/hooks/useErpSession', async (actual) => {
+  const real = await actual<typeof import('@erp/hooks/useErpSession')>();
+  return {
+    ...real,
+    useErpCurrency: () => 'EGP',
+  };
+});
+
+describe('ProductSearch', () => {
+  afterEach(cleanup);
+
+  beforeEach(() => {
+    resetErpResourcesForTests();
+    vi.mocked(listEntities).mockReset();
+  });
+
+  it('renders products and stock badges when stockByProduct is a plain record', async () => {
+    vi.mocked(listEntities).mockImplementation(async (entity) => {
+      if (entity === 'Category') return { items: [], total: 0 };
+      if (entity === 'Product') {
+        return {
+          items: [
+            {
+              id: 'prod-1',
+              name: 'Green Tea',
+              sku: 'GT-001',
+              price: 45,
+              status: 'active',
+              variant_count: 0,
+            },
+          ],
+          total: 1,
+        };
+      }
+      return { items: [], total: 0 };
+    });
+
+    render(
+      <ProductSearch
+        onPick={vi.fn()}
+        category=""
+        onCategory={vi.fn()}
+        clearKey={0}
+        scannerReady
+        stockByProduct={{ 'prod-1': 12 }}
+        stockByVariant={{}}
+      />,
+    );
+
+    expect(await screen.findByText('Green Tea')).toBeTruthy();
+    expect(screen.getByText(/12 left/)).toBeTruthy();
+  });
+
+  it('adds what Enter was pressed for, never the single result of the search before it', async () => {
+    const product = (id: string, name: string) => ({
+      id,
+      name,
+      price: 5,
+      status: 'active',
+      variant_count: 0,
+    });
+    vi.mocked(listEntities).mockImplementation(async (entity, options) => {
+      if (entity !== 'Product') return { items: [], total: 0 };
+      const q = (options as { q?: string } | undefined)?.q;
+      if (q === 'mug') return { items: [product('p-mug', 'Mug')], total: 1 };
+      if (q === 'pen') return { items: [product('p-pen', 'Pen')], total: 1 };
+      return { items: [], total: 0 };
+    });
+    const onPick = vi.fn();
+    render(
+      <ProductSearch onPick={onPick} category="" onCategory={vi.fn()} clearKey={0} scannerReady />,
+    );
+    const box = screen.getByRole('searchbox', { name: 'Search products' });
+    fireEvent.change(box, { target: { value: 'mug' } });
+    await screen.findByText('Mug');
+    // Retyped and entered before the new search lands: the Mug is still the one result on screen.
+    fireEvent.change(box, { target: { value: 'pen' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(onPick).not.toHaveBeenCalled();
+    await waitFor(() => expect(onPick).toHaveBeenCalledTimes(1));
+    expect(onPick.mock.calls[0]?.[0]).toMatchObject({ product: { id: 'p-pen' }, variant: null });
+  });
+
+  it('hands a code entered before its results to the exact lookup and empties the box', async () => {
+    vi.mocked(listEntities).mockResolvedValue({ items: [], total: 0 });
+    const onPick = vi.fn();
+    const onEnterCode = vi.fn(async () => true);
+    render(
+      <ProductSearch
+        onPick={onPick}
+        category=""
+        onCategory={vi.fn()}
+        clearKey={0}
+        scannerReady
+        onEnterCode={onEnterCode}
+      />,
+    );
+    const box = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search products' });
+    fireEvent.change(box, { target: { value: 'SKU-1' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(onEnterCode).toHaveBeenCalledWith('SKU-1', expect.any(Function));
+    expect(box.value).toBe('');
+    // The next code starts in the emptied box instead of being appended to the first.
+    fireEvent.change(box, { target: { value: 'SKU-2' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(onEnterCode).toHaveBeenLastCalledWith('SKU-2', expect.any(Function));
+    expect(onPick).not.toHaveBeenCalled();
+  });
+
+  it('puts an entered text nothing has as a code back in the box to search by', async () => {
+    vi.mocked(listEntities).mockResolvedValue({ items: [], total: 0 });
+    render(
+      <ProductSearch
+        onPick={vi.fn()}
+        category=""
+        onCategory={vi.fn()}
+        clearKey={0}
+        scannerReady
+        onEnterCode={async () => false}
+      />,
+    );
+    const box = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search products' });
+    fireEvent.change(box, { target: { value: 'green te' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    await waitFor(() => expect(box.value).toBe('green te'));
+  });
+
+  it('adds the one product a name typed fast finds, as Enter on its result would', async () => {
+    vi.mocked(listEntities).mockImplementation(async (entity, options) => {
+      if (entity !== 'Product') return { items: [], total: 0 };
+      const q = (options as { q?: string } | undefined)?.q;
+      return q === 'pen'
+        ? {
+            items: [{ id: 'p-pen', name: 'Pen', price: 5, status: 'active', variant_count: 0 }],
+            total: 1,
+          }
+        : { items: [], total: 0 };
+    });
+    const onPick = vi.fn();
+    render(
+      <ProductSearch
+        onPick={onPick}
+        category=""
+        onCategory={vi.fn()}
+        clearKey={0}
+        scannerReady
+        onEnterCode={async () => false}
+      />,
+    );
+    const box = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search products' });
+    fireEvent.change(box, { target: { value: 'pen' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    await waitFor(() => expect(onPick).toHaveBeenCalledTimes(1));
+    expect(onPick.mock.calls[0]?.[0]).toMatchObject({ product: { id: 'p-pen' } });
+  });
+
+  it('reports a missed code once the next one is in the box, so it is not lost quietly', async () => {
+    vi.mocked(listEntities).mockResolvedValue({ items: [], total: 0 });
+    let quiet: (() => boolean) | undefined;
+    const onEnterCode = vi.fn((_code: string, q: () => boolean) => {
+      quiet ??= q;
+      return new Promise<boolean>(() => undefined);
+    });
+    render(
+      <ProductSearch
+        onPick={vi.fn()}
+        category=""
+        onCategory={vi.fn()}
+        clearKey={0}
+        scannerReady
+        onEnterCode={onEnterCode}
+      />,
+    );
+    const box = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search products' });
+    fireEvent.change(box, { target: { value: 'SKU-1' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(quiet?.()).toBe(true);
+    fireEvent.change(box, { target: { value: 'SKU-2' } });
+    expect(quiet?.()).toBe(false);
+  });
+
+  it('a second Enter on the emptied box adds nothing', async () => {
+    vi.mocked(listEntities).mockImplementation(async (entity) =>
+      entity === 'Product'
+        ? {
+            items: [{ id: 'p-only', name: 'Only', price: 5, status: 'active', variant_count: 0 }],
+            total: 1,
+          }
+        : { items: [], total: 0 },
+    );
+    const onPick = vi.fn();
+    render(
+      <ProductSearch
+        onPick={onPick}
+        category="cat-1"
+        onCategory={vi.fn()}
+        clearKey={0}
+        scannerReady
+        onEnterCode={async () => true}
+      />,
+    );
+    const box = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search products' });
+    fireEvent.change(box, { target: { value: 'SKU-1' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    await screen.findByText('Only');
+    await new Promise((r) => setTimeout(r, 50));
+    expect(onPick).not.toHaveBeenCalled();
+  });
+});

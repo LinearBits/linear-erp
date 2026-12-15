@@ -1,0 +1,15 @@
+# customer.segmentation  (ClusteringTask)
+# maps onto linearml_erp.core.schemas.TaskConfig
+epochs: 25
+batch_size: 256
+learning_rate: 0.001
+val_split: 0.2
+test_split: 0.1
+seed: 42
+acceptance_min_metrics:
+  silhouette: 0.05
+  n_clusters: 2.0
+promotion_metric: silhouette
+promotion_direction: maximize
+promotion_min_delta: 0.0
+promotion_require_acceptance: true

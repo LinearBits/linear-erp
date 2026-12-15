@@ -1,0 +1,389 @@
+package service
+
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	"github.com/google/uuid"
+
+	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/pkg/invoicekind"
+	"github.com/LinearBits/linear-erp/internal/platform/docpricing"
+	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/taxsettings"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
+)
+
+// An invoice is priced by the server, like a quotation or a sales order: its
+// lines, the header discount and the tax engine give the subtotal, tax and
+// total (docpricing). A draft is repriced whenever its lines change, and
+// again when it is issued; an issued invoice's lines are fixed (entitypolicy)
+// and payments alone move what is paid. The server numbers an invoice when it
+// is issued, from its type's series. A POS sale's invoice is written by the
+// sale (through the CRUD port, without these hooks).
+
+// invoiceLine is one line of an invoice. Discount is a fixed amount, or a
+// percentage of the line when DiscountType is "percent".
+type invoiceLine struct {
+	ProductID     string               `json:"product_id"`
+	VariantID     string               `json:"variant_id,omitempty"`
+	ProductName   string               `json:"product_name,omitempty"`
+	SKU           string               `json:"sku,omitempty"`
+	Description   string               `json:"description,omitempty"`
+	Quantity      float64              `json:"quantity"`
+	UnitPrice     float64              `json:"unit_price"`
+	Discount      float64              `json:"discount,omitempty"`
+	DiscountType  string               `json:"discount_type,omitempty"`
+	Subtotal      float64              `json:"subtotal"`
+	TaxAmount     float64              `json:"tax_amount"`
+	Taxes         []docpricing.RuleTax `json:"taxes,omitempty"`
+	UnitOfMeasure string               `json:"unit_of_measure,omitempty"`
+	WarehouseID   string               `json:"warehouse_id,omitempty"`
+	CreditLine    *int                 `json:"credited_invoice_line,omitempty"`
+	// Restock marks a sales credit note line whose goods came back.
+	Restock bool `json:"restock,omitempty"`
+	// LandedCost marks a supplier bill line without a product that charges a
+	// landed cost (freight, duty) allocated into stock: it clears the
+	// landed-cost account instead of being expensed.
+	LandedCost bool `json:"landed_cost,omitempty"`
+}
+
+// invoicePricedFields are the inputs to an invoice's price.
+var invoicePricedFields = []string{"items", "discount", "currency", "invoice_type"}
+
+var invoiceDerivedFields = []string{"subtotal", "tax", "total", "amount_paid", "balance_due", "payment_status", "invoice_number"}
+
+var invoiceLockedAfterIssueFields = []string{
+	"items", "discount", "currency", "invoice_type", "subtotal", "tax", "total",
+	"amount_paid", "balance_due", "payment_status", "invoice_number",
+	"customer_id", "supplier_id", "sales_order_id", "goods_receipt_id", "sale_id", "invoice_date", "issued_at", "due_at", "exchange_rate",
+	"credited_invoice_id",
+}
+
+func invoiceLockedChanges(ctx context.Context, old, merged map[string]any, fields []string) []string {
+	changed := entitypolicy.ChangedFields(old, merged, fields)
+	if ctx.Value(invoiceSettlementKey{}) != true {
+		return changed
+	}
+	out := changed[:0]
+	for _, field := range changed {
+		if field != "amount_paid" && field != "balance_due" && field != "payment_status" {
+			out = append(out, field)
+		}
+	}
+	return out
+}
+
+func invoiceKindOf(doc map[string]any) (invoicekind.Kind, error) {
+	raw := strings.TrimSpace(conv.AsString(doc["invoice_type"]))
+	if raw == "" {
+		return invoicekind.Sales, nil
+	}
+	kind, ok := invoicekind.Parse(raw)
+	if !ok {
+		return 0, apperr.Validation(fmt.Sprintf("invoice_type must be %s, %s, %s or %s",
+			invoicekind.TypeSales, invoicekind.TypeCreditNote, invoicekind.TypePurchase, invoicekind.TypePurchaseCreditNote))
+	}
+	return kind, nil
+}
+
+func invoiceStatusOf(doc map[string]any) string {
+	if s := strings.ToLower(strings.TrimSpace(conv.AsString(doc["status"]))); s != "" {
+		return s
+	}
+	return "draft"
+}
+
+func invoicePaymentState(status string) bool {
+	return status == "paid" || status == "partially_paid"
+}
+
+// invoiceNormalizeCreate prices a new invoice and numbers it unless it is
+// created a draft. Nothing is paid on a new invoice.
+func (s *DefaultService) invoiceNormalizeCreate(ctx context.Context, data map[string]any) error {
+	if strings.TrimSpace(conv.AsString(data["sale_id"])) != "" {
+		return apperr.Conflict("sale_id is set by POS checkout")
+	}
+	kind, err := invoiceKindOf(data)
+	if err != nil {
+		return err
+	}
+	data["invoice_type"] = invoicekind.Type(kind)
+	status := invoiceStatusOf(data)
+	data["status"] = status
+	if invoicePaymentState(status) {
+		return apperr.Conflict("invoice payment status is set through payment allocation")
+	}
+	delete(data, "invoice_number")
+	if err := s.rejectOpenSalesOrderInvoice(ctx, data); err != nil {
+		return err
+	}
+	if err := s.checkDocumentCurrency(ctx, data); err != nil {
+		return err
+	}
+	// An invoice created with only its customer or supplier id (an import, a
+	// workflow, the mobile app) still names the party on lists and prints.
+	if err := s.stampPaymentPartyName(ctx, data); err != nil {
+		return err
+	}
+	if err := s.priceInvoice(ctx, data); err != nil {
+		return err
+	}
+	if err := s.applySalesInvoiceTerms(ctx, data, kind); err != nil {
+		return err
+	}
+	data["amount_paid"], data["balance_due"], data["payment_status"] = 0.0, data["total"], "unpaid"
+	if data["status"] == "draft" {
+		delete(data, "invoice_number")
+		return nil
+	}
+	if !invoiceStatusPostable(status) {
+		return s.numberInvoice(ctx, data, kind)
+	}
+	if isSupplierBill(data) {
+		if conv.AsString(data["id"]) == "" {
+			data["id"] = uuid.New().String()
+		}
+		routed, err := s.routeBillApproval(ctx, conv.AsString(data["id"]), data)
+		if err != nil {
+			return err
+		}
+		if routed {
+			data["status"] = "draft"
+			return nil
+		}
+	}
+	return s.issueInvoice(ctx, data, kind)
+}
+
+// invoiceNormalizeUpdate reprices a draft whose lines change or that leaves
+// draft, and numbers it when it does. Issued invoices are not repriced (their
+// lines are fixed; payments update what is paid).
+func (s *DefaultService) invoiceNormalizeUpdate(ctx context.Context, id string, patch map[string]any) error {
+	touches := false
+	for _, f := range invoicePricedFields {
+		if _, ok := patch[f]; ok {
+			touches = true
+		}
+	}
+	_, statusChange := patch["status"]
+	_, linked := patch["sales_order_id"]
+	needsReview := touches || statusChange || linked
+	if !needsReview {
+		for _, f := range invoiceLockedAfterIssueFields {
+			if _, ok := patch[f]; ok {
+				needsReview = true
+				break
+			}
+		}
+	}
+	if !needsReview {
+		return nil
+	}
+	stored, err := s.lockInvoiceForWrite(ctx, id)
+	if err != nil {
+		return err
+	}
+	if stored == nil {
+		return apperr.NotFound("Invoice", id)
+	}
+	merged := make(map[string]any, len(stored)+len(patch))
+	for k, v := range stored {
+		merged[k] = v
+	}
+	for k, v := range patch {
+		merged[k] = v
+	}
+	if len(entitypolicy.ChangedFields(stored, patch, []string{"sale_id"})) > 0 {
+		return apperr.Conflict("sale_id is set by POS checkout")
+	}
+	if statusChange && ctx.Value(invoiceSettlementKey{}) != true {
+		status, oldStatus := invoiceStatusOf(merged), invoiceStatusOf(stored)
+		leavingPaid := invoicePaymentState(oldStatus) && status != "voided" && status != "cancelled"
+		if status != oldStatus && (invoicePaymentState(status) || leavingPaid) {
+			return apperr.Conflict("invoice payment status is set through payment allocation")
+		}
+	}
+	if linked {
+		if err := s.rejectOpenSalesOrderInvoice(ctx, merged); err != nil {
+			return err
+		}
+	}
+	if invoiceStatusOf(stored) != "draft" {
+		if changed := invoiceLockedChanges(ctx, stored, merged, invoiceLockedAfterIssueFields); len(changed) > 0 {
+			return apperr.Conflict("issued invoice fields are fixed: " + strings.Join(changed, ", "))
+		}
+		return nil
+	}
+	if invoiceIsPOSSale(stored) {
+		return nil
+	}
+	if changed := entitypolicy.ChangedFields(stored, patch, []string{"invoice_number"}); len(changed) > 0 {
+		return apperr.Conflict("invoice_number is set when the invoice is issued")
+	}
+	if !touches && !statusChange && !linked {
+		if changed := entitypolicy.ChangedFields(stored, patch, invoiceDerivedFields); len(changed) > 0 {
+			return apperr.Conflict("invoice totals and payments are calculated by the server")
+		}
+	}
+	// What issuing fixes (the supplier, dates and rate as well as the lines)
+	// stays as the approvers were shown it while the bill waits for them.
+	fixed := len(entitypolicy.ChangedFields(stored, patch, invoiceLockedAfterIssueFields)) > 0
+	if err := s.guardPendingBill(ctx, id, stored, merged, touches || linked || fixed); err != nil {
+		return err
+	}
+	if !touches && !statusChange && !linked {
+		return nil
+	}
+	if _, ok := patch["currency"]; ok && !strings.EqualFold(conv.AsString(patch["currency"]), conv.AsString(stored["currency"])) {
+		if err := s.checkDocumentCurrency(ctx, merged); err != nil {
+			return err
+		}
+	}
+	kind, err := invoiceKindOf(merged)
+	if err != nil {
+		return err
+	}
+	if err := s.priceInvoice(ctx, merged); err != nil {
+		return err
+	}
+	merged["invoice_type"] = invoicekind.Type(kind)
+	merged["amount_paid"], merged["balance_due"], merged["payment_status"] = 0.0, merged["total"], "unpaid"
+	if statusChange && invoiceStatusPostable(invoiceStatusOf(merged)) {
+		routed, err := s.routeBillApproval(ctx, id, merged)
+		if err != nil {
+			return err
+		}
+		if routed {
+			merged["status"], patch["status"] = "draft", "draft"
+		}
+	}
+	if statusChange && invoiceStatusOf(merged) != "draft" {
+		// A cancelled draft is numbered, not issued: it needs no lines or total.
+		leaveDraft := s.numberInvoice
+		if invoiceStatusPostable(invoiceStatusOf(merged)) {
+			leaveDraft = s.issueInvoice
+		}
+		if err := leaveDraft(ctx, merged, kind); err != nil {
+			return err
+		}
+		patch["invoice_number"] = merged["invoice_number"]
+	}
+	for _, k := range []string{"invoice_type", "items", "subtotal", "tax", "total", "amount_paid", "balance_due", "payment_status", "invoice_date", "issued_at", "due_at", "payment_terms"} {
+		if v, ok := merged[k]; ok {
+			patch[k] = v
+		}
+	}
+	return nil
+}
+
+// priceInvoice derives an invoice's line and header amounts from its lines
+// and header discount, in the invoice currency (the company's when it names
+// none). A sales invoice or credit note follows the company's
+// prices_include_tax setting and charges a tax-exempt customer no tax;
+// supplier prices on a bill follow the "supplier prices include tax" tax
+// setting (before tax by default).
+func (s *DefaultService) priceInvoice(ctx context.Context, doc map[string]any) error {
+	resolved, err := tenant.ResolveScope(ctx, conv.AsString(doc["tenant_id"]), conv.AsString(doc["company_id"]))
+	if err != nil {
+		return err
+	}
+	kind, err := invoiceKindOf(doc)
+	if err != nil {
+		return err
+	}
+	pricing, err := docpricing.CompanyPricing(ctx, s.Repo(), resolved.CompanyID, conv.AsString(doc["currency"]))
+	if err != nil {
+		return err
+	}
+	if kind.IsPurchase() {
+		if pricing.PricesIncludeTax, err = taxsettings.PurchasePricesIncludeTax(ctx, s.Repo(), resolved.CompanyID); err != nil {
+			return err
+		}
+		if basis, stated := billPricesIncludeTax(doc); stated {
+			pricing.PricesIncludeTax = basis
+		}
+	} else if pricing.TaxExempt, err = docpricing.CustomerTaxExempt(ctx, s.Repo(), conv.AsString(doc["customer_id"])); err != nil {
+		return err
+	}
+	var lines []invoiceLine
+	if raw := doc["items"]; raw != nil {
+		items := conv.ExtractItems(raw)
+		if items == nil || conv.ToStruct(items, &lines) != nil {
+			return apperr.Validation("items must be a list of lines")
+		}
+	}
+	inputs := make([]docpricing.Line, len(lines))
+	for i, l := range lines {
+		lines[i].ProductID = strings.TrimSpace(l.ProductID)
+		if kind != invoicekind.SalesCredit || strings.TrimSpace(conv.AsString(doc["credited_invoice_id"])) == "" {
+			lines[i].CreditLine = nil
+		}
+		if lines[i].ProductID == "" && strings.TrimSpace(l.Description+l.ProductName) == "" {
+			return apperr.Validation("each line needs a product or a description")
+		}
+		if l.LandedCost && (!kind.IsPurchase() || lines[i].ProductID != "") {
+			return apperr.Validation("only a supplier bill line without a product can be a landed cost")
+		}
+		inputs[i] = docpricing.Line{
+			ProductID: lines[i].ProductID, VariantID: l.VariantID,
+			Quantity: l.Quantity, UnitPrice: l.UnitPrice, Discount: l.Discount, DiscountType: l.DiscountType,
+		}
+	}
+	discount := 0.0
+	if raw := doc["discount"]; raw != nil {
+		var valid bool
+		discount, valid = conv.AsFloat64(raw)
+		if !valid {
+			return apperr.Validation("discount must be a finite number")
+		}
+		doc["discount"] = discount
+	}
+	taxer := docpricing.Taxer(s.invoiceTaxer)
+	if kind == invoicekind.SalesCredit {
+		carried, err := s.creditedLineTaxes(ctx, resolved.TenantID, resolved.CompanyID, doc, lines)
+		if err != nil {
+			return err
+		}
+		if carried != nil {
+			taxer = carriedTaxer(taxer, carried, pricing.TaxExempt)
+			pricing.TaxExempt = false
+		}
+	}
+	priced, err := docpricing.Price(ctx, inputs, discount, pricing, taxer)
+	if err != nil {
+		return err
+	}
+	for i := range lines {
+		lines[i].DiscountType = priced.Lines[i].DiscountType
+		lines[i].Subtotal = priced.Lines[i].Subtotal
+		lines[i].TaxAmount = priced.Lines[i].Tax
+		lines[i].Taxes = priced.Lines[i].Taxes
+	}
+	rows, err := conv.ToMaps(lines)
+	if err != nil {
+		return err
+	}
+	if rows == nil {
+		rows = []map[string]any{}
+	}
+	doc["items"], doc["subtotal"], doc["tax"], doc["total"] = rows, priced.Subtotal, priced.Tax, priced.Total
+	return nil
+}
+
+// invoiceTaxer taxes invoice lines with the tax engine over the catalog's
+// tax settings.
+func (s *DefaultService) invoiceTaxer(ctx context.Context, lines []docpricing.Line, nets []float64, pricesIncludeTax bool) ([]plugincaps.LineTax, error) {
+	return docpricing.CatalogTaxer(s.catalog, s.taxCalc)(ctx, lines, nets, pricesIncludeTax)
+}
+
+// billPricesIncludeTax is the pricing basis a bill states for itself
+// (raw_payload.prices_include_tax), over the company's setting: a quick
+// receipt's draft bill is priced at stock costs, which exclude tax.
+func billPricesIncludeTax(doc map[string]any) (bool, bool) {
+	basis, ok := invoicePayload(doc)["prices_include_tax"].(bool)
+	return basis, ok
+}

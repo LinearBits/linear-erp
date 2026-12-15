@@ -1,0 +1,66 @@
+package types
+
+// HRSettings is the company's HR & payroll settings page (getHRSettings):
+// every value as the server applies it, defaults filled in.
+type HRSettings struct {
+	// Work week (companies.settings).
+	WeekendDays     []string `json:"weekend_days"`
+	PayFrequency    string   `json:"pay_frequency"`
+	PayPeriodAnchor string   `json:"pay_period_anchor"`
+
+	// Employee numbers.
+	EmployeeNumberAuto   bool   `json:"employee_number_auto"`
+	EmployeeNumberPrefix string `json:"employee_number_prefix"`
+	EmployeeNumberDigits int    `json:"employee_number_digits"`
+	// NextEmployeeNumber is the number the next new employee gets when
+	// automatic numbering is on.
+	NextEmployeeNumber string `json:"next_employee_number"`
+	// NextEmployeeSequence is the series' next value (for a preview while
+	// the prefix or digits are edited).
+	NextEmployeeSequence int64 `json:"next_employee_sequence"`
+
+	// Leave and attendance.
+	LeaveManagerHours int    `json:"leave_manager_hours"`
+	WorkdayStart      string `json:"workday_start"`
+	LateGraceMinutes  int    `json:"late_grace_minutes"`
+
+	// Payroll.
+	PayDay              int     `json:"pay_day"`
+	UnpaidLeaveDayBasis string  `json:"unpaid_leave_day_basis"`
+	OvertimeEnabled     bool    `json:"overtime_enabled"`
+	OvertimeAfterHours  float64 `json:"overtime_after_hours"`
+	OvertimeMultiplier  float64 `json:"overtime_multiplier"`
+	EnforcePayPeriod    bool    `json:"enforce_pay_period"`
+
+	// Shown, edited on the company profile.
+	Timezone string `json:"timezone"`
+	Currency string `json:"currency"`
+	// CanEdit: the caller may save these settings (hr:configure).
+	CanEdit bool `json:"can_edit"`
+}
+
+// UpdateHRSettingsRequest saves the settings it names (updateHRSettings);
+// an omitted field keeps its value.
+type UpdateHRSettingsRequest struct {
+	WeekendDays     *[]string `json:"weekend_days,omitempty"`
+	PayFrequency    *string   `json:"pay_frequency,omitempty"`
+	PayPeriodAnchor *string   `json:"pay_period_anchor,omitempty"`
+
+	EmployeeNumberAuto   *bool   `json:"employee_number_auto,omitempty"`
+	EmployeeNumberPrefix *string `json:"employee_number_prefix,omitempty"`
+	EmployeeNumberDigits *int    `json:"employee_number_digits,omitempty"`
+
+	LeaveManagerHours *int    `json:"leave_manager_hours,omitempty"`
+	WorkdayStart      *string `json:"workday_start,omitempty"`
+	LateGraceMinutes  *int    `json:"late_grace_minutes,omitempty"`
+
+	PayDay              *int     `json:"pay_day,omitempty"`
+	UnpaidLeaveDayBasis *string  `json:"unpaid_leave_day_basis,omitempty"`
+	OvertimeEnabled     *bool    `json:"overtime_enabled,omitempty"`
+	OvertimeAfterHours  *float64 `json:"overtime_after_hours,omitempty"`
+	OvertimeMultiplier  *float64 `json:"overtime_multiplier,omitempty"`
+	EnforcePayPeriod    *bool    `json:"enforce_pay_period,omitempty"`
+}
+
+// GetHRSettingsRequest reads the caller's company settings.
+type GetHRSettingsRequest struct{}

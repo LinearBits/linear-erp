@@ -1,0 +1,1870 @@
+/*
+ * Linear ERP chrome: the category palette, the module rail, page headers,
+ * tables, tiles, boards, and sheets. Colour comes from the `--eh*` tokens a
+ * `[data-erp-hue]` host defines (see kit/hues.ts), mixed `in oklab` because
+ * Learn's neutrals carry hue 0 and an oklch mix with them drifts pink.
+ */
+
+/* ── Palette ─────────────────────────────────────────────────────────── */
+
+[data-erp-hue] {
+  --eh-l: 0.58;
+  --eh-c: 0.17;
+  --eh-h: 275;
+  --eh: oklch(var(--eh-l) var(--eh-c) var(--eh-h));
+  --eh-2: oklch(0.68 calc(var(--eh-c) * 0.95) calc(var(--eh-h) + 38));
+  --eh-ink: oklch(0.46 calc(var(--eh-c) * 0.9) var(--eh-h));
+  --eh-soft: color-mix(in oklab, var(--eh) 9%, var(--surface));
+  --eh-soft-2: color-mix(in oklab, var(--eh) 18%, var(--surface));
+  --eh-line: color-mix(in oklab, var(--eh) 30%, var(--border));
+  --eh-contrast: oklch(0.99 0.01 var(--eh-h));
+  --eh-grad: linear-gradient(135deg, var(--eh), var(--eh-2));
+}
+
+:root.dark [data-erp-hue] {
+  --eh-l: 0.74;
+  --eh-2: oklch(0.8 calc(var(--eh-c) * 0.85) calc(var(--eh-h) + 38));
+  --eh-ink: oklch(0.85 calc(var(--eh-c) * 0.7) var(--eh-h));
+  --eh-soft: color-mix(in oklab, var(--eh) 12%, var(--surface));
+  --eh-soft-2: color-mix(in oklab, var(--eh) 22%, var(--surface));
+  --eh-line: color-mix(in oklab, var(--eh) 36%, var(--border));
+  --eh-contrast: oklch(0.2 0.04 var(--eh-h));
+}
+
+[data-erp-hue='indigo'] {
+  --eh-h: 275;
+}
+[data-erp-hue='orange'] {
+  --eh-h: 48;
+  --eh-c: 0.16;
+}
+[data-erp-hue='rose'] {
+  --eh-h: 5;
+}
+[data-erp-hue='emerald'] {
+  --eh-h: 158;
+  --eh-c: 0.14;
+}
+[data-erp-hue='violet'] {
+  --eh-h: 305;
+}
+[data-erp-hue='sky'] {
+  --eh-h: 235;
+  --eh-c: 0.14;
+}
+[data-erp-hue='teal'] {
+  --eh-h: 192;
+  --eh-c: 0.12;
+}
+[data-erp-hue='slate'] {
+  --eh-h: 255;
+  --eh-c: 0.06;
+}
+[data-erp-hue='amber'] {
+  --eh-h: 78;
+  --eh-c: 0.15;
+}
+[data-erp-hue='lime'] {
+  --eh-h: 130;
+  --eh-c: 0.16;
+}
+[data-erp-hue='cyan'] {
+  --eh-h: 210;
+  --eh-c: 0.12;
+}
+[data-erp-hue='fuchsia'] {
+  --eh-h: 335;
+}
+
+/* ── App frame + density ─────────────────────────────────────────────── */
+
+:root {
+  --erp-section-radius: 1.25rem;
+  --erp-card-radius: 0.75rem;
+  --erp-tile-radius: 0.5rem;
+}
+
+.erp-app,
+.erp-overlay {
+  --erp-cell-y: 0.3rem;
+  --erp-cell-x: 0.5rem;
+  --erp-rail-w: 13.75rem;
+  /* Ultra-compact spacing scale: item gap, section rhythm, panel padding, page gutter. */
+  --erp-gap: 0.375rem;
+  --erp-section-gap: 0.5rem;
+  --erp-panel-pad: 0.625rem;
+  --hpad: 0.75rem;
+  --erp-content-max: 86rem;
+}
+.erp-app[data-density='comfortable'],
+:root[data-erp-density='comfortable'] .erp-overlay {
+  --erp-cell-y: 0.45rem;
+  --erp-cell-x: 0.675rem;
+  --erp-gap: 0.55rem;
+  --erp-section-gap: 0.75rem;
+  --erp-panel-pad: 0.75rem;
+  --hpad: 1rem;
+}
+.erp-app[data-density='spacious'],
+:root[data-erp-density='spacious'] .erp-overlay {
+  --erp-cell-y: 0.8rem;
+  --erp-cell-x: 1rem;
+  --erp-gap: 1rem;
+  --erp-section-gap: 1.35rem;
+  --erp-panel-pad: 1.15rem;
+  --hpad: 1.75rem;
+}
+
+/* Focus mode: the rail steps aside on ERP screens (the mobile drawer still opens). */
+@media (min-width: 768px) {
+  :root[data-erp-focus='true'] .erp-rail {
+    display: none;
+  }
+}
+
+/* ── Page layout kit ─────────────────────────────────────────────────── */
+
+.erp-page {
+  container: erp-page / inline-size;
+  --erp-page-gutter: clamp(0.75rem, 3cqi, var(--hpad, 1rem));
+}
+:where(.erp-page > .erp-page__header, .erp-page > .erp-page__body:not(.erp-page__body--fill)) {
+  padding-inline: var(--erp-page-gutter);
+}
+:where(.erp-page[data-width='contained'])
+  > :where(.erp-page__header, .erp-page__body:not(.erp-page__body--fill)) {
+  padding-inline: max(var(--erp-page-gutter), calc((100% - var(--erp-content-max)) / 2));
+}
+.erp-page__header {
+  position: relative;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 0.875rem;
+  row-gap: 0.375rem;
+  padding-block: clamp(0.45rem, 1cqi, 0.75rem);
+  background: var(--surface);
+  transition: box-shadow 160ms var(--viz-ease, ease);
+}
+.erp-page__identity {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: clamp(0.5rem, 1cqi, 0.75rem);
+}
+.erp-page__title {
+  font-size: clamp(1.1rem, 1.9cqi, 1.45rem);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.erp-page__lede {
+  overflow-wrap: anywhere;
+}
+.erp-page__actions {
+  display: flex;
+  min-width: 0;
+  max-width: 42cqi;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.375rem 0.625rem;
+}
+.erp-page__action-slot,
+.erp-page__tools {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  align-items: center;
+  gap: 0.375rem;
+}
+.erp-page__action-slot {
+  flex-wrap: wrap;
+}
+.erp-page__body:not(.erp-page__body--fill) {
+  scrollbar-gutter: stable;
+}
+@container erp-page (max-width: 48rem) {
+  .erp-page__header[data-has-actions] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .erp-page__actions {
+    max-width: none;
+    justify-content: space-between;
+  }
+  .erp-page__tools {
+    margin-inline-start: auto;
+  }
+}
+@container erp-page (max-width: 38rem) {
+  .erp-page__icon {
+    width: 2rem;
+    height: 2rem;
+  }
+}
+.erp-page__tools > button,
+.erp-page__tools > div > button {
+  min-inline-size: 2.75rem;
+  min-block-size: 2.75rem;
+  justify-content: center;
+}
+/* A black-based shadow, so it reads as depth in dark themes too (not a glow). */
+.erp-page__header[data-scrolled='true'] {
+  box-shadow: 0 8px 18px -14px oklch(0 0 0 / 0.45);
+}
+.erp-page[data-condense] .erp-page__lede {
+  display: -webkit-box;
+  max-height: 3em;
+  overflow: hidden;
+  transition:
+    max-height 180ms var(--viz-ease, ease),
+    opacity 140ms var(--viz-ease, ease);
+}
+.erp-page[data-condense] .erp-page__header[data-condensed='true'] .erp-page__lede {
+  max-height: 0;
+  opacity: 0;
+  margin-top: 0;
+}
+.erp-page[data-condense] .erp-page__header[data-condensed='true'] {
+  padding-block: 0.4rem;
+}
+
+/*
+ * Layout defaults with zero specificity (`:where`): a module's Tailwind
+ * utilities (items-start, gap-y-1, text-left…) always override them, while
+ * they still win over the unlayered preflight reset, which loads first.
+ */
+:where(.erp-stack) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--erp-section-gap, 0.75rem);
+}
+:where(.erp-stack--tight) {
+  gap: var(--erp-gap, 0.5rem);
+}
+:where(.erp-grid) {
+  display: grid;
+  gap: var(--erp-gap, 0.5rem);
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--erp-grid-min, 16rem), 100%), 1fr));
+  align-items: stretch;
+}
+:where(.erp-grid[data-fit]) {
+  grid-template-columns: repeat(auto-fit, minmax(min(var(--erp-grid-min, 16rem), 100%), 1fr));
+}
+:where(.erp-grid[data-align='start']) {
+  align-items: start;
+}
+:where(.erp-columns) {
+  display: grid;
+  gap: var(--erp-section-gap, 0.75rem);
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+:where(.erp-columns[data-align='start']) {
+  align-items: start;
+}
+@media (min-width: 640px) {
+  :where(.erp-columns[data-from='sm']) {
+    grid-template-columns: var(--erp-columns);
+  }
+}
+@media (min-width: 768px) {
+  :where(.erp-columns[data-from='md']) {
+    grid-template-columns: var(--erp-columns);
+  }
+}
+@media (min-width: 1024px) {
+  :where(.erp-columns:not([data-from='xl'])) {
+    grid-template-columns: var(--erp-columns);
+  }
+}
+@container erp-page (max-width: 46rem) {
+  :where(.erp-columns[data-from='md'], .erp-columns:not([data-from])) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (min-width: 1280px) {
+  :where(.erp-columns[data-from='xl']) {
+    grid-template-columns: var(--erp-columns);
+  }
+}
+:where(.erp-toolbar),
+:where(.erp-toolbar__start) {
+  gap: var(--erp-gap, 0.5rem);
+}
+:where(.erp-section__count) {
+  background: color-mix(in oklab, var(--text) 8%, transparent);
+  color: var(--text-2, var(--text));
+}
+/* Figures line up: tabular digits, aligned to the end, never wrapped. */
+:where(.erp-num) {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  white-space: nowrap;
+}
+/*
+ * A sticky toolbar floats as a frosted bar over what scrolls under it, inside
+ * the content width. It sits above sticky table headers and first columns
+ * (z-index 1) and below the page header's menus (z-index 3); a `bottom` bar
+ * pins a form's save row instead. Zero specificity, so utilities still win.
+ */
+:where(.erp-toolbar--sticky) {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: color-mix(in oklab, var(--bg) 85%, transparent);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 6px 16px -12px oklch(0 0 0 / 0.4);
+}
+@media (min-width: 1024px) {
+  :where(.erp-toolbar--sticky-lg) {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: color-mix(in oklab, var(--bg) 85%, transparent);
+    backdrop-filter: blur(8px);
+    box-shadow: 0 6px 16px -12px oklch(0 0 0 / 0.4);
+  }
+}
+:where(.erp-toolbar--sticky[data-sticky='bottom'], .erp-toolbar--sticky-lg[data-sticky='bottom']) {
+  top: auto;
+  bottom: 0;
+  box-shadow: 0 -6px 16px -12px oklch(0 0 0 / 0.4);
+}
+/* A bar nested in a section stacks under the page's top-sticky bar instead of covering it. */
+:where(.erp-toolbar--sticky[data-sticky='below'], .erp-toolbar--sticky-lg[data-sticky='below']) {
+  top: var(--erp-sticky-offset, 0px);
+}
+/* An anchored section (a hash jump, "Log a quote") lands below a sticky toolbar. */
+:where(.erp-page__body [id]) {
+  scroll-margin-top: var(--erp-sticky-offset, 0px);
+}
+
+/* A table placed straight in a section body sits flush: the section is its frame. */
+.erp-section__body:not([data-padded]) > .erp-table {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.erp-section:not([data-flush]) > .erp-section__body:not([data-padded]) > .erp-table:last-child {
+  border-end-start-radius: calc(var(--erp-section-radius) - 1px);
+  border-end-end-radius: calc(var(--erp-section-radius) - 1px);
+}
+/* A foldable title shows its chevron instead of the panel's accent dot. */
+.erp-panel > .erp-section__head h2:has(> button)::before,
+.erp-panel > .erp-section__head h3:has(> button)::before {
+  display: none;
+}
+.erp-section[data-folded] {
+  box-shadow: none;
+}
+.erp-split {
+  display: grid;
+  gap: var(--erp-gap, 0.5rem);
+  grid-template-columns: minmax(0, 1fr);
+}
+/* The aside header already rules off a flush first section. */
+.erp-split__aside > header + .erp-section--flush {
+  border-top-width: 0;
+}
+@media (min-width: 1024px) {
+  .erp-split[data-open='true'] {
+    grid-template-columns: minmax(0, 1fr) var(--erp-split-w, 22rem);
+    align-items: start;
+  }
+  /* Below a sticky toolbar (it publishes --erp-sticky-offset) rather than under it. */
+  .erp-split[data-open='true'] > .erp-split__aside {
+    position: sticky;
+    top: var(--erp-sticky-offset, 0px);
+    max-height: calc(100dvh - 8rem - var(--erp-sticky-offset, 0px));
+    overflow-y: auto;
+  }
+  .erp-split[data-open='false'] {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+  }
+}
+@container erp-page (max-width: 46rem) {
+  .erp-split[data-open] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .erp-split[data-open='true'] > .erp-split__aside {
+    position: static;
+    max-height: none;
+    overflow: visible;
+  }
+}
+
+/* A hued icon tile: modules, page headers, tiles, monograms. */
+:where(.erp-chip) {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  border-radius: var(--erp-tile-radius);
+  background: var(--eh-soft-2);
+  color: var(--eh-ink);
+}
+.erp-chip--solid {
+  background: var(--eh-grad);
+  color: var(--eh-contrast);
+  box-shadow: 0 1px 0 color-mix(in oklab, var(--eh) 40%, transparent);
+}
+
+/* ── App launcher ────────────────────────────────────────────────────── */
+
+/* Icon tiles for every app: the Apps page, and the shell's Apps dropdown. */
+.erp-launcher {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  gap: 1rem;
+}
+.erp-launcher[data-variant='page'] .erp-launcher__search {
+  max-width: 28rem;
+}
+.erp-launcher__body {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+.erp-launcher__heading {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin-bottom: 0.375rem;
+  padding-inline: 0.375rem;
+  color: var(--eh-ink);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.erp-launcher__heading--plain {
+  color: var(--text-2);
+}
+.erp-launcher__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.erp-launcher__cell {
+  position: relative;
+}
+.erp-launcher__tile {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 0.375rem 0.625rem;
+  border: 1px solid transparent;
+  border-radius: var(--erp-card-radius);
+  color: var(--text);
+  text-align: center;
+  text-decoration: none;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+a.erp-launcher__tile:is(:hover, :focus-visible) {
+  border-color: var(--eh-line);
+  background: var(--eh-soft);
+}
+.erp-launcher__tile[aria-current='page'] {
+  border-color: var(--eh-line);
+  background: var(--eh-soft-2);
+}
+.erp-launcher__icon {
+  position: relative;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: var(--erp-tile-radius);
+  transition:
+    transform 140ms ease,
+    box-shadow 140ms ease;
+}
+a.erp-launcher__tile:is(:hover, :focus-visible) .erp-launcher__icon {
+  box-shadow: 0 8px 18px -8px color-mix(in oklab, var(--eh) 70%, transparent);
+}
+a.erp-launcher__tile:active .erp-launcher__icon {
+  box-shadow: none;
+  transform: scale(0.96);
+}
+.erp-launcher__glyph {
+  width: 1.625rem;
+  height: 1.625rem;
+}
+.erp-launcher__label {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+/* The screen a search matched inside the app; the tile opens it. */
+.erp-launcher__hint {
+  overflow: hidden;
+  max-width: 100%;
+  margin-top: -0.25rem;
+  color: var(--eh-ink);
+  font-size: 0.6875rem;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Pin toggle in the tile's corner: shown on hover, on keyboard focus, and always on touch. */
+.erp-launcher__pin {
+  position: absolute;
+  inset-block-start: 0.25rem;
+  inset-inline-end: 0.25rem;
+  display: grid;
+  width: 1.5rem;
+  height: 1.5rem;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-2);
+  opacity: 0;
+  transition:
+    opacity 120ms ease,
+    color 120ms ease;
+}
+.erp-launcher__cell:hover .erp-launcher__pin,
+.erp-launcher__tile:focus-visible + .erp-launcher__pin,
+.erp-launcher__pin:focus-visible {
+  opacity: 1;
+}
+.erp-launcher__pin:hover,
+.erp-launcher__pin[aria-pressed='true'] {
+  border-color: var(--eh-line);
+  color: var(--eh-ink);
+}
+@media (hover: none) {
+  .erp-launcher__pin {
+    opacity: 0.75;
+  }
+}
+
+/* Apps the viewer cannot open yet: soft tiles with a lock, under the way to get them. */
+.erp-launcher__locked {
+  padding-top: 1.25rem;
+  border-top: 1px dashed var(--border);
+}
+.erp-launcher__locked-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.625rem;
+}
+.erp-launcher__locked-head .erp-launcher__heading {
+  margin-bottom: 0;
+}
+.erp-launcher__tile--locked {
+  color: var(--text-2);
+}
+.erp-launcher__lock {
+  position: absolute;
+  inset-block-end: -0.25rem;
+  inset-inline-end: -0.25rem;
+  display: grid;
+  width: 1.125rem;
+  height: 1.125rem;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-2);
+}
+.erp-launcher__unlock {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.375rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+}
+.erp-launcher__unlock:hover {
+  background: var(--surface-2);
+}
+
+.erp-launcher-menu {
+  position: fixed;
+  z-index: 200;
+  display: flex;
+  overflow: hidden;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 16px 48px rgb(0 0 0 / 0.18);
+  outline: none;
+  transform-origin: top left;
+  animation: erp-launcher-in 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+[dir='rtl'] .erp-launcher-menu {
+  transform-origin: top right;
+}
+@keyframes erp-launcher-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+}
+.erp-launcher-menu .erp-launcher {
+  flex: 1;
+  gap: 0.625rem;
+  padding: 0.75rem 0.75rem 0;
+}
+.erp-launcher-menu .erp-launcher__body {
+  gap: 0.875rem;
+  margin-inline: -0.75rem;
+  padding: 0 0.75rem 0.75rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.erp-launcher-menu .erp-launcher__grid {
+  grid-template-columns: repeat(auto-fill, minmax(5.25rem, 1fr));
+  gap: 0.125rem;
+}
+.erp-launcher-menu .erp-launcher__tile {
+  padding: 0.625rem 0.25rem 0.5rem;
+}
+.erp-launcher-menu .erp-launcher__icon {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+.erp-launcher-menu .erp-launcher__glyph {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.erp-launcher-menu .erp-launcher__label {
+  font-size: 0.75rem;
+}
+.erp-launcher-menu__all {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  margin-inline: -0.75rem;
+  padding: 0.625rem;
+  border-top: 1px solid var(--border);
+  color: var(--text-2);
+  font-weight: 600;
+}
+.erp-launcher-menu__all:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+/* Sized here too: the admin console mounts the trigger outside the shell header. */
+.erp-launcher__trigger {
+  inline-size: var(--app-header-control, 2.75rem);
+  block-size: var(--app-header-control, 2.75rem);
+}
+.erp-launcher__trigger[aria-expanded='true'] {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .erp-launcher-menu {
+    animation: none;
+  }
+  .erp-launcher__tile,
+  .erp-launcher__icon,
+  .erp-launcher__pin {
+    transition: none;
+  }
+  a.erp-launcher__tile:hover .erp-launcher__icon,
+  a.erp-launcher__tile:active .erp-launcher__icon {
+    transform: none;
+  }
+}
+
+/* ── App context (shell header) ──────────────────────────────────────── */
+
+/* The app the viewer is in, beside the brand: its chip, name and open section. */
+.app-context {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-inline-size: 0;
+  max-inline-size: min(28rem, 40vw);
+  min-block-size: var(--app-header-control, 2.25rem);
+  margin-inline-start: 0.25rem;
+  padding-inline: 0.375rem 0.5rem;
+  border-radius: 0.5rem;
+  color: var(--text);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+.app-context:hover,
+.app-context[aria-expanded='true'] {
+  background: var(--surface-2);
+}
+.app-context__chip {
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+}
+.app-context__title,
+.app-context__crumb {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.app-context__title {
+  flex: 0 1 auto;
+}
+.app-context__sep {
+  color: var(--text-3, var(--text-2));
+  font-weight: 400;
+}
+.app-context__crumb {
+  flex: 1 1 auto;
+  color: var(--text-2);
+  font-weight: 500;
+}
+.app-context__caret {
+  flex: none;
+  color: var(--text-2);
+  transition: transform 120ms ease;
+}
+.app-context[aria-expanded='true'] .app-context__caret {
+  transform: rotate(180deg);
+}
+
+/* Its sections, dropped from the name: the way around an app on a phone. */
+.app-context-menu {
+  position: fixed;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.375rem;
+  border: 1px solid var(--border);
+  border-radius: 0.875rem;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 16px 48px rgb(0 0 0 / 0.18);
+  transform-origin: top left;
+  animation: erp-launcher-in 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+[dir='rtl'] .app-context-menu {
+  transform-origin: top right;
+}
+.app-context-menu__head {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  margin-block-end: 0.25rem;
+  padding: 0.5rem 0.5rem 0.625rem;
+  border-block-end: 1px solid var(--border);
+}
+.app-context-menu__title {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+.app-context-menu__description {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: 0.75rem;
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.app-context-menu__list,
+.app-context-tabs__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.app-context-menu__list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+.app-context-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-block-size: 2.25rem;
+  padding-inline: 0.625rem;
+  border-radius: 0.5rem;
+  color: var(--text-2);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  text-decoration: none;
+  outline: none;
+}
+.app-context-menu__item:hover,
+.app-context-menu__item:focus-visible {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.app-context-menu__item:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.app-context-menu__item[aria-current='page'] {
+  background: var(--eh-soft);
+  color: var(--eh-ink);
+  font-weight: 600;
+}
+
+/* The same sections as tabs across the header's centre, on screens with room. */
+.app-context-tabs {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.app-context-tabs__list {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+  padding-block: 0.125rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.app-context-tabs__list::-webkit-scrollbar {
+  display: none;
+}
+.app-context-tabs__tab {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2rem;
+  padding-inline: 0.75rem;
+  border-radius: 0.5rem;
+  color: var(--text-2);
+  font-size: 0.8125rem;
+  font-weight: 550;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.app-context-tabs__tab:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.app-context-tabs__tab[aria-current='page'] {
+  background: var(--eh-soft);
+  color: var(--eh-ink);
+  font-weight: 650;
+}
+
+@media (max-width: 767px) {
+  .app-context {
+    gap: 0.375rem;
+    max-inline-size: 100%;
+    margin-inline-start: 0;
+    padding-inline: 0.25rem 0.375rem;
+  }
+  .app-context__sep,
+  .app-context__crumb {
+    display: none;
+  }
+}
+@media (pointer: coarse) {
+  .app-context-menu__item {
+    min-block-size: 2.75rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-context-menu {
+    animation: none;
+  }
+  .app-context__caret {
+    transition: none;
+  }
+}
+
+/* ── Rail ────────────────────────────────────────────────────────────── */
+
+.erp-rail {
+  width: var(--erp-rail-w, 14.5rem);
+  background: var(--surface);
+}
+.erp-rail[data-collapsed='true'] {
+  --erp-rail-w: 3.5rem;
+}
+.erp-rail__identity {
+  padding: 0.5rem;
+}
+.erp-rail__workspace {
+  min-block-size: 2.75rem;
+}
+.erp-rail__search,
+.erp-rail__command {
+  min-block-size: 2.25rem;
+}
+.erp-rail__search-icon {
+  inset-inline-start: 0.625rem;
+}
+.erp-rail__category {
+  min-block-size: 1.75rem;
+  letter-spacing: 0.01em;
+}
+.erp-rail__nav {
+  margin-block-start: 0.25rem;
+  scrollbar-width: thin;
+}
+.erp-rail__link {
+  position: relative;
+  min-block-size: 2rem;
+}
+.erp-rail__link[data-context] {
+  background-color: var(--eh-soft);
+  color: var(--text);
+}
+.erp-rail__link[aria-current='page'] {
+  background: var(--eh-soft);
+  color: var(--text);
+  font-weight: 600;
+}
+.erp-rail__link[aria-current='page']::before,
+.erp-rail[data-collapsed='true'] .erp-rail__link[data-context]::before {
+  content: '';
+  position: absolute;
+  inset-block: 0.45rem;
+  inset-inline-start: 0;
+  inline-size: 2px;
+  border-radius: 2px;
+  background: var(--eh-ink);
+}
+.erp-rail__link[aria-current='page'] .erp-chip {
+  background: var(--eh-soft-2);
+  color: var(--eh-ink);
+}
+.erp-rail__cat-dot {
+  background: var(--eh-ink);
+}
+.erp-rail__sub {
+  border-color: var(--border);
+}
+.erp-rail__sub .erp-rail__link {
+  min-block-size: 1.875rem;
+}
+.erp-rail__unpin {
+  inset-inline-end: 0.25rem;
+}
+.erp-rail-dialog {
+  position: fixed;
+  inset: 0 auto 0 0;
+  inset-inline: 0 auto;
+  inline-size: min(21rem, 92vw);
+  block-size: 100dvh;
+  max-inline-size: none;
+  max-block-size: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-inline-end: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 12px 48px oklch(0 0 0 / 0.22);
+}
+.erp-rail-dialog::backdrop {
+  background: oklch(0.13 0.02 260 / 0.46);
+  backdrop-filter: blur(2px);
+}
+.erp-rail-dialog .erp-rail {
+  inline-size: 100%;
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+.erp-rail__drawer-heading {
+  padding-block: max(0.25rem, env(safe-area-inset-top)) 0.25rem;
+  padding-inline: 1rem 0.5rem;
+}
+.erp-rail__drawer-footer {
+  padding: 0.5rem 0.75rem max(0.5rem, env(safe-area-inset-bottom));
+}
+.erp-rail-dialog :is(.erp-rail__link, .erp-rail__search, .erp-rail__command) {
+  min-block-size: 2.75rem;
+}
+.erp-rail-dialog .erp-rail__category {
+  min-block-size: 2.5rem;
+}
+
+/* ── Page header ─────────────────────────────────────────────────────── */
+
+.erp-crumbs a:hover {
+  color: var(--eh-ink, var(--text));
+}
+
+/* ── Segments (status tabs, periods) ─────────────────────────────────── */
+
+.erp-segments [aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--eh-ink, var(--text));
+  box-shadow:
+    inset 0 -2px 0 var(--eh, var(--accent)),
+    0 1px 2px color-mix(in oklab, var(--text) 12%, transparent);
+}
+.erp-segments__count {
+  background: color-mix(in oklab, var(--text) 8%, transparent);
+}
+.erp-segments [aria-pressed='true'] .erp-segments__count {
+  background: var(--eh-soft-2, var(--accent-bg));
+  color: var(--eh-ink, var(--text));
+}
+
+/* ── Tables ──────────────────────────────────────────────────────────── */
+
+.erp-table thead {
+  background: color-mix(in oklab, var(--eh, var(--accent)) 6%, var(--surface-2));
+}
+.erp-table tbody tr[tabindex]:hover,
+.erp-table tbody tr[tabindex]:focus-visible {
+  background: var(--eh-soft, var(--surface-2));
+}
+.erp-table tbody tr[tabindex]:hover td:first-child {
+  box-shadow: inset 2px 0 0 var(--eh, var(--accent));
+}
+[dir='rtl'] .erp-table tbody tr[tabindex]:hover td:first-child {
+  box-shadow: inset -2px 0 0 var(--eh, var(--accent));
+}
+.erp-table td {
+  padding-block: var(--erp-cell-y, 0.6rem);
+  padding-inline: var(--erp-cell-x, 0.75rem);
+}
+/* Row headers (a totals row's label, a section row) pad like the cells beside them. */
+:where(.erp-table tbody th, .erp-table tfoot th) {
+  padding-block: var(--erp-cell-y, 0.6rem);
+  padding-inline: var(--erp-cell-x, 0.75rem);
+}
+
+/* ── Stat tiles ──────────────────────────────────────────────────────── */
+
+.erp-stat {
+  position: relative;
+  overflow: hidden;
+  background:
+    linear-gradient(160deg, var(--eh-soft, var(--surface)) 0%, var(--surface) 70%), var(--surface);
+  border-color: var(--eh-line, var(--border));
+}
+.erp-stat::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+  background: var(--eh-grad, var(--accent));
+  opacity: 0.85;
+}
+.erp-stat[data-tone='good']::after {
+  background: var(--good);
+}
+.erp-stat[data-tone='warn']::after {
+  background: var(--warn);
+}
+.erp-stat[data-tone='bad']::after {
+  background: var(--bad);
+}
+.erp-stat__spark path {
+  stroke: var(--eh, var(--accent));
+}
+.erp-stat__spark .erp-stat__spark-fill {
+  fill: color-mix(in oklab, var(--eh, var(--accent)) 18%, transparent);
+  stroke: none;
+}
+
+/* ── Status mix bar (hubs, home) ─────────────────────────────────────── */
+
+.erp-mix > [data-tone='neutral'] {
+  background: color-mix(in oklab, var(--text) 22%, transparent);
+}
+.erp-mix > [data-tone='accent'] {
+  background: var(--eh, var(--accent));
+}
+.erp-mix > [data-tone='good'] {
+  background: var(--good);
+}
+.erp-mix > [data-tone='warn'] {
+  background: var(--warn);
+}
+.erp-mix > [data-tone='bad'] {
+  background: var(--bad);
+}
+.erp-dot[data-tone='neutral'] {
+  background: color-mix(in oklab, var(--text) 35%, transparent);
+}
+.erp-dot[data-tone='accent'] {
+  background: var(--eh, var(--accent));
+}
+.erp-dot[data-tone='good'] {
+  background: var(--good);
+}
+.erp-dot[data-tone='warn'] {
+  background: var(--warn);
+}
+.erp-dot[data-tone='bad'] {
+  background: var(--bad);
+}
+
+/* ── Cards + panels ──────────────────────────────────────────────────── */
+
+.erp-card {
+  border-color: var(--border);
+  background: var(--surface);
+  transition: border-color 120ms ease;
+}
+:where(.erp-card) {
+  border-radius: var(--erp-card-radius);
+}
+:is(a, button).erp-card:is(:hover, :focus-visible) {
+  border-color: var(--eh-line, color-mix(in oklab, var(--accent) 48%, var(--border)));
+}
+:is(a, button).erp-card:focus-visible {
+  outline: 2px solid var(--eh-ink, var(--accent));
+  outline-offset: 2px;
+}
+.erp-panel > header {
+  background: linear-gradient(90deg, var(--eh-soft, transparent), transparent 70%);
+}
+.erp-panel > header h2::before {
+  content: '';
+  display: inline-block;
+  width: 0.4rem;
+  height: 0.4rem;
+  margin-inline-end: 0.45rem;
+  border-radius: 999px;
+  background: var(--eh-grad, var(--accent));
+  vertical-align: 0.1em;
+}
+
+/* ── Boards ──────────────────────────────────────────────────────────── */
+
+.erp-board__col {
+  background: color-mix(in oklab, var(--eh, var(--accent)) 4%, var(--surface-2));
+}
+.erp-board__col[data-tone='neutral'] .erp-board__dot {
+  background: color-mix(in oklab, var(--text) 40%, transparent);
+}
+.erp-board__col[data-tone='accent'] .erp-board__dot {
+  background: var(--eh, var(--accent));
+}
+.erp-board__col[data-tone='good'] .erp-board__dot {
+  background: var(--good);
+}
+.erp-board__col[data-tone='warn'] .erp-board__dot {
+  background: var(--warn);
+}
+.erp-board__col[data-tone='bad'] .erp-board__dot {
+  background: var(--bad);
+}
+.erp-board__count {
+  background: color-mix(in oklab, var(--text) 8%, transparent);
+  color: var(--text-2);
+}
+.erp-board__col--droppable {
+  outline: 1px dashed var(--eh-line, var(--border-strong));
+  outline-offset: -1px;
+}
+.erp-board__col--over {
+  background: var(--eh-soft-2, var(--surface-2));
+  outline-style: solid;
+  outline-color: var(--eh, var(--accent));
+}
+.erp-board__card:hover {
+  border-color: var(--eh-line, var(--border-strong));
+}
+
+/* ── Sheets ──────────────────────────────────────────────────────────── */
+
+.erp-sheet > header {
+  background:
+    linear-gradient(135deg, var(--eh-soft-2, var(--surface-2)), var(--surface) 75%), var(--surface);
+  box-shadow: inset 0 3px 0 var(--eh, var(--accent));
+}
+
+/* ── Empty / locked states ───────────────────────────────────────────── */
+
+.erp-app .design-empty-state__icon,
+.erp-overlay .design-empty-state__icon {
+  background: var(--eh-soft-2, var(--surface-2));
+  color: var(--eh-ink, var(--text-3));
+}
+
+/* ── Home hero ───────────────────────────────────────────────────────── */
+
+.erp-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.5rem;
+  border: 1px solid var(--eh-line);
+  border-radius: var(--erp-section-radius);
+  background:
+    radial-gradient(
+      90% 140% at 100% 0%,
+      color-mix(in oklab, var(--eh-2) 22%, transparent),
+      transparent 60%
+    ),
+    radial-gradient(
+      80% 120% at 0% 100%,
+      color-mix(in oklab, var(--eh) 20%, transparent),
+      transparent 55%
+    ),
+    var(--surface);
+}
+.erp-hero__identity {
+  display: flex;
+  min-inline-size: 0;
+  flex: 1 1 16rem;
+  align-items: center;
+  gap: 0.75rem;
+}
+.erp-hero__title {
+  color: var(--eh-ink);
+}
+.erp-metric-strip {
+  display: grid;
+  min-inline-size: 0;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1px solid var(--eh-line, var(--border));
+  border-radius: var(--erp-card-radius);
+  background: color-mix(in oklab, var(--surface) 85%, transparent);
+}
+.erp-metric-strip > div {
+  display: flex;
+  min-inline-size: 0;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 0.5rem clamp(0.5rem, 1.2cqi, 0.875rem);
+  overflow-wrap: anywhere;
+}
+.erp-metric-strip > div + div {
+  border-inline-start: 1px solid var(--eh-line, var(--border));
+}
+.erp-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+@container erp-page (max-width: 42rem) {
+  .erp-hero__identity,
+  .erp-hero__stats,
+  .erp-hero__actions {
+    flex-basis: 100%;
+  }
+}
+.erp-band {
+  border: 1px solid var(--eh-line);
+  border-radius: var(--erp-section-radius);
+  background: var(--surface);
+}
+.erp-home-pulse {
+  container: erp-home-pulse / inline-size;
+}
+.erp-home-pulse__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.375rem 0.75rem;
+  margin-block-end: 0.625rem;
+}
+
+@container erp-home-pulse (min-width: 27rem) and (width < 54.625rem) {
+  .erp-home-pulse__grid:has(> :nth-child(4):last-child) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container erp-home-pulse (min-width: 27rem) and (width < 40.75rem) {
+  .erp-home-pulse__grid:has(> :nth-child(3):last-child) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .erp-home-pulse__grid:has(> :nth-child(3):last-child) > :last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@container erp-home-pulse (min-width: 40.75rem) {
+  .erp-home-pulse__grid:has(> :nth-child(3):last-child) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container erp-home-pulse (min-width: 54.625rem) {
+  .erp-home-pulse__grid:has(> :nth-child(4):last-child) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.erp-public-nav__link[aria-current] {
+  box-shadow: inset 0 -2px var(--accent);
+}
+/* ── Palette dialog ──────────────────────────────────────────────────── */
+
+/* The dimmed, blurred page behind a module's own dialog (as behind a sheet). */
+.erp-backdrop {
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
+  backdrop-filter: blur(8px);
+}
+
+.erp-palette [aria-selected='true'] {
+  background: var(--eh-soft-2);
+  color: var(--text);
+}
+.erp-kbd {
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  padding: 0 0.3rem;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--text-2);
+  background: var(--surface-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .erp-rail,
+  .erp-card,
+  .erp-page__header,
+  .erp-page[data-condense] .erp-page__lede {
+    transition: none;
+  }
+  a.erp-card:hover,
+  button.erp-card:hover {
+    transform: none;
+  }
+}
+
+/* ── Lists: cursor, ticks, bulk bar ──────────────────────────────────── */
+
+/*
+ * The cursor bar joins the row's own focus ring (Tailwind's ring variables)
+ * instead of replacing it, so a focused cursor row shows both. The
+ * :focus-visible rule outranks the ring utility's own box-shadow.
+ */
+.erp-table tr[data-active='true'],
+.erp-cursor-row[data-active='true'] {
+  --erp-cursor-bar: inset 3px 0 0 var(--eh);
+  background: var(--eh-soft);
+}
+[dir='rtl'] .erp-table tr[data-active='true'],
+[dir='rtl'] .erp-cursor-row[data-active='true'] {
+  --erp-cursor-bar: inset -3px 0 0 var(--eh);
+}
+.erp-table tr[data-active='true'],
+.erp-cursor-row[data-active='true'],
+.erp-table tr[data-active='true']:focus-visible,
+.erp-cursor-row[data-active='true']:focus-visible {
+  box-shadow:
+    var(--erp-cursor-bar), var(--tw-ring-offset-shadow, 0 0 #0000),
+    var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow, 0 0 #0000);
+}
+.erp-table tr.erp-row--ticked {
+  background: var(--eh-soft-2);
+}
+.erp-check {
+  width: 0.875rem;
+  height: 0.875rem;
+  cursor: pointer;
+  vertical-align: middle;
+}
+.erp-bulk {
+  animation: erp-bulk-in 140ms var(--viz-ease, ease) both;
+}
+@keyframes erp-bulk-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/*
+ * Focus moved onto something that is no control of its own (a list, a
+ * heading, an empty state: focusLanding marks it) still shows where it went,
+ * even under outline-none; a landing that draws its own focus-visible ring
+ * (KpiRow, a board) keeps that one alone.
+ */
+[data-erp-landing]:focus-visible:not([class*='focus-visible:ring']) {
+  outline: 2px solid color-mix(in oklab, var(--accent) 70%, transparent);
+  outline-offset: -2px;
+}
+
+/* ── Visual enrichment layer (ported from archived linear-erp ui-enrichment.css) ── */
+
+.erp-card-rich {
+  position: relative;
+  isolation: isolate;
+  transition:
+    box-shadow 200ms var(--viz-ease, ease),
+    border-color 180ms var(--viz-ease, ease);
+}
+:root.dark .erp-card-rich::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 0;
+  background: linear-gradient(180deg, oklch(1 0 0 / 0.04) 0%, transparent 42%);
+}
+.erp-card-rich > * {
+  position: relative;
+  z-index: 1;
+}
+.erp-card-rich:hover {
+  border-color: var(--eh-line);
+}
+
+.erp-stat,
+.erp-section {
+  position: relative;
+}
+:root.dark .erp-stat::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(180deg, oklch(1 0 0 / 0.035) 0%, transparent 45%);
+}
+
+.erp-skeleton-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.erp-pulse-ring {
+  position: relative;
+}
+
+.erp-pipeline {
+  display: inline-flex;
+  max-width: 100%;
+  flex-wrap: wrap;
+  align-items: stretch;
+  overflow: hidden;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: color-mix(in oklab, var(--surface) 75%, var(--bg));
+}
+.erp-pipeline__step {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.3rem 0.65rem;
+  font-size: 0.72rem;
+  font-weight: 500;
+  line-height: 1.25;
+  color: var(--ink3);
+  border-inline-end: 1px solid var(--border);
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+}
+.erp-pipeline__step:last-child {
+  border-inline-end: 0;
+}
+.erp-pipeline__step[data-state='done'] {
+  color: var(--ink2);
+  background: color-mix(in oklab, var(--eh) 5%, var(--surface));
+}
+.erp-pipeline__step[data-state='current'] {
+  color: var(--eh-contrast);
+  background: var(--eh);
+  font-weight: 600;
+}
+button.erp-pipeline__step:not(:disabled):hover {
+  background: var(--eh-soft-2);
+  color: var(--eh-ink);
+  cursor: pointer;
+}
+
+.erp-pending-bar,
+.erp-undo-bar,
+.erp-chord-hud {
+  backdrop-filter: blur(10px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .erp-kpi-reveal {
+    animation: erp-kpi-settle 220ms var(--viz-ease, ease) both;
+  }
+  .erp-pending-bar,
+  .erp-undo-bar,
+  .erp-chord-hud {
+    animation: erp-float-in 160ms var(--viz-ease, ease) both;
+  }
+  .erp-ribbon {
+    animation: erp-kpi-settle 180ms var(--viz-ease, ease) both;
+  }
+  .erp-skeleton-shimmer::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      oklch(0.65 0 0 / 0.08) 50%,
+      transparent 100%
+    );
+    animation: erp-shimmer 1.6s ease-in-out infinite;
+  }
+  .erp-pulse-ring::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: 0 0 0 0 currentColor;
+    animation: erp-pulse-halo 2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+}
+
+@keyframes erp-kpi-settle {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes erp-float-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes erp-shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes erp-pulse-halo {
+  70% {
+    box-shadow: 0 0 0 6px transparent;
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+/* Keep accent chips readable in both light and dark themes (host --accent is a button fill). */
+.erp-app .design-chip--accent,
+.erp-overlay .design-chip--accent {
+  color: var(--eh-ink, oklch(0.38 0.12 160));
+  background: var(--eh-soft, color-mix(in oklab, var(--accent) 14%, var(--surface)));
+  border-color: var(--eh-line, color-mix(in oklab, var(--accent) 32%, var(--border)));
+}
+:root.dark .erp-app .design-chip--accent,
+:root.dark .erp-overlay .design-chip--accent {
+  color: var(--eh-ink, oklch(0.86 0.12 160));
+}
+
+/* ── Supabase micro-UX: hover-copy, cell-copy flash, scroll-fade, pinned col ── */
+
+@media (hover: hover) {
+  .erp-copyable .erp-copy-reveal {
+    opacity: 0;
+    transition: opacity 0.15s ease;
+  }
+  .erp-copyable:hover .erp-copy-reveal,
+  .erp-copyable:focus-within .erp-copy-reveal,
+  .erp-copyable .erp-copy-reveal:focus-visible,
+  .erp-copyable .erp-copy-reveal[data-copied],
+  .erp-copyable .erp-copy-reveal[data-failed] {
+    opacity: 1;
+  }
+}
+
+.erp-cell-copied {
+  background-color: var(--eh-soft-2, color-mix(in oklab, var(--accent) 18%, var(--surface))) !important;
+  outline: 1px solid var(--eh-line, var(--accent));
+  outline-offset: -1px;
+}
+
+@property --erp-fade-start {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --erp-fade-end {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+.erp-scroll-fade {
+  --erp-fade-size: 1.75rem;
+  --erp-fade-dir: right;
+  --erp-fade-start-pos: 0;
+  --erp-fade-end-pos: 100%;
+  scroll-padding-inline: var(--erp-fade-size);
+  scrollbar-width: none;
+}
+.erp-scroll-fade::-webkit-scrollbar {
+  display: none;
+}
+.erp-scroll-fade:dir(rtl) {
+  --erp-fade-dir: left;
+  --erp-fade-start-pos: 100%;
+  --erp-fade-end-pos: 0;
+}
+
+@supports (animation-timeline: scroll()) {
+  .erp-scroll-fade {
+    mask:
+      linear-gradient(#000, #000) no-clip subtract,
+      linear-gradient(to var(--erp-fade-dir), #000, transparent) var(--erp-fade-start-pos) 0 /
+        var(--erp-fade-start) 100% no-repeat no-clip,
+      linear-gradient(to var(--erp-fade-dir), transparent, #000) var(--erp-fade-end-pos) 0 /
+        var(--erp-fade-end) 100% no-repeat no-clip;
+    animation:
+      erp-reveal-fade-start linear both,
+      erp-hide-fade-end linear both;
+    animation-timeline: scroll(self inline);
+    animation-range:
+      0 var(--erp-fade-size),
+      calc(100% - var(--erp-fade-size)) 100%;
+  }
+}
+
+@keyframes erp-reveal-fade-start {
+  to {
+    --erp-fade-start: var(--erp-fade-size);
+  }
+}
+
+@keyframes erp-hide-fade-end {
+  from {
+    --erp-fade-end: var(--erp-fade-size);
+  }
+}
+
+.erp-col-pinned {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 2;
+  background: var(--surface, var(--panel));
+}
+thead th.erp-col-pinned {
+  z-index: 4;
+  background: var(--surface-2, var(--panel2, var(--panel)));
+}
+tr:hover > td.erp-col-pinned {
+  background: var(--surface-2, var(--panel2, var(--panel)));
+}
+.erp-col-pinned[data-pinned-edge='true'] {
+  box-shadow:
+    1px 0 0 var(--border),
+    4px 0 10px -4px rgb(0 0 0 / 0.14);
+}
+
+.erp-rail-resizer {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: -3px;
+  width: 6px;
+  cursor: col-resize;
+  z-index: 20;
+  background: transparent;
+  transition: background-color 0.15s ease;
+}
+.erp-rail-resizer:hover,
+.erp-rail-resizer:focus-visible,
+.erp-rail-resizer[data-dragging='true'] {
+  background: var(--eh-line, var(--accent));
+}
+
+/* ── Print a record: only the open sheet, full width, no chrome ──────── */
+
+@media print {
+  body:has(.erp-overlay .erp-sheet) > :not(.erp-overlay) {
+    display: none !important;
+  }
+  .erp-overlay {
+    position: static !important;
+    display: block !important;
+  }
+  .erp-overlay > button,
+  .erp-sheet footer,
+  .erp-sheet header button,
+  .erp-sheet .erp-sheet-tools {
+    display: none !important;
+  }
+  .erp-sheet {
+    max-width: none !important;
+    height: auto !important;
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+  .erp-sheet > div {
+    overflow: visible !important;
+  }
+  :where(
+    .erp-rail,
+    .erp-page__actions,
+    .erp-toolbar:not(:has(.shared-field), [data-print='params']),
+    .erp-section__actions,
+    .erp-section__chevron,
+    .erp-split__reopen,
+    .erp-split__aside > header button,
+    .erp-view-toggle,
+    .erp-kpis-hidden,
+    .erp-page__body nav:has(> button[aria-keyshortcuts='ArrowLeft']),
+    [data-print='hide']
+  ) {
+    display: none !important;
+  }
+  /*
+   * A toolbar of report parameters (a labelled day or register, or one marked
+   * print="params") prints its values, not its controls: the chosen segment
+   * and a switch's state read as text. A search landmark holding a SearchField
+   * stays, so the field's own print line can show.
+   */
+  :where(.erp-toolbar)
+    :where(button, [role='search']:not(:has(.erp-search)), input[type='search']):not(
+      .erp-switch,
+      .erp-segments > [aria-pressed='true']
+    ) {
+    display: none !important;
+  }
+  :where(.erp-toolbar) :where(input, select) {
+    border: 0 !important;
+    padding: 0 !important;
+    appearance: none;
+    background: none !important;
+    box-shadow: none !important;
+  }
+  :where(.erp-toolbar--sticky, .erp-toolbar--sticky-lg) {
+    position: static !important;
+    border: 0 !important;
+    padding: 0 !important;
+    background: none !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+  }
+  :where(.erp-toolbar) :where(.erp-segments, .erp-stepper) {
+    border: 0 !important;
+    padding: 0 !important;
+    background: none !important;
+  }
+  :where(.erp-toolbar) .erp-segments::before {
+    content: attr(aria-label) ':\a0';
+  }
+  /* A period stepper reads "Year: 2026". */
+  :where(.erp-toolbar) .erp-stepper[data-print-label]::before {
+    content: attr(data-print-label) ':\a0';
+  }
+  /*
+   * A search box stays off paper, except in a toolbar of report parameters,
+   * where one with text prints as "Label: “text”" (data-print-text).
+   */
+  .erp-search:not(.erp-toolbar[data-print='params'] .erp-search) {
+    display: none !important;
+  }
+  .erp-toolbar[data-print='params'] .erp-search > * {
+    display: none !important;
+  }
+  .erp-toolbar[data-print='params'] .erp-search[data-print-text]::before {
+    content: attr(data-print-text);
+  }
+  /* A column kept off paper leaves the rest of the columns the full width. */
+  :where(.erp-columns:has(> [data-print='hide'])) {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  :where(.erp-toolbar) .erp-segments > [aria-pressed='true'] {
+    padding: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .erp-switch {
+    width: auto !important;
+    height: auto !important;
+    border: 0 !important;
+    background: none !important;
+    font-weight: 600;
+  }
+  .erp-switch > span {
+    display: none;
+  }
+  .erp-switch::after {
+    content: 'Off';
+  }
+  .erp-switch[aria-checked='true']::after {
+    content: 'On';
+  }
+  :where(.erp-page__body, .erp-split__aside) {
+    overflow: visible !important;
+  }
+  :where(.erp-split__aside) {
+    position: static !important;
+    max-height: none !important;
+  }
+  /* A closed or screen-only inspector leaves the main area the full width. */
+  :where(.erp-split[data-open='false'], .erp-split:has(> .erp-split__aside[data-print='hide'])) {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  :where(.erp-table) {
+    max-height: none !important;
+    overflow: visible !important;
+    box-shadow: none !important;
+  }
+  :where(.erp-table thead) {
+    position: static !important;
+  }
+  :where(.erp-table tr, .erp-stat) {
+    break-inside: avoid;
+  }
+  /* A board wraps its stages to the page width instead of scrolling them off paper. */
+  :where(.erp-board) {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+    overflow: visible !important;
+    padding-bottom: 0 !important;
+  }
+  :where(.erp-board__col) {
+    width: auto !important;
+    min-width: 0;
+  }
+  :where(.erp-board__col > ul) {
+    overflow: visible !important;
+  }
+  :where(.erp-board__card) {
+    break-inside: avoid;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .erp-bulk {
+    animation: none;
+  }
+}

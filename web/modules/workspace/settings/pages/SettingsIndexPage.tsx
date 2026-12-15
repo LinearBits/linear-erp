@@ -1,0 +1,172 @@
+import { useMemo } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowRight, ListTree } from 'lucide-react';
+import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
+import { erpModulePath } from '@erp/erpPaths';
+import { countOf, formatCount } from '@erp/kit/format';
+import { useScreenPref } from '@erp/hooks/useScreenPref';
+import { ButtonLink } from '@erp/components/ButtonLink';
+import { ErpPage } from '@erp/components/ErpPage';
+import { NoMatches } from '@erp/components/HubParts';
+import { PanelBoundary } from '@erp/components/PanelBoundary';
+import { ErpSection, ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
+import { groupSettings, settingHref, type SettingsPageGroup } from '../lib/settingsSearch';
+import {
+  SettingsResults,
+  SettingsSearchField,
+  useSettingsSearch,
+  useVisibleSettings,
+} from '../components/SettingsFinder';
+
+type IndexSection = SettingsPageGroup['sections'][number];
+
+/** A section whose only setting carries its own name needs no heading of its own. */
+function needsHeading(section: IndexSection, page: string): boolean {
+  const only = section.entries.length === 1 ? section.entries[0] : undefined;
+  return section.title !== page && only?.label !== section.title;
+}
+
+function PagePanel({
+  group,
+  showHints,
+}: {
+  readonly group: SettingsPageGroup;
+  readonly showHints: boolean;
+}) {
+  const count = group.sections.reduce((sum, section) => sum + section.entries.length, 0);
+  return (
+    <ErpSection
+      title={group.page}
+      count={count}
+      padded
+      className="mb-[var(--erp-gap,0.5rem)] break-inside-avoid"
+      actions={
+        <ButtonLink
+          to={group.to}
+          variant="quiet"
+          size="xs"
+          aria-label={`Open ${group.page}`}
+          title={`Open ${group.page}`}
+        >
+          <ArrowRight aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
+        </ButtonLink>
+      }
+    >
+      <div className="flex flex-col gap-2">
+        {group.sections.map((section) => (
+          <section key={section.title} className="flex flex-col gap-0.5">
+            {needsHeading(section, group.page) && (
+              <h3
+                className={cn(
+                  chromeText.xs,
+                  'font-semibold tracking-wide text-[var(--eh-ink)] uppercase',
+                )}
+              >
+                {section.title}
+              </h3>
+            )}
+            <ul className="flex flex-col">
+              {section.entries.map((entry) => (
+                <li key={entry.id}>
+                  <Link
+                    to={settingHref(entry)}
+                    title={entry.hint}
+                    className={cn(
+                      focusRing,
+                      'flex min-h-8 flex-col justify-center rounded px-1 py-0.5 text-ink2 hover:bg-[var(--eh-soft)] hover:text-ink',
+                    )}
+                  >
+                    <span className={cn(chromeText.sm, 'block truncate')}>{entry.label}</span>
+                    {showHints && entry.hint && (
+                      <span className={cn(chromeText.xs, 'block text-ink3')}>{entry.hint}</span>
+                    )}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+    </ErpSection>
+  );
+}
+
+/**
+ * `/erp/settings/all`: every setting the viewer can open, by page and panel,
+ * with one search box that drives the list from the keyboard (type, ↑/↓,
+ * Enter). Opening a setting lands on its page with the control focused. The
+ * query lives in the URL (`?q=`), so a search is a link.
+ */
+export default function SettingsIndexPage() {
+  const entries = useVisibleSettings();
+  const groups = useMemo(() => groupSettings(entries), [entries]);
+  const search = useSettingsSearch(entries);
+  const { query, finder } = search;
+  const [showHints, setShowHints] = useScreenPref<boolean>('hints', false);
+
+  return (
+    <ErpPage
+      icon={ListTree}
+      eyebrow="Settings"
+      title="All settings"
+      description={`${countOf(entries.length, 'setting')} on ${countOf(groups.length, 'page')}. Type to find one, ↑ ↓ to choose, Enter to open it.`}
+    >
+      <ErpStack>
+        <ErpToolbar
+          label="Find and show settings"
+          sticky
+          start={
+            <SettingsSearchField
+              search={search}
+              label="Find a setting"
+              placeholder="Find a setting: currency, returns, two-step, payroll…"
+              large
+              autoFocus
+            />
+          }
+          end={
+            !query.trim() && (
+              <ErpSwitch label="Descriptions" checked={showHints} onChange={setShowHints} />
+            )
+          }
+        />
+
+        {query.trim() ? (
+          finder.results.length > 0 ? (
+            <PanelBoundary what="the matching settings" resetKeys={[query]}>
+              <SettingsResults
+                finder={finder}
+                query={query}
+                footer={
+                  <p className={cn(chromeText.xs, 'text-ink3')} aria-live="polite">
+                    {`${formatCount(finder.results.length)} ${finder.results.length === 1 ? 'setting matches' : 'settings match'}.`}
+                  </p>
+                }
+              />
+            </PanelBoundary>
+          ) : (
+            <NoMatches
+              title={`No setting matches “${query.trim()}”`}
+              hint="Try a shorter word, like tax, till or leave."
+              onClear={search.clear}
+              clearLabel="Clear search"
+            />
+          )
+        ) : (
+          <div className="columns-1 gap-[var(--erp-gap,0.5rem)] md:columns-2 2xl:columns-3">
+            {groups.map((group) => (
+              <PagePanel key={group.page} group={group} showHints={showHints} />
+            ))}
+          </div>
+        )}
+        <p className={cn(chromeText.xs, 'text-ink3')} data-print="hide">
+          Looking for an area rather than one setting?{' '}
+          <Link className="text-[var(--eh-ink)] underline" to={erpModulePath('settings')}>
+            The settings overview
+          </Link>{' '}
+          shows each with its current values.
+        </p>
+      </ErpStack>
+    </ErpPage>
+  );
+}

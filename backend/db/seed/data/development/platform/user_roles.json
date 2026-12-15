@@ -1,0 +1,12 @@
+[
+  {
+    "id": "52b03a79-8302-58e5-9431-f7b478213e90",
+    "auth_user_id": "971bbbde-ee6a-5918-8b41-1f93ee54fcc5",
+    "tenant_id": null,
+    "company_id": null,
+    "role_type": "platform_admin",
+    "is_default": true,
+    "is_active": true,
+    "status": "active"
+  }
+]

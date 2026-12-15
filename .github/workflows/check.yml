@@ -1,0 +1,71 @@
+name: Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: linear-erp-oss
+      - uses: actions/checkout@v4
+        with:
+          repository: LinearBits/linear-bits-oss
+          ssh-key: ${{ secrets.PLATFORM_READ_DEPLOY_KEY }}
+          ref: main
+          path: linear-bits-oss
+          sparse-checkout: backend
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: linear-erp-oss/backend/go.mod
+          cache-dependency-path: linear-erp-oss/backend/go.sum
+      - working-directory: linear-erp-oss
+        run: make backend-native
+      - working-directory: linear-erp-oss/backend
+        env:
+          GOWORK: 'off'
+        run: |
+          go vet ./...
+          go build ./...
+          go test -v ./internal/quality -run "TestArchitecture_|TestHygiene|TestSuiteBoundaries|TestRuntimeHygiene"
+          go test -short ./... -count=1
+
+  check-web-ml-arch:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: linear-erp-oss
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: linear-erp-oss
+      - uses: actions/checkout@v4
+        with:
+          repository: LinearBits/linear-bits-oss
+          ssh-key: ${{ secrets.PLATFORM_READ_DEPLOY_KEY }}
+          ref: main
+          path: linear-bits-oss
+          sparse-checkout: |
+            packages/arch-tools
+            packages/sdk/src
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          # The workspace's pinned Node (sparse checkouts keep root files).
+          node-version-file: linear-bits-oss/.nvmrc
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: node scripts/check-arch.mjs
+      # build-erp-fields needs the host's prettier; the host's ERP test lane
+      # checks those files (kit/filterFields.test.ts).
+      - run: node scripts/generators/build-erp-packs.mjs --check
+      - run: python3 ml/services/erp/tests/test_architecture.py

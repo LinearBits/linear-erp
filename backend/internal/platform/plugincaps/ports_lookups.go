@@ -1,0 +1,98 @@
+package plugincaps
+
+import (
+	"context"
+	"time"
+)
+
+// ---------------------------------------------------------------------------
+// pos.lookup
+// ---------------------------------------------------------------------------
+
+// POSLookupPort provides cross-domain access to POS data.
+type POSLookupPort interface {
+	IncrementSessionTotals(ctx context.Context, tenantID, companyID, sessionID string, total float64, count int, cashDelta, cardDelta, mobileDelta float64) error
+	// AuthorizeSaleSession locks the session a sale or return is rung on and
+	// checks the caller may ring it there: its own cashier or a POS admin, on
+	// an open session, or on a force-closed one for an offline sale or return
+	// queued while it was open.
+	AuthorizeSaleSession(ctx context.Context, sessionID string, queuedAt *time.Time) (SaleSession, error)
+	AdjustSessionTotalsForVoid(ctx context.Context, tenantID, companyID, sessionID string, saleTotal, cashDelta, cardDelta, mobileDelta float64) error
+	// AddSessionRefund adds a return refunded on an open session to its
+	// total_refunds.
+	AddSessionRefund(ctx context.Context, tenantID, companyID, sessionID string, amount float64) error
+	// GetRegister returns a register row scoped to the request tenant/company.
+	GetRegister(ctx context.Context, registerID string) (map[string]any, error)
+	// IncrementRegisterBalance adds delta to the register drawer. Used for late
+	// (offline) cash sales whose closed session totals must stay frozen.
+	IncrementRegisterBalance(ctx context.Context, tenantID, companyID, registerID string, delta float64) error
+}
+
+// SaleSession is the cashier session a sale or return is rung on. Late marks
+// a closed session taking an offline sale or return queued before it closed.
+type SaleSession struct {
+	ID          string
+	RegisterID  string
+	CashierID   string
+	CashierName string
+	OpenedAt    time.Time
+	Late        bool
+	// QueuedAt is the client's queued_at when the server accepts it: within
+	// the session's open hours and not after the request arrived. Nil for an
+	// online request or a claim outside those bounds.
+	QueuedAt *time.Time
+}
+
+// ---------------------------------------------------------------------------
+// system.lookup
+// ---------------------------------------------------------------------------
+
+// SystemLookupPort provides cross-domain access to System configurations.
+type SystemLookupPort interface {
+	GetCompany(ctx context.Context, tenantID, companyID string) (map[string]any, error)
+	GetTenant(ctx context.Context, tenantID string) (map[string]any, error)
+	GetTenantByHosts(ctx context.Context, hosts []string) (map[string]any, error)
+	ListTenants(ctx context.Context, limit, offset int32) ([]map[string]any, int64, error)
+	ListCompanies(ctx context.Context, tenantID string, limit, offset int32) ([]map[string]any, int64, error)
+}
+
+// ---------------------------------------------------------------------------
+// hr.lookup
+// ---------------------------------------------------------------------------
+
+// HRLookupPort provides cross-domain access to HR/Employee data.
+type HRLookupPort interface {
+	GetEmployee(ctx context.Context, tenantID, companyID, employeeID string) (map[string]any, error)
+	// FindEmployeeByUser returns the employee profile linked to a user within tenant/company scope.
+	FindEmployeeByUser(ctx context.Context, tenantID, companyID, userID string) (map[string]any, error)
+	ListEmployees(ctx context.Context, filters map[string]any, limit, offset int32) ([]map[string]any, int64, error)
+}
+
+// ---------------------------------------------------------------------------
+// hr.calendar
+// ---------------------------------------------------------------------------
+
+// WorkCalendar is a company's non-working days: its weekend and its public
+// holidays (dates at midnight UTC).
+type WorkCalendar struct {
+	Weekend  map[time.Weekday]bool
+	Holidays map[time.Time]bool
+}
+
+// IsWorkingDay reports whether d is neither a weekend day nor a holiday.
+func (c WorkCalendar) IsWorkingDay(d time.Time) bool {
+	return !c.Weekend[d.Weekday()] && !c.Holidays[time.Date(d.Year(), d.Month(), d.Day(), 0, 0, 0, 0, time.UTC)]
+}
+
+// HRCalendarPort gives other modules (payroll) HR's company work calendar,
+// so unpaid leave is counted on the same working days leave is charged on.
+type HRCalendarPort interface {
+	CompanyWorkCalendar(ctx context.Context, tenantID, companyID string, from, to time.Time) (WorkCalendar, error)
+	// CompanyPayPeriod is the company's pay period (Settings > HR & payroll)
+	// containing day, inclusive.
+	CompanyPayPeriod(ctx context.Context, tenantID, companyID string, day time.Time) (start, end time.Time, err error)
+}
+
+// ---------------------------------------------------------------------------
+// sales.loyalty
+// ---------------------------------------------------------------------------

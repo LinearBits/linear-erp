@@ -1,0 +1,114 @@
+// @vitest-environment happy-dom
+import { cleanup, render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const ledger = vi.hoisted(() => ({
+  rows: [] as Record<string, unknown>[],
+  cards: {} as Record<string, string>,
+}));
+
+vi.mock('../lib/giftCardsApi', () => ({
+  useCardLedger: () => ({
+    data: { rows: ledger.rows, cards: ledger.cards },
+    error: null,
+    errorStatus: null,
+    loading: false,
+    reload: vi.fn(),
+  }),
+}));
+
+import { CardLedger } from './CardLedger';
+
+afterEach(() => {
+  cleanup();
+  ledger.rows = [];
+  ledger.cards = {};
+});
+
+function renderLedger() {
+  render(
+    <MemoryRouter>
+      <CardLedger cardId="g1" currency="USD" />
+    </MemoryRouter>,
+  );
+}
+
+const total = (label: string) =>
+  within(screen.getByLabelText('Ledger totals')).getByText(label).parentElement?.querySelector('dd')
+    ?.textContent;
+
+describe('CardLedger', () => {
+  it('totals every entry and lists the newest 50', () => {
+    ledger.rows = [
+      ...Array.from({ length: 60 }, (_, i) => ({
+        id: `r${i}`,
+        transaction_type: 'REDEEM',
+        amount: -1,
+        balance_after: 100 - i,
+      })),
+      { id: 'issue', transaction_type: 'ISSUE', amount: 100, balance_after: 100 },
+    ];
+    renderLedger();
+    expect(total('Put on')).toBe('$100.00');
+    expect(total('Spent')).toBe('$60.00');
+    const table = screen.getByRole('table', { name: 'Ledger entries' });
+    expect(table.querySelectorAll('tbody tr')).toHaveLength(50);
+    expect(screen.getByText(/newest 50 of 61 entries/)).toBeTruthy();
+  });
+
+  it('shows value taken to income at expiry as its own entry and total', () => {
+    ledger.rows = [
+      {
+        id: 'b1',
+        transaction_type: 'BREAKAGE',
+        amount: -25,
+        balance_after: 0,
+        reference_type: 'BREAKAGE',
+        reference_id: 'b1',
+        description: 'Expired: unused balance recognised as income',
+      },
+      { id: 'issue', transaction_type: 'ISSUE', amount: 25, balance_after: 25 },
+    ];
+    renderLedger();
+    expect(total('Expired, taken to income')).toBe('$25.00');
+    const table = screen.getByRole('table', { name: 'Ledger entries' });
+    expect(table.textContent).toContain('Expired balance taken to income');
+    expect(table.textContent).toContain('Expired: unused balance recognised as income');
+  });
+
+  it('links a sale’s entry to the sale from its reference, and a replacement to the other card', () => {
+    ledger.rows = [
+      {
+        id: 'charge',
+        transaction_type: 'REDEEM',
+        amount: -5,
+        reference_type: 'SALE',
+        reference_id: 's7:g1',
+      },
+      {
+        id: 'moved',
+        transaction_type: 'VOID',
+        amount: -15,
+        reference_type: 'CARD_REPLACEMENT',
+        reference_id: 'g2',
+      },
+      {
+        id: 'from',
+        transaction_type: 'ISSUE',
+        amount: 20,
+        reference_type: 'CARD_REPLACEMENT',
+        reference_id: 'g0',
+      },
+    ];
+    ledger.cards = { g2: 'GC-0002' };
+    renderLedger();
+    expect(screen.getByRole('link', { name: 'Open the sale' }).getAttribute('href')).toBe(
+      '/erp/pos/sales?record=s7',
+    );
+    expect(
+      screen.getByRole('link', { name: 'Replaced by card GC-0002' }).getAttribute('href'),
+    ).toBe('/erp/giftcards?record=g2');
+    expect(screen.getByRole('link', { name: 'Replaces an earlier card' })).toBeTruthy();
+  });
+});

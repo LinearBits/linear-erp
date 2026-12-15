@@ -1,0 +1,313 @@
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type MouseEvent,
+} from 'react';
+import { createPortal } from 'react-dom';
+import { Check, ChevronDown } from 'lucide-react';
+import { cn, focusRing } from '@linearbits/sdk/ui';
+import { navigateToAppUrl } from '@/lib/navigation/appRoute';
+import { useAppPathname } from '@/lib/navigation/useAppLocation';
+import { isPlainLeftClick } from './AppLauncher';
+import { resolveAppContext, type AppContext } from './appContext';
+import { useLauncherApps } from './launcherApps';
+import { ERP_MODULES } from './moduleRegistry';
+
+import '@erp/styles/erp.css';
+
+const MENU_WIDTH = 288;
+const MENU_MARGIN = 8;
+const ITEM = '[data-app-section]';
+
+type Open = (href: string) => void;
+
+function useAppContext(): AppContext | null {
+  const apps = useLauncherApps();
+  const pathname = useAppPathname();
+  return useMemo(() => resolveAppContext(apps, ERP_MODULES, pathname), [apps, pathname]);
+}
+
+function follow(open: Open, href: string) {
+  return (event: MouseEvent<HTMLAnchorElement>) => {
+    if (!isPlainLeftClick(event)) return;
+    event.preventDefault();
+    open(href);
+  };
+}
+
+/**
+ * The app the viewer is in, beside the brand: its icon in the app's hue, its
+ * name, and (when its sections are not drawn as tabs) the open section. With
+ * more than one section it is a button that drops the app's sections, so a
+ * phone moves around an app without opening the sidebar. On a page no app
+ * owns it shows `fallbackLabel`.
+ */
+export function AppContextIdentity({
+  fallbackLabel,
+  pageTitle,
+  sectionsInline = false,
+  onOpen = navigateToAppUrl,
+}: {
+  readonly fallbackLabel?: string | null | undefined;
+  /** The page's own title (a problem, a document); shown after the app's name. */
+  readonly pageTitle?: string | null | undefined;
+  /** True while the header draws the sections as tabs, so the name drops the open one. */
+  readonly sectionsInline?: boolean | undefined;
+  readonly onOpen?: Open | undefined;
+}) {
+  const context = useAppContext();
+  const [open, setOpen] = useState(false);
+  const [anchor, setAnchor] = useState<CSSProperties>({});
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const panelId = useId();
+  const pathname = useAppPathname();
+
+  useEffect(() => setOpen(false), [pathname]);
+
+  useLayoutEffect(() => {
+    if (!open) return undefined;
+    const place = () => {
+      const rect = triggerRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      const width = Math.min(MENU_WIDTH, window.innerWidth - MENU_MARGIN * 2);
+      const rtl = getComputedStyle(triggerRef.current!).direction === 'rtl';
+      const start = rtl ? rect.right - width : rect.left;
+      const left = Math.max(MENU_MARGIN, Math.min(start, window.innerWidth - width - MENU_MARGIN));
+      const top = rect.bottom + 6;
+      setAnchor({ top, left, width, maxHeight: window.innerHeight - top - MENU_MARGIN });
+    };
+    place();
+    window.addEventListener('resize', place);
+    return () => window.removeEventListener('resize', place);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const panel = panelRef.current;
+    const items = Array.from(panel?.querySelectorAll<HTMLElement>(ITEM) ?? []);
+    const current = items.find((item) => item.getAttribute('aria-current') === 'page') ?? items[0];
+    if (panel && current) {
+      current.focus({ preventScroll: true });
+      const view = panel.getBoundingClientRect();
+      const active = current.getBoundingClientRect();
+      if (active.top < view.top) panel.scrollBy({ top: active.top - view.top });
+      else if (active.bottom > view.bottom) panel.scrollBy({ top: active.bottom - view.bottom });
+    }
+    const dismiss = (event: Event) => {
+      const target = event.target as Node;
+      if (panelRef.current?.contains(target) || triggerRef.current?.contains(target)) return;
+      setOpen(false);
+    };
+    document.addEventListener('pointerdown', dismiss, true);
+    document.addEventListener('focusin', dismiss);
+    return () => {
+      document.removeEventListener('pointerdown', dismiss, true);
+      document.removeEventListener('focusin', dismiss);
+    };
+  }, [open]);
+
+  if (!context) {
+    return fallbackLabel ? (
+      <span className="app-header__location" title={fallbackLabel}>
+        {fallbackLabel}
+      </span>
+    ) : null;
+  }
+
+  const { app, sections, current } = context;
+  const Icon = app.icon;
+  const sectionLabel = sections.find((section) => section.href === current)?.label;
+  const crumb =
+    pageTitle && pageTitle !== app.title && pageTitle !== sectionLabel
+      ? pageTitle
+      : sectionsInline
+        ? null
+        : sectionLabel !== app.title
+          ? sectionLabel
+          : null;
+  const hasMenu = sections.length > 1;
+
+  const body = (
+    <>
+      <span aria-hidden="true" className="erp-chip app-context__chip">
+        <Icon className="size-3.5" />
+      </span>
+      <span className="app-context__title">{app.title}</span>
+      {crumb && (
+        <>
+          <span aria-hidden="true" className="app-context__sep">
+            /
+          </span>
+          <span className="app-context__crumb">{crumb}</span>
+        </>
+      )}
+      {hasMenu && <ChevronDown aria-hidden="true" className="app-context__caret size-3.5" />}
+    </>
+  );
+
+  if (!hasMenu) {
+    return (
+      <a
+        href={app.href}
+        className={cn(focusRing, 'app-context app-context__trigger')}
+        data-erp-hue={app.hue}
+        title={app.title}
+        onClick={follow(onOpen, app.href)}
+      >
+        {body}
+      </a>
+    );
+  }
+
+  const close = (refocus: boolean) => {
+    setOpen(false);
+    if (refocus) triggerRef.current?.focus({ preventScroll: true });
+  };
+
+  const onPanelKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const items = Array.from(panelRef.current?.querySelectorAll<HTMLElement>(ITEM) ?? []);
+    const index = items.indexOf(document.activeElement as HTMLElement);
+    const tabLeavesPanel =
+      event.key === 'Tab' && (event.shiftKey ? index === 0 : index === items.length - 1);
+    // Leaving the portal returns focus to its disclosure in the header.
+    if (event.key === 'Escape' || tabLeavesPanel) {
+      event.preventDefault();
+      event.stopPropagation();
+      close(true);
+      return;
+    }
+    const next =
+      event.key === 'ArrowDown'
+        ? items[(index + 1) % items.length]
+        : event.key === 'ArrowUp'
+          ? items[(index - 1 + items.length) % items.length]
+          : event.key === 'Home'
+            ? items[0]
+            : event.key === 'End'
+              ? items.at(-1)
+              : undefined;
+    if (!next) return;
+    event.preventDefault();
+    next.focus();
+  };
+
+  return (
+    <>
+      <button
+        ref={triggerRef}
+        type="button"
+        className={cn(focusRing, 'app-context app-context__trigger')}
+        data-erp-hue={app.hue}
+        aria-expanded={open}
+        aria-controls={open ? panelId : undefined}
+        title={`${app.title} sections`}
+        onClick={() => setOpen((was) => !was)}
+        onKeyDown={(event) => {
+          if (event.key !== 'ArrowDown' || open) return;
+          event.preventDefault();
+          setOpen(true);
+        }}
+      >
+        {body}
+      </button>
+      {open &&
+        createPortal(
+          <div
+            ref={panelRef}
+            id={panelId}
+            className="app-context-menu"
+            data-erp-hue={app.hue}
+            style={anchor}
+            onKeyDown={onPanelKeyDown}
+          >
+            <nav aria-label={`${app.title} sections`}>
+              <div className="app-context-menu__head">
+                <span aria-hidden="true" className="erp-chip erp-chip--solid size-7">
+                  <Icon className="size-4" />
+                </span>
+                <span className="min-w-0">
+                  <span className="app-context-menu__title">{app.title}</span>
+                  {app.description && (
+                    <span className="app-context-menu__description">{app.description}</span>
+                  )}
+                </span>
+              </div>
+              <ul className="app-context-menu__list">
+                {sections.map((section) => {
+                  const active = section.href === current;
+                  return (
+                    <li key={section.href}>
+                      <a
+                        href={section.href}
+                        data-app-section=""
+                        aria-current={active ? 'page' : undefined}
+                        className="app-context-menu__item"
+                        onClick={follow((href) => {
+                          setOpen(false);
+                          onOpen(href);
+                        }, section.href)}
+                      >
+                        <span className="min-w-0 flex-1 truncate">{section.label}</span>
+                        {active && <Check aria-hidden="true" className="size-3.5 shrink-0" />}
+                      </a>
+                    </li>
+                  );
+                })}
+              </ul>
+            </nav>
+          </div>,
+          document.body,
+        )}
+    </>
+  );
+}
+
+/**
+ * The app's sections as a row of tabs for the header's centre, on screens wide
+ * enough to hold them. The row scrolls sideways rather than wrap, and keeps the
+ * open tab in view. Nothing renders for an app with a single section.
+ */
+export function AppContextSections({ onOpen = navigateToAppUrl }: { readonly onOpen?: Open }) {
+  const context = useAppContext();
+  const listRef = useRef<HTMLUListElement>(null);
+  const current = context?.current ?? null;
+
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    const tab = list?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!list || !tab) return;
+    const view = list.getBoundingClientRect();
+    const active = tab.getBoundingClientRect();
+    if (active.left < view.left) list.scrollBy({ left: active.left - view.left - 16 });
+    else if (active.right > view.right) list.scrollBy({ left: active.right - view.right + 16 });
+  }, [current]);
+
+  if (!context || context.sections.length < 2) return null;
+  const { app, sections } = context;
+
+  return (
+    <nav className="app-context-tabs" aria-label={`${app.title} sections`} data-erp-hue={app.hue}>
+      <ul ref={listRef} className="app-context-tabs__list">
+        {sections.map((section) => (
+          <li key={section.href}>
+            <a
+              href={section.href}
+              aria-current={section.href === current ? 'page' : undefined}
+              className={cn(focusRing, 'app-context-tabs__tab')}
+              onClick={follow(onOpen, section.href)}
+            >
+              {section.label}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}

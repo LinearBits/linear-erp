@@ -1,0 +1,186 @@
+import { Plus, Trash2 } from 'lucide-react';
+import { Btn, chromeText, cn, Field, TextInput } from '@linearbits/sdk/ui';
+import { formatChange, formatQuantity } from '@erp/kit/format';
+import {
+  nextBreakQty,
+  nextKey,
+  priceFor,
+  type ItemDraft,
+  type ItemsError,
+} from '../lib/priceListItems';
+
+export interface CatalogProduct {
+  readonly name: string;
+  readonly sku: string;
+  readonly price: number;
+}
+
+/** `aria-invalid` and the error's id for a control the refused save points at. */
+function flagged(on: boolean, errorId: string) {
+  return on ? { 'aria-invalid': true, 'aria-describedby': errorId } : {};
+}
+
+/** One product on a price list: its list price, minimum quantity, and quantity breaks. */
+export function PriceListItemRow({
+  row,
+  known,
+  money,
+  mayEdit,
+  invalid,
+  errorId,
+  onEdit,
+  onRemove,
+}: {
+  readonly row: ItemDraft;
+  readonly known: CatalogProduct | undefined;
+  readonly money: (value: number) => string;
+  readonly mayEdit: boolean;
+  /** The refused save's error when it is about this row. */
+  readonly invalid: ItemsError | null;
+  /** The id of the message that explains `invalid`. */
+  readonly errorId: string;
+  readonly onEdit: (patch: Partial<ItemDraft>) => void;
+  readonly onRemove: () => void;
+}) {
+  const catalog = known?.price ?? 0;
+  const price = Number(row.price);
+  const change = catalog > 0 && price > 0 ? ((price - catalog) / catalog) * 100 : null;
+  const name = known?.name || row.productName;
+  const editTier = (key: string, patch: { minQty?: string; price?: string }) =>
+    onEdit({ tiers: row.tiers.map((t) => (t.key === key ? { ...t, ...patch } : t)) });
+
+  return (
+    <li
+      data-item={row.key}
+      className={cn(
+        'flex flex-col gap-2 px-[var(--erp-panel-pad,0.75rem)] py-2',
+        invalid !== null && 'bg-badbg',
+      )}
+    >
+      <div className="grid items-end gap-2 sm:grid-cols-[minmax(0,2fr)_7rem_6rem_auto]">
+        <div className="min-w-0">
+          <p className={cn(chromeText.sm, 'truncate font-medium text-ink')}>{name || 'Product'}</p>
+          <p className={cn(chromeText.xs, 'truncate text-ink3 tabular-nums')}>
+            {[
+              known?.sku || row.sku,
+              catalog > 0 ? `catalog ${money(catalog)}` : '',
+              change !== null ? formatChange(change) : '',
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+        </div>
+        <Field label="List price" dense>
+          <TextInput
+            inputMode="decimal"
+            className="text-end tabular-nums"
+            {...flagged(invalid?.field === 'price', errorId)}
+            value={row.price}
+            disabled={!mayEdit}
+            onChange={(e) => onEdit({ price: e.target.value })}
+          />
+        </Field>
+        <Field label="Min. qty" dense>
+          <TextInput
+            inputMode="decimal"
+            className="text-end tabular-nums"
+            {...flagged(invalid?.field === 'minQty', errorId)}
+            value={row.minQty}
+            placeholder="Any"
+            disabled={!mayEdit}
+            onChange={(e) => onEdit({ minQty: e.target.value })}
+          />
+        </Field>
+        {mayEdit && (
+          <div className="flex gap-1" data-print="hide">
+            <Btn
+              size="xs"
+              variant="ghost"
+              icon={<Plus className="size-3" />}
+              aria-label={`Add a quantity break to ${name || 'this product'}`}
+              onClick={() =>
+                onEdit({
+                  tiers: [
+                    ...row.tiers,
+                    {
+                      key: nextKey('t'),
+                      minQty: String(nextBreakQty(row.tiers)),
+                      price: row.price,
+                    },
+                  ],
+                })
+              }
+            >
+              Break
+            </Btn>
+            <Btn
+              size="xs"
+              variant="quiet"
+              aria-label={`Remove ${name || 'product'}`}
+              title={`Remove ${name || 'product'}`}
+              icon={<Trash2 className="size-3" />}
+              onClick={onRemove}
+            />
+          </div>
+        )}
+      </div>
+      {row.tiers.length > 0 && (
+        <ul aria-label="Quantity breaks" className="flex flex-wrap gap-2 ps-0 sm:ps-4">
+          {row.tiers.map((tier) => {
+            const flag = flagged(invalid?.field === 'tier' && invalid.tier === tier.key, errorId);
+            return (
+              <li
+                key={tier.key}
+                className="flex items-end gap-1 rounded border border-edge bg-panel2 px-2 py-1"
+              >
+                <Field label="From qty" dense>
+                  <TextInput
+                    inputMode="numeric"
+                    className="w-16 text-end tabular-nums"
+                    {...flag}
+                    value={tier.minQty}
+                    disabled={!mayEdit}
+                    onChange={(e) => editTier(tier.key, { minQty: e.target.value })}
+                  />
+                </Field>
+                <Field label="Price" dense>
+                  <TextInput
+                    inputMode="decimal"
+                    className="w-20 text-end tabular-nums"
+                    {...flag}
+                    value={tier.price}
+                    disabled={!mayEdit}
+                    onChange={(e) => editTier(tier.key, { price: e.target.value })}
+                  />
+                </Field>
+                {mayEdit && (
+                  <Btn
+                    size="xs"
+                    variant="quiet"
+                    data-print="hide"
+                    aria-label="Remove this break"
+                    title="Remove this break"
+                    icon={<Trash2 className="size-3" />}
+                    onClick={() => onEdit({ tiers: row.tiers.filter((t) => t.key !== tier.key) })}
+                  />
+                )}
+              </li>
+            );
+          })}
+          <li className={cn(chromeText.xs, 'self-center text-ink3 tabular-nums')}>
+            {[
+              Math.max(1, Number(row.minQty) || 0),
+              ...row.tiers.map((t) => Number(t.minQty)).filter((q) => q > 1),
+            ]
+              .sort((a, b) => a - b)
+              .flatMap((q) => {
+                const price = priceFor(row, q);
+                return price === null ? [] : [`${formatQuantity(q)}+ at ${money(price)}`];
+              })
+              .join(' · ')}
+          </li>
+        </ul>
+      )}
+    </li>
+  );
+}

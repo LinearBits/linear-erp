@@ -1,0 +1,417 @@
+import { useId, useState } from 'react';
+import { Trash2 } from 'lucide-react';
+import { Btn, chromeText, cn, Field, TextInput } from '@linearbits/sdk/ui';
+import type { ErpRecord } from '@erp/kit/entity';
+import { formatMoney } from '@erp/kit/format';
+import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useErpRole } from '@erp/hooks/useErpSession';
+import { Segments } from '@erp/components/Segments';
+import { Sheet } from '@erp/components/Sheet';
+import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
+import { parseAmount, roundMoney } from '../lib/checkout';
+import { cartTotals, type CartDiscount, type CartLine, type LineDiscount } from '../lib/cart';
+import { evaluateDiscountApproval, evaluateOverringPolicy } from '../lib/posPolicies';
+import { ReasonField } from './DiscountParts';
+import { ManagerApproval } from './ManagerApproval';
+import { useFieldErrors } from './focusHelpers';
+
+type Mode = 'none' | 'percent' | 'amount' | 'price';
+
+function initialValue(discount: LineDiscount | CartDiscount | null | undefined): string {
+  return discount ? String(discount.value) : '';
+}
+
+type DiscountField = 'quantity' | 'value' | 'reason';
+
+const VALUE_LABEL: Readonly<Record<Exclude<Mode, 'none'>, string>> = {
+  percent: 'Percent off',
+  amount: 'Amount off the line',
+  price: 'New unit price',
+};
+
+function readValue(mode: Mode, text: string, decimals: number): number | null {
+  if (mode === 'none') return 0;
+  if (mode === 'percent') {
+    const n = parseAmount(text, 2);
+    return n !== null && n > 0 && n <= 100 ? n : null;
+  }
+  return parseAmount(text, decimals);
+}
+
+/**
+ * Edits one cart line: quantity, a discount (percent, amount off, or a price
+ * override down from the catalog price), the reason, and a line note.
+ * Checkout caps a cashier's discount and asks for a manager above the cap.
+ */
+export function LineSheet({
+  line,
+  unitPrice,
+  session,
+  currency,
+  decimals,
+  pricesIncludeTax,
+  onApply,
+  onRemove,
+  onClose,
+}: {
+  readonly line: CartLine;
+  readonly unitPrice: number | undefined;
+  readonly session?: ErpRecord | null | undefined;
+  readonly currency: string;
+  readonly decimals: number;
+  readonly pricesIncludeTax: boolean;
+  readonly onApply: (line: CartLine) => void;
+  readonly onRemove: () => void;
+  readonly onClose: () => void;
+}) {
+  const money = (n: number) => formatMoney(n, currency || undefined);
+  const role = useErpRole();
+  const [quantity, setQuantity] = useState(String(line.quantity));
+  const [mode, setMode] = useState<Mode>(line.discount?.kind ?? 'none');
+  const [value, setValue] = useState(initialValue(line.discount));
+  const [reason, setReason] = useState(line.discount?.reason ?? '');
+  const [note, setNote] = useState(line.note ?? '');
+  const [needRemoveApproval, setNeedRemoveApproval] = useState(false);
+  const fields = useFieldErrors<DiscountField>();
+  const formId = useId();
+  const { guard, prompt } = useUnsavedChanges(
+    quantity !== String(line.quantity) ||
+      mode !== (line.discount?.kind ?? 'none') ||
+      value !== initialValue(line.discount) ||
+      reason !== (line.discount?.reason ?? '') ||
+      note !== (line.note ?? ''),
+  );
+  const leave = () => guard(onClose);
+
+  const qty = parseAmount(quantity, 3);
+  const amount = readValue(mode, value, decimals);
+  const discount: LineDiscount | null =
+    mode === 'none' || amount === null ? null : { kind: mode, value: amount, reason };
+  const preview =
+    unitPrice !== undefined && qty !== null && qty > 0
+      ? cartTotals([{ quantity: qty, unitPrice, taxRate: 0, discount }], null, {
+          decimals,
+          pricesIncludeTax,
+        }).lines[0]
+      : undefined;
+  const overringAmount = preview?.gross ?? (unitPrice ?? 0) * line.quantity;
+  const overringPolicy = useErpResource(
+    overringAmount > 0 ? `pos:overring-policy:${overringAmount}:${role ?? ''}` : null,
+    (signal) =>
+      evaluateOverringPolicy(
+        {
+          amount: overringAmount,
+          cashierRole: role ?? 'cashier',
+          operation: 'line_void',
+        },
+        signal,
+      ),
+  );
+
+  const apply = () => {
+    if (qty === null || qty <= 0) return fields.fail('quantity', 'Enter a quantity above zero.');
+    if (mode !== 'none' && amount === null) {
+      return fields.fail(
+        'value',
+        mode === 'percent' ? 'Enter a percent between 0 and 100.' : 'Enter the amount.',
+      );
+    }
+    if (
+      mode === 'price' &&
+      unitPrice !== undefined &&
+      amount !== null &&
+      amount > roundMoney(unitPrice, decimals)
+    ) {
+      return fields.fail('value', `A till cannot charge more than the price, ${money(unitPrice)}.`);
+    }
+    if (mode !== 'none' && !reason.trim())
+      return fields.fail('reason', 'Say why the price changes.');
+    fields.clear();
+    onApply({
+      ...line,
+      quantity: qty,
+      discount: mode === 'none' ? null : discount,
+      note: note.trim() || undefined,
+    });
+  };
+
+  return (
+    <Sheet
+      open
+      onClose={leave}
+      title={line.name}
+      subtitle={unitPrice !== undefined ? `${money(unitPrice)} each` : 'Pricing…'}
+      footer={
+        <>
+          <Btn
+            variant="danger"
+            icon={<Trash2 className="size-3.5" />}
+            onClick={() => {
+              if (overringPolicy.data?.requiresManagerPin && session) {
+                setNeedRemoveApproval(true);
+                return;
+              }
+              onRemove();
+            }}
+            className="me-auto"
+          >
+            Remove line
+          </Btn>
+          <Btn variant="quiet" onClick={leave}>
+            Cancel
+          </Btn>
+          <Btn variant="primary" type="submit" form={formId}>
+            Apply
+          </Btn>
+        </>
+      }
+    >
+      <form
+        ref={fields.formRef}
+        id={formId}
+        noValidate
+        className="flex flex-col gap-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          apply();
+        }}
+      >
+        <Field label="Quantity" required error={fields.errorOf('quantity')}>
+          <TextInput
+            inputMode="decimal"
+            autoComplete="off"
+            value={quantity}
+            onChange={(e) => setQuantity(e.target.value)}
+          />
+        </Field>
+        <Segments<Mode>
+          label="Discount"
+          value={mode}
+          onChange={(next) => {
+            setMode(next);
+            setValue(
+              next === 'price' && unitPrice !== undefined
+                ? String(roundMoney(unitPrice, decimals))
+                : '',
+            );
+          }}
+          options={[
+            { value: 'none', label: 'No discount' },
+            { value: 'percent', label: '% off' },
+            { value: 'amount', label: 'Amount off' },
+            { value: 'price', label: 'New price' },
+          ]}
+        />
+        {mode !== 'none' && (
+          <>
+            <Field label={VALUE_LABEL[mode]} required error={fields.errorOf('value')}>
+              <TextInput
+                inputMode="decimal"
+                autoComplete="off"
+                value={value}
+                autoFocus
+                onChange={(e) => setValue(e.target.value)}
+              />
+            </Field>
+            <ReasonField value={reason} error={fields.errorOf('reason')} onChange={setReason} />
+          </>
+        )}
+        <Field label="Line note" hint="Gift wrap, special order…">
+          <TextInput value={note} onChange={(e) => setNote(e.target.value)} />
+        </Field>
+        {preview && (
+          <dl
+            className={cn(
+              chromeText.sm,
+              'grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 border-t border-edge pt-3',
+            )}
+          >
+            <dt className="text-ink3">Line</dt>
+            <dd className="erp-num m-0 text-ink">{money(preview.gross)}</dd>
+            <dt className="text-ink3">Discount</dt>
+            <dd className="erp-num m-0 text-ink">
+              {preview.lineDiscount > 0 ? `−${money(preview.lineDiscount)}` : '—'}
+            </dd>
+            <dt className="font-semibold text-ink">Line after discount</dt>
+            <dd className="erp-num m-0 font-semibold text-ink">
+              {money(roundMoney(preview.gross - preview.lineDiscount, decimals))}
+            </dd>
+          </dl>
+        )}
+        {overringPolicy.data?.requiresManagerPin && (
+          <p className={cn(chromeText.xs, 'text-warn')}>
+            {overringPolicy.data.rejectionReason ||
+              'Overring policy: removing or voiding this line amount requires a manager approval.'}
+          </p>
+        )}
+      </form>
+      {needRemoveApproval && session && (
+        <ManagerApproval
+          need={{
+            action: 'void_sale',
+            resourceId: String(session.id ?? ''),
+            amount: overringAmount,
+            message:
+              overringPolicy.data?.rejectionReason ||
+              `Removing ${line.name} (${money(overringAmount)}) requires manager approval.`,
+            refused: false,
+            tokenField: 'approval_token',
+            title: 'Approve removing line',
+          }}
+          session={session}
+          reason={`Remove cart line: ${line.name}`}
+          money={money}
+          onApproved={() => {
+            setNeedRemoveApproval(false);
+            onRemove();
+          }}
+        />
+      )}
+      {prompt}
+    </Sheet>
+  );
+}
+
+/** A discount on the whole cart, spread over its lines by value. */
+export function CartDiscountSheet({
+  discount,
+  left,
+  currency,
+  decimals,
+  onApply,
+  onClose,
+}: {
+  readonly discount: CartDiscount | null;
+  /** What the lines come to after their own discounts. */
+  readonly left: number;
+  readonly currency: string;
+  readonly decimals: number;
+  readonly onApply: (discount: CartDiscount | null) => void;
+  readonly onClose: () => void;
+}) {
+  const money = (n: number) => formatMoney(n, currency || undefined);
+  const role = useErpRole();
+  const [mode, setMode] = useState<Exclude<Mode, 'price'>>(discount?.kind ?? 'percent');
+  const [value, setValue] = useState(initialValue(discount));
+  const [reason, setReason] = useState(discount?.reason ?? '');
+  const fields = useFieldErrors<DiscountField>();
+  const formId = useId();
+  const { guard, prompt } = useUnsavedChanges(
+    mode !== (discount?.kind ?? 'percent') ||
+      value !== initialValue(discount) ||
+      reason !== (discount?.reason ?? ''),
+  );
+  const leave = () => guard(onClose);
+  const amount = readValue(mode, value, decimals);
+  const off =
+    amount === null
+      ? null
+      : mode === 'percent'
+        ? roundMoney((left * amount) / 100, decimals)
+        : Math.min(left, amount);
+  const discountPct =
+    off !== null && left > 0
+      ? roundMoney((off / left) * 100, 2)
+      : mode === 'percent'
+        ? (amount ?? 0)
+        : 0;
+  const discountPolicy = useErpResource(
+    mode !== 'none' && discountPct > 0 && left > 0
+      ? `pos:discount-policy:${discountPct}:${left}:${role ?? ''}`
+      : null,
+    (signal) =>
+      evaluateDiscountApproval({ discountPct, role: role ?? 'cashier', saleTotal: left }, signal),
+  );
+
+  const apply = () => {
+    if (mode === 'none') return onApply(null);
+    if (amount === null || amount <= 0) {
+      return fields.fail(
+        'value',
+        mode === 'percent' ? 'Enter a percent between 0 and 100.' : 'Enter the amount.',
+      );
+    }
+    if (!reason.trim()) return fields.fail('reason', 'Say why the cart is discounted.');
+    fields.clear();
+    onApply({ kind: mode, value: amount, reason: reason.trim() });
+  };
+
+  return (
+    <Sheet
+      open
+      onClose={leave}
+      title="Cart discount"
+      subtitle={`Lines come to ${money(left)}`}
+      footer={
+        <>
+          {discount && (
+            <Btn variant="danger" className="me-auto" onClick={() => onApply(null)}>
+              Remove discount
+            </Btn>
+          )}
+          <Btn variant="quiet" onClick={leave}>
+            Cancel
+          </Btn>
+          <Btn variant="primary" type="submit" form={formId}>
+            Apply
+          </Btn>
+        </>
+      }
+    >
+      <form
+        ref={fields.formRef}
+        id={formId}
+        noValidate
+        className="flex flex-col gap-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          apply();
+        }}
+      >
+        <Segments<Exclude<Mode, 'price'>>
+          label="Discount"
+          value={mode}
+          onChange={(next) => {
+            setMode(next);
+            setValue('');
+          }}
+          options={[
+            { value: 'percent', label: '% off' },
+            { value: 'amount', label: 'Amount off' },
+            { value: 'none', label: 'None' },
+          ]}
+        />
+        {mode !== 'none' && (
+          <>
+            <Field
+              label={mode === 'percent' ? 'Percent off' : 'Amount off'}
+              required
+              error={fields.errorOf('value')}
+            >
+              <TextInput
+                inputMode="decimal"
+                autoComplete="off"
+                value={value}
+                autoFocus
+                onChange={(e) => setValue(e.target.value)}
+              />
+            </Field>
+            <ReasonField value={reason} error={fields.errorOf('reason')} onChange={setReason} />
+            {off !== null && off > 0 && (
+              <p className={cn(chromeText.sm, 'tabular-nums text-ink2')}>
+                Takes {money(off)} off, spread over the lines by value.{' '}
+                {discountPolicy.data?.requiresManager
+                  ? discountPolicy.data.rejectionReason ||
+                    'Policy: this discount exceeds your role threshold and will require manager approval at checkout.'
+                  : discountPolicy.data?.autoApprove
+                    ? 'Policy: within your auto-approval threshold.'
+                    : 'A discount over your limit needs a manager at checkout.'}
+              </p>
+            )}
+          </>
+        )}
+      </form>
+      {prompt}
+    </Sheet>
+  );
+}

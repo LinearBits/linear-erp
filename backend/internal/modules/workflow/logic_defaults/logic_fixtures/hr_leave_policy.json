@@ -1,0 +1,79 @@
+[
+  {
+    "name": "short_notice",
+    "label": "Annual leave starting in 2 days",
+    "description": "A type that asks for 7 days' notice refuses a request starting sooner, unless HR books it.",
+    "input": {
+      "leave_type": "Annual",
+      "is_paid": true,
+      "requested_days": 3,
+      "notice_days": 2,
+      "min_notice_days": 7,
+      "balance_available": 21,
+      "balance_capped": true,
+      "requested_by_hr": false
+    },
+    "expected": {
+      "allowed": false,
+      "reason": "short_notice"
+    }
+  },
+  {
+    "name": "hr_books_late",
+    "label": "HR books sick leave reported late",
+    "description": "HR may book leave at once; the notice rule does not apply to them.",
+    "input": {
+      "leave_type": "Sick",
+      "is_paid": true,
+      "requested_days": 1,
+      "notice_days": -1,
+      "min_notice_days": 2,
+      "balance_available": 5,
+      "balance_capped": true,
+      "requested_by_hr": true
+    },
+    "expected": {
+      "allowed": true,
+      "deduct_pay": false
+    }
+  },
+  {
+    "name": "over_balance",
+    "label": "10 days with 4 left",
+    "description": "A request for more days than the balance allows is refused.",
+    "input": {
+      "leave_type": "Annual",
+      "is_paid": true,
+      "requested_days": 10,
+      "notice_days": 30,
+      "min_notice_days": 0,
+      "balance_available": 4,
+      "balance_capped": true,
+      "requested_by_hr": false
+    },
+    "expected": {
+      "allowed": false,
+      "reason": "over_balance"
+    }
+  },
+  {
+    "name": "unpaid_leave",
+    "label": "Unpaid leave of 5 days",
+    "description": "Unpaid leave has no balance to run out of; its approved days deduct pay.",
+    "input": {
+      "leave_type": "Unpaid",
+      "is_paid": false,
+      "requested_days": 5,
+      "notice_days": 14,
+      "min_notice_days": 0,
+      "balance_available": 0,
+      "balance_capped": false,
+      "requested_by_hr": false
+    },
+    "expected": {
+      "allowed": true,
+      "deduct_pay": true,
+      "max_days": 0
+    }
+  }
+]

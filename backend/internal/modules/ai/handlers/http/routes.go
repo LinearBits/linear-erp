@@ -1,0 +1,142 @@
+package aihttp
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"strings"
+
+	aitypes "github.com/LinearBits/linear-erp/internal/modules/ai/types"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+)
+
+// maxAIBodyBytes bounds the request body for AI endpoints. They proxy to paid
+// LLM APIs on the platform key, so the body is capped to limit per-request
+// token cost and prompt-injection surface.
+const maxAIBodyBytes = 256 * 1024 // 256 KB
+
+// maxChatMessageBytes is the maximum length of a single chat message.
+const maxChatMessageBytes = 4096
+
+// maxAssistantAnswerBytes is the most of one of its own earlier answers the
+// assistant takes back with a follow-up question. An answer can be longer
+// than a typed message.
+const maxAssistantAnswerBytes = 16 * 1024
+
+// Routes mounts the AI HTTP handlers.
+type Routes struct {
+	svc       aitypes.Service
+	assistant aitypes.Assistant
+	reports   aitypes.ReportPlanner
+	bills     aitypes.BillReader
+	authz     plugincaps.AuthorizationPort
+}
+
+// WithBills adds the route that reads a supplier bill off an uploaded file.
+func (h *Routes) WithBills(bills aitypes.BillReader) *Routes {
+	h.bills = bills
+	return h
+}
+
+// maxReportQuestionBytes is the longest question a report is made from.
+const maxReportQuestionBytes = 2000
+
+// WithReports adds the route that makes a report from a question.
+func (h *Routes) WithReports(reports aitypes.ReportPlanner) *Routes {
+	h.reports = reports
+	return h
+}
+
+// NewRoutes returns the AI routes, gated by authz. assistant may be nil: the
+// assistant routes are then not mounted.
+func NewRoutes(svc aitypes.Service, assistant aitypes.Assistant, authz plugincaps.AuthorizationPort) *Routes {
+	return &Routes{svc: svc, assistant: assistant, authz: authz}
+}
+
+// Mount registers POST /chat, the plain conversation, and the assistant that
+// answers from the workspace's data: GET /assistant (whether it can answer
+// the caller, and about what) and POST /assistant (a question). With a report
+// planner it also registers POST /report: a report made from a question. With
+// a bill reader it registers POST /bill: a supplier bill read off an upload.
+func (h *Routes) Mount(r interface {
+	Get(string, http.HandlerFunc)
+	Post(string, http.HandlerFunc)
+}) {
+	if h.assistant != nil {
+		r.Get("/assistant", platformhttp.HandleJSONNoBody(platformhttp.HandleJSONOptions{
+			Resource: "ai", Action: plugincaps.ActionView,
+			LogModule: "ai", LogAction: "assistant_status",
+			Auth: h.authz,
+		}, func(ctx context.Context, _ *http.Request) (any, error) {
+			return h.assistant.AssistantStatus(ctx), nil
+		}))
+		r.Post("/assistant", platformhttp.HandleJSON(platformhttp.HandleJSONOptions{
+			Resource: "ai", Action: plugincaps.ActionView,
+			LogModule: "ai", LogAction: "assistant",
+			Auth: h.authz, StrictDecode: true, MaxBodyBytes: maxAIBodyBytes,
+		}, func(ctx context.Context, req aitypes.AssistRequest) (any, error) {
+			if len(req.Messages) == 0 {
+				return nil, apperr.BadRequest("a question is required")
+			}
+			for _, msg := range req.Messages {
+				limit := maxChatMessageBytes
+				if strings.EqualFold(strings.TrimSpace(msg.Role), "assistant") {
+					limit = maxAssistantAnswerBytes
+				}
+				if len(msg.Content) > limit {
+					return nil, apperr.Validation(fmt.Sprintf("A message is longer than %d bytes", limit))
+				}
+			}
+			return h.assistant.Assist(ctx, req)
+		}))
+	}
+	if h.reports != nil {
+		r.Post("/report", platformhttp.HandleJSON(platformhttp.HandleJSONOptions{
+			Resource: "ai", Action: plugincaps.ActionView,
+			LogModule: "ai", LogAction: "report",
+			Auth: h.authz, StrictDecode: true, MaxBodyBytes: maxAIBodyBytes,
+		}, func(ctx context.Context, req aitypes.ReportRequest) (any, error) {
+			if strings.TrimSpace(req.Question) == "" {
+				return nil, apperr.BadRequest("say what the report should show")
+			}
+			if len(req.Question) > maxReportQuestionBytes {
+				return nil, apperr.Validation(fmt.Sprintf("The question is longer than %d bytes", maxReportQuestionBytes))
+			}
+			return h.reports.PlanReport(ctx, req)
+		}))
+	}
+	if h.bills != nil {
+		r.Post("/bill", platformhttp.HandleJSON(platformhttp.HandleJSONOptions{
+			Resource: "ai", Action: plugincaps.ActionView,
+			LogModule: "ai", LogAction: "bill",
+			Auth: h.authz, StrictDecode: true, MaxBodyBytes: maxAIBodyBytes,
+		}, func(ctx context.Context, req aitypes.BillExtractRequest) (any, error) {
+			// A bill is read to be entered: whoever may not enter one has no
+			// use for the reading, and it costs the workspace's AI budget.
+			if err := h.authz.CheckPermission(ctx, "invoice", plugincaps.ActionCreate); err != nil {
+				return nil, err
+			}
+			if strings.TrimSpace(req.FileKey) == "" {
+				return nil, apperr.BadRequest("file_key is required")
+			}
+			return h.bills.ExtractBill(ctx, req)
+		}))
+	}
+	r.Post("/chat", platformhttp.HandleJSON(platformhttp.HandleJSONOptions{
+		Resource: "ai", Action: plugincaps.ActionView,
+		LogModule: "ai", LogAction: "chat",
+		Auth: h.authz, StrictDecode: true, MaxBodyBytes: maxAIBodyBytes,
+	}, func(ctx context.Context, req aitypes.ChatRequest) (any, error) {
+		if len(req.Messages) == 0 {
+			return nil, apperr.BadRequest("chat messages are required")
+		}
+		for _, msg := range req.Messages {
+			if len(msg.Content) > maxChatMessageBytes {
+				return nil, apperr.Validation("Message exceeds maximum length of 4096 characters")
+			}
+		}
+		return h.svc.Chat(ctx, req)
+	}))
+}

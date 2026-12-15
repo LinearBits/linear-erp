@@ -1,0 +1,109 @@
+[project]
+name = "linearml-erp"
+version = "0.1.0"
+description = "Python TensorFlow ML backend for LinearBits ERP - all 34 use-cases as uniform tasks."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE", "NOTICE"]
+authors = [{ name = "Ahmed Abdelmaaboud" }]
+
+# Always-on runtime deps (light: no TensorFlow here so the registry/CLI/API can
+# import and list tasks without the heavy ML stack installed). Shares the hub's
+# foundation via linearml-core.
+dependencies = [
+    "linearml-core",
+    "pydantic>=2.7",
+    "pydantic-settings>=2.3",
+    "sqlalchemy>=2.0",
+    "psycopg[binary]>=3.1",
+    "pandas>=2.2",
+    "numpy>=1.26",
+    "pyarrow>=16.0",
+    "python-dotenv>=1.0",
+    "typer>=0.12",
+    "rich>=13.7",
+    "hydra-core>=1.3",
+    "omegaconf>=2.3",
+    "mlflow>=3.18,<4",
+    "structlog>=24.1",
+    "tenacity>=8.4",
+]
+
+[project.optional-dependencies]
+# TensorFlow / Keras 3 stack, aligned with pad's TensorFlow so both services can
+# share one environment. Covers the dense / CNN / RNN / text / embedding model
+# archetypes used by the great majority of tasks.
+tf = [
+    "tensorflow>=2.18,<3",
+    "scikit-learn>=1.5",
+]
+# Specialized TF ecosystem libraries used by a few tasks/exports (recommenders
+# retrieval, decision forests, TF.js export). These lag TensorFlow/Python
+# support and are NOT resolvable alongside TF 2.18 on Python 3.12 — install them
+# manually in a dedicated Python 3.11 env for those specific tasks. Listed here
+# for discoverability only; intentionally excluded from `all`.
+# tf-extras = ["tensorflow-recommenders", "tensorflow-decision-forests",
+#              "tensorflow-probability", "tensorflow-hub", "keras-nlp",
+#              "keras-cv", "tensorflowjs"]
+api = ["fastapi>=0.139,<0.140", "uvicorn[standard]>=0.30", "gunicorn>=22.0"]
+ui = ["streamlit>=1.36", "plotly>=5.22"]
+orchestration = ["prefect>=3.6.28,<4", "apscheduler>=3.10"]
+vector = ["faiss-cpu>=1.8", "pgvector>=0.3"]
+embeddings = ["linearml-core[embeddings]"]
+polars = ["polars>=1.1"]
+monitoring = ["evidently>=0.4.30", "pandera>=0.20"]
+hpo = ["linearml-core[hpo]"]
+quality = ["mypy>=1.10", "types-requests"]
+# The full non-TensorFlow stack. TensorFlow is a separate extra so the light
+# API/CLI can install and list tasks without pulling in TensorFlow at all.
+# Install both with: --extra all --extra tf
+all = [
+    "linearml-erp[api,ui,orchestration,vector,polars,monitoring,embeddings,hpo]",
+]
+
+[project.scripts]
+linear-ml-erp = "linearml_erp.cli:app"
+
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.sdist]
+include = ["/src", "/tests", "/conf", "/data/labeled/*/label_config.xml", "/Dockerfile", "/.env.example"]
+exclude = ["**/.runtime", "**/.env", "**/.env.local", "**/.venv"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/linearml_erp"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "C4", "PTH", "RUF"]
+ignore = ["E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["linearml_erp"]
+
+[tool.mypy]
+python_version = "3.12"
+packages = ["linearml_erp"]
+mypy_path = "src"
+ignore_missing_imports = true
+disallow_untyped_defs = false
+warn_unused_ignores = true
+warn_redundant_casts = true
+namespace_packages = true
+explicit_package_bases = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.coverage.run]
+source = ["linearml_erp"]
+omit = ["*/tests/*"]

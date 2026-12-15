@@ -1,0 +1,93 @@
+[
+  {
+    "name": "balanced_close",
+    "label": "Drawer balances",
+    "description": "Counted cash matches the expected cash.",
+    "input": {
+      "session_id": "ses-2026-10-10-front-1",
+      "variance": 0,
+      "shortage": 0,
+      "counted_cash": 12500,
+      "expected_cash": 12500,
+      "variance_reason_threshold": 5,
+      "variance_approval_threshold": 20
+    },
+    "expected": {
+      "variance_action": "allow",
+      "require_recount": false
+    }
+  },
+  {
+    "name": "overage_allowed",
+    "label": "Drawer over by 75",
+    "description": "An overage never asks for a recount; Settings → POS decides whether it needs a note or a supervisor.",
+    "input": {
+      "session_id": "ses-2026-10-10-front-1",
+      "variance": 75,
+      "shortage": 0,
+      "counted_cash": 12575,
+      "expected_cash": 12500,
+      "variance_reason_threshold": 5,
+      "variance_approval_threshold": 20
+    },
+    "expected": {
+      "variance_action": "allow",
+      "require_recount": false
+    }
+  },
+  {
+    "name": "shortage_within_supervisor_limit",
+    "label": "Drawer short by 15",
+    "description": "A shortage within the supervisor limit (20) closes without a recount.",
+    "input": {
+      "session_id": "ses-2026-10-10-front-1",
+      "variance": -15,
+      "shortage": 15,
+      "counted_cash": 12485,
+      "expected_cash": 12500,
+      "variance_reason_threshold": 5,
+      "variance_approval_threshold": 20
+    },
+    "expected": {
+      "variance_action": "allow",
+      "require_recount": false
+    }
+  },
+  {
+    "name": "shortage_over_supervisor_limit_recount",
+    "label": "Drawer short by 150",
+    "description": "A shortage above the supervisor limit (20) asks for a recount before the supervisor approves.",
+    "input": {
+      "session_id": "ses-2026-10-10-front-1",
+      "variance": -150,
+      "shortage": 150,
+      "counted_cash": 12350,
+      "expected_cash": 12500,
+      "variance_reason_threshold": 5,
+      "variance_approval_threshold": 20
+    },
+    "expected": {
+      "variance_action": "warn",
+      "require_recount": true,
+      "rejection_reason": "Count the drawer again: it is short by more than the supervisor limit in Settings → POS"
+    }
+  },
+  {
+    "name": "raised_supervisor_limit_follows_settings",
+    "label": "Short by 150, limit 500",
+    "description": "With the supervisor limit raised to 500 in Settings → POS, a 150 shortage closes without a recount.",
+    "input": {
+      "session_id": "ses-2026-10-10-front-1",
+      "variance": -150,
+      "shortage": 150,
+      "counted_cash": 12350,
+      "expected_cash": 12500,
+      "variance_reason_threshold": 50,
+      "variance_approval_threshold": 500
+    },
+    "expected": {
+      "variance_action": "allow",
+      "require_recount": false
+    }
+  }
+]

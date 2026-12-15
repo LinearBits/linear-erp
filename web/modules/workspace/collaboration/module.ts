@@ -1,0 +1,107 @@
+import {
+  Bell,
+  FolderKanban,
+  KanbanSquare,
+  LayoutDashboard,
+  SlidersHorizontal,
+  Users,
+} from 'lucide-react';
+import { defineEntitySurface } from '@erp/kit/entity';
+import { defineModule } from '@linearbits/sdk';
+import { projectsSurface } from './projects';
+import { PRIORITY_OPTIONS, tasksSurface } from './tasks';
+
+const taskTemplatesSurface = defineEntitySurface({
+  id: 'task-templates',
+  entity: 'TaskTemplate',
+  title: 'Task templates',
+  noun: 'Task template',
+  description: 'Reusable checklists and task blueprints for recurring team workflows.',
+  resource: 'tasks',
+  backendModules: ['collaboration'],
+  titleField: 'name',
+  defaultSort: 'name',
+  searchFields: ['name', 'category', 'title_template'],
+  allowCreate: true,
+  allowEdit: true,
+  allowDelete: true,
+  fields: [
+    { key: 'name', label: 'Template', type: 'text', required: true, column: true },
+    { key: 'category', label: 'Category', type: 'text', column: true },
+    { key: 'title_template', label: 'Default title', type: 'text', column: true },
+    {
+      key: 'default_priority',
+      label: 'Priority',
+      type: 'enum',
+      column: true,
+      options: PRIORITY_OPTIONS,
+      hint: 'Tasks made from this template start at this priority.',
+    },
+    {
+      key: 'estimated_hours',
+      label: 'Est. hours',
+      type: 'number',
+      column: true,
+      hint: 'How long one task from this template usually takes.',
+    },
+    { key: 'usage_count', label: 'Uses', type: 'integer', column: true, readOnly: true },
+    { key: 'is_active', label: 'Active', type: 'boolean', column: true, defaultValue: true },
+    { key: 'description_template', label: 'Body template', type: 'longtext', column: false },
+  ],
+});
+
+/**
+ * Collaboration (linear-erp `domains/collaboration`): Team hub, the work
+ * board by stage or by person, tasks, projects (each with its own page of
+ * tasks and progress), the notifications inbox grouped by day, record or
+ * kind, and preferences.
+ */
+export default defineModule({
+  id: 'collaboration',
+  suite: 'crm-ops',
+  title: 'Collaboration',
+  description: 'Tasks and projects the team works through, and the notifications sent to you.',
+  icon: Users,
+  category: 'Workspace',
+  order: 10,
+  backendModules: [],
+  entities: [tasksSurface, projectsSurface, taskTemplatesSurface],
+  pages: [
+    {
+      path: '',
+      title: 'Overview',
+      icon: LayoutDashboard,
+      load: () => import('./pages/CollaborationHubPage'),
+    },
+    {
+      path: 'board',
+      title: 'Work board',
+      icon: KanbanSquare,
+      permission: 'tasks:view',
+      backendModules: ['collaboration'],
+      load: () => import('./pages/WorkBoardPage'),
+    },
+    {
+      path: 'project',
+      title: 'Project',
+      icon: FolderKanban,
+      permission: 'projects:view',
+      nav: false,
+      backendModules: ['timesheets'],
+      load: () => import('./pages/ProjectDetailPage'),
+    },
+    {
+      path: 'notifications',
+      title: 'Notifications',
+      icon: Bell,
+      permission: 'notifications:view',
+      load: () => import('./pages/NotificationsPage'),
+    },
+    {
+      path: 'notification-preferences',
+      title: 'Notification preferences',
+      icon: SlidersHorizontal,
+      load: () => import('./pages/NotificationPreferencesPage'),
+    },
+  ],
+});

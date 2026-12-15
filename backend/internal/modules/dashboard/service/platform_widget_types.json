@@ -1,0 +1,66 @@
+[
+  {
+    "type": "kpi-metric",
+    "title": "KPI Metric",
+    "description": "Single numeric KPI from an entity field.",
+    "category": "kpi",
+    "default_size": "sm"
+  },
+  {
+    "type": "kpi-grid",
+    "title": "KPI Grid",
+    "description": "Multiple KPI metrics in a grid.",
+    "category": "kpi",
+    "default_size": "full"
+  },
+  {
+    "type": "chart-timeseries",
+    "title": "Time Series Chart",
+    "description": "Chart aggregated by date.",
+    "category": "chart",
+    "default_size": "lg"
+  },
+  {
+    "type": "entity-list",
+    "title": "Entity List",
+    "description": "Compact table of entity records.",
+    "category": "table",
+    "default_size": "md"
+  },
+  {
+    "type": "pivot-chart",
+    "title": "Pivot Chart",
+    "description": "Grouped chart from pivot dimensions.",
+    "category": "chart",
+    "default_size": "md"
+  },
+  {
+    "type": "quick-links",
+    "title": "Quick Links",
+    "description": "Navigation links to ERP pages.",
+    "category": "nav",
+    "default_size": "md"
+  },
+  {
+    "type": "nav-cards",
+    "title": "Navigation Cards",
+    "description": "Card grid linking to pages.",
+    "category": "nav",
+    "default_size": "md"
+  },
+  {
+    "type": "alert-list",
+    "title": "Alert List",
+    "description": "Records matching alert statuses.",
+    "category": "custom",
+    "default_size": "md"
+  },
+  {
+    "type": "report-snapshot",
+    "title": "Report Snapshot",
+    "description": "KPI snapshot from report data.",
+    "category": "kpi",
+    "default_size": "sm",
+    "module_code": "sales"
+  }
+]

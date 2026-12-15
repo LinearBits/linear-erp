@@ -1,0 +1,99 @@
+{
+  "nodes": [
+    {
+      "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567895",
+      "type": "inputNode",
+      "position": { "x": 120, "y": 48 },
+      "name": "Redemption context"
+    },
+    {
+      "id": "b2c3d4e5-f6a7-8901-bcde-f12345678906",
+      "type": "decisionTableNode",
+      "position": { "x": 120, "y": 228 },
+      "name": "Redemption rules",
+      "content": {
+        "hitPolicy": "first",
+        "inputs": [
+          {
+            "field": "points_to_redeem",
+            "id": "inpPoints",
+            "name": "Points to redeem",
+            "type": "expression"
+          },
+          {
+            "field": "points_balance",
+            "id": "inpBalance",
+            "name": "Points balance",
+            "type": "expression"
+          },
+          {
+            "field": "redemption_value",
+            "id": "inpValue",
+            "name": "Redemption value",
+            "type": "expression"
+          },
+          {
+            "field": "customer_tier",
+            "id": "inpTier",
+            "name": "Customer tier",
+            "type": "expression"
+          }
+        ],
+        "outputs": [
+          {
+            "field": "valid",
+            "id": "outValid",
+            "name": "Valid",
+            "type": "expression"
+          },
+          {
+            "field": "reason",
+            "id": "outReason",
+            "name": "Reason",
+            "type": "expression"
+          }
+        ],
+        "rules": [
+          {
+            "_id": "rule-insufficient",
+            "inpPoints": "> points_balance",
+            "inpBalance": "",
+            "inpValue": "",
+            "inpTier": "",
+            "outValid": "false",
+            "outReason": "\"Insufficient points balance\""
+          },
+          {
+            "_id": "rule-allow",
+            "inpPoints": "",
+            "inpBalance": "",
+            "inpValue": "",
+            "inpTier": "",
+            "outValid": "true",
+            "outReason": "\"\""
+          }
+        ]
+      }
+    },
+    {
+      "id": "c3d4e5f6-a7b8-9012-cdef-123456789017",
+      "type": "outputNode",
+      "position": { "x": 120, "y": 408 },
+      "name": "Response"
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-in-table",
+      "sourceId": "a1b2c3d4-e5f6-7890-abcd-ef1234567895",
+      "type": "edge",
+      "targetId": "b2c3d4e5-f6a7-8901-bcde-f12345678906"
+    },
+    {
+      "id": "edge-table-out",
+      "sourceId": "b2c3d4e5-f6a7-8901-bcde-f12345678906",
+      "type": "edge",
+      "targetId": "c3d4e5f6-a7b8-9012-cdef-123456789017"
+    }
+  ]
+}

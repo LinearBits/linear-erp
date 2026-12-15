@@ -1,0 +1,101 @@
+package plugincaps
+
+import (
+	"strings"
+	"testing"
+)
+
+func TestAllCapabilityVersions_CoversAllCapConstants(t *testing.T) {
+	catalogue := make(map[string]struct{})
+	for _, cv := range AllCapabilityVersions() {
+		catalogue[cv.Name] = struct{}{}
+	}
+
+	var missing []string
+	for name := range allCapConstantValues() {
+		if _, ok := catalogue[name]; !ok {
+			missing = append(missing, name)
+		}
+	}
+	for name := range catalogue {
+		if _, ok := allCapConstantValues()[name]; !ok {
+			t.Errorf("AllCapabilityVersions lists %q with no matching Cap* constant", name)
+		}
+	}
+	if len(missing) > 0 {
+		t.Fatalf("Cap* constants missing from AllCapabilityVersions: %v", missing)
+	}
+}
+
+func allCapConstantValues() map[string]struct{} {
+	names := []string{
+		CapInventoryStock,
+		CapInvoiceStock,
+		CapInventoryLookup,
+		CapSalesPolicy,
+		CapSalesLoyalty,
+		CapSalesPricing,
+		CapSalesPromotions,
+		CapPromotionsLookup,
+		CapSalesLookup,
+		CapSalesCheckout,
+		CapFinancePost,
+		CapJournalRequests,
+		CapFinanceLookup,
+		CapFinanceReceivables,
+		CapCurrencyExchange,
+		CapTaxCalculation,
+		CapCatalogLookup,
+		CapCatalogProductSnapshot,
+		CapCustomerLookup,
+		CapCustomerCredit,
+		CapGiftCard,
+		CapLoyaltyPoints,
+		CapReportsGeneration,
+		CapWorkflow,
+		CapPOSSessionOps,
+		CapAuthorization,
+		CapOIDCConfig,
+		CapUserLookup,
+		CapUserWrite,
+		CapPOSLookup,
+		CapSystemLookup,
+		CapHRLookup,
+		CapHRCalendar,
+		CapPurchasingLookup,
+		CapPurchasingReceive,
+		CapInventoryTracking,
+		CapVendorLookup,
+		CapWebhooksDelivery,
+		CapReturnsProcess,
+		CapAuthService,
+		CapAI,
+		CapBudgeting,
+		CapSalesReporting,
+		CapFinanceDocuments,
+		CapInventoryLowStock,
+		CapCatalogProductReads,
+		CapPurchasingCommitments,
+		CapForecastProductMove,
+		CapPOSRegisters,
+		CapHRAccounts,
+		CapHRTillStaff,
+		CapInventoryProvisioning,
+		CapPOSProvisioning,
+		CapFinanceProvisioning,
+		CapTaxProvisioning,
+		CapPayrollPayslips,
+		CapWorkflowOwner,
+		CapCustomerSignup,
+		CapCustomerLoyaltyMirror,
+		CapCatalogStockFacts,
+	}
+	out := make(map[string]struct{}, len(names))
+	for _, n := range names {
+		if strings.TrimSpace(n) == "" {
+			continue
+		}
+		out[n] = struct{}{}
+	}
+	return out
+}

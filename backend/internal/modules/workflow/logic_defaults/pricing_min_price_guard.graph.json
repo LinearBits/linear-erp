@@ -1,0 +1,49 @@
+{
+  "nodes": [
+    {
+      "id": "in",
+      "type": "logic-input",
+      "name": "Input",
+      "position": {
+        "x": 80,
+        "y": 200
+      }
+    },
+    {
+      "id": "tbl",
+      "type": "decision-table",
+      "name": "pricing.min_price_guard",
+      "position": {
+        "x": 280,
+        "y": 200
+      },
+      "metadata": {
+        "tableId": "platform-default",
+        "logicKey": "pricing.min_price_guard"
+      }
+    },
+    {
+      "id": "out",
+      "type": "logic-output",
+      "name": "Output",
+      "position": {
+        "x": 480,
+        "y": 200
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source": "in",
+      "target": "tbl",
+      "sourceOutput": "payload",
+      "targetInput": "input"
+    },
+    {
+      "source": "tbl",
+      "target": "out",
+      "sourceOutput": "context",
+      "targetInput": "result"
+    }
+  ]
+}

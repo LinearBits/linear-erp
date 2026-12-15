@@ -1,0 +1,308 @@
+package approvalchain
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
+	"github.com/LinearBits/linear-erp/internal/platform/workflowsettings"
+)
+
+// Actor is who decides: the caller's user id and role (and the base role
+// and id of a custom role).
+type Actor struct {
+	UserID   string
+	Role     string
+	BaseRole string
+	// RoleID is the custom role the caller acts in, if any.
+	RoleID string
+	// SelfApproval lets a requester decide: the caller found that nobody
+	// else can (CanSelfApprove). The decision is recorded as self-approved.
+	SelfApproval bool
+	// ApproveAgain lets someone who approved an earlier stage decide the
+	// stage the request waits at now: the caller found that nobody else can
+	// (CanApproveAgain). The decision is recorded as approved again.
+	ApproveAgain bool
+}
+
+// DecidingActor is the actor the caller of ctx decides the chain request row
+// as, with the two exceptions the rules make when nobody else can decide: a
+// requester deciding their own request (CanSelfApprove) and an approver of an
+// earlier stage deciding a later one (CanApproveAgain). It reads the
+// company's role assignments in ctx's transaction.
+func DecidingActor(ctx context.Context, row map[string]any) (Actor, error) {
+	actor := ActorOf(tenant.FromContext(ctx))
+	alone, err := CanSelfApprove(ctx, row, actor)
+	if err != nil {
+		return Actor{}, err
+	}
+	actor.SelfApproval = alone
+	again, err := CanApproveAgain(ctx, row, actor)
+	if err != nil {
+		return Actor{}, err
+	}
+	actor.ApproveAgain = again
+	return actor, nil
+}
+
+// ActorOf is the actor the caller of ctx decides as.
+func ActorOf(scope tenant.Scope) Actor {
+	return Actor{UserID: scope.UserID, Role: scope.Role, BaseRole: scope.BaseRoleType, RoleID: scope.RoleID}
+}
+
+func (a Actor) matches(approver Approver) bool {
+	switch approver.Type {
+	case ApproverUser:
+		return a.UserID != "" && a.UserID == approver.UserID
+	case ApproverRole:
+		return approver.decidedBy(a.Role, a.BaseRole, a.RoleID)
+	}
+	return false
+}
+
+// isAdmin reports whether the actor administers the company.
+func (a Actor) isAdmin() bool { return IsAdminRole(a.Role) || IsAdminRole(a.BaseRole) }
+
+// isRequester reports whether the actor submitted the request or entered its record.
+func (a Actor) isRequester(snap *Snapshot) bool {
+	return a.UserID != "" && slices.Contains(snap.RequesterIDs, a.UserID)
+}
+
+// CanSelfApprove reports whether actor, a requester of the chain request
+// row, may decide it anyway: they administer the company, are an approver of
+// the stage it waits at, and nobody else is (OtherApproverExists). It reads
+// the company's role assignments in ctx's transaction. A company that turned
+// admin self-approval off (Settings > Workflow) never self-approves: the
+// request waits for another approver or its escalation.
+func CanSelfApprove(ctx context.Context, row map[string]any, actor Actor) (bool, error) {
+	if !workflowsettings.Current(ctx).AllowAdminSelfApproval {
+		return false, nil
+	}
+	snap := SnapshotOf(row)
+	if snap == nil || !actor.isRequester(snap) || !actor.isAdmin() {
+		return false, nil
+	}
+	index, err := currentStage(row, snap)
+	if err != nil {
+		return false, err
+	}
+	approvers := snap.approvers(index)
+	if !slices.ContainsFunc(approvers, actor.matches) {
+		return false, nil
+	}
+	tokens := make([]string, 0, len(approvers))
+	for _, approver := range approvers {
+		tokens = append(tokens, approver.Token())
+	}
+	// Who already approved this stage cannot approve it again, so they are
+	// nobody else who could decide it.
+	exclude := slices.Clone(snap.RequesterIDs)
+	for _, entry := range History(row) {
+		if user := conv.AsString(entry[HistoryUserKey]); user != "" && conv.ToInt(entry[HistoryStageKey]) == index+1 && !slices.Contains(exclude, user) {
+			exclude = append(exclude, user)
+		}
+	}
+	others, err := OtherApproverExists(ctx, tokens, exclude)
+	return !others, err
+}
+
+// ApprovedAgainKey marks a decision history entry made by someone who had
+// already approved an earlier stage, because nobody else could decide.
+const ApprovedAgainKey = "approved_again"
+
+// CanApproveAgain reports whether actor, who approved an earlier stage of the
+// chain request row, may decide the stage it waits at now. Stages are meant
+// for different people, so normally they may not. But a request must never
+// wait for nobody: when actor is an approver of the current stage and no
+// other user can decide it (a chain whose last stage names the owner, who
+// already approved the managers' stage as their superior; a company with one
+// administrator), actor decides it. Requesters and the people who already
+// approved do not count as "someone else". The same person never counts
+// twice within one stage. It reads the company's role assignments in ctx's
+// transaction.
+func CanApproveAgain(ctx context.Context, row map[string]any, actor Actor) (bool, error) {
+	snap := SnapshotOf(row)
+	if snap == nil || actor.UserID == "" {
+		return false, nil
+	}
+	index, err := currentStage(row, snap)
+	if err != nil {
+		return false, err
+	}
+	approvers := snap.approvers(index)
+	if !slices.ContainsFunc(approvers, actor.matches) {
+		return false, nil
+	}
+	approvedBefore := false
+	exclude := slices.Clone(snap.RequesterIDs)
+	for _, entry := range History(row) {
+		user := conv.AsString(entry[HistoryUserKey])
+		if user == "" {
+			continue
+		}
+		if user == actor.UserID {
+			if conv.ToInt(entry[HistoryStageKey]) == index+1 {
+				return false, nil
+			}
+			approvedBefore = true
+		}
+		if !slices.Contains(exclude, user) {
+			exclude = append(exclude, user)
+		}
+	}
+	if !approvedBefore {
+		return false, nil
+	}
+	tokens := make([]string, 0, len(approvers))
+	for _, approver := range approvers {
+		tokens = append(tokens, approver.Token())
+	}
+	others, err := OtherApproverExists(ctx, tokens, exclude)
+	return !others, err
+}
+
+// Authorize checks that actor may decide the request now: it is pending, the
+// actor neither submitted it nor entered its record (unless nobody else can
+// decide: SelfApproval), has not approved the stage it waits at, has not
+// approved an earlier stage (unless nobody else can decide: ApproveAgain),
+// and is an approver of the stage it waits at.
+func Authorize(row map[string]any, actor Actor) error {
+	snap := SnapshotOf(row)
+	if snap == nil {
+		return fmt.Errorf("approval request %s was not routed by a chain", conv.AsString(row["id"]))
+	}
+	if status := strings.ToLower(strings.TrimSpace(conv.AsString(row["status"]))); status != StatusPending {
+		return apperr.Conflict("This approval request is already " + status + ".")
+	}
+	index, err := currentStage(row, snap)
+	if err != nil {
+		return err
+	}
+	if actor.isRequester(snap) && !actor.SelfApproval {
+		return apperr.Forbidden("You cannot decide a request for a record you entered or submitted. Another approver must review it.")
+	}
+	for _, entry := range History(row) {
+		if actor.UserID == "" || conv.AsString(entry[HistoryUserKey]) != actor.UserID {
+			continue
+		}
+		if conv.ToInt(entry[HistoryStageKey]) == index+1 {
+			return apperr.Forbidden("You already approved this stage. It needs another approver.")
+		}
+		if !actor.ApproveAgain {
+			return apperr.Forbidden("You already approved this request. Another approver must decide this stage.")
+		}
+	}
+	for _, approver := range snap.approvers(index) {
+		if actor.matches(approver) {
+			return nil
+		}
+	}
+	return apperr.Forbidden(fmt.Sprintf("This request is waiting for stage %d (%s). You are not one of its approvers.", index+1, snap.Stages[index].Name))
+}
+
+// Step is what one decision does to a chain request.
+type Step struct {
+	// Stage is the 1-based number of the stage the decision was made at.
+	Stage int
+	// Status is the request's status afterwards: still pending while stages
+	// remain, else approved or rejected.
+	Status string
+	// Patch holds the columns the decision changes besides status: the
+	// history, and when the request moves to the next stage its level,
+	// approvers and snapshot.
+	Patch map[string]any
+}
+
+// Closes reports whether the decision closed the request.
+func (s Step) Closes() bool { return s.Status != StatusPending }
+
+// Decide applies actor's decision (approved or rejected, with an optional
+// reason) to a chain request. A rejection closes the request. An approval
+// counts toward the stage; once the stage has its approvals the request moves
+// to the next stage, or is approved after the last one. A company
+// administrator may also cancel a pending request (StatusCancelled): nobody
+// will decide it, and its record is sent back (ApplyOutcome).
+func Decide(row map[string]any, actor Actor, decision, reason string, now time.Time) (Step, error) {
+	switch decision {
+	case StatusApproved, StatusRejected:
+		if err := Authorize(row, actor); err != nil {
+			return Step{}, err
+		}
+	case StatusCancelled:
+		if !actor.isAdmin() {
+			return Step{}, apperr.Forbidden("A chain request is approved or rejected by its approvers. Cancel the record to withdraw it, or ask a company administrator to cancel the request.")
+		}
+		if status := strings.ToLower(strings.TrimSpace(conv.AsString(row["status"]))); status != StatusPending {
+			return Step{}, apperr.Conflict("This approval request is already " + status + ".")
+		}
+	default:
+		return Step{}, apperr.Forbidden("A chain request is approved or rejected by its approvers. Cancel the record to withdraw it.")
+	}
+	snap := SnapshotOf(row)
+	if snap == nil {
+		return Step{}, fmt.Errorf("approval request %s was not routed by a chain", conv.AsString(row["id"]))
+	}
+	index, err := currentStage(row, snap)
+	if err != nil {
+		return Step{}, err
+	}
+	number := index + 1
+	entry := map[string]any{
+		HistoryDecisionKey: decision,
+		HistoryUserKey:     actor.UserID,
+		HistoryRoleKey:     actor.Role,
+		HistoryAtKey:       now.UTC().Format(time.RFC3339),
+		HistoryStageKey:    number,
+	}
+	if reason = strings.TrimSpace(reason); reason != "" {
+		entry[HistoryReasonKey] = reason
+	}
+	if actor.SelfApproval && actor.isRequester(snap) && decision != StatusCancelled {
+		entry[SelfApprovedKey] = true
+	}
+	if actor.ApproveAgain && decision != StatusCancelled && approvedEarlier(History(row), actor.UserID) {
+		entry[ApprovedAgainKey] = true
+	}
+	history := append(History(row), entry)
+	encodedHistory, err := json.Marshal(history)
+	if err != nil {
+		return Step{}, fmt.Errorf("encode approval history: %w", err)
+	}
+	step := Step{Stage: number, Status: StatusPending, Patch: map[string]any{HistoryField: json.RawMessage(encodedHistory)}}
+	switch {
+	case decision == StatusCancelled:
+		step.Status = StatusCancelled
+	case decision == StatusRejected:
+		step.Status = StatusRejected
+	case stageApprovals(history, number) < snap.Stages[index].RequiredApprovals:
+		// The stage waits for more approvers.
+	case number == len(snap.Stages):
+		step.Status = StatusApproved
+	default:
+		snap.enterStage(index+1, now)
+		encoded, err := snap.encode()
+		if err != nil {
+			return Step{}, err
+		}
+		step.Patch[stageField] = number + 1
+		step.Patch[approversKey] = snap.approverTokens(index + 1)
+		step.Patch[SnapshotField] = encoded
+	}
+	return step, nil
+}
+
+// approvedEarlier reports whether userID has a decision in history.
+func approvedEarlier(history []map[string]any, userID string) bool {
+	for _, entry := range history {
+		if userID != "" && conv.AsString(entry[HistoryUserKey]) == userID {
+			return true
+		}
+	}
+	return false
+}

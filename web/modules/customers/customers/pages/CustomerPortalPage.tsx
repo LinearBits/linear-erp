@@ -1,0 +1,404 @@
+import { useMemo, useRef } from 'react';
+import { FileText, Globe, LifeBuoy, RefreshCw, ShoppingBag, UserRound } from 'lucide-react';
+import { chromeText, cn, EmptyState, Field, Skeleton } from '@linearbits/sdk/ui';
+import { pickRecordLabel } from '@erp/kit/entity';
+import { countOf, formatMoney } from '@erp/kit/format';
+import { listEntities } from '@erp-platform/api/client';
+import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useErpCurrency } from '@erp/hooks/useErpSession';
+import { useQueryParam } from '@erp/hooks/useQueryParam';
+import { useScreenPref } from '@erp/hooks/useScreenPref';
+import { useAuth } from '@/platform/session/authContext';
+import { ButtonLink } from '@erp/components/ButtonLink';
+import { ErpPage } from '@erp/components/ErpPage';
+import { ErpSection, ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
+import { RefPicker } from '@erp/components/RefPicker';
+import { RefreshButton } from '@erp/components/RefreshButton';
+import { Segments } from '@erp/components/Segments';
+import { LoadFailed, noMatchesEmpty } from '@erp/components/HubParts';
+import { PortalLoyalty } from '../components/PortalLoyalty';
+import { PortalSummaryStrip } from '../components/PortalSummaryStrip';
+import { PortalTable } from '../components/PortalTable';
+import { usePortalReads } from '../components/usePortalReads';
+import {
+  invoiceColumns,
+  orderColumns,
+  purchaseColumns,
+  subscriptionColumns,
+  ticketColumns,
+} from '../components/portalColumns';
+import { num, text } from '../lib/customer360';
+import { profilePath } from '../lib/format';
+import { formatMoneyMix, sumMoney } from '../lib/money';
+import {
+  customerWithEmail,
+  invoiceBilled,
+  invoiceOwed,
+  knownFigures,
+  portalSummary,
+} from '../lib/portal';
+
+type PortalTab = 'purchases' | 'orders' | 'invoices' | 'subscriptions' | 'tickets' | 'loyalty';
+const PORTAL_TABS: readonly PortalTab[] = [
+  'purchases',
+  'orders',
+  'invoices',
+  'subscriptions',
+  'tickets',
+  'loyalty',
+];
+
+const TOTAL_LABEL = cn(
+  chromeText.xs,
+  'text-start text-[0.66rem] font-semibold tracking-wide text-ink3 uppercase',
+);
+
+/**
+ * `/erp/customers/portal`: what a customer sees of their account (purchases,
+ * orders, invoices, subscriptions, tickets, loyalty), previewed for one
+ * customer or for the signed-in user's own customer record.
+ */
+export default function CustomerPortalPage() {
+  const [idParam, setIdParam] = useQueryParam('id', '');
+  const auth = useAuth();
+  const currency = useErpCurrency();
+  /** In `code` (a document's own currency), else the company currency. */
+  const money = (value: number, code?: string) => formatMoney(value, code || currency);
+
+  const selectedIdParam = idParam.trim();
+  const userEmail = auth.profile?.email ?? '';
+
+  const resolvedCustomer = useErpResource(
+    selectedIdParam
+      ? `portal:customer:id:${selectedIdParam}`
+      : userEmail
+        ? `portal:customer:email:${userEmail}`
+        : null,
+    async (signal) => {
+      if (selectedIdParam) {
+        const res = await listEntities('Customer', {
+          filter: { id: selectedIdParam },
+          size: 1,
+          signal,
+        });
+        return res.items[0] ?? null;
+      }
+      if (!userEmail) return null;
+      const byEmail = await listEntities('Customer', {
+        q: userEmail,
+        searchFields: ['email'],
+        size: 25,
+        signal,
+      });
+      return customerWithEmail(byEmail.items, userEmail);
+    },
+  );
+
+  const customer = resolvedCustomer.data ?? null;
+  const customerId = customer ? String(customer.id ?? '') : '';
+
+  const {
+    salesOn,
+    ordersOn,
+    invoicesOn,
+    subscriptionsOn,
+    ticketsOn,
+    loyaltyOn,
+    sales,
+    orders,
+    invoices,
+    subscriptions,
+    tickets,
+    loyalty,
+    loyaltyRewards,
+  } = usePortalReads(customerId);
+
+  const tabs = useMemo(() => {
+    const out: { value: PortalTab; label: string }[] = [];
+    if (salesOn) out.push({ value: 'purchases', label: 'Recent purchases' });
+    if (ordersOn) out.push({ value: 'orders', label: 'Orders' });
+    if (invoicesOn) out.push({ value: 'invoices', label: 'Invoices' });
+    if (subscriptionsOn) out.push({ value: 'subscriptions', label: 'Subscriptions' });
+    if (ticketsOn) out.push({ value: 'tickets', label: 'Tickets' });
+    if (loyaltyOn) out.push({ value: 'loyalty', label: 'Loyalty rewards' });
+    if (out.length === 0) out.push({ value: 'purchases', label: 'Recent purchases' });
+    return out;
+  }, [salesOn, ordersOn, invoicesOn, subscriptionsOn, ticketsOn, loyaltyOn]);
+
+  const [rememberedTab, rememberTab] = useScreenPref<PortalTab>('portal-tab', 'purchases', {
+    allowed: PORTAL_TABS,
+  });
+  const [linkedTab, writeTab] = useQueryParam<PortalTab | ''>('tab', '', { allowed: PORTAL_TABS });
+  const tab = linkedTab || rememberedTab;
+  const activeTab = tabs.some((t) => t.value === tab) ? tab : (tabs[0]?.value ?? 'purchases');
+  const setTab = (next: PortalTab) => {
+    if (next === activeTab) return;
+    writeTab(next, { push: true });
+    rememberTab(next);
+  };
+  const [unpaidOnly, setUnpaidOnly] = useScreenPref<boolean>('invoices:unpaid-only', false);
+  const unpaidSwitch = useRef<HTMLButtonElement>(null);
+
+  const summary = useMemo(
+    () => portalSummary(sales.data, orders.data, invoices.data, currency),
+    [sales.data, orders.data, invoices.data, currency],
+  );
+  const summaryLoading = [sales, orders, invoices].some(
+    (read) => read.loading && read.data === undefined,
+  );
+  const known = knownFigures(sales.data, {
+    sales: sales.error !== null && sales.data === undefined,
+    orders: orders.error !== null && orders.data === undefined,
+    invoices: invoices.error !== null && invoices.data === undefined,
+  });
+  const invoiceRows = useMemo(() => invoices.data?.items ?? [], [invoices.data]);
+  const shownInvoices = useMemo(
+    () => (unpaidOnly ? invoiceRows.filter((inv) => invoiceOwed(inv) > 0) : invoiceRows),
+    [invoiceRows, unpaidOnly],
+  );
+  const invoiceTotals = useMemo(
+    () => ({
+      due: sumMoney(shownInvoices, invoiceOwed, currency),
+      total: sumMoney(
+        shownInvoices,
+        (inv) => (invoiceBilled(inv) ? num(inv['total']) : 0),
+        currency,
+      ),
+    }),
+    [shownInvoices, currency],
+  );
+  const invoicesCapped = invoices.data !== undefined && invoices.data.total > invoiceRows.length;
+  const customerReads = customerId
+    ? (
+        [
+          [salesOn, sales],
+          [ordersOn, orders],
+          [invoicesOn, invoices],
+          [subscriptionsOn, subscriptions],
+          [ticketsOn, tickets],
+          [loyaltyOn, loyalty],
+        ] as const
+      ).flatMap(([enabled, read]) => (enabled ? [read.updatedAt] : []))
+    : [];
+  const profileTab = (section: string) => `${profilePath(customerId)}&tab=${section}`;
+  const tabCounts: Readonly<Partial<Record<PortalTab, number>>> = {
+    ...(sales.data ? { purchases: sales.data.total } : {}),
+    ...(orders.data ? { orders: orders.data.total } : {}),
+    ...(invoices.data ? { invoices: invoices.data.total } : {}),
+    ...(subscriptions.data ? { subscriptions: subscriptions.data.total } : {}),
+    ...(tickets.data ? { tickets: tickets.data.total } : {}),
+  };
+
+  return (
+    <ErpPage
+      icon={Globe}
+      eyebrow="Customers"
+      title="Customer portal"
+      description={
+        customer
+          ? `Self-service summary for ${pickRecordLabel(customer)}${
+              text(customer['email']) ? ` (${text(customer['email'])})` : ''
+            }.`
+          : 'Self-service customer portal: purchases, invoices, subscriptions, support tickets, and loyalty rewards.'
+      }
+      actions={
+        <RefreshButton
+          loading={resolvedCustomer.loading}
+          updatedAt={[resolvedCustomer.updatedAt, ...customerReads]}
+          onClick={() => {
+            resolvedCustomer.reload();
+            sales.reload();
+            orders.reload();
+            invoices.reload();
+            subscriptions.reload();
+            tickets.reload();
+            loyalty.reload();
+            loyaltyRewards.reload();
+          }}
+        />
+      }
+    >
+      <ErpStack>
+        <ErpToolbar
+          label="Portal customer"
+          align="end"
+          start={
+            <div className="w-full max-w-xs">
+              <Field label="Customer" dense>
+                <RefPicker
+                  entity="Customer"
+                  name="portal_customer"
+                  label="Customer"
+                  value={customerId}
+                  onChange={(nextId) => setIdParam(nextId || null, { push: true })}
+                  placeholder="Preview a customer…"
+                  slashFocus
+                />
+              </Field>
+            </div>
+          }
+          end={
+            customerId ? (
+              <ButtonLink to={profilePath(customerId)} icon={<UserRound className="size-3.5" />}>
+                Customer 360
+              </ButtonLink>
+            ) : undefined
+          }
+        />
+
+        {resolvedCustomer.error && (
+          <LoadFailed
+            title="Could not load the customer."
+            error={resolvedCustomer.error}
+            onRetry={resolvedCustomer.reload}
+          />
+        )}
+
+        {resolvedCustomer.loading && !customer ? (
+          <ErpStack role="status" aria-label="Loading the customer">
+            <Skeleton className="h-24 w-full" />
+            <Skeleton className="h-64 w-full" />
+          </ErpStack>
+        ) : !customer ? (
+          !resolvedCustomer.error && (
+            <ErpSection title="Customer profile" collapsible={false}>
+              <EmptyState
+                className="py-10"
+                icon={<Globe />}
+                title="Select a customer to preview their portal"
+                hint="Use the customer picker above to view purchases, invoices, subscriptions, tickets, and loyalty rewards."
+              />
+            </ErpSection>
+          )
+        ) : (
+          <>
+            <PortalSummaryStrip
+              loading={summaryLoading}
+              busy={sales.loading || orders.loading || invoices.loading || loyalty.loading}
+              summary={summary}
+              known={known}
+              invoiceCount={invoiceRows.length}
+              loyaltyOn={loyaltyOn}
+              loyalty={loyalty}
+              currency={currency}
+            />
+
+            <ErpToolbar
+              label="Portal navigation"
+              sticky
+              start={
+                <Segments<PortalTab>
+                  value={activeTab}
+                  onChange={setTab}
+                  options={tabs.map((option) => ({ ...option, count: tabCounts[option.value] }))}
+                  label="Customer portal sections"
+                />
+              }
+            />
+
+            {activeTab === 'purchases' && (
+              <PortalTable
+                title="Recent purchases"
+                label="Recent purchases"
+                resource={sales}
+                columns={purchaseColumns(money)}
+                empty={{ icon: <ShoppingBag />, title: 'No purchases recorded yet' }}
+                moreTo={profileTab('sales')}
+                resetKeys={[customerId]}
+              />
+            )}
+
+            {activeTab === 'orders' && (
+              <PortalTable
+                title="Sales orders"
+                label="Sales orders"
+                resource={orders}
+                columns={orderColumns(money)}
+                empty={{ icon: <FileText />, title: 'No sales orders yet' }}
+                moreTo={profileTab('orders')}
+                resetKeys={[customerId]}
+              />
+            )}
+
+            {activeTab === 'invoices' && (
+              <PortalTable
+                title="Invoices & balance due"
+                label="Invoices"
+                resource={invoices}
+                rows={shownInvoices}
+                count={invoices.data && unpaidOnly ? shownInvoices.length : invoices.data?.total}
+                filters={
+                  <ErpSwitch
+                    ref={unpaidSwitch}
+                    label="Unpaid only"
+                    checked={unpaidOnly}
+                    onChange={setUnpaidOnly}
+                  />
+                }
+                columns={invoiceColumns(money)}
+                empty={
+                  unpaidOnly && invoiceRows.length > 0
+                    ? noMatchesEmpty({
+                        icon: <FileText />,
+                        title: 'Nothing left to pay',
+                        hint: 'Every invoice here is paid.',
+                        clearLabel: 'Show all invoices',
+                        onClear: () => setUnpaidOnly(false),
+                        focusAfterClear: unpaidSwitch,
+                      })
+                    : { icon: <FileText />, title: 'No invoices issued yet' }
+                }
+                footer={
+                  shownInvoices.length > 1 ? (
+                    <tr>
+                      <th scope="row" colSpan={3} className={TOTAL_LABEL}>
+                        {invoicesCapped
+                          ? `Total of ${countOf(shownInvoices.length, 'invoice')} shown`
+                          : 'Total'}
+                      </th>
+                      <td className="erp-num text-end">
+                        {formatMoneyMix(invoiceTotals.due, currency)}
+                      </td>
+                      <td className="erp-num text-end">
+                        {formatMoneyMix(invoiceTotals.total, currency)}
+                      </td>
+                    </tr>
+                  ) : undefined
+                }
+                moreTo={profileTab('invoices')}
+                resetKeys={[customerId, unpaidOnly]}
+              />
+            )}
+
+            {activeTab === 'subscriptions' && (
+              <PortalTable
+                title="Active subscriptions"
+                label="Subscriptions"
+                resource={subscriptions}
+                columns={subscriptionColumns}
+                empty={{ icon: <RefreshCw />, title: 'No subscriptions on file' }}
+                resetKeys={[customerId]}
+              />
+            )}
+
+            {activeTab === 'tickets' && (
+              <PortalTable
+                title="Support tickets"
+                label="Tickets"
+                resource={tickets}
+                columns={ticketColumns}
+                empty={{ icon: <LifeBuoy />, title: 'No support tickets raised' }}
+                moreTo={profileTab('tickets')}
+                resetKeys={[customerId]}
+              />
+            )}
+
+            {activeTab === 'loyalty' && (
+              <PortalLoyalty customerId={customerId} loyalty={loyalty} rewards={loyaltyRewards} />
+            )}
+          </>
+        )}
+      </ErpStack>
+    </ErpPage>
+  );
+}

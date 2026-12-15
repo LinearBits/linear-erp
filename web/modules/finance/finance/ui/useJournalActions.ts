@@ -1,0 +1,128 @@
+import { useRef, useState } from 'react';
+import { useToast } from '@linearbits/sdk/ui';
+import { callErpFunction, createEntity, updateEntity } from '@erp-platform/api/client';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import {
+  draftProblems,
+  entriesPayload,
+  postProblems,
+  type AccountRef,
+  type JournalLineDraft,
+} from '../lib/journalDraft';
+import { journalPostHeld } from '../lib/approvalHold';
+import { LEDGER_CACHES } from '../lib/ledgerCaches';
+import type { JournalHeader } from './JournalParts';
+
+type JournalAction = 'save' | 'post' | 'cancel';
+
+/**
+ * Saving, posting (`postJournal`), and cancelling the journal being written.
+ * A new journal is created as a draft first and opened (`onCreated`), so a
+ * post that fails is retried on that draft rather than duplicated.
+ */
+export function useJournalActions({
+  journalId,
+  updatedAt,
+  header,
+  lines,
+  accounts,
+  decimals,
+  onSaved,
+  onCreated,
+  onCancelled,
+}: {
+  readonly journalId: string;
+  /** The saved journal's `updated_at`, guarding against overwriting a newer edit. */
+  readonly updatedAt: string;
+  readonly header: JournalHeader;
+  readonly lines: readonly JournalLineDraft[];
+  readonly accounts: ReadonlyMap<string, AccountRef>;
+  readonly decimals: number;
+  readonly onSaved: () => void;
+  readonly onCreated: (id: string) => void;
+  readonly onCancelled: () => void;
+}) {
+  const toast = useToast();
+  // The version this hook last saved, until the journal read again catches up.
+  const lastSaved = useRef<{ readonly read: string; readonly saved: string } | null>(null);
+  const expectedAt = () =>
+    (lastSaved.current?.read === updatedAt ? lastSaved.current.saved : updatedAt) || undefined;
+  const remember = (record: Record<string, unknown>) => {
+    const saved = record['updated_at'];
+    lastSaved.current = typeof saved === 'string' && saved ? { read: updatedAt, saved } : null;
+  };
+  const [busy, setBusy] = useState<JournalAction | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const postBlockers = postProblems(header, lines, decimals);
+
+  const save = async (): Promise<string | null> => {
+    const problems = draftProblems(header, lines, decimals);
+    if (problems.length > 0) {
+      setError(problems.join(' '));
+      return null;
+    }
+    const payload: Record<string, unknown> = {
+      journal_date: header.journal_date,
+      description: header.description.trim(),
+      reference_number: header.reference_number.trim(),
+      journal_type: header.type,
+      entries: entriesPayload(lines, accounts, decimals),
+    };
+    if (!journalId) {
+      const created = await createEntity('JournalEntry', { ...payload, status: 'draft' });
+      return typeof created.id === 'string' ? created.id : null;
+    }
+    remember(await updateEntity('JournalEntry', journalId, payload, expectedAt()));
+    return journalId;
+  };
+
+  const run = async (kind: 'save' | 'post') => {
+    setError(null);
+    if (kind === 'post' && postBlockers.length > 0) {
+      setError(postBlockers.join(' '));
+      return;
+    }
+    setBusy(kind);
+    try {
+      const id = await save();
+      if (!id) return;
+      invalidateErpResources('entity:JournalEntry:');
+      onSaved();
+      if (id !== journalId) onCreated(id);
+      if (kind === 'post') {
+        const result = await callErpFunction<Record<string, unknown>>('postJournal', {
+          journal_id: id,
+        });
+        const pending = journalPostHeld(result);
+        for (const prefix of LEDGER_CACHES) invalidateErpResources(prefix);
+        toast.push(pending ? 'Journal sent for approval' : 'Journal posted', 'success');
+      } else {
+        toast.push('Draft saved', 'success');
+      }
+    } catch (err) {
+      setError(err instanceof Error && err.message ? err.message : 'The journal was not saved.');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const cancelDraft = async () => {
+    if (!journalId) return;
+    setBusy('cancel');
+    setError(null);
+    try {
+      remember(
+        await updateEntity('JournalEntry', journalId, { status: 'cancelled' }, expectedAt()),
+      );
+      invalidateErpResources('entity:JournalEntry:');
+      toast.push('Draft cancelled', 'success');
+      onCancelled();
+    } catch (err) {
+      setError(err instanceof Error && err.message ? err.message : 'The draft was not cancelled.');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return { busy, error, postBlockers, run, cancelDraft } as const;
+}

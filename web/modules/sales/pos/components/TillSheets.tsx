@@ -1,0 +1,315 @@
+import { useState } from 'react';
+import {
+  chromeText,
+  cn,
+  Field,
+  INPUT_CLS,
+  TextArea,
+  TextInput,
+  useToast,
+} from '@linearbits/sdk/ui';
+import { pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
+import { formatMoney } from '@erp/kit/format';
+import { listEntities } from '@erp-platform/api/client';
+import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useErpCurrency, useErpRole } from '@erp/hooks/useErpSession';
+import { ErpFormError } from '@erp/components/ErpFormError';
+import { approvalNeedFrom, type ApprovalNeed } from '../lib/approval';
+import { currencyDecimals, parseAmount } from '../lib/checkout';
+import { evaluatePosSessionOpenPolicy } from '../lib/posPolicies';
+import { openTill, recordDrawerCash } from '../lib/posApi';
+import { invalidateTills, useAttemptKey, useRegisters } from '../lib/usePos';
+import { errorText } from '../lib/errors';
+import { useFieldErrors } from './focusHelpers';
+import { SheetForm, tillLabel } from './TillSheetParts';
+
+export { CloseTillSheet } from './CloseTillSheet';
+export { tillLabel } from './TillSheetParts';
+
+/** Opens a till on a register for the viewer (`openPosSession`). */
+export function OpenTillSheet({
+  onClose,
+  onOpened,
+}: {
+  readonly onClose: () => void;
+  readonly onOpened?: ((session: ErpRecord) => void) | undefined;
+}) {
+  const toast = useToast();
+  const currency = useErpCurrency();
+  const role = useErpRole();
+  const decimals = currencyDecimals(currency);
+  const registers = useRegisters();
+  const rows = registers.data?.items ?? [];
+  const [registerId, setRegisterId] = useState('');
+  const [float, setFloat] = useState('');
+  const [notes, setNotes] = useState('');
+  const [approval, setApproval] = useState<ApprovalNeed | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const fields = useFieldErrors<'register' | 'float'>();
+  const parsedFloat = float.trim() === '' ? 0 : parseAmount(float, decimals);
+  const openPolicy = useErpResource(
+    registerId && parsedFloat !== null
+      ? `pos:session-open-policy:${registerId}:${parsedFloat}:${role ?? ''}`
+      : null,
+    (signal) =>
+      evaluatePosSessionOpenPolicy(
+        {
+          registerId,
+          cashierRole: role ?? 'cashier',
+          openingFloat: parsedFloat ?? 0,
+        },
+        signal,
+      ),
+  );
+
+  const pickRegister = (id: string) => {
+    setRegisterId(id);
+    const preset = Number(rows.find((r) => r.id === id)?.['opening_balance']);
+    if (Number.isFinite(preset) && preset > 0) setFloat(String(preset));
+  };
+
+  const submit = async (approvalToken?: string) => {
+    const amount = float.trim() === '' ? 0 : parseAmount(float, decimals);
+    if (!registerId) return fields.fail('register', 'Choose a register.');
+    if (amount === null) return fields.fail('float', 'Enter the opening cash as an amount.');
+    fields.clear();
+    setBusy(true);
+    setApproval(null);
+    setError(null);
+    try {
+      const session = await openTill(registerId, amount, notes, approvalToken);
+      invalidateTills();
+      toast.push('Till opened', 'success');
+      onOpened?.(session);
+      onClose();
+    } catch (err) {
+      const need = approvalNeedFrom(err);
+      if (need?.action === 'open_session') setApproval(need);
+      else setError(errorText(err, 'The till did not open.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <SheetForm
+      onClose={onClose}
+      approval={
+        approval
+          ? {
+              need: approval,
+              session: {
+                register_id: registerId,
+                register_name: rows.find((r) => r.id === registerId)?.['name'],
+              },
+              reason: notes,
+              money: (n) => formatMoney(n, currency),
+              onApproved: (token) => void submit(token),
+              onEdit: () => setApproval(null),
+            }
+          : undefined
+      }
+      title="Open a till"
+      subtitle="Starts your cashier session on a register"
+      submitLabel="Open till"
+      busy={busy}
+      dirty={registerId !== '' || float.trim() !== '' || notes.trim() !== ''}
+      formRef={fields.formRef}
+      onSubmit={() => void submit()}
+    >
+      {(error ?? registers.error) && <ErpFormError>{error ?? registers.error}</ErpFormError>}
+      <Field
+        label="Register"
+        required
+        error={fields.errorOf('register')}
+        {...(registers.data && rows.length === 0 ? { hint: 'No active register yet.' } : {})}
+      >
+        <select
+          className={INPUT_CLS}
+          value={registerId}
+          required
+          onChange={(e) => pickRegister(e.target.value)}
+        >
+          <option value="">Choose…</option>
+          {rows.map((row) => (
+            <option key={String(row.id)} value={String(row.id)}>
+              {pickRecordLabel(row)}
+              {row['status'] === 'open' ? ' (open)' : ''}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field
+        label="Opening cash"
+        hint="The float counted into the drawer."
+        error={fields.errorOf('float')}
+      >
+        <TextInput
+          inputMode="decimal"
+          autoComplete="off"
+          value={float}
+          placeholder={formatMoney(0, currency)}
+          onChange={(e) => setFloat(e.target.value)}
+        />
+      </Field>
+      <Field label="Notes">
+        <TextArea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
+      </Field>
+      {openPolicy.data && (!openPolicy.data.allowed || openPolicy.data.requireManager) && (
+        <p className={cn(chromeText.xs, openPolicy.data.allowed ? 'text-warn' : 'text-bad')}>
+          {openPolicy.data.rejectionReason ||
+            (openPolicy.data.requireManager
+              ? 'Opening policy requires manager verification for this float.'
+              : 'Session opening is restricted by store policy.')}
+        </p>
+      )}
+    </SheetForm>
+  );
+}
+
+const REASON_TYPE = { in: 'cash_in', out: 'cash_out' } as const;
+const OTHER = '__other';
+
+/** Pay in (a float from the safe) or pay out (a drop to it) on an open till. */
+export function CashSheet({
+  session,
+  direction,
+  onClose,
+}: {
+  readonly session: ErpRecord;
+  readonly direction: 'in' | 'out';
+  readonly onClose: () => void;
+}) {
+  const toast = useToast();
+  const currency = useErpCurrency();
+  const decimals = currencyDecimals(currency);
+  const attempt = useAttemptKey('cashmove');
+  const reasons = useErpResource('entity:CashTransactionReason:pos-active', (s) =>
+    listEntities('CashTransactionReason', {
+      filter: { is_active: true },
+      sort: 'display_order',
+      size: 100,
+      fields: ['id', 'label', 'name', 'reason_type'],
+      signal: s,
+    }),
+  );
+  const options = (reasons.data?.items ?? []).filter((r) => {
+    const type = String(r['reason_type'] ?? 'both');
+    return type === 'both' || type === REASON_TYPE[direction];
+  });
+  const [amount, setAmount] = useState('');
+  const [reasonId, setReasonId] = useState('');
+  const [other, setOther] = useState('');
+  const [notes, setNotes] = useState('');
+  const [approval, setApproval] = useState<ApprovalNeed | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const fields = useFieldErrors<'amount' | 'reason' | 'other'>();
+
+  const submit = async (approvalToken?: string) => {
+    const value = parseAmount(amount, decimals);
+    const chosen = options.find((r) => r.id === reasonId);
+    const reason = reasonId === OTHER ? other.trim() : chosen ? pickRecordLabel(chosen) : '';
+    if (value === null || value <= 0) return fields.fail('amount', 'Enter an amount above zero.');
+    if (!reason) {
+      return fields.fail(reasonId === OTHER ? 'other' : 'reason', 'Say why the cash moves.');
+    }
+    fields.clear();
+    setBusy(true);
+    setApproval(null);
+    setError(null);
+    try {
+      const signature = JSON.stringify([session.id, direction, value, reason, notes.trim()]);
+      await recordDrawerCash({
+        session,
+        direction,
+        amount: value,
+        reason,
+        notes,
+        idempotencyKey: attempt.keyFor(signature),
+        approvalToken,
+      });
+      invalidateTills();
+      toast.push(direction === 'in' ? 'Cash paid in' : 'Cash paid out', 'success');
+      onClose();
+    } catch (err) {
+      const need = approvalNeedFrom(err);
+      if (need?.action === 'cash_out') setApproval(need);
+      else setError(errorText(err, 'The cash movement was not recorded.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <SheetForm
+      onClose={onClose}
+      approval={
+        approval
+          ? {
+              need: approval,
+              session,
+              reason: [
+                reasonId === OTHER ? other : options.find((r) => r.id === reasonId)?.['label'],
+                notes,
+              ]
+                .filter(Boolean)
+                .join(' · '),
+              money: (n) => formatMoney(n, currency),
+              onApproved: (token) => void submit(token),
+              onEdit: () => setApproval(null),
+            }
+          : undefined
+      }
+      title={direction === 'in' ? 'Pay in' : 'Pay out'}
+      subtitle={tillLabel(session)}
+      submitLabel={direction === 'in' ? 'Pay in' : 'Pay out'}
+      busy={busy}
+      dirty={amount.trim() !== '' || reasonId !== '' || notes.trim() !== ''}
+      formRef={fields.formRef}
+      onSubmit={() => void submit()}
+    >
+      <p className={cn(chromeText.sm, 'text-ink3')}>
+        {direction === 'in'
+          ? 'Cash added to the drawer from the safe.'
+          : 'Cash taken from the drawer to the safe.'}
+      </p>
+      {error && <ErpFormError>{error}</ErpFormError>}
+      <Field label="Amount" required error={fields.errorOf('amount')}>
+        <TextInput
+          inputMode="decimal"
+          autoComplete="off"
+          value={amount}
+          required
+          placeholder={formatMoney(0, currency)}
+          onChange={(e) => setAmount(e.target.value)}
+        />
+      </Field>
+      <Field label="Reason" required error={fields.errorOf('reason')}>
+        <select
+          className={INPUT_CLS}
+          value={reasonId}
+          required
+          onChange={(e) => setReasonId(e.target.value)}
+        >
+          <option value="">Choose…</option>
+          {options.map((r) => (
+            <option key={String(r.id)} value={String(r.id)}>
+              {pickRecordLabel(r)}
+            </option>
+          ))}
+          <option value={OTHER}>Other…</option>
+        </select>
+      </Field>
+      {reasonId === OTHER && (
+        <Field label="Other reason" required error={fields.errorOf('other')}>
+          <TextInput value={other} required onChange={(e) => setOther(e.target.value)} />
+        </Field>
+      )}
+      <Field label="Notes">
+        <TextArea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
+      </Field>
+    </SheetForm>
+  );
+}

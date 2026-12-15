@@ -1,0 +1,188 @@
+import { LayoutDashboard, Repeat } from 'lucide-react';
+import { defineEntitySurface } from '@erp/kit/entity';
+import { defineModule } from '@linearbits/sdk';
+import { SUBSCRIPTION_ACTIONS } from './actions';
+import { BILLING_CYCLES, SUBSCRIPTION_STATUSES } from './statuses';
+
+/**
+ * Subscriptions (linear-erp `domains/subscriptions`). Status, periods, and the
+ * last invoice are set only by the lifecycle functions and the renewal job, so
+ * the form leaves them out; activate / pause / resume / cancel are row actions.
+ */
+export default defineModule({
+  id: 'subscriptions',
+  suite: 'crm-ops',
+  title: 'Subscriptions',
+  description:
+    'Recurring billing: what each customer subscribes to, what it costs, and when it bills next.',
+  icon: Repeat,
+  category: 'Sales',
+  order: 50,
+  pages: [
+    {
+      path: '',
+      title: 'Overview',
+      permission: 'customer_subscriptions:view',
+      icon: LayoutDashboard,
+      load: () => import('./pages/SubscriptionsHubPage'),
+    },
+  ],
+  entities: [
+    defineEntitySurface({
+      id: 'customers',
+      entity: 'CustomerSubscription',
+      title: 'Customer subscriptions',
+      noun: 'Subscription',
+      description: 'Every subscription, its price and cycle, and the date it bills next.',
+      resource: 'customer_subscriptions',
+      titleField: 'subscription_number',
+      defaultSort: '-created_at',
+      searchFields: ['subscription_number', 'customer_name', 'plan_name'],
+      statusTabs: ['pending', 'active', 'paused', 'overdue', 'cancelled'],
+      initialStatus: '',
+      actions: SUBSCRIPTION_ACTIONS,
+      allowCreate: true,
+      allowEdit: true,
+      fields: [
+        { key: 'subscription_number', label: 'Subscription #', type: 'text', column: true },
+        { key: 'customer_name', label: 'Customer name', type: 'text', column: true, form: false },
+        {
+          key: 'customer_id',
+          editableIn: ['pending'],
+          label: 'Customer',
+          type: 'ref',
+          refEntity: 'Customer',
+          required: true,
+          column: false,
+        },
+        {
+          key: 'plan_id',
+          label: 'Plan',
+          type: 'ref',
+          refEntity: 'SubscriptionPlan',
+          column: false,
+        },
+        {
+          key: 'plan_name',
+          label: 'Plan name',
+          type: 'text',
+          column: true,
+          hint: 'Taken from the plan; type one only for a plan not on file.',
+        },
+        {
+          key: 'billing_cycle',
+          editableIn: ['pending'],
+          label: 'Cycle',
+          type: 'enum',
+          required: true,
+          column: true,
+          defaultValue: 'monthly',
+          options: BILLING_CYCLES,
+        },
+        { key: 'amount', label: 'Amount', type: 'money', required: true, column: true },
+        {
+          key: 'status',
+          label: 'Status',
+          type: 'enum',
+          column: true,
+          readOnly: true,
+          options: SUBSCRIPTION_STATUSES,
+        },
+        {
+          key: 'next_billing_date',
+          editableIn: ['pending'],
+          label: 'Next billing',
+          type: 'date',
+          column: true,
+          hint: 'Blank bills first on the day it is activated.',
+        },
+        {
+          key: 'currency',
+          editableIn: ['pending'],
+          label: 'Currency',
+          type: 'text',
+          column: false,
+          hint: 'Blank uses the company currency.',
+        },
+        {
+          key: 'current_period_end',
+          label: 'Paid through',
+          type: 'date',
+          column: false,
+          readOnly: true,
+        },
+        { key: 'started_at', label: 'Started', type: 'datetime', column: false, readOnly: true },
+        {
+          key: 'last_invoice_id',
+          label: 'Last invoice',
+          type: 'ref',
+          refEntity: 'Invoice',
+          column: false,
+          readOnly: true,
+        },
+        {
+          key: 'cancelled_at',
+          label: 'Cancelled',
+          type: 'datetime',
+          column: false,
+          readOnly: true,
+        },
+        {
+          key: 'cancel_reason',
+          label: 'Cancel reason',
+          type: 'text',
+          column: false,
+          readOnly: true,
+        },
+        { key: 'description', label: 'Description', type: 'longtext', column: false },
+      ],
+    }),
+    defineEntitySurface({
+      id: 'plans',
+      entity: 'SubscriptionPlan',
+      title: 'Plans',
+      noun: 'Plan',
+      description: 'The plans customers subscribe to, with monthly and yearly prices.',
+      resource: 'customer_subscriptions',
+      titleField: 'name',
+      defaultSort: 'name',
+      searchFields: ['name', 'plan_code'],
+      allowCreate: true,
+      allowEdit: true,
+      fields: [
+        { key: 'name', label: 'Plan', type: 'text', required: true, column: true },
+        { key: 'plan_code', label: 'Code', type: 'text', column: true },
+        { key: 'price_monthly', label: 'Monthly', type: 'money', column: true },
+        { key: 'price_yearly', label: 'Yearly', type: 'money', column: true },
+        { key: 'trial_days', label: 'Trial days', type: 'integer', column: true, defaultValue: 0 },
+        {
+          key: 'status',
+          label: 'Status',
+          type: 'enum',
+          column: true,
+          defaultValue: 'draft',
+          options: [
+            { value: 'draft', label: 'Draft', tone: 'warn' },
+            { value: 'active', label: 'Active', tone: 'good' },
+            { value: 'inactive', label: 'Inactive', tone: 'neutral' },
+          ],
+        },
+        {
+          key: 'currency',
+          label: 'Currency',
+          type: 'text',
+          column: false,
+          hint: 'Blank uses the company currency.',
+        },
+        {
+          key: 'display_order',
+          label: 'Display order',
+          type: 'integer',
+          column: false,
+          defaultValue: 0,
+        },
+        { key: 'description', label: 'Description', type: 'longtext', column: false },
+      ],
+    }),
+  ],
+});

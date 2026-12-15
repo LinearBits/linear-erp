@@ -1,0 +1,325 @@
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
+import { cn, Field, INPUT_CLS, TextArea, TextInput } from '@linearbits/sdk/ui';
+import {
+  coerceFormValue,
+  isFieldEditable,
+  FieldValueError,
+  formFields,
+  inputValueOf,
+  type ErpEntityField,
+  type ErpEntitySurface,
+  type ErpRecord,
+} from '@erp/kit/entity';
+import { rowsSpec } from '@erp/kit/rows';
+import { ErpFormError, focusFirstInvalid } from './ErpFormError';
+import { RefPicker } from './RefPicker';
+import { RowsField } from './RowsField';
+
+type Draft = Record<string, string | boolean>;
+
+function initialDraft(
+  fields: readonly ErpEntityField[],
+  record: ErpRecord | null,
+  seed: ErpRecord | null,
+): Draft {
+  const draft: Draft = {};
+  const isNew = record === null;
+  for (const field of fields) {
+    const value = record ? record[field.key] : seed?.[field.key];
+    draft[field.key] =
+      field.type === 'boolean'
+        ? value === undefined || value === null
+          ? isNew && field.defaultValue === true
+          : value === true
+        : inputValueOf(field, value, isNew);
+  }
+  return draft;
+}
+
+function inputType(field: ErpEntityField): string {
+  switch (field.type) {
+    case 'number':
+    case 'integer':
+    case 'money':
+    case 'percent':
+      return 'number';
+    case 'date':
+      return 'date';
+    case 'datetime':
+      return 'datetime-local';
+    case 'email':
+      return 'email';
+    case 'phone':
+      return 'tel';
+    case 'url':
+      return 'url';
+    default:
+      return 'text';
+  }
+}
+
+/**
+ * One field's input, by type: the same control in forms and in action prompts.
+ * A surrounding `Field` links it to its hint or error through the ARIA props.
+ */
+export function FieldInput({
+  field,
+  value,
+  onChange,
+  disabled = false,
+  'aria-describedby': describedBy,
+  'aria-invalid': invalid,
+}: {
+  readonly field: ErpEntityField;
+  readonly value: string | boolean;
+  readonly onChange: (value: string | boolean) => void;
+  readonly disabled?: boolean;
+  readonly 'aria-describedby'?: string | undefined;
+  readonly 'aria-invalid'?: boolean | undefined;
+}) {
+  const aria = {
+    'aria-describedby': describedBy,
+    'aria-invalid': invalid || undefined,
+  };
+  const common = {
+    ...aria,
+    disabled,
+    name: field.key,
+    required: field.required === true,
+    'aria-required': field.required === true,
+  };
+  if (field.type === 'boolean') {
+    return (
+      <span className="flex items-center gap-2">
+        <input
+          {...aria}
+          type="checkbox"
+          className="size-4 accent-[var(--accent)]"
+          checked={value === true}
+          disabled={disabled}
+          onChange={(e) => onChange(e.target.checked)}
+          name={field.key}
+        />
+        <span className="text-ink3">{value === true ? 'Yes' : 'No'}</span>
+      </span>
+    );
+  }
+  if (field.type === 'enum') {
+    return (
+      <select
+        {...common}
+        className={cn(INPUT_CLS, 'erp-select')}
+        value={String(value)}
+        onChange={(e) => onChange(e.target.value)}
+      >
+        {field.required ? (
+          <option value="" disabled hidden>
+            Choose…
+          </option>
+        ) : (
+          <option value="">—</option>
+        )}
+        {field.options
+          ?.filter((option) => option.selectable !== false || option.value === value)
+          .map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+      </select>
+    );
+  }
+  if (rowsSpec(field)) {
+    return (
+      <RowsField
+        field={field}
+        value={String(value)}
+        disabled={disabled}
+        Input={FieldInput}
+        onChange={onChange}
+      />
+    );
+  }
+  if (field.type === 'ref' && field.refEntity) {
+    return (
+      <RefPicker
+        entity={field.refEntity}
+        filter={field.refFilter}
+        name={field.key}
+        label={field.label}
+        value={String(value)}
+        required={field.required === true}
+        placeholder={field.placeholder}
+        onChange={onChange}
+        aria-describedby={describedBy}
+        aria-invalid={invalid}
+      />
+    );
+  }
+  if (field.type === 'longtext' || field.type === 'json') {
+    return (
+      <TextArea
+        {...common}
+        rows={field.type === 'longtext' ? 3 : 6}
+        className={cn(field.type !== 'longtext' && 'font-mono')}
+        value={String(value)}
+        placeholder={field.placeholder}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    );
+  }
+  return (
+    <TextInput
+      {...common}
+      type={inputType(field)}
+      step={
+        field.type === 'integer'
+          ? 1
+          : field.type === 'number' || field.type === 'money' || field.type === 'percent'
+            ? 'any'
+            : undefined
+      }
+      value={String(value)}
+      placeholder={
+        field.placeholder ??
+        (field.type === 'ref' ? `${field.refEntity ?? 'Record'} ID` : undefined)
+      }
+      onChange={(e) => onChange(e.target.value)}
+    />
+  );
+}
+
+/**
+ * Create / edit form for one entity surface. Submits only the editable fields,
+ * typed per field, so a read-only column never round-trips.
+ */
+export function EntityForm({
+  surface,
+  record,
+  formId,
+  onSubmit,
+  onDirtyChange,
+  onChangedCountChange,
+  error,
+  seed,
+}: {
+  readonly surface: ErpEntitySurface;
+  readonly record: ErpRecord | null;
+  /** Starting values for a new record (a duplicate of another). */
+  readonly seed?: ErpRecord | null | undefined;
+  readonly formId: string;
+  readonly onSubmit: (payload: Record<string, unknown>) => void;
+  /** Whether the draft differs from what the form opened with. */
+  readonly onDirtyChange?: ((dirty: boolean) => void) | undefined;
+  /** How many fields currently differ from what the form opened with. */
+  readonly onChangedCountChange?: ((changedCount: number) => void) | undefined;
+  readonly error?: string | null | undefined;
+}) {
+  const fields = formFields(surface, record === null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const [initial] = useState<Draft>(() => initialDraft(fields, record, seed ?? null));
+  const [draft, setDraft] = useState<Draft>(initial);
+  const errorId = useId();
+  const changedCount = useMemo(
+    () => fields.filter((f) => draft[f.key] !== initial[f.key]).length,
+    [draft, fields, initial],
+  );
+  const dirty = changedCount > 0;
+  useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
+  useEffect(() => onChangedCountChange?.(changedCount), [changedCount, onChangedCountChange]);
+
+  const [valueError, setValueError] = useState<{
+    readonly key: string;
+    readonly message: string;
+  } | null>(null);
+  useEffect(() => {
+    if (valueError) focusFirstInvalid(formRef.current);
+  }, [valueError]);
+  const statusField = surface.fields.find((f) => f.key === (surface.statusField ?? 'status'));
+  const lockHint = (field: ErpEntityField): string | null => {
+    if (isFieldEditable(surface, field, record) || !field.editableIn) return null;
+    const names = field.editableIn.map(
+      (v) => statusField?.options?.find((o) => o.value === v)?.label.toLowerCase() ?? v,
+    );
+    return `Can only change while ${names.join(' or ')}.`;
+  };
+
+  // An edit sends only what changed, so a field the form never loaded can't be blanked.
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const payload: Record<string, unknown> = {};
+    try {
+      for (const field of fields) {
+        const raw = draft[field.key];
+        if (raw === undefined || (record !== null && raw === initial[field.key])) continue;
+        payload[field.key] = coerceFormValue(field, raw);
+      }
+    } catch (err) {
+      if (err instanceof FieldValueError) {
+        setValueError({ key: err.field.key, message: err.message });
+        return;
+      }
+      throw err;
+    }
+    setValueError(null);
+    onSubmit(payload);
+  };
+
+  return (
+    <form
+      ref={formRef}
+      id={formId}
+      onSubmit={submit}
+      onKeyDown={(event) => {
+        if ((event.metaKey || event.ctrlKey) && !event.altKey) {
+          const k = event.key.toLowerCase();
+          if (k === 's' || k === 'enter') {
+            event.preventDefault();
+            formRef.current?.requestSubmit();
+          }
+        }
+      }}
+      className="flex flex-col gap-3"
+      aria-describedby={error ? errorId : undefined}
+    >
+      {error && <ErpFormError id={errorId}>{error}</ErpFormError>}
+      {fields.map((field) =>
+        rowsSpec(field) ? (
+          <RowsField
+            key={field.key}
+            field={field}
+            value={String(draft[field.key] ?? '[]')}
+            disabled={!isFieldEditable(surface, field, record)}
+            Input={FieldInput}
+            hint={lockHint(field) ?? field.hint}
+            error={valueError?.key === field.key ? valueError.message : undefined}
+            onChange={(value) => {
+              if (valueError?.key === field.key) setValueError(null);
+              setDraft((prev) => ({ ...prev, [field.key]: value }));
+            }}
+          />
+        ) : (
+          <Field
+            key={field.key}
+            label={field.label}
+            required={field.required === true}
+            {...(valueError?.key === field.key ? { error: valueError.message } : {})}
+            {...((lockHint(field) ?? field.hint)
+              ? { hint: lockHint(field) ?? field.hint ?? '' }
+              : {})}
+          >
+            <FieldInput
+              field={field}
+              value={draft[field.key] ?? ''}
+              disabled={!isFieldEditable(surface, field, record)}
+              onChange={(value) => {
+                if (valueError?.key === field.key) setValueError(null);
+                setDraft((prev) => ({ ...prev, [field.key]: value }));
+              }}
+            />
+          </Field>
+        ),
+      )}
+    </form>
+  );
+}

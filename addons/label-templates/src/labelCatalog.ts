@@ -1,0 +1,29 @@
+import type { LabelTemplate } from './types.js';
+import {
+  LABEL_TEMPLATES_ADDRESS,
+  LABEL_TEMPLATES_MEDIUM,
+  LABEL_TEMPLATES_SMALL_PRICE,
+} from './labels/smallAndAddress.js';
+import { LABEL_TEMPLATES_NAME_BADGE, LABEL_TEMPLATES_ROUND } from './labels/roundAndBadges.js';
+import {
+  LABEL_TEMPLATES_PRODUCT_THERMAL,
+  LABEL_TEMPLATES_SHIPPING,
+} from './labels/shippingAndThermal.js';
+import {
+  LABEL_TEMPLATES_ARABIC,
+  LABEL_TEMPLATES_SALE,
+  LABEL_TEMPLATES_SPECIAL,
+} from './labels/specialSaleArabic.js';
+
+export const LABEL_TEMPLATES: readonly LabelTemplate[] = [
+  ...LABEL_TEMPLATES_SMALL_PRICE,
+  ...LABEL_TEMPLATES_MEDIUM,
+  ...LABEL_TEMPLATES_ADDRESS,
+  ...LABEL_TEMPLATES_ROUND,
+  ...LABEL_TEMPLATES_NAME_BADGE,
+  ...LABEL_TEMPLATES_SHIPPING,
+  ...LABEL_TEMPLATES_PRODUCT_THERMAL,
+  ...LABEL_TEMPLATES_SPECIAL,
+  ...LABEL_TEMPLATES_SALE,
+  ...LABEL_TEMPLATES_ARABIC,
+];

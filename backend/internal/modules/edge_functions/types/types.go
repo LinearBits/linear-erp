@@ -1,0 +1,22 @@
+package types
+
+import (
+	"context"
+
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
+)
+
+type InvokeFunctionRequest struct {
+	Name    string `json:"name"`
+	Payload any    `json:"payload"`
+}
+
+type InvokeFunctionResponse struct {
+	Result any    `json:"result,omitempty"`
+	Error  string `json:"error,omitempty"`
+}
+
+type Service interface {
+	crud.Service
+	InvokeFunction(ctx context.Context, req InvokeFunctionRequest) (*InvokeFunctionResponse, error)
+}

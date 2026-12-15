@@ -1,0 +1,21 @@
+package platformadmin
+
+import (
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+)
+
+var pluginManifest = pluginkit.New("platformadmin").
+	Title("Platform Admin").
+	Description("Cross-tenant operator functions: system health, tenant counts and tenant deletion.").
+	Core().
+	// The tenant list's employee counts, when HR runs.
+	Uses(pluginkit.Capability(plugincaps.CapHRAccounts)).
+	Perm("platform_admin", "view", "admin").
+	Functions("getSystemHealth", "getPlatformTenants", "getPlatformAuditLogs", "getPlatformAccessRows", "platformDeleteTenant", "platformSetTenantActive").
+	Build()
+
+// Manifest satisfies pluginkit.Plugin.
+func (m *platformAdminModule) Manifest() pluginkit.Manifest { return pluginManifest }
+
+var _ pluginkit.Plugin = (*platformAdminModule)(nil)

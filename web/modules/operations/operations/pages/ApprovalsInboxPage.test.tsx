@@ -1,0 +1,377 @@
+// @vitest-environment happy-dom
+import type { ReactNode } from 'react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const WAITING = 'operations:inbox:waiting';
+const MINE = 'operations:inbox:mine';
+const DECIDED = 'operations:inbox:decided';
+const failing = new Set<string>();
+const lastErrors = new Map<string, string>();
+let waitingItems: Record<string, unknown>[] = [];
+const request = (id: string, type: string, createdAt = '2026-12-01T09:00:00Z') => ({
+  id,
+  entity_type: type,
+  entity_id: `rec-${id}`,
+  status: 'pending',
+  created_at: createdAt,
+});
+const reloads = new Map<string, ReturnType<typeof vi.fn>>();
+const reloadOf = (key: string) => {
+  const existing = reloads.get(key);
+  if (existing) return existing;
+  const fresh = vi.fn();
+  reloads.set(key, fresh);
+  return fresh;
+};
+
+vi.mock('@erp-platform/api/useErpResource', () => ({
+  invalidateErpResources: vi.fn(),
+  useErpResource: (key: string | null) => {
+    const failed = key !== null && failing.has(key);
+    const items = key === WAITING ? waitingItems : [];
+    return {
+      data:
+        key && !failed
+          ? key === MINE
+            ? []
+            : { items, total: items.length, truncated: false }
+          : undefined,
+      error: failed ? 'Offline' : null,
+      errorStatus: null,
+      loading: false,
+      updatedAt: key && !failed ? Date.now() - 120_000 : null,
+      lastError: key ? (lastErrors.get(key) ?? (failed ? 'Offline' : null)) : null,
+      reload: key ? reloadOf(key) : vi.fn(),
+    };
+  },
+}));
+const decideCall = vi.fn((..._args: unknown[]) => Promise.resolve(null));
+vi.mock('@erp-platform/api/client', () => ({
+  listEntities: vi.fn(),
+  callErpFunction: (...args: unknown[]) => decideCall(...args),
+}));
+const denied = new Set<string>();
+vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpCan: () => (permission: string) => !denied.has(permission),
+}));
+vi.mock('@erp/hooks/useErpActionContext', () => ({
+  useErpViewer: () => ({}),
+  useActionAvailable: () => () => true,
+}));
+vi.mock('@erp/components/ErpPage', () => ({
+  ErpPage: ({
+    title,
+    actions,
+    children,
+  }: {
+    readonly title: string;
+    readonly actions?: ReactNode;
+    readonly children: ReactNode;
+  }) => (
+    <section aria-label={title}>
+      {actions}
+      {children}
+    </section>
+  ),
+}));
+
+import { usePageShortcuts } from '@erp/components/pageKeys';
+import ApprovalsInboxPage from './ApprovalsInboxPage';
+
+function Where() {
+  const location = useLocation();
+  return <output data-testid="where">{`${location.pathname}${location.search}`}</output>;
+}
+
+function Back() {
+  const navigate = useNavigate();
+  return (
+    <button type="button" onClick={() => void navigate(-1)}>
+      Back
+    </button>
+  );
+}
+
+function PageKeys() {
+  const keys = usePageShortcuts();
+  return (
+    <output data-testid="page-keys">{keys.map((k) => `${k.key}:${k.label}`).join('|')}</output>
+  );
+}
+
+afterEach(() => {
+  cleanup();
+  failing.clear();
+  lastErrors.clear();
+  denied.clear();
+  reloads.clear();
+  waitingItems = [];
+  decideCall.mockClear();
+});
+
+const inbox = (path: string) => (
+  <MemoryRouter initialEntries={[path]}>
+    <ApprovalsInboxPage />
+    <Where />
+    <Back />
+    <PageKeys />
+  </MemoryRouter>
+);
+const where = () => screen.getByTestId('where').textContent;
+
+function renderInbox(path: string) {
+  return render(inbox(path));
+}
+
+describe('ApprovalsInboxPage', () => {
+  it('shows a failed waiting read as the compact row in place of the figures', () => {
+    failing.add(WAITING);
+    renderInbox('/erp/operations/inbox?box=decided');
+    const alerts = screen.getAllByRole('alert');
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0]?.textContent).toContain('Could not load the waiting requests. Offline');
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(reloads.get(WAITING)).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the list failure once as the card when the waiting box fails', () => {
+    failing.add(WAITING);
+    renderInbox('/erp/operations/inbox');
+    const alerts = screen.getAllByRole('alert');
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0]?.textContent).toContain('The requests could not load');
+  });
+
+  it('shows a viewer who may not read every request their own, whatever box the link names', () => {
+    denied.add('approvalworkflow:view');
+    renderInbox('/erp/operations/inbox?box=decided');
+    expect(screen.queryByRole('status', { name: 'Loading requests' })).toBeNull();
+    expect(screen.getByText('You have not asked for any approval')).toBeTruthy();
+  });
+
+  it('says when the requests were read', () => {
+    renderInbox('/erp/operations/inbox');
+    expect(screen.getByText(/^Updated/).textContent).toMatch(/2 min/);
+  });
+
+  it('offers to clear a kind filter that hides every request', () => {
+    waitingItems = [request('a', 'expense'), request('b', 'leave_request')];
+    renderInbox('/erp/operations/inbox?type=budget');
+    expect(screen.getByText('No budget requests here')).toBeTruthy();
+    expect(screen.getByText('Other kinds of request are listed.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    const cards = screen.getByRole('list', { name: 'Approval requests' });
+    expect(cards.children).toHaveLength(2);
+    expect(screen.queryByText('No budget requests here')).toBeNull();
+  });
+
+  it('says how long the oldest request has waited, with no weekly cutoff', () => {
+    const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+    waitingItems = [request('a', 'expense', daysAgo(2)), request('b', 'expense', daysAgo(12))];
+    renderInbox('/erp/operations/inbox');
+    const kpis = screen.getByLabelText('Approvals at a glance');
+    const oldest = kpis.querySelector('time');
+    expect(oldest?.textContent).toBe('12 days');
+    expect(oldest?.getAttribute('dateTime')).toBe(waitingItems[1]?.['created_at']);
+    expect(kpis.textContent).toContain('Asked ');
+  });
+
+  it('switches box in one history step and drops the kind filter', () => {
+    waitingItems = [request('a', 'expense'), request('b', 'leave_request')];
+    renderInbox('/erp/operations/inbox?type=expense');
+    expect(screen.getByRole('list', { name: 'Approval requests' }).children).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: /Sent by me/ }));
+    expect(where()).toBe('/erp/operations/inbox?box=mine');
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(where()).toBe('/erp/operations/inbox?type=expense');
+  });
+
+  it('lists its page keys for the shortcuts sheet', () => {
+    waitingItems = [request('a', 'expense')];
+    renderInbox('/erp/operations/inbox');
+    expect(screen.getByTestId('page-keys').textContent).toBe(
+      'j:Next request|k:Previous request|a:Approve the request|r:Reject the request|o:Open the record',
+    );
+  });
+
+  it('keeps focus on Approve while the decision is sent', async () => {
+    waitingItems = [request('a', 'expense'), request('b', 'leave_request')];
+    let settle: (value: null) => void = () => undefined;
+    decideCall.mockImplementationOnce(
+      () =>
+        new Promise<null>((resolve) => {
+          settle = resolve;
+        }),
+    );
+    renderInbox('/erp/operations/inbox');
+    const [approve, other] = screen.getAllByRole('button', { name: 'Approve' });
+    if (!approve || !other) throw new Error('no approve buttons');
+    approve.focus();
+    fireEvent.click(approve);
+    expect(approve.hasAttribute('disabled')).toBe(false);
+    expect(approve.getAttribute('aria-disabled')).toBe('true');
+    expect(document.activeElement).toBe(approve);
+    expect(other.hasAttribute('disabled')).toBe(true);
+    fireEvent.click(approve);
+    expect(decideCall).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      settle(null);
+      await Promise.resolve();
+    });
+    expect(approve.getAttribute('aria-disabled')).toBeNull();
+  });
+
+  it('moves focus to the next request once an approved one leaves the list', async () => {
+    waitingItems = [request('a', 'expense'), request('b', 'leave_request')];
+    const { rerender } = renderInbox('/erp/operations/inbox');
+    const approve = screen.getAllByRole('button', { name: 'Approve' })[0];
+    if (!approve) throw new Error('no approve button');
+    approve.focus();
+    await act(async () => {
+      fireEvent.click(approve);
+      await Promise.resolve();
+    });
+    expect(decideCall).toHaveBeenCalledWith('decideApprovalRequest', {
+      approval_id: 'a',
+      decision: 'approved',
+    });
+
+    waitingItems = [request('b', 'leave_request')];
+    rerender(inbox('/erp/operations/inbox'));
+    const cards = screen.getByRole('list', { name: 'Approval requests' });
+    expect(document.activeElement?.tagName).toBe('LI');
+    expect(cards.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement?.textContent).toContain('Leave request');
+    expect(document.activeElement?.hasAttribute('data-erp-landing')).toBe(true);
+  });
+
+  it('lands on the empty state’s action once the last waiting request is decided', async () => {
+    waitingItems = [request('a', 'expense')];
+    const { rerender } = renderInbox('/erp/operations/inbox');
+    const approve = screen.getByRole('button', { name: 'Approve' });
+    approve.focus();
+    await act(async () => {
+      fireEvent.click(approve);
+      await Promise.resolve();
+    });
+
+    waitingItems = [];
+    rerender(inbox('/erp/operations/inbox'));
+    expect(screen.getByText('Nothing is waiting for a decision')).toBeTruthy();
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'See decided requests' }),
+    );
+  });
+
+  it('keeps focus on Reject while the reason is sent, even once the reason is cleared', async () => {
+    waitingItems = [request('a', 'expense')];
+    let settle: (value: null) => void = () => undefined;
+    decideCall.mockImplementationOnce(
+      () =>
+        new Promise<null>((resolve) => {
+          settle = resolve;
+        }),
+    );
+    renderInbox('/erp/operations/inbox');
+    fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
+    const reason = screen.getByRole('textbox', { name: 'Why is it rejected?' });
+    fireEvent.change(reason, { target: { value: 'Over budget' } });
+    const reject = screen.getByRole('button', { name: 'Reject' });
+    reject.focus();
+    fireEvent.submit(reject.closest('form') as HTMLFormElement);
+    expect(decideCall).toHaveBeenCalledWith('decideApprovalRequest', {
+      approval_id: 'a',
+      decision: 'rejected',
+      reason: 'Over budget',
+    });
+
+    fireEvent.change(reason, { target: { value: '' } });
+    expect(reject.hasAttribute('disabled')).toBe(false);
+    expect(reject.getAttribute('aria-disabled')).toBe('true');
+    expect(document.activeElement).toBe(reject);
+    await act(async () => {
+      settle(null);
+      await Promise.resolve();
+    });
+  });
+
+  it('refreshes the waiting figures with the open box', () => {
+    renderInbox('/erp/operations/inbox?box=decided');
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(reloads.get(DECIDED)).toHaveBeenCalledTimes(1);
+    expect(reloads.get(WAITING)).toHaveBeenCalledTimes(1);
+  });
+
+  it('refreshes only the waiting read in the waiting box', () => {
+    renderInbox('/erp/operations/inbox');
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(reloads.get(WAITING)).toHaveBeenCalledTimes(1);
+    expect(reloads.get(DECIDED)).toBeUndefined();
+  });
+
+  it('says quietly when a refresh failed over the requests still shown', () => {
+    waitingItems = [request('a', 'expense')];
+    lastErrors.set(WAITING, 'Offline');
+    renderInbox('/erp/operations/inbox');
+    expect(screen.queryByRole('alert')).toBeNull();
+    const line = screen
+      .getByText('Could not load the requests. Offline')
+      .closest<HTMLElement>('[role="status"]');
+    expect(line?.getAttribute('aria-live')).toBe('off');
+    expect(screen.getByRole('list', { name: 'Approval requests' }).children).toHaveLength(1);
+    if (!line) throw new Error('no quiet failure line');
+    fireEvent.click(within(line).getByRole('button', { name: 'Try again' }));
+    expect(reloads.get(WAITING)).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps focus in the list once a retried refresh succeeds', () => {
+    waitingItems = [request('a', 'expense'), request('b', 'leave_request')];
+    lastErrors.set(WAITING, 'Offline');
+    const { rerender } = renderInbox('/erp/operations/inbox');
+    const line = screen
+      .getByText('Could not load the requests. Offline')
+      .closest<HTMLElement>('[role="status"]');
+    if (!line) throw new Error('no quiet failure line');
+    const retry = within(line).getByRole('button', { name: 'Try again' });
+    retry.focus();
+    fireEvent.click(retry);
+    expect(reloads.get(WAITING)).toHaveBeenCalledTimes(1);
+
+    lastErrors.delete(WAITING);
+    rerender(inbox('/erp/operations/inbox'));
+    expect(line.isConnected).toBe(false);
+    expect(document.activeElement?.tagName).toBe('LI');
+    expect(document.activeElement?.getAttribute('aria-current')).toBe('true');
+    expect(document.activeElement?.hasAttribute('data-erp-landing')).toBe(true);
+  });
+
+  it('moves focus to the waiting figures once they refresh again from another box', () => {
+    waitingItems = [request('a', 'expense')];
+    lastErrors.set(WAITING, 'Offline');
+    const { rerender } = renderInbox('/erp/operations/inbox?box=decided');
+    const line = screen
+      .getByText('Could not load the waiting requests. Offline')
+      .closest<HTMLElement>('[role="status"]');
+    if (!line) throw new Error('no quiet failure line');
+    within(line).getByRole('button', { name: 'Try again' }).focus();
+
+    lastErrors.delete(WAITING);
+    rerender(inbox('/erp/operations/inbox?box=decided'));
+    expect(line.isConnected).toBe(false);
+    expect(document.activeElement).toBe(screen.getByLabelText('Approvals at a glance'));
+  });
+
+  it('says quietly when the waiting figures failed to refresh in another box', () => {
+    waitingItems = [request('a', 'expense')];
+    lastErrors.set(WAITING, 'Offline');
+    renderInbox('/erp/operations/inbox?box=decided');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByLabelText('Approvals at a glance')).toBeTruthy();
+    expect(
+      screen.getByText('Could not load the waiting requests. Offline').closest('[role="status"]'),
+    ).toBeTruthy();
+    expect(screen.queryByText('Could not load the requests. Offline')).toBeNull();
+  });
+});

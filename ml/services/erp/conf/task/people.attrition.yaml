@@ -1,0 +1,15 @@
+# people.attrition  (TabularSupervisedTask)
+# maps onto linearml_erp.core.schemas.TaskConfig
+epochs: 18
+batch_size: 128
+learning_rate: 0.001
+val_split: 0.2
+test_split: 0.1
+seed: 42
+acceptance_min_metrics:
+  auc: 0.55
+promotion_metric: auc
+promotion_direction: maximize
+promotion_min_delta: 0.0
+promotion_require_acceptance: true
+promotion_require_test: true

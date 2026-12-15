@@ -1,0 +1,28 @@
+# linear-erp agent contract
+
+These instructions apply to every AI or automation agent working in this repository. The host platform's contract in [LinearBits](https://github.com/LinearBits/linear-bits-oss/blob/main/AGENTS.md) also applies.
+
+This repository owns the Linear ERP suite:
+
+- `backend/`: the Go module `github.com/LinearBits/linear-erp`, injected into the host with `-tags erp_embedded`
+- `web/apps/erp/`, `web/erpPlatform/`, `web/modules/`: the ERP shell, platform console and domain modules (`@erp/*`, `@erp-platform/*`)
+- `packages/erp-shared/`: generated RBAC maps and shared schema contracts
+- `addons/`: the ERP's data add-ons `@linearbits/industry-packs`, `@linearbits/label-templates` and `@linearbits/locale-egypt` (`@linearbits/sdk/addon` manifests), mounted into the host build from their `src/`
+- `scripts/generators/`: `build-erp-packs.mjs` (add-on data embedded in the Go build and seed) and `build-erp-fields.mjs` (per-suite list field kits); run `make generated` to check both
+- `ml/services/erp/`: the ERP ML service
+
+## Cross-repository boundaries
+
+- Keep this checkout beside `../linear-bits-oss`.
+- **Go:** import only `github.com/LinearBits/linear-bits/shared/*`, never the host's `internal/` packages. The host reaches the ERP only through `shared/erpcontract` and its one build-tagged wiring file (`backend/internal/app/subsystem_erp_embedded.go`).
+- **Schema:** ERP tables are migrated from `../linear-bits-oss/backend/db/migrations/`. Add migrations there under the host's Database rules, and never apply ad-hoc SQL.
+- **Web:** modules import only the host seams (`@/lib`, `@/platform`, `@/design`, `@/shell/<slice>`) plus `@linearbits/design`, `@linearbits/shared` and `@linearbits/sdk`. Modules never import one another. The suite's mount record is in `../linear-bits-oss/web/scripts/lib/siblingSuites.mjs`.
+- After committing a change the host consumes, update `../linear-bits-oss/.github/workspace-revisions.json` (`make workspace-sync` in `../linear-bits-oss`).
+
+## Verification
+
+- Run `make backend-native` once, then `make check` (vet, architecture and short tests).
+- `backend/internal/quality` keeps two shrink-only SQL baselines under `testdata/`. One records where `erp/` and `internal/platform` name a feature-suite table; route that access through the suite's module service. The other records where Go names a Linear Learn public table. Lower them; never add to them.
+- Web tests, typecheck and formatting run from the host: `npm --prefix ../linear-bits-oss/web run test:erp -- <files>` and `npm --prefix ../linear-bits-oss/web run typecheck`. Run the web ratchet with `node scripts/check-arch.mjs`; it fails on any new `@/` import outside the host seams (older ones are frozen in `scripts/hostImportBaseline.json`).
+- Test only against local or disposable databases, never production data.
+- Preserve unrelated work. Never commit secrets, `backend/bin/`, or prepared native archives.
