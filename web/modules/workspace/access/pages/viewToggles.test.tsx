@@ -121,6 +121,25 @@ afterEach(() => {
 });
 
 describe('API keys', () => {
+  it('finds keys across names, prefixes and permissions without echoing the search in empty results', () => {
+    renderPage(<ApiKeysPage />);
+    const input = screen.getByRole('searchbox', { name: 'Search API keys' }) as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'sales LB_K2 importer' } });
+    expect(screen.getByText('Old importer')).toBeTruthy();
+    expect(screen.queryByText('Website orders')).toBeNull();
+    fireEvent.click(screen.getByRole('switch', { name: 'Show expired keys' }));
+    expect(screen.getByText('No matching API keys')).toBeTruthy();
+    expect(screen.queryByText('Old importer')).toBeNull();
+    fireEvent.change(input, { target: { value: 'private-pasted-value' } });
+    expect(document.body.textContent).not.toContain('private-pasted-value');
+    fireEvent.click(screen.getByRole('button', { name: 'Clear key search' }));
+    expect(input.value).toBe('');
+    expect(screen.getByText('Website orders')).toBeTruthy();
+    expect(screen.queryByText('Old importer')).toBeNull();
+    fireEvent.click(screen.getByRole('switch', { name: 'Show expired keys' }));
+    expect(screen.getByText('Old importer')).toBeTruthy();
+  });
+
   it('hides expired keys behind a remembered switch', () => {
     renderPage(<ApiKeysPage />);
     expect(screen.getByText('Old importer')).toBeTruthy();

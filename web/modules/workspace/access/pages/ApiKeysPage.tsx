@@ -2,6 +2,7 @@ import { useId, useMemo, useRef, useState } from 'react';
 import { KeyRound, Plus } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, EmptyState, useToast } from '@linearbits/sdk/ui';
 import { countOf, formatCount } from '@erp/kit/format';
+import { matchTerms } from '@erp/kit/termSearch';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan, useErpCompanyId } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
@@ -9,7 +10,7 @@ import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
 import { useFocusRescue } from '@erp/components/focusRescue';
-import { LoadFailed } from '@erp/components/HubParts';
+import { LoadFailed, noMatchesEmpty, SearchField } from '@erp/components/HubParts';
 import { NewButton } from '@erp/components/NewButton';
 import { ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
@@ -63,16 +64,26 @@ export default function ApiKeysPage() {
     });
 
   const [showExpired, setShowExpired] = useScreenPref<boolean>('showExpired', true);
+  const [search, setSearch] = useState('');
+  const searchRef = useRef<HTMLInputElement>(null);
 
   const keys = useErpResource(companyId ? 'access:api-keys' : null, (signal) =>
     listApiKeys(companyId ?? '', signal),
   );
   const all = useMemo(() => keys.data ?? [], [keys.data]);
   const expiredCount = useMemo(() => all.filter(isKeyExpired).length, [all]);
-  const rows = useMemo(
-    () => sortApiKeys(showExpired ? all : all.filter((key) => !isKeyExpired(key)), sort),
-    [all, showExpired, sort],
-  );
+  const rows = useMemo(() => {
+    const matches = matchTerms(search);
+    return sortApiKeys(
+      all.filter(
+        (key) =>
+          (showExpired || !isKeyExpired(key)) &&
+          matches(key.name, key.prefix, ...key.scopes, ...key.scopes.map(scopeLabel)),
+      ),
+      sort,
+    );
+  }, [all, showExpired, sort, search]);
+  const filtering = search.trim() !== '';
   const listRef = useRef<HTMLDivElement>(null);
   const rescue = useFocusRescue(listRef);
 
@@ -201,21 +212,33 @@ export default function ApiKeysPage() {
           <ErpToolbar
             label="API key options"
             start={
-              <p className={cn(chromeText.xs, 'text-ink3 tabular-nums')} aria-live="polite">
-                {keys.data
-                  ? `${countOf(rows.length, 'key')}${
-                      expiredCount > 0 ? ` · ${formatCount(expiredCount)} expired` : ''
-                    }`
-                  : ''}
-              </p>
+              <SearchField
+                label="Search API keys"
+                placeholder="Name, prefix or permission"
+                inputRef={searchRef}
+                value={search}
+                onChange={setSearch}
+                onClear={() => setSearch('')}
+              />
             }
             end={
-              <ErpSwitch
-                checked={showExpired}
-                onChange={setShowExpired}
-                label="Show expired keys"
-                disabled={expiredCount === 0}
-              />
+              <>
+                <p className={cn(chromeText.xs, 'text-ink3 tabular-nums')} aria-live="polite">
+                  {keys.data
+                    ? `${countOf(rows.length, 'key')}${
+                        expiredCount > 0 && !filtering
+                          ? ` · ${formatCount(expiredCount)} expired`
+                          : ''
+                      }`
+                    : ''}
+                </p>
+                <ErpSwitch
+                  checked={showExpired}
+                  onChange={setShowExpired}
+                  label="Show expired keys"
+                  disabled={expiredCount === 0}
+                />
+              </>
             }
           />
           {keys.error && (
@@ -233,35 +256,46 @@ export default function ApiKeysPage() {
                 sort={sort || undefined}
                 onSort={(next) => setSort((next ?? '') as ApiKeySort | '')}
                 empty={
-                  all.length > 0
-                    ? {
-                        icon: <KeyRound />,
-                        title: 'Every key has expired',
-                        hint: 'Show expired keys to revoke them.',
-                        action: (
-                          <Btn variant="quiet" onClick={() => setShowExpired(true)}>
-                            Show expired keys
-                          </Btn>
-                        ),
-                      }
-                    : {
-                        icon: <KeyRound />,
-                        title: 'No API keys yet',
-                        hint: 'Create one for each system that connects to this company.',
-                        ...(canCreate
-                          ? {
-                              action: (
-                                <Btn
-                                  variant="primary"
-                                  icon={<Plus className="size-3.5" />}
-                                  onClick={openCreate}
-                                >
-                                  Create the first key
-                                </Btn>
-                              ),
-                            }
-                          : {}),
-                      }
+                  filtering && all.length > 0 && (showExpired || expiredCount < all.length)
+                    ? noMatchesEmpty({
+                        title: 'No matching API keys',
+                        hint:
+                          !showExpired && expiredCount > 0
+                            ? 'Try showing expired keys or clear the search.'
+                            : 'Try a different name, prefix or permission.',
+                        clearLabel: 'Clear key search',
+                        onClear: () => setSearch(''),
+                        focusAfterClear: searchRef,
+                      })
+                    : all.length > 0
+                      ? {
+                          icon: <KeyRound />,
+                          title: 'Every key has expired',
+                          hint: 'Show expired keys to revoke them.',
+                          action: (
+                            <Btn variant="quiet" onClick={() => setShowExpired(true)}>
+                              Show expired keys
+                            </Btn>
+                          ),
+                        }
+                      : {
+                          icon: <KeyRound />,
+                          title: 'No API keys yet',
+                          hint: 'Create one for each system that connects to this company.',
+                          ...(canCreate
+                            ? {
+                                action: (
+                                  <Btn
+                                    variant="primary"
+                                    icon={<Plus className="size-3.5" />}
+                                    onClick={openCreate}
+                                  >
+                                    Create the first key
+                                  </Btn>
+                                ),
+                              }
+                            : {}),
+                        }
                 }
               />
             </div>
