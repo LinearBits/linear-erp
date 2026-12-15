@@ -196,7 +196,7 @@ func TestCompanyLogoMustBeAnImageReference(t *testing.T) {
 func TestCompanyWritesStayInTheCallersCompany(t *testing.T) {
 	repo := testutil.NewMockEntityRepository()
 	for _, id := range []string{"c1", "c2"} {
-		repo.Seed("Company", map[string]any{"id": id, "tenant_id": "t1", "name": "Co " + id, "currency": "EGP", "is_active": true})
+		repo.Seed("Company", map[string]any{"id": id, "tenant_id": "t1", "name": "Co " + id, "currency": "EGP", "is_active": true, "archived": false})
 	}
 	deps := depstest.Complete(pluginkit.ServiceDeps{CRUD: crud.NewCRUDPort(repo), Config: testutil.Config()})
 	companies := newCompanyService(deps, nil)
@@ -224,5 +224,61 @@ func TestCompanyWritesStayInTheCallersCompany(t *testing.T) {
 	}
 	if _, err := companies.Archive(as("tenant_admin"), "c2"); err != nil {
 		t.Fatalf("workspace owner archiving a company: %v", err)
+	}
+}
+
+// Only the workspace owner adds companies: company_admin holds every action
+// on its own company and would otherwise create (and administer) siblings.
+func TestCompanyCreateIsForTenantAdmins(t *testing.T) {
+	repo := testutil.NewMockEntityRepository()
+	deps := depstest.Complete(pluginkit.ServiceDeps{CRUD: crud.NewCRUDPort(repo), Config: testutil.Config()})
+	companies := newCompanyService(deps, nil)
+	as := func(role string) context.Context {
+		return tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "u1", Role: role})
+	}
+	for _, role := range []string{"company_admin", "manager", "cashier"} {
+		if _, err := companies.Create(as(role), map[string]any{"name": "Branch", "currency": "EGP"}); !apperr.IsForbidden(err) {
+			t.Fatalf("%s adding a company: %v", role, err)
+		}
+	}
+	for _, role := range []string{"tenant_admin", "owner"} {
+		if _, err := companies.Create(as(role), map[string]any{"name": "Branch", "currency": "EGP"}); err != nil {
+			t.Fatalf("%s adding a company: %v", role, err)
+		}
+	}
+}
+
+// A company with an open till, or the workspace's last active company, cannot
+// be archived, switched off or deleted.
+func TestCompanyClosingRefusedWhileInUse(t *testing.T) {
+	repo := testutil.NewMockEntityRepository()
+	for _, id := range []string{"c1", "c2"} {
+		repo.Seed("Company", map[string]any{"id": id, "tenant_id": "t1", "name": "Co " + id, "currency": "EGP", "is_active": true, "archived": false})
+	}
+	repo.Seed("CashierSession", map[string]any{"id": "s1", "tenant_id": "t1", "company_id": "c2", "status": "open"})
+	deps := depstest.Complete(pluginkit.ServiceDeps{CRUD: crud.NewCRUDPort(repo), Config: testutil.Config()})
+	companies := newCompanyService(deps, nil)
+	owner := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "u1", Role: "tenant_admin"})
+
+	if _, err := companies.Archive(owner, "c2"); !apperr.IsConflict(err) {
+		t.Fatalf("archiving a company with an open till: %v", err)
+	}
+	if _, err := companies.Update(owner, "c2", map[string]any{"is_active": false}); !apperr.IsConflict(err) {
+		t.Fatalf("switching off a company with an open till: %v", err)
+	}
+	if err := companies.Delete(owner, "c2"); !apperr.IsConflict(err) {
+		t.Fatalf("deleting a company with an open till: %v", err)
+	}
+	if _, err := repo.Update(owner, "CashierSession", "s1", map[string]any{"status": "closed"}); err != nil {
+		t.Fatalf("close session: %v", err)
+	}
+	if _, err := companies.Update(owner, "c2", map[string]any{"is_active": false}); err != nil {
+		t.Fatalf("switching off a company with no open till: %v", err)
+	}
+	if _, err := companies.Update(owner, "c2", map[string]any{"is_active": false}); err != nil {
+		t.Fatalf("re-saving an inactive company: %v", err)
+	}
+	if _, err := companies.Archive(owner, "c1"); !apperr.IsConflict(err) {
+		t.Fatalf("archiving the last active company: %v", err)
 	}
 }

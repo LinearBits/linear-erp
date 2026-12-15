@@ -78,6 +78,7 @@ func TestSyncEmployeeLoginStatus_RefusesHigherRankedLinkedUser(t *testing.T) {
 		"cashier-1": {ID: "cashier-1", EmployeeID: "emp-cashier", Status: "active", TenantID: "t1", DefaultCompanyID: "c1"},
 	}
 	userRepo.rolesByUserID = map[string]string{"admin-1": "tenant_admin", "cashier-1": "cashier"}
+	userRepo.activeCompanyRoles = map[string][]string{"cashier-1": {"c1"}}
 
 	ctx := tenant.WithScope(context.Background(), tenant.Scope{
 		TenantID: "t1", CompanyID: "c1", UserID: "manager-1", Role: "manager",

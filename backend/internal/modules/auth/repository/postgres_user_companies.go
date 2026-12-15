@@ -26,7 +26,7 @@ func (r *postgresUserRepository) GetCompanyAccess(ctx context.Context, userID st
 		FROM user_roles ur
 		LEFT JOIN roles r ON r.id = ur.role_id
 		WHERE ur.auth_user_id = $1
-			AND ` + effectiveUserRolePredicate + `
+			AND ` + effectiveUserRolePredicate + openCompanyRolePredicate + `
 			AND ur.company_id IS NOT NULL
 		ORDER BY ur.company_id
 	`
@@ -125,7 +125,7 @@ func (r *postgresUserRepository) GetUserCompaniesForJWT(ctx context.Context, use
 		LEFT JOIN roles r ON r.id = ur.role_id
 		WHERE ur.auth_user_id = $1
 		  AND ` + effectiveUserRolePredicate + `
-		  AND c.deleted_at IS NULL
+		  AND c.deleted_at IS NULL AND COALESCE(c.is_active, true) AND NOT COALESCE(c.archived, false)
 		  AND ur.company_id IS NOT NULL
 		ORDER BY c.name
 	`

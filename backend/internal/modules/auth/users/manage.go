@@ -270,7 +270,11 @@ func (s *Service) assertCanManageUser(ctx context.Context, scope tenant.Scope, t
 	if companyID == "" {
 		return apperr.Forbidden("forbidden: company context required to manage users")
 	}
-	if strings.TrimSpace(target.DefaultCompanyID) == companyID {
+	// The default company is only a home for an account with no role in the
+	// tenant yet. Once the user holds a role anywhere, membership decides:
+	// revoking a role leaves default_company_id behind, and trusting it would
+	// let a company the user has left still reset their credentials.
+	if identity == nil && strings.TrimSpace(target.DefaultCompanyID) == companyID {
 		return nil
 	}
 	ok, err := s.userRepo.UserHasActiveRoleForCompany(roleCtx, target.ID, companyID)

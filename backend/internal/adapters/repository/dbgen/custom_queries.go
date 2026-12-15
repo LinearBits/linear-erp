@@ -15,8 +15,11 @@ func (q *Queries) CheckUserCompanyAccess(ctx context.Context, userID, companyID,
 			WHERE c.id = $2
 			  AND c.tenant_id = $3
 			  AND (
-				-- 1. Check direct company access or tenant-level administrative access
-				EXISTS (
+				-- 1. Check direct company access or tenant-level administrative access,
+				--    only while the company is open: an archived, switched-off or
+				--    deleted company takes no requests from its members.
+				(c.deleted_at IS NULL AND COALESCE(c.is_active, true) AND NOT COALESCE(c.archived, false)
+				AND EXISTS (
 					SELECT 1
 					FROM user_roles ur
 					LEFT JOIN roles r ON r.id = ur.role_id
@@ -37,7 +40,7 @@ func (q *Queries) CheckUserCompanyAccess(ctx context.Context, userID, companyID,
 								IN ('tenant_admin', 'owner', 'admin')
 						)
 					  )
-				)
+				))
 				-- 2. Cross-tenant platform admins bypass everything
 				OR EXISTS (
 					SELECT 1

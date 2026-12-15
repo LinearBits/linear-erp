@@ -114,6 +114,8 @@ func (s *Store) LoadPin(ctx context.Context, tenantID, companyID, userID string)
 	err = s.Db.QueryRow(ctx, `SELECT COALESCE(e.pos_pin_hash, ''), `+posRoleTierSQL+`, e.id, `+accountRoleNameSQL+`
 		FROM `+fmt.Sprintf(tillStaffRecordsetSQL, "$4")+`
 		JOIN users u ON u.id = e.user_id AND u.tenant_id::text = e.tenant_id AND `+activeUserSQL+`
+		JOIN companies c ON c.id = e.company_id AND c.tenant_id::text = e.tenant_id
+			AND c.deleted_at IS NULL AND COALESCE(c.is_active, true) AND NOT COALESCE(c.archived, false)
 		WHERE e.user_id = $1 AND e.tenant_id = $2 AND e.company_id = $3 AND `+activeEmployeeSQL+`
 		LIMIT 1`, userID, tenantID, companyID, staffJSON).Scan(&pinHash, &roleTier, &employeeID, &roleName)
 	if err != nil {

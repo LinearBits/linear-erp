@@ -19,8 +19,9 @@ func TestAssertCanManageUser(t *testing.T) {
 			"manager-2": "manager",
 			"cashier-1": "cashier",
 			"cashier-2": "cashier",
+			"moved-1":   "cashier",
 		},
-		activeCompanyRoles: map[string][]string{"cashier-1": {"co-1"}, "cashier-2": {"co-2"}},
+		activeCompanyRoles: map[string][]string{"cashier-1": {"co-1"}, "cashier-2": {"co-2"}, "moved-1": {"co-2"}},
 	}
 	svc := newTestService(t, Deps{Users: userRepo})
 	manager := tenant.Scope{TenantID: "t1", CompanyID: "co-1", UserID: "manager-1", Role: "manager"}
@@ -37,6 +38,8 @@ func TestAssertCanManageUser(t *testing.T) {
 		{"equal rank credential change", &types.User{ID: "manager-2", TenantID: "t1", DefaultCompanyID: "co-1"}, true, true},
 		{"lower rank same company", &types.User{ID: "cashier-1", TenantID: "t1"}, true, false},
 		{"lower rank other company", &types.User{ID: "cashier-2", TenantID: "t1"}, false, true},
+		{"left this company, default still here", &types.User{ID: "moved-1", TenantID: "t1", DefaultCompanyID: "co-1"}, true, true},
+		{"no role yet, homed here", &types.User{ID: "new-1", TenantID: "t1", DefaultCompanyID: "co-1"}, true, false},
 		{"platform_admin role_type", &types.User{ID: "x", TenantID: "t1", RoleType: "platform_admin", DefaultCompanyID: "co-1"}, false, true},
 	}
 	for _, tc := range cases {

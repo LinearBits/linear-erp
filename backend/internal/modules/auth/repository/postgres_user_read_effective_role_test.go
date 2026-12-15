@@ -71,3 +71,26 @@ func TestEveryUserRoleAccessReadUsesEffectivePredicate(t *testing.T) {
 		t.Fatalf("effective role predicate usages=%d, want %d access-resolution queries", got, want)
 	}
 }
+
+// Roles in an archived, switched-off or deleted company grant nothing at
+// sign-in, landing, switching or in the per-company checks.
+func TestRoleResolutionSkipsClosedCompanies(t *testing.T) {
+	for _, required := range []string{"oc.deleted_at IS NULL", "COALESCE(oc.is_active, true)", "NOT COALESCE(oc.archived, false)", "ur.company_id IS NULL OR"} {
+		if !strings.Contains(openCompanyRolePredicate, required) {
+			t.Fatalf("openCompanyRolePredicate is missing %q", required)
+		}
+	}
+	usages := 0
+	for _, name := range []string{"postgres_user_roles.go", "postgres_user_companies.go"} {
+		source, err := os.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		usages += strings.Count(string(source), "openCompanyRolePredicate")
+	}
+	// GetEffectiveRoleForUser and GetResolvedRoleIdentity (two queries each),
+	// GetRoleForCompany, UserHasActiveRoleForCompany and GetCompanyAccess.
+	if usages != 7 {
+		t.Fatalf("openCompanyRolePredicate usages = %d, want 7", usages)
+	}
+}

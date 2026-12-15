@@ -11,8 +11,10 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/defaultimage"
 	"github.com/LinearBits/linear-erp/internal/pkg/financesettings"
+	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
 	"github.com/LinearBits/linear-erp/internal/platform/countrydefaults"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
@@ -25,7 +27,10 @@ import (
 func newCompanyService(deps pluginkit.ServiceDeps, provision crud.Hook) *crud.CompositeService {
 	cfg := crud.EntityConfigFor("Company", "system")
 	cfg.AfterCreate = provision
-	cfg.NormalizeCreate = func(_ context.Context, data map[string]any) error {
+	cfg.NormalizeCreate = func(ctx context.Context, data map[string]any) error {
+		if err := requireCompanyCreateAccess(ctx); err != nil {
+			return err
+		}
 		return normalizeCompany(data, true)
 	}
 	cfg.NormalizeUpdate = func(ctx context.Context, id string, data map[string]any) error {
@@ -35,15 +40,110 @@ func newCompanyService(deps pluginkit.ServiceDeps, provision crud.Hook) *crud.Co
 		if err := normalizeCompany(data, false); err != nil {
 			return err
 		}
+		if active, ok := data["is_active"].(bool); ok {
+			if !active {
+				if err := refuseDeactivatingActiveCompany(ctx, deps.CRUD, id); err != nil {
+					return err
+				}
+			}
+			invalidateCompanyAccessAfterCommit(ctx)
+		}
 		return refuseCurrencyChangeAfterPosting(ctx, deps.CRUD, id, data)
 	}
-	cfg.BeforeDelete = requireCompanyWriteAccess
+	cfg.BeforeDelete = func(ctx context.Context, id string) error {
+		if err := requireCompanyWriteAccess(ctx, id); err != nil {
+			return err
+		}
+		if err := refuseClosingCompanyInUse(ctx, deps.CRUD, id); err != nil {
+			return err
+		}
+		invalidateCompanyAccessAfterCommit(ctx)
+		return nil
+	}
 	// Archive and restore skip NormalizeUpdate; this runs in their transaction,
 	// so a refusal undoes the write.
-	cfg.AfterLifecycle = func(ctx context.Context, id, _ string, _ map[string]any) error {
-		return requireCompanyWriteAccess(ctx, id)
+	cfg.AfterLifecycle = func(ctx context.Context, id, action string, _ map[string]any) error {
+		if err := requireCompanyWriteAccess(ctx, id); err != nil {
+			return err
+		}
+		if action == crud.LifecycleArchive {
+			if err := refuseClosingCompanyInUse(ctx, deps.CRUD, id); err != nil {
+				return err
+			}
+		}
+		invalidateCompanyAccessAfterCommit(ctx)
+		return nil
 	}
 	return crud.NewCompositeServiceFromDeps(cfg, deps)
+}
+
+// requireCompanyCreateAccess keeps adding a company to the workspace owner's
+// tenant-wide administrators. company_admin holds every action on its own
+// company, and creating a sibling would make it that company's admin too.
+// Calls without a user are the platform's own (provisioning, seeding).
+func requireCompanyCreateAccess(ctx context.Context) error {
+	scope := tenant.FromContext(ctx)
+	if strings.TrimSpace(scope.UserID) == "" || tenant.IsTenantAdminRole(scope.Role) || scope.IsPlatformSuperUser() {
+		return nil
+	}
+	return apperr.Forbidden("only the workspace owner can add a company")
+}
+
+// refuseDeactivatingActiveCompany applies refuseClosingCompanyInUse when an
+// update switches off a company that is active now; saving a company that is
+// already inactive with is_active false changes nothing.
+func refuseDeactivatingActiveCompany(ctx context.Context, repo plugincaps.CRUDPort, id string) error {
+	if repo == nil {
+		return nil
+	}
+	current, err := repo.Get(ctx, "Company", id)
+	if err != nil {
+		return err
+	}
+	if active, ok := current["is_active"].(bool); ok && !active {
+		return nil
+	}
+	return refuseClosingCompanyInUse(ctx, repo, id)
+}
+
+// refuseClosingCompanyInUse stops archiving, switching off or deleting a
+// company that is the workspace's last open one (nobody could sign in to
+// restore it) or that still has an open till (its drawer would never be
+// counted, and its cashier would keep selling into a closed company).
+func refuseClosingCompanyInUse(ctx context.Context, repo plugincaps.CRUDPort, id string) error {
+	if repo == nil {
+		return nil
+	}
+	others, err := repo.Count(ctx, "Company", map[string]any{
+		"id": map[string]any{"$ne": id}, "is_active": true, "archived": false,
+	})
+	if err != nil {
+		return err
+	}
+	if others == 0 {
+		return apperr.Conflict("this is the workspace's last active company; add or restore another company first")
+	}
+	scope := tenant.FromContext(ctx)
+	scope.CompanyID = id
+	open, err := repo.Count(tenant.WithScope(ctx, scope), "CashierSession", map[string]any{"company_id": id, "status": "open"})
+	if err != nil {
+		return err
+	}
+	if open > 0 {
+		return apperr.Conflict(fmt.Sprintf("this company has %d open till session(s); close them first", open))
+	}
+	return nil
+}
+
+// invalidateCompanyAccessAfterCommit drops every replica's cached company
+// access decisions once the company's new state is visible, so members stop
+// (or resume) working in it at once rather than after the cache TTL.
+func invalidateCompanyAccessAfterCommit(ctx context.Context) {
+	publish := func(ctx context.Context) { platformauth.PublishRBACPolicyInvalidation(ctx, "") }
+	if db.AfterCommit(ctx, func() { publish(db.ContextWithTx(ctx, nil)) }) {
+		return
+	}
+	publish(ctx)
 }
 
 // requireCompanyWriteAccess lets a user change or delete only the company they

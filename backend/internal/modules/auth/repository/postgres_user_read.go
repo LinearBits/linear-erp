@@ -41,6 +41,17 @@ const effectiveUserRolePredicate = `
 		  AND (ur.valid_from IS NULL OR ur.valid_from <= NOW())
 		  AND (ur.expires_at IS NULL OR ur.expires_at > NOW())`
 
+// openCompanyRolePredicate (appended to the effective-role predicate) keeps
+// a company assignment only while its company is open: not deleted, switched
+// off or archived. Sign-in, landing, switching and the per-company checks use
+// it, so a closed company's roles stop granting access at once; directories
+// still list those roles so they can be revoked.
+const openCompanyRolePredicate = `
+		  AND (ur.company_id IS NULL OR EXISTS (
+			SELECT 1 FROM companies oc
+			WHERE oc.id = ur.company_id AND oc.tenant_id = ur.tenant_id
+			  AND oc.deleted_at IS NULL AND COALESCE(oc.is_active, true) AND NOT COALESCE(oc.archived, false)))`
+
 // FindByEmail looks up a user by email. When ctx carries no tenant scope this
 // is INTENTIONALLY a cross-tenant lookup: it backs pre-authentication flows
 // (login without a resolved workspace, password reset, OIDC/OAuth login) that
@@ -162,7 +173,9 @@ func (r *postgresUserRepository) GetCompanyTenantID(ctx context.Context, company
 	}
 	var tenantID string
 	err := r.readQuerier(ctx).QueryRow(ctx, `
-		SELECT COALESCE(tenant_id::text, '') FROM companies WHERE id::text = $1 AND deleted_at IS NULL LIMIT 1
+		SELECT COALESCE(tenant_id::text, '') FROM companies
+		WHERE id::text = $1 AND deleted_at IS NULL AND COALESCE(is_active, true) AND NOT COALESCE(archived, false)
+		LIMIT 1
 	`, cid).Scan(&tenantID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

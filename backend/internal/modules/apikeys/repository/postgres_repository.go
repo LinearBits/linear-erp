@@ -207,7 +207,7 @@ func (r *Repository) Verify(ctx context.Context, rawKey string) (*types.APIKey, 
 		WHERE k.key_hash = $1 AND k.deleted_at IS NULL
 		  AND u.deleted_at IS NULL AND COALESCE(u.is_active, TRUE)
 		  AND lower(btrim(COALESCE(u.status, ''))) IN ('', 'active')
-		  AND c.deleted_at IS NULL AND COALESCE(c.is_active, TRUE)
+		  AND c.deleted_at IS NULL AND COALESCE(c.is_active, TRUE) AND NOT COALESCE(c.archived, FALSE)
 		  AND t.deleted_at IS NULL AND COALESCE(t.is_active, TRUE)`
 
 	var k types.APIKey

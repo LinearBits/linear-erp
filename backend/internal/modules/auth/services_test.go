@@ -2375,9 +2375,10 @@ func TestUpdateUser_ResendingTheHeldRoleIsNotAnAssignment(t *testing.T) {
 		usersByID: map[string]*types.User{
 			"peer-1": {ID: "peer-1", Email: "peer@example.com", TenantID: "tenant-1", DefaultCompanyID: "company-ctx"},
 		},
-		usersByEmail:     map[string]*types.User{},
-		rolesByUserID:    map[string]string{"peer-1": "manager"},
-		companyRoleTypes: map[string]string{"company-ctx": "manager"},
+		usersByEmail:       map[string]*types.User{},
+		rolesByUserID:      map[string]string{"peer-1": "manager"},
+		companyRoleTypes:   map[string]string{"company-ctx": "manager"},
+		activeCompanyRoles: map[string][]string{"peer-1": {"company-ctx"}},
 	}
 	svc := NewServices(testDeps(repo, userRepo, nil), userRepo)
 	ctx := tenant.WithScope(context.Background(), tenant.Scope{

@@ -47,7 +47,7 @@ func (r *postgresUserRepository) GetEffectiveRoleForUser(ctx context.Context, us
 			FROM user_roles ur
 			LEFT JOIN roles r ON r.id = ur.role_id
 			WHERE ur.auth_user_id = $1
-			  AND `+effectiveUserRolePredicate+`
+			  AND `+effectiveUserRolePredicate+openCompanyRolePredicate+`
 			  AND (ur.tenant_id = $2 OR ur.tenant_id IS NULL)
 			  `+companyClause, args...)
 	} else {
@@ -62,7 +62,7 @@ func (r *postgresUserRepository) GetEffectiveRoleForUser(ctx context.Context, us
 			FROM user_roles ur
 			LEFT JOIN roles r ON r.id = ur.role_id
 			WHERE ur.auth_user_id = $1
-			  AND `+effectiveUserRolePredicate+`
+			  AND `+effectiveUserRolePredicate+openCompanyRolePredicate+`
 		`, userID)
 	}
 	if err != nil {
@@ -130,7 +130,7 @@ func (r *postgresUserRepository) GetResolvedRoleIdentity(
 			FROM user_roles ur
 			LEFT JOIN roles r ON r.id = ur.role_id
 			WHERE ur.auth_user_id = $1
-			  AND `+effectiveUserRolePredicate+`
+			  AND `+effectiveUserRolePredicate+openCompanyRolePredicate+`
 			  AND (ur.tenant_id = $2 OR ur.tenant_id IS NULL)
 			  `+companyClause, args...)
 	} else {
@@ -145,7 +145,7 @@ func (r *postgresUserRepository) GetResolvedRoleIdentity(
 			FROM user_roles ur
 			LEFT JOIN roles r ON r.id = ur.role_id
 			WHERE ur.auth_user_id = $1
-			  AND `+effectiveUserRolePredicate+`
+			  AND `+effectiveUserRolePredicate+openCompanyRolePredicate+`
 		`, userID)
 	}
 	if err != nil {
@@ -206,7 +206,7 @@ func (r *postgresUserRepository) GetRoleForCompany(
 		LEFT JOIN roles r ON r.id = ur.role_id
 		WHERE ur.auth_user_id = $1
 		  AND ur.company_id = $2
-		  AND `+effectiveUserRolePredicate+`
+		  AND `+effectiveUserRolePredicate+openCompanyRolePredicate+`
 	`, uid, cid)
 	if err != nil {
 		return nil, logUserRepoError(ctx, "auth.user_repo.get_role_for_company_failed", "get_role_for_company", fmt.Errorf("get role for company: %w", err))
@@ -267,7 +267,7 @@ func (r *postgresUserRepository) UserHasActiveRoleForCompany(ctx context.Context
 			SELECT 1 FROM user_roles ur
 			WHERE ur.auth_user_id = $1
 			  AND ur.company_id = $2
-			  AND `+effectiveUserRolePredicate+`
+			  AND `+effectiveUserRolePredicate+openCompanyRolePredicate+`
 		)
 	`, uid, cid).Scan(&exists)
 	if err != nil {
