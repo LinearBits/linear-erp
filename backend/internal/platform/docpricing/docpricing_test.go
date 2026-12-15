@@ -248,3 +248,21 @@ func TestPriceTaxExempt(t *testing.T) {
 		t.Fatal("a tax-exempt document asked the tax engine")
 	}
 }
+
+func TestDiscountedNets(t *testing.T) {
+	for _, tc := range []struct {
+		decimals      int
+		amount, first float64
+	}{
+		{0, 3, 2}, {2, 3.25, 3.24}, {3, 3.125, 3.124},
+	} {
+		lines := []float64{tc.amount, 0, tc.amount}
+		got := DiscountedNets(lines, 1, tc.decimals)
+		if got[0] != tc.first || got[1] != 0 || got[2] != tc.amount || lines[0] != tc.amount {
+			t.Fatalf("%d decimals, original %v, got %v", tc.decimals, lines, got)
+		}
+	}
+	if got := DiscountedNets([]float64{0, 0}, 1, 2); got[0] != 0 || got[1] != 0 {
+		t.Fatalf("empty basis produced %v", got)
+	}
+}

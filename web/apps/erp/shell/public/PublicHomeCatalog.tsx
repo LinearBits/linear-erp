@@ -125,7 +125,7 @@ export function ApplicationDirectory() {
       className="mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-6"
     >
       <h2 id="erp-directory" className="text-lg font-bold tracking-tight sm:text-xl">
-        Application directory
+        All modules
       </h2>
       <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-6">
         {groups.map((group) => (

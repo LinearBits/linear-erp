@@ -47,7 +47,7 @@ import { PUBLIC_SOLUTIONS } from './data/solutions';
 
 const NAV_LINKS = [
   { to: ERP_PATHS.home, label: 'Overview', Icon: House },
-  { to: ERP_PATHS.publicProduct, label: 'Product', Icon: Layers },
+  { to: ERP_PATHS.publicProduct, label: 'Modules', Icon: Layers },
   { to: ERP_PATHS.publicFeatures, label: 'Features', Icon: LayoutGrid },
   { to: '/erp/solutions', label: 'Solutions', Icon: Shapes },
   { to: ERP_PATHS.publicPricing, label: 'Pricing', Icon: CircleDollarSign },
@@ -76,7 +76,7 @@ export function usePublicWorkspaceAction() {
   const { selfServe } = useWorkspaceCreation();
   if (!runtime) return null;
   return selfServe
-    ? { to: ERP_PATHS.onboarding, label: 'Start workspace' }
+    ? { to: ERP_PATHS.onboarding, label: 'Create workspace' }
     : { to: `${ERP_PATHS.home}#demo`, label: 'Request a demo' };
 }
 
@@ -296,7 +296,7 @@ function PublicSiteHeader({ pathname }: { readonly pathname: string }) {
               )}
             >
               <ArrowLeft aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
-              Tech Prep
+              LinearBits
             </a>
             <Link
               to={ERP_PATHS.workspace}
@@ -364,12 +364,11 @@ export function PublicSiteFrame({
               <Layers className="size-4 text-accent" aria-hidden="true" /> Linear ERP
             </div>
             <p className={cn(chromeText.xs, 'text-ink3')}>
-              One unified ERP workspace for POS, inventory, accounting, purchasing, HR, payroll, and
-              automation — built inside LinearBits.
+              Manage orders, inventory, accounting, and payroll in your LinearBits workspace.
             </p>
           </div>
           <div>
-            <h2 className={cn(chromeText.xs, 'mb-2 font-semibold text-ink uppercase')}>Product</h2>
+            <h2 className={cn(chromeText.xs, 'mb-2 font-semibold text-ink uppercase')}>Linear ERP</h2>
             <ul className="space-y-1.5 text-sm text-ink2">
               <li>
                 <Link to={ERP_PATHS.publicProduct} className="hover:text-ink hover:underline">
@@ -415,7 +414,7 @@ export function PublicSiteFrame({
           </div>
           <div>
             <h2 className={cn(chromeText.xs, 'mb-2 font-semibold text-ink uppercase')}>
-              Legal & Access
+              Legal and security
             </h2>
             <ul className="space-y-1.5 text-sm text-ink2">
               {LEGAL_LINKS.map((item) => (
@@ -491,15 +490,18 @@ export function DemoRequestPanel({
       )}
     >
       <div>
-        <h2 className="text-lg font-semibold text-ink">{heading}</h2>
-        <p className={cn(chromeText.sm, 'mt-1 text-ink2')}>
-          Tell us about your stores, warehouses, or accounting setup and we will tailor a live
-          walkthrough.
-        </p>
+        <h2 className="text-lg font-semibold text-ink">
+          {runtimeMounted ? heading : 'Linear ERP demos'}
+        </h2>
+        {runtimeMounted && !sent && (
+          <p className={cn(chromeText.sm, 'mt-1 text-ink2')}>
+            Tell us what your team needs so we can tailor the demo to your business.
+          </p>
+        )
       </div>
       {!runtimeMounted ? (
         <p role="status" className={cn(chromeText.sm, 'mt-4 text-ink3')}>
-          Guided demos open once company workspaces launch on LinearBits.
+          Demos are currently unavailable. You can still explore the modules and features.
         </p>
       ) : sent ? (
         <div
@@ -507,7 +509,7 @@ export function DemoRequestPanel({
           className="mt-4 flex items-center gap-2 rounded-[var(--radius)] border border-good/40 bg-goodbg px-4 py-3 text-sm text-good"
         >
           <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
-          Thanks, {name.trim()}! Your request is queued with our platform team.
+          Thanks, {name.trim()}! We received your request.
         </div>
       ) : (
         <form
@@ -569,7 +571,7 @@ export function DemoRequestPanel({
                   maxLength={4000}
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
-                  placeholder="Tell us about your team size, outlets, or modules of interest"
+                  placeholder="Which tasks or modules would you like to see?"
                 />
               </Field>
             </div>
@@ -580,7 +582,7 @@ export function DemoRequestPanel({
               disabled={busy}
               icon={<Send className="size-3.5" />}
             >
-              {busy ? 'Sending…' : 'Request demo'}
+              {busy ? 'Sending…' : 'Request a demo'}
             </Btn>
           </div>
         </form>

@@ -11,7 +11,6 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
-	"github.com/LinearBits/linear-erp/internal/platform/docpricing"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
@@ -81,50 +80,12 @@ func (s *DefaultService) IssueCreditNote(ctx context.Context, req IssueCreditNot
 	}
 	var out IssueCreditNoteResult
 	err := s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
-		port := s.Repo()
-		scope := tenant.FromContext(txCtx)
-		filters := scopedFilters(scope, map[string]any{"id": id})
-		locked, _, err := port.ListForUpdate(txCtx, "Invoice", filters, 1, 0)
+		plan, err := s.prepareInvoiceCredit(txCtx, id, req.Lines, true)
 		if err != nil {
 			return err
 		}
-		if len(locked) == 0 {
-			return apperr.NotFound("Invoice", id)
-		}
-		invoice := locked[0]
-		// Crediting an invoice reads it: one the user may not see is not found.
-		if pluginkit.AuthorizationFromRegistry(s.deps.Registry).CheckPermission(txCtx, "invoice", plugincaps.ActionView) != nil ||
-			(s.auth != nil && !s.auth.PassesDataScope(txCtx, "Invoice", invoice)) {
-			return apperr.NotFound("Invoice", id)
-		}
-		if err := checkCreditableInvoice(invoice); err != nil {
-			return err
-		}
-		notes, err := listAllRows(txCtx, port, "Invoice", scopedFilters(scope, map[string]any{
-			"credited_invoice_id": id, "invoice_type": invoicekind.TypeCreditNote,
-			"__fields": []string{"id", "status", "total", "discount", "items"},
-		}))
-		if err != nil {
-			return err
-		}
-		notes = issuedCreditNotes(notes)
-		currency := strings.TrimSpace(crud.Stringify(invoice["currency"]))
-		d := money.Decimals(currency)
-		if currency == "" {
-			// An invoice without a currency is priced in the company's.
-			pricing, err := docpricing.CompanyPricing(txCtx, port, scope.CompanyID, currency)
-			if err != nil {
-				return err
-			}
-			d = pricing.Decimals
-		}
-		lines := creditLinesOf(invoice["items"], notes, d)
-		number := firstNonBlankString(crud.Stringify(invoice["invoice_number"]), "the invoice")
-		planned, err := planCreditLines(lines, req.Lines, d, currency, number)
-		if err != nil {
-			return err
-		}
-		payload := creditNotePayload(invoice, lines, planned, notes, d, reason)
+		invoice, d, currency := plan.invoice, plan.decimals, plan.currency
+		payload := creditNotePayload(invoice, plan.lines, plan.selected, plan.discount, d, reason)
 		creator, err := s.salesInvoiceCreator()
 		if err != nil {
 			return err
@@ -443,7 +404,7 @@ func planCreditLines(lines []creditLine, req []CreditNoteLineInput, d int, curre
 // defaultCreditAmount is a quantity's share of the line at the price it was
 // sold for. Crediting all the quantity left takes all that is left, so part
 // credits of a line add up to it exactly and one note credits what a price
-// reduction on part of the line left (web creditNote.ts defaultAmount).
+// reduction on part of the line left.
 func defaultCreditAmount(l creditLine, qty float64, d int) int64 {
 	left := l.leftNet()
 	gross := l.grossOf(qty, d)
@@ -529,7 +490,7 @@ func creditNoteDiscount(invoiceDiscount int64, lines []creditLine, planned []pla
 // invoice's customer and currency, each credited line at its invoice price
 // less what is not given back (creditUnitPrice), naming the invoice line so
 // it carries that line's tax, and its share of the invoice discount.
-func creditNotePayload(invoice map[string]any, lines []creditLine, planned []plannedCredit, notes []map[string]any, d int, reason string) map[string]any {
+func creditNotePayload(invoice map[string]any, lines []creditLine, planned []plannedCredit, discount int64, d int, reason string) map[string]any {
 	items := make([]map[string]any, 0, len(planned))
 	for _, p := range planned {
 		l := lines[p.line]
@@ -570,9 +531,8 @@ func creditNotePayload(invoice map[string]any, lines []creditLine, planned []pla
 	if number := strings.TrimSpace(crud.Stringify(invoice["invoice_number"])); number != "" {
 		payload["reference"] = number
 	}
-	invoiceDiscount := money.ToMinor(conv.ToFloat64(invoice["discount"]), d)
-	if share := creditNoteDiscount(invoiceDiscount, lines, planned, notes, d); share > 0 {
-		payload["discount"] = money.FromMinor(share, d)
+	if discount > 0 {
+		payload["discount"] = money.FromMinor(discount, d)
 	}
 	return payload
 }

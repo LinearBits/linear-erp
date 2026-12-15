@@ -179,6 +179,7 @@ var salesManifest = pluginkit.New("sales").
 		"depositStoreCredit",
 		"convertQuotation",
 		"invoiceSalesOrder",
+		"previewCreditNote",
 		"issueCreditNote",
 		"getSaleReceipt",
 		"printSaleReceipt",

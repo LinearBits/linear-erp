@@ -177,16 +177,25 @@ func (s *DefaultService) approveLockedExpense(txCtx context.Context, resolved te
 	if err := entityplugin.RejectSelfApproval(txCtx, expenseOwner(locked), "expense"); err != nil {
 		return nil, nil, err
 	}
+	return s.finalizeExpenseApproval(txCtx, resolved, expenseID, locked, nil)
+}
+
+// Policy approval already changed the row and emitted ExpenseSubmitted.
+// A human decision still needs to record the approver after the budget check.
+func (s *DefaultService) finalizeExpenseApproval(txCtx context.Context, resolved tenant.ResolvedScope, expenseID string, locked, submitted map[string]any) (map[string]any, []string, error) {
 	amount := expenseAmount(locked)
 	warnings, err := s.checkBudget(txCtx, s.expenseBudgetRequest(txCtx, resolved.TenantID, resolved.CompanyID, expenseID, locked))
 	if err != nil {
 		return nil, nil, err
 	}
-	updated, err := s.Repo().Update(txCtx, "Expense", expenseID, map[string]any{
-		"status": "approved", "approved_by": tenant.FromContext(txCtx).UserID,
-	})
-	if err != nil {
-		return nil, nil, err
+	updated := submitted
+	if submitted == nil {
+		updated, err = s.Repo().Update(txCtx, "Expense", expenseID, map[string]any{
+			"status": "approved", "approved_by": tenant.FromContext(txCtx).UserID,
+		})
+		if err != nil {
+			return nil, nil, err
+		}
 	}
 	if err := s.accrueApprovedExpense(txCtx, resolved.TenantID, resolved.CompanyID, expenseID); err != nil {
 		return nil, nil, err

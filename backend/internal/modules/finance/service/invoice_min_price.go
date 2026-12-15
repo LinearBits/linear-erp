@@ -9,6 +9,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/invoicekind"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
+	"github.com/LinearBits/linear-erp/internal/platform/docpricing"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -83,9 +84,7 @@ func (s *DefaultService) checkSalesInvoiceMinPrice(ctx context.Context, doc map[
 		nets[i] = money.Round(gross-math.Max(0, discount), d)
 	}
 	if header := conv.ToFloat64(doc["discount"]); header > 0 {
-		for i, share := range money.Allocate(money.ToMinor(header, d), nets) {
-			nets[i] = math.Max(0, money.Round(nets[i]-money.FromMinor(share, d), d))
-		}
+		nets = docpricing.DiscountedNets(nets, money.ToMinor(header, d), d)
 	}
 	var below []string
 	for i := range items {

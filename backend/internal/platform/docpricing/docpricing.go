@@ -145,11 +145,7 @@ func Price(ctx context.Context, lines []Line, discount float64, pricing Pricing,
 	// the lines, so a discount finer than the currency rounds once.
 	asked := money.FromMinor(sumMinor-discountMinor, d)
 	if len(lines) > 0 {
-		shares := money.Allocate(discountMinor, gross)
-		nets := make([]float64, len(lines))
-		for i := range lines {
-			nets[i] = math.Max(0, money.Round(gross[i]-money.FromMinor(shares[i], d), d))
-		}
+		nets := DiscountedNets(gross, discountMinor, d)
 		taxes := make([]plugincaps.LineTax, len(lines))
 		if !pricing.TaxExempt {
 			var err error
@@ -364,4 +360,15 @@ func RuleTaxes(t plugincaps.LineTax, lineTax float64, decimals int) []RuleTax {
 		}
 	}
 	return out
+}
+
+// DiscountedNets applies a document discount in minor units to the amounts
+// remaining after line discounts. Input order breaks ties for rounding.
+func DiscountedNets(amounts []float64, discountMinor int64, decimals int) []float64 {
+	shares := money.Allocate(discountMinor, amounts)
+	nets := make([]float64, len(amounts))
+	for i, amount := range amounts {
+		nets[i] = math.Max(0, money.Round(amount-money.FromMinor(shares[i], decimals), decimals))
+	}
+	return nets
 }

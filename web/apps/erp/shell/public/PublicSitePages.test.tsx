@@ -54,12 +54,14 @@ describe('Public feature catalog', () => {
     fireEvent.click(finance);
     fireEvent.change(search, { target: { value: 'missing-capability' } });
     expect(screen.getByText('No matching features')).toBeTruthy();
-    expect(screen.queryByText('Payroll Runs')).toBeNull();
+    expect(screen.queryByText('Payroll runs')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
     expect(search.value).toBe('');
     expect(document.activeElement).toBe(search);
     expect(finance.getAttribute('aria-pressed')).toBe('false');
-    expect(screen.getByText('Payroll Runs')).toBeTruthy();
+    expect(screen.getByText('Payroll runs')).toBeTruthy();
+    expect(screen.getAllByText('Available').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Beta').length).toBeGreaterThan(0);
     expect(screen.queryByText('No matching features')).toBeNull();
   });
 });
@@ -118,7 +120,7 @@ describe('Public home calls to action', () => {
         .map((link) => link.getAttribute('href'))
         .sort();
 
-    expect(destinations('Application directory')).toEqual(
+    expect(destinations('All modules')).toEqual(
       PUBLIC_MODULES.map((mod) => `/erp/product/${mod.slug}`).sort(),
     );
     expect(destinations('Industry solutions')).toEqual(
@@ -133,7 +135,7 @@ describe('Public home calls to action', () => {
     fireEvent.change(screen.getByLabelText('Work email'), {
       target: { value: 'demo@example.invalid' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Request demo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Request a demo' }));
     expect(screen.getByRole('alert').textContent).toBe('Enter your full name.');
     expect(name.getAttribute('aria-invalid')).toBe('true');
     expect(document.activeElement).toBe(name);
@@ -144,6 +146,7 @@ describe('Public home calls to action', () => {
 
   it('links to a real demo section when workspace creation is closed', () => {
     renderHome();
+    expect(screen.getByRole('button', { name: 'Sign in to your workspace' })).toBeTruthy();
     const demo = screen.getByRole('link', { name: 'Request a demo' });
     expect(demo.getAttribute('href')).toBe('/erp#demo');
     expect(document.querySelector('#demo form')).toBeTruthy();
@@ -155,8 +158,8 @@ describe('Public home calls to action', () => {
     state.selfServe = true;
     renderHome();
     expect(screen.queryByText('Create a LinearBits account')).toBeNull();
-    expect(screen.queryByText('Sign in to Workspace')).toBeNull();
-    expect(screen.getByRole('link', { name: 'Start workspace' }).getAttribute('href')).toBe(
+    expect(screen.queryByText('Sign in to your workspace')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Create workspace' }).getAttribute('href')).toBe(
       '/erp/onboarding',
     );
     expect(
@@ -197,7 +200,7 @@ describe('Public home calls to action', () => {
 
   it('links the Jobs layer only for viewers its route would admit', () => {
     renderHome();
-    const jobs = screen.getByRole('link', { name: 'Linear Job' });
+    const jobs = screen.getByRole('link', { name: 'Linear Jobs' });
     expect(jobs.getAttribute('href')).toBe('/jobs');
     fireEvent.click(jobs);
     expect(state.navigateToAppUrl).toHaveBeenCalledWith('/jobs');
@@ -205,26 +208,26 @@ describe('Public home calls to action', () => {
 
     state.jobsAudience = false;
     renderHome();
-    expect(screen.queryByRole('link', { name: 'Linear Job' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Linear Jobs' })).toBeNull();
     cleanup();
 
     state.jobsAudience = true;
     state.jobsFlag = false;
     renderHome();
-    expect(screen.queryByRole('link', { name: 'Linear Job' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Linear Jobs' })).toBeNull();
   });
 
   it('holds the demo request form until company workspaces launch', () => {
     state.erp = false;
     renderHome();
-    expect(screen.queryByRole('button', { name: 'Request demo' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Request a demo' })).toBeNull();
     expect(
-      screen.getByText('Guided demos open once company workspaces launch on LinearBits.'),
+      screen.getByText('Demos are currently unavailable. You can still explore the modules and features.'),
     ).toBeTruthy();
     cleanup();
 
     state.erp = true;
     renderHome();
-    expect(screen.getByRole('button', { name: 'Request demo' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Request a demo' })).toBeTruthy();
   });
 });

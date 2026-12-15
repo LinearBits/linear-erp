@@ -212,21 +212,8 @@ func (s *DefaultService) SubmitExpenseForApproval(
 			return err
 		}
 		if status == "approved" {
-			warnings, err := s.checkBudget(txCtx, s.expenseBudgetRequest(txCtx, resolved.TenantID, resolved.CompanyID, expenseID, expense))
-			if err != nil {
-				return err
-			}
-			budgetWarnings = warnings
-			if err := s.accrueApprovedExpense(txCtx, resolved.TenantID, resolved.CompanyID, expenseID); err != nil {
-				return err
-			}
-			if err := events.PublishDomainEvent(
-				txCtx, s.deps.EventBus, s.deps.Outbox, events.ExpenseApproved,
-				resolved.TenantID, resolved.CompanyID, expenseID, "Expense",
-				map[string]any{"status": status, "amount": amount},
-			); err != nil {
-				return err
-			}
+			updated, budgetWarnings, err = s.finalizeExpenseApproval(txCtx, resolved, expenseID, expense, updated)
+			return err
 		}
 		return nil
 	})
