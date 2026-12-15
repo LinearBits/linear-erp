@@ -5,8 +5,8 @@ import { chromeText, cn, focusRing, Meter } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { countOf, formatCount, formatMoney, formatPercent } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
-import { useErpResource } from '@erp-platform/api/useErpResource';
-import { useErpCurrency } from '@erp/hooks/useErpSession';
+import { useReviewResource } from '@erp/components/useReviewResource';
+import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
@@ -39,6 +39,7 @@ import {
 /** `/erp/payroll/year-summary`: each employee's issued payslips of a year, summed for year-end statements. */
 export default function YearSummaryPage() {
   const currency = useErpCurrency();
+  const canOpenEmployee = useErpCan()('employees:view');
   const thisYear = new Date().getFullYear();
   const [yearParam, setYearParam] = useQueryParam('year', '');
   const year = clampPayrollYear(yearParam, thisYear);
@@ -46,7 +47,7 @@ export default function YearSummaryPage() {
   const [query, setQuery] = useQueryText('q');
   const [showShare, setShowShare] = useScreenPref<boolean>('share-column', true);
 
-  const resource = useErpResource(`payroll:year-summary:${year}`, async (signal) =>
+  const resource = useReviewResource(`payroll:year-summary:${year}`, async (signal) =>
     readYearSummary(
       await callErpFunction<unknown>('getPayrollYearSummary', { year }, signal),
       year,
@@ -101,7 +102,7 @@ export default function YearSummaryPage() {
             >
               <PanelRightOpen aria-hidden="true" className="size-4" />
             </button>
-            {row.employeeId ? (
+            {row.employeeId && canOpenEmployee ? (
               <Link
                 to={`${erpModulePath('hr', 'employees')}?record=${encodeURIComponent(row.employeeId)}`}
                 className={cn(
@@ -159,7 +160,7 @@ export default function YearSummaryPage() {
         },
       });
     return list;
-  }, [currency, grossTotal, showShare]);
+  }, [canOpenEmployee, currency, grossTotal, showShare]);
   const noMatches = filtering && sorted.length > 0 && rows.length === 0;
 
   return (

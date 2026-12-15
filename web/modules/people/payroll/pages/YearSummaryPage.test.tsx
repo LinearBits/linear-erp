@@ -9,6 +9,7 @@ import YearSummaryPage from './YearSummaryPage';
 
 interface Resource {
   data: unknown;
+  lastErrorStatus?: number | null;
   error: string | null;
   loading: boolean;
   updatedAt?: number | null;
@@ -19,6 +20,7 @@ const IDLE: Resource = { data: undefined, error: null, loading: false };
 
 const state = vi.hoisted(() => ({
   summary: { data: undefined, error: null, loading: false } as Resource,
+  canOpenEmployee: true,
   keys: [] as (string | null)[],
   reload: vi.fn(),
 }));
@@ -30,7 +32,10 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
   },
 }));
 vi.mock('@erp-platform/api/client', () => ({ callErpFunction: vi.fn() }));
-vi.mock('@erp/hooks/useErpSession', () => ({ useErpCurrency: () => 'USD' }));
+vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpCurrency: () => 'USD',
+  useErpCan: () => (permission: string) => permission !== 'employees:view' || state.canOpenEmployee,
+}));
 vi.mock('@erp/components/ErpPage', () => ({
   ErpPage: ({ children, actions }: { children: ReactNode; actions?: ReactNode }) => (
     <main>
@@ -88,6 +93,7 @@ afterEach(() => {
   cleanup();
   updateErpPrefs(() => DEFAULT_ERP_PREFS);
   state.summary = IDLE;
+  state.canOpenEmployee = true;
   state.keys = [];
   state.reload.mockReset();
 });
@@ -119,10 +125,22 @@ describe('YearSummaryPage', () => {
     expect(details.getByText(/Tax withheld · 10% of gross pay/)).toBeTruthy();
     expect(details.getByText('Employer cost')).toBeTruthy();
     expect(details.queryByText(/Bo Chen/)).toBeNull();
-    state.summary = { data: undefined, error: 'No access', loading: false };
+    state.summary = { ...state.summary, error: 'No access', lastErrorStatus: 403 };
     view.rerender(page());
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.queryByText('Ana Ruiz')).toBeNull();
+    state.summary = { ...state.summary, error: 'Timed out', lastErrorStatus: 503 };
+    view.rerender(page());
+    expect(screen.queryByText('Ana Ruiz')).toBeNull();
+  });
+
+  it('keeps the payroll breakdown available without linking to a restricted HR profile', () => {
+    state.canOpenEmployee = false;
+    loaded();
+    render(page());
+    expect(screen.queryByRole('link', { name: 'Ana Ruiz' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Inspect pay for Ana Ruiz' }));
+    expect(screen.getByRole('dialog', { name: `Ana Ruiz · ${YEAR}` })).toBeTruthy();
   });
 
   it('keeps the search in the URL and totals only the employees shown', async () => {

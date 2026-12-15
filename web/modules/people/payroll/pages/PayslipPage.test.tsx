@@ -9,6 +9,7 @@ import PayslipPage from './PayslipPage';
 
 interface Resource {
   data: unknown;
+  lastErrorStatus?: number | null;
   error: string | null;
   loading: boolean;
   updatedAt?: number | null;
@@ -119,6 +120,20 @@ afterEach(() => {
 });
 
 describe('PayslipPage', () => {
+  it('removes cached pay and disables print when the payslip read is refused', () => {
+    loaded();
+    const view = render(page('?id=ps-1'));
+    expect(screen.getByRole('article', { name: 'Payslip of Ana Ruiz' })).toBeTruthy();
+    state.slip = { ...state.slip, error: 'Access denied', lastErrorStatus: 403 };
+    view.rerender(page('?id=ps-1'));
+    expect(screen.queryByRole('article')).toBeNull();
+    expect(screen.getByText('Could not load this payslip.')).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Print or save as PDF' }).hasAttribute('disabled'),
+    ).toBe(true);
+    expect(printHtml).not.toHaveBeenCalled();
+  });
+
   it('keeps payroll-run data out of the reader, printed statement and refresh after access changes', () => {
     loaded();
     const view = render(page('?id=ps-1'));

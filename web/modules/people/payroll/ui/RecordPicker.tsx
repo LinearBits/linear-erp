@@ -5,7 +5,7 @@ import { chromeText, cn, Pager } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { countOf, formatCount, showingOf } from '@erp/kit/format';
 import { listEntities } from '@erp-platform/api/client';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
@@ -62,7 +62,7 @@ export function RecordPicker({
   const parsed = Number(pageParam);
   const page = Number.isSafeInteger(parsed) && parsed > 0 ? parsed : 1;
   const { entity, fields, sort, size } = query;
-  const resource = useErpResource(
+  const resource = useReviewResource(
     `entity:${entity}:payroll-pick${page === 1 ? '' : `:${page}`}`,
     (signal) => listEntities(entity, { fields, sort, page, size, signal }),
   );

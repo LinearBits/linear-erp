@@ -14,7 +14,8 @@ import type { ErpRecord } from '@erp/kit/entity';
 import { countOf, formatCount, formatDate, formatMoney } from '@erp/kit/format';
 import { collectPages } from '@erp/kit/collectPages';
 import { callErpFunction, getEntity, listEntities } from '@erp-platform/api/client';
-import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { erpModulePath } from '@erp/erpPaths';
@@ -130,11 +131,11 @@ function RunDetail({ id }: { readonly id: string }) {
   const fallbackCurrency = useErpCurrency();
   const [showBank, setShowBank] = useState(false);
 
-  const run = useErpResource(`entity:PayrollRun:payroll-record:${id}`, (signal) =>
+  const run = useReviewResource(`entity:PayrollRun:payroll-record:${id}`, (signal) =>
     getEntity('PayrollRun', id, signal),
   );
   const canSlips = can('payslips:view');
-  const slips = useErpResource(canSlips ? `entity:Payslip:payroll-run:${id}` : null, (signal) =>
+  const slips = useReviewResource(canSlips ? `entity:Payslip:payroll-run:${id}` : null, (signal) =>
     collectPages(
       (page, size) =>
         listEntities('Payslip', {
@@ -151,7 +152,7 @@ function RunDetail({ id }: { readonly id: string }) {
   const record = run.data;
   const status = text(record?.['status']);
   // A run sent for approval is decided in the Approvals inbox: approving it here is refused.
-  const chain = useErpResource(
+  const chain = useReviewResource(
     status === 'calculated' ? `entity:ApprovalWorkflow:payroll-run:${id}` : null,
     async (signal) => {
       const page = await listEntities('ApprovalWorkflow', {
@@ -174,7 +175,7 @@ function RunDetail({ id }: { readonly id: string }) {
   const currency = text(record?.['currency']) || fallbackCurrency;
   const money = (value: unknown) => formatMoney(num(value), currency);
   const bankable = (status === 'approved' || status === 'paid') && can('payroll_runs:edit');
-  const bank = useErpResource(
+  const bank = useReviewResource(
     showBank && bankable ? `payroll:bank-file:${id}` : null,
     async (signal) =>
       readBankFile(

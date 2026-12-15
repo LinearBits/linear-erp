@@ -23,7 +23,8 @@ import {
 import type { ErpEntityField, ErpRecord } from '@erp/kit/entity';
 import { showingOf } from '@erp/kit/format';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
-import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan, useErpCompanyId, useErpCurrency } from '@erp/hooks/useErpSession';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
@@ -83,7 +84,7 @@ export default function RunPayrollPage() {
     if (failedTries > 0) focusFirstInvalid(formRef.current);
   }, [failedTries]);
 
-  const recent = useErpResource('entity:PayrollRun:recent', (signal) =>
+  const recent = useReviewResource('entity:PayrollRun:recent', (signal) =>
     listEntities('PayrollRun', {
       size: RECENT,
       sort: '-period_start',

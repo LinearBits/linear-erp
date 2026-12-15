@@ -15,7 +15,7 @@ import type { ErpRecord } from '@erp/kit/entity';
 import { formatMoney, formatQuantity } from '@erp/kit/format';
 import { plural } from '@/lib/utils/plural';
 import { getEntity, listEntities } from '@erp-platform/api/client';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan, useErpCompany } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import type { DataTableColumn } from '@erp/components/DataTable';
@@ -113,10 +113,10 @@ export default function PayslipPage() {
 function Payslip({ id }: { readonly id: string }) {
   const company = useErpCompany();
   const canOpenRun = useErpCan()('payroll_runs:view');
-  const slip = useErpResource(`entity:Payslip:payroll-record:${id}`, (signal) =>
+  const slip = useReviewResource(`entity:Payslip:payroll-record:${id}`, (signal) =>
     getEntity('Payslip', id, signal),
   );
-  const lines = useErpResource(`entity:PayslipLine:payroll-lines:${id}`, async (signal) =>
+  const lines = useReviewResource(`entity:PayslipLine:payroll-lines:${id}`, async (signal) =>
     (
       await listEntities('PayslipLine', {
         filter: { payslip_id: id },
@@ -144,7 +144,7 @@ function Payslip({ id }: { readonly id: string }) {
 
   const employee = record ? String(record['employee_name'] ?? '') || 'Employee' : 'Payslip';
   const runId = canOpenRun ? text(record?.['payroll_run_id']) : '';
-  const run = useErpResource(
+  const run = useReviewResource(
     runId ? `entity:PayrollRun:payroll-label:${runId}` : null,
     async (signal) => {
       const row = await getEntity('PayrollRun', runId, signal);
