@@ -5,7 +5,6 @@ import { erpModulePath } from '@erp/erpPaths';
 import { dayRangeLabel, localIsoDay } from '@erp/kit/days';
 import { humanize } from '@erp/kit/entity';
 import { countOf, formatCount, formatPercent, formatQuantity } from '@erp/kit/format';
-import { shareOfMax } from '@erp/kit/salesAnalytics';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpPage } from '@erp/components/ErpPage';
@@ -61,8 +60,6 @@ export default function PeopleHubPage() {
   const mix = useMemo(() => statusMix(people), [people]);
   const hires = useMemo(() => hiresAround(people, today, HIRE_WINDOW_DAYS), [people, today]);
   const hireList = useMemo(() => [...hires.upcoming, ...hires.recent].slice(0, 8), [hires]);
-  const deptCounts = useMemo(() => depts.map((d) => d.count), [depts]);
-  const mixCounts = useMemo(() => mix.map((m) => m.count), [mix]);
   const unassigned = depts.find((d) => d.id === '')?.count ?? 0;
   const activeDepartments = (departments.data ?? []).filter((d) => d.active).length;
   const probation = people.filter((p) => p.status === 'probation').length;
@@ -354,8 +351,7 @@ export default function PeopleHubPage() {
                     key: d.id || 'none',
                     name: d.name,
                     value: formatCount(d.count),
-                    share: shareOfMax(d.count, deptCounts),
-                    detail: people.length > 0 ? shareOfStaff(d.count) : undefined,
+                    share: people.length ? d.count / people.length : 0,
                   }))}
                 />
               )}
@@ -381,7 +377,7 @@ export default function PeopleHubPage() {
                     key: m.status,
                     name: humanize(m.status),
                     value: formatCount(m.count),
-                    share: shareOfMax(m.count, mixCounts),
+                    share: people.length ? m.count / people.length : 0,
                   }))}
                 />
               )}

@@ -144,6 +144,9 @@ describe('PeopleHubPage', () => {
     const out = screen.getByRole('region', { name: /^Out today/ });
     expect(within(out).getByText('Cy Diaz')).toBeTruthy();
     expect(screen.getByText('Headcount')).toBeTruthy();
+    const departments = screen.getByRole('list', { name: 'Current staff per department' });
+    expect(within(departments).getByText('67%')).toBeTruthy();
+    expect(within(departments).getByText('33%')).toBeTruthy();
     expect(screen.getByText(/^Updated/)).toBeTruthy();
   });
 

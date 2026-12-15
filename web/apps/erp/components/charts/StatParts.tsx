@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowDownRight, ArrowUpRight, type LucideIcon } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, ChevronRight, Minus, type LucideIcon } from 'lucide-react';
 import { chromeText, cn, focusRing, Meter, ProgressRingSvg, Skeleton } from '@linearbits/sdk/ui';
 import { formatChange } from '@erp/kit/format';
 
@@ -79,7 +79,8 @@ export function StatTile({
   /** Layout on the tile itself (a column span in a KPI row). */
   readonly className?: string | undefined;
 }) {
-  const up = (change ?? 0) >= 0;
+  const up = (change ?? 0) > 0;
+  const DeltaIcon = change === 0 ? Minus : up ? ArrowUpRight : ArrowDownRight;
   const labelId = useId();
   const valueId = useId();
   const plainValue = typeof value === 'string' || typeof value === 'number';
@@ -92,9 +93,15 @@ export function StatTile({
             <Icon className="size-3" />
           </span>
         )}
-        <span id={labelId} className="truncate">
+        <span id={labelId} className="min-w-0 flex-1 [overflow-wrap:anywhere]">
           {label}
         </span>
+        {to && (
+          <ChevronRight
+            aria-hidden="true"
+            className="size-3.5 shrink-0 text-ink3 group-hover/stat:text-ink rtl:-scale-x-100"
+          />
+        )}
       </dt>
       <dd className="m-0 flex min-w-0 flex-col gap-0.5">
         <div className="flex items-center justify-between gap-2">
@@ -102,7 +109,7 @@ export function StatTile({
             <span
               id={valueId}
               className={cn(
-                'truncate text-[length:var(--fs-lg,1.125rem)] leading-tight font-semibold tabular-nums',
+                'max-w-full text-[length:var(--fs-lg,1.125rem)] leading-tight font-semibold tabular-nums [overflow-wrap:anywhere]',
                 TILE_VALUE_TONE[tone],
               )}
             >
@@ -113,15 +120,15 @@ export function StatTile({
                 className={cn(
                   chromeText.xs,
                   'inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-px font-medium',
-                  up ? 'bg-goodbg text-good' : 'bg-badbg text-bad',
+                  change === 0
+                    ? 'bg-panel2 text-ink2'
+                    : up
+                      ? 'bg-goodbg text-good'
+                      : 'bg-badbg text-bad',
                 )}
               >
-                {up ? (
-                  <ArrowUpRight aria-hidden="true" className="size-3" />
-                ) : (
-                  <ArrowDownRight aria-hidden="true" className="size-3" />
-                )}
-                <span className="sr-only">{up ? 'Up' : 'Down'}</span>
+                <DeltaIcon aria-hidden="true" className="size-3" />
+                <span className="sr-only">{change === 0 ? 'Unchanged' : up ? 'Up' : 'Down'}</span>
                 {formatChange(change)}
               </span>
             ) : null}
@@ -132,13 +139,23 @@ export function StatTile({
         </div>
         {typeof change === 'number' && Number.isFinite(change) ? (
           changeNote ? (
-            <span className={cn(chromeText.xs, 'min-w-0 truncate text-ink3')}>{changeNote}</span>
+            <span className={cn(chromeText.xs, 'min-w-0 break-words text-ink3')}>{changeNote}</span>
           ) : null
         ) : (
-          hint && <span className={cn(chromeText.xs, 'line-clamp-2 break-words text-ink3')}>{hint}</span>
+          hint && (
+            <span className={cn(chromeText.xs, 'line-clamp-2 break-words text-ink3')}>{hint}</span>
+          )
         )}
         {spark && <Sparkline values={spark} className="mt-0.5 h-5" />}
         {footer}
+        {to && (
+          <Link
+            to={to}
+            aria-label={plainValue ? `${label}: ${value}` : undefined}
+            aria-labelledby={plainValue ? undefined : `${labelId} ${valueId}`}
+            className={cn(focusRing, 'absolute inset-0 rounded-[var(--radius)]')}
+          />
+        )}
       </dd>
     </>
   );
@@ -148,20 +165,13 @@ export function StatTile({
     <div
       data-tone={tone}
       className={cn(
-        'erp-stat flex min-w-0 flex-col gap-0.5 rounded-[var(--radius)] border border-edge bg-panel px-2.5 py-2',
-        to && 'hover:border-[var(--eh,var(--border-strong))]',
+        'erp-stat group/stat relative flex min-w-0 flex-col gap-1 rounded-[var(--radius)] border border-edge bg-panel px-3 py-2.5',
+        to &&
+          'hover:border-[var(--eh,var(--border-strong))] focus-within:outline-2 focus-within:outline-[var(--ring)]',
         className,
       )}
     >
       {body}
-      {to && (
-        <Link
-          to={to}
-          aria-label={plainValue ? `${label}: ${value}` : undefined}
-          aria-labelledby={plainValue ? undefined : `${labelId} ${valueId}`}
-          className={cn(focusRing, 'absolute inset-0 rounded-[var(--radius)]')}
-        />
-      )}
     </div>
   );
 }
@@ -169,12 +179,12 @@ export function StatTile({
 export function StatTileSkeleton() {
   return (
     <div
-      className="flex flex-col gap-2 rounded-[var(--radius)] border border-edge bg-panel p-3"
+      className="erp-stat flex min-w-0 flex-col gap-2 rounded-[var(--radius)] border border-edge bg-panel px-3 py-2.5"
       aria-hidden="true"
     >
-      <Skeleton className="h-3 w-20" />
-      <Skeleton className="h-6 w-28" />
-      <Skeleton className="h-3 w-24" />
+      <Skeleton className="h-3 w-2/3" />
+      <Skeleton className="h-6 w-5/6" />
+      <Skeleton className="h-3 w-1/2" />
     </div>
   );
 }
@@ -200,14 +210,24 @@ export function BreakdownList({
     <ol aria-label={label} className="erp-breakdown flex flex-col gap-2">
       {rows.map((row) => (
         <li key={row.key} className="flex min-w-0 flex-col gap-1">
-          <div className="flex min-w-0 items-baseline gap-2">
-            <span className={cn(chromeText.sm, 'min-w-0 flex-1 truncate text-ink')}>
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+            <span
+              className={cn(
+                chromeText.sm,
+                'min-w-0 flex-1 basis-20 [overflow-wrap:anywhere] text-ink',
+              )}
+            >
               {row.name}
             </span>
             <span className={cn(chromeText.xs, 'shrink-0 tabular-nums text-ink3')}>
               {Math.round(row.share * 100)}%
             </span>
-            <span className={cn(chromeText.sm, 'shrink-0 font-medium tabular-nums text-ink')}>
+            <span
+              className={cn(
+                chromeText.sm,
+                'min-w-0 font-medium tabular-nums [overflow-wrap:anywhere] text-ink',
+              )}
+            >
               {row.value}
             </span>
           </div>
