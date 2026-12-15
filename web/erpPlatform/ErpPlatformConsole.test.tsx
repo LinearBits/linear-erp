@@ -688,6 +688,11 @@ describe('Feature flag revisions', () => {
     render(<ErpPlatformConsole tab="flags" onTabChange={changeTab} canManage />);
     const navigation = screen.getByRole('navigation', { name: 'Platform admin sections' });
     const settings = within(navigation).getByRole('group', { name: 'Configuration' });
+    for (const button of within(navigation).getAllByRole('button')) {
+      expect(button.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
+    }
+    const picker = screen.getByRole('combobox', { name: 'Platform admin sections' });
+    expect(picker.closest('label')?.querySelector('svg.lucide-flag')).toBeTruthy();
     expect(
       within(settings).getByRole('button', { name: 'Feature Flags' }).getAttribute('aria-current'),
     ).toBe('page');
@@ -698,9 +703,7 @@ describe('Feature flag revisions', () => {
     fireEvent.click(confirm().getByRole('button', { name: 'Cancel' }));
     expect(screen.getByText('Changed')).toBeTruthy();
 
-    fireEvent.change(screen.getByRole('combobox', { name: 'Platform admin sections' }), {
-      target: { value: 'plugins' },
-    });
+    fireEvent.change(picker, { target: { value: 'plugins' } });
     fireEvent.click(confirm().getByRole('button', { name: 'Discard changes' }));
     expect(changeTab).toHaveBeenCalledExactlyOnceWith('plugins');
   });

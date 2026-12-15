@@ -89,10 +89,7 @@
 
 @container erp-page (max-width: 24rem) {
   .pos-sale-nav button {
+    gap: 4px;
     padding-inline: 6px;
-  }
-
-  .pos-sale-nav button > svg {
-    display: none;
   }
 }

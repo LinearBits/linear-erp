@@ -75,6 +75,9 @@ describe('Public site navigation', () => {
     );
     const nav = within(screen.getByRole('navigation', { name: 'Public site navigation' }));
     const solutions = nav.getByRole('button', { name: 'Solutions' });
+    for (const item of [...nav.getAllByRole('link'), solutions]) {
+      expect(item.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
+    }
     expect(nav.queryByRole('link', { name: 'Retail stores' })).toBeNull();
     fireEvent.click(solutions);
     const wholesale = nav.getByRole('link', { name: 'Wholesale & distribution' });

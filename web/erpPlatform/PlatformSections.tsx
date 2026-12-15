@@ -1,40 +1,56 @@
 import { chromeText, cn, focusRing, INPUT_CLS } from '@linearbits/sdk/ui';
+import {
+  Blocks,
+  Building2,
+  CalendarDays,
+  CreditCard,
+  Database,
+  Flag,
+  HeartPulse,
+  LayoutTemplate,
+  MailWarning,
+  Megaphone,
+  ScrollText,
+  ShieldCheck,
+  Users,
+} from 'lucide-react';
 
 const SECTIONS = [
   {
     title: 'Workspace access',
     tabs: [
-      { value: 'tenants', label: 'Tenants' },
-      { value: 'users', label: 'Users' },
-      { value: 'governance', label: 'Audit & RBAC' },
+      { value: 'tenants', label: 'Tenants', icon: Building2 },
+      { value: 'users', label: 'Users', icon: Users },
+      { value: 'governance', label: 'Audit & RBAC', icon: ShieldCheck },
     ],
   },
   {
     title: 'Configuration',
     tabs: [
-      { value: 'billing', label: 'Billing & Plans' },
-      { value: 'plugins', label: 'Tenant Modules' },
-      { value: 'flags', label: 'Feature Flags' },
-      { value: 'templates', label: 'Templates & Config' },
-      { value: 'tools', label: 'Data & Packs' },
+      { value: 'billing', label: 'Billing & Plans', icon: CreditCard },
+      { value: 'plugins', label: 'Tenant Modules', icon: Blocks },
+      { value: 'flags', label: 'Feature Flags', icon: Flag },
+      { value: 'templates', label: 'Templates & Config', icon: LayoutTemplate },
+      { value: 'tools', label: 'Data & Packs', icon: Database },
     ],
   },
   {
     title: 'Operations',
     tabs: [
-      { value: 'logs', label: 'Logs Console' },
-      { value: 'dlq', label: 'DLQ' },
-      { value: 'announcements', label: 'Announcements' },
-      { value: 'demos', label: 'Demo requests' },
-      { value: 'health', label: 'Health & DB' },
+      { value: 'logs', label: 'Logs Console', icon: ScrollText },
+      { value: 'dlq', label: 'DLQ', icon: MailWarning },
+      { value: 'announcements', label: 'Announcements', icon: Megaphone },
+      { value: 'demos', label: 'Demo requests', icon: CalendarDays },
+      { value: 'health', label: 'Health & DB', icon: HeartPulse },
     ],
   },
 ] as const;
+const TABS = SECTIONS.map(({ tabs }) => tabs).flat();
 
 export type ErpPlatformTab = (typeof SECTIONS)[number]['tabs'][number]['value'];
 
 export function isErpPlatformTab(value: string | null | undefined): value is ErpPlatformTab {
-  return SECTIONS.some(({ tabs }) => tabs.some((tab) => tab.value === value));
+  return TABS.some((tab) => tab.value === value);
 }
 
 export function PlatformSections({
@@ -44,10 +60,14 @@ export function PlatformSections({
   readonly value: ErpPlatformTab;
   readonly onChange: (tab: ErpPlatformTab) => void;
 }) {
+  const CurrentIcon = TABS.find((tab) => tab.value === value)?.icon;
   return (
     <div className="@container/platform-sections">
       <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium text-ink2 @min-[54rem]/platform-sections:hidden">
-        Platform admin sections
+        <span className="inline-flex items-center gap-1.5">
+          {CurrentIcon && <CurrentIcon aria-hidden="true" className="size-4 shrink-0" />}
+          Platform admin sections
+        </span>
         <select
           value={value}
           onChange={(event) => {
@@ -82,11 +102,12 @@ export function PlatformSections({
                   className={cn(
                     chromeText.xs,
                     focusRing,
-                    'min-h-8 rounded-[var(--radius)] px-2 font-medium',
+                    'inline-flex min-h-8 items-center gap-1.5 rounded-[var(--radius)] px-2 font-medium',
                     tab.value === value ? 'bg-panel2 text-ink' : 'text-ink2 hover:bg-panel2',
                   )}
                   onClick={() => onChange(tab.value)}
                 >
+                  <tab.icon aria-hidden="true" className="size-3.5 shrink-0" />
                   {tab.label}
                 </button>
               ))}

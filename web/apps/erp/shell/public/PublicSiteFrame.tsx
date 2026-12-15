@@ -303,9 +303,10 @@ function PublicSiteHeader({ pathname }: { readonly pathname: string }) {
               className={cn(
                 focusRing,
                 chromeText.sm,
-                'erp-public-nav__action inline-flex flex-1 items-center justify-center border border-edge px-3 font-medium whitespace-nowrap text-ink2 hover:bg-panel2 lg:border-transparent',
+                'erp-public-nav__action inline-flex flex-1 items-center justify-center gap-1.5 border border-edge px-3 font-medium whitespace-nowrap text-ink2 hover:bg-panel2 lg:border-transparent',
               )}
             >
+              <Building2 aria-hidden="true" className="size-3.5 shrink-0" />
               Open workspace
             </Link>
             {action && (

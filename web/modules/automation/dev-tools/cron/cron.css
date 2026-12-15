@@ -1,7 +1,7 @@
 /* ─────────────────────────────────────────────────────────────────────────────
    Cron builder — design tokens + page styles, scoped under the tool root
-   (`.erp-dev-tools.dt-cron`). Every colour lives in the two token blocks
-   (light, then `.dark` for Learn's dark theme). No hex literals below them.
+   (`.erp-dev-tools.dt-cron`). Standalone previews have their own palette.
+   Embedded tools inherit the host palette and retain the measured heat ramps.
    ───────────────────────────────────────────────────────────────────────────── */
 
 .erp-dev-tools.dt-cron {
@@ -127,6 +127,29 @@
   --e-2: 0 12px 32px -8px rgba(0, 0, 0, 0.65);
 }
 
+:root[data-theme] .erp-dev-tools.dt-cron {
+  color-scheme: inherit;
+  --bg: inherit;
+  --surface: inherit;
+  --surface-2: inherit;
+  --border: inherit;
+  --border-control: inherit;
+  --text: inherit;
+  --text-2: inherit;
+  --text-3: inherit;
+  --accent: inherit;
+  --accent-strong: var(--accent);
+  --accent-subtle: color-mix(in oklab, var(--accent) 8%, var(--surface));
+  --accent-fg: var(--accent-contrast);
+  --ok: var(--good-text, var(--good));
+  --ok-subtle: color-mix(in oklab, var(--good) 9%, var(--surface));
+  --warn: var(--warn-text, var(--text));
+  --warn-subtle: color-mix(in oklab, var(--warn) 9%, var(--surface));
+  --err: var(--bad-text, var(--bad));
+  --err-subtle: color-mix(in oklab, var(--bad) 9%, var(--surface));
+  --e-2: var(--shadow-xl);
+}
+
 /* ── Reset ── */
 
 .erp-dev-tools.dt-cron * {
@@ -185,6 +208,8 @@
 
 /* The tool's controls sit in the ERP page header, outside the tool body. */
 .erp-dev-tools.dt-cron.dt-cron-actions {
+  min-width: 0;
+  max-width: 100%;
   background: transparent;
   font-size: var(--t-sm-size);
   line-height: var(--t-sm-lh);
@@ -206,11 +231,14 @@
 }
 
 .erp-dev-tools.dt-cron .select-wrap {
+  min-width: 0;
   position: relative;
   display: inline-flex;
 }
 
 .erp-dev-tools.dt-cron .select-wrap select {
+  min-width: 0;
+  width: 100%;
   height: 32px;
   max-width: 190px;
   appearance: none;
@@ -243,6 +271,7 @@
 }
 
 .erp-dev-tools.dt-cron .icon-btn {
+  flex: none;
   width: 32px;
   height: 32px;
   display: grid;
@@ -555,7 +584,7 @@
 }
 
 .erp-dev-tools.dt-cron .cv-f.is-active .cv-f-slot {
-  color: var(--accent);
+  color: var(--accent-text, var(--accent));
 }
 
 .erp-dev-tools.dt-cron .cv-f-value {
@@ -694,7 +723,7 @@
     background-color var(--dur-state) var(--ease-out);
 }
 
-.erp-dev-tools.dt-cron .copy-btn:hover:not(:disabled) {
+.erp-dev-tools.dt-cron .copy-btn:hover:not(:disabled, .is-done, .is-failed) {
   border-color: var(--text-3);
   color: var(--text);
 }
@@ -705,9 +734,9 @@
   color: var(--accent-fg);
 }
 
-.erp-dev-tools.dt-cron .copy-btn.is-primary:hover:not(:disabled) {
+.erp-dev-tools.dt-cron .copy-btn.is-primary:hover:not(:disabled, .is-done, .is-failed) {
   background: var(--accent-strong);
-  border-color: var(--accent-strong);
+  border-color: var(--accent-fg);
   color: var(--accent-fg);
 }
 .erp-dev-tools.dt-cron .copy-btn.is-done {
@@ -1066,7 +1095,7 @@
   border: 0;
   padding: var(--s-2) 0;
   background: transparent;
-  color: var(--accent);
+  color: var(--accent-text, var(--accent));
   font-size: var(--t-sm-size);
   font-weight: var(--fw-medium);
   text-align: start;
@@ -1144,7 +1173,7 @@
   border: 0;
   padding: 0;
   background: transparent;
-  color: var(--accent);
+  color: var(--accent-text, var(--accent));
   font-size: var(--t-xs-size);
   font-weight: var(--fw-medium);
   cursor: pointer;
@@ -1219,7 +1248,7 @@
   font-size: var(--m-xs-size);
 }
 .erp-dev-tools.dt-cron .preset.is-active code {
-  color: var(--accent);
+  color: var(--accent-text, var(--accent));
 }
 
 /* ── Library sidebar (desktop only, collapsed by default) ── */
@@ -1537,20 +1566,6 @@
     padding-inline: var(--s-4);
   }
 
-  /* Two 190px selects plus two buttons cannot fit 390px: the bar used to push
-     the whole page into a horizontal scroll. Give the controls their own row
-     and let the selects share it. */
-  .erp-dev-tools.dt-cron .bar-actions {
-    flex: 1 1 100%;
-  }
-  .erp-dev-tools.dt-cron .bar-actions .select-wrap {
-    flex: 1 1 0;
-    min-width: 0;
-  }
-  .erp-dev-tools.dt-cron .bar-actions .select-wrap select {
-    max-width: 100%;
-    width: 100%;
-  }
   .erp-dev-tools.dt-cron .read {
     padding-block: var(--s-3) 0;
   }
