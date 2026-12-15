@@ -1,17 +1,18 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Grid3x3, PackageSearch, Warehouse } from 'lucide-react';
-import { Chip, chromeText, cn, focusRing, Pager } from '@linearbits/sdk/ui';
+import { Chip, chromeText, cn, focusRing, Pager, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { collectPages } from '@erp/kit/collectPages';
 import { formatCount, formatQuantity, showingOf } from '@erp/kit/format';
 import { HEALTH_LABEL, HEALTH_TONE, str } from '@erp/kit/supplyStock';
 import { callErpFunction, fetchEntitiesById, listEntities } from '@erp-platform/api/client';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
+import { useIsNarrowViewport } from '@erp/components/MobileEntityCardList';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed, noMatchesEmpty, SearchField } from '@erp/components/HubParts';
 import { useListCursor } from '@erp/components/pageKeys';
@@ -23,6 +24,7 @@ import { TextLink } from '../components/links';
 import { refreshStock } from '../fields';
 import { buildMatrixRows, columnTotals, filterRows, markLow, type MatrixRow } from '../lib/matrix';
 import { stockLevelsOf } from '../lib/stockReads';
+import { StockMatrixReview } from './StockMatrixReview';
 
 const PAGE_SIZE = 25;
 const PRODUCT_FIELDS = ['id', 'name', 'sku', 'reorder_level', 'unit_of_measure'];
@@ -32,6 +34,8 @@ const MODES = [
 ] as const;
 type Mode = (typeof MODES)[number]['value'];
 const MODE_VALUES: readonly Mode[] = MODES.map((m) => m.value);
+const LAYOUTS = ['table', 'review'] as const;
+type Layout = (typeof LAYOUTS)[number];
 
 function cellClass(quantity: number | undefined): string {
   if (quantity === undefined) return 'text-ink3';
@@ -49,6 +53,9 @@ export default function StockMatrixPage() {
   const navigate = useNavigate();
   const can = useErpCan();
   const canOpenProduct = can('product:view');
+  const narrow = useIsNarrowViewport();
+  const [view, setView] = useQueryParam<Layout | ''>('view', '', { allowed: LAYOUTS });
+  const layout = view || (narrow ? 'review' : 'table');
   const [mode, setMode] = useQueryParam<Mode>('mode', 'all', { allowed: MODE_VALUES });
   const [text, setText, applied] = useQueryText('q', { resets: ['page'] });
   const [pageParam, setPage] = useQueryParam('page', '');
@@ -61,7 +68,7 @@ export default function StockMatrixPage() {
     if (pageParam && mode === 'low') setPage(null);
   };
 
-  const warehouses = useErpResource('entity:Warehouse:matrix', (signal) =>
+  const warehouses = useReviewResource('entity:Warehouse:matrix', (signal) =>
     collectPages(
       (page, size) =>
         listEntities('Warehouse', {
@@ -77,7 +84,7 @@ export default function StockMatrixPage() {
   );
 
   // All items: one server page of tracked products. Low: every low product, paged here.
-  const products = useErpResource(
+  const products = useReviewResource(
     `entity:Product:matrix:${mode}:${mode === 'all' ? `${query}:${page}` : ''}`,
     async (signal) => {
       if (mode === 'all') {
@@ -113,7 +120,7 @@ export default function StockMatrixPage() {
     () => (products.data?.items ?? []).map((p) => String(p.id)).filter(Boolean),
     [products.data],
   );
-  const levels = useErpResource(
+  const levels = useReviewResource(
     allIds.length ? `entity:StockLevel:matrix:${allIds.join(',')}` : null,
     (signal) => stockLevelsOf(allIds, signal),
   );
@@ -160,7 +167,10 @@ export default function StockMatrixPage() {
   const openRow = canOpenProduct
     ? (row: MatrixRow) => void navigate(productPath(row.id))
     : undefined;
-  const { activeKey } = useListCursor(visible, (row) => row.id, { onOpen: openRow });
+  const { activeKey, setActiveKey } = useListCursor(visible, (row) => row.id, { onOpen: openRow });
+  useEffect(() => {
+    if (layout === 'review' && !activeKey && visible[0]) setActiveKey(visible[0].id);
+  }, [layout, activeKey, visible, setActiveKey]);
   const filteredBy = mode === 'all' ? query : search;
   const clearFilters = () => {
     setText('');
@@ -304,6 +314,15 @@ export default function StockMatrixPage() {
           }
           end={
             <>
+              <Segments<Layout>
+                label="Stock layout"
+                value={layout}
+                options={[
+                  { value: 'table', label: 'Matrix' },
+                  { value: 'review', label: 'Review' },
+                ]}
+                onChange={(next) => setView(next, { push: true })}
+              />
               <ErpSwitch
                 label="Hide empty warehouses"
                 checked={hideEmpty}
@@ -349,6 +368,29 @@ export default function StockMatrixPage() {
               products.reload();
               levels.reload();
             }}
+          />
+        ) : loading &&
+          (!warehouses.data || !products.data || (allIds.length > 0 && !levelsLoaded)) ? (
+          <div
+            role="status"
+            aria-label="Loading stock levels"
+            className="grid gap-2"
+            aria-busy="true"
+          >
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-2/3" />
+          </div>
+        ) : layout === 'review' && visible.length > 0 ? (
+          <StockMatrixReview
+            rows={visible}
+            warehouses={shownWarehouses}
+            activeId={activeKey}
+            onSelect={setActiveKey}
+            productPath={canOpenProduct ? productPath : undefined}
+            canSeeMovements={can('stockmovement:view')}
+            hiddenEmpty={hideEmpty && warehouseRows.length > 0}
+            complete={levels.data?.complete === true}
           />
         ) : (
           <DataTable

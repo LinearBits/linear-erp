@@ -7,7 +7,7 @@ import { addDays, localIsoDay } from '@erp/kit/days';
 import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
 import { usePageShortcuts } from '@erp/components/pageKeys';
 
-type Read = { data: unknown; error: string | null };
+type Read = { data: unknown; error: string | null; loading?: boolean };
 
 const today = localIsoDay();
 const recent = new Date(Date.now() - 5 * 60_000).toISOString();
@@ -378,6 +378,7 @@ const reload = vi.fn();
 const callErpFunction = vi.fn();
 const readKeys: (string | null)[] = [];
 const announce = vi.hoisted(() => vi.fn());
+const denied = vi.hoisted(() => new Set<string>());
 
 function readFor(key: string | null): Read | null {
   if (key === null) return null;
@@ -395,7 +396,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
     return {
       data: read?.data,
       error: read?.error ?? null,
-      loading: false,
+      loading: read?.loading ?? false,
       reload,
       updatedAt: read?.data ? Date.now() - 60_000 : null,
     };
@@ -412,7 +413,7 @@ vi.mock('@erp/hooks/useErpSession', async (importOriginal) => ({
   useErpBootstrap: () => ({
     data: { enabledModules: new Set(['inventory', 'reports']) },
   }),
-  useErpCan: () => () => true,
+  useErpCan: () => (permission: string) => !denied.has(permission),
   useErpCurrency: () => 'USD',
 }));
 vi.mock('@erp/components/ErpPage', () => ({
@@ -466,6 +467,7 @@ import SerialTracePage from './SerialTracePage';
 import CountReviewPage from './CountReviewPage';
 
 afterEach(() => {
+  denied.clear();
   cleanup();
   reads = fixtures();
   reload.mockClear();
@@ -609,6 +611,58 @@ describe('InventoryDashboardPage', () => {
 });
 
 describe('StockMatrixPage', () => {
+  it('defaults to a product review on a phone and permits an explicit matrix view', () => {
+    const native = window.matchMedia.bind(window);
+    const media = vi.spyOn(window, 'matchMedia').mockImplementation((query) => {
+      const result = native(query);
+      if (query === '(max-width: 639px)') Object.defineProperty(result, 'matches', { value: true });
+      return result;
+    });
+    try {
+      show(StockMatrixPage, '/erp/inventory/matrix');
+      const review = screen.getByRole('region', { name: 'Bolt' });
+      const main = within(review).getByRole('link', { name: /^Main/ });
+      expect(main.getAttribute('href')).toBe(
+        '/erp/inventory/movements?f.product_id=p1&f.warehouse_id=w1',
+      );
+      expect(within(review).getByText('No stock record')).toBeTruthy();
+      press('j');
+      expect(screen.getByRole('region', { name: 'Nut' })).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Matrix' }));
+      expect(where()).toContain('view=table');
+      expect(
+        screen.getByRole('table', { name: 'Stock on hand by item and warehouse' }),
+      ).toBeTruthy();
+    } finally {
+      media.mockRestore();
+    }
+  });
+
+  it('distinguishes zero from an incomplete quantity without linking to restricted screens', () => {
+    denied.add('stockmovement:view');
+    denied.add('product:view');
+    reads['entity:StockLevel:matrix:'] = {
+      data: {
+        items: [{ product_id: 'p1', warehouse_id: 'w1', quantity_on_hand: 0 }],
+        complete: false,
+      },
+      error: null,
+    };
+    show(StockMatrixPage, '/erp/inventory/matrix?view=review');
+    const review = screen.getByRole('region', { name: 'Bolt' });
+    const locations = within(review).getByRole('list', { name: 'Stock by location' });
+    expect(within(locations).getByText('0')).toBeTruthy();
+    expect(within(locations).getByText('Unknown')).toBeTruthy();
+    expect(within(review).queryByRole('link')).toBeNull();
+  });
+
+  it('does not label items out of stock before the level read settles', () => {
+    reads['entity:StockLevel:matrix:'] = { data: undefined, error: null, loading: true };
+    show(StockMatrixPage, '/erp/inventory/matrix?view=review');
+    expect(screen.getByRole('status', { name: 'Loading stock levels' })).toBeTruthy();
+    expect(screen.queryByRole('list', { name: 'Stock items' })).toBeNull();
+  });
+
   it('lists each item per warehouse with the totals of the page', () => {
     show(StockMatrixPage, '/erp/inventory/matrix');
     const table = screen.getByRole('table', {
