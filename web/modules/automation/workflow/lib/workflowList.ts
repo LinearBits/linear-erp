@@ -1,4 +1,5 @@
 import { sortRowsBy } from '@erp/kit/sort';
+import { matchTerms } from '@erp/kit/termSearch';
 import { runPresentation } from './runs';
 import type { WorkflowSummary } from './workflowApi';
 
@@ -40,12 +41,8 @@ export function filterWorkflows(
   query: string,
   state: WorkflowStateFilter,
 ): WorkflowSummary[] {
-  const needle = query.trim().toLowerCase();
-  return rows.filter(
-    (row) =>
-      inState(row, state) &&
-      (!needle || `${row.name} ${row.description}`.toLowerCase().includes(needle)),
-  );
+  const matches = matchTerms(query);
+  return rows.filter((row) => inState(row, state) && matches(row.name, row.description));
 }
 
 /** A client-side order of the workflow list: by name or by last change, either way. */

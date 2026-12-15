@@ -97,6 +97,8 @@ describe('function list filters', () => {
 
   it('matches name or description and status', () => {
     expect(filterFunctions(list, 'ORDER', 'all').map((f) => f.id)).toEqual(['2']);
+    expect(filterFunctions(list, 'order  webhook', 'off').map((f) => f.id)).toEqual(['2']);
+    expect(filterFunctions(list, 'order  webhook', 'active')).toEqual([]);
     expect(filterFunctions(list, '', 'active').map((f) => f.id)).toEqual(['1']);
     expect(filterFunctions(list, 'tier', 'off')).toEqual([]);
   });

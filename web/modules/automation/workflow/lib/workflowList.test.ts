@@ -47,6 +47,8 @@ describe('filterWorkflows', () => {
     expect(ids(filterWorkflows(rows, '', 'on'))).toEqual(['invoice-reminders', 'stock-alerts']);
     expect(ids(filterWorkflows(rows, '', 'off'))).toEqual(['payroll-close', 'welcome-mail']);
     expect(ids(filterWorkflows(rows, '', 'failing'))).toEqual(['stock-alerts', 'payroll-close']);
+    expect(ids(filterWorkflows(rows, 'warehouse  STOCK', 'failing'))).toEqual(['stock-alerts']);
+    expect(ids(filterWorkflows(rows, 'warehouse  STOCK', 'off'))).toEqual([]);
   });
 
   it('searches name and description, case-insensitively, within the state', () => {

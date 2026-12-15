@@ -77,6 +77,9 @@ describe('template records', () => {
       ],
     });
     expect(filterTemplates(list, 'FINANCE', 'all').map((t) => t.id)).toEqual(['a']);
+    expect(filterTemplates(list, 'finance chase', 'builtin').map((t) => t.id)).toEqual(['a']);
+    expect(filterTemplates(list, 'email welcome', 'own').map((t) => t.id)).toEqual(['b']);
+    expect(filterTemplates(list, 'email welcome', 'builtin')).toEqual([]);
     expect(filterTemplates(list, 'hello', 'all').map((t) => t.id)).toEqual(['b']);
     expect(filterTemplates(list, '', 'builtin').map((t) => t.id)).toEqual(['a']);
     expect(filterTemplates(list, '', 'own').map((t) => t.id)).toEqual(['b']);

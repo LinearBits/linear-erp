@@ -1,4 +1,5 @@
 import { erpRequest } from '@erp-platform/api/client';
+import { matchTerms } from '@erp/kit/termSearch';
 import { unwrapData } from '@erp-platform/api/http';
 import { backendNodeToCanvas } from './graph';
 import type { BackendNode, WorkflowNodeData, WorkflowNodeKind } from './types';
@@ -112,17 +113,13 @@ export function filterTemplates(
   query: string,
   filter: TemplateFilter,
 ): WorkflowTemplate[] {
-  const needle = query.trim().toLowerCase();
+  const matches = matchTerms(query);
   return templates.filter((template) => {
     if (filter === 'builtin' && template.source !== 'builtin') return false;
     if (filter === 'library' && template.source !== 'platform') return false;
     if (filter === 'own' && (template.source === 'builtin' || template.source === 'platform'))
       return false;
-    if (!needle) return true;
-    return [template.name, template.description, ...template.tags]
-      .join(' ')
-      .toLowerCase()
-      .includes(needle);
+    return matches(template.name, template.description, ...template.tags);
   });
 }
 

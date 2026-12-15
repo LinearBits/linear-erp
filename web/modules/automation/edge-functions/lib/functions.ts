@@ -1,4 +1,5 @@
 import type { ErpRecord } from '@erp/kit/entity';
+import { matchTerms } from '@erp/kit/termSearch';
 import { DEFAULT_BODY, STARTER_TEMPLATES, type StarterTemplate } from './templates';
 
 /** A `ServerlessFunction` row as the studio reads it. */
@@ -97,13 +98,10 @@ export function filterFunctions(
   query: string,
   status: StatusFilter,
 ): readonly EdgeFunction[] {
-  const needle = query.trim().toLowerCase();
+  const matches = matchTerms(query);
   return functions.filter(
     (fn) =>
-      (status === 'all' || fn.active === (status === 'active')) &&
-      (!needle ||
-        fn.name.toLowerCase().includes(needle) ||
-        fn.description.toLowerCase().includes(needle)),
+      (status === 'all' || fn.active === (status === 'active')) && matches(fn.name, fn.description),
   );
 }
 
