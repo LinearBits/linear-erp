@@ -20,7 +20,12 @@ afterEach(() => {
 function renderPeek(loadRecord: (entity: string, id: string) => Promise<Record<string, unknown>>) {
   return render(
     <MemoryRouter>
-      <ReferenceRecordPeek entity="Customer" recordId="cust_1" label="Customer" loadRecord={loadRecord}>
+      <ReferenceRecordPeek
+        entity="Customer"
+        recordId="cust_1"
+        label="Customer"
+        loadRecord={loadRecord}
+      >
         Customer
       </ReferenceRecordPeek>
     </MemoryRouter>,
@@ -30,6 +35,19 @@ function renderPeek(loadRecord: (entity: string, id: string) => Promise<Record<s
 const toggle = () => fireEvent.click(screen.getByRole('button', { name: 'Preview Customer' }));
 
 describe('ReferenceRecordPeek', () => {
+  it('keeps the preview open and focus inside it while retrying a failed lookup', async () => {
+    const loadRecord = vi.fn().mockRejectedValueOnce(new Error('Offline')).mockResolvedValueOnce({
+      id: 'cust_1',
+      name: 'Recovered customer',
+    });
+    renderPeek(loadRecord);
+    toggle();
+    expect((await screen.findByRole('alert')).textContent).toContain('Offline');
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Recovered customer')).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole('dialog', { name: 'Customer preview' }));
+  });
+
   it('loads and displays referenced record summary on click and closes on Escape', async () => {
     const loadRecord = vi.fn().mockResolvedValue({
       id: 'cust_1',

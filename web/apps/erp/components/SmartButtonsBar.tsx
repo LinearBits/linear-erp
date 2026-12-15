@@ -3,10 +3,8 @@ import { Link } from 'react-router-dom';
 import { ChevronRight, Ellipsis, type LucideIcon } from 'lucide-react';
 import { chromeText, cn, focusRing, RADIUS_CTRL, Skeleton } from '@linearbits/sdk/ui';
 import { hueForCategory } from '@linearbits/sdk';
-import { erpModulePath } from '@erp/erpPaths';
-import { FILTER_PARAM_PREFIX, type RelatedSurface } from '@erp/kit/entityViews';
-import { listEntities } from '@erp-platform/api/client';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import type { RelatedSurface } from '@erp/kit/entityViews';
+import { relatedListPath, useRelatedCount } from './relatedRecordLinks';
 import { ErpMenu } from './ErpMenu';
 import { useRelatedSurfaces } from './ErpRegistry';
 
@@ -121,7 +119,9 @@ export function SmartButtonsBar({
                         <Icon aria-hidden="true" className="size-3.5 shrink-0 text-ink3" />
                         <span className="min-w-0 flex-1 truncate">{item.label}</span>
                         {item.value !== undefined && (
-                          <span className={cn(chromeText.xs, 'font-semibold text-ink tabular-nums')}>
+                          <span
+                            className={cn(chromeText.xs, 'font-semibold text-ink tabular-nums')}
+                          >
                             {item.value}
                           </span>
                         )}
@@ -139,7 +139,9 @@ export function SmartButtonsBar({
                         <Icon aria-hidden="true" className="size-3.5 shrink-0 text-ink3" />
                         <span className="min-w-0 flex-1 truncate">{item.label}</span>
                         {item.value !== undefined && (
-                          <span className={cn(chromeText.xs, 'font-semibold text-ink tabular-nums')}>
+                          <span
+                            className={cn(chromeText.xs, 'font-semibold text-ink tabular-nums')}
+                          >
                             {item.value}
                           </span>
                         )}
@@ -156,12 +158,6 @@ export function SmartButtonsBar({
   );
 }
 
-function relatedHref({ module, surface, field }: RelatedSurface, id: string): string {
-  const params = new URLSearchParams({ [`${FILTER_PARAM_PREFIX}${field.key}`]: id });
-  if (surface.statusTabs?.length) params.set('status', 'all');
-  return `${erpModulePath(module.id, surface.id)}?${params.toString()}`;
-}
-
 function RelatedSmartTile({
   related,
   id,
@@ -169,32 +165,20 @@ function RelatedSmartTile({
   readonly related: RelatedSurface;
   readonly id: string;
 }) {
-  const { module, surface, field } = related;
-  const count = useErpResource(
-    `entity:${surface.entity}:related:${surface.id}:${field.key}:${id}`,
-    async (signal) =>
-      (
-        await listEntities(surface.entity, {
-          page: 1,
-          size: 1,
-          filter: { ...surface.baseFilter, [field.key]: id },
-          fields: ['id'],
-          signal,
-        })
-      ).total,
-  );
+  const { module, surface } = related;
+  const count = useRelatedCount(related, id);
   const Icon = module.icon;
   const total = count.data;
   return (
     <Link
-      to={relatedHref(related, id)}
+      to={relatedListPath(related, id)}
+      title={count.error ? `${surface.title} count unavailable` : surface.title}
       data-erp-hue={hueForCategory(module.category)}
       style={{ order: total ? 0 : 1 }}
       className={cn(
         focusRing,
         RADIUS_CTRL,
-        'group inline-flex min-w-0 items-center gap-2 border border-edge/80 bg-panel px-2.5 py-1.5 text-left transition-colors hover:border-[var(--eh-line)] hover:bg-[var(--eh-soft)]',
-        total === 0 && 'opacity-65',
+        'group inline-flex min-w-0 items-center gap-2 border border-edge px-2.5 py-1.5 text-start hover:border-[var(--eh-line)] hover:bg-[var(--eh-soft)]',
       )}
     >
       <span className="erp-chip size-6 shrink-0" aria-hidden="true">
@@ -262,7 +246,7 @@ export function EntitySmartButtons({
                   return (
                     <li key={`${item.module.id}/${item.surface.id}/${item.field.key}`}>
                       <Link
-                        to={relatedHref(item, id)}
+                        to={relatedListPath(item, id)}
                         onClick={close}
                         className={cn(
                           chromeText.sm,

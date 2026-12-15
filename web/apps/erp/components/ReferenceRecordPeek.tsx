@@ -12,7 +12,7 @@ import { Link } from 'react-router-dom';
 import { ExternalLink, Eye } from 'lucide-react';
 import { chromeText, cn, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import { humanize, type ErpRecord } from '@erp/kit/entity';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from './useReviewResource';
 import { CopyableIdPill } from './DetailRow';
 
 const POPOVER_W = 256;
@@ -29,7 +29,16 @@ export function peekResourceKey(entity: string, recordId: string): string {
   return `refs:peek:${entity}:${recordId}`;
 }
 
-const TITLE_KEYS = ['name', 'title', 'full_name', 'display_name', 'number', 'code', 'sku', 'email'] as const;
+const TITLE_KEYS = [
+  'name',
+  'title',
+  'full_name',
+  'display_name',
+  'number',
+  'code',
+  'sku',
+  'email',
+] as const;
 const SUMMARY_KEYS = [
   'status',
   'code',
@@ -128,7 +137,7 @@ export function ReferenceRecordPeek({
     left: VIEWPORT_PAD,
     zIndex: 80,
   }));
-  const preview = useErpResource<ErpRecord | null>(
+  const preview = useReviewResource<ErpRecord | null>(
     open ? peekResourceKey(entity, recordId) : null,
     async (signal) => {
       if (loadRecord) return loadRecord(entity, recordId);
@@ -189,6 +198,7 @@ export function ReferenceRecordPeek({
       ref={popoverRef}
       id={popoverId}
       role="dialog"
+      tabIndex={-1}
       aria-label={`${label} preview`}
       style={popoverStyle}
       className="rounded-[var(--radius)] border border-edge bg-panel p-3 shadow-xl"
@@ -208,12 +218,35 @@ export function ReferenceRecordPeek({
       </div>
 
       {loading ? (
-        <div className="mt-2.5 flex flex-col gap-1.5" aria-busy="true">
+        <div
+          className="mt-2.5 flex flex-col gap-1.5"
+          role="status"
+          aria-label={`Loading ${label}`}
+          aria-busy="true"
+        >
           <Skeleton className="h-3.5 w-full" />
           <Skeleton className="h-3.5 w-3/4" />
         </div>
       ) : error ? (
-        <p className={cn(chromeText.xs, 'mt-2 text-bad')}>{error}</p>
+        <div className="mt-2">
+          <p role="alert" className={cn(chromeText.xs, 'break-words text-bad')}>
+            {error}
+          </p>
+          <button
+            type="button"
+            className={cn(
+              chromeText.xs,
+              focusRing,
+              'mt-1 min-h-8 rounded border border-edge px-2 text-ink hover:bg-panel2',
+            )}
+            onClick={() => {
+              popoverRef.current?.focus();
+              preview.reload();
+            }}
+          >
+            Try again
+          </button>
+        </div>
       ) : summary.length > 0 ? (
         <dl className="mt-2.5 flex flex-col gap-1 border-t border-edge/60 pt-2">
           {summary.map(([k, v]) => (
@@ -223,6 +256,8 @@ export function ReferenceRecordPeek({
             </div>
           ))}
         </dl>
+      ) : !record ? (
+        <p className={cn(chromeText.xs, 'mt-2 text-ink3')}>No preview available.</p>
       ) : null}
 
       {href && (
@@ -264,7 +299,8 @@ export function ReferenceRecordPeek({
         <Eye aria-hidden="true" className="size-3" />
       </button>
 
-      {popoverNode && (typeof document !== 'undefined' ? createPortal(popoverNode, document.body) : popoverNode)}
+      {popoverNode &&
+        (typeof document !== 'undefined' ? createPortal(popoverNode, document.body) : popoverNode)}
     </span>
   );
 }

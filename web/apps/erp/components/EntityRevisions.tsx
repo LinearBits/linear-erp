@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, History } from 'lucide-react';
-import { Chip, chromeText, cn } from '@linearbits/sdk/ui';
+import { Chip, chromeText, cn, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { erpRequest } from '@erp-platform/api/client';
 import { unwrapData } from '@erp-platform/api/http';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from './useReviewResource';
 import { JsonFormatter } from './JsonFormatter';
 import { TimestampInfo } from './TimestampInfo';
 
@@ -22,8 +22,10 @@ export function EntityRevisionsPanel({
 }) {
   const [open, setOpen] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const panelId = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
 
-  const revisions = useErpResource(
+  const revisions = useReviewResource(
     open ? `entity:${entity}:revisions:${recordId}` : null,
     (signal) =>
       erpRequest(
@@ -43,12 +45,15 @@ export function EntityRevisionsPanel({
   return (
     <section className="mt-4 border-t border-edge pt-3" aria-label="Revision history">
       <button
+        ref={trigger}
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
+        aria-controls={open ? panelId : undefined}
         className={cn(
-          chromeText.xs,
-          'flex w-full items-center gap-1.5 font-semibold tracking-wide text-ink2 uppercase hover:text-ink',
+          chromeText.sm,
+          focusRing,
+          'flex min-h-9 w-full items-center gap-1.5 font-medium text-ink2 hover:text-ink',
         )}
       >
         {open ? (
@@ -57,35 +62,58 @@ export function EntityRevisionsPanel({
           <ChevronRight className="size-3.5" aria-hidden="true" />
         )}
         <History className="size-3.5" aria-hidden="true" />
-        Revision history {open && !revisions.loading ? `(${rows.length})` : ''}
+        Revision history {open && revisions.data ? `(${rows.length})` : ''}
       </button>
 
       {open && (
-        <div className="mt-2">
-          {revisions.loading && rows.length === 0 ? (
-            <p className={cn(chromeText.xs, 'text-ink3')}>Loading revisions…</p>
-          ) : revisions.error && rows.length === 0 ? (
-            <p className={cn(chromeText.xs, 'text-bad')} role="alert">
-              Revisions could not be loaded: {revisions.error}
-            </p>
-          ) : rows.length === 0 ? (
-            <p className={cn(chromeText.xs, 'text-ink3')}>
-              No saved revisions recorded for this record yet.
+        <div id={panelId} className="mt-1 min-w-0" aria-busy={revisions.loading}>
+          {revisions.error && (
+            <div
+              className={cn(
+                chromeText.sm,
+                'mb-2 flex flex-wrap items-center justify-between gap-2 rounded border border-edge p-2',
+              )}
+            >
+              <p role="alert" className="min-w-0 flex-1 break-words text-bad">
+                {revisions.error}
+              </p>
+              <button
+                type="button"
+                className={cn(
+                  focusRing,
+                  'min-h-8 rounded border border-edge px-2 text-ink hover:bg-panel2',
+                )}
+                onClick={() => {
+                  trigger.current?.focus();
+                  revisions.reload();
+                }}
+              >
+                Try again
+              </button>
+            </div>
+          )}
+          {revisions.loading && !revisions.data ? (
+            <div role="status" aria-label="Loading revisions" className="flex flex-col gap-2 py-3">
+              <Skeleton className="h-3.5 w-1/2" />
+              <Skeleton className="h-3.5 w-3/4" />
+            </div>
+          ) : !revisions.data ? null : rows.length === 0 ? (
+            <p className={cn(chromeText.sm, 'flex items-center gap-2 py-3 text-ink3')}>
+              <History className="size-4" aria-hidden="true" />
+              No saved revisions yet.
             </p>
           ) : (
-            <ul className="flex flex-col gap-2">
-              {rows.map((rev) => {
-                const id = String(rev.id ?? '');
+            <ul className="divide-y divide-edge rounded-[var(--radius)] border border-edge">
+              {rows.map((rev, index) => {
+                const id = String(rev.id ?? index);
+                const diffId = `${panelId}-diff-${index}`;
                 const changed = Array.isArray(rev['changed_fields'])
                   ? (rev['changed_fields'] as string[])
                   : [];
                 const expanded = expandedId === id;
                 return (
-                  <li
-                    key={id}
-                    className="rounded-[var(--radius)] border border-edge bg-panel2 px-3 py-2"
-                  >
-                    <div className="flex items-center justify-between gap-2">
+                  <li key={id} className="min-w-0 px-3 py-2 [overflow-wrap:anywhere]">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className={cn(chromeText.xs, 'font-medium text-ink')}>
                         {rev['created_at'] ? (
                           <TimestampInfo value={rev['created_at']} displayAs="relative" />
@@ -101,10 +129,17 @@ export function EntityRevisionsPanel({
                         )}
                         <button
                           type="button"
+                          aria-expanded={expanded}
+                          aria-controls={expanded ? diffId : undefined}
                           onClick={() => setExpandedId(expanded ? null : id)}
-                          className={cn(chromeText.xs, 'text-[var(--eh-ink)] hover:underline')}
+                          className={cn(
+                            chromeText.xs,
+                            focusRing,
+                            'min-h-8 rounded border border-edge px-2 text-ink hover:bg-panel2',
+                          )}
                         >
-                          {expanded ? 'Hide diff' : 'Diff'}
+                          {expanded ? 'Hide changes' : 'View changes'}
+                          <span className="sr-only"> for revision {rows.length - index}</span>
                         </button>
                       </div>
                     </div>
@@ -119,7 +154,10 @@ export function EntityRevisionsPanel({
                       </p>
                     )}
                     {expanded && (
-                      <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                      <div
+                        id={diffId}
+                        className="mt-2 grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr))]"
+                      >
                         <JsonFormatter
                           value={rev['previous_data'] ?? {}}
                           label="Before"

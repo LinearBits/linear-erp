@@ -255,7 +255,11 @@ export function EntityDetailBody({
               </div>
             )}
           </div>
-          <EntityRevisionsPanel entity={surface.entity} recordId={openRecord.id} />
+          <EntityRevisionsPanel
+            key={openRecord.id}
+            entity={surface.entity}
+            recordId={openRecord.id}
+          />
         </div>
       )}
     </>

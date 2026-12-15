@@ -1,51 +1,29 @@
 import { Link } from 'react-router-dom';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, Network, RefreshCw } from 'lucide-react';
 import { chromeText, cn, focusRing, RADIUS_CTRL, Skeleton } from '@linearbits/sdk/ui';
-import { erpModulePath } from '@erp/erpPaths';
-import { FILTER_PARAM_PREFIX, type RelatedSurface } from '@erp/kit/entityViews';
+import type { RelatedSurface } from '@erp/kit/entityViews';
 import { hueForCategory } from '@linearbits/sdk';
-import { listEntities } from '@erp-platform/api/client';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { relatedListPath, useRelatedCount } from './relatedRecordLinks';
 import { useRelatedSurfaces } from './ErpRegistry';
 
 /** At most this many related screens: the sheet stays a summary, not a report. */
 const MAX_RELATED = 16;
 
-/** The filtered list of one related screen: every status, this record only. */
-function relatedListPath({ module, surface, field }: RelatedSurface, id: string): string {
-  const params = new URLSearchParams({ [`${FILTER_PARAM_PREFIX}${field.key}`]: id });
-  if (surface.statusTabs?.length) params.set('status', 'all');
-  return `${erpModulePath(module.id, surface.id)}?${params.toString()}`;
-}
-
 function RelatedLink({ related, id }: { readonly related: RelatedSurface; readonly id: string }) {
   const { module, surface, field } = related;
-  const count = useErpResource(
-    `entity:${surface.entity}:related:${surface.id}:${field.key}:${id}`,
-    async (signal) =>
-      (
-        await listEntities(surface.entity, {
-          page: 1,
-          size: 1,
-          filter: { ...surface.baseFilter, [field.key]: id },
-          fields: ['id'],
-          signal,
-        })
-      ).total,
-  );
+  const count = useRelatedCount(related, id);
   const Icon = module.icon;
   const total = count.data;
   // Screens with records first; empty ones sink to the end, dimmed.
   return (
-    <li style={{ order: total ? 0 : 1 }}>
+    <li className="flex min-w-0 items-center gap-1" style={{ order: total ? 0 : 1 }}>
       <Link
         to={relatedListPath(related, id)}
         data-erp-hue={hueForCategory(module.category)}
         className={cn(
           RADIUS_CTRL,
           focusRing,
-          'group flex items-center gap-2 border border-edge bg-panel px-2 py-1.5 hover:border-[var(--eh-line)] hover:bg-[var(--eh-soft)]',
-          total === 0 && 'opacity-60',
+          'group flex min-w-0 flex-1 items-center gap-2 border border-edge px-2 py-2 hover:border-[var(--eh-line)] hover:bg-[var(--eh-soft)]',
         )}
       >
         <span className="erp-chip size-6">
@@ -78,6 +56,27 @@ function RelatedLink({ related, id }: { readonly related: RelatedSurface; readon
           className="size-3.5 text-ink3 transition-transform group-hover:translate-x-0.5"
         />
       </Link>
+      {count.lastError && (
+        <button
+          type="button"
+          aria-label={`Retry ${surface.title} count`}
+          title={`Retry ${surface.title} count`}
+          disabled={count.loading}
+          onClick={(event) => {
+            event.currentTarget.parentElement?.querySelector('a')?.focus();
+            count.reload();
+          }}
+          className={cn(
+            focusRing,
+            'inline-flex size-9 shrink-0 items-center justify-center rounded text-ink2 hover:bg-panel2',
+          )}
+        >
+          <RefreshCw
+            aria-hidden="true"
+            className={cn('size-3.5', count.loading && 'motion-safe:animate-spin')}
+          />
+        </button>
+      )}
     </li>
   );
 }
@@ -89,13 +88,16 @@ function RelatedLink({ related, id }: { readonly related: RelatedSurface; readon
  */
 export function RelatedRecords({ entity, id }: { readonly entity: string; readonly id: string }) {
   const related = useRelatedSurfaces(entity).slice(0, MAX_RELATED);
-  if (related.length === 0) return null;
+  if (related.length === 0)
+    return (
+      <p className={cn(chromeText.sm, 'flex items-center gap-2 py-3 text-ink3')}>
+        <Network aria-hidden="true" className="size-4" />
+        No related lists are available for this record.
+      </p>
+    );
   return (
-    <section aria-label="Related records" className="mt-4">
-      <h3 className={cn(chromeText.xs, 'mb-1.5 font-semibold tracking-wide text-ink3 uppercase')}>
-        Related
-      </h3>
-      <ul className="grid gap-1.5 sm:grid-cols-2">
+    <section aria-label="Related records" className="mt-2">
+      <ul className="grid gap-1.5 [grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr))]">
         {related.map((item) => (
           <RelatedLink
             key={`${item.module.id}/${item.surface.id}/${item.field.key}`}
