@@ -157,6 +157,32 @@ describe('IndustryPacksPage', () => {
     expect(screen.getByRole('status', { name: 'Location' }).textContent).toBe('?pack=pack.fnb');
   });
 
+  it('finds packs by included apps and templates, restoring the selected pack on clear', async () => {
+    renderPage('?pack=pack.fnb');
+    const input = await screen.findByRole('searchbox', { name: 'Search packs' });
+    fireEvent.change(input, { target: { value: 'Loyalty thermal' } });
+    expect(screen.getByText(/1 of 2 apps on/)).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Retail starter pack panel' })).toBeTruthy();
+    fireEvent.change(input, { target: { value: 'unknown' } });
+    expect(screen.getByText('Try a pack, app or template name.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Apply pack' })).toBeNull();
+    fireEvent.change(input, { target: { value: '' } });
+    expect(screen.getByRole('region', { name: 'F&B / café starter pack panel' })).toBeTruthy();
+    expect(screen.getByRole('status', { name: 'Location' }).textContent).toBe('?pack=pack.fnb');
+  });
+
+  it('dismisses a pending review if its pack disappears on refresh', async () => {
+    renderPage();
+    const panel = await screen.findByRole('region', { name: 'Retail starter pack panel' });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Apply pack' }));
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    request.mockResolvedValueOnce({ data: { ...packs, packs: packs.packs.slice(1) } });
+    act(() => invalidateErpResources('templates:packs'));
+    await screen.findByRole('region', { name: 'F&B / café starter pack panel' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(request.mock.calls.some(([path]) => String(path).endsWith('/apply'))).toBe(false);
+  });
+
   it('opens the pack named in the URL', async () => {
     renderPage('?pack=pack.fnb');
     expect(

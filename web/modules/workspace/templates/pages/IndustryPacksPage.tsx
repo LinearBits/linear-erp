@@ -1,7 +1,8 @@
-import { useState, type ReactElement, type ReactNode } from 'react';
+import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { CheckCircle2, CircleAlert, CircleOff, Package, Power } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, focusRing, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { countOf, formatCount } from '@erp/kit/format';
+import { matchTerms } from '@erp/kit/termSearch';
 import { erpRequest } from '@erp-platform/api/client';
 import { unwrapData } from '@erp-platform/api/http';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
@@ -10,8 +11,8 @@ import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { LoadFailed as LoadFailedLine } from '@erp/components/CommerceBlocks';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage, ErpPanel } from '@erp/components/ErpPage';
-import { LoadFailed } from '@erp/components/HubParts';
-import { ErpColumns, ErpEmpty, ErpStack } from '@erp/components/PageKit';
+import { LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
+import { ErpColumns, ErpEmpty, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Sheet } from '@erp/components/Sheet';
 import {
@@ -125,15 +126,30 @@ export default function IndustryPacksPage() {
   const can = useErpCan();
   const canManage = can('platform:manage');
   const [packParam, setPackParam] = useQueryParam('pack', '');
-  const [confirming, setConfirming] = useState(false);
+  const [query, setQuery] = useState('');
+  const [confirming, setConfirming] = useState<IndustryPack | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ packId: string; message: string } | null>(null);
   const [result, setResult] = useState<PackApplyResult | null>(null);
   const packs = useErpResource('templates:packs', async (signal) =>
     readIndustryPacks(unwrapData(await erpRequest('/api/v1/plugins/packs', { signal }))),
   );
   const list = packs.data ?? [];
-  const pack = list.find((p) => p.id === packParam) ?? list[0] ?? null;
+  const matches = matchTerms(query);
+  const visible = list.filter((p) =>
+    matches(
+      p.name,
+      p.description,
+      ...p.industries,
+      ...p.apps.map((app) => app.title),
+      ...p.bundles.map((item) => item.name),
+    ),
+  );
+  const pack = visible.find((p) => p.id === packParam) ?? visible[0] ?? null;
+  const reviewing = canManage && pack !== null && confirming === pack;
+  useEffect(() => {
+    if (!reviewing) setConfirming(null);
+  }, [reviewing]);
   const shownResult = result && pack && result.pack === pack.id ? result : null;
 
   const choose = (id: string) => {
@@ -142,7 +158,7 @@ export default function IndustryPacksPage() {
   };
 
   const apply = async () => {
-    if (!pack || busy) return;
+    if (!reviewing || !pack || busy) return;
     setBusy(true);
     setError(null);
     try {
@@ -162,7 +178,7 @@ export default function IndustryPacksPage() {
         counts.failed ? 'error' : counts.skipped ? 'info' : 'success',
       );
     } catch (err) {
-      setError(errorText(err, 'The pack could not be applied.'));
+      setError({ packId: pack.id, message: errorText(err, 'The pack could not be applied.') });
     } finally {
       // The server turns apps on one at a time, so even a failed apply may
       // have turned some on: re-read the apps and the navigation either way.
@@ -170,7 +186,7 @@ export default function IndustryPacksPage() {
       invalidateErpResources('settings:apps');
       invalidateErpResources('bootstrap');
       setBusy(false);
-      setConfirming(false);
+      setConfirming(null);
     }
   };
 
@@ -190,6 +206,14 @@ export default function IndustryPacksPage() {
         <Skeleton className="h-64" />
       </ErpColumns>
     );
+  } else if (!pack && list.length > 0) {
+    content = (
+      <NoMatches
+        query={query}
+        hint="Try a pack, app or template name."
+        onClear={() => setQuery('')}
+      />
+    );
   } else if (!pack) {
     content = (
       <ErpEmpty
@@ -205,15 +229,17 @@ export default function IndustryPacksPage() {
           as="ul"
           tight
           aria-label="Industry packs"
-          className="lg:sticky lg:top-0 lg:-m-1 lg:max-h-[calc(100dvh-8rem)] lg:overflow-y-auto lg:p-1"
+          className="-m-1 max-h-[36dvh] overflow-y-auto p-1 lg:sticky lg:top-0 lg:max-h-[calc(100dvh-8rem)]"
         >
-          {list.map((p) => {
+          {visible.map((p) => {
             const active = p.id === pack.id;
+            const enabled = p.apps.filter((app) => app.enabled).length;
             return (
               <li key={p.id}>
                 <button
                   type="button"
                   aria-pressed={active}
+                  disabled={busy}
                   onClick={() => choose(p.id)}
                   className={cn(
                     focusRing,
@@ -225,7 +251,7 @@ export default function IndustryPacksPage() {
                 >
                   <span className="flex items-center justify-between gap-2">
                     <span className={cn(chromeText.sm, 'font-semibold text-ink')}>{p.name}</span>
-                    {p.apps.every((a) => a.enabled) && (
+                    {enabled > 0 && enabled === p.apps.length && (
                       <CheckCircle2
                         role="img"
                         aria-label="All its apps are on"
@@ -237,7 +263,9 @@ export default function IndustryPacksPage() {
                     {p.description}
                   </span>
                   <span className={cn(chromeText.xs, 'text-ink3 tabular-nums')}>
-                    {`${countOf(p.apps.length, 'app')} · ${countOf(p.bundles.length, 'item')} to create`}
+                    {p.apps.length > 0 &&
+                      `${formatCount(enabled)} of ${countOf(p.apps.length, 'app')} on · `}
+                    {countOf(p.bundles.length, 'item')} to create
                   </span>
                 </button>
               </li>
@@ -258,7 +286,7 @@ export default function IndustryPacksPage() {
                 size="xs"
                 icon={<Power className="size-3.5" />}
                 disabled={busy}
-                onClick={() => setConfirming(true)}
+                onClick={() => setConfirming(pack)}
               >
                 Apply pack
               </Btn>
@@ -269,7 +297,7 @@ export default function IndustryPacksPage() {
         >
           <ErpStack>
             <p className={cn(chromeText.sm, 'text-ink2')}>{pack.description}</p>
-            {error && <ErpFormError>{error}</ErpFormError>}
+            {error?.packId === pack.id && <ErpFormError>{error.message}</ErpFormError>}
             {shownResult ? (
               <>
                 <ResultRows title="Apps" items={shownResult.apps} />
@@ -302,16 +330,36 @@ export default function IndustryPacksPage() {
         {packs.error && packs.data && (
           <LoadFailedLine quiet what="the packs" error={packs.error} onRetry={packs.reload} />
         )}
+        {(list.length > 1 || query) && (
+          <ErpToolbar
+            label="Find industry packs"
+            start={
+              <SearchField
+                label="Search packs"
+                value={query}
+                onChange={setQuery}
+                onClear={() => setQuery('')}
+                className="w-full max-w-sm"
+                slashFocus
+              />
+            }
+            end={
+              <span role="status" className={cn(chromeText.sm, 'erp-num text-ink2')}>
+                {formatCount(visible.length)} of {countOf(list.length, 'pack')}
+              </span>
+            }
+          />
+        )}
         {content}
       </ErpStack>
       <Sheet
-        open={confirming && pack !== null}
-        onClose={busy ? () => undefined : () => setConfirming(false)}
+        open={reviewing}
+        onClose={busy ? () => undefined : () => setConfirming(null)}
         title={pack ? `Apply the ${pack.name}` : 'Apply pack'}
         subtitle="What applying it changes in this company"
         footer={
           <>
-            <Btn variant="quiet" disabled={busy} onClick={() => setConfirming(false)}>
+            <Btn variant="quiet" disabled={busy} onClick={() => setConfirming(null)}>
               Not now
             </Btn>
             <Btn
