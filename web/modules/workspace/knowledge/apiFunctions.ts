@@ -246,6 +246,7 @@ export const API_FUNCTIONS: readonly string[] = [
   'platformSetTenantActive',
   'postDepreciationEntry',
   'postJournal',
+  'previewCreditNote',
   'previewLeaveRequest',
   'previewReceiptTemplate',
   'printSaleReceipt',
