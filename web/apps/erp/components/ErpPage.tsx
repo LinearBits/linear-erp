@@ -1,14 +1,6 @@
 import { useId, useRef, useState, type ReactNode, type UIEvent } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  ChevronRight,
-  Info,
-  Pin,
-  PinOff,
-  Rows3,
-  Rows4,
-  type LucideIcon,
-} from 'lucide-react';
+import { ChevronRight, Info, Pin, PinOff, Rows3, Rows4, type LucideIcon } from 'lucide-react';
 import { chromeText, cn, focusRing, RADIUS_CTRL, useModuleScreen } from '@linearbits/sdk/ui';
 import { pageTitle, useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { ERP_PATHS } from '@erp/erpPaths';
@@ -187,7 +179,7 @@ export function ErpPage({
     >
       <header
         ref={headerRef}
-        className="erp-page__header border-b border-edge"
+        className="erp-page__header border-b border-edge @max-[48.01rem]/erp-page:grid-cols-[minmax(0,1fr)_auto]!"
         data-has-actions={Boolean(actions) || undefined}
       >
         <div className="erp-page__identity">
@@ -233,9 +225,13 @@ export function ErpPage({
             )}
           </div>
         </div>
-        <div className="erp-page__actions">
-          {actions && <div className="erp-page__action-slot">{actions}</div>}
-          <div className="erp-page__tools inline-flex items-center gap-0.5 rounded-lg border border-edge/70 bg-panel2/50 p-0.5">
+        <div className="erp-page__actions @max-[48.01rem]/erp-page:contents!">
+          {actions && (
+            <div className="erp-page__action-slot @max-[48.01rem]/erp-page:col-span-full @max-[48.01rem]/erp-page:row-start-2">
+              {actions}
+            </div>
+          )}
+          <div className="erp-page__tools inline-flex items-center gap-0.5 rounded-lg border border-edge/70 bg-panel2/50 p-0.5 @max-[48.01rem]/erp-page:col-start-2 @max-[48.01rem]/erp-page:row-start-1">
             <button
               type="button"
               aria-label={`Cycle density (currently ${ERP_DENSITY_LABEL[density]})`}

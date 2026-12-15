@@ -387,7 +387,7 @@ export default function IntegrationsPage() {
                     value={search}
                     onChange={setSearch}
                     label="Find a tool"
-                    placeholder="Keys, webhooks, imports…"
+                    placeholder="Find a tool"
                     slashFocus
                     onClear={() => setSearch('')}
                   />

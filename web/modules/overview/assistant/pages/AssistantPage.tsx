@@ -75,7 +75,7 @@ function CopyAnswer({ text }: { readonly text: string }) {
       <Btn
         variant="quiet"
         size="xs"
-        icon={result === 'copied' ? <Check /> : <Copy />}
+        icon={result === 'copied' ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
         onClick={() => void copy()}
       >
         Copy answer
@@ -245,7 +245,7 @@ function AssistantSession({ status }: { readonly status: ErpResource<AssistantSt
       description={info?.available ? 'Ask about your sales, cash, customers and stock.' : ''}
       actions={
         info?.available && (exchanges.length > 0 || draft !== '') ? (
-          <Btn icon={<RotateCcw />} onClick={startOver}>
+          <Btn icon={<RotateCcw className="size-3.5" />} onClick={startOver}>
             New conversation
           </Btn>
         ) : undefined
@@ -274,7 +274,7 @@ function AssistantSession({ status }: { readonly status: ErpResource<AssistantSt
         {info?.available && (
           <>
             {exchanges.length === 0 && (
-              <ErpPanel title="Try asking" collapsible={false}>
+              <ErpPanel title="Try asking" padded collapsible={false}>
                 <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] gap-2">
                   {starters.map((question) => (
                     <Btn
@@ -297,7 +297,7 @@ function AssistantSession({ status }: { readonly status: ErpResource<AssistantSt
               className="flex min-w-0 flex-col gap-3 [overflow-wrap:anywhere]"
             >
               {exchanges.map((exchange) => (
-                <ErpPanel key={exchange.id} collapsible={false}>
+                <ErpPanel key={exchange.id} padded collapsible={false}>
                   <div className="flex flex-col gap-3">
                     <p className="m-0 font-semibold whitespace-pre-wrap text-ink">
                       {exchange.question}
@@ -322,7 +322,7 @@ function AssistantSession({ status }: { readonly status: ErpResource<AssistantSt
                         <p role="status" className={cn(chromeText.sm, 'm-0 text-ink3')}>
                           Reading your reports…
                         </p>
-                        <Btn icon={<Square />} onClick={stop}>
+                        <Btn icon={<Square className="size-3.5" />} onClick={stop}>
                           Stop
                         </Btn>
                       </div>
@@ -332,7 +332,7 @@ function AssistantSession({ status }: { readonly status: ErpResource<AssistantSt
               ))}
               <div ref={endRef} />
             </div>
-            <ErpPanel collapsible={false}>
+            <ErpPanel padded collapsible={false}>
               <form onSubmit={onSubmit} className="flex flex-col gap-2">
                 <TextArea
                   ref={inputRef}
@@ -351,7 +351,12 @@ function AssistantSession({ status }: { readonly status: ErpResource<AssistantSt
                       ? 'That question is too long. Shorten it to send it.'
                       : 'It reads your reports as your role sees them and cannot change anything. Conversations are not saved.'}
                   </p>
-                  <Btn type="submit" variant="primary" icon={<CornerDownLeft />} disabled={!canAsk}>
+                  <Btn
+                    type="submit"
+                    variant="primary"
+                    icon={<CornerDownLeft className="size-3.5" />}
+                    disabled={!canAsk}
+                  >
                     Ask
                   </Btn>
                 </div>
