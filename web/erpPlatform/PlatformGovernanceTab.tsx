@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
-import { Download, FileText, ShieldAlert, ShieldCheck, Table2 } from 'lucide-react';
-import { Btn, Chip, EmptyState, INPUT_CLS, Notice, Skeleton, TextInput } from '@linearbits/sdk/ui';
+import { useEffect, useState } from 'react';
+import { Download, RefreshCw } from 'lucide-react';
+import { Btn, Chip, cn, focusRing, INPUT_CLS } from '@linearbits/sdk/ui';
 import {
   fetchPlatformAccessRows,
   fetchPlatformAuditLogs,
@@ -8,7 +8,9 @@ import {
   type PlatformAuditLogRow,
 } from './api/platformApi';
 import { listPlatformEntities } from './api/client';
-import { useErpResource } from './api/useErpResource';
+import { PlatformCollection } from './PlatformCollection';
+import { PlatformResults, PlatformReadNotice } from './PlatformResults';
+import { usePlatformRead } from './usePlatformRead';
 import { downloadBlob } from '@/lib/utils/downloadBlob';
 import { useErpPlatformIsOwner } from './access';
 import { ErpPanel } from './ui';
@@ -44,66 +46,58 @@ const FLAGGED_ACTIONS = new Set([
 ]);
 
 export function PlatformGovernanceTab() {
-  const [view, setView] = useState<SubView>('audit');
+  const [chosenView, setView] = useState<SubView>('audit');
   // Workspace records across tenants are the platform owner's to browse.
   const isOwner = useErpPlatformIsOwner();
+  const view = chosenView === 'entities' && !isOwner ? 'audit' : chosenView;
   const showEntities = view === 'entities' && isOwner;
-  const [query, setQuery] = useState('');
-  const [selectedLog, setSelectedLog] = useState<PlatformAuditLogRow | null>(null);
-  const [selectedRecord, setSelectedRecord] = useState<Record<string, unknown> | null>(null);
+  const [log, setSelectedLog] = useState<PlatformAuditLogRow | null>(null);
+  const [record, setSelectedRecord] = useState<Record<string, unknown> | null>(null);
   const [rbacEntity, setRbacEntity] = useState<'Role' | 'UserRole'>('Role');
   const [entityName, setEntityName] = useState<string>('Tenant');
   const [scopeTenantId, setScopeTenantId] = useState<string>('');
 
-  const auditLogs = useErpResource(
+  const auditLogs = usePlatformRead(
     view === 'audit' || view === 'security' ? 'platform:audit-logs' : null,
     (signal) => fetchPlatformAuditLogs({ limit: 200 }, signal),
-    { unscoped: true },
   );
 
-  const accessRows = useErpResource(
+  const accessRows = usePlatformRead(
     view === 'rbac' ? `platform:access:${rbacEntity}` : null,
     (signal) => fetchPlatformAccessRows(rbacEntity, 200, signal),
-    { unscoped: true },
   );
 
-  const tenants = useErpResource(
-    showEntities ? 'platform:governance:tenants' : null,
-    (signal) => fetchPlatformTenants(signal),
-    { unscoped: true },
+  const tenants = usePlatformRead(showEntities ? 'platform:governance:tenants' : null, (signal) =>
+    fetchPlatformTenants(signal),
   );
 
-  const entityRows = useErpResource(
+  const entityRows = usePlatformRead(
     showEntities ? `platform:entity:${entityName}:${scopeTenantId}` : null,
     (signal) =>
       listPlatformEntities(entityName, { size: 50, signal }, scopeTenantId.trim() || undefined),
-    { unscoped: true },
   );
 
+  const selectedLog =
+    (view === 'audit' || view === 'security') && log && auditLogs.data?.includes(log) ? log : null;
+  const selectedRecord =
+    showEntities && record && entityRows.data?.items.includes(record) ? record : null;
+  useEffect(() => {
+    if (record && !selectedRecord) setSelectedRecord(null);
+    if (log && !selectedLog) setSelectedLog(null);
+    if (!isOwner && chosenView === 'entities') {
+      setScopeTenantId('');
+      setView('audit');
+    }
+  }, [record, selectedRecord, log, selectedLog, isOwner, chosenView]);
+
   const exportEntitiesJson = () => {
+    if (!showEntities || !entityRows.data?.items.length) return;
     const items = entityRows.data?.items ?? [];
     downloadBlob(
       `platform-${entityName.toLowerCase()}-export.json`,
       new Blob([JSON.stringify(items, null, 2)], { type: 'application/json' }),
     );
   };
-
-  const visibleLogs = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return (auditLogs.data ?? []).filter((row) => {
-      const action = String(row.action ?? '')
-        .trim()
-        .toLowerCase();
-      if (view === 'security' && !FLAGGED_ACTIONS.has(action)) return false;
-      if (!q) return true;
-      return [row.action, row.entity_name, row.entity_id, row.actor_email, row.tenant_id].some(
-        (v) =>
-          String(v ?? '')
-            .toLowerCase()
-            .includes(q),
-      );
-    });
-  }, [auditLogs.data, view, query]);
 
   return (
     <div className="space-y-4">
@@ -119,47 +113,57 @@ export function PlatformGovernanceTab() {
           ]}
           label="Governance views"
         />
-        {(view === 'audit' || view === 'security') && (
-          <TextInput
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Filter action, entity, tenant…"
-            className="h-8 w-60"
-          />
-        )}
       </div>
 
       {(view === 'audit' || view === 'security') && (
-        <ErpPanel title={view === 'security' ? 'Flagged Security Events' : 'Platform Audit Trail'}>
-          {auditLogs.error && (
-            <Notice
-              className="m-3"
-              badge="Error"
-              badgeTone="warning"
-              title="Could not load audit logs"
-              description={auditLogs.error}
-            />
-          )}
-          {auditLogs.loading && !auditLogs.data ? (
-            <div className="space-y-2 p-4">
-              <Skeleton className="h-8 w-full" />
-              <Skeleton className="h-8 w-full" />
-            </div>
-          ) : visibleLogs.length === 0 ? (
-            <EmptyState
-              icon={view === 'security' ? <ShieldAlert /> : <FileText />}
-              title={view === 'security' ? 'No flagged security events' : 'No audit events'}
-            />
-          ) : (
+        <PlatformCollection
+          key={view}
+          title={view === 'security' ? 'Flagged Security Events' : 'Platform Audit Trail'}
+          read={auditLogs}
+          label="audit events"
+          rows={
+            view === 'security'
+              ? auditLogs.data?.filter((row) =>
+                  FLAGGED_ACTIONS.has(
+                    String(row.action ?? '')
+                      .trim()
+                      .toLowerCase(),
+                  ),
+                )
+              : auditLogs.data
+          }
+          terms={(row) => [
+            row.action,
+            row.entity_name,
+            row.entity_id,
+            row.actor_email,
+            row.tenant_id,
+          ]}
+          empty={view === 'security' ? 'No flagged security events' : 'No audit events'}
+        >
+          {(visibleLogs) => (
             <div className="max-h-[34rem] overflow-auto">
-              <table className="w-full text-left text-xs">
+              <table
+                aria-label="Audit events"
+                className="erp-directory erp-directory--logs w-full text-left text-xs"
+              >
                 <thead className="border-b border-edge bg-panel2 text-ink3 uppercase">
                   <tr>
-                    <th className="px-3 py-2">When</th>
-                    <th className="px-3 py-2">Action</th>
-                    <th className="px-3 py-2">Entity</th>
-                    <th className="px-3 py-2">Actor</th>
-                    <th className="px-3 py-2">Tenant</th>
+                    <th scope="col" className="px-3 py-2">
+                      When
+                    </th>
+                    <th scope="col" className="px-3 py-2">
+                      Action
+                    </th>
+                    <th scope="col" className="px-3 py-2">
+                      Entity
+                    </th>
+                    <th scope="col" className="px-3 py-2">
+                      Actor
+                    </th>
+                    <th scope="col" className="px-3 py-2">
+                      Tenant
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-edge">
@@ -176,7 +180,14 @@ export function PlatformGovernanceTab() {
                           {row.created_at ? new Date(row.created_at).toLocaleString() : '—'}
                         </td>
                         <td className="px-3 py-2">
-                          <Chip tone={flagged ? 'warn' : 'default'}>{action}</Chip>
+                          <button
+                            type="button"
+                            aria-haspopup="dialog"
+                            aria-label={`Inspect ${action} ${row.id}`}
+                            className={cn(focusRing, 'erp-directory-trigger')}
+                          >
+                            <Chip tone={flagged ? 'warn' : 'default'}>{action}</Chip>
+                          </button>
                         </td>
                         <td className="px-3 py-2 text-ink2">
                           {row.entity_name || '—'} {row.entity_id ? `· ${row.entity_id}` : ''}
@@ -194,11 +205,16 @@ export function PlatformGovernanceTab() {
               </table>
             </div>
           )}
-        </ErpPanel>
+        </PlatformCollection>
       )}
 
       {view === 'rbac' && (
-        <ErpPanel
+        <PlatformCollection
+          key={rbacEntity}
+          read={accessRows}
+          label="access rows"
+          empty="No access rows found"
+          terms={(row) => [row.name, row.id, row.role_type, row.tenant_id, row.auth_user_id]}
           title="Cross-Tenant Roles & Assignments"
           actions={
             <Segments
@@ -212,30 +228,30 @@ export function PlatformGovernanceTab() {
             />
           }
         >
-          {accessRows.error && (
-            <Notice
-              className="m-3"
-              badge="Error"
-              badgeTone="warning"
-              title="Could not load access rows"
-              description={accessRows.error}
-            />
-          )}
-          {(accessRows.data ?? []).length === 0 && !accessRows.loading ? (
-            <EmptyState icon={<ShieldCheck />} title="No access rows found" />
-          ) : (
+          {(visible) => (
             <div className="max-h-[34rem] overflow-auto">
-              <table className="w-full text-left text-xs">
+              <table
+                aria-label="Access rows"
+                className="erp-directory erp-directory--access w-full text-left text-xs"
+              >
                 <thead className="border-b border-edge bg-panel2 text-ink3 uppercase">
                   <tr>
-                    <th className="px-3 py-2">ID</th>
-                    <th className="px-3 py-2">Name / Role</th>
-                    <th className="px-3 py-2">Tenant</th>
-                    <th className="px-3 py-2">Active</th>
+                    <th scope="col" className="px-3 py-2">
+                      ID
+                    </th>
+                    <th scope="col" className="px-3 py-2">
+                      Name / Role
+                    </th>
+                    <th scope="col" className="px-3 py-2">
+                      Tenant
+                    </th>
+                    <th scope="col" className="px-3 py-2">
+                      Active
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-edge">
-                  {(accessRows.data ?? []).map((row) => (
+                  {visible.map((row) => (
                     <tr key={row.id} className="hover:bg-panel2/60">
                       <td className="px-3 py-2 font-mono text-ink3">{row.id}</td>
                       <td className="px-3 py-2 font-medium text-ink">
@@ -255,7 +271,7 @@ export function PlatformGovernanceTab() {
               </table>
             </div>
           )}
-        </ErpPanel>
+        </PlatformCollection>
       )}
 
       {showEntities && (
@@ -290,6 +306,16 @@ export function PlatformGovernanceTab() {
               </select>
               <Btn
                 size="xs"
+                variant="quiet"
+                icon={<RefreshCw className="size-3" />}
+                loading={entityRows.loading}
+                onClick={entityRows.reload}
+              >
+                Refresh
+              </Btn>
+              <Btn
+                size="xs"
+                title="Export the loaded records"
                 variant="ghost"
                 icon={<Download className="size-3" />}
                 disabled={(entityRows.data?.items ?? []).length === 0}
@@ -300,65 +326,77 @@ export function PlatformGovernanceTab() {
             </div>
           }
         >
-          {entityRows.error && (
-            <Notice
-              className="m-3"
-              badge="Error"
-              badgeTone="warning"
-              title="Could not query entity records"
-              description={entityRows.error}
-            />
-          )}
-          {entityRows.loading && !entityRows.data ? (
-            <div className="space-y-2 p-4">
-              <Skeleton className="h-8 w-full" />
-              <Skeleton className="h-8 w-full" />
-            </div>
-          ) : (entityRows.data?.items ?? []).length === 0 ? (
-            <EmptyState icon={<Table2 />} title={`No ${entityName} records returned`} />
-          ) : (
-            <div className="max-h-[34rem] overflow-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="border-b border-edge bg-panel2 text-ink3 uppercase">
-                  <tr>
-                    <th className="px-3 py-2">ID</th>
-                    <th className="px-3 py-2">Summary</th>
-                    <th className="px-3 py-2">Tenant</th>
-                    <th className="px-3 py-2">Updated</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-edge">
-                  {(entityRows.data?.items ?? []).map((row, idx) => (
-                    <tr
-                      key={String(row['id'] ?? idx)}
-                      onClick={() => setSelectedRecord(row)}
-                      className="cursor-pointer hover:bg-panel2/60"
-                    >
-                      <td className="px-3 py-2 font-mono text-ink3">{String(row['id'] ?? '—')}</td>
-                      <td className="px-3 py-2 font-medium text-ink">
-                        {String(
-                          row['name'] ??
-                            row['title'] ??
-                            row['email'] ??
-                            row['invoice_number'] ??
-                            row['order_number'] ??
-                            'Record',
-                        )}
-                      </td>
-                      <td className="px-3 py-2 font-mono text-ink2">
-                        {String(row['tenant_id'] ?? (scopeTenantId || 'platform'))}
-                      </td>
-                      <td className="px-3 py-2 text-ink3">
-                        {row['updated_at']
-                          ? new Date(String(row['updated_at'])).toLocaleString()
-                          : '—'}
-                      </td>
+          {tenants.error && <PlatformReadNotice read={tenants} label="tenant filters" />}
+          <PlatformResults
+            key={JSON.stringify([entityName, scopeTenantId])}
+            read={entityRows}
+            rows={entityRows.data?.items ?? []}
+            label="entity records"
+            empty={`No ${entityName} records returned`}
+          >
+            {(visible) => (
+              <div className="max-h-[34rem] overflow-auto">
+                <table
+                  aria-label="Entity records"
+                  className="erp-directory erp-directory--entities w-full text-left text-xs"
+                >
+                  <thead className="border-b border-edge bg-panel2 text-ink3 uppercase">
+                    <tr>
+                      <th scope="col" className="px-3 py-2">
+                        ID
+                      </th>
+                      <th scope="col" className="px-3 py-2">
+                        Summary
+                      </th>
+                      <th scope="col" className="px-3 py-2">
+                        Tenant
+                      </th>
+                      <th scope="col" className="px-3 py-2">
+                        Updated
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+                  </thead>
+                  <tbody className="divide-y divide-edge">
+                    {visible.map((row, idx) => (
+                      <tr
+                        key={String(row['id'] ?? idx)}
+                        onClick={() => setSelectedRecord(row)}
+                        className="cursor-pointer hover:bg-panel2/60"
+                      >
+                        <td className="px-3 py-2 font-mono text-ink3">
+                          {String(row['id'] ?? '—')}
+                        </td>
+                        <td className="px-3 py-2 font-medium text-ink">
+                          <button
+                            type="button"
+                            aria-haspopup="dialog"
+                            className={cn(focusRing, 'erp-directory-trigger')}
+                          >
+                            {String(
+                              row['name'] ??
+                                row['title'] ??
+                                row['email'] ??
+                                row['invoice_number'] ??
+                                row['order_number'] ??
+                                'Record',
+                            )}
+                          </button>
+                        </td>
+                        <td className="px-3 py-2 font-mono text-ink2">
+                          {String(row['tenant_id'] ?? (scopeTenantId || 'platform'))}
+                        </td>
+                        <td className="px-3 py-2 text-ink3">
+                          {row['updated_at']
+                            ? new Date(String(row['updated_at'])).toLocaleString()
+                            : '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </PlatformResults>
         </ErpPanel>
       )}
 
@@ -376,8 +414,12 @@ export function PlatformGovernanceTab() {
         subtitle={selectedLog ? selectedLog.id : String(selectedRecord?.['id'] ?? '')}
       >
         {(selectedLog || selectedRecord) && (
-          <div className="space-y-3">
-            <pre className="max-h-[28rem] overflow-auto rounded-[var(--radius)] border border-edge bg-panel2 p-3 font-mono text-xs text-ink2">
+          <div className="erp-platform-details space-y-3">
+            <pre
+              aria-label="Record details"
+              tabIndex={0}
+              className="max-h-[55dvh] whitespace-pre-wrap overflow-auto rounded-[var(--radius)] border border-edge bg-panel2 p-3 font-mono text-xs text-ink2"
+            >
               {JSON.stringify(selectedLog ?? selectedRecord, null, 2)}
             </pre>
             <div className="flex justify-end">

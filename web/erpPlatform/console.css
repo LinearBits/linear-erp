@@ -239,3 +239,9 @@
     display: none;
   }
 }
+
+@container erp-console (max-width: 36rem) {
+  .erp-directory--entities :is(th, td):is(:first-child, :last-child) {
+    display: none;
+  }
+}

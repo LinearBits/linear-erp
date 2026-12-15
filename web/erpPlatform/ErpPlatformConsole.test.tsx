@@ -495,3 +495,45 @@ describe('Template registries', () => {
     expect(dialog.queryByRole('button', { name: 'Format JSON' })).toBeNull();
   });
 });
+
+describe('Governance', () => {
+  it('removes the cross-tenant inspector and export immediately after losing owner access', () => {
+    reads.set('platform:entity:Tenant:', {
+      data: { items: [{ id: 'private', name: 'Orchid', tenant_id: 'tenant-7' }] },
+    });
+    const view = render(<ErpPlatformConsole tab="governance" canManage isOwner />);
+    fireEvent.click(screen.getByRole('button', { name: 'Cross-Tenant Entities' }));
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Export JSON' }).disabled).toBe(
+      false,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Orchid' }));
+    expect(screen.getByLabelText('Record details').textContent).toContain('tenant-7');
+    view.rerender(<ErpPlatformConsole tab="governance" canManage />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByText('Orchid')).toBeNull();
+    expect(screen.queryByText('Export JSON')).toBeNull();
+    expect(screen.queryByText('Cross-Tenant Entities')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Audit Logs' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+  });
+
+  it('retains only flagged events in the security view and drops details when reads fail', () => {
+    const key = 'platform:audit-logs';
+    const data = [
+      { id: 'evt', action: 'login_failure', actor_email: 'demo@example.test' },
+      { id: 'other', action: 'invoice.issued' },
+    ];
+    reads.set(key, { data });
+    const view = render(<ErpPlatformConsole tab="governance" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Security Alerts' }));
+    expect(screen.queryByText('invoice.issued')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Inspect login_failure evt' }));
+    expect(screen.getByLabelText('Record details').textContent).toContain('demo@example.test');
+    reads.set(key, { data, error: 'Access denied' });
+    view.rerender(<ErpPlatformConsole tab="governance" />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByText('No flagged security events')).toBeNull();
+    expect(screen.getByRole('alert').textContent).toContain('Access denied');
+  });
+});
