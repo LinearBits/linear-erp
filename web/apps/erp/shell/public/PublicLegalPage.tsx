@@ -31,7 +31,7 @@ export function PublicLegalPage() {
 
   return (
     <PublicSiteFrame>
-      <div className="min-w-0 px-4 pt-6 sm:px-6 sm:pt-8">
+      <div className="min-w-0 px-4 pt-6 [--document-header:calc(3.25rem+1px+env(safe-area-inset-top))] sm:px-6 sm:pt-8">
         <DocumentReader
           key={doc.slug}
           title={doc.title}
