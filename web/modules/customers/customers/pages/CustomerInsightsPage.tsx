@@ -313,7 +313,7 @@ export default function CustomerInsightsPage() {
               />
             )}
             <ErpPanel title="Win back" collapsible={false}>
-              <p className={cn(chromeText.sm, 'mt-0 mb-2 text-ink3')}>
+              <p className={cn(chromeText.sm, 'm-0 px-3 py-2 text-ink2')}>
                 Customers whose next purchase is late against their own rhythm, the most valuable
                 first.
               </p>

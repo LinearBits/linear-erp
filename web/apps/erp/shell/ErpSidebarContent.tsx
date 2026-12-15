@@ -354,7 +354,7 @@ export function ErpSidebarContent({
 
       {!collapsed && (
         <div className="flex shrink-0 items-center gap-1 px-2 pt-1.5">
-          <RailSearch {...searchProps} label="Find a screen" />
+          <RailSearch {...searchProps} label="Find a screen" placeholder="Find…" />
           {groups.length > 1 &&
             (() => {
               const allCats = groups.map((g) => g.category);
