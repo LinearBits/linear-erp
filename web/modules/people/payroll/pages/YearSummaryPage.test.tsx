@@ -105,6 +105,26 @@ describe('YearSummaryPage', () => {
     expect(screen.getByTestId('page-actions').textContent).toContain('Updated');
   });
 
+  it('opens a private year breakdown without replacing the HR link and closes on loss of data', () => {
+    loaded();
+    const view = render(page());
+    expect(screen.getByRole('link', { name: 'Ana Ruiz' }).getAttribute('href')).toContain(
+      'record=e-1',
+    );
+    const inspect = screen.getByRole('button', { name: 'Inspect pay for Ana Ruiz' });
+    expect(inspect.getAttribute('data-print')).toBe('hide');
+    fireEvent.click(inspect);
+    const details = within(screen.getByRole('dialog', { name: `Ana Ruiz · ${YEAR}` }));
+    expect(details.getByText(/12 payslips/)).toBeTruthy();
+    expect(details.getByText(/Tax withheld · 10% of gross pay/)).toBeTruthy();
+    expect(details.getByText('Employer cost')).toBeTruthy();
+    expect(details.queryByText(/Bo Chen/)).toBeNull();
+    state.summary = { data: undefined, error: 'No access', loading: false };
+    view.rerender(page());
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByText('Ana Ruiz')).toBeNull();
+  });
+
   it('keeps the search in the URL and totals only the employees shown', async () => {
     loaded();
     render(page('?q=bo'));

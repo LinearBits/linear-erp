@@ -1,6 +1,6 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarRange, FileSpreadsheet, Users } from 'lucide-react';
+import { CalendarRange, FileSpreadsheet, PanelRightOpen, Users } from 'lucide-react';
 import { chromeText, cn, focusRing, Meter } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { countOf, formatCount, formatMoney, formatPercent } from '@erp/kit/format';
@@ -19,6 +19,7 @@ import { StatTile } from '@erp/components/charts/StatParts';
 import { KpiRow, LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
 import { KpiStripSkeleton, LoadFailed as InlineLoadFailed } from '@erp/components/CommerceBlocks';
 import { RUN_PAYROLL_PATH } from '../lib/paths';
+import { YearBreakdown } from '../ui/YearBreakdown';
 import {
   clampPayrollYear,
   effectiveTaxRate,
@@ -59,6 +60,14 @@ export default function YearSummaryPage() {
     [summary, sortKey, desc],
   );
   const rows = useMemo(() => filterYearEmployees(sorted, query), [sorted, query]);
+  const [inspected, setInspected] = useState<YearEmployee | null>(null);
+  const selected =
+    inspected && rows.includes(inspected) && summary?.year === year && !resource.error
+      ? inspected
+      : null;
+  useEffect(() => {
+    if (inspected && !selected) setInspected(null);
+  }, [inspected, selected]);
   const filtering = query.trim() !== '';
   const shownTotals = useMemo(
     () => (filtering ? sumYearEmployees(rows) : summary),
@@ -76,20 +85,37 @@ export default function YearSummaryPage() {
         key: 'name',
         header: 'Employee',
         sortable: true,
-        render: (row) =>
-          row.employeeId ? (
-            <Link
-              to={`${erpModulePath('hr', 'employees')}?record=${encodeURIComponent(row.employeeId)}`}
+        render: (row) => (
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              aria-label={`Inspect pay for ${row.name}`}
+              aria-haspopup="dialog"
+              title="Pay breakdown"
+              data-print="hide"
               className={cn(
                 focusRing,
-                'font-medium text-ink hover:text-[var(--eh-ink)] hover:underline',
+                'inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius)] border border-edge text-ink3 hover:bg-panel2 hover:text-ink print:hidden',
               )}
+              onClick={() => setInspected(row)}
             >
-              {row.name}
-            </Link>
-          ) : (
-            <span className="font-medium text-ink">{row.name}</span>
-          ),
+              <PanelRightOpen aria-hidden="true" className="size-4" />
+            </button>
+            {row.employeeId ? (
+              <Link
+                to={`${erpModulePath('hr', 'employees')}?record=${encodeURIComponent(row.employeeId)}`}
+                className={cn(
+                  focusRing,
+                  'font-medium text-ink hover:text-[var(--eh-ink)] hover:underline',
+                )}
+              >
+                {row.name}
+              </Link>
+            ) : (
+              <span className="font-medium text-ink">{row.name}</span>
+            )}
+          </div>
+        ),
       },
       {
         key: 'payslips',
@@ -318,6 +344,12 @@ export default function YearSummaryPage() {
           </>
         )}
       </ErpStack>
+      <YearBreakdown
+        employee={selected}
+        year={year}
+        currency={currency}
+        onClose={() => setInspected(null)}
+      />
     </ErpPage>
   );
 }
