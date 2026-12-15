@@ -550,6 +550,40 @@
   margin: 0;
 }
 
+.erp-price-tags .sheet-preview__starts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--pt-s-2);
+  margin-block-start: var(--pt-s-4);
+}
+
+.erp-price-tags .sheet-preview__starts .button {
+  flex: 1 1 8rem;
+  min-block-size: 40px;
+  text-decoration: none;
+}
+
+.erp-price-tags .sheet-preview__starts .button:first-child {
+  flex-basis: 100%;
+}
+
+.erp-price-tags .print-page__loading {
+  position: absolute;
+  inset-block-start: var(--pt-s-3);
+  inset-inline: var(--pt-s-3);
+  z-index: 2;
+  width: fit-content;
+  max-width: calc(100% - 2 * var(--pt-s-3));
+  margin-inline: auto;
+  padding: var(--pt-s-2) var(--pt-s-3);
+  border: 1px solid var(--pt-line);
+  border-radius: var(--pt-radius);
+  background: var(--pt-surface);
+  color: var(--pt-ink);
+  box-shadow: var(--pt-shadow-1);
+}
+
 /* ---------------------------------- status bar */
 
 .erp-price-tags .sheet-statusbar {

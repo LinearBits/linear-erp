@@ -90,7 +90,13 @@ export function PrintWorkspace({ banner }: { banner?: ReactNode | undefined }): 
       </div>
       {dialogOpen ? (
         <DialogBoundary name="Export" onClose={close}>
-          <Suspense fallback={null}>
+          <Suspense
+            fallback={
+              <div className="print-page__loading" role="status">
+                Opening export settings…
+              </div>
+            }
+          >
             <ExportDialog open intent={exportIntent} onClose={close} />
           </Suspense>
         </DialogBoundary>

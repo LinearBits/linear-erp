@@ -15,7 +15,6 @@ import {
   ChevronRight,
   Crop,
   Info,
-  LayoutGrid,
   Maximize2,
   Minus,
   MousePointerClick,
@@ -32,6 +31,7 @@ import type {
   ResolvedLabel,
   SheetConfig,
 } from '../../types';
+import { EmptySheet } from './EmptySheet';
 import { useProjectStore } from '../../store/projectStore';
 import {
   collectSheetItems,
@@ -1032,16 +1032,7 @@ export function SheetPreview({
           onKeyDown={items.length > 0 ? handleStageKey : undefined}
         >
           {items.length === 0 ? (
-            <div className="sheet-preview__empty">
-              <span className="sheet-preview__empty-icon" aria-hidden="true">
-                <LayoutGrid size={22} />
-              </span>
-              <h3>Nothing to print yet</h3>
-              <p>
-                Add a design on the canvas, or import products and run one design across all of
-                them. Every tag lands here, laid out exactly as it will print.
-              </p>
-            </div>
+            <EmptySheet />
           ) : (
             <div className="sheet-preview__sheet-wrap">
               <div className="sheet-preview__caption">

@@ -5,7 +5,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { usePageShortcuts } from '@erp/components/pageKeys';
 import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
 import { detectShortcutPlatform } from '../components/editor/editorChrome';
-import { sampleProducts } from '../store/defaults';
+import { emptyDoc, sampleProducts } from '../store/defaults';
 import { useProjectStore } from '../store/projectStore';
 import DashboardPage from './DashboardPage';
 import EditorPage from './EditorPage';
@@ -89,15 +89,15 @@ function addDesign() {
 
 function open(url: string) {
   return render(
-    <MemoryRouter basename="/erp" initialEntries={[url]}>
+    <MemoryRouter initialEntries={[url]}>
       <LocationProbe />
       <Routes>
-        <Route path="/price-tags" element={<DashboardPage />} />
-        <Route path="/price-tags/editor" element={<EditorPage />} />
-        <Route path="/price-tags/templates" element={<TemplatesPage />} />
-        <Route path="/price-tags/labels" element={<LabelsPage />} />
-        <Route path="/price-tags/products" element={<ProductsPage />} />
-        <Route path="/price-tags/export" element={<ExportPage />} />
+        <Route path="/erp/price-tags" element={<DashboardPage />} />
+        <Route path="/erp/price-tags/editor" element={<EditorPage />} />
+        <Route path="/erp/price-tags/templates" element={<TemplatesPage />} />
+        <Route path="/erp/price-tags/labels" element={<LabelsPage />} />
+        <Route path="/erp/price-tags/products" element={<ProductsPage />} />
+        <Route path="/erp/price-tags/export" element={<ExportPage />} />
       </Routes>
     </MemoryRouter>,
   );
@@ -309,6 +309,21 @@ describe('Studio page', () => {
 });
 
 describe('Print & export page', () => {
+  it('opens a label gallery from the empty sheet without exporting a blank job', () => {
+    useProjectStore.getState().loadDoc(emptyDoc('Print setup'));
+    open('/erp/price-tags/export');
+    const starts = within(screen.getByRole('navigation', { name: 'Start a print job' }));
+    expect(screen.getByRole('button', { name: /Export…/ }).hasAttribute('disabled')).toBe(true);
+    expect(starts.getByRole('link', { name: 'Browse templates' }).getAttribute('href')).toContain(
+      '/price-tags/templates',
+    );
+    expect(starts.getByRole('link', { name: 'Manage products' }).getAttribute('href')).toContain(
+      '/price-tags/products',
+    );
+    fireEvent.click(starts.getByRole('link', { name: 'Browse label sizes' }));
+    expect(screen.getByText('Print-ready labels for roll and thermal printers')).toBeTruthy();
+  });
+
   it('opens Print for the print shortcut instead of printing the preview', async () => {
     addDesign();
     open('/erp/price-tags/export');
