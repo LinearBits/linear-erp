@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { chromeText, cn } from '@linearbits/sdk/ui';
+import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { formatFieldValue, type ErpEntityField } from '@erp/kit/entity';
 import { rowsFromValue, rowsSpec, visibleRowFields } from '@erp/kit/rows';
 import { useRefLabels } from '@erp/hooks/useRefLabels';
@@ -42,8 +42,13 @@ export function RowsTable({
     .filter(({ at }) => cells.some((row) => row[at]));
   const cell = 'border-b border-edge/60 px-1.5 py-1 text-start align-top';
   return (
-    <div className="overflow-x-auto">
-      <table className={cn(chromeText.xs, 'w-full border-collapse')}>
+    <div
+      className={cn('erp-record-lines overflow-x-auto overscroll-x-contain', focusRing)}
+      tabIndex={0}
+      role="group"
+      aria-label={field.label}
+    >
+      <table aria-label={field.label} className={cn(chromeText.xs, 'w-full border-collapse')}>
         <thead className="text-ink3">
           <tr>
             <th scope="col" className={cn(cell, 'w-6 font-normal')}>

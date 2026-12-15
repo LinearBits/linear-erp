@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { ArrowUpRight } from 'lucide-react';
-import { Btn, chromeText, cn, Notice, Skeleton } from '@linearbits/sdk/ui';
+import { Btn, Notice, Skeleton } from '@linearbits/sdk/ui';
 import { useRefLabels } from '@erp/hooks/useRefLabels';
 import {
   fieldTone,
@@ -13,8 +13,8 @@ import {
 } from '@erp/kit/entity';
 import { getEntity } from '@erp-platform/api/client';
 import { useReviewResource } from './useReviewResource';
-import { DetailRow } from './DetailRow';
-import { FieldValue, type FieldValueContext } from './FieldValue';
+import { RecordProperties } from './RecordProperties';
+import type { FieldValueContext } from './FieldValue';
 import { ReviewQueue } from './ReviewQueue';
 
 export interface EntityReviewControls {
@@ -148,46 +148,14 @@ function RecordFields({
       />
     );
   if (id && !full.data && full.loading) return <Skeleton className="h-32 w-full" />;
-  const titleKey = titleFieldOf(surface);
-  const currency = record['currency'];
-  const fallbackCurrency =
-    typeof currency === 'string' && /^[A-Z]{3}$/.test(currency)
-      ? currency
-      : context.fallbackCurrency;
   return (
     <>
-      <dl className={cn(chromeText.sm, 'flex min-w-0 flex-col')}>
-        {surface.fields
-          .filter(
-            (field) =>
-              field.detail !== false &&
-              field.key !== titleKey &&
-              record[field.key] != null &&
-              record[field.key] !== '',
-          )
-          .map((field) => {
-            const value = (
-              <FieldValue
-                field={field}
-                record={record}
-                context={{ fallbackCurrency, refLabels }}
-                variant="detail"
-              />
-            );
-            return field.rows ? (
-              <div key={field.key} className="my-2 min-w-0">
-                <dt className="mb-1 text-xs text-ink3">{field.label}</dt>
-                <dd className="m-0 min-w-0 overflow-hidden rounded-[var(--radius)] border border-edge">
-                  {value}
-                </dd>
-              </div>
-            ) : (
-              <DetailRow key={field.key} property={field.label}>
-                {value}
-              </DetailRow>
-            );
-          })}
-      </dl>
+      <RecordProperties
+        surface={surface}
+        record={record}
+        context={{ ...context, refLabels }}
+        review
+      />
       <div className="erp-review__actions flex flex-wrap justify-end gap-1.5">
         {actions(record, 'sm')}
       </div>

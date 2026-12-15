@@ -10,19 +10,15 @@ import {
   Workflow,
   type LucideIcon,
 } from 'lucide-react';
-import { chromeText, cn, focusRing, Skeleton, useToast } from '@linearbits/sdk/ui';
-import {
-  formatFieldValue,
-  type ErpEntityAction,
-  type ErpEntitySurface,
-  type ErpRecord,
-} from '@erp/kit/entity';
+import { chromeText, cn, focusRing, useToast } from '@linearbits/sdk/ui';
+import { type ErpEntityAction, type ErpEntitySurface, type ErpRecord } from '@erp/kit/entity';
 import { duplicateSeed } from '@erp/kit/entityViews';
 import { ArchivedRibbon } from './ArchivedRibbon';
-import { CopyableIdPill, DetailRow } from './DetailRow';
+import { CopyableIdPill } from './DetailRow';
 import { EditPaginationBar } from './EditPaginationBar';
 import { EntityRevisionsPanel } from './EntityRevisions';
-import { FieldValue, type FieldValueContext } from './FieldValue';
+import type { FieldValueContext } from './FieldValue';
+import { RecordProperties } from './RecordProperties';
 import { RecordLogicDecisionHints } from './RecordLogicDecisionHints';
 import { RelatedRecords } from './RelatedRecords';
 import { EntitySmartButtons } from './SmartButtonsBar';
@@ -219,35 +215,13 @@ export function EntityDetailBody({
         <EntitySmartButtons entity={surface.entity} id={openRecord.id} />
       )}
 
-      <dl className={cn(chromeText.sm, 'm-0 flex flex-col')} aria-busy={recordLoading}>
-        {surface.fields
-          .filter((field) => field.detail !== false)
-          .map((field) => {
-            const loadingCell = recordLoading && openRecord[field.key] === undefined;
-            const copyable =
-              !loadingCell && field.type !== 'json' && field.type !== 'boolean' && field.type !== 'datetime'
-                ? formatFieldValue(field, openRecord, context)
-                : '';
-            return (
-              <DetailRow
-                key={field.key}
-                property={field.label}
-                copyValue={copyable || undefined}
-              >
-                {loadingCell ? (
-                  <Skeleton className="h-3.5 w-24" />
-                ) : (
-                  <FieldValue
-                    field={field}
-                    record={openRecord}
-                    context={context}
-                    variant="detail"
-                  />
-                )}
-              </DetailRow>
-            );
-          })}
-      </dl>
+      <RecordProperties
+        key={openRecord.id}
+        surface={surface}
+        record={openRecord}
+        context={context}
+        loading={recordLoading}
+      />
 
       {typeof openRecord.id === 'string' && !recordLoading && (
         <div className="mt-2 space-y-1.5 border-t border-edge/60 pt-2">
