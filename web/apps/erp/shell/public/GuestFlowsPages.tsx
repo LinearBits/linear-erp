@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowRight, MailCheck, UserPlus } from 'lucide-react';
-import { Btn, Chip, chromeText, cn, Notice, Skeleton, useToast } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, Notice, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { useAuthOptional } from '@/platform/session/authContext';
 import { openAuthDialog } from '@/platform/session/authDialogStore';
 import { ERP_PATHS } from '@erp/erpPaths';
@@ -17,7 +17,7 @@ import {
 } from '@erp/platform/bridgeApi';
 import { connectErpWorkspace } from '@erp-platform/api/session';
 import { ErpEmailGateNotice } from '../ErpEmailGateNotice';
-import { PublicSiteFrame } from './PublicSiteFrame';
+import { GuestAccessPanel } from './GuestAccessPanel';
 
 export { InterviewGuestPage } from './InterviewGuestPage';
 export { TenantOnboardingPage } from './TenantOnboardingPage';
@@ -268,32 +268,24 @@ export function AcceptInvitePage() {
   const account = usePadAccountId();
 
   return (
-    <PublicSiteFrame showHeader={false}>
-      <div className="mx-auto max-w-lg px-4 py-14 sm:px-6">
-        <section className="rounded-[var(--radius)] border border-edge bg-panel p-6">
-          <Chip tone="accent" icon={<MailCheck className="size-3" />}>
-            Workspace invitation
-          </Chip>
-          <h1 className="mt-3 text-2xl font-bold text-ink">Accept your invitation</h1>
-          {!token ? (
-            <Notice
-              className="mt-4"
-              badge="Missing token"
-              badgeTone="warning"
-              title="No invitation token found in this link"
-              description="Open the exact invitation link from your email, or find the invitation in your workspaces."
-              actions={<WorkspacesLink />}
-            />
-          ) : account.loading ? (
-            <Skeleton className="mt-4 h-32 w-full" />
-          ) : !account.id ? (
-            <InviteSignIn />
-          ) : (
-            <InviteForAccount key={`${account.id}:${token}`} token={token} accountId={account.id} />
-          )}
-        </section>
-      </div>
-    </PublicSiteFrame>
+    <GuestAccessPanel icon={MailCheck} label="Workspace invitation" title="Accept your invitation">
+      {!token ? (
+        <Notice
+          className="mt-4"
+          badge="Missing token"
+          badgeTone="warning"
+          title="No invitation token found in this link"
+          description="Open the exact invitation link from your email, or find the invitation in your workspaces."
+          actions={<WorkspacesLink />}
+        />
+      ) : account.loading ? (
+        <Skeleton className="mt-4 h-32 w-full" />
+      ) : !account.id ? (
+        <InviteSignIn />
+      ) : (
+        <InviteForAccount key={`${account.id}:${token}`} token={token} accountId={account.id} />
+      )}
+    </GuestAccessPanel>
   );
 }
 
@@ -322,61 +314,55 @@ export function PublicCustomerSignupPage() {
   }, [account.id, company, navigate]);
 
   return (
-    <PublicSiteFrame showHeader={false}>
-      <div className="mx-auto max-w-lg px-4 py-14 sm:px-6">
-        <section className="rounded-[var(--radius)] border border-edge bg-panel p-6">
-          <Chip tone="accent" icon={<UserPlus className="size-3" />}>
-            {company ? 'Customer account' : 'Get started'}
-          </Chip>
-          <h1 className="mt-3 text-2xl font-bold text-ink">
-            {company ? 'Create your customer account' : 'Create your LinearBits account'}
-          </h1>
-          <p className={cn(chromeText.sm, 'mt-1 text-ink2')}>
-            {company
-              ? 'One LinearBits account shows your invoices, order history, loyalty balance, and support tickets with this business.'
-              : 'One LinearBits account runs your business workspace, Learn, and Jobs with a single sign-in.'}
-          </p>
-          {account.loading ? (
-            <Skeleton className="mt-5 h-10 w-full" />
-          ) : !account.id ? (
-            <div className="mt-5 flex flex-wrap gap-2">
-              <Btn
-                variant="primary"
-                onClick={() => openAuthDialog({ tab: 'signup', source: 'erp-customer-signup' })}
-              >
-                Create LinearBits account
-              </Btn>
-              <Btn
-                variant="quiet"
-                onClick={() => openAuthDialog({ tab: 'login', source: 'erp-customer-signup' })}
-              >
-                I already have an account
-              </Btn>
-            </div>
-          ) : company ? (
-            <div className="mt-5 space-y-4">
-              <Notice
-                badge="Signed in"
-                title={email ? `You are signed in as ${email}` : 'You are signed in to LinearBits'}
-                description="The business gives customers access to its portal. Ask them to add this email as a customer, and the portal appears under your workspaces."
-              />
-              <div className="flex flex-wrap gap-2">
-                <Link to={ERP_PATHS.workspaces} className={LINK_BUTTON_CLS}>
-                  Open your workspaces <ArrowRight className="size-4" />
-                </Link>
-                <Link
-                  to={ERP_PATHS.onboarding}
-                  className="inline-flex items-center gap-2 rounded-[var(--radius)] border border-edge px-4 py-2 text-sm font-medium text-ink"
-                >
-                  Set up your own business
-                </Link>
-              </div>
-            </div>
-          ) : (
-            <Skeleton className="mt-5 h-10 w-full" />
-          )}
-        </section>
-      </div>
-    </PublicSiteFrame>
+    <GuestAccessPanel
+      icon={UserPlus}
+      label={company ? 'Customer account' : 'Get started'}
+      title={company ? 'Create your customer account' : 'Create your LinearBits account'}
+    >
+      <p className={cn(chromeText.sm, 'mt-4 text-ink2')}>
+        {company
+          ? 'One LinearBits account shows your invoices, order history, loyalty balance, and support tickets with this business.'
+          : 'One LinearBits account runs your business workspace, Learn, and Jobs with a single sign-in.'}
+      </p>
+      {account.loading ? (
+        <Skeleton className="mt-5 h-10 w-full" />
+      ) : !account.id ? (
+        <div className="mt-5 flex flex-wrap gap-2">
+          <Btn
+            variant="primary"
+            onClick={() => openAuthDialog({ tab: 'signup', source: 'erp-customer-signup' })}
+          >
+            Create LinearBits account
+          </Btn>
+          <Btn
+            variant="quiet"
+            onClick={() => openAuthDialog({ tab: 'login', source: 'erp-customer-signup' })}
+          >
+            I already have an account
+          </Btn>
+        </div>
+      ) : company ? (
+        <div className="mt-5 space-y-4">
+          <Notice
+            badge="Signed in"
+            title={email ? `You are signed in as ${email}` : 'You are signed in to LinearBits'}
+            description="The business gives customers access to its portal. Ask them to add this email as a customer, and the portal appears under your workspaces."
+          />
+          <div className="flex flex-wrap gap-2">
+            <Link to={ERP_PATHS.workspaces} className={LINK_BUTTON_CLS}>
+              Open your workspaces <ArrowRight className="size-4" />
+            </Link>
+            <Link
+              to={ERP_PATHS.onboarding}
+              className="inline-flex items-center gap-2 rounded-[var(--radius)] border border-edge px-4 py-2 text-sm font-medium text-ink"
+            >
+              Set up your own business
+            </Link>
+          </div>
+        </div>
+      ) : (
+        <Skeleton className="mt-5 h-10 w-full" />
+      )}
+    </GuestAccessPanel>
   );
 }
