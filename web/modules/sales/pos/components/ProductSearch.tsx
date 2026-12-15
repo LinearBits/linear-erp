@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type Ref } from 'react';
 import { ArrowLeft, LayoutGrid, List, PackageSearch, ScanBarcode } from 'lucide-react';
-import { Btn, chromeText, cn, EmptyState, focusRing, Skeleton } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, EmptyState, focusRing, Pager, Skeleton } from '@linearbits/sdk/ui';
 import { pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
 import { formatMoney } from '@erp/kit/format';
 import { listEntities } from '@erp-platform/api/client';
@@ -125,6 +125,9 @@ export function ProductSearch({
   const textNow = useRef(text);
   textNow.current = text;
   const [query, setQuery] = useState('');
+  const [cursor, setCursor] = useState<{ key: string; page: number } | null>(null);
+  const pageKey = JSON.stringify([category, query, clearKey]);
+  const page = cursor?.key === pageKey ? cursor.page : 0;
   const [choosing, setChoosing] = useState<{
     readonly product: ErpRecord;
     readonly variants: readonly ErpRecord[];
@@ -142,28 +145,41 @@ export function ProductSearch({
     if (clearKey > 0) setText('');
   }, [clearKey]);
 
-  const results = useErpResource(`entity:Product:pos-search:${category}:${query}`, (signal) =>
-    listEntities('Product', {
-      ...(query ? { q: query, searchFields: ['name', 'sku', 'barcode'] } : {}),
-      filter: {
-        is_active: true,
-        available_in_pos: true,
-        ...(category ? { category_id: category } : {}),
-      },
-      sort: 'name',
-      size: RESULT_COUNT,
-      fields: PRODUCT_FIELDS,
-      signal,
-    }),
+  const results = useErpResource(
+    `entity:Product:pos-search:${JSON.stringify([category, query, page])}`,
+    (signal) =>
+      listEntities('Product', {
+        ...(query ? { q: query, searchFields: ['name', 'sku', 'barcode'] } : {}),
+        filter: {
+          is_active: true,
+          available_in_pos: true,
+          ...(category ? { category_id: category } : {}),
+        },
+        sort: 'name',
+        page: page + 1,
+        size: RESULT_COUNT,
+        fields: PRODUCT_FIELDS,
+        signal,
+      }),
   );
   const products = (results.data?.items ?? []).filter((p) => p['available_in_pos'] !== false);
+  const total = results.data?.total ?? products.length;
+  const pageCount = Math.ceil(total / RESULT_COUNT);
+  const uniqueMatch = page === 0 && total === 1 && products.length === 1;
+  useEffect(() => {
+    if (results.data && !results.loading && !results.error && page > 0 && page >= pageCount) {
+      setCursor({ key: pageKey, page: Math.max(0, pageCount - 1) });
+    }
+  }, [page, pageCount, pageKey, results.data, results.loading, results.error]);
   /** The list on screen answers what is typed: not an earlier search still being replaced. */
   const settled = query === text.trim() && !results.loading;
   /** Enter pressed before its results arrived: what was typed, picked once they do. */
   const enterFor = useRef<string | null>(null);
   const price = (row: ErpRecord) => {
-    const n = Number(row['price']);
-    return Number.isFinite(n) ? formatMoney(n, currency) : '';
+    const value = row['price'];
+    if (value == null || String(value).trim() === '') return 'Price unavailable';
+    const n = Number(value);
+    return Number.isFinite(n) ? formatMoney(n, currency) : 'Price unavailable';
   };
 
   const pick = async (product: ErpRecord) => {
@@ -189,14 +205,14 @@ export function ProductSearch({
     if (!settled || enterFor.current === null) return;
     const wanted = enterFor.current;
     enterFor.current = null;
-    const only = products.length === 1 ? products[0] : undefined;
+    const only = uniqueMatch && !results.error ? products[0] : undefined;
     if (wanted && wanted === query && only && !busyId) void pick(only);
   });
 
   const browsing = !query;
   const tiles = browsing && browse === 'tiles';
   useEffect(() => {
-    if (!browsing || choosing || !scannerReady) return undefined;
+    if (!browsing || !settled || results.error || choosing || !scannerReady) return undefined;
     const onKey = (event: KeyboardEvent) => {
       if (!event.altKey || event.ctrlKey || event.metaKey) return;
       const digit = /^Digit([1-9])$/.exec(event.code)?.[1];
@@ -268,7 +284,10 @@ export function ProductSearch({
             label="Search products"
             placeholder="Search by name, SKU, or barcode"
             value={text}
-            onChange={setText}
+            onChange={(value) => {
+              setCursor(null);
+              setText(value);
+            }}
             slashFocus
             autoFocus
             autoComplete="off"
@@ -293,7 +312,7 @@ export function ProductSearch({
               } else if (!settled && typed) {
                 e.preventDefault();
                 enterFor.current = typed;
-              } else if (first && products.length === 1) {
+              } else if (first && uniqueMatch && !results.error) {
                 e.preventDefault();
                 void pick(first);
               }
@@ -338,11 +357,14 @@ export function ProductSearch({
                 key={id || 'all'}
                 type="button"
                 aria-pressed={active}
-                onClick={() => onCategory(id)}
+                onClick={() => {
+                  setCursor(null);
+                  onCategory(id);
+                }}
                 className={cn(
                   chromeText.xs,
                   focusRing,
-                  'min-h-8 rounded-full border px-3 py-1 font-medium transition-colors motion-reduce:transition-none',
+                  'min-h-8 max-w-full rounded-md border px-3 py-1 font-medium [overflow-wrap:anywhere] pointer-coarse:min-h-11 transition-colors motion-reduce:transition-none',
                   active
                     ? 'border-[var(--eh-line)] bg-[var(--eh-soft)] text-[var(--eh-ink)]'
                     : 'border-edge text-ink3 hover:bg-panel2 hover:text-ink',
@@ -352,6 +374,23 @@ export function ProductSearch({
               </button>
             );
           })}
+        </div>
+      )}
+      {pageCount > 1 && !results.error && (
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+          <span className={cn(chromeText.xs, 'tabular-nums text-ink3')}>
+            {page * RESULT_COUNT + 1}–{Math.min(total, (page + 1) * RESULT_COUNT)} of {total}{' '}
+            products
+          </span>
+          <Pager
+            label="Product pages"
+            page={Math.min(page, pageCount - 1)}
+            pageCount={pageCount}
+            onPageChange={(next) => {
+              enterFor.current = null;
+              setCursor({ key: pageKey, page: next });
+            }}
+          />
         </div>
       )}
       {error && (
@@ -418,7 +457,7 @@ export function ProductSearch({
               stock={lookupStock(stockByProduct, String(product.id ?? ''))}
               quickKey={i < QUICK_KEYS ? i + 1 : null}
               busy={busyId === product.id}
-              disabled={busyId !== null}
+              disabled={busyId !== null || !settled}
               onClick={() => void pick(product)}
             />
           ))}
@@ -439,7 +478,7 @@ export function ProductSearch({
                 .join(' · ')}
               price={busyId === product.id ? 'Loading…' : price(product)}
               stock={lookupStock(stockByProduct, String(product.id ?? ''))}
-              disabled={busyId !== null}
+              disabled={busyId !== null || !settled}
               onClick={() => void pick(product)}
             />
           ))}

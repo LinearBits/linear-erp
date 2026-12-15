@@ -66,6 +66,48 @@ describe('ProductSearch', () => {
     expect(screen.getByText(/12 left/)).toBeTruthy();
   });
 
+  it('pages through matches and never treats the last page as a unique result', async () => {
+    const onPick = vi.fn();
+    vi.mocked(listEntities).mockImplementation(async (entity, options) => {
+      if (entity !== 'Product') return { items: [], total: 0 };
+      const items = Array.from({ length: 25 }, (_, i) => ({
+        id: String(i + 1),
+        name: 'Blend ' + (i + 1),
+        price: i === 24 ? null : 2,
+      }));
+      return { items: options?.page === 2 ? items.slice(24) : items.slice(0, 24), total: 25 };
+    });
+    render(
+      <ProductSearch onPick={onPick} category="" onCategory={vi.fn()} clearKey={0} scannerReady />,
+    );
+    const box = screen.getByRole('searchbox', { name: 'Search products' });
+    fireEvent.change(box, { target: { value: 'Blend' } });
+    await waitFor(() =>
+      expect(
+        vi
+          .mocked(listEntities)
+          .mock.calls.some(([entity, options]) => entity === 'Product' && options?.q === 'Blend'),
+      ).toBe(true),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Next page' }));
+    expect(await screen.findByText('Blend 25')).toBeTruthy();
+    expect(screen.getByText('Price unavailable')).toBeTruthy();
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(onPick).not.toHaveBeenCalled();
+    fireEvent.change(box, { target: { value: 'Tea' } });
+    await waitFor(() =>
+      expect(
+        vi
+          .mocked(listEntities)
+          .mock.calls.some(
+            ([entity, options]) =>
+              entity === 'Product' && options?.q === 'Tea' && options.page === 1,
+          ),
+      ).toBe(true),
+    );
+    expect(await screen.findByText('Blend 1')).toBeTruthy();
+  });
+
   it('adds what Enter was pressed for, never the single result of the search before it', async () => {
     const product = (id: string, name: string) => ({
       id,
