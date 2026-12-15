@@ -24,29 +24,25 @@ export const PUBLIC_CATEGORIES: PublicCategory[] = [
   {
     key: 'finance',
     label: 'Finance',
-    blurb:
-      'Record transactions, manage taxes and fixed assets, and close the books.',
+    blurb: 'Record transactions, manage taxes and fixed assets, and close the books.',
     order: 2,
   },
   {
     key: 'people',
     label: 'People',
-    blurb:
-      'Manage employee records, payroll, recruitment, and shift schedules.',
+    blurb: 'Manage employee records, payroll, recruitment, and shift schedules.',
     order: 3,
   },
   {
     key: 'service',
     label: 'Customer service',
-    blurb:
-      'Resolve support requests, share articles, and manage bookings and events.',
+    blurb: 'Resolve support requests, share articles, and manage bookings and events.',
     order: 4,
   },
   {
     key: 'platform',
     label: 'Platform',
-    blurb:
-      'Build reports, automate approvals, and connect other systems.',
+    blurb: 'Build reports, automate approvals, and connect other systems.',
     order: 5,
   },
 ];

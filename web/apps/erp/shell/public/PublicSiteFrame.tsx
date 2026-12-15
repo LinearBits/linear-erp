@@ -368,7 +368,7 @@ export function PublicSiteFrame({
             </p>
           </div>
           <div>
-            <h2 className={cn(chromeText.xs, 'mb-2 font-semibold text-ink uppercase')}>Linear ERP</h2>
+            <h2 className={cn(chromeText.xs, 'mb-2 font-semibold text-ink uppercase')}>Explore</h2>
             <ul className="space-y-1.5 text-sm text-ink2">
               <li>
                 <Link to={ERP_PATHS.publicProduct} className="hover:text-ink hover:underline">
@@ -497,7 +497,7 @@ export function DemoRequestPanel({
           <p className={cn(chromeText.sm, 'mt-1 text-ink2')}>
             Tell us what your team needs so we can tailor the demo to your business.
           </p>
-        )
+        )}
       </div>
       {!runtimeMounted ? (
         <p role="status" className={cn(chromeText.sm, 'mt-4 text-ink3')}>

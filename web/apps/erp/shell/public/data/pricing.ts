@@ -52,7 +52,8 @@ export const PRICING_TIERS: PricingTier[] = [
     name: 'Enterprise',
     price: 'Custom',
     period: 'annual pricing',
-    description: 'For teams that need dedicated onboarding, service agreements, and custom integrations.',
+    description:
+      'For teams that need dedicated onboarding, service agreements, and custom integrations.',
     features: [
       'Everything in Growth',
       'Single sign-on and advanced security',
@@ -72,7 +73,12 @@ export const PRICING_COMPARISON_ROWS: PricingComparisonRow[] = [
   { label: 'Multiple companies', starter: false, growth: true, enterprise: true },
   { label: 'POS terminals', starter: false, growth: true, enterprise: true },
   { label: 'Advanced reporting', starter: false, growth: true, enterprise: true },
-  { label: 'Single sign-on and advanced security', starter: false, growth: false, enterprise: true },
+  {
+    label: 'Single sign-on and advanced security',
+    starter: false,
+    growth: false,
+    enterprise: true,
+  },
   { label: 'Dedicated success manager', starter: false, growth: false, enterprise: true },
   { label: 'On-premises deployment options', starter: false, growth: false, enterprise: true },
   { label: 'Support', starter: 'Community', growth: 'Priority', enterprise: 'Dedicated SLA' },

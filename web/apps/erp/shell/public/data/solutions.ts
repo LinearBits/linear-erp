@@ -19,13 +19,8 @@ export const PUBLIC_SOLUTIONS: PublicSolutionDefinition[] = [
     pageName: 'PublicSolutionRetail',
     title: 'Retail stores',
     subtitle: 'Checkout and stock control for one store or a chain',
-    description:
-      'Track sales, stock levels, cash drawers, and accounting entries for each store.',
-    highlights: [
-      'Point of sale and inventory',
-      'Stock by location',
-      'Shift and cash reports',
-    ],
+    description: 'Track sales, stock levels, cash drawers, and accounting entries for each store.',
+    highlights: ['Point of sale and inventory', 'Stock by location', 'Shift and cash reports'],
     moduleIds: ['pos', 'inventory', 'finance'],
     screen: 'pos',
     sections: [
@@ -86,8 +81,7 @@ export const PUBLIC_SOLUTIONS: PublicSolutionDefinition[] = [
     pageName: 'PublicSolutionServices',
     title: 'Service businesses',
     subtitle: 'Staff, invoices, and approvals',
-    description:
-      'Manage team permissions, bill customers, and route expenses for approval.',
+    description: 'Manage team permissions, bill customers, and route expenses for approval.',
     highlights: ['Team permissions', 'Invoices and payments', 'Expense approvals'],
     moduleIds: ['hr', 'finance', 'analytics'],
     screen: 'scheduling',
