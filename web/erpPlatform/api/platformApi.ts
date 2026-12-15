@@ -7,6 +7,7 @@ import {
   listPlatformEntities,
   savePlatformEntity,
 } from './client';
+import { fetchRegistry } from './platformRegistry';
 
 /**
  * Unscoped platform-operator and specialized ERP backend APIs:
@@ -587,8 +588,7 @@ export async function fetchPlatformAuditLogs(
 export async function fetchPlatformWorkflowTemplates(
   signal?: AbortSignal,
 ): Promise<readonly Record<string, unknown>[]> {
-  const page = await listPlatformEntities('PlatformWorkflowTemplate', { size: 100, signal });
-  return page.items;
+  return fetchRegistry('PlatformWorkflowTemplate', signal);
 }
 
 export async function savePlatformWorkflowTemplate(
@@ -605,8 +605,7 @@ export async function deletePlatformWorkflowTemplate(id: string): Promise<void> 
 export async function fetchPlatformLogicTemplates(
   signal?: AbortSignal,
 ): Promise<readonly Record<string, unknown>[]> {
-  const page = await listPlatformEntities('PlatformLogicTemplate', { size: 100, signal });
-  return page.items;
+  return fetchRegistry('PlatformLogicTemplate', signal);
 }
 
 export async function savePlatformLogicTemplate(
@@ -623,8 +622,7 @@ export async function deletePlatformLogicTemplate(id: string): Promise<void> {
 export async function fetchPlatformSystemSettings(
   signal?: AbortSignal,
 ): Promise<readonly Record<string, unknown>[]> {
-  const page = await listPlatformEntities('SystemSetting', { size: 100, signal });
-  return page.items;
+  return fetchRegistry('SystemSetting', signal);
 }
 
 export async function savePlatformSystemSetting(
