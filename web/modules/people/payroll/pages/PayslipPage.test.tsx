@@ -31,6 +31,23 @@ const state = vi.hoisted(() => ({
 vi.mock('@erp-platform/api/useErpResource', () => ({
   useErpResource: (key: string | null) => {
     if (key) state.reads.push(key);
+    if (key === 'entity:Payslip:payroll-pick:3')
+      return {
+        ...state.pick,
+        data: { items: [], total: 16 },
+        errorStatus: null,
+        reload: vi.fn(),
+      };
+    if (key === 'entity:Payslip:payroll-pick:2')
+      return {
+        ...state.pick,
+        data: {
+          items: [{ id: 'ps-16', employee_name: 'Rana Salem', net_pay: 910, status: 'paid' }],
+          total: 16,
+        },
+        errorStatus: null,
+        reload: vi.fn(),
+      };
     return key === 'entity:Payslip:payroll-pick'
       ? { ...state.pick, errorStatus: null, reload: vi.fn() }
       : key === 'entity:Payslip:payroll-record:ps-1'
@@ -120,11 +137,11 @@ describe('PayslipPage', () => {
     expect(state.reloadLines).toHaveBeenCalledOnce();
   });
 
-  it('without an id, lists the latest payslips to open', () => {
+  it('pages between recent and older payslips without carrying names across pages', async () => {
     state.pick = {
       data: {
         items: [{ id: 'ps-1', employee_name: 'Ana Ruiz', net_pay: 980, status: 'paid' }],
-        total: 30,
+        total: 16,
       },
       error: null,
       loading: false,
@@ -132,7 +149,20 @@ describe('PayslipPage', () => {
     render(page(''));
     const table = screen.getByRole('table', { name: 'Recent payslips' });
     expect(within(table).getByText('Ana Ruiz')).toBeTruthy();
-    expect(screen.getByText('Showing 1 of 30 payslips')).toBeTruthy();
+    expect(screen.getByText('Showing 1 of 16 payslips')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(await screen.findByText('16 of 16 payslips')).toBeTruthy();
+    expect(screen.getByText('Rana Salem')).toBeTruthy();
+    expect(screen.queryByText('Ana Ruiz')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Previous page' }));
+    expect(await screen.findByText('Ana Ruiz')).toBeTruthy();
+  });
+
+  it('recovers an obsolete page link after the available result count shrinks', async () => {
+    render(page('?page=3'));
+    expect(await screen.findByText('Rana Salem')).toBeTruthy();
+    expect(screen.getByText('Page 2 of 2')).toBeTruthy();
+    expect(screen.queryByText('No payslips yet')).toBeNull();
   });
 
   it('shows the statement, the run it belongs to, and when it was read', () => {

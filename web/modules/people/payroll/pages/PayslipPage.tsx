@@ -54,9 +54,6 @@ const PICK_FIELDS = [
 /** No `?id=`: the latest payslips to open. */
 function PickPayslip() {
   const company = useErpCompany();
-  const recent = useErpResource('entity:Payslip:payroll-pick', (signal) =>
-    listEntities('Payslip', { size: 15, sort: '-period_end', fields: PICK_FIELDS, signal }),
-  );
   const columns: DataTableColumn<ErpRecord>[] = [
     {
       key: 'employee',
@@ -90,7 +87,7 @@ function PickPayslip() {
       noun="payslip"
       tableLabel="Recent payslips"
       columns={columns}
-      resource={recent}
+      query={{ entity: 'Payslip', size: 15, sort: '-period_end', fields: PICK_FIELDS }}
       recordPath={payslipPath}
       empty={{
         icon: <ReceiptText />,

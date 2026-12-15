@@ -27,13 +27,20 @@ const state = vi.hoisted(() => ({
 vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: vi.fn(),
   useErpResource: (key: string | null) =>
-    key === 'entity:PayrollRun:payroll-pick'
-      ? { ...state.pick, errorStatus: null, reload: vi.fn() }
-      : key === 'entity:PayrollRun:payroll-record:run-1'
-        ? { ...state.run, errorStatus: null, reload: state.reloadRun }
-        : key === 'entity:Payslip:payroll-run:run-1'
-          ? { ...state.slips, errorStatus: null, reload: vi.fn() }
-          : { data: undefined, error: null, errorStatus: null, loading: false, reload: vi.fn() },
+    key === 'entity:PayrollRun:payroll-pick:2'
+      ? {
+          ...state.pick,
+          data: { items: [{ ...RUN, id: 'run-13', run_number: 'PR-0013' }], total: 13 },
+          errorStatus: null,
+          reload: vi.fn(),
+        }
+      : key === 'entity:PayrollRun:payroll-pick'
+        ? { ...state.pick, errorStatus: null, reload: vi.fn() }
+        : key === 'entity:PayrollRun:payroll-record:run-1'
+          ? { ...state.run, errorStatus: null, reload: state.reloadRun }
+          : key === 'entity:Payslip:payroll-run:run-1'
+            ? { ...state.slips, errorStatus: null, reload: vi.fn() }
+            : { data: undefined, error: null, errorStatus: null, loading: false, reload: vi.fn() },
 }));
 vi.mock('@erp-platform/api/client', () => ({
   callErpFunction: vi.fn(),
@@ -154,6 +161,15 @@ describe('PayrollRunDetailPage', () => {
     fireEvent.keyDown(document.body, { key: 'j' });
     fireEvent.keyDown(document.body, { key: 'Enter' });
     expect(screen.getByTestId('where').textContent).toBe('/erp/payroll/run-detail?id=run-2');
+  });
+
+  it('restores the requested page and opens an older run by keyboard', () => {
+    render(page('?page=2'));
+    expect(screen.getByText('PR-0013')).toBeTruthy();
+    expect(screen.getByText('13 of 13 runs')).toBeTruthy();
+    fireEvent.keyDown(document.body, { key: 'j' });
+    fireEvent.keyDown(document.body, { key: 'Enter' });
+    expect(screen.getByTestId('where').textContent).toBe('/erp/payroll/run-detail?id=run-13');
   });
 
   it('shows the run, its totals, and its payslips by name with a total row', () => {

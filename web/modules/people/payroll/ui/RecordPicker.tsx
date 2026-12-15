@@ -1,10 +1,12 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { LucideIcon } from 'lucide-react';
-import { chromeText, cn } from '@linearbits/sdk/ui';
+import { chromeText, cn, Pager } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
-import { showingOf } from '@erp/kit/format';
-import type { ErpResource } from '@erp-platform/api/useErpResource';
+import { countOf, formatCount, showingOf } from '@erp/kit/format';
+import { listEntities } from '@erp-platform/api/client';
+import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
 import { SeeAll } from '@erp/components/CommerceBlocks';
@@ -30,7 +32,7 @@ export function RecordPicker({
   noun,
   tableLabel,
   columns,
-  resource,
+  query,
   recordPath,
   empty,
 }: {
@@ -46,11 +48,24 @@ export function RecordPicker({
   readonly noun: string;
   readonly tableLabel: string;
   readonly columns: readonly DataTableColumn<ErpRecord>[];
-  readonly resource: ErpResource<{ readonly items: readonly ErpRecord[]; readonly total: number }>;
+  readonly query: {
+    readonly entity: 'PayrollRun' | 'Payslip';
+    readonly fields: readonly string[];
+    readonly sort: string;
+    readonly size: number;
+  };
   readonly recordPath: (id: string) => string;
   readonly empty: { readonly icon: ReactNode; readonly title: string; readonly hint: string };
 }) {
   const navigate = useNavigate();
+  const [pageParam, setPage] = useQueryParam('page', '');
+  const parsed = Number(pageParam);
+  const page = Number.isSafeInteger(parsed) && parsed > 0 ? parsed : 1;
+  const { entity, fields, sort, size } = query;
+  const resource = useErpResource(
+    `entity:${entity}:payroll-pick${page === 1 ? '' : `:${page}`}`,
+    (signal) => listEntities(entity, { fields, sort, page, size, signal }),
+  );
   const failure = loadFailureKind([resource]);
   const rows = resource.data?.items ?? [];
   const open = (r: ErpRecord) => {
@@ -58,6 +73,16 @@ export function RecordPicker({
   };
   const { activeKey } = useListCursor(rows, rowKey, { onOpen: open });
   const total = resource.data?.total ?? 0;
+  const pageCount = resource.data ? Math.max(1, Math.ceil(total / size)) : page;
+  const offset = (page - 1) * size;
+  const range =
+    rows.length === 1
+      ? formatCount(offset + 1)
+      : `${formatCount(offset + 1)}–${formatCount(offset + rows.length)}`;
+  useEffect(() => {
+    if (resource.data && !resource.error && page > pageCount)
+      setPage(pageCount > 1 ? String(pageCount) : null);
+  }, [resource.data, resource.error, page, pageCount, setPage]);
   return (
     <ErpPage
       icon={icon}
@@ -99,10 +124,28 @@ export function RecordPicker({
             empty={empty}
           />
         )}
-        {total > rows.length && (
-          <p className={cn(chromeText.xs, 'px-[var(--erp-panel-pad,0.75rem)] py-2 text-ink3')}>
-            {showingOf(rows.length, total, noun)}
-          </p>
+        {(pageCount > 1 || page > 1) && (
+          <div
+            className={cn(
+              chromeText.xs,
+              'flex flex-wrap items-center justify-between gap-2 border-t border-edge px-[var(--erp-panel-pad,0.75rem)] py-2 text-ink3',
+            )}
+          >
+            <span role="status">
+              {rows.length > 0 &&
+                (page === 1
+                  ? showingOf(rows.length, total, noun)
+                  : `${range} of ${countOf(total, noun)}`)}
+            </span>
+            <div data-print="hide">
+              <Pager
+                label={`${title} pages`}
+                page={Math.min(page, pageCount) - 1}
+                pageCount={pageCount}
+                onPageChange={(next) => setPage(next > 0 ? String(next + 1) : null)}
+              />
+            </div>
+          </div>
         )}
       </ErpSection>
     </ErpPage>

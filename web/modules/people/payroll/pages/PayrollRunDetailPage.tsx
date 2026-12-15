@@ -65,9 +65,6 @@ const PICK_FIELDS = [
 /** No `?id=`: the latest runs to open. */
 function PickRun() {
   const currency = useErpCurrency();
-  const recent = useErpResource('entity:PayrollRun:payroll-pick', (signal) =>
-    listEntities('PayrollRun', { size: 12, sort: '-period_start', fields: PICK_FIELDS, signal }),
-  );
   const columns: DataTableColumn<ErpRecord>[] = [
     {
       key: 'run',
@@ -106,7 +103,7 @@ function PickRun() {
       noun="run"
       tableLabel="Recent payroll runs"
       columns={columns}
-      resource={recent}
+      query={{ entity: 'PayrollRun', size: 12, sort: '-period_start', fields: PICK_FIELDS }}
       recordPath={runDetailPath}
       empty={{
         icon: <Calculator />,
