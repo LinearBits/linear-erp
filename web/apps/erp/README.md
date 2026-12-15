@@ -89,7 +89,7 @@ Resolved sessions are cached for 10 seconds per member. Joining a workspace or c
 | `components/` | ERP screens' building blocks on `@linearbits/sdk/ui`: `ErpPage`, the `PageKit` layout kit, `ViewOptions`, `DataTable`, `Sheet`, `EntityTablePage`                                                                         |
 | `shell/`      | Module registry (discovers `src/modules/*/*/module.ts`), routes, unified `PlatformSidebar`, workspace gate and picker                                                                                                     |
 
-ERP domain modules live in `web/modules/` in this checkout. The host uses `web/src/modules/<domain>/<id>/`, where `<domain>` is the manifest `category` in lower case ([domain map](https://github.com/LinearBits/linear-bits-oss/blob/main/docs/MODULES.md#platform-module-domains)). `web/apps/erp/` never statically imports any module folder, and sibling modules never import one another.
+ERP domain modules live in `web/modules/` in this checkout. The host uses `web/src/modules/<domain>/<id>/`, where `<domain>` is the manifest `category` in lower case ([domain map](https://github.com/LinearBits/linear-bits/blob/main/docs/MODULES.md#platform-module-domains)). `web/apps/erp/` never statically imports any module folder, and sibling modules never import one another.
 
 ## Workspace layouts
 
@@ -184,7 +184,7 @@ directory. Links resolve against the active suite, enabled apps, and route permi
   `kit/`.
 - **Unified drop-in discovery.** Every in-tree module in `web/src/modules/<domain>/<id>/module.ts`
   is discovered directly by `shell/moduleRegistry.ts` (and `lib/extensions/inTreeModules.ts` for
-  Learn-shell surfaces). See [Extending Linear Pad](https://github.com/LinearBits/linear-bits-oss/blob/main/docs/EXTENDING.md#in-tree-platform-modules).
+  Learn-shell surfaces). See [Extending Linear Pad](https://github.com/LinearBits/linear-bits/blob/main/docs/EXTENDING.md#in-tree-platform-modules).
 - **List filter and sort keys** come from `backend/docs/openapi-metadata.json`, split by owning
   suite (`entity_suites`) into `kit/fields/<suite>.generated.ts` by
   `node scripts/generators/build-erp-fields.mjs` (`--check` fails on drift). A

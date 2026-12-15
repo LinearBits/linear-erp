@@ -69,7 +69,7 @@ func Check(t testing.TB, contract string, payload any) {
 		t.Fatalf("standalone frontend is missing its %s contract", contract)
 	}
 	var host string
-	for _, name := range []string{"linear-bits-oss", "linear-bits"} {
+	for _, name := range []string{"linear-bits", "linear-bits"} {
 		web := filepath.Join(repo, "..", name, "web")
 		if _, err := os.Stat(filepath.Join(web, "node_modules")); os.IsNotExist(err) {
 			continue
@@ -80,7 +80,7 @@ func Check(t testing.TB, contract string, payload any) {
 		break
 	}
 	if host == "" {
-		t.Skip("unified frontend tests require npm ci in ../linear-bits/web or ../linear-bits-oss/web")
+		t.Skip("unified frontend tests require npm ci in ../linear-bits/web or ../linear-bits/web")
 	}
 	input, err := json.Marshal(payload)
 	if err != nil {

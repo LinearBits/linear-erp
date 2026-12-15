@@ -4,7 +4,7 @@ labels: ["documentation", "needs triage"]
 body:
   - type: markdown
     attributes:
-      value: "Use [private reporting](https://github.com/LinearBits/linear-erp-oss/blob/main/SECURITY.md) for security issues. Remove secrets, private URLs and personal data before posting."
+      value: "Use [private reporting](https://github.com/LinearBits/linear-erp/blob/main/SECURITY.md) for security issues. Remove secrets, private URLs and personal data before posting."
   - type: textarea
     id: detail-1
     attributes:

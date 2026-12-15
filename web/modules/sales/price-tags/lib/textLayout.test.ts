@@ -8,7 +8,7 @@ import { baselineInLineBox, textBaselines } from './textLayout';
 import { ptToMm } from './units';
 
 const fontsourceRoot = createRequire(
-  new URL('../../../../../../linear-bits-oss/web/package.json', import.meta.url),
+  new URL('../../../../../../linear-bits/web/package.json', import.meta.url),
 )
   .resolve('@fontsource/inter/package.json')
   .replace(/inter\/package\.json$/, '');

@@ -4,7 +4,7 @@ about: Describe a use case and a way to verify the improvement.
 labels: "enhancement, needs triage"
 ---
 
-Use [private reporting](https://github.com/LinearBits/linear-erp-oss/blob/main/SECURITY.md) for security issues. Remove secrets, private URLs and personal data before posting.
+Use [private reporting](https://github.com/LinearBits/linear-erp/blob/main/SECURITY.md) for security issues. Remove secrets, private URLs and personal data before posting.
 
 ### Problem to solve
 

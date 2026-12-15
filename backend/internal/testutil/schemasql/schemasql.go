@@ -23,7 +23,7 @@ func MigrationsDir() string {
 	base := filepath.Dir(file)
 	for _, rel := range []string{
 		filepath.Join("..", "..", "..", "..", "db", "migrations"),
-		filepath.Join("..", "..", "..", "..", "..", "linear-bits-oss", "backend", "db", "migrations"),
+		filepath.Join("..", "..", "..", "..", "..", "linear-bits", "backend", "db", "migrations"),
 		filepath.Join("..", "..", "..", "..", "..", "linear-bits", "backend", "db", "migrations"),
 	} {
 		candidate := filepath.Join(base, rel)
@@ -31,7 +31,7 @@ func MigrationsDir() string {
 			return candidate
 		}
 	}
-	return filepath.Join(base, "..", "..", "..", "..", "..", "linear-bits-oss", "backend", "db", "migrations")
+	return filepath.Join(base, "..", "..", "..", "..", "..", "linear-bits", "backend", "db", "migrations")
 }
 
 // Files returns the ERP's migration files in apply order: the baseline and

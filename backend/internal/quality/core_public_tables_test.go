@@ -4,7 +4,7 @@ package quality
 // there names the few that belong to linear-erp. This gate fails when Go SQL here
 // names any other core public table, unless the pair is in the shrink-only
 // baseline: read core data through its contract instead. It needs the
-// linear-bits-oss checkout beside this repository, as the sibling CI provides.
+// linear-bits checkout beside this repository, as the sibling CI provides.
 
 import (
 	"bufio"
@@ -34,11 +34,11 @@ var (
 
 func TestSQLNamesOnlyOwnCorePublicTables(t *testing.T) {
 	backendRoot := filepath.Join("..", "..")
-	coreBackend := filepath.Join(backendRoot, "..", "..", "linear-bits-oss", "backend")
+	coreBackend := filepath.Join(backendRoot, "..", "..", "linear-bits", "backend")
 	ownershipPath := filepath.Join(coreBackend, "db", "ownership.yaml")
 	ownership, err := os.ReadFile(ownershipPath)
 	if err != nil {
-		t.Skipf("linear-bits-oss checkout not beside this repository (%v)", err)
+		t.Skipf("linear-bits checkout not beside this repository (%v)", err)
 	}
 
 	public := map[string]bool{}

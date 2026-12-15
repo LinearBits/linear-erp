@@ -14,5 +14,5 @@
 
 - [ ] I updated the relevant tests or documentation and explained any omissions.
 - [ ] I checked the diff for credentials, personal data, generated files and missing attribution.
-- [ ] I followed the [contribution guide](https://github.com/LinearBits/linear-erp-oss/blob/main/CONTRIBUTING.md).
-- [ ] I addressed the [contributor agreement](https://github.com/LinearBits/linear-erp-oss/blob/main/CLA.md) where it applies.
+- [ ] I followed the [contribution guide](https://github.com/LinearBits/linear-erp/blob/main/CONTRIBUTING.md).
+- [ ] I addressed the [contributor agreement](https://github.com/LinearBits/linear-erp/blob/main/CLA.md) where it applies.

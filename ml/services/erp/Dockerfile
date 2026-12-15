@@ -28,8 +28,8 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/* \
     && pip install --no-cache-dir 'uv==0.11.16'
 
-COPY --from=linearml-core /pyproject.toml /README.md /LICENSE /workspace/linear-bits-oss/ml/packages/core/
-COPY --from=linearml-core /src /workspace/linear-bits-oss/ml/packages/core/src
+COPY --from=linearml-core /pyproject.toml /README.md /LICENSE /workspace/linear-bits/ml/packages/core/
+COPY --from=linearml-core /src /workspace/linear-bits/ml/packages/core/src
 COPY pyproject.toml uv.lock ./
 COPY services/erp/pyproject.toml services/erp/pyproject.toml
 COPY services/erp/README.md services/erp/LICENSE services/erp/NOTICE services/erp/

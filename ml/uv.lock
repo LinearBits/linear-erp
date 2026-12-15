@@ -1439,7 +1439,7 @@ wheels = [
 [[package]]
 name = "linearml-core"
 version = "0.1.0"
-source = { editable = "../../linear-bits-oss/ml/packages/core" }
+source = { editable = "../../linear-bits/ml/packages/core" }
 dependencies = [
     { name = "fastapi" },
     { name = "numpy" },
@@ -1567,9 +1567,9 @@ requires-dist = [
     { name = "fastapi", marker = "extra == 'api'", specifier = ">=0.139,<0.140" },
     { name = "gunicorn", marker = "extra == 'api'", specifier = ">=22.0" },
     { name = "hydra-core", specifier = ">=1.3" },
-    { name = "linearml-core", editable = "../../linear-bits-oss/ml/packages/core" },
-    { name = "linearml-core", extras = ["embeddings"], marker = "extra == 'embeddings'", editable = "../../linear-bits-oss/ml/packages/core" },
-    { name = "linearml-core", extras = ["hpo"], marker = "extra == 'hpo'", editable = "../../linear-bits-oss/ml/packages/core" },
+    { name = "linearml-core", editable = "../../linear-bits/ml/packages/core" },
+    { name = "linearml-core", extras = ["embeddings"], marker = "extra == 'embeddings'", editable = "../../linear-bits/ml/packages/core" },
+    { name = "linearml-core", extras = ["hpo"], marker = "extra == 'hpo'", editable = "../../linear-bits/ml/packages/core" },
     { name = "linearml-erp", extras = ["api", "ui", "orchestration", "vector", "polars", "monitoring", "embeddings", "hpo"], marker = "extra == 'all'", editable = "services/erp" },
     { name = "mlflow", specifier = ">=3.18,<4" },
     { name = "mypy", marker = "extra == 'quality'", specifier = ">=1.10" },

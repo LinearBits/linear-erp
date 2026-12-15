@@ -1,8 +1,8 @@
 # ERP ML workspace
 
-Keep `linear-erp-oss` and `linear-bits-oss` as sibling checkouts. This workspace owns the
+Keep `linear-erp` and `linear-bits` as sibling checkouts. This workspace owns the
 ERP service; the shared `linearml-core` source comes from
-`../../linear-bits-oss/ml/packages/core`. Python 3.12.16 is selected by `.python-version`.
+`../../linear-bits/ml/packages/core`. Python 3.12.16 is selected by `.python-version`.
 
 Run these commands from `linear-erp/ml`:
 
@@ -18,7 +18,7 @@ For a nonstandard checkout location, set `CORE_CONTEXT=/absolute/path/to/package
 The direct equivalent for the ERP image, from the same directory, is:
 
 ```sh
-docker build --build-context linearml-core=../../linear-bits-oss/ml/packages/core \
+docker build --build-context linearml-core=../../linear-bits/ml/packages/core \
   -f services/erp/Dockerfile -t linearml-erp:local .
 ```
 
@@ -31,4 +31,4 @@ The runtime protocol, authentication and host settings are documented in
 
 Keep `uv.lock` and `tooling/labeling/uv.lock` committed with their respective
 manifests. `--frozen` image installs consume those exact locks. Run these extracted-service commands from this workspace. The integrated
-platform keeps its independent service workspace in `linear-bits-oss/ml`.
+platform keeps its independent service workspace in `linear-bits/ml`.

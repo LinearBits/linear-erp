@@ -17,12 +17,12 @@ import { fileURLToPath } from 'node:url';
 
 const erpRepoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const METADATA = join(erpRepoRoot, 'backend/docs/openapi-metadata.json');
-const HOST_WEB = resolve(erpRepoRoot, '../linear-bits-oss/web');
+const HOST_WEB = resolve(erpRepoRoot, '../linear-bits/web');
 export const FIELDS_DIR = join(erpRepoRoot, 'web/apps/erp/kit/fields');
 
 function loadPrettier() {
   if (!existsSync(join(HOST_WEB, 'package.json'))) {
-    throw new Error(`build-erp-fields needs linear-bits-oss checked out beside linear-erp-oss (${HOST_WEB}).`);
+    throw new Error(`build-erp-fields needs linear-bits checked out beside linear-erp (${HOST_WEB}).`);
   }
   return createRequire(join(HOST_WEB, 'package.json'))('prettier');
 }

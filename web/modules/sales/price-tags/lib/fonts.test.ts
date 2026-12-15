@@ -15,7 +15,7 @@ import {
 
 const MODULE_DIR = fileURLToPath(new URL('../', import.meta.url));
 const require = createRequire(
-  new URL('../../../../../../linear-bits-oss/web/package.json', import.meta.url),
+  new URL('../../../../../../linear-bits/web/package.json', import.meta.url),
 );
 
 /** An npm file wherever the workspace hoisted it. */

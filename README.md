@@ -1,6 +1,6 @@
 <img align="right" src=".github/icon.svg" width="84" height="84" alt="Connected business towers and a warehouse">
 
-# LinearBits ERP (`linear-erp-oss`)
+# LinearBits ERP (`linear-erp`)
 
 [Contributing](CONTRIBUTING.md) · [Support](SUPPORT.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Security](SECURITY.md)
 
@@ -14,7 +14,7 @@ See [NOTICE](NOTICE), the [contributor agreement](CLA.md) and the [source releas
 
 ## Overview
 
-This repository contains the modular Enterprise / ERP suite (`github.com/LinearBits/linear-erp`) integrated with the [`linear-bits`](https://github.com/LinearBits/linear-bits-oss) platform (`../linear-bits-oss`):
+This repository contains the modular Enterprise / ERP suite (`github.com/LinearBits/linear-erp`) integrated with the [`linear-bits`](https://github.com/LinearBits/linear-bits) platform (`../linear-bits`):
 
 | Path | Contents |
 | --- | --- |
@@ -28,7 +28,7 @@ This repository contains the modular Enterprise / ERP suite (`github.com/LinearB
 
 ## Release and deployment
 
-Check the license map at the exact revision you use. The web app and API ship with the LinearBits host. To identify the live ERP version, look up `linear-erp-oss` in `.github/workspace-revisions.json` at the deployed host commit. See the [host deployment guide](https://github.com/LinearBits/linear-bits-oss/blob/main/docs/DEPLOYMENT.md).
+Check the license map at the exact revision you use. The web app and API ship with the LinearBits host. To identify the live ERP version, look up `linear-erp` in `.github/workspace-revisions.json` at the deployed host commit. See the [host deployment guide](https://github.com/LinearBits/linear-bits/blob/main/docs/DEPLOYMENT.md).
 
 The [ERP ML service](ml/services/erp/README.md) and [Label Studio backend](ml/tooling/labeling/README.md) have [separate image builds](ml/README.md). Publishing the source tag does not deploy either service.
 
@@ -37,20 +37,20 @@ The [ERP ML service](ml/services/erp/README.md) and [Label Studio backend](ml/to
 Use the directory names below so the local Go replacements and frontend aliases resolve. The backend and architecture checks need only the platform checkout and ERP.
 
 ```bash
-git clone https://github.com/LinearBits/linear-bits-oss.git
-git clone https://github.com/LinearBits/linear-erp-oss.git
-cd linear-erp-oss
+git clone https://github.com/LinearBits/linear-bits.git
+git clone https://github.com/LinearBits/linear-erp.git
+cd linear-erp
 make backend-native
 make check
 GOWORK=off go -C backend build ./...
 ```
 
-For the integrated web tests, also clone [Jobs](https://github.com/LinearBits/linear-job-oss) into `../linear-job-oss` and [Memory Language](https://github.com/LinearBits/linear-memory-language-oss) into `../linear-memory-language-oss`. From this repository run
+For the integrated web tests, also clone [Jobs](https://github.com/LinearBits/linear-job) into `../linear-job` and [Memory Language](https://github.com/LinearBits/linear-memory-language) into `../linear-memory-language`. From this repository run
 
 ```bash
-make -C ../linear-bits-oss install
-npm --prefix ../linear-bits-oss/web run typecheck
-npm --prefix ../linear-bits-oss/web run test:erp
+make -C ../linear-bits install
+npm --prefix ../linear-bits/web run typecheck
+npm --prefix ../linear-bits/web run test:erp
 ```
 
 ## Local PostgreSQL tests
@@ -60,7 +60,7 @@ roles and databases, change tenant data and exercise write endpoints. The
 test account needs permission to create roles and databases. Keep development
 and production credentials out of the test shell.
 
-After configuring the host's [local backend](https://github.com/LinearBits/linear-bits-oss/blob/main/docs/TESTING.md), set
+After configuring the host's [local backend](https://github.com/LinearBits/linear-bits/blob/main/docs/TESTING.md), set
 `INTEGRATION_DATABASE_URL` to the disposable database URL. Run the following
 from the ERP root once with `ERP_SUITE_SCHEMAS` empty, then again with
 `ERP_SUITE_SCHEMAS=none` and a second empty database. Run the migration even
@@ -71,7 +71,7 @@ export GOWORK=off
 export DATABASE_URL="${INTEGRATION_DATABASE_URL:?set a disposable database URL}"
 export OWNER_DATABASE_URL="$DATABASE_URL"
 MIGRATE_REQUIRE_INTEGRATION_DATABASE=true \
-  go -C ../linear-bits-oss/backend run github.com/LinearBits/linear-erp/cmd/migrate
+  go -C ../linear-bits/backend run github.com/LinearBits/linear-erp/cmd/migrate
 POS_TEST_DATABASE_URL="$DATABASE_URL" \
 LOYALTY_TEST_DATABASE_URL="$DATABASE_URL" \
 PURCHASING_TEST_DATABASE_URL="$DATABASE_URL" \
@@ -86,13 +86,13 @@ containing the development bundle. Never commit that directory or its contents.
 
 ## Backend Workspace Dependencies
 
-The current workspace keeps the platform backend at `../linear-bits-oss/backend`.
+The current workspace keeps the platform backend at `../linear-bits/backend`.
 The Go module replacement in this checkout resolves its shared module there;
 keep both repositories side by side.
 
 The web architecture gate (`node scripts/check-arch.mjs`, `make web-arch`) is
 `runSuiteArchGate` from `@linearbits/arch-tools` (`./suite-gate`), loaded through the
-package's export map in `../linear-bits-oss/packages/arch-tools`. It supplies the import
+package's export map in `../linear-bits/packages/arch-tools`. It supplies the import
 graph, zero-cycle check, file-size ratchet and frozen host-import ratchet. Only the ERP
 layer rules, the `scripts/fileSizeRatchet.mjs` ceilings and the
 `scripts/hostImportBaseline.json` allowlist of older `@/` imports outside the host seams
@@ -110,10 +110,10 @@ preparation verifies and reuses the generated files without downloading again.
 Go does not inherit a dependency's `replace` directives, so the consuming backend
 must include both replacements below.
 
-1. For a standalone backend beside `linear-erp-oss`, place these replacements in its `go.mod`. For `linear-bits-oss/backend/go.mod`, use `../../linear-erp-oss/` as the prefix instead.
+1. For a standalone backend beside `linear-erp`, place these replacements in its `go.mod`. For `linear-bits/backend/go.mod`, use `../../linear-erp/` as the prefix instead.
    ```go
-   replace github.com/LinearBits/linear-erp => ../linear-erp-oss/backend
-   replace github.com/gorules/zen-go => ../linear-erp-oss/backend/bin/zen-go
+   replace github.com/LinearBits/linear-erp => ../linear-erp/backend
+   replace github.com/gorules/zen-go => ../linear-erp/backend/bin/zen-go
    ```
 2. Build with the opt-in `erp_embedded` tag:
    ```bash
@@ -123,7 +123,7 @@ must include both replacements below.
 
 ## Frontend Suite Selection
 
-In `linear-bits-oss/web`, control included ERP suites with `VITE_ERP_SUITES` (e.g., `all` or a comma-separated subset such as `kernel,finance,sales`).
+In `linear-bits/web`, control included ERP suites with `VITE_ERP_SUITES` (e.g., `all` or a comma-separated subset such as `kernel,finance,sales`).
 
 ## Verification
 

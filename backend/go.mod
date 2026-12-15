@@ -129,6 +129,6 @@ require (
 // published; replace makes `go mod tidy` and Docker builds (GOWORK=off) resolve
 // them locally.
 replace (
-	github.com/LinearBits/linear-bits/shared => ../../linear-bits-oss/backend/shared
+	github.com/LinearBits/linear-bits/shared => ../../linear-bits/backend/shared
 	github.com/gorules/zen-go => ./bin/zen-go
 )

@@ -12,7 +12,7 @@
  *
  * Zero circular imports, the shrink-only file-size ratchet and the frozen-import
  * ratchet come from `runSuiteArchGate` in @linearbits/arch-tools, loaded through
- * its package export map in the linear-bits-oss checkout beside this repository.
+ * its package export map in the linear-bits checkout beside this repository.
  * `--prune-frozen-imports` drops baseline entries that are no longer used.
  */
 import fs from 'node:fs';
@@ -25,23 +25,23 @@ const REPO_ROOT = path.resolve(SCRIPTS_DIR, '..');
 const WEB_DIR = path.join(REPO_ROOT, 'web');
 const WORKSPACE = path.dirname(REPO_ROOT);
 const ARCH_TOOLS = fs.existsSync(
-  path.join(WORKSPACE, 'linear-bits-oss', 'packages', 'arch-tools', 'package.json'),
+  path.join(WORKSPACE, 'linear-bits', 'packages', 'arch-tools', 'package.json'),
 )
-  ? path.join(WORKSPACE, 'linear-bits-oss', 'packages', 'arch-tools')
+  ? path.join(WORKSPACE, 'linear-bits', 'packages', 'arch-tools')
   : path.join(WORKSPACE, 'linear-bits', 'packages', 'arch-tools');
 
 async function importArchTools(subpath) {
   const manifest = path.join(ARCH_TOOLS, 'package.json');
   if (!fs.existsSync(manifest)) {
     console.error(
-      `linear-erp web arch check needs linear-bits-oss checked out beside linear-erp-oss (${ARCH_TOOLS}).`,
+      `linear-erp web arch check needs linear-bits checked out beside linear-erp (${ARCH_TOOLS}).`,
     );
     process.exit(1);
   }
   const entry = JSON.parse(fs.readFileSync(manifest, 'utf8')).exports?.[subpath];
   if (!entry) {
     console.error(
-      `@linearbits/arch-tools in ${ARCH_TOOLS} has no "${subpath}" export; update linear-bits-oss.`,
+      `@linearbits/arch-tools in ${ARCH_TOOLS} has no "${subpath}" export; update linear-bits.`,
     );
     process.exit(1);
   }

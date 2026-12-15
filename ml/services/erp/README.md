@@ -33,7 +33,7 @@ Studio · Streamlit · Evidently · Pandera · Hydra · SQLAlchemy · uv.
 
 ## Quickstart
 
-Run everything from the ERP workspace root (`linear-erp-oss/ml/`). Keep `linear-bits-oss` as a sibling checkout for the shared core package. The [workspace setup](../../README.md) covers native and Docker builds.
+Run everything from the ERP workspace root (`linear-erp/ml/`). Keep `linear-bits` as a sibling checkout for the shared core package. The [workspace setup](../../README.md) covers native and Docker builds.
 
 ```bash
 uv sync --package linearml-erp --extra all --extra tf   # venv + everything incl. TensorFlow

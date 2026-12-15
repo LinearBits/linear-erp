@@ -14,21 +14,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          path: linear-erp-oss
+          path: linear-erp
       - uses: actions/checkout@v4
         with:
-          repository: LinearBits/linear-bits-oss
+          repository: LinearBits/linear-bits
           ref: main
-          path: linear-bits-oss
+          path: linear-bits
           sparse-checkout: backend
           persist-credentials: false
       - uses: actions/setup-go@v5
         with:
-          go-version-file: linear-erp-oss/backend/go.mod
-          cache-dependency-path: linear-erp-oss/backend/go.sum
-      - working-directory: linear-erp-oss
+          go-version-file: linear-erp/backend/go.mod
+          cache-dependency-path: linear-erp/backend/go.sum
+      - working-directory: linear-erp
         run: make backend-native
-      - working-directory: linear-erp-oss/backend
+      - working-directory: linear-erp/backend
         env:
           GOWORK: 'off'
         run: |
@@ -41,16 +41,16 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: linear-erp-oss
+        working-directory: linear-erp
     steps:
       - uses: actions/checkout@v4
         with:
-          path: linear-erp-oss
+          path: linear-erp
       - uses: actions/checkout@v4
         with:
-          repository: LinearBits/linear-bits-oss
+          repository: LinearBits/linear-bits
           ref: main
-          path: linear-bits-oss
+          path: linear-bits
           sparse-checkout: |
             packages/arch-tools
             packages/sdk/src
@@ -58,7 +58,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           # The workspace's pinned Node (sparse checkouts keep root files).
-          node-version-file: linear-bits-oss/.nvmrc
+          node-version-file: linear-bits/.nvmrc
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'

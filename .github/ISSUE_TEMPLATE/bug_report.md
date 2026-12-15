@@ -4,7 +4,7 @@ about: Report a reproducible problem with a small example.
 labels: "bug, needs triage"
 ---
 
-Use [private reporting](https://github.com/LinearBits/linear-erp-oss/blob/main/SECURITY.md) for security issues. Remove secrets, private URLs and personal data before posting.
+Use [private reporting](https://github.com/LinearBits/linear-erp/blob/main/SECURITY.md) for security issues. Remove secrets, private URLs and personal data before posting.
 
 ### Which module, role and transaction are involved?
 

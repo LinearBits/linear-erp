@@ -1,13 +1,13 @@
 # Contributing to LinearBits ERP
 
-Start by reading [README](README.md) and setting up the sibling `../linear-bits-oss` checkout.
+Start by reading [README](README.md) and setting up the sibling `../linear-bits` checkout.
 
 1. Reproduce the issue or describe the behavior you want to change.
 2. Keep module boundaries strict (`make check` enforces Go DAG/layer rules, zero cross-module Go imports, frontend boundary rules, and ML architecture rules).
 3. Verify your changes before opening a pull request:
    - `make check`
    - `GOWORK=off go -C backend test -short ./...`
-   - From `../linear-bits-oss`: `npm --prefix web run test:erp` and `make erp-arch`
+   - From `../linear-bits`: `npm --prefix web run test:erp` and `make erp-arch`
 4. Use synthetic data for test fixtures (for example, RFC 2606 domains such as `example.test` and reserved/fictional phone numbers). Keep credentials, tokens, customer/employee records, and live tenant data out of issues, fixtures, and pull requests.
 
 See [Security](SECURITY.md) for private reporting and the [Code of Conduct](CODE_OF_CONDUCT.md) for community expectations.
