@@ -44,12 +44,32 @@
 
 .erp-review__row {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-block-size: 2.75rem;
   gap: 0.25rem;
   padding: max(0.625rem, var(--erp-cell-y)) 0.875rem;
   text-align: start;
   min-inline-size: 0;
   flex: 1;
   color: var(--text);
+}
+
+.erp-review__summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.125rem 0.5rem;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.erp-review__summary > :first-child {
+  flex: 1 1 5rem;
+}
+
+.erp-review__meta {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
 }
 
 .erp-review__detail {

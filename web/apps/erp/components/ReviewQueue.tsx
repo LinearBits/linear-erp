@@ -22,6 +22,23 @@ interface ReviewQueueProps<T> {
   readonly onMenu?: ((item: T, x: number, y: number) => void) | undefined;
 }
 
+function revealRow(queue: HTMLUListElement, item: HTMLElement, moveFocus: boolean) {
+  if (moveFocus) {
+    item.querySelector<HTMLButtonElement>('.erp-review__row')?.focus({ preventScroll: true });
+  }
+  if (item.offsetTop < queue.scrollTop) queue.scrollTop = item.offsetTop;
+  else if (item.offsetTop + item.offsetHeight > queue.scrollTop + queue.clientHeight)
+    queue.scrollTop = item.offsetTop + item.offsetHeight - queue.clientHeight;
+}
+
+function nextRow(key: string, index: number, count: number) {
+  if (key === 'ArrowDown') return index + 1;
+  if (key === 'ArrowUp') return index - 1;
+  if (key === 'Home') return 0;
+  if (key === 'End') return count - 1;
+  return undefined;
+}
+
 export function ReviewQueue<T>({
   label,
   items,
@@ -46,11 +63,7 @@ export function ReviewQueue<T>({
     const queue = list.current;
     const item = queue?.querySelector<HTMLElement>('li[aria-current="true"]');
     if (!queue || !item) return;
-    if (queue.querySelector('.erp-review__row:focus'))
-      item.querySelector<HTMLButtonElement>('.erp-review__row')?.focus({ preventScroll: true });
-    if (item.offsetTop < queue.scrollTop) queue.scrollTop = item.offsetTop;
-    else if (item.offsetTop + item.offsetHeight > queue.scrollTop + queue.clientHeight)
-      queue.scrollTop = item.offsetTop + item.offsetHeight - queue.clientHeight;
+    revealRow(queue, item, Boolean(queue.querySelector('.erp-review__row:focus')));
   }, [key, activeIndex]);
 
   if (active == null) return null;
@@ -84,22 +97,27 @@ export function ReviewQueue<T>({
                   aria-controls={detailId}
                   onClick={() => onSelect(index)}
                   onKeyDown={(event) => {
-                    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+                    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                    const next = nextRow(event.key, index, items.length);
+                    if (next === undefined) return;
                     event.preventDefault();
                     event.stopPropagation();
-                    const next = index + (event.key === 'ArrowDown' ? 1 : -1);
                     if (next < 0 || next >= items.length) return;
-                    onSelect(next);
+                    if (next === activeIndex) {
+                      const queue = list.current;
+                      const row = queue?.children[next];
+                      if (queue && row instanceof HTMLElement) revealRow(queue, row, true);
+                    } else onSelect(next);
                   }}
                 >
-                  <span className="flex min-w-0 justify-between gap-2 font-medium">
+                  <span className="erp-review__summary font-medium">
                     <span className="flex min-w-0 items-center gap-1.5">
                       {tone && <ToneDot tone={tone} />}
                       <span className="truncate" title={title}>
                         {title}
                       </span>
                     </span>
-                    {meta && <span className="shrink-0 tabular-nums">{meta}</span>}
+                    {meta && <bdi className="erp-review__meta tabular-nums">{meta}</bdi>}
                   </span>
                   {subtitle && (
                     <span
