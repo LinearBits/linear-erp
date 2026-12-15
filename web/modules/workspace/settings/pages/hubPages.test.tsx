@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import type { ReactNode } from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { within, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
@@ -289,6 +289,25 @@ describe('AppsPage', () => {
       'false',
     );
     expect(screen.getByText('Always on')).toBeTruthy();
+  });
+
+  it('filters the visible app catalogue by status and keeps search when resetting a group', () => {
+    renderAt('/erp/settings/apps', <AppsPage />);
+    const status = within(screen.getByRole('group', { name: 'App status' }));
+    expect(status.getByRole('button', { name: 'All 3' })).toBeTruthy();
+    expect(status.getByRole('button', { name: 'Enabled 2' })).toBeTruthy();
+    fireEvent.click(status.getByRole('button', { name: 'Available 1' }));
+    expect(screen.getByTestId('search').textContent).toContain('state=available');
+    expect(screen.queryByRole('switch', { name: 'Point of sale' })).toBeNull();
+    expect(screen.getByRole('switch', { name: 'Loyalty' }).getAttribute('aria-checked')).toBe(
+      'false',
+    );
+    const search = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search apps' });
+    fireEvent.change(search, { target: { value: 'till point' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Show all statuses' }));
+    expect(search.value).toBe('till point');
+    expect(screen.getByRole('switch', { name: 'Point of sale' })).toBeTruthy();
+    expect(screen.queryByRole('switch', { name: 'Loyalty' })).toBeNull();
   });
 
   it('keeps the search in the URL and clears a search that matched nothing', () => {

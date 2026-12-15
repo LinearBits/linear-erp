@@ -65,11 +65,13 @@ export interface AppGroups {
 
 /** Splits the catalogue into what the page can switch, what the plan leaves out, and the essentials. */
 export function groupApps(apps: readonly TenantApp[], search = ''): AppGroups {
-  const query = search.trim().toLowerCase();
+  const terms = search.toLowerCase().split(/\s+/).filter(Boolean);
   const shown = apps.filter(
     (app) =>
       app.role !== 'provider' &&
-      (!query || `${app.title} ${app.id} ${app.description}`.toLowerCase().includes(query)),
+      terms.every((term) =>
+        `${app.title} ${app.id} ${app.description}`.toLowerCase().includes(term),
+      ),
   );
   const optional = shown.filter((app) => app.role === 'optional');
   return {

@@ -4,7 +4,7 @@ import { Btn, Chip, chromeText, cn, EmptyState, Skeleton, useToast } from '@line
 import { erpRequest } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { useErpCan, useErpCompany } from '@erp/hooks/useErpSession';
-import { useQueryText } from '@erp/hooks/useQueryParam';
+import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { useViewMode } from '@erp/hooks/useScreenPref';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
@@ -19,12 +19,19 @@ import {
 } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { ConfirmDialog } from '@erp/components/Sheet';
-import { groupApps, type TenantApp } from '../apps';
+import { countApps, groupApps, type TenantApp } from '../apps';
 import { errorText } from '../lib/common';
 import { ReadOnlyNote } from '../components/SettingsParts';
 import { useAppCatalogue } from '../data';
 
-const SEARCH_MIN_APPS = 8;
+const APP_STATES = ['all', 'enabled', 'available', 'excluded'] as const;
+type AppState = (typeof APP_STATES)[number];
+const STATE_NAMES: Record<AppState, string> = {
+  all: 'All',
+  enabled: 'Enabled',
+  available: 'Available',
+  excluded: 'Outside plan',
+};
 
 type AppsLayout = 'list' | 'grid';
 const LAYOUTS = ['list', 'grid'] as const satisfies readonly AppsLayout[];
@@ -55,7 +62,10 @@ function AppTitle({ app }: { readonly app: TenantApp }) {
 function AppDescription({ app, layout }: { readonly app: TenantApp; readonly layout: AppsLayout }) {
   return (
     <span
-      className={cn('block', layout === 'grid' ? 'line-clamp-2' : 'truncate')}
+      className={cn(
+        'block',
+        layout === 'grid' ? 'line-clamp-3 [overflow-wrap:anywhere]' : '[overflow-wrap:anywhere]',
+      )}
       title={app.description}
     >
       {app.description}
@@ -169,7 +179,7 @@ export default function AppsPage() {
   const companyName = useErpCompany()?.name ?? 'this company';
   const canManage = can('platform:manage');
   const [search, setSearch] = useQueryText('q');
-  const [openedWithSearch] = useState(search !== '');
+  const [state, setState] = useQueryParam<AppState>('state', 'all', { allowed: APP_STATES });
   const [layout, setLayout] = useViewMode<AppsLayout>(LAYOUTS, 'list');
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -177,7 +187,21 @@ export default function AppsPage() {
 
   const catalogue = useAppCatalogue(true);
   const apps = useMemo(() => catalogue.data ?? [], [catalogue.data]);
-  const groups = useMemo(() => groupApps(apps, search), [apps, search]);
+  const matches = useMemo(() => groupApps(apps, search), [apps, search]);
+  const { on, available } = countApps(matches);
+  const counts = {
+    all: on + available + matches.notInPlan.length,
+    enabled: on,
+    available,
+    excluded: matches.notInPlan.length,
+  };
+  const groups = {
+    alwaysOn: state === 'all' || state === 'enabled' ? matches.alwaysOn : [],
+    notInPlan: state === 'all' || state === 'excluded' ? matches.notInPlan : [],
+    switchable: matches.switchable.filter(
+      (app) => state === 'all' || state === (app.enabled ? 'enabled' : 'available'),
+    ),
+  };
   const total = groups.switchable.length + groups.notInPlan.length + groups.alwaysOn.length;
 
   const toggle = async (app: TenantApp) => {
@@ -226,16 +250,14 @@ export default function AppsPage() {
           label="Find and arrange apps"
           sticky
           start={
-            (apps.length > SEARCH_MIN_APPS || search !== '' || openedWithSearch) && (
-              <SearchField
-                value={search}
-                onChange={setSearch}
-                onClear={() => setSearch('')}
-                label="Search apps"
-                className="w-full max-w-sm"
-                slashFocus
-              />
-            )
+            <SearchField
+              value={search}
+              onChange={setSearch}
+              onClear={() => setSearch('')}
+              label="Search apps"
+              className="w-full max-w-sm"
+              slashFocus
+            />
           }
           end={
             <ViewToggle
@@ -247,6 +269,33 @@ export default function AppsPage() {
           }
         />
 
+        {catalogue.data && (
+          <div
+            role="group"
+            aria-label="App status"
+            className="flex flex-wrap gap-1 border-b border-edge pb-2"
+            data-print="hide"
+          >
+            {APP_STATES.map((key) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={state === key}
+                className={cn(
+                  chromeText.xs,
+                  'inline-flex min-h-8 items-center gap-1.5 rounded-md border px-2.5 font-medium pointer-coarse:min-h-11',
+                  state === key
+                    ? 'border-edge bg-panel2 text-ink'
+                    : 'border-transparent text-ink2 hover:bg-panel2',
+                )}
+                onClick={() => setState(key === 'all' ? null : key)}
+              >
+                {STATE_NAMES[key]}{' '}
+                <span className="font-mono tabular-nums text-ink3">{counts[key]}</span>
+              </button>
+            ))}
+          </div>
+        )}
         {catalogue.error && !catalogue.data ? (
           <LoadFailed
             title="Could not load the apps"
@@ -261,6 +310,17 @@ export default function AppsPage() {
               ))}
             </ErpStack>
           </ErpSection>
+        ) : total === 0 && state !== 'all' && (counts.all > 0 || !search.trim()) ? (
+          <NoMatches
+            title={`No apps in “${STATE_NAMES[state]}”`}
+            hint={
+              search.trim()
+                ? 'Other groups match your search.'
+                : 'Choose a different app status to see more.'
+            }
+            onClear={() => setState(null)}
+            clearLabel="Show all statuses"
+          />
         ) : total === 0 && search.trim() ? (
           <NoMatches
             title={`No app matches “${search.trim()}”`}
