@@ -1,0 +1,114 @@
+.erp-draft-form {
+  container: purchase-draft / inline-size;
+}
+
+.erp-draft-frame {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--erp-gap, 1rem);
+}
+
+.erp-draft-review {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--erp-gap, 1rem);
+}
+
+.erp-draft-review button[type='submit'] {
+  min-block-size: 2.5rem;
+  inline-size: 100%;
+}
+
+.erp-draft-summary {
+  margin-block: 0 1rem;
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.erp-draft-summary > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.375rem;
+  padding-block: 0.625rem;
+  border-block-end: 1px solid var(--border);
+}
+
+.erp-draft-summary dt {
+  color: var(--text-2);
+}
+
+.erp-draft-summary dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  font-weight: 500;
+}
+
+.erp-draft-summary .erp-draft-subtotal dd {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.erp-draft-lines {
+  container: purchase-lines / inline-size;
+}
+
+.erp-draft-row {
+  padding: 0.5rem var(--erp-panel-pad, 0.875rem) 0.875rem;
+}
+
+.erp-draft-row + .erp-draft-row {
+  border-block-start: 1px solid var(--border);
+}
+
+.erp-draft-row:focus-within {
+  box-shadow: inset 2px 0 var(--eh-ink);
+}
+
+.erp-draft-row-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-block-end: 0.25rem;
+  font-size: 0.75rem;
+  color: var(--text-2);
+}
+
+.erp-draft-row-fields {
+  display: grid;
+  align-items: start;
+  gap: 0.625rem;
+  grid-template-columns: minmax(0, 1fr) minmax(6rem, 1fr);
+}
+
+.erp-draft-row-fields > :first-child {
+  grid-column: 1 / -1;
+  min-inline-size: 0;
+}
+
+@container purchase-lines (min-width: 34rem) {
+  .erp-draft-row-fields {
+    grid-template-columns: minmax(0, 3fr) minmax(6rem, 1fr);
+  }
+  .erp-draft-row-fields[data-kind='purchase'] {
+    grid-template-columns: minmax(0, 2fr) minmax(6rem, 1fr) minmax(8rem, 1.2fr);
+  }
+  .erp-draft-row-fields > :first-child {
+    grid-column: auto;
+  }
+}
+
+@container purchase-draft (min-width: 56rem) {
+  .erp-draft-frame {
+    grid-template-columns: minmax(0, 1fr) 18rem;
+  }
+  .erp-draft-review {
+    position: sticky;
+    top: 1rem;
+  }
+}

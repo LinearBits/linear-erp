@@ -130,3 +130,77 @@ it('sends the delivery date, the supplier’s terms unless changed, and notes', 
     notes: 'Deliver to the back door',
   });
 });
+
+it('tracks line subtotals, restores a removed product and clears all prices on supplier change', async () => {
+  api.getEntity.mockResolvedValue({ id: 'acme', currency: 'USD' });
+  api.listEntities.mockResolvedValue({ items: [], total: 0 });
+  render(
+    <MemoryRouter>
+      <NewPurchaseOrderPage />
+    </MemoryRouter>,
+  );
+  fireEvent.change(screen.getByRole('textbox', { name: 'Supplier' }), {
+    target: { value: 'acme' },
+  });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Product' }), { target: { value: 'box' } });
+  fireEvent.change(screen.getByRole('spinbutton', { name: 'Quantity' }), {
+    target: { value: '4' },
+  });
+  fireEvent.change(screen.getByRole('spinbutton', { name: /Unit price/ }), {
+    target: { value: '2.75' },
+  });
+  const subtotal = () => screen.getByText('Items subtotal').nextElementSibling?.textContent;
+  await waitFor(() => expect(subtotal()).toContain('11'));
+  fireEvent.click(screen.getByRole('button', { name: 'Add line' }));
+  const product = screen.getAllByRole('textbox', { name: 'Product' })[1]!;
+  expect(document.activeElement).toBe(product);
+  expect(subtotal()).toBe('—');
+  fireEvent.change(product, { target: { value: 'folder' } });
+  fireEvent.change(screen.getAllByRole('spinbutton', { name: /Unit price/ })[1]!, {
+    target: { value: '12' },
+  });
+  await waitFor(() => expect(subtotal()).toContain('23'));
+  fireEvent.click(screen.getAllByRole('button', { name: 'Remove line' })[0]!);
+  await waitFor(() => expect(subtotal()).toContain('12'));
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  expect(screen.getByDisplayValue('box')).toBe(document.activeElement);
+  await waitFor(() => expect(subtotal()).toContain('23'));
+  fireEvent.change(screen.getByRole('textbox', { name: 'Supplier' }), {
+    target: { value: 'different' },
+  });
+  expect(subtotal()).toBe('—');
+  expect(
+    screen
+      .getAllByRole<HTMLInputElement>('spinbutton', { name: /Unit price/ })
+      .every((input) => input.value === ''),
+  ).toBe(true);
+  expect(api.createEntity).not.toHaveBeenCalled();
+});
+
+it('blocks a product with only inactive variants and identifies the affected row', async () => {
+  api.getEntity.mockResolvedValue({ id: 'branch', currency: 'USD' });
+  api.listEntities.mockResolvedValue({
+    items: [{ id: 'old', product_id: 'inactive', is_active: false }],
+    total: 1,
+  });
+  render(
+    <MemoryRouter>
+      <NewPurchaseOrderPage />
+    </MemoryRouter>,
+  );
+  fireEvent.change(screen.getByRole('textbox', { name: 'Supplier' }), {
+    target: { value: 'branch' },
+  });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Product' }), {
+    target: { value: 'inactive' },
+  });
+  fireEvent.change(screen.getByRole('spinbutton', { name: /Unit price/ }), {
+    target: { value: '1' },
+  });
+  const issue = await screen.findByText('No active variants. Choose another product.');
+  expect(issue.closest('[role=group]')?.getAttribute('aria-label')).toBe('Line 1');
+  expect(screen.getByRole('button', { name: 'Save draft purchase order' })).toHaveProperty(
+    'disabled',
+    true,
+  );
+});

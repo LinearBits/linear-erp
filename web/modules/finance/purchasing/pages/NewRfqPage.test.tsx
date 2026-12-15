@@ -79,3 +79,34 @@ it('cannot be saved without a title', async () => {
   await waitFor(() => expect(api.listEntities).toHaveBeenCalled());
   expect(screen.getByRole('button', { name: 'Save draft RFQ' })).toHaveProperty('disabled', true);
 });
+
+it('counts unique suppliers, reports incomplete lines and never shows a price on an RFQ', async () => {
+  api.listEntities.mockResolvedValue({ items: [], total: 0 });
+  render(
+    <MemoryRouter>
+      <NewRfqPage />
+    </MemoryRouter>,
+  );
+  fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), {
+    target: { value: 'Office paper' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Add supplier' }));
+  for (const picker of screen.getAllByRole('textbox', { name: 'Supplier' })) {
+    fireEvent.change(picker, { target: { value: 'same' } });
+  }
+  expect(screen.getByText('Suppliers').nextElementSibling?.textContent).toBe('1');
+  expect(screen.queryByText('Items subtotal')).toBeNull();
+  fireEvent.change(screen.getByRole('textbox', { name: 'Product' }), {
+    target: { value: 'paper' },
+  });
+  await screen.findByText('1 of 1');
+  fireEvent.change(screen.getByRole('spinbutton', { name: 'Quantity' }), {
+    target: { value: '0' },
+  });
+  expect(screen.getByText('0 of 1')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Save and mark sent' })).toHaveProperty(
+    'disabled',
+    true,
+  );
+  expect(api.createEntity).not.toHaveBeenCalled();
+});

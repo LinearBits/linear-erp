@@ -1,0 +1,184 @@
+import { useLayoutEffect, useRef, useState } from 'react';
+import { Plus, Trash2 } from 'lucide-react';
+import { Btn, cn, Field, INPUT_CLS, TextInput } from '@linearbits/sdk/ui';
+import { ErpSection } from '@erp/components/PageKit';
+import { RefPicker } from '@erp/components/RefPicker';
+import { formatMoney } from '@erp/kit/format';
+import type { DraftLinesState } from './useDraftLines';
+import './purchaseDraft.css';
+
+export function DraftLines({ draft, currency }: { draft: DraftLinesState; currency?: string }) {
+  const { kind, lines, variants: lookup, byProduct, removed } = draft;
+  const root = useRef<HTMLDivElement>(null);
+  const [focusKey, setFocusKey] = useState('');
+  useLayoutEffect(() => {
+    if (!focusKey) return;
+    root.current
+      ?.querySelector<HTMLElement>(
+        `[data-line="${focusKey}"] :is(input:not([type="hidden"]),button[aria-haspopup])`,
+      )
+      ?.focus();
+    setFocusKey('');
+  }, [focusKey]);
+  return (
+    <ErpSection
+      title={kind === 'purchase' ? 'Order lines' : 'Lines'}
+      count={lines.length}
+      actions={
+        <Btn
+          type="button"
+          size="sm"
+          icon={<Plus className="size-4" />}
+          onClick={() => setFocusKey(draft.add())}
+        >
+          Add line
+        </Btn>
+      }
+    >
+      <div ref={root} className="erp-draft-lines">
+        {lines.map((line, index) => {
+          const variants = byProduct(line.product);
+          const activeVariants = variants.filter((v) => v['is_active'] !== false && !v['archived']);
+          const update = (patch: Partial<typeof line>) => draft.update(line.key, patch);
+          const amount = Number(line.price) * Number(line.quantity);
+          return (
+            <div
+              data-line={line.key}
+              key={line.key}
+              role="group"
+              aria-label={`Line ${index + 1}`}
+              className="erp-draft-row"
+            >
+              <div className="erp-draft-row-heading">
+                <span>Line {index + 1}</span>
+                {kind === 'purchase' &&
+                  currency &&
+                  line.price.trim() &&
+                  Number(line.quantity) > 0 &&
+                  Number.isFinite(amount) &&
+                  amount >= 0 && (
+                    <span translate="no" className="erp-num ms-auto font-medium text-ink">
+                      {formatMoney(amount, currency)}
+                    </span>
+                  )}
+                <Btn
+                  type="button"
+                  size="xs"
+                  variant="ghost"
+                  aria-label="Remove line"
+                  disabled={lines.length === 1}
+                  onClick={() => {
+                    const next = lines[index + 1] ?? lines[index - 1];
+                    if (next) setFocusKey(next.key);
+                    draft.remove(index);
+                  }}
+                  icon={<Trash2 className="size-3.5" />}
+                />
+              </div>
+              <div className="erp-draft-row-fields" data-kind={kind}>
+                <div className="grid gap-2">
+                  <Field label="Product" required>
+                    <RefPicker
+                      name="product"
+                      label="Product"
+                      entity="Product"
+                      required
+                      value={line.product}
+                      onChange={(product) => update({ product, variant: '', price: '' })}
+                    />
+                  </Field>
+                  {variants.length > 0 && (
+                    <Field label="Variant" required>
+                      <select
+                        className={cn(INPUT_CLS, 'erp-select')}
+                        required
+                        value={line.variant}
+                        onChange={(e) => update({ variant: e.target.value })}
+                      >
+                        <option value="" disabled>
+                          {activeVariants.length ? 'Choose a variant' : 'No active variants'}
+                        </option>
+                        {activeVariants.map((v) => (
+                          <option key={v.id} value={v.id}>
+                            {String(v['name'] || v['sku'] || v.id)}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                  )}
+                </div>
+                <Field label="Quantity" required>
+                  <TextInput
+                    type="number"
+                    inputMode="decimal"
+                    required
+                    min="0.0001"
+                    step="0.0001"
+                    value={line.quantity}
+                    onChange={(e) => update({ quantity: e.target.value })}
+                  />
+                </Field>
+
+                {kind === 'purchase' && (
+                  <Field label={currency ? `Unit price (${currency})` : 'Unit price'} required>
+                    <TextInput
+                      type="number"
+                      inputMode="decimal"
+                      required
+                      min="0"
+                      step="0.0001"
+                      value={line.price}
+                      onChange={(e) => update({ price: e.target.value })}
+                    />
+                  </Field>
+                )}
+              </div>
+              {variants.length > 0 && !activeVariants.length && (
+                <p role="status" className="mt-2 text-xs text-warn">
+                  No active variants. Choose another product.
+                </p>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      {removed && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2 border-t border-edge px-3 py-2 text-xs text-ink2"
+        >
+          Line {removed.index + 1} removed
+          <Btn
+            type="button"
+            size="xs"
+            variant="quiet"
+            onClick={() => {
+              setFocusKey(removed.line.key);
+              draft.restore();
+            }}
+          >
+            Undo
+          </Btn>
+        </div>
+      )}
+      {draft.productIds.length > 0 &&
+        (lookup.error ? (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-2 border-t border-edge p-3 text-sm text-bad"
+          >
+            {lookup.error}
+            <Btn type="button" size="sm" onClick={lookup.reload}>
+              Retry variants
+            </Btn>
+          </div>
+        ) : (
+          !lookup.data && (
+            <p role="status" className="p-3 text-sm text-ink2">
+              Checking product variants…
+            </p>
+          )
+        ))}
+    </ErpSection>
+  );
+}
