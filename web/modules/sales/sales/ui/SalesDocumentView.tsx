@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Banknote, FileMinus, FileText, Mail, Printer } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, Field, Skeleton, useToast } from '@linearbits/sdk/ui';
@@ -55,6 +55,13 @@ import { DocumentPreview } from './DocumentPreview';
 import { OpenRecordPage } from './OpenRecordPage';
 import { actionConfirmTitle } from '@erp/kit/actionRules';
 import { RecordAutomationsButton } from '@erp/components/EntityAutomations';
+
+const LINK_PERMISSION: Readonly<Record<LinkQuery['entity'], string>> = {
+  Quotation: 'quotations:view',
+  SalesOrder: 'sales_orders:view',
+  Invoice: 'invoices:view',
+  Return: 'returns:view',
+};
 
 const LINK_FIELDS: Readonly<Record<LinkQuery['entity'], readonly string[]>> = {
   Quotation: ['id', 'quotation_number', 'status', 'total', 'currency'],
@@ -137,7 +144,7 @@ function DocumentScreen({
   useFocusRescue(stepsRef, {
     fallback: () => stepsRef.current?.querySelector<HTMLElement>('[data-step]:not(:disabled)'),
   });
-  const [pending, setPending] = useState<ErpEntityAction | null>(null);
+  const [pendingStep, setPending] = useState<ErpEntityAction | null>(null);
   const [actionValue, setActionValue] = useState<string | boolean>('');
   const [actionError, setActionError] = useState<string | null>(null);
   const [emailing, setEmailing] = useState(false);
@@ -165,9 +172,13 @@ function DocumentScreen({
     company?.id ? `entity:Company:sales-doc-header:${company.id}` : null,
     (signal) => getEntity('Company', company?.id ?? '', signal).catch(() => null),
   );
-  const queries = record ? linkQueries(spec.kind, record) : [];
+  const queries = record
+    ? linkQueries(spec.kind, record).filter((query) => can(LINK_PERMISSION[query.entity]))
+    : [];
   const links = useReviewResource(
-    record && queries.length ? `sales:doc-links:${spec.kind}:${id}` : null,
+    record && queries.length
+      ? `sales:doc-links:${spec.kind}:${id}:${JSON.stringify(queries)}`
+      : null,
     (signal) => loadLinks(queries, signal),
   );
   const print = () => {
@@ -175,7 +186,53 @@ function DocumentScreen({
   };
   usePageKeys({ p: { run: print, label: 'Print' } }, record !== undefined);
 
-  if (!record) {
+  const status = record ? statusOptionOf(spec, record) : null;
+  const actions = status
+    ? spec.actions.filter(
+        (a) =>
+          (!a.from || a.from.includes(status.value)) &&
+          can(a.permission ?? `${spec.resource}:edit`),
+      )
+    : [];
+  const pending = pendingStep && actions.includes(pendingStep) ? pendingStep : null;
+  const canCredit =
+    !!record &&
+    spec.kind === 'invoice' &&
+    creditNoteBlock(record) === null &&
+    can('invoices:create');
+  const canInvoicePart =
+    !!record &&
+    !!status &&
+    spec.kind === 'order' &&
+    ['confirmed', 'processing'].includes(status.value) &&
+    can('invoices:create') &&
+    hasOpenLines(orderInvoiceLines(record));
+  const mayEmail =
+    !!status &&
+    can(`${spec.resource}:edit`) &&
+    !['cancelled', 'voided'].includes(status.value) &&
+    !(spec.entity === 'Invoice' && status.value === 'draft');
+  useEffect(() => {
+    if (pendingStep && !pending) {
+      setPending(null);
+      setActionValue('');
+      setActionError(null);
+    }
+    if (!canCredit && crediting) setCrediting(false);
+    if (!canInvoicePart && invoicingPart) setInvoicingPart(false);
+    if (!mayEmail && confirmEmail) setConfirmEmail(false);
+  }, [
+    pendingStep,
+    pending,
+    canCredit,
+    crediting,
+    canInvoicePart,
+    invoicingPart,
+    mayEmail,
+    confirmEmail,
+  ]);
+
+  if (!record || !status) {
     return (
       <ErpPage icon={FileText} eyebrow="Sales" title={requested.title}>
         {doc.error ? (
@@ -199,35 +256,20 @@ function DocumentScreen({
   }
 
   const title = documentTitle(spec, record);
-  const status = statusOptionOf(spec, record);
   const source = documentSource(record);
   const totals = documentTotals(spec, record);
   const docCurrency = text(record['currency']) || currency;
   const money = (value: number) => formatMoney(value, docCurrency);
   const payment = spec.kind === 'invoice' ? paymentState(record, localIsoDay()) : null;
-  const actions = spec.actions.filter(
-    (a) =>
-      (!a.from || a.from.includes(status.value)) && can(a.permission ?? `${spec.resource}:edit`),
-  );
   const canPay = spec.kind !== 'credit-note' && !!payment?.payable && can('payment:create');
-  const canCredit =
-    spec.kind === 'invoice' && creditNoteBlock(record) === null && can('invoices:create');
-  const canInvoicePart =
-    spec.kind === 'order' &&
-    ['confirmed', 'processing'].includes(status.value) &&
-    can('invoices:create') &&
-    hasOpenLines(orderInvoiceLines(record));
-  const mayEmail =
-    can(`${spec.resource}:edit`) &&
-    !['cancelled', 'voided'].includes(status.value) &&
-    !(spec.entity === 'Invoice' && status.value === 'draft');
 
   const refresh = () => {
     doc.reload();
-    links.reload();
+    if (queries.length) links.reload();
   };
 
   const run = async (action: ErpEntityAction) => {
+    if (busy || !actions.includes(action)) return;
     setActionError(null);
     setRunning(action.id);
     try {
@@ -242,8 +284,10 @@ function DocumentScreen({
       setPending(null);
       const orderId = text(result?.['sales_order_id']);
       const invoiceId = text(result?.['invoice_id']);
-      if (action.id === 'convert' && orderId) void navigate(documentPath('order', orderId));
-      if (action.id === 'invoice' && invoiceId) void navigate(documentPath('invoice', invoiceId));
+      if (action.id === 'convert' && orderId && can('sales_orders:view'))
+        void navigate(documentPath('order', orderId));
+      if (action.id === 'invoice' && invoiceId && can('invoices:view'))
+        void navigate(documentPath('invoice', invoiceId));
     } catch (err) {
       const message = errorText(err, 'That step did not go through.');
       if (action.input) setActionError(message);
@@ -261,6 +305,7 @@ function DocumentScreen({
   };
 
   const email = async () => {
+    if (!mayEmail || emailing) return;
     setEmailing(true);
     try {
       const result = await callErpFunction<{ to?: string } | null>('emailSalesDocument', {
@@ -452,7 +497,7 @@ function DocumentScreen({
           </div>
         </Sheet>
       )}
-      {invoicingPart && (
+      {canInvoicePart && invoicingPart && (
         <PartInvoiceSheet
           order={record}
           onClose={() => setInvoicingPart(false)}
@@ -463,11 +508,12 @@ function DocumentScreen({
             invalidateErpResources('entity:Invoice:');
             invalidateErpResources('sales:');
             const invoiceId = text(result?.['invoice_id']);
-            if (invoiceId) void navigate(documentPath('invoice', invoiceId));
+            if (invoiceId && can('invoices:view'))
+              void navigate(documentPath('invoice', invoiceId));
           }}
         />
       )}
-      {crediting && (
+      {canCredit && crediting && (
         <CreditNoteSheet
           invoice={record}
           currency={currency}
@@ -494,7 +540,7 @@ function DocumentScreen({
         onClose={() => setPending(null)}
       />
       <ConfirmDialog
-        open={confirmEmail}
+        open={mayEmail && confirmEmail}
         title={`Email this ${spec.title.toLowerCase()}?`}
         body={
           spec.kind === 'quotation' && status.value === 'draft'

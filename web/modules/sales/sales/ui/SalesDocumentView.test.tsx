@@ -7,8 +7,9 @@ import { usePageShortcuts } from '@erp/components/pageKeys';
 import { formatMoney } from '@erp/kit/format';
 import { SalesDocumentView } from './SalesDocumentView';
 
-const { reload, doc, invoke, printElement, updateEntity, denied } = vi.hoisted(() => ({
+const { reload, doc, invoke, printElement, updateEntity, denied, linkedReads } = vi.hoisted(() => ({
   denied: new Set<string>(),
+  linkedReads: [] as string[],
   reload: vi.fn(),
   invoke: vi.fn(),
   updateEntity: vi.fn<() => Promise<unknown>>(),
@@ -29,6 +30,7 @@ vi.mock('@erp-platform/api/client', () => ({
 vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: vi.fn(),
   useErpResource: (key: string | null) => {
+    if (key?.startsWith('sales:doc-links:')) linkedReads.push(key);
     if (key?.includes(':sales-doc:'))
       return { ...doc, loading: false, reload, updatedAt: Date.now() };
     const data = key?.startsWith('entity:Warehouse:pick:')
@@ -77,6 +79,7 @@ function Shortcuts() {
 afterEach(() => {
   cleanup();
   denied.clear();
+  linkedReads.length = 0;
   doc.data = undefined;
   doc.error = 'Not found';
   printElement.mockClear();
@@ -85,6 +88,45 @@ afterEach(() => {
 });
 
 describe('SalesDocumentView', () => {
+  it('removes linked reads and retires pending steps on access changes', () => {
+    doc.error = null;
+    doc.data = {
+      id: 'q-1',
+      quotation_number: 'Q-1',
+      customer_name: 'Acme',
+      status: 'sent',
+      total: 50,
+      items: [],
+    };
+    const page = () => (
+      <MemoryRouter initialEntries={['/erp/sales/quotation?id=q-1']}>
+        <SalesDocumentView kind="quotation" />
+      </MemoryRouter>
+    );
+    const view = render(page());
+    expect(linkedReads.length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Email' }));
+    expect(screen.getByRole('alertdialog')).toBeTruthy();
+    linkedReads.length = 0;
+    denied.add('quotations:edit');
+    denied.add('sales_orders:view');
+    view.rerender(page());
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Email' })).toBeNull();
+    expect(screen.getByText('No linked documents are available.')).toBeTruthy();
+    expect(linkedReads).toHaveLength(0);
+    denied.clear();
+    view.rerender(page());
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByRole('alertdialog')).toBeTruthy();
+    doc.data = { ...doc.data, status: 'cancelled' };
+    view.rerender(page());
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(invoke).not.toHaveBeenCalled();
+    expect(updateEntity).not.toHaveBeenCalled();
+  });
+
   it('switches between the full paper and searchable lines without changing the printed document', () => {
     doc.error = null;
     doc.data = {

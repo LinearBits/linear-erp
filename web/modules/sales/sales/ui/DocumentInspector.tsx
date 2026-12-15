@@ -204,7 +204,7 @@ export function DocumentInspector({
         }
       >
         {queries.length === 0 ? (
-          <p className={cn(chromeText.sm, 'text-ink3')}>Nothing links to this document.</p>
+          <p className={cn(chromeText.sm, 'text-ink3')}>No linked documents are available.</p>
         ) : linksLoading && !links ? (
           <Skeleton className="h-12 w-full" />
         ) : (
