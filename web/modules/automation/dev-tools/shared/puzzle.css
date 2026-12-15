@@ -1,0 +1,333 @@
+/*
+ * Shared look of the epoch and UUID puzzle boards. Every rule is scoped under
+ * the tool root (`.erp-dev-tools.dt-puzzle`). Neutrals and states come from the
+ * theme and ERP hue tokens; only the backdrop wash switches under `.dark`.
+ */
+.erp-dev-tools.dt-puzzle {
+  --font-playful: ui-rounded, 'SF Pro Rounded', 'Nunito', system-ui, sans-serif;
+  --dt-ink: var(--text);
+  --dt-label: var(--text-3);
+  --dt-error: var(--bad);
+  --dt-ctrl-ink: var(--text-2);
+  --dt-ctrl-hover-ink: var(--eh-ink, var(--accent));
+  --dt-ctrl-border: var(--border);
+  color: var(--dt-ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+.erp-dev-tools.dt-puzzle button,
+.erp-dev-tools.dt-puzzle input,
+.erp-dev-tools.dt-puzzle select,
+.erp-dev-tools.dt-puzzle a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.erp-dev-tools.dt-puzzle button:focus-visible,
+.erp-dev-tools.dt-puzzle input:focus-visible,
+.erp-dev-tools.dt-puzzle select:focus-visible,
+.erp-dev-tools.dt-puzzle a:focus-visible {
+  outline: 2px solid color-mix(in oklab, var(--accent) 70%, transparent);
+  outline-offset: 2px;
+}
+
+.erp-dev-tools.dt-puzzle {
+  background:
+    radial-gradient(
+      circle at 4% 2%,
+      color-mix(in oklab, var(--eh, var(--accent)) 11%, transparent),
+      transparent 27rem
+    ),
+    radial-gradient(circle at 96% 10%, rgba(16, 185, 129, 0.09), transparent 25rem), var(--bg);
+}
+
+.dark .erp-dev-tools.dt-puzzle {
+  background:
+    radial-gradient(
+      circle at 4% 2%,
+      color-mix(in oklab, var(--eh, var(--accent)) 22%, transparent),
+      transparent 29rem
+    ),
+    radial-gradient(circle at 96% 10%, rgba(16, 185, 129, 0.15), transparent 25rem), var(--bg);
+}
+
+.erp-dev-tools.dt-puzzle::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.32;
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--text-3) 7%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--text-3) 7%, transparent) 1px, transparent 1px);
+  background-size: 28px 28px;
+  mask-image: linear-gradient(to bottom, black, transparent 42%);
+}
+
+.erp-dev-tools.dt-puzzle .field-shell label {
+  display: block;
+  color: var(--dt-label);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.erp-dev-tools.dt-puzzle .field-shell > small {
+  display: block;
+  margin-top: 5px;
+  color: var(--dt-error);
+  font-size: 9px;
+  font-weight: 650;
+}
+
+.erp-dev-tools.dt-puzzle .quick-scroll,
+.erp-dev-tools.dt-puzzle .world-list,
+.erp-dev-tools.dt-puzzle .version-row,
+.erp-dev-tools.dt-puzzle .language-tabs {
+  scrollbar-width: none;
+}
+
+.erp-dev-tools.dt-puzzle .quick-scroll::-webkit-scrollbar,
+.erp-dev-tools.dt-puzzle .world-list::-webkit-scrollbar,
+.erp-dev-tools.dt-puzzle .version-row::-webkit-scrollbar,
+.erp-dev-tools.dt-puzzle .language-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.erp-dev-tools.dt-puzzle .code-scroll {
+  scrollbar-color: color-mix(in srgb, var(--text-3) 35%, transparent) transparent;
+  scrollbar-width: thin;
+}
+
+.erp-dev-tools.dt-puzzle .time-range,
+.erp-dev-tools.dt-puzzle .bulk-range {
+  appearance: auto;
+}
+
+/* Bit-layout strip: hairline dividers keep adjacent same-tone runs (e.g. the
+   two random blocks either side of the variant) readable as separate fields. */
+.erp-dev-tools.dt-puzzle .anatomy-segment + .anatomy-segment {
+  box-shadow: inset 1px 0 0 color-mix(in srgb, var(--surface) 55%, transparent);
+}
+
+.erp-dev-tools.dt-puzzle .flow-canvas .react-flow__pane {
+  cursor: grab;
+}
+
+.erp-dev-tools.dt-puzzle .flow-canvas .react-flow__pane:active {
+  cursor: grabbing;
+}
+
+.erp-dev-tools.dt-puzzle .flow-canvas .react-flow__node {
+  cursor: default;
+}
+
+.erp-dev-tools.dt-puzzle .flow-panel {
+  position: relative;
+}
+
+/* The node wrapper is a hit-test ghost: only the clipped puzzle shape and its
+   content take pointer events, so clicks inside a socket notch (or in the
+   transparent bleed around a card) fall through to whatever is beneath. */
+.erp-dev-tools.dt-puzzle .flow-canvas .react-flow__node-panel {
+  pointer-events: none !important;
+}
+
+.erp-dev-tools.dt-puzzle .flow-canvas .react-flow__node {
+  transition: transform 0.5s cubic-bezier(0.3, 1.35, 0.5, 1);
+}
+
+.erp-dev-tools.dt-puzzle .flow-canvas .react-flow__node.dragging,
+.erp-dev-tools.dt-puzzle .flow-canvas.is-piece-dragging .react-flow__node {
+  transition: none;
+}
+
+.erp-dev-tools.dt-puzzle .puzzle-wrap {
+  position: relative;
+}
+
+.erp-dev-tools.dt-puzzle .puzzle-wrap.is-pulsing {
+  animation: dt-puzzle-pop 0.45s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+
+@keyframes dt-puzzle-pop {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.02);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.erp-dev-tools.dt-puzzle .puzzle-chrome {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 2px rgba(15, 23, 42, 0.05))
+    drop-shadow(0 16px 34px rgba(30, 41, 59, 0.13));
+}
+
+.erp-dev-tools.dt-puzzle .puzzle-fill {
+  fill: color-mix(in srgb, var(--surface) 94%, transparent);
+  pointer-events: auto;
+}
+
+.erp-dev-tools.dt-puzzle .puzzle-stroke {
+  fill: none;
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.erp-dev-tools.dt-puzzle .puzzle-rim {
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  transition:
+    opacity 0.2s ease,
+    stroke-width 0.2s ease;
+}
+
+.erp-dev-tools.dt-puzzle .puzzle-rim.is-locked {
+  opacity: 0.55;
+}
+
+.erp-dev-tools.dt-puzzle .puzzle-rim.is-open {
+  animation: dt-puzzle-breathe 2.2s ease-in-out infinite;
+}
+
+.erp-dev-tools.dt-puzzle .puzzle-rim.is-hot {
+  opacity: 1;
+  stroke-width: 3.5;
+  filter: drop-shadow(0 0 7px currentColor);
+  animation: none;
+}
+
+@keyframes dt-puzzle-breathe {
+  0%,
+  100% {
+    opacity: 0.4;
+  }
+  50% {
+    opacity: 0.95;
+  }
+}
+
+.erp-dev-tools.dt-puzzle .puzzle-content {
+  position: relative;
+  pointer-events: auto;
+}
+
+.erp-dev-tools.dt-puzzle .puzzle-handle {
+  width: 2px !important;
+  height: 2px !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  opacity: 0;
+  right: auto !important;
+  bottom: auto !important;
+  transform: translate(-50%, -50%) !important;
+  pointer-events: none !important;
+}
+
+.erp-dev-tools.dt-puzzle .puzzle-edge-glow {
+  fill: none;
+  stroke-width: 9;
+  stroke-linecap: round;
+  opacity: 0.15;
+}
+
+.erp-dev-tools.dt-puzzle .puzzle-edge-line {
+  fill: none;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-dasharray: 7 9;
+  animation: dt-puzzle-flow 1.2s linear infinite;
+}
+
+@keyframes dt-puzzle-flow {
+  to {
+    stroke-dashoffset: -32;
+  }
+}
+
+.erp-dev-tools.dt-puzzle .puzzle-edge.is-near .puzzle-edge-line {
+  stroke-width: 3.4;
+  animation-duration: 0.45s;
+}
+
+.erp-dev-tools.dt-puzzle .puzzle-edge.is-near .puzzle-edge-glow {
+  opacity: 0.32;
+}
+
+.erp-dev-tools.dt-puzzle .puzzle-edge-piece {
+  opacity: 0.95;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .erp-dev-tools.dt-puzzle .puzzle-edge-piece {
+    display: none;
+  }
+
+  .erp-dev-tools.dt-puzzle .puzzle-edge-line,
+  .erp-dev-tools.dt-puzzle .puzzle-rim.is-open,
+  .erp-dev-tools.dt-puzzle .puzzle-wrap.is-pulsing {
+    animation: none;
+  }
+}
+
+.erp-dev-tools.dt-puzzle .react-flow__controls {
+  margin: 16px;
+  overflow: hidden;
+  border: 1px solid var(--dt-ctrl-border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  box-shadow: 0 12px 35px rgba(15, 23, 42, 0.12);
+  backdrop-filter: blur(18px);
+}
+
+.erp-dev-tools.dt-puzzle .react-flow__controls-button {
+  width: 34px;
+  height: 34px;
+  border-bottom-color: var(--dt-ctrl-border);
+  background: transparent;
+  color: var(--dt-ctrl-ink);
+}
+
+.erp-dev-tools.dt-puzzle .react-flow__controls-button:hover {
+  background: var(--eh-soft, var(--surface-2));
+  color: var(--dt-ctrl-hover-ink);
+}
+
+@media (max-width: 620px) {
+  .erp-dev-tools.dt-puzzle input,
+  .erp-dev-tools.dt-puzzle select {
+    font-size: 16px;
+  }
+
+  .erp-dev-tools.dt-puzzle .react-flow__controls {
+    display: none !important;
+  }
+
+  /* Compact mode scrolls the page natively; let vertical touch gestures pass
+     through the pane and pieces instead of being captured by the canvas. */
+  .erp-dev-tools.dt-puzzle .flow-canvas .react-flow__pane,
+  .erp-dev-tools.dt-puzzle .flow-canvas .react-flow__node,
+  .erp-dev-tools.dt-puzzle .flow-canvas .react-flow__renderer {
+    touch-action: pan-y !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .erp-dev-tools.dt-puzzle *,
+  .erp-dev-tools.dt-puzzle *::before,
+  .erp-dev-tools.dt-puzzle *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}

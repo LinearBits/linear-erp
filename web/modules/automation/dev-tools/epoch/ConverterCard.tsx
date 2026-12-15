@@ -1,0 +1,247 @@
+import {
+  ArrowDownUp,
+  Check,
+  Copy,
+  History,
+  Link2,
+  Radio,
+  RotateCcw,
+  Wand2,
+  Zap,
+} from 'lucide-react';
+import { formatDate, formatTime } from '@erp/kit/format';
+import { PANEL, QUICK_BUTTON, SMALL_BUTTON } from '../shared/board';
+import { CardHeading } from '../shared/CardHeading';
+import { isDST } from './time-extras';
+import { formatClock, formatLongDate, formatZoneName } from './time-format';
+import type { EpochWorkspace } from './useEpochWorkspace';
+
+const HOUR = 3600000;
+const DAY = 86400000;
+
+const QUICK_JUMPS = [
+  ['−1 day', -DAY],
+  ['−1 hour', -HOUR],
+  ['+1 hour', HOUR],
+  ['+1 day', DAY],
+  ['+1 week', 7 * DAY],
+] as const;
+
+/** Card 01: type a timestamp or a date and see the other, in the chosen zone. */
+export function ConverterCard({
+  epoch,
+  onFocus,
+}: {
+  readonly epoch: EpochWorkspace;
+  readonly onFocus: () => void;
+}) {
+  const { moment, zone, copied, validEpoch, live } = epoch;
+  const heroDst = isDST(moment, zone);
+  return (
+    <section
+      className={`card converter-card w-full p-[clamp(16px,1.6vw,21px)] before:from-violet-500 ${PANEL}`}
+    >
+      <CardHeading
+        kind="hero"
+        eyebrow="text-violet-600 dark:text-violet-400"
+        step="01"
+        icon={<Zap size={12} fill="currentColor" />}
+        lead="Start here"
+        action="Convert"
+        title="Start with a moment."
+        onFocus={onFocus}
+      >
+        <div className="flex shrink-0 items-center gap-1.5">
+          <button
+            className="share-button nodrag grid size-9 place-items-center rounded-xl border border-edge bg-panel text-ink3 transition hover:-translate-y-px hover:border-[var(--eh)] hover:text-[var(--eh-ink)]"
+            type="button"
+            onClick={epoch.shareMoment}
+            aria-label="Copy shareable link to this moment"
+            title="Copy shareable link"
+          >
+            {copied === 'share' ? <Check size={15} /> : <Link2 size={15} />}
+          </button>
+          <button
+            className="now-button nodrag inline-flex min-h-9 shrink-0 items-center justify-center gap-2 rounded-xl bg-ink px-3.5 text-[11px] font-bold text-bg shadow-lg shadow-ink/15 transition hover:-translate-y-px dark:bg-[var(--eh)]"
+            type="button"
+            onClick={epoch.setCurrent}
+            aria-keyshortcuts="N"
+          >
+            <Radio size={14} /> Use now
+          </button>
+        </div>
+      </CardHeading>
+
+      <div className="converter-grid mt-3 grid grid-cols-[minmax(0,1fr)_32px_minmax(0,1fr)] items-end gap-2 max-[620px]:grid-cols-1">
+        <div
+          className={`field-shell min-w-0 rounded-[14px] border bg-panel2 px-2.5 pb-2 pt-2 transition focus-within:border-[var(--eh)] focus-within:ring-4 focus-within:ring-[var(--eh-soft-2)] ${validEpoch ? 'border-edge' : 'has-error border-bad'}`}
+        >
+          <label htmlFor="epoch-input">Unix timestamp</label>
+          <div className="field-control mt-1.5 flex min-w-0 items-center gap-1.5">
+            <input
+              className="h-7 min-w-0 w-full border-0 bg-transparent font-mono text-[clamp(14px,1.6vw,18px)] font-bold tracking-[-.045em] tabular-nums outline-none"
+              id="epoch-input"
+              inputMode="numeric"
+              autoComplete="off"
+              value={epoch.epochText}
+              onChange={epoch.changeEpoch}
+              onBlur={() => {
+                if (validEpoch && !live) epoch.recordRecent(moment);
+              }}
+              aria-invalid={!validEpoch}
+            />
+            <select
+              className="h-8 w-[108px] shrink-0 cursor-pointer border-0 border-s border-edge bg-transparent ps-3 font-sans text-[13px] font-semibold text-ink2 outline-none"
+              value={epoch.unit}
+              onChange={epoch.changeUnit}
+              aria-label="Timestamp precision"
+            >
+              <option value="seconds">seconds</option>
+              <option value="milliseconds">milliseconds</option>
+            </select>
+          </div>
+          {!validEpoch && <small>Enter a whole-number timestamp</small>}
+        </div>
+
+        <span
+          className="swap-mark mb-2.5 grid size-8 place-items-center rounded-full border border-edge bg-panel text-violet-600 max-[620px]:relative max-[620px]:z-10 max-[620px]:-my-3 max-[620px]:mx-auto max-[620px]:rotate-90 dark:text-violet-400"
+          aria-hidden="true"
+        >
+          <ArrowDownUp size={16} />
+        </span>
+
+        <div className="field-shell min-w-0 rounded-[14px] border border-edge bg-panel2 px-2.5 pb-2 pt-2 transition focus-within:border-[var(--eh)] focus-within:ring-4 focus-within:ring-[var(--eh-soft-2)]">
+          <div className="field-label-row flex items-center justify-between gap-2">
+            <label htmlFor="date-input">Local date &amp; time</label>
+            <select
+              className="max-w-[112px] cursor-pointer border-0 bg-transparent font-sans text-[12px] font-semibold text-violet-600 outline-none dark:text-violet-400"
+              value={zone}
+              onChange={(event) => epoch.setZone(event.target.value)}
+              aria-label="Output time zone"
+            >
+              {epoch.allZones.map((entry) => (
+                <option key={entry.id} value={entry.id}>
+                  {entry.city}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field-control date-control mt-1.5 flex min-w-0 items-center gap-1.5">
+            <input
+              className="h-7 min-w-0 w-full border-0 bg-transparent font-mono text-[13px] font-bold tracking-[-.03em] tabular-nums outline-none"
+              id="date-input"
+              type="datetime-local"
+              step="1"
+              value={epoch.dateText}
+              onChange={epoch.changeDate}
+              onBlur={() => {
+                if (!live) epoch.recordRecent(moment);
+              }}
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className="hero-result mt-2 grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 rounded-[14px] bg-gradient-to-r from-violet-50 to-emerald-50/70 px-3 py-2.5 dark:from-violet-500/15 dark:to-emerald-500/10 max-[620px]:grid-cols-[1fr_auto]">
+        <div>
+          <span className="block text-[9px] font-extrabold uppercase tracking-[.07em] text-violet-600 dark:text-violet-400">
+            {epoch.allZones.find((entry) => entry.id === zone)?.city} ·{' '}
+            {formatZoneName(moment, zone)}
+            {heroDst ? ' · DST' : ''}
+          </span>
+          <strong className="mt-1 block truncate text-xs font-bold">
+            {formatLongDate(moment, zone)}
+          </strong>
+        </div>
+        <time className="font-mono text-[clamp(19px,2.25vw,28px)] font-bold tracking-[-.05em] tabular-nums text-violet-600 dark:text-violet-400">
+          {formatClock(moment, zone)}
+        </time>
+        <button
+          className="copy-primary inline-flex min-h-9 items-center justify-center gap-2 rounded-xl bg-violet-600 px-3 text-[11px] font-bold text-white shadow-lg shadow-violet-600/20 transition hover:-translate-y-px max-[620px]:col-span-2"
+          type="button"
+          onClick={() => epoch.copy(epoch.iso, 'hero-iso')}
+          aria-keyshortcuts="C"
+        >
+          {copied === 'hero-iso' ? <Check size={15} /> : <Copy size={15} />}
+          {copied === 'hero-iso' ? 'Copied' : 'Copy ISO'}
+        </button>
+      </div>
+
+      <div
+        className="quick-actions quick-scroll nowheel mt-2 flex items-center gap-1 overflow-x-auto max-[620px]:-me-4 max-[620px]:pe-4"
+        role="group"
+        aria-label="Quick time adjustments"
+      >
+        <span className="me-1 shrink-0 font-sans text-[12px] font-normal uppercase tracking-[.04em] text-ink3">
+          Quick jump
+        </span>
+        {QUICK_JUMPS.map(([label, amount]) => (
+          <button
+            key={label}
+            className={QUICK_BUTTON}
+            type="button"
+            onClick={() => epoch.shiftMoment(amount)}
+          >
+            {label}
+          </button>
+        ))}
+        <button className={QUICK_BUTTON} type="button" onClick={epoch.startOfDay}>
+          <RotateCcw size={14} /> Start of day
+        </button>
+      </div>
+
+      <form
+        className="natural-row mt-2 flex items-center gap-1.5"
+        onSubmit={(event) => {
+          event.preventDefault();
+          epoch.applyNaturalJump();
+        }}
+      >
+        <span
+          className="grid size-8 shrink-0 place-items-center rounded-lg bg-violet-500/10 text-violet-600 dark:text-violet-400"
+          aria-hidden="true"
+        >
+          <Wand2 size={13} />
+        </span>
+        <input
+          className={`h-8 w-full min-w-0 rounded-lg border bg-panel px-2.5 font-mono text-[11px] tabular-nums outline-none transition placeholder:font-sans placeholder:text-ink3 focus:border-[var(--eh)] ${epoch.naturalError ? 'border-bad' : 'border-edge'}`}
+          value={epoch.naturalText}
+          onChange={(event) => epoch.changeNaturalText(event.target.value)}
+          placeholder='Smart jump — try "+2h", "tomorrow 9am", "next fri", then Enter'
+          aria-label="Smart jump expression"
+          aria-invalid={epoch.naturalError}
+          enterKeyHint="go"
+          autoComplete="off"
+          autoCapitalize="off"
+          spellCheck={false}
+        />
+        <button type="submit" className="sr-only" tabIndex={-1}>
+          Apply smart jump
+        </button>
+      </form>
+
+      {epoch.mounted && epoch.recents.length > 0 && (
+        <div
+          className="recents-row quick-scroll nowheel mt-2 flex items-center gap-1 overflow-x-auto"
+          role="group"
+          aria-label="Recently used moments"
+        >
+          <span className="me-1 inline-flex shrink-0 items-center gap-1 font-sans text-[11px] uppercase tracking-[.04em] text-ink3">
+            <History size={11} /> Recent
+          </span>
+          {epoch.recents.map((entry) => (
+            <button
+              className={`${SMALL_BUTTON} nodrag shrink-0 font-mono tabular-nums`}
+              type="button"
+              key={entry}
+              onClick={() => epoch.restoreRecent(entry)}
+              title={new Date(entry).toISOString()}
+            >
+              {`${formatDate(entry, { year: false })} ${formatTime(entry, { hourCycle: 'h23' })}`}
+            </button>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}

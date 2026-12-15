@@ -1,0 +1,152 @@
+[
+  {
+    "name": "damaged_no_fee",
+    "label": "Damaged item after 20 days",
+    "description": "Damaged goods are taken back without a restocking fee.",
+    "input": {
+      "sale_age_days": 20,
+      "reason": "damaged",
+      "item_count": 1,
+      "return_value": 450,
+      "return_window_days": 60,
+      "return_fee_free_days": 14,
+      "return_change_of_mind_fee_pct": 15
+    },
+    "expected": {
+      "allowed": true,
+      "restocking_fee_pct": 0
+    }
+  },
+  {
+    "name": "recent_change_of_mind",
+    "label": "Change of mind within a week",
+    "description": "A quick change-of-mind return has no fee.",
+    "input": {
+      "sale_age_days": 3,
+      "reason": "change_of_mind",
+      "item_count": 1,
+      "return_value": 320,
+      "return_window_days": 60,
+      "return_fee_free_days": 14,
+      "return_change_of_mind_fee_pct": 15
+    },
+    "expected": {
+      "allowed": true,
+      "restocking_fee_pct": 0
+    }
+  },
+  {
+    "name": "change_of_mind_restocking",
+    "label": "Change of mind after 20 days",
+    "description": "Late change-of-mind returns carry a restocking fee.",
+    "input": {
+      "sale_age_days": 20,
+      "reason": "change_of_mind",
+      "item_count": 2,
+      "return_value": 900,
+      "return_window_days": 60,
+      "return_fee_free_days": 14,
+      "return_change_of_mind_fee_pct": 15
+    },
+    "expected": {
+      "allowed": true,
+      "restocking_fee_pct": 15
+    },
+    "templates": {
+      "variant:pos.return.strict": {
+        "allowed": true,
+        "restocking_fee_pct": 20
+      }
+    }
+  },
+  {
+    "name": "final_sale_blocked",
+    "label": "Clearance item",
+    "description": "Final-sale items cannot be returned.",
+    "input": {
+      "sale_age_days": 5,
+      "reason": "final_sale",
+      "item_count": 1,
+      "return_value": 150,
+      "return_window_days": 60,
+      "return_fee_free_days": 14,
+      "return_change_of_mind_fee_pct": 15
+    },
+    "expected": {
+      "allowed": false,
+      "rejection_reason": "Final sale items cannot be returned"
+    }
+  },
+  {
+    "name": "expired_return",
+    "label": "Return after 75 days",
+    "description": "The return window has closed.",
+    "input": {
+      "sale_age_days": 75,
+      "reason": "change_of_mind",
+      "item_count": 1,
+      "return_value": 600,
+      "return_window_days": 60,
+      "return_fee_free_days": 14,
+      "return_change_of_mind_fee_pct": 15
+    },
+    "expected": {
+      "allowed": false,
+      "rejection_reason": "Return window exceeded"
+    },
+    "templates": {
+      "variant:pos.return.strict": {
+        "allowed": false,
+        "rejection_reason": "Return window exceeded (30 days)"
+      }
+    }
+  },
+  {
+    "name": "settings_shorter_window_and_fee",
+    "label": "Window 30 days, fee 10%",
+    "description": "With Settings → POS set to a 30-day window and a 10% change-of-mind fee after 7 days, a 20-day change-of-mind return pays 10%.",
+    "input": {
+      "sale_age_days": 20,
+      "reason": "change_of_mind",
+      "item_count": 1,
+      "return_value": 500,
+      "return_window_days": 30,
+      "return_fee_free_days": 7,
+      "return_change_of_mind_fee_pct": 10
+    },
+    "expected": {
+      "allowed": true,
+      "restocking_fee_pct": 10
+    },
+    "templates": {
+      "variant:pos.return.strict": {
+        "allowed": true,
+        "restocking_fee_pct": 20
+      }
+    }
+  },
+  {
+    "name": "settings_window_closes_earlier",
+    "label": "40 days, window 30",
+    "description": "A 30-day window in Settings → POS refuses a 40-day-old sale.",
+    "input": {
+      "sale_age_days": 40,
+      "reason": "damaged",
+      "item_count": 1,
+      "return_value": 200,
+      "return_window_days": 30,
+      "return_fee_free_days": 14,
+      "return_change_of_mind_fee_pct": 15
+    },
+    "expected": {
+      "allowed": false,
+      "rejection_reason": "Return window exceeded"
+    },
+    "templates": {
+      "variant:pos.return.strict": {
+        "allowed": false,
+        "rejection_reason": "Return window exceeded (30 days)"
+      }
+    }
+  }
+]

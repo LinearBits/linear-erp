@@ -1,0 +1,402 @@
+import { useId, type RefObject } from 'react';
+import {
+  Columns3,
+  KanbanSquare,
+  Layers,
+  LayoutGrid,
+  PanelRight,
+  Rows3,
+  Rows4,
+  Search,
+  Table2,
+  Workflow,
+  X,
+} from 'lucide-react';
+import { chromeText, cn, focusRing, INPUT_CLS } from '@linearbits/sdk/ui';
+import type { ErpEntityField, ErpEntitySurface, ErpRecord } from '@erp/kit/entity';
+import type { ErpFilterValue } from '@erp/kit/entityViews';
+import {
+  ERP_DENSITY_LABEL,
+  ERP_DENSITIES,
+  updateErpPrefs,
+  useErpPrefs,
+  withColumnOrder,
+  withColumnsReset,
+  withHiddenColumns,
+  withPinnedColumn,
+} from '@erp/hooks/useErpPrefs';
+import { ColumnMenu } from './ColumnMenu';
+import { DownloadResultsButton, type ExportFormat } from './DownloadResultsButton';
+import { EntityFilterChips, EntityFilterMenu } from './EntityFilterBar';
+import { EntityStarterToolbarButton } from './EntityStarterGallery';
+import { EntityViewsMenu } from './EntityViewsMenu';
+import { ErpMenu } from './ErpMenu';
+import { ScrollFade } from './ScrollFade';
+import { Segments, type SegmentOption } from './Segments';
+import type { EntityLayout } from './useEntityTableParams';
+import './studioList.css';
+
+interface EntityTableToolbarProps {
+  surface: ErpEntitySurface;
+  surfaceKey: string;
+  tabs: readonly SegmentOption<string>[];
+  status: string;
+  mode: EntityLayout;
+  hasBoard: boolean;
+  groupBy?: string | null | undefined;
+  groupByFields?: readonly ErpEntityField[] | undefined;
+  query: string;
+  q: string;
+  filters: Record<string, ErpFilterValue>;
+  filterFields: readonly ErpEntityField[];
+  boardFilter: Record<string, unknown>;
+  filter: Record<string, unknown>;
+  searchRef: RefObject<HTMLInputElement | null>;
+  filterTrigger: () => HTMLElement | null;
+  searchFor: (draft: string) => string;
+  summaryText: string;
+  allColumns: readonly ErpEntityField[];
+  shownFields: readonly ErpEntityField[];
+  hidden: ReadonlySet<string>;
+  exporting: boolean;
+  emptyExport: boolean;
+  onStatusChange: (value: string) => void;
+  onQueryChange: (value: string) => void;
+  onCompositionStart: () => void;
+  onCompositionEnd: (value: string) => void;
+  onCommitQuery: (value: string) => void;
+  onFilterChange: (key: string, value: ErpFilterValue | null) => void;
+  onClearFilters: () => void;
+  onGroupByChange?: ((key: string | null) => void) | undefined;
+  onModeChange: (mode: EntityLayout) => void;
+  onApplySavedSearch: (search: string) => void;
+  onOpenAutomations: () => void;
+  onExportCsv: (selection?: readonly ErpRecord[], format?: ExportFormat) => Promise<void>;
+}
+
+/** Filter segments, live search, layout/density/column controls, and CSV export bar. */
+export function EntityTableToolbar({
+  surface,
+  surfaceKey,
+  tabs,
+  status,
+  mode,
+  hasBoard,
+  groupBy = null,
+  groupByFields = [],
+  query,
+  q,
+  filters,
+  filterFields,
+  boardFilter,
+  filter,
+  searchRef,
+  filterTrigger,
+  searchFor,
+  summaryText,
+  allColumns,
+  shownFields,
+  hidden,
+  exporting,
+  emptyExport,
+  onStatusChange,
+  onQueryChange,
+  onCompositionStart,
+  onCompositionEnd,
+  onCommitQuery,
+  onFilterChange,
+  onClearFilters,
+  onGroupByChange,
+  onModeChange,
+  onApplySavedSearch,
+  onOpenAutomations,
+  onExportCsv,
+}: EntityTableToolbarProps) {
+  const searchId = useId();
+  const prefs = useErpPrefs();
+  const selectColumns = (columns: readonly string[]) =>
+    updateErpPrefs((saved) => withHiddenColumns(saved, surfaceKey, columns));
+
+  return (
+    <>
+      <div className="erp-studio-tools flex min-w-0 flex-wrap items-center gap-1.5">
+        {tabs.length > 0 && mode !== 'board' && (
+          <ScrollFade className="erp-studio-filters max-w-full basis-full" revealOnResize>
+            <Segments
+              label={`${surface.noun} status`}
+              options={tabs}
+              value={status}
+              onChange={onStatusChange}
+            />
+          </ScrollFade>
+        )}
+        <div className="relative min-w-0 basis-full sm:max-w-sm sm:min-w-44 sm:flex-1">
+          <label className="sr-only" htmlFor={searchId}>
+            Search {surface.title}
+          </label>
+          <Search
+            aria-hidden="true"
+            className="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-ink3"
+          />
+          <input
+            id={searchId}
+            ref={searchRef}
+            type="search"
+            value={query}
+            placeholder={`Search ${surface.title.toLowerCase()}`}
+            aria-keyshortcuts="/"
+            onChange={(e) => onQueryChange(e.target.value)}
+            onCompositionStart={onCompositionStart}
+            onCompositionEnd={(e) => onCompositionEnd(e.currentTarget.value)}
+            onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing) return;
+              if (e.key === 'Enter' || (e.key === 'Escape' && (query || q))) {
+                e.preventDefault();
+                onCommitQuery(e.key === 'Escape' ? '' : query);
+              }
+            }}
+            className={cn(
+              INPUT_CLS,
+              'shared-text-input ps-8 pe-9 [&::-webkit-search-cancel-button]:appearance-none',
+            )}
+          />
+          {query || q ? (
+            <button
+              type="button"
+              aria-label="Clear record search"
+              onClick={() => {
+                onCommitQuery('');
+                searchRef.current?.focus();
+              }}
+              className={cn(
+                focusRing,
+                'absolute end-0.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded text-ink3 hover:bg-panel2 hover:text-ink',
+              )}
+            >
+              <X aria-hidden="true" className="size-4" />
+            </button>
+          ) : (
+            <kbd
+              aria-hidden="true"
+              className="erp-kbd pointer-events-none absolute end-2 top-1/2 hidden -translate-y-1/2 sm:inline-flex"
+            >
+              /
+            </kbd>
+          )}
+        </div>
+        <EntityFilterMenu
+          fields={filterFields}
+          filters={filters}
+          onChange={onFilterChange}
+          countScope={{
+            entity: surface.entity,
+            filter: mode === 'board' ? boardFilter : filter,
+            q,
+            searchFields: surface.searchFields,
+          }}
+        />
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:ms-auto">
+          <p
+            className={cn(chromeText.xs, 'px-1 py-0.5 font-medium text-ink3 tabular-nums')}
+            aria-live="polite"
+          >
+            {summaryText}
+          </p>
+          <div className="inline-flex max-w-full flex-wrap items-center gap-0.5">
+            <div
+              role="group"
+              aria-label="Layout"
+              className="flex h-7 items-center rounded-[calc(var(--radius)-2px)] border border-edge/70 bg-panel p-0.5 pointer-coarse:h-11"
+            >
+              {(
+                [
+                  ['table', 'Table', Table2],
+                  ['review', 'Review', PanelRight],
+                  ['cards', 'Cards', LayoutGrid],
+                  ...(hasBoard ? ([['board', 'Board', KanbanSquare]] as const) : []),
+                ] as const
+              ).map(([value, label, ModeIcon]) => (
+                <button
+                  key={value}
+                  type="button"
+                  title={`${label} layout`}
+                  aria-label={`${label} layout`}
+                  aria-pressed={mode === value}
+                  onClick={() => onModeChange(value)}
+                  className={cn(
+                    'grid h-full w-6 place-items-center rounded-[calc(var(--radius)-4px)] text-ink3 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/70 focus-visible:outline-none pointer-coarse:w-11',
+                    mode === value && 'bg-[var(--eh-soft-2)] text-[var(--eh-ink)]',
+                  )}
+                >
+                  <ModeIcon aria-hidden="true" className="size-3.5" />
+                </button>
+              ))}
+            </div>
+            {mode === 'table' && groupByFields.length > 0 && onGroupByChange && (
+              <ErpMenu
+                label={
+                  groupBy
+                    ? `Grouped by ${groupByFields.find((f) => f.key === groupBy)?.label ?? groupBy}`
+                    : 'Group rows'
+                }
+                icon={<Layers aria-hidden="true" className="size-3.5" />}
+                text={
+                  groupBy
+                    ? `By ${groupByFields.find((f) => f.key === groupBy)?.label ?? groupBy}`
+                    : undefined
+                }
+              >
+                {(close) => (
+                  <div className="flex w-48 flex-col gap-0.5">
+                    <p className={cn(chromeText.xs, 'px-1.5 pb-1 font-semibold text-ink3')}>
+                      Group by
+                    </p>
+                    <button
+                      type="button"
+                      aria-pressed={groupBy === null}
+                      onClick={() => {
+                        onGroupByChange(null);
+                        close();
+                      }}
+                      className={cn(
+                        chromeText.sm,
+                        focusRing,
+                        'rounded px-1.5 py-1 text-left text-ink2 hover:bg-panel2 hover:text-ink',
+                        groupBy === null && 'bg-[var(--eh-soft)] font-medium text-ink',
+                      )}
+                    >
+                      None (flat table)
+                    </button>
+                    {groupByFields.map((field) => (
+                      <button
+                        key={field.key}
+                        type="button"
+                        aria-pressed={groupBy === field.key}
+                        onClick={() => {
+                          onGroupByChange(groupBy === field.key ? null : field.key);
+                          close();
+                        }}
+                        className={cn(
+                          chromeText.sm,
+                          focusRing,
+                          'rounded px-1.5 py-1 text-left text-ink2 hover:bg-panel2 hover:text-ink',
+                          groupBy === field.key && 'bg-[var(--eh-soft)] font-medium text-ink',
+                        )}
+                      >
+                        {field.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </ErpMenu>
+            )}
+            <EntityViewsMenu
+              surfaceKey={surfaceKey}
+              current={searchFor(query)}
+              onApply={onApplySavedSearch}
+            />
+            {mode === 'table' && (
+              <ErpMenu
+                label={`Row density: ${ERP_DENSITY_LABEL[prefs.density]}`}
+                icon={
+                  prefs.density === 'compact' ? (
+                    <Rows3 aria-hidden="true" className="size-3.5" />
+                  ) : (
+                    <Rows4 aria-hidden="true" className="size-3.5" />
+                  )
+                }
+              >
+                {() => (
+                  <fieldset className="flex flex-col gap-0.5">
+                    <legend className={cn(chromeText.xs, 'px-1.5 pb-1 font-semibold text-ink3')}>
+                      Row density
+                    </legend>
+                    {ERP_DENSITIES.map((density) => (
+                      <label
+                        key={density}
+                        className={cn(
+                          chromeText.sm,
+                          'flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 hover:bg-panel2',
+                        )}
+                      >
+                        <input
+                          type="radio"
+                          name={`density-${searchId}`}
+                          checked={prefs.density === density}
+                          onChange={() => updateErpPrefs((saved) => ({ ...saved, density }))}
+                          className="accent-[var(--eh)]"
+                        />
+                        {ERP_DENSITY_LABEL[density]}
+                      </label>
+                    ))}
+                  </fieldset>
+                )}
+              </ErpMenu>
+            )}
+            {mode === 'table' && allColumns.length > 1 && (
+              <ErpMenu
+                label="Choose columns"
+                icon={<Columns3 aria-hidden="true" className="size-3.5" />}
+              >
+                {() => (
+                  <ColumnMenu
+                    columns={allColumns}
+                    shownColumns={shownFields}
+                    pinnedColumn={prefs.pinnedColumns[surfaceKey]}
+                    hasCustomLayout={Boolean(
+                      (prefs.columnOrder[surfaceKey]?.length ?? 0) > 0 ||
+                      prefs.pinnedColumns[surfaceKey],
+                    )}
+                    hasHiddenColumns={hidden.size > 0}
+                    onToggle={(key) =>
+                      selectColumns(
+                        hidden.has(key)
+                          ? [...hidden].filter((item) => item !== key)
+                          : [...hidden, key],
+                      )
+                    }
+                    onReorder={(ordered) =>
+                      updateErpPrefs((saved) => withColumnOrder(saved, surfaceKey, ordered))
+                    }
+                    onPin={(key) =>
+                      updateErpPrefs((saved) => withPinnedColumn(saved, surfaceKey, key))
+                    }
+                    onShowAll={() => selectColumns([])}
+                    onResetLayout={() =>
+                      updateErpPrefs((saved) => withColumnsReset(saved, surfaceKey))
+                    }
+                  />
+                )}
+              </ErpMenu>
+            )}
+            <EntityStarterToolbarButton surface={surface} />
+            <button
+              type="button"
+              title="Automations and business rules for this entity"
+              aria-label={`Automations for ${surface.title.toLowerCase()}`}
+              onClick={onOpenAutomations}
+              className="erp-tool inline-flex h-7 items-center gap-1 rounded-[calc(var(--radius)-2px)] border border-transparent bg-panel/80 px-2 text-[0.72rem] font-medium text-ink2 hover:border-edge hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/70 focus-visible:outline-none pointer-coarse:h-11"
+            >
+              <Workflow aria-hidden="true" className="size-3.5" />
+              <span className="max-sm:sr-only">Automations</span>
+            </button>
+            <DownloadResultsButton
+              title={surface.title}
+              disabled={emptyExport}
+              busy={exporting}
+              onExport={(format) => void onExportCsv(undefined, format)}
+            />
+          </div>
+        </div>
+      </div>
+
+      <EntityFilterChips
+        fields={filterFields}
+        filters={filters}
+        onChange={onFilterChange}
+        onClear={onClearFilters}
+        fallback={filterTrigger}
+      />
+    </>
+  );
+}

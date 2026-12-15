@@ -1,0 +1,192 @@
+import { Suspense, lazy, type ReactNode } from 'react';
+import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
+import '@erp/platform/rbacAliases';
+import { useSiteConfig } from '@/platform/config/siteConfigContext';
+import { ERP_LAUNCH_PARAMS, ERP_PATHS } from '@erp/erpPaths';
+import { ErpRegistryProvider } from '@erp/components/ErpRegistry';
+import { ErpLayout } from '@erp/shell/ErpLayout';
+import { ERP_MODULES, loadSharedWorkflowPage } from '@erp/shell/moduleRegistry';
+import { ErpRoutes } from '@erp/shell/ErpRoutes';
+import { ErpRuntimeUnavailable, useErpRuntimeMounted } from '@erp/shell/erpRuntime';
+import { PublicSiteFrame } from '@erp/shell/public/PublicSiteFrame';
+import { WorkspaceGate } from '@erp/shell/WorkspaceGate';
+import '../styles/erp.css';
+
+const PublicHomePage = lazy(() =>
+  import('@erp/shell/public/PublicSitePages').then((m) => ({ default: m.PublicHomePage })),
+);
+const PublicProductOverviewPage = lazy(() =>
+  import('@erp/shell/public/PublicSitePages').then((m) => ({
+    default: m.PublicProductOverviewPage,
+  })),
+);
+const PublicModulePage = lazy(() =>
+  import('@erp/shell/public/PublicSitePages').then((m) => ({ default: m.PublicModulePage })),
+);
+const PublicFeaturesIndexPage = lazy(() =>
+  import('@erp/shell/public/PublicSitePages').then((m) => ({ default: m.PublicFeaturesIndexPage })),
+);
+const PublicFeatureDetailPage = lazy(() =>
+  import('@erp/shell/public/PublicSitePages').then((m) => ({ default: m.PublicFeatureDetailPage })),
+);
+const PublicPricingPage = lazy(() =>
+  import('@erp/shell/public/PublicSitePages').then((m) => ({ default: m.PublicPricingPage })),
+);
+const PublicSolutionPage = lazy(() =>
+  import('@erp/shell/public/PublicSitePages').then((m) => ({ default: m.PublicSolutionPage })),
+);
+const PublicLegalPage = lazy(() =>
+  import('@erp/shell/public/PublicSitePages').then((m) => ({ default: m.PublicLegalPage })),
+);
+const InterviewGuestPage = lazy(() =>
+  import('@erp/shell/public/GuestFlowsPages').then((m) => ({ default: m.InterviewGuestPage })),
+);
+const WorkflowSharePage = lazy(loadSharedWorkflowPage);
+const AcceptInvitePage = lazy(() =>
+  import('@erp/shell/public/GuestFlowsPages').then((m) => ({ default: m.AcceptInvitePage })),
+);
+const TenantOnboardingPage = lazy(() =>
+  import('@erp/shell/public/GuestFlowsPages').then((m) => ({ default: m.TenantOnboardingPage })),
+);
+const PublicCustomerSignupPage = lazy(() =>
+  import('@erp/shell/public/GuestFlowsPages').then((m) => ({
+    default: m.PublicCustomerSignupPage,
+  })),
+);
+
+function ShellLoading() {
+  return (
+    <div className="p-8 text-center text-sm text-ink3" role="status">
+      Loading Linear ERP…
+    </div>
+  );
+}
+
+/** Guest flows call the ERP runtime directly, so they wait for it to be mounted. */
+function GuestFlow({
+  feature,
+  children,
+}: {
+  readonly feature: string;
+  readonly children: ReactNode;
+}) {
+  const runtimeMounted = useErpRuntimeMounted();
+  if (runtimeMounted) return <>{children}</>;
+  return (
+    <div className="erp-root flex min-h-screen flex-col bg-bg text-ink">
+      <ErpRuntimeUnavailable
+        feature={feature}
+        action={
+          <Link
+            to={ERP_PATHS.home}
+            className={cn(
+              chromeText.sm,
+              focusRing,
+              'text-accent underline-offset-2 hover:underline',
+            )}
+          >
+            Explore Linear ERP
+          </Link>
+        }
+      />
+    </div>
+  );
+}
+
+function ErpIndexRoute() {
+  const { search, hash } = useLocation();
+  const params = new URLSearchParams(search);
+  if (params.has(ERP_LAUNCH_PARAMS.tenant) || params.has(ERP_LAUNCH_PARAMS.company)) {
+    return <Navigate to={{ pathname: ERP_PATHS.workspace, search, hash }} replace />;
+  }
+  return <PublicHomePage />;
+}
+
+/**
+ * `/erp/*` route subtree mounted inside the app router.
+ * `/erp` and marketing routes render the unified ERP overview;
+ * `/erp/workspace` and module paths enter the ERP workspace shell.
+ */
+export function ErpRouterShell() {
+  const { settled } = useSiteConfig();
+  if (!settled) return <ShellLoading />;
+  return (
+    <ErpRegistryProvider modules={ERP_MODULES}>
+      <Suspense fallback={<ShellLoading />}>
+        <Routes>
+          {/* Unified ERP public overview & marketing routes */}
+          <Route path="/erp" element={<ErpIndexRoute />} />
+          <Route path="/erp/site" element={<PublicHomePage />} />
+          <Route path="/erp/welcome" element={<PublicHomePage />} />
+          <Route path="/erp/product" element={<PublicProductOverviewPage />} />
+          <Route path="/erp/product/:slug" element={<PublicModulePage />} />
+          <Route path="/erp/features" element={<PublicFeaturesIndexPage />} />
+          <Route path="/erp/features/:slug" element={<PublicFeatureDetailPage />} />
+          <Route path="/erp/pricing" element={<PublicPricingPage />} />
+          <Route path="/erp/solutions/:slug" element={<PublicSolutionPage />} />
+          <Route path="/erp/legal/:slug" element={<PublicLegalPage />} />
+
+          {/* Unauthenticated guest & onboarding flows */}
+          <Route
+            path="/erp/interview/:token"
+            element={
+              <GuestFlow feature="Interview room">
+                <InterviewGuestPage />
+              </GuestFlow>
+            }
+          />
+          {['/erp/workflow/shared/:token', '/erp/workflow/share/:token'].map((path) => (
+            <Route
+              key={path}
+              path={path}
+              element={
+                <GuestFlow feature="Shared workflow">
+                  <PublicSiteFrame showHeader={false}>
+                    <WorkflowSharePage />
+                  </PublicSiteFrame>
+                </GuestFlow>
+              }
+            />
+          ))}
+          <Route
+            path={ERP_PATHS.acceptInvite}
+            element={
+              <GuestFlow feature="Workspace invitation">
+                <AcceptInvitePage />
+              </GuestFlow>
+            }
+          />
+          <Route
+            path={ERP_PATHS.onboarding}
+            element={
+              <GuestFlow feature="Company ERP onboarding">
+                <TenantOnboardingPage />
+              </GuestFlow>
+            }
+          />
+          <Route
+            path={ERP_PATHS.customerSignup}
+            element={
+              <GuestFlow feature="Customer sign-up">
+                <PublicCustomerSignupPage />
+              </GuestFlow>
+            }
+          />
+
+          {/* Authenticated workspace & personal modules */}
+          <Route
+            path="/erp/*"
+            element={
+              <WorkspaceGate>
+                <ErpLayout>
+                  <ErpRoutes />
+                </ErpLayout>
+              </WorkspaceGate>
+            }
+          />
+        </Routes>
+      </Suspense>
+    </ErpRegistryProvider>
+  );
+}

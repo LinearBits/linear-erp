@@ -1,0 +1,33 @@
+[
+  {
+    "name": "valid_redemption",
+    "label": "Redeem 50 of 500 points",
+    "description": "The customer has enough points: the redemption goes through.",
+    "input": {
+      "customer_id": "cus-mona-hassan",
+      "points_to_redeem": 50,
+      "points_balance": 500,
+      "redemption_value": 5,
+      "customer_tier": "gold"
+    },
+    "expected": {
+      "valid": true
+    }
+  },
+  {
+    "name": "insufficient_balance_blocked",
+    "label": "Redeem more points than held",
+    "description": "600 points requested with only 500 in the balance.",
+    "input": {
+      "customer_id": "cus-youssef-ali",
+      "points_to_redeem": 600,
+      "points_balance": 500,
+      "redemption_value": 60,
+      "customer_tier": "silver"
+    },
+    "expected": {
+      "valid": false,
+      "reason": "Insufficient points balance"
+    }
+  }
+]

@@ -1,0 +1,48 @@
+{
+  "nodes": [
+    {
+      "id": "in",
+      "type": "logic-input",
+      "name": "Input",
+      "position": {
+        "x": 80,
+        "y": 200
+      }
+    },
+    {
+      "id": "policy",
+      "type": "decision-table",
+      "name": "Close policy",
+      "position": {
+        "x": 280,
+        "y": 200
+      },
+      "metadata": {
+        "tableId": "platform-default"
+      }
+    },
+    {
+      "id": "out",
+      "type": "logic-output",
+      "name": "Output",
+      "position": {
+        "x": 480,
+        "y": 200
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source": "in",
+      "target": "policy",
+      "sourceOutput": "payload",
+      "targetInput": "input"
+    },
+    {
+      "source": "policy",
+      "target": "out",
+      "sourceOutput": "context",
+      "targetInput": "result"
+    }
+  ]
+}

@@ -1,0 +1,334 @@
+import { useState, type ReactNode } from 'react';
+import { Banknote, CheckCircle2, CreditCard, Gift, Repeat, Sparkles, Wallet } from 'lucide-react';
+import { Btn, chromeText, cn, Field, TextInput } from '@linearbits/sdk/ui';
+import { formatMoney, formatQuantity } from '@erp/kit/format';
+import { ErpFormError } from '@erp/components/ErpFormError';
+import { Segments } from '@erp/components/Segments';
+import { parseAmount, roundMoney } from '../lib/checkout';
+import { verifyGiftCard, type VerifiedGiftCard } from '../lib/posApi';
+import type { TenderEntry } from '../lib/tender';
+import { PrintedReceipt } from './PrintedReceipt';
+import { errorText } from '../lib/errors';
+import type { SaleReceipt } from '../lib/receiptTypes';
+
+export type { SaleReceipt };
+
+export type Method = 'cash' | 'card' | 'gift_card' | 'loyalty' | 'store_credit' | 'exchange_credit';
+
+export const METHOD_ICON: Readonly<Record<Method, ReactNode>> = {
+  cash: <Banknote className="size-3.5" />,
+  card: <CreditCard className="size-3.5" />,
+  gift_card: <Gift className="size-3.5" />,
+  loyalty: <Sparkles className="size-3.5" />,
+  store_credit: <Wallet className="size-3.5" />,
+  exchange_credit: <Repeat className="size-3.5" />,
+};
+
+export type TipSelection = 0 | 10 | 15 | 20 | 'custom';
+
+/** Quick tip buttons + custom input; tip is recorded separately from revenue in backend POS accounting. */
+export function TipPicker({
+  tipPct,
+  customTip,
+  tipAmount,
+  money,
+  onSelectPct,
+  onCustomChange,
+}: {
+  readonly tipPct: TipSelection;
+  readonly customTip: string;
+  readonly tipAmount: number;
+  readonly money: (n: number) => string;
+  readonly onSelectPct: (pct: TipSelection) => void;
+  readonly onCustomChange: (value: string) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5 rounded-[var(--radius)] border border-edge bg-panel2 px-2.5 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className={cn(chromeText.xs, 'font-medium text-ink2')}>
+          Tip {tipAmount > 0 ? `· ${money(tipAmount)}` : ''}
+        </span>
+        <div className="flex flex-wrap items-center gap-1">
+          {([0, 10, 15, 20, 'custom'] as const).map((opt) => (
+            <Btn
+              key={String(opt)}
+              size="xs"
+              variant={tipPct === opt ? 'primary' : 'quiet'}
+              onClick={() => onSelectPct(opt)}
+            >
+              {opt === 0 ? 'None' : opt === 'custom' ? 'Custom' : `${opt}%`}
+            </Btn>
+          ))}
+        </div>
+      </div>
+      {tipPct === 'custom' && (
+        <TextInput
+          inputMode="decimal"
+          autoComplete="off"
+          value={customTip}
+          placeholder="0.00"
+          aria-label="Custom tip amount"
+          onChange={(e) => onCustomChange(e.target.value)}
+        />
+      )}
+    </div>
+  );
+}
+
+let entrySeq = 0;
+/** A fresh id for a tender on the sale (one per added payment). */
+export const nextTenderId = () => `t${(entrySeq += 1)}`;
+
+function Row({
+  label,
+  value,
+  strong,
+}: {
+  readonly label: string;
+  readonly value: string;
+  readonly strong?: boolean;
+}) {
+  return (
+    <div className="contents">
+      <dt className={strong ? 'font-semibold text-ink' : 'text-ink3'}>{label}</dt>
+      <dd className={cn('erp-num m-0', strong ? 'font-semibold text-ink' : 'text-ink')}>{value}</dd>
+    </div>
+  );
+}
+
+/** The booked sale: what was bought, how it was paid, the change, and the printed copy. */
+export function ReceiptView({
+  receipt,
+  currency,
+  extra,
+}: {
+  readonly receipt: SaleReceipt;
+  readonly currency: string;
+  /** Shown under the booked line, on either view (the gift cards the sale issued). */
+  readonly extra?: ReactNode;
+}) {
+  const [view, setView] = useState<'summary' | 'printed'>('summary');
+  const money = (n: number) => formatMoney(n, currency || undefined);
+  return (
+    <div className="flex flex-col gap-4">
+      <p
+        role="status"
+        className={cn(
+          chromeText.sm,
+          'flex items-center gap-2 rounded-md border border-good/40 bg-goodbg px-3 py-2 text-good',
+        )}
+      >
+        <CheckCircle2 aria-hidden="true" className="size-4" />
+        Sale {receipt.invoiceNumber || 'booked'}
+        {receipt.change > 0 && (
+          <span className="ms-auto font-semibold tabular-nums">Change {money(receipt.change)}</span>
+        )}
+      </p>
+      {extra}
+      {receipt.saleId && (
+        <Segments<'summary' | 'printed'>
+          label="Receipt view"
+          value={view}
+          onChange={setView}
+          options={[
+            { value: 'summary', label: 'Summary' },
+            { value: 'printed', label: 'Printed receipt' },
+          ]}
+        />
+      )}
+      {view === 'printed' && receipt.saleId ? (
+        <PrintedReceipt saleId={receipt.saleId} receiptData={receipt} />
+      ) : (
+        <>
+          <p className={cn(chromeText.sm, 'text-ink3')}>{receipt.customer}</p>
+          <dl className={cn(chromeText.sm, 'grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5')}>
+            {receipt.lines.map((line, i) => (
+              <Row
+                key={i}
+                label={`${formatQuantity(line.quantity)} × ${line.name}`}
+                value={money(line.amount)}
+              />
+            ))}
+          </dl>
+          <dl
+            className={cn(
+              chromeText.sm,
+              'grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5 border-t border-edge pt-3',
+            )}
+          >
+            <Row label="Subtotal" value={money(receipt.subtotal)} />
+            {receipt.discount > 0 && (
+              <Row label="Discounts" value={`−${money(receipt.discount)}`} />
+            )}
+            <Row label="Tax" value={money(receipt.tax)} />
+            {receipt.tip !== undefined && receipt.tip > 0 && (
+              <Row label="Tip" value={money(receipt.tip)} />
+            )}
+            <Row label="Total" value={money(receipt.total)} strong />
+            {receipt.tenders.map((t, i) => (
+              <Row key={i} label={t.label} value={money(t.amount)} />
+            ))}
+            {receipt.change > 0 && <Row label="Change" value={money(receipt.change)} strong />}
+          </dl>
+        </>
+      )}
+      {receipt.tickets && receipt.tickets.length > 0 && (
+        <section aria-label="Event tickets" className="flex flex-col gap-1">
+          <p className={cn(chromeText.sm, 'font-semibold text-ink')}>Event tickets</p>
+          <ul className="flex flex-col gap-0.5">
+            {receipt.tickets.map((ticket) => (
+              <li key={ticket.code} className={cn(chromeText.sm, 'flex justify-between gap-3')}>
+                <span className="text-ink2">{ticket.name || 'Ticket'}</span>
+                <span className="font-mono font-semibold text-ink">{ticket.code}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {receipt.warnings.map((warning) => (
+        <p key={warning} className={cn(chromeText.xs, 'text-warn')}>
+          {warning}
+        </p>
+      ))}
+    </div>
+  );
+}
+
+/** Checks a gift card (number and PIN) and takes part or all of the sale from it. */
+export function GiftCardForm({
+  left,
+  decimals,
+  money,
+  used,
+  onAdd,
+}: {
+  readonly left: number;
+  readonly decimals: number;
+  readonly money: (n: number) => string;
+  readonly used: readonly string[];
+  readonly onAdd: (entry: TenderEntry) => void;
+}) {
+  const [code, setCode] = useState('');
+  const [pin, setPin] = useState('');
+  const [card, setCard] = useState<VerifiedGiftCard | null>(null);
+  const [amount, setAmount] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const check = async () => {
+    if (!code.trim()) return setError('Enter or scan the card number.');
+    setBusy(true);
+    setError(null);
+    try {
+      const verified = await verifyGiftCard(code, pin);
+      if (used.includes(verified.id)) {
+        setError('This card is already on the sale.');
+      } else if (verified.status && verified.status !== 'active') {
+        setError(`This card is ${verified.status}.`);
+      } else {
+        setCard(verified);
+        setAmount(String(roundMoney(Math.min(verified.balance, left), decimals)));
+      }
+    } catch (err) {
+      setError(errorText(err, 'The card was not accepted.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // A card pays no more than it holds, and no tender but cash pays more than what is left.
+  const most = card ? roundMoney(Math.max(0, Math.min(card.balance, left)), decimals) : 0;
+  const limit = card && card.balance <= left ? 'the balance on the card' : 'what is left to pay';
+  const typed = parseAmount(amount, decimals);
+
+  const add = () => {
+    if (!card) return void check();
+    if (most <= 0) {
+      return setError(
+        card.balance <= 0 ? 'This card has no balance left.' : 'Nothing is left to pay.',
+      );
+    }
+    if (typed === null || typed <= 0) return setError('Enter the amount to take from the card.');
+    onAdd({
+      id: nextTenderId(),
+      method: 'gift_card',
+      amount: Math.min(typed, most),
+      cardId: card.id,
+      code: card.code,
+      token: card.token,
+      balance: card.balance,
+    });
+  };
+
+  return (
+    <form
+      className="flex flex-col gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        add();
+      }}
+    >
+      {error && <ErpFormError>{error}</ErpFormError>}
+      {!card ? (
+        <div className="grid grid-cols-[1fr_8rem] gap-2">
+          <Field label="Card number">
+            <TextInput
+              value={code}
+              autoFocus
+              autoComplete="off"
+              onChange={(e) => setCode(e.target.value)}
+            />
+          </Field>
+          <Field label="PIN">
+            <TextInput
+              type="password"
+              inputMode="numeric"
+              autoComplete="off"
+              value={pin}
+              onChange={(e) => setPin(e.target.value)}
+            />
+          </Field>
+        </div>
+      ) : (
+        <>
+          <p className={cn(chromeText.sm, 'text-ink2')}>
+            Card {card.code} holds <strong className="tabular-nums">{money(card.balance)}</strong>.
+          </p>
+          <Field
+            label="Take from the card"
+            hint={
+              typed !== null && typed > most
+                ? `${money(most)} will be taken, not more: that is ${limit}.`
+                : `At most ${money(most)}: ${limit}.`
+            }
+          >
+            <TextInput
+              inputMode="decimal"
+              autoComplete="off"
+              value={amount}
+              autoFocus
+              onChange={(e) => setAmount(e.target.value)}
+            />
+          </Field>
+        </>
+      )}
+      <div className="flex justify-end gap-2">
+        {card && (
+          <Btn
+            size="xs"
+            variant="quiet"
+            onClick={() => {
+              setCard(null);
+              setPin('');
+            }}
+          >
+            Another card
+          </Btn>
+        )}
+        <Btn size="xs" variant="primary" type="submit" loading={busy}>
+          {busy ? 'Checking…' : card ? 'Add gift card' : 'Check card'}
+        </Btn>
+      </div>
+    </form>
+  );
+}

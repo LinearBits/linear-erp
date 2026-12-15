@@ -1,0 +1,131 @@
+import { useEffect, useRef, type RefObject } from 'react';
+import { FOCUSABLE_SELECTOR } from '@linearbits/shared/ui/focusable';
+
+export function focusableElements(container: HTMLElement): HTMLElement[] {
+  return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+    (element) => element.offsetParent !== null && element.getAttribute('aria-hidden') !== 'true',
+  );
+}
+
+let restoringFocus = false;
+
+/**
+ * Hands focus back to where it was before an overlay opened. Focus handlers can
+ * ask isRestoringFocus() to tell this apart from the user tabbing there.
+ */
+export function restoreFocus(
+  element: HTMLElement | null | undefined,
+  options?: FocusOptions,
+): void {
+  if (!element) return;
+  restoringFocus = true;
+  try {
+    element.focus(options);
+  } finally {
+    restoringFocus = false;
+  }
+}
+
+export function isRestoringFocus(): boolean {
+  return restoringFocus;
+}
+
+/** Whether the element is rendered, enabled and not hidden from assistive tech. */
+export function canReceiveFocus(element: HTMLElement): boolean {
+  return (
+    element.offsetParent !== null &&
+    !element.matches(':disabled') &&
+    element.closest('[aria-hidden="true"]') === null
+  );
+}
+
+/**
+ * Focus resting on the page rather than on a control: the body, or the route
+ * container the app focuses after navigating.
+ */
+const RESTING_FOCUS = 'body, .app-route';
+
+/**
+ * Hands focus back as an overlay closes. When no control had it, or the one
+ * that had it can't take it back (it is gone), `fallback` names the control
+ * that takes it instead.
+ */
+export function handBackFocus(
+  previous: HTMLElement | null,
+  fallback?: () => HTMLElement | null | undefined,
+): void {
+  if (previous && !previous.matches(RESTING_FOCUS)) {
+    restoreFocus(previous);
+    if (!fallback || previous.ownerDocument.activeElement === previous) return;
+  }
+  restoreFocus(fallback?.() ?? previous);
+}
+
+export function useModalDialog<T extends HTMLElement>(
+  open: boolean,
+  onClose: () => void,
+  initialFocusRef?: RefObject<HTMLElement | null>,
+  /** Read on close; see handBackFocus. */
+  returnFallback?: () => HTMLElement | null | undefined,
+): RefObject<T | null> {
+  const dialogRef = useRef<T>(null);
+  const closeRef = useRef(onClose);
+  const initialRef = useRef(initialFocusRef);
+  const fallbackRef = useRef(returnFallback);
+  closeRef.current = onClose;
+  initialRef.current = initialFocusRef;
+  fallbackRef.current = returnFallback;
+
+  useEffect(() => {
+    if (!open) return;
+    const returnFocus =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const frame = window.requestAnimationFrame(() => {
+      const dialog = dialogRef.current;
+      if (!dialog) return;
+      const initial = initialRef.current?.current;
+      (initial ?? focusableElements(dialog)[0] ?? dialog).focus();
+    });
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        closeRef.current();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const dialog = dialogRef.current;
+      if (!dialog) return;
+      const focusable = focusableElements(dialog);
+      if (focusable.length === 0) {
+        event.preventDefault();
+        dialog.focus();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      if (event.shiftKey && (active === first || !dialog.contains(active))) {
+        event.preventDefault();
+        last!.focus();
+      } else if (!event.shiftKey && (active === last || !dialog.contains(active))) {
+        event.preventDefault();
+        first!.focus();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener('keydown', handleKeyDown, true);
+      document.body.style.overflow = previousOverflow;
+      handBackFocus(returnFocus, fallbackRef.current);
+    };
+  }, [open]);
+
+  return dialogRef;
+}

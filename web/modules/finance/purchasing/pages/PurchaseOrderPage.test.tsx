@@ -1,0 +1,287 @@
+/** @vitest-environment happy-dom */
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetErpResourcesForTests } from '@erp-platform/api/useErpResource';
+import PurchaseOrderPage from './PurchaseOrderPage';
+
+type Row = Record<string, unknown>;
+
+const api = vi.hoisted(() => ({
+  getEntity: vi.fn(),
+  listEntities: vi.fn(),
+  fetchEntitiesById: vi.fn(),
+  createEntity: vi.fn(),
+  updateEntity: vi.fn(),
+  deleteEntity: vi.fn(),
+}));
+const access = vi.hoisted(() => ({ edit: true }));
+vi.mock('@erp-platform/api/client', () => api);
+vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpCan: () => (permission: string | undefined) =>
+    permission !== 'purchaseorder:edit' || access.edit,
+  useErpCurrency: () => 'USD',
+}));
+vi.mock('@erp/components/ErpPage', () => ({
+  ErpPage: ({
+    title,
+    actions,
+    children,
+  }: {
+    title: string;
+    actions?: ReactNode;
+    children: ReactNode;
+  }) => (
+    <main>
+      <h1>{title}</h1>
+      {actions}
+      {children}
+    </main>
+  ),
+}));
+vi.mock('@erp/components/RefPicker', () => ({
+  RefPicker: ({
+    label,
+    value,
+    onChange,
+  }: {
+    label: string;
+    value: string;
+    onChange: (id: string) => void;
+  }) => <input aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} />,
+}));
+
+const NAMES: Record<string, string> = {
+  s1: 'Acme Supplies',
+  p1: 'Copy paper',
+  p2: 'Toner',
+  v1: 'A4',
+};
+
+const paper = (id: string): Row => ({
+  id,
+  product_id: 'p1',
+  product_variant_id: 'v1',
+  description: 'Copy paper',
+  quantity: 10,
+  received_quantity: 2,
+  unit_price: 10,
+  discount_amount: 0,
+  line_total: 100,
+});
+const toner = (id: string): Row => ({
+  id,
+  product_id: 'p2',
+  description: 'Toner',
+  quantity: 1,
+  received_quantity: 0,
+  unit_price: 40,
+  discount_amount: 0,
+  line_total: 40,
+});
+
+/** Serves one order and its lines; writes change the lines the next read returns. */
+function serve(order: Row, lines: Row[], variants: Row[] = []) {
+  api.getEntity.mockImplementation(async (entity: string, id: string) => {
+    if (entity === 'PurchaseOrder' && id === order['id']) return order;
+    throw new Error(`${entity} ${id} not served`);
+  });
+  api.listEntities.mockImplementation(
+    async (entity: string, params: { page?: number; size?: number }) => {
+      const rows =
+        entity === 'PurchaseOrderItem' ? lines : entity === 'ProductVariant' ? variants : [];
+      const page = params.page ?? 1;
+      const size = params.size ?? 200;
+      const items = rows.slice((page - 1) * size, page * size);
+      return { items, total: rows.length, page, size, hasMore: page * size < rows.length };
+    },
+  );
+  api.fetchEntitiesById.mockImplementation(async (_entity: string, ids: string[]) =>
+    ids.map((id) => ({ id, name: NAMES[id] ?? id })),
+  );
+  api.updateEntity.mockImplementation(async (_entity: string, id: string, patch: Row) => {
+    const at = lines.findIndex((line) => line['id'] === id);
+    lines[at] = { ...lines[at], ...patch };
+    return lines[at];
+  });
+  api.deleteEntity.mockImplementation(async (_entity: string, id: string) => {
+    lines.splice(
+      lines.findIndex((line) => line['id'] === id),
+      1,
+    );
+  });
+  api.createEntity.mockImplementation(async (_entity: string, values: Row) => {
+    lines.push(values);
+    return values;
+  });
+}
+
+const order = (id: string, status: string, extra: Row = {}): Row => ({
+  id,
+  order_number: `PO-${id}`,
+  supplier_id: 's1',
+  status,
+  currency: 'USD',
+  issued_at: '2026-12-01',
+  expected_at: '2026-12-15',
+  payment_terms: 'net_30',
+  subtotal: 140,
+  discount_total: 0,
+  tax_total: 14,
+  total: 154,
+  ...extra,
+});
+
+function renderPage(id: string) {
+  render(
+    <MemoryRouter initialEntries={[`/erp/purchasing/order?id=${id}`]}>
+      <PurchaseOrderPage />
+    </MemoryRouter>,
+  );
+}
+
+beforeEach(() => {
+  access.edit = true;
+});
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+  resetErpResourcesForTests();
+});
+
+describe('PurchaseOrderPage', () => {
+  it('shows a submitted order with its lines and says why they are fixed', async () => {
+    serve(order('view', 'submitted', { notes: 'Deliver to the back door' }), [paper('l1')]);
+    renderPage('view');
+    expect(await screen.findByRole('heading', { name: 'PO-view' })).toBeTruthy();
+    expect((await screen.findByRole('link', { name: 'Acme Supplies' })).getAttribute('href')).toBe(
+      '/erp/purchasing/suppliers/s1',
+    );
+    expect(screen.getByText('Waiting for approval')).toBeTruthy();
+    expect(screen.getByText('Net 30')).toBeTruthy();
+    expect(screen.getByText('Deliver to the back door')).toBeTruthy();
+    expect(within(screen.getByLabelText('Totals')).getByText('$154.00')).toBeTruthy();
+    const row = await screen.findByRole('row', { name: /Copy paper/ });
+    await waitFor(() => expect(within(row).getByText('A4')).toBeTruthy());
+    expect(within(row).getByText('$100.00')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Lines are fixed once an order is submitted; have it rejected to rework it.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole('spinbutton')).toBeNull();
+    expect(screen.queryByRole('form', { name: 'Add a line' })).toBeNull();
+    expect(api.listEntities).toHaveBeenCalledWith(
+      'PurchaseOrderItem',
+      expect.objectContaining({ filter: { purchase_order_id: 'view' } }),
+    );
+  });
+
+  it('reads every page of a long order', async () => {
+    const lines = Array.from({ length: 201 }, (_, i) => toner(`long-${i}`));
+    serve(order('long', 'approved'), lines);
+    renderPage('long');
+    await waitFor(() => expect(screen.getAllByRole('row')).toHaveLength(202));
+    expect(api.listEntities).toHaveBeenCalledWith(
+      'PurchaseOrderItem',
+      expect.objectContaining({ page: 2 }),
+    );
+    expect(screen.getByText('Lines are fixed once an order is approved.')).toBeTruthy();
+  });
+
+  it('saves a changed line, then re-reads the order and its lines', async () => {
+    serve(order('edit', 'draft'), [paper('e1'), toner('e2')]);
+    renderPage('edit');
+    const quantity = await screen.findByRole('spinbutton', { name: 'Quantity of Toner' });
+    fireEvent.change(quantity, { target: { value: '3' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(api.updateEntity).toHaveBeenCalledWith('PurchaseOrderItem', 'e2', {
+        quantity: 3,
+        unit_price: 40,
+        discount_amount: 0,
+      }),
+    );
+    await waitFor(() => expect(api.getEntity).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Save' })).toBeNull());
+    expect(screen.getByRole('spinbutton', { name: 'Quantity of Toner' })).toHaveProperty(
+      'value',
+      '3',
+    );
+  });
+
+  it("shows the server's reason when a change is refused", async () => {
+    serve(order('refused', 'draft'), [toner('r1')]);
+    api.updateEntity.mockRejectedValue(
+      new Error('purchase order line discount must be between zero and the line amount'),
+    );
+    renderPage('refused');
+    fireEvent.change(await screen.findByRole('spinbutton', { name: 'Discount on Toner' }), {
+      target: { value: '50' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'purchase order line discount must be between zero and the line amount',
+    );
+  });
+
+  it('removes a line, but never the only one left', async () => {
+    serve(order('remove', 'draft'), [paper('x1'), toner('x2')]);
+    renderPage('remove');
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove Toner' }));
+    await waitFor(() => expect(api.deleteEntity).toHaveBeenCalledWith('PurchaseOrderItem', 'x2'));
+    await waitFor(() => expect(screen.getAllByRole('row')).toHaveLength(2));
+    expect(screen.queryByRole('button', { name: /^Remove/ })).toBeNull();
+  });
+
+  it('adds a line with its variant to a rejected order', async () => {
+    serve(
+      order('add', 'rejected', { rejection_reason: 'Too expensive' }),
+      [toner('a1')],
+      [{ id: 'v1', product_id: 'p1', name: 'A4' }],
+    );
+    renderPage('add');
+    expect(await screen.findByText('Too expensive')).toBeTruthy();
+    const form = await screen.findByRole('form', { name: 'Add a line' });
+    fireEvent.change(within(form).getByRole('textbox', { name: 'Product' }), {
+      target: { value: 'p1' },
+    });
+    fireEvent.change(await within(form).findByRole('combobox', { name: /variant/i }), {
+      target: { value: 'v1' },
+    });
+    fireEvent.change(within(form).getByRole('spinbutton', { name: /quantity/i }), {
+      target: { value: '3' },
+    });
+    fireEvent.change(within(form).getByRole('spinbutton', { name: /unit price/i }), {
+      target: { value: '4' },
+    });
+    const add = within(form).getByRole('button', { name: 'Add line' });
+    await waitFor(() => expect(add).toHaveProperty('disabled', false));
+    fireEvent.submit(form);
+    await waitFor(() => expect(api.createEntity).toHaveBeenCalledTimes(1));
+    expect(api.createEntity.mock.calls[0]?.[0]).toBe('PurchaseOrderItem');
+    expect(api.createEntity.mock.calls[0]?.[1]).toMatchObject({
+      id: expect.any(String),
+      purchase_order_id: 'add',
+      product_id: 'p1',
+      product_variant_id: 'v1',
+      quantity: 3,
+      unit_price: 4,
+    });
+    await waitFor(() => expect(screen.getAllByRole('row')).toHaveLength(3));
+  });
+
+  it('keeps a draft read-only for a role that may not edit orders', async () => {
+    access.edit = false;
+    serve(order('readonly', 'draft'), [paper('o1'), toner('o2')]);
+    renderPage('readonly');
+    expect(
+      await screen.findByText('Your role can view this order but not change its lines.'),
+    ).toBeTruthy();
+    await screen.findByRole('row', { name: /Toner/ });
+    expect(screen.queryByRole('spinbutton')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Remove/ })).toBeNull();
+    expect(screen.queryByRole('form', { name: 'Add a line' })).toBeNull();
+  });
+});

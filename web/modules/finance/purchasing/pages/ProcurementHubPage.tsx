@@ -1,0 +1,406 @@
+import { useMemo } from 'react';
+import { ClipboardList, Plus, RefreshCcw } from 'lucide-react';
+import { useToast } from '@linearbits/sdk/ui';
+import { erpModulePath } from '@erp/erpPaths';
+import { localIsoDay } from '@erp/kit/days';
+import { pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
+import { countOf } from '@erp/kit/format';
+import { isBackendOn, str } from '@erp/kit/supplyStock';
+import { callErpFunction, fetchEntitiesById, listEntities } from '@erp-platform/api/client';
+import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useErpBootstrap, useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
+import { ButtonLink } from '@erp/components/ButtonLink';
+import { ErpPage } from '@erp/components/ErpPage';
+import { ErpColumns, ErpStack } from '@erp/components/PageKit';
+import { RefreshButton } from '@erp/components/RefreshButton';
+import { FlowStages } from '../components/FlowStages';
+import { HubKpis, type PurchaseMetrics } from '../components/HubKpis';
+import { LatestDeliveries, QuotesToAward, TopSuppliers } from '../components/HubPanels';
+import { OpenOrders } from '../components/OpenOrders';
+import { PanelLink } from '../components/parts';
+import { errorText } from '../lib/format';
+import {
+  AWAITING_GOODS,
+  groupQuotes,
+  isLate,
+  OPEN_STATUSES,
+  spendBySupplier,
+  stepForMove,
+  stepPermission,
+} from '../lib/procurement';
+import { refreshPurchasing } from '../lib/refresh';
+
+const ORDER_FIELDS = [
+  'id',
+  'order_number',
+  'supplier_id',
+  'status',
+  'issued_at',
+  'expected_at',
+  'total',
+  'currency',
+  'exchange_rate',
+];
+const BOARD_SAMPLE = 200;
+
+function countWhere(entity: string, filter: Record<string, unknown>) {
+  return (signal: AbortSignal) =>
+    listEntities(entity, { size: 1, filter, fields: ['id'], signal }).then((p) => p.total);
+}
+
+/** Distinct, sorted ids for a stable resource key. */
+function idsOf(rows: readonly ErpRecord[], field: string): string[] {
+  return [...new Set(rows.map((row) => str(row[field])).filter(Boolean))].sort();
+}
+
+/**
+ * `/erp/purchasing`: the procurement flow on one screen (linear-erp
+ * `ProcurementSourcingHub`): requests for quotation, quotes to award, the
+ * open purchase orders as a board you move through approval, and goods to
+ * receive.
+ */
+/** Orders one `getPurchaseOrderApproveOutcomes` call previews (the server's cap). */
+const APPROVE_OUTCOME_BATCH = 100;
+
+export default function ProcurementHubPage() {
+  const can = useErpCan();
+  const currency = useErpCurrency();
+  const toast = useToast();
+  const enabled = useErpBootstrap().data?.enabledModules;
+  const today = localIsoDay();
+  const monthStart = `${today.slice(0, 7)}-01T00:00:00Z`;
+  const canReceive = can('purchaseorder:receive') && isBackendOn(enabled, 'receiving');
+  const canEmail = can('purchaseorder:edit');
+  const canSeeSuppliers = can('vendor:view');
+  const canSeeRfq = can('rfq:view');
+  const canSeeQuotes = can('vendorquotation:view');
+  const canSeeReceipts = can('goodsreceipt:view') && isBackendOn(enabled, 'inventory');
+
+  const metrics = useErpResource('purchasing:metrics', (signal) =>
+    callErpFunction<PurchaseMetrics>('getPurchaseOrderMetrics', {}, signal),
+  );
+  const rfqOpen = useErpResource(
+    canSeeRfq ? 'entity:RFQ:count:open' : null,
+    countWhere('RFQ', { status: { $in: ['draft', 'sent'] } }),
+  );
+  const quotesOpen = useErpResource(
+    canSeeQuotes ? 'entity:VendorQuotation:count:received' : null,
+    countWhere('VendorQuotation', { status: 'received' }),
+  );
+  const receivedThisMonth = useErpResource(
+    canSeeReceipts ? `entity:GoodsReceipt:count:${monthStart}` : null,
+    countWhere('GoodsReceipt', { status: 'received', created_at: { $gte: monthStart } }),
+  );
+  const stageCounts = useErpResource('entity:PurchaseOrder:stage-counts', async (signal) => {
+    const counts = await Promise.all(
+      OPEN_STATUSES.map((status) => countWhere('PurchaseOrder', { status })(signal)),
+    );
+    return Object.fromEntries(OPEN_STATUSES.map((status, i) => [status, counts[i] ?? 0]));
+  });
+  const orders = useErpResource('entity:PurchaseOrder:board', (signal) =>
+    listEntities('PurchaseOrder', {
+      size: BOARD_SAMPLE,
+      sort: '-issued_at',
+      filter: { status: { $in: OPEN_STATUSES } },
+      fields: ORDER_FIELDS,
+      signal,
+    }),
+  );
+  const recentOrders = useErpResource(
+    canSeeSuppliers ? 'entity:PurchaseOrder:recent' : null,
+    (signal) =>
+      listEntities('PurchaseOrder', {
+        size: BOARD_SAMPLE,
+        sort: '-issued_at',
+        fields: ORDER_FIELDS,
+        signal,
+      }),
+  );
+  const quotes = useErpResource(canSeeQuotes ? 'entity:VendorQuotation:to-award' : null, (signal) =>
+    listEntities('VendorQuotation', {
+      size: 50,
+      sort: '-created_at',
+      filter: { status: 'received' },
+      fields: [
+        'id',
+        'quote_number',
+        'rfq_id',
+        'supplier_id',
+        'supplier_name',
+        'total_amount',
+        'currency',
+        'lead_time_days',
+        'valid_until',
+      ],
+      signal,
+    }),
+  );
+  const receipts = useErpResource(canSeeReceipts ? 'entity:GoodsReceipt:hub' : null, (signal) =>
+    listEntities('GoodsReceipt', {
+      size: 6,
+      sort: '-received_at',
+      fields: [
+        'id',
+        'receipt_number',
+        'supplier_name',
+        'warehouse_name',
+        'received_at',
+        'invoice_amount',
+        'currency',
+      ],
+      signal,
+    }),
+  );
+
+  const openOrders = useMemo(() => orders.data?.items ?? [], [orders.data?.items]);
+  const approvableIds = useMemo(
+    () =>
+      openOrders
+        .filter((o) => {
+          const st = str(o['status']);
+          return st === 'draft' || st === 'submitted';
+        })
+        .map((o) => String(o.id))
+        .sort(),
+    [openOrders],
+  );
+  const approveOutcomes = useErpResource(
+    can('purchaseorder:approve') && approvableIds.length
+      ? `purchasing:approve-outcomes:${approvableIds.join(',')}`
+      : null,
+    async (signal) => {
+      // The server previews at most 100 orders a call.
+      const outcomes: Record<string, string> = {};
+      for (let start = 0; start < approvableIds.length; start += APPROVE_OUTCOME_BATCH) {
+        const res = await callErpFunction<{ outcomes?: Record<string, string> }>(
+          'getPurchaseOrderApproveOutcomes',
+          { purchase_order_ids: approvableIds.slice(start, start + APPROVE_OUTCOME_BATCH) },
+          signal,
+        );
+        Object.assign(outcomes, res.outcomes ?? {});
+      }
+      return { outcomes };
+    },
+  );
+  const sampleOrders = useMemo(() => recentOrders.data?.items ?? [], [recentOrders.data]);
+  const supplierIds = useMemo(
+    () => idsOf([...openOrders, ...sampleOrders], 'supplier_id'),
+    [openOrders, sampleOrders],
+  );
+  const suppliers = useErpResource(
+    canSeeSuppliers && supplierIds.length ? `entity:Vendor:labels:${supplierIds.join(',')}` : null,
+    async (signal) => {
+      const rows = await fetchEntitiesById('Vendor', supplierIds, signal);
+      return new Map(rows.map((r) => [String(r.id), pickRecordLabel(r)]));
+    },
+  );
+  const quoteGroups = useMemo(
+    () => groupQuotes(quotes.data?.items ?? [], today),
+    [quotes.data, today],
+  );
+  const rfqIds = useMemo(() => quoteGroups.map((g) => g.rfqId).sort(), [quoteGroups]);
+  const rfqs = useErpResource(
+    canSeeRfq && rfqIds.length ? `entity:RFQ:labels:${rfqIds.join(',')}` : null,
+    async (signal) => {
+      const rows = await fetchEntitiesById('RFQ', rfqIds, signal);
+      return new Map(rows.map((r) => [String(r.id), r]));
+    },
+  );
+  const top = useMemo(
+    () => spendBySupplier(sampleOrders, 5, currency ? { currency, company: currency } : undefined),
+    [sampleOrders, currency],
+  );
+  const orderContext = useMemo(
+    () => ({
+      today,
+      currency,
+      canReceive,
+      canEmail,
+      canSeeSuppliers,
+      supplierName: (supplierId: string) =>
+        canSeeSuppliers ? suppliers.data?.get(supplierId) : undefined,
+      approveOutcome: (orderId: string) => approveOutcomes.data?.outcomes?.[orderId],
+    }),
+    [today, currency, canReceive, canEmail, canSeeSuppliers, suppliers.data, approveOutcomes.data],
+  );
+
+  // Exact counts per stage from the server; the board's sample may be cut short.
+  const stageCount = (status: string) =>
+    stageCounts.data?.[status] ?? openOrders.filter((o) => str(o['status']) === status).length;
+  const toReceive = stageCount('sent') + stageCount('partially_received');
+  // Late orders over all open orders, not only the board's sample.
+  const lateCount = useErpResource(
+    `entity:PurchaseOrder:late:${today}`,
+    countWhere('PurchaseOrder', {
+      status: { $in: [...AWAITING_GOODS] },
+      expected_at: { $lt: `${today}T00:00:00Z` },
+    }),
+  );
+  const sampleLate = useMemo(
+    () => openOrders.filter((o) => isLate(o, today)).length,
+    [openOrders, today],
+  );
+  const late = lateCount.data ?? sampleLate;
+
+  const move = async (order: ErpRecord, to: string) => {
+    const step = stepForMove(str(order['status']), to);
+    if (!step) return;
+    const result = await callErpFunction<{ message?: string }>('approvePurchaseOrder', {
+      purchase_order_id: order.id,
+      action: step,
+    }).catch((err: unknown) => {
+      toast.push(errorText(err, 'The order did not move.'), 'error');
+      throw err;
+    });
+    toast.push(result?.message ?? 'Purchase order updated', 'success');
+    refreshPurchasing();
+  };
+
+  const canCreateOrder = can('purchaseorder:create');
+  const newOrderPath = erpModulePath('purchasing', 'new-order');
+  const canReorder = canCreateOrder && isBackendOn(enabled, 'inventory');
+  const reorderPath = erpModulePath('purchasing', 'reorder');
+
+  const reloadAll = () => {
+    refreshPurchasing();
+    metrics.reload();
+    receipts.reload();
+    receivedThisMonth.reload();
+  };
+
+  const quotesPanel = canSeeQuotes && (
+    <QuotesToAward
+      groups={quoteGroups}
+      rfqs={canSeeRfq ? rfqs.data : undefined}
+      loaded={Boolean(quotes.data)}
+      error={quotes.error}
+      onRetry={quotes.reload}
+      currency={currency}
+      canAward={can('rfq:edit') && can('purchaseorder:create')}
+      canSeeRfqs={canSeeRfq}
+    />
+  );
+  const topPanel = canSeeSuppliers && (
+    <TopSuppliers
+      top={top}
+      supplierName={(supplierId) => suppliers.data?.get(supplierId)}
+      loaded={Boolean(recentOrders.data)}
+      error={recentOrders.error}
+      onRetry={recentOrders.reload}
+      sampleNote={
+        (recentOrders.data?.total ?? 0) > sampleOrders.length
+          ? `From the latest ${countOf(sampleOrders.length, 'order')}.`
+          : undefined
+      }
+      currency={currency}
+    />
+  );
+  const deliveriesPanel = canSeeReceipts && (
+    <LatestDeliveries
+      receipts={receipts.data?.items}
+      error={receipts.error}
+      onRetry={receipts.reload}
+      currency={currency}
+      canReceive={canReceive}
+    />
+  );
+
+  return (
+    <ErpPage
+      icon={ClipboardList}
+      eyebrow="Purchasing"
+      title="Purchasing"
+      description="From request for quotation to goods on the shelf: what needs approving, sending, awarding and receiving."
+      actions={
+        <>
+          {canCreateOrder && (
+            <ButtonLink variant="primary" to={newOrderPath} icon={<Plus className="size-3.5" />}>
+              New purchase order
+            </ButtonLink>
+          )}
+          {canReorder && (
+            <ButtonLink variant="quiet" to={reorderPath} icon={<RefreshCcw className="size-3.5" />}>
+              Reorder suggestions
+            </ButtonLink>
+          )}
+          <RefreshButton
+            loading={orders.loading || metrics.loading}
+            onClick={reloadAll}
+            updatedAt={[orders.updatedAt, metrics.updatedAt]}
+          />
+        </>
+      }
+    >
+      <ErpStack>
+        <HubKpis
+          metrics={metrics.data}
+          error={metrics.error}
+          loading={metrics.loading}
+          onRetry={metrics.reload}
+          currency={currency}
+          waiting={stageCount('submitted')}
+          drafts={stageCount('draft')}
+          toReceive={toReceive}
+          late={late}
+        />
+
+        <FlowStages
+          counts={{
+            rfqs: canSeeRfq ? rfqOpen.data : null,
+            quotes: canSeeQuotes ? quotesOpen.data : null,
+            inProgress: orders.data
+              ? stageCount('draft') + stageCount('submitted') + stageCount('approved')
+              : undefined,
+            incoming: orders.data ? toReceive : undefined,
+            received: canSeeReceipts ? receivedThisMonth.data : null,
+          }}
+        />
+
+        <OpenOrders
+          orders={openOrders}
+          total={orders.data?.total ?? 0}
+          loaded={Boolean(orders.data)}
+          error={orders.error}
+          onRetry={orders.reload}
+          context={orderContext}
+          canMove={(o, to) => {
+            const step = stepForMove(str(o['status']), to);
+            // An order waiting on its approval request is decided in Approvals.
+            if (
+              step === 'approve' &&
+              approveOutcomes.data?.outcomes?.[String(o.id)] === 'pending'
+            ) {
+              return false;
+            }
+            return step !== null && can(stepPermission(step));
+          }}
+          onMove={move}
+          emptyAction={
+            canCreateOrder ? (
+              <PanelLink to={newOrderPath}>Create a purchase order</PanelLink>
+            ) : canSeeRfq ? (
+              <PanelLink to={erpModulePath('purchasing', 'rfqs')}>Requests for quotation</PanelLink>
+            ) : undefined
+          }
+        />
+
+        {topPanel && quotesPanel ? (
+          <>
+            <ErpColumns template="2fr 1fr">
+              {quotesPanel}
+              {topPanel}
+            </ErpColumns>
+            {deliveriesPanel}
+          </>
+        ) : (topPanel || quotesPanel) && deliveriesPanel ? (
+          <ErpColumns template="2fr 1fr">
+            {topPanel || quotesPanel}
+            {deliveriesPanel}
+          </ErpColumns>
+        ) : (
+          topPanel || quotesPanel || deliveriesPanel
+        )}
+      </ErpStack>
+    </ErpPage>
+  );
+}

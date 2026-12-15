@@ -1,0 +1,184 @@
+import { Field, Hint, TextArea, TextInput } from '@linearbits/sdk/ui';
+import {
+  ACTION_GROUPS,
+  fieldApplies,
+  getAction,
+  hasTemplate,
+  paramsAfterSwitch,
+  WORKFLOW_ACTIONS,
+  type ActionField,
+} from '../lib/actions';
+import { KIND_TITLES } from '../lib/graph';
+import type { WorkflowNodeData } from '../lib/types';
+import { MONO_CLS, SELECT_CLS, type Patch } from './fieldKit';
+import { RulePicker } from './RulePicker';
+
+function jsonText(value: unknown): string {
+  if (value === undefined || value === null) return '';
+  return typeof value === 'string' ? value : JSON.stringify(value, null, 2);
+}
+
+function jsonProblem(f: ActionField, value: unknown): string | undefined {
+  if (typeof value !== 'string' || !value.trim() || hasTemplate(value)) return undefined;
+  try {
+    const parsed = JSON.parse(value) as unknown;
+    if (f.object && (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)))
+      return 'Enter a JSON object';
+    return undefined;
+  } catch {
+    return 'Not valid JSON yet';
+  }
+}
+
+function ActionFieldInput({
+  field: f,
+  value,
+  stepId,
+  onValue,
+}: {
+  readonly field: ActionField;
+  readonly value: unknown;
+  readonly stepId?: string | undefined;
+  readonly onValue: (value: unknown) => void;
+}) {
+  const required = Boolean(f.required);
+  const textValue = value === undefined || value === null ? '' : String(value);
+  switch (f.kind) {
+    case 'rule':
+      return (
+        <RulePicker
+          label={f.label}
+          required={required}
+          value={value}
+          stepId={stepId}
+          onValue={onValue}
+        />
+      );
+    case 'select':
+      return (
+        <Field label={f.label} required={required}>
+          <select
+            className={SELECT_CLS}
+            value={textValue}
+            onChange={(e) => onValue(e.target.value)}
+          >
+            {!f.required && <option value="">—</option>}
+            {f.options?.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        </Field>
+      );
+    case 'multiline':
+      return (
+        <Field label={f.label} required={required}>
+          <TextArea
+            rows={3}
+            value={textValue}
+            placeholder={f.placeholder}
+            onChange={(e) => onValue(e.target.value)}
+          />
+        </Field>
+      );
+    case 'json':
+      return (
+        <Field label={f.label} required={required} error={jsonProblem(f, value)}>
+          <TextArea
+            rows={4}
+            spellCheck={false}
+            className={MONO_CLS}
+            value={jsonText(value)}
+            placeholder={f.placeholder}
+            onChange={(e) => onValue(e.target.value)}
+          />
+        </Field>
+      );
+    case 'number':
+      return (
+        <Field label={f.label} required={required}>
+          <TextInput
+            inputMode="decimal"
+            value={textValue}
+            placeholder={f.placeholder}
+            onChange={(e) => onValue(e.target.value)}
+          />
+        </Field>
+      );
+    default:
+      return (
+        <Field label={f.label} required={required}>
+          <TextInput
+            value={textValue}
+            placeholder={f.placeholder}
+            onChange={(e) => onValue(e.target.value)}
+          />
+        </Field>
+      );
+  }
+}
+
+/** An action step: which action, then that action's own fields. */
+export function ActionFields({
+  data,
+  stepId,
+  onChange,
+}: {
+  readonly data: WorkflowNodeData;
+  readonly stepId?: string | undefined;
+  readonly onChange: Patch;
+}) {
+  const action = getAction(data.actionType);
+  const params = data.params ?? {};
+  const switchTo = (id: string) => {
+    const next = getAction(id);
+    if (!next) return;
+    const defaultTitle =
+      !data.title.trim() || data.title === KIND_TITLES.action || data.title === action?.label;
+    onChange({
+      actionType: next.id,
+      params: paramsAfterSwitch(next, params),
+      ...(defaultTitle ? { title: next.label } : {}),
+    });
+  };
+  return (
+    <>
+      <Field label="Action">
+        <select
+          className={SELECT_CLS}
+          value={action?.id ?? ''}
+          onChange={(e) => switchTo(e.target.value)}
+        >
+          {!action && <option value="">Choose an action</option>}
+          {ACTION_GROUPS.map((group) => (
+            <optgroup key={group} label={group}>
+              {WORKFLOW_ACTIONS.filter((a) => a.group === group).map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.label}
+                </option>
+              ))}
+            </optgroup>
+          ))}
+        </select>
+      </Field>
+      {action?.fields
+        .filter((f) => fieldApplies(f, params))
+        .map((f) => (
+          <ActionFieldInput
+            key={f.name}
+            field={f}
+            value={params[f.name]}
+            stepId={stepId}
+            onValue={(value) => onChange({ params: { ...params, [f.name]: value } })}
+          />
+        ))}
+      {action && (
+        <Hint>
+          Text fields take {'{{templates}}'}, such as {'{{entity.name}}'}, filled in when the step
+          runs.
+        </Hint>
+      )}
+    </>
+  );
+}

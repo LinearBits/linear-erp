@@ -1,0 +1,148 @@
+// @vitest-environment happy-dom
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ReturnPick, SaleLine } from '../lib/returns';
+import { CardRefundConfirm, ReturnDone, ReturnLineList, ReturnPolicyNote } from './ReturnParts';
+
+afterEach(cleanup);
+
+const money = (n: number) => `EGP ${n.toFixed(2)}`;
+const line: SaleLine = {
+  index: 0,
+  productId: 'p1',
+  variantId: '',
+  name: 'Mug',
+  sold: 2,
+  returned: 0,
+  returnable: 2,
+  unitPrice: 5,
+};
+const pick = (patch: Partial<ReturnPick> = {}): ReturnPick => ({
+  index: 0,
+  quantity: 1,
+  reason: '',
+  condition: 'resellable',
+  restock: true,
+  ...patch,
+});
+
+describe('ReturnPolicyNote', () => {
+  it('shows a block as an alert, a restocking fee as a note, and nothing otherwise', () => {
+    const { rerender, container } = render(
+      <ReturnPolicyNote
+        policy={{ allowed: false, restockingFeePct: 0, rejectionReason: '', usedLogic: true }}
+      />,
+    );
+    expect(screen.getByRole('alert').textContent).toMatch(/Store return policy blocks/);
+    rerender(
+      <ReturnPolicyNote
+        policy={{ allowed: true, restockingFeePct: 12.5, rejectionReason: '', usedLogic: true }}
+      />,
+    );
+    expect(screen.getByText(/12.5% restocking fee applies/)).toBeTruthy();
+    rerender(
+      <ReturnPolicyNote
+        policy={{ allowed: true, restockingFeePct: 0, rejectionReason: '', usedLogic: true }}
+      />,
+    );
+    expect(container.textContent).toBe('');
+  });
+});
+
+describe('CardRefundConfirm', () => {
+  it('asks for the terminal reference once the card refund is confirmed', () => {
+    const onDone = vi.fn();
+    const { rerender } = render(
+      <CardRefundConfirm done={false} reference="" onDone={onDone} onReference={vi.fn()} />,
+    );
+    expect(screen.queryByLabelText('Terminal reference')).toBeNull();
+    fireEvent.click(screen.getByLabelText('I refunded the card part on the card terminal'));
+    expect(onDone).toHaveBeenCalledWith(true);
+    rerender(<CardRefundConfirm done reference="" onDone={onDone} onReference={vi.fn()} />);
+    expect(screen.getByLabelText('Terminal reference')).toBeTruthy();
+  });
+});
+
+describe('ReturnLineList quantity', () => {
+  it('keeps a weighed line between nothing and what can still come back', () => {
+    const onChange = vi.fn();
+    const weighed: SaleLine = { ...line, name: 'Cheese', sold: 0.75, returnable: 0.75 };
+    const { rerender } = render(
+      <ReturnLineList lines={[weighed]} picks={[]} money={money} onChange={onChange} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'One more Cheese' }));
+    expect(onChange).toHaveBeenLastCalledWith(0, { quantity: 0.75 });
+    rerender(
+      <ReturnLineList
+        lines={[weighed]}
+        picks={[pick({ quantity: 0.75 })]}
+        money={money}
+        onChange={onChange}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'One less Cheese' }));
+    expect(onChange).toHaveBeenLastCalledWith(0, { quantity: 0 });
+  });
+});
+
+describe('ReturnLineList restock switch', () => {
+  it('turns restocking off, and stays off for goods that cannot go back on the shelf', () => {
+    const onChange = vi.fn();
+    const { rerender } = render(
+      <ReturnLineList lines={[line]} picks={[pick()]} money={money} onChange={onChange} />,
+    );
+    const restock = screen.getByRole('switch', { name: 'Back on the shelf' });
+    expect(restock.getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(restock);
+    expect(onChange).toHaveBeenCalledWith(0, { restock: false });
+    rerender(
+      <ReturnLineList
+        lines={[line]}
+        picks={[pick({ condition: 'damaged' })]}
+        money={money}
+        onChange={onChange}
+      />,
+    );
+    const off = screen.getByRole('switch', { name: 'Back on the shelf' });
+    expect(off.getAttribute('aria-checked')).toBe('false');
+    expect((off as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+describe('ReturnDone', () => {
+  it("hands back only the server's cash part: a points share goes back as points", () => {
+    render(
+      <ReturnDone
+        money={money}
+        done={{
+          returnId: 'r1',
+          number: 'RET-1',
+          net: 10,
+          refunds: [
+            { method: 'loyalty_points', amount: 2.5, status: 'completed' },
+            { method: 'cash', amount: 7.5, status: 'completed' },
+          ],
+        }}
+      />,
+    );
+    expect(screen.getByText('Points back to the loyalty account')).toBeTruthy();
+    expect(screen.getByText('Cash from the drawer')).toBeTruthy();
+    expect(screen.getByText('Hand EGP 7.50 back from this till’s drawer.')).toBeTruthy();
+    expect(screen.getByText(/EGP 2\.50 of it was paid with points/)).toBeTruthy();
+  });
+
+  it('asks for no cash when the server paid none', () => {
+    render(
+      <ReturnDone
+        money={money}
+        done={{
+          number: 'RET-2',
+          net: 4,
+          refunds: [{ method: 'store_credit', amount: 4, status: 'completed' }],
+        }}
+      />,
+    );
+    expect(screen.getByText('Store credit')).toBeTruthy();
+    expect(screen.queryByText(/drawer/)).toBeNull();
+  });
+});

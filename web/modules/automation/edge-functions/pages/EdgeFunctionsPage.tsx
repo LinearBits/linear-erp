@@ -1,0 +1,295 @@
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { Code2, Play } from 'lucide-react';
+import { announce, Btn, useToast } from '@linearbits/sdk/ui';
+import { createEntity, deleteEntity, listEntities, updateEntity } from '@erp-platform/api/client';
+import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { useErpCan } from '@erp/hooks/useErpSession';
+import { useScreenPref } from '@erp/hooks/useScreenPref';
+import { focusFirstInvalid } from '@erp/components/ErpFormError';
+import { ErpPage } from '@erp/components/ErpPage';
+import { NewButton } from '@erp/components/NewButton';
+import { ErpSwitch, SplitView } from '@erp/components/PageKit';
+import { RefreshButton } from '@erp/components/RefreshButton';
+import { ConfirmDialog } from '@erp/components/Sheet';
+import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
+import { FunctionEditor } from '../components/FunctionEditor';
+import { FunctionList } from '../components/FunctionList';
+import { TestRunner } from '../components/TestRunner';
+import {
+  cloneDraft,
+  draftFrom,
+  EMPTY_DRAFT,
+  hasOwnEdits,
+  sameDraft,
+  toEdgeFunction,
+  withTemplate,
+  type FunctionDraft,
+} from '../lib/functions';
+import type { StarterTemplate } from '../lib/templates';
+import { useSaveShortcut } from '../lib/useSaveShortcut';
+import { useTestRunner } from '../lib/useTestRunner';
+
+const ENTITY = 'ServerlessFunction';
+
+export default function EdgeFunctionsPage() {
+  const toast = useToast();
+  const can = useErpCan();
+  const canInvoke = can('serverlessfunction:manage');
+  const canCreate = can('serverlessfunction:manage') || can('serverlessfunction:create');
+  const canEdit = can('serverlessfunction:manage') || can('serverlessfunction:edit');
+  const canDelete = can('serverlessfunction:manage') || can('serverlessfunction:delete');
+  const canApprove = can('serverlessfunction:manage') || can('serverlessfunction:approve');
+  const fns = useErpResource('entity:ServerlessFunction:list', (signal) =>
+    listEntities(ENTITY, {
+      page: 1,
+      size: 100,
+      sort: 'name',
+      fields: ['id', 'name', 'description', 'script_body', 'active', 'content_hash', 'updated_at'],
+      signal,
+    }),
+  );
+  const functions = useMemo(() => (fns.data?.items ?? []).map(toEdgeFunction), [fns.data]);
+  const runner = useTestRunner();
+  const nameRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const afterDeleteRef = useRef<HTMLElement | null>(null);
+  const payloadRef = useRef<HTMLTextAreaElement>(null);
+  const afterRender = useRef<(() => void) | null>(null);
+  const [, rerender] = useReducer((tick: number) => tick + 1, 0);
+  useEffect(() => {
+    const run = afterRender.current;
+    afterRender.current = null;
+    run?.();
+  });
+  const afterNextRender = (run: () => void) => {
+    afterRender.current = run;
+    rerender();
+  };
+
+  const [draft, setDraft] = useState<FunctionDraft>(EMPTY_DRAFT);
+  const [baseline, setBaseline] = useState<FunctionDraft>(EMPTY_DRAFT);
+  const mayManage = draft.id ? canEdit : canCreate;
+  const [saving, setSaving] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [wrap, setWrap] = useScreenPref<boolean>('wrapLines', true);
+  const draftGeneration = useRef(0);
+  const dirty = !sameDraft(draft, baseline);
+  const atRisk = hasOwnEdits(draft, baseline);
+  const target = draft.name.trim();
+  const unsaved = useUnsavedChanges(atRisk, {
+    title: 'Discard unsaved changes?',
+    body: `Your edits to ${target || 'this new function'} have not been saved and will be lost.`,
+  });
+
+  const patchDraft = useCallback(
+    (patch: Partial<FunctionDraft>) => setDraft((current) => ({ ...current, ...patch })),
+    [],
+  );
+
+  const openDraft = (next: FunctionDraft) => {
+    draftGeneration.current += 1;
+    setDraft(next);
+    setBaseline(next);
+    runner.clearResult();
+  };
+
+  const cloneCurrent = () => {
+    draftGeneration.current += 1;
+    setDraft(cloneDraft);
+    afterNextRender(() => {
+      nameRef.current?.focus();
+      nameRef.current?.select();
+    });
+    toast.push('Cloned into new draft — click Create function to save', 'info');
+  };
+
+  const applyTemplate = (template: StarterTemplate) => {
+    setDraft((current) => withTemplate(current, template));
+    runner.setPayload(template.sample);
+    announce(`${template.label} starter applied.`);
+  };
+
+  const invoke = async () => {
+    if (!(await runner.invoke(target))) payloadRef.current?.focus();
+  };
+
+  const saveFn = async () => {
+    const name = draft.name.trim();
+    if (!mayManage || saving) return;
+    if (!name) {
+      const input = nameRef.current;
+      if (input && !focusFirstInvalid(input.form)) input.focus();
+      return;
+    }
+    const saved = draft;
+    const generation = draftGeneration.current;
+    const stillOpen = () => draftGeneration.current === generation;
+    setSaving(true);
+    try {
+      const payload = {
+        name,
+        description: saved.description.trim(),
+        script_body: saved.body,
+        ...(canApprove || saved.active === baseline.active ? { active: saved.active } : {}),
+      };
+      const stored = saved.id
+        ? await updateEntity(ENTITY, saved.id, payload)
+        : await createEntity(ENTITY, payload);
+      const id = saved.id || String(stored.id ?? '');
+      // Without the approve permission, new or changed code is stored off
+      // until an approver publishes it: show the function as the server keeps it.
+      const active = typeof stored.active === 'boolean' ? stored.active : saved.active;
+      if (stillOpen()) {
+        setDraft((current) => ({
+          ...current,
+          id,
+          active: current.active === saved.active ? active : current.active,
+        }));
+        setBaseline({ ...saved, id, active });
+      }
+      const done = saved.id ? 'Edge function saved' : 'Edge function created';
+      if (saved.active && !active) {
+        toast.push(
+          `${done}. It stays off until someone who can approve edge functions publishes it.`,
+          'info',
+        );
+      } else {
+        toast.push(done, 'success');
+      }
+      invalidateErpResources('entity:ServerlessFunction');
+    } catch (err) {
+      toast.push(err instanceof Error ? err.message : 'Save failed', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  useSaveShortcut(() => void saveFn());
+
+  const rowAfterOpen = (): HTMLElement | null => {
+    const rows = [...(listRef.current?.querySelectorAll('button') ?? [])];
+    const at = rows.findIndex((row) => row.getAttribute('aria-current') === 'true');
+    return at === -1 ? null : (rows[at + 1] ?? rows[at - 1] ?? null);
+  };
+
+  const handleDelete = async () => {
+    if (!draft.id) return;
+    setSaving(true);
+    try {
+      await deleteEntity(ENTITY, draft.id);
+      toast.push('Edge function deleted', 'success');
+      afterDeleteRef.current = rowAfterOpen() ?? nameRef.current;
+      setConfirmDelete(false);
+      openDraft(EMPTY_DRAFT);
+      invalidateErpResources('entity:ServerlessFunction');
+    } catch (err) {
+      toast.push(err instanceof Error ? err.message : 'Delete failed', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const startNew = canCreate
+    ? () =>
+        unsaved.guard(() => {
+          openDraft(EMPTY_DRAFT);
+          afterNextRender(() => nameRef.current?.focus());
+        })
+    : undefined;
+
+  return (
+    <ErpPage
+      icon={Code2}
+      eyebrow="Automation"
+      title="Edge functions studio"
+      description="Author, version, and invoke custom JavaScript handlers directly inside the unified ERP runtime."
+      actions={
+        <>
+          <ErpSwitch label="Wrap long lines" checked={wrap} onChange={setWrap} />
+          <RefreshButton loading={fns.loading} onClick={fns.reload} updatedAt={fns.updatedAt} />
+          {startNew && <NewButton noun="function" onClick={startNew} />}
+        </>
+      }
+    >
+      <SplitView
+        inspectorTitle="Test runner"
+        width="24rem"
+        inspectorResetKeys={[draft.id]}
+        inspectorActions={
+          canInvoke ? (
+            <Btn
+              variant="primary"
+              loading={runner.running}
+              disabled={!target}
+              icon={<Play className="size-3.5" />}
+              onClick={() => void invoke()}
+            >
+              Invoke
+            </Btn>
+          ) : undefined
+        }
+        inspector={
+          <TestRunner
+            target={target}
+            payload={runner.payload}
+            onPayloadChange={runner.setPayload}
+            payloadError={runner.payloadError}
+            payloadRef={payloadRef}
+            result={runner.result}
+            history={runner.history}
+            running={runner.running}
+            wrap={wrap}
+          />
+        }
+      >
+        <div className="@container">
+          <div className="grid items-start gap-[var(--erp-section-gap,0.75rem)] @3xl:grid-cols-[16rem_minmax(0,1fr)]">
+            <FunctionList
+              functions={functions}
+              total={Math.max(fns.data?.total ?? 0, functions.length)}
+              loading={fns.loading}
+              error={fns.error}
+              onRetry={fns.reload}
+              selectedId={draft.id}
+              onSelect={(fn) => unsaved.guard(() => openDraft(draftFrom(fn)))}
+              onCreate={startNew}
+              listRef={listRef}
+            />
+            <FunctionEditor
+              draft={draft}
+              onChange={patchDraft}
+              onApplyTemplate={(template) => unsaved.guard(() => applyTemplate(template))}
+              onSave={() => void saveFn()}
+              onClone={cloneCurrent}
+              onDelete={
+                canDelete
+                  ? () => {
+                      afterDeleteRef.current = null;
+                      setConfirmDelete(true);
+                    }
+                  : undefined
+              }
+              canManage={mayManage}
+              saving={saving}
+              dirty={dirty}
+              wrap={wrap}
+              nameRef={nameRef}
+            />
+          </div>
+        </div>
+      </SplitView>
+
+      <ConfirmDialog
+        open={confirmDelete}
+        title={`Delete ${draft.name}?`}
+        body="Any workflow step or webhook invoking this edge function will fail until updated."
+        confirmLabel="Delete function"
+        busy={saving}
+        restoreFocusTo={afterDeleteRef}
+        onConfirm={() => void handleDelete()}
+        onClose={() => setConfirmDelete(false)}
+      />
+      {unsaved.prompt}
+    </ErpPage>
+  );
+}

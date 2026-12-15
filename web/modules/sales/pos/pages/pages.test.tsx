@@ -1,0 +1,766 @@
+// @vitest-environment happy-dom
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { MemoryRouter, useLocation } from 'react-router-dom';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import CustomerDisplayPage from './CustomerDisplayPage';
+import DevicesPage from './DevicesPage';
+import EndOfDayPage from './EndOfDayPage';
+import LiveTillsPage from './LiveTillsPage';
+import ReceiptPreviewPage from './ReceiptPreviewPage';
+import ReconciliationPage from './ReconciliationPage';
+import SalesLedgerPage from './SalesLedgerPage';
+import SellPage from './SellPage';
+import TillApprovalsPage from './TillApprovalsPage';
+import TillsPage from './TillsPage';
+import TipsReportPage from './TipsReportPage';
+
+interface Read {
+  readonly data?: unknown;
+  readonly error?: string | null;
+  readonly loading?: boolean;
+  readonly updatedAt?: number | null;
+}
+
+const state = vi.hoisted(() => ({
+  reads: new Map<string, Read>(),
+  reload: vi.fn(),
+  call: vi.fn((): Promise<unknown> => Promise.resolve(null)),
+  announce: vi.fn(),
+}));
+
+vi.mock('@erp-platform/api/useErpResource', () => ({
+  invalidateErpResources: vi.fn(),
+  useErpResource: (key: string | null) => {
+    const hit =
+      key === null
+        ? undefined
+        : [...state.reads.entries()].find(([prefix]) => key.startsWith(prefix))?.[1];
+    return {
+      data: hit?.data,
+      error: hit?.error ?? null,
+      errorStatus: null,
+      loading: hit?.loading ?? false,
+      reload: state.reload,
+      updatedAt: hit?.updatedAt ?? null,
+    };
+  },
+}));
+vi.mock('@erp-platform/api/client', () => ({
+  callErpFunction: state.call,
+  erpRequest: vi.fn(async () => null),
+  fetchEntitiesById: vi.fn(async () => []),
+  fetchErpBootstrap: vi.fn(async () => null),
+  getEntity: vi.fn(),
+  listEntities: vi.fn(async () => ({ items: [], total: 0 })),
+}));
+vi.mock('@erp/hooks/useErpSession', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@erp/hooks/useErpSession')>()),
+  useErpCan: () => () => true,
+  useErpCurrency: () => 'USD',
+  useErpCompany: () => ({ name: 'Corner shop', timezone: 'UTC' }),
+  useErpRole: () => 'manager',
+}));
+vi.mock('@erp/hooks/useRefLabels', () => ({
+  useRefLabels: () =>
+    new Map([
+      ['emp-1', 'Ana Ruiz'],
+      ['reg-1', 'Front till'],
+    ]),
+}));
+vi.mock('@erp/components/ErpPage', () => ({
+  ErpPage: ({
+    title,
+    children,
+    actions,
+  }: {
+    title: string;
+    children: ReactNode;
+    actions?: ReactNode;
+  }) => (
+    <main>
+      <h1>{title}</h1>
+      <div data-testid="page-actions">{actions}</div>
+      {children}
+    </main>
+  ),
+}));
+vi.mock('@erp/components/RefPicker', () => ({
+  RefPicker: ({ label, name }: { label?: string; name: string }) => (
+    <input aria-label={label ?? name} readOnly />
+  ),
+}));
+vi.mock('@/platform/session/authContext', () => ({
+  useAuth: () => ({ profile: { display_name: 'Mona' } }),
+}));
+vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@linearbits/sdk/ui')>()),
+  useToast: () => ({ push: vi.fn() }),
+  announce: state.announce,
+}));
+
+beforeAll(() => {
+  window.matchMedia ??= ((query: string) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+    addListener: () => undefined,
+    removeListener: () => undefined,
+    dispatchEvent: () => false,
+  })) as typeof window.matchMedia;
+});
+
+afterEach(() => {
+  cleanup();
+  state.reads.clear();
+  state.reload.mockClear();
+  state.call.mockClear();
+  state.announce.mockClear();
+});
+
+const NOW = Date.now();
+const SESSION = {
+  id: 'sess-1',
+  session_number: 'S-001',
+  register_id: 'reg-1',
+  register_name: 'Front till',
+  cashier_name: 'Omar',
+  opened_at: '2026-11-18T08:00:00Z',
+  opening_balance: 100,
+  total_sales: 250,
+  total_transactions: 4,
+  status: 'open',
+};
+
+function Where() {
+  const location = useLocation();
+  return <output data-testid="where">{location.search}</output>;
+}
+
+function show(page: ReactNode, url = '/') {
+  return render(
+    <MemoryRouter initialEntries={[url]}>
+      {page}
+      <Where />
+    </MemoryRouter>,
+  );
+}
+
+const search = () => screen.getByTestId('where').textContent ?? '';
+
+describe('Open tills', () => {
+  it('lists the open tills with their totals and when they were read', () => {
+    state.reads.set('entity:CashierSession:pos-open', {
+      data: {
+        items: [SESSION, { ...SESSION, id: 'sess-2', session_number: 'S-002' }],
+        total: 2,
+      },
+      updatedAt: NOW - 60_000,
+    });
+    show(<TillsPage />);
+    const table = screen.getByRole('table', { name: 'Open tills' });
+    expect(within(table).getByText('S-002')).toBeTruthy();
+    expect(within(table).getByText('2 open tills')).toBeTruthy();
+    expect(within(table).getByText('$500.00')).toBeTruthy();
+    expect(screen.getByTestId('page-actions').textContent).toMatch(/Updated/);
+  });
+
+  it('shows a failure card with a retry when the tills cannot be read', () => {
+    state.reads.set('entity:CashierSession:pos-open', {
+      error: 'Network down',
+    });
+    show(<TillsPage />);
+    expect(screen.getByText('Could not load the open tills.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(state.reload).toHaveBeenCalled();
+  });
+
+  it('opens a till with n', () => {
+    state.reads.set('entity:CashierSession:pos-open', {
+      data: { items: [], total: 0 },
+    });
+    show(<TillsPage />);
+    const open = screen.getAllByRole('button', { name: 'Open a till' })[0];
+    expect(open?.getAttribute('aria-keyshortcuts')).toBe('n');
+    fireEvent.keyDown(document.body, { key: 'n' });
+    expect(screen.getByRole('dialog', { name: 'Open a till' })).toBeTruthy();
+  });
+});
+
+describe('Live tills', () => {
+  it('shows each register and when the board was read', () => {
+    state.reads.set('entity:Register:live', {
+      data: {
+        items: [{ id: 'reg-1', name: 'Front till', status: 'open' }],
+        total: 1,
+      },
+      updatedAt: NOW - 120_000,
+    });
+    state.reads.set('entity:CashierSession:live', {
+      data: { items: [SESSION], total: 1 },
+      updatedAt: NOW - 60_000,
+    });
+    state.reads.set('entity:Sale:live:', {
+      data: { rows: [], capped: false, total: 0 },
+      updatedAt: NOW,
+    });
+    show(<LiveTillsPage />);
+    expect(screen.getByRole('list', { name: 'Registers' }).textContent).toMatch(/Front till/);
+    expect(screen.getByText('1 of 1')).toBeTruthy();
+    expect(screen.getByTestId('page-actions').textContent).toMatch(/Updated 2 min/);
+  });
+
+  it('names the read that failed under Registers, with its own error, and retries', () => {
+    state.reads.set('entity:Register:live', {
+      data: {
+        items: [{ id: 'reg-1', name: 'Front till', status: 'open' }],
+        total: 1,
+      },
+      error: 'Registers refresh failed',
+    });
+    state.reads.set('entity:CashierSession:live', { error: 'Shifts are down' });
+    state.reads.set('entity:Sale:live:', {
+      data: { rows: [], capped: false, total: 0 },
+    });
+    show(<LiveTillsPage />);
+    const registers = screen.getByRole('region', { name: /^Registers/ });
+    expect(within(registers).getByText('Could not load the open shifts.')).toBeTruthy();
+    expect(within(registers).getByText('Shifts are down')).toBeTruthy();
+    expect(within(registers).queryByText('Registers refresh failed')).toBeNull();
+    expect(screen.getByTestId('page-actions').textContent).toMatch(
+      /Could not refresh \(Registers refresh failed\)/,
+    );
+    fireEvent.click(within(registers).getByRole('button', { name: 'Try again' }));
+    expect(state.reload).toHaveBeenCalled();
+  });
+
+  it('offers one retry for a failed sales read, under Takings by hour', () => {
+    state.reads.set('entity:Register:live', {
+      data: {
+        items: [{ id: 'reg-1', name: 'Front till', status: 'open' }],
+        total: 1,
+      },
+    });
+    state.reads.set('entity:CashierSession:live', {
+      data: { items: [SESSION], total: 1 },
+    });
+    state.reads.set('entity:Sale:live:', { error: 'Sales are down' });
+    show(<LiveTillsPage />);
+    const hourly = screen.getByText('Takings by hour').closest('section') as HTMLElement;
+    const cashiers = screen.getByText('Cashiers today').closest('section') as HTMLElement;
+    expect(within(hourly).getByText('Sales are down')).toBeTruthy();
+    expect(within(hourly).getAllByRole('button', { name: 'Try again' })).toHaveLength(1);
+    expect(within(cashiers).queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(within(cashiers).getByText(/Try again under Takings by hour/)).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Try again' })).toHaveLength(1);
+  });
+});
+
+describe('Till approvals', () => {
+  it('keeps each till’s draft and approval amount tied to its selected request', async () => {
+    state.reads.set('entity:ApprovalWorkflow:pos-till-approvals', {
+      data: {
+        items: ['Omar', 'Mira'].map((cashier, i) => ({
+          id: `apr-${i}`,
+          status: 'pending',
+          created_at: new Date(NOW - (i === 0 ? 2 : 1) * 60_000).toISOString(),
+          raw_payload: {
+            binding: { action: 'apply_discount', resource_id: `till-${i}`, amount: i + 5 },
+            metadata: { cashier_name: cashier, register_name: `Register ${i}` },
+          },
+        })),
+        total: 2,
+      },
+      updatedAt: NOW,
+    });
+    show(<TillApprovalsPage />);
+    const requests = screen.getByRole('list', { name: 'Till requests' });
+    fireEvent.click(screen.getByRole('button', { name: 'Turn down…' }));
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Check the line items' } });
+    fireEvent.click(within(requests).getByRole('button', { name: /Mira/ }));
+    expect(screen.queryByRole('textbox')).toBeNull();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    });
+    expect(state.call).toHaveBeenCalledWith(
+      'decidePosRemoteApproval',
+      expect.objectContaining({
+        id: 'apr-1',
+        decision: 'approve',
+        approval_resource_id: 'till-1',
+        approval_amount: 6,
+      }),
+    );
+    fireEvent.click(within(requests).getByRole('button', { name: /Omar/ }));
+    expect(screen.getByDisplayValue('Check the line items')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Cards' }));
+    expect(screen.getByDisplayValue('Check the line items')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+  });
+
+  it('lists a waiting request with how long it has waited', () => {
+    state.reads.set('entity:ApprovalWorkflow:pos-till-approvals', {
+      data: {
+        items: [
+          {
+            id: 'apr-1',
+            status: 'pending',
+            created_at: new Date(NOW - 3 * 60_000).toISOString(),
+            raw_payload: {
+              binding: {
+                action: 'apply_discount',
+                resource_id: 'sess-1',
+                amount: 12.5,
+              },
+              metadata: { cashier_name: 'Omar', register_name: 'Front till' },
+            },
+          },
+        ],
+        total: 1,
+      },
+      updatedAt: NOW,
+    });
+    show(<TillApprovalsPage />);
+    expect(screen.getByText('Discount over the limit')).toBeTruthy();
+    expect(screen.getByText(/1 waiting · the oldest for 3 minutes/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Approve' })).toBeTruthy();
+  });
+
+  it('keeps focus on Approve while it saves, then lands it, ringed, on the waiting count', async () => {
+    state.reads.set('entity:ApprovalWorkflow:pos-till-approvals', {
+      data: {
+        items: [
+          {
+            id: 'apr-1',
+            status: 'pending',
+            created_at: new Date(NOW - 60_000).toISOString(),
+            raw_payload: {
+              binding: {
+                action: 'apply_discount',
+                resource_id: 'sess-1',
+                amount: 12.5,
+              },
+              metadata: { cashier_name: 'Omar', register_name: 'Front till' },
+            },
+          },
+        ],
+        total: 1,
+      },
+      updatedAt: NOW,
+    });
+    let finish: () => void = () => undefined;
+    state.call.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = () => resolve(null);
+        }),
+    );
+    show(<TillApprovalsPage />);
+    const approve = screen.getByRole('button', { name: 'Approve' });
+    approve.focus();
+    fireEvent.click(approve);
+    expect(state.call).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(approve);
+    expect(approve.textContent).toMatch(/Approving/);
+    expect(approve.hasAttribute('disabled')).toBe(false);
+    expect(approve.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(approve);
+    expect(state.call).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      finish();
+      await Promise.resolve();
+    });
+    const landed = document.activeElement as HTMLElement;
+    expect(landed.textContent).toMatch(/1 waiting/);
+    expect(landed.hasAttribute('data-erp-landing')).toBe(true);
+  });
+});
+
+describe('Customer display', () => {
+  it('asks which register the screen faces, then follows it', () => {
+    state.reads.set('entity:Register:pos-active', {
+      data: { items: [{ id: 'reg-1', name: 'Front till' }], total: 1 },
+    });
+    show(<CustomerDisplayPage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Front till' }));
+    expect(search()).toBe('?register=reg-1');
+    expect(screen.getByRole('region', { name: 'Customer display' })).toBeTruthy();
+  });
+});
+
+describe('Sales', () => {
+  const SALES = [
+    {
+      id: 'sale-1',
+      sale_number: 'POS-1',
+      sale_date: '2026-11-18T10:05:00Z',
+      customer_name: 'Lina',
+      payment_method: 'cash',
+      total: 40,
+      status: 'completed',
+    },
+    {
+      id: 'sale-2',
+      sale_number: 'POS-2',
+      sale_date: '2026-11-18T11:00:00Z',
+      payment_method: 'card',
+      total: 12,
+      status: 'completed',
+    },
+  ];
+
+  it('lists the sales and opens one from the keyboard', () => {
+    state.reads.set('entity:Sale:ledger:', {
+      data: { items: SALES, total: 60 },
+    });
+    show(<SalesLedgerPage />, '/?period=7d');
+    expect(screen.getByText('Showing 2 of 60 sales')).toBeTruthy();
+    expect(screen.getByText('POS-2')).toBeTruthy();
+    fireEvent.keyDown(document.body, { key: 'j' });
+    fireEvent.keyDown(document.body, { key: 'Enter' });
+    expect(search()).toContain('record=sale-1');
+  });
+
+  it('says no matches under a search and clears the search and status', () => {
+    state.reads.set('entity:Sale:ledger:', { data: { items: [], total: 0 } });
+    show(<SalesLedgerPage />, '/?period=7d&q=zzz&status=voided');
+    expect(screen.getByText('No matches for “zzz”')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(search()).toBe('?period=7d');
+  });
+
+  it('keeps a takings failure quiet, beside the list', () => {
+    state.reads.set('entity:Sale:ledger-figures:', {
+      error: 'Figures are down',
+    });
+    state.reads.set('entity:Sale:ledger:', {
+      data: { items: SALES, total: 2 },
+    });
+    show(<SalesLedgerPage />, '/?period=7d');
+    const failure = screen.getByText(/Could not load the takings\. Figures are down/);
+    expect(failure.closest('[role="status"]')).toBeTruthy();
+    expect(failure.closest('[role="alert"]')).toBeNull();
+    expect(screen.getByText('POS-2')).toBeTruthy();
+    const spoken = state.announce.mock.calls.filter(
+      ([text]) => text === 'Could not load the takings. Figures are down',
+    );
+    expect(spoken).toEqual([
+      ['Could not load the takings. Figures are down', 'polite', { merge: true }],
+    ]);
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('keeps the page until a typed search lands, then starts on page one', async () => {
+    state.reads.set('entity:Sale:ledger:', {
+      data: { items: SALES, total: 60 },
+    });
+    show(<SalesLedgerPage />, '/?period=7d&page=2');
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search sales' }), {
+      target: { value: 'mug' },
+    });
+    expect(search()).toBe('?period=7d&page=2');
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 350));
+    });
+    expect(search()).toBe('?period=7d&q=mug');
+  });
+
+  it('prints the search term with the filters', () => {
+    state.reads.set('entity:Sale:ledger:', {
+      data: { items: SALES, total: 2 },
+    });
+    show(<SalesLedgerPage />, '/?period=7d&q=mug');
+    const box = screen.getByRole('searchbox', { name: 'Search sales' });
+    expect(box.closest('[data-print="params"]')).toBeTruthy();
+    expect(box.closest('[data-print-text]')?.getAttribute('data-print-text')).toBe('Search: “mug”');
+  });
+
+  it('keeps the first-run message without filters', () => {
+    state.reads.set('entity:Sale:ledger:', { data: { items: [], total: 0 } });
+    show(<SalesLedgerPage />);
+    expect(screen.getByText('No sales yet today')).toBeTruthy();
+  });
+
+  it('shows today’s sales at the time on the company clock, and a dash without one', () => {
+    state.reads.set('entity:Sale:ledger:', {
+      data: {
+        items: [...SALES, { id: 'sale-3', sale_number: 'POS-3', total: 5 }],
+        total: 3,
+      },
+    });
+    show(<SalesLedgerPage />);
+    const table = screen.getByRole('table', { name: 'Till sales' });
+    expect(within(table).getByRole('columnheader', { name: /Time/ })).toBeTruthy();
+    expect(within(table).getByText(/10.05/).closest('time')?.getAttribute('dateTime')).toBe(
+      '2026-11-18T10:05:00.000Z',
+    );
+    const undated = within(table).getByText('POS-3').closest('tr');
+    expect(undated?.querySelector('time')).toBeNull();
+    expect(undated?.textContent).toMatch(/—/);
+  });
+});
+
+describe('End of day', () => {
+  it('sums the day’s closed tills', () => {
+    state.reads.set('entity:Register:pos-active', {
+      data: { items: [], total: 0 },
+    });
+    state.reads.set('entity:CashierSession:pos-eod:', {
+      data: {
+        rows: [
+          {
+            ...SESSION,
+            status: 'closed',
+            closed_at: '2026-11-18T18:05:00Z',
+            total_cash: 200,
+            total_card: 50,
+            expected_balance: 300,
+            closing_balance: 295,
+            variance: -5,
+          },
+          {
+            ...SESSION,
+            id: 'sess-2',
+            session_number: 'S-002',
+            status: 'closed',
+            closed_at: '2026-11-18T19:00:00Z',
+            total_sales: 50,
+            expected_balance: 150,
+            closing_balance: 150,
+            variance: 0,
+          },
+        ],
+        capped: false,
+      },
+      updatedAt: NOW,
+    });
+    show(<EndOfDayPage />, '/?day=2026-11-18');
+    const table = screen.getByRole('table', { name: 'Tills closed that day' });
+    expect(within(table).getByText('S-001')).toBeTruthy();
+    const total = within(table).getByRole('rowheader', { name: '2 tills' }).closest('tr');
+    expect(total?.textContent).toMatch(/\$300\.00.*\$450\.00.*\$445\.00.*-\$5\.00/);
+    expect(
+      within(table)
+        .getByText(/(6|18).05/)
+        .closest('time')
+        ?.getAttribute('dateTime'),
+    ).toBe('2026-11-18T18:05:00.000Z');
+  });
+
+  it('says when a day with no closed till was read', () => {
+    state.reads.set('entity:Register:pos-active', {
+      data: { items: [], total: 0 },
+    });
+    state.reads.set('entity:CashierSession:pos-eod:', {
+      data: { rows: [], capped: false },
+      updatedAt: NOW,
+    });
+    show(<EndOfDayPage />, '/?day=2026-11-18');
+    expect(screen.getByText('No till was closed that day')).toBeTruthy();
+    expect(screen.getByTestId('page-actions').textContent).toMatch(/Updated/);
+  });
+});
+
+describe('Reconciliation history', () => {
+  const snapshot = (id: string, variance: number | null, sales: number) => ({
+    id,
+    snapshot_date: '2026-11-18',
+    session_id: `sess-${id}`,
+    register_id: 'reg-1',
+    total_sales: sales,
+    raw_payload:
+      variance === null
+        ? { drawer_uncounted: true }
+        : { expected_cash: 100, closing_balance: 100 + variance, variance },
+  });
+
+  it('reads an unknown window as 30 days', () => {
+    state.reads.set('entity:EndOfDaySnapshot:recon:', {
+      data: { rows: [], capped: false, total: 0 },
+    });
+    show(<ReconciliationPage />, '/?span=14');
+    expect(screen.getByRole('button', { name: '30 days' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+  });
+
+  it('sorts the closes by difference', () => {
+    state.reads.set('entity:EndOfDaySnapshot:recon:', {
+      data: {
+        rows: [snapshot('a', -4, 10), snapshot('b', 6, 20), snapshot('c', 0, 30)],
+        capped: false,
+        total: 3,
+      },
+    });
+    show(<ReconciliationPage />);
+    const table = screen.getByRole('table', { name: 'Till closes' });
+    fireEvent.click(within(table).getByRole('button', { name: /Difference/ }));
+    expect(search()).toBe('?sort=variance');
+    const sessions = within(table)
+      .getAllByRole('row')
+      .slice(1, 4)
+      .map((row) => row.textContent ?? '');
+    expect(sessions[0]).toMatch(/sess-a/);
+    expect(sessions[2]).toMatch(/sess-b/);
+  });
+
+  it('says no matches when the outcome hides every close, and clears it', () => {
+    state.reads.set('entity:EndOfDaySnapshot:recon:', {
+      data: { rows: [snapshot('a', 0, 10)], capped: false, total: 1 },
+    });
+    show(<ReconciliationPage />, '/?outcome=short');
+    expect(screen.getByText('No closes with that outcome')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(search()).toBe('');
+  });
+});
+
+describe('Tips report', () => {
+  const tip = (id: string, amount: number, status: string) => ({
+    id,
+    employee_id: 'emp-1',
+    amount,
+    currency: 'USD',
+    payment_method: 'card',
+    tip_date: '2026-11-18',
+    status,
+    voided: false,
+  });
+
+  it('lists the tips with their total', () => {
+    state.reads.set('entity:TipEntry:report:', {
+      data: {
+        rows: [tip('t1', 5, 'paid'), tip('t2', 7, 'unpaid')],
+        capped: false,
+        total: 2,
+      },
+    });
+    show(<TipsReportPage />);
+    const table = screen.getByRole('table', { name: 'Tip entries' });
+    expect(within(table).getByText('2 tips')).toBeTruthy();
+    expect(within(table).getByText('$12.00')).toBeTruthy();
+  });
+
+  it('says no matches when the payout filter hides every tip', () => {
+    state.reads.set('entity:TipEntry:report:', {
+      data: { rows: [tip('t1', 5, 'paid')], capped: false, total: 1 },
+    });
+    show(<TipsReportPage />, '/?paid=unpaid');
+    expect(screen.getByText('No matches')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(search()).toBe('');
+  });
+});
+
+describe('Receipt preview', () => {
+  it('lists the templates and previews the default', () => {
+    state.reads.set('entity:ReceiptTemplate:pos-preview', {
+      data: {
+        items: [
+          {
+            id: 'tpl-1',
+            name: 'Counter',
+            paper_size: '80',
+            is_default: true,
+            is_active: true,
+          },
+        ],
+        total: 1,
+      },
+    });
+    state.reads.set('pos:template-preview:tpl-1', { data: '<p>Sample</p>' });
+    show(<ReceiptPreviewPage />);
+    expect(screen.getByRole('button', { name: /Counter/ }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    expect(screen.getByTitle('Receipt preview')).toBeTruthy();
+  });
+});
+
+describe('Device pairing', () => {
+  it('lists the paired terminals and opens pairing with n', () => {
+    state.reads.set('pos:devices', {
+      data: [
+        {
+          device_id: 'dev-1',
+          register_id: 'reg-1',
+          label: 'Counter iPad',
+          status: 'active',
+          bound_at: NOW - 86_400_000 * 30,
+          last_seen_at: NOW - 120_000,
+        },
+      ],
+      updatedAt: NOW,
+    });
+    state.reads.set('pos:users', { data: [] });
+    show(<DevicesPage />);
+    const table = screen.getByRole('table', { name: 'Paired terminals' });
+    expect(within(table).getByText('Counter iPad')).toBeTruthy();
+    expect(within(table).getByText(/2 min/)).toBeTruthy();
+    act(() => {
+      fireEvent.keyDown(document.body, { key: 'n' });
+    });
+    expect(screen.getByRole('dialog', { name: 'Pair a terminal' })).toBeTruthy();
+  });
+
+  it('keeps focus in the list when an unpaired terminal leaves it', async () => {
+    const device = (id: string, label: string) => ({
+      device_id: id,
+      register_id: 'reg-1',
+      label,
+      status: 'active',
+      bound_at: NOW - 86_400_000,
+      last_seen_at: NOW - 60_000,
+    });
+    state.reads.set('pos:devices', {
+      data: [device('dev-1', 'Counter iPad'), device('dev-2', 'Back iPad')],
+    });
+    state.reads.set('pos:users', { data: [] });
+    const view = show(<DevicesPage />);
+    const table = screen.getByRole('table', { name: 'Paired terminals' });
+    const [first] = within(table).getAllByRole('button', { name: 'Unpair' });
+    if (!first) throw new Error('expected an Unpair button');
+    first.focus();
+    fireEvent.click(first);
+    const confirm = screen.getByRole('alertdialog', {
+      name: 'Unpair this terminal?',
+    });
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Unpair' }));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    state.reads.set('pos:devices', { data: [device('dev-2', 'Back iPad')] });
+    view.rerender(
+      <MemoryRouter initialEntries={['/']}>
+        <DevicesPage />
+        <Where />
+      </MemoryRouter>,
+    );
+    const left = within(screen.getByRole('table', { name: 'Paired terminals' })).getByRole(
+      'button',
+      { name: 'Unpair' },
+    );
+    expect(document.activeElement).toBe(left);
+  });
+});
+
+describe('Sell', () => {
+  it('asks for an open till before ringing up', () => {
+    state.reads.set('entity:CashierSession:pos-open', {
+      data: { items: [SESSION], total: 1 },
+    });
+    show(<SellPage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Front till · S-001 · Omar' }));
+    expect(search()).toBe('?till=sess-1');
+    expect(screen.getByRole('region', { name: 'Products' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Sale' }).textContent).toMatch(/The cart is empty/);
+    const cart = screen.getByRole('button', { name: 'Cart 0' });
+    fireEvent.click(cart);
+    expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Sale' }).parentElement);
+    fireEvent.click(screen.getByRole('button', { name: 'Products' }));
+    expect(document.activeElement).toBe(screen.getByRole('searchbox', { name: 'Search products' }));
+  });
+});

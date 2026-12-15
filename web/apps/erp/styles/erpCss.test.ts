@@ -1,0 +1,193 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+const css = readFileSync(new URL('./erp.css', import.meta.url), 'utf8').replace(
+  /\/\*[\s\S]*?\*\//g,
+  '',
+);
+
+/** Every declaration block whose selector list names `selector` exactly. */
+function blocksFor(selector: string): string[] {
+  const blocks: string[] = [];
+  for (const match of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const selectors = match[1]!.split(',').map((part) => part.trim().replace(/\s+/g, ' '));
+    if (selectors.includes(selector)) blocks.push(match[2]!);
+  }
+  return blocks;
+}
+
+describe('erp.css', () => {
+  it('draws the keyboard-cursor bar on the start edge in either direction', () => {
+    expect(blocksFor(".erp-table tr[data-active='true']").join()).toContain('inset 3px 0 0');
+    expect(blocksFor("[dir='rtl'] .erp-table tr[data-active='true']").join()).toContain(
+      'inset -3px 0 0',
+    );
+  });
+
+  it('draws the cursor bar on a custom list row too', () => {
+    expect(blocksFor(".erp-cursor-row[data-active='true']").join()).toContain('inset 3px 0 0');
+    expect(blocksFor("[dir='rtl'] .erp-cursor-row[data-active='true']").join()).toContain(
+      'inset -3px 0 0',
+    );
+  });
+
+  it('keeps a focused cursor row’s focus ring beside its bar', () => {
+    for (const selector of [
+      ".erp-cursor-row[data-active='true']",
+      ".erp-cursor-row[data-active='true']:focus-visible",
+      ".erp-table tr[data-active='true']:focus-visible",
+    ]) {
+      const shadow = blocksFor(selector).join();
+      expect(shadow).toContain('var(--erp-cursor-bar)');
+      expect(shadow).toContain('var(--tw-ring-shadow, 0 0 #0000)');
+      expect(shadow).toContain('var(--tw-ring-offset-shadow, 0 0 #0000)');
+    }
+    expect(css).not.toMatch(/box-shadow: inset -?3px 0 0 var\(--eh\);/);
+  });
+
+  it('rings a focus landing that is no control of its own', () => {
+    const ring = blocksFor(
+      "[data-erp-landing]:focus-visible:not([class*='focus-visible:ring'])",
+    ).join();
+    expect(ring).toContain('outline: 2px solid');
+    expect(ring).toContain('var(--accent)');
+  });
+
+  it('leaves a landing that draws its own focus ring to that ring alone', () => {
+    expect(blocksFor('[data-erp-landing]:focus-visible')).toEqual([]);
+    expect(css).toContain("[data-erp-landing]:focus-visible:not([class*='focus-visible:ring'])");
+  });
+
+  it('is never wrapped in a cascade layer, so its rules meet utilities on specificity', () => {
+    expect(css).not.toMatch(/@layer\b/);
+  });
+
+  it('offers a dialog backdrop like the sheet one', () => {
+    const block = blocksFor('.erp-backdrop').join();
+    expect(block).toContain('color-mix(in srgb, var(--bg) 70%, transparent)');
+    expect(block).toContain('backdrop-filter');
+  });
+
+  it('starts columns at sm, md, lg, or xl', () => {
+    expect(css).toMatch(
+      /@media \(min-width: 640px\) \{\s*:where\(\.erp-columns\[data-from='sm'\]\)/,
+    );
+    expect(css).toMatch(
+      /@media \(min-width: 1024px\) \{\s*:where\(\.erp-columns:not\(\[data-from='xl'\]\)\)/,
+    );
+    expect(css).toMatch(
+      /@media \(min-width: 1280px\) \{\s*:where\(\.erp-columns\[data-from='xl'\]\)/,
+    );
+  });
+
+  it('stacks a nested sticky bar below the page bar', () => {
+    expect(css).toMatch(
+      /\.erp-toolbar--sticky-lg\[data-sticky='below'\]\) \{\s*top: var\(--erp-sticky-offset, 0px\);/,
+    );
+  });
+
+  it('drops the rule above a flush section that opens an inspector', () => {
+    expect(blocksFor('.erp-split__aside > header + .erp-section--flush').join()).toContain(
+      'border-top-width: 0',
+    );
+  });
+
+  describe('print', () => {
+    const print = css.slice(css.indexOf('@media print'));
+
+    it('prints a toolbar of report parameters, without its buttons and search', () => {
+      expect(print).toContain(".erp-toolbar:not(:has(.shared-field), [data-print='params'])");
+      expect(print).not.toMatch(/\.erp-toolbar,/);
+      expect(print).toMatch(
+        /:where\(\.erp-toolbar\)\s*:where\(button, \[role='search'\]:not\(:has\(\.erp-search\)\), input\[type='search'\]\):not\(\s*\.erp-switch,\s*\.erp-segments > \[aria-pressed='true'\]\s*\) \{\s*display: none !important;/,
+      );
+    });
+
+    it('reads the chosen segment and a switch state as text', () => {
+      expect(print).toContain("content: attr(aria-label) ':\\a0'");
+      expect(blocksFor(".erp-switch[aria-checked='true']::after").join()).toContain(
+        "content: 'On'",
+      );
+      expect(blocksFor('.erp-switch::after').join()).toContain("content: 'Off'");
+      expect(blocksFor('.erp-switch > span').join()).toContain('display: none');
+    });
+
+    it('strips parameter controls over their Tailwind utilities', () => {
+      const blockAfter = (selector: string) =>
+        print.slice(print.indexOf(selector)).match(/\{([^}]*)\}/)?.[1] ?? '';
+      const field = blockAfter(':where(.erp-toolbar) :where(input, select) {');
+      for (const rule of [
+        'border: 0 !important',
+        'padding: 0 !important',
+        'background: none !important',
+        'box-shadow: none !important',
+      ]) {
+        expect(field).toContain(rule);
+      }
+      const group = blockAfter(':where(.erp-toolbar) :where(.erp-segments, .erp-stepper) {');
+      for (const rule of [
+        'border: 0 !important',
+        'padding: 0 !important',
+        'background: none !important',
+      ]) {
+        expect(group).toContain(rule);
+      }
+      const toggle = blockAfter('\n  .erp-switch {');
+      expect(toggle).toContain('border: 0 !important');
+      expect(toggle).toContain('background: none !important');
+    });
+
+    it('wraps a board’s stages to the page width', () => {
+      const board = blocksFor(':where(.erp-board)').join();
+      expect(board).toContain('display: grid !important');
+      expect(board).toContain('overflow: visible !important');
+      expect(blocksFor(':where(.erp-board__col)').join()).toContain('width: auto !important');
+      expect(blocksFor(':where(.erp-board__col > ul)').join()).toContain(
+        'overflow: visible !important',
+      );
+      expect(blocksFor(':where(.erp-board__card)').join()).toContain('break-inside: avoid');
+    });
+
+    it('hides pagers, view toggles, fold chevrons, and inspector buttons', () => {
+      for (const selector of [
+        '.erp-view-toggle',
+        '.erp-section__chevron',
+        '.erp-split__aside > header button',
+        ".erp-page__body nav:has(> button[aria-keyshortcuts='ArrowLeft'])",
+        "[data-print='hide']",
+      ]) {
+        expect(print).toContain(selector);
+      }
+    });
+
+    it('prints a search with text as a parameter, and keeps every other search off paper', () => {
+      expect(
+        blocksFor(".erp-search:not(.erp-toolbar[data-print='params'] .erp-search)").join(),
+      ).toContain('display: none !important');
+      expect(blocksFor(".erp-toolbar[data-print='params'] .erp-search > *").join()).toContain(
+        'display: none !important',
+      );
+      expect(
+        blocksFor(".erp-toolbar[data-print='params'] .erp-search[data-print-text]::before").join(),
+      ).toContain('content: attr(data-print-text)');
+    });
+
+    it('names a period stepper among the parameters', () => {
+      expect(
+        blocksFor(':where(.erp-toolbar) .erp-stepper[data-print-label]::before').join(),
+      ).toContain("content: attr(data-print-label) ':\\a0'");
+    });
+
+    it('gives the remaining columns the full width when one stays off paper', () => {
+      expect(blocksFor(":where(.erp-columns:has(> [data-print='hide']))").join()).toContain(
+        'grid-template-columns: minmax(0, 1fr) !important',
+      );
+    });
+
+    it('gives the main area the full width when the inspector stays off paper', () => {
+      expect(print).toMatch(
+        /:where\(\.erp-split\[data-open='false'\], \.erp-split:has\(> \.erp-split__aside\[data-print='hide'\]\)\) \{\s*grid-template-columns: minmax\(0, 1fr\) !important;/,
+      );
+    });
+  });
+});

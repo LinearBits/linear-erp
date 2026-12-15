@@ -1,0 +1,110 @@
+import { describe, expect, it } from 'vitest';
+import {
+  MODULE_SETTINGS,
+  changedSettingValues,
+  coerceSettingValue,
+  currentSettingValues,
+  customizedKeys,
+  decodeSettingValue,
+  describeSetting,
+  findModuleSettings,
+  parseSettingInput,
+  schemaFields,
+  type SettingField,
+} from './settingsSchema';
+
+const sales = findModuleSettings('sales')!;
+const workflow = findModuleSettings('workflow')!;
+const field = (category: string, key: string): SettingField =>
+  schemaFields(findModuleSettings(category)!).find((f) => f.key === key)!;
+
+describe('module settings schemas', () => {
+  it('covers each category saveModuleSettings accepts, with unique keys', () => {
+    expect(MODULE_SETTINGS.map((s) => s.category).sort()).toEqual(
+      ['hr', 'payroll', 'reports', 'sales', 'tax', 'workflow'].sort(),
+    );
+    for (const schema of MODULE_SETTINGS) {
+      const keys = schemaFields(schema).map((f) => f.key);
+      expect(new Set(keys).size).toBe(keys.length);
+    }
+    expect(findModuleSettings(' Sales ')).toBe(sales);
+    expect(findModuleSettings('pos')).toBeUndefined();
+  });
+
+  it('decodes stored values in every form the server returns', () => {
+    expect(decodeSettingValue('"net_60"')).toBe('net_60');
+    expect(decodeSettingValue('"\\"net_60\\""')).toBe('net_60');
+    expect(decodeSettingValue('net_60')).toBe('net_60');
+    expect(decodeSettingValue('30')).toBe(30);
+    expect(decodeSettingValue('true')).toBe(true);
+    expect(decodeSettingValue(45)).toBe(45);
+  });
+
+  it('reads saved rows, keeping defaults for unsaved or unusable values', () => {
+    const values = currentSettingValues(sales, [
+      { setting_key: 'default_payment_terms', setting_value: '"net_60"' },
+      { setting_key: 'quotation_validity_days', setting_value: 400 },
+      { setting_key: 'credit_check_invoices', setting_value: 'true' },
+      { setting_key: 'quotation_prefix', setting_value: 123 },
+    ]);
+    expect(values['default_payment_terms']).toBe('net_60');
+    expect(values['quotation_validity_days']).toBe(30);
+    expect(values['credit_check_invoices']).toBe(true);
+    expect(values['quotation_prefix']).toBe('123');
+    expect(values['order_invoice_status']).toBe('sent');
+    expect(customizedKeys(sales, values).sort()).toEqual(
+      ['credit_check_invoices', 'default_payment_terms', 'quotation_prefix'].sort(),
+    );
+  });
+
+  it('keeps numeric select options numeric', () => {
+    const retention = field('workflow', 'run_history_retention_days');
+    expect(coerceSettingValue(retention, '90')).toBe(90);
+    expect(coerceSettingValue(retention, 45)).toBeNull();
+    expect(parseSettingInput(retention, '365')).toEqual({ value: 365 });
+  });
+
+  it('validates input against the Go validators', () => {
+    expect(parseSettingInput(field('sales', 'quotation_prefix'), '')).toHaveProperty('error');
+    expect(parseSettingInput(field('sales', 'quotation_prefix'), 'Q-1')).toHaveProperty('error');
+    expect(parseSettingInput(field('sales', 'quotation_prefix'), 'QUO')).toEqual({ value: 'QUO' });
+    expect(parseSettingInput(field('hr', 'employee_number_prefix'), '')).toEqual({ value: '' });
+    expect(parseSettingInput(field('hr', 'workday_start'), '9:00')).toHaveProperty('error');
+    expect(parseSettingInput(field('hr', 'workday_start'), '09:00')).toEqual({ value: '09:00' });
+    expect(parseSettingInput(field('payroll', 'overtime_multiplier'), '1.75')).toEqual({
+      value: 1.75,
+    });
+    expect(parseSettingInput(field('payroll', 'pay_day'), '1.5')).toHaveProperty('error');
+    expect(parseSettingInput(field('reports', 'refresh_interval_minutes'), '61')).toHaveProperty(
+      'error',
+    );
+    expect(parseSettingInput(field('tax', 'purchase_prices_include_tax'), true)).toEqual({
+      value: true,
+    });
+  });
+
+  it('saves only changed keys as JSON text with their type', () => {
+    const saved = currentSettingValues(workflow, []);
+    expect(
+      changedSettingValues(workflow, saved, {
+        ...saved,
+        approval_reminder_hours: 24,
+        failed_run_notify: 'admins',
+        allow_admin_self_approval: true,
+      }),
+    ).toEqual([
+      { key: 'approval_reminder_hours', value: '24', data_type: 'number' },
+      { key: 'failed_run_notify', value: '"admins"', data_type: 'string' },
+    ]);
+  });
+
+  it('describes values for summaries', () => {
+    expect(describeSetting(field('sales', 'default_payment_terms'), 'net_30')).toBe('Net 30');
+    expect(describeSetting(field('sales', 'credit_check_invoices'), false)).toBe('Off');
+    expect(describeSetting(field('sales', 'quotation_validity_days'), 14)).toBe('14 days');
+    expect(describeSetting(field('sales', 'default_warehouse_id'), '')).toBe('Company default');
+    expect(describeSetting(field('sales', 'gift_card_validity_months'), 0)).toBe('Never');
+    expect(describeSetting(field('sales', 'gift_card_validity_months'), 24)).toBe('24 months');
+    expect(describeSetting(field('sales', 'gift_card_auto_breakage'), true)).toBe('On');
+  });
+});

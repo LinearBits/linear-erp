@@ -1,0 +1,24 @@
+[
+  {
+    "name": "default",
+    "label": "Gift card of 100",
+    "description": "The default rules allow every gift card amount.",
+    "input": {
+      "amount": 100
+    },
+    "expected": {
+      "allowed": true
+    }
+  },
+  {
+    "name": "large_gift_card",
+    "label": "Gift card of 5,000",
+    "description": "Large amounts are allowed until you add a limit.",
+    "input": {
+      "amount": 5000
+    },
+    "expected": {
+      "allowed": true
+    }
+  }
+]

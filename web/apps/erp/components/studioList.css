@@ -1,0 +1,62 @@
+.erp-studio-tools {
+  padding-block-end: 0.625rem;
+}
+
+.erp-studio-filters {
+  margin-block-end: 0.375rem;
+  border-block-end: 1px solid var(--border);
+}
+
+.erp-studio-filters .erp-segments {
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  inline-size: max-content;
+  max-inline-size: none;
+  padding: 0;
+  gap: 0.375rem;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+.erp-studio-filters .erp-segments button {
+  position: relative;
+  flex: none;
+  white-space: nowrap;
+  padding: 0.5rem 0.625rem;
+  height: auto;
+  border-radius: 0;
+  border-block-end: 2px solid transparent;
+}
+
+@media (max-width: 40rem), (pointer: coarse) {
+  .erp-studio-filters .erp-segments button {
+    min-block-size: 2.75rem;
+  }
+}
+
+.erp-studio-filters .erp-segments button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+.erp-studio-filters .erp-segments button[aria-pressed='true'] {
+  border-block-end-color: var(--eh);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text);
+}
+
+.erp-studio-grid .erp-table :is(th, td):not(:last-child) {
+  border-inline-end: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+}
+
+.erp-studio-grid .erp-table :is(th, td) {
+  font-variant-numeric: tabular-nums;
+}
+
+.erp-studio-grid .erp-table thead th {
+  font-weight: 500;
+  color: var(--text-2);
+}

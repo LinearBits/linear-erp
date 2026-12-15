@@ -1,0 +1,162 @@
+import { useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { Building2, Lock, SlidersHorizontal } from 'lucide-react';
+import { EmptyState } from '@linearbits/sdk/ui';
+import { erpModulePath } from '@erp/erpPaths';
+import { useErpCan, useErpCompanyId } from '@erp/hooks/useErpSession';
+import { useSettingsNavigationGuard } from '@erp/hooks/useErpConfiguration';
+import { canReadModuleSettings } from '@erp/kit/settingsPermissions';
+import { ButtonLink } from '@erp/components/ButtonLink';
+import { ErpPage } from '@erp/components/ErpPage';
+import { ErpStack, ErpToolbar } from '@erp/components/PageKit';
+import { RefreshButton } from '@erp/components/RefreshButton';
+import { Segments } from '@erp/components/Segments';
+import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
+import {
+  MODULE_SETTINGS,
+  findModuleSettings,
+  type ModuleSettingsSchema,
+} from '../lib/settingsSchema';
+import { useModuleSettingsRows, useModulesOn } from '../data';
+import { SchemaSettingsForm } from '../components/SchemaSettingsForm';
+import { AppOffState, SettingsLinkList } from '../components/SettingsParts';
+import { useSettingFocus } from '../components/useSettingFocus';
+
+const configurationPath = (category?: string) =>
+  erpModulePath('settings', category ? `configure/${category}` : 'configure');
+
+export default function ModuleConfigPage() {
+  useSettingFocus();
+  const { moduleCode } = useParams<{ moduleCode: string }>();
+  const companyId = useErpCompanyId();
+  const can = useErpCan();
+  const has = useModulesOn();
+  const available = MODULE_SETTINGS.filter(
+    (schema) => has(schema.backendModules) && canReadModuleSettings(schema.category, can),
+  );
+  const requested = moduleCode ? findModuleSettings(moduleCode) : undefined;
+  if (companyId && requested && available.includes(requested)) {
+    return (
+      <ModuleSettingsEditor
+        key={`${companyId}:${requested.category}`}
+        schema={requested}
+        available={available}
+      />
+    );
+  }
+
+  return (
+    <ErpPage
+      icon={SlidersHorizontal}
+      eyebrow="Settings"
+      title={requested ? `${requested.title} settings` : 'Module settings'}
+    >
+      {!companyId ? (
+        <EmptyState
+          icon={<Building2 />}
+          title="Choose a company"
+          hint="Module settings apply to the company selected in your workspace."
+        />
+      ) : moduleCode && !requested ? (
+        <EmptyState
+          icon={<SlidersHorizontal />}
+          title="Module settings not found"
+          action={<ButtonLink to={configurationPath()}>Browse module settings</ButtonLink>}
+        />
+      ) : requested && !canReadModuleSettings(requested.category, can) ? (
+        <EmptyState
+          icon={<Lock />}
+          title="You don't have access to these settings"
+          hint="Ask a workspace administrator for access to this configuration."
+          action={<ButtonLink to={configurationPath()}>Browse module settings</ButtonLink>}
+        />
+      ) : requested ? (
+        <AppOffState
+          icon={<SlidersHorizontal />}
+          title={`${requested.title} is disabled`}
+          hint="Enable this app in your workspace to configure it."
+        />
+      ) : available.length ? (
+        <SettingsLinkList
+          label="Module settings"
+          links={available.map((schema) => ({
+            to: configurationPath(schema.category),
+            label: schema.title,
+            description: schema.description,
+            icon: SlidersHorizontal,
+          }))}
+        />
+      ) : (
+        <AppOffState
+          icon={<SlidersHorizontal />}
+          title="No module settings available"
+          hint="Available settings depend on the apps in your workspace and your role."
+        />
+      )}
+    </ErpPage>
+  );
+}
+
+function ModuleSettingsEditor({
+  schema,
+  available,
+}: {
+  readonly schema: ModuleSettingsSchema;
+  readonly available: readonly ModuleSettingsSchema[];
+}) {
+  const navigate = useNavigate();
+  const rows = useModuleSettingsRows(schema.category);
+  const [dirty, setDirty] = useState(false);
+  const [refreshRevision, setRefreshRevision] = useState(0);
+  const { guard, prompt } = useUnsavedChanges(dirty, {
+    body: 'The changes to these settings have not been saved.',
+  });
+  useSettingsNavigationGuard(dirty ? guard : undefined);
+
+  return (
+    <ErpPage
+      icon={SlidersHorizontal}
+      eyebrow="Settings"
+      title={`${schema.title} settings`}
+      description={schema.description}
+      actions={
+        rows.data !== undefined && (
+          <RefreshButton
+            loading={rows.loading}
+            onClick={() =>
+              guard(() => {
+                setRefreshRevision((current) => current + 1);
+                rows.reload();
+              })
+            }
+          />
+        )
+      }
+    >
+      <ErpStack>
+        {available.length > 1 && (
+          <ErpToolbar
+            label="Choose an app"
+            start={
+              <Segments
+                label="Settings for"
+                options={available.map((s) => ({ value: s.category, label: s.title }))}
+                value={schema.category}
+                onChange={(next) => {
+                  if (next !== schema.category) guard(() => void navigate(configurationPath(next)));
+                }}
+              />
+            }
+          />
+        )}
+        <SchemaSettingsForm
+          key={refreshRevision}
+          schema={schema}
+          withSectionNavigation
+          onDirtyChange={setDirty}
+        />
+      </ErpStack>
+      {prompt}
+    </ErpPage>
+  );
+}

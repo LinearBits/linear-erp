@@ -1,0 +1,2136 @@
+{
+  "maxDelayMs": 31536000000,
+  "triggerEvents": [
+    "account.reconciled",
+    "approval.decided",
+    "approval.escalated",
+    "approval.reminded",
+    "approval.requested",
+    "auth.login.failed",
+    "auth.login.succeeded",
+    "auth.logout",
+    "auth.mfa.required",
+    "auth.refresh.reuse",
+    "auth.session.timeout",
+    "bill.approved",
+    "bill.issued",
+    "bill.paid",
+    "budget.approved",
+    "budget.exceeded",
+    "budget.warning",
+    "company.provisioned",
+    "credit_note.issued",
+    "customer.created",
+    "customer.credit_limit_changed",
+    "customer.credit_limit_exceeded",
+    "customer.updated",
+    "employee.hired",
+    "employee.terminated",
+    "entity.archived",
+    "entity.created",
+    "entity.restored",
+    "entity.status_changed",
+    "entity.updated",
+    "entity.voided",
+    "expense.approved",
+    "expense.recorded",
+    "expense.rejected",
+    "expense.submitted",
+    "fiscal_period.closed",
+    "fiscal_period.locked",
+    "fiscal_period.reopened",
+    "gift_card.issued",
+    "gift_card.redeemed",
+    "goods_receipt.posted",
+    "invoice.created",
+    "invoice.overdue",
+    "invoice.paid",
+    "invoice.voided",
+    "journal.created",
+    "journal.posted",
+    "journal.reversed",
+    "leave.approved",
+    "leave.cancelled",
+    "leave.rejected",
+    "leave.requested",
+    "loyalty.tier_changed",
+    "order.created",
+    "payment.failed",
+    "payment.received",
+    "payment.refunded",
+    "payment.sent",
+    "payroll_run.approved",
+    "payroll_run.calculated",
+    "payroll_run.cancelled",
+    "payroll_run.created",
+    "payroll_run.paid",
+    "payroll_run.reversed",
+    "payroll_run.submitted",
+    "payslip.finalized",
+    "payslip.paid",
+    "pos.cash.adjusted",
+    "pos.session.closed",
+    "pos.session.force_closed",
+    "pos.session.opened",
+    "pos.session.variance_exceeded",
+    "product.created",
+    "product.price_changed",
+    "product.updated",
+    "purchase_order.approved",
+    "purchase_order.cancelled",
+    "purchase_order.closed",
+    "purchase_order.received",
+    "purchase_order.rejected",
+    "purchase_order.sent",
+    "purchase_order.submitted",
+    "quotation.accepted",
+    "quotation.converted",
+    "quotation.expired",
+    "quotation.rejected",
+    "quotation.sent",
+    "return.completed",
+    "rfq.awarded",
+    "rfq.cancelled",
+    "rfq.created",
+    "rfq.sent",
+    "rma.approved",
+    "rma.rejected",
+    "rma.submitted",
+    "sale.created",
+    "sale.discount.applied",
+    "sale.voided",
+    "sales_order.cancelled",
+    "sales_order.confirmed",
+    "session.closed",
+    "session.opened",
+    "stock.adjusted",
+    "stock.low",
+    "stock.updated",
+    "stock_count.approved",
+    "stock_count.submitted",
+    "stock_transfer.cancelled",
+    "stock_transfer.received",
+    "stock_transfer.shipped",
+    "task.completed",
+    "task.created",
+    "task.overdue",
+    "transaction.voided",
+    "user.created",
+    "user.status_changed",
+    "vendor_quotation.received",
+    "workflow.run.completed",
+    "workflow.run.failed"
+  ],
+  "entityTypes": [
+    {
+      "type": "Account",
+      "module": "finance",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "Appointment",
+      "module": "bookings",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "ApprovalChain",
+      "module": "system",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "ApprovalWorkflow",
+      "module": "system",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "AssetCategory",
+      "module": "assets",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "Attendance",
+      "module": "hr",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "AuditLog",
+      "module": "system",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "B2bContract",
+      "module": "b2b",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "B2bTier",
+      "module": "b2b",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "Batch",
+      "module": "inventory",
+      "readable": true,
+      "creatable": false,
+      "updatable": true,
+      "deletable": false
+    },
+    {
+      "type": "BenefitEnrollment",
+      "module": "benefits",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "BenefitPlan",
+      "module": "benefits",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "BookingService",
+      "module": "bookings",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "Brand",
+      "module": "catalog",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "Budget",
+      "module": "finance",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "BudgetLine",
+      "module": "budgeting",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "CashMovement",
+      "module": "pos",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "CashTransactionReason",
+      "module": "pos",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "CashierLedger",
+      "module": "pos",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "CashierSession",
+      "module": "pos",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "Category",
+      "module": "catalog",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "Comment",
+      "module": "collaboration",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "CommissionEntry",
+      "module": "commissions",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "CommissionRule",
+      "module": "commissions",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "Company",
+      "module": "system",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "CompanyHoliday",
+      "module": "hr",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "CompanySettings",
+      "module": "system",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "CostCenter",
+      "module": "finance",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "Coupon",
+      "module": "sales",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "CouponRedemption",
+      "module": "sales",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "Currency",
+      "module": "finance",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "Customer",
+      "module": "customers",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "CustomerGroup",
+      "module": "customers",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "CustomerInteraction",
+      "module": "customers",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "CustomerSegment",
+      "module": "customers",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "CustomerSubscription",
+      "module": "subscriptions",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "CustomerTransaction",
+      "module": "customers",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "DecisionTable",
+      "module": "workflow",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "Department",
+      "module": "hr",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "DepreciationEntry",
+      "module": "assets",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "DepreciationSchedule",
+      "module": "assets",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "Document",
+      "module": "knowledge",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "DocumentVersion",
+      "module": "knowledge",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "Employee",
+      "module": "hr",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "EmployeeSalaryComponent",
+      "module": "payroll",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "Event",
+      "module": "events",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "EventSession",
+      "module": "events",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "ExchangeRate",
+      "module": "finance",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "Expense",
+      "module": "finance",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "FiscalPeriod",
+      "module": "finance",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "FixedAsset",
+      "module": "finance",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "ForecastModel",
+      "module": "forecasting",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "ForecastPrediction",
+      "module": "forecasting",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "GiftCard",
+      "module": "giftcards",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "GiftCardTransaction",
+      "module": "giftcards",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "GoodsReceipt",
+      "module": "inventory",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "IdempotencyRecord",
+      "module": "system",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "ImportHistory",
+      "module": "export",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "Invoice",
+      "module": "finance",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "IssuedTicket",
+      "module": "ticketing",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "JobApplication",
+      "module": "recruitment",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "JobPosting",
+      "module": "recruitment",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "JournalEntry",
+      "module": "finance",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "KbBookmark",
+      "module": "knowledge",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "LandedCost",
+      "module": "inventory",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "LeaveBalance",
+      "module": "hr",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "LeaveBalanceAdjustment",
+      "module": "hr",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "LeaveRequest",
+      "module": "hr",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "LeaveType",
+      "module": "hr",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "LoyaltyAccount",
+      "module": "loyalty",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "LoyaltyLedger",
+      "module": "loyalty",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "LoyaltyProgram",
+      "module": "loyalty",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "LoyaltyReward",
+      "module": "loyalty",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "Member",
+      "module": "memberships",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "MembershipTier",
+      "module": "memberships",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "Module",
+      "module": "system",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "Notification",
+      "module": "system",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "POSKitchenTicket",
+      "module": "pos",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "POSKitchenTicketItem",
+      "module": "pos",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "POSModifierGroup",
+      "module": "pos",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "POSModifierOption",
+      "module": "pos",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "POSTerminalConfig",
+      "module": "pos",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "Package",
+      "module": "catalog",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "ParkedOrder",
+      "module": "sales",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "Payment",
+      "module": "finance",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "PayrollLeaveDay",
+      "module": "payroll",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "PayrollLiability",
+      "module": "payroll",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "PayrollRemittance",
+      "module": "payroll",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "PayrollRun",
+      "module": "payroll",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "PayrollTaxBracket",
+      "module": "payroll",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "Payslip",
+      "module": "payroll",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "PayslipLine",
+      "module": "payroll",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "PerformanceGoal",
+      "module": "performance",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "PerformanceReview",
+      "module": "performance",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "PlatformLogicTemplate",
+      "module": "workflow",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "PlatformWorkflowTemplate",
+      "module": "workflow",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "PriceHistory",
+      "module": "catalog",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "PriceList",
+      "module": "sales",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "Product",
+      "module": "catalog",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "ProductAttribute",
+      "module": "catalog",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "ProductVariant",
+      "module": "catalog",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "Project",
+      "module": "timesheets",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "Promotion",
+      "module": "promotions",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "PurchaseOrder",
+      "module": "purchasing",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "PurchaseOrderItem",
+      "module": "purchasing",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "Quotation",
+      "module": "sales",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "RFQ",
+      "module": "purchasing",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "Receipt",
+      "module": "sales",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "ReceiptTemplate",
+      "module": "sales",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "Register",
+      "module": "pos",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "Reservation",
+      "module": "reservations",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "Return",
+      "module": "sales",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "RmaItem",
+      "module": "rma",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "RmaRequest",
+      "module": "rma",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "Role",
+      "module": "auth",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "RolePermission",
+      "module": "auth",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "RoleTemplate",
+      "module": "auth",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "SalaryComponent",
+      "module": "payroll",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "Sale",
+      "module": "sales",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "SaleItem",
+      "module": "sales",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "SalePromotionClaim",
+      "module": "sales",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "SalesOrder",
+      "module": "sales",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "Schedule",
+      "module": "scheduling",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "SerialNumber",
+      "module": "inventory",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "ServerlessFunction",
+      "module": "edge_functions",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "Shift",
+      "module": "scheduling",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "StockAdjustment",
+      "module": "inventory",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": false
+    },
+    {
+      "type": "StockCount",
+      "module": "inventory",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "StockCountItem",
+      "module": "inventory",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "StockLevel",
+      "module": "inventory",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "StockMovement",
+      "module": "inventory",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "StockReservation",
+      "module": "inventory",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "StockTransfer",
+      "module": "inventory",
+      "readable": true,
+      "creatable": false,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "StockTransferItem",
+      "module": "inventory",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "SubscriptionPlan",
+      "module": "subscriptions",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "SupportArticle",
+      "module": "support",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "SupportCase",
+      "module": "support",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "SystemSetting",
+      "module": "system",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "TableLayout",
+      "module": "reservations",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "Task",
+      "module": "collaboration",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "TaskTemplate",
+      "module": "collaboration",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "TaxEntry",
+      "module": "tax",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "TaxReport",
+      "module": "finance",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "TaxRule",
+      "module": "tax",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "TaxZone",
+      "module": "tax",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "Template",
+      "module": "templates",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "TemplatePartial",
+      "module": "templates",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "Tenant",
+      "module": "system",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "TenantLogicTemplate",
+      "module": "workflow",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "TenantModule",
+      "module": "system",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "TenantWorkflowTemplate",
+      "module": "workflow",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "Ticket",
+      "module": "tickets",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "TicketComment",
+      "module": "tickets",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "TicketType",
+      "module": "ticketing",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "TimeLog",
+      "module": "hr",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "Timesheet",
+      "module": "timesheets",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "TimesheetEntry",
+      "module": "timesheets",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "TipEntry",
+      "module": "tips",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "TrainingCourse",
+      "module": "training",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "TrainingEnrollment",
+      "module": "training",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "TransactionLedger",
+      "module": "finance",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "UnitOfMeasure",
+      "module": "catalog",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "User",
+      "module": "auth",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "UserPreference",
+      "module": "auth",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "UserRole",
+      "module": "auth",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "UserSession",
+      "module": "auth",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "Vendor",
+      "module": "vendors",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "VendorContract",
+      "module": "vendors",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "VendorQuotation",
+      "module": "purchasing",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "Warehouse",
+      "module": "inventory",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "Webhook",
+      "module": "webhooks",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "WebhookDeliveryQueue",
+      "module": "webhooks",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "WebhookLog",
+      "module": "webhooks",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "Workflow",
+      "module": "workflow",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "WorkflowExecution",
+      "module": "workflow",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "WorkflowTemplate",
+      "module": "workflow",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "endofdaysnapshot",
+      "module": "pos",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "entityrevisions",
+      "module": "system",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    }
+  ],
+  "recordTriggerEntityTypes": [
+    "Account",
+    "Appointment",
+    "ApprovalChain",
+    "ApprovalWorkflow",
+    "AssetCategory",
+    "Attendance",
+    "B2bContract",
+    "B2bTier",
+    "Batch",
+    "BenefitEnrollment",
+    "BenefitPlan",
+    "BookingService",
+    "Brand",
+    "Budget",
+    "BudgetLine",
+    "CashMovement",
+    "CashTransactionReason",
+    "CashierLedger",
+    "CashierSession",
+    "Category",
+    "Comment",
+    "CommissionEntry",
+    "CommissionRule",
+    "Company",
+    "CompanyHoliday",
+    "CompanySettings",
+    "CostCenter",
+    "Coupon",
+    "CouponRedemption",
+    "Currency",
+    "Customer",
+    "CustomerGroup",
+    "CustomerInteraction",
+    "CustomerSegment",
+    "CustomerSubscription",
+    "CustomerTransaction",
+    "Department",
+    "DepreciationEntry",
+    "DepreciationSchedule",
+    "Document",
+    "DocumentVersion",
+    "Employee",
+    "EmployeeSalaryComponent",
+    "Event",
+    "EventSession",
+    "ExchangeRate",
+    "Expense",
+    "FiscalPeriod",
+    "FixedAsset",
+    "ForecastModel",
+    "ForecastPrediction",
+    "GiftCard",
+    "GiftCardTransaction",
+    "GoodsReceipt",
+    "ImportHistory",
+    "Invoice",
+    "IssuedTicket",
+    "JobApplication",
+    "JobPosting",
+    "JournalEntry",
+    "KbBookmark",
+    "LandedCost",
+    "LeaveBalance",
+    "LeaveBalanceAdjustment",
+    "LeaveRequest",
+    "LeaveType",
+    "LoyaltyAccount",
+    "LoyaltyLedger",
+    "LoyaltyProgram",
+    "LoyaltyReward",
+    "Member",
+    "MembershipTier",
+    "Notification",
+    "POSKitchenTicket",
+    "POSKitchenTicketItem",
+    "POSModifierGroup",
+    "POSModifierOption",
+    "POSTerminalConfig",
+    "Package",
+    "ParkedOrder",
+    "Payment",
+    "PayrollLeaveDay",
+    "PayrollLiability",
+    "PayrollRemittance",
+    "PayrollRun",
+    "PayrollTaxBracket",
+    "Payslip",
+    "PayslipLine",
+    "PerformanceGoal",
+    "PerformanceReview",
+    "PriceHistory",
+    "PriceList",
+    "Product",
+    "ProductAttribute",
+    "ProductVariant",
+    "Project",
+    "Promotion",
+    "PurchaseOrder",
+    "PurchaseOrderItem",
+    "Quotation",
+    "RFQ",
+    "Receipt",
+    "ReceiptTemplate",
+    "Register",
+    "Reservation",
+    "Return",
+    "RmaItem",
+    "RmaRequest",
+    "SalaryComponent",
+    "Sale",
+    "SaleItem",
+    "SalePromotionClaim",
+    "SalesOrder",
+    "Schedule",
+    "SerialNumber",
+    "ServerlessFunction",
+    "Shift",
+    "StockAdjustment",
+    "StockCount",
+    "StockCountItem",
+    "StockLevel",
+    "StockMovement",
+    "StockReservation",
+    "StockTransfer",
+    "StockTransferItem",
+    "SubscriptionPlan",
+    "SupportArticle",
+    "SupportCase",
+    "SystemSetting",
+    "TableLayout",
+    "Task",
+    "TaskTemplate",
+    "TaxEntry",
+    "TaxReport",
+    "TaxRule",
+    "TaxZone",
+    "Template",
+    "Tenant",
+    "Ticket",
+    "TicketComment",
+    "TicketType",
+    "TimeLog",
+    "Timesheet",
+    "TimesheetEntry",
+    "TipEntry",
+    "TrainingCourse",
+    "TrainingEnrollment",
+    "TransactionLedger",
+    "UnitOfMeasure",
+    "Vendor",
+    "VendorContract",
+    "VendorQuotation",
+    "Warehouse",
+    "Webhook",
+    "endofdaysnapshot"
+  ],
+  "recordActions": {
+    "Appointment": [
+      {
+        "action": "bill_booking"
+      },
+      {
+        "action": "cancel_booking",
+        "reason": "optional"
+      },
+      {
+        "action": "complete_booking"
+      },
+      {
+        "action": "confirm_booking"
+      },
+      {
+        "action": "mark_no_show"
+      }
+    ],
+    "B2bContract": [
+      {
+        "action": "activate"
+      }
+    ],
+    "Budget": [
+      {
+        "action": "approve",
+        "reason": "optional"
+      },
+      {
+        "action": "close"
+      },
+      {
+        "action": "reject",
+        "reason": "required"
+      }
+    ],
+    "BudgetLine": [
+      {
+        "action": "approve"
+      },
+      {
+        "action": "lock"
+      }
+    ],
+    "Customer": [
+      {
+        "action": "approve_credit_limit",
+        "reason": "optional"
+      },
+      {
+        "action": "reject_credit_limit",
+        "reason": "required"
+      }
+    ],
+    "CustomerSubscription": [
+      {
+        "action": "activate"
+      },
+      {
+        "action": "cancel",
+        "reason": "optional"
+      },
+      {
+        "action": "pause"
+      },
+      {
+        "action": "resume"
+      }
+    ],
+    "DepreciationSchedule": [
+      {
+        "action": "activate"
+      }
+    ],
+    "Event": [
+      {
+        "action": "cancel",
+        "reason": "optional"
+      },
+      {
+        "action": "complete"
+      },
+      {
+        "action": "publish"
+      },
+      {
+        "action": "schedule"
+      },
+      {
+        "action": "start"
+      }
+    ],
+    "Expense": [
+      {
+        "action": "approve",
+        "reason": "optional"
+      },
+      {
+        "action": "cancel"
+      },
+      {
+        "action": "reimburse"
+      },
+      {
+        "action": "reject",
+        "reason": "required"
+      },
+      {
+        "action": "submit"
+      }
+    ],
+    "FiscalPeriod": [
+      {
+        "action": "close"
+      },
+      {
+        "action": "lock"
+      },
+      {
+        "action": "reopen",
+        "reason": "required"
+      }
+    ],
+    "Invoice": [
+      {
+        "action": "approve_bill",
+        "reason": "optional"
+      },
+      {
+        "action": "cancel"
+      },
+      {
+        "action": "reject_bill",
+        "reason": "required"
+      },
+      {
+        "action": "send"
+      }
+    ],
+    "IssuedTicket": [
+      {
+        "action": "redeem"
+      }
+    ],
+    "JournalEntry": [
+      {
+        "action": "approve",
+        "reason": "optional"
+      },
+      {
+        "action": "post"
+      },
+      {
+        "action": "reject",
+        "reason": "required"
+      },
+      {
+        "action": "reverse",
+        "reason": "optional"
+      }
+    ],
+    "LeaveRequest": [
+      {
+        "action": "approve",
+        "reason": "optional"
+      },
+      {
+        "action": "cancel"
+      },
+      {
+        "action": "reject",
+        "reason": "required"
+      }
+    ],
+    "LoyaltyReward": [
+      {
+        "action": "redeem"
+      }
+    ],
+    "Member": [
+      {
+        "action": "activate"
+      },
+      {
+        "action": "suspend",
+        "reason": "required"
+      }
+    ],
+    "Payment": [
+      {
+        "action": "approve_customer_refund",
+        "reason": "optional"
+      },
+      {
+        "action": "approve_supplier_payment",
+        "reason": "optional"
+      },
+      {
+        "action": "reject_customer_refund",
+        "reason": "required"
+      },
+      {
+        "action": "reject_supplier_payment",
+        "reason": "required"
+      },
+      {
+        "action": "void",
+        "reason": "optional"
+      }
+    ],
+    "PayrollRun": [
+      {
+        "action": "approve",
+        "reason": "optional"
+      },
+      {
+        "action": "cancel"
+      },
+      {
+        "action": "pay"
+      },
+      {
+        "action": "reject",
+        "reason": "required"
+      },
+      {
+        "action": "reverse",
+        "reason": "optional"
+      },
+      {
+        "action": "submit"
+      }
+    ],
+    "Promotion": [
+      {
+        "action": "cancel"
+      },
+      {
+        "action": "expire"
+      },
+      {
+        "action": "launch"
+      },
+      {
+        "action": "pause"
+      },
+      {
+        "action": "resume"
+      }
+    ],
+    "PurchaseOrder": [
+      {
+        "action": "approve",
+        "reason": "optional"
+      },
+      {
+        "action": "cancel",
+        "reason": "optional"
+      },
+      {
+        "action": "close",
+        "reason": "optional"
+      },
+      {
+        "action": "reject",
+        "reason": "required"
+      },
+      {
+        "action": "send",
+        "reason": "optional"
+      },
+      {
+        "action": "submit",
+        "reason": "optional"
+      }
+    ],
+    "Quotation": [
+      {
+        "action": "accept"
+      },
+      {
+        "action": "cancel"
+      },
+      {
+        "action": "convert"
+      },
+      {
+        "action": "reject"
+      },
+      {
+        "action": "send"
+      }
+    ],
+    "RFQ": [
+      {
+        "action": "cancel"
+      },
+      {
+        "action": "send"
+      }
+    ],
+    "Reservation": [
+      {
+        "action": "cancel",
+        "reason": "optional"
+      },
+      {
+        "action": "confirm"
+      },
+      {
+        "action": "mark_no_show"
+      }
+    ],
+    "RmaRequest": [
+      {
+        "action": "approve"
+      },
+      {
+        "action": "reject",
+        "reason": "required"
+      },
+      {
+        "action": "submit"
+      }
+    ],
+    "SalesOrder": [
+      {
+        "action": "approve",
+        "reason": "optional"
+      },
+      {
+        "action": "cancel"
+      },
+      {
+        "action": "confirm"
+      },
+      {
+        "action": "reject",
+        "reason": "required"
+      }
+    ],
+    "StockAdjustment": [
+      {
+        "action": "approve",
+        "reason": "optional"
+      },
+      {
+        "action": "reject",
+        "reason": "required"
+      }
+    ],
+    "StockCount": [
+      {
+        "action": "approve",
+        "reason": "optional"
+      },
+      {
+        "action": "cancel"
+      },
+      {
+        "action": "reject",
+        "reason": "required"
+      }
+    ],
+    "StockTransfer": [
+      {
+        "action": "cancel"
+      },
+      {
+        "action": "receive"
+      },
+      {
+        "action": "ship"
+      }
+    ],
+    "SupportCase": [
+      {
+        "action": "close",
+        "reason": "optional"
+      },
+      {
+        "action": "escalate"
+      },
+      {
+        "action": "resolve",
+        "reason": "optional"
+      }
+    ],
+    "Task": [
+      {
+        "action": "complete"
+      }
+    ],
+    "Ticket": [
+      {
+        "action": "close",
+        "reason": "optional"
+      },
+      {
+        "action": "escalate"
+      },
+      {
+        "action": "resolve",
+        "reason": "optional"
+      }
+    ],
+    "Timesheet": [
+      {
+        "action": "approve",
+        "reason": "optional"
+      },
+      {
+        "action": "reject",
+        "reason": "required"
+      },
+      {
+        "action": "submit"
+      }
+    ],
+    "Vendor": [
+      {
+        "action": "activate"
+      },
+      {
+        "action": "suspend"
+      }
+    ]
+  }
+}

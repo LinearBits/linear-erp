@@ -1,0 +1,92 @@
+{
+  "nodes": [
+    {
+      "id": "c05c898a-ca69-5d1e-901b-8ef4009ab887",
+      "type": "inputNode",
+      "position": {
+        "x": 120,
+        "y": 48
+      },
+      "name": "Payment allocation input"
+    },
+    {
+      "id": "ddcc81de-cd94-5952-9656-e4d6168d5400",
+      "type": "decisionTableNode",
+      "position": {
+        "x": 120,
+        "y": 228
+      },
+      "name": "Payment allocation",
+      "content": {
+        "hitPolicy": "first",
+        "inputs": [
+          {
+            "field": "party_type",
+            "id": "inpParty",
+            "name": "Party",
+            "type": "expression"
+          },
+          {
+            "field": "payment_amount",
+            "id": "inpAmount",
+            "name": "Payment amount",
+            "type": "expression"
+          },
+          {
+            "field": "open_items",
+            "id": "inpOpen",
+            "name": "Open items",
+            "type": "expression"
+          }
+        ],
+        "outputs": [
+          {
+            "field": "strategy",
+            "id": "outStrategy",
+            "name": "Settle first",
+            "type": "expression"
+          },
+          {
+            "field": "allow_partial",
+            "id": "outPartial",
+            "name": "May part-pay",
+            "type": "expression"
+          }
+        ],
+        "rules": [
+          {
+            "_id": "rule-default",
+            "inpParty": "",
+            "inpAmount": "",
+            "inpOpen": "",
+            "outStrategy": "\"oldest_due_first\"",
+            "outPartial": "true"
+          }
+        ]
+      }
+    },
+    {
+      "id": "fc5c71d1-a5d3-5dea-b05f-f46ec64dc335",
+      "type": "outputNode",
+      "position": {
+        "x": 120,
+        "y": 408
+      },
+      "name": "Response"
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-in-table",
+      "sourceId": "c05c898a-ca69-5d1e-901b-8ef4009ab887",
+      "type": "edge",
+      "targetId": "ddcc81de-cd94-5952-9656-e4d6168d5400"
+    },
+    {
+      "id": "edge-table-out",
+      "sourceId": "ddcc81de-cd94-5952-9656-e4d6168d5400",
+      "type": "edge",
+      "targetId": "fc5c71d1-a5d3-5dea-b05f-f46ec64dc335"
+    }
+  ]
+}

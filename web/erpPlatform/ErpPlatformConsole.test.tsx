@@ -1,0 +1,726 @@
+// @vitest-environment happy-dom
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ErpPlatformConsole } from './ErpPlatformConsole';
+import { invalidateErpResources } from './api/useErpResource';
+
+const { reads, reload } = vi.hoisted(() => ({
+  reads: new Map<
+    string,
+    { data?: unknown; loading?: boolean; error?: string; errorStatus?: number }
+  >(),
+  reload: vi.fn(),
+}));
+
+vi.mock('./api/useErpResource', () => ({
+  invalidateErpResources: vi.fn(),
+  useErpResource: (key: string | null) => ({
+    data: undefined,
+    error: null,
+    loading: false,
+    reload,
+    ...(key ? reads.get(key) : {}),
+  }),
+}));
+vi.mock('@linearbits/sdk/ui', async (original) => ({
+  ...(await original<typeof import('@linearbits/sdk/ui')>()),
+  useToast: () => ({ push: vi.fn() }),
+}));
+
+const tenants = [
+  { id: 'a', name: 'Alpine', host: 'alpine.example', user_count: 2 },
+  { id: 'b', name: 'Beach', host: 'beach.example', user_count: 1 },
+];
+const users = [
+  {
+    id: 'u1',
+    tenant_id: 'a',
+    tenant_name: 'Alpine',
+    full_name: 'Maya Chen',
+    email: 'maya@example.test',
+  },
+  {
+    id: 'u2',
+    tenant_id: 'b',
+    tenant_name: 'Beach',
+    full_name: 'Kai Reed',
+    email: 'kai@example.test',
+  },
+];
+
+const tab = (name: string) =>
+  fireEvent.click(
+    within(screen.getByRole('navigation', { name: 'Platform admin sections' })).getByRole(
+      'button',
+      {
+        name,
+      },
+    ),
+  );
+
+afterEach(() => {
+  cleanup();
+  reads.clear();
+  reload.mockClear();
+  vi.clearAllMocks();
+  vi.restoreAllMocks();
+});
+
+describe('ERP platform administration', () => {
+  it('offers accessible account actions and removes both the details and totals after access loss', () => {
+    reads.set('platform:users', { data: users });
+    const view = render(<ErpPlatformConsole tab="users" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Inspect Maya Chen' }));
+    const sheet = screen.getByRole('dialog', { name: 'Maya Chen' });
+    expect(within(sheet).getByText('Alpine')).toBeTruthy();
+    expect(
+      within(sheet).getByRole<HTMLButtonElement>('button', { name: 'Delete user' }).disabled,
+    ).toBe(true);
+    expect(
+      within(sheet).getByRole<HTMLInputElement>('textbox', { name: 'Target tenant ID' }).disabled,
+    ).toBe(true);
+    reads.set('platform:users', { data: users, error: 'Access revoked', errorStatus: 403 });
+    view.rerender(<ErpPlatformConsole tab="users" />);
+    expect(screen.queryByRole('dialog', { name: 'Maya Chen' })).toBeNull();
+    expect(screen.queryByLabelText('Users summary')).toBeNull();
+    expect(screen.queryByText('Maya Chen')).toBeNull();
+    expect(screen.queryByText(/No users/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it('pages through the entire directory and resets paging when filters change', () => {
+    reads.set('platform:users', {
+      data: Array.from({ length: 201 }, (_, index) => ({
+        id: String(index),
+        full_name: `Member ${index + 1}`,
+      })),
+    });
+    render(<ErpPlatformConsole tab="users" />);
+    const next = screen.getByRole('button', { name: 'Next page' });
+    for (let n = 0; n < 8; n++) fireEvent.click(next);
+    expect(screen.getByText('Member 201')).toBeTruthy();
+    const input = screen.getByRole('searchbox', { name: 'Search platform users' });
+    fireEvent.change(input, { target: { value: 'nothing matches' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByText('Member 1')).toBeTruthy();
+    expect(screen.queryByText('Member 201')).toBeNull();
+  });
+
+  it('keeps archive disabled for a manager without ownership', () => {
+    reads.set('platform:tenants', { data: tenants });
+    render(<ErpPlatformConsole tab="tenants" canManage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Inspect Alpine' }));
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Confirm archive' }).disabled,
+    ).toBe(true);
+    expect(screen.getByRole('link', { name: 'Open workspace' }).getAttribute('href')).toBe(
+      '/erp?tenant=a',
+    );
+  });
+
+  it('follows a tenant from its details into Users, Logs and Modules without switching workspace', () => {
+    reads.set('platform:tenants', { data: tenants });
+    reads.set('platform:users', { data: users });
+    reads.set('platform:logs-console:24h', {
+      data: [
+        { id: 'log1', tenant_id: 'a', action: 'invoice.sent' },
+        { id: 'log2', tenant_id: 'b', action: 'invoice.paid' },
+      ],
+    });
+    reads.set('platform:enablement', {
+      data: [
+        { tenant_id: 'a', module_code: 'accounting', enabled: true },
+        { tenant_id: 'b', module_code: 'inventory', enabled: false },
+      ],
+    });
+    reads.set('platform:enablement:a', {
+      data: [
+        {
+          tenant_id: 'a',
+          module_code: 'accounting',
+          plugin_id: 'finance',
+          title: 'Accounting',
+          enabled: true,
+          can_toggle: false,
+        },
+        {
+          tenant_id: 'a',
+          module_code: 'knowledge_management',
+          plugin_id: 'knowledge',
+          title: 'Knowledge',
+          enabled: true,
+          can_toggle: true,
+        },
+      ],
+    });
+    render(<ErpPlatformConsole />);
+    fireEvent.click(screen.getByText('Alpine'));
+    fireEvent.click(screen.getByRole('button', { name: 'View users' }));
+    expect(screen.getByText('Maya Chen')).toBeTruthy();
+    expect(screen.queryByText('Kai Reed')).toBeNull();
+    tab('Logs Console');
+    expect(screen.getByText('invoice.sent')).toBeTruthy();
+    expect(screen.queryByText('invoice.paid')).toBeNull();
+    tab('Tenant Modules');
+    expect(screen.getByText('accounting')).toBeTruthy();
+    expect(screen.queryByText('inventory')).toBeNull();
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Disable Knowledge' }).disabled,
+    ).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Clear tenant filter' }));
+    expect(screen.getByText('inventory')).toBeTruthy();
+  });
+
+  it('searches by domain, clears an empty match and selects a different tenant', () => {
+    reads.set('platform:tenants', { data: tenants });
+    reads.set('platform:users', { data: users });
+    render(<ErpPlatformConsole tab="users" />);
+    fireEvent.click(screen.getByRole('button', { name: /Filter by tenant/ }));
+    const search = screen.getByRole('searchbox', { name: 'Search tenants' });
+    fireEvent.change(search, { target: { value: 'missing' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(document.activeElement).toBe(search);
+    fireEvent.change(search, { target: { value: 'beach.example' } });
+    const dialog = screen.getByRole('dialog', { name: 'Filter by tenant' });
+    expect(within(dialog).queryByText('Alpine')).toBeNull();
+    fireEvent.click(within(dialog).getByText('Beach'));
+    expect(screen.queryByText('Maya Chen')).toBeNull();
+    expect(screen.getByText('Kai Reed')).toBeTruthy();
+  });
+});
+
+describe('Audit logs', () => {
+  const key = 'platform:logs-console:24h';
+  const entry = {
+    id: 'evt-1',
+    action: 'invoice.sent',
+    entity_name: 'Invoice',
+    entity_id: 'inv-12',
+    created_at: '2025-03-11T09:03:00Z',
+  };
+
+  it('inspects a specific event, narrows by action and drops the inspector on read failures', () => {
+    reads.set(key, { data: [entry, { id: 'evt-2', action: 'invoice.paid' }] });
+    const view = render(<ErpPlatformConsole tab="logs" />);
+    const inspect = () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Inspect invoice.sent evt-1' }));
+    inspect();
+    const dialog = screen.getByRole('dialog', { name: 'invoice.sent' });
+    expect(within(dialog).getByLabelText('Event payload').textContent).toContain('inv-12');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Filter by action' }));
+    expect(screen.getByText('1 of 2 loaded events')).toBeTruthy();
+    expect(screen.queryByText('invoice.paid')).toBeNull();
+    inspect();
+    reads.set(key, { data: [entry], error: 'Access denied' });
+    view.rerender(<ErpPlatformConsole tab="logs" />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByLabelText('Platform events')).toBeNull();
+    reads.set(key, { data: [entry] });
+    view.rerender(<ErpPlatformConsole tab="logs" />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('follows the timestamp and ID cursor past an empty filtered page and pauses tailing', () => {
+    reads.set(key, {
+      data: Array.from({ length: 200 }, (_, i) => ({ ...entry, id: String(i + 1) })),
+    });
+    const cursor = JSON.stringify({ before: entry.created_at, before_id: '200' });
+    reads.set(key + ':' + cursor, { data: [{ id: 'other', action: 'invoice.paid' }] });
+    render(<ErpPlatformConsole tab="logs" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Auto-tail' }));
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Filter log events' }), {
+      target: { value: 'paid' },
+    });
+    expect(screen.getByText('No matching log events')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Older events' }));
+    expect(screen.getByText('invoice.paid')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Auto-tail' }).getAttribute('aria-pressed')).toBe(
+      'false',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Newer events' }));
+    expect(screen.getByText('0 of 200 loaded events')).toBeTruthy();
+  });
+});
+
+describe('Platform health', () => {
+  const health = 'platform:system-health';
+  const down = {
+    name: 'nightly-export',
+    status: 'running',
+    panicked: true,
+    critical: true,
+    lastError: 'Export queue timed out',
+    health: 'unhealthy',
+  };
+
+  it('avoids healthy defaults on unavailable checks and handles partial telemetry', () => {
+    reads.set(health, { loading: true });
+    reads.set('platform:observability', {
+      data: { performance: null, queries: [], suggestions: [{ column: 'invoice_id' }] },
+    });
+    reads.set('platform:log-level', { error: 'Unavailable to viewer' });
+    const view = render(<ErpPlatformConsole tab="health" />);
+    expect(screen.getByRole('status', { name: 'Loading background jobs' })).toBeTruthy();
+    expect(screen.queryByText('No background jobs reported')).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Log level' })).toBeNull();
+    reads.set(health, {
+      data: { database: 'healthy', redis: 'up', jobs: [down] },
+      error: 'Connection failed',
+    });
+    view.rerender(<ErpPlatformConsole tab="health" />);
+    const summary = within(screen.getByLabelText('Service health'));
+    expect(summary.getAllByText('Unavailable')).toHaveLength(3);
+    expect(summary.queryByText('healthy')).toBeNull();
+    expect(screen.queryByText(down.name)).toBeNull();
+    fireEvent.click(screen.getByText('Query performance'));
+    fireEvent.click(screen.getByRole('button', { name: 'Retry telemetry' }));
+    expect(reload).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByText('Query insights'));
+    expect(screen.getByText('No entries reported')).toBeTruthy();
+    expect(screen.getByLabelText('Index suggestions').textContent).toContain('invoice_id');
+  });
+
+  it('surfaces critical worker details, filters failures, and keeps logging read-only for viewers', () => {
+    reads.set(health, {
+      data: { status: 'degraded', jobs: [down, { name: 'search-indexer', status: 'running' }] },
+    });
+    reads.set('platform:log-level', { data: { level: 'warn' } });
+    const view = render(<ErpPlatformConsole tab="health" />);
+    const levels = within(screen.getByRole('group', { name: 'Log level' }));
+    expect(levels.getByRole('button', { name: 'WARN' }).getAttribute('aria-pressed')).toBe('true');
+    expect(
+      levels.getAllByRole<HTMLButtonElement>('button').every((button) => button.disabled),
+    ).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Needs attention' }));
+    expect(screen.queryByText('search-indexer')).toBeNull();
+    expect(screen.getByText('panicked')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Inspect worker nightly-export' }));
+    const detail = within(screen.getByRole('dialog', { name: 'nightly-export' }));
+    expect(detail.getByText(down.lastError)).toBeTruthy();
+    expect(detail.getByText('Yes')).toBeTruthy();
+    fireEvent.click(detail.getByRole('button', { name: 'Refresh worker' }));
+    expect(reload).toHaveBeenCalledOnce();
+    reads.set(health, { data: { jobs: [{ name: 'search-indexer', status: 'running' }] } });
+    view.rerender(<ErpPlatformConsole tab="health" />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByText('search-indexer')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(reload).toHaveBeenCalledTimes(4);
+  });
+});
+
+describe('Tenant modules', () => {
+  it('reads only the selected tenant catalog and sends canonical plugin IDs for mutable modules', async () => {
+    reads.set('platform:tenants', { data: tenants });
+    reads.set('platform:enablement', {
+      data: [
+        { tenant_id: 'a', module_code: 'knowledge_management', enabled: true },
+        { tenant_id: 'b', module_code: 'inventory', enabled: false },
+      ],
+    });
+    reads.set('platform:enablement:a', {
+      data: [
+        {
+          tenant_id: 'a',
+          module_code: 'knowledge_management',
+          plugin_id: 'knowledge',
+          title: 'Knowledge',
+          enabled: false,
+          can_toggle: true,
+        },
+        {
+          tenant_id: 'a',
+          module_code: 'accounting',
+          plugin_id: 'finance',
+          title: 'Accounting',
+          enabled: true,
+          can_toggle: false,
+        },
+      ],
+    });
+    reads.set('platform:enablement:b', { loading: true });
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ enabled: true }), {
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+    render(<ErpPlatformConsole tab="plugins" canManage />);
+    const selectTenant = (name: string) => {
+      fireEvent.click(screen.getByRole('button', { name: /Filter by tenant/ }));
+      fireEvent.click(
+        within(screen.getByRole('dialog', { name: 'Filter by tenant' })).getByText(name),
+      );
+    };
+
+    const overview = screen.getByRole('row', { name: /Alpine.*knowledge_management/ });
+    expect(within(overview).getByText('Enabled')).toBeTruthy();
+    expect(within(overview).queryByRole('button', { name: /disable/i })).toBeNull();
+    fireEvent.click(within(overview).getByRole('button', { name: 'Open Alpine module catalog' }));
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(screen.getByText('Knowledge')).toBeTruthy();
+    expect(screen.getByText('knowledge_management')).toBeTruthy();
+    expect(screen.queryByText('inventory')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Disable Accounting' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Enable Knowledge' }));
+    await waitFor(() => expect(invalidateErpResources).toHaveBeenCalledWith('platform:enablement'));
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    const [url, request] = fetchSpy.mock.calls[0]!;
+    expect(url).toContain('/api/v1/plugins/toggle/knowledge');
+    expect(JSON.parse(String(request?.body))).toEqual({ enabled: true });
+    expect((request?.headers as Headers).get('X-Tenant-ID')).toBe('a');
+
+    selectTenant('Beach');
+    expect(screen.queryByText('Knowledge')).toBeNull();
+    expect(screen.getByRole('status', { name: 'Loading tenant modules' })).toBeTruthy();
+  });
+
+  it('finds disabled overrides beyond 200 rows and drops stale results on error', () => {
+    const key = 'platform:enablement';
+    const data = Array.from({ length: 201 }, (_, index) => ({
+      tenant_id: 'acme',
+      module_code: 'domain-' + (index + 1),
+      enabled: index !== 200,
+    }));
+    reads.set(key, { data });
+    const view = render(<ErpPlatformConsole tab="plugins" canManage />);
+    expect(screen.getByText('1–25 of 201 results')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Disabled' }));
+    expect(screen.getByText('domain-201')).toBeTruthy();
+    const row = screen.getByRole('row', { name: /domain-201/ });
+    expect(within(row).getByText('Disabled')).toBeTruthy();
+    expect(within(row).getByRole('button', { name: 'Open acme module catalog' })).toBeTruthy();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search tenant modules' }), {
+      target: { value: 'missing' },
+    });
+    expect(screen.getByText('No matching tenant modules')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByText('domain-1')).toBeTruthy();
+    reads.set(key, { data, error: 'Permission denied' });
+    view.rerender(<ErpPlatformConsole tab="plugins" canManage />);
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.queryByText('No tenant modules reported')).toBeNull();
+    expect(screen.getByRole('alert').textContent).toContain('Permission denied');
+  });
+});
+
+describe('Platform operations', () => {
+  it.each([
+    ['dlq', 'queued events', 'Dead-letter queue is empty', { id: 'event', topic: 'private' }],
+    [
+      'announcements',
+      'announcements',
+      'No announcements yet.',
+      { id: 'post', title: 'private', message: 'secret' },
+    ],
+    ['demos', 'demo requests', 'No demo requests', { id: 'request', email: 'private' }],
+  ] as const)(
+    'distinguishes loading, unavailable and empty results in %s',
+    (tab, label, empty, entry) => {
+      const key = `platform:${tab}`;
+      reads.set(key, { loading: true });
+      const view = render(<ErpPlatformConsole tab={tab} />);
+      expect(screen.getByLabelText(`Loading ${label}`)).toBeTruthy();
+      expect(screen.queryByText(empty)).toBeNull();
+      reads.set(key, { data: [entry], error: 'Access revoked' });
+      view.rerender(<ErpPlatformConsole tab={tab} />);
+      expect(screen.queryByText(/private/)).toBeNull();
+      expect(screen.queryByText(empty)).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+      expect(reload).toHaveBeenCalledOnce();
+      reads.set(key, { data: [] });
+      view.rerender(<ErpPlatformConsole tab={tab} />);
+      expect(screen.getByText(empty)).toBeTruthy();
+    },
+  );
+
+  it('searches by tenant and shows attempt counts without exposing queue payloads', () => {
+    reads.set('platform:dlq', {
+      data: [
+        {
+          id: 'one',
+          topic: 'billing',
+          attempts: 3,
+          tenant_id: 'tenant-A',
+          payload: 'confidential',
+        },
+        { id: 'two', topic: 'payments', tenant_id: 'tenant-B' },
+      ],
+    });
+    render(<ErpPlatformConsole tab="dlq" />);
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search queued events' }), {
+      target: { value: 'tenant-a' },
+    });
+    expect(screen.getByText(/Attempts · 3/)).toBeTruthy();
+    expect(screen.queryByText('payments')).toBeNull();
+    expect(screen.queryByText('confidential')).toBeNull();
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Replay' }).disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Delete' }).disabled).toBe(true);
+  });
+
+  it('keeps demo request status and search filters together for a viewer', () => {
+    reads.set('platform:demos', {
+      data: [
+        { id: '1', name: 'Ali' },
+        { id: '2', name: 'Helen', handled: true },
+        { id: '3', name: 'Ray', handled: true },
+      ],
+    });
+    render(<ErpPlatformConsole tab="demos" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Handled' }));
+    expect(screen.queryByText('Ali')).toBeNull();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search demo requests' }), {
+      target: { value: 'Hel' },
+    });
+    expect(screen.getByText('Helen')).toBeTruthy();
+    expect(screen.queryByText('Ray')).toBeNull();
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Handled (reopen)' }).disabled,
+    ).toBe(true);
+  });
+});
+
+describe('Billing plan access', () => {
+  const plan = {
+    name: 'Growth',
+    code: 'pro',
+    currency: 'USD',
+    price_monthly_cents: 1200,
+    price_yearly_cents: 12000,
+    included_modules: ['inventory', 'crm'],
+    is_active: true,
+  };
+  it('shows pricing and accurate subscription counts while keeping manager delegates in view mode', () => {
+    reads.set('platform:plans', { data: [plan] });
+    reads.set('platform:tenants', {
+      data: [{ subscription_plan: ' PRO ' }, { subscription_plan: 'free' }],
+    });
+    const view = render(<ErpPlatformConsole tab="billing" canManage />);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'New plan' }).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'View Growth' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'View Plan · pro' }));
+    const overview = within(dialog.getByLabelText('Plan overview'));
+    expect(overview.getByText('1')).toBeTruthy();
+    expect(overview.getByText('2')).toBeTruthy();
+    expect(dialog.getByDisplayValue('Growth').closest('fieldset')?.disabled).toBe(true);
+    expect(dialog.getByRole<HTMLButtonElement>('button', { name: 'Save plan' }).disabled).toBe(
+      true,
+    );
+    reads.set('platform:plans', { data: [plan], error: 'No access' });
+    view.rerender(<ErpPlatformConsole tab="billing" canManage />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByText('Growth')).toBeNull();
+  });
+
+  it('allows owners to preview plan fields even when tenant counts are unavailable', () => {
+    reads.set('platform:plans', { data: [plan] });
+    reads.set('platform:tenants', { data: [], error: 'Tenant counts unavailable' });
+    render(<ErpPlatformConsole tab="billing" canManage isOwner />);
+    expect(screen.getByRole('alert').textContent).toContain('Tenant counts unavailable');
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search billing plans' }), {
+      target: { value: 'crm' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Growth' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Edit Plan · pro' }));
+    expect(dialog.getByDisplayValue('Growth').closest('fieldset')?.disabled).toBe(false);
+    expect(dialog.getByRole<HTMLButtonElement>('button', { name: 'Save plan' }).disabled).toBe(
+      false,
+    );
+    const overview = within(dialog.getByLabelText('Plan overview'));
+    expect(overview.getByText('—')).toBeTruthy();
+    fireEvent.change(dialog.getByDisplayValue('USD'), { target: { value: 'E' } });
+    expect(overview.getAllByText('—')).toHaveLength(3);
+  });
+});
+
+describe('Template registries', () => {
+  it('keeps an edited configuration record until discarding the draft is confirmed', () => {
+    reads.set('platform:wf-templates', { data: [] });
+    render(<ErpPlatformConsole tab="templates" canManage />);
+    fireEvent.click(screen.getByRole('button', { name: 'New entry' }));
+    const editor = () => within(screen.getByRole('dialog', { name: 'New workflow entry' }));
+    fireEvent.change(editor().getByRole('textbox', { name: 'Name' }), {
+      target: { value: 'Supplier approval' },
+    });
+    fireEvent.click(editor().getByRole('button', { name: 'Cancel' }));
+    const confirm = () => within(screen.getByRole('alertdialog', { name: 'Discard changes?' }));
+    fireEvent.click(confirm().getByRole('button', { name: 'Cancel' }));
+    expect(editor().getByRole('textbox', { name: 'Name' })).toHaveProperty(
+      'value',
+      'Supplier approval',
+    );
+    fireEvent.click(editor().getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(confirm().getByRole('button', { name: 'Discard changes' }));
+    expect(screen.queryByRole('dialog', { name: 'New workflow entry' })).toBeNull();
+  });
+
+  it('formats a valid object without submitting and blocks malformed or non-object payloads', () => {
+    reads.set('platform:wf-templates', {
+      data: [
+        { id: 'draft', name: 'Intake', is_active: false },
+        { id: 'other', name: 'Close', is_active: true },
+      ],
+    });
+    const view = render(<ErpPlatformConsole tab="templates" canManage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Draft' }));
+    expect(screen.queryByText('Close')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Edit workflow entry' }));
+    const payload = dialog.getByDisplayValue(/"Intake"/);
+    const save = dialog.getByRole<HTMLButtonElement>('button', { name: 'Save' });
+    for (const invalid of ['{', '[]', 'null']) {
+      fireEvent.change(payload, { target: { value: invalid } });
+      expect(payload.getAttribute('aria-invalid')).toBe('true');
+      expect(dialog.getByRole('alert').textContent).toContain('JSON object');
+      expect(save.disabled).toBe(true);
+    }
+    fireEvent.change(payload, { target: { value: '{"days":5}' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Format JSON' }));
+    expect((payload as HTMLTextAreaElement).value).toBe(JSON.stringify({ days: 5 }, null, 2));
+    expect(save.disabled).toBe(false);
+    reads.set('platform:wf-templates', { error: 'Access denied' });
+    view.rerender(<ErpPlatformConsole tab="templates" canManage />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('searches settings by key without matching private values and allows read-only inspection', () => {
+    reads.set('platform:system-settings', {
+      data: [
+        {
+          id: 'setting-1',
+          setting_key: 'travel',
+          category: 'people',
+          setting_value: 'policy-note',
+        },
+      ],
+    });
+    render(<ErpPlatformConsole tab="templates" />);
+    fireEvent.click(screen.getByRole('button', { name: 'System Settings' }));
+    const search = screen.getByRole('searchbox', { name: 'Search settings' });
+    fireEvent.change(search, { target: { value: 'policy-note' } });
+    expect(screen.getByText('No matching settings')).toBeTruthy();
+    fireEvent.change(search, { target: { value: 'travel' } });
+    fireEvent.click(screen.getByRole('button', { name: 'View' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'View settings entry' }));
+    expect(dialog.getByDisplayValue(/policy-note/).closest('fieldset')?.disabled).toBe(true);
+    expect(dialog.queryByRole('button', { name: 'Format JSON' })).toBeNull();
+  });
+});
+
+describe('Governance', () => {
+  it('removes the cross-tenant inspector and export immediately after losing owner access', () => {
+    reads.set('platform:entity:Tenant:', {
+      data: { items: [{ id: 'private', name: 'Orchid', tenant_id: 'tenant-7' }] },
+    });
+    const view = render(<ErpPlatformConsole tab="governance" canManage isOwner />);
+    fireEvent.click(screen.getByRole('button', { name: 'Cross-Tenant Entities' }));
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Export JSON' }).disabled).toBe(
+      false,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Orchid' }));
+    expect(screen.getByLabelText('Record details').textContent).toContain('tenant-7');
+    view.rerender(<ErpPlatformConsole tab="governance" canManage />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByText('Orchid')).toBeNull();
+    expect(screen.queryByText('Export JSON')).toBeNull();
+    expect(screen.queryByText('Cross-Tenant Entities')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Audit Logs' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+  });
+
+  it('retains only flagged events in the security view and drops details when reads fail', () => {
+    const key = 'platform:audit-logs';
+    const data = [
+      { id: 'evt', action: 'login_failure', actor_email: 'demo@example.test' },
+      { id: 'other', action: 'invoice.issued' },
+    ];
+    reads.set(key, { data });
+    const view = render(<ErpPlatformConsole tab="governance" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Security Alerts' }));
+    expect(screen.queryByText('invoice.issued')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Inspect login_failure evt' }));
+    expect(screen.getByLabelText('Record details').textContent).toContain('demo@example.test');
+    reads.set(key, { data, error: 'Access denied' });
+    view.rerender(<ErpPlatformConsole tab="governance" />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByText('No flagged security events')).toBeNull();
+    expect(screen.getByRole('alert').textContent).toContain('Access denied');
+  });
+});
+
+describe('Feature flag revisions', () => {
+  it('guards edits on tenant switch and keeps failed revision reads inaccessible', () => {
+    reads.set('platform:tenants', { data: tenants });
+    reads.set('platform:feature-flags:default', { data: [] });
+    reads.set('platform:feature-flags:a', { data: [], error: 'Revision unavailable' });
+    const view = render(<ErpPlatformConsole tab="flags" canManage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Loyalty points' }));
+    expect(screen.getByText('Changed')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Target tenant'), { target: { value: 'a' } });
+    const confirm = () => within(screen.getByRole('alertdialog', { name: 'Discard changes?' }));
+    fireEvent.click(confirm().getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByLabelText('Target tenant')).toHaveProperty('value', '');
+    expect(screen.getByText('Changed')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Target tenant'), { target: { value: 'a' } });
+    fireEvent.click(confirm().getByRole('button', { name: 'Discard changes' }));
+    expect(screen.queryByText('No feature flag revisions recorded yet.')).toBeNull();
+    expect(screen.queryByText('Save flags')).toBeNull();
+    expect(screen.getByRole('alert').textContent).toContain('Revision unavailable');
+    reads.set('platform:feature-flags:a', { data: [] });
+    view.rerender(<ErpPlatformConsole tab="flags" canManage />);
+    expect(screen.queryByText('Changed')).toBeNull();
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save flags' }).disabled).toBe(
+      true,
+    );
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Filter flags' }), {
+      target: { value: 'missing' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(screen.getByRole('button', { name: 'Loyalty points' })).toBeTruthy();
+  });
+
+  it('guards both section pickers and retains the controlled route contract', () => {
+    reads.set('platform:tenants', { data: tenants });
+    reads.set('platform:feature-flags:default', { data: [] });
+    const changeTab = vi.fn();
+    render(<ErpPlatformConsole tab="flags" onTabChange={changeTab} canManage />);
+    const navigation = screen.getByRole('navigation', { name: 'Platform admin sections' });
+    const settings = within(navigation).getByRole('group', { name: 'Configuration' });
+    expect(
+      within(settings).getByRole('button', { name: 'Feature Flags' }).getAttribute('aria-current'),
+    ).toBe('page');
+    fireEvent.click(screen.getByRole('button', { name: 'Loyalty points' }));
+    fireEvent.click(within(settings).getByRole('button', { name: 'Tenant Modules' }));
+    const confirm = () => within(screen.getByRole('alertdialog', { name: 'Discard changes?' }));
+    expect(changeTab).not.toHaveBeenCalled();
+    fireEvent.click(confirm().getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByText('Changed')).toBeTruthy();
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Platform admin sections' }), {
+      target: { value: 'plugins' },
+    });
+    fireEvent.click(confirm().getByRole('button', { name: 'Discard changes' }));
+    expect(changeTab).toHaveBeenCalledExactlyOnceWith('plugins');
+  });
+
+  it('uses published flag values and keeps pending revisions out of the baseline', () => {
+    reads.set('platform:feature-flags:default', {
+      data: [
+        { id: 'pending', status: 'pending_approval', flags: { pos_loyalty_program: false } },
+        { id: 'live', status: 'published', flags: { pos_loyalty_program: true } },
+      ],
+    });
+    const view = render(<ErpPlatformConsole tab="flags" canManage />);
+    const loyalty = () =>
+      screen.getByRole('button', { name: 'Loyalty points' }).getAttribute('aria-pressed');
+    expect(loyalty()).toBe('true');
+
+    reads.set('platform:feature-flags:default', {
+      data: [{ id: 'pending', status: 'pending_approval', flags: { pos_loyalty_program: true } }],
+    });
+    view.rerender(<ErpPlatformConsole tab="flags" canManage />);
+    expect(loyalty()).toBe('false');
+  });
+});

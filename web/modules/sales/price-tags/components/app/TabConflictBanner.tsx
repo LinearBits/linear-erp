@@ -1,0 +1,50 @@
+import { CopyPlus, RotateCw, TriangleAlert } from 'lucide-react';
+import type { TabConflictKind } from '../../store/persistence';
+import './tabConflictBanner.css';
+import type { JSX } from 'react';
+
+const COPY: Record<TabConflictKind, { title: string; hint: string }> = {
+  changed: {
+    title: 'This project was changed in another tab or on another device.',
+    hint: 'Saving here is paused. Reload shows the latest version; Keep mine saves yours as a copy.',
+  },
+  deleted: {
+    title: 'This project was deleted in another tab.',
+    hint: 'Saving here is paused. Reload returns to the dashboard; Keep mine saves yours as a new project.',
+  },
+};
+
+export function TabConflictBanner({
+  kind,
+  keepFailed,
+  onReload,
+  onKeepMine,
+}: {
+  kind: TabConflictKind;
+  keepFailed: boolean;
+  onReload(): void;
+  onKeepMine(): void;
+}): JSX.Element {
+  const copy = COPY[kind];
+  return (
+    <div className="tab-conflict" role="alert">
+      <TriangleAlert size={16} aria-hidden="true" className="tab-conflict__icon" />
+      <p className="tab-conflict__body">
+        <strong>{copy.title}</strong>{' '}
+        <span>
+          {keepFailed ? "Couldn't save your copy — browser storage may be full." : copy.hint}
+        </span>
+      </p>
+      <div className="tab-conflict__actions">
+        <button type="button" className="button button--small" onClick={onReload}>
+          <RotateCw size={14} aria-hidden="true" />
+          Reload
+        </button>
+        <button type="button" className="button button--small button--primary" onClick={onKeepMine}>
+          <CopyPlus size={14} aria-hidden="true" />
+          Keep mine
+        </button>
+      </div>
+    </div>
+  );
+}

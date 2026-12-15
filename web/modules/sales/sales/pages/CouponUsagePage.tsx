@@ -1,0 +1,399 @@
+import { useCallback, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { BadgePercent, Gauge, LineChart, Plus, Sparkles, Ticket, Wallet } from 'lucide-react';
+import { EmptyState, Skeleton } from '@linearbits/sdk/ui';
+import { erpModulePath } from '@erp/erpPaths';
+import { addDays, dayRangeLabel, localIsoDay } from '@erp/kit/days';
+import { countOf, formatCount, formatMoney, showingOf } from '@erp/kit/format';
+import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
+import { useQueryParam } from '@erp/hooks/useQueryParam';
+import { useScreenPref } from '@erp/hooks/useScreenPref';
+import { ButtonLink } from '@erp/components/ButtonLink';
+import { StatTile } from '@erp/components/charts/StatParts';
+import { TrendChart } from '@erp/components/charts/TrendChart';
+import { DataTable } from '@erp/components/DataTable';
+import { ErpPage } from '@erp/components/ErpPage';
+import { NewButton } from '@erp/components/NewButton';
+import { ErpSection, ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
+import { LoadFailed as SectionLoadFailed, noMatchesEmpty } from '@erp/components/HubParts';
+import { useListCursor } from '@erp/components/pageKeys';
+import { RefreshButton } from '@erp/components/RefreshButton';
+import { ReportCsvButton } from '@erp/components/ReportCsvButton';
+import { Segments } from '@erp/components/Segments';
+import { KpiStrip, KpiStripSkeleton, LoadFailed } from '@erp/components/CommerceBlocks';
+import {
+  COUPON_STATE,
+  countStates,
+  couponUsage,
+  discountRule,
+  redemptionsByCoupon,
+  redemptionsPerDay,
+  type CouponState,
+} from '../lib/coupons';
+import { text } from '../lib/documents';
+import {
+  loadCoupons,
+  loadRedemptions,
+  REDEMPTION_PAGE,
+  REDEMPTION_PAGES,
+} from '../lib/couponsLoad';
+import { FootNote, HeaderNote } from '../ui/layout';
+import { BatchCodesSheet } from '../ui/BatchCodesSheet';
+import { couponColumns, sortCouponRows, usedLabel, type CouponRow } from '../ui/CouponColumns';
+
+type Span = '7' | '30' | '90';
+const SPAN_VALUES: readonly Span[] = ['7', '30', '90'];
+const SPANS: readonly { value: Span; label: string }[] = [
+  { value: '7', label: '7 days' },
+  { value: '30', label: '30 days' },
+  { value: '90', label: '90 days' },
+];
+type Show = 'all' | CouponState;
+const STATES = Object.keys(COUPON_STATE) as CouponState[];
+const SHOW_VALUES: readonly Show[] = ['all', ...STATES];
+
+/**
+ * `/erp/sales/coupon-usage`: coupons by use (linear-erp `CouponsContent`
+ * stats): which codes are live, how close each is to its limit, redemptions
+ * and discount given over a window, and a batch code maker.
+ */
+export default function CouponUsagePage() {
+  const can = useErpCan();
+  const navigate = useNavigate();
+  const currency = useErpCurrency();
+  const money = useCallback((value: number) => formatMoney(value, currency), [currency]);
+  const [span, setSpan] = useQueryParam<Span>('window', '30', { allowed: SPAN_VALUES });
+  const [show, setShow] = useQueryParam<Show>('show', 'all', { allowed: SHOW_VALUES });
+  const [onlyRedeemed, setOnlyRedeemed] = useScreenPref<boolean>('onlyRedeemed', false);
+  const [sort, setSort] = useQueryParam('sort', '');
+  const [batchOpen, setBatchOpen] = useState(false);
+  const today = localIsoDay();
+  const from = addDays(today, -(Number(span) - 1));
+  const windowLabel = dayRangeLabel(from, today);
+
+  const coupons = useErpResource('entity:Coupon:sales-usage', loadCoupons);
+  const redemptions = useErpResource(`entity:CouponRedemption:sales-usage:${from}`, (signal) =>
+    loadRedemptions(from, signal),
+  );
+  const perCoupon = useMemo(
+    () => redemptionsByCoupon(redemptions.data?.rows ?? []),
+    [redemptions.data],
+  );
+  const trend = useMemo(
+    () => redemptionsPerDay(redemptions.data?.rows ?? [], from, today),
+    [redemptions.data, from, today],
+  );
+  const rows: readonly CouponRow[] = useMemo(
+    () =>
+      (coupons.data?.items ?? [])
+        .map((record) => {
+          const inWindow = perCoupon.get(String(record.id ?? ''));
+          return {
+            record,
+            usage: couponUsage(record, today),
+            redeemed: inWindow?.count ?? 0,
+            discount: inWindow?.discount ?? 0,
+          };
+        })
+        .sort((a, b) => b.redeemed - a.redeemed || b.usage.uses - a.usage.uses),
+    [coupons.data, perCoupon, today],
+  );
+  const byState = useMemo(() => countStates(rows.map((row) => row.usage.state)), [rows]);
+  const pool = useMemo(
+    () => (onlyRedeemed ? rows.filter((row) => row.redeemed > 0) : rows),
+    [rows, onlyRedeemed],
+  );
+  const poolByState = useMemo(
+    () => (onlyRedeemed ? countStates(pool.map((row) => row.usage.state)) : byState),
+    [onlyRedeemed, pool, byState],
+  );
+  const shown = useMemo(
+    () =>
+      sortCouponRows(show === 'all' ? pool : pool.filter((row) => row.usage.state === show), sort),
+    [pool, show, sort],
+  );
+  const shownTotals = useMemo(
+    () =>
+      shown.reduce(
+        (sum, row) => ({
+          redeemed: sum.redeemed + row.redeemed,
+          discount: sum.discount + row.discount,
+        }),
+        { redeemed: 0, discount: 0 },
+      ),
+    [shown],
+  );
+  const filtered = show !== 'all' || onlyRedeemed;
+  const clearFilters = () => {
+    setShow(null);
+    setOnlyRedeemed(false);
+  };
+  const openCoupon = (row: CouponRow) =>
+    void navigate(
+      `${erpModulePath('sales', 'coupons')}?record=${encodeURIComponent(String(row.record.id ?? ''))}`,
+    );
+  const cursor = useListCursor(shown, (row) => String(row.record.id ?? ''), {
+    onOpen: openCoupon,
+  });
+  const nearCap = rows.filter(
+    (row) => row.usage.state === 'live' && (row.usage.fill ?? 0) >= 0.8,
+  ).length;
+  const redeemedTotal = trend.reduce((sum, p) => sum + p.count, 0);
+  const discountTotal = trend.reduce((sum, p) => sum + p.value, 0);
+  const mayCreate = can('coupons:create');
+  const taken = useMemo(
+    () => new Set((coupons.data?.items ?? []).map((c) => text(c['code']).toUpperCase())),
+    [coupons.data],
+  );
+  const redeemedHeader = `Redeemed, ${span} days`;
+
+  const columns = useMemo(() => couponColumns(money, redeemedHeader), [money, redeemedHeader]);
+
+  return (
+    <ErpPage
+      icon={BadgePercent}
+      eyebrow="Sales"
+      title="Coupon usage"
+      description="Which codes are live, how close each is to its limit, and how often customers redeem them."
+      actions={
+        <>
+          <Segments<Span>
+            label="Window"
+            value={span}
+            onChange={(next) => setSpan(next, { push: true })}
+            options={SPANS}
+          />
+          <RefreshButton
+            loading={coupons.loading || redemptions.loading}
+            onClick={() => {
+              coupons.reload();
+              redemptions.reload();
+            }}
+            updatedAt={[coupons.updatedAt, redemptions.updatedAt]}
+          />
+          {mayCreate && <NewButton label="Batch codes" onClick={() => setBatchOpen(true)} />}
+        </>
+      }
+    >
+      <ErpStack>
+        {coupons.error && (
+          <LoadFailed
+            what="coupons"
+            error={coupons.error}
+            onRetry={coupons.reload}
+            quiet={coupons.data !== undefined}
+          />
+        )}
+        {redemptions.error && (
+          <LoadFailed
+            what="redemptions"
+            error={redemptions.error}
+            onRetry={redemptions.reload}
+            quiet={redemptions.data !== undefined}
+          />
+        )}
+        {!coupons.data && !coupons.error ? (
+          <KpiStripSkeleton count={4} />
+        ) : (
+          <KpiStrip label="Coupon figures" busy={coupons.loading || redemptions.loading}>
+            <StatTile
+              label="Live codes"
+              value={formatCount(byState.live)}
+              hint={`${formatCount(byState.scheduled)} ${byState.scheduled === 1 ? 'starts' : 'start'} later`}
+              icon={Sparkles}
+              tone="good"
+            />
+            <StatTile
+              label="Redemptions"
+              value={formatCount(redeemedTotal)}
+              hint={windowLabel}
+              icon={Ticket}
+              spark={trend.length > 1 ? trend.map((p) => p.count) : undefined}
+            />
+            <StatTile
+              label="Discount given"
+              value={money(discountTotal)}
+              hint={windowLabel}
+              icon={Wallet}
+            />
+            <StatTile
+              label="Near their limit"
+              value={formatCount(nearCap)}
+              hint="Live codes 80% used or more"
+              icon={Gauge}
+              tone={nearCap > 0 ? 'warn' : 'neutral'}
+            />
+          </KpiStrip>
+        )}
+
+        <ErpSection
+          title="Redemptions per day"
+          icon={LineChart}
+          actions={<HeaderNote>{windowLabel}</HeaderNote>}
+          padded
+          landmark
+          resetKeys={[span]}
+        >
+          {redemptions.error && !redemptions.data ? (
+            <SectionLoadFailed
+              title="Redemptions did not load"
+              onRetry={redemptions.reload}
+              bare
+              quiet
+            />
+          ) : redemptions.loading && !redemptions.data ? (
+            <Skeleton className="h-40 w-full" />
+          ) : redeemedTotal > 0 ? (
+            <TrendChart
+              points={trend.map((p) => ({ ...p, value: p.count }))}
+              title={`Coupon redemptions per day, ${windowLabel}`}
+              description={`${countOf(redeemedTotal, 'redemption')}, ${money(discountTotal)} off in all.`}
+              valueLabel="Redemptions"
+              formatValue={(v) => `${formatCount(v)} redeemed`}
+              formatAxis={(v) => formatCount(v)}
+            />
+          ) : (
+            <EmptyState
+              className="py-6"
+              icon={<Ticket />}
+              title="No coupons redeemed in this window"
+              hint="A redemption is counted when checkout takes a code."
+            />
+          )}
+          {redemptions.data?.capped && (
+            <FootNote className="mt-2">
+              {`Counted from the latest ${formatCount(REDEMPTION_PAGE * REDEMPTION_PAGES)} redemptions.`}
+            </FootNote>
+          )}
+        </ErpSection>
+
+        <ErpStack tight>
+          <ErpToolbar
+            label="Coupon list"
+            sticky
+            print="params"
+            start={
+              <>
+                <Segments<Show>
+                  label="Show"
+                  value={show}
+                  onChange={(next) => setShow(next, { push: true })}
+                  options={[
+                    { value: 'all', label: 'All', count: pool.length },
+                    ...STATES.map((state) => ({
+                      value: state,
+                      label: COUPON_STATE[state].label,
+                      count: poolByState[state],
+                      tone: COUPON_STATE[state].tone,
+                    })),
+                  ]}
+                />
+                {(coupons.data?.total ?? 0) > rows.length && (
+                  <HeaderNote>
+                    {`${showingOf(rows.length, coupons.data?.total ?? 0, 'code')}, the first by code.`}
+                  </HeaderNote>
+                )}
+              </>
+            }
+            end={
+              <>
+                <ErpSwitch
+                  label="Only codes redeemed"
+                  checked={onlyRedeemed}
+                  onChange={setOnlyRedeemed}
+                />
+                <ReportCsvButton
+                  title="Coupon usage"
+                  header={[
+                    'Code',
+                    'Name',
+                    'Discount',
+                    'Used',
+                    redeemedHeader,
+                    'Discount given',
+                    'State',
+                  ]}
+                  rows={() =>
+                    shown.map((row) => [
+                      text(row.record['code']),
+                      text(row.record['name']),
+                      discountRule(row.record, money),
+                      usedLabel(row.usage),
+                      row.redeemed,
+                      row.discount,
+                      COUPON_STATE[row.usage.state].label,
+                    ])
+                  }
+                  disabled={shown.length === 0}
+                />
+              </>
+            }
+          />
+          {coupons.error && !coupons.data ? (
+            <SectionLoadFailed title="Could not load coupons." onRetry={coupons.reload} quiet />
+          ) : (
+            <DataTable
+              label="Coupons by use"
+              columns={columns}
+              rows={shown}
+              rowKey={(row, i) => String(row.record.id ?? i)}
+              loading={coupons.loading && !coupons.data}
+              failed={coupons.error !== null}
+              sort={sort || undefined}
+              onSort={(next) => setSort(next ?? null)}
+              activeKey={cursor.activeKey}
+              onRowActivate={openCoupon}
+              footer={
+                shown.length > 1 ? (
+                  <tr>
+                    <th scope="row" colSpan={3} className="text-start font-medium">
+                      {countOf(shown.length, 'code')}
+                    </th>
+                    <td className="erp-num">{formatCount(shownTotals.redeemed)}</td>
+                    <td className="erp-num">{money(shownTotals.discount)}</td>
+                    <td />
+                  </tr>
+                ) : undefined
+              }
+              empty={
+                filtered && rows.length > 0
+                  ? noMatchesEmpty({
+                      onClear: clearFilters,
+                      icon: <BadgePercent />,
+                      ...(show === 'all'
+                        ? {
+                            title: 'No codes redeemed in this window',
+                            hint: 'A redemption is counted when checkout takes a code.',
+                          }
+                        : {
+                            title: 'No coupons in this state',
+                            hint: 'Pick another state, or clear the filters to see every code.',
+                          }),
+                    })
+                  : {
+                      icon: <BadgePercent />,
+                      title: 'No coupons yet',
+                      hint: 'Add one under Coupons, or make a batch of codes.',
+                      ...(mayCreate
+                        ? {
+                            action: (
+                              <ButtonLink
+                                to={`${erpModulePath('sales', 'coupons')}?new=1`}
+                                icon={<Plus className="size-3.5" />}
+                              >
+                                New coupon
+                              </ButtonLink>
+                            ),
+                          }
+                        : {}),
+                    }
+              }
+            />
+          )}
+        </ErpStack>
+      </ErpStack>
+      <BatchCodesSheet open={batchOpen} onClose={() => setBatchOpen(false)} taken={taken} />
+    </ErpPage>
+  );
+}

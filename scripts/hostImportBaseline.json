@@ -1,0 +1,9 @@
+{
+  "apps/erp/components/ErpPage.tsx": ["@/hooks"],
+  "apps/erp/hooks/useErpViewerAccess.ts": ["@/store"],
+  "apps/erp/shell/public/PublicSitePages.tsx": ["@/components", "@/hooks"],
+  "modules/automation/dev-tools/cron/expression-canvas-slot.tsx": ["@/styles"],
+  "modules/automation/dev-tools/shared/ToolPage.tsx": ["@/styles"],
+  "modules/automation/workflow/pages/useWorkflowDocument.ts": ["@/styles"],
+  "modules/people/hr/pages/OrgChartPage.tsx": ["@/styles"]
+}

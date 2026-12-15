@@ -1,0 +1,406 @@
+import { useMemo } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  AlarmClock,
+  ArrowUpCircle,
+  Flame,
+  Inbox,
+  LifeBuoy,
+  Timer,
+  type LucideIcon,
+} from 'lucide-react';
+import {
+  Chip,
+  chromeText,
+  cn,
+  EmptyState,
+  focusRing,
+  SegmentedBarSvg,
+  useToast,
+} from '@linearbits/sdk/ui';
+import { erpModulePath } from '@erp/erpPaths';
+import type { ErpEntityField, ErpRecord } from '@erp/kit/entity';
+import { formatCount } from '@erp/kit/format';
+import { callErpFunction, listEntities } from '@erp-platform/api/client';
+import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { useErpBootstrap, useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
+import { useRefLabels } from '@erp/hooks/useRefLabels';
+import { useQueryParam } from '@erp/hooks/useQueryParam';
+import { useScreenPref } from '@erp/hooks/useScreenPref';
+import { ButtonLink } from '@erp/components/ButtonLink';
+import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
+import { ErpBoard } from '@erp/components/ErpBoard';
+import { ErpPage } from '@erp/components/ErpPage';
+import { FieldValue } from '@erp/components/FieldValue';
+import { KpiRow, LoadFailed } from '@erp/components/HubParts';
+import { NewButton } from '@erp/components/NewButton';
+import { PanelBoundary } from '@erp/components/PanelBoundary';
+import { ErpEmpty, ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
+import { RefreshButton } from '@erp/components/RefreshButton';
+import { Segments } from '@erp/components/Segments';
+import { StatTile } from '@erp/components/charts/StatParts';
+import { textOf } from '../lib/records';
+import { resolutionClock, SLA_TONE } from '../lib/sla';
+import {
+  ageLabel,
+  FINISHED_COLUMNS,
+  resolveTimeLabel,
+  STEP_DONE,
+  SUPPORT_COLUMNS,
+  SUPPORT_REFS,
+  supportFields,
+  supportKindsFor,
+  supportMove,
+  supportRecordPath,
+  supportStats,
+  supportStepPayload,
+  type SupportKind,
+  type SupportMove,
+} from '../lib/supportBoard';
+import { AssignedTo } from '../ui/QueueRow';
+import { StepSheet, useSupportStep } from '../ui/StepSheet';
+import { useNow } from '../ui/useNow';
+
+const ACTIVE_LIMIT = 200;
+const DONE_LIMIT = 60;
+
+const PRIORITY_FIELD: ErpEntityField = {
+  key: 'priority',
+  label: 'Priority',
+  type: 'enum',
+  options: [
+    { value: 'low', label: 'Low', tone: 'neutral' },
+    { value: 'normal', label: 'Normal', tone: 'neutral' },
+    { value: 'high', label: 'High', tone: 'warn' },
+    { value: 'urgent', label: 'Urgent', tone: 'bad' },
+  ],
+};
+
+interface DeskTile {
+  readonly label: string;
+  readonly value: string;
+  readonly hint: string;
+  readonly icon: LucideIcon;
+  readonly tone?: 'warn' | 'bad' | 'good' | undefined;
+}
+
+function DeskCard({
+  record,
+  kind,
+  refs,
+  currency,
+  now,
+}: {
+  readonly record: ErpRecord;
+  readonly kind: SupportKind;
+  readonly refs: ReadonlyMap<string, string>;
+  readonly currency: string | undefined;
+  readonly now: number;
+}) {
+  const customer = textOf(record, 'customer_id');
+  const assignee = textOf(record, 'assigned_to_id');
+  const number = textOf(record, kind.numberField);
+  const status = textOf(record, 'status');
+  const clock = status === 'open' || status === 'pending' ? resolutionClock(record, now) : null;
+  const tone = clock ? SLA_TONE[clock.state] : null;
+  const age = ageLabel(record);
+  return (
+    <div className="flex min-w-0 flex-col gap-1">
+      <div className="flex items-center gap-1.5">
+        {number && <span className={cn(chromeText.xs, 'font-mono text-ink3')}>{number}</span>}
+        <span className="ms-auto">
+          <FieldValue
+            field={PRIORITY_FIELD}
+            record={record}
+            context={{ refLabels: refs, fallbackCurrency: currency }}
+          />
+        </span>
+      </div>
+      <Link
+        to={supportRecordPath(kind, String(record.id))}
+        className={cn(
+          chromeText.sm,
+          focusRing,
+          'line-clamp-2 font-medium break-words text-ink hover:underline',
+        )}
+      >
+        {textOf(record, 'subject') || `Untitled ${kind.noun.toLowerCase()}`}
+      </Link>
+      <p className={cn(chromeText.xs, 'flex flex-wrap gap-x-2 text-ink3')}>
+        {customer && <span className="truncate">{refs.get(customer) ?? 'Customer'}</span>}
+        {assignee && <AssignedTo name={refs.get(assignee) ?? 'Assigned'} />}
+        {age && <span className="tabular-nums">{age}</span>}
+      </p>
+      {clock && tone && tone !== 'neutral' && (
+        <Chip tone={tone} icon={null} className="self-start">
+          {clock.label}
+        </Chip>
+      )}
+    </div>
+  );
+}
+
+/**
+ * `/erp/support`: the support desk (linear-erp tickets and cases hubs) —
+ * tickets or cases by status on a board; dragging one escalates, resolves
+ * or closes it through the support functions.
+ */
+export default function SupportDeskPage() {
+  const can = useErpCan();
+  const currency = useErpCurrency();
+  const toast = useToast();
+  const enabled = useErpBootstrap().data?.enabledModules;
+  const kinds = supportKindsFor(enabled, can, 'view');
+  const [kindParam, setKindParam] = useQueryParam('kind', '');
+  const kind = kinds.find((k) => k.id === kindParam) ?? kinds[0];
+  const [showFinished, setShowFinished] = useScreenPref<boolean>('showFinished', true);
+  const now = useNow();
+
+  const entity = kind?.entity ?? 'Ticket';
+  const fields = kind ? supportFields(kind) : [];
+  const active = useErpResource(kind ? `entity:${entity}:desk:active` : null, (signal) =>
+    listEntities(entity, {
+      size: ACTIVE_LIMIT,
+      sort: '-created_at',
+      filter: { status: { $in: ['open', 'pending'] } },
+      fields,
+      signal,
+    }),
+  );
+  const done = useErpResource(kind ? `entity:${entity}:desk:done` : null, (signal) =>
+    listEntities(entity, {
+      size: DONE_LIMIT,
+      sort: '-updated_at',
+      filter: { status: { $in: ['resolved', 'closed'] } },
+      fields,
+      signal,
+    }),
+  );
+  const records = useMemo(
+    () => [...(active.data?.items ?? []), ...(done.data?.items ?? [])],
+    [active.data, done.data],
+  );
+  const refs = useRefLabels(SUPPORT_REFS, records);
+  const stats = useMemo(() => supportStats(records, now), [records, now]);
+  const loadingFirst = (active.loading && !active.data) || (done.loading && !done.data);
+  const error = active.error ?? done.error;
+  const failedFirst = Boolean(error) && records.length === 0;
+  const reload = () => {
+    active.reload();
+    done.reload();
+  };
+  const mayMove = kind ? can(`${kind.resource}:edit`) : false;
+
+  const runStep = async (record: ErpRecord, move: SupportMove, reason: string) => {
+    if (!kind) return;
+    await callErpFunction(kind.fns[move.step], supportStepPayload(record, reason));
+    invalidateErpResources(`entity:${kind.entity}:`);
+    toast.push(STEP_DONE[move.step], 'success');
+  };
+  const stepper = useSupportStep(runStep, 'Could not move it.');
+
+  const onMove = (record: ErpRecord, to: string) => {
+    const move = supportMove(textOf(record, 'status'), to);
+    // The card's column follows the record, so a refused move leaves it where it was.
+    return move ? stepper.start(record, move) : undefined;
+  };
+
+  const setKind = (id: string) => setKindParam(id, { push: true });
+
+  const tiles: readonly DeskTile[] = [
+    {
+      label: 'Open',
+      value: formatCount(stats.open),
+      hint: 'Waiting for a first answer',
+      icon: Inbox,
+      tone: stats.open > 0 ? 'warn' : undefined,
+    },
+    {
+      label: 'Escalated',
+      value: formatCount(stats.escalated),
+      hint: 'Handed up',
+      icon: ArrowUpCircle,
+    },
+    {
+      label: 'High or urgent',
+      value: formatCount(stats.urgent),
+      hint: 'Still open',
+      icon: Flame,
+      tone: stats.urgent > 0 ? 'bad' : undefined,
+    },
+    {
+      label: 'Older than 2 days',
+      value: formatCount(stats.stale),
+      hint: 'Open or escalated',
+      icon: AlarmClock,
+      tone: stats.stale > 0 ? 'bad' : undefined,
+    },
+    {
+      label: 'Time to resolve',
+      value: resolveTimeLabel(stats.medianResolveHours),
+      hint: `Median of the latest ${formatCount(stats.resolved + stats.closed)} done`,
+      icon: Timer,
+      tone: 'good',
+    },
+  ];
+
+  const columns = SUPPORT_COLUMNS.filter(
+    (column) => showFinished || !FINISHED_COLUMNS.has(column.id),
+  ).map((column) => ({
+    ...column,
+    meta: FINISHED_COLUMNS.has(column.id)
+      ? 'Most recent'
+      : (active.data?.total ?? 0) > ACTIVE_LIMIT
+        ? `Newest ${formatCount(ACTIVE_LIMIT)} shown`
+        : undefined,
+  }));
+
+  if (!kind) {
+    return (
+      <ErpPage icon={LifeBuoy} eyebrow="Support" title="Support desk">
+        <EmptyState
+          icon={<LifeBuoy />}
+          title="No support desk here"
+          hint="Turn on help-desk tickets or customer cases for this workspace, or ask for access to them."
+        />
+      </ErpPage>
+    );
+  }
+
+  const newHref = `${erpModulePath('support', kind.surface)}?new=1`;
+  const mayCreate = can(`${kind.resource}:create`);
+  const pendingNumber = stepper.pending ? textOf(stepper.pending.target, kind.numberField) : '';
+
+  return (
+    <ErpPage
+      icon={LifeBuoy}
+      eyebrow="Support"
+      title="Support desk"
+      description={`${kind.label} by status. Drag a card, or use its Move menu, to escalate, resolve or close it.`}
+      actions={
+        <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-edge/70 bg-panel2/50 p-0.5">
+          <ButtonLink
+            to={`${erpModulePath('support', 'queue')}${kind.id === 'cases' ? '?kind=cases' : ''}`}
+            variant="quiet"
+          >
+            Queue by priority
+          </ButtonLink>
+          {mayCreate && <NewButton noun={kind.noun.toLowerCase()} to={newHref} />}
+          <RefreshButton
+            loading={active.loading || done.loading}
+            onClick={reload}
+            updatedAt={[active.updatedAt, done.updatedAt]}
+          />
+        </div>
+      }
+    >
+      <ErpStack>
+        <ErpToolbar
+          label="Desk options"
+          sticky
+          start={
+            <div className="flex flex-wrap items-center gap-2">
+              {kinds.length > 1 && (
+                <Segments
+                  label="Desk"
+                  options={kinds.map((k) => ({ value: k.id, label: k.label }))}
+                  value={kind.id}
+                  onChange={setKind}
+                />
+              )}
+              {!loadingFirst && !failedFirst && records.length > 0 && (
+                <div className="hidden items-center gap-1.5 rounded-full border border-edge/70 bg-panel2/50 px-2 py-0.5 sm:inline-flex">
+                  <span className={cn(chromeText.xs, 'font-medium text-ink3')}>Desk load</span>
+                  <SegmentedBarSvg
+                    width={68}
+                    height={5}
+                    title="Normal vs urgent vs stale open items"
+                    segments={[
+                      { label: 'Normal', value: stats.load.normal, tone: 'good' },
+                      { label: 'Urgent', value: stats.load.urgent, tone: 'warn' },
+                      { label: 'Stale (>2d)', value: stats.load.stale, tone: 'bad' },
+                    ]}
+                  />
+                </div>
+              )}
+            </div>
+          }
+          end={
+            <ErpSwitch
+              label="Resolved and closed"
+              checked={showFinished}
+              onChange={setShowFinished}
+            />
+          }
+        />
+
+        {error && <LoadFailed title="Could not load the desk" error={error} onRetry={reload} />}
+
+        {loadingFirst ? (
+          <KpiStripSkeleton count={tiles.length} />
+        ) : (
+          !failedFirst && (
+            <KpiRow label="Desk figures" busy={active.loading || done.loading}>
+              {tiles.map((t) => (
+                <StatTile
+                  key={t.label}
+                  label={t.label}
+                  value={t.value}
+                  hint={t.hint}
+                  icon={t.icon}
+                  tone={t.tone}
+                />
+              ))}
+            </KpiRow>
+          )
+        )}
+
+        {!failedFirst &&
+          (!loadingFirst && records.length === 0 ? (
+            <ErpEmpty
+              className="py-6"
+              illustration="empty-board"
+              title={`No ${kind.label.toLowerCase()} yet`}
+              hint="New requests land in Open."
+              {...(mayCreate
+                ? {
+                    action: (
+                      <NewButton noun={kind.noun.toLowerCase()} to={newHref} shortcut={false} />
+                    ),
+                  }
+                : {})}
+            />
+          ) : (
+            <PanelBoundary what="the board" resetKeys={[kind.id, showFinished]}>
+              <ErpBoard
+                label={`${kind.label} by status`}
+                columns={columns}
+                items={records}
+                itemKey={(record) => String(record.id)}
+                columnOf={(record) => textOf(record, 'status')}
+                loading={loadingFirst}
+                emptyColumn="None"
+                headingLevel={2}
+                {...(mayMove
+                  ? {
+                      onMove,
+                      canMove: (record: ErpRecord, to: string) =>
+                        supportMove(textOf(record, 'status'), to) !== null,
+                    }
+                  : {})}
+                renderCard={(record) => (
+                  <DeskCard record={record} kind={kind} refs={refs} currency={currency} now={now} />
+                )}
+              />
+            </PanelBoundary>
+          ))}
+      </ErpStack>
+
+      <StepSheet
+        state={stepper.sheet}
+        name={pendingNumber || kind.noun.toLowerCase()}
+        subtitle={stepper.pending ? textOf(stepper.pending.target, 'subject') : undefined}
+      />
+    </ErpPage>
+  );
+}

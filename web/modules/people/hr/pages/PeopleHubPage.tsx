@@ -1,0 +1,390 @@
+import { useMemo } from 'react';
+import { CalendarPlus, Coffee, Hourglass, UserPlus, Users } from 'lucide-react';
+import { Chip, chromeText, cn, EmptyState } from '@linearbits/sdk/ui';
+import { erpModulePath } from '@erp/erpPaths';
+import { dayRangeLabel, localIsoDay } from '@erp/kit/days';
+import { humanize } from '@erp/kit/entity';
+import { countOf, formatCount, formatPercent, formatQuantity } from '@erp/kit/format';
+import { useErpResource } from '@erp-platform/api/useErpResource';
+import { ButtonLink } from '@erp/components/ButtonLink';
+import { ErpPage } from '@erp/components/ErpPage';
+import { ErpColumns, ErpSection, ErpStack } from '@erp/components/PageKit';
+import { RefreshButton } from '@erp/components/RefreshButton';
+import { BreakdownList, StatTile, StatTileSkeleton } from '@erp/components/charts/StatParts';
+import { KpiRow, LoadFailed } from '@erp/components/HubParts';
+import { SeeAll } from '@erp/components/CommerceBlocks';
+import { loadLeaveOverlapping, loadPendingLeave } from '../data';
+import { useDepartments, useLeaveTypeNames, useStaff } from '../hooks';
+import { profileLink } from '../links';
+import {
+  headcountByDepartment,
+  hiresAround,
+  returnDay,
+  statusMix,
+  type Person,
+} from '../lib/people';
+import { PeopleScreens } from '../ui/hub/PeopleScreens';
+import { ListSkeleton, PersonLine } from '../ui/hub/PersonLine';
+
+const HIRE_WINDOW_DAYS = 30;
+const PENDING_SHOWN = 6;
+
+const employeesLink = (
+  <ButtonLink to={erpModulePath('hr', 'employees')} icon={<Users className="size-3.5" />}>
+    Go to Employees
+  </ButtonLink>
+);
+
+/** `/erp/hr`: headcount, who is out today, leave waiting for a decision, and new hires. */
+export default function PeopleHubPage() {
+  const today = localIsoDay();
+  const staff = useStaff();
+  const departments = useDepartments();
+  const leaveTypes = useLeaveTypeNames();
+  const outToday = useErpResource(`entity:LeaveRequest:hr-today:${today}`, (signal) =>
+    loadLeaveOverlapping(today, today, ['approved'], signal),
+  );
+  const pending = useErpResource('entity:LeaveRequest:hr-pending', (signal) =>
+    loadPendingLeave(PENDING_SHOWN, signal),
+  );
+
+  const people = useMemo(() => staff.data?.rows ?? [], [staff.data]);
+  const byId = useMemo(() => new Map(people.map((p) => [p.id, p])), [people]);
+  const nameOf = (id: string) => byId.get(id)?.name ?? 'Former employee';
+  const typeOf = (id: string) => leaveTypes.data?.get(id) ?? 'Leave';
+
+  const depts = useMemo(
+    () => headcountByDepartment(people, departments.data ?? []),
+    [people, departments.data],
+  );
+  const mix = useMemo(() => statusMix(people), [people]);
+  const hires = useMemo(() => hiresAround(people, today, HIRE_WINDOW_DAYS), [people, today]);
+  const hireList = useMemo(() => [...hires.upcoming, ...hires.recent].slice(0, 8), [hires]);
+  const unassigned = depts.find((d) => d.id === '')?.count ?? 0;
+  const activeDepartments = (departments.data ?? []).filter((d) => d.active).length;
+  const probation = people.filter((p) => p.status === 'probation').length;
+  const away = outToday.data?.rows ?? [];
+  const waiting = pending.data?.total ?? 0;
+
+  const reload = () => {
+    staff.reload();
+    departments.reload();
+    outToday.reload();
+    pending.reload();
+    leaveTypes.reload();
+  };
+  const loading = staff.loading || departments.loading || outToday.loading || pending.loading;
+  const staffFailed = Boolean(staff.error && !staff.data);
+  const shareOfStaff = (count: number) =>
+    `${formatPercent((count / people.length) * 100, 0)} of staff`;
+
+  return (
+    <ErpPage
+      icon={Users}
+      eyebrow="HR"
+      title="People hub"
+      description="Who is on staff, who is out today, leave waiting for a decision, and the newest hires."
+      actions={
+        <>
+          <ButtonLink
+            to={erpModulePath('hr', 'request-leave')}
+            icon={<CalendarPlus className="size-3.5" />}
+          >
+            Request leave
+          </ButtonLink>
+          <RefreshButton
+            loading={loading}
+            onClick={reload}
+            updatedAt={[
+              staff.updatedAt,
+              departments.updatedAt,
+              outToday.updatedAt,
+              pending.updatedAt,
+            ]}
+          />
+        </>
+      }
+    >
+      <ErpStack>
+        {staffFailed ? (
+          <LoadFailed title="Could not load staff." error={staff.error} onRetry={staff.reload} />
+        ) : (
+          <KpiRow label="People at a glance" busy={loading}>
+            {staff.data ? (
+              <>
+                <StatTile
+                  label="Headcount"
+                  value={formatCount(people.length)}
+                  hint={probation > 0 ? `${formatCount(probation)} on probation` : 'Current staff'}
+                />
+                <StatTile
+                  label="New hires"
+                  value={formatCount(hires.recent.length)}
+                  hint={
+                    hires.upcoming.length > 0
+                      ? `${formatCount(hires.upcoming.length)} starting soon`
+                      : `Last ${HIRE_WINDOW_DAYS} days`
+                  }
+                  tone={hires.recent.length > 0 ? 'good' : 'neutral'}
+                />
+              </>
+            ) : (
+              <>
+                <StatTileSkeleton />
+                <StatTileSkeleton />
+              </>
+            )}
+            {outToday.data ? (
+              <StatTile
+                label="Out today"
+                value={formatCount(away.length)}
+                hint={people.length > 0 ? shareOfStaff(away.length) : 'On approved leave'}
+              />
+            ) : (
+              <StatTileSkeleton />
+            )}
+            {pending.data ? (
+              <StatTile
+                label="Awaiting approval"
+                value={formatCount(waiting)}
+                hint={waiting > 0 ? 'Leave requests' : 'Nothing to decide'}
+                tone={waiting > 0 ? 'warn' : 'neutral'}
+              />
+            ) : (
+              <StatTileSkeleton />
+            )}
+            {departments.data && staff.data ? (
+              <>
+                <StatTile
+                  label="Departments"
+                  value={formatCount(activeDepartments)}
+                  hint={
+                    unassigned > 0
+                      ? `${countOf(unassigned, 'person', 'people')} unassigned`
+                      : 'Active'
+                  }
+                  tone={unassigned > 0 ? 'warn' : 'neutral'}
+                />
+                <StatTile
+                  label="Largest team"
+                  value={depts[0] ? formatCount(depts[0].count) : '—'}
+                  hint={depts[0]?.name ?? 'No staff yet'}
+                />
+              </>
+            ) : (
+              <>
+                <StatTileSkeleton />
+                <StatTileSkeleton />
+              </>
+            )}
+          </KpiRow>
+        )}
+        {staff.data?.truncated && (
+          <p role="status" className={cn(chromeText.xs, 'text-warn')}>
+            {`Figures cover the first ${formatCount(staff.data.rows.length)} of ${formatCount(staff.data.total)} employees.`}
+          </p>
+        )}
+
+        <PeopleScreens
+          staffCount={staff.data ? people.length : undefined}
+          waiting={pending.data ? waiting : undefined}
+          departmentCount={departments.data ? activeDepartments : undefined}
+        />
+
+        <ErpColumns cols={3}>
+          <ErpSection
+            title="Out today"
+            description="On approved leave today, and when each is back."
+            count={outToday.data ? away.length : undefined}
+            landmark
+            padded
+            actions={
+              <span className={cn(chromeText.xs, 'text-ink3')}>{dayRangeLabel(today, today)}</span>
+            }
+          >
+            {outToday.error && !outToday.data ? (
+              <LoadFailed
+                title="Could not load today’s leave."
+                bare
+                error={outToday.error}
+                onRetry={outToday.reload}
+              />
+            ) : !outToday.data ? (
+              <ListSkeleton />
+            ) : away.length === 0 ? (
+              <EmptyState
+                icon={<Coffee />}
+                title="Everyone is in"
+                hint="Nobody is on approved leave today."
+              />
+            ) : (
+              <ul className="flex flex-col">
+                {away.map((leave) => (
+                  <PersonLine
+                    key={leave.id}
+                    to={profileLink(leave.employeeId)}
+                    name={nameOf(leave.employeeId)}
+                    detail={`${typeOf(leave.typeId)} · back ${dayRangeLabel(returnDay(leave), returnDay(leave))}`}
+                  />
+                ))}
+              </ul>
+            )}
+          </ErpSection>
+
+          <ErpSection
+            title="Waiting for a decision"
+            description="Leave requests nobody has decided yet, soonest start first."
+            count={pending.data ? waiting : undefined}
+            landmark
+            padded
+            actions={
+              waiting > 0 ? (
+                <SeeAll to={`${erpModulePath('hr', 'leave-requests')}?status=pending`}>
+                  {`All ${formatCount(waiting)}`}
+                </SeeAll>
+              ) : undefined
+            }
+          >
+            {pending.error && !pending.data ? (
+              <LoadFailed
+                title="Could not load leave requests."
+                bare
+                error={pending.error}
+                onRetry={pending.reload}
+              />
+            ) : !pending.data ? (
+              <ListSkeleton />
+            ) : pending.data.rows.length === 0 ? (
+              <EmptyState
+                icon={<Hourglass />}
+                title="No leave to decide"
+                hint="New requests show up here."
+              />
+            ) : (
+              <ul className="flex flex-col">
+                {pending.data.rows.map((leave) => (
+                  <PersonLine
+                    key={leave.id}
+                    to={`${erpModulePath('hr', 'leave-requests')}?status=pending&record=${encodeURIComponent(leave.id)}`}
+                    name={nameOf(leave.employeeId)}
+                    detail={`${typeOf(leave.typeId)} · ${dayRangeLabel(leave.start, leave.end)}`}
+                    aside={
+                      <Chip tone="warn" icon={null} mono className="shrink-0">
+                        {`${formatQuantity(leave.days)}d`}
+                      </Chip>
+                    }
+                  />
+                ))}
+              </ul>
+            )}
+          </ErpSection>
+
+          {!staffFailed && (
+            <ErpSection
+              title="New and upcoming hires"
+              description={`Hired in the last ${HIRE_WINDOW_DAYS} days, or starting soon.`}
+              count={staff.data ? hires.recent.length + hires.upcoming.length : undefined}
+              padded
+            >
+              {!staff.data ? (
+                <ListSkeleton />
+              ) : hires.recent.length + hires.upcoming.length === 0 ? (
+                <EmptyState
+                  icon={<UserPlus />}
+                  title="No recent hires"
+                  hint={`People hired in the last ${HIRE_WINDOW_DAYS} days appear here.`}
+                />
+              ) : (
+                <ul className="flex flex-col">
+                  {hireList.map((person: Person) => {
+                    const hired = person.hireDate ?? today;
+                    const ahead = hired > today;
+                    return (
+                      <PersonLine
+                        key={person.id}
+                        to={profileLink(person.id)}
+                        name={person.name}
+                        detail={person.title || 'No job title'}
+                        aside={
+                          <Chip tone={ahead ? 'accent' : 'good'} icon={null} className="shrink-0">
+                            {ahead
+                              ? `Starts ${dayRangeLabel(hired, hired)}`
+                              : dayRangeLabel(hired, hired)}
+                          </Chip>
+                        }
+                      />
+                    );
+                  })}
+                </ul>
+              )}
+            </ErpSection>
+          )}
+
+          {!staffFailed && (
+            <ErpSection
+              title="Headcount by department"
+              description="Current staff per department, largest first."
+              count={staff.data && departments.data ? depts.length : undefined}
+              padded
+              className="lg:col-span-2"
+            >
+              {departments.error && !departments.data ? (
+                <LoadFailed
+                  title="Could not load departments."
+                  bare
+                  error={departments.error}
+                  onRetry={departments.reload}
+                />
+              ) : !staff.data || !departments.data ? (
+                <ListSkeleton />
+              ) : depts.length === 0 ? (
+                <EmptyState
+                  icon={<Users />}
+                  title="No staff yet"
+                  hint="Add employees to see your teams."
+                  action={employeesLink}
+                />
+              ) : (
+                <BreakdownList
+                  label="Current staff per department"
+                  rows={depts.slice(0, 10).map((d) => ({
+                    key: d.id || 'none',
+                    name: d.name,
+                    value: formatCount(d.count),
+                    share: people.length ? d.count / people.length : 0,
+                  }))}
+                />
+              )}
+            </ErpSection>
+          )}
+
+          {!staffFailed && (
+            <ErpSection
+              title="Employment status"
+              description="Current staff by how they are employed."
+              count={staff.data ? mix.length : undefined}
+              padded
+            >
+              {!staff.data ? (
+                <ListSkeleton />
+              ) : mix.length === 0 ? (
+                <EmptyState icon={<Users />} title="No staff yet" action={employeesLink} />
+              ) : (
+                <BreakdownList
+                  label="Current staff by employment status"
+                  tone="good"
+                  rows={mix.map((m) => ({
+                    key: m.status,
+                    name: humanize(m.status),
+                    value: formatCount(m.count),
+                    share: people.length ? m.count / people.length : 0,
+                  }))}
+                />
+              )}
+            </ErpSection>
+          )}
+        </ErpColumns>
+      </ErpStack>
+    </ErpPage>
+  );
+}

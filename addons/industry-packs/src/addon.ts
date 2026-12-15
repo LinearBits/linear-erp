@@ -1,0 +1,19 @@
+import { defineAddon } from '@linearbits/sdk/addon';
+import { bundles } from './bundles.js';
+import { packs } from './packs.js';
+import type { Catalog } from './types.js';
+
+export const version = '1.0.2';
+export const catalog: Catalog = { version, packs, bundles };
+
+export const addon = defineAddon({
+  id: 'industry-packs',
+  kind: 'industry-preset',
+  targetModule: 'erp',
+  version,
+  title: 'ERP Industry Starter Packs',
+  description: 'Starter packs for retail, cafe, and wholesale setups with receipt templates and rules.',
+  payload: catalog,
+});
+
+export default addon;

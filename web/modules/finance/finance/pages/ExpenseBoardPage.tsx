@@ -1,0 +1,446 @@
+import { useMemo, useState } from 'react';
+import {
+  Banknote,
+  CheckCircle2,
+  Clock,
+  Columns3,
+  List,
+  PieChart,
+  ReceiptText,
+  Wallet,
+  XCircle,
+} from 'lucide-react';
+import { Btn, chromeText, cn, EmptyState, useToast } from '@linearbits/sdk/ui';
+import { countOf, formatCount, formatMoney, formatPercent, showingOf } from '@erp/kit/format';
+import { sortRowsBy } from '@erp/kit/sort';
+import { callErpFunction, listEntities, type EntityPage } from '@erp-platform/api/client';
+import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
+import { useActionAvailable } from '@erp/hooks/useErpActionContext';
+import { usePendingApprovalRows } from '@erp/hooks/usePendingApprovals';
+import { actionWhenFields, pendingApprovalOf } from '@erp/kit/actionRules';
+import { ButtonLink } from '@erp/components/ButtonLink';
+import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
+import { DataTable } from '@erp/components/DataTable';
+import { ErpBoard } from '@erp/components/ErpBoard';
+import { ErpPage } from '@erp/components/ErpPage';
+import { KpiRow, LoadFailed } from '@erp/components/HubParts';
+import { NewButton } from '@erp/components/NewButton';
+import { useListCursor } from '@erp/components/pageKeys';
+import { PanelBoundary } from '@erp/components/PanelBoundary';
+import {
+  ErpSection,
+  ErpStack,
+  SplitView,
+  ViewToggle,
+  type ViewToggleOption,
+} from '@erp/components/PageKit';
+import { RefreshButton } from '@erp/components/RefreshButton';
+import { BreakdownList, StatTile } from '@erp/components/charts/StatParts';
+import { useViewMode } from '@erp/hooks/useScreenPref';
+import { expenseCategoryLabel as categoryLabel } from '../paymentOptions';
+import { decideExpense } from '../lib/expenseDecision';
+import { categoryTotals, expenseMove, readExpenses, type ExpenseRow } from '../lib/expenses';
+import { expensesSurface } from '../moneySurfaces';
+import { financePath } from '../lib/links';
+import { rangeTitle } from '../lib/periods';
+import {
+  DirectExpenseSheet,
+  EXPENSE_INVALIDATES,
+  type DirectExpenseMode,
+} from '../ui/DirectExpenseSheet';
+import { ExpenseDetailSheet } from '../ui/ExpenseDetailSheet';
+import { EXPENSE_STAGES, ExpenseCard, expenseListColumns, stageLabel } from '../ui/expenseStages';
+import { Notice } from '../ui/Notice';
+import { RejectExpenseSheet } from '../ui/RejectExpenseSheet';
+import { PeriodControls } from '../ui/PeriodControls';
+import { usePeriodRange } from '../ui/usePeriodRange';
+import { useUrlParams } from '../ui/useUrlParams';
+
+const OPEN = new Set(['draft', 'pending', 'approved']);
+/** A drag to Approved, Rejected or Paid runs that action: it carries the action's own rules. */
+const DECISIONS: Readonly<Record<string, string>> = {
+  approveExpense: 'approve',
+  rejectExpense: 'reject',
+  reimburseExpense: 'pay',
+};
+const RULE_FIELDS = actionWhenFields(expensesSurface.actions ?? []);
+const STAGE_ORDER = new Map(EXPENSE_STAGES.map((stage, i) => [stage.id, i] as const));
+
+function expenseSortValue(e: ExpenseRow, key: string): string | number | undefined {
+  switch (key) {
+    case 'description':
+      return e.description || categoryLabel(e.category);
+    case 'category':
+      return categoryLabel(e.category);
+    case 'date':
+      return e.date;
+    case 'stage':
+      return STAGE_ORDER.get(e.status) ?? EXPENSE_STAGES.length;
+    case 'amount':
+      return e.amount;
+    default:
+      return undefined;
+  }
+}
+
+type ExpenseView = 'board' | 'list';
+const VIEW_MODES: readonly ExpenseView[] = ['board', 'list'];
+const VIEW_OPTIONS: readonly ViewToggleOption<ExpenseView>[] = [
+  { value: 'board', label: 'Board', icon: Columns3 },
+  { value: 'list', label: 'List', icon: List },
+];
+
+/**
+ * Expenses as an approval board (submit, approve, reject, pay by dragging a
+ * card or its "Move to" menu), spend by category over a period, and each
+ * expense's receipts.
+ */
+export default function ExpenseBoardPage() {
+  const toast = useToast();
+  const can = useErpCan();
+  const currency = useErpCurrency();
+  const money = (value: number) => formatMoney(value, currency);
+  const period = usePeriodRange('this-month', 'off');
+  const [params, setParam] = useUrlParams();
+  const openId = params.get('expense') ?? '';
+  const sort = params.get('sort') ?? undefined;
+  const [rejecting, setRejecting] = useState<ExpenseRow | null>(null);
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [directMode, setDirectMode] = useState<DirectExpenseMode | null>(null);
+  const [view, setView] = useViewMode<ExpenseView>(VIEW_MODES, 'board');
+  const canRecordPaid = can('expense:approve');
+  const canRecordPetty = can('cashmovement:create');
+
+  const list = useErpResource<EntityPage>('entity:Expense:finance-board', (signal) =>
+    listEntities('Expense', {
+      sort: '-expense_date',
+      size: 300,
+      fields: [
+        'description',
+        'category',
+        'amount',
+        'expense_date',
+        'status',
+        'rejection_reason',
+        ...RULE_FIELDS,
+      ],
+      signal,
+    }),
+  );
+  const listed = useMemo(() => list.data?.items ?? [], [list.data]);
+  const expenses = useMemo(() => readExpenses(listed), [listed]);
+  const { rows, reload: reloadApprovals } = usePendingApprovalRows(expensesSurface, listed, [], null);
+  const isAvailable = useActionAvailable();
+  const recordsById = useMemo(
+    () => new Map(rows.map((record) => [String(record['id']), record])),
+    [rows],
+  );
+  const decisionAllowed = (e: ExpenseRow, fn: string) => {
+    const action = expensesSurface.actions?.find((a) => a.id === DECISIONS[fn]);
+    const record = recordsById.get(e.id);
+    return !action || !record || isAvailable(action, record);
+  };
+  const { from, to } = period.range;
+  const inPeriod = (e: ExpenseRow) => e.date >= from && e.date <= to;
+  const boardItems = useMemo(
+    () =>
+      expenses.filter(
+        (e) =>
+          OPEN.has(e.status) ||
+          ((e.status === 'paid' || e.status === 'rejected') && e.date >= from && e.date <= to),
+      ),
+    [expenses, from, to],
+  );
+  const listRows = useMemo(
+    () => sortRowsBy(boardItems, sort, expenseSortValue),
+    [boardItems, sort],
+  );
+  const readCount = list.data?.items.length ?? 0;
+  const unread = Math.max(0, (list.data?.total ?? 0) - readCount);
+  const totals = useMemo(() => categoryTotals(expenses, from, to), [expenses, from, to]);
+  const booked = totals.reduce((sum, t) => sum + t.amount, 0);
+  const matching = (status: string, onlyPeriod: boolean) =>
+    expenses.filter((e) => e.status === status && (!onlyPeriod || inPeriod(e)));
+  const sumOf = (status: string, onlyPeriod = false) =>
+    matching(status, onlyPeriod).reduce((s, e) => s + e.amount, 0);
+  const countIn = (status: string, onlyPeriod = false) => matching(status, onlyPeriod).length;
+
+  const columns = EXPENSE_STAGES.map((c) => ({
+    ...c,
+    meta: money(boardItems.filter((e) => e.status === c.id).reduce((s, e) => s + e.amount, 0)),
+  }));
+
+  /** Runs the move; false when it did not happen. */
+  const runMove = async (item: ExpenseRow, to: string, why?: string): Promise<boolean> => {
+    const move = expenseMove(item.status, to);
+    if (!move || !decisionAllowed(item, move.fn)) return false;
+    setBusy(true);
+    setError(null);
+    try {
+      if (move.fn === 'approveExpense' || move.fn === 'rejectExpense') {
+        const record = recordsById.get(item.id);
+        await decideExpense(
+          item.id,
+          move.fn === 'approveExpense' ? 'approved' : 'rejected',
+          why,
+          record ? pendingApprovalOf(record) : null,
+        );
+      } else {
+        await callErpFunction(move.fn, { expense_id: item.id, ...(why ? { reason: why } : {}) });
+      }
+      for (const prefix of EXPENSE_INVALIDATES) invalidateErpResources(prefix);
+      toast.push(move.done, 'success');
+      return true;
+    } catch (err) {
+      setError(err instanceof Error && err.message ? err.message : 'The expense did not move.');
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const onMove = (item: ExpenseRow, to: string) => {
+    const move = expenseMove(item.status, to);
+    if (!move) return;
+    if (move.needsReason) {
+      setReason('');
+      setError(null);
+      setRejecting(item);
+      return;
+    }
+    return runMove(item, to).then(() => undefined);
+  };
+
+  const opened = expenses.find((e) => e.id === openId);
+  const setOpen = (id: string) => setParam({ expense: id });
+  const periodTitle = rangeTitle(from, to) || 'this period';
+  const listColumns = expenseListColumns({ money, onOpen: setOpen });
+  const cursor = useListCursor(listRows, (e) => e.id, {
+    enabled: view === 'list',
+    onOpen: (e) => setOpen(e.id),
+  });
+
+  return (
+    <ErpPage
+      icon={ReceiptText}
+      eyebrow="Finance"
+      title="Expense approvals"
+      description="Move expenses from draft to paid, see where the money went by category, and check each expense's receipts."
+      actions={
+        <>
+          {(canRecordPaid || canRecordPetty) && (
+            <Btn
+              size="sm"
+              variant="quiet"
+              icon={<Banknote className="size-3.5" />}
+              onClick={() => setDirectMode(canRecordPaid ? 'paid' : 'petty')}
+            >
+              Direct paid / petty cash
+            </Btn>
+          )}
+          {can('expense:create') && (
+            <NewButton noun="expense" to={financePath('expenses', { new: '1' })} />
+          )}
+          <ButtonLink size="sm" variant="quiet" to={financePath('expenses')}>
+            All expenses
+          </ButtonLink>
+          <RefreshButton
+            loading={list.loading}
+            onClick={() => {
+              list.reload();
+              reloadApprovals();
+            }}
+            updatedAt={list.updatedAt ?? null}
+          />
+        </>
+      }
+    >
+      <ErpStack>
+        <PeriodControls
+          period={period}
+          withCompare={false}
+          end={
+            <ViewToggle
+              label="Show expenses as"
+              options={VIEW_OPTIONS}
+              value={view}
+              onChange={setView}
+            />
+          }
+        />
+
+        {list.loading && !list.data ? (
+          <KpiStripSkeleton count={4} />
+        ) : list.error && !list.data ? null : (
+          <KpiRow label="Expense figures" busy={list.loading}>
+            <StatTile
+              icon={Clock}
+              label="Waiting for approval"
+              value={money(sumOf('pending'))}
+              hint={countOf(countIn('pending'), 'expense')}
+              tone={countIn('pending') > 0 ? 'warn' : 'neutral'}
+            />
+            <StatTile
+              icon={Wallet}
+              label="Approved, unpaid"
+              value={money(sumOf('approved'))}
+              hint={`${formatCount(countIn('approved'))} owed`}
+            />
+            <StatTile
+              icon={CheckCircle2}
+              label="Paid in the period"
+              value={money(sumOf('paid', true))}
+              hint={countOf(countIn('paid', true), 'expense')}
+            />
+            <StatTile
+              icon={XCircle}
+              label="Rejected in the period"
+              value={formatCount(countIn('rejected', true))}
+              tone={countIn('rejected', true) > 0 ? 'bad' : 'neutral'}
+            />
+          </KpiRow>
+        )}
+
+        {error && !rejecting && <Notice>{error}</Notice>}
+        {unread > 0 && (
+          <Notice tone="warn" size="xs">
+            {showingOf(readCount, readCount + unread, 'expense')}, the newest first. Older ones are
+            not on the board or in the totals; open All expenses to see them.
+          </Notice>
+        )}
+
+        {list.error && !list.data ? (
+          <LoadFailed
+            title="Could not load the expenses"
+            error={list.error}
+            onRetry={list.reload}
+          />
+        ) : (
+          <SplitView
+            inspectorTitle="Spend by category"
+            width="20rem"
+            inspectorResetKeys={[from, to]}
+            inspector={
+              <div className="p-[var(--erp-panel-pad,0.75rem)]">
+                <p className={cn(chromeText.xs, 'mb-2 text-ink3')}>{periodTitle}</p>
+                {totals.length === 0 ? (
+                  <EmptyState
+                    className="py-4"
+                    icon={<PieChart />}
+                    title="No approved or paid expenses in the period"
+                    hint="Pick a longer period, or approve the expenses waiting on the board."
+                  />
+                ) : (
+                  <>
+                    <BreakdownList
+                      label="Booked spend by category"
+                      tone="warn"
+                      rows={totals.map((t) => ({
+                        key: t.category,
+                        name: categoryLabel(t.category),
+                        detail: `${countOf(t.count, 'expense')} · ${formatPercent(booked > 0 ? (t.amount / booked) * 100 : 0, 0)}`,
+                        value: money(t.amount),
+                        share: totals[0] && totals[0].amount > 0 ? t.amount / totals[0].amount : 0,
+                      }))}
+                    />
+                    <p className={cn(chromeText.xs, 'mt-3 border-t border-edge pt-2 text-ink3')}>
+                      {money(booked)} approved or paid. Expenses still waiting for approval are not
+                      counted.
+                    </p>
+                  </>
+                )}
+              </div>
+            }
+          >
+            {view === 'list' ? (
+              <ErpSection
+                id="expense-list"
+                title="Expenses"
+                count={list.data ? boardItems.length : undefined}
+                description={`Open expenses, and those paid or rejected in ${periodTitle}.`}
+                landmark
+                resetKeys={[from, to]}
+              >
+                <DataTable
+                  label="Expenses by approval stage"
+                  columns={listColumns}
+                  rows={listRows}
+                  rowKey={(e) => e.id}
+                  loading={list.loading && !list.data}
+                  sort={sort}
+                  onSort={(next) => setParam({ sort: next ?? '' })}
+                  activeKey={cursor.activeKey}
+                  onRowActivate={(e) => setOpen(e.id)}
+                  empty={{
+                    icon: <ReceiptText />,
+                    title: 'No expenses in this period',
+                    hint: 'Open expenses and those paid or rejected in the period are listed here.',
+                  }}
+                />
+              </ErpSection>
+            ) : (
+              <PanelBoundary what="the approval board" resetKeys={[from, to]}>
+                <ErpBoard<ExpenseRow>
+                  label="Expenses by approval stage"
+                  headingLevel={2}
+                  columns={columns}
+                  items={boardItems}
+                  itemKey={(e) => e.id}
+                  columnOf={(e) => e.status}
+                  loading={list.loading && !list.data}
+                  emptyColumn="Nothing here"
+                  canMove={(e, to) => {
+                    const move = expenseMove(e.status, to);
+                    return (
+                      move !== null && can(move.permission) && decisionAllowed(e, move.fn) && !busy
+                    );
+                  }}
+                  onMove={onMove}
+                  renderCard={(e) => <ExpenseCard expense={e} money={money} onOpen={setOpen} />}
+                />
+              </PanelBoundary>
+            )}
+          </SplitView>
+        )}
+      </ErpStack>
+
+      <ExpenseDetailSheet
+        expenseId={openId}
+        row={opened}
+        statusLabel={stageLabel}
+        money={money}
+        onClose={() => setOpen('')}
+      />
+
+      <RejectExpenseSheet
+        item={rejecting}
+        reason={reason}
+        busy={busy}
+        error={rejecting ? error : null}
+        money={money}
+        onReason={setReason}
+        onReject={(item) =>
+          void runMove(item, 'rejected', reason.trim()).then((moved) => {
+            if (moved) setRejecting(null);
+          })
+        }
+        onClose={() => {
+          setRejecting(null);
+          setError(null);
+        }}
+      />
+
+      <DirectExpenseSheet
+        mode={directMode}
+        canRecordPaid={canRecordPaid}
+        canRecordPetty={canRecordPetty}
+        money={money}
+        onModeChange={setDirectMode}
+        onClose={() => setDirectMode(null)}
+      />
+    </ErpPage>
+  );
+}

@@ -1,0 +1,75 @@
+{
+  "nodes": [
+    {
+      "id": "baf25473-a64f-48d1-80a5-8c70ab55d60d",
+      "type": "inputNode",
+      "position": { "x": 120, "y": 48 },
+      "name": "Finance Payment Terms input"
+    },
+    {
+      "id": "846ac760-64cf-482c-b96c-8eced66108e3",
+      "type": "decisionTableNode",
+      "position": { "x": 120, "y": 228 },
+      "name": "Finance Payment Terms",
+      "content": {
+        "hitPolicy": "first",
+        "inputs": [
+          {
+            "field": "invoice_total",
+            "id": "inpAmount",
+            "name": "Invoice total",
+            "type": "expression"
+          }
+        ],
+        "outputs": [
+          {
+            "field": "due_days",
+            "id": "outDueDays",
+            "name": "Due days",
+            "type": "expression"
+          },
+          {
+            "field": "payment_terms_label",
+            "id": "outLabel",
+            "name": "Terms label",
+            "type": "expression"
+          }
+        ],
+        "rules": [
+          {
+            "_id": "rule-small-net15",
+            "inpAmount": "<= 1000",
+            "outDueDays": "15",
+            "outLabel": "\"Net 15\""
+          },
+          {
+            "_id": "rule-default-net30",
+            "inpAmount": "",
+            "outDueDays": "30",
+            "outLabel": "\"Net 30\""
+          }
+        ]
+      }
+    },
+    {
+      "id": "2a460717-f30a-4464-891c-653dbaa53b3f",
+      "type": "outputNode",
+      "position": { "x": 120, "y": 408 },
+      "name": "Response"
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-in-table",
+      "sourceId": "baf25473-a64f-48d1-80a5-8c70ab55d60d",
+      "type": "edge",
+      "targetId": "846ac760-64cf-482c-b96c-8eced66108e3"
+    },
+    {
+      "id": "edge-table-out",
+      "sourceId": "846ac760-64cf-482c-b96c-8eced66108e3",
+      "type": "edge",
+      "targetId": "2a460717-f30a-4464-891c-653dbaa53b3f"
+    }
+  ]
+}

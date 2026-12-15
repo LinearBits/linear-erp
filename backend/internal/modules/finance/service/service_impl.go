@@ -1,0 +1,249 @@
+package service
+
+import (
+	"context"
+
+	"github.com/LinearBits/linear-erp/internal/domain/events"
+	"github.com/LinearBits/linear-erp/internal/platform/db"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/platform/stockpost"
+
+	financerepo "github.com/LinearBits/linear-erp/internal/modules/finance/repository"
+	"github.com/LinearBits/linear-erp/internal/modules/finance/types" //nolint:depguard
+
+	"github.com/LinearBits/linear-erp/internal/platform/approvalchain"
+	"github.com/LinearBits/linear-erp/internal/platform/cache"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
+)
+
+// DefaultService is the production implementation of the finance [Service].
+type DefaultService struct {
+	deps pluginkit.ServiceDeps
+	*crud.CompositeService
+	payments      *crud.BaseService[types.Payment]
+	invoices      *crud.BaseService[types.Invoice]
+	journals      *crud.BaseService[types.Journal]
+	accounts      *crud.BaseService[types.ChartOfAccounts]
+	budgets       *crud.BaseService[map[string]any]
+	currencies    *crud.BaseService[types.Currency]
+	exchangeRates *crud.BaseService[map[string]any]
+	fiscalPeriods *crud.BaseService[map[string]any]
+	authz         plugincaps.AuthorizationPort
+	budgeting     plugincaps.BudgetingPort
+	txMgr         db.TxManager
+	cache         *cache.Store
+	financeRepo   financerepo.FinanceRepository
+	posOps        plugincaps.POSSessionOpsPort
+	// drawerRefunds takes a voided settlement's cash back out of the POS
+	// drawer, deferred on the outbox while POS is unreachable.
+	drawerRefunds plugincaps.POSSessionOpsPort
+	// invoiceStock ships an issued invoice's goods (inventory), deferred on the
+	// outbox while inventory is unreachable so issuing never waits on supply.
+	invoiceStock plugincaps.InvoiceStockPort
+	taxCalc      plugincaps.TaxCalculationPort
+	catalog      plugincaps.CatalogLookupPort
+}
+
+// NewService constructs a finance [DefaultService] with double-entry accounting
+// operations backed by the given repository and transaction manager.
+func NewService(deps pluginkit.ServiceDeps, financeRepo financerepo.FinanceRepository) Service {
+	// Entity hooks below close over svc, which is assigned once constructed.
+	var svc *DefaultService
+	// The journal composite is the service's embedded CRUD base. Generic Void
+	// is disabled: it bypasses these hooks; voiding goes through a status
+	// update, which checks the period.
+	journalCS := crud.NewCompositeServiceFromDeps(crud.EntityConfig{
+		EntityName:     "JournalEntry",
+		Module:         "finance",
+		EventCreated:   events.JournalCreated,
+		EnableRevision: true,
+		NoVoidable:     true,
+		// A posted journal whose ledger lines failed to write must not be
+		// saved: the header would claim a posting the ledger never got.
+		BeforeCreate: func(ctx context.Context, data map[string]any) error {
+			return svc.journalBeforeCreate(ctx, data)
+		},
+		NormalizeUpdate: func(ctx context.Context, _ string, patch map[string]any) error {
+			return svc.journalNormalizeUpdate(ctx, patch)
+		},
+		BeforeUpdate: func(ctx context.Context, id string, data map[string]any) error {
+			return svc.journalBeforeUpdate(ctx, id, data)
+		},
+		AfterUpdate: func(ctx context.Context, id string, data map[string]any) error {
+			return svc.journalAfterUpdate(ctx, id, data)
+		},
+		BeforeDelete: func(ctx context.Context, id string) error {
+			return svc.journalBeforeDelete(ctx, id)
+		},
+	}, deps)
+
+	paymentCS := crud.NewCompositeServiceFromDeps(crud.EntityConfig{
+		EntityName: "Payment",
+		Module:     "finance",
+		// A payment recorded without a status was received: it is completed and journaled.
+		DefaultStatus: "completed",
+		StatusEvents: map[string]events.Type{
+			"failed":   events.PaymentFailed,
+			"refunded": events.PaymentRefunded,
+		},
+		Validators: append(
+			crud.RequireFields("amount"),
+			crud.Validator(crud.TagValidator{Tags: map[string]string{
+				"amount": "gt=0",
+			}}),
+		),
+		NormalizeCreate: func(_ context.Context, data map[string]any) error {
+			return setGenericPaymentDirection(data)
+		},
+		NormalizeUpdate: func(_ context.Context, _ string, patch map[string]any) error {
+			if _, ok := patch["payment_type"]; ok {
+				return setGenericPaymentDirection(patch)
+			}
+			delete(patch, "direction")
+			return nil
+		},
+		BeforeCreate: func(ctx context.Context, data map[string]any) error {
+			return svc.paymentBeforeCreate(ctx, data)
+		},
+		BeforeUpdate: func(ctx context.Context, id string, data map[string]any) error {
+			return svc.paymentBeforeUpdate(ctx, id, data)
+		},
+		AfterCreate: func(ctx context.Context, data map[string]any) error {
+			return svc.paymentAfterSave(ctx, crud.Stringify(data["id"]))
+		},
+		AfterUpdate: func(ctx context.Context, id string, _ map[string]any) error {
+			return svc.paymentAfterSave(ctx, id)
+		},
+		BeforeDelete: func(ctx context.Context, id string) error {
+			return svc.paymentBeforeDelete(ctx, id)
+		},
+		EnableRevision: true,
+	}, deps)
+
+	invoiceCS := crud.NewCompositeServiceFromDeps(crud.EntityConfig{
+		EntityName:    "Invoice",
+		Module:        "finance",
+		DefaultStatus: "draft",
+		// invoice.paid (bill.paid for a supplier bill) is published by the
+		// allocation that marks the invoice paid (setInvoiceSettlement), and
+		// invoice.created / bill.issued by ProcessInvoiceAccounting, so neither
+		// is set here.
+		StatusEvents: map[string]events.Type{
+			"voided":    events.InvoiceVoided,
+			"cancelled": events.InvoiceVoided,
+		},
+		// Generic Void would skip the journal reversal in BeforeUpdate.
+		NoVoidable: true,
+		NormalizeCreate: func(ctx context.Context, data map[string]any) error {
+			if err := invoiceRevenueRecognitionNormalizeCreate(data); err != nil {
+				return err
+			}
+			return svc.invoiceNormalizeCreate(ctx, data)
+		},
+		NormalizeUpdate: func(ctx context.Context, id string, patch map[string]any) error {
+			if err := svc.invoiceRevenueRecognitionNormalizeUpdate(ctx, id, patch); err != nil {
+				return err
+			}
+			return svc.invoiceNormalizeUpdate(ctx, id, patch)
+		},
+		BeforeCreate: func(ctx context.Context, data map[string]any) error {
+			// Checked on create only: update validators see the whole stored
+			// row.
+			if err := invoicePartyValidator(ctx, data); err != nil {
+				return err
+			}
+			return svc.guardCreditedInvoice(ctx, crud.Stringify(data["id"]), data)
+		},
+		BeforeUpdate: func(ctx context.Context, id string, data map[string]any) error {
+			if err := svc.guardSaleInvoiceUpdate(ctx, id, data); err != nil {
+				return err
+			}
+			if err := svc.guardIssuedInvoiceStatus(ctx, id, data); err != nil {
+				return err
+			}
+			if err := svc.guardCreditedInvoice(ctx, id, data); err != nil {
+				return err
+			}
+			if err := svc.invoiceBeforeVoid(ctx, id, data); err != nil {
+				return err
+			}
+			return svc.revenueScheduleBeforeVoid(ctx, id, data)
+		},
+		AfterCreate: func(ctx context.Context, data map[string]any) error {
+			if err := svc.invoiceAfterSave(ctx, crud.Stringify(data["id"])); err != nil {
+				return err
+			}
+			return svc.revenueScheduleAfterSave(ctx, crud.Stringify(data["id"]), data, true)
+		},
+		AfterUpdate: func(ctx context.Context, id string, patch map[string]any) error {
+			if err := svc.invoiceAfterSave(ctx, id); err != nil {
+				return err
+			}
+			return svc.revenueScheduleAfterSave(ctx, id, patch, false)
+		},
+		BeforeDelete: func(ctx context.Context, id string) error {
+			return svc.invoiceBeforeDelete(ctx, id)
+		},
+		EnableRevision: true,
+	}, deps)
+
+	svc = &DefaultService{
+		deps:             deps,
+		CompositeService: journalCS,
+		payments:         crud.NewBaseService[types.Payment](paymentCS),
+		invoices:         crud.NewBaseService[types.Invoice](invoiceCS),
+		journals:         crud.NewBaseService[types.Journal](journalCS),
+		accounts: crud.NewBaseServiceFromDeps[types.ChartOfAccounts](
+			crud.EntityConfig{
+				EntityName:     "Account",
+				Module:         "finance",
+				Validators:     crud.RequireFields("account_code", "account_name"),
+				EnableRevision: true,
+				BeforeCreate: func(_ context.Context, data map[string]any) error {
+					return checkAccountSubtype(data)
+				},
+				BeforeUpdate: func(ctx context.Context, id string, data map[string]any) error {
+					return svc.accountBeforeUpdate(ctx, id, data)
+				},
+				BeforeDelete: func(ctx context.Context, id string) error {
+					return svc.accountBeforeDelete(ctx, id)
+				},
+			},
+			deps,
+		),
+		budgets: crud.NewBaseServiceFromDeps[map[string]any](
+			crud.EntityConfig{EntityName: "Budget", Module: "finance", EnableRevision: true,
+				Validators: crud.RequireFields("name", "fiscal_year"),
+			},
+			deps,
+		),
+		currencies: crud.NewBaseServiceFromDeps[types.Currency](
+			crud.EntityConfig{
+				EntityName:     "Currency",
+				Module:         "finance",
+				Validators:     crud.RequireFields("code", "name"),
+				EnableRevision: true,
+			},
+			deps,
+		),
+		exchangeRates: newExchangeRateService(deps),
+		fiscalPeriods: newFiscalPeriodService(deps),
+		authz:         pluginkit.AuthorizationFromRegistry(deps.Registry),
+		budgeting:     pluginkit.BudgetingFromRegistry(deps.Registry),
+		txMgr:         deps.TxMgr,
+		cache:         cache.New(deps.Redis),
+		financeRepo:   financeRepo,
+		posOps:        pluginkit.POSSessionOpsFromRegistry(deps.Registry),
+		drawerRefunds: stockpost.DeferringRegisterCash(deps.Registry, deps.Outbox),
+		invoiceStock:  stockpost.DeferringInvoiceStock(deps.Registry, deps.Outbox),
+		taxCalc:       pluginkit.TaxCalculationFromRegistry(deps.Registry),
+		catalog:       pluginkit.CatalogLookupFromRegistry(deps.Registry),
+	}
+
+	approvalchain.RegisterOutcome(approvalchain.RecordExpense, svc.applyExpenseChainOutcome)
+	svc.registerBillApprovalOutcome()
+	svc.registerPaymentApprovalOutcomes()
+	svc.registerJournalApprovalOutcome()
+	return svc
+}

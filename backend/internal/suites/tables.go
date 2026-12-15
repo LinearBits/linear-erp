@@ -1,0 +1,153 @@
+package suites
+
+import "strings"
+
+// tableOwners names the owning module of every table that no plugin manifest
+// declares as an entity: platform ledgers, queues, audit and token tables,
+// migration backups. Together with manifest entities it gives every ERP table
+// exactly one owning suite (internal/quality checks this against the
+// migrations), which decides the schema the table lives in once its suite is
+// moved out of public (internal/platform/suiteschema).
+var tableOwners = map[string]string{
+	"ai_tenant_quotas":                             "ai",
+	"ai_usage_monthly":                             "ai",
+	"company_api_keys":                             "apikeys",
+	"auth_tokens":                                  "auth",
+	"auth_totp_used_steps":                         "auth",
+	"permissions":                                  "auth",
+	"platform_plans":                               "billing",
+	"stripe_customers":                             "billing",
+	"stripe_invoices":                              "billing",
+	"stripe_payment_methods":                       "billing",
+	"stripe_subscriptions":                         "billing",
+	"calendly_availability_overrides":              "bookings",
+	"calendly_availability_rules":                  "bookings",
+	"calendly_booking_calendar_events":             "bookings",
+	"calendly_booking_outbox":                      "bookings",
+	"calendly_booking_reminders":                   "bookings",
+	"calendly_calendar_connections":                "bookings",
+	"calendly_calendar_oauth_states":               "bookings",
+	"calendly_event_types":                         "bookings",
+	"collab_boards":                                "collaboration",
+	"collab_room_bans":                             "collaboration",
+	"employee_certifications":                      "hr",
+	"document_tombstones":                          "knowledge",
+	"admin_feedback_digest_deliveries":             "support",
+	"admin_feedback_digest_settings":               "support",
+	"feedback_saved_replies":                       "support",
+	"product_feedback_screenshots":                 "support",
+	"notification_email_outbox":                    "system",
+	"notification_preferences":                     "system",
+	"migration_000097_pricing_graph_backup":        "catalog",
+	"noor_product_thumbnail_backups":               "catalog",
+	"product_barcodes":                             "catalog",
+	"customer_balance_split_log":                   "customers",
+	"customer_balance_split_review":                "customers",
+	"dashboard_definitions":                        "dashboard",
+	"dashboard_widget_instances":                   "dashboard",
+	"dashboards":                                   "dashboard",
+	"import_file_metrics":                          "export",
+	"import_rejections":                            "export",
+	"bank_statement_lines":                         "finance",
+	"credit_refund_allocations":                    "finance",
+	"invoice_allocations":                          "finance",
+	"journal_post_requests":                        "finance",
+	"migration_000096_invoice_metadata_state":      "finance",
+	"posting_accounts":                             "finance",
+	"revenue_schedule_lines":                       "finance",
+	"gift_card_pins":                               "giftcards",
+	"invoice_stock_documents":                      "inventory",
+	"company_invitations":                          "invitations",
+	"platform_announcements":                       "platformadmin",
+	"platform_demo_requests":                       "platformadmin",
+	"platform_feature_flag_bundles":                "platformadmin",
+	"pos_audit_log":                                "pos",
+	"pos_currency_relabel_000342":                  "pos",
+	"pos_devices":                                  "pos",
+	"pos_tenant_security":                          "pos",
+	"pos_user_activity":                            "pos",
+	"migration_000093_coupon_discount_type_backup": "promotions",
+	"migration_000094_promotion_rows_backup":       "promotions",
+	"migration_000094_promotion_schema_state":      "promotions",
+	"interview_canvas_sessions":                    "recruitment",
+	"approval_token_nonces":                        "system",
+	"code_revisions":                               "system",
+	"document_locks":                               "system",
+	"document_sequences":                           "system",
+	"event_outbox":                                 "system",
+	"event_outbox_dead":                            "system",
+	"event_outbox_deliveries":                      "system",
+	"tenant_erp_security":                          "system",
+	"tenant_plugin_settings":                       "system",
+	"tenant_settings":                              "system",
+	"plugin_webhook_dead_letters":                  "webhooks",
+	"logic_bundle_templates":                       "workflow",
+	"logic_executions":                             "workflow",
+	"logic_marketplace_templates":                  "workflow",
+	"logic_process_runs":                           "workflow",
+	"workflow_bot_triggers":                        "workflow",
+	"workflow_bots":                                "workflow",
+	"workflow_collaborators":                       "workflow",
+	"workflow_credential_types":                    "workflow",
+	"workflow_credentials":                         "workflow",
+	"workflow_databases":                           "workflow",
+	"workflow_dataset_items":                       "workflow",
+	"workflow_datasets":                            "workflow",
+	"workflow_email_triggers":                      "workflow",
+	"workflow_emails":                              "workflow",
+	"workflow_endpoint_triggers":                   "workflow",
+	"workflow_endpoints":                           "workflow",
+	"workflow_execution_data":                      "workflow",
+	"workflow_feedback":                            "workflow",
+	"workflow_feedback_criteria":                   "workflow",
+	"workflow_integrations":                        "workflow",
+	"workflow_queues":                              "workflow",
+	"workflow_run_waits":                           "workflow",
+	"workflow_scheduled_triggers":                  "workflow",
+	"workflow_schemas":                             "workflow",
+	"workflow_secrets":                             "workflow",
+	"workflow_shares":                              "workflow",
+	"workflow_tags":                                "workflow",
+	"workflows_tags_mapping":                       "workflow",
+}
+
+// pinnedPublicTables never leave public: the migration ledger, the retired
+// ERP runner's ledger a database it migrated keeps (the ERP baseline adoption
+// reads it), and the bookkeeping read before any suite layout is known.
+var pinnedPublicTables = map[string]bool{
+	"erp_schema_migrations": true,
+	"schema_migrations":     true,
+	"seed_metadata":         true,
+	"suite_fk_archive":      true,
+}
+
+// UnlistedTables returns every table → module entry of tableOwners.
+func UnlistedTables() map[string]string {
+	out := make(map[string]string, len(tableOwners))
+	for t, m := range tableOwners {
+		out[t] = m
+	}
+	return out
+}
+
+// IsPinnedPublicTable reports whether table always stays in public.
+func IsPinnedPublicTable(table string) bool {
+	return pinnedPublicTables[strings.ToLower(table)]
+}
+
+// Schemas returns every suite's Postgres schema in catalog order (kernel first).
+func Schemas() []string {
+	out := make([]string, 0, len(catalog))
+	for _, s := range catalog {
+		out = append(out, s.Schema)
+	}
+	return out
+}
+
+// SearchPath is the search_path ERP sessions run with: public first (shared
+// types and functions, migration ledgers, Pad's own tables in a shared
+// database), then every suite schema. Unqualified table names resolve wherever
+// the table currently lives, so code and migrations work in either layout.
+func SearchPath() string {
+	return "public, " + strings.Join(Schemas(), ", ")
+}

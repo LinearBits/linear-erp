@@ -1,0 +1,300 @@
+import { Link } from 'react-router-dom';
+import {
+  BookOpenText,
+  CalendarCheck2,
+  CheckCircle2,
+  FileBarChart,
+  Landmark,
+  ListTree,
+  NotebookPen,
+  Scale,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react';
+import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
+import { dayMediumLabel } from '@erp/kit/days';
+import type { ErpRecord } from '@erp/kit/entity';
+import { formatCount, formatPercent } from '@erp/kit/format';
+import type { DataTableColumn } from '@erp/components/DataTable';
+import { HubLink } from '@erp/components/HubParts';
+import { useErpCan } from '@erp/hooks/useErpSession';
+import { OverviewLinks } from '@erp/components/OverviewLinks';
+import { ErpGrid } from '@erp/components/PageKit';
+import { erpModulePath } from '@erp/erpPaths';
+import type { OpenItem } from '../lib/aging';
+import { financePath, recordPaymentPath } from '../lib/links';
+import { num } from '../lib/statements';
+
+/** `getInvoiceMetrics`: scoped SQL aggregates for sales/purchase invoices. */
+export interface InvoiceMetricsSnapshot {
+  readonly total_count?: number;
+  readonly paid_count?: number;
+  readonly open_count?: number;
+  readonly total_amount?: number;
+  readonly amounts_by_currency?: Record<string, number>;
+}
+
+/** A calm "all clear" line inside a panel. */
+export function AllClear({ children }: { readonly children: string }) {
+  return (
+    <p
+      className={cn(
+        chromeText.sm,
+        'm-0 flex items-center gap-2 p-[var(--erp-panel-pad,0.75rem)] text-ink3',
+      )}
+    >
+      <CheckCircle2 aria-hidden="true" className="size-4 text-good" />
+      {children}
+    </p>
+  );
+}
+
+/** The trend window's totals under the revenue and costs chart. */
+export function TrendFigures({
+  revenue,
+  costs,
+  net,
+  money,
+}: {
+  readonly revenue: number;
+  readonly costs: number;
+  readonly net: number;
+  readonly money: (value: number) => string;
+}) {
+  const figures: readonly (readonly [string, string])[] = [
+    ['Revenue', money(revenue)],
+    ['Costs', money(costs)],
+    ['Net profit', money(net)],
+    ['Net margin', revenue ? formatPercent(Math.round((net / revenue) * 100), 0) : '—'],
+  ];
+  return (
+    <ErpGrid as="dl" min="8rem" className={cn(chromeText.xs, 'm-0')}>
+      {figures.map(([label, value]) => (
+        <div
+          key={label}
+          className="rounded-[var(--radius)] bg-[var(--eh-soft,var(--panel2))] px-2.5 py-1.5"
+        >
+          <dt className="text-ink3">{label}</dt>
+          <dd className={cn(chromeText.sm, 'm-0 font-semibold tabular-nums text-ink')}>{value}</dd>
+        </div>
+      ))}
+    </ErpGrid>
+  );
+}
+
+function InvoiceTotalCard({
+  to,
+  label,
+  metrics,
+  money,
+}: {
+  readonly to: string;
+  readonly label: string;
+  readonly metrics: InvoiceMetricsSnapshot | undefined;
+  readonly money: (value: number) => string;
+}) {
+  return (
+    <Link
+      to={to}
+      className={cn(
+        focusRing,
+        'rounded-[var(--radius)] border border-edge bg-panel2 px-2.5 py-2 hover:border-[var(--eh-line)]',
+      )}
+    >
+      <span className={cn(chromeText.xs, 'block text-ink3')}>{label}</span>
+      <span className={cn(chromeText.sm, 'mt-0.5 block font-semibold tabular-nums text-ink')}>
+        {money(num(metrics?.total_amount))}
+      </span>
+      <span className={cn(chromeText.tight, 'block text-ink3')}>
+        {formatCount(num(metrics?.paid_count))} paid · {formatCount(num(metrics?.open_count))} open
+      </span>
+    </Link>
+  );
+}
+
+/** Sales invoices beside supplier bills, each opening its list. */
+export function InvoiceLedgerSummary({
+  sales,
+  purchase,
+  money,
+}: {
+  readonly sales: InvoiceMetricsSnapshot | undefined;
+  readonly purchase: InvoiceMetricsSnapshot | undefined;
+  readonly money: (value: number) => string;
+}) {
+  return (
+    <ErpGrid min="9rem" className="p-[var(--erp-panel-pad,0.75rem)]">
+      <InvoiceTotalCard
+        to={erpModulePath('sales', 'invoices')}
+        label="Sales invoices"
+        metrics={sales}
+        money={money}
+      />
+      <InvoiceTotalCard
+        to={financePath('bills')}
+        label="Supplier bills"
+        metrics={purchase}
+        money={money}
+      />
+    </ErpGrid>
+  );
+}
+
+/** Bills falling due soon, each with a way to pay it. */
+export function BillsDueList({
+  bills,
+  money,
+  canPay,
+}: {
+  readonly bills: readonly OpenItem[];
+  readonly money: (value: number) => string;
+  readonly canPay: boolean;
+}) {
+  return (
+    <ul className="m-0 flex list-none flex-col p-0">
+      {bills.map((bill) => (
+        <li
+          key={bill.id}
+          className="flex items-center gap-2 border-b border-edge px-[var(--erp-panel-pad,0.75rem)] py-1.5 last:border-0"
+        >
+          <span className="min-w-0 flex-1">
+            <span className={cn(chromeText.sm, 'block truncate text-ink')}>
+              {bill.party_name || 'Supplier'}
+            </span>
+            <span className={cn(chromeText.tight, 'block text-ink3')}>
+              {bill.number || 'Bill'} · due {dayMediumLabel(bill.due_date.slice(0, 10))}
+            </span>
+          </span>
+          <span className={cn(chromeText.sm, 'erp-num text-ink')}>{money(bill.amount)}</span>
+          {canPay && (
+            <Link
+              to={recordPaymentPath('payable', bill)}
+              className={cn(
+                focusRing,
+                chromeText.xs,
+                'rounded font-medium text-[var(--eh-ink)] hover:underline',
+              )}
+              aria-label={`Pay ${bill.number || 'bill'} to ${bill.party_name || 'the supplier'}`}
+            >
+              Pay
+            </Link>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The latest posted journals: number, date, description, amount. */
+export function latestJournalColumns(
+  money: (value: number) => string,
+): DataTableColumn<ErpRecord>[] {
+  return [
+    {
+      key: 'journal_number',
+      header: 'Journal',
+      render: (r) => (
+        <span className="font-mono text-ink">{String(r['journal_number'] ?? '—')}</span>
+      ),
+    },
+    {
+      key: 'journal_date',
+      header: 'Date',
+      render: (r) => dayMediumLabel(String(r['journal_date'] ?? '').slice(0, 10)) || '—',
+    },
+    {
+      key: 'description',
+      header: 'Description',
+      render: (r) => <span className="text-ink2">{String(r['description'] ?? '') || '—'}</span>,
+    },
+    {
+      key: 'total_debit',
+      header: 'Amount',
+      align: 'right',
+      render: (r) => money(num(r['total_debit'])),
+    },
+  ];
+}
+
+const SHORTCUTS: readonly {
+  readonly path: string;
+  readonly permission: string;
+  readonly icon: LucideIcon;
+  readonly title: string;
+  readonly hint: string;
+}[] = [
+  {
+    path: 'statements',
+    permission: 'journalentry:view',
+    icon: FileBarChart,
+    title: 'Financial statements',
+    hint: 'Profit and loss, balance sheet, cash flow',
+  },
+  {
+    path: 'chart-of-accounts',
+    permission: 'account:view',
+    icon: ListTree,
+    title: 'Account tree',
+    hint: 'Every account under its parent, with balances',
+  },
+  {
+    path: 'journal-entry',
+    permission: 'journalentry:view',
+    icon: NotebookPen,
+    title: 'New journal',
+    hint: 'Debit and credit lines, checked as you type',
+  },
+  {
+    path: 'period-close',
+    permission: 'fiscalperiod:view',
+    icon: CalendarCheck2,
+    title: 'Period close',
+    hint: 'What is loose before a month is closed',
+  },
+  {
+    path: 'bank-reconciliation',
+    permission: 'journalentry:view',
+    icon: Landmark,
+    title: 'Bank reconciliation',
+    hint: 'Match statement lines to the ledger',
+  },
+  {
+    path: 'account-ledger',
+    permission: 'journalentry:view',
+    icon: BookOpenText,
+    title: 'Account ledger',
+    hint: "Any account's postings with a running balance",
+  },
+  {
+    path: 'trial-balance',
+    permission: 'journalentry:view',
+    icon: Scale,
+    title: 'Trial balance',
+    hint: 'Debits against credits',
+  },
+  {
+    path: 'tax-compliance',
+    permission: 'taxreport:view',
+    icon: Wallet,
+    title: 'Tax compliance',
+    hint: 'Returns due, filed, and accepted',
+  },
+];
+
+/** The finance screens a bookkeeper opens most, as cards. */
+export function FinanceShortcuts() {
+  const can = useErpCan();
+  return (
+    <OverviewLinks label="Finance shortcuts" className="p-[var(--erp-panel-pad,0.75rem)]">
+      {SHORTCUTS.filter((s) => can(s.permission)).map((s) => (
+        <HubLink
+          key={s.path}
+          to={financePath(s.path)}
+          icon={s.icon}
+          title={s.title}
+          hint={s.hint}
+        />
+      ))}
+    </OverviewLinks>
+  );
+}

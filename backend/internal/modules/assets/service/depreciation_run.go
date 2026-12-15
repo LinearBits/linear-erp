@@ -1,0 +1,180 @@
+package service
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	assetstypes "github.com/LinearBits/linear-erp/internal/modules/assets/types"
+	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	"github.com/LinearBits/linear-erp/internal/platform/db"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/observability"
+	"github.com/LinearBits/linear-erp/internal/platform/pagination"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
+)
+
+// RunDepreciationRequest names the last month to depreciate (runDepreciation).
+type RunDepreciationRequest struct {
+	// Period is "YYYY-MM"; blank is the previous month.
+	Period string `json:"period,omitempty"`
+}
+
+// RunDepreciation posts every due month through the period for each active
+// schedule of the company: the period-end run. Each schedule posts in its
+// own transaction and is idempotent per month, so a rerun posts only what is
+// still due. A schedule that fails is reported and the others still post.
+func (s *Service) RunDepreciation(ctx context.Context, req RunDepreciationRequest) (map[string]any, error) {
+	ctx, span := observability.StartServiceSpan(ctx, "service.Service.RunDepreciation")
+	defer span.End()
+	resolved, err := tenant.ResolveScope(ctx, "", "")
+	if err != nil {
+		return nil, err
+	}
+	today := s.companyToday(ctx, resolved.CompanyID)
+	through := time.Date(today.Year(), today.Month(), 1, 0, 0, 0, 0, time.UTC).AddDate(0, 0, -1)
+	if raw := strings.TrimSpace(req.Period); raw != "" {
+		start, err := time.Parse("2006-01", raw)
+		if err != nil {
+			return nil, apperr.Validation("period must be a YYYY-MM month")
+		}
+		through = start.AddDate(0, 1, -1)
+		if through.After(today) {
+			through = today
+		}
+	}
+	decimals, err := s.ledgerDecimals(ctx, resolved.CompanyID)
+	if err != nil {
+		return nil, err
+	}
+	schedules, err := pagination.ScanCapped(0, func(limit, offset int32) ([]map[string]any, error) {
+		page, _, listErr := s.crud.List(ctx, assetstypes.EntityDepreciationSchedule, map[string]any{
+			"tenant_id": resolved.TenantID, "company_id": resolved.CompanyID, "status": "active", "__skip_total": true,
+		}, limit, offset)
+		return page, listErr
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list depreciation schedules: %w", err)
+	}
+	posted := []map[string]any{}
+	failed := []map[string]any{}
+	for _, sch := range schedules {
+		id := crud.Stringify(sch["id"])
+		entries, err := s.depreciateThrough(ctx, resolved, id, through, decimals)
+		posted = append(posted, entries...)
+		if err != nil {
+			failed = append(failed, map[string]any{"schedule_id": id, "error": runFailureMessage(ctx, err)})
+		}
+	}
+	return map[string]any{"through": through.Format("2006-01-02"), "posted": posted, "failed": failed}, nil
+}
+
+const unexpectedRunFailure = "This schedule couldn't be posted. Try again; if it keeps failing, contact support."
+
+// runFailureMessage is a schedule's failure as the run reports it: an app
+// error's own message, without the transaction wrapper and error code. Any
+// other error is logged and reported generically, so database text stays
+// on the server.
+func runFailureMessage(ctx context.Context, err error) string {
+	var appErr *apperr.AppError
+	if errors.As(err, &appErr) {
+		return apperr.ClientMessage(err)
+	}
+	logging.LogInfraFailure(ctx, "assets.depreciation_run.schedule_failed", "assets.runFailureMessage", "depreciate_schedule", err)
+	return unexpectedRunFailure
+}
+
+// depreciateThrough posts every due month of one schedule through the date,
+// in one transaction.
+func (s *Service) depreciateThrough(ctx context.Context, scope tenant.ResolvedScope, scheduleID string, through time.Time, decimals int) ([]map[string]any, error) {
+	var out []map[string]any
+	err := s.txMgr.WithTx(ctx, func(txCtx context.Context, _ db.Tx) error {
+		out = nil
+		schedule, asset, err := s.lockScheduleForPosting(txCtx, scope, scheduleID)
+		if err != nil {
+			return err
+		}
+		if !strings.EqualFold(conv.AsString(schedule["status"]), "active") {
+			return nil
+		}
+		if err := requireActiveDepreciationAsset(asset); err != nil {
+			return err
+		}
+		progress, err := s.scheduleProgress(txCtx, scope, schedule, decimals)
+		if err != nil {
+			return err
+		}
+		for {
+			entry, err := s.postPeriod(txCtx, scope, schedule, asset, &progress, through, 1)
+			if errors.Is(err, errNotDue) || errors.Is(err, errFullyDepreciated) {
+				return nil
+			}
+			if err != nil {
+				return err
+			}
+			out = append(out, entry)
+			if entry["fully_depreciated"] == true {
+				return nil
+			}
+		}
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// depreciateForDisposal brings the asset's active schedule up to the disposal
+// date inside the disposal transaction: every full month before the disposal
+// month, then the disposal month's charge pro rata to the days the asset was
+// held in it. The schedule then closes ("posted").
+func (s *Service) depreciateForDisposal(txCtx context.Context, scope tenant.ResolvedScope, asset map[string]any, disposal time.Time, decimals int) error {
+	schedules, _, err := s.crud.ListForUpdate(txCtx, assetstypes.EntityDepreciationSchedule, map[string]any{
+		"asset_id": crud.Stringify(asset["id"]), "tenant_id": scope.TenantID, "company_id": scope.CompanyID,
+		"status": "active", "__skip_total": true,
+	}, 1, 0)
+	if err != nil {
+		return fmt.Errorf("lock depreciation schedule: %w", err)
+	}
+	if len(schedules) == 0 {
+		return nil
+	}
+	schedule := schedules[0]
+	progress, err := s.scheduleProgress(txCtx, scope, schedule, decimals)
+	if err != nil {
+		return err
+	}
+	disposalMonth := time.Date(disposal.Year(), disposal.Month(), 1, 0, 0, 0, 0, time.UTC)
+	for {
+		next, err := nextDepreciationPeriod(conv.AsString(schedule["start_date"]), progress.last)
+		if err != nil {
+			return err
+		}
+		if next.After(disposalMonth) {
+			break
+		}
+		share := 1.0
+		if next.Equal(disposalMonth) {
+			daysInMonth := disposalMonth.AddDate(0, 1, -1).Day()
+			share = float64(disposal.Day()) / float64(daysInMonth)
+		}
+		entry, err := s.postPeriod(txCtx, scope, schedule, asset, &progress, disposal, share)
+		if errors.Is(err, errFullyDepreciated) {
+			break
+		}
+		if err != nil {
+			return err
+		}
+		if entry["fully_depreciated"] == true || share < 1 {
+			break
+		}
+	}
+	if _, err := s.crud.Update(txCtx, assetstypes.EntityDepreciationSchedule, crud.Stringify(schedule["id"]), map[string]any{"status": "posted"}); err != nil {
+		return fmt.Errorf("close depreciation schedule: %w", err)
+	}
+	return nil
+}

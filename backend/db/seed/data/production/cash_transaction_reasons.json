@@ -1,0 +1,62 @@
+[
+  {
+    "id": "0099fbef-3ffc-5445-a9ab-cb01a4664c6e",
+    "tenant_id": null,
+    "company_id": null,
+    "code": "CASH_IN",
+    "name": "Cash in (opening / bank)",
+    "raw_payload": {},
+    "created_at": "2026-01-01T00:00:00Z",
+    "updated_at": "2026-01-01T00:00:00Z",
+    "reason_type": "cash_in",
+    "label": "Change fund",
+    "description": "Float added from the safe or bank",
+    "is_active": true,
+    "display_order": 1
+  },
+  {
+    "id": "307eb9d4-a5a0-532a-925b-4c1dbacaefe8",
+    "tenant_id": null,
+    "company_id": null,
+    "code": "CASH_OUT",
+    "name": "Cash out (paid out / bank)",
+    "raw_payload": {},
+    "created_at": "2026-01-01T00:00:00Z",
+    "updated_at": "2026-01-01T00:00:00Z",
+    "reason_type": "cash_out",
+    "label": "Safe drop",
+    "description": "Cash moved to the safe or bank",
+    "is_active": true,
+    "display_order": 2
+  },
+  {
+    "id": "b95d6709-96d3-53a3-8c2a-2adcf0405327",
+    "tenant_id": null,
+    "company_id": null,
+    "code": "ROUNDING",
+    "name": "Rounding adjustment",
+    "raw_payload": {},
+    "created_at": "2026-01-01T00:00:00Z",
+    "updated_at": "2026-01-01T00:00:00Z",
+    "reason_type": "both",
+    "label": "Rounding adjustment",
+    "description": "Small coin differences",
+    "is_active": true,
+    "display_order": 3
+  },
+  {
+    "id": "8dce83fd-74d2-5531-8d28-fbb1147b8673",
+    "tenant_id": null,
+    "company_id": null,
+    "code": "OTHER",
+    "name": "Other",
+    "raw_payload": {},
+    "created_at": "2026-01-01T00:00:00Z",
+    "updated_at": "2026-01-01T00:00:00Z",
+    "reason_type": "both",
+    "label": "Other",
+    "description": "The till asks for a note",
+    "is_active": false,
+    "display_order": 4
+  }
+]

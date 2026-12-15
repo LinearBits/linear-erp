@@ -1,0 +1,1344 @@
+.erp-price-tags .dialog.export-dialog {
+  max-width: 1180px;
+  height: min(780px, calc(100dvh - 48px));
+}
+
+.erp-price-tags .export-dialog__header {
+  gap: var(--pt-s-4);
+  padding: var(--pt-s-4) var(--pt-s-5) var(--pt-s-3);
+}
+
+.erp-price-tags .export-dialog__heading {
+  min-width: 0;
+}
+
+.erp-price-tags .export-dialog__heading h2 {
+  margin: 0;
+  font-size: var(--pt-text-lg);
+  line-height: 1.3;
+}
+
+.erp-price-tags .export-dialog__heading p {
+  margin: 2px 0 0;
+  overflow: hidden;
+  color: var(--pt-muted);
+  font-size: var(--pt-text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.erp-price-tags .export-dialog__close {
+  display: inline-flex;
+  flex-shrink: 0;
+  transition: background var(--pt-dur-fast) var(--pt-ease-out);
+}
+
+.erp-price-tags .export-dialog button:focus-visible,
+.erp-price-tags .export-dialog select:focus-visible,
+.erp-price-tags .export-dialog input:focus-visible {
+  outline: none;
+  box-shadow: var(--pt-shadow-focus);
+}
+
+.erp-price-tags .export-dialog .field input:focus,
+.erp-price-tags .export-dialog .field select:focus {
+  box-shadow: var(--pt-shadow-focus);
+}
+
+/* A start-label slot keeps the sheet view's inset ring: the page clips an
+   outer one on its edge slots. */
+.erp-price-tags .export-dialog .sheet-page__pick:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--pt-sheet-pick);
+}
+
+.erp-price-tags .export-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---------------------------------- body layout */
+
+.erp-price-tags .export-dialog__body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr) 312px;
+  overflow: hidden;
+}
+
+.erp-price-tags .export-rail,
+.erp-price-tags .export-output,
+.erp-price-tags .export-options {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* ---------------------------------- format rail */
+
+.erp-price-tags .export-rail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pt-s-4);
+  padding: var(--pt-s-4) var(--pt-s-3);
+  border-inline-end: 1px solid var(--pt-line-soft);
+  background: var(--pt-panel);
+}
+
+.erp-price-tags .export-rail__group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.erp-price-tags .export-rail__title {
+  margin: 0 0 var(--pt-s-1);
+  padding: 0 var(--pt-s-2);
+  color: var(--pt-faint);
+}
+
+.erp-price-tags .export-format {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: var(--pt-s-2);
+  border: 1px solid transparent;
+  border-radius: var(--pt-radius-sm);
+  text-align: start;
+  transition:
+    background var(--pt-dur-fast) var(--pt-ease-out),
+    border-color var(--pt-dur-fast) var(--pt-ease-out);
+}
+
+.erp-price-tags .export-format:hover:not(:disabled) {
+  background: var(--pt-surface-hover);
+}
+
+.erp-price-tags .export-format:disabled {
+  cursor: default;
+  opacity: var(--pt-disabled-opacity);
+}
+
+.erp-price-tags .export-format.is-active {
+  background: var(--pt-surface);
+  border-color: var(--pt-line);
+  box-shadow: var(--pt-shadow-1);
+}
+
+.erp-price-tags .export-format__icon {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--pt-radius-sm);
+  background: var(--pt-surface-sunken);
+  color: var(--pt-muted);
+  transition:
+    background var(--pt-dur-fast) var(--pt-ease-out),
+    color var(--pt-dur-fast) var(--pt-ease-out);
+}
+
+.erp-price-tags .export-format.is-active .export-format__icon {
+  background: var(--pt-blue);
+  color: var(--pt-on-blue);
+}
+
+.erp-price-tags .export-format__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.erp-price-tags .export-format__title {
+  display: block;
+  color: var(--pt-ink);
+  font-size: var(--pt-text-base);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.erp-price-tags .export-format__ext {
+  display: inline-block;
+  margin-inline-start: 6px;
+  vertical-align: 1px;
+  padding: 0 5px;
+  border-radius: var(--pt-radius-xs);
+  background: var(--pt-surface-sunken);
+  border: 1px solid var(--pt-line-soft);
+  color: var(--pt-muted);
+  font-size: var(--pt-text-2xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 16px;
+}
+
+.erp-price-tags .export-format.is-active .export-format__ext {
+  border-color: transparent;
+  background: var(--pt-blue-soft);
+  color: var(--pt-accent-text);
+}
+
+.erp-price-tags .export-format__desc {
+  color: var(--pt-muted);
+  font-size: var(--pt-text-xs);
+  line-height: 1.4;
+}
+
+/* ---------------------------------- output column */
+
+.erp-price-tags .export-output {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pt-s-3);
+  padding: var(--pt-s-4);
+}
+
+.erp-price-tags .export-stage {
+  flex: 1 0 300px;
+  min-height: 300px;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--pt-line-soft);
+  border-radius: var(--pt-radius);
+  background-color: var(--pt-canvas);
+  background-image: radial-gradient(var(--pt-canvas-dot) 1px, transparent 1px);
+  background-size: 18px 18px;
+  overflow: hidden;
+}
+
+.erp-price-tags .export-stage__canvas {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--pt-s-6);
+  overflow: hidden;
+}
+
+.erp-price-tags .export-stage__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pt-s-3);
+  min-height: 38px;
+  padding: var(--pt-s-1) var(--pt-s-2) var(--pt-s-1) var(--pt-s-3);
+  border-top: 1px solid var(--pt-line-soft);
+  background: var(--pt-surface);
+  font-size: var(--pt-text-sm);
+}
+
+.erp-price-tags .export-stage__caption {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--pt-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.erp-price-tags .export-stage__pager {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+  color: var(--pt-ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.erp-price-tags .export-stage__pager > span {
+  padding: 0 var(--pt-s-1);
+}
+
+.erp-price-tags .export-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--pt-radius-sm);
+  color: var(--pt-muted);
+  transition:
+    background var(--pt-dur-fast) var(--pt-ease-out),
+    color var(--pt-dur-fast) var(--pt-ease-out);
+}
+
+.erp-price-tags .export-icon-button:hover:not(:disabled) {
+  background: var(--pt-surface-hover);
+  color: var(--pt-ink);
+}
+
+.erp-price-tags .export-icon-button:disabled {
+  color: var(--pt-faint);
+  opacity: var(--pt-disabled-opacity);
+  cursor: default;
+}
+
+.erp-price-tags .export-stage__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  max-width: 300px;
+  color: var(--pt-muted);
+  font-size: var(--pt-text-base);
+  line-height: 1.5;
+  text-align: center;
+}
+
+.erp-price-tags .export-stage__empty strong {
+  color: var(--pt-ink);
+  font-size: var(--pt-text-md);
+}
+
+.erp-price-tags .export-stage__empty-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: var(--pt-s-1);
+  border: 1px solid var(--pt-line);
+  border-radius: var(--pt-radius);
+  background: var(--pt-surface);
+  color: var(--pt-accent-text);
+  box-shadow: var(--pt-shadow-1);
+}
+
+/* dimension annotations around a single design */
+
+.erp-price-tags .export-dims {
+  display: grid;
+  grid-template-areas:
+    'x .'
+    'art y';
+  margin: 0;
+  animation: pt-ui-pop-in var(--pt-dur) var(--pt-ease-out);
+}
+
+.erp-price-tags .export-dims__art {
+  grid-area: art;
+  line-height: 0;
+}
+
+.erp-price-tags .export-dims__x {
+  grid-area: x;
+  position: relative;
+  height: 14px;
+  margin-bottom: var(--pt-s-2);
+  border-inline: 1px solid var(--pt-line-strong);
+}
+
+.erp-price-tags .export-dims__x::before {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  border-top: 1px solid var(--pt-line-strong);
+  content: '';
+}
+
+.erp-price-tags .export-dims__x span,
+.erp-price-tags .export-dims__y span {
+  position: relative;
+  padding: 0 5px;
+  background: var(--pt-canvas);
+  color: var(--pt-muted);
+  font-size: var(--pt-text-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 14px;
+  white-space: nowrap;
+}
+
+.erp-price-tags .export-dims__x span {
+  display: block;
+  width: max-content;
+  margin: 0 auto;
+}
+
+.erp-price-tags .export-dims__y {
+  grid-area: y;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  margin-inline-start: var(--pt-s-2);
+  border-block: 1px solid var(--pt-line-strong);
+}
+
+.erp-price-tags .export-dims__y::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  border-left: 1px solid var(--pt-line-strong);
+  content: '';
+}
+
+.erp-price-tags .export-dims__y span {
+  writing-mode: vertical-rl;
+  padding: 5px 0;
+}
+
+.erp-price-tags .export-art {
+  display: inline-block;
+  box-shadow: var(--pt-shadow-2);
+}
+
+.erp-price-tags .export-art.is-transparent,
+.erp-price-tags .export-social.is-transparent {
+  background: repeating-conic-gradient(var(--pt-line-soft) 0 25%, var(--pt-surface) 0 50%) 0 0 /
+    12px 12px;
+}
+
+/* The export's own letterbox fill, so it is not themed. */
+.erp-price-tags .export-social {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: #ffffff;
+  box-shadow: var(--pt-shadow-2);
+  line-height: 0;
+}
+
+/* Label printer: one label as it leaves the printer. The roll is white
+   stock whatever the theme, like the artwork on it. */
+
+.erp-price-tags .export-roll {
+  position: relative;
+  line-height: 0;
+}
+
+.erp-price-tags .export-roll__label {
+  position: relative;
+  overflow: hidden;
+  background: #ffffff;
+  box-shadow: var(--pt-shadow-2);
+}
+
+.erp-price-tags .export-roll--round .export-roll__label,
+.erp-price-tags .export-roll--round .export-roll__printable {
+  border-radius: 50%;
+}
+
+.erp-price-tags .export-roll__design {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+
+.erp-price-tags .export-roll__printable {
+  position: absolute;
+  outline: 1px dashed var(--pt-blue);
+  outline-offset: -1px;
+  pointer-events: none;
+}
+
+.erp-price-tags .export-roll--continuous .export-roll__label::before,
+.erp-price-tags .export-roll--continuous .export-roll__label::after {
+  position: absolute;
+  right: 0;
+  left: 0;
+  z-index: 1;
+  border-top: 1px dashed var(--pt-line-strong);
+  content: '';
+  pointer-events: none;
+}
+
+.erp-price-tags .export-roll--continuous .export-roll__label::before {
+  top: 0;
+}
+
+.erp-price-tags .export-roll--continuous .export-roll__label::after {
+  bottom: 0;
+}
+
+/* ZIP contents */
+
+.erp-price-tags .export-files {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  justify-items: center;
+  align-content: safe center;
+  gap: var(--pt-s-3);
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.erp-price-tags .export-file {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  max-width: 180px;
+  min-width: 0;
+  animation: pt-ui-pop-in var(--pt-dur) var(--pt-ease-out);
+}
+
+.erp-price-tags .export-file__thumb {
+  display: grid;
+  place-items: center;
+  height: 92px;
+  border: 1px solid var(--pt-line);
+  border-radius: var(--pt-radius-sm);
+  background: var(--pt-surface);
+  line-height: 0;
+  overflow: hidden;
+}
+
+.erp-price-tags .export-file--more .export-file__thumb {
+  border-style: dashed;
+  background: transparent;
+  color: var(--pt-muted);
+  font-size: var(--pt-text-lg);
+  line-height: 1;
+}
+
+.erp-price-tags .export-file__name {
+  overflow: hidden;
+  color: var(--pt-ink);
+  font-size: var(--pt-text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.erp-price-tags .export-file--more .export-file__name {
+  color: var(--pt-muted);
+}
+
+/* project backup card */
+
+.erp-price-tags .export-project {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  max-width: 420px;
+  padding: var(--pt-s-6);
+  border: 1px solid var(--pt-line);
+  border-radius: var(--pt-radius-lg);
+  background: var(--pt-surface);
+  box-shadow: var(--pt-shadow-2);
+  text-align: center;
+  animation: pt-ui-pop-in var(--pt-dur) var(--pt-ease-out);
+}
+
+.erp-price-tags .export-project__icon {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: var(--pt-s-1);
+  border-radius: var(--pt-radius);
+  background: var(--pt-blue-soft);
+  color: var(--pt-accent-text);
+}
+
+.erp-price-tags .export-project__name {
+  color: var(--pt-ink);
+  font-size: var(--pt-text-lg);
+}
+
+.erp-price-tags .export-project__meta {
+  color: var(--pt-muted);
+  font-size: var(--pt-text-sm);
+}
+
+.erp-price-tags .export-project__thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--pt-s-2);
+  margin: var(--pt-s-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.erp-price-tags .export-project__thumbs li {
+  display: grid;
+  place-items: center;
+  width: 92px;
+  height: 68px;
+  border-radius: var(--pt-radius-sm);
+  background: var(--pt-surface-sunken);
+  line-height: 0;
+  overflow: hidden;
+}
+
+/* spec facts */
+
+.erp-price-tags .export-spec {
+  display: flex;
+  flex-wrap: wrap;
+  /* Clipping for the rounded corners would otherwise let the output column
+     squeeze the facts when notices pile up; the column scrolls instead. */
+  flex-shrink: 0;
+  gap: 1px;
+  margin: 0;
+  border: 1px solid var(--pt-line-soft);
+  border-radius: var(--pt-radius);
+  background: var(--pt-line-soft);
+  overflow: hidden;
+}
+
+.erp-price-tags .export-spec__row {
+  flex: 1 1 150px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: var(--pt-s-2) var(--pt-s-3);
+  background: var(--pt-surface);
+}
+
+.erp-price-tags .export-spec__row dt {
+  color: var(--pt-faint);
+  font-size: var(--pt-text-xs);
+  font-weight: 600;
+}
+
+.erp-price-tags .export-spec__row dd {
+  margin: 0;
+  color: var(--pt-ink);
+  font-size: var(--pt-text-base);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.erp-price-tags .export-spec__row--file {
+  flex-basis: 100%;
+  flex-direction: row;
+  align-items: baseline;
+  gap: var(--pt-s-3);
+  background: var(--pt-surface-sunken);
+}
+
+.erp-price-tags .export-spec__row--file dt {
+  flex-shrink: 0;
+  color: var(--pt-muted);
+}
+
+.erp-price-tags .export-spec__row--file dd {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--pt-muted);
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: var(--pt-text-xs);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------------------------------- options column */
+
+.erp-price-tags .export-options {
+  min-width: 0;
+  margin: 0;
+  padding: var(--pt-s-2) var(--pt-s-4) var(--pt-s-4);
+  border: 0;
+  border-inline-start: 1px solid var(--pt-line-soft);
+  background: var(--pt-surface);
+}
+
+.erp-price-tags .export-options:disabled {
+  opacity: var(--pt-disabled-opacity);
+}
+
+.erp-price-tags .export-section {
+  padding: var(--pt-s-3) 0;
+  border-top: 1px solid var(--pt-line-soft);
+}
+
+.erp-price-tags .export-section:first-of-type {
+  border-top: none;
+}
+
+.erp-price-tags .export-section__title {
+  margin: 0 0 var(--pt-s-2);
+  color: var(--pt-faint);
+}
+
+.erp-price-tags .export-options .field {
+  margin-bottom: var(--pt-s-3);
+}
+
+.erp-price-tags .export-options .field input:disabled,
+.erp-price-tags .export-options .field select:disabled {
+  cursor: not-allowed;
+  background: var(--pt-surface-sunken);
+  color: var(--pt-muted);
+}
+
+.erp-price-tags .export-field--indent {
+  margin-inline-start: 42px;
+}
+
+.erp-price-tags .export-note {
+  margin: 0 0 var(--pt-s-2);
+  color: var(--pt-muted);
+  font-size: var(--pt-text-sm);
+  line-height: 1.5;
+}
+
+.erp-price-tags .export-readout {
+  margin: calc(var(--pt-s-1) * -1) 0 var(--pt-s-2);
+  color: var(--pt-accent-text);
+  font-size: var(--pt-text-base);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.erp-price-tags .export-import {
+  margin-bottom: var(--pt-s-3);
+}
+
+.erp-price-tags .export-alignment {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--pt-s-1);
+  margin-bottom: var(--pt-s-2);
+}
+
+.erp-price-tags .export-alignment__status {
+  color: var(--pt-muted);
+  font-size: var(--pt-text-sm);
+  line-height: 1.45;
+}
+
+.erp-price-tags .export-alignment__status[data-status='error'] {
+  color: var(--pt-red);
+}
+
+/* segmented control */
+
+.erp-price-tags .export-segment {
+  display: flex;
+  gap: 2px;
+  min-height: var(--pt-control-h);
+  padding: 2px;
+  border: 1px solid var(--pt-line);
+  border-radius: var(--pt-radius-sm);
+  background: var(--pt-surface-sunken);
+}
+
+.erp-price-tags .export-segment button {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  padding: 3px var(--pt-s-2);
+  border-radius: var(--pt-radius-xs);
+  color: var(--pt-muted);
+  font-size: var(--pt-text-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    background var(--pt-dur-fast) var(--pt-ease-out),
+    color var(--pt-dur-fast) var(--pt-ease-out);
+}
+
+/* --muted: --faint is under 4.5:1 on the sunken track. */
+.erp-price-tags .export-segment button small {
+  color: var(--pt-muted);
+  font-size: var(--pt-text-2xs);
+  font-weight: 500;
+}
+
+.erp-price-tags .export-segment button:hover:not(:disabled, [aria-disabled='true']) {
+  color: var(--pt-ink);
+}
+
+.erp-price-tags .export-segment button.is-active {
+  background: var(--pt-segment-active);
+  color: var(--pt-ink);
+  box-shadow: var(--pt-shadow-1);
+}
+
+/* The rail's roving tabindex puts focus on the active option, so its raised
+   shadow has to carry the focus ring rather than replace it. */
+.erp-price-tags .export-segment button.is-active:focus-visible {
+  box-shadow: var(--pt-shadow-1), var(--pt-shadow-focus);
+}
+
+.erp-price-tags .export-segment button:disabled,
+.erp-price-tags .export-segment button[aria-disabled='true'] {
+  cursor: not-allowed;
+  opacity: var(--pt-disabled-opacity);
+}
+
+.erp-price-tags .export-quality {
+  margin: calc(var(--pt-s-1) * -1) 0 var(--pt-s-2);
+}
+
+.erp-price-tags .export-quality .slider-row {
+  margin-bottom: var(--pt-s-1);
+}
+
+.erp-price-tags .export-quality .slider-row__label {
+  color: var(--pt-muted);
+}
+
+/* switch */
+
+.erp-price-tags .export-switch {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--pt-s-3);
+  padding: 6px 0;
+  cursor: pointer;
+}
+
+.erp-price-tags .export-switch input {
+  position: absolute;
+  top: 6px;
+  left: 0;
+  width: 32px;
+  height: 18px;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+/* The .switch track, nudged onto the label's first line. */
+.erp-price-tags .export-switch__track {
+  margin-top: 1px;
+}
+
+.erp-price-tags .export-switch.is-locked {
+  cursor: not-allowed;
+  opacity: var(--pt-disabled-opacity);
+}
+
+.erp-price-tags .export-switch__text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.erp-price-tags .export-switch__label {
+  color: var(--pt-ink);
+  font-size: var(--pt-text-base);
+  font-weight: 500;
+}
+
+.erp-price-tags .export-switch__hint {
+  color: var(--pt-muted);
+  font-size: var(--pt-text-xs);
+  line-height: 1.4;
+}
+
+/* social channels */
+
+.erp-price-tags .export-channels {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: var(--pt-s-3);
+}
+
+.erp-price-tags .export-channel {
+  display: flex;
+  align-items: center;
+  gap: var(--pt-s-2);
+  min-width: 0;
+  padding: 5px var(--pt-s-2);
+  border: 1px solid var(--pt-line);
+  border-radius: var(--pt-radius-sm);
+  background: var(--pt-surface);
+  text-align: start;
+  transition:
+    border-color var(--pt-dur-fast) var(--pt-ease-out),
+    background var(--pt-dur-fast) var(--pt-ease-out);
+}
+
+.erp-price-tags .export-channel:hover:not(:disabled) {
+  border-color: var(--pt-line-strong);
+}
+
+.erp-price-tags .export-channel.is-active {
+  border-color: var(--pt-blue);
+  background: var(--pt-blue-soft);
+}
+
+.erp-price-tags .export-channel__shape {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+}
+
+.erp-price-tags .export-channel__shape span {
+  border: 1.5px solid var(--pt-muted);
+  border-radius: 2px;
+}
+
+.erp-price-tags .export-channel.is-active .export-channel__shape span {
+  border-color: var(--pt-accent-text);
+}
+
+.erp-price-tags .export-channel__text {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--pt-s-2);
+  min-width: 0;
+}
+
+.erp-price-tags .export-channel__name {
+  overflow: hidden;
+  color: var(--pt-ink);
+  font-size: var(--pt-text-sm);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.erp-price-tags .export-channel__px {
+  color: var(--pt-muted);
+  font-size: var(--pt-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------------------------- error, footer, progress */
+
+.erp-price-tags .export-error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--pt-s-3);
+  margin: 0 var(--pt-s-5);
+  margin-bottom: var(--pt-s-3);
+  padding: var(--pt-s-3);
+  border: 1px solid color-mix(in srgb, var(--pt-red) 30%, transparent);
+  border-radius: var(--pt-radius-sm);
+  background: var(--pt-red-soft);
+  animation: pt-ui-pop-in var(--pt-dur) var(--pt-ease-out);
+}
+
+.erp-price-tags .export-error__icon {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: var(--pt-red);
+}
+
+.erp-price-tags .export-error__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  color: var(--pt-ink);
+  font-size: var(--pt-text-sm);
+  line-height: 1.45;
+}
+
+.erp-price-tags .export-error__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--pt-s-1);
+  flex-shrink: 0;
+}
+
+.erp-price-tags .export-dialog__footer {
+  gap: var(--pt-s-2);
+  padding: var(--pt-s-3) var(--pt-s-5);
+}
+
+.erp-price-tags .export-status {
+  display: flex;
+  align-items: center;
+  gap: var(--pt-s-3);
+  flex: 1;
+  min-width: 0;
+  margin-inline-end: auto;
+}
+
+.erp-price-tags .export-status__text {
+  overflow: hidden;
+  color: var(--pt-muted);
+  font-size: var(--pt-text-sm);
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.erp-price-tags .export-status__note {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--pt-muted);
+  font-size: var(--pt-text-sm);
+}
+
+.erp-price-tags .export-status__note > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.erp-price-tags .export-status__note > svg {
+  flex-shrink: 0;
+}
+
+.erp-price-tags .export-status__note:not([data-note='copying']) > svg {
+  color: var(--pt-green);
+}
+
+.erp-price-tags .export-status__note[data-note='unsaved'] > svg {
+  color: var(--pt-amber);
+}
+
+.erp-price-tags .export-status__hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--pt-faint);
+  font-size: var(--pt-text-xs);
+}
+
+.erp-price-tags .export-status__hint kbd {
+  min-width: 18px;
+  padding: 1px 4px;
+  border: 1px solid var(--pt-line);
+  border-bottom-width: 2px;
+  border-radius: var(--pt-radius-xs);
+  background: var(--pt-surface-sunken);
+  color: var(--pt-muted);
+  font-family: inherit;
+  font-size: var(--pt-text-2xs);
+  text-align: center;
+}
+
+.erp-price-tags .export-progress {
+  position: relative;
+  flex: 0 0 160px;
+  height: 6px;
+  border-radius: var(--pt-radius-pill);
+  background: var(--pt-line-soft);
+  overflow: hidden;
+}
+
+.erp-price-tags .export-progress span {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--pt-blue);
+  transform-origin: left center;
+  transition: transform var(--pt-dur) var(--pt-ease-out);
+}
+
+.erp-price-tags .export-progress.is-indeterminate span {
+  width: 40%;
+  right: auto;
+  animation: pt-export-progress-slide 1.1s var(--pt-ease-out) infinite;
+}
+
+@keyframes pt-export-progress-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+
+.erp-price-tags .export-spin {
+  animation: var(--pt-spin);
+}
+
+/* ---------------------------------- success */
+
+.erp-price-tags .export-dialog__body.export-dialog__body--done {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  padding: var(--pt-s-8) var(--pt-s-5);
+  overflow-y: auto;
+}
+
+.erp-price-tags .export-success {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--pt-s-2);
+  max-width: min(460px, 100%);
+  text-align: center;
+  animation: pt-ui-pop-in var(--pt-dur-slow) var(--pt-ease-out);
+}
+
+.erp-price-tags .export-success__icon {
+  display: inline-grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: var(--pt-s-2);
+  border-radius: 50%;
+  background: var(--pt-green-soft);
+  color: var(--pt-green);
+}
+
+.erp-price-tags .export-success h3 {
+  margin: 0;
+  color: var(--pt-ink);
+  font-size: var(--pt-text-xl);
+  letter-spacing: -0.01em;
+}
+
+.erp-price-tags .export-success__file {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pt-s-2);
+  max-width: 100%;
+  margin: var(--pt-s-1) 0 0;
+  padding: 6px var(--pt-s-3);
+  border: 1px solid var(--pt-line);
+  border-radius: var(--pt-radius-pill);
+  background: var(--pt-surface-sunken);
+  color: var(--pt-ink);
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: var(--pt-text-sm);
+}
+
+.erp-price-tags .export-success__file > svg {
+  flex-shrink: 0;
+  color: var(--pt-muted);
+}
+
+.erp-price-tags .export-success__file > span:first-of-type {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.erp-price-tags .export-success__size {
+  flex-shrink: 0;
+  color: var(--pt-muted);
+  font-family: var(--pt-font-ui);
+  font-size: var(--pt-text-xs);
+}
+
+.erp-price-tags .export-success__detail {
+  margin: 0;
+  color: var(--pt-ink);
+  font-size: var(--pt-text-md);
+  font-weight: 500;
+}
+
+.erp-price-tags .export-success__hint {
+  margin: 0 0 var(--pt-s-2);
+  color: var(--pt-muted);
+  font-size: var(--pt-text-base);
+  line-height: 1.5;
+}
+
+.erp-price-tags .export-success__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--pt-s-2);
+}
+
+/* ---------------------------------- responsive */
+
+@media (max-width: 1080px) {
+  .erp-price-tags .export-dialog__body {
+    grid-template-columns: 212px minmax(0, 1fr);
+    grid-template-rows: minmax(auto, 1fr);
+    overflow-y: auto;
+  }
+
+  .erp-price-tags .export-rail {
+    grid-row: 1 / span 2;
+  }
+
+  .erp-price-tags .export-output,
+  .erp-price-tags .export-options {
+    min-height: auto;
+    overflow: visible;
+  }
+
+  .erp-price-tags .export-options {
+    grid-column: 2;
+    border-inline-start: 1px solid var(--pt-line-soft);
+    border-top: 1px solid var(--pt-line-soft);
+  }
+
+  .erp-price-tags .export-stage {
+    flex-basis: 340px;
+  }
+}
+
+@media (max-height: 760px) and (min-width: 721px) {
+  .erp-price-tags .export-format__desc {
+    display: none;
+  }
+
+  .erp-price-tags .export-format {
+    padding-block: 6px;
+  }
+}
+
+@media (max-width: 720px) {
+  .erp-price-tags .export-backdrop {
+    padding: var(--pt-s-2);
+  }
+
+  .erp-price-tags .dialog.export-dialog {
+    height: calc(100dvh - 16px);
+    max-height: calc(100dvh - 16px);
+  }
+
+  .erp-price-tags .export-dialog__body {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .erp-price-tags .export-rail {
+    flex-direction: row;
+    flex-shrink: 0;
+    gap: var(--pt-s-2);
+    padding: var(--pt-s-2) 16px;
+    border-inline-end: none;
+    border-bottom: 1px solid var(--pt-line-soft);
+    overflow-x: auto;
+    overflow-y: visible;
+    scrollbar-width: none;
+    -webkit-mask-image: var(--pt-fade-x-mask);
+    mask-image: var(--pt-fade-x-mask);
+  }
+
+  .erp-price-tags .export-rail::-webkit-scrollbar {
+    display: none;
+  }
+
+  .erp-price-tags .export-rail__group {
+    flex-direction: row;
+    flex-shrink: 0;
+  }
+
+  .erp-price-tags .export-rail__title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .erp-price-tags .export-format {
+    width: auto;
+    align-items: center;
+    padding: 6px var(--pt-s-2);
+    white-space: nowrap;
+  }
+
+  .erp-price-tags .export-format__icon {
+    width: 26px;
+    height: 26px;
+  }
+
+  .erp-price-tags .export-format__desc {
+    display: none;
+  }
+
+  .erp-price-tags .export-output {
+    flex-shrink: 0;
+    padding: var(--pt-s-3);
+  }
+
+  .erp-price-tags .export-stage {
+    flex: 0 0 auto;
+    min-height: 0;
+    height: 300px;
+  }
+
+  .erp-price-tags .export-stage__canvas {
+    padding: var(--pt-s-4);
+  }
+
+  .erp-price-tags .export-options {
+    flex-shrink: 0;
+    padding: 0 var(--pt-s-3) var(--pt-s-3);
+    border-inline-start: none;
+  }
+
+  .erp-price-tags .export-dialog__footer {
+    flex-wrap: wrap;
+    padding: var(--pt-s-2) var(--pt-s-3);
+  }
+
+  .erp-price-tags .export-status {
+    flex-basis: 100%;
+  }
+
+  .erp-price-tags .export-status:empty,
+  .erp-price-tags .export-status__hint {
+    display: none;
+  }
+
+  /* The shortcut hint is hidden here, so its row would only add a gap. */
+  .erp-price-tags .export-status:has(> .export-status__hint) {
+    display: none;
+  }
+
+  .erp-price-tags .export-dialog__footer .button {
+    flex: 1;
+  }
+
+  .erp-price-tags .export-error {
+    margin: 0 var(--pt-s-3) var(--pt-s-2);
+  }
+}
+
+@media (max-width: 560px) {
+  .erp-price-tags .export-backdrop {
+    padding: var(--pt-s-2) 0 0;
+  }
+
+  .erp-price-tags .dialog.export-dialog {
+    height: calc(100dvh - var(--pt-s-2));
+    max-height: calc(100dvh - var(--pt-s-2));
+    animation-name: pt-ui-sheet-in;
+  }
+
+  .erp-price-tags .export-dialog__footer {
+    padding-bottom: calc(var(--pt-s-2) + env(safe-area-inset-bottom));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .erp-price-tags .export-progress.is-indeterminate span {
+    animation: none;
+    transform: none;
+  }
+}
+
+@media (pointer: coarse) {
+  .erp-price-tags .export-icon-button {
+    width: var(--pt-touch-target);
+    height: var(--pt-touch-target);
+  }
+}

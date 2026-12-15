@@ -1,0 +1,228 @@
+import { MODULE_SETTINGS_BACKEND_MODULES } from '@erp/kit/settingsPermissions';
+import { opts } from './selectOptions';
+import type { ModuleSettingsSchema } from './settingsSchemaTypes';
+
+/*
+ * The selling side's typed module settings (see `settingsSchema.ts`): sales,
+ * tax, and the receiving keys the store rules leave out.
+ */
+
+export const SALES_SETTINGS: ModuleSettingsSchema = {
+  category: 'sales',
+  title: 'Sales & CRM',
+  description: 'Payment terms, quotations, credit control, numbering and what invoices print.',
+  backendModules: MODULE_SETTINGS_BACKEND_MODULES.sales,
+  sections: [
+    {
+      title: 'Invoices and terms',
+      fields: [
+        {
+          key: 'default_payment_terms',
+          label: 'Default payment terms',
+          type: 'select',
+          defaultValue: 'net_30',
+          hint: 'When neither the invoice, its order nor the customer names terms.',
+          options: opts([
+            ['immediate', 'Due on receipt'],
+            ['net_7', 'Net 7'],
+            ['net_15', 'Net 15'],
+            ['net_30', 'Net 30'],
+            ['net_45', 'Net 45'],
+            ['net_60', 'Net 60'],
+            ['net_90', 'Net 90'],
+          ]),
+        },
+        {
+          key: 'order_invoice_status',
+          label: 'Invoices made from an order start as',
+          type: 'select',
+          defaultValue: 'sent',
+          options: opts([
+            ['sent', 'Sent'],
+            ['draft', 'Draft, for review'],
+          ]),
+        },
+        {
+          key: 'credit_note_window_days',
+          label: 'Credit an invoice up to',
+          type: 'integer',
+          defaultValue: 0,
+          min: 0,
+          max: 3650,
+          unit: 'days old',
+          hint: '0 means no limit.',
+        },
+        {
+          key: 'invoice_footer',
+          label: 'Invoice footer',
+          type: 'longtext',
+          defaultValue: '',
+          maxLength: 2000,
+          hint: 'Printed at the bottom of every invoice.',
+        },
+      ],
+    },
+    {
+      title: 'Quotations',
+      fields: [
+        {
+          key: 'quotation_validity_days',
+          label: 'A new quotation is valid for',
+          type: 'integer',
+          defaultValue: 30,
+          min: 0,
+          max: 365,
+          unit: 'days',
+          hint: '0 means it never expires.',
+        },
+        {
+          key: 'quotation_terms',
+          label: 'Quotation terms',
+          type: 'longtext',
+          defaultValue: '',
+          maxLength: 2000,
+        },
+      ],
+    },
+    {
+      title: 'Credit control',
+      fields: [
+        {
+          key: 'credit_limit_action',
+          label: 'An order past the credit limit',
+          type: 'select',
+          defaultValue: 'approval',
+          options: opts([
+            ['approval', 'Waits for approval'],
+            ['block', 'Is refused'],
+          ]),
+        },
+        {
+          key: 'overdue_hold_days',
+          label: 'Hold orders when an invoice is overdue by',
+          type: 'integer',
+          defaultValue: 0,
+          min: 0,
+          max: 365,
+          unit: 'days',
+          hint: '0 turns the hold off.',
+        },
+        {
+          key: 'credit_check_invoices',
+          label: 'Check the credit limit on invoices without an order',
+          type: 'boolean',
+          defaultValue: false,
+        },
+      ],
+    },
+    {
+      title: 'Gift cards',
+      fields: [
+        {
+          key: 'gift_card_validity_months',
+          label: 'Gift cards expire after',
+          type: 'integer',
+          defaultValue: 0,
+          min: 0,
+          max: 120,
+          unit: 'months',
+          zeroLabel: 'Never',
+          hint: '0 means cards never expire. New cards, sold at the till or issued here, expire this many months after the day they are issued; cards already issued keep their expiry. Some countries set a minimum validity; check local rules.',
+        },
+        {
+          key: 'gift_card_auto_breakage',
+          label: 'Recognise expired balances as income every day',
+          type: 'boolean',
+          defaultValue: false,
+          hint: 'Value left on expired cards moves from gift card liability to gift card breakage income. Leave this off where unclaimed balances must be handed over to the state.',
+        },
+      ],
+    },
+    {
+      title: 'Numbering and stock',
+      fields: [
+        {
+          key: 'quotation_prefix',
+          label: 'Quotation number prefix',
+          type: 'text',
+          defaultValue: 'QT',
+          maxLength: 10,
+          required: true,
+          pattern: /^[A-Za-z0-9]+$/,
+          patternHint: 'letters and digits only',
+        },
+        {
+          key: 'sales_order_prefix',
+          label: 'Sales order number prefix',
+          type: 'text',
+          defaultValue: 'SO',
+          maxLength: 10,
+          required: true,
+          pattern: /^[A-Za-z0-9]+$/,
+          patternHint: 'letters and digits only',
+        },
+        {
+          key: 'default_warehouse_id',
+          label: 'Sales ship from',
+          type: 'warehouse',
+          defaultValue: '',
+          hint: 'Empty uses the company’s default warehouse.',
+        },
+      ],
+    },
+  ],
+};
+
+export const TAX_SETTINGS: ModuleSettingsSchema = {
+  category: 'tax',
+  title: 'Tax',
+  description: 'How supplier prices treat tax and how often VAT is filed.',
+  backendModules: MODULE_SETTINGS_BACKEND_MODULES.tax,
+  sections: [
+    {
+      title: 'Tax',
+      fields: [
+        {
+          key: 'purchase_prices_include_tax',
+          label: 'Supplier prices include tax',
+          type: 'boolean',
+          defaultValue: false,
+          hint: 'Tax is backed out of purchase order and bill prices.',
+        },
+        {
+          key: 'filing_frequency',
+          label: 'VAT is filed',
+          type: 'select',
+          defaultValue: 'quarterly',
+          hint: 'The VAT report and a new return cover the last full period.',
+          options: opts([
+            ['quarterly', 'Quarterly'],
+            ['monthly', 'Monthly'],
+          ]),
+        },
+      ],
+    },
+  ],
+};
+
+/** The purchasing keys the store rules leave out (inventorysettings). */
+export const RECEIVING_SETTINGS: ModuleSettingsSchema = {
+  category: 'purchasing',
+  title: 'Receiving',
+  description: 'Where purchase orders and goods receipts go when they name no warehouse.',
+  backendModules: MODULE_SETTINGS_BACKEND_MODULES.purchasing,
+  sections: [
+    {
+      title: 'Receiving warehouse',
+      fields: [
+        {
+          key: 'default_warehouse_id',
+          label: 'Receive into',
+          type: 'warehouse',
+          defaultValue: '',
+          hint: 'Empty uses the company’s default warehouse (its oldest active one).',
+        },
+      ],
+    },
+  ],
+};

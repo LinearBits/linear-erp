@@ -1,0 +1,81 @@
+{
+  "nodes": [
+    {
+      "id": "comm-in",
+      "type": "inputNode",
+      "position": { "x": 120, "y": 48 },
+      "name": "Commission input"
+    },
+    {
+      "id": "comm-table",
+      "type": "decisionTableNode",
+      "position": { "x": 120, "y": 228 },
+      "name": "Commissions Calculate",
+      "content": {
+        "hitPolicy": "first",
+        "inputs": [
+          {
+            "field": "sale_total",
+            "id": "inpSaleTotal",
+            "name": "Sale total",
+            "type": "expression"
+          }
+        ],
+        "outputs": [
+          {
+            "field": "commission_amount",
+            "id": "outAmount",
+            "name": "Commission amount",
+            "type": "expression"
+          },
+          {
+            "field": "tier",
+            "id": "outTier",
+            "name": "Tier",
+            "type": "expression"
+          }
+        ],
+        "rules": [
+          {
+            "_id": "rule-small",
+            "inpSaleTotal": "<= 500",
+            "outAmount": "sale_total * 0.02",
+            "outTier": "\"bronze\""
+          },
+          {
+            "_id": "rule-medium",
+            "inpSaleTotal": "<= 5000",
+            "outAmount": "sale_total * 0.05",
+            "outTier": "\"silver\""
+          },
+          {
+            "_id": "rule-large",
+            "inpSaleTotal": "",
+            "outAmount": "sale_total * 0.08",
+            "outTier": "\"gold\""
+          }
+        ]
+      }
+    },
+    {
+      "id": "comm-out",
+      "type": "outputNode",
+      "position": { "x": 120, "y": 408 },
+      "name": "Response"
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-in-table",
+      "sourceId": "comm-in",
+      "type": "edge",
+      "targetId": "comm-table"
+    },
+    {
+      "id": "edge-table-out",
+      "sourceId": "comm-table",
+      "type": "edge",
+      "targetId": "comm-out"
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "nodes": [
+    {
+      "id": "in",
+      "type": "logic-input",
+      "name": "Input",
+      "position": { "x": 80, "y": 200 }
+    },
+    {
+      "id": "base",
+      "type": "pricing-get-product-base",
+      "name": "Product base",
+      "position": { "x": 320, "y": 200 }
+    },
+    {
+      "id": "guard",
+      "type": "pricing-min-price-guard",
+      "name": "Min price",
+      "position": { "x": 560, "y": 200 }
+    },
+    {
+      "id": "out",
+      "type": "logic-output",
+      "name": "Output",
+      "position": { "x": 800, "y": 200 }
+    }
+  ],
+  "edges": [
+    { "source": "in", "target": "base", "sourceOutput": "payload", "targetInput": "input" },
+    { "source": "base", "target": "guard", "sourceOutput": "context", "targetInput": "context" },
+    { "source": "guard", "target": "out", "sourceOutput": "result", "targetInput": "result" }
+  ]
+}

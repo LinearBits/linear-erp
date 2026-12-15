@@ -1,0 +1,45 @@
+/* ---------------------------------- another tab changed the open project */
+
+.erp-price-tags .tab-conflict {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pt-s-2) var(--pt-s-3);
+  padding: var(--pt-s-2) max(var(--pt-s-3), calc((100% - 720px) / 2));
+  border-bottom: 1px solid color-mix(in srgb, var(--pt-amber) 25%, transparent);
+  background: var(--pt-amber-soft);
+  color: var(--pt-ink);
+  font-size: var(--pt-text-sm);
+  line-height: 1.45;
+  animation: pt-ui-fade-in var(--pt-dur) var(--pt-ease-out);
+}
+
+.erp-price-tags .tab-conflict__icon {
+  flex-shrink: 0;
+  color: var(--pt-amber);
+}
+
+.erp-price-tags .tab-conflict__body {
+  flex: 1 1 260px;
+  min-width: 0;
+  margin: 0;
+}
+
+.erp-price-tags .tab-conflict__body strong {
+  font-weight: 600;
+}
+
+.erp-price-tags .tab-conflict__body span {
+  color: var(--pt-muted);
+}
+
+.erp-price-tags .tab-conflict__actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--pt-s-1);
+  margin-inline-start: auto;
+}
+
+.erp-price-tags .tab-conflict__actions .button {
+  white-space: nowrap;
+}

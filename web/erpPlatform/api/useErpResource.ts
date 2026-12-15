@@ -1,0 +1,290 @@
+import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
+import { subscribeAccountSession } from '@/lib/session/accountSession';
+import {
+  currentAccountScope,
+  currentSelection,
+  currentSessionScope,
+  subscribeErpSession,
+} from './session';
+
+/**
+ * A small keyed read cache for ERP data — dedupes concurrent reads, keeps
+ * results across remounts, re-reads what a write touched, and refreshes entries
+ * older than a minute on mount, scoped to account, session, tenant, and company.
+ */
+
+interface Entry {
+  readonly data: unknown;
+  readonly error: string | null;
+  /** The failed read's HTTP status (403: the role may not see it), when it had one. */
+  readonly errorStatus?: number | null;
+  readonly loading: boolean;
+  readonly at: number;
+  /** When the last successful read finished; kept through later reloads and failures. */
+  readonly okAt: number | null;
+  /** The latest failure, kept while a reload is in flight; cleared by a success. */
+  readonly lastError: string | null;
+  /** The latest failure's HTTP status, kept and cleared as `lastError` is. */
+  readonly lastErrorStatus: number | null;
+}
+
+const EMPTY: Entry = {
+  data: undefined,
+  error: null,
+  loading: true,
+  at: 0,
+  okAt: null,
+  lastError: null,
+  lastErrorStatus: null,
+};
+
+const FRESH_MS = 60_000;
+const MAX_ENTRIES = 400;
+const entries = new Map<string, Entry>();
+const inflight = new Map<string, AbortController>();
+const stale = new Set<string>();
+const listeners = new Map<string, Set<() => void>>();
+
+let observedAccountScope = currentAccountScope();
+
+function dropAll(): void {
+  for (const controller of inflight.values()) controller.abort();
+  inflight.clear();
+  entries.clear();
+  stale.clear();
+}
+
+function syncAccountScope(): void {
+  const nextScope = currentAccountScope();
+  if (nextScope === observedAccountScope) return;
+  observedAccountScope = nextScope;
+  dropAll();
+}
+
+/**
+ * Test-only: forgets every cached read (aborting reads in flight), so a test
+ * of a first load, or a first-load failure, need not run first in its file.
+ */
+export function resetErpResourcesForTests(): void {
+  observedAccountScope = currentAccountScope();
+  dropAll();
+  for (const set of listeners.values()) {
+    for (const listener of set) listener();
+  }
+}
+
+function subscribeAccountScope(listener: () => void): () => void {
+  syncAccountScope();
+  return subscribeAccountSession(() => {
+    syncAccountScope();
+    listener();
+  });
+}
+
+function subscribeWorkspaceScope(listener: () => void): () => void {
+  const unsubscribeAccount = subscribeAccountScope(listener);
+  const unsubscribeWorkspace = subscribeErpSession(listener);
+  return () => {
+    unsubscribeAccount();
+    unsubscribeWorkspace();
+  };
+}
+
+function currentWorkspaceScope(): string {
+  const selection = currentSelection();
+  return `${currentAccountScope()}/${currentSessionScope()}/${selection?.tenantId ?? '-'}/${selection?.companyId ?? '-'}`;
+}
+
+function keyOf(full: string): string {
+  return full.split('|').slice(2).join('|');
+}
+
+/** Drops the oldest unwatched entries once the cache outgrows its cap. */
+function evict(): void {
+  if (entries.size <= MAX_ENTRIES) return;
+  const idle = [...entries.entries()]
+    .filter(([full]) => !listeners.get(full)?.size && !inflight.has(full))
+    .sort(([, a], [, b]) => a.at - b.at);
+  for (const [full] of idle.slice(0, entries.size - MAX_ENTRIES)) {
+    entries.delete(full);
+    stale.delete(full);
+  }
+}
+
+function write(full: string, entry: Entry): void {
+  entries.set(full, entry);
+  for (const listener of listeners.get(full) ?? []) listener();
+}
+
+function statusOf(err: unknown): number | null {
+  const status = (err as { status?: unknown } | null)?.status;
+  return typeof status === 'number' && status > 0 ? status : null;
+}
+
+function cancelRead(full: string): boolean {
+  const controller = inflight.get(full);
+  if (!controller) return false;
+  inflight.delete(full);
+  controller.abort();
+  return true;
+}
+
+function start<T>(full: string, load: (signal: AbortSignal) => Promise<T>): void {
+  if (inflight.has(full)) return;
+  stale.delete(full);
+  const controller = new AbortController();
+  inflight.set(full, controller);
+  const previous = entries.get(full);
+  write(full, {
+    data: previous?.data,
+    error: null,
+    loading: true,
+    at: previous?.at ?? 0,
+    okAt: previous?.okAt ?? null,
+    lastError: previous?.lastError ?? null,
+    lastErrorStatus: previous?.lastErrorStatus ?? null,
+  });
+  const request = (async () => load(controller.signal))();
+  void request.then(
+    (data) => {
+      if (inflight.get(full) !== controller) return;
+      inflight.delete(full);
+      const now = Date.now();
+      write(full, {
+        data,
+        error: null,
+        loading: false,
+        at: now,
+        okAt: now,
+        lastError: null,
+        lastErrorStatus: null,
+      });
+      evict();
+    },
+    (err: unknown) => {
+      if (inflight.get(full) !== controller) return;
+      inflight.delete(full);
+      if (controller.signal.aborted) return;
+      const message =
+        err instanceof Error && err.message ? err.message : 'Could not load this data.';
+      const status = statusOf(err);
+      const retained =
+        status === 401 || status === 403 || status === 404 || status === 410 ? undefined : previous;
+      write(full, {
+        data: retained?.data,
+        error: message,
+        errorStatus: status,
+        loading: false,
+        at: Date.now(),
+        okAt: retained?.okAt ?? null,
+        lastError: message,
+        lastErrorStatus: status,
+      });
+      evict();
+    },
+  );
+}
+
+export interface ErpResource<T> {
+  readonly data: T | undefined;
+  readonly error: string | null;
+  /** HTTP status of the failed read, when it had one. */
+  readonly errorStatus: number | null;
+  readonly loading: boolean;
+  readonly reload: () => void;
+  /** When the data on screen was last read successfully (epoch ms); null before the first success. */
+  readonly updatedAt?: number | null | undefined;
+  /**
+   * The latest failure until a read succeeds: unlike `error`, it stays while a
+   * reload is in flight, so a quiet notice for a failed background refresh
+   * (a poll) stays mounted instead of leaving and returning on every retry.
+   */
+  readonly lastError?: string | null | undefined;
+  /**
+   * `lastError`'s HTTP status: unlike `errorStatus`, it stays while a reload
+   * is in flight, so a refused read still reads as refused during a refresh.
+   */
+  readonly lastErrorStatus?: number | null | undefined;
+}
+
+/**
+ * Reads `key` through `load`; `key: null` skips the read. `unscoped` reads
+ * belong to the LinearBits account rather than the open workspace.
+ */
+export function useErpResource<T>(
+  key: string | null,
+  load: (signal: AbortSignal) => Promise<T>,
+  options: { readonly unscoped?: boolean } = {},
+): ErpResource<T> {
+  const unscoped = options.unscoped === true;
+  const getScope = unscoped ? currentAccountScope : currentWorkspaceScope;
+  const scope = useSyncExternalStore(
+    unscoped ? subscribeAccountScope : subscribeWorkspaceScope,
+    getScope,
+    getScope,
+  );
+  const full = key === null ? null : `${scope}|*|${key}`;
+  const loadRef = useRef(load);
+  loadRef.current = load;
+  const subscribe = useCallback(
+    (listener: () => void) => {
+      if (!full) return () => undefined;
+      let set = listeners.get(full);
+      if (!set) listeners.set(full, (set = new Set()));
+      set.add(listener);
+      return () => {
+        set.delete(listener);
+        if (set.size === 0) {
+          listeners.delete(full);
+          if (cancelRead(full)) stale.add(full);
+          evict();
+        }
+      };
+    },
+    [full],
+  );
+  const entry = useSyncExternalStore(
+    subscribe,
+    () => (full ? (entries.get(full) ?? EMPTY) : EMPTY),
+    () => EMPTY,
+  );
+  useEffect(() => {
+    if (!full) return;
+    const current = entries.get(full);
+    if (current && !current.loading && Date.now() - current.at > FRESH_MS) stale.add(full);
+    if (!entries.has(full) || stale.has(full)) start(full, load);
+    // `load` is keyed by `key`: a new closure for the same key is the same read.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [full, entry]);
+  const reload = useCallback(() => {
+    if (!full) return;
+    cancelRead(full);
+    start(full, loadRef.current);
+  }, [full]);
+  return {
+    data: entry.data as T | undefined,
+    error: entry.error,
+    errorStatus: entry.errorStatus ?? null,
+    loading: full !== null && entry.loading,
+    reload,
+    updatedAt: entry.okAt,
+    lastError: entry.lastError,
+    lastErrorStatus: entry.lastErrorStatus,
+  };
+}
+
+/**
+ * Marks every cached read whose key starts with `prefix` stale (plus the
+ * reference-label reads); mounted readers re-read at once, unmounted ones on
+ * their next mount.
+ */
+export function invalidateErpResources(prefix: string): void {
+  for (const full of entries.keys()) {
+    const key = keyOf(full);
+    if (!key.startsWith(prefix) && !key.startsWith('refs:')) continue;
+    stale.add(full);
+    cancelRead(full);
+    const current = entries.get(full);
+    if (current) write(full, { ...current });
+  }
+}

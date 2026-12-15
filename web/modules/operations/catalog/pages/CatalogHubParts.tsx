@@ -1,0 +1,193 @@
+import { CircleCheck, LayoutGrid, List, Package, Tag, Tags, TriangleAlert } from 'lucide-react';
+import { chromeText, cn, INPUT_CLS } from '@linearbits/sdk/ui';
+import type { ErpRecord } from '@erp/kit/entity';
+import { formatCount } from '@erp/kit/format';
+import { num, str } from '@erp/kit/supplyStock';
+import type { ErpResource } from '@erp-platform/api/useErpResource';
+import { StatTile } from '@erp/components/charts/StatParts';
+import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
+import { KpiRow, SearchField } from '@erp/components/HubParts';
+import { ErpSwitch, ErpToolbar, ViewToggle } from '@erp/components/PageKit';
+import { Segments } from '@erp/components/Segments';
+import {
+  CATALOG_SORTS,
+  CATALOG_STATUSES,
+  PRODUCT_TYPES,
+  type CatalogSort,
+  type CatalogStatus,
+} from '../lib/product';
+
+export const CATALOG_VIEWS = ['grid', 'list'] as const;
+export type CatalogFilter = 'status' | 'category' | 'type' | 'sort';
+type CatalogView = (typeof CATALOG_VIEWS)[number];
+const VIEW_OPTIONS = [
+  { value: 'grid', label: 'Cards', icon: LayoutGrid },
+  { value: 'list', label: 'List', icon: List },
+] as const;
+
+/** A count tile's figure, or a dash while it is unknown (not loaded, or failed). */
+const figure = (value: number | undefined) => (value === undefined ? '—' : formatCount(value));
+
+/** The catalog's headline counts: products, active, categories, and low stock (or on sale). */
+export function CatalogSummary({
+  total,
+  active,
+  categories,
+  low,
+  showStock,
+}: {
+  readonly total: ErpResource<number>;
+  readonly active: ErpResource<number>;
+  readonly categories: ErpResource<number>;
+  readonly low: ErpResource<{ readonly count?: number }>;
+  readonly showStock: boolean;
+}) {
+  return total.data === undefined && !total.error ? (
+    <KpiStripSkeleton count={4} />
+  ) : (
+    <KpiRow label="Catalog summary" busy={total.loading || active.loading || categories.loading}>
+      <StatTile label="Products" icon={Package} value={figure(total.data)} hint="In the catalog" />
+      <StatTile
+        label="Active"
+        icon={CircleCheck}
+        value={figure(active.data)}
+        hint={
+          total.data !== undefined && active.data !== undefined
+            ? `${formatCount(Math.max(0, total.data - active.data))} inactive`
+            : undefined
+        }
+        tone="good"
+      />
+      <StatTile
+        label="Categories"
+        icon={Tags}
+        value={figure(categories.data)}
+        hint="Shelves and menus"
+      />
+      {showStock ? (
+        <StatTile
+          label="Low or out"
+          icon={TriangleAlert}
+          value={low.data ? formatCount(num(low.data.count)) : '—'}
+          hint="Products at or below reorder level"
+          tone={num(low.data?.count) > 0 ? 'warn' : 'neutral'}
+        />
+      ) : (
+        <StatTile label="On sale" icon={Tag} value={figure(active.data)} hint="Active products" />
+      )}
+    </KpiRow>
+  );
+}
+
+/** Search, status, category and type on the start; sort, pictures and the view on the end. */
+export function CatalogToolbar({
+  text,
+  onText,
+  status,
+  category,
+  type,
+  sort,
+  categories,
+  view,
+  onView,
+  showPictures,
+  onShowPictures,
+  onFilter,
+}: {
+  readonly text: string;
+  readonly onText: (text: string) => void;
+  readonly status: CatalogStatus;
+  readonly category: string;
+  readonly type: string;
+  readonly sort: CatalogSort;
+  readonly categories: readonly ErpRecord[];
+  readonly view: CatalogView;
+  readonly onView: (view: CatalogView) => void;
+  readonly showPictures: boolean;
+  readonly onShowPictures: (on: boolean) => void;
+  /** Sets a URL filter; an empty value removes it. */
+  readonly onFilter: (filter: CatalogFilter, value: string) => void;
+}) {
+  return (
+    <ErpToolbar
+      label="Find products"
+      sticky
+      start={
+        <>
+          <SearchField
+            value={text}
+            onChange={onText}
+            label="Search products"
+            placeholder="Name, SKU or barcode"
+            className="flex-1 basis-56 sm:max-w-72"
+            slashFocus
+          />
+          <Segments
+            label="Status"
+            options={CATALOG_STATUSES}
+            value={status}
+            onChange={(next) => onFilter('status', next)}
+          />
+          <label className="flex items-center gap-1">
+            <Tags aria-hidden="true" className="size-3.5 text-ink3" />
+            <span className="sr-only">Category</span>
+            <select
+              className={cn(INPUT_CLS, 'w-auto max-w-48')}
+              value={category}
+              onChange={(e) => onFilter('category', e.target.value)}
+            >
+              <option value="">All categories</option>
+              {categories.map((c) => (
+                <option key={String(c.id)} value={String(c.id)}>
+                  {str(c['name']) || 'Category'}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span className="sr-only">Type</span>
+            <select
+              className={cn(INPUT_CLS, 'w-auto')}
+              value={type}
+              onChange={(e) => onFilter('type', e.target.value)}
+            >
+              <option value="">All types</option>
+              {PRODUCT_TYPES.map((t) => (
+                <option key={t.value} value={t.value}>
+                  {t.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </>
+      }
+      end={
+        <>
+          <label className="flex items-center gap-1">
+            <span className={cn(chromeText.xs, 'text-ink3')}>Sort</span>
+            <select
+              className={cn(INPUT_CLS, 'w-auto')}
+              value={sort}
+              onChange={(e) => onFilter('sort', e.target.value === 'name' ? '' : e.target.value)}
+            >
+              {CATALOG_SORTS.map((s) => (
+                <option key={s.value} value={s.value}>
+                  {s.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          {view === 'grid' && (
+            <ErpSwitch label="Pictures" checked={showPictures} onChange={onShowPictures} />
+          )}
+          <ViewToggle
+            label="Show products as"
+            options={VIEW_OPTIONS}
+            value={view}
+            onChange={onView}
+          />
+        </>
+      }
+    />
+  );
+}

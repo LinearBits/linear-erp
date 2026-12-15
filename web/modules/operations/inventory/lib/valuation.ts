@@ -1,0 +1,120 @@
+import { num, str } from '@erp/kit/supplyStock';
+
+/** One stock level valued at its unit cost (`getInventoryValuation`). */
+export interface ValuationRow {
+  readonly productId: string;
+  readonly productName: string;
+  readonly warehouseId: string;
+  readonly warehouseName: string;
+  readonly quantity: number;
+  readonly unitCost: number;
+  readonly value: number;
+  readonly status: 'valued' | 'no_cost' | 'negative';
+  /** Stock still held by a deleted product. */
+  readonly deleted: boolean;
+}
+
+export interface ValuationReport {
+  readonly rows: readonly ValuationRow[];
+  readonly total: number;
+  readonly method: string;
+  readonly incomplete: boolean;
+}
+
+const METHOD_LABELS: Readonly<Record<string, string>> = {
+  fifo: 'First in, first out',
+  lifo: 'Last in, first out',
+  weighted_average: 'Moving average cost',
+  product_cost: 'Product cost price',
+};
+
+export function valuationMethodLabel(method: string): string {
+  return METHOD_LABELS[method] ?? (method ? method.replace(/_/g, ' ') : 'Moving average cost');
+}
+
+/**
+ * The server's report, read defensively: a row sold below zero is flagged and
+ * keeps the (negative) value the server gives it, the cost its sales already
+ * took out of the inventory account, so the total agrees with the ledger; a
+ * quantity without a cost is flagged rather than shown as worth nothing.
+ */
+export function normalizeValuation(raw: unknown): ValuationReport {
+  const body = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const list = Array.isArray(body['rows']) ? (body['rows'] as Record<string, unknown>[]) : [];
+  const rows = list.map((row): ValuationRow => {
+    const quantity = num(row['quantity']);
+    const unitCost = num(row['unit_cost']);
+    const negative = row['negative_stock'] === true || quantity < 0;
+    const noCost =
+      !negative && (row['cost_unknown'] === true || (quantity !== 0 && unitCost === 0));
+    return {
+      productId: str(row['product_id']),
+      productName: str(row['product_name']) || 'Product unavailable',
+      warehouseId: str(row['warehouse_id']),
+      warehouseName: str(row['warehouse_name']) || 'No warehouse',
+      quantity,
+      unitCost,
+      // A negative line at zero cost comes back as -0 ("-EGP 0.00").
+      value: num(row['total_value']) || 0,
+      status: negative ? 'negative' : noCost ? 'no_cost' : 'valued',
+      deleted: row['product_deleted'] === true,
+    };
+  });
+  return {
+    rows,
+    total: num(body['total_value']),
+    method: str(body['valuation_method']),
+    incomplete: body['incomplete'] === true,
+  };
+}
+
+export interface WarehouseValue {
+  readonly id: string;
+  readonly name: string;
+  readonly value: number;
+  readonly quantity: number;
+  readonly lines: number;
+}
+
+/** Value and units per warehouse, largest value first. */
+export function valueByWarehouse(rows: readonly ValuationRow[]): WarehouseValue[] {
+  const map = new Map<string, { name: string; value: number; quantity: number; lines: number }>();
+  for (const row of rows) {
+    const key = row.warehouseId || row.warehouseName;
+    const entry = map.get(key) ?? { name: row.warehouseName, value: 0, quantity: 0, lines: 0 };
+    entry.value += row.value;
+    entry.quantity += row.quantity;
+    entry.lines += 1;
+    map.set(key, entry);
+  }
+  return [...map.entries()]
+    .map(([id, e]) => ({ id, ...e }))
+    .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name));
+}
+
+export interface ValuationFilter {
+  readonly query: string;
+  readonly warehouseId: string;
+  readonly status: '' | ValuationRow['status'];
+}
+
+export function filterValuation(
+  rows: readonly ValuationRow[],
+  filter: ValuationFilter,
+): ValuationRow[] {
+  const needle = filter.query.trim().toLowerCase();
+  return rows.filter(
+    (row) =>
+      (!filter.warehouseId || (row.warehouseId || row.warehouseName) === filter.warehouseId) &&
+      (!filter.status || row.status === filter.status) &&
+      (!needle || row.productName.toLowerCase().includes(needle)),
+  );
+}
+
+export function countByStatus(
+  rows: readonly ValuationRow[],
+): Record<ValuationRow['status'], number> {
+  const out = { valued: 0, no_cost: 0, negative: 0 };
+  for (const row of rows) out[row.status] += 1;
+  return out;
+}

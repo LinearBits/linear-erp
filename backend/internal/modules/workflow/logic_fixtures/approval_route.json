@@ -1,0 +1,148 @@
+[
+  {
+    "name": "small_expense_auto",
+    "label": "Small expense",
+    "description": "Expenses up to 100 are approved automatically.",
+    "input": {
+      "entity_type": "expense",
+      "amount": 75,
+      "requester_role": "employee"
+    },
+    "expected": {
+      "auto_approve": true
+    }
+  },
+  {
+    "name": "expense_admin",
+    "label": "Larger expense",
+    "description": "Expenses above 100 go to the company admin.",
+    "input": {
+      "entity_type": "expense",
+      "amount": 850,
+      "requester_role": "employee"
+    },
+    "expected": {
+      "auto_approve": false,
+      "primary_approver_role": "company_admin",
+      "secondary_approver_role": ""
+    }
+  },
+  {
+    "name": "purchase_order_within_supervisor_limit",
+    "label": "Purchase order of 300",
+    "description": "Purchase orders up to 1,000 need a supervisor, then the company admin.",
+    "input": {
+      "entity_type": "purchase_order",
+      "amount": 300,
+      "requester_role": "buyer"
+    },
+    "expected": {
+      "auto_approve": false,
+      "primary_approver_role": "supervisor",
+      "secondary_approver_role": "company_admin"
+    },
+    "templates": {
+      "variant:approval.route.purchase_order_strict": {
+        "auto_approve": false,
+        "primary_approver_role": "supervisor",
+        "secondary_approver_role": "company_admin"
+      }
+    }
+  },
+  {
+    "name": "purchase_order_small",
+    "label": "Purchase order of 800",
+    "description": "Up to 1,000 a supervisor approves first; the strict variant sends anything above 500 to the company admin.",
+    "input": {
+      "entity_type": "purchase_order",
+      "amount": 800,
+      "requester_role": "buyer"
+    },
+    "expected": {
+      "auto_approve": false,
+      "primary_approver_role": "supervisor",
+      "secondary_approver_role": "company_admin"
+    },
+    "templates": {
+      "variant:approval.route.purchase_order_strict": {
+        "auto_approve": false,
+        "primary_approver_role": "company_admin",
+        "secondary_approver_role": ""
+      }
+    }
+  },
+  {
+    "name": "purchase_order_admin",
+    "label": "Purchase order of 4,500",
+    "description": "Purchase orders above 1,000 go straight to the company admin.",
+    "input": {
+      "entity_type": "purchase_order",
+      "amount": 4500,
+      "requester_role": "buyer"
+    },
+    "expected": {
+      "auto_approve": false,
+      "primary_approver_role": "company_admin",
+      "secondary_approver_role": ""
+    }
+  },
+  {
+    "name": "large_purchase_escalation",
+    "label": "Purchase order of 25,000",
+    "description": "Large purchase orders go straight to the company admin.",
+    "input": {
+      "entity_type": "purchase_order",
+      "amount": 25000,
+      "requester_role": "buyer"
+    },
+    "expected": {
+      "auto_approve": false,
+      "primary_approver_role": "company_admin",
+      "secondary_approver_role": ""
+    }
+  },
+  {
+    "name": "cashier_large_discount",
+    "label": "Cashier discount of 600",
+    "description": "Large cashier discounts need a supervisor.",
+    "input": {
+      "entity_type": "sale_discount",
+      "amount": 600,
+      "requester_role": "cashier"
+    },
+    "expected": {
+      "auto_approve": false,
+      "primary_approver_role": "supervisor"
+    }
+  },
+  {
+    "name": "payroll_run_admin",
+    "label": "Monthly payroll run",
+    "description": "Payroll runs are approved by the company admin.",
+    "input": {
+      "entity_type": "payroll_run",
+      "amount": 185000,
+      "requester_role": "hr_manager"
+    },
+    "expected": {
+      "auto_approve": false,
+      "primary_approver_role": "company_admin",
+      "secondary_approver_role": ""
+    }
+  },
+  {
+    "name": "default_supervisor_or_admin",
+    "label": "Other request",
+    "description": "Anything else goes to a supervisor, then the company admin.",
+    "input": {
+      "entity_type": "timesheet",
+      "amount": 40,
+      "requester_role": "cashier"
+    },
+    "expected": {
+      "auto_approve": false,
+      "primary_approver_role": "supervisor",
+      "secondary_approver_role": "company_admin"
+    }
+  }
+]

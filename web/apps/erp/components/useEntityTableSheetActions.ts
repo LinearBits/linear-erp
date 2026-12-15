@@ -1,0 +1,311 @@
+import { useCallback, useEffect, useEffectEvent, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useToast } from '@linearbits/sdk/ui';
+import {
+  inputValueOf,
+  type ErpActionInput,
+  type ErpEntityAction,
+  type ErpEntitySurface,
+  type ErpRecord,
+  nounInSentence,
+} from '@erp/kit/entity';
+import { erpModulePath } from '@erp/erpPaths';
+import { duplicateSeed } from '@erp/kit/entityViews';
+import { createRetryKey } from '@erp/kit/retryKey';
+import { ErpApiError } from '@erp-platform/api/http';
+import { createEntity, deleteEntity, updateEntity } from '@erp-platform/api/client';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useErpUndo } from '@erp/hooks/useErpUndo';
+import { actionDoneText, ReasonRequired } from './entityActions';
+import { useUnsavedChanges } from './UnsavedChanges';
+import { errorText, type SheetState } from './useEntityTableParams';
+
+interface UseEntityTableSheetActionsArgs {
+  surface: ErpEntitySurface;
+  prefix: string;
+  screenModuleId: string | undefined;
+  linkedRecord: string | null;
+  wantsNew: boolean;
+  mayCreate: boolean;
+  setRecordParam: (id: string | null) => void;
+  clearNewParam: () => void;
+  invalidateAfterWrite: () => void;
+}
+
+/** Manages detail/form/action sheet state, automations drawer, delete modal, and mutations. */
+export function useEntityTableSheetActions({
+  surface,
+  prefix,
+  screenModuleId,
+  linkedRecord,
+  wantsNew,
+  mayCreate,
+  setRecordParam,
+  clearNewParam,
+  invalidateAfterWrite,
+}: UseEntityTableSheetActionsArgs) {
+  const toast = useToast();
+  const navigate = useNavigate();
+  const { pushUndo } = useErpUndo();
+
+  const [sheet, setSheet] = useState<SheetState>({ kind: 'closed' });
+  const [formError, setFormError] = useState<string | null>(null);
+  const [formDirty, setFormDirtyState] = useState(false);
+  const [formDirtyCount, setFormDirtyCount] = useState(0);
+  const setFormDirty = useCallback((dirty: boolean, count?: number) => {
+    setFormDirtyState(dirty);
+    setFormDirtyCount(dirty ? (count ?? 1) : 0);
+  }, []);
+  const [saving, setSaving] = useState(false);
+  const [createKey] = useState(createRetryKey);
+  const [reason, setReason] = useState('');
+  const [actionValue, setActionValue] = useState<string | boolean>('');
+  const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<ErpRecord | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [automationsTarget, setAutomationsTarget] = useState<{
+    readonly recordId?: string | undefined;
+    readonly recordLabel?: string | undefined;
+    readonly record?: ErpRecord | undefined;
+  } | null>(null);
+
+  // `?record=<id>` opens that record's detail sheet.
+  useEffect(() => {
+    setSheet((current) => {
+      if (current.kind === 'form' || current.kind === 'action') return current;
+      if (!linkedRecord) return current.kind === 'detail' ? { kind: 'closed' } : current;
+      if (current.kind === 'detail' && current.record.id === linkedRecord) return current;
+      return { kind: 'detail', record: { id: linkedRecord } };
+    });
+  }, [linkedRecord]);
+
+  const openDetail = (record: ErpRecord) => {
+    if (surface.recordPage && screenModuleId && typeof record.id === 'string') {
+      void navigate(
+        `${erpModulePath(screenModuleId, surface.recordPage)}?id=${encodeURIComponent(record.id)}`,
+      );
+      return;
+    }
+    if (typeof record.id === 'string') {
+      // Always edit from the latest copy, not one cached minutes ago.
+      invalidateErpResources(`${prefix}record:${record.id}`);
+      setRecordParam(record.id);
+    }
+    setSheet({ kind: 'detail', record });
+  };
+
+  const createPath =
+    surface.createPage !== undefined && screenModuleId
+      ? erpModulePath(screenModuleId, surface.createPage)
+      : null;
+  const openCreate = useCallback(() => {
+    if (createPath) {
+      void navigate(createPath);
+      return;
+    }
+    setFormDirty(false, 0);
+    setSheet({ kind: 'form', record: null });
+  }, [createPath, navigate, setFormDirty]);
+
+  const openEdit = (record: ErpRecord) => {
+    setFormError(null);
+    setFormDirty(false, 0);
+    if (typeof record.id === 'string') setRecordParam(record.id);
+    setSheet({ kind: 'form', record });
+  };
+
+  const openDuplicate = (record: ErpRecord) => {
+    setFormError(null);
+    setFormDirty(false, 0);
+    setRecordParam(null);
+    setSheet({ kind: 'form', record: null, seed: duplicateSeed(surface, record) });
+  };
+
+  const consumeCreateLink = useEffectEvent(() => {
+    clearNewParam();
+    if (mayCreate) openCreate();
+  });
+  useEffect(() => {
+    if (wantsNew) consumeCreateLink();
+  }, [wantsNew]);
+
+  const forceClose = () => {
+    setSheet({ kind: 'closed' });
+    setFormError(null);
+    setFormDirty(false, 0);
+    setRecordParam(null);
+  };
+
+  const unsaved = useUnsavedChanges(sheet.kind === 'form' && formDirty, {
+    body: 'What you typed in this form will be lost.',
+  });
+  const closeSheet = () => {
+    if (saving || busyAction) return;
+    unsaved.guard(forceClose);
+  };
+  const stepToRecord = (record: ErpRecord) => {
+    if (saving || busyAction) return;
+    const go = () => {
+      setFormError(null);
+      setFormDirty(false, 0);
+      if (typeof record.id === 'string') {
+        invalidateErpResources(`${prefix}record:${record.id}`);
+        setRecordParam(record.id);
+      }
+      setSheet((curr) =>
+        curr.kind === 'form' ? { kind: 'form', record } : { kind: 'detail', record },
+      );
+    };
+    unsaved.guard(go);
+  };
+
+  const runAction = async (record: ErpRecord, action: ErpEntityAction, input: ErpActionInput) => {
+    const inSheet = sheet.kind === 'action';
+    setBusyAction(`${String(record.id)}:${action.id}`);
+    try {
+      const result = await action.run(record, input);
+      invalidateAfterWrite();
+      toast.push(actionDoneText(action, result), 'success');
+      forceClose();
+    } catch (err) {
+      if (err instanceof ReasonRequired) {
+        setReason('');
+        setSheet({
+          kind: 'action',
+          record,
+          action,
+          reasonPrompt: { label: err.prompt, required: true },
+          error: err.message,
+        });
+        return;
+      }
+      const message = errorText(err, `Could not ${action.label.toLowerCase()}.`);
+      if (inSheet)
+        setSheet((current) =>
+          current.kind === 'action' ? { ...current, error: message } : current,
+        );
+      else toast.push(message, 'error');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const startAction = (record: ErpRecord, action: ErpEntityAction) => {
+    if (action.confirm || action.reason || action.input) {
+      setReason('');
+      setActionValue(action.input ? inputValueOf(action.input, undefined, true) : '');
+      setSheet({
+        kind: 'action',
+        record,
+        action,
+        reasonPrompt: action.reason
+          ? { label: action.reason.label, required: action.reason.required === true }
+          : null,
+        error: null,
+      });
+      return;
+    }
+    void runAction(record, action, {});
+  };
+
+  const save = async (payload: Record<string, unknown>) => {
+    if (sheet.kind !== 'form') return;
+    setSaving(true);
+    setFormError(null);
+    try {
+      const id = sheet.record?.id;
+      if (id && Object.keys(payload).length === 0) {
+        forceClose();
+        return;
+      }
+      if (id) {
+        const editedAt = sheet.record?.['updated_at'];
+        const priorValues: Record<string, unknown> = {};
+        for (const key of Object.keys(payload)) {
+          priorValues[key] = sheet.record?.[key] ?? null;
+        }
+        await updateEntity(
+          surface.entity,
+          id,
+          payload,
+          typeof editedAt === 'string' ? editedAt : undefined,
+        );
+        pushUndo({
+          label: `Updated ${nounInSentence(surface.noun)}`,
+          undo: async () => {
+            await updateEntity(surface.entity, id, priorValues);
+            invalidateAfterWrite();
+          },
+          redo: async () => {
+            await updateEntity(surface.entity, id, payload);
+            invalidateAfterWrite();
+          },
+          invalidatePrefixes: [prefix, ...(surface.invalidates ?? [])],
+        });
+      } else {
+        const body = { ...surface.baseFilter, ...payload };
+        await createEntity(surface.entity, body, createKey.keyFor(JSON.stringify(body)));
+        createKey.settle();
+      }
+      invalidateAfterWrite();
+      toast.push(id ? `${surface.noun} saved` : `${surface.noun} created`, 'success');
+      forceClose();
+    } catch (err) {
+      createKey.settle(err);
+      setFormError(
+        err instanceof ErpApiError && err.status === 412
+          ? `Someone else saved this ${nounInSentence(surface.noun)} while you were editing. Close the form and open it again to see their changes.`
+          : errorText(err, 'Could not save.'),
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const confirmDelete = async () => {
+    const id = pendingDelete?.id;
+    if (!id) return;
+    setDeleting(true);
+    try {
+      await deleteEntity(surface.entity, id);
+      invalidateAfterWrite();
+      toast.push(`${surface.noun} deleted`, 'success');
+      setPendingDelete(null);
+      forceClose();
+    } catch (err) {
+      toast.push(errorText(err, 'Could not delete.'), 'error');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  return {
+    sheet,
+    setSheet,
+    formError,
+    formDirtyCount,
+    setFormDirty,
+    saving,
+    reason,
+    setReason,
+    actionValue,
+    setActionValue,
+    busyAction,
+    pendingDelete,
+    setPendingDelete,
+    deleting,
+    automationsTarget,
+    setAutomationsTarget,
+    openDetail,
+    openCreate,
+    openEdit,
+    openDuplicate,
+    stepToRecord,
+    unsaved,
+    closeSheet,
+    runAction,
+    startAction,
+    save,
+    confirmDelete,
+  };
+}

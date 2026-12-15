@@ -1,0 +1,94 @@
+/** @vitest-environment happy-dom */
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { WorkspaceDirectory } from './WorkspaceDirectory';
+
+const tenant = {
+  tenantId: 'zurich',
+  tenantName: 'Zürich Group',
+  tenantCode: 'ZRH',
+  erpUserId: '1',
+  email: 'member@example.com',
+  role: 'manager',
+  enabledModules: [],
+  companies: [
+    { id: 'ch', name: 'Zürich', currency: 'CHF' },
+    { id: 'de', name: 'Köln', code: 'CGN', currency: 'EUR' },
+  ],
+};
+const tenants = [
+  {
+    ...tenant,
+    tenantId: 'alpha',
+    tenantName: 'Alpha',
+    tenantCode: 'A',
+    companies: [],
+    lastLaunchedAt: '2026-03-16',
+  },
+  {
+    ...tenant,
+    tenantId: 'beta',
+    tenantName: 'Beta',
+    tenantCode: 'B',
+    companies: [],
+    lastLaunchedAt: '2026-04-16',
+  },
+  tenant,
+];
+function mount() {
+  const onOpen = vi.fn();
+  render(
+    <WorkspaceDirectory
+      workspaces={tenants}
+      activeTenantId="zurich"
+      activeCompanyId="ch"
+      onOpen={onOpen}
+    />,
+  );
+  return onOpen;
+}
+afterEach(cleanup);
+describe('Workspace directory', () => {
+  it('orders by active workspace, recent visit or name without mutating the response', () => {
+    mount();
+    const headings = () => screen.getAllByRole('heading').map((el) => el.textContent);
+    expect(headings()).toEqual(['Zürich Group', 'Alpha', 'Beta']);
+    const sort = screen.getByRole('combobox', { name: 'Sort workspaces' });
+    fireEvent.change(sort, { target: { value: 'recent' } });
+    expect(headings()).toEqual(['Beta', 'Alpha', 'Zürich Group']);
+    fireEvent.change(sort, { target: { value: 'name' } });
+    expect(headings()).toEqual(['Alpha', 'Beta', 'Zürich Group']);
+    expect(tenants[0]?.tenantId).toBe('alpha');
+  });
+
+  it('does not combine terms from different companies and lets Escape clear a miss', () => {
+    mount();
+    const search = screen.getByRole('searchbox');
+    fireEvent.change(search, { target: { value: 'chf CGN' } });
+    expect(screen.getByText('No workspaces or companies match.')).toBeTruthy();
+    fireEvent.keyDown(search, { key: 'Escape' });
+    expect(screen.getAllByRole('heading')).toHaveLength(3);
+    expect(document.activeElement).toBe(search);
+  });
+
+  it('keeps a chosen company across layouts and opens it only on confirmation', () => {
+    const open = mount();
+    const company = screen.getByRole<HTMLSelectElement>('combobox', {
+      name: 'Company for Zürich Group',
+    });
+    const search = screen.getByRole('searchbox');
+    fireEvent.change(search, { target: { value: 'zrh koln' } });
+    expect(company.value).toBe('de');
+    expect(screen.getByRole('status').textContent).toContain('1 of 3');
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(company.value).toBe('ch');
+    fireEvent.change(company, { target: { value: 'de' } });
+    const button = screen.getByRole('button', { name: 'List' });
+    fireEvent.click(button);
+    expect(button.getAttribute('aria-pressed')).toBe('true');
+    expect(company.value).toBe('de');
+    expect(open).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Switch company' }));
+    expect(open).toHaveBeenCalledWith({ tenantId: 'zurich', companyId: 'de' });
+  });
+});

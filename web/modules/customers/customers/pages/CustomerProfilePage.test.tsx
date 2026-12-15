@@ -1,0 +1,241 @@
+/** @vitest-environment happy-dom */
+import type { ReactNode } from 'react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter, useLocation } from 'react-router-dom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
+
+const answers: Record<string, unknown> = {
+  'entity:Customer:record:': {
+    id: 'c1',
+    full_name: 'Ana Silva',
+    email: 'ana@example.com',
+    status: 'active',
+    created_at: '2025-03-01',
+    account_balance: 0,
+  },
+  'entity:SalesOrder:customer360-count:': 1,
+  'entity:Invoice:customer360-count:': 0,
+  'customers:lifetime:': { net: 0, purchases: 0, average: 0, refunds: 0, unconverted: [] },
+  'customers:statement:': null,
+  'customers:activity:': {
+    events: [
+      {
+        key: 'order:o1',
+        kind: 'order',
+        at: '2026-11-20',
+        title: 'Order SO-1',
+        detail: 'Confirmed',
+        amount: 120,
+        points: null,
+        status: null,
+        to: '/erp/sales/order?id=o1',
+      },
+    ],
+    failed: [],
+  },
+  'customers:interactions:': { items: [], total: 0 },
+  'entity:SalesOrder:customer360:': {
+    items: [{ id: 'o1', order_number: 'SO-1', order_date: '2026-11-20', total: 120 }],
+    total: 1,
+  },
+};
+
+vi.mock('@erp-platform/api/useErpResource', () => ({
+  invalidateErpResources: vi.fn(),
+  useErpResource: (key: string | null) => {
+    const name = Object.keys(answers).find((prefix) => key?.startsWith(prefix));
+    return {
+      data: name ? answers[name] : undefined,
+      error: null,
+      errorStatus: null,
+      loading: false,
+      reload: vi.fn(),
+      updatedAt: name ? Date.now() : null,
+    };
+  },
+}));
+vi.mock('@erp-platform/api/client', () => ({
+  listEntities: vi.fn(),
+  getEntity: vi.fn(),
+  callErpFunction: vi.fn(),
+}));
+vi.mock('../lib/customerApi', () => ({
+  countRecords: vi.fn(),
+  fetchLifetimeValue: vi.fn(),
+  fetchLoyaltyBalance: vi.fn(),
+  activitySources: () => [{ kind: 'order' }],
+  fetchActivity: vi.fn(),
+  fetchInteractions: vi.fn(),
+  logInteraction: vi.fn(),
+  fetchStatement: vi.fn(),
+  emailStatement: vi.fn(),
+}));
+vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpCan: () => () => true,
+  useErpCurrency: () => 'USD',
+}));
+vi.mock('@erp/hooks/useRefLabels', () => ({ useRefLabels: () => new Map() }));
+vi.mock('@erp/components/ErpRegistry', () => ({ useBackendModuleOn: () => () => false }));
+vi.mock('@erp/components/ErpPage', () => ({
+  ErpPage: ({
+    title,
+    actions,
+    children,
+  }: {
+    readonly title: string;
+    readonly actions?: ReactNode;
+    readonly children: ReactNode;
+  }) => (
+    <section aria-label={title}>
+      <div>{actions}</div>
+      {children}
+    </section>
+  ),
+}));
+
+import CustomerProfilePage from './CustomerProfilePage';
+
+function Where() {
+  const location = useLocation();
+  return <output aria-label="Location">{`${location.pathname}${location.search}`}</output>;
+}
+
+function renderProfile(search: string) {
+  render(
+    <MemoryRouter initialEntries={[`/erp/customers/profile${search}`]}>
+      <CustomerProfilePage />
+      <Where />
+    </MemoryRouter>,
+  );
+}
+
+const where = () => screen.getByRole('status', { name: 'Location' }).textContent;
+const startLogging = () => {
+  const [opener] = screen.getAllByRole('button', { name: 'Log interaction' });
+  if (opener) fireEvent.click(opener);
+};
+const segment = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name}`) });
+
+afterEach(() => {
+  cleanup();
+  updateErpPrefs(() => DEFAULT_ERP_PREFS);
+});
+
+describe('CustomerProfilePage', () => {
+  it('asks for a customer when the address names none', () => {
+    renderProfile('');
+    expect(screen.getByRole('region', { name: 'Customer profile' })).toBeTruthy();
+    expect(screen.getByText('Open a customer')).toBeTruthy();
+    expect(screen.queryByText(/^Updated/)).toBeNull();
+  });
+
+  it('shows the customer, their standing, and when the record was read', () => {
+    renderProfile('?id=c1');
+    expect(screen.getByRole('region', { name: 'Ana Silva' })).toBeTruthy();
+    const band = screen.getByRole('region', { name: 'Customer' });
+    expect(band.textContent).toContain('Customer since');
+    expect(band.querySelector('time')?.getAttribute('dateTime')).toBe('2025-03-01');
+    expect(screen.getByText(/^Updated/)).toBeTruthy();
+  });
+
+  it('keeps the open tab in the address and opens rows from the keyboard', () => {
+    renderProfile('?id=c1');
+    fireEvent.click(segment('Orders'));
+    expect(where()).toBe('/erp/customers/profile?id=c1&tab=orders');
+    expect(screen.getByRole('table', { name: 'Sales orders' }).textContent).toContain('SO-1');
+    fireEvent.keyDown(document.body, { key: 'j' });
+    fireEvent.keyDown(document.body, { key: 'Enter' });
+    expect(where()).toBe('/erp/sales/order?id=o1');
+  });
+
+  it('offers a way back when an activity filter hides everything', () => {
+    renderProfile('?id=c1&tab=activity&show=service');
+    expect(screen.getByText('Nothing of this kind')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Show all activity' }));
+    expect(where()).toBe('/erp/customers/profile?id=c1&tab=activity');
+    expect(screen.getByRole('list', { name: 'Customer activity' }).textContent).toContain(
+      'Order SO-1',
+    );
+  });
+
+  it('drops the activity filter when another tab opens', () => {
+    renderProfile('?id=c1&tab=activity&show=service');
+    fireEvent.click(segment('Overview'));
+    expect(where()).toBe('/erp/customers/profile?id=c1');
+    fireEvent.click(segment('Activity'));
+    expect(where()).toBe('/erp/customers/profile?id=c1&tab=activity');
+  });
+
+  it('rules off the account panel once, straight under its header', () => {
+    answers['customers:statement:'] = { balance: 0, currency: 'USD', buckets: [] };
+    try {
+      renderProfile('?id=c1');
+      const account = screen.getByRole('complementary', { name: 'Account' });
+      const first = account.querySelector(':scope > header + *');
+      expect(first?.getAttribute('data-flush')).toBe('true');
+      expect(first?.textContent).toContain('Receivables');
+    } finally {
+      answers['customers:statement:'] = null;
+    }
+  });
+
+  it('groups the activity under month headings', () => {
+    renderProfile('?id=c1&tab=activity');
+    fireEvent.click(screen.getByRole('switch', { name: 'Group by month' }));
+    expect(screen.getByRole('heading', { name: 'November 2026' })).toBeTruthy();
+    expect(screen.getByRole('list', { name: 'November 2026' }).textContent).toContain('Order SO-1');
+  });
+
+  it('puts a missing subject on its field and focuses it', () => {
+    renderProfile('?id=c1&tab=interactions');
+    startLogging();
+    fireEvent.click(screen.getByRole('button', { name: 'Log interaction' }));
+    const subject = screen.getByRole('textbox', { name: 'Subject' });
+    expect(subject.getAttribute('aria-invalid')).toBe('true');
+    expect(document.activeElement).toBe(subject);
+    expect(screen.getByText('Give the interaction a subject.')).toBeTruthy();
+  });
+
+  it('moves focus into the form and back to its opener on cancel', () => {
+    renderProfile('?id=c1&tab=interactions');
+    startLogging();
+    expect(document.activeElement).toBe(screen.getByRole('combobox', { name: 'Channel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('form', { name: 'Log an interaction' })).toBeNull();
+    const [opener] = screen.getAllByRole('button', { name: 'Log interaction' });
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it('opens the form in a folded interactions section and keeps it open while logging', () => {
+    renderProfile('?id=c1&tab=interactions');
+    const fold = () =>
+      screen
+        .queryAllByRole('button', { name: /^Interactions/ })
+        .find((button) => button.hasAttribute('aria-expanded'));
+    const toggle = fold();
+    if (toggle) fireEvent.click(toggle);
+    expect(fold()?.getAttribute('aria-expanded')).toBe('false');
+    startLogging();
+    expect(screen.getByRole('form', { name: 'Log an interaction' })).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole('combobox', { name: 'Channel' }));
+    expect(fold()).toBeUndefined();
+  });
+
+  it('asks before a tab switch drops an unsaved interaction', () => {
+    renderProfile('?id=c1&tab=interactions');
+    startLogging();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Subject' }), {
+      target: { value: 'Renewal call' },
+    });
+    fireEvent.click(segment('Overview'));
+    expect(screen.getByText('Discard this interaction?')).toBeTruthy();
+    expect(where()).toBe('/erp/customers/profile?id=c1&tab=interactions');
+    fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
+    expect(screen.queryByText('Discard this interaction?')).toBeNull();
+    expect(screen.getByRole('textbox', { name: 'Subject' })).toBeTruthy();
+    fireEvent.click(segment('Overview'));
+    fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
+    expect(where()).toBe('/erp/customers/profile?id=c1');
+  });
+});

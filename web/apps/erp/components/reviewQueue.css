@@ -1,0 +1,119 @@
+.erp-review-frame {
+  container: erp-review / inline-size;
+  min-inline-size: 0;
+}
+
+.erp-review {
+  display: grid;
+  grid-template-columns: minmax(15rem, 33%) minmax(0, 1fr);
+  align-items: start;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: clip;
+}
+
+.erp-review__queue {
+  position: sticky;
+  inset-block-start: var(--erp-sticky-offset, 0px);
+  max-block-size: clamp(17rem, 65dvh, 48rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.erp-review__queue li {
+  display: flex;
+  align-items: center;
+  border-block-end: 1px solid var(--border);
+  border-inline-start: 3px solid transparent;
+}
+
+.erp-review__queue li:hover {
+  background: var(--surface-2);
+}
+
+.erp-review__queue li[aria-current] {
+  background: var(--eh-soft);
+  border-inline-start-color: var(--eh-ink);
+}
+
+.erp-review__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-block-size: 2.75rem;
+  gap: 0.25rem;
+  padding: max(0.625rem, var(--erp-cell-y)) 0.875rem;
+  text-align: start;
+  min-inline-size: 0;
+  flex: 1;
+  color: var(--text);
+}
+
+.erp-review__summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.125rem 0.5rem;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.erp-review__summary > :first-child {
+  flex: 1 1 5rem;
+}
+
+.erp-review__meta {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+
+.erp-review__detail {
+  min-inline-size: 0;
+  align-self: stretch;
+  border-inline-start: 1px solid var(--border);
+  padding: clamp(0.75rem, 2cqi, 1.5rem);
+  overflow-wrap: anywhere;
+}
+
+.erp-review__detail dl {
+  margin: 0;
+}
+
+.erp-review__actions:not(:empty) {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 1;
+  padding-block: 0.75rem;
+  background: var(--surface);
+  border-block-start: 1px solid var(--border);
+}
+
+@container erp-review (max-width: 43rem) {
+  .erp-review {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .erp-review__queue {
+    position: relative;
+    inset-block-start: auto;
+    max-block-size: clamp(9rem, 28dvh, 14rem);
+  }
+
+  .erp-review__detail {
+    border-inline-start: 0;
+    border-block-start: 1px solid var(--border);
+  }
+}
+
+@media print {
+  .erp-review__queue {
+    max-block-size: none;
+    overflow: visible;
+    position: static;
+  }
+}

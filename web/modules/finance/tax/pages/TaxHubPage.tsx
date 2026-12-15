@@ -1,0 +1,338 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertTriangle,
+  CalendarCheck,
+  Compass,
+  FileSpreadsheet,
+  Layers,
+  MapPin,
+  Percent,
+  Star,
+} from 'lucide-react';
+import { chromeText, cn } from '@linearbits/sdk/ui';
+import { erpModulePath } from '@erp/erpPaths';
+import { currencyMinorUnits, formatCount, formatMoney } from '@erp/kit/format';
+import { collectPages } from '@erp/kit/collectPages';
+import { listEntities } from '@erp-platform/api/client';
+import { useReviewResource } from '@erp/components/useReviewResource';
+import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
+import { ButtonLink } from '@erp/components/ButtonLink';
+import { KpiStripSkeleton, LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
+import { ErpPage } from '@erp/components/ErpPage';
+import { HubLink, KpiRow, LoadFailed } from '@erp/components/HubParts';
+import { NewButton } from '@erp/components/NewButton';
+import { useScreenPref } from '@erp/hooks/useScreenPref';
+import { OverviewLinks } from '@erp/components/OverviewLinks';
+import { ErpSection, ErpStack, SplitView } from '@erp/components/PageKit';
+import { RefreshButton } from '@erp/components/RefreshButton';
+import { StatTile } from '@erp/components/charts/StatParts';
+import { RatesByZone } from '../components/RatesByZone';
+import { TaxCalculator } from '../components/TaxCalculator';
+import { useTaxCalculatorInputs } from '../hooks/useTaxCalculatorInputs';
+import { formatPercent } from '../lib/format';
+import { readRules, readZones, taxCoverage } from '../lib/taxCoverage';
+
+/**
+ * Tax at a glance: every zone with the rates it levies in the order they
+ * apply, what a sale pays there with and without a tax category, setup
+ * problems (no default zone, a default zone without rates), and a quick
+ * calculator for the tax on an amount.
+ */
+export default function TaxHubPage() {
+  const can = useErpCan();
+  const currency = useErpCurrency();
+  const money = (value: number) => formatMoney(value, currency);
+  const calculatorInputs = useTaxCalculatorInputs();
+  const [calculatorOpen, setCalculatorOpen] = useScreenPref<boolean>('calculator', true);
+  const [quoteRequest, setQuoteRequest] = useState(0);
+  const amountRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (quoteRequest) amountRef.current?.focus();
+  }, [quoteRequest]);
+  const selectZone = (id: string) => {
+    calculatorInputs.setZoneId(id);
+    setCalculatorOpen(true);
+    setQuoteRequest((n) => n + 1);
+  };
+
+  const zonesRes = useReviewResource('entity:TaxZone:tax-hub', (signal) =>
+    collectPages((page, size) =>
+      listEntities('TaxZone', {
+        sort: 'name',
+        page,
+        size,
+        fields: [
+          'id',
+          'name',
+          'country_code',
+          'state_code',
+          'city',
+          'postal_code',
+          'is_default',
+          'status',
+        ],
+        signal,
+      }),
+    ),
+  );
+  const rulesRes = useReviewResource(
+    can('taxrule:view') ? 'entity:TaxRule:tax-hub' : null,
+    (signal) =>
+      collectPages((page, size) =>
+        listEntities('TaxRule', {
+          sort: 'name',
+          page,
+          size,
+          fields: [
+            'id',
+            'name',
+            'code',
+            'rate',
+            'tax_zone_id',
+            'priority',
+            'is_compound',
+            'is_active',
+            'product_category',
+          ],
+          signal,
+        }),
+      ),
+  );
+  const zones = useMemo(() => readZones(zonesRes.data?.items), [zonesRes.data]);
+  const rules = useMemo(() => readRules(rulesRes.data?.items), [rulesRes.data]);
+  const coverage = useMemo(() => taxCoverage(zones, rules), [zones, rules]);
+  const defaultZone = coverage.zones.find((z) => z.zone.isDefault);
+  const categories = useMemo(
+    () => [...new Set(rules.filter((r) => r.category).map((r) => r.category))].sort(),
+    [rules],
+  );
+
+  const loading = (zonesRes.loading && !zonesRes.data) || (rulesRes.loading && !rulesRes.data);
+  const partial = zonesRes.data?.truncated || rulesRes.data?.truncated;
+  const loadFailed = Boolean(
+    partial || (zonesRes.error && !zonesRes.data) || (rulesRes.error && !rulesRes.data),
+  );
+  const newZoneTo = can('taxzones:create') ? `${erpModulePath('tax', 'zones')}?new=1` : undefined;
+  const zonesWithoutRates = coverage.zones.filter(
+    (z) => z.generalRate === 0 && z.categories.length === 0,
+  ).length;
+  const reloadAll = () => {
+    zonesRes.reload();
+    rulesRes.reload();
+  };
+  const refreshFailed = [zonesRes, rulesRes].filter((read) => read.error && read.data);
+
+  return (
+    <ErpPage
+      icon={Percent}
+      eyebrow="Tax"
+      title="Tax"
+      description="Where each rate applies, what a sale pays in every zone, and what needs fixing before tax is charged right."
+      actions={
+        <>
+          <RefreshButton
+            loading={zonesRes.loading || rulesRes.loading}
+            updatedAt={[zonesRes.updatedAt, rulesRes.updatedAt]}
+            onClick={reloadAll}
+          />
+          {newZoneTo && (
+            <ButtonLink
+              size="sm"
+              variant="quiet"
+              to={newZoneTo}
+              icon={<MapPin className="size-3.5" />}
+            >
+              New zone
+            </ButtonLink>
+          )}
+          {can('taxrule:create') && (
+            <NewButton noun="rate" to={`${erpModulePath('tax', 'rates')}?new=1`} />
+          )}
+        </>
+      }
+    >
+      <ErpStack>
+        {loadFailed ? null : loading ? (
+          <KpiStripSkeleton count={4} />
+        ) : (
+          <KpiRow label="Tax setup" busy={zonesRes.loading || rulesRes.loading}>
+            <StatTile
+              icon={Star}
+              label="Default zone"
+              value={defaultZone ? formatPercent(defaultZone.generalRate) : 'None'}
+              hint={defaultZone ? defaultZone.zone.name : 'Mark a zone as the default'}
+              tone={defaultZone ? 'neutral' : 'bad'}
+            />
+            <StatTile
+              icon={MapPin}
+              label="Zones"
+              value={formatCount(zones.length)}
+              hint={
+                zonesWithoutRates > 0
+                  ? `${formatCount(zonesWithoutRates)} without a rate`
+                  : zones.length
+                    ? 'Each has a rate'
+                    : 'No zones configured'
+              }
+              tone={zonesWithoutRates > 0 ? 'warn' : 'neutral'}
+              to={can('taxzones:view') ? erpModulePath('tax', 'zones') : undefined}
+            />
+            <StatTile
+              icon={Percent}
+              label="Active rates"
+              value={formatCount(coverage.activeRates)}
+              hint={`${formatCount(rules.length - coverage.activeRates)} inactive`}
+              to={erpModulePath('tax', 'rates')}
+            />
+            <StatTile
+              icon={Layers}
+              label="Tax categories"
+              value={formatCount(categories.length)}
+              hint="With rates of their own"
+            />
+          </KpiRow>
+        )}
+
+        {!loadFailed && refreshFailed.length > 0 && (
+          <RefreshFailed
+            quiet
+            what="the latest tax setup"
+            error={refreshFailed[0]?.error}
+            onRetry={() => {
+              for (const read of refreshFailed) read.reload();
+            }}
+          />
+        )}
+
+        {loadFailed ? (
+          <>
+            <LoadFailed
+              title={partial ? 'The tax setup is incomplete' : 'Could not load the tax setup'}
+              error={
+                partial
+                  ? 'The calculator needs every zone and rate. Review the full lists or retry loading the setup.'
+                  : (zonesRes.error ?? rulesRes.error)
+              }
+              onRetry={reloadAll}
+            />
+            <div className="flex flex-wrap gap-2">
+              {can('taxrule:view') && (
+                <ButtonLink size="sm" variant="quiet" to={erpModulePath('tax', 'rates')}>
+                  All rates
+                </ButtonLink>
+              )}
+              {can('taxzones:view') && (
+                <ButtonLink size="sm" variant="quiet" to={erpModulePath('tax', 'zones')}>
+                  All zones
+                </ButtonLink>
+              )}
+            </div>
+          </>
+        ) : (
+          <SplitView
+            inspectorTitle="Tax on an amount"
+            prefKey="calculator"
+            open={calculatorOpen}
+            onOpenChange={setCalculatorOpen}
+            width="22rem"
+            inspector={
+              <TaxCalculator
+                inputs={calculatorInputs}
+                amountRef={amountRef}
+                zones={coverage.zones}
+                rules={rules}
+                categories={categories}
+                defaultZoneId={defaultZone?.zone.id ?? ''}
+                loading={loading}
+                decimals={currencyMinorUnits(currency)}
+                money={money}
+              />
+            }
+          >
+            <ErpStack>
+              {coverage.problems.length > 0 && (
+                <ErpSection
+                  id="needs-fixing"
+                  title="Needs fixing"
+                  icon={AlertTriangle}
+                  count={coverage.problems.length}
+                  landmark
+                  padded
+                >
+                  <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+                    {coverage.problems.map((problem) => (
+                      <li
+                        key={problem}
+                        className={cn(chromeText.sm, 'flex items-start gap-2 text-ink2')}
+                      >
+                        <AlertTriangle
+                          aria-hidden="true"
+                          className="mt-0.5 size-3.5 shrink-0 text-warn"
+                        />
+                        {problem}
+                      </li>
+                    ))}
+                  </ul>
+                </ErpSection>
+              )}
+
+              <RatesByZone
+                zones={coverage.zones}
+                loading={loading}
+                createTo={newZoneTo}
+                onQuote={selectZone}
+                canOpenZone={can('taxzones:view')}
+                quotedZoneId={
+                  calculatorOpen
+                    ? zones.some((zone) => zone.id === calculatorInputs.zoneId)
+                      ? calculatorInputs.zoneId
+                      : (defaultZone?.zone.id ?? zones[0]?.id)
+                    : undefined
+                }
+              />
+
+              <ErpSection id="go-to" title="Go to" icon={Compass} padded>
+                <OverviewLinks label="Tax screens" compact>
+                  {can('taxrule:view') && (
+                    <HubLink
+                      to={erpModulePath('tax', 'rates')}
+                      icon={Percent}
+                      title="Tax rates"
+                      hint="Add, change, and retire rates"
+                      meta={loading ? undefined : formatCount(rules.length)}
+                    />
+                  )}
+                  {can('taxzones:view') && (
+                    <HubLink
+                      to={erpModulePath('tax', 'zones')}
+                      icon={MapPin}
+                      title="Tax zones"
+                      hint="Where each set of rates applies"
+                      meta={loading ? undefined : formatCount(zones.length)}
+                    />
+                  )}
+                  {can('taxreport:view') && (
+                    <HubLink
+                      to={erpModulePath('finance', 'tax-compliance')}
+                      icon={CalendarCheck}
+                      title="Tax compliance"
+                      hint="Returns due, filed, and accepted"
+                    />
+                  )}
+                  {can('taxreport:create') && (
+                    <HubLink
+                      to={erpModulePath('finance', 'generate-tax-return')}
+                      icon={FileSpreadsheet}
+                      title="Generate a tax return"
+                      hint="Preview a period, then save it as a draft"
+                    />
+                  )}
+                </OverviewLinks>
+              </ErpSection>
+            </ErpStack>
+          </SplitView>
+        )}
+      </ErpStack>
+    </ErpPage>
+  );
+}

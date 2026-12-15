@@ -1,0 +1,71 @@
+package service
+
+import (
+	"context"
+
+	"github.com/LinearBits/linear-erp/internal/pkg/possettings"
+	"github.com/LinearBits/linear-erp/internal/pkg/tender"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/features"
+)
+
+// companyPosSettings are the company's till rules from Settings → POS (the
+// manual discount cap of each till tier); the defaults without a repository.
+func (s *DefaultService) companyPosSettings(ctx context.Context, tenantID, companyID string) (possettings.Settings, error) {
+	if s.CompositeService == nil {
+		return possettings.Defaults, nil
+	}
+	return possettings.Read(ctx, s.Repo(), tenantID, companyID)
+}
+
+// giftCardsFeatureFlag switches gift cards at the till and as a tender.
+const giftCardsFeatureFlag = "pos_gift_cards"
+
+// returnsFeatureFlag switches returns at the till (Settings → POS "Returns").
+const returnsFeatureFlag = "pos_returns"
+
+// discountsFeatureFlag switches manual discounts at the till (Settings → POS
+// "Discounts and offers").
+const discountsFeatureFlag = "pos_discounts"
+
+// checkDiscountsAllowed refuses a manual till discount when the company turned
+// discounts off: the till hides the control, and a crafted request must not
+// get past it.
+func checkDiscountsAllowed(ctx context.Context, manualDiscount float64) error {
+	if manualDiscount <= 0 || features.CompanyFlagEnabled(ctx, discountsFeatureFlag) {
+		return nil
+	}
+	return apperr.Validation("This shop does not give discounts at the till.").
+		WithDetails(map[string]any{"reason": "discounts_off"})
+}
+
+// tenderLabels name a tender class in a refusal.
+var tenderLabels = map[tender.Class]string{
+	tender.Cash: "cash", tender.Card: "card", tender.GiftCard: "gift cards",
+	tender.StoreCredit: "store credit", tender.Account: "charging the customer's account",
+}
+
+// checkAcceptedTenders refuses a sale paid with a tender the company turned
+// off in Settings → POS: a payment method, or gift cards (the till's gift-card
+// feature, pos_gift_cards).
+func (s *DefaultService) checkAcceptedTenders(ctx context.Context, p saleParams) error {
+	if len(p.Tenders) == 0 {
+		return nil
+	}
+	rules, err := s.companyPosSettings(ctx, p.TenantID, p.CompanyID)
+	if err != nil {
+		return err
+	}
+	for _, t := range p.Tenders {
+		class := tender.Classify(t.Method)
+		accepted := rules.TenderAccepted(string(class))
+		if class == tender.GiftCard {
+			accepted = features.CompanyFlagEnabled(ctx, giftCardsFeatureFlag)
+		}
+		if !accepted {
+			return apperr.Validation("This shop does not take " + tenderLabels[class] + ".").
+				WithDetails(map[string]any{"reason": "tender_not_accepted", "method": t.Method})
+		}
+	}
+	return nil
+}

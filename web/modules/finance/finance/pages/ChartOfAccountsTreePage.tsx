@@ -1,0 +1,363 @@
+import { useDeferredValue, useMemo, useState } from 'react';
+import {
+  BookOpenText,
+  ChevronsDownUp,
+  ChevronsUpDown,
+  CreditCard,
+  ListTree,
+  PiggyBank,
+  Scale,
+  Sparkles,
+  TrendingDown,
+  TrendingUp,
+  type LucideIcon,
+} from 'lucide-react';
+import {
+  Btn,
+  Chip,
+  chromeText,
+  cn,
+  EmptyState,
+  Field,
+  TextInput,
+  useToast,
+} from '@linearbits/sdk/ui';
+import { dayMediumLabel, isIsoDay, localIsoDay } from '@erp/kit/days';
+import { humanize } from '@erp/kit/entity';
+import { countOf, currencyMinorUnits, formatMoney } from '@erp/kit/format';
+import { callErpFunction } from '@erp-platform/api/client';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
+import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
+import { ButtonLink } from '@erp/components/ButtonLink';
+import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
+import { ErpPage } from '@erp/components/ErpPage';
+import { KpiRow, LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
+import { NewButton } from '@erp/components/NewButton';
+import { ErpSection, ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
+import { RefreshButton } from '@erp/components/RefreshButton';
+import { ReportCsvButton } from '@erp/components/ReportCsvButton';
+import { StatTile } from '@erp/components/charts/StatParts';
+import { ACCOUNT_SUBTYPES } from '../ledgerSurfaces';
+import {
+  branchIds,
+  buildAccountTree,
+  visibleRows,
+  type AccountNode,
+  type AccountTypeGroup,
+} from '../lib/accountTree';
+import { balanceFromTrialBalance, normalSide } from '../lib/ledger';
+import { financePath } from '../lib/links';
+import type { TrialBalance } from '../lib/statements';
+import { AccountTreeTable } from '../ui/AccountTreeTable';
+import { Notice } from '../ui/Notice';
+import { useAccounts } from '../ui/useAccounts';
+import { useStatement } from '../ui/useStatement';
+
+const TYPE_ICONS: Readonly<Record<string, LucideIcon>> = {
+  asset: PiggyBank,
+  liability: CreditCard,
+  equity: Scale,
+  revenue: TrendingUp,
+  expense: TrendingDown,
+};
+
+const SUBTYPE_LABELS = new Map(ACCOUNT_SUBTYPES.map((o) => [o.value, o.label]));
+const subtypeLabel = (subtype: string) =>
+  SUBTYPE_LABELS.get(subtype) ?? (subtype ? humanize(subtype) : '—');
+
+/**
+ * The chart of accounts as a tree: type groups in statement order, each
+ * account under its parent, with its posted balance and the balance rolled up
+ * from the accounts beneath it as of a day. Every account opens its ledger.
+ */
+export default function ChartOfAccountsTreePage() {
+  const can = useErpCan();
+  const toast = useToast();
+  const currency = useErpCurrency();
+  const decimals = currencyMinorUnits(currency);
+  const [seeding, setSeeding] = useState(false);
+  const money = (value: number) => formatMoney(value, currency);
+  const today = localIsoDay();
+  const [rawAsOf, setAsOf] = useQueryParam('as_of', '');
+  const asOf = isIsoDay(rawAsOf) ? rawAsOf : today;
+  const [query, setQuery] = useQueryText('q');
+  const deferredQuery = useDeferredValue(query);
+  const [inactive, setInactive] = useQueryParam('inactive', '');
+  const [zero, setZero] = useQueryParam('zero', '');
+  const hideInactive = inactive === 'hide';
+  const hideZero = zero === 'hide';
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
+
+  const accounts = useAccounts();
+  const trial = useStatement<TrialBalance>(
+    'getTrialBalance',
+    can('journalentry:view') ? { to: asOf } : null,
+  );
+
+  const groups = useMemo<AccountTypeGroup[]>(() => {
+    const rows = new Map((trial.data?.rows ?? []).map((r) => [r.account_id, r]));
+    const balances = new Map<string, number>();
+    for (const account of accounts.data?.items ?? []) {
+      if (typeof account.id !== 'string') continue;
+      const type = typeof account['account_type'] === 'string' ? account['account_type'] : '';
+      balances.set(account.id, balanceFromTrialBalance(rows.get(account.id), normalSide(type)));
+    }
+    return buildAccountTree(accounts.data?.items ?? [], balances);
+  }, [accounts.data, trial.data]);
+  const rows = useMemo(
+    () => visibleRows(groups, { collapsed, query: deferredQuery, hideInactive, hideZero }),
+    [groups, collapsed, deferredQuery, hideInactive, hideZero],
+  );
+  const branches = useMemo(() => branchIds(groups), [groups]);
+  const balancesKnown = trial.data !== undefined;
+  const accountCount = accounts.data?.items.length ?? 0;
+  const clearFilters = () => {
+    setQuery('');
+    setInactive(null);
+    setZero(null);
+  };
+
+  const toggle = (key: string) =>
+    setCollapsed((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+
+  const csvRows = () => {
+    const out: (string | number)[][] = [];
+    const walk = (node: AccountNode, depth: number, group: AccountTypeGroup) => {
+      out.push([
+        group.label,
+        node.code,
+        `${'  '.repeat(depth)}${node.name}`,
+        SUBTYPE_LABELS.get(node.subtype) ?? humanize(node.subtype),
+        node.active ? 'Yes' : 'No',
+        node.balance.toFixed(decimals),
+        node.total.toFixed(decimals),
+      ]);
+      node.children.forEach((child) => walk(child, depth + 1, group));
+    };
+    for (const group of groups) group.roots.forEach((root) => walk(root, 0, group));
+    return out;
+  };
+
+  return (
+    <ErpPage
+      icon={ListTree}
+      eyebrow="Finance"
+      title="Chart of accounts"
+      description="Every account under its parent, grouped by type, with its posted balance and the total of the accounts beneath it."
+      actions={
+        <>
+          <ReportCsvButton
+            title={`Chart of accounts ${asOf}`}
+            header={[
+              'Type',
+              'Code',
+              'Account',
+              'Subtype',
+              'Active',
+              'Balance',
+              'With sub-accounts',
+            ]}
+            rows={csvRows}
+            disabled={accountCount === 0}
+          />
+          {can('account:create') && (
+            <>
+              <Btn
+                size="sm"
+                variant="ghost"
+                loading={seeding}
+                icon={<Sparkles className="size-3.5" />}
+                onClick={() =>
+                  void (async () => {
+                    setSeeding(true);
+                    try {
+                      await callErpFunction('seedChartOfAccounts', {});
+                      invalidateErpResources('entity:Account:');
+                      accounts.reload();
+                      trial.reload();
+                      toast.push('Standard chart of accounts seeded', 'success');
+                    } catch (err) {
+                      toast.push(
+                        err instanceof Error ? err.message : 'Could not seed accounts.',
+                        'error',
+                      );
+                    } finally {
+                      setSeeding(false);
+                    }
+                  })()
+                }
+              >
+                {seeding ? 'Seeding…' : 'Seed standard CoA'}
+              </Btn>
+              <NewButton noun="account" to={financePath('accounts', { new: '1' })} />
+            </>
+          )}
+          <RefreshButton
+            updatedAt={
+              can('journalentry:view') ? [accounts.updatedAt, trial.updatedAt] : accounts.updatedAt
+            }
+            loading={accounts.loading || trial.loading}
+            onClick={() => {
+              accounts.reload();
+              trial.reload();
+            }}
+          />
+        </>
+      }
+    >
+      <ErpStack>
+        {accounts.loading && !accounts.data ? (
+          <KpiStripSkeleton count={5} />
+        ) : (
+          groups.length > 0 && (
+            <KpiRow label="Balances by account type" busy={trial.loading}>
+              {groups.map((group) => (
+                <StatTile
+                  key={group.type}
+                  icon={TYPE_ICONS[group.type] ?? BookOpenText}
+                  label={group.label}
+                  value={balancesKnown ? money(group.total) : '—'}
+                  hint={countOf(group.count, 'account')}
+                />
+              ))}
+            </KpiRow>
+          )
+        )}
+
+        {accounts.error && !accounts.data ? (
+          <LoadFailed
+            title="Could not load the chart of accounts"
+            error={accounts.error}
+            onRetry={accounts.reload}
+          />
+        ) : (
+          <ErpSection
+            title="Accounts"
+            count={accounts.data ? accountCount : undefined}
+            landmark
+            resetKeys={[asOf, query, hideInactive, hideZero]}
+            actions={
+              <>
+                {trial.data && !trial.data.is_balanced && <Chip tone="bad">Out of balance</Chip>}
+                <Btn
+                  size="xs"
+                  variant="quiet"
+                  icon={<ChevronsDownUp className="size-3" />}
+                  onClick={() =>
+                    setCollapsed(new Set([...branches, ...groups.map((g) => `type:${g.type}`)]))
+                  }
+                  disabled={query !== ''}
+                >
+                  Collapse all
+                </Btn>
+                <Btn
+                  size="xs"
+                  variant="quiet"
+                  icon={<ChevronsUpDown className="size-3" />}
+                  onClick={() => setCollapsed(new Set())}
+                  disabled={query !== ''}
+                >
+                  Expand all
+                </Btn>
+              </>
+            }
+          >
+            <div className="border-b border-edge px-[var(--erp-panel-pad,0.75rem)] py-2">
+              <ErpToolbar
+                label="Find and filter accounts"
+                align="end"
+                start={
+                  <>
+                    <SearchField
+                      value={query}
+                      onChange={setQuery}
+                      label="Find an account"
+                      placeholder="Code or name"
+                      className="w-full sm:w-64"
+                      slashFocus
+                    />
+                    <Field label="Balances as of" dense className="w-40">
+                      <TextInput
+                        type="date"
+                        value={asOf}
+                        max={today}
+                        onChange={(e) => setAsOf(e.target.value === today ? null : e.target.value)}
+                      />
+                    </Field>
+                  </>
+                }
+                end={
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pb-1">
+                    <ErpSwitch
+                      checked={hideInactive}
+                      onChange={(on) => setInactive(on ? 'hide' : null)}
+                      label="Hide inactive"
+                    />
+                    <ErpSwitch
+                      checked={hideZero}
+                      onChange={(on) => setZero(on ? 'hide' : null)}
+                      label="Hide zero balances"
+                    />
+                  </div>
+                }
+              />
+            </div>
+            {accounts.data?.truncated && (
+              <Notice tone="warn" size="xs" className="m-[var(--erp-panel-pad,0.75rem)] mb-0">
+                Showing the first {countOf(accountCount, 'account')}.
+              </Notice>
+            )}
+            {accounts.data && rows.length === 0 && accountCount > 0 ? (
+              <NoMatches
+                bare
+                title={query.trim() ? `No account matches “${query.trim()}”` : 'No account matches'}
+                hint="Try another code or name, or show inactive and zero-balance accounts."
+                onClear={clearFilters}
+                clearLabel="Show every account"
+              />
+            ) : accounts.data && rows.length === 0 ? (
+              <EmptyState
+                className="py-8"
+                icon={<ListTree />}
+                title="No accounts yet"
+                hint="Seed the standard chart, or add the accounts the books post to."
+                action={
+                  can('account:create') ? (
+                    <ButtonLink
+                      size="sm"
+                      variant="quiet"
+                      to={financePath('accounts', { new: '1' })}
+                    >
+                      New account
+                    </ButtonLink>
+                  ) : undefined
+                }
+              />
+            ) : (
+              <AccountTreeTable
+                rows={rows}
+                asOf={asOf}
+                balancesKnown={balancesKnown}
+                canToggle={query === ''}
+                subtypeLabel={subtypeLabel}
+                money={money}
+                onToggle={toggle}
+              />
+            )}
+            <p className={cn(chromeText.xs, 'border-t border-edge px-3 py-1.5 text-ink3')}>
+              Balances are everything posted through {dayMediumLabel(asOf)}, on each account’s
+              normal side.
+              {trial.error && ' The balances did not load.'}
+            </p>
+          </ErpSection>
+        )}
+      </ErpStack>
+    </ErpPage>
+  );
+}

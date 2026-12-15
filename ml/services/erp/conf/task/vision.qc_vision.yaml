@@ -1,0 +1,8 @@
+# vision.qc_vision  (VisionClassifierTask)
+# maps onto linearml_erp.core.schemas.TaskConfig
+epochs: 6
+batch_size: 16
+learning_rate: 0.001
+val_split: 0.2
+test_split: 0.1
+seed: 42

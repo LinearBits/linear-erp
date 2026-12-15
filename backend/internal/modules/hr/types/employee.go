@@ -1,0 +1,36 @@
+package types
+
+import (
+	"time"
+
+	"github.com/LinearBits/linear-erp/internal/platform/store"
+)
+
+type Employee struct {
+	store.BaseModel
+	UserID           string     `json:"user_id"                     db:"user_id"`
+	EmployeeNumber   string     `json:"employee_number"             db:"employee_number"`
+	FullName         string     `json:"full_name"                   db:"full_name"`
+	FirstName        string     `json:"first_name"                  db:"first_name"`
+	LastName         string     `json:"last_name"                   db:"last_name"`
+	Email            string     `json:"email"                       db:"email"`
+	Phone            string     `json:"phone"                       db:"phone"`
+	Mobile           string     `json:"mobile"                      db:"mobile"`
+	DepartmentID     string     `json:"department_id"               db:"department_id"`
+	JobTitle         string     `json:"job_title"                   db:"job_title"`
+	ManagerID        string     `json:"manager_id"                  db:"manager_id"`
+	EmploymentType   string     `json:"employment_type"             db:"employment_type"`
+	EmploymentStatus string     `json:"employment_status"           db:"employment_status"`
+	Salary           float64    `json:"salary"                      db:"salary"`
+	Currency         string     `json:"currency"                    db:"currency"`
+	POSRole          string     `json:"pos_role"                    db:"pos_role"`
+	PosPinHash       string     `json:"-"                           db:"pos_pin_hash"`
+	BadgeID          string     `json:"badge_id"                    db:"badge_id"`
+	Barcode          string     `json:"barcode"                     db:"barcode"`
+	LastPosLoginAt   *time.Time `json:"last_pos_login_at,omitempty" db:"last_pos_login_at"`
+	HourlyRate       *float64   `json:"hourly_rate,omitempty"       db:"hourly_rate"`
+	IsSystemUser     bool       `json:"is_system_user"              db:"is_system_user"`
+	IsTenantAdmin    bool       `json:"is_tenant_admin"             db:"is_tenant_admin"`
+	Tags             []string   `json:"tags"                        db:"tags"`
+	Notes            string     `json:"notes"                       db:"notes"`
+}

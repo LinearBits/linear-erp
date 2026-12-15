@@ -1,0 +1,130 @@
+[
+  {
+    "name": "gold_pos_bonus",
+    "label": "Gold member at the till",
+    "description": "Gold members earn a bonus multiplier on in-store purchases.",
+    "input": {
+      "customer_id": "cus-mona-hassan",
+      "amount": 100,
+      "customer_tier": "gold",
+      "channel": "pos"
+    },
+    "expected": {
+      "multiplier": 2.2,
+      "tier": "gold",
+      "points_earned": 220
+    }
+  },
+  {
+    "name": "platinum_pos",
+    "label": "Platinum member at the till",
+    "description": "Platinum members earn the highest in-store multiplier.",
+    "input": {
+      "customer_id": "cus-ahmed-farouk",
+      "amount": 1000,
+      "customer_tier": "platinum",
+      "channel": "pos"
+    },
+    "expected": {
+      "multiplier": 3.3,
+      "tier": "platinum",
+      "points_earned": 3300
+    }
+  },
+  {
+    "name": "platinum_web",
+    "label": "Platinum member online",
+    "description": "Online orders use the base platinum multiplier.",
+    "input": {
+      "customer_id": "cus-ahmed-farouk",
+      "amount": 500,
+      "customer_tier": "platinum",
+      "channel": "web"
+    },
+    "expected": {
+      "multiplier": 3.0,
+      "tier": "platinum",
+      "points_earned": 1500
+    }
+  },
+  {
+    "name": "gold_web",
+    "label": "Gold member online",
+    "description": "Online gold orders earn double points.",
+    "input": {
+      "customer_id": "cus-mona-hassan",
+      "amount": 250,
+      "customer_tier": "gold",
+      "channel": "web"
+    },
+    "expected": {
+      "multiplier": 2.0,
+      "tier": "gold",
+      "points_earned": 500
+    }
+  },
+  {
+    "name": "silver_pos",
+    "label": "Silver member at the till",
+    "description": "Silver members get a small in-store bonus.",
+    "input": {
+      "customer_id": "cus-youssef-ali",
+      "amount": 200,
+      "customer_tier": "silver",
+      "channel": "pos"
+    },
+    "expected": {
+      "multiplier": 1.65,
+      "tier": "silver",
+      "points_earned": 330
+    }
+  },
+  {
+    "name": "silver_web",
+    "label": "Silver member online",
+    "description": "Online silver orders earn one and a half points per pound.",
+    "input": {
+      "customer_id": "cus-youssef-ali",
+      "amount": 50,
+      "customer_tier": "silver",
+      "channel": "web"
+    },
+    "expected": {
+      "multiplier": 1.5,
+      "tier": "silver",
+      "points_earned": 75
+    }
+  },
+  {
+    "name": "bronze_pos",
+    "label": "New member at the till",
+    "description": "Members without a tier still get the in-store bonus.",
+    "input": {
+      "customer_id": "cus-nour-ibrahim",
+      "amount": 80,
+      "customer_tier": "bronze",
+      "channel": "pos"
+    },
+    "expected": {
+      "multiplier": 1.1,
+      "tier": "bronze",
+      "points_earned": 88
+    }
+  },
+  {
+    "name": "bronze_default",
+    "label": "New member through the API",
+    "description": "Orders from other channels earn one point per pound.",
+    "input": {
+      "customer_id": "cus-nour-ibrahim",
+      "amount": 25,
+      "customer_tier": "bronze",
+      "channel": "api"
+    },
+    "expected": {
+      "multiplier": 1.0,
+      "tier": "bronze",
+      "points_earned": 25
+    }
+  }
+]

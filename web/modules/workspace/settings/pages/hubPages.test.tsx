@@ -1,0 +1,393 @@
+// @vitest-environment happy-dom
+import type { ReactNode } from 'react';
+import { within, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, useLocation } from 'react-router-dom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { erpRequest } from '@erp-platform/api/client';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
+import type { TenantApp } from '../apps';
+
+const failing = new Set<string>();
+const refused = new Set<string>();
+let canManageApps = true;
+const APPS: TenantApp[] = [
+  {
+    id: 'loyalty',
+    title: 'Loyalty',
+    description: 'Points and tiers.',
+    enabled: false,
+    role: 'optional',
+    canEnable: true,
+    beta: true,
+  },
+  {
+    id: 'pos',
+    title: 'Point of sale',
+    description: 'Sell at the till.',
+    enabled: true,
+    role: 'optional',
+    canEnable: true,
+    beta: false,
+  },
+  {
+    id: 'sales',
+    title: 'Sales',
+    description: 'Invoices and quotations.',
+    enabled: true,
+    role: 'essential',
+    canEnable: true,
+    beta: false,
+  },
+  {
+    id: 'payroll',
+    title: 'Payroll',
+    description: 'Run payroll.',
+    enabled: false,
+    role: 'optional',
+    canEnable: false,
+    beta: false,
+  },
+];
+const ANSWERS: Record<string, unknown> = {
+  'settings:company:': { id: 'c1', name: 'Acme', currency: 'EGP', timezone: 'Africa/Cairo' },
+  'settings:apps': APPS,
+  'settings:posting': [
+    { symbol: 'AR', label: 'Receivables', accountType: 'asset', accountId: 'a1' },
+    { symbol: 'REV', label: 'Sales revenue', accountType: 'revenue', accountId: '' },
+  ],
+  'entity:Product:setup:': 3,
+  'entity:StockMovement:setup:': 0,
+  'entity:Customer:setup:': 0,
+  'entity:Sale:setup:': 0,
+  'entity:Invoice:setup:': 0,
+  'access:people:setup': 2,
+  'access:invitations:c1:setup': 0,
+  'settings:rules:': { rows: [], can_write: true },
+  'settings:me': { full_name: 'Ana Silva', email: 'ana@example.com', app_settings: {} },
+};
+
+vi.mock('@erp-platform/api/useErpResource', () => ({
+  invalidateErpResources: vi.fn(),
+  useErpResource: (key: string | null) => {
+    const name = Object.keys(ANSWERS).find((prefix) => key?.startsWith(prefix));
+    const failed = name !== undefined && (failing.has(name) || refused.has(name));
+    return {
+      data: name && !failed ? ANSWERS[name] : undefined,
+      error: failed ? 'Offline' : null,
+      errorStatus: name !== undefined && refused.has(name) ? 403 : null,
+      loading: false,
+      reload: vi.fn(),
+      updatedAt: name && !failed ? Date.now() - 180_000 : null,
+    };
+  },
+}));
+
+const BOOTSTRAP = {
+  data: {
+    enabledModules: new Set([
+      'accounting',
+      'finance',
+      'catalog',
+      'customers',
+      'invitations',
+      'inventory',
+      'pos',
+      'sales',
+      'purchasing',
+    ]),
+  },
+  error: null,
+  errorStatus: null,
+  loading: false,
+  reload: () => undefined,
+};
+const COMPANY = { id: 'c1', name: 'Acme', currency: 'EGP', timezone: 'Africa/Cairo' };
+const allow = (permission?: string) => permission !== 'platform:manage' || canManageApps;
+
+vi.mock('@erp/hooks/useErpSession', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@erp/hooks/useErpSession')>()),
+  useErpBootstrap: () => BOOTSTRAP,
+  useErpCan: () => allow,
+  useErpCompany: () => COMPANY,
+  useErpCurrency: () => 'EGP',
+}));
+vi.mock('@erp-platform/api/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@erp-platform/api/client')>()),
+  callErpFunction: vi.fn(),
+  erpRequest: vi.fn(),
+}));
+const inaccessibleSettingsRoutes = new Set<string>();
+
+vi.mock('@erp/hooks/useErpConfiguration', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@erp/hooks/useErpConfiguration')>()),
+  useErpConfiguration: () => ({
+    apps: [],
+    appPath: (id: string) => `/erp/settings/configure/${id}`,
+    canOpen: (href: string) => !inaccessibleSettingsRoutes.has(href),
+  }),
+}));
+vi.mock('@erp/components/ErpPage', () => ({
+  ErpPage: ({
+    title,
+    description,
+    actions,
+    children,
+  }: {
+    readonly title: string;
+    readonly description?: string;
+    readonly actions?: ReactNode;
+    readonly children: ReactNode;
+  }) => (
+    <section aria-label={title}>
+      <p>{description}</p>
+      {actions}
+      {children}
+    </section>
+  ),
+}));
+
+import AppsPage from './AppsPage';
+import GettingStartedPage from './GettingStartedPage';
+import SettingsHubPage from './SettingsHubPage';
+import SettingsIndexPage from './SettingsIndexPage';
+
+afterEach(() => {
+  cleanup();
+  failing.clear();
+  refused.clear();
+  inaccessibleSettingsRoutes.clear();
+  canManageApps = true;
+  updateErpPrefs(() => DEFAULT_ERP_PREFS);
+});
+
+function Search() {
+  return <output data-testid="search">{useLocation().search}</output>;
+}
+
+function renderAt(path: string, page: ReactNode) {
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      {page}
+      <Search />
+    </MemoryRouter>,
+  );
+}
+
+describe('SettingsHubPage', () => {
+  it('omits a setting when the destination route is unreachable', () => {
+    inaccessibleSettingsRoutes.add('/erp/access/security');
+    renderAt('/erp/settings?q=two-step%20sign-in', <SettingsHubPage />);
+    expect(screen.queryByRole('option', { name: /Two-step sign-in/ })).toBeNull();
+    expect(screen.getByText('No settings match “two-step sign-in”')).toBeTruthy();
+  });
+
+  it('shows every area with its current values and the summary tiles', () => {
+    renderAt('/erp/settings', <SettingsHubPage />);
+    expect(screen.getByText('Your business')).toBeTruthy();
+    expect(screen.getByText('Money, stock and the till')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Getting started/ }).textContent).toContain(
+      '1 of 5 steps done',
+    );
+    expect(screen.getByRole('link', { name: /Point of sale/ }).textContent).toContain(
+      'Takes cash, card',
+    );
+    expect(screen.getByLabelText('Settings summary').textContent).toContain('1 / 2');
+  });
+
+  it('says a search matched nothing and clears it', () => {
+    renderAt('/erp/settings?q=zzqx', <SettingsHubPage />);
+    expect(screen.getByText('No settings match “zzqx”')).toBeTruthy();
+    expect(screen.getByText('Try another word, like currency, till or payroll.')).toBeTruthy();
+    expect(screen.queryByText('Your business')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(screen.getByText('Your business')).toBeTruthy();
+    expect(screen.getByTestId('search').textContent).toBe('');
+    expect(document.activeElement).toBe(screen.getByRole('combobox', { name: 'Search settings' }));
+  });
+
+  it('keeps the arrow-key cursor on the matches it shows', () => {
+    renderAt('/erp/settings?q=a', <SettingsHubPage />);
+    const input = screen.getByRole('combobox', { name: 'Search settings' });
+    const options = screen.getAllByRole('option');
+    expect(options).toHaveLength(8);
+    expect(screen.getByRole('link', { name: /^See all/ })).toBeTruthy();
+    fireEvent.keyDown(input, { key: 'ArrowUp' });
+    expect(input.getAttribute('aria-activedescendant')).toBe(options[7]!.id);
+    expect(options[7]!.getAttribute('aria-selected')).toBe('true');
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    expect(input.getAttribute('aria-activedescendant')).toBe(options[0]!.id);
+  });
+});
+
+describe('SettingsIndexPage', () => {
+  it('lists every setting the viewer can open, by page', () => {
+    renderAt('/erp/settings/all', <SettingsIndexPage />);
+    expect(screen.getByRole('link', { name: 'Open Finance' })).toBeTruthy();
+    expect(screen.getByRole('combobox', { name: 'Find a setting' })).toBeTruthy();
+  });
+
+  it('limits both browsing and search to the chosen page, preserving the term on reset', () => {
+    renderAt('/erp/settings/all', <SettingsIndexPage />);
+    const scope = screen.getByRole('combobox', { name: 'Settings page' });
+    fireEvent.change(scope, { target: { value: 'Finance' } });
+    expect(screen.getByTestId('search').textContent).toContain('area=Finance');
+    expect(screen.getByRole('link', { name: 'Open Finance' })).toBeTruthy();
+    expect(screen.getAllByRole('link', { name: /^Open / })).toHaveLength(1);
+    const input = screen.getByRole<HTMLInputElement>('combobox', { name: 'Find a setting' });
+    expect(input.hasAttribute('aria-controls')).toBe(false);
+    fireEvent.change(input, { target: { value: 'account' } });
+    expect(screen.getByRole('listbox', { name: 'Matching settings' })).toBeTruthy();
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    fireEvent.change(scope, { target: { value: '' } });
+    expect(input.value).toBe('account');
+    const first = screen
+      .getAllByRole('option')
+      .find((item) => item.getAttribute('aria-selected') === 'true');
+    expect(input.getAttribute('aria-activedescendant')).toBe(first?.id);
+  });
+
+  it('ignores an area outside the visible settings directory', () => {
+    renderAt('/erp/settings/all?area=unavailable', <SettingsIndexPage />);
+    expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Settings page' }).value).toBe(
+      '',
+    );
+    expect(screen.getByRole('link', { name: 'Open Finance' })).toBeTruthy();
+  });
+
+  it('narrows to the matching settings with a live count', () => {
+    renderAt('/erp/settings/all?q=currency', <SettingsIndexPage />);
+    const list = screen.getByRole('listbox', { name: 'Matching settings' });
+    expect(list.querySelectorAll('[role="option"]').length).toBeGreaterThan(0);
+    expect(screen.getByText(/match(es)?\.$/)).toBeTruthy();
+  });
+
+  it('says a search matched nothing and clears it', () => {
+    renderAt('/erp/settings/all?q=zzqx', <SettingsIndexPage />);
+    expect(screen.getByText('No setting matches “zzqx”')).toBeTruthy();
+    expect(screen.getByText('Try a shorter word, like tax, till or leave.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(screen.getByRole('link', { name: 'Open Finance' })).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole('combobox', { name: 'Find a setting' }));
+  });
+});
+
+describe('GettingStartedPage', () => {
+  it('ticks the steps from live data and says when it last checked', () => {
+    renderAt('/erp/settings/getting-started', <GettingStartedPage />);
+    const steps = screen.getByRole('list', { name: 'Set-up steps' });
+    expect(steps.textContent).toContain('Done');
+    expect(steps.textContent).toContain('To do');
+    expect(screen.getByText(/Updated/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Refresh' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Add a customer' }).getAttribute('href')).toBe(
+      '/erp/customers/directory?new=1',
+    );
+    expect(screen.getByRole('link', { name: 'Adjust stock' }).getAttribute('href')).toBe(
+      '/erp/inventory/adjust?type=opening',
+    );
+    expect(screen.getByRole('link', { name: 'Start selling' }).getAttribute('href')).toBe(
+      '/erp/sales/compose?type=invoice',
+    );
+  });
+
+  it('keeps the time when a read is refused but waits for one that failed', () => {
+    refused.add('settings:posting');
+    renderAt('/erp/settings/getting-started', <GettingStartedPage />);
+    expect(screen.getByText(/Updated/)).toBeTruthy();
+    cleanup();
+    refused.clear();
+    failing.add('settings:posting');
+    renderAt('/erp/settings/getting-started', <GettingStartedPage />);
+    expect(screen.queryByText(/Updated/)).toBeNull();
+  });
+
+  it('offers a retry while keeping the steps whose data loaded', () => {
+    failing.add('entity:StockMovement:setup:');
+    renderAt('/erp/settings/getting-started', <GettingStartedPage />);
+    expect(screen.getByRole('alert').textContent).toContain('Some steps could not be checked');
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Add a customer' })).toBeTruthy();
+  });
+});
+
+describe('AppsPage', () => {
+  it('groups installed and available apps and exposes actions for their lifecycle state', () => {
+    renderAt('/erp/settings/apps', <AppsPage />);
+    const installed = within(screen.getByRole('list', { name: 'Installed' }));
+    const available = within(screen.getByRole('list', { name: 'Available' }));
+    const excluded = within(screen.getByRole('list', { name: 'Outside plan' }));
+    expect(
+      installed.getByRole('link', { name: 'Configure Point of sale' }).getAttribute('href'),
+    ).toBe('/erp/settings/configure/pos');
+    expect(installed.getByRole('button', { name: 'Deactivate Point of sale' })).toBeTruthy();
+    expect(installed.queryByRole('button', { name: 'Deactivate Sales' })).toBeNull();
+    expect(installed.getByText('Built in')).toBeTruthy();
+    expect(available.getByRole('button', { name: 'Activate Loyalty' })).toBeTruthy();
+    expect(available.queryByRole('link', { name: 'Configure Loyalty' })).toBeNull();
+    expect(excluded.getByText('Payroll')).toBeTruthy();
+    expect(excluded.queryByRole('button', { name: 'Activate Payroll' })).toBeNull();
+  });
+
+  it('filters the visible app catalogue by status and keeps search when resetting a group', () => {
+    renderAt('/erp/settings/apps', <AppsPage />);
+    const status = within(screen.getByRole('group', { name: 'App status' }));
+    expect(status.getByRole('button', { name: 'All 4' })).toBeTruthy();
+    expect(status.getByRole('button', { name: 'Installed 2' })).toBeTruthy();
+    fireEvent.click(status.getByRole('button', { name: 'Available 1' }));
+    expect(screen.getByTestId('search').textContent).toContain('state=available');
+    expect(screen.queryByRole('button', { name: 'Deactivate Point of sale' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Activate Loyalty' })).toBeTruthy();
+    const search = screen.getByRole<HTMLInputElement>('searchbox', {
+      name: 'Search apps',
+    });
+    fireEvent.change(search, { target: { value: 'till point' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Show all statuses' }));
+    expect(search.value).toBe('till point');
+    expect(screen.getByRole('button', { name: 'Deactivate Point of sale' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Activate Loyalty' })).toBeNull();
+  });
+
+  it('keeps the search in the URL and clears a search that matched nothing', () => {
+    renderAt('/erp/settings/apps?q=zzqx', <AppsPage />);
+    expect(screen.getByText('No app matches “zzqx”')).toBeTruthy();
+    expect(screen.getByRole('searchbox', { name: 'Search apps' })).toBeTruthy();
+    const clears = screen.getAllByRole('button', { name: 'Clear search' });
+    expect(clears).toHaveLength(2);
+    fireEvent.click(clears[1]!);
+    expect(screen.getByRole('button', { name: 'Deactivate Point of sale' })).toBeTruthy();
+    expect(screen.getByTestId('search').textContent).toBe('');
+    expect(document.activeElement).toBe(screen.getByRole('searchbox', { name: 'Search apps' }));
+  });
+
+  it('activates directly and confirms deactivation before posting a change', async () => {
+    const request = vi.mocked(erpRequest).mockClear();
+    const invalidate = vi.mocked(invalidateErpResources).mockClear();
+    renderAt('/erp/settings/apps', <AppsPage />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Activate Loyalty' }));
+    expect(request).toHaveBeenCalledWith('/api/v1/plugins/toggle/loyalty', {
+      method: 'POST',
+      body: { enabled: true },
+    });
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith('bootstrap'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Deactivate Point of sale' }));
+    const dialog = within(screen.getByRole('alertdialog', { name: 'Deactivate Point of sale?' }));
+    expect(request).toHaveBeenCalledTimes(1);
+    fireEvent.click(dialog.getByRole('button', { name: 'Deactivate' }));
+    expect(request).toHaveBeenCalledWith('/api/v1/plugins/toggle/pos', {
+      method: 'POST',
+      body: { enabled: false },
+    });
+    await waitFor(() => expect(invalidate).toHaveBeenCalledTimes(4));
+  });
+
+  it('lets viewers configure accessible apps without showing lifecycle actions', () => {
+    canManageApps = false;
+    renderAt('/erp/settings/apps', <AppsPage />);
+    expect(screen.getByRole('link', { name: 'Configure Point of sale' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Deactivate Point of sale' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Activate Loyalty' })).toBeNull();
+  });
+});

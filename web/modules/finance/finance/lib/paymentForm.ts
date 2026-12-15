@@ -1,0 +1,102 @@
+import type { ErpEntityField } from '@erp/kit/entity';
+import { PAYMENT_METHODS } from '../paymentOptions';
+
+export type Mode = 'record' | 'allocate' | 'credit-note';
+export type Kind = 'receipt' | 'disbursement';
+
+export const MODE_VALUES: readonly Mode[] = ['record', 'allocate', 'credit-note'];
+
+export const MODES: readonly { readonly value: Mode; readonly label: string }[] = [
+  { value: 'record', label: 'Record payment' },
+  { value: 'allocate', label: 'Allocate existing payment' },
+  { value: 'credit-note', label: 'Apply credit note' },
+];
+
+export const PAYMENT_REF: ErpEntityField = {
+  key: 'payment_id',
+  label: 'Payment',
+  type: 'ref',
+  refEntity: 'Payment',
+  required: true,
+};
+export const INVOICE_REF: ErpEntityField = {
+  key: 'invoice_id',
+  label: 'Invoice',
+  type: 'ref',
+  refEntity: 'Invoice',
+  required: true,
+};
+export const CREDIT_NOTE_REF: ErpEntityField = {
+  key: 'credit_note_id',
+  label: 'Credit note',
+  type: 'ref',
+  refEntity: 'Invoice',
+  required: true,
+};
+export const ALLOC_AMOUNT: ErpEntityField = {
+  key: 'alloc_amount',
+  label: 'Amount',
+  type: 'money',
+  hint: 'Leave it blank to apply everything still open.',
+};
+
+export const KINDS: readonly { readonly value: Kind; readonly label: string }[] = [
+  { value: 'receipt', label: 'Money in from a customer' },
+  { value: 'disbursement', label: 'Money out to a supplier' },
+];
+
+export const PAID_AT: ErpEntityField = {
+  key: 'paid_at',
+  label: 'Date',
+  type: 'datetime',
+  required: true,
+};
+export const AMOUNT: ErpEntityField = {
+  key: 'amount',
+  label: 'Amount',
+  type: 'money',
+  required: true,
+};
+export const METHOD: ErpEntityField = {
+  key: 'payment_method',
+  label: 'Method',
+  type: 'enum',
+  required: true,
+  options: PAYMENT_METHODS,
+};
+export const STATUS: ErpEntityField = {
+  key: 'status',
+  label: 'Status',
+  type: 'enum',
+  required: true,
+  options: [
+    { value: 'completed', label: 'Completed: post it now' },
+    { value: 'pending', label: 'Pending: post it when marked completed' },
+  ],
+};
+
+export function partyField(kind: Kind): ErpEntityField {
+  return kind === 'receipt'
+    ? { key: 'customer_id', label: 'Customer', type: 'ref', refEntity: 'Customer' }
+    : { key: 'supplier_id', label: 'Supplier', type: 'ref', refEntity: 'Vendor' };
+}
+
+export function documentField(kind: Kind): ErpEntityField {
+  return {
+    key: 'reference_id',
+    label: kind === 'receipt' ? 'Invoice it pays' : 'Bill it pays',
+    type: 'ref',
+    refEntity: 'Invoice',
+    hint:
+      kind === 'receipt'
+        ? 'Optional. The rest settles the customer’s other open invoices, oldest first.'
+        : 'Optional. Without a bill the payment stays on the supplier’s account.',
+  };
+}
+
+export type Draft = Readonly<Record<string, string>>;
+
+export function sameDraft(a: Draft, b: Draft): boolean {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  return [...keys].every((key) => (a[key] ?? '').trim() === (b[key] ?? '').trim());
+}

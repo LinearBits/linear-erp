@@ -1,0 +1,435 @@
+import { useEffect, useId, useMemo, useState } from 'react';
+import { ArrowLeft, ReceiptText } from 'lucide-react';
+import { Btn, chromeText, cn, EmptyState, Field, Skeleton, TextInput } from '@linearbits/sdk/ui';
+import type { ErpRecord } from '@erp/kit/entity';
+import { formatMoney } from '@erp/kit/format';
+import { callErpFunction, getEntity } from '@erp-platform/api/client';
+import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useErpCan } from '@erp/hooks/useErpSession';
+import { ErpFormError } from '@erp/components/ErpFormError';
+import { LoadFailed } from '@erp/components/CommerceBlocks';
+import { Segments } from '@erp/components/Segments';
+import { Sheet } from '@erp/components/Sheet';
+import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
+import {
+  GIFT_CARDS_NOT_RETURNABLE,
+  RETURN_REASONS,
+  giftCardLineCount,
+  offlineRefund,
+  parseReturnPreview,
+  processReturnPayload,
+  saleLines,
+  saleReturnable,
+  saleTookCard,
+  refundedThrough,
+  validateReturnPayload,
+  type RefundMethod,
+  type ReturnCondition,
+  type ReturnPick,
+} from '../lib/returns';
+import { listOfflineEntries, saleHasWaitingReturn } from '../lib/offlineQueue';
+import { useExchangePayout } from '../lib/useExchangePayout';
+import { useReturnPolicy } from '../lib/useReturnPolicy';
+import { useFieldErrors } from './focusHelpers';
+import { ManagerApproval } from './ManagerApproval';
+import { FindSale } from './ReturnFindSale';
+import {
+  CardRefundConfirm,
+  ExchangeCredits,
+  RefundPreview,
+  ReturnDone,
+  ReturnLineList,
+  ReturnPolicyNote,
+} from './ReturnParts';
+import { useReturnRefund, type OfflineReturnContext } from './useReturnRefund';
+
+export interface ExchangeCreditSelection {
+  readonly amount: number;
+  readonly returnId: string;
+  readonly originalSaleId: string;
+  readonly returnNumber: string;
+  readonly customerId?: string | undefined;
+}
+
+/**
+ * A return from a receipt on the open till: find the sale, choose what comes
+ * back and its condition, preview the refund (`validateReturn`), and refund it
+ * (`processReturn`). Cash refunds come out of this till's drawer. When the
+ * connection drops, a refund the server already previewed and the till pays
+ * itself waits in the offline queue (`onSavedOffline`).
+ */
+export function ReturnSheet({
+  session,
+  currency,
+  onStartExchange,
+  onSavedOffline,
+  onClose,
+}: {
+  readonly session: ErpRecord;
+  readonly currency: string;
+  readonly onStartExchange?: ((credit: ExchangeCreditSelection) => void) | undefined;
+  readonly onSavedOffline?: (() => void) | undefined;
+  readonly onClose: () => void;
+}) {
+  const can = useErpCan();
+  const reasonList = useId();
+  const [saleId, setSaleId] = useState('');
+  const [picks, setPicks] = useState<readonly ReturnPick[]>([]);
+  const [reason, setReason] = useState<string>(RETURN_REASONS[0]);
+  const [method, setMethod] = useState<RefundMethod>('original_payment');
+  const [notes, setNotes] = useState('');
+  const [cardDone, setCardDone] = useState(false);
+  const [cardRef, setCardRef] = useState('');
+  const fields = useFieldErrors<'reason'>();
+
+  const sale = useErpResource(saleId ? `entity:Sale:record:${saleId}` : null, (signal) =>
+    getEntity('Sale', saleId, signal),
+  );
+  const record = sale.data;
+  const saleCurrency =
+    typeof record?.['currency'] === 'string' && record['currency'] ? record['currency'] : currency;
+  const money = (n: number) => formatMoney(n, saleCurrency || undefined);
+  const lines = useMemo(() => (record ? saleLines(record) : []), [record]);
+  const returnable = record ? saleReturnable(record) : null;
+  const giftCardLines = record ? giftCardLineCount(record) : 0;
+
+  useEffect(() => {
+    setPicks(
+      lines.map((l) => ({
+        index: l.index,
+        quantity: 0,
+        reason: '',
+        condition: 'resellable' as ReturnCondition,
+        restock: true,
+      })),
+    );
+  }, [lines]);
+
+  const chosen = picks.filter((p) => p.quantity > 0);
+  const previewKey =
+    record && chosen.length > 0
+      ? `pos:return-preview:${saleId}:${reason}:${chosen.map((p) => `${p.index}x${p.quantity}`).join(',')}`
+      : null;
+  const preview = useErpResource(previewKey, async (signal) =>
+    parseReturnPreview(
+      await callErpFunction(
+        'validateReturn',
+        validateReturnPayload(saleId, lines, picks, reason),
+        signal,
+      ),
+    ),
+  );
+  const returnPolicy = useReturnPolicy({
+    record,
+    saleId,
+    reason,
+    chosen,
+    returnValue: preview.data?.subtotal ?? 0,
+  });
+  const tookCard = record ? saleTookCard(record) : false;
+  const hasCustomer = !!record?.['customer_id'];
+  const needsCardConfirm = method === 'original_payment' && tookCard;
+  const registerId = String(session['register_id'] ?? '');
+  const units = chosen.reduce((n, p) => n + p.quantity, 0);
+  const offline: OfflineReturnContext | null = record
+    ? {
+        registerId,
+        sessionId: String(session.id ?? ''),
+        currency: saleCurrency,
+        net: preview.data?.net ?? 0,
+        summary: `${units} ${units === 1 ? 'item' : 'items'} · ${String(record['sale_number'] ?? '') || saleId.slice(0, 8)}`,
+        check: (tokens) =>
+          offlineRefund({
+            sale: record,
+            method,
+            preview: preview.data,
+            cardRefundConfirmed: needsCardConfirm && cardDone,
+            tokens,
+          }),
+        onSaved: onSavedOffline,
+      }
+    : null;
+  const refund = useReturnRefund({ saleId, picks, method, offline });
+  const { busy, error, done, approval } = refund;
+  // What the server held as exchange credit: a points share of the sale went back as points.
+  const exchangeHeld = done
+    ? done.refunds.length > 0
+      ? refundedThrough(done.refunds, 'exchange_credit')
+      : done.net
+    : 0;
+  // A refund of this sale still in the offline queue is unknown to the server:
+  // refunding more of it now could pay the same goods back twice.
+  const [waitingOffline, setWaitingOffline] = useState(false);
+  useEffect(() => {
+    setWaitingOffline(false);
+    if (!saleId || !registerId) return undefined;
+    let current = true;
+    listOfflineEntries(registerId)
+      .then((rows) => {
+        if (current) setWaitingOffline(saleHasWaitingReturn(rows, saleId));
+      })
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, [saleId, registerId, done]);
+  const exchange = useExchangePayout({ session, saleId, onError: refund.setError });
+  // Past the return window the refund still goes through: the server asks for
+  // the manager's override and the till retries with it.
+  const refundBlocked =
+    !can('pos:access') ||
+    waitingOffline ||
+    (preview.data !== undefined &&
+      !preview.data.valid &&
+      preview.data.reasonCode !== 'return_window_expired') ||
+    (needsCardConfirm && !cardDone);
+
+  const { guard, prompt } = useUnsavedChanges(
+    done === null &&
+      saleId !== '' &&
+      (chosen.length > 0 || notes.trim() !== '' || cardRef.trim() !== ''),
+    { title: 'Drop this return?', body: 'The lines you picked and your notes are not kept.' },
+  );
+
+  const setPick = (index: number, patch: Partial<ReturnPick>) =>
+    setPicks((list) => list.map((p) => (p.index === index ? { ...p, ...patch } : p)));
+
+  const submit = (tokens?: Readonly<Record<string, string>>) => {
+    if (!record || chosen.length === 0) return refund.setError('Choose what comes back.');
+    if (!reason.trim()) return fields.fail('reason', 'Say why the goods come back.');
+    fields.clear();
+    void refund.refund(
+      processReturnPayload({
+        saleId,
+        session,
+        lines,
+        picks,
+        refundMethod: method,
+        reason,
+        notes,
+        cardRefundConfirmed: needsCardConfirm && cardDone,
+        cardRefundReference: cardRef,
+        idempotencyKey: '',
+      }),
+      tokens,
+    );
+  };
+
+  const reset = () => {
+    setSaleId('');
+    refund.reset();
+    setMethod('original_payment');
+    setNotes('');
+    setCardDone(false);
+    setCardRef('');
+  };
+
+  return (
+    <Sheet
+      open
+      onClose={busy ? () => undefined : () => guard(onClose)}
+      title={
+        done ? 'Refunded' : record ? `Return · ${String(record['sale_number'] ?? '')}` : 'Return'
+      }
+      subtitle={done ? undefined : 'Refund goods from a receipt'}
+      footer={
+        done ? (
+          <>
+            <Btn variant="quiet" onClick={reset}>
+              Another return
+            </Btn>
+            {onStartExchange &&
+            method === 'exchange_credit' &&
+            done.returnId &&
+            exchangeHeld > 0 ? (
+              <>
+                <Btn variant="quiet" onClick={onClose}>
+                  Back to selling
+                </Btn>
+                <Btn
+                  variant="primary"
+                  onClick={() => {
+                    onStartExchange({
+                      amount: exchangeHeld,
+                      returnId: done.returnId!,
+                      originalSaleId: saleId,
+                      returnNumber: done.number || done.returnId!.slice(0, 8),
+                      customerId:
+                        typeof record?.['customer_id'] === 'string'
+                          ? record['customer_id']
+                          : undefined,
+                    });
+                    onClose();
+                  }}
+                >
+                  Ring up exchange · {money(exchangeHeld)}
+                </Btn>
+              </>
+            ) : (
+              <Btn variant="primary" onClick={onClose}>
+                Back to selling
+              </Btn>
+            )}
+          </>
+        ) : record ? (
+          <>
+            <Btn
+              variant="quiet"
+              className="me-auto"
+              icon={<ArrowLeft className="size-3.5 rtl:-scale-x-100" />}
+              onClick={() => guard(reset)}
+              disabled={busy}
+            >
+              Other sale
+            </Btn>
+            <Btn
+              variant="danger"
+              onClick={() => submit()}
+              loading={busy}
+              disabled={chosen.length === 0 || refundBlocked}
+            >
+              {busy
+                ? 'Refunding…'
+                : preview.data?.valid
+                  ? `Refund ${money(preview.data.net)}`
+                  : 'Refund'}
+            </Btn>
+          </>
+        ) : undefined
+      }
+    >
+      {done ? (
+        <ReturnDone done={done} money={money} />
+      ) : !saleId ? (
+        <FindSale session={session} money={money} onPick={setSaleId} />
+      ) : sale.error && !record ? (
+        <LoadFailed what="the sale" error={sale.error} onRetry={sale.reload} />
+      ) : !record ? (
+        <Skeleton className="h-48 w-full" ariaLabel="Loading the sale" />
+      ) : !returnable?.ok ? (
+        <EmptyState
+          className="py-8"
+          icon={<ReceiptText />}
+          title="This sale cannot take a return"
+          hint={returnable?.why ?? ''}
+        />
+      ) : (
+        <div className="flex flex-col gap-3">
+          <p className={cn(chromeText.sm, 'text-ink3')}>
+            {String(record['customer_name'] ?? '') || 'Walk-in customer'} · paid{' '}
+            {money(Number(record['total']) || 0)}
+          </p>
+          {giftCardLines > 0 && (
+            <p className={cn(chromeText.xs, 'text-ink3')}>{GIFT_CARDS_NOT_RETURNABLE}</p>
+          )}
+          {exchange.credit.data && exchange.credit.data.credits.length > 0 && (
+            <ExchangeCredits
+              summary={exchange.credit.data}
+              money={money}
+              payingId={exchange.payingId}
+              onPayout={(returnId, payoutMethod) => void exchange.payout(returnId, payoutMethod)}
+              onRingUpExchange={
+                onStartExchange
+                  ? (credit) => {
+                      onStartExchange({
+                        ...credit,
+                        originalSaleId: saleId,
+                        customerId:
+                          typeof record['customer_id'] === 'string'
+                            ? record['customer_id']
+                            : undefined,
+                      });
+                      onClose();
+                    }
+                  : undefined
+              }
+            />
+          )}
+          <ReturnPolicyNote policy={returnPolicy.data} />
+          {waitingOffline && !error && (
+            <ErpFormError>
+              A refund of this sale is waiting in the offline queue. Sync the queue before refunding
+              more of it.
+            </ErpFormError>
+          )}
+          {error && <ErpFormError>{error}</ErpFormError>}
+          {exchange.approval && !approval && (
+            <ManagerApproval
+              key={`exchange:${exchange.approval.need.action}:${exchange.approval.need.amount ?? ''}`}
+              need={exchange.approval.need}
+              session={session}
+              money={money}
+              onApproved={exchange.approval.retry}
+            />
+          )}
+          {approval && (
+            <ManagerApproval
+              key={`${approval.action}:${approval.amount ?? ''}`}
+              need={approval}
+              session={session}
+              reason={reason}
+              money={money}
+              onApproved={(token) => submit(refund.approve(approval.tokenField, token))}
+            />
+          )}
+          <form
+            ref={fields.formRef}
+            noValidate
+            className="flex flex-col gap-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!busy && !refundBlocked) submit();
+            }}
+          >
+            <ReturnLineList lines={lines} picks={picks} money={money} onChange={setPick} />
+            <Field label="Reason" required error={fields.errorOf('reason')}>
+              <TextInput
+                list={reasonList}
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+              />
+            </Field>
+            <datalist id={reasonList}>
+              {RETURN_REASONS.map((r) => (
+                <option key={r} value={r} />
+              ))}
+            </datalist>
+            <Segments<RefundMethod>
+              label="Refund to"
+              value={method}
+              onChange={setMethod}
+              options={[
+                { value: 'original_payment', label: 'How they paid' },
+                { value: 'cash', label: 'Cash' },
+                ...(hasCustomer ? [{ value: 'store_credit' as const, label: 'Store credit' }] : []),
+                ...(onStartExchange
+                  ? [{ value: 'exchange_credit' as const, label: 'Exchange' }]
+                  : []),
+              ]}
+            />
+            {needsCardConfirm && (
+              <CardRefundConfirm
+                done={cardDone}
+                reference={cardRef}
+                onDone={setCardDone}
+                onReference={setCardRef}
+              />
+            )}
+            <Field label="Notes">
+              <TextInput value={notes} onChange={(e) => setNotes(e.target.value)} />
+            </Field>
+            {chosen.length > 0 && (
+              <RefundPreview
+                preview={preview.data}
+                error={preview.error}
+                money={money}
+                onRetry={preview.reload}
+              />
+            )}
+          </form>
+        </div>
+      )}
+      {prompt}
+    </Sheet>
+  );
+}

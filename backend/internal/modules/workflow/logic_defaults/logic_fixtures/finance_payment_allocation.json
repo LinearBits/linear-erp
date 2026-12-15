@@ -1,0 +1,36 @@
+[
+  {
+    "name": "customer_receipt",
+    "label": "Customer pays 1,500 against 3 invoices",
+    "description": "Receipts settle the oldest due invoice first and may part-pay the last.",
+    "input": {
+      "party_type": "customer",
+      "payment_amount": 1500,
+      "currency": "EGP",
+      "payment_method": "bank_transfer",
+      "open_items": 3,
+      "open_total": 4200
+    },
+    "expected": {
+      "strategy": "oldest_due_first",
+      "allow_partial": true
+    }
+  },
+  {
+    "name": "supplier_disbursement",
+    "label": "Supplier paid 900 against 2 bills",
+    "description": "Supplier payments follow the same order.",
+    "input": {
+      "party_type": "supplier",
+      "payment_amount": 900,
+      "currency": "EGP",
+      "payment_method": "cash",
+      "open_items": 2,
+      "open_total": 900
+    },
+    "expected": {
+      "strategy": "oldest_due_first",
+      "allow_partial": true
+    }
+  }
+]

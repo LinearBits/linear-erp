@@ -1,0 +1,133 @@
+import type { ErpRecord } from '@erp/kit/entity';
+import { readChainProgress, requestLabel, type ChainProgress } from './approvalChain';
+
+/**
+ * The approvals inbox's view of an `ApprovalWorkflow` row: what is asked, of
+ * which record, where it stands, and (for rows read with their chain) its
+ * progress through the stages.
+ */
+export interface InboxRequest {
+  readonly id: string;
+  readonly type: string;
+  readonly recordId: string;
+  /** What the request is about (`PO-000123`, a leave's person and days), or ''. */
+  readonly reference: string;
+  readonly status: string;
+  readonly createdAt: string;
+  readonly progress: ChainProgress | null;
+}
+
+export type InboxBox = 'waiting' | 'decided' | 'mine';
+
+const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
+
+/** What the request is about ("PO-000002"), as its workflow recorded it. */
+export function referenceOf(row: ErpRecord): string {
+  const payload = row['raw_payload'];
+  return payload && typeof payload === 'object'
+    ? text((payload as Record<string, unknown>)['reference'])
+    : '';
+}
+
+function toRequest(row: ErpRecord, now: Date, withChain: boolean): InboxRequest {
+  return {
+    id: text(row.id),
+    type: text(row['entity_type']),
+    recordId: text(row['entity_id']),
+    reference: referenceOf(row),
+    status: text(row['status']).toLowerCase() || 'pending',
+    createdAt: text(row['created_at']),
+    progress: withChain ? readChainProgress(row, now) : null,
+  };
+}
+
+/** Rows as requests, dropping any without an id. */
+export function toRequests(
+  rows: readonly ErpRecord[] | null | undefined,
+  now: Date,
+  withChain: boolean,
+): InboxRequest[] {
+  return (rows ?? []).map((row) => toRequest(row, now, withChain)).filter((r) => r.id);
+}
+
+/** Rows by `created_at`, newest first (a new array). */
+export function newestFirst(rows: readonly ErpRecord[]): ErpRecord[] {
+  return [...rows].sort((a, b) => text(b['created_at']).localeCompare(text(a['created_at'])));
+}
+
+export interface InboxSummary {
+  /** Requests with a stage past its time limit. */
+  readonly overdue: number;
+  /** Requests a stage escalated. */
+  readonly escalated: number;
+  /** Requests routed by an approval chain. */
+  readonly chained: number;
+  /** When the oldest request was asked (ISO), or '' when none. */
+  readonly oldest: string;
+}
+
+/** Whether a stage of the request is past its time limit. */
+export function isOverdue(request: InboxRequest): boolean {
+  return request.progress?.stages.some((s) => s.overdue) ?? false;
+}
+
+export function inboxSummary(waiting: readonly InboxRequest[]): InboxSummary {
+  let overdue = 0;
+  let escalated = 0;
+  let chained = 0;
+  let oldest = '';
+  for (const request of waiting) {
+    if (isOverdue(request)) overdue++;
+    if (request.progress?.stages.some((s) => s.escalated)) escalated++;
+    if (request.progress?.byChain) chained++;
+    if (request.createdAt && (!oldest || request.createdAt < oldest)) oldest = request.createdAt;
+  }
+  return { overdue, escalated, chained, oldest };
+}
+
+/** Each kind of request with how many there are, most first. */
+export function kindCounts(requests: readonly InboxRequest[]): [string, number][] {
+  const counts = new Map<string, number>();
+  for (const r of requests) counts.set(r.type, (counts.get(r.type) ?? 0) + 1);
+  return [...counts.entries()].sort((a, b) => b[1] - a[1]);
+}
+
+const MIX_TONES = ['accent', 'warn', 'good', 'bad', 'neutral', 'accent'] as const;
+
+export interface KindMixPart {
+  readonly key: string;
+  readonly label: string;
+  readonly count: number;
+  readonly tone: (typeof MIX_TONES)[number];
+}
+
+/** The six most common kinds as status-mix parts. */
+export function kindMix(kinds: readonly (readonly [string, number])[]): KindMixPart[] {
+  return kinds.slice(0, MIX_TONES.length).map(([value, count], i) => ({
+    key: value || `t${i}`,
+    label: requestLabel(value),
+    count,
+    tone: MIX_TONES[i] ?? 'neutral',
+  }));
+}
+
+/**
+ * Why the shown list is empty: another kind is picked while others are listed
+ * (`kind`), only overdue requests are asked for while others wait
+ * (`overdue`), or the box itself holds nothing (`box`).
+ */
+export function inboxEmptyReason({
+  kindPicked,
+  listed,
+  overdueOnly,
+  waiting,
+}: {
+  readonly kindPicked: boolean;
+  readonly listed: number;
+  readonly overdueOnly: boolean;
+  readonly waiting: number;
+}): 'kind' | 'overdue' | 'box' {
+  if (kindPicked && listed > 0) return 'kind';
+  if (overdueOnly && waiting > 0) return 'overdue';
+  return 'box';
+}

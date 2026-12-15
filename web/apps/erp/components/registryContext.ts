@@ -1,0 +1,56 @@
+import { createContext, useContext, useMemo } from 'react';
+import {
+  areBackendCodesEnabled,
+  moduleBackendCodes,
+  type PlatformModule,
+} from '@linearbits/sdk';
+import type { ErpEntitySurface } from '@erp/kit/entity';
+
+export interface ErpRegistryValue {
+  readonly modules: readonly PlatformModule[];
+  readonly enabledModules: ReadonlySet<string> | undefined;
+  readonly can: (permission: string | undefined) => boolean;
+}
+
+const DEFAULT_REGISTRY: ErpRegistryValue = {
+  modules: [],
+  enabledModules: undefined,
+  can: () => false,
+};
+
+/**
+ * Pure React context for module manifests & permission lookup without pulling
+ * `@erp-platform/api/client` into low-level inputs like `RefPicker`.
+ */
+export const ErpRegistryContext = createContext<ErpRegistryValue>(DEFAULT_REGISTRY);
+
+export function useRegisteredModules(): readonly PlatformModule[] {
+  return useContext(ErpRegistryContext).modules;
+}
+
+/**
+ * Finds the creatable entity surface for `entity` when the owning module is
+ * enabled and the viewer holds `<resource>:create` permission.
+ */
+export function useCreatableEntitySurface(
+  entity: string | undefined,
+): { readonly module: PlatformModule; readonly surface: ErpEntitySurface } | null {
+  const { modules, enabledModules, can } = useContext(ErpRegistryContext);
+  return useMemo(() => {
+    if (!entity) return null;
+    for (const mod of modules) {
+      if (!areBackendCodesEnabled(moduleBackendCodes(mod), enabledModules)) continue;
+      for (const surface of mod.entities ?? []) {
+        if (
+          surface.entity === entity &&
+          surface.allowCreate === true &&
+          areBackendCodesEnabled(surface.backendModules, enabledModules) &&
+          can(`${surface.resource}:create`)
+        ) {
+          return { module: mod, surface };
+        }
+      }
+    }
+    return null;
+  }, [entity, modules, enabledModules, can]);
+}

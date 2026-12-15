@@ -1,0 +1,3514 @@
+{
+  "credit-score-rating": {
+    "document": {
+      "nodes": [
+        {
+          "id": "credit-score-in",
+          "name": "Input",
+          "type": "inputNode",
+          "position": {
+            "x": 160,
+            "y": 40
+          }
+        },
+        {
+          "id": "credit-score-dt",
+          "name": "Credit Score Classification",
+          "type": "decisionTableNode",
+          "position": {
+            "x": 160,
+            "y": 220
+          },
+          "content": {
+            "hitPolicy": "first",
+            "passThrough": false,
+            "inputs": [
+              {
+                "id": "i1",
+                "name": "Credit Score",
+                "field": "creditScore"
+              },
+              {
+                "id": "i2",
+                "name": "Debt-to-Income Ratio",
+                "field": "debtToIncomeRatio"
+              }
+            ],
+            "outputs": [
+              {
+                "id": "o1",
+                "name": "Rating",
+                "field": "rating"
+              },
+              {
+                "id": "o2",
+                "name": "Max Loan Amount",
+                "field": "maxLoanAmount"
+              },
+              {
+                "id": "o3",
+                "name": "Interest Rate Tier",
+                "field": "interestRateTier"
+              }
+            ],
+            "rules": [
+              {
+                "_id": "r001",
+                "i1": ">= 750",
+                "i2": "<= 0.30",
+                "o1": "\"excellent\"",
+                "o2": "500000",
+                "o3": "\"tier-1\""
+              },
+              {
+                "_id": "r002",
+                "i1": ">= 750",
+                "i2": "> 0.30",
+                "o1": "\"good\"",
+                "o2": "300000",
+                "o3": "\"tier-2\""
+              },
+              {
+                "_id": "r003",
+                "i1": "[700..750)",
+                "i2": "<= 0.35",
+                "o1": "\"good\"",
+                "o2": "250000",
+                "o3": "\"tier-2\""
+              },
+              {
+                "_id": "r004",
+                "i1": "[700..750)",
+                "i2": "> 0.35",
+                "o1": "\"fair\"",
+                "o2": "150000",
+                "o3": "\"tier-3\""
+              },
+              {
+                "_id": "r005",
+                "i1": "[650..700)",
+                "i2": "<= 0.40",
+                "o1": "\"fair\"",
+                "o2": "100000",
+                "o3": "\"tier-3\""
+              },
+              {
+                "_id": "r006",
+                "i1": "[650..700)",
+                "i2": "> 0.40",
+                "o1": "\"poor\"",
+                "o2": "50000",
+                "o3": "\"tier-4\""
+              },
+              {
+                "_id": "r007",
+                "i1": "[600..650)",
+                "i2": "",
+                "o1": "\"poor\"",
+                "o2": "25000",
+                "o3": "\"tier-4\""
+              },
+              {
+                "_id": "r008",
+                "i1": "< 600",
+                "i2": "",
+                "o1": "\"denied\"",
+                "o2": "0",
+                "o3": "\"ineligible\""
+              }
+            ]
+          }
+        },
+        {
+          "id": "credit-score-out",
+          "name": "Output",
+          "type": "outputNode",
+          "position": {
+            "x": 160,
+            "y": 460
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "credit-score-e1",
+          "type": "edge",
+          "sourceId": "credit-score-in",
+          "targetId": "credit-score-dt"
+        },
+        {
+          "id": "credit-score-e2",
+          "type": "edge",
+          "sourceId": "credit-score-dt",
+          "targetId": "credit-score-out"
+        }
+      ]
+    },
+    "scenarios": [
+      {
+        "id": "excellent",
+        "label": "Strong score, low debt",
+        "description": "A score of 780 with 25% debt-to-income rates excellent.",
+        "input": {
+          "creditScore": 780,
+          "debtToIncomeRatio": 0.25
+        },
+        "expected": {
+          "rating": "excellent",
+          "maxLoanAmount": 500000,
+          "interestRateTier": "tier-1"
+        }
+      },
+      {
+        "id": "good-high-debt",
+        "label": "Good score, high debt",
+        "description": "A strong score with 45% debt-to-income rates good.",
+        "input": {
+          "creditScore": 760,
+          "debtToIncomeRatio": 0.45
+        },
+        "expected": {
+          "rating": "good",
+          "maxLoanAmount": 300000,
+          "interestRateTier": "tier-2"
+        }
+      },
+      {
+        "id": "fair",
+        "label": "Fair score",
+        "description": "A score of 670 with 35% debt-to-income rates fair.",
+        "input": {
+          "creditScore": 670,
+          "debtToIncomeRatio": 0.35
+        },
+        "expected": {
+          "rating": "fair",
+          "maxLoanAmount": 100000,
+          "interestRateTier": "tier-3"
+        }
+      },
+      {
+        "id": "denied",
+        "label": "Score below 600",
+        "description": "Applications below 600 are denied.",
+        "input": {
+          "creditScore": 560,
+          "debtToIncomeRatio": 0.2
+        },
+        "expected": {
+          "rating": "denied",
+          "maxLoanAmount": 0,
+          "interestRateTier": "ineligible"
+        }
+      }
+    ]
+  },
+  "discount-tier": {
+    "document": {
+      "nodes": [
+        {
+          "id": "disc-tier-in",
+          "name": "Input",
+          "type": "inputNode",
+          "position": {
+            "x": 160,
+            "y": 40
+          }
+        },
+        {
+          "id": "disc-tier-dt",
+          "name": "Customer Discount Tiers",
+          "type": "decisionTableNode",
+          "position": {
+            "x": 160,
+            "y": 220
+          },
+          "content": {
+            "hitPolicy": "first",
+            "passThrough": false,
+            "inputs": [
+              {
+                "id": "i1",
+                "name": "Order Value",
+                "field": "orderValue"
+              },
+              {
+                "id": "i2",
+                "name": "Customer Type",
+                "field": "customerType"
+              }
+            ],
+            "outputs": [
+              {
+                "id": "o1",
+                "name": "Discount %",
+                "field": "discountPct"
+              },
+              {
+                "id": "o2",
+                "name": "Free Shipping",
+                "field": "freeShipping"
+              }
+            ],
+            "rules": [
+              {
+                "_id": "r001",
+                "i1": "",
+                "i2": "\"vip\"",
+                "o1": "20",
+                "o2": "true"
+              },
+              {
+                "_id": "r002",
+                "i1": ">= 1000",
+                "i2": "\"premium\"",
+                "o1": "15",
+                "o2": "true"
+              },
+              {
+                "_id": "r003",
+                "i1": "[500..1000)",
+                "i2": "\"premium\"",
+                "o1": "12",
+                "o2": "false"
+              },
+              {
+                "_id": "r004",
+                "i1": "< 500",
+                "i2": "\"premium\"",
+                "o1": "10",
+                "o2": "false"
+              },
+              {
+                "_id": "r005",
+                "i1": ">= 2000",
+                "i2": "\"standard\"",
+                "o1": "5",
+                "o2": "true"
+              },
+              {
+                "_id": "r006",
+                "i1": "[500..2000)",
+                "i2": "\"standard\"",
+                "o1": "3",
+                "o2": "false"
+              },
+              {
+                "_id": "r007",
+                "i1": "< 500",
+                "i2": "\"standard\"",
+                "o1": "0",
+                "o2": "false"
+              }
+            ]
+          }
+        },
+        {
+          "id": "disc-tier-out",
+          "name": "Output",
+          "type": "outputNode",
+          "position": {
+            "x": 160,
+            "y": 460
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "disc-tier-e1",
+          "type": "edge",
+          "sourceId": "disc-tier-in",
+          "targetId": "disc-tier-dt"
+        },
+        {
+          "id": "disc-tier-e2",
+          "type": "edge",
+          "sourceId": "disc-tier-dt",
+          "targetId": "disc-tier-out"
+        }
+      ]
+    },
+    "scenarios": [
+      {
+        "id": "vip",
+        "label": "VIP customer",
+        "description": "VIP customers always get 20% and free delivery.",
+        "input": {
+          "orderValue": 300,
+          "customerType": "vip"
+        },
+        "expected": {
+          "discountPct": 20,
+          "freeShipping": true
+        }
+      },
+      {
+        "id": "premium-large",
+        "label": "Premium order of 1,500",
+        "description": "Premium orders from 1,000 get 15% and free delivery.",
+        "input": {
+          "orderValue": 1500,
+          "customerType": "premium"
+        },
+        "expected": {
+          "discountPct": 15,
+          "freeShipping": true
+        }
+      },
+      {
+        "id": "standard-mid",
+        "label": "Standard order of 800",
+        "description": "Standard orders between 500 and 2,000 get 3%.",
+        "input": {
+          "orderValue": 800,
+          "customerType": "standard"
+        },
+        "expected": {
+          "discountPct": 3,
+          "freeShipping": false
+        }
+      },
+      {
+        "id": "standard-small",
+        "label": "Small standard order",
+        "description": "Standard orders under 500 get no discount.",
+        "input": {
+          "orderValue": 120,
+          "customerType": "standard"
+        },
+        "expected": {
+          "discountPct": 0,
+          "freeShipping": false
+        }
+      }
+    ]
+  },
+  "employee-expense-approval": {
+    "document": {
+      "nodes": [
+        {
+          "id": "exp-approv-in",
+          "name": "Input",
+          "type": "inputNode",
+          "position": {
+            "x": 160,
+            "y": 40
+          }
+        },
+        {
+          "id": "exp-approv-dt",
+          "name": "Employee Expense Approval Routing",
+          "type": "decisionTableNode",
+          "position": {
+            "x": 160,
+            "y": 220
+          },
+          "content": {
+            "hitPolicy": "first",
+            "passThrough": false,
+            "inputs": [
+              {
+                "id": "i1",
+                "name": "Amount",
+                "field": "amount"
+              },
+              {
+                "id": "i2",
+                "name": "Category",
+                "field": "category"
+              },
+              {
+                "id": "i3",
+                "name": "Employee Level",
+                "field": "employeeLevel"
+              }
+            ],
+            "outputs": [
+              {
+                "id": "o1",
+                "name": "Approver",
+                "field": "approver"
+              },
+              {
+                "id": "o2",
+                "name": "Auto Approve",
+                "field": "autoApprove"
+              },
+              {
+                "id": "o3",
+                "name": "Requires Receipt",
+                "field": "requiresReceipt"
+              }
+            ],
+            "rules": [
+              {
+                "_id": "r001",
+                "i1": "<= 25",
+                "i2": "\"meals\"",
+                "i3": "",
+                "o1": "\"auto\"",
+                "o2": "true",
+                "o3": "false"
+              },
+              {
+                "_id": "r002",
+                "i1": "<= 100",
+                "i2": "\"meals\"",
+                "i3": "",
+                "o1": "\"manager\"",
+                "o2": "false",
+                "o3": "true"
+              },
+              {
+                "_id": "r003",
+                "i1": "<= 500",
+                "i2": "\"travel\"",
+                "i3": "\"senior\"",
+                "o1": "\"manager\"",
+                "o2": "false",
+                "o3": "true"
+              },
+              {
+                "_id": "r004",
+                "i1": "<= 1000",
+                "i2": "\"travel\"",
+                "i3": "\"senior\"",
+                "o1": "\"director\"",
+                "o2": "false",
+                "o3": "true"
+              },
+              {
+                "_id": "r005",
+                "i1": "> 1000",
+                "i2": "\"travel\"",
+                "i3": "",
+                "o1": "\"VP\"",
+                "o2": "false",
+                "o3": "true"
+              },
+              {
+                "_id": "r006",
+                "i1": "<= 500",
+                "i2": "\"equipment\"",
+                "i3": "\"junior\"",
+                "o1": "\"manager\"",
+                "o2": "false",
+                "o3": "true"
+              },
+              {
+                "_id": "r007",
+                "i1": "<= 2000",
+                "i2": "\"equipment\"",
+                "i3": "\"senior\"",
+                "o1": "\"director\"",
+                "o2": "false",
+                "o3": "true"
+              },
+              {
+                "_id": "r008",
+                "i1": "> 2000",
+                "i2": "\"equipment\"",
+                "i3": "",
+                "o1": "\"VP\"",
+                "o2": "false",
+                "o3": "true"
+              },
+              {
+                "_id": "r009",
+                "i1": "<= 2000",
+                "i2": "\"training\"",
+                "i3": "",
+                "o1": "\"HR\"",
+                "o2": "false",
+                "o3": "true"
+              },
+              {
+                "_id": "r010",
+                "i1": "<= 50",
+                "i2": "\"other\"",
+                "i3": "",
+                "o1": "\"auto\"",
+                "o2": "true",
+                "o3": "false"
+              },
+              {
+                "_id": "r011",
+                "i1": "> 50",
+                "i2": "\"other\"",
+                "i3": "",
+                "o1": "\"manager\"",
+                "o2": "false",
+                "o3": "true"
+              }
+            ]
+          }
+        },
+        {
+          "id": "exp-approv-out",
+          "name": "Output",
+          "type": "outputNode",
+          "position": {
+            "x": 160,
+            "y": 460
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "exp-approv-e1",
+          "type": "edge",
+          "sourceId": "exp-approv-in",
+          "targetId": "exp-approv-dt"
+        },
+        {
+          "id": "exp-approv-e2",
+          "type": "edge",
+          "sourceId": "exp-approv-dt",
+          "targetId": "exp-approv-out"
+        }
+      ]
+    },
+    "scenarios": [
+      {
+        "id": "team-lunch",
+        "label": "Coffee for a client visit",
+        "description": "Meals up to 25 are approved automatically.",
+        "input": {
+          "amount": 20,
+          "category": "meals",
+          "employeeLevel": "junior"
+        },
+        "expected": {
+          "approver": "auto",
+          "autoApprove": true,
+          "requiresReceipt": false
+        }
+      },
+      {
+        "id": "senior-travel",
+        "label": "Senior staff travel",
+        "description": "Senior travel up to 500 goes to their manager.",
+        "input": {
+          "amount": 450,
+          "category": "travel",
+          "employeeLevel": "senior"
+        },
+        "expected": {
+          "approver": "manager",
+          "autoApprove": false,
+          "requiresReceipt": true
+        }
+      },
+      {
+        "id": "big-equipment",
+        "label": "New laptop of 2,500",
+        "description": "Equipment above 2,000 goes to the VP.",
+        "input": {
+          "amount": 2500,
+          "category": "equipment",
+          "employeeLevel": "senior"
+        },
+        "expected": {
+          "approver": "VP",
+          "autoApprove": false,
+          "requiresReceipt": true
+        }
+      },
+      {
+        "id": "training",
+        "label": "Training course",
+        "description": "Training goes to HR.",
+        "input": {
+          "amount": 900,
+          "category": "training",
+          "employeeLevel": "junior"
+        },
+        "expected": {
+          "approver": "HR",
+          "autoApprove": false,
+          "requiresReceipt": true
+        }
+      }
+    ]
+  },
+  "inventory-reorder": {
+    "document": {
+      "nodes": [
+        {
+          "id": "inv-reorder-in",
+          "name": "Input",
+          "type": "inputNode",
+          "position": {
+            "x": 160,
+            "y": 40
+          }
+        },
+        {
+          "id": "inv-reorder-dt",
+          "name": "Inventory Reorder Point Calculation",
+          "type": "decisionTableNode",
+          "position": {
+            "x": 160,
+            "y": 220
+          },
+          "content": {
+            "hitPolicy": "first",
+            "passThrough": false,
+            "inputs": [
+              {
+                "id": "i1",
+                "name": "Current Stock",
+                "field": "currentStock"
+              },
+              {
+                "id": "i2",
+                "name": "Avg Daily Sales",
+                "field": "avgDailySales"
+              },
+              {
+                "id": "i3",
+                "name": "Lead Time (days)",
+                "field": "leadTimeDays"
+              },
+              {
+                "id": "i4",
+                "name": "Category",
+                "field": "category"
+              }
+            ],
+            "outputs": [
+              {
+                "id": "o1",
+                "name": "Reorder Now",
+                "field": "reorderNow"
+              },
+              {
+                "id": "o2",
+                "name": "Reorder Quantity",
+                "field": "reorderQuantity"
+              },
+              {
+                "id": "o3",
+                "name": "Urgency",
+                "field": "urgency"
+              }
+            ],
+            "rules": [
+              {
+                "_id": "r001",
+                "i1": "<= 0",
+                "i2": "",
+                "i3": "",
+                "i4": "",
+                "o1": "true",
+                "o2": "200",
+                "o3": "\"critical\""
+              },
+              {
+                "_id": "r002",
+                "i1": "<= 10",
+                "i2": "> 5",
+                "i3": "> 7",
+                "i4": "\"perishable\"",
+                "o1": "true",
+                "o2": "100",
+                "o3": "\"critical\""
+              },
+              {
+                "_id": "r003",
+                "i1": "<= 20",
+                "i2": "> 5",
+                "i3": "> 7",
+                "i4": "",
+                "o1": "true",
+                "o2": "150",
+                "o3": "\"high\""
+              },
+              {
+                "_id": "r004",
+                "i1": "<= 50",
+                "i2": "> 10",
+                "i3": "> 5",
+                "i4": "\"electronics\"",
+                "o1": "true",
+                "o2": "100",
+                "o3": "\"high\""
+              },
+              {
+                "_id": "r005",
+                "i1": "<= 30",
+                "i2": "> 3",
+                "i3": "<= 7",
+                "i4": "",
+                "o1": "true",
+                "o2": "75",
+                "o3": "\"medium\""
+              },
+              {
+                "_id": "r006",
+                "i1": "<= 100",
+                "i2": "> 15",
+                "i3": ">= 10",
+                "i4": "",
+                "o1": "true",
+                "o2": "200",
+                "o3": "\"medium\""
+              },
+              {
+                "_id": "r007",
+                "i1": "<= 50",
+                "i2": "<= 3",
+                "i3": "<= 5",
+                "i4": "",
+                "o1": "false",
+                "o2": "50",
+                "o3": "\"low\""
+              },
+              {
+                "_id": "r008",
+                "i1": "> 100",
+                "i2": "",
+                "i3": "",
+                "i4": "",
+                "o1": "false",
+                "o2": "0",
+                "o3": "\"ok\""
+              }
+            ]
+          }
+        },
+        {
+          "id": "inv-reorder-out",
+          "name": "Output",
+          "type": "outputNode",
+          "position": {
+            "x": 160,
+            "y": 460
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "inv-reorder-e1",
+          "type": "edge",
+          "sourceId": "inv-reorder-in",
+          "targetId": "inv-reorder-dt"
+        },
+        {
+          "id": "inv-reorder-e2",
+          "type": "edge",
+          "sourceId": "inv-reorder-dt",
+          "targetId": "inv-reorder-out"
+        }
+      ]
+    },
+    "scenarios": [
+      {
+        "id": "out-of-stock",
+        "label": "Out of stock",
+        "description": "No stock left: reorder 200 now.",
+        "input": {
+          "currentStock": 0,
+          "avgDailySales": 12,
+          "leadTimeDays": 5,
+          "category": "grocery"
+        },
+        "expected": {
+          "reorderNow": true,
+          "reorderQuantity": 200,
+          "urgency": "critical"
+        }
+      },
+      {
+        "id": "fast-mover-long-lead",
+        "label": "Fast seller, long lead time",
+        "description": "20 left, selling 8 a day with a 10-day lead time.",
+        "input": {
+          "currentStock": 20,
+          "avgDailySales": 8,
+          "leadTimeDays": 10,
+          "category": "apparel"
+        },
+        "expected": {
+          "reorderNow": true,
+          "reorderQuantity": 150,
+          "urgency": "high"
+        }
+      },
+      {
+        "id": "slow-mover",
+        "label": "Slow seller",
+        "description": "Slow sellers with a short lead time can wait.",
+        "input": {
+          "currentStock": 40,
+          "avgDailySales": 2,
+          "leadTimeDays": 3,
+          "category": "home"
+        },
+        "expected": {
+          "reorderNow": false,
+          "reorderQuantity": 50,
+          "urgency": "low"
+        }
+      },
+      {
+        "id": "well-stocked",
+        "label": "Well stocked",
+        "description": "More than 100 on hand: nothing to order.",
+        "input": {
+          "currentStock": 240,
+          "avgDailySales": 6,
+          "leadTimeDays": 7,
+          "category": "grocery"
+        },
+        "expected": {
+          "reorderNow": false,
+          "reorderQuantity": 0,
+          "urgency": "ok"
+        }
+      }
+    ]
+  },
+  "invoice-approval": {
+    "document": {
+      "nodes": [
+        {
+          "id": "inv-apr-in",
+          "name": "Input",
+          "type": "inputNode",
+          "position": {
+            "x": 160,
+            "y": 40
+          }
+        },
+        {
+          "id": "inv-apr-dt",
+          "name": "Invoice Approval Routing",
+          "type": "decisionTableNode",
+          "position": {
+            "x": 160,
+            "y": 220
+          },
+          "content": {
+            "hitPolicy": "first",
+            "passThrough": false,
+            "inputs": [
+              {
+                "id": "i1",
+                "name": "Amount",
+                "field": "amount"
+              },
+              {
+                "id": "i2",
+                "name": "Department",
+                "field": "department"
+              }
+            ],
+            "outputs": [
+              {
+                "id": "o1",
+                "name": "Approver",
+                "field": "approver"
+              },
+              {
+                "id": "o2",
+                "name": "Requires Signature",
+                "field": "requiresSign"
+              }
+            ],
+            "rules": [
+              {
+                "_id": "r006",
+                "i1": "< 5000",
+                "i2": "\"IT\"",
+                "o1": "\"IT-director\"",
+                "o2": "false"
+              },
+              {
+                "_id": "r007",
+                "i1": ">= 5000",
+                "i2": "\"IT\"",
+                "o1": "\"CTO\"",
+                "o2": "true"
+              },
+              {
+                "_id": "r008",
+                "i1": "< 2000",
+                "i2": "\"HR\"",
+                "o1": "\"HR-manager\"",
+                "o2": "false"
+              },
+              {
+                "_id": "r009",
+                "i1": ">= 2000",
+                "i2": "\"HR\"",
+                "o1": "\"CHRO\"",
+                "o2": "true"
+              },
+              {
+                "_id": "r001",
+                "i1": "< 500",
+                "i2": "",
+                "o1": "\"manager\"",
+                "o2": "false"
+              },
+              {
+                "_id": "r002",
+                "i1": "[500..1000)",
+                "i2": "",
+                "o1": "\"manager\"",
+                "o2": "true"
+              },
+              {
+                "_id": "r003",
+                "i1": "[1000..5000)",
+                "i2": "",
+                "o1": "\"director\"",
+                "o2": "true"
+              },
+              {
+                "_id": "r004",
+                "i1": "[5000..10000)",
+                "i2": "",
+                "o1": "\"director\"",
+                "o2": "true"
+              },
+              {
+                "_id": "r005",
+                "i1": ">= 10000",
+                "i2": "",
+                "o1": "\"CFO\"",
+                "o2": "true"
+              }
+            ]
+          }
+        },
+        {
+          "id": "inv-apr-out",
+          "name": "Output",
+          "type": "outputNode",
+          "position": {
+            "x": 160,
+            "y": 460
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "inv-apr-e1",
+          "type": "edge",
+          "sourceId": "inv-apr-in",
+          "targetId": "inv-apr-dt"
+        },
+        {
+          "id": "inv-apr-e2",
+          "type": "edge",
+          "sourceId": "inv-apr-dt",
+          "targetId": "inv-apr-out"
+        }
+      ]
+    },
+    "scenarios": [
+      {
+        "id": "small-invoice",
+        "label": "Small supplier invoice",
+        "description": "Below 500 a manager approves without a signature.",
+        "input": {
+          "amount": 350,
+          "department": "Sales"
+        },
+        "expected": {
+          "approver": "manager",
+          "requiresSign": false
+        }
+      },
+      {
+        "id": "mid-invoice",
+        "label": "Invoice of 2,400",
+        "description": "Between 1,000 and 5,000 a director signs.",
+        "input": {
+          "amount": 2400,
+          "department": "Operations"
+        },
+        "expected": {
+          "approver": "director",
+          "requiresSign": true
+        }
+      },
+      {
+        "id": "it-large",
+        "label": "Large IT invoice",
+        "description": "IT invoices from 5,000 go to the CTO.",
+        "input": {
+          "amount": 7800,
+          "department": "IT"
+        },
+        "expected": {
+          "approver": "CTO",
+          "requiresSign": true
+        }
+      },
+      {
+        "id": "hr-small",
+        "label": "Small HR invoice",
+        "description": "HR invoices under 2,000 go to the HR manager.",
+        "input": {
+          "amount": 1200,
+          "department": "HR"
+        },
+        "expected": {
+          "approver": "HR-manager",
+          "requiresSign": false
+        }
+      },
+      {
+        "id": "cfo-invoice",
+        "label": "Invoice of 25,000",
+        "description": "From 10,000 the CFO approves.",
+        "input": {
+          "amount": 25000,
+          "department": "Purchasing"
+        },
+        "expected": {
+          "approver": "CFO",
+          "requiresSign": true
+        }
+      }
+    ]
+  },
+  "loan-approval": {
+    "document": {
+      "nodes": [
+        {
+          "id": "loan-approv-in",
+          "name": "Input",
+          "type": "inputNode",
+          "position": {
+            "x": 160,
+            "y": 40
+          }
+        },
+        {
+          "id": "loan-approv-dt",
+          "name": "Loan Approval Screening",
+          "type": "decisionTableNode",
+          "position": {
+            "x": 160,
+            "y": 220
+          },
+          "content": {
+            "hitPolicy": "first",
+            "passThrough": false,
+            "inputs": [
+              {
+                "id": "i1",
+                "name": "Credit Score",
+                "field": "creditScore"
+              },
+              {
+                "id": "i2",
+                "name": "Annual Income",
+                "field": "annualIncome"
+              },
+              {
+                "id": "i3",
+                "name": "Loan Amount",
+                "field": "loanAmount"
+              },
+              {
+                "id": "i4",
+                "name": "Employment Years",
+                "field": "employmentYears"
+              }
+            ],
+            "outputs": [
+              {
+                "id": "o1",
+                "name": "Approved",
+                "field": "approved"
+              },
+              {
+                "id": "o2",
+                "name": "Interest Rate (%)",
+                "field": "interestRate"
+              },
+              {
+                "id": "o3",
+                "name": "Max Amount",
+                "field": "maxAmount"
+              },
+              {
+                "id": "o4",
+                "name": "Conditions",
+                "field": "conditions"
+              }
+            ],
+            "rules": [
+              {
+                "_id": "r001",
+                "i1": ">= 750",
+                "i2": ">= 80000",
+                "i3": "<= 400000",
+                "i4": ">= 3",
+                "o1": "true",
+                "o2": "3.5",
+                "o3": "500000",
+                "o4": "\"none\""
+              },
+              {
+                "_id": "r002",
+                "i1": ">= 750",
+                "i2": ">= 40000",
+                "i3": "<= 200000",
+                "i4": ">= 2",
+                "o1": "true",
+                "o2": "4.0",
+                "o3": "250000",
+                "o4": "\"none\""
+              },
+              {
+                "_id": "r003",
+                "i1": ">= 700",
+                "i2": ">= 60000",
+                "i3": "<= 300000",
+                "i4": ">= 3",
+                "o1": "true",
+                "o2": "5.0",
+                "o3": "350000",
+                "o4": "\"income-verification\""
+              },
+              {
+                "_id": "r004",
+                "i1": ">= 700",
+                "i2": ">= 40000",
+                "i3": "<= 150000",
+                "i4": ">= 2",
+                "o1": "true",
+                "o2": "5.5",
+                "o3": "180000",
+                "o4": "\"income-verification\""
+              },
+              {
+                "_id": "r005",
+                "i1": ">= 650",
+                "i2": ">= 50000",
+                "i3": "<= 100000",
+                "i4": ">= 3",
+                "o1": "true",
+                "o2": "7.0",
+                "o3": "120000",
+                "o4": "\"collateral-required\""
+              },
+              {
+                "_id": "r006",
+                "i1": ">= 650",
+                "i2": ">= 30000",
+                "i3": "<= 50000",
+                "i4": ">= 2",
+                "o1": "true",
+                "o2": "7.5",
+                "o3": "60000",
+                "o4": "\"collateral-required\""
+              },
+              {
+                "_id": "r007",
+                "i1": ">= 600",
+                "i2": ">= 40000",
+                "i3": "<= 30000",
+                "i4": ">= 5",
+                "o1": "true",
+                "o2": "9.0",
+                "o3": "35000",
+                "o4": "\"collateral-and-cosigner\""
+              },
+              {
+                "_id": "r008",
+                "i1": "< 600",
+                "i2": "",
+                "i3": "",
+                "i4": "",
+                "o1": "false",
+                "o2": "0",
+                "o3": "0",
+                "o4": "\"denied-credit-score\""
+              },
+              {
+                "_id": "r009",
+                "i1": "",
+                "i2": "< 20000",
+                "i3": "",
+                "i4": "",
+                "o1": "false",
+                "o2": "0",
+                "o3": "0",
+                "o4": "\"denied-income\""
+              },
+              {
+                "_id": "r010",
+                "i1": "",
+                "i2": "",
+                "i3": "",
+                "i4": "< 1",
+                "o1": "false",
+                "o2": "0",
+                "o3": "0",
+                "o4": "\"denied-employment\""
+              }
+            ]
+          }
+        },
+        {
+          "id": "loan-approv-out",
+          "name": "Output",
+          "type": "outputNode",
+          "position": {
+            "x": 160,
+            "y": 460
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "loan-approv-e1",
+          "type": "edge",
+          "sourceId": "loan-approv-in",
+          "targetId": "loan-approv-dt"
+        },
+        {
+          "id": "loan-approv-e2",
+          "type": "edge",
+          "sourceId": "loan-approv-dt",
+          "targetId": "loan-approv-out"
+        }
+      ]
+    },
+    "scenarios": [
+      {
+        "id": "prime",
+        "label": "Prime applicant",
+        "description": "Strong score and income: approved at 3.5%.",
+        "input": {
+          "creditScore": 790,
+          "annualIncome": 120000,
+          "loanAmount": 300000,
+          "employmentYears": 6
+        },
+        "expected": {
+          "approved": true,
+          "interestRate": 3.5,
+          "maxAmount": 500000,
+          "conditions": "none"
+        }
+      },
+      {
+        "id": "verify-income",
+        "label": "Good applicant, income check",
+        "description": "A 720 score is approved after income verification.",
+        "input": {
+          "creditScore": 720,
+          "annualIncome": 65000,
+          "loanAmount": 200000,
+          "employmentYears": 4
+        },
+        "expected": {
+          "approved": true,
+          "interestRate": 5,
+          "maxAmount": 350000,
+          "conditions": "income-verification"
+        }
+      },
+      {
+        "id": "low-score",
+        "label": "Score below 600",
+        "description": "Applicants below 600 are denied.",
+        "input": {
+          "creditScore": 580,
+          "annualIncome": 90000,
+          "loanAmount": 50000,
+          "employmentYears": 8
+        },
+        "expected": {
+          "approved": false,
+          "interestRate": 0,
+          "maxAmount": 0,
+          "conditions": "denied-credit-score"
+        }
+      },
+      {
+        "id": "low-income",
+        "label": "Low income",
+        "description": "Income below 20,000 is denied.",
+        "input": {
+          "creditScore": 640,
+          "annualIncome": 15000,
+          "loanAmount": 20000,
+          "employmentYears": 3
+        },
+        "expected": {
+          "approved": false,
+          "interestRate": 0,
+          "maxAmount": 0,
+          "conditions": "denied-income"
+        }
+      }
+    ]
+  },
+  "payment-terms": {
+    "document": {
+      "nodes": [
+        {
+          "id": "pay-terms-in",
+          "name": "Input",
+          "type": "inputNode",
+          "position": {
+            "x": 160,
+            "y": 40
+          }
+        },
+        {
+          "id": "pay-terms-dt",
+          "name": "Customer Payment Terms Assignment",
+          "type": "decisionTableNode",
+          "position": {
+            "x": 160,
+            "y": 220
+          },
+          "content": {
+            "hitPolicy": "first",
+            "passThrough": false,
+            "inputs": [
+              {
+                "id": "i1",
+                "name": "Credit Limit",
+                "field": "creditLimit"
+              },
+              {
+                "id": "i2",
+                "name": "Payment History",
+                "field": "paymentHistory"
+              },
+              {
+                "id": "i3",
+                "name": "Account Age (months)",
+                "field": "accountAge"
+              }
+            ],
+            "outputs": [
+              {
+                "id": "o1",
+                "name": "Net Days",
+                "field": "netDays"
+              },
+              {
+                "id": "o2",
+                "name": "Early Discount %",
+                "field": "earlyDiscountPct"
+              },
+              {
+                "id": "o3",
+                "name": "Requires Deposit",
+                "field": "requiresDeposit"
+              }
+            ],
+            "rules": [
+              {
+                "_id": "r001",
+                "i1": ">= 50000",
+                "i2": "\"excellent\"",
+                "i3": ">= 24",
+                "o1": "60",
+                "o2": "2",
+                "o3": "false"
+              },
+              {
+                "_id": "r002",
+                "i1": ">= 50000",
+                "i2": "\"good\"",
+                "i3": ">= 12",
+                "o1": "45",
+                "o2": "1.5",
+                "o3": "false"
+              },
+              {
+                "_id": "r003",
+                "i1": ">= 10000",
+                "i2": "\"excellent\"",
+                "i3": ">= 12",
+                "o1": "45",
+                "o2": "2",
+                "o3": "false"
+              },
+              {
+                "_id": "r004",
+                "i1": ">= 10000",
+                "i2": "\"good\"",
+                "i3": ">= 6",
+                "o1": "30",
+                "o2": "1",
+                "o3": "false"
+              },
+              {
+                "_id": "r005",
+                "i1": ">= 5000",
+                "i2": "\"excellent\"",
+                "i3": "",
+                "o1": "30",
+                "o2": "1",
+                "o3": "false"
+              },
+              {
+                "_id": "r006",
+                "i1": ">= 5000",
+                "i2": "\"good\"",
+                "i3": "",
+                "o1": "30",
+                "o2": "0.5",
+                "o3": "false"
+              },
+              {
+                "_id": "r007",
+                "i1": "",
+                "i2": "\"fair\"",
+                "i3": ">= 12",
+                "o1": "15",
+                "o2": "0",
+                "o3": "true"
+              },
+              {
+                "_id": "r008",
+                "i1": "",
+                "i2": "\"poor\"",
+                "i3": "",
+                "o1": "0",
+                "o2": "0",
+                "o3": "true"
+              },
+              {
+                "_id": "r009",
+                "i1": "< 1000",
+                "i2": "",
+                "i3": "< 6",
+                "o1": "0",
+                "o2": "0",
+                "o3": "true"
+              }
+            ]
+          }
+        },
+        {
+          "id": "pay-terms-out",
+          "name": "Output",
+          "type": "outputNode",
+          "position": {
+            "x": 160,
+            "y": 460
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "pay-terms-e1",
+          "type": "edge",
+          "sourceId": "pay-terms-in",
+          "targetId": "pay-terms-dt"
+        },
+        {
+          "id": "pay-terms-e2",
+          "type": "edge",
+          "sourceId": "pay-terms-dt",
+          "targetId": "pay-terms-out"
+        }
+      ]
+    },
+    "scenarios": [
+      {
+        "id": "top-customer",
+        "label": "Long-standing top customer",
+        "description": "High limit, excellent history and two years: net 60.",
+        "input": {
+          "creditLimit": 75000,
+          "paymentHistory": "excellent",
+          "accountAge": 30
+        },
+        "expected": {
+          "netDays": 60,
+          "earlyDiscountPct": 2,
+          "requiresDeposit": false
+        }
+      },
+      {
+        "id": "good-mid",
+        "label": "Good payer, mid limit",
+        "description": "Good history with a 15,000 limit: net 30.",
+        "input": {
+          "creditLimit": 15000,
+          "paymentHistory": "good",
+          "accountAge": 8
+        },
+        "expected": {
+          "netDays": 30,
+          "earlyDiscountPct": 1,
+          "requiresDeposit": false
+        }
+      },
+      {
+        "id": "fair-payer",
+        "label": "Late payer",
+        "description": "Fair history: net 15 with a deposit.",
+        "input": {
+          "creditLimit": 3000,
+          "paymentHistory": "fair",
+          "accountAge": 18
+        },
+        "expected": {
+          "netDays": 15,
+          "earlyDiscountPct": 0,
+          "requiresDeposit": true
+        }
+      },
+      {
+        "id": "poor-payer",
+        "label": "Poor payment history",
+        "description": "Poor history pays upfront with a deposit.",
+        "input": {
+          "creditLimit": 20000,
+          "paymentHistory": "poor",
+          "accountAge": 40
+        },
+        "expected": {
+          "netDays": 0,
+          "earlyDiscountPct": 0,
+          "requiresDeposit": true
+        }
+      }
+    ]
+  },
+  "priority-routing": {
+    "document": {
+      "nodes": [
+        {
+          "id": "prio-route-in",
+          "name": "Input",
+          "type": "inputNode",
+          "position": {
+            "x": 160,
+            "y": 40
+          }
+        },
+        {
+          "id": "prio-route-dt",
+          "name": "Work Item Priority Routing",
+          "type": "decisionTableNode",
+          "position": {
+            "x": 160,
+            "y": 220
+          },
+          "content": {
+            "hitPolicy": "first",
+            "passThrough": false,
+            "inputs": [
+              {
+                "id": "i1",
+                "name": "Urgency",
+                "field": "urgency"
+              },
+              {
+                "id": "i2",
+                "name": "Impact",
+                "field": "impact"
+              },
+              {
+                "id": "i3",
+                "name": "Due Date",
+                "field": "dueDate"
+              }
+            ],
+            "outputs": [
+              {
+                "id": "o1",
+                "name": "Assign Team",
+                "field": "assignTeam"
+              },
+              {
+                "id": "o2",
+                "name": "Escalate",
+                "field": "escalate"
+              },
+              {
+                "id": "o3",
+                "name": "Target Hours",
+                "field": "targetHours"
+              }
+            ],
+            "rules": [
+              {
+                "_id": "r001",
+                "i1": "\"critical\"",
+                "i2": "\"organization\"",
+                "i3": "\"today\"",
+                "o1": "\"executive-response\"",
+                "o2": "true",
+                "o3": "1"
+              },
+              {
+                "_id": "r002",
+                "i1": "\"critical\"",
+                "i2": "\"organization\"",
+                "i3": "\"this-week\"",
+                "o1": "\"executive-response\"",
+                "o2": "true",
+                "o3": "2"
+              },
+              {
+                "_id": "r003",
+                "i1": "\"critical\"",
+                "i2": "\"department\"",
+                "i3": "\"today\"",
+                "o1": "\"senior-team\"",
+                "o2": "true",
+                "o3": "2"
+              },
+              {
+                "_id": "r004",
+                "i1": "\"critical\"",
+                "i2": "",
+                "i3": "",
+                "o1": "\"senior-team\"",
+                "o2": "true",
+                "o3": "4"
+              },
+              {
+                "_id": "r005",
+                "i1": "\"high\"",
+                "i2": "\"organization\"",
+                "i3": "\"today\"",
+                "o1": "\"senior-team\"",
+                "o2": "true",
+                "o3": "4"
+              },
+              {
+                "_id": "r006",
+                "i1": "\"high\"",
+                "i2": "\"organization\"",
+                "i3": "\"this-week\"",
+                "o1": "\"product-team\"",
+                "o2": "false",
+                "o3": "8"
+              },
+              {
+                "_id": "r007",
+                "i1": "\"high\"",
+                "i2": "\"department\"",
+                "i3": "\"today\"",
+                "o1": "\"product-team\"",
+                "o2": "true",
+                "o3": "6"
+              },
+              {
+                "_id": "r008",
+                "i1": "\"high\"",
+                "i2": "",
+                "i3": "",
+                "o1": "\"product-team\"",
+                "o2": "false",
+                "o3": "16"
+              },
+              {
+                "_id": "r009",
+                "i1": "\"medium\"",
+                "i2": "\"organization\"",
+                "i3": "\"this-week\"",
+                "o1": "\"product-team\"",
+                "o2": "false",
+                "o3": "24"
+              },
+              {
+                "_id": "r010",
+                "i1": "\"medium\"",
+                "i2": "\"department\"",
+                "i3": "\"this-month\"",
+                "o1": "\"standard-team\"",
+                "o2": "false",
+                "o3": "40"
+              },
+              {
+                "_id": "r011",
+                "i1": "\"medium\"",
+                "i2": "",
+                "i3": "",
+                "o1": "\"standard-team\"",
+                "o2": "false",
+                "o3": "48"
+              },
+              {
+                "_id": "r012",
+                "i1": "\"low\"",
+                "i2": "",
+                "i3": "",
+                "o1": "\"backlog-team\"",
+                "o2": "false",
+                "o3": "120"
+              }
+            ]
+          }
+        },
+        {
+          "id": "prio-route-out",
+          "name": "Output",
+          "type": "outputNode",
+          "position": {
+            "x": 160,
+            "y": 460
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "prio-route-e1",
+          "type": "edge",
+          "sourceId": "prio-route-in",
+          "targetId": "prio-route-dt"
+        },
+        {
+          "id": "prio-route-e2",
+          "type": "edge",
+          "sourceId": "prio-route-dt",
+          "targetId": "prio-route-out"
+        }
+      ]
+    },
+    "scenarios": [
+      {
+        "id": "org-outage",
+        "label": "Company-wide outage today",
+        "description": "Critical, organisation-wide and due today: executive response.",
+        "input": {
+          "urgency": "critical",
+          "impact": "organization",
+          "dueDate": "today"
+        },
+        "expected": {
+          "assignTeam": "executive-response",
+          "escalate": true,
+          "targetHours": 1
+        }
+      },
+      {
+        "id": "dept-urgent",
+        "label": "Department issue today",
+        "description": "High urgency for one department today is escalated.",
+        "input": {
+          "urgency": "high",
+          "impact": "department",
+          "dueDate": "today"
+        },
+        "expected": {
+          "assignTeam": "product-team",
+          "escalate": true,
+          "targetHours": 6
+        }
+      },
+      {
+        "id": "routine",
+        "label": "Routine request this month",
+        "description": "Medium department work this month goes to the standard team.",
+        "input": {
+          "urgency": "medium",
+          "impact": "department",
+          "dueDate": "this-month"
+        },
+        "expected": {
+          "assignTeam": "standard-team",
+          "escalate": false,
+          "targetHours": 40
+        }
+      },
+      {
+        "id": "backlog",
+        "label": "Low urgency idea",
+        "description": "Low urgency goes to the backlog.",
+        "input": {
+          "urgency": "low",
+          "impact": "individual",
+          "dueDate": "this-month"
+        },
+        "expected": {
+          "assignTeam": "backlog-team",
+          "escalate": false,
+          "targetHours": 120
+        }
+      }
+    ]
+  },
+  "product-pricing": {
+    "document": {
+      "nodes": [
+        {
+          "id": "prod-price-in",
+          "name": "Input",
+          "type": "inputNode",
+          "position": {
+            "x": 160,
+            "y": 40
+          }
+        },
+        {
+          "id": "prod-price-dt",
+          "name": "Dynamic Product Pricing Tier",
+          "type": "decisionTableNode",
+          "position": {
+            "x": 160,
+            "y": 220
+          },
+          "content": {
+            "hitPolicy": "first",
+            "passThrough": false,
+            "inputs": [
+              {
+                "id": "i1",
+                "name": "Base Cost",
+                "field": "baseCost"
+              },
+              {
+                "id": "i2",
+                "name": "Market Position",
+                "field": "marketPosition"
+              },
+              {
+                "id": "i3",
+                "name": "Season",
+                "field": "season"
+              }
+            ],
+            "outputs": [
+              {
+                "id": "o1",
+                "name": "Selling Price",
+                "field": "sellingPrice"
+              },
+              {
+                "id": "o2",
+                "name": "Margin %",
+                "field": "margin"
+              },
+              {
+                "id": "o3",
+                "name": "Promotion Eligible",
+                "field": "promotionEligible"
+              }
+            ],
+            "rules": [
+              {
+                "_id": "r001",
+                "i1": "",
+                "i2": "\"economy\"",
+                "i3": "\"peak\"",
+                "o1": "baseCost * 1.15",
+                "o2": "13",
+                "o3": "false"
+              },
+              {
+                "_id": "r002",
+                "i1": "",
+                "i2": "\"economy\"",
+                "i3": "\"offpeak\"",
+                "o1": "baseCost * 1.10",
+                "o2": "9",
+                "o3": "true"
+              },
+              {
+                "_id": "r003",
+                "i1": "",
+                "i2": "\"economy\"",
+                "i3": "\"clearance\"",
+                "o1": "baseCost * 1.05",
+                "o2": "5",
+                "o3": "true"
+              },
+              {
+                "_id": "r004",
+                "i1": "",
+                "i2": "\"standard\"",
+                "i3": "\"peak\"",
+                "o1": "baseCost * 1.40",
+                "o2": "29",
+                "o3": "false"
+              },
+              {
+                "_id": "r005",
+                "i1": "",
+                "i2": "\"standard\"",
+                "i3": "\"offpeak\"",
+                "o1": "baseCost * 1.30",
+                "o2": "23",
+                "o3": "true"
+              },
+              {
+                "_id": "r006",
+                "i1": "",
+                "i2": "\"standard\"",
+                "i3": "\"clearance\"",
+                "o1": "baseCost * 1.15",
+                "o2": "13",
+                "o3": "true"
+              },
+              {
+                "_id": "r007",
+                "i1": "",
+                "i2": "\"premium\"",
+                "i3": "\"peak\"",
+                "o1": "baseCost * 2.50",
+                "o2": "60",
+                "o3": "false"
+              },
+              {
+                "_id": "r008",
+                "i1": "",
+                "i2": "\"premium\"",
+                "i3": "\"offpeak\"",
+                "o1": "baseCost * 2.20",
+                "o2": "55",
+                "o3": "false"
+              },
+              {
+                "_id": "r009",
+                "i1": "",
+                "i2": "\"premium\"",
+                "i3": "\"clearance\"",
+                "o1": "baseCost * 1.80",
+                "o2": "44",
+                "o3": "true"
+              }
+            ]
+          }
+        },
+        {
+          "id": "prod-price-out",
+          "name": "Output",
+          "type": "outputNode",
+          "position": {
+            "x": 160,
+            "y": 460
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "prod-price-e1",
+          "type": "edge",
+          "sourceId": "prod-price-in",
+          "targetId": "prod-price-dt"
+        },
+        {
+          "id": "prod-price-e2",
+          "type": "edge",
+          "sourceId": "prod-price-dt",
+          "targetId": "prod-price-out"
+        }
+      ]
+    },
+    "scenarios": [
+      {
+        "id": "economy-peak",
+        "label": "Economy item in season",
+        "description": "Economy items in peak season sell at cost plus 15%.",
+        "input": {
+          "baseCost": 100,
+          "marketPosition": "economy",
+          "season": "peak"
+        },
+        "expected": {
+          "sellingPrice": 115,
+          "margin": 13,
+          "promotionEligible": false
+        }
+      },
+      {
+        "id": "standard-offpeak",
+        "label": "Standard item off season",
+        "description": "Standard items off season sell at cost plus 30%.",
+        "input": {
+          "baseCost": 200,
+          "marketPosition": "standard",
+          "season": "offpeak"
+        },
+        "expected": {
+          "sellingPrice": 260,
+          "margin": 23,
+          "promotionEligible": true
+        }
+      },
+      {
+        "id": "premium-peak",
+        "label": "Premium item in season",
+        "description": "Premium items in season sell at two and a half times cost.",
+        "input": {
+          "baseCost": 400,
+          "marketPosition": "premium",
+          "season": "peak"
+        },
+        "expected": {
+          "sellingPrice": 1000,
+          "margin": 60,
+          "promotionEligible": false
+        }
+      },
+      {
+        "id": "premium-clearance",
+        "label": "Premium clearance",
+        "description": "Premium clearance stock may join promotions.",
+        "input": {
+          "baseCost": 400,
+          "marketPosition": "premium",
+          "season": "clearance"
+        },
+        "expected": {
+          "sellingPrice": 720,
+          "margin": 44,
+          "promotionEligible": true
+        }
+      }
+    ]
+  },
+  "return-policy": {
+    "document": {
+      "nodes": [
+        {
+          "id": "ret-policy-in",
+          "name": "Input",
+          "type": "inputNode",
+          "position": {
+            "x": 160,
+            "y": 40
+          }
+        },
+        {
+          "id": "ret-policy-dt",
+          "name": "Return Policy Rules",
+          "type": "decisionTableNode",
+          "position": {
+            "x": 160,
+            "y": 220
+          },
+          "content": {
+            "hitPolicy": "first",
+            "passThrough": false,
+            "inputs": [
+              {
+                "id": "i1",
+                "name": "Days Since Purchase",
+                "field": "daysSincePurchase"
+              },
+              {
+                "id": "i2",
+                "name": "Product Category",
+                "field": "productCategory"
+              },
+              {
+                "id": "i3",
+                "name": "Condition",
+                "field": "condition"
+              },
+              {
+                "id": "i4",
+                "name": "Has Receipt",
+                "field": "hasReceipt"
+              }
+            ],
+            "outputs": [
+              {
+                "id": "o1",
+                "name": "Return Approved",
+                "field": "returnApproved"
+              },
+              {
+                "id": "o2",
+                "name": "Refund Type",
+                "field": "refundType"
+              },
+              {
+                "id": "o3",
+                "name": "Fee ($)",
+                "field": "fee"
+              }
+            ],
+            "rules": [
+              {
+                "_id": "r001",
+                "i1": "<= 30",
+                "i2": "",
+                "i3": "\"new\"",
+                "i4": "true",
+                "o1": "true",
+                "o2": "\"full\"",
+                "o3": "0"
+              },
+              {
+                "_id": "r002",
+                "i1": "<= 30",
+                "i2": "",
+                "i3": "\"new\"",
+                "i4": "false",
+                "o1": "true",
+                "o2": "\"store-credit\"",
+                "o3": "0"
+              },
+              {
+                "_id": "r003",
+                "i1": "<= 30",
+                "i2": "",
+                "i3": "\"used\"",
+                "i4": "true",
+                "o1": "true",
+                "o2": "\"partial\"",
+                "o3": "15"
+              },
+              {
+                "_id": "r004",
+                "i1": "<= 60",
+                "i2": "\"electronics\"",
+                "i3": "\"new\"",
+                "i4": "true",
+                "o1": "true",
+                "o2": "\"full\"",
+                "o3": "0"
+              },
+              {
+                "_id": "r005",
+                "i1": "<= 60",
+                "i2": "\"electronics\"",
+                "i3": "\"used\"",
+                "i4": "true",
+                "o1": "true",
+                "o2": "\"partial\"",
+                "o3": "25"
+              },
+              {
+                "_id": "r006",
+                "i1": "<= 30",
+                "i2": "",
+                "i3": "\"damaged\"",
+                "i4": "",
+                "o1": "false",
+                "o2": "\"none\"",
+                "o3": "0"
+              },
+              {
+                "_id": "r007",
+                "i1": "[31..90)",
+                "i2": "\"apparel\"",
+                "i3": "\"new\"",
+                "i4": "true",
+                "o1": "true",
+                "o2": "\"store-credit\"",
+                "o3": "0"
+              },
+              {
+                "_id": "r008",
+                "i1": ">= 90",
+                "i2": "\"furniture\"",
+                "i3": "\"new\"",
+                "i4": "true",
+                "o1": "false",
+                "o2": "\"none\"",
+                "o3": "0"
+              },
+              {
+                "_id": "r009",
+                "i1": "> 30",
+                "i2": "",
+                "i3": "\"damaged\"",
+                "i4": "",
+                "o1": "false",
+                "o2": "\"none\"",
+                "o3": "0"
+              },
+              {
+                "_id": "r010",
+                "i1": "> 60",
+                "i2": "",
+                "i3": "",
+                "i4": "",
+                "o1": "false",
+                "o2": "\"none\"",
+                "o3": "0"
+              }
+            ]
+          }
+        },
+        {
+          "id": "ret-policy-out",
+          "name": "Output",
+          "type": "outputNode",
+          "position": {
+            "x": 160,
+            "y": 460
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "ret-policy-e1",
+          "type": "edge",
+          "sourceId": "ret-policy-in",
+          "targetId": "ret-policy-dt"
+        },
+        {
+          "id": "ret-policy-e2",
+          "type": "edge",
+          "sourceId": "ret-policy-dt",
+          "targetId": "ret-policy-out"
+        }
+      ]
+    },
+    "scenarios": [
+      {
+        "id": "new-with-receipt",
+        "label": "Unopened, with receipt",
+        "description": "Within 30 days with a receipt: full refund.",
+        "input": {
+          "daysSincePurchase": 10,
+          "productCategory": "apparel",
+          "condition": "new",
+          "hasReceipt": true
+        },
+        "expected": {
+          "returnApproved": true,
+          "refundType": "full",
+          "fee": 0
+        }
+      },
+      {
+        "id": "no-receipt",
+        "label": "No receipt",
+        "description": "Without a receipt the customer gets store credit.",
+        "input": {
+          "daysSincePurchase": 12,
+          "productCategory": "home",
+          "condition": "new",
+          "hasReceipt": false
+        },
+        "expected": {
+          "returnApproved": true,
+          "refundType": "store-credit",
+          "fee": 0
+        }
+      },
+      {
+        "id": "used-electronics",
+        "label": "Used electronics after 45 days",
+        "description": "Electronics have 60 days, used ones carry a fee.",
+        "input": {
+          "daysSincePurchase": 45,
+          "productCategory": "electronics",
+          "condition": "used",
+          "hasReceipt": true
+        },
+        "expected": {
+          "returnApproved": true,
+          "refundType": "partial",
+          "fee": 25
+        }
+      },
+      {
+        "id": "damaged",
+        "label": "Damaged by the customer",
+        "description": "Damaged items are refused.",
+        "input": {
+          "daysSincePurchase": 5,
+          "productCategory": "home",
+          "condition": "damaged",
+          "hasReceipt": true
+        },
+        "expected": {
+          "returnApproved": false,
+          "refundType": "none",
+          "fee": 0
+        }
+      },
+      {
+        "id": "too-late",
+        "label": "After 75 days",
+        "description": "Past 60 days nothing is taken back.",
+        "input": {
+          "daysSincePurchase": 75,
+          "productCategory": "home",
+          "condition": "new",
+          "hasReceipt": true
+        },
+        "expected": {
+          "returnApproved": false,
+          "refundType": "none",
+          "fee": 0
+        }
+      }
+    ]
+  },
+  "risk-classification": {
+    "document": {
+      "nodes": [
+        {
+          "id": "risk-class-in",
+          "name": "Input",
+          "type": "inputNode",
+          "position": {
+            "x": 160,
+            "y": 40
+          }
+        },
+        {
+          "id": "risk-class-dt",
+          "name": "Transaction Risk Scoring",
+          "type": "decisionTableNode",
+          "position": {
+            "x": 160,
+            "y": 220
+          },
+          "content": {
+            "hitPolicy": "first",
+            "passThrough": false,
+            "inputs": [
+              {
+                "id": "i1",
+                "name": "Amount",
+                "field": "amount"
+              },
+              {
+                "id": "i2",
+                "name": "Country Risk Tier",
+                "field": "country"
+              },
+              {
+                "id": "i3",
+                "name": "Is New Customer",
+                "field": "isNewCustomer"
+              }
+            ],
+            "outputs": [
+              {
+                "id": "o1",
+                "name": "Risk Score",
+                "field": "riskScore"
+              },
+              {
+                "id": "o2",
+                "name": "Requires Review",
+                "field": "requiresReview"
+              },
+              {
+                "id": "o3",
+                "name": "Flag",
+                "field": "flag"
+              }
+            ],
+            "rules": [
+              {
+                "_id": "r001",
+                "i1": "> 50000",
+                "i2": "\"high\"",
+                "i3": "",
+                "o1": "\"critical\"",
+                "o2": "true",
+                "o3": "\"LARGE_AMOUNT_HIGH_RISK_COUNTRY\""
+              },
+              {
+                "_id": "r002",
+                "i1": "> 10000",
+                "i2": "\"high\"",
+                "i3": "",
+                "o1": "\"critical\"",
+                "o2": "true",
+                "o3": "\"HIGH_RISK_COUNTRY\""
+              },
+              {
+                "_id": "r003",
+                "i1": "> 50000",
+                "i2": "\"medium\"",
+                "i3": "true",
+                "o1": "\"high\"",
+                "o2": "true",
+                "o3": "\"LARGE_AMOUNT_NEW_CUSTOMER\""
+              },
+              {
+                "_id": "r004",
+                "i1": "> 10000",
+                "i2": "\"medium\"",
+                "i3": "",
+                "o1": "\"high\"",
+                "o2": "true",
+                "o3": "\"MEDIUM_RISK_COUNTRY\""
+              },
+              {
+                "_id": "r005",
+                "i1": "> 5000",
+                "i2": "\"low\"",
+                "i3": "true",
+                "o1": "\"medium\"",
+                "o2": "true",
+                "o3": "\"NEW_CUSTOMER_LARGE_PURCHASE\""
+              },
+              {
+                "_id": "r006",
+                "i1": "> 50000",
+                "i2": "\"low\"",
+                "i3": "",
+                "o1": "\"medium\"",
+                "o2": "true",
+                "o3": "\"LARGE_AMOUNT\""
+              },
+              {
+                "_id": "r007",
+                "i1": "<= 1000",
+                "i2": "\"low\"",
+                "i3": "",
+                "o1": "\"low\"",
+                "o2": "false",
+                "o3": "\"none\""
+              },
+              {
+                "_id": "r008",
+                "i1": "<= 5000",
+                "i2": "\"low\"",
+                "i3": "false",
+                "o1": "\"low\"",
+                "o2": "false",
+                "o3": "\"none\""
+              },
+              {
+                "_id": "r009",
+                "i1": "",
+                "i2": "\"high\"",
+                "i3": "true",
+                "o1": "\"critical\"",
+                "o2": "true",
+                "o3": "\"HIGH_RISK_NEW_CUSTOMER\""
+              }
+            ]
+          }
+        },
+        {
+          "id": "risk-class-out",
+          "name": "Output",
+          "type": "outputNode",
+          "position": {
+            "x": 160,
+            "y": 460
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "risk-class-e1",
+          "type": "edge",
+          "sourceId": "risk-class-in",
+          "targetId": "risk-class-dt"
+        },
+        {
+          "id": "risk-class-e2",
+          "type": "edge",
+          "sourceId": "risk-class-dt",
+          "targetId": "risk-class-out"
+        }
+      ]
+    },
+    "scenarios": [
+      {
+        "id": "small-local",
+        "label": "Small local order",
+        "description": "Small orders from low-risk countries pass.",
+        "input": {
+          "amount": 800,
+          "country": "low",
+          "isNewCustomer": false
+        },
+        "expected": {
+          "riskScore": "low",
+          "requiresReview": false,
+          "flag": "none"
+        }
+      },
+      {
+        "id": "new-customer-large",
+        "label": "New customer, large order",
+        "description": "A new customer spending over 5,000 is reviewed.",
+        "input": {
+          "amount": 7500,
+          "country": "low",
+          "isNewCustomer": true
+        },
+        "expected": {
+          "riskScore": "medium",
+          "requiresReview": true,
+          "flag": "NEW_CUSTOMER_LARGE_PURCHASE"
+        }
+      },
+      {
+        "id": "medium-country",
+        "label": "Medium-risk country",
+        "description": "Over 10,000 from a medium-risk country rates high.",
+        "input": {
+          "amount": 18000,
+          "country": "medium",
+          "isNewCustomer": false
+        },
+        "expected": {
+          "riskScore": "high",
+          "requiresReview": true,
+          "flag": "MEDIUM_RISK_COUNTRY"
+        }
+      },
+      {
+        "id": "high-country",
+        "label": "High-risk country",
+        "description": "Over 10,000 from a high-risk country is critical.",
+        "input": {
+          "amount": 12000,
+          "country": "high",
+          "isNewCustomer": false
+        },
+        "expected": {
+          "riskScore": "critical",
+          "requiresReview": true,
+          "flag": "HIGH_RISK_COUNTRY"
+        }
+      }
+    ]
+  },
+  "shipping-method": {
+    "document": {
+      "nodes": [
+        {
+          "id": "ship-method-in",
+          "name": "Input",
+          "type": "inputNode",
+          "position": {
+            "x": 160,
+            "y": 40
+          }
+        },
+        {
+          "id": "ship-method-dt",
+          "name": "Shipping Method Selection",
+          "type": "decisionTableNode",
+          "position": {
+            "x": 160,
+            "y": 220
+          },
+          "content": {
+            "hitPolicy": "first",
+            "passThrough": false,
+            "inputs": [
+              {
+                "id": "i1",
+                "name": "Weight (kg)",
+                "field": "weight"
+              },
+              {
+                "id": "i2",
+                "name": "Destination",
+                "field": "destination"
+              },
+              {
+                "id": "i3",
+                "name": "Urgency",
+                "field": "urgency"
+              }
+            ],
+            "outputs": [
+              {
+                "id": "o1",
+                "name": "Carrier",
+                "field": "carrier"
+              },
+              {
+                "id": "o2",
+                "name": "Estimated Days",
+                "field": "estimatedDays"
+              },
+              {
+                "id": "o3",
+                "name": "Cost ($)",
+                "field": "cost"
+              }
+            ],
+            "rules": [
+              {
+                "_id": "r001",
+                "i1": "<= 0.5",
+                "i2": "\"domestic\"",
+                "i3": "\"overnight\"",
+                "o1": "\"FedEx\"",
+                "o2": "1",
+                "o3": "29.99"
+              },
+              {
+                "_id": "r002",
+                "i1": "<= 0.5",
+                "i2": "\"domestic\"",
+                "i3": "\"express\"",
+                "o1": "\"UPS\"",
+                "o2": "2",
+                "o3": "14.99"
+              },
+              {
+                "_id": "r003",
+                "i1": "<= 0.5",
+                "i2": "\"domestic\"",
+                "i3": "\"standard\"",
+                "o1": "\"USPS\"",
+                "o2": "5",
+                "o3": "5.99"
+              },
+              {
+                "_id": "r004",
+                "i1": "> 0.5",
+                "i2": "\"domestic\"",
+                "i3": "\"overnight\"",
+                "o1": "\"FedEx\"",
+                "o2": "1",
+                "o3": "59.99"
+              },
+              {
+                "_id": "r005",
+                "i1": "> 0.5",
+                "i2": "\"domestic\"",
+                "i3": "\"express\"",
+                "o1": "\"UPS\"",
+                "o2": "2",
+                "o3": "29.99"
+              },
+              {
+                "_id": "r006",
+                "i1": "> 0.5",
+                "i2": "\"domestic\"",
+                "i3": "\"standard\"",
+                "o1": "\"UPS\"",
+                "o2": "7",
+                "o3": "12.99"
+              },
+              {
+                "_id": "r007",
+                "i1": "<= 2",
+                "i2": "\"international\"",
+                "i3": "\"express\"",
+                "o1": "\"DHL\"",
+                "o2": "5",
+                "o3": "89.99"
+              },
+              {
+                "_id": "r008",
+                "i1": "<= 2",
+                "i2": "\"international\"",
+                "i3": "\"standard\"",
+                "o1": "\"DHL\"",
+                "o2": "14",
+                "o3": "39.99"
+              },
+              {
+                "_id": "r009",
+                "i1": "> 2",
+                "i2": "\"international\"",
+                "i3": "\"express\"",
+                "o1": "\"FedEx\"",
+                "o2": "7",
+                "o3": "149.99"
+              },
+              {
+                "_id": "r010",
+                "i1": "> 2",
+                "i2": "\"international\"",
+                "i3": "\"standard\"",
+                "o1": "\"FedEx\"",
+                "o2": "21",
+                "o3": "69.99"
+              }
+            ]
+          }
+        },
+        {
+          "id": "ship-method-out",
+          "name": "Output",
+          "type": "outputNode",
+          "position": {
+            "x": 160,
+            "y": 460
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "ship-method-e1",
+          "type": "edge",
+          "sourceId": "ship-method-in",
+          "targetId": "ship-method-dt"
+        },
+        {
+          "id": "ship-method-e2",
+          "type": "edge",
+          "sourceId": "ship-method-dt",
+          "targetId": "ship-method-out"
+        }
+      ]
+    },
+    "scenarios": [
+      {
+        "id": "small-domestic-standard",
+        "label": "Small parcel, standard",
+        "description": "Light domestic parcels ship standard by post.",
+        "input": {
+          "weight": 0.3,
+          "destination": "domestic",
+          "urgency": "standard"
+        },
+        "expected": {
+          "carrier": "USPS",
+          "estimatedDays": 5,
+          "cost": 5.99
+        }
+      },
+      {
+        "id": "heavy-domestic-overnight",
+        "label": "Heavy parcel overnight",
+        "description": "Heavier overnight parcels cost more.",
+        "input": {
+          "weight": 3,
+          "destination": "domestic",
+          "urgency": "overnight"
+        },
+        "expected": {
+          "carrier": "FedEx",
+          "estimatedDays": 1,
+          "cost": 59.99
+        }
+      },
+      {
+        "id": "intl-express",
+        "label": "International express",
+        "description": "Light international express parcels go by DHL.",
+        "input": {
+          "weight": 1.5,
+          "destination": "international",
+          "urgency": "express"
+        },
+        "expected": {
+          "carrier": "DHL",
+          "estimatedDays": 5,
+          "cost": 89.99
+        }
+      },
+      {
+        "id": "intl-heavy-standard",
+        "label": "Heavy international parcel",
+        "description": "Heavy international standard parcels take three weeks.",
+        "input": {
+          "weight": 8,
+          "destination": "international",
+          "urgency": "standard"
+        },
+        "expected": {
+          "carrier": "FedEx",
+          "estimatedDays": 21,
+          "cost": 69.99
+        }
+      }
+    ]
+  },
+  "sla-assignment": {
+    "document": {
+      "nodes": [
+        {
+          "id": "sla-assign-in",
+          "name": "Input",
+          "type": "inputNode",
+          "position": {
+            "x": 160,
+            "y": 40
+          }
+        },
+        {
+          "id": "sla-assign-dt",
+          "name": "Support Ticket SLA Assignment",
+          "type": "decisionTableNode",
+          "position": {
+            "x": 160,
+            "y": 220
+          },
+          "content": {
+            "hitPolicy": "first",
+            "passThrough": false,
+            "inputs": [
+              {
+                "id": "i1",
+                "name": "Priority",
+                "field": "priority"
+              },
+              {
+                "id": "i2",
+                "name": "Category",
+                "field": "category"
+              }
+            ],
+            "outputs": [
+              {
+                "id": "o1",
+                "name": "Response Time (hrs)",
+                "field": "responseTimeHours"
+              },
+              {
+                "id": "o2",
+                "name": "Resolution Time (hrs)",
+                "field": "resolutionTimeHours"
+              },
+              {
+                "id": "o3",
+                "name": "Team",
+                "field": "team"
+              }
+            ],
+            "rules": [
+              {
+                "_id": "r001",
+                "i1": "\"critical\"",
+                "i2": "\"security\"",
+                "o1": "0.5",
+                "o2": "4",
+                "o3": "\"security-ops\""
+              },
+              {
+                "_id": "r002",
+                "i1": "\"critical\"",
+                "i2": "\"infrastructure\"",
+                "o1": "0.5",
+                "o2": "4",
+                "o3": "\"platform-ops\""
+              },
+              {
+                "_id": "r003",
+                "i1": "\"critical\"",
+                "i2": "",
+                "o1": "1",
+                "o2": "8",
+                "o3": "\"tier-2-support\""
+              },
+              {
+                "_id": "r004",
+                "i1": "\"high\"",
+                "i2": "\"billing\"",
+                "o1": "2",
+                "o2": "12",
+                "o3": "\"billing-team\""
+              },
+              {
+                "_id": "r005",
+                "i1": "\"high\"",
+                "i2": "",
+                "o1": "2",
+                "o2": "16",
+                "o3": "\"tier-1-support\""
+              },
+              {
+                "_id": "r006",
+                "i1": "\"medium\"",
+                "i2": "\"general\"",
+                "o1": "8",
+                "o2": "48",
+                "o3": "\"tier-1-support\""
+              },
+              {
+                "_id": "r007",
+                "i1": "\"medium\"",
+                "i2": "",
+                "o1": "4",
+                "o2": "24",
+                "o3": "\"tier-1-support\""
+              },
+              {
+                "_id": "r008",
+                "i1": "\"low\"",
+                "i2": "",
+                "o1": "24",
+                "o2": "120",
+                "o3": "\"tier-1-support\""
+              }
+            ]
+          }
+        },
+        {
+          "id": "sla-assign-out",
+          "name": "Output",
+          "type": "outputNode",
+          "position": {
+            "x": 160,
+            "y": 460
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "sla-assign-e1",
+          "type": "edge",
+          "sourceId": "sla-assign-in",
+          "targetId": "sla-assign-dt"
+        },
+        {
+          "id": "sla-assign-e2",
+          "type": "edge",
+          "sourceId": "sla-assign-dt",
+          "targetId": "sla-assign-out"
+        }
+      ]
+    },
+    "scenarios": [
+      {
+        "id": "critical-security",
+        "label": "Critical security ticket",
+        "description": "Security incidents get a 30-minute response.",
+        "input": {
+          "priority": "critical",
+          "category": "security"
+        },
+        "expected": {
+          "responseTimeHours": 0.5,
+          "resolutionTimeHours": 4,
+          "team": "security-ops"
+        }
+      },
+      {
+        "id": "high-billing",
+        "label": "Billing complaint",
+        "description": "High-priority billing tickets go to the billing team.",
+        "input": {
+          "priority": "high",
+          "category": "billing"
+        },
+        "expected": {
+          "responseTimeHours": 2,
+          "resolutionTimeHours": 12,
+          "team": "billing-team"
+        }
+      },
+      {
+        "id": "medium-general",
+        "label": "General question",
+        "description": "Medium general questions get an 8-hour response.",
+        "input": {
+          "priority": "medium",
+          "category": "general"
+        },
+        "expected": {
+          "responseTimeHours": 8,
+          "resolutionTimeHours": 48,
+          "team": "tier-1-support"
+        }
+      },
+      {
+        "id": "low",
+        "label": "Low-priority request",
+        "description": "Low-priority tickets are answered within a day.",
+        "input": {
+          "priority": "low",
+          "category": "general"
+        },
+        "expected": {
+          "responseTimeHours": 24,
+          "resolutionTimeHours": 120,
+          "team": "tier-1-support"
+        }
+      }
+    ]
+  },
+  "tax-calculation": {
+    "document": {
+      "nodes": [
+        {
+          "id": "tax-calc-in",
+          "name": "Input",
+          "type": "inputNode",
+          "position": {
+            "x": 160,
+            "y": 40
+          }
+        },
+        {
+          "id": "tax-calc-dt",
+          "name": "Product Tax Rate by State and Type",
+          "type": "decisionTableNode",
+          "position": {
+            "x": 160,
+            "y": 220
+          },
+          "content": {
+            "hitPolicy": "first",
+            "passThrough": false,
+            "inputs": [
+              {
+                "id": "i1",
+                "name": "State",
+                "field": "state"
+              },
+              {
+                "id": "i2",
+                "name": "Product Type",
+                "field": "productType"
+              }
+            ],
+            "outputs": [
+              {
+                "id": "o1",
+                "name": "Tax Rate (%)",
+                "field": "taxRate"
+              },
+              {
+                "id": "o2",
+                "name": "Tax Exempt",
+                "field": "taxExempt"
+              },
+              {
+                "id": "o3",
+                "name": "Special Handling",
+                "field": "specialHandling"
+              }
+            ],
+            "rules": [
+              {
+                "_id": "r001",
+                "i1": "",
+                "i2": "\"food\"",
+                "o1": "0",
+                "o2": "true",
+                "o3": "\"none\""
+              },
+              {
+                "_id": "r002",
+                "i1": "",
+                "i2": "\"medical\"",
+                "o1": "0",
+                "o2": "true",
+                "o3": "\"medical-cert\""
+              },
+              {
+                "_id": "r003",
+                "i1": "\"CA\"",
+                "i2": "\"digital\"",
+                "o1": "10.25",
+                "o2": "false",
+                "o3": "\"none\""
+              },
+              {
+                "_id": "r004",
+                "i1": "\"CA\"",
+                "i2": "\"physical\"",
+                "o1": "10.25",
+                "o2": "false",
+                "o3": "\"none\""
+              },
+              {
+                "_id": "r005",
+                "i1": "\"TX\"",
+                "i2": "\"digital\"",
+                "o1": "8.25",
+                "o2": "false",
+                "o3": "\"digital-tax\""
+              },
+              {
+                "_id": "r006",
+                "i1": "\"TX\"",
+                "i2": "\"physical\"",
+                "o1": "8.25",
+                "o2": "false",
+                "o3": "\"none\""
+              },
+              {
+                "_id": "r007",
+                "i1": "\"NY\"",
+                "i2": "\"digital\"",
+                "o1": "8.875",
+                "o2": "false",
+                "o3": "\"digital-tax\""
+              },
+              {
+                "_id": "r008",
+                "i1": "\"NY\"",
+                "i2": "\"physical\"",
+                "o1": "8.875",
+                "o2": "false",
+                "o3": "\"none\""
+              },
+              {
+                "_id": "r009",
+                "i1": "\"OR\"",
+                "i2": "\"digital\"",
+                "o1": "0",
+                "o2": "true",
+                "o3": "\"none\""
+              },
+              {
+                "_id": "r010",
+                "i1": "\"OR\"",
+                "i2": "\"physical\"",
+                "o1": "0",
+                "o2": "true",
+                "o3": "\"none\""
+              },
+              {
+                "_id": "r011",
+                "i1": "",
+                "i2": "\"digital\"",
+                "o1": "7",
+                "o2": "false",
+                "o3": "\"digital-tax\""
+              },
+              {
+                "_id": "r012",
+                "i1": "",
+                "i2": "\"physical\"",
+                "o1": "7",
+                "o2": "false",
+                "o3": "\"none\""
+              }
+            ]
+          }
+        },
+        {
+          "id": "tax-calc-out",
+          "name": "Output",
+          "type": "outputNode",
+          "position": {
+            "x": 160,
+            "y": 460
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "tax-calc-e1",
+          "type": "edge",
+          "sourceId": "tax-calc-in",
+          "targetId": "tax-calc-dt"
+        },
+        {
+          "id": "tax-calc-e2",
+          "type": "edge",
+          "sourceId": "tax-calc-dt",
+          "targetId": "tax-calc-out"
+        }
+      ]
+    },
+    "scenarios": [
+      {
+        "id": "food",
+        "label": "Groceries",
+        "description": "Food is tax exempt in every state.",
+        "input": {
+          "state": "CA",
+          "productType": "food"
+        },
+        "expected": {
+          "taxRate": 0,
+          "taxExempt": true,
+          "specialHandling": "none"
+        }
+      },
+      {
+        "id": "medical",
+        "label": "Medical supplies",
+        "description": "Medical goods are exempt but need a certificate.",
+        "input": {
+          "state": "NY",
+          "productType": "medical"
+        },
+        "expected": {
+          "taxRate": 0,
+          "taxExempt": true,
+          "specialHandling": "medical-cert"
+        }
+      },
+      {
+        "id": "tx-digital",
+        "label": "Digital product in Texas",
+        "description": "Digital goods in Texas use the digital tax rate.",
+        "input": {
+          "state": "TX",
+          "productType": "digital"
+        },
+        "expected": {
+          "taxRate": 8.25,
+          "taxExempt": false,
+          "specialHandling": "digital-tax"
+        }
+      },
+      {
+        "id": "other-state",
+        "label": "Physical goods elsewhere",
+        "description": "Other states fall back to 7%.",
+        "input": {
+          "state": "FL",
+          "productType": "physical"
+        },
+        "expected": {
+          "taxRate": 7,
+          "taxExempt": false,
+          "specialHandling": "none"
+        }
+      }
+    ]
+  },
+  "warranty-coverage": {
+    "document": {
+      "nodes": [
+        {
+          "id": "warranty-in",
+          "name": "Input",
+          "type": "inputNode",
+          "position": {
+            "x": 160,
+            "y": 40
+          }
+        },
+        {
+          "id": "warranty-dt",
+          "name": "Warranty Claim Coverage",
+          "type": "decisionTableNode",
+          "position": {
+            "x": 160,
+            "y": 220
+          },
+          "content": {
+            "hitPolicy": "first",
+            "passThrough": false,
+            "inputs": [
+              {
+                "id": "i1",
+                "name": "Product Age (months)",
+                "field": "productAge"
+              },
+              {
+                "id": "i2",
+                "name": "Damage Type",
+                "field": "damageType"
+              },
+              {
+                "id": "i3",
+                "name": "Has Warranty",
+                "field": "hasWarranty"
+              }
+            ],
+            "outputs": [
+              {
+                "id": "o1",
+                "name": "Covered",
+                "field": "covered"
+              },
+              {
+                "id": "o2",
+                "name": "Coverage %",
+                "field": "coveragePct"
+              },
+              {
+                "id": "o3",
+                "name": "Deductible ($)",
+                "field": "deductible"
+              },
+              {
+                "id": "o4",
+                "name": "Escalate To",
+                "field": "escalateTo"
+              }
+            ],
+            "rules": [
+              {
+                "_id": "r001",
+                "i1": "<= 12",
+                "i2": "\"manufacturing\"",
+                "i3": "true",
+                "o1": "true",
+                "o2": "100",
+                "o3": "0",
+                "o4": "\"warranty-team\""
+              },
+              {
+                "_id": "r002",
+                "i1": "<= 12",
+                "i2": "\"manufacturing\"",
+                "i3": "false",
+                "o1": "true",
+                "o2": "80",
+                "o3": "50",
+                "o4": "\"warranty-team\""
+              },
+              {
+                "_id": "r003",
+                "i1": "<= 24",
+                "i2": "\"manufacturing\"",
+                "i3": "true",
+                "o1": "true",
+                "o2": "100",
+                "o3": "0",
+                "o4": "\"warranty-team\""
+              },
+              {
+                "_id": "r004",
+                "i1": "> 24",
+                "i2": "\"manufacturing\"",
+                "i3": "true",
+                "o1": "true",
+                "o2": "50",
+                "o3": "100",
+                "o4": "\"warranty-team\""
+              },
+              {
+                "_id": "r005",
+                "i1": "<= 12",
+                "i2": "\"accidental\"",
+                "i3": "true",
+                "o1": "true",
+                "o2": "50",
+                "o3": "75",
+                "o4": "\"claims-adjuster\""
+              },
+              {
+                "_id": "r006",
+                "i1": "<= 12",
+                "i2": "\"accidental\"",
+                "i3": "false",
+                "o1": "false",
+                "o2": "0",
+                "o3": "0",
+                "o4": "\"customer-service\""
+              },
+              {
+                "_id": "r008",
+                "i1": "<= 6",
+                "i2": "\"water\"",
+                "i3": "true",
+                "o1": "true",
+                "o2": "25",
+                "o3": "150",
+                "o4": "\"claims-adjuster\""
+              },
+              {
+                "_id": "r007",
+                "i1": "",
+                "i2": "\"water\"",
+                "i3": "true",
+                "o1": "false",
+                "o2": "0",
+                "o3": "0",
+                "o4": "\"customer-service\""
+              },
+              {
+                "_id": "r009",
+                "i1": "",
+                "i2": "\"wear\"",
+                "i3": "",
+                "o1": "false",
+                "o2": "0",
+                "o3": "0",
+                "o4": "\"customer-service\""
+              },
+              {
+                "_id": "r010",
+                "i1": "> 36",
+                "i2": "",
+                "i3": "",
+                "o1": "false",
+                "o2": "0",
+                "o3": "0",
+                "o4": "\"customer-service\""
+              }
+            ]
+          }
+        },
+        {
+          "id": "warranty-out",
+          "name": "Output",
+          "type": "outputNode",
+          "position": {
+            "x": 160,
+            "y": 460
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "warranty-e1",
+          "type": "edge",
+          "sourceId": "warranty-in",
+          "targetId": "warranty-dt"
+        },
+        {
+          "id": "warranty-e2",
+          "type": "edge",
+          "sourceId": "warranty-dt",
+          "targetId": "warranty-out"
+        }
+      ]
+    },
+    "scenarios": [
+      {
+        "id": "factory-fault",
+        "label": "Factory fault in year one",
+        "description": "Manufacturing faults under warranty are fully covered.",
+        "input": {
+          "productAge": 8,
+          "damageType": "manufacturing",
+          "hasWarranty": true
+        },
+        "expected": {
+          "covered": true,
+          "coveragePct": 100,
+          "deductible": 0,
+          "escalateTo": "warranty-team"
+        }
+      },
+      {
+        "id": "accident-covered",
+        "label": "Accidental damage, warranty",
+        "description": "Accidents in year one are half covered.",
+        "input": {
+          "productAge": 4,
+          "damageType": "accidental",
+          "hasWarranty": true
+        },
+        "expected": {
+          "covered": true,
+          "coveragePct": 50,
+          "deductible": 75,
+          "escalateTo": "claims-adjuster"
+        }
+      },
+      {
+        "id": "water-late",
+        "label": "Water damage after a year",
+        "description": "Water damage after six months is not covered.",
+        "input": {
+          "productAge": 14,
+          "damageType": "water",
+          "hasWarranty": true
+        },
+        "expected": {
+          "covered": false,
+          "coveragePct": 0,
+          "deductible": 0,
+          "escalateTo": "customer-service"
+        }
+      },
+      {
+        "id": "wear",
+        "label": "Normal wear and tear",
+        "description": "Wear and tear is never covered.",
+        "input": {
+          "productAge": 20,
+          "damageType": "wear",
+          "hasWarranty": true
+        },
+        "expected": {
+          "covered": false,
+          "coveragePct": 0,
+          "deductible": 0,
+          "escalateTo": "customer-service"
+        }
+      }
+    ]
+  }
+}

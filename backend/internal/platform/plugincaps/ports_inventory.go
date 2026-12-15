@@ -1,0 +1,125 @@
+package plugincaps
+
+import (
+	"context"
+	"time"
+)
+
+// ---------------------------------------------------------------------------
+// inventory.stock
+// ---------------------------------------------------------------------------
+
+// StockItem is a single stock mutation line.
+type StockItem struct {
+	ProductID   string
+	WarehouseID string
+	VariantID   string
+	// Delta is the signed quantity change: positive adds stock, negative
+	// removes it.
+	Delta        float64
+	MovementType string // e.g. "sale"
+	ReferenceID  string // originating document id (e.g. sale id)
+	// ReferenceNumber is the document's number (a sale, return or receipt
+	// number): the movement stores it so the movement list can be searched by it.
+	ReferenceNumber string
+	// UnitCost is the per-unit acquisition cost of an inbound line (purchase or
+	// goods receipt, production output). It feeds weighted-average cost and the
+	// movement's cost layer; zero means "no cost information".
+	UnitCost float64
+	// UnitCostProvided says UnitCost is the line's real cost even when it is
+	// zero: a void or return puts stock back at the cost it left at, and a
+	// line that left at zero must not come back at the current average.
+	UnitCostProvided bool
+	// ReservationRef makes a decrement consume the active stock holds that
+	// reference (a POS session) placed on the line, so a sale is not blocked
+	// by the stock its own cart reserved.
+	ReservationRef string
+	// SerialNumbers are the units a serial-tracked line moves. The movement
+	// records them, so a serial's history lists the sale, return or receipt.
+	SerialNumbers []string
+}
+
+// StockUpdateRequest is a transactional, multi-line stock mutation.
+type StockUpdateRequest struct {
+	TenantID         string
+	CompanyID        string
+	Items            []StockItem
+	MeasureValuation bool
+	MovedAt          time.Time
+}
+
+type StockUpdateResult struct {
+	ValuationChanges map[string]float64
+}
+
+// InventoryPort is the stock-mutation capability the POS plugin requires. The
+// concrete implementation is provided by the inventory plugin. Errors propagate
+// unchanged so callers can still detect domain conditions such as insufficient
+// stock via the platform error code.
+type InventoryPort interface {
+	AtomicStockUpdate(ctx context.Context, req StockUpdateRequest) (StockUpdateResult, error)
+}
+
+// ---------------------------------------------------------------------------
+// inventory.lookup
+// ---------------------------------------------------------------------------
+
+// StockInfo represents stock levels and availability for a product variant.
+type StockInfo struct {
+	ProductID    string  `json:"product_id"`
+	VariantID    string  `json:"variant_id,omitempty"`
+	WarehouseID  string  `json:"warehouse_id"`
+	OnHandQty    float64 `json:"on_hand_qty"`
+	ReservedQty  float64 `json:"reserved_qty"`
+	AvailableQty float64 `json:"available_qty"`
+	ReorderPoint float64 `json:"reorder_point"`
+	IsLowStock   bool    `json:"is_low_stock"`
+}
+
+// InventoryLookupPort is the inventory query capability provided by the inventory module.
+// Other modules use this to check stock levels and availability without importing inventory directly.
+type InventoryLookupPort interface {
+	// GetStockLevel returns current stock levels for a product in a warehouse.
+	GetStockLevel(ctx context.Context, productID, warehouseID string) (*StockInfo, error)
+	// GetVariantStockLevel returns stock levels for a specific variant.
+	GetVariantStockLevel(ctx context.Context, productID, variantID, warehouseID string) (*StockInfo, error)
+	// CheckAvailability checks if sufficient stock is available for a purchase.
+	CheckAvailability(ctx context.Context, productID string, quantity float64) (bool, error)
+	// GetWarehouseStocks returns all stock levels in a warehouse.
+	GetWarehouseStocks(ctx context.Context, warehouseID string, limit int) ([]StockInfo, error)
+	// ListStockLevels returns scoped stock-level rows for cross-module reads.
+	ListStockLevels(ctx context.Context, filters map[string]any, limit, offset int32) ([]map[string]any, int64, error)
+	// ListStockLevelsForUpdate locks and returns stock-level rows inside a transaction.
+	ListStockLevelsForUpdate(ctx context.Context, filters map[string]any, limit, offset int32) ([]map[string]any, int64, error)
+	// ListWarehouses returns scoped warehouse rows for cross-module reads.
+	ListWarehouses(ctx context.Context, filters map[string]any, limit, offset int32) ([]map[string]any, int64, error)
+	// GetDefaultWarehouseID returns the company's default warehouse: its
+	// oldest active one (defaultwarehouse.ID).
+	GetDefaultWarehouseID(ctx context.Context) (string, error)
+	// ValueInventory values stock with the inventory module's costing engine.
+	InventoryValuationPort
+}
+
+// InventoryValuationItem is one product's on-hand value under the inventory
+// module's costing method.
+type InventoryValuationItem struct {
+	ProductID string
+	Quantity  float64
+	Value     float64
+}
+
+// InventoryValuation is the inventory module's valuation of a company's stock.
+type InventoryValuation struct {
+	// Method is the costing method applied (fifo, lifo, weighted_average).
+	Method string
+	Items  []InventoryValuationItem
+	// Truncated is set when the movement history was too large to replay in
+	// full, so the per-product values are not reliable.
+	Truncated bool
+}
+
+// InventoryValuationPort values stock with the inventory module's costing
+// engine.
+type InventoryValuationPort interface {
+	ValueInventory(ctx context.Context, tenantID, companyID string) (*InventoryValuation, error)
+}

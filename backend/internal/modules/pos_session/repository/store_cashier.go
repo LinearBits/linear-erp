@@ -1,0 +1,152 @@
+package repository
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
+	"github.com/LinearBits/linear-erp/internal/modules/pos_session/types"
+	"github.com/LinearBits/linear-erp/internal/platform/pagination"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+)
+
+// ResolveUserIDByBadge looks up the user_id for a badge_id on an employee of
+// the given company (HR's, through hr.till_staff). Returns ("", nil) when not
+// found, when there is no company to scope the lookup to, or when HR is not
+// available.
+func (s *Store) ResolveUserIDByBadge(ctx context.Context, tenantID, companyID, badgeID string) (string, error) {
+	ctx = postgres.ReadQueryCtx(ctx, s.Db)
+	if badgeID == "" || companyID == "" || s.Staff == nil {
+		return "", nil
+	}
+	staff, ok, err := s.Staff(ctx)
+	if err != nil {
+		return "", fmt.Errorf("pos: resolve badge: %w", err)
+	}
+	if !ok {
+		return "", nil
+	}
+	userID, err := staff.UserIDByBadge(ctx, tenantID, companyID, badgeID)
+	if err != nil {
+		return "", fmt.Errorf("pos: resolve badge: %w", err)
+	}
+	return userID, nil
+}
+
+func (s *Store) LoadCashierBundle(ctx context.Context, tenantID, companyID string) ([]types.CashierBundleItem, error) {
+	ctx = postgres.ReadQueryCtx(ctx, s.Db)
+	staff, err := s.tillStaff(ctx, plugincaps.TillStaffQuery{TenantID: tenantID, CompanyID: strings.TrimSpace(companyID)})
+	if err != nil {
+		return nil, fmt.Errorf("pos: cashier bundle staff: %w", err)
+	}
+	if len(staff) == 0 {
+		return []types.CashierBundleItem{}, nil
+	}
+	staffJSON, err := json.Marshal(staff)
+	if err != nil {
+		return nil, fmt.Errorf("pos: cashier bundle staff: %w", err)
+	}
+
+	// pin_hash is selected solely to filter out cashiers with no enrolled PIN;
+	// it is intentionally NOT mapped onto CashierBundleItem so that bcrypt hashes
+	// are never sent to POS terminals over the wire (DI-005).
+	q := `SELECT
+		u.id,
+		COALESCE(e.id, '') AS employee_id,
+		COALESCE(NULLIF(u.full_name, ''), NULLIF(e.full_name, ''), u.email, '') AS full_name,
+		` + posRoleTierSQL + ` AS role_tier,
+		COALESCE(e.pos_pin_hash, '') AS pin_hash,
+		COALESCE(u.updated_at, NOW()) AS updated_at,
+		NULLIF(e.badge_id, '') AS badge_id
+	FROM users u
+	INNER JOIN ` + fmt.Sprintf(tillStaffRecordsetSQL, "$2") + `
+		ON e.user_id = u.id
+		AND e.tenant_id = u.tenant_id::text
+		AND ` + activeEmployeeSQL + `
+	WHERE u.tenant_id = $1
+		AND ` + activeUserSQL
+	args := []any{tenantID, staffJSON}
+	if strings.TrimSpace(companyID) != "" {
+		q += ` AND e.company_id = $3`
+		args = append(args, companyID)
+	}
+	q += ` ORDER BY updated_at DESC, u.id, COALESCE(e.badge_id, '')`
+
+	type cashierBundleRow struct {
+		userID, employeeID, fullName, roleTier, pinHash string
+		updatedAt                                       time.Time
+		badgeID                                         *string
+	}
+	scanned, err := pagination.ScanCapped(0, func(limit, offset int32) ([]cashierBundleRow, error) {
+		paged, pageArgs := pagination.AppendLimitOffset(q, args, limit, offset)
+		rows, err := s.Db.Query(ctx, paged, pageArgs...)
+		if err != nil {
+			return nil, fmt.Errorf("pos: cashier bundle query failed: %w", err)
+		}
+		defer rows.Close()
+		var page []cashierBundleRow
+		for rows.Next() {
+			var row cashierBundleRow
+			if err := rows.Scan(&row.userID, &row.employeeID, &row.fullName, &row.roleTier, &row.pinHash, &row.updatedAt, &row.badgeID); err != nil {
+				return nil, fmt.Errorf("pos: cashier bundle scan failed: %w", err)
+			}
+			page = append(page, row)
+		}
+		if err := rows.Err(); err != nil {
+			return nil, fmt.Errorf("pos: cashier bundle rows failed: %w", err)
+		}
+		return page, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	// The roster keeps the query's order; ranging over the map shuffled the
+	// terminal's cashier picker on every load.
+	itemsByUser := map[string]*types.CashierBundleItem{}
+	var order []string
+	for _, row := range scanned {
+		userID, employeeID, fullName, roleTier, pinHash := row.userID, row.employeeID, row.fullName, row.roleTier, row.pinHash
+		updatedAt := row.updatedAt
+		badgeID := row.badgeID
+		// Only include cashiers that have a PIN enrolled; the hash itself is
+		// discarded here and never placed into the response DTO.
+		if strings.TrimSpace(pinHash) == "" {
+			continue
+		}
+		entry, ok := itemsByUser[userID]
+		if !ok {
+			entry = &types.CashierBundleItem{
+				UserID:     userID,
+				EmployeeID: employeeID,
+				FullName:   fullName,
+				RoleTier:   roleTier,
+				BadgeIDs:   []string{},
+				UpdatedAt:  updatedAt.Unix(),
+			}
+			itemsByUser[userID] = entry
+			order = append(order, userID)
+		}
+		if badgeID != nil && strings.TrimSpace(*badgeID) != "" {
+			found := false
+			for _, existing := range entry.BadgeIDs {
+				if existing == *badgeID {
+					found = true
+					break
+				}
+			}
+			if !found {
+				entry.BadgeIDs = append(entry.BadgeIDs, *badgeID)
+			}
+		}
+	}
+
+	out := make([]types.CashierBundleItem, 0, len(order))
+	for _, userID := range order {
+		out = append(out, *itemsByUser[userID])
+	}
+	return out, nil
+}

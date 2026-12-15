@@ -1,0 +1,178 @@
+package service
+
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	"github.com/LinearBits/linear-erp/internal/domain/events"
+	payrolltypes "github.com/LinearBits/linear-erp/internal/modules/payroll/types"
+	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/platform/approvalchain"
+	"github.com/LinearBits/linear-erp/internal/platform/db"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/logicengine/route"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
+)
+
+// CancelPayrollRun discards a run that was not approved (processing,
+// calculated or failed): the run and its draft payslips are cancelled, which
+// frees the period and run number for a new run. Cancelling a cancelled run
+// is a no-op.
+func (p *payrollRunPort) CancelPayrollRun(ctx context.Context, req payrolltypes.CancelPayrollRunRequest) (payrolltypes.CancelPayrollRunResult, error) {
+	if err := runScope(ctx, &req.TenantID, &req.CompanyID, &req.PayrollRunID); err != nil {
+		return payrolltypes.CancelPayrollRunResult{}, err
+	}
+	var result payrolltypes.CancelPayrollRunResult
+	err := p.inTx(ctx, func(txCtx context.Context) error {
+		run, status, err := lockRun(txCtx, p.crud, req.TenantID, req.CompanyID, req.PayrollRunID)
+		if err != nil {
+			return err
+		}
+		if status == runCancelled {
+			result = payrolltypes.CancelPayrollRunResult{Cancelled: true, AlreadyCancelled: true}
+			return nil
+		}
+		// Nobody will decide a cancelled run: its pending approval request goes with it.
+		if err := route.CancelPendingApprovalWorkflow(txCtx, p.crud, approvalchain.RecordPayrollRun, req.PayrollRunID); err != nil {
+			return err
+		}
+		if err := p.cancelLockedRun(txCtx, payrolltypes.PayrollRunRequest{TenantID: req.TenantID, CompanyID: req.CompanyID, PayrollRunID: req.PayrollRunID}, run, status, ""); err != nil {
+			return err
+		}
+		result = payrolltypes.CancelPayrollRunResult{Cancelled: true}
+		return nil
+	})
+	if err != nil {
+		return payrolltypes.CancelPayrollRunResult{}, err
+	}
+	return result, nil
+}
+
+// cancelLockedRun cancels a locked run that was not approved (processing,
+// calculated or failed) and its payslips, freeing its period, timesheet hours
+// and unpaid leave days; note is added to the run's notes.
+func (p *payrollRunPort) cancelLockedRun(ctx context.Context, req payrolltypes.PayrollRunRequest, run map[string]any, status, note string) error {
+	switch status {
+	case runProcessing, runCalculated, runError:
+	default:
+		return apperr.Validation(fmt.Sprintf("payroll run status %q cannot be cancelled; only runs that are not approved can be cancelled", status))
+	}
+	crud := p.crud
+	if err := checkStoredPayrollChronology(ctx, crud, req.TenantID, req.CompanyID, run, false); err != nil {
+		return err
+	}
+	slips, err := runPayslips(ctx, crud, req.CompanyID, req.PayrollRunID)
+	if err != nil {
+		return err
+	}
+	for _, slip := range slips {
+		if strings.EqualFold(strings.TrimSpace(conv.FirstString(slip, "status")), "cancelled") {
+			continue
+		}
+		if _, err := crud.Update(ctx, "Payslip", conv.FirstString(slip, "id"), map[string]any{"status": "cancelled"}); err != nil {
+			return err
+		}
+	}
+	if err := releaseRunInputs(ctx, p.pool, crud, req.CompanyID, req.PayrollRunID); err != nil {
+		return err
+	}
+	patch := map[string]any{"status": runCancelled}
+	if note = strings.TrimSpace(note); note != "" {
+		if notes := strings.TrimSpace(conv.FirstString(run, "notes")); notes != "" {
+			note = notes + "\n" + note
+		}
+		patch["notes"] = note
+	}
+	if _, err := crud.Update(ctx, "PayrollRun", req.PayrollRunID, patch); err != nil {
+		return err
+	}
+	return publishRunMove(ctx, p.outbox, events.PayrollRunCancelled, req.TenantID, req.CompanyID, req.PayrollRunID, mergeRow(run, patch), status, runCancelled, nil)
+}
+
+// releaseRunInputs frees what a cancelled or reversed run consumed: the
+// timesheet hours it paid and the unpaid leave it deducted or refunded go to
+// the next run. When a pool is available this is two statements; tests that
+// only supply CRUD keep the per-row path.
+func releaseRunInputs(ctx context.Context, pool db.Pool, crud plugincaps.CRUDPort, companyID, runID string) error {
+	tenantID := strings.TrimSpace(tenant.FromContext(ctx).TenantID)
+	if pool != nil && tenantID != "" {
+		if _, err := pool.Exec(ctx, `
+			UPDATE timesheet_entries
+			SET paid_in_run_id = NULL, updated_at = NOW()
+			WHERE paid_in_run_id = $1 AND company_id = $2 AND tenant_id = $3::uuid`,
+			runID, companyID, tenantID); err != nil {
+			return fmt.Errorf("release timesheet hours: %w", err)
+		}
+		return releaseLeaveDaysSQL(ctx, pool, companyID, tenantID, runID)
+	}
+	for {
+		entries, _, err := crud.List(ctx, "TimesheetEntry", map[string]any{
+			"paid_in_run_id": runID, "company_id": companyID, "__skip_total": true,
+		}, 200, 0)
+		if err != nil {
+			return err
+		}
+		for _, e := range entries {
+			if _, err := crud.Update(ctx, "TimesheetEntry", conv.FirstString(e, "id"), map[string]any{"paid_in_run_id": nil}); err != nil {
+				return err
+			}
+		}
+		if len(entries) < 200 {
+			break
+		}
+	}
+	return releaseLeaveDays(ctx, crud, companyID, runID)
+}
+
+func releaseLeaveDaysSQL(ctx context.Context, pool db.Pool, companyID, tenantID, runID string) error {
+	if _, err := pool.Exec(ctx, `
+		DELETE FROM payroll_leave_days
+		WHERE payroll_run_id = $1 AND company_id = $2 AND tenant_id = $3::uuid`,
+		runID, companyID, tenantID); err != nil {
+		return fmt.Errorf("release deducted leave days: %w", err)
+	}
+	if _, err := pool.Exec(ctx, `
+		UPDATE payroll_leave_days
+		SET status = 'deducted', refunded_in_run_id = NULL, updated_at = NOW()
+		WHERE refunded_in_run_id = $1 AND company_id = $2 AND tenant_id = $3::uuid`,
+		runID, companyID, tenantID); err != nil {
+		return fmt.Errorf("restore refunded leave days: %w", err)
+	}
+	return nil
+}
+
+// releaseLeaveDays undoes a cancelled run's unpaid leave: the days it
+// deducted are deducted by the next run, and the deductions it refunded are
+// deducted again until a run refunds them.
+func releaseLeaveDays(ctx context.Context, crud plugincaps.CRUDPort, companyID, runID string) error {
+	for _, q := range []struct {
+		field string
+		apply func(id string) error
+	}{
+		{"payroll_run_id", func(id string) error { _, err := crud.Delete(ctx, payrolltypes.EntityPayrollLeaveDay, id); return err }},
+		{"refunded_in_run_id", func(id string) error {
+			_, err := crud.Update(ctx, payrolltypes.EntityPayrollLeaveDay, id, map[string]any{"status": "deducted", "refunded_in_run_id": nil})
+			return err
+		}},
+	} {
+		for {
+			rows, _, err := crud.List(ctx, payrolltypes.EntityPayrollLeaveDay, map[string]any{
+				q.field: runID, "company_id": companyID, "__skip_total": true,
+			}, 200, 0)
+			if err != nil {
+				return err
+			}
+			for _, row := range rows {
+				if err := q.apply(conv.FirstString(row, "id")); err != nil {
+					return err
+				}
+			}
+			if len(rows) < 200 {
+				break
+			}
+		}
+	}
+	return nil
+}

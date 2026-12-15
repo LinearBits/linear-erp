@@ -1,0 +1,144 @@
+import { ArrowRightLeft, PencilLine } from 'lucide-react';
+import { Btn, Chip, chromeText, cn, focusRing, RADIUS_SHELL } from '@linearbits/sdk/ui';
+import { erpModulePath } from '@erp/erpPaths';
+import type { ErpRecord } from '@erp/kit/entity';
+import { formatCount, monthLabel } from '@erp/kit/format';
+import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useErpCan } from '@erp/hooks/useErpSession';
+import { ButtonLink } from '@erp/components/ButtonLink';
+import { ErpStack } from '@erp/components/PageKit';
+import { countMembers } from '../workspace';
+import { companyField as str, companyId, isActiveCompany } from '../lib/companies';
+import { DetailList } from '../ui/DetailList';
+import { When } from '../ui/When';
+
+/** A company's profile, its member count, and a way to switch to it or edit it. */
+export function CompanyDetail({
+  company,
+  current,
+  isDefault,
+  canSwitch,
+  onSwitch,
+}: {
+  readonly company: ErpRecord;
+  readonly current: boolean;
+  readonly isDefault: boolean;
+  readonly canSwitch: boolean;
+  readonly onSwitch: () => void;
+}) {
+  const can = useErpCan();
+  const id = companyId(company);
+  // The user list is scoped to the open company, so only its members can be
+  // counted; asking for another company's would be refused.
+  const members = useErpResource(
+    can('users:view') && current && id ? `access:company-members:${id}` : null,
+    (signal) => countMembers(id, signal),
+  );
+  const fy = Number(company['fiscal_year_start']);
+  const website = str(company, 'website');
+  const created = str(company, 'created_at');
+  const active = isActiveCompany(company);
+
+  return (
+    <ErpStack tight>
+      <div className="flex flex-wrap gap-1.5">
+        <Chip tone={active ? 'good' : 'muted'} icon={null}>
+          {active ? 'Active' : 'Inactive'}
+        </Chip>
+        {current && (
+          <Chip tone="accent" icon={null}>
+            Open now
+          </Chip>
+        )}
+        {isDefault && (
+          <Chip tone="warn" icon={null}>
+            Default company
+          </Chip>
+        )}
+      </div>
+      {can('users:view') && (
+        <div
+          className={cn(
+            RADIUS_SHELL,
+            'flex items-center gap-3 border border-[var(--eh-line)] bg-[var(--eh-soft)] px-[var(--erp-cell-x,0.75rem)] py-2',
+          )}
+        >
+          <span className={cn(chromeText.xs, 'flex-1 text-ink2')}>Team members with access</span>
+          {current ? (
+            <span
+              className={cn(chromeText.title, 'erp-num text-[var(--eh-ink)]')}
+              aria-busy={members.loading}
+            >
+              {members.data !== undefined ? formatCount(members.data) : members.error ? '—' : '…'}
+            </span>
+          ) : (
+            <span className={cn(chromeText.xs, 'text-ink3')}>
+              Counted when this company is open
+            </span>
+          )}
+        </div>
+      )}
+      <DetailList
+        items={[
+          { label: 'Legal name', value: str(company, 'legal_name') },
+          { label: 'Code', value: str(company, 'code') },
+          { label: 'Registration no.', value: str(company, 'registration_number') },
+          { label: 'Tax ID', value: str(company, 'tax_id') },
+          { label: 'Currency', value: str(company, 'currency') },
+          { label: 'Time zone', value: str(company, 'timezone') },
+          {
+            label: 'Fiscal year starts',
+            value:
+              Number.isInteger(fy) && fy >= 1 && fy <= 12
+                ? monthLabel(`2026-${String(fy).padStart(2, '0')}`, 'name')
+                : '',
+          },
+          {
+            label: 'Prices',
+            value: company['prices_include_tax'] === true ? 'Include tax' : 'Before tax',
+          },
+          { label: 'Email', value: str(company, 'email') },
+          { label: 'Phone', value: str(company, 'phone') },
+          {
+            label: 'Website',
+            value: /^https?:\/\//i.test(website) ? (
+              <a
+                href={website}
+                target="_blank"
+                rel="noreferrer noopener"
+                className={cn(focusRing, 'text-[var(--eh-ink)] hover:underline')}
+              >
+                {website.replace(/^https?:\/\//i, '')}
+              </a>
+            ) : (
+              website
+            ),
+          },
+          {
+            label: 'Address',
+            value: ['address', 'city', 'state', 'postal_code', 'country']
+              .map((key) => str(company, key))
+              .filter(Boolean)
+              .join(', '),
+          },
+          { label: 'Created', value: created ? <When value={created} /> : '' },
+        ]}
+      />
+      <div className="flex flex-wrap gap-2">
+        {canSwitch && !current && (
+          <Btn variant="primary" icon={<ArrowRightLeft className="size-3.5" />} onClick={onSwitch}>
+            Switch to this company
+          </Btn>
+        )}
+        {can('companies:update') && id && (
+          <ButtonLink
+            to={`${erpModulePath('settings', 'companies')}?record=${encodeURIComponent(id)}`}
+            icon={<PencilLine className="size-3.5" />}
+          >
+            Edit profile
+          </ButtonLink>
+        )}
+      </div>
+    </ErpStack>
+  );
+}

@@ -1,0 +1,245 @@
+package service
+
+import (
+	"context"
+
+	"github.com/LinearBits/linear-erp/internal/platform/functions"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+)
+
+// RegisterFunctions registers all sales-module named functions.
+// processSaleTransaction, processVoidTransaction, and settleCustomerDue register via platform/commands.
+func RegisterFunctions(registry *functions.Registry, svc Service) {
+	if def, ok := svc.(*DefaultService); ok {
+		functions.RegisterTyped(
+			registry,
+			"getSaleTaxRates",
+			def.GetSaleTaxRates,
+			// Rates are not sensitive: the product form lists them too, so
+			// every business role (tax:view) may read them.
+			functions.WithPermission("tax", plugincaps.ActionView),
+			functions.WithReadOnly(),
+		)
+		functions.RegisterTyped(
+			registry,
+			"getShopSetupStatus",
+			def.GetShopSetupStatus,
+			functions.WithPermission("sale", plugincaps.ActionCreate),
+			functions.WithReadOnly(),
+		)
+		functions.RegisterTyped(registry, "getSalesOrderMetrics",
+			func(ctx context.Context, _ struct{}) (map[string]any, error) {
+				snap, err := def.GetSalesOrderMetrics(ctx)
+				if err != nil {
+					return nil, err
+				}
+				if snap == nil {
+					return map[string]any{
+						"total_count":     int64(0),
+						"confirmed_count": int64(0),
+						"pending_count":   int64(0),
+						"total_amount":    float64(0),
+					}, nil
+				}
+				return map[string]any{
+					"total_count":         snap.TotalCount,
+					"confirmed_count":     snap.PositiveCount,
+					"pending_count":       snap.PendingCount,
+					"total_amount":        snap.TotalAmount,
+					"amounts_by_currency": snap.AmountsByCurrency,
+				}, nil
+			},
+			functions.WithPermission("salesorder", plugincaps.ActionView),
+			functions.WithReadOnly(),
+		)
+		functions.RegisterTyped(registry, "getQuotationMetrics",
+			func(ctx context.Context, _ struct{}) (map[string]any, error) {
+				snap, err := def.GetQuotationMetrics(ctx)
+				if err != nil {
+					return nil, err
+				}
+				if snap == nil {
+					return map[string]any{
+						"total_count":    int64(0),
+						"accepted_count": int64(0),
+						"pending_count":  int64(0),
+						"total_amount":   float64(0),
+					}, nil
+				}
+				return map[string]any{
+					"total_count":         snap.TotalCount,
+					"accepted_count":      snap.PositiveCount,
+					"pending_count":       snap.PendingCount,
+					"total_amount":        snap.TotalAmount,
+					"amounts_by_currency": snap.AmountsByCurrency,
+				}, nil
+			},
+			functions.WithPermission("quotation", plugincaps.ActionView),
+			functions.WithReadOnly(),
+		)
+		// processReturn is the POS return: pos:access admits cashiers, and the
+		// service itself requires refund authority or a manager's approval.
+		functions.RegisterTyped(
+			registry,
+			"processReturn",
+			def.ProcessReturn,
+			functions.WithPermission("pos", plugincaps.ActionAccess),
+		)
+		// refundExchangeCredit pays out the exchange credit a return still
+		// holds after its exchange sale never went through; the service
+		// requires refund authority or a supervisor's approval, like the return.
+		functions.RegisterTyped(
+			registry,
+			"refundExchangeCredit",
+			def.RefundExchangeCredit,
+			functions.WithPermission("pos", plugincaps.ActionAccess),
+		)
+		functions.RegisterTyped(
+			registry,
+			"getSaleExchangeCredit",
+			def.GetSaleExchangeCredit,
+			functions.WithPermission("pos", plugincaps.ActionAccess),
+			functions.WithReadOnly(),
+		)
+		functions.RegisterTyped(
+			registry,
+			"resolveOfflineReturn",
+			def.ResolveOfflineReturn,
+			functions.WithPermission("pos", plugincaps.ActionAccess),
+		)
+		// The service requires a supervisor's approval with void authority.
+		functions.RegisterTyped(
+			registry,
+			"discardOfflineSale",
+			def.DiscardOfflineSale,
+			functions.WithPermission("pos", plugincaps.ActionAccess),
+		)
+		functions.RegisterTyped(
+			registry,
+			"listPendingSaleJournals",
+			def.ListPendingSaleJournals,
+			functions.WithPermission("journalentry", plugincaps.ActionView),
+			functions.WithReadOnly(),
+		)
+		functions.RegisterTyped(
+			registry,
+			"depositStoreCredit",
+			def.DepositStoreCredit,
+			functions.WithPermission("payment", plugincaps.ActionCreate),
+		)
+		functions.RegisterTyped(
+			registry,
+			"convertQuotation",
+			def.ConvertQuotation,
+			functions.WithPermission("quotation", plugincaps.ActionEdit),
+			functions.WithLifecycle(functions.Lifecycle{Entity: "quotation", IDKey: "quotation_id"}),
+		)
+		functions.RegisterTyped(
+			registry,
+			"invoiceSalesOrder",
+			def.InvoiceSalesOrder,
+			functions.WithPermission("invoice", plugincaps.ActionCreate),
+		)
+		functions.RegisterTyped(
+			registry,
+			"issueCreditNote",
+			def.IssueCreditNote,
+			functions.WithPermission("invoice", plugincaps.ActionCreate),
+		)
+		// Receipts need access to the sale (sale:view, company and data
+		// scope); the service asks pos:access for a printed copy and
+		// sale:edit for an emailed one.
+		functions.RegisterTyped(
+			registry,
+			"getSaleReceipt",
+			def.GetSaleReceipt,
+			functions.WithPermission("sale", plugincaps.ActionView),
+			functions.WithReadOnly(),
+		)
+		functions.RegisterTyped(
+			registry,
+			"printSaleReceipt",
+			def.PrintSaleReceipt,
+			functions.WithPermission("sale", plugincaps.ActionView),
+		)
+		functions.RegisterTyped(
+			registry,
+			"previewReceiptTemplate",
+			def.PreviewReceiptTemplate,
+			functions.WithPermission("receipttemplate", plugincaps.ActionView),
+			functions.WithReadOnly(),
+		)
+		functions.RegisterTyped(
+			registry,
+			"emailSaleReceipt",
+			def.EmailSaleReceipt,
+			functions.WithPermission("sale", plugincaps.ActionView),
+		)
+		// The service checks edit on the document emailed (quotation,
+		// sales order or invoice; invoice edit for a customer statement).
+		functions.RegisterTyped(
+			registry,
+			"emailSalesDocument",
+			def.EmailSalesDocument,
+			functions.WithAllowAll(),
+		)
+		functions.RegisterTyped(
+			registry,
+			"getCustomerStatement",
+			def.GetCustomerStatement,
+			functions.WithPermission("invoice", plugincaps.ActionView),
+			functions.WithReadOnly(),
+		)
+		functions.RegisterTyped(
+			registry,
+			"retryPendingSaleJournals",
+			def.RetryPendingSaleJournals,
+			functions.WithPermission("journalentry", plugincaps.ActionCreate),
+		)
+	}
+	functions.RegisterTyped(
+		registry,
+		"getRecentSales",
+		svc.GetRecentSales,
+		functions.WithPermission("sale", plugincaps.ActionView),
+		functions.WithReadOnly(),
+	)
+
+	functions.RegisterTyped(
+		registry,
+		"resolvePrice",
+		svc.ResolvePrice,
+		functions.WithPermission("product", plugincaps.ActionView),
+		functions.WithReadOnly(),
+	)
+	functions.RegisterTyped(
+		registry,
+		"resolveBulkPrices",
+		svc.ResolveBulkPrices,
+		functions.WithPermission("product", plugincaps.ActionView),
+		functions.WithReadOnly(),
+	)
+
+	functions.RegisterTyped(
+		registry,
+		"applyPromotions",
+		svc.ApplyPromotions,
+		functions.WithPermission("sale", plugincaps.ActionCreate),
+		functions.WithReadOnly(),
+	)
+
+	functions.RegisterTyped(
+		registry,
+		"calculateLoyaltyPoints",
+		svc.CalculateLoyaltyPoints,
+		functions.WithPermission("sale", plugincaps.ActionView),
+		functions.WithReadOnly(),
+	)
+
+	if def, ok := svc.(*DefaultService); ok {
+		functions.RegisterTyped(registry, "listPendingRefunds", def.ListPendingRefunds,
+			functions.WithPermission("sale", plugincaps.ActionVoid), functions.WithReadOnly())
+		functions.RegisterTyped(registry, "markPendingRefundManual", def.MarkPendingRefundManual,
+			functions.WithPermission("sale", plugincaps.ActionVoid))
+	}
+}

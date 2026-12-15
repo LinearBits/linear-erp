@@ -1,0 +1,58 @@
+import type { ErpActionInput, ErpEntityAction, ErpRecord } from '@erp/kit/entity';
+import { nounInSentence } from '@erp/kit/entity';
+import { archiveEntity, callErpFunction, updateEntity } from '@erp-platform/api/client';
+
+/** Thrown by an action's `run` when the server wants a reason first (a sole approver's own adjustment). */
+export class ReasonRequired extends Error {
+  readonly prompt: string;
+
+  constructor(prompt: string, message: string) {
+    super(message);
+    this.name = 'ReasonRequired';
+    this.prompt = prompt;
+  }
+}
+
+function recordId(record: ErpRecord): string {
+  const id = typeof record.id === 'string' ? record.id.trim() : '';
+  if (!id) throw new Error('This record has no id.');
+  return id;
+}
+
+/** An action that runs an ERP function with the record's id (as `idKey`) and the typed reason (as `reasonKey`). */
+export function callForRecord(
+  fn: string,
+  options: { readonly idKey?: string; readonly reasonKey?: string } = {},
+) {
+  return (record: ErpRecord, input: ErpActionInput) =>
+    callErpFunction(fn, {
+      [options.idKey ?? 'id']: recordId(record),
+      ...(input.reason ? { [options.reasonKey ?? 'reason']: input.reason } : {}),
+    });
+}
+
+/** An action for records whose status is an ordinary save (quotations, orders, invoices). */
+export function saveStatus(entity: string, status: string, statusField = 'status') {
+  return (record: ErpRecord) => updateEntity(entity, recordId(record), { [statusField]: status });
+}
+
+export function archiveRecordAction(entity: string, noun: string): ErpEntityAction {
+  return {
+    id: 'archive',
+    label: 'Archive',
+    confirm: `Archive this ${nounInSentence(noun)}? It will be removed from active lists.`,
+    done: `${noun} archived`,
+    run: (record) => archiveEntity(entity, recordId(record)),
+  };
+}
+
+/**
+ * What to tell the user an action did. A save the server turned into an
+ * approval request (a credit limit, discount or minimum-price hold) says so.
+ */
+export function actionDoneText(action: ErpEntityAction, result: unknown): string {
+  const saved = result && typeof result === 'object' ? (result as ErpRecord) : null;
+  if (saved?.['status'] !== 'pending_approval') return action.done;
+  const note = typeof saved['approval_note'] === 'string' ? saved['approval_note'].trim() : '';
+  return note ? `Sent for approval. ${note}` : 'Sent for approval';
+}

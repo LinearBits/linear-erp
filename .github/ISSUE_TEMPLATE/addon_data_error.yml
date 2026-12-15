@@ -1,0 +1,44 @@
+name: Add-on data error
+description: Report an incorrect industry pack, label template or Egypt locale entry.
+labels: ["bug", "needs triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use synthetic examples. Remove credentials, private URLs, customer details and payroll records from all examples and screenshots.
+        Report vulnerabilities [privately](https://github.com/LinearBits/linear-erp-oss/blob/main/SECURITY.md).
+  - type: dropdown
+    id: addon
+    attributes:
+      label: Affected add-on
+      options:
+        - Industry packs
+        - Label templates
+        - Egypt locale
+    validations:
+      required: true
+  - type: input
+    id: entry
+    attributes:
+      label: Entry name or ID
+      description: Identify the pack, template, account, tax rule or other entry.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Package version or ERP commit
+  - type: textarea
+    id: actual
+    attributes:
+      label: What went wrong?
+      description: Include the current value or the steps to reproduce a layout problem.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should change?
+      description: Include a public reference and effective date for a rule change, if available.
+    validations:
+      required: true

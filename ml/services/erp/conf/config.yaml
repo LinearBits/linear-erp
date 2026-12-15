@@ -1,0 +1,17 @@
+# Shared config (Hydra-style). Per-task overrides live in conf/task/<name>.yaml
+# and map onto linearml_erp.core.schemas.TaskConfig. These are also expressible as
+# CLI flags: `linear-ml-erp train <task> --epochs 20 --batch-size 512`.
+
+defaults:
+  - _self_
+
+seed: 42
+val_split: 0.2
+test_split: 0.1
+
+# Tenant scope (null = pooled across all tenants)
+tenant_id: null
+company_id: null
+
+mlflow:
+  experiment: linear-ml

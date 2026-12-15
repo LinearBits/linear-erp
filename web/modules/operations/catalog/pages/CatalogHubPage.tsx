@@ -1,0 +1,351 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Layers, Package, PackageSearch, Plus, Table2, Tag, Tags } from 'lucide-react';
+import { Btn, chromeText, cn, Pager, Skeleton } from '@linearbits/sdk/ui';
+import { erpModulePath } from '@erp/erpPaths';
+import { formatCount, showingOf } from '@erp/kit/format';
+import { isBackendOn, str } from '@erp/kit/supplyStock';
+import { callErpFunction, listEntities } from '@erp-platform/api/client';
+import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useErpBootstrap, useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
+import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
+import { useScreenPref, useViewMode } from '@erp/hooks/useScreenPref';
+import { ButtonLink } from '@erp/components/ButtonLink';
+import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
+import { ErpPage } from '@erp/components/ErpPage';
+import { LoadFailed, NoMatches } from '@erp/components/HubParts';
+import { NewButton } from '@erp/components/NewButton';
+import { useListCursor } from '@erp/components/pageKeys';
+import { ErpEmpty, ErpGrid, ErpStack } from '@erp/components/PageKit';
+import { RefreshButton } from '@erp/components/RefreshButton';
+import { catalogStatus, isCatalogSort, type CatalogSort } from '../lib/product';
+import { onHandOfRead, stockLevelsOf } from '../lib/stockReads';
+import { ProductCard, ProductTable, productView } from '../ui/ProductCard';
+import { CatalogBulkEditSheet } from './CatalogBulkEditSheet';
+import {
+  CATALOG_VIEWS,
+  CatalogSummary,
+  CatalogToolbar,
+  type CatalogFilter,
+} from './CatalogHubParts';
+
+const PAGE_SIZE = 24;
+const PRODUCT_FIELDS = [
+  'id',
+  'name',
+  'sku',
+  'price',
+  'image_url',
+  'is_active',
+  'product_type',
+  'track_inventory',
+  'reorder_level',
+  'unit_of_measure',
+  'category_id',
+];
+const CARD_MIN = '10rem';
+
+function count(entity: string, filter: Record<string, unknown> = {}) {
+  return (signal: AbortSignal) =>
+    listEntities(entity, { size: 1, filter, fields: ['id'], signal }).then((p) => p.total);
+}
+
+/**
+ * `/erp/catalog`: the product catalog as cards or a list with search,
+ * category, status and type filters (linear-erp `CatalogHubContent` and the
+ * products gallery view). Each product opens its own page.
+ */
+export default function CatalogHubPage() {
+  const navigate = useNavigate();
+  const can = useErpCan();
+  const currency = useErpCurrency();
+  const enabled = useErpBootstrap().data?.enabledModules;
+  const showStock = can('stocklevel:view') && isBackendOn(enabled, 'inventory');
+  const [text, setText, typed] = useQueryText('q');
+  const query = typed.trim();
+  const [category, setCategory] = useQueryParam('category', '');
+  const [rawStatus, setStatus] = useQueryParam('status', '');
+  const status = catalogStatus(rawStatus);
+  const [type, setType] = useQueryParam('type', '');
+  const [rawSort, setSort] = useQueryParam('sort', '');
+  const sort: CatalogSort = isCatalogSort(rawSort) ? rawSort : 'name';
+  const [pageParam, setPage] = useQueryParam('page', '');
+  const page = Math.max(1, Number.parseInt(pageParam || '1', 10) || 1);
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [view, setView] = useViewMode(CATALOG_VIEWS, 'grid');
+  const [showPictures, setShowPictures] = useScreenPref<boolean>('pictures', true);
+
+  const filterSetters = { category: setCategory, status: setStatus, type: setType, sort: setSort };
+  const setFilter = (filter: CatalogFilter, value: string) => {
+    filterSetters[filter](value || null);
+    setPage(null);
+  };
+  const typeSearch = (next: string) => {
+    setText(next);
+    if (pageParam) setPage(null);
+  };
+  const clearFilters = () => {
+    setText('');
+    setCategory(null);
+    setStatus(null);
+    setType(null);
+    setPage(null);
+  };
+
+  const filter: Record<string, unknown> = {
+    ...(category ? { category_id: category } : {}),
+    ...(status ? { is_active: status === 'active' } : {}),
+    ...(type ? { product_type: type } : {}),
+  };
+  const filterKey = JSON.stringify(filter);
+
+  const totalProducts = useErpResource('entity:Product:count:all', count('Product'));
+  const activeProducts = useErpResource(
+    'entity:Product:count:active',
+    count('Product', { is_active: true }),
+  );
+  const categoryCount = useErpResource('entity:Category:count', count('Category'));
+  const low = useErpResource(showStock ? 'entity:StockLevel:low-stock:catalog' : null, (signal) =>
+    callErpFunction<{ count?: number }>('getLowStockItems', { limit: 1, by_product: true }, signal),
+  );
+  const categories = useErpResource('entity:Category:catalog-filter', (signal) =>
+    listEntities('Category', { size: 200, sort: 'name', fields: ['id', 'name'], signal }),
+  );
+  const products = useErpResource(
+    `entity:Product:grid:${query}:${filterKey}:${sort}:${page}`,
+    (signal) =>
+      listEntities('Product', {
+        q: query,
+        searchFields: ['name', 'sku', 'barcode'],
+        page,
+        size: PAGE_SIZE,
+        sort,
+        filter,
+        fields: PRODUCT_FIELDS,
+        signal,
+      }),
+  );
+  const items = useMemo(() => products.data?.items ?? [], [products.data]);
+  const ids = useMemo(() => items.map((p) => String(p.id)), [items]);
+  const levels = useErpResource(
+    showStock && ids.length ? `entity:StockLevel:grid:${ids.join(',')}` : null,
+    (signal) => stockLevelsOf(ids, signal),
+  );
+  const onHand = useMemo(
+    () => (levels.data ? onHandOfRead(ids, levels.data) : undefined),
+    [ids, levels.data],
+  );
+  const categoryRows = useMemo(() => categories.data?.items ?? [], [categories.data]);
+  const views = useMemo(() => {
+    const names = new Map(categoryRows.map((c) => [String(c.id), str(c['name'])]));
+    return items.map((p) => productView(p, names.get(str(p['category_id']))));
+  }, [items, categoryRows]);
+  const total = products.data?.total ?? 0;
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  // A bulk update or a removal can empty the last page: go back to the last one there is.
+  const pastEnd = Boolean(products.data) && !products.error && page > pages;
+  useEffect(() => {
+    if (pastEnd) setPage(pages > 1 ? String(pages) : null);
+  }, [pastEnd, pages, setPage]);
+  const filtered = Boolean(query || category || status || type);
+  const pending = !products.data && !products.error;
+  const noMatches = filtered && Boolean(products.data) && items.length === 0;
+  const openProduct = (product: { readonly id: string }) =>
+    void navigate(erpModulePath('catalog', `products/${product.id}`));
+  const { activeKey } = useListCursor(views, (product) => product.id, {
+    onOpen: openProduct,
+    enabled: view === 'list',
+  });
+
+  const reloadAll = () => {
+    products.reload();
+    levels.reload();
+    totalProducts.reload();
+    activeProducts.reload();
+    categoryCount.reload();
+    low.reload();
+  };
+
+  const empty = {
+    icon: <PackageSearch />,
+    title: 'The catalog is empty',
+    hint: 'Add your first product in the table view; it appears here with its price and stock.',
+    ...(can('product:create')
+      ? {
+          action: (
+            <ButtonLink
+              to={`${erpModulePath('catalog', 'products')}?new=1`}
+              icon={<Plus aria-hidden="true" className="size-3.5" />}
+            >
+              Add a product
+            </ButtonLink>
+          ),
+        }
+      : {}),
+  };
+
+  return (
+    <ErpPage
+      icon={Package}
+      eyebrow="Catalog"
+      title="Catalog"
+      description="Everything you sell or stock, at a glance: price, what is on hand, and whether it is on sale."
+      actions={
+        <>
+          {can('product:edit') && ids.length > 0 && (
+            <Btn
+              size="sm"
+              variant="quiet"
+              icon={<Layers className="size-3.5" />}
+              onClick={() => setBulkOpen(true)}
+            >
+              {`Bulk edit (${formatCount(ids.length)})`}
+            </Btn>
+          )}
+          <ButtonLink
+            to={erpModulePath('catalog', 'products')}
+            icon={<Table2 aria-hidden="true" className="size-3.5" />}
+          >
+            Table view
+          </ButtonLink>
+          <ButtonLink
+            to={`${erpModulePath('catalog', 'labels')}${ids.length ? `?ids=${ids.slice(0, 50).join(',')}` : ''}`}
+            title="Print labels for the products on this page"
+            icon={<Tag aria-hidden="true" className="size-3.5" />}
+          >
+            Labels
+          </ButtonLink>
+          <ButtonLink
+            to={erpModulePath('price-tags', 'products')}
+            title="Design price tags, shelf signs, and retail promotions in PriceTag Studio"
+            icon={<Tags aria-hidden="true" className="size-3.5" />}
+          >
+            PriceTag Studio
+          </ButtonLink>
+          <RefreshButton
+            loading={products.loading}
+            onClick={reloadAll}
+            updatedAt={products.updatedAt}
+          />
+          {can('product:create') && (
+            <NewButton noun="product" to={`${erpModulePath('catalog', 'products')}?new=1`} />
+          )}
+        </>
+      }
+    >
+      <ErpStack>
+        <CatalogSummary
+          total={totalProducts}
+          active={activeProducts}
+          categories={categoryCount}
+          low={low}
+          showStock={showStock}
+        />
+
+        <CatalogToolbar
+          text={text}
+          onText={typeSearch}
+          status={status}
+          category={category}
+          type={type}
+          sort={sort}
+          categories={categoryRows}
+          view={view}
+          onView={setView}
+          showPictures={showPictures}
+          onShowPictures={setShowPictures}
+          onFilter={setFilter}
+        />
+
+        {products.error &&
+          (items.length > 0 ? (
+            <RefreshFailed
+              quiet
+              what="the latest products"
+              error={products.error}
+              onRetry={products.reload}
+            />
+          ) : (
+            <LoadFailed
+              title="Could not load products."
+              error={products.error}
+              onRetry={products.reload}
+            />
+          ))}
+
+        {products.error && items.length === 0 ? null : noMatches ? (
+          <NoMatches query={query} onClear={clearFilters} />
+        ) : view === 'list' ? (
+          <ProductTable
+            views={views}
+            onHand={onHand}
+            showStock={showStock}
+            currency={currency}
+            loading={products.loading}
+            failed={products.error !== null}
+            empty={empty}
+            activeKey={activeKey}
+            onOpen={openProduct}
+          />
+        ) : pending ? (
+          <ErpGrid as="ul" min={CARD_MIN} label="Loading products" aria-busy>
+            {Array.from({ length: 12 }, (_, i) => (
+              <li key={i}>
+                <Skeleton className={cn('w-full', showPictures ? 'aspect-[4/3]' : 'h-24')} />
+              </li>
+            ))}
+          </ErpGrid>
+        ) : items.length === 0 ? (
+          <ErpEmpty className="py-7" {...empty} />
+        ) : (
+          <ErpGrid
+            as="ul"
+            min={CARD_MIN}
+            label="Products"
+            aria-busy={products.loading}
+            className={cn(
+              'transition-opacity motion-reduce:transition-none',
+              products.loading && 'opacity-60',
+            )}
+          >
+            {views.map((product) => (
+              <ProductCard
+                key={product.id}
+                view={product}
+                onHand={showStock && onHand ? (onHand.get(product.id) ?? null) : undefined}
+                showStock={showStock}
+                showPicture={showPictures}
+                currency={currency}
+              />
+            ))}
+          </ErpGrid>
+        )}
+
+        {items.length > 0 && (
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <span className={cn(chromeText.xs, 'text-ink3 tabular-nums')}>
+              {showingOf(items.length, total, 'product')}
+            </span>
+            {pages > 1 && (
+              <Pager
+                page={Math.min(page, pages) - 1}
+                pageCount={pages}
+                onPageChange={(next) => setPage(next > 0 ? String(next + 1) : null, { push: true })}
+                data-print="hide"
+              />
+            )}
+          </div>
+        )}
+      </ErpStack>
+
+      {bulkOpen && (
+        <CatalogBulkEditSheet
+          products={items}
+          categories={categoryRows}
+          onClose={() => setBulkOpen(false)}
+          onUpdated={reloadAll}
+        />
+      )}
+    </ErpPage>
+  );
+}

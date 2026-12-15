@@ -1,0 +1,90 @@
+{
+  "nodes": [
+    {
+      "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567901",
+      "type": "inputNode",
+      "position": { "x": 120, "y": 48 },
+      "name": "Discount context"
+    },
+    {
+      "id": "b2c3d4e5-f6a7-8901-bcde-f12345679002",
+      "type": "decisionTableNode",
+      "position": { "x": 120, "y": 228 },
+      "name": "Discount approval",
+      "content": {
+        "hitPolicy": "first",
+        "inputs": [
+          {
+            "field": "discount_pct",
+            "id": "inpPct",
+            "name": "Discount %",
+            "type": "expression"
+          },
+          {
+            "field": "role",
+            "id": "inpRole",
+            "name": "Role",
+            "type": "expression"
+          },
+          {
+            "field": "sale_total",
+            "id": "inpTotal",
+            "name": "Sale total",
+            "type": "expression"
+          }
+        ],
+        "outputs": [
+          {
+            "field": "requires_manager",
+            "id": "outManager",
+            "name": "Requires manager",
+            "type": "expression"
+          },
+          {
+            "field": "auto_approve",
+            "id": "outAuto",
+            "name": "Auto approve",
+            "type": "expression"
+          },
+          {
+            "field": "rejection_reason",
+            "id": "outReason",
+            "name": "Rejection reason",
+            "type": "expression"
+          }
+        ],
+        "rules": [
+          {
+            "_id": "rule-over-role-limit",
+            "inpPct": "",
+            "inpRole": "",
+            "inpTotal": "",
+            "outManager": "true",
+            "outAuto": "false",
+            "outReason": "\"This discount is above your limit. A manager or supervisor must approve it.\""
+          }
+        ]
+      }
+    },
+    {
+      "id": "c3d4e5f6-a7b8-9012-cdef-123456790013",
+      "type": "outputNode",
+      "position": { "x": 120, "y": 408 },
+      "name": "Response"
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-in-table",
+      "sourceId": "a1b2c3d4-e5f6-7890-abcd-ef1234567901",
+      "type": "edge",
+      "targetId": "b2c3d4e5-f6a7-8901-bcde-f12345679002"
+    },
+    {
+      "id": "edge-table-out",
+      "sourceId": "b2c3d4e5-f6a7-8901-bcde-f12345679002",
+      "type": "edge",
+      "targetId": "c3d4e5f6-a7b8-9012-cdef-123456790013"
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+package loyalty
+
+import (
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+)
+
+var pluginManifest = pluginkit.New("loyalty").
+	Title("Loyalty Rewards").
+	Description("Loyalty programs: customers earn points on purchases and redeem them at the till").
+	MountAtRoot().
+	EnabledByDefault().
+	Requires(
+		pluginkit.Capability(plugincaps.CapAuthorization),
+	).
+	// The points copy on the customer row, kept with the account.
+	Uses(pluginkit.Capability(plugincaps.CapCustomerLoyaltyMirror)).
+	CatalogStatus("production").
+	Perm("loyalty_account", "create", "read", "update", "delete", "list", "redeem").
+	Perm("loyalty_ledger", "create", "read", "update", "delete", "list").
+	Perm("loyaltyreward", "edit").
+	EntityWithPolicy("loyaltyaccount", "loyalty_accounts", pluginkit.FlagStandardIsolation).
+	WithEntityLifecycle(nil, "", []string{"customer_id"}).
+	EntityWithPolicy("loyaltyledger", "loyalty_ledgers", pluginkit.FlagStandardIsolation).
+	WithEntityReadOnly().
+	Perm("loyaltyledger", "edit").
+	EntityWithRestrictedFields("loyaltyreward", "loyalty_rewards", pluginkit.FlagStandardIsolation, []string{"redeemed_at"}).
+	WithEntityLifecycle([]string{"available", "redeemed", "expired", "cancelled"}, "available", []string{"name"}).
+	// The program sets the earn rate (points_per_unit) and the redemption value.
+	// A program is a catalog row. A save may set draft, active, or inactive.
+	// A blank create becomes active. Earn and redeem use only an active program.
+	EntityWithListPolicy("loyaltyprogram", "loyalty_programs", pluginkit.FlagStandardIsolation, []string{"is_active"}, nil).
+	WithEntityLifecycle([]string{"draft", "active", "inactive"}, "active", []string{"name"}).
+	Functions("redeemReward").
+	Routes("/loyalty").
+	Subscribes("sale.created", "return.completed").
+	Provides(pluginkit.Capability(plugincaps.CapLoyaltyPoints), pluginkit.Capability(plugincaps.CapSalesLoyalty)).
+	Build()
+
+func (m *Module) Manifest() pluginkit.Manifest { return pluginManifest }
+
+var _ pluginkit.Plugin = (*Module)(nil)

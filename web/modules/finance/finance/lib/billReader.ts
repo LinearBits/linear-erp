@@ -1,0 +1,426 @@
+import {
+  createEntity,
+  erpRequest,
+  listEntities,
+  updateEntity,
+  uploadErpFile,
+  type ErpUploadedFile,
+} from '@erp-platform/api/client';
+import type { ErpEntityField } from '@erp/kit/entity';
+import { ErpApiError, unwrapData } from '@erp-platform/api/http';
+
+/** One line of a bill as printed. A figure the document does not show is null. */
+interface ExtractedBillLine {
+  readonly description: string;
+  readonly sku?: string | undefined;
+  readonly quantity: number | null;
+  readonly unit_price: number | null;
+  readonly discount: number | null;
+  readonly amount: number | null;
+}
+
+/** What a supplier's bill says, read off the document (`POST /api/v1/ai/bill`). */
+export interface ExtractedBill {
+  readonly is_bill: boolean;
+  readonly document_kind: string;
+  readonly supplier_name: string;
+  readonly supplier_tax_id?: string | undefined;
+  readonly bill_number: string;
+  readonly bill_date: string;
+  readonly due_date: string;
+  readonly currency: string;
+  readonly payment_terms?: string | undefined;
+  readonly purchase_order?: string | undefined;
+  readonly lines: readonly ExtractedBillLine[];
+  readonly subtotal: number | null;
+  readonly discount: number | null;
+  readonly tax: number | null;
+  readonly other_charges: number | null;
+  readonly total: number | null;
+  readonly uncertain: readonly string[];
+}
+
+/** One thing the server verified about the reading by arithmetic. */
+interface BillCheck {
+  readonly code: string;
+  readonly ok: boolean;
+  readonly message: string;
+}
+
+export interface BillReading {
+  readonly bill: ExtractedBill;
+  readonly checks: readonly BillCheck[];
+}
+
+/** The server's limits (`modules/ai` bill reader): a PDF or one picture. */
+const PDF_MAX_BYTES = 10 * 1024 * 1024;
+const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+const IMAGE_TYPES = ['.png', '.jpg', '.jpeg', '.webp', '.gif'];
+export const BILL_FILE_ACCEPT = ['.pdf', ...IMAGE_TYPES].join(',');
+
+function extensionOf(name: string): string {
+  const dot = name.lastIndexOf('.');
+  return dot < 0 ? '' : name.slice(dot).toLowerCase();
+}
+
+/** Why a file cannot be read as a bill, or null when it can be sent. */
+export function fileProblem(file: { readonly name: string; readonly size: number }): string | null {
+  const ext = extensionOf(file.name);
+  const isImage = IMAGE_TYPES.includes(ext);
+  if (ext !== '.pdf' && !isImage) return 'Choose a PDF or a picture (PNG, JPEG, WebP or GIF).';
+  if (file.size === 0) return 'That file is empty.';
+  if (isImage && file.size > IMAGE_MAX_BYTES) return 'A picture can be up to 5 MB.';
+  if (file.size > PDF_MAX_BYTES) return 'A PDF can be up to 10 MB.';
+  return null;
+}
+
+/** Whether this server can read documents at all: asked before a file is stored for nothing. */
+async function readerSetUp(signal?: AbortSignal): Promise<boolean> {
+  try {
+    const status = unwrapData<{ readonly reason?: string }>(
+      await erpRequest('/api/v1/ai/assistant', { method: 'GET', read: true, signal }),
+    );
+    return status.reason !== 'not_configured';
+  } catch {
+    // The question could not be asked: let the reading itself say what is wrong.
+    return true;
+  }
+}
+
+/** Stores the document in the workspace and has it read. Nothing is saved as a bill. */
+export async function readBill(
+  file: File,
+  signal?: AbortSignal,
+): Promise<{ readonly file: ErpUploadedFile; readonly reading: BillReading }> {
+  if (!(await readerSetUp(signal))) throw new Error('Reading bills is not set up on this server.');
+  const stored = await uploadErpFile(file, file.name, signal);
+  const reading = unwrapData<BillReading>(
+    await erpRequest('/api/v1/ai/bill', {
+      method: 'POST',
+      body: { file_key: stored.key },
+      read: true,
+      signal,
+      // Reading a long scan takes longer than the default request timeout.
+      timeoutMs: 120_000,
+    }),
+  );
+  return { file: stored, reading };
+}
+
+/** A bill line being edited: what the ERP prices a line from. */
+export interface DraftLine {
+  readonly description: string;
+  readonly quantity: string;
+  readonly unitPrice: string;
+  readonly discount: string;
+  /** Freight or duty already added to stock costs: it clears the landed-cost account. */
+  readonly landedCost: boolean;
+}
+
+/** Whether the line prices include tax for this bill, or as the company setting says. */
+export type PricesIncludeTax = 'company' | 'yes' | 'no';
+
+/** The bill being reviewed, as form text. */
+export interface BillDraft {
+  readonly supplierId: string;
+  readonly reference: string;
+  readonly billDate: string;
+  readonly dueDate: string;
+  readonly currency: string;
+  readonly notes: string;
+  readonly pricesIncludeTax: PricesIncludeTax;
+  readonly lines: readonly DraftLine[];
+}
+
+export const SUPPLIER: ErpEntityField = {
+  key: 'supplier_id',
+  label: 'Supplier',
+  type: 'ref',
+  refEntity: 'Vendor',
+  required: true,
+};
+export const BILL_DATE: ErpEntityField = {
+  key: 'invoice_date',
+  label: 'Bill date',
+  type: 'date',
+  required: true,
+};
+export const DUE_DATE: ErpEntityField = { key: 'due_at', label: 'Due date', type: 'date' };
+export const PRICES_INCLUDE_TAX: ErpEntityField = {
+  key: 'prices_include_tax',
+  label: 'Prices include tax',
+  type: 'enum',
+  required: true,
+  options: [
+    { value: 'company', label: 'As the company setting' },
+    { value: 'yes', label: 'Yes' },
+    { value: 'no', label: 'No' },
+  ],
+};
+
+export const EMPTY_LINE: DraftLine = {
+  description: '',
+  quantity: '1',
+  unitPrice: '',
+  discount: '',
+  landedCost: false,
+};
+
+/** The form for a bill entered by hand: dated today, with one empty line. */
+export function emptyDraft(today: string): BillDraft {
+  return {
+    supplierId: '',
+    reference: '',
+    billDate: today,
+    dueDate: '',
+    currency: '',
+    notes: '',
+    pricesIncludeTax: 'company',
+    lines: [EMPTY_LINE],
+  };
+}
+
+const text = (value: number | null | undefined) =>
+  value === null || value === undefined ? '' : String(value);
+
+/**
+ * The form a reading starts as. A line the document prices only by its
+ * amount is entered as one unit at that amount; nothing else is worked out.
+ */
+export function draftOf(bill: ExtractedBill): BillDraft {
+  const notes = [
+    bill.purchase_order ? `Purchase order ${bill.purchase_order}` : '',
+    bill.payment_terms ? `Terms: ${bill.payment_terms}` : '',
+  ].filter(Boolean);
+  return {
+    supplierId: '',
+    reference: bill.bill_number,
+    billDate: bill.bill_date,
+    dueDate: bill.due_date,
+    currency: bill.currency,
+    notes: notes.join('. '),
+    pricesIncludeTax: 'company',
+    lines: bill.lines.map((line) => {
+      const priced = line.unit_price !== null;
+      return {
+        description: line.description,
+        quantity: priced ? text(line.quantity ?? 1) : '1',
+        unitPrice: priced ? text(line.unit_price) : text(line.amount),
+        discount: priced ? text(line.discount) : '',
+        landedCost: false,
+      };
+    }),
+  };
+}
+
+const amountOf = (raw: string): number | null => {
+  const value = Number(raw.trim());
+  return raw.trim() !== '' && Number.isFinite(value) ? value : null;
+};
+
+/** What stops a draft from being saved, in the order of the form. */
+export function draftProblems(draft: BillDraft): readonly string[] {
+  const problems: string[] = [];
+  if (!draft.supplierId) problems.push('Choose the supplier.');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.billDate)) problems.push('Give the bill date.');
+  if (draft.dueDate && draft.billDate && draft.dueDate < draft.billDate)
+    problems.push('The due date is before the bill date.');
+  if (draft.currency && !/^[A-Za-z]{3}$/.test(draft.currency.trim()))
+    problems.push('The currency is a three-letter code, or empty for the company currency.');
+  if (draft.lines.length === 0) problems.push('Add at least one line.');
+  draft.lines.forEach((line, index) => {
+    const quantity = amountOf(line.quantity);
+    const price = amountOf(line.unitPrice);
+    const discount = line.discount.trim() === '' ? 0 : amountOf(line.discount);
+    if (!line.description.trim()) problems.push(`Line ${index + 1} needs a description.`);
+    if (quantity === null || quantity <= 0)
+      problems.push(`Line ${index + 1} needs a quantity above zero.`);
+    if (price === null || price < 0) problems.push(`Line ${index + 1} needs a price.`);
+    if (discount === null || discount < 0)
+      problems.push(`Line ${index + 1} has a discount that is not an amount.`);
+  });
+  return problems;
+}
+
+/**
+ * The supplier bill to create: an `Invoice` of type `purchase`, as a draft.
+ * The ERP prices it from the lines with the company's tax rules, so no total
+ * is sent. A currency is sent only when it is not the company's own, and
+ * whether prices include tax only when the person chose it for this bill.
+ */
+export function billPayload(
+  draft: BillDraft,
+  companyCurrency: string | undefined,
+): Record<string, unknown> {
+  const currency = draft.currency.trim().toUpperCase();
+  return {
+    invoice_type: 'purchase',
+    status: 'draft',
+    supplier_id: draft.supplierId,
+    invoice_date: draft.billDate,
+    ...(draft.dueDate ? { due_at: draft.dueDate } : {}),
+    ...(draft.reference.trim() ? { supplier_invoice_ref: draft.reference.trim() } : {}),
+    ...(currency && currency !== (companyCurrency ?? '').toUpperCase() ? { currency } : {}),
+    ...(draft.notes.trim() ? { notes: draft.notes.trim() } : {}),
+    ...(draft.pricesIncludeTax !== 'company'
+      ? { raw_payload: { prices_include_tax: draft.pricesIncludeTax === 'yes' } }
+      : {}),
+    items: draft.lines.map((line) => {
+      const discount = amountOf(line.discount) ?? 0;
+      return {
+        description: line.description.trim(),
+        quantity: amountOf(line.quantity) ?? 0,
+        unit_price: amountOf(line.unitPrice) ?? 0,
+        ...(discount > 0 ? { discount } : {}),
+        ...(line.landedCost ? { landed_cost: true } : {}),
+      };
+    }),
+  };
+}
+
+export interface SupplierMatch {
+  readonly id: string;
+  readonly name: string;
+}
+
+const plain = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+
+/** Suppliers whose name is like the one on the bill; the first is an exact match when there is one. */
+export async function findSuppliers(
+  name: string,
+  signal?: AbortSignal,
+): Promise<readonly SupplierMatch[]> {
+  const wanted = plain(name);
+  if (!wanted) return [];
+  const page = await listEntities('Vendor', {
+    q: name.trim(),
+    searchFields: ['name'],
+    size: 8,
+    fields: ['id', 'name'],
+    signal,
+  });
+  const found = page.items.flatMap((item) =>
+    typeof item.id === 'string' && typeof item['name'] === 'string'
+      ? [{ id: item.id, name: item['name'] }]
+      : [],
+  );
+  return [...found].sort(
+    (a, b) => Number(plain(b.name) === wanted) - Number(plain(a.name) === wanted),
+  );
+}
+
+/** The supplier to preselect: only one whose name is the bill's, never a near miss. */
+export function sureSupplier(candidates: readonly SupplierMatch[], name: string): string {
+  const wanted = plain(name);
+  const exact = candidates.filter((candidate) => plain(candidate.name) === wanted);
+  return exact.length === 1 && exact[0] ? exact[0].id : '';
+}
+
+export interface ExistingBill {
+  readonly id: string;
+  readonly number: string;
+  readonly status: string;
+}
+
+/** A bill already entered for this supplier under the same supplier reference. */
+export async function findDuplicate(
+  supplierId: string,
+  reference: string,
+): Promise<ExistingBill | null> {
+  if (!supplierId || !reference.trim()) return null;
+  const page = await listEntities('Invoice', {
+    filter: {
+      invoice_type: 'purchase',
+      supplier_id: supplierId,
+      supplier_invoice_ref: reference.trim(),
+    },
+    size: 5,
+    fields: ['id', 'invoice_number', 'status'],
+  });
+  const live = page.items.find(
+    (item) => item['status'] !== 'cancelled' && item['status'] !== 'voided',
+  );
+  if (!live || typeof live.id !== 'string') return null;
+  return {
+    id: live.id,
+    number: typeof live['invoice_number'] === 'string' ? live['invoice_number'] : '',
+    status: typeof live['status'] === 'string' ? live['status'] : '',
+  };
+}
+
+export interface SavedBill {
+  readonly id: string;
+  readonly subtotal: number;
+  readonly tax: number;
+  readonly total: number;
+  /** Whether the source document was attached to the bill; false when there was none. */
+  readonly attached: boolean;
+}
+
+const figure = (value: unknown) =>
+  typeof value === 'number' && Number.isFinite(value) ? value : 0;
+
+/**
+ * Saves the draft bill, then attaches the document it was read from, if any.
+ * The bill stands whether or not the attachment does: `attached` says which.
+ */
+export async function saveBill(
+  payload: Record<string, unknown>,
+  documentUrl?: string,
+): Promise<SavedBill> {
+  const created = await createEntity('Invoice', payload);
+  if (typeof created.id !== 'string') throw new ErpApiError('The bill was not saved.', 0);
+  const attached = documentUrl
+    ? await updateEntity('Invoice', created.id, { attachments: [documentUrl] }).then(
+        () => true,
+        () => false,
+      )
+    : false;
+  return {
+    id: created.id,
+    subtotal: figure(created['subtotal']),
+    tax: figure(created['tax']),
+    total: figure(created['total']),
+    attached,
+  };
+}
+
+/** How far the ERP's total is from the document's, or null when they agree (or none was printed). */
+export function totalGap(saved: number, printed: number | null): number | null {
+  if (printed === null) return null;
+  const gap = Math.round((saved - printed) * 100) / 100;
+  return Math.abs(gap) < 0.01 ? null : gap;
+}
+
+function reasonOf(error: unknown): string | undefined {
+  if (!(error instanceof ErpApiError)) return undefined;
+  const details = error.details;
+  if (details && typeof details === 'object' && 'reason' in details) {
+    const reason = (details as { readonly reason?: unknown }).reason;
+    return typeof reason === 'string' ? reason : undefined;
+  }
+  return undefined;
+}
+
+/** What to tell the person when a document could not be read. */
+export function readingError(error: unknown): string {
+  switch (reasonOf(error)) {
+    case 'refused':
+      return 'The document could not be read. Enter the bill by hand.';
+    case 'not_configured':
+      return 'Reading bills is not set up on this server.';
+    default:
+  }
+  if (error instanceof ErpApiError && error.status === 429) {
+    return 'The service is busy, or this workspace has used its AI budget for the month. Try again later.';
+  }
+  if (error instanceof ErpApiError && error.status === 403) {
+    return 'Your role may not enter supplier bills.';
+  }
+  if (error instanceof Error && error.message.trim()) return error.message;
+  return 'The document could not be read. Try again.';
+}

@@ -1,0 +1,153 @@
+{
+  "nodes": [
+    {
+      "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567897",
+      "type": "inputNode",
+      "position": {
+        "x": 120,
+        "y": 48
+      },
+      "name": "Approval context"
+    },
+    {
+      "id": "b2c3d4e5-f6a7-8901-bcde-f12345678908",
+      "type": "decisionTableNode",
+      "position": {
+        "x": 120,
+        "y": 228
+      },
+      "name": "Approval routing",
+      "content": {
+        "hitPolicy": "first",
+        "inputs": [
+          {
+            "field": "entity_type",
+            "id": "inpEntity",
+            "name": "Entity type",
+            "type": "expression"
+          },
+          {
+            "field": "amount",
+            "id": "inpAmount",
+            "name": "Amount",
+            "type": "expression"
+          },
+          {
+            "field": "requester_role",
+            "id": "inpRole",
+            "name": "Requester role",
+            "type": "expression"
+          }
+        ],
+        "outputs": [
+          {
+            "field": "auto_approve",
+            "id": "outAuto",
+            "name": "Auto approve",
+            "type": "expression"
+          },
+          {
+            "field": "primary_approver_role",
+            "id": "outPrimary",
+            "name": "Primary approver",
+            "type": "expression"
+          },
+          {
+            "field": "secondary_approver_role",
+            "id": "outSecondary",
+            "name": "Secondary approver",
+            "type": "expression"
+          }
+        ],
+        "rules": [
+          {
+            "_id": "rule-small-expense",
+            "inpEntity": "== \"expense\"",
+            "inpAmount": "<= 100",
+            "inpRole": "",
+            "outAuto": "true",
+            "outPrimary": "\"\"",
+            "outSecondary": "\"\""
+          },
+          {
+            "_id": "rule-payroll-run",
+            "inpEntity": "== \"payroll_run\"",
+            "inpAmount": "",
+            "inpRole": "",
+            "outAuto": "false",
+            "outPrimary": "\"company_admin\"",
+            "outSecondary": "\"\""
+          },
+          {
+            "_id": "rule-expense",
+            "inpEntity": "== \"expense\"",
+            "inpAmount": "",
+            "inpRole": "",
+            "outAuto": "false",
+            "outPrimary": "\"company_admin\"",
+            "outSecondary": "\"\""
+          },
+          {
+            "_id": "rule-purchase-order-small",
+            "inpEntity": "== \"purchase_order\"",
+            "inpAmount": "<= 1000",
+            "inpRole": "",
+            "outAuto": "false",
+            "outPrimary": "\"supervisor\"",
+            "outSecondary": "\"company_admin\""
+          },
+          {
+            "_id": "rule-purchase-order",
+            "inpEntity": "== \"purchase_order\"",
+            "inpAmount": "",
+            "inpRole": "",
+            "outAuto": "false",
+            "outPrimary": "\"company_admin\"",
+            "outSecondary": "\"\""
+          },
+          {
+            "_id": "rule-cashier-discount",
+            "inpEntity": "== \"sale_discount\"",
+            "inpAmount": "> 500",
+            "inpRole": "== \"cashier\"",
+            "outAuto": "false",
+            "outPrimary": "\"supervisor\"",
+            "outSecondary": "\"\""
+          },
+          {
+            "_id": "rule-default",
+            "inpEntity": "",
+            "inpAmount": "",
+            "inpRole": "",
+            "outAuto": "false",
+            "outPrimary": "\"supervisor\"",
+            "outSecondary": "\"company_admin\""
+          }
+        ]
+      }
+    },
+    {
+      "id": "c3d4e5f6-a7b8-9012-cdef-123456789019",
+      "type": "outputNode",
+      "position": {
+        "x": 120,
+        "y": 408
+      },
+      "name": "Response"
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-in-table",
+      "sourceId": "a1b2c3d4-e5f6-7890-abcd-ef1234567897",
+      "type": "edge",
+      "targetId": "b2c3d4e5-f6a7-8901-bcde-f12345678908"
+    },
+    {
+      "id": "edge-table-out",
+      "sourceId": "b2c3d4e5-f6a7-8901-bcde-f12345678908",
+      "type": "edge",
+      "targetId": "c3d4e5f6-a7b8-9012-cdef-123456789019"
+    }
+  ]
+}

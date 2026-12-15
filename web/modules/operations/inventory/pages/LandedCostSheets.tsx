@@ -1,0 +1,381 @@
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { CheckCircle2, Plus, Trash2 } from 'lucide-react';
+import {
+  Btn,
+  chromeText,
+  cn,
+  EmptyState,
+  Field,
+  INPUT_CLS,
+  TextInput,
+  useToast,
+} from '@linearbits/sdk/ui';
+import { pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
+import { countOf, formatDate, formatMoney, formatPercent } from '@erp/kit/format';
+import { str } from '@erp/kit/supplyStock';
+import { callErpFunction, fetchEntitiesById } from '@erp-platform/api/client';
+import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
+import { focusLanding } from '@erp/components/focusRescue';
+import { ErpStack } from '@erp/components/PageKit';
+import { Sheet } from '@erp/components/Sheet';
+import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
+import { refreshStock } from '../fields';
+import {
+  buildLandedCostPayload,
+  currencyDecimals,
+  draftTotal,
+  EMPTY_LINE,
+  LANDED_COST_METHODS,
+  LANDED_COST_TYPES,
+  methodLabel,
+  readLandedCostDetail,
+  type LandedCostDetail,
+  type LandedCostDraft,
+  type LandedCostLineDraft,
+  type LandedCostMethod,
+  type LandedCostType,
+} from '../lib/landedCost';
+
+/** A day for display ("—" when it does not parse). */
+export const dateOf = (value: string) => formatDate(value) || '—';
+
+/** A draft cost line with a key that survives removing the lines before it. */
+interface KeyedLine extends LandedCostLineDraft {
+  readonly key: number;
+}
+
+interface KeyedDraft extends Omit<LandedCostDraft, 'lines'> {
+  readonly lines: readonly KeyedLine[];
+}
+
+let lineSeq = 0;
+const blankLine = (): KeyedLine => ({ ...EMPTY_LINE, key: (lineSeq += 1) });
+const hasContent = (line: LandedCostLineDraft) =>
+  line.amount.trim() !== '' || line.description.trim() !== '';
+
+/** How an allocation was spread: each received line's share, amount, and cost per unit. */
+export function AllocationTable({
+  detail,
+  money,
+}: {
+  readonly detail: LandedCostDetail;
+  readonly money: (n: number) => string;
+}) {
+  const ids = [...new Set(detail.allocations.map((a) => a.productId).filter(Boolean))].sort();
+  const names = useErpResource(
+    ids.length ? `entity:Product:labels:${ids.join(',')}` : null,
+    async (signal) => {
+      const rows = await fetchEntitiesById('Product', ids, signal);
+      return new Map(rows.map((r) => [String(r.id), pickRecordLabel(r)]));
+    },
+  );
+  if (detail.allocations.length === 0) {
+    return <EmptyState title="No line shares were recorded" />;
+  }
+  return (
+    <table className={cn(chromeText.sm, 'w-full border-collapse text-start')}>
+      <caption className="sr-only">How the costs were spread over the receipt</caption>
+      <thead>
+        <tr className={cn(chromeText.xs, 'text-ink3')}>
+          <th scope="col" className="py-1 pe-2 font-medium">
+            Item
+          </th>
+          <th scope="col" className="erp-num py-1 pe-2 font-medium">
+            Share
+          </th>
+          <th scope="col" className="erp-num py-1 pe-2 font-medium">
+            Added
+          </th>
+          <th scope="col" className="erp-num py-1 font-medium">
+            Per unit
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {detail.allocations.map((a, i) => (
+          <tr key={`${a.productId}:${a.variantId}:${i}`} className="border-t border-edge">
+            <td className="py-1.5 pe-2">
+              <span className="block truncate text-ink">
+                {names.data?.get(a.productId) ?? 'Item'}
+              </span>
+              {!a.capitalized && a.allocated > 0 && (
+                <span className={cn(chromeText.xs, 'text-ink3')}>
+                  Sold already: booked to cost of sales
+                </span>
+              )}
+            </td>
+            <td className="erp-num py-1.5 pe-2">{formatPercent(a.ratio * 100)}</td>
+            <td className="erp-num py-1.5 pe-2">{money(a.allocated)}</td>
+            <td className="erp-num py-1.5">{money(a.perUnit)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+/** Spreads freight, duty and other costs over one received delivery (`allocateLandedCosts`). */
+export function AllocateSheet({
+  open,
+  onClose,
+  receipts,
+  initialReceipt,
+  currency,
+}: {
+  readonly open: boolean;
+  readonly onClose: () => void;
+  readonly receipts: readonly ErpRecord[];
+  readonly initialReceipt: string;
+  readonly currency: string | undefined;
+}) {
+  const toast = useToast();
+  const money = (value: number) => formatMoney(value, currency);
+  const [startReceipt] = useState(() =>
+    receipts.some((r) => r.id === initialReceipt) ? initialReceipt : '',
+  );
+  const [draft, setDraft] = useState<KeyedDraft>(() => ({
+    receiptId: startReceipt,
+    method: 'by_value',
+    lines: [blankLine()],
+  }));
+  const [error, setError] = useState<string | null>(null);
+  const [badLine, setBadLine] = useState<number | null>(null);
+  const [failedTries, setFailedTries] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const [result, setResult] = useState<LandedCostDetail | null>(null);
+  const [doneLabel, setDoneLabel] = useState('');
+  const total = draftTotal(draft.lines);
+  const receipt = receipts.find((r) => r.id === draft.receiptId);
+  const errorId = useId();
+  const formRef = useRef<HTMLElement>(null);
+  const addCostRef = useRef<HTMLButtonElement>(null);
+  const doneRef = useRef<HTMLParagraphElement>(null);
+  const focusAdd = useRef(false);
+  const dirty =
+    !result &&
+    (draft.receiptId !== startReceipt ||
+      draft.method !== 'by_value' ||
+      draft.lines.length > 1 ||
+      draft.lines.some(hasContent));
+  const { guard, prompt } = useUnsavedChanges(dirty);
+  const close = () => guard(onClose);
+
+  useEffect(() => {
+    if (failedTries > 0) focusFirstInvalid(formRef.current);
+  }, [failedTries]);
+  useEffect(() => {
+    if (result && doneRef.current) focusLanding(doneRef.current);
+  }, [result]);
+  useEffect(() => {
+    if (!focusAdd.current) return;
+    focusAdd.current = false;
+    addCostRef.current?.focus();
+  });
+
+  const setLine = (key: number, patch: Partial<LandedCostLineDraft>) => {
+    setDraft((d) => ({
+      ...d,
+      lines: d.lines.map((l) => (l.key === key ? { ...l, ...patch } : l)),
+    }));
+    if (badLine === key) setBadLine(null);
+  };
+  const addLine = () => {
+    const line = blankLine();
+    setDraft((d) => ({ ...d, lines: [...d.lines, line] }));
+    window.requestAnimationFrame(() =>
+      formRef.current?.querySelector<HTMLElement>(`[data-cost-type="${line.key}"]`)?.focus(),
+    );
+  };
+  const removeLine = (key: number) => {
+    setDraft((d) => ({ ...d, lines: d.lines.filter((l) => l.key !== key) }));
+    if (badLine === key) setBadLine(null);
+    focusAdd.current = true;
+  };
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (saving) return;
+    const built = buildLandedCostPayload(draft, currencyDecimals(currency));
+    if (!built.ok) {
+      const bad = built.line === undefined ? undefined : draft.lines[built.line];
+      setError(built.error);
+      setBadLine(bad?.key ?? null);
+      if (bad) setFailedTries((n) => n + 1);
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    setBadLine(null);
+    try {
+      const response = await callErpFunction<unknown>('allocateLandedCosts', { ...built.payload });
+      setDoneLabel(str(receipt?.['receipt_number']) || 'Receipt');
+      setResult(readLandedCostDetail(response));
+      invalidateErpResources('entity:LandedCost:');
+      refreshStock();
+      toast.push('Landed costs allocated', 'success');
+    } catch (err) {
+      setError(err instanceof Error && err.message ? err.message : 'The costs were not allocated.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <>
+      <Sheet
+        open={open}
+        onClose={saving ? () => undefined : close}
+        title={result ? 'Costs allocated' : 'Allocate landed costs'}
+        subtitle={
+          result
+            ? `${doneLabel} · ${methodLabel(result.method)}`
+            : 'Capitalised into the received items’ average cost and posted to the books. Once per receipt.'
+        }
+        footer={
+          result ? (
+            <Btn variant="primary" onClick={onClose}>
+              Done
+            </Btn>
+          ) : (
+            <>
+              <Btn variant="quiet" onClick={close} disabled={saving}>
+                Cancel
+              </Btn>
+              <Btn variant="primary" type="submit" form="landed-cost-form" loading={saving}>
+                {saving ? 'Allocating…' : `Allocate ${money(total)}`}
+              </Btn>
+            </>
+          )
+        }
+      >
+        {result ? (
+          <ErpStack>
+            <p
+              ref={doneRef}
+              tabIndex={-1}
+              className={cn(chromeText.sm, 'flex items-center gap-2 text-good outline-none')}
+            >
+              <CheckCircle2 aria-hidden="true" className="size-4" />
+              {`${money(result.costs.reduce((s, c) => s + c.amount, 0) || total)} spread over ${countOf(result.allocations.length, 'line')}.`}
+            </p>
+            <AllocationTable detail={result} money={money} />
+          </ErpStack>
+        ) : (
+          <ErpStack as="form" id="landed-cost-form" ref={formRef} onSubmit={(e) => void submit(e)}>
+            {error && <ErpFormError id={errorId}>{error}</ErpFormError>}
+            <Field label="Goods receipt" required>
+              <select
+                className={INPUT_CLS}
+                required
+                value={draft.receiptId}
+                onChange={(e) => setDraft((d) => ({ ...d, receiptId: e.target.value }))}
+              >
+                <option value="">Choose a received delivery…</option>
+                {receipts.map((r) => (
+                  <option key={String(r.id)} value={String(r.id)}>
+                    {[
+                      str(r['receipt_number']) || 'Receipt',
+                      str(r['supplier_name']),
+                      dateOf(str(r['received_at'])),
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field
+              label="Spread the costs"
+              hint="By line value suits most deliveries; by quantity when every unit costs the same to ship."
+            >
+              <select
+                className={INPUT_CLS}
+                value={draft.method}
+                onChange={(e) =>
+                  setDraft((d) => ({ ...d, method: e.target.value as LandedCostMethod }))
+                }
+              >
+                {LANDED_COST_METHODS.map((m) => (
+                  <option key={m.value} value={m.value}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <fieldset className="flex flex-col gap-2">
+              <legend className={cn(chromeText.sm, 'mb-1 font-medium text-ink')}>Costs</legend>
+              {draft.lines.map((line, index) => (
+                <div
+                  key={line.key}
+                  className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 rounded-[var(--radius)] border border-edge p-2 sm:grid-cols-[8rem_minmax(0,1fr)_7rem_auto] sm:items-center sm:border-0 sm:p-0"
+                >
+                  <select
+                    data-cost-type={line.key}
+                    aria-label={`Cost ${index + 1} type`}
+                    className={INPUT_CLS}
+                    value={line.type}
+                    onChange={(e) => setLine(line.key, { type: e.target.value as LandedCostType })}
+                  >
+                    {LANDED_COST_TYPES.map((t) => (
+                      <option key={t.value} value={t.value}>
+                        {t.label}
+                      </option>
+                    ))}
+                  </select>
+                  <TextInput
+                    aria-label={`Cost ${index + 1} description`}
+                    placeholder="Description"
+                    className="col-span-2 sm:col-span-1"
+                    value={line.description}
+                    onChange={(e) => setLine(line.key, { description: e.target.value })}
+                  />
+                  <TextInput
+                    aria-label={`Cost ${index + 1} amount`}
+                    type="number"
+                    min={0}
+                    step="any"
+                    inputMode="decimal"
+                    placeholder="0.00"
+                    aria-invalid={badLine === line.key || undefined}
+                    aria-describedby={badLine === line.key && error ? errorId : undefined}
+                    value={line.amount}
+                    onChange={(e) => setLine(line.key, { amount: e.target.value })}
+                  />
+                  <Btn
+                    variant="quiet"
+                    aria-label={`Remove cost ${index + 1}`}
+                    disabled={draft.lines.length === 1}
+                    icon={<Trash2 className="size-3.5" />}
+                    onClick={() => removeLine(line.key)}
+                  />
+                </div>
+              ))}
+              <div>
+                <Btn
+                  ref={addCostRef}
+                  variant="ghost"
+                  size="xs"
+                  icon={<Plus className="size-3.5" />}
+                  onClick={addLine}
+                >
+                  Add a cost
+                </Btn>
+              </div>
+            </fieldset>
+            <p
+              className={cn(
+                chromeText.sm,
+                'flex justify-between border-t border-edge pt-2 text-ink',
+              )}
+            >
+              <span>Total to allocate</span>
+              <span className="erp-num font-semibold">{money(total)}</span>
+            </p>
+          </ErpStack>
+        )}
+      </Sheet>
+      {prompt}
+    </>
+  );
+}

@@ -1,0 +1,439 @@
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { ArrowLeftRight, Plus } from 'lucide-react';
+import { Btn, chromeText, cn, Field, Skeleton, TextArea, useToast } from '@linearbits/sdk/ui';
+import { erpModulePath } from '@erp/erpPaths';
+import { collectPages } from '@erp/kit/collectPages';
+import type { ErpRecord } from '@erp/kit/entity';
+import { formatQuantity, showingOf } from '@erp/kit/format';
+import { callErpFunction, listEntities } from '@erp-platform/api/client';
+import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { useRefLabels } from '@erp/hooks/useRefLabels';
+import { LoadFailed } from '@erp/components/CommerceBlocks';
+import { ErpPage } from '@erp/components/ErpPage';
+import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
+import { ErpGrid, ErpSection, ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
+import { RefPicker } from '@erp/components/RefPicker';
+import { ConfirmDialog } from '@erp/components/Sheet';
+import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
+import { PRODUCT_REF, refreshStock, VARIANT_REF } from '../fields';
+import {
+  availableQuantity,
+  firstOverdrawnLine,
+  firstRepeatedSerial,
+  type TransferTake,
+} from '../lib/stockInsights';
+import { text, TRACKING_UNKNOWN, useTracking } from './tracking';
+import { TransferLineRow, type TransferLine, type TransferProblem } from './TransferLineRow';
+
+const STOCK_PAGES = 10;
+const LINE_REFS = [PRODUCT_REF, VARIANT_REF];
+
+const blankLine = (key: number): TransferLine => ({
+  key,
+  stockId: '',
+  quantity: '',
+  serials: [],
+  batch: '',
+});
+const FIRST_LINE: readonly TransferLine[] = [blankLine(0)];
+
+/**
+ * A transfer's header and lines, sent as one `createStockTransfer`; the server
+ * holds the lines' stock in the source warehouse until it ships. Lines pick
+ * from what the source warehouse has available.
+ */
+export default function NewTransferPage() {
+  const toast = useToast();
+  const navigate = useNavigate();
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [autoFrom, setAutoFrom] = useState('');
+  const [autoTo, setAutoTo] = useState('');
+  const routeAutoApplied = useRef({ from: false, to: false });
+  const [lines, setLines] = useState<readonly TransferLine[]>(FIRST_LINE);
+  const [notes, setNotes] = useState('');
+  const [receiveNow, setReceiveNow] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [invalid, setInvalid] = useState<TransferProblem | null>(null);
+  const [failedTries, setFailedTries] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const [pendingFrom, setPendingFrom] = useState<string | null>(null);
+  const idBase = useId();
+  // Kept across retries: a retry of a transfer already recorded returns it.
+  const attempt = useRef(crypto.randomUUID());
+  const formRef = useRef<HTMLElement>(null);
+  const addLineRef = useRef<HTMLButtonElement>(null);
+  const dirty = Boolean(
+    from !== autoFrom ||
+    to !== autoTo ||
+    notes.trim() ||
+    receiveNow ||
+    lines.length > 1 ||
+    lines.some((l) => l.stockId || l.quantity.trim() || l.serials.length || l.batch),
+  );
+  const { guard, prompt } = useUnsavedChanges(dirty);
+
+  useEffect(() => {
+    if (failedTries > 0) focusFirstInvalid(formRef.current);
+  }, [failedTries]);
+
+  const activeWarehouses = useErpResource('entity:Warehouse:transfer-active', (signal) =>
+    listEntities('Warehouse', {
+      size: 10,
+      sort: 'name',
+      filter: { is_active: true },
+      fields: ['id', 'name', 'warehouse_type', 'is_active', 'archived'],
+      signal,
+    }),
+  );
+  useEffect(() => {
+    const active = (activeWarehouses.data?.items ?? []).filter(
+      (w) => w['is_active'] !== false && !w['archived'] && typeof w.id === 'string',
+    );
+    if (active.length < 2) return;
+    if (!from && !routeAutoApplied.current.from) {
+      const main = active.find((w) => w['warehouse_type'] === 'main') ?? (active.length === 2 ? active[0] : undefined);
+      if (main && typeof main.id === 'string' && main.id !== to) {
+        routeAutoApplied.current.from = true;
+        setAutoFrom(main.id);
+        setFrom(main.id);
+      }
+      return;
+    }
+    if (from && !to && active.length === 2 && !routeAutoApplied.current.to) {
+      const other = active.find((w) => w.id !== from);
+      if (other && typeof other.id === 'string') {
+        routeAutoApplied.current.to = true;
+        if (from === autoFrom) setAutoTo(other.id);
+        setTo(other.id);
+      }
+    }
+  }, [activeWarehouses.data, autoFrom, from, to]);
+
+  // Most available first, so a long list cut off leaves out empty rows.
+  const stock = useErpResource(from ? `entity:StockLevel:transfer:${from}` : null, (signal) =>
+    collectPages(
+      (page, size) =>
+        listEntities('StockLevel', {
+          page,
+          size,
+          sort: '-quantity_available',
+          filter: { warehouse_id: from },
+          signal,
+        }),
+      { maxPages: STOCK_PAGES },
+    ),
+  );
+  const stockRows = useMemo(
+    () => (stock.data?.items ?? []).filter((row) => availableQuantity(row) > 0),
+    [stock.data],
+  );
+  const labels = useRefLabels(LINE_REFS, stockRows);
+  const stockById = useMemo(
+    () => new Map(stockRows.map((row) => [String(row.id), row])),
+    [stockRows],
+  );
+  const { of: tracking, failed: trackingFailed } = useTracking(
+    stockRows.map((row) => text(row, 'product_id')),
+    stockRows.map((row) => text(row, 'product_variant_id')),
+  );
+  const trackingOf = (row: ErpRecord | undefined) =>
+    row && tracking ? tracking(text(row, 'product_id'), text(row, 'product_variant_id')) : null;
+
+  const stockLabel = (row: ErpRecord) => {
+    const product = labels.get(text(row, 'product_id')) ?? 'Product';
+    const variantId = text(row, 'product_variant_id');
+    const variant = variantId ? ` · ${labels.get(variantId) ?? 'variant'}` : '';
+    return `${product}${variant} — ${formatQuantity(availableQuantity(row))} available`;
+  };
+
+  const changeFrom = (id: string) => {
+    if (id === from) return;
+    if (lines.some((line) => line.stockId || line.quantity)) {
+      setPendingFrom(id);
+      return;
+    }
+    setFrom(id);
+    setLines(FIRST_LINE);
+  };
+
+  const updateLine = (key: number, patch: Partial<Omit<TransferLine, 'key'>>) => {
+    setLines((prev) => prev.map((line) => (line.key === key ? { ...line, ...patch } : line)));
+    if (invalid?.line === key) setInvalid(null);
+  };
+  const lineProblem = (key: number) => (invalid?.line === key ? invalid : null);
+  const addLine = () => {
+    setLines((prev) => [...prev, blankLine(Math.max(...prev.map((l) => l.key)) + 1)]);
+    window.requestAnimationFrame(() => {
+      const items = formRef.current?.querySelectorAll<HTMLElement>('[data-line-item]');
+      items?.[items.length - 1]?.focus();
+    });
+  };
+  const removeLine = (key: number) => {
+    setLines((prev) => prev.filter((l) => l.key !== key));
+    if (invalid?.line === key) setInvalid(null);
+    window.requestAnimationFrame(() => addLineRef.current?.focus());
+  };
+
+  const buildItems = (): Record<string, unknown>[] | TransferProblem => {
+    if (!from || !to) return { message: 'Pick the warehouse stock leaves and the one it goes to.' };
+    if (from === to) return { message: 'The two warehouses must be different.', field: 'to' };
+    if (!tracking)
+      return {
+        message: trackingFailed
+          ? TRACKING_UNKNOWN
+          : 'Still checking which items track serial numbers or batches.',
+      };
+    const items: Record<string, unknown>[] = [];
+    const takes: TransferTake[] = [];
+    for (const [index, line] of lines.entries()) {
+      const row = stockById.get(line.stockId);
+      const tracked = trackingOf(row);
+      const quantity = tracked?.serial ? line.serials.length : Number(line.quantity);
+      if (!row || !Number.isFinite(quantity) || quantity <= 0) {
+        return tracked?.serial
+          ? { message: `Line ${index + 1}: tick the serial number of each unit that moves.` }
+          : {
+              message: `Line ${index + 1} needs an item and a quantity above zero.`,
+              line: line.key,
+              field: row ? 'quantity' : 'item',
+            };
+      }
+      if (quantity > availableQuantity(row))
+        return {
+          message: `Line ${index + 1} asks for more than is available.`,
+          line: line.key,
+          field: 'quantity',
+        };
+      if (tracked?.batch && !line.batch)
+        return {
+          message: `Line ${index + 1}: choose the batch it comes from.`,
+          line: line.key,
+          field: 'batch',
+        };
+      takes.push({
+        stockId: line.stockId,
+        quantity,
+        serials: tracked?.serial ? line.serials : undefined,
+      });
+      const variantId = text(row, 'product_variant_id');
+      items.push({
+        product_id: text(row, 'product_id'),
+        ...(variantId ? { variant_id: variantId } : {}),
+        quantity,
+        ...(tracked?.serial ? { serial_numbers: line.serials } : {}),
+        ...(tracked?.batch ? { batch_number: line.batch } : {}),
+      });
+    }
+    const repeated = firstRepeatedSerial(takes);
+    if (repeated)
+      return {
+        message: `Line ${repeated.index + 1}: serial number ${repeated.serial} is already on another line.`,
+      };
+    const over = firstOverdrawnLine(takes, (id) => {
+      const row = stockById.get(id);
+      return row ? availableQuantity(row) : 0;
+    });
+    if (over)
+      return {
+        message: `Line ${over.index + 1}: with the lines above, this item asks for ${formatQuantity(over.asked)}; only ${formatQuantity(over.available)} available.`,
+        line: lines[over.index]?.key,
+        field: 'quantity',
+      };
+    return items;
+  };
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (saving) return;
+    const items = buildItems();
+    if (!Array.isArray(items)) {
+      setInvalid(items.field ? items : null);
+      setError(items.field ? null : items.message);
+      if (items.field) setFailedTries((n) => n + 1);
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    setInvalid(null);
+    try {
+      await callErpFunction('createStockTransfer', {
+        id: attempt.current,
+        from_warehouse_id: from,
+        to_warehouse_id: to,
+        items,
+        ...(notes.trim() ? { notes: notes.trim() } : {}),
+        ...(receiveNow ? { receive_now: true } : {}),
+      });
+      attempt.current = crypto.randomUUID();
+      invalidateErpResources('entity:StockTransfer:');
+      refreshStock();
+      toast.push(receiveNow ? 'Transfer recorded and received' : 'Transfer created', 'success');
+      void navigate(erpModulePath('inventory', 'transfers'));
+    } catch (err) {
+      setError(err instanceof Error && err.message ? err.message : 'The transfer was not created.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <ErpPage
+      icon={ArrowLeftRight}
+      eyebrow="Inventory"
+      title="New transfer"
+      description="Move stock from one warehouse to another. It leaves the source when shipped and arrives when received."
+    >
+      <ErpStack as="form" ref={formRef} onSubmit={(e) => void submit(e)} className="max-w-3xl">
+        {error && <ErpFormError>{error}</ErpFormError>}
+        <ErpSection title="Route" padded collapsible={false}>
+          <ErpGrid min="16rem">
+            <Field label="From warehouse" required>
+              <RefPicker
+                entity="Warehouse"
+                name="from_warehouse_id"
+                label="From warehouse"
+                required
+                value={from}
+                onChange={changeFrom}
+              />
+            </Field>
+            <Field
+              label="To warehouse"
+              required
+              error={invalid?.field === 'to' ? invalid.message : undefined}
+            >
+              <RefPicker
+                entity="Warehouse"
+                name="to_warehouse_id"
+                label="To warehouse"
+                required
+                value={to}
+                onChange={(id) => {
+                  setTo(id);
+                  if (invalid?.field === 'to') setInvalid(null);
+                }}
+              />
+            </Field>
+          </ErpGrid>
+        </ErpSection>
+
+        <ErpSection
+          title="Items"
+          count={from ? lines.length : undefined}
+          padded
+          collapsible={false}
+        >
+          <ErpStack tight>
+            {!from && (
+              <p className={cn(chromeText.xs, 'text-ink3')}>
+                Pick the source warehouse to see what it has.
+              </p>
+            )}
+            {from && stock.error && !stock.data && (
+              <LoadFailed
+                what="what this warehouse holds"
+                error={stock.error}
+                onRetry={stock.reload}
+                retryLabel="Retry"
+              />
+            )}
+            {from && trackingFailed}
+            {from && !stock.data && !stock.error && (
+              <Skeleton className="h-9" ariaLabel="Loading what this warehouse holds" />
+            )}
+            {from && stock.data && stockRows.length === 0 && (
+              <p className={cn(chromeText.xs, 'text-ink3')}>
+                Nothing is available in this warehouse.
+              </p>
+            )}
+            {from &&
+              lines.map((line, index) => {
+                const row = stockById.get(line.stockId);
+                return (
+                  <TransferLineRow
+                    key={line.key}
+                    line={line}
+                    index={index}
+                    idBase={idBase}
+                    warehouseId={from}
+                    row={row}
+                    tracked={trackingOf(row)}
+                    stockRows={stockRows}
+                    stockLabel={stockLabel}
+                    problem={lineProblem(line.key)}
+                    canRemove={lines.length > 1}
+                    onChange={(patch) => updateLine(line.key, patch)}
+                    onRemove={() => removeLine(line.key)}
+                  />
+                );
+              })}
+            {from && (
+              <div>
+                <Btn
+                  ref={addLineRef}
+                  variant="ghost"
+                  icon={<Plus className="size-3.5" />}
+                  onClick={addLine}
+                >
+                  Add item
+                </Btn>
+              </div>
+            )}
+            {stock.data?.truncated && (
+              <p className={cn(chromeText.xs, 'text-ink3')}>
+                {`${showingOf(stockRows.length, stock.data?.total ?? 0, 'stocked item')} of this warehouse.`}
+              </p>
+            )}
+          </ErpStack>
+        </ErpSection>
+
+        <ErpSection title="Notes and arrival" padded collapsible={false}>
+          <ErpStack tight>
+            <Field label="Notes">
+              <TextArea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
+            </Field>
+            <ErpSwitch
+              label="It has already arrived: ship and receive it now"
+              hint="The stock leaves the source and lands in the destination in one step."
+              checked={receiveNow}
+              onChange={setReceiveNow}
+            />
+          </ErpStack>
+        </ErpSection>
+        <ErpToolbar
+          label="Transfer actions"
+          end={
+            <>
+              <Btn
+                variant="quiet"
+                disabled={saving}
+                onClick={() => guard(() => void navigate(erpModulePath('inventory', 'transfers')))}
+              >
+                Cancel
+              </Btn>
+              <Btn variant="primary" type="submit" loading={saving}>
+                {saving ? 'Creating…' : 'Create transfer'}
+              </Btn>
+            </>
+          }
+        />
+      </ErpStack>
+      <ConfirmDialog
+        open={pendingFrom !== null}
+        title="Change the source warehouse?"
+        body="The items you added come from the current warehouse. Changing it clears them."
+        confirmLabel="Change and clear items"
+        cancelLabel="Keep this warehouse"
+        onConfirm={() => {
+          if (pendingFrom !== null) setFrom(pendingFrom);
+          setLines(FIRST_LINE);
+          setPendingFrom(null);
+        }}
+        onClose={() => setPendingFrom(null)}
+      />
+      {prompt}
+    </ErpPage>
+  );
+}

@@ -1,0 +1,343 @@
+import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { BadgeCheck, CalendarClock, Hourglass, ShieldOff, UserPlus, Users } from 'lucide-react';
+import { chromeText, cn, EmptyState, Skeleton, useToast } from '@linearbits/sdk/ui';
+import { erpModulePath } from '@erp/erpPaths';
+import { addDays, isoDayOf, localDayStart, localIsoDay } from '@erp/kit/days';
+import type { ErpEntityField, ErpRecord } from '@erp/kit/entity';
+import { formatCount } from '@erp/kit/format';
+import { listEntities } from '@erp-platform/api/client';
+import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { useErpCan } from '@erp/hooks/useErpSession';
+import { useRefLabels } from '@erp/hooks/useRefLabels';
+import { StatTile } from '@erp/components/charts/StatParts';
+import { ButtonLink } from '@erp/components/ButtonLink';
+import { ErpPage } from '@erp/components/ErpPage';
+import { useFocusRescue } from '@erp/components/focusRescue';
+import { LoadFailed } from '@erp/components/HubParts';
+import { NewButton } from '@erp/components/NewButton';
+import { ErpGrid, ErpSection, ErpStack } from '@erp/components/PageKit';
+import { RefreshButton } from '@erp/components/RefreshButton';
+import { Timestamp } from '@erp/components/Timestamp';
+import {
+  KpiStrip,
+  KpiStripSkeleton,
+  LoadFailed as RefreshFailed,
+  SeeAll,
+} from '@erp/components/CommerceBlocks';
+import { MEMBER_ACTIONS } from '../actions';
+import { MemberList, MemberRow } from '../components/MemberRow';
+import { TierBreakdown } from '../components/TierBreakdown';
+import { expiringSoon, lapsed } from '../lib/membershipsHub';
+
+const STATUSES = ['active', 'pending', 'suspended', 'inactive'] as const;
+type MemberStatus = (typeof STATUSES)[number];
+const NO_RECORDS: readonly ErpRecord[] = [];
+const NO_COUNTS: readonly number[] = [];
+const NO_IDS: ReadonlySet<string> = new Set();
+const SAMPLE = 200;
+const HORIZON_DAYS = 30;
+const LAPSED_ROWS = 4;
+const LIST_ROWS = 8;
+const CUSTOMER_REF: readonly ErpEntityField[] = [
+  { key: 'customer_id', label: 'Customer', type: 'ref', refEntity: 'Customer' },
+];
+const MEMBER_FIELDS = [
+  'id',
+  'member_number',
+  'customer_id',
+  'name',
+  'membership_tier_id',
+  'status',
+  'joined_at',
+  'expires_at',
+];
+
+/**
+ * "ends Dec 4": a member date by its calendar day, naming the year only outside
+ * `thisYear` ("ended Nov 30, 2025"; the tooltip always has it); nothing without one.
+ */
+function dated(label: string, value: unknown, thisYear: string): ReactNode {
+  const day = isoDayOf(value);
+  return day ? (
+    <>
+      {label} <Timestamp value={day} show={day.startsWith(thisYear) ? 'short' : 'date'} />
+    </>
+  ) : null;
+}
+
+async function loadMembers(monthStart: string, signal: AbortSignal) {
+  const count = (filter: Record<string, unknown>) =>
+    listEntities('Member', { filter, size: 1, fields: ['id'], signal }).then((p) => p.total);
+  const tiers = await listEntities('MembershipTier', {
+    sort: 'name',
+    size: 50,
+    fields: ['id', 'name', 'discount_percent', 'points_required', 'status'],
+    signal,
+  }).catch(() => ({ items: NO_RECORDS, total: 0, hasMore: false }));
+  const [active, pending, all, fresh, statusCounts, tierCounts] = await Promise.all([
+    listEntities('Member', {
+      filter: { status: 'active' },
+      sort: '-created_at',
+      size: SAMPLE,
+      fields: MEMBER_FIELDS,
+      signal,
+    }),
+    listEntities('Member', {
+      filter: { status: 'pending' },
+      sort: '-created_at',
+      size: 20,
+      fields: MEMBER_FIELDS,
+      signal,
+    }),
+    count({}),
+    count({ created_at: { $gte: localDayStart(monthStart) } }),
+    Promise.all(STATUSES.map((status) => count({ status }))),
+    Promise.all(tiers.items.map((tier) => count({ membership_tier_id: String(tier.id ?? '') }))),
+  ]);
+  return {
+    tiers: tiers.items,
+    tierCounts,
+    active: active.items,
+    activeSampled: active.total > active.items.length,
+    pending: pending.items,
+    total: all,
+    fresh,
+    counts: Object.fromEntries(STATUSES.map((s, i) => [s, statusCounts[i] ?? 0])) as Record<
+      MemberStatus,
+      number
+    >,
+  };
+}
+
+/**
+ * `/erp/memberships`: members by tier, who joined this month, memberships
+ * ending in the next 30 days or already past their date, and pending
+ * members to activate (linear-erp `Members` / `MembershipTiers` overview).
+ */
+export default function MembershipsHubPage() {
+  const can = useErpCan();
+  const toast = useToast();
+  const today = localIsoDay();
+  const thisYear = today.slice(0, 4);
+  const monthStart = `${today.slice(0, 7)}-01`;
+  const horizon = addDays(today, HORIZON_DAYS);
+  const data = useErpResource(`entity:Member:hub:${monthStart}`, (signal) =>
+    loadMembers(monthStart, signal),
+  );
+  const [busy, setBusy] = useState<ReadonlySet<string>>(NO_IDS);
+  const [keepPending, setKeepPending] = useState(false);
+  const pendingBody = useRef<HTMLDivElement>(null);
+  useFocusRescue(pendingBody);
+  const d = data.data;
+  const failed = Boolean(data.error) && !d;
+  const ending = useMemo(
+    () => (d ? expiringSoon(d.active, today, horizon) : []),
+    [d, today, horizon],
+  );
+  const late = useMemo(() => (d ? lapsed(d.active, today) : []), [d, today]);
+  const people = useMemo(() => [...ending, ...late, ...(d?.pending ?? [])], [ending, late, d]);
+  const names = useRefLabels(CUSTOMER_REF, people);
+  const activate = MEMBER_ACTIONS.find((a) => a.id === 'activate');
+  const mayActivate = activate !== undefined && can(activate.permission ?? 'members:edit');
+  const list = erpModulePath('memberships', 'members');
+
+  const runActivate = async (row: ErpRecord) => {
+    if (!activate) return;
+    const id = String(row.id ?? '');
+    if (busy.has(id)) return;
+    setBusy((ids) => new Set(ids).add(id));
+    try {
+      await activate.run(row, {});
+      setKeepPending(true);
+      toast.push(activate.done, 'success');
+      invalidateErpResources('entity:Member:');
+    } catch (err) {
+      toast.push(
+        err instanceof Error && err.message ? err.message : 'The membership was not activated.',
+        'error',
+      );
+    } finally {
+      setBusy((ids) => {
+        const next = new Set(ids);
+        next.delete(id);
+        return next;
+      });
+    }
+  };
+
+  const person = (row: ErpRecord) =>
+    names.get(String(row['customer_id'] ?? '')) || String(row['name'] ?? '') || 'Member';
+  const rowProps = (row: ErpRecord) => ({
+    id: String(row.id ?? ''),
+    name: person(row),
+    number: String(row['member_number'] ?? ''),
+    to: `${list}?record=${encodeURIComponent(String(row.id ?? ''))}`,
+  });
+
+  return (
+    <ErpPage
+      icon={BadgeCheck}
+      eyebrow="Memberships"
+      title="Memberships"
+      description="Members by tier, who joined lately, and memberships about to end."
+      actions={
+        <>
+          {can('members:create') && <NewButton noun="member" to={`${list}?new=1`} />}
+          <RefreshButton loading={data.loading} onClick={data.reload} updatedAt={data.updatedAt} />
+        </>
+      }
+    >
+      <ErpStack>
+        {d && data.lastError && (
+          <RefreshFailed quiet what="memberships" error={data.lastError} onRetry={data.reload} />
+        )}
+        {failed ? (
+          <LoadFailed
+            title="Could not load memberships."
+            error={data.error}
+            onRetry={data.reload}
+          />
+        ) : (
+          <>
+            {!d ? (
+              <KpiStripSkeleton count={5} />
+            ) : (
+              <KpiStrip label="Membership figures" busy={data.loading}>
+                <StatTile
+                  label="Active members"
+                  value={formatCount(d.counts.active)}
+                  hint={`${formatCount(d.total)} in all`}
+                  icon={Users}
+                  tone="good"
+                  to={`${list}?status=active`}
+                />
+                <StatTile label="Joined this month" value={formatCount(d.fresh)} icon={UserPlus} />
+                <StatTile
+                  label="Waiting to start"
+                  value={formatCount(d.counts.pending)}
+                  icon={Hourglass}
+                  tone={d.counts.pending > 0 ? 'warn' : 'neutral'}
+                  to={`${list}?status=pending`}
+                />
+                <StatTile
+                  label={`Ending in ${HORIZON_DAYS} days`}
+                  value={formatCount(ending.length)}
+                  hint={
+                    late.length ? `${formatCount(late.length)} already past their date` : undefined
+                  }
+                  icon={CalendarClock}
+                  tone={late.length > 0 ? 'bad' : ending.length > 0 ? 'warn' : 'neutral'}
+                />
+                <StatTile
+                  label="Suspended"
+                  value={formatCount(d.counts.suspended)}
+                  icon={ShieldOff}
+                  to={`${list}?status=suspended`}
+                />
+              </KpiStrip>
+            )}
+
+            <ErpGrid min="22rem" align="start">
+              <TierBreakdown
+                tiers={d?.tiers ?? NO_RECORDS}
+                counts={d?.tierCounts ?? NO_COUNTS}
+                total={d?.total ?? 0}
+                loading={!d}
+              />
+
+              <ErpSection
+                title={`Ending in the next ${HORIZON_DAYS} days`}
+                count={d ? ending.length + late.length : undefined}
+                description="Active memberships near their end date, and ones already past it."
+                landmark
+                bodyClassName="p-1.5"
+              >
+                {!d ? (
+                  <Skeleton className="h-24 w-full" ariaLabel="Loading memberships ending soon" />
+                ) : ending.length === 0 && late.length === 0 ? (
+                  <EmptyState
+                    className="py-5"
+                    icon={<CalendarClock />}
+                    title="No memberships end soon"
+                    action={
+                      <ButtonLink to={`${list}?status=active`} variant="ghost">
+                        Active members
+                      </ButtonLink>
+                    }
+                  />
+                ) : (
+                  <MemberList
+                    label="Memberships ending soon"
+                    shown={Math.min(late.length, LAPSED_ROWS) + Math.min(ending.length, LIST_ROWS)}
+                    total={ending.length + late.length}
+                  >
+                    {late.slice(0, LAPSED_ROWS).map((row) => (
+                      <MemberRow
+                        key={String(row.id)}
+                        {...rowProps(row)}
+                        meta={dated('ended', row['expires_at'], thisYear)}
+                      />
+                    ))}
+                    {ending.slice(0, LIST_ROWS).map((row) => (
+                      <MemberRow
+                        key={String(row.id)}
+                        {...rowProps(row)}
+                        meta={dated('ends', row['expires_at'], thisYear)}
+                      />
+                    ))}
+                  </MemberList>
+                )}
+                {d?.activeSampled && (
+                  <p className={cn(chromeText.xs, 'px-1.5 pt-1 text-ink3')}>
+                    {`Checked across the latest ${formatCount(SAMPLE)} active members.`}
+                  </p>
+                )}
+              </ErpSection>
+
+              {d && (d.pending.length > 0 || keepPending) && (
+                <ErpSection
+                  title="Waiting to start"
+                  count={d.counts.pending}
+                  description="Pending memberships, newest first. Activate one to start its benefits."
+                  landmark
+                  actions={<SeeAll to={`${list}?status=pending`}>All pending</SeeAll>}
+                  bodyClassName="p-1.5"
+                >
+                  <div
+                    ref={pendingBody}
+                    tabIndex={d.pending.length === 0 ? -1 : undefined}
+                    className="rounded outline-none"
+                  >
+                    {d.pending.length === 0 ? (
+                      <EmptyState
+                        className="py-5"
+                        icon={<Hourglass />}
+                        title="Nobody is waiting to start."
+                      />
+                    ) : (
+                      <MemberList
+                        label="Pending members"
+                        shown={Math.min(d.pending.length, LIST_ROWS)}
+                        total={d.counts.pending}
+                      >
+                        {d.pending.slice(0, LIST_ROWS).map((row) => (
+                          <MemberRow
+                            key={String(row.id)}
+                            {...rowProps(row)}
+                            meta={dated('joined', row['joined_at'], thisYear)}
+                            onActivate={mayActivate ? () => void runActivate(row) : undefined}
+                            busy={busy.has(String(row.id))}
+                          />
+                        ))}
+                      </MemberList>
+                    )}
+                  </div>
+                </ErpSection>
+              )}
+            </ErpGrid>
+          </>
+        )}
+      </ErpStack>
+    </ErpPage>
+  );
+}

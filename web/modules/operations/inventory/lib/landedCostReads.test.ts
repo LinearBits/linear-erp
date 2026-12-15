@@ -1,0 +1,35 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const listEntities = vi.hoisted(() => vi.fn());
+vi.mock('@erp-platform/api/client', () => ({ listEntities }));
+
+import { loadLandedReceipts } from './landedCostReads';
+
+const signal = new AbortController().signal;
+const page = (items: unknown[], total = items.length) => ({ items, total, hasMore: false });
+
+afterEach(() => listEntities.mockReset());
+
+describe('received deliveries and their landed costs', () => {
+  it('asks which of the listed receipts have costs, however old the allocation is', async () => {
+    listEntities.mockResolvedValueOnce(page([{ id: 'r1' }, { id: 'r2' }], 2)).mockResolvedValueOnce(
+      page([
+        { id: 'lc1', goods_receipt_id: 'r2' },
+        { id: 'lc2', goods_receipt_id: 'r2' },
+      ]),
+    );
+    const receipts = await loadLandedReceipts(signal);
+    expect(receipts.items.map((r) => r.id)).toEqual(['r1', 'r2']);
+    expect(receipts.allocated).toEqual(['r2']);
+    expect(listEntities).toHaveBeenLastCalledWith(
+      'LandedCost',
+      expect.objectContaining({ filter: { goods_receipt_id: { $in: ['r1', 'r2'] } } }),
+    );
+  });
+
+  it('asks for no allocations when nothing was received', async () => {
+    listEntities.mockResolvedValueOnce(page([]));
+    expect(await loadLandedReceipts(signal)).toEqual({ items: [], total: 0, allocated: [] });
+    expect(listEntities).toHaveBeenCalledTimes(1);
+  });
+});

@@ -1,0 +1,367 @@
+import { useId, useMemo, useRef, useState } from 'react';
+import { KeyRound, Plus } from 'lucide-react';
+import { Btn, Chip, chromeText, cn, EmptyState, useToast } from '@linearbits/sdk/ui';
+import { countOf, formatCount } from '@erp/kit/format';
+import { matchTerms } from '@erp/kit/termSearch';
+import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { useErpCan, useErpCompanyId } from '@erp/hooks/useErpSession';
+import { useQueryParam } from '@erp/hooks/useQueryParam';
+import { useScreenPref } from '@erp/hooks/useScreenPref';
+import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
+import { ErpPage } from '@erp/components/ErpPage';
+import { useFocusRescue } from '@erp/components/focusRescue';
+import { LoadFailed, noMatchesEmpty, SearchField } from '@erp/components/HubParts';
+import { NewButton } from '@erp/components/NewButton';
+import { ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
+import { RefreshButton } from '@erp/components/RefreshButton';
+import { ConfirmDialog, Sheet } from '@erp/components/Sheet';
+import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
+import {
+  isKeyExpired,
+  listApiKeys,
+  revokeApiKey,
+  rollApiKey,
+  scopeLabel,
+  type ApiKey,
+} from '../api';
+import { CopyValue } from '../CopyValue';
+import { CreateKeyForm } from './CreateKeyForm';
+import { API_KEY_SORTS, sortApiKeys, type ApiKeySort } from '../lib/apiKeySort';
+import { errorText } from '../lib/format';
+import { When } from '../ui/When';
+
+const LIST_LABEL = 'API keys';
+
+type SheetState =
+  | { readonly kind: 'closed' }
+  | { readonly kind: 'create' }
+  | { readonly kind: 'secret'; readonly name: string; readonly secret: string };
+
+type Pending = { readonly kind: 'revoke' | 'roll'; readonly key: ApiKey } | null;
+
+/**
+ * Access → API keys: the company's keys for programmatic access. A new or
+ * rotated key's secret is shown once, in a sheet with Copy; only its prefix is
+ * stored after that. The table's order lives in the URL (`?sort=`); `n` opens
+ * a new key.
+ */
+export default function ApiKeysPage() {
+  const toast = useToast();
+  const can = useErpCan();
+  const companyId = useErpCompanyId();
+  const formId = useId();
+  const [sheet, setSheet] = useState<SheetState>({ kind: 'closed' });
+  const [creating, setCreating] = useState(false);
+  const [draftDirty, setDraftDirty] = useState(false);
+  const [pending, setPending] = useState<Pending>(null);
+  const [busy, setBusy] = useState(false);
+  const [sort, setSort] = useQueryParam<ApiKeySort | ''>('sort', '', { allowed: API_KEY_SORTS });
+  const { guard, prompt } = useUnsavedChanges(sheet.kind === 'create' && draftDirty);
+  const closeSheet = () =>
+    guard(() => {
+      setDraftDirty(false);
+      setSheet({ kind: 'closed' });
+    });
+
+  const [showExpired, setShowExpired] = useScreenPref<boolean>('showExpired', true);
+  const [search, setSearch] = useState('');
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  const keys = useErpResource(companyId ? 'access:api-keys' : null, (signal) =>
+    listApiKeys(companyId ?? '', signal),
+  );
+  const all = useMemo(() => keys.data ?? [], [keys.data]);
+  const expiredCount = useMemo(() => all.filter(isKeyExpired).length, [all]);
+  const rows = useMemo(() => {
+    const matches = matchTerms(search);
+    return sortApiKeys(
+      all.filter(
+        (key) =>
+          (showExpired || !isKeyExpired(key)) &&
+          matches(key.name, key.prefix, ...key.scopes, ...key.scopes.map(scopeLabel)),
+      ),
+      sort,
+    );
+  }, [all, showExpired, sort, search]);
+  const filtering = search.trim() !== '';
+  const listRef = useRef<HTMLDivElement>(null);
+  const rescue = useFocusRescue(listRef);
+
+  const act = async () => {
+    if (!pending || !companyId) return;
+    setBusy(true);
+    try {
+      if (pending.kind === 'revoke') {
+        await revokeApiKey(companyId, pending.key.id);
+        rescue();
+        toast.push(`${pending.key.name} is revoked`, 'success');
+      } else {
+        const secret = await rollApiKey(companyId, pending.key.id);
+        setSheet({ kind: 'secret', name: pending.key.name, secret });
+      }
+      invalidateErpResources('access:api-keys');
+      setPending(null);
+    } catch (err) {
+      toast.push(errorText(err, 'Could not change the key.'), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const canCreate = Boolean(companyId) && can('apikey:create');
+  const openCreate = () => setSheet({ kind: 'create' });
+
+  const columns: DataTableColumn<ApiKey>[] = [
+    {
+      key: 'name',
+      header: 'Name',
+      sortable: true,
+      wrap: true,
+      render: (key) => <span className="font-medium wrap-anywhere text-ink">{key.name}</span>,
+    },
+    {
+      key: 'prefix',
+      header: 'Key',
+      render: (key) => <span className="font-mono text-ink2">{key.prefix || '—'}…</span>,
+    },
+    {
+      key: 'scopes',
+      header: 'Access',
+      render: (key) => (
+        <span className="flex flex-wrap gap-1">
+          {key.scopes.map((scope) => (
+            <Chip key={scope} icon={null}>
+              {scopeLabel(scope)}
+            </Chip>
+          ))}
+        </span>
+      ),
+    },
+    {
+      key: 'used',
+      header: 'Last used',
+      sortable: true,
+      render: (key) => <When value={key.lastUsedAt} show="relative" empty="Never" />,
+    },
+    {
+      key: 'expires',
+      header: 'Expires',
+      sortable: true,
+      render: (key) => <When value={key.expiresAt} empty="Never" />,
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      render: (key) => (
+        <Chip tone={isKeyExpired(key) ? 'bad' : 'good'} icon={null}>
+          {isKeyExpired(key) ? 'Expired' : 'Active'}
+        </Chip>
+      ),
+    },
+    {
+      key: '__actions',
+      header: 'Actions',
+      headerHidden: true,
+      align: 'right',
+      render: (key) => (
+        <span className="inline-flex justify-end gap-1">
+          {can('apikey:create') && !isKeyExpired(key) && (
+            <Btn
+              size="xs"
+              aria-label={`Rotate ${key.name}`}
+              onClick={() => setPending({ kind: 'roll', key })}
+            >
+              Rotate
+            </Btn>
+          )}
+          {can('apikey:delete') && (
+            <Btn
+              size="xs"
+              variant="danger"
+              aria-label={`Revoke ${key.name}`}
+              onClick={() => setPending({ kind: 'revoke', key })}
+            >
+              Revoke
+            </Btn>
+          )}
+        </span>
+      ),
+    },
+  ];
+
+  return (
+    <ErpPage
+      icon={KeyRound}
+      eyebrow="People and access"
+      title="API keys"
+      description="Keys that let other systems read and write this company’s data."
+      actions={
+        <>
+          <RefreshButton loading={keys.loading} onClick={keys.reload} updatedAt={keys.updatedAt} />
+          {canCreate && <NewButton noun="key" onClick={openCreate} />}
+        </>
+      }
+    >
+      {!companyId ? (
+        <EmptyState
+          icon={<KeyRound />}
+          title="Choose a company"
+          hint="API keys belong to one company. Open the workspace with a company first."
+        />
+      ) : (
+        <ErpStack tight>
+          <ErpToolbar
+            label="API key options"
+            start={
+              <SearchField
+                label="Search API keys"
+                placeholder="Search API keys"
+                inputRef={searchRef}
+                value={search}
+                onChange={setSearch}
+                onClear={() => setSearch('')}
+              />
+            }
+            end={
+              <>
+                <p className={cn(chromeText.xs, 'text-ink3 tabular-nums')} aria-live="polite">
+                  {keys.data
+                    ? `${countOf(rows.length, 'key')}${
+                        expiredCount > 0 && !filtering
+                          ? ` · ${formatCount(expiredCount)} expired`
+                          : ''
+                      }`
+                    : ''}
+                </p>
+                <ErpSwitch
+                  checked={showExpired}
+                  onChange={setShowExpired}
+                  label="Show expired keys"
+                  disabled={expiredCount === 0}
+                />
+              </>
+            }
+          />
+          {keys.error && (
+            <LoadFailed title="API keys could not load" error={keys.error} onRetry={keys.reload} />
+          )}
+          {(keys.data || !keys.error) && (
+            <div ref={listRef} className="erp-stacked-records">
+              <DataTable
+                label={LIST_LABEL}
+                columns={columns}
+                rows={rows}
+                rowKey={(key) => key.id}
+                loading={keys.loading}
+                failed={Boolean(keys.error)}
+                sort={sort || undefined}
+                onSort={(next) => setSort((next ?? '') as ApiKeySort | '')}
+                empty={
+                  filtering && all.length > 0 && (showExpired || expiredCount < all.length)
+                    ? noMatchesEmpty({
+                        title: 'No matching API keys',
+                        hint:
+                          !showExpired && expiredCount > 0
+                            ? 'Try showing expired keys or clear the search.'
+                            : 'Try a different name, prefix or permission.',
+                        clearLabel: 'Clear key search',
+                        onClear: () => setSearch(''),
+                        focusAfterClear: searchRef,
+                      })
+                    : all.length > 0
+                      ? {
+                          icon: <KeyRound />,
+                          title: 'Every key has expired',
+                          hint: 'Show expired keys to revoke them.',
+                          action: (
+                            <Btn variant="quiet" onClick={() => setShowExpired(true)}>
+                              Show expired keys
+                            </Btn>
+                          ),
+                        }
+                      : {
+                          icon: <KeyRound />,
+                          title: 'No API keys yet',
+                          hint: 'Create one for each system that connects to this company.',
+                          ...(canCreate
+                            ? {
+                                action: (
+                                  <Btn
+                                    variant="primary"
+                                    icon={<Plus className="size-3.5" />}
+                                    onClick={openCreate}
+                                  >
+                                    Create the first key
+                                  </Btn>
+                                ),
+                              }
+                            : {}),
+                        }
+                }
+              />
+            </div>
+          )}
+        </ErpStack>
+      )}
+
+      <Sheet
+        open={sheet.kind !== 'closed'}
+        onClose={creating ? () => undefined : closeSheet}
+        title={sheet.kind === 'secret' ? `Copy the key for ${sheet.name}` : 'New API key'}
+        subtitle={sheet.kind === 'secret' ? 'Shown once' : 'For one system that connects here'}
+        footer={
+          sheet.kind === 'secret' ? (
+            <Btn variant="primary" onClick={() => setSheet({ kind: 'closed' })}>
+              Done
+            </Btn>
+          ) : (
+            <>
+              <Btn variant="quiet" disabled={creating} onClick={closeSheet}>
+                Cancel
+              </Btn>
+              <Btn type="submit" form={formId} variant="primary" loading={creating}>
+                Create key
+              </Btn>
+            </>
+          )
+        }
+      >
+        {sheet.kind === 'secret' ? (
+          <div className={cn(chromeText.sm, 'flex flex-col gap-3 text-ink2')}>
+            <p>
+              Copy this key now and keep it somewhere safe. You will not see it again: if it is
+              lost, rotate the key for a new one.
+            </p>
+            <CopyValue label="API key" value={sheet.secret} />
+          </div>
+        ) : sheet.kind === 'create' && companyId ? (
+          <CreateKeyForm
+            formId={formId}
+            companyId={companyId}
+            onBusy={setCreating}
+            onDirtyChange={setDraftDirty}
+            onCreated={(name, secret) => {
+              setDraftDirty(false);
+              setSheet({ kind: 'secret', name, secret });
+            }}
+          />
+        ) : null}
+      </Sheet>
+      {prompt}
+
+      <ConfirmDialog
+        open={pending !== null}
+        title={pending?.kind === 'roll' ? 'Rotate this key?' : 'Revoke this key?'}
+        body={
+          pending?.kind === 'roll'
+            ? `${pending.key.name} gets a new secret and the old one stops working at once. Anything using it needs the new key.`
+            : `${pending?.key.name ?? 'The key'} stops working at once. This cannot be undone.`
+        }
+        confirmLabel={pending?.kind === 'roll' ? 'Rotate' : 'Revoke'}
+        busy={busy}
+        onConfirm={() => void act()}
+        onClose={() => setPending(null)}
+      />
+    </ErpPage>
+  );
+}

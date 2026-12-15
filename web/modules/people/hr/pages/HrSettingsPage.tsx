@@ -1,0 +1,256 @@
+import { useState, type FormEvent } from 'react';
+import { Save, SlidersHorizontal } from 'lucide-react';
+import { Btn, Field, INPUT_CLS, Skeleton, TextInput, useToast } from '@linearbits/sdk/ui';
+import { callErpFunction } from '@erp-platform/api/client';
+import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useErpCan } from '@erp/hooks/useErpSession';
+import { ErpFormError } from '@erp/components/ErpFormError';
+import { ErpPage } from '@erp/components/ErpPage';
+import { ErpGrid, ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
+import { LoadFailed } from '@erp/components/HubParts';
+import { RefreshButton } from '@erp/components/RefreshButton';
+import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
+import { errorText } from '../lib/errors';
+import { changedSettings, needsPayAnchor, settingsChanged } from '../lib/hrSettings';
+import { WeekendDaysField } from '../ui/WeekendDaysField';
+
+interface HRSettings {
+  readonly weekend_days?: readonly string[];
+  readonly pay_frequency?: string;
+  readonly pay_period_anchor?: string;
+  readonly employee_number_auto?: boolean;
+  readonly employee_number_prefix?: string;
+  readonly employee_number_digits?: number;
+  readonly next_employee_number?: string;
+  readonly leave_manager_hours?: number;
+  readonly workday_start?: string;
+  readonly late_grace_minutes?: number;
+  readonly pay_day?: number;
+  readonly unpaid_leave_day_basis?: string;
+}
+
+export default function HrSettingsPage() {
+  const toast = useToast();
+  const can = useErpCan();
+  const canEdit = can('employee:configure');
+  const settings = useErpResource('fn:getHRSettings:', (signal) =>
+    callErpFunction<HRSettings>('getHRSettings', {}, signal),
+  );
+  const [draft, setDraft] = useState<Partial<HRSettings> | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const cur: HRSettings = { ...(settings.data ?? {}), ...(draft ?? {}) };
+  const dirty = settingsChanged(settings.data ?? {}, draft);
+  const { prompt } = useUnsavedChanges(dirty);
+  const weekends = cur.weekend_days ?? ['friday', 'saturday'];
+  const autoNumber = cur.employee_number_auto ?? true;
+
+  const set = <K extends keyof HRSettings>(key: K, value: HRSettings[K]) =>
+    setDraft((prev) => ({ ...(prev ?? {}), [key]: value }));
+
+  const toggleWeekend = (day: string) =>
+    set(
+      'weekend_days',
+      weekends.includes(day) ? weekends.filter((d) => d !== day) : [...weekends, day],
+    );
+
+  const payAnchorShown = needsPayAnchor(cur.pay_frequency);
+
+  const handleSave = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!canEdit || !dirty || saving) return;
+    setSaving(true);
+    setError(null);
+    try {
+      // Only what changed: the server keeps every setting a save leaves out.
+      await callErpFunction('updateHRSettings', changedSettings(settings.data ?? {}, draft));
+      toast.push('HR and payroll settings saved.', 'success');
+      setDraft(null);
+      settings.reload();
+    } catch (err) {
+      setError(errorText(err, 'Could not save HR settings.'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <ErpPage
+      icon={SlidersHorizontal}
+      eyebrow="HR"
+      title="HR & payroll settings"
+      description="Configure work week, attendance grace period, automatic employee numbering, and payroll schedule."
+      actions={<RefreshButton loading={settings.loading} onClick={settings.reload} />}
+    >
+      {settings.error && !settings.data ? (
+        <LoadFailed
+          title="Could not load HR settings."
+          error={settings.error}
+          onRetry={settings.reload}
+        />
+      ) : !settings.data ? (
+        <Skeleton className="h-72 w-full max-w-3xl" />
+      ) : (
+        <ErpStack as="form" onSubmit={(e) => void handleSave(e)} className="max-w-3xl">
+          {error && <ErpFormError>{error}</ErpFormError>}
+          <ErpSection
+            title="Work week & attendance"
+            description="Which days are off, when the day starts, and how fast leave is decided."
+            padded
+            stack
+          >
+            <WeekendDaysField value={weekends} disabled={!canEdit} onToggle={toggleWeekend} />
+            <ErpGrid min="12rem">
+              <Field label="Workday starts" hint="Blank: no clock-in is marked late.">
+                <TextInput
+                  type="time"
+                  disabled={!canEdit}
+                  value={cur.workday_start ?? ''}
+                  onChange={(e) => set('workday_start', e.target.value)}
+                />
+              </Field>
+              <Field
+                label="Late grace (min)"
+                hint="Minutes after the workday starts before a clock-in counts as late."
+              >
+                <TextInput
+                  type="number"
+                  min="0"
+                  disabled={!canEdit}
+                  value={String(cur.late_grace_minutes ?? 0)}
+                  onChange={(e) => set('late_grace_minutes', Number(e.target.value))}
+                />
+              </Field>
+              <Field
+                label="Leave approval SLA (hrs)"
+                hint="Hours a manager has to decide a leave request."
+              >
+                <TextInput
+                  type="number"
+                  min="1"
+                  disabled={!canEdit}
+                  value={String(cur.leave_manager_hours ?? 48)}
+                  onChange={(e) => set('leave_manager_hours', Number(e.target.value))}
+                />
+              </Field>
+            </ErpGrid>
+          </ErpSection>
+
+          <ErpSection
+            title="Employee codes"
+            description="How new employees are numbered."
+            padded
+            stack
+          >
+            <ErpSwitch
+              label="Number new employees automatically"
+              hint="A new employee without a code takes the next number."
+              checked={autoNumber}
+              disabled={!canEdit}
+              onChange={(next) => set('employee_number_auto', next)}
+            />
+            <ErpGrid min="12rem">
+              <Field label="Employee code prefix">
+                <TextInput
+                  disabled={!canEdit}
+                  value={cur.employee_number_prefix ?? 'EMP-'}
+                  onChange={(e) => set('employee_number_prefix', e.target.value)}
+                />
+              </Field>
+              <Field label="Code digits">
+                <TextInput
+                  type="number"
+                  min="1"
+                  max="10"
+                  disabled={!canEdit}
+                  value={String(cur.employee_number_digits ?? 4)}
+                  onChange={(e) => set('employee_number_digits', Number(e.target.value))}
+                />
+              </Field>
+              <Field label="Next employee code">
+                <TextInput disabled value={cur.next_employee_number ?? 'Auto'} />
+              </Field>
+            </ErpGrid>
+          </ErpSection>
+
+          <ErpSection
+            title="Payroll"
+            description="When staff are paid, and how unpaid leave comes off their pay."
+            padded
+          >
+            <ErpGrid min="12rem">
+              <Field label="Pay frequency">
+                <select
+                  className={INPUT_CLS}
+                  disabled={!canEdit}
+                  value={cur.pay_frequency ?? 'monthly'}
+                  onChange={(e) => set('pay_frequency', e.target.value)}
+                >
+                  <option value="monthly">Monthly</option>
+                  <option value="semi_monthly">Twice a month (1st–15th, 16th–end)</option>
+                  <option value="biweekly">Every two weeks</option>
+                  <option value="weekly">Weekly</option>
+                </select>
+              </Field>
+              {payAnchorShown && (
+                <Field
+                  label="A pay period starts on"
+                  required
+                  hint="Any date a period starts; the others follow every one or two weeks."
+                >
+                  <TextInput
+                    type="date"
+                    required
+                    disabled={!canEdit}
+                    value={cur.pay_period_anchor ?? ''}
+                    onChange={(e) => set('pay_period_anchor', e.target.value)}
+                  />
+                </Field>
+              )}
+              <Field
+                label="Pay day of month"
+                hint="0 pays on the last day of the period; 1–31 on that day of the month."
+              >
+                <TextInput
+                  type="number"
+                  min="0"
+                  max="31"
+                  disabled={!canEdit}
+                  value={String(cur.pay_day ?? 0)}
+                  onChange={(e) => set('pay_day', Number(e.target.value))}
+                />
+              </Field>
+              <Field label="Unpaid leave deduction basis">
+                <select
+                  className={INPUT_CLS}
+                  disabled={!canEdit}
+                  value={cur.unpaid_leave_day_basis ?? 'working_days'}
+                  onChange={(e) => set('unpaid_leave_day_basis', e.target.value)}
+                >
+                  <option value="working_days">Salary ÷ working days in the period</option>
+                  <option value="calendar_30">Monthly salary ÷ 30</option>
+                </select>
+              </Field>
+            </ErpGrid>
+          </ErpSection>
+
+          {canEdit && (
+            <div className="flex justify-end">
+              <Btn
+                type="submit"
+                variant="primary"
+                disabled={!dirty}
+                loading={saving}
+                icon={<Save className="size-3.5" />}
+              >
+                Save HR settings
+              </Btn>
+            </div>
+          )}
+        </ErpStack>
+      )}
+      {prompt}
+    </ErpPage>
+  );
+}

@@ -1,0 +1,649 @@
+/**
+ * @vitest-environment happy-dom
+ */
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { connectErpWorkspace, resetErpSessionForTests } from '@erp-platform/api/session';
+import { monthLabel } from '@erp/kit/format';
+import { indexGrants } from '../lib/permissionMatrix';
+import type { DeliveryRow } from '../lib/webhookLogs';
+
+const mocks = vi.hoisted(() => ({
+  fixtures: {} as Record<string, unknown>,
+  errors: {} as Record<string, string>,
+  role: 'tenant_admin',
+  denied: new Set<string>(),
+}));
+
+vi.mock('@erp/hooks/useErpSession', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@erp/hooks/useErpSession')>();
+  return {
+    ...actual,
+    useErpBootstrap: () => ({
+      data: {
+        enabledModules: new Set<string>(),
+        companies: [{ id: 'c-1', name: 'Acme', isDefault: true }],
+        permissions: null,
+        role: 'tenant_admin',
+        authMode: 'standalone',
+      },
+      loading: false,
+      error: null,
+      errorStatus: null,
+      reload: vi.fn(),
+    }),
+    useErpCan: () => (permission: string) => !mocks.denied.has(permission),
+    useErpRole: () => mocks.role,
+  };
+});
+
+vi.mock('@erp-platform/api/useErpResource', () => ({
+  invalidateErpResources: vi.fn(),
+  useErpResource: (key: string | null) => ({
+    data: key === null ? undefined : mocks.fixtures[key],
+    loading: false,
+    error: key === null ? null : (mocks.errors[key] ?? null),
+    errorStatus: null,
+    reload: vi.fn(),
+    updatedAt: key === null ? null : Date.now() - 120_000,
+  }),
+}));
+
+vi.mock('@erp/hooks/useErpWorkspaces', () => ({
+  useErpWorkspaces: () => ({ open: vi.fn() }),
+  useErpCurrentWorkspace: () => undefined,
+}));
+
+import BillingPage from './BillingPage';
+import { CompanyDetail } from './CompanyDetail';
+import CompanyDirectoryPage from './CompanyDirectoryPage';
+import { DeliveryDetail } from './DeliveryDetail';
+import IntegrationsPage from './IntegrationsPage';
+import PeoplePage from './PeoplePage';
+import PermissionMatrixPage from './PermissionMatrixPage';
+import RoleAssignmentsPage from './RoleAssignmentsPage';
+import RolesPage from './RolesPage';
+import SecurityPage from './SecurityPage';
+import SessionsPage from './SessionsPage';
+import UsagePage from './UsagePage';
+import WebhookDeliveriesPage from './WebhookDeliveriesPage';
+
+function Where() {
+  const location = useLocation();
+  return <output aria-label="Where">{`${location.pathname}${location.search}`}</output>;
+}
+
+function Back() {
+  const navigate = useNavigate();
+  return (
+    <button type="button" onClick={() => void navigate(-1)}>
+      Back
+    </button>
+  );
+}
+
+function tree(element: ReactNode, path: string, route: string) {
+  return (
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route path={route} element={element} />
+      </Routes>
+      <Where />
+    </MemoryRouter>
+  );
+}
+
+function renderAt(element: ReactNode, path = '/', route = '*') {
+  return render(tree(element, path, route));
+}
+
+const where = () => screen.getByLabelText('Where').textContent;
+const queryOf = () => new URLSearchParams(where()?.split('?')[1] ?? '');
+const press = (key: string) => fireEvent.keyDown(document.body, { key });
+
+const assignment = {
+  key: 'a-1',
+  ids: ['a-1'],
+  userId: 'u-1',
+  name: 'Grace',
+  email: 'grace@acme.io',
+  roleType: 'manager',
+  roleId: '',
+  roleName: '',
+  companyId: 'c-1',
+  companyName: 'Acme',
+  status: 'active',
+  isActive: true,
+  effective: true,
+  validFrom: '',
+  expiresAt: '',
+  note: '',
+};
+
+const RECORD_KEY =
+  'access:usage:records:Customer,Product,SalesOrder,Invoice,Vendor,PurchaseOrder,Employee,JobApplication,Task';
+
+beforeEach(() => {
+  resetErpSessionForTests();
+  connectErpWorkspace({ tenantId: 't-1', companyId: 'c-1' }, 'pad-1');
+  mocks.errors = {};
+  mocks.denied.clear();
+  mocks.fixtures = {
+    'entity:Role:access::0': {
+      items: [
+        { id: 'r-1', name: 'Manager', base_role_type: 'manager', is_system_role: true },
+        { id: 'r-2', name: 'Night shift', base_role_type: 'cashier', is_system_role: false },
+      ],
+      total: 2,
+    },
+    'entity:Role:access:zz:0': { items: [], total: 0 },
+    'access:assignments:all::1': {
+      rows: [assignment],
+      total: 1,
+      matched: 1,
+      active: 1,
+      pending: 0,
+    },
+    'access:assignments:pending::1': { rows: [], total: 1, matched: 0, active: 1, pending: 0 },
+    'access:matrix:roles': [
+      {
+        id: 'r-1',
+        name: 'Manager',
+        code: 'manager',
+        system: true,
+        active: true,
+        unreadable: false,
+        index: indexGrants([{ resource: 'invoices', actions: ['view', 'create'] }]),
+      },
+      {
+        id: 'r-2',
+        name: 'Cashier',
+        code: 'cashier',
+        system: true,
+        active: true,
+        unreadable: false,
+        index: indexGrants([{ resource: 'invoices', actions: ['view'] }]),
+      },
+    ],
+    'access:usage:members': 4,
+    'access:invitations': [],
+    [RECORD_KEY]: [
+      { entity: 'Customer', label: 'Customers', count: 12 },
+      { entity: 'Product', label: 'Products', count: 0 },
+    ],
+    'access:delivery-status': {
+      email: true,
+      sms: false,
+      oidc: false,
+      ai: false,
+      emailMessage: '',
+      oidcMessage: '',
+      aiMessage: '',
+    },
+    'access:api-keys': [],
+    'access:webhooks:count': { total: 2 },
+    'access:sso': {
+      enabled: false,
+      providerLabel: '',
+      issuer: '',
+      clientId: '',
+      hasClientSecret: false,
+      domainAllowlist: [],
+      signInRedirectUri: '',
+      trustProviderEmail: false,
+    },
+    'access:billing:subscription': {
+      planCode: 'pro',
+      status: 'active',
+      quantity: 1,
+      cancelAtPeriodEnd: false,
+      currentPeriodStart: '2026-11-01',
+      currentPeriodEnd: '2026-12-31',
+      trialEnd: '',
+      canceledAt: '',
+    },
+    'access:billing:customer': {
+      name: 'Acme',
+      email: 'billing@acme.io',
+      currency: 'eur',
+      balance: 0,
+      delinquent: false,
+    },
+    'access:billing:methods': [],
+    'access:billing:invoices': [
+      {
+        id: 'in-1',
+        status: 'paid',
+        currency: 'eur',
+        total: 1200,
+        amountDue: 1200,
+        amountPaid: 1200,
+        periodStart: '2026-10-01',
+        periodEnd: '2026-10-31',
+        dueDate: '',
+        paidAt: '2026-11-01T10:00:00Z',
+        hostedUrl: 'https://billing.test/in-1',
+        pdfUrl: '',
+      },
+    ],
+    'access:billing:plans': [
+      {
+        code: 'pro',
+        name: 'Pro',
+        description: '',
+        currency: 'eur',
+        monthlyCents: 4900,
+        yearlyCents: 0,
+        modules: ['sales'],
+        order: 1,
+      },
+    ],
+    'entity:Company:directory': [
+      { id: 'c-1', name: 'Acme', city: 'Lisbon', currency: 'EUR' },
+      { id: 'c-2', name: 'Bolt', currency: 'GBP', is_active: false },
+    ],
+    'access:people::0': {
+      items: [
+        { id: 'u-1', email: 'ana@acme.io', full_name: 'Ana Lima' },
+        { id: 'u-2', email: 'bo@acme.io', full_name: 'Bo Chen' },
+      ],
+      total: 2,
+    },
+    'access:sessions:active::0': {
+      items: [
+        {
+          id: 's-1',
+          owner_id: 'u-1',
+          owner_name: 'Ana Lima',
+          active: true,
+          browser: 'Firefox',
+          last_activity: new Date(Date.now() - 300_000).toISOString(),
+        },
+      ],
+      matched: 1,
+    },
+  };
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  resetErpSessionForTests();
+});
+
+describe('Roles', () => {
+  it('lists the roles with a count and when they were read', () => {
+    renderAt(<RolesPage />);
+    const table = screen.getByRole('table', { name: 'Roles' });
+    expect(within(table).getByText('Night shift')).toBeTruthy();
+    expect(screen.getByText('2 roles')).toBeTruthy();
+    expect(screen.getAllByText(/^Updated/).length).toBeGreaterThan(0);
+  });
+
+  it('tells a search that found nothing from an empty list, and clears it', () => {
+    renderAt(<RolesPage />, '/?q=zz');
+    expect(screen.getByText('No role matches that search')).toBeTruthy();
+    expect(screen.getByText('Try another role name.')).toBeTruthy();
+    expect(screen.queryByText('Try fewer filters or a different search.')).toBeNull();
+    expect(screen.queryByText('No roles yet')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear the search' }));
+    expect(where()).toBe('/');
+  });
+
+  it('moves a row cursor with j and opens the role with Enter', () => {
+    renderAt(<RolesPage />);
+    press('j');
+    press('j');
+    const active = document.querySelector('tr[data-active="true"]');
+    expect(active?.textContent).toContain('Night shift');
+    press('Enter');
+    expect(screen.getByRole('dialog', { name: 'Night shift' })).toBeTruthy();
+  });
+});
+
+describe('Role assignments', () => {
+  it('shows the assignments with their summary', () => {
+    renderAt(<RoleAssignmentsPage />);
+    expect(screen.getByLabelText('Assignments at a glance')).toBeTruthy();
+    expect(
+      within(screen.getByRole('table', { name: 'Role assignments' })).getByText('Grace'),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Give a role' }).getAttribute('aria-keyshortcuts'),
+    ).toBe('n');
+  });
+
+  it('opens “Give someone a role” with n', () => {
+    renderAt(<RoleAssignmentsPage />);
+    press('n');
+    expect(screen.getByRole('dialog', { name: 'Give someone a role' })).toBeTruthy();
+  });
+
+  it('offers to clear a status filter that hides every assignment', () => {
+    renderAt(<RoleAssignmentsPage />, '/?status=pending');
+    expect(screen.getByText('No assignments in this state')).toBeTruthy();
+    expect(screen.queryByText('No assignments here')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(where()).toBe('/');
+  });
+});
+
+describe('Permission matrix', () => {
+  it('compares the usual roles side by side', () => {
+    renderAt(<PermissionMatrixPage />);
+    expect(screen.getByLabelText('Matrix at a glance')).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: /Cashier/ })).toBeTruthy();
+  });
+
+  it('shows no matches for an area search and clears it', () => {
+    renderAt(<PermissionMatrixPage />, '/?q=zzz&only=diff');
+    expect(screen.getByText('No area matches “zzz”')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(where()).toBe('/');
+  });
+
+  it('treats a blank area search as no search', () => {
+    renderAt(<PermissionMatrixPage />, '/?roles=r-1&only=diff&q=%20');
+    expect(screen.getByText('The roles shown agree everywhere')).toBeTruthy();
+    expect(screen.queryByText(/^No area matches/)).toBeNull();
+  });
+});
+
+describe('Usage', () => {
+  it('counts members and records, and says how many empty types it hides', () => {
+    renderAt(<UsagePage />);
+    expect(screen.getByLabelText('Usage at a glance').textContent).toContain('Team members');
+    expect(screen.getByRole('list', { name: 'Records per type' }).textContent).toContain(
+      'Customers',
+    );
+    fireEvent.click(screen.getByRole('switch', { name: 'Show empty types' }));
+    expect(screen.getByText('1 empty type is hidden.')).toBeTruthy();
+  });
+});
+
+describe('Integrations', () => {
+  it('matches descriptions and names in either view and keeps the same destination', () => {
+    renderAt(<IntegrationsPage />, '/?q=stock%20webhooks');
+    const links = () => within(screen.getByRole('list', { name: 'Tools' })).getAllByRole('link');
+    expect(links()).toHaveLength(1);
+    const destination = links()[0]?.getAttribute('href');
+    expect(destination).toMatch(/webhooks/);
+    fireEvent.click(screen.getByRole('button', { name: 'List' }));
+    expect(links()).toHaveLength(1);
+    expect(links()[0]?.getAttribute('href')).toBe(destination);
+    expect(screen.getByRole('button', { name: 'List' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(links()).toHaveLength(6);
+    expect(where()).toBe('/');
+    fireEvent.click(screen.getByRole('button', { name: 'Cards' }));
+    expect(links()).toHaveLength(6);
+  });
+
+  it('omits restricted configuration details from the tools and the overview', () => {
+    mocks.denied.add('settings:configure');
+    renderAt(<IntegrationsPage />);
+    for (const heading of ['Integrations at a glance', 'Tools']) {
+      const area = screen.getByLabelText(heading);
+      expect(area.textContent).not.toMatch(/Single sign-on|Webhooks/);
+      expect(area.textContent).toContain('API keys');
+    }
+  });
+
+  it('does not report the size of a sample as the number of webhooks', () => {
+    mocks.fixtures['access:webhooks:count'] = { items: [{ id: 'sample' }] };
+    renderAt(<IntegrationsPage />);
+    expect(screen.getByLabelText('Integrations at a glance').textContent).toContain(
+      'Count unavailable',
+    );
+  });
+
+  it('shows the platform services and finds no tool for a stray search', () => {
+    renderAt(<IntegrationsPage />, '/?q=zzz');
+    expect(screen.getByRole('list', { name: 'Platform services' }).textContent).toContain('Email');
+    expect(screen.getByText('No tool matches')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear the search' }));
+    expect(where()).toBe('/');
+    expect(screen.getByRole('list', { name: 'Tools' })).toBeTruthy();
+  });
+});
+
+describe('Billing', () => {
+  it('shows the plan, the invoices with their paid day, and keeps document links off paper', () => {
+    renderAt(<BillingPage />);
+    expect(screen.getByLabelText('Billing at a glance').textContent).toContain('Pro');
+    const table = screen.getByRole('table', { name: 'Invoices' });
+    expect(table.querySelector('time')?.getAttribute('dateTime')).toBe('2026-11-01T10:00:00.000Z');
+    const link = within(table).getByRole('link', { name: /^View the invoice/ });
+    expect(link.closest('[data-print="hide"]')).not.toBeNull();
+  });
+
+  it('offers the billing portal to the workspace owner only', () => {
+    renderAt(<BillingPage />);
+    expect(screen.getByRole('button', { name: 'Manage billing' })).toBeTruthy();
+    cleanup();
+    mocks.role = 'company_admin';
+    try {
+      renderAt(<BillingPage />);
+      expect(screen.queryByRole('button', { name: 'Manage billing' })).toBeNull();
+    } finally {
+      mocks.role = 'tenant_admin';
+    }
+  });
+});
+
+describe('Company directory', () => {
+  it('keeps the search and status in the URL and clears both from the no-matches state', () => {
+    renderAt(<CompanyDirectoryPage />, '/?q=zzz&status=inactive');
+    expect(screen.getByText('No company matches')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Show every company' }));
+    expect(where()).toBe('/');
+    expect(screen.getByRole('list', { name: 'Companies' })).toBeTruthy();
+  });
+});
+
+describe('People', () => {
+  it('opens a person with j and Enter', () => {
+    renderAt(<PeoplePage />);
+    press('j');
+    press('Enter');
+    expect(where()).toBe('/erp/access/person/u-1');
+  });
+
+  it('asks before an invitation with typed details is dropped', () => {
+    renderAt(<PeoplePage />);
+    press('n');
+    const sheet = screen.getByRole('dialog', { name: 'Invite a person' });
+    const email = within(sheet).getByRole('textbox', { name: 'Email' });
+    fireEvent.change(email, { target: { value: 'not-an-email' } });
+    fireEvent.submit(email.closest('form')!);
+    expect(email.getAttribute('aria-invalid')).toBe('true');
+    expect(within(sheet).getByText('Enter a valid email address.')).toBeTruthy();
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Cancel' }));
+    const ask = screen.getByRole('alertdialog', { name: 'Discard changes?' });
+    fireEvent.click(within(ask).getByRole('button', { name: 'Discard changes' }));
+    expect(screen.queryByRole('dialog', { name: 'Invite a person' })).toBeNull();
+  });
+});
+
+describe('Sessions', () => {
+  it('shows when each session was last active and keeps the state in the URL', () => {
+    renderAt(<SessionsPage />);
+    const table = screen.getByRole('table', { name: 'Sessions' });
+    expect(table.querySelector('time')).not.toBeNull();
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Sessions' })).getByRole('button', { name: /^All/ }),
+    );
+    expect(where()).toBe('/?status=all');
+  });
+});
+
+describe('Search and paging in the URL', () => {
+  const pickSessions = (name: RegExp) =>
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Sessions' })).getByRole('button', { name }),
+    );
+
+  it('starts the list over once a search lands, keeping a state picked meanwhile', () => {
+    vi.useFakeTimers();
+    mocks.fixtures['access:sessions:all:ana:0'] = {
+      items: [{ id: 's-2', owner_id: 'u-2', owner_name: 'Ana Ramos', active: true }],
+      matched: 1,
+    };
+    renderAt(<SessionsPage />, '/?page=3');
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search sessions' }), {
+      target: { value: ' ana ' },
+    });
+    expect(where()).toBe('/?page=3');
+    act(() => vi.advanceTimersByTime(100));
+    pickSessions(/^All/);
+    expect(where()).toBe('/?status=all');
+    act(() => vi.advanceTimersByTime(300));
+    expect(queryOf().get('status')).toBe('all');
+    expect(queryOf().get('q')).toBe(' ana ');
+    expect(queryOf().has('page')).toBe(false);
+    expect(
+      within(screen.getByRole('table', { name: 'Sessions' })).getByText('Ana Ramos'),
+    ).toBeTruthy();
+  });
+
+  it('follows the URL when back changes the search', () => {
+    vi.useFakeTimers();
+    renderAt(
+      <>
+        <SessionsPage />
+        <Back />
+      </>,
+    );
+    const search = screen.getByRole('searchbox', { name: 'Search sessions' });
+    fireEvent.change(search, { target: { value: 'ana' } });
+    act(() => vi.advanceTimersByTime(300));
+    expect(where()).toBe('/?q=ana');
+    pickSessions(/^Ended/);
+    fireEvent.change(search, { target: { value: '' } });
+    expect(where()).toBe('/?status=expired');
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(where()).toBe('/?q=ana');
+    expect(search).toHaveProperty('value', 'ana');
+    act(() => vi.advanceTimersByTime(300));
+    expect(where()).toBe('/?q=ana');
+  });
+
+  it('clears a people search at once, back on the first page', () => {
+    mocks.fixtures['access:people:zz:1'] = { items: [], total: 0 };
+    renderAt(<PeoplePage />, '/?q=zz&page=2');
+    expect(screen.getByText('No one matches that search')).toBeTruthy();
+    expect(screen.getByText('Try another name or email.')).toBeTruthy();
+    expect(screen.queryByText('Try fewer filters or a different search.')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear the search' }));
+    expect(where()).toBe('/');
+  });
+
+  it('keeps the assignments view and drops the page when the state changes', () => {
+    mocks.fixtures['access:assignments:all::2'] = mocks.fixtures['access:assignments:all::1'];
+    renderAt(<RoleAssignmentsPage />, '/?page=2');
+    fireEvent.click(screen.getByRole('button', { name: 'People × roles' }));
+    expect(where()).toBe('/?page=2&view=grid');
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'State' })).getByRole('button', {
+        name: /^Waiting/,
+      }),
+    );
+    expect(where()).toBe('/?view=grid&status=pending');
+  });
+});
+
+const gaveUp: DeliveryRow = {
+  id: 'd-1',
+  event: 'sale.created',
+  url: 'https://hooks.example.com/in',
+  statusCode: 500,
+  success: false,
+  attempt: 3,
+  error: '',
+  durationMs: 120,
+  deadLetter: true,
+  isTest: false,
+  createdAt: '2026-11-30T10:00:00Z',
+  payload: null,
+};
+
+describe('Webhook deliveries', () => {
+  it('opens a delivery in place and picks an outcome from the first page', () => {
+    mocks.fixtures['access:webhook:w-1'] = {
+      id: 'w-1',
+      url: 'https://hooks.example.com/in',
+      events: ['sale.created'],
+      status: 'active',
+    };
+    mocks.fixtures['access:webhook-deliveries:w-1:list:::2'] = { rows: [gaveUp], total: 51 };
+    renderAt(<WebhookDeliveriesPage />, '/webhooks/w-1?page=2', '/webhooks/:webhookId');
+    const table = screen.getByRole('table', { name: 'Deliveries' });
+    fireEvent.click(within(table).getAllByRole('row')[1]!);
+    expect(where()).toBe('/webhooks/w-1?page=2&delivery=d-1');
+    expect(screen.getByRole('dialog', { name: 'Sale made' })).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Sale made' }), { key: 'Escape' });
+    expect(where()).toBe('/webhooks/w-1?page=2');
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Outcome' })).getByRole('button', {
+        name: /^Gave up/,
+      }),
+    );
+    expect(where()).toBe('/webhooks/w-1?outcome=dead_letter');
+  });
+
+  it('keeps focus on Send again when the body of a delivery fails to load late', () => {
+    const onRetried = vi.fn();
+    const detail = () => <DeliveryDetail webhookId="w-1" row={gaveUp} onRetried={onRetried} />;
+    const view = renderAt(detail());
+    const send = screen.getByRole('button', { name: 'Send again' });
+    send.focus();
+    mocks.errors['access:webhook-log:d-1'] = 'Network down';
+    view.rerender(tree(detail(), '/', '*'));
+    const failure = screen.getByText('Could not load what was sent. Network down');
+    expect(failure.closest('p')?.getAttribute('role')).toBe('status');
+    expect(document.activeElement).toBe(send);
+  });
+});
+
+describe('Security', () => {
+  it('says when its sign-in settings were read', () => {
+    mocks.fixtures['access:security:mfa'] = 'optional';
+    mocks.fixtures['access:security:allowlist:t-1'] = {
+      allowedCidrs: [],
+      enforceOnWeb: false,
+      enforceOnApi: false,
+    };
+    renderAt(<SecurityPage />);
+    expect(screen.getAllByText(/^Updated/).length).toBeGreaterThan(0);
+  });
+});
+
+describe('Company detail', () => {
+  it('names the month the fiscal year starts, and nothing for an unreadable one', () => {
+    const props = { current: false, isDefault: false, canSwitch: false, onSwitch: vi.fn() };
+    const fiscalStart = () =>
+      screen.getByText('Fiscal year starts').nextElementSibling?.textContent;
+    renderAt(
+      <CompanyDetail company={{ id: 'c-1', name: 'Acme', fiscal_year_start: 4 }} {...props} />,
+    );
+    expect(fiscalStart()).toBe(monthLabel('2026-04', 'name'));
+    expect(fiscalStart()).not.toMatch(/2026/);
+    cleanup();
+    renderAt(
+      <CompanyDetail company={{ id: 'c-1', name: 'Acme', fiscal_year_start: 13 }} {...props} />,
+    );
+    expect(fiscalStart()).toBe('—');
+  });
+});
+
+describe('Permission matrix print', () => {
+  it('prints the area search as a parameter', () => {
+    renderAt(<PermissionMatrixPage />, '/?q=inv');
+    const box = screen
+      .getByRole('searchbox', { name: 'Search areas' })
+      .closest('[data-print-text]');
+    expect(box?.getAttribute('data-print-text')).toBe('Areas: “inv”');
+  });
+});

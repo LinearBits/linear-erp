@@ -1,0 +1,55 @@
+{
+  "nodes": [
+    {
+      "id": "in",
+      "type": "logic-input",
+      "name": "Input",
+      "position": { "x": 80, "y": 200 }
+    },
+    {
+      "id": "base",
+      "type": "pricing-get-product-base",
+      "name": "Product base",
+      "position": { "x": 280, "y": 200 }
+    },
+    {
+      "id": "variant",
+      "type": "pricing-resolve-variant",
+      "name": "Variant price",
+      "position": { "x": 480, "y": 200 }
+    },
+    {
+      "id": "list",
+      "type": "pricing-apply-price-list",
+      "name": "Price list",
+      "position": { "x": 680, "y": 200 }
+    },
+    {
+      "id": "qty-table",
+      "type": "decision-table",
+      "name": "Qty breaks",
+      "position": { "x": 880, "y": 200 },
+      "metadata": { "tableKey": "pricing.qty_breaks", "tableId": "platform-default" }
+    },
+    {
+      "id": "guard",
+      "type": "pricing-min-price-guard",
+      "name": "Min price",
+      "position": { "x": 1080, "y": 200 }
+    },
+    {
+      "id": "out",
+      "type": "logic-output",
+      "name": "Output",
+      "position": { "x": 1280, "y": 200 }
+    }
+  ],
+  "edges": [
+    { "source": "in", "target": "base", "sourceOutput": "payload", "targetInput": "input" },
+    { "source": "base", "target": "variant", "sourceOutput": "context", "targetInput": "context" },
+    { "source": "variant", "target": "list", "sourceOutput": "context", "targetInput": "context" },
+    { "source": "list", "target": "qty-table", "sourceOutput": "context", "targetInput": "input" },
+    { "source": "qty-table", "target": "guard", "sourceOutput": "context", "targetInput": "context" },
+    { "source": "guard", "target": "out", "sourceOutput": "result", "targetInput": "result" }
+  ]
+}

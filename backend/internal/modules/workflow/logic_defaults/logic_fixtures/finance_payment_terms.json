@@ -1,0 +1,27 @@
+[
+  {
+    "name": "small_invoice",
+    "label": "Invoice of 500",
+    "description": "Small invoices are due in 15 days.",
+    "input": {
+      "invoice_total": 500,
+      "amount": 500
+    },
+    "expected": {
+      "due_days": 15,
+      "payment_terms_label": "Net 15"
+    }
+  },
+  {
+    "name": "default",
+    "label": "Invoice of 1,500",
+    "description": "Other invoices are due in 30 days.",
+    "input": {
+      "invoice_total": 1500
+    },
+    "expected": {
+      "due_days": 30,
+      "payment_terms_label": "Net 30"
+    }
+  }
+]

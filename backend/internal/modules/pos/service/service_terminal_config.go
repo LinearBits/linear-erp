@@ -1,0 +1,92 @@
+package service
+
+import (
+	"context"
+	"strings"
+
+	"github.com/LinearBits/linear-erp/internal/pkg/possettings"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
+)
+
+type PosTerminalConfigRequest struct {
+	RegisterID string `json:"register_id"`
+}
+
+type PosTerminalConfigResponse struct {
+	Config map[string]any `json:"config"`
+	// CompanySettings are the Settings → POS values the till applies itself
+	// (the server enforces them too): the manual discount cap of each till
+	// tier the company set and the payment methods the company takes.
+	CompanySettings map[string]any `json:"company_settings"`
+}
+
+// tillCompanySettings is the till's copy of the company's POS settings.
+// max_discount_pct names only the tiers the company set; the till keeps the
+// role's built-in cap for the others.
+func tillCompanySettings(rules posSettings) map[string]any {
+	caps := map[string]any{}
+	for tier, p := range map[string]possettings.Percent{
+		possettings.TierCashier:    rules.MaxDiscountCashier,
+		possettings.TierSupervisor: rules.MaxDiscountSupervisor,
+		possettings.TierManager:    rules.MaxDiscountManager,
+	} {
+		if p.Set {
+			caps[tier] = p.Value
+		}
+	}
+	return map[string]any{
+		"max_discount_pct": caps,
+		// Settings → POS payment methods; checkout refuses the others too.
+		"accepted_tenders": map[string]any{
+			"cash": rules.AcceptCash, "card": rules.AcceptCard,
+			"store_credit": rules.AcceptStoreCredit, "account_credit": rules.AcceptAccountCredit,
+		},
+	}
+}
+
+func (s *DefaultService) GetPosTerminalConfig(ctx context.Context, req PosTerminalConfigRequest) (*PosTerminalConfigResponse, error) {
+	scope, err := tenant.ResolveScope(ctx, "", "")
+	if err != nil {
+		return nil, err
+	}
+	registerID := strings.TrimSpace(req.RegisterID)
+	if registerID == "" || scope.CompanyID == "" {
+		return nil, apperr.Validation("register_id and company scope are required")
+	}
+	register, err := s.deps.CRUD.Get(ctx, "Register", registerID)
+	if err != nil {
+		return nil, err
+	}
+	if crud.Stringify(register["company_id"]) != scope.CompanyID || crud.Stringify(register["tenant_id"]) != scope.TenantID {
+		return nil, apperr.NotFound("register", registerID)
+	}
+	rows, _, err := s.deps.CRUD.List(ctx, "POSTerminalConfig", map[string]any{
+		"tenant_id": scope.TenantID, "company_id": scope.CompanyID,
+		"register_id": registerID, "is_active": true, "__skip_total": true,
+	}, 1, 0)
+	if err != nil {
+		return nil, err
+	}
+	rules, err := s.posSettingsFor(ctx, scope.CompanyID)
+	if err != nil {
+		return nil, s.LogInfraError(ctx, "terminal_config.pos_settings", err)
+	}
+	out := &PosTerminalConfigResponse{CompanySettings: tillCompanySettings(rules)}
+	if len(rows) == 0 {
+		return out, nil
+	}
+	out.Config = make(map[string]any)
+	for _, key := range []string{
+		"id", "register_id", "config_name", "is_active", "display_settings", "cart_settings",
+		"payment_settings", "barcode_settings", "notification_settings",
+		"keyboard_shortcuts", "quick_actions", "favorite_products", "favorite_categories",
+		"idle_timeout_minutes", "security_settings", "customer_account_settings",
+	} {
+		if value, ok := rows[0][key]; ok {
+			out.Config[key] = value
+		}
+	}
+	return out, nil
+}

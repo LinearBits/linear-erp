@@ -1,0 +1,625 @@
+{
+  "companies": {
+    "NOOR-SHOP": {
+      "tenant_id": "3fe04af4-c111-55e1-950d-90b8d9fd3534",
+      "company_id": "d555dc6c-1fc7-5e80-ac79-b12a803b12dd",
+      "prefix": "noor",
+      "slug": "NOOR-SHOP",
+      "workflow_owner_user_id": "b8a0a4ec-25b9-5351-b0db-f01f3f8fd899",
+      "member_customer_ids": [
+        "97ce6f6e-e4ff-4575-aca3-352d10399fb9",
+        "48368a02-1301-496f-8ff8-25a3d2c85768",
+        "58312883-9e56-477e-bbec-d5071e72e33d",
+        "024d264f-5383-5d39-8b8c-2a1a6001098c"
+      ],
+      "variant": "strict",
+      "logic_override_keys": [
+        "pos.checkout.validate",
+        "sales.discount_approval",
+        "purchase_order_approval_routing"
+      ]
+    },
+    "TOTSY-JOY": {
+      "tenant_id": "3fe04af4-c111-55e1-950d-90b8d9fd3534",
+      "company_id": "fbb8b0b1-551b-52a7-b6e1-e3bb41a8ece5",
+      "prefix": "totsy",
+      "slug": "TOTSY-JOY",
+      "workflow_owner_user_id": "c4d5e6f7-a8b9-5012-c345-d6e7f8a90101",
+      "member_customer_ids": [
+        "6acbd865-4a38-555f-ab2a-0ae885bb83b3",
+        "8fb96dcd-1001-57c4-964c-991c0041461b",
+        "9d23ab84-2b58-5624-a517-1cac24b8717c",
+        "04ac4bf8-c4ba-5e56-a592-f4f6e840cad4"
+      ],
+      "variant": "generous",
+      "logic_override_keys": [
+        "promotions.apply",
+        "sales.discount_approval"
+      ]
+    }
+  },
+  "tenant_logic_defaults": {
+    "tenant_id": "3fe04af4-c111-55e1-950d-90b8d9fd3534",
+    "tenant_slug": "DEV",
+    "logic_keys": [
+      "promotions.stack_policy",
+      "pos.return.policy"
+    ]
+  },
+  "existing_catalog_keys": [
+    "pricing.resolve",
+    "promotions.stack_policy",
+    "loyalty.calculate",
+    "loyalty.validate_redemption",
+    "sales.credit_check",
+    "promotions.apply",
+    "pos.checkout.validate",
+    "pos.return.policy",
+    "approval.route",
+    "pos.session.open",
+    "pos.session.close",
+    "pos.overring.policy",
+    "sales.discount_approval"
+  ],
+  "tier1_keys": [
+    {
+      "key": "finance.payment_terms",
+      "repr": "table",
+      "module": "finance"
+    },
+    {
+      "key": "pricing.min_price_guard",
+      "repr": "hybrid",
+      "module": "sales"
+    }
+  ],
+  "tier2_keys": [
+    {
+      "key": "promotions.gift_card.rules",
+      "repr": "table",
+      "module": "sales"
+    },
+    {
+      "key": "commissions.calculate",
+      "repr": "table",
+      "module": "commissions"
+    }
+  ],
+  "approval_workflows": [
+    {
+      "id_suffix": "po-approval",
+      "name": "Purchase Order Approval Chain",
+      "entity_type": "purchase_order"
+    },
+    {
+      "id_suffix": "expense-approval",
+      "name": "Expense Approval Chain",
+      "entity_type": "expense"
+    },
+    {
+      "id_suffix": "transfer-approval",
+      "name": "Stock Transfer Approval Chain",
+      "entity_type": "stock_transfer"
+    },
+    {
+      "id_suffix": "discount-approval",
+      "name": "Discount Approval Chain",
+      "entity_type": "sales_discount"
+    },
+    {
+      "id_suffix": "leave-approval",
+      "name": "Leave Request Approval Chain",
+      "entity_type": "leave_request"
+    }
+  ],
+  "stub_tables": [
+    {
+      "domain": "assets",
+      "table": "asset_categories",
+      "samples": [
+        "IT Equipment",
+        "Store Fixtures",
+        "Vehicles",
+        "Leasehold Improvements"
+      ]
+    },
+    {
+      "domain": "b2b",
+      "table": "b2b_contracts",
+      "samples": [
+        "Wholesale Tier A Contract",
+        "Regional Distributor Agreement",
+        "National Account Contract",
+        "Seasonal Partner Deal"
+      ]
+    },
+    {
+      "domain": "b2b",
+      "table": "b2b_tiers",
+      "samples": [
+        "Gold Wholesale",
+        "Silver Wholesale",
+        "Bronze Wholesale",
+        "National Account Contract"
+      ]
+    },
+    {
+      "domain": "benefits",
+      "table": "benefit_plans",
+      "samples": [
+        "Health PPO",
+        "Dental Basic",
+        "401k Match",
+        "Vision Care"
+      ]
+    },
+    {
+      "domain": "bookings",
+      "table": "appointments",
+      "samples": [
+        "Consultation Slot",
+        "Service Appointment",
+        "Fitting Appointment",
+        "VIP Styling Session"
+      ]
+    },
+    {
+      "domain": "bookings",
+      "table": "booking_services",
+      "samples": [
+        "Personal Shopping",
+        "Product Demo",
+        "Fitting Appointment",
+        "VIP Styling Session"
+      ]
+    },
+    {
+      "domain": "budgeting",
+      "table": "budget_lines",
+      "samples": [
+        "Marketing Q2",
+        "Operations Q2",
+        "IT Q2",
+        "Q3 Marketing Line"
+      ]
+    },
+    {
+      "domain": "commissions",
+      "table": "commission_rules",
+      "samples": [
+        "Electronics 10%",
+        "Apparel 5%",
+        "Default 3%",
+        "May Commission Accrual"
+      ]
+    },
+    {
+      "domain": "commissions",
+      "table": "commission_entries",
+      "samples": [
+        "March Commission Accrual",
+        "April Commission Accrual",
+        "May Commission Accrual",
+        "June Commission Accrual"
+      ]
+    },
+    {
+      "domain": "events",
+      "table": "events",
+      "samples": [
+        "Store Opening Event",
+        "Product Launch",
+        "Store Anniversary",
+        "Seasonal Launch"
+      ]
+    },
+    {
+      "domain": "events",
+      "table": "event_sessions",
+      "samples": [
+        "Morning Session",
+        "Afternoon Session",
+        "Store Anniversary",
+        "Seasonal Launch"
+      ]
+    },
+    {
+      "domain": "giftcards",
+      "table": "gift_cards",
+      "samples": [
+        "Gift Card 50",
+        "Gift Card 100",
+        "Holiday Gift Card Batch",
+        "Corporate Gift Card Batch"
+      ]
+    },
+    {
+      "domain": "giftcards",
+      "table": "gift_card_transactions",
+      "samples": [
+        "GC Redemption Log",
+        "GC Issue Log",
+        "Holiday Gift Card Batch",
+        "Corporate Gift Card Batch"
+      ]
+    },
+    {
+      "domain": "loyalty",
+      "table": "loyalty_accounts",
+      "samples": [
+        "Gold Member Account",
+        "Silver Member Account",
+        "Silver Tier Rule",
+        "Gold Tier Rule"
+      ]
+    },
+    {
+      "domain": "loyalty",
+      "table": "loyalty_ledgers",
+      "samples": [
+        "Points Earned Batch",
+        "Points Redeemed Batch",
+        "Silver Tier Rule",
+        "Gold Tier Rule"
+      ]
+    },
+    {
+      "domain": "memberships",
+      "table": "membership_tiers",
+      "samples": [
+        "Platinum Tier",
+        "Gold Tier",
+        "Annual Membership",
+        "Family Membership"
+      ]
+    },
+    {
+      "domain": "memberships",
+      "table": "members",
+      "samples": [
+        "Member Annual",
+        "Member Monthly",
+        "Annual Membership",
+        "Family Membership"
+      ]
+    },
+    {
+      "domain": "promotions",
+      "table": "promotions",
+      "samples": [
+        "Summer Flash Sale",
+        "Weekend BOGO",
+        "Holiday Bundle",
+        "Clearance Event"
+      ]
+    },
+    {
+      "domain": "recruitment",
+      "table": "job_postings",
+      "samples": [
+        "Cashier Opening",
+        "Store Manager Opening",
+        "Store Associate Req",
+        "Warehouse Associate Req"
+      ]
+    },
+    {
+      "domain": "recruitment",
+      "table": "job_applications",
+      "samples": [
+        "Application Cashier",
+        "Application Manager",
+        "Store Associate Req",
+        "Warehouse Associate Req"
+      ]
+    },
+    {
+      "domain": "reservations",
+      "table": "reservations",
+      "samples": [
+        "Table Reservation 7pm",
+        "Table Reservation 8pm",
+        "Table Hold",
+        "Pickup Hold"
+      ]
+    },
+    {
+      "domain": "reservations",
+      "table": "table_layouts",
+      "samples": [
+        "Main Floor Layout",
+        "Patio Layout",
+        "Table Hold",
+        "Pickup Hold"
+      ]
+    },
+    {
+      "domain": "rma",
+      "table": "rma_requests",
+      "samples": [
+        "RMA Request 1001",
+        "RMA Request 1002",
+        "Defective Unit RMA",
+        "Wrong Item RMA"
+      ]
+    },
+    {
+      "domain": "rma",
+      "table": "rma_items",
+      "samples": [
+        "RMA Item Line 1",
+        "RMA Item Line 2",
+        "Defective Unit RMA",
+        "Wrong Item RMA"
+      ]
+    },
+    {
+      "domain": "subscriptions",
+      "table": "customer_subscriptions",
+      "samples": [
+        "Monthly Box Subscription",
+        "Annual Premium",
+        "Monthly Box Plan",
+        "Annual Care Plan"
+      ]
+    },
+    {
+      "domain": "support",
+      "table": "support_articles",
+      "samples": [
+        "How to Return Items",
+        "Payment FAQ",
+        "Billing Ticket",
+        "Product Question Ticket"
+      ]
+    },
+    {
+      "domain": "support",
+      "table": "support_cases",
+      "samples": [
+        "Case Missing Item",
+        "Case Billing Question",
+        "Billing Ticket",
+        "Product Question Ticket"
+      ]
+    },
+    {
+      "domain": "ticketing",
+      "table": "ticket_types",
+      "samples": [
+        "General Admission",
+        "VIP Pass",
+        "Priority Support Queue",
+        "General Inquiry Queue"
+      ]
+    },
+    {
+      "domain": "ticketing",
+      "table": "issued_tickets",
+      "samples": [
+        "Ticket ISS-001",
+        "Ticket ISS-002",
+        "Priority Support Queue",
+        "General Inquiry Queue"
+      ]
+    },
+    {
+      "domain": "tickets",
+      "table": "tickets",
+      "samples": [
+        "Support Ticket T-001",
+        "Support Ticket T-002",
+        "Hardware Ticket",
+        "Access Ticket"
+      ]
+    },
+    {
+      "domain": "tickets",
+      "table": "ticket_comments",
+      "samples": [
+        "Comment on T-001",
+        "Comment on T-002",
+        "Hardware Ticket",
+        "Access Ticket"
+      ]
+    },
+    {
+      "domain": "timesheets",
+      "table": "timesheets",
+      "samples": [
+        "Timesheet Week 24",
+        "Timesheet Week 25",
+        "Week 23 Timesheet",
+        "Week 24 Timesheet"
+      ]
+    },
+    {
+      "domain": "timesheets",
+      "table": "timesheet_entries",
+      "samples": [
+        "Entry Mon 8h",
+        "Entry Tue 8h",
+        "Week 23 Timesheet",
+        "Week 24 Timesheet"
+      ]
+    },
+    {
+      "domain": "training",
+      "table": "training_courses",
+      "samples": [
+        "POS Basics",
+        "Safety Training",
+        "POS Onboarding Module",
+        "Safety Refresher"
+      ]
+    },
+    {
+      "domain": "vendors",
+      "table": "vendors",
+      "samples": [
+        "Office Supplies Vendor",
+        "Cleaning Vendor",
+        "Preferred Supplier Score",
+        "Backup Supplier Score"
+      ]
+    },
+    {
+      "domain": "vendors",
+      "table": "vendor_contracts",
+      "samples": [
+        "Annual Supply Contract",
+        "Cleaning Contract",
+        "Preferred Supplier Score",
+        "Backup Supplier Score"
+      ]
+    },
+    {
+      "domain": "misc",
+      "table": "dashboards",
+      "samples": [
+        "Ops Dashboard",
+        "Sales Dashboard",
+        "Ops Checklist Item",
+        "Compliance Checklist Item"
+      ]
+    },
+    {
+      "domain": "misc",
+      "table": "permissions",
+      "samples": [
+        "Custom Permission A",
+        "Custom Permission B",
+        "Ops Checklist Item",
+        "Compliance Checklist Item"
+      ]
+    }
+  ],
+  "logic_template_variants": [
+    {
+      "id": "variant:pos.checkout.strict",
+      "logic_key": "pos.checkout.validate",
+      "name": "Strict POS checkout",
+      "description": "Minimum order total, card requires customer, full cash coverage.",
+      "tags": [
+        "pos",
+        "strict",
+        "checkout"
+      ],
+      "table_file": "pos_checkout_strict.jdm.json",
+      "table_name": "Strict checkout validation"
+    },
+    {
+      "id": "variant:sales.discount.generous",
+      "logic_key": "sales.discount_approval",
+      "name": "Generous discount approval",
+      "description": "Higher auto-approve thresholds for cashiers and large orders.",
+      "tags": [
+        "sales",
+        "discount",
+        "generous"
+      ],
+      "table_file": "sales_discount_generous.jdm.json",
+      "table_name": "Generous discount approval"
+    },
+    {
+      "id": "variant:pricing.qty.aggressive",
+      "logic_key": "pricing.resolve",
+      "name": "Aggressive quantity breaks",
+      "description": "Deeper unit prices at lower quantity tiers for wholesale and retail.",
+      "tags": [
+        "pricing",
+        "quantity",
+        "aggressive"
+      ],
+      "table_file": "pricing_qty_aggressive.jdm.json",
+      "table_name": "Aggressive quantity breaks"
+    },
+    {
+      "id": "variant:pricing.resolve.simple",
+      "logic_key": "pricing.resolve",
+      "name": "Simple pricing pipeline",
+      "description": "Base price lookup with min price guard only — no variant, list, or qty-break steps.",
+      "tags": [
+        "pricing",
+        "graph",
+        "simple"
+      ],
+      "graph_file": "pricing_resolve_simple.graph.json"
+    },
+    {
+      "id": "variant:pos.return.strict",
+      "logic_key": "pos.return.policy",
+      "name": "Strict return policy",
+      "description": "30-day return window and higher restocking fees for late change-of-mind returns.",
+      "tags": [
+        "pos",
+        "returns",
+        "strict"
+      ],
+      "table_file": "pos_return_strict.jdm.json",
+      "table_name": "Strict return policy"
+    },
+    {
+      "id": "variant:promotions.stack.permissive",
+      "logic_key": "promotions.stack_policy",
+      "name": "Permissive promotion stacking",
+      "description": "Allows stacked discounts up to 70% before rejection.",
+      "tags": [
+        "promotions",
+        "stack",
+        "permissive"
+      ],
+      "table_file": "promotions_stack_permissive.jdm.json",
+      "table_name": "Permissive stack policy"
+    },
+    {
+      "id": "variant:promotions.apply.direct",
+      "logic_key": "promotions.apply",
+      "name": "Direct promotion apply",
+      "description": "Evaluate cart and finalize discounts without a stack-policy decision table.",
+      "tags": [
+        "promotions",
+        "graph",
+        "direct"
+      ],
+      "graph_file": "promotions_apply_direct.graph.json"
+    },
+    {
+      "id": "variant:loyalty.calculate.flat",
+      "logic_key": "loyalty.calculate",
+      "name": "Flat loyalty points",
+      "description": "Resolve context and finalize points without tier multiplier table lookup.",
+      "tags": [
+        "loyalty",
+        "graph",
+        "flat"
+      ],
+      "graph_file": "loyalty_calculate_flat.graph.json"
+    },
+    {
+      "id": "variant:approval.route.purchase_order_strict",
+      "logic_key": "approval.route",
+      "name": "Strict purchase order routing",
+      "description": "Purchase orders above 500 go straight to the company administrator; smaller ones to a supervisor first.",
+      "tags": [
+        "approval",
+        "procurement",
+        "strict"
+      ],
+      "table_file": "approval_route_purchase_order_strict.jdm.json",
+      "table_name": "Strict purchase order routing"
+    },
+    {
+      "id": "variant:promotions.apply.generous",
+      "logic_key": "promotions.apply",
+      "name": "Generous promotion apply",
+      "description": "Higher max discount caps and auto-apply on small carts.",
+      "tags": [
+        "promotions",
+        "generous"
+      ],
+      "table_file": "promotions_apply_generous.jdm.json",
+      "table_name": "Generous promotion apply policy"
+    }
+  ]
+}

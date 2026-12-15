@@ -1,0 +1,58 @@
+version: "2"
+sql:
+  - engine: "postgresql"
+    schema:
+      - "../../linear-bits-oss/backend/db/migrations/001_platform_extensions_and_schemas.sql"
+      - "../../linear-bits-oss/backend/db/migrations/002_erp_enterprise_schema.sql"
+      - "../../linear-bits-oss/backend/db/migrations/003_identity_and_access.sql"
+      - "../../linear-bits-oss/backend/db/migrations/004_learning_and_content.sql"
+      - "../../linear-bits-oss/backend/db/migrations/005_billing_and_revenue.sql"
+      - "../../linear-bits-oss/backend/db/migrations/006_jobs_and_resumes.sql"
+      - "../../linear-bits-oss/backend/db/migrations/007_collab_and_interviews.sql"
+      - "../../linear-bits-oss/backend/db/migrations/008_erp_unified_enterprise_pillars.sql"
+      - "../../linear-bits-oss/backend/db/migrations/20261201013503_erp_drop_duplicate_indexes.sql"
+      - "../../linear-bits-oss/backend/db/migrations/20261201101357_erp_forecast_methods_and_ranges.sql"
+      - "../../linear-bits-oss/backend/db/migrations/20261202033107_erp_forecast_history_and_range_check.sql"
+      - "../../linear-bits-oss/backend/db/migrations/20261202154000_erp_stock_transfer_received_quantity_scale.sql"
+      - "../../linear-bits-oss/backend/db/migrations/20261202154500_erp_subscription_recurrence_anchor.sql"
+      - "../../linear-bits-oss/backend/db/migrations/20261202154510_erp_subscription_cancellation_history_index.sql"
+      - "../../linear-bits-oss/backend/db/migrations/20261202155000_erp_payroll_payout_intent.sql"
+      - "../../linear-bits-oss/backend/db/migrations/20261202155500_erp_profile_sync_schema_layout.sql"
+      - "db/sqlc/schema/codegen_batch_expiry_and_attendance.sql"
+      - "../../linear-bits-oss/backend/db/migrations/20261204014132_erp_ml_schema.sql"
+      - "../../linear-bits-oss/backend/db/migrations/20261205084248_erp_pos_hospitality_kds.sql"
+      - "../../linear-bits-oss/backend/db/migrations/20261207141327_erp_parked_order_context.sql"
+      - "../../linear-bits-oss/backend/db/migrations/20261208070846_erp_pos_late_sale_session_window.sql"
+      - "../../linear-bits-oss/backend/db/migrations/20261211222202_erp_webhook_test_sends.sql"
+      - "../../linear-bits-oss/backend/db/migrations/20261212010000_erp_credit_balance_refunds.sql"
+      - "../../linear-bits-oss/backend/db/migrations/20261215060437_erp_employee_pos_pin_uniqueness.sql"
+      - "../../linear-bits-oss/backend/db/migrations/20261215060439_erp_users_pos_pin_hash_retired.sql"
+      - "../../linear-bits-oss/backend/db/migrations/20261215060921_erp_ticket_and_booking_billing.sql"
+      - "../../linear-bits-oss/backend/db/migrations/20261215061639_erp_subscription_revenue_recognition.sql"
+      - "../../linear-bits-oss/backend/db/migrations/20261215060626_erp_pos_kitchen_company_keys.sql"
+      - "../../linear-bits-oss/backend/db/migrations/20261215060627_erp_currencies_unique_per_company.sql"
+      - "../../linear-bits-oss/backend/db/migrations/20261215060629_erp_users_email_keys_skip_deleted.sql"
+      - "../../linear-bits-oss/backend/db/migrations/20261215060630_erp_registers_number_unique.sql"
+      - "../../linear-bits-oss/backend/db/migrations/20261215060632_erp_soft_delete_unique_codes.sql"
+      - "../../linear-bits-oss/backend/db/migrations/20261215060634_erp_company_scoped_child_keys.sql"
+      - "../../linear-bits-oss/backend/db/migrations/20261215060635_erp_company_required_on_scoped_tables.sql"
+      - "../../linear-bits-oss/backend/db/migrations/20261215060638_erp_backup_tables_runtime_access.sql"
+      - "../../linear-bits-oss/backend/db/migrations/20261215064346_erp_coupon_per_customer_limit.sql"
+      - "../../linear-bits-oss/backend/db/migrations/20261215070209_erp_invitation_link_shared.sql"
+      # sqlc-only: drops tables whose names singularize onto another's struct.
+      - "db/sqlc/schema/codegen_deduplicate.sql"
+    queries: "db/sqlc/queries"
+    gen:
+      go:
+        package: "dbgen"
+        out: "internal/adapters/repository/dbgen"
+        sql_package: "pgx/v5"
+        emit_json_tags: true
+        emit_interface: true
+        emit_empty_slices: true
+        omit_unused_structs: true
+        overrides:
+          - db_type: "pgvector.vector"
+            go_type:
+              import: "github.com/pgvector/pgvector-go"
+              type: "Vector"

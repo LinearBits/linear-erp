@@ -1,0 +1,54 @@
+package app
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"os"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/redis/go-redis/v9"
+
+	"github.com/LinearBits/linear-erp/internal/domain/events"
+	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
+	"github.com/LinearBits/linear-erp/internal/platform/cache"
+	platformcfg "github.com/LinearBits/linear-erp/internal/platform/config"
+)
+
+// newHTTPHandlerForTest builds the production router ([buildHTTPStack]) on a
+// caller-supplied pool, skipping only process infrastructure (tracing, error
+// tracking, background jobs). rdb may be nil. Call the returned cleanup before
+// closing the pool; the JWT manager lets tests mint access tokens.
+func newHTTPHandlerForTest(pool *pgxpool.Pool, rdb *redis.Client) (http.Handler, func(context.Context), *platformauth.JWTManager, error) {
+	cfg, err := platformcfg.Load()
+	if err != nil {
+		return nil, nil, nil, fmt.Errorf("load config: %w", err)
+	}
+	cfg.FileUploadDir = os.TempDir()
+
+	infra := &Infra{
+		DB:       pool,
+		ReadDB:   pool,
+		JobsDB:   pool,
+		RDB:      rdb,
+		DBPool:   pool,
+		ReadPool: pool,
+		JobsPool: pool,
+		Cache:    cache.New(rdb),
+		EventBus: events.NewBus(),
+	}
+	core, err := wireApplicationBootCore(cfg, infra)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	stack, err := buildHTTPStack(cfg, infra, core)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	cleanup := func(ctx context.Context) {
+		stack.wsHubCancel()
+		_ = stack.impersonationAuditWriter.Shutdown(ctx)
+		_ = core.auditPool.Shutdown(ctx)
+	}
+	return stack.router, cleanup, core.jwtMgr, nil
+}

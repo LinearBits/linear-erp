@@ -1,0 +1,180 @@
+package service
+
+import (
+	"context"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/LinearBits/linear-erp/internal/modules/sales/types"
+	"github.com/LinearBits/linear-erp/internal/pkg/validitywindow"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
+)
+
+type pricingRequestCacheKey struct{}
+
+// pricingRequestCache holds what pricing reads while one request prices its
+// lines: the active price lists, the company and the catalog rows of the
+// lines. A cart reprice or a checkout attaches one cache for all its lines
+// (the pricing graph's steps are handed the same context), so none of these
+// is read again for every line.
+type pricingRequestCache struct {
+	mu            sync.Mutex
+	priceLists    map[string]types.PriceList
+	priceListsRaw map[string]map[string]any
+	priceListsSet bool
+	entities      map[string]map[string]any
+	// floors holds each answer of the minimum-price rule by its exact inputs.
+	floors map[minPriceFloorInput]float64
+}
+
+// minPriceFloorInput is everything the minimum-price rule is given. Two
+// evaluations with the same input in one request have the same answer.
+type minPriceFloorInput struct {
+	productID string
+	fieldMin  float64
+	unitPrice float64
+	quantity  float64
+}
+
+// minPriceFloor returns the floor already evaluated for this exact input in
+// the request, if any. A request with no cache attached remembers nothing.
+func (c *pricingRequestCache) minPriceFloor(in minPriceFloorInput) (float64, bool) {
+	if c == nil {
+		return 0, false
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	floor, ok := c.floors[in]
+	return floor, ok
+}
+
+func (c *pricingRequestCache) storeMinPriceFloor(in minPriceFloorInput, floor float64) {
+	if c == nil {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.floors == nil {
+		c.floors = make(map[minPriceFloorInput]float64)
+	}
+	c.floors[in] = floor
+}
+
+func withPricingRequestCache(ctx context.Context) context.Context {
+	if ctx.Value(pricingRequestCacheKey{}) != nil {
+		return ctx
+	}
+	return context.WithValue(ctx, pricingRequestCacheKey{}, &pricingRequestCache{
+		entities: make(map[string]map[string]any),
+	})
+}
+
+func pricingRequestCacheFrom(ctx context.Context) *pricingRequestCache {
+	cache, _ := ctx.Value(pricingRequestCacheKey{}).(*pricingRequestCache)
+	if cache == nil {
+		return &pricingRequestCache{entities: map[string]map[string]any{}}
+	}
+	return cache
+}
+
+func (c *pricingRequestCache) activePriceLists() (map[string]types.PriceList, map[string]map[string]any, bool) {
+	if c == nil {
+		return nil, nil, false
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.priceListsSet {
+		return nil, nil, false
+	}
+	return c.priceLists, c.priceListsRaw, true
+}
+
+func (c *pricingRequestCache) storeActivePriceLists(
+	lists map[string]types.PriceList,
+	raw map[string]map[string]any,
+) {
+	if c == nil {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.priceLists = lists
+	c.priceListsRaw = raw
+	c.priceListsSet = true
+}
+
+func (c *pricingRequestCache) entity(key string) (map[string]any, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	row, ok := c.entities[key]
+	return row, ok
+}
+
+func (c *pricingRequestCache) storeEntity(key string, row map[string]any) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.entities == nil {
+		c.entities = map[string]map[string]any{}
+	}
+	c.entities[key] = row
+}
+
+// cachedRow returns the request's copy of a row, loading it on first use.
+// Cached rows are shared: callers read them and never change them.
+func cachedRow(ctx context.Context, entity, id string, load func() (map[string]any, error)) (map[string]any, error) {
+	cache := pricingRequestCacheFrom(ctx)
+	key := entity + ":" + id
+	if row, ok := cache.entity(key); ok {
+		return row, nil
+	}
+	row, err := load()
+	if err != nil {
+		return nil, err
+	}
+	cache.storeEntity(key, row)
+	return row, nil
+}
+
+// cachePricingCatalogRows hands the request's cache the catalog rows a caller
+// already loaded in one query (the lines' products or variants), so pricing
+// each line does not read its product again.
+func cachePricingCatalogRows(ctx context.Context, entity string, rows []map[string]any) {
+	cache, _ := ctx.Value(pricingRequestCacheKey{}).(*pricingRequestCache)
+	if cache == nil {
+		return
+	}
+	for _, row := range rows {
+		if id := crud.Stringify(row["id"]); id != "" {
+			cache.storeEntity(entity+":"+id, row)
+		}
+	}
+}
+
+func (e *PricingEngine) getCachedEntity(ctx context.Context, entity, id string) (map[string]any, error) {
+	return cachedRow(ctx, entity, id, func() (map[string]any, error) { return e.repo.Get(ctx, entity, id) })
+}
+
+// productRecord and variantRecord are the catalog rows of a priced line.
+func (e *PricingEngine) productRecord(ctx context.Context, id string) (map[string]any, error) {
+	return cachedRow(ctx, "Product", id, func() (map[string]any, error) { return e.catalogLookup.GetProductRecord(ctx, id) })
+}
+
+func (e *PricingEngine) variantRecord(ctx context.Context, id string) (map[string]any, error) {
+	return cachedRow(ctx, "ProductVariant", id, func() (map[string]any, error) { return e.catalogLookup.GetVariantRecord(ctx, id) })
+}
+
+// companyNow is the current time in the company's timezone (UTC when it has
+// none). Price list windows are whole days there; priceListEffective reads
+// the zone from this value.
+func (e *PricingEngine) companyNow(ctx context.Context, companyID string) time.Time {
+	now := time.Now()
+	if e.repo == nil || strings.TrimSpace(companyID) == "" {
+		return now.UTC()
+	}
+	company, err := e.getCachedEntity(ctx, "Company", companyID)
+	if err != nil || company == nil {
+		return now.UTC()
+	}
+	return now.In(validitywindow.Location(crud.Stringify(company["timezone"])))
+}

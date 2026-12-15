@@ -1,0 +1,328 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { CalendarPlus, Send } from 'lucide-react';
+import {
+  Btn,
+  Chip,
+  chromeText,
+  cn,
+  Field,
+  INPUT_CLS,
+  TextArea,
+  TextInput,
+  useToast,
+} from '@linearbits/sdk/ui';
+import { erpModulePath } from '@erp/erpPaths';
+import { localIsoDay } from '@erp/kit/days';
+import { formatQuantity } from '@erp/kit/format';
+import { callErpFunction } from '@erp-platform/api/client';
+import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { useErpCan } from '@erp/hooks/useErpSession';
+import { ErpPage } from '@erp/components/ErpPage';
+import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
+import { ErpGrid, ErpSection, ErpStack } from '@erp/components/PageKit';
+import { RefPicker } from '@erp/components/RefPicker';
+import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
+import { errorText } from '../lib/errors';
+import { loadMyLeave } from '../ui/me/loaders';
+
+interface LeavePreview {
+  readonly days?: number;
+  readonly working_days?: number;
+  readonly balance_before?: number;
+  readonly balance_after?: number;
+  readonly paid_days?: number;
+  readonly unpaid_days?: number;
+  readonly warnings?: readonly string[];
+}
+
+/**
+ * Request leave: `createLeaveRequest` books the working days and routes the
+ * request to its approvers. A blank employee requests the caller's own leave;
+ * HR may book it for anyone. `?employee=` and `?type=` prefill the form;
+ * `?from=me|profile` returns there once sent. Staff who cannot read HR records
+ * pick their type from their own `getMyLeave`, which lists the active types.
+ */
+export default function RequestLeavePage() {
+  const toast = useToast();
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const from = params.get('from');
+  const hr = useErpCan()('employees:view');
+  const ownLeave = useErpResource(hr ? null : 'hr:my-leave', loadMyLeave);
+  const [initial] = useState(() => {
+    const today = localIsoDay();
+    return {
+      employeeId: params.get('employee') ?? '',
+      leaveTypeId: params.get('type') ?? '',
+      startDate: today,
+      endDate: today,
+    };
+  });
+  const [employeeId, setEmployeeId] = useState(initial.employeeId);
+  const [leaveTypeId, setLeaveTypeId] = useState(initial.leaveTypeId);
+  const [autoLeaveTypeId, setAutoLeaveTypeId] = useState(initial.leaveTypeId);
+  const leaveTypeInteracted = useRef(false);
+  const autoLeavePicked = useRef(false);
+  const [startDate, setStartDate] = useState(initial.startDate);
+  const [endDate, setEndDate] = useState(initial.endDate);
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [dateError, setDateError] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [preview, setPreview] = useState<LeavePreview | null>(null);
+  // Why the server would refuse these dates (an overlap, too few days left).
+  const [previewRefusal, setPreviewRefusal] = useState<string | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const previewable = Boolean(leaveTypeId && startDate && endDate && endDate >= startDate);
+  const [wasPreviewable, setWasPreviewable] = useState(previewable);
+  if (wasPreviewable !== previewable) {
+    setWasPreviewable(previewable);
+    if (!previewable) {
+      setPreview(null);
+      setPreviewRefusal(null);
+    }
+  }
+  useEffect(() => {
+    if (hr || autoLeavePicked.current || leaveTypeId !== '') return;
+    const types = ownLeave.data?.leaveTypes ?? [];
+    if (types.length === 1 && types[0]?.id) {
+      autoLeavePicked.current = true;
+      setAutoLeaveTypeId(types[0].id);
+      setLeaveTypeId(types[0].id);
+    }
+  }, [hr, leaveTypeId, ownLeave.data]);
+
+  const dirty =
+    !sent &&
+    (employeeId !== initial.employeeId ||
+      leaveTypeId !== autoLeaveTypeId ||
+      startDate !== initial.startDate ||
+      endDate !== initial.endDate ||
+      reason.trim() !== '');
+  const { guard, prompt } = useUnsavedChanges(dirty, {
+    title: 'Discard this request?',
+    body: 'The leave request has not been sent.',
+  });
+  const backTo = (employee: string) =>
+    from === 'me'
+      ? erpModulePath('hr', 'me')
+      : from === 'profile' && employee
+        ? `${erpModulePath('hr', 'profile')}?id=${encodeURIComponent(employee)}&tab=leave`
+        : erpModulePath('hr', 'leave-requests');
+
+  useEffect(() => {
+    if (!previewable) return;
+    const ctrl = new AbortController();
+    const timer = window.setTimeout(() => {
+      void callErpFunction<LeavePreview>(
+        'previewLeaveRequest',
+        {
+          ...(employeeId ? { employee_id: employeeId } : {}),
+          leave_type_id: leaveTypeId,
+          start_date: `${startDate}T00:00:00Z`,
+          end_date: `${endDate}T00:00:00Z`,
+        },
+        ctrl.signal,
+      )
+        .then((res) => {
+          setPreview(res);
+          setPreviewRefusal(null);
+        })
+        .catch((err: unknown) => {
+          if (ctrl.signal.aborted) return;
+          setPreview(null);
+          setPreviewRefusal(errorText(err, 'These dates could not be checked.'));
+        });
+    }, 250);
+    return () => {
+      window.clearTimeout(timer);
+      ctrl.abort();
+    };
+  }, [previewable, employeeId, leaveTypeId, startDate, endDate]);
+  const shownPreview = previewable ? preview : null;
+  const shownRefusal = previewable ? previewRefusal : null;
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (sending) return;
+    if (endDate < startDate) {
+      setDateError('The leave cannot end before it starts.');
+      requestAnimationFrame(() => focusFirstInvalid(formRef.current));
+      return;
+    }
+    setSending(true);
+    setError(null);
+    setDateError(null);
+    try {
+      await callErpFunction('createLeaveRequest', {
+        ...(employeeId ? { employee_id: employeeId } : {}),
+        leave_type_id: leaveTypeId,
+        start_date: `${startDate}T00:00:00Z`,
+        end_date: `${endDate}T00:00:00Z`,
+        reason: reason.trim(),
+      });
+      setSent(true);
+      invalidateErpResources('entity:LeaveRequest:');
+      invalidateErpResources('hr:my-leave');
+      toast.push(
+        employeeId
+          ? 'Leave requested. It now waits for an approver to decide.'
+          : 'Leave requested. Your approvers will decide it next.',
+        'success',
+      );
+      void navigate(backTo(employeeId));
+    } catch (err) {
+      setError(errorText(err, 'Could not send the request.'));
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <ErpPage
+      icon={CalendarPlus}
+      eyebrow="HR"
+      title="Request leave"
+      description="Weekends and public holidays are not counted as leave days."
+    >
+      <ErpSection padded className="max-w-xl">
+        <ErpStack as="form" ref={formRef} onSubmit={(e) => void submit(e)}>
+          {error && <ErpFormError>{error}</ErpFormError>}
+          {hr && (
+            <Field label="Employee" hint="Leave empty to request for yourself.">
+              <RefPicker
+                entity="Employee"
+                name="employee_id"
+                value={employeeId}
+                onChange={setEmployeeId}
+              />
+            </Field>
+          )}
+          <div
+            onPointerDownCapture={() => {
+              leaveTypeInteracted.current = true;
+            }}
+            onChangeCapture={() => {
+              leaveTypeInteracted.current = true;
+            }}
+          >
+            <Field
+              label="Leave type"
+              required
+              {...(ownLeave.error ? { error: 'Your leave types could not be loaded.' } : {})}
+            >
+              {hr ? (
+                <RefPicker
+                  entity="LeaveType"
+                  name="leave_type_id"
+                  filter={{ is_active: true }}
+                  autoSelect="sole"
+                  value={leaveTypeId}
+                  onChange={(id) => {
+                    if (!leaveTypeInteracted.current && leaveTypeId === '' && id !== '') {
+                      setAutoLeaveTypeId(id);
+                    }
+                    setLeaveTypeId(id);
+                  }}
+                  required
+                />
+              ) : (
+                <select
+                  name="leave_type_id"
+                  className={cn(INPUT_CLS, 'erp-select')}
+                  value={leaveTypeId}
+                  onChange={(e) => setLeaveTypeId(e.target.value)}
+                  required
+                >
+                  <option value="">Choose a leave type</option>
+                  {(ownLeave.data?.leaveTypes ?? []).map((type) => (
+                    <option key={type.id} value={type.id}>
+                      {type.paid ? type.name : `${type.name} (unpaid)`}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
+          </div>
+          <ErpGrid min="11rem" fit>
+            <Field label="First day" required>
+              <TextInput
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                required
+              />
+            </Field>
+            <Field label="Last day" required {...(dateError ? { error: dateError } : {})}>
+              <TextInput
+                type="date"
+                value={endDate}
+                min={startDate || undefined}
+                onChange={(e) => {
+                  setEndDate(e.target.value);
+                  setDateError(null);
+                }}
+                required
+              />
+            </Field>
+          </ErpGrid>
+          <Field label="Reason">
+            <TextArea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
+          </Field>
+          <div
+            role="status"
+            aria-live="polite"
+            className={shownPreview || shownRefusal ? undefined : 'sr-only'}
+          >
+            {shownRefusal && <p className={cn(chromeText.xs, 'text-warn')}>{shownRefusal}</p>}
+            {shownPreview && (
+              <div className="rounded-[var(--radius)] border border-edge bg-panel2 px-[var(--erp-panel-pad,0.75rem)] py-2.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className={cn(chromeText.xs, 'font-semibold text-ink tabular-nums')}>
+                    {`Working days: ${formatQuantity(shownPreview.working_days ?? shownPreview.days ?? 0)}`}
+                  </span>
+                  {shownPreview.balance_after !== undefined && (
+                    <Chip tone={shownPreview.balance_after < 0 ? 'warn' : 'good'} icon={null}>
+                      {`Balance after: ${formatQuantity(shownPreview.balance_after)} d`}
+                    </Chip>
+                  )}
+                  {(shownPreview.unpaid_days ?? 0) > 0 && (
+                    <Chip tone="warn" icon={null}>
+                      {`Unpaid: ${formatQuantity(shownPreview.unpaid_days ?? 0)} d`}
+                    </Chip>
+                  )}
+                </div>
+                {shownPreview.warnings && shownPreview.warnings.length > 0 && (
+                  <p className={cn(chromeText.xs, 'mt-1 text-warn')}>
+                    {shownPreview.warnings.join(' · ')}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+          <div className="flex justify-end gap-2">
+            <Btn
+              variant="quiet"
+              disabled={sending}
+              onClick={() => guard(() => void navigate(backTo(initial.employeeId)))}
+            >
+              Cancel
+            </Btn>
+            <Btn
+              type="submit"
+              variant="primary"
+              icon={<Send className="size-3.5" />}
+              disabled={!leaveTypeId}
+              loading={sending}
+            >
+              Send request
+            </Btn>
+          </div>
+        </ErpStack>
+      </ErpSection>
+      {prompt}
+    </ErpPage>
+  );
+}

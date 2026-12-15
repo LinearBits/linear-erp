@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-labelledby="title">
+  <title id="title">Connected business towers and a warehouse</title>
+  <defs>
+    <linearGradient id="sky" x2=".74" y2="1">
+      <stop stop-color="#14564f"/><stop offset="1" stop-color="#072536"/>
+    </linearGradient>
+    <linearGradient id="a" x1=".2" y1="0" x2=".65" y2="1">
+      <stop stop-color="#a1f7c4"/><stop offset="1" stop-color="#23ce97"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="124" height="124" rx="31" fill="url(#sky)" stroke="#a1f7c4" stroke-width="2" stroke-opacity=".5"/>
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <path d="M13 42V33Q13 13 34 13H55M73 115H94Q115 115 115 94V85" fill="none" stroke="#a1f7c4" stroke-width="2" opacity=".25"/>
+    <rect x="27" y="39" width="34" height="59" rx="4" fill="url(#a)"/><rect x="55" y="23" width="37" height="75" rx="4" fill="#f7fcff" stroke="#072536" stroke-width="4"/><rect x="35" y="49" width="7" height="7" rx="1" fill="#14564f"/><rect x="35" y="62" width="7" height="7" rx="1" fill="#14564f"/><rect x="35" y="75" width="7" height="7" rx="1" fill="#14564f"/><rect x="46" y="49" width="7" height="7" rx="1" fill="#14564f"/><rect x="46" y="62" width="7" height="7" rx="1" fill="#14564f"/><rect x="46" y="75" width="7" height="7" rx="1" fill="#14564f"/><rect x="64" y="33" width="7" height="7" rx="1" fill="#14564f"/><rect x="76" y="33" width="7" height="7" rx="1" fill="#14564f"/><rect x="64" y="46" width="7" height="7" rx="1" fill="#14564f"/><rect x="76" y="46" width="7" height="7" rx="1" fill="#14564f"/><path d="M53 98V72L80 56L107 72V98Z" fill="#ffd35c" stroke="#072536" stroke-width="4"/><rect x="67" y="78" width="26" height="20" rx="2" fill="#14564f"/><path d="M72 84H88M72 91H88" fill="none" stroke="#ffd35c" stroke-width="3"/><path d="M20 99H110" fill="none" stroke="#f7fcff" stroke-width="5"/><g transform="translate(36 25) scale(0.7)"><path d="M0-10Q1-1 10 0Q1 1 0 10Q-1 1-10 0Q-1-1 0-10Z" fill="#ffd35c"/></g>
+  </g>
+</svg>

@@ -1,0 +1,71 @@
+[
+  {
+    "name": "approved_order",
+    "label": "Regular customer within limit",
+    "description": "The order fits in the available credit and is approved.",
+    "input": {
+      "customer_id": "cus-el-nour-market",
+      "order_total": 1000,
+      "credit_limit": 5000,
+      "open_balance": 500,
+      "available_credit": 4500,
+      "risk_tier": "low"
+    },
+    "expected": {
+      "approved": true,
+      "limit_remaining": 3500
+    }
+  },
+  {
+    "name": "over_credit_limit",
+    "label": "Over credit limit",
+    "description": "The order is larger than the credit still available.",
+    "input": {
+      "customer_id": "cus-delta-pharmacy",
+      "order_total": 3000,
+      "credit_limit": 5000,
+      "open_balance": 2500,
+      "available_credit": 2500,
+      "risk_tier": "medium"
+    },
+    "expected": {
+      "approved": false,
+      "limit_remaining": 0,
+      "rejection_reason": "Order exceeds available credit"
+    }
+  },
+  {
+    "name": "high_risk_large_order",
+    "label": "High-risk customer, large order",
+    "description": "High-risk customers need a manager above 5,000.",
+    "input": {
+      "customer_id": "cus-cairo-wholesale",
+      "order_total": 6000,
+      "credit_limit": 20000,
+      "open_balance": 0,
+      "available_credit": 20000,
+      "risk_tier": "high"
+    },
+    "expected": {
+      "approved": false,
+      "rejection_reason": "High-risk customers require manager approval above 5000"
+    }
+  },
+  {
+    "name": "high_risk_small_order",
+    "label": "High-risk customer, small order",
+    "description": "A small order from a high-risk customer is still approved.",
+    "input": {
+      "customer_id": "cus-cairo-wholesale",
+      "order_total": 1200,
+      "credit_limit": 20000,
+      "open_balance": 4000,
+      "available_credit": 16000,
+      "risk_tier": "high"
+    },
+    "expected": {
+      "approved": true,
+      "limit_remaining": 14800
+    }
+  }
+]

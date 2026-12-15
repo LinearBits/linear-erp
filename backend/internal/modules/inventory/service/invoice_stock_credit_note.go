@@ -1,0 +1,159 @@
+package service
+
+import (
+	"context"
+	"strings"
+
+	"github.com/LinearBits/linear-erp/internal/modules/inventory/types"
+	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/platform/db"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
+)
+
+// creditNoteRestockLines are the credit note's lines marked restock: goods
+// the customer physically returned. A credit note for a price concession or
+// an allowance on goods the customer kept names products too, but moves no
+// stock, so restocking is opt-in per line.
+func creditNoteRestockLines(note map[string]any) ([]invoiceStockLine, error) {
+	items, err := decodeInvoiceItems(note["items"])
+	if err != nil {
+		return nil, err
+	}
+	var returned []map[string]any
+	for _, item := range items {
+		if conv.ToBool(item["restock"]) {
+			returned = append(returned, item)
+		}
+	}
+	if len(returned) == 0 {
+		return nil, nil
+	}
+	return stockLinesFromItems(returned, strings.TrimSpace(conv.AsString(note["warehouse_id"])))
+}
+
+// RestockCreditNote puts a sales credit note's returned goods (its lines
+// marked restock) back into the company's warehouse at their current average
+// cost and moves that value out of cost of goods sold back into inventory, in
+// the caller's transaction. A product with sizes/colours must name the
+// variant returned. A retry finds the restock recorded. A credit note whose
+// void inventory applied first restocks nothing.
+func (s *DefaultService) RestockCreditNote(ctx context.Context, note map[string]any) error {
+	noteID := strings.TrimSpace(conv.AsString(note["id"]))
+	if noteID == "" {
+		return apperr.Validation("credit note id is required")
+	}
+	scope, err := tenant.ResolveScope(ctx, conv.AsString(note["tenant_id"]), conv.AsString(note["company_id"]))
+	if err != nil {
+		return err
+	}
+	return s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
+		if err := claimInvoiceStockDocument(txCtx, scope, invoiceStockDocCreditNote, noteID); err != nil {
+			return err
+		}
+		if voided, err := invoiceStockVoided(txCtx, scope, invoiceStockDocCreditNote, noteID); err != nil || voided {
+			return err
+		}
+		restocked, err := s.invoiceMovements(txCtx, scope, creditNoteStockReference, noteID)
+		if err != nil {
+			return err
+		}
+		if len(restocked) == 0 {
+			parsed, err := creditNoteRestockLines(note)
+			if err != nil {
+				return err
+			}
+			lines, err := s.stockedInvoiceLines(txCtx, scope.CompanyID, parsed, true)
+			if err != nil || len(lines) == 0 {
+				return err
+			}
+			// Let the stock transaction read the current average under the cost lock.
+			items, err := s.invoiceStockItems(txCtx, scope, lines, 1)
+			if err != nil {
+				return err
+			}
+			if _, err := s.AtomicStockUpdate(txCtx, types.AtomicStockUpdateRequest{
+				TenantID: scope.TenantID, CompanyID: scope.CompanyID, Items: items,
+				MovementType: "return_restock", ReferenceType: creditNoteStockReference, ReferenceID: noteID,
+				ReferenceNumber: conv.AsString(note["invoice_number"]),
+				Reason:          "Credit note " + conv.AsString(note["invoice_number"]),
+			}); err != nil {
+				return err
+			}
+			if restocked, err = s.invoiceMovements(txCtx, scope, creditNoteStockReference, noteID); err != nil {
+				return err
+			}
+		}
+		return s.postCreditNoteCOGS(txCtx, scope, note, restocked, false)
+	})
+}
+
+// UnstockVoidedCreditNote takes back out what RestockCreditNote returned when
+// the credit note is voided, and reverses its inventory journal. A void that
+// arrives before the restock it reverses records that, so the restock skips.
+func (s *DefaultService) UnstockVoidedCreditNote(ctx context.Context, note map[string]any) error {
+	noteID := strings.TrimSpace(conv.AsString(note["id"]))
+	if noteID == "" {
+		return apperr.Validation("credit note id is required")
+	}
+	scope, err := tenant.ResolveScope(ctx, conv.AsString(note["tenant_id"]), conv.AsString(note["company_id"]))
+	if err != nil {
+		return err
+	}
+	return s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
+		if err := claimInvoiceStockDocument(txCtx, scope, invoiceStockDocCreditNote, noteID); err != nil {
+			return err
+		}
+		restocked, err := s.invoiceMovements(txCtx, scope, creditNoteStockReference, noteID)
+		if err != nil {
+			return err
+		}
+		if len(restocked) == 0 {
+			return recordInvoiceStockVoid(txCtx, scope, invoiceStockDocCreditNote, note, noteID)
+		}
+		items := make([]types.StockUpdateItem, 0, len(restocked))
+		for _, m := range restocked {
+			items = append(items, restockItemFromMovement(m, false))
+		}
+		if _, err := s.AtomicStockUpdate(txCtx, types.AtomicStockUpdateRequest{
+			TenantID: scope.TenantID, CompanyID: scope.CompanyID, Items: items,
+			// An adjustment, not a sale: voiding the note is no customer demand.
+			MovementType: "adjustment", ReferenceType: creditNoteVoidStockReference, ReferenceID: noteID,
+			ReferenceNumber: conv.AsString(note["invoice_number"]),
+			Reason:          "Void of credit note " + conv.AsString(note["invoice_number"]),
+		}); err != nil {
+			return err
+		}
+		// The goods left at today's average: book what the void's movements record.
+		unstocked, err := s.invoiceMovements(txCtx, scope, creditNoteVoidStockReference, noteID)
+		if err != nil {
+			return err
+		}
+		return s.postCreditNoteCOGS(txCtx, scope, note, unstocked, true)
+	})
+}
+
+// postCreditNoteCOGS books returned goods back into inventory (Dr inventory /
+// Cr cost of goods sold), or the reverse when the credit note is voided.
+func (s *DefaultService) postCreditNoteCOGS(ctx context.Context, scope tenant.ResolvedScope, note map[string]any, moves []map[string]any, void bool) error {
+	if s.finance == nil {
+		return nil
+	}
+	decimals, err := plugincaps.CompanyDecimals(ctx, s.deps.CRUD, scope.CompanyID)
+	if err != nil {
+		return err
+	}
+	values, ids, total := invoiceCOGSValues(moves, decimals)
+	if total <= 0 {
+		return nil
+	}
+	noteID := conv.AsString(note["id"])
+	number := conv.AsString(note["invoice_number"])
+	desc, key := "Goods returned to stock, credit note "+number, "credit-note-cogs:"+noteID
+	if void {
+		desc, key = "Goods returned reversed, void of credit note "+number, "credit-note-cogs-void:"+noteID
+	}
+	// A return is the reverse of a sale's cost entry; its void re-applies it.
+	return s.postCOGSJournal(ctx, scope, noteID, number, values, ids, total, decimals, !void, desc, key, documentPostingDate(note, void))
+}

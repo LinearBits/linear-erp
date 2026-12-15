@@ -1,0 +1,451 @@
+package app
+
+import (
+	"context"
+	"log/slog"
+	"net/http"
+	"strings"
+
+	"github.com/go-chi/chi/v5"
+	"golang.org/x/sync/errgroup"
+
+	authtypes "github.com/LinearBits/linear-erp/internal/modules/auth/types"
+	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
+	"github.com/LinearBits/linear-erp/internal/platform/db"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
+	"github.com/LinearBits/linear-erp/internal/platform/identity"
+	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
+)
+
+// userCompanies lists the companies a user can work in (the auth users service).
+type userCompanies interface {
+	GetUserCompanies(ctx context.Context, userID string) ([]authtypes.UserCompanyRecord, error)
+}
+
+type bootstrapHandler struct {
+	pool    db.Pool
+	host    *pluginkit.Host
+	enabled pluginkit.EnablementReader
+	auth    userCompanies
+	// linearBitsSignIn is set when ERP runs embedded in LinearBits, whose
+	// accounts are the only way to sign in.
+	linearBitsSignIn bool
+}
+
+// Sign-in modes the bootstrap context reports as authMode: ERP's own
+// passwords, SSO and sessions, or LinearBits accounts.
+const (
+	authModeERP        = "erp"
+	authModeLinearBits = "linearbits"
+)
+
+// withLinearBitsSignIn records whether sign-in is managed by LinearBits.
+func (h *bootstrapHandler) withLinearBitsSignIn(on bool) *bootstrapHandler {
+	h.linearBitsSignIn = on
+	return h
+}
+
+// authMode tells the shell which sign-in tools apply: in "linearbits" mode
+// ERP's password, SSO, MFA-policy and session screens configure nothing.
+func (h *bootstrapHandler) authMode() string {
+	if h != nil && h.linearBitsSignIn {
+		return authModeLinearBits
+	}
+	return authModeERP
+}
+
+func newBootstrapHandler(
+	pool db.Pool,
+	host *pluginkit.Host,
+	enabled pluginkit.EnablementReader,
+	auth userCompanies,
+) *bootstrapHandler {
+	return &bootstrapHandler{pool: pool, host: host, enabled: enabled, auth: auth}
+}
+
+type bootstrapPluginSummary struct {
+	ID       string `json:"id"`
+	Enabled  bool   `json:"enabled"`
+	Core     bool   `json:"core"`
+	ShopRole string `json:"shopRole"`
+}
+
+// handleContext consolidates module + tenant-module + plugin enablement + tenant
+// context (roles, tenants, companies) into one round trip.
+func (h *bootstrapHandler) handleContext(w http.ResponseWriter, r *http.Request) {
+	if h == nil || h.pool == nil {
+		platformhttp.RespondError(w, r, apperr.ServiceUnavailable("bootstrap service unavailable"))
+		return
+	}
+	ctx := r.Context()
+	scope := tenant.FromContext(ctx)
+	tenantID := tenant.SanitizeID(strings.TrimSpace(scope.TenantID))
+	surface := strings.TrimSpace(strings.ToLower(r.URL.Query().Get("surface")))
+	isPlatformBootstrap := surface == "platform" && scope.IsPlatformSuperUser()
+
+	// Independent reads run concurrently — loadTenants is the only step that
+	// depends on another step's result (userRoleRows), so it runs after the
+	// group settles. This turns ~5 sequential DB round trips into 1 (plus
+	// the follow-up tenants query), cutting wall time roughly in half.
+	subjectIDs := bootstrapRoleSubjectIDs(scope)
+
+	var (
+		modules       []map[string]any
+		tenantModules []map[string]any
+		plugins       []bootstrapPluginSummary
+		userRoleRows  []map[string]any
+		companies     = []map[string]any{}
+	)
+
+	g, gCtx := errgroup.WithContext(ctx)
+	g.Go(func() error {
+		var err error
+		modules, err = h.loadActiveModules(gCtx)
+		return err
+	})
+	g.Go(func() error {
+		var err error
+		tenantModules, err = h.loadTenantModules(gCtx, tenantID)
+		return err
+	})
+	g.Go(func() error {
+		var err error
+		plugins, err = h.loadPluginSummaries(gCtx, tenantID, surface)
+		return err
+	})
+	g.Go(func() error {
+		var err error
+		userRoleRows, err = h.loadUserRoleRows(gCtx, subjectIDs)
+		return err
+	})
+	if !isPlatformBootstrap {
+		g.Go(func() error {
+			var err error
+			companies, err = h.loadCompanies(gCtx, scope.UserID)
+			return err
+		})
+	}
+	if err := g.Wait(); err != nil {
+		platformhttp.RespondError(w, r, err)
+		return
+	}
+
+	hasPlatformAdmin := tenant.IsPlatformAdminRole(scope.Role) ||
+		hasPlatformAdminUserRole(userRoleRows)
+	tenants, err := h.loadTenants(ctx, userRoleRows, hasPlatformAdmin)
+	if err != nil {
+		platformhttp.RespondError(w, r, err)
+		return
+	}
+
+	effectivePermissions := platformauth.ListEffectivePermissions(
+		ctx, scope.Role, scope.RoleID, scope.BaseRoleType,
+	)
+	policy := platformauth.LoadRolePolicyForScope(ctx, scope.RoleID, scope.Role, scope.TenantID)
+	dataScope := map[string]any{"type": platformauth.ResolveDataScopeTypeForBootstrap(ctx, scope)}
+	var fieldPermissions any
+	var restrictions any
+	if policy != nil {
+		if policy.DataScope != nil {
+			dataScope = policy.DataScope
+		}
+		if len(policy.FieldPermissions) > 0 {
+			fieldPermissions = policy.FieldPermissions
+		}
+		if len(policy.Restrictions) > 0 {
+			restrictions = policy.Restrictions
+		}
+	}
+
+	claims := platformhttp.UserFromContext(ctx)
+	permissionRevision := ""
+	if claims != nil {
+		permissionRevision = platformauth.FormatPermissionRevision(
+			platformauth.PermissionRevisionBaseFromClaims(claims),
+		)
+	}
+
+	platformhttp.RespondJSON(w, http.StatusOK, map[string]any{
+		"modules":              modules,
+		"tenantModules":        tenantModules,
+		"plugins":              plugins,
+		"userRoleRows":         userRoleRows,
+		"tenants":              tenants,
+		"companies":            companies,
+		"effectivePermissions": effectivePermissions,
+		"dataScope":            dataScope,
+		"fieldPermissions":     fieldPermissions,
+		"restrictions":         restrictions,
+		"permissionRevision":   permissionRevision,
+		// The role this session acts as in its workspace and company, so a
+		// client's role checks read the server's answer, not a copy of it.
+		"role":         scope.Role,
+		"baseRoleType": scope.BaseRoleType,
+		"authMode":     h.authMode(),
+		"companyId":    bootstrapCompanyID(scope),
+	})
+}
+
+// bootstrapCompanyID is the company this session's requests work in: the one
+// the request named, else the one its role landed in. A client that named no
+// company shows this one as open instead of guessing.
+func bootstrapCompanyID(scope tenant.Scope) string {
+	return tenant.SanitizeID(strings.TrimSpace(scope.CompanyID))
+}
+
+func bootstrapRoleSubjectIDs(scope tenant.Scope) []string {
+	return identity.ExpandRoleSubjectIDs(scope.UserID, scope.EmployeeID)
+}
+
+func hasPlatformAdminUserRole(rows []map[string]any) bool {
+	for _, row := range rows {
+		roleType := strings.ToLower(strings.TrimSpace(convString(row["role_type"])))
+		if tenant.IsPlatformAdminRole(roleType) {
+			return true
+		}
+	}
+	return false
+}
+
+func convString(v any) string {
+	if v == nil {
+		return ""
+	}
+	if s, ok := v.(string); ok {
+		return s
+	}
+	return ""
+}
+
+func (h *bootstrapHandler) loadUserRoleRows(ctx context.Context, subjectIDs []string) ([]map[string]any, error) {
+	if len(subjectIDs) == 0 {
+		return []map[string]any{}, nil
+	}
+	// Bootstrap must list all tenant memberships for the shell; tenant-scoped RLS on
+	// user_roles would return zero rows when JWT tenant_id is empty or mismatched.
+	queryCtx := tenant.ContextForOwnRoleRowsLookup(ctx, tenant.FromContext(ctx))
+	const q = `SELECT row_to_json(ur) FROM user_roles ur
+		WHERE auth_user_id = ANY($1)
+		  AND COALESCE(is_active, true) = true
+		  AND deleted_at IS NULL
+		  AND (status IS NULL OR trim(status) = '' OR lower(trim(status)) = 'active')
+		  AND (valid_from IS NULL OR valid_from <= NOW())
+		  AND (expires_at IS NULL OR expires_at > NOW())
+		ORDER BY created_at DESC`
+	rows, err := h.pool.Query(queryCtx, q, subjectIDs)
+	if err != nil {
+		logging.LogInfraFailure(ctx, "server.boot.bootstrap_roles_query_failed", "app.bootstrapHandler.loadUserRoleRows", "query_user_roles", err)
+		return nil, apperr.Internal("load user roles", err)
+	}
+	defer rows.Close()
+	return scanJSONRows(ctx, "app.bootstrapHandler.loadUserRoleRows", "scan_user_roles", rows)
+}
+
+// bootstrapTenantColumns are the tenant columns every signed-in caller (cashier
+// and portal customer included) receives. It is a list of what is sent, not of
+// what is withheld: a column added to tenants later stays private until it is
+// named here. The single sign-on issuer, client id, secret and domain list are
+// read only by the SSO settings page, behind its own permission.
+var bootstrapTenantColumns = []string{
+	"id", "name", "code", "host", "logo_url", "industry", "settings", "tags",
+	"is_active", "is_sample", "is_system", "archived", "archived_at",
+	"subscription_status", "subscription_plan",
+	"mfa_enforcement", "oidc_enabled", "oidc_provider_label",
+	"version", "created_at", "updated_at", "deleted_at",
+}
+
+// bootstrapTenantJSON is the SQL expression building that row from tenants t.
+var bootstrapTenantJSON = func() string {
+	pairs := make([]string, 0, len(bootstrapTenantColumns))
+	for _, col := range bootstrapTenantColumns {
+		pairs = append(pairs, "'"+col+"', t."+col)
+	}
+	return "jsonb_build_object(" + strings.Join(pairs, ", ") + ")"
+}()
+
+func (h *bootstrapHandler) loadTenants(
+	ctx context.Context,
+	userRoleRows []map[string]any,
+	hasPlatformAdmin bool,
+) ([]map[string]any, error) {
+	if hasPlatformAdmin {
+		q := `SELECT ` + bootstrapTenantJSON + ` FROM tenants t
+			WHERE deleted_at IS NULL AND COALESCE(is_active, true) = true
+			ORDER BY name NULLS LAST
+			LIMIT 100`
+		rows, err := h.pool.Query(ctx, q)
+		if err != nil {
+			logging.LogInfraFailure(ctx, "server.boot.bootstrap_tenants_query_failed", "app.bootstrapHandler.loadTenants", "query_platform_admin_tenants", err)
+			return nil, apperr.Internal("load tenants (platform admin)", err)
+		}
+		defer rows.Close()
+		return scanJSONRows(ctx, "app.bootstrapHandler.loadTenants", "scan_platform_admin_tenants", rows)
+	}
+
+	tenantIDs := make([]string, 0)
+	seen := make(map[string]struct{})
+	for _, row := range userRoleRows {
+		id := tenant.SanitizeID(strings.TrimSpace(convString(row["tenant_id"])))
+		if id == "" {
+			continue
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		tenantIDs = append(tenantIDs, id)
+	}
+	if len(tenantIDs) == 0 {
+		return []map[string]any{}, nil
+	}
+	q := `SELECT ` + bootstrapTenantJSON + ` FROM tenants t
+		WHERE id = ANY($1) AND deleted_at IS NULL`
+	rows, err := h.pool.Query(ctx, q, tenantIDs)
+	if err != nil {
+		logging.LogInfraFailure(ctx, "server.boot.bootstrap_tenants_query_failed", "app.bootstrapHandler.loadTenants", "query_user_tenants", err)
+		return nil, apperr.Internal("load tenants", err)
+	}
+	defer rows.Close()
+	return scanJSONRows(ctx, "app.bootstrapHandler.loadTenants", "scan_user_tenants", rows)
+}
+
+func (h *bootstrapHandler) loadCompanies(ctx context.Context, userID string) ([]map[string]any, error) {
+	if h.auth == nil || strings.TrimSpace(userID) == "" {
+		return []map[string]any{}, nil
+	}
+	records, err := h.auth.GetUserCompanies(ctx, userID)
+	if err != nil {
+		return nil, apperr.ToHTTPError(err)
+	}
+	out := make([]map[string]any, 0, len(records))
+	for _, rec := range records {
+		row := map[string]any{
+			"company_id":   rec.CompanyID,
+			"company_name": rec.CompanyName,
+			"code":         rec.Code,
+			"currency":     rec.Currency,
+			"timezone":     rec.Timezone,
+			"role":         rec.Role,
+			"is_default":   rec.IsDefault,
+			"is_active":    rec.IsActive,
+			"archived":     rec.Archived,
+			"id":           rec.CompanyID,
+			"name":         rec.CompanyName,
+		}
+		// The companies list shows these; empty ones stay out of the payload.
+		for key, value := range map[string]string{
+			"legal_name": rec.LegalName, "city": rec.City, "country": rec.Country, "email": rec.Email,
+			"phone": rec.Phone, "tax_id": rec.TaxID, "logo_url": rec.LogoURL, "created_at": rec.CreatedAt,
+		} {
+			if value != "" {
+				row[key] = value
+			}
+		}
+		out = append(out, row)
+	}
+	return out, nil
+}
+
+func loadActiveModulesSQL() string {
+	return `SELECT json_build_object(
+		'id', m.id,
+		'code', m.code,
+		'name', m.name,
+		'description', m.description,
+		'icon', m.icon,
+		'category', m.category,
+		'version', m.version,
+		'is_active', m.is_active,
+		'is_core', m.is_core,
+		'display_order', m.display_order,
+		'is_system', m.is_system
+	) FROM modules m
+		WHERE deleted_at IS NULL AND is_active = true
+		ORDER BY display_order NULLS LAST, code`
+}
+
+func (h *bootstrapHandler) loadActiveModules(ctx context.Context) ([]map[string]any, error) {
+	rows, err := h.pool.Query(ctx, loadActiveModulesSQL())
+	if err != nil {
+		logging.LogInfraFailure(ctx, "server.boot.bootstrap_modules_query_failed", "app.bootstrapHandler.loadActiveModules", "query_active_modules", err)
+		return nil, apperr.Internal("load modules", err)
+	}
+	defer rows.Close()
+	return scanJSONRows(ctx, "app.bootstrapHandler.loadActiveModules", "scan_active_modules", rows)
+}
+
+func (h *bootstrapHandler) loadTenantModules(ctx context.Context, tenantID string) ([]map[string]any, error) {
+	if tenantID == "" {
+		return []map[string]any{}, nil
+	}
+	const q = `SELECT row_to_json(tm) FROM tenant_modules tm
+		WHERE tm.tenant_id = $1 AND tm.deleted_at IS NULL
+ AND (tm.company_id IS NULL OR tm.company_id = $2)
+ AND (tm.company_id IS NOT NULL OR NOT EXISTS (SELECT 1 FROM tenant_modules cm WHERE cm.tenant_id = tm.tenant_id AND cm.module_id = tm.module_id AND cm.company_id = $2 AND cm.deleted_at IS NULL))`
+	rows, err := h.pool.Query(ctx, q, tenantID, tenant.FromContext(ctx).CompanyID)
+	if err != nil {
+		logging.InfraEvent(
+			ctx, slog.LevelError, "server.boot.bootstrap_tenant_modules_query_failed",
+			logging.ErrorAttr(err),
+			slog.String(logging.FieldFailureLocation, "app.bootstrapHandler.loadTenantModules"),
+			slog.String(logging.FieldFailureStep, "query_tenant_modules"),
+			slog.String("tenant_id", tenantID),
+		)
+		return nil, apperr.Internal("load tenant modules", err)
+	}
+	defer rows.Close()
+	return scanJSONRows(ctx, "app.bootstrapHandler.loadTenantModules", "scan_tenant_modules", rows)
+}
+
+// loadPluginSummaries resolves enablement for every manifest with a single
+// EnabledPlugins lookup (instead of one Host.IsEnabled call — and therefore
+// one cached-reader round trip — per non-core manifest, ~50-80 iterations)
+// and joins the result against manifests in memory.
+func (h *bootstrapHandler) loadPluginSummaries(ctx context.Context, tenantID, surface string) ([]bootstrapPluginSummary, error) {
+	if h.host == nil {
+		return nil, nil
+	}
+	mans := pluginkit.FilterManifestsBySurface(h.host.Manifests(), surface)
+
+	var enabled map[string]bool
+	if h.enabled != nil && tenantID != "" {
+		var err error
+		enabled, err = h.enabled.EnabledPlugins(ctx, tenantID)
+		if err != nil {
+			logging.InfraEvent(
+				ctx, slog.LevelError, "server.boot.bootstrap_plugin_enablement_failed",
+				logging.ErrorAttr(err),
+				slog.String(logging.FieldFailureLocation, "app.bootstrapHandler.loadPluginSummaries"),
+				slog.String(logging.FieldFailureStep, "enabled_plugins"),
+				slog.String("tenant_id", tenantID),
+			)
+			return nil, apperr.Internal("plugin enablement", err)
+		}
+	}
+
+	if h.enabled != nil && tenantID != "" && tenant.FromContext(ctx).CompanyID != "" {
+		overrides, err := h.enabled.CompanyEnabledPlugins(ctx, tenantID, tenant.FromContext(ctx).CompanyID)
+		if err != nil {
+			return nil, apperr.Internal("company module enablement", err)
+		}
+		enabled = mergeCompanyEnablementOverrides(enabled, overrides)
+	}
+
+	out := make([]bootstrapPluginSummary, 0, len(mans))
+	for _, m := range mans {
+		out = append(out, bootstrapPluginSummary{
+			ID:       m.ID,
+			Enabled:  resolvePluginEnabled(m, enabled),
+			Core:     pluginkit.IsEssentialShopModule(m),
+			ShopRole: pluginkit.ShopRole(m),
+		})
+	}
+	return out, nil
+}
+
+func (h *bootstrapHandler) Mount(r chi.Router) {
+	r.Get("/context", h.handleContext)
+}

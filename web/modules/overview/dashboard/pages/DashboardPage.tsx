@@ -1,0 +1,319 @@
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { Check, LayoutDashboard, Move, Settings2 } from 'lucide-react';
+import { Btn, chromeText, cn, ProgressRingSvg, Skeleton } from '@linearbits/sdk/ui';
+import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
+import { ErpPage } from '@erp/components/ErpPage';
+import { LoadFailed } from '@erp/components/CommerceBlocks';
+import { useFocusRescue } from '@erp/components/focusRescue';
+import { ErpEmpty, ErpStack, ErpToolbar } from '@erp/components/PageKit';
+import { RefreshButton } from '@erp/components/RefreshButton';
+import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
+import { useQueryParam } from '@erp/hooks/useQueryParam';
+import { Segments } from '@erp/components/Segments';
+import { dayRangeLabel, localIsoDay } from '@erp/kit/days';
+import { formatCount } from '@erp/kit/format';
+import { loadCompareSales, loadDashboard } from '../data';
+import {
+  comparePeriods,
+  COVER_PERIOD,
+  DASHBOARD_PERIODS,
+  DEFAULT_DASHBOARD_PERIOD,
+  dashboardPeriod,
+  serverComparison,
+  shapeDashboard,
+  type DashboardPeriod,
+} from '../lib/dashboardData';
+import { visibleWidgets } from '../lib/dashboardLayout';
+import { salesReportLink } from '../lib/dashboardWidgets';
+import { CustomWidgetsSection } from '../components/CustomWidgetsSection';
+import type { SalesContext } from '../components/SalesWidgets';
+import { WidgetBoard } from '../components/WidgetBoard';
+import { WidgetCatalogSheet } from '../components/WidgetCatalogSheet';
+import { SPAN_CLASS, WidgetBoardGrid } from '../components/WidgetFrame';
+import { useAdvisors } from '../useAdvisors';
+import { useDashboardDisplay } from '../useDashboardDisplay';
+import { useDashboardLayout } from '../useDashboardLayout';
+import { useModuleOn } from '../useModuleOn';
+import { erpModulePath } from '@erp/erpPaths';
+
+const PERIOD_VALUES = DASHBOARD_PERIODS.map((p) => p.value);
+const ARRANGE_FLAGS = ['0', '1'] as const;
+
+function LoadingBody({ figures }: { readonly figures: boolean }) {
+  return (
+    <ErpStack>
+      {figures && <KpiStripSkeleton count={6} />}
+      <WidgetBoardGrid role="status" aria-label="Loading the dashboard">
+        <Skeleton className={cn('h-64', SPAN_CLASS.wide)} />
+        <Skeleton className="h-64" />
+      </WidgetBoardGrid>
+    </ErpStack>
+  );
+}
+
+function EmptyBoard({
+  onCustomise,
+  customiseRef,
+}: {
+  readonly onCustomise: () => void;
+  readonly customiseRef: RefObject<HTMLButtonElement | null>;
+}) {
+  return (
+    <ErpEmpty
+      className="py-6"
+      illustration="empty-board"
+      title="Your dashboard is empty"
+      hint="Every widget is hidden. Pick the ones you want back."
+      action={
+        <Btn ref={customiseRef} variant="primary" onClick={onCustomise}>
+          Customise
+        </Btn>
+      }
+    />
+  );
+}
+
+function ArrangeHint() {
+  return (
+    <p
+      role="status"
+      data-print="hide"
+      className={cn(
+        chromeText.sm,
+        'flex flex-wrap items-center gap-2 rounded-[var(--radius)] border border-[var(--eh-line)] bg-[var(--eh-soft)] px-3 py-2 text-ink2',
+      )}
+    >
+      <Move aria-hidden="true" className="size-4 shrink-0 text-[var(--eh-ink)]" />
+      Drag a widget by its bar to move it, or use its arrows. S, M and L set its width. Hidden
+      widgets come back from Customise.
+    </p>
+  );
+}
+
+/** `/erp/dashboard`: the period's takings, best sellers, and what needs attention, arranged by the viewer. */
+export default function DashboardPage() {
+  const [period, setPeriodParam] = useQueryParam<DashboardPeriod>(
+    'period',
+    DEFAULT_DASHBOARD_PERIOD,
+    { allowed: PERIOD_VALUES },
+  );
+  const [arrangeFlag, setArrangeFlag] = useQueryParam<(typeof ARRANGE_FLAGS)[number]>(
+    'arrange',
+    '0',
+    { allowed: ARRANGE_FLAGS },
+  );
+  const currency = useErpCurrency();
+  const can = useErpCan();
+  const on = useModuleOn();
+  const display = useDashboardDisplay();
+  const [layout, updateLayout] = useDashboardLayout();
+  const [customising, setCustomising] = useState(false);
+  const shown = visibleWidgets(layout);
+  const arranging = arrangeFlag === '1' && shown.length > 0;
+  const strandedArrange = arrangeFlag === '1' && shown.length === 0;
+  useEffect(() => {
+    if (strandedArrange) setArrangeFlag(null);
+  }, [strandedArrange, setArrangeFlag]);
+  const boardRef = useRef<HTMLElement>(null);
+  const customiseRef = useRef<HTMLButtonElement>(null);
+  // A hidden widget's cell leaves the board: carry on from the hide button of
+  // the one now in its place (or the last), else the empty board's Customise.
+  useFocusRescue(boardRef, {
+    rows: '[data-arrange-cell]',
+    control: 'button[data-control="hide"]',
+    fallback: customiseRef,
+  });
+  const resource = useErpResource(`dashboard:home:${period}`, (signal) =>
+    loadDashboard(period, signal),
+  );
+  const advisors = useAdvisors(shown.includes('attention'));
+  const today = localIsoDay();
+  const view = useMemo(
+    () => (resource.data ? shapeDashboard(resource.data, period, today) : null),
+    [resource.data, period, today],
+  );
+  const sales = resource.data?.sales;
+  const changes = display.comparisons && shown.includes('kpis');
+  const compareResource = useErpResource(
+    changes && sales && !sales.window && COVER_PERIOD[period]
+      ? `dashboard:compare:${period}`
+      : null,
+    (signal) => loadCompareSales(period, signal),
+  );
+  const compare = useMemo(() => {
+    const rows = compareResource.data?.daily_sales;
+    return sales?.window
+      ? serverComparison(sales)
+      : rows
+        ? comparePeriods(rows, dashboardPeriod(period).days, today)
+        : null;
+  }, [compareResource.data, sales, period, today]);
+  const setArranging = (next: boolean) => setArrangeFlag(next ? '1' : null, { push: true });
+  const setPeriod = (next: DashboardPeriod) => setPeriodParam(next, { push: true });
+
+  const ctx: SalesContext | null = view && {
+    view,
+    period,
+    currency,
+    windowLabel:
+      period === 'today' && !view.exactWindow
+        ? 'Today'
+        : dayRangeLabel(view.window.from, view.window.to),
+    reportLink:
+      on(['reports']) && can('reports:view')
+        ? salesReportLink(period, view.window.from, view.window.to, view.exactWindow)
+        : undefined,
+    posSalesLink:
+      on(['pos']) && on(['sales']) && can('sales:view') ? erpModulePath('pos', 'sales') : undefined,
+    charts: display.charts,
+    comparisons: display.comparisons,
+    setPeriod,
+  };
+
+  const refresh = () => {
+    resource.reload();
+    compareResource.reload();
+    if (shown.includes('attention')) advisors.reload();
+    invalidateErpResources('dashboard:widget:');
+    invalidateErpResources('dashboard:custom:');
+  };
+
+  let body: ReactNode;
+  if (shown.length === 0) {
+    body = <EmptyBoard onCustomise={() => setCustomising(true)} customiseRef={customiseRef} />;
+  } else if (ctx) {
+    body = (
+      <ErpStack tight ref={arranging ? boardRef : undefined}>
+        {arranging && <ArrangeHint />}
+        <WidgetBoard
+          ctx={ctx}
+          compare={compare}
+          compareRead={
+            sales?.comparison_failed
+              ? { lastError: 'Refresh to retry the comparison.', reload: resource.reload }
+              : compareResource
+          }
+          advisors={advisors}
+          layout={layout}
+          updateLayout={updateLayout}
+          arranging={arranging}
+        />
+      </ErpStack>
+    );
+  } else if (resource.error) {
+    body = <LoadFailed what="the dashboard" error={resource.error} onRetry={resource.reload} />;
+  } else {
+    body = <LoadingBody figures={shown.includes('kpis')} />;
+  }
+
+  const hiddenCount = layout.hidden.length;
+  return (
+    <ErpPage
+      icon={LayoutDashboard}
+      eyebrow="Overview"
+      title="Dashboard"
+      description="Takings, best sellers and what needs attention for the open company, arranged your way."
+      actions={
+        <RefreshButton
+          loading={resource.loading}
+          onClick={refresh}
+          updatedAt={resource.updatedAt}
+        />
+      }
+    >
+      <ErpStack>
+        <ErpToolbar
+          label="Dashboard controls"
+          sticky
+          print="params"
+          start={
+            <>
+              <Segments
+                label="Period"
+                options={DASHBOARD_PERIODS}
+                value={period}
+                onChange={setPeriod}
+              />
+              {ctx && (
+                <span className={cn(chromeText.xs, 'text-ink3')}>
+                  {ctx.windowLabel}
+                  {view?.window.timezone && ` · ${view.window.timezone}`}
+                </span>
+              )}
+            </>
+          }
+          end={
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span
+                title={`${shown.length} of ${shown.length + hiddenCount} widgets shown`}
+                className={cn(
+                  chromeText.xs,
+                  'hidden items-center gap-1.5 rounded-full border border-edge/70 bg-panel2/50 px-2 py-0.5 font-medium tabular-nums text-ink3 sm:inline-flex',
+                )}
+              >
+                <ProgressRingSvg
+                  value={shown.length}
+                  max={Math.max(1, shown.length + hiddenCount)}
+                  size={15}
+                  strokeWidth={2}
+                  tone={hiddenCount === 0 ? 'good' : 'accent'}
+                />
+                <span>
+                  {formatCount(shown.length)}/{formatCount(shown.length + hiddenCount)} widgets
+                </span>
+              </span>
+              <div className="inline-flex items-center gap-0.5 rounded-lg border border-edge/75 bg-panel2/50 p-0.5">
+                <Btn
+                  variant={arranging ? 'primary' : 'quiet'}
+                  size="sm"
+                  icon={arranging ? <Check className="size-3.5" /> : <Move className="size-3.5" />}
+                  aria-pressed={arranging}
+                  onClick={() => setArranging(!arranging)}
+                  disabled={shown.length === 0}
+                >
+                  {arranging ? 'Done arranging' : 'Arrange'}
+                </Btn>
+                <Btn
+                  variant="quiet"
+                  size="sm"
+                  icon={<Settings2 className="size-3.5" />}
+                  onClick={() => setCustomising(true)}
+                  aria-label={
+                    hiddenCount > 0
+                      ? `Customise the dashboard (${formatCount(hiddenCount)} hidden)`
+                      : 'Customise the dashboard'
+                  }
+                >
+                  Customise
+                  {hiddenCount > 0 && (
+                    <span className="ms-1 rounded-full bg-[var(--eh-soft-2)] px-1.5 text-[var(--eh-ink)] tabular-nums">
+                      {formatCount(hiddenCount)}
+                    </span>
+                  )}
+                </Btn>
+              </div>
+            </div>
+          }
+        />
+        {ctx && (resource.lastError || resource.data?.partial) && (
+          <LoadFailed
+            quiet
+            what={resource.lastError ? 'the latest dashboard figures' : 'some dashboard figures'}
+            error={resource.lastError ? 'Showing the last loaded figures.' : undefined}
+            onRetry={resource.reload}
+          />
+        )}
+        {body}
+        <CustomWidgetsSection period={period} currency={currency} />
+      </ErpStack>
+      <WidgetCatalogSheet
+        open={customising}
+        onClose={() => setCustomising(false)}
+        layout={layout}
+        onChange={updateLayout}
+        display={display}
+      />
+    </ErpPage>
+  );
+}

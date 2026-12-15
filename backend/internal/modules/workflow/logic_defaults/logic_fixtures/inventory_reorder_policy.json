@@ -1,0 +1,60 @@
+[
+  {
+    "name": "reorder_quantity_set",
+    "label": "4 left, reorder quantity 50",
+    "description": "An item with its own reorder quantity suggests that quantity.",
+    "input": {
+      "sku": "RICE-5KG",
+      "on_hand": 4,
+      "reorder_point": 5,
+      "reorder_quantity": 50,
+      "max_stock_level": 0,
+      "lead_time_days": 3,
+      "unit_cost": 12
+    },
+    "expected": {
+      "reorder": true,
+      "suggested_quantity": 50,
+      "priority": "normal",
+      "low_stock_level": 5
+    }
+  },
+  {
+    "name": "top_up",
+    "label": "3 left, no reorder quantity",
+    "description": "Without a reorder quantity the suggestion tops the item up to twice its reorder point.",
+    "input": {
+      "sku": "TEA-100",
+      "on_hand": 3,
+      "reorder_point": 10,
+      "reorder_quantity": 0,
+      "max_stock_level": 0,
+      "lead_time_days": 0,
+      "unit_cost": 0
+    },
+    "expected": {
+      "reorder": true,
+      "suggested_quantity": 17,
+      "priority": "normal"
+    }
+  },
+  {
+    "name": "out_of_stock",
+    "label": "Sold out, maximum level 60",
+    "description": "An item at zero is urgent; with a maximum stock level the suggestion fills up to it.",
+    "input": {
+      "sku": "OIL-1L",
+      "on_hand": 0,
+      "reorder_point": 8,
+      "reorder_quantity": 0,
+      "max_stock_level": 60,
+      "lead_time_days": 7,
+      "unit_cost": 30
+    },
+    "expected": {
+      "reorder": true,
+      "suggested_quantity": 60,
+      "priority": "urgent"
+    }
+  }
+]

@@ -1,0 +1,39 @@
+/** A booked sale as the till shows it once payment completes. */
+export interface SaleReceipt {
+  readonly saleId: string;
+  readonly invoiceNumber: string;
+  readonly subtotal: number;
+  readonly discount: number;
+  readonly tax: number;
+  readonly tip?: number | undefined;
+  readonly total: number;
+  readonly tenders: readonly { readonly label: string; readonly amount: number }[];
+  readonly change: number;
+  readonly lines: readonly {
+    readonly name: string;
+    readonly quantity: number;
+    readonly amount: number;
+  }[];
+  readonly customer: string;
+  readonly warnings: readonly string[];
+  /** Event tickets the sale issued, printed so the customer can show them at the door. */
+  readonly tickets?: readonly SaleTicket[] | undefined;
+}
+
+export interface SaleTicket {
+  readonly code: string;
+  readonly name: string;
+}
+
+/** The `tickets` of a `processSaleTransaction` answer. */
+export function saleTickets(res: unknown): readonly SaleTicket[] {
+  const list = res && typeof res === 'object' ? (res as Record<string, unknown>)['tickets'] : null;
+  if (!Array.isArray(list)) return [];
+  return list.flatMap((raw) => {
+    if (!raw || typeof raw !== 'object') return [];
+    const row = raw as Record<string, unknown>;
+    const code = typeof row['code'] === 'string' ? row['code'].trim() : '';
+    if (!code) return [];
+    return [{ code, name: typeof row['name'] === 'string' ? row['name'] : '' }];
+  });
+}

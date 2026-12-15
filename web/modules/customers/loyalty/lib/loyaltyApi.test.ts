@@ -1,0 +1,83 @@
+// @vitest-environment happy-dom
+import { renderHook } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+
+const mocks = vi.hoisted(() => ({
+  listEntities: vi.fn(),
+  loads: new Map<string, (signal: AbortSignal) => Promise<unknown>>(),
+}));
+
+vi.mock('@erp-platform/api/client', () => ({
+  erpRequest: vi.fn(),
+  listEntities: mocks.listEntities,
+}));
+vi.mock('@erp-platform/api/useErpResource', () => ({
+  useErpResource: (key: string | null, load: (signal: AbortSignal) => Promise<unknown>) => {
+    if (key) mocks.loads.set(key, load);
+    return { data: undefined, error: null, errorStatus: null, loading: false, reload: vi.fn() };
+  },
+}));
+
+import { useHubAccounts, useHubLedger, useHubPrograms } from './loyaltyApi';
+
+describe('useHubLedger', () => {
+  it('reads the ledger from the start of the viewer’s own day', async () => {
+    mocks.listEntities.mockResolvedValue({ items: [], total: 0 });
+    renderHook(() => useHubLedger('2026-11-01', true));
+    await mocks.loads.get('entity:LoyaltyLedger:hub:2026-11-01')?.(new AbortController().signal);
+    expect(mocks.listEntities).toHaveBeenCalledWith(
+      'LoyaltyLedger',
+      expect.objectContaining({
+        filter: { created_at: { $gte: new Date(2026, 10, 1).toISOString() } },
+      }),
+    );
+  });
+});
+
+describe('useHubAccounts', () => {
+  it('reads the id of the tier each account holds, which the ladder matches before its name', async () => {
+    mocks.listEntities.mockResolvedValue({ items: [], total: 0 });
+    renderHook(() => useHubAccounts());
+    await mocks.loads.get('entity:LoyaltyAccount:hub')?.(new AbortController().signal);
+    expect(mocks.listEntities).toHaveBeenCalledWith(
+      'LoyaltyAccount',
+      expect.objectContaining({ fields: expect.arrayContaining(['tier', 'tier_id']) }),
+    );
+  });
+});
+
+describe('useHubPrograms', () => {
+  it('prices a point by the oldest active program with a value, and at nothing without one', async () => {
+    mocks.listEntities.mockImplementation((_entity: string, query: { filter?: unknown }) =>
+      Promise.resolve(
+        query.filter
+          ? {
+              items: [
+                { id: 'old', status: 'active', redemption_rate: 0 },
+                { id: 'mid', status: 'active', redemption_rate: 0.02 },
+                { id: 'new', status: 'active', redemption_rate: 0.05 },
+              ],
+              total: 3,
+            }
+          : { items: [{ id: 'p1', name: 'Rewards' }], total: 1 },
+      ),
+    );
+    renderHook(() => useHubPrograms(true));
+    const load = mocks.loads.get('entity:LoyaltyProgram:hub');
+    expect(await load?.(new AbortController().signal)).toEqual({
+      items: [{ id: 'p1', name: 'Rewards' }],
+      total: 1,
+      pointValue: 0.02,
+    });
+    expect(mocks.listEntities).toHaveBeenCalledWith(
+      'LoyaltyProgram',
+      expect.objectContaining({ filter: { status: 'active' }, sort: 'created_at' }),
+    );
+
+    mocks.listEntities.mockResolvedValue({
+      items: [{ id: 'p1', status: 'active', redemption_rate: 0 }],
+      total: 1,
+    });
+    expect(await load?.(new AbortController().signal)).toMatchObject({ pointValue: 0 });
+  });
+});

@@ -1,0 +1,269 @@
+import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowRight, Link2, List, UserRound } from 'lucide-react';
+import { chromeText, cn, focusRing, Meter, Skeleton } from '@linearbits/sdk/ui';
+import { erpModulePath } from '@erp/erpPaths';
+import type { ErpFieldOption, ErpRecord } from '@erp/kit/entity';
+import { countOf, formatMoney } from '@erp/kit/format';
+import { StatusChip } from '@erp/components/CommerceBlocks';
+import { ErpSection } from '@erp/components/PageKit';
+import { text, type DocumentSpec, type DocumentTotals, type PaymentState } from '../lib/documents';
+import { linkedRecordNumber, linkedRecordPath, type LinkQuery } from '../lib/documentLinks';
+import { mediumDay, percent } from '../lib/format';
+
+export interface LinkedGroup {
+  readonly query: LinkQuery;
+  readonly rows: readonly ErpRecord[];
+  readonly failed: boolean;
+  readonly denied?: boolean;
+}
+
+function Block({
+  title,
+  actions,
+  children,
+}: {
+  readonly title: string;
+  readonly actions?: ReactNode;
+  readonly children: ReactNode;
+}) {
+  return (
+    <ErpSection
+      title={title}
+      actions={actions}
+      level={3}
+      flush
+      padded
+      bodyClassName="flex flex-col gap-1.5"
+    >
+      {children}
+    </ErpSection>
+  );
+}
+
+function SideRow({ label, children }: { readonly label: string; readonly children: ReactNode }) {
+  return (
+    <div className="flex min-w-0 items-baseline justify-between gap-3">
+      <dt className={cn(chromeText.xs, 'text-ink3')}>{label}</dt>
+      <dd
+        className={cn(
+          chromeText.sm,
+          'm-0 min-w-0 text-end text-ink tabular-nums [overflow-wrap:anywhere]',
+        )}
+      >
+        {children}
+      </dd>
+    </div>
+  );
+}
+
+/**
+ * The side of a sales document: its status and totals, where its money
+ * stands, its customer, and the documents before and after it.
+ */
+export function DocumentInspector({
+  id,
+  spec,
+  record,
+  status,
+  source,
+  totals,
+  payment,
+  money,
+  currency,
+  canRecordPayment,
+  canOpenCustomer,
+  queries,
+  links,
+  linksLoading,
+  onRetryLinks,
+  footer,
+}: {
+  readonly id: string;
+  readonly spec: DocumentSpec;
+  readonly record: ErpRecord;
+  readonly status: ErpFieldOption;
+  readonly source: { readonly label: string; readonly reference: string } | null;
+  readonly totals: DocumentTotals;
+  readonly payment: PaymentState | null;
+  readonly money: (value: number) => string;
+  readonly currency: string | undefined;
+  readonly canRecordPayment: boolean;
+  readonly canOpenCustomer: boolean;
+  readonly queries: readonly LinkQuery[];
+  readonly links: readonly LinkedGroup[] | null;
+  readonly linksLoading: boolean;
+  readonly onRetryLinks: () => void;
+  readonly footer?: ReactNode;
+}) {
+  const customerId = text(record['customer_id']);
+  const due = mediumDay(record['due_at']);
+  return (
+    <div className="flex flex-col">
+      <Block title="Summary">
+        <dl className="m-0 flex flex-col gap-1.5">
+          <SideRow label="Status">
+            <StatusChip option={status} />
+          </SideRow>
+          {source && (
+            <SideRow label="Source">
+              <span title={source.reference || undefined}>{source.label}</span>
+            </SideRow>
+          )}
+          <SideRow label="Total">{money(totals.total)}</SideRow>
+          {totals.discount > 0 && <SideRow label="Discount">{money(totals.discount)}</SideRow>}
+          <SideRow label="Tax">{money(totals.tax)}</SideRow>
+        </dl>
+      </Block>
+
+      {payment && (
+        <Block
+          title="Payment"
+          actions={
+            payment.overdueDays !== null || due ? (
+              <span className={cn(chromeText.xs, 'text-ink3')}>
+                {payment.overdueDays !== null
+                  ? `${countOf(payment.overdueDays, 'day')} late`
+                  : `Due ${due}`}
+              </span>
+            ) : undefined
+          }
+        >
+          <div>
+            <StatusChip
+              option={{ value: payment.label, label: payment.label, tone: payment.tone }}
+            />
+          </div>
+          <Meter
+            value={payment.share}
+            max={1}
+            tone={payment.tone === 'bad' ? 'warn' : 'good'}
+            height={6}
+            label={`${percent(payment.share)} paid`}
+          />
+          <dl className="m-0 flex flex-col gap-1">
+            <SideRow label="Paid">{money(payment.paid)}</SideRow>
+            <SideRow label="Still owed">{money(payment.balance)}</SideRow>
+            {text(record['payment_method']) && (
+              <SideRow label="Paid by">
+                <span className="capitalize">
+                  {text(record['payment_method']).replace(/_/g, ' ')}
+                </span>
+              </SideRow>
+            )}
+          </dl>
+          {payment.payable && !canRecordPayment && (
+            <p className={cn(chromeText.xs, 'text-ink3')}>
+              Someone with finance access records payments against it.
+            </p>
+          )}
+          {status.value === 'draft' && (
+            <p className={cn(chromeText.xs, 'text-ink3')}>
+              Issue it first: a draft invoice is not owed and takes no payment.
+            </p>
+          )}
+        </Block>
+      )}
+
+      <Block title="Customer">
+        {customerId && canOpenCustomer ? (
+          <Link
+            to={`${erpModulePath('customers', 'profile')}?id=${encodeURIComponent(customerId)}`}
+            className={cn(
+              chromeText.sm,
+              focusRing,
+              'inline-flex items-center gap-1.5 self-start rounded font-medium text-[var(--eh-ink)] hover:underline',
+            )}
+          >
+            <UserRound aria-hidden="true" className="size-3.5" />
+            {text(record['customer_name']) || 'Open the customer'}
+          </Link>
+        ) : text(record['customer_name']) ? (
+          <p className={cn(chromeText.sm, 'break-words text-ink')}>
+            {text(record['customer_name'])}
+          </p>
+        ) : (
+          <p className={cn(chromeText.sm, 'text-ink3')}>No customer on this document.</p>
+        )}
+      </Block>
+
+      <Block
+        title="Linked documents"
+        actions={
+          <Link
+            to={`${erpModulePath('sales', spec.surface)}?record=${encodeURIComponent(id)}`}
+            className={cn(
+              chromeText.xs,
+              focusRing,
+              'inline-flex items-center gap-1 rounded text-ink3 hover:text-ink',
+            )}
+          >
+            <List aria-hidden="true" className="size-3" />
+            In the list
+          </Link>
+        }
+      >
+        {queries.length === 0 ? (
+          <p className={cn(chromeText.sm, 'text-ink3')}>No linked documents are available.</p>
+        ) : linksLoading && !links ? (
+          <Skeleton className="h-12 w-full" />
+        ) : (
+          (links ?? []).map(({ query, rows, failed, denied }) => (
+            <div key={query.id} className="flex flex-col gap-1">
+              <p className={cn(chromeText.xs, 'font-medium text-ink3')}>{query.label}</p>
+              {denied ? (
+                <p className={cn(chromeText.xs, 'text-ink3')}>You cannot see these.</p>
+              ) : failed ? (
+                <button
+                  type="button"
+                  className={cn(
+                    chromeText.xs,
+                    focusRing,
+                    'min-h-8 self-start rounded border border-edge px-2 hover:bg-panel2',
+                  )}
+                  onClick={onRetryLinks}
+                  disabled={linksLoading}
+                >
+                  Retry {query.label.toLowerCase()}
+                </button>
+              ) : rows.length === 0 ? (
+                <p className={cn(chromeText.xs, 'text-ink3')}>None yet.</p>
+              ) : (
+                <ul aria-label={query.label} className="flex flex-col gap-0.5">
+                  {rows.map((row) => (
+                    <li key={String(row.id)}>
+                      <Link
+                        to={linkedRecordPath(query.entity, row)}
+                        className={cn(
+                          chromeText.sm,
+                          focusRing,
+                          'group flex items-center gap-2 rounded px-1 py-0.5 hover:bg-panel2',
+                        )}
+                      >
+                        <Link2 aria-hidden="true" className="size-3 shrink-0 text-ink3" />
+                        <span className="min-w-0 flex-1 truncate text-ink">
+                          {linkedRecordNumber(query.entity, row)}
+                        </span>
+                        <span className="erp-num shrink-0 text-ink3">
+                          {formatMoney(
+                            Number(row['total']) || 0,
+                            text(row['currency']) || currency,
+                          )}
+                        </span>
+                        <ArrowRight
+                          aria-hidden="true"
+                          className="size-3 shrink-0 text-ink3 group-hover:text-[var(--eh-ink)] rtl:-scale-x-100"
+                        />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ))
+        )}
+      </Block>
+      {footer}
+    </div>
+  );
+}

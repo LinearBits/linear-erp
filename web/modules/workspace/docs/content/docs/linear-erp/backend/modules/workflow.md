@@ -1,0 +1,102 @@
+---
+sidebar_position: 1
+---
+
+# Workflow Module
+
+Documentation for the `workflow` backend module in **linear-erp**.
+
+## Overview
+
+The module runs two things: **business rules**, which decide how the ERP behaves, and **workflows**, which run steps when something happens.
+
+## Business rules
+
+A business rule is a logic key in the catalog (`backend/internal/modules/workflow/logic/catalog`), such as `sales.credit_check` or `pricing.resolve`. ERP services decide each one through `logicinvoke`.
+
+A rule is decided with the first of these that exists:
+
+1. the company's published revision;
+2. the tenant or platform template it inherits;
+3. the Go default in the calling service.
+
+Records that a rule decided keep `raw_payload.logic_applied` entries: `{key, source, revision, outcome}`.
+
+Catalog entries carry `entity:<Type>` tags, so a record type lists the rules that decide it (`GET logic/catalog?entityType=`). Every catalog key needs at least one default entity link. `TestEveryCatalogRuleHasDefaultEntityLinks` enforces this.
+
+### Decision tables and decision trees
+
+Rules are JDM documents evaluated by the vendored gorules zen engine. A document may hold only these node types:
+
+- `inputNode`
+- `outputNode`
+- `decisionTableNode`
+- `expressionNode`
+- `switchNode`
+
+Function and custom nodes are refused.
+
+A single table is edited as a grid. Anything larger is a **decision tree**: a graph of switch, table and expression steps edited on the Logic Studio canvas (`web/modules/automation/workflow/decision-graph`).
+
+Engine behaviour to keep in mind:
+
+- A step passes on only its own outputs unless `passThrough` is on.
+- A blank switch condition always matches, and `isDefault` is ignored. So under the first-match hit policy the "Otherwise" branch must come last.
+
+The engine can evaluate with a trace. The trace records:
+
+- each step that ran, in order;
+- for each table, the rows that matched (`matchedRules`);
+- for each switch, the branches taken (`branches`).
+
+There are two ways to get it:
+
+- `logic.Zen.ExplainPath` is for production evaluations, such as rule runs and decision-table nodes. It keeps only the path, not each step's input and output.
+- `logic.Zen.Explain` is for an author's document. It also keeps each step's input and output. Its failures are returned to the author and are not logged as platform errors. Author documents run through a small gate, so they can never hold every engine slot that production decisions need. When the gate is full, the request gets `429` with "try again in a moment".
+
+Before evaluating, both add what production adds to the rule's input (`EnrichLogicTableInput`), so a scenario takes the same path as production.
+
+Several surfaces show this path:
+
+- the scenario panel. Editors evaluate an unsaved draft through `POST logic/{logicKey}/decision-tables/evaluate`, which needs `workflowlogic.edit`, accepts only catalog rules and documents up to 256 KiB. Readers evaluate the saved tree through `POST decision-tables/{id}/evaluate`;
+- the simulator;
+- run step details. Published rules, both tables and trees, record it as `trace.decision_path`.
+
+## Workflows
+
+A workflow is a graph of executor nodes (`nodes/`, registered in `nodes/nodereg`). The designer edits most nodes as actions (`web/modules/automation/workflow/lib/actions.ts`). Each action names the backend node it is saved as. The node contract snapshot is `nodes/nodereg/testdata/backend-node-registry.json`. Regenerate it with:
+
+```bash
+UPDATE_REGISTRY_FIXTURE=1 go test ./internal/modules/workflow/nodes/nodereg/ -run TestRegistryContractFixture
+```
+
+### Run business rule
+
+The `business-rule` node decides a rule the way production does:
+
+- It uses the published revision or the inherited template, and never a draft.
+- It refuses a rule the company switched off (`features.LogicKeyEnabled`).
+- It refuses a process rule (such as `approval.route`). A process runs through its own steps and waits, so one step cannot decide it. The designer's rule picker does not offer process rules.
+
+Inputs:
+
+- `ruleKey`
+- `input`: the facts to decide on. When this is empty, the node uses the record that started the run.
+
+Outputs:
+
+- `output`: the decision;
+- `source` and `revision`: where the decision came from;
+- `trace`: the decision path.
+
+Later steps branch on the decision with a condition whose expression reads it through a template, such as `{{ node["check"].outputs.output.approved == true }}`. The picker suggests a condition that fits the type of the output. The template is resolved before the condition runs; the condition's own CEL sees only the record.
+
+Logic graphs never get the rules port (`logicGraphEnv`), so a rule cannot decide another rule.
+
+## Browsing
+
+Rules and workflows can be reached from several places:
+
+- **⌘K palette:** every workflow is listed, and so is every rule for users with `workflowlogic:view`. "New decision tree" opens the editor (`apps/erp/shell/PlatformPaletteSync.tsx`).
+- **Record pages:** the Automations button shows the workflows and rules linked to the record type. It also shows the rules that decided that record (`apps/erp/components/EntityAutomations.tsx`).
+- **Deep links:** `/erp/workflow/logic-studio?rule=<key>[&tab=…]` opens a rule, and `?new=tree` starts a decision tree.

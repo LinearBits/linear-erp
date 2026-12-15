@@ -1,0 +1,90 @@
+/* Layouts for the studio screens the ERP gives their own pages. */
+
+/*
+ * One flow unit sets the page rhythm (gutters, section gaps) and follows the
+ * ERP density: 16px at comfortable, the default and the studio's own scale,
+ * about 10px compact and 22px spacious. Controls and cards keep --pt-s-*.
+ */
+.erp-price-tags {
+  --pt-flow: calc(var(--erp-section-gap, 1.25rem) * 0.8);
+  --pt-radius-xs: 4px;
+  --pt-radius-sm: 5px;
+  --pt-radius: var(--radius, 6px);
+  --pt-radius-lg: 8px;
+  --pt-radius-xl: 10px;
+  --pt-shadow-0: none;
+  --pt-shadow-1: 0 1px 2px color-mix(in srgb, var(--pt-ink) 5%, transparent);
+  --pt-panel: var(--surface);
+  --pt-canvas: var(--bg);
+  --pt-faint: var(--text-3);
+  --pt-scrollbar: var(--pt-line-strong);
+  --pt-scrollbar-hover: var(--text-3);
+}
+
+/* The ERP's "page descriptions" view option hides the heroes' ledes too. */
+.erp-price-tags.pt-root[data-ledes='hidden'] :is(.dash-hero__lead, .template-gallery__lede) {
+  display: none;
+}
+
+/*
+ * The ERP's centred page width: the full-bleed galleries centre at the ERP
+ * content width, like every other ERP screen (the dashboard and the products
+ * panel are narrower already).
+ */
+.erp-price-tags.pt-root[data-width='contained'] .template-gallery__main {
+  max-width: var(--erp-content-max, 84rem);
+  margin-inline: auto;
+}
+
+.erp-price-tags .products-page {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  gap: calc(var(--pt-flow) * 0.75);
+  min-height: 100%;
+  padding: var(--pt-flow);
+  background: var(--pt-canvas);
+}
+
+.erp-price-tags .products-page__panel {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  width: 100%;
+  max-width: 920px;
+  margin-inline: auto;
+  border: 1px solid var(--pt-line);
+  border-radius: var(--pt-radius-lg);
+  background: var(--pt-panel);
+  box-shadow: var(--pt-shadow-1);
+}
+
+.erp-price-tags .products-page__panel .products-panel__top {
+  border-radius: var(--pt-radius-lg) var(--pt-radius-lg) 0 0;
+}
+
+.erp-price-tags .print-page {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--pt-canvas);
+}
+
+.erp-price-tags .print-page__sheet {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+@media (max-width: 600px) {
+  .erp-price-tags .products-page {
+    padding: var(--pt-s-2) 0 0;
+  }
+
+  .erp-price-tags .products-page__panel {
+    border-inline: 0;
+    border-radius: 0;
+  }
+}

@@ -1,0 +1,220 @@
+import { useCallback, useMemo } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import {
+  formatFieldValue,
+  humanize,
+  nounInSentence,
+  recordStatus,
+  titleFieldOf,
+  type ErpEntityAction,
+  type ErpEntitySurface,
+  type ErpRecord,
+} from '@erp/kit/entity';
+import type { FieldValueContext } from './FieldValue';
+import {
+  boardField,
+  FILTER_PARAM_PREFIX,
+  filterableFields,
+  filterParam,
+  readFilters,
+  type ErpFilterValue,
+} from '@erp/kit/entityViews';
+import { groupableFields } from '@erp/kit/groupRows';
+import { isSortable } from '@erp/kit/sortFields';
+import type { SortValue } from './DataTable';
+import { viewSearch } from './EntityViewsMenu';
+
+export const PAGE_SIZE = 25;
+export const PAGE_SIZES = [25, 50, 100];
+export type EntityLayout = 'table' | 'cards' | 'board' | 'review';
+/** The board reads this many records at once (every status). */
+export const BOARD_SIZE = 200;
+/** CSV export reads the filtered view in pages of this size, up to EXPORT_LIMIT rows. */
+export const EXPORT_PAGE = 200;
+export const EXPORT_LIMIT = 2000;
+export const ALL = '';
+/** `?status=all` keeps "All" when the surface opens on another tab by default. */
+const ALL_PARAM = 'all';
+export const OTHER_BOARD_STATUS = '__other_status__';
+export const NUMERIC = new Set(['number', 'integer', 'money', 'percent']);
+
+export type SheetState =
+  | { readonly kind: 'closed' }
+  | { readonly kind: 'detail'; readonly record: ErpRecord }
+  | {
+      readonly kind: 'form';
+      readonly record: ErpRecord | null;
+      /** Starting values when the form duplicates another record. */
+      readonly seed?: ErpRecord | undefined;
+    }
+  | {
+      readonly kind: 'action';
+      readonly record: ErpRecord;
+      readonly action: ErpEntityAction;
+      readonly reasonPrompt: { readonly label: string; readonly required: boolean } | null;
+      readonly error: string | null;
+    };
+
+export function errorText(err: unknown, fallback: string): string {
+  return err instanceof Error && err.message ? err.message : fallback;
+}
+
+/** Human display label for a record (its title field, else "<Status> <noun> · <date>"). */
+export function resolveRecordTitle(
+  surface: ErpEntitySurface,
+  record: ErpRecord,
+  context: FieldValueContext,
+): string {
+  const titleKey = titleFieldOf(surface);
+  const field = surface.fields.find((f) => f.key === titleKey);
+  const text = field ? formatFieldValue(field, record, context) : '';
+  if (text) return text;
+  const status = recordStatus(surface, record);
+  const statusField = surface.fields.find((f) => f.key === (surface.statusField ?? 'status'));
+  const statusText = status
+    ? (statusField?.options?.find((o) => o.value.toLowerCase() === status)?.label ??
+      humanize(status))
+    : '';
+  const base = statusText ? `${statusText} ${nounInSentence(surface.noun)}` : surface.noun;
+  const dateField = surface.fields.find(
+    (f) => (f.type === 'date' || f.type === 'datetime') && record[f.key],
+  );
+  const when = dateField ? formatFieldValue(dateField, record, context) : '';
+  return when ? `${base} · ${when}` : base;
+}
+
+/**
+ * The list's view state lives in the URL (`?status=&q=&sort=&page=&record=`),
+ * so a filtered list or an open record is a link a colleague can follow.
+ */
+export function useEntityTableParams(surface: ErpEntitySurface, tabValues: readonly string[]) {
+  const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
+  const { state } = useLocation();
+  const filterFields = useMemo(() => filterableFields(surface), [surface]);
+  const filters = useMemo(() => readFilters(params, filterFields), [params, filterFields]);
+  const groupByFields = useMemo(() => groupableFields(surface), [surface]);
+  const rawView = params.get('view');
+  const mode: 'table' | 'cards' | 'board' =
+    rawView === 'board' && boardField(surface) ? 'board' : rawView === 'cards' ? 'cards' : 'table';
+  const reviewByDefault = surface.entity === 'ApprovalWorkflow';
+  const layout: EntityLayout =
+    rawView === 'review' || (rawView === null && reviewByDefault) ? 'review' : mode;
+  const explicitView =
+    rawView === 'table' || rawView === 'cards' || rawView === 'board' || layout === 'review';
+  const rawGroup = params.get('group');
+  const groupBy = rawGroup && groupByFields.some((f) => f.key === rawGroup) ? rawGroup : null;
+  const fixedStatus = surface.baseFilter && (surface.statusField ?? 'status') in surface.baseFilter;
+  const defaultStatus = fixedStatus ? ALL : (surface.initialStatus ?? tabValues[0] ?? ALL);
+  const rawStatus = params.get('status');
+  const status =
+    rawStatus === null
+      ? defaultStatus
+      : rawStatus === ALL_PARAM
+        ? ALL
+        : tabValues.includes(rawStatus)
+          ? rawStatus
+          : defaultStatus;
+  const rawSort = params.get('sort');
+  const sort: SortValue =
+    rawSort && isSortable(surface.entity, rawSort) ? rawSort : surface.defaultSort;
+  const rawPage = Number(params.get('page'));
+  const page = Number.isSafeInteger(rawPage) && rawPage > 0 ? rawPage - 1 : 0;
+  const rawSize = Number(params.get('size'));
+  const pageSize = PAGE_SIZES.includes(rawSize) ? rawSize : PAGE_SIZE;
+  const q = params.get('q') ?? '';
+  const record = params.get('record');
+  const wantsNew = params.get('new') === '1';
+  const openedFromGrid = state?.erpRecordSheet === true;
+
+  const update = useCallback(
+    (patch: Readonly<Record<string, string | null>>, resetPage = true) => {
+      setParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          for (const [key, value] of Object.entries(patch)) {
+            if (value === null || value === '') next.delete(key);
+            else next.set(key, value);
+          }
+          if (resetPage) next.delete('page');
+          return next;
+        },
+        { replace: true, state },
+      );
+    },
+    [setParams, state],
+  );
+
+  return {
+    status,
+    defaultStatus,
+    sort,
+    page,
+    pageSize,
+    q,
+    record,
+    wantsNew,
+    filterFields,
+    filters,
+    groupByFields,
+    groupBy,
+    mode,
+    layout,
+    explicitView,
+    searchFor: (draft: string) => {
+      const next = new URLSearchParams(params);
+      if (draft.trim()) next.set('q', draft.trim());
+      else next.delete('q');
+      return viewSearch(next);
+    },
+    setFilter: (key: string, value: ErpFilterValue | null) => update(filterParam(key, value)),
+    setGroupBy: (key: string | null) => update({ group: key }, false),
+    clearFilters: () =>
+      update(Object.fromEntries(filterFields.map((f) => [`${FILTER_PARAM_PREFIX}${f.key}`, null]))),
+    clearSearchAndFilters: () =>
+      update({
+        q: null,
+        status: null,
+        ...Object.fromEntries(filterFields.map((f) => [`${FILTER_PARAM_PREFIX}${f.key}`, null])),
+      }),
+    setMode: (value: EntityLayout) =>
+      update({ view: value === (reviewByDefault ? 'review' : 'table') ? null : value }),
+    applySearch: (saved: string) =>
+      setParams(
+        (prev) => {
+          const next = new URLSearchParams(saved);
+          const open = prev.get('record');
+          if (open) next.set('record', open);
+          return next;
+        },
+        { replace: true, state },
+      ),
+    clearNew: () => update({ new: null }, false),
+    setStatus: (value: string) =>
+      update({ status: value === defaultStatus ? null : value === ALL ? ALL_PARAM : value }),
+    setSort: (value: SortValue) =>
+      update({ sort: value && value !== surface.defaultSort ? value : null }),
+    setPage: (value: number) => update({ page: value > 0 ? String(value + 1) : null }, false),
+    setPageSize: (size: number) => update({ size: size === PAGE_SIZE ? null : String(size) }),
+    setQuery: (value: string) => update({ q: value.trim() || null }),
+    setRecord: (id: string | null) => {
+      if (id === record) return;
+      if (!id && openedFromGrid) {
+        void navigate(-1);
+        return;
+      }
+      setParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (id) next.set('record', id);
+          else next.delete('record');
+          return next;
+        },
+        {
+          replace: Boolean(record),
+          state: id ? { ...state, erpRecordSheet: !record || openedFromGrid } : state,
+        },
+      );
+    },
+  };
+}

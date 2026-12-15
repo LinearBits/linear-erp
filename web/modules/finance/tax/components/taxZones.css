@@ -1,0 +1,47 @@
+.erp-tax-zones {
+  container: tax-zones / inline-size;
+  overflow-wrap: anywhere;
+}
+
+.erp-tax-zones tbody tr[data-quoted] {
+  background: var(--eh-soft, var(--surface-2));
+  box-shadow: inset 2px 0 var(--eh-ink);
+}
+
+.erp-tax-zones tbody tr[data-quoted]:dir(rtl) {
+  box-shadow: inset -2px 0 var(--eh-ink);
+}
+
+.erp-tax-zones td:last-child {
+  text-align: end;
+  white-space: normal;
+}
+
+@container tax-zones (max-width: 36rem) {
+  .erp-tax-zones :is(table, tbody) {
+    display: block;
+  }
+
+  .erp-tax-zones thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .erp-tax-zones tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .erp-tax-zones td:first-of-type {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    padding-top: 0;
+  }
+
+  .erp-tax-zones td:last-child {
+    max-width: 10rem;
+  }
+}

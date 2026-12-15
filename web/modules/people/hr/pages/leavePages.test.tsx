@@ -1,0 +1,497 @@
+// @vitest-environment happy-dom
+import type { ReactNode } from 'react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, useLocation } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { addDays, localIsoDay } from '@erp/kit/days';
+import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
+import type { LeaveRow, Person } from '../lib/people';
+
+const today = localIsoDay();
+const soon = addDays(today, 3);
+
+const staff: Person[] = [
+  {
+    id: 'e1',
+    name: 'Ada Lovelace',
+    title: 'Lead',
+    departmentId: 'd1',
+    managerId: '',
+    status: 'active',
+    hireDate: '2020-01-01',
+    email: '',
+  },
+];
+const leave = (id: string, status: string, start = today, end = today): LeaveRow => ({
+  id,
+  employeeId: 'e1',
+  typeId: 't1',
+  start,
+  end,
+  days: 1,
+  status,
+});
+
+const state = vi.hoisted(() => ({ failing: null as string | null, denied: new Set<string>() }));
+const reads = vi.hoisted(() => new Map<string, unknown>());
+const call = vi.hoisted(() => vi.fn((..._args: unknown[]) => Promise.resolve({})));
+
+vi.mock('@erp-platform/api/useErpResource', async () => {
+  const { useState } = await import('react');
+  return {
+    invalidateErpResources: () => undefined,
+    useErpResource: (key: string | null) => {
+      const [reload] = useState(() => () => undefined);
+      if (key === null)
+        return { data: undefined, error: null, errorStatus: null, loading: false, reload };
+      if (state.failing && key.startsWith(state.failing))
+        return { data: undefined, error: 'Server down', errorStatus: 503, loading: false, reload };
+      const match = [...reads.keys()].find((prefix) => key.startsWith(prefix));
+      return {
+        data: match === undefined ? undefined : reads.get(match),
+        error: null,
+        errorStatus: null,
+        loading: false,
+        reload,
+        updatedAt: Date.now() - 60_000,
+      };
+    },
+  };
+});
+vi.mock('@erp-platform/api/client', () => ({ callErpFunction: call }));
+vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpCan: () => (permission: string | undefined) => !state.denied.has(permission ?? ''),
+}));
+const pickerFilters = vi.hoisted(() => new Map<string, unknown>());
+vi.mock('@erp/components/RefPicker', () => ({
+  RefPicker: ({
+    name,
+    value,
+    onChange,
+    filter,
+  }: {
+    readonly name: string;
+    readonly value: string;
+    readonly onChange: (value: string) => void;
+    readonly filter?: unknown;
+  }) => {
+    pickerFilters.set(name, filter);
+    return <input name={name} value={value} onChange={(event) => onChange(event.target.value)} />;
+  },
+}));
+vi.mock('@erp/components/ErpPage', async () => {
+  const kit =
+    await vi.importActual<typeof import('@erp/components/PageKit')>('@erp/components/PageKit');
+  return {
+    ErpPanel: kit.ErpSection,
+    ErpPage: ({
+      title,
+      actions,
+      children,
+    }: {
+      readonly title: string;
+      readonly actions?: ReactNode;
+      readonly children: ReactNode;
+    }) => (
+      <main aria-label={title}>
+        {actions}
+        {children}
+      </main>
+    ),
+  };
+});
+
+import LeaveApprovalsPage from './LeaveApprovalsPage';
+import LeaveCalendarPage from './LeaveCalendarPage';
+import RequestLeavePage from './RequestLeavePage';
+
+function Where() {
+  const location = useLocation();
+  return <output aria-label="Address">{`${location.pathname}${location.search}`}</output>;
+}
+
+function show(page: ReactNode, path = '/') {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      {page}
+      <Where />
+    </MemoryRouter>,
+  );
+}
+
+const address = () => screen.getByRole('status', { name: 'Address' }).textContent ?? '';
+
+beforeEach(() => {
+  reads.set('entity:Employee:hr-staff', { rows: staff, total: 1, truncated: false });
+  reads.set('entity:LeaveType:hr-names', new Map([['t1', 'Annual leave']]));
+  reads.set('entity:LeaveRequest:calendar', {
+    leave: { rows: [leave('l1', 'approved')], total: 1, truncated: false },
+    names: new Map([['e1', 'Ada Lovelace']]),
+  });
+  reads.set('entity:CompanyHoliday:calendar', []);
+  reads.set('entity:LeaveRequest:hr-approvals-pending', {
+    rows: [leave('p1', 'pending', soon, soon)],
+    total: 1,
+    truncated: false,
+    reasons: new Map([['p1', 'Family visit']]),
+  });
+  reads.set('entity:LeaveRequest:hr-approvals-decided', {
+    rows: [],
+    total: 0,
+    truncated: false,
+    reasons: new Map(),
+  });
+  reads.set(
+    'hr:leave-review:',
+    new Map([
+      [
+        'p1',
+        {
+          id: 'p1',
+          decision: 'direct',
+          approvalId: '',
+          years: [{ year: 2026, days: 1, available: 10 }],
+        },
+      ],
+    ]),
+  );
+  reads.set('entity:LeaveRequest:hr-approvals-away', { rows: [], total: 0, truncated: false });
+});
+
+afterEach(() => {
+  cleanup();
+  reads.clear();
+  state.failing = null;
+  state.denied.clear();
+  call.mockReset();
+  call.mockImplementation(() => Promise.resolve({}));
+  updateErpPrefs(() => DEFAULT_ERP_PREFS);
+});
+
+describe('LeaveCalendarPage', () => {
+  it('shows who is off this week, with the period for print and when it was read', () => {
+    show(<LeaveCalendarPage />);
+    const grid = screen.getByRole('table', { name: /^Leave, / });
+    expect(within(grid).getByRole('link', { name: 'Ada Lovelace' })).toBeTruthy();
+    const controls = screen.getByRole('group', { name: 'Calendar controls' });
+    expect(controls.getAttribute('data-print')).toBe('params');
+    expect(within(controls).getByRole('group', { name: 'Choose the week' })).toBeTruthy();
+    expect(screen.getByText(/^Updated/)).toBeTruthy();
+  });
+
+  it('counts days off without the company’s weekend, as a request’s days are counted', () => {
+    const monday = addDays(today, -((new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7));
+    reads.set('fn:getHRSettings:', { weekend_days: ['friday', 'saturday'] });
+    reads.set('entity:LeaveRequest:calendar', {
+      leave: {
+        rows: [leave('l1', 'approved', monday, addDays(monday, 6))],
+        total: 1,
+        truncated: false,
+      },
+      names: new Map([['e1', 'Ada Lovelace']]),
+    });
+    show(<LeaveCalendarPage />);
+    const daysOff = screen.getByText('Days off').closest('dt')?.nextElementSibling;
+    expect(daysOff?.textContent).toMatch(/^5\D/);
+    const off = within(screen.getByRole('table', { name: /^Leave, / })).getByRole('row', {
+      name: /^Off/,
+    });
+    expect([...off.querySelectorAll('td')].map((cell) => cell.textContent)).toEqual([
+      '1',
+      '1',
+      '1',
+      '1',
+      '0',
+      '0',
+      '1',
+      '5',
+    ]);
+  });
+
+  it('adds a history entry for each step through the weeks', () => {
+    show(<LeaveCalendarPage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Next week' }));
+    expect(address()).toContain(`date=${addDays(today, 7)}`);
+  });
+
+  it('steps through the weeks with the period keys', () => {
+    show(<LeaveCalendarPage />);
+    const next = screen.getByRole('button', { name: 'Next week' });
+    expect(next.getAttribute('aria-keyshortcuts')).toBe('.');
+    act(() => {
+      fireEvent.keyDown(document.body, { key: ',' });
+    });
+    expect(address()).toContain(`date=${addDays(today, -7)}`);
+    act(() => {
+      fireEvent.keyDown(document.body, { key: 't' });
+    });
+    expect(address()).not.toContain('date=');
+  });
+
+  it('offers a retry when the leave could not load', () => {
+    state.failing = 'entity:LeaveRequest:calendar';
+    show(<LeaveCalendarPage />);
+    expect(screen.getByRole('alert').textContent).toContain('Could not load leave.');
+  });
+});
+
+describe('LeaveApprovalsPage', () => {
+  it('withholds review actions without the leave approval permission', () => {
+    state.denied.add('leave_requests:approve');
+    show(<LeaveApprovalsPage />);
+    expect(screen.getByRole('list', { name: 'Leave requests' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Approve Ada Lovelace’s leave' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Reject Ada Lovelace’s leave' })).toBeNull();
+  });
+  it('reviews leave with its balance and routes chain decisions through the approval id', async () => {
+    reads.set(
+      'hr:leave-review:',
+      new Map([
+        [
+          'p1',
+          {
+            id: 'p1',
+            decision: 'workflow',
+            approvalId: 'ap1',
+            years: [{ year: 2026, days: 1, available: 10 }],
+          },
+        ],
+      ]),
+    );
+    show(<LeaveApprovalsPage />);
+    const queue = screen.getByRole('list', { name: 'Leave requests' });
+    expect(
+      within(queue)
+        .getByRole('button', { name: /Ada Lovelace/ })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
+    expect(screen.getByText('Family visit')).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Approve Ada Lovelace’s leave' }));
+    });
+    expect(call).toHaveBeenCalledWith('decideApprovalRequest', {
+      approval_id: 'ap1',
+      decision: 'approved',
+    });
+    expect(within(queue).getByText('Approved')).toBeTruthy();
+  });
+
+  it('approves a request and keeps focus on its card in the new column', async () => {
+    show(<LeaveApprovalsPage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Board' }));
+    const approve = screen.getByRole('button', { name: 'Approve Ada Lovelace’s leave' });
+    approve.focus();
+    await act(async () => {
+      fireEvent.click(approve);
+    });
+    expect(call).toHaveBeenCalledWith('approveLeaveRequest', { id: 'p1' });
+    const approved = screen.getByRole('listitem', { name: 'Approved: 1' });
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        within(approved).getByRole('link', { name: 'Ada Lovelace' }),
+      ),
+    );
+  });
+
+  it('keeps focus on a rejected card in its new column', async () => {
+    show(<LeaveApprovalsPage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Board' }));
+    const reject = screen.getByRole('button', { name: 'Reject Ada Lovelace’s leave' });
+    reject.focus();
+    fireEvent.click(reject);
+    const sheet = screen.getByRole('dialog', { name: 'Reject leave' });
+    fireEvent.change(within(sheet).getByRole('textbox'), { target: { value: 'Busy week' } });
+    await act(async () => {
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Reject leave' }));
+    });
+    expect(call).toHaveBeenCalledWith('rejectLeaveRequest', { id: 'p1', reason: 'Busy week' });
+    const rejected = screen.getByRole('listitem', { name: 'Rejected: 1' });
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        within(rejected).getByRole('link', { name: 'Ada Lovelace' }),
+      ),
+    );
+  });
+
+  it('offers a way back when the start filter hides every waiting request', () => {
+    show(<LeaveApprovalsPage />, '/?when=later');
+    const waiting = screen.getByRole('listitem', { name: 'Waiting: 0' });
+    expect(within(waiting).getByText('No waiting leave starts then')).toBeTruthy();
+    expect(within(waiting).getByText('Other start dates hold 1 waiting request.')).toBeTruthy();
+    const approved = screen.getByRole('listitem', { name: 'Approved: 0' });
+    expect(within(approved).getByText('Nothing here')).toBeTruthy();
+    fireEvent.click(within(waiting).getByRole('button', { name: 'Show all waiting' }));
+    expect(address()).not.toContain('when=');
+    expect(screen.getByRole('button', { name: 'Approve Ada Lovelace’s leave' })).toBeTruthy();
+  });
+
+  it('measures a request against the stored balance of the year it starts in', () => {
+    const nextYear = Number(today.slice(0, 4)) + 1;
+    const start = `${nextYear}-01-05`;
+    const balance = (year: number, left: number) =>
+      [`e1|t1|${year}`, { id: `b${year}`, typeId: 't1', year, left, used: 0, share: 0 }] as const;
+    reads.set('entity:LeaveRequest:hr-approvals-pending', {
+      rows: [leave('p1', 'pending', start, start)],
+      total: 1,
+      truncated: false,
+      reasons: new Map(),
+    });
+    reads.set(
+      'hr:leave-review:',
+      new Map([['p1', { id: 'p1', decision: 'none', approvalId: '', years: [] }]]),
+    );
+    reads.set(
+      'entity:LeaveBalance:hr-approvals',
+      new Map([balance(nextYear - 1, 2), balance(nextYear, 7)]),
+    );
+    show(<LeaveApprovalsPage />);
+    expect(screen.getByText(`${nextYear}: 7 available · 6 left after`)).toBeTruthy();
+  });
+
+  it('keeps the plain empty text when nothing waits at all', () => {
+    reads.set('entity:LeaveRequest:hr-approvals-pending', {
+      rows: [],
+      total: 0,
+      truncated: false,
+      reasons: new Map(),
+    });
+    show(<LeaveApprovalsPage />, '/?when=later');
+    const waiting = screen.getByRole('listitem', { name: 'Waiting: 0' });
+    expect(within(waiting).getByText('Nothing here')).toBeTruthy();
+    const offers = within(waiting)
+      .queryAllByRole('button')
+      .filter((button) => !/^Collapse /.test(button.getAttribute('aria-label') ?? ''));
+    expect(offers).toEqual([]);
+  });
+
+  it('asks before throwing away a typed rejection reason', () => {
+    show(<LeaveApprovalsPage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Reject Ada Lovelace’s leave' }));
+    const sheet = screen.getByRole('dialog', { name: 'Reject leave' });
+    fireEvent.change(within(sheet).getByRole('textbox'), { target: { value: 'Busy week' } });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByRole('alertdialog', { name: 'Discard this reason?' })).toBeTruthy();
+  });
+});
+
+describe('RequestLeavePage', () => {
+  it('leaves at once when nothing was typed', () => {
+    show(<RequestLeavePage />, '/request?from=me');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(address()).toBe('/erp/hr/me');
+  });
+
+  it('asks before discarding a started request', () => {
+    show(<RequestLeavePage />, '/request?from=me');
+    fireEvent.change(screen.getByLabelText(/First day/), { target: { value: soon } });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    const confirm = screen.getByRole('alertdialog', { name: 'Discard this request?' });
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Discard changes' }));
+    expect(address()).toBe('/erp/hr/me');
+  });
+
+  it('returns to the profile it came from after another employee was picked', () => {
+    show(<RequestLeavePage />, '/request?from=profile&employee=e1');
+    const employee = document.querySelector<HTMLInputElement>('input[name="employee_id"]');
+    if (!employee) throw new Error('no employee picker');
+    fireEvent.change(employee, { target: { value: 'e2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    const confirm = screen.getByRole('alertdialog', { name: 'Discard this request?' });
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Discard changes' }));
+    expect(address()).toBe('/erp/hr/profile?id=e1&tab=leave');
+  });
+
+  it('puts a last day before the first on that field and focuses it', async () => {
+    show(<RequestLeavePage />, '/request?from=me&type=t1');
+    fireEvent.change(screen.getByLabelText(/First day/), { target: { value: addDays(soon, 2) } });
+    const last = screen.getByLabelText(/Last day/);
+    fireEvent.change(last, { target: { value: soon } });
+    fireEvent.submit(last.closest('form') as HTMLFormElement);
+    expect(screen.getByText('The leave cannot end before it starts.')).toBeTruthy();
+    expect(last.getAttribute('aria-invalid')).toBe('true');
+    await waitFor(() => expect(document.activeElement).toBe(last));
+    expect(call).not.toHaveBeenCalledWith('createLeaveRequest', expect.anything());
+  });
+
+  it('drops the preview of dates that turned invalid until the new one arrives', async () => {
+    call.mockImplementation((name: unknown) =>
+      Promise.resolve(name === 'previewLeaveRequest' ? { working_days: 1, balance_after: 9 } : {}),
+    );
+    show(<RequestLeavePage />, '/request?from=me&type=t1');
+    fireEvent.change(screen.getByLabelText(/First day/), { target: { value: soon } });
+    const last = screen.getByLabelText(/Last day/);
+    fireEvent.change(last, { target: { value: soon } });
+    expect(await screen.findByText('Balance after: 9 d')).toBeTruthy();
+    fireEvent.change(last, { target: { value: addDays(soon, -1) } });
+    expect(screen.queryByText('Balance after: 9 d')).toBeNull();
+    fireEvent.change(last, { target: { value: soon } });
+    expect(screen.queryByText('Balance after: 9 d')).toBeNull();
+    expect(await screen.findByText('Balance after: 9 d')).toBeTruthy();
+  });
+
+  it('says why the dates would be refused instead of dropping the preview silently', async () => {
+    call.mockImplementation((name: unknown) =>
+      name === 'previewLeaveRequest'
+        ? Promise.reject(new Error('These dates overlap another leave request.'))
+        : Promise.resolve({}),
+    );
+    show(<RequestLeavePage />, '/request?from=me&type=t1');
+    fireEvent.change(screen.getByLabelText(/First day/), { target: { value: soon } });
+    fireEvent.change(screen.getByLabelText(/Last day/), { target: { value: soon } });
+    expect(await screen.findByText('These dates overlap another leave request.')).toBeTruthy();
+  });
+
+  it('offers only active leave types to HR', () => {
+    show(<RequestLeavePage />, '/request?from=me');
+    expect(pickerFilters.get('leave_type_id')).toEqual({ is_active: true });
+  });
+
+  it('lets staff who cannot read HR records pick from their own leave types', async () => {
+    state.denied.add('employees:view');
+    reads.set('hr:my-leave', {
+      year: 2026,
+      leaveTypes: [
+        { id: 't1', name: 'Annual leave', paid: true },
+        { id: 't2', name: 'Study leave', paid: false },
+      ],
+      balances: [],
+      requests: [],
+    });
+    show(<RequestLeavePage />, '/request?from=me');
+    expect(document.querySelector('input[name="employee_id"]')).toBeNull();
+    const type = screen.getByRole('combobox', { name: /Leave type/ });
+    expect(
+      within(type)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['Choose a leave type', 'Annual leave', 'Study leave (unpaid)']);
+    fireEvent.change(type, { target: { value: 't2' } });
+    fireEvent.change(screen.getByLabelText(/First day/), { target: { value: soon } });
+    fireEvent.change(screen.getByLabelText(/Last day/), { target: { value: soon } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Send request' }));
+    });
+    expect(call).toHaveBeenCalledWith(
+      'createLeaveRequest',
+      expect.objectContaining({ leave_type_id: 't2' }),
+    );
+    expect(call).not.toHaveBeenCalledWith(
+      'createLeaveRequest',
+      expect.objectContaining({ employee_id: expect.anything() }),
+    );
+  });
+
+  it('sends the request and returns where it came from', async () => {
+    show(<RequestLeavePage />, '/request?from=me&type=t1');
+    fireEvent.change(screen.getByLabelText(/First day/), { target: { value: soon } });
+    fireEvent.change(screen.getByLabelText(/Last day/), { target: { value: soon } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Send request' }));
+    });
+    expect(call).toHaveBeenCalledWith(
+      'createLeaveRequest',
+      expect.objectContaining({ leave_type_id: 't1', start_date: `${soon}T00:00:00Z` }),
+    );
+    expect(address()).toBe('/erp/hr/me');
+  });
+});

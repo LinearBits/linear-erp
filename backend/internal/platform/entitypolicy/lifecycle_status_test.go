@@ -1,0 +1,610 @@
+package entitypolicy
+
+import (
+	"strings"
+	"testing"
+)
+
+func TestCheckGenericStatusChange(t *testing.T) {
+	cases := []struct {
+		entity   string
+		existing string
+		next     any
+		wantErr  bool
+	}{
+		{"PurchaseOrder", "draft", "approved", true},
+		{"PurchaseOrder", "draft", "cancelled", true},
+		{"Invoice", "sent", "paid", true},
+		{"Invoice", "paid", "draft", true},
+		{"Invoice", "sent", "cancelled", false},
+		{"Invoice", "draft", "overdue", true},
+		{"Invoice", "sent", "paid", true},
+		{"Invoice", "overdue", "cancelled", false},
+		{"Invoice", "overdue", "draft", false},
+		{"Invoice", "overdue", "paid", true},
+		{"Invoice", "cancelled", "sent", true},
+		{"Invoice", "cancelled", "draft", true},
+		{"FiscalPeriod", "", "open", false},
+		{"FiscalPeriod", "", "closed", true},
+		{"FiscalPeriod", "open", "closed", true},
+		{"FiscalPeriod", "closed", "open", true},
+		{"FiscalPeriod", "locked", "open", true},
+		{"BudgetLine", "locked", "draft", true},
+		{"BudgetLine", "approved", "draft", true},
+		{"BudgetLine", "approved", "locked", true},
+		{"BudgetLine", "draft", "approved", true},
+		{"BudgetLine", "draft", "draft", false},
+		{"Budget", "", "approved", true},
+		{"Budget", "draft", "approved", true},
+		{"Budget", "approved", "closed", true},
+		{"Budget", "approved", "draft", true},
+		{"Budget", "closed", "draft", true},
+		{"Budget", "", "draft", false},
+		{"LeaveRequest", "pending", "approved", true},
+		{"LeaveRequest", "pending", "cancelled", true},
+		{"LeaveRequest", "approved", "cancelled", true},
+		{"LeaveRequest", "pending", "pending", false},
+		{"Product", "active", "inactive", false},
+		{"Timesheet", "approved", "approved", false},
+		{"Timesheet", "draft", nil, false},
+		{"Timesheet", "submitted", "rejected", true},
+		{"Timesheet", "rejected", "draft", true},
+		{"Timesheet", "draft", "submitted", true},
+		{"Timesheet", "draft", "draft", false},
+		{"JobApplication", "applied", "interview", false},
+		{"JobApplication", "interview", "rejected", false},
+		{"JobApplication", "offer", "hired", true},
+		{"JobApplication", "hired", "rejected", true},
+		{"Expense", "pending", "rejected", true},
+		{"Expense", "rejected", "pending", true},
+		{"Expense", "", "pending", true},
+		{"Expense", "draft", "pending", true},
+		{"Expense", "draft", "submitted", true},
+		{"Expense", "", "draft", false},
+		{"Expense", "rejected", "draft", true},
+		{"Expense", "pending", "cancelled", true},
+		{"Expense", "draft", "cancelled", true},
+		{"Expense", "draft", "draft", false},
+		{"Expense", "approved", "cancelled", true},
+		{"Expense", "approved", "pending", true},
+		{"Expense", "approved", "paid", true},
+		{"Expense", "paid", "approved", true},
+		{"Promotion", "", "active", true},
+		{"Promotion", "", "draft", false},
+		{"Promotion", "draft", "active", true},
+		{"Promotion", "active", "paused", true},
+		{"Promotion", "expired", "draft", true},
+		{"Promotion", "cancelled", "draft", true},
+		{"CustomerSubscription", "", "active", true},
+		{"CustomerSubscription", "", "pending", false},
+		{"CustomerSubscription", "active", "overdue", true},
+		{"CustomerSubscription", "overdue", "active", true},
+		{"CustomerSubscription", "cancelled", "pending", true},
+		{"Ticket", "open", "resolved", true},
+		{"Ticket", "open", "cancelled", true},
+		{"Ticket", "resolved", "resolved", false},
+		{"Ticket", "resolved", "open", true},
+		{"IssuedTicket", "issued", "checked_in", true},
+		{"IssuedTicket", "issued", "voided", true},
+		{"IssuedTicket", "issued", "draft", true},
+		{"IssuedTicket", "issued", "issued", false},
+		{"RmaRequest", "draft", "submitted", true},
+		{"RmaRequest", "draft", "closed", true},
+		{"RmaRequest", "submitted", "draft", true},
+		{"RmaRequest", "draft", "draft", false},
+		{"B2bContract", "draft", "active", true},
+		{"B2bContract", "draft", "pending", true},
+		{"B2bContract", "active", "draft", true},
+		{"B2bContract", "draft", "draft", false},
+		{"SupportCase", "pending", "closed", true},
+		{"SupportCase", "open", "cancelled", true},
+		{"SupportCase", "open", "resolved", true},
+		{"SupportCase", "open", "open", false},
+		{"SupportCase", "resolved", "open", true},
+		{"PayrollRun", "calculated", "approved", true},
+		{"PayrollRun", "processing", "calculated", true},
+		{"PayrollRun", "error", "cancelled", true},
+		{"Vendor", "active", "inactive", true},
+		{"Vendor", "active", "suspended", true},
+		{"Vendor", "suspended", "archived", true},
+		{"Vendor", "inactive", "active", true},
+		{"Vendor", "inactive", "archived", false},
+		{"Vendor", "active", "active", false},
+		{"Appointment", "confirmed", "completed", false},
+		{"Appointment", "confirmed", "draft", true},
+		{"Appointment", "confirmed", "scheduled", true},
+		{"Appointment", "scheduled", "completed", false},
+		{"Appointment", "scheduled", "confirmed", true},
+		{"Appointment", "cancelled", "scheduled", true},
+		{"Reservation", "confirmed", "completed", false},
+		{"Reservation", "confirmed", "draft", true},
+		{"Reservation", "confirmed", "no_show", true},
+		{"Reservation", "scheduled", "no_show", true},
+		{"Reservation", "scheduled", "completed", false},
+		{"Reservation", "draft", "draft", false},
+		{"PurchaseOrder", "draft", "draft", false},
+		{"PurchaseOrder", "draft", "cancelled", true},
+		{"PurchaseOrder", "rejected", "draft", false},
+		{"PurchaseOrder", "rejected", "cancelled", true},
+		{"PurchaseOrder", "submitted", "approved", true},
+		{"PurchaseOrder", "approved", "sent", true},
+		{"GoodsReceipt", "draft", "received", true},
+		{"GoodsReceipt", "draft", "cancelled", true},
+		{"GoodsReceipt", "draft", "pending", true},
+		{"GoodsReceipt", "received", "draft", true},
+		{"GoodsReceipt", "draft", "draft", false},
+		{"StockTransfer", "draft", "draft", false},
+		{"StockTransfer", "draft", "cancelled", true},
+		{"StockTransfer", "draft", "in_transit", true},
+		{"StockTransfer", "draft", "pending", true},
+		{"StockTransfer", "in_transit", "cancelled", true},
+		{"StockTransfer", "in_transit", "received", true},
+		{"StockCount", "completed", "completed", false},
+		{"StockCount", "completed", "draft", true},
+		{"StockCount", "completed", "cancelled", true},
+		{"StockCount", "completed", "approved", true},
+		{"StockCount", "approved", "completed", true},
+		{"FixedAsset", "active", "disposed", true},
+		{"FixedAsset", "draft", "active", true},
+		{"FixedAsset", "draft", "archived", true},
+		{"FixedAsset", "draft", "draft", false},
+		{"FixedAsset", "pending", "draft", true},
+		{"CostCenter", "active", "inactive", false},
+		{"CostCenter", "inactive", "active", false},
+		{"CostCenter", "active", "archived", true},
+		{"CostCenter", "active", "draft", true},
+		{"AssetCategory", "active", "inactive", false},
+		{"AssetCategory", "inactive", "archived", false},
+		{"AssetCategory", "archived", "active", false},
+		{"AssetCategory", "active", "draft", true},
+		{"B2bTier", "active", "inactive", false},
+		{"B2bTier", "inactive", "active", false},
+		{"B2bTier", "active", "archived", true},
+		{"Batch", "active", "depleted", true},
+		{"Batch", "depleted", "active", true},
+		{"Batch", "active", "expired", true},
+		{"Batch", "active", "active", false},
+		{"BenefitEnrollment", "active", "terminated", true},
+		{"BenefitEnrollment", "terminated", "active", true},
+		{"BenefitEnrollment", "active", "active", false},
+		{"BenefitPlan", "draft", "active", false},
+		{"BenefitPlan", "active", "retired", false},
+		{"BenefitPlan", "retired", "active", false},
+		{"BenefitPlan", "active", "draft", false},
+		{"BenefitPlan", "retired", "retired", false},
+		{"BookingService", "active", "inactive", false},
+		{"BookingService", "inactive", "active", false},
+		{"BookingService", "active", "archived", true},
+		{"CommissionRule", "draft", "active", false},
+		{"CommissionRule", "active", "inactive", false},
+		{"CommissionRule", "inactive", "draft", false},
+		{"CommissionRule", "active", "archived", true},
+		{"EventSession", "scheduled", "active", false},
+		{"EventSession", "active", "completed", false},
+		{"EventSession", "completed", "cancelled", false},
+		{"EventSession", "scheduled", "archived", true},
+		{"PerformanceGoal", "draft", "active", false},
+		{"PerformanceGoal", "active", "completed", false},
+		{"PerformanceGoal", "active", "cancelled", false},
+		{"PerformanceGoal", "completed", "active", true},
+		{"PerformanceGoal", "cancelled", "draft", true},
+		{"PerformanceGoal", "draft", "completed", false},
+		{"PerformanceReview", "draft", "submitted", true},
+		{"PerformanceReview", "submitted", "approved", true},
+		{"PerformanceReview", "submitted", "draft", true},
+		{"PerformanceReview", "approved", "acknowledged", true},
+		{"PerformanceReview", "draft", "draft", false},
+		{"SerialNumber", "available", "sold", true},
+		{"SerialNumber", "available", "in_transit", true},
+		{"SerialNumber", "sold", "written_off", true},
+		{"SerialNumber", "available", "available", false},
+		{"TrainingCourse", "draft", "active", false},
+		{"TrainingCourse", "active", "retired", false},
+		{"TrainingCourse", "retired", "active", false},
+		{"TrainingCourse", "draft", "retired", false},
+		{"TrainingEnrollment", "assigned", "in_progress", true},
+		{"TrainingEnrollment", "in_progress", "completed", true},
+		{"TrainingEnrollment", "completed", "assigned", true},
+		{"TrainingEnrollment", "assigned", "assigned", false},
+		{"TrainingEnrollment", "in_progress", "in_progress", false},
+		{"WorkflowExecution", "pending", "completed", true},
+		{"WorkflowExecution", "executing", "error", true},
+		{"WorkflowExecution", "completed", "completed", false},
+		{"SubscriptionPlan", "draft", "active", false},
+		{"SubscriptionPlan", "active", "inactive", false},
+		{"SubscriptionPlan", "inactive", "archived", true},
+		{"SubscriptionPlan", "active", "active", false},
+		{"Customer", "active", "vip", false},
+		{"Customer", "vip", "blocked", false},
+		{"Customer", "active", "draft", true},
+		{"Customer", "blocked", "archived", true},
+		{"Customer", "active", "active", false},
+		{"JournalEntry", "draft", "posted", true},
+		{"JournalEntry", "draft", "cancelled", false},
+		{"JournalEntry", "posted", "voided", false},
+		{"JournalEntry", "posted", "reversed", true},
+		{"JournalEntry", "voided", "draft", true},
+		{"JournalEntry", "posted", "posted", false},
+		{"Payment", "pending", "completed", false},
+		{"Payment", "completed", "voided", true},
+		{"Payment", "voided", "completed", true},
+		{"Payment", "completed", "cancelled", false},
+		{"Payment", "voided", "voided", false},
+		{"Quotation", "draft", "sent", false},
+		{"Quotation", "sent", "accepted", false},
+		{"Quotation", "sent", "rejected", false},
+		{"Quotation", "accepted", "cancelled", false},
+		{"Quotation", "accepted", "converted", true},
+		{"Quotation", "rejected", "draft", true},
+		{"Quotation", "converted", "draft", true},
+		{"Quotation", "draft", "draft", false},
+		{"SalesOrder", "pending", "confirmed", false},
+		{"SalesOrder", "confirmed", "processing", false},
+		{"SalesOrder", "processing", "cancelled", false},
+		{"SalesOrder", "confirmed", "invoiced", true},
+		{"SalesOrder", "processing", "invoiced", true},
+		{"SalesOrder", "invoiced", "processing", true},
+		{"SalesOrder", "pending", "cancelled", false},
+		{"SalesOrder", "cancelled", "pending", true},
+		{"SalesOrder", "pending", "pending", false},
+		{"VendorContract", "draft", "active", false},
+		{"VendorContract", "active", "expired", false},
+		{"VendorContract", "expired", "terminated", false},
+		{"VendorContract", "active", "archived", true},
+		{"VendorContract", "active", "cancelled", true},
+		{"VendorContract", "draft", "draft", false},
+		{"VendorQuotation", "received", "awarded", true},
+		{"VendorQuotation", "received", "rejected", true},
+		{"VendorQuotation", "awarded", "rejected", true},
+		{"VendorQuotation", "received", "shortlisted", true},
+		{"VendorQuotation", "received", "received", false},
+		{"RFQ", "draft", "sent", false},
+		{"RFQ", "sent", "cancelled", false},
+		{"RFQ", "draft", "awarded", true},
+		{"RFQ", "draft", "closed", true},
+		{"RFQ", "cancelled", "draft", true},
+		{"RFQ", "awarded", "cancelled", true},
+		{"RFQ", "draft", "draft", false},
+		{"GiftCard", "active", "expired", false},
+		{"GiftCard", "active", "cancelled", false},
+		{"GiftCard", "exhausted", "cancelled", false},
+		{"GiftCard", "active", "used", true},
+		{"GiftCard", "cancelled", "active", true},
+		{"GiftCard", "active", "active", false},
+		{"Return", "completed", "pending", true},
+		{"Return", "completed", "voided", true},
+		{"Return", "completed", "completed", false},
+		{"LoyaltyProgram", "active", "inactive", false},
+		{"LoyaltyProgram", "draft", "active", false},
+		{"LoyaltyProgram", "active", "archived", true},
+		{"LoyaltyProgram", "inactive", "inactive", false},
+		{"Coupon", "active", "inactive", false},
+		{"Coupon", "inactive", "active", false},
+		{"Coupon", "active", "expired", true},
+		{"Coupon", "active", "archived", true},
+		{"PriceList", "active", "inactive", false},
+		{"PriceList", "inactive", "active", false},
+		{"PriceList", "active", "draft", true},
+		{"PriceList", "active", "archived", true},
+		{"ParkedOrder", "parked", "retrieved", false},
+		{"ParkedOrder", "parked", "voided", false},
+		{"ParkedOrder", "retrieved", "parked", true},
+		{"ParkedOrder", "voided", "parked", true},
+		{"ParkedOrder", "parked", "cancelled", true},
+		{"ParkedOrder", "retrieved", "retrieved", false},
+		{"Sale", "pending", "completed", true},
+		{"Sale", "completed", "voided", true},
+		{"Sale", "completed", "refunded", true},
+		{"Sale", "completed", "partially_refunded", true},
+		{"Sale", "completed", "completed", false},
+	}
+	for _, c := range cases {
+		patch := map[string]any{}
+		if c.next != nil {
+			patch["status"] = c.next
+		}
+		err := CheckGenericStatusChange(c.entity, map[string]any{"status": c.existing}, patch)
+		if (err != nil) != c.wantErr {
+			t.Errorf("%s %s→%v: err=%v wantErr=%v", c.entity, c.existing, c.next, err, c.wantErr)
+		}
+	}
+}
+
+func TestCheckGenericStatusChange_Create(t *testing.T) {
+	cases := []struct {
+		entity  string
+		status  any
+		wantErr bool
+	}{
+		{"LeaveRequest", "pending", true},
+		{"LeaveRequest", "cancelled", true},
+		{"LeaveRequest", "approved", true},
+		{"Member", "active", false},
+		{"Member", "suspended", true},
+		{"FixedAsset", "active", true},
+		{"FixedAsset", "draft", false},
+		{"FixedAsset", "pending", true},
+		{"FixedAsset", "archived", true},
+		{"FixedAsset", "disposed", true},
+		{"Product", "active", false},
+		{"JobApplication", "applied", false},
+		{"JobApplication", "screening", true},
+		{"JobApplication", "offer", true},
+		{"JobApplication", "rejected", true},
+		{"JobApplication", "hired", true},
+		{"SupportCase", "open", false},
+		{"SupportCase", "closed", true},
+		{"SupportCase", "cancelled", true},
+		{"Ticket", "open", false},
+		{"Ticket", "closed", true},
+		{"Ticket", "active", true},
+		{"IssuedTicket", "issued", false},
+		{"IssuedTicket", "checked_in", true},
+		{"IssuedTicket", "voided", true},
+		{"IssuedTicket", "draft", true},
+		{"RmaRequest", "draft", false},
+		{"RmaRequest", "submitted", true},
+		{"RmaRequest", "closed", true},
+		{"B2bContract", "draft", false},
+		{"B2bContract", "active", true},
+		{"B2bContract", "expired", true},
+		{"GoodsReceipt", "draft", true},
+		{"GoodsReceipt", "received", true},
+		{"GoodsReceipt", "pending", true},
+		{"GoodsReceipt", "cancelled", true},
+		{"StockTransfer", "draft", false},
+		{"StockTransfer", "cancelled", true},
+		{"StockTransfer", "pending", true},
+		{"StockTransfer", "in_transit", true},
+		{"StockCount", "draft", true},
+		{"StockCount", "completed", false},
+		{"StockCount", "cancelled", true},
+		{"StockCount", "approved", true},
+		{"CostCenter", "active", false},
+		{"CostCenter", "inactive", false},
+		{"CostCenter", "", false},
+		{"CostCenter", "archived", true},
+		{"CostCenter", "draft", true},
+		{"AssetCategory", "active", false},
+		{"AssetCategory", "archived", false},
+		{"AssetCategory", "", false},
+		{"AssetCategory", "draft", true},
+		{"B2bTier", "active", false},
+		{"B2bTier", "inactive", false},
+		{"B2bTier", "", false},
+		{"B2bTier", "archived", true},
+		{"Batch", "active", true},
+		{"Batch", "depleted", true},
+		{"Batch", "", false},
+		{"Batch", "expired", true},
+		{"Batch", "quarantined", true},
+		{"BenefitEnrollment", "active", false},
+		{"BenefitEnrollment", "", false},
+		{"BenefitEnrollment", "terminated", true},
+		{"BenefitPlan", "draft", false},
+		{"BenefitPlan", "active", false},
+		{"BenefitPlan", "", false},
+		{"BenefitPlan", "retired", true},
+		{"BookingService", "active", false},
+		{"BookingService", "inactive", false},
+		{"BookingService", "", false},
+		{"BookingService", "archived", true},
+		{"CommissionRule", "draft", false},
+		{"CommissionRule", "active", false},
+		{"CommissionRule", "", false},
+		{"CommissionRule", "archived", true},
+		{"EventSession", "scheduled", false},
+		{"EventSession", "", false},
+		{"EventSession", "draft", true},
+		{"EventSession", "active", true},
+		{"EventSession", "completed", true},
+		{"PerformanceGoal", "draft", false},
+		{"PerformanceGoal", "active", false},
+		{"PerformanceGoal", "", false},
+		{"PerformanceGoal", "completed", true},
+		{"PerformanceGoal", "cancelled", true},
+		{"PerformanceReview", "draft", false},
+		{"PerformanceReview", "", false},
+		{"PerformanceReview", "submitted", true},
+		{"PerformanceReview", "approved", true},
+		{"PerformanceReview", "acknowledged", true},
+		{"SerialNumber", "available", true},
+		{"SerialNumber", "", false},
+		{"SerialNumber", "sold", true},
+		{"SerialNumber", "in_transit", true},
+		{"SerialNumber", "written_off", true},
+		{"TrainingCourse", "draft", false},
+		{"TrainingCourse", "active", false},
+		{"TrainingCourse", "", false},
+		{"TrainingCourse", "retired", true},
+		{"TrainingEnrollment", "assigned", false},
+		{"TrainingEnrollment", "", false},
+		{"TrainingEnrollment", "in_progress", true},
+		{"TrainingEnrollment", "completed", true},
+		{"TrainingEnrollment", "cancelled", true},
+		{"WorkflowExecution", "pending", true},
+		{"WorkflowExecution", "", false},
+		{"WorkflowExecution", "completed", true},
+		{"WorkflowExecution", "executing", true},
+		{"SubscriptionPlan", "draft", false},
+		{"SubscriptionPlan", "active", false},
+		{"SubscriptionPlan", "inactive", false},
+		{"SubscriptionPlan", "", false},
+		{"SubscriptionPlan", "archived", true},
+		{"Customer", "active", false},
+		{"Customer", "inactive", false},
+		{"Customer", "vip", false},
+		{"Customer", "blocked", false},
+		{"Customer", "", false},
+		{"Customer", "draft", true},
+		{"Customer", "archived", true},
+		{"JournalEntry", "draft", false},
+		{"JournalEntry", "", false},
+		{"JournalEntry", "posted", true},
+		{"JournalEntry", "voided", true},
+		{"JournalEntry", "reversed", true},
+		{"JournalEntry", "cancelled", true},
+		{"Payment", "pending", false},
+		{"Payment", "completed", false},
+		{"Payment", "", false},
+		{"Payment", "failed", true},
+		{"Payment", "refunded", true},
+		{"Payment", "cancelled", true},
+		{"Payment", "voided", true},
+		{"Quotation", "draft", false},
+		{"Quotation", "", false},
+		{"Quotation", "sent", true},
+		{"Quotation", "accepted", true},
+		{"Quotation", "converted", true},
+		{"Quotation", "cancelled", true},
+		{"SalesOrder", "pending", false},
+		{"SalesOrder", "", false},
+		{"SalesOrder", "confirmed", true},
+		{"SalesOrder", "processing", true},
+		{"SalesOrder", "cancelled", true},
+		{"VendorContract", "draft", false},
+		{"VendorContract", "active", false},
+		{"VendorContract", "expired", false},
+		{"VendorContract", "terminated", false},
+		{"VendorContract", "", false},
+		{"VendorContract", "pending", true},
+		{"VendorContract", "archived", true},
+		{"VendorQuotation", "received", false},
+		{"VendorQuotation", "", false},
+		{"VendorQuotation", "awarded", true},
+		{"VendorQuotation", "rejected", true},
+		{"VendorQuotation", "shortlisted", true},
+		{"RFQ", "draft", false},
+		{"RFQ", "sent", false},
+		{"RFQ", "", false},
+		{"RFQ", "awarded", true},
+		{"RFQ", "cancelled", true},
+		{"RFQ", "closed", true},
+		{"GiftCard", "active", false},
+		{"GiftCard", "", false},
+		{"GiftCard", "exhausted", true},
+		{"GiftCard", "expired", true},
+		{"GiftCard", "cancelled", true},
+		{"GiftCard", "used", true},
+		{"Return", "completed", true},
+		{"Return", "", false},
+		{"Return", "pending", true},
+		{"LoyaltyProgram", "active", false},
+		{"LoyaltyProgram", "", false},
+		{"LoyaltyProgram", "draft", false},
+		{"LoyaltyProgram", "inactive", false},
+		{"LoyaltyProgram", "archived", true},
+		{"Coupon", "active", false},
+		{"Coupon", "", false},
+		{"Coupon", "inactive", false},
+		{"Coupon", "expired", true},
+		{"Coupon", "draft", true},
+		{"PriceList", "active", false},
+		{"PriceList", "", false},
+		{"PriceList", "inactive", false},
+		{"PriceList", "draft", true},
+		{"PriceList", "archived", true},
+		{"ParkedOrder", "parked", false},
+		{"ParkedOrder", "", false},
+		{"ParkedOrder", "retrieved", true},
+		{"ParkedOrder", "voided", true},
+		{"ParkedOrder", "cancelled", true},
+		{"Sale", "completed", true},
+		{"Sale", "pending", true},
+		{"Sale", "", false},
+		{"Sale", "voided", true},
+	}
+	for _, c := range cases {
+		payload := map[string]any{}
+		if c.status != nil {
+			payload["status"] = c.status
+		}
+		err := CheckGenericStatusChange(c.entity, nil, payload)
+		if (err != nil) != c.wantErr {
+			t.Errorf("create %s status=%v: err=%v wantErr=%v", c.entity, c.status, err, c.wantErr)
+		}
+	}
+}
+
+func TestAnAppliedCreditNoteCanBeCancelled(t *testing.T) {
+	for _, kind := range []string{"credit_note", "purchase_credit_note"} {
+		for _, status := range []string{"paid", "partially_paid"} {
+			existing := map[string]any{"status": status, "invoice_type": kind}
+			if err := CheckGenericStatusChange("Invoice", existing, map[string]any{"status": "cancelled"}); err != nil {
+				t.Fatalf("%s %s → cancelled: %v", status, kind, err)
+			}
+			if err := CheckGenericStatusChange("Invoice", existing, map[string]any{"status": "sent"}); err == nil {
+				t.Fatalf("%s %s → sent must stay refused", status, kind)
+			}
+		}
+	}
+}
+
+func TestCancellingAPaidInvoiceTellsToVoidPayments(t *testing.T) {
+	for _, status := range []string{"paid", "partially_paid"} {
+		err := CheckGenericStatusChange("Invoice", map[string]any{"status": status}, map[string]any{"status": "cancelled"})
+		if err == nil || !strings.Contains(err.Error(), "void the payments first") {
+			t.Fatalf("%s invoice: want a void-the-payments message, got %v", status, err)
+		}
+	}
+}
+
+func TestAClosedRegisterCanBeRetiredButAnOpenOneCannot(t *testing.T) {
+	if err := CheckGenericArchive("Register", map[string]any{"status": "closed"}); err != nil {
+		t.Fatalf("archive closed register: %v", err)
+	}
+	err := CheckGenericArchive("Register", map[string]any{"status": "open"})
+	if err == nil || !strings.Contains(err.Error(), "close its session first") {
+		t.Fatalf("archive open register: want close-its-session refusal, got %v", err)
+	}
+	if err := CheckGenericStatusChange("Register", map[string]any{"status": "closed"}, map[string]any{"status": "open"}); err == nil {
+		t.Fatal("a generic write must not open a register")
+	}
+}
+
+// A finished record a workflow closed leaves the working list by archive and
+// keeps its history: it is archived, never deleted.
+func TestFinishedLifecycleRecordsArchiveButAreNotDeleted(t *testing.T) {
+	for entity, statuses := range map[string][]string{
+		"B2bContract":          {"terminated"},
+		"Ticket":               {"closed"},
+		"SupportCase":          {"closed"},
+		"CustomerSubscription": {"cancelled"},
+		"Event":                {"completed", "cancelled"},
+		"Appointment":          {"cancelled", "no_show"},
+		"Reservation":          {"cancelled", "no_show"},
+	} {
+		for _, status := range statuses {
+			row := map[string]any{"status": status}
+			if err := CheckGenericArchive(entity, row); err != nil {
+				t.Errorf("archiving a %s %s: %v", status, entity, err)
+			}
+			if err := CheckGenericDelete(entity, row); err == nil {
+				t.Errorf("expected deleting a %s %s to fail", status, entity)
+			}
+		}
+	}
+	if err := CheckGenericArchive("SupportCase", map[string]any{"status": "pending"}); err == nil {
+		t.Error("expected archiving an escalated case to fail")
+	}
+}
+
+// An active benefit enrolment is deducted on every payslip: archiving or
+// deleting it would stop the deduction without ending the enrolment. It is
+// terminated first; a terminated one may be archived.
+func TestAnActiveBenefitEnrollmentIsTerminatedBeforeItIsRemoved(t *testing.T) {
+	active := map[string]any{"status": "active"}
+	if err := CheckGenericArchive("BenefitEnrollment", active); err == nil || !strings.Contains(err.Error(), "terminate it") {
+		t.Fatalf("archive active enrolment: want terminate-first refusal, got %v", err)
+	}
+	if err := CheckGenericDelete("BenefitEnrollment", active); err == nil {
+		t.Fatal("an active enrolment must not be deleted")
+	}
+	if err := CheckGenericArchive("BenefitEnrollment", map[string]any{"status": "terminated"}); err != nil {
+		t.Fatalf("archive terminated enrolment: %v", err)
+	}
+	// A save that keeps it active (a changed contribution) still passes.
+	if err := CheckGenericStatusChange("BenefitEnrollment", active, map[string]any{"status": "active"}); err != nil {
+		t.Fatalf("keeping an enrolment active: %v", err)
+	}
+}

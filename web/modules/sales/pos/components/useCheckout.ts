@@ -1,0 +1,340 @@
+import { useRef, useState } from 'react';
+import { useToast } from '@linearbits/sdk/ui';
+import type { ErpRecord } from '@erp/kit/entity';
+import { callErpFunction } from '@erp-platform/api/client';
+import { ErpApiError } from '@erp-platform/api/http';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { plural } from '@/lib/utils/plural';
+import { approvalNeedFrom, type ApprovalNeed } from '../lib/approval';
+import type { CartDiscount, CartLine, CartTotals } from '../lib/cart';
+import { newIdempotencyKey } from '../lib/checkout';
+import { isGiftCardLine, issuedGiftCards, type IssuedGiftCard } from '../lib/giftCardSale';
+import { saleTickets } from '../lib/receiptTypes';
+import { printerManager } from '../lib/hardware/printerManager';
+import {
+  captureOfflineQueueScope,
+  isLikelyOfflineError,
+  putOfflineEntry,
+  scopeIsCurrent,
+  type OfflineQueueScope,
+} from '../lib/offlineQueue';
+import { confirmedTransactionId } from '../lib/transactionResult';
+import type { AppliedPromotionMatch } from '../lib/posApi';
+import type { KitchenSettlement } from '../lib/posHospitalityApi';
+import { evaluatePosCheckoutValidate } from '../lib/posPolicies';
+import {
+  buildCheckoutPayload,
+  tenderLines,
+  type TenderEntry,
+  type TenderSummary,
+} from '../lib/tender';
+import { useAttemptKey } from '../lib/usePos';
+import { errorText } from '../lib/errors';
+import type { SaleReceipt } from './PaymentParts';
+
+/**
+ * Completing a sale at the till (`processSaleTransaction`): the checkout
+ * policy, the booking under one idempotency key per distinct request, a
+ * manager approval for a step over the cashier's limit, and the offline queue
+ * when the connection drops. A refusal booked nothing, so the till reprices;
+ * any other failure keeps the key, so a retry can never book twice. A sale
+ * that sells gift cards never waits offline: the server issues the cards.
+ * The cards it issued come back with their PINs in `issuedCards`, held in
+ * memory for the receipt screen only (never on the receipt, the queue or disk).
+ */
+/** Tenders spent from a balance the server holds: a sale paid with one cannot wait offline. */
+function needsServerBalance(entry: TenderEntry): boolean {
+  return entry.method !== 'cash' && entry.method !== 'card';
+}
+
+export function useCheckout({
+  session,
+  registerId,
+  lines,
+  units,
+  totals,
+  customerId,
+  customerName,
+  cartDiscount,
+  appliedPromotions = [],
+  couponCode = '',
+  couponDiscount = 0,
+  currency,
+  decimals,
+  money,
+  kitchen,
+  onCompleted,
+  onRefused,
+  onSavedOffline,
+}: {
+  readonly session: ErpRecord | null;
+  readonly registerId: string;
+  readonly lines: readonly CartLine[];
+  readonly units: readonly number[];
+  readonly totals: CartTotals | null;
+  readonly customerId: string;
+  readonly customerName: string;
+  readonly cartDiscount: CartDiscount | null;
+  readonly appliedPromotions?: readonly AppliedPromotionMatch[] | undefined;
+  readonly couponCode?: string | undefined;
+  readonly couponDiscount?: number | undefined;
+  readonly currency: string;
+  readonly decimals: number;
+  readonly money: (n: number) => string;
+  /** A hospitality order's tickets and table, kept with a sale that is queued offline. */
+  readonly kitchen?: KitchenSettlement | undefined;
+  /** Invoked once a sale is booked on the server with its confirmed `saleId`. */
+  readonly onCompleted?: ((saleId: string) => void) | undefined;
+  /** The server refused the sale: read prices and tax again for the next try. */
+  readonly onRefused: () => void;
+  /** The sale went to the offline queue: the till moves on to the next shopper. */
+  readonly onSavedOffline: () => void;
+}) {
+  const toast = useToast();
+  const attempt = useAttemptKey('sale');
+  const [busy, setBusy] = useState(false);
+  const [payError, setPayError] = useState<string | null>(null);
+  /** A step over the cashier's limit waiting on a manager, and how to retry it once approved. */
+  const [approval, setApproval] = useState<{
+    readonly need: ApprovalNeed;
+    readonly retry: (token: string) => void;
+  } | null>(null);
+  const [receipt, setReceipt] = useState<SaleReceipt | null>(null);
+  /** A payment failed without a refusal: the server may have booked it. */
+  const [unsettled, setUnsettled] = useState(false);
+  /** Sends the unsettled request again, unchanged, so it keeps its idempotency key. */
+  const retryRef = useRef<(() => void) | null>(null);
+  const [issuedCards, setIssuedCards] = useState<readonly IssuedGiftCard[]>([]);
+  const [lastSaleId, setLastSaleId] = useState('');
+
+  const complete = async (
+    entries: readonly TenderEntry[],
+    summary: TenderSummary,
+    notes: string,
+    tipAmount = 0,
+    /** Approval tokens a manager gave for this sale (`discount_approval_token`). */
+    approvals: Readonly<Record<string, string>> = {},
+  ) => {
+    if (!session || !totals) return;
+    const saleNotes = [
+      cartDiscount?.reason.trim() ? `Cart discount: ${cartDiscount.reason.trim()}` : '',
+      notes.trim(),
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    const payload = buildCheckoutPayload({
+      session,
+      customer: customerId ? { id: customerId, name: customerName || 'Customer' } : null,
+      lines: lines.map((line, i) => ({ line, unitPrice: units[i] ?? 0 })),
+      totals,
+      currency,
+      decimals,
+      tenders: entries,
+      summary,
+      tipAmount,
+      appliedPromotions,
+      couponCode,
+      couponDiscount,
+      notes: saleNotes,
+      formatAmount: money,
+      idempotencyKey: '',
+    });
+    // An approval changes the request, so it gets its own key: the refused one booked nothing.
+    const idempotencyKey = attempt.keyFor(JSON.stringify({ ...payload, ...approvals }));
+    setBusy(true);
+    setPayError(null);
+    setApproval(null);
+    let scope: OfflineQueueScope | undefined;
+    try {
+      scope = captureOfflineQueueScope();
+      const policy = await evaluatePosCheckoutValidate({
+        itemCount: lines.reduce((n, l) => n + l.quantity, 0),
+        cartTotal: totals.total,
+        paymentMethod: entries.length > 1 ? 'split' : (entries[0]?.method ?? 'cash'),
+        amountReceived: summary.paid,
+        customerId: customerId || undefined,
+      }).catch(() => null);
+      if (policy && !policy.valid && policy.rejectionReason) {
+        setPayError(policy.rejectionReason);
+        return;
+      }
+      if (!scopeIsCurrent(scope))
+        throw new Error('The workspace changed. Reopen checkout in the original company.');
+      const res = await callErpFunction<Record<string, unknown> | null>('processSaleTransaction', {
+        ...payload,
+        ...approvals,
+        idempotency_key: idempotencyKey,
+      });
+      if (!scopeIsCurrent(scope)) return;
+      const total = Number(res?.['total']);
+      const saleId = confirmedTransactionId(res, 'sale');
+      if (
+        printerManager.isConnected() &&
+        printerManager.getConfig()?.openDrawerOnCash !== false &&
+        entries.some((e) => e.method === 'cash')
+      ) {
+        void printerManager.openDrawer('pin2').catch(() => undefined);
+      }
+      setReceipt({
+        saleId,
+        invoiceNumber: String(res?.['invoice_number'] ?? ''),
+        subtotal: totals.subtotal,
+        discount: totals.discount,
+        tax: totals.tax,
+        ...(tipAmount > 0 ? { tip: tipAmount } : {}),
+        total: Number.isFinite(total) ? total : totals.total,
+        tenders: tenderLines(entries),
+        change: summary.change,
+        lines: lines.map((l, i) => ({
+          name:
+            l.modifiers && l.modifiers.length > 0
+              ? `${l.name} (${l.modifiers.map((m) => `+${m.name}`).join(', ')})`
+              : l.name,
+          quantity: l.quantity,
+          amount: totals.lines[i]?.net ?? 0,
+        })),
+        customer: customerName || 'Walk-in customer',
+        warnings: Array.isArray(res?.['warnings'])
+          ? (res['warnings'] as unknown[]).filter((w): w is string => typeof w === 'string')
+          : [],
+        tickets: saleTickets(res),
+      });
+      setIssuedCards(issuedGiftCards(res));
+      if (saleId) {
+        setLastSaleId(saleId);
+        onCompleted?.(saleId);
+      }
+      attempt.done();
+      setUnsettled(false);
+      retryRef.current = null;
+      invalidateErpResources('entity:Sale:');
+      invalidateErpResources('entity:CashierSession:');
+      invalidateErpResources('pos:shift-report:');
+      invalidateErpResources('pos:till-summary:');
+      invalidateErpResources('pos:stock:');
+      if (Array.isArray(res?.['tickets']) && res['tickets'].length > 0) {
+        invalidateErpResources('entity:IssuedTicket:');
+        invalidateErpResources('entity:TicketType:');
+      }
+      if (customerId) {
+        invalidateErpResources(`pos:loyalty:${customerId}`);
+        invalidateErpResources(`pos:customer:${customerId}`);
+      }
+    } catch (err) {
+      const refused =
+        err instanceof ErpApiError &&
+        err.status >= 400 &&
+        err.status < 500 &&
+        err.status !== 408 &&
+        err.status !== 429;
+      const message = errorText(err, 'The sale was not completed.');
+      const reason =
+        err instanceof ErpApiError && err.details && typeof err.details === 'object'
+          ? (err.details as Record<string, unknown>)['reason']
+          : null;
+      // A refusal booked nothing: reprice for the next try. Otherwise the sale may have
+      // been booked, and only the same request (same key) can safely find out.
+      const need = refused ? approvalNeedFrom(err) : null;
+      if (!refused) {
+        setUnsettled(true);
+        retryRef.current = () => void complete(entries, summary, notes, tipAmount, approvals);
+      } else if (!(err instanceof ErpApiError && err.status === 409)) {
+        // The server weighed this request and refused it, so nothing was booked.
+        setUnsettled(false);
+        retryRef.current = null;
+      }
+      if (need) {
+        // A manager approves exactly this discount; the sale then goes through as it is.
+        setPayError(need.refused ? null : `${message}.`);
+        setApproval({
+          need,
+          retry: (token) =>
+            void complete(entries, summary, notes, tipAmount, {
+              ...approvals,
+              [need.tokenField]: token,
+            }),
+        });
+      } else if (refused) {
+        setPayError(
+          reason === 'approval_required'
+            ? `${message}. Lower the discount, or have a manager ring this sale.`
+            : message,
+        );
+        onRefused();
+      } else if (scope && isLikelyOfflineError(err) && lines.some(isGiftCardLine)) {
+        // The server issues and loads the cards: a sale that sells one cannot wait offline.
+        setPayError(
+          'The connection dropped. Gift cards are sold only online: retry once the till is back online, or take the gift card off the sale.',
+        );
+      } else if (scope && isLikelyOfflineError(err) && entries.some(needsServerBalance)) {
+        // The card or account balance is only checked when the sale books: a queued sale
+        // could spend the same balance twice. The key stays, so a retry never books twice.
+        setPayError(
+          'The connection dropped. A gift card, points or credit payment needs the server: take cash or card instead, or retry once back online.',
+        );
+      } else if (scope && isLikelyOfflineError(err)) {
+        try {
+          await putOfflineEntry({
+            id: newIdempotencyKey('offline-sale'),
+            kind: 'sale',
+            idempotencyKey,
+            registerId,
+            sessionId: String(session.id ?? ''),
+            amount: totals.total,
+            currency,
+            summary: `${lines.length} ${plural(lines.length, 'item')} · ${customerName || 'Walk-in'}`,
+            payload: { ...payload, ...approvals },
+            createdAt: new Date().toISOString(),
+            status: 'pending',
+            attempts: 1,
+            lastError: message,
+            scope,
+            ...(kitchen ? { kitchen } : {}),
+          });
+          if (!scopeIsCurrent(scope)) return;
+          attempt.done();
+          setUnsettled(false);
+          retryRef.current = null;
+          onSavedOffline();
+          toast.push('Connection lost — sale saved to the offline queue', 'warn');
+        } catch (storageError) {
+          setPayError(
+            errorText(storageError, 'The sale could not be saved offline. Keep it open and retry.'),
+          );
+        }
+      } else {
+        setPayError(`${message} Try again: the same sale is never booked twice.`);
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return {
+    busy,
+    payError,
+    approval,
+    receipt,
+    issuedCards,
+    lastSaleId,
+    unsettled,
+    complete,
+    /** Sends the payment that may have booked again, exactly as it was. */
+    retryUnsettled: () => retryRef.current?.(),
+    /** Before payment opens: no stale error or approval from the last try. */
+    startPayment: () => {
+      setPayError(null);
+      setApproval(null);
+    },
+    dropApproval: () => setApproval(null),
+    /** The next shopper: the receipt, error, and approval go. */
+    reset: () => {
+      setReceipt(null);
+      setUnsettled(false);
+      retryRef.current = null;
+      setIssuedCards([]);
+      setPayError(null);
+      setApproval(null);
+    },
+  };
+}

@@ -1,0 +1,121 @@
+import { useId, useState, type FormEvent } from 'react';
+import { Calculator } from 'lucide-react';
+import { Btn, chromeText, cn, Field, TextInput, useToast } from '@linearbits/sdk/ui';
+import { callErpFunction } from '@erp-platform/api/client';
+import { ErpStack } from '@erp/components/PageKit';
+import { RefPicker } from '@erp/components/RefPicker';
+import { Sheet } from '@erp/components/Sheet';
+import { previewBasis, type CommissionPreview } from '../lib/preview';
+
+/** Every sale is rung up at the till: the only channel a sale is recorded in. */
+const SALE_CHANNEL = 'pos';
+
+/**
+ * "Simulate": previews the commission rule and amount `calculateCommission`
+ * would give an employee for a till sale, without booking anything.
+ */
+export function CommissionSimulator({ money }: { readonly money: (value: number) => string }) {
+  const toast = useToast();
+  const [open, setOpen] = useState(false);
+  const [employeeId, setEmployeeId] = useState('');
+  const [saleTotal, setSaleTotal] = useState('1000');
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{
+    readonly asked: string;
+    readonly preview: CommissionPreview;
+  } | null>(null);
+  const formId = useId();
+  const ready = Boolean(employeeId) && Boolean(Number(saleTotal));
+  // A preview stands only for the inputs it was asked with.
+  const asked = [employeeId, saleTotal].join('\n');
+  const shown = result?.asked === asked ? result.preview : null;
+
+  const preview = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!ready || busy) return;
+    setBusy(true);
+    try {
+      setResult({
+        asked,
+        preview: await callErpFunction<CommissionPreview>('calculateCommission', {
+          employee_id: employeeId,
+          sale_total: Number(saleTotal),
+          sales_channel: SALE_CHANNEL,
+        }),
+      });
+    } catch (err) {
+      toast.push(err instanceof Error ? err.message : 'Commission preview failed.', 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <Btn
+        size="sm"
+        variant="quiet"
+        icon={<Calculator className="size-3.5" />}
+        onClick={() => {
+          setResult(null);
+          setOpen(true);
+        }}
+      >
+        Simulate
+      </Btn>
+      <Sheet
+        open={open}
+        onClose={() => setOpen(false)}
+        title="Commission simulator"
+        subtitle="Preview the commission rule and payout for a sale amount."
+        footer={
+          <>
+            <Btn variant="ghost" onClick={() => setOpen(false)} disabled={busy}>
+              Close
+            </Btn>
+            <Btn type="submit" form={formId} variant="primary" loading={busy} disabled={!ready}>
+              {busy ? 'Calculating…' : 'Preview payout'}
+            </Btn>
+          </>
+        }
+      >
+        <ErpStack as="form" id={formId} onSubmit={(event) => void preview(event)}>
+          <Field label="Employee" required>
+            <RefPicker
+              entity="Employee"
+              name="comm_emp"
+              label="Employee"
+              value={employeeId}
+              onChange={setEmployeeId}
+            />
+          </Field>
+          <Field
+            label="Pre-tax sale total"
+            required
+            hint="A sale at the till (POS), the channel every sale is recorded in."
+          >
+            <TextInput
+              type="number"
+              inputMode="decimal"
+              min="0"
+              step="any"
+              value={saleTotal}
+              onChange={(e) => setSaleTotal(e.target.value)}
+            />
+          </Field>
+          <div aria-live="polite" aria-busy={busy}>
+            {shown && (
+              <div className="rounded-[var(--radius)] border border-edge bg-panel2 p-3">
+                <span className={cn(chromeText.xs, 'block text-ink3')}>Estimated commission</span>
+                <p className="mt-1 text-2xl font-bold text-ink tabular-nums">
+                  {money(Number(shown.commission_amount ?? 0))}
+                </p>
+                <p className={cn(chromeText.xs, 'mt-1 text-ink3')}>{previewBasis(shown, money)}</p>
+              </div>
+            )}
+          </div>
+        </ErpStack>
+      </Sheet>
+    </>
+  );
+}

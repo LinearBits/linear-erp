@@ -1,0 +1,453 @@
+package service
+
+import (
+	"context"
+	"encoding/csv"
+	"encoding/json"
+	"fmt"
+	"io"
+	"log/slog"
+	"math"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/LinearBits/linear-erp/internal/modules/export/types"
+	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/observability"
+	"github.com/LinearBits/linear-erp/internal/platform/pagination"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
+)
+
+// Service handles data export operations.
+type Service struct {
+	repo    plugincaps.CRUDPort
+	authz   plugincaps.AuthorizationPort
+	maxRows int64
+}
+
+var _ types.ExportService = (*Service)(nil)
+
+func logExportError(ctx context.Context, event, step string, err error) error {
+	level := slog.LevelError
+	if logging.IsContextCanceled(err) {
+		level = slog.LevelInfo
+	}
+	logging.InfraEvent(
+		ctx, level, event,
+		logging.ErrorAttr(err),
+		slog.String(logging.FieldFailureLocation, "export.service"),
+		slog.String(logging.FieldFailureStep, step),
+		slog.String(logging.FieldErrorKind, string(logging.ClassifyDBError(err))),
+		slog.String("module", "export"),
+		slog.String("operation", "export_data"),
+	)
+	return err
+}
+
+// NewService creates an export Service refusing exports of more than maxRows
+// rows (EXPORT_MAX_ROWS); 0 is unlimited.
+func NewService(deps pluginkit.ServiceDeps, maxRows int64) types.ExportService {
+	return &Service{
+		repo:    deps.CRUD,
+		authz:   pluginkit.AuthorizationFromRegistry(deps.Registry),
+		maxRows: maxRows,
+	}
+}
+
+// scopeFilters pins the export to the caller's tenant and company and applies
+// the caller's data scope (own records, customer portal), exactly as an entity
+// list would. A filter on a field the export leaves out (a secret, or a field
+// the caller's role may not read) is refused: the rows it selects would
+// disclose the field.
+func (s *Service) scopeFilters(ctx context.Context, entityName string, filters map[string]any) (map[string]any, error) {
+	filters = cloneFilters(filters)
+	key := entitypolicy.NormalizeRegistryKey(entityName)
+	// The probe carries the field names only. With the caller's own values a
+	// filter naming their own record (user_id = me) would read as "my own row",
+	// where pay is readable, and let a pay filter through with it.
+	probe := make(map[string]any, len(filters))
+	for field := range filters {
+		probe[field] = true
+	}
+	readable := s.authz.StripReadRestrictedFields(ctx, key, probe)
+	for field := range filters {
+		if _, ok := readable[field]; !ok || entitypolicy.IsSecretField(field) {
+			return nil, apperr.BadRequest("the export cannot be filtered by " + field)
+		}
+	}
+	resolved, err := tenant.ResolveFromPayload(ctx, filters)
+	if err != nil {
+		return nil, err
+	}
+	filters["tenant_id"] = resolved.TenantID
+	filters["company_id"] = resolved.CompanyID
+	filters = s.authz.ApplyDataScopeToFilters(ctx, key, filters)
+	// PERF: every batch discards the total, so skip the repo's count(*) query
+	// instead of paying for it on every page of a full-table export.
+	filters["__skip_total"] = true
+	return filters, nil
+}
+
+// Count is how many rows the export of entityName with filters would write
+// (in the caller's scope) and the row limit.
+func (s *Service) Count(ctx context.Context, entityName string, filters map[string]any) (int64, int64, error) {
+	scoped, err := s.scopeFilters(ctx, entityName, filters)
+	if err != nil {
+		return 0, 0, err
+	}
+	delete(scoped, "__skip_total")
+	n, err := s.repo.Count(ctx, entityName, scoped)
+	if err != nil {
+		return 0, 0, logging.LogInfraErrorAndReturn(ctx, "export.count_failed", "export.service", "count", err)
+	}
+	return n, s.maxRows, nil
+}
+
+func cloneFilters(filters map[string]any) map[string]any {
+	out := make(map[string]any, len(filters))
+	for k, v := range filters {
+		out[k] = v
+	}
+	return out
+}
+
+// stripReadRestricted removes fields the caller's role may not read
+// (field_permissions and pay fields, as an entity list does) and the stored
+// secrets no entity response carries (credential hashes, PINs, tokens,
+// signing secrets): an export reads full rows straight from the repository.
+func (s *Service) stripReadRestricted(ctx context.Context, entityName string, items []map[string]any) {
+	authz := s.authz
+	key := entitypolicy.NormalizeRegistryKey(entityName)
+	for i, item := range items {
+		item = authz.StripReadRestrictedFields(ctx, key, item)
+		entitypolicy.StripSecretFields(item)
+		items[i] = item
+	}
+}
+
+// ExportCSV writes entity data as CSV to w.
+func (s *Service) ExportCSV(
+	ctx context.Context,
+	entityName string,
+	filters map[string]any,
+	columns []string,
+	w io.Writer,
+) error {
+	ctx, span := observability.StartServiceSpan(ctx, "service.Service.ExportCSV")
+	defer span.End()
+	ctx = logging.WithOperation(ctx, "export", "ExportCSV")
+	filters, err := s.scopeFilters(ctx, entityName, filters)
+	if err != nil {
+		return logExportError(ctx, "export.scope_resolution_failed", "resolve_scope", err)
+	}
+	filters["__full_row"] = true
+
+	writer := csv.NewWriter(w)
+
+	headerWritten := false
+	var offset int64
+	var totalRows int64
+
+	res := pagination.Resolve(1, int(pagination.MaxPageSize))
+
+	for {
+		if s.maxRows > 0 && totalRows >= s.maxRows {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			return logExportError(ctx, "export.context_done", "check_context", ctx.Err())
+		default:
+		}
+		if offset > math.MaxInt32 {
+			break
+		}
+		items, _, err := s.repo.List(ctx, entityName, filters, res.Size, int32(offset))
+		if err != nil {
+			return logging.LogInfraErrorAndReturn(ctx, "export.list_failed", "export.service", "read_batch", err)
+		}
+
+		if len(items) == 0 {
+			break
+		}
+
+		batchSize := len(items)
+		items, totalRows = trimExportBatch(items, totalRows, s.maxRows)
+		if len(items) == 0 {
+			break
+		}
+		s.stripReadRestricted(ctx, entityName, items)
+
+		if !headerWritten {
+			// Every row of an entity carries its list columns (null or not),
+			// so the first row names them all.
+			allowedCols := extractColumns(items[0])
+			if len(columns) == 0 {
+				columns = allowedCols
+			} else {
+				allowedSet := make(map[string]bool)
+				for _, c := range allowedCols {
+					allowedSet[c] = true
+				}
+				filtered := make([]string, 0, len(columns))
+				for _, c := range columns {
+					if allowedSet[c] {
+						filtered = append(filtered, c)
+					}
+				}
+				columns = filtered
+			}
+			header := make([]string, len(columns))
+			for i, col := range columns {
+				header[i] = csvSafeCell(col)
+			}
+			// Excel reads a CSV as UTF-8 only when it starts with a byte order
+			// mark; without one Arabic text opens as mojibake.
+			if _, err := io.WriteString(w, utf8BOM); err != nil {
+				return logging.LogInfraErrorAndReturn(ctx, "export.csv.write_header_failed", "export.service", "write_csv", err)
+			}
+			if err := writer.Write(header); err != nil {
+				return logging.LogInfraErrorAndReturn(
+					ctx,
+					"export.csv.write_header_failed",
+					"export.service",
+					"write_csv",
+					err,
+				)
+			}
+			headerWritten = true
+		}
+
+		for _, item := range items {
+			row := make([]string, len(columns))
+			for i, col := range columns {
+				value, err := csvCellValue(item[col])
+				if err != nil {
+					return logExportError(ctx, "export.csv.encode_failed", "encode_csv", err)
+				}
+				row[i] = csvSafeCell(value)
+			}
+			if err := writer.Write(row); err != nil {
+				return logging.LogInfraErrorAndReturn(
+					ctx,
+					"export.csv.write_row_failed",
+					"export.service",
+					"write_csv",
+					err,
+				)
+			}
+		}
+
+		writer.Flush()
+		if err := writer.Error(); err != nil {
+			return logExportError(ctx, "export.csv.flush_failed", "flush_csv", err)
+		}
+		flushStreamWriter(w)
+
+		if len(items) < batchSize {
+			return types.ErrTooManyRows
+		}
+		if batchSize < int(res.Size) {
+			break
+		}
+		offset += int64(res.Size)
+		if s.maxRows > 0 && totalRows >= s.maxRows {
+			more, err := s.hasRowAt(ctx, entityName, filters, offset)
+			if err != nil {
+				return logging.LogInfraErrorAndReturn(ctx, "export.list_failed", "export.service", "read_batch", err)
+			}
+			if more {
+				return types.ErrTooManyRows
+			}
+			break
+		}
+	}
+
+	writer.Flush()
+	if err := writer.Error(); err != nil {
+		return logExportError(ctx, "export.csv.flush_failed", "flush_csv", err)
+	}
+
+	return nil
+}
+
+// ExportJSON writes entity data as a JSON array to w.
+func (s *Service) ExportJSON(ctx context.Context, entityName string, filters map[string]any, w io.Writer) error {
+	ctx, span := observability.StartServiceSpan(ctx, "service.Service.ExportJSON")
+	defer span.End()
+	ctx = logging.WithOperation(ctx, "export", "ExportJSON")
+	filters, err := s.scopeFilters(ctx, entityName, filters)
+	if err != nil {
+		return logExportError(ctx, "export.scope_resolution_failed", "resolve_scope", err)
+	}
+	filters["__full_row"] = true
+
+	if _, err := w.Write([]byte("[")); err != nil {
+		return logging.LogInfraErrorAndReturn(ctx, "export.json.write_failed", "export.service", "write_json", err)
+	}
+
+	enc := json.NewEncoder(w)
+	var offset int64
+	first := true
+	var totalRows int64
+
+	res := pagination.Resolve(1, int(pagination.MaxPageSize))
+
+	for {
+		if s.maxRows > 0 && totalRows >= s.maxRows {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			return logExportError(ctx, "export.context_done", "check_context", ctx.Err())
+		default:
+		}
+		if offset > math.MaxInt32 {
+			break
+		}
+		items, _, err := s.repo.List(ctx, entityName, filters, res.Size, int32(offset))
+		if err != nil {
+			return logging.LogInfraErrorAndReturn(ctx, "export.list_failed", "export.service", "read_batch", err)
+		}
+
+		if len(items) == 0 {
+			break
+		}
+
+		batchSize := len(items)
+		items, totalRows = trimExportBatch(items, totalRows, s.maxRows)
+		if len(items) == 0 {
+			break
+		}
+		s.stripReadRestricted(ctx, entityName, items)
+
+		for _, item := range items {
+			if !first {
+				if _, err := w.Write([]byte(",")); err != nil {
+					return logging.LogInfraErrorAndReturn(
+						ctx,
+						"export.json.write_failed",
+						"export.service",
+						"write_json",
+						err,
+					)
+				}
+			}
+			first = false
+			if err := enc.Encode(item); err != nil {
+				return logging.LogInfraErrorAndReturn(
+					ctx,
+					"export.json.encode_failed",
+					"export.service",
+					"write_json",
+					err,
+				)
+			}
+		}
+
+		flushStreamWriter(w)
+
+		if len(items) < batchSize {
+			return types.ErrTooManyRows
+		}
+		if batchSize < int(res.Size) {
+			break
+		}
+		offset += int64(res.Size)
+		if s.maxRows > 0 && totalRows >= s.maxRows {
+			more, err := s.hasRowAt(ctx, entityName, filters, offset)
+			if err != nil {
+				return logging.LogInfraErrorAndReturn(ctx, "export.list_failed", "export.service", "read_batch", err)
+			}
+			if more {
+				return types.ErrTooManyRows
+			}
+			break
+		}
+	}
+
+	if _, err := w.Write([]byte("]")); err != nil {
+		return logging.LogInfraErrorAndReturn(ctx, "export.json.write_failed", "export.service", "write_json", err)
+	}
+
+	return nil
+}
+
+// hasRowAt reports whether the export has a row at offset (past the limit).
+func (s *Service) hasRowAt(ctx context.Context, entityName string, filters map[string]any, offset int64) (bool, error) {
+	if offset > math.MaxInt32 {
+		return true, nil
+	}
+	items, _, err := s.repo.List(ctx, entityName, filters, 1, int32(offset))
+	return len(items) > 0, err
+}
+
+func trimExportBatch(items []map[string]any, totalRows int64, maxRows int64) ([]map[string]any, int64) {
+	if maxRows <= 0 {
+		return items, totalRows + int64(len(items))
+	}
+	remaining := maxRows - totalRows
+	if remaining <= 0 {
+		return nil, totalRows
+	}
+	if int64(len(items)) > remaining {
+		items = items[:remaining]
+	}
+	return items, totalRows + int64(len(items))
+}
+
+// utf8BOM marks a CSV file as UTF-8 for spreadsheet applications.
+const utf8BOM = "\uFEFF"
+
+// extractColumns builds a sorted column list from a sample row.
+func extractColumns(sample map[string]any) []string {
+	cols := make([]string, 0, len(sample))
+	for k := range sample {
+		cols = append(cols, k)
+	}
+	sort.Strings(cols)
+	return cols
+}
+
+// csvSafeCell neutralises spreadsheet formula injection: a cell starting with
+// = + - @ (or a tab/CR that Excel strips before one) is prefixed with an
+// apostrophe so it opens as text. Plain numbers such as -12.5 are left as-is.
+func csvSafeCell(v string) string {
+	if v == "" {
+		return v
+	}
+	trimmed := strings.TrimLeft(v, " \t\r\n")
+	if trimmed == "" {
+		return v
+	}
+	switch trimmed[0] {
+	case '=', '+', '-', '@':
+		if n, err := strconv.ParseFloat(trimmed, 64); err == nil && !math.IsNaN(n) && !math.IsInf(n, 0) {
+			return v
+		}
+		return "'" + v
+	}
+	return v
+}
+
+func csvCellValue(value any) (string, error) {
+	switch value := value.(type) {
+	case nil:
+		return "", nil
+	case string:
+		return value, nil
+	case time.Time:
+		return value.Format(time.RFC3339Nano), nil
+	case bool, float64, float32, int, int64, int32, int16, int8, uint, uint64, uint32, uint16, uint8, json.Number:
+		return fmt.Sprint(value), nil
+	default:
+		encoded, err := json.Marshal(value)
+		return string(encoded), err
+	}
+}

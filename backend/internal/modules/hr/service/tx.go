@@ -1,0 +1,28 @@
+package service
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/LinearBits/linear-erp/internal/platform/db"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+)
+
+func (s *DefaultService) withTx(ctx context.Context, fn db.TxFunc) error {
+	return s.deps.TxMgr.WithTx(ctx, fn)
+}
+
+func leaveRequestLockKey(employeeID string) string { return "leave_request:" + employeeID }
+
+// lockKey serializes a critical section on key: the transaction-scoped
+// advisory lock is held until the caller's transaction ends.
+func lockKey(ctx context.Context, key string) error {
+	tx := db.TxFromContext(ctx)
+	if tx == nil {
+		return apperr.Internal("hr lock "+key+" requires a database transaction", nil)
+	}
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, key); err != nil {
+		return fmt.Errorf("lock %s: %w", key, err)
+	}
+	return nil
+}

@@ -1,0 +1,392 @@
+package service
+
+import (
+	"context"
+	"log/slog"
+	"sort"
+	"strings"
+	"time"
+
+	commissionstypes "github.com/LinearBits/linear-erp/internal/modules/commissions/types"
+	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
+	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/pkg/money"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
+)
+
+const (
+	commissionTypePercentage  = "percentage"
+	commissionTypeFixedAmount = "fixed_amount"
+	commissionTypeTiered      = "tiered"
+
+	commissionSourceLogic        = "logic"
+	commissionSourceLogicDefault = "logic_default"
+	commissionSourceRule         = "rule"
+)
+
+type commissionRule struct {
+	ID     string
+	Name   string
+	RoleID string
+	// RoleCode is the rule role's code (roles.role_code, e.g. "sales_rep"):
+	// users hold built-in roles by type (user_roles.role_type), not by id.
+	RoleCode      string
+	SalesChannel  string
+	Type          string
+	Rate          float64
+	EffectiveFrom time.Time
+}
+
+// commissionCalcInput is what a sale contributes to the commission decision.
+type commissionCalcInput struct {
+	EmployeeID   string
+	SaleID       string
+	SalesChannel string
+	Base         float64 // pre-tax, post-discount sale amount
+	EffectiveAt  time.Time
+	// Decimals of the company currency the commission is rounded to.
+	Decimals int
+}
+
+type commissionCalc struct {
+	Amount           float64
+	Tier             string
+	LogicRuleID      string
+	CommissionRuleID string
+	// RuleName, RuleType and RuleRate describe the CommissionRule applied
+	// (RuleRate is a percent, or the fixed amount, as the rule stores it).
+	RuleName  string
+	RuleType  string
+	RuleRate  float64
+	UsedLogic bool
+	Source    string
+}
+
+// isExplicitLogicSource reports whether a logic result came from a table the
+// tenant or company published. The platform table ("Platform default for
+// commissions.calculate", seeded everywhere) is a default like the built-in
+// one: it must not override the company's own commission rules.
+func isExplicitLogicSource(src logicinvoke.Source) bool {
+	switch src {
+	case logicinvoke.SourceCompany, logicinvoke.SourceTenant:
+		return true
+	default:
+		return false
+	}
+}
+
+func fromLogic(l commissionLogicResult, source string, decimals int) commissionCalc {
+	return commissionCalc{
+		Amount:      money.Round(l.Amount, decimals),
+		Tier:        l.Tier,
+		LogicRuleID: l.RuleID,
+		UsedLogic:   true,
+		Source:      source,
+	}
+}
+
+// calculate resolves the commission for one sale and employee. A published
+// commissions.calculate table overrides everything; otherwise the most specific
+// active CommissionRule applies. The built-in default table is used only when
+// the company has no active rules at all, not even one that is not in force
+// yet (and for "tiered" rules, whose tiers live in that table).
+func (s *Service) calculate(ctx context.Context, in commissionCalcInput) (commissionCalc, error) {
+	if strings.TrimSpace(in.EmployeeID) == "" || in.Base <= 0 {
+		return commissionCalc{}, nil
+	}
+	logic := evaluateCommissionLogic(ctx, in.EmployeeID, in.SaleID, in.Base)
+	if logic.Used && isExplicitLogicSource(logic.Source) {
+		return fromLogic(logic, commissionSourceLogic, in.Decimals), nil
+	}
+	rules, configured, err := s.loadRules(ctx, in.EffectiveAt)
+	if err != nil {
+		return commissionCalc{}, err
+	}
+	if len(rules) == 0 {
+		// A company whose active rules do not apply yet (dated in the future,
+		// or with no rate) set its commission up: it pays nothing meanwhile,
+		// not the built-in default table.
+		if logic.Used && !configured {
+			return fromLogic(logic, commissionSourceLogicDefault, in.Decimals), nil
+		}
+		return commissionCalc{}, nil
+	}
+	var roles map[string]struct{}
+	if rulesNeedRoles(rules) {
+		roles, err = s.employeeRoleIDs(ctx, in.EmployeeID)
+		if err != nil {
+			return commissionCalc{}, err
+		}
+		if err := s.resolveRuleRoleCodes(ctx, rules); err != nil {
+			return commissionCalc{}, err
+		}
+	}
+	rule, ok := selectCommissionRule(rules, roles, in.SalesChannel)
+	if !ok {
+		return commissionCalc{}, nil
+	}
+	if rule.Type == commissionTypeTiered {
+		if !logic.Used {
+			return commissionCalc{}, nil
+		}
+		out := fromLogic(logic, commissionSourceRule, in.Decimals)
+		out.CommissionRuleID, out.RuleName, out.RuleType = rule.ID, rule.Name, rule.Type
+		return out, nil
+	}
+	return commissionCalc{
+		Amount:           rule.amount(in.Base, in.Decimals),
+		CommissionRuleID: rule.ID,
+		RuleName:         rule.Name,
+		RuleType:         rule.Type,
+		RuleRate:         rule.Rate,
+		Source:           commissionSourceRule,
+	}, nil
+}
+
+func (r commissionRule) amount(base float64, decimals int) float64 {
+	switch r.Type {
+	case commissionTypeFixedAmount:
+		return money.Round(r.Rate, decimals)
+	default:
+		return money.Round(base*r.Rate/100, decimals)
+	}
+}
+
+func rulesNeedRoles(rules []commissionRule) bool {
+	for _, r := range rules {
+		if r.RoleID != "" {
+			return true
+		}
+	}
+	return false
+}
+
+// selectCommissionRule picks the most specific applicable rule: role+channel,
+// then role, then channel, then a catch-all. Ties go to the latest
+// effective_from, then the lowest id so the choice is deterministic.
+func selectCommissionRule(rules []commissionRule, roles map[string]struct{}, channel string) (commissionRule, bool) {
+	channel = strings.ToLower(strings.TrimSpace(channel))
+	type scored struct {
+		rule  commissionRule
+		score int
+	}
+	var candidates []scored
+	for _, r := range rules {
+		score := 0
+		if r.RoleID != "" {
+			_, byID := roles[r.RoleID]
+			_, byCode := roles[roleCodeKey(r.RoleCode)]
+			if !byID && (r.RoleCode == "" || !byCode) {
+				continue
+			}
+			score += 2
+		}
+		if r.SalesChannel != "" {
+			if channel == "" || !strings.EqualFold(r.SalesChannel, channel) {
+				continue
+			}
+			score++
+		}
+		candidates = append(candidates, scored{rule: r, score: score})
+	}
+	if len(candidates) == 0 {
+		return commissionRule{}, false
+	}
+	sort.SliceStable(candidates, func(i, j int) bool {
+		a, b := candidates[i], candidates[j]
+		if a.score != b.score {
+			return a.score > b.score
+		}
+		if !a.rule.EffectiveFrom.Equal(b.rule.EffectiveFrom) {
+			return a.rule.EffectiveFrom.After(b.rule.EffectiveFrom)
+		}
+		return a.rule.ID < b.rule.ID
+	})
+	return candidates[0].rule, true
+}
+
+// parseActiveRules keeps rules that are active, not archived/voided/deleted,
+// and already effective at now.
+func parseActiveRules(rows []map[string]any, now time.Time) []commissionRule {
+	return parseActiveRulesWithContext(context.Background(), rows, now)
+}
+
+func parseActiveRulesWithContext(ctx context.Context, rows []map[string]any, now time.Time) []commissionRule {
+	out := make([]commissionRule, 0, len(rows))
+	for _, row := range rows {
+		if !isLiveActiveRule(row) {
+			continue
+		}
+		r := commissionRule{
+			ID:           strings.TrimSpace(conv.AsString(row["id"])),
+			Name:         strings.TrimSpace(conv.AsString(row["name"])),
+			RoleID:       strings.TrimSpace(conv.AsString(row["role_id"])),
+			SalesChannel: strings.TrimSpace(conv.AsString(row["sales_channel"])),
+			Type:         strings.ToLower(strings.TrimSpace(conv.AsString(row["commission_type"]))),
+			Rate:         conv.ToFloat64(row["rate_percent"]),
+		}
+		if r.Type == "" {
+			r.Type = commissionTypePercentage
+		}
+		if r.Type != commissionTypePercentage && r.Type != commissionTypeFixedAmount && r.Type != commissionTypeTiered {
+			continue
+		}
+		if r.Type != commissionTypeTiered && r.Rate <= 0 {
+			continue
+		}
+		if raw := strings.TrimSpace(conv.AsString(row["effective_from"])); raw != "" {
+			if len(raw) >= 10 {
+				raw = raw[:10]
+			}
+			from, err := time.Parse("2006-01-02", raw)
+			if err != nil {
+				logging.InfraEvent(ctx, slog.LevelWarn, "commissions.rule_skipped_invalid_effective_from",
+					logging.ErrorAttr(err),
+					slog.String("commission_rule_id", r.ID),
+					slog.String("raw_effective_from", raw),
+					slog.String(logging.FieldFailureLocation, "commissions.service.parseActiveRules"),
+					slog.String(logging.FieldFailureReason, "invalid_effective_from"),
+					slog.String(logging.FieldErrorKind, string(logging.ErrorKindClient)),
+				)
+				continue
+			}
+			if from.After(now) {
+				continue
+			}
+			r.EffectiveFrom = from
+		}
+		out = append(out, r)
+	}
+	return out
+}
+
+func (s *Service) loadActiveRules(ctx context.Context) ([]commissionRule, error) {
+	rules, _, err := s.loadRules(ctx, time.Time{})
+	return rules, err
+}
+
+// loadRules returns the company's active rules for the requested day, and whether
+// the company has any active rule at all (configured): one that is not in
+// force yet still means the company defined its own commission.
+func (s *Service) loadRules(ctx context.Context, effectiveAt time.Time) (rules []commissionRule, configured bool, err error) {
+	scope := tenant.FromContext(ctx)
+	if strings.TrimSpace(scope.TenantID) == "" || strings.TrimSpace(scope.CompanyID) == "" {
+		return nil, false, nil
+	}
+	crudPort := s.deps.CRUD
+	rows, _, err := crudPort.List(ctx, commissionstypes.EntityCommissionRule, map[string]any{
+		"tenant_id":  scope.TenantID,
+		"company_id": scope.CompanyID,
+		"status":     "active",
+	}, 500, 0)
+	if err != nil || len(rows) == 0 {
+		return nil, false, err
+	}
+	for _, row := range rows {
+		if isLiveActiveRule(row) {
+			configured = true
+			break
+		}
+	}
+	company, err := crudPort.Get(ctx, "Company", scope.CompanyID)
+	if err != nil {
+		return nil, false, err
+	}
+	if effectiveAt.IsZero() {
+		effectiveAt = s.deps.Now(ctx)
+	}
+	return parseActiveRulesWithContext(ctx, rows, companyDate(effectiveAt, conv.AsString(company["timezone"]))), configured, nil
+}
+
+// isLiveActiveRule reports a rule row that is active and not archived, voided
+// or deleted.
+func isLiveActiveRule(row map[string]any) bool {
+	return strings.EqualFold(strings.TrimSpace(conv.AsString(row["status"])), "active") &&
+		!conv.ToBool(row["archived"]) && !conv.ToBool(row["voided"]) &&
+		strings.TrimSpace(conv.AsString(row["deleted_at"])) == ""
+}
+
+// companyDate is the calendar date of now in the company timezone (UTC when
+// unset), as the UTC midnight an effective_from date parses to: a rule
+// effective today applies all of the company's day.
+func companyDate(now time.Time, timezone string) time.Time {
+	return companyday.Date(now, companyday.LocationNamed(timezone))
+}
+
+// roleCodeKey is how a role held by type sits in the employee's role set.
+func roleCodeKey(code string) string { return "role:" + strings.ToLower(strings.TrimSpace(code)) }
+
+// resolveRuleRoleCodes reads the code of each rule's role, so a rule for a
+// built-in role (Sales Representative) matches the users holding that role
+// type.
+func (s *Service) resolveRuleRoleCodes(ctx context.Context, rules []commissionRule) error {
+	codes := map[string]string{}
+	for i := range rules {
+		id := rules[i].RoleID
+		if id == "" {
+			continue
+		}
+		code, seen := codes[id]
+		if !seen {
+			role, err := s.deps.CRUD.Get(ctx, "Role", id)
+			if err != nil && !apperr.IsNotFound(err) {
+				return err
+			}
+			// Only a role's own code: a custom role (no code) is derived from a
+			// base type, but holding that type is not holding the custom role,
+			// so its rule matches its holders by id alone.
+			code = strings.TrimSpace(conv.AsString(role["role_code"]))
+			codes[id] = code
+		}
+		rules[i].RoleCode = code
+	}
+	return nil
+}
+
+// employeeRoleIDs returns the role ids (and, as roleCodeKey, the role
+// types) assigned to the sale's rep. The rep id
+// on a sale is the cashier (a user id); an Employee id is also accepted and
+// mapped to its linked user.
+func (s *Service) employeeRoleIDs(ctx context.Context, employeeID string) (map[string]struct{}, error) {
+	scope := tenant.FromContext(ctx)
+	crudPort := s.deps.CRUD
+	userIDs := []string{employeeID}
+	if emp, getErr := crudPort.Get(ctx, "Employee", employeeID); getErr == nil {
+		if uid := strings.TrimSpace(conv.AsString(emp["user_id"])); uid != "" && uid != employeeID {
+			userIDs = append(userIDs, uid)
+		}
+	} else if !apperr.IsNotFound(getErr) {
+		return nil, getErr
+	}
+	roles := make(map[string]struct{})
+	for _, uid := range userIDs {
+		rows, _, listErr := crudPort.List(ctx, "UserRole", map[string]any{
+			"tenant_id":    scope.TenantID,
+			"auth_user_id": uid,
+		}, 100, 0)
+		if listErr != nil {
+			return nil, listErr
+		}
+		for _, row := range rows {
+			if v, ok := row["is_active"]; ok && v != nil && !conv.ToBool(v) {
+				continue
+			}
+			if strings.TrimSpace(conv.AsString(row["deleted_at"])) != "" {
+				continue
+			}
+			if cid := strings.TrimSpace(conv.AsString(row["company_id"])); cid != "" && cid != scope.CompanyID {
+				continue
+			}
+			if rid := strings.TrimSpace(conv.AsString(row["role_id"])); rid != "" {
+				roles[rid] = struct{}{}
+			}
+			if code := strings.TrimSpace(conv.AsString(row["role_type"])); code != "" {
+				roles[roleCodeKey(code)] = struct{}{}
+			}
+		}
+	}
+	return roles, nil
+}

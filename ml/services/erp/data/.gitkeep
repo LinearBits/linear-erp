@@ -1,0 +1,6 @@
+# Local ML data root (gitignored). Subfolders:
+#   raw/       - untouched pulls from Postgres
+#   interim/   - cleaned intermediate frames
+#   features/  - Parquet feature caches
+#   labeled/   - Label Studio exports
+#   artifacts/ - local model artifacts (also tracked by MLflow)

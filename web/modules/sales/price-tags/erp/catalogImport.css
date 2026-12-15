@@ -1,0 +1,169 @@
+.erp-price-tags .catalog-import {
+  max-width: 820px;
+  height: min(680px, calc(100dvh - 48px));
+}
+
+.erp-price-tags .catalog-import__heading {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--pt-s-3);
+  min-width: 0;
+}
+
+.erp-price-tags .catalog-import__badge {
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--pt-radius-sm);
+  color: var(--pt-on-blue);
+  background: var(--pt-brand-gradient);
+}
+
+.erp-price-tags .catalog-import__lede {
+  margin: 2px 0 0;
+  color: var(--pt-muted);
+  font-size: var(--pt-text-sm);
+}
+
+.erp-price-tags .catalog-import__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pt-s-3);
+}
+
+.erp-price-tags .catalog-import__search {
+  position: relative;
+  display: block;
+}
+
+.erp-price-tags .catalog-import__search svg {
+  position: absolute;
+  inset-inline-start: 10px;
+  top: 50%;
+  color: var(--pt-faint);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.erp-price-tags .catalog-import__search .input {
+  padding-inline-start: 30px;
+}
+
+.erp-price-tags .catalog-import__note {
+  margin: 0;
+  padding: var(--pt-s-2) var(--pt-s-3);
+  border: 1px solid color-mix(in oklab, var(--pt-amber) 35%, transparent);
+  border-radius: var(--pt-radius-sm);
+  color: var(--pt-ink);
+  background: var(--pt-amber-soft);
+  font-size: var(--pt-text-sm);
+}
+
+.erp-price-tags .catalog-import__state {
+  display: grid;
+  flex: 1;
+  place-content: center;
+  justify-items: center;
+  gap: var(--pt-s-2);
+  min-height: 200px;
+  color: var(--pt-muted);
+  font-size: var(--pt-text-base);
+  text-align: center;
+}
+
+.erp-price-tags .catalog-import__state p {
+  margin: 0;
+}
+
+.erp-price-tags .catalog-import__spin {
+  animation: var(--pt-spin);
+}
+
+.erp-price-tags .catalog-import__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--pt-text-base);
+}
+
+.erp-price-tags .catalog-import__table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: var(--pt-s-2);
+  border-bottom: 1px solid var(--pt-line);
+  color: var(--pt-muted);
+  background: var(--pt-surface-raised);
+  font-size: var(--pt-text-xs);
+  font-weight: 600;
+  text-align: start;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.erp-price-tags .catalog-import__table td {
+  padding: 7px var(--pt-s-2);
+  border-bottom: 1px solid var(--pt-line-soft);
+  color: var(--pt-muted);
+  vertical-align: middle;
+}
+
+.erp-price-tags .catalog-import__table tbody tr {
+  cursor: pointer;
+}
+
+.erp-price-tags .catalog-import__table tbody tr:hover {
+  background: var(--pt-surface-hover);
+}
+
+.erp-price-tags .catalog-import__table tbody tr.is-picked {
+  background: var(--pt-blue-soft);
+}
+
+.erp-price-tags .catalog-import__check {
+  width: 32px;
+}
+
+.erp-price-tags .catalog-import__name {
+  color: var(--pt-ink);
+  font-weight: 600;
+}
+
+.erp-price-tags .catalog-import__price {
+  text-align: end;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.erp-price-tags .catalog-import__tag {
+  display: inline-block;
+  margin-inline-start: var(--pt-s-2);
+  padding: 1px 6px;
+  border-radius: var(--pt-radius-pill);
+  color: var(--pt-muted);
+  background: var(--pt-surface-sunken);
+  font-size: var(--pt-text-2xs);
+  font-weight: 600;
+}
+
+.erp-price-tags .catalog-import__tag--in {
+  color: var(--pt-accent-text);
+  background: var(--pt-blue-soft);
+}
+
+.erp-price-tags .catalog-import__pager {
+  display: inline-flex;
+  gap: 2px;
+}
+
+@media (max-width: 560px) {
+  .erp-price-tags .catalog-import__table th:nth-child(4),
+  .erp-price-tags .catalog-import__table td:nth-child(4) {
+    display: none;
+  }
+
+  .erp-price-tags .catalog-import__footer {
+    flex-wrap: wrap;
+  }
+}

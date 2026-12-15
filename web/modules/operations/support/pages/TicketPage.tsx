@@ -1,0 +1,387 @@
+import { useMemo } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowUpCircle, CheckCircle2, MessagesSquare, Pencil, Ticket, XCircle } from 'lucide-react';
+import {
+  Btn,
+  Chip,
+  chromeText,
+  cn,
+  EmptyState,
+  focusRing,
+  Skeleton,
+  useToast,
+} from '@linearbits/sdk/ui';
+import { erpModulePath } from '@erp/erpPaths';
+import type { ErpEntityField, ErpRecord } from '@erp/kit/entity';
+import { countOf, formatCount } from '@erp/kit/format';
+import { callErpFunction, getEntity, listEntities } from '@erp-platform/api/client';
+import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { useErpCan } from '@erp/hooks/useErpSession';
+import { useRefLabels } from '@erp/hooks/useRefLabels';
+import { useQueryParam } from '@erp/hooks/useQueryParam';
+import { useScreenPref } from '@erp/hooks/useScreenPref';
+import { ButtonLink } from '@erp/components/ButtonLink';
+import { ErpLoading } from '@erp/components/ErpLoading';
+import { ErpPage } from '@erp/components/ErpPage';
+import { LoadFailed } from '@erp/components/HubParts';
+import { PanelBoundary } from '@erp/components/PanelBoundary';
+import { ErpSection, ErpStack, ErpSwitch, ErpToolbar, SplitView } from '@erp/components/PageKit';
+import { RefreshButton } from '@erp/components/RefreshButton';
+import { Timestamp } from '@erp/components/Timestamp';
+import { RecordAutomationsButton } from '@erp/components/EntityAutomations';
+import { textOf } from '../lib/records';
+import {
+  PRIORITY_LABEL,
+  priorityOf,
+  resolutionClock,
+  responseClock,
+  SLA_TARGETS,
+} from '../lib/sla';
+import {
+  STEP_DONE,
+  STEP_LABEL,
+  SUPPORT_KINDS,
+  SUPPORT_REFS,
+  supportMove,
+  supportStepPayload,
+  type SupportMove,
+} from '../lib/supportBoard';
+import { buildThread, COMMENT_FIELDS, firstReplyAt, threadStats } from '../lib/thread';
+import { ReplyForm } from '../ui/ReplyForm';
+import { StepSheet, useSupportStep } from '../ui/StepSheet';
+import { Bubble, SlaRow } from '../ui/ticketParts';
+import { useNow } from '../ui/useNow';
+
+const KIND = SUPPORT_KINDS.find((k) => k.id === 'tickets')!;
+const COMMENT_LIMIT = 200;
+
+const AUTHOR_REFS: readonly ErpEntityField[] = [
+  { key: 'author_id', label: 'Author', type: 'ref', refEntity: 'User' },
+];
+
+const STATUS: Readonly<
+  Record<string, { label: string; tone: 'warn' | 'accent' | 'good' | 'muted' }>
+> = {
+  open: { label: 'Open', tone: 'warn' },
+  pending: { label: 'Escalated', tone: 'accent' },
+  resolved: { label: 'Resolved', tone: 'good' },
+  closed: { label: 'Closed', tone: 'muted' },
+};
+
+const STEP_ICON = { escalate: ArrowUpCircle, resolve: CheckCircle2, close: XCircle } as const;
+const STEP_TARGET = { escalate: 'pending', resolve: 'resolved', close: 'closed' } as const;
+
+/**
+ * `/erp/support/ticket?id=<id>`: one help-desk ticket as a conversation —
+ * the request, the replies and internal notes (`TicketComment`), the reply
+ * box, its first-reply and resolution clocks, and its escalate, resolve and
+ * close steps.
+ */
+export default function TicketPage() {
+  const [id] = useQueryParam('id', '');
+  const can = useErpCan();
+  const toast = useToast();
+  const [showNotes, setShowNotes] = useScreenPref<boolean>('showNotes', true);
+
+  const ticket = useErpResource(id ? `entity:Ticket:support-thread:${id}` : null, (signal) =>
+    getEntity('Ticket', id, signal),
+  );
+  const comments = useErpResource(
+    id ? `entity:TicketComment:support-thread:${id}` : null,
+    (signal) =>
+      listEntities('TicketComment', {
+        size: COMMENT_LIMIT,
+        sort: 'created_at',
+        filter: { ticket_id: id },
+        fields: COMMENT_FIELDS,
+        signal,
+      }),
+  );
+  const record = ticket.data;
+  const commentRows = useMemo(() => comments.data?.items ?? [], [comments.data]);
+  const refs = useRefLabels(SUPPORT_REFS, record ? [record] : []);
+  const authors = useRefLabels(AUTHOR_REFS, commentRows);
+  const thread = useMemo(
+    () => (record ? buildThread(record, commentRows) : []),
+    [record, commentRows],
+  );
+  const shownThread = useMemo(
+    () => (showNotes ? thread : thread.filter((entry) => entry.kind !== 'note')),
+    [thread, showNotes],
+  );
+  const stats = useMemo(() => threadStats(thread), [thread]);
+  const now = useNow();
+
+  const refresh = () => {
+    ticket.reload();
+    comments.reload();
+  };
+
+  const runStep = async (target: ErpRecord, move: SupportMove, reason: string) => {
+    await callErpFunction(KIND.fns[move.step], supportStepPayload(target, reason));
+    invalidateErpResources('entity:Ticket:');
+    toast.push(STEP_DONE[move.step], 'success');
+  };
+  const stepper = useSupportStep(runStep);
+
+  if (!id || (!record && ticket.error)) {
+    return (
+      <ErpPage icon={Ticket} eyebrow="Support" title="Ticket">
+        {id ? (
+          <LoadFailed title="This ticket could not load" error={ticket.error} onRetry={refresh} />
+        ) : (
+          <EmptyState
+            icon={<Ticket />}
+            title="No ticket picked"
+            hint="Open a ticket from the desk, the queue or the tickets list."
+            action={
+              <ButtonLink to={erpModulePath('support', 'queue')} variant="primary">
+                Go to the queue
+              </ButtonLink>
+            }
+          />
+        )}
+      </ErpPage>
+    );
+  }
+  if (!record) {
+    return (
+      <ErpPage icon={Ticket} eyebrow="Support" title="Ticket">
+        <ErpLoading label="Loading the ticket" />
+      </ErpPage>
+    );
+  }
+
+  const status = textOf(record, 'status').toLowerCase();
+  const statusMeta = STATUS[status];
+  const priority = priorityOf(record);
+  const number = textOf(record, 'ticket_number');
+  const customerId = textOf(record, 'customer_id');
+  const customer = customerId ? (refs.get(customerId) ?? 'Customer') : '';
+  const assigneeId = textOf(record, 'assigned_to_id');
+  const openedAt = textOf(record, 'opened_at') || textOf(record, 'created_at');
+  const resolvedAt = textOf(record, 'resolved_at');
+  const resolutionText = textOf(record, 'resolution');
+  const mayStep = can('tickets:edit');
+  const mayComment = can('ticketcomments:create') && status !== 'closed';
+  const moves = (['escalate', 'resolve', 'close'] as const)
+    .map((step) => supportMove(status, STEP_TARGET[step]))
+    .filter((move): move is SupportMove => move !== null);
+  const response = responseClock(record, firstReplyAt(commentRows), now);
+  const resolution = resolutionClock(record, now);
+  const commentsLink = `${erpModulePath('support', 'comments')}?f.ticket_id=${encodeURIComponent(id)}`;
+
+  const inspector = (
+    <div>
+      <ErpSection
+        id="service-clocks"
+        title="Service clocks"
+        level={3}
+        padded
+        flush
+        bodyClassName="flex flex-col gap-3"
+      >
+        <SlaRow title="First reply" clock={response} />
+        <SlaRow title="Resolution" clock={resolution} />
+        <p className={cn(chromeText.xs, 'text-ink3')}>
+          {`${PRIORITY_LABEL[priority]} priority targets: a reply within ${formatCount(SLA_TARGETS[priority].respond)} h and a resolution within ${formatCount(SLA_TARGETS[priority].resolve)} h of opening. Internal notes do not count as a reply.`}
+        </p>
+      </ErpSection>
+      <ErpSection id="ticket-facts" title="Ticket" level={3} padded flush>
+        <dl className={cn(chromeText.sm, 'm-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1')}>
+          <dt className="text-ink3">Number</dt>
+          <dd className="m-0 text-end font-mono text-ink">{number || '—'}</dd>
+          <dt className="text-ink3">Assigned to</dt>
+          <dd className="m-0 truncate text-end text-ink">
+            {assigneeId ? (refs.get(assigneeId) ?? 'Someone') : 'Nobody yet'}
+          </dd>
+          <dt className="text-ink3">Opened</dt>
+          <dd className="m-0 text-end text-ink tabular-nums">
+            {openedAt ? <Timestamp value={openedAt} /> : '—'}
+          </dd>
+          {resolvedAt && (
+            <>
+              <dt className="text-ink3">Resolved</dt>
+              <dd className="m-0 text-end text-ink tabular-nums">
+                <Timestamp value={resolvedAt} />
+              </dd>
+            </>
+          )}
+        </dl>
+      </ErpSection>
+      <p
+        className={cn(
+          chromeText.xs,
+          'flex items-center gap-1.5 border-t border-edge px-[var(--erp-panel-pad,0.75rem)] py-2',
+        )}
+      >
+        <MessagesSquare aria-hidden="true" className="size-3.5 text-ink3" />
+        <Link to={commentsLink} className={cn(focusRing, 'text-[var(--eh-ink)] hover:underline')}>
+          Every comment on this ticket
+        </Link>
+      </p>
+    </div>
+  );
+
+  return (
+    <ErpPage
+      icon={Ticket}
+      eyebrow="Support"
+      title={textOf(record, 'subject') || 'Untitled ticket'}
+      description={[
+        number,
+        customer && `from ${customer}`,
+        textOf(record, 'channel') && `by ${textOf(record, 'channel')}`,
+      ]
+        .filter(Boolean)
+        .join(' · ')}
+      actions={
+        <>
+          <RecordAutomationsButton
+            entity="Ticket"
+            recordId={id}
+            recordLabel={textOf(record, 'subject') || 'Ticket'}
+            record={record}
+          />
+          {mayStep &&
+            moves.map((move) => {
+              const Icon = STEP_ICON[move.step];
+              return (
+                <Btn
+                  key={move.step}
+                  variant={move.step === 'resolve' ? 'primary' : 'ghost'}
+                  icon={<Icon className="size-3.5" />}
+                  disabled={stepper.stepping}
+                  onClick={() => void stepper.start(record, move)}
+                >
+                  {STEP_LABEL[move.step]}
+                </Btn>
+              );
+            })}
+          {mayStep && (
+            <ButtonLink
+              to={`${erpModulePath('support', 'tickets')}?record=${encodeURIComponent(id)}`}
+              variant="ghost"
+              icon={<Pencil className="size-3.5" />}
+            >
+              Details
+            </ButtonLink>
+          )}
+          <RefreshButton
+            loading={ticket.loading || comments.loading}
+            onClick={refresh}
+            updatedAt={[ticket.updatedAt, comments.updatedAt]}
+          />
+        </>
+      }
+    >
+      <SplitView
+        inspectorTitle="Ticket details"
+        inspector={inspector}
+        width="18rem"
+        inspectorResetKeys={[id]}
+      >
+        <ErpStack as="section" aria-label="Conversation" className="min-w-0">
+          <ErpToolbar
+            label="Ticket summary"
+            sticky
+            start={
+              <>
+                {statusMeta && <Chip tone={statusMeta.tone}>{statusMeta.label}</Chip>}
+                <Chip
+                  tone={priority === 'urgent' ? 'bad' : priority === 'high' ? 'warn' : 'muted'}
+                  icon={null}
+                >
+                  {`${PRIORITY_LABEL[priority]} priority`}
+                </Chip>
+                {customerId && (
+                  <Link
+                    to={`${erpModulePath('customers', 'profile')}?id=${encodeURIComponent(customerId)}`}
+                    className={cn(chromeText.sm, focusRing, 'text-[var(--eh-ink)] hover:underline')}
+                  >
+                    {customer}
+                  </Link>
+                )}
+              </>
+            }
+            end={
+              <>
+                <span className={cn(chromeText.xs, 'text-ink3 tabular-nums')}>
+                  {`${countOf(stats.replies, 'reply', 'replies')} · ${countOf(stats.notes, 'note')}`}
+                </span>
+                <ErpSwitch
+                  label="Show internal notes"
+                  checked={showNotes}
+                  onChange={setShowNotes}
+                />
+              </>
+            }
+          />
+
+          {comments.error && (
+            <LoadFailed
+              title="The replies could not load"
+              error={comments.error}
+              onRetry={comments.reload}
+            />
+          )}
+          <PanelBoundary what="the conversation" resetKeys={[id, showNotes]}>
+            <ol
+              aria-label="Messages"
+              aria-busy={comments.loading || undefined}
+              className="flex flex-col gap-[var(--erp-gap,0.5rem)]"
+            >
+              {shownThread.map((entry) => (
+                <Bubble
+                  key={entry.id}
+                  entry={entry}
+                  author={entry.authorId ? (authors.get(entry.authorId) ?? '') : ''}
+                  customer={customer}
+                />
+              ))}
+            </ol>
+          </PanelBoundary>
+          {comments.loading && !comments.data && (
+            <div className="flex flex-col gap-[var(--erp-gap,0.5rem)] ps-6 sm:ps-16">
+              <Skeleton className="h-16 w-full" ariaLabel="Loading the replies" />
+              <Skeleton className="h-12 w-4/5 self-end" />
+            </div>
+          )}
+          {(comments.data?.total ?? 0) > COMMENT_LIMIT && (
+            <p className={cn(chromeText.xs, 'text-ink3')}>
+              {`The first ${formatCount(COMMENT_LIMIT)} of ${formatCount(comments.data?.total ?? 0)} messages show here. `}
+              <Link to={commentsLink} className={cn(focusRing, 'text-[var(--eh-ink)] underline')}>
+                See them all
+              </Link>
+            </p>
+          )}
+
+          {(status === 'resolved' || status === 'closed') && resolutionText && (
+            <div className="rounded-[var(--radius)] border border-[var(--eh-line)] bg-goodbg px-3 py-2">
+              <p className={cn(chromeText.xs, 'font-semibold text-good')}>Resolution</p>
+              <p className={cn(chromeText.sm, 'break-words whitespace-pre-wrap text-ink')}>
+                {resolutionText}
+              </p>
+            </div>
+          )}
+
+          {mayComment ? (
+            <ReplyForm key={id} ticketId={id} />
+          ) : (
+            status === 'closed' && (
+              <p className={cn(chromeText.xs, 'text-ink3')}>
+                This ticket is closed. Open a new ticket to pick the conversation up again.
+              </p>
+            )
+          )}
+        </ErpStack>
+      </SplitView>
+
+      <StepSheet
+        state={stepper.sheet}
+        name={number || 'ticket'}
+        subtitle={textOf(record, 'subject')}
+      />
+    </ErpPage>
+  );
+}

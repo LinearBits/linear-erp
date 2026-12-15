@@ -1,0 +1,1490 @@
+[
+  {
+    "type": "ai-classify-text",
+    "name": "Classify text with AI",
+    "category": "integration",
+    "inputs": [
+      {
+        "name": "text",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "categories",
+        "type": "any",
+        "required": true
+      },
+      {
+        "name": "instructions",
+        "type": "string",
+        "required": false
+      }
+    ],
+    "outputs": [
+      {
+        "name": "category",
+        "type": "string"
+      },
+      {
+        "name": "matched",
+        "type": "boolean"
+      }
+    ]
+  },
+  {
+    "type": "ai-extract-fields",
+    "name": "Extract fields with AI",
+    "category": "integration",
+    "inputs": [
+      {
+        "name": "text",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "fields",
+        "type": "any",
+        "required": true
+      },
+      {
+        "name": "instructions",
+        "type": "string",
+        "required": false
+      }
+    ],
+    "outputs": [
+      {
+        "name": "data",
+        "type": "json"
+      },
+      {
+        "name": "found",
+        "type": "number"
+      }
+    ]
+  },
+  {
+    "type": "ai-write-text",
+    "name": "Write text with AI",
+    "category": "integration",
+    "inputs": [
+      {
+        "name": "prompt",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "instructions",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "maxTokens",
+        "type": "number",
+        "required": false
+      }
+    ],
+    "outputs": [
+      {
+        "name": "text",
+        "type": "string"
+      },
+      {
+        "name": "model",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "type": "bot-send-message-slack",
+    "name": "Bot Send Message (Slack)",
+    "category": "integration",
+    "inputs": [
+      {
+        "name": "channelId",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "text",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "threadTs",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "botToken",
+        "type": "string",
+        "required": false
+      }
+    ],
+    "outputs": [
+      {
+        "name": "channelId",
+        "type": "string"
+      },
+      {
+        "name": "messageTs",
+        "type": "string"
+      },
+      {
+        "name": "timestamp",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "type": "business-rule",
+    "name": "Business Rule",
+    "category": "logic",
+    "inputs": [
+      {
+        "name": "ruleKey",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "input",
+        "type": "json",
+        "required": false
+      }
+    ],
+    "outputs": [
+      {
+        "name": "output",
+        "type": "json"
+      },
+      {
+        "name": "source",
+        "type": "string"
+      },
+      {
+        "name": "revision",
+        "type": "number"
+      },
+      {
+        "name": "trace",
+        "type": "json"
+      }
+    ]
+  },
+  {
+    "type": "cel-expression",
+    "name": "CEL expression",
+    "category": "logic",
+    "inputs": [
+      {
+        "name": "input",
+        "type": "json",
+        "required": true
+      },
+      {
+        "name": "expression",
+        "type": "string",
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "name": "output",
+        "type": "json"
+      }
+    ]
+  },
+  {
+    "type": "conditional-fork",
+    "name": "Conditional Fork",
+    "category": "logic",
+    "inputs": [
+      {
+        "name": "value",
+        "type": "any",
+        "required": true
+      },
+      {
+        "name": "condition",
+        "type": "boolean",
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "name": "true",
+        "type": "any"
+      },
+      {
+        "name": "false",
+        "type": "any"
+      }
+    ]
+  },
+  {
+    "type": "conditional-join",
+    "name": "Conditional Join",
+    "category": "logic",
+    "inputs": [
+      {
+        "name": "true",
+        "type": "any",
+        "required": false
+      },
+      {
+        "name": "false",
+        "type": "any",
+        "required": false
+      }
+    ],
+    "outputs": [
+      {
+        "name": "result",
+        "type": "any"
+      }
+    ]
+  },
+  {
+    "type": "decision-table",
+    "name": "Decision Table",
+    "category": "logic",
+    "inputs": [
+      {
+        "name": "input",
+        "type": "json",
+        "required": true
+      },
+      {
+        "name": "tableId",
+        "type": "string",
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "name": "output",
+        "type": "json"
+      },
+      {
+        "name": "context",
+        "type": "json"
+      },
+      {
+        "name": "trace",
+        "type": "json"
+      }
+    ]
+  },
+  {
+    "type": "erp-condition",
+    "name": "ERP Condition",
+    "category": "logic",
+    "inputs": [
+      {
+        "name": "cel_expression",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "field",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "operator",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "value",
+        "type": "any",
+        "required": false
+      },
+      {
+        "name": "input",
+        "type": "json",
+        "required": false
+      }
+    ],
+    "outputs": [
+      {
+        "name": "true",
+        "type": "boolean"
+      },
+      {
+        "name": "false",
+        "type": "boolean"
+      },
+      {
+        "name": "result",
+        "type": "boolean"
+      }
+    ]
+  },
+  {
+    "type": "erp-create-entity",
+    "name": "Create Entity",
+    "category": "erp",
+    "inputs": [
+      {
+        "name": "entityType",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "data",
+        "type": "json",
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "name": "record",
+        "type": "json"
+      }
+    ]
+  },
+  {
+    "type": "erp-create-task",
+    "name": "Create Task",
+    "category": "erp",
+    "inputs": [
+      {
+        "name": "title",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "description",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "assignedTo",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "priority",
+        "type": "string",
+        "required": false
+      }
+    ],
+    "outputs": [
+      {
+        "name": "record",
+        "type": "json"
+      }
+    ]
+  },
+  {
+    "type": "erp-delete-entity",
+    "name": "Delete Entity",
+    "category": "erp",
+    "inputs": [
+      {
+        "name": "entityType",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "entityId",
+        "type": "string",
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "name": "deleted",
+        "type": "boolean"
+      },
+      {
+        "name": "entityId",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "type": "erp-find-entity",
+    "name": "Find Entity",
+    "category": "erp",
+    "inputs": [
+      {
+        "name": "entityType",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "entityId",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "filters",
+        "type": "json",
+        "required": false
+      },
+      {
+        "name": "limit",
+        "type": "number",
+        "required": false
+      },
+      {
+        "name": "offset",
+        "type": "number",
+        "required": false
+      }
+    ],
+    "outputs": [
+      {
+        "name": "record",
+        "type": "json"
+      },
+      {
+        "name": "items",
+        "type": "json"
+      },
+      {
+        "name": "total",
+        "type": "number"
+      }
+    ]
+  },
+  {
+    "type": "erp-generate-report",
+    "name": "Generate Report",
+    "category": "erp",
+    "inputs": [
+      {
+        "name": "reportType",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "dateFrom",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "dateTo",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "limit",
+        "type": "number",
+        "required": false
+      },
+      {
+        "name": "format",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "language",
+        "type": "string",
+        "required": false
+      }
+    ],
+    "outputs": [
+      {
+        "name": "reportName",
+        "type": "string"
+      },
+      {
+        "name": "summary",
+        "type": "string"
+      },
+      {
+        "name": "htmlBody",
+        "type": "string"
+      },
+      {
+        "name": "data",
+        "type": "json"
+      }
+    ]
+  },
+  {
+    "type": "erp-record-action",
+    "name": "Record Action",
+    "category": "erp",
+    "inputs": [
+      {
+        "name": "entityType",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "entityId",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "action",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "reason",
+        "type": "string",
+        "required": false
+      }
+    ],
+    "outputs": [
+      {
+        "name": "record",
+        "type": "json"
+      },
+      {
+        "name": "status",
+        "type": "string"
+      },
+      {
+        "name": "action",
+        "type": "string"
+      },
+      {
+        "name": "result",
+        "type": "json"
+      }
+    ]
+  },
+  {
+    "type": "erp-send-notification",
+    "name": "Send Notification",
+    "category": "erp",
+    "inputs": [
+      {
+        "name": "title",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "message",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "userId",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "role",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "notificationType",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "actionUrl",
+        "type": "string",
+        "required": false
+      }
+    ],
+    "outputs": [
+      {
+        "name": "record",
+        "type": "json"
+      },
+      {
+        "name": "recipients",
+        "type": "number"
+      }
+    ]
+  },
+  {
+    "type": "erp-update-entity",
+    "name": "Update Entity",
+    "category": "erp",
+    "inputs": [
+      {
+        "name": "entityType",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "entityId",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "data",
+        "type": "json",
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "name": "record",
+        "type": "json"
+      }
+    ]
+  },
+  {
+    "type": "fetch",
+    "name": "Fetch",
+    "category": "integration",
+    "inputs": [
+      {
+        "name": "url",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "method",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "headers",
+        "type": "json",
+        "required": false
+      },
+      {
+        "name": "body",
+        "type": "any",
+        "required": false
+      },
+      {
+        "name": "query",
+        "type": "json",
+        "required": false
+      },
+      {
+        "name": "auth",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "apiKeyHeader",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "timeout",
+        "type": "number",
+        "required": false
+      },
+      {
+        "name": "retries",
+        "type": "number",
+        "required": false
+      },
+      {
+        "name": "failOnError",
+        "type": "boolean",
+        "required": false
+      }
+    ],
+    "outputs": [
+      {
+        "name": "status",
+        "type": "number"
+      },
+      {
+        "name": "statusText",
+        "type": "string"
+      },
+      {
+        "name": "ok",
+        "type": "boolean"
+      },
+      {
+        "name": "headers",
+        "type": "json"
+      },
+      {
+        "name": "body",
+        "type": "any"
+      },
+      {
+        "name": "bodyEncoding",
+        "type": "string"
+      },
+      {
+        "name": "truncated",
+        "type": "boolean"
+      },
+      {
+        "name": "error",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "type": "http-webhook",
+    "name": "HTTP Webhook",
+    "category": "trigger",
+    "inputs": [
+      {
+        "name": "endpointId",
+        "type": "string",
+        "required": false
+      }
+    ],
+    "outputs": [
+      {
+        "name": "method",
+        "type": "string"
+      },
+      {
+        "name": "url",
+        "type": "string"
+      },
+      {
+        "name": "path",
+        "type": "string"
+      },
+      {
+        "name": "headers",
+        "type": "json"
+      },
+      {
+        "name": "queryParams",
+        "type": "json"
+      },
+      {
+        "name": "body",
+        "type": "any"
+      }
+    ]
+  },
+  {
+    "type": "logic-input",
+    "name": "Logic input",
+    "category": "logic",
+    "inputs": [
+      {
+        "name": "payload",
+        "type": "json",
+        "required": false
+      }
+    ],
+    "outputs": [
+      {
+        "name": "payload",
+        "type": "json"
+      }
+    ]
+  },
+  {
+    "type": "logic-output",
+    "name": "Logic output",
+    "category": "logic",
+    "inputs": [
+      {
+        "name": "result",
+        "type": "json",
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "name": "result",
+        "type": "json"
+      }
+    ]
+  },
+  {
+    "type": "logic-wait-signal",
+    "name": "Wait for Signal",
+    "category": "logic",
+    "inputs": [
+      {
+        "name": "context",
+        "type": "json",
+        "required": true
+      },
+      {
+        "name": "signalName",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "skipWhen",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "waitTimeoutMs",
+        "type": "number",
+        "required": false
+      }
+    ],
+    "outputs": [
+      {
+        "name": "context",
+        "type": "json"
+      },
+      {
+        "name": "result",
+        "type": "json"
+      }
+    ]
+  },
+  {
+    "type": "logic:core.code_js",
+    "name": "Code (JavaScript)",
+    "category": "logic",
+    "inputs": [
+      {
+        "name": "code",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "input",
+        "type": "json",
+        "required": false
+      },
+      {
+        "name": "timeout",
+        "type": "number",
+        "required": false
+      }
+    ],
+    "outputs": [
+      {
+        "name": "result",
+        "type": "json"
+      },
+      {
+        "name": "error",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "type": "loyalty-finalize",
+    "name": "Finalize loyalty points",
+    "category": "logic",
+    "inputs": [
+      {
+        "name": "context",
+        "type": "json",
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "name": "result",
+        "type": "json"
+      }
+    ]
+  },
+  {
+    "type": "loyalty-resolve-context",
+    "name": "Resolve loyalty context",
+    "category": "logic",
+    "inputs": [
+      {
+        "name": "input",
+        "type": "json",
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "name": "context",
+        "type": "json"
+      }
+    ]
+  },
+  {
+    "type": "pos-print-receipt",
+    "name": "Email Receipt",
+    "category": "erp",
+    "inputs": [
+      {
+        "name": "saleId",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "recipient",
+        "type": "string",
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "name": "saleId",
+        "type": "string"
+      },
+      {
+        "name": "recipient",
+        "type": "string"
+      },
+      {
+        "name": "receiptType",
+        "type": "string"
+      },
+      {
+        "name": "copyNumber",
+        "type": "number"
+      }
+    ]
+  },
+  {
+    "type": "pricing-apply-price-list",
+    "name": "Apply price list",
+    "category": "logic",
+    "inputs": [
+      {
+        "name": "context",
+        "type": "json",
+        "required": true
+      },
+      {
+        "name": "base_price",
+        "type": "number",
+        "required": false
+      }
+    ],
+    "outputs": [
+      {
+        "name": "list_price",
+        "type": "number"
+      },
+      {
+        "name": "price_source",
+        "type": "string"
+      },
+      {
+        "name": "context",
+        "type": "json"
+      }
+    ]
+  },
+  {
+    "type": "pricing-apply-qty-break",
+    "name": "Quantity break",
+    "category": "logic",
+    "inputs": [
+      {
+        "name": "context",
+        "type": "json",
+        "required": true
+      },
+      {
+        "name": "price",
+        "type": "number",
+        "required": false
+      }
+    ],
+    "outputs": [
+      {
+        "name": "final_price",
+        "type": "number"
+      },
+      {
+        "name": "break_applied",
+        "type": "boolean"
+      },
+      {
+        "name": "context",
+        "type": "json"
+      }
+    ]
+  },
+  {
+    "type": "pricing-get-product-base",
+    "name": "Product base price",
+    "category": "logic",
+    "inputs": [
+      {
+        "name": "input",
+        "type": "json",
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "name": "base_price",
+        "type": "number"
+      },
+      {
+        "name": "product",
+        "type": "json"
+      },
+      {
+        "name": "cost",
+        "type": "number"
+      },
+      {
+        "name": "context",
+        "type": "json"
+      }
+    ]
+  },
+  {
+    "type": "pricing-min-price-guard",
+    "name": "Final price",
+    "category": "logic",
+    "inputs": [
+      {
+        "name": "context",
+        "type": "json",
+        "required": true
+      },
+      {
+        "name": "price",
+        "type": "number",
+        "required": false
+      }
+    ],
+    "outputs": [
+      {
+        "name": "guarded_price",
+        "type": "number"
+      },
+      {
+        "name": "result",
+        "type": "json"
+      },
+      {
+        "name": "context",
+        "type": "json"
+      }
+    ]
+  },
+  {
+    "type": "pricing-resolve-variant",
+    "name": "Variant price",
+    "category": "logic",
+    "inputs": [
+      {
+        "name": "context",
+        "type": "json",
+        "required": true
+      },
+      {
+        "name": "product",
+        "type": "json",
+        "required": false
+      }
+    ],
+    "outputs": [
+      {
+        "name": "catalog_unit_price",
+        "type": "number"
+      },
+      {
+        "name": "context",
+        "type": "json"
+      }
+    ]
+  },
+  {
+    "type": "promotions-evaluate-cart",
+    "name": "Evaluate cart promotions",
+    "category": "logic",
+    "inputs": [
+      {
+        "name": "input",
+        "type": "json",
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "name": "context",
+        "type": "json"
+      }
+    ]
+  },
+  {
+    "type": "promotions-finalize",
+    "name": "Finalize promotion discounts",
+    "category": "logic",
+    "inputs": [
+      {
+        "name": "context",
+        "type": "json",
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "name": "result",
+        "type": "json"
+      }
+    ]
+  },
+  {
+    "type": "receive-erp-event",
+    "name": "ERP Event Trigger",
+    "category": "trigger",
+    "inputs": [
+      {
+        "name": "eventName",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "entityType",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "toStatus",
+        "type": "string",
+        "required": false
+      }
+    ],
+    "outputs": [
+      {
+        "name": "eventType",
+        "type": "string"
+      },
+      {
+        "name": "payload",
+        "type": "json"
+      },
+      {
+        "name": "tenantId",
+        "type": "string"
+      },
+      {
+        "name": "companyId",
+        "type": "string"
+      },
+      {
+        "name": "entityId",
+        "type": "string"
+      },
+      {
+        "name": "entityType",
+        "type": "string"
+      },
+      {
+        "name": "actorId",
+        "type": "string"
+      },
+      {
+        "name": "actorEmail",
+        "type": "string"
+      },
+      {
+        "name": "actorName",
+        "type": "string"
+      },
+      {
+        "name": "tenantName",
+        "type": "string"
+      },
+      {
+        "name": "timestamp",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "type": "receive-scheduled-trigger",
+    "name": "Receive Scheduled Trigger",
+    "category": "trigger",
+    "inputs": [
+      {
+        "name": "scheduleExpression",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "timezone",
+        "type": "string",
+        "required": false
+      }
+    ],
+    "outputs": [
+      {
+        "name": "timestamp",
+        "type": "date"
+      },
+      {
+        "name": "scheduledAt",
+        "type": "date"
+      },
+      {
+        "name": "timezone",
+        "type": "string"
+      },
+      {
+        "name": "scheduleExpression",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "type": "send-email",
+    "name": "Send Email",
+    "category": "integration",
+    "inputs": [
+      {
+        "name": "to",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "cc",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "bcc",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "replyTo",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "subject",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "html",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "text",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "template",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "attachments",
+        "type": "json",
+        "required": false
+      }
+    ],
+    "outputs": [
+      {
+        "name": "messageId",
+        "type": "string"
+      },
+      {
+        "name": "recipients",
+        "type": "number"
+      }
+    ]
+  },
+  {
+    "type": "switch-fork",
+    "name": "Switch Fork",
+    "category": "logic",
+    "inputs": [
+      {
+        "name": "value",
+        "type": "any",
+        "required": true
+      },
+      {
+        "name": "selector",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "cases",
+        "type": "any",
+        "required": false
+      },
+      {
+        "name": "ignoreCase",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "case_1",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "case_2",
+        "type": "string",
+        "required": false
+      }
+    ],
+    "outputs": [
+      {
+        "name": "default",
+        "type": "any"
+      },
+      {
+        "name": "case_1",
+        "type": "any"
+      },
+      {
+        "name": "case_2",
+        "type": "any"
+      }
+    ]
+  },
+  {
+    "type": "switch-join",
+    "name": "Switch Join",
+    "category": "logic",
+    "inputs": [
+      {
+        "name": "default",
+        "type": "any",
+        "required": false
+      },
+      {
+        "name": "cases",
+        "type": "any",
+        "required": false
+      },
+      {
+        "name": "case_1",
+        "type": "any",
+        "required": false
+      },
+      {
+        "name": "case_2",
+        "type": "any",
+        "required": false
+      }
+    ],
+    "outputs": [
+      {
+        "name": "result",
+        "type": "any"
+      }
+    ]
+  },
+  {
+    "type": "tax-evaluate-lines",
+    "name": "Evaluate document line taxes",
+    "category": "logic",
+    "inputs": [
+      {
+        "name": "input",
+        "type": "json",
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "name": "context",
+        "type": "json"
+      }
+    ]
+  },
+  {
+    "type": "tax-finalize-document",
+    "name": "Finalize document tax",
+    "category": "logic",
+    "inputs": [
+      {
+        "name": "context",
+        "type": "json",
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "name": "result",
+        "type": "json"
+      }
+    ]
+  },
+  {
+    "type": "workflow-delay",
+    "name": "Delay",
+    "category": "flow",
+    "inputs": [
+      {
+        "name": "delayMs",
+        "type": "number",
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "name": "elapsedMs",
+        "type": "number"
+      }
+    ]
+  },
+  {
+    "type": "workflow-request-approval",
+    "name": "Request approval",
+    "category": "erp",
+    "inputs": [
+      {
+        "name": "approverType",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "approverRole",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "approverUserId",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "title",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "message",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "escalateAfterHours",
+        "type": "number",
+        "required": false
+      },
+      {
+        "name": "escalateToRole",
+        "type": "string",
+        "required": false
+      }
+    ],
+    "outputs": [
+      {
+        "name": "approved",
+        "type": "boolean"
+      },
+      {
+        "name": "rejected",
+        "type": "boolean"
+      },
+      {
+        "name": "decision",
+        "type": "string"
+      },
+      {
+        "name": "reason",
+        "type": "string"
+      },
+      {
+        "name": "decidedBy",
+        "type": "string"
+      },
+      {
+        "name": "approvalId",
+        "type": "string"
+      }
+    ]
+  }
+]

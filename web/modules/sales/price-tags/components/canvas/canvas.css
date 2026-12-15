@@ -1,0 +1,851 @@
+/*
+ * Canvas chrome. CanvasWorkspace writes --canvas-zoom and data-zoom-band onto
+ * the flow root on every viewport change; node-space chrome divides by the
+ * zoom so rings, guides and chips stay one screen pixel / one type size at
+ * any zoom. Label artwork (LabelCanvas) is never themed.
+ */
+
+.erp-price-tags .canvas-workspace {
+  --pt-canvas-guide: var(--pt-violet);
+  --xy-background-color: var(--pt-canvas);
+  --xy-background-pattern-color: var(--pt-canvas-dot);
+  --xy-selection-background-color: color-mix(in srgb, var(--pt-blue) 7%, transparent);
+  --xy-selection-border: 1px solid color-mix(in srgb, var(--pt-blue) 70%, transparent);
+  --xy-minimap-background-color: var(--pt-surface);
+  --xy-minimap-mask-background-color: color-mix(in srgb, var(--pt-canvas) 70%, transparent);
+  --xy-minimap-mask-stroke-color: var(--pt-blue);
+  --xy-minimap-mask-stroke-width: 1;
+  --xy-minimap-node-background-color: var(--pt-line-strong);
+  --xy-minimap-node-stroke-color: transparent;
+  --xy-controls-button-background-color: var(--pt-surface);
+  --xy-controls-button-background-color-hover: var(--pt-surface-hover);
+  --xy-controls-button-color: var(--pt-muted);
+  --xy-controls-button-color-hover: var(--pt-ink);
+  --xy-controls-button-border-color: transparent;
+  --xy-controls-box-shadow: var(--pt-shadow-2);
+  background: var(--pt-canvas);
+}
+
+.erp-price-tags .canvas-workspace .react-flow__background-pattern.lines {
+  opacity: 0.7;
+}
+
+/* ---------------------------------- design nodes */
+
+.erp-price-tags .canvas-workspace .label-node {
+  --pt-node-ring: color-mix(in srgb, var(--pt-ink) 10%, transparent);
+  --pt-node-ring-width: 1px;
+  outline: none;
+  border-radius: 1px;
+  box-shadow:
+    0 0 0 calc(var(--pt-node-ring-width) / var(--pt-canvas-zoom, 1)) var(--pt-node-ring),
+    var(--pt-shadow-1);
+}
+
+.erp-price-tags .canvas-workspace .label-node:hover {
+  --pt-node-ring: color-mix(in srgb, var(--pt-blue) 65%, transparent);
+}
+
+@keyframes pt-node-ring-pulse {
+  0% {
+    box-shadow:
+      0 0 0 calc(2px / var(--pt-canvas-zoom, 1)) var(--pt-blue),
+      var(--pt-shadow-1);
+  }
+  50% {
+    box-shadow:
+      0 0 0 calc(4px / var(--pt-canvas-zoom, 1)) color-mix(in srgb, var(--pt-blue) 50%, transparent),
+      var(--pt-shadow-2);
+  }
+  100% {
+    box-shadow:
+      0 0 0 calc(2px / var(--pt-canvas-zoom, 1)) var(--pt-blue),
+      var(--pt-shadow-1);
+  }
+}
+
+.erp-price-tags .canvas-workspace .label-node.is-selected {
+  --pt-node-ring: var(--pt-blue);
+  --pt-node-ring-width: 2px;
+  outline: none;
+  animation: pt-node-ring-pulse 2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .erp-price-tags .canvas-workspace .label-node.is-selected {
+    animation: none;
+  }
+}
+
+.erp-price-tags .canvas-workspace .label-node.is-editing {
+  outline: none;
+  cursor: default;
+  box-shadow:
+    0 0 0 calc(2px / var(--pt-canvas-zoom, 1)) var(--pt-blue),
+    0 0 0 calc(5px / var(--pt-canvas-zoom, 1)) var(--pt-blue-ring),
+    var(--pt-shadow-2);
+}
+
+.erp-price-tags .canvas-workspace .label-node:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 calc(2px / var(--pt-canvas-zoom, 1)) var(--pt-blue),
+    0 0 0 calc(5px / var(--pt-canvas-zoom, 1)) var(--pt-blue-ring),
+    var(--pt-shadow-1);
+}
+
+/* Title chip: laid out at screen size, then scaled back into node space. */
+.erp-price-tags .canvas-workspace .label-node__title {
+  position: absolute;
+  top: auto;
+  right: auto;
+  bottom: 100%;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: calc(100% * var(--pt-canvas-zoom, 1));
+  height: 22px;
+  padding-bottom: 5px;
+  overflow: hidden;
+  color: var(--pt-muted);
+  font-size: var(--pt-text-xs);
+  line-height: 16px;
+  white-space: nowrap;
+  transform: scale(calc(1 / var(--pt-canvas-zoom, 1)));
+  transform-origin: bottom left;
+  pointer-events: auto;
+  user-select: none;
+  container-type: inline-size;
+}
+
+.erp-price-tags .canvas-workspace .label-node__name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--pt-muted);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  unicode-bidi: plaintext;
+}
+
+.erp-price-tags .canvas-workspace .label-node:hover .label-node__name {
+  color: var(--pt-ink);
+}
+
+.erp-price-tags .canvas-workspace .label-node.is-selected .label-node__name,
+.erp-price-tags .canvas-workspace .label-node.is-editing .label-node__name {
+  color: var(--pt-accent-text);
+}
+
+.erp-price-tags .canvas-workspace .label-node__dims {
+  flex-shrink: 0;
+  color: var(--pt-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.erp-price-tags .canvas-workspace .label-node__meta {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: auto;
+}
+
+.erp-price-tags .canvas-workspace .label-node__badge,
+.erp-price-tags .canvas-workspace .label-node__warning,
+.erp-price-tags .canvas-workspace .label-node__editing {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 3px;
+  height: 16px;
+  padding: 0 5px;
+  border-radius: var(--pt-radius-xs);
+  font-size: var(--pt-text-2xs);
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.erp-price-tags .canvas-workspace .label-node__badge {
+  max-width: 96px;
+  color: var(--pt-muted);
+  background: color-mix(in srgb, var(--pt-ink) 7%, transparent);
+}
+
+.erp-price-tags .canvas-workspace .label-node__badge-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.erp-price-tags .canvas-workspace .label-node__badge--missing {
+  max-width: none;
+  color: var(--pt-amber);
+  background: var(--pt-amber-soft);
+}
+
+.erp-price-tags .canvas-workspace .label-node__warning {
+  position: static;
+  width: auto;
+  color: var(--pt-amber);
+  background: var(--pt-amber-soft);
+  box-shadow: none;
+  cursor: help;
+}
+
+.erp-price-tags .canvas-workspace .label-node__editing {
+  color: var(--pt-on-blue);
+  background: var(--pt-blue);
+}
+
+.erp-price-tags .canvas-workspace .label-node__title svg {
+  flex-shrink: 0;
+}
+
+.erp-price-tags [data-zoom-band='mid'] .label-node__dims,
+.erp-price-tags [data-zoom-band='mid'] .label-node__badge-text,
+.erp-price-tags [data-zoom-band='far'] .label-node__dims,
+.erp-price-tags [data-zoom-band='far'] .label-node__badge,
+.erp-price-tags
+  [data-zoom-band='far']
+  .label-node:not(.is-selected):not(.is-editing)
+  .label-node__name {
+  display: none;
+}
+
+.erp-price-tags [data-zoom-band='far'] .label-node__meta {
+  margin-inline-start: 0;
+}
+
+/* The chip is its own container, so detail drops out before the name does. */
+@container (max-width: 259px) {
+  .erp-price-tags .label-node__badge-text {
+    display: none;
+  }
+}
+
+@container (max-width: 179px) {
+  .erp-price-tags .label-node__dims {
+    display: none;
+  }
+}
+
+.erp-price-tags [data-zoom-band='mid'] .label-node__title {
+  height: 15px;
+  padding-bottom: 2px;
+  font-size: var(--pt-text-2xs);
+  line-height: 13px;
+}
+
+.erp-price-tags [data-zoom-band='mid'] .label-node__badge,
+.erp-price-tags [data-zoom-band='mid'] .label-node__warning,
+.erp-price-tags [data-zoom-band='mid'] .label-node__editing {
+  height: 13px;
+  padding: 0 4px;
+}
+
+/* ---------------------------------- drag & drop onto a design */
+
+.erp-price-tags .canvas-workspace .label-node__drop-target {
+  border: calc(2px / var(--pt-canvas-zoom, 1)) dashed var(--pt-blue);
+  color: var(--pt-accent-text);
+  background: color-mix(in srgb, var(--pt-surface) 82%, transparent);
+  box-shadow: none;
+}
+
+.erp-price-tags .label-node__drop-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: var(--pt-s-2) var(--pt-s-3);
+  border-radius: var(--pt-radius-sm);
+  color: var(--pt-accent-text);
+  background: var(--pt-surface);
+  box-shadow: var(--pt-shadow-2);
+  white-space: nowrap;
+  transform: scale(calc(1 / var(--pt-canvas-zoom, 1)));
+}
+
+.erp-price-tags .canvas-workspace .label-node__drop-target strong {
+  font-size: var(--pt-text-sm);
+}
+
+.erp-price-tags .canvas-workspace .label-node__drop-target span {
+  color: var(--pt-muted);
+  font-size: var(--pt-text-xs);
+}
+
+.erp-price-tags .canvas-workspace .label-node__drop-error {
+  top: calc(100% + 8px / var(--pt-canvas-zoom, 1));
+  bottom: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pt-s-2);
+  width: max-content;
+  max-width: 300px;
+  padding: 6px 8px 6px 10px;
+  border: 1px solid color-mix(in srgb, var(--pt-red) 35%, var(--pt-line));
+  border-radius: var(--pt-radius-sm);
+  color: var(--pt-red);
+  background: var(--pt-surface-raised);
+  box-shadow: var(--pt-shadow-2);
+  font-size: var(--pt-text-xs);
+  text-align: start;
+  transform: translateX(-50%) scale(calc(1 / var(--pt-canvas-zoom, 1)));
+  transform-origin: top center;
+}
+
+.erp-price-tags .canvas-workspace .label-node__drop-error:focus-visible {
+  outline: none;
+  box-shadow: var(--pt-shadow-2), var(--pt-shadow-focus);
+}
+
+/* ---------------------------------- element editing layer */
+
+.erp-price-tags .canvas-workspace .element-layer__hit {
+  outline: none;
+  transition: none;
+}
+
+/* Hover is a lighter ring, so a hovered element never reads as selected. */
+.erp-price-tags .canvas-workspace .element-layer__hit:hover {
+  box-shadow: 0 0 0 calc(1px / var(--pt-canvas-zoom, 1))
+    color-mix(in srgb, var(--pt-blue) 55%, transparent);
+}
+
+.erp-price-tags .canvas-workspace .element-layer__hit.is-selected {
+  box-shadow: 0 0 0 calc(1px / var(--pt-canvas-zoom, 1)) var(--pt-blue);
+}
+
+.erp-price-tags .canvas-workspace .element-layer__hit.is-locked:hover,
+.erp-price-tags .canvas-workspace .element-layer__hit.is-locked.is-selected {
+  box-shadow: none;
+  outline: calc(1px / var(--pt-canvas-zoom, 1)) dashed var(--pt-blue);
+  outline-offset: 0;
+}
+
+.erp-price-tags .canvas-workspace .element-layer__hit.is-rule-off {
+  outline: calc(1px / var(--pt-canvas-zoom, 1)) dashed var(--pt-amber);
+  outline-offset: 0;
+}
+
+.erp-price-tags .canvas-workspace .element-layer__hit.is-rule-off:hover,
+.erp-price-tags .canvas-workspace .element-layer__hit.is-rule-off.is-selected {
+  box-shadow: none;
+  outline-color: var(--pt-blue);
+}
+
+.erp-price-tags
+  .canvas-workspace
+  .element-layer__hit.is-locked:not(.is-selected, :focus-visible):hover,
+.erp-price-tags
+  .canvas-workspace
+  .element-layer__hit.is-rule-off:not(.is-selected, :focus-visible):hover {
+  outline-color: color-mix(in srgb, var(--pt-blue) 55%, transparent);
+}
+
+.erp-price-tags .canvas-workspace .element-layer__hit:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 calc(1px / var(--pt-canvas-zoom, 1)) var(--pt-blue),
+    0 0 0 calc(4px / var(--pt-canvas-zoom, 1)) var(--pt-blue-ring);
+}
+
+.erp-price-tags .canvas-workspace .element-layer__hit.is-locked:focus-visible,
+.erp-price-tags .canvas-workspace .element-layer__hit.is-rule-off:focus-visible {
+  outline: calc(1px / var(--pt-canvas-zoom, 1)) dashed var(--pt-blue);
+  outline-offset: 0;
+  box-shadow: 0 0 0 calc(4px / var(--pt-canvas-zoom, 1)) var(--pt-blue-ring);
+}
+
+.erp-price-tags .canvas-workspace .element-layer__handle {
+  background: var(--pt-on-blue);
+  border-style: solid;
+  border-color: var(--pt-blue);
+  border-radius: calc(1.5px / var(--pt-canvas-zoom, 1));
+}
+
+.erp-price-tags .canvas-workspace .element-layer__rotate {
+  background: var(--pt-on-blue);
+  border-color: var(--pt-blue);
+}
+
+/*
+ * Zooming in never grows the grab slop past 8 screen px, and a resize
+ * handle's slop only reaches outwards: reaching over the element turned a
+ * drag on a small selected element into a resize.
+ */
+.erp-price-tags .canvas-workspace .element-layer__handle::after,
+.erp-price-tags .canvas-workspace .element-layer__rotate::after {
+  inset: max(-8px, calc(-8px / var(--pt-canvas-zoom, 1)));
+}
+
+.erp-price-tags .canvas-workspace .element-layer__handle[data-handle^='n']::after {
+  bottom: 50%;
+}
+
+.erp-price-tags .canvas-workspace .element-layer__handle[data-handle^='s']::after {
+  top: 50%;
+}
+
+.erp-price-tags .canvas-workspace .element-layer__handle[data-handle*='e']::after {
+  left: 50%;
+}
+
+.erp-price-tags .canvas-workspace .element-layer__handle[data-handle*='w']::after {
+  right: 50%;
+}
+
+.erp-price-tags .canvas-workspace .element-layer__guide {
+  background: var(--pt-canvas-guide);
+  box-shadow: 0 0 0 calc(0.5px / var(--pt-canvas-zoom, 1))
+    color-mix(in srgb, var(--pt-on-blue) 65%, transparent);
+}
+
+.erp-price-tags .element-layer__guide--vertical {
+  width: calc(1px / var(--pt-canvas-zoom, 1));
+  margin-left: calc(-0.5px / var(--pt-canvas-zoom, 1));
+}
+
+.erp-price-tags .element-layer__guide--horizontal {
+  height: calc(1px / var(--pt-canvas-zoom, 1));
+  margin-top: calc(-0.5px / var(--pt-canvas-zoom, 1));
+}
+
+.erp-price-tags .element-layer__size {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  z-index: 5;
+  margin-top: calc(7px / var(--pt-canvas-zoom, 1));
+  padding: 2px 5px;
+  border-radius: var(--pt-radius-xs);
+  color: var(--pt-on-blue);
+  background: var(--pt-blue);
+  font-size: var(--pt-text-2xs);
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transform: translateX(-50%) scale(calc(1 / var(--pt-canvas-zoom, 1)));
+  transform-origin: top center;
+  pointer-events: none;
+}
+
+.erp-price-tags .element-layer__lock {
+  position: absolute;
+  top: 0;
+  left: 100%;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--pt-line);
+  border-radius: var(--pt-radius-pill);
+  color: var(--pt-muted);
+  background: var(--pt-surface-raised);
+  box-shadow: var(--pt-shadow-1);
+  transform: scale(calc(1 / var(--pt-canvas-zoom, 1))) translate(-50%, -50%);
+  transform-origin: 0 0;
+  pointer-events: auto;
+  cursor: help;
+}
+
+.erp-price-tags .element-layer__rule {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: 1px solid color-mix(in srgb, var(--pt-amber) 55%, var(--pt-line));
+  border-radius: var(--pt-radius-pill);
+  color: var(--pt-amber);
+  background: var(--pt-surface-raised);
+  box-shadow: var(--pt-shadow-1);
+  transform: scale(calc(1 / var(--pt-canvas-zoom, 1)))
+    translate(calc(-100% - 6px), calc(-100% - 6px));
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+.erp-price-tags .canvas-workspace .element-layer__angle {
+  font-weight: 600;
+}
+
+.erp-price-tags .canvas-workspace .element-layer__editor {
+  border: calc(1.5px / var(--pt-canvas-zoom, 1)) solid var(--pt-blue);
+  border-radius: calc(3px / var(--pt-canvas-zoom, 1));
+  box-shadow: 0 0 0 calc(4px / var(--pt-canvas-zoom, 1)) var(--pt-blue-ring);
+}
+
+/* ---------------------------------- canvas control strip */
+
+.erp-price-tags .canvas-workspace .canvas-control-strip {
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--pt-line);
+  border-radius: var(--pt-radius);
+  background: color-mix(in srgb, var(--pt-surface) 92%, transparent);
+  box-shadow: var(--pt-shadow-2);
+  backdrop-filter: blur(10px);
+}
+
+.erp-price-tags .canvas-workspace .canvas-control-strip button {
+  height: 28px;
+  border-radius: var(--pt-radius-sm);
+  color: var(--pt-muted);
+  font-size: var(--pt-text-xs);
+  font-weight: 600;
+}
+
+.erp-price-tags .canvas-workspace .canvas-control-strip button:hover:not(:disabled) {
+  color: var(--pt-ink);
+  background: var(--pt-surface-hover);
+}
+
+.erp-price-tags .canvas-workspace .canvas-control-strip button.is-active {
+  color: var(--pt-accent-text);
+  background: var(--pt-blue-soft);
+}
+
+.erp-price-tags .canvas-workspace .canvas-control-strip button:focus-visible {
+  outline: none;
+  box-shadow: var(--pt-shadow-focus);
+}
+
+.erp-price-tags .canvas-control-strip__divider {
+  width: 1px;
+  height: 16px;
+  margin: 0 3px;
+  background: var(--pt-line);
+}
+
+/* ---------------------------------- zoom controls */
+
+.erp-price-tags .canvas-workspace .react-flow__controls.canvas-zoom {
+  align-items: center;
+  gap: 1px;
+  padding: 3px;
+  border: 1px solid var(--pt-line);
+  border-radius: var(--pt-radius);
+  background: color-mix(in srgb, var(--pt-surface) 92%, transparent);
+  backdrop-filter: blur(10px);
+}
+
+.erp-price-tags .canvas-zoom .react-flow__controls-button {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: var(--pt-radius-sm);
+}
+
+.erp-price-tags .canvas-zoom .react-flow__controls-button svg {
+  width: 15px;
+  height: 15px;
+  max-width: none;
+  max-height: none;
+  fill: none;
+}
+
+.erp-price-tags .canvas-zoom .react-flow__controls-button:disabled {
+  color: var(--pt-faint);
+  opacity: var(--pt-disabled-opacity);
+}
+
+.erp-price-tags .canvas-zoom .react-flow__controls-button:focus-visible {
+  outline: none;
+  box-shadow: var(--pt-shadow-focus);
+}
+
+.erp-price-tags .canvas-zoom .canvas-zoom__level {
+  width: auto;
+  min-width: 50px;
+  padding: 0 6px;
+  color: var(--pt-ink);
+  font-size: var(--pt-text-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.erp-price-tags .canvas-zoom__divider {
+  width: 1px;
+  height: 16px;
+  margin: 0 3px;
+  background: var(--pt-line);
+}
+
+/* ---------------------------------- minimap */
+
+.erp-price-tags .canvas-workspace .react-flow__minimap.canvas-minimap {
+  overflow: hidden;
+  border: 1px solid var(--pt-line);
+  border-radius: var(--pt-radius);
+  box-shadow: var(--pt-shadow-2);
+}
+
+.erp-price-tags .canvas-workspace .react-flow__minimap-node.selected {
+  fill: var(--pt-blue);
+}
+
+@media (max-width: 600px) {
+  .erp-price-tags .canvas-workspace .react-flow__minimap.canvas-minimap,
+  .erp-price-tags .canvas-workspace .canvas-control-strip .canvas-control-strip__map {
+    display: none;
+  }
+
+  .erp-price-tags .canvas-workspace .react-flow__controls.canvas-zoom {
+    margin: 8px;
+  }
+}
+
+/* ---------------------------------- empty canvas */
+
+.erp-price-tags .canvas-empty {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  padding: 72px var(--pt-s-4) var(--pt-s-16);
+  overflow-y: auto;
+  pointer-events: none;
+}
+
+.erp-price-tags .canvas-empty__card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(440px, 100%);
+  padding: var(--pt-s-8) var(--pt-s-8) var(--pt-s-6);
+  border: 1px solid var(--pt-line);
+  border-radius: var(--pt-radius-lg);
+  background: var(--pt-surface-raised);
+  box-shadow: var(--pt-shadow-2);
+  text-align: center;
+  pointer-events: auto;
+  cursor: default;
+  animation: pt-ui-pop-in var(--pt-dur-slow) var(--pt-ease-out);
+}
+
+.erp-price-tags .canvas-empty__art {
+  margin-bottom: var(--pt-s-4);
+}
+
+.erp-price-tags .canvas-empty__sheet {
+  fill: var(--pt-surface-sunken);
+  stroke: var(--pt-line-strong);
+  stroke-width: 1;
+}
+
+.erp-price-tags .canvas-empty__sheet--front {
+  fill: var(--pt-surface);
+}
+
+.erp-price-tags .canvas-empty__hole {
+  fill: var(--pt-canvas);
+  stroke: var(--pt-line-strong);
+}
+
+.erp-price-tags .canvas-empty__accent {
+  fill: var(--pt-blue);
+}
+
+.erp-price-tags .canvas-empty__accent-soft {
+  fill: var(--pt-blue-soft);
+}
+
+.erp-price-tags .canvas-empty__ink {
+  fill: var(--pt-ink);
+  opacity: 0.85;
+}
+
+.erp-price-tags .canvas-empty__ink-soft {
+  fill: var(--pt-line);
+}
+
+.erp-price-tags .canvas-empty__title {
+  margin: 0;
+  color: var(--pt-ink);
+  font-size: var(--pt-text-xl);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.erp-price-tags .canvas-empty__body {
+  max-width: 340px;
+  margin: var(--pt-s-2) 0 var(--pt-s-5);
+  color: var(--pt-muted);
+  font-size: var(--pt-text-base);
+  line-height: 1.55;
+}
+
+.erp-price-tags .canvas-empty__primary {
+  min-width: 200px;
+  height: var(--pt-control-h-lg);
+}
+
+.erp-price-tags .canvas-empty__primary:focus-visible,
+.erp-price-tags .canvas-empty__preset:focus-visible {
+  outline: none;
+  box-shadow: var(--pt-shadow-focus);
+}
+
+.erp-price-tags .canvas-empty__divider {
+  display: flex;
+  align-items: center;
+  gap: var(--pt-s-3);
+  width: 100%;
+  margin: var(--pt-s-5) 0 var(--pt-s-3);
+  color: var(--pt-faint);
+  font-size: var(--pt-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.erp-price-tags .canvas-empty__divider::before,
+.erp-price-tags .canvas-empty__divider::after {
+  flex: 1;
+  height: 1px;
+  background: var(--pt-line-soft);
+  content: '';
+}
+
+.erp-price-tags .canvas-empty__presets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--pt-s-2);
+  width: 100%;
+}
+
+.erp-price-tags .canvas-empty__preset {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: var(--pt-s-3) var(--pt-s-2);
+  border: 1px solid var(--pt-line);
+  border-radius: var(--pt-radius);
+  background: var(--pt-surface);
+  transition: transform var(--pt-dur-fast) var(--pt-ease-out);
+}
+
+.erp-price-tags .canvas-empty__preset:hover {
+  border-color: var(--pt-line-strong);
+  background: var(--pt-surface-hover);
+}
+
+.erp-price-tags .canvas-empty__preset:active {
+  transform: scale(0.98);
+}
+
+.erp-price-tags .canvas-empty__glyph-frame {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-bottom: var(--pt-s-1);
+}
+
+.erp-price-tags .canvas-empty__glyph {
+  display: block;
+  border: 1.5px solid var(--pt-muted);
+  border-radius: 2px;
+  background: var(--pt-surface);
+}
+
+.erp-price-tags .canvas-empty__preset:hover .canvas-empty__glyph {
+  border-color: var(--pt-accent-text);
+}
+
+.erp-price-tags .canvas-empty__preset:hover .canvas-empty__preset-size {
+  color: var(--pt-muted);
+}
+
+.erp-price-tags .canvas-empty__preset-name {
+  color: var(--pt-ink);
+  font-size: var(--pt-text-sm);
+  font-weight: 600;
+}
+
+.erp-price-tags .canvas-empty__preset-size {
+  color: var(--pt-faint);
+  font-size: var(--pt-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.erp-price-tags .canvas-empty__tip {
+  margin: var(--pt-s-5) 0 0;
+  color: var(--pt-faint);
+  font-size: var(--pt-text-xs);
+}
+
+.erp-price-tags .canvas-empty__tip kbd {
+  display: inline-block;
+  min-width: 18px;
+  padding: 1px 5px;
+  border: 1px solid var(--pt-line);
+  border-bottom-width: 2px;
+  border-radius: var(--pt-radius-xs);
+  color: var(--pt-muted);
+  background: var(--pt-surface-sunken);
+  font-family: inherit;
+  font-size: var(--pt-text-2xs);
+  font-weight: 600;
+}
+
+@media (max-width: 600px) {
+  .erp-price-tags .canvas-empty {
+    padding: 56px var(--pt-s-3) var(--pt-s-12);
+  }
+
+  .erp-price-tags .canvas-empty__card {
+    padding: var(--pt-s-6) var(--pt-s-4) var(--pt-s-5);
+  }
+
+  .erp-price-tags .canvas-empty__art {
+    width: 120px;
+    height: 76px;
+  }
+
+  .erp-price-tags .canvas-empty__preset-size {
+    font-size: var(--pt-text-2xs);
+  }
+}
+
+@media (pointer: coarse) {
+  .erp-price-tags .canvas-workspace .canvas-control-strip button,
+  .erp-price-tags .canvas-zoom .react-flow__controls-button {
+    min-width: var(--pt-touch-target);
+    height: var(--pt-touch-target);
+  }
+
+  .erp-price-tags .canvas-zoom .react-flow__controls-button:not(.canvas-zoom__level) {
+    width: var(--pt-touch-target);
+  }
+
+  /*
+   * The 8 px handles grab like the 36 px touch target at any zoom (the inset
+   * counts from inside their 1 px border). Resize handles still reach only
+   * outwards, and so does the rotate handle, so neither covers the element or
+   * the top resize handle below it.
+   */
+  .erp-price-tags .canvas-workspace .element-layer__handle::after,
+  .erp-price-tags .canvas-workspace .element-layer__rotate::after {
+    inset: calc(-15px / var(--pt-canvas-zoom, 1));
+  }
+
+  .erp-price-tags .canvas-workspace .element-layer__rotate::after {
+    bottom: 50%;
+  }
+}

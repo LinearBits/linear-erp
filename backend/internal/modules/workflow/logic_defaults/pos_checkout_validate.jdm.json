@@ -1,0 +1,137 @@
+{
+  "nodes": [
+    {
+      "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567891",
+      "type": "inputNode",
+      "position": { "x": 120, "y": 48 },
+      "name": "Checkout context"
+    },
+    {
+      "id": "b2c3d4e5-f6a7-8901-bcde-f12345678902",
+      "type": "decisionTableNode",
+      "position": { "x": 120, "y": 228 },
+      "name": "Checkout validation",
+      "content": {
+        "hitPolicy": "first",
+        "inputs": [
+          {
+            "field": "item_count",
+            "id": "inpItems",
+            "name": "Item count",
+            "type": "expression"
+          },
+          {
+            "field": "cart_total",
+            "id": "inpTotal",
+            "name": "Cart total",
+            "type": "expression"
+          },
+          {
+            "field": "payment_method",
+            "id": "inpPay",
+            "name": "Payment method",
+            "type": "expression"
+          },
+          {
+            "field": "amount_received",
+            "id": "inpReceived",
+            "name": "Amount received",
+            "type": "expression"
+          },
+          {
+            "field": "customer_id",
+            "id": "inpCustomer",
+            "name": "Customer ID",
+            "type": "expression"
+          }
+        ],
+        "outputs": [
+          {
+            "field": "valid",
+            "id": "outValid",
+            "name": "Valid",
+            "type": "expression"
+          },
+          {
+            "field": "rejection_reason",
+            "id": "outReason",
+            "name": "Rejection reason",
+            "type": "expression"
+          }
+        ],
+        "rules": [
+          {
+            "_id": "rule-empty-cart",
+            "inpItems": "<= 0",
+            "inpTotal": "",
+            "inpPay": "",
+            "inpReceived": "",
+            "inpCustomer": "",
+            "outValid": "false",
+            "outReason": "\"Cart must include at least one item\""
+          },
+          {
+            "_id": "rule-negative-total",
+            "inpItems": "",
+            "inpTotal": "< 0",
+            "inpPay": "",
+            "inpReceived": "",
+            "inpCustomer": "",
+            "outValid": "false",
+            "outReason": "\"Cart total cannot be negative\""
+          },
+          {
+            "_id": "rule-account-no-customer",
+            "inpItems": "",
+            "inpTotal": "",
+            "inpPay": "== \"account_credit\"",
+            "inpReceived": "",
+            "inpCustomer": "== \"\"",
+            "outValid": "false",
+            "outReason": "\"On-account sales require a customer\""
+          },
+          {
+            "_id": "rule-cash-short",
+            "inpItems": "",
+            "inpTotal": "",
+            "inpPay": "== \"cash\"",
+            "inpReceived": "< cart_total",
+            "inpCustomer": "",
+            "outValid": "false",
+            "outReason": "\"Insufficient cash received\""
+          },
+          {
+            "_id": "rule-approve",
+            "inpItems": "",
+            "inpTotal": "",
+            "inpPay": "",
+            "inpReceived": "",
+            "inpCustomer": "",
+            "outValid": "true",
+            "outReason": "\"\""
+          }
+        ]
+      }
+    },
+    {
+      "id": "c3d4e5f6-a7b8-9012-cdef-123456789013",
+      "type": "outputNode",
+      "position": { "x": 120, "y": 408 },
+      "name": "Response"
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-in-table",
+      "sourceId": "a1b2c3d4-e5f6-7890-abcd-ef1234567891",
+      "type": "edge",
+      "targetId": "b2c3d4e5-f6a7-8901-bcde-f12345678902"
+    },
+    {
+      "id": "edge-table-out",
+      "sourceId": "b2c3d4e5-f6a7-8901-bcde-f12345678902",
+      "type": "edge",
+      "targetId": "c3d4e5f6-a7b8-9012-cdef-123456789013"
+    }
+  ]
+}

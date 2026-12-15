@@ -1,0 +1,296 @@
+import { Briefcase, KanbanSquare, LayoutDashboard, MonitorPlay } from 'lucide-react';
+import { callForRecord, saveStatus } from '@erp/components/entityActions';
+import { defineEntitySurface, type ErpFormPreset } from '@erp/kit/entity';
+import { ISO_CURRENCY_OPTIONS } from '@erp/kit/formDefaults';
+import { defineModule } from '@linearbits/sdk';
+
+const JOB_POSTING_PRESETS: readonly ErpFormPreset[] = [
+  {
+    id: 'full-time-onsite',
+    label: 'Full-time On-site',
+    description: 'Standard full-time store, warehouse, or office position.',
+    values: {
+      employment_type: 'full_time',
+      location: 'On-site',
+    },
+  },
+  {
+    id: 'full-time-remote',
+    label: 'Full-time Remote',
+    description: 'Full-time distributed role working remotely.',
+    values: {
+      employment_type: 'full_time',
+      location: 'Remote',
+    },
+  },
+  {
+    id: 'part-time-shift',
+    label: 'Part-time Shift',
+    description: 'Flexible part-time or weekend shift role.',
+    values: {
+      employment_type: 'part_time',
+      location: 'On-site',
+    },
+  },
+  {
+    id: 'internship',
+    label: 'Internship',
+    description: 'Entry-level or seasonal internship placement.',
+    values: {
+      employment_type: 'intern',
+      location: 'Hybrid',
+    },
+  },
+];
+
+/**
+ * Recruitment (linear-erp `domains/recruitment`): job openings and the
+ * applications against them. Only an open posting takes applications; a new
+ * application is filed as applied, and hired is reached by hiring the applicant.
+ */
+export default defineModule({
+  id: 'recruitment',
+  suite: 'people',
+  title: 'Recruitment',
+  description: 'Open roles, the hiring pipeline, interviews, and every candidate.',
+  icon: Briefcase,
+  category: 'People',
+  order: 70,
+  pages: [
+    {
+      path: '',
+      title: 'Recruitment hub',
+      permission: 'job_applications:view',
+      icon: LayoutDashboard,
+      load: () => import('./pages/RecruitmentHubPage'),
+    },
+    {
+      path: 'pipeline',
+      title: 'Pipeline',
+      permission: 'job_applications:view',
+      icon: KanbanSquare,
+      load: () => import('./pages/PipelinePage'),
+    },
+    {
+      path: 'interviews',
+      title: 'Interviews',
+      permission: 'job_applications:view',
+      icon: MonitorPlay,
+      load: () => import('./pages/InterviewsPage'),
+    },
+    {
+      path: 'intake',
+      title: 'Add applicant',
+      permission: 'job_applications:create',
+      nav: false,
+      load: () => import('./pages/ApplicantIntakePage'),
+    },
+    {
+      path: 'interviews/:sessionId/canvas',
+      title: 'Interview room',
+      permission: 'job_applications:view',
+      nav: false,
+      load: () => import('./pages/InterviewCanvasPage'),
+    },
+  ],
+  entities: [
+    defineEntitySurface({
+      id: 'openings',
+      entity: 'JobPosting',
+      title: 'Job openings',
+      noun: 'Job opening',
+      description: 'Roles you are hiring for, with salary range and closing date.',
+      resource: 'job_postings',
+      titleField: 'name',
+      defaultSort: '-created_at',
+      searchFields: ['name', 'department', 'location'],
+      allowCreate: true,
+      allowEdit: true,
+      allowDelete: true,
+      statusTabs: ['active', 'draft', 'inactive'],
+      presets: JOB_POSTING_PRESETS,
+      actions: [
+        {
+          id: 'open',
+          label: 'Open',
+          from: ['draft', 'inactive'],
+          run: saveStatus('JobPosting', 'active'),
+          done: 'Opening is live: it takes applications',
+        },
+        {
+          id: 'close',
+          label: 'Close',
+          from: ['active'],
+          confirm:
+            'A closed opening takes no new applications. Existing ones stay in the pipeline.',
+          run: saveStatus('JobPosting', 'inactive'),
+          done: 'Opening closed',
+        },
+      ],
+      fields: [
+        { key: 'name', label: 'Job title', type: 'text', required: true, column: true },
+        { key: 'department', label: 'Department', type: 'text', column: true },
+        { key: 'location', label: 'Location', type: 'text', column: true },
+        {
+          key: 'employment_type',
+          label: 'Type',
+          type: 'enum',
+          column: true,
+          defaultValue: 'full_time',
+          options: [
+            { value: 'full_time', label: 'Full time' },
+            { value: 'part_time', label: 'Part time' },
+            { value: 'contract', label: 'Contract' },
+            { value: 'intern', label: 'Intern' },
+          ],
+        },
+        {
+          key: 'posted_date',
+          label: 'Posted',
+          type: 'date',
+          column: true,
+          defaultFrom: 'today',
+        },
+        { key: 'closing_date', label: 'Closes', type: 'date', column: true },
+        {
+          key: 'status',
+          label: 'Status',
+          type: 'enum',
+          column: true,
+          form: false,
+          options: [
+            { value: 'draft', label: 'Draft', tone: 'neutral' },
+            { value: 'active', label: 'Open', tone: 'good' },
+            { value: 'inactive', label: 'Closed', tone: 'warn' },
+          ],
+        },
+        { key: 'salary_min', label: 'Salary from', type: 'money', column: false },
+        { key: 'salary_max', label: 'Salary to', type: 'money', column: false },
+        {
+          key: 'currency',
+          label: 'Currency',
+          type: 'text',
+          required: true,
+          column: false,
+          defaultFrom: 'companyCurrency',
+          suggestions: ISO_CURRENCY_OPTIONS,
+          placeholder: 'e.g. EGP',
+          hint: 'The three-letter code the salary range is in.',
+        },
+        { key: 'description', label: 'Description', type: 'longtext', column: false },
+      ],
+    }),
+    defineEntitySurface({
+      id: 'applications',
+      entity: 'JobApplication',
+      title: 'Applications',
+      noun: 'Application',
+      description: 'Candidates for each opening and where they are in the pipeline.',
+      resource: 'job_applications',
+      titleField: 'candidate_name',
+      defaultSort: '-created_at',
+      searchFields: ['candidate_name', 'candidate_email'],
+      allowCreate: true,
+      allowEdit: true,
+      allowDelete: true,
+      deletableIn: ['applied', 'screening', 'interview', 'offer', 'rejected'],
+      statusTabs: ['applied', 'screening', 'interview', 'offer', 'hired', 'rejected'],
+      initialStatus: '',
+      actions: [
+        {
+          id: 'screen',
+          label: 'Screen',
+          from: ['applied'],
+          run: saveStatus('JobApplication', 'screening'),
+          done: 'Moved to screening',
+        },
+        {
+          id: 'interview',
+          label: 'Interview',
+          from: ['applied', 'screening'],
+          run: saveStatus('JobApplication', 'interview'),
+          done: 'Moved to interview',
+        },
+        {
+          id: 'offer',
+          label: 'Make offer',
+          from: ['screening', 'interview'],
+          run: saveStatus('JobApplication', 'offer'),
+          done: 'Moved to offer',
+        },
+        {
+          id: 'reject',
+          label: 'Reject',
+          from: ['applied', 'screening', 'interview', 'offer'],
+          danger: true,
+          confirm: 'The candidate leaves the pipeline. You can reopen the application later.',
+          run: saveStatus('JobApplication', 'rejected'),
+          done: 'Application rejected',
+        },
+        {
+          id: 'reopen',
+          label: 'Reopen',
+          from: ['rejected'],
+          run: saveStatus('JobApplication', 'applied'),
+          done: 'Application back in the pipeline',
+        },
+        {
+          id: 'hire',
+          label: 'Hire',
+          from: ['offer'],
+          confirm:
+            'Creates their employee record, hired today. A current employee with the same work email is reused.',
+          run: callForRecord('hireApplicant'),
+          done: 'Applicant hired: their employee record is in HR',
+        },
+      ],
+      fields: [
+        { key: 'candidate_name', label: 'Candidate', type: 'text', required: true, column: true },
+        { key: 'candidate_email', label: 'Email', type: 'email', required: true, column: true },
+        {
+          key: 'job_posting_id',
+          label: 'Opening',
+          type: 'ref',
+          refEntity: 'JobPosting',
+          autoSelect: 'sole',
+          required: true,
+          column: true,
+          hint: 'Only an open opening takes new applications.',
+        },
+        {
+          key: 'status',
+          label: 'Stage',
+          type: 'enum',
+          column: true,
+          form: false,
+          options: [
+            { value: 'applied', label: 'Applied', tone: 'neutral' },
+            { value: 'screening', label: 'Screening', tone: 'accent' },
+            { value: 'interview', label: 'Interview', tone: 'accent' },
+            { value: 'offer', label: 'Offer', tone: 'warn' },
+            { value: 'hired', label: 'Hired', tone: 'good', selectable: false },
+            { value: 'rejected', label: 'Rejected', tone: 'bad' },
+          ],
+        },
+        {
+          key: 'applied_date',
+          label: 'Applied',
+          type: 'date',
+          column: true,
+          defaultFrom: 'today',
+        },
+        { key: 'resume_url', label: 'Résumé link', type: 'url', column: false },
+        { key: 'description', label: 'Notes', type: 'longtext', column: false },
+        {
+          key: 'employee_id',
+          label: 'Employee record',
+          type: 'ref',
+          refEntity: 'Employee',
+          column: false,
+          readOnly: true,
+        },
+        { key: 'hired_at', label: 'Hired at', type: 'datetime', column: false, readOnly: true },
+      ],
+    }),
+  ],
+});

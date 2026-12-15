@@ -1,0 +1,1625 @@
+[
+  {
+    "id": "2a124227-b9ae-5149-8a66-4f2d2fa7dce3",
+    "tenant_id": null,
+    "company_id": null,
+    "name": "Sales Manager",
+    "permissions": {
+      "access_control": {
+        "view": true
+      },
+      "accounting": {
+        "view": true
+      },
+      "accounts": {
+        "view": true
+      },
+      "accounts_payable": {
+        "view": true
+      },
+      "accounts_receivable": {
+        "view": true
+      },
+      "api_documentation": {
+        "view": true
+      },
+      "appointments": {
+        "view": true
+      },
+      "approvals": {
+        "view": true
+      },
+      "asset_categories": {
+        "view": true
+      },
+      "audit_logs": {
+        "view": true
+      },
+      "automation": {
+        "view": true
+      },
+      "b2b_contracts": {
+        "view": true
+      },
+      "b2b_tiers": {
+        "view": true
+      },
+      "benefit_enrollments": {
+        "view": true
+      },
+      "benefit_plans": {
+        "view": true
+      },
+      "billing": {
+        "view": true
+      },
+      "booking_services": {
+        "view": true
+      },
+      "budget_lines": {
+        "view": true
+      },
+      "cashier_sessions": {
+        "view": true
+      },
+      "commission_entries": {
+        "view": true
+      },
+      "commission_rules": {
+        "view": true
+      },
+      "companies": {
+        "view": true
+      },
+      "customer_loyalties": {
+        "view": true
+      },
+      "customer_loyalty": {
+        "view": true
+      },
+      "customer_subscriptions": {
+        "view": true
+      },
+      "customers": {
+        "edit": true,
+        "view": true,
+        "create": true,
+        "export": true
+      },
+      "dashboard": {
+        "view": true,
+        "export": true
+      },
+      "departments": {
+        "view": true
+      },
+      "depreciation_entries": {
+        "view": true
+      },
+      "depreciation_schedules": {
+        "view": true
+      },
+      "documents": {
+        "view": true
+      },
+      "employees": {
+        "view": true
+      },
+      "end_of_day_reports": {
+        "view": true
+      },
+      "event_sessions": {
+        "view": true
+      },
+      "events": {
+        "view": true
+      },
+      "finance": {
+        "view": true
+      },
+      "fixed_assets": {
+        "view": true
+      },
+      "forecast_models": {
+        "view": true
+      },
+      "forecast_predictions": {
+        "view": true
+      },
+      "gift_cards": {
+        "view": true
+      },
+      "goods_receipts": {
+        "view": true
+      },
+      "hr": {
+        "view": true
+      },
+      "import_history": {
+        "view": true
+      },
+      "inventory": {
+        "view": true
+      },
+      "invitation": {
+        "view": true
+      },
+      "invoices": {
+        "view": true
+      },
+      "issued_tickets": {
+        "view": true
+      },
+      "job_applications": {
+        "view": true
+      },
+      "job_postings": {
+        "view": true
+      },
+      "journals": {
+        "view": true
+      },
+      "loyalty_accounts": {
+        "view": true
+      },
+      "loyalty_ledgers": {
+        "view": true
+      },
+      "loyalty_programs": {
+        "view": true
+      },
+      "members": {
+        "view": true
+      },
+      "membership_tiers": {
+        "view": true
+      },
+      "modules": {
+        "view": true
+      },
+      "notifications": {
+        "view": true
+      },
+      "operations": {
+        "view": true
+      },
+      "pay_stubs": {
+        "view": true
+      },
+      "payments": {
+        "view": true
+      },
+      "performance_goals": {
+        "view": true
+      },
+      "performance_reviews": {
+        "view": true
+      },
+      "pos": {
+        "view": true,
+        "access": true
+      },
+      "sales": {
+        "void": true,
+        "edit": true,
+        "view": true,
+        "create": true
+      },
+      "pos_configuration": {
+        "view": true
+      },
+      "pos_reconciliation": {
+        "view": true
+      },
+      "price_lists": {
+        "view": true
+      },
+      "products": {
+        "view": true,
+        "export": true
+      },
+      "projects": {
+        "view": true
+      },
+      "promotions": {
+        "view": true
+      },
+      "purchase_orders": {
+        "view": true
+      },
+      "receipts": {
+        "view": true
+      },
+      "registers": {
+        "view": true
+      },
+      "reports": {
+        "view": true,
+        "export": true
+      },
+      "reservations": {
+        "view": true
+      },
+      "returns": {
+        "view": true,
+        "create": true
+      },
+      "rma_items": {
+        "view": true
+      },
+      "rma_requests": {
+        "view": true
+      },
+      "schedules": {
+        "view": true
+      },
+      "settings": {
+        "view": true
+      },
+      "shifts": {
+        "view": true
+      },
+      "singletons": {
+        "view": true
+      },
+      "stock_counts": {
+        "view": true
+      },
+      "stock_movements": {
+        "view": true
+      },
+      "stock_transfers": {
+        "view": true
+      },
+      "subscriptions": {
+        "view": true
+      },
+      "suppliers": {
+        "view": true
+      },
+      "support_articles": {
+        "view": true
+      },
+      "support_cases": {
+        "view": true
+      },
+      "table_layouts": {
+        "view": true
+      },
+      "tasks": {
+        "view": true
+      },
+      "tax": {
+        "view": true
+      },
+      "taxrule": {
+        "view": true
+      },
+      "tax_zones": {
+        "view": true
+      },
+      "template": {
+        "view": true
+      },
+      "templates": {
+        "view": true
+      },
+      "ticket_comments": {
+        "view": true
+      },
+      "ticket_types": {
+        "view": true
+      },
+      "tickets": {
+        "view": true
+      },
+      "timesheet_entries": {
+        "view": true
+      },
+      "timesheets": {
+        "view": true
+      },
+      "tip_entries": {
+        "view": true
+      },
+      "tips_reports": {
+        "view": true
+      },
+      "training_courses": {
+        "view": true
+      },
+      "training_enrollments": {
+        "view": true
+      },
+      "user_sessions": {
+        "view": true
+      },
+      "users": {
+        "view": true
+      },
+      "vendor_contracts": {
+        "view": true
+      },
+      "vendors": {
+        "view": true
+      },
+      "warehouse": {
+        "view": true
+      },
+      "webhook": {
+        "view": true
+      },
+      "widget_builder": {
+        "view": true
+      },
+      "widget_catalog": {
+        "view": true
+      },
+      "workflows": {
+        "view": true
+      },
+      "production": {
+        "view": true
+      },
+      "gift_card_ledgers": {
+        "view": true
+      },
+      "giftcard_ledgers": {
+        "view": true
+      }
+    },
+    "raw_payload": {},
+    "created_at": "2025-11-15T22:23:30.936-06:00",
+    "updated_at": "2026-01-24T01:48:54.181-06:00",
+    "deleted_at": null,
+    "created_by_id": "971bbbde-ee6a-5918-8b41-1f93ee54fcc5",
+    "created_by": null,
+    "template_code": "sales_manager",
+    "description": "Manages sales operations, team, and customer relationships",
+    "category": "sales",
+    "base_role_type": "manager",
+    "is_system_template": true,
+    "is_active": true,
+    "usage_count": 0,
+    "version": 1
+  },
+  {
+    "id": "b5ab894e-0f8b-5120-83c0-8cc1e72b055e",
+    "tenant_id": null,
+    "company_id": null,
+    "name": "Inventory Manager",
+    "permissions": {
+      "access_control": {
+        "view": true
+      },
+      "accounting": {
+        "view": true
+      },
+      "accounts": {
+        "view": true
+      },
+      "accounts_payable": {
+        "view": true
+      },
+      "accounts_receivable": {
+        "view": true
+      },
+      "api_documentation": {
+        "view": true
+      },
+      "appointments": {
+        "view": true
+      },
+      "approvals": {
+        "view": true
+      },
+      "asset_categories": {
+        "view": true
+      },
+      "audit_logs": {
+        "view": true
+      },
+      "automation": {
+        "view": true
+      },
+      "b2b_contracts": {
+        "view": true
+      },
+      "b2b_tiers": {
+        "view": true
+      },
+      "benefit_enrollments": {
+        "view": true
+      },
+      "benefit_plans": {
+        "view": true
+      },
+      "billing": {
+        "view": true
+      },
+      "booking_services": {
+        "view": true
+      },
+      "budget_lines": {
+        "view": true
+      },
+      "cashier_sessions": {
+        "view": true
+      },
+      "commission_entries": {
+        "view": true
+      },
+      "commission_rules": {
+        "view": true
+      },
+      "companies": {
+        "view": true
+      },
+      "customer_loyalties": {
+        "view": true
+      },
+      "customer_loyalty": {
+        "view": true
+      },
+      "customer_subscriptions": {
+        "view": true
+      },
+      "customers": {
+        "view": true
+      },
+      "dashboard": {
+        "view": true,
+        "export": true
+      },
+      "departments": {
+        "view": true
+      },
+      "depreciation_entries": {
+        "view": true
+      },
+      "depreciation_schedules": {
+        "view": true
+      },
+      "documents": {
+        "view": true
+      },
+      "employees": {
+        "view": true
+      },
+      "end_of_day_reports": {
+        "view": true
+      },
+      "event_sessions": {
+        "view": true
+      },
+      "events": {
+        "view": true
+      },
+      "finance": {
+        "view": true
+      },
+      "fixed_assets": {
+        "view": true
+      },
+      "forecast_models": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "forecast_predictions": {
+        "view": true,
+        "export": true
+      },
+      "gift_cards": {
+        "view": true
+      },
+      "goods_receipts": {
+        "view": true
+      },
+      "hr": {
+        "view": true
+      },
+      "import_history": {
+        "view": true
+      },
+      "inventory": {
+        "edit": true,
+        "view": true,
+        "create": true
+      },
+      "stockcount": {
+        "create": true
+      },
+      "stockadjustment": {
+        "create": true
+      },
+      "stocktransfer": {
+        "create": true
+      },
+      "invitation": {
+        "view": true
+      },
+      "invoices": {
+        "view": true
+      },
+      "issued_tickets": {
+        "view": true
+      },
+      "job_applications": {
+        "view": true
+      },
+      "job_postings": {
+        "view": true
+      },
+      "journals": {
+        "view": true
+      },
+      "loyalty_accounts": {
+        "view": true
+      },
+      "loyalty_ledgers": {
+        "view": true
+      },
+      "loyalty_programs": {
+        "view": true
+      },
+      "members": {
+        "view": true
+      },
+      "membership_tiers": {
+        "view": true
+      },
+      "modules": {
+        "view": true
+      },
+      "notifications": {
+        "view": true
+      },
+      "operations": {
+        "view": true
+      },
+      "pay_stubs": {
+        "view": true
+      },
+      "payments": {
+        "view": true
+      },
+      "performance_goals": {
+        "view": true
+      },
+      "performance_reviews": {
+        "view": true
+      },
+      "pos": {
+        "view": true
+      },
+      "pos_configuration": {
+        "view": true
+      },
+      "pos_reconciliation": {
+        "view": true
+      },
+      "price_lists": {
+        "view": true
+      },
+      "products": {
+        "edit": true,
+        "view": true,
+        "create": true,
+        "export": true,
+        "import": true
+      },
+      "projects": {
+        "view": true
+      },
+      "promotions": {
+        "view": true
+      },
+      "purchase_orders": {
+        "view": true,
+        "create": true,
+        "approve": true
+      },
+      "receipts": {
+        "view": true
+      },
+      "registers": {
+        "view": true
+      },
+      "reports": {
+        "view": true,
+        "export": true
+      },
+      "reservations": {
+        "view": true
+      },
+      "returns": {
+        "view": true
+      },
+      "rma_items": {
+        "view": true
+      },
+      "rma_requests": {
+        "view": true
+      },
+      "sales": {
+        "view": true
+      },
+      "schedules": {
+        "view": true
+      },
+      "settings": {
+        "view": true
+      },
+      "shifts": {
+        "view": true
+      },
+      "singletons": {
+        "view": true
+      },
+      "stock_counts": {
+        "view": true
+      },
+      "stock_movements": {
+        "edit": true,
+        "view": true,
+        "create": true
+      },
+      "stock_transfers": {
+        "edit": true,
+        "view": true,
+        "create": true,
+        "approve": true
+      },
+      "subscriptions": {
+        "view": true
+      },
+      "suppliers": {
+        "edit": true,
+        "view": true,
+        "create": true
+      },
+      "support_articles": {
+        "view": true
+      },
+      "support_cases": {
+        "view": true
+      },
+      "table_layouts": {
+        "view": true
+      },
+      "tasks": {
+        "view": true
+      },
+      "tax": {
+        "view": true
+      },
+      "taxrule": {
+        "view": true
+      },
+      "tax_zones": {
+        "view": true
+      },
+      "template": {
+        "view": true
+      },
+      "templates": {
+        "view": true
+      },
+      "ticket_comments": {
+        "view": true
+      },
+      "ticket_types": {
+        "view": true
+      },
+      "tickets": {
+        "view": true
+      },
+      "timesheet_entries": {
+        "view": true
+      },
+      "timesheets": {
+        "view": true
+      },
+      "tip_entries": {
+        "view": true
+      },
+      "tips_reports": {
+        "view": true
+      },
+      "training_courses": {
+        "view": true
+      },
+      "training_enrollments": {
+        "view": true
+      },
+      "user_sessions": {
+        "view": true
+      },
+      "users": {
+        "view": true
+      },
+      "vendor_contracts": {
+        "view": true
+      },
+      "vendors": {
+        "view": true
+      },
+      "warehouse": {
+        "view": true,
+        "manage": true
+      },
+      "webhook": {
+        "view": true
+      },
+      "widget_builder": {
+        "view": true
+      },
+      "widget_catalog": {
+        "view": true
+      },
+      "workflows": {
+        "view": true
+      },
+      "production": {
+        "view": true
+      },
+      "gift_card_ledgers": {
+        "view": true
+      },
+      "giftcard_ledgers": {
+        "view": true
+      }
+    },
+    "raw_payload": {},
+    "created_at": "2025-11-15T22:23:30.936-06:00",
+    "updated_at": "2026-01-24T01:48:54.181-06:00",
+    "deleted_at": null,
+    "created_by_id": "971bbbde-ee6a-5918-8b41-1f93ee54fcc5",
+    "created_by": null,
+    "template_code": "inventory_manager",
+    "description": "Oversees inventory, stock movements, and warehouse operations",
+    "category": "inventory",
+    "base_role_type": "manager",
+    "is_system_template": true,
+    "is_active": true,
+    "usage_count": 0,
+    "version": 1
+  },
+  {
+    "id": "ef29628b-1974-5b8d-b504-24189714c90a",
+    "tenant_id": null,
+    "company_id": null,
+    "name": "Senior Accountant",
+    "permissions": {
+      "reports": {
+        "view": true,
+        "export": true
+      },
+      "invoices": {
+        "view": true
+      },
+      "journals": {
+        "edit": true,
+        "post": true,
+        "view": true,
+        "create": true
+      },
+      "customers": {
+        "view": true
+      },
+      "dashboard": {
+        "view": true,
+        "export": true
+      },
+      "suppliers": {
+        "view": true
+      },
+      "accounting": {
+        "edit": true,
+        "post": true,
+        "view": true,
+        "create": true
+      },
+      "trial_balance": {
+        "view": true,
+        "export": true
+      },
+      "general_ledger": {
+        "view": true,
+        "export": true
+      },
+      "chart_of_accounts": {
+        "edit": true,
+        "view": true,
+        "create": true
+      },
+      "accounts_receivable": {
+        "edit": true,
+        "view": true
+      }
+    },
+    "raw_payload": {},
+    "created_at": "2025-11-15T22:23:30.936-06:00",
+    "updated_at": "2026-01-24T01:48:54.181-06:00",
+    "deleted_at": null,
+    "created_by_id": "971bbbde-ee6a-5918-8b41-1f93ee54fcc5",
+    "created_by": null,
+    "template_code": "senior_accountant",
+    "description": "Full accounting access with posting and reconciliation",
+    "category": "finance",
+    "base_role_type": "accountant",
+    "is_system_template": true,
+    "is_active": true,
+    "usage_count": 0,
+    "version": 1
+  },
+  {
+    "id": "145c3d5a-109b-5e76-878b-6064185ad667",
+    "tenant_id": null,
+    "company_id": null,
+    "name": "Store Supervisor",
+    "permissions": {
+      "pos": {
+        "view": true,
+        "access": true
+      },
+      "sales": {
+        "edit": true,
+        "view": true,
+        "create": true
+      },
+      "returns": {
+        "create": true,
+        "view": true,
+        "approve": true
+      },
+      "reports": {
+        "view": true
+      },
+      "products": {
+        "view": true
+      },
+      "customers": {
+        "edit": true,
+        "view": true,
+        "create": true
+      },
+      "dashboard": {
+        "view": true
+      },
+      "inventory": {
+        "view": true
+      }
+    },
+    "raw_payload": {},
+    "created_at": "2025-11-15T22:23:30.936-06:00",
+    "updated_at": "2026-01-24T01:48:54.181-06:00",
+    "deleted_at": null,
+    "created_by_id": "971bbbde-ee6a-5918-8b41-1f93ee54fcc5",
+    "created_by": null,
+    "template_code": "store_supervisor",
+    "description": "Supervises daily store operations and staff",
+    "category": "operations",
+    "base_role_type": "supervisor",
+    "is_system_template": true,
+    "is_active": true,
+    "usage_count": 0,
+    "version": 1
+  },
+  {
+    "id": "17a86b6d-5be4-5664-a362-822799115a28",
+    "tenant_id": null,
+    "company_id": null,
+    "name": "Purchasing Clerk",
+    "permissions": {
+      "products": {
+        "view": true
+      },
+      "inventory": {
+        "view": true
+      },
+      "suppliers": {
+        "edit": true,
+        "view": true,
+        "create": true
+      },
+      "purchasing": {
+        "view": true,
+        "create": true
+      },
+      "goods_receipts": {
+        "edit": true,
+        "view": true,
+        "create": true
+      },
+      "purchase_orders": {
+        "edit": true,
+        "view": true,
+        "create": true
+      }
+    },
+    "raw_payload": {},
+    "created_at": "2025-11-15T22:23:30.936-06:00",
+    "updated_at": "2026-01-24T01:48:54.181-06:00",
+    "deleted_at": null,
+    "created_by_id": "971bbbde-ee6a-5918-8b41-1f93ee54fcc5",
+    "created_by": null,
+    "template_code": "purchasing_clerk",
+    "description": "Handles purchase orders and supplier management",
+    "category": "operations",
+    "base_role_type": "inventory_staff",
+    "is_system_template": true,
+    "is_active": true,
+    "usage_count": 0,
+    "version": 1
+  },
+  {
+    "id": "a546fdaa-013f-51d1-9b3e-fca333c8c650",
+    "tenant_id": null,
+    "company_id": null,
+    "name": "Store Manager",
+    "permissions": {
+      "access_control": {
+        "view": true
+      },
+      "accounting": {
+        "view": true
+      },
+      "accounts": {
+        "view": true
+      },
+      "accounts_payable": {
+        "view": true
+      },
+      "accounts_receivable": {
+        "view": true
+      },
+      "api_documentation": {
+        "view": true
+      },
+      "appointments": {
+        "view": true
+      },
+      "approvals": {
+        "view": true
+      },
+      "asset_categories": {
+        "view": true
+      },
+      "audit_logs": {
+        "view": true
+      },
+      "automation": {
+        "view": true
+      },
+      "b2b_contracts": {
+        "view": true
+      },
+      "b2b_tiers": {
+        "view": true
+      },
+      "benefit_enrollments": {
+        "view": true
+      },
+      "benefit_plans": {
+        "view": true
+      },
+      "billing": {
+        "view": true
+      },
+      "booking_services": {
+        "view": true
+      },
+      "budget_lines": {
+        "view": true
+      },
+      "cashier_sessions": {
+        "view": true
+      },
+      "commission_entries": {
+        "view": true
+      },
+      "commission_rules": {
+        "view": true
+      },
+      "companies": {
+        "view": true
+      },
+      "customer_loyalties": {
+        "view": true
+      },
+      "customer_loyalty": {
+        "view": true
+      },
+      "customer_subscriptions": {
+        "view": true
+      },
+      "customers": {
+        "edit": true,
+        "view": true,
+        "create": true
+      },
+      "dashboard": {
+        "view": true,
+        "export": true
+      },
+      "departments": {
+        "view": true
+      },
+      "depreciation_entries": {
+        "view": true
+      },
+      "depreciation_schedules": {
+        "view": true
+      },
+      "documents": {
+        "view": true
+      },
+      "employees": {
+        "view": true
+      },
+      "end_of_day_reports": {
+        "view": true
+      },
+      "event_sessions": {
+        "view": true
+      },
+      "events": {
+        "view": true
+      },
+      "finance": {
+        "view": true
+      },
+      "fixed_assets": {
+        "view": true
+      },
+      "forecast_models": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "forecast_predictions": {
+        "view": true,
+        "export": true
+      },
+      "gift_cards": {
+        "view": true
+      },
+      "goods_receipts": {
+        "view": true
+      },
+      "hr": {
+        "view": true
+      },
+      "import_history": {
+        "view": true
+      },
+      "inventory": {
+        "edit": true,
+        "view": true,
+        "create": true
+      },
+      "stockcount": {
+        "create": true
+      },
+      "stockadjustment": {
+        "create": true
+      },
+      "invitation": {
+        "view": true
+      },
+      "invoices": {
+        "view": true
+      },
+      "issued_tickets": {
+        "view": true
+      },
+      "job_applications": {
+        "view": true
+      },
+      "job_postings": {
+        "view": true
+      },
+      "journals": {
+        "view": true
+      },
+      "loyalty_accounts": {
+        "view": true
+      },
+      "loyalty_ledgers": {
+        "view": true
+      },
+      "loyalty_programs": {
+        "view": true
+      },
+      "members": {
+        "view": true
+      },
+      "membership_tiers": {
+        "view": true
+      },
+      "modules": {
+        "view": true
+      },
+      "notifications": {
+        "view": true
+      },
+      "operations": {
+        "view": true
+      },
+      "pay_stubs": {
+        "view": true
+      },
+      "payments": {
+        "view": true
+      },
+      "performance_goals": {
+        "view": true
+      },
+      "performance_reviews": {
+        "view": true
+      },
+      "pos": {
+        "view": true,
+        "access": true
+      },
+      "sales": {
+        "void": true,
+        "edit": true,
+        "view": true,
+        "create": true
+      },
+      "cashiersession": {
+        "create": true,
+        "edit": true
+      },
+      "pos_configuration": {
+        "view": true
+      },
+      "pos_reconciliation": {
+        "view": true
+      },
+      "price_lists": {
+        "view": true
+      },
+      "products": {
+        "edit": true,
+        "view": true,
+        "create": true,
+        "export": true
+      },
+      "projects": {
+        "view": true
+      },
+      "promotions": {
+        "view": true
+      },
+      "purchase_orders": {
+        "view": true
+      },
+      "receipts": {
+        "view": true
+      },
+      "registers": {
+        "view": true
+      },
+      "reports": {
+        "view": true,
+        "export": true
+      },
+      "reservations": {
+        "view": true
+      },
+      "returns": {
+        "view": true,
+        "create": true
+      },
+      "rma_items": {
+        "view": true
+      },
+      "rma_requests": {
+        "view": true
+      },
+      "schedules": {
+        "view": true
+      },
+      "settings": {
+        "view": true
+      },
+      "shifts": {
+        "view": true
+      },
+      "singletons": {
+        "view": true
+      },
+      "stock_counts": {
+        "view": true
+      },
+      "stock_movements": {
+        "view": true
+      },
+      "stock_transfers": {
+        "view": true
+      },
+      "subscriptions": {
+        "view": true
+      },
+      "suppliers": {
+        "view": true
+      },
+      "support_articles": {
+        "view": true
+      },
+      "support_cases": {
+        "view": true
+      },
+      "table_layouts": {
+        "view": true
+      },
+      "tasks": {
+        "view": true
+      },
+      "tax": {
+        "view": true
+      },
+      "taxrule": {
+        "view": true
+      },
+      "tax_zones": {
+        "view": true
+      },
+      "template": {
+        "view": true
+      },
+      "templates": {
+        "view": true
+      },
+      "ticket_comments": {
+        "view": true
+      },
+      "ticket_types": {
+        "view": true
+      },
+      "tickets": {
+        "view": true
+      },
+      "timesheet_entries": {
+        "view": true
+      },
+      "timesheets": {
+        "view": true
+      },
+      "tip_entries": {
+        "view": true
+      },
+      "tips_reports": {
+        "view": true
+      },
+      "training_courses": {
+        "view": true
+      },
+      "training_enrollments": {
+        "view": true
+      },
+      "user_sessions": {
+        "view": true
+      },
+      "users": {
+        "view": true
+      },
+      "vendor_contracts": {
+        "view": true
+      },
+      "vendors": {
+        "view": true
+      },
+      "warehouse": {
+        "view": true
+      },
+      "webhook": {
+        "view": true
+      },
+      "widget_builder": {
+        "view": true
+      },
+      "widget_catalog": {
+        "view": true
+      },
+      "workflows": {
+        "view": true
+      },
+      "production": {
+        "view": true
+      },
+      "gift_card_ledgers": {
+        "view": true
+      },
+      "giftcard_ledgers": {
+        "view": true
+      }
+    },
+    "raw_payload": {},
+    "created_at": "2025-11-16T10:45:46.008-06:00",
+    "updated_at": "2026-01-24T01:48:54.181-06:00",
+    "deleted_at": null,
+    "created_by_id": "971bbbde-ee6a-5918-8b41-1f93ee54fcc5",
+    "created_by": null,
+    "template_code": "store_manager",
+    "description": "Complete store operations management",
+    "category": "management",
+    "base_role_type": "manager",
+    "is_system_template": true,
+    "is_active": true,
+    "usage_count": 0,
+    "version": 1
+  },
+  {
+    "id": "a4281f1b-68f6-5760-8b00-9710ab95eddd",
+    "tenant_id": null,
+    "company_id": null,
+    "name": "Head Cashier",
+    "permissions": {
+      "pos": {
+        "view": true,
+        "access": true
+      },
+      "sales": {
+        "void": true,
+        "edit": true,
+        "view": true,
+        "create": true
+      },
+      "reports": {
+        "view": true
+      },
+      "customers": {
+        "edit": true,
+        "view": true,
+        "create": true
+      }
+    },
+    "raw_payload": {},
+    "created_at": "2025-11-16T10:45:46.008-06:00",
+    "updated_at": "2026-01-24T01:48:54.181-06:00",
+    "deleted_at": null,
+    "created_by_id": "971bbbde-ee6a-5918-8b41-1f93ee54fcc5",
+    "created_by": null,
+    "template_code": "head_cashier",
+    "description": "Senior cashier with supervisor permissions",
+    "category": "sales",
+    "base_role_type": "supervisor",
+    "is_system_template": true,
+    "is_active": true,
+    "usage_count": 0,
+    "version": 1
+  },
+  {
+    "id": "b07e1d83-3818-5549-92bc-837d2e8cb106",
+    "tenant_id": null,
+    "company_id": null,
+    "name": "Stock Controller",
+    "permissions": {
+      "products": {
+        "edit": true,
+        "view": true,
+        "export": true
+      },
+      "inventory": {
+        "edit": true,
+        "view": true,
+        "create": true
+      },
+      "stockcount": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "stocktransfer": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "suppliers": {
+        "view": true
+      },
+      "warehouse": {
+        "view": true,
+        "manage": true
+      },
+      "purchase_orders": {
+        "view": true,
+        "receive": true
+      },
+      "stock_movements": {
+        "edit": true,
+        "view": true,
+        "create": true
+      },
+      "stock_transfers": {
+        "edit": true,
+        "view": true,
+        "create": true
+      }
+    },
+    "raw_payload": {},
+    "created_at": "2025-11-16T10:45:46.008-06:00",
+    "updated_at": "2026-01-24T01:48:54.181-06:00",
+    "deleted_at": null,
+    "created_by_id": "971bbbde-ee6a-5918-8b41-1f93ee54fcc5",
+    "created_by": null,
+    "template_code": "stock_controller",
+    "description": "Inventory and warehouse management",
+    "category": "inventory",
+    "base_role_type": "inventory_staff",
+    "is_system_template": true,
+    "is_active": true,
+    "usage_count": 0,
+    "version": 1
+  },
+  {
+    "id": "ff8497ba-d8da-5c68-bc15-a1a1332044a1",
+    "tenant_id": null,
+    "company_id": null,
+    "name": "Finance Officer",
+    "permissions": {
+      "sales": {
+        "view": true
+      },
+      "reports": {
+        "view": true,
+        "export": true
+      },
+      "invoices": {
+        "view": true
+      },
+      "journals": {
+        "edit": true,
+        "post": true,
+        "view": true,
+        "create": true
+      },
+      "dashboard": {
+        "view": true,
+        "export": true
+      },
+      "accounting": {
+        "edit": true,
+        "post": true,
+        "view": true,
+        "create": true
+      },
+      "general_ledger": {
+        "view": true,
+        "export": true
+      },
+      "chart_of_accounts": {
+        "edit": true,
+        "view": true,
+        "create": true
+      }
+    },
+    "raw_payload": {},
+    "created_at": "2025-11-16T10:45:46.008-06:00",
+    "updated_at": "2026-01-24T01:48:54.181-06:00",
+    "deleted_at": null,
+    "created_by_id": "971bbbde-ee6a-5918-8b41-1f93ee54fcc5",
+    "created_by": null,
+    "template_code": "finance_officer",
+    "description": "Accounting and financial operations",
+    "category": "finance",
+    "base_role_type": "accountant",
+    "is_system_template": true,
+    "is_active": true,
+    "usage_count": 0,
+    "version": 1
+  },
+  {
+    "id": "e1c2e628-8497-5aac-84f3-4141c47e98fc",
+    "tenant_id": null,
+    "company_id": null,
+    "name": "Sales Representative",
+    "permissions": {
+      "reports": {
+        "view": true
+      },
+      "invoices": {
+        "view": true,
+        "create": true
+      },
+      "products": {
+        "view": true
+      },
+      "customers": {
+        "edit": true,
+        "view": true,
+        "create": true,
+        "export": true
+      },
+      "dashboard": {
+        "view": true
+      },
+      "sales_orders": {
+        "edit": true,
+        "view": true,
+        "create": true
+      }
+    },
+    "raw_payload": {},
+    "created_at": "2025-11-16T10:45:46.008-06:00",
+    "updated_at": "2026-01-24T01:48:54.181-06:00",
+    "deleted_at": null,
+    "created_by_id": "971bbbde-ee6a-5918-8b41-1f93ee54fcc5",
+    "created_by": null,
+    "template_code": "sales_rep",
+    "description": "Field sales and customer management",
+    "category": "sales",
+    "base_role_type": "sales_rep",
+    "is_system_template": true,
+    "is_active": true,
+    "usage_count": 0,
+    "version": 1
+  },
+  {
+    "id": "85c4ecce-40aa-5e0f-ae47-5c7cda621708",
+    "tenant_id": null,
+    "company_id": null,
+    "name": "Warehouse Supervisor",
+    "permissions": {
+      "reports": {
+        "view": true
+      },
+      "inventory": {
+        "view": true,
+        "edit": true
+      },
+      "stockcount": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "stocktransfer": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "warehouse": {
+        "view": true,
+        "manage": true
+      },
+      "stock_counts": {
+        "view": true,
+        "create": true,
+        "approve": true
+      },
+      "purchase_orders": {
+        "view": true,
+        "receive": true
+      },
+      "stock_movements": {
+        "edit": true,
+        "view": true,
+        "create": true
+      },
+      "stock_transfers": {
+        "view": true,
+        "create": true,
+        "approve": true
+      }
+    },
+    "raw_payload": {},
+    "created_at": "2025-11-16T10:45:46.008-06:00",
+    "updated_at": "2026-01-24T01:48:54.181-06:00",
+    "deleted_at": null,
+    "created_by_id": "971bbbde-ee6a-5918-8b41-1f93ee54fcc5",
+    "created_by": null,
+    "template_code": "warehouse_supervisor",
+    "description": "Warehouse operations oversight",
+    "category": "operations",
+    "base_role_type": "supervisor",
+    "is_system_template": true,
+    "is_active": true,
+    "usage_count": 0,
+    "version": 1
+  }
+]

@@ -1,0 +1,42 @@
+.erp-sub-list {
+  container: subscriptions / inline-size;
+}
+
+.erp-sub-row:focus-within {
+  background: var(--eh-soft, var(--surface-2));
+  box-shadow: inset 2px 0 var(--eh-ink);
+}
+
+.erp-sub-row:focus-within:dir(rtl) {
+  box-shadow: inset -2px 0 var(--eh-ink);
+}
+
+@media (pointer: coarse) {
+  .erp-sub-row .erp-sub-row-values button,
+  .erp-sub-row > a {
+    min-block-size: 2.75rem;
+  }
+}
+
+@container subscriptions (max-width: 27rem) {
+  .erp-sub-row-values {
+    inline-size: 100%;
+    justify-content: space-between;
+  }
+
+  .erp-sub-row-values > .erp-num {
+    min-inline-size: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .erp-sub-row-values [data-print='hide'] {
+    flex-wrap: wrap;
+    justify-content: end;
+    margin-inline-start: auto;
+  }
+
+  .erp-sub-row-values button {
+    min-block-size: 2.25rem;
+  }
+}

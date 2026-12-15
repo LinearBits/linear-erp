@@ -1,0 +1,186 @@
+import { defineEntitySurface } from '@erp/kit/entity';
+
+/**
+ * Payroll's setup, edited by people: the salary components a run applies,
+ * who gets an assigned one, and the income-tax bands.
+ */
+
+export const salaryComponentsSurface = defineEntitySurface({
+  id: 'salary-components',
+  entity: 'SalaryComponent',
+  title: 'Salary components',
+  noun: 'Salary component',
+  description: 'Earnings, deductions, and employer contributions applied when payroll runs.',
+  resource: 'payroll_runs',
+  titleField: 'name',
+  defaultSort: 'name',
+  searchFields: ['name'],
+  allowCreate: true,
+  allowEdit: true,
+  allowDelete: true,
+  fields: [
+    { key: 'name', label: 'Component', type: 'text', required: true, column: true },
+    {
+      key: 'component_type',
+      label: 'Type',
+      type: 'enum',
+      required: true,
+      column: true,
+      defaultValue: 'earning',
+      options: [
+        { value: 'earning', label: 'Earning', tone: 'good' },
+        { value: 'deduction', label: 'Deduction', tone: 'warn' },
+        { value: 'employer_contribution', label: 'Employer contribution', tone: 'accent' },
+      ],
+    },
+    {
+      key: 'calculation_type',
+      label: 'Calculation',
+      type: 'enum',
+      required: true,
+      column: true,
+      defaultValue: 'fixed',
+      options: [
+        { value: 'fixed', label: 'Fixed amount' },
+        { value: 'percentage', label: '% of base salary' },
+      ],
+    },
+    {
+      key: 'amount',
+      label: 'Amount',
+      type: 'money',
+      column: true,
+      hint: 'For a fixed amount.',
+    },
+    {
+      key: 'rate',
+      label: 'Rate',
+      type: 'percent',
+      column: true,
+      hint: 'For a % of base salary.',
+    },
+    {
+      key: 'applies_to',
+      label: 'Applies to',
+      type: 'enum',
+      required: true,
+      column: true,
+      defaultValue: 'all',
+      options: [
+        { value: 'all', label: 'All employees' },
+        { value: 'selected', label: 'Assigned employees' },
+      ],
+      hint: 'Assigned employees are set on Salary assignments.',
+    },
+    { key: 'is_active', label: 'Active', type: 'boolean', column: true, defaultValue: true },
+    {
+      key: 'max_base',
+      label: 'Pay ceiling per month',
+      type: 'money',
+      column: false,
+      hint: 'A rate applies to at most this much pay a month. Blank: no ceiling.',
+    },
+    {
+      key: 'is_taxable',
+      label: 'Taxable',
+      type: 'boolean',
+      column: false,
+      defaultValue: true,
+      hint: 'Earnings only.',
+    },
+    {
+      key: 'deduct_before_tax',
+      label: 'Deduct before tax',
+      type: 'boolean',
+      column: false,
+      hint: 'Deductions only: reduces taxable pay.',
+    },
+    { key: 'description', label: 'Description', type: 'longtext', column: false },
+  ],
+});
+
+export const salaryAssignmentsSurface = defineEntitySurface({
+  id: 'salary-assignments',
+  entity: 'EmployeeSalaryComponent',
+  title: 'Salary assignments',
+  noun: 'Salary assignment',
+  description:
+    'Which employees get a component that applies to assigned employees, at their own amount or rate.',
+  resource: 'payroll_runs',
+  titleField: 'employee_id',
+  defaultSort: '-created_at',
+  allowCreate: true,
+  allowEdit: true,
+  allowDelete: true,
+  fields: [
+    {
+      key: 'employee_id',
+      label: 'Employee',
+      type: 'ref',
+      refEntity: 'Employee',
+      required: true,
+      column: true,
+    },
+    {
+      key: 'salary_component_id',
+      label: 'Component',
+      type: 'ref',
+      refEntity: 'SalaryComponent',
+      autoSelect: 'sole',
+      required: true,
+      column: true,
+    },
+    {
+      key: 'amount',
+      label: 'Amount',
+      type: 'money',
+      column: true,
+      hint: 'Blank: the component amount.',
+    },
+    {
+      key: 'rate',
+      label: 'Rate',
+      type: 'percent',
+      column: true,
+      hint: 'Blank: the component rate.',
+    },
+    { key: 'notes', label: 'Notes', type: 'longtext', column: false },
+    { key: 'created_at', label: 'Assigned', type: 'datetime', column: true, readOnly: true },
+  ],
+});
+
+export const taxBracketsSurface = defineEntitySurface({
+  id: 'tax-brackets',
+  entity: 'PayrollTaxBracket',
+  title: 'Tax brackets',
+  noun: 'Tax bracket',
+  description:
+    'Annual income-tax bands. Payroll needs active bands, with “Up to” left blank on the top band.',
+  resource: 'payroll_runs',
+  titleField: 'name',
+  defaultSort: 'sort_order',
+  allowCreate: true,
+  allowEdit: true,
+  allowDelete: true,
+  fields: [
+    { key: 'name', label: 'Band', type: 'text', required: true, column: true },
+    {
+      key: 'up_to',
+      label: 'Up to (annual)',
+      type: 'money',
+      column: true,
+      hint: 'Blank on the top band.',
+    },
+    {
+      key: 'rate',
+      label: 'Tax rate',
+      type: 'percent',
+      required: true,
+      column: true,
+      defaultValue: 0,
+    },
+    { key: 'sort_order', label: 'Order', type: 'integer', column: true },
+    { key: 'is_active', label: 'Active', type: 'boolean', column: true, defaultValue: true },
+    { key: 'description', label: 'Description', type: 'longtext', column: false },
+  ],
+});

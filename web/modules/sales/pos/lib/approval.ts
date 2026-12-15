@@ -1,0 +1,276 @@
+import type { ErpRecord } from '@erp/kit/entity';
+import { ErpApiError } from '@erp-platform/api/http';
+
+/**
+ * Manager approval at the till. Checkout and returns refuse a step over the
+ * cashier's limit with `details.reason = approval_required` and the binding
+ * an approval must carry (action, resource, amount). A manager approves that
+ * exact binding — with their PIN or sign-in at the till, or from another
+ * device through a remote request — and the till retries the step with the
+ * server-minted token in the field that step reads. Nothing here decides
+ * money: the server re-checks the approver's own limit when it spends it.
+ */
+
+type ApprovalAction =
+  | 'apply_discount'
+  | 'void_sale'
+  | 'process_return'
+  | 'cash_refund'
+  | 'open_session'
+  | 'close_session_with_variance'
+  | 'cash_out'
+  | 'return_window_override';
+
+/** The request field each step reads its approval token from. */
+const TOKEN_FIELD: Readonly<Record<ApprovalAction, string>> = {
+  apply_discount: 'discount_approval_token',
+  void_sale: 'approval_token',
+  process_return: 'approval_token',
+  cash_refund: 'cash_refund_approval_token',
+  open_session: 'approval_token',
+  close_session_with_variance: 'approval_token',
+  cash_out: 'approval_token',
+  return_window_override: 'window_override_token',
+};
+
+const TITLES: Readonly<Record<ApprovalAction, string>> = {
+  apply_discount: 'Discount over the limit',
+  void_sale: 'Void a sale',
+  process_return: 'Refund over the limit',
+  cash_refund: 'Cash back on a card sale',
+  open_session: 'Approve opening cash',
+  close_session_with_variance: 'Approve drawer difference',
+  cash_out: 'Approve cash paid out',
+  return_window_override: 'Return after the return window',
+};
+
+export interface ApprovalNeed {
+  readonly action: ApprovalAction;
+  /** What the approval is bound to: the till session (discounts) or the sale (refunds). */
+  readonly resourceId: string;
+  /** The bound amount; the server compares it to a minor unit. */
+  readonly amount: number | null;
+  /** The server's own words for why. */
+  readonly message: string;
+  /** A token was offered and refused (expired, the approver's limit too low): ask again. */
+  readonly refused: boolean;
+  readonly tokenField: string;
+  readonly title: string;
+}
+
+function isAction(value: unknown): value is ApprovalAction {
+  return typeof value === 'string' && Object.hasOwn(TOKEN_FIELD, value);
+}
+
+function finite(value: unknown): number | null {
+  const n = typeof value === 'number' ? value : typeof value === 'string' ? Number(value) : NaN;
+  return Number.isFinite(n) ? n : null;
+}
+
+const NEEDS_APPROVAL = new Set([
+  'approval_required',
+  'approval_refused',
+  'approver_limit_exceeded',
+  'manager_approval_required',
+  'variance_approval_required',
+  'cash_out_approval_required',
+  'return_window_expired',
+]);
+
+/**
+ * The approval a refused step asks for, or null when the refusal is about
+ * something else. A refund names no resource (it is the sale being returned),
+ * so `saleId` fills it in.
+ */
+export function approvalNeedFrom(
+  err: unknown,
+  context: { readonly saleId?: string | undefined } = {},
+): ApprovalNeed | null {
+  if (!(err instanceof ErpApiError) || ![403, 422].includes(err.status)) return null;
+  const details =
+    err.details && typeof err.details === 'object'
+      ? (err.details as Record<string, unknown>)
+      : null;
+  if (!details) return null;
+  const reason = String(details['reason'] ?? '');
+  const action = details['approval_action'];
+  if (!NEEDS_APPROVAL.has(reason) || !isAction(action)) return null;
+  const tillControl =
+    action === 'open_session' || action === 'close_session_with_variance' || action === 'cash_out';
+  // A return past its window is refused as a validation error (422), not a 403.
+  const windowOverride = action === 'return_window_override';
+  if (!tillControl && !windowOverride && err.status !== 403) return null;
+  const resourceId =
+    typeof details['resource_id'] === 'string' && details['resource_id']
+      ? details['resource_id']
+      : action === 'process_return' || windowOverride
+        ? (context.saleId ?? '')
+        : '';
+  if (!resourceId) return null;
+  const amount = finite(details['amount']) ?? finite(details['net_refund']);
+  if (tillControl && (amount === null || amount < 0)) return null;
+  return {
+    action,
+    resourceId,
+    amount,
+    message: err.message,
+    refused: reason === 'approval_refused' || reason === 'approver_limit_exceeded',
+    tokenField: TOKEN_FIELD[action],
+    title: TITLES[action],
+  };
+}
+
+/** The approval target every way of approving sends (`approval_action`, `_resource_id`, `_amount`). */
+export function approvalTarget(need: ApprovalNeed): Record<string, unknown> {
+  return {
+    approval_action: need.action,
+    approval_resource_id: need.resourceId,
+    ...(need.amount !== null ? { approval_amount: need.amount } : {}),
+  };
+}
+
+/** A PIN or sign-in check answers `{ success, data: { approval_token } }`; some paths unwrap `data`. */
+export function tokenFrom(res: unknown): string | null {
+  if (!res || typeof res !== 'object') return null;
+  const top = res as Record<string, unknown>;
+  const data =
+    top['data'] && typeof top['data'] === 'object' ? (top['data'] as Record<string, unknown>) : top;
+  const token = data['approval_token'] ?? top['approval_token'];
+  return typeof token === 'string' && token.trim() ? token.trim() : null;
+}
+
+type RemoteStatus = 'pending' | 'approved' | 'rejected' | 'cancelled' | 'expired';
+
+export interface RemoteOutcome {
+  readonly status: RemoteStatus;
+  readonly token: string | null;
+  readonly decidedBy: string;
+}
+
+const REMOTE_STATUSES: readonly RemoteStatus[] = [
+  'pending',
+  'approved',
+  'rejected',
+  'cancelled',
+  'expired',
+];
+
+/** What `claimPosRemoteApproval` reported; an unknown status reads as still pending. */
+export function remoteOutcome(res: unknown): RemoteOutcome {
+  const row = res && typeof res === 'object' ? (res as Record<string, unknown>) : {};
+  const raw = String(row['status'] ?? '').toLowerCase();
+  const status = REMOTE_STATUSES.find((s) => s === raw) ?? 'pending';
+  const token = typeof row['approval_token'] === 'string' ? row['approval_token'].trim() : '';
+  return {
+    status,
+    token: token || null,
+    decidedBy: String(row['approved_by_name'] ?? '').trim(),
+  };
+}
+
+/** How long a remote request waits for an answer (the server's TTL). */
+const REMOTE_TTL_MS = 10 * 60_000;
+
+/** Quick at first (a manager standing nearby), then easing off to every 4 s. */
+export function pollDelayMs(attempt: number): number {
+  return Math.min(4000, 1500 + Math.max(0, attempt) * 500);
+}
+
+/** `m:ss` left of a request sent at `sentAt`; `0:00` once it has run out. */
+export function timeLeft(sentAt: number, now: number, ttl = REMOTE_TTL_MS): string {
+  const left = Math.max(0, Math.ceil((sentAt + ttl - now) / 1000));
+  return `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+}
+
+/** One request waiting on the manager's screen. */
+export interface TillRequest {
+  readonly id: string;
+  readonly action: string;
+  readonly title: string;
+  readonly resourceId: string;
+  /** The bound amount (sent back verbatim when deciding), or null when none is bound. */
+  readonly boundAmount: number | null;
+  /** What is at stake for display: the bound amount, or the sale total for a void. */
+  readonly shownAmount: number | null;
+  readonly cashier: string;
+  readonly register: string;
+  readonly reason: string;
+  readonly submittedAt: number | null;
+  readonly stale: boolean;
+}
+
+const OTHER_TITLES: Readonly<Record<string, string>> = {
+  void_sale: 'Void a sale',
+  open_session: 'Open a till',
+  close_session_with_variance: 'Close a till with a difference',
+  force_close_session: 'Force-close a till',
+  return_window_override: 'Return after the return window',
+  reset_gift_card_pin: 'Reset a gift card PIN',
+  resolve_offline_return: 'Settle an offline return',
+  discard_offline_sale: 'Discard an offline sale',
+  petty_cash: 'Petty cash',
+  cash_out: 'Cash out of the drawer',
+};
+
+function actionTitle(action: string): string {
+  return isAction(action)
+    ? TITLES[action]
+    : (OTHER_TITLES[action] ?? action.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()));
+}
+
+function obj(value: unknown): Record<string, unknown> {
+  if (typeof value === 'string') {
+    try {
+      const parsed: unknown = JSON.parse(value);
+      return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {};
+    } catch {
+      return {};
+    }
+  }
+  return value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
+}
+
+/** A pending POS approval row (`ApprovalWorkflow`, entity type `POSApproval`) for display. */
+export function tillRequestFrom(row: ErpRecord, now: number): TillRequest | null {
+  const id = typeof row.id === 'string' ? row.id : '';
+  const payload = obj(row['raw_payload']);
+  const binding = obj(payload['binding']);
+  const meta = obj(payload['metadata']);
+  const action = String(binding['action'] ?? meta['action'] ?? '');
+  const resourceId = String(binding['resource_id'] ?? '');
+  if (!id || !action || !resourceId) return null;
+  const boundAmount = 'amount' in binding ? finite(binding['amount']) : null;
+  const submitted = Date.parse(String(meta['submitted_at'] ?? row['created_at'] ?? ''));
+  const submittedAt = Number.isNaN(submitted) ? null : submitted;
+  return {
+    id,
+    action,
+    title: actionTitle(action),
+    resourceId,
+    boundAmount,
+    shownAmount: boundAmount ?? finite(meta['amount']),
+    cashier: String(meta['cashier_name'] ?? '').trim(),
+    register: String(meta['register_name'] ?? '').trim(),
+    reason: String(meta['reason'] ?? '').trim(),
+    submittedAt,
+    stale: submittedAt !== null && now - submittedAt > REMOTE_TTL_MS,
+  };
+}
+
+/** The `decidePosRemoteApproval` request: what the manager was shown must still match. */
+export function decisionPayload(
+  request: TillRequest,
+  decision: 'approve' | 'reject',
+  approverName: string,
+  reason: string,
+): Record<string, unknown> {
+  return {
+    id: request.id,
+    decision,
+    approval_action: request.action,
+    approval_resource_id: request.resourceId,
+    approval_amount: request.boundAmount,
+    approver_name: approverName.trim(),
+    ...(reason.trim() ? { reason: reason.trim() } : {}),
+  };
+}

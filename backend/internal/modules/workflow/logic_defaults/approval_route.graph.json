@@ -1,0 +1,35 @@
+{
+  "nodes": [
+    {
+      "id": "in",
+      "type": "logic-input",
+      "name": "Input",
+      "position": { "x": 80, "y": 200 }
+    },
+    {
+      "id": "route",
+      "type": "decision-table",
+      "name": "Approval routing",
+      "position": { "x": 280, "y": 200 },
+      "metadata": { "tableId": "platform-default" }
+    },
+    {
+      "id": "wait",
+      "type": "logic-wait-signal",
+      "name": "Await approver",
+      "position": { "x": 480, "y": 200 },
+      "metadata": { "signalName": "approval.decision", "skipWhen": "auto_approve == true" }
+    },
+    {
+      "id": "out",
+      "type": "logic-output",
+      "name": "Output",
+      "position": { "x": 680, "y": 200 }
+    }
+  ],
+  "edges": [
+    { "source": "in", "target": "route", "sourceOutput": "payload", "targetInput": "input" },
+    { "source": "route", "target": "wait", "sourceOutput": "context", "targetInput": "context" },
+    { "source": "wait", "target": "out", "sourceOutput": "result", "targetInput": "result" }
+  ]
+}

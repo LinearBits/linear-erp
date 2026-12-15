@@ -1,0 +1,28 @@
+name: Documentation request
+description: Request a walkthrough or correct an unclear instruction.
+labels: ["documentation", "needs triage"]
+body:
+  - type: markdown
+    attributes:
+      value: "Use [private reporting](https://github.com/LinearBits/linear-erp-oss/blob/main/SECURITY.md) for security issues. Remove secrets, private URLs and personal data before posting."
+  - type: textarea
+    id: detail-1
+    attributes:
+      label: "Page or task"
+      description: "Which module, role and transaction are involved? Include the link or file name if it exists."
+    validations:
+      required: true
+  - type: textarea
+    id: detail-2
+    attributes:
+      label: "What is missing or unclear?"
+      description: "Mention where you got stuck or what the current text gets wrong."
+    validations:
+      required: true
+  - type: textarea
+    id: detail-3
+    attributes:
+      label: "Suggested improvement"
+      description: "Describe a useful example, correction or source someone can verify."
+    validations:
+      required: false

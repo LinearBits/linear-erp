@@ -1,0 +1,361 @@
+import { useMemo, useRef, useState } from 'react';
+import {
+  Banknote,
+  Building2,
+  Calculator,
+  CircleDollarSign,
+  Landmark,
+  ReceiptText,
+  Scale,
+  Users,
+} from 'lucide-react';
+import { chromeText, cn, EmptyState, focusRing, Skeleton } from '@linearbits/sdk/ui';
+import type { ErpRecord } from '@erp/kit/entity';
+import { countOf, formatCount, formatDate, formatMoney } from '@erp/kit/format';
+import { collectPages } from '@erp/kit/collectPages';
+import { callErpFunction, getEntity, listEntities } from '@erp-platform/api/client';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
+import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
+import { useQueryParam } from '@erp/hooks/useQueryParam';
+import { erpModulePath } from '@erp/erpPaths';
+import type { DataTableColumn } from '@erp/components/DataTable';
+import { ErpPage } from '@erp/components/ErpPage';
+import { useFocusRescue } from '@erp/components/focusRescue';
+import { ErpStack } from '@erp/components/PageKit';
+import { RefreshButton } from '@erp/components/RefreshButton';
+import { Timestamp } from '@erp/components/Timestamp';
+import { StatTile } from '@erp/components/charts/StatParts';
+import { KpiStrip, KpiStripSkeleton, SeeAll, StatusChip } from '@erp/components/CommerceBlocks';
+import { LoadFailed } from '@erp/components/HubParts';
+import { loadFailureKind } from '../lib/failure';
+import { dayLabel, firstDay, periodLabel } from '../lib/labels';
+import { runDetailPath, RUNS_PATH } from '../lib/paths';
+import { readBankFile, runEmployerCost, visibleRunPayslips } from '../lib/payslip';
+import { num, text } from '../lib/values';
+import { PAYROLL_RUN_ACTIONS, payrollRunStatusOption } from '../runLifecycle';
+import { BankFileSection } from '../ui/BankFileSection';
+import { DayStamp } from '../ui/DayStamp';
+import { RecordPicker } from '../ui/RecordPicker';
+import { RunPayslips } from '../ui/RunPayslips';
+import { RunSteps } from '../ui/RunSteps';
+import { SectionLoadFailed } from '../ui/SectionLoadFailed';
+
+const SLIP_FIELDS = [
+  'id',
+  'employee_id',
+  'employee_name',
+  'gross_pay',
+  'total_deductions',
+  'tax_amount',
+  'net_pay',
+  'status',
+  'currency',
+];
+const PICK_FIELDS = [
+  'id',
+  'run_number',
+  'period_start',
+  'period_end',
+  'employee_count',
+  'total_net',
+  'status',
+  'currency',
+];
+
+/** No `?id=`: the latest runs to open. */
+function PickRun() {
+  const currency = useErpCurrency();
+  const columns: DataTableColumn<ErpRecord>[] = [
+    {
+      key: 'run',
+      header: 'Run',
+      render: (r) => (
+        <span className="font-medium text-ink">{String(r['run_number'] ?? '') || 'Run'}</span>
+      ),
+    },
+    { key: 'period', header: 'Period', render: periodLabel },
+    {
+      key: 'employees',
+      header: 'Employees',
+      align: 'right',
+      render: (r) => formatCount(num(r['employee_count'])),
+    },
+    {
+      key: 'net',
+      header: 'Net pay',
+      align: 'right',
+      render: (r) => formatMoney(num(r['total_net']), String(r['currency'] ?? '') || currency),
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      render: (r) => <StatusChip option={payrollRunStatusOption(r['status'])} />,
+    },
+  ];
+  return (
+    <RecordPicker
+      icon={Banknote}
+      title="Payroll run"
+      description="One run in full: what it pays and withholds, its payslips, its bank file, and its next step."
+      heading="Open a run"
+      seeAll={{ to: RUNS_PATH, label: 'All runs' }}
+      what="the runs"
+      noun="run"
+      tableLabel="Recent payroll runs"
+      columns={columns}
+      query={{ entity: 'PayrollRun', size: 12, sort: '-period_start', fields: PICK_FIELDS }}
+      recordPath={runDetailPath}
+      empty={{
+        icon: <Calculator />,
+        title: 'No payroll runs yet',
+        hint: 'Calculate a pay period on Run payroll first.',
+      }}
+    />
+  );
+}
+
+/**
+ * `/erp/payroll/run-detail?id=…` (linear-erp `PayrollRunDetail`): a run's
+ * totals, notes, payslips and bank file, with its next lifecycle step.
+ */
+export default function PayrollRunDetailPage() {
+  const [idParam] = useQueryParam('id', '');
+  const id = idParam.trim();
+  if (!id) return <PickRun />;
+  return <RunDetail key={id} id={id} />;
+}
+
+function RunDetail({ id }: { readonly id: string }) {
+  const can = useErpCan();
+  const fallbackCurrency = useErpCurrency();
+  const [showBank, setShowBank] = useState(false);
+
+  const run = useReviewResource(`entity:PayrollRun:payroll-record:${id}`, (signal) =>
+    getEntity('PayrollRun', id, signal),
+  );
+  const canSlips = can('payslips:view');
+  const slips = useReviewResource(canSlips ? `entity:Payslip:payroll-run:${id}` : null, (signal) =>
+    collectPages(
+      (page, size) =>
+        listEntities('Payslip', {
+          filter: { payroll_run_id: id },
+          fields: SLIP_FIELDS,
+          page,
+          size,
+          signal,
+        }),
+      { maxPages: 10 },
+    ),
+  );
+
+  const record = run.data;
+  const status = text(record?.['status']);
+  // A run sent for approval is decided in the Approvals inbox: approving it here is refused.
+  const chain = useReviewResource(
+    status === 'calculated' ? `entity:ApprovalWorkflow:payroll-run:${id}` : null,
+    async (signal) => {
+      const page = await listEntities('ApprovalWorkflow', {
+        size: 1,
+        filter: { entity_type: 'payroll_run', entity_id: id, status: 'pending' },
+        fields: ['id'],
+        signal,
+      });
+      return page.items.length > 0;
+    },
+  );
+  const chained = chain.data === true;
+  const steps = useMemo(
+    () =>
+      chained
+        ? PAYROLL_RUN_ACTIONS.filter((a) => a.id !== 'submit' && a.id !== 'approve')
+        : PAYROLL_RUN_ACTIONS,
+    [chained],
+  );
+  const currency = text(record?.['currency']) || fallbackCurrency;
+  const money = (value: unknown) => formatMoney(num(value), currency);
+  const bankable = (status === 'approved' || status === 'paid') && can('payroll_runs:edit');
+  const bank = useReviewResource(
+    showBank && bankable ? `payroll:bank-file:${id}` : null,
+    async (signal) =>
+      readBankFile(
+        await callErpFunction<unknown>('getPayrollBankFile', { payroll_run_id: id }, signal),
+      ),
+  );
+
+  const live = useMemo(
+    () => visibleRunPayslips(slips.data?.items ?? [], status),
+    [slips.data, status],
+  );
+  const notes = text(record?.['notes']);
+  const approvedAt = record?.['approved_at'];
+  const name = (record && String(record['run_number'] ?? '')) || 'Payroll run';
+
+  const refresh = () => {
+    run.reload();
+    chain.reload();
+    slips.reload();
+    bank.reload();
+  };
+  const bandRef = useRef<HTMLElement>(null);
+  const landOnBand = useFocusRescue(bandRef);
+  const afterStep = () => {
+    landOnBand(bandRef);
+    invalidateErpResources('entity:PayrollRun:');
+    invalidateErpResources('entity:Payslip:');
+    invalidateErpResources('entity:ApprovalWorkflow:payroll-run:');
+    invalidateErpResources('payroll:');
+  };
+
+  return (
+    <ErpPage
+      icon={Banknote}
+      eyebrow="Payroll run"
+      title={record ? name : 'Payroll run'}
+      description={
+        record ? `${periodLabel(record)} · pays ${dayLabel(record['pay_date'])}` : undefined
+      }
+      actions={
+        <>
+          {record && (
+            <RunSteps
+              record={record}
+              actions={steps}
+              resource="payroll_runs"
+              onDone={afterStep}
+              title={name}
+            />
+          )}
+          <RefreshButton
+            loading={run.loading || slips.loading || bank.loading}
+            onClick={refresh}
+            updatedAt={canSlips ? [run.updatedAt, slips.updatedAt] : run.updatedAt}
+          />
+        </>
+      }
+    >
+      {run.error && !record ? (
+        <LoadFailed title="Could not load this run." error={run.error} onRetry={run.reload} />
+      ) : !record ? (
+        <ErpStack role="status" aria-label="Loading the run">
+          <Skeleton className="h-14 w-full" />
+          <KpiStripSkeleton essential count={6} />
+          <Skeleton className="h-48 w-full" />
+        </ErpStack>
+      ) : (
+        <ErpStack>
+          <SectionLoadFailed
+            kind={loadFailureKind([run])}
+            what="the latest run; the last one read is shown"
+            error={run.error}
+            onRetry={run.reload}
+          />
+          <section
+            ref={bandRef}
+            aria-label="Run"
+            tabIndex={-1}
+            className={cn(
+              focusRing,
+              'erp-band flex flex-wrap items-center gap-3 rounded-[var(--radius)] border px-3 py-2.5',
+            )}
+          >
+            <span aria-hidden="true" className="erp-chip erp-chip--solid size-10">
+              <Banknote className="size-5" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="flex flex-wrap items-center gap-2">
+                <span className={cn(chromeText.title, 'truncate text-ink')}>{name}</span>
+                <StatusChip option={payrollRunStatusOption(status)} />
+              </p>
+              <p className={cn(chromeText.xs, 'mt-0.5 text-ink3')}>
+                {`Period ${periodLabel(record)} · pay date `}
+                <DayStamp day={firstDay(record['pay_date'])} />
+                {formatDate(approvedAt) && (
+                  <>
+                    {' · approved '}
+                    <Timestamp value={approvedAt} show="date" />
+                  </>
+                )}
+              </p>
+            </div>
+            {chained && (
+              <SeeAll to={erpModulePath('operations', 'approvals')} data-print="hide">
+                Waiting for approval: decide it in Approvals
+              </SeeAll>
+            )}
+            <SeeAll to={`${RUNS_PATH}?record=${encodeURIComponent(id)}`} data-print="hide">
+              In Payroll runs
+            </SeeAll>
+          </section>
+
+          {notes && (
+            <p
+              role="note"
+              className={cn(
+                chromeText.sm,
+                'rounded-[var(--radius)] border px-3 py-2 whitespace-pre-line',
+                status === 'error'
+                  ? 'border-bad bg-badbg text-bad'
+                  : 'border-[var(--eh-line)] bg-[var(--eh-soft)] text-ink2',
+              )}
+            >
+              {notes}
+            </p>
+          )}
+
+          <KpiStrip label="Run totals" essential>
+            <StatTile
+              label="Net pay"
+              value={money(record['total_net'])}
+              icon={CircleDollarSign}
+              tone="good"
+            />
+            <StatTile label="Gross pay" value={money(record['total_gross'])} icon={Banknote} />
+            <StatTile label="Income tax" value={money(record['total_tax'])} icon={Landmark} />
+            <StatTile label="Deductions" value={money(record['total_deductions'])} icon={Scale} />
+            <StatTile
+              label="Employer cost"
+              value={money(runEmployerCost(record))}
+              hint="On top of gross pay"
+              icon={Building2}
+            />
+            <StatTile
+              label="Employees"
+              value={formatCount(num(record['employee_count']))}
+              hint={canSlips && slips.data ? countOf(live.length, 'payslip') : undefined}
+              icon={Users}
+            />
+          </KpiStrip>
+
+          {canSlips && (
+            <RunPayslips
+              runName={name}
+              runStatus={status}
+              slips={slips}
+              live={live}
+              money={money}
+            />
+          )}
+
+          {bankable && (
+            <BankFileSection
+              runName={name}
+              prepared={showBank}
+              onPrepare={() => setShowBank(true)}
+              bank={bank}
+              money={money}
+            />
+          )}
+
+          {!canSlips && (
+            <EmptyState
+              icon={<ReceiptText />}
+              title="Payslips are hidden"
+              hint="Viewing payslips needs payslip access."
+            />
+          )}
+        </ErpStack>
+      )}
+    </ErpPage>
+  );
+}

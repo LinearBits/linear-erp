@@ -1,0 +1,16 @@
+# recommendations.personalized_recs  (RetrievalTask)
+# maps onto linearml_erp.core.schemas.TaskConfig
+epochs: 6
+batch_size: 1024
+learning_rate: 0.001
+val_split: 0.2
+test_split: 0.1
+seed: 42
+acceptance_min_metrics:
+  score_mode: 1.0
+  n_events: 100.0
+  n_items: 10.0
+promotion_metric: score_mode
+promotion_direction: maximize
+promotion_min_delta: 0.0
+promotion_require_acceptance: true

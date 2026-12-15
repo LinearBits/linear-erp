@@ -1,0 +1,13 @@
+[
+  {
+    "name": "default",
+    "label": "Price of 100",
+    "description": "The default guard allows every price.",
+    "input": {
+      "amount": 100
+    },
+    "expected": {
+      "allowed": true
+    }
+  }
+]

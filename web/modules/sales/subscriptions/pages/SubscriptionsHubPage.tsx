@@ -1,0 +1,413 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  AlarmClock,
+  CalendarClock,
+  ChartPie,
+  CirclePause,
+  Layers,
+  Plus,
+  Repeat,
+  TrendingDown,
+  Wallet,
+} from 'lucide-react';
+import { Btn, chromeText, cn, EmptyState, Skeleton, useToast } from '@linearbits/sdk/ui';
+import { erpModulePath } from '@erp/erpPaths';
+import { addDays, isoDayOf, localIsoDay } from '@erp/kit/days';
+import type { ErpEntityAction, ErpRecord } from '@erp/kit/entity';
+import { countOf, formatCount, formatMoney, formatPercent } from '@erp/kit/format';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
+import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
+import { useScreenPref } from '@erp/hooks/useScreenPref';
+import { ButtonLink } from '@erp/components/ButtonLink';
+import { BreakdownList, StatTile } from '@erp/components/charts/StatParts';
+import { StatusMix } from '@erp/components/charts/StatusMix';
+import { ErpPage } from '@erp/components/ErpPage';
+import { ErpColumns, ErpSection, ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
+import { NewButton } from '@erp/components/NewButton';
+import { RefreshButton } from '@erp/components/RefreshButton';
+import { Segments } from '@erp/components/Segments';
+import {
+  KpiStrip,
+  KpiStripSkeleton,
+  LoadFailed as RefreshFailed,
+  SeeAll,
+} from '@erp/components/CommerceBlocks';
+import { LoadFailed } from '@erp/components/HubParts';
+import { loadSubscriptions, STATUSES } from '../lib/subscriptionsData';
+import {
+  cancelledSince,
+  churnRate,
+  cycleLabel,
+  monthlyAmount,
+  planMix,
+  quickActions,
+  recurringRevenue,
+  renewalsDue,
+  subscriptionCurrency,
+  subscriptionTotals,
+} from '../lib/subscriptionsHub';
+import { SUBSCRIPTION_STATUSES } from '../statuses';
+import { DeferredRevenue } from '../ui/DeferredRevenue';
+import { NextBill } from '../ui/NextBill';
+import { StepDialog, type PendingStep } from '../ui/StepDialog';
+import { stepKey, SubList } from '../ui/SubscriptionList';
+
+const CHURN_DAYS = 30;
+
+type Horizon = '7' | '14' | '30';
+const HORIZONS: readonly { value: Horizon; label: string; phrase: string }[] = [
+  { value: '7', label: '7 days', phrase: 'the next week' },
+  { value: '14', label: '14 days', phrase: 'the next two weeks' },
+  { value: '30', label: '30 days', phrase: 'the next 30 days' },
+];
+const HORIZON_VALUES = HORIZONS.map((h) => h.value);
+
+/**
+ * `/erp/subscriptions`: recurring revenue (linear-erp `domains/subscriptions`
+ * dashboard): monthly recurring revenue, what is active, overdue, and
+ * paused, cancellations over the last 30 days, renewals coming up, and
+ * pause / resume / cancel without leaving the page.
+ */
+export default function SubscriptionsHubPage() {
+  const can = useErpCan();
+  const toast = useToast();
+  const currency = useErpCurrency();
+  const money = (totals: ReadonlyMap<string | undefined, number>, multiplier = 1) =>
+    [...totals].map(([code, amount]) => formatMoney(amount * multiplier, code)).join(' · ') ||
+    formatMoney(0, currency);
+  const [horizonDays, setHorizonDays] = useScreenPref<Horizon>('renewalDays', '14', {
+    allowed: HORIZON_VALUES,
+  });
+  const [perMonth, setPerMonth] = useScreenPref<boolean>('monthlyAmounts', false);
+  const horizonPhrase = HORIZONS.find((h) => h.value === horizonDays)?.phrase ?? '';
+  const today = localIsoDay();
+  const horizon = addDays(today, Number(horizonDays));
+  const churnFrom = addDays(today, -(CHURN_DAYS - 1));
+  const data = useReviewResource(`entity:CustomerSubscription:hub:${churnFrom}`, (signal) =>
+    loadSubscriptions(signal, churnFrom),
+  );
+  const [pending, setPending] = useState<PendingStep | null>(null);
+  const [runningStep, setRunningStep] = useState<string | null>(null);
+  const firstLoad = data.loading && !data.data;
+  const failed = Boolean(data.error) && !data.data;
+
+  const billing = useMemo(() => data.data?.billing ?? [], [data.data]);
+  const mrr = useMemo(() => recurringRevenue(billing, currency), [billing, currency]);
+  const due = useMemo(() => renewalsDue(billing, today, horizon), [billing, today, horizon]);
+  const dueTotal = useMemo(() => subscriptionTotals(due, currency), [due, currency]);
+  const overdue = useMemo(
+    () => billing.filter((s) => String(s['status'] ?? '') === 'overdue'),
+    [billing],
+  );
+  const left = useMemo(
+    () => cancelledSince(data.data?.cancelled ?? [], churnFrom),
+    [data.data, churnFrom],
+  );
+  const lostMrr = subscriptionTotals(left, currency, monthlyAmount);
+  const counts = data.data?.counts;
+  const running = counts ? counts.active + counts.overdue + counts.paused : 0;
+  const churn = churnRate(left.length, running);
+  const plans = useMemo(() => planMix(billing, currency), [billing, currency]);
+
+  const allowed = (ids: readonly string[]) => (row: ErpRecord) =>
+    data.error ? [] : quickActions(row, ids, can);
+  const amountOf = (row: ErpRecord) => {
+    const rowCurrency = subscriptionCurrency(row, currency);
+    return perMonth
+      ? `${formatMoney(monthlyAmount(row), rowCurrency)}/mo`
+      : formatMoney(Number(row['amount']) || 0, rowCurrency);
+  };
+
+  const currentStep = ({ record, action }: PendingStep) => {
+    if (!data.data || data.error) return false;
+    const matches = (row: ErpRecord) => row.id === record.id && row['status'] === record['status'];
+    const current = billing.find(matches) ?? data.data.paused.find(matches);
+    return !!current && quickActions(current, [action.id], can).length > 0;
+  };
+  const confirmation = pending && currentStep(pending) ? pending : null;
+  useEffect(() => {
+    if (pending && !confirmation) setPending(null);
+  }, [pending, confirmation]);
+
+  const run = async ({ record, action }: PendingStep, reason = '') => {
+    if (runningStep || !currentStep({ record, action })) return;
+    setRunningStep(stepKey(record, action));
+    try {
+      await action.run(record, reason ? { reason } : {});
+      toast.push(action.done, 'success');
+      invalidateErpResources('entity:CustomerSubscription:');
+      setPending(null);
+    } catch (err) {
+      toast.push(
+        err instanceof Error && err.message ? err.message : 'That step did not go through.',
+        'error',
+      );
+    } finally {
+      setRunningStep(null);
+    }
+  };
+  const onAction = (record: ErpRecord, action: ErpEntityAction) =>
+    action.confirm || action.reason ? setPending({ record, action }) : void run({ record, action });
+  const list = erpModulePath('subscriptions', 'customers');
+  const listProps = { loading: firstLoad, amountOf, onAction, running: runningStep } as const;
+
+  return (
+    <ErpPage
+      icon={Repeat}
+      eyebrow="Subscriptions"
+      title="Subscriptions"
+      description="Recurring revenue, renewals coming up, and who paused or left."
+      actions={
+        <>
+          <RefreshButton loading={data.loading} onClick={data.reload} updatedAt={data.updatedAt} />
+          {can('customer_subscriptions:create') && (
+            <NewButton noun="subscription" to={`${list}?new=1`} />
+          )}
+        </>
+      }
+    >
+      <ErpStack>
+        {failed ? (
+          <LoadFailed
+            title="Could not load subscriptions."
+            error={data.error}
+            onRetry={data.reload}
+          />
+        ) : (
+          data.error && (
+            <RefreshFailed quiet what="subscriptions" error={data.error} onRetry={data.reload} />
+          )
+        )}
+        {counts ? (
+          <KpiStrip label="Subscription figures" busy={data.loading}>
+            <StatTile
+              label="Monthly recurring"
+              value={money(mrr)}
+              hint={`${money(mrr, 12)} a year`}
+              icon={Wallet}
+              tone="good"
+            />
+            <StatTile
+              label="Active"
+              value={formatCount(counts.active)}
+              hint={`${formatCount(counts.pending)} waiting to start`}
+              icon={Repeat}
+              to={`${list}?status=active`}
+            />
+            <StatTile
+              label="Overdue"
+              value={formatCount(counts.overdue)}
+              icon={AlarmClock}
+              tone={counts.overdue > 0 ? 'bad' : 'neutral'}
+              to={`${list}?status=overdue`}
+            />
+            <StatTile
+              label="Paused"
+              value={formatCount(counts.paused)}
+              icon={CirclePause}
+              to={`${list}?status=paused`}
+            />
+            <StatTile
+              label="Churn, 30 days"
+              value={churn === null ? '—' : formatPercent(churn * 100)}
+              hint={`${formatCount(left.length)} cancelled · ${money(lostMrr)}/mo lost`}
+              icon={TrendingDown}
+              tone={left.length > 0 ? 'warn' : 'neutral'}
+              to={`${list}?status=cancelled`}
+            />
+          </KpiStrip>
+        ) : (
+          !failed && <KpiStripSkeleton count={5} />
+        )}
+
+        {counts && (
+          <ErpSection title="By status" icon={ChartPie} padded>
+            <StatusMix
+              label="Subscriptions by status"
+              parts={STATUSES.map((status) => {
+                const option = SUBSCRIPTION_STATUSES.find((o) => o.value === status);
+                return {
+                  key: status,
+                  label: option?.label ?? status,
+                  count: counts[status],
+                  tone: option?.tone ?? 'neutral',
+                };
+              })}
+            />
+          </ErpSection>
+        )}
+
+        {!failed && (
+          <>
+            <ErpToolbar
+              label="Subscription lists"
+              start={
+                <Segments<Horizon>
+                  label="Renews within"
+                  value={horizonDays}
+                  onChange={setHorizonDays}
+                  options={HORIZONS}
+                />
+              }
+              end={
+                <ErpSwitch label="Amounts per month" checked={perMonth} onChange={setPerMonth} />
+              }
+            />
+
+            <ErpColumns cols={2}>
+              <ErpSection
+                id="renewals"
+                title={`Renewing in the next ${horizonDays} days`}
+                icon={CalendarClock}
+                count={data.data ? due.length : undefined}
+                resetKeys={[horizonDays]}
+                landmark
+                actions={
+                  data.data && (
+                    <span className={cn(chromeText.xs, 'erp-num text-ink3')}>
+                      {`${money(dueTotal)} due`}
+                    </span>
+                  )
+                }
+                bodyClassName="p-1.5"
+              >
+                <SubList
+                  {...listProps}
+                  label="Renewals coming up"
+                  rows={due}
+                  pageSize={10}
+                  key={horizonDays}
+                  total={due.length}
+                  empty={
+                    <EmptyState
+                      className="py-5"
+                      icon={<CalendarClock />}
+                      title={`Nothing renews in ${horizonPhrase}`}
+                      action={
+                        horizonDays !== '30' && (
+                          <Btn size="xs" variant="ghost" onClick={() => setHorizonDays('30')}>
+                            Look 30 days ahead
+                          </Btn>
+                        )
+                      }
+                    />
+                  }
+                  metaOf={(row) => <NextBill row={row} short />}
+                  actionsOf={allowed(['pause'])}
+                />
+              </ErpSection>
+
+              <ErpSection
+                title="Overdue"
+                icon={AlarmClock}
+                count={counts?.overdue}
+                landmark
+                actions={<SeeAll to={`${list}?status=overdue`}>All overdue</SeeAll>}
+                bodyClassName="p-1.5"
+              >
+                <SubList
+                  {...listProps}
+                  label="Overdue subscriptions"
+                  rows={overdue}
+                  total={counts?.overdue}
+                  empty={
+                    <EmptyState
+                      className="py-5"
+                      icon={<AlarmClock />}
+                      title="Nobody is behind on payment"
+                    />
+                  }
+                  metaOf={(row) =>
+                    isoDayOf(row['next_billing_date']) ? (
+                      <>
+                        due <NextBill row={row} />
+                      </>
+                    ) : null
+                  }
+                  actionsOf={allowed(['cancel'])}
+                />
+              </ErpSection>
+
+              <ErpSection
+                title="Paused"
+                icon={CirclePause}
+                count={counts?.paused}
+                landmark
+                actions={<SeeAll to={`${list}?status=paused`}>All paused</SeeAll>}
+                bodyClassName="p-1.5"
+              >
+                <SubList
+                  {...listProps}
+                  label="Paused subscriptions"
+                  rows={data.data?.paused ?? []}
+                  total={counts?.paused}
+                  empty={
+                    <EmptyState
+                      className="py-5"
+                      icon={<CirclePause />}
+                      title="No paused subscriptions"
+                    />
+                  }
+                  metaOf={(row) => cycleLabel(row['billing_cycle'])}
+                  actionsOf={allowed(['resume', 'cancel'])}
+                />
+              </ErpSection>
+
+              <ErpSection
+                title="Recurring revenue by plan"
+                icon={Layers}
+                count={data.data ? plans.length : undefined}
+                actions={<SeeAll to={erpModulePath('subscriptions', 'plans')}>Plans</SeeAll>}
+                padded
+              >
+                {firstLoad ? (
+                  <Skeleton className="h-24" ariaLabel="Loading revenue by plan" />
+                ) : plans.length === 0 ? (
+                  <EmptyState
+                    className="py-3"
+                    icon={<Layers />}
+                    title="No subscriptions bill yet"
+                    hint="Revenue per plan shows once a subscription is active."
+                    action={
+                      can('customer_subscriptions:create') && (
+                        <ButtonLink
+                          to={`${list}?new=1`}
+                          size="xs"
+                          icon={<Plus className="size-3" />}
+                        >
+                          New subscription
+                        </ButtonLink>
+                      )
+                    }
+                  />
+                ) : (
+                  <BreakdownList
+                    label="Monthly recurring revenue per plan"
+                    rows={plans.slice(0, 8).map((p) => {
+                      const currencyTotal = mrr.get(p.currency) ?? 0;
+                      return {
+                        key: JSON.stringify([p.plan, p.currency]),
+                        name: p.plan,
+                        detail: countOf(p.count, 'subscription'),
+                        value: `${formatMoney(p.mrr, p.currency)}/mo`,
+                        share: currencyTotal > 0 ? p.mrr / currencyTotal : 0,
+                      };
+                    })}
+                  />
+                )}
+              </ErpSection>
+            </ErpColumns>
+            <DeferredRevenue enabled={can('invoices:view')} />
+          </>
+        )}
+      </ErpStack>
+      <StepDialog
+        pending={confirmation}
+        busy={runningStep !== null}
+        onRun={(step, reason) => void run(step, reason)}
+        onClose={() => setPending(null)}
+      />
+    </ErpPage>
+  );
+}

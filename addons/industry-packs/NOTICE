@@ -1,0 +1,44 @@
+LinearBits ERP industry packs (@linearbits/industry-packs)
+Copyright (C) 2026 Ahmed Abdelmaaboud
+Linear Bits LLC operates LinearBits.
+
+The first-party material in this industry pack add-on is licensed under
+the GNU Affero General Public License, version 3 or (at your option) any
+later version (AGPL-3.0-or-later). See the accompanying LICENSE for the
+full text. The additional terms below apply only to covered material.
+
+Independent packages, third-party code, assets and trademarks retain their
+own terms. Earlier permissions remain in force.
+
+Project credits and trademark policy:
+https://github.com/LinearBits/linear-erp-oss/blob/main/ATTRIBUTIONS.md
+https://github.com/LinearBits/linear-erp-oss/blob/main/TRADEMARKS.md
+
+===============================================================================
+Additional terms under section 7 of the GNU Affero General Public License v3
+===============================================================================
+
+These terms apply to first-party AGPL material that includes them or
+refers to them in its source. They do not change other licenses, impose
+terms on third-party code or restrict commercial use of the AGPL software.
+
+1. Preservation of attribution (section 7(b))
+   Preserve the following attribution in the material or in the Appropriate
+   Legal Notices displayed by a work containing it. This term requires no
+   new interface, advertising, footer or network link. Section 5(d) of the
+   AGPL continues to apply.
+
+     "Based on LinearBits ERP by LinearBits
+      (https://github.com/LinearBits/linear-erp-oss), licensed under the
+      GNU AGPL-3.0-or-later."
+
+2. Marking of modified versions (section 7(c))
+   Modified versions must be clearly marked as changed from the original
+   LinearBits release and must not be presented as an official LinearBits
+   release, build, store listing or service.
+
+3. Names and trademarks (sections 7(d) and 7(e))
+   This license grants no right to use the trade names, trademarks, service
+   marks, logos or product names of LinearBits for publicity, endorsement, or
+   to suggest official affiliation, except as needed to keep the notice in
+   item 1. See TRADEMARKS.md.

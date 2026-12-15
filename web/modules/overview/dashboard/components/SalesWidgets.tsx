@@ -1,0 +1,320 @@
+import { useMemo } from 'react';
+import { LayoutGrid, PackageSearch, ReceiptText, ShoppingCart, Store, Wallet } from 'lucide-react';
+import { Chip, chromeText, cn, EmptyState } from '@linearbits/sdk/ui';
+import { erpModulePath } from '@erp/erpPaths';
+import { ButtonLink } from '@erp/components/ButtonLink';
+import { LoadFailed } from '@erp/components/CommerceBlocks';
+import { KpiRow } from '@erp/components/HubParts';
+import { StatTile } from '@erp/components/charts/StatParts';
+import { TrendChart } from '@erp/components/charts/TrendChart';
+import { dayLongLabel } from '@erp/kit/days';
+import { countOf, formatChange, formatCount, formatMoney } from '@erp/kit/format';
+import { ErpStack } from '@erp/components/PageKit';
+import { useErpPrefsSlice } from '@erp/hooks/useErpPrefs';
+import { useErpCan } from '@erp/hooks/useErpSession';
+import {
+  dashboardPeriod,
+  longerPeriod,
+  type DashboardPeriod,
+  type DashboardView,
+  type PeriodCompare,
+} from '../lib/dashboardData';
+import type { WidgetSpan } from '../lib/dashboardLayout';
+import { peakPoint } from '../lib/dashboardWidgets';
+import { useModuleOn } from '../useModuleOn';
+import { SPAN_CLASS, WidgetFrame } from './WidgetFrame';
+import { NoSalesInPeriod } from './WidgetStates';
+import { WIDGET_ICONS } from './widgetIcons';
+
+/** What every sales widget reads: the shaped period and the viewer's display choices. */
+export interface SalesContext {
+  readonly view: DashboardView;
+  readonly period: DashboardPeriod;
+  readonly currency: string | undefined;
+  readonly windowLabel: string;
+  readonly reportLink: string | undefined;
+  readonly posSalesLink: string | undefined;
+  readonly charts: boolean;
+  readonly comparisons: boolean;
+  /** Switches the dashboard to another period (the empty states offer a longer one). */
+  readonly setPeriod: (period: DashboardPeriod) => void;
+}
+
+/** The previous period's read behind the changes on the figures. */
+export interface CompareRead {
+  /** Kept while a retry runs, so the failure line (and its focused retry) stays put. */
+  readonly lastError?: string | null | undefined;
+  readonly reload: () => void;
+}
+
+export interface SalesWidgetProps {
+  readonly ctx: SalesContext;
+  readonly span: WidgetSpan;
+}
+
+const HEADLINE = 'text-[length:var(--fs-2xl)] leading-tight font-semibold tabular-nums';
+
+/** "No sales in this period", offering the next longer period when there is one. */
+function QuietPeriod({ ctx }: { readonly ctx: SalesContext }) {
+  const next = longerPeriod(ctx.period);
+  return (
+    <NoSalesInPeriod
+      longerLabel={next ? dashboardPeriod(next).label : undefined}
+      onLonger={next ? () => ctx.setPeriod(next) : undefined}
+    />
+  );
+}
+
+/** Stands in for the sales widgets until the workspace books its first sale. */
+export function NoSalesYet() {
+  const on = useModuleOn();
+  const can = useErpCan();
+  const pos = on(['pos']) && on(['sales']) && can('sale:create');
+  const sales = on(['sales']) && can('quotations:view');
+  return (
+    <div className={cn('erp-hero rounded-[var(--radius)] border', SPAN_CLASS.full)}>
+      <EmptyState
+        className="py-10"
+        icon={<ShoppingCart />}
+        title="No sales yet"
+        hint="Ring up a sale at the till or record one in Sales. Takings, best sellers and payment methods show up here as soon as the first sale is booked."
+        action={
+          (pos || sales) && (
+            <div className="flex flex-wrap justify-center gap-2">
+              {pos && (
+                <ButtonLink
+                  to={erpModulePath('pos', 'sell')}
+                  icon={<Store aria-hidden="true" className="size-3.5" />}
+                >
+                  Open the till
+                </ButtonLink>
+              )}
+              {sales && (
+                <ButtonLink
+                  to={erpModulePath('sales')}
+                  icon={<ReceiptText aria-hidden="true" className="size-3.5" />}
+                >
+                  Go to Sales
+                </ButtonLink>
+              )}
+            </div>
+          )
+        }
+      />
+    </div>
+  );
+}
+
+export function KpiWidget({
+  ctx,
+  compare,
+  compareRead,
+}: {
+  readonly ctx: SalesContext;
+  readonly compare: PeriodCompare | null;
+  readonly compareRead: CompareRead;
+}) {
+  const { view, period, currency, windowLabel, reportLink, charts, comparisons } = ctx;
+  const showKpis = useErpPrefsSlice((p) => p.showKpis);
+  const on = useModuleOn();
+  const can = useErpCan();
+  const meta = dashboardPeriod(period);
+  const money = (value: number) => formatMoney(value, currency);
+  const sparks = charts && view.trendVisible && meta.days > 1;
+  const changeNote = `vs ${meta.previous}`;
+  return (
+    <ErpStack tight className={cn('min-w-0', SPAN_CLASS.full)}>
+      {(view.salesVisible || view.customersVisible || view.ordersVisible || view.stockVisible) && (
+        <KpiRow label="Headline figures">
+          {view.salesVisible && (
+            <StatTile
+              label={view.netRevenueAvailable ? 'Net revenue' : 'Sales revenue'}
+              icon={Wallet}
+              value={money(view.revenue)}
+              change={comparisons ? view.growth : undefined}
+              changeNote={changeNote}
+              hint={view.netRevenueAvailable ? 'After returns' : windowLabel}
+              spark={sparks ? view.trend.map((p) => p.value) : undefined}
+              to={reportLink}
+            />
+          )}
+          {view.salesStatsVisible && (
+            <>
+              <StatTile
+                label="Sales"
+                icon={ShoppingCart}
+                value={formatCount(view.salesCount)}
+                hint={windowLabel}
+                change={comparisons ? compare?.countChange : undefined}
+                changeNote={changeNote}
+                spark={sparks ? view.trend.map((p) => p.count) : undefined}
+                to={reportLink ?? ctx.posSalesLink}
+              />
+              <StatTile
+                label="Average sale"
+                icon={ReceiptText}
+                value={money(view.averageSale)}
+                hint="Per sale, before returns"
+                change={comparisons ? compare?.averageChange : undefined}
+                changeNote={changeNote}
+              />
+            </>
+          )}
+          {view.customersVisible && (
+            <StatTile
+              label="Customers"
+              icon={Store}
+              value={formatCount(view.customers)}
+              hint="On file"
+              to={
+                on(['customers']) && can('customers:view')
+                  ? erpModulePath('customers', 'directory')
+                  : undefined
+              }
+            />
+          )}
+          {view.ordersVisible && (
+            <StatTile
+              label="Open orders"
+              icon={LayoutGrid}
+              value={formatCount(view.pendingOrders)}
+              hint="Pending, confirmed or in progress"
+              to={
+                on(['sales']) && can('sales_orders:view')
+                  ? erpModulePath('sales', 'orders')
+                  : undefined
+              }
+            />
+          )}
+          {view.stockVisible && (
+            <StatTile
+              label="Low stock"
+              icon={PackageSearch}
+              value={formatCount(view.lowStock)}
+              hint={view.lowStock > 0 ? 'Products at or below reorder level' : 'Nothing to reorder'}
+              tone={view.lowStock > 0 ? 'warn' : 'neutral'}
+              to={
+                on(['inventory']) && can('stocklevel:view')
+                  ? erpModulePath('inventory', 'low-stock')
+                  : undefined
+              }
+            />
+          )}
+        </KpiRow>
+      )}
+      {comparisons && view.salesVisible && showKpis && compareRead.lastError && (
+        <LoadFailed
+          quiet
+          what={`the figures for ${meta.previous}`}
+          error={compareRead.lastError}
+          onRetry={compareRead.reload}
+        />
+      )}
+      {!view.salesVisible && (
+        <div className="flex items-center gap-2 rounded-[var(--radius)] border border-edge bg-panel2 px-3 py-2">
+          <Wallet aria-hidden="true" className="size-4 shrink-0 text-ink3" />
+          <p className={cn(chromeText.sm, 'text-ink2')}>
+            Sales figures are unavailable for this workspace.
+          </p>
+        </div>
+      )}
+    </ErpStack>
+  );
+}
+
+export function RevenueWidget({ ctx, span }: SalesWidgetProps) {
+  const { view, period, currency, windowLabel, reportLink, charts, comparisons } = ctx;
+  const meta = dashboardPeriod(period);
+  const money = (value: number) => formatMoney(value, currency);
+  const peak = peakPoint(view.trend);
+  return (
+    <WidgetFrame
+      icon={WIDGET_ICONS.revenue}
+      title={view.netRevenueAvailable ? 'Net revenue' : 'Sales revenue'}
+      span={span}
+      meta={windowLabel}
+      more={reportLink ? { label: 'Sales report', to: reportLink } : undefined}
+    >
+      <div className="flex flex-wrap items-end gap-x-4 gap-y-1 pb-2">
+        <span className={cn('erp-hero__title', HEADLINE)}>{money(view.revenue)}</span>
+        {comparisons && view.growth !== null && (
+          <Chip tone={view.growth >= 0 ? 'good' : 'bad'}>
+            {`${formatChange(view.growth)} vs ${meta.previous}`}
+          </Chip>
+        )}
+        {peak && meta.days > 1 && (
+          <span className={cn(chromeText.xs, 'text-ink3')}>
+            Best day {dayLongLabel(peak.date)} · {money(peak.value)}
+          </span>
+        )}
+      </div>
+      {charts && !view.trendVisible ? (
+        <p className={cn(chromeText.sm, 'py-4 text-ink3')}>Daily revenue is unavailable.</p>
+      ) : meta.days === 1 && view.salesStatsVisible ? (
+        <p className={cn(chromeText.sm, 'py-4 text-ink3')}>
+          {countOf(view.salesCount, 'sale')} so far today.
+          {charts && ' Pick 7 days or more to see a trend.'}
+        </p>
+      ) : view.trendVisible && !view.periodActive ? (
+        <QuietPeriod ctx={ctx} />
+      ) : (
+        charts &&
+        view.trendVisible && (
+          <TrendChart
+            points={view.trend}
+            title={`Net revenue per day, ${windowLabel}`}
+            description={`Daily net revenue (sales less returns) over ${meta.days} days, totalling ${money(view.revenue)}.`}
+            valueLabel="Net revenue"
+            formatValue={money}
+            formatAxis={(value) => formatMoney(value, currency, true)}
+          />
+        )
+      )}
+    </WidgetFrame>
+  );
+}
+
+export function SalesCountWidget({ ctx, span }: SalesWidgetProps) {
+  const { view, period, windowLabel, charts } = ctx;
+  const meta = dashboardPeriod(period);
+  const points = useMemo(() => view.trend.map((p) => ({ ...p, value: p.count })), [view.trend]);
+  const busiest = peakPoint(points);
+  return (
+    <WidgetFrame
+      icon={WIDGET_ICONS['sales-count']}
+      title="Sales per day"
+      span={span}
+      meta={windowLabel}
+      more={ctx.reportLink ? { label: 'Sales report', to: ctx.reportLink } : undefined}
+    >
+      <div className="flex flex-wrap items-end gap-x-4 gap-y-1 pb-2">
+        <span className={cn(HEADLINE, 'text-ink')}>{formatCount(view.salesCount)}</span>
+        {busiest && meta.days > 1 && (
+          <span className={cn(chromeText.xs, 'text-ink3')}>
+            Busiest {dayLongLabel(busiest.date)} · {formatCount(busiest.value)}
+          </span>
+        )}
+      </div>
+      {meta.days === 1 ? (
+        charts && (
+          <p className={cn(chromeText.sm, 'py-4 text-ink3')}>
+            Pick 7 days or more to see sales day by day.
+          </p>
+        )
+      ) : !view.periodActive ? (
+        <QuietPeriod ctx={ctx} />
+      ) : (
+        charts && (
+          <TrendChart
+            points={points}
+            title={`Sales per day, ${windowLabel}`}
+            description={`The number of sales each day over ${meta.days} days, ${formatCount(view.salesCount)} in all.`}
+            valueLabel="Sales"
+            formatValue={formatCount}
+            formatAxis={formatCount}
+          />
+        )
+      )}
+    </WidgetFrame>
+  );
+}
