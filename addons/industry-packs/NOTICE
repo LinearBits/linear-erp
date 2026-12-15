@@ -5,10 +5,12 @@ Linear Bits LLC operates LinearBits.
 The LinearBits ERP suite includes the Go backend, web modules, shared
 contracts, ERP ML and data add-ons mounted into the LinearBits platform.
 
-First-party ERP software, including Canvas and Premium features, is
-licensed under the GNU Affero General Public License, version 3 or (at
-your option) any later version (AGPL-3.0-or-later). See LICENSE for
-the full text. The terms below apply to AGPL-covered material.
+First-party ERP software, including Premium features, is licensed
+under the GNU Affero General Public License, version 3 or (at your option)
+any later version (AGPL-3.0-or-later), except for the Canvas paths in
+LICENSE-MAP.md. Those paths are governed by LICENSE-CANVAS.md. Earlier
+grants remain in force. See LICENSE for the full AGPL text. The additional
+terms below apply only to AGPL-covered material.
 
 Separately licensed packages, content, artwork, brands and third-party
 material retain their own terms. Earlier permissions remain in force.

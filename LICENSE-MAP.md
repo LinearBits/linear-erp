@@ -1,11 +1,25 @@
 # LinearBits ERP license map
 
-Linear Bits LLC operates LinearBits. The [GNU Affero General Public License, version 3 or later](LICENSE) covers first-party ERP software, including Canvas and Premium features. See [NOTICE](NOTICE) for attribution and the applicable section 7 terms.
+Linear Bits LLC operates LinearBits. The [GNU Affero General Public License, version 3 or later](LICENSE) covers first-party ERP software, including Premium features, except for the designated Canvas paths below. See [NOTICE](NOTICE) for attribution and the applicable section 7 terms.
+
+## Canvas
+
+The [Canvas license](LICENSE-CANVAS.md) applies to the first-party material in these paths. The license identifier is `LicenseRef-LinearBits-Canvas`. Paths are case sensitive and relative to the repository root. A trailing slash includes descendants and an asterisk matches within one path segment. File-specific licenses, third-party rights and prior grants remain in effect.
+
+| License | Feature | Paths |
+| --- | --- | --- |
+| Canvas | Workflow designer, graph and sharing | `web/modules/automation/workflow/designer/`, `web/modules/automation/workflow/decision-graph/`, `web/modules/automation/workflow/pages/WorkflowDesignerPage*`, `web/modules/automation/workflow/pages/SharedWorkflowPage*`, `backend/internal/modules/workflow/*canvas*.go` |
+| Canvas | Recruitment interview boards | `backend/internal/modules/recruitment/interviewcanvas/`, `web/modules/people/recruitment/pages/InterviewCanvasPage*` |
+| Canvas | Collaborative workspaces | `backend/internal/modules/collaboration/`, `web/modules/workspace/collaboration/` |
+| Canvas | Interactive layout editors | `web/modules/sales/price-tags/components/canvas/`, `web/modules/sales/price-tags/components/label/LabelCanvas*`, `web/modules/sales/price-tags/lib/canvasLimits*`, `web/modules/people/hr/orgChart/OrgCanvas*`, `web/modules/automation/dev-tools/cron/expression-canvas*`, `web/modules/automation/dev-tools/shared/PuzzleCanvas*` |
+
+The Canvas license grants no AGPL exception. For a combined edition, review [commercial licensing](COMMERCIAL-LICENSE.md) and obtain separate rights for every affected component. An AGPL-only build must exclude proprietary code unless independent rights allow its release under the AGPL.
+
+## Other components
 
 | Material | License |
 | --- | --- |
 | Go backend, web application, shared contracts and build tools | [AGPL-3.0-or-later](LICENSE) |
-| Workflow designer, decision graphs, recruitment interview boards, collaborative workspaces and layout editors | [AGPL-3.0-or-later](LICENSE) |
 | Workflow automation, edge functions, AI assistant, ERP ML service, forecasting, payroll, tax filing, anomaly detection and saved pivots | [AGPL-3.0-or-later](LICENSE) |
 | Industry packs, label templates and Egypt locale | AGPL-3.0-or-later under each add-on’s license and notice |
 | Separately licensed packages, content and artwork | Their own license notices |

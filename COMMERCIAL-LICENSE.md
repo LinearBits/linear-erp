@@ -1,10 +1,10 @@
 # Commercial licensing for LinearBits ERP
 
-The [license map](LICENSE-MAP.md) covers first-party ERP software, including Canvas, Premium features and the ERP ML service. Separately licensed material retains its own terms.
+The [license map](LICENSE-MAP.md) covers first-party ERP software, including Premium features and the ERP ML service. The designated [Canvas components](LICENSE-CANVAS.md) are proprietary. Separately licensed material retains its own terms.
 
 For ERP software covered by the AGPL, you may sell copies, support or hosted access under the [AGPL-3.0-or-later license](LICENSE) if you comply with the applicable terms. You do not owe LinearBits a fee just because you run a business or compete with us.
 
-A business can use the ERP software for its own operations or host it for paying customers under the AGPL. Review the terms of the host and each add-on in the installation.
+A business can use the AGPL-covered ERP software for its own operations or host it for paying customers under the AGPL. Review the terms of the host and each add-on in the installation.
 
 ## Combined editions
 

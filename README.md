@@ -1,6 +1,6 @@
 # LinearBits ERP (`linear-erp`)
 
-> First-party ERP software, including Canvas and Premium features, uses [AGPL-3.0-or-later](LICENSE) with the attribution terms in [NOTICE](NOTICE). See the [license map](LICENSE-MAP.md), [trademark policy](TRADEMARKS.md), [commercial licensing](COMMERCIAL-LICENSE.md) and [contributor agreement](CLA.md).
+> First-party ERP software, excluding [designated Canvas code](LICENSE-CANVAS.md), uses [AGPL-3.0-or-later](LICENSE) with the attribution terms in [NOTICE](NOTICE). See the [license map](LICENSE-MAP.md), [trademark policy](TRADEMARKS.md), [commercial licensing](COMMERCIAL-LICENSE.md) and [contributor agreement](CLA.md).
 
 This repository contains the modular Enterprise / ERP suite (`github.com/LinearBits/linear-erp`) integrated with the [`linear-bits`](https://github.com/LinearBits/linear-bits-oss) platform (`../linear-bits-oss`):
 
