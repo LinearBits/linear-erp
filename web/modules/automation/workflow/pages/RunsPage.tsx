@@ -157,6 +157,7 @@ export default function RunsPage() {
         <ErpToolbar
           label="Filter runs"
           sticky
+          stickyFrom="lg"
           print="params"
           start={
             <>
@@ -171,10 +172,10 @@ export default function RunsPage() {
                   }}
                 />
               </ScrollFade>
-              <label className="flex items-center gap-2">
-                <span className={cn(chromeText.xs, 'text-ink3')}>Workflow</span>
+              <label className="flex min-w-0 max-w-full items-center gap-2">
+                <span className={cn(chromeText.xs, 'shrink-0 text-ink3')}>Workflow</span>
                 <select
-                  className={cn(INPUT_CLS, 'erp-select w-56 max-w-full')}
+                  className={cn(INPUT_CLS, 'erp-select w-56 min-w-0 max-w-full')}
                   value={workflowId}
                   onChange={(e) => {
                     setWorkflowId(e.target.value, PUSH);

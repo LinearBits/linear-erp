@@ -260,6 +260,7 @@ export default function WorkflowListPage() {
         <ErpToolbar
           label="Find workflows"
           sticky
+          stickyFrom="lg"
           print="params"
           start={
             <>
