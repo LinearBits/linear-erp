@@ -12,8 +12,9 @@ import {
 import { chromeText, cn } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { currencyMinorUnits, formatCount, formatMoney } from '@erp/kit/format';
-import { listEntities, type EntityPage } from '@erp-platform/api/client';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { collectPages } from '@erp/kit/collectPages';
+import { listEntities } from '@erp-platform/api/client';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { KpiStripSkeleton, LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
@@ -54,32 +55,48 @@ export default function TaxHubPage() {
     setQuoteRequest((n) => n + 1);
   };
 
-  const zonesRes = useErpResource<EntityPage>('entity:TaxZone:tax-hub', (signal) =>
-    listEntities('TaxZone', {
-      sort: 'name',
-      size: 200,
-      fields: ['name', 'country_code', 'state_code', 'city', 'postal_code', 'is_default', 'status'],
-      signal,
-    }),
-  );
-  const rulesRes = useErpResource<EntityPage>(
-    can('taxrule:view') ? 'entity:TaxRule:tax-hub' : null,
-    (signal) =>
-      listEntities('TaxRule', {
+  const zonesRes = useReviewResource('entity:TaxZone:tax-hub', (signal) =>
+    collectPages((page, size) =>
+      listEntities('TaxZone', {
         sort: 'name',
-        size: 500,
+        page,
+        size,
         fields: [
+          'id',
           'name',
-          'code',
-          'rate',
-          'tax_zone_id',
-          'priority',
-          'is_compound',
-          'is_active',
-          'product_category',
+          'country_code',
+          'state_code',
+          'city',
+          'postal_code',
+          'is_default',
+          'status',
         ],
         signal,
       }),
+    ),
+  );
+  const rulesRes = useReviewResource(
+    can('taxrule:view') ? 'entity:TaxRule:tax-hub' : null,
+    (signal) =>
+      collectPages((page, size) =>
+        listEntities('TaxRule', {
+          sort: 'name',
+          page,
+          size,
+          fields: [
+            'id',
+            'name',
+            'code',
+            'rate',
+            'tax_zone_id',
+            'priority',
+            'is_compound',
+            'is_active',
+            'product_category',
+          ],
+          signal,
+        }),
+      ),
   );
   const zones = useMemo(() => readZones(zonesRes.data?.items), [zonesRes.data]);
   const rules = useMemo(() => readRules(rulesRes.data?.items), [rulesRes.data]);
@@ -91,8 +108,9 @@ export default function TaxHubPage() {
   );
 
   const loading = (zonesRes.loading && !zonesRes.data) || (rulesRes.loading && !rulesRes.data);
+  const partial = zonesRes.data?.truncated || rulesRes.data?.truncated;
   const loadFailed = Boolean(
-    (zonesRes.error && !zonesRes.data) || (rulesRes.error && !rulesRes.data),
+    partial || (zonesRes.error && !zonesRes.data) || (rulesRes.error && !rulesRes.data),
   );
   const newZoneTo = can('taxzones:create') ? `${erpModulePath('tax', 'zones')}?new=1` : undefined;
   const zonesWithoutRates = coverage.zones.filter(
@@ -187,11 +205,29 @@ export default function TaxHubPage() {
         )}
 
         {loadFailed ? (
-          <LoadFailed
-            title="Could not load the tax setup"
-            error={zonesRes.error ?? rulesRes.error}
-            onRetry={reloadAll}
-          />
+          <>
+            <LoadFailed
+              title={partial ? 'The tax setup is incomplete' : 'Could not load the tax setup'}
+              error={
+                partial
+                  ? 'The calculator needs every zone and rate. Review the full lists or retry loading the setup.'
+                  : (zonesRes.error ?? rulesRes.error)
+              }
+              onRetry={reloadAll}
+            />
+            <div className="flex flex-wrap gap-2">
+              {can('taxrule:view') && (
+                <ButtonLink size="sm" variant="quiet" to={erpModulePath('tax', 'rates')}>
+                  All rates
+                </ButtonLink>
+              )}
+              {can('taxzones:view') && (
+                <ButtonLink size="sm" variant="quiet" to={erpModulePath('tax', 'zones')}>
+                  All zones
+                </ButtonLink>
+              )}
+            </div>
+          </>
         ) : (
           <SplitView
             inspectorTitle="Tax on an amount"

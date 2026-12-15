@@ -11,6 +11,9 @@ import { canAccessPermission } from '@linearbits/sdk';
 import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
 
 const mocks = vi.hoisted(() => ({
+  listEntities: vi.fn(),
+  reads: new Map<string, (signal: AbortSignal) => Promise<unknown>>(),
+  truncated: false,
   reloadZones: vi.fn(),
   reloadRules: vi.fn(),
   zonesError: null as string | null,
@@ -29,14 +32,20 @@ const page = (items: readonly Record<string, unknown>[]) => ({
 
 const READ_AT = Date.now() - 2 * 60_000;
 
-vi.mock('@erp-platform/api/client', () => ({ listEntities: vi.fn() }));
+vi.mock('@erp-platform/api/client', () => ({ listEntities: mocks.listEntities }));
 vi.mock('@erp-platform/api/useErpResource', () => ({
-  useErpResource: (key: string | null) => {
+  useErpResource: (key: string | null, read: (signal: AbortSignal) => Promise<unknown>) => {
+    if (key) mocks.reads.set(key, read);
     const base = { error: null, errorStatus: null, loading: false, updatedAt: null };
     if (key === 'entity:TaxZone:tax-hub') {
       return mocks.zonesError
         ? { ...base, data: undefined, error: mocks.zonesError, reload: mocks.reloadZones }
-        : { ...base, updatedAt: READ_AT, data: page(mocks.zones), reload: mocks.reloadZones };
+        : {
+            ...base,
+            updatedAt: READ_AT,
+            data: { ...page(mocks.zones), truncated: mocks.truncated },
+            reload: mocks.reloadZones,
+          };
     }
     if (key === 'entity:TaxRule:tax-hub') {
       return {
@@ -94,6 +103,9 @@ beforeEach(() => {
   resetAccountCloudStorageForTests();
   resetPrefs();
   mocks.zonesError = null;
+  mocks.listEntities.mockReset();
+  mocks.reads.clear();
+  mocks.truncated = false;
   mocks.rulesStaleError = null;
   mocks.can = null;
   mocks.zones = [
@@ -111,6 +123,35 @@ afterEach(() => {
 });
 
 describe('TaxHubPage', () => {
+  it('reads every server page before quoting a rate beyond the original result window', async () => {
+    renderPage();
+    const rules = Array.from({ length: 501 }, (_, index) => ({ id: `rate-${index}` }));
+    mocks.listEntities
+      .mockResolvedValueOnce({ ...page(rules.slice(0, 200)), total: 501 })
+      .mockResolvedValueOnce({ ...page(rules.slice(200, 400)), total: 501 })
+      .mockResolvedValueOnce({ ...page(rules.slice(400)), total: 501 });
+    const signal = new AbortController().signal;
+    const result = await mocks.reads.get('entity:TaxRule:tax-hub')?.(signal);
+    expect(result).toEqual({ items: rules, total: 501, truncated: false });
+    expect(mocks.listEntities).toHaveBeenLastCalledWith(
+      'TaxRule',
+      expect.objectContaining({ page: 3, size: 200, signal }),
+    );
+  });
+
+  it('withholds the calculator and offers authorized source lists on a partial setup', () => {
+    mocks.truncated = true;
+    mocks.can = (permission) => permission === 'taxrule:view';
+    renderPage();
+    expect(screen.getByText('The tax setup is incomplete')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'All rates' }).getAttribute('href')).toBe(
+      '/erp/tax/rates',
+    );
+    expect(screen.queryByRole('link', { name: 'All zones' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Quote tax in Egypt' })).toBeNull();
+    expect(screen.queryByText('Tax on an amount')).toBeNull();
+  });
+
   it('reads the rates with the taxrule permission a manager or accountant holds', () => {
     // The backend's resource is `taxrule` (tax plugin, authcore roles); a
     // `taxrules` check found no row and hid every rate behind a false warning.
