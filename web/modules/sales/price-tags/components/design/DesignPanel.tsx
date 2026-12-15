@@ -51,9 +51,12 @@ import {
   photoFileProblem,
   readBadgeLanguage,
   readCreateSectionOpen,
+  readPanelTab,
   writeBadgeLanguage,
   writeCreateSectionOpen,
+  writePanelTab,
   type ChecklistStep,
+  type PanelTab,
 } from './designPanelModel';
 import { Note, type NoteTone } from './Note';
 import './designPanel.css';
@@ -74,28 +77,7 @@ interface DesignPanelProps {
   productRequest?: { productId: string; isNew?: boolean | undefined } | null | undefined;
 }
 
-type PanelTab = 'create' | 'products';
-
-const TAB_STORAGE_KEY = 'lb.erp.price-tags.left-panel-tab:v1';
-
 const NO_TARGET_HINT = 'Select a design on the canvas first — nothing is active to add to.';
-
-function loadTab(): PanelTab {
-  try {
-    if (typeof window === 'undefined') return 'create';
-    return window.localStorage.getItem(TAB_STORAGE_KEY) === 'products' ? 'products' : 'create';
-  } catch {
-    return 'create';
-  }
-}
-
-function saveTab(tab: PanelTab): void {
-  try {
-    window.localStorage.setItem(TAB_STORAGE_KEY, tab);
-  } catch {
-    // Storage can be blocked; the tab simply is not remembered.
-  }
-}
 
 /**
  * Selecting a different node ends a stale editing session, mirroring
@@ -419,7 +401,7 @@ export function DesignPanel({
   productRequest,
 }: DesignPanelProps): JSX.Element {
   const baseId = useId();
-  const [tab, setTab] = useState<PanelTab>(loadTab);
+  const [tab, setTab] = useState<PanelTab>(() => readPanelTab());
   const [productToOpen, setProductToOpen] = useState<DesignPanelProps['productRequest']>(null);
   const [photo, setPhoto] = useState<PhotoState>({ kind: 'idle' });
   const [photoDrag, setPhotoDrag] = useState(false);
@@ -495,19 +477,19 @@ export function DesignPanel({
   useEffect(() => {
     if (!brandKitRequest) return;
     setTab('create');
-    saveTab('create');
+    writePanelTab('create');
   }, [brandKitRequest]);
 
   useEffect(() => {
     if (!productRequest) return;
     setTab('products');
-    saveTab('products');
+    writePanelTab('products');
     setProductToOpen(productRequest);
   }, [productRequest]);
 
   const selectTab = (next: PanelTab, focus = false) => {
     setTab(next);
-    saveTab(next);
+    writePanelTab(next);
     if (focus) tabRefs.current[next]?.focus();
   };
 

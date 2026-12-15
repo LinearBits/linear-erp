@@ -11,6 +11,8 @@ import {
   blurOnEnter,
   createSectionKey,
   readCreateSectionOpen,
+  readPanelTab,
+  writePanelTab,
   writeCreateSectionOpen,
   contrastGrade,
   dragHasFiles,
@@ -297,5 +299,26 @@ describe('Create section open state', () => {
     };
     expect(readCreateSectionOpen('blocks', broken)).toBe(true);
     expect(() => writeCreateSectionOpen('blocks', false, broken)).not.toThrow();
+  });
+});
+
+describe('panel tab persistence', () => {
+  it('round-trips the selected tab and rejects unknown values', () => {
+    const storage = new MemoryStorage();
+    expect(readPanelTab(storage)).toBe('create');
+    writePanelTab('products', storage);
+    expect(readPanelTab(storage)).toBe('products');
+    writePanelTab('create', storage);
+    expect(readPanelTab(storage)).toBe('create');
+    expect(readPanelTab({ getItem: () => 'other' })).toBe('create');
+  });
+
+  it('works without browser storage or when access is denied', () => {
+    const denied = () => {
+      throw new Error('blocked');
+    };
+    expect(readPanelTab(null)).toBe('create');
+    expect(readPanelTab({ getItem: denied })).toBe('create');
+    expect(() => writePanelTab('products', { setItem: denied })).not.toThrow();
   });
 });

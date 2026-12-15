@@ -172,6 +172,26 @@ function browserStorage(): Storage | null {
   }
 }
 
+export type PanelTab = 'create' | 'products';
+
+const TAB_STORAGE_KEY = 'lb.erp.price-tags.left-panel-tab:v1';
+
+export function readPanelTab(storage: ReadableStorage | null = browserStorage()): PanelTab {
+  try {
+    return storage?.getItem(TAB_STORAGE_KEY) === 'products' ? 'products' : 'create';
+  } catch {
+    return 'create';
+  }
+}
+
+export function writePanelTab(tab: PanelTab, storage: WritableStorage | null = browserStorage()): void {
+  try {
+    storage?.setItem(TAB_STORAGE_KEY, tab);
+  } catch {
+    // The panel remains usable when storage is blocked.
+  }
+}
+
 /**
  * The wording last picked for the Create panel's blocks and badges;
  * bilingual until then.
