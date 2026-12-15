@@ -89,7 +89,7 @@ Resolved sessions are cached for 10 seconds per member. Joining a workspace or c
 | `components/` | ERP screens' building blocks on `@linearbits/sdk/ui`: `ErpPage`, the `PageKit` layout kit, `ViewOptions`, `DataTable`, `Sheet`, `EntityTablePage`                                                                         |
 | `shell/`      | Module registry (discovers `src/modules/*/*/module.ts`), routes, unified `PlatformSidebar`, workspace gate and picker                                                                                                     |
 
-All domain modules, imported apps, studios, and pure `@linearbits/sdk` modules live in the unified `web/src/modules/<domain>/<id>/` directory, where `<domain>` is the manifest `category` in lower case ([domain map](../../../../docs/MODULES.md#platform-module-domains)). `src/apps/erp/` never statically imports any module folder, and sibling modules never import one another.
+ERP domain modules live in `web/modules/` in this checkout. The host uses `web/src/modules/<domain>/<id>/`, where `<domain>` is the manifest `category` in lower case ([domain map](https://github.com/LinearBits/linear-bits-oss/blob/main/docs/MODULES.md#platform-module-domains)). `web/apps/erp/` never statically imports any module folder, and sibling modules never import one another.
 
 ## Workspace layouts
 
@@ -184,7 +184,7 @@ directory. Links resolve against the active suite, enabled apps, and route permi
   `kit/`.
 - **Unified drop-in discovery.** Every in-tree module in `web/src/modules/<domain>/<id>/module.ts`
   is discovered directly by `shell/moduleRegistry.ts` (and `lib/extensions/inTreeModules.ts` for
-  Learn-shell surfaces). See [Extending Linear Pad](../../../../docs/EXTENDING.md#in-tree-platform-modules).
+  Learn-shell surfaces). See [Extending Linear Pad](https://github.com/LinearBits/linear-bits-oss/blob/main/docs/EXTENDING.md#in-tree-platform-modules).
 - **List filter and sort keys** come from `backend/docs/openapi-metadata.json`, split by owning
   suite (`entity_suites`) into `kit/fields/<suite>.generated.ts` by
   `node scripts/generators/build-erp-fields.mjs` (`--check` fails on drift). A
@@ -751,4 +751,4 @@ The ERP is drawn in one vibrant, compact language (`styles/erp.css`, imported by
 
 ## License
 
-The ERP backend (`backend/`), web modules (`web/`), and shared ERP domain packages (`packages/erp-shared/`) are licensed under GNU Affero General Public License v3.0 or later (`AGPL-3.0-or-later`). See [LICENSE](../../../../LICENSE), [backend/LICENSE](../../../../backend/LICENSE), and [packages/erp-shared/LICENSE](../../../../packages/erp-shared/LICENSE).
+The [ERP application](../../../LICENSE-MAP.md#application-code) uses [BUSL-1.1](../../../LICENSE) with [Canvas exclusions](../../../LICENSE-CANVAS.md). The [shared contracts](../../../packages/erp-shared/LICENSE), add-ons and ERP ML service retain AGPL-3.0-or-later. Keep the applicable [notices](../../../NOTICE) and previous grants.
