@@ -1,16 +1,6 @@
-import { useState, type FormEvent } from 'react';
-import { Pencil, Plus, Sparkles, Trash2, Workflow } from 'lucide-react';
-import {
-  Btn,
-  Chip,
-  EmptyState,
-  Field,
-  Notice,
-  Skeleton,
-  TextArea,
-  TextInput,
-  useToast,
-} from '@linearbits/sdk/ui';
+import { useEffect, useId, useMemo, useState, type FormEvent } from 'react';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { Btn, Chip, Field, TextArea, TextInput, useToast } from '@linearbits/sdk/ui';
 import {
   deletePlatformLogicTemplate,
   deletePlatformWorkflowTemplate,
@@ -21,19 +11,31 @@ import {
   savePlatformSystemSetting,
   savePlatformWorkflowTemplate,
 } from './api/platformApi';
-import { invalidateErpResources, useErpResource } from './api/useErpResource';
+import { invalidateErpResources } from './api/useErpResource';
 import { manageControl, useErpPlatformCanManage } from './access';
-import { ErpPanel } from './ui';
+import { usePlatformRead } from './usePlatformRead';
+import { PlatformCollection } from './PlatformCollection';
 import { Segments } from './ui';
 import { Sheet } from '@linearbits/sdk/ui';
 
 type SubTab = 'workflow' | 'logic' | 'settings';
 
+function parsePayload(text: string): Record<string, unknown> | null {
+  try {
+    const parsed: unknown = JSON.parse(text.trim() || '{}');
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 export function PlatformTemplatesTab() {
   const toast = useToast();
   const canManage = useErpPlatformCanManage();
   const [sub, setSub] = useState<SubTab>('workflow');
-  const [editing, setEditing] = useState<{
+  const [draft, setEditing] = useState<{
     kind: SubTab;
     id?: string;
     name: string;
@@ -43,31 +45,37 @@ export function PlatformTemplatesTab() {
   } | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const workflowTemplates = useErpResource(
+  const workflowTemplates = usePlatformRead(
     sub === 'workflow' ? 'platform:wf-templates' : null,
     fetchPlatformWorkflowTemplates,
-    { unscoped: true },
   );
-  const logicTemplates = useErpResource(
+  const logicTemplates = usePlatformRead(
     sub === 'logic' ? 'platform:logic-templates' : null,
     fetchPlatformLogicTemplates,
-    { unscoped: true },
   );
-  const systemSettings = useErpResource(
+  const systemSettings = usePlatformRead(
     sub === 'settings' ? 'platform:system-settings' : null,
     fetchPlatformSystemSettings,
-    { unscoped: true },
   );
 
+  const read =
+    sub === 'workflow' ? workflowTemplates : sub === 'logic' ? logicTemplates : systemSettings;
+  const editing =
+    draft &&
+    draft.kind === sub &&
+    (draft.id ? read.data?.some((item) => String(item['id']) === draft.id) : canManage)
+      ? draft
+      : null;
+  useEffect(() => {
+    if (draft && !editing) setEditing(null);
+  }, [draft, editing]);
+  const issueId = useId();
+  const parsed = useMemo(() => parsePayload(editing?.payload || ''), [editing?.payload]);
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
-    if (!editing) return;
+    if (!canManage || !editing || saving || !parsed) return;
     setSaving(true);
     try {
-      let parsed: Record<string, unknown> = {};
-      if (editing.payload.trim()) {
-        parsed = JSON.parse(editing.payload) as Record<string, unknown>;
-      }
       if (editing.kind === 'workflow') {
         await savePlatformWorkflowTemplate(
           {
@@ -142,31 +150,32 @@ export function PlatformTemplatesTab() {
       </div>
 
       {sub === 'workflow' && (
-        <ErpPanel title="Platform Workflow Templates">
-          {workflowTemplates.error && (
-            <Notice
-              className="m-3"
-              badge="Error"
-              badgeTone="warning"
-              title="Failed to load workflow templates"
-              description={workflowTemplates.error}
-            />
-          )}
-          {workflowTemplates.loading && !workflowTemplates.data ? (
-            <div className="p-4">
-              <Skeleton className="h-10 w-full" />
-            </div>
-          ) : (workflowTemplates.data ?? []).length === 0 ? (
-            <EmptyState icon={<Workflow />} title="No platform workflow templates" />
-          ) : (
-            <ul className="divide-y divide-edge">
-              {(workflowTemplates.data ?? []).map((item) => {
+        <PlatformCollection
+          title="Platform Workflow Templates"
+          read={workflowTemplates}
+          label="workflow templates"
+          empty="No platform workflow templates"
+          terms={(item) => [
+            String(item['name'] ?? ''),
+            String(item['title'] ?? ''),
+            String(item['description'] ?? ''),
+            String(item['category'] ?? ''),
+            String(item['id'] ?? ''),
+          ]}
+          filters={[
+            { label: 'Published', matches: (item) => item['is_active'] !== false },
+            { label: 'Draft', matches: (item) => item['is_active'] === false },
+          ]}
+        >
+          {(visible) => (
+            <ul className="divide-y divide-edge [overflow-wrap:anywhere]">
+              {visible.map((item) => {
                 const id = String(item['id'] ?? '');
                 const name = String(item['name'] ?? item['title'] ?? id);
                 return (
                   <li
                     key={id}
-                    className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm"
+                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-sm"
                   >
                     <div className="min-w-0">
                       <div className="font-medium text-ink">{name}</div>
@@ -223,30 +232,30 @@ export function PlatformTemplatesTab() {
               })}
             </ul>
           )}
-        </ErpPanel>
+        </PlatformCollection>
       )}
 
       {sub === 'logic' && (
-        <ErpPanel title="Platform Logic Engine Templates">
-          {logicTemplates.error && (
-            <Notice
-              className="m-3"
-              badge="Error"
-              badgeTone="warning"
-              title="Failed to load logic templates"
-              description={logicTemplates.error}
-            />
-          )}
-          {(logicTemplates.data ?? []).length === 0 && !logicTemplates.loading ? (
-            <EmptyState icon={<Sparkles />} title="No platform logic templates" />
-          ) : (
-            <ul className="divide-y divide-edge">
-              {(logicTemplates.data ?? []).map((item) => {
+        <PlatformCollection
+          title="Platform Logic Engine Templates"
+          read={logicTemplates}
+          label="logic templates"
+          empty="No platform logic templates"
+          terms={(item) => [
+            String(item['name'] ?? ''),
+            String(item['logic_key'] ?? ''),
+            String(item['description'] ?? ''),
+            String(item['id'] ?? ''),
+          ]}
+        >
+          {(visible) => (
+            <ul className="divide-y divide-edge [overflow-wrap:anywhere]">
+              {visible.map((item) => {
                 const id = String(item['id'] ?? '');
                 return (
                   <li
                     key={id}
-                    className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm"
+                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-sm"
                   >
                     <div className="min-w-0">
                       <div className="font-medium text-ink">
@@ -302,85 +311,105 @@ export function PlatformTemplatesTab() {
               })}
             </ul>
           )}
-        </ErpPanel>
+        </PlatformCollection>
       )}
 
       {sub === 'settings' && (
-        <ErpPanel title="Platform System Settings">
-          {systemSettings.error && (
-            <Notice
-              className="m-3"
-              badge="Error"
-              badgeTone="warning"
-              title="Failed to load system settings"
-              description={systemSettings.error}
-            />
+        <PlatformCollection
+          title="Platform System Settings"
+          read={systemSettings}
+          label="settings"
+          empty="No system settings"
+          terms={(item) => [
+            String(item['setting_key'] ?? ''),
+            String(item['description'] ?? ''),
+            String(item['category'] ?? ''),
+            String(item['id'] ?? ''),
+          ]}
+        >
+          {(visible) => (
+            <div className="overflow-x-auto">
+              <table
+                aria-label="System settings"
+                className="erp-directory erp-directory--settings w-full text-left text-xs"
+              >
+                <thead className="border-b border-edge bg-panel2 text-ink3 uppercase">
+                  <tr>
+                    <th scope="col" className="px-3 py-2">
+                      Category
+                    </th>
+                    <th scope="col" className="px-3 py-2">
+                      Key
+                    </th>
+                    <th scope="col" className="px-3 py-2">
+                      Value
+                    </th>
+                    <th scope="col" className="px-3 py-2 text-right">
+                      Actions
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-edge">
+                  {visible.map((row) => {
+                    const id = String(row['id']);
+                    return (
+                      <tr key={id} className="hover:bg-panel2/60">
+                        <td className="px-3 py-2 text-ink3">{String(row['category'] ?? '—')}</td>
+                        <td className="px-3 py-2 font-mono text-ink">
+                          {String(row['setting_key'] ?? '—')}
+                        </td>
+                        <td className="px-3 py-2 font-mono text-ink2">
+                          <span className="line-clamp-2">
+                            {JSON.stringify(row['setting_value'] ?? '')}
+                          </span>
+                        </td>
+                        <td className="px-3 py-2 text-right">
+                          <Btn
+                            size="xs"
+                            variant="ghost"
+                            icon={<Pencil className="size-3" />}
+                            onClick={() =>
+                              setEditing({
+                                kind: 'settings',
+                                id,
+                                name: '',
+                                keyOrCode: String(row['setting_key'] ?? ''),
+                                description: String(row['description'] ?? ''),
+                                payload: JSON.stringify(
+                                  {
+                                    category: row['category'] ?? 'general',
+                                    setting_value: row['setting_value'] ?? '',
+                                  },
+                                  null,
+                                  2,
+                                ),
+                              })
+                            }
+                          >
+                            {canManage ? 'Edit' : 'View'}
+                          </Btn>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           )}
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-edge bg-panel2 text-ink3 uppercase">
-                <tr>
-                  <th className="px-3 py-2">Category</th>
-                  <th className="px-3 py-2">Key</th>
-                  <th className="px-3 py-2">Value</th>
-                  <th className="px-3 py-2 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-edge">
-                {(systemSettings.data ?? []).map((row) => {
-                  const id = String(row['id']);
-                  return (
-                    <tr key={id} className="hover:bg-panel2/60">
-                      <td className="px-3 py-2 text-ink3">{String(row['category'] ?? '—')}</td>
-                      <td className="px-3 py-2 font-mono text-ink">
-                        {String(row['setting_key'] ?? '—')}
-                      </td>
-                      <td className="px-3 py-2 font-mono text-ink2">
-                        {JSON.stringify(row['setting_value'] ?? '')}
-                      </td>
-                      <td className="px-3 py-2 text-right">
-                        <Btn
-                          size="xs"
-                          variant="ghost"
-                          icon={<Pencil className="size-3" />}
-                          onClick={() =>
-                            setEditing({
-                              kind: 'settings',
-                              id,
-                              name: '',
-                              keyOrCode: String(row['setting_key'] ?? ''),
-                              description: String(row['description'] ?? ''),
-                              payload: JSON.stringify(
-                                {
-                                  category: row['category'] ?? 'general',
-                                  setting_value: row['setting_value'] ?? '',
-                                },
-                                null,
-                                2,
-                              ),
-                            })
-                          }
-                        >
-                          {canManage ? 'Edit' : 'View'}
-                        </Btn>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </ErpPanel>
+        </PlatformCollection>
       )}
 
       <Sheet
         open={editing !== null}
         onClose={() => setEditing(null)}
-        title={`${editing?.id ? 'Edit' : 'New'} ${editing?.kind ?? ''} entry`}
+        title={`${editing?.id ? (canManage ? 'Edit' : 'View') : 'New'} ${editing?.kind ?? ''} entry`}
       >
         {editing && (
-          <form onSubmit={(e) => void handleSave(e)} className="space-y-3">
-            <fieldset disabled={!canManage} className="m-0 min-w-0 space-y-3 border-0 p-0">
+          <form onSubmit={(e) => void handleSave(e)} className="erp-platform-details space-y-3">
+            <fieldset
+              disabled={!canManage || saving}
+              className="m-0 min-w-0 space-y-3 border-0 p-0"
+            >
               {editing.kind !== 'settings' && (
                 <Field label="Name" dense>
                   <TextInput
@@ -407,18 +436,40 @@ export function PlatformTemplatesTab() {
               </Field>
               <Field label="JSON Payload" dense>
                 <TextArea
-                  rows={6}
+                  rows={8}
+                  spellCheck={false}
+                  aria-invalid={!parsed}
+                  aria-describedby={parsed ? undefined : issueId}
                   className="font-mono text-xs"
                   value={editing.payload}
                   onChange={(e) => setEditing({ ...editing, payload: e.target.value })}
                 />
               </Field>
+              {!parsed && (
+                <p role="alert" id={issueId} className="text-xs text-bad">
+                  Enter a valid JSON object with keys in double quotes.
+                </p>
+              )}
+              {canManage && (
+                <Btn
+                  type="button"
+                  size="xs"
+                  variant="quiet"
+                  disabled={!parsed}
+                  onClick={() => {
+                    if (parsed)
+                      setEditing({ ...editing, payload: JSON.stringify(parsed, null, 2) });
+                  }}
+                >
+                  Format JSON
+                </Btn>
+              )}
             </fieldset>
             <div className="flex justify-end gap-2">
               <Btn type="button" variant="ghost" onClick={() => setEditing(null)}>
                 Cancel
               </Btn>
-              <Btn type="submit" variant="primary" {...manageControl(canManage, saving)}>
+              <Btn type="submit" variant="primary" {...manageControl(canManage, saving || !parsed)}>
                 {saving ? 'Saving…' : 'Save'}
               </Btn>
             </div>

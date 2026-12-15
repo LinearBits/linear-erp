@@ -441,3 +441,57 @@ describe('Billing plan access', () => {
     expect(overview.getAllByText('—')).toHaveLength(3);
   });
 });
+
+describe('Template registries', () => {
+  it('formats a valid object without submitting and blocks malformed or non-object payloads', () => {
+    reads.set('platform:wf-templates', {
+      data: [
+        { id: 'draft', name: 'Intake', is_active: false },
+        { id: 'other', name: 'Close', is_active: true },
+      ],
+    });
+    const view = render(<ErpPlatformConsole tab="templates" canManage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Draft' }));
+    expect(screen.queryByText('Close')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Edit workflow entry' }));
+    const payload = dialog.getByDisplayValue(/"Intake"/);
+    const save = dialog.getByRole<HTMLButtonElement>('button', { name: 'Save' });
+    for (const invalid of ['{', '[]', 'null']) {
+      fireEvent.change(payload, { target: { value: invalid } });
+      expect(payload.getAttribute('aria-invalid')).toBe('true');
+      expect(dialog.getByRole('alert').textContent).toContain('JSON object');
+      expect(save.disabled).toBe(true);
+    }
+    fireEvent.change(payload, { target: { value: '{"days":5}' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Format JSON' }));
+    expect((payload as HTMLTextAreaElement).value).toBe(JSON.stringify({ days: 5 }, null, 2));
+    expect(save.disabled).toBe(false);
+    reads.set('platform:wf-templates', { error: 'Access denied' });
+    view.rerender(<ErpPlatformConsole tab="templates" canManage />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('searches settings by key without matching private values and allows read-only inspection', () => {
+    reads.set('platform:system-settings', {
+      data: [
+        {
+          id: 'setting-1',
+          setting_key: 'travel',
+          category: 'people',
+          setting_value: 'policy-note',
+        },
+      ],
+    });
+    render(<ErpPlatformConsole tab="templates" />);
+    fireEvent.click(screen.getByRole('button', { name: 'System Settings' }));
+    const search = screen.getByRole('searchbox', { name: 'Search settings' });
+    fireEvent.change(search, { target: { value: 'policy-note' } });
+    expect(screen.getByText('No matching settings')).toBeTruthy();
+    fireEvent.change(search, { target: { value: 'travel' } });
+    fireEvent.click(screen.getByRole('button', { name: 'View' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'View settings entry' }));
+    expect(dialog.getByDisplayValue(/policy-note/).closest('fieldset')?.disabled).toBe(true);
+    expect(dialog.queryByRole('button', { name: 'Format JSON' })).toBeNull();
+  });
+});

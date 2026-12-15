@@ -233,3 +233,9 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+@container erp-console (max-width: 36rem) {
+  .erp-directory--settings :is(th, td):first-child {
+    display: none;
+  }
+}
