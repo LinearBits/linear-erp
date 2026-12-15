@@ -64,6 +64,7 @@ describe('ProductSearch', () => {
 
     expect(await screen.findByText('Green Tea')).toBeTruthy();
     expect(screen.getByText(/12 left/)).toBeTruthy();
+    expect(screen.getByText('GT-001')).toBeTruthy();
   });
 
   it('pages through matches and never treats the last page as a unique result', async () => {
@@ -106,6 +107,40 @@ describe('ProductSearch', () => {
       ).toBe(true),
     );
     expect(await screen.findByText('Blend 1')).toBeTruthy();
+  });
+
+  it('keeps small categories one tap away and exposes a searchable picker for large catalogs', async () => {
+    let size = 3;
+    vi.mocked(listEntities).mockImplementation(async (entity) => {
+      if (entity !== 'Category') return { items: [], total: 0 };
+      return {
+        items: Array.from({ length: Math.min(size, 9) }, (_, i) => ({
+          id: String(i + 1),
+          name: 'Category ' + (i + 1),
+        })),
+        total: size,
+      };
+    });
+    const onCategory = vi.fn();
+    const mount = () =>
+      render(
+        <ProductSearch
+          onPick={vi.fn()}
+          category=""
+          onCategory={onCategory}
+          clearKey={0}
+          scannerReady
+        />,
+      );
+    const first = mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Category 3' }));
+    expect(onCategory).toHaveBeenCalledWith('3');
+    first.unmount();
+    resetErpResourcesForTests();
+    size = 67;
+    mount();
+    expect(await screen.findByRole('combobox', { name: 'Product category' })).toBeTruthy();
+    expect(screen.queryByRole('group', { name: 'Categories' })).toBeNull();
   });
 
   it('adds what Enter was pressed for, never the single result of the search before it', async () => {

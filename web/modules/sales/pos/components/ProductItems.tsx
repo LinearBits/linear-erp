@@ -98,6 +98,7 @@ export function ProductTile({
   readonly onClick: () => void;
 }) {
   const name = pickRecordLabel(product);
+  const sku = typeof product['sku'] === 'string' ? product['sku'].trim() : '';
   return (
     <li className="min-w-0">
       <button
@@ -112,7 +113,20 @@ export function ProductTile({
           'relative flex h-full w-full min-w-0 flex-col items-start gap-1.5 rounded-[var(--radius)] border border-edge bg-panel p-2 text-start transition-colors hover:border-[var(--eh-line)] hover:bg-[var(--eh-soft)] disabled:opacity-60 motion-reduce:transition-none',
         )}
       >
-        <Monogram name={name} size="sm" />
+        <span className="flex w-full min-w-0 items-center gap-1.5">
+          <Monogram name={name} size="sm" />
+          {sku && sku !== name && (
+            <span
+              className={cn(
+                chromeText.xs,
+                'min-w-0 truncate font-mono text-ink3',
+                quickKey && 'pe-5',
+              )}
+            >
+              {sku}
+            </span>
+          )}
+        </span>
         <span
           className={cn(
             chromeText.xs,

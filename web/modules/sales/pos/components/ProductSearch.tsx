@@ -7,6 +7,7 @@ import { listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCurrency } from '@erp/hooks/useErpSession';
 import { LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
+import { RefPicker } from '@erp/components/RefPicker';
 import { ErpGrid, ErpToolbar, ViewToggle, type ViewToggleOption } from '@erp/components/PageKit';
 import { useViewMode } from '@erp/hooks/useScreenPref';
 import { errorText } from '../lib/errors';
@@ -49,19 +50,17 @@ export interface PickedItem {
   readonly variant: ErpRecord | null;
 }
 
-/** Top-level product categories (or all of them when none are nested). */
+const INLINE_CATEGORIES = 8;
 function useCategories() {
-  return useErpResource('entity:Category:pos-chips', async (signal) => {
-    const page = await listEntities('Category', {
+  return useErpResource('entity:Category:pos-filter', (signal) =>
+    listEntities('Category', {
       filter: { is_active: true },
       sort: 'name',
-      size: 60,
+      size: INLINE_CATEGORIES + 1,
       fields: ['id', 'name', 'parent_id'],
       signal,
-    });
-    const top = page.items.filter((c) => !c['parent_id']);
-    return (top.length > 0 ? top : page.items).slice(0, 24);
-  });
+    }),
+  );
 }
 
 /** Loads a product's active variants; none means the product sells as itself. */
@@ -270,7 +269,17 @@ export function ProductSearch({
     );
   }
 
-  const chips = categories.data ?? [];
+  const chips = categories.data?.items ?? [];
+  const picker =
+    !!categories.error ||
+    (categories.data?.total ?? chips.length) > INLINE_CATEGORIES ||
+    chips.some((row) => row['parent_id']) ||
+    (!!category && !chips.some((row) => row.id === category));
+  const chooseCategory = (id: string) => {
+    enterFor.current = null;
+    setCursor(null);
+    onCategory(id);
+  };
   return (
     <div className="flex flex-col gap-2">
       <ErpToolbar
@@ -347,34 +356,45 @@ export function ProductSearch({
           </>
         }
       />
-      {chips.length > 0 && (
-        <div role="group" aria-label="Categories" className="flex flex-wrap gap-1">
-          {[{ id: '', name: 'All' } as ErpRecord, ...chips].map((c) => {
-            const id = String(c.id ?? '');
-            const active = id === category;
-            return (
-              <button
-                key={id || 'all'}
-                type="button"
-                aria-pressed={active}
-                onClick={() => {
-                  setCursor(null);
-                  onCategory(id);
-                }}
-                className={cn(
-                  chromeText.xs,
-                  focusRing,
-                  'min-h-8 max-w-full rounded-md border px-3 py-1 font-medium [overflow-wrap:anywhere] pointer-coarse:min-h-11 transition-colors motion-reduce:transition-none',
-                  active
-                    ? 'border-[var(--eh-line)] bg-[var(--eh-soft)] text-[var(--eh-ink)]'
-                    : 'border-edge text-ink3 hover:bg-panel2 hover:text-ink',
-                )}
-              >
-                {pickRecordLabel(c)}
-              </button>
-            );
-          })}
+      {picker ? (
+        <div className="min-w-0 max-w-sm">
+          <RefPicker
+            entity="Category"
+            label="Product category"
+            name="category_id"
+            value={category}
+            onChange={chooseCategory}
+            placeholder="All categories"
+            filter={{ is_active: true }}
+          />
         </div>
+      ) : (
+        chips.length > 0 && (
+          <div role="group" aria-label="Categories" className="flex flex-wrap gap-1">
+            {[{ id: '', name: 'All' } as ErpRecord, ...chips].map((c) => {
+              const id = String(c.id ?? '');
+              const active = id === category;
+              return (
+                <button
+                  key={id || 'all'}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => chooseCategory(id)}
+                  className={cn(
+                    chromeText.xs,
+                    focusRing,
+                    'min-h-8 max-w-full rounded-md border px-3 py-1 font-medium [overflow-wrap:anywhere] pointer-coarse:min-h-11 transition-colors motion-reduce:transition-none',
+                    active
+                      ? 'border-[var(--eh-line)] bg-[var(--eh-soft)] text-[var(--eh-ink)]'
+                      : 'border-edge text-ink3 hover:bg-panel2 hover:text-ink',
+                  )}
+                >
+                  {pickRecordLabel(c)}
+                </button>
+              );
+            })}
+          </div>
+        )
       )}
       {pageCount > 1 && !results.error && (
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
