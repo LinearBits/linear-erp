@@ -1,4 +1,5 @@
 import { FileJson, FileSpreadsheet, FileText, type LucideIcon } from 'lucide-react';
+import { orderedProducts, useProjectStore } from '../../store/projectStore';
 import type { CurrencyCode, Product } from '../../types';
 import { productsToCsv } from '../../lib/csvImport';
 import { downloadBlob, downloadText, slugify, timestampSuffix } from '../../lib/download';
@@ -86,4 +87,22 @@ export async function downloadProductsFile(
     sheetName: 'Products',
   });
   downloadBlob(new Blob([bytes as BlobPart], { type: XLSX_MIME }), name);
+}
+
+/**
+ * Downloads every product, in list order, as a CSV named after the project.
+ * The file starts with a byte order mark: without one, Excel reads it in the
+ * Windows code page and garbles Arabic names.
+ */
+export function downloadProductsCsv(): void {
+  const { products, productOrder, settings, meta } = useProjectStore.getState();
+  void downloadProductsFile(
+    {
+      products: orderedProducts({ products, productOrder }),
+      currency: settings.currency,
+      locale: settings.locale,
+      projectName: meta.name,
+    },
+    'csv',
+  );
 }
