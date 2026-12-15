@@ -1,0 +1,89 @@
+.erp-platform {
+  min-inline-size: 0;
+  container: erp-console / inline-size;
+}
+
+.erp-platform-panel > header > :where(div, form) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.erp-platform-panel > header input {
+  max-inline-size: 100%;
+}
+
+.erp-platform-tabs {
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+  flex-wrap: nowrap;
+  padding: 0;
+  border-radius: 0;
+}
+
+.erp-platform-tabs > button {
+  min-block-size: 2.25rem;
+  border-block-end: 2px solid transparent;
+}
+
+.erp-platform-tabs > button[aria-pressed='true'] {
+  border-block-end-color: var(--eh, var(--accent));
+  box-shadow: none;
+}
+
+.erp-platform-tabs > button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+.erp-platform-panel table {
+  text-align: start;
+  font-variant-numeric: tabular-nums;
+}
+
+.erp-platform-panel thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  text-transform: none;
+  background: var(--surface-2);
+}
+
+.erp-platform-panel th {
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.erp-platform-panel tbody > tr:is(:hover, :focus-within) {
+  background: var(--surface-2);
+}
+
+.erp-platform-panel td {
+  vertical-align: middle;
+}
+
+.erp-platform-panel :where(td, th):first-child {
+  padding-inline-start: 0.875rem;
+}
+
+.erp-platform .erp-platform-metric {
+  box-shadow: none;
+}
+
+@container erp-console (max-width: 32rem) {
+  .erp-platform-panel > header > div {
+    flex-basis: 100%;
+  }
+
+  .erp-platform-panel > header input {
+    inline-size: 100%;
+    flex: 1 1 10rem;
+    min-inline-size: 0;
+  }
+}
+
+@media (pointer: coarse) {
+  .erp-platform-tabs > button {
+    min-block-size: 2.75rem;
+  }
+}

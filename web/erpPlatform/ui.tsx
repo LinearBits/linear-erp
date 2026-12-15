@@ -1,7 +1,8 @@
-import type { ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { ArrowDownRight, ArrowUpRight, type LucideIcon } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { navigateToAppUrl } from '@/lib/navigation/appRoute';
+import './console.css';
 
 /** Titled section panel shared between ERP Platform Admin and the unified Admin Console. */
 export function ErpPanel({
@@ -15,14 +16,22 @@ export function ErpPanel({
   readonly children: ReactNode;
   readonly className?: string | undefined;
 }) {
+  const id = useId();
   return (
     <section
-      className={cn('erp-panel rounded-[var(--radius)] border border-edge bg-panel', className)}
+      aria-labelledby={title ? id : undefined}
+      className={cn(
+        'erp-platform-panel erp-panel min-w-0 rounded-[var(--radius)] border border-edge bg-panel',
+        className,
+      )}
     >
       {(title || actions) && (
         <header className="flex flex-wrap items-center gap-2 rounded-t-[var(--radius)] border-b border-edge px-3 py-2">
           {title && (
-            <h2 className={cn(chromeText.sm, 'min-w-0 flex-1 basis-36 font-semibold text-ink')}>
+            <h2
+              id={id}
+              className={cn(chromeText.sm, 'min-w-0 flex-1 basis-36 font-semibold text-ink')}
+            >
               {title}
             </h2>
           )}
@@ -65,11 +74,29 @@ export function Segments<T extends string>({
   readonly value: T;
   readonly onChange: (value: T) => void;
 }) {
+  const strip = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const current = strip.current;
+    if (!current) return;
+    const reveal = () => {
+      const item = current.querySelector('[aria-pressed="true"]')?.getBoundingClientRect();
+      const edge = current.getBoundingClientRect();
+      if (!item) return;
+      if (item.left < edge.left) current.scrollLeft += item.left - edge.left;
+      else if (item.right > edge.right) current.scrollLeft += item.right - edge.right;
+    };
+    reveal();
+    if (typeof ResizeObserver === 'undefined') return;
+    const resize = new ResizeObserver(reveal);
+    resize.observe(current);
+    return () => resize.disconnect();
+  }, [value]);
   return (
     <div
+      ref={strip}
       role="group"
       aria-label={label}
-      className="erp-segments inline-flex max-w-full flex-wrap gap-0.5 border-b border-edge"
+      className="erp-platform-tabs erp-segments inline-flex min-w-0 max-w-full gap-0.5 border-b border-edge"
     >
       {options.map((option) => {
         const active = option.value === value;
@@ -82,8 +109,8 @@ export function Segments<T extends string>({
             className={cn(
               chromeText.sm,
               focusRing,
-              'inline-flex items-center gap-1.5 rounded-[calc(var(--radius)-2px)] px-2.5 py-1 font-medium transition-colors',
-              active ? 'bg-panel text-ink shadow-theme-sm' : 'text-ink2 hover:text-ink',
+              'inline-flex shrink-0 items-center gap-1.5 px-2.5 py-1 font-medium whitespace-nowrap',
+              active ? 'text-ink' : 'text-ink2 hover:text-ink',
             )}
           >
             {option.tone && (
@@ -142,12 +169,12 @@ export function StatTile({
   readonly to?: string | undefined;
   readonly footer?: ReactNode;
 }) {
-  const up = (change ?? 0) >= 0;
+  const up = (change ?? 0) > 0;
   return (
     <div
       data-tone={tone}
       className={cn(
-        'erp-stat relative flex min-w-0 flex-col gap-2 rounded-lg border border-edge bg-panel p-3.5',
+        'erp-platform-metric erp-stat relative flex min-w-0 flex-col gap-1 rounded-[var(--radius)] border border-edge bg-panel p-3',
         to && 'hover:border-[var(--eh,var(--border-strong))]',
       )}
     >
@@ -162,7 +189,7 @@ export function StatTile({
       <dd className="m-0 flex min-w-0 flex-col gap-1">
         <span
           className={cn(
-            'break-words text-xl leading-tight font-semibold tracking-tight tabular-nums',
+            'text-lg leading-tight font-semibold tabular-nums [overflow-wrap:anywhere]',
             TILE_VALUE_TONE[tone],
           )}
         >
@@ -173,15 +200,19 @@ export function StatTile({
             <span
               className={cn(
                 'inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-0.5 font-medium',
-                up ? 'bg-goodbg text-good' : 'bg-badbg text-bad',
+                change === 0
+                  ? 'bg-panel2 text-ink2'
+                  : up
+                    ? 'bg-goodbg text-good'
+                    : 'bg-badbg text-bad',
               )}
             >
-              {up ? (
+              {change === 0 ? null : up ? (
                 <ArrowUpRight aria-hidden="true" className="size-3" />
               ) : (
                 <ArrowDownRight aria-hidden="true" className="size-3" />
               )}
-              <span className="sr-only">{up ? 'Up' : 'Down'}</span>
+              <span className="sr-only">{change === 0 ? 'Unchanged' : up ? 'Up' : 'Down'}</span>
               {formatChange(change)}
             </span>
             {changeNote && <span className="truncate">{changeNote}</span>}

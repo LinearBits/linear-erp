@@ -35,6 +35,7 @@ import { PlatformHealthTab } from './PlatformHealthTab';
 import { PlatformLogsTab } from './PlatformLogsTab';
 import { PlatformTemplatesTab } from './PlatformTemplatesTab';
 import { PlatformTenantsTab } from './PlatformTenantsTab';
+import { PlatformTenantFilter, type TenantFilter } from './PlatformTenantFilter';
 import { PlatformUsersTab } from './PlatformUsersTab';
 
 const ERP_PLATFORM_TABS = [
@@ -93,6 +94,7 @@ export function ErpPlatformConsole({
   const toast = useToast();
   const [uncontrolledTab, setUncontrolledTab] = useState<ErpPlatformTab>('tenants');
   const tab = controlledTab ?? uncontrolledTab;
+  const [tenant, setTenant] = useState<TenantFilter | null>(null);
   const setTab = (next: ErpPlatformTab) => {
     if (onTabChange) onTabChange(next);
     else setUncontrolledTab(next);
@@ -184,7 +186,7 @@ export function ErpPlatformConsole({
 
   return (
     <ErpPlatformAccessProvider canManage={canManage} isOwner={isOwner}>
-      <div className="min-w-0 space-y-4">
+      <div className="erp-platform min-w-0 space-y-4">
         {!canManage && (
           <Notice
             badge="View only"
@@ -219,9 +221,21 @@ export function ErpPlatformConsole({
           />
         </div>
 
-        {tab === 'tenants' && <PlatformTenantsTab />}
+        {(tab === 'users' || tab === 'plugins' || tab === 'logs') && (
+          <PlatformTenantFilter value={tenant} onChange={setTenant} />
+        )}
+        {tab === 'tenants' && (
+          <PlatformTenantsTab
+            onInspect={(scope, next) => {
+              setTenant(scope);
+              setTab(next);
+            }}
+          />
+        )}
         {tab === 'users' && (
           <PlatformUsersTab
+            key={tenant?.id}
+            tenantId={tenant?.id}
             initialQuery={initialUserQuery}
             onInspectPadAccount={onInspectPadAccount}
             onOpenAccessGrants={onOpenAccessGrants}
@@ -229,7 +243,7 @@ export function ErpPlatformConsole({
         )}
         {tab === 'billing' && <PlatformBillingTab />}
         {tab === 'flags' && <PlatformFeatureFlagsTab />}
-        {tab === 'logs' && <PlatformLogsTab />}
+        {tab === 'logs' && <PlatformLogsTab key={tenant?.id} tenantId={tenant?.id} />}
         {tab === 'governance' && <PlatformGovernanceTab />}
         {tab === 'templates' && <PlatformTemplatesTab />}
         {tab === 'tools' && <PlatformDataToolsTab />}
@@ -265,40 +279,43 @@ export function ErpPlatformConsole({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-edge">
-                    {(enablement.data ?? []).slice(0, 200).map((row) => {
-                      const id = `${row.tenant_id}:${row.module_code}`;
-                      return (
-                        <tr key={id}>
-                          <td className="px-3 py-1.5 font-mono text-ink2">{row.tenant_id}</td>
-                          <td className="px-3 py-1.5 font-medium text-ink">{row.module_code}</td>
-                          <td className="px-3 py-1.5">
-                            <Btn
-                              size="xs"
-                              variant={row.enabled ? 'quiet' : 'ghost'}
-                              disabled={!canManage || pendingFor('platform:enablement', id)}
-                              onClick={() =>
-                                void runMutation({
-                                  resource: 'platform:enablement',
-                                  id,
-                                  execute: () =>
-                                    togglePlatformPlugin(
-                                      row.module_code,
-                                      !row.enabled,
-                                      row.tenant_id,
-                                    ),
-                                  success: `${row.module_code} ${row.enabled ? 'disabled' : 'enabled'} for tenant.`,
-                                  failure: 'Toggle failed.',
-                                })
-                              }
-                            >
-                              <Chip tone={row.enabled ? 'good' : 'muted'}>
-                                {row.enabled ? 'On' : 'Off'}
-                              </Chip>
-                            </Btn>
-                          </td>
-                        </tr>
-                      );
-                    })}
+                    {(enablement.data ?? [])
+                      .filter((row) => !tenant || row.tenant_id === tenant.id)
+                      .slice(0, 200)
+                      .map((row) => {
+                        const id = `${row.tenant_id}:${row.module_code}`;
+                        return (
+                          <tr key={id}>
+                            <td className="px-3 py-1.5 font-mono text-ink2">{row.tenant_id}</td>
+                            <td className="px-3 py-1.5 font-medium text-ink">{row.module_code}</td>
+                            <td className="px-3 py-1.5">
+                              <Btn
+                                size="xs"
+                                variant={row.enabled ? 'quiet' : 'ghost'}
+                                disabled={!canManage || pendingFor('platform:enablement', id)}
+                                onClick={() =>
+                                  void runMutation({
+                                    resource: 'platform:enablement',
+                                    id,
+                                    execute: () =>
+                                      togglePlatformPlugin(
+                                        row.module_code,
+                                        !row.enabled,
+                                        row.tenant_id,
+                                      ),
+                                    success: `${row.module_code} ${row.enabled ? 'disabled' : 'enabled'} for tenant.`,
+                                    failure: 'Toggle failed.',
+                                  })
+                                }
+                              >
+                                <Chip tone={row.enabled ? 'good' : 'muted'}>
+                                  {row.enabled ? 'On' : 'Off'}
+                                </Chip>
+                              </Btn>
+                            </td>
+                          </tr>
+                        );
+                      })}
                   </tbody>
                 </table>
               </div>

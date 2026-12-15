@@ -81,10 +81,12 @@ function PlatformAdminGrantNotice({
 
 export function PlatformUsersTab({
   initialQuery = '',
+  tenantId,
   onInspectPadAccount,
   onOpenAccessGrants,
 }: {
   readonly initialQuery?: string | undefined;
+  readonly tenantId?: string | undefined;
   readonly onInspectPadAccount?: ((identifier: string) => void) | undefined;
   readonly onOpenAccessGrants?: (() => void) | undefined;
 } = {}) {
@@ -101,7 +103,10 @@ export function PlatformUsersTab({
   const [busy, setBusy] = useState(false);
 
   const users = useErpResource('platform:users', fetchPlatformUsers, { unscoped: true });
-  const rows = useMemo(() => users.data ?? [], [users.data]);
+  const rows = useMemo(
+    () => (users.data ?? []).filter((user) => !tenantId || user.tenant_id === tenantId),
+    [users.data, tenantId],
+  );
 
   const stats = useMemo(() => {
     const admins = rows.filter((u) => (u.role_type ?? u.role) === 'platform_admin').length;

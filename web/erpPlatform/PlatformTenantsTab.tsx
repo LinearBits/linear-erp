@@ -33,6 +33,7 @@ import { Segments } from './ui';
 import { Sheet } from '@linearbits/sdk/ui';
 import { StatTile } from './ui';
 import { ProvisionTenantSheet } from './ProvisionTenantSheet';
+import type { TenantFilter } from './PlatformTenantFilter';
 
 type StatusFilter = 'all' | 'active' | 'suspended';
 type TypeFilter = 'all' | 'organization' | 'personal' | 'system';
@@ -54,7 +55,11 @@ function isTenantActive(t: PlatformTenantSummary): boolean {
   return (t.status ?? 'active') === 'active';
 }
 
-export function PlatformTenantsTab() {
+export function PlatformTenantsTab({
+  onInspect,
+}: {
+  onInspect?: (tenant: TenantFilter, tab: 'users' | 'logs' | 'plugins') => void;
+} = {}) {
   const toast = useToast();
   const canManage = useErpPlatformCanManage();
   const isOwner = useErpPlatformIsOwner();
@@ -343,6 +348,20 @@ export function PlatformTenantsTab() {
       >
         {selected && (
           <div className="space-y-5">
+            {onInspect && (
+              <div className="flex flex-wrap gap-2">
+                {(['users', 'plugins', 'logs'] as const).map((tab) => (
+                  <Btn
+                    key={tab}
+                    size="sm"
+                    variant="quiet"
+                    onClick={() => onInspect({ id: selected.id, name: selected.name }, tab)}
+                  >
+                    {tab === 'users' ? 'View users' : tab === 'logs' ? 'View logs' : 'View modules'}
+                  </Btn>
+                ))}
+              </div>
+            )}
             <div className="grid grid-cols-2 gap-3 rounded-[var(--radius)] border border-edge bg-panel2/50 p-3 text-xs">
               <div>
                 <div className="text-ink3">Status</div>
