@@ -10,18 +10,20 @@ import {
   type MouseEvent,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ChevronDown } from 'lucide-react';
+import { Check, ChevronDown, Search } from 'lucide-react';
 import { cn, focusRing } from '@linearbits/sdk/ui';
 import { navigateToAppUrl } from '@/lib/navigation/appRoute';
 import { useAppPathname } from '@/lib/navigation/useAppLocation';
 import { isPlainLeftClick } from './AppLauncher';
 import { resolveAppContext, type AppContext } from './appContext';
 import { useLauncherApps } from './launcherApps';
+import { matchNavQuery } from './navSearch';
 import { ERP_MODULES } from './moduleRegistry';
 
 import '@erp/styles/erp.css';
 
-const MENU_WIDTH = 288;
+const MENU_WIDTH = 320;
+const SEARCH_THRESHOLD = 6;
 const MENU_MARGIN = 8;
 const ITEM = '[data-app-section]';
 
@@ -63,6 +65,12 @@ export function AppContextIdentity({
 }) {
   const context = useAppContext();
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const searchRef = useRef<HTMLInputElement>(null);
+  const showMenu = () => {
+    setQuery('');
+    setOpen(true);
+  };
   const [anchor, setAnchor] = useState<CSSProperties>({});
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -93,7 +101,9 @@ export function AppContextIdentity({
     const panel = panelRef.current;
     const items = Array.from(panel?.querySelectorAll<HTMLElement>(ITEM) ?? []);
     const current = items.find((item) => item.getAttribute('aria-current') === 'page') ?? items[0];
-    if (panel && current) {
+    if (searchRef.current) {
+      searchRef.current.focus({ preventScroll: true });
+    } else if (panel && current) {
       current.focus({ preventScroll: true });
       const view = panel.getBoundingClientRect();
       const active = current.getBoundingClientRect();
@@ -133,6 +143,10 @@ export function AppContextIdentity({
           ? sectionLabel
           : null;
   const hasMenu = sections.length > 1;
+  const searchable = sections.length >= SEARCH_THRESHOLD;
+  const matches = matchNavQuery(query);
+  const filtered =
+    searchable && query.trim() ? sections.filter((section) => matches(section.label)) : sections;
 
   const body = (
     <>
@@ -173,9 +187,32 @@ export function AppContextIdentity({
 
   const onPanelKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const items = Array.from(panelRef.current?.querySelectorAll<HTMLElement>(ITEM) ?? []);
+    const inSearch = searchRef.current === event.target;
+    if (event.nativeEvent.isComposing) return;
+    if (query && event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      setQuery('');
+      searchRef.current?.focus();
+      return;
+    }
+    if (inSearch && ['Home', 'End'].includes(event.key)) return;
+    if (
+      inSearch &&
+      event.key === 'Enter' &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey &&
+      !event.shiftKey
+    ) {
+      event.preventDefault();
+      items[0]?.click();
+      return;
+    }
     const index = items.indexOf(document.activeElement as HTMLElement);
     const tabLeavesPanel =
-      event.key === 'Tab' && (event.shiftKey ? index === 0 : index === items.length - 1);
+      event.key === 'Tab' &&
+      (event.shiftKey ? (searchable ? inSearch : index === 0) : index === items.length - 1);
     // Leaving the portal returns focus to its disclosure in the header.
     if (event.key === 'Escape' || tabLeavesPanel) {
       event.preventDefault();
@@ -187,7 +224,9 @@ export function AppContextIdentity({
       event.key === 'ArrowDown'
         ? items[(index + 1) % items.length]
         : event.key === 'ArrowUp'
-          ? items[(index - 1 + items.length) % items.length]
+          ? inSearch
+            ? items.at(-1)
+            : items[(index - 1 + items.length) % items.length]
           : event.key === 'Home'
             ? items[0]
             : event.key === 'End'
@@ -208,11 +247,11 @@ export function AppContextIdentity({
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
         title={`${app.title} sections`}
-        onClick={() => setOpen((was) => !was)}
+        onClick={() => (open ? close(false) : showMenu())}
         onKeyDown={(event) => {
           if (event.key !== 'ArrowDown' || open) return;
           event.preventDefault();
-          setOpen(true);
+          showMenu();
         }}
       >
         {body}
@@ -239,8 +278,30 @@ export function AppContextIdentity({
                   )}
                 </span>
               </div>
-              <ul className="app-context-menu__list">
-                {sections.map((section) => {
+              {searchable && (
+                <div className="app-context-menu__filter">
+                  <Search className="size-4 shrink-0" aria-hidden="true" />
+                  <input
+                    ref={searchRef}
+                    type="search"
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    placeholder="Find a section…"
+                    aria-label={`Find a section in ${app.title}`}
+                    aria-controls={`${panelId}-links`}
+                    className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none"
+                  />
+                  <span role="status" className="text-xs tabular-nums text-ink3">
+                    {filtered.length}
+                    <span className="sr-only"> sections</span>
+                  </span>
+                </div>
+              )}
+              {!filtered.length && (
+                <p className="p-4 text-center text-sm text-ink2">No matching sections</p>
+              )}
+              <ul id={`${panelId}-links`} className="app-context-menu__list">
+                {filtered.map((section) => {
                   const active = section.href === current;
                   return (
                     <li key={section.href}>

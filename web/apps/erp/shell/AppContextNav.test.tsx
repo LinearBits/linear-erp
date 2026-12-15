@@ -233,6 +233,45 @@ describe('AppContextIdentity', () => {
     expect(document.activeElement).toBe(trigger);
   });
 
+  it('filters long section menus, supports keyboard entry and restores the disclosure', () => {
+    mocks.apps = [
+      {
+        ...STUDIO,
+        screens: [
+          ...STUDIO.screens,
+          { label: 'Résumé Studio', href: '/learn/studio/resume' },
+          { label: 'My notebooks', href: '/learn/studio/notebooks' },
+          { label: 'Bookmarks', href: '/learn/studio/saved' },
+        ],
+      },
+    ];
+    render(<AppContextIdentity />);
+    const trigger = screen.getByRole('button');
+    fireEvent.click(trigger);
+    const search = screen.getByRole('searchbox', { name: 'Find a section in Learn Studio' });
+    expect(document.activeElement).toBe(search);
+    fireEvent.change(search, { target: { value: 'studio resume' } });
+    expect(screen.getAllByRole('link')).toHaveLength(1);
+    fireEvent.keyDown(search, { key: 'ArrowDown' });
+    const result = screen.getByRole('link', { name: 'Résumé Studio' });
+    expect(document.activeElement).toBe(result);
+    fireEvent.keyDown(result, { key: 'Escape' });
+    expect(document.activeElement).toBe(search);
+    expect(screen.getAllByRole('link')).toHaveLength(6);
+    fireEvent.change(search, { target: { value: 'does not exist' } });
+    fireEvent.keyDown(search, { key: 'Enter' });
+    expect(screen.getByText('No matching sections')).toBeTruthy();
+    expect(mocks.navigateToAppUrl).not.toHaveBeenCalled();
+    fireEvent.keyDown(search, { key: 'Escape' });
+    fireEvent.keyDown(search, { key: 'Escape' });
+    expect(document.activeElement).toBe(trigger);
+    fireEvent.click(trigger);
+    const reopened = screen.getByRole('searchbox');
+    fireEvent.change(reopened, { target: { value: 'bookmarks' } });
+    fireEvent.keyDown(reopened, { key: 'Enter' });
+    expect(mocks.navigateToAppUrl).toHaveBeenCalledWith('/learn/studio/saved');
+  });
+
   it('is a plain link to an app with a single section', () => {
     mocks.pathname = '/admin';
     render(<AppContextIdentity />);

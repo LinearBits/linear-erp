@@ -1,3 +1,4 @@
+import { matchNavQuery } from './navSearch';
 import {
   hueForCategory,
   type EntitySurface,
@@ -57,7 +58,10 @@ export function savedScreenAvailable(
   canViewPage?: CanViewPage,
 ): boolean {
   const externalBase = module.basePath && !isErpOnlyHref(module.basePath) ? module.basePath : null;
-  if (matchPath(erpModulePath(module.id), pathname) || (externalBase && matchPath(externalBase, pathname))) {
+  if (
+    matchPath(erpModulePath(module.id), pathname) ||
+    (externalBase && matchPath(externalBase, pathname))
+  ) {
     return moduleLandingAvailable(module, can, enabled, canViewPage);
   }
   const page = module.pages?.find(
@@ -178,10 +182,6 @@ export function moduleScreens(
   return [...pages, ...surfaces];
 }
 
-function matches(text: string, needle: string): boolean {
-  return text.toLowerCase().includes(needle);
-}
-
 /** Screens whose module or own title contains `query`; a module match lists all its screens. */
 export function searchScreens(
   modules: readonly PlatformModule[],
@@ -190,9 +190,9 @@ export function searchScreens(
   query: string,
   canViewPage?: (module: PlatformModule, page: ModulePage) => boolean,
 ): ErpScreenEntry[] {
-  const needle = query.trim().toLowerCase();
+  const matches = matchNavQuery(query);
   return modules.flatMap((module) => {
-    const inModule = matches(module.title, needle) || matches(module.category, needle);
+    const inModule = matches(module.title, module.category);
     const root: ErpScreenEntry = {
       to: erpModulePath(module.id),
       href: resolveModuleScreenHref(module),
@@ -202,12 +202,10 @@ export function searchScreens(
       hint: module.description,
     };
     const screens = moduleScreens(module, can, enabled, canViewPage).filter(
-      (screen) => inModule || matches(screen.label, needle),
+      (screen) => inModule || matches(module.title, module.category, screen.label),
     );
     return [
-      ...((inModule || !needle) && moduleLandingAvailable(module, can, enabled, canViewPage)
-        ? [root]
-        : []),
+      ...(inModule && moduleLandingAvailable(module, can, enabled, canViewPage) ? [root] : []),
       ...screens,
     ];
   });

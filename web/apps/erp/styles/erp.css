@@ -818,6 +818,32 @@ a.erp-launcher__tile:active .erp-launcher__icon {
   flex-direction: column;
   gap: 0.125rem;
 }
+.app-context-menu__filter {
+  display: flex;
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  gap: 8px;
+  align-items: center;
+  padding-inline: 10px;
+  min-height: 40px;
+  color: var(--text-3);
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+}
+
+.app-context-menu__filter:focus-within {
+  border-color: var(--accent);
+}
+
+.app-context-menu__filter input {
+  height: 38px;
+}
+
+.app-context-menu:has(.app-context-menu__filter) .app-context-menu__item {
+  scroll-margin-block-start: 44px;
+}
+
 .app-context-menu__item {
   display: flex;
   align-items: center;
