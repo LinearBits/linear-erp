@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { FileQuestion, Trophy } from 'lucide-react';
 import { Chip, chromeText, cn, EmptyState, focusRing, useToast } from '@linearbits/sdk/ui';
@@ -59,7 +59,9 @@ function RfqCompare({ id }: { readonly id: string }) {
   const can = useErpCan();
   const companyCurrency = useErpCurrency();
   const today = localIsoDay();
-  const [award, setAward] = useState<Award | null>(null);
+  const canSeeQuotes = can('vendorquotation:view');
+  const canSeeSuppliers = can('vendor:view');
+  const [pendingAward, setAward] = useState<Award | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [raised, setRaised] = useState<{ id: string; number: string } | null>(null);
@@ -86,26 +88,28 @@ function RfqCompare({ id }: { readonly id: string }) {
     });
     return page.items[0] ?? null;
   });
-  const quotes = useErpResource(id ? `entity:VendorQuotation:compare:${id}` : null, (signal) =>
-    listEntities('VendorQuotation', {
-      size: 50,
-      sort: '-created_at',
-      filter: { rfq_id: id },
-      fields: [
-        'id',
-        'quote_number',
-        'supplier_id',
-        'supplier_name',
-        'total_amount',
-        'lead_time_days',
-        'valid_until',
-        'status',
-        'items',
-        'currency',
-        'notes',
-      ],
-      signal,
-    }),
+  const quotes = useErpResource(
+    id && canSeeQuotes ? `entity:VendorQuotation:compare:${id}` : null,
+    (signal) =>
+      listEntities('VendorQuotation', {
+        size: 50,
+        sort: '-created_at',
+        filter: { rfq_id: id },
+        fields: [
+          'id',
+          'quote_number',
+          'supplier_id',
+          'supplier_name',
+          'total_amount',
+          'lead_time_days',
+          'valid_until',
+          'status',
+          'items',
+          'currency',
+          'notes',
+        ],
+        signal,
+      }),
   );
   const r = rfq.data;
   const lines = useMemo(() => rfqLines(r), [r]);
@@ -116,7 +120,7 @@ function RfqCompare({ id }: { readonly id: string }) {
     [lines],
   );
   const names = useErpResource(
-    productIds.length
+    canSeeQuotes && can('product:view') && productIds.length
       ? `entity:Product:rfq-names:${productIds.join(',')}|${variantIds.join(',')}`
       : null,
     async (signal) => {
@@ -131,21 +135,43 @@ function RfqCompare({ id }: { readonly id: string }) {
   );
   const vendorIds = useMemo(() => [...invited].sort(), [invited]);
   const vendors = useErpResource(
-    vendorIds.length ? `entity:Vendor:labels:${vendorIds.join(',')}` : null,
+    canSeeQuotes && canSeeSuppliers && vendorIds.length
+      ? `entity:Vendor:labels:${vendorIds.join(',')}`
+      : null,
     async (signal) => {
       const rows = await fetchEntitiesById('Vendor', vendorIds, signal);
       return new Map(rows.map((row) => [String(row.id), pickRecordLabel(row)]));
     },
   );
 
-  const quoteRows = useMemo(() => quotes.data?.items ?? [], [quotes.data]);
+  const quoteRows = useMemo(
+    () => (canSeeQuotes ? (quotes.data?.items ?? []) : []),
+    [canSeeQuotes, quotes.data],
+  );
   const comparison = useMemo(
     () => compareQuotes(lines, quoteRows, today),
     [lines, quoteRows, today],
   );
   const currency = str(r?.['currency']) || companyCurrency;
   const open = OPEN_RFQ.includes(str(r?.['status']));
-  const canAward = open && can('rfq:edit') && can('purchaseorder:create');
+  const canAward = canSeeQuotes && open && can('rfq:edit') && can('purchaseorder:create');
+  const award =
+    canAward &&
+    pendingAward &&
+    comparison.columns.some(
+      (col) =>
+        col.quote === pendingAward.quote.quote &&
+        col.expired === pendingAward.quote.expired &&
+        col.total === pendingAward.quote.total,
+    )
+      ? pendingAward
+      : null;
+  useEffect(() => {
+    if (pendingAward && !award && !busy) {
+      setAward(null);
+      if (canAward) setError('The quote changed. Review the current offer before awarding.');
+    }
+  }, [award, busy, canAward, pendingAward]);
   const waiting = useMemo(() => waitingSuppliers(invited, quoteRows), [invited, quoteRows]);
   const lineName = (line: RfqLine) =>
     (line.variantId && names.data?.get(line.variantId)) ||
@@ -157,7 +183,7 @@ function RfqCompare({ id }: { readonly id: string }) {
 
   const reloadAll = () => {
     rfq.reload();
-    quotes.reload();
+    if (canSeeQuotes) quotes.reload();
   };
 
   const confirmAward = async () => {
@@ -217,7 +243,11 @@ function RfqCompare({ id }: { readonly id: string }) {
   const status = optionOf(RFQ_STATUSES, str(r?.['status'])) ?? RFQ_STATUSES[0];
   const recordPath = `${erpModulePath('purchasing', 'rfqs')}?record=${encodeURIComponent(id)}`;
   const canLog =
-    Boolean(r && quotes.data) && open && can('vendorquotation:create') && lines.length > 0;
+    canSeeQuotes &&
+    Boolean(r && quotes.data) &&
+    open &&
+    can('vendorquotation:create') &&
+    lines.length > 0;
   const quotesFailed = !quotes.data && Boolean(quotes.error);
 
   return (
@@ -256,7 +286,7 @@ function RfqCompare({ id }: { readonly id: string }) {
         {rfq.error && (
           <LoadNotice quiet what="the latest RFQ" error={rfq.error} onRetry={rfq.reload} />
         )}
-        {quotes.error && !quotesFailed && (
+        {canSeeQuotes && quotes.error && !quotesFailed && (
           <LoadNotice quiet what="the latest quotes" error={quotes.error} onRetry={quotes.reload} />
         )}
         {error && <ErpFormError>{error}</ErpFormError>}
@@ -273,7 +303,7 @@ function RfqCompare({ id }: { readonly id: string }) {
           >
             <Trophy aria-hidden="true" className="size-4 text-good" />
             {`Awarded. Draft purchase order${raised.number ? ` ${raised.number}` : ''} is ready to review and submit.`}
-            {raised.id && (
+            {raised.id && can('purchaseorder:view') && (
               <PanelLink
                 to={`${erpModulePath('purchasing', 'order')}?id=${encodeURIComponent(raised.id)}`}
               >
@@ -287,37 +317,55 @@ function RfqCompare({ id }: { readonly id: string }) {
             <Chip tone={chipTone(status?.tone)} icon={null}>
               {status?.label ?? 'Draft'}
             </Chip>
-            <span className="tabular-nums">{`${countOf(lines.length, 'line')} · ${countOf(invited.length, 'supplier')} asked · ${quotes.data ? countOf(quoteRows.length, 'quote') : '—'}`}</span>
+            <span className="tabular-nums">
+              {[
+                countOf(lines.length, 'line'),
+                `${countOf(invited.length, 'supplier')} asked`,
+                canSeeQuotes && (quotes.data ? countOf(quoteRows.length, 'quote') : '—'),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
             {str(r['description']) && <span className="text-ink3">{str(r['description'])}</span>}
           </p>
         )}
 
-        <RfqKpis
-          state={r && quotes.data ? 'ready' : r && quotesFailed ? 'failed' : 'loading'}
-          busy={quotes.loading}
-          comparison={comparison}
-          quoted={quoteRows.length}
-          invited={invited.length}
-          waiting={waiting.length}
-          currency={currency}
-          supplierName={supplierName}
-        />
+        {canSeeQuotes ? (
+          <>
+            <RfqKpis
+              state={r && quotes.data ? 'ready' : r && quotesFailed ? 'failed' : 'loading'}
+              busy={quotes.loading}
+              comparison={comparison}
+              quoted={quoteRows.length}
+              invited={invited.length}
+              waiting={waiting.length}
+              currency={currency}
+              supplierName={supplierName}
+            />
 
-        <QuoteCompareTable
-          ready={Boolean(r && quotes.data)}
-          error={quotesFailed ? quotes.error : null}
-          onRetry={quotes.reload}
-          comparison={comparison}
-          invitedCount={invited.length}
-          currency={currency}
-          lineName={lineName}
-          supplierName={supplierName}
-          canAward={canAward}
-          busy={busy}
-          onAward={(col) => setAward({ quote: col, supplier: supplierName(col.quote) })}
-          canLogQuote={canLog && waiting.length > 0}
-          recordPath={can('rfq:edit') ? recordPath : undefined}
-        />
+            <QuoteCompareTable
+              ready={Boolean(r && quotes.data)}
+              error={quotesFailed ? quotes.error : null}
+              onRetry={quotes.reload}
+              comparison={comparison}
+              invitedCount={invited.length}
+              currency={currency}
+              lineName={lineName}
+              supplierName={supplierName}
+              canAward={canAward}
+              busy={busy}
+              onAward={(col) => setAward({ quote: col, supplier: supplierName(col.quote) })}
+              canLogQuote={canLog && waiting.length > 0}
+              recordPath={can('rfq:edit') ? recordPath : undefined}
+            />
+          </>
+        ) : (
+          <EmptyState
+            icon={<FileQuestion />}
+            title="Quote access required"
+            hint="Your role can open this request. Ask a workspace administrator for access to supplier quotations to compare offers."
+          />
+        )}
 
         {canLog && (
           <LogQuote

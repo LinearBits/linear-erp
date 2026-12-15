@@ -11,6 +11,8 @@ const mocks = vi.hoisted(() => ({
   rfqStatus: 'sent',
   rfqError: null as string | null,
   quotes: [] as Record<string, unknown>[],
+  denied: new Set<string>(),
+  keys: [] as string[],
 }));
 
 const RFQ = {
@@ -45,6 +47,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
   useErpResource: (key: string | null) => {
     const base = { error: null, loading: false, reload: vi.fn(), updatedAt: Date.now() - 60_000 };
     if (key === null) return { ...base, data: undefined, updatedAt: null };
+    mocks.keys.push(key);
     if (key.startsWith('entity:RFQ:compare:'))
       return { ...base, data: { ...RFQ, status: mocks.rfqStatus }, error: mocks.rfqError };
     if (key.startsWith('entity:VendorQuotation:compare:'))
@@ -60,7 +63,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
   },
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({
-  useErpCan: () => () => true,
+  useErpCan: () => (permission: string) => !mocks.denied.has(permission),
   useErpCurrency: () => 'USD',
 }));
 vi.mock('@erp/components/ErpPage', () => ({
@@ -95,6 +98,8 @@ beforeEach(() => {
   mocks.rfqStatus = 'sent';
   mocks.rfqError = null;
   mocks.quotes = [QUOTE];
+  mocks.denied.clear();
+  mocks.keys = [];
 });
 afterEach(() => {
   cleanup();
@@ -102,6 +107,58 @@ afterEach(() => {
 });
 
 describe('RfqComparePage', () => {
+  it('retains the request details without reading protected quote or vendor records', () => {
+    mocks.denied.add('vendorquotation:view');
+    renderPage();
+    expect(screen.getByText('Quote access required')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Open record' })).toBeTruthy();
+    expect(screen.queryByText('Acme Supplies')).toBeNull();
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(mocks.keys.some((key) => /^entity:(Vendor|VendorQuotation|Product):/.test(key))).toBe(
+      false,
+    );
+  });
+
+  it('narrows the comparison to one quote, keeping ranks from the complete set', () => {
+    mocks.quotes.push({
+      ...QUOTE,
+      id: 'q2',
+      quote_number: 'Q-2',
+      supplier_id: 's2',
+      supplier_name: 'Zenith Parts',
+      total_amount: 620,
+      items: [{ product_id: 'p1', unit_price: 62 }],
+      valid_until: '2099-12-31',
+    });
+    mocks.quotes[0] = { ...QUOTE, valid_until: '2099-12-31' };
+    const rerender = renderPage();
+    const region = screen.getByRole('region', { name: 'Supplier quote comparison' });
+    const table = within(region).getByRole('table');
+    expect(region.tabIndex).toBe(0);
+    expect(within(table).getByText('Lowest')).toBeTruthy();
+    const filter = screen.getByRole('combobox', { name: 'Show supplier quote' });
+    fireEvent.change(filter, { target: { value: 'q2' } });
+    expect(within(table).getByText('Zenith Parts')).toBeTruthy();
+    expect(within(table).queryByText('Acme Supplies')).toBeNull();
+    expect(within(table).queryByText('Lowest')).toBeNull();
+    expect(within(table).getByRole('button', { name: 'Award to Zenith Parts' })).toBeTruthy();
+    mocks.quotes = [QUOTE];
+    rerender();
+    expect(screen.queryByRole('combobox', { name: 'Show supplier quote' })).toBeNull();
+    expect(within(table).getByText('Acme Supplies')).toBeTruthy();
+  });
+
+  it('dismisses a confirmation when a refresh replaces the selected quote', () => {
+    const rerender = renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Award to Acme Supplies' }));
+    expect(screen.getByRole('alertdialog')).toBeTruthy();
+    mocks.quotes = [{ ...QUOTE, total_amount: 990 }];
+    rerender();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.getByText(/The quote changed/)).toBeTruthy();
+    expect(mocks.callErpFunction).not.toHaveBeenCalled();
+  });
+
   it('lines the quotes up side by side and says when they were read', () => {
     renderPage();
     const table = screen.getByRole('table', { name: 'Unit prices and line totals per supplier' });

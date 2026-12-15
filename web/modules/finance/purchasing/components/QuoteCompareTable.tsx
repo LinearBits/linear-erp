@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import { Clock, FileQuestion, Plus, Scale, Trophy } from 'lucide-react';
-import { Btn, Chip, chromeText, cn, EmptyState } from '@linearbits/sdk/ui';
+import { Btn, Chip, chromeText, cn, EmptyState, focusRing, INPUT_CLS } from '@linearbits/sdk/ui';
 import { isoDayOf } from '@erp/kit/days';
 import type { ErpRecord } from '@erp/kit/entity';
 import { countOf, formatCount, formatMoney, formatQuantity } from '@erp/kit/format';
@@ -11,6 +12,7 @@ import { chipTone, optionOf, QUOTE_STATUSES } from '../lib/options';
 import type { Comparison, QuoteColumn, RfqLine } from '../lib/quoteCompare';
 import { LOG_QUOTE_ANCHOR, LOG_QUOTE_SECTION } from './LogQuote';
 import { PanelFailed, PanelLink, PanelSkeleton } from './parts';
+import './quoteComparison.css';
 
 const CELL = 'px-[var(--erp-cell-x,0.75rem)] py-[var(--erp-cell-y,0.4rem)]';
 const BEST_BG = 'bg-[var(--eh-soft,var(--surface-2))]';
@@ -59,8 +61,11 @@ export function QuoteCompareTable({
 }) {
   const [lineTotals, setLineTotals] = useScreenPref<boolean>('line-totals', true);
   const expandSection = useExpandSection();
-  const { lines, columns, cheapestId, fastestId, bestPrice } = comparison;
-  const several = columns.length > 1;
+  const { lines, columns: offers, cheapestId, fastestId, bestPrice } = comparison;
+  const [quoteId, setQuoteId] = useState('');
+  const several = offers.length > 1;
+  const focused = several ? offers.find((offer) => offer.id === quoteId) : undefined;
+  const columns = focused ? [focused] : offers;
   const bestColumn = (column: QuoteColumn) => column.id === cheapestId && BEST_BG;
   const recordLink = recordPath ? (
     <PanelLink to={recordPath}>Open the RFQ record</PanelLink>
@@ -71,12 +76,32 @@ export function QuoteCompareTable({
       id="side-by-side"
       title="Side by side"
       icon={Scale}
-      count={ready ? columns.length : undefined}
-      description="Unit prices per line; the lowest complete quote is shaded."
+      count={ready ? offers.length : undefined}
+      description="The lowest complete quote is shaded. Prices and lead times are ranked across all quotes."
       landmark
       actions={
         ready && columns.length > 0 && lines.length > 0 ? (
-          <ErpSwitch label="Line totals" checked={lineTotals} onChange={setLineTotals} />
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            {several && (
+              <select
+                aria-label="Show supplier quote"
+                className={cn(INPUT_CLS, 'erp-quote-filter')}
+                value={focused?.id ?? ''}
+                onChange={(event) => setQuoteId(event.target.value)}
+                data-print="hide"
+              >
+                <option value="">All supplier quotes</option>
+                {offers.map((offer) => (
+                  <option key={offer.id} value={offer.id}>
+                    {[supplierName(offer.quote), str(offer.quote['quote_number'])]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </option>
+                ))}
+              </select>
+            )}
+            <ErpSwitch label="Line totals" checked={lineTotals} onChange={setLineTotals} />
+          </div>
         ) : undefined
       }
     >
@@ -115,17 +140,19 @@ export function QuoteCompareTable({
           }
         />
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse">
+        <div
+          className={cn(focusRing, 'erp-quote-comparison')}
+          role="region"
+          aria-label="Supplier quote comparison"
+          tabIndex={0}
+        >
+          <table className="w-full border-separate border-spacing-0">
             <caption className="sr-only">
               {lineTotals ? 'Unit prices and line totals per supplier' : 'Unit prices per supplier'}
             </caption>
             <thead>
               <tr className="border-b border-edge align-top">
-                <th
-                  scope="col"
-                  className={cn(chromeText.xs, CELL, 'min-w-48 text-start text-ink3')}
-                >
+                <th scope="col" className={cn(chromeText.xs, CELL, 'text-start text-ink3')}>
                   Line
                 </th>
                 {columns.map((col) => {
@@ -134,9 +161,9 @@ export function QuoteCompareTable({
                     <th
                       key={col.id}
                       scope="col"
-                      className={cn(CELL, 'min-w-44 text-end font-normal', bestColumn(col))}
+                      className={cn(CELL, 'text-end font-normal', bestColumn(col))}
                     >
-                      <span className={cn(chromeText.sm, 'block truncate font-semibold text-ink')}>
+                      <span className={cn(chromeText.sm, 'block font-semibold text-ink')}>
                         {supplierName(col.quote)}
                       </span>
                       <span className={cn(chromeText.xs, 'block text-ink3')}>
@@ -166,9 +193,7 @@ export function QuoteCompareTable({
               {lines.map((line) => (
                 <tr key={line.key} className="border-b border-edge">
                   <th scope="row" className={cn(CELL, 'text-start font-normal')}>
-                    <span className={cn(chromeText.sm, 'block truncate text-ink')}>
-                      {lineName(line)}
-                    </span>
+                    <span className={cn(chromeText.sm, 'block text-ink')}>{lineName(line)}</span>
                     <span className={cn(chromeText.xs, 'block text-ink3')}>
                       {`× ${formatQuantity(line.quantity)}`}
                     </span>
@@ -274,7 +299,7 @@ export function QuoteCompareTable({
                       {str(col.quote['status']) === 'received' && (
                         <Btn
                           variant={col.id === cheapestId ? 'primary' : 'ghost'}
-                          className="min-h-8"
+                          className="min-h-10"
                           disabled={busy}
                           aria-label={`Award to ${supplierName(col.quote)}`}
                           icon={<Trophy className="size-3.5" />}

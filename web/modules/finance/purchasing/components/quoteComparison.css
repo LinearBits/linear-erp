@@ -1,0 +1,52 @@
+.erp-quote-filter {
+  max-inline-size: min(16rem, 100%, 65vw);
+  min-block-size: 2.25rem;
+}
+
+.erp-quote-comparison {
+  --quote-label: clamp(6rem, 36cqi, 12rem);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scroll-padding-inline-start: var(--quote-label);
+  container-type: inline-size;
+}
+
+.erp-quote-comparison th {
+  overflow-wrap: anywhere;
+}
+
+.erp-quote-comparison tr:not(:last-child) > *,
+.erp-quote-comparison :is(thead, tbody) tr:last-child > * {
+  border-block-end: 1px solid var(--border);
+}
+
+.erp-quote-comparison tr > th:first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  inline-size: var(--quote-label);
+  min-inline-size: var(--quote-label);
+  max-inline-size: var(--quote-label);
+  border-inline-end: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.erp-quote-comparison th[scope='col']:not(:first-child) {
+  min-inline-size: clamp(9rem, 56cqi, 12rem);
+}
+
+@media print {
+  .erp-quote-comparison {
+    container-type: normal;
+    overflow: visible;
+  }
+
+  .erp-quote-comparison tr > th:first-child,
+  .erp-quote-comparison th[scope='col']:not(:first-child) {
+    position: static;
+    min-inline-size: 0;
+    inline-size: auto;
+  }
+}
