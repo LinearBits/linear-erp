@@ -12,7 +12,8 @@ import {
   resetErpSessionForTests,
 } from '@erp-platform/api/session';
 import { isPersonalReady, PLATFORM_CATEGORIES, type PlatformModule } from '@linearbits/sdk';
-import { updateErpPrefs, withFoldToggled } from '@erp/hooks/useErpPrefs';
+import { resetAppSidebarPrefsForTests, setAppSidebarBehavior } from '@/lib/chrome/unifiedRail';
+import { DEFAULT_ERP_PREFS, updateErpPrefs, withSidebarBehavior } from '@erp/hooks/useErpPrefs';
 import { ERP_MODULES, groupErpModules } from './moduleRegistry';
 
 const navMock = vi.hoisted(() => ({
@@ -113,6 +114,7 @@ describe('Unified ERP shell integration', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
+    resetAppSidebarPrefsForTests();
     resetErpSessionForTests();
     navMock.accountId = 'user-1';
     navMock.workspaces = [];
@@ -125,7 +127,9 @@ describe('Unified ERP shell integration', () => {
 
   afterEach(() => {
     cleanup();
-    updateErpPrefs((p) => ({ ...p, railCollapsed: false, railFocus: true, foldedCategories: [] }));
+    updateErpPrefs(() => DEFAULT_ERP_PREFS);
+    localStorage.clear();
+    resetAppSidebarPrefsForTests();
   });
 
   it('registers Learning and Career categories with Personal-ready native modules', () => {
@@ -228,7 +232,7 @@ describe('Unified ERP shell integration', () => {
     expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Company' }).value).toBe('c-2');
   });
 
-  it('clears the screen filter and focuses the selected suite group', () => {
+  it('filters ERP screens and resets search when Escape is pressed', () => {
     window.history.replaceState(null, '', '/erp/workspace');
     navMock.workspaces = [
       {
@@ -242,16 +246,15 @@ describe('Unified ERP shell integration', () => {
         enabledModules: ['sales', 'finance'],
       },
     ];
-    render(<ErpSidebarContent collapsed={false} onToggleCollapse={() => {}} />);
+    render(<ErpSidebarContent collapsed={false} />);
     const search = screen.getByLabelText<HTMLInputElement>('Find a screen');
     fireEvent.change(search, { target: { value: 'no matching screens' } });
-    const jumps = screen.getByRole('navigation', { name: 'Jump to suite group' });
-    fireEvent.click(within(jumps).getByRole('button', { name: 'Jump to Sales' }));
+    expect(screen.getByRole('status').textContent).toContain('no matching screens');
+    fireEvent.keyDown(search, { key: 'Escape' });
     expect(search.value).toBe('');
-    expect(document.activeElement?.textContent).toBe('Sales');
   });
 
-  it('renders streamlined Tech Prep navigation on /learn/* without ERP workspace clutter', async () => {
+  it('renders context-aware Tech Prep navigation on /learn/* and switches to Jobs via ProductSwitcher', async () => {
     window.history.replaceState(null, '', '/learn/courses');
     navMock.workspaces = [
       {
@@ -272,8 +275,11 @@ describe('Unified ERP shell integration', () => {
     expect(screen.queryByRole('button', { name: /^Show \d+ other apps?$/ })).toBeNull();
     expect(screen.queryByRole('link', { name: /Acme Corp/ })).toBeNull();
     expect(screen.queryByLabelText('Workspace suite coverage')).toBeNull();
-    const jobsLink = await screen.findByRole('link', { name: 'Linear Jobs' });
-    fireEvent.click(jobsLink);
+    // Career items are no longer dumped inline inside Tech Prep — switch cleanly via top switcher.
+    expect(screen.queryByRole('link', { name: 'Find Jobs' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Switch product/ }));
+    const jobsItem = await screen.findByRole('menuitem', { name: /Linear Jobs/ });
+    fireEvent.click(jobsItem);
     expect(navMock.navigateToAppUrl).toHaveBeenCalledWith('/jobs');
   });
 
@@ -288,7 +294,7 @@ describe('Unified ERP shell integration', () => {
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy();
   });
 
-  it('gives guests a Sign in row and only native Tech Prep and Career entries', async () => {
+  it('gives guests a Sign in row and native Tech Prep entries with a single link to Jobs', () => {
     window.history.replaceState(null, '', '/learn/courses');
     navMock.guest = true;
     navMock.accountId = '';
@@ -305,11 +311,6 @@ describe('Unified ERP shell integration', () => {
     expect(screen.getByRole('link', { name: 'DSA & Coding' }).getAttribute('href')).toBe(
       '/learn/studio',
     );
-    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Résumé Parser' } });
-    expect((await screen.findByRole('link', { name: 'Résumé Parser' })).getAttribute('href')).toBe(
-      '/jobs/resume-parser',
-    );
-    fireEvent.change(screen.getByRole('searchbox'), { target: { value: '' } });
     for (const erpOnly of ['Sales', 'Finance', 'Docs library']) {
       expect(screen.queryByRole('link', { name: erpOnly })).toBeNull();
     }
@@ -352,57 +353,25 @@ describe('Unified ERP shell integration', () => {
     expect(screen.getByRole('link', { name: 'Home' }).getAttribute('aria-current')).toBe(current);
   });
 
-  it('keeps Tech Prep and Career tracks directly reachable without an Other apps gate', () => {
+  it('keeps Career navigation focused on /jobs/* without dumping Tech Prep tracks inline', () => {
     window.history.replaceState(null, '', '/jobs/search');
     render(<ErpSidebarContent collapsed={false} />);
-    const nav = screen.getByRole('navigation', { name: 'Tech Prep navigation' });
+    const nav = screen.getByRole('navigation', { name: 'Career navigation' });
 
     expect(within(nav).getByRole('link', { name: 'Linear Jobs' })).toBeTruthy();
     expect(within(nav).getByRole('link', { name: 'Find Jobs' })).toBeTruthy();
-    expect(within(nav).getByRole('link', { name: 'DSA & Coding' })).toBeTruthy();
-    expect(within(nav).getByRole('link', { name: 'Full-Stack Hub' })).toBeTruthy();
+    expect(within(nav).getByRole('link', { name: 'Résumés' })).toBeTruthy();
+    expect(within(nav).queryByRole('link', { name: 'DSA & Coding' })).toBeNull();
     expect(within(nav).queryByRole('button', { name: /^Show \d+ other apps?$/ })).toBeNull();
   });
 
   it.each([
-    ['/jobs/settings', 'Career'],
-    ['/learn/map', 'Tech Prep'],
-  ])('puts the active product first on %s', (path, first) => {
+    ['/jobs/settings', 'Career navigation'],
+    ['/learn/map', 'Tech Prep navigation'],
+  ])('renders the active product nav landmark on %s', (path, navName) => {
     window.history.replaceState(null, '', path);
     render(<ErpSidebarContent collapsed={false} />);
-    const nav = screen.getByRole('navigation', { name: 'Tech Prep navigation' });
-    const groups = within(nav).getAllByRole('list', { name: /^(Tech Prep|Career)$/ });
-    expect(groups[0]?.getAttribute('aria-label')).toBe(first);
-  });
-
-  it('matches accents in the Jobs rail and restores track navigation with Escape', () => {
-    window.history.replaceState(null, '', '/jobs/search');
-    render(<ErpSidebarContent collapsed={false} />);
-    const search = screen.getByRole('searchbox', { name: 'Search Tech Prep & Career tracks' });
-    fireEvent.change(search, { target: { value: 'resumes' } });
-    const results = screen.getByRole('list', { name: 'Matching screens' });
-    expect(within(results).getAllByRole('link').length).toBeGreaterThan(0);
-    fireEvent.keyDown(search, { key: 'ArrowDown' });
-    expect(results.contains(document.activeElement)).toBe(true);
-    fireEvent.keyDown(document.activeElement!, { key: 'ArrowUp' });
-    expect(document.activeElement).toBe(search);
-    fireEvent.keyDown(search, { key: 'ArrowUp' });
-    expect(results.contains(document.activeElement)).toBe(true);
-    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
-    expect(document.activeElement).toBe(search);
-    expect(screen.getByRole('list', { name: 'Career' })).toBeTruthy();
-  });
-
-  it('finds screens of Tech Prep and Career modules from the rail search', () => {
-    window.history.replaceState(null, '', '/jobs/search');
-    render(<ErpSidebarContent collapsed={false} />);
-
-    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Learn Studio' } });
-    expect(
-      within(screen.getByRole('list', { name: 'Matching screens' })).getAllByRole('link', {
-        name: /Learn Studio/,
-      }).length,
-    ).toBeGreaterThan(0);
+    expect(screen.getByRole('navigation', { name: navName })).toBeTruthy();
   });
 
   it('keeps ERP focus preference working inside /erp workspace routes without Tech Prep clutter', () => {
@@ -420,43 +389,50 @@ describe('Unified ERP shell integration', () => {
     expect(screen.queryByRole('button', { name: /other apps?$/ })).toBeNull();
   });
 
-  it('keeps Tech Prep tracks accessible in collapsed rail mode too', () => {
+  it('keeps active product tracks accessible in collapsed icon-rail mode too', () => {
     window.history.replaceState(null, '', '/jobs/search');
+    const jobsView = render(<ErpSidebarContent collapsed />);
+    expect(screen.getByRole('link', { name: 'Find Jobs' })).toBeTruthy();
+    jobsView.unmount();
+
+    window.history.replaceState(null, '', '/learn/map');
     render(<ErpSidebarContent collapsed />);
     expect(screen.getByRole('link', { name: 'DSA & Coding' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Find Jobs' })).toBeTruthy();
   });
 
-  it('shows the admin console to Learn admins, with the ERP platform tab under it', () => {
+  it('shows Admin console and ERP platform inside ProductSwitcher for Learn admins', () => {
     window.history.replaceState(null, '', '/learn/courses');
     navMock.canOpenAdmin = true;
     navMock.canLaunchPlatformAdmin = true;
     render(<ErpSidebarContent collapsed={false} />);
 
-    const adminLink = screen.getByRole('link', { name: 'Admin console' });
-    expect(adminLink.getAttribute('href')).toBe('/admin');
-    expect(screen.getByRole('link', { name: 'ERP platform' }).getAttribute('href')).toBe(
+    fireEvent.click(screen.getByRole('button', { name: /Switch product/ }));
+    const adminItem = screen.getByRole('menuitem', { name: /Admin console/ });
+    expect(adminItem.getAttribute('href')).toBe('/admin');
+    expect(screen.getByRole('menuitem', { name: /ERP platform/ }).getAttribute('href')).toBe(
       '/admin/erp',
     );
-    expect(screen.queryByRole('link', { name: 'Platform Admin' })).toBeNull();
-    fireEvent.click(adminLink);
+    expect(screen.queryByRole('menuitem', { name: /Platform Admin/ })).toBeNull();
+    fireEvent.click(adminItem);
     expect(navMock.navigateToAppUrl).toHaveBeenCalledWith('/admin');
   });
 
-  it('keeps a Platform Admin row for ERP platform operators who are not Learn admins', () => {
+  it('shows Platform Admin inside ProductSwitcher for ERP platform operators who are not Learn admins', () => {
     window.history.replaceState(null, '', '/learn/courses');
     navMock.canLaunchPlatformAdmin = true;
     const view = render(<ErpSidebarContent collapsed={false} />);
 
-    expect(screen.queryByRole('link', { name: 'Admin console' })).toBeNull();
-    expect(screen.getByRole('link', { name: 'Platform Admin' }).getAttribute('href')).toBe(
+    fireEvent.click(screen.getByRole('button', { name: /Switch product/ }));
+    expect(screen.queryByRole('menuitem', { name: /Admin console/ })).toBeNull();
+    expect(screen.getByRole('menuitem', { name: /Platform Admin/ }).getAttribute('href')).toBe(
       '/admin/erp',
     );
     view.unmount();
 
     navMock.canLaunchPlatformAdmin = false;
     render(<ErpSidebarContent collapsed={false} />);
-    expect(screen.queryByRole('link', { name: /Admin/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Switch product/ }));
+    expect(screen.queryByRole('menuitem', { name: /Admin/ })).toBeNull();
   });
 
   it("renders Learn's section inside the Tech Prep navigation and hides it when collapsed", () => {
@@ -476,20 +452,24 @@ describe('Unified ERP shell integration', () => {
     expect(screen.queryByText('Continue where you left off')).toBeNull();
   });
 
-  it('opens the unified Cmd+K search palette from the rail button', () => {
+  it('opens the unified Cmd+K search palette from the compact rail button', () => {
     window.history.replaceState(null, '', '/learn/courses');
     render(<ErpSidebarHost />);
     fireEvent.click(screen.getByRole('button', { name: /Jump to/ }));
     expect(navMock.openGlobalSearch).toHaveBeenCalledTimes(1);
   });
 
-  it('holds the rail width with a skeleton while the rail chunk loads', () => {
+  it('holds the rail width with a skeleton matching the saved SidebarBehavior', () => {
     const view = render(<ErpRailSkeleton />);
     const skeleton = view.container.querySelector<HTMLElement>('[data-erp-rail-skeleton]');
-    expect(skeleton?.style.width).toBe('var(--studio-rail-w, 14.5rem)');
+    // Default is Expand on hover -> reserves only the 48px icon rail.
+    expect(skeleton?.style.width).toBe('var(--studio-icon-rail-w, 3rem)');
     expect(skeleton?.getAttribute('aria-hidden')).toBe('true');
 
-    act(() => updateErpPrefs((p) => ({ ...p, railCollapsed: true })));
+    act(() => updateErpPrefs((p) => withSidebarBehavior(p, 'open')));
+    expect(skeleton?.style.width).toBe('var(--studio-rail-w, 13.5rem)');
+
+    act(() => updateErpPrefs((p) => withSidebarBehavior(p, 'closed')));
     expect(skeleton?.style.width).toBe('var(--studio-icon-rail-w, 3rem)');
     view.unmount();
 
@@ -497,26 +477,25 @@ describe('Unified ERP shell integration', () => {
     expect(drawer.container.querySelector('[data-erp-rail-skeleton]')).toBeNull();
   });
 
-  it('starts collapsed on immersive pages without touching the saved rail pref', () => {
+  it('auto-collapses pinned Expanded mode on immersive pages via Supabase Sidebar control without mutating saved pref', () => {
     window.history.replaceState(null, '', '/learn/courses');
-    updateErpPrefs((p) => ({ ...p, railCollapsed: false }));
-    const savedCollapsed = () =>
-      (JSON.parse(localStorage.getItem('erp.prefs.v1') ?? '{}') as { railCollapsed?: boolean })
-        .railCollapsed === true;
+    setAppSidebarBehavior('open');
+    updateErpPrefs((p) => withSidebarBehavior(p, 'open'));
     const rail = () => screen.getByRole('complementary', { name: 'Workspace sidebar' });
 
     const view = render(<ErpSidebarHost defaultCollapsed />);
     expect(rail().getAttribute('data-collapsed')).toBe('true');
+    expect(rail().getAttribute('data-behavior')).toBe('expandable');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Expand the sidebar' }));
-    expect(rail().getAttribute('data-collapsed')).toBe('false');
-    fireEvent.click(screen.getByRole('button', { name: 'Collapse the sidebar' }));
-    expect(rail().getAttribute('data-collapsed')).toBe('true');
-    fireEvent.click(screen.getByRole('button', { name: 'Expand the sidebar' }));
-    expect(savedCollapsed()).toBe(false);
+    // Bottom Supabase Sidebar control shows Expanded is saved but auto-collapsed on this view.
+    fireEvent.click(screen.getByRole('button', { name: 'Sidebar control' }));
+    expect(screen.getByText('Auto-collapsed on this view')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Sidebar control' }));
 
+    // Leaving the immersive page restores pinned Expanded seamlessly.
     view.rerender(<ErpSidebarHost defaultCollapsed={false} />);
     expect(rail().getAttribute('data-collapsed')).toBe('false');
+    expect(rail().getAttribute('data-behavior')).toBe('open');
     view.rerender(<ErpSidebarHost defaultCollapsed />);
     expect(rail().getAttribute('data-collapsed')).toBe('true');
 
@@ -600,7 +579,7 @@ describe('Unified ERP shell integration', () => {
     });
   });
 
-  it('shows the quiet Linear ERP footer switcher on Tech Prep only when erp is enabled', async () => {
+  it('shows Linear ERP inside ProductSwitcher on Tech Prep only when erp is enabled', async () => {
     const { DEFAULT_SITE_CONFIG } = await import('@/lib/siteConfig');
     const { SiteConfigContext } = await import('@/platform/config/siteConfigContext');
     window.history.replaceState(null, '', '/learn/courses');
@@ -623,7 +602,9 @@ describe('Unified ERP shell integration', () => {
         <ErpSidebarContent collapsed={false} />
       </SiteConfigContext.Provider>,
     );
-    expect(screen.getByRole('link', { name: 'Linear ERP' }).getAttribute('href')).toBe('/erp');
+    fireEvent.click(screen.getByRole('button', { name: /Switch product/ }));
+    expect(screen.getByRole('menuitem', { name: /Linear ERP/ }).getAttribute('href')).toBe('/erp');
+    fireEvent.click(screen.getByRole('button', { name: /Switch product/ }));
 
     rerender(
       <SiteConfigContext.Provider
@@ -643,6 +624,7 @@ describe('Unified ERP shell integration', () => {
         <ErpSidebarContent collapsed={false} />
       </SiteConfigContext.Provider>,
     );
-    expect(screen.queryByRole('link', { name: 'Linear ERP' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Switch product/ }));
+    expect(screen.queryByRole('menuitem', { name: /Linear ERP/ })).toBeNull();
   });
 });

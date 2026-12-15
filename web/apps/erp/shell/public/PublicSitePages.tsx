@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type MouseEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Check, Search, Sparkles } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Layers, Search } from 'lucide-react';
 import { Button, Chip, chromeText, cn, EmptyState, focusRing, TextInput } from '@linearbits/sdk/ui';
 import { pageTitle, useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { ERP_PATHS } from '@erp/erpPaths';
@@ -19,7 +19,6 @@ import {
   getRelatedFeatures,
 } from './data/features';
 import {
-  PUBLIC_MODULES,
   getModuleById,
   getModuleBySlug,
   getModulesGroupedByCategory,
@@ -28,8 +27,8 @@ import {
 import { PRICING_COMPARISON_ROWS, PRICING_FAQ, PRICING_TIERS } from './data/pricing';
 import { PUBLIC_SOLUTIONS, getSolutionBySlug } from './data/solutions';
 import { DemoRequestPanel, PublicSiteFrame, usePublicWorkspaceAction } from './PublicSiteFrame';
-
-/* ── Home (`/site`, `/welcome`) ─────────────────────────────────────────── */
+import { ApplicationDirectory, FeaturedModules, IndustrySolutions } from './PublicHomeCatalog';
+import './publicHome.css';
 
 /**
  * The layered strata links stay client-side on a plain click: ERP paths through
@@ -57,28 +56,27 @@ export function PublicHomePage({ embedded = false }: { readonly embedded?: boole
   useDocumentTitle(pageTitle('Linear ERP — Business operations on one system'), {
     enabled: !embedded,
   });
-  const featured = PUBLIC_MODULES.filter((m) => m.featured);
-  const groups = getModulesGroupedByCategory();
   const canOpenJobs = useCanOpenJobs();
   const onLayerLink = useLayerNavigate();
   const account = usePadAccountId();
   const action = usePublicWorkspaceAction();
 
   return (
-    <PublicSiteFrame showHeader={!embedded}>
+    <PublicSiteFrame showHeader={!embedded} compact>
       <ProductHero
+        className="erp-overview-hero"
         eyebrow={
           <>
-            <Sparkles aria-hidden="true" />
-            <span>Linear ERP · the run-it layer of LinearBits</span>
+            <Layers aria-hidden="true" />
+            <span>Linear ERP</span>
           </>
         }
         title={
           <>
-            Run the business from <span className="lbx-accent">one system</span>.
+            Run your business from <span className="lbx-accent">one system.</span>
           </>
         }
-        lede="Point of sale, inventory, purchasing, finance, and people share one ledger, one catalog, and one permissions model — on the same LinearBits account you already use."
+        lede="Sales, inventory, purchasing, finance, and HR share one ledger, one catalog, and one set of permissions."
         actions={
           <>
             {account.id ? (
@@ -106,111 +104,11 @@ export function PublicHomePage({ embedded = false }: { readonly embedded?: boole
         }
       />
 
-      <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
-        <header className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-2xl font-bold text-ink">Core operational pillars</h2>
-            <p className={cn(chromeText.sm, 'mt-1 text-ink2')}>
-              Every app shares one ledger, one product catalog, and one permissions model.
-            </p>
-          </div>
-          <Link
-            to={ERP_PATHS.publicProduct}
-            className={cn(
-              chromeText.sm,
-              focusRing,
-              'inline-flex items-center gap-1.5 rounded-sm font-medium text-accent hover:underline',
-            )}
-          >
-            View all modules{' '}
-            <ArrowRight aria-hidden="true" className="size-3.5 shrink-0 rtl:-scale-x-100" />
-          </Link>
-        </header>
-        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {featured.map((mod) => {
-            const Icon = mod.icon;
-            return (
-              <Link
-                key={mod.id}
-                to={`/erp/product/${mod.slug}`}
-                className="erp-card group flex flex-col gap-2 border p-5"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="grid size-9 place-items-center rounded-[var(--erp-tile-radius)] bg-panel2 text-accent">
-                    <Icon className="size-4" aria-hidden="true" />
-                  </span>
-                  <Chip>{getCategoryLabel(mod.category)}</Chip>
-                </div>
-                <h3 className="mt-1 text-base font-semibold text-ink group-hover:text-accent">
-                  {mod.label}
-                </h3>
-                <p className={cn(chromeText.sm, 'text-ink2')}>{mod.tagline}</p>
-                <ul className="mt-auto space-y-1 pt-2 text-xs text-ink3">
-                  {mod.highlights.slice(0, 3).map((h) => (
-                    <li key={h} className="flex items-center gap-1.5">
-                      <Check className="size-3 text-good" aria-hidden="true" /> {h}
-                    </li>
-                  ))}
-                </ul>
-              </Link>
-            );
-          })}
-        </div>
-      </section>
-
-      <section className="border-y border-edge bg-panel/60 py-12">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <h2 className="text-2xl font-bold text-ink">Built for every operating model</h2>
-          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {PUBLIC_SOLUTIONS.map((sol) => (
-              <Link
-                key={sol.slug}
-                to={`/erp/solutions/${sol.slug}`}
-                className="erp-card flex flex-col gap-2 border p-5"
-              >
-                <h3 className="text-base font-semibold text-ink">{sol.title}</h3>
-                <p className={cn(chromeText.xs, 'text-ink3')}>{sol.subtitle}</p>
-                <p className={cn(chromeText.sm, 'mt-1 text-ink2')}>{sol.description}</p>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
-        <h2 className="text-2xl font-bold text-ink">Full application directory</h2>
-        <div className="mt-6 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {groups.map((group) => (
-            <div
-              key={group.key}
-              className="rounded-[var(--radius)] border border-edge bg-panel p-4"
-            >
-              <h3 className={cn(chromeText.xs, 'font-semibold text-ink3 uppercase')}>
-                {group.label}
-              </h3>
-              <ul className="mt-3 space-y-2">
-                {group.modules.map((mod) => {
-                  const Icon = mod.icon;
-                  return (
-                    <li key={mod.id}>
-                      <Link
-                        to={`/erp/product/${mod.slug}`}
-                        className="flex items-center gap-2 rounded px-2 py-1 text-sm text-ink hover:bg-panel2"
-                      >
-                        <Icon className="size-3.5 text-ink3" aria-hidden="true" />
-                        <span className="font-medium">{mod.label}</span>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <div className="mx-auto max-w-4xl px-4 pb-16 sm:px-6">
-        <DemoRequestPanel heading="Book a guided ERP demo" />
+      <FeaturedModules />
+      <IndustrySolutions />
+      <ApplicationDirectory />
+      <div className="mx-auto max-w-7xl px-4 pb-6 sm:px-6">
+        <DemoRequestPanel heading="Book a guided ERP demo" compact />
       </div>
     </PublicSiteFrame>
   );
@@ -507,7 +405,9 @@ export function PublicFeaturesIndexPage() {
 export function PublicFeatureDetailPage() {
   const { slug = '' } = useParams();
   const feat = getFeatureBySlug(slug);
-  useDocumentTitle(pageTitle(feat ? `${feat.title} · Linear ERP` : 'Feature not found · Linear ERP'));
+  useDocumentTitle(
+    pageTitle(feat ? `${feat.title} · Linear ERP` : 'Feature not found · Linear ERP'),
+  );
 
   if (!feat) {
     return (
@@ -757,7 +657,9 @@ export function PublicPricingPage() {
 export function PublicSolutionPage() {
   const { slug = 'retail' } = useParams();
   const sol = getSolutionBySlug(slug);
-  useDocumentTitle(pageTitle(sol ? `${sol.title} · Linear ERP` : 'Solution not found · Linear ERP'));
+  useDocumentTitle(
+    pageTitle(sol ? `${sol.title} · Linear ERP` : 'Solution not found · Linear ERP'),
+  );
 
   if (!sol) {
     return (

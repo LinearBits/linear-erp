@@ -1,4 +1,9 @@
 import { useSyncExternalStore } from 'react';
+import {
+  DEFAULT_SIDEBAR_BEHAVIOR,
+  isSidebarBehavior,
+  type SidebarBehavior,
+} from '@linearbits/sdk/ui';
 import { createModuleStateStore } from '@/lib/persistence/moduleState';
 import { currentAccountSession, subscribeAccountSession } from '@/lib/session/accountSession';
 
@@ -47,6 +52,9 @@ export interface ErpPrefs {
   readonly condenseHeader: boolean;
   /** Hides the navigation rail and breadcrumbs on ERP screens. */
   readonly focusMode: boolean;
+  /** Desktop sidebar mode: 'expandable' (hover overlay), 'open' (pinned), or 'closed' (icon rail). */
+  readonly sidebarBehavior: SidebarBehavior;
+  /** Legacy mirror of `sidebarBehavior === 'closed'`. */
   readonly railCollapsed: boolean;
   /** Inside an app, the rail lists only that app's category; the rest wait under "Other apps". */
   readonly railFocus: boolean;
@@ -93,6 +101,7 @@ const DEFAULTS: ErpPrefs = {
   showKpis: true,
   condenseHeader: true,
   focusMode: false,
+  sidebarBehavior: DEFAULT_SIDEBAR_BEHAVIOR,
   railCollapsed: false,
   railFocus: true,
   foldedCategories: [],
@@ -158,7 +167,7 @@ function stringMap(value: unknown): Record<string, string> {
 
 function clampRailWidth(value: unknown): number | undefined {
   if (typeof value !== 'number' || !Number.isFinite(value)) return undefined;
-  return Math.round(Math.min(360, Math.max(180, value)));
+  return Math.round(Math.min(340, Math.max(180, value)));
 }
 
 function isScreenPrefValue(value: unknown): value is ScreenPrefValue {
@@ -190,6 +199,11 @@ export function parseErpPrefs(raw: string | null): ErpPrefs {
   if (!raw) return DEFAULTS;
   try {
     const value = JSON.parse(raw) as Record<string, unknown>;
+    const sidebarBehavior: SidebarBehavior = isSidebarBehavior(value['sidebarBehavior'])
+      ? value['sidebarBehavior']
+      : value['railCollapsed'] === true
+        ? 'closed'
+        : DEFAULT_SIDEBAR_BEHAVIOR;
     return {
       density: isErpDensity(value['density']) ? value['density'] : DEFAULTS.density,
       contentWidth: value['contentWidth'] === 'contained' ? 'contained' : 'full',
@@ -197,7 +211,8 @@ export function parseErpPrefs(raw: string | null): ErpPrefs {
       showKpis: value['showKpis'] !== false,
       condenseHeader: value['condenseHeader'] !== false,
       focusMode: value['focusMode'] === true,
-      railCollapsed: value['railCollapsed'] === true,
+      sidebarBehavior,
+      railCollapsed: sidebarBehavior === 'closed',
       railFocus: value['railFocus'] !== false,
       foldedCategories: Array.isArray(value['foldedCategories'])
         ? value['foldedCategories'].filter((v): v is string => typeof v === 'string')
@@ -285,8 +300,17 @@ export function readErpPrefs(): ErpPrefs {
 
 export function updateErpPrefs(change: (prefs: ErpPrefs) => ErpPrefs): void {
   const before = readErpPrefs();
-  const changed = change(before);
+  let changed = change(before);
   if (changed === before) return;
+  // Keep legacy `railCollapsed` writes and `sidebarBehavior` writes mutually coherent.
+  if (changed.sidebarBehavior !== before.sidebarBehavior) {
+    changed = { ...changed, railCollapsed: changed.sidebarBehavior === 'closed' };
+  } else if (changed.railCollapsed !== before.railCollapsed) {
+    changed = {
+      ...changed,
+      sidebarBehavior: changed.railCollapsed ? 'closed' : 'open',
+    };
+  }
   const onlyRecents = (Object.keys(changed) as (keyof ErpPrefs)[]).every(
     (key) =>
       key === 'recents' ||
@@ -461,6 +485,13 @@ export function withColumnsReset(prefs: ErpPrefs, surfaceKey: string): ErpPrefs 
   delete columnOrder[surfaceKey];
   delete pinnedColumns[surfaceKey];
   return { ...prefs, hiddenColumns, columnOrder, pinnedColumns };
+}
+
+export function withSidebarBehavior(prefs: ErpPrefs, behavior: SidebarBehavior): ErpPrefs {
+  if (prefs.sidebarBehavior === behavior && prefs.railCollapsed === (behavior === 'closed')) {
+    return prefs;
+  }
+  return { ...prefs, sidebarBehavior: behavior, railCollapsed: behavior === 'closed' };
 }
 
 export function withRailWidth(prefs: ErpPrefs, width: number | undefined): ErpPrefs {

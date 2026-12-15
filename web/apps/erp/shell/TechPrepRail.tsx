@@ -1,11 +1,10 @@
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import {
   Brain,
   Briefcase,
   Building2,
   CalendarClock,
   Code2,
-  Command,
   Compass,
   Cpu,
   FileText,
@@ -13,21 +12,27 @@ import {
   Kanban,
   ListChecks,
   Network,
-  PanelLeftClose,
-  PanelLeftOpen,
   Search,
   type LucideIcon,
 } from 'lucide-react';
-import { chromeText, cn, focusRing, RADIUS_CTRL } from '@linearbits/sdk/ui';
+import {
+  chromeText,
+  cn,
+  focusRing,
+  KeyboardShortcut,
+  RADIUS_CTRL,
+  SidebarControlMenu,
+  SidebarTooltip,
+  type SidebarBehavior,
+} from '@linearbits/sdk/ui';
 import type { PlatformModule } from '@linearbits/sdk';
 import { isExtendedFeatureFlagEnabled } from '@/lib/featureFlags';
 import { shortcutHint } from '@/lib/utils/keyboard';
 import { useSiteConfig } from '@/platform/config/siteConfigContext';
 import { GuestSignIn } from './GuestSignIn';
-import { AdminLinks, LearnSectionSlot, UnifiedLink } from './ErpSidebarLinks';
-import { matchNavQuery } from './navSearch';
-import { RailSearch, useRailSearch } from './RailSearch';
-import { searchScreens } from './screens';
+import { ErpSidebarHelpPopover } from './ErpSidebarHelpPopover';
+import { LearnSectionSlot, UnifiedLink } from './ErpSidebarLinks';
+import { ProductSwitcher } from './ProductSwitcher';
 
 interface TrackNavItem {
   readonly id: string;
@@ -40,7 +45,7 @@ interface TrackNavItem {
   readonly aliases?: readonly string[] | undefined;
 }
 
-const TECH_PREP_ITEMS: readonly TrackNavItem[] = [
+const TECH_PREP_CORE_ITEMS: readonly TrackNavItem[] = [
   { id: 'dashboard', label: 'Dashboard', href: '/learn', exact: true, icon: Home, hue: 'teal' },
   { id: 'full-stack', label: 'Full-Stack Hub', href: '/learn/tech', icon: Cpu, hue: 'cyan' },
   {
@@ -58,6 +63,9 @@ const TECH_PREP_ITEMS: readonly TrackNavItem[] = [
     icon: Network,
     hue: 'indigo',
   },
+];
+
+const TECH_PREP_STUDY_ITEMS: readonly TrackNavItem[] = [
   { id: 'courses', label: 'Courses', href: '/learn/map', icon: Compass, hue: 'cyan' },
   {
     id: 'company-prep',
@@ -92,7 +100,7 @@ const TECH_PREP_ITEMS: readonly TrackNavItem[] = [
   },
 ];
 
-const CAREER_ITEMS: readonly TrackNavItem[] = [
+const CAREER_OVERVIEW_ITEMS: readonly TrackNavItem[] = [
   {
     id: 'jobs-home',
     label: 'Linear Jobs',
@@ -102,6 +110,16 @@ const CAREER_ITEMS: readonly TrackNavItem[] = [
     hue: 'teal',
   },
   { id: 'jobs-search', label: 'Find Jobs', href: '/jobs/search', icon: Search, hue: 'teal' },
+  {
+    id: 'jobs-companies',
+    label: 'Companies',
+    href: '/jobs/companies',
+    icon: Building2,
+    hue: 'teal',
+  },
+];
+
+const CAREER_WORKSPACE_ITEMS: readonly TrackNavItem[] = [
   {
     id: 'jobs-resumes',
     label: 'Résumés',
@@ -125,13 +143,6 @@ const CAREER_ITEMS: readonly TrackNavItem[] = [
     icon: CalendarClock,
     hue: 'teal',
   },
-  {
-    id: 'jobs-companies',
-    label: 'Companies',
-    href: '/jobs/companies',
-    icon: Building2,
-    hue: 'teal',
-  },
 ];
 
 function RailItemLink({
@@ -148,32 +159,34 @@ function RailItemLink({
   const Icon = item.icon;
   const exactForCourses = item.id === 'courses' && currentPath.startsWith('/learn/map/design');
   return (
-    <UnifiedLink
-      href={item.href}
-      exact={Boolean(item.exact || exactForCourses)}
-      alias={item.alias}
-      aliases={item.aliases}
-      hue={item.hue}
-      title={collapsed ? item.label : undefined}
-      onSelect={onSelect}
-      className={collapsed ? 'justify-center px-0' : undefined}
-    >
-      <span aria-hidden="true" className="erp-chip size-6">
-        <Icon className="size-3.5" />
-      </span>
-      {collapsed ? (
-        <span className="sr-only">{item.label}</span>
-      ) : (
-        <span className="truncate">{item.label}</span>
-      )}
-    </UnifiedLink>
+    <SidebarTooltip label={item.label} enabled={collapsed}>
+      <UnifiedLink
+        href={item.href}
+        exact={Boolean(item.exact || exactForCourses)}
+        alias={item.alias}
+        aliases={item.aliases}
+        hue={item.hue}
+        onSelect={onSelect}
+        className={collapsed ? 'w-8 justify-center px-0' : undefined}
+      >
+        <span aria-hidden="true" className="erp-chip size-5">
+          <Icon className="size-4" strokeWidth={1.65} />
+        </span>
+        {collapsed ? (
+          <span className="sr-only">{item.label}</span>
+        ) : (
+          <span className="truncate">{item.label}</span>
+        )}
+      </UnifiedLink>
+    </SidebarTooltip>
   );
 }
 
 /**
- * Clean Tech Prep + Career left track rail mounted on `/learn/*`, `/jobs/*`,
- * and related prep surfaces so learners stay focused without ERP business
- * suite clutter.
+ * Compact, context-aware Supabase-style sidebar mounted on Learn (`/learn/*`)
+ * and Career (`/jobs/*`) routes: shows ONLY the active product's clean grouped
+ * links, a top Product Switcher, a single compact `⌘K` search trigger, and a
+ * bottom footer with Supabase Sidebar Control (`PanelLeftDashed`) + Help (`?`).
  */
 export function TechPrepRail({
   collapsed,
@@ -182,14 +195,15 @@ export function TechPrepRail({
   navRef,
   learnSlot,
   modules,
-  enabled,
-  can,
   canViewPage,
   canOpenAdmin,
   canLaunchPlatformAdmin,
+  sidebarBehavior = 'expandable',
+  autoCollapsed = false,
+  onChangeBehavior,
+  onPopoverOpenChange,
   onNavigate,
   onSelect,
-  onToggleCollapse,
   onOpenPalette,
 }: {
   readonly collapsed: boolean;
@@ -198,26 +212,24 @@ export function TechPrepRail({
   readonly navRef: React.RefObject<HTMLElement | null>;
   readonly learnSlot: ReactNode;
   readonly modules: readonly PlatformModule[];
-  readonly enabled: ReadonlySet<string> | undefined;
-  readonly can: (permission: string | undefined) => boolean;
   readonly canViewPage: (
     module: PlatformModule,
     page: NonNullable<PlatformModule['pages']>[number],
   ) => boolean;
   readonly canOpenAdmin: boolean;
   readonly canLaunchPlatformAdmin: boolean;
+  readonly sidebarBehavior?: SidebarBehavior | undefined;
+  readonly autoCollapsed?: boolean | undefined;
+  readonly onChangeBehavior?: ((next: SidebarBehavior) => void) | undefined;
+  readonly onPopoverOpenChange?: ((open: boolean) => void) | undefined;
   readonly onNavigate?: (() => void) | undefined;
   readonly onSelect: (href: string) => void;
-  readonly onToggleCollapse?: (() => void) | undefined;
   readonly onOpenPalette?: (() => void) | undefined;
 }) {
-  const [query, setQuery] = useState('');
-  const { searchProps, onResultKeyDown } = useRailSearch(navRef, query, setQuery);
   const { config: siteConfig, configTrusted: siteConfigTrusted } = useSiteConfig();
   const erpEnabled = isExtendedFeatureFlagEnabled(siteConfig, 'erp', {
     configTrusted: siteConfigTrusted,
   });
-  const needle = collapsed ? '' : query.trim();
 
   const prepModules = modules.filter((m) => m.category === 'Learning' || m.category === 'Career');
   const hasLearn = prepModules.some((m) => m.category === 'Learning');
@@ -230,262 +242,185 @@ export function TechPrepRail({
         (m.pages ?? []).some((p) => p.href === '/learn/tech' && canViewPage(m, p)),
     );
 
-  const techPrepItems = hasLearn
-    ? TECH_PREP_ITEMS.filter((item) => item.id !== 'full-stack' || hasTech)
-    : [];
-  const careerItems = hasCareer ? CAREER_ITEMS : [];
   const isCareer = hasCareer && (currentPath === '/jobs' || currentPath.startsWith('/jobs/'));
-  const prep = { label: 'Tech Prep', items: techPrepItems };
-  const career = { label: 'Career', items: careerItems };
-  const groups = (isCareer ? [career, prep] : [prep, career]).filter((group) => group.items.length);
-  const trackItems = groups.flatMap((group) => group.items);
-  const matches = matchNavQuery(needle);
+  const coreLearnItems = hasLearn
+    ? TECH_PREP_CORE_ITEMS.filter((item) => item.id !== 'full-stack' || hasTech)
+    : [];
+  const studyLearnItems = hasLearn ? TECH_PREP_STUDY_ITEMS : [];
 
-  const moduleMatches = needle
-    ? searchScreens(prepModules, can, enabled, needle, canViewPage).filter(
-        (screen) => !isGuest || !(screen.href === '/erp' || screen.href.startsWith('/erp/')),
-      )
-    : [];
-  const trackMatches = needle
-    ? trackItems.filter(
-        (item) => matches(item.label) && !moduleMatches.some((match) => match.href === item.href),
-      )
-    : [];
+  const activeSections: ReadonlyArray<{
+    readonly id: string;
+    readonly label: string;
+    readonly items: readonly TrackNavItem[];
+  }> = isCareer
+    ? [
+        { id: 'career-overview', label: 'Career', items: CAREER_OVERVIEW_ITEMS },
+        { id: 'career-workspace', label: 'Job Workspace', items: CAREER_WORKSPACE_ITEMS },
+      ]
+    : [
+        { id: 'tech-prep', label: 'Tech Prep', items: coreLearnItems },
+        { id: 'study-hub', label: 'Practice & Memory', items: studyLearnItems },
+      ].filter((section) => section.items.length > 0);
 
   return (
     <div className="flex h-full min-h-0 flex-col">
       {isGuest ? (
         <GuestSignIn collapsed={collapsed} onNavigate={onNavigate} />
       ) : (
-        <div className="erp-rail__identity flex shrink-0 flex-col gap-1 border-b border-edge">
-          <UnifiedLink
-            href={isCareer ? '/jobs' : '/learn'}
-            exact
-            hue="teal"
-            title={collapsed ? (isCareer ? 'Jobs Dashboard' : 'Tech Prep Dashboard') : undefined}
-            onSelect={onSelect}
-            className={cn(
-              'erp-rail__workspace flex min-w-0 items-center gap-2',
-              collapsed ? 'justify-center px-0' : 'px-2',
-            )}
-          >
-            <span
-              aria-hidden="true"
-              data-erp-hue="teal"
-              className={cn(chromeText.tight, 'erp-chip size-8 font-bold')}
-            >
-              {isCareer ? <Briefcase className="size-4" /> : <Compass className="size-4" />}
-            </span>
-            {!collapsed && (
-              <span className="min-w-0 flex-1">
-                <span className={cn(chromeText.sm, 'block truncate font-semibold text-ink')}>
-                  {isCareer ? 'Linear Jobs' : 'Tech Prep'}
-                </span>
-                <span className={cn(chromeText.xs, 'block truncate text-ink3')}>
-                  {isCareer ? 'Search · Pipeline · Interviews' : 'Full Stack · DSA · Career'}
-                </span>
-              </span>
-            )}
-          </UnifiedLink>
-        </div>
+        <ProductSwitcher
+          activeProduct={isCareer ? 'jobs' : 'learn'}
+          collapsed={collapsed}
+          isGuest={isGuest}
+          hasLearn={hasLearn}
+          hasCareer={hasCareer}
+          erpEnabled={erpEnabled}
+          canOpenAdmin={canOpenAdmin}
+          canLaunchPlatformAdmin={canLaunchPlatformAdmin}
+          onSelect={onSelect}
+          onOpenChange={onPopoverOpenChange}
+        />
       )}
 
-      {!collapsed && (
-        <div className="shrink-0 px-2 pt-2">
-          <RailSearch
-            {...searchProps}
-            label="Search Tech Prep & Career tracks"
-            placeholder={isCareer ? 'Search Jobs & tracks…' : 'Search tracks & tools…'}
-          />
-        </div>
-      )}
-      <nav
-        ref={navRef}
-        aria-label="Tech Prep navigation"
-        className="erp-rail__nav flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-2 pb-2"
-      >
-        {needle ? (
-          moduleMatches.length === 0 && trackMatches.length === 0 ? (
-            <p
-              role="status"
-              className={cn(
-                chromeText.sm,
-                'px-2 py-4 text-center text-ink3 [overflow-wrap:anywhere]',
-              )}
-            >
-              Nothing matches “{needle}”.
-            </p>
-          ) : (
-            <ul
-              className="mt-1 flex flex-col gap-0.5"
-              aria-label="Matching screens"
-              onKeyDown={onResultKeyDown}
-            >
-              {trackMatches.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <li key={item.id}>
-                    <UnifiedLink
-                      href={item.href}
-                      hue={item.hue}
-                      onSelect={(href) => {
-                        setQuery('');
-                        onSelect(href);
-                      }}
-                    >
-                      <span aria-hidden="true" className="erp-chip size-6">
-                        <Icon className="size-3.5" />
-                      </span>
-                      <span className="truncate">{item.label}</span>
-                    </UnifiedLink>
-                  </li>
-                );
-              })}
-              {moduleMatches.map((screen) => {
-                const Icon = screen.module.icon;
-                const sameAsModule = screen.label === screen.module.title;
-                return (
-                  <li key={screen.href}>
-                    <UnifiedLink
-                      href={screen.href}
-                      hue={screen.hue}
-                      onSelect={(href) => {
-                        setQuery('');
-                        onSelect(href);
-                      }}
-                    >
-                      <span aria-hidden="true" className="erp-chip size-6">
-                        <Icon className="size-3.5" />
-                      </span>
-                      <span className="min-w-0 flex-1 py-1">
-                        <span className="block truncate leading-tight">{screen.label}</span>
-                        {!sameAsModule && (
-                          <span className={cn(chromeText.xs, 'block truncate text-ink3')}>
-                            {screen.module.title}
-                          </span>
-                        )}
-                      </span>
-                    </UnifiedLink>
-                  </li>
-                );
-              })}
-            </ul>
-          )
-        ) : (
-          <>
-            {groups.map(({ label, items }, index) => (
-              <div
-                key={label}
-                className={index === 0 ? 'mt-1' : 'mt-2 border-t border-edge/70 pt-1.5'}
-              >
-                {!collapsed && <p className="erp-rail__group-label px-2 pb-1">{label}</p>}
-                <ul aria-label={label} className="flex flex-col gap-0.5">
-                  {items.map((item) => (
-                    <li key={item.id}>
-                      <RailItemLink
-                        item={item}
-                        collapsed={collapsed}
-                        currentPath={currentPath}
-                        onSelect={onSelect}
-                      />
-                    </li>
-                  ))}
-                </ul>
-                {label === prep.label && learnSlot && (
-                  <LearnSectionSlot>{learnSlot}</LearnSectionSlot>
-                )}
-              </div>
-            ))}
-
-            {(canOpenAdmin || canLaunchPlatformAdmin) && (
-              <div className="mt-2 border-t border-edge pt-2">
-                <AdminLinks
-                  collapsed={collapsed}
-                  showConsole={canOpenAdmin}
-                  showPlatform={canLaunchPlatformAdmin}
-                  onSelect={onSelect}
-                />
-              </div>
-            )}
-
-            {!isGuest && erpEnabled && (
-              <div className={collapsed ? 'mt-auto pt-2' : 'mt-auto border-t border-edge pt-2'}>
-                {!collapsed && <p className="erp-rail__group-label px-2 pb-1">Other product</p>}
-                <UnifiedLink
-                  href="/erp"
-                  hue="slate"
-                  title={collapsed ? 'Linear ERP (business suite)' : undefined}
-                  onSelect={onSelect}
-                  className={collapsed ? 'justify-center px-0' : undefined}
-                >
-                  <span aria-hidden="true" className="erp-chip size-6">
-                    <Building2 className="size-3.5" />
-                  </span>
-                  {collapsed ? (
-                    <span className="sr-only">Linear ERP</span>
-                  ) : (
-                    <span className="min-w-0 flex-1 truncate">Linear ERP</span>
-                  )}
-                </UnifiedLink>
-              </div>
-            )}
-          </>
-        )}
-      </nav>
-
-      <div className="erp-rail__foot shrink-0 border-t border-edge/70 p-1.5">
-        <div className={cn('flex items-center gap-1', collapsed && 'flex-col')}>
-          {onOpenPalette && (
+      {onOpenPalette && (
+        <div
+          className={cn(
+            'erp-rail__tools flex shrink-0 px-2 pt-2',
+            collapsed && 'justify-center px-0',
+          )}
+        >
+          <SidebarTooltip label="Search & Jump to…" shortcut={shortcutHint('K')} enabled={collapsed}>
             <button
               type="button"
               onClick={onOpenPalette}
               aria-label={collapsed ? `Jump to (${shortcutHint('K')})` : undefined}
-              title={
-                collapsed
-                  ? `Jump to (${shortcutHint('K')})`
-                  : `Search every track and job (${shortcutHint('K')})`
-              }
+              aria-keyshortcuts="Meta+K Control+K"
               className={cn(
-                chromeText.sm,
+                chromeText.xs,
                 focusRing,
                 RADIUS_CTRL,
-                'erp-rail__foot-btn flex flex-1 items-center gap-2 border border-edge bg-panel px-2 text-ink2 hover:bg-panel2 hover:text-ink',
-                collapsed && 'w-full justify-center px-0',
+                'erp-rail__command flex min-w-0 items-center gap-2 border border-edge bg-panel text-ink3 transition-colors hover:border-edge2 hover:bg-panel2 hover:text-ink',
+                collapsed ? 'size-8 justify-center px-0' : 'flex-1 px-2',
               )}
             >
-              <Command aria-hidden="true" className="size-3.5 shrink-0" />
+              <Search aria-hidden="true" className="size-3.5 shrink-0" />
               {!collapsed && (
                 <>
                   <span className="min-w-0 flex-1 truncate text-start">Jump to…</span>
-                  <kbd className={cn(chromeText.xs, 'font-mono text-ink3')}>
-                    {shortcutHint('K')}
-                  </kbd>
+                  <KeyboardShortcut keys={['Meta', 'K']} variant="pill" className="erp-kbd" />
                 </>
               )}
             </button>
-          )}
-          {onToggleCollapse && (
-            <button
-              type="button"
-              data-erp-rail-toggle=""
-              onClick={onToggleCollapse}
-              aria-label={collapsed ? 'Expand the sidebar' : 'Collapse the sidebar'}
-              title={collapsed ? 'Expand sidebar ([)' : 'Collapse sidebar ([)'}
-              className={cn(
-                focusRing,
-                RADIUS_CTRL,
-                'grid size-8 shrink-0 place-items-center text-ink2 hover:bg-panel2 hover:text-ink',
-              )}
-            >
-              {collapsed ? (
-                <PanelLeftOpen aria-hidden="true" className="size-4" />
-              ) : (
-                <PanelLeftClose aria-hidden="true" className="size-4" />
-              )}
-            </button>
-          )}
+          </SidebarTooltip>
         </div>
-      </div>
+      )}
+
+      <nav
+        ref={navRef}
+        aria-label={isCareer ? 'Career navigation' : 'Tech Prep navigation'}
+        className="erp-rail__nav flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-contain px-2 py-2"
+      >
+        {activeSections.map((section, index) => (
+          <div key={section.id} className={index === 0 ? undefined : 'mt-1.5'}>
+            {index > 0 && <hr aria-hidden="true" className="erp-rail__sep my-1.5" />}
+            <ul
+              aria-label={section.label}
+              className={cn('flex flex-col gap-0.5', collapsed && 'items-center')}
+            >
+              {section.items.map((item) => (
+                <li key={item.id} className={collapsed ? 'w-full' : undefined}>
+                  <RailItemLink
+                    item={item}
+                    collapsed={collapsed}
+                    currentPath={currentPath}
+                    onSelect={onSelect}
+                  />
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+
+        {!isCareer && learnSlot && (
+          <>
+            <hr aria-hidden="true" className="erp-rail__sep my-2" />
+            <LearnSectionSlot>{learnSlot}</LearnSectionSlot>
+          </>
+        )}
+
+        {isGuest && (hasLearn || hasCareer) && (
+          <div className="mt-auto pt-2">
+            <hr aria-hidden="true" className="erp-rail__sep mb-2" />
+            <ul
+              aria-label="Other product"
+              className={cn('flex flex-col gap-0.5', collapsed && 'items-center')}
+            >
+              {isCareer && hasLearn ? (
+                <li className={collapsed ? 'w-full' : undefined}>
+                  <SidebarTooltip label="Tech Prep" enabled={collapsed}>
+                    <UnifiedLink
+                      href="/learn"
+                      hue="teal"
+                      onSelect={onSelect}
+                      className={collapsed ? 'w-8 justify-center px-0' : undefined}
+                    >
+                      <span aria-hidden="true" className="erp-chip size-5">
+                        <Compass className="size-4" strokeWidth={1.65} />
+                      </span>
+                      {collapsed ? (
+                        <span className="sr-only">Tech Prep</span>
+                      ) : (
+                        <span className="truncate">Tech Prep</span>
+                      )}
+                    </UnifiedLink>
+                  </SidebarTooltip>
+                </li>
+              ) : !isCareer && hasCareer ? (
+                <li className={collapsed ? 'w-full' : undefined}>
+                  <SidebarTooltip label="Linear Jobs" enabled={collapsed}>
+                    <UnifiedLink
+                      href="/jobs"
+                      hue="teal"
+                      onSelect={onSelect}
+                      className={collapsed ? 'w-8 justify-center px-0' : undefined}
+                    >
+                      <span aria-hidden="true" className="erp-chip size-5">
+                        <Briefcase className="size-4" strokeWidth={1.65} />
+                      </span>
+                      {collapsed ? (
+                        <span className="sr-only">Linear Jobs</span>
+                      ) : (
+                        <span className="truncate">Linear Jobs</span>
+                      )}
+                    </UnifiedLink>
+                  </SidebarTooltip>
+                </li>
+              ) : null}
+            </ul>
+          </div>
+        )}
+      </nav>
+
+      <footer
+        aria-label="Sidebar controls"
+        className={cn(
+          'erp-rail__foot flex shrink-0 items-center border-t border-edge p-1.5',
+          collapsed ? 'flex-col gap-1' : 'justify-between gap-1',
+        )}
+      >
+        {onChangeBehavior ? (
+          <SidebarControlMenu
+            value={sidebarBehavior}
+            onChange={onChangeBehavior}
+            autoCollapsed={autoCollapsed}
+            onOpenChange={onPopoverOpenChange}
+          />
+        ) : null}
+        <ErpSidebarHelpPopover
+          collapsed={collapsed}
+          onNavigate={onNavigate}
+          onOpenChange={onPopoverOpenChange}
+        />
+      </footer>
     </div>
   );
 }

@@ -1,6 +1,13 @@
 import { useSyncExternalStore, type ReactNode } from 'react';
 import { ChevronsUpDown, Pin, ServerCog, ShieldCheck, Sparkles, X } from 'lucide-react';
-import { chromeText, cn, focusRing, INPUT_CLS, RADIUS_CTRL } from '@linearbits/sdk/ui';
+import {
+  chromeText,
+  cn,
+  focusRing,
+  INPUT_CLS,
+  RADIUS_CTRL,
+  SidebarTooltip,
+} from '@linearbits/sdk/ui';
 import { getAdminUrl } from '@/lib/adminUrl';
 import { subscribeAppLocation } from '@/lib/navigation/useAppLocation';
 import { ERP_PATHS, erpModulePath } from '@erp/erpPaths';
@@ -144,48 +151,49 @@ export function WorkspaceSwitcher({
 
   return (
     <div className="erp-rail__identity flex shrink-0 flex-col gap-1.5 border-b border-edge">
-      <a
-        href={ERP_PATHS.workspaces}
-        title={collapsed ? `${name}: switch workspace` : undefined}
-        onClick={(e) => {
-          if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
-            e.preventDefault();
-            onSelect(ERP_PATHS.workspaces);
-          }
-        }}
-        className={cn(
-          focusRing,
-          RADIUS_CTRL,
-          'erp-rail__workspace flex min-w-0 items-center gap-2 hover:bg-panel2',
-          collapsed ? 'justify-center' : 'px-2',
-        )}
-        aria-label={`Workspace: ${name}. Switch workspace`}
-      >
-        <span
-          aria-hidden="true"
-          data-erp-hue={isPersonal ? 'cyan' : hueForName(name)}
-          className={cn(chromeText.tight, 'erp-chip size-8 font-bold')}
+      <SidebarTooltip label={`${name} — Switch workspace`} enabled={collapsed}>
+        <a
+          href={ERP_PATHS.workspaces}
+          onClick={(e) => {
+            if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+              e.preventDefault();
+              onSelect(ERP_PATHS.workspaces);
+            }
+          }}
+          className={cn(
+            focusRing,
+            RADIUS_CTRL,
+            'erp-rail__workspace flex w-full min-w-0 items-center gap-2 hover:bg-panel2',
+            collapsed ? 'justify-center px-0' : 'px-1.5',
+          )}
+          aria-label={`Workspace: ${name}. Switch workspace`}
         >
-          {isPersonal ? <Sparkles className="size-4" /> : initialsOf(name)}
-        </span>
-        {!collapsed && (
-          <>
-            <span className="min-w-0 flex-1">
-              <span className={cn(chromeText.sm, 'block truncate font-semibold text-ink')}>
-                {name}
+          <span
+            aria-hidden="true"
+            data-erp-hue={isPersonal ? 'cyan' : hueForName(name)}
+            className={cn(chromeText.tight, 'erp-chip size-7 shrink-0 font-bold')}
+          >
+            {isPersonal ? <Sparkles className="size-3.5" /> : initialsOf(name)}
+          </span>
+          {!collapsed && (
+            <>
+              <span className="min-w-0 flex-1">
+                <span className={cn(chromeText.sm, 'block truncate font-semibold text-ink')}>
+                  {name}
+                </span>
+                <span className={cn(chromeText.xs, 'block truncate text-ink3')}>
+                  {isPersonal
+                    ? directory.data?.workspaces.length
+                      ? `${directory.data.workspaces.length} company ${directory.data.workspaces.length === 1 ? 'workspace' : 'workspaces'}`
+                      : 'Personal workspace'
+                    : humanize(role ?? '')}
+                </span>
               </span>
-              <span className={cn(chromeText.xs, 'block truncate text-ink3')}>
-                {isPersonal
-                  ? directory.data?.workspaces.length
-                    ? `${directory.data.workspaces.length} company ${directory.data.workspaces.length === 1 ? 'workspace' : 'workspaces'}`
-                    : 'Personal workspace'
-                  : humanize(role ?? '')}
-              </span>
-            </span>
-            <ChevronsUpDown aria-hidden="true" className="size-3.5 shrink-0 text-ink3" />
-          </>
-        )}
-      </a>
+              <ChevronsUpDown aria-hidden="true" className="size-3.5 shrink-0 text-ink3" />
+            </>
+          )}
+        </a>
+      </SidebarTooltip>
       {!collapsed && !isPersonal && companies.length > 1 && (
         <label className="px-1">
           <span className="sr-only">Company</span>
@@ -224,34 +232,36 @@ export function AdminLinks({
   if (!showConsole && !showPlatform) return null;
   if (!showConsole) {
     return (
-      <UnifiedLink
-        href={platformHref}
-        hue="indigo"
-        title={collapsed ? 'Platform Admin' : undefined}
-        onSelect={onSelect}
-        className={cn('mt-0.5', collapsed && 'justify-center px-0')}
-      >
-        <span aria-hidden="true" className="erp-chip size-6">
-          <ServerCog className="size-3.5" />
-        </span>
-        {collapsed ? <span className="sr-only">Platform Admin</span> : 'Platform Admin'}
-      </UnifiedLink>
+      <SidebarTooltip label="Platform Admin" enabled={collapsed}>
+        <UnifiedLink
+          href={platformHref}
+          hue="indigo"
+          onSelect={onSelect}
+          className={cn('mt-0.5', collapsed && 'w-8 justify-center px-0')}
+        >
+          <span aria-hidden="true" className="erp-chip size-5">
+            <ServerCog className="size-4" strokeWidth={1.65} />
+          </span>
+          {collapsed ? <span className="sr-only">Platform Admin</span> : 'Platform Admin'}
+        </UnifiedLink>
+      </SidebarTooltip>
     );
   }
   return (
     <>
-      <UnifiedLink
-        href={getAdminUrl()}
-        hue="indigo"
-        title={collapsed ? 'Admin console' : undefined}
-        onSelect={onSelect}
-        className={cn('mt-0.5', collapsed && 'justify-center px-0')}
-      >
-        <span aria-hidden="true" className="erp-chip size-6">
-          <ShieldCheck className="size-3.5" />
-        </span>
-        {collapsed ? <span className="sr-only">Admin console</span> : 'Admin console'}
-      </UnifiedLink>
+      <SidebarTooltip label="Admin console" enabled={collapsed}>
+        <UnifiedLink
+          href={getAdminUrl()}
+          hue="indigo"
+          onSelect={onSelect}
+          className={cn('mt-0.5', collapsed && 'w-8 justify-center px-0')}
+        >
+          <span aria-hidden="true" className="erp-chip size-5">
+            <ShieldCheck className="size-4" strokeWidth={1.65} />
+          </span>
+          {collapsed ? <span className="sr-only">Admin console</span> : 'Admin console'}
+        </UnifiedLink>
+      </SidebarTooltip>
       {showPlatform && !collapsed && (
         <ul className="erp-rail__sub mt-0.5 mb-1 ms-[1.1rem] flex flex-col gap-0.5 border-s ps-2">
           <li>
@@ -273,7 +283,7 @@ export function AdminLinks({
 
 export function LearnSectionSlot({ children }: { readonly children: ReactNode }) {
   return (
-    <div data-erp-learn-section="" className="mt-1 mb-1.5 border-b border-edge pb-1.5">
+    <div data-erp-learn-section="" className="mt-0.5">
       {children}
     </div>
   );
@@ -338,28 +348,30 @@ export function PinnedScreens({
           const label = context ? `${screen.label} · ${context}` : screen.label;
           return (
             <li key={screen.path} className="erp-rail__pinned-row group/pin relative">
-              <UnifiedLink
-                href={href}
-                exact
-                hue={hueForCategory(module.category)}
-                title={collapsed || context ? label : undefined}
-                onSelect={onSelect}
-                className={collapsed ? 'justify-center px-0' : 'pe-7'}
-              >
-                <span aria-hidden="true" className="erp-chip size-6">
-                  <Icon className="size-3.5" />
-                </span>
-                {collapsed ? (
-                  <span className="sr-only">{label}</span>
-                ) : context ? (
-                  <span className="min-w-0 py-1 wrap-anywhere">
-                    {screen.label}
-                    <span className={cn(chromeText.xs, 'block text-ink3')}>{context}</span>
+              <SidebarTooltip label={label} enabled={collapsed}>
+                <UnifiedLink
+                  href={href}
+                  exact
+                  hue={hueForCategory(module.category)}
+                  title={!collapsed && context ? label : undefined}
+                  onSelect={onSelect}
+                  className={collapsed ? 'w-8 justify-center px-0' : 'pe-7'}
+                >
+                  <span aria-hidden="true" className="erp-chip size-5">
+                    <Icon className="size-4" strokeWidth={1.65} />
                   </span>
-                ) : (
-                  <span className="truncate">{screen.label}</span>
-                )}
-              </UnifiedLink>
+                  {collapsed ? (
+                    <span className="sr-only">{label}</span>
+                  ) : context ? (
+                    <span className="min-w-0 py-1 wrap-anywhere">
+                      {screen.label}
+                      <span className={cn(chromeText.xs, 'block text-ink3')}>{context}</span>
+                    </span>
+                  ) : (
+                    <span className="truncate">{screen.label}</span>
+                  )}
+                </UnifiedLink>
+              </SidebarTooltip>
               {!collapsed && (
                 <button
                   type="button"
@@ -397,23 +409,24 @@ export function ModuleLink({
   const Icon = module.icon;
   const href = resolveModuleScreenHref(module);
   return (
-    <UnifiedLink
-      href={href}
-      exact={hasChildren && open}
-      context={open}
-      hue={hueForCategory(module.category)}
-      title={collapsed ? module.title : undefined}
-      onSelect={onSelect}
-      className={collapsed ? 'justify-center px-0' : undefined}
-    >
-      <span aria-hidden="true" className="erp-chip size-6">
-        <Icon className="size-3.5" />
-      </span>
-      {collapsed ? (
-        <span className="sr-only">{module.title}</span>
-      ) : (
-        <span className="truncate">{module.title}</span>
-      )}
-    </UnifiedLink>
+    <SidebarTooltip label={module.title} enabled={collapsed}>
+      <UnifiedLink
+        href={href}
+        exact={hasChildren && open}
+        context={open}
+        hue={hueForCategory(module.category)}
+        onSelect={onSelect}
+        className={collapsed ? 'w-8 justify-center px-0' : undefined}
+      >
+        <span aria-hidden="true" className="erp-chip size-5">
+          <Icon className="size-4" strokeWidth={1.65} />
+        </span>
+        {collapsed ? (
+          <span className="sr-only">{module.title}</span>
+        ) : (
+          <span className="truncate">{module.title}</span>
+        )}
+      </UnifiedLink>
+    </SidebarTooltip>
   );
 }

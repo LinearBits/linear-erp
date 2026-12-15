@@ -8,14 +8,15 @@ import {
   type CSSProperties,
   type KeyboardEvent,
   type MouseEvent,
+  type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ChevronDown, PanelsTopLeft, Search } from 'lucide-react';
+import { Check, ChevronDown, FolderOpen, PanelsTopLeft, Search } from 'lucide-react';
 import { cn, focusRing } from '@linearbits/sdk/ui';
 import { navigateToAppUrl } from '@/lib/navigation/appRoute';
 import { useAppPathname } from '@/lib/navigation/useAppLocation';
 import { isPlainLeftClick } from './AppLauncher';
-import { resolveAppContext, type AppContext } from './appContext';
+import { resolveAppContext, type AppContext, type AppSection } from './appContext';
 import { useLauncherApps } from './launcherApps';
 import { matchNavQuery } from './navSearch';
 import { ERP_MODULES } from './moduleRegistry';
@@ -23,6 +24,8 @@ import { ERP_MODULES } from './moduleRegistry';
 import '@erp/styles/erp.css';
 
 const MENU_WIDTH = 320;
+const TOOLS_MENU_WIDTH = 224;
+const TOOLS_LABEL = 'My Tools';
 const SEARCH_THRESHOLD = 6;
 const MENU_MARGIN = 8;
 const ITEM = '[data-app-section]';
@@ -64,6 +67,83 @@ export function AppContextIdentity({
   readonly onOpen?: Open | undefined;
 }) {
   const context = useAppContext();
+  if (!context) {
+    return fallbackLabel ? (
+      <span className="app-header__location" title={fallbackLabel}>
+        {fallbackLabel}
+      </span>
+    ) : null;
+  }
+
+  const { app, tabs, tools, current } = context;
+  const sections = [...tabs, ...tools];
+  const Icon = app.icon;
+  const sectionLabel = sections.find((section) => section.href === current)?.label;
+  const crumb =
+    pageTitle && pageTitle !== app.title && pageTitle !== sectionLabel
+      ? pageTitle
+      : sectionsInline && app.id !== 'settings'
+        ? null
+        : sectionLabel !== app.title
+          ? sectionLabel
+          : null;
+  const hasMenu = sections.length > 1 && app.id !== 'settings';
+  const body = (
+    <>
+      <span aria-hidden="true" className="erp-chip app-context__chip">
+        <Icon className="size-3.5" />
+      </span>
+      <span className="app-context__title">{app.title}</span>
+      {crumb && (
+        <>
+          <span aria-hidden="true" className="app-context__sep">
+            /
+          </span>
+          <span className="app-context__crumb">{crumb}</span>
+        </>
+      )}
+    </>
+  );
+
+  if (!hasMenu) {
+    return (
+      <a
+        href={app.href}
+        className={cn(focusRing, 'app-context app-context__trigger')}
+        data-erp-hue={app.hue}
+        title={app.title}
+        onClick={follow(onOpen, app.href)}
+      >
+        {body}
+      </a>
+    );
+  }
+
+  return (
+    <SectionMenu app={app} sections={sections} current={current} onOpen={onOpen}>
+      {body}
+    </SectionMenu>
+  );
+}
+
+function SectionMenu({
+  app,
+  sections,
+  current,
+  onOpen,
+  children,
+  tools = false,
+}: {
+  readonly app: AppContext['app'];
+  readonly sections: readonly AppSection[];
+  readonly current: string | null;
+  readonly onOpen: Open;
+  readonly children: ReactNode;
+  readonly tools?: boolean;
+}) {
+  const Icon = app.icon;
+  const label = tools ? TOOLS_LABEL : `${app.title} sections`;
+  const active = tools && sections.some((section) => section.href === current);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const searchRef = useRef<HTMLInputElement>(null);
@@ -84,7 +164,10 @@ export function AppContextIdentity({
     const place = () => {
       const rect = triggerRef.current?.getBoundingClientRect();
       if (!rect) return;
-      const width = Math.min(MENU_WIDTH, window.innerWidth - MENU_MARGIN * 2);
+      const width = Math.min(
+        tools ? TOOLS_MENU_WIDTH : MENU_WIDTH,
+        window.innerWidth - MENU_MARGIN * 2,
+      );
       const rtl = getComputedStyle(triggerRef.current!).direction === 'rtl';
       const start = rtl ? rect.right - width : rect.left;
       const left = Math.max(MENU_MARGIN, Math.min(start, window.innerWidth - width - MENU_MARGIN));
@@ -92,9 +175,14 @@ export function AppContextIdentity({
       setAnchor({ top, left, width, maxHeight: window.innerHeight - top - MENU_MARGIN });
     };
     place();
+    const row = triggerRef.current?.closest('.app-context-tabs__list');
+    row?.addEventListener('scroll', place, { passive: true });
     window.addEventListener('resize', place);
-    return () => window.removeEventListener('resize', place);
-  }, [open]);
+    return () => {
+      row?.removeEventListener('scroll', place);
+      window.removeEventListener('resize', place);
+    };
+  }, [open, tools]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -123,62 +211,10 @@ export function AppContextIdentity({
     };
   }, [open]);
 
-  if (!context) {
-    return fallbackLabel ? (
-      <span className="app-header__location" title={fallbackLabel}>
-        {fallbackLabel}
-      </span>
-    ) : null;
-  }
-
-  const { app, sections, current } = context;
-  const Icon = app.icon;
-  const sectionLabel = sections.find((section) => section.href === current)?.label;
-  const crumb =
-    pageTitle && pageTitle !== app.title && pageTitle !== sectionLabel
-      ? pageTitle
-      : sectionsInline && app.id !== 'settings'
-        ? null
-        : sectionLabel !== app.title
-          ? sectionLabel
-          : null;
-  const hasMenu = sections.length > 1 && app.id !== 'settings';
   const searchable = sections.length >= SEARCH_THRESHOLD;
   const matches = matchNavQuery(query);
   const filtered =
     searchable && query.trim() ? sections.filter((section) => matches(section.label)) : sections;
-
-  const body = (
-    <>
-      <span aria-hidden="true" className="erp-chip app-context__chip">
-        <Icon className="size-3.5" />
-      </span>
-      <span className="app-context__title">{app.title}</span>
-      {crumb && (
-        <>
-          <span aria-hidden="true" className="app-context__sep">
-            /
-          </span>
-          <span className="app-context__crumb">{crumb}</span>
-        </>
-      )}
-      {hasMenu && <ChevronDown aria-hidden="true" className="app-context__caret size-3.5" />}
-    </>
-  );
-
-  if (!hasMenu) {
-    return (
-      <a
-        href={app.href}
-        className={cn(focusRing, 'app-context app-context__trigger')}
-        data-erp-hue={app.hue}
-        title={app.title}
-        onClick={follow(onOpen, app.href)}
-      >
-        {body}
-      </a>
-    );
-  }
 
   const close = (refocus: boolean) => {
     setOpen(false);
@@ -242,11 +278,15 @@ export function AppContextIdentity({
       <button
         ref={triggerRef}
         type="button"
-        className={cn(focusRing, 'app-context app-context__trigger')}
+        className={cn(
+          focusRing,
+          tools ? 'app-context-tabs__tab' : 'app-context app-context__trigger',
+        )}
         data-erp-hue={app.hue}
+        aria-current={active ? 'true' : undefined}
         aria-expanded={open}
         aria-controls={panelId}
-        title={`${app.title} sections`}
+        title={label}
         onClick={() => (open ? close(false) : showMenu())}
         onKeyDown={(event) => {
           if (event.key !== 'ArrowDown' || open) return;
@@ -254,7 +294,8 @@ export function AppContextIdentity({
           showMenu();
         }}
       >
-        {body}
+        {children}
+        <ChevronDown aria-hidden="true" className="app-context__caret size-3.5" />
       </button>
       {typeof document !== 'undefined' &&
         createPortal(
@@ -269,18 +310,20 @@ export function AppContextIdentity({
             style={anchor}
             onKeyDown={onPanelKeyDown}
           >
-            <nav aria-label={`${app.title} sections`}>
-              <div className="app-context-menu__head">
-                <span aria-hidden="true" className="erp-chip erp-chip--solid size-7">
-                  <Icon className="size-4" />
-                </span>
-                <span className="min-w-0">
-                  <span className="app-context-menu__title">{app.title}</span>
-                  {app.description && (
-                    <span className="app-context-menu__description">{app.description}</span>
-                  )}
-                </span>
-              </div>
+            <nav aria-label={label}>
+              {!tools && (
+                <div className="app-context-menu__head">
+                  <span aria-hidden="true" className="erp-chip erp-chip--solid size-7">
+                    <Icon className="size-4" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="app-context-menu__title">{app.title}</span>
+                    {app.description && (
+                      <span className="app-context-menu__description">{app.description}</span>
+                    )}
+                  </span>
+                </div>
+              )}
               {searchable && (
                 <div className="app-context-menu__filter">
                   <Search className="size-4 shrink-0" aria-hidden="true" />
@@ -348,7 +391,7 @@ export function AppContextSections({ onOpen = navigateToAppUrl }: { readonly onO
   const [edges, setEdges] = useState({ start: false, end: false });
   const current = context?.current ?? null;
   const appId = context?.app.id;
-  const sectionCount = context?.sections.length;
+  const sectionCount = context ? context.tabs.length + context.tools.length : 0;
 
   useLayoutEffect(() => {
     const list = listRef.current;
@@ -369,8 +412,8 @@ export function AppContextSections({ onOpen = navigateToAppUrl }: { readonly onO
 
     const revealCurrent = () => {
       const tab =
-        list.querySelector<HTMLElement>('a:focus') ??
-        list.querySelector<HTMLElement>('a[aria-current="page"]');
+        list.querySelector<HTMLElement>('.app-context-tabs__tab:focus') ??
+        list.querySelector<HTMLElement>('.app-context-tabs__tab[aria-current]');
       if (tab) {
         const view = list.getBoundingClientRect();
         const active = tab.getBoundingClientRect();
@@ -390,19 +433,20 @@ export function AppContextSections({ onOpen = navigateToAppUrl }: { readonly onO
     };
   }, [appId, current, sectionCount]);
 
-  if (!context || context.app.id === 'settings' || context.sections.length < 2) return null;
-  const { app, sections } = context;
+  if (!context || context.app.id === 'settings' || sectionCount < 2) return null;
+  const { app, tabs, tools } = context;
 
   return (
     <nav
       className="app-context-tabs"
       aria-label={`${app.title} sections`}
+      data-app={app.id}
       data-erp-hue={app.hue}
       data-overflow-start={edges.start ? '' : undefined}
       data-overflow-end={edges.end ? '' : undefined}
     >
       <ul ref={listRef} className="app-context-tabs__list">
-        {sections.map((section) => {
+        {tabs.map((section) => {
           const SectionIcon = section.icon ?? PanelsTopLeft;
           return (
             <li key={section.href}>
@@ -418,6 +462,14 @@ export function AppContextSections({ onOpen = navigateToAppUrl }: { readonly onO
             </li>
           );
         })}
+        {tools.length > 0 && (
+          <li>
+            <SectionMenu app={app} sections={tools} current={current} onOpen={onOpen} tools>
+              <FolderOpen aria-hidden="true" className="app-context-tabs__icon" />
+              {TOOLS_LABEL}
+            </SectionMenu>
+          </li>
+        )}
       </ul>
     </nav>
   );

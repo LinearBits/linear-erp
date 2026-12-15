@@ -1,7 +1,6 @@
 import {
   useEffect,
   useId,
-  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -11,14 +10,22 @@ import {
   ChevronDown,
   ChevronsDownUp,
   ChevronsUpDown,
-  Command,
   Compass,
   Home,
   LayoutGrid,
-  PanelLeftClose,
-  PanelLeftOpen,
+  Search,
 } from 'lucide-react';
-import { chromeText, cn, focusRing, ProgressRingSvg, RADIUS_CTRL } from '@linearbits/sdk/ui';
+import {
+  chromeText,
+  cn,
+  focusRing,
+  KeyboardShortcut,
+  ProgressRingSvg,
+  RADIUS_CTRL,
+  SidebarControlMenu,
+  SidebarTooltip,
+  type SidebarBehavior,
+} from '@linearbits/sdk/ui';
 import { navigateToAppUrl } from '@/lib/navigation/appRoute';
 import { subscribeAppLocation } from '@/lib/navigation/useAppLocation';
 import { shortcutHint } from '@/lib/utils/keyboard';
@@ -30,6 +37,7 @@ import { useErpViewerAccess } from '@erp/hooks/useErpViewerAccess';
 import { useErpWorkspaces } from '@erp/hooks/useErpWorkspaces';
 import { ERP_MODULES, groupErpModules, isErpModuleEnabled } from './moduleRegistry';
 import { GuestSignIn } from './GuestSignIn';
+import { ErpSidebarHelpPopover } from './ErpSidebarHelpPopover';
 import { RailSearch, useRailSearch } from './RailSearch';
 import { TechPrepRail } from './TechPrepRail';
 import { focusRailGroups, OtherAppsToggle } from './ErpRailFocus';
@@ -45,26 +53,31 @@ import {
 } from './ErpSidebarLinks';
 
 /**
- * Shared Unified ERP left rail: renders WorkspaceSwitcher (or Sign in for
- * guests), search, Home, Pinned Screens, Admin console, Learn's own section
- * under Learning, and all ERP_CATEGORIES (`Overview`,
- * `Learning`, `Career`, `Sales`, ..., `Workspace`). Works both inside `ErpLayout`
- * and standalone across `/learn/*` and `/jobs/*`.
+ * Shared Unified left rail: renders TechPrepRail on Learn/Jobs routes and the
+ * compact ERP business suite rail on `/erp/*` workspaces, both unified with
+ * Supabase-style hairline grouping, instant collapsed tooltips, and bottom
+ * Sidebar Control (`PanelLeftDashed`) + Help (`?`) footer.
  */
 export function ErpSidebarContent({
   collapsed,
-  onToggleCollapse,
+  sidebarBehavior = 'expandable',
+  autoCollapsed = false,
+  onChangeBehavior,
+  onPopoverOpenChange,
   onNavigate,
   onOpenPalette,
   navigateTo,
   learnSection,
 }: {
   readonly collapsed: boolean;
-  readonly onToggleCollapse?: (() => void) | undefined;
+  readonly sidebarBehavior?: SidebarBehavior | undefined;
+  readonly autoCollapsed?: boolean | undefined;
+  readonly onChangeBehavior?: ((next: SidebarBehavior) => void) | undefined;
+  readonly onPopoverOpenChange?: ((open: boolean) => void) | undefined;
   readonly onNavigate?: (() => void) | undefined;
   readonly onOpenPalette?: (() => void) | undefined;
   readonly navigateTo?: ((href: string) => void) | undefined;
-  /** Learn's own sidebar content, shown under the Learning category on the expanded rail. */
+  /** Learn's own sidebar content, shown on Learn routes when expanded. */
   readonly learnSection?: ReactNode;
 }) {
   const bootstrap = useErpBootstrap();
@@ -77,8 +90,6 @@ export function ErpSidebarContent({
   const othersId = useId();
   const navRef = useRef<HTMLElement>(null);
   const { searchProps, onResultKeyDown } = useRailSearch(navRef, query, setQuery);
-  const categoryHeadings = useRef(new Map<string, HTMLButtonElement>());
-  const pendingJump = useRef<string | null>(null);
   const lastReveal = useRef('');
   const currentPath = useSyncExternalStore(
     subscribeAppLocation,
@@ -149,18 +160,6 @@ export function ErpSidebarContent({
   const learnInline = learningShown && !prefs.foldedCategories.includes('Learning');
   const learnTop = !learnInline && (!learningListed || learningShown);
 
-  function revealCategory() {
-    const category = pendingJump.current;
-    const nav = navRef.current;
-    if (!category || !nav) return;
-    const heading = categoryHeadings.current.get(category);
-    if (!heading) return;
-    pendingJump.current = null;
-    heading.focus({ preventScroll: true });
-    nav.scrollTop += heading.getBoundingClientRect().top - nav.getBoundingClientRect().top - 4;
-  }
-  useLayoutEffect(revealCategory);
-
   if (!isErpWorkspaceRoute) {
     return (
       <TechPrepRail
@@ -170,14 +169,15 @@ export function ErpSidebarContent({
         navRef={navRef}
         learnSlot={learnSlot}
         modules={visible}
-        enabled={enabled}
-        can={can}
         canViewPage={viewerAccess.canViewPage}
         canOpenAdmin={viewerAccess.canOpenAdmin}
         canLaunchPlatformAdmin={!isGuest && directory.data?.canLaunchPlatformAdmin === true}
+        sidebarBehavior={sidebarBehavior}
+        autoCollapsed={autoCollapsed}
+        onChangeBehavior={onChangeBehavior}
+        onPopoverOpenChange={onPopoverOpenChange}
         onNavigate={onNavigate}
         onSelect={handleSelect}
-        onToggleCollapse={onToggleCollapse}
         onOpenPalette={onOpenPalette}
       />
     );
@@ -194,10 +194,6 @@ export function ErpSidebarContent({
         {!collapsed && (
           <button
             type="button"
-            ref={(node) => {
-              if (node) categoryHeadings.current.set(group.category, node);
-              else categoryHeadings.current.delete(group.category);
-            }}
             aria-expanded={!folded}
             onClick={() => updateErpPrefs((p) => withFoldToggled(p, group.category))}
             className={cn(
@@ -221,7 +217,7 @@ export function ErpSidebarContent({
           <LearnSectionSlot>{learnSlot}</LearnSectionSlot>
         )}
         {!folded && (
-          <ul className="flex flex-col gap-0.5">
+          <ul className={cn('flex flex-col gap-0.5', collapsed && 'items-center')}>
             {group.modules.map((module) => {
               const open = moduleOpen(module);
               const children =
@@ -229,7 +225,7 @@ export function ErpSidebarContent({
                   ? guestSafe(moduleScreens(module, can, enabled, viewerAccess.canViewPage))
                   : [];
               return (
-                <li key={module.id}>
+                <li key={module.id} className={collapsed ? 'w-full' : undefined}>
                   <ModuleLink
                     module={module}
                     collapsed={collapsed}
@@ -264,102 +260,48 @@ export function ErpSidebarContent({
   };
 
   return (
-    <>
-      {!collapsed && onToggleCollapse && groups.length > 1 && (
-        <nav className="erp-rail__jump" aria-label="Jump to suite group">
-          {groups.map(({ category, modules }) => {
-            const Icon = modules[0]?.icon;
-            if (!Icon) return null;
-            return (
-              <button
-                type="button"
-                key={category}
-                aria-label={`Jump to ${category}`}
-                title={category}
-                aria-current={modules.some(moduleOpen) ? 'location' : undefined}
-                className={focusRing}
-                onClick={() => {
-                  pendingJump.current = category;
-                  setQuery('');
-                  if (focus.others.some((other) => other.category === category)) {
-                    setRevealedFor(openCategory);
-                  }
-                  if (prefs.foldedCategories.includes(category)) {
-                    updateErpPrefs((p) => withFoldToggled(p, category));
-                  } else if (!needle) revealCategory();
-                }}
-              >
-                <Icon className="size-4" aria-hidden="true" />
-              </button>
-            );
-          })}
-        </nav>
-      )}
+    <div className="flex h-full min-h-0 flex-col">
       {isGuest ? (
         <GuestSignIn collapsed={collapsed} onNavigate={onNavigate} />
       ) : (
         <WorkspaceSwitcher collapsed={collapsed} onSelect={handleSelect} />
       )}
-      <div
-        className={cn(
-          'erp-rail__tools flex shrink-0 gap-1 px-2 pt-1.5',
-          collapsed && 'flex-col items-center',
-        )}
-      >
-        {onOpenPalette && (
-          <button
-            type="button"
-            onClick={onOpenPalette}
-            aria-keyshortcuts="Meta+K Control+K"
-            title={`Search & jump to any screen (${shortcutHint('K')})`}
-            className={cn(
-              chromeText.xs,
-              focusRing,
-              RADIUS_CTRL,
-              'erp-rail__command flex min-w-0 items-center gap-2 border border-edge bg-panel px-2 text-ink3 hover:border-edge2 hover:text-ink',
-              collapsed ? 'size-8 justify-center px-0' : 'flex-1',
-            )}
-          >
-            <Command aria-hidden="true" className="size-3.5 shrink-0" />
-            {collapsed ? (
-              <span className="sr-only">Jump to</span>
-            ) : (
-              <>
-                <span className="flex-1 truncate text-left">Jump to…</span>
-                <kbd aria-hidden="true" className="erp-kbd">
-                  {shortcutHint('K')}
-                </kbd>
-              </>
-            )}
-          </button>
-        )}
-        {onToggleCollapse && (
-          <button
-            type="button"
-            onClick={onToggleCollapse}
-            data-erp-rail-toggle=""
-            aria-label={collapsed ? 'Expand the sidebar' : 'Collapse the sidebar'}
-            aria-keyshortcuts="["
-            title={collapsed ? 'Expand ([)' : 'Collapse ([)'}
-            className={cn(
-              focusRing,
-              RADIUS_CTRL,
-              'grid size-8 shrink-0 place-items-center text-ink3 hover:bg-panel2 hover:text-ink',
-              !onOpenPalette && !collapsed && 'ms-auto',
-            )}
-          >
-            {collapsed ? (
-              <PanelLeftOpen aria-hidden="true" className="size-4 rtl:-scale-x-100" />
-            ) : (
-              <PanelLeftClose aria-hidden="true" className="size-4 rtl:-scale-x-100" />
-            )}
-          </button>
-        )}
-      </div>
+      {onOpenPalette && (
+        <div
+          className={cn(
+            'erp-rail__tools flex shrink-0 gap-1 px-2 pt-2',
+            collapsed && 'justify-center px-0',
+          )}
+        >
+          <SidebarTooltip label="Search & Jump to…" shortcut={shortcutHint('K')} enabled={collapsed}>
+            <button
+              type="button"
+              onClick={onOpenPalette}
+              aria-label={collapsed ? `Jump to (${shortcutHint('K')})` : undefined}
+              aria-keyshortcuts="Meta+K Control+K"
+              className={cn(
+                chromeText.xs,
+                focusRing,
+                RADIUS_CTRL,
+                'erp-rail__command flex min-w-0 items-center gap-2 border border-edge bg-panel text-ink3 transition-colors hover:border-edge2 hover:bg-panel2 hover:text-ink',
+                collapsed ? 'size-8 justify-center px-0' : 'flex-1 px-2',
+              )}
+            >
+              <Search aria-hidden="true" className="size-3.5 shrink-0" />
+              {!collapsed && (
+                <>
+                  <span className="flex-1 truncate text-left">Jump to…</span>
+                  <KeyboardShortcut keys={['Meta', 'K']} variant="pill" className="erp-kbd" />
+                </>
+              )}
+            </button>
+          </SidebarTooltip>
+        </div>
+      )}
 
       {!collapsed && (
         <div className="flex shrink-0 items-center gap-1 px-2 pt-1.5">
-          <RailSearch {...searchProps} label="Find a screen" placeholder="Find…" />
+          <RailSearch {...searchProps} label="Find a screen" placeholder="Filter suites…" />
           {groups.length > 1 &&
             (() => {
               const allCats = groups.map((g) => g.category);
@@ -397,7 +339,7 @@ export function ErpSidebarContent({
       <nav
         ref={navRef}
         aria-label="Workspace apps"
-        className="erp-rail__nav min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-2 pb-3"
+        className="erp-rail__nav min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-2 py-2"
       >
         {needle ? (
           matches.length ? (
@@ -411,8 +353,8 @@ export function ErpSidebarContent({
                 return (
                   <li key={`${match.to}:${match.href}`}>
                     <UnifiedLink href={match.href} hue={match.hue} onSelect={handleSelect}>
-                      <span aria-hidden="true" className="erp-chip size-6">
-                        <Icon className="size-3.5" />
+                      <span aria-hidden="true" className="erp-chip size-5">
+                        <Icon className="size-4" strokeWidth={1.65} />
                       </span>
                       <span className="min-w-0 flex-1 truncate">{match.label}</span>
                       <span
@@ -435,48 +377,53 @@ export function ErpSidebarContent({
         ) : (
           <>
             {learnSlot && learnTop && <LearnSectionSlot>{learnSlot}</LearnSectionSlot>}
-            <UnifiedLink
-              href={ERP_PATHS.workspace}
-              alias={ERP_PATHS.home}
-              exact
-              hue="indigo"
-              title={collapsed ? 'Home' : undefined}
-              onSelect={handleSelect}
-              className={cn('mt-1', collapsed && 'justify-center px-0')}
-            >
-              <span aria-hidden="true" className="erp-chip size-6">
-                <Home className="size-3.5" />
-              </span>
-              {collapsed ? <span className="sr-only">Home</span> : 'Home'}
-            </UnifiedLink>
-            {!isGuest && (
-              <UnifiedLink
-                href={ERP_PATHS.apps}
-                exact
-                hue="indigo"
-                title={collapsed ? 'Apps' : undefined}
-                onSelect={handleSelect}
-                className={cn('mt-0.5', collapsed && 'justify-center px-0')}
-              >
-                <span aria-hidden="true" className="erp-chip size-6">
-                  <LayoutGrid className="size-3.5" />
-                </span>
-                {collapsed ? <span className="sr-only">Apps</span> : 'Apps'}
-              </UnifiedLink>
-            )}
-            <UnifiedLink
-              href="/learn"
-              exact
-              hue="teal"
-              title={collapsed ? 'Back to Tech Prep' : undefined}
-              onSelect={handleSelect}
-              className={cn('mt-0.5', collapsed && 'justify-center px-0')}
-            >
-              <span aria-hidden="true" className="erp-chip size-6">
-                <Compass className="size-3.5" />
-              </span>
-              {collapsed ? <span className="sr-only">Tech Prep</span> : 'Tech Prep'}
-            </UnifiedLink>
+            <div className={cn('flex flex-col gap-0.5', collapsed && 'items-center')}>
+              <SidebarTooltip label="Home" enabled={collapsed}>
+                <UnifiedLink
+                  href={ERP_PATHS.workspace}
+                  alias={ERP_PATHS.home}
+                  exact
+                  hue="indigo"
+                  onSelect={handleSelect}
+                  className={collapsed ? 'w-8 justify-center px-0' : undefined}
+                >
+                  <span aria-hidden="true" className="erp-chip size-5">
+                    <Home className="size-4" strokeWidth={1.65} />
+                  </span>
+                  {collapsed ? <span className="sr-only">Home</span> : 'Home'}
+                </UnifiedLink>
+              </SidebarTooltip>
+              {!isGuest && (
+                <SidebarTooltip label="Apps" enabled={collapsed}>
+                  <UnifiedLink
+                    href={ERP_PATHS.apps}
+                    exact
+                    hue="indigo"
+                    onSelect={handleSelect}
+                    className={collapsed ? 'w-8 justify-center px-0' : undefined}
+                  >
+                    <span aria-hidden="true" className="erp-chip size-5">
+                      <LayoutGrid className="size-4" strokeWidth={1.65} />
+                    </span>
+                    {collapsed ? <span className="sr-only">Apps</span> : 'Apps'}
+                  </UnifiedLink>
+                </SidebarTooltip>
+              )}
+              <SidebarTooltip label="Back to Tech Prep" enabled={collapsed}>
+                <UnifiedLink
+                  href="/learn"
+                  exact
+                  hue="teal"
+                  onSelect={handleSelect}
+                  className={collapsed ? 'w-8 justify-center px-0' : undefined}
+                >
+                  <span aria-hidden="true" className="erp-chip size-5">
+                    <Compass className="size-4" strokeWidth={1.65} />
+                  </span>
+                  {collapsed ? <span className="sr-only">Tech Prep</span> : 'Tech Prep'}
+                </UnifiedLink>
+              </SidebarTooltip>
+            </div>
 
             <PinnedScreens collapsed={collapsed} onSelect={handleSelect} />
 
@@ -505,16 +452,31 @@ export function ErpSidebarContent({
           </>
         )}
       </nav>
-      {!isGuest && !collapsed && visible.length > 0 && (
-        <footer
-          aria-label="Workspace suite coverage"
-          className="flex shrink-0 items-center justify-between gap-2 border-t border-edge/70 px-2.5 py-1.5"
-        >
-          <span className="inline-flex min-w-0 items-center gap-1.5">
+      <footer
+        aria-label={
+          !isGuest && !collapsed && visible.length > 0
+            ? 'Workspace suite coverage'
+            : 'Sidebar controls'
+        }
+        className={cn(
+          'erp-rail__foot flex shrink-0 items-center border-t border-edge p-1.5',
+          collapsed ? 'flex-col gap-1' : 'justify-between gap-1.5',
+        )}
+      >
+        {onChangeBehavior ? (
+          <SidebarControlMenu
+            value={sidebarBehavior}
+            onChange={onChangeBehavior}
+            autoCollapsed={autoCollapsed}
+            onOpenChange={onPopoverOpenChange}
+          />
+        ) : null}
+        {!isGuest && !collapsed && visible.length > 0 && (
+          <span className="inline-flex min-w-0 flex-1 items-center justify-center gap-1.5">
             <ProgressRingSvg
               value={visible.length}
               max={Math.max(visible.length, ERP_MODULES.length)}
-              size={18}
+              size={16}
               strokeWidth={2.2}
               tone="accent"
             />
@@ -522,11 +484,13 @@ export function ErpSidebarContent({
               {visible.length}/{ERP_MODULES.length} suites
             </span>
           </span>
-          <span className={cn(chromeText.xs, 'shrink-0 tabular-nums text-ink3')}>
-            {groups.length} {groups.length === 1 ? 'group' : 'groups'}
-          </span>
-        </footer>
-      )}
-    </>
+        )}
+        <ErpSidebarHelpPopover
+          collapsed={collapsed}
+          onNavigate={onNavigate}
+          onOpenChange={onPopoverOpenChange}
+        />
+      </footer>
+    </div>
   );
 }
