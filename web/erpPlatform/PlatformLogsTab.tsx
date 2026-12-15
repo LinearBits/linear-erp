@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Pause, Play, RefreshCw, Terminal } from 'lucide-react';
-import { Btn, Chip, chromeText, cn, EmptyState, Skeleton, TextInput } from '@linearbits/sdk/ui';
-import { fetchPlatformAuditLogs, type PlatformAuditLogRow } from './api/platformApi';
-import { useErpResource } from './api/useErpResource';
+import { Btn, Chip, chromeText, cn, EmptyState, focusRing, TextInput } from '@linearbits/sdk/ui';
+import { fetchPlatformAuditLogs } from './api/platformApi';
+import { usePlatformRead } from './usePlatformRead';
+import { PlatformReadNotice } from './PlatformResults';
 import { ErpPanel } from './ui';
 import { Segments } from './ui';
 import { Sheet } from '@linearbits/sdk/ui';
 
 type WindowOption = '15m' | '1h' | '24h' | 'all';
+const LIMIT = 200;
+type Cursor = { before: string; before_id: string };
 
 function sinceIso(win: WindowOption): string | undefined {
   const now = Date.now();
@@ -21,22 +24,34 @@ export function PlatformLogsTab({ tenantId }: { tenantId?: string | undefined } 
   const [windowOpt, setWindowOpt] = useState<WindowOption>('24h');
   const [query, setQuery] = useState('');
   const [live, setLive] = useState(false);
-  const [selected, setSelected] = useState<PlatformAuditLogRow | null>(null);
-
-  const logs = useErpResource(
-    `platform:logs-console:${windowOpt}`,
-    (signal) => fetchPlatformAuditLogs({ limit: 200, since: sinceIso(windowOpt) }, signal),
-    { unscoped: true },
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [cursors, setCursors] = useState<readonly Cursor[]>([]);
+  const cursor = cursors.at(-1);
+  const logs = usePlatformRead(
+    `platform:logs-console:${windowOpt}${cursor ? ':' + JSON.stringify(cursor) : ''}`,
+    (signal) =>
+      fetchPlatformAuditLogs({ limit: LIMIT, since: sinceIso(windowOpt), ...cursor }, signal),
   );
+  const last = logs.data?.at(-1);
+  const next =
+    logs.data?.length === LIMIT && last?.id && last.created_at && last.id !== cursor?.before_id
+      ? { before: last.created_at, before_id: last.id }
+      : null;
+  const selected = logs.data?.find(
+    (row) => row.id === selectedId && (!tenantId || row.tenant_id === tenantId),
+  );
+  useEffect(() => {
+    if (selectedId && !selected) setSelectedId(null);
+  }, [selectedId, selected]);
 
   // `logs` is a new object every render; its `reload` is stable, so typing in
   // the filter does not keep restarting (and postponing) the poll.
   const reloadLogs = logs.reload;
   useEffect(() => {
-    if (!live) return;
+    if (!live || cursor) return;
     const id = window.setInterval(reloadLogs, 5000);
     return () => window.clearInterval(id);
-  }, [live, reloadLogs]);
+  }, [live, reloadLogs, cursor]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -64,10 +79,13 @@ export function PlatformLogsTab({ tenantId }: { tenantId?: string | undefined } 
         title="Live Platform Logs Console"
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Segments
+            <Segments<WindowOption>
               label="Log window"
               value={windowOpt}
-              onChange={setWindowOpt}
+              onChange={(nextWindow) => {
+                setCursors([]);
+                setWindowOpt(nextWindow);
+              }}
               options={[
                 { value: '15m', label: '15m' },
                 { value: '1h', label: '1h' },
@@ -76,6 +94,8 @@ export function PlatformLogsTab({ tenantId }: { tenantId?: string | undefined } 
               ]}
             />
             <TextInput
+              type="search"
+              aria-label="Filter log events"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Filter action, entity, actor…"
@@ -85,7 +105,11 @@ export function PlatformLogsTab({ tenantId }: { tenantId?: string | undefined } 
               size="xs"
               variant={live ? 'primary' : 'quiet'}
               icon={live ? <Pause className="size-3" /> : <Play className="size-3" />}
-              onClick={() => setLive((v) => !v)}
+              aria-pressed={live}
+              onClick={() => {
+                setCursors([]);
+                setLive((v) => !v);
+              }}
             >
               {live ? 'Live (5s)' : 'Auto-tail'}
             </Btn>
@@ -94,19 +118,33 @@ export function PlatformLogsTab({ tenantId }: { tenantId?: string | undefined } 
               variant="ghost"
               icon={<RefreshCw className="size-3" />}
               onClick={logs.reload}
+              loading={logs.loading}
             >
               Refresh
             </Btn>
           </div>
         }
       >
-        {logs.loading && !logs.data ? (
-          <div className="space-y-2 p-4">
-            <Skeleton className="h-7 w-full" />
-            <Skeleton className="h-7 w-full" />
-          </div>
-        ) : filtered.length === 0 ? (
-          <EmptyState icon={<Terminal />} title="No matching log events" />
+        <PlatformReadNotice read={logs} label="log events" />
+        {!logs.data ? null : filtered.length === 0 ? (
+          <EmptyState
+            icon={<Terminal />}
+            title={
+              query.trim() || tenantId ? 'No matching log events' : 'No log events in this window'
+            }
+            hint={
+              next
+                ? 'Check older events or adjust the filters.'
+                : 'Try another time window or adjust the filters.'
+            }
+            action={
+              query && (
+                <Btn size="sm" variant="quiet" onClick={() => setQuery('')}>
+                  Clear search
+                </Btn>
+              )
+            }
+          />
         ) : (
           <div
             className="max-h-[34rem] overflow-auto"
@@ -114,7 +152,10 @@ export function PlatformLogsTab({ tenantId }: { tenantId?: string | undefined } 
             role="region"
             aria-label="Platform logs stream"
           >
-            <table className="w-full text-left font-mono text-xs">
+            <table
+              aria-label="Platform events"
+              className="erp-directory erp-directory--logs w-full text-left font-mono text-xs"
+            >
               <thead className="sticky top-0 border-b border-edge bg-panel2 text-ink3 uppercase">
                 <tr>
                   <th scope="col" className="px-3 py-2">
@@ -146,14 +187,21 @@ export function PlatformLogsTab({ tenantId }: { tenantId?: string | undefined } 
                   return (
                     <tr
                       key={row.id}
-                      onClick={() => setSelected(row)}
+                      onClick={() => setSelectedId(row.id)}
                       className="cursor-pointer hover:bg-panel2/60"
                     >
                       <td className="px-3 py-1.5 whitespace-nowrap text-ink3">
                         {row.created_at ? new Date(row.created_at).toLocaleString() : '—'}
                       </td>
                       <td className="px-3 py-1.5">
-                        <Chip tone={tone}>{action}</Chip>
+                        <button
+                          type="button"
+                          className={cn(focusRing, 'erp-directory-trigger')}
+                          aria-label={`Inspect ${action} ${row.id}`}
+                          aria-haspopup="dialog"
+                        >
+                          <Chip tone={tone}>{action}</Chip>
+                        </button>
                       </td>
                       <td className="px-3 py-1.5 text-ink">
                         {row.entity_name || '—'}
@@ -170,21 +218,85 @@ export function PlatformLogsTab({ tenantId }: { tenantId?: string | undefined } 
             </table>
           </div>
         )}
+        {(logs.data || cursor) && (
+          <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-edge px-3 py-2">
+            {logs.data && (
+              <span className={cn(chromeText.xs, 'text-ink3 tabular-nums')}>
+                {filtered.length} of {logs.data.length} loaded events
+              </span>
+            )}
+            <div className="flex items-center gap-1">
+              {cursor && (
+                <Btn
+                  variant="quiet"
+                  size="sm"
+                  onClick={() => setCursors((current) => current.slice(0, -1))}
+                >
+                  Newer events
+                </Btn>
+              )}
+              {next && (
+                <Btn
+                  variant="quiet"
+                  size="sm"
+                  onClick={() => {
+                    setLive(false);
+                    setCursors((current) => [...current, next]);
+                  }}
+                >
+                  Older events
+                </Btn>
+              )}
+            </div>
+          </footer>
+        )}
       </ErpPanel>
 
       <Sheet
-        open={selected !== null}
-        onClose={() => setSelected(null)}
+        open={!!selected}
+        onClose={() => setSelectedId(null)}
         title={selected?.action || 'Log entry'}
         subtitle={selected?.created_at ? new Date(selected.created_at).toLocaleString() : undefined}
       >
         {selected && (
-          <div className="space-y-3">
-            <p className={cn(chromeText.xs, 'text-ink3')}>
-              Actor: {selected.actor_email || selected.user_id || 'system'} · Tenant:{' '}
-              {selected.tenant_id || 'platform'}
-            </p>
-            <pre className="max-h-[30rem] overflow-auto rounded-[var(--radius)] border border-edge bg-panel2 p-3 font-mono text-xs text-ink">
+          <div className="erp-platform-details space-y-3">
+            <dl className="erp-platform-fields">
+              <div>
+                <dt>Actor</dt>
+                <dd>{selected.actor_email || selected.user_id || 'system'}</dd>
+              </div>
+              <div>
+                <dt>Tenant</dt>
+                <dd>{selected.tenant_id || 'platform'}</dd>
+              </div>
+              <div>
+                <dt>Entity</dt>
+                <dd>
+                  {[selected.entity_name, selected.entity_id].filter(Boolean).join(' · ') || '—'}
+                </dd>
+              </div>
+              <div>
+                <dt>Event ID</dt>
+                <dd>{selected.id}</dd>
+              </div>
+            </dl>
+            {selected.action && (
+              <Btn
+                size="sm"
+                variant="quiet"
+                onClick={() => {
+                  setQuery(selected.action ?? '');
+                  setSelectedId(null);
+                }}
+              >
+                Filter by action
+              </Btn>
+            )}
+            <pre
+              tabIndex={0}
+              aria-label="Event payload"
+              className="max-h-[50dvh] overflow-auto rounded-[var(--radius)] border border-edge bg-panel2 p-3 font-mono text-xs whitespace-pre-wrap text-ink"
+            >
               {JSON.stringify(selected, null, 2)}
             </pre>
           </div>

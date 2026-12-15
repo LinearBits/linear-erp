@@ -161,3 +161,56 @@ describe('ERP platform administration', () => {
     expect(screen.getByText('Kai Reed')).toBeTruthy();
   });
 });
+
+describe('Audit logs', () => {
+  const key = 'platform:logs-console:24h';
+  const entry = {
+    id: 'evt-1',
+    action: 'invoice.sent',
+    entity_name: 'Invoice',
+    entity_id: 'inv-12',
+    created_at: '2025-03-11T09:03:00Z',
+  };
+
+  it('inspects a specific event, narrows by action and drops the inspector on read failures', () => {
+    reads.set(key, { data: [entry, { id: 'evt-2', action: 'invoice.paid' }] });
+    const view = render(<ErpPlatformConsole tab="logs" />);
+    const inspect = () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Inspect invoice.sent evt-1' }));
+    inspect();
+    const dialog = screen.getByRole('dialog', { name: 'invoice.sent' });
+    expect(within(dialog).getByLabelText('Event payload').textContent).toContain('inv-12');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Filter by action' }));
+    expect(screen.getByText('1 of 2 loaded events')).toBeTruthy();
+    expect(screen.queryByText('invoice.paid')).toBeNull();
+    inspect();
+    reads.set(key, { data: [entry], error: 'Access denied' });
+    view.rerender(<ErpPlatformConsole tab="logs" />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByLabelText('Platform events')).toBeNull();
+    reads.set(key, { data: [entry] });
+    view.rerender(<ErpPlatformConsole tab="logs" />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('follows the timestamp and ID cursor past an empty filtered page and pauses tailing', () => {
+    reads.set(key, {
+      data: Array.from({ length: 200 }, (_, i) => ({ ...entry, id: String(i + 1) })),
+    });
+    const cursor = JSON.stringify({ before: entry.created_at, before_id: '200' });
+    reads.set(key + ':' + cursor, { data: [{ id: 'other', action: 'invoice.paid' }] });
+    render(<ErpPlatformConsole tab="logs" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Auto-tail' }));
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Filter log events' }), {
+      target: { value: 'paid' },
+    });
+    expect(screen.getByText('No matching log events')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Older events' }));
+    expect(screen.getByText('invoice.paid')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Auto-tail' }).getAttribute('aria-pressed')).toBe(
+      'false',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Newer events' }));
+    expect(screen.getByText('0 of 200 loaded events')).toBeTruthy();
+  });
+});
