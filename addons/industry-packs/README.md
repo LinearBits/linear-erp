@@ -69,14 +69,15 @@ The same data is available as plain JSON at `@linearbits/industry-packs/packs.js
 
 ## Run it locally
 
-You need Node.js 24.19 or later.
+Use Node.js 24.19 or later and a sibling [LinearBits platform](https://github.com/LinearBits/linear-bits-oss) checkout with its SDK built. Run these commands from the parent of both checkouts. The test script builds the npm package and preview first.
 
 ```bash
-git clone https://github.com/LinearBits/linear-addons.git
-cd linear-addons
-npm ci
-npm run test -w @linearbits/industry-packs
-npm run pages:build -w @linearbits/industry-packs
+git clone https://github.com/LinearBits/linear-erp-oss.git
+cd linear-erp-oss
+npm install --prefix addons --no-save --package-lock=false --legacy-peer-deps typescript@5.9.3 qrcode@1.5.4 ../linear-bits-oss/packages/sdk
+npm --prefix addons/industry-packs test
+cd addons/industry-packs
+npm pack --dry-run
 ```
 
 `npm test` builds `dist/` (the compiled module, its types and `dist/packs.json`) and runs the checks.

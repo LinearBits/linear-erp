@@ -4,14 +4,14 @@
   "description": "Egypt localization pack for the LinearBits ERP: a bilingual Arabic/English chart of accounts and its posting accounts, the VAT zone and rules, and payroll income-tax brackets, in EGP.",
   "author": "Ahmed Abdelmaaboud",
   "license": "AGPL-3.0-or-later",
-  "homepage": "https://github.com/LinearBits/linear-addons/tree/main/addons/locale-egypt#readme",
+  "homepage": "https://github.com/LinearBits/linear-erp-oss/tree/main/addons/locale-egypt#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/LinearBits/linear-addons.git",
+    "url": "git+https://github.com/LinearBits/linear-erp-oss.git",
     "directory": "addons/locale-egypt"
   },
   "bugs": {
-    "url": "https://github.com/LinearBits/linear-addons/issues"
+    "url": "https://github.com/LinearBits/linear-erp-oss/issues"
   },
   "keywords": [
     "erp",

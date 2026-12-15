@@ -64,14 +64,15 @@ const { background, elements } = template.build(size, template.themes[0]);
 
 ## Run it locally
 
-You need Node.js 24.19 or later.
+Use Node.js 24.19 or later and a sibling [LinearBits platform](https://github.com/LinearBits/linear-bits-oss) checkout with its SDK built. Run these commands from the parent of both checkouts. The test script builds the npm package and preview first.
 
 ```bash
-git clone https://github.com/LinearBits/linear-addons.git
-cd linear-addons
-npm ci
-npm run test -w @linearbits/label-templates
-npm run pages:build -w @linearbits/label-templates
+git clone https://github.com/LinearBits/linear-erp-oss.git
+cd linear-erp-oss
+npm install --prefix addons --no-save --package-lock=false --legacy-peer-deps typescript@5.9.3 qrcode@1.5.4 ../linear-bits-oss/packages/sdk
+npm --prefix addons/label-templates test
+cd addons/label-templates
+npm pack --dry-run
 ```
 
 `npm run pages:build` writes a static gallery to `preview/`: open `preview/index.html` to browse every template, drawn as an SVG at its default size with sample product data, filter it by category or right-to-left designs, and open a template to see every theme. The gallery lays type out the way PriceTag Studio does (auto-fitted, right to left where the design asks) and draws each barcode in the symbology it names, but it is a review aid, not a pixel-exact copy of the app's renderer. A sample barcode value the app would refuse stops the build rather than being drawn as something else. It loads the label fonts from Google Fonts and falls back to system fonts offline.
