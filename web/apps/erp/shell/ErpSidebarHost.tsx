@@ -17,11 +17,8 @@ import {
   useHoverExpandSidebar,
   type SidebarBehavior,
 } from '@linearbits/sdk/ui';
-import {
-  setAppSidebarBehavior,
-  setUnifiedRailCollapsed,
-  useAppSidebarBehavior,
-} from '@/lib/chrome/unifiedRail';
+import { setUnifiedRailCollapsed } from '@/lib/chrome/unifiedRail';
+import { setAppSidebarBehavior, useAppSidebarBehavior } from '@/shell/chrome';
 import { openGlobalSearch } from '@/shell/search/searchEvents';
 import { usePageKeys } from '@erp/components/pageKeys';
 import {

@@ -1,5 +1,5 @@
+import { readAppSidebarBehavior } from '@/shell/chrome';
 import {
-  readAppSidebarBehavior,
   UNIFIED_RAIL_COLLAPSED_W as ERP_RAIL_COLLAPSED_W,
   UNIFIED_RAIL_EXPANDED_W as ERP_RAIL_EXPANDED_W,
 } from '@/lib/chrome/unifiedRail';

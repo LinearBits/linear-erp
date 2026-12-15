@@ -12,7 +12,7 @@ import {
   resetErpSessionForTests,
 } from '@erp-platform/api/session';
 import { isPersonalReady, PLATFORM_CATEGORIES, type PlatformModule } from '@linearbits/sdk';
-import { resetAppSidebarPrefsForTests, setAppSidebarBehavior } from '@/lib/chrome/unifiedRail';
+import { resetAppSidebarPrefsForTests, setAppSidebarBehavior } from '@/shell/chrome';
 import { DEFAULT_ERP_PREFS, updateErpPrefs, withSidebarBehavior } from '@erp/hooks/useErpPrefs';
 import { ERP_MODULES, groupErpModules } from './moduleRegistry';
 
