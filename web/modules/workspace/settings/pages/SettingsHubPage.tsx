@@ -21,6 +21,7 @@ import {
 import { chromeText, cn } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { formatCount } from '@erp/kit/format';
+import { normalizeText } from '../lib/settingsSearch';
 import { useErpCan, useErpCompany } from '@erp/hooks/useErpSession';
 import { useScreenPref, useViewMode } from '@erp/hooks/useScreenPref';
 import { ButtonLink } from '@erp/components/ButtonLink';
@@ -258,9 +259,13 @@ export default function SettingsHubPage() {
     return out;
   }, [has, can, company?.id, canAccounts]);
 
-  const q = query.trim().toLowerCase();
-  const shown = q
-    ? cards.filter((c) => `${c.title} ${c.description} ${c.keywords}`.toLowerCase().includes(q))
+  const q = query.trim();
+  const terms = normalizeText(q).split(' ').filter(Boolean);
+  const shown = terms.length
+    ? cards.filter((card) => {
+        const label = normalizeText([card.title, card.description, card.keywords].join(' '));
+        return terms.every((term) => label.includes(term));
+      })
     : cards;
 
   return (
@@ -268,7 +273,7 @@ export default function SettingsHubPage() {
       icon={Settings}
       eyebrow="Settings"
       title="Settings"
-      description="How the business is set up, at a glance. Open a card to change it."
+      description="Review current values or open an area to change its settings."
       actions={
         <ButtonLink to={allPath} variant="quiet" icon={<ListTree className="size-3.5" />}>
           All settings

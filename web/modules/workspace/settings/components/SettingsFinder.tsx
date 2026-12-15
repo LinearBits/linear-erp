@@ -30,7 +30,7 @@ export interface SettingsFinder {
   readonly inputProps: {
     readonly role: 'combobox';
     readonly 'aria-expanded': boolean;
-    readonly 'aria-controls': string;
+    readonly 'aria-controls': string | undefined;
     readonly 'aria-activedescendant': string | undefined;
     readonly 'aria-autocomplete': 'list';
   };
@@ -48,13 +48,14 @@ function useSettingsFinder(
   const results = useMemo(() => searchSettings(entries, query), [entries, query]);
   // The cursor belongs to the query it was moved for; a new query starts at the top.
   const [cursor, setCursor] = useState({ query, index: 0 });
-  const active = cursor.query === query ? cursor.index : 0;
   const setActive = (index: number) => setCursor({ query, index });
   const optionId = (index: number) => `${listId}-opt-${index}`;
   const has = query.trim() !== '' && results.length > 0;
   const count = limit ? Math.min(limit, results.length) : results.length;
+  const active = cursor.query === query && cursor.index < count ? cursor.index : 0;
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing) return;
     if (event.key === 'Escape') {
       if (query) {
         event.preventDefault();
@@ -86,7 +87,7 @@ function useSettingsFinder(
     inputProps: {
       role: 'combobox',
       'aria-expanded': has,
-      'aria-controls': listId,
+      'aria-controls': has ? listId : undefined,
       'aria-activedescendant': has ? optionId(active) : undefined,
       'aria-autocomplete': 'list',
     },

@@ -195,6 +195,34 @@ describe('SettingsIndexPage', () => {
     expect(screen.getByRole('combobox', { name: 'Find a setting' })).toBeTruthy();
   });
 
+  it('limits both browsing and search to the chosen page, preserving the term on reset', () => {
+    renderAt('/erp/settings/all', <SettingsIndexPage />);
+    const scope = screen.getByRole('combobox', { name: 'Settings page' });
+    fireEvent.change(scope, { target: { value: 'Finance' } });
+    expect(screen.getByTestId('search').textContent).toContain('area=Finance');
+    expect(screen.getByRole('link', { name: 'Open Finance' })).toBeTruthy();
+    expect(screen.getAllByRole('link', { name: /^Open / })).toHaveLength(1);
+    const input = screen.getByRole<HTMLInputElement>('combobox', { name: 'Find a setting' });
+    expect(input.hasAttribute('aria-controls')).toBe(false);
+    fireEvent.change(input, { target: { value: 'account' } });
+    expect(screen.getByRole('listbox', { name: 'Matching settings' })).toBeTruthy();
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    fireEvent.change(scope, { target: { value: '' } });
+    expect(input.value).toBe('account');
+    const first = screen
+      .getAllByRole('option')
+      .find((item) => item.getAttribute('aria-selected') === 'true');
+    expect(input.getAttribute('aria-activedescendant')).toBe(first?.id);
+  });
+
+  it('ignores an area outside the visible settings directory', () => {
+    renderAt('/erp/settings/all?area=unavailable', <SettingsIndexPage />);
+    expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Settings page' }).value).toBe(
+      '',
+    );
+    expect(screen.getByRole('link', { name: 'Open Finance' })).toBeTruthy();
+  });
+
   it('narrows to the matching settings with a live count', () => {
     renderAt('/erp/settings/all?q=currency', <SettingsIndexPage />);
     const list = screen.getByRole('listbox', { name: 'Matching settings' });

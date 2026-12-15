@@ -49,7 +49,9 @@ export function HubCard({
             <Icon className="size-3.5" />
           </span>
           <span className="min-w-0 flex-1">
-            <span className={cn(chromeText.sm, 'block truncate font-semibold text-ink')}>
+            <span
+              className={cn(chromeText.sm, 'block [overflow-wrap:anywhere] font-semibold text-ink')}
+            >
               {title}
             </span>
             <span className={cn(chromeText.xs, 'block truncate text-ink3')}>{description}</span>
@@ -81,13 +83,17 @@ export function HubCard({
       >
         <span
           aria-hidden="true"
-          className="grid size-9 shrink-0 place-items-center rounded-[var(--radius)] bg-[image:var(--eh-grad)] text-[var(--eh-contrast)]"
+          className="grid size-9 shrink-0 place-items-center rounded-[var(--radius)] border border-edge bg-panel2 text-ink2"
         >
           <Icon className="size-4" />
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className={cn(chromeText.sm, 'truncate font-semibold text-ink')}>{title}</span>
-          <span className={cn(chromeText.xs, 'line-clamp-2 text-ink3')}>{description}</span>
+          <span className={cn(chromeText.sm, '[overflow-wrap:anywhere] font-semibold text-ink')}>
+            {title}
+          </span>
+          <span className={cn(chromeText.xs, '[overflow-wrap:anywhere] text-ink3')}>
+            {description}
+          </span>
           {summary !== undefined && (
             <span className={cn(chromeText.xs, 'mt-1 font-medium text-[var(--eh-ink)]')}>
               {summary}
