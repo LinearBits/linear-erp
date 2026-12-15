@@ -6,7 +6,9 @@ import { dayLongLabel } from '@erp/kit/days';
 import { formatCount, formatMoney } from '@erp/kit/format';
 import { useErpCurrency } from '@erp/hooks/useErpSession';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useQueryParam } from '@erp/hooks/useQueryParam';
+import { useReviewResource } from '@erp/components/useReviewResource';
+import { ReviewQueue } from '@erp/components/ReviewQueue';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage, ErpPanel } from '@erp/components/ErpPage';
@@ -34,6 +36,7 @@ import {
 } from '../lib/ledgerReview';
 import { accountLedgerPath, financePath, journalPath } from '../lib/links';
 
+const VIEWS = ['review', 'table'] as const;
 const flagKey = (flag: LedgerFlag) => flag.journal_id;
 const digitKey = (digit: DigitShare) => String(digit.digit);
 const percent = (value: number) => `${value.toFixed(1)}%`;
@@ -90,13 +93,22 @@ export default function LedgerReviewPage() {
   const [days, setDays] = useScreenPref<ReviewWindow>('reviewWindow', '90', {
     allowed: REVIEW_WINDOWS,
   });
+  const [layout, setLayout] = useQueryParam<(typeof VIEWS)[number]>('view', 'review', {
+    allowed: VIEWS,
+  });
+  const [selected, setSelected] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
-  const resource = useErpResource(`entity:JournalEntry:review:${days}`, (signal) =>
+  const resource = useReviewResource(`entity:JournalEntry:review:${days}`, (signal) =>
     fetchLedgerReview(Number(days), signal),
   );
   const review = resource.data;
   const summary = review?.summary;
   const openFlag = review?.flags.find((flag) => flag.journal_id === open);
+  const selectedIndex = Math.max(
+    0,
+    review?.flags.findIndex((flag) => flag.journal_id === selected) ?? -1,
+  );
+  const activeId = review?.flags[selectedIndex]?.journal_id;
   const money = (value: number) => formatMoney(value, currency);
   const digits = conformityCopy(review?.benford ?? null);
   const standOut = digitsThatStandOut(review?.benford ?? null);
@@ -174,6 +186,56 @@ export default function LedgerReviewPage() {
     return '';
   };
 
+  const details = (flag: LedgerFlag) => (
+    <div className="flex flex-col gap-3">
+      {flag.description && <p className={cn(chromeText.sm, 'm-0 text-ink3')}>{flag.description}</p>}
+      <ul
+        className="m-0 list-none divide-y divide-edge rounded-[var(--radius)] border border-edge p-0"
+        aria-label="Why it is listed"
+      >
+        {flag.reasons.map((reason) => (
+          <li key={reason.kind} className="flex flex-col gap-1.5 p-3">
+            <span className="inline-flex flex-wrap items-center gap-1.5">
+              <Chip tone={severityCopy(reason.severity).tone} icon={null}>
+                {kindLabel(reason.kind)}
+              </Chip>
+            </span>
+            <span className={cn(chromeText.sm, 'text-ink')}>
+              {reason.detail} {reason.kind === 'unusual_amount' ? reasonNote(reason) : ''}
+            </span>
+            {reason.account_id && (
+              <span className={cn(chromeText.sm, 'text-ink3')}>
+                {accountLink(reason.account_id, reason.account_name)}
+                {reason.other_account_id && (
+                  <> and {accountLink(reason.other_account_id, reason.other_account_name)}</>
+                )}
+              </span>
+            )}
+            {reason.twin_id && (
+              <Link
+                to={journalPath(reason.twin_id)}
+                className={cn(
+                  chromeText.sm,
+                  'text-accent underline-offset-2 hover:underline',
+                  focusRing,
+                )}
+              >
+                Open the other journal
+              </Link>
+            )}
+          </li>
+        ))}
+      </ul>
+      <p className={cn(chromeText.xs, 'm-0 text-ink3')}>
+        {flag.manual ? 'Entered by hand' : 'Written by the system'}
+        {flag.posted ? ` on ${dayLongLabel(flag.posted)}` : ''}.
+      </p>
+      <ButtonLink variant="quiet" to={journalPath(flag.journal_id)}>
+        Open the journal
+      </ButtonLink>
+    </div>
+  );
+
   return (
     <ErpPage
       icon={ScanSearch}
@@ -192,6 +254,19 @@ export default function LedgerReviewPage() {
       <ErpStack>
         <ErpToolbar
           label="Window"
+          end={
+            review?.flags.length ? (
+              <Segments<(typeof VIEWS)[number]>
+                label="Journal layout"
+                value={layout}
+                options={[
+                  { value: 'review', label: 'Review' },
+                  { value: 'table', label: 'Table' },
+                ]}
+                onChange={(next) => setLayout(next, { push: true })}
+              />
+            ) : undefined
+          }
           start={
             <Segments
               label="Look back over"
@@ -269,23 +344,64 @@ export default function LedgerReviewPage() {
         )}
         {review && (
           <ErpPanel title="Journals to look at" collapsible={false}>
-            <DataTable
-              label="Journals to look at, the most pressing first"
-              columns={columns}
-              rows={review.flags}
-              rowKey={flagKey}
-              onRowActivate={(flag) => setOpen(flag.journal_id)}
-              activeKey={open ?? undefined}
-              empty={{
-                icon: <CircleCheck />,
-                title: 'Nothing stands out',
-                hint: 'No journal of this window was posted twice, far out of line, or out of its time.',
-              }}
-            />
+            {layout === 'review' && review.flags.length > 0 ? (
+              <ReviewQueue
+                label="Flagged journals"
+                items={review.flags}
+                itemKey={flagKey}
+                activeIndex={selectedIndex}
+                onSelect={(index) => setSelected(review.flags[index]?.journal_id ?? null)}
+                summary={(flag) => ({
+                  title: journalName(flag),
+                  subtitle: [
+                    severityCopy(flag.severity).label,
+                    ...flag.reasons.map((reason) => kindLabel(reason.kind)),
+                  ].join(' · '),
+                  meta: money(flag.amount),
+                  tone:
+                    flag.severity === 'high'
+                      ? 'bad'
+                      : flag.severity === 'medium'
+                        ? 'warn'
+                        : 'neutral',
+                })}
+              >
+                {(flag) => (
+                  <>
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="font-semibold text-ink">{journalName(flag)}</h3>
+                      <span className={cn(chromeText.sm, 'text-ink2 tabular-nums')}>
+                        {[flag.date && dayLongLabel(flag.date), money(flag.amount)]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </span>
+                    </div>
+                    {details(flag)}
+                  </>
+                )}
+              </ReviewQueue>
+            ) : (
+              <DataTable
+                label="Journals to look at, the most pressing first"
+                columns={columns}
+                rows={review.flags}
+                rowKey={flagKey}
+                onRowActivate={(flag) => {
+                  setSelected(flag.journal_id);
+                  setOpen(flag.journal_id);
+                }}
+                activeKey={open ?? (selected ? activeId : undefined)}
+                empty={{
+                  icon: <CircleCheck />,
+                  title: 'Nothing stands out',
+                  hint: 'No journal of this window was posted twice, far out of line, or out of its time.',
+                }}
+              />
+            )}
             <p className={cn(chromeText.sm, 'mt-2 mb-0 text-ink3')}>
               {review.truncated ? 'Showing the journals that most need a look. ' : ''}A journal here
-              is a question, not an error. Amounts are held against what each account took over the
-              year before the window.
+              may need a closer look. Amounts are compared with the same account during the year
+              before this window.
             </p>
           </ErpPanel>
         )}
@@ -321,54 +437,7 @@ export default function LedgerReviewPage() {
             : undefined
         }
       >
-        {openFlag && (
-          <div className="flex flex-col gap-3 p-4">
-            {openFlag.description && (
-              <p className={cn(chromeText.sm, 'm-0 text-ink3')}>{openFlag.description}</p>
-            )}
-            <ul className="m-0 flex list-none flex-col gap-3 p-0" aria-label="Why it is listed">
-              {openFlag.reasons.map((reason) => (
-                <li key={reason.kind} className="flex flex-col gap-1">
-                  <span className="inline-flex flex-wrap items-center gap-1.5">
-                    <Chip tone={severityCopy(reason.severity).tone} icon={null}>
-                      {kindLabel(reason.kind)}
-                    </Chip>
-                  </span>
-                  <span className={cn(chromeText.sm, 'text-ink')}>
-                    {reason.detail} {reason.kind === 'unusual_amount' ? reasonNote(reason) : ''}
-                  </span>
-                  {reason.account_id && (
-                    <span className={cn(chromeText.sm, 'text-ink3')}>
-                      {accountLink(reason.account_id, reason.account_name)}
-                      {reason.other_account_id && (
-                        <> and {accountLink(reason.other_account_id, reason.other_account_name)}</>
-                      )}
-                    </span>
-                  )}
-                  {reason.twin_id && (
-                    <Link
-                      to={journalPath(reason.twin_id)}
-                      className={cn(
-                        chromeText.sm,
-                        'text-accent underline-offset-2 hover:underline',
-                        focusRing,
-                      )}
-                    >
-                      Open the other journal
-                    </Link>
-                  )}
-                </li>
-              ))}
-            </ul>
-            <p className={cn(chromeText.xs, 'm-0 text-ink3')}>
-              {openFlag.manual ? 'Entered by hand' : 'Written by the system'}
-              {openFlag.posted ? ` on ${dayLongLabel(openFlag.posted)}` : ''}.
-            </p>
-            <ButtonLink variant="quiet" to={journalPath(openFlag.journal_id)}>
-              Open the journal
-            </ButtonLink>
-          </div>
-        )}
+        {openFlag && details(openFlag)}
       </Sheet>
     </ErpPage>
   );

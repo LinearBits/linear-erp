@@ -119,6 +119,11 @@ const show = () =>
     </MemoryRouter>,
   );
 
+function showTable() {
+  show();
+  fireEvent.click(screen.getByRole('button', { name: 'Table' }));
+}
+
 beforeEach(() => {
   state.data = review;
   state.error = null;
@@ -128,6 +133,27 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('LedgerReviewPage', () => {
+  it('reviews the selected journal inline and keeps the selection through layout switches', () => {
+    show();
+    const queue = screen.getByRole('list', { name: 'Flagged journals' });
+    expect(
+      within(screen.getByRole('region', { name: 'JV-0042' })).getByText('6100 Office costs'),
+    ).toBeTruthy();
+    const first = within(queue).getByRole('button', { name: /^JV-0042/ });
+    first.focus();
+    fireEvent.keyDown(first, { key: 'ArrowDown' });
+    const next = within(queue).getByRole('button', { name: /^JV-0050/ });
+    expect(next.getAttribute('aria-pressed')).toBe('true');
+    expect(document.activeElement).toBe(next);
+    expect(
+      screen.getByRole('link', { name: 'Open the other journal' }).getAttribute('href'),
+    ).toContain('id=j-second');
+    fireEvent.click(screen.getByRole('button', { name: 'Table' }));
+    expect(screen.queryByRole('list', { name: 'Flagged journals' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+    expect(screen.getByRole('region', { name: 'JV-0050' })).toBeTruthy();
+  });
+
   it('sums up what was read and found', () => {
     show();
     const summary = within(screen.getByLabelText('Review summary'));
@@ -139,7 +165,7 @@ describe('LedgerReviewPage', () => {
   });
 
   it('lists the journals with why each is there', () => {
-    show();
+    showTable();
     const table = within(screen.getByLabelText('Journals to look at, the most pressing first'));
     expect(table.getByText('JV-0042')).toBeTruthy();
     expect(table.getByText('Unnumbered journal')).toBeTruthy();
@@ -153,7 +179,7 @@ describe('LedgerReviewPage', () => {
   });
 
   it('opens a journal to its reasons, the account and the journal itself', () => {
-    show();
+    showTable();
     fireEvent.click(screen.getByText('JV-0042'));
     const why = within(screen.getByLabelText('Why it is listed'));
     expect(why.getByText(/40 times what this account usually takes\./)).toBeTruthy();
@@ -167,13 +193,13 @@ describe('LedgerReviewPage', () => {
   });
 
   it('links a duplicate to its twin and names a deleted account as such', () => {
-    show();
+    showTable();
     fireEvent.click(screen.getByText('JV-0050'));
     expect(screen.getByText('Open the other journal').closest('a')?.getAttribute('href')).toContain(
       'id=j-second',
     );
     cleanup();
-    show();
+    showTable();
     fireEvent.click(screen.getByText('Unnumbered journal'));
     expect(screen.getByText('An account that was deleted since')).toBeTruthy();
     expect(screen.getByText(/Written by the system on /)).toBeTruthy();
@@ -208,7 +234,6 @@ describe('LedgerReviewPage', () => {
       ],
     };
     show();
-    fireEvent.click(screen.getByText('JV-0042'));
     const why = screen.getByLabelText('Why it is listed').textContent ?? '';
     expect(why.split('Far above what this account usually takes.')).toHaveLength(2);
   });
