@@ -70,7 +70,113 @@
   box-shadow: none;
 }
 
+.erp-platform-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 1px;
+  background: var(--border);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.erp-platform-figures .erp-platform-metric {
+  border: 0;
+  border-radius: 0;
+}
+
+.erp-directory td {
+  max-inline-size: 18rem;
+  overflow-wrap: anywhere;
+}
+
+.erp-directory-trigger {
+  cursor: pointer;
+  border-radius: 3px;
+  font-weight: 500;
+  color: var(--text);
+  text-align: start;
+}
+
+.erp-directory-trigger:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.125rem;
+}
+
+.erp-platform-details {
+  container: platform-sheet / inline-size;
+  overflow-wrap: anywhere;
+}
+
+.erp-platform-details :where(input, select, textarea) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.erp-platform-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 0.75rem;
+  border-block: 1px solid var(--border);
+  padding-block: 1rem;
+}
+
+.erp-platform-fields dt {
+  font-size: 0.75rem;
+  color: var(--text-2);
+}
+
+.erp-platform-fields dd {
+  margin: 0.1875rem 0 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--text);
+}
+
+@container platform-sheet (max-width: 23rem) {
+  .erp-platform-details form > .flex {
+    flex-wrap: wrap;
+  }
+
+  .erp-platform-details form input {
+    flex-basis: 100%;
+  }
+
+  .erp-platform-details > .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container erp-console (max-width: 58rem) {
+  .erp-directory--tenants :is(th, td):is(:nth-child(5), :nth-child(7), :nth-child(8)) {
+    display: none;
+  }
+}
+
+@container erp-console (max-width: 42rem) {
+  .erp-directory--tenants :is(th, td):is(:nth-child(2), :nth-child(4), :nth-child(6)),
+  .erp-directory--users :is(th, td):is(:nth-child(3), :nth-child(5), :nth-child(6)) {
+    display: none;
+  }
+
+  .erp-directory-trigger {
+    min-block-size: 2rem;
+  }
+
+  .erp-directory td:first-child > div {
+    flex-wrap: wrap;
+  }
+}
+
 @container erp-console (max-width: 32rem) {
+  .erp-platform-figures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .erp-directory--users :is(th, td):nth-child(2) {
+    display: none;
+  }
+
   .erp-platform-panel > header > div {
     flex-basis: 100%;
   }

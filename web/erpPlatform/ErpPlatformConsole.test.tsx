@@ -61,6 +61,58 @@ afterEach(() => {
 });
 
 describe('ERP platform administration', () => {
+  it('offers accessible account actions and removes both the details and totals after access loss', () => {
+    reads.set('platform:users', { data: users });
+    const view = render(<ErpPlatformConsole tab="users" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Inspect Maya Chen' }));
+    const sheet = screen.getByRole('dialog', { name: 'Maya Chen' });
+    expect(within(sheet).getByText('Alpine')).toBeTruthy();
+    expect(
+      within(sheet).getByRole<HTMLButtonElement>('button', { name: 'Delete user' }).disabled,
+    ).toBe(true);
+    expect(
+      within(sheet).getByRole<HTMLInputElement>('textbox', { name: 'Target tenant ID' }).disabled,
+    ).toBe(true);
+    reads.set('platform:users', { data: users, error: 'Access revoked', errorStatus: 403 });
+    view.rerender(<ErpPlatformConsole tab="users" />);
+    expect(screen.queryByRole('dialog', { name: 'Maya Chen' })).toBeNull();
+    expect(screen.queryByLabelText('Users summary')).toBeNull();
+    expect(screen.queryByText('Maya Chen')).toBeNull();
+    expect(screen.queryByText(/No users/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it('pages through the entire directory and resets paging when filters change', () => {
+    reads.set('platform:users', {
+      data: Array.from({ length: 201 }, (_, index) => ({
+        id: String(index),
+        full_name: `Member ${index + 1}`,
+      })),
+    });
+    render(<ErpPlatformConsole tab="users" />);
+    const next = screen.getByRole('button', { name: 'Next page' });
+    for (let n = 0; n < 8; n++) fireEvent.click(next);
+    expect(screen.getByText('Member 201')).toBeTruthy();
+    const input = screen.getByRole('searchbox', { name: 'Search platform users' });
+    fireEvent.change(input, { target: { value: 'nothing matches' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByText('Member 1')).toBeTruthy();
+    expect(screen.queryByText('Member 201')).toBeNull();
+  });
+
+  it('keeps archive disabled for a manager without ownership', () => {
+    reads.set('platform:tenants', { data: tenants });
+    render(<ErpPlatformConsole tab="tenants" canManage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Inspect Alpine' }));
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Confirm archive' }).disabled,
+    ).toBe(true);
+    expect(screen.getByRole('link', { name: 'Open workspace' }).getAttribute('href')).toBe(
+      '/erp?tenant=a',
+    );
+  });
+
   it('follows a tenant from its details into Users, Logs and Modules without switching workspace', () => {
     reads.set('platform:tenants', { data: tenants });
     reads.set('platform:users', { data: users });
