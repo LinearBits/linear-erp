@@ -282,3 +282,33 @@ describe('Platform health', () => {
     expect(reload).toHaveBeenCalledTimes(4);
   });
 });
+
+describe('Tenant modules', () => {
+  it('finds disabled entries beyond 200 rows and never leaves stale module toggles on error', () => {
+    const key = 'platform:enablement';
+    const data = Array.from({ length: 201 }, (_, index) => ({
+      tenant_id: 'acme',
+      module_code: 'domain-' + (index + 1),
+      enabled: index !== 200,
+    }));
+    reads.set(key, { data });
+    const view = render(<ErpPlatformConsole tab="plugins" canManage />);
+    expect(screen.getByText('1–25 of 201 results')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Disabled' }));
+    expect(screen.getByText('domain-201')).toBeTruthy();
+    const off = screen.getByRole<HTMLButtonElement>('button', { name: 'Off' });
+    expect(off.disabled).toBe(false);
+    expect(off.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search tenant modules' }), {
+      target: { value: 'missing' },
+    });
+    expect(screen.getByText('No matching tenant modules')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByText('domain-1')).toBeTruthy();
+    reads.set(key, { data, error: 'Permission denied' });
+    view.rerender(<ErpPlatformConsole tab="plugins" canManage />);
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.queryByText('No tenant modules reported')).toBeNull();
+    expect(screen.getByRole('alert').textContent).toContain('Permission denied');
+  });
+});

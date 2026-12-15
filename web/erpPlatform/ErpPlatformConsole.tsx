@@ -25,6 +25,8 @@ import {
   togglePlatformPlugin,
 } from './api/platformApi';
 import { invalidateErpResources, useErpResource } from './api/useErpResource';
+import { PlatformCollection } from './PlatformCollection';
+import { usePlatformRead } from './usePlatformRead';
 import { ErpPlatformAccessProvider } from './access';
 import { ErpPanel, Segments } from './ui';
 import { PlatformBillingTab } from './PlatformBillingTab';
@@ -111,10 +113,9 @@ export function ErpPlatformConsole({
     'info',
   );
 
-  const enablement = useErpResource(
+  const enablement = usePlatformRead(
     tab === 'plugins' ? 'platform:enablement' : null,
     fetchPlatformEnablementMatrix,
-    { unscoped: true },
   );
   const dlq = useErpResource(tab === 'dlq' ? 'platform:dlq' : null, fetchPlatformDlq, {
     unscoped: true,
@@ -259,30 +260,40 @@ export function ErpPlatformConsole({
               </a>
               .
             </p>
-            <ErpPanel title="Tenant Module Enablement">
-              {enablement.error && (
-                <Notice
-                  className="m-3"
-                  badge="Error"
-                  badgeTone="warning"
-                  title="Failed to load enablement"
-                  description={enablement.error}
-                />
-              )}
-              <div className="max-h-[30rem] overflow-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="border-b border-edge bg-panel2 text-ink3 uppercase">
-                    <tr>
-                      <th className="px-3 py-2">Tenant</th>
-                      <th className="px-3 py-2">Module</th>
-                      <th className="px-3 py-2">Enabled</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-edge">
-                    {(enablement.data ?? [])
-                      .filter((row) => !tenant || row.tenant_id === tenant.id)
-                      .slice(0, 200)
-                      .map((row) => {
+            <PlatformCollection
+              key={tenant?.id}
+              title="Tenant Module Enablement"
+              label="tenant modules"
+              empty={tenant ? `No modules found for ${tenant.name}` : 'No tenant modules reported'}
+              read={enablement}
+              rows={enablement.data?.filter((row) => !tenant || row.tenant_id === tenant.id)}
+              terms={(row) => [row.module_code, row.tenant_id, tenant?.name]}
+              filters={[
+                { label: 'Enabled', matches: (row) => row.enabled },
+                { label: 'Disabled', matches: (row) => !row.enabled },
+              ]}
+            >
+              {(visible) => (
+                <div className="overflow-x-auto">
+                  <table
+                    aria-label="Tenant modules"
+                    className="erp-directory w-full text-left text-xs"
+                  >
+                    <thead className="border-b border-edge bg-panel2 text-ink3 uppercase">
+                      <tr>
+                        <th scope="col" className="px-3 py-2">
+                          Tenant
+                        </th>
+                        <th scope="col" className="px-3 py-2">
+                          Module
+                        </th>
+                        <th scope="col" className="px-3 py-2">
+                          Enabled
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-edge">
+                      {visible.map((row) => {
                         const id = `${row.tenant_id}:${row.module_code}`;
                         return (
                           <tr key={id}>
@@ -293,6 +304,9 @@ export function ErpPlatformConsole({
                                 size="xs"
                                 variant={row.enabled ? 'quiet' : 'ghost'}
                                 disabled={!canManage || pendingFor('platform:enablement', id)}
+                                loading={pendingFor('platform:enablement', id)}
+                                aria-pressed={row.enabled}
+                                title={`${row.enabled ? 'Disable' : 'Enable'} ${row.module_code} for ${tenant?.name || row.tenant_id}`}
                                 onClick={() =>
                                   void runMutation({
                                     resource: 'platform:enablement',
@@ -316,10 +330,11 @@ export function ErpPlatformConsole({
                           </tr>
                         );
                       })}
-                  </tbody>
-                </table>
-              </div>
-            </ErpPanel>
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </PlatformCollection>
           </div>
         )}
 
