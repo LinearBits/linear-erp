@@ -9,8 +9,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-bits/shared/erpcontract"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 // EmployeeCertificationSync and EmployeeCertificationRecord are aliased to shared/erpcontract.
@@ -178,8 +178,8 @@ func (r *Runtime) ListEmployeeCertificationsForProfile(ctx context.Context, prof
 
 // ListWorkspaceEmployeeCertifications lists HR certification records within a
 // single tenant workspace (under PostgreSQL tenant RLS), optionally filtered
-// by employeeID.
-func (r *Runtime) ListWorkspaceEmployeeCertifications(ctx context.Context, tenantID, employeeID string) ([]EmployeeCertificationRecord, error) {
+// by employeeID, and to companyIDs unless that is nil.
+func (r *Runtime) ListWorkspaceEmployeeCertifications(ctx context.Context, tenantID, employeeID string, companyIDs []string) ([]EmployeeCertificationRecord, error) {
 	if r == nil || r.app == nil || r.app.DBPool() == nil {
 		return []EmployeeCertificationRecord{}, nil
 	}
@@ -212,8 +212,9 @@ func (r *Runtime) ListWorkspaceEmployeeCertifications(ctx context.Context, tenan
 		  JOIN people.employees e ON e.id = ec.employee_id AND e.tenant_id = ec.tenant_id AND e.deleted_at IS NULL
 		  LEFT JOIN kernel.companies c ON c.id = ec.company_id AND c.tenant_id = ec.tenant_id
 		 WHERE ($1 = '' OR ec.employee_id = $1)
+		   AND ($2::boolean OR ec.company_id = ANY($3::text[]))
 		 ORDER BY ec.issued_at DESC, ec.title ASC
-		 LIMIT 250`, strings.TrimSpace(employeeID))
+		 LIMIT 250`, strings.TrimSpace(employeeID), companyIDs == nil, nonNilStrings(companyIDs))
 	if err != nil {
 		return nil, fmt.Errorf("erp list workspace certifications: %w", err)
 	}
@@ -261,4 +262,13 @@ func scanEmployeeCertifications(rows interface {
 		out = append(out, rec)
 	}
 	return out, rows.Err()
+}
+
+// nonNilStrings returns ids, or an empty slice for nil, so it binds as an
+// empty array rather than NULL.
+func nonNilStrings(ids []string) []string {
+	if ids == nil {
+		return []string{}
+	}
+	return ids
 }

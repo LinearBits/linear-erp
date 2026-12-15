@@ -184,7 +184,11 @@ func (r *Runtime) resolveRequestSessionClaims(req *http.Request) (*claims.Claims
 		if err := platformOperatorRefusal(identity, req); err != nil {
 			return nil, err
 		}
-		return r.resolvePlatformAdminClaims(req.Context(), identity.ProfileID, email, identity.DisplayName, !identity.IsPlatformOwner)
+		cl, err := r.resolvePlatformAdminClaims(req.Context(), identity.ProfileID, email, identity.DisplayName, !identity.IsPlatformOwner)
+		if err != nil || cl == nil {
+			return cl, err
+		}
+		return operatorClaimsIssuedAtSignIn(cl, identity.SignedInAt), nil
 	}
 	// Platform access opens the operator routes without a verified email
 	// (AccessError), but a member's own accounts are found by that email.
@@ -325,6 +329,20 @@ func sessionClaims(cl claims.Claims, now time.Time) *claims.Claims {
 		cl.ExpiresAt = jwt.NewNumericDate(now.Add(padSessionClaimsTTL))
 	}
 	return &cl
+}
+
+// operatorClaimsIssuedAtSignIn dates a platform operator's claims from their
+// LinearBits sign-in rather than from this request: the claims are rebuilt on
+// every request, so "now" would never let the impersonation window
+// (maxImpersonationTokenAge) run out. An unknown sign-in time leaves them
+// undated, which the tenant scope middleware refuses for impersonation.
+func operatorClaimsIssuedAtSignIn(cl *claims.Claims, signedInAt time.Time) *claims.Claims {
+	if signedInAt.IsZero() {
+		cl.IssuedAt = nil
+	} else {
+		cl.IssuedAt = jwt.NewNumericDate(signedInAt)
+	}
+	return cl
 }
 
 func (r *Runtime) resolvePlatformAdminClaims(ctx context.Context, profileID, email, displayName string, delegated bool) (*claims.Claims, error) {
