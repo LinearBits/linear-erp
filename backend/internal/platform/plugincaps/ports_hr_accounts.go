@@ -64,10 +64,22 @@ type HRAccountsPort interface {
 	// keyed by tenant id. The caller's context decides whose rows it may read.
 	ActiveEmployeeCounts(ctx context.Context) (map[string]int64, error)
 	// EnsureOwnerEmployee gives the owner a live employee record in the
-	// company. An existing record gets the PIN hash when it has none; an
-	// account already linked to an employee elsewhere gets nothing. created
-	// reports a new record, which the caller links to the account.
+	// company, also when their account already links to one in another
+	// company (an employee belongs to one company). An existing record gets
+	// the PIN hash when it has none. created reports a new record; the caller
+	// links it to an account that links to none.
 	EnsureOwnerEmployee(ctx context.Context, owner OwnerEmployee) (employeeID string, created bool, err error)
+	// AccountEmployments lists the live employee records of one account in a
+	// tenant, one per company: those linked to userID, and linkedEmployeeID
+	// (the account's own link, users.employee_id) when it is live.
+	AccountEmployments(ctx context.Context, tenantID, userID, linkedEmployeeID string) ([]AccountEmployment, error)
+}
+
+// AccountEmployment is one company's employee record of an account.
+type AccountEmployment struct {
+	ID               string
+	CompanyID        string
+	EmploymentStatus string
 }
 
 // ---------------------------------------------------------------------------

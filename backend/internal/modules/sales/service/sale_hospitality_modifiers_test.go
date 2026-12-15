@@ -1,6 +1,7 @@
 package service
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/shopspring/decimal"
@@ -16,6 +17,14 @@ func TestReconcileSaleTotals_ModifiersAndOpenPrice(t *testing.T) {
 		mock.Seed("Product", map[string]any{
 			"id": "prod-open", "tenant_id": "tenant-test", "company_id": "company-test",
 			"name": "Market Fish", "price": 0.0, "tax_rate": 0.0,
+		})
+		mock.Seed("Product", map[string]any{
+			"id": "prod-open-v", "tenant_id": "tenant-test", "company_id": "company-test",
+			"name": "Suit", "price": 0.0, "tax_rate": 0.0,
+		})
+		mock.Seed("ProductVariant", map[string]any{
+			"id": "var-suit", "tenant_id": "tenant-test", "company_id": "company-test", "product_id": "prod-open-v",
+			"name": "Navy 50", "price": 20.0, "pricing_mode": "fixed",
 		})
 		mock.Seed("POSModifierOption", map[string]any{
 			"id": "mod-1", "tenant_id": "tenant-test", "company_id": "company-test",
@@ -71,6 +80,18 @@ func TestReconcileSaleTotals_ModifiersAndOpenPrice(t *testing.T) {
 	}
 	if !outOpen.Subtotal.Equal(decimal.NewFromInt(25)) {
 		t.Fatalf("open-price subtotal = %v, want 25", outOpen.Subtotal)
+	}
+
+	// A zero base price does not open the price of a variant the catalog
+	// prices: the cashier's 0.01 is ignored and the till must reprice.
+	priced := open
+	priced.SaleID = "sale-open-variant"
+	priced.Subtotal, priced.Total = decimal.NewFromFloat(0.01), decimal.NewFromFloat(0.01)
+	priced.Items = []types.ProcessSaleItem{
+		{ProductID: "prod-open-v", VariantID: "var-suit", Quantity: 1, UnitPrice: decimal.NewFromFloat(0.01), OpenPrice: true},
+	}
+	if _, err := svc.reconcileSaleTotals(ctx, repo, priced); err == nil || !strings.Contains(err.Error(), "does not match catalog") {
+		t.Fatalf("open price over a priced variant: err = %v, want a catalog mismatch", err)
 	}
 
 	// More than 50 modifier option IDs on one line must be refused.

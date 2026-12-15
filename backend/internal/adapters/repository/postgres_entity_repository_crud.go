@@ -206,7 +206,9 @@ func normalizeAuditLogPayload(payload map[string]any) {
 	}
 }
 
-func canMoveEntityAcrossCompany(entityKey string) bool {
+// companyMovesOnlyThroughMove names the entities whose company a dedicated
+// move changes (the catalog's product move); a generic update refuses to.
+func companyMovesOnlyThroughMove(entityKey string) bool {
 	switch entityKey {
 	case "product", "productvariant":
 		return true

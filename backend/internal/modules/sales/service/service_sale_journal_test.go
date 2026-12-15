@@ -365,3 +365,49 @@ func TestSaleCOGS_FailsWhenLookupsFail(t *testing.T) {
 		t.Fatalf("missing variant should fall back to product cost: %+v", lines)
 	}
 }
+
+// A line costed by its stock movement uses that cost only: stock that came in
+// without a cost left inventory at zero, so its sale books no cost of goods
+// rather than the product's cost price.
+func TestSaleCOGS_UsesTheMovementCostOnly(t *testing.T) {
+	repo := testutil.NewMockEntityRepository()
+	repo.Seed("StockMovement",
+		map[string]any{"id": "m1", "tenant_id": "t1", "company_id": "c1", "reference_type": "sale", "reference_id": "s1", "product_id": "p-free", "unit_cost": 0.0, "quantity": -1.0},
+		map[string]any{"id": "m2", "tenant_id": "t1", "company_id": "c1", "reference_type": "sale", "reference_id": "s1", "product_id": "p-cost", "unit_cost": 3.0, "quantity": -2.0},
+	)
+	svc := &DefaultService{}
+	p := saleParams{
+		SaleID: "s1", TenantID: "t1", CompanyID: "c1",
+		Items: []types.ProcessSaleItem{{ProductID: "p-free", Quantity: 1}, {ProductID: "p-cost", Quantity: 2}},
+		ProductByID: map[string]*types.Product{
+			"p-free": {TrackInventory: true, CostPrice: 9},
+			"p-cost": {TrackInventory: true, CostPrice: 9},
+		},
+	}
+	lines, err := svc.saleCOGS(context.Background(), crud.NewCRUDPort(repo), p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(lines) != 1 || lines[0].ProductID != "p-cost" || lines[0].UnitCost != 3 {
+		t.Fatalf("lines = %+v, want only p-cost at its movement cost 3", lines)
+	}
+}
+
+// A failed inventory account lookup fails the sale instead of booking the
+// cost against plain Inventory.
+func TestClassifyInventoryAccounts_FailsWhenTheLookupFails(t *testing.T) {
+	err := classifyInventoryAccounts(context.Background(), listDataErrCRUD{err: errors.New("db down")}, "t1", "c1",
+		[]saleCOGSLine{{ProductID: "p1", Quantity: 1, UnitCost: 2}})
+	if err == nil {
+		t.Fatal("a failed account lookup must fail the sale")
+	}
+}
+
+type listDataErrCRUD struct {
+	plugincaps.CRUDPort
+	err error
+}
+
+func (c listDataErrCRUD) ListData(context.Context, string, map[string]any, int32, int32) ([]map[string]any, error) {
+	return nil, c.err
+}

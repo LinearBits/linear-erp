@@ -87,13 +87,14 @@ func employmentStatusForUser(userStatus string) (status string, ok bool) {
 	return "", false
 }
 
-// syncEmployeeStatus carries a user account status change onto the linked
-// employee. Deactivating makes a working employee inactive; reactivating
-// undoes only that, so a probation, leave or ended employment is kept.
+// syncEmployeeStatus carries a terminated account onto the linked employee.
+// Only termination ends the employment: suspending or deactivating a login
+// is an access decision, and making the employee inactive would drop them
+// from payroll. Reactivating changes nothing either.
 func (s *Service) syncEmployeeStatus(ctx context.Context, employeeID, userStatus string) {
 	employeeID = strings.TrimSpace(employeeID)
 	status, ok := employmentStatusForUser(userStatus)
-	if employeeID == "" || !ok {
+	if employeeID == "" || !ok || status != "terminated" {
 		return
 	}
 	employee, err := s.crud.Get(ctx, "Employee", employeeID)

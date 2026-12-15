@@ -69,6 +69,8 @@ export default function SellPage() {
     sellsGiftCards.data !== false &&
     (!bootstrap.data || bootstrap.data.enabledModules.has('giftcards'));
   const online = useOnline();
+  // Charging a booking needs the Bookings app on and a connection to read them.
+  const bookingsOn = online && bootstrap.data?.enabledModules.has('bookings') === true;
   const session = tills.data?.items.find((s) => s.id === tillId) ?? null;
   const cartRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -385,6 +387,9 @@ export default function SellPage() {
                     onEditModifiers={(key) => setPanel({ kind: 'modifiers', key })}
                     onCartDiscount={() => setPanel({ kind: 'cart-discount' })}
                     onGiftCard={giftCardsOn ? () => setPanel({ kind: 'gift-card' }) : undefined}
+                    onBooking={
+                      bookingsOn && customerId ? () => setPanel({ kind: 'booking' }) : undefined
+                    }
                     giftCardBlocked={online ? null : GIFT_CARDS_OFFLINE}
                     onPark={() => void parking.park()}
                     onClear={() => setConfirming({ kind: 'clear' })}
@@ -428,6 +433,11 @@ export default function SellPage() {
           online={online}
           giftCards={giftCardsOn}
           onAddGiftCard={(line) => setLines((current) => addToCart(current, line, 1))}
+          onAddBooking={(line) =>
+            setLines((current) =>
+              current.some((l) => l.key === line.key) ? current : addToCart(current, line, 1),
+            )
+          }
           onNewSale={newSale}
           onClose={() => setPanel(null)}
           onTillClosed={tills.reload}

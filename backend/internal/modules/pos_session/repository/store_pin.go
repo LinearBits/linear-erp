@@ -12,6 +12,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	"github.com/LinearBits/linear-erp/internal/modules/pos_session/types"
+	"github.com/LinearBits/linear-erp/internal/platform/identity"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
@@ -81,13 +82,9 @@ var activeEmployeeSQL = `e.deleted_at IS NULL
 	AND (LOWER(TRIM(COALESCE(e.pos_role, ''))) IN (` + posStaffRolesSQL + `)
 		OR ` + accountRoleInSQL(posStaffRolesSQL) + `)`
 
-// activeUserSQL restricts u to accounts that may still sign in: not deleted,
-// not switched off, and in none of the statuses the auth module refuses a
-// password sign-in for (auth types.StatusBlocksAuthentication).
-const activeUserSQL = `u.deleted_at IS NULL
-	AND COALESCE(u.is_active, true)
-	AND LOWER(COALESCE(u.status, 'active')) NOT IN
-		('banned', 'locked', 'disabled', 'inactive', 'deleted', 'suspended', 'terminated', 'deactivated')`
+// activeUserSQL restricts u to accounts that may still sign in: not deleted
+// and usable under the rule every sign-in applies (identity.AccountUsable).
+var activeUserSQL = `u.deleted_at IS NULL AND ` + identity.UsableAccountSQL("u")
 
 // LoadPin loads the POS PIN of the user's active employee record in the
 // company (set through HR). It is read from Postgres on every login, so a PIN

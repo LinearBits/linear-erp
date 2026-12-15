@@ -279,7 +279,7 @@ func TestCashierLogout_ScopesAuditToTokenTenant(t *testing.T) {
 	pool := &scopeCapturingPOSPool{}
 	svc, mr := newServiceWithDBForTest(t, pool)
 	defer mr.Close()
-	token, err := svc.signSessionToken("", "user-1", "", testTenantID, "comp-1", "pos_cashier", "")
+	token, err := svc.signSessionToken("", "user-1", "", testTenantID, "comp-1", "pos_cashier", "", "")
 	if err != nil {
 		t.Fatalf("issue session token: %v", err)
 	}

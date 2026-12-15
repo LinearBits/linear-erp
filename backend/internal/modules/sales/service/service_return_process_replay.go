@@ -55,9 +55,10 @@ func processReturnValidationItems(items []ProcessReturnItem) []plugincaps.Return
 	out := make([]plugincaps.ReturnItemItem, 0, len(items))
 	for _, it := range items {
 		out = append(out, plugincaps.ReturnItemItem{
-			ProductID: strings.TrimSpace(it.ProductID),
-			VariantID: it.variant(),
-			Quantity:  it.quantity(),
+			ProductID:     strings.TrimSpace(it.ProductID),
+			VariantID:     it.variant(),
+			Quantity:      it.quantity(),
+			SaleLineIndex: it.SaleLineIndex,
 		})
 	}
 	return out

@@ -136,6 +136,9 @@ func wireApplicationHTTPRouter(
 		for _, mw := range authMiddleware {
 			r.Use(mw)
 		}
+		if gate := subscriptionWriteGate(queries, funcHandler); gate != nil {
+			r.Use(gate)
+		}
 		mountErr = mountAuthenticatedRoutes(r, &authRouteDeps)
 	})
 	if mountErr != nil {

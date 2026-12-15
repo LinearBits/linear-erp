@@ -14,6 +14,9 @@ type accountRepo struct {
 	*fakeUsers
 	accounts    map[string]*types.User
 	otherAdmins bool
+	// adminsByRole, when set, answers HasOtherActiveAdmin from the active
+	// admins' roles instead of otherAdmins.
+	adminsByRole map[string]string
 }
 
 func (r *accountRepo) FindByID(_ context.Context, id string) (*types.User, error) {
@@ -24,8 +27,25 @@ func (r *accountRepo) FindByID(_ context.Context, id string) (*types.User, error
 	return nil, types.ErrUserNotFound
 }
 
-func (r *accountRepo) HasOtherActiveAdmin(context.Context, string, string) (bool, error) {
-	return r.otherAdmins, nil
+func (r *accountRepo) HasOtherActiveAdmin(_ context.Context, _, userID string, tenantWide bool) (bool, error) {
+	if r.adminsByRole == nil {
+		return r.otherAdmins, nil
+	}
+	for id, role := range r.adminsByRole {
+		if id != userID && (role == "tenant_admin" || (!tenantWide && role == "company_admin")) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func (r *accountRepo) Update(_ context.Context, u *types.User) error {
+	if _, ok := r.accounts[u.ID]; !ok {
+		return types.ErrUserNotFound
+	}
+	cp := *u
+	r.accounts[u.ID] = &cp
+	return nil
 }
 
 func guardService(t *testing.T, otherAdmins bool) (*Service, context.Context) {
@@ -138,5 +158,36 @@ func TestAssertCanManageCredentials(t *testing.T) {
 	}
 	if err := svc.AssertCanManageCredentials(ctx, "nobody"); !apperr.IsNotFound(err) {
 		t.Fatalf("unknown user: err = %v, want not found", err)
+	}
+}
+
+// A company admin cannot stand in for the workspace's last tenant admin: it
+// cannot manage the workspace's users, companies or roles.
+func TestUpdateUser_LastTenantAdminNeedsAnotherWorkspaceAdmin(t *testing.T) {
+	setup := func(admins map[string]string) (*Service, context.Context) {
+		repo := &accountRepo{
+			fakeUsers: &fakeUsers{rolesByUserID: map[string]string{"owner": "tenant_admin", "admin-2": "company_admin", "peer": "tenant_admin"}},
+			accounts: map[string]*types.User{
+				"owner":   {ID: "owner", TenantID: "t1", Email: "owner@example.com", Status: "active"},
+				"admin-2": {ID: "admin-2", TenantID: "t1", Email: "admin2@example.com", Status: "active"},
+				"peer":    {ID: "peer", TenantID: "t1", Email: "peer@example.com", Status: "active"},
+			},
+			adminsByRole: admins,
+		}
+		svc := newTestService(t, Deps{Users: repo})
+		return svc, tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", UserID: "operator", Role: "platform_admin"})
+	}
+
+	svc, ctx := setup(map[string]string{"owner": "tenant_admin", "admin-2": "company_admin"})
+	if _, err := svc.UpdateUser(ctx, "owner", types.UpdateUserRequest{Status: "inactive"}); !apperr.IsConflict(err) {
+		t.Fatalf("deactivating the last tenant admin while a company admin remains: err = %v, want conflict", err)
+	}
+	if _, err := svc.UpdateUser(ctx, "admin-2", types.UpdateUserRequest{Status: "inactive"}); err != nil {
+		t.Fatalf("deactivating a company admin while a tenant admin remains: err = %v", err)
+	}
+
+	svc, ctx = setup(map[string]string{"owner": "tenant_admin", "peer": "tenant_admin"})
+	if _, err := svc.UpdateUser(ctx, "owner", types.UpdateUserRequest{Status: "inactive"}); err != nil {
+		t.Fatalf("deactivating one of two tenant admins: err = %v", err)
 	}
 }

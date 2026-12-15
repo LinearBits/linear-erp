@@ -37,6 +37,7 @@ func startRuntimeHub(
 	// is updated or soft-deleted on any instance.
 	platformhttp.StartTenantCacheInvalidationSubscriber(wsHubCtx, rdb)
 	platformhttp.StartRBACCacheInvalidationSubscriber(wsHubCtx, rdb)
+	platformhttp.StartUserSignOutSubscriber(wsHubCtx, rdb)
 	platformhttp.StartTaxCacheInvalidationSubscriber(wsHubCtx, rdb)
 	startPluginEnablementInvalidationSubscriber(wsHubCtx, rdb, pluginEnabled)
 	setupEventSubscriptions(eventBus, wsHub, cacheStore)

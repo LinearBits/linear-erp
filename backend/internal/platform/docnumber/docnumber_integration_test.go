@@ -176,3 +176,61 @@ func TestPeekClaim_ConcurrentTransactionsRetryToGapFreeUniqueNumbers(t *testing.
 	requireContiguous(t, committed)
 	t.Logf("%d documents, %d lost races retried", workers, retries)
 }
+
+// NextFrom never hands out less than the floor the caller found free (a
+// number typed by hand), keeps concurrent callers unique, and later calls
+// with a lower floor carry on from the series.
+func TestNextFrom_HonoursTheFloorAndStaysUnique(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	pool := testutil.OpenIntegrationPool(t, ctx)
+	tenantID, companyID := sequenceCompany(t, ctx, pool)
+
+	first, err := docnumber.NextFrom(ctx, pool, tenantID, companyID, "register", 4)
+	if err != nil || first != 4 {
+		t.Fatalf("first NextFrom = %d, %v; want 4", first, err)
+	}
+
+	const workers = 20
+	var (
+		mu        sync.Mutex
+		committed []int64
+		wg        sync.WaitGroup
+		failures  = make(chan error, workers)
+	)
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			tx, err := pool.Begin(ctx)
+			if err != nil {
+				failures <- err
+				return
+			}
+			defer func() { _ = tx.Rollback(ctx) }()
+			n, err := docnumber.NextFrom(ctx, tx, tenantID, companyID, "register", 2)
+			if err != nil {
+				failures <- err
+				return
+			}
+			if err := tx.Commit(ctx); err != nil {
+				failures <- err
+				return
+			}
+			mu.Lock()
+			committed = append(committed, n)
+			mu.Unlock()
+		}()
+	}
+	wg.Wait()
+	close(failures)
+	for err := range failures {
+		t.Fatalf("allocation failed: %v", err)
+	}
+	sort.Slice(committed, func(i, j int) bool { return committed[i] < committed[j] })
+	for i, n := range committed {
+		if n != int64(5+i) {
+			t.Fatalf("numbers after the floor are not 5..%d without gaps or duplicates: %v", 4+workers, committed)
+		}
+	}
+}

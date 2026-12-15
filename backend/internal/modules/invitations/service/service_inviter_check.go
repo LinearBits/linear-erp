@@ -30,6 +30,13 @@ func (s *DefaultService) WithInviterAuthorization(port plugincaps.AuthorizationP
 // removed since cannot have an earlier invitation grant what they no longer
 // could.
 func (s *DefaultService) inviterMayStillGrant(ctx context.Context, inv *invtypes.Invitation) bool {
+	return InviterMayStillGrant(ctx, s.inviters, inv)
+}
+
+// InviterMayStillGrant is the inviter re-check for an accept outside this
+// service (a LinearBits member accepting through the host), resolving the
+// inviter through inviters.
+func InviterMayStillGrant(ctx context.Context, inviters plugincaps.AuthorizationPort, inv *invtypes.Invitation) bool {
 	refuse := func(why string) bool {
 		logging.LogSecurityEvent(ctx, slog.LevelWarn, "invitations.inviter_cannot_grant", why,
 			slog.String("invitation_id", inv.ID),
@@ -39,10 +46,10 @@ func (s *DefaultService) inviterMayStillGrant(ctx context.Context, inv *invtypes
 		return false
 	}
 	inviter := strings.TrimSpace(inv.InvitedBy)
-	if s.inviters == nil || inviter == "" {
+	if inviters == nil || inviter == "" {
 		return refuse("inviter_unresolvable")
 	}
-	inviterCtx, err := plugincaps.ContextForUser(ctx, s.inviters, plugincaps.AuthorizeRequest{
+	inviterCtx, err := plugincaps.ContextForUser(ctx, inviters, plugincaps.AuthorizeRequest{
 		UserID:    inviter,
 		TenantID:  inv.TenantID,
 		CompanyID: inv.CompanyID,
@@ -53,7 +60,7 @@ func (s *DefaultService) inviterMayStillGrant(ctx context.Context, inv *invtypes
 	if authorizeInviteRole(tenant.FromContext(inviterCtx).Role, inv.Role) != nil {
 		return refuse("inviter_outranked")
 	}
-	if s.inviters.CheckPermission(plugincaps.WithSilentPermissionCheck(inviterCtx), "invitation", plugincaps.ActionCreate) != nil {
+	if inviters.CheckPermission(plugincaps.WithSilentPermissionCheck(inviterCtx), "invitation", plugincaps.ActionCreate) != nil {
 		return refuse("inviter_lacks_permission")
 	}
 	return true

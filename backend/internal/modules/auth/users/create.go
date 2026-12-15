@@ -105,6 +105,7 @@ func (s *Service) CreateUser(ctx context.Context, input types.CreateUserInput) (
 		EmployeeNumber:   input.EmployeeNum,
 		RoleType:         stringutil.FirstNonEmpty(input.RoleType, input.Role),
 		Status:           "active",
+		IsVerified:       input.EmailVerified,
 	}
 	if parsedHireDate, err := conv.ParseDate(input.HireDate); err == nil {
 		user.HireDate = &parsedHireDate

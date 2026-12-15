@@ -111,6 +111,9 @@ func (s *Service) AssignUserRoles(
 			if mutateErr != nil {
 				return mutateErr
 			}
+			if err := s.ensureAssigneeEmployee(txCtx, mutation.assignment); err != nil {
+				return err
+			}
 			mutations = append(mutations, mutation)
 			resolvedScopes = append(resolvedScopes, prepared.resolved)
 		}

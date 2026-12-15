@@ -20,6 +20,8 @@ var catalogManifest = pluginkit.New("catalog").
 		pluginkit.Capability(plugincaps.CapSalesLookup),
 		// A product moved to another company takes its forecasts along.
 		pluginkit.Capability(plugincaps.CapForecastProductMove),
+		// A product on an invoice is not deleted or moved to another company.
+		pluginkit.Capability(plugincaps.CapFinanceDocuments),
 	).
 	Provides(
 		pluginkit.Capability(plugincaps.CapCatalogLookup),

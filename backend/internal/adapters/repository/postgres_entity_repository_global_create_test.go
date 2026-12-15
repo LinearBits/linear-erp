@@ -141,8 +141,11 @@ func TestCreate_RejectsUnknownFormColumns(t *testing.T) {
 	}
 }
 
-func TestUpdate_ProductCompanyMove_RejectsForeignCompany(t *testing.T) {
-	repo := &PostgresEntityRepository{db: &recordingPool{queryRow: errScanRow{err: pgx.ErrNoRows}}}
+// A generic update never moves a product or variant to another company: the
+// product move checks stock and records first.
+func TestUpdate_ProductCompanyMove_IsRefused(t *testing.T) {
+	pool := &recordingPool{queryRow: boolScanRow{value: true}}
+	repo := &PostgresEntityRepository{db: pool}
 	ctx := tenant.WithScope(context.Background(), tenant.Scope{
 		TenantID:  "t1",
 		CompanyID: "c1",
@@ -150,20 +153,62 @@ func TestUpdate_ProductCompanyMove_RejectsForeignCompany(t *testing.T) {
 		Role:      "tenant_admin",
 	})
 	_, err := repo.Update(ctx, "product", "prod-1", map[string]any{"company_id": "c-other"})
-	if err == nil {
-		t.Fatal("expected forbidden error for foreign company move")
+	if !errors.Is(err, errCompanyMove) {
+		t.Fatalf("Update = %v, want the company move refusal", err)
 	}
-	if !apperr.IsForbidden(err) {
-		t.Fatalf("expected forbidden, got %v", err)
+	for _, sql := range pool.querySQL {
+		if strings.HasPrefix(strings.TrimSpace(sql), "UPDATE") {
+			t.Fatalf("the product was written: %s", sql)
+		}
 	}
 }
 
-func TestValidateCompanyBelongsToTenant_AllowsMatchingCompany(t *testing.T) {
-	repo := &PostgresEntityRepository{db: &recordingPool{queryRow: errScanRow{err: nil}}}
-	ctx := context.Background()
-	if err := repo.validateCompanyBelongsToTenant(ctx, "c1", "t1"); err != nil {
-		t.Fatalf("expected matching company to pass, got %v", err)
+func TestRefuseCompanyMove(t *testing.T) {
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "u1", Role: "tenant_admin"})
+	cases := []struct {
+		name      string
+		entity    string
+		payload   map[string]any
+		elsewhere bool
+		wantErr   bool
+		wantQuery bool
+	}{
+		{"product to another company", "product", map[string]any{"company_id": "c2"}, true, true, true},
+		{"variant to another company", "productvariant", map[string]any{"company_id": "c2"}, true, true, true},
+		{"product kept in its company", "product", map[string]any{"company_id": "c1", "name": "x"}, false, false, true},
+		{"product without company_id", "product", map[string]any{"name": "x"}, false, false, false},
+		{"other entities drop company_id instead", "customer", map[string]any{"company_id": "c2"}, true, false, false},
 	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			pool := &recordingPool{queryRow: boolScanRow{value: c.elsewhere}}
+			repo := &PostgresEntityRepository{db: pool}
+			err := repo.refuseCompanyMove(ctx, "products", c.entity, []string{"p1", "p2"}, c.payload)
+			if (err != nil) != c.wantErr {
+				t.Fatalf("refuseCompanyMove = %v, want error %v", err, c.wantErr)
+			}
+			if (len(pool.querySQL) > 0) != c.wantQuery {
+				t.Fatalf("queries = %v, want a query %v", pool.querySQL, c.wantQuery)
+			}
+			if c.wantQuery && !strings.Contains(pool.querySQL[0], "tenant_id = $") {
+				t.Fatalf("the check must only see rows of the caller's scope: %s", pool.querySQL[0])
+			}
+		})
+	}
+}
+
+type boolScanRow struct{ value bool }
+
+func (r boolScanRow) Scan(dest ...any) error {
+	if len(dest) != 1 {
+		return errors.New("expected one destination")
+	}
+	ptr, ok := dest[0].(*bool)
+	if !ok {
+		return errors.New("expected *bool dest")
+	}
+	*ptr = r.value
+	return nil
 }
 
 type insertCapturePool struct {

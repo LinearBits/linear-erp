@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/modules/auth/types"
+	"github.com/LinearBits/linear-erp/internal/platform/identity"
 )
 
 // DeleteIdentity deletes the account u within the caller's tenant, which frees
@@ -42,8 +43,10 @@ func (r *postgresUserRepository) DeleteIdentity(ctx context.Context, u *types.Us
 }
 
 // HasOtherActiveAdmin reports whether an active account other than userID
-// holds a tenant or company admin role in tenantID.
-func (r *postgresUserRepository) HasOtherActiveAdmin(ctx context.Context, tenantID, userID string) (bool, error) {
+// holds a tenant or company admin role in tenantID. With tenantWide only a
+// workspace-wide grant (tenant_admin, owner or admin, on no company) counts:
+// a company admin cannot stand in for the workspace's last administrator.
+func (r *postgresUserRepository) HasOtherActiveAdmin(ctx context.Context, tenantID, userID string, tenantWide bool) (bool, error) {
 	var exists bool
 	err := r.querier(ctx).QueryRow(ctx, `
 		SELECT EXISTS (
@@ -52,10 +55,14 @@ func (r *postgresUserRepository) HasOtherActiveAdmin(ctx context.Context, tenant
 			WHERE ur.tenant_id = $1::uuid AND ur.auth_user_id <> $2
 			  AND (LOWER(ur.role_type) IN ('tenant_admin', 'owner', 'admin', 'company_admin')
 			    OR LOWER(COALESCE(ur.base_role_type, '')) IN ('tenant_admin', 'owner', 'admin', 'company_admin'))
-			  AND LOWER(BTRIM(COALESCE(u.status, ''))) IN ('', 'active')
+			  AND (NOT $3 OR (
+			        NULLIF(BTRIM(COALESCE(ur.company_id, '')), '') IS NULL
+			    AND (LOWER(ur.role_type) IN ('tenant_admin', 'owner', 'admin')
+			      OR LOWER(COALESCE(ur.base_role_type, '')) IN ('tenant_admin', 'owner', 'admin'))))
+			  AND `+identity.UsableAccountSQL("u")+`
 			  AND u.deleted_at IS NULL
 			  AND `+effectiveUserRolePredicate+`
-		)`, tenantID, userID).Scan(&exists)
+		)`, tenantID, userID, tenantWide).Scan(&exists)
 	if err != nil {
 		return false, fmt.Errorf("look up other admins: %w", err)
 	}

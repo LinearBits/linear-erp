@@ -38,6 +38,7 @@ const (
 	ErrCodeInsufficientRole          = apperr.ErrCodeInsufficientRole
 	ErrCodePlatformAdminWrongSurface = apperr.ErrCodePlatformAdminWrongSurface
 	ErrCodePluginNotEnabled          = apperr.ErrCodePluginNotEnabled
+	ErrCodeSubscriptionInactive      = apperr.ErrCodeSubscriptionInactive
 	ErrCodeCompanyScopeMismatch      = apperr.ErrCodeCompanyScopeMismatch
 	ErrCodeRequiredField             = apperr.ErrCodeRequiredField
 	ErrCodeInvalidFormat             = apperr.ErrCodeInvalidFormat

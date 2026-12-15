@@ -307,6 +307,22 @@ func (s *Service) UpdateUser(
 		if err := s.userRepo.Update(txCtx, user); err != nil {
 			return err
 		}
+		// The employee link moves with the account in one commit: a link
+		// left half-done named the wrong person on the till and on payslips.
+		if next := strings.TrimSpace(user.EmployeeID); next != prevEmployeeID {
+			if prevEmployeeID != "" {
+				if err := s.syncEmployeeUserLink(txCtx, prevEmployeeID, "", user.ID); err != nil {
+					failedStep = "employee_user_unlink"
+					return err
+				}
+			}
+			if next != "" {
+				if err := s.syncEmployeeUserLink(txCtx, next, user.ID, ""); err != nil {
+					failedStep = "employee_user_link"
+					return err
+				}
+			}
+		}
 		if req.Password != "" {
 			if err := s.userRepo.UpdatePassword(txCtx, user); err != nil {
 				failedStep = "update_password"
@@ -317,6 +333,9 @@ func (s *Service) UpdateUser(
 	}); err != nil {
 		if pgerr.IsUniqueViolationOf(err, "users_email") || pgerr.IsUniqueViolationOf(err, "users_email_key") {
 			return nil, types.ErrEmailTaken
+		}
+		if errors.Is(err, types.ErrEmployeeLinkConflict) || apperr.IsClientStatus(err) {
+			return nil, err
 		}
 		event := map[string]string{
 			"ensure_user_role": "auth.user.update_role_failed", "update_password": "auth.user.update_password_failed",
@@ -361,16 +380,12 @@ func (s *Service) UpdateUser(
 		s.notifyLoginEmailChanged(ctx, user, previousEmail)
 	}
 	newEmployeeID := strings.TrimSpace(user.EmployeeID)
-	if prevEmployeeID != "" && prevEmployeeID != newEmployeeID {
-		// The previous employee no longer names this login.
-		if err := s.syncEmployeeUserLink(ctx, prevEmployeeID, "", user.ID); err != nil {
-			s.logBestEffortSyncFailure(ctx, "employee_user_unlink", prevEmployeeID, user.ID, err)
-		}
+	if newEmployeeID != prevEmployeeID {
+		// Tokens carry the employee: one signed before the change would keep
+		// showing the previous record's payslips and till sessions.
+		s.revokeAccessTokens(ctx, user.ID, newEmployeeID)
 	}
 	if newEmployeeID != "" {
-		if err := s.syncEmployeeUserLink(ctx, newEmployeeID, user.ID, ""); err != nil {
-			s.logBestEffortSyncFailure(ctx, "employee_user_link", newEmployeeID, user.ID, err)
-		}
 		// Linking copies nothing: the employee keeps HR's data.
 		if newEmployeeID == prevEmployeeID {
 			s.syncEmployeeProfile(ctx, newEmployeeID, &before, user)

@@ -7,6 +7,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/modules/auth/types"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 // PasswordVerifier checks an account password under the login lockout
@@ -20,6 +21,7 @@ type PasswordVerifier interface {
 type UserAccounts interface {
 	UserCreator
 	SyncEmployeeLoginStatus(ctx context.Context, employeeID, employmentStatus string) error
+	EnsureCompanyEmployee(ctx context.Context, userID, tenantID, companyID, roleType string) error
 }
 
 type userWritePort struct {
@@ -50,8 +52,13 @@ func (p *userWritePort) FindByIDForAuth(ctx context.Context, id string) (*plugin
 	return userWriteInfoFromUser(u), nil
 }
 
+// AddCompanyAccess grants the role and gives the member an employee record in
+// the company (an accepted invitation to a second company).
 func (p *userWritePort) AddCompanyAccess(ctx context.Context, access plugincaps.UserCompanyAccessWrite) error {
-	return p.repo.AddCompanyAccess(ctx, userCompanyAccessFromWrite(access))
+	if err := p.repo.AddCompanyAccess(ctx, userCompanyAccessFromWrite(access)); err != nil {
+		return err
+	}
+	return p.users.EnsureCompanyEmployee(ctx, access.UserID, tenant.FromContext(ctx).TenantID, access.CompanyID, access.RoleType)
 }
 
 func (p *userWritePort) GetCompanyTenantID(ctx context.Context, companyID string) (string, error) {
@@ -72,6 +79,7 @@ func (p *userWritePort) CreateUser(ctx context.Context, input plugincaps.UserCre
 		Role:      input.Role,
 
 		LinearBitsMember: input.LinearBitsMember,
+		EmailVerified:    input.EmailVerified,
 	})
 	if err != nil {
 		return nil, err

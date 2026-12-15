@@ -30,20 +30,22 @@ type verifiedSalePromotion struct {
 // claims in applied_promotions against them. A claim the server does not grant
 // fails the sale with 409 and the reason, so the cashier removes the promotion
 // instead of it silently becoming a manual discount. It returns the verified
-// promotional discount (server amounts, after the apply policy cap) and the
-// verified payload that replaces the client's applied_promotions.
+// promotional discount (server amounts, after the apply policy cap), the
+// verified payload that replaces the client's applied_promotions, and how much
+// of the discount each sale line carries: a promotion sits on the lines it
+// applies to, not where the client puts it.
 func (s *DefaultService) verifySaleAppliedPromotions(
 	ctx context.Context,
 	repo plugincaps.CRUDPort,
 	p saleParams,
 	saleItems []types.SaleItem,
-) (float64, []byte, error) {
+) (float64, []byte, []float64, error) {
 	claimed := appliedPromotionEntries(p.AppliedPromos)
 	if len(claimed) == 0 {
-		return 0, nil, nil
+		return 0, nil, nil, nil
 	}
 	if s.promos == nil {
-		return 0, nil, apperr.ServiceUnavailable("promotion verification is unavailable; please retry")
+		return 0, nil, nil, apperr.ServiceUnavailable("promotion verification is unavailable; please retry")
 	}
 
 	lines := make([]types.LineItemDTO, 0, len(saleItems))
@@ -66,7 +68,7 @@ func (s *DefaultService) verifySaleAppliedPromotions(
 	}
 	alreadyClaimed, err := salePromotionClaimIDs(ctx, repo, p.TenantID, p.SaleID)
 	if err != nil {
-		return 0, nil, err
+		return 0, nil, nil, err
 	}
 
 	matched, err := s.promos.matchPromotions(ctx, promotionMatchInput{
@@ -80,7 +82,7 @@ func (s *DefaultService) verifySaleAppliedPromotions(
 		Only:           only,
 	})
 	if err != nil {
-		return 0, nil, err
+		return 0, nil, nil, err
 	}
 
 	granted := make(map[string]types.PromotionMatch, len(matched.Applied))
@@ -96,9 +98,12 @@ func (s *DefaultService) verifySaleAppliedPromotions(
 	}
 	capped, total := capPromotionDiscounts(matched, policy, int32(money.Decimals(p.Currency)))
 	amounts := make(map[string]decimal.Decimal, len(capped))
+	lineShares := make(map[string][]types.PromotionLineShare, len(capped))
 	for _, m := range capped {
 		amounts[m.PromotionID] = m.Discount
+		lineShares[m.PromotionID] = m.Lines
 	}
+	perLine := make([]float64, len(saleItems))
 
 	verified := make([]verifiedSalePromotion, 0, len(claimed))
 	for _, c := range claimed {
@@ -110,11 +115,16 @@ func (s *DefaultService) verifySaleAppliedPromotions(
 				slog.String("promotion_id", c.PromotionID),
 				slog.String("reason", reason),
 			)
-			return 0, nil, apperr.Conflict(reason + "; remove it from the cart and try again")
+			return 0, nil, nil, apperr.Conflict(reason + "; remove it from the cart and try again")
 		}
 		amount := amounts[c.PromotionID]
 		if !amount.IsPositive() {
 			continue
+		}
+		for _, share := range lineShares[c.PromotionID] {
+			if share.Index >= 0 && share.Index < len(perLine) {
+				perLine[share.Index] += share.Discount.InexactFloat64()
+			}
 		}
 		verified = append(verified, verifiedSalePromotion{
 			PromotionID:   m.PromotionID,
@@ -126,11 +136,11 @@ func (s *DefaultService) verifySaleAppliedPromotions(
 		})
 	}
 	if len(verified) == 0 {
-		return 0, nil, nil
+		return 0, nil, nil, nil
 	}
 	payload, err := json.Marshal(verified)
 	if err != nil {
-		return 0, nil, err
+		return 0, nil, nil, err
 	}
-	return total.InexactFloat64(), payload, nil
+	return total.InexactFloat64(), payload, perLine, nil
 }

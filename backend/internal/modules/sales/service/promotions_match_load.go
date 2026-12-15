@@ -178,9 +178,13 @@ func (e *PromotionEngine) lineCategories(ctx context.Context, in promotionMatchI
 
 // discountableLines are the cart lines a promotion may discount: every line
 // but gift cards, whose value is loaded in full.
-func (e *PromotionEngine) discountableLines(ctx context.Context, in promotionMatchInput) ([]types.LineItemDTO, error) {
+func (e *PromotionEngine) discountableLines(ctx context.Context, in promotionMatchInput) ([]types.LineItemDTO, []int, error) {
 	if e.repo == nil || len(in.Items) == 0 {
-		return in.Items, nil
+		index := make([]int, len(in.Items))
+		for i := range index {
+			index[i] = i
+		}
+		return in.Items, index, nil
 	}
 	ids := make([]string, 0, len(in.Items))
 	for _, item := range in.Items {
@@ -188,16 +192,18 @@ func (e *PromotionEngine) discountableLines(ctx context.Context, in promotionMat
 	}
 	products, err := listScopedByIDs[types.Product](ctx, e.repo, "Product", in.TenantID, in.CompanyID, ids)
 	if err != nil {
-		return nil, logging.LogInfraErrorAndReturn(ctx, "sales.promotions.load_products_failed", "sales.promotion_engine", "match", err)
+		return nil, nil, logging.LogInfraErrorAndReturn(ctx, "sales.promotions.load_products_failed", "sales.promotion_engine", "match", err)
 	}
 	goods := make([]types.LineItemDTO, 0, len(in.Items))
-	for _, item := range in.Items {
+	index := make([]int, 0, len(in.Items))
+	for i, item := range in.Items {
 		if product, ok := products[item.ProductID]; ok && isGiftCardProduct(product) {
 			continue
 		}
 		goods = append(goods, item)
+		index = append(index, i)
 	}
-	return goods, nil
+	return goods, index, nil
 }
 
 // promotionEligibleLines returns the priced cart lines promo targets:
@@ -209,7 +215,20 @@ func promotionEligibleLines(
 	categories map[string][]string,
 ) []types.LineItemDTO {
 	var eligible []types.LineItemDTO
-	for _, item := range items {
+	for _, i := range promotionEligibleIndexes(promo, items, categories) {
+		eligible = append(eligible, items[i])
+	}
+	return eligible
+}
+
+// promotionEligibleIndexes is promotionEligibleLines as positions in items.
+func promotionEligibleIndexes(
+	promo types.Promotion,
+	items []types.LineItemDTO,
+	categories map[string][]string,
+) []int {
+	var eligible []int
+	for i, item := range items {
 		if !item.LineTotal.GreaterThan(decimal.Zero) {
 			continue
 		}
@@ -225,7 +244,7 @@ func promotionEligibleLines(
 				continue
 			}
 		}
-		eligible = append(eligible, item)
+		eligible = append(eligible, i)
 	}
 	return eligible
 }

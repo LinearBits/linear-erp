@@ -36,16 +36,13 @@ func RequireAdminTenantScope(ctx context.Context, entityKey string, write bool) 
 	// break-glass to clear the tenant-scope gate — that would be the only barrier
 	// left in front of the Global-read short-circuit in validateReadScope.
 	if breakglass.Active(ctx) && !write && !scope.IsSetupAdmin() {
-		attrs := []slog.Attr{
+		breakglass.Log(ctx, "admin.unscoped_read",
 			slog.String("actor_user_id", scope.UserID),
 			slog.String("actor_role", scope.Role),
 			slog.String("tenant_id", scope.TenantID),
 			slog.String("company_id", scope.CompanyID),
-		}
-		if reason := breakglass.Reason(ctx); reason != "" {
-			attrs = append(attrs, slog.String("reason", reason))
-		}
-		breakglass.Log(ctx, "admin.unscoped_read", attrs...)
+			slog.String("entity", entityKey),
+		)
 		return nil
 	}
 	if breakglass.Active(ctx) && write {

@@ -173,7 +173,7 @@ func (j *journalRequests) tryPost(ctx context.Context, entry plugincaps.JournalE
 		if msg == "" {
 			msg = "journal was not posted"
 		}
-		err = errors.New(msg)
+		err = ledgerRefusal(msg)
 	}
 	if tx != nil {
 		if err != nil {
@@ -188,6 +188,31 @@ func (j *journalRequests) tryPost(ctx context.Context, entry plugincaps.JournalE
 		return "", err
 	}
 	return res.EntryID, nil
+}
+
+// ledgerRefusal is a posting the ledger answered with validation errors.
+type ledgerRefusal string
+
+func (r ledgerRefusal) Error() string { return string(r) }
+
+// refusalText is what the ledger said, without internal detail.
+func refusalText(err error) string {
+	var refusal ledgerRefusal
+	if errors.As(err, &refusal) {
+		return string(refusal)
+	}
+	return apperr.ClientMessage(err)
+}
+
+// ledgerRefused tells a posting the ledger refused (closed period, missing
+// account, unbalanced lines) from one that could not run.
+func ledgerRefused(err error) bool {
+	var refusal ledgerRefusal
+	if errors.As(err, &refusal) {
+		return true
+	}
+	status := apperr.HTTPStatus(err)
+	return status >= 400 && status < 500
 }
 
 func (j *journalRequests) PostOrQueue(ctx context.Context, req plugincaps.JournalRequest) (plugincaps.JournalRequestOutcome, error) {
@@ -234,6 +259,9 @@ func (j *journalRequests) postOrQueue(ctx context.Context, req plugincaps.Journa
 			return j.save(txCtx, tenantID, companyID, req, journalRequestPending, "", out.LastError, false)
 		}
 		journalID, postErr := j.tryPost(txCtx, req.Entry)
+		if postErr != nil && req.Strict && ledgerRefused(postErr) {
+			return apperr.Validation("the ledger refused its journal: " + refusalText(postErr))
+		}
 		if postErr != nil {
 			logging.InfraEvent(txCtx, slog.LevelWarn, "finance.journal_request.deferred",
 				logging.ErrorAttr(postErr), slog.String("source_type", req.SourceType), slog.String("source_id", req.SourceID))

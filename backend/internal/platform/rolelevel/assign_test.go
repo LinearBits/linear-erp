@@ -2,6 +2,34 @@ package rolelevel
 
 import "testing"
 
+// A workspace administrator may add another tenant_admin, but never grants
+// any role at or above that, and CanAssign (change, revoke) is unchanged.
+func TestCanGrantLetsWorkspaceAdminsAddATenantAdmin(t *testing.T) {
+	cases := []struct {
+		caller, target string
+		want           bool
+	}{
+		{"tenant_admin", "tenant_admin", true},
+		{"owner", "tenant_admin", true},
+		{"admin", "tenant_admin", true},
+		{"company_admin", "tenant_admin", false},
+		{"manager", "tenant_admin", false},
+		{"tenant_admin", "owner", false},
+		{"tenant_admin", "admin", false},
+		{"tenant_admin", "platform_admin", false},
+		{"tenant_admin", "company_admin", true},
+		{"company_admin", "company_admin", false},
+	}
+	for _, tc := range cases {
+		if got := CanGrant(tc.caller, tc.target); got != tc.want {
+			t.Fatalf("CanGrant(%q, %q) = %v want %v", tc.caller, tc.target, got, tc.want)
+		}
+	}
+	if CanAssign("tenant_admin", "tenant_admin") {
+		t.Fatal("CanAssign must still refuse a peer tenant_admin change")
+	}
+}
+
 func TestCanAssignMatrix(t *testing.T) {
 	cases := []struct {
 		caller, target string

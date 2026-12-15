@@ -10,6 +10,8 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 )
 
 // documentLinesUsingSQL finds a live quotation, sales order or not yet
@@ -48,7 +50,9 @@ func documentLineShapes(field, id string) ([]byte, error) {
 
 // refuseWhileOnDocuments refuses deleting the product or variant id while a
 // quotation, sales order or held sale lists it: converting or completing the
-// document would then sell an item that no longer exists.
+// document would then sell an item that no longer exists. An invoice or
+// credit note naming it, whatever its status, also keeps it: the invoice's
+// lines would point at a deleted item, or at another company's after a move.
 func (s *DefaultService) refuseWhileOnDocuments(ctx context.Context, field, id, what string) error {
 	tx := db.TxFromContext(ctx)
 	if tx == nil {
@@ -76,6 +80,34 @@ func (s *DefaultService) refuseWhileOnDocuments(ctx context.Context, field, id, 
 	}
 	if used {
 		return apperr.Conflict("this " + what + " is on quotations, sales orders or held sales; archive it instead of deleting it")
+	}
+	return s.refuseWhileOnInvoices(ctx, tenantID, companyID, field, id, what)
+}
+
+// refuseWhileOnInvoices asks finance, the owner of invoices, whether one of
+// the company's invoices lists the item. Without finance there are none.
+func (s *DefaultService) refuseWhileOnInvoices(ctx context.Context, tenantID, companyID, field, id, what string) error {
+	if s.deps.Registry == nil {
+		return nil
+	}
+	capability := string(pluginkit.FinanceDocumentsCapability)
+	svc, err := s.deps.Registry.Get(ctx, capability)
+	if errors.Is(err, pluginkit.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("capability %q: %w", capability, err)
+	}
+	invoices, ok := svc.(plugincaps.FinanceDocumentsPort)
+	if !ok {
+		return apperr.Internal(fmt.Sprintf("capability %q is %T, not a finance documents port", capability, svc), nil)
+	}
+	listed, err := invoices.InvoicesListItem(ctx, tenantID, companyID, id, field != "product_id")
+	if err != nil {
+		return fmt.Errorf("check the %s's invoices: %w", what, err)
+	}
+	if listed {
+		return apperr.Conflict("this " + what + " is on invoices; archive it instead of deleting it")
 	}
 	return nil
 }

@@ -8,6 +8,7 @@ import (
 
 	salesdomain "github.com/LinearBits/linear-erp/internal/modules/sales/domain"
 	"github.com/LinearBits/linear-erp/internal/modules/sales/types"
+	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/pkg/validitywindow"
 )
 
@@ -46,17 +47,60 @@ func computePromoDiscount(promo types.Promotion, eligibleTotal float64, items []
 // computeBuyXGetY discounts get_quantity units for every completed group of
 // (buy_quantity paid + get_quantity free) units of a line.
 func computeBuyXGetY(promo types.Promotion, items []types.LineItemDTO) float64 {
+	discount := 0.0
+	for _, item := range items {
+		discount += buyXGetYLineDiscount(promo, item)
+	}
+	return discount
+}
+
+func buyXGetYLineDiscount(promo types.Promotion, item types.LineItemDTO) float64 {
 	buyQty, getQty := promo.BuyQuantity, promo.GetQuantity
 	if buyQty < 1 || getQty < 1 {
 		return 0
 	}
-	groupSize := buyQty + getQty
-	discount := 0.0
-	for _, item := range items {
-		groups := math.Floor(item.Quantity / groupSize)
-		discount += groups * getQty * item.UnitPrice.InexactFloat64()
+	groups := math.Floor(item.Quantity / (buyQty + getQty))
+	return groups * getQty * item.UnitPrice.InexactFloat64()
+}
+
+// promotionLineWeight is one eligible cart line in the split of a
+// promotion's discount; index is the line's position in the cart.
+type promotionLineWeight struct {
+	index  int
+	weight float64
+}
+
+// promoLineWeight weighs an eligible line in its promotion's discount: the
+// units it gets free for buy X get Y, else its amount.
+func promoLineWeight(promo types.Promotion, item types.LineItemDTO) float64 {
+	if promo.PromotionType == "buy_x_get_y" {
+		return buyXGetYLineDiscount(promo, item)
 	}
-	return discount
+	return item.LineTotal.InexactFloat64()
+}
+
+// withPromotionLines splits each promotion's (capped) discount over the cart
+// lines it applies to, in minor units by largest remainder.
+func withPromotionLines(applied []types.PromotionMatch, weights map[string][]promotionLineWeight, decimals int32) []types.PromotionMatch {
+	for k := range applied {
+		lines := weights[applied[k].PromotionID]
+		if len(lines) == 0 {
+			continue
+		}
+		w := make([]float64, len(lines))
+		for i, l := range lines {
+			w[i] = l.weight
+		}
+		shares := money.Allocate(applied[k].Discount.Shift(decimals).Round(0).IntPart(), w)
+		out := make([]types.PromotionLineShare, 0, len(lines))
+		for i, l := range lines {
+			if shares[i] != 0 {
+				out = append(out, types.PromotionLineShare{Index: l.index, Discount: decimal.New(shares[i], -decimals)})
+			}
+		}
+		applied[k].Lines = out
+	}
+	return applied
 }
 
 func computeTieredDiscount(promo types.Promotion, cartTotal float64) float64 {

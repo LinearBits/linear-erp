@@ -4,9 +4,9 @@ import (
 	"context"
 	"strings"
 
-	"github.com/LinearBits/linear-erp/internal/modules/auth/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/identity"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -54,7 +54,7 @@ func (p *authorizationPort) CountCompanyApprovers(ctx context.Context, req plugi
 		if err != nil {
 			return 0, err
 		}
-		if len(users) == 0 || types.StatusRevokesSessions(conv.AsString(users[0]["status"])) {
+		if len(users) == 0 || !usableApprover(users[0]) {
 			continue
 		}
 		limits, err := p.RoleLimitsForUser(ctx, plugincaps.AuthorizeRequest{
@@ -77,3 +77,14 @@ func (p *authorizationPort) CountCompanyApprovers(ctx context.Context, req plugi
 }
 
 var _ plugincaps.CompanyApproverCounter = (*authorizationPort)(nil)
+
+// usableApprover applies the sign-in rule (identity.AccountUsable) to an
+// approver's account row: a switched-off or shut account approves nothing.
+func usableApprover(user map[string]any) bool {
+	var isActive *bool
+	if v, ok := user["is_active"]; ok && v != nil {
+		on := conv.ToBool(v)
+		isActive = &on
+	}
+	return identity.AccountUsable(isActive, conv.AsString(user["status"]))
+}

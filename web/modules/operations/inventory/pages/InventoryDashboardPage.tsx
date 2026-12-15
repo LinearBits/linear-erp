@@ -39,6 +39,7 @@ import { KpiRow } from '@erp/components/HubParts';
 import { ErpColumns, ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
+import { RefusedStockPanel } from '../components/RefusedStockPanel';
 import { refreshStock } from '../fields';
 import {
   DASHBOARD_RANGES,
@@ -262,6 +263,8 @@ export default function InventoryDashboardPage() {
             />
           </KpiRow>
         )}
+
+        {can('stocklevel:view') && <RefusedStockPanel canEdit={can('stocklevel:edit')} />}
 
         {links.length > 0 && (
           <ErpSection

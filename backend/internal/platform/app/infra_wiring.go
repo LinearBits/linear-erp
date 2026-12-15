@@ -1,8 +1,10 @@
 package app
 
 import (
+	"context"
 	"encoding/hex"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -12,9 +14,12 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/platform/approval"
 	platformaudit "github.com/LinearBits/linear-erp/internal/platform/audit"
+	"github.com/LinearBits/linear-erp/internal/platform/audit/breakglass"
 	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
 	platformcfg "github.com/LinearBits/linear-erp/internal/platform/config"
+	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/secretbox"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 func buildAuditWriters(
@@ -26,7 +31,45 @@ func buildAuditWriters(
 	pool.Start()
 	writer = platformaudit.NewWriter(entityRepo, pool)
 	auditWriter = writer
+	breakglass.SetRecorder(breakGlassAuditRecorder(auditWriter))
 	return pool, writer, auditWriter
+}
+
+// breakGlassAuditRecorder writes every break-glass override to audit_logs,
+// with its reason. An override outside any tenant (an unscoped cross-tenant
+// read) is recorded in the platform's own tenant, where the platform console
+// lists it.
+func breakGlassAuditRecorder(w platformaudit.Writer) breakglass.Recorder {
+	return func(ctx context.Context, event string, attrs []slog.Attr) {
+		scope := tenant.FromContext(ctx)
+		tenantID, companyID := strings.TrimSpace(scope.TenantID), strings.TrimSpace(scope.CompanyID)
+		if tenantID == "" {
+			tenantID, companyID = tenant.SystemTenantID, ""
+		}
+		meta := make(map[string]any, len(attrs)+1)
+		for _, a := range attrs {
+			meta[a.Key] = a.Value.Resolve().Any()
+		}
+		meta["reason"] = breakglass.Reason(ctx)
+		entityID, _ := meta["entity"].(string)
+		if id, ok := meta["approval_id"].(string); ok && id != "" {
+			entityID = id
+		}
+		w.WriteEntry(ctx, platformaudit.Entry{
+			EntityType:       "BreakGlass",
+			EntityID:         entityID,
+			Action:           "break_glass." + event,
+			TenantID:         tenantID,
+			CompanyID:        companyID,
+			UserID:           strings.TrimSpace(scope.UserID),
+			ImpersonatorID:   scope.ImpersonatorID,
+			ImpersonatorRole: scope.ImpersonatorRole,
+			RequestID:        logging.RequestIDFromContext(ctx),
+			IPAddress:        platformaudit.IPFromContext(ctx),
+			Metadata:         meta,
+			Timestamp:        time.Now(),
+		})
+	}
 }
 
 func buildJWTManager(cfg platformcfg.Config, rdb *redis.Client) (*platformauth.JWTManager, error) {

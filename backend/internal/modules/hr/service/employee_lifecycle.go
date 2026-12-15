@@ -131,6 +131,25 @@ func (s *DefaultService) restartRehiredEmployment(ctx context.Context, id string
 	return nil
 }
 
+// dropLeaverTillCredentials clears the till PIN and badge of a record a save
+// makes a leaver (terminated or resigned), in that save's own write: a leaver,
+// with or without a login, keeps nothing to sign in at a till, approve there
+// or badge in with, and a rehire is given new ones. A save naming no status
+// changes nothing.
+func dropLeaverTillCredentials(data map[string]any) {
+	raw, ok := data["employment_status"]
+	if !ok {
+		return
+	}
+	status, valid := entitypolicy.NormalizeEmploymentStatus(conv.AsString(raw))
+	if !valid || !endsEmployment(status) {
+		return
+	}
+	data["pos_pin_hash"] = nil
+	data["pos_pin_fingerprint"] = nil
+	data["badge_id"] = nil
+}
+
 // syncLoginOnStatusMove carries an employment status move onto the user
 // account linked to the employee, in the save's transaction: whichever path
 // moved the status (the Employees page, the API, a workflow step), a

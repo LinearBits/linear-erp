@@ -7,6 +7,7 @@ import {
   pointsRedeemable,
   pointsValue,
   quickCash,
+  STORED_VALUE_PAYS_NO_TIP,
   summarizeTenders,
   tenderLines,
   type TenderEntry,
@@ -57,6 +58,21 @@ describe('POS split tender', () => {
     ).toEqual(['Points are worth more than what is left to pay.']);
     const short = summarizeTenders(10, [{ id: 'k', method: 'cash', amount: 4 }], 2, usd);
     expect(short).toMatchObject({ outstanding: 6, ready: false });
+  });
+
+  it('keeps stored value off the tip, which the drawer pays out in cash', () => {
+    // A 10.00 sale with a 2.00 tip: the gift card may pay the 10, not the 12.
+    expect(summarizeTenders(12, [gift(12)], 2, usd, 10).problems).toEqual([
+      STORED_VALUE_PAYS_NO_TIP,
+    ]);
+    const tipInCash = summarizeTenders(
+      12,
+      [gift(10), { id: 'k', method: 'cash', amount: 2 }],
+      2,
+      usd,
+      10,
+    );
+    expect(tipInCash).toMatchObject({ outstanding: 0, ready: true });
   });
 
   it("values points at the server's rate, and at nothing when no program gives them a value", () => {

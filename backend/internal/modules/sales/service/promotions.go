@@ -85,7 +85,7 @@ func capPromotionDiscounts(matched PromotionMatchResult, policy promotionsApplyP
 		total = total.Add(promotion.Discount)
 		remaining = remaining.Sub(promotion.Discount)
 	}
-	return applied, total
+	return withPromotionLines(applied, matched.lineWeights, decimals), total
 }
 
 // promotionDecimals is the company's ISO 4217 minor units (2 unless JPY/KWD

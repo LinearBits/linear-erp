@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -170,9 +171,10 @@ func TestPOSSaleJournalIntegration(t *testing.T) {
 		customersSvc)
 
 	scoped := tenant.WithScope(ctx, tenant.Scope{TenantID: tenantID, CompanyID: companyID, UserID: "it-sale-user", Role: "tenant_admin"})
-	sell := func(t *testing.T, tip float64) string {
+	sellAt := func(t *testing.T, tip float64, queuedAt *time.Time) (string, error) {
 		t.Helper()
 		res, err := salesSvc.ProcessSaleTransaction(scoped, salestypes.ProcessSaleRequest{
+			QueuedAt:  queuedAt,
 			SessionID: testutil.SaleFixtureSessionID,
 			TenantID:  tenantID, CompanyID: companyID,
 			IdempotencyKey: uuid.NewString(),
@@ -190,9 +192,17 @@ func TestPOSSaleJournalIntegration(t *testing.T) {
 			AmountReceived: decimal.NewFromFloat(20 + tip),
 		})
 		if err != nil {
+			return "", err
+		}
+		return res.SaleID, nil
+	}
+	sell := func(t *testing.T, tip float64) string {
+		t.Helper()
+		saleID, err := sellAt(t, tip, nil)
+		if err != nil {
 			t.Fatalf("sale: %v", err)
 		}
-		return res.SaleID
+		return saleID
 	}
 
 	t.Run("sale posts its journal and a void posts the exact reversal", func(t *testing.T) {
@@ -242,11 +252,19 @@ func TestPOSSaleJournalIntegration(t *testing.T) {
 		}
 	})
 
-	t.Run("unresolvable account queues the journal; the sale completes; retry posts it", func(t *testing.T) {
-		// The posting profile maps no tips payable account: the journal waits
-		// until one is set.
+	t.Run("unresolvable account refuses a live sale; a replayed one waits for its journal; retry posts it", func(t *testing.T) {
+		// The posting profile maps no tips payable account. A sale rung up
+		// now is refused with the reason; one an offline till already made is
+		// booked and its journal waits until the account is set.
 		seedSaleJournalChart(ctx, t, db, tenantID, companyID, []saleJournalAccount{{"2150", "Staff Deposits", "asset", "other_asset"}})
-		saleID := sell(t, 2)
+		if _, err := sellAt(t, 2, nil); err == nil || !strings.Contains(err.Error(), "Tips payable") {
+			t.Fatalf("live sale with no tips payable account: %v", err)
+		}
+		queuedAt := time.Now()
+		saleID, err := sellAt(t, 2, &queuedAt)
+		if err != nil {
+			t.Fatalf("replayed sale: %v", err)
+		}
 		if got := saleJournalNet(ctx, t, db, tenantID, companyID, "sale:"+saleID); got != nil {
 			t.Fatalf("journal posted without a tips payable account: %v", got)
 		}

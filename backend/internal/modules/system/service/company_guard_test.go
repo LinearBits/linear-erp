@@ -225,6 +225,16 @@ func TestCompanyWritesStayInTheCallersCompany(t *testing.T) {
 	if _, err := companies.Archive(as("tenant_admin"), "c2"); err != nil {
 		t.Fatalf("workspace owner archiving a company: %v", err)
 	}
+	// Closing a company is the owner's, even the one the admin works in.
+	if _, err := companies.Update(as("company_admin"), "c1", map[string]any{"is_active": false}); !apperr.IsForbidden(err) {
+		t.Fatalf("company admin switching off their own company: %v", err)
+	}
+	if _, err := companies.Archive(as("company_admin"), "c1"); !apperr.IsForbidden(err) {
+		t.Fatalf("company admin archiving their own company: %v", err)
+	}
+	if err := companies.Delete(as("company_admin"), "c1"); !apperr.IsForbidden(err) {
+		t.Fatalf("company admin deleting their own company: %v", err)
+	}
 }
 
 // Only the workspace owner adds companies: company_admin holds every action

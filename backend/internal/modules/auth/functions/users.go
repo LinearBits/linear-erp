@@ -136,8 +136,7 @@ func registerUserFunctions(registry *functions.Registry, d Deps) {
 			return nil, err
 		}
 		if strings.TrimSpace(req.Status) != "" && !platformauth.IsActiveUserStatus(req.Status) {
-			platformauth.ForgetUserStatus(targetUserID)
-			platformauth.DisconnectUserWS(targetUserID)
+			platformauth.SignOutUserEverywhere(targetUserID)
 		}
 		return map[string]any{"user": user}, nil
 	}, functions.WithPermission("user", platformauth.ActionEdit))
@@ -154,8 +153,7 @@ func registerUserFunctions(registry *functions.Registry, d Deps) {
 		if err := d.Users.DeleteUser(ctx, targetUserID); err != nil {
 			return nil, err
 		}
-		platformauth.ForgetUserStatus(targetUserID)
-		platformauth.DisconnectUserWS(targetUserID)
+		platformauth.SignOutUserEverywhere(targetUserID)
 		return map[string]any{"deleted": true, "user_id": targetUserID}, nil
 	}, functions.WithPermission("user", platformauth.ActionDelete))
 

@@ -29,6 +29,7 @@ const rows: readonly (readonly [symbol: string, code: AccountCode])[] = [
   ['commissions_payable', '2160'],
   ['employee_payable', '2170'],
   ['sales_tax_payable', '2200'],
+  ['deferred_revenue', '2300'],
   ['gift_card_liability', '2350'],
   ['customer_credit_liability', '2360'],
   ['opening_balance_equity', '3900'],

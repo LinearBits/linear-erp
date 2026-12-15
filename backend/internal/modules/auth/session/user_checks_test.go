@@ -43,9 +43,16 @@ func TestCheckUserStatus(t *testing.T) {
 		want   error
 	}{
 		{"active", nil},
+		{"", nil},
 		{"suspended", apperr.Forbidden("user account is suspended")},
 		{"deleted", apperr.Unauthorized("invalid email or password")},
 		{"inactive", types.ErrUserDeactivated},
+		// Every status the per-request check refuses is refused at sign-in
+		// too (identity.AccountUsable): login no longer hands out tokens no
+		// request accepts.
+		{"pending", types.ErrUserDeactivated},
+		{"invited", types.ErrUserDeactivated},
+		{"some_future_status", types.ErrUserDeactivated},
 	}
 	for _, tc := range cases {
 		err := checkUserStatus(ctx, &types.User{Status: tc.status}, svc)

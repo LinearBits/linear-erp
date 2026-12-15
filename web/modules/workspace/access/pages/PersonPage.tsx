@@ -7,6 +7,7 @@ import {
   Mail,
   MonitorSmartphone,
   ShieldCheck,
+  ShieldPlus,
   UserCog,
   UserRound,
 } from 'lucide-react';
@@ -16,7 +17,7 @@ import { humanize } from '@erp/kit/entity';
 import { countOf, formatCount } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
-import { useErpCan } from '@erp/hooks/useErpSession';
+import { useErpCan, useErpRole } from '@erp/hooks/useErpSession';
 import { useErpCurrentWorkspace } from '@erp/hooks/useErpWorkspaces';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { Monogram } from '@erp/components/CommerceBlocks';
@@ -30,8 +31,10 @@ import { StatTile, StatTileSkeleton } from '@erp/components/charts/StatParts';
 import { assignmentState } from '../lib/assignments';
 import { deviceLabel, errorText, formatDateTime } from '../lib/format';
 import { useErpAuthMode } from '../authMode';
+import { canMakeWorkspaceAdmin } from '../workspaceAdmin';
 import { When } from '../ui/When';
 import { PasswordResetSheet } from './PasswordResetSheet';
+import { PersonAccountActions } from './PersonAccountActions';
 import {
   CompanyAccessList,
   PersonRolesSection,
@@ -60,10 +63,18 @@ export default function PersonPage() {
   const canAudit = can('audit_logs:view');
   const canSendReset = !linearbits && !isSelf && can('users:edit');
   const canSetPassword = !linearbits && !isSelf && can('users:admin');
+  const canPromote = can('users:edit') && canMakeWorkspaceAdmin(useErpRole(), isSelf);
+  const accountRights = {
+    canChangeStatus: !isSelf && can('users:edit'),
+    canResetMfa: !linearbits && !isSelf && can('users:admin'),
+    canDelete: !linearbits && !isSelf && can('users:delete'),
+  };
   const [signingOut, setSigningOut] = useState<readonly SessionRow[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [sendingReset, setSendingReset] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
+  const [promoteOpen, setPromoteOpen] = useState(false);
+  const [promoting, setPromoting] = useState(false);
 
   const { user, email, companies, roles, sessions } = usePersonResources(userId, {
     canRoles,
@@ -120,6 +131,21 @@ export default function PersonPage() {
       toast.push(errorText(err, 'Could not send password reset email.'), 'error');
     } finally {
       setSendingReset(false);
+    }
+  };
+
+  const makeWorkspaceAdmin = async () => {
+    setPromoting(true);
+    try {
+      await callErpFunction('assignTenantAdmin', { user_id: userId });
+      toast.push(`${name} is now a workspace admin.`, 'success');
+      setPromoteOpen(false);
+      invalidateErpResources('access:assignments');
+      roles.reload();
+    } catch (err) {
+      toast.push(errorText(err, 'Could not make them a workspace admin.'), 'error');
+    } finally {
+      setPromoting(false);
     }
   };
 
@@ -224,6 +250,25 @@ export default function PersonPage() {
             >
               Reset password
             </Btn>
+          )}
+          {canPromote && user.data && (
+            <Btn
+              variant="quiet"
+              size="sm"
+              icon={<ShieldPlus className="size-3.5" />}
+              onClick={() => setPromoteOpen(true)}
+            >
+              Make workspace admin
+            </Btn>
+          )}
+          {user.data && (
+            <PersonAccountActions
+              userId={userId}
+              name={name}
+              status={user.data.status ?? 'active'}
+              rights={accountRights}
+              onChanged={reload}
+            />
           )}
           <RefreshButton
             loading={user.loading}
@@ -367,6 +412,15 @@ export default function PersonPage() {
         busy={busy}
         onConfirm={() => void signOut()}
         onClose={() => setSigningOut(null)}
+      />
+      <ConfirmDialog
+        open={promoteOpen}
+        title="Make them a workspace admin?"
+        body={`${name} can then manage every company, member and role of the workspace. Only the workspace owner can take it away again.`}
+        confirmLabel="Make workspace admin"
+        busy={promoting}
+        onConfirm={() => void makeWorkspaceAdmin()}
+        onClose={() => setPromoteOpen(false)}
       />
       <PasswordResetSheet
         open={resetOpen}

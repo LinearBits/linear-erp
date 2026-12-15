@@ -4,7 +4,7 @@ import { Eye, LayoutDashboard, Layers, Pencil, Plus, Trash2, Wand2 } from 'lucid
 import { Btn, Chip, chromeText, cn, focusRing, useToast } from '@linearbits/sdk/ui';
 import { formatCount } from '@erp/kit/format';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
-import { useErpCan, useErpSession } from '@erp/hooks/useErpSession';
+import { useErpCan, useErpCompanyId, useErpSession } from '@erp/hooks/useErpSession';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
@@ -54,7 +54,7 @@ export default function DashboardDesignerPage() {
   const toast = useToast();
   const canConfigure = can('settings:configure');
   const tenantId = session.status === 'ready' ? session.selection.tenantId : '';
-  const companyId = session.status === 'ready' ? session.selection.companyId : undefined;
+  const companyId = useErpCompanyId();
   const company = companyId ? { company_id: companyId } : {};
 
   const [dashboardKey, setDashboardKey] = useQueryParam('dashboard', 'main', {

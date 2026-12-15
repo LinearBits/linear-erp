@@ -6,7 +6,7 @@ import { erpModulePath } from '@erp/erpPaths';
 import { formatCount, showingOf } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
-import { useErpCan, useErpSession } from '@erp/hooks/useErpSession';
+import { useErpCan, useErpCompanyId } from '@erp/hooks/useErpSession';
 import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
@@ -93,8 +93,7 @@ function assignmentListColumns(now: Date): DataTableColumn<AssignmentRow>[] {
 export default function RoleAssignmentsPage() {
   const toast = useToast();
   const can = useErpCan();
-  const session = useErpSession();
-  const companyId = session.status === 'ready' ? session.selection.companyId : '';
+  const companyId = useErpCompanyId() ?? '';
   const [status, setStatus] = useQueryParam<StatusFilter>('status', 'all', { allowed: STATUSES });
   const [view, setView] = useQueryParam<AssignmentView>('view', 'list', { allowed: VIEWS });
   const [draft, setDraft, applied] = useQueryText('q', { resets: ['page'] });

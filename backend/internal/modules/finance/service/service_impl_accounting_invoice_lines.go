@@ -46,6 +46,17 @@ func (s *DefaultService) buildInvoiceJournalLines(
 			tenantID, companyID, total, taxAmount, invoiceNumber, invoice.CustomerID,
 			arAccount, revenueAccount, taxAccount,
 		)
+		if kind == invoicekind.Sales && invoiceDefersRevenue(raw) {
+			// Revenue spread over the service period is owed service until
+			// each month is recognised (revenueScheduleAfterSave, the
+			// revenue recognition job).
+			deferred, err := s.postingAccount(ctx, tenantID, companyID, deferredRevenueSymbol)
+			if err != nil {
+				return nil, err
+			}
+			entries[1].AccountID, entries[1].AccountType = deferred, deferredRevenueSymbol
+			entries[1].Notes = "Deferred revenue for invoice " + invoiceNumber
+		}
 		if kind == invoicekind.SalesCredit {
 			// A credit note reverses revenue and tax and reduces the receivable.
 			returns, err := s.postingAccount(ctx, tenantID, companyID, "sales_returns")

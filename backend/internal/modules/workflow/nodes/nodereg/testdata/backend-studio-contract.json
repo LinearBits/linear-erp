@@ -1707,8 +1707,14 @@
   "recordActions": {
     "Appointment": [
       {
+        "action": "bill_booking"
+      },
+      {
         "action": "cancel_booking",
         "reason": "optional"
+      },
+      {
+        "action": "complete_booking"
       },
       {
         "action": "confirm_booking"

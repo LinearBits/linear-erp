@@ -87,6 +87,7 @@ func NewService(deps pluginkit.ServiceDeps) Service {
 			if err := svc.fillTerminationDate(ctx, "", data); err != nil {
 				return err
 			}
+			dropLeaverTillCredentials(data)
 			svc.fillHireDate(ctx, data)
 			if err := svc.fillEmployeeNumber(ctx, data); err != nil {
 				return err
@@ -120,6 +121,7 @@ func NewService(deps pluginkit.ServiceDeps) Service {
 			if err := svc.fillTerminationDate(ctx, id, data); err != nil {
 				return err
 			}
+			dropLeaverTillCredentials(data)
 			return svc.syncLoginOnStatusMove(ctx, id, data)
 		},
 		AfterLifecycle: func(_ context.Context, _ string, action string, row map[string]any) error {

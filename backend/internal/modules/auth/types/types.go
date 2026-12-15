@@ -105,6 +105,9 @@ type GetUsersRequest struct {
 	Filters   any    `json:"filters"`
 	Page      int    `json:"page"`
 	Size      int    `json:"size"`
+	// AcrossCompanies lists the members of every company in the tenant, so
+	// a tenant administrator can give someone a role in another company.
+	AcrossCompanies bool `json:"across_companies"`
 }
 
 // UserListFilter selects the users of a tenant: those belonging to CompanyID

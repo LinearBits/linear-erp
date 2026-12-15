@@ -82,4 +82,8 @@ type FinanceDocumentsPort interface {
 	// as a UTC midnight that is not a midnight in timezone is read as that
 	// UTC day; any other due instant as its day in timezone.
 	SubscriptionHasOverdueInvoice(ctx context.Context, tenantID, companyID, subscriptionID string, cutoff time.Time, timezone string) (bool, error)
+	// InvoicesListItem reports whether a live invoice or credit note of the
+	// company, whatever its status, has a line naming the product itemID, or
+	// the variant itemID when variant is set.
+	InvoicesListItem(ctx context.Context, tenantID, companyID, itemID string, variant bool) (bool, error)
 }

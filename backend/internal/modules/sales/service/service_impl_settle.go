@@ -61,6 +61,9 @@ func (s *DefaultService) SettleCustomerDue(
 		// account" pay nothing off a receivable.
 		return nil, apperr.Validation("a customer balance is settled with cash, card or bank transfer (payment_method)")
 	}
+	if err := s.requireTillForCash(ctx, paymentMethod, req.RegisterID); err != nil {
+		return nil, err
+	}
 	now := time.Now()
 	customerID := req.CustomerID
 	// A settlement takes money: a retried request must not take it twice.

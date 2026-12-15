@@ -160,6 +160,7 @@ export function validateReturnPayload(
     items: effectivePicks(lines, picks).map(({ line, quantity }) => ({
       product_id: line.productId,
       variant_id: line.variantId,
+      sale_line_index: line.index,
       quantity,
     })),
   };
@@ -191,6 +192,7 @@ export function processReturnPayload(input: {
       ({ line, quantity, reason, condition, restock }) => ({
         product_id: line.productId,
         variant_id: line.variantId,
+        sale_line_index: line.index,
         product_name: line.name,
         quantity,
         reason: reason || input.reason.trim(),

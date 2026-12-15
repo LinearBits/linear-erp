@@ -1,5 +1,6 @@
-import { useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Btn,
   chromeText,
   cn,
   Field,
@@ -23,7 +24,12 @@ import {
   type DenominationCount,
 } from '../lib/denominations';
 import { approvalNeedFrom, type ApprovalNeed } from '../lib/approval';
-import { listOfflineEntries } from '../lib/offlineQueue';
+import {
+  listOfflineEntries,
+  syncOfflineEntries,
+  syncSummary,
+  type OfflineQueueEntry,
+} from '../lib/offlineQueue';
 import { closeTill, fetchTillSummary } from '../lib/posApi';
 import { evaluatePosSessionClosePolicy } from '../lib/posPolicies';
 import { invalidateTills } from '../lib/usePos';
@@ -99,13 +105,44 @@ function DenominationGrid({
   );
 }
 
-/** Sales and returns of this session still waiting in this device's offline queue. */
-async function queuedOfflineSales(registerId: string, sessionId: string): Promise<number> {
-  if (!registerId) return 0;
+interface QueuedOffline {
+  /** Still to sync: pending or syncing. */
+  readonly waiting: number;
+  /** Refused by the server, awaiting a supervisor. */
+  readonly conflicts: number;
+}
+
+function sessionUnsynced(entries: readonly OfflineQueueEntry[], sessionId: string): QueuedOffline {
+  let waiting = 0;
+  let conflicts = 0;
+  for (const e of entries) {
+    if (e.sessionId !== sessionId) continue;
+    if (e.status === 'pending' || e.status === 'syncing') waiting += 1;
+    else if (e.status === 'conflict') conflicts += 1;
+  }
+  return { waiting, conflicts };
+}
+
+/**
+ * This session's sales and returns still in the till's offline queue, saved
+ * by any sign-in on it: a manager closing a cashier's shift sees them too.
+ */
+async function queuedOffline(registerId: string, sessionId: string): Promise<QueuedOffline> {
+  if (!registerId) return { waiting: 0, conflicts: 0 };
   const rows = await listOfflineEntries(registerId).catch(() => []);
-  return rows.filter(
-    (e) => e.sessionId === sessionId && (e.status === 'pending' || e.status === 'syncing'),
-  ).length;
+  return sessionUnsynced(rows, sessionId);
+}
+
+/** Why the till cannot close yet, or null. */
+function unsyncedCloseBlock(queued: QueuedOffline): string | null {
+  const { waiting, conflicts } = queued;
+  if (waiting > 0) {
+    return `${waiting} ${plural(waiting, 'sale or return', 'sales or returns')} saved offline on this till ${waiting === 1 ? 'has' : 'have'} not synced yet. Sync them first, so ${waiting === 1 ? 'it counts' : 'they count'} in this shift.`;
+  }
+  if (conflicts > 0) {
+    return `${conflicts} offline ${plural(conflicts, 'sale or return', 'sales or returns')} of this shift ${conflicts === 1 ? 'was' : 'were'} refused. A supervisor resolves ${conflicts === 1 ? 'it' : 'them'} in the offline queue before the till closes.`;
+  }
+  return null;
 }
 
 /** Closes a till on the counted cash; the server reconciles it against expected cash. */
@@ -135,6 +172,40 @@ export function CloseTillSheet({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fields = useFieldErrors<'counted'>();
+  const registerId = String(session['register_id'] ?? '');
+  const [queued, setQueued] = useState<QueuedOffline>({
+    waiting: 0,
+    conflicts: 0,
+  });
+  const [syncing, setSyncing] = useState(false);
+  const refreshQueued = useCallback(async () => {
+    const next = await queuedOffline(registerId, id);
+    setQueued(next);
+    return next;
+  }, [registerId, id]);
+  useEffect(() => {
+    void refreshQueued();
+  }, [refreshQueued]);
+  const blocked = unsyncedCloseBlock(queued);
+
+  const syncQueued = async () => {
+    setSyncing(true);
+    setError(null);
+    try {
+      const result = await syncOfflineEntries(registerId);
+      if (result.synced > 0) {
+        invalidateTills();
+        summary.reload();
+      }
+      const said = syncSummary(result);
+      toast.push(said.message, said.tone);
+    } catch (err) {
+      setError(errorText(err, 'The offline queue did not sync.'));
+    } finally {
+      await refreshQueued();
+      setSyncing(false);
+    }
+  };
 
   const value = byDenomination ? countedTotal(count, currency) : parseAmount(counted, decimals);
   const expected = summary.data?.expectedCash ?? null;
@@ -162,11 +233,9 @@ export function CloseTillSheet({
     try {
       // A sale saved offline on this till books into its session when it syncs: closed
       // first, it books as a late sale outside the shift being counted.
-      const queued = await queuedOfflineSales(String(session['register_id'] ?? ''), id);
-      if (queued > 0) {
-        setError(
-          `${queued} ${plural(queued, 'sale')} saved offline on this till ${queued === 1 ? 'has' : 'have'} not synced yet. Sync the offline queue first, so ${queued === 1 ? 'it counts' : 'they count'} in this shift.`,
-        );
+      const block = unsyncedCloseBlock(await refreshQueued());
+      if (block) {
+        setError(block);
         return;
       }
       await closeTill({
@@ -241,6 +310,25 @@ export function CloseTillSheet({
       onSubmit={() => void submit()}
     >
       {(error ?? summary.error) && <ErpFormError>{error ?? summary.error}</ErpFormError>}
+      {blocked && blocked !== error && (
+        <div
+          role="status"
+          className={cn(chromeText.sm, 'flex flex-wrap items-center gap-2 text-warn')}
+        >
+          <span className="min-w-0 flex-1">{blocked}</span>
+          {queued.waiting > 0 && (
+            <Btn
+              size="sm"
+              variant="ghost"
+              disabled={syncing || busy}
+              aria-busy={syncing}
+              onClick={() => void syncQueued()}
+            >
+              Sync now
+            </Btn>
+          )}
+        </div>
+      )}
       {rows.length > 0 && (
         <dl className={cn(chromeText.sm, 'grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5')}>
           {rows.map(([label, text]) => (

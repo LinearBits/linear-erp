@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Mail, Printer, Send } from 'lucide-react';
 import { Btn, chromeText, cn, Skeleton, TextInput, useToast } from '@linearbits/sdk/ui';
 import { formatDate, formatTime } from '@erp/kit/format';
-import { getEntity } from '@erp-platform/api/client';
+import { getEntity, listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCompany, useErpCurrency } from '@erp/hooks/useErpSession';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
@@ -14,6 +14,7 @@ import { emailSaleReceipt, previewReceipt, printReceipt, type ReceiptHtml } from
 import { buildEscPosReceipt, printerManager } from '../lib/hardware/printerManager';
 import type { EscPosReceiptData, ReceiptLanguage } from '../lib/hardware/receiptTemplate';
 import { receiptLines, saleTip } from '../lib/salesLedger';
+import { receiptTendersFromPayments } from '../lib/tender';
 import { errorText } from '../lib/errors';
 import type { SaleReceipt } from '../lib/receiptTypes';
 
@@ -31,8 +32,10 @@ function buildStructuredThermalData(input: {
   readonly address?: string | undefined;
   readonly phone?: string | undefined;
   readonly zone?: string | undefined;
+  /** The sale's tenders, each on its own line (`receiptTendersFromPayments`). */
+  readonly tenders?: readonly { readonly label: string; readonly amount: number }[] | undefined;
 }): EscPosReceiptData {
-  const { saleId, saleRecord, receiptData, storeName, taxId, address, phone, zone } = input;
+  const { saleId, saleRecord, receiptData, storeName, taxId, address, phone, zone, tenders } = input;
   const nowIso = new Date().toISOString();
   const when = saleRecord?.['sale_date'] ?? saleRecord?.['created_at'] ?? nowIso;
   const dateStr = formatDate(when, { timeZone: zone }) || formatDate(nowIso, { timeZone: zone });
@@ -82,7 +85,10 @@ function buildStructuredThermalData(input: {
         ...(tip > 0 ? { tip } : {}),
         total,
       },
-      payments: [{ method, amount: received }],
+      payments:
+        tenders && tenders.length > 0
+          ? tenders.map((t) => ({ method: t.label, amount: t.amount }))
+          : [{ method, amount: received }],
       ...(change > 0 ? { change } : {}),
       barcode: docNum,
     };
@@ -197,10 +203,21 @@ function PrintedReceiptBody({
     setPrinting(true);
     setError(null);
     try {
-      const [copy, saleRecord, companyRecord] = await Promise.all([
+      // Right after checkout the till knows every tender it took; a sale
+      // reprinted later reads them from its payments.
+      const ownTenders = receiptData?.saleId === saleId ? receiptData.tenders : null;
+      const [copy, saleRecord, companyRecord, payments] = await Promise.all([
         printReceipt(saleId, serverLang),
         getEntity('Sale', saleId).catch(() => null),
         company?.id ? getEntity('Company', company.id).catch(() => null) : Promise.resolve(null),
+        ownTenders
+          ? Promise.resolve(null)
+          : listEntities('Payment', {
+              filter: { reference_type: 'sale', reference_id: saleId, payment_type: 'sale_payment' },
+              fields: ['status', 'amount', 'payment_method', 'created_at'],
+              sort: 'created_at',
+              size: 50,
+            }).catch(() => null),
       ]);
       setIssued(copy);
       const currency =
@@ -215,6 +232,12 @@ function PrintedReceiptBody({
         saleId,
         saleRecord,
         receiptData,
+        tenders:
+          ownTenders ??
+          receiptTendersFromPayments(
+            payments?.items ?? [],
+            Number(saleRecord?.['change_given']) || 0,
+          ),
         storeName: strField('name') || company?.name || 'LinearBits POS',
         taxId: strField('tax_id'),
         address: strField('address'),

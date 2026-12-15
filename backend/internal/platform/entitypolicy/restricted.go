@@ -2,7 +2,8 @@ package entitypolicy
 
 // CredentialFields are credential hashes kept on records; they are never
 // written through generic paths nor read out (exports strip them).
-var CredentialFields = []string{"password_hash", "pin_hash", "pos_pin_hash", "key_hash"}
+// pos_pin_fingerprint is the keyed digest that keeps till PINs unique.
+var CredentialFields = []string{"password_hash", "pin_hash", "pos_pin_hash", "pos_pin_fingerprint", "key_hash"}
 
 // StripRestrictedPayloadFields removes system-managed fields from the incoming payload
 // before they are written via generic CRUD paths. This prevents Mass Assignment vulnerabilities.

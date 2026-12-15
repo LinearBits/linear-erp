@@ -61,10 +61,19 @@ var saleJournalSources = []string{types.JournalSourceSale, types.JournalSourceSa
 // posts it now or keeps it and retries; when finance is not reachable (not
 // built, or off for the tenant) the request goes on the outbox in this
 // transaction instead (internal/platform/journalpost).
-func (s *DefaultService) submitJournal(ctx context.Context, source, sourceID, number string, req plugincaps.JournalEntryRequest) (plugincaps.JournalRequestOutcome, error) {
+//
+// strict: when the ledger refuses the journal (a closed fiscal period, a
+// missing posting account) the record it books is refused with it, as an
+// invoice is, instead of being booked with its journal left waiting. A sale
+// or return rung up at the till now is strict; one an offline till queued
+// already happened, so its journal is kept. Finance being off keeps it too.
+func (s *DefaultService) submitJournal(ctx context.Context, source, sourceID, number string, req plugincaps.JournalEntryRequest, strict bool) (plugincaps.JournalRequestOutcome, error) {
 	out, err := journalpost.Submit(ctx, s.deps.Registry, s.outbox, plugincaps.JournalRequest{
-		SourceType: source, SourceID: sourceID, SourceNumber: number, Entry: req,
+		SourceType: source, SourceID: sourceID, SourceNumber: number, Entry: req, Strict: strict,
 	})
+	if err != nil && strict && apperr.HTTPStatus(err) >= 400 && apperr.HTTPStatus(err) < 500 {
+		return out, apperr.Validation(fmt.Sprintf("This %s cannot be booked: %s", source, apperr.ClientMessage(err)))
+	}
 	if err != nil {
 		return out, fmt.Errorf("submit %s journal: %w", source, err)
 	}
@@ -80,8 +89,8 @@ func (s *DefaultService) submitJournal(ctx context.Context, source, sourceID, nu
 	return out, nil
 }
 
-func (s *DefaultService) postOrQueueJournal(ctx context.Context, source, sourceID, number string, req plugincaps.JournalEntryRequest) error {
-	_, err := s.submitJournal(ctx, source, sourceID, number, req)
+func (s *DefaultService) postOrQueueJournal(ctx context.Context, source, sourceID, number string, req plugincaps.JournalEntryRequest, strict bool) error {
+	_, err := s.submitJournal(ctx, source, sourceID, number, req, strict)
 	return err
 }
 
@@ -108,7 +117,7 @@ func (s *DefaultService) postSaleJournal(ctx context.Context, repo plugincaps.CR
 		ReferenceID:     p.SaleID,
 		ReferenceNumber: p.InvoiceNumber,
 		JournalType:     "sale",
-	})
+	}, p.QueuedAt == nil)
 }
 
 // postedSaleJournalLines returns the ledger lines of the sale's posted

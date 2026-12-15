@@ -29,7 +29,7 @@ func TestRegisterCRUDServices_UsesInjectedBinder(t *testing.T) {
 	svc := testSalesService(t)
 	sales.RegisterCRUDServices(reg.Binder(), svc)
 
-	for _, name := range []string{"Sale", "PriceList", "ReceiptTemplate", "Coupon", "SaleItem", "SalePromotionClaim", "CouponRedemption", "Receipt"} {
+	for _, name := range []string{"Sale", "PriceList", "ReceiptTemplate", "Coupon", "SaleItem", "SalePromotionClaim", "CouponRedemption", "Receipt", "ParkedOrder"} {
 		if got := reg.Get(name); got == nil {
 			t.Fatalf("expected %q registered on injected binder", name)
 		}

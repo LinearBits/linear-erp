@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/domain/events"
+	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/approvalchain"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/logicengine/route"
@@ -312,5 +313,54 @@ func TestCancellingAnOrderWithALiveInvoice(t *testing.T) {
 		"invoice_type": "sales", "status": "cancelled"})
 	if _, err := svc.salesOrders.Update(ctx, "so-1", map[string]any{"status": salesOrderCancelled}); err != nil {
 		t.Fatalf("cancel after the invoice was cancelled: %v", err)
+	}
+}
+
+// Typing a price below the product's list price is a discount: it counts
+// against the confirming user's discount limit like one.
+func TestSalesOrderConfirmGate_PriceTypedBelowTheListIsADiscount(t *testing.T) {
+	svc, repo, ctx := salesOrderApprovalFixture(t)
+	repo.Seed("Product", map[string]any{"id": "p3", "tenant_id": "t1", "company_id": "c1", "name": "Washer", "price": 100.0, "base_price": 100.0})
+	svc.auth = cappedAuthPort{maxDiscount: 10}
+	order := approvalOrder(95)
+	order["items"] = []any{map[string]any{"product_id": "p3", "quantity": 1.0, "unit_price": 95.0, "subtotal": 95.0}}
+	delete(order, "customer_id")
+	patch := map[string]any{"status": salesOrderConfirmed}
+	if err := svc.salesOrderConfirmGate(ctx, order, patch); err != nil || patch["status"] != salesOrderConfirmed {
+		t.Fatalf("5%% under the list within a 10%% limit: err=%v patch=%+v", err, patch)
+	}
+	order["items"] = []any{map[string]any{"product_id": "p3", "quantity": 1.0, "unit_price": 60.0, "subtotal": 60.0}}
+	order["subtotal"], order["total"] = 60.0, 60.0
+	patch = map[string]any{"status": salesOrderConfirmed}
+	if err := svc.salesOrderConfirmGate(ctx, order, patch); err != nil {
+		t.Fatal(err)
+	}
+	if patch["status"] != salesOrderPendingApproval || !strings.Contains(patch["approval_note"].(string), "40.00% discount") {
+		t.Fatalf("patch = %+v, want pending_approval for a price 40%% under the list", patch)
+	}
+}
+
+// A line sent without a price takes the till's price, not zero.
+func TestSalesOrderLineWithoutAPriceTakesTheListPrice(t *testing.T) {
+	svc, repo, ctx := salesOrderApprovalFixture(t)
+	repo.Seed("Product", map[string]any{"id": "p3", "tenant_id": "t1", "company_id": "c1", "name": "Washer", "price": 100.0, "base_price": 100.0})
+	doc := map[string]any{
+		"tenant_id": "t1", "company_id": "c1", "customer_id": "cust-1",
+		"items": []any{
+			map[string]any{"product_id": "p3", "quantity": 2.0},
+			map[string]any{"product_id": "p3", "quantity": 1.0, "unit_price": 0.0},
+		},
+	}
+	hooks := salesDocumentHooks{listPrice: svc.salesDocumentListPrice}
+	if err := hooks.fillListPrices(ctx, doc); err != nil {
+		t.Fatal(err)
+	}
+	created := doc
+	items := conv.ExtractItems(created["items"])
+	if got := conv.ToFloat64(items[0].(map[string]any)["unit_price"]); got != 100 {
+		t.Fatalf("unpriced line unit_price = %v, want the list price 100", got)
+	}
+	if got := conv.ToFloat64(items[1].(map[string]any)["unit_price"]); got != 0 {
+		t.Fatalf("a line sent at 0 = %v, want it kept at 0", got)
 	}
 }

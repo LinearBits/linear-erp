@@ -6,7 +6,7 @@ import { LoadFailed as LoadFailedRow } from '@erp/components/CommerceBlocks';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpSection, ErpStack } from '@erp/components/PageKit';
 import { useErpResource } from '@erp-platform/api/useErpResource';
-import { useErpCan, useErpSession } from '@erp/hooks/useErpSession';
+import { useErpCan, useErpCompanyId, useErpSession } from '@erp/hooks/useErpSession';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import type { DashboardPeriod } from '../lib/dashboardData';
 import {
@@ -70,7 +70,7 @@ export function CustomWidgetsSection({
   const can = useErpCan();
   const canConfigure = can('settings:configure');
   const tenantId = session.status === 'ready' ? session.selection.tenantId : '';
-  const companyId = session.status === 'ready' ? session.selection.companyId : undefined;
+  const companyId = useErpCompanyId();
 
   const resolvedRes = useErpResource(
     tenantId ? `dashboard:custom:resolved:${tenantId}:${companyId ?? ''}` : null,

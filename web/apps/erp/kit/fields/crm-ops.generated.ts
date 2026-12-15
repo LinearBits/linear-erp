@@ -20,6 +20,8 @@ const fields: ErpSuiteFields = {
       "service_id",
       "staff_id",
       "appointment_start",
+      "invoice_id",
+      "sale_id",
     ],
     bookingservice: [
       "id",
@@ -177,6 +179,8 @@ const fields: ErpSuiteFields = {
       "event_id",
       "customer_id",
       "ticket_code",
+      "sale_id",
+      "invoice_id",
     ],
     kbbookmark: [
       "id",
@@ -319,6 +323,7 @@ const fields: ErpSuiteFields = {
       "name",
       "number",
       "event_id",
+      "product_id",
     ],
   },
   sort: {

@@ -136,9 +136,15 @@ func NewService(deps pluginkit.ServiceDeps, financeRepo financerepo.FinanceRepos
 		// Generic Void would skip the journal reversal in BeforeUpdate.
 		NoVoidable: true,
 		NormalizeCreate: func(ctx context.Context, data map[string]any) error {
+			if err := invoiceRevenueRecognitionNormalizeCreate(data); err != nil {
+				return err
+			}
 			return svc.invoiceNormalizeCreate(ctx, data)
 		},
 		NormalizeUpdate: func(ctx context.Context, id string, patch map[string]any) error {
+			if err := svc.invoiceRevenueRecognitionNormalizeUpdate(ctx, id, patch); err != nil {
+				return err
+			}
 			return svc.invoiceNormalizeUpdate(ctx, id, patch)
 		},
 		BeforeCreate: func(ctx context.Context, data map[string]any) error {
@@ -159,13 +165,22 @@ func NewService(deps pluginkit.ServiceDeps, financeRepo financerepo.FinanceRepos
 			if err := svc.guardCreditedInvoice(ctx, id, data); err != nil {
 				return err
 			}
-			return svc.invoiceBeforeVoid(ctx, id, data)
+			if err := svc.invoiceBeforeVoid(ctx, id, data); err != nil {
+				return err
+			}
+			return svc.revenueScheduleBeforeVoid(ctx, id, data)
 		},
 		AfterCreate: func(ctx context.Context, data map[string]any) error {
-			return svc.invoiceAfterSave(ctx, crud.Stringify(data["id"]))
+			if err := svc.invoiceAfterSave(ctx, crud.Stringify(data["id"])); err != nil {
+				return err
+			}
+			return svc.revenueScheduleAfterSave(ctx, crud.Stringify(data["id"]), data, true)
 		},
-		AfterUpdate: func(ctx context.Context, id string, _ map[string]any) error {
-			return svc.invoiceAfterSave(ctx, id)
+		AfterUpdate: func(ctx context.Context, id string, patch map[string]any) error {
+			if err := svc.invoiceAfterSave(ctx, id); err != nil {
+				return err
+			}
+			return svc.revenueScheduleAfterSave(ctx, id, patch, false)
 		},
 		BeforeDelete: func(ctx context.Context, id string) error {
 			return svc.invoiceBeforeDelete(ctx, id)

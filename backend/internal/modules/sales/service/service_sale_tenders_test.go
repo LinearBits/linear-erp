@@ -221,6 +221,47 @@ func TestResolveSaleTenders(t *testing.T) {
 			wantErr: "pay the tip another way",
 		},
 		{
+			name: "gift cards cannot pay a tip",
+			p: saleParams{
+				Total: decf(1), TipAmount: decf(499), PaymentMethod: "gift_card",
+				PaymentDetails: []byte(`{"gift_card_redemptions":[{"card_id":"g1","amount":500}]}`),
+			},
+			wantErr: "pay the tip with cash or card",
+		},
+		{
+			name: "loyalty points cannot pay a tip",
+			p: saleParams{
+				Total: decf(10), TipAmount: decf(5), PaymentMethod: "loyalty_points", CustomerID: "c1",
+				PaymentDetails: []byte(`{"loyalty":{"points_redeemed":1500}}`),
+			},
+			rate: 0.01, wantErr: "pay the tip with cash or card",
+		},
+		{
+			name: "store credit cannot pay a tip",
+			p: saleParams{
+				Total: decf(1), TipAmount: decf(299), PaymentMethod: "split", CustomerID: "c1",
+				PaymentDetails: []byte(`{"split_payments":[{"method":"store_credit","amount":300}]}`),
+			},
+			wantErr: "pay the tip with cash or card",
+		},
+		{
+			name: "exchange credit cannot pay a tip",
+			p: saleParams{
+				Total: decf(20), TipAmount: decf(5), PaymentMethod: "split",
+				PaymentDetails: []byte(`{"split_payments":[{"method":"exchange_credit","amount":25}]}`),
+			},
+			wantErr: "pay the tip with cash or card",
+		},
+		{
+			name: "store credit pays the sale and cash pays the tip",
+			p: saleParams{
+				Total: decf(20), TipAmount: decf(3), PaymentMethod: "split", CustomerID: "c1",
+				PaymentDetails: []byte(`{"split_payments":[{"method":"store_credit","amount":20},{"method":"cash","amount":3}]}`),
+			},
+			wantTenders: map[string]float64{"store_credit": 20, "cash": 3},
+			wantCash:    3,
+		},
+		{
 			name:    "an unknown payment method is refused",
 			p:       saleParams{Total: decf(100), PaymentMethod: "comp"},
 			wantErr: "unknown payment method",

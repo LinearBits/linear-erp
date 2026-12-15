@@ -223,6 +223,13 @@ func buildReturnLines(
 		if v.VariantID != "" {
 			line["variant_id"] = v.VariantID
 		}
+		if len(v.SaleLines) > 0 {
+			takes := make([]any, 0, len(v.SaleLines))
+			for _, t := range v.SaleLines {
+				takes = append(takes, map[string]any{"index": t.Index, "quantity": t.Quantity})
+			}
+			line["sale_lines"] = takes
+		}
 		if len(in.SerialNumbers) > 0 {
 			line["serial_numbers"] = in.SerialNumbers
 		}

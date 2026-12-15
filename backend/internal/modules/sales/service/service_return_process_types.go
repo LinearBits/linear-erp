@@ -24,6 +24,9 @@ type ProcessReturnItem struct {
 	// batch-tracked product; they must be ones the sale sold.
 	SerialNumbers []string              `json:"serial_numbers"`
 	Batches       []types.SaleBatchPick `json:"batches"`
+	// SaleLineIndex names the sale line (its position in the sale's items)
+	// the units come back from; unset, the cheapest matching lines are used.
+	SaleLineIndex *int `json:"sale_line_index,omitempty"`
 }
 
 func (it ProcessReturnItem) variant() string { return strings.TrimSpace(it.VariantID) }

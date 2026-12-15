@@ -1,12 +1,33 @@
 /**
  * @vitest-environment happy-dom
  */
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { connectErpWorkspace, resetErpSessionForTests } from '@erp-platform/api/session';
+import {
+  invalidateErpResources,
+  resetErpResourcesForTests,
+} from '@erp-platform/api/useErpResource';
 import { ReferenceRecordPeek } from './ReferenceRecordPeek';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  resetErpResourcesForTests();
+  resetErpSessionForTests();
+});
+
+function renderPeek(loadRecord: (entity: string, id: string) => Promise<Record<string, unknown>>) {
+  return render(
+    <MemoryRouter>
+      <ReferenceRecordPeek entity="Customer" recordId="cust_1" label="Customer" loadRecord={loadRecord}>
+        Customer
+      </ReferenceRecordPeek>
+    </MemoryRouter>,
+  );
+}
+
+const toggle = () => fireEvent.click(screen.getByRole('button', { name: 'Preview Customer' }));
 
 describe('ReferenceRecordPeek', () => {
   it('loads and displays referenced record summary on click and closes on Escape', async () => {
@@ -45,5 +66,31 @@ describe('ReferenceRecordPeek', () => {
     } finally {
       window.removeEventListener('keydown', parentEscape);
     }
+  });
+
+  it('keeps each company’s previews apart and re-reads one after a write', async () => {
+    let city = 'Cairo';
+    const loadRecord = vi.fn(async () => ({ id: 'cust_1', name: 'Acme', city }));
+    act(() => connectErpWorkspace({ tenantId: 't1', companyId: 'c1' }, 'acct-1'));
+    renderPeek(loadRecord);
+    toggle();
+    expect(await screen.findByText('Cairo')).toBeTruthy();
+    toggle();
+
+    // The same id in another company is another record: never shown from c1's read.
+    city = 'Giza';
+    act(() => connectErpWorkspace({ tenantId: 't1', companyId: 'c2' }, 'acct-1'));
+    toggle();
+    expect(await screen.findByText('Giza')).toBeTruthy();
+    expect(screen.queryByText('Cairo')).toBeNull();
+    toggle();
+    expect(loadRecord).toHaveBeenCalledTimes(2);
+
+    // A write elsewhere invalidates cached reads: the next peek reads afresh.
+    city = 'Alexandria';
+    act(() => invalidateErpResources('entity:Customer:'));
+    toggle();
+    expect(await screen.findByText('Alexandria')).toBeTruthy();
+    expect(loadRecord).toHaveBeenCalledTimes(3);
   });
 });

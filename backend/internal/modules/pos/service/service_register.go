@@ -97,10 +97,14 @@ const approvalActionCashOut = "cash_out"
 // supervisor (on the till or remotely) and retry with the approval.
 const cashOutApprovalRequiredReason = "cash_out_approval_required"
 
-// requireCashOutApproval applies the company's cash-out limit to a drop: past
-// it, a caller who may not approve sessions (pos:approve or pos:admin) needs
-// a supervisor's cash_out approval bound to this session and amount. It
-// returns the approver, or "" when none was needed.
+// requireCashOutApproval applies the company's cash-out limit to the
+// session's drops together: once this drop takes the drops on the session past
+// it (so splitting one drop into several does not avoid it), a caller who may
+// not approve sessions (pos:approve or pos:admin) needs a supervisor's
+// cash_out approval bound to this session and this drop's amount. It runs
+// under the session row lock (recordCashMovement), so two drops cannot both
+// count the session's drops before either. It returns the approver, or ""
+// when none was needed.
 func (s *DefaultService) requireCashOutApproval(ctx context.Context, req RecordDrawerCashRequest) (string, error) {
 	sessionID := strings.TrimSpace(req.SessionID)
 	if req.MovementType != types.CashMovementDrop || sessionID == "" {
@@ -111,10 +115,17 @@ func (s *DefaultService) requireCashOutApproval(ctx context.Context, req RecordD
 		return "", s.LogInfraError(ctx, "cash.out.settings", err)
 	}
 	amount := roundSnapshotMoney(req.Amount)
-	if rules.CashOutApprovalThreshold <= 0 || !exceedsThreshold(amount, rules.CashOutApprovalThreshold) {
+	if rules.CashOutApprovalThreshold <= 0 {
 		return "", nil
 	}
 	if s.canManageSessions(ctx) || s.canApproveSessions(ctx) {
+		return "", nil
+	}
+	earlier, err := s.sessionDropTotal(ctx, sessionID)
+	if err != nil {
+		return "", s.LogInfraError(ctx, "cash.out.session_drops", err)
+	}
+	if !exceedsThreshold(roundSnapshotMoney(earlier+amount), rules.CashOutApprovalThreshold) {
 		return "", nil
 	}
 	if strings.TrimSpace(req.ApprovalToken) == "" {
@@ -127,6 +138,7 @@ func (s *DefaultService) requireCashOutApproval(ctx context.Context, req RecordD
 			"resource_id":     sessionID,
 			"amount":          amount,
 			"threshold":       rules.CashOutApprovalThreshold,
+			"session_drops":   earlier,
 		})
 	}
 	session, err := s.Get(ctx, sessionID)
@@ -146,6 +158,21 @@ func (s *DefaultService) requireCashOutApproval(ctx context.Context, req RecordD
 	})
 }
 
+// sessionDropTotal is what the session's drops have taken to the safe so far.
+func (s *DefaultService) sessionDropTotal(ctx context.Context, sessionID string) (float64, error) {
+	movements, err := s.listSessionMovementsPaged(ctx, sessionID)
+	if err != nil {
+		return 0, err
+	}
+	var total float64
+	for _, m := range movements {
+		if m.MovementType == types.CashMovementDrop {
+			total += m.Amount
+		}
+	}
+	return roundSnapshotMoney(total), nil
+}
+
 // cashMovementCashier returns the session's cashier (id and name), who owns
 // a movement recorded on that session.
 func (s *DefaultService) cashMovementCashier(ctx context.Context, sessionID, registerID string, elevated bool) (string, string, error) {
@@ -159,6 +186,11 @@ func (s *DefaultService) cashMovementCashier(ctx context.Context, sessionID, reg
 	cashierID := crud.Stringify(session["cashier_id"])
 	if !elevated {
 		if err := s.verifyAssignedCashier(ctx, cashierID); err != nil {
+			return "", "", err
+		}
+	}
+	if crud.Stringify(session["status"]) == sessionStatusOpen {
+		if err := s.refuseLeaverSession(ctx, cashierID); err != nil {
 			return "", "", err
 		}
 	}

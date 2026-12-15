@@ -24,7 +24,7 @@ func Apply(ctx context.Context, pool *pgxpool.Pool, manifests []pluginkit.Manife
 	if err != nil {
 		return Report{}, err
 	}
-	decouple, err := DecoupleFromEnv(layout)
+	decouple, err := DecoupleFromEnv()
 	if err != nil {
 		return Report{}, err
 	}

@@ -113,13 +113,17 @@ func (r *postgresUserRepository) AddCompanyAccess(ctx context.Context, a *types.
 	return nil
 }
 
-// GetUserCompaniesForJWT returns the list of companies a user can access,
-// suitable for embedding in JWT claims.
+// GetUserCompaniesForJWT returns the open companies the user can work in, with
+// the role held there: each company the user has a role in, and for a
+// tenant-wide administrator every open company of the tenant (including those
+// someone else created), so the switcher and the single-company landing see
+// them. A company with a role of its own is listed once, with that role.
 func (r *postgresUserRepository) GetUserCompaniesForJWT(ctx context.Context, userID string) ([]claims.CompanyClaim, error) {
 	ctx = postgres.ReadQueryCtx(ctx, r.db)
+	const tenantWideRole = `lower(btrim(COALESCE(NULLIF(btrim(ur.role_type), ''), r.base_role_type, '')))`
 	const q = `
-		SELECT DISTINCT c.id, c.name, c.tenant_id,
-		       COALESCE(ur.role_type, COALESCE(r.base_role_type, '')) AS role
+		SELECT c.id, c.name, c.tenant_id,
+		       COALESCE(ur.role_type, COALESCE(r.base_role_type, '')) AS role, 0 AS via_tenant
 		FROM user_roles ur
 		JOIN companies c ON c.id = ur.company_id
 		LEFT JOIN roles r ON r.id = ur.role_id
@@ -127,7 +131,17 @@ func (r *postgresUserRepository) GetUserCompaniesForJWT(ctx context.Context, use
 		  AND ` + effectiveUserRolePredicate + `
 		  AND c.deleted_at IS NULL AND COALESCE(c.is_active, true) AND NOT COALESCE(c.archived, false)
 		  AND ur.company_id IS NOT NULL
-		ORDER BY c.name
+		UNION
+		SELECT c.id, c.name, c.tenant_id, ` + tenantWideRole + ` AS role, 1 AS via_tenant
+		FROM user_roles ur
+		JOIN companies c ON c.tenant_id = ur.tenant_id
+		LEFT JOIN roles r ON r.id = ur.role_id
+		WHERE ur.auth_user_id = $1
+		  AND ` + effectiveUserRolePredicate + `
+		  AND ur.company_id IS NULL AND ur.tenant_id IS NOT NULL
+		  AND ` + tenantWideRole + ` IN ('tenant_admin', 'owner', 'admin')
+		  AND c.deleted_at IS NULL AND COALESCE(c.is_active, true) AND NOT COALESCE(c.archived, false)
+		ORDER BY 2, 1, 5
 	`
 
 	rows, err := r.readQuerier(ctx).Query(ctx, q, userID)
@@ -137,11 +151,18 @@ func (r *postgresUserRepository) GetUserCompaniesForJWT(ctx context.Context, use
 	defer rows.Close()
 
 	var out []claims.CompanyClaim
+	seen := map[string]bool{}
 	for rows.Next() {
 		var cc claims.CompanyClaim
-		if err := rows.Scan(&cc.ID, &cc.Name, &cc.TenantID, &cc.Role); err != nil {
+		var viaTenant int
+		if err := rows.Scan(&cc.ID, &cc.Name, &cc.TenantID, &cc.Role, &viaTenant); err != nil {
 			return nil, logUserRepoError(ctx, "auth.user_repo.scan_company_claim_row_failed", "scan_company_claim_row", fmt.Errorf("scan company claim row: %w", err))
 		}
+		// Rows come by name, id, then company role before tenant-wide role.
+		if seen[cc.ID] {
+			continue
+		}
+		seen[cc.ID] = true
 		out = append(out, cc)
 	}
 	return out, rows.Err()

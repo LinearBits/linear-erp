@@ -220,6 +220,11 @@ func (s *DefaultService) ProcessInvoiceAccounting(
 		if err := s.recordInvoiceTaxEntries(txCtx, kind, invoiceID, invoiceRaw, fx); err != nil {
 			return err
 		}
+		// A journal posted here rather than by the save hook (a retry) still
+		// spreads a deferred invoice's revenue; the schedule is kept once per document.
+		if err := s.revenueScheduleAfterSave(txCtx, invoiceID, map[string]any{"status": invoice.Status}, false); err != nil {
+			return err
+		}
 
 		if err := s.publishInvoiceEvent(txCtx, invoiceIssuedEvent(kind), invoiceRaw); err != nil {
 			return fmt.Errorf("publish invoice issued event: %w", err)
@@ -300,6 +305,9 @@ func (s *DefaultService) invoiceAfterSave(ctx context.Context, id string) error 
 	// sales invoice still leave the warehouse (and their cost is posted).
 	zero := money.ToMinor(conv.ToFloat64(row["total"]), money.Decimals(documentCurrency(row, base))) == 0
 	if zero && !(kind == invoicekind.Sales && invoiceHasProductLines(row)) {
+		if err := s.billInvoiceSources(ctx, kind, row); err != nil {
+			return err
+		}
 		return refreshBalances()
 	}
 	existing, err := s.postedJournalByDedupeKey(ctx, tenantID, companyID, documentJournalKey("invoice", id))
@@ -326,6 +334,9 @@ func (s *DefaultService) invoiceAfterSave(ctx context.Context, id string) error 
 		if err := s.invoiceStock.RestockCreditNote(ctx, row); err != nil {
 			return fmt.Errorf("restock returned goods: %w", err)
 		}
+	}
+	if err := s.billInvoiceSources(ctx, kind, row); err != nil {
+		return err
 	}
 	if !zero {
 		if _, err = s.ProcessInvoiceAccounting(ctx, types.ProcessInvoiceAccountingRequest{
@@ -357,10 +368,11 @@ func (s *DefaultService) invoiceAfterSave(ctx context.Context, id string) error 
 	return s.markLinkedSalesOrderInvoiced(ctx, row, true)
 }
 
-// markLinkedSalesOrderInvoiced sets the linked sales order to invoiced once
-// its sales invoice has been issued. A generic status write cannot do this.
-// strict refuses an order that is not confirmed or processing; a replay of an
-// invoice that is already journaled only repairs a confirmed or processing order.
+// markLinkedSalesOrderInvoiced records an issued sales invoice on its sales
+// order (syncSalesOrderBilling): the order is invoiced once its invoices bill
+// every line, and processing while part of it is still open. strict refuses an
+// order that is not confirmed or processing; a replay of an invoice that is
+// already journaled only repairs the order's record.
 func (s *DefaultService) markLinkedSalesOrderInvoiced(ctx context.Context, row map[string]any, strict bool) error {
 	if invoicekind.Classify(crud.Stringify(row["invoice_type"])) != invoicekind.Sales {
 		return nil
@@ -379,38 +391,20 @@ func (s *DefaultService) markLinkedSalesOrderInvoiced(ctx context.Context, row m
 		}
 		return apperr.Validation("the invoice's sales order was not found")
 	}
-	// The order links to the invoice that billed it (its Invoice field).
-	link := map[string]any{"converted_to_invoice": true, "converted_invoice_id": crud.Stringify(row["id"])}
 	switch strings.ToLower(strings.TrimSpace(crud.Stringify(order["status"]))) {
-	case "invoiced":
-		if strings.TrimSpace(crud.Stringify(order["converted_invoice_id"])) != "" || link["converted_invoice_id"] == "" {
-			return nil
-		}
-		if _, err := s.Repo().Update(ctx, "SalesOrder", orderID, link); err != nil {
-			return fmt.Errorf("link sales order invoice: %w", err)
-		}
-		return nil
-	case "confirmed", "processing":
-		link["status"] = "invoiced"
-		if link["converted_invoice_id"] == "" {
-			delete(link, "converted_invoice_id")
-		}
-		if _, err := s.Repo().Update(ctx, "SalesOrder", orderID, link); err != nil {
-			return fmt.Errorf("mark sales order invoiced: %w", err)
-		}
-		return nil
-	default:
-		if !strict {
-			return nil
-		}
-		return apperr.Conflict("only a confirmed or processing sales order can be invoiced")
+	case "confirmed", "processing", "invoiced":
+		return s.syncSalesOrderBilling(ctx, order, "", crud.Stringify(row["id"]), false)
 	}
+	if !strict {
+		return nil
+	}
+	return apperr.Conflict("only a confirmed or processing sales order can be invoiced")
 }
 
-// reopenLinkedSalesOrder returns a sales order to confirmed when the invoice
-// that fulfilled it is voided or cancelled and no other open invoice remains.
-// The orders list can invoice a confirmed order again. A raw update is
-// required: a generic status write cannot leave invoiced.
+// reopenLinkedSalesOrder takes a voided or cancelled invoice off its sales
+// order: what it billed is open again, the order goes back to processing (or
+// confirmed when no invoice bills it any more) and its open lines' stock is
+// held again. The orders list can invoice it again.
 func (s *DefaultService) reopenLinkedSalesOrder(ctx context.Context, invoice map[string]any) error {
 	if invoicekind.Classify(crud.Stringify(invoice["invoice_type"])) != invoicekind.Sales {
 		return nil
@@ -419,31 +413,22 @@ func (s *DefaultService) reopenLinkedSalesOrder(ctx context.Context, invoice map
 	if orderID == "" {
 		return nil
 	}
-	if err := s.rejectOpenSalesOrderInvoice(ctx, invoice); err != nil {
-		if apperr.IsConflict(err) {
-			return nil
-		}
-		return err
-	}
-	order, err := s.Repo().Get(ctx, "SalesOrder", orderID)
+	orders, _, err := s.Repo().ListForUpdate(ctx, "SalesOrder", map[string]any{"id": orderID}, 1, 0)
 	if err != nil {
 		return fmt.Errorf("load sales order: %w", err)
 	}
-	if order == nil {
+	if len(orders) == 0 || orders[0] == nil {
 		return nil
 	}
+	order := orders[0]
 	if companyID := strings.TrimSpace(crud.Stringify(invoice["company_id"])); companyID != "" {
 		if other := strings.TrimSpace(crud.Stringify(order["company_id"])); other != "" && other != companyID {
 			return nil
 		}
 	}
-	if strings.ToLower(strings.TrimSpace(crud.Stringify(order["status"]))) != "invoiced" {
-		return nil
-	}
-	if _, err := s.Repo().Update(ctx, "SalesOrder", orderID, map[string]any{
-		"status": "confirmed", "converted_to_invoice": false, "converted_invoice_id": nil,
-	}); err != nil {
-		return fmt.Errorf("reopen sales order: %w", err)
+	switch strings.ToLower(strings.TrimSpace(crud.Stringify(order["status"]))) {
+	case "invoiced", "processing":
+		return s.syncSalesOrderBilling(ctx, order, crud.Stringify(invoice["id"]), "", true)
 	}
 	return nil
 }

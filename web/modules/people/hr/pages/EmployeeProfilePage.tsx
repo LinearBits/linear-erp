@@ -29,6 +29,7 @@ import { LoadFailed } from '@erp/components/HubParts';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import { useBackendModuleOn } from '@erp/components/ErpRegistry';
 import { RecordAutomationsButton } from '@erp/components/EntityAutomations';
+import { EmployeeAccessActions } from '../ui/profile/EmployeeAccessSheets';
 import { useDepartments, usePatchParams, useStaff } from '../hooks';
 import { profileLink, recordLink } from '../links';
 import { monthOf } from '../lib/attendance';
@@ -212,6 +213,15 @@ function Profile({ id }: { readonly id: string }) {
           >
             Org chart
           </ButtonLink>
+          {record && (
+            <EmployeeAccessActions
+              record={record}
+              name={name}
+              canSetPin={can('employees:edit')}
+              canLinkLogin={can('users:edit')}
+              onChanged={employee.reload}
+            />
+          )}
           {can('employees:edit') && (
             <ButtonLink
               to={recordLink('employees', id)}

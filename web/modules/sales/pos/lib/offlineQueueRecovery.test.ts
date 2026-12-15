@@ -105,18 +105,56 @@ describe('POS offline recovery', () => {
     expect(await queue.listOfflineEntries('register-1')).toEqual([]);
   });
 
-  it('keeps another account or company from viewing and replaying a queued transaction', async () => {
+  it('lists a shared till’s queue to every sign-in of its workspace, never another company', async () => {
     const queue = await import('./offlineQueue');
     await queue.putOfflineEntry(entry());
+    // The next cashier or a manager on the same till sees what is still to sync.
     current.accountId = 'account-b';
+    expect(await queue.listOfflineEntries('register-1')).toHaveLength(1);
+    expect(await queue.listOfflineEntries('register-2')).toEqual([]);
+    current.selection = { tenantId: 'tenant-a', companyId: 'company-b' };
     expect(await queue.listOfflineEntries('register-1')).toEqual([]);
     await queue.syncOfflineEntries('register-1');
     expect(current.call).not.toHaveBeenCalled();
-    current.accountId = 'account-a';
-    current.selection = { tenantId: 'tenant-a', companyId: 'company-b' };
+    current.selection = { tenantId: 'tenant-b', companyId: 'company-a' };
     expect(await queue.listOfflineEntries('register-1')).toEqual([]);
-    current.selection = { tenantId: 'tenant-a', companyId: 'company-a' };
-    expect(await queue.listOfflineEntries('register-1')).toHaveLength(1);
+  });
+
+  it('lets a manager sync another sign-in’s entry under its original key', async () => {
+    const queue = await import('./offlineQueue');
+    await queue.putOfflineEntry(entry());
+    current.accountId = 'manager';
+    current.call.mockResolvedValue({ sale_id: 'sale-confirmed', invoice_number: 'INV-1' });
+    await expect(queue.syncOfflineEntries('register-1')).resolves.toEqual({
+      synced: 1,
+      conflicts: 0,
+      remaining: 0,
+    });
+    expect(current.call).toHaveBeenCalledWith(
+      'processSaleTransaction',
+      expect.objectContaining({ idempotency_key: 'sale-1', queued_at: QUEUED_AT }),
+    );
+  });
+
+  it('keeps another sign-in’s entry queued when this one may not book it', async () => {
+    const { ErpApiError } = await import('@erp-platform/api/http');
+    const queue = await import('./offlineQueue');
+    await queue.putOfflineEntry(entry());
+    current.accountId = 'other-cashier';
+    current.call.mockRejectedValue(new ErpApiError('not authorized to manage this session', 403));
+    await expect(queue.syncOfflineEntries('register-1')).resolves.toEqual({
+      synced: 0,
+      conflicts: 0,
+      remaining: 1,
+    });
+    const [row] = await queue.listOfflineEntries('register-1');
+    expect(row?.status).toBe('pending');
+    expect(row?.lastError).toBe(queue.QUEUED_BY_ANOTHER_SIGN_IN);
+
+    // The same refusal of the caller's own entry is final.
+    current.accountId = 'account-a';
+    await queue.syncOfflineEntries('register-1');
+    expect((await queue.listOfflineEntries('register-1'))[0]?.status).toBe('conflict');
   });
 
   it('stops replay before a second transaction when the active workspace changes', async () => {

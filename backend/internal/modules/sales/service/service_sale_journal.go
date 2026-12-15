@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"log/slog"
 	"math"
 	"sort"
 	"strings"
@@ -94,10 +93,12 @@ func inventoryCostLines(lines []saleCOGSLine, total float64, decimals int, debit
 }
 
 // classifyInventoryAccounts sets each line's inventory account. The lookup
-// runs in a savepoint; when it fails the lines stay on Inventory.
-func classifyInventoryAccounts(ctx context.Context, repo plugincaps.CRUDPort, tenantID, companyID string, lines []saleCOGSLine) {
+// runs in a savepoint. When it fails the sale fails with it: booking the
+// cost against plain Inventory would leave the raw materials or finished
+// goods account it came from overstated.
+func classifyInventoryAccounts(ctx context.Context, repo plugincaps.CRUDPort, tenantID, companyID string, lines []saleCOGSLine) error {
 	if repo == nil || len(lines) == 0 {
-		return
+		return nil
 	}
 	ids := make([]string, 0, len(lines))
 	for _, l := range lines {
@@ -109,12 +110,12 @@ func classifyInventoryAccounts(ctx context.Context, repo plugincaps.CRUDPort, te
 		accounts, err = plugincaps.InventoryAccounts(spCtx, repo, tenantID, companyID, ids)
 		return err
 	}); err != nil {
-		logging.InfraEvent(ctx, slog.LevelWarn, "sales.journal.inventory_account_lookup_failed", logging.ErrorAttr(err))
-		return
+		return logging.LogInfraErrorAndReturn(ctx, "sales.journal.inventory_account_lookup_failed", "sales.service", "classify_inventory_accounts", err)
 	}
 	for i := range lines {
 		lines[i].Account = accounts[lines[i].ProductID]
 	}
+	return nil
 }
 
 // saleJournalLines builds the balanced sale journal in the sale currency (the
@@ -253,12 +254,15 @@ func saleTaxByRule(p saleParams) []saleTaxLine {
 	return out
 }
 
-// saleCOGS values the sale's stocked lines: the unit cost recorded on the
-// sale's stock movement when there is one, else the variant's or product's
-// current cost price (the moving average inventory maintains). Lines of
-// untracked products, services and products without a cost are left out.
+// saleCOGS values the sale's stocked lines at the unit cost recorded on the
+// sale's stock movement, the value inventory took off the books (zero for
+// stock that came in without a cost). Only a line with no movement (stock
+// not kept by inventory) falls back to the variant's or product's current
+// cost price. Lines of untracked products, services and products without a
+// cost are left out.
 func (s *DefaultService) saleCOGS(ctx context.Context, repo plugincaps.CRUDPort, p saleParams) ([]saleCOGSLine, error) {
 	movementCost := map[string]float64{}
+	moved := map[string]bool{}
 	if repo != nil && p.SaleID != "" {
 		// In a savepoint: a failed read must not abort the sale transaction.
 		var rows []map[string]any
@@ -271,8 +275,10 @@ func (s *DefaultService) saleCOGS(ctx context.Context, repo plugincaps.CRUDPort,
 			return nil, logging.LogInfraErrorAndReturn(ctx, "sales.journal.movement_cost_lookup_failed", "sales.service", "sale_cogs", err)
 		}
 		for _, row := range rows {
+			key := saleStockLineKey(crud.Stringify(row["product_id"]), crud.Stringify(row["product_variant_id"]))
+			moved[key] = true
 			if c := math.Abs(conv.ToFloat64(row["unit_cost"])); c > 0 {
-				movementCost[saleStockLineKey(crud.Stringify(row["product_id"]), crud.Stringify(row["product_variant_id"]))] = c
+				movementCost[key] = c
 			}
 		}
 	}
@@ -289,8 +295,15 @@ func (s *DefaultService) saleCOGS(ctx context.Context, repo plugincaps.CRUDPort,
 		case "service", "non_inventory", "non-inventory", "digital":
 			continue
 		}
-		cost := movementCost[saleStockLineKey(item.ProductID, item.VariantID)]
-		if cost <= 0 && item.VariantID != "" && repo != nil {
+		key := saleStockLineKey(item.ProductID, item.VariantID)
+		cost := movementCost[key]
+		if moved[key] {
+			if cost > 0 {
+				out = append(out, saleCOGSLine{ProductID: item.ProductID, VariantID: item.VariantID, Quantity: item.Quantity, UnitCost: cost})
+			}
+			continue
+		}
+		if item.VariantID != "" && repo != nil {
 			var variant map[string]any
 			if err := withSavepoint(ctx, func(spCtx context.Context) error {
 				var getErr error
@@ -312,6 +325,8 @@ func (s *DefaultService) saleCOGS(ctx context.Context, repo plugincaps.CRUDPort,
 		}
 		out = append(out, saleCOGSLine{ProductID: item.ProductID, VariantID: item.VariantID, Quantity: item.Quantity, UnitCost: cost})
 	}
-	classifyInventoryAccounts(ctx, repo, p.TenantID, p.CompanyID, out)
+	if err := classifyInventoryAccounts(ctx, repo, p.TenantID, p.CompanyID, out); err != nil {
+		return nil, err
+	}
 	return out, nil
 }

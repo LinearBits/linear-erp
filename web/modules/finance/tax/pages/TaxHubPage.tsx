@@ -50,7 +50,7 @@ export default function TaxHubPage() {
     }),
   );
   const rulesRes = useErpResource<EntityPage>(
-    can('taxrules:view') ? 'entity:TaxRule:tax-hub' : null,
+    can('taxrule:view') ? 'entity:TaxRule:tax-hub' : null,
     (signal) =>
       listEntities('TaxRule', {
         sort: 'name',

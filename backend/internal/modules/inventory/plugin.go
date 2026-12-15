@@ -17,6 +17,8 @@ var inventoryManifest = pluginkit.New("inventory").
 		pluginkit.Capability(plugincaps.CapInventoryStock),
 		pluginkit.Capability(plugincaps.CapInventoryLookup),
 		pluginkit.Capability(plugincaps.CapInvoiceStock),
+		// The stock a confirmed sales order sets aside.
+		pluginkit.Capability(plugincaps.CapSalesOrderStock),
 		pluginkit.Capability(plugincaps.CapInventoryTracking),
 		// A new company's main warehouse (system provisioning).
 		pluginkit.Capability(plugincaps.CapInventoryProvisioning),
@@ -143,6 +145,9 @@ var inventoryManifest = pluginkit.New("inventory").
 		"getWarehouseStock",
 		"getCOGSReport",
 		"allocateLandedCosts",
+		"listRefusedStockPostings",
+		"retryRefusedStockPosting",
+		"dismissRefusedStockPosting",
 	).
 	Build()
 

@@ -183,6 +183,9 @@ func (s *DefaultService) reverseIssuedInvoice(ctx context.Context, id string, ol
 			return fmt.Errorf("reverse returned goods of cancelled credit note: %w", err)
 		}
 	}
+	if err := s.unbillInvoiceSources(ctx, kind, old); err != nil {
+		return err
+	}
 	original, err := s.financeRepo.GetJournalByDedupeKey(ctx, resolved.TenantID, resolved.CompanyID, documentJournalKey("invoice", id))
 	if err != nil {
 		return fmt.Errorf("invoice journal lookup: %w", err)

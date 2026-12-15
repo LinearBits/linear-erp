@@ -5,7 +5,7 @@ import { Btn, Chip, chromeText, cn } from '@linearbits/sdk/ui';
 import { showingOf } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
-import { useErpBootstrap, useErpCan, useErpRole, useErpSession } from '@erp/hooks/useErpSession';
+import { useErpBootstrap, useErpCan, useErpCompanyId, useErpRole } from '@erp/hooks/useErpSession';
 import { useQueryText } from '@erp/hooks/useQueryParam';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
@@ -93,9 +93,8 @@ const peopleColumns = (
  */
 export default function PeoplePage() {
   const can = useErpCan();
-  const session = useErpSession();
   const enabled = useErpBootstrap().data?.enabledModules;
-  const companyId = session.status === 'ready' ? session.selection.companyId : undefined;
+  const companyId = useErpCompanyId();
   const callerRole = useErpRole();
   const navigate = useNavigate();
   const [draft, setDraft, applied] = useQueryText('q', { resets: ['page'] });

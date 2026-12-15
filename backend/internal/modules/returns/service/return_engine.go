@@ -55,6 +55,14 @@ type returnOpenLine struct {
 	Tax       float64
 }
 
+// unitPaid is what the customer paid per unit of the line, tax included.
+func (l returnOpenLine) unitPaid() float64 {
+	if l.Qty <= 0 {
+		return 0
+	}
+	return (l.Net + l.Tax) / l.Qty
+}
+
 // share is the part of a line amount that take more units carry, rounded
 // cumulatively over everything returned from the line so far: the partial
 // returns of a line add up to its amount to the minor unit of the sale
@@ -296,7 +304,15 @@ func (e *ReturnEngine) applyPriorReturnsToOpenLines(
 				if _, ambiguous := ambiguousVariants[pid]; ambiguous && variantID == "" {
 					return apperr.Validation("prior return has no variant for a product sold in multiple variants")
 				}
-				if left := subtractReturnedQtyFromOpenLines(lines, pid, variantID, qty); left > returnQuantityEpsilon {
+				// A return that recorded its sale lines spent exactly those;
+				// an older one was taken from the first matching lines.
+				if takes, recorded, err := plugincaps.DecodeReturnSaleLines(item); err != nil {
+					return apperr.Validation("prior return has invalid sale lines")
+				} else if recorded {
+					if err := subtractRecordedReturnTakes(lines, pid, variantID, qty, takes); err != nil {
+						return err
+					}
+				} else if left := subtractReturnedQtyFromOpenLines(lines, pid, variantID, qty); left > returnQuantityEpsilon {
 					return apperr.Validation("prior return items do not match the sale")
 				}
 			}
@@ -309,4 +325,21 @@ func (e *ReturnEngine) applyPriorReturnsToOpenLines(
 			return apperr.Conflict("too many prior returns to verify safely")
 		}
 	}
+}
+
+func subtractRecordedReturnTakes(lines []returnOpenLine, productID, variantID string, qty float64, takes []plugincaps.ReturnSaleLineTake) error {
+	var sum float64
+	for _, t := range takes {
+		if t.Index < 0 || t.Index >= len(lines) || !(t.Quantity > 0) ||
+			!lineMatchesReturnRequest(lines[t.Index], productID, variantID) ||
+			t.Quantity > lines[t.Index].Remaining+returnQuantityEpsilon {
+			return apperr.Validation("prior return items do not match the sale")
+		}
+		lines[t.Index].Remaining = math.Max(0, lines[t.Index].Remaining-t.Quantity)
+		sum += t.Quantity
+	}
+	if math.Abs(sum-qty) > returnQuantityEpsilon {
+		return apperr.Validation("prior return items do not match the sale")
+	}
+	return nil
 }

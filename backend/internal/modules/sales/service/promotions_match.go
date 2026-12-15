@@ -32,6 +32,9 @@ type PromotionMatchResult struct {
 	Channel         string
 	// Rejected explains, per in-scope promotion id, why it did not apply.
 	Rejected map[string]string
+	// lineWeights, per matched promotion id, weighs the cart lines (by
+	// position in Items) its discount is split over.
+	lineWeights map[string][]promotionLineWeight
 }
 
 // promotionMatchInput is a cart whose lines are already priced by the server.
@@ -199,10 +202,11 @@ func (e *PromotionEngine) matchPromotions(ctx context.Context, in promotionMatch
 	out.CartTotal = cartTotal
 	// Gift card value is loaded in full: a promotion's threshold, its lines
 	// and its discount are judged on the goods only.
-	goods, err := e.discountableLines(ctx, in)
+	goods, goodsIndex, err := e.discountableLines(ctx, in)
 	if err != nil {
 		return out, err
 	}
+	out.lineWeights = map[string][]promotionLineWeight{}
 	goodsTotal := 0.0
 	for _, item := range goods {
 		goodsTotal += item.LineTotal.InexactFloat64()
@@ -266,10 +270,16 @@ func (e *PromotionEngine) matchPromotions(ctx context.Context, in promotionMatch
 				continue
 			}
 		}
-		eligibleItems := promotionEligibleLines(promo.Promotion, goods, categories)
-		if len(eligibleItems) == 0 {
+		eligibleIndexes := promotionEligibleIndexes(promo.Promotion, goods, categories)
+		if len(eligibleIndexes) == 0 {
 			out.Rejected[promo.ID] = "no cart line qualifies for this promotion"
 			continue
+		}
+		eligibleItems := make([]types.LineItemDTO, len(eligibleIndexes))
+		weights := make([]promotionLineWeight, len(eligibleIndexes))
+		for k, i := range eligibleIndexes {
+			eligibleItems[k] = goods[i]
+			weights[k] = promotionLineWeight{index: goodsIndex[i], weight: promoLineWeight(promo.Promotion, goods[i])}
 		}
 		eligibleTotal := 0.0
 		for _, item := range eligibleItems {
@@ -288,6 +298,7 @@ func (e *PromotionEngine) matchPromotions(ctx context.Context, in promotionMatch
 			Description:   promo.Description,
 		})
 		stackable[promo.ID] = promo.Stackable
+		out.lineWeights[promo.ID] = weights
 	}
 
 	applied = applyPromotionStacking(ctx, goodsTotal, applied, stackable, out.Rejected)

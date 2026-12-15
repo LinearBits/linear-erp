@@ -162,7 +162,7 @@ func employeeActiveForPOSLogin(employmentStatus string) bool {
 	switch strings.ToLower(strings.TrimSpace(employmentStatus)) {
 	case "", "active":
 		return true
-	case "terminated", "deleted", "deactivated":
+	case "terminated", "resigned", "deleted", "deactivated":
 		return false
 	default:
 		return true

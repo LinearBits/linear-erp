@@ -108,7 +108,7 @@ func TestEnforceSaleDiscountAuthority_LineOverCapNeedsApproval(t *testing.T) {
 
 	svc := &DefaultService{auth: cappedAuthPort{maxDiscount: 10}}
 	p := saleParams{TenantID: "t1", CompanyID: "c1", SaleID: "s1", SessionID: "sess-1", Currency: "EGP", Total: decimal.NewFromInt(1530)}
-	linePct := maxManualLineDiscountPct([]float64{450, 850, 120, 200}, []float64{90, 0, 0, 0}, 0)
+	linePct := maxManualLineDiscountPct([]float64{450, 850, 120, 200}, []float64{90, 0, 0, 0})
 	if linePct != 20 {
 		t.Fatalf("line pct = %v, want 20", linePct)
 	}
@@ -120,14 +120,10 @@ func TestEnforceSaleDiscountAuthority_LineOverCapNeedsApproval(t *testing.T) {
 	}
 }
 
-// A coupon or promotion on the sale may be carried in a line discount, but
-// only up to its own amount: a 1.00 coupon does not hide 100% off a line.
-func TestMaxManualLineDiscountPct_PromotionCoversOnlyItsAmount(t *testing.T) {
-	gross, disc := []float64{100, 1000}, []float64{100, 0}
-	if got := maxManualLineDiscountPct(gross, disc, 1); got < 98.99 || got > 99.01 {
-		t.Fatalf("line pct with a 1.00 coupon = %v, want 99", got)
-	}
-	if got := maxManualLineDiscountPct(gross, disc, 100); got != 0 {
-		t.Fatalf("line pct fully covered by promotions = %v, want 0", got)
+// A client line discount is the cashier's own: the server places promotions
+// and the coupon itself, so neither can hide 100% off a line.
+func TestMaxManualLineDiscountPct_LineDiscountIsManual(t *testing.T) {
+	if got := maxManualLineDiscountPct([]float64{100, 1000}, []float64{100, 0}); got != 100 {
+		t.Fatalf("line pct = %v, want 100", got)
 	}
 }

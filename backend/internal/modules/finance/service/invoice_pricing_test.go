@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/finance/repository/repomock"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/invoicekind"
+	"github.com/LinearBits/linear-erp/internal/pkg/orderbilling"
 
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
@@ -141,47 +143,6 @@ func TestInvoiceRefusals(t *testing.T) {
 	}
 }
 
-func TestSecondOpenInvoiceForSalesOrderIsRefused(t *testing.T) {
-	svc, ctx := newInvoicePricingService(t)
-	if _, err := svc.Repo().Create(ctx, "SalesOrder", map[string]any{
-		"id": "so-1", "tenant_id": "tenant-1", "company_id": "company-1",
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := svc.Repo().Create(ctx, "Invoice", map[string]any{
-		"id": "inv-void", "tenant_id": "tenant-1", "company_id": "company-1",
-		"sales_order_id": "so-1", "status": "voided", "invoice_type": invoicekind.TypeSales,
-	}); err != nil {
-		t.Fatal(err)
-	}
-	payload := map[string]any{
-		"customer_id": "c", "sales_order_id": "so-1", "status": "draft",
-		"items": []any{map[string]any{"product_id": "p1", "quantity": 1, "unit_price": 5}},
-	}
-	if _, err := svc.Invoices().Create(ctx, payload); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := svc.Invoices().Create(ctx, payload); err == nil || !apperr.IsConflict(err) {
-		t.Fatalf("second open invoice: %v", err)
-	}
-}
-
-type pagedInvoiceCRUD struct{ plugincaps.CRUDPort }
-
-func (p pagedInvoiceCRUD) List(ctx context.Context, entity string, filters map[string]any, limit, offset int32) ([]map[string]any, int64, error) {
-	if entity != "Invoice" || filters["sales_order_id"] != "so-many" {
-		return p.CRUDPort.List(ctx, entity, filters, limit, offset)
-	}
-	if offset > 0 {
-		return []map[string]any{{"id": "inv-open", "company_id": "company-1", "status": "draft"}}, int64(limit) + 1, nil
-	}
-	rows := make([]map[string]any, limit)
-	for i := range rows {
-		rows[i] = map[string]any{"id": "inv-void", "company_id": "company-1", "status": "voided"}
-	}
-	return rows, int64(limit) + 1, nil
-}
-
 type lockingInvoiceCRUD struct {
 	plugincaps.CRUDPort
 	locked *bool
@@ -201,7 +162,7 @@ func (p lockingInvoiceCRUD) List(ctx context.Context, entity string, filters map
 	return p.CRUDPort.List(ctx, entity, filters, limit, offset)
 }
 
-func TestSecondOpenInvoiceLocksSalesOrderBeforeChecking(t *testing.T) {
+func TestOrderInvoiceLocksSalesOrderBeforeChecking(t *testing.T) {
 	repo := testutil.NewMockEntityRepository()
 	repo.Seed("SalesOrder", map[string]any{"id": "so-locked", "tenant_id": "tenant-1", "company_id": "company-1"})
 	repo.Seed("Invoice", map[string]any{
@@ -214,21 +175,8 @@ func TestSecondOpenInvoiceLocksSalesOrderBeforeChecking(t *testing.T) {
 	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "tenant-1", CompanyID: "company-1", UserID: "actor-1"})
 	if err := svc.rejectOpenSalesOrderInvoice(ctx, map[string]any{
 		"sales_order_id": "so-locked", "company_id": "company-1", "invoice_type": invoicekind.TypeSales,
-	}); !apperr.IsConflict(err) || !locked {
-		t.Fatalf("duplicate invoice checked without locking its order: %v", err)
-	}
-}
-
-func TestSecondOpenInvoiceForSalesOrderAfterVoidedPageIsRefused(t *testing.T) {
-	repo := testutil.NewMockEntityRepository()
-	repo.Seed("SalesOrder", map[string]any{"id": "so-many", "tenant_id": "tenant-1", "company_id": "company-1"})
-	port := pagedInvoiceCRUD{crud.NewCRUDPort(repo)}
-	svc := newTestService(depstest.Complete(pluginkit.ServiceDeps{CRUD: port, Registry: pluginkit.NewServiceRegistry()}), repomock.NoOp{}).(*DefaultService)
-	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "tenant-1", CompanyID: "company-1", UserID: "actor-1"})
-	if err := svc.rejectOpenSalesOrderInvoice(ctx, map[string]any{
-		"sales_order_id": "so-many", "company_id": "company-1", "invoice_type": invoicekind.TypeSales,
-	}); !apperr.IsConflict(err) {
-		t.Fatalf("older open invoice was missed: %v", err)
+	}); err != nil || !locked {
+		t.Fatalf("order invoice checked without locking its order: %v", err)
 	}
 }
 
@@ -570,5 +518,109 @@ func TestBillStatingItsPricesExcludeTax(t *testing.T) {
 	}
 	if stated["subtotal"] != 100.0 || stated["tax"] != 14.0 || stated["total"] != 114.0 {
 		t.Fatalf("bill at costs before tax = %v/%v/%v, want 100/14/114", stated["subtotal"], stated["tax"], stated["total"])
+	}
+}
+
+// An order's invoice skips the credit and price checks the order passed, and
+// issuing it closes the order: it is issued only while it bills the order as
+// confirmed.
+// An order's invoices bill what it still has open: each line part of an
+// order line at its price and prorated discount, within what the other
+// issued invoices left, with its share of the order discount (the rest of it
+// on the invoice that closes the order).
+func TestOrderInvoicesBillOnlyWhatIsOpen(t *testing.T) {
+	svc, ctx := newInvoicePricingService(t)
+	if _, err := svc.Repo().Create(ctx, "SalesOrder", map[string]any{
+		"id": "so-bill", "tenant_id": "tenant-1", "company_id": "company-1", "customer_id": "c",
+		"status": "confirmed", "discount_amount": 10,
+		"items": []any{
+			map[string]any{"product_id": "p1", "quantity": 4, "unit_price": 50, "discount": 20},
+			map[string]any{"description": "Setup", "quantity": 1, "unit_price": 20, "discount": 10, "discount_type": "percent"},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	invoice := func(discount float64, items ...map[string]any) map[string]any {
+		return map[string]any{"sales_order_id": "so-bill", "discount": discount, "items": items}
+	}
+	// Order net: 4×50−20 = 180 and 20−10% = 18, so 198.
+	first := invoice(2.27, map[string]any{"product_id": "p1", "quantity": 1, "unit_price": 50, "discount": 5})
+	if err := svc.checkOrderInvoiceBillsOrder(ctx, first, invoicekind.Sales); err != nil {
+		t.Fatalf("a quarter of the first line: %v", err)
+	}
+	if got := first["items"].([]map[string]any)[0][orderbilling.LineField]; got != 0 {
+		t.Fatalf("line stamped with order line %v, want 0", got)
+	}
+	for name, doc := range map[string]map[string]any{
+		"more than ordered":      invoice(0, map[string]any{"product_id": "p1", "quantity": 5, "unit_price": 50, "discount": 25}),
+		"price raised":           invoice(0, map[string]any{"product_id": "p1", "quantity": 1, "unit_price": 60, "discount": 5}),
+		"discount deepened":      invoice(0, map[string]any{"product_id": "p1", "quantity": 1, "unit_price": 50, "discount": 30}),
+		"line not on the order":  invoice(0, map[string]any{"product_id": "p2", "quantity": 1, "unit_price": 9}),
+		"order discount too big": invoice(9, map[string]any{"product_id": "p1", "quantity": 1, "unit_price": 50, "discount": 5}),
+	} {
+		if err := svc.checkOrderInvoiceBillsOrder(ctx, doc, invoicekind.Sales); !apperr.IsBadRequest(err) {
+			t.Errorf("%s: err = %v, want the invoice refused", name, err)
+		}
+	}
+	// An invoice for 2 issued: 2 are left, and the closing invoice carries
+	// the rest of the order discount.
+	if _, err := svc.Repo().Create(ctx, "Invoice", map[string]any{
+		"id": "inv-1", "tenant_id": "tenant-1", "company_id": "company-1", "sales_order_id": "so-bill",
+		"invoice_type": "sales", "status": "sent", "discount": 4.55,
+		"items": []any{map[string]any{"product_id": "p1", "quantity": 2, "unit_price": 50, "discount": 10, orderbilling.LineField: 0}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	over := invoice(0, map[string]any{"product_id": "p1", "quantity": 3, "unit_price": 50, "discount": 15})
+	if err := svc.checkOrderInvoiceBillsOrder(ctx, over, invoicekind.Sales); !apperr.IsBadRequest(err) ||
+		!strings.Contains(err.Error(), "only 2 of that sales order line is left") {
+		t.Fatalf("billing 3 of the 2 left: %v", err)
+	}
+	closing := invoice(5.45,
+		map[string]any{"product_id": "p1", "quantity": 2, "unit_price": 50, "discount": 10},
+		map[string]any{"description": "Setup", "quantity": 1, "unit_price": 20, "discount": 10, "discount_type": "percent"},
+	)
+	if err := svc.checkOrderInvoiceBillsOrder(ctx, closing, invoicekind.Sales); err != nil {
+		t.Fatalf("the invoice that closes the order: %v", err)
+	}
+}
+
+// A sales invoice raised on its own below a product's minimum price needs a
+// supervisor, as a sales order below it needs their approval.
+func TestDirectInvoiceBelowMinimumPriceNeedsASupervisor(t *testing.T) {
+	svc, ctx := newInvoicePricingService(t)
+	if _, err := svc.Repo().Create(ctx, "Product", map[string]any{
+		"id": "p-floor", "tenant_id": "tenant-1", "company_id": "company-1", "name": "Bolt", "min_price": 90,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	invoice := func(price, discount float64) map[string]any {
+		return map[string]any{
+			"tenant_id": "tenant-1", "company_id": "company-1", "customer_id": "c", "discount": discount,
+			"items": []map[string]any{{"product_id": "p-floor", "quantity": 2, "unit_price": price}},
+		}
+	}
+	as := func(role string) context.Context {
+		return tenant.WithScope(ctx, tenant.Scope{TenantID: "tenant-1", CompanyID: "company-1", UserID: "actor-1", Role: role})
+	}
+	for name, doc := range map[string]map[string]any{
+		"price below":            invoice(80, 0),
+		"invoice discount below": invoice(100, 30),
+	} {
+		err := svc.checkSalesInvoiceMinPrice(as("cashier"), doc, invoicekind.Sales)
+		if !apperr.IsBadRequest(err) || !strings.Contains(err.Error(), "Bolt below the minimum price") {
+			t.Errorf("%s: err = %v, want it to need a supervisor", name, err)
+		}
+		if err := svc.checkSalesInvoiceMinPrice(as("supervisor"), doc, invoicekind.Sales); err != nil {
+			t.Errorf("%s issued by a supervisor: %v", name, err)
+		}
+	}
+	if err := svc.checkSalesInvoiceMinPrice(as("cashier"), invoice(95, 0), invoicekind.Sales); err != nil {
+		t.Fatalf("at or above the minimum: %v", err)
+	}
+	ordered := invoice(80, 0)
+	ordered["sales_order_id"] = "so-1"
+	if err := svc.checkSalesInvoiceMinPrice(as("cashier"), ordered, invoicekind.Sales); err != nil {
+		t.Fatalf("an order's invoice was checked at the order: %v", err)
 	}
 }

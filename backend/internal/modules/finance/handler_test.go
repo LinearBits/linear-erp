@@ -148,6 +148,12 @@ func (m *mockFinanceService) GetPostingAccounts(context.Context, map[string]any)
 func (m *mockFinanceService) SetPostingAccount(context.Context, financetypes.SetPostingAccountRequest) (map[string]any, error) {
 	return nil, nil
 }
+func (m *mockFinanceService) RecognizeDueRevenue(context.Context, string, string, time.Time) (int, error) {
+	return 0, nil
+}
+func (m *mockFinanceService) GetRevenueSchedule(context.Context, financetypes.GetRevenueScheduleRequest) (*financetypes.RevenueSchedule, error) {
+	return &financetypes.RevenueSchedule{}, nil
+}
 func (m *mockFinanceService) SeedChartOfAccounts(context.Context, financetypes.SeedChartOfAccountsRequest) (*financetypes.SeedChartOfAccountsResponse, error) {
 	return &financetypes.SeedChartOfAccountsResponse{}, nil
 }

@@ -26,6 +26,7 @@ func TestAuthorizeSaleSession(t *testing.T) {
 	svc := newPOSTestService(repo).(*DefaultService)
 	cashier := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "u1", EmployeeID: "emp-u1", Role: "cashier"})
 	admin := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "u9", Role: "tenant_admin"})
+	adminAtTill1 := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "u9", Role: "tenant_admin", TillRegisterID: "reg-1"})
 	before, after := closedAt.Add(-time.Hour), closedAt.Add(time.Hour)
 
 	got, err := svc.AuthorizeSaleSession(cashier, "open-u1", nil)
@@ -45,8 +46,9 @@ func TestAuthorizeSaleSession(t *testing.T) {
 		queuedAt *time.Time
 		want     func(error) bool
 	}{
-		"another cashier's session": {cashier, "open-u2", nil, apperr.IsForbidden},
-		"closed session":            {cashier, "closed-u1", nil, apperr.IsConflict},
+		"another cashier's session":                  {cashier, "open-u2", nil, apperr.IsForbidden},
+		"a till rings on another register's session": {adminAtTill1, "open-u2", nil, apperr.IsForbidden},
+		"closed session":                             {cashier, "closed-u1", nil, apperr.IsConflict},
 		// The terminal closed this session itself after its queue drained:
 		// a queued_at on it is an online sale.
 		"queued on a session its terminal closed": {cashier, "closed-u1", &before, apperr.IsConflict},

@@ -396,6 +396,8 @@ export interface AppliedPromotionMatch {
 export interface PromotionsEvaluation {
   readonly appliedPromotions: readonly AppliedPromotionMatch[];
   readonly totalDiscount: number;
+  /** Per request item, the promotions the server places on it. */
+  readonly lineDiscounts: readonly number[];
 }
 
 /** Evaluates automatic & coupon-unlocked promotions for the current POS cart. */
@@ -443,9 +445,20 @@ export async function evaluateCartPromotions(
       description: typeof p['description'] === 'string' ? p['description'] : undefined,
       ...(input.couponCode?.trim() ? { coupon_code: input.couponCode.trim() } : {}),
     }));
+  const lineDiscounts = input.items.map(() => 0);
+  for (const p of rawPromos) {
+    const shares = Array.isArray(p?.['lines']) ? (p['lines'] as Record<string, unknown>[]) : [];
+    for (const share of shares) {
+      const at = Number(share?.['index']);
+      if (Number.isInteger(at) && at >= 0 && at < lineDiscounts.length) {
+        lineDiscounts[at] = (lineDiscounts[at] ?? 0) + num(share['discount']);
+      }
+    }
+  }
   return {
     appliedPromotions,
     totalDiscount: num(res?.['total_discount']),
+    lineDiscounts,
   };
 }
 

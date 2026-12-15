@@ -47,6 +47,8 @@ import { linkQueries, type LinkQuery } from '../lib/documentLinks';
 import { errorText, withArticle } from '../lib/format';
 import { DocumentInspector, type LinkedGroup } from './DocumentInspector';
 import { CreditNoteSheet } from './CreditNoteSheet';
+import { PartInvoiceSheet } from './PartInvoiceSheet';
+import { hasOpenLines, orderInvoiceLines } from '../lib/orderInvoicing';
 import { DocumentPaper, paperCompany } from './DocumentPaper';
 import { OpenRecordPage } from './OpenRecordPage';
 import { actionConfirmTitle } from '@erp/kit/actionRules';
@@ -139,6 +141,7 @@ function DocumentScreen({
   const [confirmEmail, setConfirmEmail] = useState(false);
   const [running, setRunning] = useState<string | null>(null);
   const [crediting, setCrediting] = useState(false);
+  const [invoicingPart, setInvoicingPart] = useState(false);
   const busy = running !== null;
 
   const doc = useErpResource(`entity:${requested.entity}:sales-doc:${id}`, (signal) =>
@@ -206,6 +209,11 @@ function DocumentScreen({
   const canPay = spec.kind !== 'credit-note' && !!payment?.payable && can('payment:create');
   const canCredit =
     spec.kind === 'invoice' && creditNoteBlock(record) === null && can('invoices:create');
+  const canInvoicePart =
+    spec.kind === 'order' &&
+    ['confirmed', 'processing'].includes(status.value) &&
+    can('invoices:create') &&
+    hasOpenLines(orderInvoiceLines(record));
   const mayEmail =
     can(`${spec.resource}:edit`) &&
     !['cancelled', 'voided'].includes(status.value) &&
@@ -306,6 +314,16 @@ function DocumentScreen({
             >
               Record payment
             </ButtonLink>
+          )}
+          {canInvoicePart && (
+            <Btn
+              variant="ghost"
+              icon={<FileText className="size-3.5" />}
+              disabled={busy}
+              onClick={() => setInvoicingPart(true)}
+            >
+              Invoice part
+            </Btn>
           )}
           {canCredit && (
             <Btn
@@ -420,6 +438,21 @@ function DocumentScreen({
             )}
           </div>
         </Sheet>
+      )}
+      {invoicingPart && (
+        <PartInvoiceSheet
+          order={record}
+          onClose={() => setInvoicingPart(false)}
+          onCreated={(result) => {
+            setInvoicingPart(false);
+            toast.push('Invoice created for part of the order', 'success');
+            invalidateErpResources('entity:SalesOrder:');
+            invalidateErpResources('entity:Invoice:');
+            invalidateErpResources('sales:');
+            const invoiceId = text(result?.['invoice_id']);
+            if (invoiceId) void navigate(documentPath('invoice', invoiceId));
+          }}
+        />
       )}
       {crediting && (
         <CreditNoteSheet

@@ -2,6 +2,7 @@ package rbac
 
 import (
 	"context"
+	authrepo "github.com/LinearBits/linear-erp/internal/modules/auth/repository"
 	"strings"
 	"time"
 
@@ -99,7 +100,7 @@ func (s *Service) prepareUserRoleAssignment(
 	if metadata.isDefault != nil && *metadata.isDefault && !assignmentMetadataEffective(metadata, time.Now().UTC()) {
 		return preparedRoleAssignment{}, apperr.Validation("default assignment must be currently effective")
 	}
-	if metadata.isActive && !rolelevel.CanAssign(resolved.Role, roleType) {
+	if metadata.isActive && !rolelevel.CanGrant(resolved.Role, roleType) {
 		return preparedRoleAssignment{}, authtypes.ErrCannotAssignRole
 	}
 	if req.IsDefault != nil && *req.IsDefault && !canChangeAssignmentDefaults(resolved) {
@@ -140,7 +141,10 @@ func (s *Service) commitUserRoleAssignment(
 			return prepareErr
 		}
 		mutation, prepareErr = s.assignPreparedRoleInTx(txCtx, prepared)
-		return prepareErr
+		if prepareErr != nil {
+			return prepareErr
+		}
+		return s.ensureAssigneeEmployee(txCtx, mutation.assignment)
 	})
 	if err != nil {
 		return roleAssignmentMutation{}, err
@@ -299,4 +303,17 @@ func (s *Service) assignPreparedRoleInTx(
 		return mutation, createErr
 	}
 	return mutation, nil
+}
+
+// ensureAssigneeEmployee gives the holder of an active company role an
+// employee record in that company, as accepting an invitation does: a member
+// given a role in a second company can then work its till.
+func (s *Service) ensureAssigneeEmployee(ctx context.Context, assignment map[string]any) error {
+	companyID := strings.TrimSpace(conv.AsString(assignment["company_id"]))
+	if companyID == "" || !userRoleAdministrativelyActive(assignment) {
+		return nil
+	}
+	return authrepo.EnsureCompanyEmployee(ctx, s.crud, s.users,
+		conv.AsString(assignment["auth_user_id"]), conv.AsString(assignment["tenant_id"]), companyID,
+		normalizeRoleType(conv.AsString(assignment["role_type"])))
 }

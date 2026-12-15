@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { canGrantRole, grantableRoles, roleLabel, summarizePermissions } from './roles';
+import {
+  canGrantRole,
+  grantableRoles,
+  managesEveryCompany,
+  roleLabel,
+  summarizePermissions,
+} from './roles';
 
 describe('role grants', () => {
   it('follows the ERP rank rule: strictly below the caller', () => {
@@ -54,5 +60,16 @@ describe('permission summary', () => {
       { resource: 'pos', actions: ['access', 'view'] },
     ]);
     expect(summarizePermissions('not json')).toEqual([]);
+  });
+});
+
+describe('managesEveryCompany', () => {
+  it('is the workspace owner and tenant admins only', () => {
+    for (const role of ['owner', 'tenant_admin', 'admin', 'platform_admin']) {
+      expect(managesEveryCompany(role)).toBe(true);
+    }
+    for (const role of ['company_admin', 'manager', 'cashier', undefined, 'unknown']) {
+      expect(managesEveryCompany(role)).toBe(false);
+    }
   });
 });

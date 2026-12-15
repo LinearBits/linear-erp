@@ -34,6 +34,11 @@ var financeManifest = pluginkit.New("finance").
 		pluginkit.Capability(plugincaps.CapPOSSessionOps),
 		// A customer statement numbers its return credits from sales.
 		pluginkit.Capability(plugincaps.CapSalesReporting),
+		// A sales order's stock holds follow its invoices (issued, voided).
+		pluginkit.Capability(plugincaps.CapSalesOrderStock),
+		// An invoice of a ticket type or a booking bills it with that app.
+		pluginkit.Capability(plugincaps.CapTicketBilling),
+		pluginkit.Capability(plugincaps.CapBookingBilling),
 	).
 	CatalogStatus("production").
 	Subscribes("company.provisioned", "finance.journal_post_requested", "finance.journal_reverse_requested").
@@ -184,7 +189,7 @@ var financeManifest = pluginkit.New("finance").
 		"approveExpense", "rejectExpense", "reimburseExpense", "cancelExpense", "recordPettyCashExpense", "recordPaidExpense",
 		"voidPaymentAccounting",
 		"applyCreditNote", "allocatePayment", "applyPaymentToOpenInvoices", "getSubledgerReconciliation", "getOpenItems",
-		"getRefundableCredit", "refundCredit",
+		"getRefundableCredit", "refundCredit", "getRevenueSchedule",
 		"submitExpenseForApproval",
 	).
 	Routes("/finance").

@@ -16,4 +16,24 @@ export interface SaleReceipt {
   }[];
   readonly customer: string;
   readonly warnings: readonly string[];
+  /** Event tickets the sale issued, printed so the customer can show them at the door. */
+  readonly tickets?: readonly SaleTicket[] | undefined;
+}
+
+export interface SaleTicket {
+  readonly code: string;
+  readonly name: string;
+}
+
+/** The `tickets` of a `processSaleTransaction` answer. */
+export function saleTickets(res: unknown): readonly SaleTicket[] {
+  const list = res && typeof res === 'object' ? (res as Record<string, unknown>)['tickets'] : null;
+  if (!Array.isArray(list)) return [];
+  return list.flatMap((raw) => {
+    if (!raw || typeof raw !== 'object') return [];
+    const row = raw as Record<string, unknown>;
+    const code = typeof row['code'] === 'string' ? row['code'].trim() : '';
+    if (!code) return [];
+    return [{ code, name: typeof row['name'] === 'string' ? row['name'] : '' }];
+  });
 }

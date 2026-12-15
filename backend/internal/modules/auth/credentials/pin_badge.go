@@ -12,7 +12,9 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/auth/access"
 	authtypes "github.com/LinearBits/linear-erp/internal/modules/auth/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/pkg/pgerr"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/identity"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -294,7 +296,7 @@ func (s *Service) verifyEmployeeAccess(
 		if err != nil || user == nil {
 			return nil, apperr.Forbidden("linked user account not found")
 		}
-		if (user.IsActive != nil && !*user.IsActive) || authtypes.StatusBlocksAuthentication(user.Status) {
+		if !identity.AccountUsable(user.IsActive, user.Status) {
 			return nil, authtypes.ErrUserSuspended
 		}
 		linkedUser = user
@@ -354,11 +356,10 @@ func (s *Service) ChangeEmployeePIN(ctx context.Context, userID, currentPIN, new
 
 // ChangeOwnPIN sets the caller's own POS PIN. It needs no employee:edit: the
 // caller proves it is them with their current PIN, checked under the failure
-// limits of a PIN sign-in so it cannot be used to guess someone's PIN.
+// limits of a PIN sign-in so it cannot be used to guess someone's PIN. A
+// first PIN needs none: there is nothing to prove against, and a new member
+// could otherwise never get one.
 func (s *Service) ChangeOwnPIN(ctx context.Context, currentPIN, newPIN string) error {
-	if strings.TrimSpace(currentPIN) == "" {
-		return apperr.Validation("enter your current PIN")
-	}
 	scope := tenant.FromContext(ctx)
 	var employee map[string]any
 	if id := strings.TrimSpace(scope.EmployeeID); id != "" {
@@ -370,7 +371,17 @@ func (s *Service) ChangeOwnPIN(ctx context.Context, currentPIN, newPIN string) e
 	if employee == nil {
 		return apperr.NotFoundMsg("you have no employee record in this company")
 	}
-	return s.ChangeEmployeePINDirect(ctx, conv.AsString(employee["id"]), currentPIN, newPIN)
+	employeeID := conv.AsString(employee["id"])
+	stored, err := s.crud.Get(ctx, "Employee", employeeID)
+	if err != nil {
+		return logging.LogInfraErrorAndReturn(ctx, "auth.employee_pin.read_failed", "auth.service", "get_employee", err)
+	}
+	if strings.TrimSpace(conv.AsString(stored["pos_pin_hash"])) == "" {
+		currentPIN = ""
+	} else if strings.TrimSpace(currentPIN) == "" {
+		return apperr.Validation("enter your current PIN")
+	}
+	return s.ChangeEmployeePINDirect(ctx, employeeID, currentPIN, newPIN)
 }
 
 // ValidatePOSPIN is the rule every POS PIN is set under: 4 to 8 digits.
@@ -413,9 +424,17 @@ func (s *Service) ChangeEmployeePINDirect(ctx context.Context, employeeID, curre
 			ctx, "auth.employee_pin.hash_failed", "auth.service", "hash_pin", err,
 		)
 	}
+	var fingerprint any
+	if fp := pinFingerprint(s.pinKey, tenant.FromContext(ctx).TenantID, newPIN); fp != "" {
+		fingerprint = fp
+	}
 	_, err = s.crud.Update(ctx, "Employee", employeeID, map[string]any{
-		"pos_pin_hash": string(hash),
+		"pos_pin_hash":        string(hash),
+		"pos_pin_fingerprint": fingerprint,
 	})
+	if pgerr.IsUniqueViolationOf(err, pinFingerprintIndex) {
+		return errPINInUse
+	}
 	if err != nil {
 		return logging.LogInfraErrorAndReturn(
 			ctx, "auth.employee_pin.update_failed", "auth.service", "update_employee", err,

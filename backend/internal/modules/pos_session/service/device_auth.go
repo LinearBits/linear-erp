@@ -66,7 +66,7 @@ func (s *service) issueTillSessionToken(
 	userID, employeeID, role string,
 ) (string, error) {
 	tokenID := uuid.NewString()
-	token, err := s.signSessionToken(tokenID, userID, employeeID, device.TenantID, device.CompanyID, role, device.ID)
+	token, err := s.signSessionToken(tokenID, userID, employeeID, device.TenantID, device.CompanyID, role, device.ID, device.RegisterID)
 	if err != nil {
 		return "", err
 	}

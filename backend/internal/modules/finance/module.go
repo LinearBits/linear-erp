@@ -74,6 +74,15 @@ func (m *FinanceModule) RegisterJobs(jdeps pluginkit.BackgroundJobDeps, register
 			jobs.RunDailyAt(ctx, pool, "recurring-journals", jobs.AdvisoryLockKeyRecurringJournals, time.Hour, recurringJournals.RunDaily)
 		},
 	})
+	revenue := service.NewRevenueRecognitionJob(pool, m.svc, enabledFn)
+	register(pluginkit.BackgroundJobSpec{
+		Name: "revenue-recognition",
+		Run: func(ctx context.Context) {
+			// 00:45 UTC daily on one replica, after the subscription renewals:
+			// recognises the deferred revenue months due by each company's local today.
+			jobs.RunDailyAt(ctx, pool, "revenue-recognition", jobs.AdvisoryLockKeyRevenueRecognition, 45*time.Minute, revenue.RunDaily)
+		},
+	})
 	ledger := m.journalRequests()
 	register(pluginkit.BackgroundJobSpec{
 		Name: "journal-request-retry",

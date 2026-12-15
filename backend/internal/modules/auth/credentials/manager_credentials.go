@@ -11,7 +11,9 @@ import (
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/LinearBits/linear-erp/internal/modules/auth/types" //nolint:depguard
+	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/identity"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/platform/validation"
@@ -148,6 +150,11 @@ func (s *Service) VerifyManagerCredentials(
 
 	// 6. Look up linked employee record for company matching and response enrichment
 	employee := s.findEmployeeWithFallback(ctx, map[string]any{"user_id": authUserID})
+	// As for a PIN approval: someone who no longer works here (left, on
+	// leave, suspended) approves nothing, whatever their login still allows.
+	if employee != nil && !employmentStatusAllowsPOS(conv.AsString(employee["employment_status"])) {
+		return types.AuthActionResponse{}, apperr.Forbidden("insufficient_role: the approver is not an active employee of this company")
+	}
 	if employee != nil && req.CompanyID != "" {
 		if !s.employeeAllowedForPOSStore(ctx, employee, req.CompanyID) {
 			return types.AuthActionResponse{}, apperr.Forbidden(
@@ -205,8 +212,7 @@ func (s *Service) verifyManagerPassword(ctx context.Context, tenantID, email, pa
 	if tenantID != "" && strings.TrimSpace(user.TenantID) != "" && user.TenantID != tenantID {
 		return nil, invalid
 	}
-	if (user.IsActive != nil && !*user.IsActive) || types.StatusBlocksAuthentication(user.Status) ||
-		(user.IsVerified != nil && !*user.IsVerified) {
+	if !identity.AccountUsable(user.IsActive, user.Status) || (user.IsVerified != nil && !*user.IsVerified) {
 		return nil, invalid
 	}
 	if bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(password)) != nil {

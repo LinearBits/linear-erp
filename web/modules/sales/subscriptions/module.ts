@@ -175,6 +175,18 @@ export default defineModule({
           hint: 'Blank uses the company currency.',
         },
         {
+          key: 'revenue_recognition',
+          label: 'Revenue recognition',
+          type: 'enum',
+          column: false,
+          defaultValue: 'immediate',
+          options: [
+            { value: 'immediate', label: 'Immediately on the invoice date' },
+            { value: 'deferred', label: 'Spread over the billing period' },
+          ],
+          hint: 'Spreading books each renewal to deferred revenue and moves an equal share into revenue at the end of every month the invoice covers.',
+        },
+        {
           key: 'display_order',
           label: 'Display order',
           type: 'integer',

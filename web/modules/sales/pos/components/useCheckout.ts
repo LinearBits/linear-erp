@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useToast } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { callErpFunction } from '@erp-platform/api/client';
@@ -9,6 +9,7 @@ import { approvalNeedFrom, type ApprovalNeed } from '../lib/approval';
 import type { CartDiscount, CartLine, CartTotals } from '../lib/cart';
 import { newIdempotencyKey } from '../lib/checkout';
 import { isGiftCardLine, issuedGiftCards, type IssuedGiftCard } from '../lib/giftCardSale';
+import { saleTickets } from '../lib/receiptTypes';
 import { printerManager } from '../lib/hardware/printerManager';
 import {
   captureOfflineQueueScope,
@@ -101,6 +102,8 @@ export function useCheckout({
   const [receipt, setReceipt] = useState<SaleReceipt | null>(null);
   /** A payment failed without a refusal: the server may have booked it. */
   const [unsettled, setUnsettled] = useState(false);
+  /** Sends the unsettled request again, unchanged, so it keeps its idempotency key. */
+  const retryRef = useRef<(() => void) | null>(null);
   const [issuedCards, setIssuedCards] = useState<readonly IssuedGiftCard[]>([]);
   const [lastSaleId, setLastSaleId] = useState('');
 
@@ -194,6 +197,7 @@ export function useCheckout({
         warnings: Array.isArray(res?.['warnings'])
           ? (res['warnings'] as unknown[]).filter((w): w is string => typeof w === 'string')
           : [],
+        tickets: saleTickets(res),
       });
       setIssuedCards(issuedGiftCards(res));
       if (saleId) {
@@ -202,11 +206,16 @@ export function useCheckout({
       }
       attempt.done();
       setUnsettled(false);
+      retryRef.current = null;
       invalidateErpResources('entity:Sale:');
       invalidateErpResources('entity:CashierSession:');
       invalidateErpResources('pos:shift-report:');
       invalidateErpResources('pos:till-summary:');
       invalidateErpResources('pos:stock:');
+      if (Array.isArray(res?.['tickets']) && res['tickets'].length > 0) {
+        invalidateErpResources('entity:IssuedTicket:');
+        invalidateErpResources('entity:TicketType:');
+      }
       if (customerId) {
         invalidateErpResources(`pos:loyalty:${customerId}`);
         invalidateErpResources(`pos:customer:${customerId}`);
@@ -226,7 +235,14 @@ export function useCheckout({
       // A refusal booked nothing: reprice for the next try. Otherwise the sale may have
       // been booked, and only the same request (same key) can safely find out.
       const need = refused ? approvalNeedFrom(err) : null;
-      if (!refused) setUnsettled(true);
+      if (!refused) {
+        setUnsettled(true);
+        retryRef.current = () => void complete(entries, summary, notes, tipAmount, approvals);
+      } else if (!(err instanceof ErpApiError && err.status === 409)) {
+        // The server weighed this request and refused it, so nothing was booked.
+        setUnsettled(false);
+        retryRef.current = null;
+      }
       if (need) {
         // A manager approves exactly this discount; the sale then goes through as it is.
         setPayError(need.refused ? null : `${message}.`);
@@ -278,6 +294,7 @@ export function useCheckout({
           if (!scopeIsCurrent(scope)) return;
           attempt.done();
           setUnsettled(false);
+          retryRef.current = null;
           onSavedOffline();
           toast.push('Connection lost — sale saved to the offline queue', 'warn');
         } catch (storageError) {
@@ -302,6 +319,8 @@ export function useCheckout({
     lastSaleId,
     unsettled,
     complete,
+    /** Sends the payment that may have booked again, exactly as it was. */
+    retryUnsettled: () => retryRef.current?.(),
     /** Before payment opens: no stale error or approval from the last try. */
     startPayment: () => {
       setPayError(null);
@@ -312,6 +331,7 @@ export function useCheckout({
     reset: () => {
       setReceipt(null);
       setUnsettled(false);
+      retryRef.current = null;
       setIssuedCards([]);
       setPayError(null);
       setApproval(null);

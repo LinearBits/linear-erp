@@ -207,6 +207,7 @@ func (s *DefaultService) ProcessSaleTransaction(
 			}
 			res = sale.BuildIdempotentResponse(existing)
 			res.GiftCards = s.replayedSaleGiftCards(txCtx, repo, p, existing.ID)
+			res.Tickets = s.replayedSaleTickets(txCtx, p, existing.ID)
 			return nil
 		}
 		if err := s.refuseDiscardedOfflineSale(txCtx, p.TenantID, p.CompanyID, p.IdempotencyKey); err != nil {
@@ -233,6 +234,10 @@ func (s *DefaultService) ProcessSaleTransaction(
 			return err
 		}
 		issuedGiftCards, err := s.issueSaleGiftCards(txCtx, p)
+		if err != nil {
+			return err
+		}
+		issuedTickets, err := s.billSaleSources(txCtx, p)
 		if err != nil {
 			return err
 		}
@@ -265,6 +270,7 @@ func (s *DefaultService) ProcessSaleTransaction(
 			Total:         p.Total,
 			Sale:          saleResult,
 			GiftCards:     issuedGiftCards,
+			Tickets:       issuedTickets,
 		}
 		return nil
 	})

@@ -28,7 +28,9 @@ func TestSaleAndReturnJournals_RelieveEachProductsInventoryAccount(t *testing.T)
 		{ProductID: "plank", Quantity: 2, UnitCost: 5},
 		{ProductID: "mug", Quantity: 3, UnitCost: 2},
 	}
-	classifyInventoryAccounts(context.Background(), crud.NewCRUDPort(mock), "t1", "c1", cogs)
+	if err := classifyInventoryAccounts(context.Background(), crud.NewCRUDPort(mock), "t1", "c1", cogs); err != nil {
+		t.Fatal(err)
+	}
 	want := map[string]float64{
 		plugincaps.FinishedGoodsInventoryAccount: 40,
 		plugincaps.RawMaterialsInventoryAccount:  10,

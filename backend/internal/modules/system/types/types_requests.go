@@ -145,6 +145,10 @@ type ProvisionTenantRequest struct {
 	// OwnerPOSPIN is the till PIN (4 to 8 digits) of the owner's employee
 	// record; empty leaves it to be set later.
 	OwnerPOSPIN string `json:"owner_pos_pin"`
+	// OwnerEmail is who owns a workspace a platform operator provisions:
+	// they sign in with LinearBits under this address. Required from an
+	// operator, ignored from anyone else (the caller is the owner).
+	OwnerEmail string `json:"owner_email"`
 
 	salesTaxRateDefaulted bool
 }
@@ -158,6 +162,7 @@ func (r *ProvisionTenantRequest) Normalize() {
 	r.Country = strings.TrimSpace(r.Country)
 	r.Phone = strings.TrimSpace(r.Phone)
 	r.OwnerPOSPIN = strings.TrimSpace(r.OwnerPOSPIN)
+	r.OwnerEmail = strings.ToLower(strings.TrimSpace(r.OwnerEmail))
 	r.applyCountryDefaults()
 }
 
@@ -222,6 +227,11 @@ func (r *ProvisionTenantRequest) Validate() error {
 	}
 	if r.SalesTaxRate != nil && (*r.SalesTaxRate < 0 || *r.SalesTaxRate >= 100) {
 		return errors.Validation("sales_tax_rate must be a percentage from 0 to below 100")
+	}
+	if r.OwnerEmail != "" {
+		if err := validation.Email("owner_email", r.OwnerEmail); err != nil {
+			return err
+		}
 	}
 	return nil
 }

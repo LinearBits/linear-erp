@@ -21,6 +21,10 @@ const AdvisoryLockKeySubscriptionRenewals int64 = 0x6c62_6a6f_620b
 // AdvisoryLockKeyDepreciation gates the daily period-end depreciation run.
 const AdvisoryLockKeyDepreciation int64 = 0x6c62_6a6f_620c
 
+// AdvisoryLockKeyRevenueRecognition gates the daily recognition of deferred
+// revenue schedule lines.
+const AdvisoryLockKeyRevenueRecognition int64 = 0x6c62_6a6f_6211
+
 // dailyLockHold is how long the replica that ran a daily job keeps holding its
 // advisory lock after the scheduled time. Every replica fires at the same wall
 // clock; holding the lock past any realistic clock skew makes the others skip

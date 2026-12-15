@@ -41,7 +41,8 @@ func TestProvisionTenantPublishesTheOwnersUserCreated(t *testing.T) {
 	}
 }
 
-// A platform operator provisioning a workspace does not join it.
+// A platform operator provisioning a workspace does not join it: the owner
+// it names does.
 func TestProvisionTenantByOperatorPublishesNoUserCreated(t *testing.T) {
 	repo := &provisioningSystemRepo{}
 	svc, _ := provisioningService(repo)
@@ -49,12 +50,14 @@ func TestProvisionTenantByOperatorPublishesNoUserCreated(t *testing.T) {
 	svc.outbox = out
 
 	ctx := tenant.WithScope(context.Background(), tenant.Scope{UserID: "operator", Role: "platform_admin"})
-	if _, err := svc.ProvisionTenant(ctx, shopRequest()); err != nil {
+	req := shopRequest()
+	req.OwnerEmail = "owner@example.com"
+	if _, err := svc.ProvisionTenant(ctx, req); err != nil {
 		t.Fatalf("ProvisionTenant: %v", err)
 	}
 	for _, e := range out.got {
-		if e.Type == events.UserCreated {
-			t.Fatalf("user.created enqueued for an operator: %+v", e)
+		if e.Type == events.UserCreated && e.EntityID != "owner-of-owner@example.com" {
+			t.Fatalf("user.created enqueued for someone other than the owner: %+v", e)
 		}
 	}
 }

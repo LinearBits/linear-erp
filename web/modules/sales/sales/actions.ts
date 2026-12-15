@@ -1,4 +1,4 @@
-import type { ErpEntityAction, ErpEntityField } from '@erp/kit/entity';
+import type { ErpEntityAction, ErpEntityField, ErpRecord } from '@erp/kit/entity';
 import { callForRecord, saveStatus } from '@erp/components/entityActions';
 import { callErpFunction } from '@erp-platform/api/client';
 
@@ -83,7 +83,7 @@ export const SALES_ORDER_ACTIONS: readonly ErpEntityAction[] = [
     from: ['confirmed', 'processing'],
     permission: 'invoices:create',
     confirm:
-      'Uses the default or only active warehouse for stock items. Open the order to choose a different warehouse.',
+      'Invoices everything the order still has open. Uses the default or only active warehouse for stock items. Open the order to choose a different warehouse, or use Invoice part for some of it.',
     run: (record, input) => {
       const warehouse = typeof input.value === 'string' ? input.value.trim() : '';
       return callErpFunction('invoiceSalesOrder', {
@@ -127,6 +127,17 @@ export const INVOICE_ACTIONS: readonly ErpEntityAction[] = [
   },
 ];
 
+/**
+ * The `applyCreditNote` key for applying this credit note, as last read, to
+ * an invoice. A retry of the same apply (a double click, a response lost on
+ * the way back) sends the same key and gets the first application back; once
+ * the note changes (`updated_at`), a new apply gets a new key.
+ */
+export function creditNoteApplyKey(note: ErpRecord, invoiceId: string): string {
+  const seen = note['updated_at'] ?? note['version'] ?? '';
+  return `credit-note-apply:${note.id}:${invoiceId}:${String(seen)}`;
+}
+
 export const CREDIT_NOTE_ACTIONS: readonly ErpEntityAction[] = [
   {
     id: 'issue',
@@ -158,6 +169,7 @@ export const CREDIT_NOTE_ACTIONS: readonly ErpEntityAction[] = [
       return callErpFunction('applyCreditNote', {
         credit_note_id: record.id,
         invoice_id: invoiceId,
+        idempotency_key: creditNoteApplyKey(record, invoiceId),
       });
     },
     done: 'Credit note applied to invoice',

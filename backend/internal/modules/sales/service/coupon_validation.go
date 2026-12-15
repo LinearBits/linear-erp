@@ -110,12 +110,16 @@ func normalizeCouponFields(data map[string]any) error {
 			return err
 		}
 	}
-	if v, ok := data["max_uses"]; ok && v != nil {
+	for _, field := range []string{"max_uses", "max_uses_per_customer"} {
+		v, ok := data[field]
+		if !ok || v == nil {
+			continue
+		}
 		n, okNum := conv.AsFloat64(v)
 		if !okNum || n < 0 || n != float64(int64(n)) {
-			return apperr.Validation("max_uses must be a non-negative whole number")
+			return apperr.Validation(field + " must be a non-negative whole number")
 		}
-		data["max_uses"] = int64(n)
+		data[field] = int64(n)
 	}
 	for _, field := range []string{"valid_from", "valid_to"} {
 		raw, ok := data[field]

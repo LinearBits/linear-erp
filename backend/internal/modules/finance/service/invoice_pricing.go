@@ -43,6 +43,12 @@ type invoiceLine struct {
 	UnitOfMeasure string               `json:"unit_of_measure,omitempty"`
 	WarehouseID   string               `json:"warehouse_id,omitempty"`
 	CreditLine    *int                 `json:"credited_invoice_line,omitempty"`
+	// SalesOrderLine is the sales order line the line bills (orderbilling).
+	SalesOrderLine *int `json:"sales_order_line,omitempty"`
+	// TicketTypeID and AppointmentID name the event admission or booking a
+	// sales invoice line bills (sourcebilling).
+	TicketTypeID  string `json:"ticket_type_id,omitempty"`
+	AppointmentID string `json:"appointment_id,omitempty"`
 	// Restock marks a sales credit note line whose goods came back.
 	Restock bool `json:"restock,omitempty"`
 	// LandedCost marks a supplier bill line without a product that charges a
@@ -321,6 +327,17 @@ func (s *DefaultService) priceInvoice(ctx context.Context, doc map[string]any) e
 		lines[i].ProductID = strings.TrimSpace(l.ProductID)
 		if kind != invoicekind.SalesCredit || strings.TrimSpace(conv.AsString(doc["credited_invoice_id"])) == "" {
 			lines[i].CreditLine = nil
+		}
+		if kind != invoicekind.Sales || strings.TrimSpace(conv.AsString(doc["sales_order_id"])) == "" {
+			lines[i].SalesOrderLine = nil
+		}
+		lines[i].TicketTypeID = strings.TrimSpace(l.TicketTypeID)
+		lines[i].AppointmentID = strings.TrimSpace(l.AppointmentID)
+		if kind != invoicekind.Sales && kind != invoicekind.SalesCredit {
+			lines[i].TicketTypeID, lines[i].AppointmentID = "", ""
+		}
+		if lines[i].TicketTypeID != "" && lines[i].AppointmentID != "" {
+			return apperr.Validation("a line bills an event ticket or a booking, not both")
 		}
 		if lines[i].ProductID == "" && strings.TrimSpace(l.Description+l.ProductName) == "" {
 			return apperr.Validation("each line needs a product or a description")

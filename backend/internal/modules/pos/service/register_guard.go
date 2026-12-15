@@ -11,8 +11,11 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/validate"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	"github.com/LinearBits/linear-erp/internal/platform/db"
+	"github.com/LinearBits/linear-erp/internal/platform/docnumber"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 type registerDomainWriteKey struct{}
@@ -67,9 +70,15 @@ func newRegisterService(deps pluginkit.ServiceDeps, sessions *crud.CompositeServ
 // registerNumberListLimit bounds the numbering scan; a company runs a handful of tills.
 const registerNumberListLimit = 1000
 
+// registerNumberSeries is the company's document sequence for register numbers.
+const registerNumberSeries = "register"
+
 // assignRegisterNumber gives a register created without a number the next one
 // in the company's REG-01, REG-02, ... sequence (archived registers keep
-// theirs), and uses it as the code when none is given.
+// theirs), and uses it as the code when none is given. In the create
+// transaction the number comes from the company's register sequence, never
+// below the first one free among its registers: two registers created at once
+// serialise on the sequence row, and the later one retries.
 func assignRegisterNumber(ctx context.Context, svc *crud.BaseService[types.Register], data map[string]any) error {
 	if data == nil || svc == nil {
 		return nil
@@ -91,6 +100,17 @@ func assignRegisterNumber(ctx context.Context, svc *crud.BaseService[types.Regis
 					next = n + 1
 				}
 			}
+		}
+		if db.TxFromContext(ctx) != nil {
+			scope, err := tenant.ResolveFromPayload(ctx, data)
+			if err != nil {
+				return err
+			}
+			allocated, err := docnumber.NextFrom(ctx, nil, scope.TenantID, scope.CompanyID, registerNumberSeries, int64(next))
+			if err != nil {
+				return err
+			}
+			next = int(allocated)
 		}
 		number = fmt.Sprintf("REG-%02d", next)
 		data["register_number"] = number

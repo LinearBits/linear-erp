@@ -53,6 +53,7 @@ var postingSymbols = []postingSymbol{
 	{"commissions_payable", "Commissions payable", "liability", "2160"},
 	{"employee_payable", "Employee reimbursements payable", "liability", "2170"},
 	{"sales_tax_payable", "Sales tax payable", "liability", "2200"},
+	{"deferred_revenue", "Deferred revenue (billed ahead of the service)", "liability", "2300"},
 	{"gift_card_liability", "Gift card liability", "liability", "2350"},
 	{"customer_credit_liability", "Customer credit liability", "liability", "2360"},
 	{"opening_balance_equity", "Opening balance equity", "equity", "3900"},

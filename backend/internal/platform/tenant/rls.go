@@ -22,15 +22,22 @@ type rlsExecConn interface {
 // (RLS_BYPASS_DATABASE_URL), whose role has BYPASSRLS.
 var ErrBypassRoleRequired = errors.New("tenant: cross-tenant scope on a connection subject to row-level security; use the RLS bypass pool")
 
+// Every statement that pins or clears the tenant also clears app.pad_session,
+// the marker the LinearBits host sets on its shared pool's connections for
+// Pad's own queries: the policy pad_platform_session grants Pad's cross-tenant
+// view only while that marker is on, so an ERP request never inherits it, even
+// one whose tenant is the system tenant. The reset restores both defaults.
 const (
-	tenantRLSSQL        = `SELECT set_config('app.tenant_id', $1, true)`
-	clearRLSSQL         = `SELECT set_config('app.tenant_id', '', true)`
-	tenantRLSSessionSQL = `SELECT set_config('app.tenant_id', $1, false)`
-	clearRLSSessionSQL  = `SELECT set_config('app.tenant_id', '', false)`
-	resetRLSSessionSQL  = `RESET app.tenant_id`
+	tenantRLSSQL        = `SELECT set_config('app.tenant_id', $1, true), set_config('app.pad_session', '', true)`
+	clearRLSSQL         = `SELECT set_config('app.tenant_id', '', true), set_config('app.pad_session', '', true)`
+	tenantRLSSessionSQL = `SELECT set_config('app.tenant_id', $1, false), set_config('app.pad_session', '', false)`
+	clearRLSSessionSQL  = `SELECT set_config('app.tenant_id', '', false), set_config('app.pad_session', '', false)`
+	// resetRLSSessionSQL has no parameters, so pgx sends it with the simple
+	// protocol, which runs both statements.
+	resetRLSSessionSQL = `RESET app.tenant_id; RESET app.pad_session`
 	// bypassRLSSQL clears the tenant and reports, in the same round trip,
 	// whether the session's role ignores row-level security.
-	bypassRLSSQL = `SELECT set_config('app.tenant_id', '', true), ` +
+	bypassRLSSQL = `SELECT set_config('app.tenant_id', '', true), set_config('app.pad_session', '', true), ` +
 		`(SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = current_user)`
 )
 
@@ -182,9 +189,9 @@ func ApplyRLSSession(ctx context.Context, tx pgx.Tx) error {
 		}
 		return nil
 	case rlsBypass:
-		var cleared string
+		var cleared, clearedPad string
 		var bypasses bool
-		if err := tx.QueryRow(ctx, bypassRLSSQL).Scan(&cleared, &bypasses); err != nil {
+		if err := tx.QueryRow(ctx, bypassRLSSQL).Scan(&cleared, &clearedPad, &bypasses); err != nil {
 			return fmt.Errorf("check bypass role: %w", err)
 		}
 		if !bypasses {

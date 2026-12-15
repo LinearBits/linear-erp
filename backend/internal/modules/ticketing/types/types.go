@@ -2,6 +2,7 @@ package types
 
 import (
 	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 )
 
@@ -27,10 +28,11 @@ func PluginSpec() entityplugin.Spec {
 		CatalogStatus:    "promoted",
 		EnabledByDefault: true,
 		Permissions:      []entityplugin.PermissionSpec{{Resource: "issuedticket", Actions: []string{"edit"}}},
+		Provides:         []pluginkit.Capability{pluginkit.Capability(plugincaps.CapTicketBilling)},
 		Entities: []entityplugin.EntitySpec{
 			// Ticket types are managed through generic CRUD; issued tickets are
 			// written only by issueTicket, redeemTicket and voidTicket.
-			{Name: EntityTicketType, Table: "ticket_types", PolicyFlags: archiveOnly, AllowedFilterFields: []string{"event_id"}},
+			{Name: EntityTicketType, Table: "ticket_types", PolicyFlags: archiveOnly, AllowedFilterFields: []string{"event_id", "product_id"}},
 			{
 				Name:            EntityIssuedTicket,
 				Table:           "issued_tickets",
@@ -40,7 +42,8 @@ func PluginSpec() entityplugin.Spec {
 				RequiredFields:  []string{"ticket_type_id", "event_id", "ticket_code"},
 				// The door looks a ticket up by its code; a type, an event and a
 				// customer each list their tickets.
-				AllowedFilterFields: []string{"ticket_type_id", "event_id", "customer_id", "ticket_code"},
+				// A sale or an invoice lists the tickets it billed.
+				AllowedFilterFields: []string{"ticket_type_id", "event_id", "customer_id", "ticket_code", "sale_id", "invoice_id"},
 				Transitions: []pluginkit.StatusTransition{
 					{From: "issued", To: "checked_in"},
 					{From: "issued", To: "voided"},

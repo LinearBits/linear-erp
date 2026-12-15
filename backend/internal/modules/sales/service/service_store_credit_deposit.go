@@ -48,6 +48,9 @@ func (s *DefaultService) DepositStoreCredit(
 	default:
 		return nil, apperr.Validation("store credit can only be bought with cash, card or bank transfer")
 	}
+	if err := s.requireTillForCash(ctx, method, req.RegisterID); err != nil {
+		return nil, err
+	}
 	resolved, err := tenant.ResolveScope(ctx, "", req.CompanyID)
 	if err != nil {
 		return nil, err

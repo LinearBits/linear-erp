@@ -20,6 +20,10 @@ type JournalRequest struct {
 	SourceNumber string `json:"source_number,omitempty"`
 	// Entry is the journal to post; Entry.DedupeKey keys the request.
 	Entry JournalEntryRequest `json:"entry"`
+	// Strict: a posting the ledger refuses (a closed period, a missing
+	// account) fails the request, and with it the caller's transaction,
+	// instead of being kept and retried. Finance being off still keeps it.
+	Strict bool `json:"strict,omitempty"`
 }
 
 // JournalReversal asks finance to undo the journal posted (or still pending)

@@ -56,6 +56,23 @@ type DefaultService struct {
 	audit         audit.Writer
 	// inviters resolves an inviter's current role when an invitation is used.
 	inviters plugincaps.AuthorizationPort
+	// accountSetup emails an account created from a shared invitation link
+	// the set-password link its address's owner chooses the password with.
+	accountSetup accountSetupSender
+}
+
+// accountSetupSender emails a new account its set-password link
+// (plugincaps.AuthServicePort); false when no email can be sent.
+type accountSetupSender interface {
+	SendAccountSetupEmail(ctx context.Context, userID string) (bool, error)
+}
+
+// WithAccountSetup lets a shared invitation link create an account whose
+// password its address's owner sets from an emailed link. Without it such a
+// link cannot create an account.
+func (s *DefaultService) WithAccountSetup(sender accountSetupSender) *DefaultService {
+	s.accountSetup = sender
+	return s
 }
 
 // WithAudit records invitation events (sent, resent, revoked, accepted).
@@ -193,10 +210,11 @@ func (s *DefaultService) CreateInvitation(ctx context.Context, in CreateInvitati
 		}
 	}
 	inv := &invtypes.Invitation{
-		Email:     addr,
-		CompanyID: in.CompanyID,
-		Role:      role,
-		InvitedBy: scope.UserID,
+		Email:      addr,
+		CompanyID:  in.CompanyID,
+		Role:       role,
+		InvitedBy:  scope.UserID,
+		LinkShared: !s.canEmailInvitations(),
 	}
 	if err := s.repo.Create(ctx, inv); err != nil {
 		return nil, apperr.Wrap("create invitation", err)
@@ -205,18 +223,26 @@ func (s *DefaultService) CreateInvitation(ctx context.Context, in CreateInvitati
 	return s.deliverInvitation(ctx, inv), nil
 }
 
-// deliverInvitation emails inv's accept link and returns the link to the
-// caller. The email carries the link, which is only absolute when a base
-// domain is configured; without one the inviter shares the link instead.
+// canEmailInvitations reports whether invitation emails can be sent: mail
+// delivery and an absolute app address (for the link) are configured.
+func (s *DefaultService) canEmailInvitations() bool {
+	return s.emailSvc != nil && s.appBase != "" && s.emailSvc.Available()
+}
+
+// deliverInvitation emails inv's accept link, or, when no email can be sent
+// (inv.LinkShared), returns the link for the inviter to share. An emailed link
+// is never returned: only the invitee's mailbox holds it, so opening it
+// proves the invitee owns the address, and the inviter cannot use it to pick
+// the new account's password.
 func (s *DefaultService) deliverInvitation(ctx context.Context, inv *invtypes.Invitation) *invtypes.CreatedInvitation {
-	emailQueued := s.emailSvc != nil && s.appBase != "" && s.emailSvc.Available()
-	if emailQueued {
-		detached := tenant.DetachedScopeContext(ctx, "invitations", "send_email", tenant.FromContext(ctx))
-		safe.Go(detached, "erp.invitations.send_email", func(ctx context.Context) {
-			s.sendInvitationEmail(ctx, inv)
-		})
+	if inv.LinkShared {
+		return &invtypes.CreatedInvitation{Invitation: *inv, InviteURL: s.inviteURL(ctx, invitationTenant(ctx, inv), inv.Token)}
 	}
-	return &invtypes.CreatedInvitation{Invitation: *inv, InviteURL: s.inviteURL(ctx, invitationTenant(ctx, inv), inv.Token), EmailQueued: emailQueued}
+	detached := tenant.DetachedScopeContext(ctx, "invitations", "send_email", tenant.FromContext(ctx))
+	safe.Go(detached, "erp.invitations.send_email", func(ctx context.Context) {
+		s.sendInvitationEmail(ctx, inv)
+	})
+	return &invtypes.CreatedInvitation{Invitation: *inv, EmailQueued: true}
 }
 
 // ResendInvitation sends a pending invitation again: a new link (the earlier
@@ -242,7 +268,7 @@ func (s *DefaultService) ResendInvitation(ctx context.Context, invitationID, com
 	if err := authorizeInviteRole(tenant.FromContext(ctx).Role, current.Role); err != nil {
 		return nil, err
 	}
-	inv, err := s.repo.Reissue(ctx, invitationID, companyID)
+	inv, err := s.repo.Reissue(ctx, invitationID, companyID, !s.canEmailInvitations())
 	if err != nil {
 		return nil, apperr.Wrap("resend invitation", err)
 	}

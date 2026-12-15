@@ -11,13 +11,17 @@ import (
 
 // allocateSaleLineDiscounts splits the order discount across sale lines, in
 // minor units of a currency with the given decimals. Client per-line
-// discounts are kept when they are consistent (each within its own line,
-// together not above the order discount); the rest of the order discount (the
-// cart-level part) is spread in proportion to each line's remaining net, by
-// largest remainder with ties to the earlier line. The result always sums to
-// the order discount (capped at the subtotal) and no line goes below zero.
-// The POS computes the same split (posCartTotals.ts allocateLineDiscounts).
-func allocateSaleLineDiscounts(gross, clientLine []float64, orderDiscount float64, decimals int) []float64 {
+// discounts (the cashier's own) are kept when they are consistent (each within
+// its own line, together not above the order discount). Each line then
+// carries the verified promotions the server placed on it (promoLine), as far
+// as the line and the rest of the order discount reach, scaled down in
+// proportion when the order discount does not cover them all. What is left
+// (a coupon, a cart discount, a promotion that did not fit its lines) is
+// spread in proportion to each line's remaining net, by largest remainder
+// with ties to the earlier line. The result always sums to the order discount
+// (capped at the subtotal) and no line goes below zero. The POS computes the
+// same split (cart.ts cartTotals).
+func allocateSaleLineDiscounts(gross, clientLine, promoLine []float64, orderDiscount float64, decimals int) []float64 {
 	n := len(gross)
 	grossM := make([]int64, n)
 	var totalGross int64
@@ -39,14 +43,29 @@ func allocateSaleLineDiscounts(gross, clientLine []float64, orderDiscount float6
 		sumLine = 0
 	}
 
+	promoM := make([]int64, n)
+	var sumPromo int64
+	for i := 0; i < n && i < len(promoLine); i++ {
+		promoM[i] = min(max(money.ToMinor(promoLine[i], decimals), 0), grossM[i]-lineM[i])
+		sumPromo += promoM[i]
+	}
+	if budget := orderM - sumLine; sumPromo > budget {
+		weights := make([]float64, n)
+		for i := range weights {
+			weights[i] = float64(promoM[i])
+		}
+		promoM = money.Allocate(budget, weights)
+		sumPromo = budget
+	}
+
 	weights := make([]float64, n)
 	for i := range weights {
-		weights[i] = float64(grossM[i] - lineM[i])
+		weights[i] = float64(grossM[i] - lineM[i] - promoM[i])
 	}
-	shares := money.Allocate(orderM-sumLine, weights)
+	shares := money.Allocate(orderM-sumLine-sumPromo, weights)
 	out := make([]float64, n)
 	for i := range out {
-		out[i] = money.FromMinor(lineM[i]+shares[i], decimals)
+		out[i] = money.FromMinor(lineM[i]+promoM[i]+shares[i], decimals)
 	}
 	return out
 }

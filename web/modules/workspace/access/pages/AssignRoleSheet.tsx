@@ -17,7 +17,7 @@ import { useErpRole } from '@erp/hooks/useErpSession';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { Sheet } from '@erp/components/Sheet';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
-import { canGrantRole, grantableRoles, roleLabel } from '../roles';
+import { canGrantRole, grantableRoles, managesEveryCompany, roleLabel } from '../roles';
 import { refreshAssignments } from '../lib/assignmentActions';
 import { endOfDay, errorText } from '../lib/format';
 
@@ -65,12 +65,17 @@ export function AssignRoleSheet({
   }, [open]);
 
   const q = search.trim();
+  // The workspace owner picks from every company's members, so someone who
+  // works in one company can be given a role in this one.
+  const acrossCompanies = managesEveryCompany(callerRole);
   const people = useErpResource(
-    open && q.length >= 2 ? `access:assignments:pick:${q}` : null,
+    open && q.length >= 2 ? `access:assignments:pick:${acrossCompanies ? 'all' : companyId}:${q}` : null,
     (signal) =>
       callErpFunction<{ readonly items?: readonly PersonOption[] | null } | null>(
         'getUsers',
-        { company_id: companyId, query: q, page: 1, size: 8 },
+        acrossCompanies
+          ? { across_companies: true, query: q, page: 1, size: 8 }
+          : { company_id: companyId, query: q, page: 1, size: 8 },
         signal,
       ),
   );
@@ -172,7 +177,15 @@ export function AssignRoleSheet({
           </div>
         ) : (
           <div className="flex flex-col gap-1">
-            <Field label="Person" required hint="Search by name or email; at least two letters.">
+            <Field
+              label="Person"
+              required
+              hint={
+                acrossCompanies
+                  ? 'Anyone in the workspace, by name or email; at least two letters.'
+                  : 'Search by name or email; at least two letters.'
+              }
+            >
               <TextInput
                 type="search"
                 autoComplete="off"

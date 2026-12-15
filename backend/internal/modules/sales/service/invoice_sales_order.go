@@ -3,12 +3,17 @@ package service
 import (
 	"context"
 	"fmt"
+	"math"
+	"strconv"
 	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/pkg/money"
+	"github.com/LinearBits/linear-erp/internal/pkg/orderbilling"
 	"github.com/LinearBits/linear-erp/internal/platform/catalogrow"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
+	"github.com/LinearBits/linear-erp/internal/platform/docpricing"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
@@ -28,10 +33,19 @@ type orderInvoiceCreator interface {
 	Create(ctx context.Context, data map[string]any) (map[string]any, error)
 }
 
-// InvoiceSalesOrderRequest issues an invoice for one sales order.
+// InvoiceSalesOrderRequest issues an invoice for one sales order: for what it
+// still has open, or for Lines when given.
 type InvoiceSalesOrderRequest struct {
-	SalesOrderID string `json:"sales_order_id"`
-	WarehouseID  string `json:"warehouse_id"`
+	SalesOrderID string                  `json:"sales_order_id"`
+	WarehouseID  string                  `json:"warehouse_id"`
+	Lines        []InvoiceSalesOrderLine `json:"lines,omitempty"`
+}
+
+// InvoiceSalesOrderLine is how much of one order line (its position on the
+// order, from 0) an invoice bills.
+type InvoiceSalesOrderLine struct {
+	Line     int     `json:"line"`
+	Quantity float64 `json:"quantity"`
 }
 
 // InvoiceSalesOrderResult names the invoice the order was fulfilled by.
@@ -42,11 +56,15 @@ type InvoiceSalesOrderResult struct {
 	OrderNumber   string `json:"order_number"`
 }
 
-// InvoiceSalesOrder issues one sales invoice from a confirmed or processing
-// order: lines, header discount and currency are copied, a warehouse is
-// required when the company has more than one, and the order becomes invoiced
-// only when that invoice is issued. A second open invoice is refused. Calling
-// it again for an order that already has an issued invoice returns that invoice.
+// InvoiceSalesOrder raises a sales invoice from a confirmed or processing
+// order for what its issued invoices left open, or for the quantities asked
+// (orderbilling): each line at the order's price and its share of the line
+// and order discounts, the order discount's rest on the invoice that bills the
+// last of it. A warehouse is required when the company has more than one.
+// Finance records the invoice on the order when it is issued (processing
+// while part is open, invoiced once all of it is billed). An order with a
+// draft invoice must issue or cancel it first. Calling it for an order with
+// nothing left open returns its latest issued invoice.
 func (s *DefaultService) InvoiceSalesOrder(ctx context.Context, req InvoiceSalesOrderRequest) (*InvoiceSalesOrderResult, error) {
 	if err := pluginkit.AuthorizationFromRegistry(s.deps.Registry).CheckPermission(ctx, "invoice", plugincaps.ActionCreate); err != nil {
 		return nil, err
@@ -68,12 +86,13 @@ func (s *DefaultService) InvoiceSalesOrder(ctx context.Context, req InvoiceSales
 		order := locked[0]
 		out.SalesOrderID = id
 		out.OrderNumber = conv.AsString(order["order_number"])
-		issued, draft, err := s.openInvoicesForSalesOrder(txCtx, order)
+		billing, err := s.salesOrderBilling(txCtx, order)
 		if err != nil {
 			return err
 		}
 		status := strings.ToLower(strings.TrimSpace(conv.AsString(order["status"])))
-		if issued != nil && (status == salesOrderInvoiced || status == salesOrderConfirmed || status == salesOrderProcessing) {
+		if billing.latest != nil && orderbilling.Closes(billing.open) && len(req.Lines) == 0 &&
+			(status == salesOrderInvoiced || status == salesOrderConfirmed || status == salesOrderProcessing) {
 			if status != salesOrderInvoiced {
 				invoiced, err := port.Update(txCtx, entitySalesOrder, id, map[string]any{"status": salesOrderInvoiced})
 				if err != nil {
@@ -83,19 +102,25 @@ func (s *DefaultService) InvoiceSalesOrder(ctx context.Context, req InvoiceSales
 					return err
 				}
 			}
-			out.InvoiceID = conv.AsString(issued["id"])
-			out.InvoiceNumber = conv.AsString(issued["invoice_number"])
+			out.InvoiceID = conv.AsString(billing.latest["id"])
+			out.InvoiceNumber = conv.AsString(billing.latest["invoice_number"])
 			return nil
 		}
-		if draft != nil {
+		if billing.draft != nil {
 			return apperr.Conflict("this sales order already has a draft invoice; issue or cancel it")
 		}
 		switch status {
-		case salesOrderConfirmed, salesOrderProcessing, salesOrderInvoiced:
+		case salesOrderConfirmed, salesOrderProcessing:
+		case salesOrderInvoiced:
+			return apperr.Conflict("this sales order is fully invoiced")
 		default:
 			return apperr.Conflict("only a confirmed or processing sales order can be invoiced; it is " + conv.AsString(order["status"]))
 		}
-		lines, err := invoiceLinesFromOrder(order["items"])
+		quantities, err := invoiceQuantities(billing.open, req.Lines)
+		if err != nil {
+			return err
+		}
+		lines, err := invoiceLinesFromOrder(order["items"], quantities)
 		if err != nil {
 			return err
 		}
@@ -132,7 +157,7 @@ func (s *DefaultService) InvoiceSalesOrder(ctx context.Context, req InvoiceSales
 			// Settings > Sales & CRM: issued at once (sent), or a draft to review.
 			"status": settings.OrderInvoiceStatus,
 		}
-		discount, err := invoiceOrderDiscount(order["discount_amount"], "sales order discount_amount")
+		discount, err := s.orderInvoiceDiscount(txCtx, order, billing, quantities)
 		if err != nil {
 			return err
 		}
@@ -179,47 +204,126 @@ func (s *DefaultService) salesInvoiceCreator() (orderInvoiceCreator, error) {
 	return svc, nil
 }
 
-// openInvoicesForSalesOrder returns the order's issued invoice and its draft,
-// ignoring cancelled and voided invoices.
-func (s *DefaultService) openInvoicesForSalesOrder(ctx context.Context, order map[string]any) (map[string]any, map[string]any, error) {
+// orderBilling is what a sales order's invoices have billed so far.
+type orderBilling struct {
+	lines []orderbilling.Line
+	// open is what each order line has left to invoice.
+	open []float64
+	// discount is the order discount the issued invoices carried.
+	discount float64
+	// latest is the order's latest issued invoice, draft its draft.
+	latest, draft map[string]any
+}
+
+// salesOrderBilling reads the order's invoices (cancelled and voided ones
+// aside): the issued ones bill it, a draft bills nothing yet.
+func (s *DefaultService) salesOrderBilling(ctx context.Context, order map[string]any) (orderBilling, error) {
+	var out orderBilling
+	var err error
+	if out.lines, err = orderbilling.ParseLines(order["items"]); err != nil {
+		return out, err
+	}
 	companyID := strings.TrimSpace(conv.AsString(order["company_id"]))
 	tenantID := strings.TrimSpace(conv.AsString(order["tenant_id"]))
-	var draft map[string]any
+	var issued [][]orderbilling.Line
 	const pageSize int32 = 200
 	for offset := int32(0); ; offset += pageSize {
 		rows, _, err := s.Repo().List(ctx, "Invoice", map[string]any{
 			"sales_order_id": conv.AsString(order["id"]), "__skip_total": true,
-			"__fields": []string{"id", "invoice_number", "status", "company_id", "tenant_id"},
+			"__fields": []string{"id", "invoice_number", "status", "company_id", "tenant_id", "items", "discount", "issued_at"},
 		}, pageSize, offset)
 		if err != nil {
-			return nil, nil, err
+			return out, err
 		}
 		for _, row := range rows {
-			if companyID != "" {
-				if other := strings.TrimSpace(conv.AsString(row["company_id"])); other != "" && other != companyID {
-					continue
-				}
+			if other := strings.TrimSpace(conv.AsString(row["company_id"])); companyID != "" && other != "" && other != companyID {
+				continue
 			}
-			if tenantID != "" {
-				if other := strings.TrimSpace(conv.AsString(row["tenant_id"])); other != "" && other != tenantID {
-					continue
-				}
+			if other := strings.TrimSpace(conv.AsString(row["tenant_id"])); tenantID != "" && other != "" && other != tenantID {
+				continue
 			}
 			switch strings.ToLower(strings.TrimSpace(conv.AsString(row["status"]))) {
 			case "cancelled", "canceled", "voided", "void":
 				continue
 			case "draft":
-				if draft == nil {
-					draft = row
+				if out.draft == nil {
+					out.draft = row
 				}
-			default:
-				return row, draft, nil
+				continue
+			}
+			lines, err := orderbilling.ParseLines(row["items"])
+			if err != nil {
+				return out, err
+			}
+			issued = append(issued, lines)
+			out.discount += math.Max(0, conv.ToFloat64(row["discount"]))
+			if out.latest == nil || conv.AsString(row["issued_at"]) > conv.AsString(out.latest["issued_at"]) {
+				out.latest = row
 			}
 		}
 		if len(rows) < int(pageSize) {
-			return nil, draft, nil
+			break
 		}
 	}
+	out.open = orderbilling.Remaining(out.lines, issued)
+	return out, nil
+}
+
+// invoiceQuantities is how much of each order line the invoice bills: what
+// is open, or what was asked, within what is open.
+func invoiceQuantities(open []float64, asked []InvoiceSalesOrderLine) ([]float64, error) {
+	out := make([]float64, len(open))
+	if len(asked) == 0 {
+		copy(out, open)
+	} else {
+		for _, a := range asked {
+			if a.Line < 0 || a.Line >= len(open) {
+				return nil, apperr.Validation(fmt.Sprintf("line %d is not on the sales order", a.Line+1))
+			}
+			if a.Quantity < 0 {
+				return nil, apperr.Validation(fmt.Sprintf("line %d needs a quantity of zero or more", a.Line+1))
+			}
+			if a.Quantity > open[a.Line]+0.00005 {
+				return nil, apperr.Validation(fmt.Sprintf("line %d has only %s left to invoice", a.Line+1, strconv.FormatFloat(math.Max(open[a.Line], 0), 'f', -1, 64)))
+			}
+			out[a.Line] += a.Quantity
+		}
+	}
+	for _, q := range out {
+		if q > 0.00005 {
+			return out, nil
+		}
+	}
+	return nil, apperr.Validation("nothing on this sales order is left to invoice")
+}
+
+// orderInvoiceDiscount is the invoice's share of the order discount
+// (orderbilling.HeaderDiscount).
+func (s *DefaultService) orderInvoiceDiscount(ctx context.Context, order map[string]any, billing orderBilling, quantities []float64) (float64, error) {
+	total, err := invoiceOrderDiscount(order["discount_amount"], "sales order discount_amount")
+	if err != nil || total == 0 {
+		return total, err
+	}
+	var d int
+	if currency := strings.TrimSpace(conv.AsString(order["currency"])); currency != "" {
+		d = money.Decimals(currency)
+	} else {
+		pricing, err := docpricing.CompanyPricing(ctx, s.Repo(), conv.AsString(order["company_id"]), "")
+		if err != nil {
+			return 0, err
+		}
+		d = pricing.Decimals
+	}
+	orderNet, invoiceNet := 0.0, 0.0
+	after := make([]float64, len(billing.open))
+	for i, l := range billing.lines {
+		orderNet += l.Net(d)
+		if quantities[i] > 0 {
+			invoiceNet += l.NetFor(quantities[i], d)
+		}
+		after[i] = billing.open[i] - quantities[i]
+	}
+	return orderbilling.HeaderDiscount(total, orderNet, invoiceNet, billing.discount, orderbilling.Closes(after), d), nil
 }
 
 func (s *DefaultService) orderHasStockLines(ctx context.Context, order map[string]any, lines []map[string]any) (bool, error) {
@@ -264,20 +368,33 @@ func invoiceOrderDiscount(raw any, field string) (float64, error) {
 	return discount, nil
 }
 
-func invoiceLinesFromOrder(items any) ([]map[string]any, error) {
+// invoiceLinesFromOrder bills quantities[i] of order line i (nil: all of
+// it), stamped with the order line it bills, its fixed discount prorated.
+func invoiceLinesFromOrder(items any, quantities []float64) ([]map[string]any, error) {
 	raw := conv.ExtractItems(items)
 	if len(raw) == 0 {
 		return nil, apperr.Validation("the sales order has no lines")
 	}
+	parsed, err := orderbilling.ParseLines(raw)
+	if err != nil {
+		return nil, err
+	}
 	lines := make([]map[string]any, 0, len(raw))
-	for _, item := range raw {
+	for i, item := range raw {
 		line, ok := item.(map[string]any)
 		if !ok {
 			return nil, apperr.Validation("items must be a list of lines")
 		}
+		quantity := parsed[i].Quantity
+		if quantities != nil {
+			if quantity = quantities[i]; quantity <= 0.00005 {
+				continue
+			}
+		}
 		mapped := map[string]any{
-			"quantity":   line["quantity"],
-			"unit_price": line["unit_price"],
+			"quantity":             quantity,
+			"unit_price":           line["unit_price"],
+			orderbilling.LineField: i,
 		}
 		if productID := strings.TrimSpace(conv.AsString(line["product_id"])); productID != "" {
 			mapped["product_id"] = productID
@@ -294,11 +411,10 @@ func invoiceLinesFromOrder(items any) ([]map[string]any, error) {
 		if uom := strings.TrimSpace(conv.AsString(line["unit_of_measure"])); uom != "" {
 			mapped["unit_of_measure"] = uom
 		}
-		discount, err := invoiceOrderDiscount(line["discount"], "sales order line discount")
-		if err != nil {
+		if _, err := invoiceOrderDiscount(line["discount"], "sales order line discount"); err != nil {
 			return nil, err
 		}
-		if discount != 0 {
+		if discount := parsed[i].DiscountFor(quantity); discount != 0 {
 			mapped["discount"] = discount
 		}
 		if discountType := strings.TrimSpace(conv.AsString(line["discount_type"])); discountType != "" {

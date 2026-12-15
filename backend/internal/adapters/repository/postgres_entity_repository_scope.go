@@ -31,10 +31,12 @@ func validatePayloadScopeMatch(entityKey string, payload map[string]any, scope t
 		if entityKey == "userrole" {
 			return nil
 		}
+		// A product or variant naming another company is refused by
+		// refuseCompanyMove with words that point at the product move.
 		if payloadCompanyID != "" &&
 			scope.CompanyID != "" &&
 			payloadCompanyID != scope.CompanyID &&
-			!canMoveEntityAcrossCompany(entityKey) {
+			!companyMovesOnlyThroughMove(entityKey) {
 			return tenant.ScopeMismatchError("company_id")
 		}
 	}

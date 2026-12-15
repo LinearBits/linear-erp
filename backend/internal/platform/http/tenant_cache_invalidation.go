@@ -67,6 +67,7 @@ func InvalidateTenantCache(tenantID string) {
 
 func forgetTenantLocally(tenantID string) {
 	tenantLookupResults.delete(tenantID)
+	forgetTenantSubscription(tenantID)
 	forgetTenantHosts(tenantID)
 	platformauth.ForgetTenantUserStatus(tenantID)
 	platformauth.DisconnectTenantWS(tenantID)

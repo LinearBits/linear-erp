@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ErpApiError } from '@erp-platform/api/http';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { giftCardLine } from '../lib/giftCardSale';
 import { summarizeTenders, type TenderEntry } from '../lib/tender';
@@ -74,6 +75,31 @@ describe('POS transaction acknowledgement', () => {
     expect(result.current.unsettled).toBe(false);
     expect(api.call.mock.calls[1]?.[1].idempotency_key).toBe(firstKey);
     expect(invalidateErpResources).toHaveBeenCalledWith('pos:till-summary:');
+  });
+
+  it('retries an unsettled sale exactly as sent, even after the cart changed', async () => {
+    const { result, rerender } = renderHook((props) => useCheckout(props), {
+      initialProps: saleProps(),
+    });
+    api.call.mockResolvedValueOnce(null);
+    await act(() => result.current.complete(tenders, summary, ''));
+    expect(result.current.unsettled).toBe(true);
+    const first = api.call.mock.calls[0]?.[1];
+    rerender({ ...saleProps(), units: [8] });
+    api.call.mockResolvedValueOnce({ sale_id: 'sale-1', total: 10 });
+    await act(async () => result.current.retryUnsettled());
+    const second = api.call.mock.calls[1]?.[1];
+    expect(second).toEqual(first);
+    expect(result.current.unsettled).toBe(false);
+  });
+
+  it('clears the unsettled state when the server refuses the same request', async () => {
+    const { result } = renderHook(() => useCheckout(saleProps()));
+    api.call.mockResolvedValueOnce(null);
+    await act(() => result.current.complete(tenders, summary, ''));
+    api.call.mockRejectedValueOnce(new ErpApiError('Out of stock', 422));
+    await act(async () => result.current.retryUnsettled());
+    expect(result.current.unsettled).toBe(false);
   });
 
   it('queues a hospitality sale offline with the tickets and table it has to settle', async () => {
@@ -175,6 +201,24 @@ describe('POS transaction acknowledgement', () => {
     expect(stored.size).toBe(0);
     act(() => result.current.reset());
     expect(result.current.issuedCards).toEqual([]);
+  });
+
+  it('prints the event tickets a sale issued on its receipt', async () => {
+    const { result } = renderHook(() => useCheckout(saleProps()));
+    api.call.mockResolvedValueOnce({
+      sale_id: 'sale-2',
+      total: 40,
+      tickets: [
+        { id: 't1', code: 'TKT-AAA', name: 'Standing', line: 0 },
+        { id: 't2', code: 'TKT-BBB', name: 'Standing', line: 0 },
+        { id: 't3', code: '', name: 'Standing', line: 0 },
+      ],
+    });
+    await act(() => result.current.complete(tenders, summary, ''));
+    expect(result.current.receipt?.tickets).toEqual([
+      { code: 'TKT-AAA', name: 'Standing' },
+      { code: 'TKT-BBB', name: 'Standing' },
+    ]);
   });
 
   it('keeps the cart when the network and persistent queue storage both fail', async () => {

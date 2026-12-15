@@ -13,6 +13,8 @@ import (
 
 // applyInboundWeightedAverageCost updates the product's cost_price, or the
 // variant's cost, using WAC inside the stock tx after its cost basis is locked.
+// A receipt that fills oversold (negative) stock also books the difference
+// between its cost and the cost those units left at (negativeStockCostVariance).
 func (s *DefaultService) applyInboundWeightedAverageCost(
 	ctx context.Context,
 	cmd stockMutationCommand,
@@ -25,6 +27,17 @@ func (s *DefaultService) applyInboundWeightedAverageCost(
 	if err != nil {
 		return err
 	}
+	variance, err := s.weighInboundCost(ctx, scope, cmd)
+	if err != nil {
+		return err
+	}
+	return s.postNegativeStockCostVariance(ctx, scope, cmd, variance)
+}
+
+// weighInboundCost blends the receipt into the moving average and reports the
+// cost variance on the oversold units it fills.
+func (s *DefaultService) weighInboundCost(ctx context.Context, scope tenant.ResolvedScope, cmd stockMutationCommand) (float64, error) {
+	var err error
 
 	// The moving average lives in cost_price, the variant's own for a
 	// variant line.
@@ -47,12 +60,12 @@ func (s *DefaultService) applyInboundWeightedAverageCost(
 	}
 	lockedRows, _, err := s.Repo().ListForUpdate(ctx, entityName, lockFilter, 1, 0)
 	if err != nil {
-		return logging.LogInfraErrorAndReturn(
+		return 0, logging.LogInfraErrorAndReturn(
 			ctx, "inventory.wac.lock_failed", "inventory.service", "lock_entity", err,
 		)
 	}
 	if len(lockedRows) == 0 {
-		return apperr.NotFound(entityName, entityID)
+		return 0, apperr.NotFound(entityName, entityID)
 	}
 	row := lockedRows[0]
 
@@ -60,15 +73,23 @@ func (s *DefaultService) applyInboundWeightedAverageCost(
 	// variant line) at the current cost with the receipt at its cost.
 	existingStock, err := s.totalOnHand(ctx, cmd.ProductID, cmd.VariantID)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	if math.IsNaN(existingStock) || math.IsInf(existingStock, 0) {
-		return apperr.Conflict("stock cost basis quantity is invalid")
+		return 0, apperr.Conflict("stock cost basis quantity is invalid")
 	}
 	// Negative on-hand (oversold under allow_negative_stock) carries no real cost
 	// basis; folding it into the weighted average corrupts cost_price (it can even
 	// drive it negative). Clamp to zero so the receipt's unit_cost sets the basis.
+	// The oversold units already left at the stored cost; filling them at the
+	// receipt's cost is a cost difference on units already sold. A stored cost
+	// that cannot be read is reset by the receipt, as on empty stock, with no
+	// difference to book.
+	variance := 0.0
 	if existingStock < 0 {
+		if relieved, _, err := storedAverageCost(row[costColumn]); err == nil {
+			variance = math.Min(-existingStock, cmd.Delta) * (cmd.UnitCost - relieved)
+		}
 		existingStock = 0
 	}
 	// Stock that came in without a cost (an add, found or opening adjustment
@@ -81,7 +102,7 @@ func (s *DefaultService) applyInboundWeightedAverageCost(
 		var ok bool
 		oldCost, ok = conv.AsFloat64(raw)
 		if !ok || oldCost < 0 || !validate.NumericFitsScale(oldCost, 10, 4) {
-			return apperr.Conflict("stock cost basis is invalid")
+			return 0, apperr.Conflict("stock cost basis is invalid")
 		}
 	}
 	receivedQty := cmd.Delta
@@ -94,18 +115,18 @@ func (s *DefaultService) applyInboundWeightedAverageCost(
 		newCost = math.Round((totalValue/totalQty)*10000) / 10000
 	}
 	if newCost < 0 || !validate.NumericFitsScale(newCost, 10, 4) {
-		return apperr.Conflict("weighted average cost exceeds the supported range")
+		return 0, apperr.Conflict("weighted average cost exceeds the supported range")
 	}
 
 	_, err = s.Repo().Update(ctx, entityName, entityID, map[string]any{
 		costColumn: newCost,
 	})
 	if err != nil {
-		return logging.LogInfraErrorAndReturn(
+		return 0, logging.LogInfraErrorAndReturn(
 			ctx, "inventory.wac.update_failed", "inventory.service", "update_cost", err,
 		)
 	}
-	return nil
+	return variance, nil
 }
 
 // withArchived widens a Product filter to archived rows: the item still

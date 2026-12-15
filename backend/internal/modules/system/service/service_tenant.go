@@ -66,10 +66,15 @@ func (s *DefaultService) ProvisionTenant(
 
 	scope := tenant.FromContext(ctx)
 	userID := strings.TrimSpace(scope.UserID)
-	// Platform operators provision tenants without becoming their workspace owner.
+	// A platform operator provisions a workspace for the owner it names,
+	// never for itself: a workspace with no owner has nobody to run it.
 	ownerID := userID
-	if scope.IsSuperAdmin() {
+	operator := scope.IsSuperAdmin()
+	if operator {
 		ownerID = ""
+		if req.OwnerEmail == "" {
+			return nil, apperr.Validation("owner_email is required: name who will own the workspace")
+		}
 	}
 	ws := repository.NewWorkspace{
 		TenantID:  uuid.NewString(),
@@ -88,6 +93,18 @@ func (s *DefaultService) ProvisionTenant(
 	salesTax := plugincaps.SalesTaxDefaults{Rate: *req.SalesTaxRate, Name: req.SalesTaxName(), Chosen: req.SalesTaxRateChosen()}
 	replay := false
 	provision := func(txCtx context.Context, _ db.Tx) error {
+		if operator {
+			id, err := s.systemRepo.ProvisioningOwnerAccount(txCtx, req.OwnerEmail)
+			if errors.Is(err, repository.ErrOwnerAccountUnavailable) {
+				return apperr.Conflict("this email belongs to a platform administrator or to an account that cannot own a workspace")
+			}
+			if err != nil {
+				return err
+			}
+			// The workspace is the owner's as if they had created it, so a
+			// repeated submit replays it and their profile links to it.
+			ownerID, ws.CreatedBy = id, id
+		}
 		if ownerID != "" {
 			if err := s.systemRepo.LockProvisioningOwner(txCtx, ownerID); err != nil {
 				return err
@@ -98,6 +115,9 @@ func (s *DefaultService) ProvisionTenant(
 			}
 			if existing.TenantID != "" {
 				if existing.Host != req.Host {
+					if operator {
+						return apperr.Conflict("this owner already has a workspace")
+					}
 					return apperr.Conflict("you already have a workspace")
 				}
 				ws.TenantID, ws.CompanyID = existing.TenantID, existing.CompanyID

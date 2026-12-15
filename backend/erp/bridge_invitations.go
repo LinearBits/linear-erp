@@ -10,6 +10,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	invservice "github.com/LinearBits/linear-erp/internal/modules/invitations/service"
+	invtypes "github.com/LinearBits/linear-erp/internal/modules/invitations/types"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
@@ -105,9 +107,10 @@ func (r *Runtime) AcceptInvitationForEmail(ctx context.Context, req AcceptInvita
 		return nil, fmt.Errorf("erp runtime is not initialized")
 	}
 	res, err := invitationAcceptance{
-		db:    r.app.DBPool(),
-		txMgr: deps.TxMgr,
-		users: pluginkit.UserWriteFromRegistry(deps.Registry),
+		db:       r.app.DBPool(),
+		txMgr:    deps.TxMgr,
+		users:    pluginkit.UserWriteFromRegistry(deps.Registry),
+		inviters: pluginkit.AuthorizationFromRegistry(deps.Registry),
 	}.accept(ctx, req)
 	if err != nil {
 		return nil, err
@@ -121,6 +124,9 @@ type invitationAcceptance struct {
 	db    rowQuerier
 	txMgr db.TxManager
 	users plugincaps.UserWritePort
+	// inviters resolves the inviter's current role, re-checked under the
+	// invitation's lock as the invitations module's own accept does.
+	inviters plugincaps.AuthorizationPort
 }
 
 func (a invitationAcceptance) accept(ctx context.Context, req AcceptInvitationRequest) (*AcceptInvitationResult, error) {
@@ -168,18 +174,25 @@ func (a invitationAcceptance) accept(ctx context.Context, req AcceptInvitationRe
 		if q == nil {
 			return fmt.Errorf("erp accept invitation: no transaction")
 		}
-		var role string
+		var role, invitedBy string
 		err := q.QueryRow(txCtx, `
-			SELECT COALESCE(role, '')
+			SELECT COALESCE(role, ''), COALESCE(invited_by, '')
 			  FROM company_invitations
 			 WHERE id = $1 AND tenant_id = $2::uuid AND lower(email) = $3
 			   AND status = 'pending' AND deleted_at IS NULL AND expires_at > now()
-			 FOR UPDATE`, invitationID, tenantID, email).Scan(&role)
+			 FOR UPDATE`, invitationID, tenantID, email).Scan(&role, &invitedBy)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrInvitationNotFound
 		}
 		if err != nil {
 			return fmt.Errorf("erp lock invitation: %w", err)
+		}
+		// An inviter demoted or removed since cannot have an earlier
+		// invitation grant what they no longer could.
+		if !invservice.InviterMayStillGrant(txCtx, a.inviters, &invtypes.Invitation{
+			ID: invitationID, TenantID: tenantID, CompanyID: companyID, Role: role, InvitedBy: invitedBy,
+		}) {
+			return &ClientError{Status: http.StatusForbidden, Message: "The person who invited you can no longer grant this role. Ask for a new invitation."}
 		}
 
 		// The member's account there: the one linked to their LinearBits

@@ -190,8 +190,16 @@ describe('platformApi', () => {
     const host = await checkTenantHostAvailability('spicehouse');
     expect(host.available).toBe(true);
 
-    const provisioned = await provisionNewTenant({ store_name: 'Spice House', host: 'spicehouse' });
+    const provisioned = await provisionNewTenant({
+      store_name: 'Spice House',
+      host: 'spicehouse',
+      owner_email: 'owner@example.com',
+    });
     expect(provisioned['tenant_id']).toBe('t-new');
+    // The operator names the workspace's owner; it never owns it itself.
+    expect(JSON.parse(String(fetchSpy.mock.calls[2]?.[1]?.body))).toMatchObject({
+      owner_email: 'owner@example.com',
+    });
 
     const revs = await fetchPlatformFeatureFlagRevisions('t-1');
     expect(revs).toHaveLength(1);

@@ -9,6 +9,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil"
@@ -343,7 +344,20 @@ func TestSettleKitchenTickets_LinksSaleClearsTableChecksAndIsolatesCompany(t *te
 	if checks, _ := svc.ListTableChecks(ctxC1, struct{}{}); fmt.Sprintf("%v", checks["checks"]) == "[]" {
 		t.Fatal("a refused settle cleared the unpaid table check")
 	}
+	// A small sale cannot close a large table: the kitchen sent a ribeye and two mocktails.
+	repo.Seed("Sale", map[string]any{"id": "sale-coffee", "tenant_id": "t1", "company_id": "c1", "status": "completed"})
+	repo.Seed("SaleItem",
+		map[string]any{"id": "si-coffee", "tenant_id": "t1", "company_id": "c1", "sale_id": "sale-coffee", "product_id": "p9", "quantity": 1},
+		map[string]any{"id": "si-coffee-drink", "tenant_id": "t1", "company_id": "c1", "sale_id": "sale-coffee", "product_id": "p2", "quantity": 1},
+	)
+	if _, err := svc.SettleKitchenTickets(ctxC1, SettleKitchenTicketsRequest{SaleID: "sale-coffee", TableLayoutID: "tbl-8"}); !apperr.IsConflict(err) {
+		t.Fatalf("a sale short of the table's tickets: err = %v, want conflict", err)
+	}
 	repo.Seed("Sale", map[string]any{"id": "sale-100", "tenant_id": "t1", "company_id": "c1", "status": "completed"})
+	repo.Seed("SaleItem",
+		map[string]any{"id": "si-100-1", "tenant_id": "t1", "company_id": "c1", "sale_id": "sale-100", "product_id": "p1", "quantity": 1},
+		map[string]any{"id": "si-100-2", "tenant_id": "t1", "company_id": "c1", "sale_id": "sale-100", "product_id": "p2", "quantity": 2},
+	)
 
 	// Settle without MarkServed: links sale_id on both, auto-serves ready drink (t2), keeps in_prep steak (t1) on KDS, and clears unpaid table check!
 	res, err := svc.SettleKitchenTickets(ctxC1, SettleKitchenTicketsRequest{
@@ -546,6 +560,10 @@ func TestHospitalityKDS_ValidatesOptionalRefsLocksRowsAndBatchesItems(t *testing
 	}
 
 	base.Seed("Sale", map[string]any{"id": "sale-ok", "tenant_id": "t1", "company_id": "c1", "status": "completed"})
+	base.Seed("SaleItem",
+		map[string]any{"id": "si-ok-1", "tenant_id": "t1", "company_id": "c1", "sale_id": "sale-ok", "product_id": "p1", "quantity": 5},
+		map[string]any{"id": "si-ok-2", "tenant_id": "t1", "company_id": "c1", "sale_id": "sale-ok", "product_id": "p2", "quantity": 10},
+	)
 	repo.forUpdateCalls = 0
 	repo.bulkStatusCalls = 0
 	repo.bulkStatusRowCnt = 0

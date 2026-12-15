@@ -134,6 +134,10 @@ function parseLine(raw: unknown): CartLine | null {
   const openPrice = openRaw !== null && openRaw > 0 ? openRaw : undefined;
   const firedRaw = finite(row['firedQuantity']);
   const firedQuantity = firedRaw !== null && firedRaw > 0 ? firedRaw : undefined;
+  const appointmentId = text(row['appointmentId']) || undefined;
+  const bookingRaw = finite(row['bookingPrice']);
+  const bookingPrice =
+    appointmentId && bookingRaw !== null && bookingRaw > 0 ? bookingRaw : undefined;
   return {
     key: text(row['key']) || `${productId}:${variantId ?? ''}`,
     productId,
@@ -150,6 +154,8 @@ function parseLine(raw: unknown): CartLine | null {
     ...(kitchenNotes ? { kitchenNotes } : {}),
     ...(openPrice !== undefined ? { openPrice } : {}),
     ...(firedQuantity !== undefined ? { firedQuantity } : {}),
+    ...(appointmentId ? { appointmentId, quantity: 1 } : {}),
+    ...(bookingPrice !== undefined ? { bookingPrice } : {}),
   };
 }
 

@@ -34,4 +34,7 @@ type AuthServiceUser struct {
 type AuthServicePort interface {
 	CreateUser(ctx context.Context, input AuthServiceCreateUserInput) (*AuthServiceUser, error)
 	SendEmailVerification(ctx context.Context, userID string) error
+	// SendAccountSetupEmail emails the account its set-password link (the
+	// address's owner chooses the password); false when no email can be sent.
+	SendAccountSetupEmail(ctx context.Context, userID string) (bool, error)
 }

@@ -129,7 +129,7 @@ func (s *DefaultService) ProcessReturn(ctx context.Context, req ProcessReturnReq
 			// client sends is not recorded on it.
 			req.RegisterID = ""
 		}
-		windowAsOf := returnWindowAsOf(req.QueuedAt, session, time.Now().UTC())
+		windowAsOf := returnWindowAsOf(session, time.Now().UTC())
 
 		validation, err := returnsPort.ValidateReturn(txCtx, plugincaps.ValidateReturnRequest{
 			TenantID:             tenantID,
@@ -162,7 +162,7 @@ func (s *DefaultService) ProcessReturn(ctx context.Context, req ProcessReturnReq
 		// batch check below read each prior return's lines.
 		priorReturns, err := listAllRows(txCtx, repo, "Return", map[string]any{
 			"sale_id": req.SaleID, "tenant_id": tenantID, "company_id": companyID, "__skip_total": true,
-			"__fields": []string{"id", "status", "total", "items", "voided_at", "voided"},
+			"__fields": []string{"id", "status", "total", "items", "voided_at", "voided", "approved_by"},
 		})
 		if err != nil {
 			return err
@@ -174,13 +174,16 @@ func (s *DefaultService) ProcessReturn(ctx context.Context, req ProcessReturnReq
 			}
 		}
 		priorReturns = completedReturns
-		refundedBefore := 0.0
+		refundedBefore, unapprovedBefore := 0.0, 0.0
 		for _, ret := range priorReturns {
 			amount, valid := conv.AsFloat64(ret["total"])
 			if !valid || amount < 0 {
 				return apperr.Validation("a prior return has an invalid refund total")
 			}
 			refundedBefore += amount
+			if strings.TrimSpace(crud.Stringify(ret["approved_by"])) == "" {
+				unapprovedBefore += amount
+			}
 		}
 		combined := refundedBefore + refund
 		d := saleRowDecimals(saleRow)
@@ -200,7 +203,7 @@ func (s *DefaultService) ProcessReturn(ctx context.Context, req ProcessReturnReq
 			return limErr
 		}
 		callerMayRefund := limErr == nil && limits.CanRefund
-		approvedBy, err := s.checkReturnRefundAuthority(txCtx, req, tenantID, companyID, d, refund, callerMayRefund, limits)
+		approvedBy, err := s.checkReturnRefundAuthority(txCtx, req, tenantID, companyID, d, refund, unapprovedBefore, callerMayRefund, limits)
 		if err != nil {
 			return err
 		}
@@ -316,6 +319,9 @@ func (s *DefaultService) ProcessReturn(ctx context.Context, req ProcessReturnReq
 			created = returnRow
 		}
 
+		if err := s.unbillReturnedItems(txCtx, saleRow, req.SaleID, returnID, req.Items); err != nil {
+			return err
+		}
 		if err := s.restockReturnLines(txCtx, tenantID, companyID, returnID, number, warehouseID, restock); err != nil {
 			return err
 		}
@@ -350,7 +356,7 @@ func (s *DefaultService) ProcessReturn(ctx context.Context, req ProcessReturnReq
 		if err := s.persistReturnTaxEntries(txCtx, repo, tenantID, companyID, created, priorReturns, validation.TaxRefund); err != nil {
 			return err
 		}
-		journalStatus, err := s.postReturnJournal(txCtx, companyID, returnID, number, saleRowDecimals(saleRow), validation.TaxRefund, tenders, restock)
+		journalStatus, err := s.postReturnJournal(txCtx, companyID, returnID, number, saleRowDecimals(saleRow), validation.TaxRefund, tenders, restock, req.QueuedAt == nil)
 		if err != nil {
 			return err
 		}
@@ -416,20 +422,41 @@ func (s *DefaultService) ProcessReturn(ctx context.Context, req ProcessReturnReq
 	return out, nil
 }
 
+// The furthest an offline return's queued time moves its return window back;
+// a queued time older than this counts as this long ago. A terminal syncs its
+// queue on an open session within hours of coming back online
+// (maxQueuedReturnAge). A force-closed session's terminal may come back much
+// later, but its queue was rung before the close
+// (maxLateQueuedReturnAge).
+const (
+	maxQueuedReturnAge     = 72 * time.Hour
+	maxLateQueuedReturnAge = 30 * 24 * time.Hour
+)
+
 // returnWindowAsOf is when an offline return was made, for its return window:
-// the time its terminal queued it, when that falls in the open hours of the
-// session it was rung on (a late return's were checked against the session's
-// close). Without a session, one whose opening time is unknown, or outside
-// those hours, the window runs to now: a client's queued_at never reaches
-// back before the session opened.
-func returnWindowAsOf(queuedAt *time.Time, session plugincaps.SaleSession, now time.Time) *time.Time {
+// the queued time the session it was rung on accepted (POS
+// AuthorizeSaleSession: within the session's open hours, or before a
+// force-closed session's close, and not after the request arrived), and never
+// further back than maxQueuedReturnAge (maxLateQueuedReturnAge for a late
+// return). Without a session, one whose opening time is unknown, or a queued
+// time the session did not accept, the window runs to now: a client's
+// queued_at never reaches back before the session opened.
+func returnWindowAsOf(session plugincaps.SaleSession, now time.Time) *time.Time {
+	queuedAt := session.QueuedAt
 	if queuedAt == nil || session.ID == "" || queuedAt.After(now) {
 		return nil
 	}
 	if session.OpenedAt.IsZero() || queuedAt.Before(session.OpenedAt) {
 		return nil
 	}
+	maxAge := maxQueuedReturnAge
+	if session.Late {
+		maxAge = maxLateQueuedReturnAge
+	}
 	at := queuedAt.UTC()
+	if floor := now.Add(-maxAge).UTC(); at.Before(floor) {
+		at = floor
+	}
 	return &at
 }
 

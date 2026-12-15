@@ -47,6 +47,7 @@ import {
   subscriptionTotals,
 } from '../lib/subscriptionsHub';
 import { SUBSCRIPTION_STATUSES } from '../statuses';
+import { DeferredRevenue } from '../ui/DeferredRevenue';
 import { NextBill } from '../ui/NextBill';
 import { StepDialog, type PendingStep } from '../ui/StepDialog';
 import { stepKey, SubList } from '../ui/SubscriptionList';
@@ -381,6 +382,7 @@ export default function SubscriptionsHubPage() {
                 )}
               </ErpSection>
             </ErpColumns>
+            <DeferredRevenue enabled={can('invoices:view')} />
           </>
         )}
       </ErpStack>

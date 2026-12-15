@@ -55,11 +55,11 @@ export const RULE_GROUPS: readonly RuleGroup[] = [
           },
           {
             key: 'cash_out_approval_threshold',
-            label: 'Cash drop that needs a supervisor',
+            label: 'Cash drops that need a supervisor',
             type: 'number',
             defaultValue: 0,
             min: 0,
-            hint: '0 means no limit.',
+            hint: 'Counted over all of a session’s drops: once they pass this, each further drop needs a supervisor. 0 means no limit.',
           },
           {
             key: 'opening_float_approval_above',

@@ -11,7 +11,8 @@ import {
   Store,
   UserCircle,
 } from 'lucide-react';
-import { defineEntitySurface } from '@erp/kit/entity';
+import { defineEntitySurface, type ErpRecord } from '@erp/kit/entity';
+import { updateEntity } from '@erp-platform/api/client';
 import { defineModule } from '@linearbits/sdk';
 
 /**
@@ -127,8 +128,35 @@ export default defineModule({
       titleField: 'name',
       defaultSort: 'name',
       searchFields: ['name', 'legal_name'],
+      // The server lets only the workspace owner and tenant admins add,
+      // archive or reopen a company, and refuses to archive one with an open
+      // till or the last one still open.
+      allowCreate: true,
       allowEdit: true,
       invalidates: ['bootstrap', 'settings:company'],
+      actions: [
+        {
+          id: 'archive',
+          label: 'Archive company',
+          danger: true,
+          confirm:
+            'Nobody can sign in to, sell in or post to an archived company until it is reopened. Its records stay.',
+          when: (record, ctx) => record['is_active'] !== false && ownsWorkspace(ctx.roles),
+          whenFields: ['is_active'],
+          unavailableReason: 'Only the workspace owner can archive a company.',
+          run: (record: ErpRecord) => updateEntity('Company', String(record['id']), { is_active: false }),
+          done: 'Company archived.',
+        },
+        {
+          id: 'reopen',
+          label: 'Reopen company',
+          when: (record, ctx) => record['is_active'] === false && ownsWorkspace(ctx.roles),
+          whenFields: ['is_active'],
+          unavailableReason: 'Only the workspace owner can reopen a company.',
+          run: (record: ErpRecord) => updateEntity('Company', String(record['id']), { is_active: true }),
+          done: 'Company reopened.',
+        },
+      ],
       fields: [
         { key: 'name', label: 'Name', type: 'text', required: true, column: true },
         { key: 'legal_name', label: 'Legal name', type: 'text', column: true },
@@ -232,3 +260,10 @@ export default defineModule({
     }),
   ],
 });
+
+/** Roles the server lets add, archive and reopen companies (`IsTenantAdminRole`). */
+const WORKSPACE_OWNER_ROLES = new Set(['owner', 'admin', 'tenant_admin', 'platform_admin']);
+
+function ownsWorkspace(roles: readonly string[] | undefined): boolean {
+  return (roles ?? []).some((role) => WORKSPACE_OWNER_ROLES.has(role.trim().toLowerCase()));
+}

@@ -172,3 +172,31 @@ describe('parked gift cards', () => {
     ]);
   });
 });
+
+describe('parked bookings', () => {
+  it('keeps the booking a line charges and its price, as one unit', () => {
+    const stored = JSON.stringify([
+      {
+        ...local,
+        lines: [
+          {
+            key: 'booking:ap-1',
+            productId: 'p1',
+            name: 'Booking: Haircut',
+            quantity: 2,
+            tax: null,
+            appointmentId: 'ap-1',
+            bookingPrice: 45,
+          },
+        ],
+      },
+    ]);
+    const [cart] = parseParked(stored, 'r1');
+    expect(cart?.lines[0]).toMatchObject({
+      key: 'booking:ap-1',
+      quantity: 1,
+      appointmentId: 'ap-1',
+      bookingPrice: 45,
+    });
+  });
+});

@@ -25,7 +25,7 @@ import (
 const invitationTTL = 7 * 24 * time.Hour
 
 const invitationColumns = `id, email, company_id, tenant_id::text, role, status,
-	invited_by, expires_at, accepted_at, created_at, updated_at`
+	invited_by, expires_at, accepted_at, created_at, updated_at, link_shared`
 
 // Repository handles persistence for company invitations. Tokens are stored
 // as SHA-256 hashes; the raw token exists only in the emailed link.
@@ -46,6 +46,7 @@ func TokenHash(token string) string {
 
 // Create inserts a pending invitation in the caller's tenant with a fresh
 // random token, returned once in inv.Token for the invitation email.
+// inv.LinkShared records whether that link also goes back to the inviter.
 func (r *Repository) Create(ctx context.Context, inv *types.Invitation) error {
 	tokenBytes := make([]byte, 32)
 	if _, err := rand.Read(tokenBytes); err != nil {
@@ -64,11 +65,11 @@ func (r *Repository) Create(ctx context.Context, inv *types.Invitation) error {
 	}
 
 	_, err := r.Querier(ctx).Exec(ctx, `INSERT INTO company_invitations
-		(id, email, company_id, tenant_id, role, status, invited_by, token_hash, expires_at, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+		(id, email, company_id, tenant_id, role, status, invited_by, token_hash, expires_at, created_at, updated_at, link_shared)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
 		inv.ID, inv.Email, inv.CompanyID, inv.TenantID,
 		inv.Role, inv.Status, inv.InvitedBy, TokenHash(inv.Token),
-		inv.ExpiresAt, inv.CreatedAt, inv.UpdatedAt,
+		inv.ExpiresAt, inv.CreatedAt, inv.UpdatedAt, inv.LinkShared,
 	)
 	if err != nil {
 		// uq_company_invitations_pending_email backs the duplicate pre-check
@@ -178,8 +179,9 @@ func (r *Repository) GetByID(ctx context.Context, id, companyID string) (*types.
 
 // Reissue gives a pending invitation of the company in the caller's tenant a
 // fresh token and a full lifetime from now: the earlier link stops working.
-// An expired one is renewed too. Nil when no pending invitation has that id.
-func (r *Repository) Reissue(ctx context.Context, id, companyID string) (*types.Invitation, error) {
+// An expired one is renewed too, and linkShared records whether the new link
+// also goes back to the inviter. Nil when no pending invitation has that id.
+func (r *Repository) Reissue(ctx context.Context, id, companyID string, linkShared bool) (*types.Invitation, error) {
 	tokenBytes := make([]byte, 32)
 	if _, err := rand.Read(tokenBytes); err != nil {
 		return nil, fmt.Errorf("generate invitation token: %w", err)
@@ -188,11 +190,11 @@ func (r *Repository) Reissue(ctx context.Context, id, companyID string) (*types.
 	now := time.Now()
 	inv, err := scanInvitation(r.Querier(ctx).QueryRow(ctx,
 		`UPDATE company_invitations
-		 SET token_hash = $4, expires_at = $5, updated_at = $6
+		 SET token_hash = $4, expires_at = $5, updated_at = $6, link_shared = $7
 		 WHERE id = $1 AND company_id = $2 AND tenant_id = $3
 		   AND status = 'pending' AND deleted_at IS NULL
 		 RETURNING `+invitationColumns,
-		id, companyID, tenant.FromContext(ctx).TenantID, TokenHash(token), now.Add(invitationTTL), now))
+		id, companyID, tenant.FromContext(ctx).TenantID, TokenHash(token), now.Add(invitationTTL), now, linkShared))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -226,7 +228,7 @@ func scanInvitation(row pgx.Row) (*types.Invitation, error) {
 	err := row.Scan(
 		&inv.ID, &inv.Email, &inv.CompanyID, &inv.TenantID,
 		&inv.Role, &inv.Status, &inv.InvitedBy,
-		&inv.ExpiresAt, &inv.AcceptedAt, &inv.CreatedAt, &inv.UpdatedAt,
+		&inv.ExpiresAt, &inv.AcceptedAt, &inv.CreatedAt, &inv.UpdatedAt, &inv.LinkShared,
 	)
 	return inv, err
 }

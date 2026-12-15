@@ -11,6 +11,7 @@ import (
 	authtypes "github.com/LinearBits/linear-erp/internal/modules/auth/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/identity"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -44,6 +45,11 @@ func checkUserStatus(ctx context.Context, user *authtypes.User, s *Service) erro
 	if user.IsActive != nil && !*user.IsActive {
 		return authtypes.ErrUserDeactivated
 	}
+	// The per-request check, refresh, the till and API keys refuse the same
+	// accounts (identity.AccountUsable); the status only picks the answer.
+	if identity.AccountStatusUsable(user.Status) {
+		return nil
+	}
 	switch strings.ToLower(strings.TrimSpace(user.Status)) {
 	case "suspended":
 		return logging.LogDomainErrorAndReturn(
@@ -52,14 +58,6 @@ func checkUserStatus(ctx context.Context, user *authtypes.User, s *Service) erro
 			"auth.service",
 			"status_check",
 			authtypes.ErrUserSuspended,
-		)
-	case "inactive", "disabled", "deactivated", "terminated", "locked":
-		return logging.LogDomainErrorAndReturn(
-			ctx,
-			"auth.login.inactive",
-			"auth.service",
-			"status_check",
-			authtypes.ErrUserDeactivated,
 		)
 	case "deleted", "banned":
 		return logging.LogDomainErrorAndReturn(
@@ -70,7 +68,13 @@ func checkUserStatus(ctx context.Context, user *authtypes.User, s *Service) erro
 			authtypes.ErrInvalidCredentials,
 		)
 	}
-	return nil
+	return logging.LogDomainErrorAndReturn(
+		ctx,
+		"auth.login.inactive",
+		"auth.service",
+		"status_check",
+		authtypes.ErrUserDeactivated,
+	)
 }
 
 func checkSessionUser(ctx context.Context, user *authtypes.User, s *Service) error {

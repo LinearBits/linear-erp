@@ -13,7 +13,7 @@ func TestIssueSessionToken_RejectsMissingCompany(t *testing.T) {
 	svc := &service{deps: pluginkit.ServiceDeps{JWT: newStubJWTManager()}, sessionTTL: 30 * time.Minute}
 	for _, role := range []string{types.RoleCashier, types.RoleSupervisor, types.RolePosAdmin} {
 		for _, companyID := range []string{"", " \t "} {
-			token, err := svc.signSessionToken("", "cashier", "", "tenant", companyID, role, "")
+			token, err := svc.signSessionToken("", "cashier", "", "tenant", companyID, role, "", "")
 			if token != "" || apperr.ToCode(err) != apperr.CodeUnauthorized {
 				t.Fatalf("role %s company %q: token must be empty and issuance unauthorized, got %v", role, companyID, err)
 			}

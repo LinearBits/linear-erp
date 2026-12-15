@@ -132,7 +132,7 @@ func TestCashierLogout_RevokesEachCashierRoleAndRetainsPairing(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			cashierToken, err := svc.signSessionToken("", "user-1", "", testTenantID, testCompanyID, role, "")
+			cashierToken, err := svc.signSessionToken("", "user-1", "", testTenantID, testCompanyID, role, "", "")
 			if err != nil {
 				t.Fatal(err)
 			}

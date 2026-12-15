@@ -1,0 +1,111 @@
+package service
+
+import (
+	"context"
+	"strings"
+
+	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/pkg/invoicekind"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/sourcebilling"
+)
+
+func invoiceBillingSource(row map[string]any) plugincaps.BillingSource {
+	return plugincaps.BillingSource{
+		Type:       plugincaps.BillingSourceInvoice,
+		ID:         crud.Stringify(row["id"]),
+		Number:     crud.Stringify(row["invoice_number"]),
+		CustomerID: strings.TrimSpace(crud.Stringify(row["customer_id"])),
+		Currency:   strings.TrimSpace(crud.Stringify(row["currency"])),
+	}
+}
+
+// billInvoiceSources runs when an invoice is issued. A sales invoice issues
+// the event tickets and claims the bookings its lines sell (a till sale's
+// invoice does not: the sale did). A sales credit note gives back the tickets
+// and bookings of the invoice lines it credits.
+func (s *DefaultService) billInvoiceSources(ctx context.Context, kind invoicekind.Kind, row map[string]any) error {
+	if s.deps.Registry == nil {
+		return nil
+	}
+	switch {
+	case kind == invoicekind.Sales && !invoiceIsPOSSale(row):
+		lines, err := sourcebilling.ItemLines(row["items"])
+		if err != nil {
+			return err
+		}
+		_, err = sourcebilling.Bill(ctx, s.deps.Registry, invoiceBillingSource(row), lines)
+		return err
+	case kind == invoicekind.SalesCredit:
+		return s.eachCreditedSourceLine(ctx, row, func(src plugincaps.BillingSource, rev plugincaps.BillingReversal) error {
+			return sourcebilling.Reverse(ctx, s.deps.Registry, src, rev)
+		})
+	}
+	return nil
+}
+
+// unbillInvoiceSources runs when an issued invoice is voided: a sales
+// invoice gives back its tickets and bookings; a voided credit note takes
+// back what it gave (or refuses: a voided ticket can't be reinstated).
+func (s *DefaultService) unbillInvoiceSources(ctx context.Context, kind invoicekind.Kind, old map[string]any) error {
+	if s.deps.Registry == nil {
+		return nil
+	}
+	switch {
+	case kind == invoicekind.Sales && !invoiceIsPOSSale(old):
+		return sourcebilling.Reverse(ctx, s.deps.Registry, invoiceBillingSource(old), plugincaps.BillingReversal{
+			Reason: "invoice " + crud.Stringify(old["invoice_number"]) + " voided",
+			Ref:    "void:invoice:" + crud.Stringify(old["id"]),
+		})
+	case kind == invoicekind.SalesCredit:
+		return s.eachCreditedSourceLine(ctx, old, func(src plugincaps.BillingSource, rev plugincaps.BillingReversal) error {
+			return sourcebilling.Undo(ctx, s.deps.Registry, src, rev)
+		})
+	}
+	return nil
+}
+
+// eachCreditedSourceLine calls fn for each credit note line naming the
+// invoice line it credits, with the invoice as the billing source.
+func (s *DefaultService) eachCreditedSourceLine(ctx context.Context, note map[string]any, fn func(plugincaps.BillingSource, plugincaps.BillingReversal) error) error {
+	invoiceID := strings.TrimSpace(crud.Stringify(note["credited_invoice_id"]))
+	if invoiceID == "" {
+		return nil
+	}
+	var credited []map[string]any
+	for _, raw := range conv.ExtractItems(note["items"]) {
+		if item, ok := raw.(map[string]any); ok && item["credited_invoice_line"] != nil {
+			credited = append(credited, item)
+		}
+	}
+	if len(credited) == 0 {
+		return nil
+	}
+	invoice, err := s.invoices.Repo().Get(ctx, "Invoice", invoiceID)
+	if err != nil || invoice == nil || invoiceIsPOSSale(invoice) {
+		return err
+	}
+	invoiceItems := conv.ExtractItems(invoice["items"])
+	src := invoiceBillingSource(invoice)
+	ref := crud.Stringify(note["id"])
+	reason := "credit note " + crud.Stringify(note["invoice_number"])
+	for _, item := range credited {
+		idx, ok := conv.AsFloat64(item["credited_invoice_line"])
+		if !ok || idx < 0 || int(idx) >= len(invoiceItems) {
+			continue
+		}
+		line := int(idx)
+		rev := plugincaps.BillingReversal{Line: &line, Quantity: conv.ToFloat64(item["quantity"]), Reason: reason, Ref: ref}
+		if orig, ok := invoiceItems[line].(map[string]any); ok {
+			rev.AppointmentID = strings.TrimSpace(crud.Stringify(orig[sourcebilling.FieldAppointment]))
+		}
+		if rev.Quantity <= 0 {
+			continue
+		}
+		if err := fn(src, rev); err != nil {
+			return err
+		}
+	}
+	return nil
+}

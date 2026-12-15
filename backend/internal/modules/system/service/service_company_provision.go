@@ -41,6 +41,10 @@ func (s *DefaultService) provisionCompany(ctx context.Context, data map[string]a
 		if err := prov.EnsureCompanyAdminRoleCompanyScope(ctx, createdBy, tenantID, companyID, time.Now().UTC()); err != nil {
 			return err
 		}
+		// The creator runs the new company's till and cash too.
+		if err := s.ensureOwnerEmployee(ctx, prov, createdBy, tenantID, companyID, ""); err != nil {
+			return err
+		}
 	}
 	return events.PublishDomainEvent(ctx, s.eventBus, s.outbox, events.CompanyProvisioned,
 		tenantID, companyID, companyID, "Company", map[string]any{

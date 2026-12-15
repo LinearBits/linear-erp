@@ -72,6 +72,7 @@
     "commissions_payable": "liability",
     "employee_payable": "liability",
     "sales_tax_payable": "liability",
+    "deferred_revenue": "liability",
     "gift_card_liability": "liability",
     "customer_credit_liability": "liability",
     "opening_balance_equity": "equity",

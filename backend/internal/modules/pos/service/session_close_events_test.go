@@ -256,3 +256,46 @@ func TestCloseSession_RecordsOtherTakings(t *testing.T) {
 		t.Fatalf("total_other = %v, want 39.5 (gift card + bank transfer + store credit)", stored["total_other"])
 	}
 }
+
+// The cash-out limit holds for the session's drops together: a drop split
+// into smaller ones still needs a supervisor once the drops pass the limit.
+func TestCashOutApprovalLimitIsCumulativePerSession(t *testing.T) {
+	f := newCloseFixture(t, map[string]any{"opening_balance": 500.0})
+	f.repo.Seed("SystemSetting", map[string]any{
+		"id": "ss-1", "tenant_id": "t1", "company_id": "c1", "category": possettings.Category,
+		"setting_key": possettings.KeyCashOutApprovalThreshold, "setting_value": "100",
+	})
+	drop := func(ctx context.Context, amount float64, key string) error {
+		_, err := f.svc.RecordDrawerCash(ctx, RecordDrawerCashRequest{
+			RegisterID: "reg-1", SessionID: "sess-1", MovementType: types.CashMovementDrop,
+			Amount: amount, Reason: "Safe drop", IdempotencyKey: key,
+		})
+		return err
+	}
+	if err := drop(f.ctx, 60, "k-1"); err != nil {
+		t.Fatalf("first drop under the limit: %v", err)
+	}
+	if err := drop(f.ctx, 40, "k-2"); err != nil {
+		t.Fatalf("drops reaching the limit exactly: %v", err)
+	}
+	err := drop(f.ctx, 10, "k-3")
+	var details map[string]any
+	var appErr *apperr.AppError
+	if errors.As(err, &appErr) {
+		details, _ = appErr.Details.(map[string]any)
+	}
+	if !apperr.IsForbidden(err) || details["reason"] != cashOutApprovalRequiredReason || details["amount"] != 10.0 || details["session_drops"] != 100.0 {
+		t.Fatalf("drop past the session's limit err = %v details = %v, want cash_out_approval_required", err, details)
+	}
+	// A cash-in is not a drop and does not count.
+	if _, err := f.svc.RecordDrawerCash(f.ctx, RecordDrawerCashRequest{
+		RegisterID: "reg-1", SessionID: "sess-1", MovementType: types.CashMovementCashIn,
+		Amount: 500, Reason: "Float", IdempotencyKey: "k-4",
+	}); err != nil {
+		t.Fatalf("cash in: %v", err)
+	}
+	manager := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "m1", Role: "manager"})
+	if err := drop(manager, 10, "k-5"); err != nil {
+		t.Fatalf("a manager's drop needs no approval: %v", err)
+	}
+}

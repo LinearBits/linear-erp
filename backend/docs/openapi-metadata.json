@@ -1444,7 +1444,9 @@
       "customer_id",
       "service_id",
       "staff_id",
-      "appointment_start"
+      "appointment_start",
+      "invoice_id",
+      "sale_id"
     ],
     "approvalchain": [
       "id",
@@ -2265,7 +2267,9 @@
       "ticket_type_id",
       "event_id",
       "customer_id",
-      "ticket_code"
+      "ticket_code",
+      "sale_id",
+      "invoice_id"
     ],
     "jobapplication": [
       "id",
@@ -3025,7 +3029,8 @@
       "deleted_at",
       "archived",
       "name",
-      "number"
+      "number",
+      "is_system_role"
     ],
     "rolepermission": [
       "id",
@@ -3555,7 +3560,8 @@
       "archived",
       "name",
       "number",
-      "event_id"
+      "event_id",
+      "product_id"
     ],
     "timelog": [
       "id",
@@ -4072,6 +4078,7 @@
     "assignUserRole",
     "assignUserRoles",
     "awardRfq",
+    "billBooking",
     "billPurchaseOrder",
     "bulkUpdateProducts",
     "bulkUpdateUserRoles",
@@ -4101,6 +4108,7 @@
     "closeFiscalPeriod",
     "closeSupportCase",
     "closeTicket",
+    "completeBooking",
     "completeEvent",
     "completeTrainingEnrollment",
     "confirmBooking",
@@ -4122,6 +4130,7 @@
     "deleteWidgetInstance",
     "depositStoreCredit",
     "discardOfflineSale",
+    "dismissRefusedStockPosting",
     "disposeAsset",
     "documentLocking",
     "duplicateVariant",
@@ -4206,6 +4215,7 @@
     "getRecentSales",
     "getRefundableCredit",
     "getReturnMetrics",
+    "getRevenueSchedule",
     "getSaleExchangeCredit",
     "getSaleReceipt",
     "getSaleTaxRates",
@@ -4247,6 +4257,7 @@
     "listMentionableMembers",
     "listPendingRefunds",
     "listPendingSaleJournals",
+    "listRefusedStockPostings",
     "listReportDatasets",
     "listReportFieldValues",
     "listRoleAssignments",
@@ -4332,6 +4343,7 @@
     "resumeSubscription",
     "retryDeadLetter",
     "retryPendingSaleJournals",
+    "retryRefusedStockPosting",
     "returnToSupplier",
     "revalueForeignCurrency",
     "reverseJournal",
@@ -4473,6 +4485,7 @@
     "getRecentSales",
     "getRefundableCredit",
     "getReturnMetrics",
+    "getRevenueSchedule",
     "getSaleExchangeCredit",
     "getSaleReceipt",
     "getSaleTaxRates",
@@ -4506,6 +4519,7 @@
     "listMentionableMembers",
     "listPendingRefunds",
     "listPendingSaleJournals",
+    "listRefusedStockPostings",
     "listReportDatasets",
     "listReportFieldValues",
     "listRoleAssignments",

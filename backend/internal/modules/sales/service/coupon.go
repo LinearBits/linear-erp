@@ -128,7 +128,8 @@ func couponRedeemedBySale(ctx context.Context, repo plugincaps.CRUDPort, tenantI
 // redeemLockedCoupon consumes one use of coupon for saleID, recording the
 // discount it gave. The caller holds the coupon row FOR UPDATE inside its
 // transaction and has checked that the sale has not redeemed it yet, so the
-// usage count below cannot race. A reached use limit is a Conflict.
+// usage counts below cannot race: every redemption of the coupon waits on that
+// lock. A reached use limit, overall or for the customer, is a Conflict.
 func redeemLockedCoupon(
 	ctx context.Context,
 	repo plugincaps.CRUDPort,
@@ -144,6 +145,10 @@ func redeemLockedCoupon(
 	if maxUses > 0 && currentUses >= maxUses {
 		return apperr.Conflict(fmt.Sprintf("coupon %s has reached its usage limit", code))
 	}
+	customerID = strings.TrimSpace(customerID)
+	if err := checkCouponCustomerLimit(ctx, repo, tenantID, coupon, customerID); err != nil {
+		return err
+	}
 
 	redemption := map[string]any{
 		"id":              uuid.New().String(),
@@ -154,7 +159,7 @@ func redeemLockedCoupon(
 		"discount_amount": discount,
 		"released":        false,
 	}
-	if customerID = strings.TrimSpace(customerID); customerID != "" {
+	if customerID != "" {
 		redemption["customer_id"] = customerID
 	}
 	if _, err := repo.Create(ctx, couponRedemptionEntity, redemption); err != nil {
@@ -165,6 +170,36 @@ func redeemLockedCoupon(
 		"updated_at":   time.Now(),
 	}); err != nil {
 		return logging.LogInfraErrorAndReturn(ctx, "sales.coupon.update_failed", "sales.coupon", "redeem", err)
+	}
+	return nil
+}
+
+// checkCouponCustomerLimit applies the coupon's max_uses_per_customer (unset
+// or 0: no limit). A limited coupon needs a customer on the sale, who may hold
+// at most that many live (unreleased) redemptions of it; a voided sale's
+// redemption is released and no longer counts.
+func checkCouponCustomerLimit(ctx context.Context, repo plugincaps.CRUDPort, tenantID string, coupon map[string]any, customerID string) error {
+	limit := int64(conv.ToFloat64(coupon["max_uses_per_customer"]))
+	if limit <= 0 {
+		return nil
+	}
+	code := crud.Stringify(coupon["code"])
+	if customerID == "" {
+		return apperr.Validation(fmt.Sprintf("coupon %s is limited per customer; add the customer to the sale", code)).
+			WithDetails(map[string]any{"reason": "coupon_needs_customer"})
+	}
+	used, err := repo.Count(ctx, couponRedemptionEntity, map[string]any{
+		"tenant_id":   tenantID,
+		"coupon_id":   crud.Stringify(coupon["id"]),
+		"customer_id": customerID,
+		"released":    false,
+	})
+	if err != nil {
+		return logging.LogInfraErrorAndReturn(ctx, "sales.coupon.customer_uses_failed", "sales.coupon", "redeem", err)
+	}
+	if used >= limit {
+		return apperr.Conflict(fmt.Sprintf("coupon %s has reached its limit for this customer", code)).
+			WithDetails(map[string]any{"reason": "coupon_customer_limit"})
 	}
 	return nil
 }

@@ -3,6 +3,7 @@ package tenant
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -168,5 +169,22 @@ func TestNeedsBypass(t *testing.T) {
 	}
 	if NeedsBypass(context.Background()) {
 		t.Fatal("a bare context must not need the bypass pool")
+	}
+}
+
+// Pinning, clearing or resetting a tenant also handles the host's Pad session
+// marker, so an ERP request never matches the Pad-only policy
+// pad_platform_session, even when its tenant is the system tenant.
+func TestRLSStatementsClearThePadSessionMarker(t *testing.T) {
+	for name, sql := range map[string]string{
+		"tenant tx": tenantRLSSQL, "clear tx": clearRLSSQL, "bypass tx": bypassRLSSQL,
+		"tenant session": tenantRLSSessionSQL, "clear session": clearRLSSessionSQL,
+	} {
+		if !strings.Contains(sql, "set_config('app.pad_session', ''") {
+			t.Errorf("%s: %q leaves app.pad_session set", name, sql)
+		}
+	}
+	if !strings.Contains(resetRLSSessionSQL, "RESET app.pad_session") {
+		t.Errorf("reset %q does not restore app.pad_session", resetRLSSessionSQL)
 	}
 }

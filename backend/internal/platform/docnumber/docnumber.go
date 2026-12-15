@@ -36,6 +36,31 @@ func Next(ctx context.Context, q db.DBTX, tenantID, companyID, series string) (i
 	return value, nil
 }
 
+// NextFrom is Next for a series whose numbers people can also type by hand:
+// it never returns less than floor, the first number the caller found free
+// among the records, and moves the series past what it returns. Concurrent
+// callers serialise on the series row as with Next.
+func NextFrom(ctx context.Context, q db.DBTX, tenantID, companyID, series string, floor int64) (int64, error) {
+	q, err := sequenceQuerier(ctx, q, tenantID, companyID)
+	if err != nil {
+		return 0, err
+	}
+	if floor < 1 {
+		floor = 1
+	}
+	var value int64
+	err = q.QueryRow(ctx, `
+		INSERT INTO document_sequences (tenant_id, company_id, series, next_value)
+		VALUES ($1::uuid, $2, $3, $4::bigint + 1)
+		ON CONFLICT (tenant_id, company_id, series)
+		DO UPDATE SET next_value = GREATEST(document_sequences.next_value, $4::bigint) + 1, updated_at = NOW()
+		RETURNING next_value - 1`, tenantID, companyID, series, floor).Scan(&value)
+	if err != nil {
+		return 0, fmt.Errorf("allocate %s number: %w", series, err)
+	}
+	return value, nil
+}
+
 // ErrNumberTaken reports that another transaction claimed the number first;
 // the caller retries its transaction with a fresh Peek.
 var ErrNumberTaken = errors.New("document number was taken by another transaction")

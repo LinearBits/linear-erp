@@ -1011,9 +1011,9 @@ func (s *stubUserRepo) DeleteIdentity(_ context.Context, u *types.User) error {
 	return nil
 }
 
-func (s *stubUserRepo) HasOtherActiveAdmin(_ context.Context, _, userID string) (bool, error) {
+func (s *stubUserRepo) HasOtherActiveAdmin(_ context.Context, _, userID string, tenantWide bool) (bool, error) {
 	for id, role := range s.rolesByUserID {
-		if id != userID && (role == "company_admin" || role == "tenant_admin") {
+		if id != userID && (role == "tenant_admin" || (!tenantWide && role == "company_admin")) {
 			return true, nil
 		}
 	}

@@ -1,5 +1,5 @@
 import { useCallback, useSyncExternalStore } from 'react';
-import { canAccessPermission } from '@linearbits/sdk';
+import { canAccessPermission, type PermissionMap } from '@linearbits/sdk';
 import { setCompanyTimeZone } from '@erp/kit/days';
 import '@erp/platform/rbacAliases';
 import {
@@ -26,18 +26,40 @@ export function useErpBootstrap(): ErpResource<ErpBootstrap> {
 }
 
 /**
+ * What a permission check reads: the loaded permission map, `all` when there
+ * is nothing to gate by, or `none` while the workspace's permissions are
+ * unknown. A loaded bootstrap without a permission payload (an older tenant)
+ * hides nothing; neither does no open company workspace (personal mode, where
+ * module access decides). An open workspace whose bootstrap is still loading
+ * or failed grants nothing until it loads.
+ */
+export type ErpPermissionGate = PermissionMap | 'all' | 'none';
+
+export function erpPermissionGate(
+  session: ErpSessionState,
+  bootstrap: ErpBootstrap | undefined,
+): ErpPermissionGate {
+  if (session.status !== 'ready') return 'all';
+  if (!bootstrap) return 'none';
+  return bootstrap.permissions ?? 'all';
+}
+
+/** Whether `gate` allows `permission`; a screen that names none is always allowed. */
+export function gateAllows(gate: ErpPermissionGate, permission: string | undefined): boolean {
+  if (!permission || gate === 'all') return true;
+  if (gate === 'none') return false;
+  return canAccessPermission(gate, permission);
+}
+
+/**
  * Permission check for UI affordances. The server authorizes every call; this
- * only hides what would be refused. Without a permission payload (older
- * tenants) nothing is hidden.
+ * only hides what would be refused (see `erpPermissionGate`).
  */
 export function useErpCan(): (permission: string | undefined) => boolean {
+  const session = useErpSession();
   const { data } = useErpBootstrap();
-  const permissions = data?.permissions ?? null;
-  return useCallback(
-    (permission: string | undefined) =>
-      permissions === null || canAccessPermission(permissions, permission),
-    [permissions],
-  );
+  const gate = erpPermissionGate(session, data);
+  return useCallback((permission: string | undefined) => gateAllows(gate, permission), [gate]);
 }
 
 /**
@@ -48,6 +70,17 @@ export function useErpCan(): (permission: string | undefined) => boolean {
  */
 export function useErpRole(): string | undefined {
   return useErpBootstrap().data?.role;
+}
+
+/**
+ * The open company's id: the one the session chose, else the one the server
+ * opened (a session that named none lands there). Undefined until either is known.
+ */
+export function useErpCompanyId(): string | undefined {
+  const session = useErpSession();
+  const { data } = useErpBootstrap();
+  const opened = session.status === 'ready' ? session.selection.companyId : undefined;
+  return opened || data?.companyId || undefined;
 }
 
 /** The open company (its currency and time zone), once the bootstrap has loaded. */

@@ -62,6 +62,11 @@ func TestPINRoleTierCountsOnlyAccountRolesInForce(t *testing.T) {
 			valid_from timestamptz, expires_at timestamptz, deleted_at timestamptz, role_id text
 		);
 		CREATE TABLE roles (id text PRIMARY KEY, name text, deleted_at timestamptz);
+		CREATE TABLE companies (
+			id text PRIMARY KEY, tenant_id text, is_active boolean DEFAULT true,
+			archived boolean DEFAULT false, deleted_at timestamptz
+		);
+		INSERT INTO companies (id, tenant_id) VALUES ('c1', 't1');
 		INSERT INTO users (id, tenant_id, full_name) VALUES
 			('u-admin', 't1', 'Admin'), ('u-tenant-admin', 't1', 'Tenant admin'),
 			('u-scheduled', 't1', 'Scheduled'), ('u-expired', 't1', 'Expired'),

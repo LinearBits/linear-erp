@@ -41,6 +41,9 @@ type Service interface {
 	RestockVoidedInvoice(ctx context.Context, invoice map[string]any) error
 	RestockCreditNote(ctx context.Context, note map[string]any) error
 	UnstockVoidedCreditNote(ctx context.Context, note map[string]any) error
+	// Sales order stock holds (plugincaps.SalesOrderStockPort).
+	HoldSalesOrderStock(ctx context.Context, order map[string]any, warehouseID string) error
+	ReleaseSalesOrderStock(ctx context.Context, orderID string) error
 	GetInventoryHubStats(ctx context.Context, req types.GetInventoryHubStatsRequest) (*types.GetInventoryHubStatsResponse, error)
 	// GetLowStockItems lists the sellable items (variants, or products without
 	// variants) at or below their reorder threshold.

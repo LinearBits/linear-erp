@@ -25,7 +25,7 @@ var (
 	// ErrWrongWorkspace refuses sign-in on another workspace's address. Like
 	// ErrUserDeactivated it is only returned after the password matched.
 	ErrWrongWorkspace       = apperr.Forbidden("this account belongs to a different workspace; sign in at your own workspace address")
-	ErrEmailTaken           = apperr.Conflict("email is already registered")
+	ErrEmailTaken           = apperr.Conflict("this email address is not available")
 	ErrEmployeeLinkConflict = apperr.Conflict("employee is already linked to another user")
 	ErrCannotAssignRole     = apperr.Forbidden("caller cannot assign this role: hierarchy violation")
 	ErrRefreshReuse         = apperr.UnauthorizedWithCode(

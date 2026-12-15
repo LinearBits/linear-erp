@@ -113,10 +113,17 @@ func TestEmployeeAccountsPostgres(t *testing.T) {
 		email != "owner@example.test" || role != "tenant_admin" || ownerPin != "owner-pin" {
 		t.Fatalf("owner record = %q %q %q, %v", email, role, ownerPin, err)
 	}
-	// Linked to an employee in another company: no new record here.
-	if id, created, err := p.EnsureOwnerEmployee(ctx, plugincaps.OwnerEmployee{
-		TenantID: tenantID, CompanyID: otherCompany, UserID: owner, LinkedEmployeeID: ownerEmployee,
-	}); err != nil || created || id != "" {
-		t.Fatalf("owner linked elsewhere = %q, created %v, %v; want nothing", id, created, err)
+	// Linked to an employee in another company: a record of their own here,
+	// since an employee belongs to one company.
+	otherRecord, created, err := p.EnsureOwnerEmployee(ctx, plugincaps.OwnerEmployee{
+		TenantID: tenantID, CompanyID: otherCompany, UserID: owner, Email: "owner@example.test", LinkedEmployeeID: ownerEmployee,
+	})
+	if err != nil || !created || otherRecord == "" || otherRecord == ownerEmployee {
+		t.Fatalf("owner linked elsewhere = %q, created %v, %v; want a new record", otherRecord, created, err)
+	}
+	var otherCompanyOf, otherUser string
+	if err := pool.QueryRow(ctx, `SELECT company_id, user_id FROM employees WHERE id = $1`, otherRecord).Scan(&otherCompanyOf, &otherUser); err != nil ||
+		otherCompanyOf != otherCompany || otherUser != owner {
+		t.Fatalf("second company record = %q %q, %v", otherCompanyOf, otherUser, err)
 	}
 }

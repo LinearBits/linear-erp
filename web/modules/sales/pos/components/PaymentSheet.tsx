@@ -45,6 +45,9 @@ export interface TillLoyalty {
  * points, with the change due worked out as checkout does. Completing books
  * the sale; the receipt follows, with the printed copy one tab away.
  */
+export const UNSETTLED_PAYMENT =
+  'This payment may have gone through. Retry it to find out: the same sale is never booked twice.';
+
 export function PaymentSheet({
   total,
   currency,
@@ -63,6 +66,8 @@ export function PaymentSheet({
   onPay,
   onClose,
   onNewSale,
+  unsettled = false,
+  onRetry,
 }: {
   readonly total: number;
   readonly currency: string;
@@ -96,6 +101,13 @@ export function PaymentSheet({
   ) => void;
   readonly onClose: () => void;
   readonly onNewSale: () => void;
+  /**
+   * The last payment failed in a way that may have booked it. Until a retry of the
+   * same request settles it, the cart and payments are frozen: any change would get
+   * a new idempotency key and could book the sale twice.
+   */
+  readonly unsettled?: boolean | undefined;
+  readonly onRetry?: (() => void) | undefined;
 }) {
   const money = (n: number) => formatMoney(n, currency || undefined);
   const methods: { value: Method; label: string }[] = [
@@ -140,12 +152,21 @@ export function PaymentSheet({
         : 0;
   const dueTotal = roundMoney(total + tipAmount, decimals);
 
-  const summary = summarizeTenders(dueTotal, entries, decimals, money);
+  const summary = summarizeTenders(dueTotal, entries, decimals, money, total);
   const left = summary.outstanding;
-  const pointsUsed = entries.reduce((s, e) => (e.method === 'loyalty' ? s + e.points : s), 0);
-  const roomForPoints = roundMoney(
-    Math.max(0, dueTotal - summary.giftCards - summary.loyalty),
+  // Stored value pays for goods only; the tip is paid with cash or card.
+  const storedRoom = roundMoney(
+    Math.max(
+      0,
+      total - summary.giftCards - summary.loyalty - summary.storeCredit - summary.exchangeCredit,
+    ),
     decimals,
+  );
+  const leftForStored = Math.min(left, storedRoom);
+  const pointsUsed = entries.reduce((s, e) => (e.method === 'loyalty' ? s + e.points : s), 0);
+  const roomForPoints = Math.min(
+    roundMoney(Math.max(0, dueTotal - summary.giftCards - summary.loyalty), decimals),
+    storedRoom,
   );
   const maxPoints = loyalty
     ? maxPointsFor(roomForPoints, loyalty.points - pointsUsed, loyalty.rate)
@@ -180,9 +201,9 @@ export function PaymentSheet({
     }
     const defaultAmt =
       method === 'store_credit'
-        ? Math.min(left, creditRemaining)
+        ? Math.min(leftForStored, creditRemaining)
         : method === 'exchange_credit'
-          ? Math.min(left, exchangeRemaining)
+          ? Math.min(leftForStored, exchangeRemaining)
           : left;
     const value = preset ?? (amount.trim() === '' ? defaultAmt : parseAmount(amount, decimals));
     if (value === null || value <= 0) return setProblem('Enter an amount above zero.');
@@ -190,7 +211,9 @@ export function PaymentSheet({
       if (value > creditRemaining) {
         return setProblem(`Store credit has only ${money(creditRemaining)} available.`);
       }
-      if (value > left) return setProblem(`Store credit can take at most ${money(left)}.`);
+      if (value > leftForStored) {
+        return setProblem(`Store credit can take at most ${money(leftForStored)}.`);
+      }
       return add({
         id: nextTenderId(),
         method: 'store_credit',
@@ -202,7 +225,9 @@ export function PaymentSheet({
       if (value > exchangeRemaining) {
         return setProblem(`Exchange credit has only ${money(exchangeRemaining)} available.`);
       }
-      if (value > left) return setProblem(`Exchange credit can take at most ${money(left)}.`);
+      if (value > leftForStored) {
+        return setProblem(`Exchange credit can take at most ${money(leftForStored)}.`);
+      }
       return add({
         id: nextTenderId(),
         method: 'exchange_credit',
@@ -240,7 +265,7 @@ export function PaymentSheet({
   return (
     <Sheet
       open
-      onClose={busy ? () => undefined : receipt ? onNewSale : back}
+      onClose={busy || (unsettled && !receipt) ? () => undefined : receipt ? onNewSale : back}
       title={receipt ? 'Receipt' : `Take ${money(dueTotal)}`}
       subtitle={
         receipt
@@ -254,6 +279,15 @@ export function PaymentSheet({
           <Btn ref={newSaleRef} variant="primary" onClick={onNewSale} autoFocus>
             New sale
           </Btn>
+        ) : unsettled ? (
+          <>
+            <p role="status" className={cn(chromeText.xs, 'm-0 mr-auto text-ink2')}>
+              {UNSETTLED_PAYMENT}
+            </p>
+            <Btn variant="good" onClick={onRetry} loading={busy} autoFocus>
+              {busy ? 'Checking…' : 'Retry payment'}
+            </Btn>
+          </>
         ) : (
           <>
             <Btn variant="quiet" onClick={back} disabled={busy}>
@@ -283,7 +317,12 @@ export function PaymentSheet({
           extra={<IssuedGiftCards cards={issuedCards} money={money} />}
         />
       ) : (
-        <div ref={body} tabIndex={-1} className="flex flex-col gap-3 outline-none">
+        <div
+          ref={body}
+          tabIndex={-1}
+          inert={unsettled || undefined}
+          className="flex flex-col gap-3 outline-none"
+        >
           <dl className="m-0 grid grid-cols-[repeat(auto-fit,minmax(6.5rem,1fr))] gap-2">
             {[
               ['Due', money(summary.due), ''],
@@ -372,7 +411,7 @@ export function PaymentSheet({
                 {method === 'gift_card' ? (
                   <GiftCardForm
                     key={entries.length}
-                    left={left}
+                    left={leftForStored}
                     decimals={decimals}
                     money={money}
                     used={entries.flatMap((e) => (e.method === 'gift_card' ? [e.cardId] : []))}

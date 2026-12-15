@@ -12,6 +12,7 @@ func TestAllocateSaleLineDiscounts(t *testing.T) {
 		name   string
 		gross  []float64
 		client []float64
+		promo  []float64
 		order  float64
 		want   []float64
 	}{
@@ -22,10 +23,13 @@ func TestAllocateSaleLineDiscounts(t *testing.T) {
 		{name: "order discount capped at subtotal", gross: []float64{10}, order: 25, want: []float64{10}},
 		{name: "cents always add up", gross: []float64{10, 10, 10}, order: 10, want: []float64{3.34, 3.33, 3.33}},
 		{name: "no discount", gross: []float64{10, 20}, want: []float64{0, 0}},
+		{name: "promotion sits on its line, cart discount spread", gross: []float64{100, 100}, promo: []float64{20, 0}, order: 38, want: []float64{28, 10}},
+		{name: "promotion after the line's own discount", gross: []float64{100, 100}, client: []float64{90, 0}, promo: []float64{20, 0}, order: 110, want: []float64{100, 10}},
+		{name: "promotions scaled to the order discount", gross: []float64{100, 100}, promo: []float64{30, 10}, order: 20, want: []float64{15, 5}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			got := allocateSaleLineDiscounts(tc.gross, tc.client, tc.order, 2)
+			got := allocateSaleLineDiscounts(tc.gross, tc.client, tc.promo, tc.order, 2)
 			sum := 0.0
 			for i := range got {
 				sum += got[i]

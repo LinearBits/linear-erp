@@ -1079,3 +1079,45 @@ func TestTrackedReturnLines_MissingProductFailsClosed(t *testing.T) {
 		t.Fatalf("err = %v, want missing product", err)
 	}
 }
+
+type sixtyRefundAuth struct{ permissiveAuthPort }
+
+func (sixtyRefundAuth) CheckPermissionWithLimits(context.Context, string, string) (plugincaps.RoleLimits, error) {
+	return plugincaps.RoleLimits{CanRefund: true, MaxRefundAmount: 60}, nil
+}
+
+// The role limit holds per sale: a refund split into returns that each fit it
+// still needs a manager once their total passes it. A return a manager
+// approved does not count toward the cashier's limit.
+func TestProcessReturn_RefundLimitCountsEarlierUnapprovedReturns(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		priorApprover string
+		wantApproval  bool
+	}{
+		{"earlier return on the cashier's own limit", "", true},
+		{"earlier return a manager approved", "mgr-1", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newReturnHarness(t, sixtyRefundAuth{})
+			h.seedSale(map[string]any{"payment_method": "cash", "amount": 110.0})
+			h.repo.Seed("Return", map[string]any{
+				"id": "r-prior", "tenant_id": "t1", "company_id": "c1", "sale_id": "s1", "status": "completed",
+				"total": 55.0, "approved_by": tc.priorApprover,
+				"items": []any{map[string]any{"product_id": "p1", "quantity_returned": 1.0}},
+			})
+			h.returns.resp = oneLineValidation(55, 5)
+			ctx := testutil.ScopedContext(t, "t1", "c1", "u1", "cashier")
+			_, err := h.svc.ProcessReturn(ctx, ProcessReturnRequest{
+				SaleID: "s1", IdempotencyKey: "split-" + tc.priorApprover, RegisterID: "reg-1", SessionID: "sess-1",
+				Items: []ProcessReturnItem{{ProductID: "p1", Quantity: 1}},
+			})
+			var appErr *apperr.AppError
+			gotApproval := apperr.IsForbidden(err) && errors.As(err, &appErr) &&
+				appErr.Details.(map[string]any)["reason"] == "approval_required"
+			if gotApproval != tc.wantApproval {
+				t.Fatalf("err = %v, want approval required = %t", err, tc.wantApproval)
+			}
+		})
+	}
+}

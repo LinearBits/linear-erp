@@ -343,6 +343,14 @@ func resolveSaleTenders(p saleParams, loyaltyRate float64) (saleParams, error) {
 	if lines == nil {
 		lines = []sale.Tender{}
 	}
+	// Tips are paid out to staff from the drawer in cash, so stored value
+	// paying a tip would turn gift cards, points or credit into cash.
+	if storedValue := storedValueTendered(lines); storedValue.GreaterThan(p.Total) {
+		return p, apperr.Validation(fmt.Sprintf(
+			"gift cards, loyalty points and store, exchange or account credit can pay at most the sale total (%s); pay the tip with cash or card",
+			p.Total.StringFixed(d),
+		))
+	}
 
 	if !hasCustomer {
 		for _, t := range lines {
@@ -359,6 +367,20 @@ func resolveSaleTenders(p saleParams, loyaltyRate float64) (saleParams, error) {
 	p.AmountToAcct = account
 	p.ChangeGiven = change
 	return p, nil
+}
+
+// storedValueTendered sums the tenders drawn from value the business already
+// holds for the customer rather than money handed over at the till.
+func storedValueTendered(lines []sale.Tender) decimal.Decimal {
+	total := decimal.Zero
+	for _, t := range lines {
+		switch t.Method {
+		case tenderMethodGiftCard, tenderMethodLoyaltyPoints, tenderMethodStoreCredit,
+			tenderMethodAccountCredit, exchangeCreditTender:
+			total = total.Add(t.Amount)
+		}
+	}
+	return total
 }
 
 // resolvedStoreCreditAmounts returns the store-credit tender amounts to debit.

@@ -17,6 +17,9 @@ func AllCapabilityVersions() []CapabilityVersion {
 	names := []string{
 		CapInventoryStock,
 		CapInvoiceStock,
+		CapSalesOrderStock,
+		CapTicketBilling,
+		CapBookingBilling,
 		CapInventoryLookup,
 		CapSalesPolicy,
 		CapSalesLoyalty,

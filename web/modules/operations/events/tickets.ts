@@ -29,7 +29,30 @@ export const TICKET_FIELDS: readonly ErpEntityField[] = [
   { key: 'checked_in_at', label: 'Checked in at', type: 'datetime', column: false },
   { key: 'customer_id', label: 'Customer', type: 'ref', refEntity: 'Customer', column: false },
   { key: 'void_reason', label: 'Voided because', type: 'text', column: false },
+  { key: 'unit_price', label: 'Price paid', type: 'money', column: false, readOnly: true },
+  {
+    key: 'invoice_id',
+    label: 'Billed on invoice',
+    type: 'ref',
+    refEntity: 'Invoice',
+    column: false,
+    readOnly: true,
+  },
+  {
+    key: 'sale_id',
+    label: 'Sold at the till',
+    type: 'ref',
+    refEntity: 'Sale',
+    column: false,
+    readOnly: true,
+  },
+  { key: 'refunded_at', label: 'Refunded', type: 'datetime', column: false, readOnly: true },
 ];
+
+/** A ticket billed on an invoice or a till sale is given back there, so its money comes back too. */
+export function ticketIsBilled(record: ErpRecord): boolean {
+  return Boolean(record['invoice_id'] || record['sale_id']);
+}
 
 const voidTicket = callForRecord('voidTicket');
 
@@ -47,7 +70,7 @@ export const issuedTicketsSurface = defineEntitySurface({
   title: 'Issued tickets',
   noun: 'Ticket',
   description:
-    'Every ticket sold, with whether it has been used. Voiding a ticket puts its place back on sale.',
+    'Every ticket sold, with whether it has been used and what billed it. Voiding a ticket puts its place back on sale; a billed ticket is given back on its invoice or at the till.',
   resource: 'issuedtickets',
   titleField: 'ticket_code',
   defaultSort: '-created_at',
@@ -69,6 +92,10 @@ export const issuedTicketsSurface = defineEntitySurface({
       from: ['issued'],
       danger: true,
       reason: { label: 'Why is it voided?', required: true },
+      when: (record) => !ticketIsBilled(record),
+      whenFields: ['invoice_id', 'sale_id'],
+      unavailableReason:
+        'A billed ticket is given back with a credit note on its invoice, or a return at the till, so the customer is refunded',
       run: voidAndRestock,
       done: 'Ticket voided; its place is back on sale',
     },

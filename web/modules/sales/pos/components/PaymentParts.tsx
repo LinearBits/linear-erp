@@ -172,6 +172,19 @@ export function ReceiptView({
           </dl>
         </>
       )}
+      {receipt.tickets && receipt.tickets.length > 0 && (
+        <section aria-label="Event tickets" className="flex flex-col gap-1">
+          <p className={cn(chromeText.sm, 'font-semibold text-ink')}>Event tickets</p>
+          <ul className="flex flex-col gap-0.5">
+            {receipt.tickets.map((ticket) => (
+              <li key={ticket.code} className={cn(chromeText.sm, 'flex justify-between gap-3')}>
+                <span className="text-ink2">{ticket.name || 'Ticket'}</span>
+                <span className="font-mono font-semibold text-ink">{ticket.code}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {receipt.warnings.map((warning) => (
         <p key={warning} className={cn(chromeText.xs, 'text-warn')}>
           {warning}

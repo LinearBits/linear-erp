@@ -81,11 +81,11 @@ func returnJournalLines(number string, decimals int, tax float64, tenders []retu
 
 // postReturnJournal posts the return's journal through finance's single
 // posting path inside the caller's transaction, idempotent per return (dedupe
-// key "return:<id>"); when the ledger refuses it (or finance is off) the
-// request is kept by finance's journal request ledger, or the outbox, and the
-// return still commits; a posting that can be neither posted nor kept fails
-// the return. Reports "posted", "queued"
-// or "none".
+// key "return:<id>"). strict (a return made at the till now): when the
+// ledger refuses it, the return is refused. Otherwise a refused journal, or
+// one while finance is off, is kept by finance's journal request ledger, or
+// the outbox, and the return still commits. Reports "posted", "queued" or
+// "none".
 func (s *DefaultService) postReturnJournal(
 	ctx context.Context,
 	companyID, returnID, number string,
@@ -93,6 +93,7 @@ func (s *DefaultService) postReturnJournal(
 	tax float64,
 	tenders []returnRefundTender,
 	restocked []returnCostLine,
+	strict bool,
 ) (string, error) {
 	lines := returnJournalLines(number, decimals, tax, tenders, restocked)
 	if len(lines) == 0 {
@@ -109,7 +110,7 @@ func (s *DefaultService) postReturnJournal(
 		ReferenceNumber: number,
 		JournalType:     "return",
 	}
-	out, err := s.submitJournal(ctx, types.JournalSourceReturn, returnID, number, req)
+	out, err := s.submitJournal(ctx, types.JournalSourceReturn, returnID, number, req, strict)
 	if err != nil {
 		return "", err
 	}
@@ -168,6 +169,8 @@ func (s *DefaultService) returnRestockCosts(
 		line.UnitCost = money.Round(movement.value/movement.quantity, money.MaxDecimals)
 		out = append(out, line)
 	}
-	classifyInventoryAccounts(ctx, repo, tenantID, companyID, out)
+	if err := classifyInventoryAccounts(ctx, repo, tenantID, companyID, out); err != nil {
+		return nil, err
+	}
 	return out, nil
 }

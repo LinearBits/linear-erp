@@ -197,6 +197,14 @@ export default defineModule({
         { key: 'name', label: 'Name', type: 'text', required: true, column: true },
         { key: 'price', label: 'Price', type: 'money', column: true },
         {
+          key: 'product_id',
+          label: 'Sold as product',
+          type: 'ref',
+          refEntity: 'Product',
+          column: false,
+          hint: 'Selling this product at the till or on an invoice issues one ticket per unit.',
+        },
+        {
           key: 'quantity_available',
           label: 'Places left',
           type: 'integer',

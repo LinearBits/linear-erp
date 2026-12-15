@@ -11,7 +11,7 @@ import {
   useToast,
 } from '@linearbits/sdk/ui';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
-import { useErpCan, useErpSession } from '@erp/hooks/useErpSession';
+import { useErpCan, useErpCompanyId, useErpSession } from '@erp/hooks/useErpSession';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
@@ -95,7 +95,7 @@ export default function WidgetBuilderPage() {
   const toast = useToast();
   const canConfigure = can('settings:configure');
   const tenantId = session.status === 'ready' ? session.selection.tenantId : '';
-  const companyId = session.status === 'ready' ? session.selection.companyId : undefined;
+  const companyId = useErpCompanyId();
 
   const instanceId = instanceParam.trim() || undefined;
   const fromSurface = surfaceParam.trim() || 'main';

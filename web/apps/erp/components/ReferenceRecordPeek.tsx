@@ -1,5 +1,4 @@
 import {
-  useCallback,
   useEffect,
   useId,
   useLayoutEffect,
@@ -13,13 +12,22 @@ import { Link } from 'react-router-dom';
 import { ExternalLink, Eye } from 'lucide-react';
 import { chromeText, cn, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import { humanize, type ErpRecord } from '@erp/kit/entity';
+import { useErpResource } from '@erp-platform/api/useErpResource';
 import { CopyableIdPill } from './DetailRow';
 
-const MAX_CACHE = 100;
 const POPOVER_W = 256;
 const POPOVER_EST_H = 220;
 const VIEWPORT_PAD = 12;
-const peekCache = new Map<string, ErpRecord>();
+
+/**
+ * The read cache key of a record's preview. Previews live in the ERP read
+ * cache: scoped to the account, session, workspace and company, re-read
+ * after a minute, and, as a `refs:` read, re-read whenever a write
+ * invalidates any cached read.
+ */
+export function peekResourceKey(entity: string, recordId: string): string {
+  return `refs:peek:${entity}:${recordId}`;
+}
 
 const TITLE_KEYS = ['name', 'title', 'full_name', 'display_name', 'number', 'code', 'sku', 'email'] as const;
 const SUMMARY_KEYS = [
@@ -95,7 +103,7 @@ export interface ReferenceRecordPeekProps {
   readonly label: string;
   readonly href?: string | undefined;
   readonly children: ReactNode;
-  /** Optional custom loader (defaults to lazy `getEntity` call with session cache). */
+  /** Optional custom loader (defaults to a lazy `getEntity` read through the ERP read cache). */
   readonly loadRecord?: ((entity: string, id: string) => Promise<ErpRecord | null>) | undefined;
 }
 
@@ -114,63 +122,27 @@ export function ReferenceRecordPeek({
   loadRecord,
 }: ReferenceRecordPeekProps) {
   const [open, setOpen] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [popoverStyle, setPopoverStyle] = useState<CSSProperties>(() => ({
     position: 'fixed',
     top: VIEWPORT_PAD,
     left: VIEWPORT_PAD,
     zIndex: 80,
   }));
-  const [record, setRecord] = useState<ErpRecord | null>(() => {
-    const key = `${entity}:${recordId}`;
-    return peekCache.get(key) ?? null;
-  });
+  const preview = useErpResource<ErpRecord | null>(
+    open ? peekResourceKey(entity, recordId) : null,
+    async (signal) => {
+      if (loadRecord) return loadRecord(entity, recordId);
+      const client = await import('@erp-platform/api/client');
+      return client.getEntity(entity, recordId, signal);
+    },
+  );
+  const record = preview.data ?? null;
+  const loading = preview.loading && !record;
+  const error = record ? null : preview.error;
   const rootRef = useRef<HTMLSpanElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
   const popoverId = useId();
-  const cacheKey = `${entity}:${recordId}`;
-
-  const fetchPreview = useCallback(async () => {
-    const cached = peekCache.get(cacheKey);
-    if (cached) {
-      setRecord(cached);
-      return;
-    }
-    setLoading(true);
-    setError(null);
-    try {
-      let data: ErpRecord | null = null;
-      if (loadRecord) {
-        data = await loadRecord(entity, recordId);
-      } else {
-        const client = await import('@erp-platform/api/client');
-        if (typeof client.getEntity === 'function') {
-          data = await client.getEntity(entity, recordId);
-        }
-      }
-      if (data) {
-        if (peekCache.size >= MAX_CACHE) {
-          const first = peekCache.keys().next().value;
-          if (first) peekCache.delete(first);
-        }
-        peekCache.set(cacheKey, data);
-        setRecord(data);
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not load preview.');
-    } finally {
-      setLoading(false);
-    }
-  }, [cacheKey, entity, recordId, loadRecord]);
-
-  // Reset loaded preview if recordId changes while open (SP-07).
-  useEffect(() => {
-    if (!open) return;
-    setRecord(peekCache.get(cacheKey) ?? null);
-    void fetchPreview();
-  }, [cacheKey, open, fetchPreview]);
 
   useLayoutEffect(() => {
     if (!open) return undefined;

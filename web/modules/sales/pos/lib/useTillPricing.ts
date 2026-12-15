@@ -179,6 +179,7 @@ export function useTillPricing({
       if (line.openPrice !== undefined && line.openPrice > 0 && unit <= 0) {
         unit = line.openPrice;
       }
+      if (line.bookingPrice !== undefined) unit = line.bookingPrice;
       const modDelta = (line.modifiers ?? []).reduce(
         (sum, m) => sum + (Number.isFinite(m.priceDelta) ? m.priceDelta : 0),
         0,
@@ -193,9 +194,9 @@ export function useTillPricing({
   /** The goods, at their resolved unit prices: promotions and coupons never see gift card value. */
   const goods = useMemo(() => {
     if (!resolvedUnits || 'problem' in resolvedUnits) return null;
-    const out: { line: CartLine; unit: number }[] = [];
+    const out: { line: CartLine; unit: number; at: number }[] = [];
     lines.forEach((line, i) => {
-      if (!line.giftCard) out.push({ line, unit: resolvedUnits.units[i] ?? 0 });
+      if (!line.giftCard) out.push({ line, unit: resolvedUnits.units[i] ?? 0, at: i });
     });
     return out;
   }, [resolvedUnits, lines]);
@@ -219,6 +220,7 @@ export function useTillPricing({
       return {
         appliedPromotions: [],
         totalDiscount: 0,
+        lineDiscounts: [] as readonly number[],
         standaloneCouponDiscount: 0,
         problem: null as string | null,
       };
@@ -283,6 +285,7 @@ export function useTillPricing({
             return {
               appliedPromotions: [],
               totalDiscount: standalone,
+              lineDiscounts: [] as readonly number[],
               standaloneCouponDiscount: standalone,
               problem: null as string | null,
             };
@@ -303,6 +306,7 @@ export function useTillPricing({
       return {
         appliedPromotions: [],
         totalDiscount: 0,
+        lineDiscounts: [] as readonly number[],
         standaloneCouponDiscount: 0,
         problem: trimmedCoupon
           ? err instanceof Error
@@ -314,6 +318,16 @@ export function useTillPricing({
   });
 
   const promoDiscount = promos.data?.totalDiscount ?? 0;
+  /** Per cart line, the promotions the server places on it (none for a gift card). */
+  const promoLines = useMemo(() => {
+    const shares = promos.data?.lineDiscounts ?? [];
+    const out = lines.map(() => 0);
+    if (!goods || shares.length !== goods.length) return out;
+    goods.forEach((g, k) => {
+      out[g.at] = shares[k] ?? 0;
+    });
+    return out;
+  }, [promos.data, goods, lines]);
   const priced = useMemo(() => {
     if (!taxRates || !resolvedUnits) return null;
     if ('problem' in resolvedUnits) return resolvedUnits;
@@ -324,12 +338,13 @@ export function useTillPricing({
         taxRate: lineTaxRate(line.tax, taxRates, exempt),
         discount: line.discount,
         discountable: !line.giftCard,
+        promotion: promoLines[i] ?? 0,
       })),
       cartDiscount,
       { decimals, pricesIncludeTax: taxRates.pricesIncludeTax, promoDiscount },
     );
     return { units: resolvedUnits.units, totals } as const;
-  }, [taxRates, resolvedUnits, lines, exempt, decimals, cartDiscount, promoDiscount]);
+  }, [taxRates, resolvedUnits, lines, exempt, decimals, cartDiscount, promoDiscount, promoLines]);
   const totals = priced && 'totals' in priced ? priced.totals : null;
   const units = useMemo(() => (priced && 'units' in priced ? priced.units : []), [priced]);
   const appliedPromotions = promos.data?.appliedPromotions ?? [];

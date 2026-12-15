@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 
 	subscriptionstypes "github.com/LinearBits/linear-erp/internal/modules/subscriptions/types"
@@ -229,6 +230,10 @@ type lockedSubscription struct {
 	CurrentPeriodEnd   *time.Time
 	Timezone           string
 	GraceDays          string
+	// RevenueRecognition is the plan's: "deferred" spreads each renewal's
+	// revenue over the period it bills, anything else books it on the
+	// invoice date.
+	RevenueRecognition string
 }
 
 // lockSubscriptionSQL locks the subscription row and reads the company
@@ -239,7 +244,10 @@ SELECT s.status, s.billing_cycle, s.amount::float8,
 	COALESCE(s.customer_id, ''), COALESCE(s.customer_name, ''), COALESCE(s.plan_name, ''),
 	COALESCE(s.name, ''), COALESCE(s.subscription_number, ''), s.next_billing_date,
 	s.billing_anchor, s.current_period_start, s.current_period_end,
-	COALESCE(c.timezone, ''), COALESCE(c.settings ->> 'subscription_grace_days', '')` + activeRenewalScopeSQL + `
+	COALESCE(c.timezone, ''), COALESCE(c.settings ->> 'subscription_grace_days', ''),
+	COALESCE(p.revenue_recognition, '')` + activeRenewalScopeSQL + `
+LEFT JOIN subscription_plans p ON p.id = s.plan_id AND p.tenant_id = s.tenant_id
+  AND (p.company_id IS NULL OR p.company_id = s.company_id)
 WHERE s.id = $1 AND s.tenant_id = $2::uuid AND s.company_id = $3
   AND NOT COALESCE(s.archived, false) AND NOT COALESCE(s.voided, false)
 FOR UPDATE OF s`
@@ -277,7 +285,7 @@ func (j *RenewalJob) ProcessSubscription(ctx context.Context, id, tenantID, comp
 			err = rows.Scan(&sub.Status, &sub.BillingCycle, &sub.Amount, &sub.Currency, &sub.CustomerID,
 				&sub.CustomerName, &sub.PlanName, &sub.Name, &sub.SubscriptionNumber, &sub.NextBilling,
 				&sub.BillingAnchor, &sub.CurrentPeriodStart, &sub.CurrentPeriodEnd,
-				&sub.Timezone, &sub.GraceDays)
+				&sub.Timezone, &sub.GraceDays, &sub.RevenueRecognition)
 		}
 		rows.Close()
 		if err == nil {
@@ -424,6 +432,13 @@ func renewalInvoicePayload(subscriptionID string, sub *lockedSubscription, perio
 	}
 	if sub.Currency != "" {
 		payload["currency"] = sub.Currency
+	}
+	if strings.EqualFold(strings.TrimSpace(sub.RevenueRecognition), PlanRevenueDeferred) {
+		// Finance books it to deferred revenue and recognises it month by
+		// month over the period.
+		payload["revenue_recognition"] = PlanRevenueDeferred
+		payload["service_period_start"] = period.Start.Format(time.DateOnly)
+		payload["service_period_end"] = period.End.Format(time.DateOnly)
 	}
 	return payload
 }

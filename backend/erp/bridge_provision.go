@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 	"time"
 
@@ -12,6 +13,7 @@ import (
 
 	systemtypes "github.com/LinearBits/linear-erp/internal/modules/system/types"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/identity"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -90,16 +92,18 @@ func workspaceProvisioningAccount(ctx context.Context, db rowQuerier, email stri
 	var canCreate bool
 	// The account that owns the member's workspace, so a repeated request
 	// replays and a second workspace is refused as before; else one that
-	// has not joined a workspace yet. An account that only belongs to other
-	// workspaces cannot own one (an account works in one tenant), so the
-	// member then gets a new account for the new workspace.
+	// has not joined a workspace yet and can own one. An account that only
+	// belongs to other workspaces cannot own one (an account works in one
+	// tenant), nor can a legacy tenant-less one that still has a workspace,
+	// company or role: the member then gets a new account for the new
+	// workspace.
 	err := db.QueryRow(ctx, `
 		SELECT u.id, u.tenant_id IS NULL
 		  FROM users u
 		 WHERE (u.pad_profile_id = $2::uuid OR (lower(u.email) = $1 AND (u.pad_profile_id IS NULL OR $2::uuid IS NULL)))
 		   AND u.deleted_at IS NULL
 		   AND NOT `+operatorAccountSQL+`
-		   AND (u.tenant_id IS NULL OR EXISTS (
+		   AND ((`+identity.WorkspaceOwnableSQL("u", "$2")+`) OR EXISTS (
 		     SELECT 1 FROM tenants t
 		      WHERE t.id = u.tenant_id AND t.created_by_id = u.id AND t.deleted_at IS NULL
 		   ))
@@ -112,7 +116,33 @@ func workspaceProvisioningAccount(ctx context.Context, db rowQuerier, email stri
 		return "", false, err
 	}
 	operator, err := emailHasOperatorAccount(ctx, db, email)
-	return "", !operator && err == nil, err
+	if err != nil || operator {
+		return "", false, err
+	}
+	blocked, err := unjoinedAccountBlocksNewMember(ctx, db, email, padProfile)
+	return "", !blocked && err == nil, err
+}
+
+// unjoinedAccountBlocksNewMember reports whether a tenant-less account that
+// cannot own a workspace still holds the member's profile or LinearBits email
+// (users_pad_profile_tenant_key, users_linearbits_member_unjoined_email_key),
+// so no new member account can be created beside it.
+func unjoinedAccountBlocksNewMember(ctx context.Context, db rowQuerier, email string, padProfile any) (bool, error) {
+	var blocked bool
+	err := db.QueryRow(ctx, `
+		SELECT EXISTS (
+		  SELECT 1 FROM users u
+		   WHERE u.tenant_id IS NULL AND u.deleted_at IS NULL AND NOT u.is_platform_operator
+		     AND (u.pad_profile_id = $2::uuid OR (u.linearbits_member AND lower(u.email) = $1)))`,
+		email, padProfile).Scan(&blocked)
+	if err != nil {
+		return false, fmt.Errorf("check unjoined member accounts: %w", err)
+	}
+	return blocked, nil
+}
+
+func unownableAccountConflict() *ClientError {
+	return &ClientError{Status: http.StatusConflict, Message: "An older ERP account with your email cannot own a new workspace. Ask an ERP platform administrator to close it, then try again."}
 }
 
 func (r *Runtime) ensureUnscopedUserForProvisioning(ctx context.Context, profileID, email, displayName string) (string, error) {
@@ -143,7 +173,14 @@ func (r *Runtime) ensureUnscopedUserForProvisioning(ctx context.Context, profile
 			return nil
 		}
 		if !canCreate {
-			return operatorEmailConflict()
+			operator, err := emailHasOperatorAccount(ctx, tx, email)
+			if err != nil {
+				return err
+			}
+			if operator {
+				return operatorEmailConflict()
+			}
+			return unownableAccountConflict()
 		}
 		now := time.Now().UTC()
 		userID = uuid.NewString()

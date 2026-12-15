@@ -69,6 +69,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
 vi.mock('@erp/hooks/useErpSession', () => ({
   useErpCan: () => () => true,
   useErpSession: () => ({ status: 'ready', selection: { companyId: 'c1' } }),
+  useErpCompanyId: () => 'c1',
 }));
 vi.mock('@erp/components/ErpPage', () => ({
   ErpPage: ({

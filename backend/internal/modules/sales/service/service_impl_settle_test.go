@@ -17,6 +17,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil"
+	"github.com/LinearBits/linear-erp/internal/testutil/authztest"
 	"github.com/LinearBits/linear-erp/internal/testutil/depstest"
 )
 
@@ -530,5 +531,42 @@ func TestDepositStoreCreditReplayRejectsChangedPayment(t *testing.T) {
 	}
 	if replay, err := svc.(*DefaultService).DepositStoreCredit(ctx, req); err == nil || replay != nil {
 		t.Fatalf("replay with unavailable balance = %+v, %v", replay, err)
+	}
+}
+
+// Cash recorded with no till lands in no drawer count: a cashier takes it at
+// an open till session; a manager or accountant may record it from the office.
+func TestCashOutsideATillNeedsTheBooksAuthority(t *testing.T) {
+	for _, tc := range []struct {
+		role, method, register string
+		wantForbidden          bool
+	}{
+		{"cashier", "cash", "", true},
+		{"cashier", "card", "", false},
+		{"cashier", "cash", "reg-1", false},
+		{"manager", "cash", "", false},
+		{"accountant", "cash", "", false},
+	} {
+		t.Run(tc.role+"/"+tc.method+"/"+tc.register, func(t *testing.T) {
+			ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "u1", Role: tc.role, BaseRoleType: tc.role})
+			svc, mock, _, _, _ := newSettleTestService(t, 0)
+			svc.(*DefaultService).auth = authztest.RealAuthorizationPort()
+			mock.Seed("Customer", map[string]any{"id": "cust-1", "tenant_id": "t1", "company_id": "c1", "store_credit_balance": 0.0})
+			req := types.DepositStoreCreditRequest{
+				CustomerID: "cust-1", Amount: decimal.NewFromInt(300), PaymentMethod: tc.method, IdempotencyKey: "dep-" + tc.role + tc.method + tc.register,
+			}
+			if tc.register != "" {
+				req.RegisterID, req.SessionID = tc.register, "cs-1"
+			}
+			_, err := svc.(*DefaultService).DepositStoreCredit(ctx, req)
+			if forbidden := apperr.HTTPStatus(err) == 403; forbidden != tc.wantForbidden {
+				t.Fatalf("err = %v, want forbidden=%t", err, tc.wantForbidden)
+			}
+			if tc.wantForbidden {
+				if rows, _, _ := mock.List(ctx, "Payment", map[string]any{}, 10, 0); len(rows) != 0 {
+					t.Fatalf("a refused deposit left payments: %+v", rows)
+				}
+			}
+		})
 	}
 }

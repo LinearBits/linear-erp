@@ -140,6 +140,9 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 		functions.WithPermission("invoice", plugincaps.ActionView), functions.WithReadOnly())
 	functions.RegisterTyped(registry, "refundCredit", svc.RefundCredit,
 		functions.WithPermission("payment", plugincaps.ActionCreate))
+	// What deferred invoices still owe as service and what was recognised.
+	functions.RegisterTyped(registry, "getRevenueSchedule", svc.GetRevenueSchedule,
+		functions.WithPermission("invoice", plugincaps.ActionView), functions.WithReadOnly())
 	functions.RegisterTyped(registry, "revalueForeignCurrency", svc.RevalueForeignCurrency,
 		functions.WithPermission("journalentry", plugincaps.ActionCreate))
 	// Bank reconciliation is accounting work: journal entry rights.

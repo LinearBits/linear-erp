@@ -77,4 +77,8 @@ type Service interface {
 	PostingAccount(ctx context.Context, tenantID, companyID, symbol string) (string, error)
 	GetPostingAccounts(ctx context.Context, payload map[string]any) (map[string]any, error)
 	SetPostingAccount(ctx context.Context, req types.SetPostingAccountRequest) (map[string]any, error)
+	// Revenue spread over a service period: the recognition job's run for
+	// one company, and a schedule read.
+	RecognizeDueRevenue(ctx context.Context, tenantID, companyID string, now time.Time) (int, error)
+	GetRevenueSchedule(ctx context.Context, req types.GetRevenueScheduleRequest) (*types.RevenueSchedule, error)
 }

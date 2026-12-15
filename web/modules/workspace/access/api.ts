@@ -37,7 +37,11 @@ export interface Invitation {
 }
 
 export interface CreatedInvitation extends Invitation {
-  /** Accept link: absolute, or a path on this origin. Returned when issuing or renewing an invitation. */
+  /**
+   * Accept link: absolute, or a path on this origin. Returned when issuing or
+   * renewing an invitation only if no email could be sent; empty otherwise, so
+   * only the invitee's mailbox holds it.
+   */
   readonly inviteUrl: string;
   readonly emailQueued: boolean;
 }
@@ -101,7 +105,7 @@ export async function revokeInvitation(companyId: string, id: string): Promise<v
   });
 }
 
-/** The ERP refuses a new account for an email that already has one (409 "email is already registered"). */
+/** The ERP refuses a new account for an email that already has one (409 "this email address is not available"). */
 export function isEmailTaken(err: unknown): boolean {
   return err instanceof ErpApiError && err.status === 409 && /email/i.test(err.message);
 }

@@ -46,6 +46,21 @@ type provisioningSystemRepo struct {
 	// linkedEmployee the employee record linked to the owner.
 	registerWarehouse string
 	linkedEmployee    string
+	// ownerEmails are the owners an operator provisioned for; ownerErr
+	// fails that lookup.
+	ownerEmails []string
+	ownerErr    error
+	// lockedOwners are the accounts whose provisioning lock was taken.
+	lockedOwners []string
+}
+
+func (r *provisioningSystemRepo) ProvisioningOwnerAccount(ctx context.Context, email string) (string, error) {
+	r.record(ctx, "owner_account")
+	r.ownerEmails = append(r.ownerEmails, email)
+	if r.ownerErr != nil {
+		return "", r.ownerErr
+	}
+	return "owner-of-" + email, nil
 }
 
 func (r *provisioningSystemRepo) record(ctx context.Context, name string) {
@@ -55,8 +70,9 @@ func (r *provisioningSystemRepo) record(ctx context.Context, name string) {
 	}
 }
 
-func (r *provisioningSystemRepo) LockProvisioningOwner(ctx context.Context, _ string) error {
+func (r *provisioningSystemRepo) LockProvisioningOwner(ctx context.Context, userID string) error {
 	r.record(ctx, "lock_owner")
+	r.lockedOwners = append(r.lockedOwners, userID)
 	return nil
 }
 
@@ -139,6 +155,10 @@ func (p provisioningPorts) EnsureOwnerEmployee(ctx context.Context, owner plugin
 		return "", false, errors.New("owner employee without the account's email or PIN hash")
 	}
 	return "employee-1", true, nil
+}
+
+func (provisioningPorts) AccountEmployments(context.Context, string, string, string) ([]plugincaps.AccountEmployment, error) {
+	return nil, nil
 }
 
 func (provisioningPorts) EmployeeIdentities(context.Context, plugincaps.EmployeeIdentityQuery) ([]plugincaps.EmployeeIdentity, error) {
@@ -323,23 +343,51 @@ func TestProvisionTenantPropagatesACreateFailure(t *testing.T) {
 	}
 }
 
-func TestProvisionTenantDoesNotBindPlatformOperatorToWorkspace(t *testing.T) {
-	repo := &provisioningSystemRepo{}
-	svc, _ := provisioningService(repo)
+// A platform operator provisions a workspace for the owner it names, never
+// for itself, and a workspace with no owner is refused: nobody could run it.
+// The owner's account goes through the owner path, so a repeated submit
+// replays the workspace instead of creating a second one.
+func TestProvisionTenantByAnOperatorNamesTheOwner(t *testing.T) {
 	ctx := tenant.WithScope(context.Background(), tenant.Scope{UserID: "platform-operator", Role: "platform_admin"})
 
-	res, err := svc.ProvisionTenant(ctx, shopRequest())
+	repo := &provisioningSystemRepo{}
+	svc, txMgr := provisioningService(repo)
+	if _, err := svc.ProvisionTenant(ctx, shopRequest()); apperr.HTTPStatus(err) != 422 {
+		t.Fatalf("an ownerless workspace: err = %v, want 422", err)
+	}
+	if txMgr.called || len(repo.calls) != 0 {
+		t.Fatalf("an ownerless request reached the database: %v", repo.calls)
+	}
+
+	req := shopRequest()
+	req.OwnerEmail = " Owner@Example.com "
+	res, err := svc.ProvisionTenant(ctx, req)
 	if err != nil || res == nil || !res.Success {
 		t.Fatalf("platform provisioning response=%+v err=%v", res, err)
 	}
-	for _, call := range repo.calls {
-		switch call {
-		case "lock_owner", "attach_owner", "tenant_role", "company_role", "ensure_owner_employee":
-			t.Fatalf("platform operator became workspace owner: %v", repo.calls)
+	if len(repo.ownerEmails) != 1 || repo.ownerEmails[0] != "owner@example.com" {
+		t.Fatalf("owner looked up as %v", repo.ownerEmails)
+	}
+	if len(repo.lockedOwners) != 1 || repo.lockedOwners[0] != "owner-of-owner@example.com" || repo.created.CreatedBy != "owner-of-owner@example.com" {
+		t.Fatalf("the named owner must own the workspace: locked %v, created by %q", repo.lockedOwners, repo.created.CreatedBy)
+	}
+	for _, step := range []string{"attach_owner", "tenant_role", "company_role", "create_register"} {
+		if !slices.Contains(repo.calls, step) {
+			t.Fatalf("workspace not provisioned for its owner (%s missing): %v", step, repo.calls)
 		}
 	}
-	if !slices.Contains(repo.calls, "create_register") {
-		t.Fatalf("workspace not provisioned: %v", repo.calls)
+
+	replay := &provisioningSystemRepo{existing: repository.OwnerWorkspace{TenantID: "t-1", CompanyID: "c-1", Host: "spicehouse"}}
+	svc, _ = provisioningService(replay)
+	res, err = svc.ProvisionTenant(ctx, req)
+	if err != nil || res.TenantID != "t-1" || slices.Contains(replay.calls, "create_workspace") {
+		t.Fatalf("a repeated submit must replay the owner's workspace: res=%+v err=%v calls=%v", res, err, replay.calls)
+	}
+
+	blocked := &provisioningSystemRepo{ownerErr: repository.ErrOwnerAccountUnavailable}
+	svc, _ = provisioningService(blocked)
+	if _, err := svc.ProvisionTenant(ctx, req); apperr.HTTPStatus(err) != 409 || slices.Contains(blocked.calls, "create_workspace") {
+		t.Fatalf("an owner email that cannot own: err = %v, calls %v", err, blocked.calls)
 	}
 }
 

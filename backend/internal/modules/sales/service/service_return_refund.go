@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -28,10 +29,15 @@ func (s *DefaultService) checkReturnRefundAuthority(
 	tenantID, companyID string,
 	decimals int,
 	netRefund float64,
+	unapprovedBefore float64,
 	callerMayRefund bool,
 	limits plugincaps.RoleLimits,
 ) (string, error) {
-	if callerMayRefund && (limits.MaxRefundAmount <= 0 || !exceedsLimit(netRefund, limits.MaxRefundAmount, decimals)) {
+	// The role limit holds per sale, not per return: refunds already given on
+	// this sale without an approval count toward it, so one refund split into
+	// several returns still needs a manager once it passes the limit.
+	cumulative := netRefund + math.Max(0, unapprovedBefore)
+	if callerMayRefund && (limits.MaxRefundAmount <= 0 || !exceedsLimit(cumulative, limits.MaxRefundAmount, decimals)) {
 		return "", nil
 	}
 	token := strings.TrimSpace(req.ApprovalToken)
@@ -39,6 +45,9 @@ func (s *DefaultService) checkReturnRefundAuthority(
 		msg := "a manager or supervisor must approve this refund"
 		if callerMayRefund {
 			msg = fmt.Sprintf("refund of %.2f exceeds your role limit of %.2f; a manager must approve it", netRefund, limits.MaxRefundAmount)
+			if cumulative > netRefund {
+				msg = fmt.Sprintf("refunds on this sale would total %.2f, over your role limit of %.2f; a manager must approve this one", cumulative, limits.MaxRefundAmount)
+			}
 		}
 		return "", apperr.Forbidden(msg).WithDetails(map[string]any{
 			"reason":          "approval_required",

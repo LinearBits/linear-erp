@@ -72,7 +72,7 @@ func TestDrawTicketInventory(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			port := &ticketTypePort{row: tt.row}
-			_, err := drawTicketInventory(ctx, port, tt.ticket, inventoryNow, time.UTC)
+			_, err := drawTicketInventory(ctx, port, tt.ticket, inventoryNow, time.UTC, false)
 			if tt.wantErr == "" {
 				if err != nil {
 					t.Fatalf("unexpected error: %v", err)
@@ -111,10 +111,10 @@ func TestDrawTicketInventorySalesWindowCompanyTimezone(t *testing.T) {
 		return map[string]any{"id": "tt-1", "status": "active", "quantity_available": 3, "sales_end": "2026-09-25"}
 	}
 	now := time.Date(2026, 9, 26, 5, 0, 0, 0, time.UTC)
-	if _, err := drawTicketInventory(context.Background(), &ticketTypePort{row: row()}, map[string]any{"ticket_type_id": "tt-1"}, now, la); err != nil {
+	if _, err := drawTicketInventory(context.Background(), &ticketTypePort{row: row()}, map[string]any{"ticket_type_id": "tt-1"}, now, la, false); err != nil {
 		t.Fatalf("company day still open: %v", err)
 	}
-	if _, err := drawTicketInventory(context.Background(), &ticketTypePort{row: row()}, map[string]any{"ticket_type_id": "tt-1"}, now, time.UTC); err == nil {
+	if _, err := drawTicketInventory(context.Background(), &ticketTypePort{row: row()}, map[string]any{"ticket_type_id": "tt-1"}, now, time.UTC, false); err == nil {
 		t.Fatal("UTC day has ended")
 	}
 }
@@ -132,7 +132,7 @@ func TestLockEventForSale(t *testing.T) {
 		"draft": true, "scheduled": false, "published": false, "active": false,
 		"cancelled": true, "completed": true, "missing": true,
 	} {
-		if err := lockEventForSale(context.Background(), port, "ev-"+status); (err != nil) != wantErr {
+		if _, err := lockEventForSale(context.Background(), port, "ev-"+status, false); (err != nil) != wantErr {
 			t.Fatalf("%s event: err = %v, wantErr %v", status, err, wantErr)
 		}
 	}
@@ -155,12 +155,12 @@ func TestLockEventForSaleCapacity(t *testing.T) {
 		)
 	}
 	port := crud.NewCRUDPort(repo)
-	err := lockEventForSale(context.Background(), port, "ev-full")
+	_, err := lockEventForSale(context.Background(), port, "ev-full", false)
 	if err == nil || !strings.Contains(err.Error(), "sold out") {
 		t.Fatalf("full event: err = %v", err)
 	}
 	for _, ev := range []string{"ev-seat", "ev-open"} {
-		if err := lockEventForSale(context.Background(), port, ev); err != nil {
+		if _, err := lockEventForSale(context.Background(), port, ev, false); err != nil {
 			t.Fatalf("%s: %v", ev, err)
 		}
 	}

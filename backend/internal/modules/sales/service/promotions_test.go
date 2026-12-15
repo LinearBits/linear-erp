@@ -80,7 +80,7 @@ func TestPromotionPreviewAndCheckoutShareTheCappedBreakdown(t *testing.T) {
 		t.Fatalf("preview = %+v", preview)
 	}
 	svc := &DefaultService{promos: engine}
-	total, raw, err := svc.verifySaleAppliedPromotions(ctx, crud.NewCRUDPort(repo), saleParams{
+	total, raw, _, err := svc.verifySaleAppliedPromotions(ctx, crud.NewCRUDPort(repo), saleParams{
 		TenantID: "t1", CompanyID: "c1", Currency: "JPY",
 		AppliedPromos: []byte(`[{"promotion_id":"low"},{"promotion_id":"high"}]`),
 	}, []types.SaleItem{{ProductID: "p1", UnitPrice: 21, Quantity: 1}})
@@ -110,7 +110,7 @@ func TestPromotionsLeaveGiftCardValueUndiscounted(t *testing.T) {
 	svc := &DefaultService{promos: engine}
 	cart := []types.SaleItem{{ProductID: "shoes", UnitPrice: 50, Quantity: 1}, {ProductID: "card", UnitPrice: 200, Quantity: 1}}
 	verify := func(claim string) (float64, error) {
-		total, _, err := svc.verifySaleAppliedPromotions(ctx, crud.NewCRUDPort(repo), saleParams{
+		total, _, _, err := svc.verifySaleAppliedPromotions(ctx, crud.NewCRUDPort(repo), saleParams{
 			TenantID: "t1", CompanyID: "c1", Currency: "USD",
 			AppliedPromos: []byte(`[{"promotion_id":"` + claim + `"}]`),
 		}, cart)

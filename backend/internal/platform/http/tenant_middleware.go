@@ -176,6 +176,7 @@ func TenantScopeMiddleware(auditWriter *ImpersonationAuditWriter) func(http.Hand
 				scope.BaseRoleType = claims.BaseRoleType
 				scope.EmployeeID = claims.EmployeeID
 				scope.CustomerID = strings.TrimSpace(claims.CustomerID)
+				scope.TillRegisterID = strings.TrimSpace(claims.RegisterID)
 				scope.RoleID = claims.RoleID
 				scope.DelegatedPlatformOperator = claims.DelegatedPlatformOperator
 

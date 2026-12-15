@@ -18,6 +18,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/authcore/claims"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
+	"github.com/LinearBits/linear-erp/internal/platform/identity"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -184,7 +185,11 @@ func (r *Runtime) resolveRequestSessionClaims(req *http.Request) (*claims.Claims
 		if err := platformOperatorRefusal(identity, req); err != nil {
 			return nil, err
 		}
-		return r.resolvePlatformAdminClaims(req.Context(), identity.ProfileID, email, identity.DisplayName, !identity.IsPlatformOwner)
+		cl, err := r.resolvePlatformAdminClaims(req.Context(), identity.ProfileID, email, identity.DisplayName, !identity.IsPlatformOwner)
+		if err != nil || cl == nil {
+			return cl, err
+		}
+		return operatorClaimsIssuedAtSignIn(cl, identity.SignedInAt), nil
 	}
 	// Platform access opens the operator routes without a verified email
 	// (AccessError), but a member's own accounts are found by that email.
@@ -327,6 +332,20 @@ func sessionClaims(cl claims.Claims, now time.Time) *claims.Claims {
 	return &cl
 }
 
+// operatorClaimsIssuedAtSignIn dates a platform operator's claims from their
+// LinearBits sign-in rather than from this request: the claims are rebuilt on
+// every request, so "now" would never let the impersonation window
+// (maxImpersonationTokenAge) run out. An unknown sign-in time leaves them
+// undated, which the tenant scope middleware refuses for impersonation.
+func operatorClaimsIssuedAtSignIn(cl *claims.Claims, signedInAt time.Time) *claims.Claims {
+	if signedInAt.IsZero() {
+		cl.IssuedAt = nil
+	} else {
+		cl.IssuedAt = jwt.NewNumericDate(signedInAt)
+	}
+	return cl
+}
+
 func (r *Runtime) resolvePlatformAdminClaims(ctx context.Context, profileID, email, displayName string, delegated bool) (*claims.Claims, error) {
 	return r.cachedClaims(sessionKey{kind: sessionPlatform, email: email, profileID: profileID, delegated: delegated}, func(now time.Time) (*claims.Claims, error) {
 		userID, operatorEmail, err := r.ensurePlatformAdminUser(ctx, profileID, email, displayName)
@@ -379,6 +398,10 @@ func (r *Runtime) resolveTenantSessionClaims(ctx context.Context, profileID, ema
 		if selected != "" && !listed(selected) {
 			return nil, companyScopeMismatch()
 		}
+		employeeID, err := r.companyEmployeeID(ctx, acct.TenantID, selected, acct.ERPUserID, acct.EmployeeID)
+		if err != nil {
+			return nil, apperr.Internal("failed to resolve ERP employee", err)
+		}
 		companyClaims := make([]claims.CompanyClaim, 0, len(companies))
 		for _, c := range companies {
 			companyClaims = append(companyClaims, claims.CompanyClaim{ID: c.ID, Name: c.Name, TenantID: acct.TenantID, Role: c.Role})
@@ -390,7 +413,7 @@ func (r *Runtime) resolveTenantSessionClaims(ctx context.Context, profileID, ema
 			Email:        acct.Email,
 			Role:         ri.RoleType,
 			BaseRoleType: ri.BaseRoleType,
-			EmployeeID:   acct.EmployeeID,
+			EmployeeID:   employeeID,
 			RoleID:       ri.RoleID,
 			Companies:    companyClaims,
 		}, now), nil
@@ -420,7 +443,7 @@ func (r *Runtime) resolveUnscopedSessionClaims(ctx context.Context, profileID, e
 			 WHERE (u.pad_profile_id = $2::uuid OR (u.pad_profile_id IS NULL AND lower(u.email) = $1 AND COALESCE(u.is_verified, true) = true))
 			   AND u.tenant_id IS NULL
 			   AND u.deleted_at IS NULL
-			   AND COALESCE(u.status, 'active') = 'active'
+			   AND `+identity.UsableAccountSQL("u")+`
 			   AND NOT `+operatorAccountSQL+`
 			 ORDER BY (u.pad_profile_id IS NOT NULL) DESC, u.created_at ASC
 			 LIMIT 1`, email, nullableUUID(profileID)).Scan(&userID, &role)
@@ -522,4 +545,30 @@ func (r *Runtime) ensurePlatformAdminUser(ctx context.Context, profileID, email,
 func shortPermissionsHash(role, baseRole, roleID string) string {
 	sum := sha256.Sum256([]byte(strings.Join([]string{role, baseRole, roleID}, ":")))
 	return hex.EncodeToString(sum[:4])
+}
+
+// companyEmployeeID is the member's employee record in companyID, as ERP's
+// sign-in aligns it (alignCompanyEmployee): an employee belongs to one
+// company, so the account's employee_id names another company's record once
+// the member works in a second one, and the till, cash movements and "own
+// records" filters must not use it there. It is "" when the member has no
+// record in the company, or when no company is selected.
+func (r *Runtime) companyEmployeeID(ctx context.Context, tenantID, companyID, userID, linked string) (string, error) {
+	if strings.TrimSpace(companyID) == "" || strings.TrimSpace(tenantID) == "" {
+		return "", nil
+	}
+	var id string
+	err := r.app.DBPool().QueryRow(tenant.BypassContext(ctx), `
+		SELECT e.id::text
+		  FROM people.employees e
+		 WHERE e.tenant_id = $1::uuid
+		   AND e.company_id = $2
+		   AND e.deleted_at IS NULL
+		   AND (e.user_id::text = $3 OR e.id::text = NULLIF($4, ''))
+		 ORDER BY (e.user_id::text = $3) DESC NULLS LAST, e.created_at ASC
+		 LIMIT 1`, tenantID, companyID, userID, strings.TrimSpace(linked)).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	return id, err
 }

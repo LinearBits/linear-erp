@@ -23,6 +23,7 @@ import (
 	catalogservice "github.com/LinearBits/linear-erp/internal/modules/catalog/service"
 	finrepo "github.com/LinearBits/linear-erp/internal/modules/finance/repository"
 	financeservice "github.com/LinearBits/linear-erp/internal/modules/finance/service"
+	financetypes "github.com/LinearBits/linear-erp/internal/modules/finance/types"
 	inventorymodule "github.com/LinearBits/linear-erp/internal/modules/inventory"
 	inventoryservice "github.com/LinearBits/linear-erp/internal/modules/inventory/service"
 	salesservice "github.com/LinearBits/linear-erp/internal/modules/sales/service"
@@ -76,6 +77,13 @@ func TestSaleProcessingHTTPFlow(t *testing.T) {
 			finrepo.NewRepository(db),
 		)
 		registerIntegrationFinancePosting(salesDeps.Registry, financeSvc, crudPort, db, txMgr)
+		// A till sale is refused when the ledger can't book it, so the company
+		// has the chart a provisioned company gets.
+		if _, err := financeSvc.SeedChartOfAccounts(tenant.WithScope(ctx, tenant.Scope{
+			TenantID: tenantID, CompanyID: companyID, UserID: "it-sale-user", Role: "tenant_admin",
+		}), financetypes.SeedChartOfAccountsRequest{}); err != nil {
+			t.Fatalf("seed chart: %v", err)
+		}
 		authSvc := authmodule.NewServices(
 			httpTestDepsWith(crudPort, pluginkit.ServiceDeps{
 				Config:   testutil.Config(),

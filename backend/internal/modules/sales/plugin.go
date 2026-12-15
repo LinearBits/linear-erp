@@ -42,7 +42,12 @@ var salesManifest = pluginkit.New("sales").
 		pluginkit.Capability(plugincaps.CapFinanceLookup),
 		pluginkit.Capability(plugincaps.CapInventoryLookup),
 		pluginkit.Capability(plugincaps.CapInventoryStock),
+		// A confirmed sales order holds its stock until it is invoiced or cancelled.
+		pluginkit.Capability(plugincaps.CapSalesOrderStock),
 		pluginkit.Capability(plugincaps.CapReturnsProcess),
+		// A till sale of a ticket type or a booking bills it with that app.
+		pluginkit.Capability(plugincaps.CapTicketBilling),
+		pluginkit.Capability(plugincaps.CapBookingBilling),
 	).
 	CatalogStatus("production").
 	PermSet("sale", "view", "create", "edit", "void").

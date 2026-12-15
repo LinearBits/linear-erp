@@ -13,6 +13,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/pkg/pgerr"
 	"github.com/LinearBits/linear-erp/internal/platform/entitlements"
+	"github.com/LinearBits/linear-erp/internal/platform/identity"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 )
 
@@ -27,6 +28,10 @@ type Repository interface {
 // The service owns orchestration; the repository owns persistence and the
 // transaction-scoped concurrency guard.
 type Provisioning interface {
+	// ProvisioningOwnerAccount returns the account that owns the workspace an
+	// operator provisions for email, creating a LinearBits member account
+	// when none can (ErrOwnerAccountUnavailable when one is in the way).
+	ProvisioningOwnerAccount(ctx context.Context, email string) (string, error)
 	// LockProvisioningOwner returns ErrWorkspaceProvisioningInProgress when
 	// another transaction owns the account's provisioning lock.
 	LockProvisioningOwner(ctx context.Context, userID string) error
@@ -93,7 +98,70 @@ var (
 	ErrOwnerTenantConflict             = errors.New("workspace owner is missing or belongs to another tenant")
 	ErrHostTaken                       = errors.New("workspace host is already taken")
 	ErrWorkspaceProvisioningInProgress = errors.New("workspace provisioning is in progress")
+	ErrOwnerAccountUnavailable         = errors.New("the owner's email holds an account that cannot own a workspace")
 )
+
+// ProvisioningOwnerAccount picks, under the same per-email lock as LinearBits
+// self-provisioning, the account that will own a workspace a platform
+// operator provisions for email: the account that already owns one (so a
+// repeated submit replays it, through FindOwnerWorkspace), else a tenant-less
+// one that can own one (identity.WorkspaceOwnableSQL), else a new LinearBits
+// member account. Platform operator accounts never own a workspace.
+func (r *PostgresRepository) ProvisioningOwnerAccount(ctx context.Context, email string) (string, error) {
+	q := r.Querier(ctx)
+	var locked bool
+	if err := q.QueryRow(ctx,
+		`SELECT pg_try_advisory_xact_lock(hashtextextended('erp:workspace-member:' || $1::text, 0))`, email,
+	).Scan(&locked); err != nil {
+		return "", fmt.Errorf("lock workspace owner email: %w", err)
+	}
+	if !locked {
+		return "", ErrWorkspaceProvisioningInProgress
+	}
+	var userID string
+	err := q.QueryRow(ctx, `
+		SELECT u.id FROM users u
+		 WHERE lower(u.email) = $1 AND u.deleted_at IS NULL AND NOT u.is_platform_operator
+		   AND ((`+identity.WorkspaceOwnableSQL("u", "NULL")+`) OR EXISTS (
+		     SELECT 1 FROM tenants t
+		      WHERE t.id = u.tenant_id AND t.created_by_id = u.id AND t.deleted_at IS NULL))
+		 ORDER BY (u.tenant_id IS NOT NULL) DESC, u.created_at ASC
+		 LIMIT 1`, email).Scan(&userID)
+	if err == nil {
+		return userID, nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return "", fmt.Errorf("find workspace owner account: %w", err)
+	}
+	var blocked bool
+	if err := q.QueryRow(ctx, `
+		SELECT EXISTS (
+		  SELECT 1 FROM users u
+		   WHERE lower(u.email) = $1 AND u.deleted_at IS NULL
+		     AND (u.is_platform_operator OR (u.tenant_id IS NULL AND u.linearbits_member)
+		          OR EXISTS (SELECT 1 FROM user_roles op
+		                      WHERE op.auth_user_id = u.id AND op.tenant_id IS NULL
+		                        AND op.role_type = 'platform_admin' AND op.deleted_at IS NULL)))`,
+		email).Scan(&blocked); err != nil {
+		return "", fmt.Errorf("check workspace owner email: %w", err)
+	}
+	if blocked {
+		return "", ErrOwnerAccountUnavailable
+	}
+	userID = uuid.NewString()
+	name, _, _ := strings.Cut(email, "@")
+	if _, err := q.Exec(ctx, `
+		INSERT INTO users (id, tenant_id, email, password_hash, full_name, status, linearbits_member, created_at, updated_at)
+		VALUES ($1, NULL, $2, NULL, $3, 'active', true, now(), now())`, userID, email, name); err != nil {
+		// users_linearbits_member_unjoined_email_key: a concurrent provisioning
+		// created it after this snapshot; the retry finds it.
+		if pgerr.IsUniqueViolation(err) {
+			return "", ErrWorkspaceProvisioningInProgress
+		}
+		return "", fmt.Errorf("create workspace owner account: %w", err)
+	}
+	return userID, nil
+}
 
 func (r *PostgresRepository) LockProvisioningOwner(ctx context.Context, userID string) error {
 	var locked bool

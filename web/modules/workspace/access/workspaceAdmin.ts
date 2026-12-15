@@ -89,6 +89,16 @@ export function canDeleteWorkspace(role: string | undefined): boolean {
   return isWorkspaceOwner(role) && (role ?? '').trim().toLowerCase() !== 'platform_admin';
 }
 
+/**
+ * Making another member a workspace admin is open to a workspace admin, not
+ * only the owner (`rolelevel.CanGrant`), so a workspace can have a second one
+ * before its first leaves. Never for oneself, and a platform operator does it
+ * from the platform console.
+ */
+export function canMakeWorkspaceAdmin(role: string | undefined, isSelf: boolean): boolean {
+  return !isSelf && canDeleteWorkspace(role);
+}
+
 export type PairingMode = 'any' | 'code_only' | 'admin_only';
 
 export const PAIRING_OPTIONS: readonly {

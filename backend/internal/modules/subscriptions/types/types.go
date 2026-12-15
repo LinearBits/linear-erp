@@ -36,8 +36,12 @@ func PluginSpec() entityplugin.Spec {
 		CatalogStatus:    "promoted",
 		EnabledByDefault: true,
 		Permissions:      []entityplugin.PermissionSpec{{Resource: "customersubscription", Actions: []string{"edit"}}},
-		// Renewals read the subscriptions' open invoices from finance.
-		Uses: []pluginkit.Capability{pluginkit.Capability(plugincaps.CapFinanceDocuments)},
+		// Renewals read the subscriptions' open invoices from finance; a plan
+		// that spreads its revenue needs finance's deferred revenue account.
+		Uses: []pluginkit.Capability{
+			pluginkit.Capability(plugincaps.CapFinanceDocuments),
+			pluginkit.Capability(plugincaps.CapFinanceLookup),
+		},
 		Entities: []entityplugin.EntitySpec{
 			{
 				Name:            EntitySubscriptionPlan,

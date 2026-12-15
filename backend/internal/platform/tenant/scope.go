@@ -99,6 +99,9 @@ type Scope struct {
 	RoleID       string // custom role record ID (from enriched JWT)
 	CustomerID   string
 	SignupMode   string
+	// TillRegisterID is the register a till sign-in is bound to (empty for
+	// any other sign-in): such a caller opens sessions only on it.
+	TillRegisterID string
 
 	// Impersonation metadata: set when a platform admin accesses a tenant context.
 	ImpersonatorID   string
@@ -404,15 +407,16 @@ func ResolveScopeWithOptions(
 
 	return ResolvedScope{
 		Scope: Scope{
-			TenantID:         effectiveTenantID,
-			CompanyID:        effectiveCompanyID,
-			UserID:           scope.UserID,
-			Role:             scope.Role,
-			BaseRoleType:     scope.BaseRoleType,
-			EmployeeID:       scope.EmployeeID,
-			RoleID:           scope.RoleID,
-			CustomerID:       scope.CustomerID,
-			SignupMode:       scope.SignupMode,
+			TenantID:                  effectiveTenantID,
+			CompanyID:                 effectiveCompanyID,
+			UserID:                    scope.UserID,
+			Role:                      scope.Role,
+			BaseRoleType:              scope.BaseRoleType,
+			EmployeeID:                scope.EmployeeID,
+			RoleID:                    scope.RoleID,
+			CustomerID:                scope.CustomerID,
+			TillRegisterID:            scope.TillRegisterID,
+			SignupMode:                scope.SignupMode,
 			ImpersonatorID:            scope.ImpersonatorID,
 			ImpersonatorRole:          scope.ImpersonatorRole,
 			DelegatedPlatformOperator: scope.DelegatedPlatformOperator,

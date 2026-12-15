@@ -254,6 +254,12 @@ func (s *DefaultService) IssueInvoiceStock(ctx context.Context, invoice map[stri
 			if err != nil {
 				return err
 			}
+			// A sales order's invoice ships what the order set aside; finance
+			// releases what is left once the order is fully invoiced.
+			orderID := strings.TrimSpace(conv.AsString(invoice["sales_order_id"]))
+			for i := range items {
+				items[i].ReservationRef = orderID
+			}
 			if _, err := s.AtomicStockUpdate(txCtx, types.AtomicStockUpdateRequest{
 				TenantID: scope.TenantID, CompanyID: scope.CompanyID, Items: items,
 				MovementType: "sale", ReferenceType: invoiceStockReference, ReferenceID: invoiceID,

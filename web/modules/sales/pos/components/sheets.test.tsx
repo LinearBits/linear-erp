@@ -7,7 +7,7 @@ import { ErpApiError } from '@erp-platform/api/http';
 import type { CartLine } from '../lib/cart';
 import { CloseTillSheet } from './CloseTillSheet';
 import { CartDiscountSheet, LineSheet } from './DiscountSheet';
-import { PaymentSheet } from './PaymentSheet';
+import { PaymentSheet, UNSETTLED_PAYMENT } from './PaymentSheet';
 import { ProductSearch } from './ProductSearch';
 import { PanelGuard } from './TillPanels';
 import { CashSheet } from './TillSheets';
@@ -202,7 +202,7 @@ describe('PaymentSheet', () => {
     expect(screen.queryByRole('list', { name: 'Payments' })).toBeNull();
   });
 
-  it('adds tips to the due amount and accepts store credit & exchange credit', () => {
+  it('adds tips to the due amount; store and exchange credit pay the sale, cash the tip', () => {
     const onPay = vi.fn();
     render(
       <PaymentSheet
@@ -236,9 +236,54 @@ describe('PaymentSheet', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Exchange' }));
     fireEvent.click(screen.getByRole('button', { name: 'Apply exchange' }));
 
+    fireEvent.click(screen.getByRole('button', { name: 'Cash' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add cash' }));
+
     fireEvent.click(screen.getByRole('button', { name: 'Complete sale' }));
     expect(onPay).toHaveBeenCalledTimes(1);
+    const methods = (onPay.mock.calls[0]?.[0] as { method: string; amount: number }[]).map(
+      (e) => [e.method, e.amount],
+    );
+    expect(methods).toEqual([
+      ['store_credit', 12],
+      ['exchange_credit', 8],
+      ['cash', 2],
+    ]);
     expect(onPay.mock.calls[0]?.[3]).toBe(2);
+  });
+});
+
+describe('PaymentSheet after a payment that may have booked', () => {
+  it('stays open, freezes the payments, and only retries the same request', () => {
+    const onClose = vi.fn();
+    const onRetry = vi.fn();
+    const onPay = vi.fn();
+    render(
+      <PaymentSheet
+        total={20}
+        currency="USD"
+        decimals={2}
+        hasCustomer={false}
+        loyalty={null}
+        accepted={{ cash: true, card: true }}
+        receipt={null}
+        error="The request timed out. Try again: the same sale is never booked twice."
+        busy={false}
+        unsettled
+        onRetry={onRetry}
+        onPay={onPay}
+        onClose={onClose}
+        onNewSale={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'Back to the cart' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Complete sale' })).toBeNull();
+    expect(screen.getByRole('status').textContent).toBe(UNSETTLED_PAYMENT);
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry payment' }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+    expect(onPay).not.toHaveBeenCalled();
   });
 });
 

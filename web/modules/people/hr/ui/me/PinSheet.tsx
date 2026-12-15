@@ -45,7 +45,7 @@ export function PinSheet({
       subtitle="Used to switch cashiers or unlock till overrides."
     >
       <ErpStack as="form" onSubmit={(e) => void save(e)}>
-        <Field label="Current PIN" hint="Leave blank if no PIN has been set yet.">
+        <Field label="Current PIN" hint="Leave blank to set your first PIN.">
           <TextInput
             type="password"
             inputMode="numeric"

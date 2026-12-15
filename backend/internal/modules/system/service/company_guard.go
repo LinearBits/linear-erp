@@ -42,6 +42,9 @@ func newCompanyService(deps pluginkit.ServiceDeps, provision crud.Hook) *crud.Co
 		}
 		if active, ok := data["is_active"].(bool); ok {
 			if !active {
+				if err := requireCompanyCreateAccess(ctx); err != nil {
+					return apperr.Forbidden("only the workspace owner can archive a company")
+				}
 				if err := refuseDeactivatingActiveCompany(ctx, deps.CRUD, id); err != nil {
 					return err
 				}
@@ -51,8 +54,8 @@ func newCompanyService(deps pluginkit.ServiceDeps, provision crud.Hook) *crud.Co
 		return refuseCurrencyChangeAfterPosting(ctx, deps.CRUD, id, data)
 	}
 	cfg.BeforeDelete = func(ctx context.Context, id string) error {
-		if err := requireCompanyWriteAccess(ctx, id); err != nil {
-			return err
+		if err := requireCompanyCreateAccess(ctx); err != nil {
+			return apperr.Forbidden("only the workspace owner can delete a company")
 		}
 		if err := refuseClosingCompanyInUse(ctx, deps.CRUD, id); err != nil {
 			return err
@@ -63,8 +66,8 @@ func newCompanyService(deps pluginkit.ServiceDeps, provision crud.Hook) *crud.Co
 	// Archive and restore skip NormalizeUpdate; this runs in their transaction,
 	// so a refusal undoes the write.
 	cfg.AfterLifecycle = func(ctx context.Context, id, action string, _ map[string]any) error {
-		if err := requireCompanyWriteAccess(ctx, id); err != nil {
-			return err
+		if err := requireCompanyCreateAccess(ctx); err != nil {
+			return apperr.Forbidden("only the workspace owner can archive or restore a company")
 		}
 		if action == crud.LifecycleArchive {
 			if err := refuseClosingCompanyInUse(ctx, deps.CRUD, id); err != nil {
@@ -416,6 +419,12 @@ func normalizeCompanyActive(data map[string]any, create bool) error {
 	active, ok := raw.(bool)
 	if !ok {
 		return apperr.Validation("is_active must be true or false")
+	}
+	// A company born closed skips every check closing one runs (open tills,
+	// the last active company) and gets no till, stock or books it can use.
+	if create && !active {
+		return apperr.Validation("a new company starts active; archive it once it exists").
+			WithDetails(map[string]any{"field": "is_active"})
 	}
 	data["is_active"] = active
 	return nil

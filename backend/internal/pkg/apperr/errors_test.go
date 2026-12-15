@@ -623,8 +623,8 @@ func TestConstraintDetail(t *testing.T) {
 		// Unknown constraint without idx_ prefix.
 		{
 			"unknown plain constraint",
-			&pgconn.PgError{Code: "23514", ConstraintName: "users_email_key"},
-			"duplicate value for users email key",
+			&pgconn.PgError{Code: "23514", ConstraintName: "widgets_label_key"},
+			"duplicate value for widgets label key",
 		},
 		{
 			"detail fallback",
@@ -724,6 +724,30 @@ func TestNormalizeDBError_BadDateInputIsABadRequest(t *testing.T) {
 		wrapped := Wrap("list Invoice", &pgconn.PgError{Code: sqlState})
 		if HTTPStatus(wrapped) != http.StatusBadRequest {
 			t.Fatalf("SQLSTATE %s through Wrap: status %d", sqlState, HTTPStatus(wrapped))
+		}
+	}
+}
+
+// users_email_key is unique across tenants, so its conflict must not tell a
+// tenant admin that the address is registered in another tenant.
+func TestGlobalEmailConflictDoesNotSayRegistered(t *testing.T) {
+	got := mapPgError(&pgconn.PgError{Code: "23505", ConstraintName: "users_email_key"})
+	if got.Status != http.StatusConflict || got.Message != "this email address is not available" {
+		t.Fatalf("users_email_key mapped to %d %q", got.Status, got.Message)
+	}
+	if strings.Contains(strings.ToLower(got.Message), "registered") || strings.Contains(strings.ToLower(got.Message), "exists") {
+		t.Fatalf("message reveals the account: %q", got.Message)
+	}
+}
+
+func TestPerCompanyKeyMessages(t *testing.T) {
+	for constraint, want := range map[string]string{
+		"ux_currencies_company_code":           "a currency with this code already exists",
+		"ux_registers_company_register_number": "a register with this number already exists",
+	} {
+		got := mapPgError(&pgconn.PgError{Code: "23505", ConstraintName: constraint})
+		if got.Message != want {
+			t.Errorf("%s: Message = %q, want %q", constraint, got.Message, want)
 		}
 	}
 }

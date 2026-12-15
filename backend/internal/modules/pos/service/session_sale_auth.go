@@ -48,8 +48,15 @@ func (s *DefaultService) AuthorizeSaleSession(ctx context.Context, sessionID str
 	if out.RegisterID == "" {
 		return plugincaps.SaleSession{}, apperr.Validation("cashier session has no register")
 	}
+	if till := scope.TillRegisterID; till != "" && till != out.RegisterID {
+		return plugincaps.SaleSession{}, apperr.Forbidden("this till is set up for another register").
+			WithDetails(map[string]any{"reason": "till_register_mismatch"})
+	}
 	out.OpenedAt = conv.ToTime(session["opened_at"])
 	if crud.Stringify(session["status"]) == sessionStatusOpen {
+		if err := s.refuseLeaverSession(ctx, out.CashierID); err != nil {
+			return plugincaps.SaleSession{}, err
+		}
 		out.QueuedAt = queuedInOpenSession(out.OpenedAt, queuedAt, time.Now())
 		return out, nil
 	}

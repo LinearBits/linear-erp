@@ -120,6 +120,40 @@ describe('POS cart discounts', () => {
     });
   });
 
+  it('books a promotion on the lines the server places it on, as the server does', () => {
+    // 20 of promotion on the first line, an 18 cart discount over what is left.
+    const totals = cartTotals(
+      [
+        { quantity: 1, unitPrice: 100, taxRate: 10, promotion: 20 },
+        { quantity: 1, unitPrice: 100, taxRate: 0 },
+      ],
+      { kind: 'amount', value: 18, reason: '' },
+      { ...PRICING, promoDiscount: 20 },
+    );
+    expect(totals.lines.map((l) => l.cartShare)).toEqual([28, 10]);
+    expect(totals).toMatchObject({ discount: 38, tax: 7.2, total: 169.2 });
+    // A promotion past what its line has left goes over the rest of the cart.
+    const over = cartTotals(
+      [
+        {
+          quantity: 1,
+          unitPrice: 100,
+          taxRate: 0,
+          promotion: 30,
+          discount: { kind: 'amount', value: 90, reason: '' },
+        },
+        { quantity: 1, unitPrice: 100, taxRate: 0, promotion: 10 },
+      ],
+      null,
+      { ...PRICING, promoDiscount: 40 },
+    );
+    expect(over.lines.map((l) => [l.lineDiscount, l.cartShare])).toEqual([
+      [90, 10],
+      [0, 30],
+    ]);
+    expect(over.total).toBe(70);
+  });
+
   it('loads gift card value in full: no discount of its own, no share of the cart or promotions', () => {
     const totals = cartTotals(
       [

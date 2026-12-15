@@ -59,14 +59,19 @@ export interface CartLine {
   readonly firedQuantity?: number | undefined;
   /** Sells gift card value (`giftCardSale.ts`): one card, never discounted or taxed. */
   readonly giftCard?: GiftCardSale | undefined;
+  /** Charges a booking (`bookingCharge.ts`): one unit, billed to the booking once. */
+  readonly appointmentId?: string | undefined;
+  /** The booking's price, charged instead of the catalog price, as the server does. */
+  readonly bookingPrice?: number | undefined;
 }
 
 export function cartLineSignatureKey(
   line: Pick<
     CartLine,
     'productId' | 'variantId' | 'modifiers' | 'course' | 'seatNumber' | 'kitchenNotes' | 'openPrice'
-  >,
+  > & { readonly appointmentId?: string | undefined },
 ): string {
+  if (line.appointmentId) return `booking:${line.appointmentId}`;
   const base = `${line.productId}:${line.variantId ?? ''}`;
   const modIds = (line.modifiers ?? [])
     .map((m) => m.id)
@@ -162,13 +167,15 @@ export interface PricedCartLine {
   readonly discount?: LineDiscount | null | undefined;
   /** False for gift card value: no discount of its own and no share of the cart's. */
   readonly discountable?: boolean | undefined;
+  /** The promotions the server places on this line (`applyPromotions` lines). */
+  readonly promotion?: number | undefined;
 }
 
 interface CartLineTotals {
   readonly gross: number;
   /** The line's own discount. */
   readonly lineDiscount: number;
-  /** Its share of the cart discount. */
+  /** Its share of the cart discount: the promotions placed on it and its part of the rest. */
   readonly cartShare: number;
   /** What the line sells for before tax is added: gross less both discounts. */
   readonly net: number;
@@ -224,7 +231,24 @@ export function cartTotals(
       ? Math.min(Math.max(0, left - cartMinor), toMinor(promoDiscount, decimals))
       : 0;
   const orderDiscountMinor = cartMinor + promoMinor;
-  const shares = allocateMinor(orderDiscountMinor, weights);
+  // As the server books it (allocateSaleLineDiscounts): each promotion on the
+  // lines it applies to, as far as they and the order discount reach; the
+  // rest (cart discount, coupon) in proportion to what is left of each line.
+  let placed = lines.map((line, i) =>
+    discountable[i]
+      ? Math.min(Math.max(0, toMinor(line.promotion ?? 0, decimals)), weights[i] ?? 0)
+      : 0,
+  );
+  let placedMinor = placed.reduce((a, b) => a + b, 0);
+  if (placedMinor > orderDiscountMinor) {
+    placed = allocateMinor(orderDiscountMinor, placed);
+    placedMinor = orderDiscountMinor;
+  }
+  const rest = allocateMinor(
+    orderDiscountMinor - placedMinor,
+    weights.map((w, i) => w - (placed[i] ?? 0)),
+  );
+  const shares = rest.map((r, i) => r + (placed[i] ?? 0));
   let taxMinor = 0;
   const out = lines.map((line, i) => {
     const netMinor = (gross[i] ?? 0) - (own[i] ?? 0) - (shares[i] ?? 0);

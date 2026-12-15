@@ -23,16 +23,21 @@ type Invitation struct {
 	// Token is the raw token, set only by Create for the invitation email;
 	// the database keeps its hash.
 	Token string `json:"-"`
+	// LinkShared is true when the accept link went back to the inviter (no
+	// invitation email could be sent), so opening it does not prove that the
+	// invitee owns the address.
+	LinkShared bool `json:"-"`
 }
 
 // CreatedInvitation is the response of issuing an invitation. It is the only
 // place the accept link is returned: the token is stored hashed, so the link
-// cannot be recovered later, and it goes only to the caller who created the
-// invitation (who may grant its role).
+// cannot be recovered later. It goes to the caller who created the invitation
+// only when no invitation email could be sent; otherwise only the invitee's
+// mailbox holds it.
 type CreatedInvitation struct {
 	Invitation
-	// InviteURL is the accept link, for the inviter to share when no email
-	// is delivered.
+	// InviteURL is the accept link, for the inviter to share; empty when the
+	// invitation email was queued.
 	InviteURL string `json:"invite_url"`
 	// EmailQueued is true when the invitation email was handed to the mail
 	// service; false when outbound email is not configured.
@@ -59,7 +64,8 @@ type InvitationRepository interface {
 	// tenant (any status, not revoked), or nil.
 	GetByID(ctx context.Context, id, companyID string) (*Invitation, error)
 	// Reissue gives a pending invitation of the company a new token and a new
-	// expiry (the old link stops working) and returns it with the raw token.
-	// Nil when no pending invitation has that id.
-	Reissue(ctx context.Context, id, companyID string) (*Invitation, error)
+	// expiry (the old link stops working) and returns it with the raw token;
+	// linkShared says whether the new link goes back to the inviter. Nil when
+	// no pending invitation has that id.
+	Reissue(ctx context.Context, id, companyID string, linkShared bool) (*Invitation, error)
 }

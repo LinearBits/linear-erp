@@ -99,6 +99,13 @@ export const PRICING_SURFACES = [
         column: false,
         hint: '0 means unlimited.',
       },
+      {
+        key: 'max_uses_per_customer',
+        label: 'Uses per customer',
+        type: 'integer',
+        column: false,
+        hint: 'Blank or 0 means unlimited. A limited coupon needs a customer on the sale.',
+      },
     ],
   }),
   defineEntitySurface({

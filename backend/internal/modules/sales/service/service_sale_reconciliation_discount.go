@@ -106,16 +106,15 @@ func (s *DefaultService) enforceSaleDiscountAuthority(
 const discountPctEpsilon = 1e-6
 
 // maxManualLineDiscountPct is the largest manual line discount as a
-// percentage of its line's gross amount: each line's discount less promoCover,
-// the verified promotions and coupon that may be carried in it.
-func maxManualLineDiscountPct(gross, disc []float64, promoCover float64) float64 {
+// percentage of its line's gross amount.
+func maxManualLineDiscountPct(gross, disc []float64) float64 {
 	var out float64
 	for i := range gross {
 		if i >= len(disc) || gross[i] <= 0 {
 			continue
 		}
-		if manual := disc[i] - math.Max(0, promoCover); manual > 0 {
-			out = math.Max(out, manual/gross[i]*100)
+		if disc[i] > 0 {
+			out = math.Max(out, disc[i]/gross[i]*100)
 		}
 	}
 	return out

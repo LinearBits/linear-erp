@@ -84,12 +84,12 @@ func (s *DefaultService) reconcileSaleTotals(
 			noVariantProductIDs[item.ProductID] = struct{}{}
 		}
 	}
-	ProductByID, taxProfiles, err := s.loadProductsByIDs(ctx, p.TenantID, p.CompanyID, productIDs)
+	ProductByID, taxProfiles, unsellableProducts, err := s.loadProductsByIDs(ctx, p.TenantID, p.CompanyID, productIDs)
 	if err != nil {
 		return p, err
 	}
 
-	variantByID, variantTaxProfiles, err := s.loadVariantsByIDs(ctx, variantIDs)
+	variantByID, variantTaxProfiles, unsellableVariants, err := s.loadVariantsByIDs(ctx, variantIDs)
 	if err != nil {
 		return p, err
 	}
@@ -104,6 +104,15 @@ func (s *DefaultService) reconcileSaleTotals(
 		pRow, ok := ProductByID[item.ProductID]
 		if !ok {
 			return p, apperr.Validation("unknown or inaccessible product for sale: " + item.ProductID)
+		}
+		// Gift cards are sold through their own flow, often kept off the till's grid.
+		if why := unsellableProducts[item.ProductID]; why != "" && !(why == unsellableNotAtTill && isGiftCardProduct(pRow)) {
+			return p, apperr.Validation(pRow.Name + " " + why + " and cannot be sold").
+				WithDetails(map[string]any{"reason": "product_not_sellable", "product_id": item.ProductID})
+		}
+		if why := unsellableVariants[item.VariantID]; item.VariantID != "" && why != "" {
+			return p, apperr.Validation(pRow.Name + ": the variant " + why + " and cannot be sold").
+				WithDetails(map[string]any{"reason": "product_not_sellable", "product_id": item.ProductID, "variant_id": item.VariantID})
 		}
 		var vRow *types.ProductVariant
 		if _, has := withVariants[item.ProductID]; has && item.VariantID == "" {
@@ -128,8 +137,10 @@ func (s *DefaultService) reconcileSaleTotals(
 				return p, gerr
 			}
 			catalogUnit = unit
-		} else if item.OpenPrice && pRow.Price <= 0 && item.UnitPrice.IsPositive() {
-			// Hospitality/retail open-price SKU (catalog base price <= 0): cashier supplies positive unit price.
+		} else if item.OpenPrice && catalogUnit <= 0 && item.UnitPrice.IsPositive() {
+			// Open-price SKU: only a line the catalog prices at nothing (after
+			// variant, price list and package) takes the cashier's price; the
+			// product's min_price floor still applies below.
 			catalogUnit = item.UnitPrice.InexactFloat64()
 		}
 		if len(item.ModifierOptionIDs) > 0 {
@@ -204,7 +215,6 @@ func (s *DefaultService) reconcileSaleTotals(
 	if discountMinor > subtotalMinor || discountMinor > discountableMinor {
 		return p, apperr.Validation("the discount is larger than the discountable items; gift card value cannot be discounted")
 	}
-	lineDiscounts := allocateSaleLineDiscounts(gross, clientDisc, p.Discount.InexactFloat64(), decimals)
 
 	SaleItems := make([]types.SaleItem, len(lines))
 	for i, line := range lines {
@@ -225,10 +235,11 @@ func (s *DefaultService) reconcileSaleTotals(
 		}
 	}
 
-	verifiedPromo, verifiedPromos, err := s.verifySaleAppliedPromotions(ctx, repo, p, SaleItems)
+	verifiedPromo, verifiedPromos, promoLines, err := s.verifySaleAppliedPromotions(ctx, repo, p, SaleItems)
 	if err != nil {
 		return p, err
 	}
+	lineDiscounts := allocateSaleLineDiscounts(gross, clientDisc, promoLines, p.Discount.InexactFloat64(), decimals)
 
 	// The client-supplied discount is capped by the caller's role limit, but
 	// the part covered by server-verified promotions is not a manual discount
@@ -240,10 +251,9 @@ func (s *DefaultService) reconcileSaleTotals(
 	p.CouponApplied = saleRound(p, couponDiscount)
 	floorBreaches := saleLinesBelowMinPrice(ctx, p, lines, lineDiscounts)
 	// A cashier's cap holds per line too: 20% off one item stays 20% however
-	// large the rest of the cart is. A line discount on a sale with verified
-	// promotions or a coupon may carry them, but no more than their whole
-	// amount: the rest of it is the cashier's.
-	maxLinePct := maxManualLineDiscountPct(gross, clientDisc, verifiedPromo+couponDiscount)
+	// large the rest of the cart is. A client line discount is the cashier's
+	// own: promotions and the coupon are placed by the server, not in it.
+	maxLinePct := maxManualLineDiscountPct(gross, clientDisc)
 	// The cashier's cap is a share of the goods: gift card value in the same
 	// cart must not dilute a discount's percentage.
 	approvedBy, err := s.enforceSaleDiscountAuthority(ctx, saleRound(p, discountableGross), p, effectiveDiscount, verifiedPromo+couponDiscount, floorBreaches, maxLinePct)

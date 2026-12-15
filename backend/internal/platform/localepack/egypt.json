@@ -667,6 +667,10 @@
       "code": "2200"
     },
     {
+      "symbol": "deferred_revenue",
+      "code": "2300"
+    },
+    {
       "symbol": "gift_card_liability",
       "code": "2350"
     },

@@ -47,6 +47,8 @@ func TestUserRoleAccessReadsRejectNonEffectiveAssignments(t *testing.T) {
 			id text PRIMARY KEY,
 			name text NOT NULL,
 			tenant_id uuid NOT NULL,
+			is_active boolean NOT NULL DEFAULT true,
+			archived boolean NOT NULL DEFAULT false,
 			deleted_at timestamptz
 		);
 		CREATE TABLE user_roles (
@@ -69,6 +71,10 @@ func TestUserRoleAccessReadsRejectNonEffectiveAssignments(t *testing.T) {
 		VALUES
 			('company-1', 'Noor Shop', '11111111-1111-1111-1111-111111111111'),
 			('company-2', 'Noor Warehouse', '11111111-1111-1111-1111-111111111111');
+		INSERT INTO companies (id, name, tenant_id, archived)
+		VALUES ('company-3', 'Noor Closed Branch', '11111111-1111-1111-1111-111111111111', true);
+		INSERT INTO companies (id, name, tenant_id)
+		VALUES ('company-4', 'Noor New Branch', '11111111-1111-1111-1111-111111111111');
 		INSERT INTO user_roles (
 			id, auth_user_id, tenant_id, company_id, role_type, is_active, status, valid_from, expires_at
 		) VALUES
@@ -89,7 +95,10 @@ func TestUserRoleAccessReadsRejectNonEffectiveAssignments(t *testing.T) {
 			('tenantwide-c2', 'tenantwide-user', '11111111-1111-1111-1111-111111111111', 'company-2', 'company_admin', true, 'active', NULL, NULL),
 			('tenantwide-admin', 'tenantwide-user', '11111111-1111-1111-1111-111111111111', NULL, 'tenant_admin', true, 'active', NULL, NULL),
 			('blank-c2', 'blank-user', '11111111-1111-1111-1111-111111111111', 'company-2', 'viewer', true, 'active', NULL, NULL),
-			('blank-c1', 'blank-user', '11111111-1111-1111-1111-111111111111', 'company-1', 'viewer', true, 'active', NULL, NULL);
+			('blank-c1', 'blank-user', '11111111-1111-1111-1111-111111111111', 'company-1', 'viewer', true, 'active', NULL, NULL),
+			('closed-c3', 'closed-user', '11111111-1111-1111-1111-111111111111', 'company-3', 'manager', true, 'active', NULL, NULL),
+			('moved-c3', 'moved-user', '11111111-1111-1111-1111-111111111111', 'company-3', 'company_admin', true, 'active', NULL, NULL),
+			('moved-c1', 'moved-user', '11111111-1111-1111-1111-111111111111', 'company-1', 'cashier', true, 'active', NULL, NULL);
 		UPDATE user_roles SET is_default = true WHERE id IN ('mixed-c1', 'tenantwide-admin');
 	`); err != nil {
 		t.Fatal(err)
@@ -97,7 +106,8 @@ func TestUserRoleAccessReadsRejectNonEffectiveAssignments(t *testing.T) {
 
 	repo := &postgresUserRepository{db: pool}
 	scoped := tenant.WithScope(ctx, tenant.Scope{TenantID: "11111111-1111-1111-1111-111111111111"})
-	for _, userID := range []string{"pending-user", "rejected-user", "inactive-user", "revoked-user", "future-user", "expired-user"} {
+	// closed-user's only role is in an archived company: it grants nothing.
+	for _, userID := range []string{"pending-user", "rejected-user", "inactive-user", "revoked-user", "future-user", "expired-user", "closed-user"} {
 		t.Run(userID, func(t *testing.T) {
 			assertNoEffectiveUserRoleAccess(t, scoped, repo, userID)
 		})
@@ -156,6 +166,35 @@ func TestUserRoleAccessReadsRejectNonEffectiveAssignments(t *testing.T) {
 	identity, err = repo.GetResolvedRoleIdentity(scoped, "tenantwide-user")
 	if err != nil || identity == nil || identity.RoleType != "tenant_admin" || identity.CompanyID != "company-2" {
 		t.Fatalf("unscoped tenant-wide identity=%+v error=%v", identity, err)
+	}
+
+	// A company_admin of an archived branch who is a cashier elsewhere lands
+	// where the role still counts, and the closed branch is not listed.
+	identity, err = repo.GetResolvedRoleIdentity(scoped, "moved-user")
+	if err != nil || identity == nil || identity.RoleType != "cashier" || identity.CompanyID != "company-1" {
+		t.Fatalf("archived-company landing identity=%+v error=%v, want company-1 cashier", identity, err)
+	}
+	if ok, err := repo.UserHasActiveRoleForCompany(scoped, "moved-user", "company-3"); err != nil || ok {
+		t.Fatalf("role in archived company counts=%t error=%v", ok, err)
+	}
+	if owner, err := repo.GetCompanyTenantID(scoped, "company-3"); err != nil || owner != "" {
+		t.Fatalf("archived company resolves to tenant %q error=%v, want none", owner, err)
+	}
+	moved, err := repo.GetUserCompaniesForJWT(scoped, "moved-user")
+	if err != nil || len(moved) != 1 || moved[0].ID != "company-1" {
+		t.Fatalf("moved user JWT companies=%+v error=%v, want company-1 only", moved, err)
+	}
+
+	// A tenant-wide administrator lists every open company of the tenant,
+	// with the company role where one is held, the tenant role elsewhere.
+	listed, err := repo.GetUserCompaniesForJWT(scoped, "tenantwide-user")
+	if err != nil || len(listed) != 3 {
+		t.Fatalf("tenant-wide JWT companies=%+v error=%v, want company-1, company-2 and company-4", listed, err)
+	}
+	for _, c := range listed {
+		if want := map[string]string{"company-1": "cashier", "company-2": "company_admin", "company-4": "tenant_admin"}[c.ID]; c.Role != want {
+			t.Fatalf("tenant-wide JWT company %s role=%q, want %q", c.ID, c.Role, want)
+		}
 	}
 }
 

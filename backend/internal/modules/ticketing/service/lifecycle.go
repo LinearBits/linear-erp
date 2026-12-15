@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/validitywindow"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
@@ -28,9 +30,11 @@ func (s *Service) applyTicketTransition(ctx context.Context, spanName string, da
 	})
 }
 
-// IssueNewTicket sells one ticket of a ticket type: in one transaction it
-// locks the type, checks it is on sale, takes one unit of quantity_available
-// and creates an issued ticket with an unguessable code.
+// IssueNewTicket is the box office: it sells one ticket of a ticket type. A
+// free type issues the ticket at once. A priced type bills it: it raises an
+// issued sales invoice for the customer at the type's price, and the invoice
+// issues the ticket for its line, so the ticket is billed once, on that
+// invoice.
 func (s *Service) IssueNewTicket(ctx context.Context, req map[string]any) (map[string]any, error) {
 	ctx, span := observability.StartServiceSpan(ctx, "service.Service.IssueNewTicket")
 	defer span.End()
@@ -44,45 +48,21 @@ func (s *Service) IssueNewTicket(ctx context.Context, req map[string]any) (map[s
 		if err != nil {
 			return err
 		}
-		now := s.deps.Now(txCtx)
-		ticket := map[string]any{
-			"ticket_type_id": typeID,
-			"event_id":       strings.TrimSpace(conv.AsString(req["event_id"])),
+		ticketType, err := port.Get(txCtx, "TicketType", typeID)
+		if err != nil || ticketType == nil {
+			return apperr.NotFound("TicketType", typeID)
 		}
-		ticketType, err := drawTicketInventory(txCtx, port, ticket, now, s.companyLocation(txCtx, port))
-		if err != nil {
+		customerID := strings.TrimSpace(conv.AsString(req["customer_id"]))
+		if price := conv.ToFloat64(ticketType["price"]); price > 0 {
+			created, err = s.billBoxOfficeTicket(txCtx, ticketType, customerID, price)
 			return err
 		}
-		if ticket["event_id"] == "" {
-			ticket["event_id"] = strings.TrimSpace(conv.AsString(ticketType["event_id"]))
-		}
-		if ticket["event_id"] == "" {
-			return apperr.Validation("event_id is required")
-		}
-		if err := lockEventForSale(txCtx, port, conv.AsString(ticket["event_id"])); err != nil {
-			return err
-		}
-		if customerID := strings.TrimSpace(conv.AsString(req["customer_id"])); customerID != "" {
-			if customer, err := port.Get(txCtx, "Customer", customerID); err != nil || customer == nil {
-				return apperr.Validation("customer " + customerID + " was not found")
-			}
-			ticket["customer_id"] = customerID
-		}
-		code, err := generateTicketCode()
-		if err != nil {
-			return apperr.Internal("ticket code generation failed", err)
-		}
-		ticket["ticket_code"] = code
-		ticket["status"] = "issued"
-		ticket["issued_at"] = now.UTC().Format(time.RFC3339Nano)
-		name := strings.TrimSpace(conv.AsString(req["name"]))
-		if name == "" {
-			name = strings.TrimSpace(conv.AsString(ticketType["name"]))
-		}
-		if name != "" {
-			ticket["name"] = name
-		}
-		created, err = port.Create(txCtx, "IssuedTicket", ticket)
+		created, err = s.issueTicket(txCtx, port, issueRequest{
+			TicketTypeID: typeID,
+			EventID:      strings.TrimSpace(conv.AsString(req["event_id"])),
+			CustomerID:   customerID,
+			Name:         strings.TrimSpace(conv.AsString(req["name"])),
+		}, s.deps.Now(txCtx), s.companyLocation(txCtx, port))
 		return err
 	})
 	if err != nil {
@@ -90,6 +70,137 @@ func (s *Service) IssueNewTicket(ctx context.Context, req map[string]any) (map[s
 	}
 	return created, nil
 }
+
+// billBoxOfficeTicket raises the invoice for one priced ticket and returns the
+// ticket its line issued, with the invoice's id and number.
+func (s *Service) billBoxOfficeTicket(ctx context.Context, ticketType map[string]any, customerID string, price float64) (map[string]any, error) {
+	if customerID == "" {
+		return nil, apperr.Validation("This ticket has a price. Choose the customer to bill for it.").
+			WithDetails(map[string]any{"reason": "customer_required"})
+	}
+	creator, err := s.invoiceCreator()
+	if err != nil {
+		return nil, err
+	}
+	name := strings.TrimSpace(conv.AsString(ticketType["name"]))
+	line := map[string]any{
+		"ticket_type_id": conv.AsString(ticketType["id"]),
+		"description":    strings.TrimSpace("Ticket: " + name),
+		"quantity":       1,
+		"unit_price":     price,
+	}
+	if product := strings.TrimSpace(conv.AsString(ticketType["product_id"])); product != "" {
+		line["product_id"] = product
+	}
+	payload := map[string]any{
+		"invoice_type": "sales",
+		"status":       "sent",
+		"customer_id":  customerID,
+		"items":        []any{line},
+	}
+	if currency := strings.TrimSpace(conv.AsString(ticketType["currency"])); currency != "" {
+		payload["currency"] = currency
+	}
+	invoice, err := creator.Create(ctx, payload)
+	if err != nil {
+		return nil, err
+	}
+	invoiceID := conv.AsString(invoice["id"])
+	tickets, err := s.sourceTickets(ctx, "invoice_id", invoiceID)
+	if err != nil {
+		return nil, err
+	}
+	if len(tickets) == 0 {
+		return nil, apperr.Internal("the ticket invoice issued no ticket", nil)
+	}
+	ticket := tickets[0]
+	ticket["invoice_number"] = invoice["invoice_number"]
+	return ticket, nil
+}
+
+// issueRequest is one ticket to issue.
+type issueRequest struct {
+	TicketTypeID string
+	EventID      string
+	CustomerID   string
+	Name         string
+	// Source names the document line unit that billed the ticket
+	// (sale_id or invoice_id, source_line, source_unit).
+	Source    map[string]any
+	UnitPrice float64
+	Currency  string
+	// Replay issues a ticket an offline till sale already took payment for:
+	// past the sales window and the event's capacity.
+	Replay bool
+}
+
+// issueTicket locks the type and the event, checks they are on sale, takes
+// one unit of quantity_available and creates the ticket with an unguessable
+// code. It runs in the caller's transaction.
+func (s *Service) issueTicket(ctx context.Context, port plugincaps.CRUDPort, req issueRequest, now time.Time, loc *time.Location) (map[string]any, error) {
+	ticket := map[string]any{
+		"id":             uuid.NewString(),
+		"ticket_type_id": req.TicketTypeID,
+		"event_id":       req.EventID,
+	}
+	ticketType, err := drawTicketInventory(ctx, port, ticket, now, loc, req.Replay)
+	if err != nil {
+		return nil, err
+	}
+	if ticket["event_id"] == "" {
+		ticket["event_id"] = strings.TrimSpace(conv.AsString(ticketType["event_id"]))
+	}
+	if ticket["event_id"] == "" {
+		return nil, apperr.Validation("event_id is required")
+	}
+	eventStatus, err := lockEventForSale(ctx, port, conv.AsString(ticket["event_id"]), req.Replay)
+	if err != nil {
+		return nil, err
+	}
+	if req.CustomerID != "" {
+		if customer, err := port.Get(ctx, "Customer", req.CustomerID); err != nil || customer == nil {
+			return nil, apperr.Validation("customer " + req.CustomerID + " was not found")
+		}
+		ticket["customer_id"] = req.CustomerID
+	}
+	code, err := generateTicketCode()
+	if err != nil {
+		return nil, apperr.Internal("ticket code generation failed", err)
+	}
+	ticket["ticket_code"] = code
+	ticket["status"] = "issued"
+	ticket["issued_at"] = now.UTC().Format(time.RFC3339Nano)
+	name := req.Name
+	if name == "" {
+		name = strings.TrimSpace(conv.AsString(ticketType["name"]))
+	}
+	if name != "" {
+		ticket["name"] = name
+	}
+	for k, v := range req.Source {
+		ticket[k] = v
+	}
+	if len(req.Source) > 0 {
+		ticket["unit_price"] = req.UnitPrice
+		currency := req.Currency
+		if currency == "" {
+			currency = strings.TrimSpace(conv.AsString(ticketType["currency"]))
+		}
+		if currency != "" {
+			ticket["currency"] = currency
+		}
+	}
+	created, err := port.Create(ctx, "IssuedTicket", ticket)
+	if err != nil || !req.Replay || eventStatus != "cancelled" {
+		return created, err
+	}
+	// An offline sale that reaches the server after its event was cancelled
+	// was paid for: its ticket is kept, voided as refund due, as the
+	// cancellation voided the tickets sold before it.
+	return port.Void(ctx, "IssuedTicket", conv.AsString(created["id"]), replayedForCancelledEvent)
+}
+
+const replayedForCancelledEvent = "The event was cancelled before this offline sale reached the server: refund the customer."
 
 // eventSaleStatuses are the event statuses that sell tickets: the ones the
 // box office lists as open. A draft is not announced yet; a cancelled or
@@ -100,39 +211,45 @@ var eventSaleStatuses = map[string]bool{"scheduled": true, "published": true, "a
 var soldTicketStatuses = []any{"issued", "checked_in"}
 
 // lockEventForSale locks the event row and refuses a sale when the event is
-// not on sale or its capacity (0 = none set) is taken. The lock makes two
+// not on sale or its capacity (0 = none set) is taken; a replayed offline
+// sale was already paid for, so only the lock applies. It reports the
+// event's status. The lock makes two
 // sales of the last seat run one after the other, so the second counts the
 // first one's ticket.
-func lockEventForSale(ctx context.Context, port plugincaps.CRUDPort, eventID string) error {
+func lockEventForSale(ctx context.Context, port plugincaps.CRUDPort, eventID string, replay bool) (string, error) {
 	rows, _, err := port.ListForUpdate(ctx, "Event", map[string]any{"id": eventID}, 1, 0)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if len(rows) == 0 || rows[0] == nil {
-		return apperr.Validation("event " + eventID + " was not found")
+		return "", apperr.Validation("event " + eventID + " was not found")
 	}
 	event := rows[0]
-	switch status := entityplugin.StatusOf(event); {
+	status := entityplugin.StatusOf(event)
+	if replay {
+		return status, nil
+	}
+	switch {
 	case status == "cancelled" || status == "completed":
-		return apperr.Validation("the event is " + status + "; its tickets are no longer on sale")
+		return status, apperr.Validation("the event is " + status + "; its tickets are no longer on sale")
 	case !eventSaleStatuses[status]:
-		return apperr.Validation("the event is not scheduled or published yet; its tickets are not on sale")
+		return status, apperr.Validation("the event is not scheduled or published yet; its tickets are not on sale")
 	}
 	capacity, _ := conv.AsWholeInt64(event["capacity"])
 	if capacity <= 0 {
-		return nil
+		return status, nil
 	}
 	sold, err := port.Count(ctx, "IssuedTicket", map[string]any{
 		"event_id": eventID,
 		"status":   map[string]any{"$in": soldTicketStatuses},
 	})
 	if err != nil {
-		return err
+		return status, err
 	}
 	if sold >= capacity {
-		return apperr.Conflict("the event is sold out")
+		return status, apperr.Conflict("the event is sold out")
 	}
-	return nil
+	return status, nil
 }
 
 // requireEventAdmits refuses a check-in for an event that was cancelled or is
@@ -201,8 +318,9 @@ type VoidTicketRequest struct {
 	Reason string `json:"reason"`
 }
 
-// VoidTicket cancels a sold ticket that was not used: with the ticket row
-// locked it refuses a checked-in or already-voided ticket, then marks it
+// VoidTicket cancels a free ticket that was not used: with the ticket row
+// locked it refuses a billed ticket (it is given back on its invoice or at
+// the till), a checked-in or an already-voided one, then marks it
 // voided with the reason. The issued_tickets_void_restock trigger puts the
 // unit back on its ticket type's quantity_available in the same transaction.
 func (s *Service) VoidTicket(ctx context.Context, req VoidTicketRequest) (map[string]any, error) {
@@ -226,6 +344,9 @@ func (s *Service) VoidTicket(ctx context.Context, req VoidTicketRequest) (map[st
 			return apperr.NotFound("IssuedTicket", id)
 		}
 		ticket := rows[0]
+		if err := billingRefusal(ticket); err != nil {
+			return err
+		}
 		switch status := entityplugin.StatusOf(ticket); {
 		case status == "voided" || conv.ToBool(ticket["voided"]):
 			return apperr.Validation("the ticket is already voided")
@@ -270,8 +391,9 @@ func (s *Service) companyLocation(ctx context.Context, port plugincaps.CRUDPort)
 // drawTicketInventory locks the ticket's type row, checks the type is on sale
 // at now (sales_start/sales_end under the whole-day rule in loc: a date-only
 // end stays open through that day) and takes one unit from its
-// quantity_available. It returns the locked type row.
-func drawTicketInventory(ctx context.Context, port plugincaps.CRUDPort, ticket map[string]any, now time.Time, loc *time.Location) (map[string]any, error) {
+// quantity_available. A replayed offline sale skips the checks and takes a
+// unit only while one is left. It returns the locked type row.
+func drawTicketInventory(ctx context.Context, port plugincaps.CRUDPort, ticket map[string]any, now time.Time, loc *time.Location, replay bool) (map[string]any, error) {
 	typeID := strings.TrimSpace(conv.AsString(ticket["ticket_type_id"]))
 	if typeID == "" {
 		return nil, apperr.Validation("ticket_type_id is required")
@@ -295,6 +417,15 @@ func drawTicketInventory(ctx context.Context, port plugincaps.CRUDPort, ticket m
 	if typeEvent != "" && ticketEvent != "" && typeEvent != ticketEvent {
 		return nil, apperr.Validation("ticket type belongs to a different event")
 	}
+	available, _ := conv.AsFloat64(ticketType["quantity_available"])
+	if replay {
+		if available >= 1 {
+			if _, err := port.Update(ctx, "TicketType", typeID, map[string]any{"quantity_available": int64(available) - 1}); err != nil {
+				return nil, err
+			}
+		}
+		return ticketType, nil
+	}
 	salesStart, err := parseTicketTime(ticketType["sales_start"], "sales_start")
 	if err != nil {
 		return nil, err
@@ -309,7 +440,6 @@ func drawTicketInventory(ctx context.Context, port plugincaps.CRUDPort, ticket m
 	if salesEnd != nil && now.After(validitywindow.End(*salesEnd, loc)) {
 		return nil, apperr.Validation("ticket sales have ended")
 	}
-	available, _ := conv.AsFloat64(ticketType["quantity_available"])
 	if available < 1 {
 		return nil, apperr.Conflict("ticket type is sold out")
 	}

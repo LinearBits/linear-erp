@@ -49,8 +49,9 @@ func (s *DefaultService) provisionCompanyDefaults(ctx context.Context, tenantID,
 	return tax.CreateDefaultTaxZone(companyCtx, company, salesTax)
 }
 
-// ensureOwnerEmployee gives the workspace owner an employee record in the
-// company (HR's, through hr.accounts) and links a new one to their account.
+// ensureOwnerEmployee gives the workspace owner, or the creator of a further
+// company, an employee record in the company (HR's, through hr.accounts) and
+// links a new one to an account that has none.
 // Without HR the owner has no employee record and no till PIN.
 func (s *DefaultService) ensureOwnerEmployee(ctx context.Context, prov repository.Provisioning, ownerID, tenantID, companyID, pinHash string) error {
 	hr, ok, err := pluginkit.ResolveOptional(ctx, s.registry, pluginkit.HRAccountsCapability)
@@ -66,7 +67,7 @@ func (s *DefaultService) ensureOwnerEmployee(ctx context.Context, prov repositor
 		Email: account.Email, FullName: account.FullName,
 		PINHash: pinHash, LinkedEmployeeID: account.EmployeeID,
 	})
-	if err != nil || !created {
+	if err != nil || !created || account.EmployeeID != "" {
 		return err
 	}
 	return prov.LinkOwnerEmployee(ctx, ownerID, employeeID)

@@ -35,7 +35,13 @@ import {
   listEntities,
   updateEntity,
 } from '@erp-platform/api/client';
-import { useErpBootstrap, useErpCan, useErpRole, useErpSession } from './useErpSession';
+import {
+  useErpBootstrap,
+  useErpCan,
+  useErpCompanyId,
+  useErpRole,
+  useErpSession,
+} from './useErpSession';
 
 const KNOWN_FLAGS: ReadonlySet<string> = new Set(FEATURE_FLAG_KEYS);
 
@@ -98,7 +104,8 @@ export function usePlatformHostValue(
   );
   const selection = session.status === 'ready' ? session.selection : null;
   const tenantId = selection?.tenantId ?? null;
-  const companyId = selection?.companyId;
+  const openedCompanyId = useErpCompanyId();
+  const companyId = selection ? openedCompanyId : undefined;
 
   const state = useMemo(() => createModuleStateStore(moduleId), [moduleId]);
 

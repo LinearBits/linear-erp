@@ -42,12 +42,6 @@ func (r *PostgresEntityRepository) Update(
 	if err := validatePayloadScopeMatch(entityKey, payload, scope); err != nil {
 		return nil, err
 	}
-	if newCompanyID := strings.TrimSpace(asString(payload["company_id"])); newCompanyID != "" &&
-		canMoveEntityAcrossCompany(entityKey) && scope.TenantID != "" {
-		if err := r.validateCompanyBelongsToTenant(ctx, newCompanyID, scope.TenantID); err != nil {
-			return nil, err
-		}
-	}
 	validatedID, err := entityid.ValidateParam("id", id)
 	if err != nil {
 		return nil, err
@@ -58,13 +52,13 @@ func (r *PostgresEntityRepository) Update(
 	if err != nil {
 		return nil, err
 	}
+	if err := r.refuseCompanyMove(ctx, table, entityKey, []string{id}, payload); err != nil {
+		return nil, err
+	}
 	if err := refguard.Default().CheckWrite(ctx, r.querier(ctx), table, payload); err != nil {
 		return nil, err
 	}
-	typedrepo.DropPayloadColumns(payload, "id", "tenant_id")
-	if !canMoveEntityAcrossCompany(entityKey) {
-		typedrepo.DropPayloadColumns(payload, "company_id")
-	}
+	typedrepo.DropPayloadColumns(payload, "id", "tenant_id", "company_id")
 	var expectedVersion any
 	if v, ok := payload["version"]; ok {
 		expectedVersion = v
@@ -195,6 +189,9 @@ func (r *PostgresEntityRepository) UpdateMany(
 	if err != nil {
 		return 0, err
 	}
+	if err := r.refuseCompanyMove(ctx, table, entityKey, cleanIDs, payload); err != nil {
+		return 0, err
+	}
 	if err := refguard.Default().CheckWrite(ctx, r.querier(ctx), table, payload); err != nil {
 		return 0, err
 	}
@@ -202,10 +199,7 @@ func (r *PostgresEntityRepository) UpdateMany(
 	for k, v := range payload {
 		patch[k] = v
 	}
-	typedrepo.DropPayloadColumns(patch, "id", "tenant_id")
-	if !canMoveEntityAcrossCompany(entityKey) {
-		typedrepo.DropPayloadColumns(patch, "company_id")
-	}
+	typedrepo.DropPayloadColumns(patch, "id", "tenant_id", "company_id")
 	r.applyWriteDefaults(ctx, table, entityKey, patch, false)
 
 	if unknown := r.unknownPayloadColumns(ctx, table, patch); len(unknown) > 0 {
@@ -282,25 +276,41 @@ func (r *PostgresEntityRepository) injectGlobalEntityTenantOnCreate(
 	}
 }
 
-func (r *PostgresEntityRepository) validateCompanyBelongsToTenant(ctx context.Context, companyID, tenantID string) error {
-	var id string
+// errCompanyMove refuses a generic update that would move a product or
+// variant to another company: the catalog's product move (bulk update) does
+// that, after checking the product has no stock or records in its company.
+var errCompanyMove = apperr.Conflict("a product changes company only through the product move, which first checks its stock and records")
+
+// refuseCompanyMove refuses a payload whose company_id differs from the
+// stored company of any of ids the caller may update, for the entities only a
+// dedicated move may take to another company. Other entities never change
+// company here: their company_id is dropped from the update.
+func (r *PostgresEntityRepository) refuseCompanyMove(ctx context.Context, table, entityKey string, ids []string, payload map[string]any) error {
+	if !companyMovesOnlyThroughMove(entityKey) {
+		return nil
+	}
+	companyID := strings.TrimSpace(asString(payload["company_id"]))
+	if companyID == "" || len(ids) == 0 {
+		return nil
+	}
+	where, args := appendScopedEntityWhere("id = ANY($1::text[]) AND company_id IS DISTINCT FROM $2",
+		[]any{ids, companyID}, entityKey, tenant.FromContext(ctx), false)
+	var moving bool
 	err := r.querier(ctx).QueryRow(ctx,
-		`SELECT id FROM companies WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL LIMIT 1`,
-		companyID, tenantID,
-	).Scan(&id)
+		fmt.Sprintf(`SELECT EXISTS (SELECT 1 FROM %s WHERE %s)`, table, where), args...,
+	).Scan(&moving)
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return apperr.Forbidden("company does not belong to tenant")
-		}
 		logging.InfraEvent(
-			ctx, slog.LevelError, "db.entity.company_tenant_check_failed",
+			ctx, slog.LevelError, "db.entity.company_move_check_failed",
 			logging.ErrorAttr(err),
-			slog.String(logging.FieldFailureLocation, "repository.PostgresEntityRepository.validateCompanyBelongsToTenant"),
+			slog.String(logging.FieldFailureLocation, "repository.PostgresEntityRepository.refuseCompanyMove"),
 			slog.String(logging.FieldFailureStep, "query"),
-			slog.String("company_id", companyID),
-			slog.String("tenant_id", tenantID),
+			slog.String("entity", entityKey),
 		)
 		return err
+	}
+	if moving {
+		return errCompanyMove
 	}
 	return nil
 }

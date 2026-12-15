@@ -126,10 +126,6 @@ func (p *Port) EnsureOwnerEmployee(ctx context.Context, owner plugincaps.OwnerEm
 		}
 		return employeeID, false, nil
 	}
-	if owner.LinkedEmployeeID != "" {
-		// The user already has an employee record in another company.
-		return "", false, nil
-	}
 	employeeID = uuid.New().String()
 	firstName, lastName, _ := strings.Cut(owner.FullName, " ")
 	if _, err := q.Exec(ctx, `
@@ -142,6 +138,32 @@ func (p *Port) EnsureOwnerEmployee(ctx context.Context, owner plugincaps.OwnerEm
 		return "", false, fmt.Errorf("seed owner employee: %w", err)
 	}
 	return employeeID, true, nil
+}
+
+// AccountEmployments implements plugincaps.HRAccountsPort.
+func (p *Port) AccountEmployments(ctx context.Context, tenantID, userID, linkedEmployeeID string) ([]plugincaps.AccountEmployment, error) {
+	rows, err := postgres.Querier(ctx, p.pool).Query(ctx, `
+		SELECT id, COALESCE(company_id, ''), LOWER(COALESCE(employment_status, 'active'))
+		FROM employees
+		WHERE tenant_id = $1::uuid AND deleted_at IS NULL AND NOT COALESCE(archived, false)
+			AND (user_id = NULLIF($2, '') OR id = NULLIF($3, ''))
+		ORDER BY company_id, id`, tenantID, userID, linkedEmployeeID)
+	if err != nil {
+		return nil, fmt.Errorf("list account employments: %w", err)
+	}
+	defer rows.Close()
+	var out []plugincaps.AccountEmployment
+	for rows.Next() {
+		var e plugincaps.AccountEmployment
+		if err := rows.Scan(&e.ID, &e.CompanyID, &e.EmploymentStatus); err != nil {
+			return nil, fmt.Errorf("list account employments: %w", err)
+		}
+		out = append(out, e)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("list account employments: %w", err)
+	}
+	return out, nil
 }
 
 const tillStaffSQL = `

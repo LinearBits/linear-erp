@@ -230,7 +230,7 @@ func (s *Service) assignTenantAdmin(ctx context.Context, userID string, bootstra
 		return authtypes.AuthActionResponse{}, apperr.Validation("tenant context required for tenant admin assignment")
 	}
 
-	if !bootstrap && !rolelevel.CanAssign(resolved.Role, "tenant_admin") {
+	if !bootstrap && !rolelevel.CanGrant(resolved.Role, "tenant_admin") {
 		return authtypes.AuthActionResponse{}, authtypes.ErrCannotAssignRole
 	}
 
@@ -281,6 +281,12 @@ func (s *Service) assignTenantAdmin(ctx context.Context, userID string, bootstra
 		if strings.EqualFold(strings.TrimSpace(conv.AsString(existingRole["role_type"])), "tenant_admin") {
 			resultStatus = "reactivated"
 		} else {
+			// Replacing another workspace-wide grant (an owner's) is a change,
+			// not a new grant: it needs a rank above it.
+			if !bootstrap && userRoleAssignmentActive(existingRole) &&
+				!rolelevel.CanAssign(resolved.Role, normalizeRoleType(conv.AsString(existingRole["role_type"]))) {
+				return authtypes.AuthActionResponse{}, authtypes.ErrCannotAssignRole
+			}
 			resultStatus = "updated"
 		}
 		break

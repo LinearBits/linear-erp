@@ -3,6 +3,7 @@ import {
   billingRenewal,
   billingStatus,
   canDeleteWorkspace,
+  canMakeWorkspaceAdmin,
   daysUntil,
   formatCents,
   invoiceTone,
@@ -15,6 +16,15 @@ import {
 } from './workspaceAdmin';
 
 describe('workspace administration rules', () => {
+  it('lets a workspace admin make another member a workspace admin', () => {
+    expect(canMakeWorkspaceAdmin('tenant_admin', false)).toBe(true);
+    expect(canMakeWorkspaceAdmin('owner', false)).toBe(true);
+    expect(canMakeWorkspaceAdmin('tenant_admin', true)).toBe(false);
+    expect(canMakeWorkspaceAdmin('company_admin', false)).toBe(false);
+    expect(canMakeWorkspaceAdmin('platform_admin', false)).toBe(false);
+    expect(canMakeWorkspaceAdmin(undefined, false)).toBe(false);
+  });
+
   it('normalizes address ranges the way the server stores them', () => {
     expect(normalizeCidr('203.0.113.7')).toBe('203.0.113.7/32');
     expect(normalizeCidr(' 10.0.0.0/8 ')).toBe('10.0.0.0/8');

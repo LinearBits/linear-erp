@@ -63,12 +63,15 @@ func TestUpdateUserRefusesDeletedStatus(t *testing.T) {
 	}
 }
 
+// Only a terminated account ends the employment: suspending a login is an
+// access decision, and an inactive employee drops out of payroll.
 func TestSyncEmployeeStatusWritesHRStatuses(t *testing.T) {
 	cases := []struct{ current, userStatus, want string }{
-		{"active", "inactive", "inactive"},
-		{"active", "suspended", "inactive"},
-		{"probation", "deactivated", "inactive"},
-		{"inactive", "active", "active"},
+		{"active", "inactive", "active"},
+		{"active", "suspended", "active"},
+		{"probation", "deactivated", "probation"},
+		{"inactive", "active", "inactive"},
+		{"probation", "terminated", "terminated"},
 		{"on_leave", "active", "on_leave"},
 		{"probation", "active", "probation"},
 		{"on_leave", "inactive", "on_leave"},

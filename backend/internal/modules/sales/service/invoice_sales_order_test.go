@@ -159,6 +159,7 @@ func TestInvoiceSalesOrderReturnsTheIssuedInvoice(t *testing.T) {
 	repo.Seed("Invoice", map[string]any{
 		"id": "inv-old", "tenant_id": "t1", "company_id": "c1", "sales_order_id": "so-1",
 		"status": "sent", "invoice_type": "sales", "invoice_number": "INV-00000001",
+		"items": []any{map[string]any{"product_id": "p1", "product_variant_id": "v1", "quantity": 2.0, "unit_price": 10.0, "discount": 1.0, "discount_type": "fixed"}},
 	})
 	out, err := svc.InvoiceSalesOrder(ctx, InvoiceSalesOrderRequest{SalesOrderID: "so-1"})
 	if err != nil {
@@ -191,6 +192,7 @@ func TestInvoiceSalesOrderFindsIssuedInvoiceAfterVoidedPage(t *testing.T) {
 	repo.Seed("Invoice", map[string]any{
 		"id": "z-issued", "tenant_id": "t1", "company_id": "c1", "sales_order_id": "so-1",
 		"status": "sent", "invoice_type": "sales", "invoice_number": "INV-00000201",
+		"items": []any{map[string]any{"product_id": "p1", "product_variant_id": "v1", "quantity": 2.0, "unit_price": 10.0, "discount": 1.0, "discount_type": "fixed"}},
 	})
 	out, err := svc.InvoiceSalesOrder(ctx, InvoiceSalesOrderRequest{SalesOrderID: "so-1"})
 	if err != nil {
@@ -317,5 +319,58 @@ func TestInvoiceSalesOrder_ShipsFromTheDefaultWarehouse(t *testing.T) {
 	}
 	if creator.got["warehouse_id"] != "6f1c2c0e-8a39-4a4f-9d38-0d1d0d7a3c11" {
 		t.Fatalf("warehouse_id = %v, want the default wh-2", creator.got["warehouse_id"])
+	}
+}
+
+// An order is invoiced in parts: each invoice bills what was asked within
+// what is open, its fixed line discount and the order discount prorated, and
+// the invoice that bills the last of it carries the rest of the order
+// discount.
+func TestInvoiceSalesOrderInParts(t *testing.T) {
+	svc, repo, creator, ctx := invoiceOrderFixture(t)
+	if _, err := repo.Update(ctx, "SalesOrder", "so-1", map[string]any{"items": []any{map[string]any{
+		"product_id": "p1", "product_variant_id": "v1", "product_name": "Bolt",
+		"quantity": 4.0, "unit_price": 10.0, "discount": 2.0, "discount_type": "fixed",
+	}}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.InvoiceSalesOrder(ctx, InvoiceSalesOrderRequest{SalesOrderID: "so-1", Lines: []InvoiceSalesOrderLine{{Line: 0, Quantity: 5}}}); !apperr.IsBadRequest(err) {
+		t.Fatalf("5 of 4: err = %v, want refused", err)
+	}
+	if _, err := svc.InvoiceSalesOrder(ctx, InvoiceSalesOrderRequest{SalesOrderID: "so-1", Lines: []InvoiceSalesOrderLine{{Line: 0, Quantity: 1}}}); err != nil {
+		t.Fatal(err)
+	}
+	line := creator.got["items"].([]map[string]any)[0]
+	// Order net 38; 1 unit nets 9.5, so a quarter of the 12.5 order discount.
+	if line["quantity"] != 1.0 || line["discount"] != 0.5 || line["sales_order_line"] != 0 || creator.got["discount"] != 3.13 {
+		t.Fatalf("first part = %+v discount %v", line, creator.got["discount"])
+	}
+	repo.Seed("Invoice", map[string]any{
+		"id": "inv-part", "tenant_id": "t1", "company_id": "c1", "sales_order_id": "so-1", "status": "sent",
+		"invoice_type": "sales", "invoice_number": "INV-1", "discount": 3.13, "issued_at": "2026-12-01T00:00:00Z",
+		"items": []any{map[string]any{"product_id": "p1", "product_variant_id": "v1", "quantity": 1.0, "unit_price": 10.0, "discount": 0.5, "sales_order_line": 0}},
+	})
+	if _, err := svc.InvoiceSalesOrder(ctx, InvoiceSalesOrderRequest{SalesOrderID: "so-1"}); err != nil {
+		t.Fatal(err)
+	}
+	line = creator.got["items"].([]map[string]any)[0]
+	if line["quantity"] != 3.0 || line["discount"] != 1.5 || creator.got["discount"] != 9.37 {
+		t.Fatalf("the rest = %+v discount %v, want 3 units and the rest of the order discount", line, creator.got["discount"])
+	}
+	repo.Seed("Invoice", map[string]any{
+		"id": "inv-rest", "tenant_id": "t1", "company_id": "c1", "sales_order_id": "so-1", "status": "sent",
+		"invoice_type": "sales", "invoice_number": "INV-2", "discount": 9.37, "issued_at": "2026-12-02T00:00:00Z",
+		"items": []any{map[string]any{"product_id": "p1", "product_variant_id": "v1", "quantity": 3.0, "unit_price": 10.0, "discount": 1.5, "sales_order_line": 0}},
+	})
+	if _, err := repo.Update(ctx, "SalesOrder", "so-1", map[string]any{"status": "invoiced"}); err != nil {
+		t.Fatal(err)
+	}
+	calls := creator.calls
+	out, err := svc.InvoiceSalesOrder(ctx, InvoiceSalesOrderRequest{SalesOrderID: "so-1"})
+	if err != nil || out.InvoiceID != "inv-rest" || creator.calls != calls {
+		t.Fatalf("fully invoiced: %+v %v, want its latest invoice", out, err)
+	}
+	if _, err := svc.InvoiceSalesOrder(ctx, InvoiceSalesOrderRequest{SalesOrderID: "so-1", Lines: []InvoiceSalesOrderLine{{Line: 0, Quantity: 1}}}); err == nil {
+		t.Fatal("invoiced more of a fully invoiced order")
 	}
 }

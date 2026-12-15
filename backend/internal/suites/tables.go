@@ -54,6 +54,7 @@ var tableOwners = map[string]string{
 	"journal_post_requests":                        "finance",
 	"migration_000096_invoice_metadata_state":      "finance",
 	"posting_accounts":                             "finance",
+	"revenue_schedule_lines":                       "finance",
 	"gift_card_pins":                               "giftcards",
 	"invoice_stock_documents":                      "inventory",
 	"company_invitations":                          "invitations",

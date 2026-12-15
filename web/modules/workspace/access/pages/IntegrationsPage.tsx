@@ -17,7 +17,7 @@ import { erpModulePath } from '@erp/erpPaths';
 import { formatCount } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
-import { useErpBootstrap, useErpCan, useErpSession } from '@erp/hooks/useErpSession';
+import { useErpBootstrap, useErpCan, useErpCompanyId } from '@erp/hooks/useErpSession';
 import { useQueryText } from '@erp/hooks/useQueryParam';
 import { ErpPage } from '@erp/components/ErpPage';
 import { ErpColumns, ErpGrid, ErpSection, ErpStack } from '@erp/components/PageKit';
@@ -131,9 +131,8 @@ function ServiceRow({
  */
 export default function IntegrationsPage() {
   const can = useErpCan();
-  const session = useErpSession();
   const bootstrap = useErpBootstrap();
-  const companyId = session.status === 'ready' ? session.selection.companyId : undefined;
+  const companyId = useErpCompanyId();
   const enabled = bootstrap.data?.enabledModules;
   const [search, setSearch] = useQueryText('q');
 

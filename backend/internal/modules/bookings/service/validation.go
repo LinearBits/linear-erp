@@ -173,6 +173,13 @@ func (s *Service) ValidateAppointmentUpdate(ctx context.Context, id string, data
 	if err := checkNoShowTiming(data, start, now); err != nil {
 		return err
 	}
+	// However it is completed (completeBooking, a plain save, a workflow), a
+	// priced booking nobody billed is billed on an invoice in this write.
+	if status == "completed" && previousStatus != "completed" {
+		if err := s.billBooking(ctx, data); err != nil {
+			return err
+		}
+	}
 	if holdsAppointmentSlot(status) {
 		beforeEnd, _ := parseAppointmentTime(before, "appointment_end")
 		if !holdsAppointmentSlot(previousStatus) || startMoved || !sameAppointmentTime(beforeEnd, end) ||

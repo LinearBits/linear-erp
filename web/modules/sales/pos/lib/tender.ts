@@ -70,11 +70,16 @@ export interface TenderSummary {
   readonly ready: boolean;
 }
 
+export const STORED_VALUE_PAYS_NO_TIP =
+  'Gift cards, points and credit pay at most the sale total. Pay the tip with cash or card.';
+
 export function summarizeTenders(
   due: number,
   entries: readonly TenderEntry[],
   decimals: number,
   formatAmount: (n: number) => string,
+  /** The sale total before the tip: the most stored value may pay (the server's rule). */
+  storedValueCap?: number,
 ): TenderSummary {
   const m = (n: number) => toMinor(n, decimals);
   const dueM = m(due);
@@ -111,6 +116,12 @@ export function summarizeTenders(
     else card += amount;
   }
   if (gift > dueM) problems.push('Gift cards cover more than the amount due.');
+  if (
+    storedValueCap !== undefined &&
+    gift + loyalty + storeCredit + exchangeCredit > m(storedValueCap)
+  ) {
+    problems.push(STORED_VALUE_PAYS_NO_TIP);
+  }
   const afterGift = Math.max(0, dueM - gift);
   if (loyalty > afterGift) problems.push('Points are worth more than what is left to pay.');
   const remaining = Math.max(0, afterGift - loyalty);
@@ -283,6 +294,7 @@ export function buildCheckoutPayload(input: {
           : {}),
         ...(openPrice ? { open_price: true } : {}),
         ...(note ? { notes: note } : {}),
+        ...(line.appointmentId ? { appointment_id: line.appointmentId } : {}),
       };
     }),
     subtotal: totals.subtotal,
@@ -341,4 +353,51 @@ export function tenderLines(
         return { label: 'Exchange credit', amount: t.amount };
     }
   });
+}
+
+const PAYMENT_LABELS: Readonly<Record<string, string>> = {
+  cash: 'Cash',
+  card: 'Card',
+  credit_card: 'Card',
+  debit_card: 'Card',
+  mobile: 'Mobile',
+  gift_card: 'Gift card',
+  loyalty: 'Points',
+  loyalty_points: 'Points',
+  store_credit: 'Store credit',
+  exchange_credit: 'Exchange credit',
+  account_credit: 'On account',
+  credit: 'On account',
+};
+
+function paymentLabel(method: string): string {
+  const key = method.trim().toLowerCase();
+  if (PAYMENT_LABELS[key]) return PAYMENT_LABELS[key];
+  const words = key.replace(/_/g, ' ');
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : 'Payment';
+}
+
+/**
+ * A booked sale's tender lines from its completed payments, as the server's
+ * receipt prints them: one line per payment, the cash line showing what was
+ * handed over (its payment plus the change). Empty when no payment completed.
+ */
+export function receiptTendersFromPayments(
+  payments: readonly Readonly<Record<string, unknown>>[],
+  change: number,
+): readonly { readonly label: string; readonly amount: number }[] {
+  const completed = payments.filter(
+    (p) =>
+      String(p['status'] ?? '').toLowerCase() === 'completed' &&
+      Number(p['amount']) > 0 &&
+      String(p['payment_method'] ?? '').trim() !== '',
+  );
+  let cashAt = -1;
+  completed.forEach((p, i) => {
+    if (String(p['payment_method']).trim().toLowerCase() === 'cash') cashAt = i;
+  });
+  return completed.map((p, i) => ({
+    label: paymentLabel(String(p['payment_method'])),
+    amount: Number(p['amount']) + (i === cashAt && change > 0 ? change : 0),
+  }));
 }

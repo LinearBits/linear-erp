@@ -196,7 +196,8 @@ func (s *Service) onSaleCreated(ctx context.Context, evt events.Event) error {
 		logCommissionFailure(ctx, "commissions.currency_lookup_failed", "on_sale_created", "company_currency", evt.EntityID, err)
 		return err
 	}
-	giftCards, err := saleGiftCardNet(ctx, crudPort, newGiftCardProducts(crudPort, scope, decimals), evt.EntityID)
+	giftCardProducts := newGiftCardProducts(crudPort, scope, decimals)
+	giftCards, err := saleGiftCardNet(ctx, crudPort, giftCardProducts, evt.EntityID)
 	if err != nil {
 		logCommissionFailure(ctx, "commissions.sale_lines_failed", "on_sale_created", "gift_card_lines", evt.EntityID, err)
 		return err
@@ -256,7 +257,10 @@ func (s *Service) onSaleCreated(ctx context.Context, evt events.Event) error {
 		if createErr != nil {
 			return createErr
 		}
-		return publishEntryCreated(txCtx, created, payload)
+		if err := publishEntryCreated(txCtx, created, payload); err != nil {
+			return err
+		}
+		return s.clawBackEarlierReturns(txCtx, giftCardProducts, scope, evt.EntityID, decimals)
 	})
 	if err != nil {
 		if pgerr.IsUniqueConflict(err) {
@@ -451,6 +455,71 @@ func (s *Service) onReturnCompleted(ctx context.Context, evt events.Event) error
 		}
 		logCommissionFailure(ctx, "commissions.return_clawback_failed", "on_return_completed", "create_clawbacks", saleID, err)
 		return err
+	}
+	return nil
+}
+
+// clawBackEarlierReturns books, inside the transaction that just wrote a
+// sale's commission entry, the clawbacks of the sale's returns that completed
+// before the entry existed. Their ReturnCompleted found nothing to claw back:
+// subscribers are not ordered, and a SaleCreated redelivery can book the entry
+// long after. A return already clawed back for the entry is skipped, so a late
+// ReturnCompleted redelivery and this agree (planReturnClawbacks).
+func (s *Service) clawBackEarlierReturns(ctx context.Context, giftCards *giftCardProducts, scope tenant.Scope, saleID string, decimals int) error {
+	crudPort := s.deps.CRUD
+	listed, _, err := crudPort.List(ctx, "Return", map[string]any{
+		"tenant_id":  scope.TenantID,
+		"company_id": scope.CompanyID,
+		"sale_id":    saleID,
+		"status":     plugincaps.ReturnStatusCompleted,
+	}, 500, 0)
+	if err != nil || len(listed) == 0 {
+		return err
+	}
+	entries, _, err := crudPort.ListForUpdate(ctx, entityCommissionEntry, map[string]any{
+		"tenant_id":  scope.TenantID,
+		"company_id": scope.CompanyID,
+		"sale_id":    saleID,
+	}, 500, 0)
+	if err != nil {
+		return err
+	}
+	for _, row := range listed {
+		returnID := strings.TrimSpace(crud.Stringify(row["id"]))
+		if returnID == "" {
+			continue
+		}
+		// A Return list leaves the lines out; the gift card share needs them.
+		ret, err := crudPort.Get(ctx, "Return", returnID)
+		if err != nil {
+			return err
+		}
+		if !rowInScope(ret, scope) || ret["voided_at"] != nil || conv.ToBool(ret["voided"]) {
+			continue
+		}
+		returnedGiftCards, err := returnGiftCardNet(ctx, giftCards, ret)
+		if err != nil {
+			return err
+		}
+		reason := "return " + returnID
+		if num := strings.TrimSpace(crud.Stringify(ret["return_number"])); num != "" {
+			reason = "return " + num
+		}
+		net := netOfGiftCards(returnNetAmount(ret), returnedGiftCards, decimals)
+		for _, c := range planReturnClawbacks(entries, returnID, net, decimals) {
+			payload := clawbackPayload(c, scope, commissionstypes.EntryTypeReturnClawback, returnID, reason)
+			created, err := crudPort.Create(ctx, entityCommissionEntry, payload)
+			if err != nil {
+				return err
+			}
+			if err := publishEntryCreated(ctx, created, payload); err != nil {
+				return err
+			}
+			if created == nil {
+				created = payload
+			}
+			entries = append(entries, created)
+		}
 	}
 	return nil
 }

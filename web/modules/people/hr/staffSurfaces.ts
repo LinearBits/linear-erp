@@ -122,6 +122,7 @@ export const employeesSurface = defineEntitySurface({
       refEntity: 'User',
       column: false,
       readOnly: true,
+      hint: 'Link or change it from the employee profile: Link login.',
     },
     { key: 'created_at', label: 'Added', type: 'datetime', column: false, readOnly: true },
   ],

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	platformcache "github.com/LinearBits/linear-erp/internal/platform/cache"
+	"github.com/LinearBits/linear-erp/internal/platform/identity"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -78,14 +79,10 @@ func GetUserStatusChecker() UserStatusChecker {
 	return getUserStatusChecker()
 }
 
-// IsActiveUserStatus reports whether a users.status value permits API access.
+// IsActiveUserStatus reports whether a users.status value permits API access:
+// the rule every sign-in applies too (identity.AccountStatusUsable).
 func IsActiveUserStatus(status string) bool {
-	switch strings.ToLower(strings.TrimSpace(status)) {
-	case "", "active":
-		return true
-	default:
-		return false
-	}
+	return identity.AccountStatusUsable(status)
 }
 
 // dbUserStatusChecker loads users.status for per-request active checks.
@@ -100,7 +97,7 @@ func NewDBUserStatusChecker(db DBTX) UserStatusChecker {
 }
 
 // IsUserActive reports whether the user exists in tenantID, is active, and the
-// tenant itself is live (not deleted or deactivated).
+// tenant itself is live (not deleted, deactivated or archived).
 func (c *dbUserStatusChecker) IsUserActive(ctx context.Context, userID, tenantID string) (bool, error) {
 	if c == nil || c.db == nil || strings.TrimSpace(userID) == "" {
 		return true, nil
@@ -121,10 +118,11 @@ func (c *dbUserStatusChecker) IsUserActive(ctx context.Context, userID, tenantID
 	}
 	rows, err := c.db.QueryContext(
 		ctx,
-		`SELECT COALESCE(u.status, ''),
+		`SELECT CASE WHEN COALESCE(u.is_active, TRUE) THEN COALESCE(u.status, '') ELSE 'inactive' END,
 		        u.tenant_id IS NULL OR EXISTS (
 		          SELECT 1 FROM tenants t
-		           WHERE t.id = u.tenant_id AND t.deleted_at IS NULL AND COALESCE(t.is_active, TRUE))
+		           WHERE t.id = u.tenant_id AND t.deleted_at IS NULL AND COALESCE(t.is_active, TRUE)
+		             AND NOT COALESCE(t.archived, FALSE))
 		   FROM users u
 		  WHERE u.id = $1 AND u.deleted_at IS NULL
 		    AND u.tenant_id IS NOT DISTINCT FROM NULLIF($2, '')::uuid`,

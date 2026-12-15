@@ -71,6 +71,12 @@ func seedInvitation(ctx context.Context, t *testing.T, pool *pgxpool.Pool, email
 		VALUES ($1, $2, $3, 'x', 'Workspace Owner', 'active', now(), now())`,
 		inviter, tenantID, "owner-"+inviter[:8]+"@example.com")
 	require.NoError(t, err, "insert inviter")
+	// Accepting re-checks that the inviter may still grant the role.
+	_, err = pool.Exec(ctx, `
+		INSERT INTO user_roles (id, auth_user_id, tenant_id, company_id, role_type, is_default, is_active, status, assigned_date, created_at, updated_at)
+		VALUES ($1, $2, $3::uuid, $4, 'company_admin', true, true, 'active', now(), now(), now())`,
+		uuid.NewString(), inviter, tenantID, companyID)
+	require.NoError(t, err, "grant inviter")
 	id := uuid.NewString()
 	_, err = pool.Exec(ctx, `
 		INSERT INTO company_invitations (id, email, company_id, tenant_id, role, status, invited_by, token_hash, expires_at, created_at, updated_at)
@@ -303,6 +309,26 @@ func TestLinearBitsMemberBelongsToManyWorkspaces(t *testing.T) {
 				SELECT role_type FROM user_roles WHERE auth_user_id = $1 AND company_id = $2 AND deleted_at IS NULL`,
 				res.ERPUserID, branch).Scan(&role))
 			require.Equal(t, "cashier", role)
+
+			// The branch's own employee record, which its till and cash need,
+			// and the session in the branch carries it, not the first company's.
+			var branchEmployee, posRole string
+			require.NoError(t, pool.QueryRow(ctx, `
+				SELECT id, COALESCE(pos_role, '') FROM employees
+				 WHERE user_id = $1 AND company_id = $2 AND deleted_at IS NULL`,
+				res.ERPUserID, branch).Scan(&branchEmployee, &posRole))
+			require.Equal(t, "cashier", posRole)
+			req := httptest.NewRequest(http.MethodGet, "/api/v1/bootstrap/context", nil)
+			req.Header.Set("X-Test-Pad-Email", email)
+			req.Header.Set("X-Tenant-ID", tenantB)
+			req.Header.Set("X-Company-ID", branch)
+			cl, err := rt.resolveRequestSessionClaims(req)
+			require.NoError(t, err)
+			require.Equal(t, branchEmployee, cl.EmployeeID)
+			req.Header.Set("X-Company-ID", companyB)
+			cl, err = rt.resolveRequestSessionClaims(req)
+			require.NoError(t, err)
+			require.NotEqual(t, branchEmployee, cl.EmployeeID, "the first company's session keeps its own record")
 		})
 	})
 

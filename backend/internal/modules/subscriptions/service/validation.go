@@ -87,6 +87,9 @@ func NormalizeSubscriptionPlanCreate(_ context.Context, data map[string]any) err
 	if err := normalizePlanPrices(data); err != nil {
 		return err
 	}
+	if err := normalizePlanRevenueRecognition(data, false); err != nil {
+		return err
+	}
 	return entityplugin.NormalizeStatusRule(data, entityplugin.StatusRule{Allowed: subscriptionPlanStatuses, Default: "draft", Message: "invalid subscription plan status"}, false)
 }
 
@@ -99,6 +102,9 @@ func NormalizeSubscriptionPlanUpdate(_ context.Context, data map[string]any) err
 		return err
 	}
 	if err := normalizePlanPrices(data); err != nil {
+		return err
+	}
+	if err := normalizePlanRevenueRecognition(data, true); err != nil {
 		return err
 	}
 	return entityplugin.NormalizeStatusRule(data, entityplugin.StatusRule{Allowed: subscriptionPlanStatuses, Default: "", Message: "invalid subscription plan status"}, true)

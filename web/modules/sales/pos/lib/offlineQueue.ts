@@ -12,6 +12,11 @@ import { confirmedTransactionId } from './transactionResult';
  * them on reconnect, and surfaces permanent server refusals as conflicts: a
  * refused sale can be sent again (`requeueOfflineSale`), and a supervisor
  * resolves the rest via `discardOfflineSale` or `resolveOfflineReturn`.
+ *
+ * A till is shared: the queue is listed per workspace (tenant and company)
+ * and register, whoever signed in when an entry was saved, so the next
+ * cashier or a manager sees what is still to sync before closing the till.
+ * Another workspace's entries are never listed or replayed.
  */
 
 type OfflineEntryKind = 'sale' | 'return';
@@ -60,6 +65,11 @@ export function captureOfflineQueueScope(): OfflineQueueScope {
   if (!accountId || !selection)
     throw new Error('Open a company workspace before saving an offline transaction.');
   return { accountId, tenantId: selection.tenantId, companyId: selection.companyId ?? '' };
+}
+
+/** Whether an entry was saved in the current workspace, by any sign-in on this till. */
+function inWorkspace(scope: OfflineQueueScope | undefined, current: OfflineQueueScope): boolean {
+  return !!scope && scope.tenantId === current.tenantId && scope.companyId === current.companyId;
 }
 
 function matchesScope(scope: OfflineQueueScope | undefined, current: OfflineQueueScope): boolean {
@@ -175,7 +185,7 @@ export async function listOfflineEntries(registerId?: string): Promise<OfflineQu
   return rows
     .filter(
       (entry) =>
-        matchesScope(entry.scope, scope) && (!registerId || entry.registerId === registerId),
+        inWorkspace(entry.scope, scope) && (!registerId || entry.registerId === registerId),
     )
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
@@ -341,6 +351,25 @@ function isPermanentRefusal(err: unknown): boolean {
   );
 }
 
+/**
+ * The server refused to book another sign-in's entry for this caller: only
+ * the session's cashier or a POS admin rings on a session. The entry stays
+ * queued for one of them instead of becoming a conflict.
+ */
+function refusedForThisSignIn(
+  entry: OfflineQueueEntry,
+  scope: OfflineQueueScope,
+  err: unknown,
+): boolean {
+  return (
+    entry.scope?.accountId !== scope.accountId && err instanceof ErpApiError && err.status === 403
+  );
+}
+
+/** Why another sign-in's entry stays queued after this one was refused it. */
+export const QUEUED_BY_ANOTHER_SIGN_IN =
+  'Saved by another sign-in on this till: its cashier or a manager syncs it.';
+
 interface OfflineSyncResult {
   readonly synced: number;
   readonly conflicts: number;
@@ -361,7 +390,10 @@ type KitchenOutcome = 'none' | 'closed' | 'retry' | 'refused';
  * the next party, whose tickets a sweep of the table would take with it. A
  * dropped connection leaves the settle for the next sync; a refusal is final.
  */
-async function settleOfflineKitchen(entry: OfflineQueueEntry): Promise<KitchenOutcome> {
+async function settleOfflineKitchen(
+  entry: OfflineQueueEntry,
+  scope: OfflineQueueScope,
+): Promise<KitchenOutcome> {
   const { kitchen, syncedRecordId } = entry;
   if (!kitchenStillOpen(entry) || !kitchen || !syncedRecordId) return 'none';
   const ticketIds = kitchen.ticketIds ?? [];
@@ -370,7 +402,7 @@ async function settleOfflineKitchen(entry: OfflineQueueEntry): Promise<KitchenOu
     try {
       await settleKitchenTickets({ ticketIds, saleId: syncedRecordId });
     } catch (err) {
-      if (!isPermanentRefusal(err)) return 'retry';
+      if (!isPermanentRefusal(err) || refusedForThisSignIn(entry, scope, err)) return 'retry';
       outcome = 'refused';
     }
   }
@@ -475,9 +507,14 @@ async function runSyncOfflineEntries(
         }
         continue;
       }
-      const msg = err instanceof Error && err.message ? err.message : 'Sync failed.';
       const target = latest ?? syncingEntry;
-      if (isPermanentRefusal(err)) {
+      const notOurs = refusedForThisSignIn(base, scope, err);
+      const msg = notOurs
+        ? QUEUED_BY_ANOTHER_SIGN_IN
+        : err instanceof Error && err.message
+          ? err.message
+          : 'Sync failed.';
+      if (isPermanentRefusal(err) && !notOurs) {
         conflicts += 1;
         await putOfflineEntry({
           ...target,
@@ -499,7 +536,7 @@ async function runSyncOfflineEntries(
 
   const kitchen = { closed: 0, retry: 0, refused: 0, none: 0 };
   for (const entry of booked) {
-    kitchen[scopeIsCurrent(scope) ? await settleOfflineKitchen(entry) : 'retry'] += 1;
+    kitchen[scopeIsCurrent(scope) ? await settleOfflineKitchen(entry, scope) : 'retry'] += 1;
   }
 
   return {

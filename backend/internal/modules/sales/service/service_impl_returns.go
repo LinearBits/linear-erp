@@ -16,6 +16,7 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
 // Approval tokens and tracing may change on retry; an unset restock flag means true.
@@ -116,6 +117,21 @@ func saleReturnBookkeeping(saleRow map[string]any, returns []map[string]any) (ma
 			qty, valid := conv.AsFloat64(item["quantity_returned"])
 			if !valid || qty < 0 {
 				return nil, fmt.Errorf("return %d item %d has invalid quantity", i+1, j+1)
+			}
+			takes, recorded, err := plugincaps.DecodeReturnSaleLines(item)
+			if err != nil {
+				return nil, fmt.Errorf("return %d item %d: %w", i+1, j+1, err)
+			}
+			if recorded {
+				// The return names the lines it took the units from.
+				for _, t := range takes {
+					if t.Index < 0 || t.Index >= len(lines) || crud.Stringify(lines[t.Index]["product_id"]) != productID {
+						return nil, fmt.Errorf("return %d item %d names a line the sale does not have", i+1, j+1)
+					}
+					line := lines[t.Index]
+					line["returned_quantity"] = math.Min(conv.ToFloat64(line["quantity"]), conv.ToFloat64(line["returned_quantity"])+t.Quantity)
+				}
+				continue
 			}
 			for _, line := range lines {
 				if qty <= 0 {

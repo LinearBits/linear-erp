@@ -3,6 +3,7 @@ package service
 import (
 	"fmt"
 	"math"
+	"sort"
 	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
@@ -47,18 +48,24 @@ func allocateReturnItems(
 			}
 		}
 
+		order, issue := returnLineCandidates(working, item, productID, variantID)
+		if issue != "" {
+			issues = append(issues, issue)
+			continue
+		}
 		need := returnQty
 		var net, tax float64
+		var takes []plugincaps.ReturnSaleLineTake
 		matchedVariant := variantID
-		for j := range working {
+		for _, j := range order {
 			if need <= 0 {
 				break
 			}
-			if !lineMatchesReturnRequest(working[j], productID, variantID) ||
-				working[j].Remaining <= 0 {
+			if working[j].Remaining <= 0 {
 				continue
 			}
 			take := math.Min(need, working[j].Remaining)
+			takes = append(takes, plugincaps.ReturnSaleLineTake{Index: j, Quantity: take})
 			// The units' gross (what the customer paid for them) is rounded
 			// once and the tax is what is left of it after the net. Rounding
 			// net and tax each on their own gave one of two 180.00 shirts
@@ -102,6 +109,7 @@ func allocateReturnItems(
 			Subtotal:      sub,
 			Tax:           lineTax,
 			NetRefund:     money.Round(sub+lineTax, decimals),
+			SaleLines:     takes,
 		})
 	}
 	return validated, issues
@@ -118,13 +126,16 @@ func estimateReturnPreTaxValue(items []plugincaps.ReturnItemItem, openLines []re
 		if item.ProductID == "" || !validReturnQuantity(item.Quantity) {
 			continue
 		}
+		order, issue := returnLineCandidates(working, item, strings.TrimSpace(item.ProductID), strings.TrimSpace(item.VariantID))
+		if issue != "" {
+			continue
+		}
 		need := item.Quantity
-		for i := range working {
+		for _, i := range order {
 			if need <= returnQuantityEpsilon {
 				break
 			}
-			if !lineMatchesReturnRequest(working[i], item.ProductID, item.VariantID) ||
-				working[i].Remaining <= returnQuantityEpsilon {
+			if working[i].Remaining <= returnQuantityEpsilon {
 				continue
 			}
 			take := math.Min(need, working[i].Remaining)
@@ -134,4 +145,28 @@ func estimateReturnPreTaxValue(items []plugincaps.ReturnItemItem, openLines []re
 		}
 	}
 	return money.Round(total, decimals)
+}
+
+// returnLineCandidates lists the sale lines a return item may take units from,
+// in the order it takes them: the line the request names, else every matching
+// line, the one that sold cheapest per unit first. Taking the dearest line
+// first refunded an item rung up at 10 at the 100 another line paid.
+func returnLineCandidates(lines []returnOpenLine, item plugincaps.ReturnItemItem, productID, variantID string) ([]int, string) {
+	if item.SaleLineIndex != nil {
+		idx := *item.SaleLineIndex
+		if idx < 0 || idx >= len(lines) || !lineMatchesReturnRequest(lines[idx], productID, variantID) {
+			return nil, fmt.Sprintf("product %s: sale_line_index %d is not a line of this product on the sale", productID, idx)
+		}
+		return []int{idx}, ""
+	}
+	var order []int
+	for i := range lines {
+		if lineMatchesReturnRequest(lines[i], productID, variantID) {
+			order = append(order, i)
+		}
+	}
+	sort.SliceStable(order, func(a, b int) bool {
+		return lines[order[a]].unitPaid() < lines[order[b]].unitPaid()
+	})
+	return order, ""
 }

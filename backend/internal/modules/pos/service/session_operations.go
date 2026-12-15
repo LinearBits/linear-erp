@@ -96,6 +96,11 @@ func (s *DefaultService) openSession(ctx context.Context, req types.OpenSessionR
 		session = nil
 		retired = nil
 		retiredID = ""
+		// A till signs in on one register; it may not open a shift on another.
+		if till := scope.TillRegisterID; till != "" && till != registerID {
+			return apperr.Forbidden("this till is set up for another register").
+				WithDetails(map[string]any{"reason": "till_register_mismatch"})
+		}
 		reg, err := s.Registers().Get(txCtx, registerID)
 		if err != nil {
 			if apperr.IsNotFound(err) {
@@ -124,6 +129,21 @@ func (s *DefaultService) openSession(ctx context.Context, req types.OpenSessionR
 		}, 1, 0)
 		if err != nil {
 			return err
+		}
+		// One cashier, one drawer: a second open shift elsewhere would split
+		// their cash and sales across tills nobody counts together.
+		elsewhere, _, err := s.List(txCtx, map[string]any{
+			"cashier_id": cashierID,
+			"status":     sessionStatusOpen,
+		}, 10, 0)
+		if err != nil {
+			return err
+		}
+		for _, other := range elsewhere {
+			if crud.Stringify(other["register_id"]) != registerID {
+				return apperr.Conflict("this cashier already has an open session on " + sessionRegisterLabel(other) + "; close it first").
+					WithDetails(map[string]any{"reason": "cashier_has_open_session", "session_id": crud.Stringify(other["id"])})
+			}
 		}
 		// The cashier's own open session is the shift. Re-opening returns it and,
 		// when the register was closed, opens the register again. A second call
@@ -270,4 +290,11 @@ func newSessionNumber(now time.Time) string {
 
 func errRegisterHasOpenSession() error {
 	return apperr.Conflict("register already has an open cashier session").WithDetails(map[string]any{"reason": "register_has_open_session"})
+}
+
+func sessionRegisterLabel(session map[string]any) string {
+	if name := strings.TrimSpace(crud.Stringify(session["register_name"])); name != "" {
+		return name
+	}
+	return "another register"
 }

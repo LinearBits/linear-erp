@@ -711,6 +711,8 @@ export async function checkTenantHostAvailability(
 export interface ProvisionTenantPayload {
   readonly store_name: string;
   readonly host: string;
+  /** Who owns the workspace; an operator never does. */
+  readonly owner_email: string;
   readonly industry?: string | undefined;
   readonly country?: string | undefined;
   readonly currency?: string | undefined;

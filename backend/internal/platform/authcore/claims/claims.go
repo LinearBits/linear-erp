@@ -39,6 +39,9 @@ type Claims struct {
 	// outstanding device tokens for that terminal without unbinding it.
 	DeviceID    string `json:"device_id,omitempty"`
 	DeviceEpoch uint64 `json:"device_epoch,omitempty"`
+	// RegisterID is the register a till sign-in's device is bound to: that
+	// till may open a session on no other register.
+	RegisterID string `json:"register_id,omitempty"`
 	// SessionID is the sign-in this token belongs to: the refresh-token
 	// family every token of one sign-in shares. Ending a session revokes it.
 	SessionID string `json:"sid,omitempty"`

@@ -303,3 +303,11 @@ type LandedCostAllocation struct {
 	AllocationRatio   float64 `json:"allocation_ratio"`
 	Capitalized       bool    `json:"capitalized"`
 }
+
+// ListRefusedStockPostingsRequest lists the company's open refused stock postings.
+type ListRefusedStockPostingsRequest struct{}
+
+// RefusedStockPostingRequest names one refused stock posting.
+type RefusedStockPostingRequest struct {
+	ID string `json:"id"`
+}

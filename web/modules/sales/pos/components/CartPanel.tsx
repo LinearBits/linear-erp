@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  CalendarCheck,
   ChefHat,
   ChevronDown,
   Gift,
@@ -76,6 +77,7 @@ export function CartPanel({
   onEditModifiers,
   onCartDiscount,
   onGiftCard,
+  onBooking,
   giftCardBlocked = null,
   onPark,
   onClear,
@@ -113,6 +115,8 @@ export function CartPanel({
   readonly onCartDiscount: () => void;
   /** Sell or top up a gift card; absent when the shop does not sell them. */
   readonly onGiftCard?: (() => void) | undefined;
+  /** Opens the customer's bookings to charge one; undefined without a customer or bookings. */
+  readonly onBooking?: (() => void) | undefined;
   /** Why gift cards cannot be sold right now (the till is offline). */
   readonly giftCardBlocked?: string | null | undefined;
   readonly onPark: () => void;
@@ -156,8 +160,19 @@ export function CartPanel({
       className="min-h-0 lg:flex lg:flex-col"
       bodyClassName="lg:flex lg:min-h-0 lg:flex-1 lg:flex-col"
       actions={
-        (lines.length > 0 || onGiftCard) && (
+        (lines.length > 0 || onGiftCard || onBooking) && (
           <div className="inline-flex items-center gap-0.5 rounded-lg border border-edge/70 bg-panel2/50 p-0.5">
+            {onBooking && (
+              <Btn
+                size="xs"
+                variant="quiet"
+                icon={<CalendarCheck className="size-3" />}
+                title="Charge one of this customer's bookings"
+                onClick={onBooking}
+              >
+                Booking
+              </Btn>
+            )}
             {onGiftCard && (
               <Btn
                 size="xs"

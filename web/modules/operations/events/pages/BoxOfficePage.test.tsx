@@ -192,6 +192,31 @@ describe('BoxOfficePage', () => {
     expect(document.activeElement).toBe(type);
   });
 
+  // A priced ticket is billed on an invoice, so it needs a customer to bill.
+  it('asks who to bill before selling a priced ticket', () => {
+    seedEvent();
+    answers['entity:TicketType:box-office-sell:e1'] = {
+      items: [
+        {
+          id: 'vip',
+          name: 'VIP',
+          event_id: 'e1',
+          price: 40,
+          quantity_available: 5,
+          status: 'active',
+        },
+      ],
+      total: 1,
+    };
+    renderBoxOffice('/erp/events/box-office?event=e1');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Ticket type' }), {
+      target: { value: 'vip' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Issue ticket' }));
+    expect(screen.getByText('Choose who to bill for this ticket.')).toBeTruthy();
+    expect(callErpFunction).not.toHaveBeenCalled();
+  });
+
   // A cancelled or finished event's types stay active, but issueTicket refuses to sell them.
   it('sells, with no event picked, only the ticket types of events still on sale', () => {
     answers[EVENTS] = { items: [EVENT], total: 1 };

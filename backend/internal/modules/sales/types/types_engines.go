@@ -85,6 +85,16 @@ type PromotionMatch struct {
 	Type          string          `json:"type"`
 	Discount      decimal.Decimal `json:"discount"`
 	Description   string          `json:"description"`
+	// Lines is how the server splits Discount over the cart lines the
+	// promotion applies to; checkout places it on the same lines.
+	Lines []PromotionLineShare `json:"lines,omitempty"`
+}
+
+// PromotionLineShare is the part of a promotion's discount one cart line
+// carries. Index is the line's position in the request's items.
+type PromotionLineShare struct {
+	Index    int             `json:"index"`
+	Discount decimal.Decimal `json:"discount"`
 }
 
 // --- Loyalty Engine DTOs ---

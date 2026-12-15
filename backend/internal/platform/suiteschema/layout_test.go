@@ -29,31 +29,26 @@ func TestParseLayoutDefaultsToEverySuite(t *testing.T) {
 	}
 }
 
-func TestDecoupleFollowsTheLayoutUnlessSet(t *testing.T) {
-	full, _ := ParseLayout("all")
-	partial, _ := ParseLayout("automation,analytics")
+func TestDecoupleIsOptInWhateverTheLayout(t *testing.T) {
 	cases := []struct {
-		env    string
-		layout Layout
-		want   bool
+		env  string
+		want bool
 	}{
-		{"", full, true},
-		{"", partial, false},
-		{"", Layout{}, false},
-		{"0", full, false},
-		{"off", full, false},
-		{"1", partial, true},
-		{"true", Layout{}, true},
+		{"", false},
+		{"0", false},
+		{"off", false},
+		{"1", true},
+		{"true", true},
 	}
 	for _, c := range cases {
 		t.Setenv(EnvDecoupleFKs, c.env)
-		got, err := DecoupleFromEnv(c.layout)
+		got, err := DecoupleFromEnv()
 		if err != nil || got != c.want {
-			t.Fatalf("%s=%q with %v: got %v, %v; want %v", EnvDecoupleFKs, c.env, c.layout, got, err, c.want)
+			t.Fatalf("%s=%q: got %v, %v; want %v", EnvDecoupleFKs, c.env, got, err, c.want)
 		}
 	}
 	t.Setenv(EnvDecoupleFKs, "maybe")
-	if _, err := DecoupleFromEnv(full); err == nil {
+	if _, err := DecoupleFromEnv(); err == nil {
 		t.Fatal("an unreadable value must be refused, not guessed")
 	}
 }

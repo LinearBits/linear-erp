@@ -35,6 +35,7 @@ vi.mock('@erp/hooks/useErpSession', () => ({
   useErpCan: () => () => state.can,
   useErpCurrency: () => 'USD',
   useErpSession: () => ({ status: 'ready', selection: { companyId: 'co-1' } }),
+  useErpCompanyId: () => 'co-1',
 }));
 vi.mock('@erp/components/ErpPage', () => ({
   ErpPage: ({ children, actions }: { children: ReactNode; actions?: ReactNode }) => (

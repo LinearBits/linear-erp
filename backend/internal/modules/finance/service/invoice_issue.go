@@ -34,6 +34,9 @@ func (s *DefaultService) issueInvoice(ctx context.Context, doc map[string]any, k
 	if err := s.rejectOpenSalesOrderInvoice(ctx, doc); err != nil {
 		return err
 	}
+	if err := s.checkOrderInvoiceBillsOrder(ctx, doc, kind); err != nil {
+		return err
+	}
 	if items, _ := doc["items"].([]map[string]any); len(items) == 0 {
 		return apperr.Validation("add the invoice's lines before issuing it")
 	}
@@ -63,6 +66,9 @@ func (s *DefaultService) issueInvoice(ctx context.Context, doc map[string]any, k
 	if err := s.checkSalesInvoiceCredit(ctx, doc, kind); err != nil {
 		return err
 	}
+	if err := s.checkSalesInvoiceMinPrice(ctx, doc, kind); err != nil {
+		return err
+	}
 	if !dateValueProvided(doc["issued_at"]) {
 		doc["issued_at"] = now.UTC()
 	}
@@ -89,9 +95,10 @@ func (s *DefaultService) numberInvoice(ctx context.Context, doc map[string]any, 
 	return nil
 }
 
-// rejectOpenSalesOrderInvoice refuses a second open sales invoice for the
-// same order. Cancelled and voided invoices do not count. The invoice being
-// saved (its id, when it has one) is skipped.
+// rejectOpenSalesOrderInvoice locks the invoice's sales order, so the
+// order's invoices are checked against what it has open one at a time
+// (checkOrderInvoiceBillsOrder), and refuses an order of another company or
+// customer.
 func (s *DefaultService) rejectOpenSalesOrderInvoice(ctx context.Context, doc map[string]any) error {
 	kind, err := invoiceKindOf(doc)
 	if err != nil {
@@ -104,13 +111,11 @@ func (s *DefaultService) rejectOpenSalesOrderInvoice(ctx context.Context, doc ma
 	if orderID == "" {
 		return nil
 	}
-	// Serialize invoice checks for the same persisted sales order.
 	filters := map[string]any{"id": orderID, "__fields": []string{"id", "customer_id"}, "__skip_total": true}
 	if tenantID := strings.TrimSpace(conv.AsString(doc["tenant_id"])); tenantID != "" {
 		filters["tenant_id"] = tenantID
 	}
-	companyID := strings.TrimSpace(conv.AsString(doc["company_id"]))
-	if companyID != "" {
+	if companyID := strings.TrimSpace(conv.AsString(doc["company_id"])); companyID != "" {
 		filters["company_id"] = companyID
 	}
 	orders, _, err := s.Repo().ListForUpdate(ctx, "SalesOrder", filters, 1, 0)
@@ -123,36 +128,7 @@ func (s *DefaultService) rejectOpenSalesOrderInvoice(ctx context.Context, doc ma
 	if orderCustomer := strings.TrimSpace(conv.AsString(orders[0]["customer_id"])); orderCustomer != "" && orderCustomer != strings.TrimSpace(conv.AsString(doc["customer_id"])) {
 		return apperr.Validation("the invoice customer must match the linked sales order's customer")
 	}
-	self := strings.TrimSpace(conv.AsString(doc["id"]))
-	const pageSize int32 = 200
-	for offset := int32(0); ; offset += pageSize {
-		rows, _, err := s.Repo().List(ctx, "Invoice", map[string]any{
-			"sales_order_id": orderID, "__skip_total": true,
-			"__fields": []string{"id", "company_id", "status"},
-		}, pageSize, offset)
-		if err != nil {
-			return fmt.Errorf("list invoices for sales order: %w", err)
-		}
-		for _, row := range rows {
-			if id := strings.TrimSpace(conv.AsString(row["id"])); id != "" && id == self {
-				continue
-			}
-			if companyID != "" {
-				if other := strings.TrimSpace(conv.AsString(row["company_id"])); other != "" && other != companyID {
-					continue
-				}
-			}
-			switch strings.ToLower(strings.TrimSpace(conv.AsString(row["status"]))) {
-			case "cancelled", "canceled", "voided", "void":
-				continue
-			default:
-				return apperr.Conflict("this sales order already has an open invoice")
-			}
-		}
-		if len(rows) < int(pageSize) {
-			return nil
-		}
-	}
+	return nil
 }
 
 var paymentTermsDaysRe = regexp.MustCompile(`(?i)^(?:(?:\d+/\d+\s+)?net[ _-]*)?(\d+)(?:\s*days?)?$`)

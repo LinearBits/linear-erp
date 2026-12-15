@@ -113,7 +113,10 @@ func (s *Service) assertNotLastAdmin(ctx context.Context, user *types.User) erro
 	if identity == nil || !isWorkspaceAdminRole(identity.RoleType, identity.BaseRoleType) {
 		return nil
 	}
-	others, err := s.userRepo.HasOtherActiveAdmin(roleCtx, tenantID, user.ID)
+	// A workspace administrator is replaced only by another one: company
+	// admins cannot manage the workspace's users, companies or roles.
+	tenantWide := tenant.IsTenantAdminRole(identity.RoleType) || tenant.IsTenantAdminRole(identity.BaseRoleType)
+	others, err := s.userRepo.HasOtherActiveAdmin(roleCtx, tenantID, user.ID, tenantWide)
 	if err != nil {
 		return logging.LogInfraErrorAndReturn(ctx, "auth.user.delete_admin_check_failed", "auth.service", "has_other_active_admin", err)
 	}

@@ -1,12 +1,18 @@
-import { callForRecord, saveStatus } from '@erp/components/entityActions';
+import { callForRecord } from '@erp/components/entityActions';
 import { onceStarted } from '@erp/kit/actionRules';
-import type { ErpEntityAction } from '@erp/kit/entity';
+import type { ErpEntityAction, ErpRecord } from '@erp/kit/entity';
 import { canMarkNoShow } from './lib/calendar';
+
+/** A booking billed on an invoice or charged at the till is billed once. */
+export function bookingIsBilled(record: ErpRecord): boolean {
+  return Boolean(record['invoice_id'] || record['sale_id']);
+}
 
 /**
  * Appointment lifecycle (linear-erp `appointmentLifecycleActions`): confirm,
- * cancel and no-show run as bookings functions with the row locked; a plain
- * save records a visit that happened. Shared by the list and the calendar.
+ * cancel, no-show and complete run as bookings functions with the row locked;
+ * completing a priced booking bills it, and Bill booking bills a completed one
+ * whose invoice was voided or credited. Shared by the list and the calendar.
  */
 export const APPOINTMENT_ACTIONS: readonly ErpEntityAction[] = [
   {
@@ -20,9 +26,21 @@ export const APPOINTMENT_ACTIONS: readonly ErpEntityAction[] = [
     id: 'complete',
     label: 'Mark completed',
     from: ['scheduled', 'confirmed'],
-    run: saveStatus('Appointment', 'completed'),
+    confirm:
+      'A booking with a price is billed to its customer on an invoice, unless it was charged at the till.',
+    run: callForRecord('completeBooking'),
     done: 'Appointment completed',
     ...onceStarted('appointment_start', 'An appointment can be completed once it has started'),
+  },
+  {
+    id: 'bill',
+    label: 'Bill booking',
+    from: ['completed'],
+    run: callForRecord('billBooking'),
+    done: 'Booking billed on an invoice',
+    when: (record) => !bookingIsBilled(record),
+    whenFields: ['invoice_id', 'sale_id'],
+    unavailableReason: 'This booking is already billed',
   },
   {
     id: 'no-show',

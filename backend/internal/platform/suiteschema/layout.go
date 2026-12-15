@@ -5,13 +5,13 @@
 // changes what differs, so it is safe on every boot.
 //
 // Every suite keeps its tables in its own schema, with cross-suite foreign keys
-// checked by the entity API, unless configuration says otherwise. The layout is
+// enforced by the database, unless configuration says otherwise. The layout is
 // configuration, not a migration, so a populated database can still move one
 // suite per release after a backup (docs/DATABASE.md) and move a suite back by
 // leaving it out of the list:
 //
 //	ERP_SUITE_SCHEMAS=automation,analytics   only these suites leave public ("none": every table stays in public; unset: all)
-//	ERP_DECOUPLE_SUITE_FKS=0                 keep cross-suite foreign keys (unset: decoupled once every suite has moved)
+//	ERP_DECOUPLE_SUITE_FKS=1                 move cross-suite foreign keys to entity-API checks (unset: the database keeps them)
 package suiteschema
 
 import (
@@ -68,15 +68,16 @@ func LayoutFromEnv() (Layout, error) {
 	return ParseLayout(os.Getenv(EnvSuiteSchemas))
 }
 
-// DecoupleFromEnv reads ERP_DECOUPLE_SUITE_FKS. Unset, the keys are decoupled
-// once layout has moved every suite: a partial rollout keeps them.
-func DecoupleFromEnv(layout Layout) (bool, error) {
+// DecoupleFromEnv reads ERP_DECOUPLE_SUITE_FKS. Unset, the keys stay in the
+// database whatever the layout: every suite shares one database, and refguard
+// only checks entity-API writes, so module SQL (stock movements, sales,
+// invoices) would otherwise write cross-suite references, company keys
+// included, that nothing checks. Decoupling is an explicit opt-in.
+func DecoupleFromEnv() (bool, error) {
 	switch value := strings.ToLower(strings.TrimSpace(os.Getenv(EnvDecoupleFKs))); value {
-	case "":
-		return layout.Full(), nil
 	case "1", "true", "yes", "on":
 		return true, nil
-	case "0", "false", "no", "off":
+	case "", "0", "false", "no", "off":
 		return false, nil
 	default:
 		return false, fmt.Errorf("%s: %q is not a yes or no", EnvDecoupleFKs, value)

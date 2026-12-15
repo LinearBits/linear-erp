@@ -191,13 +191,24 @@ func TestInvitationsAcceptFlow(t *testing.T) {
 		t.Fatalf("refused invitation status = %q (err %v), want pending", status, err)
 	}
 
-	// A new email gets an account in the invitation's tenant.
+	// A new email gets an account in the invitation's tenant. With no mailer
+	// the link went back to the inviter, so it can't choose the password.
 	newInv, err := svc.CreateInvitation(adminCtx, invservice.CreateInvitationInput{Email: newAddr, Role: "cashier", CompanyID: companyB})
 	if err != nil {
 		t.Fatalf("create second invitation: %v", err)
 	}
+	if _, err := svc.AcceptInvitation(anon, invtypes.InvitationAcceptRequest{Token: newInv.Token, Password: "NewAccount1234!"}); !apperr.IsConflict(err) {
+		t.Fatalf("accept a shared link as a new account with no mailer: err = %v, want conflict", err)
+	}
+	if _, err := admin.Exec(ctx, `UPDATE company_invitations SET link_shared = false WHERE id = $1`, newInv.ID); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := svc.AcceptInvitation(anon, invtypes.InvitationAcceptRequest{Token: newInv.Token, Password: "NewAccount1234!"}); err != nil {
-		t.Fatalf("accept as a new account: %v", err)
+		t.Fatalf("accept an emailed link as a new account: %v", err)
+	}
+	var verified *bool
+	if err := admin.QueryRow(ctx, `SELECT is_verified FROM users WHERE email = $1`, newAddr).Scan(&verified); err != nil || verified == nil || !*verified {
+		t.Fatalf("account from an emailed link verified = %v (err %v), want true", verified, err)
 	}
 	var newTenant, newRole string
 	if err := admin.QueryRow(ctx,

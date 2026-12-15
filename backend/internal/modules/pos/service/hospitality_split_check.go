@@ -258,6 +258,9 @@ func (s *DefaultService) SettleKitchenTickets(ctx context.Context, req SettleKit
 		if lockErr != nil {
 			return lockErr
 		}
+		if lockErr = s.requireSaleCoversTickets(txCtx, scope, saleID, matched); lockErr != nil {
+			return lockErr
+		}
 		settledIDs, lockErr = s.settleKitchenTicketRows(txCtx, scope, saleID, matched, req.MarkServed, now)
 		return lockErr
 	})

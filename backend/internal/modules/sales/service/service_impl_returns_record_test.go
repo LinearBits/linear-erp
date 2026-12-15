@@ -47,6 +47,17 @@ func TestSaleReturnBookkeeping(t *testing.T) {
 			wantLineQty: []float64{2, 1, 1},
 		},
 		{
+			name: "a return that recorded its line marks that line",
+			returns: []map[string]any{{"status": "completed", "total": 10.0, "items": []any{map[string]any{
+				"product_id": "p1", "quantity_returned": 1.0,
+				"sale_lines": []any{map[string]any{"index": 1, "quantity": 1.0}},
+			}}}},
+			wantStatus:  "partially_refunded",
+			wantRet:     "partially_returned",
+			wantRefund:  10,
+			wantLineQty: []float64{0, 1, 0},
+		},
+		{
 			name:        "other variant does not count",
 			returns:     []map[string]any{{"status": "completed", "total": 5.0, "items": []any{map[string]any{"product_id": "p2", "variant_id": "v2", "quantity_returned": 1.0}}}},
 			wantStatus:  "partially_refunded",

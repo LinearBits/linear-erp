@@ -10,6 +10,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/auth/types"
 	"github.com/LinearBits/linear-erp/internal/platform/approval"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/identity"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -63,7 +64,7 @@ func (s *Service) resolveEnrollmentToken(ctx context.Context, raw string) (conte
 		}
 		return nil, nil, apperr.Wrap("find user", err)
 	}
-	if (user.IsActive != nil && !*user.IsActive) || types.StatusBlocksAuthentication(user.Status) {
+	if !identity.AccountUsable(user.IsActive, user.Status) {
 		return nil, nil, apperr.Forbidden("account is not active")
 	}
 	if s.TwoFactorEnabled(scoped, user, tenantID) {

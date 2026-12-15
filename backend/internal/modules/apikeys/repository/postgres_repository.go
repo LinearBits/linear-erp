@@ -12,6 +12,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/apikeys/types"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/identity"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -198,15 +199,14 @@ func (r *Repository) Verify(ctx context.Context, rawKey string) (*types.APIKey, 
 	h := types.HashKey(rawKey)
 
 	// Reject keys whose creator, company, or tenant is no longer active.
-	const q = `SELECT k.id, k.company_id, COALESCE(k.tenant_id::text,''), k.name, k.key_prefix, COALESCE(k.scopes, '{}'),
+	q := `SELECT k.id, k.company_id, COALESCE(k.tenant_id::text,''), k.name, k.key_prefix, COALESCE(k.scopes, '{}'),
 		k.expires_at, k.last_used_at, k.created_by, k.created_at, k.updated_at
 		FROM company_api_keys k
 		JOIN users u ON u.id = k.created_by
 		JOIN companies c ON c.id = k.company_id AND c.tenant_id = k.tenant_id
 		JOIN tenants t ON t.id = k.tenant_id
 		WHERE k.key_hash = $1 AND k.deleted_at IS NULL
-		  AND u.deleted_at IS NULL AND COALESCE(u.is_active, TRUE)
-		  AND lower(btrim(COALESCE(u.status, ''))) IN ('', 'active')
+		  AND u.deleted_at IS NULL AND ` + identity.UsableAccountSQL("u") + `
 		  AND c.deleted_at IS NULL AND COALESCE(c.is_active, TRUE) AND NOT COALESCE(c.archived, FALSE)
 		  AND t.deleted_at IS NULL AND COALESCE(t.is_active, TRUE)`
 

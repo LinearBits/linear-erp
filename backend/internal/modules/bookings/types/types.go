@@ -2,6 +2,7 @@ package types
 
 import (
 	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 )
 
@@ -41,8 +42,10 @@ func PluginSpec() entityplugin.Spec {
 				RequiredFields:  []string{"appointment_start"},
 				// The calendar loads a date range, so appointment_start must be a filter.
 				AllowedFilterFields: []string{
-					"customer_id", "service_id", "staff_id", "appointment_start",
+					"customer_id", "service_id", "staff_id", "appointment_start", "invoice_id", "sale_id",
 				},
+				// The sale or invoice that billed the booking is set by billing only.
+				RestrictedFields:  []string{"invoice_id", "sale_id", "billed_at"},
 				AllowedSortFields: []string{"appointment_start", "appointment_end"},
 				Transitions: []pluginkit.StatusTransition{
 					{From: "draft", To: "confirmed"},
@@ -52,6 +55,8 @@ func PluginSpec() entityplugin.Spec {
 					{From: "confirmed", To: "cancelled"},
 					{From: "scheduled", To: "no_show"},
 					{From: "confirmed", To: "no_show"},
+					{From: "scheduled", To: "completed"},
+					{From: "confirmed", To: "completed"},
 				},
 			},
 		},
@@ -62,6 +67,9 @@ func PluginSpec() entityplugin.Spec {
 			"confirmBooking",
 			"cancelBooking",
 			"markNoShow",
+			"completeBooking",
+			"billBooking",
 		},
+		Provides: []pluginkit.Capability{pluginkit.Capability(plugincaps.CapBookingBilling)},
 	}
 }

@@ -118,6 +118,42 @@ describe('SalesDocumentView', () => {
     expect(screen.queryByRole('dialog', { name: 'Create invoice' })).toBeNull();
   });
 
+  it('invoices part of an order within what each line has open', async () => {
+    doc.error = null;
+    doc.data = {
+      id: 'order-1',
+      order_number: 'SO-1',
+      status: 'processing',
+      items: [
+        { product_name: 'Bolt', quantity: 4, unit_price: 10, invoiced_quantity: 1 },
+        { description: 'Setup', quantity: 1, unit_price: 20, invoiced_quantity: 1 },
+      ],
+    };
+    invoke.mockResolvedValueOnce({ invoice_id: 'inv-2' });
+    render(
+      <MemoryRouter initialEntries={['/erp/sales/order?id=order-1']}>
+        <SalesDocumentView kind="order" />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Invoice part' }));
+    const sheet = screen.getByRole('dialog', { name: 'Invoice part of the order' });
+    expect(within(sheet).getByText('Fully invoiced')).toBeTruthy();
+    const quantity = within(sheet).getByRole('textbox', { name: 'Quantity to invoice, Bolt' });
+    expect((quantity as HTMLInputElement).value).toBe('3');
+    fireEvent.change(quantity, { target: { value: '5' } });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Create invoice' }));
+    expect(await within(sheet).findByText('Only 3 left to invoice.')).toBeTruthy();
+    expect(invoke).not.toHaveBeenCalled();
+    fireEvent.change(quantity, { target: { value: '2' } });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Create invoice' }));
+    expect(invoke).toHaveBeenCalledWith('invoiceSalesOrder', {
+      sales_order_id: 'order-1',
+      lines: [{ line: 0, quantity: 2 }],
+    });
+    await act(async () => {});
+    expect(screen.queryByRole('dialog', { name: 'Invoice part of the order' })).toBeNull();
+  });
+
   it('asks which invoice a credit note applies to, with or without warehouse access', () => {
     denied.add('warehouse:view');
     doc.error = null;

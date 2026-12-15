@@ -82,7 +82,7 @@ beforeEach(() => {
   connectErpWorkspace({ tenantId: 't-1', companyId: 'c-1' }, 'pad-1');
   mocks.errors = {};
   mocks.fixtures = {
-    'access:assignments:pick:an': {
+    'access:assignments:pick:all:an': {
       items: [{ id: 'u-1', email: 'ana@acme.io', full_name: 'Ana Lima' }],
     },
     'access:assignments:custom-roles': [],

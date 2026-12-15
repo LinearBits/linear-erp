@@ -143,6 +143,11 @@ func (s *DefaultService) VoidSale(ctx context.Context, req types.VoidSaleRequest
 		if txErr := s.voidSaleGiftCards(txCtx, repo, existing, tenantID, companyID, id); txErr != nil {
 			return txErr
 		}
+		// Its event tickets and bookings go back: a ticket used at the door
+		// blocks the void.
+		if txErr := s.unbillVoidedSale(txCtx, existing, id, reason); txErr != nil {
+			return txErr
+		}
 		if txErr := s.restoreVoidStock(txCtx, repo, existing, tenantID, companyID, id, reason, now); txErr != nil {
 			return txErr
 		}

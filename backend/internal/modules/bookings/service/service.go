@@ -1,11 +1,23 @@
 // Package service holds the bookings plugin service layer.
 package service
 
-import "github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+import (
+	"context"
+
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+)
+
+// InvoiceCreator saves a finance Invoice through its entity service, so an
+// issued invoice is journaled and claims its booking in the same transaction.
+type InvoiceCreator interface {
+	Create(ctx context.Context, data map[string]any) (map[string]any, error)
+}
 
 // Service provides bookings domain validation and orchestration helpers.
 type Service struct {
 	deps pluginkit.ServiceDeps
+	// invoices overrides the registered Invoice service (tests).
+	invoices InvoiceCreator
 }
 
 // New constructs the bookings service.

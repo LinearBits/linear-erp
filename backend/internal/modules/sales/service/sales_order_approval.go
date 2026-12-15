@@ -101,10 +101,11 @@ func (s *DefaultService) salesOrderApprovalReasons(ctx context.Context, order ma
 		if len(belowMin) > 0 {
 			reasons = append(reasons, strings.Join(belowMin, ", ")+" below the minimum price")
 		}
-		gross := 0.0
-		for _, l := range lines {
-			gross += money.Round(l.Quantity*l.UnitPrice, d)
+		gross, listLinePct, err := s.salesOrderListGross(ctx, order, lines, d)
+		if err != nil {
+			return nil, err
 		}
+		maxLinePct = math.Max(maxLinePct, listLinePct)
 		// What the customer pays for the lines: before tax, or with it when
 		// prices include tax (the subtotal is then the price less its tax).
 		net := conv.ToFloat64(order["subtotal"])
@@ -368,6 +369,9 @@ func (s *DefaultService) applySalesOrderApprovalOutcome(ctx context.Context, ord
 			reason = "rejected in the approval request"
 		}
 		patch = map[string]any{"status": salesOrderPending, "approval_note": "Sent back: " + reason}
+	}
+	if err := s.salesOrderStockMove(ctx, order, salesOrderPendingApproval, conv.AsString(patch["status"])); err != nil {
+		return err
 	}
 	moved, err := port.Update(ctx, entitySalesOrder, orderID, patch)
 	if err != nil {

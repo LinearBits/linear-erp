@@ -89,8 +89,15 @@ func TestEnsurePlatformLogicTemplates_EmptyMigratedDatabaseEvaluatesEveryRule(t 
 	}
 
 	// A company that never published anything runs the platform rows.
+	const tenantID, companyID = "3fe04af4-c111-55e1-950d-90b8d9fd3534", "d555dc6c-1fc7-5e80-ac79-b12a803b12dd"
+	if _, err := pool.Exec(ctx, `INSERT INTO tenants (id, name) VALUES ($1, 'Boot tenant')`, tenantID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO companies (id, tenant_id, name, currency) VALUES ($1, $2, 'Boot company', 'USD')`, companyID, tenantID); err != nil {
+		t.Fatal(err)
+	}
 	scope := tenant.WithScope(ctx, tenant.Scope{
-		TenantID: "3fe04af4-c111-55e1-950d-90b8d9fd3534", CompanyID: "d555dc6c-1fc7-5e80-ac79-b12a803b12dd", UserID: "boot-test", Role: "company_admin",
+		TenantID: tenantID, CompanyID: companyID, UserID: "boot-test", Role: "company_admin",
 	})
 	for _, entry := range LogicCatalog() {
 		fixtures, err := goldenFixturesFor(entry.Key)
@@ -123,6 +130,15 @@ func TestEnsurePlatformLogicTemplates_EmptyMigratedDatabaseEvaluatesEveryRule(t 
 		if resp.Trace["source"] != "platform" {
 			t.Errorf("%s: ran the %v tier, want the platform row", entry.Key, resp.Trace["source"])
 		}
+	}
+
+	var audited int
+	if err := pool.QueryRow(ctx, `SELECT count(DISTINCT logic_key) FROM logic_executions
+		WHERE tenant_id = $1 AND company_id = $2 AND status = 'success'`, tenantID, companyID).Scan(&audited); err != nil {
+		t.Fatal(err)
+	}
+	if audited != len(LogicCatalog()) {
+		t.Fatalf("audited %d successful platform rules, want %d", audited, len(LogicCatalog()))
 	}
 
 	// The upsert is idempotent: the same content again changes no row.

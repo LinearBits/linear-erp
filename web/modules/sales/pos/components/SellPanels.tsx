@@ -3,6 +3,7 @@ import type { CartDiscount, CartLine } from '../lib/cart';
 import { splitCheckItems } from '../lib/splitCheck';
 import type { useTillPricing } from '../lib/useTillPricing';
 import { CartDiscountSheet, LineSheet } from './DiscountSheet';
+import { BookingChargeSheet } from './BookingChargeSheet';
 import { GiftCardSaleSheet } from './GiftCardSale';
 import { ManagerApproval } from './ManagerApproval';
 import { ModifierSheet } from './ModifierSheet';
@@ -20,6 +21,7 @@ export type SellPanel =
   | { readonly kind: 'modifiers'; readonly key: string }
   | { readonly kind: 'cart-discount' }
   | { readonly kind: 'gift-card' }
+  | { readonly kind: 'booking' }
   | { readonly kind: 'table-floor' }
   | { readonly kind: 'split-check' }
   | TillPanel;
@@ -49,6 +51,7 @@ export function SellPanels({
   online = true,
   giftCards = true,
   onAddGiftCard,
+  onAddBooking,
   onNewSale,
   onClose,
   onTillClosed,
@@ -76,6 +79,8 @@ export function SellPanels({
   /** Whether the till sells and takes gift cards. */
   readonly giftCards?: boolean | undefined;
   readonly onAddGiftCard?: ((line: CartLine) => void) | undefined;
+  /** Adds a line charging one of the customer's bookings (`BookingChargeSheet`). */
+  readonly onAddBooking?: ((line: CartLine) => void) | undefined;
   readonly onNewSale: () => void;
   readonly onClose: () => void;
   readonly onTillClosed: () => void;
@@ -98,6 +103,8 @@ export function SellPanels({
   const modEditing =
     panel?.kind === 'modifiers' ? lines.find((l) => l.key === panel.key) : undefined;
   const close = () => {
+    // A payment that may have booked keeps the sheet open until a retry settles it.
+    if (panel?.kind === 'pay' && checkout.unsettled && !checkout.receipt) return;
     if (panel?.kind === 'pay') checkout.dropApproval();
     onClose();
   };
@@ -135,6 +142,8 @@ export function SellPanels({
           }
           onClose={close}
           onNewSale={onNewSale}
+          unsettled={checkout.unsettled}
+          onRetry={checkout.retryUnsettled}
         />
       )}
       {editing && (
@@ -205,6 +214,17 @@ export function SellPanels({
           online={online}
           onAdd={(line) => {
             onAddGiftCard(line);
+            close();
+          }}
+          onClose={close}
+        />
+      )}
+      {panel?.kind === 'booking' && onAddBooking && customerId && (
+        <BookingChargeSheet
+          customerId={customerId}
+          inCart={new Set(lines.flatMap((l) => (l.appointmentId ? [l.appointmentId] : [])))}
+          onAdd={(line) => {
+            onAddBooking(line);
             close();
           }}
           onClose={close}

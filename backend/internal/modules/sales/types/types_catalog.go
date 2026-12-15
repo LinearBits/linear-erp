@@ -90,8 +90,10 @@ type Coupon struct {
 	MinOrderAmount decimal.Decimal `json:"min_order_amount"     db:"min_order_amount"`
 	MaxUses        int32           `json:"max_uses"             db:"max_uses"`
 	CurrentUses    int32           `json:"current_uses"         db:"current_uses"`
-	ValidFrom      *time.Time      `json:"valid_from,omitempty" db:"valid_from"`
-	ValidTo        *time.Time      `json:"valid_to,omitempty"   db:"valid_to"`
+	// MaxUsesPerCustomer caps one customer's uses (0: no limit).
+	MaxUsesPerCustomer int32      `json:"max_uses_per_customer" db:"max_uses_per_customer"`
+	ValidFrom          *time.Time `json:"valid_from,omitempty" db:"valid_from"`
+	ValidTo            *time.Time `json:"valid_to,omitempty"   db:"valid_to"`
 }
 
 type PriceListItem struct {

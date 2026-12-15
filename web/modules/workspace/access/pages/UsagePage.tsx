@@ -5,7 +5,7 @@ import { countOf, formatCount } from '@erp/kit/format';
 import { shareOfMax } from '@erp/kit/salesAnalytics';
 import { plural } from '@/lib/utils/plural';
 import { useErpResource } from '@erp-platform/api/useErpResource';
-import { useErpBootstrap, useErpCan, useErpSession } from '@erp/hooks/useErpSession';
+import { useErpBootstrap, useErpCan, useErpCompanyId } from '@erp/hooks/useErpSession';
 import { ErpPage } from '@erp/components/ErpPage';
 import { ErpColumns, ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
@@ -74,9 +74,8 @@ function breakdownRows(rows: readonly Counted[]) {
  */
 export default function UsagePage() {
   const can = useErpCan();
-  const session = useErpSession();
   const bootstrap = useErpBootstrap();
-  const companyId = session.status === 'ready' ? (session.selection.companyId ?? '') : '';
+  const companyId = useErpCompanyId() ?? '';
   const enabled = bootstrap.data?.enabledModules;
   const companies = bootstrap.data?.companies ?? [];
   const canUsers = can('users:view');

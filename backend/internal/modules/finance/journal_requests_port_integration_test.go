@@ -5,6 +5,7 @@ package finance
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -409,4 +410,23 @@ func (o *collectingOutbox) Enqueue(_ context.Context, ev events.Event) error {
 	}
 	o.events = append(o.events, ev)
 	return nil
+}
+
+// A strict request the ledger refuses fails, keeping nothing to retry; while
+// finance is off it is still kept.
+func TestJournalRequests_StrictRequestFailsOnARefusal(t *testing.T) {
+	f := newLedgerFixture(t)
+	f.post.refuse = "the fiscal period is closed"
+	req := saleRequest("strict")
+	req.Strict = true
+	if out, err := f.port.PostOrQueue(f.ctx, req); err == nil || out.Pending || !strings.Contains(err.Error(), "the fiscal period is closed") {
+		t.Fatalf("strict refused post = %+v %v, want a refusal", out, err)
+	}
+	if got := f.status(t, "sale:strict"); got != "" {
+		t.Fatalf("a refused strict request was kept as %q", got)
+	}
+	f.enabled = false
+	if out, err := f.port.PostOrQueue(f.ctx, req); err != nil || !out.Pending {
+		t.Fatalf("strict request while finance is off = %+v %v, want it kept", out, err)
+	}
 }

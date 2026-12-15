@@ -121,6 +121,10 @@
         "archived_by_id": {
           "type": "string"
         },
+        "billed_at": {
+          "format": "date-time",
+          "type": "string"
+        },
         "booker_profile_id": {
           "format": "uuid",
           "type": "string"
@@ -147,6 +151,9 @@
           "type": "string"
         },
         "created_by_id": {
+          "type": "string"
+        },
+        "currency": {
           "type": "string"
         },
         "customer_id": {
@@ -186,6 +193,9 @@
         "invitee_timezone": {
           "type": "string"
         },
+        "invoice_id": {
+          "type": "string"
+        },
         "job_id": {
           "format": "uuid",
           "type": "string"
@@ -202,6 +212,12 @@
         },
         "owner_profile_id": {
           "format": "uuid",
+          "type": "string"
+        },
+        "price": {
+          "type": "number"
+        },
+        "sale_id": {
           "type": "string"
         },
         "service_id": {
@@ -1216,6 +1232,9 @@
         },
         "price": {
           "type": "number"
+        },
+        "product_id": {
+          "type": "string"
         },
         "status": {
           "default": "active",
@@ -2680,6 +2699,9 @@
           "type": "string"
         },
         "max_uses": {
+          "type": "integer"
+        },
+        "max_uses_per_customer": {
           "type": "integer"
         },
         "min_order_amount": {
@@ -4395,6 +4417,9 @@
           "type": "string"
         },
         "photo_url": {
+          "type": "string"
+        },
+        "pos_pin_fingerprint": {
           "type": "string"
         },
         "pos_pin_hash": {
@@ -6117,6 +6142,9 @@
         "reference": {
           "type": "string"
         },
+        "revenue_recognition": {
+          "type": "string"
+        },
         "sale_id": {
           "type": "string",
           "x-ref-entity": "sale"
@@ -6124,6 +6152,14 @@
         "sales_order_id": {
           "type": "string",
           "x-ref-entity": "salesorder"
+        },
+        "service_period_end": {
+          "format": "date",
+          "type": "string"
+        },
+        "service_period_start": {
+          "format": "date",
+          "type": "string"
         },
         "status": {
           "default": "draft",
@@ -6233,6 +6269,9 @@
         "created_by_id": {
           "type": "string"
         },
+        "currency": {
+          "type": "string"
+        },
         "customer_id": {
           "type": "string",
           "x-ref-entity": "customer"
@@ -6247,12 +6286,31 @@
         "id": {
           "type": "string"
         },
+        "invoice_id": {
+          "type": "string"
+        },
         "issued_at": {
           "format": "date-time",
           "type": "string"
         },
         "name": {
           "type": "string"
+        },
+        "refund_ref": {
+          "type": "string"
+        },
+        "refunded_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "sale_id": {
+          "type": "string"
+        },
+        "source_line": {
+          "type": "integer"
+        },
+        "source_unit": {
+          "type": "integer"
         },
         "status": {
           "default": "issued",
@@ -6274,6 +6332,9 @@
         "ticket_type_id": {
           "type": "string",
           "x-ref-entity": "tickettype"
+        },
+        "unit_price": {
+          "type": "number"
         },
         "updated_at": {
           "format": "date-time",
@@ -8939,7 +9000,8 @@
           "type": "boolean"
         },
         "company_id": {
-          "type": "string"
+          "type": "string",
+          "x-ref-entity": "company"
         },
         "course": {
           "type": "string"
@@ -8973,17 +9035,20 @@
           "type": "string"
         },
         "register_id": {
-          "type": "string"
+          "type": "string",
+          "x-ref-entity": "register"
         },
         "sale_id": {
-          "type": "string"
+          "type": "string",
+          "x-ref-entity": "sale"
         },
         "served_at": {
           "format": "date-time",
           "type": "string"
         },
         "session_id": {
-          "type": "string"
+          "type": "string",
+          "x-ref-entity": "cashiersession"
         },
         "started_at": {
           "format": "date-time",
@@ -9007,11 +9072,13 @@
           "type": "string"
         },
         "table_layout_id": {
-          "type": "string"
+          "type": "string",
+          "x-ref-entity": "tablelayout"
         },
         "tenant_id": {
           "format": "uuid",
-          "type": "string"
+          "type": "string",
+          "x-ref-entity": "tenant"
         },
         "ticket_number": {
           "type": "string"
@@ -9037,7 +9104,8 @@
           "type": "boolean"
         },
         "company_id": {
-          "type": "string"
+          "type": "string",
+          "x-ref-entity": "company"
         },
         "course": {
           "type": "string"
@@ -9058,7 +9126,8 @@
         },
         "modifiers": {},
         "product_id": {
-          "type": "string"
+          "type": "string",
+          "x-ref-entity": "product"
         },
         "product_name": {
           "type": "string"
@@ -9082,7 +9151,8 @@
         },
         "tenant_id": {
           "format": "uuid",
-          "type": "string"
+          "type": "string",
+          "x-ref-entity": "tenant"
         },
         "ticket_id": {
           "type": "string",
@@ -9093,7 +9163,8 @@
           "type": "string"
         },
         "variant_id": {
-          "type": "string"
+          "type": "string",
+          "x-ref-entity": "productvariant"
         },
         "version": {
           "type": "integer"
@@ -9115,7 +9186,8 @@
         },
         "category_ids": {},
         "company_id": {
-          "type": "string"
+          "type": "string",
+          "x-ref-entity": "company"
         },
         "created_at": {
           "format": "date-time",
@@ -9152,7 +9224,8 @@
         },
         "tenant_id": {
           "format": "uuid",
-          "type": "string"
+          "type": "string",
+          "x-ref-entity": "tenant"
         },
         "updated_at": {
           "format": "date-time",
@@ -9175,7 +9248,8 @@
           "type": "boolean"
         },
         "company_id": {
-          "type": "string"
+          "type": "string",
+          "x-ref-entity": "company"
         },
         "created_at": {
           "format": "date-time",
@@ -9206,7 +9280,8 @@
         },
         "tenant_id": {
           "format": "uuid",
-          "type": "string"
+          "type": "string",
+          "x-ref-entity": "tenant"
         },
         "updated_at": {
           "format": "date-time",
@@ -13289,6 +13364,9 @@
           "type": "number"
         },
         "raw_payload": {},
+        "revenue_recognition": {
+          "type": "string"
+        },
         "status": {
           "default": "draft",
           "enum": [
@@ -15057,6 +15135,9 @@
         },
         "price": {
           "type": "number"
+        },
+        "product_id": {
+          "type": "string"
         },
         "quantity_available": {
           "type": "integer"
@@ -16924,6 +17005,9 @@
         },
         "id": {
           "type": "string"
+        },
+        "is_test": {
+          "type": "boolean"
         },
         "payload_snapshot": {},
         "status_code": {

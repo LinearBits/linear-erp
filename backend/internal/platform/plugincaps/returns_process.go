@@ -2,6 +2,8 @@ package plugincaps
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"time"
 )
 
@@ -39,6 +41,18 @@ type ReturnItemItem struct {
 	ProductID string  `json:"product_id"`
 	VariantID string  `json:"variant_id"`
 	Quantity  float64 `json:"quantity"`
+	// SaleLineIndex is the position, in the sale's items, of the line the
+	// units come back from. Unset, they are taken from the matching lines
+	// that sold cheapest first.
+	SaleLineIndex *int `json:"sale_line_index,omitempty"`
+}
+
+// ReturnSaleLineTake is how many units a return item took from one sale line
+// (Index is the line's position in the sale's items). Stored on the return so
+// later returns of the same sale see exactly which lines are spent.
+type ReturnSaleLineTake struct {
+	Index    int     `json:"index"`
+	Quantity float64 `json:"quantity"`
 }
 
 // Machine-readable reasons a return is refused (ValidateReturnResponse.ReasonCode).
@@ -89,9 +103,28 @@ type ValidatedReturnItem struct {
 	Subtotal      float64 `json:"subtotal"`
 	Tax           float64 `json:"tax"`
 	NetRefund     float64 `json:"net_refund"`
+	// SaleLines are the sale lines the units were taken from.
+	SaleLines []ReturnSaleLineTake `json:"sale_lines,omitempty"`
 }
 
 // ReturnsProcessPort validates POS/sales returns without importing the returns module.
 type ReturnsProcessPort interface {
 	ValidateReturn(ctx context.Context, req ValidateReturnRequest) (*ValidateReturnResponse, error)
+}
+
+// DecodeReturnSaleLines reads the sale_lines a stored return item recorded.
+// ok is false for an item stored before returns recorded their lines.
+func DecodeReturnSaleLines(item map[string]any) (takes []ReturnSaleLineTake, ok bool, err error) {
+	raw, present := item["sale_lines"]
+	if !present || raw == nil {
+		return nil, false, nil
+	}
+	encoded, err := json.Marshal(raw)
+	if err == nil {
+		err = json.Unmarshal(encoded, &takes)
+	}
+	if err != nil || len(takes) == 0 {
+		return nil, false, errors.New("return item has invalid sale_lines")
+	}
+	return takes, true, nil
 }

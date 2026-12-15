@@ -7,6 +7,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetAccountCloudStorageForTests } from '@/lib/persistence/accountCloudStorage';
 import { resetAccountSessionForTests } from '@/lib/session/accountSession';
+import { canAccessPermission } from '@linearbits/sdk';
 import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
 
 const mocks = vi.hoisted(() => ({
@@ -15,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   zonesError: null as string | null,
   rulesStaleError: null as string | null,
   zones: [] as Record<string, unknown>[],
+  can: null as ((permission: string | undefined) => boolean) | null,
 }));
 
 const page = (items: readonly Record<string, unknown>[]) => ({
@@ -52,7 +54,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
   },
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({
-  useErpCan: () => () => true,
+  useErpCan: () => mocks.can ?? (() => true),
   useErpCurrency: () => 'USD',
 }));
 vi.mock('@erp/components/ErpPage', () => ({
@@ -93,6 +95,7 @@ beforeEach(() => {
   resetPrefs();
   mocks.zonesError = null;
   mocks.rulesStaleError = null;
+  mocks.can = null;
   mocks.zones = [
     { id: 'eg', name: 'Egypt', country_code: 'EG', is_default: true },
     { id: 'ae', name: 'Dubai', country_code: 'AE' },
@@ -108,6 +111,16 @@ afterEach(() => {
 });
 
 describe('TaxHubPage', () => {
+  it('reads the rates with the taxrule permission a manager or accountant holds', () => {
+    // The backend's resource is `taxrule` (tax plugin, authcore roles); a
+    // `taxrules` check found no row and hid every rate behind a false warning.
+    const granted = { taxrule: { view: true }, taxzones: { view: true } };
+    mocks.can = (permission) => canAccessPermission(granted, permission);
+    renderPage();
+    expect(screen.queryByRole('region', { name: /Needs fixing/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'New rate' })).toBeNull();
+  });
+
   it('shows every zone with its rates and the tax a sale pays', () => {
     renderPage();
     expect(screen.getByRole('link', { name: 'Egypt' })).toBeTruthy();

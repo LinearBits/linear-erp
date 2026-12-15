@@ -31,8 +31,18 @@ func NewModule(deps pluginkit.ServiceDeps) *Module {
 				cfg.NormalizeUpdate = svc.NormalizeUpdate
 			},
 			subscriptionstypes.EntitySubscriptionPlan: entityplugin.WithCreateUpdateNormalizers(
-				subscriptionsservice.NormalizeSubscriptionPlanCreate,
-				subscriptionsservice.NormalizeSubscriptionPlanUpdate,
+				func(ctx context.Context, data map[string]any) error {
+					if err := subscriptionsservice.NormalizeSubscriptionPlanCreate(ctx, data); err != nil {
+						return err
+					}
+					return svc.RequireDeferredRevenueAccount(ctx, data)
+				},
+				func(ctx context.Context, data map[string]any) error {
+					if err := subscriptionsservice.NormalizeSubscriptionPlanUpdate(ctx, data); err != nil {
+						return err
+					}
+					return svc.RequireDeferredRevenueAccount(ctx, data)
+				},
 			),
 		},
 		Functions: entityplugin.WithFunctionRegistry(func(registry *functions.Registry) {

@@ -23,6 +23,9 @@ const (
 	// is disabled for the tenant. Distinct from generic Forbidden (1101) so FE
 	// can show a "Please enable the X plugin" prompt instead of a generic error.
 	ErrCodePluginNotEnabled = 1110
+	// ErrCodeSubscriptionInactive refuses a change in a workspace whose
+	// subscription has ended: it is read-only until renewed.
+	ErrCodeSubscriptionInactive = 1111
 )
 
 // Validation 2000-2099.

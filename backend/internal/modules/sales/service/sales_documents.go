@@ -141,6 +141,12 @@ type salesDocumentHooks struct {
 	// confirm decides a sales order's confirmation (salesOrderConfirmGate);
 	// nil for quotations.
 	confirm func(ctx context.Context, stored, patch map[string]any) error
+	// stock holds and frees a sales order's stock as its status moves
+	// (salesOrderStockMove); nil for quotations.
+	stock func(ctx context.Context, order map[string]any, from, to string) error
+	// listPrice is what the till would charge the document's customer for a
+	// line (salesDocumentListPrice); a line sent without a price takes it.
+	listPrice func(ctx context.Context, doc map[string]any, productID, variantID string, quantity float64) (float64, error)
 }
 
 func (h salesDocumentHooks) port() plugincaps.CRUDPort {
@@ -154,6 +160,9 @@ func (h salesDocumentHooks) price(ctx context.Context, companyID string, doc map
 	if err := checkSalesDocumentLines(ctx, h.catalog, doc); err != nil {
 		return err
 	}
+	if err := h.fillListPrices(ctx, doc); err != nil {
+		return err
+	}
 	pricing, err := docpricing.CompanyPricing(ctx, h.port(), companyID, conv.AsString(doc["currency"]))
 	if err != nil {
 		return err
@@ -162,6 +171,43 @@ func (h salesDocumentHooks) price(ctx context.Context, companyID string, doc map
 		return err
 	}
 	return priceSalesDocument(ctx, doc, pricing, h.taxer)
+}
+
+// fillListPrices gives a product line sent without a unit price the price
+// the till would charge the customer (price list, quantity break), instead
+// of pricing it at zero. A price that is sent, zero included, is kept: the
+// order's confirmation checks it against the minimum price and discount limit.
+func (h salesDocumentHooks) fillListPrices(ctx context.Context, doc map[string]any) error {
+	if h.listPrice == nil {
+		return nil
+	}
+	items := conv.ExtractItems(doc["items"])
+	changed := false
+	for _, item := range items {
+		line, ok := item.(map[string]any)
+		if !ok || line["unit_price"] != nil {
+			continue
+		}
+		productID := strings.TrimSpace(conv.AsString(line["product_id"]))
+		if productID == "" {
+			continue
+		}
+		quantity := conv.ToFloat64(line["quantity"])
+		if quantity <= 0 {
+			quantity = 1
+		}
+		variantID := strings.TrimSpace(conv.AsString(conv.FirstNonNil(line["product_variant_id"], line["variant_id"])))
+		price, err := h.listPrice(ctx, doc, productID, variantID, quantity)
+		if err != nil {
+			return err
+		}
+		line["unit_price"] = price
+		changed = true
+	}
+	if changed {
+		doc["items"] = items
+	}
+	return nil
 }
 
 func (h salesDocumentHooks) normalizeCreate(ctx context.Context, data map[string]any) error {
@@ -280,6 +326,16 @@ func (h salesDocumentHooks) normalizeUpdate(ctx context.Context, id string, patc
 			return refuseCancellingAnInvoicedOrder(ctx, h.port(), order)
 		}
 		return nil
+	}
+	if statusChange && h.stock != nil && target != current {
+		next := gate
+		gate = func(order map[string]any) error {
+			if err := next(order); err != nil {
+				return err
+			}
+			// The gate may route the order to approval instead.
+			return h.stock(ctx, order, current, strings.TrimSpace(conv.AsString(patch["status"])))
+		}
 	}
 	if statusChange {
 		if err := h.doc.checkTransition(current, target); err != nil {
@@ -413,9 +469,15 @@ func NewSalesDocumentServices(
 	catalog plugincaps.CatalogLookupPort,
 	tax plugincaps.TaxCalculationPort,
 	confirmOrder func(ctx context.Context, stored, patch map[string]any) error,
+	orderStock func(ctx context.Context, order map[string]any, from, to string) error,
+	listPrice func(ctx context.Context, doc map[string]any, productID, variantID string, quantity float64) (float64, error),
 ) (quotations, orders *crud.CompositeService) {
-	build := func(doc salesDocument, confirm func(context.Context, map[string]any, map[string]any) error) *crud.CompositeService {
-		h := salesDocumentHooks{deps: deps, doc: doc, catalog: catalog, taxer: docpricing.CatalogTaxer(catalog, tax), confirm: confirm}
+	build := func(
+		doc salesDocument,
+		confirm func(context.Context, map[string]any, map[string]any) error,
+		stock func(context.Context, map[string]any, string, string) error,
+	) *crud.CompositeService {
+		h := salesDocumentHooks{deps: deps, doc: doc, catalog: catalog, taxer: docpricing.CatalogTaxer(catalog, tax), confirm: confirm, stock: stock, listPrice: listPrice}
 		cfg := crud.EntityConfigFor(doc.entity, "sales")
 		cfg.NormalizeCreate = h.normalizeCreate
 		cfg.NormalizeUpdate = h.normalizeUpdate
@@ -423,5 +485,5 @@ func NewSalesDocumentServices(
 		cfg.StatusEvents = doc.statusEvents
 		return crud.NewCompositeServiceFromDeps(cfg, deps)
 	}
-	return build(quotationDocument, nil), build(salesOrderDocument, confirmOrder)
+	return build(quotationDocument, nil, nil), build(salesOrderDocument, confirmOrder, orderStock)
 }

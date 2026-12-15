@@ -23,8 +23,9 @@ type UserRepository interface {
 	// that names the user keeps its row with the reference cleared.
 	DeleteIdentity(ctx context.Context, u *types.User) error
 	// HasOtherActiveAdmin reports whether an active account other than userID
-	// holds a tenant or company admin role in tenantID.
-	HasOtherActiveAdmin(ctx context.Context, tenantID, userID string) (bool, error)
+	// holds a tenant or company admin role in tenantID; with tenantWide, only
+	// a workspace-wide admin role (tenant_admin, owner, admin) counts.
+	HasOtherActiveAdmin(ctx context.Context, tenantID, userID string, tenantWide bool) (bool, error)
 	// UpdatePassword stores u's password hash and clears must_change_password.
 	UpdatePassword(ctx context.Context, u *types.User) error
 	UpdateLastLogin(ctx context.Context, id string) error

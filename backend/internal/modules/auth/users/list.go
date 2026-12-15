@@ -63,7 +63,12 @@ func (s *Service) GetUsers(ctx context.Context, req types.GetUsersRequest) (type
 		Offset:   int(res.Offset),
 	}
 	// A platform operator can list the tenant or explicitly select its company.
-	if strings.TrimSpace(req.CompanyID) != "" || !tenant.IsPlatformAdminRole(resolved.Role) {
+	// A tenant administrator may ask for every company's members.
+	switch {
+	case req.AcrossCompanies && tenant.IsTenantAdminRole(resolved.Role):
+	case req.AcrossCompanies:
+		return types.GetUsersResponse{}, apperr.Forbidden("only the workspace owner can list every company's members")
+	case strings.TrimSpace(req.CompanyID) != "" || !tenant.IsPlatformAdminRole(resolved.Role):
 		filter.CompanyID = resolved.CompanyID
 	}
 	users, total, err := s.userRepo.ListUsers(ctx, filter)

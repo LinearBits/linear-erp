@@ -5,7 +5,7 @@ import { erpModulePath } from '@erp/erpPaths';
 import { addDays, localIsoDay } from '@erp/kit/days';
 import { formatCount, showingOf } from '@erp/kit/format';
 import { useErpResource } from '@erp-platform/api/useErpResource';
-import { useErpSession } from '@erp/hooks/useErpSession';
+import { useErpCompanyId } from '@erp/hooks/useErpSession';
 import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { useScreenPref, useViewMode } from '@erp/hooks/useScreenPref';
 import { ButtonLink } from '@erp/components/ButtonLink';
@@ -68,8 +68,7 @@ function fingerprint(ids: readonly string[]): string {
 export default function OnboardingPage() {
   const today = localIsoDay();
   const newSince = addDays(today, -NEW_HIRE_DAYS);
-  const session = useErpSession();
-  const companyId = session.status === 'ready' ? session.selection.companyId : undefined;
+  const companyId = useErpCompanyId();
   const staff = useStaff();
   const departments = useDepartments();
   const [params, patch] = usePatchParams();

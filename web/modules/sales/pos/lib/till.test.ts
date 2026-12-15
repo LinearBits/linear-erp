@@ -166,6 +166,7 @@ describe('POS returns', () => {
         {
           product_id: 'p1',
           variant_id: '',
+          sale_line_index: 0,
           product_name: 'Mug · Blue',
           quantity: 2,
           reason: 'Defective',

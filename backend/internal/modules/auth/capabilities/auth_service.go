@@ -12,9 +12,11 @@ type UserCreator interface {
 	CreateUser(ctx context.Context, input types.CreateUserInput) (*types.User, error)
 }
 
-// EmailVerificationSender sends the email confirmation link (auth/credentials).
+// EmailVerificationSender sends the email confirmation link and the
+// set-password link of a new account (auth/credentials).
 type EmailVerificationSender interface {
 	SendEmailVerification(ctx context.Context, userID string) error
+	SendAccountSetupEmailForUser(ctx context.Context, userID string) (bool, error)
 }
 
 // authServicePort exposes account provisioning as plugincaps.AuthServicePort
@@ -56,6 +58,10 @@ func (p *authServicePort) CreateUser(
 
 func (p *authServicePort) SendEmailVerification(ctx context.Context, userID string) error {
 	return p.verifier.SendEmailVerification(ctx, userID)
+}
+
+func (p *authServicePort) SendAccountSetupEmail(ctx context.Context, userID string) (bool, error) {
+	return p.verifier.SendAccountSetupEmailForUser(ctx, userID)
 }
 
 var _ plugincaps.AuthServicePort = (*authServicePort)(nil)

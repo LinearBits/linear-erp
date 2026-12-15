@@ -38,6 +38,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({
   useErpSession: () => ({ status: 'ready', selection: { tenantId: 't-1', companyId: 'c-1' } }),
+  useErpCompanyId: () => 'c-1',
   useErpBootstrap: () => ({ data: undefined }),
   useErpCan: () => () => perms.configure,
   useErpCurrency: () => 'USD',

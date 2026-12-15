@@ -45,7 +45,7 @@ var bypassContextPackages = map[string]string{
 	// Scheduled scans that span tenants; each write runs in its own tenant.
 	"internal/modules/assets/service":                   "depreciation scan",
 	"internal/modules/finance":                          "journal request retry scan",
-	"internal/modules/finance/repository":               "recurring journal scan",
+	"internal/modules/finance/repository":               "recurring journal and revenue recognition scans",
 	"internal/modules/giftcards/service":                "gift card breakage scan",
 	"internal/modules/inventory/repository":             "reservation expiry scan",
 	"internal/modules/sales/service":                    "quotation expiry scan",

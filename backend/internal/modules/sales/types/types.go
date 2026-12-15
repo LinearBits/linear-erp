@@ -6,6 +6,7 @@ import (
 
 	"github.com/shopspring/decimal"
 
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/store"
 )
 
@@ -122,6 +123,9 @@ type ProcessSaleItem struct {
 	Batches           []SaleBatchPick `json:"batches,omitempty"`
 	ModifierOptionIDs []string        `json:"modifier_option_ids,omitempty"`
 	OpenPrice         bool            `json:"open_price,omitempty"`
+	// AppointmentID charges a booking on the line: the sale bills it, so
+	// completing the booking raises no invoice.
+	AppointmentID string `json:"appointment_id,omitempty"`
 }
 
 // SaleLineTax is one tax rule's part of a sale line's tax.
@@ -161,6 +165,8 @@ type ProcessSaleResponse struct {
 	WasIdempotent bool            `json:"was_idempotent"`
 	// GiftCards the sale issued or topped up (gift card lines).
 	GiftCards []SaleGiftCard `json:"gift_cards,omitempty"`
+	// Tickets are the event tickets the sale's lines issued, for the receipt.
+	Tickets []plugincaps.BilledItem `json:"tickets,omitempty"`
 	/** Non-fatal warnings from post-complete hooks (inventory side-effects, etc.). */
 	Warnings []string `json:"warnings,omitempty"`
 }

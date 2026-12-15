@@ -77,4 +77,24 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 	functions.RegisterTyped(registry, "allocateLandedCosts", func(ctx context.Context, req types.AllocateLandedCostsRequest) (any, error) {
 		return svc.AllocateLandedCosts(ctx, req)
 	}, functions.WithPermission("landedcost", plugincaps.ActionCreate))
+
+	// An invoice's deferred stock movement inventory refused stays listed
+	// until it is retried or dismissed (refused_stock.go).
+	if refused, ok := svc.(refusedStockPostings); ok {
+		functions.RegisterTyped(registry, "listRefusedStockPostings", func(ctx context.Context, req types.ListRefusedStockPostingsRequest) (any, error) {
+			return refused.ListRefusedStockPostings(ctx, req)
+		}, functions.WithPermission("stocklevel", plugincaps.ActionView), functions.WithReadOnly())
+		functions.RegisterTyped(registry, "retryRefusedStockPosting", func(ctx context.Context, req types.RefusedStockPostingRequest) (any, error) {
+			return refused.RetryRefusedStockPosting(ctx, req)
+		}, functions.WithPermission("stocklevel", plugincaps.ActionEdit))
+		functions.RegisterTyped(registry, "dismissRefusedStockPosting", func(ctx context.Context, req types.RefusedStockPostingRequest) (any, error) {
+			return refused.DismissRefusedStockPosting(ctx, req)
+		}, functions.WithPermission("stocklevel", plugincaps.ActionEdit))
+	}
+}
+
+type refusedStockPostings interface {
+	ListRefusedStockPostings(context.Context, types.ListRefusedStockPostingsRequest) ([]RefusedStockPosting, error)
+	RetryRefusedStockPosting(context.Context, types.RefusedStockPostingRequest) (*RefusedStockPosting, error)
+	DismissRefusedStockPosting(context.Context, types.RefusedStockPostingRequest) (*RefusedStockPosting, error)
 }

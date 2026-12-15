@@ -145,4 +145,8 @@ type CreateUserInput struct {
 	// password: it is signed in to through LinearBits. Never read from a
 	// request body.
 	LinearBitsMember bool `json:"-"`
+	// EmailVerified, when set, records whether the email was proven
+	// (users.is_verified; false holds password sign-in until it is
+	// confirmed). Never read from a request body.
+	EmailVerified *bool `json:"-"`
 }

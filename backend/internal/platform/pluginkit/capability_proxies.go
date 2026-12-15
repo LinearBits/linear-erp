@@ -41,6 +41,14 @@ func (p *authServiceProxy) SendEmailVerification(ctx context.Context, userID str
 	return port.SendEmailVerification(ctx, userID)
 }
 
+func (p *authServiceProxy) SendAccountSetupEmail(ctx context.Context, userID string) (bool, error) {
+	port, err := p.resolve(ctx)
+	if err != nil {
+		return false, err
+	}
+	return port.SendAccountSetupEmail(ctx, userID)
+}
+
 var _ plugincaps.AuthServicePort = (*authServiceProxy)(nil)
 
 // HRLookupFromRegistry returns a HRLookupPort that resolves CapHRLookup through registry

@@ -11,13 +11,18 @@ import { useRefLabels } from '@erp/hooks/useRefLabels';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpSection, ErpStack } from '@erp/components/PageKit';
+import { RefPicker } from '@erp/components/RefPicker';
 import { EVENT_REF } from '../fields';
 import { errorText, TYPE_FIELDS } from '../lib/boxOffice';
 import { ResultNote } from './ResultNote';
 
 const TYPE_REFS = [EVENT_REF];
 
-/** Sells one ticket with `issueTicket`, which draws a code and takes a place from the ticket type. */
+/**
+ * Sells one ticket with `issueTicket`, which draws a code and takes a place
+ * from the ticket type. A priced ticket is billed to a customer on an issued
+ * invoice, which issues the ticket; a free one is issued at once.
+ */
 export function SellPanel({
   canSell,
   eventId,
@@ -36,11 +41,14 @@ export function SellPanel({
   const currency = useErpCurrency();
   const [typeId, setTypeId] = useState('');
   const [holder, setHolder] = useState('');
+  const [customerId, setCustomerId] = useState('');
+  const [customerError, setCustomerError] = useState<string | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const [saving, setSaving] = useState(false);
   const [typeError, setTypeError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [lastCode, setLastCode] = useState<string | null>(null);
+  const [lastInvoice, setLastInvoice] = useState<string | null>(null);
   const types = useErpResource(`entity:TicketType:box-office-sell:${eventId}`, (signal) =>
     listEntities('TicketType', {
       size: 100,
@@ -57,6 +65,8 @@ export function SellPanel({
   }, [types.data, eventId, openEventIds]);
   const eventNames = useRefLabels(TYPE_REFS, rows);
   const picked = rows.some((row) => String(row.id) === typeId) ? typeId : '';
+  const pickedRow = rows.find((row) => String(row.id) === picked);
+  const priced = Number(pickedRow?.['price'] ?? 0) > 0;
 
   const optionLabel = (row: ErpRecord) => {
     const price = Number(row['price']);
@@ -76,25 +86,36 @@ export function SellPanel({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!picked) {
-      flushSync(() => setTypeError('Pick what to sell.'));
+    if (!picked || (priced && !customerId)) {
+      flushSync(() => {
+        setTypeError(picked ? null : 'Pick what to sell.');
+        setCustomerError(priced && !customerId ? 'Choose who to bill for this ticket.' : null);
+      });
       focusFirstInvalid(formRef.current);
       return;
     }
     setSaving(true);
     setTypeError(null);
+    setCustomerError(null);
     setError(null);
     try {
       const issued = await callErpFunction<Record<string, unknown> | null>('issueTicket', {
         ticket_type_id: picked,
         ...(holder.trim() ? { name: holder.trim() } : {}),
+        ...(customerId ? { customer_id: customerId } : {}),
       });
       invalidateErpResources('entity:IssuedTicket:');
       invalidateErpResources('entity:TicketType:');
+      if (issued?.['invoice_id']) invalidateErpResources('entity:Invoice:');
       const code = issued?.['ticket_code'];
+      const invoice = issued?.['invoice_number'];
       setLastCode(typeof code === 'string' ? code : null);
+      setLastInvoice(typeof invoice === 'string' && invoice ? invoice : null);
       setHolder('');
-      toast.push('Ticket sold', 'success');
+      toast.push(
+        invoice ? `Ticket sold and billed on ${String(invoice)}` : 'Ticket sold',
+        'success',
+      );
     } catch (err) {
       setError(errorText(err, 'The ticket was not issued.'));
     } finally {
@@ -118,6 +139,7 @@ export function SellPanel({
           {lastCode && (
             <ResultNote tone="good" icon={CheckCircle2}>
               Sold ticket <span className="font-mono font-semibold">{lastCode}</span>
+              {lastInvoice && <> · billed on invoice {lastInvoice}</>}
             </ResultNote>
           )}
           <Field
@@ -153,6 +175,28 @@ export function SellPanel({
                 </option>
               ))}
             </select>
+          </Field>
+          <Field
+            label="Bill to"
+            required={priced}
+            error={customerError ?? undefined}
+            hint={
+              priced
+                ? 'A priced ticket is billed to the customer on an invoice.'
+                : 'Optional for a free ticket.'
+            }
+          >
+            <RefPicker
+              entity="Customer"
+              name="customer_id"
+              label="Bill to"
+              value={customerId}
+              onChange={(id) => {
+                setCustomerId(id);
+                setCustomerError(null);
+              }}
+              required={priced}
+            />
           </Field>
           <Field label="Holder name">
             <TextInput

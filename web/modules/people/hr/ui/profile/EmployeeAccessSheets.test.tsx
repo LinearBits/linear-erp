@@ -1,0 +1,76 @@
+// @vitest-environment happy-dom
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { EmployeeAccessActions, posPinProblem } from './EmployeeAccessSheets';
+
+const { callErpFunction } = vi.hoisted(() => ({
+  callErpFunction: vi.fn<(name: string, body: Record<string, unknown>) => Promise<unknown>>(),
+}));
+
+vi.mock('@erp-platform/api/client', () => ({ callErpFunction }));
+vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@linearbits/sdk/ui')>()),
+  useToast: () => ({ push: vi.fn() }),
+}));
+vi.mock('@erp/components/RefPicker', () => ({
+  RefPicker: ({ value, onChange, label }: { value: string; onChange: (id: string) => void; label: string }) => (
+    <input aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} />
+  ),
+}));
+
+afterEach(() => {
+  cleanup();
+  callErpFunction.mockReset();
+});
+
+describe('posPinProblem', () => {
+  it('takes 4 to 8 digits entered twice', () => {
+    expect(posPinProblem('4821', '4821')).toBe('');
+    expect(posPinProblem('12', '12')).toMatch(/4 to 8/);
+    expect(posPinProblem('12ab', '12ab')).toMatch(/4 to 8/);
+    expect(posPinProblem('123456789', '123456789')).toMatch(/4 to 8/);
+    expect(posPinProblem('4821', '4822')).toMatch(/differ/);
+  });
+});
+
+describe('EmployeeAccessActions', () => {
+  const record = { id: 'emp-1', user_id: '' };
+
+  it('sets the employee their POS PIN', async () => {
+    callErpFunction.mockResolvedValue({ status: 'ok' });
+    render(
+      <EmployeeAccessActions record={record} name="Ana" canSetPin canLinkLogin={false} onChanged={vi.fn()} />,
+    );
+    expect(screen.queryByRole('button', { name: /link login/i })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /set pos pin/i }));
+    fireEvent.change(screen.getByLabelText(/^new pin/i), { target: { value: '4821' } });
+    fireEvent.change(screen.getByLabelText(/repeat the pin/i), { target: { value: '4821' } });
+    fireEvent.click(screen.getByRole('button', { name: /^set pin$/i }));
+    await waitFor(() =>
+      expect(callErpFunction).toHaveBeenCalledWith('changeEmployeePIN', { employee_id: 'emp-1', new_pin: '4821' }),
+    );
+  });
+
+  it('links a login to the employee', async () => {
+    callErpFunction.mockResolvedValue({ user: {} });
+    const onChanged = vi.fn();
+    render(
+      <EmployeeAccessActions record={record} name="Ana" canSetPin={false} canLinkLogin onChanged={onChanged} />,
+    );
+    expect(screen.queryByRole('button', { name: /set pos pin/i })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /link login/i }));
+    fireEvent.change(screen.getByLabelText('Login'), { target: { value: 'user-9' } });
+    fireEvent.click(screen.getAllByRole('button', { name: /^link login$/i }).at(-1)!);
+    await waitFor(() =>
+      expect(callErpFunction).toHaveBeenCalledWith('updateUser', { user_id: 'user-9', employee_id: 'emp-1' }),
+    );
+    await waitFor(() => expect(onChanged).toHaveBeenCalled());
+  });
+
+  it('shows nothing without either right', () => {
+    const { container } = render(
+      <EmployeeAccessActions record={record} name="Ana" canSetPin={false} canLinkLogin={false} onChanged={vi.fn()} />,
+    );
+    expect(container.textContent).toBe('');
+  });
+});

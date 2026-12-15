@@ -226,7 +226,8 @@ func (r *postgresUserRepository) GetTenantMFAEnforcement(ctx context.Context, te
 }
 
 // GetTenantLifecycle reads whether a tenant is live. Sign-in runs before a
-// tenant scope exists, so the read bypasses RLS (it is keyed by id).
+// tenant scope exists, so the read bypasses RLS (it is keyed by id). An
+// archived tenant is closed like a deactivated one.
 func (r *postgresUserRepository) GetTenantLifecycle(ctx context.Context, tenantID string) (string, error) {
 	tid := strings.TrimSpace(tenantID)
 	if tid == "" {
@@ -235,7 +236,8 @@ func (r *postgresUserRepository) GetTenantLifecycle(ctx context.Context, tenantI
 	var deleted, active bool
 	bctx := tenant.BypassContext(ctx)
 	err := r.readQuerier(bctx).QueryRow(bctx, `
-		SELECT deleted_at IS NOT NULL, COALESCE(is_active, TRUE) FROM tenants WHERE id::text = $1 LIMIT 1
+		SELECT deleted_at IS NOT NULL, COALESCE(is_active, TRUE) AND NOT COALESCE(archived, FALSE)
+		  FROM tenants WHERE id::text = $1 LIMIT 1
 	`, tid).Scan(&deleted, &active)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -273,7 +275,7 @@ func (r *postgresUserRepository) ResolveTenantForUser(ctx context.Context, userI
 		FROM user_roles ur
 		WHERE ur.auth_user_id = $1
 		  AND ur.tenant_id IS NOT NULL
-		  AND `+effectiveUserRolePredicate+`
+		  AND `+effectiveUserRolePredicate+openCompanyRolePredicate+`
 		ORDER BY ur.created_at DESC
 		LIMIT 1
 	`, userID).Scan(&tenantID)

@@ -219,6 +219,8 @@ func NewServices(deps pluginkit.ServiceDeps, userRepo authrepo.UserRepository, o
 		CRUD:          crudPort,
 		HR:            hrLookup,
 		Registry:      deps.Registry,
+
+		PINFingerprintKey: secretbox.DeriveKey(deps.Config.EncryptionKey, credentials.PINFingerprintPurpose),
 	})
 	s.Users = users.NewService(users.Deps{
 		Users:         userRepo,

@@ -41,10 +41,17 @@ func (r *fakeRows) Scan(dest ...any) error {
 }
 
 type fakeQuerier struct {
-	sql  string
-	args []any
-	ids  []string
-	err  error
+	sql      string
+	args     []any
+	ids      []string
+	err      error
+	execSQL  string
+	execArgs []any
+}
+
+func (q *fakeQuerier) Exec(_ context.Context, sql string, args ...any) (pgconn.CommandTag, error) {
+	q.execSQL, q.execArgs = sql, args
+	return pgconn.CommandTag{}, nil
 }
 
 func (q *fakeQuerier) Query(_ context.Context, sql string, args ...any) (pgx.Rows, error) {
@@ -65,13 +72,27 @@ func TestDetachPadProfileAccountsShutsOnlyLinearBitsMemberAccounts(t *testing.T)
 	if len(ids) != 2 || ids[0] != "u-detached-1" || ids[1] != "u-detached-2" {
 		t.Fatalf("detached ids = %v, want [u-detached-1 u-detached-2]", ids)
 	}
-	for _, want := range []string{"status = 'deactivated'", "pad_profile_id = NULL", "AND linearbits_member", "deleted_at IS NULL", "RETURNING id::text"} {
+	for _, want := range []string{
+		"status = 'deactivated'", "pad_profile_id = NULL", "deleted_at = $3", "AND u.linearbits_member", "u.deleted_at IS NULL", "RETURNING u.id::text",
+		// An address matched without the profile must be linked to no other profile.
+		"lower(u.email) = $2 AND (u.pad_profile_id IS NULL OR u.pad_profile_id = $1::uuid)",
+	} {
 		if !strings.Contains(q.sql, want) {
 			t.Fatalf("detach SQL lacks %q:\n%s", want, q.sql)
 		}
 	}
 	if len(q.args) != 3 || q.args[0] != "11111111-1111-1111-1111-111111111111" || q.args[1] != "ada@example.com" || q.args[2] != now {
 		t.Fatalf("args = %v", q.args)
+	}
+	// The retired accounts' HR records are freed, without a till PIN or badge
+	// that would work on its own.
+	for _, want := range []string{"SET user_id = NULL", "pos_pin_hash = NULL", "pos_pin_fingerprint = NULL", "badge_id = NULL"} {
+		if !strings.Contains(q.execSQL, want) {
+			t.Fatalf("employee release SQL lacks %q:\n%s", want, q.execSQL)
+		}
+	}
+	if got, ok := q.execArgs[0].([]string); !ok || len(got) != 2 {
+		t.Fatalf("employee release args = %v", q.execArgs)
 	}
 
 	q.err = errors.New("boom")

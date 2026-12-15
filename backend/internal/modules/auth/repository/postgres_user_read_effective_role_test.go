@@ -66,8 +66,9 @@ func TestEveryUserRoleAccessReadUsesEffectivePredicate(t *testing.T) {
 		usages += strings.Count(string(source), "effectiveUserRolePredicate")
 	}
 	// Subtract the const definition in user_repo_read.go. ListByTenantForCompany
-	// and ListUsers each count and list through one membership clause.
-	if got, want := usages-1, 11; got != want {
+	// and ListUsers each count and list through one membership clause;
+	// GetUserCompaniesForJWT reads company roles and tenant-wide roles.
+	if got, want := usages-1, 12; got != want {
 		t.Fatalf("effective role predicate usages=%d, want %d access-resolution queries", got, want)
 	}
 }

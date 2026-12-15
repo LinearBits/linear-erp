@@ -68,6 +68,11 @@ export function canGrantRole(caller: string | undefined, target: string): boolea
   return callerRank < UNRANKED && callerRank < targetRank;
 }
 
+/** Whether `role` administers every company of the workspace (`IsTenantAdminRole`). */
+export function managesEveryCompany(role: string | undefined): boolean {
+  return rank(role) <= 1;
+}
+
 export function grantableRoles(caller: string | undefined): readonly CompanyRole[] {
   return COMPANY_ROLES.filter((role) => canGrantRole(caller, role.value));
 }

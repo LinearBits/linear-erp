@@ -143,7 +143,7 @@ func (s *DefaultService) RefundExchangeCredit(ctx context.Context, req RefundExc
 			CashRefundApprovalToken: req.CashRefundApprovalToken,
 			RegisterID:              registerID, SessionID: sessionID,
 		}
-		approvedBy, err := s.checkReturnRefundAuthority(txCtx, authority, tenantID, companyID, d, left, limErr == nil && limits.CanRefund, limits)
+		approvedBy, err := s.checkReturnRefundAuthority(txCtx, authority, tenantID, companyID, d, left, 0, limErr == nil && limits.CanRefund, limits)
 		if err != nil {
 			return err
 		}
@@ -365,7 +365,7 @@ func (s *DefaultService) postExchangeRefundJournal(
 		ReferenceNumber: number,
 		JournalType:     "return",
 	}
-	out, err := s.submitJournal(ctx, types.JournalSourceReturn, sourceID, number, req)
+	out, err := s.submitJournal(ctx, types.JournalSourceReturn, sourceID, number, req, false)
 	if err != nil {
 		return "", err
 	}

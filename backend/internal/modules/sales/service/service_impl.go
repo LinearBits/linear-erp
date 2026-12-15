@@ -150,7 +150,7 @@ func newService(deps pluginkit.ServiceDeps, salesRepo saleStore) *DefaultService
 		}
 		return resolved.FinalPrice.InexactFloat64(), nil
 	}
-	svc.quotations, svc.salesOrders = NewSalesDocumentServices(deps, catalogLookup, svc.taxCalc, svc.salesOrderConfirmGate)
+	svc.quotations, svc.salesOrders = NewSalesDocumentServices(deps, catalogLookup, svc.taxCalc, svc.salesOrderConfirmGate, svc.salesOrderStockMove, svc.salesDocumentListPrice)
 	approvalchain.RegisterOutcome(approvalchain.RecordSalesOrder, svc.applySalesOrderApprovalOutcome)
 	return svc
 }

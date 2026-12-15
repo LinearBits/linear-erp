@@ -50,6 +50,10 @@ type UserCreateInput struct {
 	// LinearBitsMember creates a LinearBits member's account in the tenant:
 	// no password, signed in to through LinearBits.
 	LinearBitsMember bool
+	// EmailVerified, when set, records whether the invitee proved the email
+	// (users.is_verified): false holds password sign-in until the emailed
+	// confirmation link is opened.
+	EmailVerified *bool
 }
 
 // ErrUserNotFound is returned by UserWritePort lookups for an unknown user.

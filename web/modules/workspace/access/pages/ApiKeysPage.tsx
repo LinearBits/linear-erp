@@ -3,7 +3,7 @@ import { KeyRound, Plus } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, EmptyState, useToast } from '@linearbits/sdk/ui';
 import { countOf, formatCount } from '@erp/kit/format';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
-import { useErpCan, useErpSession } from '@erp/hooks/useErpSession';
+import { useErpCan, useErpCompanyId } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
@@ -47,8 +47,7 @@ type Pending = { readonly kind: 'revoke' | 'roll'; readonly key: ApiKey } | null
 export default function ApiKeysPage() {
   const toast = useToast();
   const can = useErpCan();
-  const session = useErpSession();
-  const companyId = session.status === 'ready' ? session.selection.companyId : undefined;
+  const companyId = useErpCompanyId();
   const formId = useId();
   const [sheet, setSheet] = useState<SheetState>({ kind: 'closed' });
   const [creating, setCreating] = useState(false);

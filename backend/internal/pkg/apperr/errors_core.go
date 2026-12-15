@@ -289,7 +289,9 @@ var constraintMessages = map[string]string{
 	// Tenants
 	"idx_tenants_host_unique": "a tenant with this host already exists",
 
-	// Users
+	// Users. users_email_key spans every tenant (sign-in finds an account by
+	// email alone), so its message must not say the address is registered.
+	"users_email_key":                     "this email address is not available",
 	"idx_users_email_unique":              "a user with this email already exists",
 	"idx_users_tenant_email_unique":       "a user with this email already exists in this tenant",
 	"idx_users_employee_id_active_unique": "this employee is already linked to a user",
@@ -331,6 +333,9 @@ var constraintMessages = map[string]string{
 	"idx_warehouses_company_code_unique": "a warehouse with this code already exists",
 	"idx_vendors_company_code_unique":    "a supplier with this code already exists",
 	"idx_vendors_company_name_unique":    "a supplier with this name already exists",
+
+	// Point of sale
+	"ux_registers_company_register_number": "a register with this number already exists",
 
 	// Promotions
 	"idx_coupons_code_unique": "a coupon with this code already exists",
@@ -377,7 +382,7 @@ var constraintMessages = map[string]string{
 	// Finance and tax
 	"ux_chart_of_accounts_company_code": "an account with this code already exists",
 	"idx_exchange_rates_pair_date":      "a rate for this currency pair and date already exists; edit that rate instead",
-	"ux_currencies_tenant_code":         "a currency with this code already exists",
+	"ux_currencies_company_code":        "a currency with this code already exists",
 	"uq_tax_zones_default_per_company":  "the company already has a default tax zone",
 	"ux_tax_zones_company_name":         "a tax zone with this name already exists",
 	"ux_tax_rules_zone_name":            "this tax zone already has a rate with this name",
