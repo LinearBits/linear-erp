@@ -35,6 +35,7 @@ interface ProductDestination {
 export function ProductSwitcher({
   activeProduct,
   collapsed,
+  showTooltips = collapsed,
   isGuest,
   hasLearn,
   hasCareer,
@@ -46,6 +47,7 @@ export function ProductSwitcher({
 }: {
   readonly activeProduct: ActiveSidebarProduct;
   readonly collapsed: boolean;
+  readonly showTooltips?: boolean | undefined;
   readonly isGuest: boolean;
   readonly hasLearn: boolean;
   readonly hasCareer: boolean;
@@ -56,10 +58,30 @@ export function ProductSwitcher({
   readonly onOpenChange?: ((open: boolean) => void) | undefined;
 }) {
   const [open, setOpen] = useState(false);
+  const openRef = useRef(false);
+  const onOpenChangeRef = useRef(onOpenChange);
+  onOpenChangeRef.current = onOpenChange;
   const openedByKeyboardRef = useRef(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuId = useId();
   const labelId = useId();
+
+  const setOpenState = useCallback((next: boolean) => {
+    if (openRef.current === next) return;
+    openRef.current = next;
+    setOpen(next);
+    onOpenChangeRef.current?.(next);
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (openRef.current) {
+        openRef.current = false;
+        onOpenChangeRef.current?.(false);
+      }
+    },
+    [],
+  );
 
   const destinations: ProductDestination[] = [];
   if (hasLearn) {
@@ -142,19 +164,17 @@ export function ProductSwitcher({
 
   const close = useCallback(
     (restoreFocus = false) => {
-      setOpen(false);
-      onOpenChange?.(false);
+      setOpenState(false);
       if (restoreFocus) {
         requestAnimationFrame(() => triggerRef.current?.focus({ preventScroll: true }));
       }
     },
-    [onOpenChange],
+    [setOpenState],
   );
 
   const handleCloseFromPopover = useCallback(() => {
-    setOpen(false);
-    onOpenChange?.(false);
-  }, [onOpenChange]);
+    setOpenState(false);
+  }, [setOpenState]);
 
   const { panelRef, panelStyle } = useAnchoredPopover({
     open,
@@ -281,7 +301,7 @@ export function ProductSwitcher({
     <div className="erp-rail__identity flex shrink-0 flex-col border-b border-edge">
       <SidebarTooltip
         label={canSwitch ? `${current.label} — Switch product` : current.label}
-        enabled={collapsed && !open}
+        enabled={showTooltips && !open}
       >
         <button
           ref={triggerRef}
@@ -295,9 +315,7 @@ export function ProductSwitcher({
               onSelect(current.href);
               return;
             }
-            const next = !open;
-            setOpen(next);
-            onOpenChange?.(next);
+            setOpenState(!openRef.current);
           }}
           onKeyDown={(event) => {
             if (

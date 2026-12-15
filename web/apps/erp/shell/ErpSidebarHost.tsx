@@ -18,7 +18,11 @@ import {
   type SidebarBehavior,
 } from '@linearbits/sdk/ui';
 import { setUnifiedRailCollapsed } from '@/lib/chrome/unifiedRail';
-import { setAppSidebarBehavior, useAppSidebarBehavior } from '@/shell/chrome';
+import {
+  hasExplicitAppSidebarBehavior,
+  setAppSidebarBehavior,
+  useAppSidebarBehavior,
+} from '@/shell/chrome';
 import { openGlobalSearch } from '@/shell/search/searchEvents';
 import { usePageKeys } from '@erp/components/pageKeys';
 import {
@@ -73,9 +77,27 @@ export function ErpSidebarHost({
   const [openPopovers, setOpenPopovers] = useState(0);
 
   // Keep ERP cloud-synced prefs and shared appSidebarPrefs (Settings > Appearance) in lockstep.
+  // On initial mount, reconcile any drift from Settings edits made while the rail was unmounted
+  // OR legacy `erp.prefs.v1` (`railCollapsed: true -> 'closed'`) migrations before first write.
+  const initializedSyncRef = useRef(false);
   const prevAppBehaviorRef = useRef(appBehavior);
   const prevErpBehaviorRef = useRef(prefs.sidebarBehavior);
   useEffect(() => {
+    if (!initializedSyncRef.current) {
+      initializedSyncRef.current = true;
+      if (appBehavior !== prefs.sidebarBehavior) {
+        if (hasExplicitAppSidebarBehavior()) {
+          prevAppBehaviorRef.current = appBehavior;
+          prevErpBehaviorRef.current = appBehavior;
+          updateErpPrefs((p) => withSidebarBehavior(p, appBehavior));
+        } else {
+          prevErpBehaviorRef.current = prefs.sidebarBehavior;
+          prevAppBehaviorRef.current = prefs.sidebarBehavior;
+          setAppSidebarBehavior(prefs.sidebarBehavior);
+        }
+        return;
+      }
+    }
     if (appBehavior !== prevAppBehaviorRef.current) {
       prevAppBehaviorRef.current = appBehavior;
       prevErpBehaviorRef.current = appBehavior;
@@ -87,7 +109,9 @@ export function ErpSidebarHost({
     }
   }, [appBehavior, prefs.sidebarBehavior]);
 
-  const behavior: SidebarBehavior = appBehavior;
+  const behavior: SidebarBehavior = hasExplicitAppSidebarBehavior()
+    ? appBehavior
+    : prefs.sidebarBehavior;
 
   const handleChangeBehavior = useCallback(
     (next: SidebarBehavior) => {
@@ -276,6 +300,7 @@ export function ErpSidebarHost({
       >
         <ErpSidebarContent
           collapsed={isCollapsed}
+          showTooltips={isCollapsed && !isOverlayMode}
           sidebarBehavior={behavior}
           autoCollapsed={autoCollapse}
           onChangeBehavior={handleChangeBehavior}

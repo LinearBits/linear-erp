@@ -1,4 +1,4 @@
-import { readAppSidebarBehavior } from '@/shell/chrome';
+import { hasExplicitAppSidebarBehavior, readAppSidebarBehavior } from '@/shell/chrome';
 import {
   UNIFIED_RAIL_COLLAPSED_W as ERP_RAIL_COLLAPSED_W,
   UNIFIED_RAIL_EXPANDED_W as ERP_RAIL_EXPANDED_W,
@@ -28,7 +28,9 @@ export function ErpRailSkeleton({
   const prefs = useErpPrefs();
   const compact = useCompactErpRail();
   if (mobileOpen) return null;
-  const behavior = prefs.sidebarBehavior ?? readAppSidebarBehavior();
+  const behavior = hasExplicitAppSidebarBehavior()
+    ? readAppSidebarBehavior()
+    : prefs.sidebarBehavior;
   const pinnedOpen = !defaultCollapsed && !compact && behavior === 'open';
   return (
     <div
