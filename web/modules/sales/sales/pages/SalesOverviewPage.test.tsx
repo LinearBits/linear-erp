@@ -5,7 +5,12 @@ import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import SalesOverviewPage from './SalesOverviewPage';
 
-const mocks = vi.hoisted(() => ({ from: [] as string[], unpaidError: null as string | null }));
+const mocks = vi.hoisted(() => ({
+  from: [] as string[],
+  unpaidError: null as string | null,
+  unpaidMissing: false,
+  quotesOn: true,
+}));
 
 function read<T>(data: T, updatedAt: number | null = Date.now() - 3 * 60_000) {
   return { data, error: null, errorStatus: null, loading: false, reload: vi.fn(), updatedAt };
@@ -15,10 +20,14 @@ vi.mock('../ui/useOverviewLoads', () => ({
   useOverviewLoads: (from: string) => {
     mocks.from.push(from);
     return {
-      quotesOn: true,
+      quotesOn: mocks.quotesOn,
       ordersOn: true,
       invoicesOn: true,
-      quotes: read({ quoted: 4, won: 2, lost: 1, open: [], openTotal: 0, latest: [] }),
+      quotes: read(
+        mocks.quotesOn
+          ? { quoted: 4, won: 2, lost: 1, open: [], openTotal: 0, latest: [] }
+          : undefined,
+      ),
       orders: read({ ordered: 2, open: [], openTotal: 0, latest: [] }),
       billed: read({
         rows: [
@@ -44,7 +53,11 @@ vi.mock('../ui/useOverviewLoads', () => ({
           },
         ],
       }),
-      unpaid: { ...read({ items: [], total: 0 }), error: mocks.unpaidError },
+      unpaid: {
+        ...read(mocks.unpaidMissing ? undefined : { items: [], total: 0 }),
+        error: mocks.unpaidError,
+        loading: mocks.unpaidMissing && !mocks.unpaidError,
+      },
       orderMetrics: read(undefined, null),
       quoteMetrics: read(undefined, null),
       recentTillSales: read(undefined, null),
@@ -54,7 +67,7 @@ vi.mock('../ui/useOverviewLoads', () => ({
   },
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({
-  useErpCan: () => () => true,
+  useErpCan: () => (permission: string) => permission !== 'quotations:view' || mocks.quotesOn,
   useErpCurrency: () => 'USD',
 }));
 vi.mock('@erp/components/ErpPage', () => ({
@@ -86,9 +99,41 @@ afterEach(() => {
   cleanup();
   mocks.from = [];
   mocks.unpaidError = null;
+  mocks.unpaidMissing = false;
+  mocks.quotesOn = true;
 });
 
 describe('SalesOverviewPage', () => {
+  it('does not report zero debt when the unpaid invoices request fails', () => {
+    mocks.unpaidError = 'Offline';
+    mocks.unpaidMissing = true;
+    renderPage();
+    expect(screen.getByRole('link', { name: 'Still owed: Unavailable' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Past due: Unavailable' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Invoiced: .*500/ })).toBeTruthy();
+    expect(screen.queryByText('0 unpaid invoices')).toBeNull();
+  });
+
+  it('keeps loaded figures visible while waiting for the unpaid invoices', () => {
+    mocks.unpaidMissing = true;
+    renderPage();
+    expect(screen.getByRole('link', { name: /Invoiced: .*500/ })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /^Still owed:/ })).toBeNull();
+    expect(screen.queryByText('0 unpaid invoices')).toBeNull();
+  });
+
+  it('omits restricted quotation steps and sends the pipeline tile to accessible orders', () => {
+    mocks.quotesOn = false;
+    renderPage();
+    const funnel = screen.getByRole('list', { name: 'Quote to cash funnel' });
+    expect(within(funnel).queryByText('Quotes sent')).toBeNull();
+    expect(within(funnel).getByText('Orders')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /^Open pipeline:/ }).getAttribute('href')).toContain(
+      '/orders',
+    );
+    expect(screen.queryByRole('link', { name: /^Win rate:/ })).toBeNull();
+  });
+
   it('shows the loaded figures, the latest documents, and when they were read', () => {
     renderPage();
     expect(screen.getByRole('list', { name: 'Latest sales documents' }).textContent).toContain(

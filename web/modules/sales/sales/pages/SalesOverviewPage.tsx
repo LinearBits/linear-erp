@@ -91,12 +91,22 @@ export default function SalesOverviewPage() {
   const overdueTotal = aging.reduce((sum, bucket) => sum + bucket.amount, 0);
   const outstanding = useMemo(() => sumOf(unpaidRows, 'balance_due'), [unpaidRows]);
   const billedTotal = useMemo(() => (billed.data ? sumOf(billed.data.rows) : 0), [billed.data]);
+  const stepSources = {
+    quoted: quotesOn && quotes,
+    won: quotesOn && quotes,
+    ordered: ordersOn && orders,
+    invoiced: invoicesOn && billed,
+    paid: invoicesOn && billed,
+  };
   const steps = funnelSteps({
     quoted: quotes.data?.quoted ?? 0,
     won: quotes.data?.won ?? 0,
     ordered: orders.data?.ordered ?? 0,
     invoiced: billed.data?.total ?? 0,
     paid: billed.data?.paid ?? 0,
+  }).filter((step) => {
+    const source = stepSources[step.key];
+    return source && source.data !== undefined;
   });
   const tillSales = recentTillSales.data?.sales ?? recentTillSales.data?.items ?? [];
 
@@ -118,7 +128,8 @@ export default function SalesOverviewPage() {
   const latestFailed = documentLoads.filter((load) => load.error !== null);
 
   const firstLoad =
-    (quotesOn && !quotes.data && !quotes.error) || (invoicesOn && !billed.data && !billed.error);
+    documentLoads.length > 0 && documentLoads.every((read) => !read.data && !read.error);
+  const figureCount = Number(quotesOn || ordersOn) + Number(quotesOn) + (invoicesOn ? 4 : 0);
   const reading = quotes.loading || orders.loading || billed.loading || unpaid.loading;
   const windowNote = <HeaderNote>{windowLabel}</HeaderNote>;
   const billedFailed = billed.error !== null && !billed.data;
@@ -170,10 +181,11 @@ export default function SalesOverviewPage() {
           />
         )}
 
-        {firstLoad ? (
-          <KpiStripSkeleton count={6} />
+        {figureCount === 0 ? null : firstLoad ? (
+          <KpiStripSkeleton count={figureCount} />
         ) : (
           <SalesKpis
+            reads={{ quotes, orders, billed, unpaid }}
             figures={{
               pipelineValue: sumOf(quotes.data?.open ?? []) + sumOf(orders.data?.open ?? []),
               openQuotes: quotes.data?.openTotal ?? 0,
@@ -203,68 +215,78 @@ export default function SalesOverviewPage() {
           />
         )}
 
-        <ErpColumns template={invoicesOn ? WIDE_LEFT : 'minmax(0, 1fr)'}>
-          {invoicesOn && (
+        {documentLoads.length > 0 && (
+          <ErpColumns template={invoicesOn ? WIDE_LEFT : 'minmax(0, 1fr)'}>
+            {invoicesOn && (
+              <ErpSection
+                title="Invoiced"
+                icon={ReceiptText}
+                actions={windowNote}
+                padded
+                landmark
+                resetKeys={[span]}
+              >
+                {billedFailed ? (
+                  <SectionLoadFailed
+                    title="Invoices did not load"
+                    onRetry={billed.reload}
+                    bare
+                    quiet
+                  />
+                ) : billed.loading && !billed.data ? (
+                  <Skeleton className="h-48 w-full" />
+                ) : billedTotal > 0 ? (
+                  <TrendChart
+                    points={trend}
+                    title={`Invoiced per ${grain}, ${windowLabel}`}
+                    description={`Issued sales invoices by ${grain}, ${money(billedTotal)} in all.`}
+                    valueLabel="Invoiced"
+                    formatValue={money}
+                    formatAxis={compact}
+                  />
+                ) : (
+                  <EmptyState
+                    className="py-8"
+                    icon={<ReceiptText />}
+                    title="Nothing invoiced in this window"
+                    hint="Create an invoice from a confirmed order, or issue a draft invoice."
+                    action={
+                      ordersOn ? (
+                        <ButtonLink to={`${erpModulePath('sales', 'orders')}?status=confirmed`}>
+                          Orders to invoice
+                        </ButtonLink>
+                      ) : undefined
+                    }
+                  />
+                )}
+                {billed.data?.capped && (
+                  <FootNote className="mt-2">
+                    {`Drawn from the latest ${formatCount(BILLED_PAGE * BILLED_PAGES)} invoices of ${formatCount(billed.data.total)}.`}
+                  </FootNote>
+                )}
+              </ErpSection>
+            )}
+
             <ErpSection
-              title="Invoiced"
-              icon={ReceiptText}
+              title="Quote to cash"
+              icon={Target}
               actions={windowNote}
               padded
               landmark
               resetKeys={[span]}
             >
-              {billedFailed ? (
-                <SectionLoadFailed
-                  title="Invoices did not load"
-                  onRetry={billed.reload}
-                  bare
-                  quiet
-                />
-              ) : billed.loading && !billed.data ? (
-                <Skeleton className="h-48 w-full" />
-              ) : billedTotal > 0 ? (
-                <TrendChart
-                  points={trend}
-                  title={`Invoiced per ${grain}, ${windowLabel}`}
-                  description={`Issued sales invoices by ${grain}, ${money(billedTotal)} in all.`}
-                  valueLabel="Invoiced"
-                  formatValue={money}
-                  formatAxis={compact}
-                />
+              {steps.length > 0 ? (
+                <FunnelList steps={steps} />
+              ) : latestLoading ? (
+                <Skeleton className="h-32 w-full" />
               ) : (
-                <EmptyState
-                  className="py-8"
-                  icon={<ReceiptText />}
-                  title="Nothing invoiced in this window"
-                  hint="Create an invoice from a confirmed order, or issue a draft invoice."
-                  action={
-                    ordersOn ? (
-                      <ButtonLink to={`${erpModulePath('sales', 'orders')}?status=confirmed`}>
-                        Orders to invoice
-                      </ButtonLink>
-                    ) : undefined
-                  }
-                />
-              )}
-              {billed.data?.capped && (
-                <FootNote className="mt-2">
-                  {`Drawn from the latest ${formatCount(BILLED_PAGE * BILLED_PAGES)} invoices of ${formatCount(billed.data.total)}.`}
+                <FootNote>
+                  Sales figures are unavailable. Try again using the controls above.
                 </FootNote>
               )}
             </ErpSection>
-          )}
-
-          <ErpSection
-            title="Quote to cash"
-            icon={Target}
-            actions={windowNote}
-            padded
-            landmark
-            resetKeys={[span]}
-          >
-            <FunnelList steps={steps} />
-          </ErpSection>
-        </ErpColumns>
+          </ErpColumns>
+        )}
 
         {invoicesOn && (
           <ErpColumns>

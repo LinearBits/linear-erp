@@ -1,6 +1,6 @@
 import { oldestRead, readTimeOf } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import {
   loadBilled,
@@ -23,31 +23,31 @@ export function useOverviewLoads(from: string) {
   const ordersOn = can('sales_orders:view');
   const invoicesOn = can('invoices:view');
 
-  const quotes = useErpResource(
+  const quotes = useReviewResource(
     quotesOn ? `entity:Quotation:sales-overview:${from}` : null,
     (signal) => loadQuotations(from, signal),
   );
-  const orders = useErpResource(
+  const orders = useReviewResource(
     ordersOn ? `entity:SalesOrder:sales-overview:${from}` : null,
     (signal) => loadOrders(from, signal),
   );
-  const billed = useErpResource(
+  const billed = useReviewResource(
     invoicesOn ? `entity:Invoice:sales-overview:${from}` : null,
     (signal) => loadBilled(from, signal),
   );
-  const unpaid = useErpResource(
+  const unpaid = useReviewResource(
     invoicesOn ? 'entity:Invoice:sales-overview-unpaid' : null,
     loadUnpaid,
   );
-  const orderMetrics = useErpResource(
+  const orderMetrics = useReviewResource(
     ordersOn ? 'fn:getSalesOrderMetrics:sales-overview' : null,
     (signal) => callErpFunction<DocumentCounts>('getSalesOrderMetrics', {}, signal),
   );
-  const quoteMetrics = useErpResource(
+  const quoteMetrics = useReviewResource(
     quotesOn ? 'fn:getQuotationMetrics:sales-overview' : null,
     (signal) => callErpFunction<DocumentCounts>('getQuotationMetrics', {}, signal),
   );
-  const recentTillSales = useErpResource(
+  const recentTillSales = useReviewResource(
     can('sales:view') ? 'fn:getRecentSales:sales-overview' : null,
     (signal) => callErpFunction<RecentTillSales>('getRecentSales', { limit: 5 }, signal),
   );

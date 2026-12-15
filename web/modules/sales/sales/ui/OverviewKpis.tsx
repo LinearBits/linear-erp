@@ -1,7 +1,9 @@
+import type { ComponentProps } from 'react';
 import { AlarmClock, FileText, KanbanSquare, ReceiptText, Target, Wallet } from 'lucide-react';
 import { erpModulePath } from '@erp/erpPaths';
 import { countOf, formatCount } from '@erp/kit/format';
-import { StatTile } from '@erp/components/charts/StatParts';
+import { StatTile, StatTileSkeleton } from '@erp/components/charts/StatParts';
+import type { ErpResource } from '@erp-platform/api/useErpResource';
 import { KpiStrip } from '@erp/components/CommerceBlocks';
 import { percent } from '../lib/format';
 
@@ -27,9 +29,22 @@ interface SalesFigures {
   readonly lost: number;
 }
 
-/** The tiles on top of the sales overview, each shown only to those who may open its list. */
+type FigureRead = Pick<ErpResource<unknown>, 'data' | 'error'>;
+
+function SalesFigure({
+  reads,
+  ...tile
+}: ComponentProps<typeof StatTile> & { reads: readonly (FigureRead | false)[] }) {
+  if (reads.some((read) => read && read.data === undefined && read.error)) {
+    return <StatTile label={tile.label} icon={tile.icon} to={tile.to} value="Unavailable" />;
+  }
+  if (reads.some((read) => read && read.data === undefined)) return <StatTileSkeleton />;
+  return <StatTile {...tile} />;
+}
+
 export function SalesKpis({
   figures: f,
+  reads,
   windowLabel,
   money,
   quotesOn,
@@ -38,6 +53,7 @@ export function SalesKpis({
   busy,
 }: {
   readonly figures: SalesFigures;
+  readonly reads: Record<'quotes' | 'orders' | 'billed' | 'unpaid', FigureRead>;
   readonly windowLabel: string;
   readonly money: (value: number) => string;
   readonly quotesOn: boolean;
@@ -49,16 +65,24 @@ export function SalesKpis({
   return (
     <KpiStrip label="Sales figures" busy={busy}>
       {(quotesOn || ordersOn) && (
-        <StatTile
+        <SalesFigure
+          reads={[quotesOn && reads.quotes, ordersOn && reads.orders]}
           label="Open pipeline"
           value={money(f.pipelineValue)}
-          hint={`${countOf(f.openQuotes, 'quote')} · ${countOf(f.openOrders, 'order')} open${f.sampledPipeline ? ' · latest 200 each' : ''}`}
+          hint={[
+            quotesOn && `${countOf(f.openQuotes, 'quote')} open`,
+            ordersOn && `${countOf(f.openOrders, 'order')} open`,
+            f.sampledPipeline && 'Latest 200 each',
+          ]
+            .filter(Boolean)
+            .join(' · ')}
           icon={KanbanSquare}
-          to={erpModulePath('sales', 'pipeline')}
+          to={erpModulePath('sales', quotesOn ? 'pipeline' : 'orders')}
         />
       )}
       {invoicesOn && (
-        <StatTile
+        <SalesFigure
+          reads={[reads.billed]}
           label="Invoiced"
           value={money(f.billedTotal)}
           hint={`${countOf(f.billedInvoices, 'invoice')} · ${windowLabel}`}
@@ -69,7 +93,8 @@ export function SalesKpis({
         />
       )}
       {invoicesOn && (
-        <StatTile
+        <SalesFigure
+          reads={[reads.unpaid]}
           label="Still owed"
           value={money(f.outstanding)}
           hint={`${countOf(f.unpaidInvoices, 'unpaid invoice')}${f.unpaidSampled ? ' · oldest 200' : ''}`}
@@ -79,7 +104,8 @@ export function SalesKpis({
         />
       )}
       {invoicesOn && (
-        <StatTile
+        <SalesFigure
+          reads={[reads.unpaid]}
           label="Past due"
           value={money(f.overdueTotal)}
           hint={`${countOf(f.overdueCount, 'invoice')} late`}
@@ -89,7 +115,8 @@ export function SalesKpis({
         />
       )}
       {quotesOn && (
-        <StatTile
+        <SalesFigure
+          reads={[reads.quotes]}
           label="Win rate"
           value={percent(f.win)}
           hint={`${formatCount(f.won)} won · ${formatCount(f.lost)} lost`}
@@ -98,9 +125,10 @@ export function SalesKpis({
         />
       )}
       {invoicesOn && (
-        <StatTile
+        <SalesFigure
+          reads={[reads.billed]}
           label="Average invoice"
-          value={money(f.billedRead ? f.billedTotal / f.billedRead : 0)}
+          value={f.billedRead ? money(f.billedTotal / f.billedRead) : '—'}
           hint={windowLabel}
           icon={FileText}
         />
