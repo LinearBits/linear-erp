@@ -24,8 +24,9 @@ type jsonArraySource struct {
 // absent, inserting only the rows a database lacks.
 const SharedTenantsDir = "tenants"
 
-// privateSeedDataDir resolves an optional sibling ../linear-private/linear-erp/backend/db/seed/data
-// overlay (or SEED_PRIVATE_DATA_DIR when explicitly set). Synthetic temp roots do not inherit it.
+// privateSeedDataDir resolves an optional private seed data overlay via
+// SEED_PRIVATE_DATA_DIR, LINEARBITS_PRIVATE_ROOT, or a sibling private overlay
+// checkout. Synthetic temp roots do not inherit sibling directories.
 func privateSeedDataDir(seedDataDir string) string {
 	if envDir, ok := os.LookupEnv("SEED_PRIVATE_DATA_DIR"); ok {
 		trimmed := strings.TrimSpace(envDir)
@@ -37,12 +38,24 @@ func privateSeedDataDir(seedDataDir string) string {
 		}
 		return ""
 	}
+	if privRoot, ok := os.LookupEnv("LINEARBITS_PRIVATE_ROOT"); ok {
+		trimmed := strings.TrimSpace(privRoot)
+		if trimmed == "" {
+			return ""
+		}
+		candidate := filepath.Join(trimmed, "linear-erp", "backend", "db", "seed", "data")
+		if info, err := os.Stat(candidate); err == nil && info.IsDir() {
+			return candidate
+		}
+		return ""
+	}
 	abs, err := filepath.Abs(seedDataDir)
 	if err != nil {
 		return ""
 	}
-	suffix := filepath.Join("linear-erp", "backend", "db", "seed", "data")
-	if !strings.HasSuffix(abs, suffix) {
+	ossSuffix := filepath.Join("linear-erp-oss", "backend", "db", "seed", "data")
+	legacySuffix := filepath.Join("linear-erp", "backend", "db", "seed", "data")
+	if !strings.HasSuffix(abs, ossSuffix) && !strings.HasSuffix(abs, legacySuffix) {
 		return ""
 	}
 	workspaceRoot := abs
