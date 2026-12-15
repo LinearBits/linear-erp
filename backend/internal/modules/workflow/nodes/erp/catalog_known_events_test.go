@@ -172,7 +172,7 @@ var knownEventEmitSites = map[events.Type]emitSite{
 	},
 	events.JournalCreated:       {file: financeServices, reach: entityAPICreates},
 	events.ExpenseSubmitted:     {file: expenseApproval},
-	events.ExpenseApproved:      {file: expenseApproval},
+	events.ExpenseApproved:      {file: "modules/finance/service/expense_approval_decisions.go"},
 	events.ExpenseRecorded:      {file: "modules/finance/service/expense_paid.go"},
 	events.ExpenseRejected:      {file: "modules/finance/service/expense_approval_decisions.go"},
 	events.BudgetWarning:        {file: budgetCheck},
