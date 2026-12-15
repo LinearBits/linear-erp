@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { ErpApiError } from '@erp-platform/api/http';
+import { connectErpWorkspace, resetErpSessionForTests } from '@erp-platform/api/session';
 import type { AssistantAnswer, AssistantStatus, ChatTurn } from '../lib/assistant';
 
 interface AskOptions {
@@ -89,7 +90,11 @@ beforeEach(() => {
   state.ask = vi.fn<Ask>().mockResolvedValue(owed);
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  resetErpSessionForTests();
+});
 
 describe('AssistantPage', () => {
   it('offers first questions for what this person can ask about', () => {
@@ -192,6 +197,64 @@ describe('AssistantPage', () => {
     expect(screen.getAllByText('Tell me something')).toHaveLength(1);
   });
 
+  it('copies only the selected answer and gives a fallback when clipboard access fails', async () => {
+    const writeText = vi
+      .fn()
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error('Denied'));
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    render(<AssistantPage />);
+    fireEvent.click(screen.getByText('What is running out of stock?'));
+    const copy = await screen.findByRole('button', { name: 'Copy answer' });
+    fireEvent.click(copy);
+    expect(await screen.findByText('Copied')).toBeTruthy();
+    expect(writeText).toHaveBeenCalledWith(owed.text);
+    fireEvent.click(copy);
+    expect(await screen.findByText('Select the answer and copy it manually.')).toBeTruthy();
+    expect(screen.queryByText('Copied')).toBeNull();
+  });
+
+  it('keeps a draft through shortcuts and retries and restores keyboard focus', async () => {
+    state.ask.mockRejectedValueOnce(new Error('Unavailable'));
+    render(<AssistantPage />);
+    const draft = screen.getByLabelText('Your question') as HTMLTextAreaElement;
+    typeQuestion('My next question');
+    fireEvent.click(screen.getByText('What is running out of stock?'));
+    fireEvent.click(await screen.findByText('Ask again'));
+    expect(await screen.findByText(/Customers owe/)).toBeTruthy();
+    expect(draft.value).toBe('My next question');
+    expect(document.activeElement).toBe(draft);
+    fireEvent.click(screen.getByText('New conversation'));
+    expect(draft.value).toBe('');
+    expect(document.activeElement).toBe(draft);
+  });
+
+  it('drops earlier answers and drafts if the available reports change', async () => {
+    const { rerender } = render(<AssistantPage />);
+    fireEvent.click(screen.getByText('What is running out of stock?'));
+    expect(await screen.findByText(/Customers owe/)).toBeTruthy();
+    typeQuestion('Keep this private');
+    state.status = { ...available, topics: available.topics.slice(2) };
+    rerender(<AssistantPage />);
+    expect(screen.queryByText(/Customers owe/)).toBeNull();
+    expect((screen.getByLabelText('Your question') as HTMLTextAreaElement).value).toBe('');
+    expect(screen.getByText('What is running out of stock?')).toBeTruthy();
+  });
+
+  it('isolates conversations across companies with identical report access', async () => {
+    connectErpWorkspace({ tenantId: 'work', companyId: 'one' }, 'account');
+    render(<AssistantPage />);
+    fireEvent.click(screen.getByText('What is running out of stock?'));
+    expect(await screen.findByText(/Customers owe/)).toBeTruthy();
+    act(() => {
+      connectErpWorkspace({ tenantId: 'work', companyId: 'two' }, 'account');
+    });
+    expect(screen.queryByText(/Customers owe/)).toBeNull();
+    fireEvent.click(screen.getByText('What is running out of stock?'));
+    expect(await screen.findByText(/Customers owe/)).toBeTruthy();
+    expect(sent(1)).toHaveLength(1);
+  });
+
   it('stops a question in flight and hands it back', async () => {
     state.ask = vi.fn<Ask>(
       (_path, options) =>
@@ -223,6 +286,9 @@ describe('AssistantPage', () => {
     typeQuestion('س'.repeat(2049));
     expect(screen.getByText('That question is too long. Shorten it to send it.')).toBeTruthy();
     expect((screen.getByText('Ask').closest('button') as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.keyDown(screen.getByLabelText('Your question'), { key: 'Enter' });
+    expect(state.ask).not.toHaveBeenCalled();
+    typeQuestion(' '.repeat(4096) + 'x');
     fireEvent.keyDown(screen.getByLabelText('Your question'), { key: 'Enter' });
     expect(state.ask).not.toHaveBeenCalled();
   });

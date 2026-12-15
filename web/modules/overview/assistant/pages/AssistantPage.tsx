@@ -1,7 +1,17 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
-import { CornerDownLeft, KeyRound, Lock, RotateCcw, Sparkles, Square } from 'lucide-react';
+import {
+  Check,
+  Copy,
+  CornerDownLeft,
+  KeyRound,
+  Lock,
+  RotateCcw,
+  Sparkles,
+  Square,
+} from 'lucide-react';
 import { Btn, Chip, chromeText, cn, EmptyState, TextArea } from '@linearbits/sdk/ui';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useErpResource, type ErpResource } from '@erp-platform/api/useErpResource';
+import { useErpSession } from '@erp/hooks/useErpSession';
 import { ErpPage, ErpPanel } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpStack } from '@erp/components/PageKit';
@@ -15,6 +25,7 @@ import {
   starterQuestions,
   stepDetail,
   type AssistantAnswer,
+  type AssistantStatus,
   type AssistantStep,
   type ChatTurn,
 } from '../lib/assistant';
@@ -41,6 +52,46 @@ const UNAVAILABLE: Readonly<Record<string, { readonly title: string; readonly hi
 function stepTone(step: AssistantStep): 'muted' | 'warn' | 'bad' {
   if (!step.ok) return 'bad';
   return step.partial ? 'warn' : 'muted';
+}
+
+function CopyAnswer({ text }: { readonly text: string }) {
+  const [result, setResult] = useState<'copied' | 'failed' | null>(null);
+  useEffect(() => {
+    if (result !== 'copied') return;
+    const timer = setTimeout(() => setResult(null), 2000);
+    return () => clearTimeout(timer);
+  }, [result]);
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setResult('copied');
+    } catch {
+      setResult('failed');
+    }
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Btn
+        variant="quiet"
+        size="xs"
+        icon={result === 'copied' ? <Check /> : <Copy />}
+        onClick={() => void copy()}
+      >
+        Copy answer
+      </Btn>
+      <span
+        role="status"
+        className={cn(chromeText.xs, result === 'failed' ? 'text-warn' : 'text-ink3')}
+      >
+        {result === 'copied'
+          ? 'Copied'
+          : result === 'failed'
+            ? 'Select the answer and copy it manually.'
+            : ''}
+      </span>
+    </div>
+  );
 }
 
 function Sources({ steps }: { readonly steps: readonly AssistantStep[] }) {
@@ -86,6 +137,18 @@ function Sources({ steps }: { readonly steps: readonly AssistantStep[] }) {
  */
 export default function AssistantPage() {
   const status = useErpResource('ai:assistant', (signal) => fetchAssistantStatus(signal));
+  const session = useErpSession();
+  const epoch = session.status === 'ready' ? session.epoch : null;
+  const topics = status.data?.topics.map((topic) => topic.name).sort();
+  return (
+    <AssistantSession
+      key={JSON.stringify([epoch, status.data?.available, topics])}
+      status={status}
+    />
+  );
+}
+
+function AssistantSession({ status }: { readonly status: ErpResource<AssistantStatus> }) {
   const [exchanges, setExchanges] = useState<readonly Exchange[]>([]);
   const [draft, setDraft] = useState('');
   const inFlight = useRef<AbortController | null>(null);
@@ -93,6 +156,7 @@ export default function AssistantPage() {
   const discarded = useRef(new WeakSet<AbortController>());
   const nextId = useRef(1);
   const endRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
 
   const pending = exchanges.some((exchange) => !exchange.answer && !exchange.error);
   const tooLong = byteLength(draft) > MAX_QUESTION_BYTES;
@@ -103,9 +167,9 @@ export default function AssistantPage() {
     endRef.current?.scrollIntoView?.({ block: 'nearest' });
   }, [exchanges]);
 
-  const ask = async (text: string) => {
+  const ask = async (text: string, fromDraft = false) => {
     const question = text.trim();
-    if (!question || pending || byteLength(question) > MAX_QUESTION_BYTES) return;
+    if (!question || pending || inFlight.current || byteLength(text) > MAX_QUESTION_BYTES) return;
     const id = nextId.current;
     nextId.current += 1;
     // Only answered exchanges are sent back: a question that failed is asked afresh.
@@ -118,11 +182,13 @@ export default function AssistantPage() {
         : [],
     );
     setExchanges((shown) => [...shown.filter((exchange) => !exchange.error), { id, question }]);
-    setDraft('');
+    if (fromDraft) setDraft('');
+    inputRef.current?.focus({ preventScroll: true });
     const controller = new AbortController();
     inFlight.current = controller;
     try {
       const answer = await askAssistant(conversationFor(history, question), controller.signal);
+      controller.signal.throwIfAborted();
       setExchanges((shown) =>
         shown.map((exchange) => (exchange.id === id ? { ...exchange, answer } : exchange)),
       );
@@ -145,21 +211,26 @@ export default function AssistantPage() {
     }
   };
 
-  const stop = () => inFlight.current?.abort();
+  const stop = () => {
+    inFlight.current?.abort();
+    inputRef.current?.focus();
+  };
   const startOver = () => {
     if (inFlight.current) discarded.current.add(inFlight.current);
     inFlight.current?.abort();
+    inFlight.current = null;
     setExchanges([]);
     setDraft('');
+    inputRef.current?.focus();
   };
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    void ask(draft);
+    void ask(draft, true);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
     event.preventDefault();
-    void ask(draft);
+    void ask(draft, true);
   };
 
   const info = status.data;
@@ -204,9 +275,13 @@ export default function AssistantPage() {
           <>
             {exchanges.length === 0 && (
               <ErpPanel title="Try asking" collapsible={false}>
-                <div className="flex flex-wrap gap-2">
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] gap-2">
                   {starters.map((question) => (
-                    <Btn key={question} onClick={() => void ask(question)}>
+                    <Btn
+                      key={question}
+                      className="h-auto min-h-10 min-w-0 justify-start py-2 text-start whitespace-normal"
+                      onClick={() => void ask(question)}
+                    >
                       {question}
                     </Btn>
                   ))}
@@ -216,7 +291,11 @@ export default function AssistantPage() {
                 </p>
               </ErpPanel>
             )}
-            <div role="log" aria-label="Conversation" className="flex flex-col gap-3">
+            <div
+              role="log"
+              aria-label="Conversation"
+              className="flex min-w-0 flex-col gap-3 [overflow-wrap:anywhere]"
+            >
               {exchanges.map((exchange) => (
                 <ErpPanel key={exchange.id} collapsible={false}>
                   <div className="flex flex-col gap-3">
@@ -227,6 +306,7 @@ export default function AssistantPage() {
                       <>
                         <p className="m-0 whitespace-pre-wrap text-ink">{exchange.answer.text}</p>
                         <Sources steps={exchange.answer.steps} />
+                        <CopyAnswer text={exchange.answer.text} />
                       </>
                     )}
                     {exchange.error && (
@@ -255,6 +335,8 @@ export default function AssistantPage() {
             <ErpPanel collapsible={false}>
               <form onSubmit={onSubmit} className="flex flex-col gap-2">
                 <TextArea
+                  ref={inputRef}
+                  className="max-h-56 field-sizing-content"
                   aria-label="Your question"
                   aria-invalid={tooLong || undefined}
                   rows={2}
