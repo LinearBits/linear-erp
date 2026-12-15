@@ -3,7 +3,7 @@
  */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { resetAppSidebarPrefsForTests, setAppSidebarBehavior } from '@/lib/chrome/unifiedRail';
+import { resetAppSidebarPrefsForTests, setAppSidebarBehavior } from '@/shell/chrome';
 import { DEFAULT_ERP_PREFS, readErpPrefs, updateErpPrefs } from '@erp/hooks/useErpPrefs';
 import { ErpSidebarHost } from './ErpSidebarHost';
 
