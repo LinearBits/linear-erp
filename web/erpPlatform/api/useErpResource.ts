@@ -168,13 +168,15 @@ function start<T>(full: string, load: (signal: AbortSignal) => Promise<T>): void
       const message =
         err instanceof Error && err.message ? err.message : 'Could not load this data.';
       const status = statusOf(err);
+      const retained =
+        status === 401 || status === 403 || status === 404 || status === 410 ? undefined : previous;
       write(full, {
-        data: previous?.data,
+        data: retained?.data,
         error: message,
         errorStatus: status,
         loading: false,
         at: Date.now(),
-        okAt: previous?.okAt ?? null,
+        okAt: retained?.okAt ?? null,
         lastError: message,
         lastErrorStatus: status,
       });
