@@ -78,6 +78,52 @@ describe('product edit dialog', () => {
   });
 });
 
+describe('product pages', () => {
+  it('opens the last page beyond 300 items and resets pagination for a new search', async () => {
+    store().upsertProducts(
+      Array.from({ length: 301 }, (_, i) => ({
+        id: `item-${i + 1}`,
+        name: `Product ${i + 1}`,
+        price: 100,
+      })),
+    );
+    renderPanel('grid');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Jump to page' }), {
+      target: { value: '6' },
+    });
+    expect(screen.getByText('301–301 of 301')).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: /Edit Product .* in dialog/ })).toHaveLength(1);
+    fireEvent.change(screen.getByLabelText('Search products'), {
+      target: { value: 'Product 256' },
+    });
+    await waitFor(() =>
+      expect(screen.queryByRole('navigation', { name: 'Product pages' })).toBeNull(),
+    );
+    expect(screen.getByRole('button', { name: 'Edit Product 256 in dialog' })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Search products'), { target: { value: '' } });
+    expect(await screen.findByText('1–50 of 301')).toBeTruthy();
+  });
+
+  it('separates page selection from explicit selection of every match', () => {
+    store().upsertProducts(
+      Array.from({ length: 54 }, (_, i) => ({
+        id: `sku-${i + 1}`,
+        name: `Item ${i + 1}`,
+        price: 100,
+      })),
+    );
+    renderPanel('list');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select all shown products' }));
+    expect(screen.getByRole('button', { name: 'Delete 50 selected products' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Select all 54 matching products' }));
+    expect(screen.getByRole('button', { name: 'Delete 54 selected products' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Deselect all shown products' }));
+    expect(screen.getByRole('button', { name: 'Delete 50 selected products' })).toBeTruthy();
+    expect(store().productOrder).toHaveLength(54);
+  });
+});
+
 describe('product search in the card view', () => {
   it('lists only the matches, without a product added earlier', async () => {
     add({ name: 'Milk', price: 3850 });

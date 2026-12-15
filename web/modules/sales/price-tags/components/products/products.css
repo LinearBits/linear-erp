@@ -2703,3 +2703,20 @@
   color: var(--pt-muted);
   background: var(--pt-surface-sunken);
 }
+
+.erp-price-tags .products-panel__pager {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pt-s-2);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--pt-s-2) var(--pt-s-3);
+  border-top: 1px solid var(--pt-line);
+  color: var(--pt-muted);
+  font-size: var(--pt-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.erp-price-tags .products-panel__pager > nav {
+  max-inline-size: 100%;
+}

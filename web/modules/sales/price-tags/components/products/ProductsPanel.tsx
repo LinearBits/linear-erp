@@ -36,7 +36,6 @@ import {
   focusAfterRemoval,
   isProductSort,
   isProductViewMode,
-  moreRowsNote,
   newProduct,
   nextRowIndex,
   productCopy,
@@ -60,13 +59,12 @@ import { ProductEditForm } from './ProductEditForm';
 import { GeneratePopover } from './GeneratePopover';
 import { ProductCard, ProductCompactRow, ProductRow } from './ProductListViews';
 import { CatalogImportContext } from './catalogImportContext';
+import { ProductPages, useProductPages } from './ProductPages';
 import { ProductsHeader, ProductsListControls } from './ProductsToolbar';
 import '../design/designPanel.css';
 import './products.css';
 
 export { GeneratePopover, ProductEditForm };
-
-const MAX_VISIBLE_ROWS = 300;
 
 const SORT_STORAGE_KEY = 'lb.erp.price-tags.product-sort:v1';
 const VIEW_MODE_STORAGE_KEY = 'lb.erp.price-tags.product-view-mode:v1';
@@ -215,17 +213,9 @@ export function ProductsPanel({
     () => sortProducts(listed, sort, settings.locale, settings),
     [listed, sort, settings],
   );
-  /** The rows the search matched; an open row that doesn't is left out. */
-  const matching = useMemo(
-    () => filtered.filter((product) => matchIds.has(product.id)),
-    [filtered, matchIds],
-  );
-  const visible = filtered.slice(0, MAX_VISIBLE_ROWS);
-  if (openId && !visible.some((product) => product.id === openId)) {
-    const expanded = filtered.find((product) => product.id === openId);
-    if (expanded) visible.push(expanded);
-  }
-  const hiddenCount = filtered.length - visible.length;
+  const pages = useProductPages(filtered, matchIds, openId, listedSearch, sort);
+  const { matching, visible } = pages;
+  const panel = useRef<HTMLDivElement>(null);
   const activeIndex = Math.min(focusIndex, Math.max(0, visible.length - 1));
 
   const selectedIds = useMemo(
@@ -463,6 +453,7 @@ export function ProductsPanel({
 
   return (
     <div
+      ref={panel}
       className={`products-panel${selectedCount > 0 ? ' has-selection' : ''}`}
       onDragEnter={(event) => {
         if (!dragHasFiles([...event.dataTransfer.types])) return;
@@ -516,7 +507,7 @@ export function ProductsPanel({
             onFocusFirst={() => focusRow(0)}
             onOpenOnlyMatch={() => {
               const shown =
-                listedSearch === search ? visible : searchListing(ordered, search, openId).listed;
+                listedSearch === search ? listed : searchListing(ordered, search, openId).listed;
               if (shown.length !== 1) return false;
               setExpandedId(shown[0]!.id);
               return true;
@@ -532,6 +523,18 @@ export function ProductsPanel({
             onSortChange={changeSort}
           />
         )}
+        <ProductPages
+          pages={pages}
+          selected={selected}
+          onSelectAll={(ids) => setSelected((current) => new Set([...current, ...ids]))}
+          onChange={() => {
+            setExpandedId(null);
+            setNewProductId(null);
+            setAnchorId(null);
+            setFocusIndex(0);
+            if (panel.current) panel.current.scrollTop = 0;
+          }}
+        />
       </div>
 
       {ordered.length === 0 ? (
@@ -678,9 +681,6 @@ export function ProductsPanel({
                 );
               })}
             </div>
-          )}
-          {hiddenCount > 0 && (
-            <div className="products-panel__more">{moreRowsNote(hiddenCount, listedSearch)}</div>
           )}
         </div>
       )}

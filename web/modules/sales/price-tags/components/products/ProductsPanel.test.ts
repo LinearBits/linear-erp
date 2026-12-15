@@ -175,7 +175,7 @@ describe('product list', () => {
     expect(html).toContain(`Adds 2 tags to the canvas · ${formatCount(1998)} on the print sheet.`);
   });
 
-  it('does not ask to refine a search nobody typed', () => {
+  it('offers direct pages for more than 300 products without requiring a search', () => {
     const many = Array.from({ length: 302 }, (_, index) => ({
       id: `p${index}`,
       name: `Product ${index}`,
@@ -188,9 +188,10 @@ describe('product list', () => {
         onMatchPhotos: () => {},
       }),
     );
-    expect(html).toContain(
-      '<div class="products-panel__more">+2 more — search or sort to reach them</div>',
-    );
+    expect(html).toContain('aria-label="Product pages"');
+    expect(html).toContain('1–50 of 302');
+    expect(html).toContain('Page 1 of 7');
+    expect(html).not.toContain('search or sort to reach them');
     expect(html).toContain('Delete to remove the selected products');
   });
 
