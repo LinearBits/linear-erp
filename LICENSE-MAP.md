@@ -21,6 +21,8 @@ The [Canvas license](LICENSE-CANVAS.md) applies to the first-party material in t
 | Canvas | Collaborative workspaces | `backend/internal/modules/collaboration/`, `web/modules/workspace/collaboration/` |
 | Canvas | Interactive layout editors | `web/modules/sales/price-tags/components/canvas/`, `web/modules/sales/price-tags/components/label/LabelCanvas*`, `web/modules/sales/price-tags/lib/canvasLimits*`, `web/modules/people/hr/orgChart/OrgCanvas*`, `web/modules/automation/dev-tools/cron/expression-canvas*`, `web/modules/automation/dev-tools/shared/PuzzleCanvas*` |
 
+The workflow Go pattern covers direct children of `workflow/` only. It excludes the nested [HTTP adapter](backend/internal/modules/workflow/adapters/canvas/) and [platform route test](backend/internal/platform/app/routes_workflow_canvas_test.go). Both appeared in the initial AGPL release. A build that omits Canvas functionality must also account for these integration points.
+
 The Canvas license grants no AGPL exception. For a combined edition, review [commercial licensing](COMMERCIAL-LICENSE.md) and obtain separate rights for every affected component. An AGPL-only build must exclude proprietary code unless independent rights allow its release under the AGPL.
 
 ## Other components
@@ -28,20 +30,22 @@ The Canvas license grants no AGPL exception. For a combined edition, review [com
 | Material | License |
 | --- | --- |
 | First-party ERP application, including workflow automation, edge functions, AI assistant, payroll, tax filing, anomaly detection and saved pivots, subject to the exceptions above | [BUSL-1.1](LICENSE) |
-| [Shared contracts](packages/erp-shared/LICENSE), [ERP ML and forecasting service](ml/services/erp/LICENSE) and independent build tools | [AGPL-3.0-or-later](LICENSE-AGPL) |
+| [Shared contracts](packages/erp-shared/LICENSE), [ERP ML and forecasting service](ml/services/erp/LICENSE) and independent [build tools](scripts/) | [AGPL-3.0-or-later](LICENSE-AGPL) |
 | [ERP labeling integration](ml/services/erp/src/linearml_erp/labeling/) | [AGPL-3.0-or-later](ml/services/erp/LICENSE) with the [ERP ML notice](ml/services/erp/NOTICE) |
 | HumanSignal’s `label-studio-ml` dependency in the [labeling runtime](ml/tooling/labeling/pyproject.toml) | [Apache-2.0 at the pinned revision](https://github.com/HumanSignal/label-studio-ml-backend/blob/0dfa4923c2a05d4ce00b2e8c18b37e935b35bb73/LICENSE) |
-| Industry packs, label templates and Egypt locale | AGPL-3.0-or-later under each add-on’s license and notice |
+| Industry packs, label templates and Egypt locale | AGPL-3.0-or-later under [each add-on’s license and notice](ATTRIBUTIONS.md#separately-licensed-erp-packages) |
 | Separately licensed packages, content and artwork | Their own license notices |
 | LinearBits and LinearBits ERP names, logos and icons | [Trademark policy](TRADEMARKS.md). All rights reserved. |
 | Third-party source, assets and npm, Go or Python dependencies | Their respective [upstream terms](ATTRIBUTIONS.md) |
 
 A file or component with its own license retains that grant. Earlier permissions remain in effect. Check the host platform and installed add-ons for their own licenses and notices. Private tenant seed data stays outside this repository.
 
+The [Go module notice](backend/LICENSE) refers to files above `backend/`. For a standalone backend copy, preserve this map, the full [BSL](LICENSE), [AGPL](LICENSE-AGPL), [Canvas terms](LICENSE-CANVAS.md), [NOTICE](NOTICE), [attributions](ATTRIBUTIONS.md) and applicable component notices, including the bundled font licenses. Keep the directory layout so that the references resolve.
+
 See [commercial licensing](COMMERCIAL-LICENSE.md) for separate agreements and the [Contributor Assignment Agreement](CLA.md) for contributions.
 
 ## Earlier grants
 
-The [initial license map](https://github.com/LinearBits/linear-erp-oss/blob/cbf6536ad91041ec4e06b7688517e7519b04d9a1/LICENSE-MAP.md) included Canvas under AGPL-3.0-or-later. The [pre-BSL map](https://github.com/LinearBits/linear-erp-oss/blob/46e91a9275889097d7e57a4456b67ef647bddf6a/LICENSE-MAP.md) records later exceptions. These references identify revisions in the original repository and may require access. Anyone who received material under an earlier grant keeps those rights subject to its conditions. Check the exact material, version and notice. A new label does not cancel earlier permissions or extend them to new code.
+The [initial license map](https://github.com/LinearBits/linear-erp-oss/blob/cbf6536ad91041ec4e06b7688517e7519b04d9a1/LICENSE-MAP.md) included Canvas under AGPL-3.0-or-later. The [last pre-BSL map](https://github.com/LinearBits/linear-erp-oss/blob/e4787075667e28841a2dbce5c025555eb78310d0/LICENSE-MAP.md) records later exceptions. These references identify revisions in the original repository and may require access. Anyone who received material under an earlier grant keeps those rights subject to its conditions. Check the exact material, version and notice. A new label does not cancel earlier permissions or extend them to new code.
 
 The [AGPL text](LICENSE-AGPL) serves two purposes. Existing AGPL-3.0-or-later components retain the option to use a later version and the applicable [section 7 notices](NOTICE). BSL conversion grants AGPL-3.0-only for the covered version. The earlier attribution terms do not attach by default to that conversion.

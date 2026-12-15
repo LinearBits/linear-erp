@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { catalog } from '../dist/index.js';
+import { testPreviewNotices } from '../../check-preview-notices.mjs';
+
+testPreviewNotices(import.meta.url);
 
 const html = readFileSync(new URL('../preview/index.html', import.meta.url), 'utf8');
 

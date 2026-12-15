@@ -1,6 +1,7 @@
 // Builds the static catalog preview in preview/index.html for @linearbits/industry-packs.
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { catalog } from '../dist/index.js';
+import { copyPreviewNotices, previewLinks } from '../../preview-notices.mjs';
 
 const output = new URL('../preview/', import.meta.url);
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
@@ -118,6 +119,7 @@ const html = `<!doctype html>
       <a href="../index.html">← All Add-ons</a>
       <a href="#packs">Starter Packs</a>
       <a href="#bundles">Bundles &amp; Rules</a>
+      ${previewLinks()}
     </nav>
     <header>
       <h1>ERP Industry Starter Packs</h1>
@@ -157,4 +159,5 @@ ${bundleRows}
 
 rmSync(output, { recursive: true, force: true });
 mkdirSync(output, { recursive: true });
+copyPreviewNotices(output);
 writeFileSync(new URL('index.html', output), html, 'utf8');

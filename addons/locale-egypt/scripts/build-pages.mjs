@@ -1,6 +1,7 @@
 // Builds the static catalog preview in preview/index.html for @linearbits/locale-egypt.
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { locale } from '../dist/index.js';
+import { copyPreviewNotices, previewLinks } from '../../preview-notices.mjs';
 
 const output = new URL('../preview/', import.meta.url);
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
@@ -129,6 +130,7 @@ const html = `<!doctype html>
       <a href="#accounts">Chart of Accounts</a>
       <a href="#posting">Posting Map</a>
       <a href="#tax-payroll">VAT &amp; Payroll</a>
+      ${previewLinks()}
     </nav>
     <header>
       <h1>${esc(locale.name)} Localization (${esc(locale.currency)})</h1>
@@ -193,4 +195,5 @@ ${payrollRows}
 
 rmSync(output, { recursive: true, force: true });
 mkdirSync(output, { recursive: true });
+copyPreviewNotices(output);
 writeFileSync(new URL('index.html', output), html, 'utf8');
