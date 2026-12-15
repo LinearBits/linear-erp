@@ -1,7 +1,13 @@
-# Security
+# Security policy for LinearBits ERP
 
-Report vulnerabilities privately through the repository's **Security** tab on GitHub. Select **Report a vulnerability** to contact its maintainers.
+Contact the repository administrator (@ahmedsamirahmedsamir) directly using the team’s approved private channel. If you cannot reach them, contact another LinearBits administrator privately. Keep vulnerability details out of issues, discussions and pull requests.
 
-Identify the affected component and version or commit, describe the impact, and include reproduction details from an instance you control. Remove tokens, account data, and other credentials from attachments.
+## What to include
 
-Use the issue tracker for ordinary bugs. Please coordinate public disclosure with the maintainers so they can investigate and prepare a fix.
+- The affected component, version or commit and any relevant configuration with secrets removed.
+- What you observed, who could be affected and the impact.
+- Minimal steps using a system you control and synthetic data. A proposed fix is welcome.
+
+Never attach live credentials, private keys, database dumps or personal records. If a secret was exposed, revoke or rotate it promptly and report the location without repeating the value.
+
+Coordinate disclosure with the maintainers while they assess the report and prepare a fix. Use [Support](SUPPORT.md) for ordinary defects and questions.

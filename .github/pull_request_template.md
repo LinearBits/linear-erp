@@ -1,14 +1,18 @@
-## Summary
+## What changes and why?
 
-<!-- What changes and why? -->
+<!-- Link the issue. Describe the old and new behavior and any compatibility concerns. -->
 
-## Test plan
+## How to verify
 
-- [ ] Focused tests for the changed surfaces
-- [ ] `make check` passes locally
+<!-- Run `make check` for module changes and exercise the affected workflow in a disposable tenant. For documentation, check the rendered page and links. -->
+
+- Steps or commands run
+- Results, screenshots or a small example
+- Anything still unverified
 
 ## Review checklist
 
-- [ ] Documentation and tests are updated in the same change where applicable.
-- [ ] Contributions comply with [CONTRIBUTING.md](../CONTRIBUTING.md) and [CLA.md](../CLA.md).
-- [ ] No secret, token, credential, personal identifier, or unattributed third-party material is included.
+- [ ] I updated the relevant tests or documentation and explained any omissions.
+- [ ] I checked the diff for credentials, personal data, generated files and missing attribution.
+- [ ] I followed the [contribution guide](https://github.com/LinearBits/linear-erp-oss/blob/main/CONTRIBUTING.md).
+- [ ] I addressed the [contributor agreement](https://github.com/LinearBits/linear-erp-oss/blob/main/CLA.md) where it applies.

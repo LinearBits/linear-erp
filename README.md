@@ -1,4 +1,8 @@
+<img align="right" src=".github/icon.svg" width="84" height="84" alt="Connected business towers and a warehouse">
+
 # LinearBits ERP (`linear-erp-oss`)
+
+[Contributing](CONTRIBUTING.md) · [Support](SUPPORT.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Security](SECURITY.md)
 
 > First-party ERP software, excluding [designated Canvas code](LICENSE-CANVAS.md), uses [AGPL-3.0-or-later](LICENSE) with the attribution terms in [NOTICE](NOTICE). See the [license map](LICENSE-MAP.md), [trademark policy](TRADEMARKS.md), [commercial licensing](COMMERCIAL-LICENSE.md) and [contributor agreement](CLA.md).
 
