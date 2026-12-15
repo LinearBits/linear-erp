@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   fixtures: {} as Record<string, unknown>,
   errors: {} as Record<string, string>,
   role: 'tenant_admin',
+  denied: new Set<string>(),
 }));
 
 vi.mock('@erp/hooks/useErpSession', async (importOriginal) => {
@@ -33,7 +34,7 @@ vi.mock('@erp/hooks/useErpSession', async (importOriginal) => {
       errorStatus: null,
       reload: vi.fn(),
     }),
-    useErpCan: () => () => true,
+    useErpCan: () => (permission: string) => !mocks.denied.has(permission),
     useErpRole: () => mocks.role,
   };
 });
@@ -128,6 +129,7 @@ beforeEach(() => {
   resetErpSessionForTests();
   connectErpWorkspace({ tenantId: 't-1', companyId: 'c-1' }, 'pad-1');
   mocks.errors = {};
+  mocks.denied.clear();
   mocks.fixtures = {
     'entity:Role:access::0': {
       items: [
@@ -362,6 +364,41 @@ describe('Usage', () => {
 });
 
 describe('Integrations', () => {
+  it('matches descriptions and names in either view and keeps the same destination', () => {
+    renderAt(<IntegrationsPage />, '/?q=stock%20webhooks');
+    const links = () => within(screen.getByRole('list', { name: 'Tools' })).getAllByRole('link');
+    expect(links()).toHaveLength(1);
+    const destination = links()[0]?.getAttribute('href');
+    expect(destination).toMatch(/webhooks/);
+    fireEvent.click(screen.getByRole('button', { name: 'List' }));
+    expect(links()).toHaveLength(1);
+    expect(links()[0]?.getAttribute('href')).toBe(destination);
+    expect(screen.getByRole('button', { name: 'List' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(links()).toHaveLength(6);
+    expect(where()).toBe('/');
+    fireEvent.click(screen.getByRole('button', { name: 'Cards' }));
+    expect(links()).toHaveLength(6);
+  });
+
+  it('omits restricted configuration details from the tools and the overview', () => {
+    mocks.denied.add('settings:configure');
+    renderAt(<IntegrationsPage />);
+    for (const heading of ['Integrations at a glance', 'Tools']) {
+      const area = screen.getByLabelText(heading);
+      expect(area.textContent).not.toMatch(/Single sign-on|Webhooks/);
+      expect(area.textContent).toContain('API keys');
+    }
+  });
+
+  it('does not report the size of a sample as the number of webhooks', () => {
+    mocks.fixtures['access:webhooks:count'] = { items: [{ id: 'sample' }] };
+    renderAt(<IntegrationsPage />);
+    expect(screen.getByLabelText('Integrations at a glance').textContent).toContain(
+      'Count unavailable',
+    );
+  });
+
   it('shows the platform services and finds no tool for a stray search', () => {
     renderAt(<IntegrationsPage />, '/?q=zzz');
     expect(screen.getByRole('list', { name: 'Platform services' }).textContent).toContain('Email');

@@ -1,8 +1,12 @@
 import { useMemo, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import {
+  ArrowRight,
   Bot,
   FileUp,
   KeyRound,
+  LayoutGrid,
+  List,
   Mail,
   MessageSquareText,
   Plug,
@@ -14,13 +18,22 @@ import {
 } from 'lucide-react';
 import { Chip, chromeText, cn, EmptyState, RADIUS_CTRL, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
-import { formatCount } from '@erp/kit/format';
+import { formatCount, showingOf } from '@erp/kit/format';
+import { matchTerms } from '@erp/kit/termSearch';
 import { callErpFunction } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpBootstrap, useErpCan, useErpCompanyId } from '@erp/hooks/useErpSession';
 import { useQueryText } from '@erp/hooks/useQueryParam';
+import { useViewMode } from '@erp/hooks/useScreenPref';
 import { ErpPage } from '@erp/components/ErpPage';
-import { ErpColumns, ErpGrid, ErpSection, ErpStack } from '@erp/components/PageKit';
+import {
+  ErpColumns,
+  ErpGrid,
+  ErpSection,
+  ErpStack,
+  ErpToolbar,
+  ViewToggle,
+} from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { StatTile, StatTileSkeleton } from '@erp/components/charts/StatParts';
 import { HubLink, KpiRow, LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
@@ -89,6 +102,31 @@ const TOOLS: readonly Tool[] = [
   },
 ];
 
+const TOOL_VIEWS = ['cards', 'list'] as const;
+const VIEW_OPTIONS = [
+  { value: 'cards', label: 'Cards', icon: LayoutGrid },
+  { value: 'list', label: 'List', icon: List },
+] as const;
+
+function ToolRow({ tool, meta }: { readonly tool: Tool; readonly meta?: string | undefined }) {
+  return (
+    <li>
+      <Link
+        to={tool.to}
+        className="flex min-h-11 items-center gap-2.5 px-3 py-2 hover:bg-panel2 focus-visible:bg-panel2"
+      >
+        <tool.icon className="size-4 shrink-0 text-ink3" aria-hidden />
+        <span className="min-w-0 flex-1 wrap-anywhere">
+          <span className={cn(chromeText.sm, 'block font-medium text-ink')}>{tool.title}</span>
+          <span className={cn(chromeText.xs, 'block text-ink3')}>{tool.hint}</span>
+        </span>
+        {meta && <span className={cn(chromeText.sm, 'text-ink2 tabular-nums')}>{meta}</span>}
+        <ArrowRight aria-hidden className="size-3.5 shrink-0 text-ink3 rtl:-scale-x-100" />
+      </Link>
+    </li>
+  );
+}
+
 function ServiceRow({
   icon: Icon,
   name,
@@ -135,6 +173,7 @@ export default function IntegrationsPage() {
   const companyId = useErpCompanyId();
   const enabled = bootstrap.data?.enabledModules;
   const [search, setSearch] = useQueryText('q');
+  const [view, setView] = useViewMode(TOOL_VIEWS, 'cards');
 
   const delivery = useErpResource('access:delivery-status', getDeliveryStatus);
   const keysOn = Boolean(companyId) && can('apikey:view');
@@ -149,9 +188,9 @@ export default function IntegrationsPage() {
       signal,
     ),
   );
-  const sso = useErpResource('access:sso', getSsoConfig);
+  const sso = useErpResource(hooksOn ? 'access:sso' : null, getSsoConfig);
 
-  const needle = search.trim().toLowerCase();
+  const matches = matchTerms(search);
   const available = useMemo(
     () =>
       TOOLS.filter(
@@ -161,14 +200,8 @@ export default function IntegrationsPage() {
       ),
     [can, enabled],
   );
-  const tools = useMemo(
-    () =>
-      needle
-        ? available.filter((t) => `${t.title} ${t.hint}`.toLowerCase().includes(needle))
-        : available,
-    [available, needle],
-  );
-  const hookTotal = hooks.data ? (hooks.data.total ?? hooks.data.items?.length ?? 0) : undefined;
+  const tools = available.filter((t) => matches(t.key, t.title, t.hint));
+  const hookTotal = hooks.data?.total;
   const liveKeys = keys.data?.filter((k) => !isKeyExpired(k)).length;
   const metaFor = (key: string): string | undefined => {
     if (key === 'api-keys' && liveKeys !== undefined) return formatCount(liveKeys);
@@ -185,7 +218,7 @@ export default function IntegrationsPage() {
       description="Services the workspace can use, and the tools that connect it to the rest of your business."
       actions={
         <RefreshButton
-          loading={delivery.loading || keys.loading || hooks.loading}
+          loading={delivery.loading || keys.loading || hooks.loading || sso.loading}
           onClick={() => {
             delivery.reload();
             keys.reload();
@@ -194,9 +227,8 @@ export default function IntegrationsPage() {
           }}
           updatedAt={[
             delivery.updatedAt,
-            sso.updatedAt,
             ...(keysOn ? [keys.updatedAt] : []),
-            ...(hooksOn ? [hooks.updatedAt] : []),
+            ...(hooksOn ? [hooks.updatedAt, sso.updatedAt] : []),
           ]}
         />
       }
@@ -216,7 +248,7 @@ export default function IntegrationsPage() {
           ) : (
             <StatTileSkeleton />
           )}
-          {can('apikey:view') &&
+          {keysOn &&
             (keys.data ? (
               <StatTile
                 label="API keys"
@@ -228,34 +260,39 @@ export default function IntegrationsPage() {
             ) : (
               <StatTileSkeleton />
             ))}
-          {can('settings:configure') &&
+          {hooksOn &&
             (hookTotal !== undefined ? (
               <StatTile
                 label="Webhooks"
                 value={formatCount(hookTotal)}
                 hint="Registered endpoints"
               />
-            ) : hooks.error ? (
-              <StatTile label="Webhooks" value="—" hint="Could not load" />
+            ) : !hooks.loading ? (
+              <StatTile
+                label="Webhooks"
+                value="—"
+                hint={hooks.error ? 'Could not load' : 'Count unavailable'}
+              />
             ) : (
               <StatTileSkeleton />
             ))}
-          {sso.data ? (
-            <StatTile
-              label="Single sign-on"
-              value={sso.data.enabled ? 'On' : 'Off'}
-              hint={
-                sso.data.enabled
-                  ? sso.data.providerLabel || 'Identity provider'
-                  : 'Password sign-in'
-              }
-              tone={sso.data.enabled ? 'good' : 'neutral'}
-            />
-          ) : sso.error ? (
-            <StatTile label="Single sign-on" value="—" hint="Could not load" />
-          ) : (
-            <StatTileSkeleton />
-          )}
+          {hooksOn &&
+            (sso.data ? (
+              <StatTile
+                label="Single sign-on"
+                value={sso.data.enabled ? 'On' : 'Off'}
+                hint={
+                  sso.data.enabled
+                    ? sso.data.providerLabel || 'Identity provider'
+                    : 'Password sign-in'
+                }
+                tone={sso.data.enabled ? 'good' : 'neutral'}
+              />
+            ) : !sso.loading ? (
+              <StatTile label="Single sign-on" value="—" hint="Could not load" />
+            ) : (
+              <StatTileSkeleton />
+            ))}
           {delivery.data && (
             <StatTile
               label="Email delivery"
@@ -343,14 +380,33 @@ export default function IntegrationsPage() {
             landmark
           >
             <ErpStack tight>
-              <SearchField
-                value={search}
-                onChange={setSearch}
-                label="Find a tool"
-                placeholder="Keys, webhooks, imports…"
-                slashFocus
+              <ErpToolbar
+                label="Integration tools"
+                start={
+                  <SearchField
+                    value={search}
+                    onChange={setSearch}
+                    label="Find a tool"
+                    placeholder="Keys, webhooks, imports…"
+                    slashFocus
+                    onClear={() => setSearch('')}
+                  />
+                }
+                end={
+                  <>
+                    <span className={cn(chromeText.xs, 'text-ink3 tabular-nums')} role="status">
+                      {showingOf(tools.length, available.length, 'tool')}
+                    </span>
+                    <ViewToggle
+                      label="Show tools as"
+                      options={VIEW_OPTIONS}
+                      value={view}
+                      onChange={setView}
+                    />
+                  </>
+                }
               />
-              {tools.length === 0 && needle ? (
+              {tools.length === 0 && available.length > 0 ? (
                 <NoMatches
                   bare
                   query={search}
@@ -365,6 +421,15 @@ export default function IntegrationsPage() {
                   title="No tools for your role"
                   hint="Ask a workspace admin for access to API keys or webhooks."
                 />
+              ) : view === 'list' ? (
+                <ul
+                  aria-label="Tools"
+                  className="m-0 list-none divide-y divide-edge rounded-[var(--radius)] border border-edge p-0"
+                >
+                  {tools.map((tool) => (
+                    <ToolRow key={tool.key} tool={tool} meta={metaFor(tool.key)} />
+                  ))}
+                </ul>
               ) : (
                 <ErpGrid as="ul" min="15rem" label="Tools">
                   {tools.map((tool) => (
