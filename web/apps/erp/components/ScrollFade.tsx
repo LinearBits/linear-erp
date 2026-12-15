@@ -11,7 +11,7 @@ import {
 import { cn } from '@linearbits/sdk/ui';
 
 const DEFAULT_ACTIVE_SELECTOR =
-  '[data-state="active"], [aria-pressed="true"], [aria-selected="true"], [aria-current]';
+  '[data-state="active"], [aria-pressed="true"], [aria-selected="true"], [aria-current]:not([aria-current="false"])';
 
 export interface ScrollFadeProps extends HTMLAttributes<HTMLDivElement> {
   /** Selector for the active item kept inside the visible strip when it changes. */
