@@ -14,6 +14,7 @@ import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { CartPanel } from '../components/CartPanel';
 import { useOnline } from '../components/GiftCardSale';
 import { HospitalityBar } from '../components/HospitalityBar';
+import { SaleNavigation } from '../components/SaleNavigation';
 import { ProductSearch } from '../components/ProductSearch';
 import type { ExchangeCreditSelection } from '../components/ReturnSheet';
 import { SellActions } from '../components/SellMenus';
@@ -28,6 +29,7 @@ import { useTillKeys } from '../components/useTillKeys';
 import { tillLabel } from '../components/TillSheets';
 import {
   addToCart,
+  itemsInCart,
   markFired,
   replaceCartLine,
   setLineQuantity,
@@ -73,6 +75,7 @@ export default function SellPage() {
   const bookingsOn = online && bootstrap.data?.enabledModules.has('bookings') === true;
   const session = tills.data?.items.find((s) => s.id === tillId) ?? null;
   const cartRef = useRef<HTMLDivElement>(null);
+  const productsRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   /** The next scan or search starts in the product search (after a sale, a clear, a removed line). */
   const focusSearch = () => {
@@ -335,31 +338,45 @@ export default function SellPage() {
                   onSplitCheck={() => setPanel({ kind: 'split-check' })}
                 />
               )}
+              <SaleNavigation
+                products={productsRef}
+                search={searchRef}
+                cart={cartRef}
+                count={itemsInCart(lines)}
+                amount={
+                  lines.length > 0 && totals && !prices.loading && !promotionsLoading
+                    ? money(totals.total)
+                    : null
+                }
+              />
               <ErpColumns template="minmax(0,1fr) minmax(20rem,26rem)">
-                <ErpSection
-                  id="products"
-                  title="Products"
-                  icon={PackageSearch}
-                  collapsible={false}
-                  landmark
-                  padded
-                  resetKeys={[category]}
-                >
-                  <ProductSearch
-                    onPick={add}
-                    category={category}
-                    onCategory={setCategory}
-                    inputRef={searchRef}
-                    clearKey={clearKey}
-                    scannerReady={panel === null && confirming === null}
-                    stockByProduct={stockByProduct}
-                    stockByVariant={stockByVariant}
-                    onEnterCode={lookupTyped}
-                  />
-                </ErpSection>
+                <div ref={productsRef} tabIndex={-1} className="pos-sale-panel">
+                  <ErpSection
+                    id="products"
+                    title="Products"
+                    icon={PackageSearch}
+                    collapsible={false}
+                    landmark
+                    padded
+                    resetKeys={[category]}
+                  >
+                    <ProductSearch
+                      onPick={add}
+                      category={category}
+                      onCategory={setCategory}
+                      inputRef={searchRef}
+                      clearKey={clearKey}
+                      scannerReady={panel === null && confirming === null}
+                      stockByProduct={stockByProduct}
+                      stockByVariant={stockByVariant}
+                      onEnterCode={lookupTyped}
+                    />
+                  </ErpSection>
+                </div>
                 <div
                   ref={cartRef}
-                  className="flex min-w-0 flex-col lg:sticky lg:top-0 lg:max-h-[var(--pos-fit-height,none)]"
+                  tabIndex={-1}
+                  className="pos-sale-panel flex min-w-0 flex-col lg:sticky lg:top-0 lg:max-h-[var(--pos-fit-height,none)]"
                 >
                   <CartPanel
                     lines={lines}

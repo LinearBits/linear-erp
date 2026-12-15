@@ -757,5 +757,10 @@ describe('Sell', () => {
     expect(search()).toBe('?till=sess-1');
     expect(screen.getByRole('region', { name: 'Products' })).toBeTruthy();
     expect(screen.getByRole('region', { name: 'Sale' }).textContent).toMatch(/The cart is empty/);
+    const cart = screen.getByRole('button', { name: 'Cart 0' });
+    fireEvent.click(cart);
+    expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Sale' }).parentElement);
+    fireEvent.click(screen.getByRole('button', { name: 'Products' }));
+    expect(document.activeElement).toBe(screen.getByRole('searchbox', { name: 'Search products' }));
   });
 });
