@@ -103,7 +103,7 @@ describe('/erp without the ERP runtime', () => {
     open('/erp/onboarding');
     expect(await screen.findByText("Company ERP onboarding isn't available yet")).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Tenant onboarding' })).toBeNull();
-    expect(screen.getByRole('link', { name: 'Explore the LinearBits platform' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Explore Linear ERP' })).toBeTruthy();
   });
 
   it('opens guest flows unchanged while the runtime is mounted', async () => {

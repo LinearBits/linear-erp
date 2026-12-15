@@ -1,8 +1,6 @@
 import { Suspense, lazy, type ReactNode } from 'react';
 import { ErpRailSkeleton } from './ErpRailSkeleton';
 
-const ErpRootHome = lazy(() => import('./ErpRootHome'));
-const PublicErpRootHome = lazy(() => import('./public/PublicRootHome'));
 const LazyErpSidebarHost = lazy(() =>
   import('./ErpSidebar').then((m) => ({ default: m.ErpSidebarHost })),
 );
@@ -18,25 +16,6 @@ const LazyAppContextIdentity = lazy(() =>
 const LazyAppContextSections = lazy(() =>
   import('./AppContextNav').then((m) => ({ default: m.AppContextSections })),
 );
-
-/**
- * Lazy-loaded `/` dispatcher kept inside `@erp/shell` so `routes.tsx` stays
- * within the sealed-app boundary while keeping root-home chunks off boot.
- */
-export function RootHomeEntry({
-  loading,
-  signedIn,
-  fallback,
-}: {
-  loading: boolean;
-  signedIn: boolean;
-  fallback: ReactNode;
-}) {
-  if (loading) return <>{fallback}</>;
-  return (
-    <Suspense fallback={fallback}>{signedIn ? <ErpRootHome /> : <PublicErpRootHome />}</Suspense>
-  );
-}
 
 /**
  * Lazy-loaded unified platform sidebar host kept inside `@erp/shell`.

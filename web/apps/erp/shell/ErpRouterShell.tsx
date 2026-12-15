@@ -79,14 +79,14 @@ function GuestFlow({
         feature={feature}
         action={
           <Link
-            to={ERP_PATHS.publicSite}
+            to={ERP_PATHS.home}
             className={cn(
               chromeText.sm,
               focusRing,
               'text-accent underline-offset-2 hover:underline',
             )}
           >
-            Explore the LinearBits platform
+            Explore Linear ERP
           </Link>
         }
       />

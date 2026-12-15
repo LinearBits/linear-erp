@@ -566,4 +566,50 @@ describe('Unified ERP shell integration', () => {
       expect(rail.contains(document.activeElement)).toBe(true);
     });
   });
+
+  it('shows the quiet Linear ERP footer switcher on Tech Prep only when erp is enabled', async () => {
+    const { DEFAULT_SITE_CONFIG } = await import('@/lib/siteConfig');
+    const { SiteConfigContext } = await import('@/platform/config/siteConfigContext');
+    window.history.replaceState(null, '', '/learn/courses');
+
+    const { rerender } = render(
+      <SiteConfigContext.Provider
+        value={{
+          config: {
+            ...DEFAULT_SITE_CONFIG,
+            featureFlags: { ...DEFAULT_SITE_CONFIG.featureFlags, erp: true },
+          },
+          loading: false,
+          settled: true,
+          error: null,
+          fromRemote: false,
+          configTrusted: true,
+          refresh: async () => {},
+        }}
+      >
+        <ErpSidebarContent collapsed={false} />
+      </SiteConfigContext.Provider>,
+    );
+    expect(screen.getByRole('link', { name: 'Linear ERP' }).getAttribute('href')).toBe('/erp');
+
+    rerender(
+      <SiteConfigContext.Provider
+        value={{
+          config: {
+            ...DEFAULT_SITE_CONFIG,
+            featureFlags: { ...DEFAULT_SITE_CONFIG.featureFlags, erp: false },
+          },
+          loading: false,
+          settled: true,
+          error: null,
+          fromRemote: false,
+          configTrusted: true,
+          refresh: async () => {},
+        }}
+      >
+        <ErpSidebarContent collapsed={false} />
+      </SiteConfigContext.Provider>,
+    );
+    expect(screen.queryByRole('link', { name: 'Linear ERP' })).toBeNull();
+  });
 });

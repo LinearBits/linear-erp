@@ -329,7 +329,7 @@ export function WorkspacePicker({
       actions={
         <div className="flex flex-wrap items-center gap-2">
           <Link
-            to={ERP_PATHS.publicSite}
+            to={ERP_PATHS.home}
             className="inline-flex h-8 items-center gap-1.5 rounded-[var(--radius)] border border-edge bg-panel px-3 text-xs font-medium text-ink2 hover:bg-panel2 hover:text-ink"
           >
             <Globe aria-hidden="true" className="size-3.5" />

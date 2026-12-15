@@ -21,7 +21,9 @@ import {
 } from 'lucide-react';
 import { chromeText, cn, focusRing, INPUT_CLS, RADIUS_CTRL } from '@linearbits/sdk/ui';
 import type { PlatformModule } from '@linearbits/sdk';
+import { isExtendedFeatureFlagEnabled } from '@/lib/featureFlags';
 import { shortcutHint } from '@/lib/utils/keyboard';
+import { useSiteConfig } from '@/platform/config/siteConfigContext';
 import { GuestSignIn } from './GuestSignIn';
 import { AdminLinks, LearnSectionSlot, UnifiedLink } from './ErpSidebarLinks';
 import { searchScreens } from './screens';
@@ -170,6 +172,10 @@ export function TechPrepRail({
   readonly onOpenPalette?: (() => void) | undefined;
 }) {
   const [query, setQuery] = useState('');
+  const { config: siteConfig, configTrusted: siteConfigTrusted } = useSiteConfig();
+  const erpEnabled = isExtendedFeatureFlagEnabled(siteConfig, 'erp', {
+    configTrusted: siteConfigTrusted,
+  });
   const needle = collapsed ? '' : query.trim();
 
   const prepModules = modules.filter((m) => m.category === 'Learning' || m.category === 'Career');
@@ -365,7 +371,7 @@ export function TechPrepRail({
               </div>
             )}
 
-            {!isGuest && (
+            {!isGuest && erpEnabled && (
               <div className={collapsed ? 'mt-auto pt-2' : 'mt-auto border-t border-edge pt-2'}>
                 {!collapsed && (
                   <p className={cn(chromeText.xs, 'px-2 pb-1 font-semibold tracking-wider text-ink3 uppercase')}>
