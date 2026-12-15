@@ -10,8 +10,9 @@ import {
 } from 'lucide-react';
 import { erpModulePath } from '@erp/erpPaths';
 import { formatCount } from '@erp/kit/format';
-import { ErpGrid } from '@erp/components/PageKit';
+import { useErpCan } from '@erp/hooks/useErpSession';
 import { HubLink } from '@erp/components/HubParts';
+import { OverviewLinks } from '@erp/components/OverviewLinks';
 
 /** The hub's doors to every People screen; figures show once their reads land. */
 export function PeopleScreens({
@@ -23,8 +24,9 @@ export function PeopleScreens({
   readonly waiting: number | undefined;
   readonly departmentCount: number | undefined;
 }) {
+  const can = useErpCan();
   return (
-    <ErpGrid as="nav" label="People screens" min="15rem">
+    <OverviewLinks label="People screens">
       <HubLink
         to={erpModulePath('hr', 'org-chart')}
         icon={Network}
@@ -50,13 +52,15 @@ export function PeopleScreens({
         hint="Every record, searchable"
         meta={staffCount === undefined ? undefined : formatCount(staffCount)}
       />
-      <HubLink
-        to={erpModulePath('hr', 'approvals')}
-        icon={CalendarCheck}
-        title="Leave approvals"
-        hint="Decide leave with balances in view"
-        meta={waiting === undefined ? undefined : formatCount(waiting)}
-      />
+      {can('leave_requests:approve') && (
+        <HubLink
+          to={erpModulePath('hr', 'approvals')}
+          icon={CalendarCheck}
+          title="Leave approvals"
+          hint="Decide leave with balances in view"
+          meta={waiting === undefined ? undefined : formatCount(waiting)}
+        />
+      )}
       <HubLink
         to={erpModulePath('hr', 'time-clock')}
         icon={CalendarClock}
@@ -76,6 +80,6 @@ export function PeopleScreens({
         title="Me"
         hint="Your leave, pay, shifts, and training"
       />
-    </ErpGrid>
+    </OverviewLinks>
   );
 }

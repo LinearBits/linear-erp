@@ -75,6 +75,7 @@ import ChartOfAccountsTreePage from './ChartOfAccountsTreePage';
 import CurrencyPage from './CurrencyPage';
 import ExpenseBoardPage from './ExpenseBoardPage';
 import FinanceDashboardPage from './FinanceDashboardPage';
+import { FinanceShortcuts } from '../ui/DashboardParts';
 import PeriodClosePage from './PeriodClosePage';
 import TaxCompliancePage from './TaxCompliancePage';
 
@@ -253,6 +254,16 @@ describe('Finance overview', () => {
       'JE-001',
     );
     expect(screen.queryByText(/Nothing overdue or waiting/)).toBeNull();
+  });
+
+  it('checks each finance shortcut against its page permission', () => {
+    mocks.denied.add('account:view');
+    mocks.denied.add('taxreport:view');
+    renderAt(<FinanceShortcuts />);
+    const links = screen.getByRole('navigation', { name: 'Finance shortcuts' });
+    expect(within(links).getByRole('link', { name: /^Financial statements/ })).toBeTruthy();
+    expect(within(links).queryByRole('link', { name: /^Account tree/ })).toBeNull();
+    expect(within(links).queryByRole('link', { name: /^Tax compliance/ })).toBeNull();
   });
 
   it('omits report drill-through a finance role cannot open', () => {

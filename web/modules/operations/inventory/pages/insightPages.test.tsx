@@ -550,6 +550,14 @@ describe('InventoryDashboardPage', () => {
 
   it('keeps warehouse and period in stock drill-through and labels company-wide reorder alerts', () => {
     show(InventoryDashboardPage, '/erp/inventory?warehouse=w2');
+    const links = screen.getByRole('navigation', { name: 'Inventory shortcuts' });
+    expect(within(links).getByRole('link', { name: 'Stock flow' }).getAttribute('href')).toBe(
+      '/erp/inventory/flow?range=14&warehouse=w2',
+    );
+    expect(within(links).getAllByRole('link')).toHaveLength(4);
+    fireEvent.click(screen.getByRole('button', { name: /^\+\d+ more$/ }));
+    expect(within(links).getByRole('link', { name: 'New transfer' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Show fewer' }));
     // The movement days are the company's calendar days, not UTC ones.
     expect(screen.getByRole('heading', { name: 'Movement' }).nextElementSibling?.textContent).toBe(
       'Annex',

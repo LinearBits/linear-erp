@@ -1,0 +1,58 @@
+.erp-overview-links {
+  --link-width: 14rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  background: var(--border);
+  border: 1px solid var(--border);
+  border-radius: var(--erp-card-radius, var(--radius));
+  overflow: hidden;
+}
+
+.erp-overview-links[data-compact] {
+  --link-width: 11rem;
+}
+
+.erp-overview-links > li {
+  flex: 1 1 var(--link-width);
+  display: flex;
+  min-inline-size: 0;
+}
+
+.erp-overview-links > li > a {
+  flex: 1;
+  min-block-size: 3rem;
+  border: none;
+  border-radius: 0;
+  padding: 0.875rem;
+  background: var(--surface);
+  box-shadow: none;
+}
+
+.erp-overview-links[data-compact] > li > a {
+  padding-block: 0.5rem;
+}
+
+.erp-overview-links .erp-chip {
+  background: transparent;
+  color: var(--text-2);
+  inline-size: 1.5rem;
+  border: none;
+  box-shadow: none;
+}
+
+.erp-overview-links > li > a:is(:focus-visible, :hover) {
+  background: var(--surface-2);
+}
+
+.erp-overview-links > li > a:is(:focus-visible, :hover) .erp-chip {
+  color: var(--eh-ink);
+}
+
+.erp-overview-links > li > a:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}

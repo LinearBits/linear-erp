@@ -9,7 +9,8 @@ import { useErpCan } from '@erp/hooks/useErpSession';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpPage } from '@erp/components/ErpPage';
 import { HubLink, KpiRow, LoadFailed } from '@erp/components/HubParts';
-import { ErpColumns, ErpGrid, ErpSection, ErpStack } from '@erp/components/PageKit';
+import { OverviewLinks } from '@erp/components/OverviewLinks';
+import { ErpColumns, ErpSection, ErpStack } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Timestamp } from '@erp/components/Timestamp';
 import { StatTile, StatTileSkeleton } from '@erp/components/charts/StatParts';
@@ -238,32 +239,28 @@ export default function OperationsHubPage() {
           />
         </KpiRow>
 
-        <ErpGrid as="ul" min="14rem" fit label="Operations tools">
-          <li className="grid">
-            <HubLink
-              icon={Inbox}
-              title="Approvals inbox"
-              hint="Decide leave, purchase orders, expenses and payroll runs."
-              to={INBOX}
-            />
-          </li>
-          <li className="grid">
-            <HubLink
-              icon={Upload}
-              title="Import wizard"
-              hint="Bring a spreadsheet in, column by column."
-              to={IMPORT_WIZARD}
-            />
-          </li>
-          <li className="grid">
-            <HubLink
-              icon={FileDown}
-              title="Export data"
-              hint="Download any list as CSV or JSON."
-              to={EXPORT}
-            />
-          </li>
-        </ErpGrid>
+        <OverviewLinks label="Operations tools">
+          <HubLink
+            icon={Inbox}
+            title="Approvals inbox"
+            hint="Decide leave, purchase orders, expenses and payroll runs."
+            to={INBOX}
+          />
+
+          <HubLink
+            icon={Upload}
+            title="Import wizard"
+            hint="Bring a spreadsheet in, column by column."
+            to={IMPORT_WIZARD}
+          />
+
+          <HubLink
+            icon={FileDown}
+            title="Export data"
+            hint="Download any list as CSV or JSON."
+            to={EXPORT}
+          />
+        </OverviewLinks>
 
         {approvalsPanel && importsPanel ? (
           <ErpColumns>

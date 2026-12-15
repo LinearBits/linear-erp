@@ -12,6 +12,7 @@ import { chromeText, cn, EmptyState, focusRing, Skeleton } from '@linearbits/sdk
 import { erpModulePath } from '@erp/erpPaths';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { HubLink, LoadFailed } from '@erp/components/HubParts';
+import { OverviewLinks } from '@erp/components/OverviewLinks';
 import { ErpGrid } from '@erp/components/PageKit';
 import type { ErpRecord } from '@erp/kit/entity';
 import { countOf, formatCount, formatMoney } from '@erp/kit/format';
@@ -336,7 +337,7 @@ export function CommercialSnapshot({
 /** Doors to the module's other screens, each shown only to those who may open it. */
 export function SalesToolLinks({ can }: { readonly can: (permission: string) => boolean }) {
   return (
-    <ErpGrid min="14rem">
+    <OverviewLinks label="Sales tools">
       {can('quotations:create') && (
         <HubLink
           to={erpModulePath('sales', 'compose')}
@@ -385,6 +386,6 @@ export function SalesToolLinks({ can }: { readonly can: (permission: string) => 
           hint="Product prices and quantity breaks"
         />
       )}
-    </ErpGrid>
+    </OverviewLinks>
   );
 }

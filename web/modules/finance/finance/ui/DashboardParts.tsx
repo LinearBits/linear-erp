@@ -17,6 +17,8 @@ import type { ErpRecord } from '@erp/kit/entity';
 import { formatCount, formatPercent } from '@erp/kit/format';
 import type { DataTableColumn } from '@erp/components/DataTable';
 import { HubLink } from '@erp/components/HubParts';
+import { useErpCan } from '@erp/hooks/useErpSession';
+import { OverviewLinks } from '@erp/components/OverviewLinks';
 import { ErpGrid } from '@erp/components/PageKit';
 import { erpModulePath } from '@erp/erpPaths';
 import type { OpenItem } from '../lib/aging';
@@ -216,49 +218,63 @@ export function latestJournalColumns(
 
 const SHORTCUTS: readonly {
   readonly path: string;
+  readonly permission: string;
   readonly icon: LucideIcon;
   readonly title: string;
   readonly hint: string;
 }[] = [
   {
     path: 'statements',
+    permission: 'journalentry:view',
     icon: FileBarChart,
     title: 'Financial statements',
     hint: 'Profit and loss, balance sheet, cash flow',
   },
   {
     path: 'chart-of-accounts',
+    permission: 'account:view',
     icon: ListTree,
     title: 'Account tree',
     hint: 'Every account under its parent, with balances',
   },
   {
     path: 'journal-entry',
+    permission: 'journalentry:view',
     icon: NotebookPen,
     title: 'New journal',
     hint: 'Debit and credit lines, checked as you type',
   },
   {
     path: 'period-close',
+    permission: 'fiscalperiod:view',
     icon: CalendarCheck2,
     title: 'Period close',
     hint: 'What is loose before a month is closed',
   },
   {
     path: 'bank-reconciliation',
+    permission: 'journalentry:view',
     icon: Landmark,
     title: 'Bank reconciliation',
     hint: 'Match statement lines to the ledger',
   },
   {
     path: 'account-ledger',
+    permission: 'journalentry:view',
     icon: BookOpenText,
     title: 'Account ledger',
     hint: "Any account's postings with a running balance",
   },
-  { path: 'trial-balance', icon: Scale, title: 'Trial balance', hint: 'Debits against credits' },
+  {
+    path: 'trial-balance',
+    permission: 'journalentry:view',
+    icon: Scale,
+    title: 'Trial balance',
+    hint: 'Debits against credits',
+  },
   {
     path: 'tax-compliance',
+    permission: 'taxreport:view',
     icon: Wallet,
     title: 'Tax compliance',
     hint: 'Returns due, filed, and accepted',
@@ -267,13 +283,18 @@ const SHORTCUTS: readonly {
 
 /** The finance screens a bookkeeper opens most, as cards. */
 export function FinanceShortcuts() {
+  const can = useErpCan();
   return (
-    <ErpGrid as="ul" min="14rem" className="p-[var(--erp-panel-pad,0.75rem)]">
-      {SHORTCUTS.map((s) => (
-        <li key={s.path}>
-          <HubLink to={financePath(s.path)} icon={s.icon} title={s.title} hint={s.hint} />
-        </li>
+    <OverviewLinks label="Finance shortcuts" className="p-[var(--erp-panel-pad,0.75rem)]">
+      {SHORTCUTS.filter((s) => can(s.permission)).map((s) => (
+        <HubLink
+          key={s.path}
+          to={financePath(s.path)}
+          icon={s.icon}
+          title={s.title}
+          hint={s.hint}
+        />
       ))}
-    </ErpGrid>
+    </OverviewLinks>
   );
 }

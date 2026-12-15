@@ -44,7 +44,7 @@ const checklists: ChecklistItem[] = [
   { id: 'k2', employeeId: 'e2', title: 'Sign contract', done: false },
 ];
 
-const state = vi.hoisted(() => ({ failing: null as string | null }));
+const state = vi.hoisted(() => ({ failing: null as string | null, mayApprove: true }));
 const reads = vi.hoisted(() => new Map<string, unknown>());
 
 vi.mock('@erp-platform/api/useErpResource', () => ({
@@ -67,7 +67,8 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
   },
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({
-  useErpCan: () => () => true,
+  useErpCan: () => (permission: string) =>
+    permission !== 'leave_requests:approve' || state.mayApprove,
   useErpSession: () => ({ status: 'ready', selection: { companyId: 'c1' } }),
   useErpCompanyId: () => 'c1',
 }));
@@ -134,11 +135,20 @@ afterEach(() => {
   cleanup();
   reads.clear();
   state.failing = null;
+  state.mayApprove = true;
   canvas.broken = false;
   updateErpPrefs(() => DEFAULT_ERP_PREFS);
 });
 
 describe('PeopleHubPage', () => {
+  it('omits the approval shortcut for staff who cannot decide requests', () => {
+    state.mayApprove = false;
+    show(<PeopleHubPage />);
+    const links = screen.getByRole('navigation', { name: 'People screens' });
+    expect(within(links).getByRole('link', { name: /^Employees/ })).toBeTruthy();
+    expect(within(links).queryByRole('link', { name: /^Leave approvals/ })).toBeNull();
+  });
+
   it('shows headcount, who is out today, and when the figures were read', () => {
     show(<PeopleHubPage />);
     const out = screen.getByRole('region', { name: /^Out today/ });

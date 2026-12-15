@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import {
   Activity,
   AlertTriangle,
@@ -35,7 +34,8 @@ import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { StatTile } from '@erp/components/charts/StatParts';
 import { KpiStripSkeleton, LoadFailed } from '@erp/components/CommerceBlocks';
 import { ErpPage } from '@erp/components/ErpPage';
-import { KpiRow } from '@erp/components/HubParts';
+import { HubLink, KpiRow } from '@erp/components/HubParts';
+import { OverviewLinks } from '@erp/components/OverviewLinks';
 import { ErpColumns, ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
@@ -288,28 +288,16 @@ export default function InventoryDashboardPage() {
               ) : undefined
             }
           >
-            <nav aria-label="Inventory shortcuts">
-              <ul className="flex flex-wrap gap-1.5">
-                {(allShortcutsOpen ? links : links.slice(0, 4)).map((l) => (
-                  <li key={l.path}>
-                    <Link
-                      to={l.path === 'flow' ? flow.flowLink : erpModulePath('inventory', l.path)}
-                      className={cn(
-                        chromeText.xs,
-                        focusRing,
-                        'erp-card inline-flex min-h-7 items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-medium text-ink2 hover:text-ink pointer-coarse:min-h-11',
-                      )}
-                    >
-                      <l.icon
-                        aria-hidden="true"
-                        className="size-3 text-[var(--eh,var(--accent))]"
-                      />
-                      {l.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </nav>
+            <OverviewLinks label="Inventory shortcuts" compact>
+              {(allShortcutsOpen ? links : links.slice(0, 4)).map((link) => (
+                <HubLink
+                  key={link.path}
+                  to={link.path === 'flow' ? flow.flowLink : erpModulePath('inventory', link.path)}
+                  icon={link.icon}
+                  title={link.label}
+                />
+              ))}
+            </OverviewLinks>
           </ErpSection>
         )}
 
