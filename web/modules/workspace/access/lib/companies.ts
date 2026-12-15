@@ -1,4 +1,5 @@
 import type { ErpRecord } from '@erp/kit/entity';
+import { matchTerms } from '@erp/kit/termSearch';
 
 export type CompanyStatusFilter = 'all' | 'active' | 'inactive';
 
@@ -23,18 +24,16 @@ export function companyPlace(record: ErpRecord): string {
   return [companyField(record, 'city'), companyField(record, 'country')].filter(Boolean).join(', ');
 }
 
-/** Companies in `status` whose name, legal name, code, place or tax ID holds `search`. */
 export function filterCompanies(
   companies: readonly ErpRecord[],
   search: string,
   status: CompanyStatusFilter,
 ): ErpRecord[] {
-  const needle = search.trim().toLowerCase();
+  const matches = matchTerms(search);
   return companies.filter((c) => {
     if (status === 'active' && !isActiveCompany(c)) return false;
     if (status === 'inactive' && isActiveCompany(c)) return false;
-    if (!needle) return true;
-    return SEARCHED.some((k) => companyField(c, k).toLowerCase().includes(needle));
+    return !search.trim() || matches(...SEARCHED.map((key) => companyField(c, key)));
   });
 }
 
