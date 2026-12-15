@@ -9,6 +9,7 @@ import {
   defaultSize,
 } from '../dist/index.js';
 import { renderLabel, sampleContext } from './render.mjs';
+import { copyPreviewNotices, previewLinks } from '../../preview-notices.mjs';
 
 const output = new URL('../preview/', import.meta.url);
 const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
@@ -81,6 +82,7 @@ function page({ title, root, body, filters = false }) {
 </head>
 <body>
 ${body}
+<footer class="masthead">${previewLinks(root)}</footer>
 <script src="${root}refit.js" defer></script>
 ${filters ? `<script src="${root}filters.js" defer></script>` : ''}
 </body>
@@ -198,6 +200,7 @@ ${figures}
 
 rmSync(output, { recursive: true, force: true });
 mkdirSync(new URL('templates/', output), { recursive: true });
+copyPreviewNotices(output);
 for (const asset of ['style.css', 'refit.js', 'filters.js']) {
   cpSync(new URL(`gallery/${asset}`, import.meta.url), new URL(asset, output));
 }

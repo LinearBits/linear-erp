@@ -8,7 +8,8 @@
       "name": "LinearBits Team"
     },
     "license": {
-      "name": "AGPL-3.0-or-later"
+      "name": "Business Source License 1.1 (see component exceptions)",
+      "url": "https://github.com/LinearBits/linear-erp-oss/blob/main/LICENSE-MAP.md"
     }
   },
   "servers": [

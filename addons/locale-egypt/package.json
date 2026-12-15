@@ -36,6 +36,8 @@
   },
   "files": [
     "NOTICE",
+    "src/**/*.ts",
+    "scripts/build-locale.mjs",
     "dist"
   ],
   "exports": {
@@ -57,7 +59,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "build": "npm run clean && tsc -p tsconfig.json && node scripts/build-locale.mjs",
     "pages:build": "npm run build && node scripts/build-pages.mjs",
-    "prepack": "npm run build",
+    "prepack": "npm run build && node ../pack-config.mjs",
     "test": "npm run pages:build && node --test test/*.test.mjs"
   }
 }

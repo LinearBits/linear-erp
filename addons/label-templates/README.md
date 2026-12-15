@@ -125,8 +125,10 @@ Run `npm test` and open the gallery after every change.
 
 ## Contributing
 
-Corrections and new designs are welcome. Read [CONTRIBUTING.md](../../CONTRIBUTING.md), and use the **Add-on data error** issue template to report a design that prints wrong. Everyone taking part follows the [Code of Conduct](../../CODE_OF_CONDUCT.md). Report security issues as described in [SECURITY.md](../../SECURITY.md).
+Read the [contribution guide](../../CONTRIBUTING.md) and use the [Add-on data error form](https://github.com/LinearBits/linear-erp-oss/issues/new?template=addon_data_error.yml) to report a printing problem. Include the template ID and label dimensions. Follow the [Code of Conduct](../../CODE_OF_CONDUCT.md) and [report security issues privately](../../SECURITY.md).
 
 ## License
 
-Copyright © 2026 Ahmed Abdelmaaboud / LinearBits. Licensed under the [GNU Affero General Public License v3.0 or later](LICENSE), the same license as Linear Pad.
+The npm archive includes the TypeScript source and a standalone compiler configuration. To rebuild an extracted package with TypeScript 5.9.3 and the SDK installed, copy `dist/tsconfig.source.json` to `tsconfig.json` in the package root, then run `npm run build`. Keep `LICENSE.txt` and `NOTICE.txt` alongside the generated preview pages.
+
+Copyright © 2026 Ahmed Abdelmaaboud / LinearBits. This add-on uses the [GNU Affero General Public License v3.0 or later](LICENSE). See [NOTICE](NOTICE) for attribution.

@@ -14,7 +14,7 @@ See [Security](SECURITY.md) for private reporting and the [Code of Conduct](CODE
 
 ## Contributor agreement
 
-Before your first pull request can merge, you sign the [LinearBits Contributor Assignment Agreement](CLA.md) using the acceptance instructions in the agreement. It assigns the copyright in your contribution to LinearBits and grants you back a license to use your own work. LinearBits can then keep the project open source and also offer it under commercial terms. If you contribute for an employer, make sure you are allowed to sign for it.
+Before your first pull request can merge, you sign the [LinearBits Contributor Assignment Agreement](CLA.md) using the acceptance instructions in the agreement. It assigns the copyright in your contribution to LinearBits and grants you back a license to use your own work. LinearBits may license contributions under source-available, open-source or commercial terms. Check the [application scope](LICENSE-MAP.md#application-code) and identify third-party code and prior grants in your pull request. If you contribute for an employer, make sure you are allowed to sign for it.
 
 If no bot responds, follow the **How to accept** section of [CLA.md](CLA.md) and link to your acceptance comment or arrange a paper signature as described there. Maintainers verify the agreement before merging a contribution.
 

@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { ALL_TEMPLATES, defaultSize, getTemplate } from '../dist/index.js';
 import { renderLabel, sampleContext } from '../scripts/render.mjs';
+import { testPreviewNotices } from '../../check-preview-notices.mjs';
+
+testPreviewNotices(import.meta.url);
 
 const preview = new URL('../preview/', import.meta.url);
 const read = (path) => readFileSync(new URL(path, preview), 'utf8');

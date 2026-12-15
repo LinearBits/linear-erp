@@ -1,6 +1,8 @@
 # Getting help with LinearBits ERP
 
-Which module, role and transaction are involved? Use the team’s private channel for setup questions. Keep internal material in the approved workspace.
+Start with the [setup guide](README.md). If an instruction is missing or unclear, [request documentation](https://github.com/LinearBits/linear-erp-oss/issues/new?template=documentation.yml) and mention the module, role and step where you got stuck.
+
+For an incorrect industry pack, label template or Egypt locale entry, use the [Add-on data error form](https://github.com/LinearBits/linear-erp-oss/issues/new?template=addon_data_error.yml). Include the entry ID, the expected value and a public source when available.
 
 ## Report a problem
 
@@ -14,4 +16,4 @@ Use synthetic examples. Remove credentials, personal information and private URL
 
 ## Sensitive reports
 
-Send potential vulnerabilities directly to a repository administrator through an approved private channel. Follow the [security policy](SECURITY.md) and keep details out of issues. For harassment or other conduct concerns, see the [code of conduct](CODE_OF_CONDUCT.md).
+Report potential vulnerabilities privately to [security@linearbits.com](mailto:security@linearbits.com). Follow the [security policy](SECURITY.md) and keep details out of issues. For harassment or other conduct concerns, see the [code of conduct](CODE_OF_CONDUCT.md).

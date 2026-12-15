@@ -1,12 +1,12 @@
-SPDX-License-Identifier: AGPL-3.0-or-later
-
 Copyright (c) 2026 Ahmed Abdelmaaboud and the respective rights holders.
-Linear Bits LLC operates LinearBits.
 
-First-party ERP software in this directory is licensed under the GNU
-Affero General Public License, version 3 or (at your option) any later
-version. Separate grants and third-party notices remain in effect.
+The first-party application code identified in ../LICENSE-MAP.md
+uses the Business Source License 1.1 (BUSL-1.1). Include the full license
+in ../LICENSE with copies. See ../NOTICE for attribution.
 
-See ../LICENSE for the full license text.
-See ../NOTICE for attribution.
-See ../LICENSE-MAP.md for scope and exceptions.
+Designated Canvas files use LicenseRef-LinearBits-Canvas.
+See ../LICENSE-CANVAS.md for those terms.
+
+Earlier AGPL-3.0-or-later grants remain in effect. File-specific and
+third-party terms continue to apply. See ../LICENSE-AGPL for the
+AGPL text, including version 3 used for BSL conversion.

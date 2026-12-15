@@ -5,17 +5,20 @@ Linear Bits LLC operates LinearBits.
 The LinearBits ERP suite includes the Go backend, web modules, shared
 contracts, ERP ML and data add-ons mounted into the LinearBits platform.
 
-First-party ERP software, including Premium features, is licensed
-under the GNU Affero General Public License, version 3 or (at your option)
-any later version (AGPL-3.0-or-later), except for the Canvas paths in
-LICENSE-MAP.md. Those paths are governed by LICENSE-CANVAS.md. Earlier
-grants remain in force. See LICENSE for the full AGPL text. The additional
-terms below apply only to AGPL-covered material.
+The application code identified in LICENSE-MAP.md is source available
+under the Business Source License 1.1 (BUSL-1.1) in LICENSE. Linear Bits
+LLC is the licensor for the rights it controls. The Change License is
+GNU AGPL version 3 only (LICENSE-AGPL). Conversion occurs on 2030-12-15
+or the fourth anniversary of first public distribution of the specific
+version under BSL, whichever comes first.
 
-Separately licensed packages, content, artwork, brands and third-party
-material retain their own terms. Earlier permissions remain in force.
-See LICENSE-MAP.md, COMMERCIAL-LICENSE.md and CLA.md in the repository
-for the license map, commercial licensing and contributor agreement.
+LICENSE-CANVAS.md covers designated Canvas material. Separate package,
+content, artwork, trademark and third-party terms continue to apply.
+See ATTRIBUTIONS.md, TRADEMARKS.md, CLA.md and COMMERCIAL-LICENSE.md.
+All prior grants remain in effect for their respective material.
+
+The additional terms below concern existing AGPL-3.0-or-later material
+that carries them. They do not amend the BSL or its Change License.
 
 ===============================================================================
 Additional terms under section 7 of the GNU Affero General Public License v3
