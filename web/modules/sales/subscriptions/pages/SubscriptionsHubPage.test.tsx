@@ -30,7 +30,7 @@ const hub = {
 };
 
 const reload = vi.fn();
-const read: { data: unknown; error: string | null } = {
+const read: { data: unknown; error: string | null; errorStatus?: number | null } = {
   data: hub,
   error: null,
 };
@@ -85,6 +85,7 @@ afterEach(() => {
   announce.mockClear();
   read.data = hub;
   read.error = null;
+  read.errorStatus = null;
   updateErpPrefs(() => DEFAULT_ERP_PREFS);
 });
 
@@ -116,6 +117,23 @@ describe('SubscriptionsHubPage', () => {
     fireEvent.change(search, { target: { value: 'missing' } });
     fireEvent.click(paused.getByRole('button', { name: 'Clear search' }));
     expect(paused.getByText('Customer 1')).toBeTruthy();
+    expect(callErpFunction).not.toHaveBeenCalled();
+  });
+
+  it('names quick actions by their subscription context and drops private rows after access is revoked', () => {
+    const view = render(page());
+    const list = within(screen.getByRole('list', { name: 'Paused subscriptions' }));
+    const cancel = list.getByRole('button', { name: 'Cancel' });
+    expect(cancel.getAttribute('aria-describedby')).toBe(
+      list.getByRole('link', { name: /Customer p/ }).id,
+    );
+    fireEvent.click(cancel);
+    read.error = 'Access denied';
+    read.errorStatus = 403;
+    view.rerender(page());
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByText('Customer p')).toBeNull();
+    expect(screen.queryByLabelText('Subscription figures')).toBeNull();
     expect(callErpFunction).not.toHaveBeenCalled();
   });
 

@@ -2,7 +2,8 @@ import { CalendarRange } from 'lucide-react';
 import { chromeText, cn } from '@linearbits/sdk/ui';
 import { dayMediumLabel } from '@erp/kit/days';
 import { formatMoney } from '@erp/kit/format';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
+import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { BreakdownList } from '@erp/components/charts/StatParts';
 import { ErpSection } from '@erp/components/PageKit';
 import {
@@ -14,15 +15,21 @@ import {
 /**
  * Revenue of plans that spread it over the billing period: what is
  * recognised, what is still deferred, and the next month ends that move it
- * into revenue. Nothing when no plan spreads its revenue, when the read
- * fails (finance off), or when `enabled` is false (no right to read invoices).
+ * into revenue. The section stays hidden without invoice access or when finance is off.
  */
 export function DeferredRevenue({ enabled }: { readonly enabled: boolean }) {
-  const schedule = useErpResource(enabled ? 'finance:revenue-schedule:company' : null, (signal) =>
-    loadRevenueSchedule(signal),
+  const schedule = useReviewResource(
+    enabled ? 'finance:revenue-schedule:company' : null,
+    (signal) => loadRevenueSchedule(signal),
   );
   const data = schedule.data;
-  if (!enabled || !hasDeferredRevenue(data)) return null;
+  if (!enabled) return null;
+  if (!hasDeferredRevenue(data)) {
+    if (!schedule.error || (schedule.errorStatus ?? 0) < 500) return null;
+    return (
+      <LoadFailed quiet what="deferred revenue" error={schedule.error} onRetry={schedule.reload} />
+    );
+  }
   const months = upcomingRecognition(data.lines);
   const largest = Math.max(0, ...months.map((m) => Math.abs(m.amount)));
   return (
@@ -36,6 +43,14 @@ export function DeferredRevenue({ enabled }: { readonly enabled: boolean }) {
         </span>
       }
     >
+      {schedule.error && (
+        <LoadFailed
+          quiet
+          what="the latest deferred revenue"
+          error={schedule.error}
+          onRetry={schedule.reload}
+        />
+      )}
       <p className={cn(chromeText.sm, 'mb-2 text-ink2')}>
         {`${formatMoney(data.deferred, data.currency)} billed ahead of the service, moved into revenue at each month end.`}
       </p>

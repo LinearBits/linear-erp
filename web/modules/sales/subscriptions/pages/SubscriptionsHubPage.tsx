@@ -15,7 +15,8 @@ import { erpModulePath } from '@erp/erpPaths';
 import { addDays, isoDayOf, localIsoDay } from '@erp/kit/days';
 import type { ErpEntityAction, ErpRecord } from '@erp/kit/entity';
 import { countOf, formatCount, formatMoney, formatPercent } from '@erp/kit/format';
-import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { ButtonLink } from '@erp/components/ButtonLink';
@@ -83,7 +84,7 @@ export default function SubscriptionsHubPage() {
   const today = localIsoDay();
   const horizon = addDays(today, Number(horizonDays));
   const churnFrom = addDays(today, -(CHURN_DAYS - 1));
-  const data = useErpResource(`entity:CustomerSubscription:hub:${churnFrom}`, (signal) =>
+  const data = useReviewResource(`entity:CustomerSubscription:hub:${churnFrom}`, (signal) =>
     loadSubscriptions(signal, churnFrom),
   );
   const [pending, setPending] = useState<PendingStep | null>(null);

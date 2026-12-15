@@ -1,14 +1,21 @@
 // @vitest-environment happy-dom
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { dayMediumLabel } from '@erp/kit/days';
 
-const read: { data: unknown } = { data: null };
+const read: { data: unknown; errorStatus: number | null } = { data: null, errorStatus: null };
+const reload = vi.fn();
 const keys: (string | null)[] = [];
 vi.mock('@erp-platform/api/useErpResource', () => ({
   useErpResource: (key: string | null) => {
     keys.push(key);
-    return { data: key ? read.data : null, loading: false, error: null, reload: vi.fn() };
+    return {
+      data: key ? read.data : null,
+      loading: false,
+      errorStatus: read.errorStatus,
+      error: read.errorStatus ? 'Unavailable' : null,
+      reload,
+    };
   },
 }));
 vi.mock('@erp-platform/api/client', () => ({ callErpFunction: vi.fn() }));
@@ -19,6 +26,8 @@ afterEach(() => {
   cleanup();
   keys.length = 0;
   read.data = null;
+  read.errorStatus = null;
+  reload.mockClear();
 });
 
 const schedule = {
@@ -51,6 +60,17 @@ const schedule = {
 };
 
 describe('DeferredRevenue', () => {
+  it('allows retry after a failed server read, while hiding refused snapshots', () => {
+    read.errorStatus = 503;
+    const view = render(<DeferredRevenue enabled />);
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(reload).toHaveBeenCalledOnce();
+    read.data = schedule;
+    read.errorStatus = 403;
+    view.rerender(<DeferredRevenue enabled />);
+    expect(view.container.textContent).toBe('');
+  });
+
   it('shows recognised and deferred revenue and the next month ends', () => {
     read.data = schedule;
     render(<DeferredRevenue enabled />);

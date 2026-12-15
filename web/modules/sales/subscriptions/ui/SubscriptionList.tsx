@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Btn, chromeText, cn, focusRing, Pager, Skeleton, TextInput } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
@@ -30,12 +30,14 @@ function SubRow({
   readonly onAction: (row: ErpRecord, action: ErpEntityAction) => void;
   readonly running: string | null;
 }) {
+  const detailsId = useId();
   return (
     <li
       data-row-key={String(row.id)}
       className="erp-sub-row flex flex-wrap items-center gap-x-2 gap-y-1 px-2 py-2 hover:bg-panel2"
     >
       <Link
+        id={detailsId}
         to={recordPath(row)}
         className={cn(focusRing, 'min-w-[min(11rem,100%)] flex-1 rounded')}
       >
@@ -52,7 +54,9 @@ function SubRow({
         <span className={cn(chromeText.xs, 'whitespace-nowrap text-ink3 tabular-nums')}>
           {meta}
         </span>
-        <span className={cn(chromeText.sm, 'erp-num min-w-24 text-ink')}>{amount}</span>
+        <span className={cn(chromeText.sm, 'erp-num min-w-24 text-ink')}>
+          <bdi>{amount}</bdi>
+        </span>
         {actions.length > 0 && (
           <span data-print="hide" className="flex items-center gap-2">
             {actions.map((action) => {
@@ -60,6 +64,7 @@ function SubRow({
               return (
                 <Btn
                   key={action.id}
+                  aria-describedby={detailsId}
                   size="xs"
                   variant={action.danger ? 'danger' : 'ghost'}
                   disabled={running !== null && running !== key}

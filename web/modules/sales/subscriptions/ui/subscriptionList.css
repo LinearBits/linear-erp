@@ -11,6 +11,13 @@
   box-shadow: inset -2px 0 var(--eh-ink);
 }
 
+@media (pointer: coarse) {
+  .erp-sub-row .erp-sub-row-values button,
+  .erp-sub-row > a {
+    min-block-size: 2.75rem;
+  }
+}
+
 @container subscriptions (max-width: 27rem) {
   .erp-sub-row-values {
     inline-size: 100%;
