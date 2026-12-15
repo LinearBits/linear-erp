@@ -1,4 +1,4 @@
-# LinearBits ERP (`linear-erp`)
+# LinearBits ERP (`linear-erp-oss`)
 
 > First-party ERP software, excluding [designated Canvas code](LICENSE-CANVAS.md), uses [AGPL-3.0-or-later](LICENSE) with the attribution terms in [NOTICE](NOTICE). See the [license map](LICENSE-MAP.md), [trademark policy](TRADEMARKS.md), [commercial licensing](COMMERCIAL-LICENSE.md) and [contributor agreement](CLA.md).
 
@@ -13,6 +13,12 @@ This repository contains the modular Enterprise / ERP suite (`github.com/LinearB
 | `web/apps/erp/` | ERP shell, entity kit, routing, and platform adapter. |
 | `web/modules/` | Modular ERP domain modules (`sales`, `customers`, `finance`, `people`, `operations`, `automation`, `overview`, `workspace`). |
 | `ml/services/erp/` | ERP ML forecasting & analytics service (`AGPL-3.0-or-later`). |
+
+## Release and deployment
+
+The [December 15, 2026 source prerelease](https://github.com/LinearBits/linear-erp-oss/releases/tag/release/2026-12-15-source) identifies the ERP code in this private repository. The web app and API ship with the LinearBits host. To identify the live ERP version, look up `linear-erp-oss` in `.github/workspace-revisions.json` at the deployed host commit. See the [host deployment guide](https://github.com/LinearBits/linear-bits-oss/blob/main/docs/DEPLOYMENT.md).
+
+The [ERP ML service](ml/services/erp/README.md) and [Label Studio backend](ml/tooling/labeling/README.md) have [separate image builds](ml/README.md). Publishing the source tag does not deploy either service.
 
 ## Local verification
 

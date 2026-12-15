@@ -21,6 +21,8 @@ The Canvas license grants no AGPL exception. For a combined edition, review [com
 | --- | --- |
 | Go backend, web application, shared contracts and build tools | [AGPL-3.0-or-later](LICENSE) |
 | Workflow automation, edge functions, AI assistant, ERP ML service, forecasting, payroll, tax filing, anomaly detection and saved pivots | [AGPL-3.0-or-later](LICENSE) |
+| [ERP labeling integration](ml/services/erp/src/linearml_erp/labeling/) | [AGPL-3.0-or-later](ml/services/erp/LICENSE) with the [ERP ML notice](ml/services/erp/NOTICE) |
+| HumanSignal’s `label-studio-ml` dependency in the [labeling runtime](ml/tooling/labeling/pyproject.toml) | [Apache-2.0 at the pinned revision](https://github.com/HumanSignal/label-studio-ml-backend/blob/0dfa4923c2a05d4ce00b2e8c18b37e935b35bb73/LICENSE) |
 | Industry packs, label templates and Egypt locale | AGPL-3.0-or-later under each add-on’s license and notice |
 | Separately licensed packages, content and artwork | Their own license notices |
 | LinearBits and LinearBits ERP names, logos and icons | [Trademark policy](TRADEMARKS.md). All rights reserved. |
