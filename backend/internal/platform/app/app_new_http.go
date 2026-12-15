@@ -166,7 +166,7 @@ func wireApplicationHTTPRouter(
 	if core.eventOutbox != nil {
 		deadLetters = core.eventOutbox
 	}
-	mountPlatformAdminRoutes(router, cfg, rdb, authMW, deadLetters, dbpkg.NewReadWritePool(dbPool, readPool))
+	mountPlatformAdminRoutes(router, cfg, rdb, authMW, deadLetters, dbpkg.NewReadWritePool(dbPool, readPool), services.Plugins)
 	mountAnnouncementRoutes(router, cfg, rdb, authMW, dbPool, wsHub)
 	mountDemoRequestRoutes(router, cfg, rdb, authMW, dbPool)
 

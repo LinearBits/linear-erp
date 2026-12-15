@@ -1,4 +1,9 @@
-import { defineEntitySurface, type ErpActionInput, type ErpRecord } from '@erp/kit/entity';
+import {
+  defineEntitySurface,
+  type ErpActionInput,
+  type ErpFormPreset,
+  type ErpRecord,
+} from '@erp/kit/entity';
 import { registerRefSource } from '@erp/kit/refSources';
 import { saveStatus } from '@erp/components/entityActions';
 import { updateEntity } from '@erp-platform/api/client';
@@ -45,6 +50,27 @@ export const PRIORITY_OPTIONS = [
   { value: 'urgent', label: 'Urgent', tone: 'bad' },
 ] as const;
 
+const TASK_PRESETS: readonly ErpFormPreset[] = [
+  {
+    id: 'quick-follow-up',
+    label: 'Quick Follow-up',
+    description: 'Short 30-minute check-in or follow-up item at medium priority.',
+    values: { priority: 'medium', progress: 0, estimated_hours: 0.5 },
+  },
+  {
+    id: 'urgent-today',
+    label: 'Urgent Today',
+    description: 'Time-sensitive blocker flagged urgent for immediate attention.',
+    values: { priority: 'urgent', progress: 0, estimated_hours: 1 },
+  },
+  {
+    id: 'client-deliverable',
+    label: 'Client Deliverable',
+    description: 'High-priority customer or project deliverable scoped at half a day.',
+    values: { priority: 'high', progress: 0, estimated_hours: 4 },
+  },
+];
+
 /**
  * Tasks (linear-erp `TaskManager`). The status and the assignee move through
  * the actions. Help-desk tickets share the table and keep their own statuses.
@@ -65,6 +91,7 @@ export const tasksSurface = defineEntitySurface({
   allowDelete: true,
   statusTabs: ['todo', 'in_progress', 'review', 'completed'],
   initialStatus: '',
+  presets: TASK_PRESETS,
   fields: [
     { key: 'title', label: 'Task', type: 'text', required: true, column: true },
     {

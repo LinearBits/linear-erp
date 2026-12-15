@@ -33,6 +33,7 @@ export function CountSetupPanel({
             entity="Warehouse"
             name="warehouse_id"
             label="Warehouse"
+            autoSelect="default"
             required
             value={warehouse}
             onChange={onWarehouse}

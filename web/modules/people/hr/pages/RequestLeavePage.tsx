@@ -13,6 +13,7 @@ import {
   useToast,
 } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
+import { localIsoDay } from '@erp/kit/days';
 import { formatQuantity } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
@@ -49,14 +50,22 @@ export default function RequestLeavePage() {
   const from = params.get('from');
   const hr = useErpCan()('employees:view');
   const ownLeave = useErpResource(hr ? null : 'hr:my-leave', loadMyLeave);
-  const [initial] = useState(() => ({
-    employeeId: params.get('employee') ?? '',
-    leaveTypeId: params.get('type') ?? '',
-  }));
+  const [initial] = useState(() => {
+    const today = localIsoDay();
+    return {
+      employeeId: params.get('employee') ?? '',
+      leaveTypeId: params.get('type') ?? '',
+      startDate: today,
+      endDate: today,
+    };
+  });
   const [employeeId, setEmployeeId] = useState(initial.employeeId);
   const [leaveTypeId, setLeaveTypeId] = useState(initial.leaveTypeId);
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
+  const [autoLeaveTypeId, setAutoLeaveTypeId] = useState(initial.leaveTypeId);
+  const leaveTypeInteracted = useRef(false);
+  const autoLeavePicked = useRef(false);
+  const [startDate, setStartDate] = useState(initial.startDate);
+  const [endDate, setEndDate] = useState(initial.endDate);
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [dateError, setDateError] = useState<string | null>(null);
@@ -75,12 +84,22 @@ export default function RequestLeavePage() {
       setPreviewRefusal(null);
     }
   }
+  useEffect(() => {
+    if (hr || autoLeavePicked.current || leaveTypeId !== '') return;
+    const types = ownLeave.data?.leaveTypes ?? [];
+    if (types.length === 1 && types[0]?.id) {
+      autoLeavePicked.current = true;
+      setAutoLeaveTypeId(types[0].id);
+      setLeaveTypeId(types[0].id);
+    }
+  }, [hr, leaveTypeId, ownLeave.data]);
+
   const dirty =
     !sent &&
     (employeeId !== initial.employeeId ||
-      leaveTypeId !== initial.leaveTypeId ||
-      startDate !== '' ||
-      endDate !== '' ||
+      leaveTypeId !== autoLeaveTypeId ||
+      startDate !== initial.startDate ||
+      endDate !== initial.endDate ||
       reason.trim() !== '');
   const { guard, prompt } = useUnsavedChanges(dirty, {
     title: 'Discard this request?',
@@ -181,37 +200,52 @@ export default function RequestLeavePage() {
               />
             </Field>
           )}
-          <Field
-            label="Leave type"
-            required
-            {...(ownLeave.error ? { error: 'Your leave types could not be loaded.' } : {})}
+          <div
+            onPointerDownCapture={() => {
+              leaveTypeInteracted.current = true;
+            }}
+            onChangeCapture={() => {
+              leaveTypeInteracted.current = true;
+            }}
           >
-            {hr ? (
-              <RefPicker
-                entity="LeaveType"
-                name="leave_type_id"
-                filter={{ is_active: true }}
-                value={leaveTypeId}
-                onChange={setLeaveTypeId}
-                required
-              />
-            ) : (
-              <select
-                name="leave_type_id"
-                className={cn(INPUT_CLS, 'erp-select')}
-                value={leaveTypeId}
-                onChange={(e) => setLeaveTypeId(e.target.value)}
-                required
-              >
-                <option value="">Choose a leave type</option>
-                {(ownLeave.data?.leaveTypes ?? []).map((type) => (
-                  <option key={type.id} value={type.id}>
-                    {type.paid ? type.name : `${type.name} (unpaid)`}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
+            <Field
+              label="Leave type"
+              required
+              {...(ownLeave.error ? { error: 'Your leave types could not be loaded.' } : {})}
+            >
+              {hr ? (
+                <RefPicker
+                  entity="LeaveType"
+                  name="leave_type_id"
+                  filter={{ is_active: true }}
+                  autoSelect="sole"
+                  value={leaveTypeId}
+                  onChange={(id) => {
+                    if (!leaveTypeInteracted.current && leaveTypeId === '' && id !== '') {
+                      setAutoLeaveTypeId(id);
+                    }
+                    setLeaveTypeId(id);
+                  }}
+                  required
+                />
+              ) : (
+                <select
+                  name="leave_type_id"
+                  className={cn(INPUT_CLS, 'erp-select')}
+                  value={leaveTypeId}
+                  onChange={(e) => setLeaveTypeId(e.target.value)}
+                  required
+                >
+                  <option value="">Choose a leave type</option>
+                  {(ownLeave.data?.leaveTypes ?? []).map((type) => (
+                    <option key={type.id} value={type.id}>
+                      {type.paid ? type.name : `${type.name} (unpaid)`}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
+          </div>
           <ErpGrid min="11rem" fit>
             <Field label="First day" required>
               <TextInput

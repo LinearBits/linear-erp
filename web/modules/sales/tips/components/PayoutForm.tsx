@@ -53,6 +53,7 @@ export function PayoutForm({
   const mayPayout = can('tip_entries:update');
   const [method, setMethod] = useState<Method>('bank');
   const [sessionId, setSessionId] = useState('');
+  const autoTillPicked = useRef(false);
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{
@@ -87,6 +88,14 @@ export function PayoutForm({
         signal,
       }),
   );
+  useEffect(() => {
+    if (method !== 'cash' || sessionId !== '' || autoTillPicked.current) return;
+    const items = tills.data?.items ?? [];
+    if (items.length === 1 && typeof items[0]?.id === 'string') {
+      autoTillPicked.current = true;
+      setSessionId(items[0].id);
+    }
+  }, [method, sessionId, tills.data]);
   const tillsFailed = Boolean(tills.error) && !tills.data;
   const formError =
     error && (error.field === null || (error.field === 'till' && method === 'cash' && tillsFailed))

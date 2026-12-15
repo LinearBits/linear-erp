@@ -16,6 +16,7 @@ import { usePinnedTableColumns } from '@erp/hooks/usePinnedTableColumns';
 import { DataTable, type DataTableColumn, type SortValue } from './DataTable';
 import { EntityBulkBar } from './EntityBulkBar';
 import { EntityReview, type EntityReviewControls } from './EntityReview';
+import { EntityStarterEmptyBanner } from './EntityStarterGallery';
 import { ErpBoard, type ErpBoardColumn } from './ErpBoard';
 import { FieldValue, type FieldValueContext } from './FieldValue';
 import { GridFooter } from './GridFooter';
@@ -428,6 +429,18 @@ export function EntityTableBoardAndGrid({
               }
             />
           </div>
+          {!resourceLoading &&
+            !resourceError &&
+            !isFiltered &&
+            !status &&
+            rows.length === 0 &&
+            mayCreate && (
+              <EntityStarterEmptyBanner
+                surface={surface}
+                existingRows={rows}
+                onReload={onReloadResource}
+              />
+            )}
         </LoadingOpacity>
       )}
 

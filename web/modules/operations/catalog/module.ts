@@ -1,6 +1,7 @@
 import { LayoutGrid, ListChecks, Package, Shapes, Tag, Upload, Wand2 } from 'lucide-react';
 import { defineEntitySurface, type ErpEntityField } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
+import { CATEGORY_STARTERS, PACKAGE_STARTERS, PRODUCT_PRESETS } from './lib/catalogPresets';
 
 const ACTIVE: ErpEntityField = {
   key: 'is_active',
@@ -93,6 +94,7 @@ export default defineModule({
       allowCreate: true,
       allowEdit: true,
       allowDelete: true,
+      presets: PRODUCT_PRESETS,
       fields: [
         { key: 'name', label: 'Name', type: 'text', required: true, column: true },
         { key: 'sku', label: 'SKU', type: 'text', column: true },
@@ -114,7 +116,16 @@ export default defineModule({
           ],
         },
         { key: 'barcode', label: 'Barcode', type: 'text', column: false },
-        { key: 'unit_of_measure', label: 'Unit', type: 'text', column: false, placeholder: 'pcs' },
+        {
+          key: 'unit_of_measure',
+          label: 'Unit',
+          type: 'text',
+          refEntity: 'UnitOfMeasure',
+          refValueField: 'abbreviation',
+          defaultValue: 'unit',
+          column: false,
+          placeholder: 'pcs',
+        },
         { key: 'cost_price', label: 'Cost', type: 'money', column: false },
         {
           key: 'reorder_level',
@@ -206,6 +217,7 @@ export default defineModule({
       allowCreate: true,
       allowEdit: true,
       allowDelete: true,
+      starterTemplates: CATEGORY_STARTERS,
       fields: [
         { key: 'name', label: 'Name', type: 'text', required: true, column: true },
         { key: 'code', label: 'Code', type: 'text', column: true },
@@ -347,6 +359,7 @@ export default defineModule({
       allowCreate: true,
       allowEdit: true,
       allowDelete: false,
+      starterTemplates: PACKAGE_STARTERS,
       fields: [
         { key: 'name', label: 'Name', type: 'text', required: true, column: true },
         {

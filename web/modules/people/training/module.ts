@@ -165,6 +165,7 @@ export default defineModule({
           label: 'Course',
           type: 'ref',
           refEntity: 'TrainingCourse',
+          autoSelect: 'sole',
           required: true,
           column: true,
         },

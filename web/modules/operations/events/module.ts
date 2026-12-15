@@ -1,5 +1,6 @@
 import { CalendarDays, Ticket } from 'lucide-react';
 import { defineEntitySurface, type ErpActionInput, type ErpRecord } from '@erp/kit/entity';
+import { ISO_CURRENCY_OPTIONS } from '@erp/kit/formDefaults';
 import { defineModule } from '@linearbits/sdk';
 import { updateEntity } from '@erp-platform/api/client';
 import { callForRecord, saveStatus } from '@erp/components/entityActions';
@@ -134,7 +135,7 @@ export default defineModule({
       allowCreate: true,
       allowEdit: true,
       fields: [
-        { ...EVENT_REF, required: true, column: true },
+        { ...EVENT_REF, autoSelect: 'sole', required: true, column: true },
         { key: 'name', label: 'Session', type: 'text', column: true },
         { key: 'room', label: 'Room', type: 'text', column: true },
         { key: 'starts_at', label: 'Starts', type: 'datetime', required: true, column: true },
@@ -193,7 +194,7 @@ export default defineModule({
       allowCreate: true,
       allowEdit: true,
       fields: [
-        { ...EVENT_REF, required: true, column: true },
+        { ...EVENT_REF, autoSelect: 'sole', required: true, column: true },
         { key: 'name', label: 'Name', type: 'text', required: true, column: true },
         { key: 'price', label: 'Price', type: 'money', column: true },
         {
@@ -230,6 +231,8 @@ export default defineModule({
           label: 'Currency',
           type: 'text',
           column: false,
+          defaultFrom: 'companyCurrency',
+          suggestions: ISO_CURRENCY_OPTIONS,
           placeholder: 'e.g. EUR',
           hint: 'Leave empty for the company’s currency.',
         },

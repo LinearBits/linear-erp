@@ -61,7 +61,10 @@ export function sectionsHolding(
   const want = normalizeText(label);
   const page = path.replace(/\/+$/, '');
   const keys = entries
-    .filter((e) => e.to === page && normalizeText(e.label) === want)
+    .filter(
+      (entry) =>
+        (entry.to === page || entry.alternateTo === page) && normalizeText(entry.label) === want,
+    )
     .map((e) => sectionIdFrom(e.section));
   return [...new Set(keys)];
 }

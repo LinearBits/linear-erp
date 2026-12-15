@@ -1,8 +1,50 @@
 import { BadgeCheck, LayoutDashboard } from 'lucide-react';
-import { defineEntitySurface } from '@erp/kit/entity';
+import { defineEntitySurface, type ErpFormPreset } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
 import { MEMBER_ACTIONS } from './actions';
 import { BENEFIT_ROWS } from './lib/benefitRows';
+
+const TIER_PRESETS: readonly ErpFormPreset[] = [
+  {
+    id: 'silver',
+    label: 'Silver',
+    description: 'Entry loyalty tier with 5% discount at 500 points.',
+    values: {
+      name: 'Silver',
+      tier_code: 'SILVER',
+      points_required: 500,
+      discount_percent: 5,
+      status: 'active',
+      benefits: ['5% member discount', 'Birthday reward'],
+    },
+  },
+  {
+    id: 'gold',
+    label: 'Gold',
+    description: 'Mid-tier membership with 10% discount at 2,000 points.',
+    values: {
+      name: 'Gold',
+      tier_code: 'GOLD',
+      points_required: 2000,
+      discount_percent: 10,
+      status: 'active',
+      benefits: ['10% member discount', 'Priority support', 'Early sale access'],
+    },
+  },
+  {
+    id: 'platinum',
+    label: 'Platinum',
+    description: 'Top VIP membership with 15% discount at 5,000 points.',
+    values: {
+      name: 'Platinum',
+      tier_code: 'PLATINUM',
+      points_required: 5000,
+      discount_percent: 15,
+      status: 'active',
+      benefits: ['15% VIP discount', 'Complimentary delivery', 'Dedicated account concierge'],
+    },
+  },
+];
 
 /**
  * Memberships (backend module `memberships`; linear-erp `Members` and
@@ -65,6 +107,7 @@ export default defineModule({
           label: 'Tier',
           type: 'ref',
           refEntity: 'MembershipTier',
+          autoSelect: 'sole',
           column: true,
         },
         { key: 'joined_at', label: 'Joined', type: 'date', column: true },
@@ -117,6 +160,7 @@ export default defineModule({
       allowCreate: true,
       allowEdit: true,
       allowDelete: true,
+      presets: TIER_PRESETS,
       fields: [
         {
           key: 'name',

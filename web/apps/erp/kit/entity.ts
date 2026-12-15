@@ -2,14 +2,19 @@ import {
   defineEntitySurface,
   type EntityAction,
   type EntityActionInput,
+  type EntityDynamicDefault,
   type EntityField,
   type EntityFieldOption,
+  type EntityFormPreset,
   type EntityRecord,
+  type EntityRefAutoSelect,
+  type EntityStarterTemplate,
   type EntitySurface,
   type ModuleTone,
 } from '@linearbits/sdk';
 import { isoDayOf } from './days';
 import { formatDate, formatDateTime, formatMoney } from './format';
+import { resolveDynamicDefault, type ErpFormDefaultContext } from './formDefaults';
 import {
   checkRows,
   parseRowsDraft,
@@ -34,11 +39,15 @@ export {
 };
 
 export type ErpActionInput = EntityActionInput;
+export type ErpDynamicDefault = EntityDynamicDefault;
 export type ErpEntityAction = EntityAction;
 export type ErpEntityField = EntityField;
 export type ErpEntitySurface = EntitySurface;
 export type ErpFieldOption = EntityFieldOption;
+export type ErpFormPreset = EntityFormPreset;
 export type ErpRecord = EntityRecord;
+export type ErpRefAutoSelect = EntityRefAutoSelect;
+export type ErpStarterTemplate = EntityStarterTemplate;
 export type ErpTone = ModuleTone;
 
 const DEFAULT_COLUMN_COUNT = 6;
@@ -282,11 +291,19 @@ export function coerceFormValue(field: ErpEntityField, raw: string | boolean): u
  * API value → the string an `<input>` shows. Defaults fill only a new record's
  * empty fields; an existing record's empty field stays empty.
  */
-export function inputValueOf(field: ErpEntityField, value: unknown, isNew = false): string {
+export function inputValueOf(
+  field: ErpEntityField,
+  value: unknown,
+  isNew = false,
+  defaultContext?: ErpFormDefaultContext,
+): string {
   if (rowsSpec(field))
     return rowsDraftText(field, value ?? (isNew ? field.defaultValue : undefined));
   if (value === null || value === undefined) {
-    return isNew && field.defaultValue !== undefined ? String(field.defaultValue) : '';
+    if (!isNew) return '';
+    if (field.defaultValue !== undefined) return String(field.defaultValue);
+    if (field.defaultFrom !== undefined) return resolveDynamicDefault(field.defaultFrom, defaultContext);
+    return '';
   }
   if (field.type === 'date' && typeof value === 'string') return value.slice(0, 10);
   if (field.type === 'datetime' && typeof value === 'string') {

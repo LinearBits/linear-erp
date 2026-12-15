@@ -30,6 +30,7 @@ vi.mock('./launcherApps', async (importOriginal) => {
 
 const { AppLauncherGrid } = await import('./AppLauncher');
 const { AppLauncherMenu } = await import('./AppLauncherMenu');
+const { ERP_ALL_MODULES } = await import('./moduleRegistry');
 const {
   currentLauncherAppId,
   groupLauncherApps,
@@ -322,6 +323,19 @@ describe('AppLauncherGrid', () => {
     expect(tile.textContent).toContain('Purchase bills');
     fireEvent.click(tile);
     expect(onOpen).toHaveBeenCalledWith('/erp/finance/bills');
+  });
+
+  it.each(['configuration', 'finance configuration'])('opens app settings for “%s”', (query) => {
+    const modules = ERP_ALL_MODULES.filter((item) => item.id === 'finance' || item.id === 'settings');
+    const apps = launcherApps(modules, viewer);
+    const onOpen = vi.fn();
+    render(<AppLauncherGrid apps={apps} onOpen={onOpen} />);
+
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: query } });
+    const link = screen.getByRole('link', { name: /Finance/ });
+    expect(link.getAttribute('href')).toBe('/erp/settings/app/finance');
+    fireEvent.click(link);
+    expect(onOpen).toHaveBeenCalledWith('/erp/settings/app/finance');
   });
 
   it('pins an app to the top from its tile, and unpins it with P', () => {

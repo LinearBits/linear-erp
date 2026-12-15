@@ -1,5 +1,7 @@
 import { defineEntitySurface } from '@erp/kit/entity';
+import { RELATIONSHIP_OPTIONS } from '@erp/kit/formDefaults';
 import { EMPLOYEE_REF } from './leaveFields';
+import { DEPARTMENT_STARTERS, EMPLOYEE_PRESETS } from './lib/hrPresets';
 
 const EMPLOYMENT_STATUS = [
   { value: 'active', label: 'Active', tone: 'good' },
@@ -30,6 +32,7 @@ export const employeesSurface = defineEntitySurface({
   searchFields: ['full_name', 'email', 'employee_number', 'job_title'],
   allowCreate: true,
   allowEdit: true,
+  presets: EMPLOYEE_PRESETS,
   fields: [
     { key: 'full_name', label: 'Name', type: 'text', required: true, column: true },
     { key: 'job_title', label: 'Job title', type: 'text', column: true },
@@ -49,7 +52,7 @@ export const employeesSurface = defineEntitySurface({
       defaultValue: 'active',
       options: EMPLOYMENT_STATUS,
     },
-    { key: 'hire_date', label: 'Hired', type: 'date', column: true },
+    { key: 'hire_date', label: 'Hired', type: 'date', column: true, defaultFrom: 'today' },
     {
       key: 'employee_number',
       label: 'Employee code',
@@ -77,6 +80,7 @@ export const employeesSurface = defineEntitySurface({
       label: 'Relationship',
       type: 'text',
       column: false,
+      suggestions: RELATIONSHIP_OPTIONS,
     },
     {
       key: 'termination_date',
@@ -141,6 +145,7 @@ export const departmentsSurface = defineEntitySurface({
   allowCreate: true,
   allowEdit: true,
   allowDelete: true,
+  starterTemplates: DEPARTMENT_STARTERS,
   fields: [
     { key: 'name', label: 'Department', type: 'text', required: true, column: true },
     { key: 'code', label: 'Code', type: 'text', column: true },
@@ -173,8 +178,22 @@ export const timeLogsSurface = defineEntitySurface({
   allowDelete: true,
   fields: [
     { ...EMPLOYEE_REF, required: true, column: true },
-    { key: 'log_date', label: 'Date', type: 'date', required: true, column: true },
-    { key: 'hours', label: 'Hours', type: 'number', required: true, column: true },
+    {
+      key: 'log_date',
+      label: 'Date',
+      type: 'date',
+      required: true,
+      column: true,
+      defaultFrom: 'today',
+    },
+    {
+      key: 'hours',
+      label: 'Hours',
+      type: 'number',
+      required: true,
+      column: true,
+      defaultValue: 8,
+    },
     { key: 'task_id', label: 'Task', type: 'ref', refEntity: 'Task', required: true, column: true },
     { key: 'description', label: 'Work done', type: 'text', column: true },
     { key: 'user_name', label: 'Logged by', type: 'text', column: false, readOnly: true },
@@ -195,7 +214,14 @@ export const attendanceSurface = defineEntitySurface({
   allowDelete: true,
   fields: [
     { ...EMPLOYEE_REF, required: true, column: true },
-    { key: 'work_date', label: 'Date', type: 'date', required: true, column: true },
+    {
+      key: 'work_date',
+      label: 'Date',
+      type: 'date',
+      required: true,
+      column: true,
+      defaultFrom: 'today',
+    },
     {
       key: 'status',
       label: 'Status',

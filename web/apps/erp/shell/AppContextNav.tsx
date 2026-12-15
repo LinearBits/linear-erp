@@ -10,7 +10,7 @@ import {
   type MouseEvent,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ChevronDown, Search } from 'lucide-react';
+import { Check, ChevronDown, PanelsTopLeft, Search } from 'lucide-react';
 import { cn, focusRing } from '@linearbits/sdk/ui';
 import { navigateToAppUrl } from '@/lib/navigation/appRoute';
 import { useAppPathname } from '@/lib/navigation/useAppLocation';
@@ -101,7 +101,7 @@ export function AppContextIdentity({
     const panel = panelRef.current;
     const items = Array.from(panel?.querySelectorAll<HTMLElement>(ITEM) ?? []);
     const current = items.find((item) => item.getAttribute('aria-current') === 'page') ?? items[0];
-    if (searchRef.current) {
+    if (searchRef.current && !window.matchMedia?.('(pointer: coarse)').matches) {
       searchRef.current.focus({ preventScroll: true });
     } else if (panel && current) {
       current.focus({ preventScroll: true });
@@ -137,12 +137,12 @@ export function AppContextIdentity({
   const crumb =
     pageTitle && pageTitle !== app.title && pageTitle !== sectionLabel
       ? pageTitle
-      : sectionsInline
+      : sectionsInline && app.id !== 'settings'
         ? null
         : sectionLabel !== app.title
           ? sectionLabel
           : null;
-  const hasMenu = sections.length > 1;
+  const hasMenu = sections.length > 1 && app.id !== 'settings';
   const searchable = sections.length >= SEARCH_THRESHOLD;
   const matches = matchNavQuery(query);
   const filtered =
@@ -245,7 +245,7 @@ export function AppContextIdentity({
         className={cn(focusRing, 'app-context app-context__trigger')}
         data-erp-hue={app.hue}
         aria-expanded={open}
-        aria-controls={open ? panelId : undefined}
+        aria-controls={panelId}
         title={`${app.title} sections`}
         onClick={() => (open ? close(false) : showMenu())}
         onKeyDown={(event) => {
@@ -256,13 +256,16 @@ export function AppContextIdentity({
       >
         {body}
       </button>
-      {open &&
+      {typeof document !== 'undefined' &&
         createPortal(
           <div
             ref={panelRef}
             id={panelId}
             className="app-context-menu"
             data-erp-hue={app.hue}
+            hidden={!open}
+            inert={!open}
+            aria-hidden={!open || undefined}
             style={anchor}
             onKeyDown={onPanelKeyDown}
           >
@@ -303,6 +306,7 @@ export function AppContextIdentity({
               <ul id={`${panelId}-links`} className="app-context-menu__list">
                 {filtered.map((section) => {
                   const active = section.href === current;
+                  const SectionIcon = section.icon ?? PanelsTopLeft;
                   return (
                     <li key={section.href}>
                       <a
@@ -315,6 +319,9 @@ export function AppContextIdentity({
                           onOpen(href);
                         }, section.href)}
                       >
+                        <span aria-hidden="true" className="app-context-menu__icon">
+                          <SectionIcon className="size-3.5" />
+                        </span>
                         <span className="min-w-0 flex-1 truncate">{section.label}</span>
                         {active && <Check aria-hidden="true" className="size-3.5 shrink-0" />}
                       </a>
@@ -338,36 +345,79 @@ export function AppContextIdentity({
 export function AppContextSections({ onOpen = navigateToAppUrl }: { readonly onOpen?: Open }) {
   const context = useAppContext();
   const listRef = useRef<HTMLUListElement>(null);
+  const [edges, setEdges] = useState({ start: false, end: false });
   const current = context?.current ?? null;
+  const appId = context?.app.id;
+  const sectionCount = context?.sections.length;
 
   useLayoutEffect(() => {
     const list = listRef.current;
-    const tab = list?.querySelector<HTMLElement>('[aria-current="page"]');
-    if (!list || !tab) return;
-    const view = list.getBoundingClientRect();
-    const active = tab.getBoundingClientRect();
-    if (active.left < view.left) list.scrollBy({ left: active.left - view.left - 16 });
-    else if (active.right > view.right) list.scrollBy({ left: active.right - view.right + 16 });
-  }, [current]);
+    if (!list) return;
 
-  if (!context || context.sections.length < 2) return null;
+    const syncEdges = () => {
+      const first = list.firstElementChild?.getBoundingClientRect();
+      const last = list.lastElementChild?.getBoundingClientRect();
+      if (!first || !last) return;
+      const view = list.getBoundingClientRect();
+      const rtl = getComputedStyle(list).direction === 'rtl';
+      const start = rtl ? first.right > view.right + 1 : first.left < view.left - 1;
+      const end = rtl ? last.left < view.left - 1 : last.right > view.right + 1;
+      setEdges((previous) =>
+        previous.start === start && previous.end === end ? previous : { start, end },
+      );
+    };
+
+    const revealCurrent = () => {
+      const tab =
+        list.querySelector<HTMLElement>('a:focus') ??
+        list.querySelector<HTMLElement>('a[aria-current="page"]');
+      if (tab) {
+        const view = list.getBoundingClientRect();
+        const active = tab.getBoundingClientRect();
+        if (active.left < view.left) list.scrollBy({ left: active.left - view.left - 16 });
+        else if (active.right > view.right) list.scrollBy({ left: active.right - view.right + 16 });
+      }
+      syncEdges();
+    };
+
+    revealCurrent();
+    list.addEventListener('scroll', syncEdges, { passive: true });
+    const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(revealCurrent);
+    resize?.observe(list);
+    return () => {
+      list.removeEventListener('scroll', syncEdges);
+      resize?.disconnect();
+    };
+  }, [appId, current, sectionCount]);
+
+  if (!context || context.app.id === 'settings' || context.sections.length < 2) return null;
   const { app, sections } = context;
 
   return (
-    <nav className="app-context-tabs" aria-label={`${app.title} sections`} data-erp-hue={app.hue}>
+    <nav
+      className="app-context-tabs"
+      aria-label={`${app.title} sections`}
+      data-erp-hue={app.hue}
+      data-overflow-start={edges.start ? '' : undefined}
+      data-overflow-end={edges.end ? '' : undefined}
+    >
       <ul ref={listRef} className="app-context-tabs__list">
-        {sections.map((section) => (
-          <li key={section.href}>
-            <a
-              href={section.href}
-              aria-current={section.href === current ? 'page' : undefined}
-              className={cn(focusRing, 'app-context-tabs__tab')}
-              onClick={follow(onOpen, section.href)}
-            >
-              {section.label}
-            </a>
-          </li>
-        ))}
+        {sections.map((section) => {
+          const SectionIcon = section.icon ?? PanelsTopLeft;
+          return (
+            <li key={section.href}>
+              <a
+                href={section.href}
+                aria-current={section.href === current ? 'page' : undefined}
+                className={cn(focusRing, 'app-context-tabs__tab')}
+                onClick={follow(onOpen, section.href)}
+              >
+                <SectionIcon aria-hidden="true" className="app-context-tabs__icon" />
+                {section.label}
+              </a>
+            </li>
+          );
+        })}
       </ul>
     </nav>
   );

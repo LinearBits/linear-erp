@@ -5,7 +5,6 @@ import { getEntity, updateEntity } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpGrid, ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
-import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import {
   BILL_TERMS,
   BUDGET_MODES,
@@ -20,6 +19,7 @@ import {
 } from '../lib/financeSettings';
 import { errorText } from '../lib/common';
 import { SaveBar } from '../components/SettingsParts';
+import { useSettingsDraftGuard } from '../components/useSettingsDraftGuard';
 import { CurrencyChips } from './CurrencyChips';
 import {
   useFocusKeeper,
@@ -82,7 +82,7 @@ export function CompanyDefaultsForm({
   const [saving, setSaving] = useState(false);
   const holdFocus = useFocusKeeper(formRef, saving);
   const reportInvalid = useInvalidFocus(formRef);
-  useUnsavedChanges(dirty);
+  const prompt = useSettingsDraftGuard(dirty);
   const aging = parseAgingText(agingText);
   const fx = wholeDays(fxText, FX_DAYS.min, FX_DAYS.max);
   const grace = wholeDays(graceText, GRACE_DAYS.min, GRACE_DAYS.max);
@@ -151,7 +151,7 @@ export function CompanyDefaultsForm({
       className="outline-none"
     >
       <ErpGrid min="24rem" align="start">
-        <ErpSection title="Fiscal year and currency" padded>
+        <ErpSection title="Fiscal year and currency" level={3} padded>
           <fieldset
             disabled={!canEdit || saving}
             className="m-0 grid min-w-0 gap-3 border-0 p-0 sm:grid-cols-2"
@@ -219,7 +219,7 @@ export function CompanyDefaultsForm({
             </div>
           </fieldset>
         </ErpSection>
-        <ErpSection title="Bills, aging and budgets" padded>
+        <ErpSection title="Bills, aging and budgets" level={3} padded>
           <fieldset
             disabled={!canEdit || saving}
             className="m-0 grid min-w-0 gap-3 border-0 p-0 sm:grid-cols-2"
@@ -299,6 +299,7 @@ export function CompanyDefaultsForm({
           onDiscard={reset}
         />
       )}
+      {prompt}
     </ErpStack>
   );
 }

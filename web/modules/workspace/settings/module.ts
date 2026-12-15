@@ -7,11 +7,18 @@ import {
   Settings,
   Settings2,
   ShieldCheck,
+  ShoppingCart,
   SlidersHorizontal,
   Store,
   UserCircle,
 } from 'lucide-react';
 import { defineEntitySurface, type ErpRecord } from '@erp/kit/entity';
+import {
+  COMMON_TIMEZONE_OPTIONS,
+  COUNTRY_OPTIONS,
+  FISCAL_MONTH_OPTIONS,
+  ISO_CURRENCY_OPTIONS,
+} from '@erp/kit/formDefaults';
 import { updateEntity } from '@erp-platform/api/client';
 import { defineModule } from '@linearbits/sdk';
 
@@ -36,7 +43,7 @@ export default defineModule({
   pages: [
     {
       path: '',
-      title: 'Overview',
+      title: 'General settings',
       icon: Settings,
       load: () => import('./pages/SettingsHubPage'),
     },
@@ -64,7 +71,7 @@ export default defineModule({
       title: 'Finance',
       permission: 'account:view',
       icon: Landmark,
-      backendModules: ['accounting'],
+      backendModules: ['finance'],
       load: () => import('./pages/FinanceSettingsPage'),
     },
     {
@@ -82,6 +89,26 @@ export default defineModule({
       icon: Store,
       backendModules: ['pos'],
       load: () => import('./pages/PosSettingsPage'),
+    },
+    {
+      path: 'purchasing',
+      title: 'Purchasing',
+      permission: 'purchasing:view',
+      icon: ShoppingCart,
+      backendModules: ['purchasing', 'receiving'],
+      load: () => import('./pages/PurchasingSettingsPage'),
+    },
+    {
+      path: 'app',
+      title: 'App configuration',
+      icon: SlidersHorizontal,
+      load: () => import('./pages/AppConfigurationPage'),
+    },
+    {
+      path: 'app/:appId',
+      title: 'App configuration',
+      nav: false,
+      load: () => import('./pages/AppConfigurationPage'),
     },
     {
       path: 'configure',
@@ -166,6 +193,8 @@ export default defineModule({
           type: 'text',
           required: true,
           column: true,
+          defaultFrom: 'companyCurrency',
+          suggestions: ISO_CURRENCY_OPTIONS,
           placeholder: 'EGP',
           hint: 'The currency the books are kept in (ISO code). Change it only before anything is posted.',
         },
@@ -174,6 +203,8 @@ export default defineModule({
           label: 'Time zone',
           type: 'text',
           column: true,
+          defaultFrom: 'companyTimezone',
+          suggestions: COMMON_TIMEZONE_OPTIONS,
           placeholder: 'Africa/Cairo',
         },
         { key: 'tax_id', label: 'Tax ID', type: 'text', column: true },
@@ -192,7 +223,13 @@ export default defineModule({
         { key: 'address', label: 'Address', type: 'longtext', column: false },
         { key: 'state', label: 'State or region', type: 'text', column: false },
         { key: 'postal_code', label: 'Postal code', type: 'text', column: false },
-        { key: 'country', label: 'Country', type: 'text', column: false },
+        {
+          key: 'country',
+          label: 'Country',
+          type: 'text',
+          column: false,
+          suggestions: COUNTRY_OPTIONS,
+        },
         {
           key: 'logo_url',
           label: 'Logo URL',
@@ -205,6 +242,8 @@ export default defineModule({
           label: 'Fiscal year starts in month',
           type: 'integer',
           column: false,
+          defaultValue: 1,
+          options: FISCAL_MONTH_OPTIONS,
           hint: '1 for January, 12 for December. New fiscal periods follow it.',
         },
         {
@@ -218,6 +257,7 @@ export default defineModule({
           label: 'Exchange rates stay valid for (days)',
           type: 'integer',
           column: false,
+          defaultValue: 30,
           hint: 'A foreign-currency document needs a rate at most this old.',
         },
         { key: 'created_at', label: 'Created', type: 'datetime', column: false, readOnly: true },

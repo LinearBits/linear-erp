@@ -21,12 +21,13 @@ import {
   RADIUS_CTRL,
   RADIUS_SHELL,
 } from '@linearbits/sdk/ui';
-import { pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
+import { pickRecordLabel, type ErpRecord, type ErpRefAutoSelect } from '@erp/kit/entity';
 import { refSource } from '@erp/kit/refSources';
 import { fetchEntitiesById, listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { usePageKeys } from './pageKeys';
 import { useCreatableEntitySurface } from './registryContext';
+import { useRefAutoDefault } from './useRefAutoDefault';
 
 const LazyInlineCreateSheet = lazy(() =>
   import('./InlineCreateSheet').then((m) => ({ default: m.InlineCreateSheet })),
@@ -194,6 +195,7 @@ export function RefPicker({
   label,
   required = false,
   allowCreate = true,
+  autoSelect,
   placeholder,
   slashFocus = false,
   inputRef: outerRef,
@@ -212,6 +214,8 @@ export function RefPicker({
   readonly required?: boolean;
   /** Offers "+ New <entity>" inside the dropdown when the viewer may create one. */
   readonly allowCreate?: boolean | undefined;
+  /** Auto-selects the company's default or sole active record when empty on a create form. */
+  readonly autoSelect?: ErpRefAutoSelect | undefined;
   readonly placeholder?: string | undefined;
   /** `/` jumps to this picker from anywhere on the page (the page's main finder). */
   readonly slashFocus?: boolean | undefined;
@@ -223,6 +227,13 @@ export function RefPicker({
   readonly 'aria-required'?: boolean | 'true' | 'false' | undefined;
 }) {
   const accessibleName = label ?? entityNoun(entity);
+  const { markUserCleared } = useRefAutoDefault({
+    entity,
+    filter,
+    value,
+    autoSelect,
+    onChange,
+  });
   const listId = useId();
   const statusId = useId();
   const [open, setOpen] = useState(false);
@@ -381,6 +392,7 @@ export function RefPicker({
             focusRing,
           )}
           onClick={() => {
+            markUserCleared();
             onChange('');
             inputRef.current?.focus();
           }}

@@ -1,13 +1,52 @@
 import { LayoutDashboard, Target } from 'lucide-react';
 import { callForRecord, saveStatus } from '@erp/components/entityActions';
 import { isViewersRecord, notViewersOwn } from '@erp/kit/actionRules';
-import { defineEntitySurface } from '@erp/kit/entity';
+import { defineEntitySurface, type ErpFormPreset } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
 
 /** Completed and cancelled goals are final. */
 const OPEN_GOAL = ['draft', 'active'];
 /** Only a draft review is edited; submitting starts its approval. */
 const DRAFT = ['draft'];
+
+const REVIEW_PRESETS: readonly ErpFormPreset[] = [
+  {
+    id: 'quarterly-checkin',
+    label: 'Quarterly Check-in',
+    description: 'Quarterly goal progress, recent wins, and focus areas for next quarter.',
+    values: {
+      overall_score: 4,
+      description: 'Quarterly goals progress, key wins, and priorities for next quarter.',
+    },
+  },
+  {
+    id: 'mid-year-review',
+    label: 'Mid-Year Review',
+    description: 'Half-year competency check, feedback summary, and second-half objectives.',
+    values: {
+      overall_score: 4,
+      description: 'Mid-year competency assessment, development feedback, and H2 goals.',
+    },
+  },
+  {
+    id: 'annual-review',
+    label: 'Annual Review',
+    description: 'Full-year evaluation covering accomplishments, competencies, and career plan.',
+    values: {
+      overall_score: 4,
+      description: 'Full-year performance evaluation, accomplishments, and career growth plan.',
+    },
+  },
+  {
+    id: 'probation-90d',
+    label: '90-Day Probation Review',
+    description: 'End-of-probation confirmation review covering onboarding and role readiness.',
+    values: {
+      overall_score: 4,
+      description: '90-day onboarding sign-off, role readiness, and confirmation milestones.',
+    },
+  },
+];
 
 /**
  * Performance (linear-erp `domains/performance`). A goal's status is a plain
@@ -146,6 +185,7 @@ export default defineModule({
       allowEdit: true,
       statusTabs: ['draft', 'submitted', 'approved', 'acknowledged'],
       initialStatus: '',
+      presets: REVIEW_PRESETS,
       actions: [
         {
           id: 'submit',
@@ -219,6 +259,7 @@ export default defineModule({
           type: 'date',
           required: true,
           column: true,
+          defaultFrom: 'yearStart',
         },
         {
           key: 'review_period_end',
@@ -227,6 +268,7 @@ export default defineModule({
           type: 'date',
           required: true,
           column: true,
+          defaultFrom: 'today',
         },
         {
           key: 'overall_score',
@@ -255,6 +297,7 @@ export default defineModule({
           label: 'Review date',
           type: 'date',
           column: false,
+          defaultFrom: 'today',
         },
         {
           key: 'description',

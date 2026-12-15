@@ -1,7 +1,18 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ClipboardList } from 'lucide-react';
-import { Btn, Field, INPUT_CLS, TextArea, TextInput, useToast } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  chromeText,
+  cn,
+  Field,
+  focusRing,
+  INPUT_CLS,
+  RADIUS_CTRL,
+  TextArea,
+  TextInput,
+  useToast,
+} from '@linearbits/sdk/ui';
 import { ErpPage } from '@erp/components/ErpPage';
 import { ErpSection, ErpStack } from '@erp/components/PageKit';
 import { RefPicker } from '@erp/components/RefPicker';
@@ -16,6 +27,7 @@ import { useErpResource } from '@erp-platform/api/useErpResource';
 import { createPurchaseDraft } from '../lib/createPurchaseDraft';
 import { errorText } from '../lib/format';
 import { PAYMENT_TERMS } from '../lib/options';
+import { expectedDateIn, PO_EXPECTED_CHIPS, PO_NOTE_TEMPLATES } from '../lib/poPresets';
 import { refreshPurchasing } from '../lib/refresh';
 
 export default function NewPurchaseOrderPage() {
@@ -111,14 +123,41 @@ export default function NewPurchaseOrderPage() {
               <DraftLines draft={draft} currency={currency} />
               <ErpSection title="Order details" padded>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label="Expected delivery">
-                    <TextInput
-                      name="expected_at"
-                      type="date"
-                      value={expected}
-                      onChange={(event) => setExpected(event.target.value)}
-                    />
-                  </Field>
+                  <div className="flex flex-col gap-1.5">
+                    <Field label="Expected delivery">
+                      <TextInput
+                        name="expected_at"
+                        type="date"
+                        value={expected}
+                        onChange={(event) => setExpected(event.target.value)}
+                      />
+                    </Field>
+                    <div className="flex flex-wrap items-center gap-1" aria-label="Expected date shortcuts">
+                      {PO_EXPECTED_CHIPS.map((chip) => {
+                        const targetDate = expectedDateIn(chip.days);
+                        const active = expected === targetDate;
+                        return (
+                          <button
+                            key={chip.days}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => setExpected(targetDate)}
+                            className={cn(
+                              chromeText.xs,
+                              RADIUS_CTRL,
+                              focusRing,
+                              'border px-2 py-0.5 font-medium transition-colors',
+                              active
+                                ? 'border-[var(--eh-line)] bg-[var(--eh-soft)] text-[var(--eh-ink)]'
+                                : 'border-edge bg-panel2 text-ink2 hover:border-edge2 hover:text-ink',
+                            )}
+                          >
+                            {chip.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
                   <Field label="Payment terms">
                     <select
                       name="payment_terms"
@@ -135,14 +174,48 @@ export default function NewPurchaseOrderPage() {
                     </select>
                   </Field>
                 </div>
-                <Field label="Notes for the supplier">
-                  <TextArea
-                    name="notes"
-                    rows={3}
-                    value={notes}
-                    onChange={(event) => setNotes(event.target.value)}
-                  />
-                </Field>
+                <div className="flex flex-col gap-1.5">
+                  <Field label="Notes for the supplier">
+                    <TextArea
+                      name="notes"
+                      rows={3}
+                      value={notes}
+                      onChange={(event) => setNotes(event.target.value)}
+                    />
+                  </Field>
+                  <div className="flex flex-wrap items-center gap-1" aria-label="Note templates">
+                    {PO_NOTE_TEMPLATES.map((tpl) => {
+                      const active = notes.trim() === tpl.text;
+                      return (
+                        <button
+                          key={tpl.id}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() =>
+                            setNotes((cur) =>
+                              cur.trim() === tpl.text
+                                ? ''
+                                : cur.trim()
+                                  ? `${cur.trim()}\n${tpl.text}`
+                                  : tpl.text,
+                            )
+                          }
+                          className={cn(
+                            chromeText.xs,
+                            RADIUS_CTRL,
+                            focusRing,
+                            'border px-2 py-0.5 font-medium transition-colors',
+                            active
+                              ? 'border-[var(--eh-line)] bg-[var(--eh-soft)] text-[var(--eh-ink)]'
+                              : 'border-edge bg-panel2 text-ink2 hover:border-edge2 hover:text-ink',
+                          )}
+                        >
+                          {tpl.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               </ErpSection>
             </ErpStack>
             <DraftReview

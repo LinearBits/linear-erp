@@ -123,6 +123,7 @@ export const APPROVAL_STAGE_ROWS: EntityRows = {
       label: 'Approved by',
       type: 'enum',
       required: true,
+      defaultValue: 'supervisor',
       options: APPROVERS,
     },
     {

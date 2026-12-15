@@ -20,6 +20,7 @@ import {
 import { invalidateErpResources } from './api/useErpResource';
 import { manageControl, useErpPlatformCanManage } from './access';
 import { usePlatformRead } from './usePlatformRead';
+import { usePlatformDraft, type RegisterPlatformDraft } from './usePlatformDraft';
 import { PlatformReadNotice } from './PlatformResults';
 import { ErpPanel } from './ui';
 
@@ -91,7 +92,13 @@ const DEFAULTS: Record<string, boolean> = Object.fromEntries(
   FLAG_DEFS.map((f) => [f.name, f.defaultValue]),
 );
 
-export function PlatformFeatureFlagsTab() {
+const isPublished = (status: string) => status === 'published' || status === 'approved';
+
+export function PlatformFeatureFlagsTab({
+  onDraftGuard,
+}: {
+  readonly onDraftGuard?: RegisterPlatformDraft | undefined;
+}) {
   const toast = useToast();
   const canManage = useErpPlatformCanManage();
   const [tenantId, setTenantId] = useState('');
@@ -110,8 +117,7 @@ export function PlatformFeatureFlagsTab() {
   const locked = !ready || busy || revisions.loading;
 
   const baseline = useMemo(() => {
-    const list = revisions.data ?? [];
-    const live = list.find((r) => String(r.status ?? '').toLowerCase() === 'approved') ?? list[0];
+    const live = revisions.data?.find((r) => isPublished(String(r.status ?? '').toLowerCase()));
     const fromRev = live?.flags ?? live?.payload?.flags ?? {};
     return { ...DEFAULTS, ...fromRev };
   }, [revisions.data]);
@@ -120,6 +126,11 @@ export function PlatformFeatureFlagsTab() {
   const dirty = useMemo(
     () => FLAG_DEFS.some((f) => Boolean(current[f.name]) !== Boolean(baseline[f.name])),
     [current, baseline],
+  );
+  const { guard, prompt } = usePlatformDraft(
+    canManage && dirty,
+    onDraftGuard,
+    'Leaving discards your changes to these feature flags.',
   );
 
   const visibleDefs = useMemo(() => {
@@ -142,11 +153,11 @@ export function PlatformFeatureFlagsTab() {
         summary.trim() || 'Feature flag update',
         tenantId || undefined,
       );
-      toast.push('Feature flag revision submitted.', 'success');
+      toast.push('Feature flags updated.', 'success');
       setOverrides(null);
       invalidateErpResources('platform:feature-flags:');
     } catch (err) {
-      toast.push(err instanceof Error ? err.message : 'Could not submit feature flags.', 'error');
+      toast.push(err instanceof Error ? err.message : 'Could not save feature flags.', 'error');
     } finally {
       setBusy(false);
     }
@@ -188,11 +199,15 @@ export function PlatformFeatureFlagsTab() {
               disabled={busy}
               className={cn(INPUT_CLS, 'h-8 w-48')}
               value={tenantId}
-              onChange={(e) => {
-                setTenantId(e.target.value);
-                setDecisionNote('');
-                setSummary('Platform operator feature flag update');
-                setOverrides(null);
+              onChange={(event) => {
+                const next = event.target.value;
+                if (next === tenantId) return;
+                guard(() => {
+                  setTenantId(next);
+                  setDecisionNote('');
+                  setSummary('Platform operator feature flag update');
+                  setOverrides(null);
+                });
               }}
             >
               <option value="">Platform defaults</option>
@@ -297,7 +312,7 @@ export function PlatformFeatureFlagsTab() {
                   icon={<Save className="size-3.5" />}
                   onClick={() => void handleSubmit()}
                 >
-                  {busy ? 'Submitting…' : 'Submit revision'}
+                  {busy ? 'Saving…' : 'Save flags'}
                 </Btn>
               </div>
             </div>
@@ -327,7 +342,7 @@ export function PlatformFeatureFlagsTab() {
                       <Flag aria-hidden="true" className="me-1 inline size-3.5 text-ink3" />
                       {rev.version ? `v${rev.version}` : rev.id.slice(0, 8)}
                     </span>
-                    <Chip tone={st === 'approved' ? 'good' : st === 'rejected' ? 'bad' : 'warn'}>
+                    <Chip tone={isPublished(st) ? 'good' : st === 'rejected' ? 'bad' : 'warn'}>
                       {st}
                     </Chip>
                   </div>
@@ -379,6 +394,7 @@ export function PlatformFeatureFlagsTab() {
           </ul>
         </ErpPanel>
       )}
+      {prompt}
     </div>
   );
 }

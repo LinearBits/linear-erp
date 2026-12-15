@@ -1,5 +1,6 @@
 import { callForRecord } from '@erp/components/entityActions';
 import { defineEntitySurface } from '@erp/kit/entity';
+import { EXCHANGE_RATE_SOURCE_OPTIONS, ISO_CURRENCY_OPTIONS } from '@erp/kit/formDefaults';
 import { TAX_RETURN_TYPES } from './lib/taxFiling';
 
 export const costCentersSurface = defineEntitySurface({
@@ -47,13 +48,22 @@ export const exchangeRatesSurface = defineEntitySurface({
   allowEdit: true,
   allowDelete: true,
   fields: [
-    { key: 'effective_date', label: 'Effective', type: 'date', required: true, column: true },
+    {
+      key: 'effective_date',
+      label: 'Effective',
+      type: 'date',
+      required: true,
+      column: true,
+      defaultFrom: 'today',
+    },
     {
       key: 'from_currency',
       label: 'From',
       type: 'text',
       required: true,
       column: true,
+      defaultValue: 'USD',
+      suggestions: ISO_CURRENCY_OPTIONS,
       placeholder: 'USD',
       hint: 'Three-letter currency code.',
     },
@@ -63,6 +73,8 @@ export const exchangeRatesSurface = defineEntitySurface({
       type: 'text',
       required: true,
       column: true,
+      defaultFrom: 'companyCurrency',
+      suggestions: ISO_CURRENCY_OPTIONS,
       placeholder: 'EGP',
       hint: 'Usually the company currency.',
     },
@@ -74,7 +86,14 @@ export const exchangeRatesSurface = defineEntitySurface({
       column: true,
       hint: 'One unit of the from currency is this many units of the to currency.',
     },
-    { key: 'source', label: 'Source', type: 'text', column: true, defaultValue: 'manual' },
+    {
+      key: 'source',
+      label: 'Source',
+      type: 'text',
+      column: true,
+      defaultValue: 'manual',
+      suggestions: EXCHANGE_RATE_SOURCE_OPTIONS,
+    },
     { key: 'notes', label: 'Notes', type: 'longtext', column: false },
   ],
 });
@@ -137,6 +156,7 @@ export const fiscalPeriodsSurface = defineEntitySurface({
       label: 'Year',
       type: 'text',
       column: true,
+      defaultFrom: 'currentYear',
       placeholder: '2026',
       editableIn: ['open'],
     },
@@ -146,6 +166,7 @@ export const fiscalPeriodsSurface = defineEntitySurface({
       type: 'date',
       required: true,
       column: true,
+      defaultFrom: 'monthStart',
       editableIn: ['open'],
     },
     {
@@ -154,6 +175,7 @@ export const fiscalPeriodsSurface = defineEntitySurface({
       type: 'date',
       required: true,
       column: true,
+      defaultFrom: 'monthEnd',
       editableIn: ['open'],
     },
     {
@@ -272,6 +294,7 @@ export const currenciesSurface = defineEntitySurface({
   titleField: 'name',
   defaultSort: 'name',
   searchFields: ['code', 'name', 'symbol'],
+  lockedWhen: { is_system: true },
   allowCreate: true,
   allowEdit: true,
   fields: [
@@ -294,5 +317,6 @@ export const currenciesSurface = defineEntitySurface({
       defaultValue: 2,
     },
     { key: 'is_active', label: 'Active', type: 'boolean', column: true, defaultValue: true },
+    { key: 'is_system', label: 'Built in', type: 'boolean', column: false, readOnly: true },
   ],
 });

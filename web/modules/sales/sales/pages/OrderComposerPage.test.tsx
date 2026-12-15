@@ -31,7 +31,15 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: vi.fn(),
   useErpResource: (key: string) => ({
     data: {
-      items: key.startsWith('entity:ProductVariant:') ? [{ id: 'variant', name: 'Blue' }] : [],
+      items:
+        key === 'entity:ProductVariant:composer:sole-product'
+          ? [{ id: 'variant', name: 'Blue' }]
+          : key.startsWith('entity:ProductVariant:')
+            ? [
+                { id: 'variant', name: 'Blue' },
+                { id: 'variant-2', name: 'Red' },
+              ]
+            : [],
     },
     error: null,
   }),
@@ -265,6 +273,18 @@ describe('OrderComposerPage', () => {
       expect.objectContaining({
         items: [expect.objectContaining({ product_id: 'product', description: 'Shirt' })],
       }),
+    );
+  });
+
+  it('auto-selects the sole active variant and quotes its price', async () => {
+    renderComposer();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Product' }), {
+      target: { value: 'sole-product' },
+    });
+    const variant = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Variant' });
+    await waitFor(() => expect(variant.value).toBe('variant'));
+    await waitFor(() =>
+      expect(screen.getByLabelText<HTMLInputElement>('Unit price').value).toBe('14'),
     );
   });
 

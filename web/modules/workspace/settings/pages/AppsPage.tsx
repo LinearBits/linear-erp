@@ -1,22 +1,17 @@
-import { useMemo, useState, type ReactNode } from 'react';
-import { LayoutGrid, List, Lock, Puzzle } from 'lucide-react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { LayoutGrid, List, Puzzle, Settings2 } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, EmptyState, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { erpRequest } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { useErpCan, useErpCompany } from '@erp/hooks/useErpSession';
+import { useErpConfiguration } from '@erp/hooks/useErpConfiguration';
 import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { useViewMode } from '@erp/hooks/useScreenPref';
+import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
-import {
-  ErpGrid,
-  ErpSection,
-  ErpStack,
-  ErpSwitch,
-  ErpToolbar,
-  ViewToggle,
-} from '@erp/components/PageKit';
+import { ErpGrid, ErpSection, ErpStack, ErpToolbar, ViewToggle } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { ConfirmDialog } from '@erp/components/Sheet';
 import { countApps, groupApps, type TenantApp } from '../apps';
@@ -28,7 +23,7 @@ const APP_STATES = ['all', 'enabled', 'available', 'excluded'] as const;
 type AppState = (typeof APP_STATES)[number];
 const STATE_NAMES: Record<AppState, string> = {
   all: 'All',
-  enabled: 'Enabled',
+  enabled: 'Installed',
   available: 'Available',
   excluded: 'Outside plan',
 };
@@ -40,91 +35,84 @@ const LAYOUT_OPTIONS = [
   { value: 'grid', label: 'Cards', icon: LayoutGrid },
 ] as const;
 
-function rowClass(layout: AppsLayout): string {
-  return layout === 'grid'
-    ? 'h-full rounded-[var(--radius)] border border-edge bg-panel p-[var(--erp-panel-pad,0.75rem)]'
-    : 'px-[var(--erp-panel-pad,0.75rem)] py-2.5';
-}
-
-function AppTitle({ app }: { readonly app: TenantApp }) {
-  return (
-    <span className="flex min-w-0 items-center gap-2 font-medium text-ink">
-      <span className="truncate">{app.title}</span>
-      {app.beta && (
-        <Chip tone="accent" icon={null}>
-          Beta
-        </Chip>
-      )}
-    </span>
-  );
-}
-
-function AppDescription({ app, layout }: { readonly app: TenantApp; readonly layout: AppsLayout }) {
-  return (
-    <span
-      className={cn(
-        'block',
-        layout === 'grid' ? 'line-clamp-3 [overflow-wrap:anywhere]' : '[overflow-wrap:anywhere]',
-      )}
-      title={app.description}
-    >
-      {app.description}
-    </span>
-  );
-}
-
-/** An app the company may switch: its name and description label the switch. */
-function AppSwitchRow({
+function AppRow({
   app,
   layout,
+  path,
+  canManage,
   pending,
   disabled,
   onToggle,
 }: {
   readonly app: TenantApp;
   readonly layout: AppsLayout;
+  readonly path?: string | undefined;
+  readonly canManage: boolean;
   readonly pending: boolean;
   readonly disabled: boolean;
   readonly onToggle: (app: TenantApp) => void;
 }) {
+  const canToggle = canManage && app.role === 'optional' && (app.enabled || app.canEnable);
+  const action = app.enabled ? 'Deactivate' : 'Activate';
   return (
-    <li className={rowClass(layout)}>
-      <ErpSwitch
-        label={<AppTitle app={app} />}
-        hint={app.description ? <AppDescription app={app} layout={layout} /> : undefined}
-        accessibleLabel={app.title}
-        checked={app.enabled}
-        busy={pending}
-        disabled={disabled}
-        onChange={() => onToggle(app)}
-      />
-    </li>
-  );
-}
-
-/** An app the company cannot switch here, with a chip saying why. */
-function AppRow({
-  app,
-  layout,
-  children,
-}: {
-  readonly app: TenantApp;
-  readonly layout: AppsLayout;
-  readonly children: ReactNode;
-}) {
-  return (
-    <li className={cn('flex items-center gap-3', rowClass(layout))}>
-      <div className="min-w-0 flex-1">
-        <p className={cn(chromeText.sm, 'flex')}>
-          <AppTitle app={app} />
-        </p>
+    <li
+      className={cn(
+        'flex min-w-0 flex-col gap-3 p-[var(--erp-panel-pad,0.75rem)]',
+        layout === 'grid'
+          ? 'h-full rounded-[var(--radius)] border border-edge bg-panel'
+          : 'sm:flex-row sm:items-center sm:justify-between',
+      )}
+    >
+      <div className="min-w-0 flex-1 space-y-1">
+        <h3 className={cn(chromeText.sm, 'flex flex-wrap items-center gap-2 font-medium text-ink')}>
+          <span className="break-words">{app.title}</span>
+          {app.beta && (
+            <Chip tone="accent" icon={null}>
+              Beta
+            </Chip>
+          )}
+          {app.role === 'essential' && (
+            <Chip tone="muted" icon={null}>
+              Built in
+            </Chip>
+          )}
+        </h3>
         {app.description && (
-          <p className={cn(chromeText.xs, 'text-ink3')}>
-            <AppDescription app={app} layout={layout} />
+          <p className={cn(chromeText.xs, 'text-ink3 [overflow-wrap:anywhere]')}>
+            {app.description}
           </p>
         )}
       </div>
-      {children}
+      {(path || canToggle) && (
+        <div
+          className={cn(
+            'flex flex-wrap items-center gap-1.5',
+            layout === 'list' && 'sm:justify-end',
+          )}
+          data-print="hide"
+        >
+          {path && (
+            <ButtonLink
+              to={path}
+              aria-label={`Configure ${app.title}`}
+              icon={<Settings2 aria-hidden="true" className="size-3.5" />}
+            >
+              Configure
+            </ButtonLink>
+          )}
+          {canToggle && (
+            <Btn
+              variant={app.enabled ? 'quiet' : 'ghost'}
+              aria-label={`${action} ${app.title}`}
+              loading={pending}
+              disabled={disabled}
+              onClick={() => onToggle(app)}
+            >
+              {action}
+            </Btn>
+          )}
+        </div>
+      )}
     </li>
   );
 }
@@ -135,7 +123,6 @@ function AppSection({
   count,
   layout,
   search,
-  landmark = false,
   children,
 }: {
   readonly title: string;
@@ -143,7 +130,6 @@ function AppSection({
   readonly count: number;
   readonly layout: AppsLayout;
   readonly search: string;
-  readonly landmark?: boolean | undefined;
   readonly children: ReactNode;
 }) {
   return (
@@ -151,7 +137,6 @@ function AppSection({
       title={title}
       description={hint}
       count={count}
-      landmark={landmark}
       padded={layout === 'grid'}
       resetKeys={[search]}
     >
@@ -168,24 +153,24 @@ function AppSection({
   );
 }
 
-/**
- * Settings → Apps: the company's optional apps with on/off switches. A switch
- * calls `POST /plugins/toggle/{id}` (platform:manage), then the bootstrap is
- * read again so the rail follows at once.
- */
 export default function AppsPage() {
   const toast = useToast();
   const can = useErpCan();
-  const companyName = useErpCompany()?.name ?? 'this company';
+  const { appPath } = useErpConfiguration();
+  const scope = useErpCompany()?.name ?? 'this workspace';
   const canManage = can('platform:manage');
   const [search, setSearch] = useQueryText('q');
-  const [state, setState] = useQueryParam<AppState>('state', 'all', { allowed: APP_STATES });
-  const [layout, setLayout] = useViewMode<AppsLayout>(LAYOUTS, 'list');
+  const [state, setState] = useQueryParam<AppState>('state', 'all', {
+    allowed: APP_STATES,
+  });
+  const [layout, setLayout] = useViewMode<AppsLayout>(LAYOUTS, 'grid');
+  const searchRef = useRef<HTMLInputElement>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [turningOff, setTurningOff] = useState<TenantApp | null>(null);
 
   const catalogue = useAppCatalogue(true);
+  const changing = pendingId !== null || catalogue.loading || catalogue.error !== null;
   const apps = useMemo(() => catalogue.data ?? [], [catalogue.data]);
   const matches = useMemo(() => groupApps(apps, search), [apps, search]);
   const { on, available } = countApps(matches);
@@ -195,16 +180,31 @@ export default function AppsPage() {
     available,
     excluded: matches.notInPlan.length,
   };
-  const groups = {
-    alwaysOn: state === 'all' || state === 'enabled' ? matches.alwaysOn : [],
-    notInPlan: state === 'all' || state === 'excluded' ? matches.notInPlan : [],
-    switchable: matches.switchable.filter(
-      (app) => state === 'all' || state === (app.enabled ? 'enabled' : 'available'),
-    ),
-  };
-  const total = groups.switchable.length + groups.notInPlan.length + groups.alwaysOn.length;
+  const groups = [
+    {
+      state: 'enabled',
+      hint: canManage ? 'Configure installed apps and deactivate optional apps.' : undefined,
+      apps: [...matches.alwaysOn, ...matches.switchable.filter((app) => app.enabled)].sort(
+        (left, right) => left.title.localeCompare(right.title),
+      ),
+    },
+    {
+      state: 'available',
+      hint: 'Activate optional apps included in your plan.',
+      apps: matches.switchable.filter((app) => !app.enabled),
+    },
+    {
+      state: 'excluded',
+      hint: 'These apps require a different plan.',
+      apps: matches.notInPlan,
+    },
+  ] as const;
+  const visibleGroups = groups.filter(
+    (group) => group.apps.length > 0 && (state === 'all' || state === group.state),
+  );
 
   const toggle = async (app: TenantApp) => {
+    if (!canManage || changing) return;
     const enabled = !app.enabled;
     setPendingId(app.id);
     setError(null);
@@ -215,7 +215,8 @@ export default function AppsPage() {
       });
       invalidateErpResources('settings:apps');
       invalidateErpResources('bootstrap');
-      toast.push(`${app.title} is ${enabled ? 'on' : 'off'}`, 'success');
+      toast.push(`${app.title} ${enabled ? 'activated' : 'deactivated'}`, 'success');
+      if (enabled) searchRef.current?.focus();
     } catch (err) {
       setError(errorText(err, `${app.title} could not be changed. Try again.`));
     } finally {
@@ -224,17 +225,12 @@ export default function AppsPage() {
     }
   };
 
-  const request = (app: TenantApp) => {
-    if (app.enabled) setTurningOff(app);
-    else void toggle(app);
-  };
-
   return (
     <ErpPage
       icon={Puzzle}
       eyebrow="Settings"
       title="Apps"
-      description={`Turn apps on or off for ${companyName}. A change applies at once for everyone in the company, and turning an app off keeps its data.`}
+      description={`Manage app availability and open configuration for ${scope}.`}
       actions={
         <RefreshButton
           loading={catalogue.loading}
@@ -243,9 +239,19 @@ export default function AppsPage() {
         />
       }
     >
-      <ErpStack className={cn(layout === 'list' && 'max-w-3xl')}>
-        {!canManage && <ReadOnlyNote>Only an owner or admin can turn apps on or off.</ReadOnlyNote>}
+      <ErpStack className={cn(layout === 'list' && 'max-w-5xl')}>
+        {!canManage && (
+          <ReadOnlyNote>Only an owner or admin can activate or deactivate apps.</ReadOnlyNote>
+        )}
         {error && <ErpFormError>{error}</ErpFormError>}
+        {catalogue.error && catalogue.data && (
+          <LoadFailed
+            title="Could not refresh app availability"
+            error={catalogue.error}
+            onRetry={catalogue.reload}
+            quiet
+          />
+        )}
         <ErpToolbar
           label="Find and arrange apps"
           sticky
@@ -256,6 +262,7 @@ export default function AppsPage() {
               onClear={() => setSearch('')}
               label="Search apps"
               className="w-full max-w-sm"
+              inputRef={searchRef}
               slashFocus
             />
           }
@@ -310,7 +317,7 @@ export default function AppsPage() {
               ))}
             </ErpStack>
           </ErpSection>
-        ) : total === 0 && state !== 'all' && (counts.all > 0 || !search.trim()) ? (
+        ) : visibleGroups.length === 0 && state !== 'all' && (counts.all > 0 || !search.trim()) ? (
           <NoMatches
             title={`No apps in “${STATE_NAMES[state]}”`}
             hint={
@@ -321,14 +328,14 @@ export default function AppsPage() {
             onClear={() => setState(null)}
             clearLabel="Show all statuses"
           />
-        ) : total === 0 && search.trim() ? (
+        ) : visibleGroups.length === 0 && search.trim() ? (
           <NoMatches
             title={`No app matches “${search.trim()}”`}
             hint="Try part of an app’s name, or a word for what it does."
             onClear={() => setSearch('')}
             clearLabel="Clear search"
           />
-        ) : total === 0 ? (
+        ) : visibleGroups.length === 0 ? (
           <ErpSection>
             <EmptyState
               icon={<Puzzle />}
@@ -342,79 +349,46 @@ export default function AppsPage() {
             />
           </ErpSection>
         ) : (
-          <>
-            {groups.switchable.length > 0 && (
-              <AppSection
-                title="Apps"
-                hint="Switch on what the company uses."
-                count={groups.switchable.length}
-                layout={layout}
-                search={search}
-                landmark
-              >
-                {groups.switchable.map((app) => (
-                  <AppSwitchRow
-                    key={app.id}
-                    app={app}
-                    layout={layout}
-                    pending={pendingId === app.id}
-                    disabled={
-                      !canManage ||
-                      (pendingId !== null && pendingId !== app.id) ||
-                      (!app.enabled && !app.canEnable)
-                    }
-                    onToggle={request}
-                  />
-                ))}
-              </AppSection>
-            )}
-            {groups.notInPlan.length > 0 && (
-              <AppSection
-                title="Not in your plan"
-                hint="Your plan does not include these apps, so they cannot be turned on here."
-                count={groups.notInPlan.length}
-                layout={layout}
-                search={search}
-              >
-                {groups.notInPlan.map((app) => (
-                  <AppRow key={app.id} app={app} layout={layout}>
-                    <Chip tone="muted" icon={<Lock className="size-3" />}>
-                      Not in plan
-                    </Chip>
-                  </AppRow>
-                ))}
-              </AppSection>
-            )}
-            {groups.alwaysOn.length > 0 && (
-              <AppSection
-                title="Always on"
-                hint="The core of every workspace."
-                count={groups.alwaysOn.length}
-                layout={layout}
-                search={search}
-              >
-                {groups.alwaysOn.map((app) => (
-                  <AppRow key={app.id} app={app} layout={layout}>
-                    <Chip tone="good" icon={null}>
-                      On
-                    </Chip>
-                  </AppRow>
-                ))}
-              </AppSection>
-            )}
-          </>
+          visibleGroups.map((group) => (
+            <AppSection
+              key={group.state}
+              title={STATE_NAMES[group.state]}
+              hint={group.hint}
+              count={group.apps.length}
+              layout={layout}
+              search={search}
+            >
+              {group.apps.map((app) => (
+                <AppRow
+                  key={app.id}
+                  app={app}
+                  layout={layout}
+                  path={app.enabled ? appPath(app.id) : undefined}
+                  canManage={canManage}
+                  pending={pendingId === app.id}
+                  disabled={changing}
+                  onToggle={(selected) => {
+                    if (selected.enabled) setTurningOff(selected);
+                    else void toggle(selected);
+                  }}
+                />
+              ))}
+            </AppSection>
+          ))
         )}
       </ErpStack>
 
       <ConfirmDialog
         open={turningOff !== null}
-        title={`Turn off ${turningOff?.title ?? 'this app'}?`}
-        body={`${turningOff?.title ?? 'The app'} leaves the menu for everyone in ${companyName}. Nothing is deleted${
+        title={`Deactivate ${turningOff?.title ?? 'this app'}?`}
+        body={`This removes ${turningOff?.title ?? 'the app'} from the menu for everyone in ${scope}. Its data is kept.${
           turningOff && !turningOff.canEnable
-            ? ', but it is not in your plan: once it is off, you cannot turn it back on yourself.'
-            : ': turn it back on any time and everything is still there.'
+            ? ' A plan that includes this app is required to activate it again.'
+            : ''
         }`}
-        confirmLabel="Turn off"
+        confirmLabel="Deactivate"
+        busyLabel="Deactivating…"
+        restoreFocusTo={searchRef}
         busy={pendingId !== null}
         onConfirm={() => turningOff && void toggle(turningOff)}
         onClose={() => setTurningOff(null)}

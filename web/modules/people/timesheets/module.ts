@@ -114,6 +114,7 @@ export default defineModule({
           type: 'date',
           required: true,
           column: true,
+          defaultFrom: 'weekStart',
           editableIn: OPEN,
         },
         {
@@ -122,6 +123,7 @@ export default defineModule({
           type: 'date',
           required: true,
           column: true,
+          defaultFrom: 'weekEnd',
           editableIn: OPEN,
         },
         {
@@ -177,7 +179,14 @@ export default defineModule({
           column: true,
           readOnly: true,
         },
-        { key: 'work_date', label: 'Date', type: 'date', required: true, column: true },
+        {
+          key: 'work_date',
+          label: 'Date',
+          type: 'date',
+          required: true,
+          column: true,
+          defaultFrom: 'today',
+        },
         { key: 'clock_in', label: 'Clock in', type: 'datetime', column: true },
         { key: 'clock_out', label: 'Clock out', type: 'datetime', column: true },
         {
@@ -214,6 +223,7 @@ export default defineModule({
           label: 'Timesheet',
           type: 'ref',
           refEntity: 'Timesheet',
+          autoSelect: 'sole',
           required: true,
           column: false,
         },

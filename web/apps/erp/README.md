@@ -133,6 +133,12 @@ export default defineModule({
 });
 ```
 
+Settings gathers company controls under **App configuration**. Available apps also link there from
+their navigation and installed app cards. A manifest page named `settings` or `configuration`
+appears automatically. Add existing setup records or shared company settings to
+[`shell/applicationConfiguration.ts`](shell/applicationConfiguration.ts) when they belong in that
+directory. Links resolve against the active suite, enabled apps, and route permissions.
+
 - **Composable suite bundling.** Every manifest declares `suite: ErpSuiteId` (shared with `@linearbits/sdk` and mirrored in `backend/erp/internal/suites/catalog.go`). Set `VITE_ERP_SUITES=commerce,supply` to build only those domain suites (always retaining `kernel`); `viteErpSuites.mts` strips unrequested suites before Rollup/Rolldown module resolution and splits output into `erp-core` plus per-suite `erp-suite-<suite>` chunks holding the suite's manifests; each page keeps its own lazy chunk, so a heavy page loads only when opened.
 
 - An **entity surface** is a full screen: search, sort, paging, a detail sheet, and create, edit, and
@@ -151,6 +157,14 @@ export default defineModule({
   built-in rows read-only; `detail: false` keeps raw bodies out of the detail sheet. An action's
   `input` asks for one value (a person to assign, an amount) with the form's own control.
   `invalidates` names other cached reads a write must refresh (`['bootstrap']` for companies).
+- **Defaults, form presets, and starter galleries.** Fields support static `defaultValue`, dynamic
+  `defaultFrom` (`'today'`, `'weekStart'`, `'monthStart'`, `'yearStart'`, `'currentYear'`,
+  `'companyCurrency'`, `'companyTimezone'`), `suggestions` (a `<select>` with curated choices plus
+  `"Other…"` custom entry), `autoSelect` (`'default' | 'sole'`) on `ref` fields for create forms,
+  and `refValueField` (e.g. `'abbreviation'` on `UnitOfMeasure` to store unit codes via
+  `UnitValuePicker`). Surfaces declare `presets` (`EntityFormPreset[]`) for quick-fill template
+  chips on new-record forms and `starterTemplates` (`EntityStarterTemplate[]`) for 1-click starter
+  catalogs in empty tables and the toolbar's `Templates` drawer.
 - Lists, status tabs, and `baseFilter` go through `POST /entities/<Entity>/filter`, which enforces
   the entity's indexed-filter allowlist. Edits send only the changed fields with
   `__if_updated_at`, so a concurrent save fails with 412 instead of being overwritten.

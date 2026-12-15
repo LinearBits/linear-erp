@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { collectPages } from '@erp/kit/collectPages';
 import { listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
@@ -15,6 +15,7 @@ type DraftLine = ReturnType<typeof newLine>;
 export function useDraftLines(kind: 'purchase' | 'rfq') {
   const [lines, setLines] = useState(() => [newLine()]);
   const [removed, setRemoved] = useState<{ line: DraftLine; index: number } | null>(null);
+  const autoPicked = useRef(new Set<string>());
   const productIds = [...new Set(lines.map((line) => line.product).filter(Boolean))].sort();
   const variants = useErpResource(
     productIds.length ? `entity:ProductVariant:${kind}:${JSON.stringify(productIds)}` : null,
@@ -34,6 +35,32 @@ export function useDraftLines(kind: 'purchase' | 'rfq') {
   );
   const byProduct = (id: string) =>
     variants.data?.items.filter((v) => v['product_id'] === id) ?? [];
+
+  useEffect(() => {
+    const items = variants.data?.items;
+    if (!items) return;
+    const patches = new Map<string, string>();
+    for (const line of lines) {
+      if (!line.product || line.variant) continue;
+      const token = `${line.key}:${line.product}`;
+      if (autoPicked.current.has(token)) continue;
+      const active = items.filter(
+        (v) => v['product_id'] === line.product && v['is_active'] !== false && !v['archived'],
+      );
+      if (active.length === 1 && typeof active[0]?.id === 'string') {
+        autoPicked.current.add(token);
+        patches.set(line.key, active[0].id);
+      }
+    }
+    if (patches.size > 0) {
+      setLines((current) =>
+        current.map((item) => {
+          const picked = patches.get(item.key);
+          return picked && !item.variant ? { ...item, variant: picked } : item;
+        }),
+      );
+    }
+  }, [lines, variants.data]);
 
   const complete = (line: DraftLine) => {
     if (

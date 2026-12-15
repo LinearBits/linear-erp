@@ -25,13 +25,13 @@ import { useFocusRescue } from '@erp/components/focusRescue';
 import { errorText } from '../../lib/errors';
 import { profileLink } from '../../links';
 import {
-  missingStandardItems,
   ONBOARDING_LINK_TYPE,
   TASK_DONE,
   TASK_OPEN,
   type ChecklistItem,
   type RosterEntry,
 } from '../../lib/people';
+import { missingPackItems, ROLE_ONBOARDING_PACKS } from './onboardingPacks';
 
 /** One person's onboarding checklist: tick steps off, add or remove them, or take the standard ones. */
 export function Checklist({
@@ -50,6 +50,7 @@ export function Checklist({
   const canAdd = canManage && can('tasks:create') && Boolean(companyId);
   const canRemove = canManage && can('tasks:delete');
   const [title, setTitle] = useState('');
+  const [packId, setPackId] = useState('standard');
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [removing, setRemoving] = useState<ChecklistItem | null>(null);
@@ -123,7 +124,8 @@ export function Checklist({
     }
   };
 
-  const standard = canAdd ? missingStandardItems(entry.items) : [];
+  const standard = canAdd ? missingPackItems(packId, entry.items) : [];
+  const activePack = ROLE_ONBOARDING_PACKS.find((p) => p.id === packId) ?? ROLE_ONBOARDING_PACKS[0]!;
   const addStandard = async (titles: readonly string[], key = 'standard') => {
     if (!companyId || busy || titles.length === 0) return;
     let added = 0;
@@ -267,11 +269,11 @@ export function Checklist({
           ))}
         </ul>
       )}
-      {standard.length > 0 && (
+      {canAdd && (
         <div ref={standardRef} className="flex flex-col gap-1.5">
-          <div className="flex items-center gap-2">
-            <span className={cn(chromeText.xs, 'flex-1 font-medium text-ink3')}>
-              Standard steps
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className={cn(chromeText.xs, 'font-medium text-ink3')}>
+              {packId === 'standard' ? 'Standard steps' : `${activePack.label} template`}
             </span>
             {standard.length > 1 && (
               <Btn
@@ -286,38 +288,72 @@ export function Checklist({
               </Btn>
             )}
           </div>
-          <ul className="flex flex-wrap gap-1.5">
-            {standard.map((title) => {
-              const key = `step:${title}`;
-              const adding = busy === key;
+          <div
+            role="group"
+            aria-label="Onboarding role templates"
+            className="flex flex-wrap gap-1"
+          >
+            {ROLE_ONBOARDING_PACKS.map((pack) => {
+              const selected = pack.id === packId;
               return (
-                <li key={title}>
-                  <button
-                    type="button"
-                    aria-busy={adding || undefined}
-                    aria-disabled={adding || undefined}
-                    disabled={busy !== null && !adding}
-                    onClick={() => void addStandard([title], key)}
-                    className={cn(
-                      chromeText.xs,
-                      focusRing,
-                      'inline-flex items-center gap-1 rounded-full border border-dashed border-edge2 px-2 py-0.5 text-ink2 hover:border-[var(--eh)] hover:text-ink disabled:opacity-50',
-                    )}
-                  >
-                    {adding ? (
-                      <Loader2
-                        aria-hidden="true"
-                        className="size-3 animate-spin motion-reduce:animate-none"
-                      />
-                    ) : (
-                      <Plus aria-hidden="true" className="size-3" />
-                    )}
-                    {title}
-                  </button>
-                </li>
+                <button
+                  key={pack.id}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => setPackId(pack.id)}
+                  className={cn(
+                    chromeText.xs,
+                    RADIUS_CTRL,
+                    focusRing,
+                    'border px-2 py-0.5 font-medium transition-colors',
+                    selected
+                      ? 'border-[var(--eh-line)] bg-[var(--eh-soft)] text-[var(--eh-ink)]'
+                      : 'border-edge bg-panel2 text-ink3 hover:text-ink',
+                  )}
+                >
+                  {pack.label}
+                </button>
               );
             })}
-          </ul>
+          </div>
+          {standard.length > 0 ? (
+            <ul className="flex flex-wrap gap-1.5">
+              {standard.map((title) => {
+                const key = `step:${title}`;
+                const adding = busy === key;
+                return (
+                  <li key={title}>
+                    <button
+                      type="button"
+                      aria-busy={adding || undefined}
+                      aria-disabled={adding || undefined}
+                      disabled={busy !== null && !adding}
+                      onClick={() => void addStandard([title], key)}
+                      className={cn(
+                        chromeText.xs,
+                        focusRing,
+                        'inline-flex items-center gap-1 rounded-full border border-dashed border-edge2 px-2 py-0.5 text-ink2 hover:border-[var(--eh)] hover:text-ink disabled:opacity-50',
+                      )}
+                    >
+                      {adding ? (
+                        <Loader2
+                          aria-hidden="true"
+                          className="size-3 animate-spin motion-reduce:animate-none"
+                        />
+                      ) : (
+                        <Plus aria-hidden="true" className="size-3" />
+                      )}
+                      {title}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className={cn(chromeText.xs, 'm-0 text-ink3')}>
+              All {activePack.label.toLowerCase()} template steps are on this checklist.
+            </p>
+          )}
         </div>
       )}
       {canAdd && (

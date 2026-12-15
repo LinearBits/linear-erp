@@ -81,7 +81,7 @@ export function RailSearch({
           onClick={clear}
           className={cn(
             focusRing,
-            'absolute inset-y-0 end-0 grid w-8 place-items-center rounded text-ink3 hover:text-ink',
+            'erp-rail__clear absolute inset-y-0 end-0 grid w-8 place-items-center rounded text-ink3 hover:text-ink',
           )}
         >
           <X aria-hidden="true" className="size-3.5" />

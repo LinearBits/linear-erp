@@ -1,4 +1,5 @@
 import { defineEntitySurface } from '@erp/kit/entity';
+import { RECEIPT_TEMPLATE_STARTERS } from './lib/receiptStarters';
 
 /**
  * The POS catalog rows people edit in the back office: registers, cash
@@ -40,6 +41,7 @@ export const registersSurface = defineEntitySurface({
       label: 'Warehouse',
       type: 'ref',
       refEntity: 'Warehouse',
+      autoSelect: 'default',
       required: true,
       column: true,
     },
@@ -123,6 +125,7 @@ export const cashReasonsSurface = defineEntitySurface({
       type: 'enum',
       required: true,
       column: true,
+      defaultValue: 'both',
       options: [
         { value: 'cash_in', label: 'Pay in', tone: 'good' },
         { value: 'cash_out', label: 'Pay out', tone: 'warn' },
@@ -131,7 +134,7 @@ export const cashReasonsSurface = defineEntitySurface({
     },
     { key: 'description', label: 'Description', type: 'longtext', column: false },
     { key: 'is_active', label: 'Active', type: 'boolean', column: true, defaultValue: true },
-    { key: 'display_order', label: 'Order', type: 'integer', column: true },
+    { key: 'display_order', label: 'Order', type: 'integer', column: true, defaultValue: 0 },
     { key: 'is_system', label: 'Built in', type: 'boolean', column: false, readOnly: true },
   ],
 });
@@ -150,6 +153,7 @@ export const receiptTemplatesSurface = defineEntitySurface({
   allowEdit: true,
   allowDelete: true,
   backendModules: ['sales'],
+  starterTemplates: RECEIPT_TEMPLATE_STARTERS,
   fields: [
     { key: 'name', label: 'Name', type: 'text', required: true, column: true },
     {
@@ -228,9 +232,22 @@ export const terminalConfigsSurface = defineEntitySurface({
   allowDelete: true,
   fields: [
     { key: 'config_name', label: 'Profile name', type: 'text', required: true, column: true },
-    { key: 'register_id', label: 'Register', type: 'ref', refEntity: 'Register', column: true },
+    {
+      key: 'register_id',
+      label: 'Register',
+      type: 'ref',
+      refEntity: 'Register',
+      autoSelect: 'sole',
+      column: true,
+    },
     { key: 'employee_id', label: 'Employee', type: 'ref', refEntity: 'Employee', column: true },
-    { key: 'idle_timeout_minutes', label: 'Idle timeout (min)', type: 'integer', column: true },
+    {
+      key: 'idle_timeout_minutes',
+      label: 'Idle timeout (min)',
+      type: 'integer',
+      column: true,
+      defaultValue: 15,
+    },
     { key: 'is_active', label: 'Active', type: 'boolean', column: true, defaultValue: true },
     { key: 'updated_at', label: 'Updated', type: 'datetime', column: true, readOnly: true },
   ],
@@ -305,6 +322,7 @@ export const modifierOptionsSurface = defineEntitySurface({
       label: 'Modifier group',
       type: 'ref',
       refEntity: 'POSModifierGroup',
+      autoSelect: 'sole',
       required: true,
       column: true,
     },

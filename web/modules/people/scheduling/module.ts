@@ -1,5 +1,6 @@
 import { CalendarCheck, CalendarRange, LayoutGrid } from 'lucide-react';
 import { defineEntitySurface } from '@erp/kit/entity';
+import { COMMON_TIMEZONE_OPTIONS } from '@erp/kit/formDefaults';
 import { defineModule } from '@linearbits/sdk';
 import { SCHEDULE_ACTIONS, SHIFT_ACTIONS } from './actions';
 
@@ -84,6 +85,7 @@ export default defineModule({
           label: 'Schedule',
           type: 'ref',
           refEntity: 'Schedule',
+          autoSelect: 'sole',
           required: true,
           column: true,
         },
@@ -157,6 +159,7 @@ export default defineModule({
           type: 'date',
           required: true,
           column: true,
+          defaultFrom: 'weekStart',
         },
         {
           key: 'end_date',
@@ -165,6 +168,7 @@ export default defineModule({
           type: 'date',
           required: true,
           column: true,
+          defaultFrom: 'weekEnd',
         },
         {
           key: 'timezone',
@@ -173,6 +177,8 @@ export default defineModule({
           type: 'text',
           required: true,
           column: true,
+          defaultFrom: 'companyTimezone',
+          suggestions: COMMON_TIMEZONE_OPTIONS,
           placeholder: 'e.g. Africa/Cairo',
         },
         {

@@ -79,6 +79,17 @@ func ShopModuleEnabledByDefault(m Manifest) bool {
 	return IsEssentialShopModule(m)
 }
 
+// ShopModuleEnabledForTenant applies the shop policy to tenant-wide overrides.
+func ShopModuleEnabledForTenant(m Manifest, stored map[string]bool) bool {
+	if IsEssentialShopModule(m) || IsShopProvider(m) {
+		return true
+	}
+	if enabled, found := stored[m.ID]; found {
+		return enabled
+	}
+	return ShopModuleEnabledByDefault(m)
+}
+
 // IsShopDefaultOn reports an optional app the shop edition ships switched on.
 func IsShopDefaultOn(m Manifest) bool {
 	_, ok := shopDefaultOnIDs[m.ID]
@@ -170,10 +181,7 @@ func (h *Host) IsModuleEnabled(ctx context.Context, reader EnablementReader, ten
 	if err != nil {
 		return false, err
 	}
-	if enabled, found := defaults[pluginID]; found {
-		return enabled, nil
-	}
-	return ShopModuleEnabledByDefault(m), nil
+	return ShopModuleEnabledForTenant(m, defaults), nil
 }
 
 func (h *Host) ValidateCompanyModules(stored map[string]bool, overrideID string, enabled bool) error {

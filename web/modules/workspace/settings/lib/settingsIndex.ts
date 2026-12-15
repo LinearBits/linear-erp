@@ -1,4 +1,5 @@
 import { erpModulePath } from '@erp/erpPaths';
+import { canReadModuleSettings } from '@erp/kit/settingsPermissions';
 import { RULE_GROUPS, type RuleGroup } from '../storeRules';
 import { POS_FEATURES } from './posSettings';
 import { SELF_SERVICE_FIELDS } from './myProfile';
@@ -19,12 +20,14 @@ export interface SettingsEntry {
   readonly section: string;
   readonly page: string;
   readonly to: string;
+  readonly alternateTo?: string | undefined;
   readonly hint?: string | undefined;
   /** Other words people use for it. */
   readonly keywords?: string | undefined;
   /** Each group is "any one of these backend modules"; every group must pass. */
   readonly needs: readonly (readonly string[])[];
   readonly permission?: string | undefined;
+  readonly moduleCategory?: string | undefined;
   /** The page scrolls to and focuses it from `?find=<label>`. */
   readonly focusable: boolean;
 }
@@ -38,6 +41,7 @@ function fromSchema(
   to: string,
   permission?: string,
   needs: readonly (readonly string[])[] = [schema.backendModules],
+  moduleCategory?: string,
 ): SettingsEntry[] {
   return schema.sections.flatMap((section) =>
     section.fields.map((field) => ({
@@ -50,6 +54,7 @@ function fromSchema(
       keywords: `${schema.title} ${field.key.replace(/_/g, ' ')}`,
       needs,
       permission,
+      moduleCategory,
       focusable: true,
     })),
   );
@@ -154,7 +159,7 @@ export function buildSettingsIndex(): SettingsEntry[] {
     ),
   );
 
-  const finance = { needs: [['accounting']], permission: 'account:view', focusable: true } as const;
+  const finance = { needs: [['finance']], permission: 'account:view', focusable: true } as const;
   out.push(
     ...plain(
       'finance',
@@ -203,19 +208,16 @@ export function buildSettingsIndex(): SettingsEntry[] {
   if (stock)
     out.push(...fromRules(stock, 'Inventory', S('inventory'), 'inventory:view', [['inventory']]));
   const purchasing = group('purchasing');
-  if (purchasing)
+  if (purchasing) {
     out.push(
-      ...fromRules(purchasing, 'Inventory', S('inventory'), 'inventory:view', [
-        ['inventory'],
+      ...fromRules(purchasing, 'Purchasing', S('purchasing'), 'purchasing:view', [
         purchasing.backendModules,
-      ]),
+      ]).map((entry) => ({ ...entry, alternateTo: S('inventory') })),
+      ...fromSchema(RECEIVING_SETTINGS, 'Purchasing', S('purchasing'), 'purchasing:view').map(
+        (entry) => ({ ...entry, alternateTo: S('inventory') }),
+      ),
     );
-  out.push(
-    ...fromSchema(RECEIVING_SETTINGS, 'Inventory', S('inventory'), 'inventory:view', [
-      ['inventory'],
-      RECEIVING_SETTINGS.backendModules,
-    ]),
-  );
+  }
 
   out.push(
     ...plain(
@@ -244,8 +246,18 @@ export function buildSettingsIndex(): SettingsEntry[] {
     ),
   );
 
-  for (const schema of MODULE_SETTINGS)
-    out.push(...fromSchema(schema, `${schema.title} settings`, S(`configure/${schema.category}`)));
+  for (const schema of MODULE_SETTINGS) {
+    out.push(
+      ...fromSchema(
+        schema,
+        `${schema.title} settings`,
+        S(`configure/${schema.category}`),
+        undefined,
+        [schema.backendModules],
+        schema.category,
+      ),
+    );
+  }
 
   out.push(
     ...plain(
@@ -381,5 +393,10 @@ export function visibleSettings(
   hasModule: (codes: readonly string[]) => boolean,
   can: (permission: string | undefined) => boolean,
 ): SettingsEntry[] {
-  return entries.filter((e) => e.needs.every((codes) => hasModule(codes)) && can(e.permission));
+  return entries.filter(
+    (entry) =>
+      entry.needs.every((codes) => hasModule(codes)) &&
+      can(entry.permission) &&
+      (!entry.moduleCategory || canReadModuleSettings(entry.moduleCategory, can)),
+  );
 }

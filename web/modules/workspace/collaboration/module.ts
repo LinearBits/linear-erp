@@ -7,6 +7,7 @@ import {
   Users,
 } from 'lucide-react';
 import { defineEntitySurface } from '@erp/kit/entity';
+import { TASK_CATEGORY_OPTIONS } from '@erp/kit/formDefaults';
 import { defineModule } from '@linearbits/sdk';
 import { projectsSurface } from './projects';
 import { PRIORITY_OPTIONS, tasksSurface } from './tasks';
@@ -22,18 +23,27 @@ const taskTemplatesSurface = defineEntitySurface({
   titleField: 'name',
   defaultSort: 'name',
   searchFields: ['name', 'category', 'title_template'],
+  lockedWhen: { is_system: true },
   allowCreate: true,
   allowEdit: true,
   allowDelete: true,
   fields: [
     { key: 'name', label: 'Template', type: 'text', required: true, column: true },
-    { key: 'category', label: 'Category', type: 'text', column: true },
+    {
+      key: 'category',
+      label: 'Category',
+      type: 'text',
+      column: true,
+      defaultValue: 'general',
+      suggestions: TASK_CATEGORY_OPTIONS,
+    },
     { key: 'title_template', label: 'Default title', type: 'text', column: true },
     {
       key: 'default_priority',
       label: 'Priority',
       type: 'enum',
       column: true,
+      defaultValue: 'medium',
       options: PRIORITY_OPTIONS,
       hint: 'Tasks made from this template start at this priority.',
     },
@@ -47,6 +57,7 @@ const taskTemplatesSurface = defineEntitySurface({
     { key: 'usage_count', label: 'Uses', type: 'integer', column: true, readOnly: true },
     { key: 'is_active', label: 'Active', type: 'boolean', column: true, defaultValue: true },
     { key: 'description_template', label: 'Body template', type: 'longtext', column: false },
+    { key: 'is_system', label: 'Built in', type: 'boolean', column: false, readOnly: true },
   ],
 });
 

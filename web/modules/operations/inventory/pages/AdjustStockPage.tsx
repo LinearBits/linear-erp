@@ -44,8 +44,12 @@ export default function AdjustStockPage() {
   const [productId, setProductId] = useState('');
   const [variantId, setVariantId] = useState('');
   const [warehouseId, setWarehouseId] = useState('');
+  const [initialWarehouseId, setInitialWarehouseId] = useState('');
+  const warehouseInteracted = useRef(false);
+  const autoVariantFor = useRef('');
   const [params] = useSearchParams();
-  const initialType = params.get('type') === 'opening' ? 'opening' : '';
+  const initialType =
+    params.get('type') === 'opening' ? 'opening' : (ADJUSTMENT_TYPES[0]?.value ?? 'add');
   const [type, setType] = useState(initialType);
   const [unitCost, setUnitCost] = useState('');
   const opening = type === 'opening';
@@ -65,7 +69,7 @@ export default function AdjustStockPage() {
   const formRef = useRef<HTMLElement>(null);
   const dirty = Boolean(
     productId ||
-    warehouseId ||
+    warehouseId !== initialWarehouseId ||
     type !== initialType ||
     unitCost.trim() ||
     quantity.trim() ||
@@ -92,6 +96,14 @@ export default function AdjustStockPage() {
       }),
   );
   const variantRows = variants.data?.items ?? [];
+  useEffect(() => {
+    if (!productId || variantId || autoVariantFor.current === productId) return;
+    const active = variantRows.filter((r) => r['is_active'] !== false && !r['archived']);
+    if (active.length === 1 && typeof active[0]?.id === 'string') {
+      autoVariantFor.current = productId;
+      setVariantId(active[0].id);
+    }
+  }, [productId, variantId, variantRows]);
   const { of: tracking, failed: trackingFailed } = useTracking([productId], [variantId]);
   const tracked = productId && tracking ? tracking(productId, variantId) : null;
   const direction = ADJUSTMENT_TYPES.find((t) => t.value === type);
@@ -240,19 +252,32 @@ export default function AdjustStockPage() {
                 ))}
               </select>
             </Field>
-            <Field label="Warehouse" required>
-              <RefPicker
-                entity="Warehouse"
-                label="Warehouse"
-                name="warehouse_id"
-                required
-                value={warehouseId}
-                onChange={(id) => {
-                  setWarehouseId(id);
-                  setSerialsOut([]);
-                }}
-              />
-            </Field>
+            <div
+              onPointerDownCapture={() => {
+                warehouseInteracted.current = true;
+              }}
+              onChangeCapture={() => {
+                warehouseInteracted.current = true;
+              }}
+            >
+              <Field label="Warehouse" required>
+                <RefPicker
+                  entity="Warehouse"
+                  label="Warehouse"
+                  name="warehouse_id"
+                  autoSelect="default"
+                  required
+                  value={warehouseId}
+                  onChange={(id) => {
+                    if (!warehouseInteracted.current && warehouseId === '' && id !== '') {
+                      setInitialWarehouseId(id);
+                    }
+                    setWarehouseId(id);
+                    setSerialsOut([]);
+                  }}
+                />
+              </Field>
+            </div>
             <Field label="Reason" required>
               <select
                 className={INPUT_CLS}

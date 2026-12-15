@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import type { ReactNode } from 'react';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetErpResourcesForTests } from '@erp-platform/api/useErpResource';
@@ -8,6 +8,7 @@ import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
 import TemplateCatalogPage from './TemplateCatalogPage';
 
 const listEntities = vi.fn();
+const createEntity = vi.fn();
 const request = vi.fn();
 
 vi.mock('@erp/components/ErpPage', async (importOriginal) => ({
@@ -30,6 +31,7 @@ vi.mock('@erp/components/ErpPage', async (importOriginal) => ({
 vi.mock('@erp/hooks/useErpSession', () => ({ useErpCan: () => () => true }));
 vi.mock('@erp-platform/api/client', () => ({
   listEntities: (...args: unknown[]) => listEntities(...args) as Promise<unknown>,
+  createEntity: (...args: unknown[]) => createEntity(...args) as Promise<unknown>,
   erpRequest: (...args: unknown[]) => request(...args) as Promise<unknown>,
   getEntity: vi.fn(),
 }));
@@ -71,8 +73,10 @@ beforeEach(() => {
   resetErpResourcesForTests();
   updateErpPrefs(() => DEFAULT_ERP_PREFS);
   listEntities.mockReset();
+  createEntity.mockReset();
   request.mockReset();
   listEntities.mockResolvedValue({ items: TEMPLATES, total: TEMPLATES.length });
+  createEntity.mockResolvedValue({ id: 't-new' });
   request.mockResolvedValue({ data: [{ name: 'company_header', content: '<h1>Co</h1>' }] });
 });
 afterEach(cleanup);
@@ -122,5 +126,22 @@ describe('TemplateCatalogPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Every template' }));
     await screen.findByRole('table', { name: 'Templates' });
     expect(screen.getByText(note)).toBeTruthy();
+  });
+
+  it('installs predefined starter layouts in one click and marks them default when none exists', async () => {
+    renderAt('?kind=quotation');
+    await screen.findByText('Commercial Quotation with Acceptance');
+    fireEvent.click(screen.getByRole('button', { name: 'Add template' }));
+    await waitFor(() =>
+      expect(createEntity).toHaveBeenCalledWith(
+        'Template',
+        expect.objectContaining({
+          name: 'Commercial Quotation with Acceptance',
+          category: 'quotation',
+          is_default: true,
+          is_active: true,
+        }),
+      ),
+    );
   });
 });

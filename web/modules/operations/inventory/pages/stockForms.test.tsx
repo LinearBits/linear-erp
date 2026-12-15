@@ -286,9 +286,14 @@ describe('AdjustStockPage', () => {
     );
   });
 
-  it('requires a variant when opening stock for a product with variants', () => {
+  it('requires a variant when opening stock for a product with multiple variants', () => {
     reads['entity:ProductVariant:of:'] = {
-      data: { items: [{ id: 'v1', name: 'Blue' }] },
+      data: {
+        items: [
+          { id: 'v1', name: 'Blue' },
+          { id: 'v2', name: 'Red' },
+        ],
+      },
       error: null,
     };
     show(AdjustStockPage, '/erp/inventory/adjust?type=opening');
@@ -300,6 +305,17 @@ describe('AdjustStockPage', () => {
     expect(variant.getAttribute('aria-invalid')).toBe('true');
     expect(screen.queryByRole('option', { name: 'The product itself' })).toBeNull();
     expect(callErpFunction).not.toHaveBeenCalled();
+  });
+
+  it('auto-selects the sole active variant for a product', async () => {
+    reads['entity:ProductVariant:of:'] = {
+      data: { items: [{ id: 'v1', name: 'Blue' }] },
+      error: null,
+    };
+    show(AdjustStockPage, '/erp/inventory/adjust');
+    type('Product', 'p1');
+    const variant = screen.getByRole('combobox', { name: 'Variant' }) as HTMLSelectElement;
+    await waitFor(() => expect(variant.value).toBe('v1'));
   });
 
   it('opens the checklist stock form and posts the entered valuation rate', async () => {

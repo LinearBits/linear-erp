@@ -48,6 +48,9 @@ export default function NewTransferPage() {
   const navigate = useNavigate();
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
+  const [autoFrom, setAutoFrom] = useState('');
+  const [autoTo, setAutoTo] = useState('');
+  const routeAutoApplied = useRef({ from: false, to: false });
   const [lines, setLines] = useState<readonly TransferLine[]>(FIRST_LINE);
   const [notes, setNotes] = useState('');
   const [receiveNow, setReceiveNow] = useState(false);
@@ -62,8 +65,8 @@ export default function NewTransferPage() {
   const formRef = useRef<HTMLElement>(null);
   const addLineRef = useRef<HTMLButtonElement>(null);
   const dirty = Boolean(
-    from ||
-    to ||
+    from !== autoFrom ||
+    to !== autoTo ||
     notes.trim() ||
     receiveNow ||
     lines.length > 1 ||
@@ -74,6 +77,39 @@ export default function NewTransferPage() {
   useEffect(() => {
     if (failedTries > 0) focusFirstInvalid(formRef.current);
   }, [failedTries]);
+
+  const activeWarehouses = useErpResource('entity:Warehouse:transfer-active', (signal) =>
+    listEntities('Warehouse', {
+      size: 10,
+      sort: 'name',
+      filter: { is_active: true },
+      fields: ['id', 'name', 'warehouse_type', 'is_active', 'archived'],
+      signal,
+    }),
+  );
+  useEffect(() => {
+    const active = (activeWarehouses.data?.items ?? []).filter(
+      (w) => w['is_active'] !== false && !w['archived'] && typeof w.id === 'string',
+    );
+    if (active.length < 2) return;
+    if (!from && !routeAutoApplied.current.from) {
+      const main = active.find((w) => w['warehouse_type'] === 'main') ?? (active.length === 2 ? active[0] : undefined);
+      if (main && typeof main.id === 'string' && main.id !== to) {
+        routeAutoApplied.current.from = true;
+        setAutoFrom(main.id);
+        setFrom(main.id);
+      }
+      return;
+    }
+    if (from && !to && active.length === 2 && !routeAutoApplied.current.to) {
+      const other = active.find((w) => w.id !== from);
+      if (other && typeof other.id === 'string') {
+        routeAutoApplied.current.to = true;
+        if (from === autoFrom) setAutoTo(other.id);
+        setTo(other.id);
+      }
+    }
+  }, [activeWarehouses.data, autoFrom, from, to]);
 
   // Most available first, so a long list cut off leaves out empty rows.
   const stock = useErpResource(from ? `entity:StockLevel:transfer:${from}` : null, (signal) =>

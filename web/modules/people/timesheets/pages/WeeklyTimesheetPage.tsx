@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarDays, ClipboardList, Send } from 'lucide-react';
 import {
   Btn,
@@ -80,6 +80,18 @@ export default function WeeklyTimesheetPage() {
   const [selectedSheetId, setSelectedSheetId] = useQueryParam('sheet', '', {
     allowed: sheetIds,
   });
+  const autoPickedSheet = useRef(false);
+  useEffect(() => {
+    if (autoPickedSheet.current || selectedSheetId !== '' || sheetRows.length === 0) return;
+    const preferred =
+      sheetRows.find((s) => isSheetOpen(sheetStatus(s))) ??
+      sheetRows.find((s) => takesHours(sheetStatus(s))) ??
+      (sheetRows.length === 1 ? sheetRows[0] : undefined);
+    if (preferred && typeof preferred.id === 'string') {
+      autoPickedSheet.current = true;
+      setSelectedSheetId(preferred.id);
+    }
+  }, [selectedSheetId, setSelectedSheetId, sheetRows]);
   const projects = useErpResource('entity:Project:weekly', (signal) =>
     listEntities('Project', { page: 1, size: 50, sort: 'name', signal }),
   );

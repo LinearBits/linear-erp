@@ -190,7 +190,7 @@ export function WorkspaceSwitcher({
         <label className="px-1">
           <span className="sr-only">Company</span>
           <select
-            className={cn(INPUT_CLS, 'erp-select h-8')}
+            className={cn(INPUT_CLS, 'erp-select erp-rail__company')}
             value={companyId}
             onChange={(e) =>
               directory.open({ tenantId: session.selection.tenantId, companyId: e.target.value })
@@ -337,7 +337,7 @@ export function PinnedScreens({
           const context = savedScreenContext(screen, pinned, module.title);
           const label = context ? `${screen.label} · ${context}` : screen.label;
           return (
-            <li key={screen.path} className="group/pin relative">
+            <li key={screen.path} className="erp-rail__pinned-row group/pin relative">
               <UnifiedLink
                 href={href}
                 exact
@@ -367,7 +367,7 @@ export function PinnedScreens({
                   onClick={() => updateErpPrefs((p) => withPinToggled(p, scopeKey, screen))}
                   className={cn(
                     focusRing,
-                    'erp-rail__unpin absolute top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded text-ink3 opacity-0 group-hover/pin:opacity-100 hover:text-ink focus-visible:opacity-100 pointer-coarse:opacity-100',
+                    'erp-rail__unpin grid place-items-center rounded text-ink3 opacity-0 group-hover/pin:opacity-100 hover:text-ink focus-visible:opacity-100',
                   )}
                 >
                   <X aria-hidden="true" className="size-3" />

@@ -86,6 +86,7 @@ export function DirectExpenseSheet({
   const [date, setDate] = useState(() => localIsoDay());
   const [reference, setReference] = useState('');
   const [sessionId, setSessionId] = useState('');
+  const autoSessionPicked = useRef(false);
   const [notes, setNotes] = useState('');
   // The approval the server asked for, and the amount and session it was asked for.
   const [asked, setAsked] = useState<{
@@ -143,6 +144,14 @@ export function DirectExpenseSheet({
         signal,
       }),
   );
+  useEffect(() => {
+    if (mode !== 'petty' || sessionId !== '' || autoSessionPicked.current) return;
+    const items = openSessions.data?.items ?? [];
+    if (items.length === 1 && typeof items[0]?.id === 'string') {
+      autoSessionPicked.current = true;
+      setSessionId(items[0].id);
+    }
+  }, [mode, openSessions.data, sessionId]);
 
   const errorOf = (key: FieldKey) => (fieldError?.key === key ? fieldError.message : undefined);
 
@@ -158,6 +167,7 @@ export function DirectExpenseSheet({
     setDescription('');
     setReference('');
     setNotes('');
+    autoSessionPicked.current = false;
     onClose();
   };
 

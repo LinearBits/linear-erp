@@ -66,7 +66,13 @@ it.each([false, true])(
     await act(async () =>
       resolve(
         hasVariant
-          ? { items: [{ id: 'small', name: 'Small', product_id: product }], total: 1 }
+          ? {
+              items: [
+                { id: 'small', name: 'Small', product_id: product },
+                { id: 'large', name: 'Large', product_id: product },
+              ],
+              total: 2,
+            }
           : { items: [], total: 0 },
       ),
     );

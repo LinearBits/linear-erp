@@ -4,6 +4,7 @@ import { localIsoDay } from '@erp/kit/days';
 import { defineEntitySurface, type ErpRecord } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
 import { callErpFunction } from '@erp-platform/api/client';
+import { BENEFIT_PLAN_PRESETS, BENEFIT_PLAN_STARTERS } from './lib/benefitPresets';
 
 /** Coverage ends on the company's today, or on its start date when it has not started yet. */
 function endCoverage(record: ErpRecord, input: { readonly reason?: string | undefined }) {
@@ -53,6 +54,8 @@ export default defineModule({
       allowCreate: true,
       allowEdit: true,
       statusTabs: ['active', 'draft', 'retired'],
+      presets: BENEFIT_PLAN_PRESETS,
+      starterTemplates: BENEFIT_PLAN_STARTERS,
       actions: [
         {
           id: 'activate',
@@ -170,6 +173,7 @@ export default defineModule({
           label: 'Plan',
           type: 'ref',
           refEntity: 'BenefitPlan',
+          autoSelect: 'sole',
           required: true,
           column: true,
         },
@@ -194,6 +198,7 @@ export default defineModule({
           type: 'date',
           required: true,
           column: true,
+          defaultFrom: 'today',
         },
         { key: 'end_date', label: 'Coverage ends', type: 'date', column: true, readOnly: true },
         {

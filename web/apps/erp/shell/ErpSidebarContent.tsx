@@ -225,7 +225,7 @@ export function ErpSidebarContent({
             {group.modules.map((module) => {
               const open = moduleOpen(module);
               const children =
-                open && !collapsed
+                open && !collapsed && module.id !== 'settings'
                   ? guestSafe(moduleScreens(module, can, enabled, viewerAccess.canViewPage))
                   : [];
               return (
@@ -300,7 +300,12 @@ export function ErpSidebarContent({
       ) : (
         <WorkspaceSwitcher collapsed={collapsed} onSelect={handleSelect} />
       )}
-      <div className={cn('flex shrink-0 gap-1.5 px-2 pt-2', collapsed && 'flex-col items-center')}>
+      <div
+        className={cn(
+          'erp-rail__tools flex shrink-0 gap-1 px-2 pt-1.5',
+          collapsed && 'flex-col items-center',
+        )}
+      >
         {onOpenPalette && (
           <button
             type="button"
@@ -312,7 +317,7 @@ export function ErpSidebarContent({
               focusRing,
               RADIUS_CTRL,
               'erp-rail__command flex min-w-0 items-center gap-2 border border-edge bg-panel px-2 text-ink3 hover:border-edge2 hover:text-ink',
-              collapsed ? 'size-9 justify-center px-0' : 'flex-1',
+              collapsed ? 'size-8 justify-center px-0' : 'flex-1',
             )}
           >
             <Command aria-hidden="true" className="size-3.5 shrink-0" />
@@ -339,7 +344,7 @@ export function ErpSidebarContent({
             className={cn(
               focusRing,
               RADIUS_CTRL,
-              'grid size-9 shrink-0 place-items-center text-ink3 hover:bg-panel2 hover:text-ink',
+              'grid size-8 shrink-0 place-items-center text-ink3 hover:bg-panel2 hover:text-ink',
               !onOpenPalette && !collapsed && 'ms-auto',
             )}
           >
@@ -503,7 +508,7 @@ export function ErpSidebarContent({
       {!isGuest && !collapsed && visible.length > 0 && (
         <footer
           aria-label="Workspace suite coverage"
-          className="flex shrink-0 items-center justify-between gap-2 border-t border-edge/70 bg-panel2/35 px-2.5 py-1.5"
+          className="flex shrink-0 items-center justify-between gap-2 border-t border-edge/70 px-2.5 py-1.5"
         >
           <span className="inline-flex min-w-0 items-center gap-1.5">
             <ProgressRingSvg

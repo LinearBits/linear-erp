@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useCallback, useRef, useState, type FormEvent } from 'react';
 import { Megaphone, Play, Trash2 } from 'lucide-react';
 import {
   Btn,
@@ -17,55 +17,37 @@ import {
   fetchPlatformAnnouncements,
   fetchPlatformDemoRequests,
   fetchPlatformDlq,
-  fetchPlatformEnablementMatrix,
   replayPlatformDlqEntry,
   savePlatformAnnouncement,
   setDemoRequestHandled,
-  togglePlatformPlugin,
+  setPlatformTenantModuleEnabled,
 } from './api/platformApi';
 import { invalidateErpResources } from './api/useErpResource';
 import { PlatformCollection } from './PlatformCollection';
 import { usePlatformRead } from './usePlatformRead';
 import { ErpPlatformAccessProvider } from './access';
-import { ErpPanel, Segments } from './ui';
+import { ErpPanel } from './ui';
 import { PlatformBillingTab } from './PlatformBillingTab';
 import { PlatformDataToolsTab } from './PlatformDataToolsTab';
 import { PlatformFeatureFlagsTab } from './PlatformFeatureFlagsTab';
 import { PlatformGovernanceTab } from './PlatformGovernanceTab';
 import { PlatformHealthTab } from './PlatformHealthTab';
 import { PlatformLogsTab } from './PlatformLogsTab';
+import { PlatformSections, type ErpPlatformTab } from './PlatformSections';
 import { PlatformTemplatesTab } from './PlatformTemplatesTab';
+import { PlatformTenantModulesTab } from './PlatformTenantModulesTab';
 import { PlatformTenantsTab } from './PlatformTenantsTab';
 import { PlatformTenantFilter, type TenantFilter } from './PlatformTenantFilter';
 import { PlatformUsersTab } from './PlatformUsersTab';
+import type { PlatformDraftGuard } from './usePlatformDraft';
 
-const ERP_PLATFORM_TABS = [
-  { value: 'tenants', label: 'Tenants' },
-  { value: 'users', label: 'Users' },
-  { value: 'billing', label: 'Billing & Plans' },
-  { value: 'plugins', label: 'Tenant Modules' },
-  { value: 'flags', label: 'Feature Flags' },
-  { value: 'logs', label: 'Logs Console' },
-  { value: 'governance', label: 'Audit & RBAC' },
-  { value: 'templates', label: 'Templates & Config' },
-  { value: 'tools', label: 'Data & Packs' },
-  { value: 'dlq', label: 'DLQ' },
-  { value: 'announcements', label: 'Announcements' },
-  { value: 'demos', label: 'Demo requests' },
-  { value: 'health', label: 'Health & DB' },
-] as const;
-
-export type ErpPlatformTab = (typeof ERP_PLATFORM_TABS)[number]['value'];
+export { isErpPlatformTab, type ErpPlatformTab } from './PlatformSections';
 
 type MutationResource =
   'platform:enablement' | 'platform:dlq' | 'platform:announcements' | 'platform:demos';
 
 function mutationKey(resource: MutationResource, id: string | null): string {
   return id === null ? resource : `${resource}:${id}`;
-}
-
-export function isErpPlatformTab(value: string | null | undefined): value is ErpPlatformTab {
-  return Boolean(value && ERP_PLATFORM_TABS.some((t) => t.value === value));
 }
 
 /** Refetches every platform-console read; the host's header Refresh button calls it. */
@@ -76,6 +58,7 @@ export function refreshErpPlatformConsole(): void {
 export function ErpPlatformConsole({
   tab: controlledTab,
   onTabChange,
+  onDirtyChange,
   canManage = false,
   isOwner = false,
   initialUserQuery,
@@ -84,6 +67,7 @@ export function ErpPlatformConsole({
 }: {
   readonly tab?: ErpPlatformTab | undefined;
   readonly onTabChange?: ((next: ErpPlatformTab) => void) | undefined;
+  readonly onDirtyChange?: ((dirty: boolean) => void) | undefined;
   readonly canManage?: boolean | undefined;
   /** The LinearBits platform owner; delegates cannot change plans, delete or read across workspaces. */
   readonly isOwner?: boolean | undefined;
@@ -96,9 +80,22 @@ export function ErpPlatformConsole({
   const [uncontrolledTab, setUncontrolledTab] = useState<ErpPlatformTab>('tenants');
   const tab = controlledTab ?? uncontrolledTab;
   const [tenant, setTenant] = useState<TenantFilter | null>(null);
+  const draftGuard = useRef<PlatformDraftGuard | null>(null);
+  const onDraftGuard = useCallback(
+    (guard: PlatformDraftGuard | null) => {
+      draftGuard.current = guard;
+      onDirtyChange?.(guard !== null);
+    },
+    [onDirtyChange],
+  );
   const setTab = (next: ErpPlatformTab) => {
-    if (onTabChange) onTabChange(next);
-    else setUncontrolledTab(next);
+    if (next === tab) return;
+    const leave = () => {
+      if (onTabChange) onTabChange(next);
+      else setUncontrolledTab(next);
+    };
+    if (draftGuard.current) draftGuard.current(leave);
+    else leave();
   };
 
   const inFlight = useRef(new Set<string>());
@@ -112,10 +109,6 @@ export function ErpPlatformConsole({
     'info',
   );
 
-  const enablement = usePlatformRead(
-    tab === 'plugins' ? 'platform:enablement' : null,
-    fetchPlatformEnablementMatrix,
-  );
   const dlq = usePlatformRead(tab === 'dlq' ? 'platform:dlq' : null, fetchPlatformDlq);
   const announcements = usePlatformRead(
     tab === 'announcements' ? 'platform:announcements' : null,
@@ -193,30 +186,7 @@ export function ErpPlatformConsole({
           />
         )}
 
-        <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium text-ink2 md:hidden">
-          Platform admin sections
-          <select
-            value={tab}
-            onChange={(event) => {
-              if (isErpPlatformTab(event.target.value)) setTab(event.target.value);
-            }}
-            className={cn(INPUT_CLS, 'min-h-11 w-full')}
-          >
-            {ERP_PLATFORM_TABS.map((item) => (
-              <option key={item.value} value={item.value}>
-                {item.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="hidden min-w-0 items-center md:flex">
-          <Segments
-            value={tab}
-            onChange={setTab}
-            options={ERP_PLATFORM_TABS}
-            label="Platform admin sections"
-          />
-        </div>
+        <PlatformSections value={tab} onChange={setTab} />
 
         {(tab === 'users' || tab === 'plugins' || tab === 'logs') && (
           <PlatformTenantFilter value={tenant} onChange={setTenant} />
@@ -239,99 +209,29 @@ export function ErpPlatformConsole({
           />
         )}
         {tab === 'billing' && <PlatformBillingTab />}
-        {tab === 'flags' && <PlatformFeatureFlagsTab />}
+        {tab === 'flags' && <PlatformFeatureFlagsTab onDraftGuard={onDraftGuard} />}
         {tab === 'logs' && <PlatformLogsTab key={tenant?.id} tenantId={tenant?.id} />}
         {tab === 'governance' && <PlatformGovernanceTab />}
-        {tab === 'templates' && <PlatformTemplatesTab />}
+        {tab === 'templates' && <PlatformTemplatesTab onDraftGuard={onDraftGuard} />}
         {tab === 'tools' && <PlatformDataToolsTab />}
         {tab === 'health' && <PlatformHealthTab />}
 
         {tab === 'plugins' && (
-          <div className="space-y-3">
-            <p className="text-xs text-ink3">
-              Toggle ERP domain modules per tenant below. The global catalog of Core, SDK, course
-              pack, and ERP domain modules lives in{' '}
-              <a href="/admin/extensions" className="font-medium text-accent hover:underline">
-                Admin → Platform → Modules
-              </a>
-              .
-            </p>
-            <PlatformCollection
-              key={tenant?.id}
-              title="Tenant Module Enablement"
-              label="tenant modules"
-              empty={tenant ? `No modules found for ${tenant.name}` : 'No tenant modules reported'}
-              read={enablement}
-              rows={enablement.data?.filter((row) => !tenant || row.tenant_id === tenant.id)}
-              terms={(row) => [row.module_code, row.tenant_id, tenant?.name]}
-              filters={[
-                { label: 'Enabled', matches: (row) => row.enabled },
-                { label: 'Disabled', matches: (row) => !row.enabled },
-              ]}
-            >
-              {(visible) => (
-                <div className="overflow-x-auto">
-                  <table
-                    aria-label="Tenant modules"
-                    className="erp-directory w-full text-left text-xs"
-                  >
-                    <thead className="border-b border-edge bg-panel2 text-ink3 uppercase">
-                      <tr>
-                        <th scope="col" className="px-3 py-2">
-                          Tenant
-                        </th>
-                        <th scope="col" className="px-3 py-2">
-                          Module
-                        </th>
-                        <th scope="col" className="px-3 py-2">
-                          Enabled
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-edge">
-                      {visible.map((row) => {
-                        const id = `${row.tenant_id}:${row.module_code}`;
-                        return (
-                          <tr key={id}>
-                            <td className="px-3 py-1.5 font-mono text-ink2">{row.tenant_id}</td>
-                            <td className="px-3 py-1.5 font-medium text-ink">{row.module_code}</td>
-                            <td className="px-3 py-1.5">
-                              <Btn
-                                size="xs"
-                                variant={row.enabled ? 'quiet' : 'ghost'}
-                                disabled={!canManage || pendingFor('platform:enablement', id)}
-                                loading={pendingFor('platform:enablement', id)}
-                                aria-pressed={row.enabled}
-                                title={`${row.enabled ? 'Disable' : 'Enable'} ${row.module_code} for ${tenant?.name || row.tenant_id}`}
-                                onClick={() =>
-                                  void runMutation({
-                                    resource: 'platform:enablement',
-                                    id,
-                                    execute: () =>
-                                      togglePlatformPlugin(
-                                        row.module_code,
-                                        !row.enabled,
-                                        row.tenant_id,
-                                      ),
-                                    success: `${row.module_code} ${row.enabled ? 'disabled' : 'enabled'} for tenant.`,
-                                    failure: 'Toggle failed.',
-                                  })
-                                }
-                              >
-                                <Chip tone={row.enabled ? 'good' : 'muted'}>
-                                  {row.enabled ? 'On' : 'Off'}
-                                </Chip>
-                              </Btn>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </PlatformCollection>
-          </div>
+          <PlatformTenantModulesTab
+            tenant={tenant}
+            canManage={canManage}
+            onSelectTenant={setTenant}
+            pendingFor={(id) => pendingFor('platform:enablement', id)}
+            onToggle={(id, row) =>
+              void runMutation({
+                resource: 'platform:enablement',
+                id,
+                execute: () => setPlatformTenantModuleEnabled(row, !row.enabled),
+                success: `${row.title || row.module_code} ${row.enabled ? 'disabled' : 'enabled'} for ${tenant?.name || row.tenant_id}.`,
+                failure: 'Toggle failed.',
+              })
+            }
+          />
         )}
 
         {tab === 'dlq' && (

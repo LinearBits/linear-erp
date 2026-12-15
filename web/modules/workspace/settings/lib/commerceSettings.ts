@@ -1,3 +1,4 @@
+import { MODULE_SETTINGS_BACKEND_MODULES } from '@erp/kit/settingsPermissions';
 import { opts } from './selectOptions';
 import type { ModuleSettingsSchema } from './settingsSchemaTypes';
 
@@ -10,7 +11,7 @@ export const SALES_SETTINGS: ModuleSettingsSchema = {
   category: 'sales',
   title: 'Sales & CRM',
   description: 'Payment terms, quotations, credit control, numbering and what invoices print.',
-  backendModules: ['sales'],
+  backendModules: MODULE_SETTINGS_BACKEND_MODULES.sales,
   sections: [
     {
       title: 'Invoices and terms',
@@ -176,7 +177,7 @@ export const TAX_SETTINGS: ModuleSettingsSchema = {
   category: 'tax',
   title: 'Tax',
   description: 'How supplier prices treat tax and how often VAT is filed.',
-  backendModules: ['tax', 'accounting'],
+  backendModules: MODULE_SETTINGS_BACKEND_MODULES.tax,
   sections: [
     {
       title: 'Tax',
@@ -209,7 +210,7 @@ export const RECEIVING_SETTINGS: ModuleSettingsSchema = {
   category: 'purchasing',
   title: 'Receiving',
   description: 'Where purchase orders and goods receipts go when they name no warehouse.',
-  backendModules: ['purchasing', 'receiving'],
+  backendModules: MODULE_SETTINGS_BACKEND_MODULES.purchasing,
   sections: [
     {
       title: 'Receiving warehouse',

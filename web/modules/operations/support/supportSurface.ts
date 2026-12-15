@@ -1,7 +1,51 @@
-import { defineEntitySurface, type ErpEntitySurface } from '@erp/kit/entity';
+import { defineEntitySurface, type ErpEntitySurface, type ErpFormPreset } from '@erp/kit/entity';
+import { SUPPORT_CHANNEL_OPTIONS } from '@erp/kit/formDefaults';
 import { callForRecord } from '@erp/components/entityActions';
 
 const OPEN = ['open', 'pending'];
+
+const SUPPORT_PRESETS: readonly ErpFormPreset[] = [
+  {
+    id: 'urgent-blocker',
+    label: 'Urgent Blocker',
+    description: 'High-severity outage or service blocker escalated immediately.',
+    values: {
+      priority: 'urgent',
+      channel: 'phone',
+      subject: 'Urgent issue blocking service',
+    },
+  },
+  {
+    id: 'order-delivery',
+    label: 'Order / Delivery Issue',
+    description: 'Missing, delayed, or damaged order requiring fulfillment follow-up.',
+    values: {
+      priority: 'high',
+      channel: 'email',
+      subject: 'Order or delivery issue',
+    },
+  },
+  {
+    id: 'billing-refund',
+    label: 'Billing / Refund',
+    description: 'Invoice discrepancy, payment check, or refund request.',
+    values: {
+      priority: 'normal',
+      channel: 'email',
+      subject: 'Billing or refund inquiry',
+    },
+  },
+  {
+    id: 'walk-in-inquiry',
+    label: 'Walk-in Inquiry',
+    description: 'In-person question or request logged at the counter.',
+    values: {
+      priority: 'low',
+      channel: 'walk_in',
+      subject: 'Walk-in customer inquiry',
+    },
+  },
+];
 
 /**
  * A help-desk ticket and a support case share one shape and one lifecycle
@@ -37,6 +81,7 @@ export function supportSurface(spec: {
     ...(spec.recordPage ? { recordPage: spec.recordPage } : {}),
     allowCreate: true,
     allowEdit: true,
+    presets: SUPPORT_PRESETS,
     fields: [
       { key: spec.numberField, label: 'Number', type: 'text', column: true, readOnly: true },
       { key: 'subject', label: 'Subject', type: 'text', required: true, column: true },
@@ -73,6 +118,8 @@ export function supportSurface(spec: {
         label: 'Came in by',
         type: 'text',
         column: false,
+        defaultValue: 'email',
+        suggestions: SUPPORT_CHANNEL_OPTIONS,
         placeholder: 'Phone, email, walk-in…',
       },
       { key: 'opened_at', label: 'Opened', type: 'datetime', column: false },

@@ -18,6 +18,7 @@ import {
 } from './paymentOptions';
 import { heldForApproval } from './lib/approvalHold';
 import { decideExpense } from './lib/expenseDecision';
+import { EXPENSE_PRESETS } from './lib/expensePresets';
 
 const PAYMENT_EDITABLE = ['pending'];
 
@@ -124,6 +125,7 @@ export const paymentsSurface = defineEntitySurface({
       label: 'Method',
       type: 'enum',
       column: true,
+      defaultValue: 'cash',
       editableIn: PAYMENT_EDITABLE,
       options: PAYMENT_METHODS,
     },
@@ -293,6 +295,7 @@ export const expensesSurface = defineEntitySurface({
   allowEdit: true,
   statusTabs: ['draft', 'pending', 'approved', 'paid'],
   initialStatus: '',
+  presets: EXPENSE_PRESETS,
   actions: [
     {
       id: 'submit',
@@ -381,6 +384,7 @@ export const expensesSurface = defineEntitySurface({
       type: 'enum',
       required: true,
       column: true,
+      defaultValue: 'supplies',
       hint: 'Each category books to its expense account (Settings, Finance).',
       options: EXPENSE_CATEGORIES,
     },
@@ -392,7 +396,14 @@ export const expensesSurface = defineEntitySurface({
       column: true,
       editableIn: ['draft', 'rejected'],
     },
-    { key: 'expense_date', label: 'Date', type: 'date', required: true, column: true },
+    {
+      key: 'expense_date',
+      label: 'Date',
+      type: 'date',
+      required: true,
+      column: true,
+      defaultFrom: 'today',
+    },
     {
       key: 'status',
       label: 'Status',
