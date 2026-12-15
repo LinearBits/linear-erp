@@ -56,11 +56,15 @@ export function savedScreenAvailable(
   enabled: ReadonlySet<string> | undefined,
   canViewPage?: CanViewPage,
 ): boolean {
-  if (matchPath(erpModulePath(module.id), pathname)) {
+  const externalBase = module.basePath && !isErpOnlyHref(module.basePath) ? module.basePath : null;
+  if (matchPath(erpModulePath(module.id), pathname) || (externalBase && matchPath(externalBase, pathname))) {
     return moduleLandingAvailable(module, can, enabled, canViewPage);
   }
   const page = module.pages?.find(
-    (candidate) => candidate.path && matchPath(erpModulePath(module.id, candidate.path), pathname),
+    (candidate) =>
+      candidate.path &&
+      (matchPath(erpModulePath(module.id, candidate.path), pathname) ||
+        Boolean(externalBase && matchPath(`${externalBase}/${candidate.path}`, pathname))),
   );
   if (page) return pageAvailable(module, page, can, enabled, canViewPage);
 
@@ -102,6 +106,10 @@ export function savedScreenContext(
 /** Resolves the browser URL (`href`) for a module landing screen or sub-page. */
 export function resolveModuleScreenHref(module: PlatformModule, page?: ModulePage): string {
   if (page?.href) return page.href;
+  if (module.basePath && !isErpOnlyHref(module.basePath)) {
+    if (!page || page.path === '') return module.basePath;
+    if (!page.path.includes(':')) return `${module.basePath}/${page.path}`;
+  }
   if (!page) {
     const landingPage = module.pages?.find((p) => p.path === '');
     if (landingPage?.href) return landingPage.href;

@@ -1,9 +1,9 @@
 import { Suspense, lazy, type ReactNode } from 'react';
-import { Link, Route, Routes } from 'react-router-dom';
+import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import '@erp/platform/rbacAliases';
 import { useSiteConfig } from '@/platform/config/siteConfigContext';
-import { ERP_PATHS } from '@erp/erpPaths';
+import { ERP_LAUNCH_PARAMS, ERP_PATHS } from '@erp/erpPaths';
 import { ErpRegistryProvider } from '@erp/components/ErpRegistry';
 import { ErpLayout } from '@erp/shell/ErpLayout';
 import { ERP_MODULES, loadSharedWorkflowPage } from '@erp/shell/moduleRegistry';
@@ -94,10 +94,19 @@ function GuestFlow({
   );
 }
 
+function ErpIndexRoute() {
+  const { search, hash } = useLocation();
+  const params = new URLSearchParams(search);
+  if (params.has(ERP_LAUNCH_PARAMS.tenant) || params.has(ERP_LAUNCH_PARAMS.company)) {
+    return <Navigate to={{ pathname: ERP_PATHS.workspace, search, hash }} replace />;
+  }
+  return <PublicHomePage />;
+}
+
 /**
  * `/erp/*` route subtree mounted inside the app router.
- * Public site and personal modules stay open even when the ERP runtime is off;
- * company modules and guest flows check the runtime.
+ * `/erp` and marketing routes render the unified ERP overview;
+ * `/erp/workspace` and module paths enter the ERP workspace shell.
  */
 export function ErpRouterShell() {
   const { settled } = useSiteConfig();
@@ -106,7 +115,8 @@ export function ErpRouterShell() {
     <ErpRegistryProvider modules={ERP_MODULES}>
       <Suspense fallback={<ShellLoading />}>
         <Routes>
-          {/* Unauthenticated public marketing site */}
+          {/* Unified ERP public overview & marketing routes */}
+          <Route path="/erp" element={<ErpIndexRoute />} />
           <Route path="/erp/site" element={<PublicHomePage />} />
           <Route path="/erp/welcome" element={<PublicHomePage />} />
           <Route path="/erp/product" element={<PublicProductOverviewPage />} />

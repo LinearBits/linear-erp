@@ -4,6 +4,7 @@
  */
 export const ERP_PATHS = {
   home: '/erp',
+  workspace: '/erp/workspace',
   apps: '/erp/apps',
   workspaces: '/erp/workspaces',
   gettingStarted: '/erp/settings/getting-started',

@@ -158,7 +158,7 @@ const LEGAL_DOCUMENTS: LegalDocument[] = [
       {
         id: 'contact',
         title: 'Contact',
-        paragraphs: ['For questions about cookie usage, contact support@linearbits.com.'],
+        paragraphs: ['For questions about cookie usage, contact hello@linearbits.com.'],
       },
     ],
   },

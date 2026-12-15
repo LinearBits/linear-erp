@@ -81,7 +81,7 @@ export const PRICING_COMPARISON_ROWS: PricingComparisonRow[] = [
 export const PRICING_FAQ = [
   {
     q: 'How much does Linear ERP cost?',
-    a: 'Starter is $5 a month for a single company with the core modules. Growth and Enterprise are custom-priced to your size, data volume, and number of locations — contact us at support@linearbits.com for a quote.',
+    a: 'Starter is $5 a month for a single company with the core modules. Growth and Enterprise are custom-priced to your size, data volume, and number of locations — contact us at hello@linearbits.com for a quote.',
   },
   {
     q: 'Is POS included?',

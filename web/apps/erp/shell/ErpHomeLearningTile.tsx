@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Building2, Castle, Code2, DoorOpen, GraduationCap } from 'lucide-react';
 import { pagePath } from '@/lib/navigation/appRoute';
 import { createModuleStateStore } from '@/lib/persistence/moduleState';
-import { erpModulePath } from '@erp/erpPaths';
 import { formatCount } from '@erp/kit/format';
 import { ErpHomePulse, ErpHomePulseCard } from './ErpHomePulse';
 import { ERP_MODULES } from './moduleRegistry';
@@ -126,7 +125,7 @@ export default function ErpHomeLearningTile() {
       {hasPalaces && (
         <ErpHomePulseCard
           icon={Castle}
-          href={erpModulePath('palaces')}
+          href="/learn/memory/palaces"
           label="Memory Palaces"
           value={palaceScenes > 0 ? `${formatCount(palaceScenes)} remembered` : '5 worlds'}
           hint="Walkable algorithm & CS memory palaces"
@@ -136,7 +135,7 @@ export default function ErpHomeLearningTile() {
       {hasBigOCity && (
         <ErpHomePulseCard
           icon={Building2}
-          href={erpModulePath('big-o-city', 'rooms')}
+          href="/learn/memory/city/rooms"
           label="Big O City"
           value={
             cityCounts.visited > 0 ? `${formatCount(cityCounts.visited)} explored` : '16 districts'

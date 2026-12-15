@@ -81,7 +81,7 @@ function Crumbs({
     ) : null;
   }
   const atModuleRoot = screen.path === screen.modulePath;
-  const crumbs: { label: string; to?: string }[] = [{ label: 'ERP', to: ERP_PATHS.home }];
+  const crumbs: { label: string; to?: string }[] = [{ label: 'ERP', to: ERP_PATHS.workspace }];
   if (screen.category !== screen.moduleTitle) crumbs.push({ label: screen.category });
   if (!atModuleRoot && screen.moduleTitle !== title)
     crumbs.push({ label: screen.moduleTitle, to: screen.modulePath });

@@ -205,8 +205,8 @@ such as the Big O City paintings.
 | `dev-tools`                   | `/erp/dev-tools`                                                            | `linear-tools/crontab`, `epoc-time`, `uuid-tool`                                           |
 | `games`                       | `/games` in Learn (`/erp/games` redirects there)                            | `linear-apps/linear-games`; now Learn's arcade, listed here by its core manifest           |
 | `company`                     | `/company` in Learn (`/erp/company` redirects there)                        | `linear-company`; now Learn's company site, listed here by its core manifest               |
-| `big-o-city`                  | `/erp/big-o-city`                                                           | `big-o-city`                                                                               |
-| `palaces`                     | `/erp/palaces`                                                              | `linear-memory-2d`                                                                         |
+| `big-o-city`                  | `/learn/memory/city` in Learn (`/erp/big-o-city` redirects there)           | `big-o-city`                                                                               |
+| `palaces`                     | `/learn/memory/palaces` in Learn (`/erp/palaces` redirects there)           | `linear-memory-2d`                                                                         |
 | `docs`                        | `/erp/docs`                                                                 | `linear-docs` (its ERP section; the platform's guides live in each repository's `docs/`)   |
 | Core ERP suites & public site | `/erp`, `/erp/site` (`/erp/platform` → `/admin/erp`)                        | `linear-erp` (archived in `archived/linear-erp`; portable logic in `packages/erp-shared/`) |
 

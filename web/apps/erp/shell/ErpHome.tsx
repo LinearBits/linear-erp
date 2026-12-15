@@ -385,6 +385,8 @@ export function ErpHome() {
                 className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-ink3"
               />
               <TextInput
+                id="erp-module-search"
+                name="module-search"
                 type="search"
                 aria-label="Find a module or screen"
                 placeholder="Find a module or screen"

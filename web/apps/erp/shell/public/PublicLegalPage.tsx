@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { ShieldCheck } from 'lucide-react';
 import { Chip, chromeText, cn, EmptyState } from '@linearbits/sdk/ui';
@@ -7,6 +8,15 @@ import { PublicSiteFrame } from './PublicSiteFrame';
 export function PublicLegalPage() {
   const { slug = 'privacy' } = useParams();
   const doc = getLegalDocument(slug);
+  useEffect(() => {
+    const previous = document.title;
+    document.title = doc
+      ? `${doc.title} · Linear ERP · LinearBits`
+      : 'Legal document not found · Linear ERP · LinearBits';
+    return () => {
+      document.title = previous;
+    };
+  }, [doc]);
 
   if (!doc) {
     return (

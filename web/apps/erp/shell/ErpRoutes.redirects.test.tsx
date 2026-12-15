@@ -10,6 +10,15 @@ const state = vi.hoisted(() => ({
   erp: true,
 }));
 
+const navMock = vi.hoisted(() => ({
+  navigateToAppUrl: vi.fn(),
+}));
+
+vi.mock('@/lib/navigation/appRoute', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/navigation/appRoute')>()),
+  navigateToAppUrl: navMock.navigateToAppUrl,
+}));
+
 vi.mock('@/platform/config/siteConfigContext', () => ({
   useSiteConfig: () => ({
     config: { featureFlags: { erp: state.erp } },
@@ -80,6 +89,7 @@ describe('/erp without the ERP runtime', () => {
   beforeEach(() => {
     state.erp = false;
     fetchSpy.mockReset();
+    navMock.navigateToAppUrl.mockReset();
   });
   afterEach(cleanup);
   afterAll(() => fetchSpy.mockRestore());
@@ -102,9 +112,16 @@ describe('/erp without the ERP runtime', () => {
     expect(await screen.findByRole('heading', { name: 'Tenant onboarding' })).toBeTruthy();
   });
 
-  it('opens personal modules that need no runtime', async () => {
+  it('redirects legacy /erp/palaces and /erp/big-o-city paths into Learn Memory System', async () => {
     open('/erp/palaces');
-    expect(await screen.findByRole('heading', { name: 'Palaces page' })).toBeTruthy();
+    expect(navMock.navigateToAppUrl).toHaveBeenCalledWith('/learn/memory/palaces', {
+      replace: true,
+    });
+    cleanup();
+    open('/erp/big-o-city/rooms');
+    expect(navMock.navigateToAppUrl).toHaveBeenCalledWith('/learn/memory/city/rooms', {
+      replace: true,
+    });
     expect(screen.queryByText(/isn't available yet/)).toBeNull();
   });
 

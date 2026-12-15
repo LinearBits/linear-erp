@@ -440,7 +440,7 @@ function InviteForAccount({
         accountId,
       );
       toast.push(`You joined ${place}.`, 'success');
-      void navigate(ERP_PATHS.home);
+      void navigate(ERP_PATHS.workspace);
     } catch (err) {
       setJoining(false);
       // The invitation changed since the page loaded: show its new state.
@@ -637,7 +637,7 @@ export function TenantOnboardingPage() {
                   Open workspaces <ArrowRight className="size-4" />
                 </Link>
                 <Link
-                  to="/erp/site#demo"
+                  to={`${ERP_PATHS.home}#demo`}
                   className="inline-flex items-center gap-2 rounded-[var(--radius)] border border-edge px-4 py-2 text-sm font-medium text-ink"
                 >
                   Request a demo
@@ -653,8 +653,8 @@ export function TenantOnboardingPage() {
               <Link
                 to={
                   createdTenantId !== 'ready'
-                    ? `${ERP_PATHS.home}?tenant=${encodeURIComponent(createdTenantId)}`
-                    : ERP_PATHS.home
+                    ? `${ERP_PATHS.workspace}?tenant=${encodeURIComponent(createdTenantId)}`
+                    : ERP_PATHS.workspace
                 }
                 className="inline-flex items-center gap-2 rounded-[var(--radius)] bg-accent px-5 py-2.5 text-sm font-semibold text-accent-ink"
               >

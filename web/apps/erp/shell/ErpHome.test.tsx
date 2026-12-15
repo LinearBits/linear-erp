@@ -192,13 +192,13 @@ describe('ErpHome', () => {
     updateErpPrefs((p) =>
       withRecent(
         withPinToggled(p, ERP_PERSONAL_SCOPE, {
-          path: '/erp/palaces',
+          path: '/learn/memory/palaces',
           label: 'Memory Palaces',
           moduleId: 'palaces',
         }),
         ERP_PERSONAL_SCOPE,
         {
-          path: '/erp/big-o-city/rooms',
+          path: '/learn/memory/city/rooms',
           label: 'Room library',
           moduleId: 'big-o-city',
         },
@@ -206,7 +206,7 @@ describe('ErpHome', () => {
     );
     updateErpPrefs((p) =>
       withPinToggled(p, ERP_PERSONAL_SCOPE, {
-        path: '/erp/palaces/retired-screen',
+        path: '/learn/memory/palaces/retired-screen',
         label: 'Retired screen',
         moduleId: 'palaces',
       }),

@@ -2,6 +2,7 @@ import { useMemo, useRef, useState, type MouseEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Check, Search, Sparkles } from 'lucide-react';
 import { Button, Chip, chromeText, cn, EmptyState, focusRing, TextInput } from '@linearbits/sdk/ui';
+import { pageTitle, useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { ERP_PATHS } from '@erp/erpPaths';
 import { usePadAccountId } from '@erp/hooks/useErpWorkspaces';
 import { openAuthDialog } from '@/platform/session/authDialogStore';
@@ -53,6 +54,9 @@ function useCanOpenJobs(): boolean {
 }
 
 export function PublicHomePage({ embedded = false }: { readonly embedded?: boolean | undefined }) {
+  useDocumentTitle(pageTitle('Linear ERP — Business operations on one system'), {
+    enabled: !embedded,
+  });
   const featured = PUBLIC_MODULES.filter((m) => m.featured);
   const groups = getModulesGroupedByCategory();
   const canOpenJobs = useCanOpenJobs();
@@ -78,7 +82,7 @@ export function PublicHomePage({ embedded = false }: { readonly embedded?: boole
         actions={
           <>
             {account.id ? (
-              <Link to={ERP_PATHS.home} className="lbx-btn lbx-btn--primary">
+              <Link to={ERP_PATHS.workspace} className="lbx-btn lbx-btn--primary">
                 Open workspace <ArrowRight aria-hidden="true" className="rtl:-scale-x-100" />
               </Link>
             ) : (
@@ -215,6 +219,7 @@ export function PublicHomePage({ embedded = false }: { readonly embedded?: boole
 /* ── Product Overview (`/product`) ──────────────────────────────────────── */
 
 export function PublicProductOverviewPage() {
+  useDocumentTitle(pageTitle('Product modules · Linear ERP'));
   const groups = getModulesGroupedByCategory();
 
   return (
@@ -260,6 +265,7 @@ export function PublicProductOverviewPage() {
 export function PublicModulePage() {
   const { slug = '' } = useParams();
   const mod = getModuleBySlug(slug);
+  useDocumentTitle(pageTitle(mod ? `${mod.label} · Linear ERP` : 'Module not found · Linear ERP'));
 
   if (!mod) {
     return (
@@ -368,6 +374,7 @@ export function PublicModulePage() {
 /* ── Features Index (`/features`) ───────────────────────────────────────── */
 
 export function PublicFeaturesIndexPage() {
+  useDocumentTitle(pageTitle('Feature catalog · Linear ERP'));
   const searchRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<PublicCategoryKey | 'all'>('all');
@@ -404,6 +411,8 @@ export function PublicFeaturesIndexPage() {
             />
             <TextInput
               ref={searchRef}
+              id="erp-feature-search"
+              name="feature-search"
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -498,6 +507,7 @@ export function PublicFeaturesIndexPage() {
 export function PublicFeatureDetailPage() {
   const { slug = '' } = useParams();
   const feat = getFeatureBySlug(slug);
+  useDocumentTitle(pageTitle(feat ? `${feat.title} · Linear ERP` : 'Feature not found · Linear ERP'));
 
   if (!feat) {
     return (
@@ -621,6 +631,7 @@ export function PublicFeatureDetailPage() {
 /* ── Pricing (`/pricing`) ───────────────────────────────────────────────── */
 
 export function PublicPricingPage() {
+  useDocumentTitle(pageTitle('Pricing · Linear ERP'));
   const action = usePublicWorkspaceAction();
   return (
     <PublicSiteFrame>
@@ -746,6 +757,7 @@ export function PublicPricingPage() {
 export function PublicSolutionPage() {
   const { slug = 'retail' } = useParams();
   const sol = getSolutionBySlug(slug);
+  useDocumentTitle(pageTitle(sol ? `${sol.title} · Linear ERP` : 'Solution not found · Linear ERP'));
 
   if (!sol) {
     return (

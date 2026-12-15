@@ -78,7 +78,7 @@ it.each([null, 'pad-1'])('does not advertise closed workspace creation to %s', (
   ).toBeTruthy();
   expect(screen.queryByText('Sign in to create an ERP workspace')).toBeNull();
   expect(screen.getByRole('link', { name: 'Request a demo' }).getAttribute('href')).toBe(
-    '/erp/site#demo',
+    '/erp#demo',
   );
 });
 
@@ -91,7 +91,8 @@ function renderAt(url: string) {
         <Route path="/erp/customer-signup" element={<PublicCustomerSignupPage />} />
         <Route path="/erp/workspaces" element={<div>Workspaces list</div>} />
         <Route path="/erp/onboarding" element={<div>Onboarding wizard</div>} />
-        <Route path="/erp" element={<div>ERP home</div>} />
+        <Route path="/erp/workspace" element={<div>ERP home</div>} />
+        <Route path="/erp" element={<div>ERP overview</div>} />
       </Routes>
     </MemoryRouter>,
   );

@@ -16,6 +16,7 @@ import {
   ModuleScreenScope,
   type ModuleScreenInfo,
 } from '@linearbits/sdk/ui';
+import { navigateToAppUrl } from '@/lib/navigation/appRoute';
 import { ErrorBoundary } from '@/shell/ErrorBoundary';
 import { ERP_PATHS, erpModulePath, erpRelativePath } from '@erp/erpPaths';
 import { erpPrefsScopeKey, updateErpPrefs, withRecent } from '@erp/hooks/useErpPrefs';
@@ -332,8 +333,9 @@ function PageSlot({
   );
 }
 
-/** Pages with an external `href` are not mounted here: their vertical app owns them. */
+/** Pages with an external `href` or external `basePath` are owned by their vertical app. */
 function moduleRoutes(module: PlatformModule) {
+  if (module.basePath && !module.basePath.startsWith('/erp')) return [];
   const root = erpModulePath(module.id);
   const landing = module.pages?.find((p) => p.path === '');
   const routes: ReactElement[] = [];
@@ -427,6 +429,21 @@ function RouteError() {
   );
 }
 
+function ExternalAppRedirect({
+  fromPrefix,
+  toPrefix,
+}: {
+  readonly fromPrefix: string;
+  readonly toPrefix: string;
+}) {
+  const { pathname, search, hash } = useLocation();
+  useEffect(() => {
+    const tail = pathname.startsWith(fromPrefix) ? pathname.slice(fromPrefix.length) : '';
+    navigateToAppUrl(`${toPrefix}${tail}${search}${hash}`, { replace: true });
+  }, [fromPrefix, toPrefix, pathname, search, hash]);
+  return <ErpLoading label="Opening Memory System…" />;
+}
+
 /** Route table mounted under `/erp/*`, built from the module manifests. */
 export function ErpRoutes() {
   const session = useErpSession();
@@ -446,8 +463,17 @@ export function ErpRoutes() {
       <PanelResetContext.Provider value={resetKey}>
         <Routes key={workspaceKey}>
           <Route index element={<ErpHome />} />
+          <Route path="workspace" element={<ErpHome />} />
           <Route path={erpRelativePath(ERP_PATHS.apps)} element={<AppsPage />} />
           <Route path={erpRelativePath(ERP_PATHS.workspaces)} element={<WorkspacesRoute />} />
+          <Route
+            path="big-o-city/*"
+            element={<ExternalAppRedirect fromPrefix="/erp/big-o-city" toPrefix="/learn/memory/city" />}
+          />
+          <Route
+            path="palaces/*"
+            element={<ExternalAppRedirect fromPrefix="/erp/palaces" toPrefix="/learn/memory/palaces" />}
+          />
           {routes}
           <Route path="*" element={<NotFound />} />
         </Routes>

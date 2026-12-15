@@ -12,6 +12,7 @@ import {
   useToast,
 } from '@linearbits/sdk/ui';
 import { useAppHeader } from '@/shell/AppHeaderContext';
+import { navigateToAppUrl } from '@/lib/navigation/appRoute';
 import { ERP_PATHS } from '@erp/erpPaths';
 import { usePadAccountId } from '@erp/hooks/useErpWorkspaces';
 import { submitDemoRequest } from '@erp/platform/publicApi';
@@ -19,7 +20,7 @@ import { useErpRuntimeMounted, useWorkspaceCreation } from '../erpRuntime';
 import { PUBLIC_SOLUTIONS } from './data/solutions';
 
 const NAV_LINKS = [
-  { to: ERP_PATHS.publicSite, label: 'Overview' },
+  { to: ERP_PATHS.home, label: 'Overview' },
   { to: ERP_PATHS.publicProduct, label: 'Product' },
   { to: ERP_PATHS.publicFeatures, label: 'Features' },
   { to: '/erp/solutions/retail', label: 'Solutions', section: '/erp/solutions' },
@@ -39,7 +40,7 @@ export function usePublicWorkspaceAction() {
   if (!runtime) return null;
   return selfServe
     ? { to: ERP_PATHS.onboarding, label: 'Start workspace' }
-    : { to: `${ERP_PATHS.publicSite}#demo`, label: 'Request a demo' };
+    : { to: `${ERP_PATHS.home}#demo`, label: 'Request a demo' };
 }
 
 function PublicSiteHeader({ pathname }: { readonly pathname: string }) {
@@ -59,7 +60,7 @@ function PublicSiteHeader({ pathname }: { readonly pathname: string }) {
     >
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-5 px-4 sm:px-6 lg:flex-nowrap">
         <Link
-          to={ERP_PATHS.publicSite}
+          to={ERP_PATHS.home}
           className={cn(
             focusRing,
             'inline-flex min-h-14 shrink-0 items-center gap-2.5 rounded text-ink',
@@ -101,7 +102,8 @@ function PublicSiteHeader({ pathname }: { readonly pathname: string }) {
               const section = 'section' in item ? item.section : item.to;
               const current =
                 pathname === item.to ||
-                (item.to === ERP_PATHS.publicSite && pathname === '/erp/welcome');
+                (item.to === ERP_PATHS.home &&
+                  (pathname === ERP_PATHS.publicSite || pathname === '/erp/welcome'));
               const withinSection = !current && pathname.startsWith(`${section}/`);
               return (
                 <li key={item.to}>
@@ -124,8 +126,31 @@ function PublicSiteHeader({ pathname }: { readonly pathname: string }) {
             })}
           </ul>
           <div className="flex flex-wrap items-center gap-2 border-t border-edge pt-3 lg:shrink-0 lg:flex-nowrap lg:border-0 lg:p-0">
+            <a
+              href="/"
+              onClick={(event) => {
+                if (
+                  event.metaKey ||
+                  event.ctrlKey ||
+                  event.shiftKey ||
+                  event.altKey ||
+                  event.button !== 0
+                ) {
+                  return;
+                }
+                event.preventDefault();
+                navigateToAppUrl('/');
+              }}
+              className={cn(
+                focusRing,
+                chromeText.xs,
+                'inline-flex min-h-9 items-center rounded-lg px-2.5 font-medium whitespace-nowrap text-ink3 hover:bg-panel2 hover:text-ink',
+              )}
+            >
+              ← Tech Prep
+            </a>
             <Link
-              to={ERP_PATHS.home}
+              to={ERP_PATHS.workspace}
               className={cn(
                 focusRing,
                 chromeText.sm,
@@ -206,7 +231,7 @@ export function PublicSiteFrame({
               </li>
               <li>
                 <Link
-                  to={account.id ? ERP_PATHS.home : ERP_PATHS.customerSignup}
+                  to={account.id ? ERP_PATHS.workspace : ERP_PATHS.customerSignup}
                   className="hover:text-ink hover:underline"
                 >
                   {account.id ? 'Open workspace' : 'Create a LinearBits account'}

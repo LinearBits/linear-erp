@@ -101,7 +101,7 @@ describe('Public home calls to action', () => {
   it('links to a real demo section when workspace creation is closed', () => {
     renderHome();
     const demo = screen.getByRole('link', { name: 'Request a demo' });
-    expect(demo.getAttribute('href')).toBe('/erp/site#demo');
+    expect(demo.getAttribute('href')).toBe('/erp#demo');
     expect(document.querySelector('#demo form')).toBeTruthy();
     expect(document.querySelector('a[href="/erp/onboarding"]')).toBeNull();
   });
@@ -118,7 +118,7 @@ describe('Public home calls to action', () => {
     expect(
       screen
         .getAllByRole('link', { name: 'Open workspace' })
-        .every((link) => link.getAttribute('href') === '/erp'),
+        .every((link) => link.getAttribute('href') === '/erp/workspace'),
     ).toBe(true);
   });
 

@@ -4,6 +4,7 @@ import {
   ChevronsDownUp,
   ChevronsUpDown,
   Command,
+  Compass,
   Home,
   LayoutGrid,
   PanelLeftClose,
@@ -29,6 +30,7 @@ import { useErpViewerAccess } from '@erp/hooks/useErpViewerAccess';
 import { useErpWorkspaces } from '@erp/hooks/useErpWorkspaces';
 import { ERP_MODULES, groupErpModules, isErpModuleEnabled } from './moduleRegistry';
 import { GuestSignIn } from './GuestSignIn';
+import { TechPrepRail } from './TechPrepRail';
 import { focusRailGroups, OtherAppsToggle } from './ErpRailFocus';
 import { isErpOnlyHref, moduleScreens, opensOutsideErp, searchScreens } from './screens';
 import {
@@ -90,14 +92,17 @@ export function ErpSidebarContent({
     }
   };
 
+  const isErpWorkspaceRoute =
+    currentPath === ERP_PATHS.home || currentPath.startsWith(`${ERP_PATHS.home}/`);
   const enabled = bootstrap.data?.enabledModules;
   const { isGuest } = viewerAccess;
-  // Guests see only screens that open natively; `/erp` screens would put a sign-in wall first.
+  // Keep Tech Prep routes cleanly in TechPrepRail and ERP routes focused on business modules.
   const visible = ERP_MODULES.filter(
     (m) =>
       isErpModuleEnabled(m, enabled) &&
       viewerAccess.canViewModule(m) &&
-      (!isGuest || opensOutsideErp(m)),
+      (!isGuest || opensOutsideErp(m)) &&
+      (!isErpWorkspaceRoute || (m.category !== 'Learning' && m.category !== 'Career')),
   );
   const guestSafe = <T extends { readonly href: string }>(screens: T[]): T[] =>
     isGuest ? screens.filter((s) => !isErpOnlyHref(s.href)) : screens;
@@ -139,6 +144,28 @@ export function ErpSidebarContent({
   const learningShown = shown.some((g) => g.category === 'Learning');
   const learnInline = learningShown && !prefs.foldedCategories.includes('Learning');
   const learnTop = !learnInline && (!learningListed || learningShown);
+
+  if (!isErpWorkspaceRoute) {
+    return (
+      <TechPrepRail
+        collapsed={collapsed}
+        isGuest={isGuest}
+        currentPath={currentPath}
+        navRef={navRef}
+        learnSlot={learnSlot}
+        modules={visible}
+        enabled={enabled}
+        can={can}
+        canViewPage={viewerAccess.canViewPage}
+        canOpenAdmin={viewerAccess.canOpenAdmin}
+        canLaunchPlatformAdmin={!isGuest && directory.data?.canLaunchPlatformAdmin === true}
+        onNavigate={onNavigate}
+        onSelect={handleSelect}
+        onToggleCollapse={onToggleCollapse}
+        onOpenPalette={onOpenPalette}
+      />
+    );
+  }
 
   const renderGroup = (group: (typeof groups)[number]) => {
     const folded = !collapsed && prefs.foldedCategories.includes(group.category);
@@ -284,6 +311,8 @@ export function ErpSidebarContent({
               className="erp-rail__search-icon pointer-events-none absolute top-1/2 size-3.5 -translate-y-1/2 text-ink3"
             />
             <input
+              id="erp-rail-search"
+              name="rail-search"
               type="search"
               value={query}
               placeholder="Find a screen"
@@ -365,8 +394,8 @@ export function ErpSidebarContent({
           <>
             {learnSlot && learnTop && <LearnSectionSlot>{learnSlot}</LearnSectionSlot>}
             <UnifiedLink
-              href={viewerAccess.isPersonalMode ? '/' : ERP_PATHS.home}
-              alias={viewerAccess.isPersonalMode ? ERP_PATHS.home : '/'}
+              href={ERP_PATHS.workspace}
+              alias={ERP_PATHS.home}
               exact
               hue="indigo"
               title={collapsed ? 'Home' : undefined}
@@ -393,6 +422,19 @@ export function ErpSidebarContent({
                 {collapsed ? <span className="sr-only">Apps</span> : 'Apps'}
               </UnifiedLink>
             )}
+            <UnifiedLink
+              href="/learn"
+              exact
+              hue="teal"
+              title={collapsed ? 'Back to Tech Prep' : undefined}
+              onSelect={handleSelect}
+              className={cn('mt-0.5', collapsed && 'justify-center px-0')}
+            >
+              <span aria-hidden="true" className="erp-chip size-6">
+                <Compass className="size-3.5" />
+              </span>
+              {collapsed ? <span className="sr-only">Tech Prep</span> : 'Tech Prep'}
+            </UnifiedLink>
 
             <PinnedScreens collapsed={collapsed} onSelect={handleSelect} />
 

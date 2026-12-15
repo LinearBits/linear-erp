@@ -69,6 +69,7 @@ export function isModuleOpen(
 export function UnifiedLink({
   href,
   alias,
+  aliases,
   exact = false,
   context = false,
   hue,
@@ -79,6 +80,7 @@ export function UnifiedLink({
 }: {
   readonly href: string;
   readonly alias?: string | undefined;
+  readonly aliases?: readonly string[] | undefined;
   readonly exact?: boolean | undefined;
   readonly context?: boolean | undefined;
   readonly hue?: string | undefined;
@@ -93,7 +95,9 @@ export function UnifiedLink({
     () => '/',
   );
   const active =
-    isHrefActive(currentPath, href, exact) || (alias && isHrefActive(currentPath, alias, true));
+    isHrefActive(currentPath, href, exact) ||
+    Boolean(alias && isHrefActive(currentPath, alias, exact)) ||
+    Boolean(aliases?.some((candidate) => isHrefActive(currentPath, candidate, exact)));
   return (
     <a
       href={href}
