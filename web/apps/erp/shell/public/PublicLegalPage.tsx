@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { ShieldCheck } from 'lucide-react';
-import { Chip, chromeText, cn, EmptyState } from '@linearbits/sdk/ui';
+import { chromeText, cn, EmptyState } from '@linearbits/sdk/ui';
+import { DocumentReader } from '@linearbits/design/ui/DocumentReader';
 import { SECURITY_COMPLIANCE_CARDS, getLegalDocument } from './data/legal';
 import { PublicSiteFrame } from './PublicSiteFrame';
 
@@ -30,38 +31,37 @@ export function PublicLegalPage() {
 
   return (
     <PublicSiteFrame>
-      <div className="mx-auto max-w-4xl space-y-8 px-4 py-12 sm:px-6">
-        <div>
-          <Chip icon={<ShieldCheck className="size-3" />}>Updated {doc.lastUpdated}</Chip>
-          <h1 className="mt-3 text-3xl font-bold text-ink">{doc.title}</h1>
-        </div>
-
-        {doc.slug === 'security' && (
-          <div className="grid gap-4 sm:grid-cols-3">
-            {SECURITY_COMPLIANCE_CARDS.map((card) => (
-              <div
-                key={card.title}
-                className="rounded-[var(--radius)] border border-edge bg-panel p-4"
-              >
-                <h2 className="text-sm font-semibold text-ink">{card.title}</h2>
-                <p className={cn(chromeText.xs, 'mt-1 text-ink2')}>{card.description}</p>
+      <div className="min-w-0 px-4 pt-6 sm:px-6 sm:pt-8">
+        <DocumentReader
+          key={doc.slug}
+          title={doc.title}
+          metadata={
+            <>
+              <ShieldCheck aria-hidden="true" className="size-4 text-accent" />
+              Updated {doc.lastUpdated}
+            </>
+          }
+          introduction={
+            doc.slug === 'security' && (
+              <div className="grid gap-3 sm:grid-cols-3">
+                {SECURITY_COMPLIANCE_CARDS.map((card) => (
+                  <div
+                    key={card.title}
+                    className="rounded-[var(--radius)] border border-edge bg-panel p-4"
+                  >
+                    <h2 className="text-sm font-semibold text-ink">{card.title}</h2>
+                    <p className={cn(chromeText.xs, 'mt-1 text-ink2')}>{card.description}</p>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-        )}
-
-        <div className="space-y-6">
-          {doc.sections.map((sec) => (
-            <section key={sec.id} className="space-y-2">
-              <h2 className="text-lg font-semibold text-ink">{sec.title}</h2>
-              {sec.paragraphs.map((p, idx) => (
-                <p key={idx} className="text-sm leading-relaxed text-ink2">
-                  {p}
-                </p>
-              ))}
-            </section>
-          ))}
-        </div>
+            )
+          }
+          sections={doc.sections.map((sec) => ({
+            id: sec.id,
+            title: sec.title,
+            content: sec.paragraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>),
+          }))}
+        />
       </div>
     </PublicSiteFrame>
   );
