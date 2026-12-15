@@ -8,12 +8,12 @@
 /* ── Palette ─────────────────────────────────────────────────────────── */
 
 [data-erp-hue] {
-  --eh-l: 0.58;
+  --eh-l: 0.52;
   --eh-c: 0.17;
   --eh-h: 275;
   --eh: oklch(var(--eh-l) var(--eh-c) var(--eh-h));
-  --eh-2: oklch(0.68 calc(var(--eh-c) * 0.95) calc(var(--eh-h) + 38));
-  --eh-ink: oklch(0.46 calc(var(--eh-c) * 0.9) var(--eh-h));
+  --eh-2: oklch(0.525 calc(var(--eh-c) * 0.95) calc(var(--eh-h) + 38));
+  --eh-ink: oklch(0.32 calc(var(--eh-c) * 0.8) var(--eh-h));
   --eh-soft: color-mix(in oklab, var(--eh) 9%, var(--surface));
   --eh-soft-2: color-mix(in oklab, var(--eh) 18%, var(--surface));
   --eh-line: color-mix(in oklab, var(--eh) 30%, var(--border));
@@ -743,7 +743,7 @@ a.erp-launcher__tile:active .erp-launcher__icon {
   color: var(--text);
 }
 .erp-launcher__trigger-icon rect:last-child {
-  color: var(--accent);
+  color: var(--accent-text, var(--accent));
   transform-box: fill-box;
   transform-origin: center;
   transition: transform 160ms ease;
@@ -1008,7 +1008,7 @@ a.erp-launcher__tile:active .erp-launcher__icon {
   color: var(--text-2);
 }
 .app-context-menu__item[aria-current='page'] .app-context-menu__icon {
-  color: var(--accent);
+  color: var(--accent-text, var(--accent));
 }
 
 /* The same sections as tabs across the header's centre, on screens with room. */
@@ -1075,7 +1075,7 @@ a.erp-launcher__tile:active .erp-launcher__icon {
   block-size: var(--studio-nav-icon, 1rem);
 }
 .app-context-tabs__tab[aria-current] .app-context-tabs__icon {
-  color: var(--accent);
+  color: var(--accent-text, var(--accent));
 }
 .app-context-tabs[data-app='learn-studio'] {
   container: studio-tabs / inline-size;
@@ -1083,10 +1083,19 @@ a.erp-launcher__tile:active .erp-launcher__icon {
 }
 @container studio-tabs (max-width: 35.5rem) {
   .app-context-tabs__tab {
-    padding-inline: 0.375rem;
+    gap: 0.25rem;
+    padding-inline: 0.3125rem;
   }
-  .app-context-tabs__icon {
-    display: none;
+}
+@container studio-tabs (max-width: 31.25rem) {
+  .app-context-tabs__list {
+    --studio-nav-font: 0.75rem;
+    --studio-nav-icon: 0.875rem;
+    gap: 0;
+  }
+  .app-context-tabs__tab {
+    gap: 0.1875rem;
+    padding-inline: 0.1875rem;
   }
 }
 
@@ -1113,17 +1122,14 @@ a.erp-launcher__tile:active .erp-launcher__icon {
 }
 @media (max-width: 360px) {
   .app-context {
-    gap: 0.25rem;
-    padding-inline-end: 0.25rem;
+    gap: 0.125rem;
+    padding-inline: 0;
+    font-size: 0.75rem;
+    letter-spacing: -0.01em;
   }
   .app-context__chip {
-    inline-size: 1.25rem;
-    block-size: 1.25rem;
-  }
-}
-@media (max-width: 340px) {
-  .app-context:has(.app-context__crumb) .app-context__chip {
-    display: none;
+    inline-size: 1.125rem;
+    block-size: 1.125rem;
   }
 }
 @media (width < 48rem), (pointer: coarse) {
@@ -1324,7 +1330,7 @@ a.erp-launcher__tile:active .erp-launcher__icon {
   background: var(--accent);
 }
 .erp-rail__link[aria-current='page'] .erp-chip {
-  color: var(--accent);
+  color: var(--accent-text, var(--accent));
 }
 .erp-rail__cat-dot {
   display: none;
@@ -1793,13 +1799,13 @@ a.erp-launcher__tile:active .erp-launcher__icon {
 .erp-public-nav__icon,
 .erp-public-nav__chevron {
   flex: none;
-  color: var(--accent);
+  color: var(--accent-text, var(--accent));
 }
 .erp-public-nav__icon {
   color: var(--text-2);
 }
 .erp-public-nav__link[aria-current] .erp-public-nav__icon {
-  color: var(--accent);
+  color: var(--accent-text, var(--accent));
 }
 .erp-public-nav__chevron {
   transition: transform 150ms ease;
@@ -1879,8 +1885,10 @@ a.erp-launcher__tile:active .erp-launcher__icon {
   }
 }
 @media (64rem <= width < 74rem) {
-  .erp-public-nav__icon {
-    display: none;
+  .erp-public-nav__link,
+  .erp-public-nav__action {
+    gap: 0.25rem;
+    padding-inline: 0.375rem;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -2034,6 +2042,8 @@ a.erp-launcher__tile:active .erp-launcher__icon {
   position: relative;
   display: inline-flex;
   align-items: center;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
   gap: 0.3rem;
   padding: 0.3rem 0.65rem;
   font-size: 0.72rem;
@@ -2047,6 +2057,10 @@ a.erp-launcher__tile:active .erp-launcher__icon {
 }
 .erp-pipeline__step:last-child {
   border-inline-end: 0;
+}
+button.erp-pipeline__step:focus-visible {
+  outline: 2px solid var(--focus-ring, var(--accent));
+  outline-offset: -2px;
 }
 .erp-pipeline__step[data-state='done'] {
   color: var(--ink2);

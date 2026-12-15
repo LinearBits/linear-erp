@@ -17,6 +17,15 @@ function blocksFor(selector: string): string[] {
 }
 
 describe('erp.css', () => {
+  it.each([
+    '.app-context-tabs__icon',
+    '.app-context__chip',
+    '.app-context:has(.app-context__crumb) .app-context__chip',
+    '.erp-public-nav__icon',
+  ])('keeps %s visible in compact headers', (selector) => {
+    expect(blocksFor(selector).join()).not.toMatch(/display:\s*none/);
+  });
+
   it('draws the keyboard-cursor bar on the start edge in either direction', () => {
     expect(blocksFor(".erp-table tr[data-active='true']").join()).toContain('inset 3px 0 0');
     expect(blocksFor("[dir='rtl'] .erp-table tr[data-active='true']").join()).toContain(
@@ -66,6 +75,15 @@ describe('erp.css', () => {
     const block = blocksFor('.erp-backdrop').join();
     expect(block).toContain('color-mix(in srgb, var(--bg) 70%, transparent)');
     expect(block).toContain('backdrop-filter');
+  });
+
+  it('keeps long stage names and keyboard focus inside the clipped status pipeline', () => {
+    const step = blocksFor('.erp-pipeline__step').join();
+    expect(step).toContain('max-inline-size: 100%');
+    expect(step).toContain('overflow-wrap: anywhere');
+    expect(blocksFor('button.erp-pipeline__step:focus-visible').join()).toContain(
+      'outline-offset: -2px',
+    );
   });
 
   it('starts columns at sm, md, lg, or xl', () => {

@@ -2154,7 +2154,7 @@
   flex-direction: column;
   padding: 10px;
   border: 1px solid var(--pt-line);
-  border-radius: var(--pt-radius-md);
+  border-radius: var(--pt-radius);
   background: var(--pt-surface);
   cursor: pointer;
   transition:
@@ -2490,7 +2490,7 @@
 .erp-price-tags .product-edit-dialog__preview-box {
   margin-top: 10px;
   padding: 12px;
-  border-radius: var(--pt-radius-md);
+  border-radius: var(--pt-radius);
   background: var(--pt-surface-sunken);
   border: 1px solid var(--pt-line-soft);
 }
@@ -2615,7 +2615,7 @@
   flex-direction: column;
   gap: 6px;
   padding: 14px;
-  border-radius: var(--pt-radius-md);
+  border-radius: var(--pt-radius);
   background: var(--pt-surface-sunken);
   border: 1px solid var(--pt-line-soft);
 }

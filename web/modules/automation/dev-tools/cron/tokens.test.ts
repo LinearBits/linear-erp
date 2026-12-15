@@ -119,6 +119,29 @@ test('both themes define the same token set', () => {
   assert.deepEqual(dark, light, 'a token defined in one theme but not the other renders unthemed');
 });
 
+test('the embedded builder inherits host surfaces, text and control contrast', () => {
+  const block = css.match(/:root\[data-theme\] \.erp-dev-tools\.dt-cron\s*\{([^}]+)\}/)?.[1];
+  assert.ok(block);
+  for (const token of [
+    'bg',
+    'surface',
+    'surface-2',
+    'text',
+    'text-2',
+    'text-3',
+    'border-control',
+  ]) {
+    assert.ok(block.includes(`--${token}: inherit;`), `host --${token} must reach the builder`);
+  }
+  assert.match(block, /--accent-fg:\s*var\(--accent-contrast\)/);
+});
+
+test('hover cannot mask a copy result', () => {
+  for (const selector of css.matchAll(/\.copy-btn(?:\.is-primary)?:hover([^{]+)\{/g)) {
+    assert.match(selector[1] ?? '', /:not\([^)]*\.is-done[^)]*\.is-failed/);
+  }
+});
+
 test('no colour is authored outside the token blocks', () => {
   // Everything after the dark token block is component CSS and must be token-driven.
   const lastRoot = css.lastIndexOf(DARK);

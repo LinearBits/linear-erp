@@ -6,20 +6,19 @@
  * (contrast text sits on it); use --pt-accent-text for accent text.
  */
 .erp-price-tags {
-  --pt-blue: var(--eh, #0b57d0);
-  --pt-blue-dark: color-mix(in oklab, var(--pt-blue) 88%, #000);
-  --pt-blue-press: color-mix(in oklab, var(--pt-blue) 78%, #000);
-  --pt-blue-soft: var(--eh-soft, #e8f0fe);
+  --pt-blue: var(--eh, var(--accent));
+  --pt-blue-dark: color-mix(in oklab, var(--pt-blue) 75%, var(--eh-ink, var(--pt-blue)));
+  --pt-blue-press: color-mix(in oklab, var(--pt-blue) 55%, var(--eh-ink, var(--pt-blue)));
+  --pt-blue-soft: var(--eh-soft, var(--accent-bg));
   --pt-blue-wash: color-mix(in oklab, var(--pt-blue-soft) 94%, transparent);
   --pt-blue-ring: color-mix(in oklab, var(--pt-blue) 30%, transparent);
-  --pt-accent-text: var(--eh-ink, #0b57d0);
-  --pt-on-blue: var(--eh-contrast, #ffffff);
-  --pt-on-status: #ffffff;
-  --pt-brand-gradient: var(--eh-grad, linear-gradient(135deg, #0b57d0 0%, #6d3fe0 100%));
+  --pt-accent-text: var(--eh-ink, var(--accent-text, var(--accent)));
+  --pt-on-blue: var(--eh-contrast, var(--accent-contrast));
+  --pt-brand-gradient: var(--eh-grad, var(--pt-blue));
 
   --pt-ink: var(--text);
-  --pt-muted: var(--text-3);
-  --pt-faint: color-mix(in oklab, var(--text-3) 82%, var(--surface));
+  --pt-muted: color-mix(in oklab, var(--text-2) 75%, var(--text));
+  --pt-faint: var(--text-2);
 
   --pt-line: var(--border);
   --pt-line-soft: color-mix(in oklab, var(--border) 60%, var(--surface));
@@ -44,23 +43,23 @@
   --pt-tooltip-muted: #a9b1bc;
   --pt-tooltip-line: transparent;
 
-  --pt-scrollbar: #c3cad3;
-  --pt-scrollbar-hover: #9ea8b5;
+  --pt-scrollbar: color-mix(in oklab, var(--text) 33%, var(--surface));
+  --pt-scrollbar-hover: var(--text-2);
 
   --pt-handle: #ffffff;
   --pt-guide: #e0417f;
 
-  --pt-green: #1a7f37;
-  --pt-green-soft: #e7f6ec;
-  --pt-red: #c42525;
-  --pt-red-soft: #fdecec;
-  --pt-amber: #b45309;
-  --pt-amber-soft: #fef3e2;
-  --pt-violet: #6d28d9;
-  --pt-violet-soft: #f1ebfe;
+  --pt-green: var(--good-text, color-mix(in oklab, var(--good) 40%, var(--text)));
+  --pt-green-soft: color-mix(in oklab, var(--good) 9%, var(--surface));
+  --pt-red: var(--bad-text, color-mix(in oklab, var(--bad) 40%, var(--text)));
+  --pt-red-soft: color-mix(in oklab, var(--bad) 9%, var(--surface));
+  --pt-amber: var(--warn-text, color-mix(in oklab, var(--warn) 40%, var(--text)));
+  --pt-amber-soft: color-mix(in oklab, var(--warn) 9%, var(--surface));
+  --pt-violet: var(--team2-text);
+  --pt-violet-soft: color-mix(in oklab, var(--team2-stroke) 9%, var(--surface));
 
-  --pt-radius-xs: 6px;
-  --pt-radius-sm: 8px;
+  --pt-radius-xs: var(--studio-control, 6px);
+  --pt-radius-sm: var(--studio-card, 8px);
   --pt-radius: 12px;
   --pt-radius-lg: 16px;
   --pt-radius-xl: 20px;
@@ -70,8 +69,9 @@
   --pt-shadow-1: 0 1px 2px rgba(16, 24, 40, 0.06), 0 1px 3px rgba(16, 24, 40, 0.1);
   --pt-shadow-2: 0 4px 12px rgba(16, 24, 40, 0.12), 0 2px 4px rgba(16, 24, 40, 0.06);
   --pt-shadow-3: 0 12px 32px rgba(16, 24, 40, 0.18);
-  --pt-shadow-focus: 0 0 0 3px var(--pt-blue-ring);
-  --pt-shadow-focus-danger: 0 0 0 3px rgba(196, 37, 37, 0.25);
+  --pt-shadow-focus:
+    0 0 0 1px var(--pt-surface), 0 0 0 3px var(--focus-ring, var(--pt-accent-text));
+  --pt-shadow-focus-danger: 0 0 0 1px var(--pt-surface), 0 0 0 3px var(--pt-red);
 
   --pt-text-2xs: 10px;
   --pt-text-xs: 11px;
@@ -131,7 +131,6 @@
 /* Paper is always light, so the dark tokens never reach print. */
 @media not print {
   :root.dark .erp-price-tags {
-    --pt-on-status: #11151a;
     --pt-overlay: rgba(0, 0, 0, 0.62);
     --pt-scrim: rgba(0, 0, 0, 0.5);
 
@@ -140,23 +139,10 @@
     --pt-tooltip-muted: #a3acb8;
     --pt-tooltip-line: #3b434e;
 
-    --pt-scrollbar: #3b434e;
-    --pt-scrollbar-hover: #4f5966;
-
-    --pt-green: #4ac26b;
-    --pt-green-soft: rgba(74, 194, 107, 0.15);
-    --pt-red: #ff6b6b;
-    --pt-red-soft: rgba(255, 107, 107, 0.15);
-    --pt-amber: #f0a64a;
-    --pt-amber-soft: rgba(240, 166, 74, 0.15);
-    --pt-violet: #b59cff;
-    --pt-violet-soft: rgba(181, 156, 255, 0.15);
-
     --pt-shadow-0: 0 1px 0 rgba(0, 0, 0, 0.24);
     --pt-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4), 0 1px 3px rgba(0, 0, 0, 0.5);
     --pt-shadow-2: 0 6px 16px rgba(0, 0, 0, 0.45), 0 2px 4px rgba(0, 0, 0, 0.35);
     --pt-shadow-3: 0 16px 40px rgba(0, 0, 0, 0.6);
-    --pt-shadow-focus-danger: 0 0 0 3px rgba(255, 107, 107, 0.35);
 
     color-scheme: dark;
   }
@@ -273,6 +259,13 @@
 .erp-price-tags :where([tabindex='-1']):focus,
 .erp-price-tags :where([tabindex='-1']):focus-visible {
   outline: none;
+}
+
+@media (forced-colors: active) {
+  .erp-price-tags :focus-visible {
+    outline: 2px solid Highlight !important;
+    outline-offset: 2px;
+  }
 }
 
 /*
@@ -1234,8 +1227,8 @@
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: var(--pt-amber);
-  color: var(--pt-on-status);
+  background: var(--warn);
+  color: var(--warn-contrast);
   font-size: var(--pt-text-sm);
   font-weight: 700;
   display: flex;
@@ -1808,15 +1801,15 @@
 }
 
 .erp-price-tags .button--danger.button--primary {
-  border-color: var(--pt-red);
-  color: var(--pt-on-status);
-  background: var(--pt-red);
+  border-color: var(--bad);
+  color: var(--bad-contrast);
+  background: var(--bad);
 }
 
 .erp-price-tags .button--danger.button--primary:hover:not(:disabled):not([aria-disabled='true']) {
-  border-color: var(--pt-red);
-  color: var(--pt-on-status);
-  background: color-mix(in srgb, var(--pt-red) 88%, var(--pt-ink));
+  border-color: var(--bad);
+  color: var(--bad-contrast);
+  background: color-mix(in srgb, var(--bad) 88%, var(--pt-ink));
 }
 
 .erp-price-tags .button--small {
