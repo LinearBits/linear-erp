@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         Use synthetic examples. Remove credentials, private URLs, customer details and payroll records from all examples and screenshots.
-        Report vulnerabilities [privately](https://github.com/LinearBits/linear-erp-oss/blob/main/SECURITY.md).
+        Report vulnerabilities [privately](https://github.com/LinearBits/linear-erp/blob/main/SECURITY.md).
   - type: dropdown
     id: addon
     attributes:

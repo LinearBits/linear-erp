@@ -1,7 +1,7 @@
 .PHONY: backend-native backend-test backend-vet backend-arch web-arch ml-arch generated arch check
 
 backend-native:
-	python3 ../linear-bits-oss/backend/scripts/prepare-zen-native.py backend
+	python3 ../linear-bits/backend/scripts/prepare-zen-native.py backend
 
 backend-test: backend-native
 	GOWORK=off go -C backend test -short ./erp/...
@@ -18,7 +18,7 @@ web-arch:
 ml-arch:
 	python3 ml/services/erp/tests/test_architecture.py
 
-# Generated ERP artifacts; both read toolchain files from ../linear-bits-oss.
+# Generated ERP artifacts; both read toolchain files from ../linear-bits.
 generated:
 	node scripts/generators/build-erp-packs.mjs --check
 	node scripts/generators/build-erp-fields.mjs --check

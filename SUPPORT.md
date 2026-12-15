@@ -1,12 +1,12 @@
 # Getting help with LinearBits ERP
 
-Start with the [setup guide](README.md). If an instruction is missing or unclear, [request documentation](https://github.com/LinearBits/linear-erp-oss/issues/new?template=documentation.yml) and mention the module, role and step where you got stuck.
+Start with the [setup guide](README.md). If an instruction is missing or unclear, [request documentation](https://github.com/LinearBits/linear-erp/issues/new?template=documentation.yml) and mention the module, role and step where you got stuck.
 
-For an incorrect industry pack, label template or Egypt locale entry, use the [Add-on data error form](https://github.com/LinearBits/linear-erp-oss/issues/new?template=addon_data_error.yml). Include the entry ID, the expected value and a public source when available.
+For an incorrect industry pack, label template or Egypt locale entry, use the [Add-on data error form](https://github.com/LinearBits/linear-erp/issues/new?template=addon_data_error.yml). Include the entry ID, the expected value and a public source when available.
 
 ## Report a problem
 
-Search [existing issues](https://github.com/LinearBits/linear-erp-oss/issues) first. If the problem is new, [choose a report type](https://github.com/LinearBits/linear-erp-oss/issues/new/choose) and include the following.
+Search [existing issues](https://github.com/LinearBits/linear-erp/issues) first. If the problem is new, [choose a report type](https://github.com/LinearBits/linear-erp/issues/new/choose) and include the following.
 
 - Module, synthetic tenant, role and expected ledger, inventory or workflow result.
 - Steps someone else can repeat, the actual result and what you expected.

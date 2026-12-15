@@ -61,12 +61,12 @@ The same data is available as plain JSON at `@linearbits/locale-egypt/locale.jso
 
 ## Run it locally
 
-Use Node.js 24.19 or later and a sibling [LinearBits platform](https://github.com/LinearBits/linear-bits-oss) checkout with its SDK built. Run these commands from the parent of both checkouts. The test script builds the npm package and preview first.
+Use Node.js 24.19 or later and a sibling [LinearBits platform](https://github.com/LinearBits/linear-bits) checkout with its SDK built. Run these commands from the parent of both checkouts. The test script builds the npm package and preview first.
 
 ```bash
-git clone https://github.com/LinearBits/linear-erp-oss.git
-cd linear-erp-oss
-npm install --prefix addons --no-save --package-lock=false --legacy-peer-deps typescript@5.9.3 qrcode@1.5.4 ../linear-bits-oss/packages/sdk
+git clone https://github.com/LinearBits/linear-erp.git
+cd linear-erp
+npm install --prefix addons --no-save --package-lock=false --legacy-peer-deps typescript@5.9.3 qrcode@1.5.4 ../linear-bits/packages/sdk
 npm --prefix addons/locale-egypt test
 cd addons/locale-egypt
 npm pack --dry-run
@@ -111,7 +111,7 @@ An accountant should confirm these before the pack is relied on for a company's 
 
 ## Contributing
 
-Read the [contribution guide](../../CONTRIBUTING.md) and use the [Add-on data error form](https://github.com/LinearBits/linear-erp-oss/issues/new?template=addon_data_error.yml) to identify the affected account or rule. Include its effective date and a public source when available. Follow the [Code of Conduct](../../CODE_OF_CONDUCT.md) and [report security issues privately](../../SECURITY.md).
+Read the [contribution guide](../../CONTRIBUTING.md) and use the [Add-on data error form](https://github.com/LinearBits/linear-erp/issues/new?template=addon_data_error.yml) to identify the affected account or rule. Include its effective date and a public source when available. Follow the [Code of Conduct](../../CODE_OF_CONDUCT.md) and [report security issues privately](../../SECURITY.md).
 
 ## License
 

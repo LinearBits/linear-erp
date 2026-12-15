@@ -3,7 +3,7 @@ members = ["services/erp"]
 
 [tool.uv.sources]
 linearml-erp = { workspace = true }
-linearml-core = { path = "../../linear-bits-oss/ml/packages/core", editable = true }
+linearml-core = { path = "../../linear-bits/ml/packages/core", editable = true }
 
 [dependency-groups]
 dev = ["pytest>=8.4,<10", "httpx>=0.28,<1", "ruff>=0.12,<1", "mypy>=1.10", "types-requests"]

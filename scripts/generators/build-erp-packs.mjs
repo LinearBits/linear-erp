@@ -20,7 +20,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const erpRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const addonsRoot = join(erpRoot, 'addons');
-const sdkAddon = resolve(erpRoot, '../linear-bits-oss/packages/sdk/src/addon.ts');
+const sdkAddon = resolve(erpRoot, '../linear-bits/packages/sdk/src/addon.ts');
 
 let hooked = false;
 
@@ -29,7 +29,7 @@ function hookAddonSources() {
   if (hooked) return;
   hooked = true;
   if (!existsSync(sdkAddon)) {
-    throw new Error(`build-erp-packs needs linear-bits-oss checked out beside linear-erp-oss (${sdkAddon}).`);
+    throw new Error(`build-erp-packs needs linear-bits checked out beside linear-erp (${sdkAddon}).`);
   }
   const addonsUrl = pathToFileURL(addonsRoot).href;
   registerHooks({

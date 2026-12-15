@@ -1,5 +1,5 @@
 UV ?= uv
-CORE_CONTEXT ?= ../../linear-bits-oss/ml/packages/core
+CORE_CONTEXT ?= ../../linear-bits/ml/packages/core
 IMAGE_PREFIX ?= linearml
 
 .PHONY: sync check-locks image labeling-image images

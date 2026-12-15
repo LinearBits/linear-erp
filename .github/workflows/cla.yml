@@ -24,7 +24,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           path-to-signatures: signatures/v1/cla.json
-          path-to-document: https://github.com/LinearBits/linear-erp-oss/blob/main/CLA.md
+          path-to-document: https://github.com/LinearBits/linear-erp/blob/main/CLA.md
           branch: cla-signatures
           allowlist: ahmedsamirahmedsamir,dependabot[bot],github-actions[bot],cursor[bot],claude[bot]
-          custom-notsigned-prcomment: Thank you for your contribution. Before we can merge it, please read the [LinearBits Contributor Assignment Agreement](https://github.com/LinearBits/linear-erp-oss/blob/main/CLA.md) and sign it by posting the comment below.
+          custom-notsigned-prcomment: Thank you for your contribution. Before we can merge it, please read the [LinearBits Contributor Assignment Agreement](https://github.com/LinearBits/linear-erp/blob/main/CLA.md) and sign it by posting the comment below.

@@ -26,5 +26,5 @@ package = false
 members = []
 
 [tool.uv.sources]
-linearml-core = { path = "../../../../linear-bits-oss/ml/packages/core", editable = true }
+linearml-core = { path = "../../../../linear-bits/ml/packages/core", editable = true }
 linearml-erp = { path = "../../services/erp", editable = true }
