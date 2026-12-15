@@ -1,8 +1,11 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   BarChart3,
   Grid3x3,
   Landmark,
+  LayoutGrid,
+  List,
   Lock,
   PackageX,
   Receipt,
@@ -14,6 +17,8 @@ import {
 import { chromeText, cn, EmptyState, focusRing } from '@linearbits/sdk/ui';
 import { hueForCategory } from '@linearbits/sdk';
 import { ErpPage } from '@erp/components/ErpPage';
+import { NoMatches, SearchField } from '@erp/components/HubParts';
+import { matchTerms } from '@erp/kit/termSearch';
 import {
   ErpColumns,
   ErpGrid,
@@ -21,10 +26,11 @@ import {
   ErpStack,
   ErpSwitch,
   ErpToolbar,
+  ViewToggle,
 } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
-import { useScreenPref } from '@erp/hooks/useScreenPref';
+import { useScreenPref, useViewMode } from '@erp/hooks/useScreenPref';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import {
@@ -38,6 +44,12 @@ import { PIVOTS_PREF } from '../ui/OverviewArea';
 import { useModuleOn } from '../useModuleOn';
 import { useQueryPatch } from '../useReportParams';
 import { FinanceArea, InventoryArea, PeopleArea, SalesArea, useHubReads } from './OverviewAreas';
+
+const LIBRARY_MODES = ['cards', 'list'] as const;
+const LIBRARY_VIEWS = [
+  { value: 'cards', label: 'Cards', icon: LayoutGrid },
+  { value: 'list', label: 'List', icon: List },
+] as const;
 
 const LIBRARY_ICONS: Readonly<Record<string, LucideIcon>> = {
   sales: BarChart3,
@@ -58,6 +70,8 @@ export default function ReportsOverviewPage() {
   const can = useErpCan();
   const on = useModuleOn();
   const [showPivots, setShowPivots] = useScreenPref<boolean>(PIVOTS_PREF, true);
+  const [view, setView] = useViewMode(LIBRARY_MODES, 'cards');
+  const [query, setQuery] = useState('');
   const areas = {
     sales: on(['sales', 'pos']) && can('reports:view') && can('sales:view'),
     finance: on(['accounting']) && can('reports:view'),
@@ -72,6 +86,8 @@ export default function ReportsOverviewPage() {
   const library = REPORT_LIBRARY.filter(
     (r) => on(r.backendModules) && can(r.permission) && (r.needs ?? []).every(can),
   );
+  const matches = matchTerms(query);
+  const visible = library.filter((r) => matches(r.category, r.title, r.description));
   const areaList = (
     <>
       {areas.sales && <SalesArea range={range} reads={reads} />}
@@ -125,38 +141,76 @@ export default function ReportsOverviewPage() {
           <ErpSection
             title="All reports"
             description="Every report screen your role can open"
-            count={library.length}
+            count={visible.length}
             landmark
             padded
           >
-            <ErpGrid as="ul" min="15rem">
-              {library.map((report) => {
-                const Icon = LIBRARY_ICONS[report.id] ?? BarChart3;
-                return (
-                  <li key={report.id} data-erp-hue={hueForCategory(report.category)}>
-                    <Link
-                      to={report.to}
-                      className={cn(
-                        focusRing,
-                        'erp-card flex h-full min-w-0 items-start gap-2.5 rounded-[var(--radius)] border p-3',
-                      )}
-                    >
-                      <span aria-hidden="true" className="erp-chip size-8">
-                        <Icon className="size-4" />
-                      </span>
-                      <span className="min-w-0">
-                        <span className={cn(chromeText.sm, 'block font-semibold text-ink')}>
-                          {report.title}
-                        </span>
-                        <span className={cn(chromeText.xs, 'block text-ink3')}>
-                          {report.description}
-                        </span>
-                      </span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ErpGrid>
+            <ErpStack>
+              <ErpToolbar
+                label="Report library"
+                start={
+                  <SearchField
+                    label="Search reports"
+                    value={query}
+                    onChange={setQuery}
+                    onClear={() => setQuery('')}
+                    className="w-full max-w-sm"
+                    slashFocus
+                  />
+                }
+                end={
+                  <ViewToggle
+                    label="Report layout"
+                    options={LIBRARY_VIEWS}
+                    value={view}
+                    onChange={setView}
+                  />
+                }
+              />
+              {!visible.length ? (
+                <NoMatches
+                  query={query}
+                  hint="Try a report name, category or keyword."
+                  onClear={() => setQuery('')}
+                />
+              ) : (
+                <ErpGrid as="ul" min={view === 'list' ? '100%' : '15rem'}>
+                  {visible.map((report) => {
+                    const Icon = LIBRARY_ICONS[report.id] ?? BarChart3;
+                    return (
+                      <li key={report.id} data-erp-hue={hueForCategory(report.category)}>
+                        <Link
+                          to={report.to}
+                          className={cn(
+                            focusRing,
+                            'erp-card flex h-full min-w-0 items-start gap-2.5 rounded-[var(--radius)] border',
+                            view === 'list' ? 'items-center px-3 py-2' : 'p-3',
+                          )}
+                        >
+                          <span aria-hidden="true" className="erp-chip size-8">
+                            <Icon className="size-4" />
+                          </span>
+                          <span
+                            className={cn(
+                              'min-w-0 flex-1',
+                              view === 'list' &&
+                                'md:grid md:grid-cols-[minmax(9rem,1fr)_3fr] md:items-center md:gap-4',
+                            )}
+                          >
+                            <span className={cn(chromeText.sm, 'block font-semibold text-ink')}>
+                              {report.title}
+                            </span>
+                            <span className={cn(chromeText.xs, 'block text-ink3')}>
+                              {report.description}
+                            </span>
+                          </span>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ErpGrid>
+              )}
+            </ErpStack>
           </ErpSection>
         )}
       </ErpStack>

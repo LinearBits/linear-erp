@@ -122,6 +122,22 @@ describe('ReportsOverviewPage', () => {
     expect(within(library).getByRole('link', { name: /Pivot builder/ })).toBeTruthy();
   });
 
+  it('filters the permitted reports across categories and descriptions without changing the sales window', () => {
+    state.denied = ['sales:view'];
+    renderAt('?range=this_month');
+    const library = within(screen.getByRole('region', { name: /^All reports/ }));
+    const input = library.getByLabelText('Search reports');
+    fireEvent.change(input, { target: { value: 'CSV overview' } });
+    expect(library.getAllByRole('link')).toHaveLength(1);
+    expect(library.getByRole('link', { name: /Pivot builder/ })).toBeTruthy();
+    fireEvent.click(library.getByRole('button', { name: 'List' }));
+    expect(library.getByRole('button', { name: 'List' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.change(input, { target: { value: 'cashier' } });
+    expect(library.queryByRole('link')).toBeNull();
+    expect(library.getByText('Try a report name, category or keyword.')).toBeTruthy();
+    expect(screen.getByLabelText('Query').textContent).toBe('?range=this_month');
+  });
+
   it('keeps the sales window in the address', () => {
     renderAt('');
     fireEvent.click(screen.getByRole('button', { name: 'This month' }));
