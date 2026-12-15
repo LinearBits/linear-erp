@@ -41,7 +41,7 @@ import {
   type ErpWorkspaceInvitation,
   type ErpWorkspacesResponse,
 } from '@erp/platform/bridgeApi';
-import { WorkspaceCard } from './WorkspaceCard';
+import { WorkspaceDirectory } from './WorkspaceDirectory';
 
 const ErpEmailGateNotice = lazy(() =>
   import('./ErpEmailGateNotice').then((m) => ({
@@ -277,29 +277,6 @@ export function WorkspacePicker({
 }) {
   const workspaces = response?.workspaces ?? [];
   const invitations = response?.invitations ?? [];
-  const [query, setQuery] = useState('');
-  const needle = query.trim().toLocaleLowerCase();
-  const matchesQuery = (name: string) => name.toLocaleLowerCase().includes(needle);
-  const shownWorkspaces = workspaces
-    .flatMap((workspace) => {
-      const companyMatches = needle
-        ? workspace.companies.filter((company) => matchesQuery(company.name))
-        : [];
-      const workspaceMatches = matchesQuery(workspace.tenantName);
-      if (!workspaceMatches && companyMatches.length === 0) return [];
-      return [
-        {
-          workspace,
-          matchedCompanyId:
-            !workspaceMatches && companyMatches.length === 1 ? companyMatches[0]?.id : undefined,
-        },
-      ];
-    })
-    .sort(
-      (left, right) =>
-        Number(right.workspace.tenantId === activeTenantId) -
-        Number(left.workspace.tenantId === activeTenantId),
-    );
   const [certifications, setCertifications] = useState<readonly ErpEmployeeCertification[]>([]);
 
   useEffect(() => {
@@ -325,7 +302,7 @@ export function WorkspacePicker({
       icon={Building2}
       eyebrow="Linear ERP"
       title="Workspaces"
-      description="Each workspace is one business: its companies, modules, and people. Your LinearBits account opens them directly."
+      description="Choose a workspace and company to open its records, apps and team."
       actions={
         <div className="flex flex-wrap items-center gap-2">
           <Link
@@ -370,88 +347,78 @@ export function WorkspacePicker({
           }
         />
       ) : null}
-      {(workspaces.length > 3 ||
-        workspaces.some((workspace) => workspace.companies.length > 1) ||
-        needle) && (
-        <TextInput
-          type="search"
-          className="mb-3 max-w-sm"
-          aria-label="Find a workspace or company"
-          placeholder="Find a workspace or company"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-      )}
       {loading && !response ? (
         <p className={cn(chromeText.sm, 'flex items-center gap-2 text-ink3')}>
           <Loader2 aria-hidden="true" className="size-4 animate-spin motion-reduce:animate-none" />{' '}
           Looking up your workspaces…
         </p>
       ) : (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-3">
-          {onEnterPersonal && (
-            <div className="erp-card flex flex-col justify-between gap-3 rounded-[var(--radius)] border p-4">
-              <div className="flex items-start gap-2.5">
-                <span
-                  aria-hidden="true"
-                  className="erp-chip erp-chip--solid size-9"
-                  data-erp-hue="cyan"
-                >
-                  <Sparkles className="size-4" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <h2 className={cn(chromeText.sm, 'font-semibold text-ink')}>
-                    Personal & Learning Mode
-                  </h2>
-                  <p className={cn(chromeText.xs, 'mt-0.5 text-ink3')}>
-                    Learn Studio, Practice & Dojo, Memory House, Big O City, Jobs, Docs, and Tools —
-                    no company tenant required.
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                {activeTenantId === null && (
-                  <Chip tone="accent" icon={<Check className="size-3" />}>
-                    Active
-                  </Chip>
-                )}
-                <Btn variant="quiet" onClick={onEnterPersonal} className="ml-auto">
-                  Open Personal Mode
-                </Btn>
-              </div>
-            </div>
-          )}
-          {invitations.map((invitation) => (
-            <InvitationCard
-              key={invitation.invitationId}
-              invitation={invitation}
-              onJoined={onOpen}
-            />
-          ))}
-          {shownWorkspaces.map(({ workspace, matchedCompanyId }) => (
-            <WorkspaceCard
-              key={workspace.tenantId}
-              workspace={workspace}
-              active={workspace.tenantId === activeTenantId}
+        <>
+          {workspaces.length > 0 && (
+            <WorkspaceDirectory
+              workspaces={workspaces}
+              activeTenantId={activeTenantId}
               activeCompanyId={activeCompanyId}
-              matchedCompanyId={matchedCompanyId}
               onOpen={onOpen}
             />
-          ))}
-          {workspaces.length > 0 && shownWorkspaces.length === 0 && (
-            <p className={cn(chromeText.sm, 'col-span-full text-ink3')} role="status">
-              No workspaces or companies match.
-            </p>
           )}
-          {canCreateWorkspace && <CreateWorkspaceForm onCreated={onCreated} />}
-        </div>
+          {(onEnterPersonal || invitations.length > 0 || canCreateWorkspace) && (
+            <div
+              className={cn(
+                'grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] items-start gap-3',
+                workspaces.length > 0 && 'mt-6 border-t border-edge pt-5',
+              )}
+            >
+              {onEnterPersonal && (
+                <div className="erp-card flex flex-col justify-between gap-3 rounded-[var(--radius)] border p-4">
+                  <div className="flex items-start gap-2.5">
+                    <span
+                      aria-hidden="true"
+                      className="erp-chip erp-chip--solid size-9"
+                      data-erp-hue="cyan"
+                    >
+                      <Sparkles className="size-4" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <h2 className={cn(chromeText.sm, 'font-semibold text-ink')}>
+                        Personal & Learning Mode
+                      </h2>
+                      <p className={cn(chromeText.xs, 'mt-0.5 text-ink3')}>
+                        Learn Studio, Practice & Dojo, Memory House, Big O City, Jobs, Docs, and
+                        Tools — no company tenant required.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    {activeTenantId === null && (
+                      <Chip tone="accent" icon={<Check className="size-3" />}>
+                        Active
+                      </Chip>
+                    )}
+                    <Btn variant="quiet" onClick={onEnterPersonal} className="ml-auto">
+                      Open Personal Mode
+                    </Btn>
+                  </div>
+                </div>
+              )}
+              {invitations.map((invitation) => (
+                <InvitationCard
+                  key={invitation.invitationId}
+                  invitation={invitation}
+                  onJoined={onOpen}
+                />
+              ))}
+              {canCreateWorkspace && <CreateWorkspaceForm onCreated={onCreated} />}
+            </div>
+          )}
+        </>
       )}
       {certifications.length > 0 && (
         <section
           aria-label="Synced Learn certifications"
           className="mt-6 rounded-[var(--radius)] border border-edge bg-panel p-4"
         >
-          <header className="mb-3 flex items-center justify-between gap-2">
+          <header className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Award aria-hidden="true" className="size-4 text-accent" />
               <h2 className={cn(chromeText.title, 'text-ink')}>Synced Learn & HR Certifications</h2>

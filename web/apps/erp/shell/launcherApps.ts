@@ -1,3 +1,4 @@
+import { fold, WORD_BREAK } from './navSearch';
 import { useMemo } from 'react';
 import { ServerCog, ShieldCheck } from 'lucide-react';
 import {
@@ -191,16 +192,6 @@ export interface LauncherMatch {
   readonly href: string;
   readonly hint?: string | undefined;
 }
-
-/** Case and accents folded away, so "resume" finds "Résumé". */
-function fold(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/\p{M}+/gu, '')
-    .toLowerCase();
-}
-
-const WORD_BREAK = /[\s\-_/&.,]+/;
 
 /**
  * Apps matching every word of `query`, best first: a title that starts with

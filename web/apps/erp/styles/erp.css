@@ -1702,7 +1702,10 @@ button.erp-pipeline__step:not(:disabled):hover {
 }
 
 .erp-cell-copied {
-  background-color: var(--eh-soft-2, color-mix(in oklab, var(--accent) 18%, var(--surface))) !important;
+  background-color: var(
+    --eh-soft-2,
+    color-mix(in oklab, var(--accent) 18%, var(--surface))
+  ) !important;
   outline: 1px solid var(--eh-line, var(--accent));
   outline-offset: -1px;
 }
@@ -1963,5 +1966,39 @@ tr:hover > td.erp-col-pinned {
 @media (prefers-reduced-motion: reduce) {
   .erp-bulk {
     animation: none;
+  }
+}
+
+.erp-directory {
+  container: erp-directory / inline-size;
+}
+
+.erp-directory .erp-directory__sort {
+  width: auto;
+}
+
+.erp-directory__list .erp-directory__item {
+  padding: 12px;
+}
+
+@container erp-directory (min-width: 45rem) {
+  .erp-directory__list .erp-directory__item {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 10rem;
+    align-items: center;
+    gap: 16px;
+    padding-inline: 16px;
+  }
+
+  .erp-directory__list .erp-directory__open {
+    margin-block: auto;
+    justify-self: end;
+  }
+}
+
+@media (pointer: coarse) {
+  .erp-directory [aria-pressed] {
+    min-width: 44px;
+    min-height: 44px;
   }
 }

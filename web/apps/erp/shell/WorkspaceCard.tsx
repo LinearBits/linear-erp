@@ -1,14 +1,6 @@
 import { useState } from 'react';
 import { ArrowRight, Building2 } from 'lucide-react';
-import {
-  Btn,
-  Chip,
-  chromeText,
-  cn,
-  Field,
-  INPUT_CLS,
-  ProgressRingSvg,
-} from '@linearbits/sdk/ui';
+import { Btn, Chip, chromeText, cn, Field, INPUT_CLS } from '@linearbits/sdk/ui';
 import type { ErpWorkspaceSelection } from '@erp-platform/api/session';
 import { humanize } from '@erp/kit/entity';
 import type { ErpWorkspaceSummary } from '@erp/platform/bridgeApi';
@@ -54,96 +46,76 @@ export function WorkspaceCard({
   return (
     <article
       className={cn(
-        'erp-workspace-card flex flex-col gap-2 rounded-[var(--radius)] border bg-panel p-3',
+        'erp-workspace-card erp-directory__item flex min-w-0 flex-col gap-3 rounded-[var(--radius)] border bg-panel p-4',
         active ? 'border-accent' : 'border-edge',
       )}
     >
-      <header className="flex items-start gap-2.5">
+      <header className="flex min-w-0 items-start gap-2.5">
         <span
           aria-hidden="true"
-          className="grid size-9 shrink-0 place-items-center rounded-[var(--radius)] bg-accent text-sm font-semibold text-accent-contrast"
+          className="grid size-9 shrink-0 place-items-center rounded-[var(--radius)] border border-edge bg-panel2 text-sm font-medium text-ink2"
         >
           {initials || <Building2 className="size-4" />}
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <h2 className={cn(chromeText.sm, 'wrap-break-word font-semibold text-ink')}>
+            <h2 className={cn(chromeText.sm, '[overflow-wrap:anywhere] font-semibold text-ink')}>
               {workspace.tenantName}
             </h2>
             <Chip tone={workspace.tenantType === 'personal' ? 'accent' : 'muted'}>
               {workspace.tenantType === 'personal' ? 'Personal' : 'Organization'}
             </Chip>
+            {active && <Chip tone="accent">Open</Chip>}
           </div>
-          <p className={cn(chromeText.xs, 'truncate text-ink3')}>
+          <p className={cn(chromeText.xs, 'mt-1 [overflow-wrap:anywhere] text-ink3')}>
             {[workspace.role, workspace.industry, workspace.subscriptionPlan]
               .filter((v): v is string => Boolean(v))
               .map(humanize)
               .join(' · ')}
           </p>
         </div>
-        <div className="flex shrink-0 items-center gap-1.5">
-          {workspace.companies.length > 0 && (
-            <span
-              title={`${workspace.companies.length} ${workspace.companies.length === 1 ? 'company' : 'companies'}`}
-              className="inline-flex items-center gap-1 rounded-full border border-edge/70 bg-panel2/50 px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-ink3"
-            >
-              <ProgressRingSvg
-                value={active ? 100 : 60}
-                max={100}
-                size={14}
-                strokeWidth={2}
-                tone={active ? 'good' : 'accent'}
-              />
-              <span>{workspace.companies.length}</span>
-            </span>
-          )}
-          {active && (
-            <span
-              className={cn(
-                chromeText.xs,
-                'rounded-full bg-accent px-2 py-0.5 font-medium text-accent-contrast',
-              )}
-            >
-              Open
-            </span>
-          )}
-        </div>
       </header>
-      {listedCompany && (
-        <p className={cn(chromeText.xs, 'text-ink3')}>
-          {currentCompany ? 'Current company: ' : ''}
-          {listedCompany.name}
-          {listedCompany.currency ? ` · ${listedCompany.currency}` : ''}
-        </p>
-      )}
-      {workspace.companies.length > 1 && (
-        <Field label="Company" dense>
-          <select
-            aria-label={`Company for ${workspace.tenantName}`}
-            className={cn(INPUT_CLS, 'erp-select')}
-            value={companyId}
-            onChange={(event) =>
-              setChoice({
-                companyId: event.target.value,
-                hint: matchedCompanyId,
-              })
-            }
-          >
-            {workspace.companies.map((company) => (
-              <option key={company.id} value={company.id}>
-                {company.name}
-                {company.currency ? ` (${company.currency})` : ''}
-              </option>
-            ))}
-          </select>
-          {matchedCompanyId && matchedCompanyId === companyId && (
-            <span className={cn(chromeText.xs, 'text-ink3')}>Company matched your search.</span>
-          )}
-        </Field>
-      )}
+      <div className="grid min-w-0 gap-1.5">
+        <span className={cn(chromeText.xs, 'font-medium tabular-nums text-ink2')}>
+          {workspace.companies.length} {workspace.companies.length === 1 ? 'company' : 'companies'}
+        </span>
+        {listedCompany && (
+          <p className={cn(chromeText.xs, '[overflow-wrap:anywhere] text-ink3')}>
+            {currentCompany ? 'Current company: ' : ''}
+            {listedCompany.name}
+            {listedCompany.currency ? ` · ${listedCompany.currency}` : ''}
+          </p>
+        )}
+        {workspace.companies.length > 1 && (
+          <Field label="Company" dense>
+            <select
+              aria-label={`Company for ${workspace.tenantName}`}
+              className={cn(INPUT_CLS, 'erp-select min-w-0 max-w-full')}
+              value={companyId}
+              onChange={(event) =>
+                setChoice({
+                  companyId: event.target.value,
+                  hint: matchedCompanyId,
+                })
+              }
+            >
+              {workspace.companies.map((company) => (
+                <option key={company.id} value={company.id}>
+                  {company.name}
+                  {company.currency ? ` (${company.currency})` : ''}
+                </option>
+              ))}
+            </select>
+            {matchedCompanyId && matchedCompanyId === companyId && (
+              <span className={cn(chromeText.xs, 'text-ink3')}>Company matched your search.</span>
+            )}
+          </Field>
+        )}
+      </div>
       <Btn
-        variant="primary"
-        className="mt-auto self-start"
+        variant={active ? 'primary' : 'quiet'}
+        className="erp-directory__open mt-auto self-start"
+
         icon={<ArrowRight className="size-3.5" />}
         onClick={() =>
           onOpen({
