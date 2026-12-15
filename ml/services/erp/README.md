@@ -33,7 +33,7 @@ Studio · Streamlit · Evidently · Pandera · Hydra · SQLAlchemy · uv.
 
 ## Quickstart
 
-Run everything from the ERP workspace root (`linear-erp/ml/`). Keep `linear-bits` as a sibling checkout for the shared core package; see [workspace setup](../../README.md) for native and Docker commands:
+Run everything from the ERP workspace root (`linear-erp-oss/ml/`). Keep `linear-bits-oss` as a sibling checkout for the shared core package. The [workspace setup](../../README.md) covers native and Docker builds.
 
 ```bash
 uv sync --package linearml-erp --extra all --extra tf   # venv + everything incl. TensorFlow
@@ -71,8 +71,7 @@ supports `forecast.seasonal_naive`, `forecast.ridge_direct`, and
 `forecast.hist_gradient_boosting_direct`. These paths need no TensorFlow or GPU, fit
 only on the training partition, evaluate on temporal/test holdouts, and persist as
 portable joblib artifacts. Use `--cpu-threads 1` (the default) and `max_rows` in task
-config to keep laptop/CI training bounded. See
-[`docs/classical-ml-platform.md`](../../docs/classical-ml-platform.md).
+config to keep laptop and CI training bounded.
 
 ## The UI hub (Streamlit)
 

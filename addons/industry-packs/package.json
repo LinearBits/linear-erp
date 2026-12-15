@@ -4,14 +4,14 @@
   "description": "Industry starter packs for the LinearBits ERP: the apps a retail shop, a café or a wholesaler needs, with their receipt templates, business rules and workflows.",
   "author": "Ahmed Abdelmaaboud",
   "license": "AGPL-3.0-or-later",
-  "homepage": "https://github.com/LinearBits/linear-addons/tree/main/addons/industry-packs#readme",
+  "homepage": "https://github.com/LinearBits/linear-erp-oss/tree/main/addons/industry-packs#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/LinearBits/linear-addons.git",
+    "url": "git+https://github.com/LinearBits/linear-erp-oss.git",
     "directory": "addons/industry-packs"
   },
   "bugs": {
-    "url": "https://github.com/LinearBits/linear-addons/issues"
+    "url": "https://github.com/LinearBits/linear-erp-oss/issues"
   },
   "keywords": [
     "erp",

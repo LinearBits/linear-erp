@@ -9,8 +9,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-bits/shared/erpcontract"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 // EmployeeCertificationSync and EmployeeCertificationRecord are aliased to shared/erpcontract.
