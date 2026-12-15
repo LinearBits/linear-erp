@@ -1,10 +1,14 @@
 package app
 
 import (
+	"context"
+	"errors"
 	"net/http"
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/redis/go-redis/v9"
 
 	platformcfg "github.com/LinearBits/linear-erp/internal/platform/config"
@@ -12,6 +16,7 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
 	"github.com/LinearBits/linear-erp/internal/platform/http/ratelimit"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 )
 
 // mountPlatformAdminRoutes registers cross-tenant platform operator endpoints on
@@ -24,6 +29,7 @@ func mountPlatformAdminRoutes(
 	authMW func(http.Handler) http.Handler,
 	deadLetters deadLetterQueue,
 	pool dbpkg.Pool,
+	host *pluginkit.Host,
 ) {
 	adminMiddleware := []func(http.Handler) http.Handler{
 		platformhttp.OriginCheckMiddleware(cfg.CORSOrigins),
@@ -52,13 +58,12 @@ func mountPlatformAdminRoutes(
 	})
 
 	// be-no-cross-tenant-enablement-view: cross-tenant plugin enablement matrix for
-	// platform super-users. Returns {tenant_id, module_code, enabled} rows so ops
-	// can audit which plugins each tenant has toggled without logging into each tenant.
+	// platform super-users, with an effective catalogue for a selected tenant.
 	router.Route("/api/v1/platform/plugins", func(r chi.Router) {
 		for _, mw := range adminMiddleware {
 			r.Use(mw)
 		}
-		r.Get("/enablement", handlePluginEnablementMatrix(pool))
+		r.Get("/enablement", handlePluginEnablementMatrix(pool, host))
 	})
 }
 
@@ -69,13 +74,34 @@ type PluginEnablementRow struct {
 	Enabled    bool   `json:"enabled"`
 }
 
-// handlePluginEnablementMatrix returns a handler that queries the cross-tenant
-// plugin enablement state from tenant_modules. Only platform super-users may call
-// this endpoint (enforced by the surrounding adminMiddleware chain).
-func handlePluginEnablementMatrix(pool dbpkg.Pool) http.HandlerFunc {
+type tenantPluginEnablementRow struct {
+	PluginEnablementRow
+	PluginID  string `json:"plugin_id"`
+	Title     string `json:"title"`
+	CanToggle bool   `json:"can_toggle"`
+}
+
+// handlePluginEnablementMatrix serves the stored cross-tenant matrix, or the
+// effective tenant app catalogue when tenant_id is supplied. Both paths use the
+// surrounding platform super-user middleware.
+func handlePluginEnablementMatrix(pool dbpkg.Pool, host *pluginkit.Host) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if pool == nil {
 			platformhttp.RespondError(w, r, apperr.ServiceUnavailable("database not configured"))
+			return
+		}
+		if query := r.URL.Query(); query.Has("tenant_id") {
+			tenantID, err := uuid.Parse(query.Get("tenant_id"))
+			if err != nil {
+				platformhttp.RespondError(w, r, apperr.BadRequest("tenant_id must be a UUID"))
+				return
+			}
+			catalogue, err := tenantPluginEnablement(r.Context(), pool, host, tenantID.String())
+			if err != nil {
+				platformhttp.RespondError(w, r, err)
+				return
+			}
+			platformhttp.RespondJSON(w, http.StatusOK, catalogue)
 			return
 		}
 		const q = `
@@ -108,4 +134,44 @@ func handlePluginEnablementMatrix(pool dbpkg.Pool) http.HandlerFunc {
 		}
 		platformhttp.RespondJSON(w, http.StatusOK, out)
 	}
+}
+
+func tenantPluginEnablement(ctx context.Context, pool dbpkg.Pool, host *pluginkit.Host, tenantID string) ([]tenantPluginEnablementRow, error) {
+	if host == nil {
+		return nil, apperr.ServiceUnavailable("plugin service is not fully wired")
+	}
+	var moduleCodes []string
+	err := pool.QueryRow(ctx, `
+		SELECT ARRAY(SELECT code FROM modules WHERE deleted_at IS NULL AND code <> '')
+		  FROM tenants WHERE id = $1 AND deleted_at IS NULL`, tenantID).Scan(&moduleCodes)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, apperr.NotFound("Tenant", tenantID)
+	}
+	if err != nil {
+		return nil, apperr.Internal("failed to read tenant plugin catalogue", err)
+	}
+	stored, err := queryEnabledPlugins(ctx, pool, tenantID)
+	if err != nil {
+		return nil, apperr.Internal("failed to query tenant plugin enablement", err)
+	}
+	backed := make(map[string]bool, len(moduleCodes))
+	for _, code := range moduleCodes {
+		backed[code] = true
+	}
+	manifests := pluginkit.FilterManifestsBySurface(host.Manifests(), "tenant")
+	catalogue := make([]tenantPluginEnablementRow, 0, len(manifests))
+	for _, manifest := range manifests {
+		code := pluginkit.ModuleCodeFor(manifest.ID)
+		catalogue = append(catalogue, tenantPluginEnablementRow{
+			PluginEnablementRow: PluginEnablementRow{
+				TenantID:   tenantID,
+				ModuleCode: code,
+				Enabled:    pluginkit.ShopModuleEnabledForTenant(manifest, stored),
+			},
+			PluginID:  manifest.ID,
+			Title:     manifest.Title,
+			CanToggle: backed[code] && pluginkit.CanToggleShopModule(manifest),
+		})
+	}
+	return catalogue, nil
 }

@@ -21,6 +21,7 @@ import {
 import { chromeText, cn } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { formatCount } from '@erp/kit/format';
+import { canReadModuleSettings } from '@erp/kit/settingsPermissions';
 import { normalizeText } from '../lib/settingsSearch';
 import { useErpCan, useErpCompany } from '@erp/hooks/useErpSession';
 import { useScreenPref, useViewMode } from '@erp/hooks/useScreenPref';
@@ -111,7 +112,7 @@ export default function SettingsHubPage() {
   const can = useErpCan();
   const company = useErpCompany();
   const has = useModulesOn();
-  const canAccounts = can('account:view') && has(['accounting']);
+  const canAccounts = can('account:view') && has(['finance']);
   const [layout, setLayout] = useViewMode<HubLayout>(LAYOUTS, 'cards');
   const [showValues, setShowValues] = useScreenPref<boolean>('values', true);
   const search = useSettingsSearch(useVisibleSettings(), MATCH_LIMIT);
@@ -152,7 +153,7 @@ export default function SettingsHubPage() {
         keywords: 'modules plugins enable disable',
         summary: <AppsSummary />,
       });
-    if (has(['accounting']))
+    if (canAccounts)
       out.push({
         id: 'finance',
         group: 'operations',
@@ -163,7 +164,7 @@ export default function SettingsHubPage() {
         keywords: 'accounting posting accounts fiscal year currency aging bills budgets',
         summary: <FinanceSummary canAccounts={canAccounts} />,
       });
-    if (has(['inventory']))
+    if (can('inventory:view') && has(['inventory']))
       out.push({
         id: 'inventory',
         group: 'operations',
@@ -174,7 +175,7 @@ export default function SettingsHubPage() {
         keywords: 'stock negative barcode counts receiving warehouse purchasing',
         summary: <StockSummary />,
       });
-    if (has(['pos']))
+    if (can('pos:view') && has(['pos']))
       out.push({
         id: 'pos',
         group: 'operations',
@@ -186,7 +187,7 @@ export default function SettingsHubPage() {
         summary: <TillSummary />,
       });
     for (const schema of MODULE_SETTINGS) {
-      if (!has(schema.backendModules)) continue;
+      if (!has(schema.backendModules) || !canReadModuleSettings(schema.category, can)) continue;
       out.push({
         id: `module-${schema.category}`,
         group: 'modules',
@@ -200,30 +201,31 @@ export default function SettingsHubPage() {
         summary: <ModuleSummary schema={schema} />,
       });
     }
-    if (has(['templates']))
-      out.push(
-        {
-          id: 'templates',
-          group: 'automation',
-          to: erpModulePath('templates', 'catalog'),
-          icon: LayoutTemplate,
-          title: 'Document templates',
-          description: 'The layouts invoices, quotations and orders print with.',
-          keywords: 'templates invoice print layout partials',
-          summary: 'Defaults, partials and previews',
-        },
-        {
-          id: 'packs',
-          group: 'automation',
-          to: erpModulePath('templates', 'packs'),
-          icon: Package,
-          title: 'Industry packs',
-          description: 'Turn on the apps a retail, café or wholesale business needs.',
-          keywords: 'industry pack retail cafe wholesale starter',
-          summary: 'Retail · Café · Wholesale',
-        },
-      );
-    if (has(['workflow']))
+    if (has(['templates']) && can('templates:view')) {
+      out.push({
+        id: 'templates',
+        group: 'automation',
+        to: erpModulePath('templates', 'catalog'),
+        icon: LayoutTemplate,
+        title: 'Document templates',
+        description: 'The layouts invoices, quotations and orders print with.',
+        keywords: 'templates invoice print layout partials',
+        summary: 'Defaults, partials and previews',
+      });
+    }
+    if (has(['templates']) && can('plugins:view')) {
+      out.push({
+        id: 'packs',
+        group: 'automation',
+        to: erpModulePath('templates', 'packs'),
+        icon: Package,
+        title: 'Industry packs',
+        description: 'Turn on the apps a retail, café or wholesale business needs.',
+        keywords: 'industry pack retail cafe wholesale starter',
+        summary: 'Retail · Café · Wholesale',
+      });
+    }
+    if (has(['workflow']) && can('workflows:view'))
       out.push({
         id: 'logic',
         group: 'automation',
@@ -272,12 +274,21 @@ export default function SettingsHubPage() {
     <ErpPage
       icon={Settings}
       eyebrow="Settings"
-      title="Settings"
-      description="Review current values or open an area to change its settings."
+      title="General settings"
+      description="Manage your workspace, company defaults, and personal preferences."
       actions={
-        <ButtonLink to={allPath} variant="quiet" icon={<ListTree className="size-3.5" />}>
-          All settings
-        </ButtonLink>
+        <>
+          <ButtonLink
+            to={erpModulePath('settings', 'app')}
+            variant="quiet"
+            icon={<SlidersHorizontal className="size-3.5" />}
+          >
+            App configuration
+          </ButtonLink>
+          <ButtonLink to={allPath} variant="quiet" icon={<ListTree className="size-3.5" />}>
+            All settings
+          </ButtonLink>
+        </>
       }
     >
       <ErpStack>

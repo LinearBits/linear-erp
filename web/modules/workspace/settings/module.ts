@@ -7,6 +7,7 @@ import {
   Settings,
   Settings2,
   ShieldCheck,
+  ShoppingCart,
   SlidersHorizontal,
   Store,
   UserCircle,
@@ -36,7 +37,7 @@ export default defineModule({
   pages: [
     {
       path: '',
-      title: 'Overview',
+      title: 'General settings',
       icon: Settings,
       load: () => import('./pages/SettingsHubPage'),
     },
@@ -64,7 +65,7 @@ export default defineModule({
       title: 'Finance',
       permission: 'account:view',
       icon: Landmark,
-      backendModules: ['accounting'],
+      backendModules: ['finance'],
       load: () => import('./pages/FinanceSettingsPage'),
     },
     {
@@ -82,6 +83,26 @@ export default defineModule({
       icon: Store,
       backendModules: ['pos'],
       load: () => import('./pages/PosSettingsPage'),
+    },
+    {
+      path: 'purchasing',
+      title: 'Purchasing',
+      permission: 'purchasing:view',
+      icon: ShoppingCart,
+      backendModules: ['purchasing', 'receiving'],
+      load: () => import('./pages/PurchasingSettingsPage'),
+    },
+    {
+      path: 'app',
+      title: 'App configuration',
+      icon: SlidersHorizontal,
+      load: () => import('./pages/AppConfigurationPage'),
+    },
+    {
+      path: 'app/:appId',
+      title: 'App configuration',
+      nav: false,
+      load: () => import('./pages/AppConfigurationPage'),
     },
     {
       path: 'configure',

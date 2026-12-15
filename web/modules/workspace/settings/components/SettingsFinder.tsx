@@ -5,6 +5,7 @@ import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { SearchField } from '@erp/components/HubParts';
 import { useQueryText } from '@erp/hooks/useQueryParam';
 import { useErpCan } from '@erp/hooks/useErpSession';
+import { useErpConfiguration } from '@erp/hooks/useErpConfiguration';
 import { useModulesOn } from '../data';
 import { buildSettingsIndex, visibleSettings, type SettingsEntry } from '../lib/settingsIndex';
 import { matchRanges, searchSettings, settingHref } from '../lib/settingsSearch';
@@ -15,7 +16,39 @@ const INDEX = buildSettingsIndex();
 export function useVisibleSettings(): SettingsEntry[] {
   const can = useErpCan();
   const has = useModulesOn();
-  return useMemo(() => visibleSettings(INDEX, has, can), [has, can]);
+  const { apps, canOpen } = useErpConfiguration();
+  return useMemo(() => {
+    const settings = visibleSettings(INDEX, has, can).filter(
+      (entry) => !canOpen || canOpen(entry.to),
+    );
+    const indexedPaths = new Set(settings.map((entry) => entry.to));
+    for (const app of apps) {
+      const page = `${app.title} configuration`;
+      settings.push({
+        id: `app.${app.id}`,
+        label: page,
+        section: page,
+        page,
+        to: app.href,
+        needs: [],
+        focusable: false,
+      });
+      for (const link of [...app.settings, ...app.records]) {
+        if (indexedPaths.has(link.href)) continue;
+        settings.push({
+          id: `app.${app.id}.${link.href}`,
+          label: link.title,
+          section: 'Setup',
+          page,
+          to: link.href,
+          hint: link.description,
+          needs: [],
+          focusable: false,
+        });
+      }
+    }
+    return settings;
+  }, [apps, canOpen, has, can]);
 }
 
 export interface SettingsFinder {

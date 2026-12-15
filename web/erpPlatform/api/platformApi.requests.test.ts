@@ -14,6 +14,7 @@ import {
   exportErpEntities,
   fetchActiveAnnouncements,
   fetchErpOpenApiSpec,
+  fetchPlatformEnablementMatrix,
   fetchPlatformFeatureFlagRevisions,
   fetchPlatformTenants,
   fetchPlatformUsers,
@@ -22,6 +23,7 @@ import {
   provisionNewTenant,
   replayPlatformDlqEntry,
   savePlatformAnnouncement,
+  setPlatformTenantModuleEnabled,
   startBillingCheckout,
   submitPlatformFeatureFlags,
   togglePlatformPlugin,
@@ -41,6 +43,52 @@ describe('platformApi', () => {
   afterEach(() => {
     resetErpSession();
     vi.restoreAllMocks();
+  });
+
+  it('keeps the all-tenant enablement request and supports a scoped catalog read', async () => {
+    const override = { tenant_id: 't-1', module_code: 'knowledge_management', enabled: false };
+    const catalogEntry = {
+      ...override,
+      plugin_id: 'knowledge',
+      title: 'Knowledge',
+      can_toggle: true,
+    };
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(jsonResponse({ data: [override] }))
+      .mockResolvedValueOnce(jsonResponse({ data: [catalogEntry] }));
+
+    await expect(fetchPlatformEnablementMatrix()).resolves.toEqual([override]);
+    await expect(fetchPlatformEnablementMatrix(undefined, 't-1')).resolves.toEqual([catalogEntry]);
+    const [summaryUrl] = fetchSpy.mock.calls[0]!;
+    const [tenantUrl, request] = fetchSpy.mock.calls[1]!;
+    expect(summaryUrl).toContain('/api/v1/platform/plugins/enablement');
+    expect(summaryUrl).not.toContain('tenant_id');
+    expect(tenantUrl).toContain('/api/v1/platform/plugins/enablement?tenant_id=t-1');
+    expect((request?.headers as Headers).has('X-Tenant-ID')).toBe(false);
+  });
+
+  it('mutates only a toggleable scoped entry and uses its canonical plugin ID', async () => {
+    const override = { tenant_id: 't-1', module_code: 'knowledge_management', enabled: false };
+    const entry = { ...override, plugin_id: 'knowledge', title: 'Knowledge', can_toggle: true };
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(jsonResponse({ enabled: true }));
+
+    await expect(setPlatformTenantModuleEnabled(override, true)).rejects.toThrow(
+      'cannot be changed',
+    );
+    await expect(
+      setPlatformTenantModuleEnabled({ ...entry, can_toggle: false }, true),
+    ).rejects.toThrow('cannot be changed');
+    await setPlatformTenantModuleEnabled(entry, true);
+    expect(fetchSpy).toHaveBeenCalledOnce();
+    const [toggleUrl, request] = fetchSpy.mock.calls[0]!;
+    expect(toggleUrl).toContain('/api/v1/plugins/toggle/knowledge');
+    expect(JSON.parse(String(request?.body))).toEqual({ enabled: true });
+    const headers = request?.headers as Headers;
+    expect(headers.get('X-Tenant-ID')).toBe('t-1');
+    expect(headers.has('X-Company-ID')).toBe(false);
   });
 
   it('rejects malformed entity lists and accepts a real empty list', async () => {
@@ -178,7 +226,19 @@ describe('platformApi', () => {
       .mockResolvedValueOnce(jsonResponse({ data: [{ id: 'u-1', email: 'op@test.io' }] }))
       .mockResolvedValueOnce(jsonResponse({ data: { available: true, host: 'spicehouse' } }))
       .mockResolvedValueOnce(jsonResponse({ data: { tenant_id: 't-new' } }))
-      .mockResolvedValueOnce(jsonResponse({ revisions: [{ id: 'rev-1', status: 'approved' }] }))
+      .mockResolvedValueOnce(
+        jsonResponse({
+          revisions: [
+            {
+              id: 'rev-1',
+              status: 'published',
+              revisionNumber: 4,
+              changeSummary: 'Enable returns',
+              content: { pos_returns: true },
+            },
+          ],
+        }),
+      )
       .mockResolvedValueOnce(jsonResponse({ id: 'rev-2' }))
       .mockResolvedValueOnce(jsonResponse({ ok: true }))
       .mockResolvedValueOnce(jsonResponse({ enabled: true }));
@@ -202,7 +262,15 @@ describe('platformApi', () => {
     });
 
     const revs = await fetchPlatformFeatureFlagRevisions('t-1');
-    expect(revs).toHaveLength(1);
+    expect(revs).toEqual([
+      {
+        id: 'rev-1',
+        status: 'published',
+        version: 4,
+        change_summary: 'Enable returns',
+        flags: { pos_returns: true },
+      },
+    ]);
     expect(fetchSpy.mock.calls[3]?.[0]).toContain(
       '/api/v1/workflow/tenants/t-1/feature-flags/revisions',
     );

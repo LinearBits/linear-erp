@@ -2,7 +2,6 @@ import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react
 import { Link } from 'react-router-dom';
 import { Columns3, Rows3, SlidersHorizontal, type LucideIcon } from 'lucide-react';
 import {
-  Btn,
   chromeText,
   cn,
   Field,
@@ -30,7 +29,6 @@ import { ErpColumns, ErpSection, ErpStack, ErpSwitch } from '@erp/components/Pag
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
 import { StatTile } from '@erp/components/charts/StatParts';
-import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import {
   CURRENCY_DISPLAYS,
   DATE_STYLES,
@@ -41,12 +39,19 @@ import {
   type DisplayPreferences,
 } from '../lib/preferences';
 import { companyProfilePath, errorText } from '../lib/common';
-import { FactRow } from '../components/SettingsParts';
+import { SettingsSectionNav } from '../components/BusinessSettingsLayout';
+import { FactRow, SaveBar } from '../components/SettingsParts';
 import { useMe } from '../data';
 import { useSettingFocus } from '../components/useSettingFocus';
+import { useSettingsDraftGuard } from '../components/useSettingsDraftGuard';
 import { useFocusKeeper, useSaveError, useSettingsDraft } from '../components/settingsForm';
 
 const SAMPLE_AMOUNT = 1234567.89;
+const SECTIONS = [
+  { id: 'display-formats', label: 'Language and formats' },
+  { id: 'screen-preferences', label: 'Screens' },
+  { id: 'company-defaults', label: 'Company defaults' },
+] as const;
 
 const DENSITY_OPTIONS = ERP_DENSITIES.map((value) => ({ value, label: ERP_DENSITY_LABEL[value] }));
 const WIDTH_OPTIONS = [
@@ -104,7 +109,14 @@ function ScreenControl({
 function ScreensPanel({ prefs }: { readonly prefs: ErpPrefs }) {
   const flip = (key: ScreenSwitch, on: boolean) => updateErpPrefs((p) => ({ ...p, [key]: on }));
   return (
-    <ErpSection title="Screens" description="Applies at once, in this browser." landmark padded>
+    <ErpSection
+      title="Screens"
+      description="Applies at once, in this browser."
+      domId="screen-preferences"
+      className="scroll-mt-6"
+      landmark
+      padded
+    >
       <ErpStack>
         <ScreenControl icon={Rows3} label="Density">
           <Segments<ErpDensity>
@@ -154,7 +166,7 @@ function PreferencesForm({ saved }: { readonly saved: DisplayPreferences }) {
   const [error, setError] = useSaveError(baseline);
   const [saving, setSaving] = useState(false);
   const holdFocus = useFocusKeeper(formRef, saving);
-  useUnsavedChanges(dirty);
+  const prompt = useSettingsDraftGuard(dirty);
   const now = useMemo(() => new Date(), []);
   const preview = previewFormats(prefs, now, SAMPLE_AMOUNT, company?.currency, company?.timezone);
 
@@ -178,17 +190,12 @@ function PreferencesForm({ saved }: { readonly saved: DisplayPreferences }) {
 
   return (
     <ErpStack>
-      <KpiRow label="Format preview" live essential>
-        <StatTile label="Date" value={preview.date} hint="Today" />
-        <StatTile
-          label="Date and time"
-          value={preview.dateTime}
-          hint={company?.timezone ?? 'Browser time'}
-        />
-        <StatTile label="Number" value={preview.number} />
-        <StatTile label="Amount" value={preview.money} hint={company?.currency ?? 'No currency'} />
-      </KpiRow>
-      <ErpSection title="Language and formats">
+      <ErpSection
+        title="Language and formats"
+        description="Saved with your ERP account and applied on every device."
+        domId="display-formats"
+        className="scroll-mt-6"
+      >
         <form
           ref={formRef}
           tabIndex={-1}
@@ -232,33 +239,33 @@ function PreferencesForm({ saved }: { readonly saved: DisplayPreferences }) {
               />
             </div>
           </div>
-          <div className="flex flex-col gap-2 border-t border-edge px-[var(--erp-panel-pad,0.75rem)] py-2 sm:flex-row sm:items-center sm:justify-between">
-            <p className={cn(chromeText.xs, 'text-ink3')}>
-              Saved with your ERP account, so they follow you to any device.
-            </p>
-            <div className="flex flex-wrap justify-end gap-2">
-              <Btn
-                variant="quiet"
-                disabled={!dirty || saving}
-                onClick={() => {
-                  holdFocus();
-                  discard();
-                }}
-              >
-                Discard changes
-              </Btn>
-              <Btn type="submit" variant="primary" disabled={!dirty} loading={saving}>
-                Save preferences
-              </Btn>
-            </div>
-          </div>
           {error && (
             <div className="px-[var(--erp-panel-pad,0.75rem)] pb-3">
               <ErpFormError>{error}</ErpFormError>
             </div>
           )}
+          <SaveBar
+            dirty={dirty}
+            saving={saving}
+            saveLabel="Save preferences"
+            onDiscard={() => {
+              holdFocus();
+              discard();
+            }}
+          />
+          {prompt}
         </form>
       </ErpSection>
+      <KpiRow label="Format preview" live essential>
+        <StatTile label="Date" value={preview.date} hint="Today" />
+        <StatTile
+          label="Date and time"
+          value={preview.dateTime}
+          hint={company?.timezone ?? 'Browser time'}
+        />
+        <StatTile label="Number" value={preview.number} />
+        <StatTile label="Amount" value={preview.money} hint={company?.currency ?? 'No currency'} />
+      </KpiRow>
     </ErpStack>
   );
 }
@@ -288,23 +295,26 @@ export default function PreferencesPage() {
       actions={<RefreshButton loading={me.loading} onClick={me.reload} />}
     >
       <ErpStack>
-        {me.error && !me.data ? (
-          <LoadFailed
-            title="Could not load your preferences"
-            error={me.error}
-            onRetry={me.reload}
-          />
-        ) : !saved ? (
-          <ErpStack tight role="status" aria-busy="true" aria-label="Loading preferences">
-            <Skeleton className="h-20" />
-            <Skeleton className="h-36" />
-          </ErpStack>
-        ) : (
-          <PreferencesForm saved={saved} />
-        )}
+        <SettingsSectionNav sections={SECTIONS} />
+        <div id={saved ? undefined : 'display-formats'} className="scroll-mt-6">
+          {me.error && !me.data ? (
+            <LoadFailed
+              title="Could not load your preferences"
+              error={me.error}
+              onRetry={me.reload}
+            />
+          ) : !saved ? (
+            <ErpStack tight role="status" aria-busy="true" aria-label="Loading preferences">
+              <Skeleton className="h-20" />
+              <Skeleton className="h-36" />
+            </ErpStack>
+          ) : (
+            <PreferencesForm saved={saved} />
+          )}
+        </div>
         <ErpColumns>
           <ScreensPanel prefs={prefs} />
-          <ErpSection title="Company">
+          <ErpSection title="Company defaults" domId="company-defaults" className="scroll-mt-6">
             <dl className="m-0 divide-y divide-edge px-[var(--erp-panel-pad,0.75rem)] py-1">
               <FactRow label="Company" value={company?.name ?? '—'} />
               <FactRow label="Books kept in" value={company?.currency ?? '—'} />

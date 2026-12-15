@@ -19,20 +19,26 @@ import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErp
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { ErpPage } from '@erp/components/ErpPage';
 import { KpiRow, LoadFailed } from '@erp/components/HubParts';
-import { ErpStack, SplitView } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { StatTile, StatTileSkeleton } from '@erp/components/charts/StatParts';
 import { currentRuleValues, ruleGroup } from '../storeRules';
 import { TENDERS, readRegisters } from '../lib/posSettings';
 import { unreadableHint } from '../lib/common';
 import { RulesForm } from '../components/RulesForm';
-import { AppOffState, SettingsLinkList, type SettingsLink } from '../components/SettingsParts';
+import { BusinessSettingsLayout, SettingsGroup } from '../components/BusinessSettingsLayout';
+import { AppOffState, type SettingsLink } from '../components/SettingsParts';
 import { useModuleSettingsRows, useModulesOn } from '../data';
 import { useSettingFocus } from '../components/useSettingFocus';
+import { useSettingsRefresh } from '../components/useSettingsRefresh';
 import { FeatureSwitches, TerminalConfigPanel } from './PosPanels';
 
 const TILL = ruleGroup('pos');
 const REGISTER_LIMIT = 100;
+const SECTIONS = [
+  { id: 'till-features', label: 'Till features' },
+  { id: 'till-rules', label: 'Till rules' },
+  { id: 'register-settings', label: 'Register settings' },
+] as const;
 
 const LINKS: readonly SettingsLink[] = [
   {
@@ -121,6 +127,13 @@ export default function PosSettingsPage() {
     return { total: page.total, items: readRegisters(page.items) };
   });
   const tendersOn = values ? TENDERS.filter((t) => values[`accept_${t.key}`] !== false).length : 0;
+  const { formKey, refresh } = useSettingsRefresh(() => {
+    rules.reload();
+    registers.reload();
+    invalidateErpResources('settings:pos-features');
+    invalidateErpResources('settings:register:');
+    invalidateErpResources('settings:terminal:');
+  });
 
   return (
     <ErpPage
@@ -128,17 +141,7 @@ export default function PosSettingsPage() {
       eyebrow="Settings"
       title="POS settings"
       description="What the till takes, when a cashier needs a manager, the returns policy and till features."
-      actions={
-        <RefreshButton
-          loading={rules.loading || registers.loading}
-          onClick={() => {
-            rules.reload();
-            registers.reload();
-            invalidateErpResources('settings:pos-features');
-            invalidateErpResources('settings:terminal:');
-          }}
-        />
-      }
+      actions={<RefreshButton loading={rules.loading || registers.loading} onClick={refresh} />}
     >
       {!posOn ? (
         <AppOffState
@@ -147,7 +150,27 @@ export default function PosSettingsPage() {
           hint="Turn on POS in Apps to set its rules."
         />
       ) : (
-        <ErpStack>
+        <BusinessSettingsLayout sections={SECTIONS} links={LINKS}>
+          <FeatureSwitches canConfigure={can('pos:configure')} />
+          <SettingsGroup id="till-rules" title="Till rules">
+            <RulesForm key={formKey} group={TILL} level={3} />
+          </SettingsGroup>
+          <div id={registers.data ? undefined : 'register-settings'} className="scroll-mt-6">
+            {registers.error && !registers.data ? (
+              <LoadFailed
+                title="Could not list the registers"
+                error={registers.error}
+                onRetry={registers.reload}
+              />
+            ) : registers.data ? (
+              <TerminalConfigPanel
+                registers={registers.data.items}
+                searchable={registers.data.total > registers.data.items.length}
+              />
+            ) : (
+              <Skeleton className="h-40" ariaLabel="Loading the registers" />
+            )}
+          </div>
           <KpiRow label="Till summary" busy={rules.loading || registers.loading}>
             {values ? (
               <>
@@ -186,27 +209,7 @@ export default function PosSettingsPage() {
               <StatTileSkeleton />
             )}
           </KpiRow>
-          <SplitView
-            inspectorTitle="Set up"
-            inspector={<SettingsLinkList label="Till set-up screens" links={LINKS} />}
-          >
-            <ErpStack>
-              <FeatureSwitches canConfigure={can('pos:configure')} />
-              <RulesForm group={TILL} />
-              {registers.error && !registers.data ? (
-                <LoadFailed
-                  title="Could not list the registers"
-                  error={registers.error}
-                  onRetry={registers.reload}
-                />
-              ) : registers.data ? (
-                <TerminalConfigPanel registers={registers.data.items} />
-              ) : (
-                <Skeleton className="h-40" ariaLabel="Loading the registers" />
-              )}
-            </ErpStack>
-          </SplitView>
-        </ErpStack>
+        </BusinessSettingsLayout>
       )}
     </ErpPage>
   );

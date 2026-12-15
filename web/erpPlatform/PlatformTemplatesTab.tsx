@@ -17,8 +17,18 @@ import { usePlatformRead } from './usePlatformRead';
 import { PlatformCollection } from './PlatformCollection';
 import { Segments } from './ui';
 import { Sheet } from '@linearbits/sdk/ui';
+import { usePlatformDraft, type RegisterPlatformDraft } from './usePlatformDraft';
 
 type SubTab = 'workflow' | 'logic' | 'settings';
+
+interface RegistryDraft {
+  kind: SubTab;
+  id?: string;
+  name: string;
+  keyOrCode: string;
+  description: string;
+  payload: string;
+}
 
 function parsePayload(text: string): Record<string, unknown> | null {
   try {
@@ -31,19 +41,21 @@ function parsePayload(text: string): Record<string, unknown> | null {
   }
 }
 
-export function PlatformTemplatesTab() {
+export function PlatformTemplatesTab({
+  onDraftGuard,
+}: {
+  readonly onDraftGuard?: RegisterPlatformDraft | undefined;
+}) {
   const toast = useToast();
   const canManage = useErpPlatformCanManage();
   const [sub, setSub] = useState<SubTab>('workflow');
-  const [draft, setEditing] = useState<{
-    kind: SubTab;
-    id?: string;
-    name: string;
-    keyOrCode: string;
-    description: string;
-    payload: string;
-  } | null>(null);
+  const [draft, setEditing] = useState<RegistryDraft | null>(null);
+  const [original, setOriginal] = useState<RegistryDraft | null>(null);
   const [saving, setSaving] = useState(false);
+  const openEditor = (entry: RegistryDraft) => {
+    setOriginal(entry);
+    setEditing(entry);
+  };
 
   const workflowTemplates = usePlatformRead(
     sub === 'workflow' ? 'platform:wf-templates' : null,
@@ -66,6 +78,21 @@ export function PlatformTemplatesTab() {
     (draft.id ? read.data?.some((item) => String(item['id']) === draft.id) : canManage)
       ? draft
       : null;
+  const dirty = Boolean(
+    canManage &&
+    editing &&
+    original &&
+    (editing.name !== original.name ||
+      editing.keyOrCode !== original.keyOrCode ||
+      editing.description !== original.description ||
+      editing.payload !== original.payload),
+  );
+  const { guard, prompt } = usePlatformDraft(
+    dirty,
+    onDraftGuard,
+    'Closing discards your changes to this configuration record.',
+  );
+  const closeEditor = () => guard(() => setEditing(null));
   useEffect(() => {
     if (draft && !editing) setEditing(null);
   }, [draft, editing]);
@@ -122,7 +149,9 @@ export function PlatformTemplatesTab() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Segments
           value={sub}
-          onChange={setSub}
+          onChange={(next) => {
+            if (next !== sub) guard(() => setSub(next));
+          }}
           options={[
             { value: 'workflow', label: 'Workflow Templates' },
             { value: 'logic', label: 'Logic Defaults' },
@@ -136,7 +165,7 @@ export function PlatformTemplatesTab() {
           icon={<Plus className="size-3.5" />}
           {...manageControl(canManage)}
           onClick={() =>
-            setEditing({
+            openEditor({
               kind: sub,
               name: '',
               keyOrCode: '',
@@ -192,7 +221,7 @@ export function PlatformTemplatesTab() {
                         variant="ghost"
                         icon={<Pencil className="size-3" />}
                         onClick={() =>
-                          setEditing({
+                          openEditor({
                             kind: 'workflow',
                             id,
                             name: String(item['name'] ?? ''),
@@ -271,7 +300,7 @@ export function PlatformTemplatesTab() {
                         variant="ghost"
                         icon={<Pencil className="size-3" />}
                         onClick={() =>
-                          setEditing({
+                          openEditor({
                             kind: 'logic',
                             id,
                             name: String(item['name'] ?? ''),
@@ -369,7 +398,7 @@ export function PlatformTemplatesTab() {
                             variant="ghost"
                             icon={<Pencil className="size-3" />}
                             onClick={() =>
-                              setEditing({
+                              openEditor({
                                 kind: 'settings',
                                 id,
                                 name: '',
@@ -401,7 +430,7 @@ export function PlatformTemplatesTab() {
 
       <Sheet
         open={editing !== null}
-        onClose={() => setEditing(null)}
+        onClose={closeEditor}
         title={`${editing?.id ? (canManage ? 'Edit' : 'View') : 'New'} ${editing?.kind ?? ''} entry`}
       >
         {editing && (
@@ -466,7 +495,7 @@ export function PlatformTemplatesTab() {
               )}
             </fieldset>
             <div className="flex justify-end gap-2">
-              <Btn type="button" variant="ghost" onClick={() => setEditing(null)}>
+              <Btn type="button" variant="ghost" onClick={closeEditor}>
                 Cancel
               </Btn>
               <Btn type="submit" variant="primary" {...manageControl(canManage, saving || !parsed)}>
@@ -476,6 +505,7 @@ export function PlatformTemplatesTab() {
           </form>
         )}
       </Sheet>
+      {prompt}
     </div>
   );
 }

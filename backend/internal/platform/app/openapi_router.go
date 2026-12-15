@@ -178,7 +178,7 @@ func BuildOpenAPIRouter() (chi.Router, error) {
 		RegisterPluginHealthEndpoint(r, host, services.ServiceRegistry)
 	})
 
-	mountPlatformAdminRoutes(router, cfg, nil, openapiNoopAuthMiddleware, nil, w.pool)
+	mountPlatformAdminRoutes(router, cfg, nil, openapiNoopAuthMiddleware, nil, w.pool, host)
 
 	return router, nil
 }

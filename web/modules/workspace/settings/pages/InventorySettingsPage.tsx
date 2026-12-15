@@ -1,36 +1,41 @@
-import { useMemo, type ReactNode } from 'react';
+import { useMemo } from 'react';
 import { AlertTriangle, Boxes, PackageSearch, Scale, Warehouse } from 'lucide-react';
-import { chromeText, cn } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { formatCount } from '@erp/kit/format';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { ErpPage } from '@erp/components/ErpPage';
 import { KpiRow } from '@erp/components/HubParts';
-import { ErpStack, SplitView } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
+import { useErpConfiguration } from '@erp/hooks/useErpConfiguration';
 import { StatTile, StatTileSkeleton } from '@erp/components/charts/StatParts';
 import { currentRuleValues, ruleGroup } from '../storeRules';
 import { RECEIVING_SETTINGS } from '../lib/settingsSchema';
 import { isRefused, readTimes, unreadableHint } from '../lib/common';
 import { RulesForm } from '../components/RulesForm';
 import { SchemaSettingsForm } from '../components/SchemaSettingsForm';
-import { AppOffState, SettingsLinkList, type SettingsLink } from '../components/SettingsParts';
+import { BusinessSettingsLayout, SettingsGroup } from '../components/BusinessSettingsLayout';
+import { AppOffState, type SettingsLink } from '../components/SettingsParts';
 import { useModuleSettingsRows, useModulesOn } from '../data';
 import { useSettingFocus } from '../components/useSettingFocus';
+import { useSettingsRefresh } from '../components/useSettingsRefresh';
 
 const STOCK = ruleGroup('inventory');
 const PURCHASING = ruleGroup('purchasing');
+const STOCK_SECTION = { id: 'inv-stock', label: 'Stock' } as const;
+const RECEIVING_SECTION = { id: 'inv-receiving', label: 'Receiving' } as const;
+const WAREHOUSES = erpModulePath('inventory', 'warehouses');
+const LOW_STOCK = erpModulePath('inventory', 'low-stock');
 
 const LINKS: readonly SettingsLink[] = [
   {
-    to: erpModulePath('inventory', 'warehouses'),
+    to: WAREHOUSES,
     label: 'Warehouses',
     description: 'Where stock is kept and received.',
     icon: Warehouse,
   },
   {
-    to: erpModulePath('inventory', 'low-stock'),
+    to: LOW_STOCK,
     label: 'Low stock',
     description: 'Items at or below their reorder level.',
     icon: AlertTriangle,
@@ -49,26 +54,6 @@ const LINKS: readonly SettingsLink[] = [
   },
 ];
 
-/** A titled group of rule panels (the panels inside fold on their own). */
-function RuleGroupBlock({
-  id,
-  title,
-  children,
-}: {
-  readonly id: string;
-  readonly title: string;
-  readonly children: ReactNode;
-}) {
-  return (
-    <ErpStack as="section" tight aria-labelledby={id}>
-      <h2 id={id} className={cn(chromeText.sm, 'm-0 font-semibold text-[var(--eh-ink)]')}>
-        {title}
-      </h2>
-      {children}
-    </ErpStack>
-  );
-}
-
 /**
  * Settings → Inventory (`/erp/settings/inventory`): the stock rules the till
  * and counts follow, what a goods receipt leaves behind, and where receipts
@@ -77,18 +62,20 @@ function RuleGroupBlock({
  */
 export default function InventorySettingsPage() {
   useSettingFocus();
+  const { canOpen } = useErpConfiguration();
   const has = useModulesOn();
+  const inventory = has(STOCK.backendModules);
   const purchasing = has(PURCHASING.backendModules);
-  const stock = useModuleSettingsRows('inventory');
+  const stock = useModuleSettingsRows(inventory ? 'inventory' : null);
   const values = useMemo(
     () => (stock.data ? currentRuleValues(STOCK, stock.data.rows ?? []) : null),
     [stock.data],
   );
   const warehouses = useErpResource(
-    'settings:warehouse-count',
+    inventory ? 'settings:warehouse-count' : null,
     async (signal) => (await listEntities('Warehouse', { size: 1, fields: ['id'], signal })).total,
   );
-  const lowStock = useErpResource('settings:low-stock-count', async (signal) => {
+  const lowStock = useErpResource(inventory ? 'settings:low-stock-count' : null, async (signal) => {
     const res = await callErpFunction<{ count?: number; items?: unknown[] } | null>(
       'getLowStockItems',
       { limit: 1 },
@@ -97,12 +84,12 @@ export default function InventorySettingsPage() {
     return typeof res?.count === 'number' ? res.count : (res?.items?.length ?? 0);
   });
 
-  const refresh = () => {
+  const { formKey, refresh } = useSettingsRefresh(() => {
     invalidateErpResources('settings:rules:inventory');
     invalidateErpResources('settings:rules:purchasing');
     warehouses.reload();
     lowStock.reload();
-  };
+  });
 
   return (
     <ErpPage
@@ -118,14 +105,31 @@ export default function InventorySettingsPage() {
         />
       }
     >
-      {!has(STOCK.backendModules) ? (
+      {!inventory ? (
         <AppOffState
           icon={<Boxes />}
           title="Inventory is off"
           hint="Turn on Inventory in Apps to set its rules."
         />
       ) : (
-        <ErpStack>
+        <BusinessSettingsLayout
+          sections={purchasing ? [STOCK_SECTION, RECEIVING_SECTION] : [STOCK_SECTION]}
+          links={LINKS}
+        >
+          <SettingsGroup id={STOCK_SECTION.id} title={STOCK_SECTION.label}>
+            <RulesForm key={formKey} group={STOCK} level={3} />
+          </SettingsGroup>
+          {purchasing && (
+            <SettingsGroup id={RECEIVING_SECTION.id} title={RECEIVING_SECTION.label}>
+              <RulesForm key={`rules:${formKey}`} group={PURCHASING} level={3} />
+              <SchemaSettingsForm
+                key={`warehouse:${formKey}`}
+                schema={RECEIVING_SETTINGS}
+                level={3}
+                quietFailure
+              />
+            </SettingsGroup>
+          )}
           <KpiRow
             label="Inventory summary"
             busy={stock.loading || warehouses.loading || lowStock.loading}
@@ -137,7 +141,7 @@ export default function InventorySettingsPage() {
                 hint={
                   warehouses.data === undefined ? unreadableHint(warehouses.errorStatus) : 'On file'
                 }
-                to={erpModulePath('inventory', 'warehouses')}
+                to={!canOpen || canOpen(WAREHOUSES) ? WAREHOUSES : undefined}
               />
             ) : (
               <StatTileSkeleton />
@@ -153,9 +157,10 @@ export default function InventorySettingsPage() {
                 }
                 tone={(lowStock.data ?? 0) > 0 ? 'warn' : 'neutral'}
                 to={
-                  lowStock.data === undefined && isRefused(lowStock.errorStatus)
+                  (lowStock.data === undefined && isRefused(lowStock.errorStatus)) ||
+                  (canOpen && !canOpen(LOW_STOCK))
                     ? undefined
-                    : erpModulePath('inventory', 'low-stock')
+                    : LOW_STOCK
                 }
               />
             ) : (
@@ -182,23 +187,7 @@ export default function InventorySettingsPage() {
               </>
             )}
           </KpiRow>
-          <SplitView
-            inspectorTitle="Set up"
-            inspector={<SettingsLinkList label="Inventory set-up screens" links={LINKS} />}
-          >
-            <ErpStack>
-              <RuleGroupBlock id="inv-stock" title="Stock">
-                <RulesForm group={STOCK} level={3} />
-              </RuleGroupBlock>
-              {purchasing && (
-                <RuleGroupBlock id="inv-receiving" title="Receiving">
-                  <RulesForm group={PURCHASING} level={3} />
-                  <SchemaSettingsForm schema={RECEIVING_SETTINGS} level={3} quietFailure />
-                </RuleGroupBlock>
-              )}
-            </ErpStack>
-          </SplitView>
-        </ErpStack>
+        </BusinessSettingsLayout>
       )}
     </ErpPage>
   );

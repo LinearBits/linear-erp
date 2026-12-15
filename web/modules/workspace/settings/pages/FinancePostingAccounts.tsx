@@ -169,7 +169,9 @@ export function PostingAccountsPanel({
   return (
     <ErpSection
       title="Default accounts"
-      description="The account each kind of posting books to. A posting that needs an account not set here is refused. Each choice saves at once."
+      domId="posting-accounts"
+      className="scroll-mt-6"
+      description="Choose the accounts used by each posting type. Each selection saves immediately."
       landmark
       padded
       actions={

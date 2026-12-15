@@ -46,6 +46,7 @@ import { AppsPage } from './AppsPage';
 import { lazyPage } from './lazyPage';
 import { ErpHome } from './ErpHome';
 import { ModuleHub } from './ModuleHub';
+import { SettingsWorkspace } from './SettingsWorkspace';
 import { WorkspacePicker } from './WorkspacePicker';
 
 function NotFound() {
@@ -449,7 +450,19 @@ export function ErpRoutes() {
   const session = useErpSession();
   useCompanyTimeZone();
   const { pathname } = useLocation();
-  const routes = useMemo(() => ERP_MODULES.flatMap(moduleRoutes), []);
+  const routes = useMemo(
+    () =>
+      ERP_MODULES.flatMap((module) =>
+        module.id === 'settings'
+          ? [
+              <Route key={module.id} element={<SettingsWorkspace />}>
+                {moduleRoutes(module)}
+              </Route>,
+            ]
+          : moduleRoutes(module),
+      ),
+    [],
+  );
   // A company switch starts every screen afresh: no draft, selection, or record
   // read in one company stays on screen (or is saved) in the next.
   const workspaceKey =

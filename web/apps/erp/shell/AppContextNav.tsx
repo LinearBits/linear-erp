@@ -137,12 +137,12 @@ export function AppContextIdentity({
   const crumb =
     pageTitle && pageTitle !== app.title && pageTitle !== sectionLabel
       ? pageTitle
-      : sectionsInline
+      : sectionsInline && app.id !== 'settings'
         ? null
         : sectionLabel !== app.title
           ? sectionLabel
           : null;
-  const hasMenu = sections.length > 1;
+  const hasMenu = sections.length > 1 && app.id !== 'settings';
   const searchable = sections.length >= SEARCH_THRESHOLD;
   const matches = matchNavQuery(query);
   const filtered =
@@ -350,7 +350,7 @@ export function AppContextSections({ onOpen = navigateToAppUrl }: { readonly onO
     else if (active.right > view.right) list.scrollBy({ left: active.right - view.right + 16 });
   }, [current]);
 
-  if (!context || context.sections.length < 2) return null;
+  if (!context || context.app.id === 'settings' || context.sections.length < 2) return null;
   const { app, sections } = context;
 
   return (

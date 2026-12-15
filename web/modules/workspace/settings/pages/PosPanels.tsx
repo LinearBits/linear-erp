@@ -13,21 +13,24 @@ import {
 } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { formatPercent } from '@erp/kit/format';
-import { callErpFunction } from '@erp-platform/api/client';
+import { callErpFunction, getEntity } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { useErpConfiguration } from '@erp/hooks/useErpConfiguration';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpGrid, ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
+import { RefPicker } from '@erp/components/RefPicker';
 import {
   POS_FEATURES,
   readFeatureSwitches,
+  readRegisters,
   readTerminalConfig,
   type PosFeature,
   type RegisterOption,
 } from '../lib/posSettings';
-import { errorText } from '../lib/common';
+import { errorText, isRefused } from '../lib/common';
 import { FactRow, ReadOnlyNote } from '../components/SettingsParts';
 
 /** The company's till features (`getPosFeatureSwitches` / `setPosFeatureSwitches`); each switch saves at once. */
@@ -56,6 +59,8 @@ export function FeatureSwitches({ canConfigure }: { readonly canConfigure: boole
   return (
     <ErpSection
       title="Till features"
+      domId="till-features"
+      className="scroll-mt-6"
       landmark
       padded
       actions={<span className={cn(chromeText.xs, 'text-ink3')}>Saved as you switch</span>}
@@ -116,11 +121,25 @@ const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1
  */
 export function TerminalConfigPanel({
   registers,
+  searchable,
 }: {
   readonly registers: readonly RegisterOption[];
+  readonly searchable: boolean;
 }) {
+  const registersPath = erpModulePath('pos', 'registers');
+  const { canOpen } = useErpConfiguration();
+  const canOpenRegisters = !canOpen || canOpen(registersPath);
   const [picked, setPicked] = useQueryParam('register', '');
-  const registerId = registers.some((r) => r.id === picked) ? picked : (registers[0]?.id ?? '');
+  const listed = registers.find((r) => r.id === picked);
+  const requested = useErpResource(
+    picked && !listed ? `settings:register:${picked}` : null,
+    async (signal) => readRegisters([await getEntity('Register', picked, signal)])[0] ?? null,
+  );
+  const requestError = requested.lastError ?? requested.error;
+  const requestStatus = requested.lastErrorStatus ?? requested.errorStatus;
+  const register = picked ? (listed ?? (requestError ? null : requested.data)) : registers[0];
+  const registerId = register?.id ?? '';
+  const options = picked && register && !listed ? [...registers, register] : registers;
   const config = useErpResource(
     registerId ? `settings:terminal:${registerId}` : null,
     async (signal) =>
@@ -128,44 +147,83 @@ export function TerminalConfigPanel({
         await callErpFunction<unknown>('getPosTerminalConfig', { register_id: registerId }, signal),
       ),
   );
-  const register = registers.find((r) => r.id === registerId);
+  const configError = config.lastError ?? config.error;
+  const configRefused = isRefused(config.lastErrorStatus ?? config.errorStatus);
 
   return (
     <ErpSection
       title="What a till loads"
+      domId="register-settings"
+      className="scroll-mt-6"
       landmark
       padded
       resetKeys={[registerId]}
       actions={
-        registers.length > 0 && (
-          <select
-            aria-label="Register"
-            className={cn(INPUT_CLS, 'erp-select w-auto max-w-[14rem] py-1')}
+        searchable ? (
+          <RefPicker
+            entity="Register"
+            name="register"
+            label="Register"
             value={registerId}
-            onChange={(e) => setPicked(e.target.value)}
-          >
-            {registers.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.code ? `${r.name} (${r.code})` : r.name}
-              </option>
-            ))}
-          </select>
+            onChange={setPicked}
+          />
+        ) : (
+          options.length > 0 && (
+            <select
+              aria-label="Register"
+              className={cn(INPUT_CLS, 'erp-select w-auto max-w-[14rem] py-1')}
+              value={registerId}
+              onChange={(e) => setPicked(e.target.value)}
+            >
+              {!registerId && (
+                <option value="" disabled>
+                  Choose a register
+                </option>
+              )}
+              {options.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.code ? `${r.name} (${r.code})` : r.name}
+                </option>
+              ))}
+            </select>
+          )
         )
       }
     >
-      {registers.length === 0 ? (
+      {picked && !register ? (
+        requested.loading && !requestError ? (
+          <Skeleton className="h-32" ariaLabel="Loading the requested register" />
+        ) : requestError && requestStatus !== 404 && !isRefused(requestStatus) ? (
+          <LoadFailed
+            bare
+            title="Could not look up this register"
+            error={requestError}
+            onRetry={requested.reload}
+          />
+        ) : (
+          <EmptyState
+            icon={<Monitor />}
+            title="Register unavailable"
+            hint="Choose a register from the current company."
+          />
+        )
+      ) : !register ? (
         <EmptyState
           icon={<Monitor />}
           title="No registers yet"
           hint="Add a register to see the settings its till loads."
-          action={<ButtonLink to={erpModulePath('pos', 'registers')}>Open registers</ButtonLink>}
+          action={
+            canOpenRegisters ? (
+              <ButtonLink to={registersPath}>Open registers</ButtonLink>
+            ) : undefined
+          }
         />
-      ) : config.error && !config.data ? (
+      ) : configError && (!config.data || configRefused) ? (
         <LoadFailed
           bare
           title="Could not load this register’s settings"
-          error={config.error}
-          onRetry={config.reload}
+          error={configError}
+          onRetry={configRefused ? undefined : config.reload}
         />
       ) : !config.data ? (
         <Skeleton className="h-32" ariaLabel="Loading this register’s settings" />
@@ -214,9 +272,9 @@ export function TerminalConfigPanel({
                 ))}
               </dl>
             )}
-            {register && (
+            {canOpenRegisters && (
               <Link
-                to={`${erpModulePath('pos', 'registers')}?record=${encodeURIComponent(register.id)}`}
+                to={`${registersPath}?record=${encodeURIComponent(register.id)}`}
                 className={cn(
                   chromeText.xs,
                   focusRing,
