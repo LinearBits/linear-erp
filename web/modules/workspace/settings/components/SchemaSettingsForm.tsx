@@ -13,9 +13,10 @@ import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpLoading } from '@erp/components/ErpLoading';
 import { LoadFailed } from '@erp/components/HubParts';
-import { ErpGrid, ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
+import { ErpGrid, ErpSection, ErpStack, ErpSwitch, sectionIdFrom } from '@erp/components/PageKit';
 import { RefPicker } from '@erp/components/RefPicker';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
+import { useSettingsNavigationGuard } from '@erp/hooks/useErpConfiguration';
 import {
   changedSettingValues,
   currentSettingValues,
@@ -27,7 +28,8 @@ import {
   type SettingValue,
 } from '../lib/settingsSchema';
 import { useModuleSettingsRows } from '../data';
-import { errorText } from '../lib/common';
+import { errorText, isRefused } from '../lib/common';
+import { SettingsGroup, SettingsSectionNav } from './BusinessSettingsLayout';
 import { ReadOnlyNote, SaveBar } from './SettingsParts';
 import {
   useFieldErrors,
@@ -164,12 +166,14 @@ function SchemaFormBody({
   saved,
   canWrite,
   level,
+  withSectionNavigation,
   onDirtyChange,
 }: {
   readonly schema: ModuleSettingsSchema;
   readonly saved: Readonly<Record<string, SettingValue>>;
   readonly canWrite: boolean;
   readonly level: HeadingLevel;
+  readonly withSectionNavigation: boolean;
   readonly onDirtyChange: ((dirty: boolean) => void) | undefined;
 }) {
   const toast = useToast();
@@ -187,7 +191,9 @@ function SchemaFormBody({
   const [saving, setSaving] = useState(false);
   const holdFocus = useFocusKeeper(formRef, saving);
   const reportInvalid = useInvalidFocus(formRef);
-  useUnsavedChanges(onDirtyChange ? false : dirty);
+  const standaloneDirty = !onDirtyChange && dirty;
+  const { guard, prompt } = useUnsavedChanges(standaloneDirty);
+  useSettingsNavigationGuard(standaloneDirty ? guard : undefined);
   useReportDirty(dirty, onDirtyChange);
 
   const submit = async (event: FormEvent) => {
@@ -233,6 +239,41 @@ function SchemaFormBody({
     clearError(key);
   };
 
+  const sectionLinks = schema.sections.map(({ title }) => ({
+    id: sectionIdFrom(title),
+    label: title,
+  }));
+  const sections = schema.sections.map((section) => {
+    const controls = (
+      <div
+        className={cn(
+          'grid items-start gap-4 sm:grid-cols-2',
+          withSectionNavigation && 'rounded-[var(--radius)] border border-edge bg-panel p-4',
+        )}
+      >
+        {section.fields.map((field) => (
+          <SettingControl
+            key={field.key}
+            field={field}
+            value={draft[field.key] ?? ''}
+            error={fieldErrors[field.key]}
+            disabled={!canWrite || saving}
+            onChange={(value) => change(field.key, value)}
+          />
+        ))}
+      </div>
+    );
+    return withSectionNavigation ? (
+      <SettingsGroup key={section.title} id={sectionIdFrom(section.title)} title={section.title}>
+        {controls}
+      </SettingsGroup>
+    ) : (
+      <ErpSection key={section.title} title={section.title} level={level} padded>
+        {controls}
+      </ErpSection>
+    );
+  });
+
   return (
     <ErpStack
       as="form"
@@ -243,28 +284,20 @@ function SchemaFormBody({
       className="outline-none"
       aria-label={`${schema.title} settings`}
     >
+      {withSectionNavigation && sectionLinks.length > 1 && (
+        <SettingsSectionNav sections={sectionLinks} />
+      )}
       {!canWrite && (
         <ReadOnlyNote>You can see these settings. An owner or admin can change them.</ReadOnlyNote>
       )}
       {error && <ErpFormError>{error}</ErpFormError>}
-      <ErpGrid min="26rem" align="start">
-        {schema.sections.map((section) => (
-          <ErpSection key={section.title} title={section.title} level={level} padded>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {section.fields.map((field) => (
-                <SettingControl
-                  key={field.key}
-                  field={field}
-                  value={draft[field.key] ?? ''}
-                  error={fieldErrors[field.key]}
-                  disabled={!canWrite || saving}
-                  onChange={(value) => change(field.key, value)}
-                />
-              ))}
-            </div>
-          </ErpSection>
-        ))}
-      </ErpGrid>
+      {withSectionNavigation ? (
+        <ErpStack>{sections}</ErpStack>
+      ) : (
+        <ErpGrid min="26rem" align="start">
+          {sections}
+        </ErpGrid>
+      )}
       {canWrite && (
         <SaveBar
           dirty={dirty}
@@ -278,6 +311,7 @@ function SchemaFormBody({
           }}
         />
       )}
+      {prompt}
     </ErpStack>
   );
 }
@@ -292,11 +326,13 @@ export function SchemaSettingsForm({
   schema,
   level = 2,
   quietFailure = false,
+  withSectionNavigation = false,
   onDirtyChange,
 }: {
   readonly schema: ModuleSettingsSchema;
   readonly level?: HeadingLevel | undefined;
   readonly quietFailure?: boolean | undefined;
+  readonly withSectionNavigation?: boolean | undefined;
   /** For a page that can switch this form away: it then owns the unsaved-changes prompt. */
   readonly onDirtyChange?: ((dirty: boolean) => void) | undefined;
 }) {
@@ -306,12 +342,18 @@ export function SchemaSettingsForm({
       settings.data === undefined ? null : currentSettingValues(schema, settings.data?.rows ?? []),
     [schema, settings.data],
   );
-  if (settings.error && settings.data === undefined) {
+  const readError = settings.lastError ?? settings.error;
+  const refused = isRefused(settings.lastErrorStatus ?? settings.errorStatus);
+  if (readError && (settings.data === undefined || refused)) {
     return (
       <LoadFailed
-        title={`Could not load the ${schema.title} settings`}
-        error={settings.error}
-        onRetry={quietFailure ? undefined : settings.reload}
+        title={
+          refused
+            ? 'You don’t have access to these settings'
+            : `Could not load the ${schema.title} settings`
+        }
+        error={refused ? undefined : readError}
+        onRetry={quietFailure || refused ? undefined : settings.reload}
         quiet={quietFailure}
       />
     );
@@ -320,13 +362,21 @@ export function SchemaSettingsForm({
     return <ErpLoading label={`Loading ${schema.title} settings…`} />;
   }
   return (
-    <SchemaFormBody
-      key={schema.category}
-      schema={schema}
-      saved={saved}
-      canWrite={settings.data?.can_write === true}
-      level={level}
-      onDirtyChange={onDirtyChange}
-    />
+    <>
+      {readError && !quietFailure && (
+        <p className={cn(chromeText.sm, 'text-warn')} role="status">
+          Could not refresh. Showing the last loaded settings.
+        </p>
+      )}
+      <SchemaFormBody
+        key={schema.category}
+        schema={schema}
+        saved={saved}
+        canWrite={settings.data?.can_write === true}
+        level={level}
+        withSectionNavigation={withSectionNavigation}
+        onDirtyChange={onDirtyChange}
+      />
+    </>
   );
 }

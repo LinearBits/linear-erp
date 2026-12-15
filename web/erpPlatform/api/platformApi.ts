@@ -7,6 +7,12 @@ import {
   listPlatformEntities,
   savePlatformEntity,
 } from './client';
+import { fetchRegistry } from './platformRegistry';
+export {
+  fetchPlatformEnablementMatrix,
+  setPlatformTenantModuleEnabled,
+  togglePlatformPlugin,
+} from './platformPlugins';
 
 /**
  * Unscoped platform-operator and specialized ERP backend APIs:
@@ -315,12 +321,6 @@ interface PlatformAccessRow {
   readonly [key: string]: unknown;
 }
 
-interface PlatformPluginEnablementRow {
-  readonly tenant_id: string;
-  readonly module_code: string;
-  readonly enabled: boolean;
-}
-
 interface PlatformDlqEntry {
   readonly id: string;
   readonly topic?: string;
@@ -361,15 +361,6 @@ export async function fetchPlatformTenants(
   if (Array.isArray(rec?.['tenants'])) return rec['tenants'] as PlatformTenantSummary[];
   if (Array.isArray(rec?.['data'])) return rec['data'] as PlatformTenantSummary[];
   return [];
-}
-
-export async function fetchPlatformEnablementMatrix(
-  signal?: AbortSignal,
-): Promise<readonly PlatformPluginEnablementRow[]> {
-  const res = await erpPlatformRequest<unknown>('/api/v1/platform/plugins/enablement', { signal });
-  if (Array.isArray(res)) return res as PlatformPluginEnablementRow[];
-  const rec = res && typeof res === 'object' ? (res as Record<string, unknown>) : null;
-  return Array.isArray(rec?.['data']) ? (rec['data'] as PlatformPluginEnablementRow[]) : [];
 }
 
 export async function fetchPlatformLogLevel(
@@ -587,8 +578,7 @@ export async function fetchPlatformAuditLogs(
 export async function fetchPlatformWorkflowTemplates(
   signal?: AbortSignal,
 ): Promise<readonly Record<string, unknown>[]> {
-  const page = await listPlatformEntities('PlatformWorkflowTemplate', { size: 100, signal });
-  return page.items;
+  return fetchRegistry('PlatformWorkflowTemplate', signal);
 }
 
 export async function savePlatformWorkflowTemplate(
@@ -605,8 +595,7 @@ export async function deletePlatformWorkflowTemplate(id: string): Promise<void> 
 export async function fetchPlatformLogicTemplates(
   signal?: AbortSignal,
 ): Promise<readonly Record<string, unknown>[]> {
-  const page = await listPlatformEntities('PlatformLogicTemplate', { size: 100, signal });
-  return page.items;
+  return fetchRegistry('PlatformLogicTemplate', signal);
 }
 
 export async function savePlatformLogicTemplate(
@@ -623,8 +612,7 @@ export async function deletePlatformLogicTemplate(id: string): Promise<void> {
 export async function fetchPlatformSystemSettings(
   signal?: AbortSignal,
 ): Promise<readonly Record<string, unknown>[]> {
-  const page = await listPlatformEntities('SystemSetting', { size: 100, signal });
-  return page.items;
+  return fetchRegistry('SystemSetting', signal);
 }
 
 export async function savePlatformSystemSetting(
@@ -743,6 +731,12 @@ export interface PlatformFeatureFlagRevision {
   readonly rejection_reason?: string;
 }
 
+type FeatureFlagRevisionWire = PlatformFeatureFlagRevision & {
+  readonly revisionNumber?: number;
+  readonly changeSummary?: string;
+  readonly content?: Readonly<Record<string, boolean>>;
+};
+
 function featureFlagBasePath(tenantId?: string): string {
   return tenantId
     ? `/api/v1/workflow/tenants/${encodeURIComponent(tenantId)}/feature-flags`
@@ -757,11 +751,16 @@ export async function fetchPlatformFeatureFlagRevisions(
     signal,
     ...(tenantId ? { tenantId } : {}),
   });
-  if (Array.isArray(res)) return res as PlatformFeatureFlagRevision[];
-  const rec = res && typeof res === 'object' ? (res as Record<string, unknown>) : null;
-  if (Array.isArray(rec?.['revisions'])) return rec['revisions'] as PlatformFeatureFlagRevision[];
-  if (Array.isArray(rec?.['items'])) return rec['items'] as PlatformFeatureFlagRevision[];
-  return [];
+  const envelope = res as { revisions?: unknown; items?: unknown } | null;
+  const rows = [res, envelope?.revisions, envelope?.items].find(Array.isArray) ?? [];
+  return (rows as FeatureFlagRevisionWire[])
+    .filter((row) => typeof row?.id === 'string')
+    .map(({ revisionNumber, changeSummary, content, ...revision }) => ({
+      ...revision,
+      ...(revisionNumber !== undefined ? { version: revisionNumber } : {}),
+      ...(changeSummary !== undefined ? { change_summary: changeSummary } : {}),
+      ...(content ? { flags: content } : {}),
+    }));
 }
 
 export async function submitPlatformFeatureFlags(
@@ -792,19 +791,7 @@ export async function decidePlatformFeatureFlagRevision(
   );
 }
 
-/* ── Plugin Enablement Toggle & Unscoped Entity Explorer ─────────────────── */
-
-export async function togglePlatformPlugin(
-  pluginId: string,
-  enabled: boolean,
-  tenantId?: string,
-): Promise<unknown> {
-  return erpPlatformRequest(`/api/v1/plugins/toggle/${encodeURIComponent(pluginId)}`, {
-    method: 'POST',
-    body: { enabled },
-    ...(tenantId ? { tenantId } : {}),
-  });
-}
+/* ── Unscoped Entity Explorer ───────────────────────────────────────────── */
 
 export async function browsePlatformEntity(
   entity: string,

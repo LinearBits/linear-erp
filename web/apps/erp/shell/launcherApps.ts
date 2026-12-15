@@ -12,6 +12,7 @@ import { useErpBootstrap, useErpCan } from '@erp/hooks/useErpSession';
 import { useErpViewerAccess } from '@erp/hooks/useErpViewerAccess';
 import { useErpWorkspaces } from '@erp/hooks/useErpWorkspaces';
 import { ERP_MODULES, isErpModuleEnabled } from './moduleRegistry';
+import { applicationConfiguration } from './applicationConfiguration';
 import {
   isErpOnlyHref,
   moduleAppRoot,
@@ -73,6 +74,11 @@ export function launcherApps(
   modules: readonly PlatformModule[],
   viewer: LauncherViewer,
 ): LauncherApp[] {
+  const configPaths = new Map(
+    viewer.isGuest
+      ? []
+      : applicationConfiguration(modules, viewer).apps.map((app) => [app.id, app.href]),
+  );
   const apps: LauncherApp[] = modules.flatMap((module) => {
     if (!viewer.canViewModule(module) || !isErpModuleEnabled(module, viewer.enabled)) return [];
     const landing = moduleLandingAvailable(module, viewer.can, viewer.enabled, viewer.canViewPage);
@@ -81,6 +87,8 @@ export function launcherApps(
       .map((screen) => ({ label: screen.label, href: screen.href }));
     const href = landing ? resolveModuleScreenHref(module) : screens[0]?.href;
     if (!href || (viewer.isGuest && isErpOnlyHref(href))) return [];
+    const configuration = configPaths.get(module.id);
+    if (configuration) screens.unshift({ label: 'Configuration', href: configuration });
     const appRoot = moduleAppRoot(module);
     const pageHrefs = (module.pages ?? []).flatMap((page) =>
       page.href && viewer.canViewPage(module, page) ? [page.href] : [],
@@ -226,7 +234,9 @@ export function searchLauncherApps(apps: readonly LauncherApp[], query: string):
     } else if (has(app.title)) {
       ranked.push({ match: { app, href: app.href }, rank: 2 });
     } else {
-      const screen = app.screens.find((candidate) => has(candidate.label));
+      const screen =
+        app.screens.find((candidate) => has(candidate.label)) ??
+        app.screens.find((candidate) => has(`${app.title} ${candidate.label}`));
       if (screen) ranked.push({ match: { app, href: screen.href, hint: screen.label }, rank: 3 });
       else if (has(app.category)) ranked.push({ match: { app, href: app.href }, rank: 4 });
       else if (has(app.description)) ranked.push({ match: { app, href: app.href }, rank: 5 });

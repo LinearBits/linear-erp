@@ -55,7 +55,39 @@ describe('useErpResource', () => {
     result.current.reload();
     await waitFor(() => expect(result.current.errorStatus).toBe(503));
     expect(result.current.updatedAt).toBe(readAt);
+    expect(result.current.data).toBe('ok');
   });
+
+  it.each([401, 403, 404, 410])(
+    'forgets inaccessible records on %i, including across retries and remounts',
+    async (status) => {
+      const load = vi
+        .fn<() => Promise<string>>()
+        .mockResolvedValueOnce('old')
+        .mockRejectedValueOnce(new ErpApiError('cannot read', status))
+        .mockRejectedValueOnce(new ErpApiError('temporarily unavailable', 503))
+        .mockResolvedValueOnce('new');
+      const read = () => useErpResource('test:removed:' + status, load);
+      const first = renderHook(read);
+      await waitFor(() => expect(first.result.current.data).toBe('old'));
+      act(() => first.result.current.reload());
+      await waitFor(() => expect(first.result.current.errorStatus).toBe(status));
+      expect(first.result.current.data).toBeUndefined();
+      expect(first.result.current.updatedAt).toBeNull();
+      first.unmount();
+
+      const next = renderHook(read);
+      expect(next.result.current.data).toBeUndefined();
+      act(() => next.result.current.reload());
+      expect(next.result.current.data).toBeUndefined();
+      await waitFor(() => expect(next.result.current.errorStatus).toBe(503));
+      expect(next.result.current.data).toBeUndefined();
+      expect(next.result.current.updatedAt).toBeNull();
+      act(() => next.result.current.reload());
+      await waitFor(() => expect(next.result.current.data).toBe('new'));
+      next.unmount();
+    },
+  );
 
   it('keeps the last failure through reloads in flight until a read succeeds', async () => {
     let step: 'fail' | 'wait' = 'fail';

@@ -178,7 +178,7 @@ export function ErpSidebarContent({
             {group.modules.map((module) => {
               const open = moduleOpen(module);
               const children =
-                open && !collapsed
+                open && !collapsed && module.id !== 'settings'
                   ? guestSafe(moduleScreens(module, can, enabled, viewerAccess.canViewPage))
                   : [];
               return (

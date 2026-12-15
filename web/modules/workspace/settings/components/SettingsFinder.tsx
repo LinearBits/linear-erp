@@ -5,6 +5,7 @@ import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { SearchField } from '@erp/components/HubParts';
 import { useQueryText } from '@erp/hooks/useQueryParam';
 import { useErpCan } from '@erp/hooks/useErpSession';
+import { useErpConfiguration } from '@erp/hooks/useErpConfiguration';
 import { useModulesOn } from '../data';
 import { buildSettingsIndex, visibleSettings, type SettingsEntry } from '../lib/settingsIndex';
 import { matchRanges, searchSettings, settingHref } from '../lib/settingsSearch';
@@ -15,7 +16,39 @@ const INDEX = buildSettingsIndex();
 export function useVisibleSettings(): SettingsEntry[] {
   const can = useErpCan();
   const has = useModulesOn();
-  return useMemo(() => visibleSettings(INDEX, has, can), [has, can]);
+  const { apps, canOpen } = useErpConfiguration();
+  return useMemo(() => {
+    const settings = visibleSettings(INDEX, has, can).filter(
+      (entry) => !canOpen || canOpen(entry.to),
+    );
+    const indexedPaths = new Set(settings.map((entry) => entry.to));
+    for (const app of apps) {
+      const page = `${app.title} configuration`;
+      settings.push({
+        id: `app.${app.id}`,
+        label: page,
+        section: page,
+        page,
+        to: app.href,
+        needs: [],
+        focusable: false,
+      });
+      for (const link of [...app.settings, ...app.records]) {
+        if (indexedPaths.has(link.href)) continue;
+        settings.push({
+          id: `app.${app.id}.${link.href}`,
+          label: link.title,
+          section: 'Setup',
+          page,
+          to: link.href,
+          hint: link.description,
+          needs: [],
+          focusable: false,
+        });
+      }
+    }
+    return settings;
+  }, [apps, canOpen, has, can]);
 }
 
 export interface SettingsFinder {
@@ -30,7 +63,7 @@ export interface SettingsFinder {
   readonly inputProps: {
     readonly role: 'combobox';
     readonly 'aria-expanded': boolean;
-    readonly 'aria-controls': string;
+    readonly 'aria-controls': string | undefined;
     readonly 'aria-activedescendant': string | undefined;
     readonly 'aria-autocomplete': 'list';
   };
@@ -48,13 +81,14 @@ function useSettingsFinder(
   const results = useMemo(() => searchSettings(entries, query), [entries, query]);
   // The cursor belongs to the query it was moved for; a new query starts at the top.
   const [cursor, setCursor] = useState({ query, index: 0 });
-  const active = cursor.query === query ? cursor.index : 0;
   const setActive = (index: number) => setCursor({ query, index });
   const optionId = (index: number) => `${listId}-opt-${index}`;
   const has = query.trim() !== '' && results.length > 0;
   const count = limit ? Math.min(limit, results.length) : results.length;
+  const active = cursor.query === query && cursor.index < count ? cursor.index : 0;
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing) return;
     if (event.key === 'Escape') {
       if (query) {
         event.preventDefault();
@@ -86,7 +120,7 @@ function useSettingsFinder(
     inputProps: {
       role: 'combobox',
       'aria-expanded': has,
-      'aria-controls': listId,
+      'aria-controls': has ? listId : undefined,
       'aria-activedescendant': has ? optionId(active) : undefined,
       'aria-autocomplete': 'list',
     },

@@ -23,11 +23,17 @@ import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpRole, useErpSession } from '@erp/hooks/useErpSession';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/HubParts';
-import { ErpColumns, ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
-import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
+import { ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
+import { SettingsSectionNav } from '../components/BusinessSettingsLayout';
 import { loadBillingOverview } from '../data';
 import { errorText } from '../lib/common';
 import { useFocusKeeper, useSettingsDraft } from '../components/settingsForm';
+import { useSettingsDraftGuard } from '../components/useSettingsDraftGuard';
+
+const SECTIONS = [
+  { id: 'ip-allowlist', label: 'IP allowlist' },
+  { id: 'subscription-plans', label: 'Subscription & plans' },
+] as const;
 
 function asRecord(value: unknown): Readonly<Record<string, unknown>> | null {
   return value && typeof value === 'object' ? (value as Record<string, unknown>) : null;
@@ -88,7 +94,7 @@ export default function SecurityBillingPage() {
   const [savingIp, setSavingIp] = useState(false);
   const [billingBusy, setBillingBusy] = useState<string | null>(null);
   const holdFocus = useFocusKeeper(ipForm, savingIp);
-  useUnsavedChanges(ipDirty);
+  const prompt = useSettingsDraftGuard(ipDirty);
   const loadingIp = allowlist.loading && !allowlist.data && !allowlist.error;
   const ipLocked = allowlist.data === undefined || savingIp || !owner;
 
@@ -167,8 +173,15 @@ export default function SecurityBillingPage() {
       title="Security & billing"
       description="Configure workspace IP allowlist restrictions, review ERP billing plans, and manage subscription invoices."
     >
-      <ErpColumns>
-        <ErpSection title="IP allowlist" landmark padded>
+      <ErpStack>
+        <SettingsSectionNav sections={SECTIONS} />
+        <ErpSection
+          title="IP allowlist"
+          domId="ip-allowlist"
+          className="scroll-mt-6"
+          landmark
+          padded
+        >
           {allowlist.error && allowlist.data === undefined ? (
             <LoadFailed
               bare
@@ -246,6 +259,8 @@ export default function SecurityBillingPage() {
 
         <ErpSection
           title="Subscription & plans"
+          domId="subscription-plans"
+          className="scroll-mt-6"
           count={billing.data ? plans.length : undefined}
           landmark
           padded
@@ -327,7 +342,8 @@ export default function SecurityBillingPage() {
             </ErpStack>
           )}
         </ErpSection>
-      </ErpColumns>
+        {prompt}
+      </ErpStack>
     </ErpPage>
   );
 }

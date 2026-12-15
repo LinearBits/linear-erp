@@ -5,6 +5,8 @@
  * (`can_enable: false`) cannot be turned back on once off.
  */
 
+import { matchTerms } from '@erp/kit/termSearch';
+
 type AppRole = 'essential' | 'provider' | 'optional';
 
 export interface TenantApp {
@@ -65,11 +67,9 @@ export interface AppGroups {
 
 /** Splits the catalogue into what the page can switch, what the plan leaves out, and the essentials. */
 export function groupApps(apps: readonly TenantApp[], search = ''): AppGroups {
-  const query = search.trim().toLowerCase();
+  const matches = matchTerms(search);
   const shown = apps.filter(
-    (app) =>
-      app.role !== 'provider' &&
-      (!query || `${app.title} ${app.id} ${app.description}`.toLowerCase().includes(query)),
+    (app) => app.role !== 'provider' && matches(app.title, app.id, app.description),
   );
   const optional = shown.filter((app) => app.role === 'optional');
   return {

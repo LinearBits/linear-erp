@@ -1,10 +1,9 @@
-import { useRef, useState, type FormEvent } from 'react';
-import { Megaphone, MessageSquare, Play, ShieldAlert, Trash2 } from 'lucide-react';
+import { useCallback, useRef, useState, type FormEvent } from 'react';
+import { Megaphone, Play, Trash2 } from 'lucide-react';
 import {
   Btn,
   Chip,
   cn,
-  EmptyState,
   Field,
   INPUT_CLS,
   Notice,
@@ -18,52 +17,37 @@ import {
   fetchPlatformAnnouncements,
   fetchPlatformDemoRequests,
   fetchPlatformDlq,
-  fetchPlatformEnablementMatrix,
   replayPlatformDlqEntry,
   savePlatformAnnouncement,
   setDemoRequestHandled,
-  togglePlatformPlugin,
+  setPlatformTenantModuleEnabled,
 } from './api/platformApi';
-import { invalidateErpResources, useErpResource } from './api/useErpResource';
+import { invalidateErpResources } from './api/useErpResource';
+import { PlatformCollection } from './PlatformCollection';
+import { usePlatformRead } from './usePlatformRead';
 import { ErpPlatformAccessProvider } from './access';
-import { ErpPanel, Segments } from './ui';
+import { ErpPanel } from './ui';
 import { PlatformBillingTab } from './PlatformBillingTab';
 import { PlatformDataToolsTab } from './PlatformDataToolsTab';
 import { PlatformFeatureFlagsTab } from './PlatformFeatureFlagsTab';
 import { PlatformGovernanceTab } from './PlatformGovernanceTab';
 import { PlatformHealthTab } from './PlatformHealthTab';
 import { PlatformLogsTab } from './PlatformLogsTab';
+import { PlatformSections, type ErpPlatformTab } from './PlatformSections';
 import { PlatformTemplatesTab } from './PlatformTemplatesTab';
+import { PlatformTenantModulesTab } from './PlatformTenantModulesTab';
 import { PlatformTenantsTab } from './PlatformTenantsTab';
+import { PlatformTenantFilter, type TenantFilter } from './PlatformTenantFilter';
 import { PlatformUsersTab } from './PlatformUsersTab';
+import type { PlatformDraftGuard } from './usePlatformDraft';
 
-const ERP_PLATFORM_TABS = [
-  { value: 'tenants', label: 'Tenants' },
-  { value: 'users', label: 'Users' },
-  { value: 'billing', label: 'Billing & Plans' },
-  { value: 'plugins', label: 'Tenant Modules' },
-  { value: 'flags', label: 'Feature Flags' },
-  { value: 'logs', label: 'Logs Console' },
-  { value: 'governance', label: 'Audit & RBAC' },
-  { value: 'templates', label: 'Templates & Config' },
-  { value: 'tools', label: 'Data & Packs' },
-  { value: 'dlq', label: 'DLQ' },
-  { value: 'announcements', label: 'Announcements' },
-  { value: 'demos', label: 'Demo requests' },
-  { value: 'health', label: 'Health & DB' },
-] as const;
-
-export type ErpPlatformTab = (typeof ERP_PLATFORM_TABS)[number]['value'];
+export { isErpPlatformTab, type ErpPlatformTab } from './PlatformSections';
 
 type MutationResource =
   'platform:enablement' | 'platform:dlq' | 'platform:announcements' | 'platform:demos';
 
 function mutationKey(resource: MutationResource, id: string | null): string {
   return id === null ? resource : `${resource}:${id}`;
-}
-
-export function isErpPlatformTab(value: string | null | undefined): value is ErpPlatformTab {
-  return Boolean(value && ERP_PLATFORM_TABS.some((t) => t.value === value));
 }
 
 /** Refetches every platform-console read; the host's header Refresh button calls it. */
@@ -74,6 +58,7 @@ export function refreshErpPlatformConsole(): void {
 export function ErpPlatformConsole({
   tab: controlledTab,
   onTabChange,
+  onDirtyChange,
   canManage = false,
   isOwner = false,
   initialUserQuery,
@@ -82,6 +67,7 @@ export function ErpPlatformConsole({
 }: {
   readonly tab?: ErpPlatformTab | undefined;
   readonly onTabChange?: ((next: ErpPlatformTab) => void) | undefined;
+  readonly onDirtyChange?: ((dirty: boolean) => void) | undefined;
   readonly canManage?: boolean | undefined;
   /** The LinearBits platform owner; delegates cannot change plans, delete or read across workspaces. */
   readonly isOwner?: boolean | undefined;
@@ -93,9 +79,23 @@ export function ErpPlatformConsole({
   const toast = useToast();
   const [uncontrolledTab, setUncontrolledTab] = useState<ErpPlatformTab>('tenants');
   const tab = controlledTab ?? uncontrolledTab;
+  const [tenant, setTenant] = useState<TenantFilter | null>(null);
+  const draftGuard = useRef<PlatformDraftGuard | null>(null);
+  const onDraftGuard = useCallback(
+    (guard: PlatformDraftGuard | null) => {
+      draftGuard.current = guard;
+      onDirtyChange?.(guard !== null);
+    },
+    [onDirtyChange],
+  );
   const setTab = (next: ErpPlatformTab) => {
-    if (onTabChange) onTabChange(next);
-    else setUncontrolledTab(next);
+    if (next === tab) return;
+    const leave = () => {
+      if (onTabChange) onTabChange(next);
+      else setUncontrolledTab(next);
+    };
+    if (draftGuard.current) draftGuard.current(leave);
+    else leave();
   };
 
   const inFlight = useRef(new Set<string>());
@@ -109,24 +109,16 @@ export function ErpPlatformConsole({
     'info',
   );
 
-  const enablement = useErpResource(
-    tab === 'plugins' ? 'platform:enablement' : null,
-    fetchPlatformEnablementMatrix,
-    { unscoped: true },
-  );
-  const dlq = useErpResource(tab === 'dlq' ? 'platform:dlq' : null, fetchPlatformDlq, {
-    unscoped: true,
-  });
-  const announcements = useErpResource(
+  const dlq = usePlatformRead(tab === 'dlq' ? 'platform:dlq' : null, fetchPlatformDlq);
+  const announcements = usePlatformRead(
     tab === 'announcements' ? 'platform:announcements' : null,
     fetchPlatformAnnouncements,
-    { unscoped: true },
   );
-  const demos = useErpResource(
+  const demos = usePlatformRead(
     tab === 'demos' ? 'platform:demos' : null,
     fetchPlatformDemoRequests,
-    { unscoped: true },
   );
+  const publishing = pendingFor('platform:announcements', null);
 
   const runMutation = async ({
     resource,
@@ -184,7 +176,7 @@ export function ErpPlatformConsole({
 
   return (
     <ErpPlatformAccessProvider canManage={canManage} isOwner={isOwner}>
-      <div className="min-w-0 space-y-4">
+      <div className="erp-platform min-w-0 space-y-4">
         {!canManage && (
           <Notice
             badge="View only"
@@ -194,144 +186,80 @@ export function ErpPlatformConsole({
           />
         )}
 
-        <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium text-ink2 md:hidden">
-          Platform admin sections
-          <select
-            value={tab}
-            onChange={(event) => {
-              if (isErpPlatformTab(event.target.value)) setTab(event.target.value);
-            }}
-            className={cn(INPUT_CLS, 'min-h-11 w-full')}
-          >
-            {ERP_PLATFORM_TABS.map((item) => (
-              <option key={item.value} value={item.value}>
-                {item.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="hidden min-w-0 items-center md:flex">
-          <Segments
-            value={tab}
-            onChange={setTab}
-            options={ERP_PLATFORM_TABS}
-            label="Platform admin sections"
-          />
-        </div>
+        <PlatformSections value={tab} onChange={setTab} />
 
-        {tab === 'tenants' && <PlatformTenantsTab />}
+        {(tab === 'users' || tab === 'plugins' || tab === 'logs') && (
+          <PlatformTenantFilter value={tenant} onChange={setTenant} />
+        )}
+        {tab === 'tenants' && (
+          <PlatformTenantsTab
+            onInspect={(scope, next) => {
+              setTenant(scope);
+              setTab(next);
+            }}
+          />
+        )}
         {tab === 'users' && (
           <PlatformUsersTab
+            key={tenant?.id}
+            tenantId={tenant?.id}
             initialQuery={initialUserQuery}
             onInspectPadAccount={onInspectPadAccount}
             onOpenAccessGrants={onOpenAccessGrants}
           />
         )}
         {tab === 'billing' && <PlatformBillingTab />}
-        {tab === 'flags' && <PlatformFeatureFlagsTab />}
-        {tab === 'logs' && <PlatformLogsTab />}
+        {tab === 'flags' && <PlatformFeatureFlagsTab onDraftGuard={onDraftGuard} />}
+        {tab === 'logs' && <PlatformLogsTab key={tenant?.id} tenantId={tenant?.id} />}
         {tab === 'governance' && <PlatformGovernanceTab />}
-        {tab === 'templates' && <PlatformTemplatesTab />}
+        {tab === 'templates' && <PlatformTemplatesTab onDraftGuard={onDraftGuard} />}
         {tab === 'tools' && <PlatformDataToolsTab />}
         {tab === 'health' && <PlatformHealthTab />}
 
         {tab === 'plugins' && (
-          <div className="space-y-3">
-            <p className="text-xs text-ink3">
-              Toggle ERP domain modules per tenant below. The global catalog of Core, SDK, course
-              pack, and ERP domain modules lives in{' '}
-              <a href="/admin/extensions" className="font-medium text-accent hover:underline">
-                Admin → Platform → Modules
-              </a>
-              .
-            </p>
-            <ErpPanel title="Tenant Module Enablement">
-              {enablement.error && (
-                <Notice
-                  className="m-3"
-                  badge="Error"
-                  badgeTone="warning"
-                  title="Failed to load enablement"
-                  description={enablement.error}
-                />
-              )}
-              <div className="max-h-[30rem] overflow-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="border-b border-edge bg-panel2 text-ink3 uppercase">
-                    <tr>
-                      <th className="px-3 py-2">Tenant</th>
-                      <th className="px-3 py-2">Module</th>
-                      <th className="px-3 py-2">Enabled</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-edge">
-                    {(enablement.data ?? []).slice(0, 200).map((row) => {
-                      const id = `${row.tenant_id}:${row.module_code}`;
-                      return (
-                        <tr key={id}>
-                          <td className="px-3 py-1.5 font-mono text-ink2">{row.tenant_id}</td>
-                          <td className="px-3 py-1.5 font-medium text-ink">{row.module_code}</td>
-                          <td className="px-3 py-1.5">
-                            <Btn
-                              size="xs"
-                              variant={row.enabled ? 'quiet' : 'ghost'}
-                              disabled={!canManage || pendingFor('platform:enablement', id)}
-                              onClick={() =>
-                                void runMutation({
-                                  resource: 'platform:enablement',
-                                  id,
-                                  execute: () =>
-                                    togglePlatformPlugin(
-                                      row.module_code,
-                                      !row.enabled,
-                                      row.tenant_id,
-                                    ),
-                                  success: `${row.module_code} ${row.enabled ? 'disabled' : 'enabled'} for tenant.`,
-                                  failure: 'Toggle failed.',
-                                })
-                              }
-                            >
-                              <Chip tone={row.enabled ? 'good' : 'muted'}>
-                                {row.enabled ? 'On' : 'Off'}
-                              </Chip>
-                            </Btn>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </ErpPanel>
-          </div>
+          <PlatformTenantModulesTab
+            tenant={tenant}
+            canManage={canManage}
+            onSelectTenant={setTenant}
+            pendingFor={(id) => pendingFor('platform:enablement', id)}
+            onToggle={(id, row) =>
+              void runMutation({
+                resource: 'platform:enablement',
+                id,
+                execute: () => setPlatformTenantModuleEnabled(row, !row.enabled),
+                success: `${row.title || row.module_code} ${row.enabled ? 'disabled' : 'enabled'} for ${tenant?.name || row.tenant_id}.`,
+                failure: 'Toggle failed.',
+              })
+            }
+          />
         )}
 
         {tab === 'dlq' && (
-          <ErpPanel title="Outbox Dead-Letter Queue">
-            {dlq.error && (
-              <Notice
-                className="m-3"
-                badge="Error"
-                badgeTone="warning"
-                title="Could not load DLQ"
-                description={dlq.error}
-              />
-            )}
-            {(dlq.data ?? []).length === 0 ? (
-              <EmptyState
-                icon={<ShieldAlert />}
-                title="Dead-letter queue is empty"
-                hint="All background outbox events delivered cleanly."
-              />
-            ) : (
-              <ul className="divide-y divide-edge">
-                {(dlq.data ?? []).map((entry) => (
+          <PlatformCollection
+            title="Outbox Dead-Letter Queue"
+            label="queued events"
+            empty="Dead-letter queue is empty"
+            read={dlq}
+            terms={(row) => [row.topic, row.tenant_id, row.error, row.id]}
+          >
+            {(visible) => (
+              <ul className="divide-y divide-edge [overflow-wrap:anywhere]">
+                {visible.map((entry) => (
                   <li
                     key={entry.id}
                     className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm"
                   >
                     <div className="min-w-0 flex-1">
                       <div className="font-medium text-ink">{entry.topic || entry.id}</div>
+                      <p className="text-xs text-ink3">
+                        {[
+                          entry.tenant_id,
+                          entry.attempts != null ? `Attempts · ${entry.attempts}` : null,
+                          entry.created_at && new Date(entry.created_at).toLocaleString(),
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </p>
                       <div className="text-xs text-bad">{entry.error || 'Unknown failure'}</div>
                     </div>
                     <div className="flex items-center gap-2">
@@ -374,11 +302,11 @@ export function ErpPlatformConsole({
                 ))}
               </ul>
             )}
-          </ErpPanel>
+          </PlatformCollection>
         )}
 
         {tab === 'announcements' && (
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="erp-platform-announcements grid gap-4">
             <ErpPanel title="Publish Announcement">
               <form
                 onSubmit={(e) => void handleSaveAnnouncement(e)}
@@ -388,7 +316,7 @@ export function ErpPlatformConsole({
                   <TextInput
                     value={announcementTitle}
                     onChange={(e) => setAnnouncementTitle(e.target.value)}
-                    disabled={!canManage}
+                    disabled={!canManage || publishing}
                     required
                   />
                 </Field>
@@ -396,7 +324,7 @@ export function ErpPlatformConsole({
                   <select
                     className={cn(INPUT_CLS, 'erp-select')}
                     value={announcementSeverity}
-                    disabled={!canManage}
+                    disabled={!canManage || publishing}
                     onChange={(e) =>
                       setAnnouncementSeverity(e.target.value as 'info' | 'warning' | 'critical')
                     }
@@ -411,7 +339,7 @@ export function ErpPlatformConsole({
                     rows={3}
                     value={announcementMessage}
                     onChange={(e) => setAnnouncementMessage(e.target.value)}
-                    disabled={!canManage}
+                    disabled={!canManage || publishing}
                     required
                   />
                 </Field>
@@ -421,87 +349,109 @@ export function ErpPlatformConsole({
                     value={announcementActionUrl}
                     onChange={(e) => setAnnouncementActionUrl(e.target.value)}
                     placeholder="https://… or /erp/…"
-                    disabled={!canManage}
+                    disabled={!canManage || publishing}
                   />
                 </Field>
                 <Btn
                   type="submit"
                   variant="primary"
-                  disabled={!canManage || pendingFor('platform:announcements', null)}
+                  loading={publishing}
+                  disabled={
+                    !canManage ||
+                    publishing ||
+                    !announcementTitle.trim() ||
+                    !announcementMessage.trim()
+                  }
                   icon={<Megaphone className="size-3.5" />}
                 >
                   Publish
                 </Btn>
               </form>
             </ErpPanel>
-            <ErpPanel title="Existing Announcements">
-              <ul className="divide-y divide-edge">
-                {(announcements.data ?? []).map((item) => (
-                  <li key={item.id} className="flex items-start justify-between gap-2 p-3 text-sm">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2 font-medium text-ink">
-                        <span>{item.title}</span>
-                        {item.severity && (
-                          <Chip
-                            tone={
-                              item.severity === 'critical'
-                                ? 'bad'
-                                : item.severity === 'warning'
-                                  ? 'warn'
-                                  : 'muted'
-                            }
-                            icon={null}
+            <PlatformCollection
+              title="Existing Announcements"
+              label="announcements"
+              empty="No announcements yet."
+              read={announcements}
+              terms={(row) => [row.title, row.message, row.severity]}
+            >
+              {(visible) => (
+                <ul className="divide-y divide-edge [overflow-wrap:anywhere]">
+                  {visible.map((item) => (
+                    <li
+                      key={item.id}
+                      className="flex flex-wrap items-start justify-between gap-2 p-3 text-sm"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2 font-medium text-ink">
+                          <span>{item.title}</span>
+                          {item.severity && (
+                            <Chip
+                              tone={
+                                item.severity === 'critical'
+                                  ? 'bad'
+                                  : item.severity === 'warning'
+                                    ? 'warn'
+                                    : 'muted'
+                              }
+                              icon={null}
+                            >
+                              {item.severity}
+                            </Chip>
+                          )}
+                        </div>
+                        <p className="text-xs text-ink2">{item.message}</p>
+                        {item.action_url && (
+                          <a
+                            href={item.action_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="mt-1 inline-block text-xs text-accent hover:underline"
                           >
-                            {item.severity}
-                          </Chip>
+                            {item.action_url}
+                          </a>
                         )}
                       </div>
-                      <p className="text-xs text-ink2">{item.message}</p>
-                      {item.action_url && (
-                        <a
-                          href={item.action_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="mt-1 inline-block text-xs text-accent hover:underline"
-                        >
-                          {item.action_url}
-                        </a>
-                      )}
-                    </div>
-                    <Btn
-                      size="xs"
-                      variant="ghost"
-                      disabled={!canManage || pendingFor('platform:announcements', item.id)}
-                      icon={<Trash2 className="size-3" />}
-                      onClick={() =>
-                        void runMutation({
-                          resource: 'platform:announcements',
-                          id: item.id,
-                          execute: () => deletePlatformAnnouncement(item.id),
-                          success: 'Announcement removed',
-                          failure: 'Could not delete announcement',
-                        })
-                      }
-                    >
-                      Remove
-                    </Btn>
-                  </li>
-                ))}
-                {!announcements.loading && (announcements.data?.length ?? 0) === 0 && (
-                  <li className="px-3 py-4 text-center text-xs text-ink3">No announcements yet.</li>
-                )}
-              </ul>
-            </ErpPanel>
+                      <Btn
+                        size="xs"
+                        variant="ghost"
+                        disabled={!canManage || pendingFor('platform:announcements', item.id)}
+                        icon={<Trash2 className="size-3" />}
+                        onClick={() =>
+                          void runMutation({
+                            resource: 'platform:announcements',
+                            id: item.id,
+                            execute: () => deletePlatformAnnouncement(item.id),
+                            success: 'Announcement removed',
+                            failure: 'Could not delete announcement',
+                          })
+                        }
+                      >
+                        Remove
+                      </Btn>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </PlatformCollection>
           </div>
         )}
 
         {tab === 'demos' && (
-          <ErpPanel title="Sales Demo Requests">
-            {(demos.data ?? []).length === 0 ? (
-              <EmptyState icon={<MessageSquare />} title="No demo requests" />
-            ) : (
-              <ul className="divide-y divide-edge">
-                {(demos.data ?? []).map((item) => (
+          <PlatformCollection
+            title="Sales Demo Requests"
+            label="demo requests"
+            empty="No demo requests"
+            read={demos}
+            terms={(row) => [row.name, row.email, row.company, row.message]}
+            filters={[
+              { label: 'Open', matches: (row) => !row.handled },
+              { label: 'Handled', matches: (row) => !!row.handled },
+            ]}
+          >
+            {(visible) => (
+              <ul className="divide-y divide-edge [overflow-wrap:anywhere]">
+                {visible.map((item) => (
                   <li
                     key={item.id}
                     className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm"
@@ -511,6 +461,11 @@ export function ErpPlatformConsole({
                         {item.name || item.email} {item.company ? `· ${item.company}` : ''}
                       </div>
                       <div className="text-xs text-ink2">{item.email}</div>
+                      {item.created_at && (
+                        <time className="text-xs text-ink3" dateTime={item.created_at}>
+                          {new Date(item.created_at).toLocaleString()}
+                        </time>
+                      )}
                       {item.message && <p className="mt-1 text-xs text-ink3">{item.message}</p>}
                     </div>
                     <Btn
@@ -535,7 +490,7 @@ export function ErpPlatformConsole({
                 ))}
               </ul>
             )}
-          </ErpPanel>
+          </PlatformCollection>
         )}
       </div>
     </ErpPlatformAccessProvider>

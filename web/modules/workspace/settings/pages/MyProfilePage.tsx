@@ -1,7 +1,6 @@
 import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { BadgeCheck, UserCircle, UserX } from 'lucide-react';
 import {
-  Btn,
   chromeText,
   cn,
   EmptyState,
@@ -17,11 +16,10 @@ import { useErpCompany } from '@erp/hooks/useErpSession';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
 import { KpiRow, LoadFailed } from '@erp/components/HubParts';
-import { ErpSection, ErpStack, SplitView } from '@erp/components/PageKit';
+import { ErpSection, ErpStack } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Timestamp } from '@erp/components/Timestamp';
 import { StatTile, StatTileSkeleton } from '@erp/components/charts/StatParts';
-import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import {
   SELF_SERVICE_FIELDS,
   calendarDayLabel,
@@ -34,8 +32,10 @@ import {
   type SelfServiceDraft,
 } from '../lib/myProfile';
 import { errorText } from '../lib/common';
-import { FactRow } from '../components/SettingsParts';
+import { SettingsSectionNav } from '../components/BusinessSettingsLayout';
+import { FactRow, SaveBar } from '../components/SettingsParts';
 import { useSettingFocus } from '../components/useSettingFocus';
+import { useSettingsDraftGuard } from '../components/useSettingsDraftGuard';
 import { useMe } from '../data';
 import {
   useFocusKeeper,
@@ -43,6 +43,11 @@ import {
   useSaveError,
   useSettingsDraft,
 } from '../components/settingsForm';
+
+const SECTIONS = [
+  { id: 'contact-details', label: 'Contact details' },
+  { id: 'account-details', label: 'Account details' },
+] as const;
 
 /** An account timestamp with its full value as a tooltip; "—" when unset (the zero time counts as unset). */
 function when(value: unknown, show: 'datetime' | 'date'): ReactNode {
@@ -66,7 +71,7 @@ function SelfServiceForm({ employee }: { readonly employee: MyEmployee }) {
   const reportInvalid = useInvalidFocus(formRef);
   const patch = selfServicePatch(saved, draft);
   const dirty = Object.keys(patch).length > 0;
-  useUnsavedChanges(dirty);
+  const prompt = useSettingsDraftGuard(dirty);
   const fieldErrors = Object.fromEntries(
     SELF_SERVICE_FIELDS.map((f) => [f.key, selfServiceError(f.key, draft[f.key])]),
   ) as Record<keyof SelfServiceDraft, string | null>;
@@ -126,21 +131,16 @@ function SelfServiceForm({ employee }: { readonly employee: MyEmployee }) {
           <ErpFormError>{error}</ErpFormError>
         </div>
       )}
-      <div className="flex flex-wrap justify-end gap-2 border-t border-edge px-[var(--erp-panel-pad,0.75rem)] py-2">
-        <Btn
-          variant="quiet"
-          disabled={!dirty || saving}
-          onClick={() => {
-            holdFocus();
-            discard();
-          }}
-        >
-          Discard changes
-        </Btn>
-        <Btn type="submit" variant="primary" disabled={!dirty} loading={saving}>
-          Save
-        </Btn>
-      </div>
+      <SaveBar
+        dirty={dirty}
+        saving={saving}
+        saveLabel="Save"
+        onDiscard={() => {
+          holdFocus();
+          discard();
+        }}
+      />
+      {prompt}
     </form>
   );
 }
@@ -184,6 +184,7 @@ export default function MyProfilePage() {
       }
     >
       <ErpStack>
+        <SettingsSectionNav sections={SECTIONS} />
         {user.error && !u && (
           <LoadFailed
             title="Could not load your account"
@@ -193,7 +194,7 @@ export default function MyProfilePage() {
         )}
         <section
           aria-label="Your account"
-          className="flex flex-wrap items-center gap-3 rounded-[var(--radius)] border border-[var(--eh-line)] bg-[linear-gradient(135deg,var(--eh-soft),transparent)] p-[var(--erp-panel-pad,0.75rem)]"
+          className="flex flex-wrap items-center gap-3 rounded-[var(--radius)] border border-edge bg-panel p-[var(--erp-panel-pad,0.75rem)]"
         >
           {photo ? (
             <img
@@ -237,6 +238,55 @@ export default function MyProfilePage() {
           )}
         </section>
 
+        <ErpSection
+          title="Contact details"
+          domId="contact-details"
+          className="scroll-mt-6"
+          landmark
+        >
+          {employee.error && employee.data === undefined ? (
+            <LoadFailed
+              bare
+              title="Could not load your employee record"
+              error={employee.error}
+              onRetry={employee.reload}
+            />
+          ) : employee.data === undefined ? (
+            <div
+              className="grid gap-3 p-[var(--erp-panel-pad,0.75rem)] sm:grid-cols-2"
+              role="status"
+              aria-busy="true"
+              aria-label="Loading your profile"
+            >
+              {SELF_SERVICE_FIELDS.map((f) => (
+                <Skeleton key={f.key} className="h-12" />
+              ))}
+            </div>
+          ) : e ? (
+            <SelfServiceForm employee={e} />
+          ) : (
+            <EmptyState
+              icon={<UserX />}
+              title="No employee record in this company"
+              hint="Your sign-in is not linked to an employee here. HR links it; then your phone and emergency contact can be kept up to date on this page."
+            />
+          )}
+        </ErpSection>
+        <ErpSection
+          title="Account details"
+          description="Manage your sign-in through your LinearBits account. HR manages your employee record."
+          domId="account-details"
+          className="scroll-mt-6"
+          landmark
+        >
+          <dl className="m-0 divide-y divide-edge px-[var(--erp-panel-pad,0.75rem)] py-1">
+            <FactRow label="Email" value={email || '—'} />
+            <FactRow label="Mobile" value={str(u?.['mobile']) || '—'} />
+            <FactRow label="Position" value={str(u?.['position']) || e?.jobTitle || '—'} />
+            <FactRow label="Department" value={str(u?.['department_name']) || '—'} />
+            <FactRow label="Hired" value={calendarDayLabel(u?.['hire_date'])} />
+          </dl>
+        </ErpSection>
         <KpiRow label="Account summary" busy={user.loading || employee.loading}>
           {u ? (
             <>
@@ -261,60 +311,6 @@ export default function MyProfilePage() {
             <StatTileSkeleton />
           )}
         </KpiRow>
-
-        <SplitView
-          inspectorTitle="Account"
-          inspector={
-            <>
-              <dl className="m-0 divide-y divide-edge px-[var(--erp-panel-pad,0.75rem)] py-1">
-                <FactRow label="Email" value={email || '—'} />
-                <FactRow label="Mobile" value={str(u?.['mobile']) || '—'} />
-                <FactRow label="Position" value={str(u?.['position']) || e?.jobTitle || '—'} />
-                <FactRow label="Department" value={str(u?.['department_name']) || '—'} />
-                <FactRow label="Hired" value={calendarDayLabel(u?.['hire_date'])} />
-              </dl>
-              <p
-                className={cn(
-                  chromeText.xs,
-                  'border-t border-edge px-[var(--erp-panel-pad,0.75rem)] py-2 text-ink3',
-                )}
-              >
-                Your name, email and sign-in are kept with your LinearBits account. HR changes your
-                job title, number and pay.
-              </p>
-            </>
-          }
-        >
-          <ErpSection title="Contact details" landmark>
-            {employee.error && employee.data === undefined ? (
-              <LoadFailed
-                bare
-                title="Could not load your employee record"
-                error={employee.error}
-                onRetry={employee.reload}
-              />
-            ) : employee.data === undefined ? (
-              <div
-                className="grid gap-3 p-[var(--erp-panel-pad,0.75rem)] sm:grid-cols-2"
-                role="status"
-                aria-busy="true"
-                aria-label="Loading your profile"
-              >
-                {SELF_SERVICE_FIELDS.map((f) => (
-                  <Skeleton key={f.key} className="h-12" />
-                ))}
-              </div>
-            ) : e ? (
-              <SelfServiceForm employee={e} />
-            ) : (
-              <EmptyState
-                icon={<UserX />}
-                title="No employee record in this company"
-                hint="Your sign-in is not linked to an employee here. HR links it; then your phone and emergency contact can be kept up to date on this page."
-              />
-            )}
-          </ErpSection>
-        </SplitView>
       </ErpStack>
     </ErpPage>
   );

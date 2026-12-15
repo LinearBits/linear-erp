@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
+import { ErpConfigurationContext } from '@erp/hooks/useErpConfiguration';
 import { callErpFunction, getEntity } from '@erp-platform/api/client';
 import { readTerminalConfig } from '../lib/posSettings';
 
@@ -42,17 +43,22 @@ const ANSWERS: Record<string, unknown> = {
 };
 
 const stale = new Set<string>();
+const moduleSettingsReads = new Set<string>();
+const terminalSettingsReads = new Set<string>();
+const reloadResource = vi.fn();
 
 vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: vi.fn(),
   useErpResource: (key: string | null) => {
+    if (key?.startsWith('settings:rules:')) moduleSettingsReads.add(key);
+    if (key?.startsWith('settings:terminal:')) terminalSettingsReads.add(key);
     const name = Object.keys(ANSWERS).find((prefix) => key?.startsWith(prefix));
     return {
       data: name ? ANSWERS[name] : undefined,
       error: name !== undefined && stale.has(name) ? 'Offline' : null,
       errorStatus: null,
       loading: false,
-      reload: vi.fn(),
+      reload: reloadResource,
       updatedAt: name ? Date.now() - 120_000 : null,
     };
   },
@@ -77,13 +83,16 @@ const BOOTSTRAP = {
   reload: () => undefined,
 };
 const COMPANY = { id: 'c1', name: 'Acme', currency: 'EGP', timezone: 'Africa/Cairo' };
-const allow = () => true;
+let activeCompanyId: string | undefined = COMPANY.id;
+let permissions: ReadonlySet<string> | undefined;
+const allow = (permission?: string) => !permission || !permissions || permissions.has(permission);
 
 vi.mock('@erp/hooks/useErpSession', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@erp/hooks/useErpSession')>()),
   useErpBootstrap: () => BOOTSTRAP,
   useErpCan: () => allow,
   useErpCompany: () => COMPANY,
+  useErpCompanyId: () => activeCompanyId,
   useErpCurrency: () => 'EGP',
 }));
 vi.mock('@erp-platform/api/client', async (importOriginal) => ({
@@ -116,10 +125,16 @@ import FinanceSettingsPage from './FinanceSettingsPage';
 import InventorySettingsPage from './InventorySettingsPage';
 import ModuleConfigPage from './ModuleConfigPage';
 import PosSettingsPage from './PosSettingsPage';
+import PurchasingSettingsPage from './PurchasingSettingsPage';
 
 afterEach(() => {
   cleanup();
   stale.clear();
+  moduleSettingsReads.clear();
+  terminalSettingsReads.clear();
+  reloadResource.mockClear();
+  activeCompanyId = COMPANY.id;
+  permissions = undefined;
   updateErpPrefs(() => DEFAULT_ERP_PREFS);
 });
 
@@ -146,6 +161,20 @@ function leaving(): boolean {
 }
 
 describe('FinanceSettingsPage', () => {
+  it('omits related records and the section tab when none of the routes is available', () => {
+    renderAt(
+      '/erp/settings/finance',
+      '/erp/settings/finance',
+      <ErpConfigurationContext.Provider
+        value={{ apps: [], appPath: () => undefined, canOpen: () => false }}
+      >
+        <FinanceSettingsPage />
+      </ErpConfigurationContext.Provider>,
+    );
+    expect(screen.queryByRole('link', { name: 'Related records' })).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Configuration records' })).toBeNull();
+  });
+
   it('shows the default accounts and the fiscal defaults', () => {
     renderAt('/erp/settings/finance', '/erp/settings/finance', <FinanceSettingsPage />);
     expect(screen.getByLabelText('Finance summary').textContent).toContain('1 / 2');
@@ -376,6 +405,37 @@ describe('InventorySettingsPage after a reload', () => {
 });
 
 describe('PosSettingsPage', () => {
+  it('loads a deep-linked register outside the first page and offers search on large workspaces', () => {
+    const previous = ANSWERS['settings:registers'];
+    try {
+      ANSWERS['settings:registers'] = {
+        total: 101,
+        items: [{ id: 'r1', name: 'Front', code: 'F1' }],
+      };
+      ANSWERS['settings:register:r101'] = { id: 'r101', name: 'Warehouse', code: 'W1' };
+      renderAt('/erp/settings/pos?register=r101', '/erp/settings/pos', <PosSettingsPage />);
+      expect([...terminalSettingsReads]).toEqual(['settings:terminal:r101']);
+      expect(screen.getByRole('combobox', { name: 'Register' }).tagName).toBe('INPUT');
+      expect(screen.getByTestId('where').textContent).toBe('/erp/settings/pos?register=r101');
+    } finally {
+      ANSWERS['settings:registers'] = previous;
+      delete ANSWERS['settings:register:r101'];
+    }
+  });
+
+  it('keeps an unavailable company register link without fetching a different register', () => {
+    renderAt(
+      '/erp/settings/pos?register=another-company',
+      '/erp/settings/pos',
+      <PosSettingsPage />,
+    );
+    expect(screen.getByText('Register unavailable')).toBeTruthy();
+    expect(terminalSettingsReads.size).toBe(0);
+    expect(screen.getByTestId('where').textContent).toBe(
+      '/erp/settings/pos?register=another-company',
+    );
+  });
+
   it('shows the till features and keeps the register shown in the URL', () => {
     renderAt('/erp/settings/pos', '/erp/settings/pos', <PosSettingsPage />);
     expect(screen.getByRole('switch', { name: 'Gift cards' }).getAttribute('aria-checked')).toBe(
@@ -389,6 +449,27 @@ describe('PosSettingsPage', () => {
   });
 });
 
+describe('PurchasingSettingsPage', () => {
+  it('opens the receiving controls from Purchasing and saves the shared policy', async () => {
+    renderAt('/erp/settings/purchasing', '/erp/settings/purchasing', <PurchasingSettingsPage />);
+    const nav = screen.getByRole('navigation', { name: 'On this page' });
+    const warehouse = within(nav).getByRole('link', { name: 'Receiving warehouse' });
+    const warehouseSection = document.querySelector(warehouse.getAttribute('href') ?? 'invalid');
+    expect(
+      warehouseSection?.contains(screen.getByRole('form', { name: 'Receiving settings' })),
+    ).toBe(true);
+    const form = screen.getByRole('form', { name: 'Purchasing rules' });
+    fireEvent.click(
+      within(form).getByRole('switch', { name: 'Draft a supplier bill on every receipt' }),
+    );
+    await act(async () => fireEvent.submit(form));
+    expect(callErpFunction).toHaveBeenCalledWith('saveModuleSettings', {
+      category: 'purchasing',
+      values: [{ key: 'auto_bill_on_receipt', value: 'false', data_type: 'boolean' }],
+    });
+  });
+});
+
 describe('ModuleConfigPage', () => {
   const at = '/erp/settings/configure/sales';
   const pattern = '/erp/settings/configure/:moduleCode';
@@ -397,6 +478,101 @@ describe('ModuleConfigPage', () => {
     renderAt(at, pattern, <ModuleConfigPage />);
     expect(screen.getByRole('form', { name: 'Sales & CRM settings' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Tax', pressed: false })).toBeTruthy();
+    const contents = screen.getByRole('navigation', { name: 'On this page' });
+    const credit = within(contents).getByRole('link', { name: 'Credit control' });
+    const section = screen.getByRole('region', { name: 'Credit control' });
+    expect(credit.getAttribute('href')).toBe(`#${section.id}`);
+  });
+
+  it('lets the viewer select a module before reading its settings', () => {
+    renderAt('/erp/settings/configure', '/erp/settings/configure', <ModuleConfigPage />);
+    expect(screen.getByRole('link', { name: /^Sales & CRM/ }).getAttribute('href')).toBe(at);
+    expect(moduleSettingsReads.size).toBe(0);
+  });
+
+  it.each([
+    ['reports', 'Reports is disabled'],
+    ['unrecognized', 'Module settings not found'],
+  ])('keeps the %s deep link without reading another module', (category, message) => {
+    const requested = `/erp/settings/configure/${category}`;
+    renderAt(requested, pattern, <ModuleConfigPage />);
+    expect(screen.getByText(message)).toBeTruthy();
+    expect(screen.getByTestId('where').textContent).toBe(requested);
+    expect(screen.queryByRole('form')).toBeNull();
+    expect(moduleSettingsReads.size).toBe(0);
+  });
+
+  it('only offers categories the role can read and avoids forbidden reads', () => {
+    permissions = new Set(['customers:view']);
+    renderAt('/erp/settings/configure/tax', pattern, <ModuleConfigPage />);
+    expect(screen.getByText("You don't have access to these settings")).toBeTruthy();
+    expect(moduleSettingsReads.size).toBe(0);
+    cleanup();
+
+    renderAt(at, pattern, <ModuleConfigPage />);
+    expect(screen.getByRole('form', { name: 'Sales & CRM settings' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Tax' })).toBeNull();
+    expect([...moduleSettingsReads]).toEqual(['settings:rules:sales']);
+  });
+
+  it('requires a company scope before reading a configuration', () => {
+    activeCompanyId = undefined;
+    renderAt(at, pattern, <ModuleConfigPage />);
+    expect(screen.getByText('Choose a company')).toBeTruthy();
+    expect(moduleSettingsReads.size).toBe(0);
+  });
+
+  it('clears the first company’s draft when the active company changes', () => {
+    const view = () => (
+      <MemoryRouter initialEntries={[at]}>
+        <Routes>
+          <Route path={pattern} element={<ModuleConfigPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+    const { rerender } = render(view());
+    const label = 'Credit an invoice up to (days old)';
+    const previous = (screen.getByLabelText(label) as HTMLInputElement).value;
+    fireEvent.change(screen.getByLabelText(label), { target: { value: '5000' } });
+    expect(leaving()).toBe(true);
+
+    activeCompanyId = 'c2';
+    rerender(view());
+    expect(screen.getByLabelText(label)).toHaveProperty('value', previous);
+    expect(leaving()).toBe(false);
+  });
+
+  it('offers a retry when the selected configuration could not load', () => {
+    const rules = ANSWERS['settings:rules:'];
+    try {
+      ANSWERS['settings:rules:'] = undefined;
+      stale.add('settings:rules:');
+      renderAt(at, pattern, <ModuleConfigPage />);
+      expect(screen.getByText('Could not load the Sales & CRM settings')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+      expect(reloadResource).toHaveBeenCalledTimes(1);
+    } finally {
+      ANSWERS['settings:rules:'] = rules;
+    }
+  });
+
+  it('refreshes a configuration only after confirming a dirty draft and clears it even if saved data matches', () => {
+    renderAt(at, pattern, <ModuleConfigPage />);
+    const label = 'Credit an invoice up to (days old)';
+    const initial = (screen.getByLabelText(label) as HTMLInputElement).value;
+    fireEvent.change(screen.getByLabelText(label), { target: { value: '5000' } });
+    const refresh = () => fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    refresh();
+    const confirmation = () =>
+      within(screen.getByRole('alertdialog', { name: 'Discard changes?' }));
+    fireEvent.click(confirmation().getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByLabelText(label)).toHaveProperty('value', '5000');
+    expect(reloadResource).not.toHaveBeenCalled();
+
+    refresh();
+    fireEvent.click(confirmation().getByRole('button', { name: 'Discard changes' }));
+    expect(screen.getByLabelText(label)).toHaveProperty('value', initial);
+    expect(reloadResource).toHaveBeenCalledTimes(1);
   });
 
   it('marks a refused value on its field and asks before switching away from edits', () => {

@@ -1,9 +1,10 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, ListTree } from 'lucide-react';
-import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
+import { chromeText, cn, focusRing, INPUT_CLS } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { countOf, formatCount } from '@erp/kit/format';
+import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpPage } from '@erp/components/ErpPage';
@@ -100,16 +101,27 @@ function PagePanel({
 export default function SettingsIndexPage() {
   const entries = useVisibleSettings();
   const groups = useMemo(() => groupSettings(entries), [entries]);
-  const search = useSettingsSearch(entries);
+  const [area, setArea] = useQueryParam('area', '');
+  const selected = groups.find((group) => group.page === area);
+  const scoped = useMemo(
+    () => (selected ? entries.filter((entry) => entry.page === selected.page) : entries),
+    [entries, selected],
+  );
+  const search = useSettingsSearch(scoped);
   const { query, finder } = search;
   const [showHints, setShowHints] = useScreenPref<boolean>('hints', false);
 
+  const shown = selected ? [selected] : groups;
   return (
     <ErpPage
       icon={ListTree}
       eyebrow="Settings"
       title="All settings"
-      description={`${countOf(entries.length, 'setting')} on ${countOf(groups.length, 'page')}. Type to find one, ↑ ↓ to choose, Enter to open it.`}
+      description={
+        selected
+          ? `${countOf(scoped.length, 'setting')} in ${selected.page}. Select All pages to search every area.`
+          : `${countOf(entries.length, 'setting')} on ${countOf(groups.length, 'page')}. Type to search, use ↑ ↓ to choose, then Enter to open.`
+      }
     >
       <ErpStack>
         <ErpToolbar
@@ -125,9 +137,30 @@ export default function SettingsIndexPage() {
             />
           }
           end={
-            !query.trim() && (
-              <ErpSwitch label="Descriptions" checked={showHints} onChange={setShowHints} />
-            )
+            <>
+              {groups.length > 1 && (
+                <select
+                  className={cn(INPUT_CLS, 'erp-select min-w-0 max-w-[min(100%,15rem)]')}
+                  aria-label="Settings page"
+                  value={selected?.page ?? ''}
+                  onChange={(event) => {
+                    finder.setActive(0);
+                    setArea(event.target.value || null);
+                  }}
+                >
+                  <option value="">All pages ({entries.length})</option>
+                  {groups.map((group) => (
+                    <option key={group.page} value={group.page}>
+                      {group.page} (
+                      {group.sections.reduce((sum, section) => sum + section.entries.length, 0)})
+                    </option>
+                  ))}
+                </select>
+              )}
+              {!query.trim() && (
+                <ErpSwitch label="Descriptions" checked={showHints} onChange={setShowHints} />
+              )}
+            </>
           }
         />
 
@@ -147,24 +180,33 @@ export default function SettingsIndexPage() {
           ) : (
             <NoMatches
               title={`No setting matches “${query.trim()}”`}
-              hint="Try a shorter word, like tax, till or leave."
+              hint={
+                selected
+                  ? `Searching ${selected.page}. Select All pages to include other settings.`
+                  : 'Try a shorter word, like tax, till or leave.'
+              }
               onClear={search.clear}
               clearLabel="Clear search"
             />
           )
         ) : (
-          <div className="columns-1 gap-[var(--erp-gap,0.5rem)] md:columns-2 2xl:columns-3">
-            {groups.map((group) => (
+          <div
+            className={cn(
+              'columns-1 gap-[var(--erp-gap,0.5rem)]',
+              selected ? 'max-w-3xl' : 'md:columns-2 2xl:columns-3',
+            )}
+          >
+            {shown.map((group) => (
               <PagePanel key={group.page} group={group} showHints={showHints} />
             ))}
           </div>
         )}
         <p className={cn(chromeText.xs, 'text-ink3')} data-print="hide">
-          Looking for an area rather than one setting?{' '}
+          To see each area with its current values, visit{' '}
           <Link className="text-[var(--eh-ink)] underline" to={erpModulePath('settings')}>
-            The settings overview
-          </Link>{' '}
-          shows each with its current values.
+            the settings overview
+          </Link>
+          .
         </p>
       </ErpStack>
     </ErpPage>

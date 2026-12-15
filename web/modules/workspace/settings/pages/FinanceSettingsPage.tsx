@@ -12,7 +12,7 @@ import { countOf, formatCount } from '@erp/kit/format';
 import { useErpCan, useErpCompany } from '@erp/hooks/useErpSession';
 import { ErpPage } from '@erp/components/ErpPage';
 import { KpiRow, LoadFailed } from '@erp/components/HubParts';
-import { ErpGrid, ErpStack, SplitView } from '@erp/components/PageKit';
+import { ErpGrid } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { StatTile, StatTileSkeleton } from '@erp/components/charts/StatParts';
 import {
@@ -23,11 +23,18 @@ import {
   readFinanceForm,
 } from '../lib/financeSettings';
 import { companyProfilePath, unreadableHint } from '../lib/common';
-import { ReadOnlyNote, SettingsLinkList, type SettingsLink } from '../components/SettingsParts';
+import { BusinessSettingsLayout, SettingsGroup } from '../components/BusinessSettingsLayout';
+import { ReadOnlyNote, type SettingsLink } from '../components/SettingsParts';
 import { useCompanyRecord, useModulesOn, usePostingAccounts } from '../data';
 import { useSettingFocus } from '../components/useSettingFocus';
+import { useSettingsRefresh } from '../components/useSettingsRefresh';
 import { CompanyDefaultsForm } from './FinanceDefaultsForm';
 import { PostingAccountsPanel } from './FinancePostingAccounts';
+
+const SECTIONS = [
+  { id: 'posting-accounts', label: 'Default accounts' },
+  { id: 'fiscal-defaults', label: 'Fiscal defaults' },
+] as const;
 
 function financeLinks(companyId: string | undefined): SettingsLink[] {
   return [
@@ -83,6 +90,10 @@ export default function FinanceSettingsPage() {
   const rows = posting.data ?? [];
   const missing = missingPostingAccounts(rows);
   const state = postingState(rows);
+  const { formKey, refresh } = useSettingsRefresh(() => {
+    record.reload();
+    posting.reload();
+  });
 
   return (
     <ErpPage
@@ -90,17 +101,42 @@ export default function FinanceSettingsPage() {
       eyebrow="Settings"
       title="Finance settings"
       description="The accounts postings book to, the fiscal year, currencies, aging and bill terms."
-      actions={
-        <RefreshButton
-          loading={record.loading || posting.loading}
-          onClick={() => {
-            record.reload();
-            posting.reload();
-          }}
-        />
-      }
+      actions={<RefreshButton loading={record.loading || posting.loading} onClick={refresh} />}
     >
-      <ErpStack>
+      <BusinessSettingsLayout sections={SECTIONS} links={financeLinks(company?.id)}>
+        <PostingAccountsPanel canView={canViewAccounts} canEdit={can('account:edit')} />
+        <SettingsGroup id="fiscal-defaults" title="Fiscal defaults">
+          {!company ? (
+            <Skeleton className="h-48" />
+          ) : record.error && !record.data ? (
+            <LoadFailed
+              title="Could not load the company’s finance settings"
+              error={record.error}
+              onRetry={record.reload}
+            />
+          ) : !record.data ? (
+            <ErpGrid min="24rem" role="status" label="Loading the fiscal defaults">
+              <Skeleton className="h-56" />
+              <Skeleton className="h-56" />
+            </ErpGrid>
+          ) : (
+            <>
+              {!canEditCompany && (
+                <ReadOnlyNote>
+                  You can see the fiscal defaults. An owner or admin can change them.
+                </ReadOnlyNote>
+              )}
+              <CompanyDefaultsForm
+                key={formKey}
+                company={record.data}
+                companyId={company.id}
+                canEdit={canEditCompany}
+                showBudgets={has(['budgeting'])}
+                showSubscriptions={has(['subscriptions'])}
+              />
+            </>
+          )}
+        </SettingsGroup>
         <KpiRow label="Finance summary" busy={record.loading || posting.loading}>
           {posting.data || posting.error || !canViewAccounts ? (
             <StatTile
@@ -154,47 +190,7 @@ export default function FinanceSettingsPage() {
             </>
           )}
         </KpiRow>
-
-        <SplitView
-          inspectorTitle="Set up"
-          inspector={
-            <SettingsLinkList label="Finance set-up screens" links={financeLinks(company?.id)} />
-          }
-        >
-          <ErpStack>
-            <PostingAccountsPanel canView={canViewAccounts} canEdit={can('account:edit')} />
-            {!company ? (
-              <Skeleton className="h-48" />
-            ) : record.error && !record.data ? (
-              <LoadFailed
-                title="Could not load the company’s finance settings"
-                error={record.error}
-                onRetry={record.reload}
-              />
-            ) : !record.data ? (
-              <ErpGrid min="24rem" role="status" label="Loading the fiscal defaults">
-                <Skeleton className="h-56" />
-                <Skeleton className="h-56" />
-              </ErpGrid>
-            ) : (
-              <>
-                {!canEditCompany && (
-                  <ReadOnlyNote>
-                    You can see the fiscal defaults. An owner or admin can change them.
-                  </ReadOnlyNote>
-                )}
-                <CompanyDefaultsForm
-                  company={record.data}
-                  companyId={company.id}
-                  canEdit={canEditCompany}
-                  showBudgets={has(['budgeting'])}
-                  showSubscriptions={has(['subscriptions'])}
-                />
-              </>
-            )}
-          </ErpStack>
-        </SplitView>
-      </ErpStack>
+      </BusinessSettingsLayout>
     </ErpPage>
   );
 }

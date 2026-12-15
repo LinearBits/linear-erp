@@ -1,3 +1,4 @@
+import { MODULE_SETTINGS_BACKEND_MODULES } from '@erp/kit/settingsPermissions';
 import { opts } from './selectOptions';
 import type { ModuleSettingsSchema } from './settingsSchemaTypes';
 
@@ -7,7 +8,7 @@ export const HR_SETTINGS: ModuleSettingsSchema = {
   category: 'hr',
   title: 'HR',
   description: 'Employee numbers, leave decisions and the working day.',
-  backendModules: ['hr'],
+  backendModules: MODULE_SETTINGS_BACKEND_MODULES.hr,
   sections: [
     {
       title: 'Employee numbers',
@@ -76,7 +77,7 @@ export const PAYROLL_SETTINGS: ModuleSettingsSchema = {
   category: 'payroll',
   title: 'Payroll',
   description: 'Pay day, unpaid leave, overtime and pay periods.',
-  backendModules: ['payroll'],
+  backendModules: MODULE_SETTINGS_BACKEND_MODULES.payroll,
   sections: [
     {
       title: 'Pay',
@@ -145,7 +146,7 @@ export const REPORTS_SETTINGS: ModuleSettingsSchema = {
   category: 'reports',
   title: 'Reports',
   description: 'The period reports open on, auto-refresh and the export file type.',
-  backendModules: ['reports', 'core_dashboard', 'dashboard'],
+  backendModules: MODULE_SETTINGS_BACKEND_MODULES.reports,
   sections: [
     {
       title: 'Reports',
@@ -201,7 +202,7 @@ export const WORKFLOW_SETTINGS: ModuleSettingsSchema = {
   category: 'workflow',
   title: 'Workflow',
   description: 'Approvals, run history and failure alerts.',
-  backendModules: ['workflow'],
+  backendModules: MODULE_SETTINGS_BACKEND_MODULES.workflow,
   sections: [
     {
       title: 'Approvals',

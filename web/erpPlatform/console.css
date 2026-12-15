@@ -1,0 +1,253 @@
+.erp-platform {
+  min-inline-size: 0;
+  container: erp-console / inline-size;
+}
+
+.erp-platform-panel > header > :where(div, form) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.erp-platform-panel > header input {
+  max-inline-size: 100%;
+}
+
+.erp-platform-tabs {
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+  flex-wrap: nowrap;
+  padding: 0;
+  border-radius: 0;
+}
+
+.erp-platform-tabs > button {
+  min-block-size: 2.25rem;
+  border-block-end: 2px solid transparent;
+}
+
+.erp-platform-tabs > button[aria-pressed='true'] {
+  border-block-end-color: var(--accent);
+  box-shadow: none;
+}
+
+.erp-platform-tabs > button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+.erp-platform-panel table {
+  text-align: start;
+  font-variant-numeric: tabular-nums;
+}
+
+.erp-platform-panel thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  text-transform: none;
+  background: var(--surface-2);
+}
+
+.erp-platform-panel th {
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.erp-platform-panel tbody > tr:is(:hover, :focus-within) {
+  background: var(--surface-2);
+}
+
+.erp-platform-panel td {
+  vertical-align: middle;
+}
+
+.erp-platform-panel :where(td, th):first-child {
+  padding-inline-start: 0.875rem;
+}
+
+.erp-platform .erp-platform-metric {
+  box-shadow: none;
+}
+
+.erp-platform-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 1px;
+  background: var(--border);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.erp-platform-figures .erp-platform-metric {
+  border: 0;
+  border-radius: 0;
+}
+
+.erp-directory td {
+  max-inline-size: 18rem;
+  overflow-wrap: anywhere;
+}
+
+.erp-directory-trigger {
+  cursor: pointer;
+  border-radius: 3px;
+  font-weight: 500;
+  color: var(--text);
+  text-align: start;
+}
+
+.erp-directory-trigger:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.125rem;
+}
+
+.erp-platform-details {
+  container: platform-sheet / inline-size;
+  overflow-wrap: anywhere;
+}
+
+.erp-platform-details :where(input, select, textarea) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.erp-platform-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 0.75rem;
+  border-block: 1px solid var(--border);
+  padding-block: 1rem;
+}
+
+.erp-platform-fields dt {
+  font-size: 0.75rem;
+  color: var(--text-2);
+}
+
+.erp-platform-fields dd {
+  margin: 0.1875rem 0 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--text);
+}
+
+@container platform-sheet (max-width: 23rem) {
+  .erp-platform-details form > .flex {
+    flex-wrap: wrap;
+  }
+
+  .erp-platform-details form input {
+    flex-basis: 100%;
+  }
+
+  .erp-platform-details > .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container erp-console (max-width: 58rem) {
+  .erp-directory--tenants :is(th, td):is(:nth-child(5), :nth-child(7), :nth-child(8)) {
+    display: none;
+  }
+}
+
+@container erp-console (max-width: 42rem) {
+  .erp-directory--jobs :is(th, td):is(:nth-child(4), :nth-child(5)),
+  .erp-directory--logs :is(th, td):is(:nth-child(4), :nth-child(5)) {
+    display: none;
+  }
+
+  .erp-directory--logs td:first-child {
+    white-space: normal;
+  }
+
+  .erp-directory--tenants :is(th, td):is(:nth-child(2), :nth-child(4), :nth-child(6)),
+  .erp-directory--users :is(th, td):is(:nth-child(3), :nth-child(5), :nth-child(6)) {
+    display: none;
+  }
+
+  .erp-directory-trigger {
+    min-block-size: 2rem;
+  }
+
+  .erp-directory td:first-child > div {
+    flex-wrap: wrap;
+  }
+}
+
+@container erp-console (max-width: 32rem) {
+  .erp-platform-figures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .erp-directory--users :is(th, td):nth-child(2) {
+    display: none;
+  }
+
+  .erp-platform-panel > header > div {
+    flex-basis: 100%;
+  }
+
+  .erp-platform-panel > header input {
+    inline-size: 100%;
+    flex: 1 1 10rem;
+    min-inline-size: 0;
+  }
+}
+
+@media (pointer: coarse) {
+  .erp-platform-tabs > button {
+    min-block-size: 2.75rem;
+  }
+}
+
+@container erp-console (min-width: 54rem) {
+  .erp-platform-announcements {
+    grid-template-columns: minmax(17rem, 2fr) minmax(0, 3fr);
+    align-items: start;
+  }
+}
+
+@container erp-console (max-width: 55rem) {
+  .erp-directory--plans :is(th, td):is(:nth-child(4), :nth-child(5)) {
+    display: none;
+  }
+}
+
+@container erp-console (max-width: 40rem) {
+  .erp-directory--plans :is(th, td):is(:nth-child(3), :nth-child(6)) {
+    display: none;
+  }
+}
+
+@container erp-console (max-width: 29rem) {
+  .erp-directory--plans :is(th, td):nth-child(2) {
+    display: none;
+  }
+}
+
+@container platform-sheet (max-width: 24rem) {
+  .erp-platform-details .erp-platform-plan-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container erp-console (max-width: 36rem) {
+  .erp-directory--settings :is(th, td):first-child {
+    display: none;
+  }
+}
+
+@container erp-console (max-width: 36rem) {
+  .erp-directory--entities :is(th, td):is(:first-child, :last-child) {
+    display: none;
+  }
+}
+
+@container erp-console (max-width: 40rem) {
+  .erp-directory--inspector :is(th, td):nth-child(n + 4) {
+    display: none;
+  }
+}

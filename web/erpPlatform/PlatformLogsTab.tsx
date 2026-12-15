@@ -17,7 +17,7 @@ function sinceIso(win: WindowOption): string | undefined {
   return undefined;
 }
 
-export function PlatformLogsTab() {
+export function PlatformLogsTab({ tenantId }: { tenantId?: string | undefined } = {}) {
   const [windowOpt, setWindowOpt] = useState<WindowOption>('24h');
   const [query, setQuery] = useState('');
   const [live, setLive] = useState(false);
@@ -40,7 +40,7 @@ export function PlatformLogsTab() {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const list = logs.data ?? [];
+    const list = (logs.data ?? []).filter((row) => !tenantId || row.tenant_id === tenantId);
     if (!q) return list;
     return list.filter((row) =>
       [
@@ -56,7 +56,7 @@ export function PlatformLogsTab() {
           .includes(q),
       ),
     );
-  }, [logs.data, query]);
+  }, [logs.data, query, tenantId]);
 
   return (
     <div className="space-y-4">

@@ -7,7 +7,6 @@ import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpLoading } from '@erp/components/ErpLoading';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpGrid, ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
-import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import {
   changedRuleValues,
   currentRuleValues,
@@ -20,6 +19,7 @@ import {
 import { useModuleSettingsRows } from '../data';
 import { errorText } from '../lib/common';
 import { ReadOnlyNote, SaveBar } from './SettingsParts';
+import { useSettingsDraftGuard } from './useSettingsDraftGuard';
 import {
   useFieldErrors,
   useFocusKeeper,
@@ -117,7 +117,7 @@ function RulesFormBody({
   const [saving, setSaving] = useState(false);
   const holdFocus = useFocusKeeper(formRef, saving);
   const reportInvalid = useInvalidFocus(formRef);
-  useUnsavedChanges(onDirtyChange ? false : dirty);
+  const prompt = useSettingsDraftGuard(onDirtyChange ? false : dirty);
   useReportDirty(dirty, onDirtyChange);
 
   const submit = async (event: FormEvent) => {
@@ -213,6 +213,7 @@ function RulesFormBody({
           }}
         />
       )}
+      {prompt}
     </ErpStack>
   );
 }
