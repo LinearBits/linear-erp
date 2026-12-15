@@ -69,6 +69,16 @@ describe('RowsField in an entity form', () => {
     expect(document.activeElement).toBe(within(rowsOf()[0]!).getAllByRole('spinbutton')[0]);
   });
 
+  it('restores an empty row collection and focuses the next available control', () => {
+    const { submit, onSubmit } = renderForm({ name: 'Spring', tiers: [] });
+    fireEvent.click(screen.getByRole('button', { name: 'Add tier' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reset Spend tiers' }));
+    expect(screen.getByText('No spend tiers yet.')).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add tier' }));
+    submit();
+    expect(onSubmit).toHaveBeenCalledWith({});
+  });
+
   it('loads stored rows, sends nothing for an untouched list, and sends only the rows when edited', () => {
     const { onSubmit, onDirtyChange, submit } = renderForm({
       id: 'p1',

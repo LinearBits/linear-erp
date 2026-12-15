@@ -1,0 +1,76 @@
+// @vitest-environment happy-dom
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ErpEntitySurface } from '@erp/kit/entity';
+import { EntityForm } from './EntityForm';
+
+afterEach(cleanup);
+
+const surface: ErpEntitySurface = {
+  id: 'contacts',
+  title: 'Contacts',
+  noun: 'Contact',
+  entity: 'Contact',
+  resource: 'contacts',
+  fields: [
+    { key: 'name', label: 'Name', type: 'text', required: true },
+    { key: 'office', label: 'Office', type: 'text', editableIn: ['draft'] },
+    { key: 'city', label: 'City', type: 'text', required: true },
+    { key: 'notes', label: 'Notes', type: 'longtext' },
+    { key: 'config', label: 'Settings', type: 'json' },
+    { key: 'owner', label: 'Owner', type: 'text', readOnly: true },
+  ],
+};
+
+describe('EntityForm', () => {
+  it('preserves field order and locks while allowing a single edit to be undone', () => {
+    const save = vi.fn();
+    const changed = vi.fn();
+    const record = { name: 'Ana', city: 'Lima', status: 'active', office: 'HQ' };
+    const { container } = render(
+      <EntityForm
+        formId="contact"
+        surface={surface}
+        record={record}
+        onSubmit={save}
+        onChangedCountChange={changed}
+      />,
+    );
+    expect(screen.getAllByRole('textbox').map((field) => field.getAttribute('name'))).toEqual([
+      'name',
+      'office',
+      'city',
+      'notes',
+      'config',
+    ]);
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Office' }).disabled).toBe(true);
+    const group = screen.getByRole('group', { name: 'Optional fields' });
+    const notes = within(group).getByRole('textbox', { name: 'Notes' });
+    const name = screen.getByRole<HTMLInputElement>('textbox', { name: 'Name' });
+    fireEvent.change(notes, { target: { value: 'Priority' } });
+    fireEvent.change(name, { target: { value: 'Maria' } });
+    expect(changed).toHaveBeenLastCalledWith(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Reset Name' }));
+    expect(name.value).toBe('Ana');
+    expect(document.activeElement).toBe(name);
+    expect(changed).toHaveBeenLastCalledWith(1);
+    fireEvent.submit(container.querySelector('form')!);
+    expect(save).toHaveBeenCalledWith({ notes: 'Priority' });
+  });
+
+  it('restores seeded values and clears a validation error without submitting the form', () => {
+    const save = vi.fn();
+    const seed = { name: 'Lee', city: 'Seoul', config: { active: true } };
+    const { container } = render(
+      <EntityForm formId="contact" surface={surface} record={null} seed={seed} onSubmit={save} />,
+    );
+    const input = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Settings' });
+    fireEvent.change(input, { target: { value: '{' } });
+    fireEvent.submit(container.querySelector('form')!);
+    expect(screen.getByText(/not valid JSON/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Reset Settings' }));
+    expect(screen.queryByText(/not valid JSON/)).toBeNull();
+    expect(JSON.parse(input.value)).toEqual(seed.config);
+    expect(save).not.toHaveBeenCalled();
+  });
+});

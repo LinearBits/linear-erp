@@ -1,5 +1,14 @@
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
-import { cn, Field, INPUT_CLS, TextArea, TextInput } from '@linearbits/sdk/ui';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from 'react';
+import { Undo2 } from 'lucide-react';
+import { cn, Field, focusRing, INPUT_CLS, TextArea, TextInput } from '@linearbits/sdk/ui';
 import {
   coerceFormValue,
   isFieldEditable,
@@ -14,6 +23,7 @@ import { rowsSpec } from '@erp/kit/rows';
 import { ErpFormError, focusFirstInvalid } from './ErpFormError';
 import { RefPicker } from './RefPicker';
 import { RowsField } from './RowsField';
+import './recordForm.css';
 
 type Draft = Record<string, string | boolean>;
 
@@ -217,8 +227,17 @@ export function EntityForm({
 }) {
   const fields = formFields(surface, record === null);
   const formRef = useRef<HTMLFormElement>(null);
+  const restoreFocus = useRef<HTMLElement | null>(null);
   const [initial] = useState<Draft>(() => initialDraft(fields, record, seed ?? null));
   const [draft, setDraft] = useState<Draft>(initial);
+  useLayoutEffect(() => {
+    restoreFocus.current
+      ?.querySelector<HTMLElement>(
+        'input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), [role="combobox"], [data-row-add]',
+      )
+      ?.focus();
+    restoreFocus.current = null;
+  }, [draft]);
   const errorId = useId();
   const changedCount = useMemo(
     () => fields.filter((f) => draft[f.key] !== initial[f.key]).length,
@@ -265,6 +284,62 @@ export function EntityForm({
     onSubmit(payload);
   };
 
+  const optionalStart = fields.reduce((end, field, i) => (field.required ? i + 1 : end), 0);
+  const split = fields.length >= 5 && optionalStart > 0 && fields.length - optionalStart >= 2;
+  const renderField = (field: ErpEntityField) => {
+    const disabled = !isFieldEditable(surface, field, record);
+    const hint = lockHint(field) ?? field.hint;
+    const problem = valueError?.key === field.key ? valueError.message : undefined;
+    const changed = !disabled && draft[field.key] !== initial[field.key];
+    const update = (value: string | boolean) => {
+      if (problem) setValueError(null);
+      setDraft((prev) => ({ ...prev, [field.key]: value }));
+    };
+    return (
+      <div key={field.key} className="erp-record-field" data-changed={changed || undefined}>
+        {rowsSpec(field) ? (
+          <RowsField
+            field={field}
+            value={String(draft[field.key] ?? '[]')}
+            disabled={disabled}
+            Input={FieldInput}
+            hint={hint}
+            error={problem}
+            onChange={update}
+          />
+        ) : (
+          <Field
+            label={field.label}
+            required={field.required === true}
+            {...(problem ? { error: problem } : {})}
+            {...(hint ? { hint } : {})}
+          >
+            <FieldInput
+              field={field}
+              value={draft[field.key] ?? ''}
+              disabled={disabled}
+              onChange={update}
+            />
+          </Field>
+        )}
+        {changed && (
+          <button
+            type="button"
+            className={cn('erp-record-field__restore', focusRing)}
+            aria-label={`Reset ${field.label}`}
+            title={`Reset ${field.label}`}
+            onClick={(event) => {
+              restoreFocus.current = event.currentTarget.parentElement;
+              update(initial[field.key] ?? '');
+            }}
+          >
+            <Undo2 aria-hidden="true" className="size-3.5" />
+          </button>
+        )}
+      </div>
+    );
+  };
+
   return (
     <form
       ref={formRef}
@@ -279,46 +354,20 @@ export function EntityForm({
           }
         }
       }}
-      className="flex flex-col gap-3"
+      className="erp-record-form"
       aria-describedby={error ? errorId : undefined}
     >
       {error && <ErpFormError id={errorId}>{error}</ErpFormError>}
-      {fields.map((field) =>
-        rowsSpec(field) ? (
-          <RowsField
-            key={field.key}
-            field={field}
-            value={String(draft[field.key] ?? '[]')}
-            disabled={!isFieldEditable(surface, field, record)}
-            Input={FieldInput}
-            hint={lockHint(field) ?? field.hint}
-            error={valueError?.key === field.key ? valueError.message : undefined}
-            onChange={(value) => {
-              if (valueError?.key === field.key) setValueError(null);
-              setDraft((prev) => ({ ...prev, [field.key]: value }));
-            }}
-          />
-        ) : (
-          <Field
-            key={field.key}
-            label={field.label}
-            required={field.required === true}
-            {...(valueError?.key === field.key ? { error: valueError.message } : {})}
-            {...((lockHint(field) ?? field.hint)
-              ? { hint: lockHint(field) ?? field.hint ?? '' }
-              : {})}
-          >
-            <FieldInput
-              field={field}
-              value={draft[field.key] ?? ''}
-              disabled={!isFieldEditable(surface, field, record)}
-              onChange={(value) => {
-                if (valueError?.key === field.key) setValueError(null);
-                setDraft((prev) => ({ ...prev, [field.key]: value }));
-              }}
-            />
-          </Field>
-        ),
+      {split ? (
+        <>
+          <div>{fields.slice(0, optionalStart).map(renderField)}</div>
+          <fieldset className="erp-record-form__optional">
+            <legend>Optional fields</legend>
+            {fields.slice(optionalStart).map(renderField)}
+          </fieldset>
+        </>
+      ) : (
+        fields.map(renderField)
       )}
     </form>
   );
