@@ -214,3 +214,71 @@ describe('Audit logs', () => {
     expect(screen.getByText('0 of 200 loaded events')).toBeTruthy();
   });
 });
+
+describe('Platform health', () => {
+  const health = 'platform:system-health';
+  const down = {
+    name: 'nightly-export',
+    status: 'running',
+    panicked: true,
+    critical: true,
+    lastError: 'Export queue timed out',
+    health: 'unhealthy',
+  };
+
+  it('avoids healthy defaults on unavailable checks and handles partial telemetry', () => {
+    reads.set(health, { loading: true });
+    reads.set('platform:observability', {
+      data: { performance: null, queries: [], suggestions: [{ column: 'invoice_id' }] },
+    });
+    reads.set('platform:log-level', { error: 'Unavailable to viewer' });
+    const view = render(<ErpPlatformConsole tab="health" />);
+    expect(screen.getByRole('status', { name: 'Loading background jobs' })).toBeTruthy();
+    expect(screen.queryByText('No background jobs reported')).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Log level' })).toBeNull();
+    reads.set(health, {
+      data: { database: 'healthy', redis: 'up', jobs: [down] },
+      error: 'Connection failed',
+    });
+    view.rerender(<ErpPlatformConsole tab="health" />);
+    const summary = within(screen.getByLabelText('Service health'));
+    expect(summary.getAllByText('Unavailable')).toHaveLength(3);
+    expect(summary.queryByText('healthy')).toBeNull();
+    expect(screen.queryByText(down.name)).toBeNull();
+    fireEvent.click(screen.getByText('Query performance'));
+    fireEvent.click(screen.getByRole('button', { name: 'Retry telemetry' }));
+    expect(reload).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByText('Query insights'));
+    expect(screen.getByText('No entries reported')).toBeTruthy();
+    expect(screen.getByLabelText('Index suggestions').textContent).toContain('invoice_id');
+  });
+
+  it('surfaces critical worker details, filters failures, and keeps logging read-only for viewers', () => {
+    reads.set(health, {
+      data: { status: 'degraded', jobs: [down, { name: 'search-indexer', status: 'running' }] },
+    });
+    reads.set('platform:log-level', { data: { level: 'warn' } });
+    const view = render(<ErpPlatformConsole tab="health" />);
+    const levels = within(screen.getByRole('group', { name: 'Log level' }));
+    expect(levels.getByRole('button', { name: 'WARN' }).getAttribute('aria-pressed')).toBe('true');
+    expect(
+      levels.getAllByRole<HTMLButtonElement>('button').every((button) => button.disabled),
+    ).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Needs attention' }));
+    expect(screen.queryByText('search-indexer')).toBeNull();
+    expect(screen.getByText('panicked')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Inspect worker nightly-export' }));
+    const detail = within(screen.getByRole('dialog', { name: 'nightly-export' }));
+    expect(detail.getByText(down.lastError)).toBeTruthy();
+    expect(detail.getByText('Yes')).toBeTruthy();
+    fireEvent.click(detail.getByRole('button', { name: 'Refresh worker' }));
+    expect(reload).toHaveBeenCalledOnce();
+    reads.set(health, { data: { jobs: [{ name: 'search-indexer', status: 'running' }] } });
+    view.rerender(<ErpPlatformConsole tab="health" />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByText('search-indexer')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(reload).toHaveBeenCalledTimes(4);
+  });
+});

@@ -1,24 +1,17 @@
-import { useState, type FormEvent } from 'react';
-import { Activity, RefreshCw } from 'lucide-react';
-import {
-  Btn,
-  Chip,
-  EmptyState,
-  Field,
-  Notice,
-  Skeleton,
-  TextInput,
-  useToast,
-} from '@linearbits/sdk/ui';
+import { useEffect, useState } from 'react';
+import { RefreshCw } from 'lucide-react';
+import { Btn, Chip, cn, focusRing, Sheet, TextInput, useToast } from '@linearbits/sdk/ui';
+import { PlatformReadNotice, PlatformResults } from './PlatformResults';
+import { usePlatformRead } from './usePlatformRead';
 import {
   fetchObservabilityInsights,
   fetchPlatformLogLevel,
   fetchPlatformSystemHealth,
   updatePlatformLogLevel,
 } from './api/platformApi';
-import { invalidateErpResources, useErpResource } from './api/useErpResource';
+import { invalidateErpResources } from './api/useErpResource';
 import { manageControl, useErpPlatformCanManage } from './access';
-import { ErpPanel, StatTile } from './ui';
+import { ErpPanel, Segments, StatTile } from './ui';
 
 const LOG_LEVELS = ['debug', 'info', 'warn', 'error'] as const;
 const TELEMETRY = [
@@ -27,179 +20,334 @@ const TELEMETRY = [
   ['suggestions', 'Index suggestions'],
 ] as const;
 
+type Worker = NonNullable<Awaited<ReturnType<typeof fetchPlatformSystemHealth>>['jobs']>[number];
+type Filter = 'all' | 'attention';
+
+function serviceTone(status?: string) {
+  if (!status) return 'neutral';
+  if (/^(healthy|ok|up|running|connected)$/i.test(status)) return 'good';
+  if (/^(down|failed|unhealthy|error|panicked|offline|disconnected)$/i.test(status)) return 'bad';
+  if (/^(degraded|warn|warning|slow)$/i.test(status)) return 'warn';
+  return 'neutral';
+}
+
+function needsAttention(job: Worker) {
+  return !!(
+    job.panicked ||
+    job.lastError ||
+    [job.health, job.status].some((value) => {
+      const tone = serviceTone(value);
+      return tone === 'bad' || tone === 'warn';
+    })
+  );
+}
+
+function displayTime(value?: string) {
+  if (!value) return '—';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+}
+
+function WorkerStatus({ job }: { job: Worker }) {
+  const tone = job.panicked ? 'bad' : serviceTone(job.status);
+  return (
+    <Chip tone={tone === 'neutral' ? 'muted' : tone}>
+      {job.panicked ? 'panicked' : job.status || 'Unknown'}
+    </Chip>
+  );
+}
+
 export function PlatformHealthTab() {
   const toast = useToast();
   const canManage = useErpPlatformCanManage();
   const [filter, setFilter] = useState('');
-  const health = useErpResource('platform:system-health', fetchPlatformSystemHealth, {
-    unscoped: true,
-  });
-  const logLevel = useErpResource('platform:log-level', fetchPlatformLogLevel, {
-    unscoped: true,
-  });
-  const observability = useErpResource('platform:observability', fetchObservabilityInsights, {
-    unscoped: true,
-  });
-
-  const jobs = (health.data?.jobs ?? []).filter((j) =>
-    !filter.trim() ? true : j.name.toLowerCase().includes(filter.trim().toLowerCase()),
+  const [mode, setMode] = useState<Filter>('all');
+  const [worker, setWorker] = useState<string | null>(null);
+  const [updating, setUpdating] = useState<string | null>(null);
+  const health = usePlatformRead('platform:system-health', fetchPlatformSystemHealth);
+  const logLevel = usePlatformRead('platform:log-level', fetchPlatformLogLevel);
+  const observability = usePlatformRead('platform:observability', fetchObservabilityInsights);
+  const all = health.data?.jobs;
+  const attention = all?.filter(needsAttention);
+  const search = filter.trim().toLowerCase();
+  const jobs = ((mode === 'attention' ? attention : all) ?? []).filter((job) =>
+    [job.name, job.status, job.health, job.lastError].some((value) =>
+      value?.toLowerCase().includes(search),
+    ),
   );
+  const selected = all?.find((job) => job.name === worker);
+  useEffect(() => {
+    if (worker && !selected) setWorker(null);
+  }, [worker, selected]);
+  const unavailable = health.loading && !health.error ? '…' : 'Unavailable';
+  const activeFilter = mode !== 'all' || !!search;
 
-  const handleLogLevel = async (e: FormEvent, lvl: string) => {
-    e.preventDefault();
+  const handleLogLevel = async (lvl: string) => {
+    if (
+      !canManage ||
+      updating ||
+      !logLevel.data ||
+      logLevel.loading ||
+      logLevel.data.level?.toLowerCase() === lvl
+    )
+      return;
+    setUpdating(lvl);
     try {
       await updatePlatformLogLevel(lvl);
       toast.push(`Log level set to ${lvl}`, 'success');
       invalidateErpResources('platform:log-level');
     } catch (err) {
       toast.push(err instanceof Error ? err.message : 'Failed to update log level', 'error');
+    } finally {
+      setUpdating(null);
     }
   };
 
   return (
-    <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-3">
+    <div className="min-w-0 space-y-4">
+      <dl className="erp-platform-figures" aria-label="Service health">
         <StatTile
-          label="ERP Database"
-          value={String(health.data?.database ?? (health.loading ? '…' : 'ok'))}
-          tone={health.data?.database === 'unhealthy' ? 'bad' : 'good'}
+          label="System"
+          value={health.data?.status || unavailable}
+          tone={serviceTone(health.data?.status)}
         />
         <StatTile
-          label="Redis Cache"
-          value={String(health.data?.redis ?? (health.loading ? '…' : 'in-memory'))}
+          label="Database"
+          value={health.data?.database || unavailable}
+          tone={serviceTone(health.data?.database)}
         />
-        <StatTile label="Background Workers" value={String((health.data?.jobs ?? []).length)} />
-      </div>
-
+        <StatTile
+          label="Redis"
+          value={health.data?.redis || unavailable}
+          tone={serviceTone(health.data?.redis)}
+        />
+        <StatTile
+          label="Background Workers"
+          value={all ? String(all.length) : '—'}
+          hint={attention?.length ? `Needs attention · ${attention.length}` : undefined}
+          tone={attention?.length ? 'warn' : 'neutral'}
+        />
+      </dl>
       <ErpPanel
         title="Background Jobs & Workers"
         actions={
-          <div className="flex items-center gap-2">
-            <Field label="" dense>
-              <TextInput
-                value={filter}
-                onChange={(e) => setFilter(e.target.value)}
-                placeholder="Filter jobs…"
-                className="h-8 w-44"
-              />
-            </Field>
+          <div className="flex flex-wrap items-center gap-2">
+            <Segments<Filter>
+              label="Worker status"
+              value={mode}
+              onChange={setMode}
+              options={[
+                { value: 'all', label: 'All' },
+                { value: 'attention', label: 'Needs attention' },
+              ]}
+            />
+            <TextInput
+              type="search"
+              aria-label="Filter jobs"
+              placeholder="Filter jobs…"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              className="max-w-52"
+            />
             <Btn
               size="xs"
-              variant="ghost"
+              variant="quiet"
               icon={<RefreshCw className="size-3" />}
-              onClick={() => invalidateErpResources('platform:system-health')}
+              loading={health.loading || logLevel.loading || observability.loading}
+              onClick={() => {
+                health.reload();
+                logLevel.reload();
+                observability.reload();
+              }}
             >
               Refresh
             </Btn>
           </div>
         }
       >
-        {health.error && (
-          <Notice
-            className="m-3"
-            badge="Error"
-            badgeTone="warning"
-            title="Could not load system health"
-            description={health.error}
-          />
-        )}
-        {health.loading && !health.data ? (
-          <div className="space-y-2 p-4">
-            <Skeleton className="h-8 w-full" />
-            <Skeleton className="h-8 w-full" />
-          </div>
-        ) : jobs.length === 0 ? (
-          <EmptyState icon={<Activity />} title="No background jobs reported" />
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-edge bg-panel2 text-ink3 uppercase">
-                <tr>
-                  <th className="px-3 py-2">Worker</th>
-                  <th className="px-3 py-2">Status</th>
-                  <th className="px-3 py-2">Health</th>
-                  <th className="px-3 py-2">Last Run</th>
-                  <th className="px-3 py-2">Last Error</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-edge">
-                {jobs.map((job) => (
-                  <tr key={job.name} className="hover:bg-panel2/60">
-                    <td className="px-3 py-2 font-mono font-medium text-ink">
-                      {job.name}
-                      {job.critical && (
-                        <Chip tone="accent" className="ml-2">
-                          critical
-                        </Chip>
-                      )}
-                    </td>
-                    <td className="px-3 py-2">
-                      <Chip
-                        tone={job.panicked ? 'bad' : job.status === 'running' ? 'good' : 'muted'}
-                      >
-                        {job.panicked ? 'panicked' : job.status}
-                      </Chip>
-                    </td>
-                    <td className="px-3 py-2 text-ink2">{job.health || 'ok'}</td>
-                    <td className="px-3 py-2 text-ink3">
-                      {job.lastRun ? new Date(job.lastRun).toLocaleString() : '—'}
-                    </td>
-                    <td className="px-3 py-2 text-bad">{job.lastError || '—'}</td>
+        <PlatformResults
+          key={JSON.stringify([mode, filter])}
+          read={health}
+          rows={jobs}
+          label="background jobs"
+          onClear={
+            activeFilter
+              ? () => {
+                  setMode('all');
+                  setFilter('');
+                }
+              : undefined
+          }
+          empty={activeFilter ? 'No workers match this filter' : 'No background jobs reported'}
+        >
+          {(visible) => (
+            <div className="overflow-x-auto">
+              <table
+                aria-label="Background jobs"
+                className="erp-directory erp-directory--jobs w-full text-left text-xs"
+              >
+                <thead className="border-b border-edge bg-panel2 text-ink3">
+                  <tr>
+                    {['Worker', 'Status', 'Health', 'Last run', 'Last error'].map((name) => (
+                      <th scope="col" key={name} className="px-3 py-2">
+                        {name}
+                      </th>
+                    ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-edge">
+                  {visible.map((job) => (
+                    <tr
+                      key={job.name}
+                      onClick={() => setWorker(job.name)}
+                      className="cursor-pointer hover:bg-panel2/60"
+                    >
+                      <td className="px-3 py-2">
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            className={cn(focusRing, 'erp-directory-trigger')}
+                            aria-label={`Inspect worker ${job.name}`}
+                            aria-haspopup="dialog"
+                          >
+                            {job.name}
+                          </button>
+                          {job.critical && <Chip tone="warn">Critical</Chip>}
+                        </div>
+                      </td>
+                      <td className="px-3 py-2">
+                        <WorkerStatus job={job} />
+                      </td>
+                      <td className="px-3 py-2 text-ink2">{job.health || '—'}</td>
+                      <td className="px-3 py-2 text-ink3">{displayTime(job.lastRun)}</td>
+                      <td className="px-3 py-2 text-bad">
+                        <span className="line-clamp-2">{job.lastError || '—'}</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </PlatformResults>
+      </ErpPanel>
+      <Sheet
+        open={!!selected}
+        onClose={() => setWorker(null)}
+        title={selected?.name || 'Worker'}
+        subtitle="Background worker"
+      >
+        {selected && (
+          <div className="erp-platform-details space-y-4">
+            <dl className="erp-platform-fields">
+              <div>
+                <dt>Status</dt>
+                <dd>
+                  <WorkerStatus job={selected} />
+                </dd>
+              </div>
+              <div>
+                <dt>Health</dt>
+                <dd>{selected.health || 'Unavailable'}</dd>
+              </div>
+              <div>
+                <dt>Started</dt>
+                <dd>{displayTime(selected.startedAt)}</dd>
+              </div>
+              <div>
+                <dt>Last run</dt>
+                <dd>{displayTime(selected.lastRun)}</dd>
+              </div>
+              <div>
+                <dt>Critical</dt>
+                <dd>{selected.critical === undefined ? '—' : selected.critical ? 'Yes' : 'No'}</dd>
+              </div>
+            </dl>
+            <div>
+              <h3 className="text-sm font-medium text-ink">Last error</h3>
+              <pre
+                tabIndex={0}
+                className="mt-2 max-h-[45dvh] overflow-auto rounded-[var(--radius)] border border-edge bg-panel2 p-3 font-mono text-xs whitespace-pre-wrap text-ink"
+              >
+                {selected.lastError || 'No error reported'}
+              </pre>
+            </div>
+            <Btn variant="quiet" size="sm" loading={health.loading} onClick={health.reload}>
+              Refresh worker
+            </Btn>
           </div>
         )}
-      </ErpPanel>
-
+      </Sheet>
       <div className="grid gap-4 lg:grid-cols-2">
         <ErpPanel title="Runtime Log Level">
-          <div className="flex flex-wrap items-center gap-2 p-4">
-            {LOG_LEVELS.map((lvl) => (
-              <Btn
-                key={lvl}
-                size="sm"
-                variant={logLevel.data?.level?.toLowerCase() === lvl ? 'primary' : 'ghost'}
-                icon={<Activity className="size-3.5" />}
-                aria-pressed={logLevel.data?.level?.toLowerCase() === lvl}
-                {...manageControl(canManage)}
-                onClick={(e) => void handleLogLevel(e, lvl)}
-              >
-                {lvl.toUpperCase()}
-              </Btn>
-            ))}
-          </div>
+          <PlatformReadNotice read={logLevel} label="runtime log level" />
+          {logLevel.data && (
+            <div
+              role="group"
+              aria-label="Log level"
+              className="flex flex-wrap items-center gap-2 p-4"
+            >
+              {LOG_LEVELS.map((lvl) => {
+                const active = logLevel.data?.level?.toLowerCase() === lvl;
+                return (
+                  <Btn
+                    key={lvl}
+                    size="sm"
+                    variant={active ? 'primary' : 'ghost'}
+                    loading={updating === lvl}
+                    aria-pressed={active}
+                    {...manageControl(canManage, !!updating || logLevel.loading || active)}
+                    onClick={() => void handleLogLevel(lvl)}
+                  >
+                    {lvl.toUpperCase()}
+                  </Btn>
+                );
+              })}
+            </div>
+          )}
         </ErpPanel>
         <ErpPanel title="Database Query & Index Telemetry">
-          <div className="space-y-3 p-3">
-            {observability.loading && !observability.data ? (
-              <Skeleton className="h-16 w-full" />
-            ) : (
-              TELEMETRY.map(([key, label]) => {
+          <PlatformReadNotice read={observability} label="telemetry" />
+          {observability.data && (
+            <div className="divide-y divide-edge">
+              {TELEMETRY.map(([key, label]) => {
                 const data = observability.data?.[key];
                 return (
-                  <details key={key} className="rounded-[var(--radius)] border border-edge p-3">
+                  <details key={key} className="p-3">
                     <summary className="cursor-pointer text-sm font-medium text-ink">
                       {label}
-                      {data == null && (
-                        <span className="ml-2 font-normal text-ink3">{' Unavailable'}</span>
-                      )}
+                      <span className="ml-2 text-xs font-normal text-ink3">
+                        {data == null ? 'Unavailable' : Array.isArray(data) ? data.length : ''}
+                      </span>
                     </summary>
                     {data == null ? (
-                      <p className="mt-2 text-sm text-ink2">
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-ink2">
                         This telemetry source could not be read.
-                      </p>
+                        <Btn
+                          size="xs"
+                          variant="quiet"
+                          loading={observability.loading}
+                          onClick={observability.reload}
+                        >
+                          Retry telemetry
+                        </Btn>
+                      </div>
+                    ) : Array.isArray(data) && !data.length ? (
+                      <p className="mt-2 text-xs text-ink2">No entries reported</p>
                     ) : (
-                      <pre className="mt-2 max-h-80 overflow-auto font-mono text-xs text-ink2">
+                      <pre
+                        tabIndex={0}
+                        aria-label={label}
+                        className="mt-2 max-h-80 overflow-auto font-mono text-xs whitespace-pre-wrap text-ink2"
+                      >
                         {JSON.stringify(data, null, 2)}
                       </pre>
                     )}
                   </details>
                 );
-              })
-            )}
-          </div>
+              })}
+            </div>
+          )}
         </ErpPanel>
       </div>
     </div>
