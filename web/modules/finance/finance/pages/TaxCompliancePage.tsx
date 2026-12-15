@@ -10,9 +10,11 @@ import {
 } from 'lucide-react';
 import { Btn, chromeText, cn, useToast } from '@linearbits/sdk/ui';
 import { localIsoDay } from '@erp/kit/days';
+import { collectPages } from '@erp/kit/collectPages';
 import { formatCount, formatMoney } from '@erp/kit/format';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
-import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { KpiStripSkeleton, LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
@@ -57,6 +59,7 @@ interface TaxSummary {
 }
 
 const RETURN_FIELDS = [
+  'id',
   'report_code',
   'report_type',
   'period_start',
@@ -82,7 +85,7 @@ export default function TaxCompliancePage() {
   const [busy, setBusy] = useState<string | null>(null);
   const status = STATES.find((state) => state === params.get('status')) ?? 'all';
 
-  const setting = useErpResource<string | null>(
+  const setting = useReviewResource<string | null>(
     can('systemsetting:view') ? 'entity:SystemSetting:tax-filing-frequency' : null,
     async (signal) => {
       const page = await listEntities('SystemSetting', {
@@ -100,21 +103,32 @@ export default function TaxCompliancePage() {
   const frequency: FilingFrequency =
     rawFrequency === 'monthly' || rawFrequency === 'quarterly' ? rawFrequency : savedFrequency;
 
-  const returns = useErpResource<readonly TaxReturn[]>(
-    'entity:TaxReport:filing-calendar',
-    async (signal) => {
-      const page = await listEntities('TaxReport', {
-        sort: '-period_end',
-        size: 100,
-        fields: RETURN_FIELDS,
-        signal,
-      });
-      return page.items as unknown as readonly TaxReturn[];
-    },
-  );
   const periods = useMemo(
     () => filingPeriods(frequency, today, PAST_PERIODS[frequency]),
     [frequency, today],
+  );
+  const yearStart = `${today.slice(0, 4)}-01-01`;
+  const oldestPeriod = periods[periods.length - 1]?.start ?? yearStart;
+  const from = oldestPeriod < yearStart ? oldestPeriod : yearStart;
+  const returns = useReviewResource<readonly TaxReturn[]>(
+    `entity:TaxReport:filing-calendar:${type}:${from}`,
+    async (signal) => {
+      const result = await collectPages((page, size) =>
+        listEntities('TaxReport', {
+          filter: { report_type: type, period_end: { $gte: from } },
+          sort: '-period_end',
+          page,
+          size,
+          fields: RETURN_FIELDS,
+          signal,
+        }),
+      );
+      if (result.truncated)
+        throw new Error(
+          'Only part of the filing history loaded. Open All returns to verify the records or retry.',
+        );
+      return result.items as unknown as readonly TaxReturn[];
+    },
   );
   const rows = useMemo(
     () => filingRows(periods, returns.data ?? [], type, today),
@@ -126,7 +140,7 @@ export default function TaxCompliancePage() {
   );
   const visible = status === 'all' ? rows : rows.filter((row) => row.state === status);
   const open = periods[0];
-  const accruing = useErpResource<TaxSummary>(
+  const accruing = useReviewResource<TaxSummary>(
     open ? `fn:getTaxSummary:${open.start}:${today}` : null,
     (signal) =>
       callErpFunction<TaxSummary>('getTaxSummary', statementPayload(open?.start, today), signal),

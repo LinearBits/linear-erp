@@ -635,6 +635,33 @@ describe('Bank reconciliation', () => {
 });
 
 describe('Tax compliance', () => {
+  it('loads the full filing window for one tax type and rejects partial history', async () => {
+    renderAt(<TaxCompliancePage />, '/?frequency=monthly&type=sales_tax');
+    const load = [...mocks.reads].find(([key]) =>
+      key.startsWith('entity:TaxReport:filing-calendar:sales_tax:'),
+    )?.[1];
+    const rows = Array.from({ length: 101 }, (_, index) => ({ id: `return-${index}` }));
+    mocks.list
+      .mockResolvedValueOnce({ items: rows.slice(0, 100), total: 101, hasMore: true })
+      .mockResolvedValueOnce({ items: rows.slice(100), total: 101, hasMore: false });
+    const signal = new AbortController().signal;
+    expect(await load?.(signal)).toEqual(rows);
+    expect(mocks.list).toHaveBeenLastCalledWith(
+      'TaxReport',
+      expect.objectContaining({
+        filter: {
+          report_type: 'sales_tax',
+          period_end: { $gte: expect.stringMatching(/^\d{4}-\d{2}-01$/) },
+        },
+        page: 2,
+        size: 100,
+        signal,
+      }),
+    );
+    mocks.list.mockResolvedValueOnce({ items: [], total: 101, hasMore: true });
+    await expect(load?.(signal)).rejects.toThrow('Only part of the filing history loaded');
+  });
+
   it('filters the filing calendar through a shareable URL and keeps frequency when clearing it', () => {
     renderAt(<TaxCompliancePage />, '/?frequency=monthly&status=draft');
     expect(screen.getByText('No periods match this status')).toBeTruthy();
