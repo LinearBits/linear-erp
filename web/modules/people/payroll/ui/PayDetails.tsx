@@ -24,10 +24,12 @@ export function PayDetails({
       {items.map(({ label, value }) => (
         <div
           key={label}
-          className="flex items-baseline justify-between gap-3 border-b border-edge py-1.5 last:border-b-0"
+          className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b border-edge py-1.5 last:border-b-0"
         >
           <dt className="min-w-0 text-ink3">{label}</dt>
-          <dd className="erp-num m-0 text-ink">{value}</dd>
+          <dd className="m-0 min-w-0 text-end text-ink tabular-nums [overflow-wrap:anywhere]">
+            {value}
+          </dd>
         </div>
       ))}
     </dl>

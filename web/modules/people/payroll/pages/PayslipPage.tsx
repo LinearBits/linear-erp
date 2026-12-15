@@ -16,7 +16,7 @@ import { formatMoney, formatQuantity } from '@erp/kit/format';
 import { plural } from '@/lib/utils/plural';
 import { getEntity, listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
-import { useErpCompany } from '@erp/hooks/useErpSession';
+import { useErpCan, useErpCompany } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import type { DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
@@ -115,6 +115,7 @@ export default function PayslipPage() {
 
 function Payslip({ id }: { readonly id: string }) {
   const company = useErpCompany();
+  const canOpenRun = useErpCan()('payroll_runs:view');
   const slip = useErpResource(`entity:Payslip:payroll-record:${id}`, (signal) =>
     getEntity('Payslip', id, signal),
   );
@@ -145,7 +146,7 @@ function Payslip({ id }: { readonly id: string }) {
   }, [record, lines.data, lines.error]);
 
   const employee = record ? String(record['employee_name'] ?? '') || 'Employee' : 'Payslip';
-  const runId = text(record?.['payroll_run_id']);
+  const runId = canOpenRun ? text(record?.['payroll_run_id']) : '';
   const run = useErpResource(
     runId ? `entity:PayrollRun:payroll-label:${runId}` : null,
     async (signal) => {
@@ -153,6 +154,7 @@ function Payslip({ id }: { readonly id: string }) {
       return { number: String(row['run_number'] ?? ''), payDate: row['pay_date'] };
     },
   );
+  const runInfo = runId ? run.data : undefined;
   const status = payslipStatusOption(record?.['status']);
   const employerCost =
     num(record?.['employer_contributions']) + num(record?.['employer_benefit_contribution']);
@@ -164,9 +166,9 @@ function Payslip({ id }: { readonly id: string }) {
       company: company?.name ?? 'Payslip',
       employee,
       period: record ? periodLabel(record) : '—',
-      payDate: dayLabel(run.data?.payDate),
+      payDate: dayLabel(runInfo?.payDate),
       status: status.label,
-      runNumber: run.data?.number ?? '',
+      runNumber: runInfo?.number ?? '',
       rows,
       money,
       issued: `Printed ${dayMediumLabel(localIsoDay())}`,
@@ -184,6 +186,7 @@ function Payslip({ id }: { readonly id: string }) {
   const refresh = () => {
     slip.reload();
     lines.reload();
+    if (runId) run.reload();
   };
 
   return (
@@ -204,7 +207,7 @@ function Payslip({ id }: { readonly id: string }) {
             Print or save as PDF
           </Btn>
           <RefreshButton
-            loading={slip.loading || lines.loading}
+            loading={slip.loading || lines.loading || (Boolean(runId) && run.loading)}
             onClick={refresh}
             updatedAt={[slip.updatedAt, lines.updatedAt]}
           />
@@ -270,7 +273,7 @@ function Payslip({ id }: { readonly id: string }) {
           <SplitView
             inspectorTitle="Pay details"
             width="18rem"
-            inspector={<PayDetails record={record} payDate={run.data?.payDate} money={money} />}
+            inspector={<PayDetails record={record} payDate={runInfo?.payDate} money={money} />}
           >
             <ErpSection
               title="Statement"
@@ -288,13 +291,13 @@ function Payslip({ id }: { readonly id: string }) {
                       'font-medium text-[var(--eh-ink)] hover:underline',
                     )}
                   >
-                    {run.data?.number ? `Run ${run.data.number}` : 'Payroll run'}
+                    {runInfo?.number ? `Run ${runInfo.number}` : 'Payroll run'}
                   </Link>
                 ) : undefined
               }
             >
               <ErpStack as="article" aria-label={`Payslip of ${employee}`}>
-                <header className="flex flex-wrap items-start justify-between gap-[var(--erp-section-gap,0.75rem)]">
+                <header className="flex flex-wrap items-start justify-between gap-[var(--erp-section-gap,0.75rem)] [overflow-wrap:anywhere]">
                   <div className="min-w-0">
                     <p className={cn(chromeText.title, 'text-ink')}>{company?.name ?? 'Payslip'}</p>
                     <p className={cn(chromeText.xs, 'text-ink3')}>
@@ -302,10 +305,15 @@ function Payslip({ id }: { readonly id: string }) {
                     </p>
                   </div>
                   <dl
-                    className={cn(chromeText.xs, 'm-0 grid grid-cols-[auto_auto] gap-x-3 gap-y-1')}
+                    className={cn(
+                      chromeText.xs,
+                      'm-0 grid min-w-0 max-w-full grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1',
+                    )}
                   >
                     <dt className="text-ink3">Employee</dt>
-                    <dd className="m-0 text-end text-ink">{employee}</dd>
+                    <dd className="m-0 text-end text-ink">
+                      <bdi>{employee}</bdi>
+                    </dd>
                     <dt className="text-ink3">Pay period</dt>
                     <dd className="m-0 text-end text-ink tabular-nums">{periodLabel(record)}</dd>
                     <dt className="text-ink3">Status</dt>

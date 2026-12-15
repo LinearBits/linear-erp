@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
+import { printHtml } from '@erp/components/printFrame';
 import PayslipPage from './PayslipPage';
 
 interface Resource {
@@ -22,23 +23,33 @@ const state = vi.hoisted(() => ({
   run: { data: undefined, error: null, loading: false } as Resource,
   reloadSlip: vi.fn(),
   reloadLines: vi.fn(),
+  reloadRun: vi.fn(),
+  canOpenRun: true,
+  reads: [] as string[],
 }));
 
 vi.mock('@erp-platform/api/useErpResource', () => ({
-  useErpResource: (key: string | null) =>
-    key === 'entity:Payslip:payroll-pick'
+  useErpResource: (key: string | null) => {
+    if (key) state.reads.push(key);
+    return key === 'entity:Payslip:payroll-pick'
       ? { ...state.pick, errorStatus: null, reload: vi.fn() }
       : key === 'entity:Payslip:payroll-record:ps-1'
         ? { ...state.slip, errorStatus: null, reload: state.reloadSlip }
         : key === 'entity:PayslipLine:payroll-lines:ps-1'
           ? { ...state.lines, errorStatus: null, reload: state.reloadLines }
           : key === 'entity:PayrollRun:payroll-label:run-1'
-            ? { ...state.run, errorStatus: null, reload: vi.fn() }
-            : { data: undefined, error: null, errorStatus: null, loading: false, reload: vi.fn() },
+            ? { ...state.run, errorStatus: null, reload: state.reloadRun }
+            : { data: undefined, error: null, errorStatus: null, loading: false, reload: vi.fn() };
+  },
 }));
 vi.mock('@erp-platform/api/client', () => ({ getEntity: vi.fn(), listEntities: vi.fn() }));
 vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpCan: () => (permission: string) => permission !== 'payroll_runs:view' || state.canOpenRun,
   useErpCompany: () => ({ id: 'co-1', name: 'Acme Ltd', currency: 'USD' }),
+}));
+vi.mock('@erp/components/printFrame', () => ({
+  printHtml: vi.fn(() => true),
+  downloadHtml: vi.fn(),
 }));
 vi.mock('@erp/components/ErpPage', () => ({
   ErpPage: ({ children, actions }: { children: ReactNode; actions?: ReactNode }) => (
@@ -84,9 +95,31 @@ afterEach(() => {
   state.run = IDLE;
   state.reloadSlip.mockReset();
   state.reloadLines.mockReset();
+  state.reloadRun.mockReset();
+  state.canOpenRun = true;
+  state.reads = [];
+  vi.mocked(printHtml).mockClear();
 });
 
 describe('PayslipPage', () => {
+  it('keeps payroll-run data out of the reader, printed statement and refresh after access changes', () => {
+    loaded();
+    const view = render(page('?id=ps-1'));
+    expect(screen.getByRole('link', { name: 'Run PR-0001' })).toBeTruthy();
+    state.canOpenRun = false;
+    state.reads = [];
+    view.rerender(page('?id=ps-1'));
+    expect(screen.queryByRole('link', { name: /Run PR-/ })).toBeNull();
+    expect(state.reads.some((key) => key.startsWith('entity:PayrollRun:'))).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Print or save as PDF' }));
+    expect(printHtml).toHaveBeenCalledWith(expect.stringContaining('Ana Ruiz'));
+    expect(printHtml).not.toHaveBeenCalledWith(expect.stringContaining('PR-0001'));
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(state.reloadRun).not.toHaveBeenCalled();
+    expect(state.reloadSlip).toHaveBeenCalledOnce();
+    expect(state.reloadLines).toHaveBeenCalledOnce();
+  });
+
   it('without an id, lists the latest payslips to open', () => {
     state.pick = {
       data: {
