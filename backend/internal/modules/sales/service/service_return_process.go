@@ -208,7 +208,7 @@ func (s *DefaultService) ProcessReturn(ctx context.Context, req ProcessReturnReq
 			return err
 		}
 
-		tenders, err := s.allocateReturnRefund(txCtx, repo, tenantID, companyID, saleRow, req, validation.NetRefund)
+		history, tenders, err := s.allocateReturnRefund(txCtx, repo, tenantID, companyID, saleRow, req, validation.NetRefund)
 		if err != nil {
 			return err
 		}
@@ -217,7 +217,7 @@ func (s *DefaultService) ProcessReturn(ctx context.Context, req ProcessReturnReq
 				return apperr.Validation("a cash refund needs the open register session paying it out (register_id and session_id)")
 			}
 		}
-		if err := s.checkCashRefundOfNonCash(txCtx, repo, req, tenantID, companyID, saleRow, tenders); err != nil {
+		if err := s.checkCashRefundOfNonCash(txCtx, history, req, tenantID, companyID, saleRow, tenders); err != nil {
 			return err
 		}
 
@@ -326,6 +326,7 @@ func (s *DefaultService) ProcessReturn(ctx context.Context, req ProcessReturnReq
 			return err
 		}
 		refunds, err := s.payReturnRefund(txCtx, repo, returnPayout{
+			history:  history,
 			tenantID: tenantID, companyID: companyID, returnID: returnID, returnNumber: number,
 			sale: saleRow, registerID: req.RegisterID, sessionID: req.SessionID, now: now,
 			cardRefunded: req.CardRefundConfirmed, cardRefundRef: req.CardRefundReference,

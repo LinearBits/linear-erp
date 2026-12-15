@@ -1,5 +1,5 @@
 import type { ErpRecord } from '@erp/kit/entity';
-import { num, rawItems, text } from './documents';
+import { num, text } from './documents';
 
 /**
  * The "Issue credit note" form on a sales invoice: what is left to credit on
@@ -27,13 +27,6 @@ export function creditNoteBlock(invoice: ErpRecord): string | null {
     return 'Only an issued invoice can be credited.';
   }
   return null;
-}
-
-/** A credit note that credits its invoice: issued, not a draft, cancelled or voided one. */
-export function creditNoteCounts(note: ErpRecord): boolean {
-  return !['', 'draft', 'cancelled', 'canceled', 'voided', 'void'].includes(
-    text(note['status']).toLowerCase(),
-  );
 }
 
 /** An amount in minor units, rounded half away from zero as the server rounds it. */
@@ -65,148 +58,23 @@ export interface CreditableLine {
   readonly creditedNet: number;
   readonly creditedQty: number;
   readonly restockedQty: number;
+  readonly creditableQty: number;
+  readonly defaultAmount: number;
 }
 
 export const leftNet = (line: Pick<CreditableLine, 'net' | 'creditedNet'>) =>
   Math.max(0, line.net - line.creditedNet);
-export const leftQty = (line: Pick<CreditableLine, 'quantity' | 'creditedQty'>) =>
-  Math.max(0, line.quantity - line.creditedQty);
 
-/**
- * The most a new credit note may credit of the line: what earlier notes left,
- * or all of it when they only lowered its price.
- */
-export function creditableQty(line: CreditableLine): number {
-  const left = leftQty(line);
-  return left > EPSILON ? left : line.quantity;
-}
-
-function itemOf(value: unknown): Record<string, unknown> {
-  return value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
-}
-
-function lineKey(item: Record<string, unknown>): string {
-  const product = text(item['product_id']);
-  if (product) {
-    return `p:${product}|${text(item['variant_id']) || text(item['product_variant_id'])}`;
-  }
-  return `d:${(text(item['description']) || text(item['product_name'])).toLowerCase()}`;
-}
-
-function lineNet(item: Record<string, unknown>, digits: number): number {
-  const quantity = num(item['quantity']);
-  const price = num(item['unit_price']);
-  if (!(quantity > 0) || !(price >= 0)) return 0;
-  const gross = toMinor(quantity * price, digits) / 10 ** digits;
-  let discount = Math.max(0, num(item['discount']));
-  if (text(item['discount_type']).toLowerCase() === 'percent') discount = (gross * discount) / 100;
-  return Math.max(0, toMinor(gross - discount, digits));
-}
-
-/**
- * Credits with an original line index count against that line first. Older
- * credits are matched by product or description in invoice order.
- */
-export function creditableLines(
-  invoice: ErpRecord,
-  notes: readonly ErpRecord[],
-  digits: number,
-): readonly CreditableLine[] {
-  const lines = rawItems(invoice['items']).map((raw) => {
-    const item = itemOf(raw);
-    return {
-      item,
-      key: lineKey(item),
-      quantity: Math.max(0, num(item['quantity'])),
-      net: lineNet(item, digits),
-      creditedNet: 0,
-      creditedQty: 0,
-      restockedQty: 0,
-    };
-  });
-  const pools = new Map<string, { net: number; qty: number; restocked: number }>();
-  for (const note of notes.filter(creditNoteCounts)) {
-    for (const raw of rawItems(note['items'])) {
-      const item = itemOf(raw);
-      const key = lineKey(item);
-      const net = lineNet(item, digits);
-      const qty = Math.max(0, num(item['quantity']));
-      const restocked = item['restock'] === true ? qty : 0;
-      const source = item['credited_invoice_line'];
-      const line = typeof source === 'number' ? lines[source] : undefined;
-      if (line?.key === key) {
-        line.creditedNet += net;
-        line.creditedQty += qty;
-        line.restockedQty += restocked;
-        continue;
-      }
-      const pool = pools.get(key) ?? { net: 0, qty: 0, restocked: 0 };
-      pool.net += net;
-      pool.qty += qty;
-      pool.restocked += restocked;
-      pools.set(key, pool);
-    }
-  }
-  return lines.map((line, index) => {
-    const { item, key, quantity, net } = line;
-    const pool = pools.get(key);
-    if (pool) {
-      const matchedNet = Math.min(leftNet(line), pool.net);
-      const matchedQty = Math.min(leftQty(line), pool.qty);
-      const matchedRestocked = Math.min(Math.max(0, quantity - line.restockedQty), pool.restocked);
-      line.creditedNet += matchedNet;
-      line.creditedQty += matchedQty;
-      line.restockedQty += matchedRestocked;
-      pool.net -= matchedNet;
-      pool.qty -= matchedQty;
-      pool.restocked -= matchedRestocked;
-    }
-    const name = text(item['product_name']) || text(item['description']) || `Line ${index + 1}`;
-    const description = text(item['description']);
-    return {
-      index,
-      name,
-      detail: [text(item['sku']), description !== name ? description : '']
-        .filter(Boolean)
-        .join(' · '),
-      isProduct: text(item['product_id']) !== '',
-      quantity,
-      unitPrice: Math.max(0, num(item['unit_price'])),
-      net,
-      creditedNet: line.creditedNet,
-      creditedQty: line.creditedQty,
-      restockedQty: line.restockedQty,
-    };
-  });
-}
-
-/**
- * A quantity's share of the line at the price it was sold for; all the
- * quantity left takes all that is left, so part credits add up exactly and
- * one note credits what a price reduction on part of the line left, as the
- * server does (`defaultCreditAmount`).
- */
-export function defaultAmount(line: CreditableLine, quantity: number, digits: number): number {
-  const left = leftNet(line);
-  const gross = toMinor(quantity * line.unitPrice, digits);
-  if (line.quantity <= 0) return Math.min(left, gross);
-  const qtyLeft = leftQty(line);
-  if (qtyLeft > EPSILON) {
-    if (quantity >= qtyLeft - EPSILON) return left;
-    const share = toMinor(((line.net / 10 ** digits) * quantity) / line.quantity, digits);
-    return Math.min(share, left, gross);
-  }
-  // Earlier notes used up the quantity but not the amount (a price
-  // allowance): what is left is spread over the whole quantity.
-  if (quantity >= line.quantity - EPSILON) return Math.min(left, gross);
-  const share = toMinor(((left / 10 ** digits) * quantity) / line.quantity, digits);
-  return Math.min(share, left, gross);
+export interface CreditNotePreview {
+  readonly lines: readonly CreditableLine[];
+  readonly estimate: CreditEstimate;
 }
 
 export interface CreditDraftLine {
   readonly quantity: string;
   readonly amount: string;
   readonly restock: boolean;
+  readonly automatic?: boolean;
 }
 
 /** Every line credited in full of what is left: the form's starting point. */
@@ -217,8 +85,8 @@ export function fullCreditDraft(
   return lines.map((line) =>
     leftNet(line) > 0
       ? {
-          quantity: quantityInput(creditableQty(line)),
-          amount: minorInput(defaultAmount(line, creditableQty(line), digits), digits),
+          quantity: quantityInput(line.creditableQty),
+          amount: minorInput(line.defaultAmount, digits),
           restock: false,
         }
       : { quantity: '0', amount: '', restock: false },
@@ -237,19 +105,14 @@ function parseNumber(value: string): number | null {
   return Number.isFinite(n) ? n : Number.NaN;
 }
 
-/** A new quantity typed on a line: its amount follows, at the price it was sold for. */
-export function withQuantity(
-  line: CreditableLine,
-  draft: CreditDraftLine,
-  value: string,
-  digits: number,
-): CreditDraftLine {
-  const quantity = parseNumber(value);
-  const amount =
-    quantity !== null && quantity > 0 && quantity <= creditableQty(line) + EPSILON
-      ? minorInput(defaultAmount(line, quantity, digits), digits)
-      : '';
-  return { ...draft, quantity: value, amount, restock: quantity ? draft.restock : false };
+export function withQuantity(draft: CreditDraftLine, value: string): CreditDraftLine {
+  const selected = Number(value) > 0;
+  return {
+    quantity: value,
+    amount: '',
+    restock: selected && draft.restock,
+    automatic: selected,
+  };
 }
 
 export interface CreditLineError {
@@ -260,7 +123,7 @@ export interface CreditLineError {
 export interface PlannedCredit {
   readonly line: number;
   readonly quantity: number;
-  readonly amount: number;
+  readonly amount?: number;
   readonly restock: boolean;
 }
 
@@ -290,7 +153,7 @@ export function checkCreditDraft(
       lineErrors[i] = { quantity: 'Enter a quantity of 0 or more.' };
       return;
     }
-    const most = creditableQty(line);
+    const most = line.creditableQty;
     if (quantity > most + EPSILON) {
       lineErrors[i] = {
         quantity:
@@ -302,23 +165,27 @@ export function checkCreditDraft(
     }
     const restockable = Math.max(0, line.quantity - line.restockedQty);
     if (entry.restock && line.isProduct && quantity > restockable + EPSILON) {
-      lineErrors[i] = { quantity: `Only ${quantityInput(restockable)} left to put back in stock.` };
+      lineErrors[i] = {
+        quantity: `Only ${quantityInput(restockable)} left to put back in stock.`,
+      };
       return;
     }
     // Held to what is left of the line, which after a price reduction on part
     // of it is more than the quantity left comes to at its price.
     const left = leftNet(line);
     const typed = parseNumber(entry.amount);
-    const amount = typed === null ? defaultAmount(line, quantity, digits) : toMinor(typed, digits);
-    if (!(amount > 0)) {
+    const amount = typed === null ? undefined : toMinor(typed, digits);
+    if (amount !== undefined && !(amount > 0)) {
       lineErrors[i] = { amount: 'Enter an amount greater than zero.' };
-    } else if (amount > left) {
-      lineErrors[i] = { amount: `Only ${money(left)} is left to credit on this line.` };
+    } else if (amount !== undefined && amount > left) {
+      lineErrors[i] = {
+        amount: `Only ${money(left)} is left to credit on this line.`,
+      };
     } else {
       planned.push({
         line: i,
         quantity,
-        amount,
+        ...(amount === undefined ? {} : { amount }),
         restock: entry.restock && line.isProduct,
       });
     }
@@ -349,7 +216,7 @@ export function creditNoteRequest(
     lines: planned.map((p) => ({
       line: p.line,
       quantity: p.quantity,
-      amount: p.amount / 10 ** digits,
+      ...(p.amount === undefined ? {} : { amount: p.amount / 10 ** digits }),
       ...(p.restock ? { restock: true } : {}),
     })),
   };
@@ -366,48 +233,6 @@ export interface CreditEstimate {
   readonly creditedBefore: number;
   /** What is left of the invoice to credit. */
   readonly leftToCredit: number;
-}
-
-/**
- * What the note will come to: its lines, its share of the invoice discount
- * (the rest of it on the note that credits the last of the invoice), and tax
- * at the invoice's own rate. The server works out the tax exactly.
- */
-export function creditEstimate(
-  invoice: ErpRecord,
-  lines: readonly CreditableLine[],
-  planned: readonly PlannedCredit[],
-  notes: readonly ErpRecord[],
-  digits: number,
-): CreditEstimate {
-  const counted = notes.filter(creditNoteCounts);
-  const total = toMinor(num(invoice['total']), digits);
-  const creditedBefore = counted.reduce((sum, n) => sum + toMinor(num(n['total']), digits), 0);
-  const leftToCredit = Math.max(0, total - creditedBefore);
-  const net = planned.reduce((sum, p) => sum + p.amount, 0);
-  const taken = new Map<number, number>();
-  for (const p of planned) taken.set(p.line, (taken.get(p.line) ?? 0) + p.amount);
-  const last = net > 0 && lines.every((line) => leftNet(line) - (taken.get(line.index) ?? 0) <= 0);
-  const invoiceNet = lines.reduce((sum, line) => sum + line.net, 0);
-  const invoiceDiscount = toMinor(num(invoice['discount']), digits);
-  const discountLeft = Math.max(
-    0,
-    invoiceDiscount - counted.reduce((sum, n) => sum + toMinor(num(n['discount']), digits), 0),
-  );
-  let discount = 0;
-  if (invoiceDiscount > 0 && invoiceNet > 0 && net > 0) {
-    discount = last ? discountLeft : Math.round((invoiceDiscount * net) / invoiceNet);
-    discount = Math.max(0, Math.min(discount, discountLeft, net));
-  }
-  const base = invoiceNet - invoiceDiscount;
-  const withTax = base > 0 ? Math.round(((net - discount) * total) / base) : net - discount;
-  return {
-    lines: net,
-    discount,
-    total: last ? leftToCredit : Math.min(withTax, leftToCredit),
-    creditedBefore,
-    leftToCredit,
-  };
 }
 
 /** Where the credit goes once issued: off what the invoice still owes, the rest to the customer. */

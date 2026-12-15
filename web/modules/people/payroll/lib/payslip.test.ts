@@ -206,3 +206,37 @@ describe('RUN_PAYSLIP_SORT', () => {
     ).toEqual({ gross: 2100.5, deductions: 50, tax: 100, net: 1750 });
   });
 });
+
+it('retains payroll identifiers, sort order and issued totals across all sections', () => {
+  const rows = payslipRows(
+    { gross: 950, net: 800 },
+    [
+      { id: 'benefit', line_type: 'benefit_post_tax', amount: 30, sort_order: 5 },
+      {
+        id: 'pension',
+        line_type: 'employer_contribution',
+        name: 'Pension',
+        amount: 90,
+        sort_order: 2,
+      },
+      { id: 'base', line_type: 'base', amount: 1000, sort_order: 3 },
+      {
+        id: 'leave',
+        line_type: 'unpaid_leave',
+        name: 'Unpaid leave (1 day)',
+        amount: 45,
+        sort_order: 4,
+      },
+      { id: 'tax', line_type: 'tax', amount: -120, sort_order: 1 },
+    ].map(toPayslipLine),
+  );
+  expect(rows.map((r) => [r.key, r.section, r.label, r.amount])).toEqual([
+    ['base', 'earnings', 'Base pay', 1000],
+    ['leave', 'earnings', 'Unpaid leave (1 day)', -45],
+    ['gross', 'earnings', 'Gross pay', 950],
+    ['tax', 'deductions', 'Income tax', -120],
+    ['benefit', 'deductions', 'Benefits', -30],
+    ['net', 'deductions', 'Net pay', 800],
+    ['pension', 'employer', 'Pension', 90],
+  ]);
+});

@@ -1,5 +1,8 @@
 import { isoDayOf } from '@erp/kit/days';
+import { buildPayslipStatement, type StatementRow } from '@erp/kit/payslipStatement';
 import { list, num, obj, text } from './raw';
+
+export type { StatementRow } from '@erp/kit/payslipStatement';
 
 /** The caller's payslips (`getMyPayslips`) and a payslip read as a statement. Pure and tested. */
 
@@ -105,87 +108,17 @@ export function latestIssuedPayslip<T extends Readonly<Record<string, unknown>>>
   return rows.find(isIssuedPayslip);
 }
 
-const OFF_GROSS = new Set(['deduction', 'benefit_pre_tax', 'benefit_post_tax', 'tax']);
-const EMPLOYER = new Set(['employer_benefit', 'employer_contribution']);
-
-const LINE_NAMES: Readonly<Record<string, string>> = {
-  base: 'Base pay',
-  tax: 'Income tax',
-  unpaid_leave: 'Unpaid leave',
-  benefit_pre_tax: 'Benefits (pre-tax)',
-  benefit_post_tax: 'Benefits',
-  employer_benefit: 'Employer benefit contribution',
-};
-
-export interface StatementRow {
-  readonly key: string;
-  readonly label: string;
-  /** Signed: what comes off is negative. */
-  readonly amount: number;
-  readonly total: boolean;
-  readonly section: 'earnings' | 'deductions' | 'employer';
-}
-
 /** A payslip read top to bottom: earnings to gross, what comes off to net, then the employer's share. */
 export function statementRows(slip: Pick<MyPayslip, 'lines' | 'totals'>): StatementRow[] {
-  const rows: StatementRow[] = [];
-  const label = (line: PayLine) => LINE_NAMES[line.type] ?? (line.name || 'Line');
-  slip.lines.forEach((line, i) => {
-    if (OFF_GROSS.has(line.type) || EMPLOYER.has(line.type)) return;
-    const amount = line.type === 'unpaid_leave' ? -Math.abs(line.amount) : line.amount;
-    rows.push({ key: `e${i}`, label: label(line), amount, total: false, section: 'earnings' });
-  });
-  rows.push({
-    key: 'gross',
-    label: 'Gross pay',
-    amount: slip.totals.gross,
-    total: true,
-    section: 'earnings',
-  });
-  slip.lines.forEach((line, i) => {
-    if (!OFF_GROSS.has(line.type)) return;
-    rows.push({
-      key: `d${i}`,
-      label: label(line),
-      amount: -Math.abs(line.amount),
-      total: false,
-      section: 'deductions',
-    });
-  });
-  if (!slip.lines.some((l) => OFF_GROSS.has(l.type))) {
-    if (slip.totals.tax)
-      rows.push({
-        key: 'tax',
-        label: 'Income tax',
-        amount: -Math.abs(slip.totals.tax),
-        total: false,
-        section: 'deductions',
-      });
-    if (slip.totals.deductions)
-      rows.push({
-        key: 'ded',
-        label: 'Deductions',
-        amount: -Math.abs(slip.totals.deductions),
-        total: false,
-        section: 'deductions',
-      });
-  }
-  rows.push({
-    key: 'net',
-    label: 'Net pay',
-    amount: slip.totals.net,
-    total: true,
-    section: 'deductions',
-  });
-  slip.lines.forEach((line, i) => {
-    if (!EMPLOYER.has(line.type)) return;
-    rows.push({
-      key: `r${i}`,
-      label: label(line),
-      amount: line.amount,
-      total: false,
-      section: 'employer',
-    });
-  });
-  return rows;
+  const lines = slip.lines.map((line) =>
+    line.type === 'unpaid_leave' ? { ...line, name: 'Unpaid leave' } : line,
+  );
+  return buildPayslipStatement(
+    slip.totals,
+    lines,
+    [
+      { id: 'tax', type: 'tax', amount: slip.totals.tax },
+      { id: 'ded', type: 'deduction', name: 'Deductions', amount: slip.totals.deductions },
+    ].filter((line) => line.amount !== 0),
+  );
 }

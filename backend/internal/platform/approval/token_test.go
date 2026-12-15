@@ -163,3 +163,31 @@ func TestIssueRefusesUnboundToken(t *testing.T) {
 		}
 	}
 }
+
+func TestConsumeSecondPerson(t *testing.T) {
+	SetSigningSecret("test-secret-material-at-least-32-chars")
+	t.Cleanup(func() { SetSigningSecret("") })
+	now := time.Now()
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{UserID: "cashier", TenantID: "t1", CompanyID: "c1"})
+	for _, actor := range []string{"cashier", "manager"} {
+		token, err := Issue(actor, "t1", "c1", voidSale, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = ConsumeSecondPerson(ctx, token, "t1", "c1", Binding{Action: ActionVoidSale, ResourceID: "other"}, now)
+		if !errors.Is(err, ErrBinding) {
+			t.Fatalf("wrong resource returned %v", err)
+		}
+		result, err := ConsumeSecondPerson(ctx, token, "t1", "c1", voidSale, now)
+		if actor == "cashier" {
+			if !errors.Is(err, ErrSelfApproval) {
+				t.Fatalf("own request returned %v", err)
+			}
+		} else if err != nil || result.ApproverUserID != actor {
+			t.Fatalf("second person failed %v", err)
+		}
+		if _, err := ConsumeSecondPerson(ctx, token, "t1", "c1", voidSale, now); !errors.Is(err, ErrUsed) {
+			t.Fatalf("replay returned %v", err)
+		}
+	}
+}

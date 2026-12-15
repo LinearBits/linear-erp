@@ -24,6 +24,7 @@ import (
 
 // returnPayout is the context the refund is paid in.
 type returnPayout struct {
+	history                *saleRefundHistory
 	tenantID, companyID    string
 	returnID, returnNumber string
 	sale                   map[string]any
@@ -101,7 +102,7 @@ func (s *DefaultService) payReturnRefund(
 			raw["gift_cards"] = cards
 			note += ": loaded back onto the gift card"
 		case tender.Classify(t.Method) == tender.Loyalty:
-			points, err := s.restoreReturnLoyaltyPoints(ctx, repo, p, customerID, t.Amount)
+			points, err := s.restoreReturnLoyaltyPoints(ctx, p, customerID, t.Amount)
 			if err != nil {
 				return nil, err
 			}
@@ -294,51 +295,13 @@ func saleLoyaltyPointsRedeemed(saleRow map[string]any) float64 {
 	return conv.ToFloat64(asObject(details["loyalty"])["points_redeemed"])
 }
 
-// priorReturnRefundPayloads is the raw_payload of every earlier live return
-// refund of the sale.
-func priorReturnRefundPayloads(ctx context.Context, repo plugincaps.CRUDPort, tenantID, companyID, saleID string) ([]map[string]any, error) {
-	filters := map[string]any{
-		"tenant_id": tenantID, "company_id": companyID, "reference_type": "sale", "reference_id": saleID,
-		"payment_type": paymentTypeReturnRefund, "__skip_total": true,
-		"__fields": []string{"status", "raw_payload"},
-	}
-	var out []map[string]any
-	for offset := int32(0); ; offset += refundPage {
-		rows, _, err := repo.List(ctx, "Payment", filters, refundPage, offset)
-		if err != nil {
-			return nil, logging.LogInfraErrorAndReturn(ctx, "sales.return.refunds_list_failed", "sales.service", "return_refunds", err)
-		}
-		for _, row := range rows {
-			switch strings.ToLower(strings.TrimSpace(crud.Stringify(row["status"]))) {
-			case "cancelled", "failed":
-				continue
-			}
-			out = append(out, asObject(row["raw_payload"]))
-		}
-		if int32(len(rows)) < refundPage {
-			return out, nil
-		}
-	}
-}
-
 // reloadReturnGiftCards loads a gift-card refund back onto the cards the sale
 // charged, each at most what it paid less what earlier returns loaded back,
 // idempotent per (return, card). A card that can no longer take value
 // (expired, cancelled, gone) refuses the return: the cashier picks store
 // credit or cash instead.
 func (s *DefaultService) reloadReturnGiftCards(ctx context.Context, repo plugincaps.CRUDPort, p returnPayout, amount float64) ([]map[string]any, error) {
-	prior, err := priorReturnRefundPayloads(ctx, repo, p.tenantID, p.companyID, crud.Stringify(p.sale["id"]))
-	if err != nil {
-		return nil, err
-	}
-	reloaded := map[string]float64{}
-	for _, raw := range prior {
-		for _, c := range conv.ExtractItems(raw["gift_cards"]) {
-			if m, ok := c.(map[string]any); ok {
-				reloaded[crud.Stringify(m["key"])] += conv.ToFloat64(m["amount"])
-			}
-		}
-	}
+	reloaded := p.history.reloaded
 	type share struct {
 		card   saleGiftCardRedemption
 		amount float64
@@ -389,6 +352,7 @@ func (s *DefaultService) reloadReturnGiftCards(ctx context.Context, repo pluginc
 			entry["card_id"] = res.CardID
 			entry["balance"] = res.Balance
 		}
+		reloaded[sh.card.key()] += sh.amount
 		out = append(out, entry)
 	}
 	return out, nil
@@ -397,20 +361,11 @@ func (s *DefaultService) reloadReturnGiftCards(ctx context.Context, repo pluginc
 // restoreReturnLoyaltyPoints gives back the points that paid for the refunded
 // share of the sale's loyalty tender (points redeemed × refunded / tendered),
 // idempotent per return.
-func (s *DefaultService) restoreReturnLoyaltyPoints(ctx context.Context, repo plugincaps.CRUDPort, p returnPayout, customerID string, amount float64) (float64, error) {
+func (s *DefaultService) restoreReturnLoyaltyPoints(ctx context.Context, p returnPayout, customerID string, amount float64) (float64, error) {
 	if customerID == "" {
 		return 0, apperr.Validation("loyalty points need a customer on the sale; choose another refund method")
 	}
-	payments, err := loadSalePaymentTenders(ctx, repo, p.tenantID, p.companyID, crud.Stringify(p.sale["id"]))
-	if err != nil {
-		return 0, err
-	}
-	var tendered float64
-	for _, t := range payments {
-		if tender.Classify(t.Method) == tender.Loyalty {
-			tendered += t.Amount
-		}
-	}
+	tendered := p.history.loyaltyTendered
 	redeemed := saleLoyaltyPointsRedeemed(p.sale)
 	if redeemed <= 0 || tendered <= 0 {
 		return 0, apperr.Validation("the points this sale redeemed are unknown; choose store credit or cash")

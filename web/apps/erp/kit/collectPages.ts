@@ -16,13 +16,18 @@ export async function collectPages<T>(
     page: number,
     size: number,
   ) => Promise<{ readonly items: readonly T[]; readonly total: number }>,
-  options: { readonly size?: number; readonly maxPages?: number } = {},
+  options: {
+    readonly size?: number;
+    readonly maxPages?: number;
+    readonly maxRequests?: number;
+  } = {},
 ): Promise<CollectedPages<T>> {
   let size = Math.max(1, Math.min(options.size ?? 200, 200));
   const budget = Math.max(1, options.maxPages ?? 5) * size;
   const items: T[] = [];
   let total = 0;
-  for (let page = 1; items.length < budget; page++) {
+  const maxRequests = Math.max(1, options.maxRequests ?? Infinity);
+  for (let page = 1; items.length < budget && page <= maxRequests; page++) {
     const result = await fetchPage(page, size);
     items.push(...result.items);
     total = Math.max(total, result.total, items.length);

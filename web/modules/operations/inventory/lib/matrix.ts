@@ -2,6 +2,7 @@ import type { ErpRecord } from '@erp/kit/entity';
 import { num, stockHealth, stockMatrix, str, type StockHealth } from '@erp/kit/supplyStock';
 
 export interface MatrixRow {
+  readonly complete: boolean;
   readonly id: string;
   readonly name: string;
   readonly sku: string;
@@ -17,6 +18,7 @@ export interface MatrixRow {
 export function buildMatrixRows(
   products: readonly ErpRecord[],
   levels: readonly ErpRecord[],
+  covered?: ReadonlySet<string>,
 ): MatrixRow[] {
   const matrix = stockMatrix(levels);
   return products.map((product) => {
@@ -25,6 +27,7 @@ export function buildMatrixRows(
     const total = [...cells.values()].reduce((sum, q) => sum + q, 0);
     const reorderLevel = num(product['reorder_level']);
     return {
+      complete: covered?.has(id) ?? true,
       id,
       name: str(product['name']) || 'Unnamed product',
       sku: str(product['sku']),

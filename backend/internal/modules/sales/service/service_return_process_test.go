@@ -100,6 +100,7 @@ func newReturnHarness(t *testing.T, auth plugincaps.AuthorizationPort) *returnHa
 type countingCRUD struct {
 	plugincaps.CRUDPort
 	saleLists, productLists int
+	priorRefundReads        int
 }
 
 type limitedReturnAuth struct{ permissiveAuthPort }
@@ -110,6 +111,10 @@ func (limitedReturnAuth) CheckPermissionWithLimits(context.Context, string, stri
 
 func (c *countingCRUD) List(ctx context.Context, entity string, filters map[string]any, limit, offset int32) ([]map[string]any, int64, error) {
 	switch entity {
+	case "Payment":
+		if filters["payment_type"] == paymentTypeReturnRefund {
+			c.priorRefundReads++
+		}
 	case "Sale":
 		c.saleLists++
 	case "Product":
@@ -545,7 +550,7 @@ func TestSaleRefundableTendersRejectsMalformedPriorRefund(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := h.svc.saleRefundableTenders(ctx, h.svc.Repo(), "t1", "c1", sale); !isValidationErr(err) {
+			if _, err := h.svc.loadSaleRefundHistory(ctx, h.svc.Repo(), "t1", "c1", sale); !isValidationErr(err) {
 				t.Fatalf("malformed refund was accepted: %v", err)
 			}
 		})
@@ -704,7 +709,11 @@ func TestProcessReturn_DamagedOrDefectiveLinesAreNeverRestocked(t *testing.T) {
 // refunds; a card tender paid with a gateway charge is refunded on the gateway
 // after the commit.
 func TestProcessReturn_SplitTenderRefundsToOriginalTenders(t *testing.T) {
-	h := newReturnHarness(t, permissiveAuthPort{})
+	var count *countingCRUD
+	h := newReturnHarnessOn(t, permissiveAuthPort{}, testutil.NewMockEntityRepository(), func(port plugincaps.CRUDPort) plugincaps.CRUDPort {
+		count = &countingCRUD{CRUDPort: port}
+		return count
+	})
 	h.seedSale(
 		map[string]any{"payment_method": "card", "amount": 80.0},
 		map[string]any{"payment_method": "cash", "amount": 30.0},
@@ -729,6 +738,9 @@ func TestProcessReturn_SplitTenderRefundsToOriginalTenders(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+	if count.priorRefundReads != 1 {
+		t.Fatalf("read prior refund pages %d times", count.priorRefundReads)
 	}
 	byMethod := map[string]ProcessReturnRefund{}
 	for _, r := range out.Refunds {

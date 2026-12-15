@@ -121,12 +121,12 @@ export async function loadBilled(from: string, signal: AbortSignal, to: string =
     status: { $in: BILLED_INVOICE_STATUSES },
   };
   const read = await collectPages<ErpRecord>(
-    (page) =>
+    (page, size) =>
       listEntities('Invoice', {
         filter,
         sort: '-invoice_date',
         page,
-        size: BILLED_PAGE,
+        size,
         fields: [
           'id',
           'customer_id',

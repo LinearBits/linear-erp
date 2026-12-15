@@ -2,12 +2,10 @@ package service
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"math"
 	"strings"
-	"time"
 
 	"github.com/google/uuid"
 
@@ -115,38 +113,28 @@ func (s *DefaultService) ResolveOfflineReturn(ctx context.Context, req ResolveOf
 		})
 	}
 	txErr := s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
-		claims, err := approval.Consume(txCtx, token, tenantID, companyID, approval.Binding{
+		const denied = "the approving user's role does not allow resolving refunds"
+		claims, err := s.approveTillAction(txCtx, token, tenantID, companyID, approval.Binding{
 			Action:          approval.ActionResolveOfflineReturn,
 			ResourceID:      key,
 			Amount:          req.Amount,
 			AmountTolerance: money.FromMinor(1, decimals),
 			AmountRequired:  true,
-		}, time.Now())
-		if errors.Is(err, approval.ErrNonceClaim) {
-			return err
-		}
-		if err != nil {
-			return refused(approval.RefusalMessage(err), "approval_refused")
-		}
-		// A second person approves: as for voids and refunds, a supervisor
-		// cannot settle their own offline sale with their own PIN.
-		if claims.ApproverUserID == tenant.FromContext(txCtx).UserID {
-			return refused("you cannot approve your own offline refund", "approval_refused")
-		}
-		limits, err := plugincaps.RoleLimitsForUser(txCtx, s.auth, plugincaps.AuthorizeRequest{
-			UserID: claims.ApproverUserID, TenantID: tenantID, CompanyID: companyID,
-			Action: plugincaps.ActionCreate, Resource: "return",
+		}, tillApprovalPolicy{
+			resource: "return", action: plugincaps.ActionCreate, reference: "Resolve offline refund",
+			selfMessage: "you cannot approve your own offline refund", deniedMessage: denied,
+			refuse: func(msg string) error { return refused(msg, "approval_refused") },
+			check: func(limits plugincaps.RoleLimits) error {
+				if !limits.CanRefund {
+					return refused(denied, "approval_refused")
+				}
+				if limits.MaxRefundAmount > 0 && exceedsLimit(amount, limits.MaxRefundAmount, decimals) {
+					return refused(fmt.Sprintf("%.2f exceeds the approving user's refund limit of %.2f; a manager must approve it", amount, limits.MaxRefundAmount), "approver_limit_exceeded")
+				}
+				return nil
+			},
 		})
-		if err != nil || !limits.CanRefund {
-			return refused("the approving user's role does not allow resolving refunds", "approval_refused")
-		}
-		if limits.MaxRefundAmount > 0 && exceedsLimit(amount, limits.MaxRefundAmount, decimals) {
-			return refused(fmt.Sprintf(
-				"%.2f exceeds the approving user's refund limit of %.2f; a manager must approve it",
-				amount, limits.MaxRefundAmount,
-			), "approver_limit_exceeded")
-		}
-		if err := s.recordTillApproval(txCtx, claims, "Resolve offline refund"); err != nil {
+		if err != nil {
 			return err
 		}
 		out.ApprovedBy = claims.ApproverUserID

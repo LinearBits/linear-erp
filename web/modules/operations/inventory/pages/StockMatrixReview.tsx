@@ -21,7 +21,6 @@ export function StockMatrixReview({
   productPath,
   canSeeMovements,
   hiddenEmpty,
-  complete,
 }: {
   rows: readonly MatrixRow[];
   warehouses: readonly ErpRecord[];
@@ -30,7 +29,6 @@ export function StockMatrixReview({
   productPath: ((id: string) => string) | undefined;
   canSeeMovements: boolean;
   hiddenEmpty: boolean;
-  complete: boolean;
 }) {
   const index = Math.max(
     0,
@@ -48,28 +46,28 @@ export function StockMatrixReview({
       }}
       summary={(row) => ({
         title: row.name,
-        subtitle: [row.sku, complete ? HEALTH_LABEL[row.health] : 'Partial stock']
+        subtitle: [row.sku, row.complete ? HEALTH_LABEL[row.health] : 'Partial stock']
           .filter(Boolean)
           .join(' · '),
-        tone: complete ? HEALTH_TONE[row.health] : 'warn',
-        meta: !complete && !row.cells.size ? 'Unknown' : quantity(row.total, row.unit),
+        tone: row.complete ? HEALTH_TONE[row.health] : 'warn',
+        meta: !row.complete ? 'Unknown' : quantity(row.total, row.unit),
       })}
     >
       {(row) => (
         <div className="flex min-w-0 flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-base font-semibold text-ink">{row.name}</h2>
-            <Chip tone={CHIP_TONE[complete ? HEALTH_TONE[row.health] : 'warn']} icon={null}>
-              {complete ? HEALTH_LABEL[row.health] : 'Partial stock'}
+            <Chip tone={CHIP_TONE[row.complete ? HEALTH_TONE[row.health] : 'warn']} icon={null}>
+              {row.complete ? HEALTH_LABEL[row.health] : 'Partial stock'}
             </Chip>
           </div>
           <dl className="flex flex-wrap gap-x-6 gap-y-2">
             <div>
               <dt className={cn(chromeText.xs, 'text-ink3')}>
-                {complete ? 'Total on hand' : 'Quantity recorded'}
+                {row.complete ? 'Total on hand' : 'Incomplete records'}
               </dt>
               <dd className="font-semibold text-ink tabular-nums">
-                {!complete && !row.cells.size ? 'Unknown' : quantity(row.total, row.unit)}
+                {!row.complete ? 'Unknown' : quantity(row.total, row.unit)}
               </dd>
             </div>
             {row.reorderLevel > 0 && (
@@ -89,7 +87,7 @@ export function StockMatrixReview({
               {warehouses.map((warehouse) => {
                 const id = String(warehouse.id);
                 const name = str(warehouse['name']) || str(warehouse['code']) || 'Warehouse';
-                const value = row.cells.get(id);
+                const value = row.complete ? row.cells.get(id) : undefined;
                 const params = new URLSearchParams({
                   'f.product_id': row.id,
                   'f.warehouse_id': id,
@@ -108,7 +106,7 @@ export function StockMatrixReview({
                       )}
                     >
                       {value === undefined
-                        ? complete
+                        ? row.complete
                           ? 'No stock record'
                           : 'Unknown'
                         : quantity(value, row.unit)}

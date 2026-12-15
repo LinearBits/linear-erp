@@ -31,12 +31,12 @@ export function loadCoupons(signal: AbortSignal) {
 /** Redemptions since `from`, a page at a time up to the cap. */
 export function loadRedemptions(from: string, signal: AbortSignal) {
   return collectPages<ErpRecord>(
-    (page) =>
+    (page, size) =>
       listEntities('CouponRedemption', {
         filter: { created_at: { $gte: localDayStart(from) } },
         sort: '-created_at',
         page,
-        size: REDEMPTION_PAGE,
+        size,
         fields: ['id', 'coupon_id', 'discount_amount', 'released', 'created_at'],
         signal,
       }),

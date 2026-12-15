@@ -2,11 +2,9 @@ package service
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 	"math"
 	"strings"
-	"time"
 
 	"github.com/google/uuid"
 
@@ -107,32 +105,25 @@ func (s *DefaultService) DiscardOfflineSale(ctx context.Context, req DiscardOffl
 		if err := sale.LockIdempotencyKey(txCtx, tenantID, companyID, key); err != nil {
 			return err
 		}
-		claims, err := approval.Consume(txCtx, token, tenantID, companyID, approval.Binding{
+		const denied = "the approving user's role does not allow voiding sales"
+		claims, err := s.approveTillAction(txCtx, token, tenantID, companyID, approval.Binding{
 			Action:          approval.ActionDiscardOfflineSale,
 			ResourceID:      key,
 			Amount:          req.Amount,
 			AmountTolerance: money.FromMinor(1, decimals),
 			AmountRequired:  true,
-		}, time.Now())
-		if errors.Is(err, approval.ErrNonceClaim) {
-			return err
-		}
-		if err != nil {
-			return refused(approval.RefusalMessage(err), "approval_refused")
-		}
-		// A second person approves: as for voids and refunds, a supervisor
-		// cannot settle their own offline sale with their own PIN.
-		if claims.ApproverUserID == tenant.FromContext(txCtx).UserID {
-			return refused("you cannot approve your own offline sale discard", "approval_refused")
-		}
-		limits, err := plugincaps.RoleLimitsForUser(txCtx, s.auth, plugincaps.AuthorizeRequest{
-			UserID: claims.ApproverUserID, TenantID: tenantID, CompanyID: companyID,
-			Action: plugincaps.ActionVoid, Resource: "sale",
+		}, tillApprovalPolicy{
+			resource: "sale", action: plugincaps.ActionVoid, reference: "Discard offline sale",
+			selfMessage: "you cannot approve your own offline sale discard", deniedMessage: denied,
+			refuse: func(msg string) error { return refused(msg, "approval_refused") },
+			check: func(limits plugincaps.RoleLimits) error {
+				if !limits.CanVoidSale {
+					return refused(denied, "approval_refused")
+				}
+				return nil
+			},
 		})
-		if err != nil || !limits.CanVoidSale {
-			return refused("the approving user's role does not allow voiding sales", "approval_refused")
-		}
-		if err := s.recordTillApproval(txCtx, claims, "Discard offline sale"); err != nil {
+		if err != nil {
 			return err
 		}
 		out.ApprovedBy = claims.ApproverUserID

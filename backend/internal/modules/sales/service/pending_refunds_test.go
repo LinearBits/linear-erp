@@ -82,17 +82,18 @@ func TestListPendingRefundsRequestsReturnDetails(t *testing.T) {
 	}
 }
 
-func TestPriorReturnRefundPayloadsRequestsStoredPayload(t *testing.T) {
+func TestSaleRefundHistoryRequestsStoredPayload(t *testing.T) {
 	repo := testutil.NewMockEntityRepository()
 	repo.Seed("Payment", map[string]any{
 		"id": "pay-1", "tenant_id": "t1", "company_id": "c1", "reference_type": "sale", "reference_id": "s1",
-		"payment_type": paymentTypeReturnRefund, "status": "completed",
-		"raw_payload": map[string]any{"gift_card_refunds": []any{map[string]any{"card_id": "g1", "amount": 10.0}}},
+		"payment_type": paymentTypeReturnRefund, "status": "completed", "amount": 10.0, "payment_method": "gift_card",
+		"raw_payload": map[string]any{"gift_cards": []any{map[string]any{"key": "g1", "amount": 10.0}}},
 	})
 	port := leanPaymentListCRUD{crud.NewCRUDPort(repo)}
-	rows, err := priorReturnRefundPayloads(testutil.ScopedContext(t, "t1", "c1", "u1", "admin"), port, "t1", "c1", "s1")
-	if err != nil || len(rows) != 1 || rows[0]["gift_card_refunds"] == nil {
-		t.Fatalf("prior return payloads = %+v, %v", rows, err)
+	var svc DefaultService
+	history, err := svc.loadSaleRefundHistory(testutil.ScopedContext(t, "t1", "c1", "u1", "admin"), port, "t1", "c1", map[string]any{"id": "s1", "currency": "USD"})
+	if err != nil || history.reloaded["g1"] != 10 {
+		t.Fatalf("prior return history = %+v, %v", history, err)
 	}
 }
 
