@@ -1,16 +1,83 @@
-<img align="right" src=".github/icon.svg" width="84" height="84" alt="Connected business towers and a warehouse">
+# ![Linear ERP](docs/showcase/cover.svg)
 
-# LinearBits ERP (`linear-erp`)
+**Follow a sale from the till to the ledger.** Open the feature catalog, filter by Sell and compare partial payments, returns and promotions. The catalog is public. Company workspaces require sign-in.
 
-[Contributing](CONTRIBUTING.md) · [Support](SUPPORT.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Security](SECURITY.md)
+[**Browse the feature catalog**](https://linearbits.com/erp/features) · [Features](#features) · [First contribution](#first-contribution) · [Run locally](#local-verification)
 
-## Licensing
+<a href="https://linearbits.com/erp/features">
+  <picture>
+    <source media="(max-width: 600px)" srcset="docs/showcase/narrow.png">
+    <img src="docs/showcase/features.png" alt="Linear ERP feature catalog with filters for sales, operations, finance, people, service and platform features" width="100%">
+  </picture>
+</a>
 
-The [Business Source License 1.1](LICENSE) (`BUSL-1.1`) covers the [designated application code](LICENSE-MAP.md#application-code). It permits copying, modification, redistribution and non-production use. The production grant covers personal, noncommercial study and closed, no-fee courses at nonprofit educational institutions for their students and teaching staff. For other production uses, including a competing hosted service, you need [separate permission](COMMERCIAL-LICENSE.md) unless you already hold the necessary rights.
+## Features
 
-Each covered version becomes available under [GNU AGPL version 3 only](LICENSE-AGPL) on December 15, 2030 or the fourth anniversary of its first public BSL distribution, whichever comes first. Until then the covered code is source available. [Canvas](LICENSE-CANVAS.md), separate packages, content, artwork, [marks](TRADEMARKS.md) and [third-party materials](ATTRIBUTIONS.md) have their own terms. [Earlier grants](LICENSE-MAP.md#earlier-grants) remain in effect.
+- <img src="docs/showcase/store.svg" width="22" height="22" alt=""> **Run a checkout.** Take payments, apply promotions and manage returns, subscriptions and loyalty.
+- <img src="docs/showcase/box.svg" width="22" height="22" alt=""> **Keep stock moving.** Connect products, purchase orders, inventory and replenishment.
+- <img src="docs/showcase/chart.svg" width="22" height="22" alt=""> **Review the numbers.** Work with financial records, budgeting, tax, assets, dashboards and forecasts.
+- <img src="docs/showcase/people.svg" width="22" height="22" alt=""> **Plan the team.** Connect recruiting, schedules, time sheets, payroll and performance reviews.
 
-See [NOTICE](NOTICE), the [contributor agreement](CLA.md) and the [source release checklist](RELEASE_CHECKLIST.md).
+<a href="docs/showcase/workflow.svg">
+  <picture>
+    <source media="(max-width: 600px)" srcset="docs/showcase/steps.svg">
+    <img src="docs/showcase/workflow.svg" alt="Take an order → Check stock → Review sales" width="100%">
+  </picture>
+</a>
+
+<details>
+<summary><strong>Sales, customers and service</strong></summary>
+
+- [Sales](web/modules/sales) includes point of sale, sales orders, B2B, commissions, price tags, promotions, returns, subscriptions and tips.
+- [Customers](web/modules/customers) covers customer records, bookings, reservations, gift cards, loyalty and memberships.
+- [Operations](web/modules/operations) brings together the catalog, inventory, daily operations, events and support.
+
+</details>
+
+<details>
+<summary><strong>Finance, people and reporting</strong></summary>
+
+- [Finance](web/modules/finance) covers financial records, purchasing, assets, budgeting and tax.
+- [People](web/modules/people) covers HR, recruitment, benefits, scheduling, time sheets, payroll, performance and training.
+- [Overview](web/modules/overview) includes the dashboard, reports and assistant. The [forecasting service](ml/services/erp/README.md) runs separately.
+
+</details>
+
+<details>
+<summary><strong>Automation, workspace and add-ons</strong></summary>
+
+- [Automation](web/modules/automation) includes workflows, edge functions and developer tools. [Workspace](web/modules/workspace) covers access, collaboration, documents, knowledge, templates and settings.
+- Start with a [retail, café or wholesale pack](addons/industry-packs/README.md). Each one selects modules, receipt templates and business rules for a different counter.
+- Create price labels and retail signs with [label templates](addons/label-templates). Explore the [Egypt locale pack](addons/locale-egypt) for localized accounting data.
+- The host controls which suites are installed. Permissions and tenant configuration determine what each user sees.
+
+</details>
+
+<details>
+<summary><strong>See the product guide</strong></summary>
+
+The [product guide](https://linearbits.com/erp/product) groups the modules by the work they support.
+
+![The product guide groups the modules by the work they support.](docs/showcase/product.png)
+
+</details>
+
+## First contribution
+
+Trace the **café starter pack** from the [pack guide](addons/industry-packs/README.md) to [its definition](addons/industry-packs/src/packs.ts). Check that the listed modules and receipt match. If they differ, include the pack ID and expected behavior in the [add-on data report](https://github.com/LinearBits/linear-erp/issues/new?template=addon_data_error.yml). After [local setup](#local-verification), run the check below for generated data.
+
+```sh
+make generated
+```
+
+[Contributing](CONTRIBUTING.md) · [Open an issue](https://github.com/LinearBits/linear-erp/issues/new/choose) · [Support](SUPPORT.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Security](SECURITY.md) · [License map](LICENSE-MAP.md)
+
+<details>
+<summary><strong>Setup help</strong></summary>
+
+If the host shows a missing suite, check [frontend selection](#frontend-suite-selection) and [backend dependencies](#backend-workspace-dependencies) together. Install the host and ERP side by side.
+
+</details>
 
 ## Overview
 
@@ -133,3 +200,11 @@ make backend-test # prepares the native dependency, then runs the short module t
 make backend-native
 GOWORK=off go -C backend test -short ./erp/...
 ```
+
+## Licensing
+
+The [Business Source License 1.1](LICENSE) (`BUSL-1.1`) covers the [designated application code](LICENSE-MAP.md#application-code). It permits copying, modification, redistribution and non-production use. The production grant covers personal, noncommercial study and closed, no-fee courses at nonprofit educational institutions for their students and teaching staff. For other production uses, including a competing hosted service, you need [separate permission](COMMERCIAL-LICENSE.md) unless you already hold the necessary rights.
+
+Each covered version becomes available under [GNU AGPL version 3 only](LICENSE-AGPL) on December 15, 2030 or the fourth anniversary of its first public BSL distribution, whichever comes first. Until then the covered code is source available. [Canvas](LICENSE-CANVAS.md), separate packages, content, artwork, [marks](TRADEMARKS.md) and [third-party materials](ATTRIBUTIONS.md) have their own terms. [Earlier grants](LICENSE-MAP.md#earlier-grants) remain in effect.
+
+See [NOTICE](NOTICE), the [contributor agreement](CLA.md) and the [source release checklist](RELEASE_CHECKLIST.md).

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="196" viewBox="0 0 1120 196" role="img" aria-label="Linear ERP">
+  <title>Linear ERP</title>
+  <defs>
+    <linearGradient id="paper"><stop stop-color="#0b1625"/><stop offset="1" stop-color="#122238"/></linearGradient>
+    <radialGradient id="light"><stop stop-color="#73e5b3" stop-opacity=".16"/><stop offset="1" stop-color="#73e5b3" stop-opacity="0"/></radialGradient>
+    <pattern id="points" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="10" cy="10" r="1.3" fill="#73e5b3" opacity=".32"/></pattern>
+  </defs>
+  <rect width="1120" height="196" rx="24" fill="url(#paper)"/>
+  <rect x="578" width="542" height="196" rx="24" fill="url(#light)"/>
+  <rect x="730" width="390" height="196" rx="24" fill="url(#points)"/>
+  <g transform="translate(40 38) scale(.9375)">
+  <defs>
+    <linearGradient id="sky" x2=".74" y2="1">
+      <stop stop-color="#14564f"/><stop offset="1" stop-color="#072536"/>
+    </linearGradient>
+    <linearGradient id="a" x1=".2" y1="0" x2=".65" y2="1">
+      <stop stop-color="#a1f7c4"/><stop offset="1" stop-color="#23ce97"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="124" height="124" rx="31" fill="url(#sky)" stroke="#a1f7c4" stroke-width="2" stroke-opacity=".5"/>
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <path d="M13 42V33Q13 13 34 13H55M73 115H94Q115 115 115 94V85" fill="none" stroke="#a1f7c4" stroke-width="2" opacity=".25"/>
+    <rect x="27" y="39" width="34" height="59" rx="4" fill="url(#a)"/><rect x="55" y="23" width="37" height="75" rx="4" fill="#f7fcff" stroke="#072536" stroke-width="4"/><rect x="35" y="49" width="7" height="7" rx="1" fill="#14564f"/><rect x="35" y="62" width="7" height="7" rx="1" fill="#14564f"/><rect x="35" y="75" width="7" height="7" rx="1" fill="#14564f"/><rect x="46" y="49" width="7" height="7" rx="1" fill="#14564f"/><rect x="46" y="62" width="7" height="7" rx="1" fill="#14564f"/><rect x="46" y="75" width="7" height="7" rx="1" fill="#14564f"/><rect x="64" y="33" width="7" height="7" rx="1" fill="#14564f"/><rect x="76" y="33" width="7" height="7" rx="1" fill="#14564f"/><rect x="64" y="46" width="7" height="7" rx="1" fill="#14564f"/><rect x="76" y="46" width="7" height="7" rx="1" fill="#14564f"/><path d="M53 98V72L80 56L107 72V98Z" fill="#ffd35c" stroke="#072536" stroke-width="4"/><rect x="67" y="78" width="26" height="20" rx="2" fill="#14564f"/><path d="M72 84H88M72 91H88" fill="none" stroke="#ffd35c" stroke-width="3"/><path d="M20 99H110" fill="none" stroke="#f7fcff" stroke-width="5"/><g transform="translate(36 25) scale(0.7)"><path d="M0-10Q1-1 10 0Q1 1 0 10Q-1 1-10 0Q-1-1 0-10Z" fill="#ffd35c"/></g>
+  </g>
+  </g>
+  <text x="193" y="65" fill="#73e5b3" font-family="Inter, -apple-system, BlinkMacSystemFont, Arial, sans-serif" font-weight="700" font-size="19" letter-spacing="3">LINEAR BITS   /   BUSINESS</text>
+  <text x="190" y="138" fill="#f8fafc" font-family="Inter, -apple-system, BlinkMacSystemFont, Arial, sans-serif" font-weight="700" font-size="64" letter-spacing="-2.1">Linear ERP</text>
+  <g transform="translate(843 15) scale(.855)" stroke-linecap="round" stroke-linejoin="round"><path d="M30 114l33-16.5 33 16.5v33l-33 16.5-33-16.5Z" fill="#102032" stroke="#73e5b3" stroke-width="3" opacity="1"/><path d="M30 114l33-16.5 33 16.5-33 16.5Z" fill="#73e5b3" stroke="#73e5b3" stroke-width="3" opacity="1"/><path d="M63 130.5v33" fill="none" stroke="#73e5b3" stroke-width="2" opacity="1"/><path d="M49.14 105.09l33 16.5" fill="none" stroke="#102032" stroke-width="6" opacity="1"/><path d="M140 114l33-16.5 33 16.5v33l-33 16.5-33-16.5Z" fill="#102032" stroke="#73e5b3" stroke-width="3" opacity="1"/><path d="M140 114l33-16.5 33 16.5-33 16.5Z" fill="#73e5b3" stroke="#73e5b3" stroke-width="3" opacity="1"/><path d="M173 130.5v33" fill="none" stroke="#73e5b3" stroke-width="2" opacity="1"/><path d="M159.14 105.09l33 16.5" fill="none" stroke="#102032" stroke-width="6" opacity="1"/><path d="M74 53l44-22.0 44 22.0v44l-44 22.0-44-22.0Z" fill="#102032" stroke="#73e5b3" stroke-width="3" opacity="1"/><path d="M74 53l44-22.0 44 22.0-44 22.0Z" fill="#73e5b3" stroke="#73e5b3" stroke-width="3" opacity="1"/><path d="M118 75.0v44" fill="none" stroke="#73e5b3" stroke-width="2" opacity="1"/><path d="M99.52 41.12l44 22.0" fill="none" stroke="#102032" stroke-width="6" opacity="1"/><path d="M33 80V43H54M180 43h27V80M100 155H136" fill="none" stroke="#f6fbff" stroke-width="2" opacity="1"/><circle cx="32" cy="80" r="5" fill="#ffce76"/><circle cx="207" cy="80" r="5" fill="#ffce76"/></g>
+</svg>
