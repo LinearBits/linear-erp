@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="154" viewBox="0 0 720 154" role="img" aria-label="Take an order → Check stock → Review sales">
+<rect width="720" height="154" rx="20" fill="#101d2d"/>
+<circle cx="120" cy="39" r="21" fill="#73e5b3"/><text x="120" y="48" fill="#0d1826" font-family="Inter, -apple-system, BlinkMacSystemFont, Arial, sans-serif" font-weight="700" font-size="25" text-anchor="middle">1</text>
+<path d="M170 39h140m-10-10 10 10-10 10" stroke="#73e5b3" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<text x="120" y="96" fill="#f8fafc" font-family="Inter, -apple-system, BlinkMacSystemFont, Arial, sans-serif" font-weight="700" font-size="28" text-anchor="middle">Take</text>
+<text x="120" y="129" fill="#f8fafc" font-family="Inter, -apple-system, BlinkMacSystemFont, Arial, sans-serif" font-weight="700" font-size="28" text-anchor="middle">an order</text>
+<circle cx="360" cy="39" r="21" fill="#73e5b3"/><text x="360" y="48" fill="#0d1826" font-family="Inter, -apple-system, BlinkMacSystemFont, Arial, sans-serif" font-weight="700" font-size="25" text-anchor="middle">2</text>
+<path d="M410 39h140m-10-10 10 10-10 10" stroke="#73e5b3" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<text x="360" y="96" fill="#f8fafc" font-family="Inter, -apple-system, BlinkMacSystemFont, Arial, sans-serif" font-weight="700" font-size="28" text-anchor="middle">Check</text>
+<text x="360" y="129" fill="#f8fafc" font-family="Inter, -apple-system, BlinkMacSystemFont, Arial, sans-serif" font-weight="700" font-size="28" text-anchor="middle">stock</text>
+<circle cx="600" cy="39" r="21" fill="#73e5b3"/><text x="600" y="48" fill="#0d1826" font-family="Inter, -apple-system, BlinkMacSystemFont, Arial, sans-serif" font-weight="700" font-size="25" text-anchor="middle">3</text>
+<text x="600" y="96" fill="#f8fafc" font-family="Inter, -apple-system, BlinkMacSystemFont, Arial, sans-serif" font-weight="700" font-size="28" text-anchor="middle">Review</text>
+<text x="600" y="129" fill="#f8fafc" font-family="Inter, -apple-system, BlinkMacSystemFont, Arial, sans-serif" font-weight="700" font-size="28" text-anchor="middle">sales</text>
+</svg>

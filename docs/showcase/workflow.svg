@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 104" width="1080" height="104" role="img" aria-label="Take an order → Check stock → Review sales">
+<rect width="1080" height="104" rx="18" fill="#101d2d"/>
+<circle cx="42" cy="52" r="21" fill="#73e5b3"/><text x="42" y="60" fill="#0d1826" font-family="Inter, -apple-system, BlinkMacSystemFont, Arial, sans-serif" font-weight="700" font-size="23" text-anchor="middle">1</text><text x="75" y="61" fill="#f8fafc" font-family="Inter, -apple-system, BlinkMacSystemFont, Arial, sans-serif" font-weight="700" font-size="26" >Take an order</text>
+<path d="M319 52h27m-10-10 10 10-10 10" fill="none" stroke="#73e5b3" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="402" cy="52" r="21" fill="#73e5b3"/><text x="402" y="60" fill="#0d1826" font-family="Inter, -apple-system, BlinkMacSystemFont, Arial, sans-serif" font-weight="700" font-size="23" text-anchor="middle">2</text><text x="435" y="61" fill="#f8fafc" font-family="Inter, -apple-system, BlinkMacSystemFont, Arial, sans-serif" font-weight="700" font-size="26" >Check stock</text>
+<path d="M679 52h27m-10-10 10 10-10 10" fill="none" stroke="#73e5b3" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="762" cy="52" r="21" fill="#73e5b3"/><text x="762" y="60" fill="#0d1826" font-family="Inter, -apple-system, BlinkMacSystemFont, Arial, sans-serif" font-weight="700" font-size="23" text-anchor="middle">3</text><text x="795" y="61" fill="#f8fafc" font-family="Inter, -apple-system, BlinkMacSystemFont, Arial, sans-serif" font-weight="700" font-size="26" >Review sales</text>
+</svg>
