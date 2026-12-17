@@ -35,9 +35,20 @@ var defaultEntityTypes = map[string][]string{
 	"sales.discount_approval":     {"SalesOrder", "Quotation"},
 	"commissions.calculate":       {"Employee", "SalesOrder", "CommissionEntry"},
 	"finance.payment_terms":       {"Invoice", "Customer"},
-	"finance.payment_allocation":  {"Payment", "Invoice"},
-	"hr.leave.policy":             {"LeaveRequest", "LeaveType"},
-	"inventory.reorder.policy":    {"Product", "ProductVariant"},
+	"finance.payment_allocation":    {"Payment", "Invoice"},
+	"hr.leave.policy":               {"LeaveRequest", "LeaveType"},
+	"inventory.reorder.policy":      {"Product", "ProductVariant"},
+	"budgeting.overage_policy":      {"Budget", "BudgetLine"},
+	"inventory.adjustment_policy":   {"StockAdjustment", "StockCount"},
+	"scheduling.roster_policy":      {"Schedule", "Shift"},
+	"finance.expense_policy":        {"Expense"},
+	"purchasing.po_policy":          {"PurchaseOrder", "RFQ"},
+	"timesheets.overtime_policy":    {"Timesheet", "TimesheetEntry"},
+	"rma.eligibility_policy":        {"RmaRequest", "RmaItem"},
+	"support.sla_policy":            {"SupportCase", "Ticket"},
+	"bookings.cancellation_policy":  {"Appointment", "BookingService"},
+	"subscriptions.dunning_policy":  {"CustomerSubscription", "SubscriptionPlan"},
+	"receiving.variance_policy":     {"GoodsReceipt", "PurchaseOrder"},
 }
 
 // DefaultEntityTypesForKey returns catalog default entity links for a logic key.

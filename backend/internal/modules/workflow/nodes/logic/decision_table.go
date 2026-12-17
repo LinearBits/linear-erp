@@ -33,7 +33,7 @@ func (DecisionTableNode) Execute(nc nodes.NodeContext) (nodes.NodeResult, error)
 		return nodes.NodeResult{Error: requestError}, nil
 	}
 
-	jdm, loadError := loadDecisionTableNodeJDM(nc.Ctx, nc.Env, request)
+	jdm, source, loadError := loadDecisionTableNodeJDM(nc.Ctx, nc.Env, request)
 	if loadError != "" {
 		return nodes.NodeResult{Error: loadError}, nil
 	}
@@ -43,10 +43,18 @@ func (DecisionTableNode) Execute(nc nodes.NodeContext) (nodes.NodeResult, error)
 		return nodes.NodeResult{Error: err.Error()}, nil
 	}
 	result := explained.Result
+	trace := map[string]any{
+		"tableId": request.tableID,
+		"source":  source,
+		"steps":   explained.Trace,
+	}
+	if explained.Duration != "" {
+		trace["duration"] = explained.Duration
+	}
 	return nodes.NodeResult{Outputs: map[string]any{
 		"output":  result,
 		"context": mergeDecisionTableContext(request.input, result),
-		"trace":   map[string]any{"tableId": request.tableID, "steps": explained.Trace},
+		"trace":   trace,
 	}}, nil
 }
 

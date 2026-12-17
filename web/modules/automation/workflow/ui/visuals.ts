@@ -15,6 +15,7 @@ import {
   Split,
   SquareFunction,
   StickyNote,
+  Table2,
   Zap,
   type LucideIcon,
 } from 'lucide-react';
@@ -64,6 +65,7 @@ const ACTION_ICONS: Readonly<Record<string, LucideIcon>> = {
   delete_record: Database,
   find_record: Database,
   business_rule: Scale,
+  decision_table: Table2,
   request_approval: CircleCheck,
   create_task: ListChecks,
   assign_task: ListChecks,

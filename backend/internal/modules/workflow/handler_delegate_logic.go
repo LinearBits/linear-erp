@@ -170,6 +170,10 @@ func (a *logicServiceAdapter) ListLogicCatalogFiltered(ctx context.Context, enti
 	return filterCatalogByEntityType(entries, entityType), nil
 }
 
+func (a *logicServiceAdapter) ListAllDecisionTables(ctx context.Context) (any, error) {
+	return a.svc.ListAllCompanyDecisionTables(ctx)
+}
+
 func (a *logicServiceAdapter) ListDecisionTables(ctx context.Context, logicKey string) (any, error) {
 	return a.svc.ListDecisionTables(ctx, logicKey)
 }

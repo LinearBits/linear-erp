@@ -10,7 +10,7 @@ import (
 func TestLogicCatalog_HasExpectedPrimaryAndExtendedScope(t *testing.T) {
 	const (
 		expectedPrimary  = 13
-		expectedExtended = 7
+		expectedExtended = 18
 	)
 
 	all := LogicCatalog()

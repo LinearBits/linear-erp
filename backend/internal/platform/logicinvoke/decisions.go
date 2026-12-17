@@ -153,8 +153,11 @@ func decisionOutcome(out map[string]any) string {
 		return pick(v, "valid", "rejected")
 	}
 	if v, ok := out["allowed"].(bool); ok {
-		if v && truthy(out, "require_manager", "requires_manager", "requires_manager_pin") {
+		if v && truthy(out, "require_manager", "requires_manager", "requires_manager_pin", "requires_approval") {
 			return "manager_required"
+		}
+		if action, ok := out["action"].(string); ok && strings.TrimSpace(action) != "" {
+			return strings.TrimSpace(action)
 		}
 		return pick(v, "allowed", "refused")
 	}
@@ -164,10 +167,13 @@ func decisionOutcome(out map[string]any) string {
 	if truthy(out, "auto_approve") {
 		return "auto_approved"
 	}
-	if truthy(out, "require_manager", "requires_manager", "requires_manager_pin") {
+	if truthy(out, "require_manager", "requires_manager", "requires_manager_pin", "requires_approval") {
 		return "manager_required"
 	}
 	if action, ok := out["variance_action"].(string); ok && strings.TrimSpace(action) != "" {
+		return strings.TrimSpace(action)
+	}
+	if action, ok := out["action"].(string); ok && strings.TrimSpace(action) != "" {
 		return strings.TrimSpace(action)
 	}
 	if v, ok := out["reorder"].(bool); ok {

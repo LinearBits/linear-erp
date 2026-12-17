@@ -4,20 +4,32 @@
       "id": "5757b3e7-d4f1-4dfa-86c3-2f78ec915bdb",
       "type": "inputNode",
       "position": { "x": 120, "y": 48 },
-      "name": "Pricing Min Price Guard input"
+      "name": "Minimum price guard input"
     },
     {
       "id": "6d9f909a-2e61-4fca-ab2d-714e126191bf",
       "type": "decisionTableNode",
       "position": { "x": 120, "y": 228 },
-      "name": "Pricing Min Price Guard",
+      "name": "Minimum price guard",
       "content": {
         "hitPolicy": "first",
         "inputs": [
           {
-            "field": "amount",
-            "id": "inpAmount",
-            "name": "Amount",
+            "field": "min_price",
+            "id": "inpMinPrice",
+            "name": "Minimum price",
+            "type": "expression"
+          },
+          {
+            "field": "final_price",
+            "id": "inpFinalPrice",
+            "name": "Final price",
+            "type": "expression"
+          },
+          {
+            "field": "quantity",
+            "id": "inpQty",
+            "name": "Quantity",
             "type": "expression"
           }
         ],
@@ -29,6 +41,12 @@
             "type": "expression"
           },
           {
+            "field": "floor_price",
+            "id": "outFloor",
+            "name": "Floor price",
+            "type": "expression"
+          },
+          {
             "field": "reason",
             "id": "outReason",
             "name": "Reason",
@@ -37,16 +55,28 @@
         ],
         "rules": [
           {
+            "_id": "rule-below-min-price",
+            "inpMinPrice": "> 0",
+            "inpFinalPrice": "< min_price",
+            "inpQty": "",
+            "outAllowed": "false",
+            "outFloor": "min_price",
+            "outReason": "\"below_min_price\""
+          },
+          {
             "_id": "rule-default-allow",
-            "inpAmount": "",
+            "inpMinPrice": "",
+            "inpFinalPrice": "",
+            "inpQty": "",
             "outAllowed": "true",
+            "outFloor": "min_price ?? 0",
             "outReason": "\"\""
           }
         ]
       }
     },
     {
-      "id": "c23c8b49-63e2-4a43-bee2-5b3ef9ae4297",
+      "id": "e104fb00-6938-4ff0-b2d1-62df6b5f5c63",
       "type": "outputNode",
       "position": { "x": 120, "y": 408 },
       "name": "Response"
@@ -63,7 +93,7 @@
       "id": "edge-table-out",
       "sourceId": "6d9f909a-2e61-4fca-ab2d-714e126191bf",
       "type": "edge",
-      "targetId": "c23c8b49-63e2-4a43-bee2-5b3ef9ae4297"
+      "targetId": "e104fb00-6938-4ff0-b2d1-62df6b5f5c63"
     }
   ]
 }

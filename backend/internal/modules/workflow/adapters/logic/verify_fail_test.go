@@ -28,7 +28,7 @@ func TestLogicHTTPVerifyTenantFailure(t *testing.T) {
 		h.ListLogicRevisions,
 		h.ListLogicTemplates, h.ExportLogicBundle, h.ImportLogicBundle,
 		h.SaveLogicBundleTemplate, h.InstallLogicTemplate, h.ValidateLogicBundle,
-		h.GetLogicPlatformDefault, h.ListLogicCatalog, h.ListDecisionTables,
+		h.GetLogicPlatformDefault, h.ListLogicCatalog, h.ListAllDecisionTables, h.ListDecisionTables,
 		h.CreateDecisionTable, h.GetDecisionTable, h.UpdateDecisionTable,
 		h.DeleteDecisionTable, h.EvaluateDecisionTable,
 		h.StartLogicProcess, h.ListScopedLogicProcessRuns, h.ListLogicProcessRuns,

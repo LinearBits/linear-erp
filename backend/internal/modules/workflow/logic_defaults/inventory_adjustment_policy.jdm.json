@@ -1,0 +1,62 @@
+{
+  "nodes": [
+    {
+      "id": "b1000002-0001-4000-8000-000000000001",
+      "type": "inputNode",
+      "position": { "x": 120, "y": 48 },
+      "name": "Stock adjustment policy input"
+    },
+    {
+      "id": "b1000002-0001-4000-8000-000000000002",
+      "type": "decisionTableNode",
+      "position": { "x": 120, "y": 228 },
+      "name": "Stock adjustment policy",
+      "content": {
+        "hitPolicy": "first",
+        "inputs": [
+          { "field": "role_limit", "id": "inpRoleLimit", "name": "Role limit", "type": "expression" },
+          { "field": "quantity_delta", "id": "inpQtyDelta", "name": "Quantity change", "type": "expression" },
+          { "field": "value_at_cost", "id": "inpValue", "name": "Value at cost", "type": "expression" }
+        ],
+        "outputs": [
+          { "field": "allowed", "id": "outAllowed", "name": "Allowed", "type": "expression" },
+          { "field": "requires_approval", "id": "outApproval", "name": "Requires approval", "type": "expression" },
+          { "field": "max_qty", "id": "outMaxQty", "name": "Max quantity", "type": "expression" },
+          { "field": "reason", "id": "outReason", "name": "Reason", "type": "expression" }
+        ],
+        "rules": [
+          {
+            "_id": "rule-over-role-limit",
+            "inpRoleLimit": "> 0",
+            "inpQtyDelta": "> role_limit",
+            "inpValue": "",
+            "outAllowed": "true",
+            "outApproval": "true",
+            "outMaxQty": "role_limit",
+            "outReason": "\"exceeds_role_limit\""
+          },
+          {
+            "_id": "rule-default-allow",
+            "inpRoleLimit": "",
+            "inpQtyDelta": "",
+            "inpValue": "",
+            "outAllowed": "true",
+            "outApproval": "false",
+            "outMaxQty": "role_limit ?? 0",
+            "outReason": "\"\""
+          }
+        ]
+      }
+    },
+    {
+      "id": "b1000002-0001-4000-8000-000000000003",
+      "type": "outputNode",
+      "position": { "x": 120, "y": 408 },
+      "name": "Response"
+    }
+  ],
+  "edges": [
+    { "id": "edge-in-table", "sourceId": "b1000002-0001-4000-8000-000000000001", "type": "edge", "targetId": "b1000002-0001-4000-8000-000000000002" },
+    { "id": "edge-table-out", "sourceId": "b1000002-0001-4000-8000-000000000002", "type": "edge", "targetId": "b1000002-0001-4000-8000-000000000003" }
+  ]
+}

@@ -10,6 +10,7 @@ import {
 } from '../lib/actions';
 import { KIND_TITLES } from '../lib/graph';
 import type { WorkflowNodeData } from '../lib/types';
+import { DecisionTablePicker } from './DecisionTablePicker';
 import { MONO_CLS, SELECT_CLS, type Patch } from './fieldKit';
 import { RulePicker } from './RulePicker';
 
@@ -35,11 +36,13 @@ function ActionFieldInput({
   value,
   stepId,
   onValue,
+  onFillSample,
 }: {
   readonly field: ActionField;
   readonly value: unknown;
   readonly stepId?: string | undefined;
   readonly onValue: (value: unknown) => void;
+  readonly onFillSample?: ((sample: Record<string, unknown>) => void) | undefined;
 }) {
   const required = Boolean(f.required);
   const textValue = value === undefined || value === null ? '' : String(value);
@@ -52,6 +55,17 @@ function ActionFieldInput({
           value={value}
           stepId={stepId}
           onValue={onValue}
+        />
+      );
+    case 'decisionTable':
+      return (
+        <DecisionTablePicker
+          label={f.label}
+          required={required}
+          value={value}
+          stepId={stepId}
+          onValue={onValue}
+          onFillSample={onFillSample}
         />
       );
     case 'select':
@@ -171,6 +185,11 @@ export function ActionFields({
             value={params[f.name]}
             stepId={stepId}
             onValue={(value) => onChange({ params: { ...params, [f.name]: value } })}
+            onFillSample={
+              f.kind === 'decisionTable'
+                ? (sample) => onChange({ params: { ...params, input: sample } })
+                : undefined
+            }
           />
         ))}
       {action && (

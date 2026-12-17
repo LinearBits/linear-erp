@@ -1,0 +1,72 @@
+{
+  "nodes": [
+    {
+      "id": "b1000004-0001-4000-8000-000000000001",
+      "type": "inputNode",
+      "position": { "x": 120, "y": 48 },
+      "name": "Expense policy input"
+    },
+    {
+      "id": "b1000004-0001-4000-8000-000000000002",
+      "type": "decisionTableNode",
+      "position": { "x": 120, "y": 228 },
+      "name": "Expense policy",
+      "content": {
+        "hitPolicy": "first",
+        "inputs": [
+          { "field": "amount", "id": "inpAmount", "name": "Amount", "type": "expression" },
+          { "field": "has_receipt", "id": "inpReceipt", "name": "Has receipt", "type": "expression" },
+          { "field": "category", "id": "inpCategory", "name": "Category", "type": "expression" }
+        ],
+        "outputs": [
+          { "field": "allowed", "id": "outAllowed", "name": "Allowed", "type": "expression" },
+          { "field": "requires_receipt", "id": "outReqReceipt", "name": "Requires receipt", "type": "expression" },
+          { "field": "auto_approve", "id": "outAuto", "name": "Auto approve", "type": "expression" },
+          { "field": "reason", "id": "outReason", "name": "Reason", "type": "expression" }
+        ],
+        "rules": [
+          {
+            "_id": "rule-invalid-amount",
+            "inpAmount": "<= 0",
+            "inpReceipt": "",
+            "inpCategory": "",
+            "outAllowed": "false",
+            "outReqReceipt": "false",
+            "outAuto": "false",
+            "outReason": "\"invalid_amount\""
+          },
+          {
+            "_id": "rule-high-value-receipt",
+            "inpAmount": ">= 1000",
+            "inpReceipt": "false",
+            "inpCategory": "",
+            "outAllowed": "true",
+            "outReqReceipt": "true",
+            "outAuto": "false",
+            "outReason": "\"receipt_recommended\""
+          },
+          {
+            "_id": "rule-default-allow",
+            "inpAmount": "",
+            "inpReceipt": "",
+            "inpCategory": "",
+            "outAllowed": "true",
+            "outReqReceipt": "false",
+            "outAuto": "false",
+            "outReason": "\"\""
+          }
+        ]
+      }
+    },
+    {
+      "id": "b1000004-0001-4000-8000-000000000003",
+      "type": "outputNode",
+      "position": { "x": 120, "y": 408 },
+      "name": "Response"
+    }
+  ],
+  "edges": [
+    { "id": "edge-in-table", "sourceId": "b1000004-0001-4000-8000-000000000001", "type": "edge", "targetId": "b1000004-0001-4000-8000-000000000002" },
+    { "id": "edge-table-out", "sourceId": "b1000004-0001-4000-8000-000000000002", "type": "edge", "targetId": "b1000004-0001-4000-8000-000000000003" }
+  ]
+}

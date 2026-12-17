@@ -76,8 +76,9 @@ func isResolvedTableRef(ref string) bool {
 // ResolveSource returns what an evaluation of logicKey runs.
 //
 // The production source of a key is read once per business operation
-// (rulecache): a sale of thirty lines evaluates its pricing rule thirty times
-// against one read of the definition. Drafts are always read fresh.
+// (rulecache) and, when cross-request caching is enabled, reused across
+// requests for a short TTL with immediate invalidation on publish/restore.
+// Drafts are always read fresh.
 func (s *Service) ResolveSource(ctx context.Context, logicKey string, requirePublished bool) (*Source, error) {
 	if s.hooks.CatalogEntryByKey(logicKey) == nil {
 		return nil, s.hooks.ErrNotFound()
@@ -86,7 +87,9 @@ func (s *Service) ResolveSource(ctx context.Context, logicKey string, requirePub
 		return s.draftSource(ctx, logicKey)
 	}
 	src, err := rulecache.Load(ctx, cachedSourceKind, logicKey, func() (*Source, error) {
-		return s.productionSource(ctx, logicKey)
+		return s.sourceCache.getOrLoadSource(ctx, logicKey, func() (*Source, error) {
+			return s.productionSource(ctx, logicKey)
+		})
 	})
 	if err != nil {
 		return nil, err
@@ -102,6 +105,7 @@ func (s *Service) ResolveSource(ctx context.Context, logicKey string, requirePub
 const (
 	cachedSourceKind       = "logic.source"
 	cachedInheritedJDMKind = "logic.inherited_table"
+	cachedPublishedJDMKind = "logic.published_table"
 )
 
 // productionSource is the company's published revision, or the inherited
@@ -333,6 +337,32 @@ func (s *Service) WorkflowTableJDM(ctx context.Context, tableID string) ([]byte,
 	}
 }
 
+// WorkflowTableJDMForTest loads a decision table for a workflow test run: it
+// prefers the published snapshot so test runs match production, and falls back
+// to the company's draft table when the rule has not been published yet.
+// Resolved references and synthetic placeholders are still rejected.
+func (s *Service) WorkflowTableJDMForTest(ctx context.Context, tableID string) ([]byte, string, error) {
+	tableID = strings.TrimSpace(tableID)
+	switch {
+	case isResolvedTableRef(tableID):
+		return nil, "", apperr.Validation(fmt.Sprintf("decision table %q is not a table id", tableID))
+	case decisiontable.IsSyntheticTableID(tableID):
+		return nil, "", apperr.Validation(fmt.Sprintf("decision table %q is a template placeholder, not a stored table", tableID))
+	}
+	jdm, err := s.publishedTableJDM(ctx, tableID)
+	if err == nil {
+		return jdm, "published", nil
+	}
+	if !apperr.IsConflict(err) {
+		return nil, "", err
+	}
+	draftJDM, draftErr := s.repo.GetDecisionTableJDM(ctx, tableID)
+	if draftErr != nil {
+		return nil, "", err
+	}
+	return draftJDM, "draft", nil
+}
+
 func (s *Service) snapshotTableJDM(ctx context.Context, revisionID, tableID string) ([]byte, error) {
 	snap, err := s.snapshot(ctx, revisionID)
 	if err != nil {
@@ -348,30 +378,36 @@ func (s *Service) snapshotTableJDM(ctx context.Context, revisionID, tableID stri
 
 func (s *Service) inheritedTableJDM(ctx context.Context, logicKey string) ([]byte, error) {
 	return rulecache.Load(ctx, cachedInheritedJDMKind, logicKey, func() ([]byte, error) {
-		bundle, err := s.hooks.InheritedBundle(ctx, logicKey)
-		if err != nil {
-			return nil, err
-		}
-		if len(bundle.Tables) == 0 {
-			return nil, apperr.NotFoundMsg(fmt.Sprintf("logic %q has no template decision table", logicKey))
-		}
-		return decisiontable.MarshalDecisionTableContent(bundle.Tables[0].Content)
+		return s.sourceCache.getOrLoadInheritedTable(ctx, logicKey, func() ([]byte, error) {
+			bundle, err := s.hooks.InheritedBundle(ctx, logicKey)
+			if err != nil {
+				return nil, err
+			}
+			if len(bundle.Tables) == 0 {
+				return nil, apperr.NotFoundMsg(fmt.Sprintf("logic %q has no template decision table", logicKey))
+			}
+			return decisiontable.MarshalDecisionTableContent(bundle.Tables[0].Content)
+		})
 	})
 }
 
 func (s *Service) publishedTableJDM(ctx context.Context, tableID string) ([]byte, error) {
-	fragment, err := json.Marshal(map[string]any{"tables": []map[string]string{{"id": tableID}}})
-	if err != nil {
-		return nil, fmt.Errorf("encode table lookup: %w", err)
-	}
-	ref, ok, err := s.hooks.Revisions.FindPublishedContaining(ctx, coderevision.ResourceLogic, fragment)
-	if err != nil {
-		return nil, err
-	}
-	if !ok {
-		return nil, apperr.Conflict(fmt.Sprintf("decision table %q is not published; publish its logic rule to use it in workflows", tableID))
-	}
-	return s.snapshotTableJDM(ctx, ref.ID, tableID)
+	return rulecache.Load(ctx, cachedPublishedJDMKind, tableID, func() ([]byte, error) {
+		return s.sourceCache.getOrLoadPublishedTable(ctx, tableID, func() ([]byte, error) {
+			fragment, err := json.Marshal(map[string]any{"tables": []map[string]string{{"id": tableID}}})
+			if err != nil {
+				return nil, fmt.Errorf("encode table lookup: %w", err)
+			}
+			ref, ok, err := s.hooks.Revisions.FindPublishedContaining(ctx, coderevision.ResourceLogic, fragment)
+			if err != nil {
+				return nil, err
+			}
+			if !ok {
+				return nil, apperr.Conflict(fmt.Sprintf("decision table %q is not published; publish its logic rule to use it in workflows", tableID))
+			}
+			return s.snapshotTableJDM(ctx, ref.ID, tableID)
+		})
+	})
 }
 
 // snapshot returns the content of a logic revision that is or was live for

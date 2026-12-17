@@ -8,7 +8,7 @@ import { DecisionTableEditor } from '../decision-table/DecisionTableEditor';
 import type { DecisionTableDoc } from '../decision-table/model';
 import { StoredTableView } from '../decision-table/StoredTableView';
 import type { LockedTable } from '../decision-table/useTableDraft';
-import type { DecisionTableRow, DecisionTableState } from '../lib/logicStudio';
+import type { DecisionTableRow, DecisionTableState, LintIssue } from '../lib/logicStudio';
 import { ReadGate, type ReadState } from '../ui/ReadGate';
 
 const TABLE_STATES: Readonly<
@@ -46,6 +46,7 @@ export function DecisionTablesTab({
   onToTree,
   onEvaluateDraft,
   scenario = {},
+  rowIssues,
 }: {
   /** Changes whenever another table (or a new one) is loaded into the editor. */
   readonly session: number;
@@ -85,6 +86,8 @@ export function DecisionTablesTab({
     ((content: unknown, input: Record<string, unknown>) => Promise<unknown>) | undefined;
   /** A request the rule accepts, to start a scenario from. */
   readonly scenario?: Readonly<Record<string, unknown>> | undefined;
+  /** Row-level lint diagnostics keyed by 1-based row number. */
+  readonly rowIssues?: ReadonlyMap<number, readonly LintIssue[]> | undefined;
 }) {
   const trees = useMemo(
     () => new Set((tables ?? []).filter((t) => isTreeDocument(t.content)).map((t) => t.id)),
@@ -249,6 +252,7 @@ export function DecisionTablesTab({
             saveLabel={editingId ? 'Update table' : 'Create table'}
             onServerEvaluate={onServerEvaluate}
             onJsonPending={onJsonPending}
+            rowIssues={rowIssues}
           />
         )}
       </ErpSection>

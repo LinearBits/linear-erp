@@ -168,7 +168,15 @@ export interface ModuleGroup {
   readonly rules: readonly LogicRule[];
 }
 
-/** Rules grouped by module, modules and rules in title order. */
+export const CUSTOM_RULE_PREFIX = 'custom.';
+
+/** True when `rule` (or its key) is a company-defined standalone custom table. */
+export function isCustomRule(ruleOrKey: string | Pick<LogicRule, 'key' | 'module'>): boolean {
+  if (typeof ruleOrKey === 'string') return ruleOrKey.startsWith(CUSTOM_RULE_PREFIX);
+  return ruleOrKey.module === 'custom' || ruleOrKey.key.startsWith(CUSTOM_RULE_PREFIX);
+}
+
+/** Rules grouped by module, custom tables first, then modules and rules in title order. */
 export function groupByModule(rules: readonly LogicRule[]): ModuleGroup[] {
   const byModule = new Map<string, LogicRule[]>();
   for (const rule of rules) {
@@ -177,7 +185,11 @@ export function groupByModule(rules: readonly LogicRule[]): ModuleGroup[] {
     byModule.set(rule.module, list);
   }
   return [...byModule.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
+    .sort(([a], [b]) => {
+      if (a === 'custom' && b !== 'custom') return -1;
+      if (b === 'custom' && a !== 'custom') return 1;
+      return a.localeCompare(b);
+    })
     .map(([module, list]) => ({
       module,
       rules: [...list].sort((a, b) => a.title.localeCompare(b.title)),

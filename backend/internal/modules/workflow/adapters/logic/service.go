@@ -27,6 +27,7 @@ type LogicService interface {
 	ListPlatformLogicCatalog(ctx context.Context) any
 	ValidatePlatformLogicBundle(ctx context.Context, logicKey string) (any, error)
 	ListLogicCatalogFiltered(ctx context.Context, entityType string) (any, error)
+	ListAllDecisionTables(ctx context.Context) (any, error)
 	ListDecisionTables(ctx context.Context, logicKey string) (any, error)
 	CreateDecisionTable(ctx context.Context, logicKey string, req UpsertDecisionTableRequest) (any, error)
 	GetDecisionTable(ctx context.Context, id string) (any, error)

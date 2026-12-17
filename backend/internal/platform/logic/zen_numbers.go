@@ -25,6 +25,12 @@ func engineInput(input any) (json.RawMessage, error) {
 	if err != nil {
 		return nil, fmt.Errorf("decision input is not JSON: %w", err)
 	}
+	// Fast path: json.Marshal emits valid JSON; if every number token is at
+	// most 15 bytes and has no exponent, engineNumber leaves every value
+	// unchanged so we avoid decoding and re-marshaling the whole object tree.
+	if !needsNumberSanitization(raw) {
+		return json.RawMessage(raw), nil
+	}
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.UseNumber()
 	var value any
@@ -36,6 +42,48 @@ func engineInput(input any) (json.RawMessage, error) {
 		return nil, err
 	}
 	return json.Marshal(value)
+}
+
+// needsNumberSanitization scans valid JSON bytes without allocating and
+// returns true if any JSON number token exceeds 15 characters or uses
+// scientific notation (e/E). String literals are skipped verbatim.
+func needsNumberSanitization(raw []byte) bool {
+	for i := 0; i < len(raw); i++ {
+		c := raw[i]
+		if c == '"' {
+			i++
+			for i < len(raw) {
+				if raw[i] == '\\' {
+					i += 2
+					continue
+				}
+				if raw[i] == '"' {
+					break
+				}
+				i++
+			}
+			continue
+		}
+		if c == '-' || (c >= '0' && c <= '9') {
+			start := i
+			for i < len(raw) {
+				ch := raw[i]
+				if ch == 'e' || ch == 'E' {
+					return true
+				}
+				if (ch >= '0' && ch <= '9') || ch == '.' || ch == '-' || ch == '+' {
+					i++
+					continue
+				}
+				break
+			}
+			if i-start > 15 {
+				return true
+			}
+			i-- // outer loop increments i
+		}
+	}
+	return false
 }
 
 func engineNumbers(value any, path string) (any, error) {

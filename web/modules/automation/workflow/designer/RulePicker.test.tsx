@@ -90,6 +90,22 @@ describe('RulePicker', () => {
     expect(screen.getByText(/Uses the workspace default until/)).toBeTruthy();
   });
 
+  it('warns that an unpublished custom table must be published for live runs', () => {
+    mocks.rules = [
+      rule('custom.shipping_tier', {
+        title: 'Shipping tier',
+        module: 'custom',
+        source: 'company',
+        published: false,
+      }),
+    ];
+    renderPicker('custom.shipping_tier');
+    expect(screen.getByRole('group', { name: 'Custom tables' })).toBeTruthy();
+    expect(
+      screen.getByText(/Draft custom table — publish in Logic Studio before running live/),
+    ).toBeTruthy();
+  });
+
   it('flags a key that is not in the catalog and keeps it', () => {
     mocks.rules = [rule('sales.credit_check')];
     renderPicker('sales.gone');

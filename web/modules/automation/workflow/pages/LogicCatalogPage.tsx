@@ -201,11 +201,15 @@ export default function LogicCatalogPage() {
             <ErpSection
               key={group.module}
               id={`logic-${group.module}`}
-              title={humanize(group.module)}
+              title={group.module === 'custom' ? 'Custom tables' : humanize(group.module)}
               count={group.rules.length}
               padded
             >
-              <ErpGrid as="ul" min={RULE_GRID_MIN} label={`${humanize(group.module)} rules`}>
+              <ErpGrid
+                as="ul"
+                min={RULE_GRID_MIN}
+                label={`${group.module === 'custom' ? 'Custom tables' : humanize(group.module)} rules`}
+              >
                 {ruleCards(group.rules)}
               </ErpGrid>
             </ErpSection>

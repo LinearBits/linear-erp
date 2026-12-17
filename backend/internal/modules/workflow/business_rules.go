@@ -17,7 +17,7 @@ import (
 // steps and waits). The decision is recorded with the rule's other
 // executions.
 func (s *Service) RunBusinessRule(ctx context.Context, ruleKey string, input map[string]any) (nodes.BusinessRuleDecision, error) {
-	entry := workflowcatalog.EntryByKey(ruleKey)
+	entry := workflowcatalog.EntryOrCustomByKey(ruleKey)
 	switch {
 	case entry == nil:
 		return nodes.BusinessRuleDecision{}, apperr.BadRequest(fmt.Sprintf("%q is not a business rule", ruleKey))
@@ -37,4 +37,23 @@ func (s *Service) RunBusinessRule(ctx context.Context, ruleKey string, input map
 		decision.Path = path
 	}
 	return decision, nil
+}
+
+// RunBusinessRuleForTest is RunBusinessRule for workflow test runs: it runs
+// the published rule first and falls back to the company draft when the rule
+// (such as a newly created custom table) has not been published yet.
+func (s *Service) RunBusinessRuleForTest(ctx context.Context, ruleKey string, input map[string]any) (nodes.BusinessRuleDecision, error) {
+	decision, err := s.RunBusinessRule(ctx, ruleKey, input)
+	if err == nil || !apperr.IsConflict(err) {
+		return decision, err
+	}
+	resp, draftErr := s.ExecuteLogic(ctx, ruleKey, ExecuteLogicRequest{Input: input, RequirePublished: false})
+	if draftErr != nil {
+		return nodes.BusinessRuleDecision{}, err
+	}
+	out := nodes.BusinessRuleDecision{Output: resp.Output, Error: resp.Error, Source: "draft"}
+	if path, ok := resp.Trace["decision_path"]; ok {
+		out.Path = path
+	}
+	return out, nil
 }

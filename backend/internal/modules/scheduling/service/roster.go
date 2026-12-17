@@ -79,7 +79,10 @@ type RulesInput struct {
 }
 
 func (in *RulesInput) resolve() (LaborRules, error) {
-	rules := DefaultLaborRules()
+	return in.resolveWithBase(DefaultLaborRules())
+}
+
+func (in *RulesInput) resolveWithBase(rules LaborRules) (LaborRules, error) {
 	if in == nil {
 		return rules, nil
 	}
@@ -148,7 +151,8 @@ type RosterCheck struct {
 // rosterMargin), so a breach across the schedule's edge is found; approved
 // leave comes from HR, for a caller who may read it.
 func (s *Service) CheckSchedule(ctx context.Context, req RosterCheckRequest) (*RosterCheck, error) {
-	rules, err := req.Rules.resolve()
+	baseRules := laborRulesFromPolicy(ctx, "", "", "", false)
+	rules, err := req.Rules.resolveWithBase(baseRules)
 	if err != nil {
 		return nil, err
 	}
@@ -177,10 +181,12 @@ func (s *Service) CheckSchedule(ctx context.Context, req RosterCheckRequest) (*R
 	rostered := map[string]bool{}
 	own := map[string]bool{}
 	loads := map[string]*EmployeeLoad{}
+	empShifts := map[string][]WorkShift{}
 	out := &RosterCheck{
 		Schedule: schedule, Rules: rules, Violations: []Violation{}, Employees: []EmployeeLoad{}, LeaveChecked: leaveVisible,
 	}
 	for _, shift := range shifts {
+		empShifts[shift.EmployeeID] = append(empShifts[shift.EmployeeID], shift)
 		if shift.ScheduleID != scheduleID {
 			continue
 		}
@@ -199,6 +205,42 @@ func (s *Service) CheckSchedule(ctx context.Context, req RosterCheckRequest) (*R
 	if len(rostered) == 0 {
 		return out, nil
 	}
+	names, deptNames, err := employeeNames(ctx, port, scope)
+	if err != nil {
+		return nil, err
+	}
+	scheduleDept := resolveDepartment(schedule, deptNames)
+	resolvePolicy := rosterPolicyResolver(ctx, req.Rules)
+	empRulesByID := make(map[string]LaborRules, len(rostered))
+	maxMargin := margin
+	for empID := range rostered {
+		p := names[empID]
+		empRole := firstNonEmpty(primaryShiftRole(empShifts[empID], scheduleID), p.jobTitle)
+		empDept := firstNonEmpty(p.department, scheduleDept)
+		empRules := resolvePolicy(empRole, empDept, p.employmentType, hasNightShift(empShifts[empID], period.loc))
+		empRulesByID[empID] = empRules
+		if m := rosterMargin(empRules); m > maxMargin {
+			maxMargin = m
+		}
+	}
+	if maxMargin > margin {
+		if shifts, err = liveShiftsBetween(ctx, port, scope, period.start.Add(-maxMargin), period.end.Add(maxMargin)); err != nil {
+			return nil, err
+		}
+		for empID := range rostered {
+			empOwn := empShifts[empID][:0]
+			for _, shift := range shifts {
+				if shift.EmployeeID == empID {
+					empOwn = append(empOwn, shift)
+				}
+			}
+			p := names[empID]
+			empRole := firstNonEmpty(primaryShiftRole(empOwn, scheduleID), p.jobTitle)
+			empDept := firstNonEmpty(p.department, scheduleDept)
+			empRulesByID[empID] = resolvePolicy(empRole, empDept, p.employmentType, hasNightShift(empOwn, period.loc))
+		}
+		margin = maxMargin
+	}
 	relevant := shifts[:0:0]
 	for _, shift := range shifts {
 		if rostered[shift.EmployeeID] {
@@ -211,7 +253,12 @@ func (s *Service) CheckSchedule(ctx context.Context, req RosterCheckRequest) (*R
 			return nil, err
 		}
 	}
-	for _, v := range CheckRoster(relevant, leaves, rules, period.loc) {
+	for _, v := range CheckRosterWithRules(relevant, leaves, func(empID string, _ []WorkShift) LaborRules {
+		if er, ok := empRulesByID[empID]; ok {
+			return er
+		}
+		return rules
+	}, period.loc) {
 		for i := len(v.ShiftIDs) - 1; i >= 0; i-- {
 			if own[v.ShiftIDs[i]] {
 				v.CoverShiftID = v.ShiftIDs[i]
@@ -223,10 +270,6 @@ func (s *Service) CheckSchedule(ctx context.Context, req RosterCheckRequest) (*R
 		}
 		out.Violations = append(out.Violations, v)
 		loads[v.EmployeeID].Breaches++
-	}
-	names, err := employeeNames(ctx, port, scope)
-	if err != nil {
-		return nil, err
 	}
 	for _, load := range loads {
 		load.Hours = roundHours(load.Hours)
@@ -288,8 +331,7 @@ type ShiftCover struct {
 // that week ahead (see RankCover). For an existing shift its current holder
 // is left out, and the shift itself does not count against anyone.
 func (s *Service) FindShiftCover(ctx context.Context, req CoverRequest) (*ShiftCover, error) {
-	rules, err := req.Rules.resolve()
-	if err != nil {
+	if _, err := req.Rules.resolve(); err != nil {
 		return nil, err
 	}
 	if req.Limit < 0 || req.Limit > maxCoverLimit {
@@ -346,15 +388,24 @@ func (s *Service) FindShiftCover(ctx context.Context, req CoverRequest) (*ShiftC
 			conv.AsString(schedule["timezone"]) + ")")
 	}
 
-	scope, margin := scopeOf(schedule), rosterMargin(rules)
-	people, err := employeeNames(ctx, port, scope)
+	scope := scopeOf(schedule)
+	people, deptNames, err := employeeNames(ctx, port, scope)
 	if err != nil {
 		return nil, err
 	}
+	resolvePolicy := rosterPolicyResolver(ctx, req.Rules)
+	slotNight := shiftIsNight(slot.Start, slot.End, period.loc)
+	slotDept := resolveDepartment(schedule, deptNames)
+	rules := resolvePolicy(slot.Role, slotDept, "", slotNight)
+	margin := rosterMargin(rules)
 	candidates := make([]string, 0, len(people))
 	for id, person := range people {
 		if person.schedulable && id != holder {
 			candidates = append(candidates, id)
+			candRules := resolvePolicy(firstNonEmpty(slot.Role, person.jobTitle), firstNonEmpty(person.department, slotDept), person.employmentType, slotNight)
+			if m := rosterMargin(candRules); m > margin {
+				margin = m
+			}
 		}
 	}
 	sort.Strings(candidates)
@@ -375,7 +426,15 @@ func (s *Service) FindShiftCover(ctx context.Context, req CoverRequest) (*ShiftC
 		}
 	}
 
-	ranked := RankCover(slot, candidates, others, leaves, rules, period.loc)
+	ranked := RankCoverWithRules(slot, candidates, others, leaves, func(empID string, with []WorkShift) LaborRules {
+		p := people[empID]
+		return resolvePolicy(
+			firstNonEmpty(slot.Role, p.jobTitle),
+			firstNonEmpty(p.department, slotDept),
+			p.employmentType,
+			slotNight || hasNightShift(with, period.loc),
+		)
+	}, period.loc)
 	out := &ShiftCover{
 		ShiftStart: slot.Start.UTC().Format(time.RFC3339), ShiftEnd: slot.End.UTC().Format(time.RFC3339),
 		Role: slot.Role, Rules: rules, Candidates: []NamedCandidate{}, Considered: len(ranked), LeaveChecked: leaveVisible,
@@ -499,41 +558,6 @@ func approvedLeaveBetween(ctx context.Context, port plugincaps.CRUDPort, scope r
 			Start:      time.Date(start.Year(), start.Month(), start.Day(), 0, 0, 0, 0, time.UTC),
 			End:        time.Date(end.Year(), end.Month(), end.Day(), 0, 0, 0, 0, time.UTC),
 		})
-	}
-	return out, nil
-}
-
-type person struct {
-	name, jobTitle string
-	// schedulable: still employed and not archived.
-	schedulable bool
-}
-
-// employeeNames reads the company's employees by id. The list leaves out
-// archived employees and carries the full name and employment status.
-func employeeNames(ctx context.Context, port plugincaps.CRUDPort, scope rosterScope) (map[string]person, error) {
-	rows, err := listAll(ctx, port, "Employee", scope.filter(map[string]any{}))
-	if err != nil {
-		return nil, err
-	}
-	out := make(map[string]person, len(rows))
-	for _, row := range rows {
-		id := conv.AsString(row["id"])
-		if id == "" {
-			continue
-		}
-		name := strings.TrimSpace(conv.AsString(row["full_name"]))
-		if name == "" {
-			name = strings.TrimSpace(strings.TrimSpace(conv.AsString(row["first_name"])) + " " + strings.TrimSpace(conv.AsString(row["last_name"])))
-		}
-		if name == "" {
-			name = strings.TrimSpace(conv.AsString(row["employee_number"]))
-		}
-		_, ended := endedEmploymentStatuses[strings.ToLower(strings.TrimSpace(conv.AsString(row["employment_status"])))]
-		out[id] = person{
-			name: name, jobTitle: strings.TrimSpace(conv.AsString(row["job_title"])),
-			schedulable: !ended && !conv.ToBool(row["archived"]),
-		}
 	}
 	return out, nil
 }

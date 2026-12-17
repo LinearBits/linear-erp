@@ -7,6 +7,7 @@ import (
 	"context"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -42,16 +43,53 @@ func With(ctx context.Context) context.Context {
 	return context.WithValue(ctx, cacheKey{}, &Cache{entries: map[string]any{}})
 }
 
-// Forget drops everything the operation of ctx remembered about
-// rule definitions. Called after a write that changes what a rule runs.
+var (
+	invalidatorSeq atomic.Uint64
+	invalidatorsMu sync.RWMutex
+	invalidators   = map[uint64]func(tenantID, companyID string){}
+)
+
+// RegisterInvalidator subscribes fn to every Forget call so cross-request
+// caches (such as resolved production rule definitions) drop their entries
+// immediately on rule writes. Call the returned unregister function on shutdown.
+func RegisterInvalidator(fn func(tenantID, companyID string)) (unregister func()) {
+	if fn == nil {
+		return func() {}
+	}
+	id := invalidatorSeq.Add(1)
+	invalidatorsMu.Lock()
+	invalidators[id] = fn
+	invalidatorsMu.Unlock()
+	return func() {
+		invalidatorsMu.Lock()
+		delete(invalidators, id)
+		invalidatorsMu.Unlock()
+	}
+}
+
+// Forget drops everything the operation of ctx remembered about rule
+// definitions and notifies cross-request rule caches for the context's scope.
+// Called after a write that changes what a rule runs.
 func Forget(ctx context.Context) {
-	cache, ok := ctx.Value(cacheKey{}).(*Cache)
-	if !ok {
+	if cache, ok := ctx.Value(cacheKey{}).(*Cache); ok {
+		cache.mu.Lock()
+		cache.entries = map[string]any{}
+		cache.mu.Unlock()
+	}
+	scope := tenant.FromContext(ctx)
+	invalidatorsMu.RLock()
+	if len(invalidators) == 0 {
+		invalidatorsMu.RUnlock()
 		return
 	}
-	cache.mu.Lock()
-	cache.entries = map[string]any{}
-	cache.mu.Unlock()
+	callbacks := make([]func(string, string), 0, len(invalidators))
+	for _, fn := range invalidators {
+		callbacks = append(callbacks, fn)
+	}
+	invalidatorsMu.RUnlock()
+	for _, fn := range callbacks {
+		fn(strings.TrimSpace(scope.TenantID), strings.TrimSpace(scope.CompanyID))
+	}
 }
 
 // Load returns what load answers for (kind, key) in the tenant and company

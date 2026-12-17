@@ -553,6 +553,19 @@ describe('ReceiveOrderPage', () => {
     await waitFor(() => expect(document.activeElement).toBe(quantity));
     expect(callErpFunction).not.toHaveBeenCalled();
   });
+
+  it('surfaces variance policy warnings after posting a receipt', async () => {
+    callErpFunction.mockResolvedValue({
+      receipt_number: 'GR-11',
+      receipt_id: 'r11',
+      warnings: ['Goods receipt quantity variance warning (variance over 5 pct).'],
+    });
+    show(ReceiveOrderPage, url);
+    type('Warehouse', 'w1');
+    submitForm(screen.getByRole('spinbutton', { name: 'Bolt: quantity received' }));
+    const list = await screen.findByRole('status', { name: 'Receiving policy warnings' });
+    expect(list.textContent).toContain('Goods receipt quantity variance warning (variance over 5 pct).');
+  });
 });
 
 describe('QuickReceivePage', () => {

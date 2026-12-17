@@ -7,6 +7,7 @@ import { countOf } from '@erp/kit/format';
 import { ErpStack } from '@erp/components/PageKit';
 import { Sheet } from '@erp/components/Sheet';
 import {
+  isCustomRule,
   sourceLabel,
   type LogicRule,
   type LogicTemplate,
@@ -64,7 +65,7 @@ export function RuleCard({
         )}
         <span className="mt-auto flex flex-wrap items-center gap-1.5 pt-1">
           <Chip tone={SOURCE_TONE[rule.source]} icon={null}>
-            {sourceLabel(rule.source)}
+            {isCustomRule(rule) ? 'Custom table' : sourceLabel(rule.source)}
           </Chip>
           {rule.hasUnpublishedChanges ? (
             <Chip tone="warn">Unpublished changes</Chip>
@@ -119,9 +120,9 @@ export function RuleSheet({
 }) {
   const facts: readonly (readonly [string, string])[] = rule
     ? [
-        ['Module', humanize(rule.module)],
+        ['Module', isCustomRule(rule) ? 'Custom tables' : humanize(rule.module)],
         ['Runs as', rule.representation ? humanize(rule.representation) : '—'],
-        ['Live version', sourceLabel(rule.source)],
+        ['Live version', isCustomRule(rule) ? 'Custom table' : sourceLabel(rule.source)],
         ['Status', rule.hasUnpublishedChanges ? 'Unpublished changes' : humanize(rule.status)],
       ]
     : [];

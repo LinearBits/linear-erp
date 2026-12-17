@@ -38,26 +38,39 @@ func resolveDecisionTableNodeRequest(nc nodes.NodeContext) (decisionTableNodeReq
 }
 
 // loadDecisionTableNodeJDM loads the table the node references through the
-// environment's loader. The node never picks a table itself: which document a
-// reference means (draft, published copy, template) is the loader's decision.
+// environment's loader. Live runs always call DecisionTableJDM (published copy
+// only); workflow test runs (Env.TestRun == true) may preview an unpublished
+// draft when the loader implements DraftDecisionTableLoader.
 func loadDecisionTableNodeJDM(
 	ctx context.Context,
 	env any,
 	request decisionTableNodeRequest,
-) ([]byte, string) {
+) ([]byte, string, string) {
 	loader := resolveDecisionTableLoader(env)
 	if loader == nil {
-		return nil, "decision table loader not available"
+		return nil, "", "decision table loader not available"
 	}
 	if ctx == nil {
-		return nil, "execution context is required"
+		return nil, "", "execution context is required"
 	}
 	ctx = nodes.ExecutionContext(ctx, decisionTableType.ID)
+	if e, ok := env.(nodes.Env); ok && e.TestRun {
+		if testLoader, ok := loader.(nodes.DraftDecisionTableLoader); ok {
+			jdm, source, err := testLoader.DecisionTableJDMForTest(ctx, request.tableID)
+			if err != nil {
+				return nil, "", err.Error()
+			}
+			if source == "" {
+				source = "published"
+			}
+			return jdm, source, ""
+		}
+	}
 	jdm, err := loader.DecisionTableJDM(ctx, request.tableID)
 	if err != nil {
-		return nil, err.Error()
+		return nil, "", err.Error()
 	}
-	return jdm, ""
+	return jdm, "published", ""
 }
 
 func mergeDecisionTableContext(input map[string]any, result map[string]any) map[string]any {

@@ -1,21 +1,37 @@
 [
   {
-    "name": "default",
-    "label": "Gift card of 100",
-    "description": "The default rules allow every gift card amount.",
+    "name": "invalid_card_value",
+    "label": "Zero gift card charge",
+    "description": "A zero or negative gift card redemption amount is refused.",
     "input": {
-      "amount": 100
+      "card_value": 0,
+      "order_total": 100
     },
     "expected": {
-      "allowed": true
+      "allowed": false,
+      "reason": "invalid_card_value"
     }
   },
   {
-    "name": "large_gift_card",
-    "label": "Gift card of 5,000",
-    "description": "Large amounts are allowed until you add a limit.",
+    "name": "exceeds_order_total",
+    "label": "Gift card exceeds order total",
+    "description": "Redeeming more than the order total is refused.",
     "input": {
-      "amount": 5000
+      "card_value": 150,
+      "order_total": 100
+    },
+    "expected": {
+      "allowed": false,
+      "reason": "card_value_exceeds_order"
+    }
+  },
+  {
+    "name": "default",
+    "label": "Valid gift card redemption",
+    "description": "Positive redemptions within the order total are allowed.",
+    "input": {
+      "card_value": 50,
+      "order_total": 100
     },
     "expected": {
       "allowed": true

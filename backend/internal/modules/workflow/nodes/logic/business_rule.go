@@ -54,7 +54,17 @@ func (BusinessRuleNode) Execute(nc nodes.NodeContext) (nodes.NodeResult, error) 
 	if nc.Ctx == nil {
 		return nodes.NodeResult{Error: "execution context is required"}, nil
 	}
-	decision, err := env.Rules.RunBusinessRule(nodes.ExecutionContext(nc.Ctx, businessRuleType.ID), ruleKey, input)
+	execCtx := nodes.ExecutionContext(nc.Ctx, businessRuleType.ID)
+	var decision nodes.BusinessRuleDecision
+	if env.TestRun {
+		if testRunner, ok := env.Rules.(nodes.TestBusinessRuleRunner); ok {
+			decision, err = testRunner.RunBusinessRuleForTest(execCtx, ruleKey, input)
+		} else {
+			decision, err = env.Rules.RunBusinessRule(execCtx, ruleKey, input)
+		}
+	} else {
+		decision, err = env.Rules.RunBusinessRule(execCtx, ruleKey, input)
+	}
 	if err != nil {
 		return nodes.NodeResult{Error: nodes.ErrorText(err)}, nil
 	}

@@ -11,6 +11,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/docnumber"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -141,6 +142,25 @@ func (s *DefaultService) stockAdjustmentBeforeCreateHook(ctx context.Context, da
 	}
 	limits = s.withCompanyAdjustmentLimit(ctx, resolved, limits)
 
+	policyCtx, decisions := logicinvoke.WithDecisions(ctx)
+	var estimatedValue float64
+	if adj.openingUnitCost != nil {
+		estimatedValue = *adj.openingUnitCost * adj.qty
+	} else if s.deps.CRUD != nil {
+		unitCost, costErr := s.averageUnitCost(ctx, adj.productID, adj.variantID)
+		if costErr != nil {
+			return costErr
+		}
+		estimatedValue = unitCost * adj.qty
+	}
+	policyOutcome, err := evaluateStockAdjustmentPolicy(policyCtx, adj.qty, estimatedValue, adj.reason, scope.Role, limits.MaxStockAdjustment)
+	if err != nil {
+		return err
+	}
+	if policyOutcome.usedLogic && policyOutcome.maxQty > 0 {
+		limits.MaxStockAdjustment = policyOutcome.maxQty
+	}
+
 	if adj.variantID != "" {
 		data["product_variant_id"] = adj.variantID
 	} else {
@@ -151,8 +171,12 @@ func (s *DefaultService) stockAdjustmentBeforeCreateHook(ctx context.Context, da
 	if raw := adj.postingPayload(data["raw_payload"]); raw != nil {
 		data["raw_payload"] = raw
 	}
+	if raw, ok := logicinvoke.PayloadWithDecisions(data["raw_payload"], decisions.List()); ok {
+		data["raw_payload"] = raw
+	}
 
-	if limits.MaxStockAdjustment > 0 && adj.qty > float64(limits.MaxStockAdjustment) {
+	needsApproval := (limits.MaxStockAdjustment > 0 && adj.qty > float64(limits.MaxStockAdjustment)) || policyOutcome.requiresApproval
+	if needsApproval {
 		if strings.EqualFold(adj.adjustmentType, openingStockAdjustmentType) {
 			if err := s.checkOpeningStockHistory(ctx, resolved, adj.productID, adj.variantID, adj.warehouseID, tracked.batchNumber); err != nil {
 				return err

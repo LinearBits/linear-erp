@@ -1,0 +1,104 @@
+{
+  "nodes": [
+    {
+      "id": "b1000006-0001-4000-8000-000000000001",
+      "type": "inputNode",
+      "position": { "x": 120, "y": 48 },
+      "name": "Timesheet overtime policy input"
+    },
+    {
+      "id": "b1000006-0001-4000-8000-000000000002",
+      "type": "decisionTableNode",
+      "position": { "x": 120, "y": 228 },
+      "name": "Timesheet overtime policy",
+      "content": {
+        "hitPolicy": "first",
+        "inputs": [
+          { "field": "is_holiday", "id": "inpHoliday", "name": "Holiday", "type": "expression" },
+          { "field": "is_weekend", "id": "inpWeekend", "name": "Weekend", "type": "expression" },
+          { "field": "weekly_hours", "id": "inpWeekly", "name": "Weekly hours", "type": "expression" },
+          { "field": "daily_hours", "id": "inpDaily", "name": "Daily hours", "type": "expression" }
+        ],
+        "outputs": [
+          { "field": "allowed", "id": "outAllowed", "name": "Allowed", "type": "expression" },
+          { "field": "overtime_threshold_hours", "id": "outThreshold", "name": "Overtime threshold", "type": "expression" },
+          { "field": "overtime_multiplier", "id": "outMult", "name": "Overtime multiplier", "type": "expression" },
+          { "field": "requires_approval", "id": "outApproval", "name": "Requires approval", "type": "expression" },
+          { "field": "reason", "id": "outReason", "name": "Reason", "type": "expression" }
+        ],
+        "rules": [
+          {
+            "_id": "rule-holiday",
+            "inpHoliday": "true",
+            "inpWeekend": "",
+            "inpWeekly": "",
+            "inpDaily": "",
+            "outAllowed": "true",
+            "outThreshold": "0",
+            "outMult": "2",
+            "outApproval": "true",
+            "outReason": "\"holiday_work\""
+          },
+          {
+            "_id": "rule-weekend",
+            "inpHoliday": "",
+            "inpWeekend": "true",
+            "inpWeekly": "",
+            "inpDaily": "",
+            "outAllowed": "true",
+            "outThreshold": "0",
+            "outMult": "1.5",
+            "outApproval": "true",
+            "outReason": "\"weekend_work\""
+          },
+          {
+            "_id": "rule-over-weekly",
+            "inpHoliday": "",
+            "inpWeekend": "",
+            "inpWeekly": "> 40",
+            "inpDaily": "",
+            "outAllowed": "true",
+            "outThreshold": "40",
+            "outMult": "1.5",
+            "outApproval": "true",
+            "outReason": "\"weekly_overtime\""
+          },
+          {
+            "_id": "rule-over-daily",
+            "inpHoliday": "",
+            "inpWeekend": "",
+            "inpWeekly": "",
+            "inpDaily": "> 8",
+            "outAllowed": "true",
+            "outThreshold": "8",
+            "outMult": "1.5",
+            "outApproval": "false",
+            "outReason": "\"daily_overtime\""
+          },
+          {
+            "_id": "rule-regular",
+            "inpHoliday": "",
+            "inpWeekend": "",
+            "inpWeekly": "",
+            "inpDaily": "",
+            "outAllowed": "true",
+            "outThreshold": "40",
+            "outMult": "1",
+            "outApproval": "false",
+            "outReason": "\"\""
+          }
+        ]
+      }
+    },
+    {
+      "id": "b1000006-0001-4000-8000-000000000003",
+      "type": "outputNode",
+      "position": { "x": 120, "y": 408 },
+      "name": "Response"
+    }
+  ],
+  "edges": [
+    { "id": "edge-in-table", "sourceId": "b1000006-0001-4000-8000-000000000001", "type": "edge", "targetId": "b1000006-0001-4000-8000-000000000002" },
+    { "id": "edge-table-out", "sourceId": "b1000006-0001-4000-8000-000000000002", "type": "edge", "targetId": "b1000006-0001-4000-8000-000000000003" }
+  ]
+}

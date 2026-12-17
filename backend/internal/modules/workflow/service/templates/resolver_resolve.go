@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 
+	workflowcatalog "github.com/LinearBits/linear-erp/internal/modules/workflow/logic/catalog"
 	decisiontable "github.com/LinearBits/linear-erp/internal/modules/workflow/service/decision_table"
 	wftypes "github.com/LinearBits/linear-erp/internal/modules/workflow/types"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -48,6 +49,21 @@ func (s *Service) ResolveLogicBundle(ctx context.Context, logicKey string) (*Res
 			} else if decisiontable.TablesPublished(tables) {
 				bundle.Status = "published"
 			}
+			if workflowcatalog.IsCustomLogicKey(logicKey) && len(tables) > 0 {
+				if strings.TrimSpace(tables[0].Name) != "" {
+					bundle.Title = tables[0].Name
+				}
+				if strings.TrimSpace(tables[0].Description) != "" {
+					bundle.Description = tables[0].Description
+				}
+				inSchema, outSchema := workflowcatalog.ExtractJDMSchemas(tables[0].Content)
+				if len(bundle.InputSchema) == 0 {
+					bundle.InputSchema = inSchema
+				}
+				if len(bundle.OutputSchema) == 0 {
+					bundle.OutputSchema = outSchema
+				}
+			}
 			return &ResolvedLogicBundle{
 				Bundle: bundle,
 				Provenance: wftypes.TemplateProvenance{
@@ -58,6 +74,9 @@ func (s *Service) ResolveLogicBundle(ctx context.Context, logicKey string) (*Res
 		}
 	}
 
+	if workflowcatalog.IsCustomLogicKey(logicKey) {
+		return nil, s.notFound
+	}
 	return s.resolveInheritedLogicBundle(ctx, logicKey, entry)
 }
 
@@ -65,6 +84,9 @@ func (s *Service) ResolveLogicBundle(ctx context.Context, logicKey string) (*Res
 // the tenant template, else the platform template (the row the workflow module
 // writes at boot from its embedded defaults). Nothing else is consulted.
 func (s *Service) ResolveInheritedLogicBundle(ctx context.Context, logicKey string) (*ResolvedLogicBundle, error) {
+	if workflowcatalog.IsCustomLogicKey(logicKey) {
+		return nil, s.notFound
+	}
 	entry := s.catalogEntry(logicKey)
 	if entry == nil {
 		return nil, s.notFound
@@ -177,6 +199,9 @@ func (s *Service) HasCompanyLogicOverride(ctx context.Context, logicKey string) 
 
 // GetPlatformLogicBundleFromDB loads a platform logic template as a bundle (platform admin).
 func (s *Service) GetPlatformLogicBundleFromDB(ctx context.Context, logicKey string) (*LogicBundle, error) {
+	if workflowcatalog.IsCustomLogicKey(logicKey) {
+		return nil, s.notFound
+	}
 	entry := s.catalogEntry(logicKey)
 	if entry == nil {
 		return nil, s.notFound

@@ -4,6 +4,7 @@ import { Btn, chromeText, cn, Field, INPUT_CLS, TextArea, TextInput } from '@lin
 import { ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { Segments } from '@erp/components/Segments';
 import { countOf } from '@erp/kit/format';
+import type { LintIssue } from '../lib/logicStudio';
 import { Alert } from '../ui/Alert';
 import { DecisionTableGrid } from './DecisionTableGrid';
 import { jdmToGrid } from './jdm';
@@ -52,6 +53,7 @@ export function DecisionTableEditor({
   saveLabel = 'Save decision table',
   onServerEvaluate,
   onJsonPending,
+  rowIssues,
 }: {
   readonly name: string;
   readonly onNameChange: (next: string) => void;
@@ -67,6 +69,8 @@ export function DecisionTableEditor({
   readonly onServerEvaluate?: ((input: Record<string, unknown>) => Promise<unknown>) | undefined;
   /** JSON typed in the JSON view that does not parse yet (and so is not in `doc`). */
   readonly onJsonPending?: ((pending: boolean) => void) | undefined;
+  /** Row-level lint diagnostics keyed by 1-based row number. */
+  readonly rowIssues?: ReadonlyMap<number, readonly LintIssue[]> | undefined;
 }) {
   const [mode, setMode] = useState<EditorMode>('grid');
   const [rawJson, setRawJson] = useState(() =>
@@ -227,6 +231,7 @@ export function DecisionTableEditor({
           <DecisionTableGrid
             doc={doc}
             matched={matchedSet}
+            rowIssues={rowIssues}
             onChange={(next) => {
               setUnfinished(null);
               onChange(next);
@@ -253,7 +258,9 @@ export function DecisionTableEditor({
         }
         preview={
           formulas > 0
-            ? `// This table has ${countOf(formulas, 'formula cell')}, which only the rule engine reads.\n// Save the table, then evaluate it on the server.`
+            ? onServerEvaluate
+              ? `// This table has ${countOf(formulas, 'formula cell')}, which only the rule engine reads.\n// Click "Evaluate on server" to test your current draft.`
+              : `// This table has ${countOf(formulas, 'formula cell')}, which only the rule engine reads.\n// Save the table, then evaluate it on the server.`
             : JSON.stringify(localPreview?.outputs ?? [], null, 2)
         }
         onServerEvaluate={onServerEvaluate}

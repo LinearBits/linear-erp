@@ -41,7 +41,7 @@ func (p logicHooksProvider) Build() logicsvc.Hooks {
 }
 
 func (p logicHooksProvider) catalogEntryByKey(key string) *logicsvc.CatalogEntry {
-	entry := LogicCatalogEntryByKey(key)
+	entry := LogicCatalogOrCustomEntry(key)
 	if entry == nil {
 		return nil
 	}

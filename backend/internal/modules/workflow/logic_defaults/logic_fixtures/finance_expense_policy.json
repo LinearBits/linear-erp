@@ -1,0 +1,52 @@
+[
+  {
+    "name": "invalid_amount",
+    "label": "Zero amount expense",
+    "description": "Expenses without a positive amount are rejected.",
+    "input": {
+      "category": "travel",
+      "amount": 0,
+      "has_receipt": false,
+      "requester_role": "employee",
+      "currency": "USD"
+    },
+    "expected": {
+      "allowed": false,
+      "reason": "invalid_amount"
+    }
+  },
+  {
+    "name": "high_value_no_receipt",
+    "label": "High-value expense without receipt",
+    "description": "Expenses of 1,000 or more without a receipt flag requires_receipt.",
+    "input": {
+      "category": "travel",
+      "amount": 1200,
+      "has_receipt": false,
+      "requester_role": "employee",
+      "currency": "USD"
+    },
+    "expected": {
+      "allowed": true,
+      "requires_receipt": true,
+      "reason": "receipt_recommended"
+    }
+  },
+  {
+    "name": "default_allow",
+    "label": "Standard expense with receipt",
+    "description": "Regular positive expenses pass policy checks.",
+    "input": {
+      "category": "meals",
+      "amount": 45,
+      "has_receipt": true,
+      "requester_role": "employee",
+      "currency": "USD"
+    },
+    "expected": {
+      "allowed": true,
+      "requires_receipt": false,
+      "auto_approve": false
+    }
+  }
+]

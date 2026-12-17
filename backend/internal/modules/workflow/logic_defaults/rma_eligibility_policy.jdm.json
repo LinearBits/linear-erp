@@ -1,0 +1,87 @@
+{
+  "nodes": [
+    {
+      "id": "b1000007-0001-4000-8000-000000000001",
+      "type": "inputNode",
+      "position": { "x": 120, "y": 48 },
+      "name": "RMA eligibility policy input"
+    },
+    {
+      "id": "b1000007-0001-4000-8000-000000000002",
+      "type": "decisionTableNode",
+      "position": { "x": 120, "y": 228 },
+      "name": "RMA eligibility policy",
+      "content": {
+        "hitPolicy": "first",
+        "inputs": [
+          { "field": "reason_code", "id": "inpReasonCode", "name": "Reason code", "type": "expression" },
+          { "field": "item_condition", "id": "inpCondition", "name": "Item condition", "type": "expression" },
+          { "field": "days_since_purchase", "id": "inpDays", "name": "Days since purchase", "type": "expression" }
+        ],
+        "outputs": [
+          { "field": "allowed", "id": "outAllowed", "name": "Allowed", "type": "expression" },
+          { "field": "restocking_fee_pct", "id": "outFeePct", "name": "Restocking fee %", "type": "expression" },
+          { "field": "auto_approve", "id": "outAuto", "name": "Auto approve", "type": "expression" },
+          { "field": "resolution", "id": "outResolution", "name": "Resolution", "type": "expression" },
+          { "field": "reason", "id": "outReason", "name": "Reason", "type": "expression" }
+        ],
+        "rules": [
+          {
+            "_id": "rule-defective",
+            "inpReasonCode": "\"defective\"",
+            "inpCondition": "",
+            "inpDays": "",
+            "outAllowed": "true",
+            "outFeePct": "0",
+            "outAuto": "false",
+            "outResolution": "\"replace\"",
+            "outReason": "\"defective_item\""
+          },
+          {
+            "_id": "rule-opened-box",
+            "inpReasonCode": "",
+            "inpCondition": "\"opened\"",
+            "inpDays": "<= 30",
+            "outAllowed": "true",
+            "outFeePct": "10",
+            "outAuto": "false",
+            "outResolution": "\"refund\"",
+            "outReason": "\"opened_restocking\""
+          },
+          {
+            "_id": "rule-late-return",
+            "inpReasonCode": "",
+            "inpCondition": "",
+            "inpDays": "> 90",
+            "outAllowed": "false",
+            "outFeePct": "0",
+            "outAuto": "false",
+            "outResolution": "\"deny\"",
+            "outReason": "\"outside_return_window\""
+          },
+          {
+            "_id": "rule-default-allow",
+            "inpReasonCode": "",
+            "inpCondition": "",
+            "inpDays": "",
+            "outAllowed": "true",
+            "outFeePct": "0",
+            "outAuto": "false",
+            "outResolution": "\"refund\"",
+            "outReason": "\"\""
+          }
+        ]
+      }
+    },
+    {
+      "id": "b1000007-0001-4000-8000-000000000003",
+      "type": "outputNode",
+      "position": { "x": 120, "y": 408 },
+      "name": "Response"
+    }
+  ],
+  "edges": [
+    { "id": "edge-in-table", "sourceId": "b1000007-0001-4000-8000-000000000001", "type": "edge", "targetId": "b1000007-0001-4000-8000-000000000002" },
+    { "id": "edge-table-out", "sourceId": "b1000007-0001-4000-8000-000000000002", "type": "edge", "targetId": "b1000007-0001-4000-8000-000000000003" }
+  ]
+}

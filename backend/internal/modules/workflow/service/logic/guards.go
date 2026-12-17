@@ -21,6 +21,23 @@ var guardDecisionFields = map[string][]string{
 	"sales.discount_approval":     {"auto_approve"},
 	"loyalty.validate_redemption": {"valid"},
 	"promotions.stack_policy":     {"allowed"},
+	"finance.payment_terms":       {"due_days"},
+	"pricing.min_price_guard":     {"allowed"},
+	"promotions.gift_card.rules":  {"allowed"},
+	"hr.leave.policy":               {"allowed"},
+	"inventory.reorder.policy":      {"reorder"},
+	"finance.payment_allocation":    {"strategy"},
+	"budgeting.overage_policy":      {"action"},
+	"inventory.adjustment_policy":   {"allowed"},
+	"scheduling.roster_policy":      {"max_weekly_hours"},
+	"finance.expense_policy":        {"allowed"},
+	"purchasing.po_policy":          {"allowed"},
+	"timesheets.overtime_policy":    {"allowed"},
+	"rma.eligibility_policy":        {"allowed"},
+	"support.sla_policy":            {"resolution_hours"},
+	"bookings.cancellation_policy":  {"allowed"},
+	"subscriptions.dunning_policy":  {"action"},
+	"receiving.variance_policy":     {"allowed"},
 }
 
 // DecisionFields returns the table outputs every evaluation of a guard rule

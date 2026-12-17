@@ -16,6 +16,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/journalpost"
+	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -34,6 +35,7 @@ func newReceiver(deps pluginkit.ServiceDeps, receipts goodsReceiptStore) *receiv
 	return &receiver{
 		inventory: pluginkit.InventoryStockFromRegistry(deps.Registry),
 		finance:   journalpost.DeferringPost(deps.Registry, deps.Outbox),
+		auth:      pluginkit.AuthorizationFromRegistry(deps.Registry),
 		crud:      deps.CRUD,
 		receipts:  receipts,
 	}
@@ -42,6 +44,7 @@ func newReceiver(deps pluginkit.ServiceDeps, receipts goodsReceiptStore) *receiv
 type receiver struct {
 	inventory plugincaps.InventoryPort
 	finance   plugincaps.FinancePostPort
+	auth      plugincaps.AuthorizationPort
 	crud      plugincaps.CRUDPort
 	receipts  goodsReceiptStore
 }
@@ -270,6 +273,12 @@ func (r *receiver) ReceivePurchaseOrder(ctx context.Context, req receivingtypes.
 		if err != nil {
 			return err
 		}
+		policyCtx, decisions := logicinvoke.WithDecisions(txCtx)
+		warnings, err := checkReceivingVariancePolicy(policyCtx, r.auth, lines, poLines)
+		if err != nil {
+			return err
+		}
+		out.Warnings = warnings
 		decimals, err := r.currencyDecimals(txCtx, scope, head.Currency)
 		if err != nil {
 			return err
@@ -301,7 +310,7 @@ func (r *receiver) ReceivePurchaseOrder(ctx context.Context, req receivingtypes.
 				return err
 			}
 		}
-		return publishReceiptPosted(txCtx, head, out.Total, po.Status, out.PurchaseOrderStatus)
+		return publishReceiptPostedWithPolicy(txCtx, head, out.Total, po.Status, out.PurchaseOrderStatus, decisions.List(), warnings)
 	})
 	if err != nil {
 		return receivingtypes.ReceivePurchaseOrderResult{}, err

@@ -15,6 +15,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logicengine/route"
+	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -50,6 +51,18 @@ func (s *DefaultService) submitStockCount(ctx context.Context, resolved tenant.R
 	}
 	if err := s.costStockLines(ctx, lines); err != nil {
 		return err
+	}
+	policyCtx, decisions := logicinvoke.WithDecisions(ctx)
+	if err := s.checkStockCountAdjustmentPolicy(policyCtx, lines, tenant.FromContext(policyCtx).Role, nil); err != nil {
+		return err
+	}
+	if list := decisions.List(); len(list) > 0 {
+		if raw, ok := logicinvoke.PayloadWithDecisions(count["raw_payload"], list); ok {
+			count["raw_payload"] = raw
+			if _, err := s.deps.CRUD.Update(ctx, "StockCount", id, map[string]any{"raw_payload": raw}); err != nil {
+				return err
+			}
+		}
 	}
 	var value float64
 	for _, l := range lines {

@@ -132,6 +132,9 @@ func TestEnsurePlatformLogicTemplates_EmptyMigratedDatabaseEvaluatesEveryRule(t 
 		}
 	}
 
+	if err := svc.logic.FlushAudit(ctx); err != nil {
+		t.Fatalf("flush logic audit: %v", err)
+	}
 	var audited int
 	if err := pool.QueryRow(ctx, `SELECT count(DISTINCT logic_key) FROM logic_executions
 		WHERE tenant_id = $1 AND company_id = $2 AND status = 'success'`, tenantID, companyID).Scan(&audited); err != nil {

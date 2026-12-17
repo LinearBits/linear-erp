@@ -63,7 +63,7 @@ func finishLogicBundle(resolved *ResolvedLogicBundle, logicKey string) (*workflo
 // graph version the edit is based on; a stored graph that has moved on is a
 // conflict. Production is unaffected until the rule is published.
 func (s *Service) UpsertLogicGraph(ctx context.Context, logicKey string, req workflowbundle.UpsertGraphRequest) (*workflowbundle.Bundle, error) {
-	entry := LogicCatalogEntryByKey(logicKey)
+	entry := LogicCatalogOrCustomEntry(logicKey)
 	if entry == nil {
 		return nil, errNotFound
 	}
@@ -119,7 +119,7 @@ func (s *Service) writeLogicDraft(ctx context.Context, logicKey string, write fu
 
 // UpdateLogicEntityLinks persists entity:{Type} tags on the company logic workflow graph.
 func (s *Service) UpdateLogicEntityLinks(ctx context.Context, logicKey string, entityTypes []string) (*workflowbundle.Bundle, error) {
-	entry := LogicCatalogEntryByKey(logicKey)
+	entry := LogicCatalogOrCustomEntry(logicKey)
 	if entry == nil {
 		return nil, errNotFound
 	}

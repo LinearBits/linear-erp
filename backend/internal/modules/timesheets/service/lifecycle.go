@@ -8,6 +8,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -36,10 +37,44 @@ func (s *Service) SubmitTimesheet(ctx context.Context, data map[string]any) erro
 	}); err != nil {
 		return err
 	}
+	policyCtx, decisions := logicinvoke.WithDecisions(ctx)
+	if conv.ToFloat64(data["total_hours"]) <= 0 && s.deps.CRUD != nil {
+		if id := strings.TrimSpace(conv.AsString(data["id"])); id != "" {
+			entries, listErr := s.deps.CRUD.ListData(ctx, "TimesheetEntry", map[string]any{"timesheet_id": id, "__skip_total": true}, maxTimesheetEntries, 0)
+			if listErr != nil {
+				return listErr
+			}
+			if total := approvalHours(entries); total > 0 {
+				data["total_hours"] = total
+			}
+		}
+	}
+	overtimeOutcome, err := evaluateTimesheetOvertimePolicy(policyCtx, data)
+	if err != nil {
+		return err
+	}
+	if overtimeOutcome.usedLogic {
+		payload, _ := conv.JSONObject(data["raw_payload"])
+		if payload == nil {
+			payload = map[string]any{}
+		}
+		payload["overtime_policy"] = map[string]any{
+			"overtime_threshold_hours": overtimeOutcome.overtimeThresholdHours,
+			"overtime_multiplier":      overtimeOutcome.overtimeMultiplier,
+			"requires_approval":        overtimeOutcome.requiresApproval,
+		}
+		data["raw_payload"] = payload
+	}
 	if _, ok := data["rejection_reason"]; ok {
 		data["rejection_reason"] = nil
 	}
-	return s.routeApproval(ctx, data)
+	if err := s.routeApproval(policyCtx, data); err != nil {
+		return err
+	}
+	if raw, ok := logicinvoke.PayloadWithDecisions(data["raw_payload"], decisions.List()); ok {
+		data["raw_payload"] = raw
+	}
+	return nil
 }
 
 // ApproveTimesheet transitions a submitted timesheet to approved.

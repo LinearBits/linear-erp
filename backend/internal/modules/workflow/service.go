@@ -119,7 +119,7 @@ func NewService(deps ServiceDeps) *Service {
 		svc.audit = audit.NullWriter{}
 	}
 	svc.templates = workflowservice.NewTemplateService(repo, func(logicKey string) string {
-		if entry := LogicCatalogEntryByKey(logicKey); entry != nil {
+		if entry := LogicCatalogOrCustomEntry(logicKey); entry != nil {
 			return entry.Representation
 		}
 		return ""
@@ -146,6 +146,10 @@ func NewService(deps ServiceDeps) *Service {
 	// The logic sub-service is built before the process worker starts, so the
 	// request path and the worker goroutine share one instance.
 	svc.logic = logicsvc.NewService(logicRepoAdapter{repo: svc.repo}, newLogicHooks(svc))
+	svc.logic.EnableCrossRequestCache(logicsvc.DefaultCrossRequestCacheTTL)
+	if svc.repo != nil && svc.repo.pool != nil {
+		svc.logic.EnableAsyncAudit(logicsvc.DefaultAsyncAuditConfig())
+	}
 	registerLogicRunner(svc)
 	registerLogicProcessRunner(svc)
 	svc.processWorker = NewProcessRunWorker(svc, defaultProcessWorkers, defaultProcessQueueSize)

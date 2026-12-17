@@ -19,10 +19,54 @@ import { tenantPath, type WorkflowRevision } from './workflowApi';
 export const LOGIC_KEY = 'workflow:logic:';
 export const LOGIC_CATALOG_KEY = `${LOGIC_KEY}catalog`;
 export const LOGIC_TEMPLATES_KEY = `${LOGIC_KEY}templates`;
+export const DECISION_TABLES_ALL_KEY = `${LOGIC_KEY}decision-tables`;
 export const SETTINGS_INFO_KEY = 'workflow:settings:info';
 export const logicDetailKey = (ruleKey: string) => `${LOGIC_KEY}detail:${ruleKey}`;
 export const logicTablesKey = (ruleKey: string) => `${LOGIC_KEY}tables:${ruleKey}`;
 export const logicRevisionsKey = (ruleKey: string) => `${LOGIC_KEY}revisions:${ruleKey}`;
+
+export interface DecisionTableColumn {
+  readonly field: string;
+  readonly name: string;
+}
+
+export interface CompanyDecisionTableSummary {
+  readonly id: string;
+  readonly logicKey: string;
+  readonly name: string;
+  readonly description: string;
+  readonly draftStatus: string;
+  readonly published: boolean;
+  readonly hasUnpublishedChanges: boolean;
+  readonly isCustom: boolean;
+  readonly publishedRevisionId: string;
+  readonly version: number | null;
+  readonly inputs: readonly DecisionTableColumn[];
+  readonly outputs: readonly DecisionTableColumn[];
+  readonly updatedAt: string;
+}
+
+export interface LintIssue {
+  readonly code: string;
+  readonly severity: 'error' | 'warning';
+  readonly table: string;
+  readonly row: number;
+  readonly message: string;
+}
+
+export interface ValidationCheck {
+  readonly id: string;
+  readonly label: string;
+  readonly status: 'pass' | 'warn' | 'fail' | 'skip';
+  readonly detail: string;
+  readonly issues: readonly LintIssue[];
+}
+
+export interface ValidationReport {
+  readonly valid: boolean;
+  readonly checks: readonly ValidationCheck[];
+  readonly issues: readonly LintIssue[];
+}
 
 /**
  * Where a table's draft stands against the copy production evaluates: the
@@ -62,6 +106,66 @@ export function parseDecisionTables(raw: unknown): DecisionTableRow[] {
     state: tableState(row),
     version: finiteNumber(row['version']),
   }));
+}
+
+function parseColumns(raw: unknown): DecisionTableColumn[] {
+  return objects<Record<string, unknown>>(raw)
+    .map((col) => ({ field: text(col['field']), name: text(col['name']) }))
+    .filter((col) => col.field !== '');
+}
+
+/** Company-wide decision table summaries (`GET /decision-tables`) for workflow pickers. */
+export function parseCompanyDecisionTables(raw: unknown): CompanyDecisionTableSummary[] {
+  const list = Array.isArray(raw) ? raw : record(raw)['decisionTables'];
+  return objects<Record<string, unknown>>(list)
+    .map((row) => {
+      const logicKey = text(row['logicKey']);
+      return {
+        id: text(row['id']),
+        logicKey,
+        name: text(row['name']) || logicKey,
+        description: text(row['description']),
+        draftStatus: text(row['draftStatus']) || 'draft',
+        published: row['published'] === true,
+        hasUnpublishedChanges: row['hasUnpublishedChanges'] === true,
+        isCustom: row['isCustom'] === true || logicKey.startsWith('custom.'),
+        publishedRevisionId: text(row['publishedRevisionId']),
+        version: finiteNumber(row['version']),
+        inputs: parseColumns(row['inputs']),
+        outputs: parseColumns(row['outputs']),
+        updatedAt: text(row['updatedAt']),
+      };
+    })
+    .filter((row) => row.id !== '');
+}
+
+/** Parses `GET /logic/{key}/validate` including structured `LintTable` diagnostics. */
+export function parseValidationReport(raw: unknown): ValidationReport {
+  if (typeof raw === 'boolean') return { valid: raw, checks: [], issues: [] };
+  const body = record(raw);
+  const checks: ValidationCheck[] = objects<Record<string, unknown>>(body['checks']).map((c) => {
+    const rawStatus = text(c['status']);
+    const status: ValidationCheck['status'] =
+      rawStatus === 'pass' || rawStatus === 'warn' || rawStatus === 'fail' || rawStatus === 'skip'
+        ? rawStatus
+        : 'pass';
+    const issues: LintIssue[] = objects<Record<string, unknown>>(c['issues']).map((item) => ({
+      code: text(item['code']),
+      severity: text(item['severity']) === 'error' ? 'error' : 'warning',
+      table: text(item['table']),
+      row: finiteNumber(item['row']) ?? 0,
+      message: text(item['message']),
+    }));
+    return {
+      id: text(c['id']),
+      label: text(c['label']),
+      status,
+      detail: text(c['detail']),
+      issues,
+    };
+  });
+  const issues = checks.flatMap((c) => c.issues);
+  return { valid: body['valid'] !== false, checks, issues };
 }
 
 /** A rule's revisions, from a bare list or `{ revisions: [...] }`. */
@@ -149,6 +253,14 @@ export async function listDecisionTables(
   );
 }
 
+export async function fetchCompanyDecisionTables(
+  signal?: AbortSignal,
+): Promise<CompanyDecisionTableSummary[]> {
+  return parseCompanyDecisionTables(
+    unwrapData<unknown>(await erpRequest(tenantPath('/decision-tables'), { signal })),
+  );
+}
+
 export async function listLogicRevisions(
   ruleKey: string,
   signal?: AbortSignal,
@@ -173,10 +285,9 @@ export async function evaluateRule(
   );
 }
 
-/** `GET /logic/{key}/validate`; false when the bundle came back with warnings. */
-export async function validateRule(ruleKey: string): Promise<boolean> {
-  const out = record(unwrapData<unknown>(await erpRequest(rulePath(ruleKey, '/validate'))));
-  return out['valid'] !== false;
+/** `GET /logic/{key}/validate`; returns the structured validation report with lint diagnostics. */
+export async function validateRule(ruleKey: string): Promise<ValidationReport> {
+  return parseValidationReport(unwrapData<unknown>(await erpRequest(rulePath(ruleKey, '/validate'))));
 }
 
 /**

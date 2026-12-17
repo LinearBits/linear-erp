@@ -1,0 +1,52 @@
+[
+  {
+    "name": "negative_total",
+    "label": "Negative purchase order total",
+    "description": "Purchase orders with a negative total are rejected.",
+    "input": {
+      "total_amount": -10,
+      "line_count": 1,
+      "vendor_id": "v-1",
+      "requester_role": "buyer",
+      "currency": "USD"
+    },
+    "expected": {
+      "allowed": false,
+      "reason": "negative_total"
+    }
+  },
+  {
+    "name": "high_value_rfq",
+    "label": "Large PO recommending RFQ",
+    "description": "Purchase orders of 50,000 or more flag requires_rfq.",
+    "input": {
+      "total_amount": 60000,
+      "line_count": 5,
+      "vendor_id": "v-1",
+      "requester_role": "buyer",
+      "currency": "USD"
+    },
+    "expected": {
+      "allowed": true,
+      "requires_rfq": true,
+      "reason": "rfq_recommended"
+    }
+  },
+  {
+    "name": "default_allow",
+    "label": "Standard purchase order",
+    "description": "Standard purchase orders are allowed.",
+    "input": {
+      "total_amount": 1500,
+      "line_count": 3,
+      "vendor_id": "v-1",
+      "requester_role": "buyer",
+      "currency": "USD"
+    },
+    "expected": {
+      "allowed": true,
+      "requires_rfq": false,
+      "auto_approve": false
+    }
+  }
+]

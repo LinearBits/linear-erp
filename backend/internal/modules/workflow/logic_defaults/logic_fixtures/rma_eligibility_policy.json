@@ -1,0 +1,72 @@
+[
+  {
+    "name": "defective_item",
+    "label": "Defective item replacement",
+    "description": "Defective items are replaced with zero restocking fee.",
+    "input": {
+      "days_since_purchase": 20,
+      "item_count": 1,
+      "total_amount": 150,
+      "reason_code": "defective",
+      "item_condition": "opened"
+    },
+    "expected": {
+      "allowed": true,
+      "restocking_fee_pct": 0,
+      "resolution": "replace",
+      "reason": "defective_item"
+    }
+  },
+  {
+    "name": "opened_within_30_days",
+    "label": "Opened return within 30 days",
+    "description": "Opened non-defective items within 30 days incur a 10% restocking fee.",
+    "input": {
+      "days_since_purchase": 15,
+      "item_count": 1,
+      "total_amount": 200,
+      "reason_code": "changed_mind",
+      "item_condition": "opened"
+    },
+    "expected": {
+      "allowed": true,
+      "restocking_fee_pct": 10,
+      "resolution": "refund",
+      "reason": "opened_restocking"
+    }
+  },
+  {
+    "name": "outside_window",
+    "label": "Return past 90-day window",
+    "description": "Non-defective RMA requests older than 90 days are denied.",
+    "input": {
+      "days_since_purchase": 120,
+      "item_count": 1,
+      "total_amount": 80,
+      "reason_code": "changed_mind",
+      "item_condition": "unopened"
+    },
+    "expected": {
+      "allowed": false,
+      "resolution": "deny",
+      "reason": "outside_return_window"
+    }
+  },
+  {
+    "name": "default_unopened",
+    "label": "Unopened return within window",
+    "description": "Unopened items within the return window receive a full refund.",
+    "input": {
+      "days_since_purchase": 10,
+      "item_count": 2,
+      "total_amount": 120,
+      "reason_code": "changed_mind",
+      "item_condition": "unopened"
+    },
+    "expected": {
+      "allowed": true,
+      "restocking_fee_pct": 0,
+      "resolution": "refund"
+    }
+  }
+]

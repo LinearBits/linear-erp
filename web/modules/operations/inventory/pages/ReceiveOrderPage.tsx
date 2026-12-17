@@ -185,6 +185,7 @@ export default function ReceiveOrderPage() {
           <ReceivedPanel
             message={`${result.receipt_number || 'Goods receipt'} posted${result.purchase_order_status ? `; the order is now ${(STATUS_LABEL[result.purchase_order_status] ?? result.purchase_order_status).toLowerCase()}` : ''}.`}
             receiptId={result.receipt_id}
+            warnings={result.warnings}
             againLabel="Receive more on this order"
             onAgain={() => {
               setResult(null);

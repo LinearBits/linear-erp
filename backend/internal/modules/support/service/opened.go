@@ -27,9 +27,10 @@ func clampOpenedAt(data map[string]any) {
 }
 
 // OpenedAtBeforeCreate is the support case BeforeCreate hook that keeps opened_at
-// no later than now.
-func OpenedAtBeforeCreate(_ context.Context, data map[string]any) error {
+// no later than now and applies the company's support.sla_policy rule.
+func OpenedAtBeforeCreate(ctx context.Context, data map[string]any) error {
 	clampOpenedAt(data)
+	applySupportSLAPolicy(ctx, data)
 	return nil
 }
 

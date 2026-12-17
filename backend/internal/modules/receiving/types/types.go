@@ -80,7 +80,8 @@ type ReceivePurchaseOrderResult struct {
 	// Total is the received value in the order's currency.
 	Total float64 `json:"total"`
 	// AlreadyReceived is true for a retry of a receipt already posted.
-	AlreadyReceived bool `json:"already_received,omitempty"`
+	AlreadyReceived bool     `json:"already_received,omitempty"`
+	Warnings        []string `json:"warnings,omitempty"`
 }
 
 // QuickReceiveLine is one product received without a purchase order.
@@ -121,7 +122,8 @@ type QuickReceiveResult struct {
 	BillID        string  `json:"bill_id"`
 	Total         float64 `json:"total"`
 	// AlreadyReceived is true for a retry of a receipt already posted.
-	AlreadyReceived bool `json:"already_received,omitempty"`
+	AlreadyReceived bool     `json:"already_received,omitempty"`
+	Warnings        []string `json:"warnings,omitempty"`
 }
 
 // ReturnToSupplierLine is part of a receipt line sent back: the receipt line

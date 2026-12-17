@@ -14,6 +14,7 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/logicengine/route"
+	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -184,11 +185,20 @@ func (s *DefaultService) SubmitExpenseForApproval(
 			expense = lockedRows[0]
 			amount, category = expenseAmount(expense), crud.Stringify(expense["category"])
 		}
+		txCtx, decisions := logicinvoke.WithDecisions(txCtx)
+		policyOutcome, policyErr := evaluateExpensePolicy(txCtx, expense, amount, category, requesterRole)
+		if policyErr != nil {
+			return policyErr
+		}
 		var err error
-		approval, err = route.SubmitEntityApproval(txCtx, s.Repo(), "expense", expenseID, expenseReference(expense), amount, requesterRole,
-			crud.Stringify(expense["created_by_id"]))
-		if err != nil {
-			return err
+		if policyOutcome.autoApprove && (!policyOutcome.requiresReceipt || expenseHasReceipt(expense)) {
+			approval = map[string]any{"status": "approved", "auto_approved": true}
+		} else {
+			approval, err = route.SubmitEntityApproval(txCtx, s.Repo(), "expense", expenseID, expenseReference(expense), amount, requesterRole,
+				crud.Stringify(expense["created_by_id"]))
+			if err != nil {
+				return err
+			}
 		}
 		status = "pending"
 		if approvalStatus := strings.ToLower(strings.TrimSpace(crud.Stringify(approval["status"]))); approvalStatus == "approved" {
@@ -199,6 +209,9 @@ func (s *DefaultService) SubmitExpenseForApproval(
 		patch := map[string]any{"status": status, "rejection_reason": nil}
 		if status == "approved" {
 			patch["approved_by"] = expensePolicyApprover
+		}
+		if raw, ok := logicinvoke.PayloadWithDecisions(expense["raw_payload"], decisions.List()); ok {
+			patch["raw_payload"] = raw
 		}
 		updated, err = s.Repo().Update(txCtx, "Expense", expenseID, patch)
 		if err != nil {

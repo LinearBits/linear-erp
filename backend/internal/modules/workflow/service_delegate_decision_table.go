@@ -4,16 +4,18 @@ import (
 	"context"
 	"encoding/json"
 
+	workflowcatalog "github.com/LinearBits/linear-erp/internal/modules/workflow/logic/catalog"
 	decisiontable "github.com/LinearBits/linear-erp/internal/modules/workflow/service/decision_table"
 	logicsvc "github.com/LinearBits/linear-erp/internal/modules/workflow/service/logic"
 	"github.com/LinearBits/linear-erp/internal/platform/coderevision"
 	"github.com/LinearBits/linear-erp/internal/platform/logic"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 // NewDecisionTableService forwards to the extracted decision-table service constructor.
 func NewDecisionTableService(repo decisiontable.Repository) *decisiontable.Service {
 	return decisiontable.NewService(repo, decisiontable.Rules{
-		Exists:    func(logicKey string) bool { return LogicCatalogEntryByKey(logicKey) != nil },
+		Exists:    func(logicKey string) bool { return LogicCatalogOrCustomEntry(logicKey) != nil },
 		TableOnly: func(logicKey string) bool { return !catalogUsesGraph(logicKey) },
 		Enrich:    logicsvc.EnrichLogicTableInput,
 	}, errNotFound)
@@ -45,6 +47,10 @@ func (r *Repository) ListDecisionTables(ctx context.Context, logicKey string) ([
 
 func (r *Repository) ListAllDecisionTables(ctx context.Context, tenantID, companyID string) ([]decisiontable.DecisionTable, error) {
 	return r.decisionTableStore().ListAllDecisionTables(ctx, tenantID, companyID)
+}
+
+func (r *Repository) ListAllDecisionTablesWithContent(ctx context.Context, tenantID, companyID string) ([]decisiontable.DecisionTable, error) {
+	return r.decisionTableStore().ListAllDecisionTablesWithContent(ctx, tenantID, companyID)
 }
 
 func (r *Repository) GetDecisionTable(ctx context.Context, id string) (*decisiontable.DecisionTable, error) {
@@ -87,6 +93,54 @@ func (s *Service) ListDecisionTables(ctx context.Context, logicKey string) ([]de
 	return s.decisionTableSvc().ListDecisionTables(ctx, logicKey)
 }
 
+// ListAllCompanyDecisionTables lists every stored decision table in the
+// company (both standalone custom tables and customized ERP rule tables) with
+// publication state and extracted input/output columns for workflow pickers.
+func (s *Service) ListAllCompanyDecisionTables(ctx context.Context) ([]decisiontable.CompanyDecisionTableSummary, error) {
+	scope := tenant.FromContext(ctx)
+	if scope.CompanyID == "" {
+		return []decisiontable.CompanyDecisionTableSummary{}, nil
+	}
+	tables, err := s.repo.ListAllDecisionTablesWithContent(ctx, scope.TenantID, scope.CompanyID)
+	if err != nil {
+		return nil, err
+	}
+	publishedByTableID, err := s.logic.PublishedTableIDs(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]decisiontable.CompanyDecisionTableSummary, 0, len(tables))
+	for _, dt := range tables {
+		pubRevID, published := publishedByTableID[dt.ID]
+		hasUnpublished := !published || dt.DraftStatus != "published" || (dt.PublishedRevisionID != "" && dt.PublishedRevisionID != pubRevID)
+		inputs, outputs := workflowcatalog.ExtractJDMColumns(dt.Content)
+		name := dt.Name
+		if name == "" {
+			if entry := LogicCatalogOrCustomEntry(dt.LogicKey); entry != nil {
+				name = entry.Title
+			} else {
+				name = dt.LogicKey
+			}
+		}
+		out = append(out, decisiontable.CompanyDecisionTableSummary{
+			ID:                    dt.ID,
+			LogicKey:              dt.LogicKey,
+			Name:                  name,
+			Description:           dt.Description,
+			DraftStatus:           dt.DraftStatus,
+			Published:             published,
+			HasUnpublishedChanges: hasUnpublished,
+			IsCustom:              IsCustomLogicKey(dt.LogicKey),
+			PublishedRevisionID:   pubRevID,
+			Version:               dt.Version,
+			Inputs:                inputs,
+			Outputs:               outputs,
+			UpdatedAt:             dt.UpdatedAt,
+		})
+	}
+	return out, nil
+}
+
 func (s *Service) GetDecisionTable(ctx context.Context, id string) (*decisiontable.DecisionTable, error) {
 	return s.decisionTableSvc().GetDecisionTable(ctx, id)
 }
@@ -96,7 +150,7 @@ func (s *Service) GetDecisionTable(ctx context.Context, id string) (*decisiontab
 // added to a rule the company never edited would otherwise be its whole
 // draft, tables without steps, which cannot be published.
 func (s *Service) CreateDecisionTable(ctx context.Context, logicKey string, req decisiontable.UpsertDecisionTableRequest) (*decisiontable.DecisionTable, error) {
-	if LogicCatalogEntryByKey(logicKey) == nil || !catalogUsesGraph(logicKey) {
+	if LogicCatalogOrCustomEntry(logicKey) == nil || !catalogUsesGraph(logicKey) {
 		return s.decisionTableSvc().CreateDecisionTable(ctx, logicKey, req)
 	}
 	var created *decisiontable.DecisionTable
@@ -157,6 +211,10 @@ func (s *Service) EvaluateDecisionDraft(ctx context.Context, logicKey string, co
 
 func (s *Service) DecisionTableJDM(ctx context.Context, tableID string) ([]byte, error) {
 	return s.logic.WorkflowTableJDM(ctx, tableID)
+}
+
+func (s *Service) DecisionTableJDMForTest(ctx context.Context, tableID string) ([]byte, string, error) {
+	return s.logic.WorkflowTableJDMForTest(ctx, tableID)
 }
 
 func (s *Service) ValidateLogicInput(logicKey string, input map[string]any) error {

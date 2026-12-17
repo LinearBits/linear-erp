@@ -73,6 +73,7 @@ func (stubCoreRoutes) WithdrawLogicRevision(http.ResponseWriter, *http.Request) 
 func (stubCoreRoutes) RequestLogicLiveRestore(http.ResponseWriter, *http.Request)               {}
 func (stubCoreRoutes) ValidateLogicBundle(http.ResponseWriter, *http.Request)                   {}
 func (stubCoreRoutes) GetLogicPlatformDefault(http.ResponseWriter, *http.Request)               {}
+func (stubCoreRoutes) ListAllDecisionTables(http.ResponseWriter, *http.Request)                 {}
 func (stubCoreRoutes) ListDecisionTables(http.ResponseWriter, *http.Request)                    {}
 func (stubCoreRoutes) CreateDecisionTable(http.ResponseWriter, *http.Request)                   {}
 func (stubCoreRoutes) GetDecisionTable(http.ResponseWriter, *http.Request)                      {}

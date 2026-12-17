@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { CheckCircle2 } from 'lucide-react';
+import { AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { Btn, chromeText, cn } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { useErpCan } from '@erp/hooks/useErpSession';
@@ -15,11 +15,13 @@ import { CardLink } from './links';
 export function ReceivedPanel({
   message,
   receiptId,
+  warnings,
   againLabel,
   onAgain,
 }: {
   readonly message: string;
   readonly receiptId: string | undefined;
+  readonly warnings?: readonly string[];
   readonly againLabel: string;
   readonly onAgain: () => void;
 }) {
@@ -39,6 +41,20 @@ export function ReceivedPanel({
           <CheckCircle2 aria-hidden="true" className="size-4" />
           {message}
         </p>
+        {warnings && warnings.length > 0 && (
+          <ul
+            role="status"
+            aria-label="Receiving policy warnings"
+            className="flex flex-col gap-1 rounded-[var(--erp-r-sm)] border border-warn/30 bg-warnbg px-3 py-2 text-warn"
+          >
+            {warnings.map((warning) => (
+              <li key={warning} className={cn(chromeText.xs, 'flex items-center gap-1.5')}>
+                <AlertTriangle aria-hidden="true" className="size-3.5 shrink-0" />
+                <span>{warning}</span>
+              </li>
+            ))}
+          </ul>
+        )}
         <div className="flex flex-wrap gap-[var(--erp-gap,0.5rem)]">
           {can('landedcost:create') && receiptId && (
             <CardLink

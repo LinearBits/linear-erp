@@ -116,6 +116,10 @@ func (h *Handler) ListLogicCatalog(w http.ResponseWriter, r *http.Request) {
 	h.forwardLogicHTTP(w, r, (*workflowlogic.LogicHTTP).ListLogicCatalog)
 }
 
+func (h *Handler) ListAllDecisionTables(w http.ResponseWriter, r *http.Request) {
+	h.forwardLogicHTTP(w, r, (*workflowlogic.LogicHTTP).ListAllDecisionTables)
+}
+
 func (h *Handler) ListDecisionTables(w http.ResponseWriter, r *http.Request) {
 	h.forwardLogicHTTP(w, r, (*workflowlogic.LogicHTTP).ListDecisionTables)
 }

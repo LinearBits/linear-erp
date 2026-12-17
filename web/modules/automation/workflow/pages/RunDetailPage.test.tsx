@@ -160,6 +160,52 @@ describe('RunDetailPage', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Retry' }));
   });
 
+  it('renders matched-rule trace, draft preview badge, and rule link for decision steps', () => {
+    const dtStep: RunStepRecord = {
+      ...STEP,
+      nodeId: 'dt-step',
+      status: 'completed',
+      error: '',
+      outputs: {
+        output: { carrier: 'express' },
+        trace: {
+          tableId: 'dt-custom-1',
+          source: 'draft',
+          duration: '48µs',
+          steps: [
+            {
+              nodeId: 'dt_node',
+              name: 'Shipping tier',
+              type: 'decisionTableNode',
+              order: 1,
+              matchedRules: ['rule_express'],
+              output: { carrier: 'express' },
+            },
+          ],
+        },
+      },
+    };
+    mocks.run = {
+      ...RUN,
+      status: 'completed',
+      error: '',
+      mode: 'test',
+      steps: [dtStep],
+      definition: [
+        {
+          id: 'dt-step',
+          name: 'Choose carrier',
+          type: 'decision-table',
+          inputs: [{ name: 'tableId', type: 'string', value: 'dt-custom-1' }],
+        },
+      ],
+    };
+    renderPage();
+    expect(screen.getByText('Draft preview')).toBeTruthy();
+    expect(screen.getByText(/Matched rule_express/)).toBeTruthy();
+    expect(screen.getByText(/Path taken · 1 step · 48µs/)).toBeTruthy();
+  });
+
   it('keeps Retry focused and busy while the retry starts', async () => {
     mocks.run = RUN;
     mocks.retryRun.mockReturnValue(new Promise(() => undefined));

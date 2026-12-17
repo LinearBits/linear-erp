@@ -165,3 +165,65 @@ func TestDecisionTableNode_RefusesAnInputThatIsNotAnObject(t *testing.T) {
 		t.Fatalf("error = %q, outputs %#v; want the input refused instead of the event payload evaluated", res.Error, res.Outputs)
 	}
 }
+
+type draftPreviewLoader struct {
+	liveJDM    []byte
+	liveErr    error
+	draftJDM   []byte
+	draftCalls int
+	liveCalls  int
+}
+
+func (l *draftPreviewLoader) DecisionTableJDM(_ context.Context, _ string) ([]byte, error) {
+	l.liveCalls++
+	return l.liveJDM, l.liveErr
+}
+
+func (l *draftPreviewLoader) DecisionTableJDMForTest(_ context.Context, _ string) ([]byte, string, error) {
+	l.draftCalls++
+	return l.draftJDM, "draft", nil
+}
+
+func TestDecisionTableNode_TestRunPreviewsDraftWhileLiveStaysPublishedOnly(t *testing.T) {
+	loader := &draftPreviewLoader{
+		liveJDM:  sampleJDM,
+		draftJDM: sampleJDM,
+	}
+
+	// Live run (TestRun=false) MUST call DecisionTableJDM, never DecisionTableJDMForTest.
+	liveRes, err := logicnodes.DecisionTableNode{}.Execute(nodes.NodeContext{
+		Inputs: map[string]any{"input": map[string]any{"input": 20}, "tableId": "tbl-1"},
+		Env:    nodes.Env{DecisionTables: loader, TestRun: false},
+		Ctx:    context.Background(),
+	})
+	if err != nil || liveRes.Error != "" {
+		t.Fatalf("live execute failed: err=%v nodeErr=%q", err, liveRes.Error)
+	}
+	if loader.liveCalls != 1 || loader.draftCalls != 0 {
+		t.Fatalf("live run must only call DecisionTableJDM, got live=%d draft=%d", loader.liveCalls, loader.draftCalls)
+	}
+	liveTrace, _ := liveRes.Outputs["trace"].(map[string]any)
+	if liveTrace["source"] != "published" {
+		t.Fatalf("live trace source = %#v, want published", liveTrace["source"])
+	}
+
+	// Test run (TestRun=true) calls DecisionTableJDMForTest and tags trace.source = "draft".
+	testRes, err := logicnodes.DecisionTableNode{}.Execute(nodes.NodeContext{
+		Inputs: map[string]any{"input": map[string]any{"input": 20}, "tableId": "tbl-1"},
+		Env:    nodes.Env{DecisionTables: loader, TestRun: true},
+		Ctx:    context.Background(),
+	})
+	if err != nil || testRes.Error != "" {
+		t.Fatalf("test execute failed: err=%v nodeErr=%q", err, testRes.Error)
+	}
+	if loader.draftCalls != 1 {
+		t.Fatalf("test run should call DecisionTableJDMForTest, got draftCalls=%d", loader.draftCalls)
+	}
+	testTrace, _ := testRes.Outputs["trace"].(map[string]any)
+	if testTrace["source"] != "draft" {
+		t.Fatalf("test trace source = %#v, want draft", testTrace["source"])
+	}
+	if testTrace["steps"] == nil {
+		t.Fatalf("expected trace steps in decision-table output")
+	}
+}

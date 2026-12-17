@@ -182,10 +182,24 @@ type DecisionTableLoader interface {
 	DecisionTableJDM(ctx context.Context, tableID string) ([]byte, error)
 }
 
+// DraftDecisionTableLoader is optionally implemented by a DecisionTableLoader
+// so workflow test runs (Env.TestRun == true) can preview unpublished draft
+// decision tables while live runs remain strictly published-only.
+type DraftDecisionTableLoader interface {
+	DecisionTableJDMForTest(ctx context.Context, tableID string) (jdm []byte, source string, err error)
+}
+
 // BusinessRuleRunner decides a business rule (a logic key) the way the ERP
 // does: the company's published revision, else the template it inherits.
 type BusinessRuleRunner interface {
 	RunBusinessRule(ctx context.Context, ruleKey string, input map[string]any) (BusinessRuleDecision, error)
+}
+
+// TestBusinessRuleRunner is optionally implemented by a BusinessRuleRunner so
+// workflow test runs (Env.TestRun == true) can preview unpublished custom
+// tables while live runs remain strictly published-only.
+type TestBusinessRuleRunner interface {
+	RunBusinessRuleForTest(ctx context.Context, ruleKey string, input map[string]any) (BusinessRuleDecision, error)
 }
 
 // BusinessRuleDecision is one decision of a business rule. Error is a rule

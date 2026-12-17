@@ -61,6 +61,9 @@ func (stubLogicService) ValidatePlatformLogicBundle(_ context.Context, _ string)
 func (stubLogicService) ListLogicCatalogFiltered(_ context.Context, _ string) (any, error) {
 	return nil, nil
 }
+func (stubLogicService) ListAllDecisionTables(_ context.Context) (any, error) {
+	return nil, nil
+}
 func (stubLogicService) ListDecisionTables(_ context.Context, _ string) (any, error) {
 	return nil, nil
 }

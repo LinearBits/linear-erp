@@ -44,6 +44,7 @@ func TestHandlerDelegate_AllLogicDelegateWrappers(t *testing.T) {
 	h := newDelegateTestHandler(t, &delegateWorkflowPool{})
 	wrappers := []func(http.ResponseWriter, *http.Request){
 		h.ListLogicCatalog,
+		h.ListAllDecisionTables,
 		h.ListDecisionTables,
 		h.ListLogicTemplates,
 		h.ListPlatformLogicCatalog,

@@ -4,20 +4,26 @@
       "id": "5b7110df-1354-4e06-9ec9-9dc1cfde0ed9",
       "type": "inputNode",
       "position": { "x": 120, "y": 48 },
-      "name": "Promotions Gift Card Rules input"
+      "name": "Gift card redemption rules input"
     },
     {
       "id": "c93423a9-2033-4123-8b14-4cc12c49d5e9",
       "type": "decisionTableNode",
       "position": { "x": 120, "y": 228 },
-      "name": "Promotions Gift Card Rules",
+      "name": "Gift card redemption rules",
       "content": {
         "hitPolicy": "first",
         "inputs": [
           {
-            "field": "amount",
-            "id": "inpAmount",
-            "name": "Amount",
+            "field": "card_value",
+            "id": "inpCardValue",
+            "name": "Card value",
+            "type": "expression"
+          },
+          {
+            "field": "order_total",
+            "id": "inpOrderTotal",
+            "name": "Order total",
             "type": "expression"
           }
         ],
@@ -37,8 +43,23 @@
         ],
         "rules": [
           {
+            "_id": "rule-zero-card-value",
+            "inpCardValue": "<= 0",
+            "inpOrderTotal": "",
+            "outAllowed": "false",
+            "outReason": "\"invalid_card_value\""
+          },
+          {
+            "_id": "rule-exceeds-order",
+            "inpCardValue": "> order_total",
+            "inpOrderTotal": "> 0",
+            "outAllowed": "false",
+            "outReason": "\"card_value_exceeds_order\""
+          },
+          {
             "_id": "rule-default-allow",
-            "inpAmount": "",
+            "inpCardValue": "",
+            "inpOrderTotal": "",
             "outAllowed": "true",
             "outReason": "\"\""
           }

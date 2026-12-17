@@ -7,9 +7,11 @@ import (
 	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/modules/workflow/expressions"
+	workflowcatalog "github.com/LinearBits/linear-erp/internal/modules/workflow/logic/catalog"
 	"github.com/LinearBits/linear-erp/internal/modules/workflow/nodes"
 	"github.com/LinearBits/linear-erp/internal/modules/workflow/nodes/erp"
 	wfexec "github.com/LinearBits/linear-erp/internal/modules/workflow/orchestration/execution"
+	decisiontable "github.com/LinearBits/linear-erp/internal/modules/workflow/service/decision_table"
 	wftypes "github.com/LinearBits/linear-erp/internal/modules/workflow/types"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/entityregistry"
@@ -173,6 +175,8 @@ func (v *graphValidator) checkNodes() {
 		v.checkTemplates(step, configured)
 		v.checkRecordExpression(step, configured)
 		v.checkEventTrigger(step, configured)
+		v.checkDecisionTableNode(step, configured, delivered[step.ID])
+		v.checkBusinessRuleNode(step, configured)
 		v.checkRequiredInputs(step, nodeType, settings.PerItem, configured, delivered[step.ID])
 		v.checkPlannedWait(step, configured)
 	}
@@ -211,6 +215,93 @@ func (v *graphValidator) checkEventTrigger(step wftypes.Node, configured map[str
 			Code: wftypes.IssueUnknownRecordType, Severity: wftypes.IssueSeverityError,
 			Message: fmt.Sprintf("the trigger only accepts records of type %q, which the ERP does not have, so no event could pass it", strings.TrimSpace(recordType)),
 			Params:  map[string]any{"entityType": strings.TrimSpace(recordType)},
+		})
+	}
+}
+
+const (
+	decisionTableNodeType = "decision-table"
+	businessRuleNodeType  = "business-rule"
+	tableIDField          = "tableId"
+	ruleKeyField          = "ruleKey"
+)
+
+func isResolvedTableRefPrefix(ref string) bool {
+	return strings.HasPrefix(ref, "draft:") ||
+		strings.HasPrefix(ref, "rev:") ||
+		strings.HasPrefix(ref, "tpl:")
+}
+
+// checkDecisionTableNode refuses unsafe or non-runnable table references on
+// decision-table steps at save time: edges feeding tableId, internal engine
+// references (draft:/rev:/tpl:), and template placeholders (platform-default,
+// tenant-default, template-table).
+func (v *graphValidator) checkDecisionTableNode(step wftypes.Node, configured map[string]any, delivered map[string]bool) {
+	if step.Type != decisionTableNodeType {
+		return
+	}
+	if delivered[tableIDField] {
+		v.report(wftypes.GraphIssue{
+			NodeID: step.ID, Field: tableIDField,
+			Code: wftypes.IssueInvalidDecisionTableRef, Severity: wftypes.IssueSeverityError,
+			Message: "decision-table step evaluates the table configured in its settings; remove the connection into tableId",
+		})
+		return
+	}
+	tableID, _ := configured[tableIDField].(string)
+	tableID = strings.TrimSpace(tableID)
+	if tableID == "" && step.Metadata != nil {
+		tableID = strings.TrimSpace(step.Metadata[tableIDField])
+	}
+	if tableID == "" || expressions.HasTemplate(tableID) {
+		return
+	}
+	if isResolvedTableRefPrefix(tableID) {
+		v.report(wftypes.GraphIssue{
+			NodeID: step.ID, Field: tableIDField,
+			Code: wftypes.IssueInvalidDecisionTableRef, Severity: wftypes.IssueSeverityError,
+			Message: fmt.Sprintf("decision table reference %q is an internal engine ref and cannot be saved in a workflow; select a stored decision table", tableID),
+			Params:  map[string]any{"tableId": tableID},
+		})
+		return
+	}
+	if decisiontable.IsSyntheticTableID(tableID) {
+		v.report(wftypes.GraphIssue{
+			NodeID: step.ID, Field: tableIDField,
+			Code: wftypes.IssueInvalidDecisionTableRef, Severity: wftypes.IssueSeverityError,
+			Message: fmt.Sprintf("decision table %q is a template placeholder; choose a stored decision table or use a Business Rule step", tableID),
+			Params:  map[string]any{"tableId": tableID},
+		})
+	}
+}
+
+// checkBusinessRuleNode refuses unknown rule keys and multi-step process rules
+// (which wait for signals and cannot be decided in a single workflow step).
+func (v *graphValidator) checkBusinessRuleNode(step wftypes.Node, configured map[string]any) {
+	if step.Type != businessRuleNodeType {
+		return
+	}
+	ruleKey, _ := configured[ruleKeyField].(string)
+	ruleKey = strings.TrimSpace(ruleKey)
+	if ruleKey == "" || expressions.HasTemplate(ruleKey) {
+		return
+	}
+	entry := workflowcatalog.EntryOrCustomByKey(ruleKey)
+	if entry == nil {
+		v.report(wftypes.GraphIssue{
+			NodeID: step.ID, Field: ruleKeyField,
+			Code: wftypes.IssueInvalidBusinessRule, Severity: wftypes.IssueSeverityError,
+			Message: fmt.Sprintf("%q is not a known business rule or custom table key; pick one from Logic Studio", ruleKey),
+			Params:  map[string]any{"ruleKey": ruleKey},
+		})
+		return
+	}
+	if strings.EqualFold(entry.Kind, "process") || strings.EqualFold(entry.Representation, "process") {
+		v.report(wftypes.GraphIssue{
+			NodeID: step.ID, Field: ruleKeyField,
+			Code: wftypes.IssueInvalidBusinessRule, Severity: wftypes.IssueSeverityError,
+			Message: fmt.Sprintf("%q is a multi-step process rule and cannot be evaluated in a single Business Rule step", ruleKey),
+			Params:  map[string]any{"ruleKey": ruleKey},
 		})
 	}
 }
@@ -327,8 +418,9 @@ func (v *graphValidator) checkRecordExpression(step wftypes.Node, configured map
 func (v *graphValidator) checkRequiredInputs(step wftypes.Node, nodeType nodes.NodeType, perItem bool, configured map[string]any, delivered map[string]bool) {
 	for _, def := range nodeType.Inputs {
 		_, set := configured[def.Name]
+		metaTableID := step.Type == decisionTableNodeType && def.Name == tableIDField && strings.TrimSpace(step.Metadata[tableIDField]) != ""
 		// A per-item node receives each element as its "item" input.
-		if !def.Required || set || delivered[def.Name] || hasOpaqueInput(step, def.Name) || (perItem && def.Name == "item") {
+		if !def.Required || set || metaTableID || delivered[def.Name] || hasOpaqueInput(step, def.Name) || (perItem && def.Name == "item") {
 			continue
 		}
 		v.report(wftypes.GraphIssue{

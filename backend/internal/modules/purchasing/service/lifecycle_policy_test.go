@@ -7,6 +7,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
+	"github.com/LinearBits/linear-erp/internal/platform/logicengine/runner"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil"
@@ -42,5 +43,39 @@ func TestCancelPurchaseOrderWithReceiptsSaysCloseInstead(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), "close it instead") && !strings.Contains(err.Error(), "cannot be cancelled") {
 			t.Fatalf("cancel of a %s order: %v", status, err)
 		}
+	}
+}
+
+func TestSubmitPurchaseOrder_RequiresRFQBlocksAutoApproveWithoutRFQ(t *testing.T) {
+	exec := &stubPOPolicyRunner{out: map[string]any{"allowed": true, "auto_approve": true, "requires_rfq": true}}
+	runner.Register(exec)
+	t.Cleanup(func() { runner.Register(nil) })
+
+	f := newPurchasingFixture(t, "draft")
+	f.otherApprover = true
+	ctx := adminCtx()
+	po, err := crud.NewCRUDPort(f.repo).Get(ctx, "PurchaseOrder", "po-1")
+	if err != nil {
+		t.Fatalf("get po: %v", err)
+	}
+	if err := f.domain.submit(ctx, po); err != nil {
+		t.Fatalf("submit without rfq_id: %v", err)
+	}
+	if po["status"] == "approved" {
+		t.Fatalf("PO requiring an RFQ without rfq_id must not auto-approve: %#v", po)
+	}
+
+	f2 := newPurchasingFixture(t, "draft")
+	f2.otherApprover = true
+	poWithRFQ, err := crud.NewCRUDPort(f2.repo).Get(ctx, "PurchaseOrder", "po-1")
+	if err != nil {
+		t.Fatalf("get po2: %v", err)
+	}
+	poWithRFQ["rfq_id"] = "rfq-1"
+	if err := f2.domain.submit(ctx, poWithRFQ); err != nil {
+		t.Fatalf("submit with rfq_id: %v", err)
+	}
+	if poWithRFQ["status"] != "approved" || poWithRFQ["approved_by"] != "policy:"+purchasingPOPolicyLogicKey {
+		t.Fatalf("PO with rfq_id should auto-approve via policy, got status=%v approved_by=%v", poWithRFQ["status"], poWithRFQ["approved_by"])
 	}
 }

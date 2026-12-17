@@ -1,0 +1,68 @@
+{
+  "nodes": [
+    {
+      "id": "b1000005-0001-4000-8000-000000000001",
+      "type": "inputNode",
+      "position": { "x": 120, "y": 48 },
+      "name": "Purchase order policy input"
+    },
+    {
+      "id": "b1000005-0001-4000-8000-000000000002",
+      "type": "decisionTableNode",
+      "position": { "x": 120, "y": 228 },
+      "name": "Purchase order policy",
+      "content": {
+        "hitPolicy": "first",
+        "inputs": [
+          { "field": "total_amount", "id": "inpTotal", "name": "Order total", "type": "expression" },
+          { "field": "requester_role", "id": "inpRole", "name": "Requester role", "type": "expression" }
+        ],
+        "outputs": [
+          { "field": "allowed", "id": "outAllowed", "name": "Allowed", "type": "expression" },
+          { "field": "requires_rfq", "id": "outRfq", "name": "Requires RFQ", "type": "expression" },
+          { "field": "auto_approve", "id": "outAuto", "name": "Auto approve", "type": "expression" },
+          { "field": "reason", "id": "outReason", "name": "Reason", "type": "expression" }
+        ],
+        "rules": [
+          {
+            "_id": "rule-negative-total",
+            "inpTotal": "< 0",
+            "inpRole": "",
+            "outAllowed": "false",
+            "outRfq": "false",
+            "outAuto": "false",
+            "outReason": "\"negative_total\""
+          },
+          {
+            "_id": "rule-high-value-rfq",
+            "inpTotal": ">= 50000",
+            "inpRole": "",
+            "outAllowed": "true",
+            "outRfq": "true",
+            "outAuto": "false",
+            "outReason": "\"rfq_recommended\""
+          },
+          {
+            "_id": "rule-default-allow",
+            "inpTotal": "",
+            "inpRole": "",
+            "outAllowed": "true",
+            "outRfq": "false",
+            "outAuto": "false",
+            "outReason": "\"\""
+          }
+        ]
+      }
+    },
+    {
+      "id": "b1000005-0001-4000-8000-000000000003",
+      "type": "outputNode",
+      "position": { "x": 120, "y": 408 },
+      "name": "Response"
+    }
+  ],
+  "edges": [
+    { "id": "edge-in-table", "sourceId": "b1000005-0001-4000-8000-000000000001", "type": "edge", "targetId": "b1000005-0001-4000-8000-000000000002" },
+    { "id": "edge-table-out", "sourceId": "b1000005-0001-4000-8000-000000000002", "type": "edge", "targetId": "b1000005-0001-4000-8000-000000000003" }
+  ]
+}
