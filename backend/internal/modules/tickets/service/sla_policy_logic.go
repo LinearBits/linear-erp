@@ -11,10 +11,41 @@ import (
 
 const ticketSLAPolicyLogicKey = "support.sla_policy"
 
-// applyTicketSLAPolicy evaluates support.sla_policy on a newly created ticket,
-// storing SLA targets and decision provenance in raw_payload.
+// applyTicketSLAPolicy evaluates support.sla_policy using defaults only; callers
+// with Service dependencies should call Service.applySLAPolicy so linked
+// customer tiers can be resolved as well.
 func applyTicketSLAPolicy(ctx context.Context, data map[string]any) {
+	(&Service{}).applySLAPolicy(ctx, data)
+}
+
+func (s *Service) resolveCustomerTier(ctx context.Context, data map[string]any) string {
+	if tier := strings.ToLower(strings.TrimSpace(conv.AsString(data["customer_tier"]))); tier != "" {
+		return tier
+	}
+	customerID := strings.TrimSpace(conv.AsString(data["customer_id"]))
+	if customerID == "" || s == nil || s.deps.CRUD == nil {
+		return ""
+	}
+	cust, err := s.deps.CRUD.Get(ctx, "Customer", customerID)
+	if err != nil || cust == nil {
+		return ""
+	}
+	for _, field := range []string{"customer_tier", "loyalty_tier", "tier"} {
+		if tier := strings.ToLower(strings.TrimSpace(conv.AsString(cust[field]))); tier != "" {
+			return tier
+		}
+	}
+	return ""
+}
+
+// applySLAPolicy evaluates support.sla_policy on an open/pending ticket,
+// storing SLA targets and decision provenance in raw_payload.
+func (s *Service) applySLAPolicy(ctx context.Context, data map[string]any) {
 	if data == nil {
+		return
+	}
+	status := strings.ToLower(strings.TrimSpace(conv.AsString(data["status"])))
+	if status == "resolved" || status == "closed" {
 		return
 	}
 	policyCtx, decisions := logicinvoke.WithDecisions(ctx)
@@ -25,13 +56,16 @@ func applyTicketSLAPolicy(ctx context.Context, data map[string]any) {
 	r, ok := logicinvoke.ResolveOptional(policyCtx, ticketSLAPolicyLogicKey, map[string]any{
 		"priority":      priority,
 		"category":      strings.ToLower(strings.TrimSpace(conv.AsString(data["category"]))),
-		"customer_tier": strings.ToLower(strings.TrimSpace(conv.AsString(data["customer_tier"]))),
+		"customer_tier": s.resolveCustomerTier(ctx, data),
 		"channel":       strings.ToLower(strings.TrimSpace(conv.AsString(data["channel"]))),
 	})
 	if !ok || r.Error != "" || !r.UsedLogic {
 		return
 	}
 	opened := conv.ToTime(data["opened_at"])
+	if opened.IsZero() {
+		opened = conv.ToTime(data["created_at"])
+	}
 	if opened.IsZero() {
 		opened = time.Now().UTC()
 	}

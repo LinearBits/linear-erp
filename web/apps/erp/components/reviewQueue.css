@@ -7,8 +7,8 @@
   display: grid;
   grid-template-columns: minmax(15rem, 33%) minmax(0, 1fr);
   align-items: start;
-  background: var(--surface);
-  border: 1px solid var(--border);
+  background: var(--surface-100, var(--surface));
+  border: 1px solid var(--border-default, var(--border));
   border-radius: var(--radius);
   overflow: clip;
 }
@@ -29,12 +29,12 @@
 .erp-review__queue li {
   display: flex;
   align-items: center;
-  border-block-end: 1px solid var(--border);
+  border-block-end: 1px solid var(--border-muted, var(--border));
   border-inline-start: 3px solid transparent;
 }
 
 .erp-review__queue li:hover {
-  background: var(--surface-2);
+  background: var(--surface-200, var(--surface-2));
 }
 
 .erp-review__queue li[aria-current] {
@@ -75,7 +75,7 @@
 .erp-review__detail {
   min-inline-size: 0;
   align-self: stretch;
-  border-inline-start: 1px solid var(--border);
+  border-inline-start: 1px solid var(--border-default, var(--border));
   padding: clamp(0.75rem, 2cqi, 1.5rem);
   overflow-wrap: anywhere;
 }
@@ -89,8 +89,8 @@
   inset-block-end: 0;
   z-index: 1;
   padding-block: 0.75rem;
-  background: var(--surface);
-  border-block-start: 1px solid var(--border);
+  background: var(--surface-75, var(--surface));
+  border-block-start: 1px solid var(--border-default, var(--border));
 }
 
 @container erp-review (max-width: 43rem) {

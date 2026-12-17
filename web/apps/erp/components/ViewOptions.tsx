@@ -39,9 +39,7 @@ const WIDTH_OPTIONS = [
 function Group({ title, children }: { readonly title: string; readonly children: ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5 px-1.5 py-1.5">
-      <p className={cn(chromeText.xs, 'm-0 font-semibold tracking-wide text-ink3 uppercase')}>
-        {title}
-      </p>
+      <p className="heading-meta m-0 text-foreground-lighter">{title}</p>
       {children}
     </div>
   );
@@ -51,7 +49,7 @@ const ROW_BUTTON = cn(
   focusRing,
   RADIUS_CTRL,
   chromeText.xs,
-  'inline-flex items-center gap-1.5 px-2 py-1 font-medium text-ink2 hover:bg-panel2 hover:text-ink disabled:opacity-50',
+  'inline-flex items-center gap-1.5 px-2 py-1 font-medium text-ink2 transition-colors hover:bg-surface-200 hover:text-ink disabled:opacity-50',
 );
 
 /**
@@ -87,7 +85,7 @@ export function ViewOptions({ registry }: { readonly registry: SectionRegistry |
       icon={<SlidersHorizontal aria-hidden="true" className="size-5" />}
     >
       {(close) => (
-        <div className="flex w-80 max-w-[calc(100vw-2rem)] flex-col divide-y divide-edge">
+        <div className="flex w-80 max-w-[calc(100vw-2rem)] flex-col divide-y divide-border-muted">
           <Group title="Density">
             <Segments<ErpDensity>
               label="Density"

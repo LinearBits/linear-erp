@@ -237,7 +237,7 @@ function ScopedEntityViewsMenu({ surfaceKey, current, onApply }: EntityViewsMenu
     >
       {(close) => (
         <div className="flex w-64 max-w-full flex-col gap-1">
-          <p className={cn(chromeText.xs, 'px-1.5 font-semibold text-ink3')}>Saved views</p>
+          <p className="heading-meta px-1.5 text-foreground-lighter">Saved views</p>
           {views.length === 0 && (
             <p className={cn(chromeText.xs, 'px-1.5 pb-1 text-ink3')}>
               Filter, sort, or search the list, then save it here to come back in one click.
@@ -251,7 +251,7 @@ function ScopedEntityViewsMenu({ surfaceKey, current, onApply }: EntityViewsMenu
                   className={cn(
                     chromeText.sm,
                     focusRing,
-                    'flex min-w-0 flex-1 items-center gap-2 rounded px-1.5 py-1 text-left text-ink2 hover:bg-panel2 hover:text-ink',
+                    'flex min-w-0 flex-1 items-center gap-2 rounded px-1.5 py-1 text-left text-ink2 transition-colors hover:bg-surface-200 hover:text-ink',
                     view.search === current && 'font-medium text-ink',
                   )}
                   onClick={() => {
@@ -273,7 +273,7 @@ function ScopedEntityViewsMenu({ surfaceKey, current, onApply }: EntityViewsMenu
                   aria-label={`Rename the view ${view.name}`}
                   className={cn(
                     focusRing,
-                    'grid size-7 shrink-0 place-items-center rounded text-ink3 hover:bg-panel2 hover:text-ink',
+                    'grid size-7 shrink-0 place-items-center rounded text-ink3 hover:bg-surface-200 hover:text-ink',
                   )}
                   onClick={() => {
                     setRename(view.name);
@@ -289,7 +289,7 @@ function ScopedEntityViewsMenu({ surfaceKey, current, onApply }: EntityViewsMenu
                   aria-label={`Delete the view ${view.name}`}
                   className={cn(
                     focusRing,
-                    'grid size-7 shrink-0 place-items-center rounded text-ink3 hover:bg-panel2 hover:text-bad',
+                    'grid size-7 shrink-0 place-items-center rounded text-ink3 hover:bg-surface-200 hover:text-bad',
                   )}
                   onClick={() => remove(view.name)}
                 >
@@ -299,7 +299,7 @@ function ScopedEntityViewsMenu({ surfaceKey, current, onApply }: EntityViewsMenu
             ))}
           </ul>
           <form
-            className="mt-1 flex items-center gap-1 border-t border-edge pt-1.5"
+            className="mt-1 flex items-center gap-1 border-t border-border-muted pt-1.5"
             onSubmit={(event) => save(event, close)}
           >
             <label className="sr-only" htmlFor={inputId}>
@@ -314,7 +314,10 @@ function ScopedEntityViewsMenu({ surfaceKey, current, onApply }: EntityViewsMenu
               aria-invalid={conflict || undefined}
               aria-describedby={conflict ? renameErrorId : undefined}
               onChange={(e) => setName(e.target.value)}
-              className={cn(INPUT_CLS, 'shared-text-input h-7 min-w-0 flex-1 text-[0.78rem]')}
+              className={cn(
+                INPUT_CLS,
+                'shared-text-input h-7 min-w-0 flex-1 border-border-control bg-field text-[0.78rem] hover:border-border-control-hover',
+              )}
             />
             <Btn size="xs" variant="primary" type="submit" disabled={!trimmed || full || conflict}>
               {rename !== null ? 'Rename' : existing ? 'Replace' : 'Save'}
@@ -336,7 +339,7 @@ function ScopedEntityViewsMenu({ surfaceKey, current, onApply }: EntityViewsMenu
             </p>
           )}
           {removed && (
-            <div className="flex items-center justify-between gap-2 rounded bg-panel2 px-2 py-1">
+            <div className="flex items-center justify-between gap-2 rounded bg-surface-75 px-2 py-1">
               <p role="status" className={cn(chromeText.xs, 'min-w-0 wrap-anywhere text-ink3')}>
                 {restoreConflict
                   ? `The name “${removed.view.name}” is in use.`

@@ -1,5 +1,5 @@
 /** Normalize URL slug segments for case-insensitive lookup (React Router matches paths case-insensitively). */
-export function normalizeSlugForLookup(slug: string): string {
+function normalizeSlugForLookup(slug: string): string {
   return slug.trim().toLowerCase();
 }
 

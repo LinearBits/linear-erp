@@ -165,15 +165,12 @@ export function ErpSidebarHelpPopover({
       aria-labelledby={labelId}
       onKeyDown={onMenuKeyDown}
       style={{ ...panelStyle, zIndex: 'var(--z-menu, 95)' }}
-      className="fixed min-w-[13.25rem] rounded-lg border border-edge bg-panel p-1 text-ink shadow-theme-lg ring-1 ring-edge/40"
+      className="fixed min-w-[13.25rem] rounded-lg border border-border-overlay bg-overlay p-1 text-ink shadow-theme-lg"
     >
-      <div
-        id={labelId}
-        className={cn(chromeText.xs, 'px-2 py-1.5 font-semibold tracking-tight text-ink3')}
-      >
+      <div id={labelId} className="heading-meta px-2 py-1.5 text-foreground-lighter">
         Help &amp; support
       </div>
-      <hr aria-hidden="true" className="my-1 border-0 border-t border-edge" />
+      <hr aria-hidden="true" className="my-1 border-0 border-t border-border-muted" />
       <div className="flex flex-col gap-0.5">
         {actions.map((action) => {
           const Icon = action.icon;
@@ -189,7 +186,7 @@ export function ErpSidebarHelpPopover({
               className={cn(
                 focusRing,
                 RADIUS_CTRL,
-                'flex w-full items-center gap-2 px-2 py-1.5 text-left text-[0.8125rem] text-ink2 transition-colors hover:bg-panel2 hover:text-ink',
+                'flex w-full items-center gap-2 px-2 py-1.5 text-left text-[0.8125rem] text-ink2 transition-colors hover:bg-surface-200 hover:text-ink',
               )}
             >
               <Icon aria-hidden="true" className="size-3.5 shrink-0 text-ink3" />
@@ -221,9 +218,9 @@ export function ErpSidebarHelpPopover({
           className={cn(
             focusRing,
             RADIUS_CTRL,
-            'inline-flex h-8 shrink-0 items-center justify-center gap-1.5 text-ink3 transition-colors hover:bg-panel2 hover:text-ink',
+            'inline-flex h-8 shrink-0 items-center justify-center gap-1.5 text-ink3 transition-colors hover:bg-surface-200 hover:text-ink',
             collapsed ? 'w-8 px-0' : 'px-2',
-            open && 'bg-panel2 text-ink',
+            open && 'bg-surface-200 text-ink',
           )}
         >
           <CircleHelp aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.65} />

@@ -71,7 +71,7 @@ function SurfaceTile({
   return (
     <li
       className={cn(
-        'erp-card group relative flex min-w-0 flex-col rounded-[var(--radius)] border',
+        'erp-card group relative flex min-w-0 flex-col rounded-[var(--radius)] border border-border-default bg-surface-100 transition-colors hover:border-border-control-hover',
         compact ? 'gap-1.5 p-2.5' : 'gap-2 p-3',
       )}
     >
@@ -137,7 +137,7 @@ function SurfaceTile({
                     className={cn(
                       chromeText.xs,
                       focusRing,
-                      'relative z-[1] inline-flex items-center gap-1 rounded-full border border-edge px-2 py-0.5 text-ink2 hover:bg-[var(--eh-soft)]',
+                      'relative z-[1] inline-flex items-center gap-1 rounded-full border border-border-default bg-surface-75 px-2 py-0.5 text-ink2 transition-colors hover:border-border-control-hover hover:bg-surface-200 hover:text-ink',
                     )}
                   >
                     <span
@@ -243,7 +243,7 @@ function RecentRecords({
           <RefreshButton label="Retry records" loading={recent.loading} onClick={recent.reload} />
         </div>
       )}
-      <ul className="divide-y divide-edge" aria-busy={recent.loading}>
+      <ul className="divide-y divide-border-muted" aria-busy={recent.loading}>
         {recent.loading && items.length === 0
           ? [0, 1, 2].map((n) => (
               <li key={n} className="px-3 py-2" aria-hidden="true">
@@ -265,7 +265,7 @@ function RecentRecords({
                     className={cn(
                       chromeText.sm,
                       focusRing,
-                      'flex items-center gap-2 px-3 py-1.5 text-ink2 hover:bg-[var(--eh-soft)] hover:text-ink',
+                      'flex items-center gap-2 px-3 py-1.5 text-ink2 transition-colors hover:bg-surface-200 hover:text-ink',
                     )}
                   >
                     <span className="min-w-0 flex-1 truncate">{label(record)}</span>
@@ -323,7 +323,7 @@ export function ModuleHub({ module }: { readonly module: PlatformModule }) {
           <div
             role="group"
             aria-label="Tile detail level"
-            className="inline-flex items-center gap-0.5 rounded-lg border border-edge/75 bg-panel2/55 p-0.5"
+            className="inline-flex items-center gap-0.5 rounded-lg border border-border-default bg-surface-75 p-0.5"
           >
             <button
               type="button"
@@ -333,7 +333,7 @@ export function ModuleHub({ module }: { readonly module: PlatformModule }) {
                 chromeText.xs,
                 focusRing,
                 'inline-flex h-7 items-center gap-1 rounded-md px-2 font-medium transition-colors pointer-coarse:h-11',
-                compactTiles ? 'bg-panel text-ink shadow-xs' : 'text-ink3 hover:text-ink',
+                compactTiles ? 'bg-surface-100 text-ink shadow-xs' : 'text-ink3 hover:text-ink',
               )}
             >
               <List aria-hidden="true" className="size-3.5" />
@@ -347,7 +347,7 @@ export function ModuleHub({ module }: { readonly module: PlatformModule }) {
                 chromeText.xs,
                 focusRing,
                 'inline-flex h-7 items-center gap-1 rounded-md px-2 font-medium transition-colors pointer-coarse:h-11',
-                !compactTiles ? 'bg-panel text-ink shadow-xs' : 'text-ink3 hover:text-ink',
+                !compactTiles ? 'bg-surface-100 text-ink shadow-xs' : 'text-ink3 hover:text-ink',
               )}
             >
               <LayoutGrid aria-hidden="true" className="size-3.5" />
@@ -369,7 +369,7 @@ export function ModuleHub({ module }: { readonly module: PlatformModule }) {
                       href={screen.href}
                       className={cn(
                         focusRing,
-                        'erp-card flex h-full items-center gap-2 rounded-[var(--radius)] border px-2.5 py-2',
+                        'erp-card flex h-full items-center gap-2 rounded-[var(--radius)] border border-border-default bg-surface-100 px-2.5 py-2 transition-colors hover:border-border-control-hover',
                       )}
                     >
                       <span aria-hidden="true" className="erp-chip erp-chip--solid size-6">

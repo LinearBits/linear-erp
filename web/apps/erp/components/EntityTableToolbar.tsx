@@ -157,7 +157,7 @@ export function EntityTableToolbar({
             }}
             className={cn(
               INPUT_CLS,
-              'shared-text-input ps-8 pe-9 [&::-webkit-search-cancel-button]:appearance-none',
+              'shared-text-input border-border-control bg-field ps-8 pe-9 hover:border-border-control-hover [&::-webkit-search-cancel-button]:appearance-none',
             )}
           />
           {query || q ? (
@@ -170,7 +170,7 @@ export function EntityTableToolbar({
               }}
               className={cn(
                 focusRing,
-                'absolute end-0.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded text-ink3 hover:bg-panel2 hover:text-ink',
+                'absolute end-0.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded text-ink3 hover:bg-surface-200 hover:text-ink',
               )}
             >
               <X aria-hidden="true" className="size-4" />
@@ -206,7 +206,7 @@ export function EntityTableToolbar({
             <div
               role="group"
               aria-label="Layout"
-              className="flex h-7 items-center rounded-[calc(var(--radius)-2px)] border border-edge/70 bg-panel p-0.5 pointer-coarse:h-11"
+              className="flex h-7 items-center rounded-[calc(var(--radius)-2px)] border border-border-default bg-surface-75 p-0.5 pointer-coarse:h-11"
             >
               {(
                 [
@@ -248,9 +248,7 @@ export function EntityTableToolbar({
               >
                 {(close) => (
                   <div className="flex w-48 flex-col gap-0.5">
-                    <p className={cn(chromeText.xs, 'px-1.5 pb-1 font-semibold text-ink3')}>
-                      Group by
-                    </p>
+                    <p className="heading-meta px-1.5 pb-1 text-foreground-lighter">Group by</p>
                     <button
                       type="button"
                       aria-pressed={groupBy === null}
@@ -261,7 +259,7 @@ export function EntityTableToolbar({
                       className={cn(
                         chromeText.sm,
                         focusRing,
-                        'rounded px-1.5 py-1 text-left text-ink2 hover:bg-panel2 hover:text-ink',
+                        'rounded px-1.5 py-1 text-left text-ink2 hover:bg-surface-200 hover:text-ink',
                         groupBy === null && 'bg-[var(--eh-soft)] font-medium text-ink',
                       )}
                     >
@@ -279,7 +277,7 @@ export function EntityTableToolbar({
                         className={cn(
                           chromeText.sm,
                           focusRing,
-                          'rounded px-1.5 py-1 text-left text-ink2 hover:bg-panel2 hover:text-ink',
+                          'rounded px-1.5 py-1 text-left text-ink2 hover:bg-surface-200 hover:text-ink',
                           groupBy === field.key && 'bg-[var(--eh-soft)] font-medium text-ink',
                         )}
                       >
@@ -308,7 +306,7 @@ export function EntityTableToolbar({
               >
                 {() => (
                   <fieldset className="flex flex-col gap-0.5">
-                    <legend className={cn(chromeText.xs, 'px-1.5 pb-1 font-semibold text-ink3')}>
+                    <legend className="heading-meta px-1.5 pb-1 text-foreground-lighter">
                       Row density
                     </legend>
                     {ERP_DENSITIES.map((density) => (
@@ -316,7 +314,7 @@ export function EntityTableToolbar({
                         key={density}
                         className={cn(
                           chromeText.sm,
-                          'flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 hover:bg-panel2',
+                          'flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 hover:bg-surface-200',
                         )}
                       >
                         <input
@@ -375,7 +373,7 @@ export function EntityTableToolbar({
               title="Automations and business rules for this entity"
               aria-label={`Automations for ${surface.title.toLowerCase()}`}
               onClick={onOpenAutomations}
-              className="erp-tool inline-flex h-7 items-center gap-1 rounded-[calc(var(--radius)-2px)] border border-transparent bg-panel/80 px-2 text-[0.72rem] font-medium text-ink2 hover:border-edge hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/70 focus-visible:outline-none pointer-coarse:h-11"
+              className="erp-tool inline-flex h-7 items-center gap-1 rounded-[calc(var(--radius)-2px)] border border-transparent bg-surface-100/80 px-2 text-[0.72rem] font-medium text-ink2 transition-colors hover:border-border-control hover:bg-surface-200 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/70 focus-visible:outline-none pointer-coarse:h-11"
             >
               <Workflow aria-hidden="true" className="size-3.5" />
               <span className="max-sm:sr-only">Automations</span>

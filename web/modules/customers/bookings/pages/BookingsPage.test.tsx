@@ -5,6 +5,8 @@ import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
 import { localIsoDay } from '@erp/kit/days';
+import { formatMoney } from '@erp/kit/format';
+import { APPOINTMENT_FIELDS, readCancellationPolicySummary } from '../statuses';
 
 const at = (day: string, time: string) => new Date(`${day}T${time}:00`).toISOString();
 
@@ -63,9 +65,20 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
               updatedAt: Date.now(),
             },
 }));
-vi.mock('@erp/hooks/useErpSession', () => ({ useErpCan: () => () => true }));
+vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpCan: () => () => true,
+  useErpCurrency: () => 'USD',
+}));
 vi.mock('@erp/hooks/useRefLabels', () => ({ useRefLabels: () => new Map() }));
-vi.mock('@erp/components/QuickActionSheet', () => ({ QuickActionSheet: () => null }));
+vi.mock('@erp/components/QuickActionSheet', () => ({
+  QuickActionSheet: ({
+    record,
+    children,
+  }: {
+    readonly record: { id: string } | null;
+    readonly children?: ReactNode;
+  }) => (record ? <div data-testid="quick-sheet">{children}</div> : null),
+}));
 vi.mock('@erp/components/ErpPage', () => ({
   ErpPage: ({
     title,
@@ -295,5 +308,60 @@ describe('BookingsPage', () => {
     expect(screen.getByText(/^Updated/)).toBeTruthy();
     fireEvent.keyDown(document.body, { key: 'n' });
     expect(address()).toMatch(/appointments\?new=1$/);
+  });
+
+  it('fetches raw_payload and price and shows cancellation policy details on cancelled appointments', () => {
+    expect(APPOINTMENT_FIELDS).toContain('raw_payload');
+    expect(APPOINTMENT_FIELDS).toContain('price');
+    expect(
+      readCancellationPolicySummary(
+        {
+          id: 'x',
+          raw_payload: JSON.stringify({
+            cancellation_policy: { cancellation_fee: 0, refund_percent: 100, reason: 'staff_cancellation' },
+          }),
+        },
+        'USD',
+      ),
+    ).toEqual({
+      badge: 'Staff cancellation',
+      summary: 'No fee · 100% refund',
+    });
+    expect(readCancellationPolicySummary({ id: 'y' }, 'USD')).toBeNull();
+
+    const cal = fixtures['entity:Appointment:calendar:'] as {
+      items: Record<string, unknown>[];
+      total: number;
+      truncated: boolean;
+    };
+    const origItems = cal.items;
+    cal.items = [
+      ...origItems,
+      {
+        id: 'c',
+        name: 'Consult',
+        status: 'cancelled',
+        appointment_start: at('2026-12-01', '14:00'),
+        raw_payload: {
+          cancellation_policy: {
+            cancellation_fee: 60,
+            refund_percent: 50,
+            reason: 'late_cancellation',
+          },
+        },
+      },
+    ];
+    cal.total = cal.items.length;
+    try {
+      renderAt('/erp/bookings?view=day&date=2026-12-01');
+      fireEvent.click(screen.getByRole('button', { name: /Consult/ }));
+      const sheet = screen.getByTestId('quick-sheet');
+      expect(within(sheet).getByText('Cancellation policy')).toBeTruthy();
+      expect(within(sheet).getByText('Late cancellation')).toBeTruthy();
+      expect(within(sheet).getByText(`Fee ${formatMoney(60, 'USD')} · 50% refund`)).toBeTruthy();
+    } finally {
+      cal.items = origItems;
+      cal.total = origItems.length;
+    }
   });
 });

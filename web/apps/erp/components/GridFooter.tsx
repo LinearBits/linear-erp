@@ -48,7 +48,7 @@ export function GridFooter({
     <div
       data-testid="grid-footer"
       className={cn(
-        'mt-2 mb-14 flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border border-edge/70 bg-panel2/45 px-3 py-1.5 sm:mb-0',
+        'mt-2 mb-14 flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border border-border-default bg-surface-75 px-3 py-1.5 sm:mb-0',
         className,
       )}
     >
@@ -71,7 +71,7 @@ export function GridFooter({
             onClick={onResetFilters}
             className={cn(
               focusRing,
-              'inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-medium text-[var(--eh-ink)] hover:bg-panel',
+              'inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-medium text-[var(--eh-ink)] hover:bg-surface-100',
             )}
           >
             <X aria-hidden="true" className="size-3" />
@@ -87,7 +87,7 @@ export function GridFooter({
             <select
               value={pageSize}
               onChange={(event) => onPageSizeChange(Number(event.target.value))}
-              className="rounded-[calc(var(--radius)-2px)] border border-edge bg-panel px-1.5 py-0.5 text-ink focus-visible:ring-2 focus-visible:ring-accent/70 focus-visible:outline-none"
+              className="rounded-[calc(var(--radius)-2px)] border border-border-control bg-field px-1.5 py-0.5 text-ink hover:border-border-control-hover focus-visible:ring-2 focus-visible:ring-accent/70 focus-visible:outline-none"
             >
               {pageSizes.map((size) => (
                 <option key={size} value={size}>

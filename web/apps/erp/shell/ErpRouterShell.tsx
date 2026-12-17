@@ -9,7 +9,7 @@ import { ErpLayout } from '@erp/shell/ErpLayout';
 import { ERP_MODULES, loadSharedWorkflowPage } from '@erp/shell/moduleRegistry';
 import { ErpRoutes } from '@erp/shell/ErpRoutes';
 import { ErpRuntimeUnavailable, useErpRuntimeMounted } from '@erp/shell/erpRuntime';
-import { PublicSiteFrame } from '@erp/shell/public/PublicSiteFrame';
+import { PublicSiteFrame, useErpSignedIn } from '@erp/shell/public/PublicSiteFrame';
 import { WorkspaceGate } from '@erp/shell/WorkspaceGate';
 import '../styles/erp.css';
 
@@ -24,11 +24,8 @@ const PublicProductOverviewPage = lazy(() =>
 const PublicModulePage = lazy(() =>
   import('@erp/shell/public/PublicSitePages').then((m) => ({ default: m.PublicModulePage })),
 );
-const PublicFeaturesIndexPage = lazy(() =>
-  import('@erp/shell/public/PublicSitePages').then((m) => ({ default: m.PublicFeaturesIndexPage })),
-);
-const PublicFeatureDetailPage = lazy(() =>
-  import('@erp/shell/public/PublicSitePages').then((m) => ({ default: m.PublicFeatureDetailPage })),
+const ErpFeatureRedirect = lazy(() =>
+  import('@erp/shell/public/PublicSitePages').then((m) => ({ default: m.ErpFeatureRedirect })),
 );
 const PublicPricingPage = lazy(() =>
   import('@erp/shell/public/PublicSitePages').then((m) => ({ default: m.PublicPricingPage })),
@@ -57,7 +54,7 @@ const PublicCustomerSignupPage = lazy(() =>
 
 function ShellLoading() {
   return (
-    <div className="p-8 text-center text-sm text-ink3" role="status">
+    <div className="flex flex-1 items-center justify-center bg-studio p-8 text-center text-sm text-ink3" role="status">
       Loading Linear ERP…
     </div>
   );
@@ -74,7 +71,7 @@ function GuestFlow({
   const runtimeMounted = useErpRuntimeMounted();
   if (runtimeMounted) return <>{children}</>;
   return (
-    <div className="erp-root flex min-h-screen flex-col bg-bg text-ink">
+    <div className="erp-root flex min-h-screen flex-col bg-studio text-ink">
       <ErpRuntimeUnavailable
         feature={feature}
         action={
@@ -96,8 +93,14 @@ function GuestFlow({
 
 function ErpIndexRoute() {
   const { search, hash } = useLocation();
+  const runtimeMounted = useErpRuntimeMounted();
+  const { signedIn, loading } = useErpSignedIn();
   const params = new URLSearchParams(search);
   if (params.has(ERP_LAUNCH_PARAMS.tenant) || params.has(ERP_LAUNCH_PARAMS.company)) {
+    return <Navigate to={{ pathname: ERP_PATHS.workspace, search, hash }} replace />;
+  }
+  if (loading) return <ShellLoading />;
+  if (runtimeMounted && signedIn) {
     return <Navigate to={{ pathname: ERP_PATHS.workspace, search, hash }} replace />;
   }
   return <PublicHomePage />;
@@ -121,8 +124,8 @@ export function ErpRouterShell() {
           <Route path="/erp/welcome" element={<PublicHomePage />} />
           <Route path="/erp/product" element={<PublicProductOverviewPage />} />
           <Route path="/erp/product/:slug" element={<PublicModulePage />} />
-          <Route path="/erp/features" element={<PublicFeaturesIndexPage />} />
-          <Route path="/erp/features/:slug" element={<PublicFeatureDetailPage />} />
+          <Route path="/erp/features" element={<Navigate to={ERP_PATHS.publicProduct} replace />} />
+          <Route path="/erp/features/:slug" element={<ErpFeatureRedirect />} />
           <Route path="/erp/pricing" element={<PublicPricingPage />} />
           <Route path="/erp/solutions/:slug" element={<PublicSolutionPage />} />
           <Route path="/erp/legal/:slug" element={<PublicLegalPage />} />

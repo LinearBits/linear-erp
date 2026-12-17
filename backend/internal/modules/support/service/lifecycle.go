@@ -39,7 +39,11 @@ func (s *Service) EscalateSupportCase(ctx context.Context, data map[string]any) 
 		default:
 			data["priority"] = "high"
 		}
-		return NormalizeSupportCaseUpdate(ctx, data)
+		if err := NormalizeSupportCaseUpdate(ctx, data); err != nil {
+			return err
+		}
+		s.applySLAPolicy(ctx, data)
+		return nil
 	})
 }
 

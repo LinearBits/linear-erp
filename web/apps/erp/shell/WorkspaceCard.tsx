@@ -46,14 +46,14 @@ export function WorkspaceCard({
   return (
     <article
       className={cn(
-        'erp-workspace-card erp-directory__item flex min-w-0 flex-col gap-3 rounded-[var(--radius)] border bg-panel p-4',
-        active ? 'border-accent' : 'border-edge',
+        'erp-workspace-card erp-directory__item flex min-w-0 flex-col gap-3 rounded-[var(--radius)] border bg-surface-100 p-4 transition-colors',
+        active ? 'border-border-brand' : 'border-border-default hover:border-border-control-hover',
       )}
     >
       <header className="flex min-w-0 items-start gap-2.5">
         <span
           aria-hidden="true"
-          className="grid size-9 shrink-0 place-items-center rounded-[var(--radius)] border border-edge bg-panel2 text-sm font-medium text-ink2"
+          className="grid size-9 shrink-0 place-items-center rounded-[var(--radius)] border border-border-default bg-surface-200 text-sm font-medium text-ink2"
         >
           {initials || <Building2 className="size-4" />}
         </span>
@@ -90,7 +90,10 @@ export function WorkspaceCard({
           <Field label="Company" dense>
             <select
               aria-label={`Company for ${workspace.tenantName}`}
-              className={cn(INPUT_CLS, 'erp-select min-w-0 max-w-full')}
+              className={cn(
+                INPUT_CLS,
+                'erp-select min-w-0 max-w-full border-border-control bg-field hover:border-border-control-hover',
+              )}
               value={companyId}
               onChange={(event) =>
                 setChoice({

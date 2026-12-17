@@ -1,10 +1,10 @@
 import type { ErpRecord } from '@erp/kit/entity';
 
 /**
- * Service-level clocks for tickets and cases. The ERP keeps no SLA policy,
- * so the targets are LinearBits' standard ones per priority, shown on screen
- * as targets, never stored: a first reply and a resolution within so many
- * hours of opening, counted on the wall clock (nights and weekends included).
+ * Service-level clocks for tickets and cases. When the backend evaluates
+ * `support.sla_policy` and persists `raw_payload.sla_policy`, the clocks read
+ * those company-configured targets and deadlines; otherwise they fall back to
+ * LinearBits' standard wall-clock defaults per priority.
  */
 
 const PRIORITIES = ['urgent', 'high', 'normal', 'low'] as const;
@@ -17,7 +17,7 @@ export const PRIORITY_LABEL: Readonly<Record<SupportPriority, string>> = {
   low: 'Low',
 };
 
-/** Hours to the first reply and to resolution. */
+/** Default hours to the first reply and to resolution when no policy is stored. */
 export const SLA_TARGETS: Readonly<
   Record<SupportPriority, { readonly respond: number; readonly resolve: number }>
 > = {
@@ -26,6 +26,63 @@ export const SLA_TARGETS: Readonly<
   normal: { respond: 8, resolve: 72 },
   low: { respond: 24, resolve: 120 },
 };
+
+export interface PolicySlaTargets {
+  readonly respond: number;
+  readonly resolve: number;
+  readonly respondDueAt: number | null;
+  readonly resolveDueAt: number | null;
+  readonly escalationRole: string | null;
+  readonly fromPolicy: boolean;
+}
+
+function positiveNumber(value: unknown): number | null {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) && value > 0 ? value : null;
+  }
+  if (typeof value === 'string' && value.trim() !== '') {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+  }
+  return null;
+}
+
+function storedSlaPolicy(record: ErpRecord): Readonly<Record<string, unknown>> | null {
+  const raw = record['raw_payload'];
+  if (!raw || typeof raw !== 'object') return null;
+  const sla = (raw as Readonly<Record<string, unknown>>)['sla_policy'];
+  return sla && typeof sla === 'object' ? (sla as Readonly<Record<string, unknown>>) : null;
+}
+
+/** Resolved SLA targets for one ticket or case, preferring `raw_payload.sla_policy`. */
+export function slaTargetsFor(record: ErpRecord): PolicySlaTargets {
+  const fallback = SLA_TARGETS[priorityOf(record)];
+  const sla = storedSlaPolicy(record);
+  if (!sla) {
+    return {
+      respond: fallback.respond,
+      resolve: fallback.resolve,
+      respondDueAt: null,
+      resolveDueAt: null,
+      escalationRole: null,
+      fromPolicy: false,
+    };
+  }
+  const firstResp = positiveNumber(sla['first_response_hours']);
+  const resolution = positiveNumber(sla['resolution_hours']);
+  const respondDueAt = time(sla['first_response_due_at']);
+  const resolveDueAt = time(sla['resolution_due_at']);
+  const roleRaw = String(sla['escalation_role'] ?? '').trim();
+  return {
+    respond: firstResp ?? fallback.respond,
+    resolve: resolution ?? fallback.resolve,
+    respondDueAt,
+    resolveDueAt,
+    escalationRole: roleRaw || null,
+    fromPolicy:
+      firstResp !== null || resolution !== null || respondDueAt !== null || resolveDueAt !== null,
+  };
+}
 
 const HOUR_MS = 3_600_000;
 /** A clock with less than this share of its target left is due soon. */
@@ -91,12 +148,13 @@ export function slaClock(
   targetHours: number,
   stoppedAt: number | null,
   now: number,
+  policyDueAt: number | null = null,
 ): SlaClock {
   if (start === null) {
     return { state: 'unknown', targetHours, dueAt: null, label: 'No opening time', used: 0 };
   }
-  const target = targetHours * HOUR_MS;
-  const dueAt = start + target;
+  const dueAt = policyDueAt ?? start + targetHours * HOUR_MS;
+  const target = Math.max(1, dueAt - start);
   if (stoppedAt !== null) {
     const took = Math.max(0, stoppedAt - start);
     return took <= target
@@ -141,7 +199,8 @@ export function resolutionClock(record: ErpRecord, now: number = Date.now()): Sl
   const status = String(record['status'] ?? '').toLowerCase();
   const resolved = time(record['resolved_at']);
   const stopped = DONE.has(status) ? (resolved ?? time(record['updated_at']) ?? now) : null;
-  return slaClock(openedAt(record), SLA_TARGETS[priorityOf(record)].resolve, stopped, now);
+  const targets = slaTargetsFor(record);
+  return slaClock(openedAt(record), targets.resolve, stopped, now, targets.resolveDueAt);
 }
 
 /**
@@ -155,7 +214,8 @@ export function responseClock(
 ): SlaClock {
   const status = String(record['status'] ?? '').toLowerCase();
   const stopped = firstReplyAt ?? (DONE.has(status) ? (time(record['resolved_at']) ?? null) : null);
-  return slaClock(openedAt(record), SLA_TARGETS[priorityOf(record)].respond, stopped, now);
+  const targets = slaTargetsFor(record);
+  return slaClock(openedAt(record), targets.respond, stopped, now, targets.respondDueAt);
 }
 
 /* ── Queue by priority ─────────────────────────────────────────────────── */

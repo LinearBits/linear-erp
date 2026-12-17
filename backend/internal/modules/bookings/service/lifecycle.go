@@ -33,7 +33,7 @@ func (s *Service) ConfirmBooking(ctx context.Context, data map[string]any) error
 // CancelBooking transitions an appointment to cancelled with optional reason.
 func (s *Service) CancelBooking(ctx context.Context, data map[string]any, reason string) error {
 	policyCtx, decisions := logicinvoke.WithDecisions(ctx)
-	if err := evaluateBookingCancellationPolicy(policyCtx, data, s.deps.Now(policyCtx)); err != nil {
+	if err := s.evaluateCancellationPolicy(policyCtx, data, s.deps.Now(policyCtx)); err != nil {
 		return err
 	}
 	reason = strings.TrimSpace(reason)

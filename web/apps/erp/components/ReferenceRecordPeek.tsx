@@ -201,11 +201,11 @@ export function ReferenceRecordPeek({
       tabIndex={-1}
       aria-label={`${label} preview`}
       style={popoverStyle}
-      className="rounded-[var(--radius)] border border-edge bg-panel p-3 shadow-xl"
+      className="rounded-[var(--radius)] border border-border-overlay bg-overlay p-3 shadow-theme-lg"
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="text-[11px] font-semibold tracking-wide text-ink3 uppercase">{label}</p>
+          <p className="heading-meta text-foreground-lighter">{label}</p>
           {record && (
             <p className={cn(chromeText.sm, 'truncate font-semibold text-ink')}>
               {pickTitle(record, recordId)}
@@ -237,7 +237,7 @@ export function ReferenceRecordPeek({
             className={cn(
               chromeText.xs,
               focusRing,
-              'mt-1 min-h-8 rounded border border-edge px-2 text-ink hover:bg-panel2',
+              'mt-1 min-h-8 rounded border border-border-control bg-control px-2 text-ink hover:border-border-control-hover hover:bg-surface-100',
             )}
             onClick={() => {
               popoverRef.current?.focus();
@@ -248,7 +248,7 @@ export function ReferenceRecordPeek({
           </button>
         </div>
       ) : summary.length > 0 ? (
-        <dl className="mt-2.5 flex flex-col gap-1 border-t border-edge/60 pt-2">
+        <dl className="mt-2.5 flex flex-col gap-1 border-t border-border-muted pt-2">
           {summary.map(([k, v]) => (
             <div key={k} className="flex items-baseline justify-between gap-2 text-xs">
               <dt className="shrink-0 text-ink3">{k}</dt>
@@ -293,7 +293,7 @@ export function ReferenceRecordPeek({
         }}
         className={cn(
           focusRing,
-          'inline-flex size-5 shrink-0 items-center justify-center rounded text-ink3 hover:bg-panel2 hover:text-ink',
+          'inline-flex size-5 shrink-0 items-center justify-center rounded text-ink3 hover:bg-surface-200 hover:text-ink',
         )}
       >
         <Eye aria-hidden="true" className="size-3" />

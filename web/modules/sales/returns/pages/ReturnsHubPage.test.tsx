@@ -473,4 +473,35 @@ describe('ReturnsHubPage', () => {
     rerender(page());
     expect(document.activeElement).toBe(document.body);
   });
+
+  it('fetches raw_payload on RMA board requests and renders stored eligibility policy summary', async () => {
+    const current = board.data as { items: Record<string, unknown>[] };
+    board.data = {
+      ...current,
+      items: current.items.map((item) => ({
+        ...item,
+        raw_payload: {
+          eligibility_policy: {
+            restocking_fee_pct: 10,
+            resolution: 'refund',
+            reason: 'opened_restocking',
+          },
+        },
+      })),
+    };
+    loaders.clear();
+    render(page());
+    const card = document.querySelector('[data-board-card="q1"]');
+    expect(card?.textContent).toContain('10% restocking · Refund');
+
+    const loader = loaders.get('entity:RmaRequest:returns-hub-board');
+    expect(loader).toBeDefined();
+    await loader?.(new AbortController().signal);
+    expect(listEntities).toHaveBeenCalledWith(
+      'RmaRequest',
+      expect.objectContaining({
+        fields: expect.arrayContaining(['raw_payload']),
+      }),
+    );
+  });
 });

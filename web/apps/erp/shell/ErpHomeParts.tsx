@@ -79,9 +79,9 @@ export function ErpHomeModuleCard({
     </>
   );
   const className = cn(
-    'erp-card group flex h-full border',
+    'erp-card group flex h-full border border-border-default bg-surface-100 transition-colors',
     compact ? 'items-center gap-2 px-2.5 py-1.5' : 'items-start gap-3 p-3',
-    !href && 'border-dashed',
+    href ? 'hover:border-border-control-hover' : 'border-dashed',
   );
   if (!href) {
     return (
@@ -109,12 +109,7 @@ export function ErpHomeScreenChips({
   if (screens.length === 0) return null;
   return (
     <section aria-label={title} className="flex min-w-0 flex-wrap items-center gap-2">
-      <span
-        className={cn(
-          chromeText.xs,
-          'me-1 inline-flex items-center gap-1 font-semibold text-ink3 uppercase',
-        )}
-      >
+      <span className="heading-meta me-1 inline-flex items-center gap-1 text-foreground-lighter">
         <Icon aria-hidden="true" className="size-3" />
         {title}
       </span>
@@ -131,7 +126,7 @@ export function ErpHomeScreenChips({
             className={cn(
               chromeText.xs,
               focusRing,
-              'inline-flex max-w-full items-center gap-1.5 rounded-full border border-[var(--eh-line)] bg-[var(--eh-soft)] py-0.5 ps-1 pe-2.5 font-medium text-ink2 hover:bg-[var(--eh-soft-2)] hover:text-ink',
+              'inline-flex max-w-full items-center gap-1.5 rounded-full border border-border-default bg-surface-100 py-0.5 ps-1 pe-2.5 font-medium text-ink2 transition-colors hover:border-border-control-hover hover:bg-surface-200 hover:text-ink',
             )}
           >
             <span aria-hidden="true" className="erp-chip size-5 shrink-0 rounded-full">

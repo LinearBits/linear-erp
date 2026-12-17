@@ -295,7 +295,7 @@ export function ErpSidebarHost({
         data-hover-expanded={isHoverExpanded ? 'true' : 'false'}
         data-collapsed={isCollapsed}
         style={isExpanded ? expandedRailStyle : undefined}
-        className="erp-rail flex h-full min-h-0 flex-col border-e border-edge"
+        className="erp-rail flex h-full min-h-0 flex-col border-e border-border-default bg-dash-sidebar"
         {...pointerHandlers}
       >
         <ErpSidebarContent
@@ -417,9 +417,9 @@ function WorkspaceDrawer({
         aria-label="Workspace sidebar"
         data-erp-hue="indigo"
         data-collapsed="false"
-        className="erp-rail flex h-full min-h-0 flex-col"
+        className="erp-rail flex h-full min-h-0 flex-col bg-dash-sidebar"
       >
-        <div className="erp-rail__drawer-heading flex shrink-0 items-center justify-between gap-2 border-b border-edge">
+        <div className="erp-rail__drawer-heading flex shrink-0 items-center justify-between gap-2 border-b border-border-default">
           <span className="text-sm font-semibold text-ink">Workspace navigation</span>
           <button
             ref={closeButtonRef}
@@ -428,7 +428,7 @@ function WorkspaceDrawer({
             className={cn(
               focusRing,
               RADIUS_CTRL,
-              'grid size-11 shrink-0 place-items-center text-ink2 hover:bg-panel2 hover:text-ink',
+              'grid size-11 shrink-0 place-items-center text-ink2 hover:bg-surface-200 hover:text-ink',
             )}
             onClick={close}
           >
@@ -437,7 +437,7 @@ function WorkspaceDrawer({
         </div>
         {children(close)}
         {footer && (
-          <div className="erp-rail__drawer-footer shrink-0 border-t border-edge">{footer}</div>
+          <div className="erp-rail__drawer-footer shrink-0 border-t border-border-default">{footer}</div>
         )}
       </aside>
     </dialog>

@@ -192,14 +192,14 @@ export function ErpLayout({ children }: { readonly children: ReactNode }) {
 
   return (
     <div
-      className="erp-app relative flex min-h-0 min-w-0 flex-1 flex-col bg-bg text-ink"
+      className="erp-app relative flex min-h-0 min-w-0 flex-1 flex-col bg-studio text-ink"
       data-erp-hue="indigo"
       data-density={prefs.density}
       data-width={prefs.contentWidth}
     >
       <ErpResilienceBanners wsDisconnected={wsDisconnected} />
       {visibleAnnouncements.length > 0 && (
-        <div className="flex shrink-0 flex-col gap-1 border-b border-edge bg-panel2 px-3 py-2 sm:px-4">
+        <div className="flex shrink-0 flex-col gap-1 border-b border-border-default bg-surface-75 px-3 py-2 sm:px-4">
           {visibleAnnouncements.map((item) => (
             <div
               key={item.id}
@@ -211,7 +211,7 @@ export function ErpLayout({ children }: { readonly children: ReactNode }) {
                   ? 'border-bad/40 bg-badbg text-bad'
                   : item.severity === 'warning'
                     ? 'border-warn/40 bg-warnbg text-warn'
-                    : 'border-edge bg-panel text-ink',
+                    : 'border-border-default bg-surface-100 text-ink',
               )}
             >
               <div className="flex min-w-0 flex-1 items-start gap-2">
@@ -237,7 +237,7 @@ export function ErpLayout({ children }: { readonly children: ReactNode }) {
                 onClick={() => setDismissedAnnouncementIds((prev) => [...prev, item.id])}
                 className={cn(
                   focusRing,
-                  'grid size-7 shrink-0 place-items-center rounded text-ink3 hover:bg-panel2 hover:text-ink',
+                  'grid size-7 shrink-0 place-items-center rounded text-ink3 hover:bg-surface-200 hover:text-ink',
                 )}
               >
                 <X aria-hidden="true" className="size-3.5" />
@@ -262,7 +262,7 @@ export function ErpLayout({ children }: { readonly children: ReactNode }) {
           className={cn(
             focusRing,
             chromeText.xs,
-            'erp-focus-exit fixed bottom-[max(1rem,env(safe-area-inset-bottom))] start-4 z-40 inline-flex items-center gap-1.5 rounded-full border border-edge bg-panel px-3 py-2 font-medium text-ink shadow-lg hover:border-[var(--eh-line)]',
+            'erp-focus-exit fixed bottom-[max(1rem,env(safe-area-inset-bottom))] start-4 z-40 inline-flex items-center gap-1.5 rounded-full border border-border-overlay bg-overlay px-3 py-2 font-medium text-ink shadow-theme-lg transition-colors hover:border-border-control-hover',
           )}
         >
           <Minimize2 aria-hidden="true" className="size-3.5" />

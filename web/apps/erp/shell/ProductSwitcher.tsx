@@ -251,8 +251,8 @@ export function ProductSwitcher({
           RADIUS_CTRL,
           'flex items-center gap-2 px-2 py-1.5 text-left transition-colors',
           item.active
-            ? 'bg-panel2 font-medium text-ink'
-            : 'text-ink2 hover:bg-panel2 hover:text-ink',
+            ? 'bg-surface-200 font-medium text-ink'
+            : 'text-ink2 hover:bg-surface-200 hover:text-ink',
         )}
       >
         <span
@@ -279,18 +279,15 @@ export function ProductSwitcher({
       aria-labelledby={labelId}
       onKeyDown={onMenuKeyDown}
       style={{ ...panelStyle, zIndex: 'var(--z-menu, 95)' }}
-      className="fixed min-w-[14rem] rounded-lg border border-edge bg-panel p-1 text-ink shadow-theme-lg ring-1 ring-edge/40"
+      className="fixed min-w-[14rem] rounded-lg border border-border-overlay bg-overlay p-1 text-ink shadow-theme-lg"
     >
-      <div
-        id={labelId}
-        className={cn(chromeText.xs, 'px-2 py-1 font-semibold tracking-tight text-ink3')}
-      >
+      <div id={labelId} className="heading-meta px-2 py-1 text-foreground-lighter">
         Switch product
       </div>
       <div className="flex flex-col gap-0.5">{productItems.map(renderDestination)}</div>
       {adminItems.length > 0 && (
         <>
-          <hr aria-hidden="true" className="my-1 border-0 border-t border-edge" />
+          <hr aria-hidden="true" className="my-1 border-0 border-t border-border-muted" />
           <div className="flex flex-col gap-0.5">{adminItems.map(renderDestination)}</div>
         </>
       )}
@@ -298,7 +295,7 @@ export function ProductSwitcher({
   ) : null;
 
   return (
-    <div className="erp-rail__identity flex shrink-0 flex-col border-b border-edge">
+    <div className="erp-rail__identity flex shrink-0 flex-col border-b border-border-default">
       <SidebarTooltip
         label={canSwitch ? `${current.label} — Switch product` : current.label}
         enabled={showTooltips && !open}
@@ -328,9 +325,9 @@ export function ProductSwitcher({
           className={cn(
             focusRing,
             RADIUS_CTRL,
-            'erp-rail__workspace flex w-full min-w-0 items-center gap-2 text-left transition-colors hover:bg-panel2',
+            'erp-rail__workspace flex w-full min-w-0 items-center gap-2 text-left transition-colors hover:bg-surface-200',
             collapsed ? 'justify-center px-0' : 'px-1.5',
-            open && 'bg-panel2',
+            open && 'bg-surface-200',
           )}
         >
           <span

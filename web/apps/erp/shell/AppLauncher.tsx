@@ -403,7 +403,7 @@ export function AppLauncherGrid({
           }}
           className={cn(
             INPUT_CLS,
-            'w-full ps-8 pe-10 [&::-webkit-search-cancel-button]:appearance-none',
+            'w-full border-border-control bg-field ps-8 pe-10 hover:border-border-control-hover [&::-webkit-search-cancel-button]:appearance-none',
           )}
         />
         {query && (
@@ -416,7 +416,7 @@ export function AppLauncherGrid({
             }}
             className={cn(
               focusRing,
-              'erp-launcher__clear absolute end-0 top-1/2 grid -translate-y-1/2 place-items-center rounded text-ink3 hover:bg-panel2 hover:text-ink',
+              'erp-launcher__clear absolute end-0 top-1/2 grid -translate-y-1/2 place-items-center rounded text-ink3 hover:bg-surface-200 hover:text-ink',
             )}
           >
             <X aria-hidden="true" className="size-4" />

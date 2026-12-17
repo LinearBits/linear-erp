@@ -27,8 +27,8 @@ func NewModule(deps pluginkit.ServiceDeps) *Module {
 					svc.NormalizeNewTicket,
 					ticketsservice.NormalizeTicketUpdate,
 				)(cfg)
-				cfg.BeforeCreate = ticketsservice.OpenedAtBeforeCreate
-				cfg.BeforeUpdate = ticketsservice.OpenedAtBeforeUpdate
+				cfg.BeforeCreate = svc.OpenedAtBeforeCreate
+				cfg.BeforeUpdate = svc.OpenedAtBeforeUpdate
 				// assigned_to_id is a user of this company, not any id.
 				entityplugin.WithPartyRefs(deps.CRUD, ticketstypes.EntityTicket,
 					entityplugin.PartyRef{Field: "assigned_to_id", Kind: entityplugin.PartyUser, Label: "assignee"},

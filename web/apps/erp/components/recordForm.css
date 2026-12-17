@@ -6,7 +6,7 @@
 .erp-record-form__optional {
   min-inline-size: 0;
   border: none;
-  border-block-start: 1px solid var(--border);
+  border-block-start: 1px solid var(--border-default, var(--border));
   margin: 0.75rem 0 0;
   padding: 0;
 }

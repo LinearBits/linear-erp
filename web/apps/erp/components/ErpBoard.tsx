@@ -115,7 +115,7 @@ function MoveTo({
           className={cn(
             chromeText.xs,
             focusRing,
-            'erp-board__move min-w-0 flex-1 rounded border border-edge bg-panel2 px-1 py-0.5 text-ink2',
+            'erp-board__move min-w-0 flex-1 rounded border border-border-control bg-field px-1 py-0.5 text-ink2 hover:border-border-control-hover',
           )}
           value={chosen}
           onChange={(event) => setTarget(event.target.value)}
@@ -134,7 +134,7 @@ function MoveTo({
         className={cn(
           chromeText.xs,
           focusRing,
-          'rounded border border-edge bg-panel px-1.5 py-0.5 font-medium text-ink2 hover:bg-panel2 hover:text-ink disabled:opacity-50',
+          'rounded border border-border-control bg-control px-1.5 py-0.5 font-medium text-ink2 transition-colors hover:border-border-control-hover hover:bg-surface-100 hover:text-ink disabled:opacity-50',
         )}
         onClick={() => {
           if (!chosen) return;
@@ -289,7 +289,7 @@ export function ErpBoard<Item>({
       {columns.length > 1 && items.length > 0 && (
         <div
           data-print="hide"
-          className="flex items-center justify-between gap-2 rounded-lg border border-edge/60 bg-panel2/40 px-2.5 py-1"
+          className="flex items-center justify-between gap-2 rounded-lg border border-border-default bg-surface-75 px-2.5 py-1"
         >
           <span className={cn(chromeText.xs, 'font-medium tabular-nums text-ink3')}>
             {formatCount(items.length)} across {columns.length} stages
@@ -324,7 +324,7 @@ export function ErpBoard<Item>({
               data-tone={column.tone ?? 'neutral'}
               className={cn(
                 focusRing,
-                'erp-board__col flex shrink-0 flex-col rounded-[var(--radius)] border border-edge bg-panel2 transition-[width] duration-150 motion-reduce:transition-none',
+                'erp-board__col flex shrink-0 flex-col rounded-[var(--radius)] border border-border-default bg-surface-75 transition-[width] duration-150 motion-reduce:transition-none',
                 folded ? 'w-10 items-center' : 'w-60',
                 droppable && 'erp-board__col--droppable',
                 droppable && over === column.id && 'erp-board__col--over',
@@ -450,7 +450,7 @@ export function ErpBoard<Item>({
                             }}
                             className={cn(
                               focusRing,
-                              'erp-board__card group relative rounded-[calc(var(--radius)-2px)] border border-edge bg-panel p-1.5',
+                              'erp-board__card group relative rounded-[calc(var(--radius)-2px)] border border-border-default bg-surface-100 p-1.5 transition-colors hover:border-border-control-hover',
                               targets.length > 0 && 'cursor-grab active:cursor-grabbing',
                               dragging === key && 'opacity-50',
                             )}

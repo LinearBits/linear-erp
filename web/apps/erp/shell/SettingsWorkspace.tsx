@@ -51,7 +51,10 @@ function SettingsSearch({ onSearch }: { readonly onSearch: (query: string) => vo
         type="search"
         aria-label="Search all settings"
         placeholder="Search settings"
-        className={cn(INPUT_CLS, 'w-full min-w-0 pe-8')}
+        className={cn(
+          INPUT_CLS,
+          'w-full min-w-0 border-border-control bg-field pe-8 hover:border-border-control-hover',
+        )}
         value={query}
         onChange={(event) => setQuery(event.target.value)}
       />
@@ -185,13 +188,13 @@ export function SettingsWorkspace() {
   return (
     <ErpConfigurationContext.Provider value={configuration}>
       <SettingsNavigationContext.Provider value={navigation}>
-        <div className="@container/settings flex min-h-0 min-w-0 flex-1">
+        <div className="@container/settings flex min-h-0 min-w-0 flex-1 bg-studio">
           <div className="flex min-h-0 min-w-0 flex-1 flex-col @min-[58rem]/settings:flex-row">
             <aside
               data-erp-hue={settingsModule && hueForCategory(settingsModule.category)}
-              className="shrink-0 border-edge bg-surface-75 @min-[58rem]/settings:w-56 @min-[58rem]/settings:overflow-y-auto @min-[58rem]/settings:border-e"
+              className="shrink-0 border-border-default bg-dash-sidebar @min-[58rem]/settings:w-56 @min-[58rem]/settings:overflow-y-auto @min-[58rem]/settings:border-e"
             >
-              <div className="flex flex-wrap items-center gap-2 border-b border-edge px-3 py-2 @min-[58rem]/settings:flex-col @min-[58rem]/settings:items-stretch @min-[58rem]/settings:gap-2.5 @min-[58rem]/settings:py-3">
+              <div className="flex flex-wrap items-center gap-2 border-b border-border-default px-3 py-2 @min-[58rem]/settings:flex-col @min-[58rem]/settings:items-stretch @min-[58rem]/settings:gap-2.5 @min-[58rem]/settings:py-3">
                 {company?.name && (
                   <p
                     className={cn(
@@ -208,7 +211,10 @@ export function SettingsWorkspace() {
                 <label className="min-w-0 flex-1 @min-[58rem]/settings:hidden">
                   <span className="sr-only">Settings section</span>
                   <select
-                    className={cn(INPUT_CLS, 'erp-select w-full')}
+                    className={cn(
+                      INPUT_CLS,
+                      'erp-select w-full border-border-control bg-field hover:border-border-control-hover',
+                    )}
                     value={active}
                     onChange={(event) => open(event.target.value)}
                   >
@@ -262,7 +268,7 @@ export function SettingsWorkspace() {
                                 className={cn(
                                   chromeText.sm,
                                   focusRing,
-                                  'relative flex min-h-7 items-center gap-2 rounded-[var(--radius)] px-2 py-1 text-ink2 transition-colors hover:bg-panel2 hover:text-ink pointer-coarse:min-h-11',
+                                  'relative flex min-h-7 items-center gap-2 rounded-[var(--radius)] px-2 py-1 text-ink2 transition-colors hover:bg-surface-200 hover:text-ink pointer-coarse:min-h-11',
                                   isActive &&
                                     'bg-[var(--eh-soft)] font-medium text-[var(--eh-ink)]',
                                 )}
@@ -289,7 +295,7 @@ export function SettingsWorkspace() {
               </nav>
             </aside>
             <div
-              className="flex min-h-0 min-w-0 flex-1 flex-col"
+              className="flex min-h-0 min-w-0 flex-1 flex-col bg-studio"
               onClickCapture={followContentLink}
             >
               <Outlet />

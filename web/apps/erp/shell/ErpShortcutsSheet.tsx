@@ -82,7 +82,7 @@ function ShortcutList({ groups }: { readonly groups: readonly ShortcutGroup[] })
         placeholder="Find a keyboard shortcut"
         value={query}
         onChange={(event) => setQuery(event.target.value)}
-        className={INPUT_CLS}
+        className={cn(INPUT_CLS, 'border-border-control bg-field hover:border-border-control-hover')}
       />
       {visible.length === 0 && (
         <p role="status" className={cn(chromeText.sm, 'wrap-anywhere text-ink3')}>
@@ -91,14 +91,12 @@ function ShortcutList({ groups }: { readonly groups: readonly ShortcutGroup[] })
       )}
       {visible.map((group) => (
         <section key={group.title}>
-          <h3 className="mb-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-ink3">
-            {group.title}
-          </h3>
-          <dl className="flex flex-col divide-y divide-edge rounded-[var(--radius)] border border-edge bg-panel">
+          <h3 className="heading-meta mb-1.5 text-foreground-lighter">{group.title}</h3>
+          <dl className="flex flex-col divide-y divide-border-muted rounded-[var(--radius)] border border-border-default bg-surface-100">
             {group.keys.map(([key, what]) => (
               <div key={`${key}\u0000${what}`} className="flex items-center gap-3 px-3 py-2">
                 <dt className="w-24 shrink-0">
-                  <kbd className="erp-kbd inline-flex min-h-[20px] min-w-[20px] items-center justify-center rounded border border-edge bg-surface-75 px-1.5 font-mono text-[11px] leading-none text-ink2">
+                  <kbd className="erp-kbd inline-flex min-h-[20px] min-w-[20px] items-center justify-center rounded border border-border-control bg-surface-75 px-1.5 font-mono text-[11px] leading-none text-foreground-light">
                     {key}
                   </kbd>
                 </dt>

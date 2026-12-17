@@ -39,7 +39,11 @@ func (s *Service) EscalateTicket(ctx context.Context, data map[string]any) error
 		default:
 			data["priority"] = "high"
 		}
-		return NormalizeTicketUpdate(ctx, data)
+		if err := NormalizeTicketUpdate(ctx, data); err != nil {
+			return err
+		}
+		s.applySLAPolicy(ctx, data)
+		return nil
 	})
 }
 
