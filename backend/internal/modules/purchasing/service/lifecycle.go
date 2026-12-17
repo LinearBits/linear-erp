@@ -13,6 +13,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logicengine/route"
+	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
@@ -132,8 +133,29 @@ func (s *DomainService) submit(ctx context.Context, data map[string]any) error {
 	if err := s.rederiveTotals(ctx, data, items); err != nil {
 		return err
 	}
+	policyCtx, decisions := logicinvoke.WithDecisions(ctx)
+	policyOutcome, err := evaluatePurchaseOrderPolicy(policyCtx, data, len(items))
+	if err != nil {
+		return err
+	}
 	data["rejection_reason"] = nil
-	return s.routeForApproval(ctx, data)
+	if policyOutcome.autoApprove && (!policyOutcome.requiresRFQ || strings.TrimSpace(conv.AsString(data["rfq_id"])) != "") {
+		if err := s.applyApproval(policyCtx, data); err != nil {
+			return err
+		}
+		data["approved_by"] = "policy:" + purchasingPOPolicyLogicKey
+		if raw, ok := logicinvoke.PayloadWithDecisions(data["raw_payload"], decisions.List()); ok {
+			data["raw_payload"] = raw
+		}
+		return nil
+	}
+	if err := s.routeForApproval(policyCtx, data); err != nil {
+		return err
+	}
+	if raw, ok := logicinvoke.PayloadWithDecisions(data["raw_payload"], decisions.List()); ok {
+		data["raw_payload"] = raw
+	}
+	return nil
 }
 
 // rederiveTotals prices a draft order again as it leaves draft: the totals

@@ -42,7 +42,7 @@ func bundleToExport(bundle *workflowbundle.Bundle) *workflowbundle.Export {
 }
 
 func (s *Service) ImportLogicBundle(ctx context.Context, logicKey string, payload workflowbundle.Export) (*workflowbundle.Bundle, error) {
-	if LogicCatalogEntryByKey(logicKey) == nil {
+	if LogicCatalogOrCustomEntry(logicKey) == nil {
 		return nil, errNotFound
 	}
 	if strings.TrimSpace(payload.LogicKey) != "" && payload.LogicKey != logicKey {
@@ -62,7 +62,7 @@ func (s *Service) ImportLogicBundle(ctx context.Context, logicKey string, payloa
 }
 
 func exportToBundle(logicKey string, payload workflowbundle.Export) (*workflowbundle.Bundle, error) {
-	entry := LogicCatalogEntryByKey(logicKey)
+	entry := LogicCatalogOrCustomEntry(logicKey)
 	if entry == nil {
 		return nil, errNotFound
 	}
@@ -110,7 +110,7 @@ func (s *Service) SaveLogicBundleTemplate(
 	if err != nil {
 		return nil, err
 	}
-	entry := LogicCatalogEntryByKey(logicKey)
+	entry := LogicCatalogOrCustomEntry(logicKey)
 	now := time.Now()
 	id := uuid.New().String()
 	scope := tenant.FromContext(ctx)

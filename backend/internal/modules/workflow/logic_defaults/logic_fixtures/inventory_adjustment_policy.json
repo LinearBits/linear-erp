@@ -1,0 +1,37 @@
+[
+  {
+    "name": "over_role_limit",
+    "label": "Adjustment above clerk limit",
+    "description": "A stock adjustment exceeding the role limit requires approval.",
+    "input": {
+      "quantity_delta": 25,
+      "value_at_cost": 500,
+      "reason": "shrinkage",
+      "requester_role": "stock_clerk",
+      "role_limit": 10
+    },
+    "expected": {
+      "allowed": true,
+      "requires_approval": true,
+      "max_qty": 10,
+      "reason": "exceeds_role_limit"
+    }
+  },
+  {
+    "name": "within_limit",
+    "label": "Adjustment within limit",
+    "description": "A small stock adjustment within the role limit applies directly.",
+    "input": {
+      "quantity_delta": 5,
+      "value_at_cost": 100,
+      "reason": "recount",
+      "requester_role": "stock_clerk",
+      "role_limit": 10
+    },
+    "expected": {
+      "allowed": true,
+      "requires_approval": false,
+      "max_qty": 10
+    }
+  }
+]

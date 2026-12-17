@@ -109,6 +109,9 @@ func (s *Service) ExecuteNodeByType(ctx context.Context, nodeType string, inputs
 // of the workflow gets. A step test must not fail on a secret the run has.
 func (s *Service) runSingleNode(ctx context.Context, wf *wftypes.Workflow, req wfexec.ExecuteNodeRequest) (*wftypes.NodeExecution, error) {
 	env := s.cfg.EnvForContext(ctx)
+	// Single-node tests (NDV, RunNode, playground) always execute in test mode
+	// so draft decision tables and custom rules can be previewed safely.
+	env.TestRun = true
 	req.Env = &env
 	return s.exec().ExecuteNodeInWorkflow(ctx, wf, req)
 }

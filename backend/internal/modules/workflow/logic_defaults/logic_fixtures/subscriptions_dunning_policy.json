@@ -1,0 +1,70 @@
+[
+  {
+    "name": "cancel_30_days_overdue",
+    "label": "Cancel at 30+ days overdue",
+    "description": "Subscriptions overdue for 30 or more days are cancelled.",
+    "input": {
+      "failed_attempts": 4,
+      "days_overdue": 30,
+      "plan_amount": 49,
+      "billing_cycle": "monthly"
+    },
+    "expected": {
+      "action": "cancel",
+      "grace_days": 0,
+      "notify_customer": true,
+      "reason": "overdue_30_days"
+    }
+  },
+  {
+    "name": "suspend_max_retries",
+    "label": "Suspend after 3 failed retries",
+    "description": "Three failed renewal attempts suspend the subscription.",
+    "input": {
+      "failed_attempts": 3,
+      "days_overdue": 5,
+      "plan_amount": 49,
+      "billing_cycle": "monthly"
+    },
+    "expected": {
+      "action": "suspend",
+      "grace_days": 0,
+      "notify_customer": true,
+      "reason": "max_retries_reached"
+    }
+  },
+  {
+    "name": "grace_period",
+    "label": "Grace period at 7+ days overdue",
+    "description": "Subscriptions 7-29 days overdue enter a 7-day grace window.",
+    "input": {
+      "failed_attempts": 1,
+      "days_overdue": 10,
+      "plan_amount": 49,
+      "billing_cycle": "monthly"
+    },
+    "expected": {
+      "action": "grace",
+      "grace_days": 7,
+      "notify_customer": true,
+      "reason": "grace_period"
+    }
+  },
+  {
+    "name": "initial_retry",
+    "label": "Retry on first failure",
+    "description": "Early failed renewals retry payment with a 3-day grace window.",
+    "input": {
+      "failed_attempts": 1,
+      "days_overdue": 1,
+      "plan_amount": 49,
+      "billing_cycle": "monthly"
+    },
+    "expected": {
+      "action": "retry",
+      "grace_days": 3,
+      "notify_customer": true,
+      "reason": "retry_payment"
+    }
+  }
+]

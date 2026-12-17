@@ -8,6 +8,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -35,7 +36,36 @@ func (s *Service) SubmitRmaRequest(ctx context.Context, data map[string]any) err
 	}); err != nil {
 		return err
 	}
-	return s.requireRmaItems(ctx, data)
+	itemCount, err := s.requireRmaItems(ctx, data)
+	if err != nil {
+		return err
+	}
+	policyCtx, decisions := logicinvoke.WithDecisions(ctx)
+	outcome, err := evaluateRmaEligibility(policyCtx, data, itemCount)
+	if err != nil {
+		return err
+	}
+	if outcome.usedLogic {
+		payload, _ := conv.JSONObject(data["raw_payload"])
+		if payload == nil {
+			payload = map[string]any{}
+		}
+		policyOut := map[string]any{"restocking_fee_pct": outcome.restockingFeePct, "auto_approve": outcome.autoApprove}
+		if outcome.resolution != "" {
+			policyOut["resolution"] = outcome.resolution
+		}
+		payload["eligibility_policy"] = policyOut
+		data["raw_payload"] = payload
+	}
+	if outcome.usedLogic && outcome.autoApprove {
+		data["status"] = "approved"
+		data["approved_at"] = s.deps.Now(ctx)
+		data["approved_by_id"] = "policy:" + rmaEligibilityPolicyLogicKey
+	}
+	if raw, ok := logicinvoke.PayloadWithDecisions(data["raw_payload"], decisions.List()); ok {
+		data["raw_payload"] = raw
+	}
+	return nil
 }
 
 // ApproveRmaRequest transitions a submitted RMA request to approved and
@@ -53,7 +83,7 @@ func (s *Service) ApproveRmaRequest(ctx context.Context, data map[string]any) er
 	}); err != nil {
 		return err
 	}
-	if err := s.requireRmaItems(ctx, data); err != nil {
+	if _, err := s.requireRmaItems(ctx, data); err != nil {
 		return err
 	}
 	if userID := strings.TrimSpace(tenant.FromContext(ctx).UserID); userID != "" {
@@ -62,17 +92,17 @@ func (s *Service) ApproveRmaRequest(ctx context.Context, data map[string]any) er
 	return nil
 }
 
-func (s *Service) requireRmaItems(ctx context.Context, data map[string]any) error {
+func (s *Service) requireRmaItems(ctx context.Context, data map[string]any) (int, error) {
 	items, err := s.deps.CRUD.ListData(ctx, rmatypes.EntityRmaItem, map[string]any{
 		"rma_request_id": conv.AsString(data["id"]), "__skip_total": true,
-	}, 1, 0)
+	}, 500, 0)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	if len(items) == 0 {
-		return apperr.Validation("add at least one item to the RMA request")
+		return 0, apperr.Validation("add at least one item to the RMA request")
 	}
-	return nil
+	return len(items), nil
 }
 
 // RejectRmaRequest transitions a submitted RMA request to rejected; the

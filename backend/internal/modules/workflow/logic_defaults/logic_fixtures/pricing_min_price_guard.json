@@ -1,13 +1,33 @@
 [
   {
-    "name": "default",
-    "label": "Price of 100",
-    "description": "The default guard allows every price.",
+    "name": "below_min_price",
+    "label": "Price below product floor",
+    "description": "A unit price below the product's minimum price is flagged and returns the floor price.",
     "input": {
-      "amount": 100
+      "product_id": "prod-1",
+      "min_price": 50,
+      "final_price": 40,
+      "quantity": 2
     },
     "expected": {
-      "allowed": true
+      "allowed": false,
+      "floor_price": 50,
+      "reason": "below_min_price"
+    }
+  },
+  {
+    "name": "default",
+    "label": "Price at or above floor",
+    "description": "Prices meeting the product floor are allowed.",
+    "input": {
+      "product_id": "prod-1",
+      "min_price": 50,
+      "final_price": 100,
+      "quantity": 1
+    },
+    "expected": {
+      "allowed": true,
+      "floor_price": 50
     }
   }
 ]

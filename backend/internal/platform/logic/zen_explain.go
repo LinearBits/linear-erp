@@ -2,6 +2,7 @@ package logic
 
 import (
 	"encoding/json"
+	"errors"
 	"sort"
 
 	zen "github.com/gorules/zen-go"
@@ -58,16 +59,39 @@ func explain(jdmJSON []byte, input map[string]any, author bool) (*Explanation, e
 	if err != nil {
 		return nil, err
 	}
-	if err := checkJDMDocument(jdmJSON); err != nil {
-		return nil, err
-	}
-	run := withZenDeadline
+	var out map[string]any
 	if author {
-		run = withAuthorDeadline
-	}
-	out, err := run(func() (map[string]any, error) { return explainZen(jdmJSON, safeInput, author) })
-	if err != nil {
-		return nil, err
+		// Author drafts are ephemeral and must not pollute the production LRU cache.
+		types, err := parseAndCheckJDMDocument(jdmJSON)
+		if err != nil {
+			return nil, err
+		}
+		dec, err := sharedZenEngine().CreateDecision(jdmJSON)
+		if err != nil {
+			return nil, err
+		}
+		out, err = withAuthorDeadlineCleanup(dec.Dispose, func() (map[string]any, error) {
+			return explainDecision(dec, types, safeInput, true)
+		})
+		if err != nil {
+			return nil, err
+		}
+	} else {
+		entry, err := defaultDecisionCache.acquire(jdmJSON)
+		if err != nil {
+			var createErr *createDecisionError
+			if errors.As(err, &createErr) {
+				ctx := logging.RootContext("logic", "zen")
+				return nil, logging.LogInfraErrorAndReturn(ctx, "logic.zen.create_decision_failed", "logic.Zen.ExplainPath", "create_decision", createErr.err)
+			}
+			return nil, err
+		}
+		out, err = withZenDeadlineCleanup(entry.release, func() (map[string]any, error) {
+			return explainDecision(entry.decision, entry.nodeTypes, safeInput, false)
+		})
+		if err != nil {
+			return nil, err
+		}
 	}
 	explained, _ := out[explanationKey].(*Explanation)
 	if explained == nil {
@@ -78,13 +102,10 @@ func explain(jdmJSON []byte, input map[string]any, author bool) (*Explanation, e
 
 const explanationKey = "explanation"
 
-// explainZen runs the decision with its trace. full keeps each step's input
-// and output; a failure of a full (author) run is returned as it is, one of a
-// production run is logged as the platform's.
-func explainZen(jdmJSON []byte, safeInput json.RawMessage, full bool) (map[string]any, error) {
-	engine := zen.NewEngine(zen.EngineConfig{})
-	defer engine.Dispose()
-
+// explainDecision runs a compiled decision with its trace. full keeps each
+// step's input and output; a failure of a full (author) run is returned as it
+// is, one of a production run is logged as the platform's.
+func explainDecision(decision zen.Decision, types map[string]string, safeInput json.RawMessage, full bool) (map[string]any, error) {
 	ctx := logging.RootContext("logic", "zen")
 	fail := func(event, step string, err error) error {
 		if full {
@@ -92,11 +113,6 @@ func explainZen(jdmJSON []byte, safeInput json.RawMessage, full bool) (map[strin
 		}
 		return logging.LogInfraErrorAndReturn(ctx, event, "logic.Zen.ExplainPath", step, err)
 	}
-	decision, err := engine.CreateDecision(jdmJSON)
-	if err != nil {
-		return nil, fail("logic.zen.create_decision_failed", "create_decision", err)
-	}
-	defer decision.Dispose()
 
 	response, err := decision.EvaluateWithOpts([]byte(safeInput), zen.EvaluationOptions{Trace: true, MaxDepth: explainMaxDepth})
 	if err != nil {
@@ -112,7 +128,7 @@ func explainZen(jdmJSON []byte, safeInput json.RawMessage, full bool) (map[strin
 	}
 	return map[string]any{explanationKey: &Explanation{
 		Result:   result,
-		Trace:    traceSteps(raw, nodeTypes(jdmJSON), full),
+		Trace:    traceSteps(raw, types, full),
 		Duration: response.Performance,
 	}}, nil
 }
@@ -130,25 +146,6 @@ func decisionResult(raw json.RawMessage) (map[string]any, error) {
 		return nil, err
 	}
 	return map[string]any{"result": scalar}, nil
-}
-
-// nodeTypes maps each node id of a document to its type; the engine's trace
-// names nodes but does not say what kind they are.
-func nodeTypes(jdmJSON []byte) map[string]string {
-	var doc struct {
-		Nodes []struct {
-			ID   string `json:"id"`
-			Type string `json:"type"`
-		} `json:"nodes"`
-	}
-	types := map[string]string{}
-	if json.Unmarshal(jdmJSON, &doc) != nil {
-		return types
-	}
-	for _, n := range doc.Nodes {
-		types[n.ID] = n.Type
-	}
-	return types
 }
 
 type rawTraceNode struct {

@@ -1,11 +1,12 @@
 import { Link } from 'react-router-dom';
-import { chromeText, cn, focusRing, RADIUS_CTRL } from '@linearbits/sdk/ui';
+import { Chip, chromeText, cn, focusRing, RADIUS_CTRL } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
+import { ruleStudioPath } from '@erp/components/automationIndex';
 import { humanize } from '@erp/kit/entity';
 import { Timestamp } from '@erp/components/Timestamp';
 import { countOf, formatCount } from '@erp/kit/format';
 import { TraceSteps } from '../decision-graph/TraceSteps';
-import { readExplanation } from '../decision-graph/trace';
+import { readExplanation, type TraceStep } from '../decision-graph/trace';
 import { formatDuration, type RunStep } from '../lib/runTimeline';
 import { skipReasonLabel, stepPresentation } from '../lib/runs';
 import { Alert } from './Alert';
@@ -14,6 +15,47 @@ import { RunStatusChip } from './RunStatusChip';
 import { KIND_VISUALS, stepIcon, stepKindLabel } from './visuals';
 
 const runPath = (id: string) => erpModulePath('workflow', `executions/${encodeURIComponent(id)}`);
+
+interface DecisionTraceMeta {
+  readonly steps: readonly TraceStep[];
+  readonly source: string;
+  readonly revision: number;
+  readonly ruleKey: string;
+  readonly tableId: string;
+  readonly duration: string;
+}
+
+const SOURCE_BADGE: Readonly<
+  Record<string, { readonly label: string; readonly tone: 'good' | 'warn' | 'muted' }>
+> = {
+  published: { label: 'Published', tone: 'good' },
+  company: { label: 'Company rule', tone: 'good' },
+  tenant: { label: 'Workspace default', tone: 'muted' },
+  platform: { label: 'Platform default', tone: 'muted' },
+  draft: { label: 'Draft preview', tone: 'warn' },
+};
+
+/** Extracts matched-rule trace steps and provenance from a decision-table or business-rule output. */
+function decisionTrace(outputs: unknown): DecisionTraceMeta | null {
+  if (!outputs || typeof outputs !== 'object') return null;
+  const out = outputs as Record<string, unknown>;
+  const trace = out['trace'];
+  if (!trace || typeof trace !== 'object') return null;
+  const t = trace as Record<string, unknown>;
+  const steps = readExplanation({ trace: t['steps'] }).trace;
+  const source =
+    typeof t['source'] === 'string'
+      ? t['source']
+      : typeof out['source'] === 'string'
+        ? out['source']
+        : '';
+  const revision = typeof out['revision'] === 'number' ? out['revision'] : 0;
+  const ruleKey = typeof t['ruleKey'] === 'string' ? t['ruleKey'] : '';
+  const tableId = typeof t['tableId'] === 'string' ? t['tableId'] : '';
+  const duration = typeof t['duration'] === 'string' ? t['duration'] : '';
+  if (steps.length === 0 && !source && !ruleKey && !tableId) return null;
+  return { steps, source, revision, ruleKey, tableId, duration };
+}
 
 function StepData({
   label,
@@ -34,14 +76,6 @@ function StepData({
       )}
     </div>
   );
-}
-
-/** The path a decision step took, when its output carries one (`trace.steps`). */
-function decisionPath(outputs: unknown) {
-  if (!outputs || typeof outputs !== 'object') return [];
-  const trace = (outputs as Record<string, unknown>)['trace'];
-  if (!trace || typeof trace !== 'object') return [];
-  return readExplanation({ trace: (trace as Record<string, unknown>)['steps'] }).trace;
 }
 
 function kindLabel(step: RunStep): string {
@@ -65,7 +99,8 @@ export function StepItem({
   const rec = step.record;
   const shown = stepPresentation(rec?.status);
   const failed = shown.phase === 'failed';
-  const decided = decisionPath(rec?.outputs);
+  const decision = decisionTrace(rec?.outputs);
+  const sourceBadge = decision?.source ? SOURCE_BADGE[decision.source] : undefined;
   return (
     <li className="relative flex gap-3">
       <div className="flex flex-col items-center">
@@ -128,7 +163,40 @@ export function StepItem({
             {warning}
           </Alert>
         ))}
-        {decided.length > 0 && <TraceSteps trace={decided} />}
+        {decision && (
+          <div className="flex flex-col gap-1.5">
+            {(sourceBadge || decision.revision > 0 || decision.ruleKey || decision.tableId) && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {sourceBadge && (
+                  <Chip tone={sourceBadge.tone} icon={null}>
+                    {sourceBadge.label}
+                  </Chip>
+                )}
+                {decision.revision > 0 && (
+                  <Chip tone="muted" icon={null}>
+                    {`v${decision.revision}`}
+                  </Chip>
+                )}
+                {decision.ruleKey && (
+                  <Link
+                    to={ruleStudioPath(decision.ruleKey)}
+                    className={cn(chromeText.xs, 'font-mono text-accent hover:underline')}
+                  >
+                    {decision.ruleKey}
+                  </Link>
+                )}
+                {!decision.ruleKey && decision.tableId && (
+                  <span className={cn(chromeText.xs, 'font-mono text-ink3')}>
+                    Table {decision.tableId}
+                  </span>
+                )}
+              </div>
+            )}
+            {decision.steps.length > 0 && (
+              <TraceSteps trace={decision.steps} duration={decision.duration || undefined} />
+            )}
+          </div>
+        )}
         {(rec?.inputs || rec?.outputs) && (
           <details className="group" open={failed || expandData}>
             <summary

@@ -24,7 +24,7 @@ import (
 // leaves the draft as it was. The tables go first, because a decision-table
 // node that names one of them has to name the table as it is stored here.
 func (s *Service) applyLogicTemplateBundle(ctx context.Context, bundle *workflowbundle.Bundle) error {
-	entry := LogicCatalogEntryByKey(bundle.Key)
+	entry := LogicCatalogOrCustomEntry(bundle.Key)
 	if entry == nil {
 		return errNotFound
 	}

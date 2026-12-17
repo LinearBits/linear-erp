@@ -26,6 +26,39 @@ var InventoryReorderPolicyJDM []byte
 //go:embed finance_payment_allocation.jdm.json
 var FinancePaymentAllocationJDM []byte
 
+//go:embed budgeting_overage_policy.jdm.json
+var BudgetingOveragePolicyJDM []byte
+
+//go:embed inventory_adjustment_policy.jdm.json
+var InventoryAdjustmentPolicyJDM []byte
+
+//go:embed scheduling_roster_policy.jdm.json
+var SchedulingRosterPolicyJDM []byte
+
+//go:embed finance_expense_policy.jdm.json
+var FinanceExpensePolicyJDM []byte
+
+//go:embed purchasing_po_policy.jdm.json
+var PurchasingPOPolicyJDM []byte
+
+//go:embed timesheets_overtime_policy.jdm.json
+var TimesheetsOvertimePolicyJDM []byte
+
+//go:embed rma_eligibility_policy.jdm.json
+var RmaEligibilityPolicyJDM []byte
+
+//go:embed support_sla_policy.jdm.json
+var SupportSLAPolicyJDM []byte
+
+//go:embed bookings_cancellation_policy.jdm.json
+var BookingsCancellationPolicyJDM []byte
+
+//go:embed subscriptions_dunning_policy.jdm.json
+var SubscriptionsDunningPolicyJDM []byte
+
+//go:embed receiving_variance_policy.jdm.json
+var ReceivingVariancePolicyJDM []byte
+
 // ExtendedPlatformDefaultTableJDM returns JDM for remaining extended catalog keys.
 func ExtendedPlatformDefaultTableJDM(logicKey string) ([]byte, bool) {
 	switch logicKey {
@@ -43,6 +76,28 @@ func ExtendedPlatformDefaultTableJDM(logicKey string) ([]byte, bool) {
 		return InventoryReorderPolicyJDM, len(InventoryReorderPolicyJDM) > 0
 	case "finance.payment_allocation":
 		return FinancePaymentAllocationJDM, len(FinancePaymentAllocationJDM) > 0
+	case "budgeting.overage_policy":
+		return BudgetingOveragePolicyJDM, len(BudgetingOveragePolicyJDM) > 0
+	case "inventory.adjustment_policy":
+		return InventoryAdjustmentPolicyJDM, len(InventoryAdjustmentPolicyJDM) > 0
+	case "scheduling.roster_policy":
+		return SchedulingRosterPolicyJDM, len(SchedulingRosterPolicyJDM) > 0
+	case "finance.expense_policy":
+		return FinanceExpensePolicyJDM, len(FinanceExpensePolicyJDM) > 0
+	case "purchasing.po_policy":
+		return PurchasingPOPolicyJDM, len(PurchasingPOPolicyJDM) > 0
+	case "timesheets.overtime_policy":
+		return TimesheetsOvertimePolicyJDM, len(TimesheetsOvertimePolicyJDM) > 0
+	case "rma.eligibility_policy":
+		return RmaEligibilityPolicyJDM, len(RmaEligibilityPolicyJDM) > 0
+	case "support.sla_policy":
+		return SupportSLAPolicyJDM, len(SupportSLAPolicyJDM) > 0
+	case "bookings.cancellation_policy":
+		return BookingsCancellationPolicyJDM, len(BookingsCancellationPolicyJDM) > 0
+	case "subscriptions.dunning_policy":
+		return SubscriptionsDunningPolicyJDM, len(SubscriptionsDunningPolicyJDM) > 0
+	case "receiving.variance_policy":
+		return ReceivingVariancePolicyJDM, len(ReceivingVariancePolicyJDM) > 0
 	default:
 		return nil, false
 	}

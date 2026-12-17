@@ -1,0 +1,70 @@
+[
+  {
+    "name": "staff_cancelled",
+    "label": "Staff-initiated cancellation",
+    "description": "Cancellations by staff always refund 100% with no fee.",
+    "input": {
+      "hours_before_start": 1,
+      "booking_amount": 100,
+      "customer_tier": "standard",
+      "cancelled_by_staff": true
+    },
+    "expected": {
+      "allowed": true,
+      "refund_percent": 100,
+      "cancellation_fee": 0,
+      "reason": "staff_cancelled"
+    }
+  },
+  {
+    "name": "free_window",
+    "label": "Cancelled 24+ hours ahead",
+    "description": "Cancellations at least 24 hours before start receive a full refund.",
+    "input": {
+      "hours_before_start": 36,
+      "booking_amount": 100,
+      "customer_tier": "standard",
+      "cancelled_by_staff": false
+    },
+    "expected": {
+      "allowed": true,
+      "refund_percent": 100,
+      "cancellation_fee": 0,
+      "reason": "within_free_window"
+    }
+  },
+  {
+    "name": "late_cancellation",
+    "label": "Cancelled 2-24 hours ahead",
+    "description": "Late cancellations refund 50% and charge a 50% fee.",
+    "input": {
+      "hours_before_start": 6,
+      "booking_amount": 100,
+      "customer_tier": "standard",
+      "cancelled_by_staff": false
+    },
+    "expected": {
+      "allowed": true,
+      "refund_percent": 50,
+      "cancellation_fee": 50,
+      "reason": "late_cancellation"
+    }
+  },
+  {
+    "name": "last_minute",
+    "label": "Cancelled under 2 hours ahead",
+    "description": "Last-minute cancellations receive no refund.",
+    "input": {
+      "hours_before_start": 0.5,
+      "booking_amount": 100,
+      "customer_tier": "standard",
+      "cancelled_by_staff": false
+    },
+    "expected": {
+      "allowed": true,
+      "refund_percent": 0,
+      "cancellation_fee": 100,
+      "reason": "last_minute_cancellation"
+    }
+  }
+]

@@ -90,7 +90,15 @@ export function backendNodeToCanvas(node: BackendNode): WorkflowNode {
   const stored = storedFields(node, type);
   const data = stored.data ?? {};
   const inputs = inputsByName(stored.inputs ?? []);
-  const candidate = inputs ? decodeCandidates(type, inputs, data) : null;
+  const effectiveInputs =
+    inputs &&
+    type === 'decision-table' &&
+    !inputs['tableId'] &&
+    typeof stored.metadata?.['tableId'] === 'string' &&
+    stored.metadata['tableId'].trim()
+      ? { ...inputs, tableId: stored.metadata['tableId'].trim() }
+      : inputs;
+  const candidate = effectiveInputs ? decodeCandidates(type, effectiveInputs, data) : null;
   const decoded = candidate && isWritable(candidate) ? candidate : null;
   const position: Record<string, unknown> = isRecord(node.position) ? node.position : {};
   return {

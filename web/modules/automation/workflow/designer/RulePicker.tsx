@@ -2,7 +2,7 @@ import { Field, Hint, TextInput } from '@linearbits/sdk/ui';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ruleStudioPath } from '@erp/components/automationIndex';
-import { groupByModule, isProcessRule, type LogicRule } from '../lib/logicCatalog';
+import { groupByModule, isCustomRule, isProcessRule, type LogicRule } from '../lib/logicCatalog';
 import { fetchLogicCatalog, LOGIC_CATALOG_KEY } from '../lib/logicStudio';
 import { MONO_CLS, SELECT_CLS } from './fieldKit';
 
@@ -64,7 +64,10 @@ export function RulePicker({
           <option value="">{catalog.data ? 'Choose a rule' : 'Loading rules…'}</option>
           {unknown && <option value={key}>{key}</option>}
           {groupByModule(rules).map((group) => (
-            <optgroup key={group.module} label={group.module}>
+            <optgroup
+              key={group.module}
+              label={group.module === 'custom' ? 'Custom tables' : group.module}
+            >
               {group.rules.map((r) => (
                 <option key={r.key} value={r.key}>
                   {r.title}
@@ -80,7 +83,9 @@ export function RulePicker({
             {rule.description || rule.title}{' '}
             {rule.published
               ? 'Uses this company’s published version.'
-              : `Uses the ${rule.source === 'platform' ? 'LinearBits' : 'workspace'} default until this company publishes its own.`}
+              : isCustomRule(rule)
+                ? 'Draft custom table — publish in Logic Studio before running live; test runs preview the draft.'
+                : `Uses the ${rule.source === 'platform' ? 'LinearBits' : 'workspace'} default until this company publishes its own.`}
           </span>
           {rule.outputs.length > 0 && (
             <span className="block">

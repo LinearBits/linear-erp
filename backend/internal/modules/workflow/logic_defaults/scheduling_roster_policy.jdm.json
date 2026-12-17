@@ -1,0 +1,72 @@
+{
+  "nodes": [
+    {
+      "id": "b1000003-0001-4000-8000-000000000001",
+      "type": "inputNode",
+      "position": { "x": 120, "y": 48 },
+      "name": "Roster labor policy input"
+    },
+    {
+      "id": "b1000003-0001-4000-8000-000000000002",
+      "type": "decisionTableNode",
+      "position": { "x": 120, "y": 228 },
+      "name": "Roster labor policy",
+      "content": {
+        "hitPolicy": "first",
+        "inputs": [
+          { "field": "is_night_shift", "id": "inpNight", "name": "Night shift", "type": "expression" },
+          { "field": "employment_type", "id": "inpEmpType", "name": "Employment type", "type": "expression" },
+          { "field": "employee_role", "id": "inpRole", "name": "Employee role", "type": "expression" }
+        ],
+        "outputs": [
+          { "field": "min_rest_hours", "id": "outMinRest", "name": "Min rest hours", "type": "expression" },
+          { "field": "max_daily_hours", "id": "outMaxDaily", "name": "Max daily hours", "type": "expression" },
+          { "field": "max_weekly_hours", "id": "outMaxWeekly", "name": "Max weekly hours", "type": "expression" },
+          { "field": "max_consecutive_days", "id": "outMaxDays", "name": "Max consecutive days", "type": "expression" }
+        ],
+        "rules": [
+          {
+            "_id": "rule-night-shift",
+            "inpNight": "true",
+            "inpEmpType": "",
+            "inpRole": "",
+            "outMinRest": "12",
+            "outMaxDaily": "10",
+            "outMaxWeekly": "40",
+            "outMaxDays": "5"
+          },
+          {
+            "_id": "rule-part-time",
+            "inpNight": "",
+            "inpEmpType": "\"part_time\"",
+            "inpRole": "",
+            "outMinRest": "11",
+            "outMaxDaily": "8",
+            "outMaxWeekly": "30",
+            "outMaxDays": "5"
+          },
+          {
+            "_id": "rule-default-ewtd",
+            "inpNight": "",
+            "inpEmpType": "",
+            "inpRole": "",
+            "outMinRest": "11",
+            "outMaxDaily": "12",
+            "outMaxWeekly": "48",
+            "outMaxDays": "6"
+          }
+        ]
+      }
+    },
+    {
+      "id": "b1000003-0001-4000-8000-000000000003",
+      "type": "outputNode",
+      "position": { "x": 120, "y": 408 },
+      "name": "Response"
+    }
+  ],
+  "edges": [
+    { "id": "edge-in-table", "sourceId": "b1000003-0001-4000-8000-000000000001", "type": "edge", "targetId": "b1000003-0001-4000-8000-000000000002" },
+    { "id": "edge-table-out", "sourceId": "b1000003-0001-4000-8000-000000000002", "type": "edge", "targetId": "b1000003-0001-4000-8000-000000000003" }
+  ]
+}

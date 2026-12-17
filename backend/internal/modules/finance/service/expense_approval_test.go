@@ -341,3 +341,61 @@ func TestSubmitExpenseForApproval_RefusesAnAmountTheLedgerCannotBook(t *testing.
 		})
 	}
 }
+
+type stubExpenseReceiptPolicyRunner struct{}
+
+func (s *stubExpenseReceiptPolicyRunner) Execute(_ context.Context, key string, _ map[string]any, _ string) (*runner.Result, error) {
+	if key == financeExpensePolicyLogicKey {
+		return &runner.Result{Output: map[string]any{"allowed": true, "auto_approve": true, "requires_receipt": true}}, nil
+	}
+	if key == route.ApprovalRouteLogicKey {
+		return &runner.Result{Output: map[string]any{"auto_approve": false, "primary_approver_role": "manager"}}, nil
+	}
+	return &runner.Result{}, nil
+}
+
+func (s *stubExpenseReceiptPolicyRunner) HasTables(_ context.Context, _ string) (bool, error) {
+	return true, nil
+}
+
+func (s *stubExpenseReceiptPolicyRunner) IsPublished(_ context.Context, _ string) (bool, error) {
+	return true, nil
+}
+
+func TestSubmitExpenseForApproval_RequiresReceiptBlocksAutoApprove(t *testing.T) {
+	runner.Register(&stubExpenseReceiptPolicyRunner{})
+	t.Cleanup(func() { runner.Register(nil) })
+
+	for _, tc := range []struct {
+		name       string
+		receiptURL string
+		wantStatus string
+	}{
+		{name: "without receipt", receiptURL: "", wantStatus: "pending"},
+		{name: "with receipt", receiptURL: "https://example.com/receipt.pdf", wantStatus: "approved"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			mock := testutil.NewMockEntityRepository()
+			exp := map[string]any{
+				"id":            "exp-rcpt",
+				"tenant_id":     "t1",
+				"company_id":    "c1",
+				"amount":        40.0,
+				"status":        "Draft",
+				"created_by_id": "u1",
+			}
+			if tc.receiptURL != "" {
+				exp["receipt_url"] = tc.receiptURL
+			}
+			mock.Seed("Expense", exp)
+			svc, ctx := newHookTestService(t, mock, accrualFinance())
+			out, err := svc.SubmitExpenseForApproval(ctx, types.SubmitExpenseForApprovalRequest{ExpenseID: "exp-rcpt"})
+			if err != nil {
+				t.Fatalf("submit: %v", err)
+			}
+			if out["status"] != tc.wantStatus {
+				t.Fatalf("status = %v, want %v", out["status"], tc.wantStatus)
+			}
+		})
+	}
+}

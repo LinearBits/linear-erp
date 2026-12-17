@@ -62,6 +62,10 @@ func (s *stubDecisionTableRepo) ListAllDecisionTables(_ context.Context, _, _ st
 	return s.list, nil
 }
 
+func (s *stubDecisionTableRepo) ListAllDecisionTablesWithContent(_ context.Context, _, _ string) ([]DecisionTable, error) {
+	return s.list, nil
+}
+
 func TestMarshalDecisionTableContent(t *testing.T) {
 	tests := []struct {
 		name    string

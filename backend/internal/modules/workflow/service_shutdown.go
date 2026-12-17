@@ -53,6 +53,12 @@ func (s *Service) Shutdown(ctx context.Context) error {
 		logging.InfraEvent(ctx, slog.LevelWarn, "workflow.process_worker.shutdown_error",
 			logging.ErrorAttr(err))
 	}
+	if s.logic != nil {
+		if err := s.logic.Close(workerCtx); err != nil {
+			logging.InfraEvent(ctx, slog.LevelWarn, "workflow.logic.shutdown_error",
+				logging.ErrorAttr(err))
+		}
+	}
 	return nil
 }
 

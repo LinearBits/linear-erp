@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 
@@ -27,6 +28,46 @@ func (s *LogicStore) CreateLogicExecution(ctx context.Context, ex *LogicExecutio
 	if err != nil {
 		logWorkflowRepoInfra(ctx, "workflow.repo.logic_execution.insert_logic_execution_failed", "workflow.repository.LogicStore.CreateLogicExecution", "exec", err)
 		return fmt.Errorf("insert logic execution: %w", err)
+	}
+	return nil
+}
+
+// CreateLogicExecutionsBatch inserts multiple logic_executions rows belonging
+// to the context's tenant/company scope in a single multi-row SQL statement.
+func (s *LogicStore) CreateLogicExecutionsBatch(ctx context.Context, executions []*LogicExecution) error {
+	if len(executions) == 0 {
+		return nil
+	}
+	if len(executions) == 1 {
+		return s.CreateLogicExecution(ctx, executions[0])
+	}
+	scope := tenant.FromContext(ctx)
+	const cols = 13
+	var b strings.Builder
+	b.Grow(180 + len(executions)*48)
+	b.WriteString(`INSERT INTO logic_executions
+		(id, tenant_id, company_id, logic_key, workflow_id, decision_table_id,
+		 status, input, output, error, trace, duration_ms, created_at)
+		VALUES `)
+	args := make([]any, 0, len(executions)*cols)
+	for i, ex := range executions {
+		if i > 0 {
+			b.WriteByte(',')
+		}
+		base := i * cols
+		fmt.Fprintf(&b, "($%d,$%d,$%d,$%d,$%d,$%d,$%d,$%d,$%d,$%d,$%d,$%d,$%d)",
+			base+1, base+2, base+3, base+4, base+5, base+6, base+7,
+			base+8, base+9, base+10, base+11, base+12, base+13)
+		args = append(args,
+			ex.ID, scope.TenantID, scope.CompanyID, ex.LogicKey,
+			nullable(ex.WorkflowID), nullable(ex.DecisionTableID),
+			ex.Status, ex.Input, nullableJSON(ex.Output), nullable(ex.Error),
+			nullableJSON(ex.Trace), ex.DurationMs, ex.CreatedAt,
+		)
+	}
+	if _, err := s.querier(ctx).Exec(ctx, b.String(), args...); err != nil {
+		logWorkflowRepoInfra(ctx, "workflow.repo.logic_execution.insert_logic_execution_batch_failed", "workflow.repository.LogicStore.CreateLogicExecutionsBatch", "exec", err)
+		return fmt.Errorf("insert logic executions batch (%d rows): %w", len(executions), err)
 	}
 	return nil
 }

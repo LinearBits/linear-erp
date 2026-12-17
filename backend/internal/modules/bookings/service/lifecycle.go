@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
+	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 )
 
@@ -31,17 +32,29 @@ func (s *Service) ConfirmBooking(ctx context.Context, data map[string]any) error
 
 // CancelBooking transitions an appointment to cancelled with optional reason.
 func (s *Service) CancelBooking(ctx context.Context, data map[string]any, reason string) error {
+	policyCtx, decisions := logicinvoke.WithDecisions(ctx)
+	if err := evaluateBookingCancellationPolicy(policyCtx, data, s.deps.Now(policyCtx)); err != nil {
+		return err
+	}
 	reason = strings.TrimSpace(reason)
 	if data != nil && reason != "" {
 		data["cancellation_reason"] = reason
 	}
-	return s.applyBookingTransition(ctx, "CancelBooking", data, entityplugin.LifecycleTransition{
+	if err := s.applyBookingTransition(policyCtx, "CancelBooking", data, entityplugin.LifecycleTransition{
 		From:           []string{"draft", "scheduled", "confirmed"},
 		To:             "cancelled",
 		TimestampField: "cancelled_at",
 		DefaultFrom:    "scheduled",
 		FromMessage:    "cannot cancel a completed, no-show, or already cancelled appointment",
-	})
+	}); err != nil {
+		return err
+	}
+	if data != nil {
+		if raw, ok := logicinvoke.PayloadWithDecisions(data["raw_payload"], decisions.List()); ok {
+			data["raw_payload"] = raw
+		}
+	}
+	return nil
 }
 
 // MarkNoShow transitions a scheduled or confirmed appointment to no_show once

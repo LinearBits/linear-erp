@@ -1,0 +1,66 @@
+[
+  {
+    "name": "urgent_case",
+    "label": "Urgent priority SLA",
+    "description": "Urgent cases receive a 1h response target and 4h resolution target.",
+    "input": {
+      "priority": "urgent",
+      "category": "outage",
+      "customer_tier": "standard",
+      "channel": "portal"
+    },
+    "expected": {
+      "first_response_hours": 1,
+      "resolution_hours": 4,
+      "escalation_role": "company_admin"
+    }
+  },
+  {
+    "name": "high_priority",
+    "label": "High priority SLA",
+    "description": "High-priority cases target 4h first response and 24h resolution.",
+    "input": {
+      "priority": "high",
+      "category": "billing",
+      "customer_tier": "standard",
+      "channel": "email"
+    },
+    "expected": {
+      "first_response_hours": 4,
+      "resolution_hours": 24,
+      "escalation_role": "supervisor"
+    }
+  },
+  {
+    "name": "vip_customer",
+    "label": "VIP customer SLA",
+    "description": "VIP customers receive expedited 2h response and 12h resolution targets.",
+    "input": {
+      "priority": "normal",
+      "category": "general",
+      "customer_tier": "vip",
+      "channel": "email"
+    },
+    "expected": {
+      "first_response_hours": 2,
+      "resolution_hours": 12,
+      "escalation_role": "supervisor"
+    }
+  },
+  {
+    "name": "normal_default",
+    "label": "Standard priority SLA",
+    "description": "Standard requests target 24h first response and 72h resolution.",
+    "input": {
+      "priority": "normal",
+      "category": "general",
+      "customer_tier": "standard",
+      "channel": "web"
+    },
+    "expected": {
+      "first_response_hours": 24,
+      "resolution_hours": 72,
+      "escalation_role": "supervisor"
+    }
+  }
+]

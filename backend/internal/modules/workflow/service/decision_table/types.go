@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/LinearBits/linear-erp/internal/modules/workflow/logic/catalog"
 	"github.com/LinearBits/linear-erp/internal/platform/logic"
 )
 
@@ -79,4 +80,23 @@ func TablesPublished(tables []DecisionTable) bool {
 		}
 	}
 	return true
+}
+
+// CompanyDecisionTableSummary describes a stored company decision table for
+// pickers (such as the Workflow Designer decision-table step) with publication
+// state and extracted input/output columns.
+type CompanyDecisionTableSummary struct {
+	ID                    string               `json:"id"`
+	LogicKey              string               `json:"logicKey"`
+	Name                  string               `json:"name"`
+	Description           string               `json:"description,omitempty"`
+	DraftStatus           string               `json:"draftStatus"`
+	Published             bool                 `json:"published"`
+	HasUnpublishedChanges bool                 `json:"hasUnpublishedChanges"`
+	IsCustom              bool                 `json:"isCustom"`
+	PublishedRevisionID   string               `json:"publishedRevisionId,omitempty"`
+	Version               int64                `json:"version"`
+	Inputs                []catalog.ColumnMeta `json:"inputs"`
+	Outputs               []catalog.ColumnMeta `json:"outputs"`
+	UpdatedAt             time.Time            `json:"updatedAt"`
 }

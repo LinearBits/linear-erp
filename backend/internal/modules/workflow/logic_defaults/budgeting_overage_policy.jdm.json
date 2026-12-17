@@ -1,0 +1,77 @@
+{
+  "nodes": [
+    {
+      "id": "b1000001-0001-4000-8000-000000000001",
+      "type": "inputNode",
+      "position": { "x": 120, "y": 48 },
+      "name": "Budget overage policy input"
+    },
+    {
+      "id": "b1000001-0001-4000-8000-000000000002",
+      "type": "decisionTableNode",
+      "position": { "x": 120, "y": 228 },
+      "name": "Budget overage policy",
+      "content": {
+        "hitPolicy": "first",
+        "inputs": [
+          { "field": "hard_stop", "id": "inpHardStop", "name": "Hard stop", "type": "expression" },
+          { "field": "utilization_pct", "id": "inpUtilPct", "name": "Utilization %", "type": "expression" },
+          { "field": "document_type", "id": "inpDocType", "name": "Document type", "type": "expression" }
+        ],
+        "outputs": [
+          { "field": "action", "id": "outAction", "name": "Action", "type": "expression" },
+          { "field": "warning_ratio", "id": "outWarnRatio", "name": "Warning ratio", "type": "expression" },
+          { "field": "reason", "id": "outReason", "name": "Reason", "type": "expression" }
+        ],
+        "rules": [
+          {
+            "_id": "rule-hard-stop-exceeded",
+            "inpHardStop": "true",
+            "inpUtilPct": "> 100",
+            "inpDocType": "",
+            "outAction": "\"block\"",
+            "outWarnRatio": "0.8",
+            "outReason": "\"budget_exceeded\""
+          },
+          {
+            "_id": "rule-exceeded-warn",
+            "inpHardStop": "",
+            "inpUtilPct": "> 100",
+            "inpDocType": "",
+            "outAction": "\"warn\"",
+            "outWarnRatio": "0.8",
+            "outReason": "\"budget_exceeded\""
+          },
+          {
+            "_id": "rule-warning-band",
+            "inpHardStop": "",
+            "inpUtilPct": ">= 80",
+            "inpDocType": "",
+            "outAction": "\"warn\"",
+            "outWarnRatio": "0.8",
+            "outReason": "\"budget_warning\""
+          },
+          {
+            "_id": "rule-within-budget",
+            "inpHardStop": "",
+            "inpUtilPct": "",
+            "inpDocType": "",
+            "outAction": "\"allow\"",
+            "outWarnRatio": "0.8",
+            "outReason": "\"\""
+          }
+        ]
+      }
+    },
+    {
+      "id": "b1000001-0001-4000-8000-000000000003",
+      "type": "outputNode",
+      "position": { "x": 120, "y": 408 },
+      "name": "Response"
+    }
+  ],
+  "edges": [
+    { "id": "edge-in-table", "sourceId": "b1000001-0001-4000-8000-000000000001", "type": "edge", "targetId": "b1000001-0001-4000-8000-000000000002" },
+    { "id": "edge-table-out", "sourceId": "b1000001-0001-4000-8000-000000000002", "type": "edge", "targetId": "b1000001-0001-4000-8000-000000000003" }
+  ]
+}

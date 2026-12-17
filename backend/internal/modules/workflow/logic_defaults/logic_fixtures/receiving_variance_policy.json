@@ -1,0 +1,49 @@
+[
+  {
+    "name": "extreme_variance",
+    "label": "Variance over 25%",
+    "description": "Receiving variance above 25% requires supervisor approval.",
+    "input": {
+      "ordered_qty": 100,
+      "received_qty": 135,
+      "variance_pct": 35,
+      "unit_cost": 10
+    },
+    "expected": {
+      "allowed": true,
+      "action": "require_approval",
+      "reason": "variance_over_25_pct"
+    }
+  },
+  {
+    "name": "moderate_variance",
+    "label": "Variance between 5% and 25%",
+    "description": "Moderate quantity variance raises a warning.",
+    "input": {
+      "ordered_qty": 100,
+      "received_qty": 110,
+      "variance_pct": 10,
+      "unit_cost": 10
+    },
+    "expected": {
+      "allowed": true,
+      "action": "warn",
+      "reason": "variance_over_5_pct"
+    }
+  },
+  {
+    "name": "within_tolerance",
+    "label": "Receipt within 5% tolerance",
+    "description": "Receipts within tolerance are accepted cleanly.",
+    "input": {
+      "ordered_qty": 100,
+      "received_qty": 102,
+      "variance_pct": 2,
+      "unit_cost": 10
+    },
+    "expected": {
+      "allowed": true,
+      "action": "accept"
+    }
+  }
+]

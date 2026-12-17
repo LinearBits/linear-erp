@@ -680,4 +680,139 @@ describe('LogicStudioPage', () => {
     rerender();
     expect(input().value).toBe('{ "quantity": 40 }');
   });
+
+  it('shows inline LintTable diagnostics after Validate', async () => {
+    mocks.validateRule.mockResolvedValue({
+      valid: false,
+      checks: [
+        {
+          id: 'table_lint',
+          label: 'Decision table lint',
+          status: 'fail',
+          detail: 'collect policy',
+          issues: [
+            {
+              code: 'collect_hit_policy',
+              severity: 'error',
+              table: 'Tiers',
+              row: 0,
+              message: 'hit policy "collect" returns a list; use "first"',
+            },
+            {
+              code: 'unreachable_row',
+              severity: 'warning',
+              table: 'Tiers',
+              row: 2,
+              message: 'can never match: row 1 already matches the same inputs',
+            },
+          ],
+        },
+      ],
+      issues: [
+        {
+          code: 'collect_hit_policy',
+          severity: 'error',
+          table: 'Tiers',
+          row: 0,
+          message: 'hit policy "collect" returns a list; use "first"',
+        },
+        {
+          code: 'unreachable_row',
+          severity: 'warning',
+          table: 'Tiers',
+          row: 2,
+          message: 'can never match: row 1 already matches the same inputs',
+        },
+      ],
+    });
+    renderPage();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Validate' }));
+    });
+    const diag = screen.getByRole('status', { name: 'Validation diagnostics' });
+    expect(diag.textContent).toContain('Publish blocked');
+    expect(diag.textContent).toContain('hit policy "collect"');
+    expect(diag.textContent).toContain('Row 2');
+  });
+
+  it('evaluates an unsaved decision table draft on the server before saving', async () => {
+    mocks.evaluateDecisionDraft.mockResolvedValue({
+      result: { discount: 15 },
+      trace: [],
+    });
+    renderPage();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Evaluate on server' }));
+    });
+    expect(mocks.evaluateDecisionDraft).toHaveBeenCalledWith(
+      'pricing.volume_discount',
+      expect.objectContaining({ nodes: expect.any(Array) }),
+      expect.any(Object),
+    );
+    expect(screen.getByRole('region', { name: 'Scenario result' }).textContent).toContain('15');
+  });
+
+  it('creates a governed standalone custom table under custom.<slug>', async () => {
+    mocks.saveDecisionTable.mockResolvedValue({ id: 'dt_custom_1', version: 1 });
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'New custom table' }));
+    const dialog = screen.getByRole('dialog', { name: 'New custom decision table' });
+    fireEvent.change(within(dialog).getByRole('textbox', { name: /Table name/ }), {
+      target: { value: 'Shipping Tier' },
+    });
+    expect(
+      (within(dialog).getByRole('textbox', { name: /Table key/ }) as HTMLInputElement).value,
+    ).toBe('shipping_tier');
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Create custom table' }));
+    });
+    expect(mocks.saveDecisionTable).toHaveBeenCalledWith(
+      'custom.shipping_tier',
+      '',
+      'Shipping Tier',
+      expect.objectContaining({ nodes: expect.any(Array) }),
+    );
+    expect(screen.getByText('Editing: Shipping Tier')).toBeTruthy();
+    expect(
+      (screen.getByRole('combobox', { name: /Business rule/ }) as HTMLSelectElement).value,
+    ).toBe('custom.shipping_tier');
+  });
+
+  it('keeps custom table inputs intact when creation fails and prefills untyped custom inputs in simulator', async () => {
+    mocks.saveDecisionTable.mockRejectedValueOnce(new Error('Duplicate key'));
+    mocks.catalog = [
+      RULE,
+      {
+        ...RULE,
+        key: 'custom.shipping_tier',
+        title: 'Shipping Tier',
+        module: 'custom',
+        inputs: ['weight_kg', 'zone'],
+        outputs: ['carrier'],
+        sample: {},
+      },
+    ];
+    renderPage();
+
+    fireEvent.click(screen.getByRole('button', { name: 'New custom table' }));
+    const dialog = screen.getByRole('dialog', { name: 'New custom decision table' });
+    fireEvent.change(within(dialog).getByRole('textbox', { name: /Table name/ }), {
+      target: { value: 'Shipping Tier' },
+    });
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Create custom table' }));
+    });
+
+    // Dialog remains open with typed fields preserved so the user can fix and retry.
+    expect((within(dialog).getByRole('textbox', { name: /Table name/ }) as HTMLInputElement).value).toBe('Shipping Tier');
+    expect((within(dialog).getByRole('textbox', { name: /Table key/ }) as HTMLInputElement).value).toBe('shipping_tier');
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Business rule' }), {
+      target: { value: 'custom.shipping_tier' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^Simulator/ }));
+    const simInput = screen.getByRole('textbox', { name: /Input JSON/ }) as HTMLTextAreaElement;
+    expect(JSON.parse(simInput.value)).toEqual({ weight_kg: '', zone: '' });
+  });
 });

@@ -38,6 +38,10 @@ func (s *Service) recordLogicExecutionFull(
 		DurationMs:      durationMs,
 		CreatedAt:       time.Now(),
 	}
+	if s.auditWriter != nil {
+		s.auditWriter.enqueue(ctx, ex)
+		return
+	}
 	if err := s.repo.CreateLogicExecution(ctx, ex); err != nil {
 		// Never block the caller on an audit-log write, but do NOT swallow it:
 		// a silent failure here is exactly what hid the status-vocabulary bug

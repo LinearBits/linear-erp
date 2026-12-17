@@ -62,7 +62,8 @@ describe('loading a stored workflow', () => {
         { result: { value: 'ok' } },
         { data: { _studioKind: 'output' } },
       ),
-      node('table', 'decision-table', { logicKey: 'pricing' }),
+      node('table', 'decision-table', { tableId: 'dt-1', input: { amount: 50 } }),
+      node('wait_signal', 'logic-wait-signal', { signalName: 'approved' }),
     ].map(backendNodeToCanvas);
 
     expect(steps.map((s) => s.type)).toEqual([
@@ -74,6 +75,7 @@ describe('loading a stored workflow', () => {
       'action',
       'script',
       'output',
+      'action',
       'logic',
     ]);
     expect(steps[0]?.data.event).toBe('manual');
@@ -91,7 +93,22 @@ describe('loading a stored workflow', () => {
     });
     expect(steps[6]?.data).toMatchObject({ scriptLanguage: 'js', scriptCode: 'return 1' });
     expect(steps[7]?.data.result).toBe('ok');
-    expect(steps[8]?.data.backendType).toBe('decision-table');
+    expect(steps[8]?.data).toMatchObject({
+      actionType: 'decision_table',
+      params: { tableId: 'dt-1', input: { amount: 50 } },
+    });
+    expect(steps[9]?.data.backendType).toBe('logic-wait-signal');
+  });
+
+  it('decodes legacy decision-table metadata.tableId into editable action params', () => {
+    const step = backendNodeToCanvas(
+      node('dt', 'decision-table', { input: {} }, { metadata: { tableId: 'dt-meta-1' } }),
+    );
+    expect(step.type).toBe('action');
+    expect(step.data).toMatchObject({
+      actionType: 'decision_table',
+      params: { tableId: 'dt-meta-1', input: {} },
+    });
   });
 
   it('reads a branch saved by the designer, cases in their saved order', () => {

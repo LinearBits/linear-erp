@@ -465,6 +465,9 @@ func (r *Runtime) ensurePlatformAdminUser(ctx context.Context, profileID, email,
 	roleID := uuid.NewSHA1(uuid.NameSpaceOID, []byte("linearbits.pad_owner_erp_operator.role:"+email)).String()
 	padProfile := nullableUUID(profileID)
 	err = r.inBypassTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('erp:platform_admin:' || lower($1), 0))`, email); err != nil {
+			return fmt.Errorf("lock platform operator sync: %w", err)
+		}
 		err := tx.QueryRow(ctx, `
 			SELECT u.id, u.email
 			  FROM users u

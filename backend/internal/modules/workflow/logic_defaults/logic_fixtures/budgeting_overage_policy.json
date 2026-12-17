@@ -1,0 +1,71 @@
+[
+  {
+    "name": "hard_stop_exceeded",
+    "label": "Hard-stop budget exceeded",
+    "description": "A spend exceeding 100% of a hard-stop budget line is blocked.",
+    "input": {
+      "document_type": "purchase_order",
+      "budget_amount": 1000,
+      "committed_amount": 900,
+      "document_amount": 200,
+      "utilization_pct": 110,
+      "hard_stop": true
+    },
+    "expected": {
+      "action": "block",
+      "warning_ratio": 0.8,
+      "reason": "budget_exceeded"
+    }
+  },
+  {
+    "name": "soft_exceeded",
+    "label": "Soft budget exceeded",
+    "description": "A spend exceeding 100% without a hard stop raises a warning.",
+    "input": {
+      "document_type": "expense",
+      "budget_amount": 1000,
+      "committed_amount": 950,
+      "document_amount": 100,
+      "utilization_pct": 105,
+      "hard_stop": false
+    },
+    "expected": {
+      "action": "warn",
+      "reason": "budget_exceeded"
+    }
+  },
+  {
+    "name": "warning_band",
+    "label": "Spend at 85% of budget",
+    "description": "Crossing 80% utilization raises a budget warning.",
+    "input": {
+      "document_type": "purchase_order",
+      "budget_amount": 1000,
+      "committed_amount": 700,
+      "document_amount": 150,
+      "utilization_pct": 85,
+      "hard_stop": false
+    },
+    "expected": {
+      "action": "warn",
+      "reason": "budget_warning"
+    }
+  },
+  {
+    "name": "within_budget",
+    "label": "Spend within budget",
+    "description": "Spend under 80% of the budget line is allowed cleanly.",
+    "input": {
+      "document_type": "purchase_order",
+      "budget_amount": 1000,
+      "committed_amount": 200,
+      "document_amount": 100,
+      "utilization_pct": 30,
+      "hard_stop": true
+    },
+    "expected": {
+      "action": "allow",
+      "warning_ratio": 0.8
+    }
+  }
+]

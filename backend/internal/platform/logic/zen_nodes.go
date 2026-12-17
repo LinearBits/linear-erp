@@ -28,35 +28,50 @@ var allowedJDMNodeTypes = map[string]bool{
 // matched exactly, as the engine matches them: a struct decode would also
 // accept "Type" or "NODES".
 func checkJDMDocument(jdm []byte) error {
+	_, err := parseAndCheckJDMDocument(jdm)
+	return err
+}
+
+// parseAndCheckJDMDocument validates jdm like checkJDMDocument and returns
+// each node's id -> type map in the same pass so callers tracing executions
+// do not unmarshal the document twice.
+func parseAndCheckJDMDocument(jdm []byte) (map[string]string, error) {
 	var doc map[string]json.RawMessage
 	if err := json.Unmarshal(jdm, &doc); err != nil {
-		return fmt.Errorf("decision document is not a JSON object: %w", err)
+		return nil, fmt.Errorf("decision document is not a JSON object: %w", err)
 	}
 	var nodes []map[string]json.RawMessage
 	if raw, ok := doc["nodes"]; ok {
 		if err := json.Unmarshal(raw, &nodes); err != nil {
-			return fmt.Errorf("decision document nodes are not a list of objects: %w", err)
+			return nil, fmt.Errorf("decision document nodes are not a list of objects: %w", err)
 		}
 	}
+	types := make(map[string]string, len(nodes))
 	for i, node := range nodes {
 		var nodeType string
 		if err := json.Unmarshal(node["type"], &nodeType); err != nil {
-			return fmt.Errorf("decision document node %d has no type", i)
+			return nil, fmt.Errorf("decision document node %d has no type", i)
 		}
 		if !allowedJDMNodeTypes[nodeType] {
-			return fmt.Errorf("%w: %q", ErrJDMNodeNotAllowed, nodeType)
+			return nil, fmt.Errorf("%w: %q", ErrJDMNodeNotAllowed, nodeType)
+		}
+		if rawID := node["id"]; len(rawID) > 0 {
+			var id string
+			if json.Unmarshal(rawID, &id) == nil && id != "" {
+				types[id] = nodeType
+			}
 		}
 		var content any
 		if raw := node["content"]; len(raw) > 0 {
 			if err := json.Unmarshal(raw, &content); err != nil {
-				return fmt.Errorf("decision document node %d content is not JSON: %w", i, err)
+				return nil, fmt.Errorf("decision document node %d content is not JSON: %w", i, err)
 			}
 		}
 		if err := checkContentExpressions(content); err != nil {
-			return err
+			return nil, err
 		}
 	}
-	return nil
+	return types, nil
 }
 
 // checkContentExpressions checks every string of a node's content: rule

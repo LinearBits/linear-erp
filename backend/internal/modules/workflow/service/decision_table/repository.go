@@ -23,6 +23,7 @@ import (
 type Repository interface {
 	ListDecisionTables(ctx context.Context, logicKey string) ([]DecisionTable, error)
 	ListAllDecisionTables(ctx context.Context, tenantID, companyID string) ([]DecisionTable, error)
+	ListAllDecisionTablesWithContent(ctx context.Context, tenantID, companyID string) ([]DecisionTable, error)
 	GetDecisionTable(ctx context.Context, id string) (*DecisionTable, error)
 	CreateDecisionTable(ctx context.Context, dt *DecisionTable) error
 	// CreateSoleDecisionTable creates dt only when its rule has no table yet.
@@ -102,6 +103,36 @@ func (s *Store) ListAllDecisionTables(ctx context.Context, tenantID, companyID s
 	}
 	const q = `SELECT id, logic_key, COALESCE(name,''), COALESCE(description,''), NULL::jsonb AS content,
 		COALESCE(draft_status,'draft'), COALESCE(published_revision_id,''), version, created_at, updated_at
+		FROM decision_tables
+		WHERE tenant_id = $1 AND company_id = $2 AND deleted_at IS NULL
+		ORDER BY updated_at DESC, id`
+	return pagination.ScanCapped(0, func(limit, offset int32) ([]DecisionTable, error) {
+		paged, args := pagination.AppendLimitOffset(q, []any{tenantID, companyID}, limit, offset)
+		rows, err := s.querier(ctx).Query(ctx, paged, args...)
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
+		var out []DecisionTable
+		for rows.Next() {
+			dt, err := scanDecisionTable(rows)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, *dt)
+		}
+		return out, rows.Err()
+	})
+}
+
+// ListAllDecisionTablesWithContent fetches every non-deleted decision table for
+// a tenant/company including its JDM content, so catalog listings and workflow
+// pickers can extract input/output columns without N+1 queries.
+func (s *Store) ListAllDecisionTablesWithContent(ctx context.Context, tenantID, companyID string) ([]DecisionTable, error) {
+	if strings.TrimSpace(companyID) == "" {
+		return []DecisionTable{}, nil
+	}
+	const q = `SELECT ` + decisionTableColumns + `
 		FROM decision_tables
 		WHERE tenant_id = $1 AND company_id = $2 AND deleted_at IS NULL
 		ORDER BY updated_at DESC, id`

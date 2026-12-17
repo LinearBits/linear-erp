@@ -323,6 +323,11 @@ func (j *RenewalJob) ProcessSubscription(ctx context.Context, id, tenantID, comp
 		if err != nil {
 			return err
 		}
+		if hasOverdue {
+			daysOverdue := max(int(today.Sub(next).Hours()/24), 1)
+			dunning := evaluateSubscriptionDunningPolicy(txCtx, 1, daysOverdue, sub.Amount, sub.BillingCycle)
+			applyDunningPolicyToPlan(&plan, dunning, daysOverdue)
+		}
 		var nextBilling any
 		if !plan.NextBilling.IsZero() {
 			nextBilling = plan.NextBilling

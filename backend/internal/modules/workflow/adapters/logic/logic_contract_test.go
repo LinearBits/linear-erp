@@ -40,6 +40,9 @@ func (s contractLogicService) ListLogicTemplates(context.Context) (any, error) {
 func (s contractLogicService) ListLogicMarketplaceTemplates(context.Context, string) (any, error) {
 	return []listedRow(nil), s.err
 }
+func (s contractLogicService) ListAllDecisionTables(context.Context) (any, error) {
+	return []listedRow(nil), s.err
+}
 func (s contractLogicService) ListDecisionTables(context.Context, string) (any, error) {
 	return []listedRow(nil), s.err
 }

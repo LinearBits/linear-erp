@@ -265,6 +265,7 @@ func checkBudget(ctx context.Context, store budgetStore, req plugincaps.BudgetCh
 	if err != nil {
 		return fail(err)
 	}
+	shouldBlock := false
 	for _, line := range lines {
 		result.Checked = true
 		actual, encumbered, err := lineSpend(ctx, store, defaults, accountID, spendScope{
@@ -276,15 +277,44 @@ func checkBudget(ctx context.Context, store budgetStore, req plugincaps.BudgetCh
 			return fail(err)
 		}
 		committed := actual + encumbered
-		if msg, over := budgetLineOverrun(line, committed, req.Amount, decimals); over {
+		policy := resolveBudgetOveragePolicy(ctx, req.DocumentType, line.Amount, committed, req.Amount, block)
+		warnRatio := policy.warningRatio
+		msg, over := budgetLineOverrun(line, committed, req.Amount, decimals)
+		if over {
 			result.OverBudget = true
-			result.Warnings = append(result.Warnings, msg)
-			alert(budgetAlert{Type: events.BudgetExceeded, Line: line, Committed: committed, Amount: req.Amount})
-		} else if warnAt := line.Amount * budgetWarningRatio; committed < warnAt && committed+req.Amount >= warnAt {
+			if policy.usedLogic {
+				switch policy.action {
+				case "allow":
+					// Policy explicitly waives the overrun, overriding company hard-stop.
+				case "block", "require_approval":
+					result.Warnings = append(result.Warnings, msg)
+					alert(budgetAlert{Type: events.BudgetExceeded, Line: line, Committed: committed, Amount: req.Amount})
+					shouldBlock = true
+				default:
+					result.Warnings = append(result.Warnings, msg)
+					alert(budgetAlert{Type: events.BudgetExceeded, Line: line, Committed: committed, Amount: req.Amount})
+				}
+			} else {
+				result.Warnings = append(result.Warnings, msg)
+				alert(budgetAlert{Type: events.BudgetExceeded, Line: line, Committed: committed, Amount: req.Amount})
+				if block {
+					shouldBlock = true
+				}
+			}
+			continue
+		}
+
+		warnAt := line.Amount * warnRatio
+		if warnAt > 0 && committed < warnAt && committed+req.Amount >= warnAt && (!policy.usedLogic || policy.action != "allow") {
 			alert(budgetAlert{Type: events.BudgetWarning, Line: line, Committed: committed, Amount: req.Amount})
 		}
+		if policy.usedLogic && (policy.action == "block" || policy.action == "require_approval") && line.Amount > 0 {
+			result.OverBudget = true
+			result.Warnings = append(result.Warnings, fmt.Sprintf("Budget %q reached %.0f%% utilization and was blocked by budget policy", line.Name, ((committed+req.Amount)/line.Amount)*100))
+			shouldBlock = true
+		}
 	}
-	if result.OverBudget && block {
+	if shouldBlock {
 		return result, apperr.Validation(strings.Join(result.Warnings, "; "))
 	}
 	return result, nil

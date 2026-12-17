@@ -21,12 +21,36 @@ const (
 // draft or the inherited template, with its publication state.
 func (s *Service) EditorBundle(ctx context.Context, logicKey string) (*workflowbundle.Bundle, error) {
 	bundle, err := s.hooks.DraftBundle(ctx, logicKey)
-	if err != nil {
+	draftMissing := err != nil && errors.Is(err, s.hooks.ErrNotFound())
+	if err != nil && !draftMissing {
 		return nil, err
 	}
-	ref, live, err := s.hooks.Revisions.PublishedRef(ctx, coderevision.ResourceLogic, logicKey)
-	if err != nil {
-		return nil, err
+	ref, live, refErr := s.hooks.Revisions.PublishedRef(ctx, coderevision.ResourceLogic, logicKey)
+	if refErr != nil {
+		return nil, refErr
+	}
+	if draftMissing {
+		if !live {
+			return nil, err
+		}
+		entry := s.hooks.CatalogEntryByKey(logicKey)
+		title := logicKey
+		rep := "table"
+		if entry != nil {
+			if entry.Title != "" {
+				title = entry.Title
+			}
+			if entry.Representation != "" {
+				rep = entry.Representation
+			}
+		}
+		bundle = &workflowbundle.Bundle{
+			Key:            logicKey,
+			Title:          title,
+			Representation: rep,
+			Source:         wftypes.LogicSourceCompany,
+			Provenance:     wftypes.TemplateProvenance{Source: wftypes.TemplateScopeCompany, Customized: true},
+		}
 	}
 	if err := s.describePublication(ctx, bundle, ref, live); err != nil {
 		return nil, err
@@ -125,6 +149,29 @@ func (s *Service) CompanyRuleStates(ctx context.Context, drafted []string) (map[
 		states[logicKey] = ruleStateOf(bundle)
 	}
 	return states, nil
+}
+
+// PublishedTableIDs returns a map from decision table ID to its live published
+// revision ID for every table included in an active published company logic
+// revision. Snapshots are served from the service's immutable LRU cache.
+func (s *Service) PublishedTableIDs(ctx context.Context) (map[string]string, error) {
+	refs, err := s.hooks.Revisions.ListPublishedRefs(ctx, coderevision.ResourceLogic)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]string, len(refs))
+	for _, ref := range refs {
+		snap, err := s.snapshot(ctx, ref.ID)
+		if err != nil {
+			return nil, err
+		}
+		for _, table := range snap.content.Tables {
+			if table.ID != "" {
+				out[table.ID] = ref.ID
+			}
+		}
+	}
+	return out, nil
 }
 
 func ruleStateOf(bundle *workflowbundle.Bundle) RuleState {

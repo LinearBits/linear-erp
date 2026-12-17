@@ -4,7 +4,8 @@
  * reads. Field values may hold `{{template}}` text resolved when the step runs.
  */
 
-type ActionFieldKind = 'text' | 'multiline' | 'select' | 'number' | 'json' | 'rule';
+type ActionFieldKind =
+  'text' | 'multiline' | 'select' | 'number' | 'json' | 'rule' | 'decisionTable';
 type ActionInputType = 'string' | 'number' | 'json' | 'any';
 export type ActionGroup =
   'Communication' | 'Data' | 'Rules' | 'Tasks' | 'Finance' | 'Integration' | 'AI';
@@ -43,6 +44,7 @@ const INPUT_TYPE: Readonly<Record<ActionFieldKind, ActionInputType>> = {
   number: 'number',
   json: 'json',
   rule: 'string',
+  decisionTable: 'string',
 };
 
 function field(
@@ -179,6 +181,21 @@ export const WORKFLOW_ACTIONS: readonly ActionDefinition[] = [
       field('input', 'json', 'Facts to decide on', {
         object: true,
         placeholder: 'Empty: the record that started the run',
+      }),
+    ],
+  },
+  {
+    id: 'decision_table',
+    label: 'Evaluate decision table',
+    group: 'Rules',
+    backendType: 'decision-table',
+    fields: [
+      field('tableId', 'decisionTable', 'Decision table', { required: true }),
+      field('input', 'json', 'Input object', {
+        required: true,
+        object: true,
+        default: {},
+        placeholder: 'Empty object {}: uses the record that started the run',
       }),
     ],
   },

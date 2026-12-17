@@ -122,6 +122,12 @@ func trimHours(h float64) string {
 //   - Consecutive days: at most MaxConsecutiveDays days in a row include work.
 //   - Leave: no shift overlaps a day of approved leave.
 func CheckRoster(shifts []WorkShift, leaves []LeaveSpan, rules LaborRules, loc *time.Location) []Violation {
+	return CheckRosterWithRules(shifts, leaves, func(string, []WorkShift) LaborRules { return rules }, loc)
+}
+
+// CheckRosterWithRules checks each employee's shifts against the LaborRules
+// resolved for that employee and their rostered shifts.
+func CheckRosterWithRules(shifts []WorkShift, leaves []LeaveSpan, rulesFor func(employeeID string, shifts []WorkShift) LaborRules, loc *time.Location) []Violation {
 	if loc == nil {
 		loc = time.UTC
 	}
@@ -143,7 +149,11 @@ func CheckRoster(shifts []WorkShift, leaves []LeaveSpan, rules LaborRules, loc *
 	for _, id := range employees {
 		own := byEmployee[id]
 		sort.SliceStable(own, func(i, j int) bool { return own[i].Start.Before(own[j].Start) })
-		out = append(out, employeeViolations(id, own, leaveOf[id], rules, loc)...)
+		empRules := DefaultLaborRules()
+		if rulesFor != nil {
+			empRules = rulesFor(id, own)
+		}
+		out = append(out, employeeViolations(id, own, leaveOf[id], empRules, loc)...)
 	}
 	return out
 }

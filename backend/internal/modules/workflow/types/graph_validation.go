@@ -42,6 +42,18 @@ const (
 	// record type its owner may not view. Runs act as the owner, so the
 	// event is never handed to it: each one leaves a skipped run.
 	IssueTriggerOwnerCannotView = "trigger_owner_cannot_view"
+	// IssueInvalidDecisionTableRef: a decision-table step names a resolved
+	// engine reference (draft:/rev:/tpl:), a template placeholder
+	// (platform-default/tenant-default), or wires tableId from an edge.
+	IssueInvalidDecisionTableRef = "invalid_decision_table_ref"
+	// IssueDecisionTableUnpublished: a decision-table or custom business-rule
+	// step points to a table that has not been published yet. Test runs preview
+	// the draft, while live runs require publishing in Logic Studio first.
+	IssueDecisionTableUnpublished = "decision_table_unpublished"
+	// IssueInvalidBusinessRule: a business-rule step names an unknown key or a
+	// multi-step process rule (such as approval.route) that cannot be decided
+	// in a single step.
+	IssueInvalidBusinessRule = "invalid_business_rule"
 )
 
 // GraphIssue is one finding of save validation. NodeID, EdgeID and Field say

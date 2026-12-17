@@ -36,6 +36,7 @@ func (s *Service) DescribeForCaller(ctx context.Context, wf *wftypes.Workflow) {
 	canChange := canShare || s.mayChangeWorkflow(ctx, wf) == nil
 	wf.CanChange, wf.CanShare = &canChange, &canShare
 	wf.Issues = append(wf.Issues, s.unstaffedRoleWarnings(ctx, wf)...)
+	wf.Issues = append(wf.Issues, s.decisionTableWarnings(ctx, wf)...)
 	owner := wf.CreatedBy
 	if owner == "" {
 		owner = tenant.FromContext(ctx).UserID
@@ -147,6 +148,108 @@ func (s *Service) unstaffedRoleWarnings(ctx context.Context, wf *wftypes.Workflo
 			Message: fmt.Sprintf("nobody in this company holds the role %s, so this step would fail: give someone the role, or choose another role or a person in the step", role),
 			Params:  map[string]any{"role": role, "step": step.Name},
 		})
+	}
+	return out
+}
+
+// decisionTableWarnings warns when a workflow's decision-table step or custom
+// business-rule step points to a table that has not been published yet. Test
+// runs preview drafts automatically, while live runs require a published copy.
+func (s *Service) decisionTableWarnings(ctx context.Context, wf *wftypes.Workflow) []wftypes.GraphIssue {
+	if s.logic == nil || tenant.FromContext(ctx).CompanyID == "" {
+		return nil
+	}
+	steps, _ := wftypes.ExecutableGraph(wf.Nodes, wf.Edges)
+	type tableRef struct {
+		nodeID  string
+		step    string
+		tableID string
+	}
+	type customRuleRef struct {
+		nodeID  string
+		step    string
+		ruleKey string
+	}
+	var tableRefs []tableRef
+	var customRefs []customRuleRef
+	for _, step := range steps {
+		switch step.Type {
+		case "decision-table":
+			var tableID string
+			for _, in := range step.Inputs {
+				if in.Name == "tableId" {
+					tableID, _ = in.Value.(string)
+				}
+			}
+			tableID = strings.TrimSpace(tableID)
+			if tableID == "" && step.Metadata != nil {
+				tableID = strings.TrimSpace(step.Metadata["tableId"])
+			}
+			if tableID != "" && !expressions.HasTemplate(tableID) {
+				tableRefs = append(tableRefs, tableRef{nodeID: step.ID, step: step.Name, tableID: tableID})
+			}
+		case "business-rule":
+			var ruleKey string
+			for _, in := range step.Inputs {
+				if in.Name == "ruleKey" {
+					ruleKey, _ = in.Value.(string)
+				}
+			}
+			ruleKey = strings.TrimSpace(ruleKey)
+			if IsCustomLogicKey(ruleKey) && !expressions.HasTemplate(ruleKey) {
+				customRefs = append(customRefs, customRuleRef{nodeID: step.ID, step: step.Name, ruleKey: ruleKey})
+			}
+		}
+	}
+	if len(tableRefs) == 0 && len(customRefs) == 0 {
+		return nil
+	}
+	var out []wftypes.GraphIssue
+	if len(tableRefs) > 0 {
+		pubTables, err := s.logic.PublishedTableIDs(ctx)
+		if err != nil {
+			logging.InfraEvent(ctx, slog.LevelWarn, "workflow.caller_view.published_tables_failed",
+				slog.String("workflow_id", wf.ID), logging.ErrorAttr(err),
+				slog.String(logging.FieldFailureLocation, "workflow.Service.decisionTableWarnings"),
+				slog.String(logging.FieldErrorKind, string(logging.ErrorKindInfra)))
+		} else {
+			for _, ref := range tableRefs {
+				if _, ok := pubTables[ref.tableID]; ok {
+					continue
+				}
+				out = append(out, wftypes.GraphIssue{
+					NodeID: ref.nodeID, Field: "tableId",
+					Code: wftypes.IssueDecisionTableUnpublished, Severity: wftypes.IssueSeverityWarning,
+					Message: "this decision table is not published yet; publish it in Logic Studio before running live (test runs preview the draft)",
+					Params:  map[string]any{"tableId": ref.tableID, "step": ref.step},
+				})
+			}
+		}
+	}
+	if len(customRefs) > 0 {
+		keys := make([]string, 0, len(customRefs))
+		for _, ref := range customRefs {
+			keys = append(keys, ref.ruleKey)
+		}
+		states, err := s.logic.CompanyRuleStates(ctx, keys)
+		if err != nil {
+			logging.InfraEvent(ctx, slog.LevelWarn, "workflow.caller_view.custom_rule_states_failed",
+				slog.String("workflow_id", wf.ID), logging.ErrorAttr(err),
+				slog.String(logging.FieldFailureLocation, "workflow.Service.decisionTableWarnings"),
+				slog.String(logging.FieldErrorKind, string(logging.ErrorKindInfra)))
+		} else {
+			for _, ref := range customRefs {
+				if st, ok := states[ref.ruleKey]; ok && st.Published {
+					continue
+				}
+				out = append(out, wftypes.GraphIssue{
+					NodeID: ref.nodeID, Field: "ruleKey",
+					Code: wftypes.IssueDecisionTableUnpublished, Severity: wftypes.IssueSeverityWarning,
+					Message: fmt.Sprintf("custom table %q is not published yet; publish it in Logic Studio before running live (test runs preview the draft)", ref.ruleKey),
+					Params:  map[string]any{"ruleKey": ref.ruleKey, "step": ref.step},
+				})
+			}
+		}
 	}
 	return out
 }

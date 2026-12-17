@@ -1,0 +1,93 @@
+[
+  {
+    "name": "holiday_work",
+    "label": "Holiday hours at 2x",
+    "description": "Hours worked on a holiday use a 2x overtime multiplier and need approval.",
+    "input": {
+      "daily_hours": 6,
+      "weekly_hours": 30,
+      "is_weekend": false,
+      "is_holiday": true,
+      "employee_role": "staff"
+    },
+    "expected": {
+      "allowed": true,
+      "overtime_multiplier": 2,
+      "requires_approval": true,
+      "reason": "holiday_work"
+    }
+  },
+  {
+    "name": "weekend_work",
+    "label": "Weekend hours at 1.5x",
+    "description": "Weekend shifts use a 1.5x multiplier and require approval.",
+    "input": {
+      "daily_hours": 5,
+      "weekly_hours": 35,
+      "is_weekend": true,
+      "is_holiday": false,
+      "employee_role": "staff"
+    },
+    "expected": {
+      "allowed": true,
+      "overtime_multiplier": 1.5,
+      "requires_approval": true,
+      "reason": "weekend_work"
+    }
+  },
+  {
+    "name": "weekly_overtime",
+    "label": "Weekly hours above 40",
+    "description": "Exceeding 40 weekly hours applies 1.5x overtime and flags approval.",
+    "input": {
+      "daily_hours": 8,
+      "weekly_hours": 45,
+      "is_weekend": false,
+      "is_holiday": false,
+      "employee_role": "staff"
+    },
+    "expected": {
+      "allowed": true,
+      "overtime_threshold_hours": 40,
+      "overtime_multiplier": 1.5,
+      "requires_approval": true,
+      "reason": "weekly_overtime"
+    }
+  },
+  {
+    "name": "daily_overtime",
+    "label": "Daily hours above 8",
+    "description": "Exceeding 8 daily hours applies 1.5x daily overtime.",
+    "input": {
+      "daily_hours": 10,
+      "weekly_hours": 32,
+      "is_weekend": false,
+      "is_holiday": false,
+      "employee_role": "staff"
+    },
+    "expected": {
+      "allowed": true,
+      "overtime_threshold_hours": 8,
+      "overtime_multiplier": 1.5,
+      "requires_approval": false,
+      "reason": "daily_overtime"
+    }
+  },
+  {
+    "name": "regular",
+    "label": "Standard regular shift",
+    "description": "Normal weekday hours under thresholds stay at 1x.",
+    "input": {
+      "daily_hours": 8,
+      "weekly_hours": 40,
+      "is_weekend": false,
+      "is_holiday": false,
+      "employee_role": "staff"
+    },
+    "expected": {
+      "allowed": true,
+      "overtime_multiplier": 1,
+      "requires_approval": false
+    }
+  }
+]

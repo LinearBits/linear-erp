@@ -11,7 +11,7 @@ import (
 func (s *Service) templateResolverHooks() templatesvc.Hooks {
 	return templatesvc.Hooks{
 		CatalogEntryByKey: func(logicKey string) *templatesvc.CatalogEntry {
-			return catalogEntryFromWorkflow(LogicCatalogEntryByKey(logicKey))
+			return catalogEntryFromWorkflow(LogicCatalogOrCustomEntry(logicKey))
 		},
 		ApplyDefaultEntityTags: ApplyDefaultEntityTags,
 		EntityTypesFromTags:    EntityTypesFromTags,

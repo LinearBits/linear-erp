@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sort"
 
 	wftypes "github.com/LinearBits/linear-erp/internal/modules/workflow/types"
 
 	workflowcatalog "github.com/LinearBits/linear-erp/internal/modules/workflow/logic/catalog"
+	decisiontable "github.com/LinearBits/linear-erp/internal/modules/workflow/service/decision_table"
 	logicsvc "github.com/LinearBits/linear-erp/internal/modules/workflow/service/logic"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -38,11 +40,13 @@ func (s *Service) ListLogicCatalog(ctx context.Context) ([]workflowcatalog.Entry
 	for logicKey := range wfByKey {
 		drafted[logicKey] = true
 	}
+	var companyTables []decisiontable.DecisionTable
 	if scope.CompanyID != "" {
-		tables, err := s.repo.ListAllDecisionTables(ctx, scope.TenantID, scope.CompanyID)
+		tables, err := s.repo.ListAllDecisionTablesWithContent(ctx, scope.TenantID, scope.CompanyID)
 		if err != nil {
 			return nil, fmt.Errorf("read the company's decision tables: %w", err)
 		}
+		companyTables = tables
 		for _, table := range tables {
 			drafted[table.LogicKey] = true
 		}
@@ -91,6 +95,55 @@ func (s *Service) ListLogicCatalog(ctx context.Context) ([]workflowcatalog.Entry
 			return nil, fmt.Errorf("read the platform default of %s: %w", entry.Key, err)
 		}
 		out[i].Tags = catalogEntryTags(entry.Key, nil)
+	}
+
+	// Append company-defined standalone custom decision tables (custom.<slug>).
+	if scope.CompanyID != "" {
+		tableByKey := make(map[string]decisiontable.DecisionTable)
+		customKeys := make(map[string]struct{})
+		for _, table := range companyTables {
+			if workflowcatalog.IsCustomLogicKey(table.LogicKey) {
+				if _, exists := tableByKey[table.LogicKey]; !exists {
+					tableByKey[table.LogicKey] = table
+				}
+				customKeys[table.LogicKey] = struct{}{}
+			}
+		}
+		for logicKey := range states {
+			if workflowcatalog.IsCustomLogicKey(logicKey) {
+				customKeys[logicKey] = struct{}{}
+			}
+		}
+		if len(customKeys) > 0 {
+			sortedKeys := make([]string, 0, len(customKeys))
+			for k := range customKeys {
+				sortedKeys = append(sortedKeys, k)
+			}
+			sort.Strings(sortedKeys)
+			for _, logicKey := range sortedKeys {
+				tbl := tableByKey[logicKey]
+				if len(tbl.Content) == 0 && states[logicKey].Published {
+					if src, sErr := s.logic.ResolveSource(ctx, logicKey, true); sErr == nil && src != nil && len(src.Tables) > 0 {
+						tbl.Name = src.Tables[0].Name
+						tbl.Content = src.Tables[0].Content
+					}
+				}
+				entry := workflowcatalog.CustomEntryForKey(logicKey, tbl.Name, tbl.Description)
+				if entry == nil {
+					continue
+				}
+				state := states[logicKey]
+				entry.Source = wftypes.LogicSourceCompany
+				entry.Published = state.Published
+				entry.Status = state.Status
+				entry.HasUnpublishedChanges = state.HasUnpublishedChanges
+				entry.Tags = []string{}
+				if len(tbl.Content) > 0 {
+					entry.InputSchema, entry.OutputSchema = workflowcatalog.ExtractJDMSchemas(tbl.Content)
+				}
+				out = append(out, *entry)
+			}
+		}
 	}
 	return out, nil
 }

@@ -1,0 +1,82 @@
+{
+  "nodes": [
+    {
+      "id": "b1000009-0001-4000-8000-000000000001",
+      "type": "inputNode",
+      "position": { "x": 120, "y": 48 },
+      "name": "Booking cancellation policy input"
+    },
+    {
+      "id": "b1000009-0001-4000-8000-000000000002",
+      "type": "decisionTableNode",
+      "position": { "x": 120, "y": 228 },
+      "name": "Booking cancellation policy",
+      "content": {
+        "hitPolicy": "first",
+        "inputs": [
+          { "field": "cancelled_by_staff", "id": "inpStaff", "name": "Cancelled by staff", "type": "expression" },
+          { "field": "hours_before_start", "id": "inpHours", "name": "Hours before start", "type": "expression" },
+          { "field": "booking_amount", "id": "inpAmount", "name": "Booking amount", "type": "expression" }
+        ],
+        "outputs": [
+          { "field": "allowed", "id": "outAllowed", "name": "Allowed", "type": "expression" },
+          { "field": "refund_percent", "id": "outRefundPct", "name": "Refund %", "type": "expression" },
+          { "field": "cancellation_fee", "id": "outFee", "name": "Cancellation fee", "type": "expression" },
+          { "field": "reason", "id": "outReason", "name": "Reason", "type": "expression" }
+        ],
+        "rules": [
+          {
+            "_id": "rule-staff-cancel",
+            "inpStaff": "true",
+            "inpHours": "",
+            "inpAmount": "",
+            "outAllowed": "true",
+            "outRefundPct": "100",
+            "outFee": "0",
+            "outReason": "\"staff_cancelled\""
+          },
+          {
+            "_id": "rule-free-window",
+            "inpStaff": "",
+            "inpHours": ">= 24",
+            "inpAmount": "",
+            "outAllowed": "true",
+            "outRefundPct": "100",
+            "outFee": "0",
+            "outReason": "\"within_free_window\""
+          },
+          {
+            "_id": "rule-late-cancel",
+            "inpStaff": "",
+            "inpHours": ">= 2",
+            "inpAmount": "",
+            "outAllowed": "true",
+            "outRefundPct": "50",
+            "outFee": "(booking_amount ?? 0) * 0.5",
+            "outReason": "\"late_cancellation\""
+          },
+          {
+            "_id": "rule-no-refund",
+            "inpStaff": "",
+            "inpHours": "",
+            "inpAmount": "",
+            "outAllowed": "true",
+            "outRefundPct": "0",
+            "outFee": "booking_amount ?? 0",
+            "outReason": "\"last_minute_cancellation\""
+          }
+        ]
+      }
+    },
+    {
+      "id": "b1000009-0001-4000-8000-000000000003",
+      "type": "outputNode",
+      "position": { "x": 120, "y": 408 },
+      "name": "Response"
+    }
+  ],
+  "edges": [
+    { "id": "edge-in-table", "sourceId": "b1000009-0001-4000-8000-000000000001", "type": "edge", "targetId": "b1000009-0001-4000-8000-000000000002" },
+    { "id": "edge-table-out", "sourceId": "b1000009-0001-4000-8000-000000000002", "type": "edge", "targetId": "b1000009-0001-4000-8000-000000000003" }
+  ]
+}

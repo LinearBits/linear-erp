@@ -1,0 +1,53 @@
+[
+  {
+    "name": "night_shift",
+    "label": "Night shift roster limits",
+    "description": "Night shift workers receive 12h rest and a 40h weekly cap.",
+    "input": {
+      "employee_role": "cashier",
+      "department": "operations",
+      "employment_type": "full_time",
+      "is_night_shift": true
+    },
+    "expected": {
+      "min_rest_hours": 12,
+      "max_daily_hours": 10,
+      "max_weekly_hours": 40,
+      "max_consecutive_days": 5
+    }
+  },
+  {
+    "name": "part_time",
+    "label": "Part-time employee limits",
+    "description": "Part-time workers are capped at 8h daily and 30h weekly.",
+    "input": {
+      "employee_role": "cashier",
+      "department": "retail",
+      "employment_type": "part_time",
+      "is_night_shift": false
+    },
+    "expected": {
+      "min_rest_hours": 11,
+      "max_daily_hours": 8,
+      "max_weekly_hours": 30,
+      "max_consecutive_days": 5
+    }
+  },
+  {
+    "name": "default_ewtd",
+    "label": "Standard full-time limits",
+    "description": "Full-time day staff follow the standard 11h rest / 48h week policy.",
+    "input": {
+      "employee_role": "supervisor",
+      "department": "retail",
+      "employment_type": "full_time",
+      "is_night_shift": false
+    },
+    "expected": {
+      "min_rest_hours": 11,
+      "max_daily_hours": 12,
+      "max_weekly_hours": 48,
+      "max_consecutive_days": 6
+    }
+  }
+]

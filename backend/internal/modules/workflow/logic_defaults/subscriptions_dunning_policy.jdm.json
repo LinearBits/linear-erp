@@ -1,0 +1,82 @@
+{
+  "nodes": [
+    {
+      "id": "b1000010-0001-4000-8000-000000000001",
+      "type": "inputNode",
+      "position": { "x": 120, "y": 48 },
+      "name": "Subscription dunning policy input"
+    },
+    {
+      "id": "b1000010-0001-4000-8000-000000000002",
+      "type": "decisionTableNode",
+      "position": { "x": 120, "y": 228 },
+      "name": "Subscription dunning policy",
+      "content": {
+        "hitPolicy": "first",
+        "inputs": [
+          { "field": "days_overdue", "id": "inpDaysOverdue", "name": "Days overdue", "type": "expression" },
+          { "field": "failed_attempts", "id": "inpAttempts", "name": "Failed attempts", "type": "expression" },
+          { "field": "billing_cycle", "id": "inpCycle", "name": "Billing cycle", "type": "expression" }
+        ],
+        "outputs": [
+          { "field": "action", "id": "outAction", "name": "Action", "type": "expression" },
+          { "field": "grace_days", "id": "outGrace", "name": "Grace days", "type": "expression" },
+          { "field": "notify_customer", "id": "outNotify", "name": "Notify customer", "type": "expression" },
+          { "field": "reason", "id": "outReason", "name": "Reason", "type": "expression" }
+        ],
+        "rules": [
+          {
+            "_id": "rule-cancel-overdue",
+            "inpDaysOverdue": ">= 30",
+            "inpAttempts": "",
+            "inpCycle": "",
+            "outAction": "\"cancel\"",
+            "outGrace": "0",
+            "outNotify": "true",
+            "outReason": "\"overdue_30_days\""
+          },
+          {
+            "_id": "rule-suspend-after-retries",
+            "inpDaysOverdue": "",
+            "inpAttempts": ">= 3",
+            "inpCycle": "",
+            "outAction": "\"suspend\"",
+            "outGrace": "0",
+            "outNotify": "true",
+            "outReason": "\"max_retries_reached\""
+          },
+          {
+            "_id": "rule-grace-window",
+            "inpDaysOverdue": ">= 7",
+            "inpAttempts": "",
+            "inpCycle": "",
+            "outAction": "\"grace\"",
+            "outGrace": "7",
+            "outNotify": "true",
+            "outReason": "\"grace_period\""
+          },
+          {
+            "_id": "rule-retry",
+            "inpDaysOverdue": "",
+            "inpAttempts": "",
+            "inpCycle": "",
+            "outAction": "\"retry\"",
+            "outGrace": "3",
+            "outNotify": "true",
+            "outReason": "\"retry_payment\""
+          }
+        ]
+      }
+    },
+    {
+      "id": "b1000010-0001-4000-8000-000000000003",
+      "type": "outputNode",
+      "position": { "x": 120, "y": 408 },
+      "name": "Response"
+    }
+  ],
+  "edges": [
+    { "id": "edge-in-table", "sourceId": "b1000010-0001-4000-8000-000000000001", "type": "edge", "targetId": "b1000010-0001-4000-8000-000000000002" },
+    { "id": "edge-table-out", "sourceId": "b1000010-0001-4000-8000-000000000002", "type": "edge", "targetId": "b1000010-0001-4000-8000-000000000003" }
+  ]
+}

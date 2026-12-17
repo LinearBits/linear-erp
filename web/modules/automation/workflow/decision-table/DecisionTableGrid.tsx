@@ -1,7 +1,8 @@
 import { useId, useState } from 'react';
-import { ArrowDown, ArrowUp, Plus, Table2, Trash2 } from 'lucide-react';
+import { AlertTriangle, ArrowDown, ArrowUp, Plus, Table2, Trash2 } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, focusRing, INPUT_CLS, TextInput } from '@linearbits/sdk/ui';
 import { ErpStack, ErpToolbar } from '@erp/components/PageKit';
+import type { LintIssue } from '../lib/logicStudio';
 import { conditionProblem, outputProblem } from './jdm';
 import {
   CONDITION_OPS,
@@ -174,10 +175,12 @@ const invalid = (id: string, problem: string | null) =>
 export function DecisionTableGrid({
   doc,
   matched,
+  rowIssues,
   onChange,
 }: {
   readonly doc: DecisionTableDoc;
   readonly matched: ReadonlySet<string>;
+  readonly rowIssues?: ReadonlyMap<number, readonly LintIssue[]> | undefined;
   readonly onChange: (next: DecisionTableDoc) => void;
 }) {
   const gridId = useId();
@@ -275,8 +278,21 @@ export function DecisionTableGrid({
             ) : (
               doc.rules.map((row, idx) => {
                 const hit = matched.has(row.id);
+                const issues = rowIssues?.get(idx + 1) ?? [];
+                const hasError = issues.some((i) => i.severity === 'error');
+                const hasWarn = !hasError && issues.length > 0;
+                const issueSummary = issues.map((i) => i.message).join('; ');
                 return (
-                  <tr key={row.id} className={cn(hit && 'bg-goodbg/50')}>
+                  <tr
+                    key={row.id}
+                    className={cn(
+                      hasError
+                        ? 'bg-badbg/40'
+                        : hasWarn
+                          ? 'bg-warnbg/35'
+                          : hit && 'bg-goodbg/50',
+                    )}
+                  >
                     <th scope="row" className="erp-num px-2 py-1.5 font-mono text-ink3">
                       {hit && (
                         <>
@@ -286,6 +302,19 @@ export function DecisionTableGrid({
                             title="Matches test input"
                           />
                           <span className="sr-only">Matches the test input: </span>
+                        </>
+                      )}
+                      {issues.length > 0 && (
+                        <>
+                          <AlertTriangle
+                            aria-hidden="true"
+                            className={cn(
+                              'me-1 inline-block size-3',
+                              hasError ? 'text-bad' : 'text-warn',
+                            )}
+                            title={issueSummary}
+                          />
+                          <span className="sr-only">{issueSummary}: </span>
                         </>
                       )}
                       {idx + 1}

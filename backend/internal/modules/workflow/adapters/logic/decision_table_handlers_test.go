@@ -17,6 +17,10 @@ type stubDecisionTableLogicService struct {
 	stubLogicService
 }
 
+func (stubDecisionTableLogicService) ListAllDecisionTables(_ context.Context) (any, error) {
+	return []any{map[string]any{"id": "dt-custom-1", "logicKey": "custom.shipping_tier", "name": "Shipping tier", "isCustom": true, "published": true}}, nil
+}
+
 func (stubDecisionTableLogicService) ListDecisionTables(_ context.Context, logicKey string) (any, error) {
 	return []any{map[string]any{"id": "dt-1", "logicKey": logicKey, "name": "Sample table"}}, nil
 }
@@ -50,6 +54,29 @@ func TestListDecisionTables_HTTP(t *testing.T) {
 	r.Get("/tenants/{tenantId}/logic/{logicKey}/decision-tables", h.ListDecisionTables)
 
 	req := httptest.NewRequest(http.MethodGet, "/tenants/tenant-1/logic/pricing/decision-tables", nil)
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	var env struct {
+		Data map[string]any `json:"data"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &env); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	tables, ok := env.Data["decisionTables"].([]any)
+	if !ok || len(tables) != 1 {
+		t.Fatalf("unexpected decisionTables: %#v", env.Data)
+	}
+}
+
+func TestListAllDecisionTables_HTTP(t *testing.T) {
+	h := testDecisionTableHTTP()
+	r := chi.NewRouter()
+	r.Get("/tenants/{tenantId}/decision-tables", h.ListAllDecisionTables)
+
+	req := httptest.NewRequest(http.MethodGet, "/tenants/tenant-1/decision-tables", nil)
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {

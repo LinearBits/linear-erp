@@ -50,7 +50,7 @@ func (v *logicValidation) check(id, label, status, detail string) {
 // its own tables, never rows read again from storage.
 func (s *Service) validateLogicBundleReport(ctx context.Context, logicKey string, bundle *workflowbundle.Bundle) *workflowlifecycle.ValidationReport {
 	v := newLogicValidation()
-	entry := LogicCatalogEntryByKey(logicKey)
+	entry := LogicCatalogOrCustomEntry(logicKey)
 	if entry == nil {
 		v.check("catalog", "Logic catalog entry exists", checkStatusFail, "unknown logic key")
 		return v.report

@@ -44,6 +44,9 @@ func TestSingleNodeRunsUseTheScopedEnvironment(t *testing.T) {
 		if exec.req.Env == nil || exec.req.Env.Secrets["API_KEY"] != "secret-of-c1" {
 			t.Fatalf("the node ran without the company environment: %+v", exec.req.Env)
 		}
+		if !exec.req.Env.TestRun {
+			t.Fatalf("single-node test run must set Env.TestRun = true: %+v", exec.req.Env)
+		}
 	}
 
 	t.Run("test step", func(t *testing.T) {

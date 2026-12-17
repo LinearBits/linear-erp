@@ -8,8 +8,10 @@ vi.mock('@erp-platform/api/client', () => erp);
 import {
   fetchWorkflowSettingsInfo,
   hasRuleSwitch,
+  parseCompanyDecisionTables,
   parseDecisionTables,
   parseLogicRevisions,
+  parseValidationReport,
   publishRule,
   ruleSwitchesFrom,
   saveDecisionTable,
@@ -223,5 +225,68 @@ describe('publishRule', () => {
       expect.objectContaining({ method: 'POST' }),
     ]);
     resetErpSessionForTests();
+  });
+});
+
+describe('parseCompanyDecisionTables & parseValidationReport', () => {
+  it('parses company decision table summaries with columns and publication flags', () => {
+    const out = parseCompanyDecisionTables({
+      decisionTables: [
+        {
+          id: 'dt-1',
+          logicKey: 'custom.shipping_tier',
+          name: 'Shipping tier',
+          published: true,
+          hasUnpublishedChanges: false,
+          isCustom: true,
+          inputs: [{ field: 'weight_kg', name: 'Weight' }],
+          outputs: [{ field: 'carrier', name: 'Carrier' }],
+        },
+        { id: '', logicKey: 'ignored' },
+      ],
+    });
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatchObject({
+      id: 'dt-1',
+      logicKey: 'custom.shipping_tier',
+      isCustom: true,
+      published: true,
+      inputs: [{ field: 'weight_kg', name: 'Weight' }],
+      outputs: [{ field: 'carrier', name: 'Carrier' }],
+    });
+  });
+
+  it('parses structured validation checks and row-level lint issues', () => {
+    const report = parseValidationReport({
+      valid: false,
+      checks: [
+        {
+          id: 'table_lint',
+          label: 'Decision table lint',
+          status: 'fail',
+          detail: 'collect policy',
+          issues: [
+            {
+              code: 'unreachable_row',
+              severity: 'warning',
+              table: 'Rules',
+              row: 2,
+              message: 'Row 2 is unreachable',
+            },
+          ],
+        },
+      ],
+    });
+    expect(report.valid).toBe(false);
+    expect(report.issues).toEqual([
+      {
+        code: 'unreachable_row',
+        severity: 'warning',
+        table: 'Rules',
+        row: 2,
+        message: 'Row 2 is unreachable',
+      },
+    ]);
+    expect(parseValidationReport(true)).toEqual({ valid: true, checks: [], issues: [] });
   });
 });

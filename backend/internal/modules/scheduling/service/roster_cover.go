@@ -47,6 +47,12 @@ type CoverCandidate struct {
 // one who has worked the role most. Those who cannot follow, fewest breaches
 // first, with anyone busy or on leave last.
 func RankCover(slot CoverSlot, employees []string, shifts []WorkShift, leaves []LeaveSpan, rules LaborRules, loc *time.Location) []CoverCandidate {
+	return RankCoverWithRules(slot, employees, shifts, leaves, func(string, []WorkShift) LaborRules { return rules }, loc)
+}
+
+// RankCoverWithRules ranks cover candidates using per-employee LaborRules
+// resolved from each candidate and the shifts they would hold with the slot.
+func RankCoverWithRules(slot CoverSlot, employees []string, shifts []WorkShift, leaves []LeaveSpan, rulesFor func(employeeID string, shifts []WorkShift) LaborRules, loc *time.Location) []CoverCandidate {
 	if loc == nil {
 		loc = time.UTC
 	}
@@ -110,7 +116,11 @@ func RankCover(slot CoverSlot, employees []string, shifts []WorkShift, leaves []
 			with := append(append([]WorkShift{}, own[id]...), WorkShift{
 				ID: coverShiftID, EmployeeID: id, Start: slot.Start, End: slot.End, Role: slot.Role,
 			})
-			for _, v := range CheckRoster(with, leaveOf[id], rules, loc) {
+			empRules := DefaultLaborRules()
+			if rulesFor != nil {
+				empRules = rulesFor(id, with)
+			}
+			for _, v := range CheckRoster(with, leaveOf[id], empRules, loc) {
 				if !containsID(v.ShiftIDs, coverShiftID) {
 					continue
 				}

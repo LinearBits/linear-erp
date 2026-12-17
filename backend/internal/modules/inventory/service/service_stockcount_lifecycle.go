@@ -107,10 +107,8 @@ func (s *DefaultService) postStockCount(ctx context.Context, resolved tenant.Res
 		if err := refuseSupersededStockCount(txCtx, resolved, countID, warehouseID, lines); err != nil {
 			return err
 		}
-		if limits != nil {
-			if err := checkStockAdjustmentLimit(*limits, lines); err != nil {
-				return err
-			}
+		if err := s.checkStockCountAdjustmentPolicy(txCtx, lines, tenant.FromContext(txCtx).Role, limits); err != nil {
+			return err
 		}
 		if len(lines) > 0 {
 			// One batch shares a single idempotency check for this count; each

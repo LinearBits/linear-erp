@@ -58,3 +58,33 @@ describe('Run business rule action', () => {
     );
   });
 });
+
+const tableAction = getAction('decision_table');
+
+describe('Evaluate decision table action', () => {
+  it('lives in the Rules group alongside Run business rule', () => {
+    expect(tableAction?.group).toBe('Rules');
+    expect(tableAction?.backendType).toBe('decision-table');
+  });
+
+  it('sends exactly the inputs the decision-table node reads', () => {
+    const node = registry.find((candidate) => candidate.type === tableAction?.backendType);
+    expect(node).toBeDefined();
+    const byName = (list: readonly (readonly [string, boolean, string])[]) =>
+      [...list].sort(([a], [b]) => a.localeCompare(b));
+    expect(
+      byName(tableAction?.fields.map((f) => [f.name, f.required === true, f.inputType]) ?? []),
+    ).toEqual(byName(node?.inputs.map((input) => [input.name, input.required, input.type]) ?? []));
+  });
+
+  it('opens a stored decision-table step as this action and encodes tableId + input', () => {
+    if (!tableAction) throw new Error('missing decision_table action');
+    expect(matchAction('decision-table', { tableId: 'dt-1', input: {} })?.id).toBe(
+      'decision_table',
+    );
+    expect(actionInputs(tableAction, { tableId: 'dt-1', input: '{"weight_kg":4}' })).toEqual([
+      { name: 'tableId', value: 'dt-1', type: 'string' },
+      { name: 'input', value: { weight_kg: 4 }, type: 'json' },
+    ]);
+  });
+});

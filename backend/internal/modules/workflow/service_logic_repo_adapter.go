@@ -20,6 +20,10 @@ func (a logicRepoAdapter) CreateLogicExecution(ctx context.Context, ex *logicsvc
 	return a.repo.CreateLogicExecution(ctx, ex)
 }
 
+func (a logicRepoAdapter) CreateLogicExecutionsBatch(ctx context.Context, executions []*logicsvc.LogicExecution) error {
+	return a.repo.CreateLogicExecutionsBatch(ctx, executions)
+}
+
 func (a logicRepoAdapter) ListLogicExecutions(ctx context.Context, logicKey string, limit int) ([]logicsvc.LogicExecution, error) {
 	return a.repo.ListLogicExecutions(ctx, logicKey, limit)
 }

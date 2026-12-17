@@ -1,5 +1,6 @@
 import { useMemo, useRef } from 'react';
 import { useErpResource } from '@erp-platform/api/useErpResource';
+import { isCustomRule } from '../lib/logicCatalog';
 import {
   fetchLogicCatalog,
   fetchLogicDetail,
@@ -21,7 +22,8 @@ export function useLogicStudioReads(chosenKey: string, withRevisions: boolean) {
   const templates = useErpResource(LOGIC_TEMPLATES_KEY, fetchLogicTemplates);
   const settingsInfo = useErpResource(SETTINGS_INFO_KEY, fetchWorkflowSettingsInfo);
   const rules = useMemo(() => catalog.data ?? [], [catalog.data]);
-  const knownChoice = !catalog.data || rules.some((r) => r.key === chosenKey);
+  const knownChoice =
+    !catalog.data || isCustomRule(chosenKey) || rules.some((r) => r.key === chosenKey);
   const draftRule = useRef<{ readonly chosen: string; readonly rule: string } | null>(null);
   const shown = draftRule.current;
   const keptRule =

@@ -127,12 +127,63 @@ type Hooks struct {
 // Service orchestrates logic key evaluation, the publish lifecycle of company
 // rules and long-running process graphs.
 type Service struct {
-	repo      Repository
-	hooks     Hooks
-	snapshots *snapshotCache
+	repo        Repository
+	hooks       Hooks
+	snapshots   *snapshotCache
+	sourceCache *sourceCache
+	auditWriter *asyncAuditWriter
 }
 
 // NewService wires logic orchestration over repository and host hooks.
 func NewService(repo Repository, hooks Hooks) *Service {
 	return &Service{repo: repo, hooks: hooks, snapshots: newSnapshotCache(snapshotCacheSize)}
+}
+
+// EnableCrossRequestCache enables the bounded in-process TTL cache for
+// production rule definitions and published workflow tables, invalidated
+// automatically on every rulecache.Forget call. Call Close on shutdown.
+func (s *Service) EnableCrossRequestCache(ttl time.Duration) {
+	if s == nil {
+		return
+	}
+	if s.sourceCache != nil {
+		s.sourceCache.close()
+	}
+	s.sourceCache = newSourceCache(ttl, defaultSourceCacheMax)
+}
+
+// EnableAsyncAudit offloads logic_executions audit inserts off the hot
+// evaluation path onto a bounded background batch writer. Call Close on
+// shutdown to flush buffered rows.
+func (s *Service) EnableAsyncAudit(cfg AsyncAuditConfig) {
+	if s == nil {
+		return
+	}
+	if s.auditWriter != nil {
+		_ = s.auditWriter.close(context.Background())
+	}
+	s.auditWriter = newAsyncAuditWriter(s.repo, cfg)
+}
+
+// FlushAudit waits for all currently queued async logic execution audit rows
+// to be written to the repository. No-op when async audit is not enabled.
+func (s *Service) FlushAudit(ctx context.Context) error {
+	if s == nil || s.auditWriter == nil {
+		return nil
+	}
+	return s.auditWriter.flush(ctx)
+}
+
+// Close releases background caches and flushes pending async audit rows.
+func (s *Service) Close(ctx context.Context) error {
+	if s == nil {
+		return nil
+	}
+	if s.sourceCache != nil {
+		s.sourceCache.close()
+	}
+	if s.auditWriter != nil {
+		return s.auditWriter.close(ctx)
+	}
+	return nil
 }

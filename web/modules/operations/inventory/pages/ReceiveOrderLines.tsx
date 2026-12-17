@@ -43,6 +43,7 @@ export interface ReceiveResult {
   readonly purchase_order_status?: string;
   readonly total?: number;
   readonly already_received?: boolean;
+  readonly warnings?: readonly string[];
 }
 
 /** The open lines of one purchase order, counted in and sent as one `receivePurchaseOrder`. */
@@ -192,6 +193,9 @@ export function OrderLines({
         result?.already_received ? 'This delivery was already received' : 'Goods received',
         result?.already_received ? 'info' : 'success',
       );
+      if (result?.warnings?.length) {
+        toast.push(result.warnings[0]!, 'info');
+      }
       onDone(result ?? {});
     } catch (err) {
       setError(err instanceof Error && err.message ? err.message : 'The goods were not received.');

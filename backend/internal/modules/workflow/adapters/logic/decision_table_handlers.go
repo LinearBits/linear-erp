@@ -22,6 +22,19 @@ func (h *LogicHTTP) ListLogicCatalog(w http.ResponseWriter, r *http.Request) {
 	platformhttp.RespondJSON(w, http.StatusOK, map[string]any{"entries": listOrEmpty(entries)})
 }
 
+// ListAllDecisionTables handles GET /{tenantId}/decision-tables.
+func (h *LogicHTTP) ListAllDecisionTables(w http.ResponseWriter, r *http.Request) {
+	if !h.guardLogic(w, r, h.deps.CheckLogicView) {
+		return
+	}
+	items, err := h.deps.Svc.ListAllDecisionTables(r.Context())
+	if err != nil {
+		h.deps.RespondErr(w, r, err)
+		return
+	}
+	platformhttp.RespondJSON(w, http.StatusOK, map[string]any{"decisionTables": listOrEmpty(items)})
+}
+
 // ListDecisionTables handles GET /{tenantId}/logic/{logicKey}/decision-tables.
 func (h *LogicHTTP) ListDecisionTables(w http.ResponseWriter, r *http.Request) {
 	if !h.guardLogic(w, r, h.deps.CheckLogicView) {

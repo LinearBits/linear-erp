@@ -30,14 +30,14 @@ func (a *logicRunnerAdapter) Execute(ctx context.Context, logicKey string, input
 }
 
 func (a *logicRunnerAdapter) HasTables(ctx context.Context, logicKey string) (bool, error) {
-	if LogicCatalogEntryByKey(logicKey) == nil {
+	if LogicCatalogOrCustomEntry(logicKey) == nil {
 		return false, nil
 	}
 	return a.svc.hasLogicTables(ctx, logicKey)
 }
 
 func (a *logicRunnerAdapter) IsPublished(ctx context.Context, logicKey string) (bool, error) {
-	if LogicCatalogEntryByKey(logicKey) == nil {
+	if LogicCatalogOrCustomEntry(logicKey) == nil {
 		return false, nil
 	}
 	return a.svc.isLogicPublished(ctx, logicKey)
