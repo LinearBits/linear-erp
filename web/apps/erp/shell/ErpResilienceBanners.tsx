@@ -34,7 +34,7 @@ export function ErpResilienceBanners({
   return (
     <div
       data-print="hide"
-      className="flex shrink-0 flex-col gap-1.5 border-b border-edge bg-surface-75 px-3 py-1.5 sm:px-4"
+      className="flex shrink-0 flex-col gap-1.5 border-b border-border-default bg-surface-75 px-3 py-1.5 sm:px-4"
     >
       {showOffline && (
         <Admonition
@@ -51,7 +51,7 @@ export function ErpResilienceBanners({
               onClick={() => void retryConnection()}
               className={cn(
                 focusRing,
-                'inline-flex items-center gap-1 rounded-[var(--radius)] border border-bad/40 bg-panel px-2 py-1 text-xs font-medium text-ink hover:bg-panel2 disabled:opacity-50',
+                'inline-flex items-center gap-1 rounded-[var(--radius)] border border-bad/40 bg-surface-100 px-2 py-1 text-xs font-medium text-ink hover:bg-surface-200 disabled:opacity-50',
               )}
             >
               <RefreshCw
@@ -104,7 +104,7 @@ export function ErpResilienceBanners({
               onClick={dismissClockSkew}
               className={cn(
                 focusRing,
-                'grid size-6 shrink-0 place-items-center rounded text-ink3 hover:bg-panel2 hover:text-ink',
+                'grid size-6 shrink-0 place-items-center rounded text-ink3 hover:bg-surface-200 hover:text-ink',
               )}
             >
               <X aria-hidden="true" className="size-3.5" />

@@ -18,7 +18,7 @@ import { ErpSection, ErpSwitch } from '@erp/components/PageKit';
 import { ConfirmDialog, Sheet } from '@erp/components/Sheet';
 import { SeeAll, StatusChip } from '@erp/components/CommerceBlocks';
 import { Timestamp } from '@erp/components/Timestamp';
-import { priorityOption, RMA_BOARD, rmaMove } from '../lib/returnsHub';
+import { priorityOption, RMA_BOARD, rmaEligibilitySummary, rmaMove } from '../lib/returnsHub';
 import { RMA_REQUEST_STATUSES } from '../statuses';
 import { errorText } from './shared';
 
@@ -48,6 +48,7 @@ export async function loadRmaBoard(signal: AbortSignal): Promise<RmaBoardData> {
           'priority',
           'status',
           'requested_at',
+          'raw_payload',
           'created_at',
           'created_by_id',
         ],
@@ -77,6 +78,7 @@ function RequestDay({ row }: { readonly row: ErpRecord }) {
 }
 
 function RmaCard({ row, details }: { readonly row: ErpRecord; readonly details: boolean }) {
+  const eligibility = details ? rmaEligibilitySummary(row) : null;
   return (
     <Link
       to={`${REQUESTS}?record=${encodeURIComponent(String(row.id ?? ''))}`}
@@ -98,6 +100,11 @@ function RmaCard({ row, details }: { readonly row: ErpRecord; readonly details: 
           <span className={cn(chromeText.xs, 'line-clamp-2 text-ink3')}>
             {String(row['reason'] ?? '')}
           </span>
+          {eligibility && (
+            <span className={cn(chromeText.xs, 'text-ink2')} title={eligibility.reason}>
+              {eligibility.label}
+            </span>
+          )}
           <span className={cn(chromeText.xs, 'text-ink3 tabular-nums')}>
             <RequestDay row={row} />
           </span>

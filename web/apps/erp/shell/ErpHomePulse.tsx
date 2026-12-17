@@ -29,13 +29,7 @@ export function ErpHomePulse({
       className="erp-band erp-home-pulse p-3"
     >
       <header className="erp-home-pulse__header">
-        <h2
-          id={id}
-          className={cn(
-            chromeText.xs,
-            'flex items-center gap-1.5 font-semibold tracking-wide text-[var(--eh-ink)] uppercase',
-          )}
-        >
+        <h2 id={id} className="heading-meta flex items-center gap-1.5 text-[var(--eh-ink)]">
           <Icon aria-hidden="true" className="size-4 shrink-0" />
           {title}
         </h2>
@@ -72,7 +66,10 @@ export function ErpHomePulseCard({
   readonly hint?: string | undefined;
 }) {
   return (
-    <ErpScreenLink href={href} className="erp-card flex min-w-0 items-start gap-3 border p-3">
+    <ErpScreenLink
+      href={href}
+      className="erp-card flex min-w-0 items-start gap-3 border border-border-default bg-surface-100 p-3 transition-colors hover:border-border-control-hover"
+    >
       <span aria-hidden="true" className="erp-chip size-8">
         <Icon className="size-4" />
       </span>

@@ -146,7 +146,10 @@ export function FieldInput({
     return (
       <select
         {...common}
-        className={cn(INPUT_CLS, 'erp-select')}
+        className={cn(
+          INPUT_CLS,
+          'erp-select border-border-control bg-field hover:border-border-control-hover',
+        )}
         value={strVal}
         onChange={(e) => onChange(e.target.value)}
       >
@@ -214,7 +217,10 @@ export function FieldInput({
       <TextArea
         {...common}
         rows={field.type === 'longtext' ? 3 : 6}
-        className={cn(field.type !== 'longtext' && 'font-mono')}
+        className={cn(
+          'border-border-control bg-field hover:border-border-control-hover',
+          field.type !== 'longtext' && 'font-mono',
+        )}
         value={String(value)}
         placeholder={field.placeholder}
         onChange={(e) => onChange(e.target.value)}
@@ -225,6 +231,7 @@ export function FieldInput({
     <TextInput
       {...common}
       type={inputType(field)}
+      className="border-border-control bg-field hover:border-border-control-hover"
       step={
         field.type === 'integer'
           ? 1

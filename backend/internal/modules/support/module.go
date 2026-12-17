@@ -27,8 +27,8 @@ func NewModule(deps pluginkit.ServiceDeps) *Module {
 					svc.NormalizeNewSupportCase,
 					supportservice.NormalizeSupportCaseUpdate,
 				)(cfg)
-				cfg.BeforeCreate = supportservice.OpenedAtBeforeCreate
-				cfg.BeforeUpdate = supportservice.OpenedAtBeforeUpdate
+				cfg.BeforeCreate = svc.OpenedAtBeforeCreate
+				cfg.BeforeUpdate = svc.OpenedAtBeforeUpdate
 				// assigned_to_id is a user of this company, not any id.
 				entityplugin.WithPartyRefs(deps.CRUD, supporttypes.EntitySupportCase,
 					entityplugin.PartyRef{Field: "assigned_to_id", Kind: entityplugin.PartyUser, Label: "assignee"},

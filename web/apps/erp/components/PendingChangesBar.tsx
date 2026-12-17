@@ -59,7 +59,7 @@ export function PendingChangesBar({
       aria-live="polite"
       data-print="hide"
       className={cn(
-        'erp-pending-bar fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-40 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center gap-2.5 rounded-full border border-edge bg-panel/95 px-4 py-2 text-ink shadow-xl',
+        'erp-pending-bar fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-40 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center gap-2.5 rounded-full border border-border-overlay bg-overlay/95 px-4 py-2 text-ink shadow-theme-lg',
         className,
       )}
     >

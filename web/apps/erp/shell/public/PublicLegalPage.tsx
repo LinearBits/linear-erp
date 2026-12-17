@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 import { ShieldCheck } from 'lucide-react';
 import { chromeText, cn, EmptyState } from '@linearbits/sdk/ui';
 import { DocumentReader } from '@linearbits/design/ui/DocumentReader';
+import { ERP_PATHS } from '@erp/erpPaths';
 import { SECURITY_COMPLIANCE_CARDS, getLegalDocument } from './data/legal';
 import { PublicSiteFrame } from './PublicSiteFrame';
 
@@ -21,7 +22,14 @@ export function PublicLegalPage() {
 
   if (!doc) {
     return (
-      <PublicSiteFrame>
+      <PublicSiteFrame
+        level={3}
+        crumbs={[
+          { label: 'LinearBits', href: '/' },
+          { label: 'Linear ERP', href: ERP_PATHS.publicSite },
+          { label: 'Legal' },
+        ]}
+      >
         <div className="mx-auto max-w-3xl px-4 py-16">
           <EmptyState title="Legal document not found" />
         </div>
@@ -30,7 +38,14 @@ export function PublicLegalPage() {
   }
 
   return (
-    <PublicSiteFrame>
+    <PublicSiteFrame
+      level={3}
+      crumbs={[
+        { label: 'LinearBits', href: '/' },
+        { label: 'Linear ERP', href: ERP_PATHS.publicSite },
+        { label: doc.title },
+      ]}
+    >
       <div className="min-w-0 px-4 pt-6 [--document-header:calc(3.25rem+1px+env(safe-area-inset-top))] sm:px-6 sm:pt-8">
         <DocumentReader
           key={doc.slug}

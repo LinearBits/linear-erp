@@ -113,7 +113,7 @@ export function ColumnMenu({
 
   return (
     <fieldset data-testid="column-menu" className="flex w-64 max-w-full flex-col gap-1">
-      <legend className={cn(chromeText.xs, 'px-1.5 pb-1 font-semibold text-ink3')}>Columns</legend>
+      <legend className="heading-meta px-1.5 pb-1 text-foreground-lighter">Columns</legend>
       {columns.length > 4 && (
         <input
           type="search"
@@ -121,7 +121,10 @@ export function ColumnMenu({
           placeholder="Find a column"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          className={INPUT_CLS}
+          className={cn(
+            INPUT_CLS,
+            'border-border-control bg-field hover:border-border-control-hover',
+          )}
         />
       )}
       <ul className="flex max-h-64 flex-col gap-0.5 overflow-y-auto" role="list">
@@ -138,7 +141,7 @@ export function ColumnMenu({
               onDrop={(e) => canReorder && handleDrop(e, field.key)}
               onDragEnd={() => setDraggingKey(null)}
               className={cn(
-                'flex items-center gap-1 rounded px-1 py-0.5 hover:bg-panel2',
+                'flex items-center gap-1 rounded px-1 py-0.5 hover:bg-surface-200',
                 draggingKey === field.key && 'opacity-50',
               )}
             >
@@ -219,7 +222,7 @@ export function ColumnMenu({
         </p>
       )}
       {(hasHiddenColumns || hasCustomLayout) && (
-        <div className="flex items-center justify-between gap-2 border-t border-edge/60 pt-1">
+        <div className="flex items-center justify-between gap-2 border-t border-border-muted pt-1">
           {hasHiddenColumns ? (
             <button
               type="button"
@@ -227,7 +230,7 @@ export function ColumnMenu({
               className={cn(
                 chromeText.xs,
                 focusRing,
-                'rounded px-1.5 py-1 text-left font-medium text-[var(--eh-ink)] hover:bg-panel2',
+                'rounded px-1.5 py-1 text-left font-medium text-[var(--eh-ink)] hover:bg-surface-200',
               )}
             >
               Show all columns
@@ -242,7 +245,7 @@ export function ColumnMenu({
               className={cn(
                 chromeText.xs,
                 focusRing,
-                'inline-flex items-center gap-1 rounded px-1.5 py-1 text-ink3 hover:bg-panel2 hover:text-ink',
+                'inline-flex items-center gap-1 rounded px-1.5 py-1 text-ink3 hover:bg-surface-200 hover:text-ink',
               )}
             >
               <RotateCcw aria-hidden="true" className="size-3" />

@@ -83,7 +83,7 @@ function InvitationCard({
     }
   };
   return (
-    <article className="erp-workspace-card flex flex-col gap-3 rounded-[var(--radius)] border border-dashed border-accent bg-panel p-4">
+    <article className="erp-workspace-card flex flex-col gap-3 rounded-[var(--radius)] border border-dashed border-border-brand bg-surface-100 p-4">
       <header className="flex items-start gap-3">
         <span
           aria-hidden="true"
@@ -173,7 +173,7 @@ function CreateWorkspaceForm({
   return (
     <form
       onSubmit={(e) => void submit(e)}
-      className="erp-workspace-card flex flex-col gap-3 rounded-[var(--radius)] border border-dashed border-edge2 bg-panel p-4"
+      className="erp-workspace-card flex flex-col gap-3 rounded-[var(--radius)] border border-dashed border-border-control bg-surface-100 p-4"
     >
       <header className="flex items-center gap-2">
         <Store aria-hidden="true" className="size-4 text-accent" />
@@ -184,6 +184,7 @@ function CreateWorkspaceForm({
           value={storeName}
           onChange={(e) => setStoreName(e.target.value)}
           placeholder="Acme Trading"
+          className="border-border-control bg-field hover:border-border-control-hover"
           required
         />
       </Field>
@@ -199,6 +200,7 @@ function CreateWorkspaceForm({
             )
           }
           placeholder="acme-trading"
+          className="border-border-control bg-field hover:border-border-control-hover"
           required
         />
       </Field>
@@ -208,6 +210,7 @@ function CreateWorkspaceForm({
           value={country}
           onChange={(e) => setCountry(e.target.value)}
           placeholder="Egypt"
+          className="border-border-control bg-field hover:border-border-control-hover"
           required
         />
       </Field>
@@ -222,6 +225,7 @@ function CreateWorkspaceForm({
           pattern="[A-Za-z]{3}"
           onChange={(e) => setCurrency(e.target.value.toUpperCase())}
           placeholder="EGP"
+          className="border-border-control bg-field hover:border-border-control-hover"
         />
       </Field>
       <Field label="Company time zone (optional)" hint="Leave blank for the country default." dense>
@@ -229,6 +233,7 @@ function CreateWorkspaceForm({
           value={timezone}
           onChange={(e) => setTimezone(e.target.value)}
           placeholder="Africa/Cairo"
+          className="border-border-control bg-field hover:border-border-control-hover"
         />
       </Field>
       <p className={cn(chromeText.xs, 'text-ink3')}>
@@ -307,7 +312,7 @@ export function WorkspacePicker({
         <div className="flex flex-wrap items-center gap-2">
           <Link
             to={ERP_PATHS.home}
-            className="inline-flex h-8 items-center gap-1.5 rounded-[var(--radius)] border border-edge bg-panel px-3 text-xs font-medium text-ink2 hover:bg-panel2 hover:text-ink"
+            className="inline-flex h-8 items-center gap-1.5 rounded-[var(--radius)] border border-border-control bg-control px-3 text-xs font-medium text-ink2 transition-colors hover:border-border-control-hover hover:bg-surface-100 hover:text-ink"
           >
             <Globe aria-hidden="true" className="size-3.5" />
             Product site
@@ -320,7 +325,7 @@ export function WorkspacePicker({
                 e.preventDefault();
                 navigateToAppUrl(adminUrl);
               }}
-              className="inline-flex h-8 items-center gap-1.5 rounded-[var(--radius)] border border-edge bg-panel px-3 text-xs font-medium text-ink hover:bg-panel2"
+              className="inline-flex h-8 items-center gap-1.5 rounded-[var(--radius)] border border-border-control bg-control px-3 text-xs font-medium text-ink transition-colors hover:border-border-control-hover hover:bg-surface-100"
             >
               <ServerCog aria-hidden="true" className="size-3.5" />
               Platform Admin
@@ -366,11 +371,11 @@ export function WorkspacePicker({
             <div
               className={cn(
                 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] items-start gap-3',
-                workspaces.length > 0 && 'mt-6 border-t border-edge pt-5',
+                workspaces.length > 0 && 'mt-6 border-t border-border-muted pt-5',
               )}
             >
               {onEnterPersonal && (
-                <div className="erp-card flex flex-col justify-between gap-3 rounded-[var(--radius)] border p-4">
+                <div className="erp-card flex flex-col justify-between gap-3 rounded-[var(--radius)] border border-border-default bg-surface-100 p-4 transition-colors hover:border-border-control-hover">
                   <div className="flex items-start gap-2.5">
                     <span
                       aria-hidden="true"
@@ -416,7 +421,7 @@ export function WorkspacePicker({
       {certifications.length > 0 && (
         <section
           aria-label="Synced Learn certifications"
-          className="mt-6 rounded-[var(--radius)] border border-edge bg-panel p-4"
+          className="mt-6 rounded-[var(--radius)] border border-border-default bg-surface-100 p-4"
         >
           <header className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -429,7 +434,7 @@ export function WorkspacePicker({
             {certifications.map((cert) => (
               <li
                 key={cert.id}
-                className="flex flex-col gap-1 rounded-[var(--radius)] border border-edge/80 bg-panel2/40 p-3"
+                className="flex flex-col gap-1 rounded-[var(--radius)] border border-border-muted bg-surface-75 p-3"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className={cn(chromeText.sm, 'truncate font-semibold text-ink')}>

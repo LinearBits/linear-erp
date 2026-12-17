@@ -218,17 +218,17 @@ export function RowContextMenu({
       }}
       className={cn(
         RADIUS_SHELL,
-        'erp-context-menu z-50 flex flex-col gap-0.5 border border-edge bg-panel p-1 text-ink shadow-xl',
+        'erp-context-menu z-50 flex flex-col gap-0.5 border border-border-overlay bg-overlay p-1 text-ink shadow-theme-lg',
       )}
     >
-      <p className={cn(chromeText.xs, 'truncate border-b border-edge/60 px-2 py-1 font-semibold text-ink3')}>
+      <p className="heading-meta truncate border-b border-border-muted px-2 py-1 text-foreground-lighter">
         {recordTitle}
       </p>
       {entries.map((entry) => {
         const Icon = entry.icon;
         return (
           <div key={entry.id}>
-            {entry.dividerBefore && <div className="my-1 border-t border-edge/60" />}
+            {entry.dividerBefore && <div className="my-1 border-t border-border-muted" />}
             <button
               type="button"
               role="menuitem"
@@ -242,7 +242,7 @@ export function RowContextMenu({
                 'flex w-full items-center gap-2 rounded px-2 py-1.5 text-start transition-colors',
                 entry.danger
                   ? 'text-bad hover:bg-badbg'
-                  : 'text-ink2 hover:bg-panel2 hover:text-ink',
+                  : 'text-ink2 hover:bg-surface-200 hover:text-ink',
               )}
             >
               <Icon aria-hidden="true" className="size-3.5 shrink-0" />

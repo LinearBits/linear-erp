@@ -61,7 +61,7 @@ function useOptionCounts(field: ErpEntityField | null, scope: FilterCountScope |
 const ROW = cn(
   chromeText.sm,
   focusRing,
-  'flex w-full items-center gap-2 rounded px-1.5 py-1 text-left text-ink2 hover:bg-panel2 hover:text-ink',
+  'flex w-full items-center gap-2 rounded px-1.5 py-1 text-left text-ink2 transition-colors hover:bg-surface-200 hover:text-ink',
 );
 
 /**
@@ -190,7 +190,7 @@ export function EntityFilterMenu({
             }}
             className="flex w-56 max-w-full flex-col gap-1"
           >
-            <p className={cn(chromeText.xs, 'px-1.5 font-semibold text-ink3')}>Filter by</p>
+            <p className="heading-meta px-1.5 text-foreground-lighter">Filter by</p>
             {fields.length > 1 && (
               <input
                 type="search"
@@ -198,7 +198,10 @@ export function EntityFilterMenu({
                 placeholder="Find a filter field"
                 value={fieldQuery}
                 onChange={(event) => setFieldQuery(event.target.value)}
-                className={cn(INPUT_CLS, 'min-w-0')}
+                className={cn(
+                  INPUT_CLS,
+                  'min-w-0 border-border-control bg-field hover:border-border-control-hover',
+                )}
               />
             )}
             <ul
@@ -311,7 +314,7 @@ export function EntityFilterChips({
                   onClick={() => onChange(field.key, null)}
                   className={cn(
                     focusRing,
-                    'grid size-5 place-items-center rounded text-ink3 hover:bg-panel hover:text-ink',
+                    'grid size-5 place-items-center rounded text-ink3 hover:bg-surface-100 hover:text-ink',
                   )}
                 >
                   <X aria-hidden="true" className="size-3" />
@@ -328,7 +331,7 @@ export function EntityFilterChips({
               className={cn(
                 chromeText.xs,
                 focusRing,
-                'rounded px-1.5 py-0.5 font-medium text-[var(--eh-ink)] hover:bg-panel2',
+                'rounded px-1.5 py-0.5 font-medium text-[var(--eh-ink)] hover:bg-surface-200',
               )}
             >
               Clear filters

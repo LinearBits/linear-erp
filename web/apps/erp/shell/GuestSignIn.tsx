@@ -13,7 +13,7 @@ export function GuestSignIn({
   readonly onNavigate?: (() => void) | undefined;
 }) {
   return (
-    <div className="erp-rail__identity flex shrink-0 flex-col border-b border-edge">
+    <div className="erp-rail__identity flex shrink-0 flex-col border-b border-border-default">
       <SidebarTooltip label="Sign in" enabled={showTooltips}>
         <button
           type="button"
@@ -24,7 +24,7 @@ export function GuestSignIn({
           className={cn(
             focusRing,
             RADIUS_CTRL,
-            'erp-rail__workspace flex w-full items-center gap-2 text-start transition-colors hover:bg-panel2',
+            'erp-rail__workspace flex w-full items-center gap-2 text-start transition-colors hover:bg-surface-200',
             collapsed ? 'justify-center px-0' : 'px-1.5',
           )}
         >

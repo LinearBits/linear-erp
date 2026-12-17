@@ -3,6 +3,7 @@ import {
   methodLabel,
   priorityOption,
   returnLinks,
+  rmaEligibilitySummary,
   rmaMove,
   summarizeRefunds,
   widerWindow,
@@ -16,6 +17,36 @@ describe('returns hub', () => {
     expect(rmaMove({ status: 'submitted' }, 'rejected')?.id).toBe('reject');
     expect(rmaMove({ status: 'draft' }, 'approved')).toBeNull();
     expect(rmaMove({ status: 'approved' }, 'rejected')).toBeNull();
+  });
+
+  it('summarizes persisted eligibility_policy outcomes for RMA cards', () => {
+    expect(
+      rmaEligibilitySummary({
+        id: 'r1',
+        raw_payload: {
+          eligibility_policy: {
+            restocking_fee_pct: 10,
+            resolution: 'refund',
+            reason: 'opened_restocking',
+          },
+        },
+      }),
+    ).toEqual({ label: '10% restocking · Refund', reason: 'Opened restocking' });
+
+    expect(
+      rmaEligibilitySummary({
+        id: 'r2',
+        raw_payload: JSON.stringify({
+          eligibility_policy: {
+            restocking_fee_pct: 0,
+            resolution: 'replace',
+            auto_approve: true,
+          },
+        }),
+      }),
+    ).toEqual({ label: 'No restocking fee · Replace · Auto-approved', reason: undefined });
+
+    expect(rmaEligibilitySummary({ id: 'r3' })).toBeNull();
   });
 
   it('sums standing refunds by payback method', () => {

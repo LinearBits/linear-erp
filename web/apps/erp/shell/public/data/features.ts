@@ -33,7 +33,7 @@ import {
   Zap,
   type LucideIcon,
 } from 'lucide-react';
-import { findBySlug, normalizeSlugForLookup } from './slugUtils';
+import { findBySlug } from './slugUtils';
 import { PUBLIC_MODULES } from './modules';
 import type { PublicCategoryKey } from './categories';
 import type { PublicScreenKey } from './screens';
@@ -1378,32 +1378,6 @@ export function getFeatureBySlug(slug: string): PublicFeatureDefinition | undefi
   return findBySlug(PUBLIC_FEATURES, slug);
 }
 
-export function getRelatedFeatures(slug: string, limit = 4): PublicFeatureDefinition[] {
-  const feature = getFeatureBySlug(slug);
-  if (!feature) return [];
-
-  if (feature.relatedSlugs?.length) {
-    return feature.relatedSlugs
-      .map((s) => getFeatureBySlug(s))
-      .filter((f): f is PublicFeatureDefinition => f != null)
-      .slice(0, limit);
-  }
-
-  return PUBLIC_FEATURES.filter(
-    (f) => f.slug !== slug && f.modules.some((m) => feature.modules.includes(m)),
-  ).slice(0, limit);
-}
-
-export function getAdjacentFeatures(slug: string): {
-  prev: PublicFeatureDefinition | null;
-  next: PublicFeatureDefinition | null;
-} {
-  const index = PUBLIC_FEATURES.findIndex(
-    (f) => normalizeSlugForLookup(f.slug) === normalizeSlugForLookup(slug),
-  );
-  if (index < 0) return { prev: null, next: null };
-  return {
-    prev: index > 0 ? (PUBLIC_FEATURES[index - 1] ?? null) : null,
-    next: index < PUBLIC_FEATURES.length - 1 ? (PUBLIC_FEATURES[index + 1] ?? null) : null,
-  };
+export function getFeaturesForModule(moduleId: string): PublicFeatureDefinition[] {
+  return PUBLIC_FEATURES.filter((feature) => feature.modules.includes(moduleId));
 }

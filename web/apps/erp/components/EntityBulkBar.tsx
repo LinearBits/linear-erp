@@ -43,7 +43,7 @@ export function EntityBulkBar({
       aria-label={`Bulk actions for ${count} selected`}
       className={cn(
         RADIUS_SHELL,
-        'erp-bulk sticky bottom-2.5 z-20 mx-auto mt-2 flex w-fit max-w-full flex-wrap items-center gap-1 border border-[var(--eh-line)] bg-panel/95 px-2 py-1 shadow-xl backdrop-blur-md',
+        'erp-bulk sticky bottom-2.5 z-20 mx-auto mt-2 flex w-fit max-w-full flex-wrap items-center gap-1 border border-border-overlay bg-overlay/95 px-2 py-1 shadow-theme-lg backdrop-blur-md',
       )}
     >
       <span
@@ -68,7 +68,7 @@ export function EntityBulkBar({
           {busy}
         </span>
       ) : (
-        <div className="inline-flex flex-wrap items-center gap-0.5 rounded-lg border border-edge/70 bg-panel2/50 p-0.5">
+        <div className="inline-flex flex-wrap items-center gap-0.5 rounded-lg border border-border-default bg-surface-75 p-0.5">
           {actions.map((action) => (
             <Btn
               key={action.id}
@@ -96,7 +96,7 @@ export function EntityBulkBar({
         aria-label="Clear the selection"
         className={cn(
           focusRing,
-          'grid size-6 place-items-center rounded text-ink3 hover:bg-panel2 hover:text-ink disabled:opacity-50 pointer-coarse:size-11',
+          'grid size-6 place-items-center rounded text-ink3 hover:bg-surface-200 hover:text-ink disabled:opacity-50 pointer-coarse:size-11',
         )}
       >
         <X aria-hidden="true" className="size-3.5" />

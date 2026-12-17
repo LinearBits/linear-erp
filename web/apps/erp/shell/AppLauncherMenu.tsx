@@ -138,7 +138,7 @@ export function AppLauncherMenu({
       <button
         ref={triggerRef}
         type="button"
-        className="app-header__icon-btn erp-launcher__trigger inline-flex shrink-0 items-center justify-center rounded-lg text-ink2 transition hover:bg-panel2 hover:text-ink"
+        className="app-header__icon-btn erp-launcher__trigger inline-flex shrink-0 items-center justify-center rounded-lg text-ink2 transition-colors hover:bg-surface-200 hover:text-ink"
         aria-label="Apps"
         title="Apps"
         aria-haspopup="dialog"
@@ -177,7 +177,7 @@ export function AppLauncherMenu({
             aria-hidden={!open || undefined}
             tabIndex={-1}
             style={anchor}
-            className="erp-launcher-menu"
+            className="erp-launcher-menu border-border-overlay bg-overlay"
             onKeyDown={onPanelKeyDown}
           >
             <AppLauncherGrid

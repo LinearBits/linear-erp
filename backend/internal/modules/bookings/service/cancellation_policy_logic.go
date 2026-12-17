@@ -15,9 +15,68 @@ import (
 const bookingsCancellationPolicyLogicKey = "bookings.cancellation_policy"
 
 // evaluateBookingCancellationPolicy evaluates bookings.cancellation_policy
-// before cancelling an appointment and records refund/fee details in
-// raw_payload.
+// without repository lookups (used by standalone unit callers).
 func evaluateBookingCancellationPolicy(ctx context.Context, data map[string]any, now time.Time) error {
+	return (&Service{}).evaluateCancellationPolicy(ctx, data, now)
+}
+
+func (s *Service) resolveBookingAmount(ctx context.Context, data map[string]any) (float64, error) {
+	if amount, set := conv.AsFloat64(data["total_amount"]); set && amount != 0 {
+		if amount < 0 {
+			return 0, nil
+		}
+		return amount, nil
+	}
+	var amount float64
+	if s != nil && s.deps.CRUD != nil {
+		price, _, _, _, err := s.bookingPrice(ctx, data)
+		if err != nil {
+			return 0, err
+		}
+		amount = price
+	} else {
+		amount = conv.ToFloat64(data["price"])
+	}
+	if amount < 0 {
+		return 0, nil
+	}
+	return amount, nil
+}
+
+func (s *Service) resolveCustomerTier(ctx context.Context, data map[string]any) (string, error) {
+	for _, key := range []string{"customer_tier", "loyalty_tier", "tier"} {
+		if tier := strings.TrimSpace(conv.AsString(data[key])); tier != "" {
+			return strings.ToLower(tier), nil
+		}
+	}
+	if s == nil || s.deps.CRUD == nil {
+		return "", nil
+	}
+	customerID := strings.TrimSpace(conv.AsString(data["customer_id"]))
+	if customerID == "" {
+		return "", nil
+	}
+	customer, err := s.deps.CRUD.Get(ctx, "Customer", customerID)
+	if err != nil {
+		if apperr.IsNotFound(err) {
+			return "", nil
+		}
+		return "", err
+	}
+	for _, key := range []string{"customer_tier", "loyalty_tier", "tier"} {
+		if tier := strings.TrimSpace(conv.AsString(customer[key])); tier != "" {
+			return strings.ToLower(tier), nil
+		}
+	}
+	return "", nil
+}
+
+// evaluateCancellationPolicy evaluates bookings.cancellation_policy before
+// cancelling an appointment, resolving booking amount (from total_amount,
+// appointment price, or linked BookingService price) and customer tier (from
+// Customer loyalty_tier) when missing, and records refund/fee details in
+// raw_payload.
+func (s *Service) evaluateCancellationPolicy(ctx context.Context, data map[string]any, now time.Time) error {
 	if data == nil {
 		return nil
 	}
@@ -25,19 +84,20 @@ func evaluateBookingCancellationPolicy(ctx context.Context, data map[string]any,
 	if start, err := parseAppointmentTime(data, "appointment_start"); err == nil && !start.IsZero() {
 		hoursBefore = start.Sub(now).Hours()
 	}
-	amount := conv.ToFloat64(data["total_amount"])
-	if amount == 0 {
-		amount = conv.ToFloat64(data["price"])
+	amount, err := s.resolveBookingAmount(ctx, data)
+	if err != nil {
+		return err
 	}
-	if amount < 0 {
-		amount = 0
+	customerTier, err := s.resolveCustomerTier(ctx, data)
+	if err != nil {
+		return err
 	}
 	scope := tenant.FromContext(ctx)
 	cancelledByStaff := scope.Role != "" && !strings.EqualFold(scope.Role, "customer")
 	r, ok := logicinvoke.ResolveOptional(ctx, bookingsCancellationPolicyLogicKey, map[string]any{
 		"hours_before_start": hoursBefore,
 		"booking_amount":     amount,
-		"customer_tier":      strings.ToLower(strings.TrimSpace(conv.AsString(data["customer_tier"]))),
+		"customer_tier":      customerTier,
 		"cancelled_by_staff": cancelledByStaff,
 	})
 	if !ok || r.Error != "" || !r.UsedLogic {

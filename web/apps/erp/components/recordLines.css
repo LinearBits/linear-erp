@@ -17,8 +17,8 @@
   position: sticky;
   inset-inline-start: 0;
   z-index: 1;
-  border-inline-end: 1px solid var(--border);
-  background: var(--surface-2);
+  border-inline-end: 1px solid var(--border-default, var(--border));
+  background: var(--surface-100, var(--surface-2));
 }
 
 @media print {

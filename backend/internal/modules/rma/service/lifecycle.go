@@ -36,12 +36,12 @@ func (s *Service) SubmitRmaRequest(ctx context.Context, data map[string]any) err
 	}); err != nil {
 		return err
 	}
-	itemCount, err := s.requireRmaItems(ctx, data)
+	items, err := s.requireRmaItems(ctx, data)
 	if err != nil {
 		return err
 	}
 	policyCtx, decisions := logicinvoke.WithDecisions(ctx)
-	outcome, err := evaluateRmaEligibility(policyCtx, data, itemCount)
+	outcome, err := s.evaluateRmaEligibilityWithItems(policyCtx, data, items, len(items))
 	if err != nil {
 		return err
 	}
@@ -53,6 +53,9 @@ func (s *Service) SubmitRmaRequest(ctx context.Context, data map[string]any) err
 		policyOut := map[string]any{"restocking_fee_pct": outcome.restockingFeePct, "auto_approve": outcome.autoApprove}
 		if outcome.resolution != "" {
 			policyOut["resolution"] = outcome.resolution
+		}
+		if outcome.reason != "" {
+			policyOut["reason"] = outcome.reason
 		}
 		payload["eligibility_policy"] = policyOut
 		data["raw_payload"] = payload
@@ -92,17 +95,17 @@ func (s *Service) ApproveRmaRequest(ctx context.Context, data map[string]any) er
 	return nil
 }
 
-func (s *Service) requireRmaItems(ctx context.Context, data map[string]any) (int, error) {
+func (s *Service) requireRmaItems(ctx context.Context, data map[string]any) ([]map[string]any, error) {
 	items, err := s.deps.CRUD.ListData(ctx, rmatypes.EntityRmaItem, map[string]any{
 		"rma_request_id": conv.AsString(data["id"]), "__skip_total": true,
 	}, 500, 0)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 	if len(items) == 0 {
-		return 0, apperr.Validation("add at least one item to the RMA request")
+		return nil, apperr.Validation("add at least one item to the RMA request")
 	}
-	return len(items), nil
+	return items, nil
 }
 
 // RejectRmaRequest transitions a submitted RMA request to rejected; the

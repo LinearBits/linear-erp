@@ -189,4 +189,31 @@ describe('TicketPage', () => {
     expect(reloads.get(TICKET)).toHaveBeenCalledTimes(1);
     expect(reloads.get(COMMENTS)).toHaveBeenCalledTimes(1);
   });
+
+  it('uses stored support.sla_policy targets instead of priority defaults when present', () => {
+    const previous = answers[TICKET];
+    answers[TICKET] = {
+      ...(previous as Record<string, unknown>),
+      priority: 'normal',
+      raw_payload: {
+        sla_policy: {
+          first_response_hours: 2,
+          first_response_due_at: '2026-12-01T11:00:00Z',
+          resolution_hours: 12,
+          resolution_due_at: '2026-12-01T21:00:00Z',
+          escalation_role: 'supervisor',
+        },
+      },
+    };
+    try {
+      renderTicket();
+      expect(
+        screen.getByText(
+          /Policy targets: a reply within 2 h and a resolution within 12 h of opening\. Escalates to supervisor\./,
+        ),
+      ).toBeTruthy();
+    } finally {
+      answers[TICKET] = previous;
+    }
+  });
 });

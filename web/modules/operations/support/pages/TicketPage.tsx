@@ -35,7 +35,7 @@ import {
   priorityOf,
   resolutionClock,
   responseClock,
-  SLA_TARGETS,
+  slaTargetsFor,
 } from '../lib/sla';
 import {
   STEP_DONE,
@@ -167,6 +167,7 @@ export default function TicketPage() {
   const moves = (['escalate', 'resolve', 'close'] as const)
     .map((step) => supportMove(status, STEP_TARGET[step]))
     .filter((move): move is SupportMove => move !== null);
+  const targets = slaTargetsFor(record);
   const response = responseClock(record, firstReplyAt(commentRows), now);
   const resolution = resolutionClock(record, now);
   const commentsLink = `${erpModulePath('support', 'comments')}?f.ticket_id=${encodeURIComponent(id)}`;
@@ -184,7 +185,7 @@ export default function TicketPage() {
         <SlaRow title="First reply" clock={response} />
         <SlaRow title="Resolution" clock={resolution} />
         <p className={cn(chromeText.xs, 'text-ink3')}>
-          {`${PRIORITY_LABEL[priority]} priority targets: a reply within ${formatCount(SLA_TARGETS[priority].respond)} h and a resolution within ${formatCount(SLA_TARGETS[priority].resolve)} h of opening. Internal notes do not count as a reply.`}
+          {`${targets.fromPolicy ? 'Policy targets' : `${PRIORITY_LABEL[priority]} priority targets`}: a reply within ${formatCount(response.targetHours)} h and a resolution within ${formatCount(resolution.targetHours)} h of opening.${targets.escalationRole ? ` Escalates to ${targets.escalationRole.replace(/_/g, ' ')}.` : ''} Internal notes do not count as a reply.`}
         </p>
       </ErpSection>
       <ErpSection id="ticket-facts" title="Ticket" level={3} padded flush>

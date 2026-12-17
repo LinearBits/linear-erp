@@ -364,7 +364,11 @@ export function RefPicker({
           open && current && options[active] ? `${listId}-${active}` : undefined
         }
         required={required && !value}
-        className={cn(INPUT_CLS, value && !open && 'pe-9')}
+        className={cn(
+          INPUT_CLS,
+          'border-border-control bg-field hover:border-border-control-hover',
+          value && !open && 'pe-9',
+        )}
         value={shown}
         placeholder={placeholder ?? `Search ${entityNoun(entity)}`}
         onFocus={() => {
@@ -387,7 +391,7 @@ export function RefPicker({
           type="button"
           aria-label={`Clear ${accessibleName.toLowerCase()}`}
           className={cn(
-            'absolute end-1.5 top-1/2 grid size-6 -translate-y-1/2 place-items-center text-ink3 hover:bg-panel2 hover:text-ink',
+            'absolute end-1.5 top-1/2 grid size-6 -translate-y-1/2 place-items-center text-ink3 hover:bg-surface-200 hover:text-ink',
             RADIUS_CTRL,
             focusRing,
           )}
@@ -405,7 +409,7 @@ export function RefPicker({
           ref={panelRef}
           popover={inTopLayer ? 'manual' : undefined}
           className={cn(
-            'overflow-y-auto border border-edge bg-panel px-0 py-1 text-ink shadow-lg',
+            'overflow-y-auto border border-border-overlay bg-overlay px-0 py-1 text-ink shadow-theme-lg',
             !inTopLayer && 'absolute z-10 mt-1 max-h-64 w-full',
             RADIUS_SHELL,
           )}
@@ -435,7 +439,7 @@ export function RefPicker({
                 className={cn(
                   chromeText.sm,
                   'cursor-pointer px-3 py-1.5',
-                  index === active ? 'bg-panel2 text-ink' : 'text-ink2 hover:bg-panel2',
+                  index === active ? 'bg-surface-200 text-ink' : 'text-ink2 hover:bg-surface-200',
                 )}
                 onMouseDown={(e) => e.preventDefault()}
                 onMouseEnter={() => setActive(index)}
@@ -446,7 +450,7 @@ export function RefPicker({
             ))}
           </ul>
           {creatable && (
-            <div className="mt-1 border-t border-edge/80 px-1 pt-1">
+            <div className="mt-1 border-t border-border-muted px-1 pt-1">
               <button
                 type="button"
                 onMouseDown={(e) => e.preventDefault()}

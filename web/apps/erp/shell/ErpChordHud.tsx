@@ -21,7 +21,7 @@ export function ErpChordHud({
       data-print="hide"
       className={cn(
         chromeText.xs,
-        'erp-chord-hud fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-40 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center gap-x-2.5 gap-y-1 rounded-full border border-edge bg-panel px-3.5 py-1.5 text-ink shadow-lg',
+        'erp-chord-hud fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-40 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center gap-x-2.5 gap-y-1 rounded-full border border-border-overlay bg-overlay px-3.5 py-1.5 text-ink shadow-theme-lg',
       )}
     >
       <span className="inline-flex items-center gap-1 font-semibold text-[var(--eh-ink)]">

@@ -59,7 +59,7 @@ export function WorkspaceDirectory({
             <TextInput
               ref={searchRef}
               type="search"
-              className="w-full"
+              className="w-full border-border-control bg-field hover:border-border-control-hover"
               aria-label="Find a workspace or company"
               placeholder="Find a workspace or company"
               value={query}
@@ -84,7 +84,10 @@ export function WorkspaceDirectory({
           {workspaces.length > 1 && (
             <div className="ms-auto flex min-w-0 flex-wrap items-center gap-2">
               <select
-                className={cn(INPUT_CLS, 'erp-select erp-directory__sort max-w-full')}
+                className={cn(
+                  INPUT_CLS,
+                  'erp-select erp-directory__sort max-w-full border-border-control bg-field hover:border-border-control-hover',
+                )}
                 value={sort}
                 aria-label="Sort workspaces"
                 onChange={(event) => setSort(event.target.value)}
@@ -96,7 +99,7 @@ export function WorkspaceDirectory({
               <div
                 role="group"
                 aria-label="Workspace layout"
-                className="inline-flex rounded-lg border border-edge bg-panel2 p-0.5"
+                className="inline-flex rounded-lg border border-border-default bg-surface-75 p-0.5"
               >
                 {(
                   [
@@ -113,7 +116,7 @@ export function WorkspaceDirectory({
                     className={cn(
                       'inline-grid size-8 place-items-center rounded-md focus-visible:outline-2 focus-visible:outline-accent',
                       list === value
-                        ? 'border border-edge bg-panel text-ink'
+                        ? 'border border-border-default bg-surface-100 text-ink'
                         : 'text-ink3 hover:text-ink',
                     )}
                     onClick={() => setList(value)}
@@ -148,7 +151,7 @@ export function WorkspaceDirectory({
           <p
             className={cn(
               chromeText.sm,
-              'col-span-full rounded-lg border border-dashed border-edge px-4 py-8 text-center text-ink2',
+              'col-span-full rounded-lg border border-dashed border-border-default bg-surface-75 px-4 py-8 text-center text-ink2',
             )}
           >
             No workspaces or companies match.

@@ -33,7 +33,7 @@ const linkBase = cn(
   chromeText.sm,
   focusRing,
   RADIUS_CTRL,
-  'erp-rail__link flex min-w-0 items-center gap-2 px-2 text-ink2 transition-colors hover:bg-panel2 hover:text-ink',
+  'erp-rail__link flex min-w-0 items-center gap-2 px-2 text-ink2 transition-colors hover:bg-surface-200 hover:text-ink',
 );
 
 const activeClass = 'active font-medium text-ink';
@@ -152,7 +152,7 @@ export function WorkspaceSwitcher({
   const companyId = (!isPersonal && session.selection.companyId) || bootstrap.data?.companyId || '';
 
   return (
-    <div className="erp-rail__identity flex shrink-0 flex-col gap-1.5 border-b border-edge">
+    <div className="erp-rail__identity flex shrink-0 flex-col gap-1.5 border-b border-border-default">
       <SidebarTooltip label={`${name} — Switch workspace`} enabled={showTooltips}>
         <a
           href={ERP_PATHS.workspaces}
@@ -165,7 +165,7 @@ export function WorkspaceSwitcher({
           className={cn(
             focusRing,
             RADIUS_CTRL,
-            'erp-rail__workspace flex w-full min-w-0 items-center gap-2 hover:bg-panel2',
+            'erp-rail__workspace flex w-full min-w-0 items-center gap-2 transition-colors hover:bg-surface-200',
             collapsed ? 'justify-center px-0' : 'px-1.5',
           )}
           aria-label={`Workspace: ${name}. Switch workspace`}
@@ -200,7 +200,10 @@ export function WorkspaceSwitcher({
         <label className="px-1">
           <span className="sr-only">Company</span>
           <select
-            className={cn(INPUT_CLS, 'erp-select erp-rail__company')}
+            className={cn(
+              INPUT_CLS,
+              'erp-select erp-rail__company border-border-control bg-field hover:border-border-control-hover',
+            )}
             value={companyId}
             onChange={(e) =>
               directory.open({ tenantId: session.selection.tenantId, companyId: e.target.value })
@@ -334,12 +337,7 @@ export function PinnedScreens({
   return (
     <div className="mb-1">
       {!collapsed && (
-        <p
-          className={cn(
-            chromeText.xs,
-            'flex items-center gap-1.5 px-1.5 pt-2 pb-1 font-semibold tracking-wide text-ink3 uppercase',
-          )}
-        >
+        <p className="heading-meta flex items-center gap-1.5 px-1.5 pt-2 pb-1 text-foreground-lighter">
           <Pin aria-hidden="true" className="size-3" />
           Pinned
         </p>

@@ -37,7 +37,7 @@ export function ErpRailSkeleton({
       aria-hidden="true"
       data-erp-rail-skeleton=""
       style={{ width: pinnedOpen ? ERP_RAIL_EXPANDED_W : ERP_RAIL_COLLAPSED_W }}
-      className="hidden h-full shrink-0 border-e border-edge bg-panel md:block"
+      className="hidden h-full shrink-0 border-e border-border-default bg-dash-sidebar md:block"
     />
   );
 }

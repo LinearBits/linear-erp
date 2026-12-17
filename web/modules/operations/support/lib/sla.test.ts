@@ -7,6 +7,7 @@ import {
   responseClock,
   slaClock,
   slaMetRate,
+  slaTargetsFor,
 } from './sla';
 import { buildThread, firstReplyAt, threadStats } from './thread';
 
@@ -73,6 +74,40 @@ describe('service clocks', () => {
         T0 + 10 * H,
       ).state,
     ).toBe('met');
+  });
+
+  it('prefers stored raw_payload.sla_policy targets and deadlines over priority defaults', () => {
+    const vipNormal = {
+      priority: 'normal',
+      status: 'open',
+      opened_at: '2026-11-28T08:00:00Z',
+      raw_payload: {
+        sla_policy: {
+          first_response_hours: 2,
+          first_response_due_at: '2026-11-28T10:00:00Z',
+          resolution_hours: 12,
+          resolution_due_at: '2026-11-28T20:00:00Z',
+          escalation_role: 'supervisor',
+        },
+      },
+    };
+    expect(slaTargetsFor(vipNormal)).toMatchObject({
+      respond: 2,
+      resolve: 12,
+      escalationRole: 'supervisor',
+      fromPolicy: true,
+    });
+    expect(responseClock(vipNormal, null, T0 + 3 * H)).toMatchObject({
+      state: 'breached',
+      targetHours: 2,
+      label: 'Breached 1 h ago',
+    });
+    expect(resolutionClock(vipNormal, T0 + 10 * H)).toMatchObject({
+      state: 'due_soon',
+      targetHours: 12,
+      label: '2 h left',
+    });
+    expect(resolutionClock(vipNormal, T0 + 14 * H).state).toBe('breached');
   });
 });
 

@@ -6,8 +6,8 @@
   list-style: none;
   padding: 0;
   margin: 0;
-  background: var(--border);
-  border: 1px solid var(--border);
+  background: var(--border-default, var(--border));
+  border: 1px solid var(--border-default, var(--border));
   border-radius: var(--erp-card-radius, var(--radius));
   overflow: hidden;
 }
@@ -28,7 +28,7 @@
   border: none;
   border-radius: 0;
   padding: 0.875rem;
-  background: var(--surface);
+  background: var(--surface-100, var(--surface));
   box-shadow: none;
 }
 
@@ -45,7 +45,7 @@
 }
 
 .erp-overview-links > li > a:is(:focus-visible, :hover) {
-  background: var(--surface-2);
+  background: var(--surface-200, var(--surface-2));
 }
 
 .erp-overview-links > li > a:is(:focus-visible, :hover) .erp-chip {

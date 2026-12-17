@@ -303,7 +303,7 @@ export function TechPrepRail({
                 chromeText.xs,
                 focusRing,
                 RADIUS_CTRL,
-                'erp-rail__command flex min-w-0 items-center gap-2 border border-edge bg-panel text-ink3 transition-colors hover:border-edge2 hover:bg-panel2 hover:text-ink',
+                'erp-rail__command flex min-w-0 items-center gap-2 border border-border-control bg-field text-foreground-light transition-colors hover:border-border-control-hover hover:bg-surface-100 hover:text-ink',
                 collapsed ? 'size-8 justify-center px-0' : 'flex-1 px-2',
               )}
             >
@@ -409,7 +409,7 @@ export function TechPrepRail({
       <footer
         aria-label="Sidebar controls"
         className={cn(
-          'erp-rail__foot flex shrink-0 items-center border-t border-edge p-1.5',
+          'erp-rail__foot flex shrink-0 items-center border-t border-border-default bg-dash-sidebar p-1.5',
           collapsed ? 'flex-col gap-1' : 'justify-between gap-1',
         )}
       >

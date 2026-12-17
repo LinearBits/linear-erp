@@ -72,7 +72,10 @@ export function RailSearch({
         placeholder={placeholder}
         onChange={(event) => setQuery(event.target.value)}
         onKeyDown={onSearchKeyDown}
-        className={cn(INPUT_CLS, 'erp-rail__search w-full ps-8 pe-8')}
+        className={cn(
+          INPUT_CLS,
+          'erp-rail__search w-full border-border-control bg-field ps-8 pe-8 hover:border-border-control-hover',
+        )}
       />
       {query && (
         <button

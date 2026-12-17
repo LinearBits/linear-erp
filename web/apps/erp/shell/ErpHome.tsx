@@ -220,7 +220,7 @@ export function ErpHome() {
                   day: 'numeric',
                 })}
               </p>
-              <h2 className="erp-hero__title text-base leading-tight font-bold">{name}</h2>
+              <h2 className="heading-title erp-hero__title text-ink">{name}</h2>
               <p className={cn(chromeText.xs, 'mt-0.5 text-ink2')}>
                 {viewerAccess.isPersonalMode
                   ? `Personal account${activeAreas ? ` · ${activeAreas} active` : ''}`
@@ -234,7 +234,7 @@ export function ErpHome() {
               className={cn(
                 chromeText.sm,
                 focusRing,
-                'inline-flex min-h-9 items-center gap-1.5 rounded-[var(--erp-tile-radius)] border border-[var(--eh-line)] bg-panel px-2.5 font-semibold text-ink hover:bg-[var(--eh-soft-2)]',
+                'inline-flex min-h-9 items-center gap-1.5 rounded-[var(--erp-tile-radius)] border border-border-control bg-surface-100 px-2.5 font-semibold text-ink transition-colors hover:border-border-control-hover hover:bg-surface-200',
               )}
             >
               <LayoutGrid aria-hidden="true" className="size-3.5 shrink-0" />
@@ -247,7 +247,7 @@ export function ErpHome() {
               className={cn(
                 chromeText.sm,
                 focusRing,
-                'inline-flex min-h-9 items-center gap-1.5 rounded-[var(--erp-tile-radius)] bg-accent px-2.5 font-medium text-accent-contrast hover:brightness-105',
+                'inline-flex min-h-9 items-center gap-1.5 rounded-[var(--erp-tile-radius)] border border-border-brand bg-primary-solid px-2.5 font-medium text-primary-solid-foreground transition-colors hover:bg-primary-solid-hover',
               )}
             >
               <Command aria-hidden="true" className="size-3.5 shrink-0" />
@@ -295,7 +295,7 @@ export function ErpHome() {
         {viewerAccess.isPersonalMode && (
           <section
             aria-label="Company ERP workspace status"
-            className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border border-edge bg-panel px-3 py-2"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border border-border-default bg-surface-100 px-3 py-2"
           >
             <div className="flex min-w-0 items-center gap-2.5">
               <span className="erp-chip size-8" data-erp-hue="indigo">
@@ -350,7 +350,7 @@ export function ErpHome() {
                 aria-label={bannerOpen ? 'Collapse workspace details' : 'Expand workspace details'}
                 className={cn(
                   focusRing,
-                  'grid size-7 place-items-center rounded-md text-ink3 hover:bg-panel2 hover:text-ink pointer-coarse:size-11',
+                  'grid size-7 place-items-center rounded-md text-ink3 hover:bg-surface-200 hover:text-ink pointer-coarse:size-11',
                 )}
               >
                 <ChevronDown
@@ -401,7 +401,7 @@ export function ErpHome() {
                 type="search"
                 aria-label="Find a module or screen"
                 placeholder="Find a module or screen"
-                className="pl-8"
+                className="border-border-control bg-field pl-8 hover:border-border-control-hover"
                 value={moduleQuery}
                 onChange={(event) => setModuleQuery(event.target.value)}
               />
@@ -418,7 +418,7 @@ export function ErpHome() {
             <div
               role="group"
               aria-label="Module card density"
-              className="ms-auto inline-flex items-center gap-0.5 rounded-lg border border-edge/75 bg-panel2/55 p-0.5"
+              className="ms-auto inline-flex items-center gap-0.5 rounded-lg border border-border-default bg-surface-75 p-0.5"
             >
               <button
                 type="button"
@@ -429,7 +429,7 @@ export function ErpHome() {
                   focusRing,
                   'inline-flex h-7 items-center gap-1 rounded-md px-2 font-medium transition-colors pointer-coarse:h-11',
                   moduleView === 'compact'
-                    ? 'bg-panel text-ink shadow-xs'
+                    ? 'bg-surface-100 text-ink shadow-xs'
                     : 'text-ink3 hover:text-ink',
                 )}
               >
@@ -445,7 +445,7 @@ export function ErpHome() {
                   focusRing,
                   'inline-flex h-7 items-center gap-1 rounded-md px-2 font-medium transition-colors pointer-coarse:h-11',
                   moduleView === 'cards'
-                    ? 'bg-panel text-ink shadow-xs'
+                    ? 'bg-surface-100 text-ink shadow-xs'
                     : 'text-ink3 hover:text-ink',
                 )}
               >
@@ -467,7 +467,7 @@ export function ErpHome() {
                 <li key={to} data-erp-hue={hue}>
                   <ErpScreenLink
                     href={href}
-                    className="erp-card flex h-full min-w-0 items-center gap-2.5 border px-3 py-2.5"
+                    className="erp-card flex h-full min-w-0 items-center gap-2.5 border border-border-default bg-surface-100 px-3 py-2.5 transition-colors hover:border-border-control-hover"
                   >
                     <span aria-hidden="true" className="erp-chip size-8">
                       <module.icon className="size-4" />
@@ -500,10 +500,7 @@ export function ErpHome() {
             >
               <h2
                 id={`erp-cat-${group.category}`}
-                className={cn(
-                  chromeText.xs,
-                  'mb-1.5 flex items-center gap-1.5 font-semibold tracking-wide text-[var(--eh-ink)] uppercase',
-                )}
+                className="heading-meta mb-1.5 flex items-center gap-1.5 text-[var(--eh-ink)]"
               >
                 <span aria-hidden="true" className="erp-rail__cat-dot size-2 rounded-full" />
                 {group.category}

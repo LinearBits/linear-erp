@@ -25,7 +25,7 @@ import { ViewOptions } from '@erp/components/ViewOptions';
 const HEADER_BUTTON = cn(
   focusRing,
   RADIUS_CTRL,
-  'grid size-8 place-items-center text-ink3 hover:bg-panel2 hover:text-ink pointer-coarse:size-11',
+  'grid size-8 place-items-center text-ink3 transition-colors hover:bg-surface-200 hover:text-ink pointer-coarse:size-11',
 );
 
 function PinButton({ title }: { readonly title: string }) {
@@ -172,14 +172,14 @@ export function ErpPage({
   };
   return (
     <section
-      className="erp-page flex min-h-0 min-w-0 flex-1 flex-col"
+      className="erp-page flex min-h-0 min-w-0 flex-1 flex-col bg-studio"
       aria-labelledby={titleId}
       data-width={fill ? 'full' : contentWidth}
       data-condense={condenseHeader || undefined}
     >
       <header
         ref={headerRef}
-        className="erp-page__header border-b border-edge @max-[48.01rem]/erp-page:grid-cols-[minmax(0,1fr)_auto]!"
+        className="erp-page__header border-b border-border-default bg-surface-100 @max-[48.01rem]/erp-page:grid-cols-[minmax(0,1fr)_auto]!"
         data-has-actions={Boolean(actions) || undefined}
       >
         <div className="erp-page__identity">
@@ -191,7 +191,7 @@ export function ErpPage({
           <div className="min-w-0">
             <Crumbs eyebrow={eyebrow} title={title} />
             <div className="flex items-center gap-1.5">
-              <h1 id={titleId} className="erp-page__title font-semibold tracking-tight text-ink">
+              <h1 id={titleId} className="heading-section erp-page__title font-semibold tracking-tight text-ink">
                 {title}
               </h1>
               {description && (
@@ -204,7 +204,7 @@ export function ErpPage({
                   onClick={() => updateErpPrefs((p) => ({ ...p, showLedes: !p.showLedes }))}
                   className={cn(
                     focusRing,
-                    'grid size-5 shrink-0 place-items-center rounded-md text-ink3 transition-colors hover:bg-panel2 hover:text-ink pointer-coarse:size-11',
+                    'grid size-5 shrink-0 place-items-center rounded-md text-ink3 transition-colors hover:bg-surface-200 hover:text-ink pointer-coarse:size-11',
                     showLedes && 'text-[var(--eh-ink)]',
                   )}
                 >
@@ -231,7 +231,7 @@ export function ErpPage({
               {actions}
             </div>
           )}
-          <div className="erp-page__tools inline-flex items-center gap-0.5 rounded-[var(--radius)] border border-edge bg-surface-75 p-0.5 @max-[48.01rem]/erp-page:col-start-2 @max-[48.01rem]/erp-page:row-start-1">
+          <div className="erp-page__tools inline-flex items-center gap-0.5 rounded-[var(--radius)] border border-border-default bg-surface-75 p-0.5 @max-[48.01rem]/erp-page:col-start-2 @max-[48.01rem]/erp-page:row-start-1">
             <button
               type="button"
               aria-label={`Cycle density (currently ${ERP_DENSITY_LABEL[density]})`}
