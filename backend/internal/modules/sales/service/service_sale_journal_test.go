@@ -336,12 +336,78 @@ type getErrCRUD struct {
 	err error
 }
 
-func (c getErrCRUD) List(context.Context, string, map[string]any, int32, int32) ([]map[string]any, int64, error) {
+func (c getErrCRUD) List(_ context.Context, entity string, _ map[string]any, _, _ int32) ([]map[string]any, int64, error) {
+	if entity == "ProductVariant" {
+		return nil, 0, c.err
+	}
 	return nil, 0, nil
 }
 
 func (c getErrCRUD) Get(context.Context, string, string) (map[string]any, error) {
 	return nil, c.err
+}
+
+type variantCountingCRUD struct {
+	plugincaps.CRUDPort
+	variantLists int
+	variantGets  int
+}
+
+func (c *variantCountingCRUD) List(ctx context.Context, entity string, filters map[string]any, limit, offset int32) ([]map[string]any, int64, error) {
+	if entity == "ProductVariant" {
+		c.variantLists++
+	}
+	return c.CRUDPort.List(ctx, entity, filters, limit, offset)
+}
+
+func (c *variantCountingCRUD) Get(ctx context.Context, entity, id string) (map[string]any, error) {
+	if entity == "ProductVariant" {
+		c.variantGets++
+	}
+	return c.CRUDPort.Get(ctx, entity, id)
+}
+
+func TestSaleCOGS_BatchesVariantLookupsInSingleQuery(t *testing.T) {
+	repo := testutil.NewMockEntityRepository()
+	repo.Seed("ProductVariant",
+		map[string]any{"id": "v1", "tenant_id": "t1", "company_id": "c1", "product_id": "p1", "cost_price": 4.5},
+		map[string]any{"id": "v2", "tenant_id": "t1", "company_id": "c1", "product_id": "p1", "cost_price": 7.25, "archived": true},
+		map[string]any{"id": "v3", "tenant_id": "t1", "company_id": "c1", "product_id": "p2", "cost_price": 0.0},
+	)
+	counting := &variantCountingCRUD{CRUDPort: crud.NewCRUDPort(repo)}
+	svc := &DefaultService{}
+	p := saleParams{
+		SaleID: "s1", TenantID: "t1", CompanyID: "c1",
+		Items: []types.ProcessSaleItem{
+			{ProductID: "p1", VariantID: "v1", Quantity: 2},
+			{ProductID: "p1", VariantID: "v1", Quantity: 1},
+			{ProductID: "p1", VariantID: "v2", Quantity: 3},
+			{ProductID: "p2", VariantID: "v3", Quantity: 1},
+			{ProductID: "p2", VariantID: "v-missing", Quantity: 1},
+		},
+		ProductByID: map[string]*types.Product{
+			"p1": {TrackInventory: true, CostPrice: 10},
+			"p2": {TrackInventory: true, CostPrice: 12},
+		},
+	}
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})
+	lines, err := svc.saleCOGS(ctx, counting, p)
+	if err != nil {
+		t.Fatalf("saleCOGS: %v", err)
+	}
+	if counting.variantGets != 0 || counting.variantLists != 1 {
+		t.Fatalf("expected 0 ProductVariant Get calls and 1 batched List call, got gets=%d lists=%d",
+			counting.variantGets, counting.variantLists)
+	}
+	if len(lines) != 5 {
+		t.Fatalf("expected 5 COGS lines, got %+v", lines)
+	}
+	wantCosts := []float64{4.5, 4.5, 7.25, 12, 12}
+	for i, want := range wantCosts {
+		if lines[i].UnitCost != want {
+			t.Fatalf("line %d unit cost = %v, want %v", i, lines[i].UnitCost, want)
+		}
+	}
 }
 
 func TestSaleCOGS_FailsWhenLookupsFail(t *testing.T) {

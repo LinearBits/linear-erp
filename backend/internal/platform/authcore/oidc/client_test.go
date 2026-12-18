@@ -182,3 +182,113 @@ func TestClient_ConcurrentLoginsKeepTheirRedirectURI(t *testing.T) {
 		t.Fatal(e)
 	}
 }
+
+func TestClient_PendingLoginsBoundedFIFOEviction(t *testing.T) {
+	c, _ := newFakeIdPClient()
+	c.maxStates = 4
+
+	var states []string
+	for i := 0; i < 6; i++ {
+		_, st, err := c.BeginLogin(t.Context(), "https://acme.example.com/login", "acme")
+		if err != nil {
+			t.Fatalf("BeginLogin %d: %v", i, err)
+		}
+		states = append(states, st)
+	}
+
+	c.mu.Lock()
+	mapLen := len(c.states)
+	orderLen := c.stateOrder.Len()
+	_, hasFirst := c.states[states[0]]
+	_, hasSecond := c.states[states[1]]
+	_, hasThird := c.states[states[2]]
+	_, hasSixth := c.states[states[5]]
+	c.mu.Unlock()
+
+	if mapLen != 4 || orderLen != 4 {
+		t.Fatalf("expected states map and FIFO list capped at 4, got map=%d list=%d", mapLen, orderLen)
+	}
+	if hasFirst || hasSecond {
+		t.Fatalf("expected oldest 2 states to be evicted (hasFirst=%v hasSecond=%v)", hasFirst, hasSecond)
+	}
+	if !hasThird || !hasSixth {
+		t.Fatalf("expected newest 4 states to remain present (hasThird=%v hasSixth=%v)", hasThird, hasSixth)
+	}
+}
+
+type blockingDiscoveryTransport struct {
+	base    http.RoundTripper
+	started chan struct{}
+	release chan struct{}
+	once    sync.Once
+	mu      sync.Mutex
+	calls   int
+}
+
+func (b *blockingDiscoveryTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	if r.URL.Path == "/.well-known/openid-configuration" {
+		b.mu.Lock()
+		b.calls++
+		b.mu.Unlock()
+		b.once.Do(func() { close(b.started) })
+		<-b.release
+	}
+	return b.base.RoundTrip(r)
+}
+
+func TestClient_DiscoveryRunsOutsideMutexAndCoalesces(t *testing.T) {
+	idp := &fakeIdP{}
+	transport := &blockingDiscoveryTransport{
+		base:    idp,
+		started: make(chan struct{}),
+		release: make(chan struct{}),
+	}
+	c := NewClient(Config{Issuer: "https://idp.test", ClientID: "app", ClientSecret: "secret"})
+	c.httpClient = &http.Client{Transport: transport}
+
+	const concurrency = 8
+	var wg sync.WaitGroup
+	errs := make(chan error, concurrency)
+	for i := 0; i < concurrency; i++ {
+		wg.Add(1)
+		go func(idx int) {
+			defer wg.Done()
+			_, _, err := c.BeginLogin(t.Context(), fmt.Sprintf("https://t%d.example.com/cb", idx), "")
+			if err != nil {
+				errs <- err
+			}
+		}(i)
+	}
+
+	// Wait until outbound HTTPS discovery is actively in flight.
+	<-transport.started
+
+	// Prove c.mu is NOT held while discovery is blocked on outbound network I/O.
+	lockDone := make(chan struct{})
+	go func() {
+		c.mu.Lock()
+		c.mu.Unlock()
+		close(lockDone)
+	}()
+	select {
+	case <-lockDone:
+	case <-time.After(500 * time.Millisecond):
+		close(transport.release)
+		t.Fatal("c.mu was held across outbound OIDC discovery")
+	}
+
+	// Unblock discovery and verify all concurrent BeginLogin callers succeed via 1 singleflight call.
+	close(transport.release)
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		t.Fatalf("BeginLogin failed: %v", err)
+	}
+
+	transport.mu.Lock()
+	discoveryCalls := transport.calls
+	transport.mu.Unlock()
+	if discoveryCalls != 1 {
+		t.Fatalf("expected 1 coalesced discovery call, got %d", discoveryCalls)
+	}
+}

@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ReceiptText } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, Field, Skeleton, TextInput } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
@@ -92,8 +92,27 @@ export function ReturnSheet({
   const lines = useMemo(() => (record ? saleLines(record) : []), [record]);
   const returnable = record ? saleReturnable(record) : null;
   const giftCardLines = record ? giftCardLineCount(record) : 0;
+  const initializedSaleIdRef = useRef('');
 
   useEffect(() => {
+    if (!saleId) {
+      initializedSaleIdRef.current = '';
+      setPicks([]);
+      return;
+    }
+    if (!record) {
+      if (initializedSaleIdRef.current !== saleId) {
+        setPicks([]);
+      }
+      return;
+    }
+    if (record['id'] !== undefined && String(record['id']) !== saleId) {
+      return;
+    }
+    if (initializedSaleIdRef.current === saleId) {
+      return;
+    }
+    initializedSaleIdRef.current = saleId;
     setPicks(
       lines.map((l) => ({
         index: l.index,
@@ -103,7 +122,7 @@ export function ReturnSheet({
         restock: true,
       })),
     );
-  }, [lines]);
+  }, [saleId, record, lines]);
 
   const chosen = picks.filter((p) => p.quantity > 0);
   const previewKey =

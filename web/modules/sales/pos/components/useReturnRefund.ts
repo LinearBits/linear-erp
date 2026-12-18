@@ -70,10 +70,15 @@ export function useReturnRefund({
   const [approvals, setApprovals] = useState<Tokens>({});
   const [approval, setApproval] = useState<ApprovalNeed | null>(null);
 
+  const picksSignature = picks
+    .filter((p) => p.quantity > 0)
+    .map((p) => `${p.index}:${p.quantity}:${p.condition}:${p.restock ? 1 : 0}:${p.reason}`)
+    .join('|');
+
   useEffect(() => {
     setApprovals({});
     setApproval(null);
-  }, [saleId, picks, method]);
+  }, [saleId, method, picksSignature]);
 
   /** Whether a refund of this sale already waits in the queue; a queue that cannot be read holds none. */
   const refundWaiting = async (registerId: string) => {

@@ -836,6 +836,10 @@
     "pattern": "/api/v1/workflow/tenants/{tenantId}/canvas/templates/{id}/instantiate"
   },
   {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/decision-tables"
+  },
+  {
     "method": "DELETE",
     "pattern": "/api/v1/workflow/tenants/{tenantId}/decision-tables/{id}"
   },

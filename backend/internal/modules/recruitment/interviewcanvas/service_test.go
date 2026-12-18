@@ -33,17 +33,28 @@ func TestGuestOpAllowed(t *testing.T) {
 	}{
 		{"upsert", false, true},
 		{"delete", false, true},
+		{"code", false, true},
+		{"code_update", false, true},
 		{"cursor", false, true},
 		{"laser", false, true},
 		{"viewport", false, true},
 		{"upsert", true, false},
 		{"delete", true, false},
+		{"code", true, false},
+		{"code_update", true, false},
 		{"cursor", true, true},
 		{"timer", false, false},
 		{"lock", false, false},
 		{"follow", false, false},
 		{"clear", false, false},
 		{"ended", false, false},
+		{"prompt", false, false},
+		{"prompt", true, false},
+		{"language", false, false},
+		{"language", true, false},
+		{"locked", false, false},
+		{"session_ended", false, false},
+		{"unknown_custom_kind", false, false},
 		{"timer", true, false},
 	}
 	for _, c := range cases {
@@ -56,10 +67,43 @@ func TestGuestOpAllowed(t *testing.T) {
 func TestIsElementOpKind(t *testing.T) {
 	for kind, want := range map[string]bool{
 		"upsert": true, "delete": true, "clear": true,
+		"code": true, "code_update": true, "prompt": true, "language": true,
 		"cursor": false, "laser": false, "timer": false, "lock": false, "viewport": false,
 	} {
 		if got := isElementOpKind(kind); got != want {
 			t.Errorf("isElementOpKind(%q) = %v, want %v", kind, got, want)
+		}
+	}
+}
+
+func TestSanitizeRelayedOpBlocksPayloadSmugglingAndSpoofing(t *testing.T) {
+	cases := []struct {
+		name   string
+		raw    string
+		role   string
+		locked bool
+		ended  bool
+		wantOK bool
+	}{
+		{"guest clean code unlocked", `{"kind":"code","code":"return 1"}`, "guest", false, false, true},
+		{"guest code smuggles prompt", `{"kind":"code","code":"x","prompt":"SPOOF"}`, "guest", false, false, false},
+		{"guest code smuggles language", `{"kind":"code","code":"x","language":"python"}`, "guest", false, false, false},
+		{"guest code smuggles locked", `{"kind":"code","code":"x","locked":false}`, "guest", false, false, false},
+		{"guest cursor locked clean", `{"kind":"cursor","x":12,"y":34}`, "guest", true, false, true},
+		{"guest cursor locked smuggles code", `{"kind":"cursor","x":1,"code":"HACK"}`, "guest", true, false, false},
+		{"guest cursor unlocked smuggles code", `{"kind":"cursor","code":"HACK"}`, "guest", false, false, false},
+		{"guest alias locked kind", `{"kind":"locked","value":false}`, "guest", false, false, false},
+		{"guest alias session_ended kind", `{"kind":"session_ended"}`, "guest", false, false, false},
+		{"interviewer session_ended blocked", `{"kind":"session_ended"}`, "interviewer", false, false, false},
+		{"interviewer code+language allowed active", `{"kind":"code","code":"x=1","language":"python"}`, "interviewer", true, false, true},
+		{"interviewer prompt allowed active", `{"kind":"prompt","prompt":"Design LRU"}`, "interviewer", false, false, true},
+		{"interviewer cursor smuggling code in ended room blocked", `{"kind":"cursor","code":"LATE"}`, "interviewer", false, true, false},
+		{"interviewer cursor clean in ended room allowed", `{"kind":"cursor","x":5,"y":9}`, "interviewer", false, true, true},
+	}
+	for _, tc := range cases {
+		if _, got := SanitizeRelayedOp(json.RawMessage(tc.raw), tc.role, tc.locked, tc.ended); got != tc.wantOK {
+			t.Errorf("%s: SanitizeRelayedOp(%s, role=%s, locked=%v, ended=%v) = %v, want %v",
+				tc.name, tc.raw, tc.role, tc.locked, tc.ended, got, tc.wantOK)
 		}
 	}
 }

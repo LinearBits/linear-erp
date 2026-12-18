@@ -3,10 +3,12 @@ package authhttp
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
+	oidcclient "github.com/LinearBits/linear-erp/internal/platform/authcore/oidc"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
@@ -120,5 +122,40 @@ func TestHandlePublicSettings_OffersTheWorkspaceIdP(t *testing.T) {
 	}
 	if got := settings(""); got["oidc_enabled"] != false || got["auth_method"] != "email_password" {
 		t.Fatalf("no workspace named and no platform IdP: %v", got)
+	}
+}
+
+func TestTenantOIDCClient_BoundedLRUEviction(t *testing.T) {
+	t.Parallel()
+	h := NewAuthHandler(Deps{}, nil, nil)
+	h.tenantOIDCCap = 3
+	cfg := func(n int) oidcclient.Config {
+		return oidcclient.Config{
+			Issuer:       fmt.Sprintf("https://idp-%d.example.com", n),
+			ClientID:     "client",
+			ClientSecret: "secret",
+		}
+	}
+
+	c1 := h.tenantOIDCClient(cfg(1))
+	c2 := h.tenantOIDCClient(cfg(2))
+	_ = h.tenantOIDCClient(cfg(3))
+
+	// Touch cfg(1) so cfg(2) becomes the least-recently-used entry.
+	if got := h.tenantOIDCClient(cfg(1)); got != c1 {
+		t.Fatal("expected cached client for cfg(1)")
+	}
+
+	// Inserting cfg(4) must evict cfg(2) while retaining cfg(1) and cfg(3).
+	_ = h.tenantOIDCClient(cfg(4))
+
+	if len(h.tenantOIDCClients) != 3 || h.tenantOIDCOrder.Len() != 3 {
+		t.Fatalf("expected LRU cache bounded at 3, got map=%d list=%d", len(h.tenantOIDCClients), h.tenantOIDCOrder.Len())
+	}
+	if got := h.tenantOIDCClient(cfg(1)); got != c1 {
+		t.Fatal("expected MRU cfg(1) to survive eviction")
+	}
+	if got := h.tenantOIDCClient(cfg(2)); got == c2 {
+		t.Fatal("expected LRU cfg(2) to have been evicted and recreated")
 	}
 }

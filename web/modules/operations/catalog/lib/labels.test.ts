@@ -107,4 +107,45 @@ describe('label sheets', () => {
     expect(parseIdList(' a, b,,a ,c', 5)).toEqual(['a', 'b', 'c']);
     expect(parseIdList('a,b,c,d', 2)).toEqual(['a', 'b']);
   });
+
+  it('preserves exact ordering and copy clamping across large product/variant batches', () => {
+    const products = Array.from({ length: 200 }, (_, i) => ({
+      id: `p-${i}`,
+      name: `Prod ${i}`,
+      sku: `SKU-${i}`,
+      price: i + 1,
+      barcode: '',
+    }));
+    const variants = [
+      { id: 'v-50-a', product_id: 'p-50', name: 'Prod 50 - S', sku: 'S50', pricing_mode: 'same' },
+      {
+        id: 'v-50-b',
+        product_id: 'p-50',
+        name: 'Prod 50 - L',
+        sku: 'L50',
+        pricing_mode: 'extra',
+        price_extra: 5,
+      },
+      { id: 'v-orphan', product_id: 'p-missing', name: 'Orphan', sku: 'ORP', pricing_mode: 'same' },
+    ];
+    const built = labelItemsFor(products, variants, 2);
+    // 199 single-row products + 2 variants for p-50 = 201 rows; orphan ignored.
+    expect(built).toHaveLength(201);
+    expect(built[49]?.key).toBe('product:p-49');
+    expect(built[50]?.key).toBe('variant:v-50-a');
+    expect(built[50]?.variantName).toBe('S');
+    expect(built[51]?.key).toBe('variant:v-50-b');
+    expect(built[51]?.price).toBe(56);
+    expect(built[52]?.key).toBe('product:p-51');
+
+    const merged = mergeLabelItems(built, [
+      item('variant:v-50-a', 4),
+      item('product:p-new', 3),
+      item('variant:v-50-a', 1000),
+    ]);
+    expect(merged).toHaveLength(202);
+    expect(merged[50]?.copies).toBe(500);
+    expect(merged[201]?.key).toBe('product:p-new');
+    expect(merged[201]?.copies).toBe(3);
+  });
 });

@@ -308,29 +308,54 @@ class TimeSeriesForecastTask(BaseTask):
 
     def predict(self, model: Any, ds: Dataset) -> Predictions:
         mean, std = getattr(self, "_scale", (0.0, 1.0))
+        columns = [self.id_col, "prediction", "forecast", "forecast_start"]
+        if ds.frame.empty:
+            return Predictions(pd.DataFrame(columns=columns), self.name, value_col="prediction")
+
         frame = ds.frame.sort_values([self.id_col, self.date_col])
-        rows = []
+        offset = pd.tseries.frequencies.to_offset(self.frequency)
+        windows: list[np.ndarray] = []
+        series_meta: list[tuple[Any, str | None]] = []
         for sid, g in frame.groupby(self.id_col):
             if len(g) < self.lookback:
                 continue
-            feats = self._feature_matrix(g, mean, std)
-            window = feats[-self.lookback :][None, ...]
-            fc = self._forecast_predict(model, window).ravel() * std + mean
-            if self.clip_nonnegative:
-                fc = np.clip(fc, 0, None)
-            pred_sum = float(fc.sum())
+            tail = g.iloc[-self.lookback :]
+            windows.append(self._feature_matrix(tail, mean, std))
             # The forecast's first step is the period after the series' last one.
-            last = pd.to_datetime(g[self.date_col], errors="coerce").max()
-            start = last + pd.tseries.frequencies.to_offset(self.frequency)
+            last = pd.to_datetime(tail[self.date_col], errors="coerce").max()
+            if pd.isna(last):
+                last = pd.to_datetime(g[self.date_col], errors="coerce").max()
+            start = last + offset
+            series_meta.append((sid, None if pd.isna(start) else start.date().isoformat()))
+
+        if not windows:
+            return Predictions(pd.DataFrame(columns=columns), self.name, value_col="prediction")
+
+        batch = np.stack(windows, axis=0)
+        raw_preds = np.asarray(self._forecast_predict(model, batch), dtype=float)
+        if raw_preds.ndim == 1:
+            raw_preds = (
+                raw_preds[None, :] if len(windows) == 1 else raw_preds[:, None]
+            )
+        elif raw_preds.shape[0] == 1 and len(windows) > 1:
+            raw_preds = np.broadcast_to(raw_preds, (len(windows), raw_preds.shape[1]))
+
+        forecasts = raw_preds * std + mean
+        if self.clip_nonnegative:
+            forecasts = np.clip(forecasts, 0, None)
+
+        rows = []
+        for (sid, forecast_start), fc in zip(series_meta, forecasts, strict=True):
+            fc_1d = np.asarray(fc, dtype=float).ravel()
             rows.append(
                 {
                     self.id_col: sid,
-                    "prediction": pred_sum,
-                    "forecast": json.dumps([round(float(v), 3) for v in fc]),
-                    "forecast_start": None if pd.isna(start) else start.date().isoformat(),
+                    "prediction": float(fc_1d.sum()),
+                    "forecast": json.dumps([round(float(v), 3) for v in fc_1d]),
+                    "forecast_start": forecast_start,
                 }
             )
-        out = pd.DataFrame(rows)
+        out = pd.DataFrame(rows, columns=columns)
         return Predictions(out, self.name, value_col="prediction")
 
     def save_model(self, model: Any, path: Path) -> None:

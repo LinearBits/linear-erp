@@ -164,10 +164,19 @@ export function mergeLabelItems(
   added: readonly LabelItem[],
 ): LabelItem[] {
   const out = [...current];
+  const indexByKey = new Map<string, number>();
+  for (let i = 0; i < out.length; i += 1) {
+    const key = out[i]!.key;
+    if (!indexByKey.has(key)) indexByKey.set(key, i);
+  }
   for (const item of added) {
-    const at = out.findIndex((existing) => existing.key === item.key);
-    if (at === -1) out.push(item);
-    else out[at] = { ...out[at]!, copies: clampCopies(out[at]!.copies + item.copies) };
+    const at = indexByKey.get(item.key);
+    if (at === undefined) {
+      indexByKey.set(item.key, out.length);
+      out.push(item);
+    } else {
+      out[at] = { ...out[at]!, copies: clampCopies(out[at]!.copies + item.copies) };
+    }
   }
   return out;
 }
@@ -189,12 +198,19 @@ export function labelItemsFor(
   variants: readonly ErpRecord[],
   copies = 1,
 ): LabelItem[] {
+  const variantsByProductId = new Map<string, ErpRecord[]>();
+  for (const variant of variants) {
+    const pid = str(variant['product_id']);
+    const bucket = variantsByProductId.get(pid);
+    if (bucket) bucket.push(variant);
+    else variantsByProductId.set(pid, [variant]);
+  }
   const out: LabelItem[] = [];
   for (const product of products) {
     const productId = str(product.id);
     const name = str(product['name']) || 'Unnamed product';
-    const own = variants.filter((v) => str(v['product_id']) === productId);
-    if (own.length === 0) {
+    const own = variantsByProductId.get(productId);
+    if (!own || own.length === 0) {
       out.push({
         key: `product:${productId}`,
         productId,

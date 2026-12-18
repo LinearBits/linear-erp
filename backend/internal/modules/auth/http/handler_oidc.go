@@ -1,6 +1,7 @@
 package authhttp
 
 import (
+	"container/list"
 	"context"
 	"fmt"
 	"log/slog"
@@ -66,19 +67,41 @@ func (h *AuthHandler) resolveOIDCClient(ctx context.Context, tenantWorkspace str
 	return nil
 }
 
-// tenantOIDCClient returns the client for a tenant's OIDC setting, creating it
-// on first use; a changed setting gets a client of its own.
+const maxTenantOIDCClients = 256
+
+func (h *AuthHandler) tenantOIDCCacheCap() int {
+	if h.tenantOIDCCap > 0 {
+		return h.tenantOIDCCap
+	}
+	return maxTenantOIDCClients
+}
+
+// tenantOIDCClient returns the client for a tenant's OIDC setting from a
+// bounded LRU cache, creating it on first use; a changed setting gets a client
+// of its own while evicting the least-recently-used entry at capacity.
 func (h *AuthHandler) tenantOIDCClient(cfg oidcclient.Config) *oidcclient.Client {
 	h.tenantOIDCMu.Lock()
 	defer h.tenantOIDCMu.Unlock()
-	if client, ok := h.tenantOIDCClients[cfg]; ok {
-		return client
+	if elem, ok := h.tenantOIDCClients[cfg]; ok {
+		h.tenantOIDCOrder.MoveToBack(elem)
+		return elem.Value.(tenantOIDCCacheEntry).client
 	}
 	if h.tenantOIDCClients == nil {
-		h.tenantOIDCClients = map[oidcclient.Config]*oidcclient.Client{}
+		h.tenantOIDCClients = make(map[oidcclient.Config]*list.Element)
+	}
+	capLimit := h.tenantOIDCCacheCap()
+	for len(h.tenantOIDCClients) >= capLimit {
+		oldest := h.tenantOIDCOrder.Front()
+		if oldest == nil {
+			break
+		}
+		evicted := oldest.Value.(tenantOIDCCacheEntry)
+		h.tenantOIDCOrder.Remove(oldest)
+		delete(h.tenantOIDCClients, evicted.cfg)
 	}
 	client := oidcclient.NewClient(cfg)
-	h.tenantOIDCClients[cfg] = client
+	elem := h.tenantOIDCOrder.PushBack(tenantOIDCCacheEntry{cfg: cfg, client: client})
+	h.tenantOIDCClients[cfg] = elem
 	return client
 }
 

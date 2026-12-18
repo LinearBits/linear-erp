@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 
@@ -11,8 +12,8 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/pkg/tender"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
-	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
@@ -282,17 +283,60 @@ func (s *DefaultService) saleCOGS(ctx context.Context, repo plugincaps.CRUDPort,
 			}
 		}
 	}
-	var out []saleCOGSLine
-	for _, item := range p.Items {
-		product := p.ProductByID[item.ProductID]
-		if product == nil || item.Quantity <= 0 || !product.TrackInventory {
-			continue
-		}
-		if isGiftCardProduct(product) {
-			continue
+	isTrackedCOGSProduct := func(product *types.Product, qty float64) bool {
+		if product == nil || qty <= 0 || !product.TrackInventory || isGiftCardProduct(product) {
+			return false
 		}
 		switch strings.ToLower(strings.TrimSpace(product.ProductType)) {
 		case "service", "non_inventory", "non-inventory", "digital":
+			return false
+		}
+		return true
+	}
+
+	variantCost := map[string]float64{}
+	if repo != nil {
+		seenVariants := map[string]bool{}
+		var variantIDs []any
+		for _, item := range p.Items {
+			product := p.ProductByID[item.ProductID]
+			if !isTrackedCOGSProduct(product, item.Quantity) {
+				continue
+			}
+			key := saleStockLineKey(item.ProductID, item.VariantID)
+			if moved[key] || item.VariantID == "" || seenVariants[item.VariantID] {
+				continue
+			}
+			seenVariants[item.VariantID] = true
+			variantIDs = append(variantIDs, item.VariantID)
+		}
+		if len(variantIDs) > 0 {
+			if err := withSavepoint(ctx, func(spCtx context.Context) error {
+				for part := range slices.Chunk(variantIDs, pagination.InternalScanBatch) {
+					rows, _, listErr := repo.List(spCtx, "ProductVariant", map[string]any{
+						"id":                        map[string]any{"$in": part},
+						"include_archived":          true,
+						"include_archived_products": true,
+						"__skip_total":              true,
+					}, int32(len(part)), 0)
+					if listErr != nil {
+						return listErr
+					}
+					for _, variant := range rows {
+						variantCost[crud.Stringify(variant["id"])] = conv.ToFloat64(variant["cost_price"])
+					}
+				}
+				return nil
+			}); err != nil {
+				return nil, logging.LogInfraErrorAndReturn(ctx, "sales.journal.variant_cost_lookup_failed", "sales.service", "sale_cogs", err)
+			}
+		}
+	}
+
+	var out []saleCOGSLine
+	for _, item := range p.Items {
+		product := p.ProductByID[item.ProductID]
+		if !isTrackedCOGSProduct(product, item.Quantity) {
 			continue
 		}
 		key := saleStockLineKey(item.ProductID, item.VariantID)
@@ -303,19 +347,8 @@ func (s *DefaultService) saleCOGS(ctx context.Context, repo plugincaps.CRUDPort,
 			}
 			continue
 		}
-		if item.VariantID != "" && repo != nil {
-			var variant map[string]any
-			if err := withSavepoint(ctx, func(spCtx context.Context) error {
-				var getErr error
-				variant, getErr = repo.Get(spCtx, "ProductVariant", item.VariantID)
-				return getErr
-			}); err != nil {
-				if !apperr.IsNotFound(err) {
-					return nil, logging.LogInfraErrorAndReturn(ctx, "sales.journal.variant_cost_lookup_failed", "sales.service", "sale_cogs", err)
-				}
-			} else if variant != nil {
-				cost = conv.ToFloat64(variant["cost_price"])
-			}
+		if item.VariantID != "" {
+			cost = variantCost[item.VariantID]
 		}
 		if cost <= 0 {
 			cost = product.CostPrice
