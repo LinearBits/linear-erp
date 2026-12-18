@@ -1,6 +1,7 @@
 package authhttp
 
 import (
+	"container/list"
 	"context"
 	"sync"
 
@@ -11,6 +12,11 @@ import (
 	oidcclient "github.com/LinearBits/linear-erp/internal/platform/authcore/oidc"
 	"github.com/LinearBits/linear-erp/internal/platform/config"
 )
+
+type tenantOIDCCacheEntry struct {
+	cfg    oidcclient.Config
+	client *oidcclient.Client
+}
 
 // AuthHandler serves the auth HTTP endpoints over the auth services in [Deps].
 type AuthHandler struct {
@@ -30,11 +36,13 @@ type AuthHandler struct {
 	corsOrigins     []string // allowed CORS origins; used to validate OIDC redirect_uri
 	demoRequests    DemoRequestSink
 
-	// tenantOIDCClients keeps one client per tenant OIDC setting. A client
-	// holds its pending login states, so the one that issued the
-	// authorization URL must also serve the callback.
+	// tenantOIDCClients keeps a bounded LRU cache of clients per tenant OIDC
+	// setting. A client holds its pending login states, so the one that issued
+	// the authorization URL must also serve the callback.
 	tenantOIDCMu      sync.Mutex
-	tenantOIDCClients map[oidcclient.Config]*oidcclient.Client
+	tenantOIDCCap     int
+	tenantOIDCOrder   list.List
+	tenantOIDCClients map[oidcclient.Config]*list.Element
 }
 
 // NewAuthHandler returns a handler over deps; the With* methods add the

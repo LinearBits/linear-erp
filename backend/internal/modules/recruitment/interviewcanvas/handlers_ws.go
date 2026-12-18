@@ -271,23 +271,14 @@ func (h *Handler) ServeWS(w http.ResponseWriter, r *http.Request) {
 			if self == nil || len(msg.Op) == 0 {
 				continue
 			}
-			var probe wsOpProbe
-			if err := json.Unmarshal(msg.Op, &probe); err != nil || probe.Kind == "" {
-				continue
-			}
 			// Room state (lock, ended) changes only through the REST endpoints,
-			// which write the session row first; a relayed "lock" op just
-			// updates peers' UI, and "ended" comes from the server alone.
-			if probe.Kind == "ended" {
+			// which write the session row first; SanitizeRelayedOp enforces both
+			// kind allowlists and payload-field gating for locked/ended rooms.
+			safeOp, ok := SanitizeRelayedOp(msg.Op, role, h.hub.isLocked(key), h.hub.isEnded(key))
+			if !ok {
 				continue
 			}
-			if h.hub.isEnded(key) && isElementOpKind(probe.Kind) {
-				continue
-			}
-			if role == "guest" && !GuestOpAllowed(probe.Kind, h.hub.isLocked(key)) {
-				continue
-			}
-			h.hub.broadcast(ctx, key, self.ID, map[string]any{"type": "op", "from": self.ID, "op": msg.Op})
+			h.hub.broadcast(ctx, key, self.ID, map[string]any{"type": "op", "from": self.ID, "op": safeOp})
 		case "ping":
 			if err := peerConn.writeJSON(map[string]any{"type": "pong"}); err != nil {
 				return

@@ -2,7 +2,6 @@ package workflow
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"sort"
 
@@ -11,8 +10,8 @@ import (
 	workflowcatalog "github.com/LinearBits/linear-erp/internal/modules/workflow/logic/catalog"
 	decisiontable "github.com/LinearBits/linear-erp/internal/modules/workflow/service/decision_table"
 	logicsvc "github.com/LinearBits/linear-erp/internal/modules/workflow/service/logic"
-	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -57,6 +56,31 @@ func (s *Service) ListLogicCatalog(ctx context.Context) ([]workflowcatalog.Entry
 		return nil, err
 	}
 
+	unpagedCtx := pagination.Unpaged(ctx)
+	var tenantHasKey map[string]struct{}
+	if scope.TenantID != "" {
+		tenantTemplates, err := s.repo.ListTenantLogicTemplates(unpagedCtx, scope.TenantID)
+		if err != nil {
+			return nil, fmt.Errorf("read the workspace defaults: %w", err)
+		}
+		tenantHasKey = make(map[string]struct{}, len(tenantTemplates))
+		for _, rec := range tenantTemplates {
+			if rec.VariantKey == "" {
+				tenantHasKey[rec.LogicKey] = struct{}{}
+			}
+		}
+	}
+	platformTemplates, err := s.repo.ListPlatformLogicTemplates(unpagedCtx)
+	if err != nil {
+		return nil, fmt.Errorf("read the platform defaults: %w", err)
+	}
+	platformHasKey := make(map[string]struct{}, len(platformTemplates))
+	for _, rec := range platformTemplates {
+		if rec.VariantKey == "" {
+			platformHasKey[rec.LogicKey] = struct{}{}
+		}
+	}
+
 	out := make([]workflowcatalog.Entry, len(catalog))
 	for i, entry := range catalog {
 		out[i] = entry
@@ -68,31 +92,22 @@ func (s *Service) ListLogicCatalog(ctx context.Context) ([]workflowcatalog.Entry
 			out[i].Tags = catalogEntryTags(entry.Key, wfByKey[entry.Key])
 			continue
 		}
-		if scope.TenantID != "" {
-			_, err := s.repo.GetTenantLogicTemplateByKey(ctx, scope.TenantID, entry.Key, "")
-			if err == nil {
-				out[i].Source = logicSourceTenant
-				out[i].Status = "published"
-				out[i].Published = true
-				out[i].Tags = catalogEntryTags(entry.Key, nil)
-				continue
-			}
-			if !isNotFound(err) {
-				return nil, fmt.Errorf("read the workspace default of %s: %w", entry.Key, err)
-			}
+		if _, ok := tenantHasKey[entry.Key]; ok {
+			out[i].Source = logicSourceTenant
+			out[i].Status = "published"
+			out[i].Published = true
+			out[i].Tags = catalogEntryTags(entry.Key, nil)
+			continue
 		}
 		// A platform default is published when its row exists: the module
 		// writes the rows at boot (EnsurePlatformLogicTemplates), and a rule
 		// whose row is missing does not run, so it must not read as published.
 		out[i].Source = logicSourcePlatform
-		switch _, err := s.repo.GetPlatformLogicTemplateByKey(ctx, entry.Key, ""); {
-		case err == nil:
+		if _, ok := platformHasKey[entry.Key]; ok {
 			out[i].Status = "published"
 			out[i].Published = true
-		case isNotFound(err):
+		} else {
 			out[i].Status = "draft"
-		default:
-			return nil, fmt.Errorf("read the platform default of %s: %w", entry.Key, err)
 		}
 		out[i].Tags = catalogEntryTags(entry.Key, nil)
 	}
@@ -146,11 +161,6 @@ func (s *Service) ListLogicCatalog(ctx context.Context) ([]workflowcatalog.Entry
 		}
 	}
 	return out, nil
-}
-
-// isNotFound reports that a lookup found no row, as opposed to failing.
-func isNotFound(err error) bool {
-	return errors.Is(err, errNotFound) || apperr.IsNotFound(err)
 }
 
 // companyRuleStates returns the publication state of every rule the company

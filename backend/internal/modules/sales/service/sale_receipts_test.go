@@ -270,6 +270,65 @@ func TestSaleReceipt_ProductIdentitySnapshotAndLegacyFallback(t *testing.T) {
 	}
 }
 
+type productCountingReceiptCRUD struct {
+	plugincaps.CRUDPort
+	productLists int
+	productGets  int
+}
+
+func (c *productCountingReceiptCRUD) List(ctx context.Context, entity string, filters map[string]any, limit, offset int32) ([]map[string]any, int64, error) {
+	if entity == "Product" {
+		c.productLists++
+	}
+	return c.CRUDPort.List(ctx, entity, filters, limit, offset)
+}
+
+func (c *productCountingReceiptCRUD) Get(ctx context.Context, entity, id string) (map[string]any, error) {
+	if entity == "Product" {
+		c.productGets++
+	}
+	return c.CRUDPort.Get(ctx, entity, id)
+}
+
+func TestSaleReceipt_BatchesLegacyProductLookups(t *testing.T) {
+	h, _ := newReceiptHarness(t, permissiveAuthPort{})
+	ctx := testutil.ScopedContext(t, "t1", "c1", "u1", "cashier")
+	h.repo.Seed("Product",
+		map[string]any{"id": "p-live", "tenant_id": "t1", "company_id": "c1", "name": "Live Coffee"},
+		map[string]any{"id": "p-arch", "tenant_id": "t1", "company_id": "c1", "name": "Archived Tea", "archived": true},
+		map[string]any{"id": "p-other", "tenant_id": "t1", "company_id": "c2", "name": "Other Co Secret"},
+	)
+	sale := listRows(t, h, "Sale", map[string]any{"id": "s1"})[0]
+	sale["items"] = []any{
+		map[string]any{"product_id": "p-live", "quantity": 1, "unit_price": 10, "line_total": 10},
+		map[string]any{"product_id": "p-live", "quantity": 2, "unit_price": 10, "line_total": 20},
+		map[string]any{"product_id": "p-arch", "quantity": 1, "unit_price": 15, "line_total": 15},
+		map[string]any{"product_id": "p-other", "quantity": 1, "unit_price": 20, "line_total": 20},
+		map[string]any{"product_id": "p-snap", "product_name": "Snapshot Pastry", "quantity": 1, "unit_price": 5, "line_total": 5},
+	}
+	h.repo.Seed("Sale", sale)
+
+	counting := &productCountingReceiptCRUD{CRUDPort: h.svc.Repo()}
+	vars, err := h.svc.saleReceiptContext(ctx, counting, sale, issuedReceipt{})
+	if err != nil {
+		t.Fatalf("saleReceiptContext: %v", err)
+	}
+	if counting.productGets != 0 || counting.productLists != 1 {
+		t.Fatalf("expected 0 Product Get calls and 1 batched List call, got gets=%d lists=%d",
+			counting.productGets, counting.productLists)
+	}
+	lines := vars["lines"].([]any)
+	wantNames := []string{"Live Coffee", "Live Coffee", "Archived Tea", "Product unavailable", "Snapshot Pastry"}
+	if len(lines) != len(wantNames) {
+		t.Fatalf("expected %d lines, got %d", len(wantNames), len(lines))
+	}
+	for i, want := range wantNames {
+		if got := lines[i].(map[string]any)["name"]; got != want {
+			t.Fatalf("line %d name = %q, want %q", i, got, want)
+		}
+	}
+}
+
 // The items snapshot holds the net line; the receipt lists the gross line so
 // the lines add up to the subtotal the discount row is taken from.
 func TestSaleReceiptContextListsGrossLines(t *testing.T) {

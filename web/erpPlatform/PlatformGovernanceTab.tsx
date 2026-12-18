@@ -77,18 +77,53 @@ export function PlatformGovernanceTab() {
       listPlatformEntities(entityName, { size: 50, signal }, scopeTenantId.trim() || undefined),
   );
 
-  const selectedLog =
-    (view === 'audit' || view === 'security') && log && auditLogs.data?.includes(log) ? log : null;
+  const inAuditView = view === 'audit' || view === 'security';
+  const matchedLog =
+    inAuditView && log
+      ? auditLogs.data?.find((item) => String(item.id) === String(log.id))
+      : undefined;
+  const selectedLog = inAuditView && log ? (matchedLog ?? (auditLogs.loading ? log : null)) : null;
+
+  const matchedRecord =
+    showEntities && record
+      ? entityRows.data?.items.find((item) =>
+          record['id'] !== undefined && record['id'] !== null
+            ? String(item['id']) === String(record['id'])
+            : item === record,
+        )
+      : undefined;
   const selectedRecord =
-    showEntities && record && entityRows.data?.items.includes(record) ? record : null;
+    showEntities && record ? (matchedRecord ?? (entityRows.loading ? record : null)) : null;
+
   useEffect(() => {
-    if (record && !selectedRecord) setSelectedRecord(null);
-    if (log && !selectedLog) setSelectedLog(null);
+    if (matchedRecord && matchedRecord !== record) {
+      setSelectedRecord(matchedRecord);
+    } else if (record && (!showEntities || (!entityRows.loading && !selectedRecord))) {
+      setSelectedRecord(null);
+    }
+    if (matchedLog && matchedLog !== log) {
+      setSelectedLog(matchedLog);
+    } else if (log && (!inAuditView || (!auditLogs.loading && !selectedLog))) {
+      setSelectedLog(null);
+    }
     if (!isOwner && chosenView === 'entities') {
       setScopeTenantId('');
       setView('audit');
     }
-  }, [record, selectedRecord, log, selectedLog, isOwner, chosenView]);
+  }, [
+    record,
+    matchedRecord,
+    selectedRecord,
+    showEntities,
+    entityRows.loading,
+    log,
+    matchedLog,
+    selectedLog,
+    inAuditView,
+    auditLogs.loading,
+    isOwner,
+    chosenView,
+  ]);
 
   const exportEntitiesJson = () => {
     if (!showEntities || !entityRows.data?.items.length) return;

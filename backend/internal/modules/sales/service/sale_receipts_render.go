@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
@@ -10,6 +11,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/validitywindow"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
@@ -132,7 +134,43 @@ func (s *DefaultService) saleReceiptContext(ctx context.Context, repo plugincaps
 	// Tax inside the prices is not a row to add: the receipt prints it under
 	// the total it is part of.
 	document["tax_included"] = pricesIncludeTax
+	snapshotItemName := func(item map[string]any) string {
+		for _, key := range []string{"product_name", "item_name", "name"} {
+			if value := strings.TrimSpace(crud.Stringify(item[key])); value != "" {
+				return value
+			}
+		}
+		return ""
+	}
 	productNames := make(map[string]string)
+	seenMissingProducts := make(map[string]bool)
+	var missingProductIDs []any
+	for _, raw := range items {
+		item, ok := raw.(map[string]any)
+		if !ok || snapshotItemName(item) != "" {
+			continue
+		}
+		if productID := crud.Stringify(item["product_id"]); productID != "" && !seenMissingProducts[productID] {
+			seenMissingProducts[productID] = true
+			missingProductIDs = append(missingProductIDs, productID)
+		}
+	}
+	for part := range slices.Chunk(missingProductIDs, pagination.InternalScanBatch) {
+		rows, _, err := repo.List(ctx, "Product", map[string]any{
+			"id":               map[string]any{"$in": part},
+			"include_archived": true,
+			"__skip_total":     true,
+		}, int32(len(part)), 0)
+		if err != nil {
+			return nil, err
+		}
+		for _, product := range rows {
+			if crud.Stringify(product["company_id"]) == companyID {
+				productNames[crud.Stringify(product["id"])] = strings.TrimSpace(crud.Stringify(product["name"]))
+			}
+		}
+	}
+
 	for _, raw := range items {
 		item, ok := raw.(map[string]any)
 		if !ok {
@@ -159,27 +197,9 @@ func (s *DefaultService) saleReceiptContext(ctx context.Context, repo plugincaps
 				}
 			}
 		}
-		name := ""
-		for _, key := range []string{"product_name", "item_name", "name"} {
-			if value := strings.TrimSpace(crud.Stringify(item[key])); value != "" {
-				name = value
-				break
-			}
-		}
+		name := snapshotItemName(item)
 		if name == "" {
-			productID := crud.Stringify(item["product_id"])
-			var cached bool
-			name, cached = productNames[productID]
-			if !cached && productID != "" {
-				product, err := repo.Get(ctx, "Product", productID)
-				if err != nil && !apperr.IsNotFound(err) {
-					return nil, err
-				}
-				if product != nil && crud.Stringify(product["company_id"]) == companyID {
-					name = strings.TrimSpace(crud.Stringify(product["name"]))
-				}
-				productNames[productID] = name
-			}
+			name = productNames[crud.Stringify(item["product_id"])]
 			if name == "" {
 				name = conv.AsString(labels["product_unavailable"])
 			}

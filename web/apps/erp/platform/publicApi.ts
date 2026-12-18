@@ -26,14 +26,22 @@ export async function submitDemoRequest(
 
 /* ── Guest Live Interview Canvas (`/api/v1/public/interview-canvas/:token`) */
 
+export interface PublicInterviewCanvas {
+  readonly code?: string;
+  readonly language?: string;
+  readonly prompt?: string;
+}
+
 export interface PublicInterviewSession {
   readonly id?: string;
   readonly title?: string;
+  readonly status?: string;
+  readonly canvas_locked?: boolean;
+  readonly canvas?: PublicInterviewCanvas;
   readonly candidate_name?: string;
   readonly company_name?: string;
   readonly prompt?: string;
   readonly language?: string;
-  readonly status?: string;
   readonly initial_code?: string;
   readonly started_at?: string;
   readonly expires_at?: string;

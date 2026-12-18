@@ -168,3 +168,68 @@ def test_forecast_sql_leaves_out_the_partial_day() -> None:
 
     for task in (DemandForecast, RevenueForecast, StaffingForecast, CashflowForecast):
         assert "< date_trunc('day', now())" in task.sql, task.name
+
+
+def test_predict_batches_all_series_in_one_call_and_slices_tail_before_featurizing() -> None:
+    predict_batches: list[tuple[int, ...]] = []
+    featurized_lengths: list[int] = []
+
+    class _RecordingTask(_TinyForecast):
+        def _feature_matrix(self, group: pd.DataFrame, mean: float, std: float) -> np.ndarray:
+            featurized_lengths.append(len(group))
+            return super()._feature_matrix(group, mean, std)
+
+    class _BatchModel:
+        def predict(self, batch: np.ndarray, verbose: int = 0) -> np.ndarray:
+            del verbose
+            predict_batches.append(batch.shape)
+            # Distinct forecast per series from its last value in channel 0.
+            last_y = batch[:, -1, 0]
+            return np.stack([last_y + 1.0, last_y + 2.0], axis=1)
+
+    task = _RecordingTask()
+    task._scale = (5.0, 2.0)
+    ds = _frame(n_series=4, length=50)
+    # Add a too-short series (< lookback=4) that must be skipped cleanly.
+    short_rows = pd.DataFrame(
+        {
+            "series_id": ["s_short", "s_short"],
+            "ds": pd.date_range("2024-01-01", periods=2),
+            "y": [1.0, 2.0],
+        }
+    )
+    mixed = Dataset(
+        frame=pd.concat([ds.frame, short_rows], ignore_index=True),
+        spec=ds.spec,
+        kind="timeseries",
+    )
+
+    batched_out = task.predict(_BatchModel(), mixed).frame
+    assert predict_batches == [(4, task.lookback, task.n_features)]
+    assert featurized_lengths == [task.lookback] * 4
+    assert batched_out["series_id"].tolist() == ["s0", "s1", "s2", "s3"]
+
+    # Verify exact numerical equivalence with single-series predictions.
+    for sid in ["s0", "s1", "s2", "s3"]:
+        single_ds = Dataset(
+            frame=ds.frame[ds.frame["series_id"] == sid].copy(),
+            spec=ds.spec,
+            kind="timeseries",
+        )
+        single_row = task.predict(_BatchModel(), single_ds).frame.iloc[0]
+        batch_row = batched_out[batched_out["series_id"] == sid].iloc[0]
+        assert batch_row["prediction"] == single_row["prediction"]
+        assert batch_row["forecast"] == single_row["forecast"]
+        assert batch_row["forecast_start"] == single_row["forecast_start"]
+
+
+def test_predict_returns_typed_empty_frame_when_no_series_meets_lookback() -> None:
+    class _FailIfCalledModel:
+        def predict(self, batch: np.ndarray, verbose: int = 0) -> np.ndarray:
+            raise AssertionError("model.predict must not be called when no series meets lookback")
+
+    task = _TinyForecast()
+    short_ds = _frame(n_series=3, length=task.lookback - 1)
+    res = task.predict(_FailIfCalledModel(), short_ds)
+    assert res.frame.empty
+    assert list(res.frame.columns) == ["series_id", "prediction", "forecast", "forecast_start"]

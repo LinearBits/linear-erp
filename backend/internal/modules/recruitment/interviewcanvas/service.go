@@ -151,39 +151,119 @@ func truncateRunes(s string, limit int) string {
 /* ------------------------------------------------------------------ */
 
 var interviewerOnlyOpKinds = map[string]struct{}{
-	"timer":  {},
-	"lock":   {},
-	"follow": {},
-	"clear":  {},
-	"ended":  {},
+	"timer":         {},
+	"lock":          {},
+	"locked":        {},
+	"follow":        {},
+	"clear":         {},
+	"ended":         {},
+	"session_ended": {},
+	"prompt":        {},
+	"language":      {},
 }
 
 var elementOpKinds = map[string]struct{}{
-	"upsert": {},
-	"delete": {},
+	"upsert":      {},
+	"delete":      {},
+	"code":        {},
+	"code_update": {},
+}
+
+var guestEphemeralOpKinds = map[string]struct{}{
+	"cursor":   {},
+	"laser":    {},
+	"viewport": {},
+}
+
+var contentPayloadKeys = []string{
+	"code",
+	"content",
+	"prompt",
+	"language",
+	"element",
+	"elements",
+	"ids",
+}
+
+var interviewerOnlyPayloadKeys = []string{
+	"prompt",
+	"language",
+	"locked",
 }
 
 // GuestOpAllowed reports whether a guest peer may relay an op of the given
-// kind. Facilitation ops are interviewer-only; element mutations are dropped
-// while the canvas is locked.
+// kind using a strict allowlist: ephemeral presence ops are always allowed,
+// element/code mutations are allowed only while unlocked, and facilitation,
+// prompt/language, and unknown op kinds are always rejected.
 func GuestOpAllowed(kind string, locked bool) bool {
-	if _, only := interviewerOnlyOpKinds[kind]; only {
-		return false
+	if _, ephemeral := guestEphemeralOpKinds[kind]; ephemeral {
+		return true
 	}
-	if locked {
+	if !locked {
 		if _, isElement := elementOpKinds[kind]; isElement {
-			return false
+			return true
 		}
 	}
-	return true
+	return false
 }
 
-// isElementOpKind reports whether the op mutates board content ('clear' is
-// interviewer-only but still an element mutation for ended-room gating).
+// isElementOpKind reports whether the op mutates board or canvas content
+// ('clear', 'prompt', and 'language' are interviewer-only but still content
+// mutations for ended-room gating).
 func isElementOpKind(kind string) bool {
-	if kind == "clear" {
+	if kind == "clear" || kind == "prompt" || kind == "language" {
 		return true
 	}
 	_, ok := elementOpKinds[kind]
 	return ok
+}
+
+func hasAnyField(fields map[string]json.RawMessage, keys []string) bool {
+	for _, k := range keys {
+		if _, ok := fields[k]; ok {
+			return true
+		}
+	}
+	return false
+}
+
+// SanitizeRelayedOp validates both the op kind and top-level JSON payload keys
+// before relaying a WebSocket "op" frame so guests cannot spoof prompt/language
+// or smuggle code/board mutations inside cursor/unknown ops on locked or ended
+// rooms.
+func SanitizeRelayedOp(raw json.RawMessage, role string, locked, ended bool) (json.RawMessage, bool) {
+	if len(raw) == 0 {
+		return nil, false
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &fields); err != nil || len(fields) == 0 {
+		return nil, false
+	}
+	rawKind, ok := fields["kind"]
+	if !ok {
+		return nil, false
+	}
+	var kind string
+	if err := json.Unmarshal(rawKind, &kind); err != nil || kind == "" {
+		return nil, false
+	}
+	// Session termination comes from the REST endpoint alone, never peer ops.
+	if kind == "ended" || kind == "session_ended" {
+		return nil, false
+	}
+	if ended && (isElementOpKind(kind) || hasAnyField(fields, contentPayloadKeys)) {
+		return nil, false
+	}
+	if role == "guest" {
+		if !GuestOpAllowed(kind, locked) {
+			return nil, false
+		}
+		if hasAnyField(fields, interviewerOnlyPayloadKeys) {
+			return nil, false
+		}
+		if _, ephemeral := guestEphemeralOpKinds[kind]; ephemeral && hasAnyField(fields, contentPayloadKeys) {
+			return nil, false
+		}
+	}
+	return raw, true
 }

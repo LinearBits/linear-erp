@@ -57,6 +57,19 @@ func Requested(ctx context.Context) (size, offset int32, ok bool) {
 	return p.Size, p.Offset, true
 }
 
+// Unpaged clears any explicit page stored by WithResolved or WithQuery so
+// SelectPage reads every row up to MaxUnpagedRows while preserving deadlines,
+// tracing, and tenant scope on ctx.
+func Unpaged(ctx context.Context) context.Context {
+	if ctx == nil {
+		return context.Background()
+	}
+	if _, _, ok := Requested(ctx); !ok {
+		return ctx
+	}
+	return context.WithValue(ctx, pageCtxKey{}, pageRequest{})
+}
+
 // AppendLimitOffset adds bound LIMIT/OFFSET placeholders after args.
 func AppendLimitOffset(query string, args []any, limit, offset int32) (string, []any) {
 	if limit <= 0 {

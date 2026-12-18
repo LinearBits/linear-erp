@@ -106,9 +106,19 @@ class TextClassifierTask(BaseTask):
         return model, metrics
 
     def predict(self, model: Any, ds: Dataset) -> Predictions:
-        preds = model.predict(self._texts(ds.frame, ds), verbose=0)
+        preds = np.asarray(model.predict(self._texts(ds.frame, ds), verbose=0))
         out = _ids_frame(ds)
-        n_classes = getattr(self, "_fitted_num_classes", None) or self._configured_num_classes()
+        fitted = getattr(self, "_fitted_num_classes", None)
+        if preds.ndim == 2 and preds.shape[1] > 1:
+            n_classes = int(preds.shape[1])
+        elif preds.ndim == 2 and preds.shape[1] == 1:
+            n_classes = 2
+        elif fitted is not None:
+            n_classes = int(fitted)
+        elif preds.ndim == 1:
+            n_classes = 2
+        else:
+            n_classes = self._configured_num_classes()
         if n_classes <= 2:
             prob = preds.ravel()
             out["prediction"] = (prob >= 0.5).astype(int)
@@ -120,9 +130,21 @@ class TextClassifierTask(BaseTask):
 
     def save_model(self, model: Any, path: Path) -> None:
         _save_keras(model, path)
+        fitted = getattr(self, "_fitted_num_classes", None)
+        if fitted is not None:
+            (path / "text-meta.json").write_text(
+                json.dumps({"fitted_num_classes": int(fitted)}),
+                encoding="utf-8",
+            )
 
     def load_model(self, path: Path) -> Any:
-        return _load_keras(path)
+        model = _load_keras(path)
+        meta = path / "text-meta.json"
+        if meta.is_file():
+            data = json.loads(meta.read_text(encoding="utf-8"))
+            if data.get("fitted_num_classes") is not None:
+                self._fitted_num_classes = int(data["fitted_num_classes"])
+        return model
 
 
 class TextEmbeddingTask(BaseTask):

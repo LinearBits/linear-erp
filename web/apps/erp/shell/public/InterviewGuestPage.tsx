@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { ArrowRight, Code2, Wifi, WifiOff, WrapText } from 'lucide-react';
+import { ArrowRight, Code2, Lock, Wifi, WifiOff, WrapText } from 'lucide-react';
 import {
   Btn,
   Chip,
@@ -25,6 +25,12 @@ export function InterviewGuestPage() {
   return <InterviewRoom key={token} token={token} />;
 }
 
+function recordOf(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
 function InterviewRoom({ token }: { readonly token: string }) {
   const [wrap, setWrap] = useState(true);
   const [session, setSession] = useState<PublicInterviewSession | null>(null);
@@ -33,10 +39,19 @@ function InterviewRoom({ token }: { readonly token: string }) {
   const [guestName, setGuestName] = useState('');
   const [joined, setJoined] = useState(false);
   const [code, setCode] = useState('');
+  const [language, setLanguage] = useState('');
+  const [prompt, setPrompt] = useState('');
+  const [locked, setLocked] = useState(false);
+  const [status, setStatus] = useState('active');
   const [wsState, setWsState] = useState<'disconnected' | 'connecting' | 'connected'>(
     'disconnected',
   );
   const wsRef = useRef<WebSocket | null>(null);
+  const guestNameRef = useRef(guestName);
+  guestNameRef.current = guestName;
+
+  const isEnded = status === 'ended';
+  const readOnly = locked || isEnded;
 
   useEffect(() => {
     if (!token) {
@@ -50,8 +65,19 @@ function InterviewRoom({ token }: { readonly token: string }) {
     void fetchPublicInterviewSession(token, ctrl.signal)
       .then((res) => {
         if (ctrl.signal.aborted) return;
+        const canvas = recordOf(res.canvas);
         setSession(res);
-        setCode(res.initial_code ?? '');
+        setCode(
+          typeof canvas?.['code'] === 'string' ? canvas['code'] : (res.initial_code ?? ''),
+        );
+        setLanguage(
+          typeof canvas?.['language'] === 'string' ? canvas['language'] : (res.language ?? ''),
+        );
+        setPrompt(
+          typeof canvas?.['prompt'] === 'string' ? canvas['prompt'] : (res.prompt ?? ''),
+        );
+        setLocked(Boolean(res.canvas_locked));
+        setStatus(typeof res.status === 'string' && res.status ? res.status : 'active');
         if (res.candidate_name) setGuestName(res.candidate_name);
       })
       .catch((err) => {
@@ -79,19 +105,53 @@ function InterviewRoom({ token }: { readonly token: string }) {
 
     ws.onopen = () => {
       setWsState('connected');
-      ws.send(JSON.stringify({ type: 'join', name: guestName.trim() || 'Candidate' }));
+      ws.send(JSON.stringify({ type: 'join', name: guestNameRef.current.trim() || 'Candidate' }));
     };
     ws.onmessage = (evt) => {
       try {
-        const msg = JSON.parse(String(evt.data)) as {
-          type?: string;
-          op?: { kind?: string; content?: string };
-          state?: { content?: string };
-        };
-        if (msg.type === 'room_state' && typeof msg.state?.content === 'string') {
-          setCode(msg.state.content);
-        } else if (msg.op?.kind === 'code_update' && typeof msg.op.content === 'string') {
-          setCode(msg.op.content);
+        const msg = recordOf(JSON.parse(String(evt.data)));
+        if (!msg) return;
+        const type = msg['type'];
+        if (type === 'room_state') {
+          if (typeof msg['locked'] === 'boolean') setLocked(msg['locked']);
+          if (msg['ended'] === true || msg['status'] === 'ended') setStatus('ended');
+          const snap = recordOf(msg['canvas']) ?? recordOf(msg['state']);
+          if (snap) {
+            if (typeof snap['code'] === 'string') setCode(snap['code']);
+            else if (typeof snap['content'] === 'string') setCode(snap['content']);
+            if (typeof snap['language'] === 'string') setLanguage(snap['language']);
+            if (typeof snap['prompt'] === 'string') setPrompt(snap['prompt']);
+          }
+          return;
+        }
+        if (type === 'session_ended') {
+          setStatus('ended');
+          return;
+        }
+        if (type === 'lock' || type === 'locked' || type === 'state') {
+          if (typeof msg['locked'] === 'boolean') setLocked(msg['locked']);
+          if (msg['ended'] === true) setStatus('ended');
+          return;
+        }
+        const op = recordOf(msg['op']);
+        if (!op) return;
+        if (typeof op['code'] === 'string') {
+          setCode(op['code']);
+        } else if (op['kind'] === 'code_update' && typeof op['content'] === 'string') {
+          setCode(op['content']);
+        }
+        if (typeof op['language'] === 'string') {
+          setLanguage(op['language']);
+        }
+        if (typeof op['prompt'] === 'string') {
+          setPrompt(op['prompt']);
+        }
+        if (op['kind'] === 'lock' || op['kind'] === 'locked') {
+          if (typeof op['locked'] === 'boolean') setLocked(op['locked']);
+          else if (typeof op['value'] === 'boolean') setLocked(op['value']);
+        }
+        if (op['kind'] === 'ended' || op['kind'] === 'session_ended') {
+          setStatus('ended');
         }
       } catch {
         // ignore non-JSON frames
@@ -105,14 +165,13 @@ function InterviewRoom({ token }: { readonly token: string }) {
       ws.close();
       wsRef.current = null;
     };
-  }, [joined, token, guestName]);
+  }, [joined, token]);
 
   const handleCodeChange = (next: string) => {
+    if (readOnly) return;
     setCode(next);
     if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
-      wsRef.current.send(
-        JSON.stringify({ type: 'op', op: { kind: 'code_update', content: next } }),
-      );
+      wsRef.current.send(JSON.stringify({ type: 'op', op: { kind: 'code', code: next } }));
     }
   };
 
@@ -136,10 +195,8 @@ function InterviewRoom({ token }: { readonly token: string }) {
               <Chip tone="accent" icon={<Code2 aria-hidden="true" className="size-3" />}>
                 Live Technical Interview
               </Chip>
-              {session.language && (
-                <span className="min-w-0 break-all font-mono text-xs text-ink2">
-                  {session.language}
-                </span>
+              {language && (
+                <span className="min-w-0 break-all font-mono text-xs text-ink2">{language}</span>
               )}
             </div>
             <h1 className="mt-4 break-words text-xl font-semibold tracking-tight text-ink">
@@ -187,11 +244,15 @@ function InterviewRoom({ token }: { readonly token: string }) {
                   {session.title || 'Interview Canvas'}
                 </h1>
                 <p className={cn(chromeText.xs, 'text-ink3')}>
-                  Participant: {guestName || 'Candidate'} · Language:{' '}
-                  {session.language || 'plaintext'}
+                  Participant: {guestName || 'Candidate'} · Language: {language || 'plaintext'}
                 </p>
               </div>
-              <span role="status">
+              <div className="flex flex-wrap items-center gap-2" role="status">
+                {readOnly && (
+                  <Chip tone="warn" icon={<Lock className="size-3" />}>
+                    {isEnded ? 'Session ended' : 'Read-only'}
+                  </Chip>
+                )}
                 <Chip
                   tone={wsState === 'connected' ? 'good' : 'warn'}
                   icon={
@@ -208,7 +269,7 @@ function InterviewRoom({ token }: { readonly token: string }) {
                       ? 'Connecting…'
                       : 'Offline'}
                 </Chip>
-              </span>
+              </div>
             </div>
             <div className="grid min-w-0 overflow-hidden rounded-[var(--radius)] border border-edge bg-panel lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
               <details open className="min-w-0 border-b border-edge lg:border-e lg:border-b-0">
@@ -216,7 +277,7 @@ function InterviewRoom({ token }: { readonly token: string }) {
                   Problem statement
                 </summary>
                 <div className="max-h-[42dvh] overflow-auto px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap break-words text-ink2 lg:max-h-[65dvh]">
-                  {session.prompt || 'Follow your interviewer’s instructions on the live canvas.'}
+                  {prompt || 'Follow your interviewer’s instructions on the live canvas.'}
                 </div>
               </details>
               <section className="flex min-w-0 flex-col">
@@ -242,6 +303,7 @@ function InterviewRoom({ token }: { readonly token: string }) {
                   autoCapitalize="off"
                   autoCorrect="off"
                   rows={18}
+                  readOnly={readOnly}
                   value={code}
                   onChange={(e) => handleCodeChange(e.target.value)}
                   className={cn(

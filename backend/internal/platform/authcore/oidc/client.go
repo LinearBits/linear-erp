@@ -1,6 +1,7 @@
 package oidc
 
 import (
+	"container/list"
 	"context"
 	"crypto/rand"
 	"encoding/base64"
@@ -12,12 +13,16 @@ import (
 
 	"github.com/coreos/go-oidc/v3/oidc"
 	"golang.org/x/oauth2"
+	"golang.org/x/sync/singleflight"
 
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/safehttp"
 )
 
-const stateTTL = 10 * time.Minute
+const (
+	stateTTL         = 10 * time.Minute
+	maxPendingLogins = 4096
+)
 
 // Config holds OIDC provider settings from environment.
 type Config struct {
@@ -49,6 +54,7 @@ type pendingLogin struct {
 	tenantWorkspace string
 	nonce           string
 	expiresAt       time.Time
+	elem            *list.Element
 }
 
 // Client wraps OIDC discovery, authorization URLs, and code exchange.
@@ -58,19 +64,30 @@ type Client struct {
 	// tenant-configured and its discovery document names the token and JWKS
 	// endpoints, so all of them go through the SSRF-hardened client.
 	httpClient *http.Client
+	initGroup  singleflight.Group
+	maxStates  int
 
-	mu       sync.Mutex
-	provider *oidc.Provider
-	oauth2   oauth2.Config
-	states   map[string]pendingLogin
+	mu         sync.Mutex
+	provider   *oidc.Provider
+	oauth2     oauth2.Config
+	states     map[string]pendingLogin
+	stateOrder list.List
 }
 
 func NewClient(cfg Config) *Client {
 	return &Client{
 		cfg:        cfg,
 		httpClient: safehttp.NewClient(5 * time.Second),
+		maxStates:  maxPendingLogins,
 		states:     make(map[string]pendingLogin),
 	}
+}
+
+func (c *Client) stateCap() int {
+	if c.maxStates > 0 {
+		return c.maxStates
+	}
+	return maxPendingLogins
 }
 
 func (c *Client) Enabled() bool {
@@ -85,19 +102,42 @@ func (c *Client) Label() string {
 }
 
 // init discovers the provider once and returns it with the OAuth2 config for
-// this login's redirect URI. The config is a copy: the redirect URI differs per
-// tenant host, so concurrent logins must not share it.
+// this login's redirect URI. Network discovery runs outside c.mu so slow or
+// unreachable IdPs do not stall concurrent state exchanges, and concurrent cold
+// callers coalesce via singleflight.
 func (c *Client) init(ctx context.Context, redirectURI string) (*oidc.Provider, oauth2.Config, error) {
 	c.mu.Lock()
-	defer c.mu.Unlock()
+	if c.provider != nil {
+		provider := c.provider
+		oauth2Cfg := c.oauth2
+		c.mu.Unlock()
+		oauth2Cfg.RedirectURL = redirectURI
+		return provider, oauth2Cfg, nil
+	}
+	httpClient := c.httpClient
+	c.mu.Unlock()
 
-	if c.provider == nil {
-		provider, err := oidc.NewProvider(oidc.ClientContext(ctx, c.httpClient), strings.TrimRight(c.cfg.Issuer, "/"))
-		if err != nil {
-			err = fmt.Errorf("oidc discovery: %w", err)
-			logging.LogInfraFailure(ctx, "auth.oidc.discovery_failed", "auth.oidc.Client.init", "discovery", err)
-			return nil, oauth2.Config{}, err
+	if err := ctx.Err(); err != nil {
+		return nil, oauth2.Config{}, err
+	}
+
+	issuer := strings.TrimRight(c.cfg.Issuer, "/")
+	ch := c.initGroup.DoChan("init", func() (any, error) {
+		c.mu.Lock()
+		if c.provider != nil {
+			p := c.provider
+			c.mu.Unlock()
+			return p, nil
 		}
+		c.mu.Unlock()
+
+		discoverCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+		defer cancel()
+		provider, err := oidc.NewProvider(oidc.ClientContext(discoverCtx, httpClient), issuer)
+		if err != nil {
+			return nil, err
+		}
+		c.mu.Lock()
 		c.provider = provider
 		c.oauth2 = oauth2.Config{
 			ClientID:     c.cfg.ClientID,
@@ -105,10 +145,27 @@ func (c *Client) init(ctx context.Context, redirectURI string) (*oidc.Provider, 
 			Endpoint:     provider.Endpoint(),
 			Scopes:       []string{oidc.ScopeOpenID, "profile", "email"},
 		}
+		c.mu.Unlock()
+		return provider, nil
+	})
+
+	select {
+	case <-ctx.Done():
+		return nil, oauth2.Config{}, ctx.Err()
+	case res := <-ch:
+		if res.Err != nil {
+			err := fmt.Errorf("oidc discovery: %w", res.Err)
+			logging.LogInfraFailure(ctx, "auth.oidc.discovery_failed", "auth.oidc.Client.init", "discovery", err)
+			return nil, oauth2.Config{}, err
+		}
 	}
+
+	c.mu.Lock()
+	provider := c.provider
 	oauth2Cfg := c.oauth2
+	c.mu.Unlock()
 	oauth2Cfg.RedirectURL = redirectURI
-	return c.provider, oauth2Cfg, nil
+	return provider, oauth2Cfg, nil
 }
 
 // BeginLogin returns an authorization URL and opaque state for the browser redirect.
@@ -141,14 +198,14 @@ func (c *Client) BeginLogin(
 		return "", "", err
 	}
 
+	now := time.Now()
 	c.mu.Lock()
-	c.pruneLocked(time.Now())
-	c.states[state] = pendingLogin{
+	c.putStateLocked(state, pendingLogin{
 		redirectURI:     redirectURI,
 		tenantWorkspace: strings.TrimSpace(tenantWorkspace),
 		nonce:           nonce,
-		expiresAt:       time.Now().Add(stateTTL),
-	}
+		expiresAt:       now.Add(stateTTL),
+	}, now)
 	c.mu.Unlock()
 
 	return oauth2Cfg.AuthCodeURL(
@@ -188,6 +245,9 @@ func (c *Client) Exchange(ctx context.Context, state, code string) (*ExchangeRes
 	c.mu.Lock()
 	pending, ok := c.states[state]
 	if ok {
+		if pending.elem != nil {
+			c.stateOrder.Remove(pending.elem)
+		}
 		delete(c.states, state)
 	}
 	c.mu.Unlock()
@@ -274,10 +334,55 @@ func emailVerified(claim *bool, trustProvider bool) bool {
 	return trustProvider
 }
 
+func (c *Client) putStateLocked(state string, p pendingLogin, now time.Time) {
+	c.pruneLocked(now)
+	if old, exists := c.states[state]; exists {
+		if old.elem != nil {
+			c.stateOrder.Remove(old.elem)
+		}
+		delete(c.states, state)
+	}
+	capLimit := c.stateCap()
+	for len(c.states) >= capLimit {
+		front := c.stateOrder.Front()
+		if front == nil {
+			for k := range c.states {
+				delete(c.states, k)
+				break
+			}
+			continue
+		}
+		evictKey := front.Value.(string)
+		c.stateOrder.Remove(front)
+		delete(c.states, evictKey)
+	}
+	p.elem = c.stateOrder.PushBack(state)
+	c.states[state] = p
+}
+
 func (c *Client) pruneLocked(now time.Time) {
-	for k, v := range c.states {
+	for front := c.stateOrder.Front(); front != nil; {
+		next := front.Next()
+		k := front.Value.(string)
+		v, ok := c.states[k]
+		if !ok {
+			c.stateOrder.Remove(front)
+			front = next
+			continue
+		}
 		if now.After(v.expiresAt) {
+			c.stateOrder.Remove(front)
 			delete(c.states, k)
+			front = next
+			continue
+		}
+		break
+	}
+	if len(c.states) > c.stateOrder.Len() {
+		for k, v := range c.states {
+			if v.elem == nil && now.After(v.expiresAt) {
+				delete(c.states, k)
+			}
 		}
 	}
 }

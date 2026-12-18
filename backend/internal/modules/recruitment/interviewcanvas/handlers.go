@@ -332,10 +332,6 @@ type wsInbound struct {
 	Op   json.RawMessage `json:"op,omitempty"`
 }
 
-type wsOpProbe struct {
-	Kind string `json:"kind"`
-}
-
 // ServeWS authenticates (JWT subprotocol = interviewer, otherwise guest),
 // upgrades, and runs the interview room protocol: join/room_state handshake,
 // op relay with server-side role gating, keepalive, and leave broadcasts.

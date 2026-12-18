@@ -66,3 +66,28 @@ func TestSlice(t *testing.T) {
 		t.Fatal("expected empty slice past the end")
 	}
 }
+
+func TestUnpagedClearsExplicitPage(t *testing.T) {
+	paged := WithResolved(context.Background(), 2, 5)
+	if _, _, ok := Requested(paged); !ok {
+		t.Fatal("expected explicit page on paged context")
+	}
+	unpaged := Unpaged(paged)
+	if _, _, ok := Requested(unpaged); ok {
+		t.Fatal("expected Unpaged to strip explicit page request")
+	}
+	calls := 0
+	got, err := SelectPage(unpaged, func(limit, offset int32) ([]int, error) {
+		calls++
+		if calls == 1 {
+			return make([]int, limit), nil
+		}
+		return []int{99}, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if calls != 2 || len(got) != InternalScanBatch+1 {
+		t.Fatalf("expected unpaged multi-batch scan, got calls=%d len=%d", calls, len(got))
+	}
+}

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ErpApiError } from '@erp-platform/api/http';
 import { ReturnSheet } from './ReturnSheet';
 
 const state = vi.hoisted(() => ({
@@ -61,7 +62,13 @@ afterEach(() => {
   cleanup();
   state.reads.clear();
   state.errors.clear();
-  state.callErpFunction.mockClear();
+  state.callErpFunction.mockReset();
+  state.callErpFunction.mockImplementation(async () => ({
+    return_id: 'return-1',
+    return_number: 'RET-1',
+    net_refund: 10,
+    refunds: [],
+  }));
   state.announce.mockClear();
   state.putOfflineEntry.mockClear();
   state.queued = [];
@@ -204,5 +211,78 @@ describe('ReturnSheet', () => {
         screen.getByText(/A refund of this sale is waiting in the offline queue/),
       ).toBeTruthy();
     });
+  });
+
+  it('preserves cashier return quantities and open manager approval across background sale refreshes', async () => {
+    const cashSaleV1 = {
+      ...SALE,
+      payment_method: 'cash',
+      total: 20,
+      items: [{ product_id: 'p1', product_name: 'Mug', quantity: 2, unit_price: 10 }],
+    };
+    state.reads.set('entity:Sale:pos-return-recent:', { items: [cashSaleV1], total: 1 });
+    state.reads.set('entity:Sale:record:', cashSaleV1);
+    state.reads.set('pos:return-preview:', {
+      valid: true,
+      reason: '',
+      issues: [],
+      subtotal: 10,
+      tax: 0,
+      fee: 0,
+      net: 10,
+    });
+    state.callErpFunction.mockImplementation(async (fn: string) => {
+      if (fn === 'processReturn') {
+        throw new ErpApiError('Refund exceeds cashier limit', 403, 'forbidden', {
+          reason: 'approval_required',
+          approval_action: 'process_return',
+          amount: 10,
+        });
+      }
+      return {
+        return_id: 'return-1',
+        return_number: 'RET-1',
+        net_refund: 10,
+        refunds: [],
+      };
+    });
+
+    const view = render(
+      <ReturnSheet
+        session={{ id: 'sess-1', register_id: 'reg-1' }}
+        currency="USD"
+        onClose={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /POS-1/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'One more Mug' }));
+    expect(screen.getByRole('button', { name: /Refund \$10\.00/ })).toBeTruthy();
+
+    fireEvent.submit(screen.getByRole('textbox', { name: 'Notes' }).closest('form')!);
+    await settle();
+
+    // Manager approval prompt is now open.
+    expect(screen.getByText('Refund over the limit')).toBeTruthy();
+
+    // Simulate background useErpResource refresh producing a brand-new Sale object & items array.
+    const cashSaleV2 = {
+      ...cashSaleV1,
+      updated_at: '2026-11-18T10:05:00Z',
+      items: [{ product_id: 'p1', product_name: 'Mug', quantity: 2, unit_price: 10 }],
+    };
+    state.reads.set('entity:Sale:record:', cashSaleV2);
+    view.rerender(
+      <ReturnSheet
+        session={{ id: 'sess-1', register_id: 'reg-1' }}
+        currency="USD"
+        onClose={vi.fn()}
+      />,
+    );
+    await settle();
+
+    // Both the cashier's picked return quantity ($10.00 refund) and manager approval prompt survive!
+    expect(screen.getByRole('button', { name: /Refund \$10\.00/ })).toBeTruthy();
+    expect(screen.getByText('Refund over the limit')).toBeTruthy();
   });
 });

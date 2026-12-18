@@ -206,3 +206,35 @@ def test_forecast_rejects_non_forecasting_estimator() -> None:
         _ForecastTask().build_model(
             _forecast_dataset(), TaskConfig(estimator="classification.logistic_regression")
         )
+
+
+def test_cpu_forecast_predict_invokes_model_once_and_matches_single_series() -> None:
+    task = _ForecastTask()
+    dataset = _forecast_dataset()
+    config = TaskConfig(estimator="forecast.ridge_direct", val_split=0.2)
+    model, _ = task.fit(task.build_model(dataset, config), dataset, config)
+
+    calls = 0
+    orig_predict = model.predict
+
+    def counting_predict(x):
+        nonlocal calls
+        calls += 1
+        return orig_predict(x)
+
+    model.predict = counting_predict  # type: ignore[method-assign]
+    batched = task.predict(model, dataset).frame
+    assert calls == 1
+
+    model.predict = orig_predict  # type: ignore[method-assign]
+    for sid in ["s0", "s1", "s2"]:
+        single_ds = Dataset(
+            dataset.frame[dataset.frame["series_id"] == sid].copy(),
+            dataset.spec,
+            kind="timeseries",
+        )
+        single_row = task.predict(model, single_ds).frame.iloc[0]
+        batch_row = batched[batched["series_id"] == sid].iloc[0]
+        np.testing.assert_allclose(batch_row["prediction"], single_row["prediction"], rtol=1e-6)
+        assert batch_row["forecast"] == single_row["forecast"]
+        assert batch_row["forecast_start"] == single_row["forecast_start"]
