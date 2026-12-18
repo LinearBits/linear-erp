@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/LinearBits/linear-bits/shared/pgkit"
 	"github.com/LinearBits/linear-erp/internal/pkg/entityid"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/store"
@@ -308,7 +309,12 @@ func (s *EntityStore) SoftDelete(ctx context.Context, tenantID, companyID, id st
 }
 
 func (s *EntityStore) SoftDeleteWhere(ctx context.Context, whereSQL string, args []any) (int64, error) {
-	tag, err := s.Querier(ctx).Exec(ctx, fmt.Sprintf("UPDATE %s SET deleted_at = NOW(), updated_at = NOW() WHERE %s", s.table, whereSQL), args...)
+	tbl, err := pgkit.QuoteTableRef(s.table)
+	if err != nil {
+		return 0, err
+	}
+	q := pgkit.FormatSQL("UPDATE %s SET deleted_at = NOW(), updated_at = NOW() WHERE %s", tbl, pgkit.LiteralSQL(whereSQL))
+	tag, err := s.Querier(ctx).Exec(ctx, q.SQL(), args...)
 	if err != nil {
 		return 0, err
 	}
@@ -316,7 +322,12 @@ func (s *EntityStore) SoftDeleteWhere(ctx context.Context, whereSQL string, args
 }
 
 func (s *EntityStore) HardDeleteWhere(ctx context.Context, whereSQL string, args []any) (int64, error) {
-	tag, err := s.Querier(ctx).Exec(ctx, fmt.Sprintf("DELETE FROM %s WHERE %s", s.table, whereSQL), args...)
+	tbl, err := pgkit.QuoteTableRef(s.table)
+	if err != nil {
+		return 0, err
+	}
+	q := pgkit.FormatSQL("DELETE FROM %s WHERE %s", tbl, pgkit.LiteralSQL(whereSQL))
+	tag, err := s.Querier(ctx).Exec(ctx, q.SQL(), args...)
 	if err != nil {
 		return 0, err
 	}

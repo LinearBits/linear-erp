@@ -19,7 +19,7 @@ var dynamicSQLFmtPattern = regexp.MustCompile(`(?i)\b(SELECT|INSERT\s+INTO|UPDAT
 // under internal/adapters/repository/postgres so new dynamic queries must use
 // github.com/LinearBits/linear-bits/shared/pgkit (Ident / SafeFragment).
 // Lower this number as sites migrate; never raise it.
-const maxDynamicSQLSites = 15
+const maxDynamicSQLSites = 13
 
 func TestDynamicSQL_ShrinkOnlyRatchet(t *testing.T) {
 	root := filepath.Join("..", "..", "internal", "adapters", "repository", "postgres")
