@@ -116,7 +116,19 @@ func (s *DefaultService) checkCreditNoteWindow(ctx context.Context, companyID st
 		return nil
 	}
 	today := localAccountingDay(now, s.companyLocation(ctx, companyID))
-	if s.accountingDay(ctx, companyID, dated, true).Before(today.AddDate(0, 0, -settings.CreditNoteWindowDays)) {
+	invoiceDay := s.accountingDay(ctx, companyID, dated, true)
+	daysOld := int(today.Sub(invoiceDay).Hours() / 24)
+	if daysOld < 0 {
+		daysOld = 0
+	}
+	if policy := evaluateCreditNotePolicy(ctx, conv.ToFloat64(data["total"]), daysOld, conv.AsString(data["reason"])); policy.usedLogic && !policy.allowed {
+		msg := "credit note is not allowed under company credit-note policy"
+		if policy.reason != "" {
+			msg += " (" + strings.ReplaceAll(policy.reason, "_", " ") + ")"
+		}
+		return apperr.Validation(msg)
+	}
+	if invoiceDay.Before(today.AddDate(0, 0, -settings.CreditNoteWindowDays)) {
 		return apperr.Validation(fmt.Sprintf(
 			"this invoice is more than %d days old; the company takes credit notes within %d days of the invoice (Settings, Sales & CRM)",
 			settings.CreditNoteWindowDays, settings.CreditNoteWindowDays))

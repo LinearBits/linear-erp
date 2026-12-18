@@ -437,8 +437,24 @@ func (s *Service) onReturnCompleted(ctx context.Context, evt events.Event) error
 		if listErr != nil {
 			return listErr
 		}
+		policyCtx, decisions := logicinvoke.WithDecisions(txCtx)
 		for _, c := range planReturnClawbacks(entries, returnID, returnNet, decimals) {
+			policy := evaluateCommissionClawbackPolicy(policyCtx, 0, false, reason, -c.Amount)
+			if policy.usedLogic {
+				if !policy.allowed || policy.pct <= 0 {
+					continue
+				}
+				if policy.pct < 100 {
+					c.Amount = money.Round(c.Amount*(policy.pct/100), decimals)
+					if c.Amount == 0 {
+						continue
+					}
+				}
+			}
 			payload := clawbackPayload(c, scope, commissionstypes.EntryTypeReturnClawback, returnID, reason)
+			if raw, ok := logicinvoke.PayloadWithDecisions(payload["raw_payload"], decisions.List()); ok {
+				payload["raw_payload"] = raw
+			}
 			created, createErr := crudPort.Create(txCtx, entityCommissionEntry, payload)
 			if createErr != nil {
 				return createErr

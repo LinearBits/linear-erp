@@ -2,7 +2,7 @@
   {
     "id": "pack.retail",
     "name": "Retail starter pack",
-    "description": "A shop with a till: strict checkout, thermal receipts, promotion stacking and low-stock reorder.",
+    "description": "A shop with a till: strict checkout, thermal receipts, promotion stacking, cash check, refund review, and low-stock reorder.",
     "industries": [
       "retail"
     ],
@@ -11,13 +11,17 @@
       "inventory",
       "sales",
       "promotions",
-      "loyalty"
+      "loyalty",
+      "returns"
     ],
     "bundle_ids": [
       "doc.receipt.thermal",
       "logic.pos.checkout.validate",
       "logic.promotions.stack",
-      "wf.low.stock.reorder"
+      "wf.low.stock.reorder",
+      "wf.low.stock.auto.po",
+      "wf.pos.cash.check",
+      "wf.return.refund.review"
     ],
     "version": "1.0.2",
     "status": "published"
@@ -39,7 +43,8 @@
     "bundle_ids": [
       "doc.receipt.thermal",
       "logic.pos.checkout.validate",
-      "logic.promotions.stack"
+      "logic.promotions.stack",
+      "wf.pos.cash.check"
     ],
     "version": "1.0.2",
     "status": "published"
@@ -47,7 +52,7 @@
   {
     "id": "pack.wholesale",
     "name": "Wholesale starter pack",
-    "description": "A trade counter with A4 receipts, discount approval thresholds, purchasing and a welcome for new customers.",
+    "description": "A trade counter with A4 receipts, discount approval thresholds, purchasing and VIP/trade customer onboarding.",
     "industries": [
       "wholesale"
     ],
@@ -56,11 +61,70 @@
       "inventory",
       "sales",
       "purchasing",
-      "vendors"
+      "vendors",
+      "b2b"
     ],
     "bundle_ids": [
       "doc.receipt.a4",
       "logic.sales.discount.approval",
+      "wf.customer.onboarding",
+      "wf.vip.customer.onboarding"
+    ],
+    "version": "1.0.2",
+    "status": "published"
+  },
+  {
+    "id": "pack.ecommerce",
+    "name": "Online store starter pack",
+    "description": "E-commerce storefront readiness: fulfillment handoff, RMA decision-table triage, reorder policy, tax, and failed-payment dunning.",
+    "industries": [
+      "ecommerce",
+      "online"
+    ],
+    "required_modules": [
+      "catalog",
+      "inventory",
+      "sales",
+      "promotions",
+      "returns",
+      "rma",
+      "tax",
+      "subscriptions",
+      "support"
+    ],
+    "bundle_ids": [
+      "doc.receipt.a4",
+      "logic.promotions.stack",
+      "wf.online.order.fulfillment",
+      "wf.rma.eligibility.triage",
+      "wf.low.stock.auto.po",
+      "wf.payment.failed.dunning"
+    ],
+    "version": "1.0.2",
+    "status": "published"
+  },
+  {
+    "id": "pack.services",
+    "name": "Appointments & hospitality pack",
+    "description": "Bookings, table reservations, loyalty, tips, and customer onboarding with till cash variance alerts.",
+    "industries": [
+      "services",
+      "hospitality",
+      "salon"
+    ],
+    "required_modules": [
+      "pos",
+      "bookings",
+      "reservations",
+      "customers",
+      "loyalty",
+      "tips",
+      "support"
+    ],
+    "bundle_ids": [
+      "doc.receipt.thermal",
+      "logic.pos.checkout.validate",
+      "wf.pos.cash.check",
       "wf.customer.onboarding"
     ],
     "version": "1.0.2",

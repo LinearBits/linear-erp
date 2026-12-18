@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 
+	taxservice "github.com/LinearBits/linear-erp/internal/modules/tax/service"
 	"github.com/LinearBits/linear-erp/internal/modules/tax/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
@@ -232,6 +233,26 @@ func (p *taxCalculationPortAdapter) FinalizeDocumentTax(ctx context.Context, inp
 	decimals, err := p.documentDecimals(ctx, input)
 	if err != nil {
 		return nil, err
+	}
+	policy := taxservice.EvaluateTaxDetermineRate(
+		ctx,
+		conv.AsString(evaluated["country_code"]),
+		conv.AsString(evaluated["state_code"]),
+		conv.AsString(evaluated["channel"]),
+		conv.AsString(evaluated["product_category"]),
+		conv.ToBool(evaluated["customer_tax_exempt"]),
+		conv.ToFloat64(evaluated["shipping_amount"]) > 0,
+	)
+	if policy.UsedLogic {
+		if policy.ApplyZeroTax {
+			evaluated["apply_zero_tax"] = true
+			evaluated["shipping_taxable"] = false
+		} else if !policy.TaxableShipping {
+			evaluated["shipping_taxable"] = false
+		}
+		if policy.HasRateOverride && conv.ToBool(evaluated["shipping_taxable"]) {
+			evaluated["shipping_tax_rate"] = policy.RateOverridePct
+		}
 	}
 	result, err := finalizeDocumentTaxOutput(evaluated, decimals)
 	if err != nil {

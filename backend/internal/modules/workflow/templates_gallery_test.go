@@ -36,6 +36,12 @@ var erpTemplateExpectations = map[string]struct {
 	"erp-return-refund-review":      {"return.completed", "returns", requestApprovalType},
 	"erp-task-overdue-escalation":   {"task.overdue", "tasks", conditionType},
 	"erp-price-change-review":       {"product.price_changed", "catalog", conditionType},
+	"erp-low-stock-auto-po":         {"stock.low", "inventory", businessRuleType},
+	"erp-high-value-sale-alert":     {"sale.created", "sales", conditionType},
+	"erp-online-order-fulfillment":  {"sales_order.confirmed", "sales", conditionType},
+	"erp-rma-eligibility-triage":    {"rma.submitted", "returns", businessRuleType},
+	"erp-payment-failed-dunning":    {"payment.failed", "finance", businessRuleType},
+	"erp-vip-customer-welcome":      {"customer.created", "customers", conditionType},
 }
 
 // Every template the gallery offers must be something the studio can open and

@@ -178,6 +178,13 @@ func (s *Service) PayoutTips(ctx context.Context, req tipstypes.PayoutTipsReques
 			return apperr.Validation("the employee's unpaid tips total zero")
 		}
 		amount := total.InexactFloat64()
+		if policy := EvaluateTipGuardPolicy(txCtx, "payout", 0, 0, amount); policy.usedLogic && !policy.allowed {
+			msg := "tip payout is blocked by company tips policy"
+			if policy.reason != "" {
+				msg += " (" + strings.ReplaceAll(policy.reason, "_", " ") + ")"
+			}
+			return apperr.Validation(msg)
+		}
 		desc := "Tip payout to employee " + in.EmployeeID + " up to " + in.UpTo.Format(time.DateOnly)
 		if in.Notes != "" {
 			desc += ": " + in.Notes
