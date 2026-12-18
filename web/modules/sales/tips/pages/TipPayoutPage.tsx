@@ -21,7 +21,13 @@ import { ErpSection, ErpStack, SplitView } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
 import { StatTile } from '@erp/components/charts/StatParts';
-import { companyDay, decimalsOf, owedByEmployee, owedSummary } from '../lib/pool';
+import {
+  companyDay,
+  countExcludedCurrencies,
+  decimalsOf,
+  owedByEmployee,
+  owedSummary,
+} from '../lib/pool';
 import { OwedPeopleList } from '../components/OwedPeopleList';
 import { PayoutForm } from '../components/PayoutForm';
 import { PoolCalculator, useTipPool } from '../components/PoolCalculator';
@@ -90,13 +96,17 @@ export default function TipPayoutPage() {
 
   const unpaid = useErpResource('entity:TipEntry:tips-unpaid', loadUnpaid);
   const owed = useMemo(
-    () => owedByEmployee(unpaid.data?.rows ?? [], upTo, decimals),
-    [unpaid.data, upTo, decimals],
+    () => owedByEmployee(unpaid.data?.rows ?? [], upTo, decimals, currency),
+    [unpaid.data, upTo, decimals, currency],
+  );
+  const otherCurrencyTips = useMemo(
+    () => countExcludedCurrencies(unpaid.data?.rows ?? [], upTo, currency),
+    [unpaid.data, upTo, currency],
   );
   const summary = useMemo(() => owedSummary(owed, decimals), [owed, decimals]);
   const owedAnyDay = useMemo(
-    () => owedByEmployee(unpaid.data?.rows ?? [], '', decimals).length > 0,
-    [unpaid.data, decimals],
+    () => owedByEmployee(unpaid.data?.rows ?? [], '', decimals, currency).length > 0,
+    [unpaid.data, decimals, currency],
   );
   const dayHidesEveryone = owed.length === 0 && owedAnyDay && upTo < today;
   const pool = useTipPool(owed, summary.total, decimals);
@@ -153,6 +163,14 @@ export default function TipPayoutPage() {
             badgeTone="warning"
             title={`More than ${cap} unpaid tips`}
             description={`The figures cover the latest ${cap}. Pay some out to see the rest.`}
+          />
+        )}
+        {otherCurrencyTips > 0 && (
+          <Notice
+            badge="Mixed currency"
+            badgeTone="warning"
+            title={`${formatCount(otherCurrencyTips)} unpaid ${otherCurrencyTips === 1 ? 'tip' : 'tips'} in another currency`}
+            description={`Only ${currency} tips are summed here so different currencies are not combined. Review the other entries on the tips list.`}
           />
         )}
         {unpaid.error && !unpaid.data ? (

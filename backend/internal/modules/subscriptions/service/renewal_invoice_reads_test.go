@@ -74,6 +74,28 @@ func TestRenewalJob_OpenInvoiceRefsFromFinance(t *testing.T) {
 	}
 }
 
+func TestResolveDunningInputs(t *testing.T) {
+	today := time.Date(2026, 12, 18, 0, 0, 0, 0, time.UTC)
+	next := time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
+	oldest := time.Date(2026, 11, 3, 14, 30, 0, 0, time.UTC)
+
+	attempts, days := resolveDunningInputs(plugincaps.SubscriptionOverdueSummary{
+		HasOverdue:    true,
+		OverdueCount:  3,
+		OldestDueDate: &oldest,
+	}, next, today)
+	if attempts != 3 || days != 45 {
+		t.Fatalf("got attempts=%d days=%d, want 3 and 45", attempts, days)
+	}
+
+	fallbackAttempts, fallbackDays := resolveDunningInputs(plugincaps.SubscriptionOverdueSummary{
+		HasOverdue: true,
+	}, next, today)
+	if fallbackAttempts != 1 || fallbackDays != 8 {
+		t.Fatalf("fallback got attempts=%d days=%d, want 1 and 8", fallbackAttempts, fallbackDays)
+	}
+}
+
 // Without finance no subscription has an open invoice: the scan and the
 // overdue check go on with none instead of failing the run.
 func TestRenewalJob_WithoutFinanceNoInvoices(t *testing.T) {

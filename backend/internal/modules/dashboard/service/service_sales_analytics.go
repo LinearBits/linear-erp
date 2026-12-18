@@ -274,7 +274,11 @@ func analyticsDays(req types.SalesAnalyticsRequest, now time.Time, loc *time.Loc
 		maxDays = salesAnalyticsMaxDaysWeekly
 	}
 	if to.Sub(from) >= time.Duration(maxDays)*24*time.Hour {
-		return from, to, apperr.Validation("a " + granularity + " sales analytics window is at most " + strconv.Itoa(maxDays) + " days")
+		article := "a"
+		if granularity == "hourly" {
+			article = "an"
+		}
+		return from, to, apperr.Validation(article + " " + granularity + " sales analytics window is at most " + strconv.Itoa(maxDays) + " days")
 	}
 	return from, to, nil
 }

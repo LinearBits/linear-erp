@@ -167,12 +167,17 @@ func (s *DefaultService) salesOrderOverdueReason(ctx context.Context, order map[
 		return "", nil
 	}
 	cutoff := now.AddDate(0, 0, -holdDays)
+	companyID := strings.TrimSpace(conv.AsString(order["company_id"]))
 	const pageSize int32 = 200
 	for offset := int32(0); ; offset += pageSize {
-		rows, _, err := s.Repo().List(ctx, "Invoice", map[string]any{
+		filter := map[string]any{
 			"customer_id": customerID, "invoice_type": "sales", "balance_due": map[string]any{"$gt": 0},
 			"__fields": []string{"id", "status", "due_at", "invoice_date", "created_at", "balance_due", "company_id"}, "__skip_total": true,
-		}, pageSize, offset)
+		}
+		if companyID != "" {
+			filter["company_id"] = companyID
+		}
+		rows, _, err := s.Repo().List(ctx, "Invoice", filter, pageSize, offset)
 		if err != nil {
 			return "", err
 		}

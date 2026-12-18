@@ -15,16 +15,21 @@ import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { BreakdownList, StatTile } from '@erp/components/charts/StatParts';
 import { TrendChart } from '@erp/components/charts/TrendChart';
 import { shareOfMax, type TopProduct } from '@erp/kit/salesAnalytics';
-import { dayRangeLabel } from '@erp/kit/days';
+import { dayRangeLabel, localIsoDay } from '@erp/kit/days';
 import { formatCount, formatMoney, formatQuantity } from '@erp/kit/format';
 import { sortRowsBy } from '@erp/kit/sort';
 import {
   DEFAULT_REPORT_GRANULARITY,
+  DEFAULT_REPORT_RANGE,
+  fallbackRangeForGranularity,
+  granularityForRange,
+  rangeFitsGranularity,
   REPORT_GRANULARITIES,
   shapeSalesReport,
   type CashierRow,
   type RawSalesAnalytics,
   type ReportGranularity,
+  type ReportRange,
   type SalesReportView,
 } from '../lib/salesReport';
 import { EmptyPanel, ReportLoading } from '../ui/ReportParts';
@@ -207,6 +212,13 @@ function ReportBody({
                 valueLabel="Net revenue"
                 formatValue={money}
                 formatAxis={(value) => formatMoney(value, currency, true)}
+                periodLabel={
+                  view.granularity === 'hourly'
+                    ? 'hour'
+                    : view.granularity === 'weekly'
+                      ? 'week'
+                      : 'day'
+                }
               />
             </ErpSection>
           )}
@@ -350,7 +362,7 @@ function ReportBody({
 
 /** `/erp/reports/sales`: sales, returns and takings by hour, day, or week across locations and registers. */
 export default function SalesReportPage() {
-  const [granularity, setGranularity] = useQueryParam<ReportGranularity>(
+  const [rawGranularity, setGranularity] = useQueryParam<ReportGranularity>(
     'granularity',
     DEFAULT_REPORT_GRANULARITY,
     { allowed: GRANULARITY_VALUES },
@@ -359,9 +371,54 @@ export default function SalesReportPage() {
   const [registerId, setRegisterId] = useQueryParam('register', '');
   const [compare, setCompare] = useState(false);
 
-  const rangeState = useReportRange({ granularity });
+  const today = localIsoDay();
+  const baseRangeState = useReportRange({ granularity: rawGranularity });
+  const granularity: ReportGranularity =
+    baseRangeState.range === 'custom'
+      ? rawGranularity
+      : granularityForRange(baseRangeState.range, rawGranularity, today);
+  const rangeState = useMemo(() => {
+    const pickRange = (next: ReportRange) => {
+      if (next === 'custom') {
+        baseRangeState.pickRange(next);
+        return;
+      }
+      const nextGranularity = granularityForRange(next, granularity, today);
+      if (nextGranularity !== rawGranularity) {
+        baseRangeState.update({
+          range: next === DEFAULT_REPORT_RANGE ? null : next,
+          from: null,
+          to: null,
+          granularity: nextGranularity === DEFAULT_REPORT_GRANULARITY ? null : nextGranularity,
+        });
+        return;
+      }
+      baseRangeState.pickRange(next);
+    };
+    return { ...baseRangeState, pickRange };
+  }, [baseRangeState, granularity, rawGranularity, today]);
   const { reportWindow } = rangeState;
   const currency = useErpCurrency();
+
+  const onGranularityChange = (next: ReportGranularity) => {
+    if (
+      rangeState.range !== 'custom' &&
+      !rangeFitsGranularity(rangeState.range, next, today)
+    ) {
+      const nextRange = fallbackRangeForGranularity(next);
+      rangeState.update(
+        {
+          granularity: next === DEFAULT_REPORT_GRANULARITY ? null : next,
+          range: nextRange === DEFAULT_REPORT_RANGE ? null : nextRange,
+          from: null,
+          to: null,
+        },
+        { push: true },
+      );
+      return;
+    }
+    setGranularity(next, { push: true });
+  };
 
   const locations = useErpResource('entity:Warehouse:sales-report-filter', (signal) =>
     listEntities('Warehouse', { size: 100, sort: 'name', fields: ['id', 'name', 'code'], signal }),
@@ -477,7 +534,7 @@ export default function SalesReportPage() {
             label="Report granularity"
             options={REPORT_GRANULARITIES}
             value={granularity}
-            onChange={(next) => setGranularity(next, { push: true })}
+            onChange={onGranularityChange}
           />
           {locationRows.length > 0 && (
             <Field label="Location" dense>

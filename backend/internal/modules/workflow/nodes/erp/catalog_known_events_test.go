@@ -16,7 +16,7 @@ import (
 // TestStudioContractFixture writes), with a label, a sentence and a sample
 // trigger event for each entry.
 func TestKnownEventsCountBaseline(t *testing.T) {
-	const expected = 119
+	const expected = 129
 	if len(KnownEvents) != expected {
 		t.Fatalf("KnownEvents count = %d, want %d (regenerate the studio contract fixture and add the studio label, sentence and sample)", len(KnownEvents), expected)
 	}
@@ -104,6 +104,9 @@ const (
 	catalogService    = "modules/catalog/service/service_impl.go"
 	employeeService   = "modules/hr/service/service.go"
 	rmaModule         = "modules/rma/module.go"
+	promotionsService = "modules/promotions/service/service.go"
+	supportModule     = "modules/support/module.go"
+	ticketsModule     = "modules/tickets/module.go"
 	crudRecords       = "platform/crud/record_events.go"
 	purchaseOrders    = "modules/purchasing/service/service.go"
 	rfqServices       = "modules/purchasing/service/rfq.go"
@@ -138,6 +141,16 @@ var knownEventEmitSites = map[events.Type]emitSite{
 	events.RmaSubmitted:        {file: rmaModule, reach: rmaActions},
 	events.RmaApproved:         {file: rmaModule, reach: rmaActions},
 	events.RmaRejected:         {file: rmaModule, reach: rmaActions},
+	events.PromotionLaunched:   {file: promotionsService, reach: "promotion status transitions to active update the row through the Promotion CRUD service"},
+	events.PromotionPaused:     {file: promotionsService, reach: "promotion status transitions to paused update the row through the Promotion CRUD service"},
+	events.PromotionExpired:    {file: promotionsService, reach: "promotion status transitions to expired update the row through the Promotion CRUD service"},
+	events.PromotionCancelled:  {file: promotionsService, reach: "promotion status transitions to cancelled update the row through the Promotion CRUD service"},
+	events.SupportCaseCreated:  {file: supportModule, reach: entityAPICreates},
+	events.SupportCaseResolved: {file: supportModule, reach: "support case status transitions to resolved update the row through the SupportCase CRUD service"},
+	events.SupportCaseClosed:   {file: supportModule, reach: "support case status transitions to closed update the row through the SupportCase CRUD service"},
+	events.TicketCreated:       {file: ticketsModule, reach: entityAPICreates},
+	events.TicketResolved:      {file: ticketsModule, reach: "ticket status transitions to resolved update the row through the Ticket CRUD service"},
+	events.TicketClosed:        {file: ticketsModule, reach: "ticket status transitions to closed update the row through the Ticket CRUD service"},
 
 	events.StockUpdated:           {file: "modules/inventory/service/service_stock_core_atomic.go"},
 	events.StockAdjusted:          {file: "modules/inventory/service/stock_adjustment_approval.go"},

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"strings"
 
 	taxservice "github.com/LinearBits/linear-erp/internal/modules/tax/service"
 	"github.com/LinearBits/linear-erp/internal/modules/tax/types"
@@ -268,6 +269,15 @@ func (p *taxCalculationPortAdapter) FinalizeDocumentTax(ctx context.Context, inp
 	for _, line := range lines {
 		taxes, _ := line["taxes"].([]map[string]any)
 		ruleLines = append(ruleLines, taxes...)
+	}
+	if shipTax := conv.ToFloat64(result["shipping_tax"]); shipTax > 0 {
+		if shipRuleID := strings.TrimSpace(conv.AsString(evaluated["shipping_tax_rule_id"])); shipRuleID != "" {
+			ruleLines = append(ruleLines, map[string]any{
+				"tax_rule_id": shipRuleID,
+				"tax_amount":  shipTax,
+				"tax_rate":    conv.ToFloat64(evaluated["shipping_tax_rate"]),
+			})
+		}
 	}
 	if err := p.PersistTaxEntriesForOrder(ctx, entityType, entityID, ruleLines); err != nil {
 		return nil, fmt.Errorf("persist tax entries: %w", err)

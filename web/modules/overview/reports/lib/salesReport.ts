@@ -88,6 +88,44 @@ export function presetWindow(range: Exclude<ReportRange, 'custom'>, today: strin
   }
 }
 
+/** Maximum inclusive calendar days allowed for a given report granularity. */
+export function maxDaysForGranularity(granularity: ReportGranularity): number {
+  if (granularity === 'hourly') return MAX_HOURLY_REPORT_DAYS;
+  if (granularity === 'weekly') return MAX_WEEKLY_REPORT_DAYS;
+  return MAX_REPORT_DAYS;
+}
+
+/** True when a preset window fits within the server's cap for `granularity`. */
+export function rangeFitsGranularity(
+  range: Exclude<ReportRange, 'custom'>,
+  granularity: ReportGranularity,
+  today: string,
+): boolean {
+  const win = presetWindow(range, today);
+  const maxDays = maxDaysForGranularity(granularity);
+  return daysBetween(win.from, win.to, maxDays + 1).length <= maxDays;
+}
+
+/** Smallest granularity whose server cap fits `range` (never below `requested`). */
+export function granularityForRange(
+  range: Exclude<ReportRange, 'custom'>,
+  requested: ReportGranularity,
+  today: string,
+): ReportGranularity {
+  if (rangeFitsGranularity(range, requested, today)) return requested;
+  if (rangeFitsGranularity(range, 'daily', today)) return 'daily';
+  return 'weekly';
+}
+
+/** Default preset window to fall back to when switching granularity narrows the max span. */
+export function fallbackRangeForGranularity(
+  granularity: ReportGranularity,
+): Exclude<ReportRange, 'custom'> {
+  if (granularity === 'hourly') return '30d';
+  if (granularity === 'daily') return 'this_year';
+  return '12w';
+}
+
 /** Why a custom window cannot be run, or null when it can. */
 export function customWindowProblem(
   from: string,
@@ -96,12 +134,7 @@ export function customWindowProblem(
 ): string | null {
   if (!isIsoDay(from) || !isIsoDay(to)) return 'Pick a start and an end day.';
   if (from > to) return 'The start day is after the end day.';
-  const maxDays =
-    granularity === 'hourly'
-      ? MAX_HOURLY_REPORT_DAYS
-      : granularity === 'weekly'
-        ? MAX_WEEKLY_REPORT_DAYS
-        : MAX_REPORT_DAYS;
+  const maxDays = maxDaysForGranularity(granularity);
   if (daysBetween(from, to, maxDays + 1).length > maxDays)
     return `A report covers at most ${maxDays} days.`;
   return null;

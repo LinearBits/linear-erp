@@ -5,6 +5,7 @@ import { erpModulePath } from '@erp/erpPaths';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { rescueFocus } from '@erp/components/focusRescue';
 import { ErpSection, ErpStack } from '@erp/components/PageKit';
+import { ruleStudioPath } from '@erp/components/automationIndex';
 import { CardLink } from './links';
 
 /**
@@ -64,6 +65,7 @@ export function ReceivedPanel({
             </CardLink>
           )}
           <CardLink to={erpModulePath('inventory', 'receipts')}>Goods receipts</CardLink>
+          <CardLink to={ruleStudioPath('receiving.variance_policy')}>Variance policy</CardLink>
           <Btn variant="quiet" onClick={onAgain}>
             {againLabel}
           </Btn>

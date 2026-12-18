@@ -48,8 +48,15 @@ func evaluatePOSSessionOpenPolicy(
 		// Settings → POS: a cashier opening with more than this needs a supervisor (0: never).
 		"opening_float_approval_above": rules.OpeningFloatApprovalAbove,
 	}, logicinvoke.Options{RequireFeatureFlag: true})
-	if !r.UsedLogic || r.Error != "" || len(r.Output) == 0 {
+	if !r.UsedLogic {
 		return posSessionOpenPolicy{Allowed: true}
+	}
+	if r.Error != "" || len(r.Output) == 0 {
+		return posSessionOpenPolicy{
+			Allowed:         false,
+			RejectionReason: "session open policy unavailable",
+			UsedLogic:       true,
+		}
 	}
 
 	out := posSessionOpenPolicy{Allowed: true, UsedLogic: true}
@@ -95,8 +102,15 @@ func evaluatePOSSessionClosePolicy(
 	// on every close and on the read-only preview. The recount confirmation
 	// travels in the close request; no run waits for it.
 	r := logicinvoke.Resolve(ctx, posSessionCloseLogicKey, input, logicinvoke.Options{RequireFeatureFlag: true})
-	if !r.UsedLogic || r.Error != "" || len(r.Output) == 0 {
+	if !r.UsedLogic {
 		return fallback
+	}
+	if r.Error != "" || len(r.Output) == 0 {
+		return posSessionClosePolicy{
+			VarianceAction:  "block",
+			RejectionReason: "session close policy unavailable",
+			UsedLogic:       true,
+		}
 	}
 	return mapSessionCloseOutput(r.Output)
 }

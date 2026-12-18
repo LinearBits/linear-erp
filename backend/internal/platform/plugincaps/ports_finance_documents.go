@@ -87,3 +87,16 @@ type FinanceDocumentsPort interface {
 	// the variant itemID when variant is set.
 	InvoicesListItem(ctx context.Context, tenantID, companyID, itemID string, variant bool) (bool, error)
 }
+
+// SubscriptionOverdueSummary summarizes open overdue invoices for dunning rules.
+type SubscriptionOverdueSummary struct {
+	HasOverdue    bool
+	OverdueCount  int
+	OldestDueDate *time.Time
+}
+
+// SubscriptionOverdueSummaryPort is optionally implemented by FinanceDocumentsPort
+// providers to supply the real overdue invoice count and oldest due date.
+type SubscriptionOverdueSummaryPort interface {
+	SubscriptionOverdueSummary(ctx context.Context, tenantID, companyID, subscriptionID string, cutoff time.Time, timezone string) (SubscriptionOverdueSummary, error)
+}

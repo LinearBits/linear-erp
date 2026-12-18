@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { dayMediumLabel } from '@erp/kit/days';
 import {
   companyDay,
+  countExcludedCurrencies,
   decimalMark,
   decimalsOf,
   owedByEmployee,
@@ -49,6 +50,21 @@ describe('tips owed and pooled', () => {
       { employeeId: 'b', count: 1, total: 5, oldest: '2026-11-21' },
       { employeeId: 'a', count: 2, total: 3.3, oldest: '2026-11-18' },
     ]);
+  });
+
+  it('excludes unpaid tips recorded in a different currency so pools never mix currencies', () => {
+    const entries = [
+      { employee_id: 'a', amount: 10, currency: 'USD', status: 'unpaid', tip_date: '2026-11-20' },
+      { employee_id: 'a', amount: 100, currency: 'EGP', status: 'unpaid', tip_date: '2026-11-20' },
+      { employee_id: 'b', amount: 5, status: 'unpaid', tip_date: '2026-11-20' },
+      { employee_id: 'b', amount: 50, currency: 'EUR', status: 'unpaid', tip_date: '2026-11-29' },
+    ];
+    expect(owedByEmployee(entries, '2026-11-28', 2, 'USD')).toEqual([
+      { employeeId: 'a', count: 1, total: 10, oldest: '2026-11-20' },
+      { employeeId: 'b', count: 1, total: 5, oldest: '2026-11-20' },
+    ]);
+    expect(countExcludedCurrencies(entries, '2026-11-28', 'USD')).toBe(1);
+    expect(countExcludedCurrencies(entries, '', 'USD')).toBe(2);
   });
 
   it('splits whole minor units, the remainder to the largest fractions', () => {

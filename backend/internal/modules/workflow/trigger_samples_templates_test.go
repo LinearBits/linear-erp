@@ -151,6 +151,17 @@ func (templateRunFunctions) Call(_ context.Context, function string, _ map[strin
 
 type templateRunMail struct{ messages []platformemail.Message }
 
+type templateRunRules struct{ svc *Service }
+
+func (r templateRunRules) RunBusinessRule(ctx context.Context, ruleKey string, input map[string]any) (nodes.BusinessRuleDecision, error) {
+	bundle := embeddedLogicBundle(ruleKey)
+	out, err := r.svc.evaluateGoldenFixtureInput(ctx, ruleKey, bundle, input)
+	if err != nil {
+		return nodes.BusinessRuleDecision{Error: err.Error()}, nil
+	}
+	return nodes.BusinessRuleDecision{Output: out, Source: "platform"}, nil
+}
+
 func (*templateRunMail) Available() bool { return true }
 
 func (m *templateRunMail) SendMessage(_ context.Context, message platformemail.Message) (string, error) {
@@ -192,6 +203,12 @@ func TestBuiltinTemplates_RunOnTheirSamples(t *testing.T) {
 		"erp-return-refund-review":      {wftypes.StatusCompleted, []string{"Notification"}, 0},
 		"erp-task-overdue-escalation":   {wftypes.StatusWaiting, []string{"Notification"}, 0},
 		"erp-price-change-review":       {wftypes.StatusCompleted, []string{"Notification"}, 0},
+		"erp-low-stock-auto-po":         {wftypes.StatusCompleted, []string{"Task", "Notification"}, 0},
+		"erp-high-value-sale-alert":     {wftypes.StatusCompleted, []string{"Notification", "Task"}, 0},
+		"erp-online-order-fulfillment":  {wftypes.StatusCompleted, []string{"Task", "Notification"}, 0},
+		"erp-rma-eligibility-triage":    {wftypes.StatusCompleted, []string{"Task"}, 0},
+		"erp-payment-failed-dunning":    {wftypes.StatusCompleted, []string{"Notification", "Task"}, 0},
+		"erp-vip-customer-welcome":      {wftypes.StatusCompleted, []string{"Notification"}, 0},
 	}
 	for _, spec := range builtinTemplateSpecs() {
 		expect, known := want[spec.ID]
@@ -208,7 +225,8 @@ func TestBuiltinTemplates_RunOnTheirSamples(t *testing.T) {
 			sample := list[0]
 			crud := &templateRunCRUD{}
 			mail := &templateRunMail{}
-			env := nodes.Env{CRUD: crud, Functions: templateRunFunctions{}, Email: mail, TestRun: true}
+			rules := templateRunRules{svc: newUnitService()}
+			env := nodes.Env{CRUD: crud, Functions: templateRunFunctions{}, Email: mail, Rules: rules, TestRun: true}
 			if sample.Trigger.Kind == "erp_event" {
 				now := time.Now().UTC()
 				env.ERPTrigger = &nodes.ERPTriggerData{

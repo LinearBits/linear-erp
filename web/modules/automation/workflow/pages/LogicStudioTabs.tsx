@@ -1,4 +1,5 @@
-import { History, Play, RotateCcw, Zap } from 'lucide-react';
+import { useState } from 'react';
+import { GitCompare, History, Play, RotateCcw, Zap } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, EmptyState, Field, Notice, TextArea } from '@linearbits/sdk/ui';
 import { ErpColumns, ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
 import { TraceSteps } from '../decision-graph/TraceSteps';
@@ -9,6 +10,8 @@ import type { WorkflowRevision } from '../lib/workflowApi';
 import { JsonBlock } from '../ui/JsonBlock';
 import { ReadGate, type ReadState } from '../ui/ReadGate';
 import { RevisionList } from '../ui/RevisionList';
+import { LogicRevisionDiffSheet } from './LogicRevisionDiffSheet';
+import { LogicScenarioRunner } from './LogicScenarioRunner';
 
 /**
  * The Logic Studio's simulator, revisions, and rule-switch tabs. Like the
@@ -27,6 +30,7 @@ function rulePath(value: unknown) {
 
 export function SimulatorTab({
   ruleKey,
+  sample,
   input,
   result,
   templates,
@@ -40,6 +44,7 @@ export function SimulatorTab({
   onInstall,
 }: {
   readonly ruleKey: string;
+  readonly sample?: Readonly<Record<string, unknown>> | undefined;
   readonly input: string;
   /** The last evaluation's answer (or its error); null before the first. */
   readonly result: { readonly value: unknown } | null;
@@ -56,7 +61,8 @@ export function SimulatorTab({
   readonly onInstall: (template: LogicTemplate) => void;
 }) {
   return (
-    <ErpColumns cols={2}>
+    <ErpStack>
+      <ErpColumns cols={2}>
       <ErpSection
         id="rule-simulator"
         title="Rule simulator"
@@ -164,6 +170,13 @@ export function SimulatorTab({
         </ErpStack>
       </ErpSection>
     </ErpColumns>
+      <LogicScenarioRunner
+        ruleKey={ruleKey}
+        sample={sample}
+        mayEdit={mayEdit}
+        disabled={busy}
+      />
+    </ErpStack>
   );
 }
 
@@ -189,6 +202,9 @@ export function RevisionsTab({
   readonly onRestore: (revision: WorkflowRevision) => void;
   readonly onLiveRestore?: ((revision: WorkflowRevision) => void) | undefined;
 }) {
+  const [diffTarget, setDiffTarget] = useState<WorkflowRevision | null>(null);
+  const diffIndex = diffTarget && revisions ? revisions.findIndex((r) => r.id === diffTarget.id) : -1;
+  const previousRevision = diffIndex >= 0 && revisions ? revisions[diffIndex + 1] : undefined;
   return (
     <ErpSection
       id="rule-revisions"
@@ -213,38 +229,50 @@ export function RevisionsTab({
         ) : (
           <RevisionList
             revisions={revisions}
-            action={
-              mayEdit || (mayPublish && onLiveRestore)
-                ? (rev) => (
-                    <span className="flex flex-wrap items-center gap-1.5">
-                      {mayPublish && onLiveRestore && rev.status !== 'published' && (
-                        <Btn
-                          size="xs"
-                          variant="ghost"
-                          disabled={busy}
-                          onClick={() => onLiveRestore(rev)}
-                        >
-                          Restore live
-                        </Btn>
-                      )}
-                      {mayEdit && (
-                        <Btn
-                          size="xs"
-                          variant="ghost"
-                          disabled={busy}
-                          icon={<RotateCcw aria-hidden="true" className="size-3" />}
-                          onClick={() => onRestore(rev)}
-                        >
-                          Restore to draft
-                        </Btn>
-                      )}
-                    </span>
-                  )
-                : undefined
-            }
+            action={(rev) => (
+              <span className="flex flex-wrap items-center gap-1.5">
+                {rev.content !== undefined && (
+                  <Btn
+                    size="xs"
+                    variant="ghost"
+                    icon={<GitCompare aria-hidden="true" className="size-3" />}
+                    onClick={() => setDiffTarget(rev)}
+                  >
+                    Diff
+                  </Btn>
+                )}
+                {mayPublish && onLiveRestore && rev.status !== 'published' && (
+                  <Btn
+                    size="xs"
+                    variant="ghost"
+                    disabled={busy}
+                    onClick={() => onLiveRestore(rev)}
+                  >
+                    Restore live
+                  </Btn>
+                )}
+                {mayEdit && (
+                  <Btn
+                    size="xs"
+                    variant="ghost"
+                    disabled={busy}
+                    icon={<RotateCcw aria-hidden="true" className="size-3" />}
+                    onClick={() => onRestore(rev)}
+                  >
+                    Restore to draft
+                  </Btn>
+                )}
+              </span>
+            )}
           />
         )}
       </ReadGate>
+      <LogicRevisionDiffSheet
+        revision={diffTarget}
+        baseline={previousRevision?.content ?? {}}
+        baselineLabel={previousRevision ? `v${previousRevision.version}` : 'empty'}
+        onClose={() => setDiffTarget(null)}
+      />
     </ErpSection>
   );
 }

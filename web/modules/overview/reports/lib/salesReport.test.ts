@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   customWindowProblem,
+  fallbackRangeForGranularity,
   fillDaily,
   fillHourly,
   fillWeekly,
+  granularityForRange,
   isReportRange,
   presetWindow,
+  rangeFitsGranularity,
   shapeSalesReport,
 } from './salesReport';
 
@@ -89,6 +92,15 @@ describe('shapeSalesReport', () => {
     expect(customWindowProblem('2026-01-01', '2026-03-01', 'hourly')).toMatch(/31/);
     expect(customWindowProblem('2023-01-01', '2026-03-15', 'weekly')).toBeNull();
     expect(customWindowProblem('2020-01-01', '2026-03-15', 'weekly')).toMatch(/1826/);
+    expect(rangeFitsGranularity('30d', 'hourly', '2026-03-15')).toBe(true);
+    expect(rangeFitsGranularity('12w', 'hourly', '2026-03-15')).toBe(false);
+    expect(rangeFitsGranularity('3y', 'daily', '2026-03-15')).toBe(false);
+    expect(rangeFitsGranularity('3y', 'weekly', '2026-03-15')).toBe(true);
+    expect(granularityForRange('this_year', 'hourly', '2026-03-15')).toBe('daily');
+    expect(granularityForRange('3y', 'hourly', '2026-03-15')).toBe('weekly');
+    expect(granularityForRange('3y', 'daily', '2026-03-15')).toBe('weekly');
+    expect(fallbackRangeForGranularity('hourly')).toBe('30d');
+    expect(fallbackRangeForGranularity('daily')).toBe('this_year');
 
     const hourly = fillHourly(
       [{ hour: '2026-03-15 09:00', date: '2026-03-15', hour_of_day: 9, net: 120, transactions: 3 }],

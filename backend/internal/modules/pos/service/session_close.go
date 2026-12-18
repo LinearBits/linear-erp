@@ -343,10 +343,14 @@ func (s *DefaultService) closeSession(ctx context.Context, sessionID string, in 
 			if err := s.postSessionVariance(txCtx, current.CompanyID, sessionID, res.variance, now); err != nil {
 				return err
 			}
+			movementID := crud.Stringify(movement["id"])
+			if err := s.PublishEventTx(txCtx, events.POSCashAdjusted, current.TenantID, current.CompanyID, movementID, movement); err != nil {
+				return fmt.Errorf("publish cash adjustment event: %w", err)
+			}
 			logging.DomainEvent(
 				txCtx, "pos.cash_movement.created",
 				slog.String("session_id", sessionID),
-				slog.String("movement_id", crud.Stringify(movement["id"])),
+				slog.String("movement_id", movementID),
 			)
 		}
 

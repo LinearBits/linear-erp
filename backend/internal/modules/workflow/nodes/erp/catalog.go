@@ -22,6 +22,18 @@ var KnownEvents = map[string]bool{
 	string(events.RmaSubmitted):        true,
 	string(events.RmaApproved):         true,
 	string(events.RmaRejected):         true,
+	// Promotions
+	string(events.PromotionLaunched):  true,
+	string(events.PromotionPaused):    true,
+	string(events.PromotionExpired):   true,
+	string(events.PromotionCancelled): true,
+	// Support cases and tickets
+	string(events.SupportCaseCreated):  true,
+	string(events.SupportCaseResolved): true,
+	string(events.SupportCaseClosed):   true,
+	string(events.TicketCreated):       true,
+	string(events.TicketResolved):      true,
+	string(events.TicketClosed):        true,
 	// Inventory
 	string(events.StockUpdated):           true,
 	string(events.StockAdjusted):          true,

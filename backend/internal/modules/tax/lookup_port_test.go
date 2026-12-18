@@ -149,3 +149,41 @@ func TestFinalizeDocumentTaxZeroOverrideClearsLineAndShippingTax(t *testing.T) {
 		t.Fatalf("zero-tax document = %+v", zero)
 	}
 }
+
+type capturingPersistTaxService struct {
+	taxableFakeTaxService
+	persisted []map[string]any
+}
+
+func (c *capturingPersistTaxService) PersistTaxEntriesForOrder(_ context.Context, _, _ string, lines []map[string]any) error {
+	c.persisted = append(c.persisted, lines...)
+	return nil
+}
+
+func TestFinalizeDocumentTax_PersistsShippingTaxOnlyWithRuleID(t *testing.T) {
+	withRule := &capturingPersistTaxService{}
+	port := NewTaxCalculationPort(withRule, nil)
+	_, err := port.FinalizeDocumentTax(context.Background(), map[string]any{
+		"entity_type": "sales_order", "entity_id": "so-1", "currency": "USD",
+		"shipping_amount": 20.0, "shipping_tax_rate": 10.0, "shipping_taxable": true,
+		"shipping_tax_rule_id": "rule-ship-1",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(withRule.persisted) != 1 || withRule.persisted[0]["tax_rule_id"] != "rule-ship-1" || withRule.persisted[0]["tax_amount"] != 2.0 {
+		t.Fatalf("persisted = %+v, want shipping tax rule entry of 2.0", withRule.persisted)
+	}
+
+	withoutRule := &capturingPersistTaxService{}
+	port2 := NewTaxCalculationPort(withoutRule, nil)
+	if _, err := port2.FinalizeDocumentTax(context.Background(), map[string]any{
+		"entity_type": "sales_order", "entity_id": "so-2", "currency": "USD",
+		"shipping_amount": 20.0, "shipping_tax_rate": 10.0, "shipping_taxable": true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(withoutRule.persisted) != 0 {
+		t.Fatalf("persisted without rule id = %+v, want empty", withoutRule.persisted)
+	}
+}

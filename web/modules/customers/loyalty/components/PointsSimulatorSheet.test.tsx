@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -28,7 +29,11 @@ afterEach(() => {
 
 describe('PointsSimulatorSheet', () => {
   it('calculates from the form, so Enter in a field runs it', async () => {
-    render(<PointsSimulatorSheet open onClose={vi.fn()} />);
+    render(
+      <MemoryRouter>
+        <PointsSimulatorSheet open onClose={vi.fn()} />
+      </MemoryRouter>,
+    );
     const calculate = screen.getByRole('button', { name: 'Calculate points' });
     expect((calculate as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(screen.getByRole('textbox', { name: 'Customer' }), {

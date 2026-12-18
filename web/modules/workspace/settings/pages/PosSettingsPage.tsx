@@ -90,9 +90,9 @@ const LINKS: readonly SettingsLink[] = [
     icon: CalendarCheck,
   },
   {
-    to: erpModulePath('workflow', 'logic'),
-    label: 'Till rules in Workflows',
-    description: 'Returns, voids and discount rules beyond these limits.',
+    to: `${erpModulePath('workflow', 'logic-studio')}?rule=pos.checkout.validate`,
+    label: 'POS decision tables',
+    description: 'Edit checkout, return, session and overring decision tables in Logic Studio.',
     icon: Table2,
   },
   {

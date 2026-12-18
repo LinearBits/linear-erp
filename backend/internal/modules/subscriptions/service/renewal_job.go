@@ -304,18 +304,27 @@ func (j *RenewalJob) ProcessSubscription(ctx context.Context, id, tenantID, comp
 		// Is an open invoice of the subscription due on a calendar day before
 		// the oldest due date still in grace? Finance reads its due dates by
 		// the company's whole-day rule.
-		var hasOverdue bool
+		var overdue plugincaps.SubscriptionOverdueSummary
 		finance, err := j.financeDocuments(txCtx)
 		if err != nil {
 			return fmt.Errorf("check overdue invoices: %w", err)
 		}
 		if finance != nil {
-			if hasOverdue, err = finance.SubscriptionHasOverdueInvoice(txCtx, tenantID, companyID, id,
-				overdueCutoff(today, graceDays(sub.GraceDays)),
-				validitywindow.Location(sub.Timezone).String()); err != nil {
-				return fmt.Errorf("check overdue invoices: %w", err)
+			cutoff := overdueCutoff(today, graceDays(sub.GraceDays))
+			tz := validitywindow.Location(sub.Timezone).String()
+			if summaryPort, ok := finance.(plugincaps.SubscriptionOverdueSummaryPort); ok {
+				if overdue, err = summaryPort.SubscriptionOverdueSummary(txCtx, tenantID, companyID, id, cutoff, tz); err != nil {
+					return fmt.Errorf("check overdue invoices: %w", err)
+				}
+			} else {
+				has, checkErr := finance.SubscriptionHasOverdueInvoice(txCtx, tenantID, companyID, id, cutoff, tz)
+				if checkErr != nil {
+					return fmt.Errorf("check overdue invoices: %w", checkErr)
+				}
+				overdue.HasOverdue = has
 			}
 		}
+		hasOverdue := overdue.HasOverdue
 		next := today
 		if sub.NextBilling != nil {
 			next = calendarDay(*sub.NextBilling)
@@ -328,9 +337,9 @@ func (j *RenewalJob) ProcessSubscription(ctx context.Context, id, tenantID, comp
 		var dunning dunningPolicyResult
 		var dunningDecisions []byte
 		if hasOverdue {
-			daysOverdue := max(int(today.Sub(next).Hours()/24), 1)
+			failedAttempts, daysOverdue := resolveDunningInputs(overdue, next, today)
 			dunningCtx, decisions := logicinvoke.WithDecisions(txCtx)
-			dunning = evaluateSubscriptionDunningPolicy(dunningCtx, 1, daysOverdue, sub.Amount, sub.BillingCycle)
+			dunning = evaluateSubscriptionDunningPolicy(dunningCtx, failedAttempts, daysOverdue, sub.Amount, sub.BillingCycle)
 			applyDunningPolicyToPlan(&plan, dunning, daysOverdue)
 			if list := decisions.List(); len(list) > 0 {
 				if raw, ok := logicinvoke.PayloadWithDecisions(nil, list); ok {
@@ -394,6 +403,16 @@ WHERE id = $1 AND tenant_id = $2::uuid AND company_id = $3`,
 		return 0, err
 	}
 	return issued, nil
+}
+
+func resolveDunningInputs(overdue plugincaps.SubscriptionOverdueSummary, next, today time.Time) (failedAttempts, daysOverdue int) {
+	dueAnchor := next
+	if overdue.OldestDueDate != nil && !overdue.OldestDueDate.IsZero() {
+		dueAnchor = calendarDay(*overdue.OldestDueDate)
+	}
+	daysOverdue = max(int(today.Sub(dueAnchor).Hours()/24), 1)
+	failedAttempts = max(overdue.OverdueCount, 1)
+	return failedAttempts, daysOverdue
 }
 
 func nullableJSONBytes(b []byte) any {

@@ -202,6 +202,7 @@ export function parseLogicRevisions(raw: unknown): WorkflowRevision[] {
         text(rev['summary']) ||
         'Published rule update',
       createdAt: text(rev['createdAt']) || text(rev['created_at']),
+      ...(rev['content'] !== undefined ? { content: rev['content'] } : {}),
     };
   });
 }

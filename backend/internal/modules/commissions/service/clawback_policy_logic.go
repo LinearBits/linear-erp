@@ -3,8 +3,12 @@ package service
 import (
 	"context"
 	"strings"
+	"time"
 
+	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
 const commissionsClawbackPolicyLogicKey = "commissions.clawback_policy"
@@ -37,4 +41,32 @@ func evaluateCommissionClawbackPolicy(ctx context.Context, daysSinceSale int, al
 		out.reason = reason
 	}
 	return out
+}
+
+func clawbackReturnContext(ctx context.Context, crudPort plugincaps.CRUDPort, saleID string, ret map[string]any, fallbackReason string, now time.Time) (int, string) {
+	returnReason := strings.TrimSpace(crud.Stringify(ret["reason"]))
+	if returnReason == "" {
+		returnReason = fallbackReason
+	}
+	daysSinceSale := 0
+	if sale, saleErr := crudPort.Get(ctx, "Sale", saleID); saleErr == nil && sale != nil {
+		saleAt := firstNonZeroTime(sale["sale_date"], sale["created_at"])
+		retAt := firstNonZeroTime(ret["completed_at"], ret["return_date"], ret["created_at"])
+		if retAt.IsZero() {
+			retAt = now
+		}
+		if !saleAt.IsZero() && retAt.After(saleAt) {
+			daysSinceSale = int(retAt.Sub(saleAt).Hours() / 24)
+		}
+	}
+	return daysSinceSale, returnReason
+}
+
+func firstNonZeroTime(values ...any) time.Time {
+	for _, v := range values {
+		if t := conv.ToTime(v); !t.IsZero() {
+			return t
+		}
+	}
+	return time.Time{}
 }

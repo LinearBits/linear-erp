@@ -267,7 +267,7 @@ var builtinTemplateTextsAr = map[string]string{
 	"Order ready to fulfill?": "هل الطلب جاهز للتجهيز؟",
 	"Pick and pack order": "تجهيز وتغليف الطلب",
 	"Fulfill order {{entity.order_number}} for {{entity.customer_name}}": "جهّز الطلب {{entity.order_number}} للعميل {{entity.customer_name}}",
-	"Order {{entity.order_number}} ({{entity.total}} {{entity.currency}}) is confirmed. Pick, pack, and dispatch items.": "تم تأكيد الطلب {{entity.order_number}} ({{entity.total}} {{entity.currency}}). اجمع الأصناف وغلّفها وأرسلها.",
+	"Order {{entity.order_number}} ({{entity.total}}) is confirmed. Pick, pack, and dispatch items.": "تم تأكيد الطلب {{entity.order_number}} ({{entity.total}}). اجمع الأصناف وغلّفها وأرسلها.",
 	"Confirmed order ready: {{entity.order_number}}": "طلب مؤكد جاهز: {{entity.order_number}}",
 	"A pick-and-pack fulfillment task was created for {{entity.customer_name}} ({{entity.order_number}}).": "تم إنشاء مهمة تجهيز وتغليف للعميل {{entity.customer_name}} ({{entity.order_number}}).",
 

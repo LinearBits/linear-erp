@@ -298,6 +298,7 @@ export default function LogicStudioPage() {
           {tab === 'simulator' && (
             <SimulatorTab
               ruleKey={selectedKey}
+              sample={ruleSample}
               input={simInput}
               result={simResult}
               templates={ruleTemplates}

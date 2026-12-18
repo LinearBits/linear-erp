@@ -3,6 +3,7 @@
  */
 import { useState } from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it } from 'vitest';
 import { useTaxCalculatorInputs } from '../hooks/useTaxCalculatorInputs';
 import { readRules, readZones, taxCoverage } from '../lib/taxCoverage';
@@ -17,7 +18,7 @@ function Harness() {
   const inputs = useTaxCalculatorInputs();
   const [open, setOpen] = useState(true);
   return (
-    <>
+    <MemoryRouter>
       <button type="button" onClick={() => setOpen(!open)}>
         Toggle
       </button>
@@ -31,7 +32,7 @@ function Harness() {
           money={(value) => value.toFixed(2)}
         />
       )}
-    </>
+    </MemoryRouter>
   );
 }
 
@@ -73,21 +74,23 @@ describe('TaxCalculator', () => {
 
   it('quotes the default zone when the zone picked earlier is gone', () => {
     render(
-      <TaxCalculator
-        inputs={{
-          zoneId: 'deleted',
-          setZoneId: () => undefined,
-          category: '',
-          setCategory: () => undefined,
-          amount: '100',
-          setAmount: () => undefined,
-        }}
-        zones={coverage.zones}
-        rules={rules}
-        categories={[]}
-        defaultZoneId="eg"
-        money={(value) => value.toFixed(2)}
-      />,
+      <MemoryRouter>
+        <TaxCalculator
+          inputs={{
+            zoneId: 'deleted',
+            setZoneId: () => undefined,
+            category: '',
+            setCategory: () => undefined,
+            amount: '100',
+            setAmount: () => undefined,
+          }}
+          zones={coverage.zones}
+          rules={rules}
+          categories={[]}
+          defaultZoneId="eg"
+          money={(value) => value.toFixed(2)}
+        />
+      </MemoryRouter>,
     );
     expect((screen.getByLabelText('Zone') as HTMLSelectElement).value).toBe('eg');
     expect(screen.getByText('114.00')).toBeTruthy();
@@ -95,22 +98,24 @@ describe('TaxCalculator', () => {
 
   it('quotes in the currency’s decimals: whole units where it has none', () => {
     render(
-      <TaxCalculator
-        inputs={{
-          zoneId: 'eg',
-          setZoneId: () => undefined,
-          category: '',
-          setCategory: () => undefined,
-          amount: '1005',
-          setAmount: () => undefined,
-        }}
-        zones={coverage.zones}
-        rules={rules}
-        categories={[]}
-        defaultZoneId="eg"
-        decimals={0}
-        money={(value) => `¥${value}`}
-      />,
+      <MemoryRouter>
+        <TaxCalculator
+          inputs={{
+            zoneId: 'eg',
+            setZoneId: () => undefined,
+            category: '',
+            setCategory: () => undefined,
+            amount: '1005',
+            setAmount: () => undefined,
+          }}
+          zones={coverage.zones}
+          rules={rules}
+          categories={[]}
+          defaultZoneId="eg"
+          decimals={0}
+          money={(value) => `¥${value}`}
+        />
+      </MemoryRouter>,
     );
     expect(screen.getAllByText('¥141').length).toBeGreaterThan(0);
     expect(screen.getByText('¥1146')).toBeTruthy();
@@ -119,22 +124,24 @@ describe('TaxCalculator', () => {
 
   it('shows loading rows, not the add-a-zone hint, while the setup is read', () => {
     render(
-      <TaxCalculator
-        inputs={{
-          zoneId: '',
-          setZoneId: () => undefined,
-          category: '',
-          setCategory: () => undefined,
-          amount: '100',
-          setAmount: () => undefined,
-        }}
-        zones={[]}
-        rules={[]}
-        categories={[]}
-        defaultZoneId=""
-        loading
-        money={(value) => value.toFixed(2)}
-      />,
+      <MemoryRouter>
+        <TaxCalculator
+          inputs={{
+            zoneId: '',
+            setZoneId: () => undefined,
+            category: '',
+            setCategory: () => undefined,
+            amount: '100',
+            setAmount: () => undefined,
+          }}
+          zones={[]}
+          rules={[]}
+          categories={[]}
+          defaultZoneId=""
+          loading
+          money={(value) => value.toFixed(2)}
+        />
+      </MemoryRouter>,
     );
     expect(screen.getByRole('status', { name: 'Loading the tax setup' })).toBeTruthy();
     expect(screen.queryByText('Add a zone to quote tax.')).toBeNull();
@@ -142,21 +149,23 @@ describe('TaxCalculator', () => {
 
   it('puts an amount below zero on its field instead of quoting', () => {
     render(
-      <TaxCalculator
-        inputs={{
-          zoneId: 'eg',
-          setZoneId: () => undefined,
-          category: '',
-          setCategory: () => undefined,
-          amount: '-5',
-          setAmount: () => undefined,
-        }}
-        zones={coverage.zones}
-        rules={rules}
-        categories={[]}
-        defaultZoneId="eg"
-        money={(value) => value.toFixed(2)}
-      />,
+      <MemoryRouter>
+        <TaxCalculator
+          inputs={{
+            zoneId: 'eg',
+            setZoneId: () => undefined,
+            category: '',
+            setCategory: () => undefined,
+            amount: '-5',
+            setAmount: () => undefined,
+          }}
+          zones={coverage.zones}
+          rules={rules}
+          categories={[]}
+          defaultZoneId="eg"
+          money={(value) => value.toFixed(2)}
+        />
+      </MemoryRouter>,
     );
     const amount = screen.getByLabelText('Net amount');
     expect(amount.getAttribute('aria-invalid')).toBe('true');

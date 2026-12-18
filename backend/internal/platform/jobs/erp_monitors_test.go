@@ -90,6 +90,78 @@ func TestRunERPMonitors_EmitsTaskOverdue(t *testing.T) {
 	}
 }
 
+func TestRunERPMonitors_ExpiresPromotions(t *testing.T) {
+	repo := testutil.NewMockEntityRepository()
+	repo.Seed("Tenant", map[string]any{"id": "t1"})
+	repo.Seed("Company", map[string]any{"id": "c1", "tenant_id": "t1"})
+	now := time.Now().UTC()
+	repo.Seed("Promotion", map[string]any{
+		"id": "promo-expired", "tenant_id": "t1", "company_id": "c1",
+		"name": "Winter Sale", "status": "active", "ends_at": now.Add(-2 * time.Hour).Format(time.RFC3339),
+	})
+	repo.Seed("Promotion", map[string]any{
+		"id": "promo-active", "tenant_id": "t1", "company_id": "c1",
+		"name": "Spring Sale", "status": "active", "ends_at": now.Add(24 * time.Hour).Format(time.RFC3339),
+	})
+	repo.Seed("Promotion", map[string]any{
+		"id": "promo-draft", "tenant_id": "t1", "company_id": "c1",
+		"name": "Draft Sale", "status": "draft", "ends_at": now.Add(-2 * time.Hour).Format(time.RFC3339),
+	})
+
+	rec := &monitorEventRecorder{}
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})
+	if RunERPMonitors(ctx, repo, &DomainEventPublisher{Outbox: rec}, nil) {
+		t.Fatal("expected no failures")
+	}
+	var ids []string
+	for _, e := range rec.events {
+		if e.Type == events.PromotionExpired {
+			ids = append(ids, e.EntityID)
+		}
+	}
+	if len(ids) != 1 || ids[0] != "promo-expired" {
+		t.Fatalf("promotion.expired events = %v, want promo-expired only", ids)
+	}
+	updated, err := repo.Get(ctx, "Promotion", "promo-expired")
+	if err != nil || updated["status"] != "expired" {
+		t.Fatalf("promo-expired status = %v (err=%v), want expired", updated["status"], err)
+	}
+}
+
+func TestRunERPMonitors_ExpiresMemberships(t *testing.T) {
+	repo := testutil.NewMockEntityRepository()
+	repo.Seed("Tenant", map[string]any{"id": "t1"})
+	repo.Seed("Company", map[string]any{"id": "c1", "tenant_id": "t1"})
+	now := time.Now().UTC()
+	repo.Seed("Member", map[string]any{
+		"id": "mem-expired", "tenant_id": "t1", "company_id": "c1",
+		"customer_id": "cust-1", "status": "active", "expires_at": now.Add(-48 * time.Hour).Format(time.DateOnly),
+	})
+	repo.Seed("Member", map[string]any{
+		"id": "mem-active", "tenant_id": "t1", "company_id": "c1",
+		"customer_id": "cust-2", "status": "active", "expires_at": now.Add(48 * time.Hour).Format(time.DateOnly),
+	})
+
+	rec := &monitorEventRecorder{}
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})
+	if RunERPMonitors(ctx, repo, &DomainEventPublisher{Outbox: rec}, nil) {
+		t.Fatal("expected no failures")
+	}
+	var ids []string
+	for _, e := range rec.events {
+		if e.Type == events.EntityStatusChanged && e.Payload["entity_type"] == "Member" {
+			ids = append(ids, e.EntityID)
+		}
+	}
+	if len(ids) != 1 || ids[0] != "mem-expired" {
+		t.Fatalf("expired member events = %v, want mem-expired only", ids)
+	}
+	updated, err := repo.Get(ctx, "Member", "mem-expired")
+	if err != nil || updated["status"] != "inactive" {
+		t.Fatalf("mem-expired status = %v (err=%v), want inactive", updated["status"], err)
+	}
+}
+
 // Every run (and every replica) enqueues the same key for a record on a given
 // day, so the outbox keeps one event per record and day.
 func TestRunERPMonitors_OverdueEventsCarryDailyDedupKey(t *testing.T) {
