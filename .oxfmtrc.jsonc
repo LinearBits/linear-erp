@@ -14,6 +14,7 @@
     "**/*.generated.ts",
     "packages/erp-shared/**/*.generated.ts",
     "addons/*/preview/**",
+    "web/modules/sales/price-tags/lib/adBlocks.ts",
     "backend/**",
     "ml/**"
   ]

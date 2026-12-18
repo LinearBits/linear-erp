@@ -23,11 +23,7 @@ import { shapeOutlinePoints } from './labelRender';
 import { baselineInLineBox } from './textLayout';
 
 export type AdBlockKind =
-  | 'headline'
-  | 'price-lockup'
-  | 'discount-badge'
-  | 'cta-ribbon'
-  | 'fine-print';
+  'headline' | 'price-lockup' | 'discount-badge' | 'cta-ribbon' | 'fine-print';
 
 /** Wording of blocks and badges: English, Arabic, or Arabic over English. */
 export type BlockLanguage = 'en' | 'ar' | 'bilingual';
