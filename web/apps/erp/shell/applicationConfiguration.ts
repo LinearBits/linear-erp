@@ -11,6 +11,7 @@ import type {
   ErpConfiguration,
 } from '@erp/hooks/useErpConfiguration';
 import { canReadModuleSettings, moduleSettingsBackendModules } from '@erp/kit/settingsPermissions';
+import { isModuleInProductMode } from '@/lib/navigation/productMode';
 import { resolveModuleScreenHref, savedScreenAvailable } from './screens';
 
 type Viewer = {
@@ -159,6 +160,7 @@ export function applicationConfiguration(
   const apps: ConfigurationApp[] = [];
   const enabled = viewer.enabled;
   for (const module of modules) {
+    if (!isModuleInProductMode(module, 'erp')) continue;
     const codes = moduleBackendCodes(module);
     if (
       module === settingsModule ||

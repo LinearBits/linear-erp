@@ -112,6 +112,11 @@ func normalizePromotionFields(data map[string]any) error {
 		}
 		data[field] = int64(n)
 	}
+	if maxUses, okAll := conv.AsFloat64(data["max_uses"]); okAll && maxUses > 0 {
+		if perCust, okCust := conv.AsFloat64(data["max_uses_per_customer"]); okCust && perCust > maxUses {
+			return apperr.Validation("max_uses_per_customer cannot exceed max_uses")
+		}
+	}
 	for _, field := range promotionIDListFields {
 		raw, ok := data[field]
 		if !ok {

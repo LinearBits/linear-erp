@@ -152,7 +152,7 @@ describe('WorkspaceGate', () => {
     expect(seen).not.toContain('t-other');
   });
 
-  it('lets an account without an email into Personal Mode and says how to unlock workspaces', async () => {
+  it('lets an account without an email through to standalone tools and says how to unlock workspaces', async () => {
     mocks.data = undefined;
     mocks.error = EMAIL_REQUIRED;
     render(

@@ -204,8 +204,12 @@ func (m *Module) onSaleCreated(ctx context.Context, event events.Event) error {
 	// The published loyalty.calculate rule that decides the points is recorded
 	// on the sale it earned them (raw_payload.logic_applied), beside the
 	// pricing and promotion rules the checkout recorded.
+	channel := strings.ToLower(strings.TrimSpace(crud.Stringify(event.Payload["channel"])))
+	if channel == "" {
+		channel = "pos"
+	}
 	quoteCtx, decisions := logicinvoke.WithDecisions(ctx)
-	quote, err := m.domain.QuoteEarn(quoteCtx, event.TenantID, companyID, customerID, earnable, "pos")
+	quote, err := m.domain.QuoteEarn(quoteCtx, event.TenantID, companyID, customerID, earnable, channel)
 	if err != nil {
 		logging.InfraEvent(ctx, slog.LevelWarn, "loyalty.award_points_quote_failed", append(logAttrs,
 			logging.ErrorAttr(err),

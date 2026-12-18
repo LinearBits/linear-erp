@@ -67,10 +67,16 @@ func NewService(deps pluginkit.ServiceDeps) types.Service {
 		deps:       deps,
 		store:      store,
 		loadPin:    store.LoadPin,
-		linkStore:  repository.NewRedisLinkStore(deps.Redis),
+		linkStore:  repository.NewRedisLinkStoreWithDB(deps.Redis, deps.DB),
 		deviceTTL:  deviceTTL,
 		sessionTTL: sessionTTL,
 	}
+}
+
+// hasSessionBackend reports whether POS sessions have a live backing store
+// (Redis when configured, or Postgres fallback via pos_ephemeral_kv).
+func (s *service) hasSessionBackend() bool {
+	return s.deps.Redis != nil || s.deps.DB != nil
 }
 
 func (s *service) DeviceTTL() time.Duration {

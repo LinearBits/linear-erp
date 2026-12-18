@@ -4,9 +4,15 @@ import { dayLongLabel } from '@erp/kit/days';
 import { formatCount } from '@erp/kit/format';
 import { labelIndices, nearestIndex, trendGeometry, type TrendPoint } from '@erp/kit/trendChart';
 
+const ISO_DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function pointLongLabel(point: TrendPoint): string {
+  return ISO_DAY_RE.test(point.date) ? dayLongLabel(point.date) : point.date || point.label;
+}
+
 /**
- * One series over days as an inline SVG area. Labels and the hover readout are
- * HTML over the stretched plot; a visually hidden table carries every value.
+ * One series over hours, days, or weeks as an inline SVG area. Labels and the
+ * hover readout are HTML over the stretched plot; a visually hidden table carries every value.
  */
 export function TrendChart({
   points,
@@ -76,7 +82,7 @@ export function TrendChart({
               max={lastIndex}
               value={index}
               aria-label={`Explore daily ${valueLabel.toLowerCase()}`}
-              aria-valuetext={`${dayLongLabel(keyedPoint.date)}, ${formatValue(keyedPoint.value)}`}
+              aria-valuetext={`${pointLongLabel(keyedPoint)}, ${formatValue(keyedPoint.value)}`}
               onFocus={() => setKeyboardFocused(true)}
               onBlur={() => setKeyboardFocused(false)}
               onChange={(event) => setKeyboardIndex(event.currentTarget.valueAsNumber)}
@@ -136,7 +142,7 @@ export function TrendChart({
                 )}
               >
                 <p className={cn(chromeText.xs, 'whitespace-nowrap text-ink3')}>
-                  {dayLongLabel(activePoint.date)}
+                  {pointLongLabel(activePoint)}
                 </p>
                 <p className={cn(chromeText.sm, 'whitespace-nowrap font-semibold text-ink')}>
                   {formatValue(activePoint.value)}
@@ -186,7 +192,7 @@ export function TrendChart({
         <tbody>
           {points.map((point) => (
             <tr key={point.date}>
-              <th scope="row">{dayLongLabel(point.date)}</th>
+              <th scope="row">{pointLongLabel(point)}</th>
               <td>{formatValue(point.value)}</td>
               <td>{formatCount(point.count)}</td>
             </tr>

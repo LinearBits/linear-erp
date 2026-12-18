@@ -1,5 +1,5 @@
 import { lazy, Suspense, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -13,7 +13,6 @@ import {
   Pin,
   Search,
   ServerCog,
-  Sparkles,
   X,
 } from 'lucide-react';
 import {
@@ -53,9 +52,11 @@ import {
 import { useErpViewerAccess } from '@erp/hooks/useErpViewerAccess';
 import { useErpCurrentWorkspace, useErpWorkspaces } from '@erp/hooks/useErpWorkspaces';
 import { useErpChrome } from './erpChrome';
+import { filterModulesForProductMode } from '@/lib/navigation/productMode';
 import { ERP_MODULES, groupErpModules, isErpModuleEnabled } from './moduleRegistry';
 import { ErpHomeModuleCard, ErpHomeScreenChips } from './ErpHomeParts';
 import { ErpScreenLink } from './ErpScreenLink';
+import { WorkspaceOnboardingCards } from './WorkspacePicker';
 import {
   moduleLandingAvailable,
   moduleScreens,
@@ -64,8 +65,7 @@ import {
   searchScreens,
 } from './screens';
 
-const ErpHomeCareerTile = lazy(() => import('./ErpHomeCareerTile'));
-const ErpHomeLearningTile = lazy(() => import('./ErpHomeLearningTile'));
+const ErpHomeBusinessPulse = lazy(() => import('./ErpHomeBusinessPulse'));
 
 /** "Learning, Career & Workspace": the rail groups this viewer can actually open. */
 export function activeAreasLabel(modules: readonly PlatformModule[]): string {
@@ -110,8 +110,9 @@ function moduleSettingsPath(): string | null {
   return settings && page ? erpModulePath(settings.id, page.path) : null;
 }
 
-/** `/` & `/erp`: unified workspace hub with Personal Mode, business suites, Learn & Career. */
+/** `/` & `/erp`: Linear ERP workspace hub with Business Pulse, onboarding, and ERP suites. */
 export function ErpHome() {
+  const navigate = useNavigate();
   const session = useErpSession();
   const bootstrap = useErpBootstrap();
   const directory = useErpWorkspaces({ background: true });
@@ -145,7 +146,8 @@ export function ErpHome() {
   const workspace = useErpCurrentWorkspace();
   const role = useErpRole() ?? workspace?.role;
   const enabled = bootstrap.data?.enabledModules;
-  const accessible = ERP_MODULES.filter((m) => viewerAccess.canViewModule(m));
+  const erpModules = filterModulesForProductMode(ERP_MODULES, 'erp');
+  const accessible = erpModules.filter((m) => viewerAccess.canViewModule(m));
   const openable = new Map(
     accessible
       .filter((module) => isErpModuleEnabled(module, enabled))
@@ -161,7 +163,7 @@ export function ErpHome() {
   const on = accessible.filter((module) => openable.has(module.id));
   const off = accessible.filter((m) => !isErpModuleEnabled(m, enabled));
   const companyLocked = viewerAccess.isPersonalMode
-    ? ERP_MODULES.filter((m) => !isPersonalReady(m))
+    ? erpModules.filter((m) => !isPersonalReady(m))
     : [];
   const totalScreens = [...openable.values()].reduce((total, module) => total + module.count, 0);
   const settingsHref = moduleSettingsPath();
@@ -174,15 +176,12 @@ export function ErpHome() {
       : null;
   const name =
     workspace?.tenantName ??
-    (viewerAccess.isPersonalMode ? 'Personal & Learning Workspace' : 'Company workspace');
+    (viewerAccess.isPersonalMode ? 'Linear ERP' : 'Company workspace');
   const company = useErpCompany();
   const now = new Date();
   const pendingInvites = directory.data?.invitations.length ?? 0;
   const savedWorkspaces = directory.data?.workspaces.length ?? 0;
   const activeAreas = activeAreasLabel(on);
-  const careerModule = ERP_MODULES.find((m) => m.id === 'career-jobs');
-  const showCareer = careerModule ? viewerAccess.canViewModule(careerModule) : false;
-  const showLearning = accessible.some((m) => m.category === 'Learning');
   const canReturnTo = (screen: ErpScreenRef) => {
     const module = on.find((candidate) => candidate.id === screen.moduleId);
     return (
@@ -209,7 +208,7 @@ export function ErpHome() {
         <section data-erp-hue={hueForName(name)} className="erp-hero" aria-label="Workspace">
           <div className="erp-hero__identity">
             <span aria-hidden="true" className="erp-chip erp-chip--solid size-11 text-lg font-bold">
-              {viewerAccess.isPersonalMode ? <Sparkles className="size-5" /> : initialsOf(name)}
+              {viewerAccess.isPersonalMode ? <Building2 className="size-5" /> : initialsOf(name)}
             </span>
             <div className="min-w-0 wrap-anywhere">
               <p className={cn(chromeText.xs, 'font-medium text-ink3')}>
@@ -223,7 +222,7 @@ export function ErpHome() {
               <h2 className="heading-title erp-hero__title text-ink">{name}</h2>
               <p className={cn(chromeText.xs, 'mt-0.5 text-ink2')}>
                 {viewerAccess.isPersonalMode
-                  ? `Personal account${activeAreas ? ` · ${activeAreas} active` : ''}`
+                  ? `Workspace setup${activeAreas ? ` · ${activeAreas} active` : ''}`
                   : `${humanize(role ?? '')}${company ? ` · ${company.name}` : ''}`}
               </p>
             </div>
@@ -307,7 +306,9 @@ export function ErpHome() {
                     ? `You belong to ${savedWorkspaces} company ERP ${savedWorkspaces === 1 ? 'workspace' : 'workspaces'}`
                     : pendingInvites > 0
                       ? `You have ${pendingInvites} pending company ${pendingInvites === 1 ? 'invitation' : 'invitations'}`
-                      : 'Running in Personal & Learning Mode'}
+                      : canCreate
+                        ? 'Create a company workspace to get started'
+                        : 'Join a company workspace to unlock all ERP suites'}
                 </p>
                 {bannerOpen && (
                   <p className={cn(chromeText.xs, 'text-ink3')}>
@@ -365,6 +366,18 @@ export function ErpHome() {
           </section>
         )}
 
+        {viewerAccess.isPersonalMode && (
+          <WorkspaceOnboardingCards
+            response={directory.data}
+            onOpen={(selection) => directory.open(selection)}
+            onCreated={(selection) => {
+              directory.open(selection);
+              void navigate(ERP_PATHS.gettingStarted);
+            }}
+            showEmptyState={false}
+          />
+        )}
+
         {(pinnedScreens.length > 0 || recentScreens.length > 0) && (
           <div ref={shortcuts} className="flex flex-col gap-2">
             <ErpHomeScreenChips title="Pinned" icon={Pin} screens={pinnedScreens} />
@@ -372,18 +385,10 @@ export function ErpHome() {
           </div>
         )}
 
-        {showCareer && (
-          <ErrorBoundary label="erp-home-career" fallback={null}>
+        {!viewerAccess.isPersonalMode && (
+          <ErrorBoundary label="erp-home-business-pulse" fallback={null}>
             <Suspense fallback={null}>
-              <ErpHomeCareerTile />
-            </Suspense>
-          </ErrorBoundary>
-        )}
-
-        {showLearning && (
-          <ErrorBoundary label="erp-home-learning" fallback={null}>
-            <Suspense fallback={null}>
-              <ErpHomeLearningTile />
+              <ErpHomeBusinessPulse accessibleModules={accessible} />
             </Suspense>
           </ErrorBoundary>
         )}

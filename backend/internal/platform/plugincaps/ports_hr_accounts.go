@@ -91,15 +91,17 @@ type AccountEmployment struct {
 // PIN; it never leaves the server. A field the record leaves unset is "",
 // except EmploymentStatus, which is then "active".
 type TillStaffRecord struct {
-	ID               string `json:"id"`
-	UserID           string `json:"user_id"`
-	TenantID         string `json:"tenant_id"`
-	CompanyID        string `json:"company_id"`
-	FullName         string `json:"full_name"`
-	POSRole          string `json:"pos_role"`
-	PINHash          string `json:"pos_pin_hash"`
-	BadgeID          string `json:"badge_id"`
-	EmploymentStatus string `json:"employment_status"`
+	ID                  string   `json:"id"`
+	UserID              string   `json:"user_id"`
+	TenantID            string   `json:"tenant_id"`
+	CompanyID           string   `json:"company_id"`
+	FullName            string   `json:"full_name"`
+	POSRole             string   `json:"pos_role"`
+	PINHash             string   `json:"pos_pin_hash"`
+	BadgeID             string   `json:"badge_id"`
+	EmploymentStatus    string   `json:"employment_status"`
+	AllowedWarehouseIDs []string `json:"allowed_warehouse_ids,omitempty"`
+	AllowedRegisterIDs  []string `json:"allowed_register_ids,omitempty"`
 }
 
 // TillStaffQuery selects the till staff of a tenant, narrowed to one company

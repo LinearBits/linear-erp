@@ -181,6 +181,14 @@ func (r *Runtime) resolveRequestSessionClaims(req *http.Request) (*claims.Claims
 	if err != nil {
 		return nil, err
 	}
+	hostTenantID := tenant.SanitizeID(tenant.FromContext(req.Context()).TenantID)
+	if !actsAsPlatformOperator(identity, req, tenantID) && hostTenantID != "" {
+		if tenantID == "" {
+			tenantID = hostTenantID
+		} else if tenantID != hostTenantID {
+			return nil, apperr.Forbidden("workspace header does not match subdomain")
+		}
+	}
 	if actsAsPlatformOperator(identity, req, tenantID) {
 		if err := platformOperatorRefusal(identity, req); err != nil {
 			return nil, err

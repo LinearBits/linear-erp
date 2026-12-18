@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { Link2, MonitorSmartphone, Unlink, UserRound } from 'lucide-react';
+import { ExternalLink, Link2, MonitorSmartphone, Unlink, UserPlus, UserRound } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, EmptyState, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { humanize, pickRecordLabel, type ErpEntityField } from '@erp/kit/entity';
 import { useErpResource } from '@erp-platform/api/useErpResource';
@@ -14,6 +14,7 @@ import { RefreshButton } from '@erp/components/RefreshButton';
 import { ConfirmDialog } from '@erp/components/Sheet';
 import { Timestamp } from '@erp/components/Timestamp';
 import { usePageKeys } from '@erp/components/pageKeys';
+import { AddPosStaffSheet } from '../components/AddPosStaffSheet';
 import { HardwarePrinterPanel } from '../components/HardwarePrinterPanel';
 import { PairSheet } from '../components/PairSheet';
 import { fetchPosUsers } from '../lib/posRegisterApi';
@@ -46,6 +47,7 @@ export default function DevicesPage() {
   const registerNames = useRefLabels(REGISTER_REF, registerRefs);
   const operators = posUsers.data ?? [];
   const [pairing, setPairing] = useState(false);
+  const [addingStaff, setAddingStaff] = useState(false);
   const [unpairing, setUnpairing] = useState<PairedDevice | null>(null);
   const [busy, setBusy] = useState(false);
   const mayManage = can('pos:manage');
@@ -131,6 +133,18 @@ export default function DevicesPage() {
             onClick={devices.reload}
             updatedAt={devices.updatedAt}
           />
+          <a
+            href="/erp/pos/terminal"
+            target="_blank"
+            rel="noopener noreferrer"
+            className={cn(
+              chromeText.xs,
+              'inline-flex items-center gap-1.5 rounded-[var(--radius)] border border-edge bg-panel px-3 py-1.5 font-medium text-ink hover:bg-panel2',
+            )}
+          >
+            <ExternalLink className="size-3.5" aria-hidden="true" />
+            Open POS terminal
+          </a>
           {mayManage && (
             <Btn
               variant="primary"
@@ -196,6 +210,18 @@ export default function DevicesPage() {
           description="Eligible to sign in on a paired terminal; a PIN lets them sign in at the till."
           icon={UserRound}
           count={posUsers.data ? operators.length : undefined}
+          actions={
+            mayManage ? (
+              <Btn
+                size="xs"
+                variant="primary"
+                icon={<UserPlus className="size-3" />}
+                onClick={() => setAddingStaff(true)}
+              >
+                Add POS staff
+              </Btn>
+            ) : undefined
+          }
           padded
         >
           {posUsers.error && !posUsers.data ? (
@@ -247,6 +273,9 @@ export default function DevicesPage() {
         </ErpSection>
       </ErpStack>
       {pairing && <PairSheet onClose={() => setPairing(false)} onPaired={devices.reload} />}
+      {addingStaff && (
+        <AddPosStaffSheet onClose={() => setAddingStaff(false)} onCreated={posUsers.reload} />
+      )}
       <ConfirmDialog
         open={unpairing !== null}
         title="Unpair this terminal?"

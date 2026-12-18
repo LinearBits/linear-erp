@@ -344,3 +344,26 @@ func (s *Store) LoadRegisterCompany(ctx context.Context, tenantID, companyID, re
 	}
 	return company, nil
 }
+
+// LoadRegisterLocation returns the register's warehouse_id and display name.
+func (s *Store) LoadRegisterLocation(ctx context.Context, tenantID, companyID, registerID string) (warehouseID, registerName string, err error) {
+	ctx = postgres.ReadQueryCtx(ctx, s.Db)
+	if s.Db == nil || strings.TrimSpace(registerID) == "" {
+		return "", "", nil
+	}
+	const q = `SELECT COALESCE(warehouse_id, ''), COALESCE(name, '')
+		FROM registers
+		WHERE id = $1
+		  AND tenant_id::text = $2
+		  AND company_id = $3
+		  AND deleted_at IS NULL
+		LIMIT 1`
+	err = s.Db.QueryRow(ctx, q, registerID, tenantID, companyID).Scan(&warehouseID, &registerName)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", "", nil
+	}
+	if err != nil {
+		return "", "", fmt.Errorf("pos: load register location: %w", err)
+	}
+	return strings.TrimSpace(warehouseID), strings.TrimSpace(registerName), nil
+}

@@ -55,7 +55,7 @@ export default defineModule({
       resource: 'b2bcontract',
       titleField: 'contract_number',
       defaultSort: '-created_at',
-      searchFields: ['contract_number', 'name'],
+      searchFields: ['contract_number'],
       statusTabs: ['draft', 'active', 'terminated'],
       initialStatus: '',
       actions: CONTRACT_ACTIONS,

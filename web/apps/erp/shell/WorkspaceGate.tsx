@@ -46,13 +46,20 @@ export function WorkspaceGate({
 
   const { open } = directory;
   const list = directory.data?.workspaces;
+  const baseDomain = directory.data?.baseDomain;
   useEffect(() => {
     if (!account.id || !list || session.status !== 'idle' || autoOpened.current === account.id)
       return;
     autoOpened.current = account.id;
-    const initial = pickInitialWorkspace(list, account.id);
+    const initial = pickInitialWorkspace(
+      list,
+      account.id,
+      window.location.search,
+      window.location.hostname,
+      baseDomain,
+    );
     if (initial) open(initial);
-  }, [account.id, list, session.status, open]);
+  }, [account.id, list, baseDomain, session.status, open]);
 
   // A deep link to another workspace (erp-hub, a new workspace) switches to it
   // even when one is already open; the link is consumed either way.
@@ -108,8 +115,8 @@ export function WorkspaceGate({
   if (directory.loading && !directory.data) {
     return <ErpLoading label="Loading your workspaces…" />;
   }
-  // Signed-in users with no company workspace yet (or who chose Personal Mode)
-  // enter the Unified ERP shell directly instead of hitting a blocking picker wall.
+  // Signed-in users with no company workspace yet proceed straight into ERP's
+  // workspace onboarding and standalone tools (/erp/docs, /erp/dev-tools).
   // An account the bridge refuses for want of a confirmed email learns why.
   const gate = erpEmailGate(directory.error);
   return (

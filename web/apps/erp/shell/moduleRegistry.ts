@@ -103,6 +103,9 @@ export function moduleNeedsErpRuntime(module: PlatformModule): boolean {
 const guestWorkflowLoaders = import.meta.glob<{ default: ComponentType }>(
   '../../../modules/*/*/pages/SharedWorkflowPage.tsx',
 );
+const posTerminalLoaders = import.meta.glob<{ default: ComponentType }>(
+  '../../../modules/sales/pos/pages/PosTerminalPage.tsx',
+);
 
 /**
  * Resolves the guest shared-workflow page registered by the active workflow
@@ -111,6 +114,18 @@ const guestWorkflowLoaders = import.meta.glob<{ default: ComponentType }>(
 export async function loadSharedWorkflowPage(): Promise<{ default: ComponentType }> {
   const loader = Object.values(guestWorkflowLoaders)[0];
   if (!loader || !ERP_MODULES.some((m) => m.id === 'workflow')) {
+    return { default: () => null };
+  }
+  return loader();
+}
+
+/**
+ * Resolves the standalone shop POS terminal page registered by the active POS
+ * module through glob discovery so shell routing avoids direct module imports.
+ */
+export async function loadPosTerminalPage(): Promise<{ default: ComponentType }> {
+  const loader = Object.values(posTerminalLoaders)[0];
+  if (!loader || !ERP_MODULES.some((m) => m.id === 'pos')) {
     return { default: () => null };
   }
   return loader();

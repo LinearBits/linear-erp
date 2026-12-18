@@ -53,12 +53,16 @@ afterEach(() => {
 });
 
 describe('ApplicantIntakePage', () => {
-  it('points back to the parser when no résumé is waiting', () => {
+  it('offers ERP application links and never links to Linear Jobs when no intake is waiting', () => {
     sessionStorage.clear();
     renderPage();
-    expect(screen.getByText('No résumé is waiting')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Open the résumé parser' }).getAttribute('href')).toBe(
-      '/jobs/resume-parser',
+    expect(screen.getByText('No applicant intake is waiting')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Open the résumé parser' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'All applications' }).getAttribute('href')).toBe(
+      '/erp/recruitment/applications',
+    );
+    expect(screen.getByRole('link', { name: 'New application' }).getAttribute('href')).toBe(
+      '/erp/recruitment/applications?new=1',
     );
     expect(screen.queryByRole('dialog')).toBeNull();
   });

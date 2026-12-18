@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PromotionSimulator } from './PromotionSimulator';
 
@@ -21,7 +22,11 @@ afterEach(() => {
 
 describe('PromotionSimulator', () => {
   it('requires a catalog product and a positive quantity even on form submission', () => {
-    render(<PromotionSimulator open onClose={() => undefined} currency="USD" />);
+    render(
+      <MemoryRouter>
+        <PromotionSimulator open onClose={() => undefined} currency="USD" />
+      </MemoryRouter>,
+    );
     const submit = screen.getByRole('button', { name: 'Evaluate cart' }) as HTMLButtonElement;
     const form = screen.getByRole('form', { name: 'Test cart' });
     expect(submit.disabled).toBe(true);
@@ -39,7 +44,11 @@ describe('PromotionSimulator', () => {
 
   it('drops the result once the cart it was evaluated on changes', async () => {
     callErpFunction.mockResolvedValue({ cart_total: 100, final_total: 90, total_discount: 10 });
-    render(<PromotionSimulator open onClose={() => undefined} currency="USD" />);
+    render(
+      <MemoryRouter>
+        <PromotionSimulator open onClose={() => undefined} currency="USD" />
+      </MemoryRouter>,
+    );
     fireEvent.click(screen.getByText('Select Product'));
     await act(async () => {
       fireEvent.submit(screen.getByRole('form', { name: 'Test cart' }));
@@ -64,7 +73,11 @@ describe('PromotionSimulator', () => {
       total_discount: '12',
       applied_promotions: [{ promotion_name: 'Winter sale', type: 'percentage', discount: '12' }],
     });
-    render(<PromotionSimulator open onClose={() => undefined} currency="USD" />);
+    render(
+      <MemoryRouter>
+        <PromotionSimulator open onClose={() => undefined} currency="USD" />
+      </MemoryRouter>,
+    );
     fireEvent.click(screen.getByText('Select Product'));
     await act(async () => {
       fireEvent.submit(screen.getByRole('form', { name: 'Test cart' }));

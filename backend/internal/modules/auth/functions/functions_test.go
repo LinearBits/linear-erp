@@ -407,6 +407,19 @@ func (s *stubAuthServiceForFunctions) CreateUserWithDetails(
 	return &types.User{ID: "new-user", Email: req.Email, FullName: req.FullName}, nil
 }
 
+func (s *stubAuthServiceForFunctions) CreatePosStaff(
+	_ context.Context,
+	req types.CreatePosStaffRequest,
+) (*types.CreatePosStaffResponse, error) {
+	return &types.CreatePosStaffResponse{
+		EmployeeID: "emp-pos-1",
+		UserID:     "user-pos-1",
+		FullName:   req.FullName,
+		POSRole:    "cashier",
+		PosOnly:    true,
+	}, nil
+}
+
 func (s *stubAuthServiceForFunctions) UpdateUser(context.Context, string, types.UpdateUserRequest) (*types.User, error) {
 	return nil, nil
 }

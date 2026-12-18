@@ -114,7 +114,7 @@ func (s *DefaultService) AwardPoints(ctx context.Context, tenantID, customerID s
 				Status:      "active",
 				TotalPoints: points,
 				TotalEarned: points,
-				Tier:        "Standard",
+				Tier:        defaultLoyaltyTier,
 			}
 			createdID, createdBalance, err := s.repo.CreateAccount(ctx, acc)
 			if err != nil {

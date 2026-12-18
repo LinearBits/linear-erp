@@ -1,6 +1,7 @@
 package support
 
 import (
+	"github.com/LinearBits/linear-erp/internal/domain/events"
 	supportservice "github.com/LinearBits/linear-erp/internal/modules/support/service"
 	supporttypes "github.com/LinearBits/linear-erp/internal/modules/support/types"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
@@ -29,6 +30,11 @@ func NewModule(deps pluginkit.ServiceDeps) *Module {
 				)(cfg)
 				cfg.BeforeCreate = svc.OpenedAtBeforeCreate
 				cfg.BeforeUpdate = svc.OpenedAtBeforeUpdate
+				cfg.EventCreated = events.SupportCaseCreated
+				cfg.StatusEvents = map[string]events.Type{
+					"resolved": events.SupportCaseResolved,
+					"closed":   events.SupportCaseClosed,
+				}
 				// assigned_to_id is a user of this company, not any id.
 				entityplugin.WithPartyRefs(deps.CRUD, supporttypes.EntitySupportCase,
 					entityplugin.PartyRef{Field: "assigned_to_id", Kind: entityplugin.PartyUser, Label: "assignee"},

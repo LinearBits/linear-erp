@@ -1,0 +1,35 @@
+{
+  "nodes": [
+    { "id": "c1000006-0001-4000-8000-000000000001", "type": "inputNode", "position": { "x": 120, "y": 48 }, "name": "Credit note policy input" },
+    {
+      "id": "c1000006-0001-4000-8000-000000000002",
+      "type": "decisionTableNode",
+      "position": { "x": 120, "y": 228 },
+      "name": "Credit note policy",
+      "content": {
+        "hitPolicy": "first",
+        "inputs": [
+          { "field": "days_since_invoice", "id": "inpDays", "name": "Days since invoice", "type": "expression" },
+          { "field": "credit_amount", "id": "inpAmount", "name": "Credit amount", "type": "expression" }
+        ],
+        "outputs": [
+          { "field": "allowed", "id": "outAllowed", "name": "Allowed", "type": "expression" },
+          { "field": "requires_approval", "id": "outApproval", "name": "Requires approval", "type": "expression" },
+          { "field": "auto_approve", "id": "outAuto", "name": "Auto approve", "type": "expression" },
+          { "field": "reason", "id": "outReason", "name": "Reason", "type": "expression" }
+        ],
+        "rules": [
+          { "_id": "rule-past-window", "inpDays": "> 180", "inpAmount": "", "outAllowed": "false", "outApproval": "true", "outAuto": "false", "outReason": "\"past_credit_window\"" },
+          { "_id": "rule-high-value", "inpDays": "", "inpAmount": ">= 1000", "outAllowed": "true", "outApproval": "true", "outAuto": "false", "outReason": "\"high_value_credit_note\"" },
+          { "_id": "rule-aged-invoice", "inpDays": "> 30", "inpAmount": "", "outAllowed": "true", "outApproval": "true", "outAuto": "false", "outReason": "\"aged_invoice_credit\"" },
+          { "_id": "rule-within-policy", "inpDays": "", "inpAmount": "", "outAllowed": "true", "outApproval": "false", "outAuto": "true", "outReason": "\"within_policy\"" }
+        ]
+      }
+    },
+    { "id": "c1000006-0001-4000-8000-000000000003", "type": "outputNode", "position": { "x": 120, "y": 408 }, "name": "Response" }
+  ],
+  "edges": [
+    { "id": "edge-in-table", "sourceId": "c1000006-0001-4000-8000-000000000001", "type": "edge", "targetId": "c1000006-0001-4000-8000-000000000002" },
+    { "id": "edge-table-out", "sourceId": "c1000006-0001-4000-8000-000000000002", "type": "edge", "targetId": "c1000006-0001-4000-8000-000000000003" }
+  ]
+}

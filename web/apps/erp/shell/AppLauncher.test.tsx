@@ -172,6 +172,34 @@ describe('launcherApps', () => {
     expect(launcherApps([], viewer)).toEqual([]);
   });
 
+  it('partitions modules strictly by mode and excludes company/starter from all modes', () => {
+    const allMods = [
+      module('finance', 'Finance'),
+      module('docs', 'Workspace'),
+      module('dev-tools', 'Automation'),
+      module('learn-studio', 'Learning', { basePath: '/learn/studio' }),
+      module('games', 'Workspace', { basePath: '/games' }),
+      module('career-jobs', 'Career', { basePath: '/jobs' }),
+      module('company', 'Overview', { basePath: '/company' }),
+      module('starter', 'Workspace'),
+    ];
+    expect(
+      launcherApps(allMods, { ...viewer, mode: 'erp', canOpenAdmin: true, canOpenPlatformAdmin: true }).map(
+        (a) => a.id,
+      ),
+    ).toEqual(['finance', 'docs', 'dev-tools', 'platform-admin']);
+    expect(
+      launcherApps(allMods, { ...viewer, mode: 'learn', canOpenAdmin: true, canOpenPlatformAdmin: true }).map(
+        (a) => a.id,
+      ),
+    ).toEqual(['learn-studio', 'games', 'admin-console']);
+    expect(
+      launcherApps(allMods, { ...viewer, mode: 'jobs', canOpenAdmin: true, canOpenPlatformAdmin: true }).map(
+        (a) => a.id,
+      ),
+    ).toEqual(['career-jobs']);
+  });
+
   it('groups by category and picks apps by id in the order asked', () => {
     expect(groupLauncherApps(APPS).map((group) => group.category)).toEqual([
       'Learning',
@@ -465,6 +493,7 @@ describe('AppLauncherMenu', () => {
   });
 
   it('keeps Tab inside the open menu', () => {
+    window.history.replaceState(null, '', '/erp/finance');
     render(<AppLauncherMenu />);
     fireEvent.click(screen.getByRole('button', { name: 'Apps' }));
     const search = screen.getByRole('searchbox', { name: 'Search apps' });
@@ -476,12 +505,27 @@ describe('AppLauncherMenu', () => {
     expect(document.activeElement).toBe(all);
   });
 
-  it('links signed-in viewers to the full Apps page, and guests to none', () => {
+  it('links signed-in ERP viewers to the full Apps page, and hides it in Learn, Jobs, or guest mode', () => {
+    window.history.replaceState(null, '', '/erp/finance');
     const { unmount } = render(<AppLauncherMenu />);
     fireEvent.click(screen.getByRole('button', { name: 'Apps' }));
     fireEvent.click(screen.getByRole('link', { name: 'All apps' }));
     expect(mocks.navigateToAppUrl).toHaveBeenCalledWith('/erp/apps');
     unmount();
+
+    window.history.replaceState(null, '', '/learn');
+    const learn = render(<AppLauncherMenu />);
+    fireEvent.click(screen.getByRole('button', { name: 'Apps' }));
+    expect(screen.queryByRole('link', { name: 'All apps' })).toBeNull();
+    learn.unmount();
+
+    window.history.replaceState(null, '', '/jobs/pipeline');
+    const jobs = render(<AppLauncherMenu />);
+    fireEvent.click(screen.getByRole('button', { name: 'Apps' }));
+    expect(screen.queryByRole('link', { name: 'All apps' })).toBeNull();
+    jobs.unmount();
+
+    window.history.replaceState(null, '', '/erp/finance');
     mocks.isGuest = true;
     render(<AppLauncherMenu />);
     fireEvent.click(screen.getByRole('button', { name: 'Apps' }));

@@ -1,0 +1,30 @@
+[
+  {
+    "name": "large_party",
+    "label": "Large party (8+)",
+    "description": "Assigns a 150-minute slot and requires a per-guest deposit.",
+    "input": { "party_size": 10, "is_weekend": false, "area": "main" },
+    "expected": { "turn_time_minutes": 150, "no_show_grace_minutes": 15, "require_deposit": true, "deposit_per_guest": 15 }
+  },
+  {
+    "name": "medium_party",
+    "label": "Medium party (5-7)",
+    "description": "Assigns a 120-minute slot with a 15-minute grace window.",
+    "input": { "party_size": 6, "is_weekend": false, "area": "main" },
+    "expected": { "turn_time_minutes": 120, "no_show_grace_minutes": 15, "require_deposit": false, "deposit_per_guest": 0 }
+  },
+  {
+    "name": "weekend_turn",
+    "label": "Weekend small party",
+    "description": "Assigns a 105-minute slot and tighter 10-minute grace period on weekends.",
+    "input": { "party_size": 2, "is_weekend": true, "area": "patio" },
+    "expected": { "turn_time_minutes": 105, "no_show_grace_minutes": 10, "require_deposit": false, "deposit_per_guest": 0 }
+  },
+  {
+    "name": "standard_seating",
+    "label": "Standard weekday party",
+    "description": "Assigns a 90-minute slot with a 15-minute grace period.",
+    "input": { "party_size": 2, "is_weekend": false, "area": "main" },
+    "expected": { "turn_time_minutes": 90, "no_show_grace_minutes": 15, "require_deposit": false, "deposit_per_guest": 0 }
+  }
+]

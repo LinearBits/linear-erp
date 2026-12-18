@@ -47,9 +47,10 @@ func (p *Port) MirrorLoyaltyBalance(ctx context.Context, b plugincaps.CustomerLo
 		UPDATE customers c SET
 			loyalty_points = $4,
 			total_points_earned = $5,
-			total_points_redeemed = $6
+			total_points_redeemed = $6,
+			loyalty_tier = CASE WHEN NULLIF($7, '') IS NOT NULL THEN $7 ELSE c.loyalty_tier END
 		WHERE c.id = $3 AND c.tenant_id = $1 AND c.company_id = $2`,
-		b.TenantID, b.CompanyID, b.CustomerID, b.TotalPoints, b.TotalEarned, b.TotalRedeemed,
+		b.TenantID, b.CompanyID, b.CustomerID, b.TotalPoints, b.TotalEarned, b.TotalRedeemed, b.Tier,
 	); err != nil {
 		return fmt.Errorf("mirror loyalty points onto customer: %w", err)
 	}

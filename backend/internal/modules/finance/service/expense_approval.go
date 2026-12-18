@@ -164,9 +164,11 @@ func (s *DefaultService) SubmitExpenseForApproval(
 	var approval map[string]any
 	var updated map[string]any
 	var budgetWarnings []string
+	var policyOutcome expensePolicyResult
 	status := "pending"
 	txErr := s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
 		budgetWarnings = nil
+		policyOutcome = expensePolicyResult{}
 		// Re-check under a row lock: a concurrent submit/approve between the
 		// read above and this write must not reset an approved expense.
 		lockedRows, _, lockErr := s.Repo().ListForUpdate(txCtx, "Expense", map[string]any{
@@ -185,8 +187,14 @@ func (s *DefaultService) SubmitExpenseForApproval(
 			expense = lockedRows[0]
 			amount, category = expenseAmount(expense), crud.Stringify(expense["category"])
 		}
+		policyAmount := amount
+		if converted, convErr := s.approvalAmount(txCtx, resolved.TenantID, resolved.CompanyID,
+			crud.Stringify(expense["currency"]), amount, conv.ToFloat64(expense["exchange_rate"]), "expense"); convErr == nil {
+			policyAmount = converted
+		}
 		txCtx, decisions := logicinvoke.WithDecisions(txCtx)
-		policyOutcome, policyErr := evaluateExpensePolicy(txCtx, expense, amount, category, requesterRole)
+		var policyErr error
+		policyOutcome, policyErr = evaluateExpensePolicy(txCtx, expense, policyAmount, category, requesterRole)
 		if policyErr != nil {
 			return policyErr
 		}
@@ -194,7 +202,7 @@ func (s *DefaultService) SubmitExpenseForApproval(
 		if policyOutcome.autoApprove && (!policyOutcome.requiresReceipt || expenseHasReceipt(expense)) {
 			approval = map[string]any{"status": "approved", "auto_approved": true}
 		} else {
-			approval, err = route.SubmitEntityApproval(txCtx, s.Repo(), "expense", expenseID, expenseReference(expense), amount, requesterRole,
+			approval, err = route.SubmitEntityApproval(txCtx, s.Repo(), "expense", expenseID, expenseReference(expense), policyAmount, requesterRole,
 				crud.Stringify(expense["created_by_id"]))
 			if err != nil {
 				return err
@@ -234,9 +242,9 @@ func (s *DefaultService) SubmitExpenseForApproval(
 		return nil, txErr
 	}
 
-	usedLogic := false
-	if v, ok := approval["used_logic"].(bool); ok {
-		usedLogic = v
+	usedLogic := policyOutcome.usedLogic
+	if v, ok := approval["used_logic"].(bool); ok && v {
+		usedLogic = true
 	}
 
 	out := map[string]any{

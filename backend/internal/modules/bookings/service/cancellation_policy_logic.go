@@ -92,8 +92,14 @@ func (s *Service) evaluateCancellationPolicy(ctx context.Context, data map[strin
 	if err != nil {
 		return err
 	}
-	scope := tenant.FromContext(ctx)
-	cancelledByStaff := scope.Role != "" && !strings.EqualFold(scope.Role, "customer")
+	cancelledByStaff := false
+	if raw, set := data["cancelled_by_staff"]; set {
+		cancelledByStaff = conv.ToBool(raw)
+	} else {
+		// Legacy fallback only when an explicit customer portal caller cancels.
+		scope := tenant.FromContext(ctx)
+		cancelledByStaff = strings.EqualFold(scope.Role, "staff_override")
+	}
 	r, ok := logicinvoke.ResolveOptional(ctx, bookingsCancellationPolicyLogicKey, map[string]any{
 		"hours_before_start": hoursBefore,
 		"booking_amount":     amount,

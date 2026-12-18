@@ -33,8 +33,7 @@ import {
   useErpSession,
 } from '@erp/hooks/useErpSession';
 import { useErpViewerAccess } from '@erp/hooks/useErpViewerAccess';
-import { useErpWorkspaces, usePadAccountId } from '@erp/hooks/useErpWorkspaces';
-import { enterPersonalWorkspace } from '@erp-platform/api/session';
+import { useErpWorkspaces } from '@erp/hooks/useErpWorkspaces';
 import { ErpRuntimeUnavailable, useErpRuntimeMounted } from './erpRuntime';
 import {
   areBackendCodesEnabled,
@@ -280,7 +279,6 @@ function WorkspacesRoute() {
 }
 
 function WorkspaceDirectory() {
-  const account = usePadAccountId();
   const session = useErpSession();
   const directory = useErpWorkspaces();
   const navigate = useNavigate();
@@ -302,10 +300,6 @@ function WorkspaceDirectory() {
       onCreated={(selection) => {
         directory.open(selection);
         void navigate(ERP_PATHS.gettingStarted);
-      }}
-      onEnterPersonal={() => {
-        if (account.id) enterPersonalWorkspace(account.id);
-        void navigate(ERP_PATHS.home);
       }}
       onRetry={directory.reload}
     />
@@ -442,7 +436,7 @@ function ExternalAppRedirect({
     const tail = pathname.startsWith(fromPrefix) ? pathname.slice(fromPrefix.length) : '';
     navigateToAppUrl(`${toPrefix}${tail}${search}${hash}`, { replace: true });
   }, [fromPrefix, toPrefix, pathname, search, hash]);
-  return <ErpLoading label="Opening Memory System…" />;
+  return <ErpLoading label="Opening workspace…" />;
 }
 
 /** Route table mounted under `/erp/*`, built from the module manifests. */

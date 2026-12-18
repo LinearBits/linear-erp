@@ -77,6 +77,14 @@ func (s *DefaultService) requireSaleCoversTickets(ctx context.Context, scope ten
 	if err != nil {
 		return err
 	}
+	itemKey := func(productID, variantID string) string {
+		p := strings.TrimSpace(productID)
+		v := strings.TrimSpace(variantID)
+		if v == "" {
+			return p
+		}
+		return p + ":" + v
+	}
 	sent := make(map[string]float64)
 	names := make(map[string]string)
 	for _, items := range itemsByTicket {
@@ -84,10 +92,10 @@ func (s *DefaultService) requireSaleCoversTickets(ctx context.Context, scope ten
 			if strings.EqualFold(crud.Stringify(item["status"]), "cancelled") {
 				continue
 			}
-			pid := strings.TrimSpace(crud.Stringify(item["product_id"]))
+			key := itemKey(crud.Stringify(item["product_id"]), crud.Stringify(item["variant_id"]))
 			qty, _ := conv.AsFloat64(item["quantity"])
-			sent[pid] += qty
-			names[pid] = strings.TrimSpace(crud.Stringify(item["product_name"]))
+			sent[key] += qty
+			names[key] = strings.TrimSpace(crud.Stringify(item["product_name"]))
 		}
 	}
 	lines, _, err := s.deps.CRUD.List(ctx, "SaleItem", map[string]any{
@@ -99,16 +107,17 @@ func (s *DefaultService) requireSaleCoversTickets(ctx context.Context, scope ten
 	charged := make(map[string]float64, len(lines))
 	for _, line := range lines {
 		qty, _ := conv.AsFloat64(line["quantity"])
-		charged[strings.TrimSpace(crud.Stringify(line["product_id"]))] += qty
+		key := itemKey(crud.Stringify(line["product_id"]), crud.Stringify(line["variant_id"]))
+		charged[key] += qty
 	}
 	short := make([]string, 0)
-	for pid, qty := range sent {
-		if charged[pid]+1e-6 < qty {
-			name := names[pid]
+	for key, qty := range sent {
+		if charged[key]+1e-6 < qty {
+			name := names[key]
 			if name == "" {
-				name = pid
+				name = key
 			}
-			short = append(short, fmt.Sprintf("%s (%g sent, %g on the sale)", name, qty, charged[pid]))
+			short = append(short, fmt.Sprintf("%s (%g sent, %g on the sale)", name, qty, charged[key]))
 		}
 	}
 	if len(short) == 0 {

@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -45,18 +46,37 @@ func windowCTE(w plugincaps.SalesWindow) (string, []any, error) {
 	if tz == "" {
 		tz = "UTC"
 	}
-	saleScope, scopeArgs, err := w.Scope.SQLPredicates("sales", 6)
+	args := []any{w.TenantID, w.CompanyID, w.Start, w.End, tz}
+	saleScope, scopeArgs, err := w.Scope.SQLPredicates("sales", len(args)+1)
 	if err != nil {
 		return "", nil, err
 	}
-	returnScope, _, _ := w.Scope.SQLPredicates("os", 6)
+	returnScope, _, _ := w.Scope.SQLPredicates("os", len(args)+1)
+	args = append(args, scopeArgs...)
+
+	var saleExtra, retExtra string
+	if regID := strings.TrimSpace(w.RegisterID); regID != "" {
+		pNum := strconv.Itoa(len(args) + 1)
+		args = append(args, regID)
+		saleExtra += ` AND sales.register_id = $` + pNum
+		retExtra += ` AND COALESCE(NULLIF(ret.register_id, ''), os.register_id, '') = $` + pNum
+	}
+	if whID := strings.TrimSpace(w.WarehouseID); whID != "" {
+		pNum := strconv.Itoa(len(args) + 1)
+		args = append(args, whID)
+		saleExtra += ` AND EXISTS (SELECT 1 FROM registers reg WHERE reg.id = sales.register_id AND reg.tenant_id = $1 AND reg.warehouse_id = $` + pNum + `)`
+		retExtra += ` AND EXISTS (SELECT 1 FROM registers reg WHERE reg.id = COALESCE(NULLIF(ret.register_id, ''), os.register_id) AND reg.tenant_id = $1 AND reg.warehouse_id = $` + pNum + `)`
+	}
+
 	sql := `
 		WITH s AS (
 			SELECT sales.id,
 				COALESCE(sales.customer_id, '') AS customer_id,
+				COALESCE(sales.register_id, '') AS register_id,
 				COALESCE(NULLIF(sales.cashier_id, ''), sales.created_by, '') AS cashier_id,
 				COALESCE(sales.cashier_name, '') AS cashier_name,
 				COALESCE(sales.total, 0) AS gross,
+				(COALESCE(sales.sale_date, sales.created_at) AT TIME ZONE $5) AS local_ts,
 				(COALESCE(sales.sale_date, sales.created_at) AT TIME ZONE $5)::date AS day
 			FROM sales
 			WHERE sales.tenant_id = $1
@@ -64,14 +84,16 @@ func windowCTE(w plugincaps.SalesWindow) (string, []any, error) {
 				AND ((sales.sale_date >= $3 AND sales.sale_date < $4)
 					OR (sales.sale_date IS NULL AND sales.created_at >= $3 AND sales.created_at < $4))
 				AND LOWER(COALESCE(sales.status, '')) IN ` + revenueSaleStatuses + `
-				AND sales.deleted_at IS NULL` + saleScope + `
+				AND sales.deleted_at IS NULL` + saleScope + saleExtra + `
 		), r AS (
 			SELECT ret.id,
 				COALESCE(os.customer_id, '') AS customer_id,
+				COALESCE(NULLIF(ret.register_id, ''), os.register_id, '') AS register_id,
 				COALESCE(NULLIF(ret.cashier_id, ''), ret.created_by, '') AS cashier_id,
 				COALESCE(ret.cashier_name, '') AS cashier_name,
 				COALESCE(ret.total, 0) AS refunded,
 				CASE WHEN jsonb_typeof(ret.items) = 'array' THEN ret.items ELSE '[]'::jsonb END AS items,
+				(COALESCE(ret.return_date, ret.returned_at, ret.created_at) AT TIME ZONE $5) AS local_ts,
 				(COALESCE(ret.return_date, ret.returned_at, ret.created_at) AT TIME ZONE $5)::date AS day
 			FROM returns ret
 			JOIN sales os ON os.id = ret.sale_id AND os.tenant_id = ret.tenant_id
@@ -81,14 +103,21 @@ func windowCTE(w plugincaps.SalesWindow) (string, []any, error) {
 				AND LOWER(COALESCE(ret.status, '')) = 'completed'
 				AND ret.voided_at IS NULL AND ret.voided IS DISTINCT FROM true
 				AND COALESCE(ret.return_date, ret.returned_at, ret.created_at) >= $3
-				AND COALESCE(ret.return_date, ret.returned_at, ret.created_at) < $4` + returnScope + `
+				AND COALESCE(ret.return_date, ret.returned_at, ret.created_at) < $4` + returnScope + retExtra + `
 		)`
-	return sql, append([]any{w.TenantID, w.CompanyID, w.Start, w.End, tz}, scopeArgs...), nil
+	return sql, args, nil
 }
 
 // nextWindowParam is the number of the first parameter after the window's.
 func nextWindowParam(w plugincaps.SalesWindow) string {
-	return strconv.Itoa(6 + len(w.Scope))
+	n := 6 + len(w.Scope)
+	if strings.TrimSpace(w.RegisterID) != "" {
+		n++
+	}
+	if strings.TrimSpace(w.WarehouseID) != "" {
+		n++
+	}
+	return strconv.Itoa(n)
 }
 
 // windowQuery runs query (after the window's CTEs) and scans every row.
@@ -139,6 +168,114 @@ func (p *ReportingPort) DailyRevenue(ctx context.Context, w plugincaps.SalesWind
 		}
 		d.Net = d.Sales - d.Returns
 		out = append(out, d)
+		return nil
+	})
+	return out, err
+}
+
+// HourlyRevenue implements plugincaps.SalesReportingPort.
+func (p *ReportingPort) HourlyRevenue(ctx context.Context, w plugincaps.SalesWindow) ([]plugincaps.SalesHourRevenue, error) {
+	out := []plugincaps.SalesHourRevenue{}
+	err := p.windowQuery(ctx, w, "hourly_revenue", `
+		SELECT to_char(hr, 'YYYY-MM-DD HH24:00'),
+			to_char(hr, 'YYYY-MM-DD'),
+			EXTRACT(HOUR FROM hr)::int,
+			COALESCE(SUM(sales), 0), COALESCE(SUM(returns), 0), COALESCE(SUM(txns), 0), COALESCE(SUM(return_count), 0)
+		FROM (
+			SELECT date_trunc('hour', local_ts) AS hr, gross AS sales, 0 AS returns, 1 AS txns, 0 AS return_count FROM s
+			UNION ALL
+			SELECT date_trunc('hour', local_ts) AS hr, 0, refunded, 0, 1 FROM r
+		) x
+		GROUP BY hr
+		ORDER BY hr
+	`, nil, func(rows pgx.Rows) error {
+		var h plugincaps.SalesHourRevenue
+		if err := rows.Scan(&h.Hour, &h.Date, &h.HourOfDay, &h.Sales, &h.Returns, &h.Transactions, &h.ReturnCount); err != nil {
+			return err
+		}
+		h.Net = h.Sales - h.Returns
+		out = append(out, h)
+		return nil
+	})
+	return out, err
+}
+
+// WeeklyRevenue implements plugincaps.SalesReportingPort.
+func (p *ReportingPort) WeeklyRevenue(ctx context.Context, w plugincaps.SalesWindow) ([]plugincaps.SalesWeekRevenue, error) {
+	out := []plugincaps.SalesWeekRevenue{}
+	err := p.windowQuery(ctx, w, "weekly_revenue", `
+		SELECT to_char(wk, 'YYYY-MM-DD'),
+			COALESCE(SUM(sales), 0), COALESCE(SUM(returns), 0), COALESCE(SUM(txns), 0), COALESCE(SUM(return_count), 0)
+		FROM (
+			SELECT date_trunc('week', local_ts)::date AS wk, gross AS sales, 0 AS returns, 1 AS txns, 0 AS return_count FROM s
+			UNION ALL
+			SELECT date_trunc('week', local_ts)::date AS wk, 0, refunded, 0, 1 FROM r
+		) x
+		GROUP BY wk
+		ORDER BY wk
+	`, nil, func(rows pgx.Rows) error {
+		var wk plugincaps.SalesWeekRevenue
+		if err := rows.Scan(&wk.WeekStart, &wk.Sales, &wk.Returns, &wk.Transactions, &wk.ReturnCount); err != nil {
+			return err
+		}
+		wk.Net = wk.Sales - wk.Returns
+		out = append(out, wk)
+		return nil
+	})
+	return out, err
+}
+
+// RevenueByLocation implements plugincaps.SalesReportingPort.
+func (p *ReportingPort) RevenueByLocation(ctx context.Context, w plugincaps.SalesWindow) ([]plugincaps.LocationRevenue, error) {
+	out := []plugincaps.LocationRevenue{}
+	err := p.windowQuery(ctx, w, "location_revenue", `
+		SELECT COALESCE(reg.warehouse_id, ''),
+			COALESCE(MAX(NULLIF(reg.location, '')), ''),
+			COALESCE(SUM(x.sales), 0), COALESCE(SUM(x.returns), 0), COALESCE(SUM(x.txns), 0)
+		FROM (
+			SELECT register_id, gross AS sales, 0 AS returns, 1 AS txns FROM s
+			UNION ALL
+			SELECT register_id, 0, refunded, 0 FROM r
+		) x
+		LEFT JOIN registers reg ON reg.id = x.register_id AND reg.tenant_id = $1
+		GROUP BY COALESCE(reg.warehouse_id, '')
+		ORDER BY SUM(x.sales) - SUM(x.returns) DESC, COALESCE(reg.warehouse_id, '')
+	`, nil, func(rows pgx.Rows) error {
+		var loc plugincaps.LocationRevenue
+		if err := rows.Scan(&loc.WarehouseID, &loc.WarehouseName, &loc.Sales, &loc.Returns, &loc.Transactions); err != nil {
+			return err
+		}
+		loc.Net = loc.Sales - loc.Returns
+		out = append(out, loc)
+		return nil
+	})
+	return out, err
+}
+
+// RevenueByRegister implements plugincaps.SalesReportingPort.
+func (p *ReportingPort) RevenueByRegister(ctx context.Context, w plugincaps.SalesWindow) ([]plugincaps.RegisterRevenue, error) {
+	out := []plugincaps.RegisterRevenue{}
+	err := p.windowQuery(ctx, w, "register_revenue", `
+		SELECT x.register_id,
+			COALESCE(MAX(reg.name), 'Back office / Direct'),
+			COALESCE(MAX(reg.warehouse_id), ''),
+			COALESCE(MAX(NULLIF(reg.location, '')), ''),
+			COALESCE(SUM(x.sales), 0), COALESCE(SUM(x.returns), 0), COALESCE(SUM(x.txns), 0)
+		FROM (
+			SELECT register_id, gross AS sales, 0 AS returns, 1 AS txns FROM s
+			UNION ALL
+			SELECT register_id, 0, refunded, 0 FROM r
+		) x
+		LEFT JOIN registers reg ON reg.id = x.register_id AND reg.tenant_id = $1
+		GROUP BY x.register_id
+		ORDER BY SUM(x.sales) - SUM(x.returns) DESC, x.register_id
+	`, nil, func(rows pgx.Rows) error {
+		var r plugincaps.RegisterRevenue
+		if err := rows.Scan(&r.RegisterID, &r.RegisterName, &r.WarehouseID, &r.WarehouseName, &r.Sales, &r.Returns, &r.Transactions); err != nil {
+			return err
+		}
+		r.Net = r.Sales - r.Returns
+		out = append(out, r)
 		return nil
 	})
 	return out, err

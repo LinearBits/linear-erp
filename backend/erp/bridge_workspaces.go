@@ -131,6 +131,7 @@ func (r *Runtime) workspaceAccounts(ctx context.Context, email, tenantID string,
 			   AND ur.tenant_id IS NOT NULL
 			 WHERE (u.pad_profile_id = $3::uuid OR (lower(u.email) = $1 AND COALESCE(u.is_verified, true) = true AND (NOT $4 OR u.pad_profile_id IS NULL)))
 			   AND u.deleted_at IS NULL
+			   AND NOT COALESCE(u.pos_only, false)
 			   AND COALESCE(u.status, 'active') = 'active'
 			   AND COALESCE(u.tenant_id, ur.tenant_id) IS NOT NULL
 		)

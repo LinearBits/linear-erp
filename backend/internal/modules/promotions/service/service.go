@@ -4,6 +4,7 @@ import (
 	"context"
 	"maps"
 
+	"github.com/LinearBits/linear-erp/internal/domain/events"
 	"github.com/LinearBits/linear-erp/internal/modules/promotions/types"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -15,6 +16,12 @@ import (
 // row it patches.
 func NewCRUDService(deps pluginkit.ServiceDeps) *crud.CompositeService {
 	cfg := crud.EntityConfigFor(types.EntityPromotion, "promotions")
+	cfg.StatusEvents = map[string]events.Type{
+		"active":    events.PromotionLaunched,
+		"paused":    events.PromotionPaused,
+		"expired":   events.PromotionExpired,
+		"cancelled": events.PromotionCancelled,
+	}
 	cfg.NormalizeCreate = NormalizePromotionCreate
 	cfg.NormalizeUpdate = func(ctx context.Context, id string, data map[string]any) error {
 		if err := NormalizePromotionUpdate(ctx, data); err != nil {

@@ -3,6 +3,11 @@ import { nounInSentence } from '@erp/kit/entity';
 import { getAdminUrl } from '@/lib/adminUrl';
 import { navigateToAppUrl } from '@/lib/navigation/appRoute';
 import {
+  filterModulesForProductMode,
+  productModeForPathname,
+} from '@/lib/navigation/productMode';
+import { useAppPathname, useAppSearch } from '@/lib/navigation/useAppLocation';
+import {
   setPlatformPaletteCommands,
   type PlatformPaletteCommand,
 } from '@/lib/search/platformModulePalette';
@@ -32,6 +37,9 @@ import { isErpOnlyHref, opensOutsideErp, searchScreens } from './screens';
  * the workspace is a command too, so any of them is one search away.
  */
 export function PlatformPaletteSync() {
+  const pathname = useAppPathname();
+  const search = useAppSearch();
+  const productMode = productModeForPathname(pathname, search);
   const auth = useAuthOptional();
   const session = useErpSession();
   const bootstrap = useErpBootstrap();
@@ -46,10 +54,15 @@ export function PlatformPaletteSync() {
   const guest = viewerAccess.isGuest;
   const canOpenAdmin = viewerAccess.canOpenAdmin;
   const canLaunchPlatform = directory.data?.canLaunchPlatformAdmin === true && !auth?.impersonating;
+  const modeModules = useMemo(
+    () => filterModulesForProductMode(ERP_MODULES, productMode),
+    [productMode],
+  );
   const automationOpen =
+    productMode === 'erp' &&
     !guest &&
     can('workflows:view') &&
-    ERP_MODULES.some(
+    modeModules.some(
       (m) => m.id === 'workflow' && isErpModuleEnabled(m, enabled) && viewerAccess.canViewModule(m),
     );
   // The rule catalog needs workflowlogic:view, which a workflow viewer may not have.
@@ -66,21 +79,32 @@ export function PlatformPaletteSync() {
     const out: PlatformPaletteCommand[] = [];
 
     if (!guest) {
-      out.push({
-        id: 'platform-apps',
-        label: 'Apps',
-        hint: 'All apps',
-        keywords: ['apps', 'launcher', 'all apps', 'modules', 'switch app'],
-        run: () => navigateToAppUrl(ERP_PATHS.apps),
-      });
-      out.push({
-        id: 'platform-role-access',
-        label: 'My role & permissions',
-        hint: 'Access inspector',
-        keywords: ['role', 'permissions', 'access', 'rbac', 'what can i do', 'security'],
-        run: () => openErpRoleAccess(),
-      });
-      if (canOpenAdmin) {
+      if (productMode === 'erp') {
+        out.push({
+          id: 'platform-apps',
+          label: 'Apps',
+          hint: 'All apps',
+          keywords: ['apps', 'launcher', 'all apps', 'modules', 'switch app'],
+          run: () => navigateToAppUrl(ERP_PATHS.apps),
+        });
+        out.push({
+          id: 'platform-role-access',
+          label: 'My role & permissions',
+          hint: 'Access inspector',
+          keywords: ['role', 'permissions', 'access', 'rbac', 'what can i do', 'security'],
+          run: () => openErpRoleAccess(),
+        });
+        if (canLaunchPlatform) {
+          out.push({
+            id: 'platform-admin:erp',
+            label: 'ERP platform',
+            hint: 'Admin',
+            keywords: ['admin', 'erp', 'platform', 'tenants'],
+            run: () => navigateToAppUrl(getAdminUrl('erp')),
+          });
+        }
+      }
+      if (productMode === 'learn' && canOpenAdmin) {
         out.push({
           id: 'platform-admin:console',
           label: 'Admin console',
@@ -89,18 +113,9 @@ export function PlatformPaletteSync() {
           run: () => navigateToAppUrl(getAdminUrl()),
         });
       }
-      if (canLaunchPlatform) {
-        out.push({
-          id: 'platform-admin:erp',
-          label: 'ERP platform',
-          hint: 'Admin',
-          keywords: ['admin', 'erp', 'platform', 'tenants'],
-          run: () => navigateToAppUrl(getAdminUrl('erp')),
-        });
-      }
     }
 
-    const visible = ERP_MODULES.filter(
+    const visible = modeModules.filter(
       (m) =>
         isErpModuleEnabled(m, enabled) &&
         viewerAccess.canViewModule(m) &&
@@ -227,6 +242,8 @@ export function PlatformPaletteSync() {
     ];
   }, [
     guest,
+    productMode,
+    modeModules,
     canOpenAdmin,
     canLaunchPlatform,
     enabled,

@@ -12,6 +12,8 @@ type (
 	TenantOverview            = erpcontract.TenantOverview
 	ProvisionWorkspaceRequest = erpcontract.ProvisionWorkspaceRequest
 	ProvisionWorkspaceResult  = erpcontract.ProvisionWorkspaceResult
+	WorkspaceCreationQuota    = erpcontract.WorkspaceCreationQuota
+	WorkspaceHostInfo         = erpcontract.WorkspaceHostInfo
 )
 
 var (

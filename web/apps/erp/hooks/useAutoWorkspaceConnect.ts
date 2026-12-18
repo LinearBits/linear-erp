@@ -6,7 +6,7 @@ import { useErpWorkspaces, usePadAccountId } from './useErpWorkspaces';
 
 /**
  * Connects a signed-in LinearBits account to its remembered / primary ERP
- * workspace (unless in Personal Mode), usable both inside `WorkspaceGate` and
+ * workspace automatically, usable both inside `WorkspaceGate` and
  * in the standalone Unified ERP Rail.
  */
 export function useAutoWorkspaceConnect() {
@@ -26,13 +26,20 @@ export function useAutoWorkspaceConnect() {
 
   const { open } = directory;
   const list = directory.data?.workspaces;
+  const baseDomain = directory.data?.baseDomain;
   useEffect(() => {
     if (!account.id || !list || session.status !== 'idle' || autoOpened.current === account.id)
       return;
     autoOpened.current = account.id;
-    const initial = pickInitialWorkspace(list, account.id);
+    const initial = pickInitialWorkspace(
+      list,
+      account.id,
+      window.location.search,
+      window.location.hostname,
+      baseDomain,
+    );
     if (initial) open(initial);
-  }, [account.id, list, session.status, open]);
+  }, [account.id, list, baseDomain, session.status, open]);
 
   return { account, session, directory };
 }

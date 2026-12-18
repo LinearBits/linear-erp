@@ -25,7 +25,8 @@ export function CommissionSimulator({ money }: { readonly money: (value: number)
     readonly preview: CommissionPreview;
   } | null>(null);
   const formId = useId();
-  const ready = Boolean(employeeId) && Boolean(Number(saleTotal));
+  const parsedTotal = Number(saleTotal);
+  const ready = Boolean(employeeId) && Number.isFinite(parsedTotal) && parsedTotal > 0;
   // A preview stands only for the inputs it was asked with.
   const asked = [employeeId, saleTotal].join('\n');
   const shown = result?.asked === asked ? result.preview : null;

@@ -6,6 +6,7 @@ import (
 	"math"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/LinearBits/linear-erp/internal/modules/customers/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
@@ -47,7 +48,7 @@ func (s *DefaultService) IssueGoodwillStoreCredit(ctx context.Context, req types
 		return nil, apperr.Validation("goodwill store credit is limited to 100000 per credit")
 	}
 	reason := strings.TrimSpace(req.Reason)
-	if len(reason) < 3 {
+	if utf8.RuneCountInString(reason) < 3 {
 		return nil, apperr.Validation("a reason is required for goodwill store credit")
 	}
 	resolved, err := tenant.ResolveScope(ctx, "", req.CompanyID)

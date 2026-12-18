@@ -1,14 +1,17 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { BarChart3, PackageSearch } from 'lucide-react';
-import { chromeText, cn, EmptyState } from '@linearbits/sdk/ui';
-import { callErpFunction } from '@erp-platform/api/client';
+import { chromeText, cn, EmptyState, Field, INPUT_CLS } from '@linearbits/sdk/ui';
+import { callErpFunction, listEntities } from '@erp-platform/api/client';
 import { DataTable, type DataTableColumn, type SortValue } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
 import { KpiRow, LoadFailed } from '@erp/components/HubParts';
-import { ErpColumns, ErpSection, ErpStack } from '@erp/components/PageKit';
+import { ErpColumns, ErpSection, ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
+import { ReportCsvButton } from '@erp/components/ReportCsvButton';
+import { Segments } from '@erp/components/Segments';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCurrency } from '@erp/hooks/useErpSession';
+import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { BreakdownList, StatTile } from '@erp/components/charts/StatParts';
 import { TrendChart } from '@erp/components/charts/TrendChart';
 import { shareOfMax, type TopProduct } from '@erp/kit/salesAnalytics';
@@ -16,9 +19,12 @@ import { dayRangeLabel } from '@erp/kit/days';
 import { formatCount, formatMoney, formatQuantity } from '@erp/kit/format';
 import { sortRowsBy } from '@erp/kit/sort';
 import {
+  DEFAULT_REPORT_GRANULARITY,
+  REPORT_GRANULARITIES,
   shapeSalesReport,
   type CashierRow,
   type RawSalesAnalytics,
+  type ReportGranularity,
   type SalesReportView,
 } from '../lib/salesReport';
 import { EmptyPanel, ReportLoading } from '../ui/ReportParts';
@@ -28,6 +34,20 @@ import { useReportRange } from '../useReportParams';
 const PRODUCT_LIMIT = 20;
 
 const figure = (value: string) => <span className="erp-num">{value}</span>;
+
+const GRANULARITY_VALUES: readonly ReportGranularity[] = REPORT_GRANULARITIES.map((g) => g.value);
+
+function formatDeltaHint(pct: number | null | undefined, fallback: string): string {
+  if (pct === null || pct === undefined || !Number.isFinite(pct)) return fallback;
+  const sign = pct > 0 ? '+' : '';
+  return `${sign}${pct.toFixed(1)}% vs prior period`;
+}
+
+function trendHeading(granularity: ReportGranularity): string {
+  if (granularity === 'hourly') return 'Net revenue by hour';
+  if (granularity === 'weekly') return 'Net revenue per week';
+  return 'Net revenue per day';
+}
 
 const PRODUCT_SORT = {
   name: (p: TopProduct) => p.name,
@@ -132,20 +152,35 @@ function ReportBody({
   ];
   const categoryValues = view.categories.map((c) => c.revenue);
   const tenderValues = view.tenders.map((t) => t.net);
-  const reset = [view.from, view.to];
+  const locationValues = view.locations.map((l) => l.net);
+  const registerValues = view.registers.map((r) => r.net);
+  const reset = [view.from, view.to, view.granularity];
+  const heading = trendHeading(view.granularity);
 
   return (
     <>
       <KpiRow label="Sales totals">
-        <StatTile label="Net revenue" value={money(view.net)} hint="Sales less returns" />
-        <StatTile label="Sales" value={money(view.sales)} hint="Before returns" />
+        <StatTile
+          label="Net revenue"
+          value={money(view.net)}
+          hint={formatDeltaHint(view.previous?.netDeltaPct, 'Sales less returns')}
+        />
+        <StatTile
+          label="Sales"
+          value={money(view.sales)}
+          hint={formatDeltaHint(view.previous?.salesDeltaPct, 'Before returns')}
+        />
         <StatTile
           label="Returns"
           value={money(view.returns)}
           hint="On the day they were made"
           tone={view.returns > 0 ? 'warn' : 'neutral'}
         />
-        <StatTile label="Transactions" value={formatCount(view.transactions)} hint={windowLabel} />
+        <StatTile
+          label="Transactions"
+          value={formatCount(view.transactions)}
+          hint={formatDeltaHint(view.previous?.transactionsDeltaPct, windowLabel)}
+        />
         <StatTile label="Average sale" value={money(view.averageSale)} hint="Per transaction" />
       </KpiRow>
 
@@ -157,9 +192,9 @@ function ReportBody({
         />
       ) : (
         <>
-          {view.days > 1 && (
+          {view.trend.length > 1 && (
             <ErpSection
-              title="Net revenue per day"
+              title={heading}
               description={windowLabel}
               landmark
               padded
@@ -167,13 +202,52 @@ function ReportBody({
             >
               <TrendChart
                 points={view.trend}
-                title={`Net revenue per day, ${windowLabel}`}
-                description={`Daily net revenue over ${view.days} days, totalling ${money(view.net)}.`}
+                title={`${heading}, ${windowLabel}`}
+                description={`${heading} over ${view.trend.length} ${view.granularity === 'hourly' ? 'hours' : view.granularity === 'weekly' ? 'weeks' : 'days'}, totalling ${money(view.net)}.`}
                 valueLabel="Net revenue"
                 formatValue={money}
                 formatAxis={(value) => formatMoney(value, currency, true)}
               />
             </ErpSection>
+          )}
+
+          {(view.locations.length > 0 || view.registers.length > 0) && (
+            <ErpColumns cols={2}>
+              <ErpSection title="By location" count={view.locations.length} padded resetKeys={reset}>
+                {view.locations.length > 0 ? (
+                  <BreakdownList
+                    label="Net revenue by location"
+                    rows={view.locations.map((loc, i) => ({
+                      key: loc.id || `${loc.name}-${i}`,
+                      name: loc.name,
+                      detail: `${formatCount(loc.transactions)} sales`,
+                      value: money(loc.net),
+                      share: shareOfMax(loc.net, locationValues),
+                    }))}
+                  />
+                ) : (
+                  <EmptyState title="No location breakdown" />
+                )}
+              </ErpSection>
+              <ErpSection title="By register" count={view.registers.length} padded resetKeys={reset}>
+                {view.registers.length > 0 ? (
+                  <BreakdownList
+                    label="Net revenue by register"
+                    rows={view.registers.map((reg, i) => ({
+                      key: reg.id || `${reg.name}-${i}`,
+                      name: reg.name,
+                      detail: reg.warehouseName
+                        ? `${reg.warehouseName} · ${formatCount(reg.transactions)} sales`
+                        : `${formatCount(reg.transactions)} sales`,
+                      value: money(reg.net),
+                      share: shareOfMax(reg.net, registerValues),
+                    }))}
+                  />
+                ) : (
+                  <EmptyState title="No register breakdown" />
+                )}
+              </ErpSection>
+            </ErpColumns>
           )}
 
           <ErpColumns cols={2}>
@@ -274,23 +348,68 @@ function ReportBody({
   );
 }
 
-/** `/erp/reports/sales`: sales, returns and takings over company days, broken down. */
+/** `/erp/reports/sales`: sales, returns and takings by hour, day, or week across locations and registers. */
 export default function SalesReportPage() {
-  const rangeState = useReportRange();
+  const [granularity, setGranularity] = useQueryParam<ReportGranularity>(
+    'granularity',
+    DEFAULT_REPORT_GRANULARITY,
+    { allowed: GRANULARITY_VALUES },
+  );
+  const [warehouseId, setWarehouseId] = useQueryParam('location', '');
+  const [registerId, setRegisterId] = useQueryParam('register', '');
+  const [compare, setCompare] = useState(false);
+
+  const rangeState = useReportRange({ granularity });
   const { reportWindow } = rangeState;
   const currency = useErpCurrency();
+
+  const locations = useErpResource('entity:Warehouse:sales-report-filter', (signal) =>
+    listEntities('Warehouse', { size: 100, sort: 'name', fields: ['id', 'name', 'code'], signal }),
+  );
+  const registers = useErpResource('entity:Register:sales-report-filter', (signal) =>
+    listEntities('Register', {
+      size: 200,
+      sort: 'name',
+      fields: ['id', 'name', 'warehouse_id'],
+      signal,
+    }),
+  );
+  const locationRows = locations.data?.items ?? [];
+  const registerRows = useMemo(() => {
+    const all = registers.data?.items ?? [];
+    return warehouseId ? all.filter((r) => String(r['warehouse_id'] ?? '') === warehouseId) : all;
+  }, [registers.data, warehouseId]);
+
   const resource = useErpResource(
-    reportWindow ? `reports:sales:${reportWindow.from}:${reportWindow.to}` : null,
+    reportWindow
+      ? `reports:sales:${reportWindow.from}:${reportWindow.to}:${granularity}:${warehouseId}:${registerId}:${compare ? 'cmp' : 'plain'}`
+      : null,
     (signal) =>
       callErpFunction<RawSalesAnalytics>(
         'getSalesAnalytics',
-        { date_from: reportWindow?.from, date_to: reportWindow?.to, product_limit: PRODUCT_LIMIT },
+        {
+          date_from: reportWindow?.from,
+          date_to: reportWindow?.to,
+          granularity,
+          ...(warehouseId ? { warehouse_id: warehouseId } : {}),
+          ...(registerId ? { register_id: registerId } : {}),
+          ...(compare ? { compare_previous: true } : {}),
+          product_limit: PRODUCT_LIMIT,
+        },
         signal,
       ),
   );
   const view = useMemo(
-    () => (resource.data && reportWindow ? shapeSalesReport(resource.data, reportWindow) : null),
-    [resource.data, reportWindow],
+    () =>
+      resource.data && reportWindow
+        ? shapeSalesReport(resource.data, reportWindow, granularity)
+        : null,
+    [resource.data, reportWindow, granularity],
+  );
+
+  const csvRows = useMemo(
+    () => (view?.trend ?? []).map((pt) => [pt.date, pt.label, pt.value, pt.count ?? 0] as const),
+    [view],
   );
 
   let body: ReactNode;
@@ -321,14 +440,24 @@ export default function SalesReportPage() {
       icon={BarChart3}
       eyebrow="Reports"
       title="Sales report"
-      description="Sales, returns and takings over whole company days, by day, category, payment method, product and cashier."
+      description="Sales, returns and takings by hour, day or week across locations, registers, categories, tenders, products and cashiers."
       actions={
-        <RefreshButton
-          loading={resource.loading}
-          onClick={resource.reload}
-          disabled={!reportWindow}
-          updatedAt={resource.updatedAt}
-        />
+        <>
+          {view && view.trend.length > 0 && (
+            <ReportCsvButton
+              title={`Sales report (${view.granularity})`}
+              fileName={`sales-${view.granularity}-${view.from}-to-${view.to}.csv`}
+              header={['Period', 'Label', 'Net revenue', 'Transactions']}
+              rows={() => csvRows}
+            />
+          )}
+          <RefreshButton
+            loading={resource.loading}
+            onClick={resource.reload}
+            disabled={!reportWindow}
+            updatedAt={resource.updatedAt}
+          />
+        </>
       }
     >
       <ErpStack>
@@ -343,6 +472,56 @@ export default function SalesReportPage() {
             )
           }
         />
+        <ErpToolbar>
+          <Segments
+            label="Report granularity"
+            options={REPORT_GRANULARITIES}
+            value={granularity}
+            onChange={(next) => setGranularity(next, { push: true })}
+          />
+          {locationRows.length > 0 && (
+            <Field label="Location" dense>
+              <select
+                className={INPUT_CLS}
+                aria-label="Filter by location"
+                value={warehouseId}
+                onChange={(e) => {
+                  setWarehouseId(e.target.value || null);
+                  setRegisterId(null);
+                }}
+              >
+                <option value="">All locations</option>
+                {locationRows.map((w) => (
+                  <option key={String(w.id)} value={String(w.id)}>
+                    {String(w['name'] ?? w['code'] ?? w.id)}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
+          {registerRows.length > 0 && (
+            <Field label="Register" dense>
+              <select
+                className={INPUT_CLS}
+                aria-label="Filter by register"
+                value={registerId}
+                onChange={(e) => setRegisterId(e.target.value || null)}
+              >
+                <option value="">All registers</option>
+                {registerRows.map((r) => (
+                  <option key={String(r.id)} value={String(r.id)}>
+                    {String(r['name'] ?? r.id)}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
+          <ErpSwitch
+            checked={compare}
+            onChange={setCompare}
+            label="Compare previous period"
+          />
+        </ErpToolbar>
         {body}
       </ErpStack>
     </ErpPage>

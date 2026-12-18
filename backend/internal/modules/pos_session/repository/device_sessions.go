@@ -28,11 +28,14 @@ return 1
 // JWT id and expiry) so RevokeDeviceSessions can end it when the till is
 // unbound. Cashier session tokens carry no device epoch of their own.
 func (s *Store) TrackDeviceSession(ctx context.Context, deviceID, tokenID string, expiresAt time.Time) error {
-	if s.Rdb == nil {
-		return errors.New("pos: device session store unavailable")
-	}
 	if deviceID == "" || tokenID == "" {
 		return fmt.Errorf("pos: device session needs a device and a token id")
+	}
+	if s.Rdb == nil {
+		if s.Db != nil {
+			return s.pgTrackDeviceSession(ctx, deviceID, tokenID, expiresAt)
+		}
+		return errors.New("pos: device session store unavailable")
 	}
 	now := strconv.FormatInt(time.Now().Unix(), 10)
 	exp := strconv.FormatInt(expiresAt.Unix(), 10)
@@ -45,7 +48,13 @@ func (s *Store) TrackDeviceSession(ctx context.Context, deviceID, tokenID string
 // RevokeDeviceSessions revokes every unexpired cashier session token issued at
 // the till until its own expiry and forgets them.
 func (s *Store) RevokeDeviceSessions(ctx context.Context, deviceID string) error {
-	if s.Rdb == nil || deviceID == "" {
+	if deviceID == "" {
+		return nil
+	}
+	if s.Rdb == nil {
+		if s.Db != nil {
+			return s.pgRevokeDeviceSessions(ctx, deviceID)
+		}
 		return nil
 	}
 	key := deviceSessionsKey(deviceID)

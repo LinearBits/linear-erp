@@ -596,12 +596,6 @@
   }
 }
 
-/* ── Page header ─────────────────────────────────────────────────────── */
-
-.erp-crumbs a:hover {
-  color: var(--eh-ink, var(--text));
-}
-
 /* ── Segments (status tabs, periods) ─────────────────────────────────── */
 
 .erp-segments {

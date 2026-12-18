@@ -1,0 +1,35 @@
+{
+  "nodes": [
+    { "id": "c1000003-0001-4000-8000-000000000001", "type": "inputNode", "position": { "x": 120, "y": 48 }, "name": "Commission clawback input" },
+    {
+      "id": "c1000003-0001-4000-8000-000000000002",
+      "type": "decisionTableNode",
+      "position": { "x": 120, "y": 228 },
+      "name": "Commission clawback policy",
+      "content": {
+        "hitPolicy": "first",
+        "inputs": [
+          { "field": "return_reason", "id": "inpReason", "name": "Return reason", "type": "expression" },
+          { "field": "already_paid", "id": "inpPaid", "name": "Already paid", "type": "expression" },
+          { "field": "days_since_sale", "id": "inpDays", "name": "Days since sale", "type": "expression" }
+        ],
+        "outputs": [
+          { "field": "clawback_allowed", "id": "outAllowed", "name": "Clawback allowed", "type": "expression" },
+          { "field": "clawback_pct", "id": "outPct", "name": "Clawback %", "type": "expression" },
+          { "field": "reason", "id": "outReason", "name": "Reason", "type": "expression" }
+        ],
+        "rules": [
+          { "_id": "rule-defective-waived", "inpReason": "\"defective\"", "inpPaid": "", "inpDays": "", "outAllowed": "false", "outPct": "0", "outReason": "\"defective_item_waived\"" },
+          { "_id": "rule-past-window", "inpReason": "", "inpPaid": "true", "inpDays": "> 90", "outAllowed": "false", "outPct": "0", "outReason": "\"past_paid_clawback_window\"" },
+          { "_id": "rule-partial-paid", "inpReason": "", "inpPaid": "true", "inpDays": "> 30", "outAllowed": "true", "outPct": "50", "outReason": "\"partial_paid_clawback\"" },
+          { "_id": "rule-full-clawback", "inpReason": "", "inpPaid": "", "inpDays": "", "outAllowed": "true", "outPct": "100", "outReason": "\"full_pro_rata_clawback\"" }
+        ]
+      }
+    },
+    { "id": "c1000003-0001-4000-8000-000000000003", "type": "outputNode", "position": { "x": 120, "y": 408 }, "name": "Response" }
+  ],
+  "edges": [
+    { "id": "edge-in-table", "sourceId": "c1000003-0001-4000-8000-000000000001", "type": "edge", "targetId": "c1000003-0001-4000-8000-000000000002" },
+    { "id": "edge-table-out", "sourceId": "c1000003-0001-4000-8000-000000000002", "type": "edge", "targetId": "c1000003-0001-4000-8000-000000000003" }
+  ]
+}

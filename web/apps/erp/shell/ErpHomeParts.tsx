@@ -3,6 +3,7 @@ import { ArrowRight, type Clock } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { hueForCategory, type PlatformModule } from '@linearbits/sdk';
 import type { ErpScreenRef } from '@erp/hooks/useErpPrefs';
+import { isModuleInProductMode } from '@/lib/navigation/productMode';
 import { ERP_MODULES } from './moduleRegistry';
 import { ErpScreenLink } from './ErpScreenLink';
 import { savedScreenContext } from './screens';
@@ -115,7 +116,7 @@ export function ErpHomeScreenChips({
       </span>
       {screens.map((screen) => {
         const module = ERP_MODULES.find((m) => m.id === screen.moduleId);
-        if (!module) return null;
+        if (!module || !isModuleInProductMode(module, 'erp')) return null;
         const ModuleIcon = module.icon;
         const context = savedScreenContext(screen, screens, module.title);
         return (

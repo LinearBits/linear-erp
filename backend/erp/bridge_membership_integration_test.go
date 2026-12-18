@@ -181,7 +181,12 @@ func TestLinearBitsMemberBelongsToManyWorkspaces(t *testing.T) {
 		require.Equal(t, owned.TenantID, workspaces[0].TenantID)
 		canCreate, err := rt.CanCreateWorkspaceForProfile(ctx, profileID, newEmail)
 		require.NoError(t, err)
-		require.False(t, canCreate)
+		require.True(t, canCreate, "default cap allows multiple workspaces")
+		quota, err := rt.WorkspaceCreationQuotaForProfile(ctx, profileID, newEmail)
+		require.NoError(t, err)
+		require.Equal(t, 1, quota.Owned)
+		require.GreaterOrEqual(t, quota.Limit, 2)
+		require.True(t, quota.CanCreate)
 
 		req := httptest.NewRequest(http.MethodGet, "/api/v1/bootstrap/context", nil)
 		req.Header.Set("X-Test-Pad-Email", newEmail)
@@ -285,7 +290,9 @@ func TestLinearBitsMemberBelongsToManyWorkspaces(t *testing.T) {
 		_, err = rt.AcceptInvitationForEmail(ctx, AcceptInvitationRequest{Email: email, InvitationID: inv})
 		require.ErrorIs(t, err, ErrInvitationNotFound, "an accepted invitation cannot be accepted again")
 
-		t.Run("still owns one workspace", func(t *testing.T) {
+		t.Run("enforces configured owned workspace cap", func(t *testing.T) {
+			rt.SetMaxOwnedWorkspaces(1)
+			t.Cleanup(func() { rt.SetMaxOwnedWorkspaces(5) })
 			_, err := provision(ctx, rt, email, "Gamma Grill")
 			var clientErr *ClientError
 			require.True(t, errors.As(err, &clientErr), "got %v", err)
@@ -345,9 +352,10 @@ func TestLinearBitsMemberBelongsToManyWorkspaces(t *testing.T) {
 		owned, err := provision(ctx, rt, email, "Delta Deli")
 		require.NoError(t, err, "belonging to Cedar does not stop the member owning a workspace")
 		require.NotEqual(t, res.ERPUserID, owned.ERPUserID)
-		canCreate, err = rt.CanCreateWorkspaceForProfile(ctx, "", email)
+		quota, err := rt.WorkspaceCreationQuotaForProfile(ctx, "", email)
 		require.NoError(t, err)
-		require.False(t, canCreate)
+		require.Equal(t, 1, quota.Owned)
+		require.True(t, quota.CanCreate, "can still create additional workspaces under cap")
 		require.Equal(t, map[string]string{tenantC: res.ERPUserID, owned.TenantID: owned.ERPUserID}, workspaceAccounts(ctx, t, rt, email))
 		openWorkspace(ctx, t, rt, email, tenantC)
 		openWorkspace(ctx, t, rt, email, owned.TenantID)

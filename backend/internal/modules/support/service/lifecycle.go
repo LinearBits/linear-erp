@@ -34,8 +34,10 @@ func (s *Service) EscalateSupportCase(ctx context.Context, data map[string]any) 
 		switch priority {
 		case "", "low", "normal":
 			data["priority"] = "high"
-		case "high", "urgent", "critical":
+		case "high":
 			data["priority"] = "urgent"
+		case "urgent", "critical":
+			data["priority"] = priority
 		default:
 			data["priority"] = "high"
 		}

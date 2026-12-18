@@ -1,26 +1,14 @@
 import { BriefcaseBusiness } from 'lucide-react';
-import { Chip, cn, focusRing } from '@linearbits/sdk/ui';
-import { AppLink } from './AppLink';
+import { Chip } from '@linearbits/sdk/ui';
 
 /**
- * Marks an application mirrored from Linear Jobs. With `href` (a same-origin
- * `/jobs/` path) it opens the applicant there; without one it is a plain label,
- * for rows that are already links.
+ * Static provenance tag for an application mirrored from Linear Jobs.
+ * Kept non-interactive so ERP recruitment views stay within ERP mode.
  */
-export function LinearJobsBadge({ href }: { readonly href: string | null }) {
-  const chip = (
+export function LinearJobsBadge({ href: _href }: { readonly href?: string | null }) {
+  return (
     <Chip tone="accent" icon={<BriefcaseBusiness aria-hidden="true" className="size-3" />}>
       From Linear Jobs
     </Chip>
-  );
-  if (!href) return chip;
-  return (
-    <AppLink
-      href={href}
-      title="Open this applicant in Linear Jobs"
-      className={cn(focusRing, 'inline-flex self-start rounded-full hover:opacity-80')}
-    >
-      {chip}
-    </AppLink>
   );
 }

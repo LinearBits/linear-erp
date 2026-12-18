@@ -1,9 +1,10 @@
 import { useMemo } from 'react';
-import { BookOpen } from 'lucide-react';
+import { BookOpen, Plus } from 'lucide-react';
 import { EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { humanize } from '@erp/kit/entity';
 import { countOf, formatCount } from '@erp/kit/format';
 import { useErpResource } from '@erp-platform/api/useErpResource';
+import { ButtonLink } from '@erp/components/ButtonLink';
 import { KpiStripSkeleton, LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { ErpPage } from '@erp/components/ErpPage';
 import { KpiRow, LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
@@ -11,6 +12,8 @@ import { ErpGrid, ErpSection, ErpStack, ErpSwitch, ErpToolbar } from '@erp/compo
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments, type SegmentOption } from '@erp/components/Segments';
 import { StatTile, StatTileSkeleton } from '@erp/components/charts/StatParts';
+import { erpModulePath } from '@erp/erpPaths';
+import { useErpCan } from '@erp/hooks/useErpSession';
 import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import {
@@ -40,6 +43,8 @@ const SOURCES: readonly SourceFilter[] = ['company', 'tenant', 'platform'];
  * Read-only.
  */
 export default function LogicCatalogPage() {
+  const can = useErpCan();
+  const mayEdit = can('workflowlogic:edit');
   const [source, setSource] = useQueryParam<SourceFilter>('source', '', { allowed: SOURCES });
   const [query, setQuery] = useQueryText('q');
   const [openKey, setOpenKey] = useQueryParam('rule', '');
@@ -84,14 +89,24 @@ export default function LogicCatalogPage() {
       title="Business rules"
       description="The decision rules pricing, promotions and the till follow, whose version runs for this company, and the starter templates for each."
       actions={
-        <RefreshButton
-          loading={catalog.loading || templates.loading}
-          onClick={() => {
-            catalog.reload();
-            templates.reload();
-          }}
-          updatedAt={[catalog.updatedAt, templates.updatedAt]}
-        />
+        <>
+          {mayEdit && (
+            <ButtonLink
+              to={`${erpModulePath('workflow', 'logic-studio')}?new=custom`}
+              icon={<Plus aria-hidden="true" className="size-3.5" />}
+            >
+              New custom table
+            </ButtonLink>
+          )}
+          <RefreshButton
+            loading={catalog.loading || templates.loading}
+            onClick={() => {
+              catalog.reload();
+              templates.reload();
+            }}
+            updatedAt={[catalog.updatedAt, templates.updatedAt]}
+          />
+        </>
       }
     >
       <ErpStack>

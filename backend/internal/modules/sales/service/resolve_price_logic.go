@@ -90,18 +90,20 @@ func mapLogicOutputToResolvePrice(logic map[string]any, req types.ResolvePriceRe
 	if v, ok := logic["variant_id"].(string); ok && v != "" {
 		out.VariantID = v
 	}
-	if v, ok := logic["final_price"].(float64); ok && v > 0 {
+	hasFinalPrice := false
+	if v, ok := logicinvoke.FloatOutput(logic, "final_price"); ok && v >= 0 {
 		out.FinalPrice = decimal.NewFromFloat(v)
+		hasFinalPrice = true
 	}
-	if src, ok := logic["price_source"].(string); ok && src != "" {
+	if src, ok := logicinvoke.StringOutput(logic, "price_source"); ok {
 		out.PriceSource = src
 	}
-	if v, ok := logic["quantity"].(float64); ok && v > 0 {
+	if v, ok := logicinvoke.FloatOutput(logic, "quantity"); ok && v > 0 {
 		out.Quantity = v
 	}
-	if v, ok := logic["line_total"].(float64); ok && v > 0 {
+	if v, ok := logicinvoke.FloatOutput(logic, "line_total"); ok && v >= 0 {
 		out.LineTotal = decimal.NewFromFloat(v)
-	} else if out.FinalPrice.GreaterThan(decimal.Zero) {
+	} else if hasFinalPrice && out.FinalPrice.GreaterThanOrEqual(decimal.Zero) {
 		qty := out.Quantity
 		if qty <= 0 {
 			qty = req.Quantity
@@ -111,13 +113,13 @@ func mapLogicOutputToResolvePrice(logic map[string]any, req types.ResolvePriceRe
 		}
 		out.LineTotal = out.FinalPrice.Mul(decimal.NewFromFloat(qty))
 	}
-	if v, ok := logic["base_price"].(float64); ok && v > 0 {
+	if v, ok := logicinvoke.FloatOutput(logic, "base_price"); ok && v >= 0 {
 		out.BasePrice = decimal.NewFromFloat(v)
 	}
 	if out.ProductID == "" {
 		return nil, fmt.Errorf("logic output missing product_id")
 	}
-	if out.FinalPrice.LessThanOrEqual(decimal.Zero) {
+	if !hasFinalPrice {
 		return nil, fmt.Errorf("logic output missing final_price")
 	}
 	if out.Quantity <= 0 {

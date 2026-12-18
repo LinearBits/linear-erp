@@ -7,17 +7,23 @@ import {
   fetchLogicTemplates,
   fetchWorkflowSettingsInfo,
   listDecisionTables,
+  listLogicExecutions,
   listLogicRevisions,
   LOGIC_CATALOG_KEY,
   LOGIC_TEMPLATES_KEY,
   logicDetailKey,
+  logicExecutionsKey,
   logicRevisionsKey,
   logicTablesKey,
   ruleSwitchesFrom,
   SETTINGS_INFO_KEY,
 } from '../lib/logicStudio';
 
-export function useLogicStudioReads(chosenKey: string, withRevisions: boolean) {
+export function useLogicStudioReads(
+  chosenKey: string,
+  withRevisions: boolean,
+  withExecutions = false,
+) {
   const catalog = useErpResource(LOGIC_CATALOG_KEY, fetchLogicCatalog);
   const templates = useErpResource(LOGIC_TEMPLATES_KEY, fetchLogicTemplates);
   const settingsInfo = useErpResource(SETTINGS_INFO_KEY, fetchWorkflowSettingsInfo);
@@ -40,6 +46,10 @@ export function useLogicStudioReads(chosenKey: string, withRevisions: boolean) {
     selectedKey && withRevisions ? logicRevisionsKey(selectedKey) : null,
     (signal) => listLogicRevisions(selectedKey, signal),
   );
+  const executions = useErpResource(
+    selectedKey && withExecutions ? logicExecutionsKey(selectedKey) : null,
+    (signal) => listLogicExecutions(selectedKey, 25, signal),
+  );
 
   const ruleTemplates = useMemo(
     () => (templates.data ?? []).filter((t) => t.logicKey === selectedKey),
@@ -58,6 +68,7 @@ export function useLogicStudioReads(chosenKey: string, withRevisions: boolean) {
     logicDetail,
     tables,
     revisions,
+    executions,
     ruleTemplates,
     ruleSwitches,
   };

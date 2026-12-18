@@ -115,11 +115,6 @@ export function ViewOptions({ registry }: { readonly registry: SectionRegistry |
               onChange={(showKpis) => updateErpPrefs((p) => ({ ...p, showKpis }))}
             />
             <ErpSwitch
-              label="Slim header on scroll"
-              checked={prefs.condenseHeader}
-              onChange={(condenseHeader) => updateErpPrefs((p) => ({ ...p, condenseHeader }))}
-            />
-            <ErpSwitch
               label="Focus mode"
               hint="Hides the sidebar · Shift F"
               checked={prefs.focusMode}

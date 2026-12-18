@@ -1,4 +1,5 @@
-import { Field, Hint, TextInput } from '@linearbits/sdk/ui';
+import { Copy } from 'lucide-react';
+import { Btn, Field, Hint, TextInput, useToast } from '@linearbits/sdk/ui';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ruleStudioPath } from '@erp/components/automationIndex';
@@ -21,6 +22,7 @@ export function RulePicker({
   readonly onValue: (value: string) => void;
 }) {
   const catalog = useErpResource(LOGIC_CATALOG_KEY, fetchLogicCatalog);
+  const toast = useToast();
   const key = typeof value === 'string' ? value.trim() : '';
   if (catalog.error)
     return (
@@ -82,7 +84,9 @@ export function RulePicker({
           <span className="block">
             {rule.description || rule.title}{' '}
             {rule.published
-              ? 'Uses this company’s published version.'
+              ? rule.hasUnpublishedChanges
+                ? 'Uses this company’s published version (draft edits pending).'
+                : 'Uses this company’s published version.'
               : isCustomRule(rule)
                 ? 'Draft custom table — publish in Logic Studio before running live; test runs preview the draft.'
                 : `Uses the ${rule.source === 'platform' ? 'LinearBits' : 'workspace'} default until this company publishes its own.`}
@@ -93,7 +97,25 @@ export function RulePicker({
               <code>{branchCondition(rule, stepId ?? 'this step')}</code>.
             </span>
           )}
-          <ButtonLink to={ruleStudioPath(rule.key)}>Open in Logic Studio</ButtonLink>
+          <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
+            {rule.outputs.length > 0 && (
+              <Btn
+                size="xs"
+                variant="quiet"
+                icon={<Copy aria-hidden="true" className="size-3" />}
+                onClick={() => {
+                  const snippet = branchCondition(rule, stepId ?? 'this step');
+                  void navigator.clipboard?.writeText(snippet).then(
+                    () => toast.push('Branch condition copied', 'success'),
+                    () => toast.push('Copy the expression from the hint above', 'info'),
+                  );
+                }}
+              >
+                Copy branch condition
+              </Btn>
+            )}
+            <ButtonLink to={ruleStudioPath(rule.key)}>Open in Logic Studio</ButtonLink>
+          </span>
         </Hint>
       )}
     </>

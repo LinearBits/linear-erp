@@ -23,16 +23,14 @@ func evaluateSalesCreditCheck(
 	orderTotal, creditLimit, openBalance float64,
 	riskTier string,
 ) salesCreditCheckResult {
+	limitExceeded := exceedsLimit(openBalance+orderTotal, creditLimit, money.MaxDecimals)
 	fallback := salesCreditCheckResult{
-		Approved:       true,
+		Approved:       !limitExceeded,
 		LimitRemaining: creditLimit - openBalance - orderTotal,
 	}
-	if exceedsLimit(openBalance+orderTotal, creditLimit, money.MaxDecimals) {
-		return salesCreditCheckResult{
-			Approved:        false,
-			LimitRemaining:  0,
-			RejectionReason: "Order exceeds available credit",
-		}
+	if limitExceeded {
+		fallback.LimitRemaining = 0
+		fallback.RejectionReason = "Order exceeds available credit"
 	}
 
 	if riskTier == "" {
@@ -47,24 +45,20 @@ func evaluateSalesCreditCheck(
 		"available_credit": creditLimit - openBalance,
 		"risk_tier":        riskTier,
 	}, logicinvoke.Options{RequireFeatureFlag: true})
-	if !r.UsedLogic {
-		return fallback
-	}
-	if r.Error != "" || len(r.Output) == 0 {
-		// Logic engine was configured but errored — use the conservative balance
-		// check rather than approving unconditionally.
+	if !r.UsedLogic || r.Error != "" || len(r.Output) == 0 {
+		// Engine unavailable or errored: enforce the conservative balance check.
 		return fallback
 	}
 
 	out := salesCreditCheckResult{
-		Approved:       true,
+		Approved:       !limitExceeded,
 		LimitRemaining: creditLimit - openBalance - orderTotal,
 		UsedLogic:      true,
 	}
-	if v, ok := r.Output["approved"].(bool); ok {
+	if v, ok := logicinvoke.BoolOutput(r.Output, "approved"); ok {
 		out.Approved = v
 	}
-	if v := toFloat64(r.Output["limit_remaining"]); v != 0 || !out.Approved {
+	if v, ok := logicinvoke.FloatOutput(r.Output, "limit_remaining"); ok && (v != 0 || !out.Approved) {
 		out.LimitRemaining = v
 	}
 	if reason := trimLogicString(r.Output["rejection_reason"]); reason != "" {

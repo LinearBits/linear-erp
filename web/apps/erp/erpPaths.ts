@@ -15,6 +15,7 @@ export const ERP_PATHS = {
   onboarding: '/erp/onboarding',
   acceptInvite: '/erp/accept-invite',
   customerSignup: '/erp/customer-signup',
+  posTerminal: '/erp/pos/terminal',
 } as const;
 
 /** Canonical `/erp/<module>` or `/erp/<module>/<sub>` path. */

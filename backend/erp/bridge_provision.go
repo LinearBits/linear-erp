@@ -39,7 +39,7 @@ func (r *Runtime) ProvisionWorkspaceForPadUser(ctx context.Context, req Provisio
 		return nil, fmt.Errorf("erp system service does not implement ProvisionTenant")
 	}
 
-	erpUserID, err := r.ensureUnscopedUserForProvisioning(ctx, req.ProfileID, email, req.DisplayName)
+	erpUserID, err := r.ensureUnscopedUserForProvisioning(ctx, req.ProfileID, email, req.DisplayName, req.Host)
 	if err != nil {
 		return nil, err
 	}
@@ -82,45 +82,130 @@ func (r *Runtime) ProvisionWorkspaceForPadUser(ctx context.Context, req Provisio
 	}, nil
 }
 
-func (r *Runtime) CanCreateWorkspaceForProfile(ctx context.Context, profileID, email string) (bool, error) {
-	_, canCreate, err := workspaceProvisioningAccount(tenant.BypassContext(ctx), r.app.DBPool(), normalizeEmail(email), nullableUUID(profileID))
-	return canCreate, err
+const defaultMaxOwnedWorkspaces = 5
+
+func (r *Runtime) ownedWorkspaceLimit() int {
+	if r != nil && r.maxOwnedWorkspaces > 0 {
+		return r.maxOwnedWorkspaces
+	}
+	return defaultMaxOwnedWorkspaces
 }
 
-func workspaceProvisioningAccount(ctx context.Context, db rowQuerier, email string, padProfile any) (string, bool, error) {
-	var userID string
-	var canCreate bool
-	// The account that owns the member's workspace, so a repeated request
-	// replays and a second workspace is refused as before; else one that
-	// has not joined a workspace yet and can own one. An account that only
-	// belongs to other workspaces cannot own one (an account works in one
-	// tenant), nor can a legacy tenant-less one that still has a workspace,
-	// company or role: the member then gets a new account for the new
-	// workspace.
+// SetMaxOwnedWorkspaces overrides the per-account owned workspace cap (used by
+// tests and runtime tuning). Values <= 0 restore the default cap.
+func (r *Runtime) SetMaxOwnedWorkspaces(limit int) {
+	if r == nil {
+		return
+	}
+	r.maxOwnedWorkspaces = limit
+}
+
+func (r *Runtime) CanCreateWorkspaceForProfile(ctx context.Context, profileID, email string) (bool, error) {
+	quota, err := r.WorkspaceCreationQuotaForProfile(ctx, profileID, email)
+	if err != nil {
+		return false, err
+	}
+	return quota.CanCreate, nil
+}
+
+func (r *Runtime) WorkspaceCreationQuotaForProfile(ctx context.Context, profileID, email string) (WorkspaceCreationQuota, error) {
+	limit := r.ownedWorkspaceLimit()
+	baseDomain := ""
+	if r != nil {
+		baseDomain = r.appBaseDomain
+	}
+	bctx := tenant.BypassContext(ctx)
+	normalized := normalizeEmail(email)
+	padProfile := nullableUUID(profileID)
+	owned, _, err := countOwnedWorkspaces(bctx, r.app.DBPool(), normalized, padProfile, "")
+	if err != nil {
+		return WorkspaceCreationQuota{Limit: limit, BaseDomain: baseDomain}, err
+	}
+	canCreate := owned < limit
+	if canCreate {
+		operator, err := emailHasOperatorAccount(bctx, r.app.DBPool(), normalized)
+		if err != nil {
+			return WorkspaceCreationQuota{Owned: owned, Limit: limit, BaseDomain: baseDomain}, err
+		}
+		if operator {
+			canCreate = false
+		} else {
+			unscopedID, err := findUnscopedOwnableUser(bctx, r.app.DBPool(), normalized, padProfile)
+			if err != nil {
+				return WorkspaceCreationQuota{Owned: owned, Limit: limit, BaseDomain: baseDomain}, err
+			}
+			if unscopedID == "" {
+				blocked, err := unjoinedAccountBlocksNewMember(bctx, r.app.DBPool(), normalized, padProfile)
+				if err != nil {
+					return WorkspaceCreationQuota{Owned: owned, Limit: limit, BaseDomain: baseDomain}, err
+				}
+				if blocked {
+					canCreate = false
+				}
+			}
+		}
+	}
+	return WorkspaceCreationQuota{
+		Owned:      owned,
+		Limit:      limit,
+		CanCreate:  canCreate,
+		BaseDomain: baseDomain,
+	}, nil
+}
+
+// countOwnedWorkspaces counts distinct active workspaces owned by this member
+// (tenants.created_by_id pointing to one of their non-operator accounts) and,
+// when requestedHost is non-empty, returns the owner user_id of an already
+// owned workspace with that exact host so retries replay idempotently.
+func countOwnedWorkspaces(ctx context.Context, db rowQuerier, email string, padProfile any, requestedHost string) (int, string, error) {
+	host := strings.ToLower(strings.TrimSpace(requestedHost))
+	var owned int
+	var sameHostUserID string
 	err := db.QueryRow(ctx, `
-		SELECT u.id, u.tenant_id IS NULL
+		SELECT COUNT(DISTINCT t.id),
+		       COALESCE(MAX(CASE WHEN $3 <> '' AND lower(COALESCE(t.host, '')) = $3 THEN u.id::text END), '')
+		  FROM users u
+		  JOIN tenants t
+		    ON t.id = u.tenant_id
+		   AND t.created_by_id = u.id
+		   AND t.deleted_at IS NULL
+		 WHERE (u.pad_profile_id = $2::uuid OR (lower(u.email) = $1 AND (u.pad_profile_id IS NULL OR $2::uuid IS NULL)))
+		   AND u.deleted_at IS NULL
+		   AND NOT `+operatorAccountSQL, email, padProfile, host).Scan(&owned, &sameHostUserID)
+	if err != nil {
+		return 0, "", fmt.Errorf("count owned workspaces: %w", err)
+	}
+	return owned, sameHostUserID, nil
+}
+
+// findUnscopedOwnableUser returns an existing tenant-less account that can own
+// a new workspace for this member, or "" when none exists.
+func findUnscopedOwnableUser(ctx context.Context, db rowQuerier, email string, padProfile any) (string, error) {
+	var userID string
+	err := db.QueryRow(ctx, `
+		SELECT u.id
 		  FROM users u
 		 WHERE (u.pad_profile_id = $2::uuid OR (lower(u.email) = $1 AND (u.pad_profile_id IS NULL OR $2::uuid IS NULL)))
 		   AND u.deleted_at IS NULL
+		   AND u.tenant_id IS NULL
 		   AND NOT `+operatorAccountSQL+`
-		   AND ((`+identity.WorkspaceOwnableSQL("u", "$2")+`) OR EXISTS (
-		     SELECT 1 FROM tenants t
-		      WHERE t.id = u.tenant_id AND t.created_by_id = u.id AND t.deleted_at IS NULL
-		   ))
-		 ORDER BY (u.tenant_id IS NOT NULL) DESC, u.created_at ASC
-		 LIMIT 1`, email, padProfile).Scan(&userID, &canCreate)
+		   AND (`+identity.WorkspaceOwnableSQL("u", "$2")+`)
+		 ORDER BY u.created_at ASC
+		 LIMIT 1`, email, padProfile).Scan(&userID)
 	if err == nil {
-		return userID, canCreate, nil
+		return userID, nil
 	}
-	if !errors.Is(err, pgx.ErrNoRows) {
-		return "", false, err
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
 	}
-	operator, err := emailHasOperatorAccount(ctx, db, email)
-	if err != nil || operator {
-		return "", false, err
+	return "", fmt.Errorf("find unscoped workspace user: %w", err)
+}
+
+func workspaceLimitConflict(limit int) *ClientError {
+	return &ClientError{
+		Status:  http.StatusConflict,
+		Message: fmt.Sprintf("workspace limit reached: your account can own up to %d workspaces", limit),
 	}
-	blocked, err := unjoinedAccountBlocksNewMember(ctx, db, email, padProfile)
-	return "", !blocked && err == nil, err
 }
 
 // unjoinedAccountBlocksNewMember reports whether a tenant-less account that
@@ -145,9 +230,10 @@ func unownableAccountConflict() *ClientError {
 	return &ClientError{Status: http.StatusConflict, Message: "An older ERP account with your email cannot own a new workspace. Ask an ERP platform administrator to close it, then try again."}
 }
 
-func (r *Runtime) ensureUnscopedUserForProvisioning(ctx context.Context, profileID, email, displayName string) (string, error) {
+func (r *Runtime) ensureUnscopedUserForProvisioning(ctx context.Context, profileID, email, displayName, requestedHost string) (string, error) {
 	var userID string
 	padProfile := nullableUUID(profileID)
+	limit := r.ownedWorkspaceLimit()
 	// Take a fresh snapshot after acquiring the lock, including on pools that
 	// normally use repeatable read.
 	err := r.inBypassTxWithOptions(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(ctx context.Context, tx pgx.Tx) error {
@@ -156,7 +242,35 @@ func (r *Runtime) ensureUnscopedUserForProvisioning(ctx context.Context, profile
 		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('erp:workspace-member:' || $1::text, 0))`, email); err != nil {
 			return fmt.Errorf("lock workspace member: %w", err)
 		}
-		candidateID, canCreate, err := workspaceProvisioningAccount(ctx, tx, email, padProfile)
+		owned, sameHostUserID, err := countOwnedWorkspaces(ctx, tx, email, padProfile, requestedHost)
+		if err != nil {
+			return err
+		}
+		// Retrying or concurrently submitting the exact same workspace host
+		// replays idempotently against the owning user account.
+		if sameHostUserID != "" {
+			userID = sameHostUserID
+			if padProfile != nil {
+				if _, err := tx.Exec(ctx, `
+					UPDATE users
+					   SET pad_profile_id = COALESCE(pad_profile_id, $2::uuid)
+					 WHERE id = $1`, userID, padProfile); err != nil {
+					return fmt.Errorf("link pad profile to erp user: %w", err)
+				}
+			}
+			return nil
+		}
+		operator, err := emailHasOperatorAccount(ctx, tx, email)
+		if err != nil {
+			return err
+		}
+		if operator {
+			return operatorEmailConflict()
+		}
+		if owned >= limit {
+			return workspaceLimitConflict(limit)
+		}
+		candidateID, err := findUnscopedOwnableUser(ctx, tx, email, padProfile)
 		if err != nil {
 			return err
 		}
@@ -172,14 +286,11 @@ func (r *Runtime) ensureUnscopedUserForProvisioning(ctx context.Context, profile
 			}
 			return nil
 		}
-		if !canCreate {
-			operator, err := emailHasOperatorAccount(ctx, tx, email)
-			if err != nil {
-				return err
-			}
-			if operator {
-				return operatorEmailConflict()
-			}
+		blocked, err := unjoinedAccountBlocksNewMember(ctx, tx, email, padProfile)
+		if err != nil {
+			return err
+		}
+		if blocked {
 			return unownableAccountConflict()
 		}
 		now := time.Now().UTC()

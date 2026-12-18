@@ -102,6 +102,7 @@ type goodsReceiptStore interface {
 	// returns the order's derived status.
 	ApplyPurchaseOrderReceipt(ctx context.Context, scope receiptScope, purchaseOrderID string, received map[string]float64, overReceiptPct float64) (string, error)
 	MarkReceived(ctx context.Context, scope receiptScope, receiptID string, lines []receiptLine) error
+	SaveReceiptPolicy(ctx context.Context, scope receiptScope, receiptID string, rawPayload map[string]any) error
 	// ProductTracking reports whether each product/variant is serial- or
 	// batch-tracked (the product's flag or its variant's).
 	ProductTracking(ctx context.Context, scope receiptScope, keys []productKey) (map[productKey]lineTracking, error)

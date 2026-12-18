@@ -12,6 +12,7 @@ type Users interface {
 	GetPlatformUsers(ctx context.Context, req types.GetPlatformUsersRequest) (types.GetUsersResponse, error)
 	GetUser(ctx context.Context, req types.GetUserRequest) (types.UserRecord, error)
 	CreateUserWithDetails(ctx context.Context, req types.CreateUserWithDetailsRequest) (*types.User, error)
+	CreatePosStaff(ctx context.Context, req types.CreatePosStaffRequest) (*types.CreatePosStaffResponse, error)
 	UpdateUser(ctx context.Context, userID string, req types.UpdateUserRequest) (*types.User, error)
 	DeleteUser(ctx context.Context, userID string) error
 	ResetUserMFA(ctx context.Context, userID string) error

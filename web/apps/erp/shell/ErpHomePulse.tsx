@@ -16,7 +16,7 @@ export function ErpHomePulse({
 }: {
   readonly id: string;
   readonly title: string;
-  readonly category: 'Career' | 'Learning';
+  readonly category: 'Overview' | 'Finance' | 'Sales' | 'Operations' | 'Career' | 'Learning';
   readonly icon: LucideIcon;
   readonly href: string;
   readonly action: string;

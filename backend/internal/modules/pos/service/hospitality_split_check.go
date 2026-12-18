@@ -61,11 +61,16 @@ func (s *DefaultService) SplitCheckBySeat(ctx context.Context, req SplitCheckReq
 		if math.IsNaN(it.UnitPrice) || math.IsInf(it.UnitPrice, 0) || it.UnitPrice < 0 {
 			return nil, apperr.Validation("item unit_price must be a finite non-negative number")
 		}
-		if math.IsNaN(it.TaxRate) || math.IsInf(it.TaxRate, 0) || it.TaxRate < 0 {
-			return nil, apperr.Validation("item tax_rate must be a finite non-negative number")
+		if math.IsNaN(it.TaxRate) || math.IsInf(it.TaxRate, 0) || it.TaxRate < 0 || it.TaxRate > 100 {
+			return nil, apperr.Validation("item tax_rate must be a finite number between 0 and 100")
 		}
 	}
 
+	if strings.TrimSpace(req.Currency) == "" {
+		if base, err := s.companyBaseCurrency(ctx); err == nil && base != "" {
+			req.Currency = base
+		}
+	}
 	decimals := money.Decimals(req.Currency)
 	mode := strings.ToLower(strings.TrimSpace(req.Mode))
 	if mode == "" {

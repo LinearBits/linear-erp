@@ -65,6 +65,10 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 		return svc.ImportVariants(ctx, req.CompanyID, req.Variants)
 	}, functions.WithPermission("product", plugincaps.ActionEdit))
 
+	functions.RegisterTyped(registry, "importProducts", func(ctx context.Context, req types.ImportProductsRequest) (any, error) {
+		return svc.ImportProducts(ctx, req)
+	}, functions.WithPermission("product", plugincaps.ActionCreate))
+
 	functions.RegisterTyped(
 		registry,
 		"validateBarcodesUnique",

@@ -145,7 +145,7 @@ export function PointsSimulatorSheet({
                 {countOf(Number(result.points_earned ?? 0), 'pt', 'pts')}
               </p>
               <p className={cn(chromeText.xs, 'mt-1 text-ink3')}>
-                Rate: {formatQuantity(Number(result.points_rate ?? 1))} pts/unit · Multiplier:{' '}
+                Rate: {formatQuantity(Number(result.points_rate ?? 0))} pts/unit · Multiplier:{' '}
                 {formatQuantity(Number(result.multiplier ?? 1))}×
               </p>
             </div>

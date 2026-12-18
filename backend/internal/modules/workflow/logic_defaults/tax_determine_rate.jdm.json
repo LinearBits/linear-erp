@@ -1,0 +1,36 @@
+{
+  "nodes": [
+    { "id": "c1000001-0001-4000-8000-000000000001", "type": "inputNode", "position": { "x": 120, "y": 48 }, "name": "Tax determination input" },
+    {
+      "id": "c1000001-0001-4000-8000-000000000002",
+      "type": "decisionTableNode",
+      "position": { "x": 120, "y": 228 },
+      "name": "Tax determination policy",
+      "content": {
+        "hitPolicy": "first",
+        "inputs": [
+          { "field": "customer_tax_exempt", "id": "inpExempt", "name": "Customer tax exempt", "type": "expression" },
+          { "field": "product_category", "id": "inpCategory", "name": "Product category", "type": "expression" },
+          { "field": "is_shipping", "id": "inpShipping", "name": "Shipping line", "type": "expression" }
+        ],
+        "outputs": [
+          { "field": "apply_zero_tax", "id": "outZero", "name": "Apply zero tax", "type": "expression" },
+          { "field": "taxable_shipping", "id": "outShipTax", "name": "Taxable shipping", "type": "expression" },
+          { "field": "rate_override_pct", "id": "outRate", "name": "Rate override % (-1 = zone)", "type": "expression" },
+          { "field": "reason", "id": "outReason", "name": "Reason", "type": "expression" }
+        ],
+        "rules": [
+          { "_id": "rule-customer-exempt", "inpExempt": "true", "inpCategory": "", "inpShipping": "", "outZero": "true", "outShipTax": "false", "outRate": "0", "outReason": "\"customer_tax_exempt\"" },
+          { "_id": "rule-exempt-category", "inpExempt": "", "inpCategory": "\"exempt\"", "inpShipping": "", "outZero": "true", "outShipTax": "false", "outRate": "0", "outReason": "\"exempt_category\"" },
+          { "_id": "rule-shipping-taxable", "inpExempt": "", "inpCategory": "", "inpShipping": "true", "outZero": "false", "outShipTax": "true", "outRate": "-1", "outReason": "\"standard_shipping_tax\"" },
+          { "_id": "rule-zone-default", "inpExempt": "", "inpCategory": "", "inpShipping": "", "outZero": "false", "outShipTax": "true", "outRate": "-1", "outReason": "\"zone_default\"" }
+        ]
+      }
+    },
+    { "id": "c1000001-0001-4000-8000-000000000003", "type": "outputNode", "position": { "x": 120, "y": 408 }, "name": "Response" }
+  ],
+  "edges": [
+    { "id": "edge-in-table", "sourceId": "c1000001-0001-4000-8000-000000000001", "type": "edge", "targetId": "c1000001-0001-4000-8000-000000000002" },
+    { "id": "edge-table-out", "sourceId": "c1000001-0001-4000-8000-000000000002", "type": "edge", "targetId": "c1000001-0001-4000-8000-000000000003" }
+  ]
+}

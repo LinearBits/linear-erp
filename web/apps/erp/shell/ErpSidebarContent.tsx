@@ -10,7 +10,6 @@ import {
   ChevronDown,
   ChevronsDownUp,
   ChevronsUpDown,
-  Compass,
   Home,
   LayoutGrid,
   Search,
@@ -26,8 +25,14 @@ import {
   SidebarTooltip,
   type SidebarBehavior,
 } from '@linearbits/sdk/ui';
+import {
+  filterModulesForProductMode,
+  productModeForModule,
+} from '@/lib/navigation/productMode';
 import { navigateToAppUrl } from '@/lib/navigation/appRoute';
 import { subscribeAppLocation } from '@/lib/navigation/useAppLocation';
+import { isExtendedFeatureFlagEnabled } from '@/lib/featureFlags';
+import { useSiteConfig } from '@/platform/config/siteConfigContext';
 import { shortcutHint } from '@/lib/utils/keyboard';
 import { ERP_PATHS } from '@erp/erpPaths';
 import { hueForCategory } from '@linearbits/sdk';
@@ -37,6 +42,7 @@ import { useErpViewerAccess } from '@erp/hooks/useErpViewerAccess';
 import { useErpWorkspaces } from '@erp/hooks/useErpWorkspaces';
 import { ERP_MODULES, groupErpModules, isErpModuleEnabled } from './moduleRegistry';
 import { GuestSignIn } from './GuestSignIn';
+import { ProductSwitcher } from './ProductSwitcher';
 import { ErpSidebarHelpPopover } from './ErpSidebarHelpPopover';
 import { RailSearch, useRailSearch } from './RailSearch';
 import { TechPrepRail } from './TechPrepRail';
@@ -113,13 +119,21 @@ export function ErpSidebarContent({
     currentPath === ERP_PATHS.home || currentPath.startsWith(`${ERP_PATHS.home}/`);
   const enabled = bootstrap.data?.enabledModules;
   const { isGuest } = viewerAccess;
-  // Keep Tech Prep routes cleanly in TechPrepRail and ERP routes focused on business modules.
-  const visible = ERP_MODULES.filter(
+  const { config: siteConfig, configTrusted: siteConfigTrusted } = useSiteConfig();
+  const erpEnabled = isExtendedFeatureFlagEnabled(siteConfig, 'erp', {
+    configTrusted: siteConfigTrusted,
+  });
+  const accessibleCrossMode = ERP_MODULES.filter(
+    (m) => isErpModuleEnabled(m, enabled) && viewerAccess.canViewModule(m),
+  );
+  const hasLearn = accessibleCrossMode.some((m) => productModeForModule(m) === 'learn');
+  const hasCareer = accessibleCrossMode.some((m) => productModeForModule(m) === 'jobs');
+  const erpModules = filterModulesForProductMode(ERP_MODULES, 'erp');
+  const visible = erpModules.filter(
     (m) =>
       isErpModuleEnabled(m, enabled) &&
       viewerAccess.canViewModule(m) &&
-      (!isGuest || opensOutsideErp(m)) &&
-      (!isErpWorkspaceRoute || (m.category !== 'Learning' && m.category !== 'Career')),
+      (!isGuest || opensOutsideErp(m)),
   );
   const guestSafe = <T extends { readonly href: string }>(screens: T[]): T[] =>
     isGuest ? screens.filter((s) => !isErpOnlyHref(s.href)) : screens;
@@ -171,7 +185,7 @@ export function ErpSidebarContent({
         currentPath={currentPath}
         navRef={navRef}
         learnSlot={learnSlot}
-        modules={visible}
+        modules={accessibleCrossMode}
         canViewPage={viewerAccess.canViewPage}
         canOpenAdmin={viewerAccess.canOpenAdmin}
         canLaunchPlatformAdmin={!isGuest && directory.data?.canLaunchPlatformAdmin === true}
@@ -267,11 +281,26 @@ export function ErpSidebarContent({
       {isGuest ? (
         <GuestSignIn collapsed={collapsed} showTooltips={showTooltips} onNavigate={onNavigate} />
       ) : (
-        <WorkspaceSwitcher
-          collapsed={collapsed}
-          showTooltips={showTooltips}
-          onSelect={handleSelect}
-        />
+        <>
+          <ProductSwitcher
+            activeProduct="erp"
+            collapsed={collapsed}
+            showTooltips={showTooltips}
+            isGuest={isGuest}
+            hasLearn={hasLearn}
+            hasCareer={hasCareer}
+            erpEnabled={erpEnabled || isErpWorkspaceRoute}
+            canOpenAdmin={viewerAccess.canOpenAdmin}
+            canLaunchPlatformAdmin={directory.data?.canLaunchPlatformAdmin === true}
+            onSelect={handleSelect}
+            onOpenChange={onPopoverOpenChange}
+          />
+          <WorkspaceSwitcher
+            collapsed={collapsed}
+            showTooltips={showTooltips}
+            onSelect={handleSelect}
+          />
+        </>
       )}
       {onOpenPalette && (
         <div
@@ -416,20 +445,6 @@ export function ErpSidebarContent({
                   </UnifiedLink>
                 </SidebarTooltip>
               )}
-              <SidebarTooltip label="Back to Tech Prep" enabled={showTooltips}>
-                <UnifiedLink
-                  href="/learn"
-                  exact
-                  hue="teal"
-                  onSelect={handleSelect}
-                  className={collapsed ? 'w-8 justify-center px-0' : undefined}
-                >
-                  <span aria-hidden="true" className="erp-chip size-5">
-                    <Compass className="size-4" strokeWidth={1.65} />
-                  </span>
-                  {collapsed ? <span className="sr-only">Tech Prep</span> : 'Tech Prep'}
-                </UnifiedLink>
-              </SidebarTooltip>
             </div>
 
             <PinnedScreens
@@ -441,7 +456,7 @@ export function ErpSidebarContent({
             <AdminLinks
               collapsed={collapsed}
               showTooltips={showTooltips}
-              showConsole={viewerAccess.canOpenAdmin}
+              showConsole={false}
               showPlatform={!isGuest && directory.data?.canLaunchPlatformAdmin === true}
               onSelect={handleSelect}
             />
@@ -487,13 +502,13 @@ export function ErpSidebarContent({
           <span className="inline-flex min-w-0 flex-1 items-center justify-center gap-1.5">
             <ProgressRingSvg
               value={visible.length}
-              max={Math.max(visible.length, ERP_MODULES.length)}
+              max={Math.max(visible.length, erpModules.length)}
               size={16}
               strokeWidth={2.2}
               tone="accent"
             />
             <span className={cn(chromeText.xs, 'truncate font-medium tabular-nums text-ink3')}>
-              {visible.length}/{ERP_MODULES.length} suites
+              {visible.length}/{erpModules.length} suites
             </span>
           </span>
         )}

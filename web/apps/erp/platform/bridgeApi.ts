@@ -66,9 +66,20 @@ export interface ErpWorkspacesResponse {
   readonly workspaces: readonly ErpWorkspaceSummary[];
   readonly invitations: readonly ErpWorkspaceInvitation[];
   readonly canCreateWorkspace: boolean;
+  readonly ownedWorkspaceCount?: number | undefined;
+  readonly maxOwnedWorkspaces?: number | undefined;
+  readonly baseDomain?: string | undefined;
   readonly canLaunchPlatformAdmin: boolean;
   readonly canManagePlatformAdmin?: boolean | undefined;
   readonly moduleCount: number;
+}
+
+export interface ErpHostContext {
+  readonly matched: boolean;
+  readonly tenantId?: string | undefined;
+  readonly host?: string | undefined;
+  readonly tenantName?: string | undefined;
+  readonly baseDomain?: string | undefined;
 }
 
 export interface ErpProvisionRequest {
@@ -135,15 +146,38 @@ export async function fetchErpWorkspaces(signal?: AbortSignal): Promise<ErpWorks
     workspaces: Array.isArray(data?.workspaces) ? data.workspaces : [],
     invitations: Array.isArray(data?.invitations) ? data.invitations : [],
     canCreateWorkspace: data?.canCreateWorkspace === true,
+    ownedWorkspaceCount:
+      typeof data?.ownedWorkspaceCount === 'number' ? data.ownedWorkspaceCount : undefined,
+    maxOwnedWorkspaces:
+      typeof data?.maxOwnedWorkspaces === 'number' ? data.maxOwnedWorkspaces : undefined,
+    baseDomain: typeof data?.baseDomain === 'string' ? data.baseDomain : undefined,
     canLaunchPlatformAdmin: data?.canLaunchPlatformAdmin === true,
     canManagePlatformAdmin: data?.canManagePlatformAdmin === true,
     moduleCount: typeof data?.moduleCount === 'number' ? data.moduleCount : 0,
   };
 }
 
+export async function fetchErpHostContext(
+  host?: string,
+  signal?: AbortSignal,
+): Promise<ErpHostContext> {
+  const qs = host ? `?host=${encodeURIComponent(host)}` : '';
+  const { data } = await sendJson<Partial<ErpHostContext> | null>(`/api/erp/host-context${qs}`, {
+    signal,
+  });
+  return {
+    matched: data?.matched === true,
+    tenantId: typeof data?.tenantId === 'string' ? data.tenantId : undefined,
+    host: typeof data?.host === 'string' ? data.host : undefined,
+    tenantName: typeof data?.tenantName === 'string' ? data.tenantName : undefined,
+    baseDomain: typeof data?.baseDomain === 'string' ? data.baseDomain : undefined,
+  };
+}
+
 export interface ErpProvisionResult {
   readonly tenantId: string;
   readonly companyId: string;
+  readonly host?: string | undefined;
   readonly storeName: string;
 }
 

@@ -31,6 +31,13 @@ const MEMORY_HUB_HREFS = new Set([
   '/learn/memory/worlds',
   '/learn/memory/recall',
   '/learn/memory/recall?view=alphabet',
+  '/learn/memory/code-to-pattern',
+]);
+const MERGED_LEARN_SUBHREFS = new Set([
+  '/learn/plans?practiceView=companies',
+  '/learn/dojo/duel',
+  '/learn/dojo/quiz',
+  '/interviews/scheduling',
 ]);
 
 function appLinkedPages() {
@@ -144,7 +151,7 @@ describe('ERP module registry', () => {
           ? JOBS_HREFS.has(href)
           : target === 'learn-memory'
             ? MEMORY_HUB_HREFS.has(href)
-            : target !== null && href === pagePath(target);
+            : MERGED_LEARN_SUBHREFS.has(href) || (target !== null && href === pagePath(target));
       return canonical && !isLegacyLearnPathname(href)
         ? []
         : [`${module.id}/${page.path}: ${href}`];

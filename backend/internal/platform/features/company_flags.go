@@ -18,8 +18,7 @@ import (
 // write; the replica that wrote drops its entries at once (InvalidateCompanyFlags).
 const companyFlagCacheTTL = 15 * time.Second
 
-// DefaultCompanyFlags is every company feature flag with its default. It
-// mirrors DEFAULT_FEATURE_FLAGS in frontend/apps/tenants/src/constants/defaultFeatureFlags.ts;
+// DefaultCompanyFlags is every company feature flag with its default;
 // a flag outside this map is refused on write (ValidateCompanyFlags).
 var DefaultCompanyFlags = map[string]bool{
 	// Off by default: a shop earns and redeems loyalty points only once its

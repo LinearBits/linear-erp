@@ -59,6 +59,24 @@ var SubscriptionsDunningPolicyJDM []byte
 //go:embed receiving_variance_policy.jdm.json
 var ReceivingVariancePolicyJDM []byte
 
+//go:embed tax_determine_rate.jdm.json
+var TaxDetermineRateJDM []byte
+
+//go:embed tips_guard_policy.jdm.json
+var TipsGuardPolicyJDM []byte
+
+//go:embed commissions_clawback_policy.jdm.json
+var CommissionsClawbackPolicyJDM []byte
+
+//go:embed reservations_seating_policy.jdm.json
+var ReservationsSeatingPolicyJDM []byte
+
+//go:embed memberships_tier_policy.jdm.json
+var MembershipsTierPolicyJDM []byte
+
+//go:embed finance_credit_note_policy.jdm.json
+var FinanceCreditNotePolicyJDM []byte
+
 // ExtendedPlatformDefaultTableJDM returns JDM for remaining extended catalog keys.
 func ExtendedPlatformDefaultTableJDM(logicKey string) ([]byte, bool) {
 	switch logicKey {
@@ -98,6 +116,18 @@ func ExtendedPlatformDefaultTableJDM(logicKey string) ([]byte, bool) {
 		return SubscriptionsDunningPolicyJDM, len(SubscriptionsDunningPolicyJDM) > 0
 	case "receiving.variance_policy":
 		return ReceivingVariancePolicyJDM, len(ReceivingVariancePolicyJDM) > 0
+	case "tax.determine_rate":
+		return TaxDetermineRateJDM, len(TaxDetermineRateJDM) > 0
+	case "tips.guard_policy":
+		return TipsGuardPolicyJDM, len(TipsGuardPolicyJDM) > 0
+	case "commissions.clawback_policy":
+		return CommissionsClawbackPolicyJDM, len(CommissionsClawbackPolicyJDM) > 0
+	case "reservations.seating_policy":
+		return ReservationsSeatingPolicyJDM, len(ReservationsSeatingPolicyJDM) > 0
+	case "memberships.tier_policy":
+		return MembershipsTierPolicyJDM, len(MembershipsTierPolicyJDM) > 0
+	case "finance.credit_note_policy":
+		return FinanceCreditNotePolicyJDM, len(FinanceCreditNotePolicyJDM) > 0
 	default:
 		return nil, false
 	}

@@ -134,7 +134,18 @@ func (s *DomainService) submit(ctx context.Context, data map[string]any) error {
 		return err
 	}
 	policyCtx, decisions := logicinvoke.WithDecisions(ctx)
-	policyOutcome, err := evaluatePurchaseOrderPolicy(policyCtx, data, len(items))
+	policyData := data
+	if s.financePost != nil {
+		if baseTotal, fxErr := s.approvalAmount(ctx, data); fxErr == nil && baseTotal > 0 {
+			copied := make(map[string]any, len(data)+1)
+			for k, v := range data {
+				copied[k] = v
+			}
+			copied["total_amount"] = baseTotal
+			policyData = copied
+		}
+	}
+	policyOutcome, err := evaluatePurchaseOrderPolicy(policyCtx, policyData, len(items))
 	if err != nil {
 		return err
 	}
@@ -148,6 +159,17 @@ func (s *DomainService) submit(ctx context.Context, data map[string]any) error {
 			data["raw_payload"] = raw
 		}
 		return nil
+	}
+	if policyOutcome.requiresRFQ && strings.TrimSpace(conv.AsString(data["rfq_id"])) == "" {
+		payload, _ := conv.JSONObject(data["raw_payload"])
+		if payload == nil {
+			payload = map[string]any{}
+		}
+		payload["po_policy"] = map[string]any{
+			"requires_rfq": true,
+			"reason":       "rfq_recommended",
+		}
+		data["raw_payload"] = payload
 	}
 	if err := s.routeForApproval(policyCtx, data); err != nil {
 		return err

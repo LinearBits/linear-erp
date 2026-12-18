@@ -64,6 +64,7 @@ var tableOwners = map[string]string{
 	"pos_audit_log":                                "pos",
 	"pos_currency_relabel_000342":                  "pos",
 	"pos_devices":                                  "pos",
+	"pos_ephemeral_kv":                             "pos",
 	"pos_tenant_security":                          "pos",
 	"pos_user_activity":                            "pos",
 	"migration_000093_coupon_discount_type_backup": "promotions",

@@ -21,6 +21,11 @@ vi.mock('@erp/shell/moduleRegistry', () => ({
       return <h1>Shared workflow {token}</h1>;
     },
   }),
+  loadPosTerminalPage: async () => ({
+    default: function PosTerminalFixture() {
+      return <h1>POS Terminal</h1>;
+    },
+  }),
 }));
 vi.mock('@erp/shell/ErpLayout', () => ({ ErpLayout: () => null }));
 vi.mock('@erp/shell/ErpRoutes', () => ({ ErpRoutes: () => null }));

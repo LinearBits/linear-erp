@@ -24,6 +24,52 @@ type SalesWindow struct {
 	Start, End          time.Time
 	TZ                  string
 	Scope               RowScope
+	WarehouseID         string
+	RegisterID          string
+}
+
+// SalesHourRevenue is one clock-hour's sales, returns and net revenue in TZ.
+type SalesHourRevenue struct {
+	Hour         string  `json:"hour"`        // YYYY-MM-DD HH:00 in company timezone
+	Date         string  `json:"date"`        // YYYY-MM-DD in company timezone
+	HourOfDay    int     `json:"hour_of_day"` // 0..23
+	Sales        float64 `json:"sales"`
+	Returns      float64 `json:"returns"`
+	Net          float64 `json:"net"`
+	Transactions int64   `json:"transactions"`
+	ReturnCount  int64   `json:"return_count"`
+}
+
+// SalesWeekRevenue is one ISO week's (Monday-start) sales, returns and net revenue.
+type SalesWeekRevenue struct {
+	WeekStart    string  `json:"week_start"` // YYYY-MM-DD (Monday)
+	Sales        float64 `json:"sales"`
+	Returns      float64 `json:"returns"`
+	Net          float64 `json:"net"`
+	Transactions int64   `json:"transactions"`
+	ReturnCount  int64   `json:"return_count"`
+}
+
+// LocationRevenue is one shop location's (warehouse's) sales, returns and net revenue.
+type LocationRevenue struct {
+	WarehouseID   string  `json:"warehouse_id"`
+	WarehouseName string  `json:"warehouse_name"`
+	Sales         float64 `json:"sales"`
+	Returns       float64 `json:"returns"`
+	Net           float64 `json:"net"`
+	Transactions  int64   `json:"transactions"`
+}
+
+// RegisterRevenue is one POS register's sales, returns and net revenue.
+type RegisterRevenue struct {
+	RegisterID    string  `json:"register_id"`
+	RegisterName  string  `json:"register_name"`
+	WarehouseID   string  `json:"warehouse_id,omitempty"`
+	WarehouseName string  `json:"warehouse_name,omitempty"`
+	Sales         float64 `json:"sales"`
+	Returns       float64 `json:"returns"`
+	Net           float64 `json:"net"`
+	Transactions  int64   `json:"transactions"`
 }
 
 // SalesDayRevenue is one day's sales, returns and net revenue.
@@ -105,6 +151,16 @@ type SalesReportingPort interface {
 	// DailyRevenue is each day's sales, returns and net revenue, days with
 	// neither left out, oldest first.
 	DailyRevenue(ctx context.Context, w SalesWindow) ([]SalesDayRevenue, error)
+	// HourlyRevenue is each clock-hour's sales, returns and net revenue in TZ,
+	// oldest first.
+	HourlyRevenue(ctx context.Context, w SalesWindow) ([]SalesHourRevenue, error)
+	// WeeklyRevenue is each ISO week's (Monday-start) sales, returns and net
+	// revenue in TZ, oldest first.
+	WeeklyRevenue(ctx context.Context, w SalesWindow) ([]SalesWeekRevenue, error)
+	// RevenueByLocation is net revenue per shop location (warehouse).
+	RevenueByLocation(ctx context.Context, w SalesWindow) ([]LocationRevenue, error)
+	// RevenueByRegister is net revenue per POS register.
+	RevenueByRegister(ctx context.Context, w SalesWindow) ([]RegisterRevenue, error)
 	// RevenueByCashier is each cashier's sales rung up and returns processed,
 	// best net first.
 	RevenueByCashier(ctx context.Context, w SalesWindow) ([]CashierRevenue, error)

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Layers, Package, PackageSearch, Plus, Table2, Tag, Tags } from 'lucide-react';
+import { Layers, Package, PackageSearch, Plus, Table2, Tag, Tags, Upload } from 'lucide-react';
 import { Btn, chromeText, cn, Pager, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { formatCount, showingOf } from '@erp/kit/format';
@@ -227,6 +227,15 @@ export default function CatalogHubPage() {
             onClick={reloadAll}
             updatedAt={products.updatedAt}
           />
+          {can('product:create') && (
+            <ButtonLink
+              to={erpModulePath('catalog', 'import')}
+              title="Bulk upload products from CSV or Excel"
+              icon={<Upload aria-hidden="true" className="size-3.5" />}
+            >
+              Import
+            </ButtonLink>
+          )}
           {can('product:create') && (
             <NewButton noun="product" to={`${erpModulePath('catalog', 'products')}?new=1`} />
           )}

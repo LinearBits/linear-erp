@@ -57,8 +57,13 @@ func (s *DefaultService) applySalesInvoiceTerms(ctx context.Context, data map[st
 		return err
 	}
 	if terms == "" {
+		termsAmount := conv.ToFloat64(data["total"])
+		if converted, convErr := s.approvalAmount(ctx, resolved.TenantID, resolved.CompanyID,
+			conv.AsString(data["currency"]), termsAmount, conv.ToFloat64(data["exchange_rate"]), "invoice"); convErr == nil {
+			termsAmount = converted
+		}
 		ctx, decisions := logicinvoke.WithDecisions(ctx)
-		if ruled, ok := financedomain.PaymentTermsFromLogic(ctx, customerID, conv.ToFloat64(data["total"])); ok {
+		if ruled, ok := financedomain.PaymentTermsFromLogic(ctx, customerID, termsAmount); ok {
 			terms = ruled
 			if raw, ok := logicinvoke.PayloadWithDecisions(data["raw_payload"], decisions.List()); ok {
 				data["raw_payload"] = raw

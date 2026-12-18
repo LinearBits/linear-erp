@@ -1,0 +1,30 @@
+[
+  {
+    "name": "past_window",
+    "label": "Past 180-day window",
+    "description": "Blocks credit notes against invoices older than 180 days.",
+    "input": { "credit_amount": 100, "days_since_invoice": 200, "requester_role": "manager", "reason": "return" },
+    "expected": { "allowed": false, "requires_approval": true, "auto_approve": false, "reason": "past_credit_window" }
+  },
+  {
+    "name": "high_value_credit",
+    "label": "High-value credit note",
+    "description": "Requires approval for credit notes of 1,000 or more.",
+    "input": { "credit_amount": 1500, "days_since_invoice": 10, "requester_role": "accountant", "reason": "damage" },
+    "expected": { "allowed": true, "requires_approval": true, "auto_approve": false, "reason": "high_value_credit_note" }
+  },
+  {
+    "name": "aged_invoice_credit",
+    "label": "Aged invoice credit note",
+    "description": "Requires approval for credit notes issued after 30 days.",
+    "input": { "credit_amount": 150, "days_since_invoice": 45, "requester_role": "accountant", "reason": "price_adjustment" },
+    "expected": { "allowed": true, "requires_approval": true, "auto_approve": false, "reason": "aged_invoice_credit" }
+  },
+  {
+    "name": "within_policy",
+    "label": "Standard credit note",
+    "description": "Auto-approves smaller credit notes within 30 days.",
+    "input": { "credit_amount": 200, "days_since_invoice": 5, "requester_role": "accountant", "reason": "return" },
+    "expected": { "allowed": true, "requires_approval": false, "auto_approve": true, "reason": "within_policy" }
+  }
+]

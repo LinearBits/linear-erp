@@ -23,11 +23,11 @@ func TestWorkflowSettingsFunctions(t *testing.T) {
 	flags := &recordedFlags{}
 	registerSettingsFunctions(reg, flags)
 
-	out, err := reg.Dispatch(context.Background(), "setWorkflowRuleSwitches", json.RawMessage(`{"promotion_rules":false}`))
+	out, err := reg.Dispatch(context.Background(), "setWorkflowRuleSwitches", json.RawMessage(`{"promotion_rules":false,"loyalty_rules":true}`))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(flags.patches, []map[string]bool{{"advanced_promotions": false}}) {
+	if !reflect.DeepEqual(flags.patches, []map[string]bool{{"advanced_promotions": false, "pos_loyalty_program": true}}) {
 		t.Fatalf("patches = %v", flags.patches)
 	}
 	info := out.(*WorkflowSettingsInfo)

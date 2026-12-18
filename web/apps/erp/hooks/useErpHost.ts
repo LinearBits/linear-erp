@@ -77,7 +77,7 @@ function mapToastTone(tone?: NotifyTone): 'info' | 'good' | 'bad' {
 
 /**
  * Builds the ONE unified `@linearbits/sdk` `PlatformHost` for the current
- * viewer, workspace, and module. Works identically in Personal & Learning Mode
+ * viewer, workspace, and module. Works identically across standalone ERP tools
  * and inside an active company ERP workspace. `context.path` and
  * `context.search` follow the address bar, so the host is a new object after
  * each URL change (its functions and `state` stay the same) and

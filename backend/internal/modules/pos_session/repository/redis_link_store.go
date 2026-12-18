@@ -11,15 +11,23 @@ import (
 	"github.com/redis/go-redis/v9"
 
 	"github.com/LinearBits/linear-erp/internal/modules/pos_session/types"
+	platformdb "github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 )
 
 type RedisLinkStore struct {
 	rdb *redis.Client
+	db  platformdb.Pool
 }
 
 func NewRedisLinkStore(rdb *redis.Client) *RedisLinkStore {
 	return &RedisLinkStore{rdb: rdb}
+}
+
+// NewRedisLinkStoreWithDB returns a link store that uses Redis when configured
+// and falls back to Postgres (`pos_ephemeral_kv`) when Redis is nil.
+func NewRedisLinkStoreWithDB(rdb *redis.Client, db platformdb.Pool) *RedisLinkStore {
+	return &RedisLinkStore{rdb: rdb, db: db}
 }
 
 // ── Key helpers ──────────────────────────────────────────────────────
@@ -40,6 +48,9 @@ var ErrNumericCodeInUse = errors.New("numeric pairing code in use")
 
 func (ls *RedisLinkStore) Put(ctx context.Context, link *types.PendingLink, ttl time.Duration) error {
 	if ls.rdb == nil {
+		if ls.db != nil {
+			return ls.pgPut(ctx, link, ttl)
+		}
 		return apperr.ServiceUnavailable("POS session backend offline")
 	}
 	data, err := json.Marshal(link)
@@ -106,6 +117,9 @@ return updated
 
 func (ls *RedisLinkStore) AtomicClaim(ctx context.Context, rawToken string, maxAttempts int) (*types.PendingLink, error) {
 	if ls.rdb == nil {
+		if ls.db != nil {
+			return ls.pgAtomicClaim(ctx, rawToken, maxAttempts)
+		}
 		return nil, apperr.ServiceUnavailable("POS session backend offline")
 	}
 
@@ -196,6 +210,9 @@ return 1
 // completed device binding cannot be reopened by a delayed failure handler.
 func (ls *RedisLinkStore) RestoreClaim(ctx context.Context, link *types.PendingLink) error {
 	if ls.rdb == nil {
+		if ls.db != nil {
+			return ls.pgRestoreClaim(ctx, link)
+		}
 		return apperr.ServiceUnavailable("POS session backend offline")
 	}
 	if link == nil || link.ClaimedAt == "" {
@@ -211,6 +228,9 @@ func (ls *RedisLinkStore) RestoreClaim(ctx context.Context, link *types.PendingL
 
 func (ls *RedisLinkStore) UpdateAfterClaim(ctx context.Context, link *types.PendingLink, retention time.Duration) error {
 	if ls.rdb == nil {
+		if ls.db != nil {
+			return ls.pgUpdateAfterClaim(ctx, link, retention)
+		}
 		return nil
 	}
 	data, err := json.Marshal(link)
@@ -229,6 +249,9 @@ func (ls *RedisLinkStore) UpdateAfterClaim(ctx context.Context, link *types.Pend
 
 func (ls *RedisLinkStore) LookupByLinkID(ctx context.Context, linkID string) (*types.PendingLink, error) {
 	if ls.rdb == nil {
+		if ls.db != nil {
+			return ls.pgLookupByLinkID(ctx, linkID)
+		}
 		return nil, nil
 	}
 	raw, err := ls.rdb.Get(ctx, linkIDKey(linkID)).Bytes()
@@ -246,7 +269,7 @@ func (ls *RedisLinkStore) LookupByLinkID(ctx context.Context, linkID string) (*t
 }
 
 func (ls *RedisLinkStore) RemoveByLinkID(ctx context.Context, linkID string) (bool, error) {
-	if ls.rdb == nil {
+	if ls.rdb == nil && ls.db == nil {
 		return false, nil
 	}
 	link, err := ls.LookupByLinkID(ctx, linkID)
@@ -270,6 +293,12 @@ return redis.call('DEL', KEYS[1])
 `)
 
 func (ls *RedisLinkStore) RemoveLink(ctx context.Context, link *types.PendingLink) (bool, error) {
+	if ls.rdb == nil {
+		if ls.db != nil {
+			return ls.pgRemoveLink(ctx, link)
+		}
+		return false, nil
+	}
 	deleted, err := ls.rdb.Del(ctx, linkTokenKey(link.PairingToken), linkIDKey(link.LinkID)).Result()
 	if err != nil {
 		return deleted > 0, err
@@ -287,10 +316,17 @@ func (ls *RedisLinkStore) RemoveLink(ctx context.Context, link *types.PendingLin
 // ── Rate limiting ────────────────────────────────────────────────────
 
 func (ls *RedisLinkStore) CheckGenerateRateLimit(ctx context.Context, tenantID string, limit int) error {
-	if ls.rdb == nil {
+	var (
+		count int64
+		err   error
+	)
+	if ls.rdb != nil {
+		count, err = countInWindow(ctx, ls.rdb, linkRateGenKey(tenantID), time.Hour)
+	} else if ls.db != nil {
+		count, err = pgKVCountInWindow(ctx, ls.db, linkRateGenKey(tenantID), time.Hour)
+	} else {
 		return nil
 	}
-	count, err := countInWindow(ctx, ls.rdb, linkRateGenKey(tenantID), time.Hour)
 	if err != nil {
 		// Fail CLOSED: this is a security-critical limiter guarding pairing-code
 		// generation. A Redis outage must not silently disable it.
@@ -308,10 +344,17 @@ func (ls *RedisLinkStore) CheckGenerateRateLimit(ctx context.Context, tenantID s
 // before a code is looked up, so a distributed attacker cannot brute-force
 // live pairing codes by spreading guesses under the per-IP limit.
 func (ls *RedisLinkStore) CheckGlobalClaimRateLimit(ctx context.Context, limit int) error {
-	if ls.rdb == nil {
+	var (
+		count int64
+		err   error
+	)
+	if ls.rdb != nil {
+		count, err = countInWindow(ctx, ls.rdb, linkRateGlobalClaimKey, time.Minute)
+	} else if ls.db != nil {
+		count, err = pgKVCountInWindow(ctx, ls.db, linkRateGlobalClaimKey, time.Minute)
+	} else {
 		return apperr.ServiceUnavailable("POS session backend offline")
 	}
-	count, err := countInWindow(ctx, ls.rdb, linkRateGlobalClaimKey, time.Minute)
 	if err != nil {
 		return apperr.ServiceUnavailable("pairing rate limiter unavailable, try again shortly")
 	}
@@ -324,10 +367,17 @@ func (ls *RedisLinkStore) CheckGlobalClaimRateLimit(ctx context.Context, limit i
 }
 
 func (ls *RedisLinkStore) CheckClaimRateLimit(ctx context.Context, ip string, limit int) error {
-	if ls.rdb == nil {
+	var (
+		count int64
+		err   error
+	)
+	if ls.rdb != nil {
+		count, err = countInWindow(ctx, ls.rdb, linkRateClaimKey(strings.TrimSpace(ip)), time.Minute)
+	} else if ls.db != nil {
+		count, err = pgKVCountInWindow(ctx, ls.db, linkRateClaimKey(strings.TrimSpace(ip)), time.Minute)
+	} else {
 		return nil
 	}
-	count, err := countInWindow(ctx, ls.rdb, linkRateClaimKey(strings.TrimSpace(ip)), time.Minute)
 	if err != nil {
 		// Fail CLOSED: per-IP pairing-claim brute-force guard.
 		return apperr.ServiceUnavailable("pairing rate limiter unavailable, try again shortly")

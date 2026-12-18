@@ -305,6 +305,19 @@ func (r *receiver) ReceivePurchaseOrder(ctx context.Context, req receivingtypes.
 		if err := r.receipts.MarkReceived(txCtx, scope, req.ReceiptID, lines); err != nil {
 			return err
 		}
+		decided := decisions.List()
+		if len(decided) > 0 || len(warnings) > 0 {
+			policyPayload := map[string]any{}
+			if len(decided) > 0 {
+				policyPayload[logicinvoke.DecisionsField] = decided
+			}
+			if len(warnings) > 0 {
+				policyPayload["variance_warnings"] = warnings
+			}
+			if err := r.receipts.SaveReceiptPolicy(txCtx, scope, req.ReceiptID, policyPayload); err != nil {
+				return err
+			}
+		}
 		if !head.NoBill {
 			if err := r.receipts.CreateDraftBill(txCtx, scope, receiptBill(head, lines, decimals, "", req.Notes)); err != nil {
 				return err

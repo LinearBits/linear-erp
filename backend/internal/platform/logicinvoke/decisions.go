@@ -147,6 +147,18 @@ func RecordDecision(ctx context.Context, logicKey string, source Source, revisio
 	d.add(entry)
 }
 
+// ReplayDecisions appends previously captured decisions onto the collector in
+// ctx (used when a module probes a rule before deciding whether it wins).
+func ReplayDecisions(ctx context.Context, list []Decision) {
+	d, _ := ctx.Value(decisionsKey{}).(*Decisions)
+	if d == nil || len(list) == 0 {
+		return
+	}
+	for _, entry := range list {
+		d.add(entry)
+	}
+}
+
 // decisionOutcome is a short token for what the rule answered.
 func decisionOutcome(out map[string]any) string {
 	if v, ok := out["valid"].(bool); ok {

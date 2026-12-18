@@ -1,6 +1,11 @@
 import type { EntityRecord, PermissionMap } from '@linearbits/sdk';
 import { ErpApiError, sendForm, sendJson, unwrapData, type HttpOptions } from './http';
-import { currentSelection, currentSessionSeq, type ErpWorkspaceSelection } from './session';
+import {
+  currentSelection,
+  currentSessionSeq,
+  currentTerminalBearerToken,
+  type ErpWorkspaceSelection,
+} from './session';
 
 const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
@@ -15,9 +20,11 @@ function erpHeaders(
   options: HttpOptions,
   idempotencyKey: string | null,
 ): Record<string, string> {
+  const bearer = currentTerminalBearerToken();
   return {
     ...options.headers,
     'X-API-Version': 'v1',
+    ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
     ...(selection ? { 'X-Tenant-ID': selection.tenantId } : {}),
     ...(selection?.companyId ? { 'X-Company-ID': selection.companyId } : {}),
     ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),

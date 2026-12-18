@@ -86,6 +86,22 @@ func newPosModifierGroupService(deps pluginkit.ServiceDeps) *crud.BaseService[po
 		if mode := crud.Stringify(data["selection_mode"]); mode != "single" && mode != "multiple" {
 			return apperr.Validation("selection_mode must be single or multiple")
 		}
+		minSel := conv.ToInt(data["min_select"])
+		if minSel < 0 {
+			return apperr.Validation("min_select cannot be negative")
+		}
+		if rawMax, ok := data["max_select"]; ok && rawMax != nil {
+			maxSel := conv.ToInt(rawMax)
+			if maxSel < 0 {
+				return apperr.Validation("max_select cannot be negative")
+			}
+			if maxSel > 0 && minSel > maxSel {
+				return apperr.Validation("min_select cannot exceed max_select")
+			}
+			if crud.Stringify(data["selection_mode"]) == "single" && maxSel > 1 {
+				return apperr.Validation("single selection mode allows at most 1 option")
+			}
+		}
 		if _, ok := data["is_active"]; !ok {
 			data["is_active"] = true
 		}
@@ -436,7 +452,8 @@ func (s *DefaultService) GetActiveKitchenTickets(ctx context.Context, req GetAct
 }
 
 func (s *DefaultService) ListTableChecks(ctx context.Context, _ struct{}) (map[string]any, error) {
-	res, err := s.GetActiveKitchenTickets(ctx, GetActiveKitchenTicketsRequest{})
+	// Include served tickets so unpaid tables remain visible until settled.
+	res, err := s.GetActiveKitchenTickets(ctx, GetActiveKitchenTicketsRequest{IncludeServed: true})
 	if err != nil {
 		return nil, err
 	}

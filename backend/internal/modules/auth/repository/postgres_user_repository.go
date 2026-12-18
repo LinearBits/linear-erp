@@ -43,7 +43,7 @@ const userColumns = `id, COALESCE(tenant_id::text,''), email, COALESCE(password_
 	COALESCE(page_visits,'{}'), COALESCE(table_columns,'{}'), COALESCE(pos_config,'{}'), COALESCE(app_id,''), is_verified, is_service, COALESCE(collaborator_role,''),
 	COALESCE(password_reset_token,''), password_reset_expires, password_last_changed, must_change_password,
 	COALESCE(view_preferences,'{}'), COALESCE(app_settings,'{}'), COALESCE(email_preferences,'{}'),
-	COALESCE(oidc_issuer,''), COALESCE(oidc_subject,''),
+	COALESCE(oidc_issuer,''), COALESCE(oidc_subject,''), COALESCE(pos_only, false),
 	created_at, updated_at`
 
 func scanUser(row pgx.Row) (*types.User, error) {
@@ -108,6 +108,7 @@ func scanUser(row pgx.Row) (*types.User, error) {
 		&u.NotificationPreferences,
 		&u.OIDCIssuer,
 		&u.OIDCSubject,
+		&u.PosOnly,
 		&u.CreatedAt,
 		&u.UpdatedAt,
 	)

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   customWindowProblem,
   fillDaily,
+  fillHourly,
+  fillWeekly,
   isReportRange,
   presetWindow,
   shapeSalesReport,
@@ -78,5 +80,85 @@ describe('shapeSalesReport', () => {
   it('treats an empty answer as an inactive window', () => {
     const view = shapeSalesReport({}, { from: '2026-03-01', to: '2026-03-07' });
     expect(view).toMatchObject({ days: 7, net: 0, active: false });
+  });
+
+  it('supports hourly and multi-year weekly granularity, locations, registers, and previous-period deltas', () => {
+    expect(presetWindow('12w', '2026-03-15')).toEqual({ from: '2025-12-22', to: '2026-03-15' });
+    expect(presetWindow('last_year', '2026-03-15')).toEqual({ from: '2025-01-01', to: '2025-12-31' });
+    expect(presetWindow('3y', '2026-03-15')).toEqual({ from: '2023-03-17', to: '2026-03-15' });
+    expect(customWindowProblem('2026-01-01', '2026-03-01', 'hourly')).toMatch(/31/);
+    expect(customWindowProblem('2023-01-01', '2026-03-15', 'weekly')).toBeNull();
+    expect(customWindowProblem('2020-01-01', '2026-03-15', 'weekly')).toMatch(/1826/);
+
+    const hourly = fillHourly(
+      [{ hour: '2026-03-15 09:00', date: '2026-03-15', hour_of_day: 9, net: 120, transactions: 3 }],
+      '2026-03-15',
+      '2026-03-15',
+    );
+    expect(hourly).toHaveLength(24);
+    expect(hourly[9]?.value).toBe(120);
+
+    const weekly = fillWeekly(
+      [{ week_start: '2026-03-02', net: 450, transactions: 12 }],
+      '2026-03-01',
+      '2026-03-15',
+    );
+    expect(weekly.some((p) => p.value === 450)).toBe(true);
+
+    const view = shapeSalesReport(
+      {
+        date_from: '2026-03-15',
+        date_to: '2026-03-15',
+        timezone: 'UTC',
+        granularity: 'hourly',
+        sales: 200,
+        returns: 20,
+        net: 180,
+        transactions: 6,
+        average_sale: 33.33,
+        hourly: [
+          { hour: '2026-03-15 09:00', date: '2026-03-15', hour_of_day: 9, net: 180, transactions: 6 },
+        ],
+        by_location: [
+          { warehouse_id: 'wh-1', warehouse_name: 'Downtown Shop', net: 180, transactions: 6 },
+        ],
+        by_register: [
+          {
+            register_id: 'reg-1',
+            register_name: 'Downtown Till 1',
+            warehouse_id: 'wh-1',
+            warehouse_name: 'Downtown Shop',
+            net: 180,
+            transactions: 6,
+          },
+        ],
+        previous_period: {
+          date_from: '2026-03-14',
+          date_to: '2026-03-14',
+          sales: 100,
+          returns: 0,
+          net: 100,
+          transactions: 4,
+          average_sale: 25,
+          net_delta_pct: 80,
+          sales_delta_pct: 100,
+          transactions_delta_pct: 50,
+        },
+      },
+      { from: '2026-03-15', to: '2026-03-15' },
+    );
+
+    expect(view.granularity).toBe('hourly');
+    expect(view.trend).toHaveLength(24);
+    expect(view.locations).toEqual([
+      { id: 'wh-1', name: 'Downtown Shop', sales: 0, returns: 0, net: 180, transactions: 6 },
+    ]);
+    expect(view.registers[0]).toMatchObject({
+      id: 'reg-1',
+      name: 'Downtown Till 1',
+      warehouseName: 'Downtown Shop',
+      net: 180,
+    });
+    expect(view.previous?.netDeltaPct).toBe(80);
   });
 });

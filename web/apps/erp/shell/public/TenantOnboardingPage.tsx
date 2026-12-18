@@ -7,6 +7,7 @@ import { ERP_PATHS } from '@erp/erpPaths';
 import { useErpWorkspaces, usePadAccountId } from '@erp/hooks/useErpWorkspaces';
 import { provisionErpWorkspace } from '@erp/platform/bridgeApi';
 import { checkTenantHostAvailability } from '@erp/platform/publicApi';
+import { buildWorkspaceSubdomainUrl } from '@erp/platform/workspaceSubdomain';
 import { useWorkspaceCreation } from '../erpRuntime';
 import { GuestAccessPanel } from './GuestAccessPanel';
 
@@ -160,16 +161,56 @@ export function TenantOnboardingPage() {
             <CheckCircle2 className="size-4 shrink-0" />
             Workspace "{storeName}" is live!
           </div>
-          <Link
-            to={
-              createdTenantId !== 'ready'
-                ? `${ERP_PATHS.workspace}?tenant=${encodeURIComponent(createdTenantId)}`
-                : ERP_PATHS.workspace
-            }
-            className="inline-flex items-center gap-2 rounded-[var(--radius)] bg-accent px-5 py-2.5 text-sm font-semibold text-accent-ink"
-          >
-            Enter workspace <ArrowRight className="size-4" />
-          </Link>
+          {(() => {
+            const liveUrl = buildWorkspaceSubdomainUrl(cleanHost, '/erp', {
+              baseDomain: directory.data?.baseDomain,
+            });
+            const posUrl = buildWorkspaceSubdomainUrl(cleanHost, '/erp/pos/terminal', {
+              baseDomain: directory.data?.baseDomain,
+            });
+            return liveUrl ? (
+              <div className="space-y-1 rounded-[var(--radius)] border border-edge bg-panel2 px-4 py-3 text-xs text-ink2">
+                <p>
+                  Subdomain:{' '}
+                  <a href={liveUrl} className="font-mono text-accent underline">
+                    {liveUrl}
+                  </a>
+                </p>
+                {posUrl && (
+                  <p>
+                    Shop POS terminal:{' '}
+                    <a href={posUrl} className="font-mono text-accent underline">
+                      {posUrl}
+                    </a>
+                  </p>
+                )}
+              </div>
+            ) : null;
+          })()}
+          <div className="flex flex-wrap gap-2">
+            <Link
+              to={
+                createdTenantId !== 'ready'
+                  ? `${ERP_PATHS.workspace}?tenant=${encodeURIComponent(createdTenantId)}`
+                  : ERP_PATHS.workspace
+              }
+              className="inline-flex items-center gap-2 rounded-[var(--radius)] bg-accent px-5 py-2.5 text-sm font-semibold text-accent-ink"
+            >
+              Enter workspace <ArrowRight className="size-4" />
+            </Link>
+            <Btn
+              type="button"
+              variant="quiet"
+              onClick={() => {
+                setCreatedTenantId(null);
+                setStoreName('');
+                setHost('');
+                setHostStatus(null);
+              }}
+            >
+              Create another workspace
+            </Btn>
+          </div>
         </div>
       ) : (
         <form onSubmit={(e) => void handleProvision(e)} className="mt-4 space-y-5" aria-busy={busy}>

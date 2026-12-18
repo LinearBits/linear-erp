@@ -485,7 +485,7 @@ describe('CommerceBlocks LoadFailed', () => {
 });
 
 describe('right-to-left', () => {
-  it('mirrors the breadcrumb separators', () => {
+  it('keeps the ERP page header static and free of breadcrumbs', () => {
     render(
       <MemoryRouter>
         <ModuleScreenScope
@@ -505,12 +505,7 @@ describe('right-to-left', () => {
         </ModuleScreenScope>
       </MemoryRouter>,
     );
-    const separators = screen
-      .getByRole('navigation', { name: 'Breadcrumb' })
-      .querySelectorAll('svg');
-    expect(separators.length).toBeGreaterThan(0);
-    for (const svg of separators) {
-      expect(svg.getAttribute('class')).toContain('rtl:-scale-x-100');
-    }
+    expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).toBeNull();
+    expect(screen.getByRole('heading', { level: 1, name: 'Aging' })).toBeTruthy();
   });
 });

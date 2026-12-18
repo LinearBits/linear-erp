@@ -6,9 +6,23 @@ import type { TaxCalculatorInputs } from '../hooks/useTaxCalculatorInputs';
 import { formatPercent } from '../lib/format';
 import { quoteTax, type TaxRuleRow, type ZoneCoverage } from '../lib/taxCoverage';
 
-/** A typed net amount ("1,250.50"), or null when it is not a number of zero or more. */
+/** A typed net amount ("1,250.50" or "1.250,50" or "12,50"), or null when invalid. */
 function netAmount(text: string): number | null {
-  const net = Number(text.replace(/[\s,]/g, ''));
+  const cleaned = text.replace(/\s+/g, '');
+  if (!cleaned) return null;
+  let normalized = cleaned;
+  const lastComma = cleaned.lastIndexOf(',');
+  const lastDot = cleaned.lastIndexOf('.');
+  if (lastComma > -1 && lastDot > -1) {
+    normalized =
+      lastComma > lastDot
+        ? cleaned.replace(/\./g, '').replace(',', '.')
+        : cleaned.replace(/,/g, '');
+  } else if (lastComma > -1) {
+    const afterComma = cleaned.length - lastComma - 1;
+    normalized = afterComma === 3 ? cleaned.replace(/,/g, '') : cleaned.replace(',', '.');
+  }
+  const net = Number(normalized);
   return Number.isFinite(net) && net >= 0 ? net : null;
 }
 

@@ -1,21 +1,17 @@
-import { Suspense, lazy, useEffect, useRef, useState, type FormEvent } from 'react';
+import { Suspense, lazy, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
-  Award,
   Building2,
-  Check,
   Globe,
   Loader2,
   MailOpen,
   Plus,
   ServerCog,
-  Sparkles,
   Store,
 } from 'lucide-react';
 import {
   Btn,
-  Chip,
   chromeText,
   cn,
   EmptyState,
@@ -35,12 +31,11 @@ import { ErpFormError } from '@erp/components/ErpFormError';
 import {
   acceptErpInvitation,
   erpEmailGate,
-  fetchErpCertifications,
   provisionErpWorkspace,
-  type ErpEmployeeCertification,
   type ErpWorkspaceInvitation,
   type ErpWorkspacesResponse,
 } from '@erp/platform/bridgeApi';
+import { buildWorkspaceSubdomainUrl } from '@erp/platform/workspaceSubdomain';
 import { WorkspaceDirectory } from './WorkspaceDirectory';
 
 const ErpEmailGateNotice = lazy(() =>
@@ -126,8 +121,14 @@ function InvitationCard({
 }
 
 function CreateWorkspaceForm({
+  baseDomain,
+  ownedCount,
+  maxOwned,
   onCreated,
 }: {
+  readonly baseDomain?: string | undefined;
+  readonly ownedCount?: number | undefined;
+  readonly maxOwned?: number | undefined;
   readonly onCreated: (selection: ErpWorkspaceSelection) => void;
 }) {
   const [storeName, setStoreName] = useState('');
@@ -140,6 +141,8 @@ function CreateWorkspaceForm({
   const [error, setError] = useState<string | null>(null);
   const submitting = useRef(false);
   const address = slug.replace(/^-+|-+$/g, '');
+  const previewUrl =
+    address.length >= 3 ? buildWorkspaceSubdomainUrl(address, ERP_PATHS.home, { baseDomain }) : null;
   const canSubmit = storeName.trim() && address.length >= 3 && country.trim();
 
   const submit = async (event: FormEvent) => {
@@ -175,9 +178,16 @@ function CreateWorkspaceForm({
       onSubmit={(e) => void submit(e)}
       className="erp-workspace-card flex flex-col gap-3 rounded-[var(--radius)] border border-dashed border-border-control bg-surface-100 p-4"
     >
-      <header className="flex items-center gap-2">
-        <Store aria-hidden="true" className="size-4 text-accent" />
-        <h2 className={cn(chromeText.title, 'text-ink')}>New workspace</h2>
+      <header className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Store aria-hidden="true" className="size-4 text-accent" />
+          <h2 className={cn(chromeText.title, 'text-ink')}>New workspace</h2>
+        </div>
+        {typeof maxOwned === 'number' && maxOwned > 0 && (
+          <span className={cn(chromeText.xs, 'tabular-nums text-ink3')}>
+            {`${ownedCount ?? 0} / ${maxOwned}`}
+          </span>
+        )}
       </header>
       <Field label="Business name" dense>
         <TextInput
@@ -188,7 +198,15 @@ function CreateWorkspaceForm({
           required
         />
       </Field>
-      <Field label="Workspace address" hint="Lowercase letters, digits, and hyphens." dense>
+      <Field
+        label="Workspace subdomain"
+        hint={
+          previewUrl
+            ? `URL: ${previewUrl.replace(/^https?:\/\//, '')}`
+            : 'Lowercase letters, digits, and hyphens.'
+        }
+        dense
+      >
         <TextInput
           value={slug}
           onChange={(e) =>
@@ -259,6 +277,73 @@ function CreateWorkspaceForm({
 }
 
 /** The unified workspace launcher: LinearBits account → ERP workspaces it can open. */
+/**
+ * Pending invitations, self-service workspace creation, and empty-account guidance
+ * shared by the WorkspacePicker directory and tenantless ERP Home onboarding.
+ */
+export function WorkspaceOnboardingCards({
+  response,
+  onOpen,
+  onCreated,
+  showEmptyState = true,
+  className,
+}: {
+  readonly response: ErpWorkspacesResponse | undefined;
+  readonly onOpen: (selection: ErpWorkspaceSelection) => void;
+  readonly onCreated: (selection: ErpWorkspaceSelection) => void;
+  readonly showEmptyState?: boolean | undefined;
+  readonly className?: string | undefined;
+}) {
+  const workspaces = response?.workspaces ?? [];
+  const invitations = response?.invitations ?? [];
+  const { canCreate: canCreateWorkspace } = useWorkspaceCreation(response);
+
+  return (
+    <>
+      {(invitations.length > 0 || canCreateWorkspace) && (
+        <div
+          className={cn(
+            'grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] items-start gap-3',
+            className,
+          )}
+        >
+          {invitations.map((invitation) => (
+            <InvitationCard
+              key={invitation.invitationId}
+              invitation={invitation}
+              onJoined={onOpen}
+            />
+          ))}
+          {canCreateWorkspace && (
+            <CreateWorkspaceForm
+              baseDomain={response?.baseDomain}
+              ownedCount={response?.ownedWorkspaceCount}
+              maxOwned={response?.maxOwnedWorkspaces}
+              onCreated={onCreated}
+            />
+          )}
+        </div>
+      )}
+      {showEmptyState &&
+        response &&
+        workspaces.length === 0 &&
+        invitations.length === 0 &&
+        !canCreateWorkspace && (
+          <EmptyState
+            className="mt-6"
+            icon={<Building2 />}
+            title="No ERP workspace is linked to this account"
+            hint="Ask a workspace owner to invite the email you sign in to LinearBits with."
+          />
+        )}
+    </>
+  );
+}
+
+/**
+ * Full-page directory of the Linear ERP company workspaces this LinearBits
+ * account belongs to, with invitation acceptance and self-service workspace creation.
+ */
 export function WorkspacePicker({
   response,
   error,
@@ -267,7 +352,6 @@ export function WorkspacePicker({
   activeCompanyId,
   onOpen,
   onCreated,
-  onEnterPersonal,
   onRetry,
 }: {
   readonly response: ErpWorkspacesResponse | undefined;
@@ -277,29 +361,9 @@ export function WorkspacePicker({
   readonly activeCompanyId?: string | undefined;
   readonly onOpen: (selection: ErpWorkspaceSelection) => void;
   readonly onCreated: (selection: ErpWorkspaceSelection) => void;
-  readonly onEnterPersonal?: (() => void) | undefined;
   readonly onRetry: () => void;
 }) {
   const workspaces = response?.workspaces ?? [];
-  const invitations = response?.invitations ?? [];
-  const [certifications, setCertifications] = useState<readonly ErpEmployeeCertification[]>([]);
-
-  useEffect(() => {
-    if (!response || workspaces.length === 0) {
-      setCertifications([]);
-      return;
-    }
-    const controller = new AbortController();
-    void fetchErpCertifications({}, controller.signal)
-      .then((rows) => {
-        if (!controller.signal.aborted) setCertifications(rows);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setCertifications([]);
-      });
-    return () => controller.abort();
-  }, [response, workspaces.length]);
-  const { canCreate: canCreateWorkspace } = useWorkspaceCreation(response);
   const gate = erpEmailGate(error);
   const adminUrl = platformAdminUrl();
   return (
@@ -364,99 +428,18 @@ export function WorkspacePicker({
               workspaces={workspaces}
               activeTenantId={activeTenantId}
               activeCompanyId={activeCompanyId}
+              baseDomain={response?.baseDomain}
               onOpen={onOpen}
             />
           )}
-          {(onEnterPersonal || invitations.length > 0 || canCreateWorkspace) && (
-            <div
-              className={cn(
-                'grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] items-start gap-3',
-                workspaces.length > 0 && 'mt-6 border-t border-border-muted pt-5',
-              )}
-            >
-              {onEnterPersonal && (
-                <div className="erp-card flex flex-col justify-between gap-3 rounded-[var(--radius)] border border-border-default bg-surface-100 p-4 transition-colors hover:border-border-control-hover">
-                  <div className="flex items-start gap-2.5">
-                    <span
-                      aria-hidden="true"
-                      className="erp-chip erp-chip--solid size-9"
-                      data-erp-hue="cyan"
-                    >
-                      <Sparkles className="size-4" />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <h2 className={cn(chromeText.sm, 'font-semibold text-ink')}>
-                        Personal & Learning Mode
-                      </h2>
-                      <p className={cn(chromeText.xs, 'mt-0.5 text-ink3')}>
-                        Learn Studio, Practice & Dojo, Memory House, Big O City, Jobs, Docs, and
-                        Tools — no company tenant required.
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
-                    {activeTenantId === null && (
-                      <Chip tone="accent" icon={<Check className="size-3" />}>
-                        Active
-                      </Chip>
-                    )}
-                    <Btn variant="quiet" onClick={onEnterPersonal} className="ml-auto">
-                      Open Personal Mode
-                    </Btn>
-                  </div>
-                </div>
-              )}
-              {invitations.map((invitation) => (
-                <InvitationCard
-                  key={invitation.invitationId}
-                  invitation={invitation}
-                  onJoined={onOpen}
-                />
-              ))}
-              {canCreateWorkspace && <CreateWorkspaceForm onCreated={onCreated} />}
-            </div>
-          )}
+          <WorkspaceOnboardingCards
+            response={response}
+            onOpen={onOpen}
+            onCreated={onCreated}
+            showEmptyState
+            className={workspaces.length > 0 ? 'mt-6 border-t border-border-muted pt-5' : undefined}
+          />
         </>
-      )}
-      {certifications.length > 0 && (
-        <section
-          aria-label="Synced Learn certifications"
-          className="mt-6 rounded-[var(--radius)] border border-border-default bg-surface-100 p-4"
-        >
-          <header className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Award aria-hidden="true" className="size-4 text-accent" />
-              <h2 className={cn(chromeText.title, 'text-ink')}>Synced Learn & HR Certifications</h2>
-            </div>
-            <Chip tone="good">{certifications.length} synced</Chip>
-          </header>
-          <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-2.5">
-            {certifications.map((cert) => (
-              <li
-                key={cert.id}
-                className="flex flex-col gap-1 rounded-[var(--radius)] border border-border-muted bg-surface-75 p-3"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className={cn(chromeText.sm, 'truncate font-semibold text-ink')}>
-                    {cert.title}
-                  </span>
-                  <Chip tone={cert.status === 'active' ? 'good' : 'warn'}>{cert.status}</Chip>
-                </div>
-                <span className={cn(chromeText.xs, 'truncate text-ink3')}>
-                  {[cert.tenantName, cert.companyName, cert.issuer].filter(Boolean).join(' · ')}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {response && workspaces.length === 0 && invitations.length === 0 && !canCreateWorkspace && (
-        <EmptyState
-          className="mt-6"
-          icon={<Building2 />}
-          title="No ERP workspace is linked to this account"
-          hint="Ask a workspace owner to invite the email you sign in to LinearBits with."
-        />
       )}
     </ErpPage>
   );

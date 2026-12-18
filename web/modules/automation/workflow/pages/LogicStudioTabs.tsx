@@ -172,8 +172,10 @@ export function RevisionsTab({
   revisions,
   read,
   mayEdit,
+  mayPublish,
   busy,
   onRestore,
+  onLiveRestore,
 }: {
   readonly ruleKey: string;
   /** Undefined until the rule's revisions are read. */
@@ -181,8 +183,11 @@ export function RevisionsTab({
   readonly read: ReadState;
   /** Restoring into the draft needs workflowlogic:edit, as on the server. */
   readonly mayEdit: boolean;
+  /** Requesting a live rollback needs workflowlogic:publish, as on the server. */
+  readonly mayPublish?: boolean | undefined;
   readonly busy: boolean;
   readonly onRestore: (revision: WorkflowRevision) => void;
+  readonly onLiveRestore?: ((revision: WorkflowRevision) => void) | undefined;
 }) {
   return (
     <ErpSection
@@ -209,17 +214,31 @@ export function RevisionsTab({
           <RevisionList
             revisions={revisions}
             action={
-              mayEdit
+              mayEdit || (mayPublish && onLiveRestore)
                 ? (rev) => (
-                    <Btn
-                      size="xs"
-                      variant="ghost"
-                      disabled={busy}
-                      icon={<RotateCcw aria-hidden="true" className="size-3" />}
-                      onClick={() => onRestore(rev)}
-                    >
-                      Restore to draft
-                    </Btn>
+                    <span className="flex flex-wrap items-center gap-1.5">
+                      {mayPublish && onLiveRestore && rev.status !== 'published' && (
+                        <Btn
+                          size="xs"
+                          variant="ghost"
+                          disabled={busy}
+                          onClick={() => onLiveRestore(rev)}
+                        >
+                          Restore live
+                        </Btn>
+                      )}
+                      {mayEdit && (
+                        <Btn
+                          size="xs"
+                          variant="ghost"
+                          disabled={busy}
+                          icon={<RotateCcw aria-hidden="true" className="size-3" />}
+                          onClick={() => onRestore(rev)}
+                        >
+                          Restore to draft
+                        </Btn>
+                      )}
+                    </span>
                   )
                 : undefined
             }

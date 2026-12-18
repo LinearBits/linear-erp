@@ -208,6 +208,32 @@ const (
 	RmaApproved  Type = "rma.approved"
 	RmaRejected  Type = "rma.rejected"
 
+	// Promotion lifecycle events.
+	PromotionLaunched  Type = "promotion.launched"
+	PromotionPaused    Type = "promotion.paused"
+	PromotionResumed   Type = "promotion.resumed"
+	PromotionExpired   Type = "promotion.expired"
+	PromotionCancelled Type = "promotion.cancelled"
+
+	// Support case & ticket lifecycle events.
+	SupportCaseCreated   Type = "support_case.created"
+	SupportCaseEscalated Type = "support_case.escalated"
+	SupportCaseResolved  Type = "support_case.resolved"
+	SupportCaseClosed    Type = "support_case.closed"
+	TicketCreated        Type = "ticket.created"
+	TicketEscalated      Type = "ticket.escalated"
+	TicketResolved       Type = "ticket.resolved"
+	TicketClosed         Type = "ticket.closed"
+
+	// Subscription lifecycle events.
+	SubscriptionActivated     Type = "subscription.activated"
+	SubscriptionRenewed       Type = "subscription.renewed"
+	SubscriptionOverdue       Type = "subscription.overdue"
+	SubscriptionDunningAction Type = "subscription.dunning_action"
+	SubscriptionPaused        Type = "subscription.paused"
+	SubscriptionResumed       Type = "subscription.resumed"
+	SubscriptionCancelled     Type = "subscription.cancelled"
+
 	// Canvas plugin lifecycle (workflow marketplace plugins).
 	PluginRegistered Type = "plugin.registered"
 	PluginEnabled    Type = "plugin.enabled"

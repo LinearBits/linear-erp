@@ -190,7 +190,7 @@ func (s *service) ClaimDeviceLink(
 		return nil, apperr.BadRequest("pairing_token is required")
 	}
 	rawToken = strings.TrimPrefix(rawToken, "lb-pair:")
-	if s.deps.Redis == nil {
+	if !s.hasSessionBackend() {
 		return nil, apperr.ServiceUnavailable("POS session backend offline")
 	}
 

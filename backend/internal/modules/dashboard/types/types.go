@@ -174,30 +174,103 @@ type CategoryRevenue struct {
 	Revenue    float64 `json:"revenue"`
 }
 
+// HourlyRevenue is one clock-hour's sales, returns and net revenue.
+type HourlyRevenue struct {
+	Hour         string  `json:"hour"`
+	Date         string  `json:"date"`
+	HourOfDay    int     `json:"hour_of_day"`
+	Sales        float64 `json:"sales"`
+	Returns      float64 `json:"returns"`
+	Net          float64 `json:"net"`
+	Transactions int64   `json:"transactions"`
+	ReturnCount  int64   `json:"return_count"`
+}
+
+// WeeklyRevenue is one ISO week's (Monday-start) sales, returns and net revenue.
+type WeeklyRevenue struct {
+	WeekStart    string  `json:"week_start"`
+	Sales        float64 `json:"sales"`
+	Returns      float64 `json:"returns"`
+	Net          float64 `json:"net"`
+	Transactions int64   `json:"transactions"`
+	ReturnCount  int64   `json:"return_count"`
+}
+
+// LocationRevenue is one shop location's (warehouse's) sales, returns and net revenue.
+type LocationRevenue struct {
+	WarehouseID   string  `json:"warehouse_id"`
+	WarehouseName string  `json:"warehouse_name"`
+	Sales         float64 `json:"sales"`
+	Returns       float64 `json:"returns"`
+	Net           float64 `json:"net"`
+	Transactions  int64   `json:"transactions"`
+}
+
+// RegisterRevenue is one POS register's sales, returns and net revenue.
+type RegisterRevenue struct {
+	RegisterID    string  `json:"register_id"`
+	RegisterName  string  `json:"register_name"`
+	WarehouseID   string  `json:"warehouse_id,omitempty"`
+	WarehouseName string  `json:"warehouse_name,omitempty"`
+	Sales         float64 `json:"sales"`
+	Returns       float64 `json:"returns"`
+	Net           float64 `json:"net"`
+	Transactions  int64   `json:"transactions"`
+}
+
+// SalesPeriodComparison compares the current window against the immediately
+// preceding window of equal length.
+type SalesPeriodComparison struct {
+	DateFrom             string   `json:"date_from"`
+	DateTo               string   `json:"date_to"`
+	Sales                float64  `json:"sales"`
+	Returns              float64  `json:"returns"`
+	Net                  float64  `json:"net"`
+	Transactions         int64    `json:"transactions"`
+	AverageSale          float64  `json:"average_sale"`
+	NetDeltaPct          *float64 `json:"net_delta_pct,omitempty"`
+	SalesDeltaPct        *float64 `json:"sales_delta_pct,omitempty"`
+	TransactionsDeltaPct *float64 `json:"transactions_delta_pct,omitempty"`
+}
+
 // SalesAnalyticsRequest is a reports window: company calendar days from
-// DateFrom to DateTo (YYYY-MM-DD), both included.
+// DateFrom to DateTo (YYYY-MM-DD), both included, with optional granularity
+// ("hourly", "daily", "weekly"), location/register filtering, and previous
+// period comparison.
 type SalesAnalyticsRequest struct {
-	DateFrom     string `json:"date_from"`
-	DateTo       string `json:"date_to"`
-	ProductLimit int    `json:"product_limit,omitempty"`
+	DateFrom        string `json:"date_from"`
+	DateTo          string `json:"date_to"`
+	Granularity     string `json:"granularity,omitempty"` // "hourly" | "daily" (default) | "weekly"
+	WarehouseID     string `json:"warehouse_id,omitempty"`
+	RegisterID      string `json:"register_id,omitempty"`
+	ComparePrevious bool   `json:"compare_previous,omitempty"`
+	ProductLimit    int    `json:"product_limit,omitempty"`
 }
 
 // SalesAnalyticsResponse is the reports hub: the window's totals and its
-// sales by day, tender, cashier, product and category.
+// sales by hour/day/week, location, register, tender, cashier, product and category.
 type SalesAnalyticsResponse struct {
-	DateFrom     string            `json:"date_from"`
-	DateTo       string            `json:"date_to"`
-	Timezone     string            `json:"timezone"`
-	Sales        float64           `json:"sales"`
-	Returns      float64           `json:"returns"`
-	Net          float64           `json:"net"`
-	Transactions int64             `json:"transactions"`
-	AverageSale  float64           `json:"average_sale"`
-	Daily        []DailyRevenue    `json:"daily"`
-	ByTender     []TenderRevenue   `json:"by_tender"`
-	ByCashier    []CashierRevenue  `json:"by_cashier"`
-	ByProduct    []ProductRevenue  `json:"by_product"`
-	ByCategory   []CategoryRevenue `json:"by_category"`
+	DateFrom       string                 `json:"date_from"`
+	DateTo         string                 `json:"date_to"`
+	Timezone       string                 `json:"timezone"`
+	Granularity    string                 `json:"granularity"`
+	WarehouseID    string                 `json:"warehouse_id,omitempty"`
+	RegisterID     string                 `json:"register_id,omitempty"`
+	Sales          float64                `json:"sales"`
+	Returns        float64                `json:"returns"`
+	Net            float64                `json:"net"`
+	Transactions   int64                  `json:"transactions"`
+	AverageSale    float64                `json:"average_sale"`
+	Hourly         []HourlyRevenue        `json:"hourly,omitempty"`
+	Daily          []DailyRevenue         `json:"daily"`
+	Weekly         []WeeklyRevenue        `json:"weekly,omitempty"`
+	ByLocation     []LocationRevenue      `json:"by_location,omitempty"`
+	ByRegister     []RegisterRevenue      `json:"by_register,omitempty"`
+	ByTender       []TenderRevenue        `json:"by_tender"`
+	ByCashier      []CashierRevenue       `json:"by_cashier"`
+	ByProduct      []ProductRevenue       `json:"by_product"`
+	ByCategory     []CategoryRevenue      `json:"by_category"`
+	PreviousPeriod *SalesPeriodComparison `json:"previous_period,omitempty"`
 }
 
 type KPIMetricsResponse struct {

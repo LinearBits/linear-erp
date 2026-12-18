@@ -100,6 +100,8 @@ type BindDeviceResponse struct {
 type VerifyDeviceResponse struct {
 	DeviceID        string `json:"device_id"`
 	RegisterID      string `json:"register_id"`
+	RegisterName    string `json:"register_name,omitempty"`
+	WarehouseID     string `json:"warehouse_id,omitempty"`
 	TenantID        string `json:"tenant_id,omitempty"`
 	CompanyID       string `json:"company_id,omitempty"`
 	Status          string `json:"status"`
@@ -220,12 +222,44 @@ type PinRecord struct {
 	UserID string `json:"user_id"`
 	// EmployeeID is the employee record the PIN belongs to; the cashier
 	// session token carries it as the employee_id claim.
-	EmployeeID string    `json:"employee_id"`
-	TenantID   string    `json:"tenant_id"`
-	RoleTier   string    `json:"role_tier"`
-	RoleName   string    `json:"role_name,omitempty"`
-	PinHash    string    `json:"pin_hash"`
-	UpdatedAt  time.Time `json:"updated_at"`
+	EmployeeID          string    `json:"employee_id"`
+	TenantID            string    `json:"tenant_id"`
+	RoleTier            string    `json:"role_tier"`
+	RoleName            string    `json:"role_name,omitempty"`
+	PinHash             string    `json:"pin_hash"`
+	AllowedWarehouseIDs []string  `json:"allowed_warehouse_ids,omitempty"`
+	AllowedRegisterIDs  []string  `json:"allowed_register_ids,omitempty"`
+	UpdatedAt           time.Time `json:"updated_at"`
+}
+
+// IsAllowedOn reports whether this cashier may sign into a terminal bound to
+// registerID at warehouseID. Empty scope lists allow all locations/registers.
+func (p PinRecord) IsAllowedOn(warehouseID, registerID string) bool {
+	if len(p.AllowedRegisterIDs) > 0 {
+		matched := false
+		for _, id := range p.AllowedRegisterIDs {
+			if id == registerID && id != "" {
+				matched = true
+				break
+			}
+		}
+		if !matched {
+			return false
+		}
+	}
+	if len(p.AllowedWarehouseIDs) > 0 {
+		matched := false
+		for _, id := range p.AllowedWarehouseIDs {
+			if id == warehouseID && id != "" {
+				matched = true
+				break
+			}
+		}
+		if !matched {
+			return false
+		}
+	}
+	return true
 }
 
 // deviceRecord is what we persist for each bound POS terminal.
