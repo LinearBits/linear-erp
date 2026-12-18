@@ -135,7 +135,7 @@ export default function ErpHomeLearningTile() {
       {hasBigOCity && (
         <ErpHomePulseCard
           icon={Building2}
-          href="/learn/memory/city/rooms"
+          href="/learn/memory/rooms"
           label="Big O City"
           value={
             cityCounts.visited > 0 ? `${formatCount(cityCounts.visited)} explored` : '16 districts'
@@ -150,7 +150,7 @@ export default function ErpHomeLearningTile() {
 
       <ErpHomePulseCard
         icon={DoorOpen}
-        href={pagePath('memory-rooms')}
+        href={`${pagePath('learn-memory')}/rooms`}
         label="Memory House"
         value="Walk & Recall"
         hint="Diorama memory rooms & Scene Book"

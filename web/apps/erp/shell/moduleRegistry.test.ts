@@ -25,6 +25,13 @@ import {
 } from './moduleRegistry';
 
 const JOBS_HREFS = new Set(Object.keys(JOBS_LINK_PATHS).map((k) => jobsLink(k as JobsLinkPage)));
+const MEMORY_HUB_HREFS = new Set([
+  '/learn/memory',
+  '/learn/memory/rooms',
+  '/learn/memory/worlds',
+  '/learn/memory/recall',
+  '/learn/memory/recall?view=alphabet',
+]);
 
 function appLinkedPages() {
   return ERP_ALL_MODULES.flatMap((module) =>
@@ -133,7 +140,11 @@ describe('ERP module registry', () => {
       const href = page.href!;
       const target = parsePageFromPathname(href);
       const canonical =
-        target === 'jobs' ? JOBS_HREFS.has(href) : target !== null && href === pagePath(target);
+        target === 'jobs'
+          ? JOBS_HREFS.has(href)
+          : target === 'learn-memory'
+            ? MEMORY_HUB_HREFS.has(href)
+            : target !== null && href === pagePath(target);
       return canonical && !isLegacyLearnPathname(href)
         ? []
         : [`${module.id}/${page.path}: ${href}`];
