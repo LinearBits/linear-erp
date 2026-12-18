@@ -1,0 +1,21 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema-jsonc.json",
+  "ignoreExportsUsedInFile": true,
+  "entry": [
+    "web/apps/erp/ErpApp.tsx!",
+    "web/erpPlatform/index.ts!",
+    "web/modules/*/*/module.ts!"
+  ],
+  "project": [
+    "web/**/*.{ts,tsx}!",
+    "!web/**/*.test.{ts,tsx}!",
+    "!web/**/*.spec.{ts,tsx}!",
+    "!web/**/*.generated.ts!"
+  ],
+  "ignore": [
+    "backend/**",
+    "ml/**",
+    "addons/*/preview/**",
+    "packages/erp-shared/**/*.generated.ts"
+  ]
+}
