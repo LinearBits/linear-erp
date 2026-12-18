@@ -189,7 +189,16 @@ func executeGetSchemaSummary(ctx context.Context, dbPool *pgxpool.Pool) (any, er
 	sb.WriteString(fmt.Sprintf("  - Total Columns:     %d\n\n", columnCount))
 
 	sb.WriteString("ERP Architectural Domain Modules:\n")
-	for mName, tList := range modules {
+	for _, mName := range []string{
+		"POS & Cashiers (Retail)",
+		"Products & Inventory",
+		"Sales, Invoices & Customers",
+		"HR & Employee Management",
+		"Finance & Ledger (ERP)",
+		"System Core, Auth & Pipelines",
+		"Miscellaneous",
+	} {
+		tList := modules[mName]
 		if len(tList) == 0 {
 			continue
 		}

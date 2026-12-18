@@ -42,15 +42,8 @@ func executeRawSQL(ctx context.Context, dbPool *pgxpool.Pool, arguments json.Raw
 		db = tx
 	}
 
-	// Check if it returns rows (is SELECT, EXPLAIN, SHOW, or contains RETURNING)
-	lowerSQL := strings.ToLower(strings.TrimSpace(args.SQL))
-	isQuery := strings.HasPrefix(lowerSQL, "select") ||
-		strings.HasPrefix(lowerSQL, "explain") ||
-		strings.HasPrefix(lowerSQL, "show") ||
-		strings.HasPrefix(lowerSQL, "with") ||
-		strings.Contains(lowerSQL, "returning")
-
-	if isQuery {
+	// Check if it returns rows (strip leading SQL comments before prefix checks).
+	if isRowReturningSQL(args.SQL) {
 		rows, err := db.Query(queryCtx, args.SQL)
 		if err != nil {
 			return nil, err
@@ -116,7 +109,6 @@ func executeRawSQL(ctx context.Context, dbPool *pgxpool.Pool, arguments json.Raw
 	if err != nil {
 		return nil, err
 	}
-
 	return map[string]any{
 		"content": []map[string]any{
 			{
@@ -129,4 +121,36 @@ func executeRawSQL(ctx context.Context, dbPool *pgxpool.Pool, arguments json.Raw
 			},
 		},
 	}, nil
+}
+
+func stripLeadingSQLComments(sql string) string {
+	s := strings.TrimSpace(sql)
+	for {
+		switch {
+		case strings.HasPrefix(s, "--"):
+			if nl := strings.IndexByte(s, '\n'); nl >= 0 {
+				s = strings.TrimSpace(s[nl+1:])
+			} else {
+				return ""
+			}
+		case strings.HasPrefix(s, "/*"):
+			if end := strings.Index(s[2:], "*/"); end >= 0 {
+				s = strings.TrimSpace(s[end+4:])
+			} else {
+				return ""
+			}
+		default:
+			return s
+		}
+	}
+}
+
+func isRowReturningSQL(sql string) bool {
+	lower := strings.ToLower(stripLeadingSQLComments(sql))
+	for _, prefix := range []string{"select", "explain", "show", "with", "values", "table"} {
+		if lower == prefix || strings.HasPrefix(lower, prefix+" ") || strings.HasPrefix(lower, prefix+"\t") || strings.HasPrefix(lower, prefix+"\n") || strings.HasPrefix(lower, prefix+"(") {
+			return true
+		}
+	}
+	return strings.Contains(lower, "returning")
 }
