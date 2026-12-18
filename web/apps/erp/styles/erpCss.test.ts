@@ -1,7 +1,16 @@
 import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-const css = readFileSync(new URL('./erp.css', import.meta.url), 'utf8').replace(
+function readCssBundle(filePath: string): string {
+  return readFileSync(filePath, 'utf8').replace(
+    /@import\s+['"](\.[^'"]+)['"]\s*;/g,
+    (_, rel: string) => readCssBundle(resolve(dirname(filePath), rel)),
+  );
+}
+
+const css = readCssBundle(fileURLToPath(new URL('./erp.css', import.meta.url))).replace(
   /\/\*[\s\S]*?\*\//g,
   '',
 );

@@ -1,0 +1,553 @@
+/*
+ * PriceTag Studio tokens. Chrome colours come from Learn's neutrals
+ * (--text, --surface, --border…) and the ERP category hue (--eh*), so the
+ * studio follows the active Learn theme; label artwork is drawn from the
+ * document model and is never themed. --pt-blue is the fill/border accent
+ * (contrast text sits on it); use --pt-accent-text for accent text.
+ */
+.erp-price-tags {
+  --pt-blue: var(--eh, var(--accent));
+  --pt-blue-dark: color-mix(in oklab, var(--pt-blue) 75%, var(--eh-ink, var(--pt-blue)));
+  --pt-blue-press: color-mix(in oklab, var(--pt-blue) 55%, var(--eh-ink, var(--pt-blue)));
+  --pt-blue-soft: var(--eh-soft, var(--accent-bg));
+  --pt-blue-wash: color-mix(in oklab, var(--pt-blue-soft) 94%, transparent);
+  --pt-blue-ring: color-mix(in oklab, var(--pt-blue) 30%, transparent);
+  --pt-accent-text: var(--eh-ink, var(--accent-text, var(--accent)));
+  --pt-on-blue: var(--eh-contrast, var(--accent-contrast));
+  --pt-brand-gradient: var(--eh-grad, var(--pt-blue));
+
+  --pt-ink: var(--text);
+  --pt-muted: color-mix(in oklab, var(--text-2) 75%, var(--text));
+  --pt-faint: var(--text-2);
+
+  --pt-line: var(--border);
+  --pt-line-soft: color-mix(in oklab, var(--border) 60%, var(--surface));
+  --pt-line-strong: color-mix(in oklab, var(--text) 14%, var(--border));
+
+  --pt-surface: var(--surface);
+  --pt-surface-raised: var(--surface);
+  --pt-surface-sunken: color-mix(in oklab, var(--surface-2) 55%, var(--surface));
+  --pt-surface-hover: color-mix(in oklab, var(--text) 5%, var(--surface));
+  --pt-surface-active: color-mix(in oklab, var(--text) 9%, var(--surface));
+  --pt-surface-glass: color-mix(in oklab, var(--surface) 90%, transparent);
+  --pt-segment-active: var(--surface);
+  --pt-canvas: color-mix(in oklab, var(--surface-2) 70%, var(--bg));
+  --pt-canvas-dot: color-mix(in oklab, var(--text) 16%, var(--surface-2));
+  --pt-panel: color-mix(in oklab, var(--surface-2) 25%, var(--surface));
+  --pt-overlay: rgba(16, 24, 40, 0.45);
+  --pt-scrim: rgba(16, 24, 40, 0.28);
+  --pt-selection: color-mix(in oklab, var(--pt-blue) 20%, transparent);
+
+  --pt-tooltip-bg: #16191d;
+  --pt-tooltip-fg: #f5f7fa;
+  --pt-tooltip-muted: #a9b1bc;
+  --pt-tooltip-line: transparent;
+
+  --pt-scrollbar: color-mix(in oklab, var(--text) 33%, var(--surface));
+  --pt-scrollbar-hover: var(--text-2);
+
+  --pt-handle: #ffffff;
+  --pt-guide: #e0417f;
+
+  --pt-green: var(--good-text, color-mix(in oklab, var(--good) 40%, var(--text)));
+  --pt-green-soft: color-mix(in oklab, var(--good) 9%, var(--surface));
+  --pt-red: var(--bad-text, color-mix(in oklab, var(--bad) 40%, var(--text)));
+  --pt-red-soft: color-mix(in oklab, var(--bad) 9%, var(--surface));
+  --pt-amber: var(--warn-text, color-mix(in oklab, var(--warn) 40%, var(--text)));
+  --pt-amber-soft: color-mix(in oklab, var(--warn) 9%, var(--surface));
+  --pt-violet: var(--team2-text);
+  --pt-violet-soft: color-mix(in oklab, var(--team2-stroke) 9%, var(--surface));
+
+  --pt-radius-xs: var(--studio-control, 6px);
+  --pt-radius-sm: var(--studio-card, 8px);
+  --pt-radius: 12px;
+  --pt-radius-lg: 16px;
+  --pt-radius-xl: 20px;
+  --pt-radius-pill: 999px;
+
+  --pt-shadow-0: 0 1px 0 rgba(16, 24, 40, 0.04);
+  --pt-shadow-1: 0 1px 2px rgba(16, 24, 40, 0.06), 0 1px 3px rgba(16, 24, 40, 0.1);
+  --pt-shadow-2: 0 4px 12px rgba(16, 24, 40, 0.12), 0 2px 4px rgba(16, 24, 40, 0.06);
+  --pt-shadow-3: 0 12px 32px rgba(16, 24, 40, 0.18);
+  --pt-shadow-focus:
+    0 0 0 1px var(--pt-surface), 0 0 0 3px var(--focus-ring, var(--pt-accent-text));
+  --pt-shadow-focus-danger: 0 0 0 1px var(--pt-surface), 0 0 0 3px var(--pt-red);
+
+  --pt-text-2xs: 10px;
+  --pt-text-xs: 11px;
+  --pt-text-sm: 12px;
+  --pt-text-base: 13px;
+  --pt-text-md: 14px;
+  --pt-text-lg: 16px;
+  --pt-text-xl: 20px;
+  --pt-text-2xl: 26px;
+  --pt-text-3xl: 34px;
+  --pt-text-4xl: 44px;
+
+  --pt-s-1: 4px;
+  --pt-s-2: 8px;
+  --pt-s-3: 12px;
+  --pt-s-4: 16px;
+  --pt-s-5: 20px;
+  --pt-s-6: 24px;
+  --pt-s-8: 32px;
+  --pt-s-10: 40px;
+  --pt-s-12: 48px;
+  --pt-s-16: 64px;
+
+  --pt-control-h-sm: 28px;
+  --pt-control-h: 32px;
+  --pt-control-h-lg: 40px;
+  --pt-disabled-opacity: 0.5;
+
+  /* Hit sizes where the main pointer is coarse; each sheet applies them in
+     its own (pointer: coarse) block. */
+  --pt-touch-target: 36px;
+  --pt-touch-target-sm: 32px;
+  --pt-touch-row: 40px;
+
+  --pt-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --pt-dur-fast: 120ms;
+  --pt-dur: 180ms;
+  --pt-dur-slow: 280ms;
+  /* Every spinner; reduced motion stops them all. */
+  --pt-spin: pt-ui-spin 0.9s linear infinite;
+
+  --pt-font-ui:
+    var(--sans, 'Inter'), system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+    sans-serif;
+
+  --pt-fade-x-mask: linear-gradient(
+    to right,
+    transparent,
+    #000 16px,
+    #000 calc(100% - 16px),
+    transparent
+  );
+
+  color-scheme: light;
+}
+
+/* Paper is always light, so the dark tokens never reach print. */
+@media not print {
+  :root.dark .erp-price-tags {
+    --pt-overlay: rgba(0, 0, 0, 0.62);
+    --pt-scrim: rgba(0, 0, 0, 0.5);
+
+    --pt-tooltip-bg: #2a3039;
+    --pt-tooltip-fg: #eef1f5;
+    --pt-tooltip-muted: #a3acb8;
+    --pt-tooltip-line: #3b434e;
+
+    --pt-shadow-0: 0 1px 0 rgba(0, 0, 0, 0.24);
+    --pt-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4), 0 1px 3px rgba(0, 0, 0, 0.5);
+    --pt-shadow-2: 0 6px 16px rgba(0, 0, 0, 0.45), 0 2px 4px rgba(0, 0, 0, 0.35);
+    --pt-shadow-3: 0 16px 40px rgba(0, 0, 0, 0.6);
+
+    color-scheme: dark;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .erp-price-tags {
+    --pt-dur-fast: 0ms;
+    --pt-dur: 0ms;
+    --pt-dur-slow: 0ms;
+    --pt-spin: none;
+  }
+}
+
+/* ---------------------------------- base */
+
+.erp-price-tags *,
+.erp-price-tags *::before,
+.erp-price-tags *::after {
+  box-sizing: border-box;
+}
+
+.erp-price-tags * {
+  scrollbar-width: thin;
+}
+
+.erp-price-tags {
+  accent-color: var(--pt-blue);
+  scrollbar-color: var(--pt-scrollbar) transparent;
+}
+
+.erp-price-tags {
+  font-family: var(--pt-font-ui);
+  font-size: var(--pt-text-md);
+  color: var(--pt-ink);
+  background: var(--pt-canvas);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* A studio page fills the ERP page body; non-canvas pages scroll inside it. */
+.erp-price-tags.pt-root {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+}
+
+.erp-price-tags.pt-root > .pt-route {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.erp-price-tags.pt-root.pt-scroll > .pt-route {
+  overflow-y: auto;
+}
+
+.erp-price-tags.pt-root > .pt-route:focus {
+  outline: none;
+}
+
+.erp-price-tags.pt-actions,
+.erp-price-tags.pt-portal {
+  display: contents;
+}
+
+.erp-price-tags ::selection {
+  background: var(--pt-selection);
+}
+
+.erp-price-tags button {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+.erp-price-tags input,
+.erp-price-tags select,
+.erp-price-tags textarea {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+}
+
+.erp-price-tags
+  :where(
+    a,
+    button,
+    input,
+    select,
+    textarea,
+    summary,
+    [role='button'],
+    [role='tab'],
+    [role='option'],
+    [role='menuitem'],
+    [role='switch'],
+    [role='checkbox'],
+    [role='radio'],
+    [tabindex]
+  ):focus-visible {
+  outline: 2px solid var(--pt-blue);
+  outline-offset: 2px;
+}
+
+.erp-price-tags :where([tabindex='-1']):focus,
+.erp-price-tags :where([tabindex='-1']):focus-visible {
+  outline: none;
+}
+
+@media (forced-colors: active) {
+  .erp-price-tags :focus-visible {
+    outline: 2px solid Highlight !important;
+    outline-offset: 2px;
+  }
+}
+
+/*
+ * Arabic interface text sets in Cairo; Inter has no Arabic. It matches the
+ * attribute, not :lang(), so artwork descendants keep inheriting their own
+ * family: label text and both text editors set theirs inline, and a
+ * template preview's lang only describes its artwork.
+ */
+.erp-price-tags [lang='ar']:not(.template-preview) {
+  font-family: 'Cairo', var(--pt-font-ui);
+}
+
+.erp-price-tags :where(kbd) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border: 1px solid var(--pt-line);
+  border-radius: var(--pt-radius-xs);
+  color: var(--pt-muted);
+  background: var(--pt-surface-sunken);
+  font-family: inherit;
+  font-size: var(--pt-text-xs);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.erp-price-tags .sr-only,
+.erp-price-tags .lp-sr-only,
+.erp-price-tags .dash-sr-only,
+.erp-price-tags .template-gallery__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.erp-price-tags ::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.erp-price-tags ::-webkit-scrollbar-track,
+.erp-price-tags ::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+.erp-price-tags ::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: var(--pt-radius-pill);
+  background: color-mix(in srgb, var(--pt-scrollbar) 80%, transparent);
+  background-clip: content-box;
+}
+
+.erp-price-tags ::-webkit-scrollbar-thumb:hover {
+  background-color: var(--pt-scrollbar-hover);
+}
+
+@keyframes pt-ui-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes pt-ui-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes pt-ui-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+}
+
+@keyframes pt-ui-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(32px);
+  }
+}
+
+@keyframes pt-ui-menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+@keyframes pt-ui-tooltip-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes pt-ui-drawer-in-start {
+  from {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+}
+
+@keyframes pt-ui-drawer-in-end {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+
+/* ---------------------------------- editor layout */
+
+.erp-price-tags .editor {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--pt-canvas);
+}
+
+.erp-price-tags .editor__body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+
+.erp-price-tags .editor__canvas {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  background: var(--pt-canvas);
+}
+
+.erp-price-tags .editor__panel {
+  width: 280px;
+  flex-shrink: 0;
+  background: var(--pt-panel);
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+}
+
+.erp-price-tags .editor__panel:focus {
+  outline: none;
+}
+
+.erp-price-tags .editor__panel--left {
+  border-inline-end: 1px solid var(--pt-line);
+}
+
+.erp-price-tags .editor__panel--right {
+  width: 300px;
+  border-inline-start: 1px solid var(--pt-line);
+}
+
+@media (max-width: 1100px) {
+  .erp-price-tags .editor__panel {
+    width: 240px;
+  }
+  .erp-price-tags .editor__panel--right {
+    width: 260px;
+  }
+}
+
+@media (max-width: 860px) {
+  .erp-price-tags .editor__panel {
+    display: none;
+  }
+
+  .erp-price-tags .editor__panel.is-mobile-open {
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: 32;
+    display: block;
+    width: min(86vw, 320px);
+    border-inline-end: 1px solid var(--pt-line);
+    box-shadow: var(--pt-shadow-3);
+    padding-bottom: env(safe-area-inset-bottom);
+    animation: pt-ui-drawer-in-start var(--pt-dur-slow) var(--pt-ease-out) both;
+  }
+
+  .erp-price-tags .editor__panel--right.is-mobile-open {
+    right: 0;
+    left: auto;
+    border-inline-start: 1px solid var(--pt-line);
+    animation-name: pt-ui-drawer-in-end;
+  }
+
+  .erp-price-tags .editor__panel-backdrop {
+    position: absolute;
+    inset: 0;
+    z-index: 31;
+    display: block;
+    background: var(--pt-scrim);
+    cursor: default;
+    animation: pt-ui-fade-in var(--pt-dur) var(--pt-ease-out) both;
+  }
+}
+
+@media (min-width: 861px) {
+  .erp-price-tags .editor__panel-backdrop {
+    display: none;
+  }
+}
+
+.erp-price-tags .editor__print-note {
+  display: none;
+}
+
+/* An arrow or chevron that points along the reading direction. */
+.erp-price-tags .pt-flip-rtl:dir(rtl) {
+  transform: scaleX(-1);
+}
+
+@media print {
+  /* The theme sets color-scheme inline on the root; paper is always light. */
+  .erp-price-tags,
+  .erp-price-tags {
+    color-scheme: light !important;
+    background: Canvas !important;
+  }
+
+  /* Label artwork is content, and a primary button's text needs its fill:
+     both print their colours even without background graphics. */
+  .erp-price-tags .label-canvas,
+  .erp-price-tags .button--primary {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* Overlays that only make sense on screen. */
+  .erp-price-tags .app-header,
+  .erp-price-tags .app-progress,
+  .erp-price-tags .tooltip,
+  .erp-price-tags .tab-conflict,
+  .erp-price-tags .studio-toast-region,
+  .erp-price-tags .dash-toast-region {
+    display: none !important;
+  }
+
+  .erp-price-tags .editor {
+    height: auto;
+    overflow: visible;
+    background: none;
+  }
+
+  .erp-price-tags .editor > :not(.editor__print-note) {
+    display: none;
+  }
+
+  .erp-price-tags .editor__print-note {
+    display: block;
+    max-width: 60ch;
+    margin: 0 auto;
+    padding-block: 48px;
+    color-scheme: light;
+    color: CanvasText;
+    text-align: center;
+  }
+
+  .erp-price-tags .editor__print-note h1 {
+    margin: 0 0 var(--pt-s-2);
+    font-size: var(--pt-text-xl);
+  }
+
+  .erp-price-tags .editor__print-note p {
+    margin: 0;
+    font-size: var(--pt-text-md);
+    line-height: 1.5;
+  }
+}

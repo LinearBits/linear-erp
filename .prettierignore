@@ -1,0 +1,8 @@
+node_modules
+dist
+build
+coverage
+.cache
+addons/*/preview
+backend/bin
+packages/erp-shared/src/generated

@@ -1,4 +1,8 @@
-.PHONY: backend-native backend-test backend-vet backend-arch web-arch ml-arch generated arch check
+.DEFAULT_GOAL := help
+.PHONY: help backend-native backend-test backend-vet backend-arch web-arch ml-arch generated arch check
+
+help:
+	@echo "make backend-native | backend-vet | backend-test | backend-arch | web-arch | ml-arch | generated | arch | check"
 
 backend-native:
 	python3 ../linear-bits/backend/scripts/prepare-zen-native.py backend

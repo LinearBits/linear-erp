@@ -13,9 +13,7 @@ from pathlib import Path
 
 SRC_ROOT = Path(__file__).resolve().parents[1] / "src" / "linearml_erp"
 MAX_NEW_FILE_LINES = 600
-LEGACY_FILE_LINE_CEILINGS: dict[str, int] = {
-    "core/task_types.py": 1667,
-}
+LEGACY_FILE_LINE_CEILINGS: dict[str, int] = {}
 
 
 def _collect_prod_modules() -> tuple[dict[str, set[str]], dict[str, int]]:
@@ -139,4 +137,6 @@ if __name__ == "__main__":
     test_zero_cross_task_or_upper_imports()
     test_zero_circular_imports()
     test_file_size_ratchet()
-    print("linearml_erp architecture check passed (0 violations, 0 cycles, 1 legacy >600 LOC ratchet).")
+    print(
+        f"linearml_erp architecture check passed (0 violations, 0 cycles, {len(LEGACY_FILE_LINE_CEILINGS)} legacy >600 LOC ratchets)."
+    )

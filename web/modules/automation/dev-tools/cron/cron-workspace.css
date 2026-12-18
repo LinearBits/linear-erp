@@ -1,0 +1,893 @@
+/* ── Band 2: grid + ledger/audit ── */
+
+.erp-dev-tools.dt-cron .panels {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  gap: var(--s-8);
+  align-items: start;
+  padding-block: var(--s-8) 0;
+}
+
+.erp-dev-tools.dt-cron .panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-4);
+  min-height: 32px;
+}
+
+.erp-dev-tools.dt-cron .panel-head h2 {
+  color: var(--text);
+  font-size: var(--t-lg-size);
+  line-height: var(--t-lg-lh);
+  font-weight: var(--fw-semi);
+  letter-spacing: -0.01em;
+}
+
+.erp-dev-tools.dt-cron .panel-sub {
+  color: var(--text-3);
+  font-size: var(--t-xs-size);
+  line-height: var(--t-xs-lh);
+}
+
+.erp-dev-tools.dt-cron .freq {
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: var(--m-xs-size);
+  line-height: var(--m-xs-lh);
+  text-align: end;
+}
+
+.erp-dev-tools.dt-cron .freq.is-warn {
+  color: var(--warn);
+}
+.erp-dev-tools.dt-cron .freq.is-err {
+  color: var(--err);
+}
+
+.erp-dev-tools.dt-cron .grid-wrap {
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.erp-dev-tools.dt-cron .grid-cols {
+  display: grid;
+  grid-template-columns: 32px repeat(24, minmax(0, 1fr));
+  gap: 2px;
+  height: 20px;
+  align-items: center;
+}
+
+.erp-dev-tools.dt-cron .grid-col-label {
+  grid-column: span 3;
+  color: var(--text-3);
+  font-size: var(--t-eyebrow-size);
+  line-height: var(--t-eyebrow-lh);
+  font-weight: var(--fw-semi);
+  font-family: var(--font-mono);
+}
+
+.erp-dev-tools.dt-cron .grid-body {
+  display: grid;
+  gap: 2px;
+}
+
+.erp-dev-tools.dt-cron .grid-row {
+  display: grid;
+  grid-template-columns: 32px repeat(24, minmax(0, 1fr));
+  gap: 2px;
+  align-items: center;
+}
+
+.erp-dev-tools.dt-cron .grid-rowhead {
+  color: var(--text-3);
+  font-size: var(--t-eyebrow-size);
+  line-height: var(--t-eyebrow-lh);
+  font-weight: var(--fw-semi);
+  letter-spacing: var(--t-eyebrow-ls);
+}
+
+/* The abbreviation is decoration; the rowheader's accessible name is the full
+   day either way. */
+.erp-dev-tools.dt-cron .rowhead-mini {
+  display: none;
+}
+
+.erp-dev-tools.dt-cron .cell {
+  aspect-ratio: 1;
+  min-width: 0;
+  border: 0;
+  border-radius: var(--r-cell);
+  padding: 0;
+  background: var(--cell-0);
+  cursor: pointer;
+  transition: background-color var(--dur-cell) linear;
+  transition-delay: calc(var(--col) * var(--stagger-col));
+}
+
+.erp-dev-tools.dt-cron .cell[data-step='1'] {
+  background: var(--cell-1);
+}
+.erp-dev-tools.dt-cron .cell[data-step='2'] {
+  background: var(--cell-2);
+}
+.erp-dev-tools.dt-cron .cell[data-step='3'] {
+  background: var(--cell-3);
+}
+.erp-dev-tools.dt-cron .cell[data-step='4'] {
+  background: var(--cell-4);
+}
+.erp-dev-tools.dt-cron .cell[data-step='5'] {
+  background: var(--cell-5);
+}
+
+.erp-dev-tools.dt-cron .is-stale .cell[data-step='1'] {
+  background: var(--stale-1);
+}
+.erp-dev-tools.dt-cron .is-stale .cell[data-step='2'] {
+  background: var(--stale-2);
+}
+.erp-dev-tools.dt-cron .is-stale .cell[data-step='3'] {
+  background: var(--stale-3);
+}
+.erp-dev-tools.dt-cron .is-stale .cell[data-step='4'] {
+  background: var(--stale-4);
+}
+.erp-dev-tools.dt-cron .is-stale .cell[data-step='5'] {
+  background: var(--stale-5);
+}
+
+.erp-dev-tools.dt-cron .cell:hover {
+  outline: 1px solid var(--text-3);
+  outline-offset: 1px;
+}
+
+/* Selection chrome must contrast against the ramp, not join it — the accent IS
+   the ramp, so an accent outline on a lit cell reads at 1.03:1. */
+.erp-dev-tools.dt-cron .cell.is-picked {
+  box-shadow:
+    inset 0 0 0 1px var(--bg),
+    inset 0 0 0 2px var(--text);
+}
+
+.erp-dev-tools.dt-cron .cell.is-dom {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--warn);
+  background-image: repeating-linear-gradient(45deg, var(--warn-subtle) 0 3px, transparent 3px 6px);
+}
+
+/* outline is reserved exclusively for focus, so nothing can override the ring. */
+.erp-dev-tools.dt-cron .cell:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  z-index: 1;
+}
+
+/* Where the ledger's first row lands on the week: the two views point at the
+   same moment. Success-green so it can't be confused with selection or focus. */
+.erp-dev-tools.dt-cron .cell.is-nextfire {
+  box-shadow: inset 0 0 0 2px var(--ok);
+}
+
+@keyframes dt-cron-cell-pulse {
+  0%,
+  100% {
+    box-shadow: inset 0 0 0 2px transparent;
+  }
+  50% {
+    box-shadow: inset 0 0 0 2px var(--text);
+  }
+}
+
+.erp-dev-tools.dt-cron .cell.is-pulsing {
+  box-shadow: inset 0 0 0 2px var(--text);
+  animation: dt-cron-cell-pulse 400ms var(--ease-out) 2;
+}
+
+.erp-dev-tools.dt-cron .grid-legend {
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+  margin-top: var(--s-3);
+  color: var(--text-3);
+  font-size: var(--t-eyebrow-size);
+  line-height: var(--t-eyebrow-lh);
+}
+
+.erp-dev-tools.dt-cron .grid-legend b {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  font-weight: var(--fw-semi);
+}
+
+.erp-dev-tools.dt-cron .swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--r-cell);
+  background: var(--cell-3);
+}
+.erp-dev-tools.dt-cron .swatch.is-hatch {
+  background-image: repeating-linear-gradient(45deg, var(--warn) 0 2px, transparent 2px 4px);
+  outline: 1px solid var(--warn);
+}
+
+.erp-dev-tools.dt-cron .minutes {
+  min-height: 44px;
+  margin-top: var(--s-3);
+}
+
+.erp-dev-tools.dt-cron .minute-ticks {
+  display: flex;
+  gap: 1px;
+  height: 20px;
+  align-items: flex-end;
+}
+
+.erp-dev-tools.dt-cron .tick {
+  width: 2px;
+  height: 8px;
+  border-radius: var(--r-cell);
+  background: var(--cell-0);
+}
+.erp-dev-tools.dt-cron .tick.is-on {
+  height: 20px;
+  background: var(--cell-3);
+}
+
+.erp-dev-tools.dt-cron .minute-caption {
+  margin-top: var(--s-1);
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: var(--m-xs-size);
+  line-height: var(--m-xs-lh);
+}
+
+.erp-dev-tools.dt-cron .stale-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  margin-top: var(--s-2);
+  color: var(--text-3);
+  font-size: var(--t-eyebrow-size);
+  line-height: var(--t-eyebrow-lh);
+  font-weight: var(--fw-semi);
+}
+
+.erp-dev-tools.dt-cron .is-stale .grid-body,
+.erp-dev-tools.dt-cron .is-stale .minute-ticks {
+  filter: saturate(0.35);
+}
+
+.erp-dev-tools.dt-cron .side {
+  display: grid;
+  gap: var(--s-6);
+}
+
+.erp-dev-tools.dt-cron .ledger {
+  display: grid;
+}
+
+.erp-dev-tools.dt-cron .ledger-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: 40px;
+  border-bottom: 1px solid var(--border);
+  padding-inline-start: var(--s-2);
+}
+
+.erp-dev-tools.dt-cron .ledger-row:last-child {
+  border-bottom: 0;
+}
+
+.erp-dev-tools.dt-cron .ledger-row.is-next {
+  border-inline-start: 2px solid var(--accent);
+  background: var(--accent-subtle);
+  padding-inline-start: calc(var(--s-2) - 2px);
+}
+
+.erp-dev-tools.dt-cron .ledger-rel {
+  color: var(--text-2);
+  font-size: var(--t-sm-size);
+  font-variant-numeric: tabular-nums;
+}
+.erp-dev-tools.dt-cron .ledger-row.is-next .ledger-rel {
+  color: var(--text);
+  font-weight: var(--fw-medium);
+}
+
+.erp-dev-tools.dt-cron .ledger-abs {
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--m-xs-size);
+  white-space: nowrap;
+}
+
+.erp-dev-tools.dt-cron .ledger-row.is-ghost .ledger-abs,
+.erp-dev-tools.dt-cron .ledger-row.is-ghost .ledger-rel {
+  color: var(--text-3);
+  text-decoration: line-through;
+}
+
+.erp-dev-tools.dt-cron .ledger-ghost-note {
+  grid-column: 1 / -1;
+  padding-bottom: var(--s-1);
+  color: var(--warn);
+  font-size: var(--t-eyebrow-size);
+  line-height: var(--t-eyebrow-lh);
+}
+
+.erp-dev-tools.dt-cron .ledger-skel {
+  min-height: 40px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+}
+
+.erp-dev-tools.dt-cron .ledger-skel span {
+  width: 60%;
+  height: var(--s-2);
+  border-radius: var(--r-cell);
+  background: var(--surface-2);
+}
+
+.erp-dev-tools.dt-cron .ledger-more {
+  margin-top: var(--s-2);
+  border: 0;
+  padding: var(--s-2) 0;
+  background: transparent;
+  color: var(--accent-text, var(--accent));
+  font-size: var(--t-sm-size);
+  font-weight: var(--fw-medium);
+  text-align: start;
+  cursor: pointer;
+}
+
+.erp-dev-tools.dt-cron .audit {
+  display: grid;
+  gap: var(--s-2);
+}
+
+.erp-dev-tools.dt-cron .audit-clean {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  color: var(--ok);
+  font-size: var(--t-sm-size);
+  font-weight: var(--fw-medium);
+}
+
+.erp-dev-tools.dt-cron .audit-row {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: var(--s-2);
+  border-top: 1px solid var(--border);
+  padding-top: var(--s-2);
+}
+
+.erp-dev-tools.dt-cron .audit-row:first-of-type {
+  border-top: 0;
+  padding-top: 0;
+}
+.erp-dev-tools.dt-cron .audit-row > svg {
+  margin-top: 2px;
+}
+.erp-dev-tools.dt-cron .audit-row.is-warn > svg {
+  color: var(--warn);
+}
+.erp-dev-tools.dt-cron .audit-row.is-error > svg {
+  color: var(--err);
+}
+.erp-dev-tools.dt-cron .audit-row.is-unchecked > svg {
+  color: var(--text-3);
+}
+
+.erp-dev-tools.dt-cron .audit-title {
+  color: var(--text);
+  font-size: var(--t-sm-size);
+  font-weight: var(--fw-semi);
+}
+
+.erp-dev-tools.dt-cron .audit-body {
+  margin-top: 2px;
+  color: var(--text-2);
+  font-size: var(--t-xs-size);
+  line-height: var(--t-xs-lh);
+}
+
+.erp-dev-tools.dt-cron .audit-body b {
+  color: var(--text);
+  font-weight: var(--fw-semi);
+}
+
+.erp-dev-tools.dt-cron .audit-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  margin-top: var(--s-1);
+}
+
+.erp-dev-tools.dt-cron .audit-show {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--accent-text, var(--accent));
+  font-size: var(--t-xs-size);
+  font-weight: var(--fw-medium);
+  cursor: pointer;
+}
+
+.erp-dev-tools.dt-cron .audit-src {
+  color: var(--text-3);
+  font-size: var(--t-xs-size);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.erp-dev-tools.dt-cron .audit-rest {
+  color: var(--text-3);
+  font-size: var(--t-xs-size);
+  line-height: var(--t-xs-lh);
+}
+
+/* ── Band 3: presets ── */
+
+.erp-dev-tools.dt-cron .presets {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  overflow-x: auto;
+  border-top: 1px solid var(--border);
+  margin-top: var(--s-8);
+  padding-block: var(--s-8) var(--s-16);
+  scrollbar-width: none;
+}
+
+.erp-dev-tools.dt-cron .presets::-webkit-scrollbar {
+  display: none;
+}
+
+.erp-dev-tools.dt-cron .preset {
+  flex: 0 0 auto;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  border: 1px solid var(--border-control);
+  border-radius: var(--r-full);
+  padding: 0 var(--s-3);
+  background: var(--surface);
+  color: var(--text-2);
+  cursor: pointer;
+  transition:
+    border-color var(--dur-state) var(--ease-out),
+    color var(--dur-state) var(--ease-out),
+    background-color var(--dur-state) var(--ease-out);
+}
+
+.erp-dev-tools.dt-cron .preset:hover {
+  border-color: var(--text-3);
+  color: var(--text);
+}
+
+.erp-dev-tools.dt-cron .preset.is-active {
+  border-color: var(--accent);
+  background: var(--accent-subtle);
+  color: var(--text);
+}
+
+.erp-dev-tools.dt-cron .preset b {
+  font-size: var(--t-sm-size);
+  font-weight: var(--fw-medium);
+}
+.erp-dev-tools.dt-cron .preset code {
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: var(--m-xs-size);
+}
+.erp-dev-tools.dt-cron .preset.is-active code {
+  color: var(--accent-text, var(--accent));
+}
+
+/* ── Library sidebar (desktop only, collapsed by default) ── */
+
+.erp-dev-tools.dt-cron .library {
+  position: fixed;
+  z-index: 25;
+  top: 0;
+  inset-inline-end: 0;
+  bottom: 0;
+  width: 320px;
+  display: flex;
+  flex-direction: column;
+  border-inline-start: 1px solid var(--border);
+  background: var(--surface);
+  transform: translateX(100%);
+  visibility: hidden;
+  transition:
+    transform var(--dur-float) var(--ease-out),
+    visibility 0s linear var(--dur-float);
+}
+
+.erp-dev-tools.dt-cron .library:dir(rtl):not(.is-open) {
+  transform: translateX(-100%);
+}
+
+.erp-dev-tools.dt-cron .library.is-open {
+  transform: none;
+  visibility: visible;
+  transition: transform var(--dur-float) var(--ease-out);
+}
+
+.erp-dev-tools.dt-cron .library-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+  border-bottom: 1px solid var(--border);
+  padding: var(--s-3) var(--s-4);
+}
+
+.erp-dev-tools.dt-cron .library-head h2 {
+  color: var(--text);
+  font-size: var(--t-lg-size);
+  line-height: var(--t-lg-lh);
+  font-weight: var(--fw-semi);
+}
+
+.erp-dev-tools.dt-cron .library-body {
+  flex: 1;
+  overflow-y: auto;
+  display: grid;
+  gap: var(--s-6);
+  padding: var(--s-4);
+}
+
+.erp-dev-tools.dt-cron .library-body h3 {
+  margin-bottom: var(--s-2);
+  color: var(--text-3);
+  font-size: var(--t-eyebrow-size);
+  line-height: var(--t-eyebrow-lh);
+  font-weight: var(--fw-semi);
+  letter-spacing: var(--t-eyebrow-ls);
+  text-transform: uppercase;
+}
+
+.erp-dev-tools.dt-cron .library-tools {
+  display: grid;
+  gap: var(--s-2);
+}
+
+.erp-dev-tools.dt-cron .library-tool {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 36px;
+  border: 1px solid var(--border-control);
+  border-radius: var(--r-md);
+  padding: 0 var(--s-3);
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--t-sm-size);
+  font-weight: var(--fw-medium);
+  cursor: pointer;
+  text-align: start;
+  transition:
+    border-color var(--dur-state) var(--ease-out),
+    color var(--dur-state) var(--ease-out);
+}
+
+.erp-dev-tools.dt-cron .library-tool:hover:not(:disabled) {
+  border-color: var(--text-3);
+  color: var(--text);
+}
+.erp-dev-tools.dt-cron .library-tool:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.erp-dev-tools.dt-cron .library-save {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--s-2);
+  margin-bottom: var(--s-2);
+}
+
+.erp-dev-tools.dt-cron .library-save input {
+  min-width: 0;
+  height: 36px;
+  border: 1px solid var(--border-control);
+  border-radius: var(--r-md);
+  padding: 0 var(--s-3);
+  background: var(--bg);
+  color: var(--text);
+  font-size: var(--t-sm-size);
+}
+
+.erp-dev-tools.dt-cron .library-save button {
+  height: 36px;
+  border: 1px solid var(--accent);
+  border-radius: var(--r-md);
+  padding: 0 var(--s-3);
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-size: var(--t-sm-size);
+  font-weight: var(--fw-semi);
+  cursor: pointer;
+}
+
+.erp-dev-tools.dt-cron .library-save button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.erp-dev-tools.dt-cron .library-empty {
+  color: var(--text-3);
+  font-size: var(--t-xs-size);
+  line-height: var(--t-xs-lh);
+}
+
+.erp-dev-tools.dt-cron .library-list {
+  display: grid;
+  gap: var(--s-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.erp-dev-tools.dt-cron .library-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--s-1);
+}
+
+.erp-dev-tools.dt-cron .library-list li:has(.library-item:only-child) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.erp-dev-tools.dt-cron .library-item {
+  min-width: 0;
+  min-height: 34px;
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2);
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  padding: var(--s-1) var(--s-2);
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+  text-align: start;
+  transition:
+    border-color var(--dur-state) var(--ease-out),
+    background-color var(--dur-state) var(--ease-out);
+}
+
+.erp-dev-tools.dt-cron .library-item:hover {
+  border-color: var(--border);
+  background: var(--bg);
+}
+
+.erp-dev-tools.dt-cron .library-item b {
+  overflow: hidden;
+  color: var(--text);
+  font-size: var(--t-sm-size);
+  font-weight: var(--fw-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.erp-dev-tools.dt-cron .library-item code {
+  overflow: hidden;
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: var(--m-xs-size);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.erp-dev-tools.dt-cron .library-item span {
+  overflow: hidden;
+  color: var(--text-3);
+  font-size: var(--t-xs-size);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.erp-dev-tools.dt-cron .library-del {
+  width: 30px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+}
+
+.erp-dev-tools.dt-cron .library-del:hover {
+  background: var(--err-subtle);
+  color: var(--err);
+}
+
+.erp-dev-tools.dt-cron .library-syntax {
+  display: grid;
+  gap: var(--s-1);
+  margin: 0;
+}
+
+.erp-dev-tools.dt-cron .library-syntax > div {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  gap: var(--s-2);
+  align-items: baseline;
+}
+
+.erp-dev-tools.dt-cron .library-syntax dt {
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: var(--m-xs-size);
+}
+
+.erp-dev-tools.dt-cron .library-syntax dd {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--t-xs-size);
+  line-height: var(--t-xs-lh);
+}
+
+/* The library is a desktop affordance; small screens keep the focused flow. */
+@media (max-width: 1080px) {
+  .erp-dev-tools.dt-cron .library,
+  .erp-dev-tools.dt-cron .library-toggle {
+    display: none;
+  }
+}
+
+/* ── Toast ── */
+
+.erp-dev-tools.dt-cron .toast {
+  position: fixed;
+  z-index: 30;
+  inset-inline-end: var(--s-6);
+  bottom: var(--s-6);
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  border: 1px solid var(--border-control);
+  border-radius: var(--r-md);
+  padding: var(--s-3) var(--s-4);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--t-sm-size);
+  font-weight: var(--fw-medium);
+  box-shadow: var(--e-2);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(6px);
+  transition:
+    opacity var(--dur-float) var(--ease-out),
+    transform var(--dur-float) var(--ease-out);
+}
+
+.erp-dev-tools.dt-cron .toast:not(:empty) {
+  opacity: 1;
+  transform: translateY(0);
+}
+.erp-dev-tools.dt-cron .toast svg {
+  color: var(--ok);
+}
+
+/* ── Responsive ── */
+
+@media (max-width: 1080px) {
+  .erp-dev-tools.dt-cron .wrap {
+    max-width: 960px;
+    padding-inline: var(--s-6);
+  }
+
+  .erp-dev-tools.dt-cron .panels {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s-8);
+  }
+
+  /* Twelve rows trailing down a full-width column reads as filler; two columns
+     of six fill the band instead. */
+  .erp-dev-tools.dt-cron .ledger {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0 var(--s-8);
+  }
+}
+
+@media (max-width: 640px) {
+  .erp-dev-tools.dt-cron .wrap {
+    padding-inline: var(--s-4);
+  }
+
+  .erp-dev-tools.dt-cron .read {
+    padding-block: var(--s-3) 0;
+  }
+  /* The DOW and MONTH reference lines wrap at this width, and the caret moves
+     between fields constantly — an unreserved second line would walk the page. */
+  .erp-dev-tools.dt-cron .reference {
+    min-height: 42px;
+  }
+  .erp-dev-tools.dt-cron .actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .erp-dev-tools.dt-cron .copy-row {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+  .erp-dev-tools.dt-cron .copy-btn {
+    height: 48px;
+    justify-content: center;
+  }
+
+  .erp-dev-tools.dt-cron .grid-cols,
+  .erp-dev-tools.dt-cron .grid-row {
+    grid-template-columns: 24px repeat(24, minmax(0, 1fr));
+    gap: 1px;
+  }
+  .erp-dev-tools.dt-cron .grid-body {
+    gap: 1px;
+  }
+
+  /* Thin the hour labels to 00/06/12/18 — at span 6 only four fit across 24
+     columns, and a fifth would wrap into the grid rows below. */
+  .erp-dev-tools.dt-cron .grid-col-label {
+    grid-column: span 6;
+  }
+  .erp-dev-tools.dt-cron .grid-cols > .grid-col-label:nth-child(2n + 3) {
+    display: none;
+  }
+
+  /* "MON" cannot fit a 24px rowhead; a single letter can. */
+  .erp-dev-tools.dt-cron .rowhead-abbr {
+    display: none;
+  }
+  .erp-dev-tools.dt-cron .rowhead-mini {
+    display: inline;
+  }
+  .erp-dev-tools.dt-cron .grid-rowhead {
+    letter-spacing: 0;
+  }
+  .erp-dev-tools.dt-cron .ledger {
+    grid-template-columns: 1fr;
+  }
+  .erp-dev-tools.dt-cron .presets {
+    padding-block: var(--s-6) var(--s-12);
+  }
+}
+
+@media (pointer: coarse) {
+  .erp-dev-tools.dt-cron .copy-btn,
+  .erp-dev-tools.dt-cron .preset,
+  .erp-dev-tools.dt-cron .icon-btn,
+  .erp-dev-tools.dt-cron .select-wrap select {
+    min-height: 44px;
+  }
+  .erp-dev-tools.dt-cron .icon-btn {
+    width: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .erp-dev-tools.dt-cron *,
+  .erp-dev-tools.dt-cron *::before,
+  .erp-dev-tools.dt-cron *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .erp-dev-tools.dt-cron {
+    --stagger-col: 0ms;
+  }
+}

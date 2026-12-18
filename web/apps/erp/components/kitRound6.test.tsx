@@ -57,7 +57,14 @@ const press = (key: string) =>
 const focus = (element: HTMLElement) => act(() => element.focus());
 const active = () => document.activeElement;
 
-const erpCss = readFileSync(resolve(__dirname, '../styles/erp.css'), 'utf8');
+function readCssBundle(filePath: string): string {
+  return readFileSync(filePath, 'utf8').replace(
+    /@import\s+['"](\.[^'"]+)['"]\s*;/g,
+    (_, rel: string) => readCssBundle(resolve(filePath, '..', rel)),
+  );
+}
+
+const erpCss = readCssBundle(resolve(__dirname, '../styles/erp.css'));
 const printCss = erpCss
   .replace(/\/\*[\s\S]*?\*\//g, '')
   .split('@media print')

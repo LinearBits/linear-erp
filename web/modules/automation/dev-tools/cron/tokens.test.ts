@@ -1,12 +1,20 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const LIGHT = '.erp-dev-tools.dt-cron {';
 const DARK = '.dark .erp-dev-tools.dt-cron {';
 
-const raw = readFileSync(fileURLToPath(new URL('./cron.css', import.meta.url)), 'utf8');
+function readCssBundle(filePath: string): string {
+  return readFileSync(filePath, 'utf8').replace(
+    /@import\s+['"](\.[^'"]+)['"]\s*;/g,
+    (_, rel: string) => readCssBundle(resolve(dirname(filePath), rel)),
+  );
+}
+
+const raw = readCssBundle(fileURLToPath(new URL('./cron.css', import.meta.url)));
 /** Declarations only — prose in comments must not trip the checks below. */
 const css = raw.replace(/\/\*[\s\S]*?\*\//g, '');
 
