@@ -108,7 +108,10 @@ export function ErpPage({
             </span>
           )}
           <div className="min-w-0">
-            <h1 id={titleId} className="heading-section erp-page__title font-semibold tracking-tight text-ink">
+            <h1
+              id={titleId}
+              className="heading-section erp-page__title font-semibold tracking-tight text-ink"
+            >
               {title}
             </h1>
             {description && showLedes && (

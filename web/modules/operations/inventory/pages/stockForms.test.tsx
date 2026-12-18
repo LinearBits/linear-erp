@@ -564,7 +564,9 @@ describe('ReceiveOrderPage', () => {
     type('Warehouse', 'w1');
     submitForm(screen.getByRole('spinbutton', { name: 'Bolt: quantity received' }));
     const list = await screen.findByRole('status', { name: 'Receiving policy warnings' });
-    expect(list.textContent).toContain('Goods receipt quantity variance warning (variance over 5 pct).');
+    expect(list.textContent).toContain(
+      'Goods receipt quantity variance warning (variance over 5 pct).',
+    );
   });
 });
 

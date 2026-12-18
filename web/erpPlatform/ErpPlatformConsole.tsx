@@ -44,7 +44,10 @@ import type { PlatformDraftGuard } from './usePlatformDraft';
 export { isErpPlatformTab, type ErpPlatformTab } from './PlatformSections';
 
 type MutationResource =
-  'platform:enablement' | 'platform:dlq' | 'platform:announcements' | 'platform:demos';
+  | 'platform:enablement'
+  | 'platform:dlq'
+  | 'platform:announcements'
+  | 'platform:demos';
 
 function mutationKey(resource: MutationResource, id: string | null): string {
   return id === null ? resource : `${resource}:${id}`;

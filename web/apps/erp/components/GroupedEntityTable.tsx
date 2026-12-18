@@ -68,10 +68,7 @@ export function GroupedEntityTable({
     return map;
   }, [rows]);
 
-  const fieldByKey = useMemo(
-    () => new Map(shownFields.map((f) => [f.key, f])),
-    [shownFields],
-  );
+  const fieldByKey = useMemo(() => new Map(shownFields.map((f) => [f.key, f])), [shownFields]);
 
   return (
     <div

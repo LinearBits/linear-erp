@@ -46,7 +46,8 @@ export function SheetForm({
   readonly formRef?: RefObject<HTMLFormElement | null> | undefined;
   readonly onSubmit: () => void;
   readonly approval?:
-    (ComponentProps<typeof ManagerApproval> & { readonly onEdit: () => void }) | undefined;
+    | (ComponentProps<typeof ManagerApproval> & { readonly onEdit: () => void })
+    | undefined;
   readonly children: ReactNode;
 }) {
   const formId = useId();

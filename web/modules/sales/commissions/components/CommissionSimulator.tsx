@@ -118,8 +118,12 @@ export function CommissionSimulator({ money }: { readonly money: (value: number)
             )}
           </div>
           <div className="flex flex-wrap items-center gap-2 border-t border-edge pt-2 text-xs">
-            <ButtonLink to={ruleStudioPath('commissions.calculate')}>Edit commission rule</ButtonLink>
-            <ButtonLink to={ruleStudioPath('commissions.clawback_policy')}>Edit clawback policy</ButtonLink>
+            <ButtonLink to={ruleStudioPath('commissions.calculate')}>
+              Edit commission rule
+            </ButtonLink>
+            <ButtonLink to={ruleStudioPath('commissions.clawback_policy')}>
+              Edit clawback policy
+            </ButtonLink>
           </div>
         </ErpStack>
       </Sheet>

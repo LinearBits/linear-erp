@@ -155,7 +155,9 @@ export function useCheckout({
         customerId: customerId || undefined,
       });
       if (policy && !policy.valid) {
-        setPayError(policy.rejectionReason || 'Checkout blocked by POS checkout validation policy.');
+        setPayError(
+          policy.rejectionReason || 'Checkout blocked by POS checkout validation policy.',
+        );
         return;
       }
       if (!scopeIsCurrent(scope))

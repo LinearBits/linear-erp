@@ -88,7 +88,12 @@ export function EmployeePinSheet({
           <Btn type="button" variant="ghost" onClick={close} disabled={busy}>
             Cancel
           </Btn>
-          <Btn type="submit" variant="primary" disabled={Boolean(posPinProblem(pin, again))} loading={busy}>
+          <Btn
+            type="submit"
+            variant="primary"
+            disabled={Boolean(posPinProblem(pin, again))}
+            loading={busy}
+          >
             Set PIN
           </Btn>
         </div>
@@ -147,7 +152,11 @@ export function LinkLoginSheet({
       subtitle={`The login that works as ${name}: at the till, on their payslips and when clocking in.`}
     >
       <ErpStack as="form" onSubmit={(e) => void save(e)}>
-        <Field label="Login" required hint="A member of this company. Invite them first if they have no login.">
+        <Field
+          label="Login"
+          required
+          hint="A member of this company. Invite them first if they have no login."
+        >
           <RefPicker
             entity="User"
             name="user_id"

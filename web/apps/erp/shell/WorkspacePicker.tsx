@@ -10,15 +10,7 @@ import {
   ServerCog,
   Store,
 } from 'lucide-react';
-import {
-  Btn,
-  chromeText,
-  cn,
-  EmptyState,
-  Field,
-  Notice,
-  TextInput,
-} from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, EmptyState, Field, Notice, TextInput } from '@linearbits/sdk/ui';
 import { platformAdminUrl } from '@/lib/adminUrl';
 import { navigateToAppUrl } from '@/lib/navigation/appRoute';
 import { useWorkspaceCreation } from './erpRuntime';
@@ -142,7 +134,9 @@ function CreateWorkspaceForm({
   const submitting = useRef(false);
   const address = slug.replace(/^-+|-+$/g, '');
   const previewUrl =
-    address.length >= 3 ? buildWorkspaceSubdomainUrl(address, ERP_PATHS.home, { baseDomain }) : null;
+    address.length >= 3
+      ? buildWorkspaceSubdomainUrl(address, ERP_PATHS.home, { baseDomain })
+      : null;
   const canSubmit = storeName.trim() && address.length >= 3 && country.trim();
 
   const submit = async (event: FormEvent) => {

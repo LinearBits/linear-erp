@@ -59,7 +59,8 @@ function linearTransfer(slope: number, intercept: number): string {
 
 /** One filter primitive of an adjustment, in the order the filters run. */
 type AdjustStep =
-  { kind: 'linear'; slope: number; intercept: number } | { kind: 'saturate'; value: number };
+  | { kind: 'linear'; slope: number; intercept: number }
+  | { kind: 'saturate'; value: number };
 
 /**
  * The CSS shorthand filters as their SVG primitives: brightness and contrast

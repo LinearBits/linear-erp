@@ -87,7 +87,10 @@ describe('shapeSalesReport', () => {
 
   it('supports hourly and multi-year weekly granularity, locations, registers, and previous-period deltas', () => {
     expect(presetWindow('12w', '2026-03-15')).toEqual({ from: '2025-12-22', to: '2026-03-15' });
-    expect(presetWindow('last_year', '2026-03-15')).toEqual({ from: '2025-01-01', to: '2025-12-31' });
+    expect(presetWindow('last_year', '2026-03-15')).toEqual({
+      from: '2025-01-01',
+      to: '2025-12-31',
+    });
     expect(presetWindow('3y', '2026-03-15')).toEqual({ from: '2023-03-17', to: '2026-03-15' });
     expect(customWindowProblem('2026-01-01', '2026-03-01', 'hourly')).toMatch(/31/);
     expect(customWindowProblem('2023-01-01', '2026-03-15', 'weekly')).toBeNull();
@@ -129,7 +132,13 @@ describe('shapeSalesReport', () => {
         transactions: 6,
         average_sale: 33.33,
         hourly: [
-          { hour: '2026-03-15 09:00', date: '2026-03-15', hour_of_day: 9, net: 180, transactions: 6 },
+          {
+            hour: '2026-03-15 09:00',
+            date: '2026-03-15',
+            hour_of_day: 9,
+            net: 180,
+            transactions: 6,
+          },
         ],
         by_location: [
           { warehouse_id: 'wh-1', warehouse_name: 'Downtown Shop', net: 180, transactions: 6 },

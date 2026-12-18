@@ -1,13 +1,6 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  Briefcase,
-  Inbox,
-  KanbanSquare,
-  MonitorPlay,
-  UserPlus,
-  UsersRound,
-} from 'lucide-react';
+import { Briefcase, Inbox, KanbanSquare, MonitorPlay, UserPlus, UsersRound } from 'lucide-react';
 import { chromeText, cn, EmptyState, focusRing } from '@linearbits/sdk/ui';
 import { localIsoDay } from '@erp/kit/days';
 import { formatCount, formatPercent } from '@erp/kit/format';

@@ -25,7 +25,16 @@ export type HitPolicy = 'first' | 'collect';
  * kept as typed.
  */
 export type ConditionOp =
-  'any' | '==' | '!=' | '>' | '>=' | '<' | '<=' | 'contains' | 'in' | 'expr';
+  | 'any'
+  | '=='
+  | '!='
+  | '>'
+  | '>='
+  | '<'
+  | '<='
+  | 'contains'
+  | 'in'
+  | 'expr';
 
 export interface DecisionCellCondition {
   readonly op: ConditionOp;

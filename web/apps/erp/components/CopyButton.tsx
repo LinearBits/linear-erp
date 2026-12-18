@@ -12,7 +12,8 @@ function uniqueAnnouncement(base: string): string {
 
 function legacyCopy(text: string): boolean {
   if (typeof document === 'undefined') return false;
-  const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const previousFocus =
+    document.activeElement instanceof HTMLElement ? document.activeElement : null;
   const field = document.createElement('textarea');
   field.value = text;
   field.setAttribute('readonly', '');
@@ -130,10 +131,7 @@ export function CopyButton({
       <span
         role="status"
         aria-live="polite"
-        className={cn(
-          'pointer-events-none sr-only',
-          statusMessage ? 'opacity-100' : 'opacity-0',
-        )}
+        className={cn('pointer-events-none sr-only', statusMessage ? 'opacity-100' : 'opacity-0')}
       >
         {statusMessage}
       </span>

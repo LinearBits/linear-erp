@@ -10,7 +10,10 @@ const CLOCK_SKEW_DISMISSED_KEY = 'lb:erp:clock-skew-dismissed';
 
 function readDismissed(): boolean {
   try {
-    return typeof sessionStorage !== 'undefined' && sessionStorage.getItem(CLOCK_SKEW_DISMISSED_KEY) === '1';
+    return (
+      typeof sessionStorage !== 'undefined' &&
+      sessionStorage.getItem(CLOCK_SKEW_DISMISSED_KEY) === '1'
+    );
   } catch {
     return false;
   }
@@ -48,11 +51,7 @@ export function useErpResilience(): ErpResilienceState {
   const [reconnectedRecently, setReconnectedRecently] = useState(false);
   const [clockSkewDismissed, setClockSkewDismissed] = useState<boolean>(readDismissed);
 
-  const clockSkew = useSyncExternalStore(
-    subscribeClockSkew,
-    getClockSkewState,
-    getClockSkewState,
-  );
+  const clockSkew = useSyncExternalStore(subscribeClockSkew, getClockSkewState, getClockSkewState);
 
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;

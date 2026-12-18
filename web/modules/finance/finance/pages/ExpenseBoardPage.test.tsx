@@ -78,7 +78,9 @@ it('holds blocked expense moves and decides the approver’s pending request', a
     </MemoryRouter>,
   );
 
-  const held = await screen.findByRole<HTMLButtonElement>('button', { name: 'Approve Held expense' });
+  const held = await screen.findByRole<HTMLButtonElement>('button', {
+    name: 'Approve Held expense',
+  });
   const decidable = screen.getByRole<HTMLButtonElement>('button', {
     name: 'Approve Decidable expense',
   });

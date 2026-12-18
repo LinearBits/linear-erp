@@ -48,10 +48,7 @@ import { PIVOT_ENTITIES, recordNoun } from '../lib/pivotCatalog';
 import { pivotChart } from '../lib/pivotChart';
 import { isPivotView, suggestPivotName, type PivotSetup, type PivotView } from '../lib/savedPivots';
 import { PivotBars } from '../ui/PivotBars';
-import {
-  PivotDrilldownSheet,
-  type PivotDrilldownSelection,
-} from '../ui/PivotDrilldownSheet';
+import { PivotDrilldownSheet, type PivotDrilldownSelection } from '../ui/PivotDrilldownSheet';
 import { PivotGrid } from '../ui/PivotGrid';
 import { PivotSettings } from '../ui/PivotSettings';
 import { EmptyPanel, Notice, ReportLoading } from '../ui/ReportParts';
@@ -279,8 +276,7 @@ export default function PivotPage() {
                     colHeader ? colHeader.key : null,
                     visibleCols,
                   );
-                  const val =
-                    c !== null ? (table.cells[r]?.[c] ?? 0) : (table.rowTotals[r] ?? 0);
+                  const val = c !== null ? (table.cells[r]?.[c] ?? 0) : (table.rowTotals[r] ?? 0);
                   setDrilldown({
                     rowKey: rowHeader.key,
                     rowLabel: rowHeader.label,

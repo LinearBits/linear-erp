@@ -20,7 +20,13 @@ const ALL = { canChangeStatus: true, canResetMfa: true, canDelete: true };
 function show(status: string, rights = ALL, onChanged = vi.fn()) {
   render(
     <MemoryRouter>
-      <PersonAccountActions userId="u-7" name="Ana" status={status} rights={rights} onChanged={onChanged} />
+      <PersonAccountActions
+        userId="u-7"
+        name="Ana"
+        status={status}
+        rights={rights}
+        onChanged={onChanged}
+      />
     </MemoryRouter>,
   );
   return onChanged;
@@ -43,7 +49,10 @@ describe('PersonAccountActions', () => {
     const onChanged = show('active');
     await confirm(/^deactivate$/i, /^deactivate$/i);
     await waitFor(() =>
-      expect(callErpFunction).toHaveBeenCalledWith('updateUser', { user_id: 'u-7', status: 'suspended' }),
+      expect(callErpFunction).toHaveBeenCalledWith('updateUser', {
+        user_id: 'u-7',
+        status: 'suspended',
+      }),
     );
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
   });
@@ -54,7 +63,10 @@ describe('PersonAccountActions', () => {
     expect(screen.queryByRole('button', { name: /^deactivate$/i })).toBeNull();
     await confirm(/^reactivate$/i, /^reactivate$/i);
     await waitFor(() =>
-      expect(callErpFunction).toHaveBeenCalledWith('updateUser', { user_id: 'u-7', status: 'active' }),
+      expect(callErpFunction).toHaveBeenCalledWith('updateUser', {
+        user_id: 'u-7',
+        status: 'active',
+      }),
     );
   });
 
@@ -62,9 +74,13 @@ describe('PersonAccountActions', () => {
     callErpFunction.mockResolvedValue({});
     show('active');
     await confirm(/reset two-step/i, /turn it off/i);
-    await waitFor(() => expect(callErpFunction).toHaveBeenCalledWith('resetUserMFA', { user_id: 'u-7' }));
+    await waitFor(() =>
+      expect(callErpFunction).toHaveBeenCalledWith('resetUserMFA', { user_id: 'u-7' }),
+    );
     await confirm(/^delete$/i, /delete login/i);
-    await waitFor(() => expect(callErpFunction).toHaveBeenCalledWith('deleteUser', { user_id: 'u-7' }));
+    await waitFor(() =>
+      expect(callErpFunction).toHaveBeenCalledWith('deleteUser', { user_id: 'u-7' }),
+    );
   });
 
   it('offers only what the viewer may do', () => {

@@ -53,8 +53,7 @@ export function useErpSignedIn(): { signedIn: boolean; loading: boolean } {
   const auth = useAuthOptional();
   const loading = Boolean(account.loading || auth?.loading);
   const signedIn = Boolean(
-    !loading &&
-      (account.id || (auth && !auth.isAnonymous && (auth.profile || auth.userId))),
+    !loading && (account.id || (auth && !auth.isAnonymous && (auth.profile || auth.userId))),
   );
   return { signedIn, loading };
 }

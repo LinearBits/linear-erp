@@ -25,7 +25,9 @@ export function LoadingOpacity({
       className={cn('relative', loading && 'pointer-events-none select-none', className)}
       aria-busy={loading || undefined}
     >
-      <div className={cn('transition-opacity duration-150', loading ? 'opacity-50' : 'opacity-100')}>
+      <div
+        className={cn('transition-opacity duration-150', loading ? 'opacity-50' : 'opacity-100')}
+      >
         {children}
       </div>
       {loading && showSpinner && (

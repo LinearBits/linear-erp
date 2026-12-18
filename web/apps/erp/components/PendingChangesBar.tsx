@@ -64,10 +64,7 @@ export function PendingChangesBar({
       )}
     >
       <span className="inline-flex items-center gap-2">
-        <span
-          aria-hidden="true"
-          className="size-2 shrink-0 rounded-full bg-warn"
-        />
+        <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-warn" />
         <span className={cn(chromeText.xs, 'font-medium text-ink')}>
           {message ?? `${count} unsaved ${count === 1 ? 'change' : 'changes'}`}
         </span>

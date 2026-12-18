@@ -2,10 +2,7 @@ import { useEffect, useMemo } from 'react';
 import { nounInSentence } from '@erp/kit/entity';
 import { getAdminUrl } from '@/lib/adminUrl';
 import { navigateToAppUrl } from '@/lib/navigation/appRoute';
-import {
-  filterModulesForProductMode,
-  productModeForPathname,
-} from '@/lib/navigation/productMode';
+import { filterModulesForProductMode, productModeForPathname } from '@/lib/navigation/productMode';
 import { useAppPathname, useAppSearch } from '@/lib/navigation/useAppLocation';
 import {
   setPlatformPaletteCommands,

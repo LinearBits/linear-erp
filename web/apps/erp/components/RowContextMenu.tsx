@@ -1,15 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import {
-  Copy,
-  Eye,
-  Link2,
-  Pencil,
-  Trash2,
-  Workflow,
-  Zap,
-  type LucideIcon,
-} from 'lucide-react';
+import { Copy, Eye, Link2, Pencil, Trash2, Workflow, Zap, type LucideIcon } from 'lucide-react';
 import { chromeText, cn, focusRing, RADIUS_SHELL } from '@linearbits/sdk/ui';
 import type { ErpEntityAction, ErpRecord } from '@erp/kit/entity';
 

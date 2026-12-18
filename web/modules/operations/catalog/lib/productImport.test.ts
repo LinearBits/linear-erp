@@ -21,7 +21,13 @@ describe('productImport CSV & XLSX parsing', () => {
     ].join('\r\n');
 
     const table = parseCsvTable(csv);
-    expect(table.headers).toEqual(['Product Name', 'SKU', 'Price', 'stock:Downtown', 'stock:Mall Kiosk']);
+    expect(table.headers).toEqual([
+      'Product Name',
+      'SKU',
+      'Price',
+      'stock:Downtown',
+      'stock:Mall Kiosk',
+    ]);
     expect(table.rows).toHaveLength(2);
     expect(table.rows[0]?.[0]).toBe('Espresso, "Dark Roast"');
 

@@ -198,13 +198,7 @@ function ReportBody({
       ) : (
         <>
           {view.trend.length > 1 && (
-            <ErpSection
-              title={heading}
-              description={windowLabel}
-              landmark
-              padded
-              resetKeys={reset}
-            >
+            <ErpSection title={heading} description={windowLabel} landmark padded resetKeys={reset}>
               <TrendChart
                 points={view.trend}
                 title={`${heading}, ${windowLabel}`}
@@ -225,7 +219,12 @@ function ReportBody({
 
           {(view.locations.length > 0 || view.registers.length > 0) && (
             <ErpColumns cols={2}>
-              <ErpSection title="By location" count={view.locations.length} padded resetKeys={reset}>
+              <ErpSection
+                title="By location"
+                count={view.locations.length}
+                padded
+                resetKeys={reset}
+              >
                 {view.locations.length > 0 ? (
                   <BreakdownList
                     label="Net revenue by location"
@@ -241,7 +240,12 @@ function ReportBody({
                   <EmptyState title="No location breakdown" />
                 )}
               </ErpSection>
-              <ErpSection title="By register" count={view.registers.length} padded resetKeys={reset}>
+              <ErpSection
+                title="By register"
+                count={view.registers.length}
+                padded
+                resetKeys={reset}
+              >
                 {view.registers.length > 0 ? (
                   <BreakdownList
                     label="Net revenue by register"
@@ -401,10 +405,7 @@ export default function SalesReportPage() {
   const currency = useErpCurrency();
 
   const onGranularityChange = (next: ReportGranularity) => {
-    if (
-      rangeState.range !== 'custom' &&
-      !rangeFitsGranularity(rangeState.range, next, today)
-    ) {
+    if (rangeState.range !== 'custom' && !rangeFitsGranularity(rangeState.range, next, today)) {
       const nextRange = fallbackRangeForGranularity(next);
       rangeState.update(
         {
@@ -573,11 +574,7 @@ export default function SalesReportPage() {
               </select>
             </Field>
           )}
-          <ErpSwitch
-            checked={compare}
-            onChange={setCompare}
-            label="Compare previous period"
-          />
+          <ErpSwitch checked={compare} onChange={setCompare} label="Compare previous period" />
         </ErpToolbar>
         {body}
       </ErpStack>

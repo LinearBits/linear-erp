@@ -184,10 +184,7 @@ export default function ReplenishmentPlanPage() {
         });
         orders += 1;
       }
-      toast.push(
-        `${orders} draft ${orders === 1 ? 'order' : 'orders'} created`,
-        'success',
-      );
+      toast.push(`${orders} draft ${orders === 1 ? 'order' : 'orders'} created`, 'success');
     } catch (cause) {
       setError(
         `${orders > 0 ? `${orders} draft ${orders === 1 ? 'order was' : 'orders were'} created before this failed. ` : ''}${

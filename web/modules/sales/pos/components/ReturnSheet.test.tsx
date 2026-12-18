@@ -183,7 +183,8 @@ describe('ReturnSheet', () => {
     it('queues a cash refund the server already previewed, under the same key', async () => {
       const saved = await refundOffline();
       const call = state.callErpFunction.mock.calls.find(([fn]) => fn === 'processReturn') as
-        [string, Record<string, unknown>] | undefined;
+        | [string, Record<string, unknown>]
+        | undefined;
       expect(state.putOfflineEntry).toHaveBeenCalledWith(
         expect.objectContaining({
           kind: 'return',

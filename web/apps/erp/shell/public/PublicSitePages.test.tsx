@@ -209,7 +209,9 @@ describe('Level 2 ERP Overview (/erp & /erp/site)', () => {
     renderHome();
     expect(screen.queryByRole('button', { name: 'Request a demo' })).toBeNull();
     expect(
-      screen.getByText('Demos are currently unavailable. You can still explore all modules in the catalog.'),
+      screen.getByText(
+        'Demos are currently unavailable. You can still explore all modules in the catalog.',
+      ),
     ).toBeTruthy();
   });
 });
@@ -248,9 +250,9 @@ describe('Level 3 ERP Modules, Solutions, and Pricing', () => {
     expect(document.getElementById('feature-split-tender-payments')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Request a demo/i })).toBeNull();
     expect(document.querySelector('#demo')).toBeNull();
-    expect(screen.getAllByRole('link', { name: /Open Point of Sale/i })[0]?.getAttribute('href')).toBe(
-      '/erp/pos',
-    );
+    expect(
+      screen.getAllByRole('link', { name: /Open Point of Sale/i })[0]?.getAttribute('href'),
+    ).toBe('/erp/pos');
   });
 
   it('hides DemoRequestPanel and #demo links on /erp/pricing and /erp/solutions/:slug when signed in', () => {

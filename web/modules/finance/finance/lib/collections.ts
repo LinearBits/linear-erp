@@ -7,7 +7,12 @@ import { recordPaymentPath } from './links';
  */
 
 type CollectionStage =
-  'current' | 'grace' | 'reminder' | 'second_notice' | 'final_notice' | 'escalate';
+  | 'current'
+  | 'grace'
+  | 'reminder'
+  | 'second_notice'
+  | 'final_notice'
+  | 'escalate';
 
 export interface CollectionPolicy {
   readonly reminder_days: number;

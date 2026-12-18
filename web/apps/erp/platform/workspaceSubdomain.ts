@@ -26,9 +26,7 @@ const RESERVED_SUBDOMAINS = new Set([
 
 function isIPAddress(hostname: string): boolean {
   return (
-    /^\d{1,3}(\.\d{1,3}){3}$/.test(hostname) ||
-    hostname.includes(':') ||
-    hostname.startsWith('[')
+    /^\d{1,3}(\.\d{1,3}){3}$/.test(hostname) || hostname.includes(':') || hostname.startsWith('[')
   );
 }
 

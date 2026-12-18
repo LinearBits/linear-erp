@@ -259,7 +259,9 @@ export function SellActions({
       {onToggleTerminalMode && (
         <Btn
           variant={terminalMode ? 'primary' : 'quiet'}
-          icon={terminalMode ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />}
+          icon={
+            terminalMode ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />
+          }
           onClick={onToggleTerminalMode}
         >
           {terminalMode ? 'Exit terminal' : 'Terminal'}

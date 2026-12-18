@@ -6,10 +6,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ErpWorkspaceSummary } from '@erp/platform/bridgeApi';
 import type { ErpBootstrap } from '@erp-platform/api/client';
-import {
-  connectErpWorkspace,
-  resetErpSessionForTests,
-} from '@erp-platform/api/session';
+import { connectErpWorkspace, resetErpSessionForTests } from '@erp-platform/api/session';
 import { isPersonalReady, PLATFORM_CATEGORIES, type PlatformModule } from '@linearbits/sdk';
 import {
   readAppSidebarBehavior,

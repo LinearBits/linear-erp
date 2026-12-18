@@ -6,7 +6,11 @@ import { useSiteConfig } from '@/platform/config/siteConfigContext';
 import { ERP_LAUNCH_PARAMS, ERP_PATHS } from '@erp/erpPaths';
 import { ErpRegistryProvider } from '@erp/components/ErpRegistry';
 import { ErpLayout } from '@erp/shell/ErpLayout';
-import { ERP_MODULES, loadPosTerminalPage, loadSharedWorkflowPage } from '@erp/shell/moduleRegistry';
+import {
+  ERP_MODULES,
+  loadPosTerminalPage,
+  loadSharedWorkflowPage,
+} from '@erp/shell/moduleRegistry';
 import { ErpRoutes } from '@erp/shell/ErpRoutes';
 import { ErpRuntimeUnavailable, useErpRuntimeMounted } from '@erp/shell/erpRuntime';
 import { PublicSiteFrame, useErpSignedIn } from '@erp/shell/public/PublicSiteFrame';
@@ -55,7 +59,10 @@ const PublicCustomerSignupPage = lazy(() =>
 
 function ShellLoading() {
   return (
-    <div className="flex flex-1 items-center justify-center bg-studio p-8 text-center text-sm text-ink3" role="status">
+    <div
+      className="flex flex-1 items-center justify-center bg-studio p-8 text-center text-sm text-ink3"
+      role="status"
+    >
       Loading Linear ERP…
     </div>
   );

@@ -87,7 +87,8 @@ const ERP_HOME_BANNER_KEY = 'lb:erp-home-personal-banner';
 
 function readHomeView(): 'compact' | 'cards' {
   try {
-    return typeof window !== 'undefined' && window.localStorage.getItem(ERP_HOME_VIEW_KEY) === 'cards'
+    return typeof window !== 'undefined' &&
+      window.localStorage.getItem(ERP_HOME_VIEW_KEY) === 'cards'
       ? 'cards'
       : 'compact';
   } catch {
@@ -97,7 +98,9 @@ function readHomeView(): 'compact' | 'cards' {
 
 function readHomeBannerOpen(): boolean {
   try {
-    return typeof window === 'undefined' || window.localStorage.getItem(ERP_HOME_BANNER_KEY) !== '0';
+    return (
+      typeof window === 'undefined' || window.localStorage.getItem(ERP_HOME_BANNER_KEY) !== '0'
+    );
   } catch {
     return true;
   }
@@ -175,8 +178,7 @@ export function ErpHome() {
       ? settingsHref
       : null;
   const name =
-    workspace?.tenantName ??
-    (viewerAccess.isPersonalMode ? 'Linear ERP' : 'Company workspace');
+    workspace?.tenantName ?? (viewerAccess.isPersonalMode ? 'Linear ERP' : 'Company workspace');
   const company = useErpCompany();
   const now = new Date();
   const pendingInvites = directory.data?.invitations.length ?? 0;

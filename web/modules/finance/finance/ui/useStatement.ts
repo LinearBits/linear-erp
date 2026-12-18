@@ -3,7 +3,10 @@ import { currentSelection } from '@erp-platform/api/session';
 import { useErpResource, type ErpResource } from '@erp-platform/api/useErpResource';
 
 export type StatementFunction =
-  'getProfitLoss' | 'getBalanceSheet' | 'getCashFlow' | 'getTrialBalance';
+  | 'getProfitLoss'
+  | 'getBalanceSheet'
+  | 'getCashFlow'
+  | 'getTrialBalance';
 
 /** The reports payload for a window: the open company and the posting days (inclusive). */
 export function statementPayload(from: string | undefined, to: string): Record<string, unknown> {

@@ -37,7 +37,12 @@ vi.mock('@erp-platform/api/client', async (importOriginal) => ({
 import ErpHomeBusinessPulse from './ErpHomeBusinessPulse';
 
 const MODULES: PlatformModule[] = [
-  { id: 'dashboard', title: 'Dashboard', category: 'Overview', icon: LayoutDashboard } as unknown as PlatformModule,
+  {
+    id: 'dashboard',
+    title: 'Dashboard',
+    category: 'Overview',
+    icon: LayoutDashboard,
+  } as unknown as PlatformModule,
   {
     id: 'sales',
     title: 'Sales',
@@ -45,9 +50,24 @@ const MODULES: PlatformModule[] = [
     icon: ShoppingCart,
     entities: [{ id: 'orders', label: 'Orders', title: 'Orders', fields: [] }],
   } as unknown as PlatformModule,
-  { id: 'inventory', title: 'Inventory', category: 'Operations', icon: Boxes } as unknown as PlatformModule,
-  { id: 'finance', title: 'Finance', category: 'Finance', icon: Coins } as unknown as PlatformModule,
-  { id: 'customers', title: 'Customers', category: 'Customers', icon: Users } as unknown as PlatformModule,
+  {
+    id: 'inventory',
+    title: 'Inventory',
+    category: 'Operations',
+    icon: Boxes,
+  } as unknown as PlatformModule,
+  {
+    id: 'finance',
+    title: 'Finance',
+    category: 'Finance',
+    icon: Coins,
+  } as unknown as PlatformModule,
+  {
+    id: 'customers',
+    title: 'Customers',
+    category: 'Customers',
+    icon: Users,
+  } as unknown as PlatformModule,
 ];
 
 describe('ErpHomeBusinessPulse', () => {
@@ -105,18 +125,18 @@ describe('ErpHomeBusinessPulse', () => {
     expect(screen.getByText(formatMoney(3100, 'USD'))).toBeTruthy();
     expect(screen.getByText(`${formatMoney(750, 'USD')} overdue`)).toBeTruthy();
 
-    expect(
-      screen.getByRole('link', { name: /30-day revenue/i }).getAttribute('href'),
-    ).toBe('/erp/sales');
-    expect(
-      screen.getByRole('link', { name: /Open orders/i }).getAttribute('href'),
-    ).toBe('/erp/sales/orders');
-    expect(
-      screen.getByRole('link', { name: /Low stock items/i }).getAttribute('href'),
-    ).toBe('/erp/inventory');
-    expect(
-      screen.getByRole('link', { name: /Receivables/i }).getAttribute('href'),
-    ).toBe('/erp/finance');
+    expect(screen.getByRole('link', { name: /30-day revenue/i }).getAttribute('href')).toBe(
+      '/erp/sales',
+    );
+    expect(screen.getByRole('link', { name: /Open orders/i }).getAttribute('href')).toBe(
+      '/erp/sales/orders',
+    );
+    expect(screen.getByRole('link', { name: /Low stock items/i }).getAttribute('href')).toBe(
+      '/erp/inventory',
+    );
+    expect(screen.getByRole('link', { name: /Receivables/i }).getAttribute('href')).toBe(
+      '/erp/finance',
+    );
   });
 
   it('hides cleanly without issuing requests when reports:view is denied', () => {

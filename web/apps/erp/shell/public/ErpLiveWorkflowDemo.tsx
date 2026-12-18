@@ -37,7 +37,8 @@ export function ErpLiveWorkflowDemo({ signedIn }: { readonly signedIn: boolean }
           cash: prev.cash + 360,
           ledgerEntries: prev.ledgerEntries + 1,
           active: action,
-          lastEvent: 'POS Sale posted · Store A stock −3 · Cash +$360 · Double-entry revenue balanced.',
+          lastEvent:
+            'POS Sale posted · Store A stock −3 · Cash +$360 · Double-entry revenue balanced.',
         };
       }
       if (action === 'transfer') {
@@ -64,7 +65,8 @@ export function ErpLiveWorkflowDemo({ signedIn }: { readonly signedIn: boolean }
         cash: Math.max(0, prev.cash - 2100),
         ledgerEntries: prev.ledgerEntries + 1,
         active: action,
-        lastEvent: 'Payroll run approved · Cash −$2,100 · Payroll & Tax journals posted automatically.',
+        lastEvent:
+          'Payroll run approved · Cash −$2,100 · Payroll & Tax journals posted automatically.',
       };
     });
   };
@@ -143,7 +145,10 @@ export function ErpLiveWorkflowDemo({ signedIn }: { readonly signedIn: boolean }
         </LandingFeedbackBadge>
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-muted pt-3 text-xs">
-          <Link to={ERP_PATHS.publicProduct} className="font-medium text-foreground-light hover:text-foreground">
+          <Link
+            to={ERP_PATHS.publicProduct}
+            className="font-medium text-foreground-light hover:text-foreground"
+          >
             Explore all ERP modules →
           </Link>
           <Link

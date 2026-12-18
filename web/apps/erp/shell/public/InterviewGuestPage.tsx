@@ -67,15 +67,11 @@ function InterviewRoom({ token }: { readonly token: string }) {
         if (ctrl.signal.aborted) return;
         const canvas = recordOf(res.canvas);
         setSession(res);
-        setCode(
-          typeof canvas?.['code'] === 'string' ? canvas['code'] : (res.initial_code ?? ''),
-        );
+        setCode(typeof canvas?.['code'] === 'string' ? canvas['code'] : (res.initial_code ?? ''));
         setLanguage(
           typeof canvas?.['language'] === 'string' ? canvas['language'] : (res.language ?? ''),
         );
-        setPrompt(
-          typeof canvas?.['prompt'] === 'string' ? canvas['prompt'] : (res.prompt ?? ''),
-        );
+        setPrompt(typeof canvas?.['prompt'] === 'string' ? canvas['prompt'] : (res.prompt ?? ''));
         setLocked(Boolean(res.canvas_locked));
         setStatus(typeof res.status === 'string' && res.status ? res.status : 'active');
         if (res.candidate_name) setGuestName(res.candidate_name);

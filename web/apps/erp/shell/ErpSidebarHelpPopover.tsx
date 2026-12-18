@@ -211,7 +211,12 @@ export function ErpSidebarHelpPopover({
           title={collapsed ? undefined : 'Help & support'}
           onClick={() => setOpenState(!openRef.current)}
           onKeyDown={(event) => {
-            if (event.key === 'ArrowUp' || event.key === 'ArrowDown' || event.key === 'Enter' || event.key === ' ') {
+            if (
+              event.key === 'ArrowUp' ||
+              event.key === 'ArrowDown' ||
+              event.key === 'Enter' ||
+              event.key === ' '
+            ) {
               openedByKeyboardRef.current = true;
             }
           }}

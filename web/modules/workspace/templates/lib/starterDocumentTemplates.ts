@@ -16,7 +16,8 @@ export const STARTER_DOCUMENT_TEMPLATES: readonly StarterDocumentTemplate[] = [
     name: 'Classic Tax Invoice',
     category: 'invoice',
     defaultForKind: true,
-    description: 'Clean commercial tax invoice with due-date summary banner, itemised taxes, and payment terms.',
+    description:
+      'Clean commercial tax invoice with due-date summary banner, itemised taxes, and payment terms.',
     content: `<!DOCTYPE html>
 <html>
 <head>
@@ -51,7 +52,8 @@ export const STARTER_DOCUMENT_TEMPLATES: readonly StarterDocumentTemplate[] = [
     id: 'starter-invoice-compact',
     name: 'Compact Trade Invoice',
     category: 'invoice',
-    description: 'High-density single-page invoice tailored for counter and wholesale trade orders.',
+    description:
+      'High-density single-page invoice tailored for counter and wholesale trade orders.',
     content: `<!DOCTYPE html>
 <html>
 <head>
@@ -89,7 +91,8 @@ export const STARTER_DOCUMENT_TEMPLATES: readonly StarterDocumentTemplate[] = [
     name: 'Commercial Quotation with Acceptance',
     category: 'quotation',
     defaultForKind: true,
-    description: 'Formal price proposal with validity window, scope notes, and customer signature block.',
+    description:
+      'Formal price proposal with validity window, scope notes, and customer signature block.',
     content: `<!DOCTYPE html>
 <html>
 <head>
@@ -127,7 +130,8 @@ export const STARTER_DOCUMENT_TEMPLATES: readonly StarterDocumentTemplate[] = [
     name: 'Sales Order & Delivery Confirmation',
     category: 'sales_order',
     defaultForKind: true,
-    description: 'Customer order confirmation with scheduled delivery metadata and recipient sign-off.',
+    description:
+      'Customer order confirmation with scheduled delivery metadata and recipient sign-off.',
     content: `<!DOCTYPE html>
 <html>
 <head>
@@ -165,7 +169,8 @@ export const STARTER_DOCUMENT_TEMPLATES: readonly StarterDocumentTemplate[] = [
     name: 'Formal Supplier Purchase Order',
     category: 'purchase_order',
     defaultForKind: true,
-    description: 'Purchase order with expected delivery date, receiving instructions, and buyer authorization.',
+    description:
+      'Purchase order with expected delivery date, receiving instructions, and buyer authorization.',
     content: `<!DOCTYPE html>
 <html>
 <head>

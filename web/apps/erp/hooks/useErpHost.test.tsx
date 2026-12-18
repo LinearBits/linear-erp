@@ -92,7 +92,8 @@ describe('usePlatformHostValue', () => {
       </Host>,
     );
     const navigate = host?.navigate as
-      ((path: string, how?: { readonly replace?: boolean }) => void) | undefined;
+      | ((path: string, how?: { readonly replace?: boolean }) => void)
+      | undefined;
     navigate?.('/erp/m/study-journal?item=d', { replace: true });
     navigate?.('/erp/m/study-journal');
     navigate?.('https://example.com/');

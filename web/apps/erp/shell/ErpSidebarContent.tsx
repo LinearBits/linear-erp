@@ -1,11 +1,4 @@
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type ReactNode,
-} from 'react';
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import {
   ChevronDown,
   ChevronsDownUp,
@@ -25,10 +18,7 @@ import {
   SidebarTooltip,
   type SidebarBehavior,
 } from '@linearbits/sdk/ui';
-import {
-  filterModulesForProductMode,
-  productModeForModule,
-} from '@/lib/navigation/productMode';
+import { filterModulesForProductMode, productModeForModule } from '@/lib/navigation/productMode';
 import { navigateToAppUrl } from '@/lib/navigation/appRoute';
 import { subscribeAppLocation } from '@/lib/navigation/useAppLocation';
 import { isExtendedFeatureFlagEnabled } from '@/lib/featureFlags';
@@ -309,7 +299,11 @@ export function ErpSidebarContent({
             collapsed && 'justify-center px-0',
           )}
         >
-          <SidebarTooltip label="Search & Jump to…" shortcut={shortcutHint('K')} enabled={showTooltips}>
+          <SidebarTooltip
+            label="Search & Jump to…"
+            shortcut={shortcutHint('K')}
+            enabled={showTooltips}
+          >
             <button
               type="button"
               onClick={onOpenPalette}

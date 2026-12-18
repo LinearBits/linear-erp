@@ -66,7 +66,10 @@ export function UnitValuePicker({
       if (!abbr) continue;
       byValue.set(abbr, {
         value: abbr,
-        label: unitName && unitName.toLowerCase() !== abbr.toLowerCase() ? `${unitName} (${abbr})` : abbr,
+        label:
+          unitName && unitName.toLowerCase() !== abbr.toLowerCase()
+            ? `${unitName} (${abbr})`
+            : abbr,
       });
     }
     for (const std of STANDARD_UNIT_OPTIONS) {

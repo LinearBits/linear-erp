@@ -154,7 +154,12 @@ export interface ShadowImage {
 
 export type ShadowBaked = { shadowImage?: ShadowImage | undefined };
 
-export function drawShadowImage(doc: jsPDF, image: ShadowImage | undefined, ox: Mm, oy: Mm): boolean {
+export function drawShadowImage(
+  doc: jsPDF,
+  image: ShadowImage | undefined,
+  ox: Mm,
+  oy: Mm,
+): boolean {
   if (!image) return false;
   try {
     doc.addImage(

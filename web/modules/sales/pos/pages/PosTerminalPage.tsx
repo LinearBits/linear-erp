@@ -168,10 +168,7 @@ export default function PosTerminalPage() {
       const paired = await claimPairingCode(pairingCode);
       setTerminal(paired);
       setPairingCode('');
-      toast.push(
-        `Terminal registered to ${paired.registerName || 'POS register'}.`,
-        'success',
-      );
+      toast.push(`Terminal registered to ${paired.registerName || 'POS register'}.`, 'success');
       await loadRoster();
     } catch (err) {
       setPairingError(errorText(err, 'Invalid or expired pairing code.'));

@@ -45,7 +45,11 @@ describe('buildWorkspaceSubdomainUrl', () => {
 
   it('rejects invalid slugs and raw IP origins', () => {
     expect(buildWorkspaceSubdomainUrl('a', '/erp', { baseDomain: 'linearbits.com' })).toBeNull();
-    expect(buildWorkspaceSubdomainUrl('bad slug!', '/erp', { origin: 'http://localhost:5173' })).toBeNull();
-    expect(buildWorkspaceSubdomainUrl('shop-alpha', '/erp', { origin: 'http://127.0.0.1:5173' })).toBeNull();
+    expect(
+      buildWorkspaceSubdomainUrl('bad slug!', '/erp', { origin: 'http://localhost:5173' }),
+    ).toBeNull();
+    expect(
+      buildWorkspaceSubdomainUrl('shop-alpha', '/erp', { origin: 'http://127.0.0.1:5173' }),
+    ).toBeNull();
   });
 });

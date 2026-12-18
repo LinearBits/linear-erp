@@ -385,7 +385,11 @@ export function TechPrepRail({
             collapsed && 'justify-center px-0',
           )}
         >
-          <SidebarTooltip label="Search & Jump to…" shortcut={shortcutHint('K')} enabled={showTooltips}>
+          <SidebarTooltip
+            label="Search & Jump to…"
+            shortcut={shortcutHint('K')}
+            enabled={showTooltips}
+          >
             <button
               type="button"
               onClick={onOpenPalette}

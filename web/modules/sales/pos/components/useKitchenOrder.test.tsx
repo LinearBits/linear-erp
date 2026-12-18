@@ -126,10 +126,14 @@ describe('useKitchenOrder', () => {
     });
     expect(api.invalidate).toHaveBeenCalledWith('pos:hospitality-floor');
 
-    api.settle.mockRejectedValue(new Error('the sale does not cover what the kitchen sent: Ribeye'));
+    api.settle.mockRejectedValue(
+      new Error('the sale does not cover what the kitchen sent: Ribeye'),
+    );
     await act(async () => result.current.settle('sale-2'));
     expect(api.toast).toHaveBeenCalledWith(
-      expect.stringMatching(/kitchen tickets were not closed \(the sale does not cover what the kitchen sent: Ribeye\)/),
+      expect.stringMatching(
+        /kitchen tickets were not closed \(the sale does not cover what the kitchen sent: Ribeye\)/,
+      ),
       'warn',
     );
 

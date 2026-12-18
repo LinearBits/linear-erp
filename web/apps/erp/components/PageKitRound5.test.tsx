@@ -584,9 +584,9 @@ describe('ErpBoard stage distribution and collapsible columns', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Collapse Lead column' }));
     expect(screen.queryByText('Acme')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Expand Lead column' }).getAttribute('aria-expanded')).toBe(
-      'false',
-    );
+    expect(
+      screen.getByRole('button', { name: 'Expand Lead column' }).getAttribute('aria-expanded'),
+    ).toBe('false');
     expect(localStorage.getItem('lb:board-fold:deals-pipeline')).toBe('["lead"]');
 
     first.unmount();

@@ -92,11 +92,7 @@ export function SelectOrCustomInput({
       ) : (
         <option value="">—</option>
       )}
-      {!hasCurrent && (
-        <option value={value}>
-          {value}
-        </option>
-      )}
+      {!hasCurrent && <option value={value}>{value}</option>}
       {selectable.map((opt) => (
         <option key={opt.value} value={opt.value}>
           {opt.label}

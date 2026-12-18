@@ -1,8 +1,4 @@
-import {
-  canAccessPermission,
-  type PermissionMap,
-  type PlatformModule,
-} from '@linearbits/sdk';
+import { canAccessPermission, type PermissionMap, type PlatformModule } from '@linearbits/sdk';
 
 /** Core CRUD actions evaluated for every resource in the Role & Access inspector. */
 export const ROLE_ACCESS_CORE_ACTIONS = ['view', 'create', 'update', 'delete'] as const;
@@ -64,10 +60,7 @@ export function buildRoleAccessResources(
   modules: readonly PlatformModule[],
   permissions: PermissionMap | null,
 ): readonly RoleAccessResource[] {
-  const catalog = new Map<
-    string,
-    { label: string; category: string; actions: Set<string> }
-  >();
+  const catalog = new Map<string, { label: string; category: string; actions: Set<string> }>();
 
   const ensure = (key: string, label: string, category: string) => {
     const existing = catalog.get(key);
@@ -118,8 +111,7 @@ export function buildRoleAccessResources(
     const allowed: string[] = [];
     const denied: string[] = [];
     for (const action of meta.actions) {
-      const granted =
-        permissions === null || canAccessPermission(permissions, `${key}:${action}`);
+      const granted = permissions === null || canAccessPermission(permissions, `${key}:${action}`);
       if (granted) allowed.push(action);
       else denied.push(action);
     }
@@ -135,9 +127,7 @@ export function buildRoleAccessResources(
   return out.sort((a, b) => a.label.localeCompare(b.label));
 }
 
-export function summarizeRoleAccess(
-  resources: readonly RoleAccessResource[],
-): RoleAccessSummary {
+export function summarizeRoleAccess(resources: readonly RoleAccessResource[]): RoleAccessSummary {
   let allowedAreas = 0;
   let partialAreas = 0;
   let blockedAreas = 0;
@@ -174,7 +164,8 @@ export function filterRoleAccess(
         : mode === 'denied'
           ? item.denied
           : [...item.allowed, ...item.denied];
-    const haystack = `${item.label} ${item.key} ${item.category} ${actions.join(' ')}`.toLocaleLowerCase();
+    const haystack =
+      `${item.label} ${item.key} ${item.category} ${actions.join(' ')}`.toLocaleLowerCase();
     return words.every((word) => haystack.includes(word));
   });
 }

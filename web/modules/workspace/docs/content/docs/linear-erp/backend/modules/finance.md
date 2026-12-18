@@ -7,4 +7,5 @@ sidebar_position: 1
 Documentation for the `finance` backend module in **linear-erp**.
 
 ## Overview
+
 This module handles the core business logic for Finance.

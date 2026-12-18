@@ -94,7 +94,8 @@ type ButtonProps = {
   onClick?: (() => void) | undefined;
   type?: string | undefined;
   onChange?:
-    ((event: { target: { files: Array<Partial<File>>; value: string } }) => void) | undefined;
+    | ((event: { target: { files: Array<Partial<File>>; value: string } }) => void)
+    | undefined;
 };
 
 function textOf(node: ReactNode): string {

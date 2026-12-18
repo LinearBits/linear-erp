@@ -69,7 +69,9 @@ export function AssignRoleSheet({
   // works in one company can be given a role in this one.
   const acrossCompanies = managesEveryCompany(callerRole);
   const people = useErpResource(
-    open && q.length >= 2 ? `access:assignments:pick:${acrossCompanies ? 'all' : companyId}:${q}` : null,
+    open && q.length >= 2
+      ? `access:assignments:pick:${acrossCompanies ? 'all' : companyId}:${q}`
+      : null,
     (signal) =>
       callErpFunction<{ readonly items?: readonly PersonOption[] | null } | null>(
         'getUsers',

@@ -8,10 +8,20 @@ import { recordPath } from './links';
  */
 
 type MatchVerdict =
-  'matched' | 'price' | 'quantity' | 'price_and_quantity' | 'currency' | 'no_receipt';
+  | 'matched'
+  | 'price'
+  | 'quantity'
+  | 'price_and_quantity'
+  | 'currency'
+  | 'no_receipt';
 
 type MatchIssue =
-  'over_billed' | 'under_billed' | 'price_above' | 'price_below' | 'not_received' | 'not_billed';
+  | 'over_billed'
+  | 'under_billed'
+  | 'price_above'
+  | 'price_below'
+  | 'not_received'
+  | 'not_billed';
 
 export interface MatchTolerance {
   readonly price_percent: number;

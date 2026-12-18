@@ -220,7 +220,8 @@ export default function SettingsHubPage() {
         to: erpModulePath('templates', 'packs'),
         icon: Package,
         title: 'Industry packs',
-        description: 'Turn on the apps a retail, café, wholesale, online store or services business needs.',
+        description:
+          'Turn on the apps a retail, café, wholesale, online store or services business needs.',
         keywords: 'industry pack retail cafe wholesale ecommerce online services starter',
         summary: 'Retail · Café · Wholesale · Online · Services',
       });

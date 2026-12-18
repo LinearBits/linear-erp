@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import type { LabelSettings, Product, ResolvedLabel, SheetConfig, TagTemplateNode } from '../../types';
+import type {
+  LabelSettings,
+  Product,
+  ResolvedLabel,
+  SheetConfig,
+  TagTemplateNode,
+} from '../../types';
 import type { getDigitalSize } from '../../catalog/digitalSizes';
 import { downloadBlob, openPrintWindow, printPdfBlob } from '../../lib/download';
 import { fontFaceCss } from '../../lib/fontLoader';

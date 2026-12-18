@@ -107,7 +107,12 @@ describe('PrintedReceipt', () => {
     thermal.connected = true;
     vi.mocked(previewReceipt).mockResolvedValue({ html: HTML, kind: '', copyNumber: 0 });
     vi.mocked(printReceipt).mockResolvedValue({ html: HTML, kind: 'original', copyNumber: 0 });
-    vi.mocked(getEntity).mockResolvedValue({ id: 'sale-2', total: 40, payment_method: 'split', change_given: 0 });
+    vi.mocked(getEntity).mockResolvedValue({
+      id: 'sale-2',
+      total: 40,
+      payment_method: 'split',
+      change_given: 0,
+    });
     render(
       <PrintedReceipt
         saleId="sale-2"

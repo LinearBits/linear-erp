@@ -129,7 +129,9 @@ export function EntityStarterGrid({
     <div className="flex flex-col gap-3">
       {error && <ErpFormError>{error}</ErpFormError>}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className={cn(chromeText.xs, 'inline-flex items-center gap-1.5 font-medium text-ink2')}>
+        <span
+          className={cn(chromeText.xs, 'inline-flex items-center gap-1.5 font-medium text-ink2')}
+        >
           <Sparkles aria-hidden="true" className="size-3.5 text-[var(--eh-ink)]" />
           <span>
             Predefined {surface.title.toLowerCase()} ({templates.length - missing.length} of{' '}

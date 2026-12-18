@@ -30,9 +30,7 @@ export function AddPosStaffSheet({
   const locations = warehouses.data?.items ?? [];
 
   const toggleLocation = (id: string) => {
-    setAllowedWarehouses((cur) =>
-      cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id],
-    );
+    setAllowedWarehouses((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
   };
 
   const submit = async (e: FormEvent) => {
@@ -128,11 +126,7 @@ export function AddPosStaffSheet({
                     key={id}
                     className="flex items-center gap-2 rounded-[var(--radius)] border border-edge bg-panel2 px-2.5 py-2 text-xs text-ink"
                   >
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() => toggleLocation(id)}
-                    />
+                    <input type="checkbox" checked={checked} onChange={() => toggleLocation(id)} />
                     <span className="truncate">{String(loc['name'] ?? loc['code'] ?? id)}</span>
                   </label>
                 );

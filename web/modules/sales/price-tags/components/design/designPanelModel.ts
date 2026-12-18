@@ -184,7 +184,10 @@ export function readPanelTab(storage: ReadableStorage | null = browserStorage())
   }
 }
 
-export function writePanelTab(tab: PanelTab, storage: WritableStorage | null = browserStorage()): void {
+export function writePanelTab(
+  tab: PanelTab,
+  storage: WritableStorage | null = browserStorage(),
+): void {
   try {
     storage?.setItem(TAB_STORAGE_KEY, tab);
   } catch {

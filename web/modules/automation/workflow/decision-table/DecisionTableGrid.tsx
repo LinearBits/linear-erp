@@ -286,11 +286,7 @@ export function DecisionTableGrid({
                   <tr
                     key={row.id}
                     className={cn(
-                      hasError
-                        ? 'bg-badbg/40'
-                        : hasWarn
-                          ? 'bg-warnbg/35'
-                          : hit && 'bg-goodbg/50',
+                      hasError ? 'bg-badbg/40' : hasWarn ? 'bg-warnbg/35' : hit && 'bg-goodbg/50',
                     )}
                   >
                     <th scope="row" className="erp-num px-2 py-1.5 font-mono text-ink3">

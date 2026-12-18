@@ -320,7 +320,11 @@ export default function BookingsPage() {
                 segments={[
                   { label: 'Confirmed', value: stats.confirmed, tone: 'good' },
                   { label: 'Unconfirmed', value: stats.unconfirmed, tone: 'warn' },
-                  { label: 'Done', value: Math.max(0, stats.total - stats.confirmed - stats.unconfirmed), tone: 'muted' },
+                  {
+                    label: 'Done',
+                    value: Math.max(0, stats.total - stats.confirmed - stats.unconfirmed),
+                    tone: 'muted',
+                  },
                 ]}
               />
             ) : undefined

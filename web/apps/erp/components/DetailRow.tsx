@@ -65,11 +65,7 @@ export function DetailRow({
       <dd className="m-0 flex min-w-0 items-baseline justify-between gap-1.5 break-words text-ink">
         <span className="min-w-0 flex-1">{children}</span>
         {canCopy && copyValue && (
-          <CopyButton
-            value={copyValue}
-            label={`Copy ${propLabel}`}
-            revealOnHover
-          />
+          <CopyButton value={copyValue} label={`Copy ${propLabel}`} revealOnHover />
         )}
       </dd>
     </div>

@@ -56,7 +56,8 @@ function saleTipAmount(row: Record<string, unknown>): number {
   const details =
     (row['payment_details'] as Record<string, unknown> | undefined) ??
     ((row['raw_payload'] as Record<string, unknown> | undefined)?.['payment_details'] as
-      Record<string, unknown> | undefined);
+      | Record<string, unknown>
+      | undefined);
   const nested = Number(details?.['tip_amount']);
   return Number.isFinite(nested) ? nested : 0;
 }

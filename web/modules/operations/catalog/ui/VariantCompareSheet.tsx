@@ -53,8 +53,16 @@ export function buildVariantCompareRows({
   });
 
   const rows: VariantCompareRow[] = [
-    makeRow('sku', 'SKU', variants.map((v) => str(v['sku']) || '—')),
-    makeRow('barcode', 'Barcode', variants.map((v) => str(v['barcode']) || '—')),
+    makeRow(
+      'sku',
+      'SKU',
+      variants.map((v) => str(v['sku']) || '—'),
+    ),
+    makeRow(
+      'barcode',
+      'Barcode',
+      variants.map((v) => str(v['barcode']) || '—'),
+    ),
     makeRow(
       'price',
       'Selling price',
@@ -157,11 +165,7 @@ export function VariantCompareSheet({
               {diffCount} of {allRows.length} properties differ
             </span>
           </span>
-          <ErpSwitch
-            label="Show differences only"
-            checked={onlyDiffs}
-            onChange={setOnlyDiffs}
-          />
+          <ErpSwitch label="Show differences only" checked={onlyDiffs} onChange={setOnlyDiffs} />
         </div>
 
         <div className="overflow-x-auto rounded-[var(--radius)] border border-edge">
@@ -181,7 +185,10 @@ export function VariantCompareSheet({
                   <th
                     key={String(variant.id)}
                     scope="col"
-                    className={cn(chromeText.xs, 'min-w-32 px-3 py-2 text-start font-semibold text-ink')}
+                    className={cn(
+                      chromeText.xs,
+                      'min-w-32 px-3 py-2 text-start font-semibold text-ink',
+                    )}
                   >
                     {str(variant['name']) || str(variant['sku']) || 'Variant'}
                   </th>
@@ -192,10 +199,7 @@ export function VariantCompareSheet({
               {visibleRows.map((row) => (
                 <tr
                   key={row.key}
-                  className={cn(
-                    'border-b border-edge/60',
-                    row.differs && 'bg-[var(--eh-soft)]',
-                  )}
+                  className={cn('border-b border-edge/60', row.differs && 'bg-[var(--eh-soft)]')}
                 >
                   <th
                     scope="row"

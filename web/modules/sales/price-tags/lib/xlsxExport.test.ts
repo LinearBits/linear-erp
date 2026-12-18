@@ -191,7 +191,10 @@ describe('buildProductsWorkbook', () => {
   });
 
   it('escapes markup and drops characters XML forbids', () => {
-    const parts = buildProductsWorkbook([{ id: 'p1', name: 'Rice <5kg> & co', price: 100 }], 'EGP');
+    const parts = buildProductsWorkbook(
+      [{ id: 'p1', name: 'Rice <5kg> & co', price: 100 }],
+      'EGP',
+    );
     expect(partOf(parts, 'xl/sharedStrings.xml')).toContain('Rice &lt;5kg&gt; &amp; co');
   });
 });

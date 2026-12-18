@@ -1,9 +1,5 @@
 import { createContext, useContext, useMemo } from 'react';
-import {
-  areBackendCodesEnabled,
-  moduleBackendCodes,
-  type PlatformModule,
-} from '@linearbits/sdk';
+import { areBackendCodesEnabled, moduleBackendCodes, type PlatformModule } from '@linearbits/sdk';
 import type { ErpEntitySurface } from '@erp/kit/entity';
 
 export interface ErpRegistryValue {

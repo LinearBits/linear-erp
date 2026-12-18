@@ -1,5 +1,14 @@
 import { useId, useState, type FormEvent } from 'react';
-import { Btn, Chip, chromeText, cn, Field, INPUT_CLS, TextInput, useToast } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  Chip,
+  chromeText,
+  cn,
+  Field,
+  INPUT_CLS,
+  TextInput,
+  useToast,
+} from '@linearbits/sdk/ui';
 import { formatMoney } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
 import { ButtonLink } from '@erp/components/ButtonLink';
@@ -124,9 +133,7 @@ export function PromotionSimulator({
           <select
             className={cn(INPUT_CLS, 'erp-select')}
             value={channel}
-            onChange={(e) =>
-              setChannel(e.target.value as 'pos' | 'web' | 'wholesale' | 'api')
-            }
+            onChange={(e) => setChannel(e.target.value as 'pos' | 'web' | 'wholesale' | 'api')}
           >
             <option value="pos">Point of sale</option>
             <option value="web">Online store</option>

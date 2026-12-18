@@ -180,10 +180,7 @@ export function LogicScenarioRunner({
         {results && (
           <div className="flex flex-col gap-2">
             <div className="flex items-center gap-2">
-              <Chip
-                tone={passed === results.length ? 'good' : 'warn'}
-                icon={null}
-              >
+              <Chip tone={passed === results.length ? 'good' : 'warn'} icon={null}>
                 {passed} / {results.length} passed
               </Chip>
             </div>
@@ -206,9 +203,7 @@ export function LogicScenarioRunner({
                       {r.status.toUpperCase()} · {r.durationMs}ms
                     </span>
                   </div>
-                  {r.error && (
-                    <p className={cn(chromeText.xs, 'm-0 text-bad')}>{r.error}</p>
-                  )}
+                  {r.error && <p className={cn(chromeText.xs, 'm-0 text-bad')}>{r.error}</p>}
                   {r.mismatches && r.mismatches.length > 0 && (
                     <ul className={cn(chromeText.xs, 'm-0 list-disc pl-5 font-mono text-bad')}>
                       {r.mismatches.map((m) => (

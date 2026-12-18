@@ -5,7 +5,10 @@ import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 export type ExportFormat = 'csv' | 'json' | 'tsv';
 
 const FORMAT_META: Readonly<
-  Record<ExportFormat, { readonly label: string; readonly hint: string; readonly icon: typeof FileText }>
+  Record<
+    ExportFormat,
+    { readonly label: string; readonly hint: string; readonly icon: typeof FileText }
+  >
 > = {
   csv: { label: 'CSV (.csv)', hint: 'Spreadsheet compatible', icon: FileSpreadsheet },
   json: { label: 'JSON (.json)', hint: 'Structured records', icon: FileCode2 },

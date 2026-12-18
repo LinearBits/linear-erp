@@ -253,9 +253,7 @@ export function SettingsWorkspace() {
                   .filter((group) => group.destinations.length)
                   .map((group) => (
                     <div key={group.title}>
-                      <InnerSideBarTitle className="px-2 pb-1">
-                        {group.title}
-                      </InnerSideBarTitle>
+                      <InnerSideBarTitle className="px-2 pb-1">{group.title}</InnerSideBarTitle>
                       <ul className="space-y-0.5">
                         {group.destinations.map(({ app, href, title }) => {
                           const isActive = active === href;

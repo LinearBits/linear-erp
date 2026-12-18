@@ -113,20 +113,33 @@ export default function ErpHomeBusinessPulse({
   );
 
   const cards = useMemo(() => {
-    const dashboardHref = moduleLandingHref(accessibleModules, 'dashboard') ?? erpModulePath('reports');
+    const dashboardHref =
+      moduleLandingHref(accessibleModules, 'dashboard') ?? erpModulePath('reports');
     const salesHref = moduleLandingHref(accessibleModules, 'sales', undefined, dashboardHref)!;
     const ordersHref = moduleLandingHref(accessibleModules, 'sales', 'orders', salesHref)!;
-    const inventoryHref = moduleLandingHref(accessibleModules, 'inventory', undefined, dashboardHref)!;
+    const inventoryHref = moduleLandingHref(
+      accessibleModules,
+      'inventory',
+      undefined,
+      dashboardHref,
+    )!;
     const financeHref =
       moduleLandingHref(accessibleModules, 'finance') ??
       moduleLandingHref(accessibleModules, 'sales', 'invoices', dashboardHref)!;
-    const customersHref = moduleLandingHref(accessibleModules, 'customers', undefined, dashboardHref)!;
+    const customersHref = moduleLandingHref(
+      accessibleModules,
+      'customers',
+      undefined,
+      dashboardHref,
+    )!;
 
     const dash = resource.data?.dashboard ?? null;
     const metrics = dash?.metrics ?? null;
     const availability = dash?.availability;
     const kpi = resource.data?.kpi ?? null;
-    const receivables = resource.data?.receivables ? shapeReceivables(resource.data.receivables) : null;
+    const receivables = resource.data?.receivables
+      ? shapeReceivables(resource.data.receivables)
+      : null;
     const settled = !resource.loading && resource.data !== undefined;
 
     const list: Array<{
@@ -218,7 +231,14 @@ export default function ErpHomeBusinessPulse({
     }
 
     return list;
-  }, [accessibleModules, canQueryDashboard, canQueryFinance, currency, resource.data, resource.loading]);
+  }, [
+    accessibleModules,
+    canQueryDashboard,
+    canQueryFinance,
+    currency,
+    resource.data,
+    resource.loading,
+  ]);
 
   if ((!canQueryDashboard && !canQueryFinance) || cards.length === 0) {
     return null;

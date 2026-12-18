@@ -20,10 +20,7 @@ export function ErpRegistryProvider({
 }) {
   const enabledModules = useErpBootstrap().data?.enabledModules;
   const can = useErpCan();
-  const value = useMemo(
-    () => ({ modules, enabledModules, can }),
-    [modules, enabledModules, can],
-  );
+  const value = useMemo(() => ({ modules, enabledModules, can }), [modules, enabledModules, can]);
   return <ErpRegistryContext.Provider value={value}>{children}</ErpRegistryContext.Provider>;
 }
 

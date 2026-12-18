@@ -4,11 +4,11 @@ Frontend shell, platform console, and domain modules mounted into `../linear-bit
 
 ## Layout
 
-| Path | Alias / Role | Isolation Rules |
-| --- | --- | --- |
+| Path                                | Alias / Role                                         | Isolation Rules                                                                                                         |
+| ----------------------------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | [`apps/erp/`](./apps/erp/README.md) | `@erp/*` — ERP shell, page kit, hooks, shared styles | Strict layer DAG: `erpPaths -> platform -> kit -> hooks -> components -> shell -> ErpApp`; no direct `modules/` imports |
-| `erpPlatform/` | `@erp-platform/*` — Platform/tenant console | Must not import `@erp/shell` or `modules/` |
-| `modules/<domain>/<id>/` | Self-contained ERP domain modules | Must never import sibling modules, `@erp/shell`, or escape their own module root via relative imports |
+| `erpPlatform/`                      | `@erp-platform/*` — Platform/tenant console          | Must not import `@erp/shell` or `modules/`                                                                              |
+| `modules/<domain>/<id>/`            | Self-contained ERP domain modules                    | Must never import sibling modules, `@erp/shell`, or escape their own module root via relative imports                   |
 
 ## Verification
 

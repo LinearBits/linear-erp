@@ -5,11 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { ErpWorkspaceSummary } from './bridgeApi';
 import { pickInitialWorkspace } from './initialWorkspace';
 
-const workspace = (
-  tenantId: string,
-  companies: string[],
-  host?: string,
-): ErpWorkspaceSummary => ({
+const workspace = (tenantId: string, companies: string[], host?: string): ErpWorkspaceSummary => ({
   tenantId,
   tenantName: tenantId,
   host,
@@ -21,10 +17,7 @@ const workspace = (
   enabledModules: [],
 });
 
-const list = [
-  workspace('t1', ['c1', 'c2'], 'alpha-shop'),
-  workspace('t2', ['c3'], 'beta-shop'),
-];
+const list = [workspace('t1', ['c1', 'c2'], 'alpha-shop'), workspace('t2', ['c3'], 'beta-shop')];
 
 afterEach(() => window.localStorage.clear());
 

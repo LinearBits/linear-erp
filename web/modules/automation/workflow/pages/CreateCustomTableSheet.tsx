@@ -3,10 +3,7 @@ import { Plus } from 'lucide-react';
 import { Btn, cn, Field, INPUT_CLS, TextInput } from '@linearbits/sdk/ui';
 import { ErpStack } from '@erp/components/PageKit';
 import { Sheet } from '@erp/components/Sheet';
-import {
-  DECISION_TABLE_STARTERS,
-  type DecisionTableDoc,
-} from '../decision-table/model';
+import { DECISION_TABLE_STARTERS, type DecisionTableDoc } from '../decision-table/model';
 import { CUSTOM_RULE_PREFIX } from '../lib/logicCatalog';
 
 const CUSTOM_SLUG_RE = /^[a-z0-9](?:[a-z0-9._-]{0,61}[a-z0-9])?$/;
@@ -50,11 +47,7 @@ export function CreateCustomTableSheet({
   readonly open: boolean;
   readonly busy: boolean;
   readonly existingKeys: ReadonlySet<string>;
-  readonly onCreate: (
-    logicKey: string,
-    name: string,
-    doc: DecisionTableDoc,
-  ) => Promise<boolean>;
+  readonly onCreate: (logicKey: string, name: string, doc: DecisionTableDoc) => Promise<boolean>;
   readonly onClose: () => void;
 }) {
   const [name, setName] = useState('');
@@ -88,11 +81,7 @@ export function CreateCustomTableSheet({
     e.preventDefault();
     if (!canSubmit) return;
     const starter = DECISION_TABLE_STARTERS.find((s) => s.id === starterId);
-    const created = await onCreate(
-      logicKey,
-      trimmedName,
-      starter ? starter.doc : BLANK_CUSTOM_DOC,
-    );
+    const created = await onCreate(logicKey, trimmedName, starter ? starter.doc : BLANK_CUSTOM_DOC);
     if (!created) return;
     setName('');
     setSlug('');

@@ -92,7 +92,11 @@ export function ErpHomeModuleCard({
     );
   }
   return (
-    <ErpScreenLink href={href} title={compact ? module.description : undefined} className={className}>
+    <ErpScreenLink
+      href={href}
+      title={compact ? module.description : undefined}
+      className={className}
+    >
       {body}
     </ErpScreenLink>
   );

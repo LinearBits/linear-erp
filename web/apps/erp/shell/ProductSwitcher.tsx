@@ -145,8 +145,7 @@ export function ProductSwitcher({
     });
   }
 
-  const current =
-    destinations.find((d) => d.active) ??
+  const current = destinations.find((d) => d.active) ??
     destinations[0] ?? {
       id: 'learn',
       label: activeProduct === 'jobs' ? 'Linear Jobs' : 'Tech Prep',

@@ -28,14 +28,12 @@ export function StatusPipeline({
   readonly className?: string | undefined;
 }) {
   if (steps.length < 2) return null;
-  const currentIdx = steps.findIndex((step) => step.key.toLowerCase() === currentStep.toLowerCase());
+  const currentIdx = steps.findIndex(
+    (step) => step.key.toLowerCase() === currentStep.toLowerCase(),
+  );
 
   return (
-    <div
-      role="group"
-      aria-label={label}
-      className={cn('erp-pipeline mb-2.5', className)}
-    >
+    <div role="group" aria-label={label} className={cn('erp-pipeline mb-2.5', className)}>
       {steps.map((step, index) => {
         const isCurrent = index === currentIdx;
         const isDone = currentIdx >= 0 && index < currentIdx;
@@ -130,8 +128,7 @@ export function buildEntityStatusPipeline({
       key: opt.value,
       label: opt.label,
       disabled: busy,
-      onClick:
-        action && onStartAction ? () => onStartAction(record, action) : undefined,
+      onClick: action && onStartAction ? () => onStartAction(record, action) : undefined,
     };
   });
 

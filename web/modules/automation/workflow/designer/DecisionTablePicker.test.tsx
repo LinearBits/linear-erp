@@ -89,7 +89,9 @@ describe('DecisionTablePicker', () => {
     );
 
     expect(screen.getByText('Draft only')).toBeTruthy();
-    expect(screen.getByText(/Publish in Logic Studio before running this workflow live/)).toBeTruthy();
+    expect(
+      screen.getByText(/Publish in Logic Studio before running this workflow live/),
+    ).toBeTruthy();
     expect(screen.getByText(/weight_kg, zone/)).toBeTruthy();
     expect(screen.getByText(/node\["step_dt"\]\.outputs\.output\.carrier/)).toBeTruthy();
 

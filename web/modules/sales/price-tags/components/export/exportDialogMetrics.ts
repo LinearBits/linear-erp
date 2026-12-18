@@ -44,7 +44,11 @@ import {
   type ExportFormat,
   type ExportSpecInput,
 } from './exportDialogModel';
-import { describeBatchFailure as _unused, largestTrimMm, rasterSizeNotice } from './exportSizeGuard';
+import {
+  describeBatchFailure as _unused,
+  largestTrimMm,
+  rasterSizeNotice,
+} from './exportSizeGuard';
 import { EXPORT_DPI_OPTIONS, type ExportPrefs } from './exportPrefs';
 import { blankImageSlotCount } from './ExportDialogHelpers';
 import { labelPrinterNotices, labelPrinterSpec, placeDesignSizes } from './labelPrinterModel';

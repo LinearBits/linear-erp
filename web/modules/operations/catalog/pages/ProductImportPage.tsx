@@ -221,10 +221,7 @@ export default function ProductImportPage() {
               >
                 Choose CSV or XLSX file
               </Btn>
-              <Btn
-                variant="quiet"
-                onClick={() => handlePasteChange(PRODUCT_TEMPLATE_CSV)}
-              >
+              <Btn variant="quiet" onClick={() => handlePasteChange(PRODUCT_TEMPLATE_CSV)}>
                 Load sample catalog
               </Btn>
               {sourceName && (

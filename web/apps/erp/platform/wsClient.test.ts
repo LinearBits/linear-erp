@@ -8,7 +8,12 @@ vi.mock('@linearbits/shared/api/request', async (importOriginal) => {
   return { ...actual, apiUrl: (path: string) => `${api.base}${path}` };
 });
 
-import { connectErpWebSocket, apiWebSocketUrl, parseErpWsFrames, type ErpWsEvent } from './wsClient';
+import {
+  connectErpWebSocket,
+  apiWebSocketUrl,
+  parseErpWsFrames,
+  type ErpWsEvent,
+} from './wsClient';
 import { connectErpWorkspace, resetErpSessionForTests } from '@erp-platform/api/session';
 
 class FakeSocket {

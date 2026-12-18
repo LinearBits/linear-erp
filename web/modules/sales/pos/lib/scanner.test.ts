@@ -12,7 +12,10 @@ describe('POS scanner helpers', () => {
 
   it('recognizes coupon matches from lookupBarcode responses', () => {
     expect(
-      scanMatchOf({ matches: [{ entityType: 'coupon', entityId: 'cp-1', label: 'SAVE10' }] }, 'save10'),
+      scanMatchOf(
+        { matches: [{ entityType: 'coupon', entityId: 'cp-1', label: 'SAVE10' }] },
+        'save10',
+      ),
     ).toEqual({ kind: 'coupon', code: 'SAVE10' });
   });
 });

@@ -19,7 +19,10 @@ interface Rights {
   readonly canDelete: boolean;
 }
 
-const COPY: Record<Pending, { title: string; body: (name: string) => string; confirm: string; done: (name: string) => string }> = {
+const COPY: Record<
+  Pending,
+  { title: string; body: (name: string) => string; confirm: string; done: (name: string) => string }
+> = {
   deactivate: {
     title: 'Deactivate this login?',
     body: (name) =>
@@ -107,7 +110,12 @@ export function PersonAccountActions({
     <>
       {rights.canChangeStatus &&
         (active ? (
-          <Btn variant="quiet" size="sm" icon={<UserX className="size-3.5" />} onClick={() => setPending('deactivate')}>
+          <Btn
+            variant="quiet"
+            size="sm"
+            icon={<UserX className="size-3.5" />}
+            onClick={() => setPending('deactivate')}
+          >
             Deactivate
           </Btn>
         ) : (
@@ -121,12 +129,22 @@ export function PersonAccountActions({
           </Btn>
         ))}
       {rights.canResetMfa && (
-        <Btn variant="quiet" size="sm" icon={<ShieldOff className="size-3.5" />} onClick={() => setPending('mfa')}>
+        <Btn
+          variant="quiet"
+          size="sm"
+          icon={<ShieldOff className="size-3.5" />}
+          onClick={() => setPending('mfa')}
+        >
           Reset two-step
         </Btn>
       )}
       {rights.canDelete && (
-        <Btn variant="quiet" size="sm" icon={<Trash2 className="size-3.5" />} onClick={() => setPending('delete')}>
+        <Btn
+          variant="quiet"
+          size="sm"
+          icon={<Trash2 className="size-3.5" />}
+          onClick={() => setPending('delete')}
+        >
           Delete
         </Btn>
       )}

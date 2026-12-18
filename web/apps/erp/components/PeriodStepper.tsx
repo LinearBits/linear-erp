@@ -68,7 +68,10 @@ export function PeriodStepper({
     >
       <button
         type="button"
-        className={cn(STEP_CLS, 'size-7 rounded-none focus-visible:ring-inset pointer-coarse:size-11')}
+        className={cn(
+          STEP_CLS,
+          'size-7 rounded-none focus-visible:ring-inset pointer-coarse:size-11',
+        )}
         aria-label={`Previous ${unit}`}
         aria-keyshortcuts={keyOf(KEYS.back)}
         title={hint(`Previous ${unit}`, KEYS.back)}
@@ -86,15 +89,36 @@ export function PeriodStepper({
           'inline-flex min-w-0 items-center gap-1.5 truncate px-2 py-1 font-semibold text-ink tabular-nums',
         )}
       >
-        <svg aria-hidden="true" viewBox="0 0 12 12" className="size-3 shrink-0 text-[var(--eh-ink,var(--accent))]">
-          <rect x="1.25" y="2.25" width="9.5" height="8.25" rx="1.8" fill="none" stroke="currentColor" strokeWidth="1.2" />
-          <path d="M1.5 5H10.5M4 1.2V3M8 1.2V3" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 12 12"
+          className="size-3 shrink-0 text-[var(--eh-ink,var(--accent))]"
+        >
+          <rect
+            x="1.25"
+            y="2.25"
+            width="9.5"
+            height="8.25"
+            rx="1.8"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.2"
+          />
+          <path
+            d="M1.5 5H10.5M4 1.2V3M8 1.2V3"
+            stroke="currentColor"
+            strokeWidth="1.2"
+            strokeLinecap="round"
+          />
         </svg>
         <span className="truncate">{label}</span>
       </span>
       <button
         type="button"
-        className={cn(STEP_CLS, 'size-7 rounded-none focus-visible:ring-inset pointer-coarse:size-11')}
+        className={cn(
+          STEP_CLS,
+          'size-7 rounded-none focus-visible:ring-inset pointer-coarse:size-11',
+        )}
         aria-label={`Next ${unit}`}
         aria-keyshortcuts={keyOf(KEYS.forward)}
         title={hint(`Next ${unit}`, KEYS.forward)}

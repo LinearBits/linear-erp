@@ -125,7 +125,8 @@ export function Checklist({
   };
 
   const standard = canAdd ? missingPackItems(packId, entry.items) : [];
-  const activePack = ROLE_ONBOARDING_PACKS.find((p) => p.id === packId) ?? ROLE_ONBOARDING_PACKS[0]!;
+  const activePack =
+    ROLE_ONBOARDING_PACKS.find((p) => p.id === packId) ?? ROLE_ONBOARDING_PACKS[0]!;
   const addStandard = async (titles: readonly string[], key = 'standard') => {
     if (!companyId || busy || titles.length === 0) return;
     let added = 0;
@@ -288,11 +289,7 @@ export function Checklist({
               </Btn>
             )}
           </div>
-          <div
-            role="group"
-            aria-label="Onboarding role templates"
-            className="flex flex-wrap gap-1"
-          >
+          <div role="group" aria-label="Onboarding role templates" className="flex flex-wrap gap-1">
             {ROLE_ONBOARDING_PACKS.map((pack) => {
               const selected = pack.id === packId;
               return (

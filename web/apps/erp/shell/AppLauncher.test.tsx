@@ -184,19 +184,28 @@ describe('launcherApps', () => {
       module('starter', 'Workspace'),
     ];
     expect(
-      launcherApps(allMods, { ...viewer, mode: 'erp', canOpenAdmin: true, canOpenPlatformAdmin: true }).map(
-        (a) => a.id,
-      ),
+      launcherApps(allMods, {
+        ...viewer,
+        mode: 'erp',
+        canOpenAdmin: true,
+        canOpenPlatformAdmin: true,
+      }).map((a) => a.id),
     ).toEqual(['finance', 'docs', 'dev-tools', 'platform-admin']);
     expect(
-      launcherApps(allMods, { ...viewer, mode: 'learn', canOpenAdmin: true, canOpenPlatformAdmin: true }).map(
-        (a) => a.id,
-      ),
+      launcherApps(allMods, {
+        ...viewer,
+        mode: 'learn',
+        canOpenAdmin: true,
+        canOpenPlatformAdmin: true,
+      }).map((a) => a.id),
     ).toEqual(['learn-studio', 'games', 'admin-console']);
     expect(
-      launcherApps(allMods, { ...viewer, mode: 'jobs', canOpenAdmin: true, canOpenPlatformAdmin: true }).map(
-        (a) => a.id,
-      ),
+      launcherApps(allMods, {
+        ...viewer,
+        mode: 'jobs',
+        canOpenAdmin: true,
+        canOpenPlatformAdmin: true,
+      }).map((a) => a.id),
     ).toEqual(['career-jobs']);
   });
 
@@ -354,7 +363,9 @@ describe('AppLauncherGrid', () => {
   });
 
   it.each(['configuration', 'finance configuration'])('opens app settings for “%s”', (query) => {
-    const modules = ERP_ALL_MODULES.filter((item) => item.id === 'finance' || item.id === 'settings');
+    const modules = ERP_ALL_MODULES.filter(
+      (item) => item.id === 'finance' || item.id === 'settings',
+    );
     const apps = launcherApps(modules, viewer);
     const onOpen = vi.fn();
     render(<AppLauncherGrid apps={apps} onOpen={onOpen} />);

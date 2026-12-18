@@ -155,7 +155,9 @@ export function PointsSimulatorSheet({
         </div>
         <div className="flex flex-wrap items-center gap-2 border-t border-edge pt-2 text-xs">
           <ButtonLink to={ruleStudioPath('loyalty.calculate')}>Edit earn rule</ButtonLink>
-          <ButtonLink to={ruleStudioPath('loyalty.validate_redemption')}>Edit redemption rule</ButtonLink>
+          <ButtonLink to={ruleStudioPath('loyalty.validate_redemption')}>
+            Edit redemption rule
+          </ButtonLink>
         </div>
       </ErpStack>
     </Sheet>

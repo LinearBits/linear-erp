@@ -6,7 +6,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
 import { formatMoney } from '@erp/kit/format';
 
-const state = vi.hoisted(() => ({ failing: false, loading: false, lastKey: null as string | null }));
+const state = vi.hoisted(() => ({
+  failing: false,
+  loading: false,
+  lastKey: null as string | null,
+}));
 
 const report = {
   date_from: '2026-11-01',

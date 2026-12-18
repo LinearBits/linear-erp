@@ -54,9 +54,7 @@ export function RecordLogicDecisionHints({
           )}
         >
           <span>{humanRuleKey(decision.key)}</span>
-          {decision.outcome && (
-            <span className="font-semibold text-ink">· {decision.outcome}</span>
-          )}
+          {decision.outcome && <span className="font-semibold text-ink">· {decision.outcome}</span>}
           {decision.revision > 0 && (
             <span className="text-ink3 tabular-nums">r{decision.revision}</span>
           )}

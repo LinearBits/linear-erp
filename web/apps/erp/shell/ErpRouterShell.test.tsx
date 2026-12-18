@@ -103,7 +103,9 @@ it.each(['/erp/workflow/shared/demo-token', '/erp/workflow/share/demo-token'])(
 it('keeps the workflow designer behind the workspace gate', async () => {
   open('/erp/workflow/canvas/demo-workflow');
   expect(
-    await screen.findByRole('heading', { name: 'Workspace gate /erp/workflow/canvas/demo-workflow' }),
+    await screen.findByRole('heading', {
+      name: 'Workspace gate /erp/workflow/canvas/demo-workflow',
+    }),
   ).toBeTruthy();
 });
 

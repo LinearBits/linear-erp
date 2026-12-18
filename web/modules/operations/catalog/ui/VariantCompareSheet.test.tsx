@@ -52,7 +52,12 @@ describe('VariantCompareSheet', () => {
         onClose={() => undefined}
         product={PRODUCT}
         variants={VARIANTS}
-        onHand={new Map([['v1', 12], ['v2', 4]])}
+        onHand={
+          new Map([
+            ['v1', 12],
+            ['v2', 4],
+          ])
+        }
         currency="USD"
         showStock
       />,

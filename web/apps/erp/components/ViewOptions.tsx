@@ -1,11 +1,5 @@
 import type { ReactNode } from 'react';
-import {
-  ChevronsDownUp,
-  ChevronsUpDown,
-  RotateCcw,
-  Shield,
-  SlidersHorizontal,
-} from 'lucide-react';
+import { ChevronsDownUp, ChevronsUpDown, RotateCcw, Shield, SlidersHorizontal } from 'lucide-react';
 import { chromeText, cn, focusRing, RADIUS_CTRL } from '@linearbits/sdk/ui';
 import { ErpMenu } from '@erp/components/ErpMenu';
 import { openErpRoleAccess } from '@erp/hooks/erpEvents';

@@ -13,16 +13,11 @@ export function ErpModuleExplorer() {
   const [category, setCategory] = useState<PublicCategoryKey | 'all'>('all');
 
   const visibleModules =
-    category === 'all'
-      ? PUBLIC_MODULES
-      : PUBLIC_MODULES.filter((mod) => mod.category === category);
+    category === 'all' ? PUBLIC_MODULES : PUBLIC_MODULES.filter((mod) => mod.category === category);
 
   return (
     <>
-      <section
-        aria-labelledby="erp-modules-heading"
-        className="lb-band lb-band--surface"
-      >
+      <section aria-labelledby="erp-modules-heading" className="lb-band lb-band--surface">
         <div className="lb-landing__container space-y-5">
           <LandingSectionHeader
             titleId="erp-modules-heading"
@@ -40,7 +35,11 @@ export function ErpModuleExplorer() {
             }
           />
 
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter modules by domain">
+          <div
+            className="flex flex-wrap gap-1.5"
+            role="group"
+            aria-label="Filter modules by domain"
+          >
             <button
               type="button"
               aria-pressed={category === 'all'}

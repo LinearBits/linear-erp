@@ -688,7 +688,9 @@ describe('LogicStudioPage', () => {
     renderPage();
     fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
     await act(async () => {
-      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Publish rule' }));
+      fireEvent.click(
+        within(screen.getByRole('dialog')).getByRole('button', { name: 'Publish rule' }),
+      );
     });
     expect(screen.getByRole('status', { name: 'Validation diagnostics' }).textContent).toContain(
       'Unreachable row after catch-all',
@@ -842,8 +844,12 @@ describe('LogicStudioPage', () => {
     });
 
     // Dialog remains open with typed fields preserved so the user can fix and retry.
-    expect((within(dialog).getByRole('textbox', { name: /Table name/ }) as HTMLInputElement).value).toBe('Shipping Tier');
-    expect((within(dialog).getByRole('textbox', { name: /Table key/ }) as HTMLInputElement).value).toBe('shipping_tier');
+    expect(
+      (within(dialog).getByRole('textbox', { name: /Table name/ }) as HTMLInputElement).value,
+    ).toBe('Shipping Tier');
+    expect(
+      (within(dialog).getByRole('textbox', { name: /Table key/ }) as HTMLInputElement).value,
+    ).toBe('shipping_tier');
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     fireEvent.change(screen.getByRole('combobox', { name: 'Business rule' }), {

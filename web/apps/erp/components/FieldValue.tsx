@@ -47,12 +47,21 @@ export function FieldValue({
     const anchor = (
       <Link
         to={link.to}
-        className={cn(focusRing, 'rounded-sm text-[var(--eh-ink)] underline-offset-2 hover:underline')}
+        className={cn(
+          focusRing,
+          'rounded-sm text-[var(--eh-ink)] underline-offset-2 hover:underline',
+        )}
       >
         {link.label}
       </Link>
     );
-    if (variant === 'detail' && field.type === 'ref' && field.refEntity && typeof raw === 'string' && raw) {
+    if (
+      variant === 'detail' &&
+      field.type === 'ref' &&
+      field.refEntity &&
+      typeof raw === 'string' &&
+      raw
+    ) {
       return (
         <ReferenceRecordPeek
           entity={field.refEntity}
@@ -66,7 +75,13 @@ export function FieldValue({
     }
     return anchor;
   }
-  if (variant === 'detail' && field.type === 'json' && raw !== undefined && raw !== null && raw !== '') {
+  if (
+    variant === 'detail' &&
+    field.type === 'json' &&
+    raw !== undefined &&
+    raw !== null &&
+    raw !== ''
+  ) {
     return <JsonFormatter value={raw} label={field.label} maxHeightClass="max-h-60" />;
   }
   const text = formatFieldValue(field, record, context);
@@ -74,7 +89,13 @@ export function FieldValue({
   if (variant === 'detail' && field.type === 'boolean' && typeof raw === 'boolean') {
     return <BooleanDot value={raw} label={text} />;
   }
-  if (variant === 'detail' && field.type === 'ref' && field.refEntity && typeof raw === 'string' && raw) {
+  if (
+    variant === 'detail' &&
+    field.type === 'ref' &&
+    field.refEntity &&
+    typeof raw === 'string' &&
+    raw
+  ) {
     return (
       <ReferenceRecordPeek entity={field.refEntity} recordId={raw} label={field.label}>
         {text}
@@ -83,7 +104,11 @@ export function FieldValue({
   }
   if (field.type === 'datetime' && formatDateTime(raw)) {
     return variant === 'detail' ? (
-      <TimestampInfo value={raw} displayAs={PAST_EVENT.test(field.key) ? 'relative' : 'absolute'} copyable />
+      <TimestampInfo
+        value={raw}
+        displayAs={PAST_EVENT.test(field.key) ? 'relative' : 'absolute'}
+        copyable
+      />
     ) : (
       <Timestamp value={raw} show={PAST_EVENT.test(field.key) ? 'relative' : 'datetime'} />
     );

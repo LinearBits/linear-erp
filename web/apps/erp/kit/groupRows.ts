@@ -6,9 +6,7 @@ const GROUPABLE_TYPES = new Set(['enum', 'boolean', 'ref']);
 
 /** Fields suitable for client/page-level grouping in an entity list. */
 export function groupableFields(surface: ErpEntitySurface): readonly ErpEntityField[] {
-  return surface.fields.filter(
-    (field) => field.column === true && GROUPABLE_TYPES.has(field.type),
-  );
+  return surface.fields.filter((field) => field.column === true && GROUPABLE_TYPES.has(field.type));
 }
 
 export interface EntityRowGroup {
@@ -32,15 +30,13 @@ export function groupRecordsByField(
   const buckets = new Map<string, { label: string; rows: ErpRecord[] }>();
   for (const row of rows) {
     const raw = row[field.key];
-    const key =
-      raw === null || raw === undefined || raw === ''
-        ? '__empty__'
-        : String(raw);
+    const key = raw === null || raw === undefined || raw === '' ? '__empty__' : String(raw);
     const existing = buckets.get(key);
     if (existing) {
       existing.rows.push(row);
     } else {
-      const label = key === '__empty__' ? `No ${field.label.toLowerCase()}` : labelForValue(row) || key;
+      const label =
+        key === '__empty__' ? `No ${field.label.toLowerCase()}` : labelForValue(row) || key;
       buckets.set(key, { label, rows: [row] });
     }
   }

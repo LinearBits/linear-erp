@@ -263,9 +263,7 @@ describe('PlatformPaletteSync (unified Cmd+K module source)', () => {
     expect(commands.find((c) => c.label === 'Open Animation Hub')).toBeUndefined();
     expect(commands.find((c) => c.label === 'Sales')).toBeUndefined();
     expect(
-      commands.find(
-        (c) => c.id.includes('career-jobs') || c.keywords?.includes('career-jobs'),
-      ),
+      commands.find((c) => c.id.includes('career-jobs') || c.keywords?.includes('career-jobs')),
     ).toBeUndefined();
     for (const cmd of commands) cmd.run();
     const opened = mock.navigateToAppUrl.mock.calls.map(([url]) => url as string);

@@ -334,7 +334,9 @@ export async function evaluateRule(
 
 /** `GET /logic/{key}/validate`; returns the structured validation report with lint diagnostics. */
 export async function validateRule(ruleKey: string): Promise<ValidationReport> {
-  return parseValidationReport(unwrapData<unknown>(await erpRequest(rulePath(ruleKey, '/validate'))));
+  return parseValidationReport(
+    unwrapData<unknown>(await erpRequest(rulePath(ruleKey, '/validate'))),
+  );
 }
 
 /**

@@ -37,8 +37,7 @@ export function parseErpWsFrames(raw: unknown): ErpWsEvent[] {
           ? (rawData as ErpWsEventData)
           : undefined;
       const topEntity = typeof parsed['entity'] === 'string' ? parsed['entity'].trim() : '';
-      const nestedEntity =
-        typeof data?.entity_name === 'string' ? data.entity_name.trim() : '';
+      const nestedEntity = typeof data?.entity_name === 'string' ? data.entity_name.trim() : '';
       const entity = topEntity || nestedEntity || undefined;
       events.push({
         ...(parsed as unknown as ErpWsEvent),
@@ -89,8 +88,7 @@ export function connectErpWebSocket(
   let attempt = 0;
 
   const isOffline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
-  const isHidden = () =>
-    typeof document !== 'undefined' && document.visibilityState === 'hidden';
+  const isHidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden';
 
   const clearRetry = () => {
     if (retryTimer) {

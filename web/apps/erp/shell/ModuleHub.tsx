@@ -40,7 +40,10 @@ const HUB_TILE_DENSITY_KEY = 'lb:erp-hub-tile-density';
 
 function readHubCompact(): boolean {
   try {
-    return typeof window === 'undefined' || window.localStorage.getItem(HUB_TILE_DENSITY_KEY) !== 'detailed';
+    return (
+      typeof window === 'undefined' ||
+      window.localStorage.getItem(HUB_TILE_DENSITY_KEY) !== 'detailed'
+    );
   } catch {
     return true;
   }

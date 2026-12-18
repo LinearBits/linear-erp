@@ -331,11 +331,7 @@ export default function LogicStudioPage() {
           )}
 
           {tab === 'executions' && (
-            <ExecutionsTab
-              ruleKey={selectedKey}
-              executions={executions.data}
-              read={executions}
-            />
+            <ExecutionsTab ruleKey={selectedKey} executions={executions.data} read={executions} />
           )}
 
           {tab === 'switches' && (

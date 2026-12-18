@@ -297,7 +297,10 @@ export function PublicModulePage() {
                   </span>
                   <div>
                     <Chip>{getCategoryLabel(mod.category)}</Chip>
-                    <h1 id="erp-module-title" className="mt-1 text-2xl font-bold text-foreground sm:text-3xl">
+                    <h1
+                      id="erp-module-title"
+                      className="mt-1 text-2xl font-bold text-foreground sm:text-3xl"
+                    >
                       {mod.label}
                     </h1>
                   </div>
@@ -317,13 +320,18 @@ export function PublicModulePage() {
                     <>
                       <button
                         type="button"
-                        onClick={() => openAuthDialog({ tab: 'login', source: `erp-module-${mod.id}` })}
+                        onClick={() =>
+                          openAuthDialog({ tab: 'login', source: `erp-module-${mod.id}` })
+                        }
                         className="lb-btn lb-btn--primary lb-btn--sm"
                       >
                         <span>Sign in to open {mod.label}</span>
                         <ArrowRight className="size-3.5" aria-hidden="true" />
                       </button>
-                      <Link to={ERP_PATHS.publicPricing} className="lb-btn lb-btn--ghost lb-btn--sm">
+                      <Link
+                        to={ERP_PATHS.publicPricing}
+                        className="lb-btn lb-btn--ghost lb-btn--sm"
+                      >
                         Compare pricing
                       </Link>
                     </>
@@ -370,7 +378,9 @@ export function PublicModulePage() {
                 {features.map((feat) => {
                   const FeatIcon = feat.icon;
                   const isHighlighted = activeFeatureAnchor === feat.slug;
-                  const bullets = (feat.sections ?? []).flatMap((sec) => sec.bullets ?? []).slice(0, 4);
+                  const bullets = (feat.sections ?? [])
+                    .flatMap((sec) => sec.bullets ?? [])
+                    .slice(0, 4);
                   return (
                     <article
                       key={feat.slug}
@@ -389,7 +399,9 @@ export function PublicModulePage() {
                           {STAGE_LABELS[feat.stage]}
                         </Chip>
                       </div>
-                      <p className="text-xs leading-relaxed text-foreground-light">{feat.summary}</p>
+                      <p className="text-xs leading-relaxed text-foreground-light">
+                        {feat.summary}
+                      </p>
                       {bullets.length > 0 && (
                         <ul className="flex flex-wrap gap-x-3 gap-y-1 border-t border-border-muted pt-2 text-[11px] text-foreground-light">
                           {bullets.map((bullet) => (
@@ -421,7 +433,9 @@ export function PublicModulePage() {
                     >
                       <RelIcon className="size-4 shrink-0 text-accent" aria-hidden="true" />
                       <div className="min-w-0">
-                        <div className="truncate text-sm font-semibold text-foreground">{rel.label}</div>
+                        <div className="truncate text-sm font-semibold text-foreground">
+                          {rel.label}
+                        </div>
                         <div className="truncate text-xs text-foreground-light">{rel.tagline}</div>
                       </div>
                     </Link>

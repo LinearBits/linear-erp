@@ -1,11 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { navigateToAppUrl } from '@/lib/navigation/appRoute';
 import { isBehindModal, isPopupOpen, isTypingTarget } from '@erp/components/pageKeys';
-import {
-  availableNavChords,
-  resolveNavChord,
-  type ErpNavChord,
-} from '@erp/kit/navChords';
+import { availableNavChords, resolveNavChord, type ErpNavChord } from '@erp/kit/navChords';
 
 const CHORD_TIMEOUT_MS = 1800;
 

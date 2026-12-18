@@ -467,9 +467,7 @@ export default function OrderComposerPage() {
       </form>
       <PendingChangesBar
         count={dirty ? 1 : 0}
-        message={
-          missing === null ? `Draft ${label.toLowerCase()} ready` : 'Unsaved draft changes'
-        }
+        message={missing === null ? `Draft ${label.toLowerCase()} ready` : 'Unsaved draft changes'}
         saveLabel="Submit"
         discardLabel="Reset"
         isSaving={saving}

@@ -3,7 +3,10 @@
  */
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { resetSessionSignalForTests, subscribeSessionUnauthorized } from '@/lib/session/sessionSignal';
+import {
+  resetSessionSignalForTests,
+  subscribeSessionUnauthorized,
+} from '@/lib/session/sessionSignal';
 import { publishAccountSession, resetAccountSessionForTests } from '@/lib/session/accountSession';
 import { sendJson } from './http';
 import { connectErpWorkspace, currentSelection, resetErpSessionForTests } from './session';

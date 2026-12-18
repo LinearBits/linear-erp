@@ -109,7 +109,10 @@ export function ErpEmailGateNotice({
             <button
               type="button"
               onClick={onRetry}
-              className={cn(focusRing, 'text-xs font-semibold text-ink underline underline-offset-2')}
+              className={cn(
+                focusRing,
+                'text-xs font-semibold text-ink underline underline-offset-2',
+              )}
             >
               Try again
             </button>

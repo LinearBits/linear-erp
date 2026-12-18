@@ -437,7 +437,9 @@ function WorkspaceDrawer({
         </div>
         {children(close)}
         {footer && (
-          <div className="erp-rail__drawer-footer shrink-0 border-t border-border-default">{footer}</div>
+          <div className="erp-rail__drawer-footer shrink-0 border-t border-border-default">
+            {footer}
+          </div>
         )}
       </aside>
     </dialog>

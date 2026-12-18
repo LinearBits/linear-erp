@@ -68,7 +68,9 @@ export function LogicRevisionDiffSheet({
     <Sheet
       open={revision !== null}
       onClose={onClose}
-      title={revision ? `Compare v${revision.version} against ${baselineLabel}` : 'Compare revision'}
+      title={
+        revision ? `Compare v${revision.version} against ${baselineLabel}` : 'Compare revision'
+      }
       description="Inspect snapshot changes before restoring or publishing."
     >
       {revision && (

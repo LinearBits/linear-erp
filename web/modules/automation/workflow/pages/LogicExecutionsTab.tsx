@@ -50,7 +50,10 @@ export function ExecutionsTab({
                         {failed ? (
                           <AlertCircle aria-hidden="true" className="size-3.5 shrink-0 text-bad" />
                         ) : (
-                          <CheckCircle2 aria-hidden="true" className="size-3.5 shrink-0 text-good" />
+                          <CheckCircle2
+                            aria-hidden="true"
+                            className="size-3.5 shrink-0 text-good"
+                          />
                         )}
                         <Chip tone={failed ? 'bad' : 'good'} icon={null}>
                           {ex.status || (failed ? 'error' : 'completed')}

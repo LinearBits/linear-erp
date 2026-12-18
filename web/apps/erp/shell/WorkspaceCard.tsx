@@ -86,7 +86,10 @@ export function WorkspaceCard({
           {subdomainUrl && (
             <a
               href={subdomainUrl}
-              className={cn(chromeText.xs, 'mt-0.5 block truncate font-mono text-accent hover:underline')}
+              className={cn(
+                chromeText.xs,
+                'mt-0.5 block truncate font-mono text-accent hover:underline',
+              )}
             >
               {subdomainUrl.replace(/^https?:\/\//, '')}
             </a>

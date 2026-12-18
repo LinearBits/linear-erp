@@ -244,7 +244,9 @@ describe('ErpHome', () => {
     renderHome();
     expect(screen.getByRole('button', { name: 'Cards' }).getAttribute('aria-pressed')).toBe('true');
     expect(
-      screen.getByRole('button', { name: 'Expand workspace details' }).getAttribute('aria-expanded'),
+      screen
+        .getByRole('button', { name: 'Expand workspace details' })
+        .getAttribute('aria-expanded'),
     ).toBe('false');
     localStorage.removeItem('lb:erp-home-view');
     localStorage.removeItem('lb:erp-home-personal-banner');

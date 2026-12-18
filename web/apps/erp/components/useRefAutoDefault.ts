@@ -29,10 +29,7 @@ export function pickAutoDefaultRecord(
   if (active.length === 0) return undefined;
   if (mode === 'default') {
     const preferred = active.find(
-      (r) =>
-        r['is_default'] === true ||
-        r['is_base'] === true ||
-        r['warehouse_type'] === 'main',
+      (r) => r['is_default'] === true || r['is_base'] === true || r['warehouse_type'] === 'main',
     );
     if (preferred) return preferred;
   }

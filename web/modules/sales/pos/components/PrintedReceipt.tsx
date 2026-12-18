@@ -35,7 +35,8 @@ function buildStructuredThermalData(input: {
   /** The sale's tenders, each on its own line (`receiptTendersFromPayments`). */
   readonly tenders?: readonly { readonly label: string; readonly amount: number }[] | undefined;
 }): EscPosReceiptData {
-  const { saleId, saleRecord, receiptData, storeName, taxId, address, phone, zone, tenders } = input;
+  const { saleId, saleRecord, receiptData, storeName, taxId, address, phone, zone, tenders } =
+    input;
   const nowIso = new Date().toISOString();
   const when = saleRecord?.['sale_date'] ?? saleRecord?.['created_at'] ?? nowIso;
   const dateStr = formatDate(when, { timeZone: zone }) || formatDate(nowIso, { timeZone: zone });
@@ -213,7 +214,11 @@ function PrintedReceiptBody({
         ownTenders
           ? Promise.resolve(null)
           : listEntities('Payment', {
-              filter: { reference_type: 'sale', reference_id: saleId, payment_type: 'sale_payment' },
+              filter: {
+                reference_type: 'sale',
+                reference_id: saleId,
+                payment_type: 'sale_payment',
+              },
               fields: ['status', 'amount', 'payment_method', 'created_at'],
               sort: 'created_at',
               size: 50,
