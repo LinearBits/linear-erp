@@ -43,7 +43,11 @@ export function solutionIcon(slug: string) {
 export function useErpPageTitle(title: string, enabled = true): void {
   useEffect(() => {
     if (!enabled || typeof document === 'undefined') return;
+    const prev = document.title;
     document.title = `${title} · LinearBits`;
+    return () => {
+      document.title = prev;
+    };
   }, [title, enabled]);
 }
 
