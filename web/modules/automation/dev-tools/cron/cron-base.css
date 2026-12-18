@@ -1,0 +1,756 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   Cron builder — design tokens + page styles, scoped under the tool root
+   (`.erp-dev-tools.dt-cron`). Standalone previews have their own palette.
+   Embedded tools inherit the host palette and retain the measured heat ramps.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+.erp-dev-tools.dt-cron {
+  --font-sans: var(--sans, ui-sans-serif, system-ui, sans-serif);
+  --font-mono: var(--mono, ui-monospace, SFMono-Regular, monospace);
+
+  /* Type — 16px base, rem-authored, 12px absolute floor */
+  --t-eyebrow-size: 0.75rem;
+  --t-eyebrow-lh: 1rem;
+  --t-eyebrow-ls: 0.06em;
+  --t-xs-size: 0.8125rem;
+  --t-xs-lh: 1.125rem;
+  --t-sm-size: 0.875rem;
+  --t-sm-lh: 1.25rem;
+  --t-md-size: 0.9375rem;
+  --t-md-lh: 1.375rem;
+  --t-lg-size: 1.125rem;
+  --t-lg-lh: 1.5rem;
+
+  --m-xs-size: 0.8125rem;
+  --m-xs-lh: 1.125rem;
+  --m-lg-size: 1.125rem;
+  --m-lg-lh: 1.5rem;
+
+  --fw-normal: 400;
+  --fw-medium: 500;
+  --fw-semi: 600;
+
+  /* Spacing — 4px base */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-6: 24px;
+  --s-8: 32px;
+  --s-12: 48px;
+  --s-16: 64px;
+
+  /* Radii */
+  --r-cell: 3px;
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --r-full: 999px;
+
+  /* Motion */
+  --dur-cell: 90ms;
+  --dur-state: 120ms;
+  --dur-float: 180ms;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --stagger-col: 4ms;
+
+  color-scheme: light;
+
+  /* ── Light (default) ── */
+  --bg: #f4f6fa;
+  --surface: #ffffff;
+  --surface-2: #eef1f7;
+  --border: #dde3ec;
+  --border-control: #8b93aa;
+
+  --text: #0d1220;
+  --text-2: #4a5568;
+  --text-3: #646e85;
+
+  --accent: #6438e0;
+  --accent-strong: #5127c4;
+  --accent-subtle: #f0ecfe;
+  --accent-fg: #ffffff;
+
+  --ok: #047857;
+  --ok-subtle: #e7fbf2;
+  --warn: #a45f00;
+  --warn-subtle: #fff4df;
+  --err: #c2183c;
+  --err-subtle: #ffe9f0;
+
+  --cell-0: #e7eaf2;
+  --cell-1: #8b73e0;
+  --cell-2: #7d61d9;
+  --cell-3: #6f4fd2;
+  --cell-4: #6140c9;
+  --cell-5: #5230bb;
+  --stale-1: #c3c9d6;
+  --stale-2: #b3bacb;
+  --stale-3: #a3abbf;
+  --stale-4: #939cb4;
+  --stale-5: #838da8;
+  --e-2: 0 12px 32px -8px rgba(16, 24, 40, 0.18);
+}
+
+.dark .erp-dev-tools.dt-cron {
+  color-scheme: dark;
+  --bg: #0c0d12;
+  --surface: #14161f;
+  --surface-2: #1a1d28;
+  --border: #262d3b;
+  --border-control: #616a80;
+  --text: #eef0f6;
+  --text-2: #a3abc0;
+  --text-3: #7c869e;
+  --accent: #a78bfa;
+  --accent-strong: #8b5cf6;
+  --accent-subtle: #1e1a33;
+  --accent-fg: #100b1f;
+  --ok: #3ecf8e;
+  --ok-subtle: #0d2b22;
+  --warn: #f5b344;
+  --warn-subtle: #2a2009;
+  --err: #f87ea0;
+  --err-subtle: #2e1418;
+  --cell-0: #171a24;
+  --cell-1: #6f5cbe;
+  --cell-2: #7f6bd0;
+  --cell-3: #8f7ae2;
+  --cell-4: #9f85f0;
+  --cell-5: #b49dff;
+  --stale-1: #3b4152;
+  --stale-2: #474e63;
+  --stale-3: #545c74;
+  --stale-4: #616a85;
+  --stale-5: #707996;
+  --e-2: 0 12px 32px -8px rgba(0, 0, 0, 0.65);
+}
+
+:root[data-theme] .erp-dev-tools.dt-cron {
+  color-scheme: inherit;
+  --bg: inherit;
+  --surface: inherit;
+  --surface-2: inherit;
+  --border: inherit;
+  --border-control: inherit;
+  --text: inherit;
+  --text-2: inherit;
+  --text-3: inherit;
+  --accent: inherit;
+  --accent-strong: var(--accent);
+  --accent-subtle: color-mix(in oklab, var(--accent) 8%, var(--surface));
+  --accent-fg: var(--accent-contrast);
+  --ok: var(--good-text, var(--good));
+  --ok-subtle: color-mix(in oklab, var(--good) 9%, var(--surface));
+  --warn: var(--warn-text, var(--text));
+  --warn-subtle: color-mix(in oklab, var(--warn) 9%, var(--surface));
+  --err: var(--bad-text, var(--bad));
+  --err-subtle: color-mix(in oklab, var(--bad) 9%, var(--surface));
+  --e-2: var(--shadow-xl);
+}
+
+/* ── Reset ── */
+
+.erp-dev-tools.dt-cron * {
+  box-sizing: border-box;
+}
+
+.erp-dev-tools.dt-cron {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--t-md-size);
+  line-height: var(--t-md-lh);
+  -webkit-font-smoothing: antialiased;
+}
+
+.erp-dev-tools.dt-cron button,
+.erp-dev-tools.dt-cron input,
+.erp-dev-tools.dt-cron select,
+.erp-dev-tools.dt-cron textarea {
+  font: inherit;
+  color: inherit;
+}
+.erp-dev-tools.dt-cron button,
+.erp-dev-tools.dt-cron a,
+.erp-dev-tools.dt-cron select {
+  -webkit-tap-highlight-color: transparent;
+}
+.erp-dev-tools.dt-cron h1,
+.erp-dev-tools.dt-cron h2,
+.erp-dev-tools.dt-cron h3,
+.erp-dev-tools.dt-cron p {
+  margin: 0;
+}
+
+.erp-dev-tools.dt-cron :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--accent-subtle);
+  border-radius: inherit;
+}
+
+.erp-dev-tools.dt-cron .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ── Shell ── */
+
+.erp-dev-tools.dt-cron .shell {
+  min-height: 100%;
+}
+
+/* The tool's controls sit in the ERP page header, outside the tool body. */
+.erp-dev-tools.dt-cron.dt-cron-actions {
+  min-width: 0;
+  max-width: 100%;
+  background: transparent;
+  font-size: var(--t-sm-size);
+  line-height: var(--t-sm-lh);
+}
+
+.erp-dev-tools.dt-cron .wrap {
+  width: 100%;
+  max-width: 1180px;
+  margin-inline: auto;
+  padding-inline: var(--s-8);
+}
+
+/* ── Band 0: controls (rendered in the ERP page header) ── */
+
+.erp-dev-tools.dt-cron .bar-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.erp-dev-tools.dt-cron .select-wrap {
+  min-width: 0;
+  position: relative;
+  display: inline-flex;
+}
+
+.erp-dev-tools.dt-cron .select-wrap select {
+  min-width: 0;
+  width: 100%;
+  height: 32px;
+  max-width: 190px;
+  appearance: none;
+  border: 1px solid var(--border-control);
+  border-radius: var(--r-sm);
+  padding-block: 0;
+  padding-inline: var(--s-2) var(--s-6);
+  background: var(--surface);
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: var(--m-xs-size);
+  cursor: pointer;
+  transition:
+    border-color var(--dur-state) var(--ease-out),
+    color var(--dur-state) var(--ease-out);
+}
+
+.erp-dev-tools.dt-cron .select-wrap select:hover {
+  border-color: var(--text-3);
+  color: var(--text);
+}
+
+.erp-dev-tools.dt-cron .select-wrap > svg {
+  position: absolute;
+  top: 50%;
+  inset-inline-end: var(--s-2);
+  color: var(--text-3);
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.erp-dev-tools.dt-cron .icon-btn {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border-control);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--text-2);
+  cursor: pointer;
+  transition:
+    border-color var(--dur-state) var(--ease-out),
+    color var(--dur-state) var(--ease-out),
+    background-color var(--dur-state) var(--ease-out);
+}
+
+.erp-dev-tools.dt-cron .icon-btn:hover {
+  border-color: var(--text-3);
+  color: var(--text);
+}
+
+.erp-dev-tools.dt-cron .tz-note {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+  padding-bottom: var(--s-2);
+  color: var(--warn);
+  font-size: var(--t-eyebrow-size);
+  line-height: var(--t-eyebrow-lh);
+  font-weight: var(--fw-semi);
+}
+
+/* ── Band 1: reading zone ── */
+
+.erp-dev-tools.dt-cron .read {
+  padding-block: var(--s-4) 0;
+}
+
+/* ── The sentence, the input and the token chrome — all canvas nodes now. ── */
+
+/* Fixed two-line box (MEANING_H in the canvas): typing changes the words, never
+   the geometry. The rare third line is clamped; title carries the overflow. */
+.erp-dev-tools.dt-cron .cv-meaning {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding-bottom: var(--s-3);
+  color: var(--text);
+  font-size: var(--t-lg-size);
+  line-height: var(--t-lg-lh);
+  font-weight: var(--fw-semi);
+  letter-spacing: -0.01em;
+  text-align: center;
+}
+
+.erp-dev-tools.dt-cron .cv-meaning.is-stale {
+  color: var(--text-2);
+}
+
+.erp-dev-tools.dt-cron .cv-input {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+/* The two layers must stay byte-identical in every metric property — the token
+   chrome is drawn by the mirror exactly under the input's glyphs. Font size is
+   set per-render by the canvas (--cv-ifont) so long expressions shrink toward
+   the 13px floor before they ever scroll. */
+.erp-dev-tools.dt-cron .cv-imirror,
+.erp-dev-tools.dt-cron .cv-ifield {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  padding: 0 calc(var(--s-3) + 44px) 0 var(--s-4);
+  font-family: var(--font-mono);
+  font-size: var(--cv-ifont, 20px);
+  /* INPUT_H (44) minus the two borders: one line, vertically centred. */
+  line-height: 42px;
+  font-weight: var(--fw-medium);
+  letter-spacing: 0;
+  white-space: pre;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.erp-dev-tools.dt-cron .cv-imirror::-webkit-scrollbar,
+.erp-dev-tools.dt-cron .cv-ifield::-webkit-scrollbar {
+  display: none;
+}
+
+.erp-dev-tools.dt-cron .cv-imirror {
+  z-index: 1;
+  border-color: var(--border-control);
+  background: var(--surface);
+  color: var(--text);
+  pointer-events: none;
+  transition: border-color var(--dur-state) var(--ease-out);
+}
+
+.erp-dev-tools.dt-cron .cv-input:hover .cv-imirror {
+  border-color: var(--text-3);
+}
+.erp-dev-tools.dt-cron .cv-input.is-invalid .cv-imirror {
+  border-color: var(--err);
+}
+
+/* The text is drawn by the mirror underneath; the input carries only the caret,
+   the selection and the focus ring. No `outline: none` here — it would tie on
+   specificity with the global :focus-visible rule and win on order, leaving the
+   field with no focus indicator at all. */
+.erp-dev-tools.dt-cron .cv-ifield {
+  z-index: 2;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--accent);
+}
+
+/* Translucent, not opaque: the input's own glyphs are transparent and the text
+   is drawn by the mirror BENEATH the selection rectangle — an opaque selection
+   would blank out whatever is selected. */
+.erp-dev-tools.dt-cron .cv-ifield::selection {
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+/* The pre-canvas fallback has no mirror, so the input shows its own text. */
+.erp-dev-tools.dt-cron .cv-ifield.is-visible {
+  color: var(--text);
+  background: var(--surface);
+  border-color: var(--border-control);
+}
+
+.erp-dev-tools.dt-cron .cv-input.is-fallback {
+  height: 44px;
+}
+.erp-dev-tools.dt-cron .cv-input.is-fallback.is-invalid .cv-ifield.is-visible {
+  border-color: var(--err);
+}
+
+.erp-dev-tools.dt-cron .tok {
+  border-radius: var(--r-sm);
+  transition: background-color var(--dur-cell) linear;
+}
+
+.erp-dev-tools.dt-cron .tok.is-active {
+  background: var(--accent-subtle);
+}
+
+.erp-dev-tools.dt-cron .tok.is-bad {
+  background: var(--err-subtle);
+  text-decoration: underline wavy 2px var(--err);
+  text-underline-offset: 6px;
+}
+
+.erp-dev-tools.dt-cron .cv-iplaceholder {
+  color: var(--text-3);
+}
+
+.erp-dev-tools.dt-cron .cv-icopy {
+  position: absolute;
+  z-index: 3;
+  top: 50%;
+  right: 10px;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition:
+    color var(--dur-state) var(--ease-out),
+    background-color var(--dur-state) var(--ease-out);
+}
+
+.erp-dev-tools.dt-cron .cv-icopy:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+/* Token wires: each input token feeds exactly one field; the caret's wire lights. */
+.erp-dev-tools.dt-cron .cv-tok-edge .react-flow__edge-path {
+  stroke: var(--border-control);
+  stroke-width: 1;
+}
+.erp-dev-tools.dt-cron .cv-tok-edge.is-active .react-flow__edge-path {
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+
+/* Pre-canvas fallback: same content, plain flow — capability before chrome. */
+.erp-dev-tools.dt-cron .cv-fallback {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-6);
+  padding: var(--s-3);
+}
+
+.erp-dev-tools.dt-cron .cv-fallback .cv-meaning {
+  height: auto;
+  max-width: 60ch;
+  flex: 0 0 auto;
+}
+.erp-dev-tools.dt-cron .cv-fallback .cv-input {
+  width: max-content;
+  min-width: 200px;
+  max-width: min(100%, 320px);
+  flex: 0 0 auto;
+}
+.erp-dev-tools.dt-cron .cv-fallback .cv-skeleton {
+  height: auto;
+  flex: 1;
+  display: grid;
+  place-content: center;
+}
+
+/* ── Nested expression canvas ── */
+
+.erp-dev-tools.dt-cron .cv-host {
+  width: 100%;
+  margin-top: var(--s-2);
+}
+
+.erp-dev-tools.dt-cron .cv-stage {
+  min-height: 200px;
+  max-width: 100%;
+  margin-inline: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.erp-dev-tools.dt-cron .cv-skeleton {
+  height: 100%;
+  display: grid;
+  place-content: center;
+  color: var(--text-3);
+  font-size: var(--t-eyebrow-size);
+  font-weight: var(--fw-semi);
+  letter-spacing: var(--t-eyebrow-ls);
+}
+
+.erp-dev-tools.dt-cron .cv-stage .react-flow,
+.erp-dev-tools.dt-cron .cv-stage .react-flow__renderer,
+.erp-dev-tools.dt-cron .cv-stage .react-flow__pane {
+  background: transparent;
+}
+
+.erp-dev-tools.dt-cron .cv-stage .react-flow__pane {
+  cursor: default;
+}
+.erp-dev-tools.dt-cron .cv-stage .react-flow__node {
+  font-family: var(--font-sans);
+}
+
+/* One field = one quiet column: label · value · reading. Light border always on;
+   accent / error override as state. */
+.erp-dev-tools.dt-cron .cv-f {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-1);
+  border: 1px solid color-mix(in srgb, var(--border-control) 55%, transparent);
+  border-radius: var(--r-md);
+  padding: var(--s-1) var(--s-2);
+  background: transparent;
+  cursor: pointer;
+  transition:
+    border-color var(--dur-state) var(--ease-out),
+    background-color var(--dur-state) var(--ease-out);
+}
+
+.erp-dev-tools.dt-cron .cv-f:hover {
+  border-color: var(--border-control);
+  background: var(--surface);
+}
+.erp-dev-tools.dt-cron .cv-f.is-active {
+  border-color: var(--accent);
+  background: var(--accent-subtle);
+}
+.erp-dev-tools.dt-cron .cv-f.is-invalid {
+  border-color: var(--err);
+}
+
+.erp-dev-tools.dt-cron .cv-f-slot {
+  color: var(--text-3);
+  font-size: var(--t-eyebrow-size);
+  line-height: var(--t-eyebrow-lh);
+  font-weight: var(--fw-semi);
+  letter-spacing: var(--t-eyebrow-ls);
+  white-space: nowrap;
+}
+
+.erp-dev-tools.dt-cron .cv-f.is-active .cv-f-slot {
+  color: var(--accent-text, var(--accent));
+}
+
+.erp-dev-tools.dt-cron .cv-f-value {
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--m-lg-size);
+  line-height: var(--m-lg-lh);
+  font-weight: var(--fw-medium);
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+.erp-dev-tools.dt-cron .cv-f.is-invalid .cv-f-value {
+  color: var(--err);
+}
+
+.erp-dev-tools.dt-cron .cv-f-phrase {
+  color: var(--text-2);
+  font-size: var(--t-eyebrow-size);
+  line-height: var(--t-eyebrow-lh);
+  white-space: nowrap;
+}
+
+.erp-dev-tools.dt-cron .cv-desc-edge .react-flow__edge-path {
+  stroke: var(--border-control);
+  stroke-width: 1;
+}
+
+.erp-dev-tools.dt-cron .cv-handle {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* The only edge cron's grammar can honestly assert. */
+.erp-dev-tools.dt-cron .cv-or-edge .react-flow__edge-path {
+  stroke: var(--warn);
+  stroke-width: 1.5;
+}
+.erp-dev-tools.dt-cron .cv-or-edge .react-flow__edge-text {
+  fill: var(--warn);
+  font-size: 12px;
+  font-weight: 600;
+}
+.erp-dev-tools.dt-cron .cv-or-edge .react-flow__edge-textbg {
+  fill: var(--surface);
+}
+
+.erp-dev-tools.dt-cron .reference {
+  min-height: 24px;
+  margin-top: var(--s-2);
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: var(--m-xs-size);
+  line-height: var(--m-xs-lh);
+}
+
+.erp-dev-tools.dt-cron .actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+  min-height: 44px;
+  margin-top: var(--s-4);
+}
+
+.erp-dev-tools.dt-cron .actions-left {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-width: 0;
+}
+
+.erp-dev-tools.dt-cron .next-fire {
+  color: var(--text);
+  font-size: var(--t-md-size);
+  font-weight: var(--fw-medium);
+  font-variant-numeric: tabular-nums;
+}
+
+.erp-dev-tools.dt-cron .next-fire span {
+  color: var(--text-3);
+  font-weight: var(--fw-normal);
+}
+
+.erp-dev-tools.dt-cron .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  flex: 0 0 auto;
+  border: 1px solid var(--border-control);
+  border-radius: var(--r-full);
+  padding: var(--s-1) var(--s-2);
+  font-size: var(--t-eyebrow-size);
+  line-height: var(--t-eyebrow-lh);
+  font-weight: var(--fw-semi);
+}
+
+.erp-dev-tools.dt-cron .chip.is-ok {
+  border-color: var(--ok);
+  color: var(--ok);
+  background: var(--ok-subtle);
+}
+.erp-dev-tools.dt-cron .chip.is-warn {
+  border-color: var(--warn);
+  color: var(--warn);
+  background: var(--warn-subtle);
+}
+.erp-dev-tools.dt-cron .chip.is-err {
+  border-color: var(--err);
+  color: var(--err);
+  background: var(--err-subtle);
+}
+
+.erp-dev-tools.dt-cron .copy-row {
+  display: flex;
+  gap: var(--s-2);
+  flex-wrap: wrap;
+}
+
+.erp-dev-tools.dt-cron .copy-btn {
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  border: 1px solid var(--border-control);
+  border-radius: var(--r-md);
+  padding: 0 var(--s-3);
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: var(--t-sm-size);
+  font-weight: var(--fw-medium);
+  cursor: pointer;
+  transition:
+    border-color var(--dur-state) var(--ease-out),
+    color var(--dur-state) var(--ease-out),
+    background-color var(--dur-state) var(--ease-out);
+}
+
+.erp-dev-tools.dt-cron .copy-btn:hover:not(:disabled, .is-done, .is-failed) {
+  border-color: var(--text-3);
+  color: var(--text);
+}
+
+.erp-dev-tools.dt-cron .copy-btn.is-primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+.erp-dev-tools.dt-cron .copy-btn.is-primary:hover:not(:disabled, .is-done, .is-failed) {
+  background: var(--accent-strong);
+  border-color: var(--accent-fg);
+  color: var(--accent-fg);
+}
+.erp-dev-tools.dt-cron .copy-btn.is-done {
+  border-color: var(--ok);
+  color: var(--ok);
+  background: var(--ok-subtle);
+}
+.erp-dev-tools.dt-cron .copy-btn.is-failed {
+  border-color: var(--err);
+  color: var(--err);
+  background: var(--err-subtle);
+}
+
+.erp-dev-tools.dt-cron .copy-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}

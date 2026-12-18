@@ -24,11 +24,7 @@ const SCRIPTS_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(SCRIPTS_DIR, '..');
 const WEB_DIR = path.join(REPO_ROOT, 'web');
 const WORKSPACE = path.dirname(REPO_ROOT);
-const ARCH_TOOLS = fs.existsSync(
-  path.join(WORKSPACE, 'linear-bits', 'packages', 'arch-tools', 'package.json'),
-)
-  ? path.join(WORKSPACE, 'linear-bits', 'packages', 'arch-tools')
-  : path.join(WORKSPACE, 'linear-bits', 'packages', 'arch-tools');
+const ARCH_TOOLS = path.join(WORKSPACE, 'linear-bits', 'packages', 'arch-tools');
 
 async function importArchTools(subpath) {
   const manifest = path.join(ARCH_TOOLS, 'package.json');

@@ -1,4 +1,13 @@
 import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+function readCssWithImports(filePath: string): string {
+  const raw = readFileSync(filePath, 'utf8');
+  return raw.replace(/@import\s+['"](\.[^'"]+)['"]\s*;/g, (_, rel: string) =>
+    readCssWithImports(resolve(dirname(filePath), rel)),
+  );
+}
 
 /**
  * A studio stylesheet as written before it was scoped for the ERP: without
@@ -7,10 +16,12 @@ import { readFileSync } from 'node:fs';
  * read as they did there.
  */
 export function readStudioCss(path: string): string {
-  const source = path.startsWith('src/modules/sales/price-tags/')
-    ? new URL(`../${path.slice('src/modules/sales/price-tags/'.length)}`, import.meta.url)
+  const filePath = path.startsWith('src/modules/sales/price-tags/')
+    ? fileURLToPath(
+        new URL(`../${path.slice('src/modules/sales/price-tags/'.length)}`, import.meta.url),
+      )
     : path;
-  return readFileSync(source, 'utf8')
+  return readCssWithImports(filePath)
     .replace(/\.erp-price-tags /g, '')
     .replace(/--pt-/g, '--')
     .replace(/'/g, '"');

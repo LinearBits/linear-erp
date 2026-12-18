@@ -1,0 +1,977 @@
+.erp-price-tags .products-panel {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  color: var(--pt-ink);
+}
+
+.erp-price-tags .products-panel__top {
+  position: sticky;
+  top: var(--pt-dp-tabs-h, 0px);
+  z-index: 6;
+  background: var(--pt-panel);
+  border-bottom: 1px solid var(--pt-line-soft);
+}
+
+.erp-price-tags .products-panel__top .panel__header {
+  position: static;
+  background: transparent;
+}
+
+.erp-price-tags .products-panel__actions {
+  display: flex;
+  gap: 2px;
+}
+
+.erp-price-tags .products-panel__icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--pt-radius-sm);
+  color: var(--pt-muted);
+  transition:
+    background-color var(--pt-dur-fast) var(--pt-ease-out),
+    color var(--pt-dur-fast) var(--pt-ease-out);
+}
+
+.erp-price-tags .products-panel__icon-button:hover:not(:disabled) {
+  background: var(--pt-surface-hover);
+  color: var(--pt-ink);
+}
+
+.erp-price-tags .products-panel__icon-button--danger:hover:not(:disabled) {
+  color: var(--pt-red);
+  background: var(--pt-red-soft);
+}
+
+.erp-price-tags .products-panel__icon-button:disabled {
+  color: var(--pt-faint);
+  opacity: var(--pt-disabled-opacity);
+  cursor: default;
+}
+
+.erp-price-tags .products-panel__icon-button:focus-visible,
+.erp-price-tags .products-panel__search-clear:focus-visible,
+.erp-price-tags .products-panel__text-button:focus-visible,
+.erp-price-tags .products-panel .button:focus-visible {
+  outline: none;
+  box-shadow: var(--pt-shadow-focus);
+}
+
+/* ---------------------------------- search + list bar */
+
+.erp-price-tags .products-panel__search {
+  position: relative;
+  padding: 0 14px;
+}
+
+.erp-price-tags .products-panel__search-icon {
+  position: absolute;
+  inset-inline-start: 24px;
+  top: 50%;
+  color: var(--pt-faint);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.erp-price-tags .products-panel__search input {
+  width: 100%;
+  height: 32px;
+  padding-block: 0;
+  padding-inline: 30px 30px;
+  border: 1px solid var(--pt-line);
+  border-radius: var(--pt-radius-sm);
+  color: var(--pt-ink);
+  background: var(--pt-surface);
+  font-size: var(--pt-text-base);
+  transition:
+    border-color var(--pt-dur-fast) var(--pt-ease-out),
+    box-shadow var(--pt-dur-fast) var(--pt-ease-out);
+}
+
+.erp-price-tags .products-panel__search input::placeholder {
+  color: var(--pt-faint);
+}
+
+.erp-price-tags .products-panel__search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.erp-price-tags .products-panel__search input:hover {
+  border-color: var(--pt-line-strong);
+}
+
+.erp-price-tags .products-panel__search input:focus {
+  outline: none;
+  border-color: var(--pt-blue);
+  box-shadow: var(--pt-shadow-focus);
+}
+
+.erp-price-tags .products-panel__search-clear {
+  position: absolute;
+  inset-inline-end: 19px;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--pt-radius-xs);
+  color: var(--pt-muted);
+  transform: translateY(-50%);
+}
+
+.erp-price-tags .products-panel__search-clear:hover {
+  color: var(--pt-ink);
+  background: var(--pt-surface-hover);
+}
+
+.erp-price-tags .products-panel__search-kbd {
+  position: absolute;
+  inset-inline-end: 22px;
+  top: 50%;
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border: 1px solid var(--pt-line);
+  border-bottom-width: 2px;
+  border-radius: var(--pt-radius-xs);
+  color: var(--pt-muted);
+  background: var(--pt-surface-sunken);
+  font-family: var(--pt-font-ui);
+  font-size: var(--pt-text-xs);
+  font-weight: 600;
+  line-height: 1;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+@media (pointer: coarse) {
+  .erp-price-tags .products-panel__search-kbd {
+    display: none;
+  }
+}
+
+.erp-price-tags .products-panel__listbar {
+  display: flex;
+  align-items: center;
+  gap: var(--pt-s-2);
+  padding: 6px 14px 6px 22px;
+  min-height: 36px;
+}
+
+.erp-price-tags .products-panel__select-all,
+.erp-price-tags .product-row__check {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--pt-blue);
+  cursor: pointer;
+}
+
+.erp-price-tags .products-panel__select-all:focus-visible,
+.erp-price-tags .product-row__check:focus-visible,
+.erp-price-tags .generate-popover__check input:focus-visible {
+  outline: none;
+  box-shadow: var(--pt-shadow-focus);
+}
+
+.erp-price-tags .products-panel__result {
+  flex: 1;
+  min-width: 0;
+  color: var(--pt-muted);
+  font-size: var(--pt-text-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.erp-price-tags .products-panel__view-modes {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--pt-radius-sm);
+  background: var(--pt-surface-sunken);
+}
+
+.erp-price-tags .products-panel__view-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--pt-radius-xs);
+  border: none;
+  background: transparent;
+  color: var(--pt-muted);
+  cursor: pointer;
+  transition:
+    background-color var(--pt-dur-fast) var(--pt-ease-out),
+    color var(--pt-dur-fast) var(--pt-ease-out);
+}
+
+.erp-price-tags .products-panel__view-btn:hover {
+  color: var(--pt-ink);
+}
+
+.erp-price-tags .products-panel__view-btn.is-active {
+  background: var(--pt-surface-raised);
+  color: var(--pt-ink);
+  box-shadow: var(--pt-shadow-1);
+}
+
+.erp-price-tags .product-row__dialog-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: var(--pt-radius-xs);
+  background: transparent;
+  color: var(--pt-faint);
+  cursor: pointer;
+  margin-inline-end: 8px;
+  flex-shrink: 0;
+  transition:
+    background-color var(--pt-dur-fast) var(--pt-ease-out),
+    color var(--pt-dur-fast) var(--pt-ease-out);
+}
+
+.erp-price-tags .product-row:hover .product-row__dialog-btn,
+.erp-price-tags .product-row__dialog-btn:focus-visible {
+  color: var(--pt-muted);
+}
+
+.erp-price-tags .product-row__dialog-btn:hover {
+  color: var(--pt-ink) !important;
+  background: var(--pt-surface-hover);
+}
+
+.erp-price-tags .products-panel__sort {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--pt-muted);
+}
+
+.erp-price-tags .products-panel__sort svg {
+  position: absolute;
+  inset-inline-start: 7px;
+  pointer-events: none;
+}
+
+.erp-price-tags .products-panel__sort select {
+  max-width: 132px;
+  height: 24px;
+  padding-block: 0;
+  padding-inline: 22px 6px;
+  border: 1px solid transparent;
+  border-radius: var(--pt-radius-sm);
+  color: var(--pt-muted);
+  background: transparent;
+  font-size: var(--pt-text-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.erp-price-tags .products-panel__sort select:hover {
+  color: var(--pt-ink);
+  background: var(--pt-surface-hover);
+}
+
+.erp-price-tags .products-panel__sort select:focus-visible {
+  outline: none;
+  border-color: var(--pt-blue);
+  box-shadow: var(--pt-shadow-focus);
+}
+
+/* ---------------------------------- rows */
+
+.erp-price-tags .products-panel__list {
+  flex: 1;
+}
+
+.erp-price-tags .product-row {
+  border-bottom: 1px solid var(--pt-line-soft);
+}
+
+.erp-price-tags .product-row__line {
+  position: relative;
+}
+
+.erp-price-tags .product-row__check {
+  position: absolute;
+  inset-inline-start: 22px;
+  top: 19px;
+  z-index: 1;
+  opacity: 0;
+  transition: opacity var(--pt-dur-fast) var(--pt-ease-out);
+}
+
+.erp-price-tags .product-row:hover .product-row__check,
+.erp-price-tags .product-row.is-selected .product-row__check,
+.erp-price-tags .products-panel.has-selection .product-row__check {
+  opacity: 1;
+}
+
+.erp-price-tags .product-row__summary {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 14px;
+  text-align: start;
+  color: var(--pt-ink);
+  transition: background-color var(--pt-dur-fast) var(--pt-ease-out);
+}
+
+.erp-price-tags .product-row__summary:hover {
+  background: var(--pt-surface-hover);
+}
+
+.erp-price-tags .product-row__summary:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--pt-blue);
+}
+
+.erp-price-tags .product-row.is-selected .product-row__summary {
+  background: var(--pt-blue-soft);
+}
+
+.erp-price-tags .product-row.is-expanded .product-row__summary {
+  background: var(--pt-surface);
+  box-shadow: inset 3px 0 0 var(--pt-blue);
+}
+
+.erp-price-tags .product-row.is-expanded .product-row__summary:focus-visible {
+  box-shadow:
+    inset 3px 0 0 var(--pt-blue),
+    inset 0 0 0 2px var(--pt-blue);
+}
+
+.erp-price-tags .product-row__thumb {
+  flex: 0 0 32px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  overflow: hidden;
+  border-radius: var(--pt-radius-sm);
+  color: var(--pt-muted);
+  background: var(--pt-surface-sunken);
+  box-shadow: inset 0 0 0 1px var(--pt-line-soft);
+  font-size: var(--pt-text-2xs);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  transition: opacity var(--pt-dur-fast) var(--pt-ease-out);
+}
+
+.erp-price-tags .product-row__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.erp-price-tags .product-row:hover .product-row__thumb,
+.erp-price-tags .product-row.is-selected .product-row__thumb,
+.erp-price-tags .products-panel.has-selection .product-row__thumb {
+  opacity: 0;
+}
+
+/* Without hover the checkbox stays visible, tucked on the thumbnail's corner
+   until a selection starts and it takes the thumbnail's place. */
+@media (hover: none) {
+  .erp-price-tags .product-row__check {
+    opacity: 1;
+  }
+  .erp-price-tags .products-panel:not(.has-selection) .product-row__thumb {
+    opacity: 1;
+  }
+  .erp-price-tags .products-panel:not(.has-selection) .product-row__check {
+    inset-inline-start: 36px;
+    top: 32px;
+  }
+  /* The 15 px boxes are the only way to select rows by touch: a 27 px tap. */
+  .erp-price-tags .products-panel__select-all {
+    position: relative;
+  }
+  .erp-price-tags .product-row__check::after,
+  .erp-price-tags .products-panel__select-all::after {
+    content: '';
+    position: absolute;
+    inset: -6px;
+  }
+}
+
+.erp-price-tags .product-row__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.erp-price-tags .product-row__top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--pt-s-2);
+}
+
+.erp-price-tags .product-row__name {
+  min-width: 0;
+  font-size: var(--pt-text-base);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.erp-price-tags .product-row__price {
+  flex-shrink: 0;
+  font-size: var(--pt-text-base);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.erp-price-tags .product-row__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pt-s-2);
+  min-height: 18px;
+}
+
+.erp-price-tags .product-row__secondary {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.erp-price-tags .product-row__name-ar,
+.erp-price-tags .product-row__category {
+  min-width: 0;
+  font-size: var(--pt-text-xs);
+  color: var(--pt-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.erp-price-tags .product-row__sub {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.erp-price-tags .product-row__tags {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--pt-muted);
+  font-size: var(--pt-text-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.erp-price-tags .product-row__old-price {
+  font-size: var(--pt-text-xs);
+  color: var(--pt-muted);
+  text-decoration: line-through;
+  font-variant-numeric: tabular-nums;
+}
+
+.erp-price-tags .product-row__deal {
+  display: flex;
+}
+
+.erp-price-tags .product-row__deal .lp-chip {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.erp-price-tags .products-panel__more {
+  padding: var(--pt-s-4);
+  color: var(--pt-muted);
+  font-size: var(--pt-text-sm);
+  text-align: center;
+}
+
+/* ---------------------------------- inline editor */
+
+.erp-price-tags .product-form {
+  padding: 2px 14px 14px;
+  background: var(--pt-surface);
+  box-shadow: inset 3px 0 0 var(--pt-blue);
+  animation: pt-ui-tooltip-in var(--pt-dur) var(--pt-ease-out);
+}
+
+.erp-price-tags .product-form__group {
+  min-width: 0;
+  margin: 0;
+  padding: 10px 0 4px;
+  border: 0;
+  border-top: 1px solid var(--pt-line-soft);
+}
+
+.erp-price-tags .product-form__group:first-child {
+  border-top: 0;
+}
+
+.erp-price-tags .product-form__group legend {
+  display: flex;
+  align-items: center;
+  gap: var(--pt-s-2);
+  float: left;
+  width: 100%;
+  margin-bottom: var(--pt-s-2);
+  padding: 0;
+  color: var(--pt-muted);
+}
+
+.erp-price-tags .product-form__group legend + * {
+  clear: both;
+}
+
+.erp-price-tags .product-form__group legend .lp-chip {
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.erp-price-tags .product-form .field input[type='text'],
+.erp-price-tags .product-form .field input[type='number'],
+.erp-price-tags .product-form .field input[type='date'],
+.erp-price-tags .product-form .field select {
+  min-width: 0;
+  height: var(--pt-control-h);
+  color: var(--pt-ink);
+  font-size: var(--pt-text-sm);
+}
+
+.erp-price-tags .product-form input.mono {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: var(--pt-text-sm);
+}
+
+.erp-price-tags .product-form__group > .lp-field-msg {
+  margin: -2px 0 var(--pt-s-2);
+}
+
+.erp-price-tags .product-form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: var(--pt-s-2);
+  padding-top: var(--pt-s-3);
+  border-top: 1px solid var(--pt-line-soft);
+}
+
+.erp-price-tags .product-form__actions .button {
+  flex: 1 1 auto;
+  padding: 5px 8px;
+  font-size: var(--pt-text-sm);
+}
+
+.erp-price-tags .deal-block {
+  margin-bottom: var(--pt-s-1);
+}
+
+.erp-price-tags .deal-block.is-active {
+  padding: var(--pt-s-2);
+  border-radius: var(--pt-radius-sm);
+  background: var(--pt-violet-soft);
+}
+
+.erp-price-tags .deal-readout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 0;
+  color: var(--pt-muted);
+  font-size: var(--pt-text-xs);
+}
+
+.erp-price-tags .deal-readout strong {
+  color: var(--pt-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.erp-price-tags .deal-readout em {
+  font-style: normal;
+  color: color-mix(in srgb, var(--pt-green) 85%, var(--pt-ink));
+  font-weight: 600;
+}
+
+.erp-price-tags .photo-field__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pt-s-2);
+}
+
+/* Its own class: row thumbnails fade out while the row is hovered. */
+.erp-price-tags .photo-field__thumb {
+  flex: 0 0 32px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  overflow: hidden;
+  border-radius: var(--pt-radius-sm);
+  color: var(--pt-faint);
+  background: var(--pt-surface-sunken);
+  box-shadow: inset 0 0 0 1px var(--pt-line-soft);
+}
+
+.erp-price-tags .photo-field__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* ---------------------------------- footer + selection */
+
+.erp-price-tags .products-panel__footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: var(--pt-s-2);
+  padding: 10px 14px;
+  border-top: 1px solid var(--pt-line);
+  background: var(--pt-panel);
+}
+
+.erp-price-tags .products-panel__footer > .button {
+  width: 100%;
+}
+
+.erp-price-tags .products-panel__footer .lp-note {
+  margin: 0;
+}
+
+.erp-price-tags .products-panel__selection {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 2px 2px 10px;
+  border-radius: var(--pt-radius-sm);
+  color: var(--pt-accent-text);
+  background: var(--pt-blue-soft);
+  font-size: var(--pt-text-sm);
+  animation: pt-ui-tooltip-in var(--pt-dur) var(--pt-ease-out);
+}
+
+.erp-price-tags .products-panel__selection > span {
+  flex: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.erp-price-tags .products-panel__selection .products-panel__icon-button {
+  color: var(--pt-accent-text);
+}
+
+.erp-price-tags .generate-popover {
+  border: 1px solid var(--pt-line);
+  border-radius: var(--pt-radius);
+  background: var(--pt-surface-raised);
+  box-shadow: var(--pt-shadow-2);
+  padding: var(--pt-s-3);
+  animation: pt-ui-tooltip-in var(--pt-dur) var(--pt-ease-out);
+}
+
+.erp-price-tags .generate-popover__title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 10px;
+  font-size: var(--pt-text-sm);
+  font-weight: 700;
+}
+
+.erp-price-tags .generate-popover__title svg {
+  color: var(--pt-accent-text);
+}
+
+.erp-price-tags .generate-popover__check {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: var(--pt-s-2);
+  color: var(--pt-muted);
+  font-size: var(--pt-text-sm);
+  cursor: pointer;
+}
+
+.erp-price-tags .generate-popover__check input {
+  margin: 0;
+  accent-color: var(--pt-blue);
+}
+
+.erp-price-tags .generate-popover__check.is-disabled {
+  color: var(--pt-faint);
+  cursor: default;
+}
+
+.erp-price-tags .generate-popover__summary {
+  margin: 0 0 10px;
+  color: var(--pt-muted);
+  font-size: var(--pt-text-xs);
+  line-height: 1.45;
+}
+
+.erp-price-tags .generate-popover__buttons {
+  display: flex;
+  gap: 6px;
+}
+
+.erp-price-tags .generate-popover__buttons .button {
+  flex: 1;
+}
+
+.erp-price-tags .generate-popover .field select,
+.erp-price-tags .generate-popover .field input {
+  color: var(--pt-ink);
+}
+
+.erp-price-tags .products-panel__selection .products-panel__selection-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: var(--pt-radius-sm);
+  color: var(--pt-accent-text);
+  font-size: var(--pt-text-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.erp-price-tags .products-panel__selection-action:hover {
+  background: var(--pt-surface-hover);
+}
+
+.erp-price-tags .products-panel__selection-action[aria-expanded='true'] {
+  background: var(--pt-surface-raised);
+  box-shadow: var(--pt-shadow-1);
+}
+
+.erp-price-tags .products-panel__selection-action:focus-visible {
+  outline: none;
+  box-shadow: var(--pt-shadow-focus);
+}
+
+.erp-price-tags .price-adjust {
+  display: flex;
+  flex-direction: column;
+  max-height: clamp(220px, calc(100dvh - 420px), 520px);
+}
+
+.erp-price-tags .price-adjust__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-inline: calc(-1 * var(--pt-s-3));
+  padding: 3px var(--pt-s-3) 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.erp-price-tags .price-adjust .generate-popover__title {
+  flex: none;
+}
+
+.erp-price-tags .price-adjust .generate-popover__buttons {
+  flex: none;
+  padding-top: var(--pt-s-2);
+}
+
+.erp-price-tags .price-adjust__count {
+  margin-inline-start: auto;
+  color: var(--pt-muted);
+  font-size: var(--pt-text-xs);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.erp-price-tags .price-adjust .field > label {
+  color: var(--pt-muted);
+  font-size: var(--pt-text-sm);
+  font-weight: 500;
+}
+
+.erp-price-tags .price-adjust__affix {
+  position: relative;
+}
+
+.erp-price-tags .price-adjust__affix input[type='text'] {
+  padding-inline-end: 28px;
+  font-variant-numeric: tabular-nums;
+}
+
+.erp-price-tags .price-adjust__suffix {
+  position: absolute;
+  inset-inline-end: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--pt-muted);
+  font-size: var(--pt-text-sm);
+  pointer-events: none;
+}
+
+.erp-price-tags .price-adjust__preview {
+  margin: var(--pt-s-1) 0 var(--pt-s-1);
+  padding: var(--pt-s-2);
+  border-radius: var(--pt-radius-sm);
+  background: var(--pt-surface-sunken);
+}
+
+.erp-price-tags .price-adjust__preview .generate-popover__summary {
+  margin: 0;
+  color: var(--pt-ink);
+  font-size: var(--pt-text-sm);
+  font-weight: 500;
+}
+
+.erp-price-tags .price-adjust__samples {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: var(--pt-s-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.erp-price-tags .price-adjust__samples li {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  font-size: var(--pt-text-xs);
+}
+
+.erp-price-tags .price-adjust__sample-name {
+  overflow: hidden;
+  color: var(--pt-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.erp-price-tags .price-adjust__sample-change {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 5px;
+  color: var(--pt-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.erp-price-tags .price-adjust__sample-change strong {
+  font-weight: 700;
+}
+
+.erp-price-tags .price-adjust__arrow {
+  color: var(--pt-faint);
+}
+
+.erp-price-tags .price-adjust__preview .lp-field-msg {
+  margin-top: 6px;
+}
+
+.erp-price-tags .price-adjust__notes {
+  margin: 6px 0 0;
+  color: var(--pt-muted);
+  font-size: var(--pt-text-xs);
+  line-height: 1.45;
+}
+
+/* ---------------------------------- empty + no results */
+
+.erp-price-tags .products-panel__empty,
+.erp-price-tags .products-panel__no-results {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: var(--pt-s-10) var(--pt-s-6);
+  text-align: center;
+  color: var(--pt-muted);
+  font-size: var(--pt-text-sm);
+  line-height: 1.5;
+}
+
+.erp-price-tags .products-panel__no-results {
+  padding: var(--pt-s-8) var(--pt-s-6);
+}
+
+.erp-price-tags .products-panel__empty {
+  flex: 1 0 auto;
+}
+
+.erp-price-tags .products-panel__empty strong,
+.erp-price-tags .products-panel__no-results strong {
+  color: var(--pt-ink);
+  font-size: var(--pt-text-md);
+  overflow-wrap: anywhere;
+}
+
+.erp-price-tags .products-panel__empty p,
+.erp-price-tags .products-panel__no-results p {
+  margin: 0 0 var(--pt-s-2);
+  max-width: 230px;
+}
+
+.erp-price-tags .products-panel__empty-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: var(--pt-s-1);
+  border-radius: var(--pt-radius-lg);
+  color: var(--pt-accent-text);
+  background: var(--pt-blue-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pt-blue) 18%, transparent);
+}
+
+.erp-price-tags .products-panel__no-results .products-panel__empty-icon {
+  color: var(--pt-muted);
+  background: var(--pt-surface-sunken);
+  box-shadow: inset 0 0 0 1px var(--pt-line-soft);
+}
+
+.erp-price-tags .products-panel__empty-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  width: 100%;
+  max-width: 220px;
+}
+
+.erp-price-tags .products-panel__text-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px;
+  border-radius: var(--pt-radius-sm);
+  color: var(--pt-accent-text);
+  font-size: var(--pt-text-sm);
+  font-weight: 600;
+}
+
+.erp-price-tags .products-panel__text-button:hover {
+  background: var(--pt-blue-soft);
+}
