@@ -1,0 +1,40 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+inheritance: false
+
+reviews:
+  high_level_summary: false
+  path_filters:
+    - '!**/go.sum'
+    - '!**/*.generated.ts'
+    - '!packages/erp-shared/**/*.generated.ts'
+    - '!backend/docs/swagger/swagger.json'
+    - '!backend/db/sqlc/**'
+    - '!**/node_modules/**'
+    - '!**/dist/**'
+    - '!**/coverage/**'
+    - '!ml/uv.lock'
+
+  path_instructions:
+    - path: 'web/modules/**'
+      instructions: |
+        Modules may import only host seams (@/lib, @/platform, @/design,
+        @/shell/<slice>), @linearbits/design, @linearbits/shared, and
+        @linearbits/sdk. Modules must never import sibling modules or @erp/shell.
+    - path: 'web/**/*.{tsx,jsx,css}'
+      instructions: |
+        Flag missing aria-live status announcements, pointer-only non-interactive
+        elements, raw colors instead of design tokens, direct await before
+        navigator.clipboard.writeText, and duplicated UI primitives that already
+        exist in @linearbits/design.
+    - path: 'backend/**/*.go'
+      instructions: |
+        Enforce zero cross-module direct imports (use plugincaps capability ports
+        via DI). Import only github.com/LinearBits/linear-bits/shared/* from the
+        host, never host internal/. Keep dynamic SQL behind pgx.Identifier or
+        shared/pgkit safe fragments, check rows.Err(), and lower shrink-only
+        baselines under backend/internal/quality/testdata/ instead of raising them.
+    - path: 'ml/**'
+      instructions: |
+        Keep dependencies declared in pyproject.toml/uv.lock, validate inputs with
+        Pydantic, and maintain architectural boundaries tested by
+        ml/services/erp/tests/test_architecture.py.

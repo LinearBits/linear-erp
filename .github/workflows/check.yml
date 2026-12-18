@@ -12,17 +12,18 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           path: linear-erp
-      - uses: actions/checkout@v4
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: LinearBits/linear-bits
           ref: main
           path: linear-bits
           sparse-checkout: backend
           persist-credentials: false
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version-file: linear-erp/backend/go.mod
           cache-dependency-path: linear-erp/backend/go.sum
@@ -36,6 +37,13 @@ jobs:
           go build ./...
           go test -v ./internal/quality -run "TestArchitecture_|TestHygiene|TestSuiteBoundaries|TestRuntimeHygiene"
           go test -short ./... -count=1
+      - name: golangci-lint (new issues only on PRs)
+        if: github.event_name == 'pull_request'
+        uses: golangci/golangci-lint-action@9fae48acfc02a90574d7c304a1758ef9895495fa # v7
+        with:
+          working-directory: linear-erp/backend
+          only-new-issues: true
+          args: --config .golangci.yml
 
   check-web-ml-arch:
     runs-on: ubuntu-latest
@@ -43,10 +51,11 @@ jobs:
       run:
         working-directory: linear-erp
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           path: linear-erp
-      - uses: actions/checkout@v4
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: LinearBits/linear-bits
           ref: main
@@ -54,16 +63,21 @@ jobs:
           sparse-checkout: |
             packages/arch-tools
             packages/sdk/src
+            scripts/check-case-hazards.mjs
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           # The workspace's pinned Node (sparse checkouts keep root files).
           node-version-file: linear-bits/.nvmrc
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.12'
       - run: node scripts/check-arch.mjs
+      - run: node ../linear-bits/scripts/check-case-hazards.mjs --root .
       # build-erp-fields needs the host's prettier; the host's ERP test lane
       # checks those files (kit/filterFields.test.ts).
       - run: node scripts/generators/build-erp-packs.mjs --check
+      - run: node addons/check-preview-notices.mjs
+      # Note: addon unit tests (`addons/*/test/*.test.mjs`) import built `dist/` outputs;
+      # run them in a job that installs deps and builds each addon.
       - run: python3 ml/services/erp/tests/test_architecture.py

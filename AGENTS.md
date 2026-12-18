@@ -11,6 +11,17 @@ This repository owns the Linear ERP suite:
 - `scripts/generators/`: `build-erp-packs.mjs` (add-on data embedded in the Go build and seed) and `build-erp-fields.mjs` (per-suite list field kits); run `make generated` to check both
 - `ml/services/erp/`: the ERP ML service
 
+## Task → skill routing
+
+| Task | Load / read first | Focused check |
+| --- | --- | --- |
+| Go style, errors, security | `.agents/skills/golang-code-style`, `golang-error-handling`, `golang-security` | `make backend-vet` (plus `golangci-lint run` in `backend/`) |
+| Go tests & architecture | `.agents/skills/golang-testing` | `make backend-arch && make backend-test` |
+| SQL & migrations | `.agents/skills/supabase-postgres-best-practices` | `GOWORK=off go -C backend test ./internal/quality -run TestSchema` |
+| React components & hooks | `.agents/skills/vercel-react-best-practices` | `npm --prefix ../linear-bits/web run test:erp -- <file>` |
+| Add-ons (`addons/*`) | `addons/README.md` | `node addons/check-preview-notices.mjs` |
+| ML service (`ml/`) | `.agents/skills/python-testing-patterns` | `python3 ml/services/erp/tests/test_architecture.py` |
+
 ## Cross-repository boundaries
 
 - Keep this checkout beside `../linear-bits`.

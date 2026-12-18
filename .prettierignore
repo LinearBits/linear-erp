@@ -5,4 +5,4 @@ coverage
 .cache
 addons/*/preview
 backend/bin
-packages/erp-shared/src/generated
+packages/erp-shared/**/*.generated.ts
