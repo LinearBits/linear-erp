@@ -1,13 +1,25 @@
 import { useId, useMemo, useState, type PointerEvent } from 'react';
 import { chromeText, cn } from '@linearbits/sdk/ui';
-import { dayLongLabel } from '@erp/kit/days';
+import { dayLongLabel, isIsoDay } from '@erp/kit/days';
 import { formatCount } from '@erp/kit/format';
 import { labelIndices, nearestIndex, trendGeometry, type TrendPoint } from '@erp/kit/trendChart';
 
-const ISO_DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
-
 function pointLongLabel(point: TrendPoint): string {
-  return ISO_DAY_RE.test(point.date) ? dayLongLabel(point.date) : point.date || point.label;
+  return isIsoDay(point.date) ? dayLongLabel(point.date) : point.date || point.label;
+}
+
+function periodAriaWord(periodLabel: string): string {
+  if (periodLabel === 'hour') return 'hourly';
+  if (periodLabel === 'week') return 'weekly';
+  if (periodLabel === 'day') return 'daily';
+  return periodLabel.toLowerCase();
+}
+
+function periodColumnHeader(periodLabel: string): string {
+  if (periodLabel === 'hour') return 'Hour';
+  if (periodLabel === 'week') return 'Week';
+  if (periodLabel === 'day') return 'Day';
+  return periodLabel;
 }
 
 /**
@@ -21,6 +33,7 @@ export function TrendChart({
   valueLabel,
   formatValue,
   formatAxis,
+  periodLabel = 'day',
 }: {
   readonly points: readonly TrendPoint[];
   readonly title: string;
@@ -28,6 +41,8 @@ export function TrendChart({
   readonly valueLabel: string;
   readonly formatValue: (value: number) => string;
   readonly formatAxis: (value: number) => string;
+  /** Bucket noun for screen-reader labels and the hidden table header (`day`, `hour`, `week`). */
+  readonly periodLabel?: string | undefined;
 }) {
   const id = useId();
   const geometry = useMemo(() => trendGeometry(points), [points]);
@@ -81,7 +96,7 @@ export function TrendChart({
               min={0}
               max={lastIndex}
               value={index}
-              aria-label={`Explore daily ${valueLabel.toLowerCase()}`}
+              aria-label={`Explore ${periodAriaWord(periodLabel)} ${valueLabel.toLowerCase()}`}
               aria-valuetext={`${pointLongLabel(keyedPoint)}, ${formatValue(keyedPoint.value)}`}
               onFocus={() => setKeyboardFocused(true)}
               onBlur={() => setKeyboardFocused(false)}
@@ -184,14 +199,14 @@ export function TrendChart({
         <caption>{title}</caption>
         <thead>
           <tr>
-            <th scope="col">Day</th>
+            <th scope="col">{periodColumnHeader(periodLabel)}</th>
             <th scope="col">{valueLabel}</th>
             <th scope="col">Sales</th>
           </tr>
         </thead>
         <tbody>
-          {points.map((point) => (
-            <tr key={point.date}>
+          {points.map((point, pointIndex) => (
+            <tr key={`${point.date}-${pointIndex}`}>
               <th scope="row">{pointLongLabel(point)}</th>
               <td>{formatValue(point.value)}</td>
               <td>{formatCount(point.count)}</td>

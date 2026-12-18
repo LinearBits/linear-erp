@@ -79,6 +79,7 @@ export function UnifiedLink({
   alias,
   aliases,
   exact = false,
+  isActive,
   context = false,
   hue,
   title,
@@ -90,6 +91,7 @@ export function UnifiedLink({
   readonly alias?: string | undefined;
   readonly aliases?: readonly string[] | undefined;
   readonly exact?: boolean | undefined;
+  readonly isActive?: ((pathname: string, search: string) => boolean) | undefined;
   readonly context?: boolean | undefined;
   readonly hue?: string | undefined;
   readonly title?: string | undefined;
@@ -97,15 +99,19 @@ export function UnifiedLink({
   readonly onSelect: (href: string) => void;
   readonly children: ReactNode;
 }) {
-  const currentPath = useSyncExternalStore(
+  const currentLocation = useSyncExternalStore(
     subscribeAppLocation,
-    () => window.location.pathname,
+    () => `${window.location.pathname}${window.location.search}`,
     () => '/',
   );
-  const active =
-    isHrefActive(currentPath, href, exact) ||
-    Boolean(alias && isHrefActive(currentPath, alias, exact)) ||
-    Boolean(aliases?.some((candidate) => isHrefActive(currentPath, candidate, exact)));
+  const qIdx = currentLocation.indexOf('?');
+  const currentPath = qIdx >= 0 ? currentLocation.slice(0, qIdx) : currentLocation;
+  const currentSearch = qIdx >= 0 ? currentLocation.slice(qIdx) : '';
+  const active = isActive
+    ? isActive(currentPath, currentSearch)
+    : isHrefActive(currentPath, href, exact) ||
+      Boolean(alias && isHrefActive(currentPath, alias, exact)) ||
+      Boolean(aliases?.some((candidate) => isHrefActive(currentPath, candidate, exact)));
   return (
     <a
       href={href}

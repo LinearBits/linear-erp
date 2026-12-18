@@ -50,6 +50,30 @@ interface TrackNavItem {
   readonly exact?: boolean | undefined;
   readonly alias?: string | undefined;
   readonly aliases?: readonly string[] | undefined;
+  readonly isActive?: ((pathname: string, search: string) => boolean) | undefined;
+}
+
+function cleanRailPath(pathname: string): string {
+  const clean = pathname.split(/[?#]/)[0] ?? '/';
+  return clean.length > 1 && clean.endsWith('/') ? clean.slice(0, -1) : clean || '/';
+}
+
+function isCompanyPrepActive(pathname: string, search: string): boolean {
+  const path = cleanRailPath(pathname);
+  if (path === '/company-prep' || path.startsWith('/company-prep/')) return true;
+  if (path !== '/learn/plans') return false;
+  const params = new URLSearchParams(search);
+  if (params.has('company')) return true;
+  const view = params.get('practiceView');
+  return view === 'companies' || view === null;
+}
+
+function isPlansDojosActive(pathname: string, search: string): boolean {
+  const path = cleanRailPath(pathname);
+  if (path === '/learn/dojo' || path.startsWith('/learn/dojo/')) return true;
+  if (path.startsWith('/learn/plans/')) return true;
+  if (path !== '/learn/plans') return false;
+  return !isCompanyPrepActive(pathname, search);
 }
 
 const TECH_PREP_CORE_ITEMS: readonly TrackNavItem[] = [
@@ -79,14 +103,16 @@ const TECH_PREP_STUDY_ITEMS: readonly TrackNavItem[] = [
     label: 'Company Prep',
     href: '/learn/plans?practiceView=companies',
     alias: '/company-prep',
+    isActive: isCompanyPrepActive,
     icon: Building2,
     hue: 'indigo',
   },
   {
     id: 'plans-dojos',
     label: 'Plans & Dojos',
-    href: '/learn/plans',
+    href: '/learn/plans?practiceView=sets',
     aliases: ['/learn/dojo', '/learn/dojo/duel', '/learn/dojo/quiz'],
+    isActive: isPlansDojosActive,
     icon: ListChecks,
     hue: 'teal',
   },
@@ -231,6 +257,7 @@ function RailItemLink({
         exact={Boolean(item.exact || exactForCourses)}
         alias={item.alias}
         aliases={item.aliases}
+        isActive={item.isActive}
         hue={item.hue}
         onSelect={onSelect}
         className={collapsed ? 'w-8 justify-center px-0' : undefined}

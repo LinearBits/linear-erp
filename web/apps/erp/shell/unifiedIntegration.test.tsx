@@ -682,4 +682,26 @@ describe('Unified ERP shell integration', () => {
     const skeleton = skeletonView.container.querySelector<HTMLElement>('[data-erp-rail-skeleton]');
     expect(skeleton?.style.width).toBe('var(--studio-rail-w, 13.5rem)');
   });
+
+  it.each([
+    ['/learn/plans?practiceView=companies', 'Company Prep', null],
+    ['/learn/plans?company=google', 'Company Prep', null],
+    ['/learn/plans', 'Company Prep', null],
+    ['/learn/plans?practiceView=sets', null, 'Plans & Dojos'],
+    ['/learn/plans?practiceView=sessions', null, 'Plans & Dojos'],
+    ['/learn/plans/plan-123', null, 'Plans & Dojos'],
+    ['/learn/dojo', null, 'Plans & Dojos'],
+  ])(
+    'highlights only one of Company Prep or Plans & Dojos at %s',
+    (url, expectedCompany, expectedPlans) => {
+      window.history.replaceState(null, '', url);
+      render(<ErpSidebarContent collapsed={false} />);
+      expect(screen.getByRole('link', { name: 'Company Prep' }).getAttribute('aria-current')).toBe(
+        expectedCompany ? 'page' : null,
+      );
+      expect(screen.getByRole('link', { name: 'Plans & Dojos' }).getAttribute('aria-current')).toBe(
+        expectedPlans ? 'page' : null,
+      );
+    },
+  );
 });
