@@ -53,6 +53,7 @@ export interface PairedTerminal {
   readonly deviceId: string;
   readonly registerId: string;
   readonly registerName: string;
+  readonly warehouseId: string;
   readonly tenantId: string;
   readonly companyId: string;
   /** When the device token runs out (epoch seconds); 0 when not said. */
@@ -64,6 +65,7 @@ function pairedTerminal(raw: Record<string, unknown> | null): PairedTerminal {
     deviceId: text(raw?.['device_id']),
     registerId: text(raw?.['register_id']),
     registerName: text(raw?.['register_name']),
+    warehouseId: text(raw?.['warehouse_id']),
     tenantId: text(raw?.['tenant_id']),
     companyId: text(raw?.['company_id']),
     expiresAt: epoch(raw?.['expires_at'] ?? raw?.['device_expires_at']),
@@ -157,4 +159,30 @@ export async function refreshCashierSession(
 /** Signs the cashier out; the terminal stays paired. */
 export async function cashierLogout(sessionToken: string): Promise<void> {
   await post('/pos/sessions/cashier-logout', { session_token: sessionToken });
+}
+
+export interface TerminalCashier {
+  readonly userId: string;
+  readonly employeeId: string;
+  readonly fullName: string;
+  readonly roleTier: string;
+  readonly badgeIds: readonly string[];
+}
+
+/** Lists PIN-enrolled cashiers eligible to sign in at this paired terminal. */
+export async function fetchTerminalCashiers(): Promise<readonly TerminalCashier[]> {
+  const raw = await post<Record<string, unknown> | null>('/pos/device/cashier-bundle');
+  const list = Array.isArray(raw?.['cashiers']) ? raw['cashiers'] : [];
+  return list
+    .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+    .map((item) => ({
+      userId: text(item['user_id']),
+      employeeId: text(item['employee_id']),
+      fullName: text(item['full_name']) || 'Cashier',
+      roleTier: text(item['role_tier']) || 'cashier',
+      badgeIds: Array.isArray(item['badge_ids'])
+        ? item['badge_ids'].filter((b): b is string => typeof b === 'string' && b.trim() !== '')
+        : [],
+    }))
+    .filter((c) => c.userId !== '');
 }

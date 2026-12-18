@@ -83,7 +83,8 @@ export function DecisionTablesTab({
   readonly onToTree?: (() => void) | undefined;
   /** Decides a scenario on the tree as drawn, with its trace; absent, scenarios cannot run. */
   readonly onEvaluateDraft?:
-    ((content: unknown, input: Record<string, unknown>) => Promise<unknown>) | undefined;
+    | ((content: unknown, input: Record<string, unknown>) => Promise<unknown>)
+    | undefined;
   /** A request the rule accepts, to start a scenario from. */
   readonly scenario?: Readonly<Record<string, unknown>> | undefined;
   /** Row-level lint diagnostics keyed by 1-based row number. */

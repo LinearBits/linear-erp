@@ -68,3 +68,33 @@ func TestClampRowLimit(t *testing.T) {
 		t.Errorf("over limit = %d, want %d", got, maxRowLimit)
 	}
 }
+
+func TestIsRowReturningSQLAndReadOnlyAnnotations(t *testing.T) {
+	for _, q := range []string{
+		"SELECT 1",
+		"-- leading note\nSELECT id FROM users",
+		"/* block */\nWITH c AS (SELECT 1) SELECT * FROM c",
+		"VALUES (1), (2)",
+		"TABLE users",
+		"UPDATE users SET a = 1 RETURNING id",
+	} {
+		if !isRowReturningSQL(q) {
+			t.Errorf("expected row-returning SQL for %q", q)
+		}
+	}
+	for _, q := range []string{
+		"INSERT INTO users (id) VALUES (1)",
+		"-- note\nDELETE FROM users",
+	} {
+		if isRowReturningSQL(q) {
+			t.Errorf("expected non-row-returning SQL for %q", q)
+		}
+	}
+	t.Setenv("MCP_ALLOW_WRITES", "")
+	for _, tool := range getToolsList() {
+		ann, ok := tool["annotations"].(map[string]any)
+		if !ok || ann["readOnlyHint"] != true {
+			t.Errorf("expected readOnlyHint=true on %v when writes disabled, got %#v", tool["name"], tool["annotations"])
+		}
+	}
+}

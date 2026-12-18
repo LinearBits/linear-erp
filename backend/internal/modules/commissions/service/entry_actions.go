@@ -46,6 +46,8 @@ type MarkCommissionEntriesPaidInput struct {
 	IDs           []string `json:"ids"`
 	PaymentMethod string   `json:"payment_method"`
 	Reference     string   `json:"reference"`
+	RegisterID    string   `json:"register_id,omitempty"`
+	SessionID     string   `json:"session_id,omitempty"`
 }
 
 // VoidCommissionEntriesInput is the payload of voidCommissionEntries.
@@ -73,9 +75,10 @@ type CommissionEntriesActionResult struct {
 }
 
 type entryTransition struct {
-	patch    map[string]any
-	journals []plugincaps.JournalEntryRequest
-	done     bool
+	patch      map[string]any
+	journals   []plugincaps.JournalEntryRequest
+	drawerReqs []plugincaps.AdjustRegisterCashOpsRequest
+	done       bool
 }
 
 // ApproveCommissionEntries moves pending entries to approved and accrues them.
@@ -150,6 +153,14 @@ func (s *Service) MarkCommissionEntriesPaid(ctx context.Context, in MarkCommissi
 		return CommissionEntriesActionResult{}, apperr.Validation("payment_method must be cash or bank")
 	}
 	reference := strings.TrimSpace(in.Reference)
+	registerID := strings.TrimSpace(in.RegisterID)
+	sessionID := strings.TrimSpace(in.SessionID)
+	if method == "cash" && (registerID == "") != (sessionID == "") {
+		return CommissionEntriesActionResult{}, apperr.Validation("register_id and session_id must both be provided when paying commissions from a POS drawer")
+	}
+	if method == "cash" && registerID != "" && sessionID != "" && s.posOps == nil {
+		return CommissionEntriesActionResult{}, apperr.Validation("POS register drawer integration is unavailable")
+	}
 	ids, err := s.prepareEntryAction(ctx, in.IDs, "paying")
 	if err != nil {
 		return CommissionEntriesActionResult{}, err
@@ -190,6 +201,23 @@ func (s *Service) MarkCommissionEntriesPaid(ctx context.Context, in MarkCommissi
 		if j := commissionJournal(ctx, e, now, decimals, "commission-pay:", "Commission paid", acctCommissionsPayable, cashAccount); j != nil {
 			j.ReferenceNumber = reference
 			t.journals = append(t.journals, *j)
+		}
+		if method == "cash" && registerID != "" && sessionID != "" && e.Amount > 0 && s.posOps != nil {
+			scope := tenant.FromContext(ctx)
+			t.drawerReqs = append(t.drawerReqs, plugincaps.AdjustRegisterCashOpsRequest{
+				RegisterID:      registerID,
+				SessionID:       sessionID,
+				Type:            "commission_payout",
+				Amount:          money.Round(e.Amount, decimals),
+				Reason:          "commission_payout",
+				TenantID:        scope.TenantID,
+				CompanyID:       scope.CompanyID,
+				ReferenceType:   "commission_payout",
+				ReferenceID:     e.ID,
+				ReferenceNumber: reference,
+				Notes:           "Commission payout " + e.ID,
+				IdempotencyKey:  "commission-payout-cash:" + e.ID,
+			})
 		}
 		return t, nil
 	}
@@ -357,6 +385,11 @@ func (s *Service) runEntryAction(ctx context.Context, action string, ids []strin
 			for _, j := range t.journals {
 				if postErr := s.postJournal(txCtx, j); postErr != nil {
 					return postErr
+				}
+			}
+			for _, req := range t.drawerReqs {
+				if _, cashErr := s.posOps.AdjustRegisterCash(txCtx, req); cashErr != nil {
+					return cashErr
 				}
 			}
 			before := maps.Clone(row)

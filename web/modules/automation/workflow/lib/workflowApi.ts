@@ -176,6 +176,7 @@ export interface WorkflowRevision {
   readonly status: string;
   readonly summary: string;
   readonly createdAt: string;
+  readonly content?: unknown;
 }
 
 export async function listWorkflowRevisions(

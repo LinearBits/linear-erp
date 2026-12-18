@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
-import { apiUrl } from '@linearbits/shared/api/request';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { probeBackend } from '@/lib/network/backendStatus';
 import {
   getClockSkewState,
   subscribeClockSkew,
@@ -10,7 +10,10 @@ const CLOCK_SKEW_DISMISSED_KEY = 'lb:erp:clock-skew-dismissed';
 
 function readDismissed(): boolean {
   try {
-    return typeof sessionStorage !== 'undefined' && sessionStorage.getItem(CLOCK_SKEW_DISMISSED_KEY) === '1';
+    return (
+      typeof sessionStorage !== 'undefined' &&
+      sessionStorage.getItem(CLOCK_SKEW_DISMISSED_KEY) === '1'
+    );
   } catch {
     return false;
   }
@@ -48,11 +51,7 @@ export function useErpResilience(): ErpResilienceState {
   const [reconnectedRecently, setReconnectedRecently] = useState(false);
   const [clockSkewDismissed, setClockSkewDismissed] = useState<boolean>(readDismissed);
 
-  const clockSkew = useSyncExternalStore(
-    subscribeClockSkew,
-    getClockSkewState,
-    getClockSkewState,
-  );
+  const clockSkew = useSyncExternalStore(subscribeClockSkew, getClockSkewState, getClockSkewState);
 
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
@@ -77,25 +76,30 @@ export function useErpResilience(): ErpResilienceState {
     };
   }, []);
 
+  const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
+    };
+  }, []);
+
   const retryConnection = useCallback(async (): Promise<boolean> => {
-    if (typeof fetch === 'undefined') return true;
     setCheckingConnection(true);
     try {
-      const response = await fetch(apiUrl('/api/health'), {
-        method: 'GET',
-        cache: 'no-store',
-        credentials: 'include',
-      });
-      const reachable = response.status > 0 && response.status < 500;
+      const reachable = await probeBackend();
       if (reachable) {
         setIsOnline(true);
         setReconnectedRecently(true);
-        window.setTimeout(() => setReconnectedRecently(false), 3500);
+        if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
+        retryTimerRef.current = setTimeout(() => {
+          retryTimerRef.current = null;
+          setReconnectedRecently(false);
+        }, 3500);
+      } else if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        setIsOnline(false);
       }
       return reachable;
-    } catch {
-      setIsOnline(false);
-      return false;
     } finally {
       setCheckingConnection(false);
     }

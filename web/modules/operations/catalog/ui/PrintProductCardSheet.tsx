@@ -66,7 +66,11 @@ export function PrintProductCardSheet({
       >
         <div className="flex items-start gap-4">
           <span className="size-20 shrink-0 overflow-hidden rounded-lg border border-edge bg-panel2">
-            <ProductThumb name={name} image={str(product['image_url'])} monogramClassName="text-2xl" />
+            <ProductThumb
+              name={name}
+              image={str(product['image_url'])}
+              monogramClassName="text-2xl"
+            />
           </span>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
@@ -78,9 +82,7 @@ export function PrintProductCardSheet({
               </span>
             </div>
             <h3 className="mt-1 text-base font-semibold text-ink">{name}</h3>
-            {categoryName && (
-              <p className={cn(chromeText.xs, 'text-ink3')}>{categoryName}</p>
-            )}
+            {categoryName && <p className={cn(chromeText.xs, 'text-ink3')}>{categoryName}</p>}
           </div>
         </div>
 
@@ -89,7 +91,9 @@ export function PrintProductCardSheet({
             <p className={cn(chromeText.xs, 'tracking-wide text-ink3 uppercase')}>Price</p>
             <p className="text-xl font-bold text-ink tabular-nums">
               {price}
-              {unit && <span className={cn(chromeText.xs, 'font-normal text-ink3')}> / {unit}</span>}
+              {unit && (
+                <span className={cn(chromeText.xs, 'font-normal text-ink3')}> / {unit}</span>
+              )}
             </p>
           </div>
           {sku && (
@@ -106,7 +110,11 @@ export function PrintProductCardSheet({
 
         {barcode && (
           <div className="mt-4 flex flex-col items-center rounded-lg border border-edge/70 bg-white p-3">
-            <Barcode value={barcode} className="h-12 w-full max-w-xs" title={`Barcode ${barcode}`} />
+            <Barcode
+              value={barcode}
+              className="h-12 w-full max-w-xs"
+              title={`Barcode ${barcode}`}
+            />
             <span className="mt-1 font-mono text-xs tracking-widest text-neutral-800">
               {barcode}
             </span>

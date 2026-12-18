@@ -132,7 +132,10 @@ export default function NewPurchaseOrderPage() {
                         onChange={(event) => setExpected(event.target.value)}
                       />
                     </Field>
-                    <div className="flex flex-wrap items-center gap-1" aria-label="Expected date shortcuts">
+                    <div
+                      className="flex flex-wrap items-center gap-1"
+                      aria-label="Expected date shortcuts"
+                    >
                       {PO_EXPECTED_CHIPS.map((chip) => {
                         const targetDate = expectedDateIn(chip.days);
                         const active = expected === targetDate;

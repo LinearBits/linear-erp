@@ -1,4 +1,4 @@
-import { ClipboardList, PackageCheck, ShoppingCart, Truck } from 'lucide-react';
+import { ClipboardList, PackageCheck, ShoppingCart, Table2, Truck } from 'lucide-react';
 import { ErpPage } from '@erp/components/ErpPage';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { erpModulePath } from '@erp/erpPaths';
@@ -51,6 +51,12 @@ export default function PurchasingSettingsPage() {
       icon: PackageCheck,
     });
   }
+  links.push({
+    to: `${erpModulePath('workflow', 'logic-studio')}?rule=purchasing.po_policy`,
+    label: 'Purchasing decision tables',
+    description: 'Edit PO spending thresholds, RFQ triggers and variance rules in Logic Studio.',
+    icon: Table2,
+  });
 
   return (
     <ErpPage

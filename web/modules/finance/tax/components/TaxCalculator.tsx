@@ -1,14 +1,30 @@
 import { useId, useState, type Ref } from 'react';
 import { Calculator } from 'lucide-react';
 import { chromeText, cn, Field, INPUT_CLS, Skeleton, TextInput } from '@linearbits/sdk/ui';
+import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpStack } from '@erp/components/PageKit';
+import { ruleStudioPath } from '@erp/components/automationIndex';
 import type { TaxCalculatorInputs } from '../hooks/useTaxCalculatorInputs';
 import { formatPercent } from '../lib/format';
 import { quoteTax, type TaxRuleRow, type ZoneCoverage } from '../lib/taxCoverage';
 
-/** A typed net amount ("1,250.50"), or null when it is not a number of zero or more. */
+/** A typed net amount ("1,250.50" or "1.250,50" or "12,50"), or null when invalid. */
 function netAmount(text: string): number | null {
-  const net = Number(text.replace(/[\s,]/g, ''));
+  const cleaned = text.replace(/\s+/g, '');
+  if (!cleaned) return null;
+  let normalized = cleaned;
+  const lastComma = cleaned.lastIndexOf(',');
+  const lastDot = cleaned.lastIndexOf('.');
+  if (lastComma > -1 && lastDot > -1) {
+    normalized =
+      lastComma > lastDot
+        ? cleaned.replace(/\./g, '').replace(',', '.')
+        : cleaned.replace(/,/g, '');
+  } else if (lastComma > -1) {
+    const afterComma = cleaned.length - lastComma - 1;
+    normalized = afterComma === 3 ? cleaned.replace(/,/g, '') : cleaned.replace(',', '.');
+  }
+  const net = Number(normalized);
   return Number.isFinite(net) && net >= 0 ? net : null;
 }
 
@@ -143,6 +159,14 @@ export function TaxCalculator({
           <div className="flex flex-wrap items-baseline justify-between gap-2 py-2">
             <dt className="text-ink3">Total with tax</dt>
             <dd className="erp-num m-0 text-ink2">{money(quote.gross)}</dd>
+          </div>
+          <div className="flex items-center justify-between gap-2 py-2 text-xs">
+            <span className="text-ink3">
+              {zones.find((z) => z.zone.id === quoteZone)?.zone.isDefault === false
+                ? 'Preview only — non-default zones need a tax rule override.'
+                : 'Uses active tax zone rules.'}
+            </span>
+            <ButtonLink to={ruleStudioPath('tax.determine_rate')}>Tax policy</ButtonLink>
           </div>
         </dl>
       ) : zones.length === 0 ? (

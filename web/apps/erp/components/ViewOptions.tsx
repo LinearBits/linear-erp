@@ -1,11 +1,5 @@
 import type { ReactNode } from 'react';
-import {
-  ChevronsDownUp,
-  ChevronsUpDown,
-  RotateCcw,
-  Shield,
-  SlidersHorizontal,
-} from 'lucide-react';
+import { ChevronsDownUp, ChevronsUpDown, RotateCcw, Shield, SlidersHorizontal } from 'lucide-react';
 import { chromeText, cn, focusRing, RADIUS_CTRL } from '@linearbits/sdk/ui';
 import { ErpMenu } from '@erp/components/ErpMenu';
 import { openErpRoleAccess } from '@erp/hooks/erpEvents';
@@ -113,11 +107,6 @@ export function ViewOptions({ registry }: { readonly registry: SectionRegistry |
               hint="Shift K"
               checked={prefs.showKpis}
               onChange={(showKpis) => updateErpPrefs((p) => ({ ...p, showKpis }))}
-            />
-            <ErpSwitch
-              label="Slim header on scroll"
-              checked={prefs.condenseHeader}
-              onChange={(condenseHeader) => updateErpPrefs((p) => ({ ...p, condenseHeader }))}
             />
             <ErpSwitch
               label="Focus mode"

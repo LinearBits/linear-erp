@@ -42,16 +42,14 @@ export default function KdsPage() {
   const [fullscreen, setFullscreen] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const tickets = useErpResource(
-    `pos:kds:${station}:${includeServed ? '1' : '0'}`,
-    (signal) =>
-      getActiveKitchenTickets(
-        {
-          station: station === 'all' ? undefined : station,
-          includeServed,
-        },
-        signal,
-      ),
+  const tickets = useErpResource(`pos:kds:${station}:${includeServed ? '1' : '0'}`, (signal) =>
+    getActiveKitchenTickets(
+      {
+        station: station === 'all' ? undefined : station,
+        includeServed,
+      },
+      signal,
+    ),
   );
 
   const reloadRef = useRef(tickets.reload);
@@ -95,7 +93,9 @@ export default function KdsPage() {
             />
             <Btn
               variant={fullscreen ? 'primary' : 'quiet'}
-              icon={fullscreen ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />}
+              icon={
+                fullscreen ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />
+              }
               onClick={() => setFullscreen((v) => !v)}
             >
               {fullscreen ? 'Exit KDS fullscreen' : 'Fullscreen KDS'}
@@ -123,7 +123,11 @@ export default function KdsPage() {
             }
             end={
               <div className="flex flex-wrap items-center gap-4">
-                <ErpSwitch checked={autoRefresh} onChange={setAutoRefresh} label="10s auto-refresh" />
+                <ErpSwitch
+                  checked={autoRefresh}
+                  onChange={setAutoRefresh}
+                  label="10s auto-refresh"
+                />
                 <ErpSwitch
                   checked={includeServed}
                   onChange={setIncludeServed}
@@ -133,7 +137,11 @@ export default function KdsPage() {
             }
           />
           {tickets.error && !tickets.data ? (
-            <LoadFailed title="Could not load kitchen queue" error={tickets.error} onRetry={tickets.reload} />
+            <LoadFailed
+              title="Could not load kitchen queue"
+              error={tickets.error}
+              onRetry={tickets.reload}
+            />
           ) : tickets.loading && !tickets.data ? (
             <Skeleton className="h-48 w-full" ariaLabel="Loading kitchen tickets" />
           ) : rows.length === 0 ? (
@@ -158,7 +166,8 @@ export default function KdsPage() {
                           {ticket.table_label || ticket.ticket_number}
                         </p>
                         <p className={cn(chromeText.xs, 'text-ink3')}>
-                          {ticket.ticket_number} · {ticket.station.toUpperCase()} · {ticket.course.toUpperCase()}
+                          {ticket.ticket_number} · {ticket.station.toUpperCase()} ·{' '}
+                          {ticket.course.toUpperCase()}
                           {ticket.fired_at ? ` · ${formatTime(ticket.fired_at)}` : ''}
                         </p>
                       </div>

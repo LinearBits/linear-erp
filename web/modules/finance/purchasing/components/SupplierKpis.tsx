@@ -50,7 +50,8 @@ export function SupplierKpis({
   readonly openItems: { readonly items?: OpenItem[]; readonly total?: number } | undefined;
   /** Undefined until the contracts load, or when the viewer may not see them. */
   readonly contractStates:
-    readonly { readonly state: ContractState; readonly daysLeft: number | null }[] | undefined;
+    | readonly { readonly state: ContractState; readonly daysLeft: number | null }[]
+    | undefined;
 }) {
   const summary = useMemo(() => orderSummary(orders, today), [orders, today]);
   const spend = useMemo(

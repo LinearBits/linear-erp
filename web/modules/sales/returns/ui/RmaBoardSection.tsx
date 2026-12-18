@@ -101,8 +101,9 @@ function RmaCard({ row, details }: { readonly row: ErpRecord; readonly details: 
             {String(row['reason'] ?? '')}
           </span>
           {eligibility && (
-            <span className={cn(chromeText.xs, 'text-ink2')} title={eligibility.reason}>
+            <span className={cn(chromeText.xs, 'text-ink2')}>
               {eligibility.label}
+              {eligibility.reason ? ` — ${eligibility.reason}` : ''}
             </span>
           )}
           <span className={cn(chromeText.xs, 'text-ink3 tabular-nums')}>

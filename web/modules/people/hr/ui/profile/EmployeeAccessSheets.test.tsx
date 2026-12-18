@@ -13,9 +13,15 @@ vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
   useToast: () => ({ push: vi.fn() }),
 }));
 vi.mock('@erp/components/RefPicker', () => ({
-  RefPicker: ({ value, onChange, label }: { value: string; onChange: (id: string) => void; label: string }) => (
-    <input aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} />
-  ),
+  RefPicker: ({
+    value,
+    onChange,
+    label,
+  }: {
+    value: string;
+    onChange: (id: string) => void;
+    label: string;
+  }) => <input aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} />,
 }));
 
 afterEach(() => {
@@ -39,7 +45,13 @@ describe('EmployeeAccessActions', () => {
   it('sets the employee their POS PIN', async () => {
     callErpFunction.mockResolvedValue({ status: 'ok' });
     render(
-      <EmployeeAccessActions record={record} name="Ana" canSetPin canLinkLogin={false} onChanged={vi.fn()} />,
+      <EmployeeAccessActions
+        record={record}
+        name="Ana"
+        canSetPin
+        canLinkLogin={false}
+        onChanged={vi.fn()}
+      />,
     );
     expect(screen.queryByRole('button', { name: /link login/i })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /set pos pin/i }));
@@ -47,7 +59,10 @@ describe('EmployeeAccessActions', () => {
     fireEvent.change(screen.getByLabelText(/repeat the pin/i), { target: { value: '4821' } });
     fireEvent.click(screen.getByRole('button', { name: /^set pin$/i }));
     await waitFor(() =>
-      expect(callErpFunction).toHaveBeenCalledWith('changeEmployeePIN', { employee_id: 'emp-1', new_pin: '4821' }),
+      expect(callErpFunction).toHaveBeenCalledWith('changeEmployeePIN', {
+        employee_id: 'emp-1',
+        new_pin: '4821',
+      }),
     );
   });
 
@@ -55,21 +70,36 @@ describe('EmployeeAccessActions', () => {
     callErpFunction.mockResolvedValue({ user: {} });
     const onChanged = vi.fn();
     render(
-      <EmployeeAccessActions record={record} name="Ana" canSetPin={false} canLinkLogin onChanged={onChanged} />,
+      <EmployeeAccessActions
+        record={record}
+        name="Ana"
+        canSetPin={false}
+        canLinkLogin
+        onChanged={onChanged}
+      />,
     );
     expect(screen.queryByRole('button', { name: /set pos pin/i })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /link login/i }));
     fireEvent.change(screen.getByLabelText('Login'), { target: { value: 'user-9' } });
     fireEvent.click(screen.getAllByRole('button', { name: /^link login$/i }).at(-1)!);
     await waitFor(() =>
-      expect(callErpFunction).toHaveBeenCalledWith('updateUser', { user_id: 'user-9', employee_id: 'emp-1' }),
+      expect(callErpFunction).toHaveBeenCalledWith('updateUser', {
+        user_id: 'user-9',
+        employee_id: 'emp-1',
+      }),
     );
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
   });
 
   it('shows nothing without either right', () => {
     const { container } = render(
-      <EmployeeAccessActions record={record} name="Ana" canSetPin={false} canLinkLogin={false} onChanged={vi.fn()} />,
+      <EmployeeAccessActions
+        record={record}
+        name="Ana"
+        canSetPin={false}
+        canLinkLogin={false}
+        onChanged={vi.fn()}
+      />,
     );
     expect(container.textContent).toBe('');
   });

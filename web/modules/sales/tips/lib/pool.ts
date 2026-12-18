@@ -68,15 +68,29 @@ export interface Owed {
   readonly oldest: string;
 }
 
-/** Unpaid, unvoided tips on or before `upTo`, summed per employee, largest first. */
+function normalizeCurrency(value: unknown): string {
+  return String(value ?? '')
+    .trim()
+    .toUpperCase();
+}
+
+/**
+ * Unpaid, unvoided tips on or before `upTo`, summed per employee, largest first.
+ * When `currency` is supplied, entries explicitly recorded in a different currency
+ * are excluded so mixed currencies are never summed together.
+ */
 export function owedByEmployee(
   entries: readonly ErpRecord[],
   upTo: string,
   decimals: number,
+  currency?: string,
 ): readonly Owed[] {
+  const target = normalizeCurrency(currency);
   const map = new Map<string, { count: number; minor: number; oldest: string }>();
   for (const entry of entries) {
     if (String(entry['status'] ?? '') !== 'unpaid' || entry['voided'] === true) continue;
+    const entryCurrency = normalizeCurrency(entry['currency']);
+    if (target && entryCurrency && entryCurrency !== target) continue;
     const day = String(entry['tip_date'] ?? '').slice(0, 10);
     if (upTo && day && day > upTo) continue;
     const id = String(entry['employee_id'] ?? '');
@@ -96,6 +110,27 @@ export function owedByEmployee(
       oldest: v.oldest,
     }))
     .sort((a, b) => b.total - a.total || a.employeeId.localeCompare(b.employeeId));
+}
+
+/** Counts unpaid, unvoided tips on or before `upTo` whose explicit currency differs from `currency`. */
+export function countExcludedCurrencies(
+  entries: readonly ErpRecord[],
+  upTo: string,
+  currency: string,
+): number {
+  const target = normalizeCurrency(currency);
+  if (!target) return 0;
+  let excluded = 0;
+  for (const entry of entries) {
+    if (String(entry['status'] ?? '') !== 'unpaid' || entry['voided'] === true) continue;
+    const entryCurrency = normalizeCurrency(entry['currency']);
+    if (!entryCurrency || entryCurrency === target) continue;
+    const day = String(entry['tip_date'] ?? '').slice(0, 10);
+    if (upTo && day && day > upTo) continue;
+    if (!String(entry['employee_id'] ?? '')) continue;
+    excluded += 1;
+  }
+  return excluded;
 }
 
 /**

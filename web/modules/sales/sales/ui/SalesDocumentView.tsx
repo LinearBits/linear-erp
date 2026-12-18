@@ -275,7 +275,9 @@ function DocumentScreen({
     try {
       const input = action.input ? { value: coerceFormValue(action.input, actionValue) } : {};
       const result = (await action.run(record, input)) as
-        Record<string, unknown> | null | undefined;
+        | Record<string, unknown>
+        | null
+        | undefined;
       toast.push(actionDoneText(action, result), 'success');
       invalidateErpResources(`entity:${spec.entity}:`);
       invalidateErpResources('entity:SalesOrder:');

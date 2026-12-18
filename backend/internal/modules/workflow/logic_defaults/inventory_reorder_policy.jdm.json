@@ -80,7 +80,7 @@
             "inpMax": "",
             "outLevel": "reorder_point",
             "outReorder": "true",
-            "outQty": "reorder_quantity > 0 ? reorder_quantity : (max_stock_level > 0 ? max_stock_level - on_hand : reorder_point * 2 - on_hand)",
+            "outQty": "(reorder_quantity ?? 0) > 0 ? reorder_quantity : ((max_stock_level ?? 0) > 0 ? max_stock_level - (on_hand ?? 0) : (reorder_point ?? 0) * 2 - (on_hand ?? 0))",
             "outPriority": "\"urgent\""
           },
           {
@@ -91,7 +91,7 @@
             "inpMax": "",
             "outLevel": "reorder_point",
             "outReorder": "true",
-            "outQty": "reorder_quantity > 0 ? reorder_quantity : (max_stock_level > 0 ? max_stock_level - on_hand : reorder_point * 2 - on_hand)",
+            "outQty": "(reorder_quantity ?? 0) > 0 ? reorder_quantity : ((max_stock_level ?? 0) > 0 ? max_stock_level - (on_hand ?? 0) : (reorder_point ?? 0) * 2 - (on_hand ?? 0))",
             "outPriority": "\"normal\""
           }
         ]

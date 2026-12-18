@@ -80,13 +80,15 @@ func TestSupportSLAPolicy_CustomerTierUpdateAndEscalate(t *testing.T) {
 		t.Fatalf("VIP lookup SLA = %+v", sla)
 	}
 
+	// Escalation preserves unrelated sla_policy metadata while refreshing targets.
+	doc["raw_payload"].(map[string]any)["sla_policy"].(map[string]any)["custom_note"] = "keep-me"
 	// Priority escalation recalculates targets from original opened_at.
 	if err := svc.EscalateSupportCase(context.Background(), doc); err != nil {
 		t.Fatal(err)
 	}
 	raw, _ = doc["raw_payload"].(map[string]any)
 	sla, _ = raw["sla_policy"].(map[string]any)
-	if doc["priority"] != "high" || sla["first_response_hours"] != 4.0 || sla["resolution_hours"] != 24.0 {
+	if doc["priority"] != "high" || sla["first_response_hours"] != 4.0 || sla["resolution_hours"] != 24.0 || sla["custom_note"] != "keep-me" {
 		t.Fatalf("escalated SLA = priority %v, %+v", doc["priority"], sla)
 	}
 

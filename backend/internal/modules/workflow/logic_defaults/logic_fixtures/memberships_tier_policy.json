@@ -1,0 +1,37 @@
+[
+  {
+    "name": "lapsed_member",
+    "label": "Expired over 60 days",
+    "description": "Drops lapsed memberships past 60 days to standard and blocks renewal.",
+    "input": { "points_balance": 2500, "lifetime_spend": 4000, "current_tier": "gold", "days_expired": 75 },
+    "expected": { "qualified_tier": "standard", "discount_pct": 0, "renewal_allowed": false, "grace_days": 30 }
+  },
+  {
+    "name": "platinum_tier",
+    "label": "Platinum qualification",
+    "description": "Qualifies members at 5,000+ points for Platinum (15% off).",
+    "input": { "points_balance": 5200, "lifetime_spend": 12000, "current_tier": "gold", "days_expired": 0 },
+    "expected": { "qualified_tier": "platinum", "discount_pct": 15, "renewal_allowed": true, "grace_days": 30 }
+  },
+  {
+    "name": "gold_tier",
+    "label": "Gold qualification",
+    "description": "Qualifies members at 2,000+ points for Gold (10% off).",
+    "input": { "points_balance": 2400, "lifetime_spend": 3000, "current_tier": "silver", "days_expired": 0 },
+    "expected": { "qualified_tier": "gold", "discount_pct": 10, "renewal_allowed": true, "grace_days": 30 }
+  },
+  {
+    "name": "silver_tier",
+    "label": "Silver qualification",
+    "description": "Qualifies members at 500+ points for Silver (5% off).",
+    "input": { "points_balance": 700, "lifetime_spend": 800, "current_tier": "standard", "days_expired": 0 },
+    "expected": { "qualified_tier": "silver", "discount_pct": 5, "renewal_allowed": true, "grace_days": 14 }
+  },
+  {
+    "name": "standard_tier",
+    "label": "Standard member",
+    "description": "Keeps newer members below 500 points in the standard tier.",
+    "input": { "points_balance": 100, "lifetime_spend": 100, "current_tier": "standard", "days_expired": 0 },
+    "expected": { "qualified_tier": "standard", "discount_pct": 0, "renewal_allowed": true, "grace_days": 14 }
+  }
+]

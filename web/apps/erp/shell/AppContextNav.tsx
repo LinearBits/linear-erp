@@ -19,6 +19,7 @@ import { isPlainLeftClick } from './AppLauncher';
 import { resolveAppContext, type AppContext, type AppSection } from './appContext';
 import { useLauncherApps } from './launcherApps';
 import { matchNavQuery } from './navSearch';
+import { filterModulesForProductMode, productModeForPathname } from '@/lib/navigation/productMode';
 import { ERP_MODULES } from './moduleRegistry';
 
 import '@erp/styles/erp.css';
@@ -35,7 +36,11 @@ type Open = (href: string) => void;
 function useAppContext(): AppContext | null {
   const apps = useLauncherApps();
   const pathname = useAppPathname();
-  return useMemo(() => resolveAppContext(apps, ERP_MODULES, pathname), [apps, pathname]);
+  const mode = productModeForPathname(pathname);
+  return useMemo(
+    () => resolveAppContext(apps, filterModulesForProductMode(ERP_MODULES, mode), pathname),
+    [apps, mode, pathname],
+  );
 }
 
 function follow(open: Open, href: string) {

@@ -1,0 +1,21 @@
+name: Validate pull request
+
+on:
+  pull_request:
+    types: [opened, labeled, unlabeled, synchronize, ready_for_review]
+
+permissions: {}
+
+jobs:
+  validate-pr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Block PRs labeled do-not-merge
+        if: contains(github.event.pull_request.labels.*.name, 'do-not-merge')
+        run: |
+          echo "PR blocked: label 'do-not-merge' is present."
+          exit 1
+      - name: Ready
+        if: ${{ success() }}
+        run: echo "PR validation passed."

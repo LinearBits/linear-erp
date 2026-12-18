@@ -16,9 +16,30 @@ describe('PivotDrilldownSheet & pivotCellRecords', () => {
     const rowDim = entity.dimensions[0]!;
     const colDim = entity.dimensions[1] ?? null;
     const records = [
-      { id: 'r1', invoice_number: 'INV-101', status: 'paid', total: 120, currency: 'USD', created_at: '2026-12-01' },
-      { id: 'r2', invoice_number: 'INV-102', status: 'paid', total: 80, currency: 'USD', created_at: '2026-12-02' },
-      { id: 'r3', invoice_number: 'INV-103', status: 'draft', total: 50, currency: 'USD', created_at: '2026-12-03' },
+      {
+        id: 'r1',
+        invoice_number: 'INV-101',
+        status: 'paid',
+        total: 120,
+        currency: 'USD',
+        created_at: '2026-12-01',
+      },
+      {
+        id: 'r2',
+        invoice_number: 'INV-102',
+        status: 'paid',
+        total: 80,
+        currency: 'USD',
+        created_at: '2026-12-02',
+      },
+      {
+        id: 'r3',
+        invoice_number: 'INV-103',
+        status: 'draft',
+        total: 50,
+        currency: 'USD',
+        created_at: '2026-12-03',
+      },
     ];
     const table = buildPivot(records, rowDim, colDim, { aggregate: 'count', field: null });
     const visibleCols = new Set(table.cols.map((c) => c.key).filter((k) => k !== OTHER_KEY));

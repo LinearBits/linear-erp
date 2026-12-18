@@ -7,6 +7,7 @@ import {
   DEFAULT_REPORT_RANGE,
   isReportRange,
   presetWindow,
+  type ReportGranularity,
   type ReportRange,
   type ReportWindow,
 } from './lib/salesReport';
@@ -48,11 +49,16 @@ export interface ReportRangeState {
  * custom range (`onApply`) clears.
  */
 export function useReportRange(
-  reset: { readonly onRange?: ParamPatch; readonly onApply?: ParamPatch } = {},
+  reset: {
+    readonly onRange?: ParamPatch;
+    readonly onApply?: ParamPatch;
+    readonly granularity?: ReportGranularity;
+  } = {},
 ): ReportRangeState {
   const [params, update] = useQueryPatch();
   const rawRange = params.get('range');
   const range: ReportRange = isReportRange(rawRange) ? rawRange : DEFAULT_REPORT_RANGE;
+  const granularity = reset.granularity ?? 'daily';
   const today = localIsoDay();
   const from = params.get('from') ?? '';
   const to = params.get('to') ?? '';
@@ -68,9 +74,9 @@ export function useReportRange(
   }
   const reportWindow = useMemo<ReportWindow | null>(() => {
     if (range !== 'custom') return presetWindow(range, today);
-    return customWindowProblem(from, to) ? null : { from, to };
-  }, [range, today, from, to]);
-  const draftProblem = customWindowProblem(draft.from, draft.to);
+    return customWindowProblem(from, to, granularity) ? null : { from, to };
+  }, [range, today, from, to, granularity]);
+  const draftProblem = customWindowProblem(draft.from, draft.to, granularity);
 
   const pickRange = (next: ReportRange) => {
     if (next === 'custom') {

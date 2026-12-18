@@ -4,7 +4,9 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"strings"
 
+	taxservice "github.com/LinearBits/linear-erp/internal/modules/tax/service"
 	"github.com/LinearBits/linear-erp/internal/modules/tax/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
@@ -233,6 +235,26 @@ func (p *taxCalculationPortAdapter) FinalizeDocumentTax(ctx context.Context, inp
 	if err != nil {
 		return nil, err
 	}
+	policy := taxservice.EvaluateTaxDetermineRate(
+		ctx,
+		conv.AsString(evaluated["country_code"]),
+		conv.AsString(evaluated["state_code"]),
+		conv.AsString(evaluated["channel"]),
+		conv.AsString(evaluated["product_category"]),
+		conv.ToBool(evaluated["customer_tax_exempt"]),
+		conv.ToFloat64(evaluated["shipping_amount"]) > 0,
+	)
+	if policy.UsedLogic {
+		if policy.ApplyZeroTax {
+			evaluated["apply_zero_tax"] = true
+			evaluated["shipping_taxable"] = false
+		} else if !policy.TaxableShipping {
+			evaluated["shipping_taxable"] = false
+		}
+		if policy.HasRateOverride && conv.ToBool(evaluated["shipping_taxable"]) {
+			evaluated["shipping_tax_rate"] = policy.RateOverridePct
+		}
+	}
 	result, err := finalizeDocumentTaxOutput(evaluated, decimals)
 	if err != nil {
 		return nil, err
@@ -247,6 +269,15 @@ func (p *taxCalculationPortAdapter) FinalizeDocumentTax(ctx context.Context, inp
 	for _, line := range lines {
 		taxes, _ := line["taxes"].([]map[string]any)
 		ruleLines = append(ruleLines, taxes...)
+	}
+	if shipTax := conv.ToFloat64(result["shipping_tax"]); shipTax > 0 {
+		if shipRuleID := strings.TrimSpace(conv.AsString(evaluated["shipping_tax_rule_id"])); shipRuleID != "" {
+			ruleLines = append(ruleLines, map[string]any{
+				"tax_rule_id": shipRuleID,
+				"tax_amount":  shipTax,
+				"tax_rate":    conv.ToFloat64(evaluated["shipping_tax_rate"]),
+			})
+		}
 	}
 	if err := p.PersistTaxEntriesForOrder(ctx, entityType, entityID, ruleLines); err != nil {
 		return nil, fmt.Errorf("persist tax entries: %w", err)

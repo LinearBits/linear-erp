@@ -183,8 +183,10 @@ const (
 func erpTemplateSpecs() []builtinTemplateSpec {
 	backoffice := erpBackofficeTemplateSpecs()
 	commerce := erpCommerceTemplateSpecs()
-	specs := make([]builtinTemplateSpec, 0, len(backoffice)+len(commerce))
+	rules := erpRuleDrivenTemplateSpecs()
+	specs := make([]builtinTemplateSpec, 0, len(backoffice)+len(commerce)+len(rules))
 	specs = append(specs, backoffice...)
 	specs = append(specs, commerce...)
+	specs = append(specs, rules...)
 	return specs
 }

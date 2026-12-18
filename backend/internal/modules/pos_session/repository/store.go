@@ -60,7 +60,8 @@ func (s *Store) tillStaff(ctx context.Context, q plugincaps.TillStaffQuery) ([]p
 // them) into e, the employees relation the till SQL reads.
 const tillStaffRecordsetSQL = `jsonb_to_recordset(%s::jsonb) AS e(
 		id text, user_id text, tenant_id text, company_id text, full_name text,
-		pos_role text, pos_pin_hash text, badge_id text, employment_status text, deleted_at timestamptz)`
+		pos_role text, pos_pin_hash text, badge_id text, employment_status text,
+		allowed_warehouse_ids text[], allowed_register_ids text[], deleted_at timestamptz)`
 
 func NewStore(rdb *redis.Client, db platformdb.Pool, deviceTTL time.Duration) *Store {
 	return &Store{Rdb: rdb, Db: db, DeviceTTL: deviceTTL}

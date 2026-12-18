@@ -59,7 +59,7 @@ const WIDTH_OPTIONS = [
   { value: 'contained', label: 'Centred' },
 ] as const satisfies readonly { value: ErpContentWidth; label: string }[];
 
-type ScreenSwitch = 'showLedes' | 'showKpis' | 'condenseHeader' | 'focusMode' | 'railFocus';
+type ScreenSwitch = 'showLedes' | 'showKpis' | 'focusMode' | 'railFocus';
 
 const SCREEN_SWITCHES: readonly {
   readonly key: ScreenSwitch;
@@ -68,11 +68,6 @@ const SCREEN_SWITCHES: readonly {
 }[] = [
   { key: 'showLedes', label: 'Page descriptions', hint: 'The line under each page title.' },
   { key: 'showKpis', label: 'Summary tiles', hint: 'The figures at the top of hubs and reports.' },
-  {
-    key: 'condenseHeader',
-    label: 'Slim header on scroll',
-    hint: 'The page header folds its description away as you scroll.',
-  },
   {
     key: 'focusMode',
     label: 'Focus mode',

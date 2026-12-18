@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { AlertTriangle, Boxes, PackageSearch, Scale, Warehouse } from 'lucide-react';
+import { AlertTriangle, Boxes, PackageSearch, Scale, Table2, Warehouse } from 'lucide-react';
 import { erpModulePath } from '@erp/erpPaths';
 import { formatCount } from '@erp/kit/format';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
@@ -51,6 +51,12 @@ const LINKS: readonly SettingsLink[] = [
     label: 'Stock adjustments',
     description: 'Adjustments waiting for approval.',
     icon: Scale,
+  },
+  {
+    to: `${erpModulePath('workflow', 'logic-studio')}?rule=inventory.reorder.policy`,
+    label: 'Inventory decision tables',
+    description: 'Edit reorder, adjustment and receiving variance rules in Logic Studio.',
+    icon: Table2,
   },
 ];
 

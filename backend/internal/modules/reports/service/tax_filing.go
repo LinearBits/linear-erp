@@ -89,9 +89,13 @@ func (s *DefaultReportService) GenerateTaxReport(ctx context.Context, req Genera
 			out, err = s.repo.Update(txCtx, "TaxReport", crud.Stringify(rows[0]["id"]), figures)
 			return err
 		}
+		reportCode := fmt.Sprintf("%s-%s", strings.ToUpper(reportType), start.Format("2006-01"))
+		if endDay, err := time.Parse(time.DateOnly, to); err == nil && endDay.Format("2006-01") != start.Format("2006-01") {
+			reportCode = fmt.Sprintf("%s-%s_%s", strings.ToUpper(reportType), start.Format("2006-01"), endDay.Format("2006-01"))
+		}
 		record := map[string]any{
 			"id": uuid.NewString(), "tenant_id": resolved.TenantID, "company_id": resolved.CompanyID,
-			"report_type": reportType, "report_code": fmt.Sprintf("%s-%s", strings.ToUpper(reportType), start.Format("2006-01")),
+			"report_type": reportType, "report_code": reportCode,
 			"period_start": from, "period_end": to, "status": "draft",
 		}
 		for k, v := range figures {

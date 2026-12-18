@@ -1,5 +1,10 @@
 import { erpModulePath } from '@erp/erpPaths';
-import { humanize, type ErpEntityAction, type ErpFieldOption, type ErpRecord } from '@erp/kit/entity';
+import {
+  humanize,
+  type ErpEntityAction,
+  type ErpFieldOption,
+  type ErpRecord,
+} from '@erp/kit/entity';
 import { RMA_ACTIONS } from '../actions';
 import { RMA_PRIORITIES } from '../statuses';
 
@@ -58,7 +63,9 @@ export interface RmaEligibilitySummary {
  * Summarizes `raw_payload.eligibility_policy` persisted when an RMA request
  * is submitted (restocking fee %, preferred resolution, auto-approval, reason).
  */
-export function rmaEligibilitySummary(row: ErpRecord | null | undefined): RmaEligibilitySummary | null {
+export function rmaEligibilitySummary(
+  row: ErpRecord | null | undefined,
+): RmaEligibilitySummary | null {
   if (!row) return null;
   let raw: unknown = row['raw_payload'];
   if (typeof raw === 'string') {
@@ -73,7 +80,10 @@ export function rmaEligibilitySummary(row: ErpRecord | null | undefined): RmaEli
   if (!pol || typeof pol !== 'object') return null;
   const policy = pol as Record<string, unknown>;
   const parts: string[] = [];
-  if (typeof policy['restocking_fee_pct'] === 'number' && Number.isFinite(policy['restocking_fee_pct'])) {
+  if (
+    typeof policy['restocking_fee_pct'] === 'number' &&
+    Number.isFinite(policy['restocking_fee_pct'])
+  ) {
     const fee = policy['restocking_fee_pct'];
     parts.push(fee > 0 ? `${fee}% restocking` : 'No restocking fee');
   }

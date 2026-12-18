@@ -21,6 +21,11 @@ vi.mock('@erp/shell/moduleRegistry', () => ({
       return <h1>Shared workflow {token}</h1>;
     },
   }),
+  loadPosTerminalPage: async () => ({
+    default: function PosTerminalFixture() {
+      return <h1>POS Terminal</h1>;
+    },
+  }),
 }));
 vi.mock('@erp/shell/ErpLayout', () => ({ ErpLayout: () => null }));
 vi.mock('@erp/shell/ErpRoutes', () => ({ ErpRoutes: () => null }));
@@ -98,7 +103,9 @@ it.each(['/erp/workflow/shared/demo-token', '/erp/workflow/share/demo-token'])(
 it('keeps the workflow designer behind the workspace gate', async () => {
   open('/erp/workflow/canvas/demo-workflow');
   expect(
-    await screen.findByRole('heading', { name: 'Workspace gate /erp/workflow/canvas/demo-workflow' }),
+    await screen.findByRole('heading', {
+      name: 'Workspace gate /erp/workflow/canvas/demo-workflow',
+    }),
   ).toBeTruthy();
 });
 

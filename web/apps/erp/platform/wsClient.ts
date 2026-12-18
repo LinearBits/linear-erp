@@ -37,8 +37,7 @@ export function parseErpWsFrames(raw: unknown): ErpWsEvent[] {
           ? (rawData as ErpWsEventData)
           : undefined;
       const topEntity = typeof parsed['entity'] === 'string' ? parsed['entity'].trim() : '';
-      const nestedEntity =
-        typeof data?.entity_name === 'string' ? data.entity_name.trim() : '';
+      const nestedEntity = typeof data?.entity_name === 'string' ? data.entity_name.trim() : '';
       const entity = topEntity || nestedEntity || undefined;
       events.push({
         ...(parsed as unknown as ErpWsEvent),
@@ -88,39 +87,92 @@ export function connectErpWebSocket(
   let retryTimer: ReturnType<typeof setTimeout> | null = null;
   let attempt = 0;
 
+  const isOffline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
+  const isHidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden';
+
+  const clearRetry = () => {
+    if (retryTimer) {
+      clearTimeout(retryTimer);
+      retryTimer = null;
+    }
+  };
+
   const buildUrl = () => {
     const params = new URLSearchParams({ tenant_id: selection.tenantId });
     if (selection.companyId) params.set('company_id', selection.companyId);
     return apiWebSocketUrl(`/api/v1/ws?${params.toString()}`);
   };
 
+  const scheduleReconnect = () => {
+    clearRetry();
+    if (closed || isOffline() || isHidden()) return;
+    const delayMs = Math.min(30_000, 1000 * 2 ** Math.min(attempt, 5));
+    attempt += 1;
+    retryTimer = setTimeout(() => {
+      retryTimer = null;
+      openSocket();
+    }, delayMs);
+  };
+
   const openSocket = () => {
-    if (closed) return;
-    socket = new WebSocket(buildUrl());
-    socket.onopen = () => {
+    if (closed || isOffline() || isHidden()) return;
+    if (
+      socket &&
+      (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)
+    ) {
+      return;
+    }
+    const current = new WebSocket(buildUrl());
+    socket = current;
+    current.onopen = () => {
       attempt = 0;
       onStatus?.(true);
     };
-    socket.onmessage = (msg) => {
+    current.onmessage = (msg) => {
       for (const event of parseErpWsFrames(msg.data)) {
         onEvent(event);
       }
     };
-    socket.onclose = () => {
+    current.onclose = () => {
+      if (socket === current) socket = null;
       onStatus?.(false);
-      if (closed) return;
-      const delayMs = Math.min(30_000, 1000 * 2 ** Math.min(attempt, 5));
-      attempt += 1;
-      retryTimer = setTimeout(openSocket, delayMs);
+      scheduleReconnect();
     };
   };
+
+  const onOnline = () => {
+    if (closed) return;
+    attempt = 0;
+    clearRetry();
+    openSocket();
+  };
+  const onOffline = () => {
+    clearRetry();
+    onStatus?.(false);
+  };
+  const onVisibilityChange = () => {
+    if (closed || isHidden() || isOffline()) return;
+    clearRetry();
+    openSocket();
+  };
+
+  window.addEventListener('online', onOnline);
+  window.addEventListener('offline', onOffline);
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', onVisibilityChange);
+  }
 
   openSocket();
 
   return {
     close: () => {
       closed = true;
-      if (retryTimer) clearTimeout(retryTimer);
+      clearRetry();
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
       socket?.close();
     },
   };

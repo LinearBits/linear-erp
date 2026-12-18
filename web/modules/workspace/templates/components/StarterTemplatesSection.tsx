@@ -52,8 +52,7 @@ export function StarterTemplatesSection({
     () =>
       visible.filter(
         (t) =>
-          t.defaultForKind &&
-          !installedNames.has(`${t.category}:${t.name.trim().toLowerCase()}`),
+          t.defaultForKind && !installedNames.has(`${t.category}:${t.name.trim().toLowerCase()}`),
       ),
     [installedNames, visible],
   );
@@ -75,12 +74,16 @@ export function StarterTemplatesSection({
       invalidateErpResources('entity:Template');
       invalidateErpResources('templates:');
       toast.push(
-        makeDefault ? `Installed ${tpl.name} as ${kindLabel(tpl.category).toLowerCase()} default` : `Installed ${tpl.name}`,
+        makeDefault
+          ? `Installed ${tpl.name} as ${kindLabel(tpl.category).toLowerCase()} default`
+          : `Installed ${tpl.name}`,
         'success',
       );
       onInstalled();
     } catch (err) {
-      setError(err instanceof Error && err.message ? err.message : `Could not install ${tpl.name}.`);
+      setError(
+        err instanceof Error && err.message ? err.message : `Could not install ${tpl.name}.`,
+      );
     } finally {
       setBusyId(null);
     }

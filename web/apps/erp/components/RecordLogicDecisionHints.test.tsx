@@ -41,7 +41,9 @@ describe('RecordLogicDecisionHints', () => {
       </MemoryRouter>,
     );
     const link = screen.getByRole('link', { name: /Tax Vat Exemption/i });
-    expect(link.getAttribute('href')).toContain('/erp/workflow/logic-studio?rule=tax.vat_exemption');
+    expect(link.getAttribute('href')).toContain(
+      '/erp/workflow/logic-studio?rule=tax.vat_exemption',
+    );
     expect(link.textContent).toContain('Zero-rated');
     expect(link.textContent).toContain('r4');
   });

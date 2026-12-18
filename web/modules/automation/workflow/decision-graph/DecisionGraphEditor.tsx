@@ -85,7 +85,8 @@ export function DecisionGraphEditor({
   /** Evaluates the document as drawn (unsaved) with the input, answering with its trace. */
   /** Decides a scenario on the tree as drawn; absent, scenarios cannot be run here. */
   readonly onEvaluate?:
-    ((content: unknown, input: Record<string, unknown>) => Promise<unknown>) | undefined;
+    | ((content: unknown, input: Record<string, unknown>) => Promise<unknown>)
+    | undefined;
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [scenario, setScenario] = useState(() => JSON.stringify(initialScenario, null, 2));

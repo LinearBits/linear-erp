@@ -4,7 +4,9 @@ export type FieldId = 'minute' | 'hour' | 'dom' | 'month' | 'dow';
 export type Target = 'unix' | 'gha' | 'vercel' | 'k8s';
 
 type BaseTerm =
-  { kind: 'star' } | { kind: 'num'; n: number } | { kind: 'range'; a: number; b: number };
+  | { kind: 'star' }
+  | { kind: 'num'; n: number }
+  | { kind: 'range'; a: number; b: number };
 
 /** `span` is the term's character range in the whole expression, so a click on a
  *  rendered term can select exactly the text it came from. */

@@ -124,6 +124,10 @@ func (s *DefaultService) ChargeCardByID(ctx context.Context, tenantID, cardID, r
 		}
 		card.CurrentBalance = newBalance
 		card.Status = newStatus
+		note := "Redeemed"
+		if strings.TrimSpace(referenceType) != "" {
+			note = "Redeemed (" + strings.TrimSpace(referenceType) + ")"
+		}
 		if err := s.repo.AddLedgerEntry(ctx, &types.GiftCardLedger{
 			Base:            types.Base{ID: uuid.New().String(), TenantID: tenantID, CompanyID: companyID, CreatedAt: now, UpdatedAt: now},
 			GiftCardID:      card.ID,
@@ -132,7 +136,7 @@ func (s *DefaultService) ChargeCardByID(ctx context.Context, tenantID, cardID, r
 			BalanceAfter:    newBalance,
 			ReferenceType:   referenceType,
 			ReferenceID:     referenceID,
-			Notes:           "Redeemed at POS",
+			Notes:           note,
 		}); err != nil {
 			return err
 		}

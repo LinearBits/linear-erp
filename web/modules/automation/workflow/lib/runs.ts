@@ -14,7 +14,14 @@ import { tenantPath } from './workflowApi';
  */
 
 type RunPhase =
-  'queued' | 'running' | 'waiting' | 'succeeded' | 'failed' | 'cancelled' | 'skipped' | 'unknown';
+  | 'queued'
+  | 'running'
+  | 'waiting'
+  | 'succeeded'
+  | 'failed'
+  | 'cancelled'
+  | 'skipped'
+  | 'unknown';
 
 export type RunTone = 'default' | 'accent' | 'good' | 'warn' | 'bad';
 

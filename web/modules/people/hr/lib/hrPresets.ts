@@ -13,7 +13,8 @@ export const EMPLOYEE_PRESETS: readonly ErpFormPreset[] = [
   {
     id: 'hourly-shift',
     label: 'Hourly / Shift Staff',
-    description: 'Active part-time shift worker; set pay basis to Hourly with an hourly rate if paid by timesheet.',
+    description:
+      'Active part-time shift worker; set pay basis to Hourly with an hourly rate if paid by timesheet.',
     values: {
       employment_status: 'active',
       employment_type: 'part_time',

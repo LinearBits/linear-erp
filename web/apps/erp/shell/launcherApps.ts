@@ -12,6 +12,12 @@ import { erpModulePath } from '@erp/erpPaths';
 import { useErpBootstrap, useErpCan } from '@erp/hooks/useErpSession';
 import { useErpViewerAccess } from '@erp/hooks/useErpViewerAccess';
 import { useErpWorkspaces } from '@erp/hooks/useErpWorkspaces';
+import {
+  filterModulesForProductMode,
+  productModeForPathname,
+  type ActiveProductMode,
+} from '@/lib/navigation/productMode';
+import { useAppPathname } from '@/lib/navigation/useAppLocation';
 import { ERP_MODULES, isErpModuleEnabled } from './moduleRegistry';
 import { applicationConfiguration } from './applicationConfiguration';
 import {
@@ -64,6 +70,7 @@ export interface LauncherViewer {
   readonly isGuest: boolean;
   readonly canOpenAdmin?: boolean | undefined;
   readonly canOpenPlatformAdmin?: boolean | undefined;
+  readonly mode?: ActiveProductMode | undefined;
 }
 
 export const ADMIN_CATEGORY = 'Administration';
@@ -76,12 +83,13 @@ export function launcherApps(
   modules: readonly PlatformModule[],
   viewer: LauncherViewer,
 ): LauncherApp[] {
+  const scopedModules = viewer.mode ? filterModulesForProductMode(modules, viewer.mode) : modules;
   const configPaths = new Map(
     viewer.isGuest
       ? []
-      : applicationConfiguration(modules, viewer).apps.map((app) => [app.id, app.href]),
+      : applicationConfiguration(scopedModules, viewer).apps.map((app) => [app.id, app.href]),
   );
-  const apps: LauncherApp[] = modules.flatMap((module) => {
+  const apps: LauncherApp[] = scopedModules.flatMap((module) => {
     if (!viewer.canViewModule(module) || !isErpModuleEnabled(module, viewer.enabled)) return [];
     const landing = moduleLandingAvailable(module, viewer.can, viewer.enabled, viewer.canViewPage);
     const screens = moduleScreens(module, viewer.can, viewer.enabled, viewer.canViewPage)
@@ -119,7 +127,7 @@ export function launcherApps(
       },
     ];
   });
-  if (viewer.canOpenAdmin) {
+  if (viewer.canOpenAdmin && (!viewer.mode || viewer.mode === 'learn')) {
     apps.push({
       id: 'admin-console',
       title: 'Admin console',
@@ -133,7 +141,7 @@ export function launcherApps(
       screens: [],
     });
   }
-  if (viewer.canOpenPlatformAdmin) {
+  if (viewer.canOpenPlatformAdmin && (!viewer.mode || viewer.mode === 'erp')) {
     apps.push({
       id: 'platform-admin',
       title: 'Platform Admin',
@@ -151,13 +159,15 @@ export function launcherApps(
 }
 
 /**
- * The apps the viewer cannot open yet and why: in Personal Mode, everything a
- * company workspace would add; in a workspace, the apps its owner left off.
+ * The apps the viewer cannot open yet and why: without an active company
+ * workspace, everything a company workspace would add; inside one, the apps its
+ * owner switched off.
  */
 export function lockedLauncherApps(
   modules: readonly PlatformModule[],
   viewer: Pick<LauncherViewer, 'enabled' | 'canViewModule'> & {
     readonly needsCompanyWorkspace: (module: PlatformModule) => boolean;
+    readonly mode?: ActiveProductMode | undefined;
   },
 ): { readonly reason: LauncherLock; readonly apps: readonly LockedLauncherApp[] } | null {
   const tile = (module: PlatformModule): LockedLauncherApp => ({
@@ -168,8 +178,9 @@ export function lockedLauncherApps(
     icon: module.icon,
     hue: hueForCategory(module.category),
   });
+  const scopedModules = viewer.mode ? filterModulesForProductMode(modules, viewer.mode) : modules;
   // Edge functions belongs to the platform catalogue and has no switch in company Settings.
-  const companyApps = modules.filter((module) => module.id !== 'edge-functions');
+  const companyApps = scopedModules.filter((module) => module.id !== 'edge-functions');
   const needWorkspace = companyApps.filter(viewer.needsCompanyWorkspace);
   if (needWorkspace.length) return { reason: 'workspace', apps: needWorkspace.map(tile) };
   const disabled = companyApps.filter(
@@ -279,6 +290,8 @@ export function currentLauncherAppId(
 
 /** The launcher's apps for the signed-in viewer (or guest), from the one module registry. */
 export function useLauncherApps(): readonly LauncherApp[] {
+  const pathname = useAppPathname();
+  const mode = productModeForPathname(pathname);
   const bootstrap = useErpBootstrap();
   const directory = useErpWorkspaces({ background: true });
   const can = useErpCan();
@@ -296,13 +309,16 @@ export function useLauncherApps(): readonly LauncherApp[] {
         isGuest: viewerAccess.isGuest,
         canOpenAdmin: viewerAccess.canOpenAdmin,
         canOpenPlatformAdmin,
+        mode,
       }),
-    [can, enabled, viewerAccess, canOpenPlatformAdmin],
+    [can, enabled, viewerAccess, canOpenPlatformAdmin, mode],
   );
 }
 
 /** The apps this viewer cannot open yet, with the reason; null when there are none. */
 export function useLockedLauncherApps(): ReturnType<typeof lockedLauncherApps> {
+  const pathname = useAppPathname();
+  const mode = productModeForPathname(pathname);
   const bootstrap = useErpBootstrap();
   const viewerAccess = useErpViewerAccess();
   const enabled = bootstrap.data?.enabledModules;
@@ -312,8 +328,9 @@ export function useLockedLauncherApps(): ReturnType<typeof lockedLauncherApps> {
         enabled,
         canViewModule: viewerAccess.canViewModule,
         needsCompanyWorkspace: viewerAccess.needsCompanyWorkspace,
+        mode,
       }),
-    [enabled, viewerAccess],
+    [enabled, viewerAccess, mode],
   );
 }
 

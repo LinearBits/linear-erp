@@ -27,6 +27,7 @@ type CustomerLoyaltyBalance struct {
 	TotalPoints   float64
 	TotalEarned   float64
 	TotalRedeemed float64
+	Tier          string
 }
 
 // CustomerLoyaltyMirrorPort is provided by customers.

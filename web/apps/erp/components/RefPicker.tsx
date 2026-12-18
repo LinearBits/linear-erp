@@ -467,9 +467,7 @@ export function RefPicker({
               >
                 <Plus aria-hidden="true" className="size-3.5 shrink-0" />
                 <span className="truncate">
-                  {text.trim()
-                    ? `Create “${text.trim()}”`
-                    : `New ${entityNoun(entity)}`}
+                  {text.trim() ? `Create “${text.trim()}”` : `New ${entityNoun(entity)}`}
                 </span>
               </button>
             </div>

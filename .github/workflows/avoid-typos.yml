@@ -1,0 +1,42 @@
+name: Spelling
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  misspell:
+    name: misspell (US English)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: misspell
+        uses: reviewdog/action-misspell@ba7ac4030fa6812f8c8b2d4e516af8bc99553c32 # v1.28.0
+        with:
+          github_token: ${{ github.token }}
+          locale: 'US'
+          reporter: github-pr-check
+          level: warning
+          exclude: |
+            *.css
+            **/package-lock.json
+            **/package.json
+            **/go.sum
+            **/_generated/**
+            **/*.generated.ts
+            ./.git/*
+            **/node_modules/*
+            **/dist/*
+            **/coverage/*
+            web/public/assets/*

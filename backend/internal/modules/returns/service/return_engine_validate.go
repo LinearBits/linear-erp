@@ -139,8 +139,12 @@ func (e *ReturnEngine) ValidateReturn(ctx context.Context, req plugincaps.Valida
 			// a window refusal: a supervisor may override it, as on the
 			// settings path. Any other refusal is the store's policy.
 			inWindow := policy
-			if saleAgeDays > rules.ReturnWindowDays {
-				inWindow = e.policy.EvaluateReturnPolicy(possettings.WithContext(ctx, rules), rules.ReturnWindowDays, reason, len(req.Items), estimatedReturnValue)
+			if saleAgeDays > 0 {
+				probeDay := rules.ReturnWindowDays
+				if saleAgeDays <= probeDay {
+					probeDay = 0
+				}
+				inWindow = e.policy.EvaluateReturnPolicy(possettings.WithContext(ctx, rules), probeDay, reason, len(req.Items), estimatedReturnValue)
 			}
 			if !inWindow.UsedLogic || !inWindow.Allowed {
 				rejectReason := policy.RejectionReason

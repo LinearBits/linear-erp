@@ -217,25 +217,6 @@
     min-block-size: var(--studio-target-h, 2.75rem);
   }
 }
-.erp-page__header[data-scrolled='true'] {
-  box-shadow: var(--shadow-sm);
-}
-.erp-page[data-condense] .erp-page__lede {
-  display: -webkit-box;
-  max-height: 3em;
-  overflow: hidden;
-  transition:
-    max-height 180ms var(--viz-ease, ease),
-    opacity 140ms var(--viz-ease, ease);
-}
-.erp-page[data-condense] .erp-page__header[data-condensed='true'] .erp-page__lede {
-  max-height: 0;
-  opacity: 0;
-  margin-top: 0;
-}
-.erp-page[data-condense] .erp-page__header[data-condensed='true'] {
-  padding-block: 0.25rem;
-}
 
 /*
  * Layout defaults with zero specificity (`:where`): a module's Tailwind

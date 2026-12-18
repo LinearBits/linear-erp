@@ -302,7 +302,8 @@ export function inputValueOf(
   if (value === null || value === undefined) {
     if (!isNew) return '';
     if (field.defaultValue !== undefined) return String(field.defaultValue);
-    if (field.defaultFrom !== undefined) return resolveDynamicDefault(field.defaultFrom, defaultContext);
+    if (field.defaultFrom !== undefined)
+      return resolveDynamicDefault(field.defaultFrom, defaultContext);
     return '';
   }
   if (field.type === 'date' && typeof value === 'string') return value.slice(0, 10);

@@ -1,11 +1,11 @@
 package functions
 
 import (
-	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
-
 	"context"
 	"strings"
 
+	"github.com/LinearBits/linear-erp/internal/modules/auth/types"
+	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
 	"github.com/LinearBits/linear-erp/internal/platform/stringutil"
@@ -50,6 +50,37 @@ func registerEmployeeFunctions(registry *functions.Registry, d Deps) {
 			return map[string]any{"status": "ok"}, nil
 		},
 		// The handler gates each way: self needs the old PIN, others employee:edit.
+		functions.WithAllowAll(),
+	)
+
+	functions.RegisterTyped(
+		registry,
+		"createPosStaff",
+		func(ctx context.Context, req types.CreatePosStaffRequest) (any, error) {
+			if _, err := platformauth.VerifyAccess(ctx, "pos", platformauth.ActionManage, "", ""); err != nil {
+				if _, empErr := platformauth.VerifyAccess(ctx, "employee", platformauth.ActionCreate, "", ""); empErr != nil {
+					return nil, err
+				}
+			}
+			pin := strings.TrimSpace(req.PIN)
+			if len(pin) < 4 || len(pin) > 8 {
+				return nil, apperr.Validation("pin must be 4 to 8 digits")
+			}
+			for _, r := range pin {
+				if r < '0' || r > '9' {
+					return nil, apperr.Validation("pin must contain digits only")
+				}
+			}
+			staff, err := d.Users.CreatePosStaff(ctx, req)
+			if err != nil {
+				return nil, err
+			}
+			if err := d.Credentials.ChangeEmployeePINDirect(ctx, staff.EmployeeID, "", pin); err != nil {
+				return nil, err
+			}
+			return staff, nil
+		},
+		// Checked inside the handler: requires pos:manage or employee:create.
 		functions.WithAllowAll(),
 	)
 }

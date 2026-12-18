@@ -49,6 +49,12 @@ var defaultEntityTypes = map[string][]string{
 	"bookings.cancellation_policy":  {"Appointment", "BookingService"},
 	"subscriptions.dunning_policy":  {"CustomerSubscription", "SubscriptionPlan"},
 	"receiving.variance_policy":     {"GoodsReceipt", "PurchaseOrder"},
+	"tax.determine_rate":            {"TaxRule", "TaxZone", "Invoice", "SalesOrder", "Sale"},
+	"tips.guard_policy":             {"TipEntry", "Employee"},
+	"commissions.clawback_policy":   {"CommissionEntry", "Return", "Sale"},
+	"reservations.seating_policy":   {"Reservation", "TableLayout"},
+	"memberships.tier_policy":       {"Member", "MembershipTier", "Customer"},
+	"finance.credit_note_policy":    {"Invoice", "Customer"},
 }
 
 // DefaultEntityTypesForKey returns catalog default entity links for a logic key.

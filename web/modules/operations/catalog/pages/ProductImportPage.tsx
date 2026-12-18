@@ -1,0 +1,400 @@
+import { useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { CheckCircle2, Download, FileSpreadsheet, Play, Upload } from 'lucide-react';
+import {
+  Btn,
+  Chip,
+  chromeText,
+  cn,
+  Field,
+  INPUT_CLS,
+  Notice,
+  TextArea,
+  useToast,
+} from '@linearbits/sdk/ui';
+import { erpModulePath } from '@erp/erpPaths';
+import { formatCount } from '@erp/kit/format';
+import { callErpFunction, listEntities } from '@erp-platform/api/client';
+import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { ButtonLink } from '@erp/components/ButtonLink';
+import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
+import { ErpPage } from '@erp/components/ErpPage';
+import { ErpGrid, ErpSection, ErpStack } from '@erp/components/PageKit';
+import {
+  autoMapProductHeaders,
+  buildProductImportItems,
+  locationStockColumnOf,
+  parseCsvTable,
+  parseXlsxTable,
+  PRODUCT_IMPORT_FIELDS,
+  PRODUCT_TEMPLATE_CSV,
+  type ProductImportFieldKey,
+  type ProductImportResult,
+  type ProductImportRowOutcome,
+} from '../lib/productImport';
+
+function downloadTemplate() {
+  const blob = new Blob([PRODUCT_TEMPLATE_CSV], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'linear-erp-products-template.csv';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+/**
+ * `/erp/catalog/import`: bulk CSV & Excel (.xlsx) product uploader with
+ * interactive column mapping, dry-run validation preview, SKU upsert,
+ * category auto-creation, and per-location opening stock.
+ */
+export default function ProductImportPage() {
+  const toast = useToast();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [sourceName, setSourceName] = useState('');
+  const [csvText, setCsvText] = useState('');
+  const [headers, setHeaders] = useState<readonly string[]>([]);
+  const [rows, setRows] = useState<readonly (readonly string[])[]>([]);
+  const [mapping, setMapping] = useState<ProductImportFieldKey[]>([]);
+  const [mode, setMode] = useState<'upsert' | 'create_only'>('upsert');
+  const [defaultWarehouseId, setDefaultWarehouseId] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<ProductImportResult | null>(null);
+
+  const warehouses = useErpResource('entity:Warehouse:product-import', (signal) =>
+    listEntities('Warehouse', { size: 100, sort: 'name', fields: ['id', 'name', 'code'], signal }),
+  );
+  const warehouseList = warehouses.data?.items ?? [];
+
+  const applyTable = (
+    nextHeaders: readonly string[],
+    nextRows: readonly (readonly string[])[],
+    label: string,
+  ) => {
+    setHeaders(nextHeaders);
+    setRows(nextRows);
+    setMapping(autoMapProductHeaders(nextHeaders));
+    setSourceName(label);
+    setResult(null);
+  };
+
+  const handleFile = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      if (/\.xlsx$/i.test(file.name)) {
+        const buf = await file.arrayBuffer();
+        const parsed = await parseXlsxTable(buf);
+        applyTable(parsed.headers, parsed.rows, file.name);
+      } else {
+        const text = await file.text();
+        setCsvText(text);
+        const parsed = parseCsvTable(text);
+        applyTable(parsed.headers, parsed.rows, file.name);
+      }
+      toast.push(`Loaded ${file.name}`, 'success');
+    } catch (err) {
+      toast.push(err instanceof Error ? err.message : 'Could not parse file.', 'error');
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  const handlePasteChange = (nextText: string) => {
+    setCsvText(nextText);
+    const parsed = parseCsvTable(nextText);
+    applyTable(parsed.headers, parsed.rows, nextText.trim() ? 'Pasted CSV' : '');
+  };
+
+  const items = useMemo(
+    () => (headers.length > 0 ? buildProductImportItems(headers, rows, mapping) : []),
+    [headers, rows, mapping],
+  );
+  const hasNameColumn = mapping.includes('name');
+
+  const runImport = async (dryRun: boolean) => {
+    if (busy || items.length === 0) return;
+    setBusy(true);
+    try {
+      const res = await callErpFunction<ProductImportResult>('importProducts', {
+        mode,
+        dry_run: dryRun,
+        ...(defaultWarehouseId ? { default_warehouse_id: defaultWarehouseId } : {}),
+        products: items,
+      });
+      setResult(res);
+      if (dryRun) {
+        toast.push(
+          `Preview ready: ${res.created} create, ${res.updated} update, ${res.failed} error(s).`,
+          res.failed > 0 ? 'info' : 'success',
+        );
+      } else {
+        invalidateErpResources('entity:Product', 'entity:Category', 'entity:StockLevel');
+        toast.push(
+          `Imported ${res.created + res.updated} products (${res.created} created, ${res.updated} updated).`,
+          res.failed > 0 ? 'info' : 'success',
+        );
+      }
+    } catch (err) {
+      toast.push(err instanceof Error ? err.message : 'Product import failed.', 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const outcomeColumns: DataTableColumn<ProductImportRowOutcome>[] = [
+    { key: 'row', header: '#', render: (r) => <span className="erp-num">{r.row}</span> },
+    { key: 'name', header: 'Product', render: (r) => r.name || '—' },
+    { key: 'sku', header: 'SKU', render: (r) => <span className="font-mono">{r.sku || '—'}</span> },
+    {
+      key: 'action',
+      header: 'Status',
+      render: (r) => (
+        <Chip
+          tone={
+            r.action === 'error'
+              ? 'bad'
+              : r.action === 'skip'
+                ? 'default'
+                : r.action === 'update'
+                  ? 'warn'
+                  : 'good'
+          }
+          icon={null}
+        >
+          {r.action}
+        </Chip>
+      ),
+    },
+    {
+      key: 'details',
+      header: 'Details',
+      render: (r) => {
+        if (r.error) return <span className="text-bad">{r.error}</span>;
+        const parts: string[] = [];
+        if (r.category_created) parts.push(`New category: ${r.category_created}`);
+        if (r.stock_seeded) parts.push(`Opening stock: +${r.stock_seeded}`);
+        return parts.join(' · ') || 'Ready';
+      },
+    },
+  ];
+
+  return (
+    <ErpPage
+      icon={Upload}
+      eyebrow="Catalog"
+      title="Import products"
+      description="Upload a CSV or Excel (.xlsx) catalog to create or update products, auto-create categories, and seed opening stock by shop location."
+      actions={
+        <>
+          <Btn
+            size="sm"
+            variant="quiet"
+            icon={<Download className="size-3.5" />}
+            onClick={downloadTemplate}
+          >
+            Download CSV template
+          </Btn>
+          <ButtonLink to={erpModulePath('catalog', '')}>Back to catalog</ButtonLink>
+        </>
+      }
+    >
+      <ErpStack>
+        <ErpSection
+          title="1. Upload file or paste CSV"
+          description="Supports .csv and .xlsx files. Add columns like stock:Downtown or stock:Mall to seed multiple locations in one upload."
+          padded
+        >
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center gap-3">
+              <input
+                ref={fileRef}
+                type="file"
+                accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                className="sr-only"
+                aria-label="Upload CSV or Excel file"
+                onChange={(e) => void handleFile(e)}
+              />
+              <Btn
+                variant="primary"
+                icon={<FileSpreadsheet className="size-3.5" />}
+                onClick={() => fileRef.current?.click()}
+              >
+                Choose CSV or XLSX file
+              </Btn>
+              <Btn variant="quiet" onClick={() => handlePasteChange(PRODUCT_TEMPLATE_CSV)}>
+                Load sample catalog
+              </Btn>
+              {sourceName && (
+                <span className={cn(chromeText.sm, 'text-ink2')}>
+                  Loaded <strong>{sourceName}</strong> ({formatCount(rows.length)} rows)
+                </span>
+              )}
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Duplicate SKU handling">
+                <select
+                  className={INPUT_CLS}
+                  value={mode}
+                  onChange={(e) => setMode(e.target.value as 'upsert' | 'create_only')}
+                >
+                  <option value="upsert">Create new & update matching SKUs</option>
+                  <option value="create_only">Create new only (skip matching SKUs)</option>
+                </select>
+              </Field>
+              <Field
+                label="Default location for opening stock"
+                hint="Used when rows specify initial_stock without a location column."
+              >
+                <select
+                  className={INPUT_CLS}
+                  value={defaultWarehouseId}
+                  onChange={(e) => setDefaultWarehouseId(e.target.value)}
+                >
+                  <option value="">None (match location column per row)</option>
+                  {warehouseList.map((w) => (
+                    <option key={String(w.id)} value={String(w.id)}>
+                      {String(w['name'] ?? w['code'] ?? w.id)}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+
+            <Field label="Or paste CSV rows directly">
+              <TextArea
+                rows={4}
+                value={csvText}
+                onChange={(e) => handlePasteChange(e.target.value)}
+                placeholder={PRODUCT_TEMPLATE_CSV}
+                className="font-mono text-xs"
+              />
+            </Field>
+          </div>
+        </ErpSection>
+
+        {headers.length > 0 && (
+          <ErpSection
+            title="2. Map columns & validate"
+            count={rows.length}
+            description="Review how spreadsheet columns map to catalog fields, then run a dry-run preview before importing."
+            padded
+          >
+            <div className="space-y-4">
+              {!hasNameColumn && (
+                <Notice
+                  badge="Required"
+                  badgeTone="warning"
+                  title="Map a Product name column"
+                  description="Choose which column holds the product name before validating or importing."
+                />
+              )}
+              <ErpGrid min="13rem">
+                {headers.map((header, idx) => {
+                  const locCol = locationStockColumnOf(header);
+                  return (
+                    <Field
+                      key={`${header}-${idx}`}
+                      label={header || `Column ${idx + 1}`}
+                      hint={
+                        locCol
+                          ? `Detected location stock: ${locCol}`
+                          : rows[0]?.[idx]
+                            ? `Sample: ${rows[0][idx]}`
+                            : undefined
+                      }
+                      dense
+                    >
+                      <select
+                        className={INPUT_CLS}
+                        aria-label={`Map column ${header || idx + 1}`}
+                        value={mapping[idx] ?? ''}
+                        onChange={(e) => {
+                          const next = [...mapping];
+                          next[idx] = e.target.value as ProductImportFieldKey;
+                          setMapping(next);
+                          setResult(null);
+                        }}
+                      >
+                        {PRODUCT_IMPORT_FIELDS.map((opt) => (
+                          <option key={opt.key || '__skip'} value={opt.key}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                  );
+                })}
+              </ErpGrid>
+
+              <div className="flex flex-wrap gap-2 pt-2">
+                <Btn
+                  variant="quiet"
+                  icon={<Play className="size-3.5" />}
+                  disabled={busy || !hasNameColumn || items.length === 0}
+                  loading={busy}
+                  onClick={() => void runImport(true)}
+                >
+                  Dry-run preview
+                </Btn>
+                <Btn
+                  variant="primary"
+                  icon={<Upload className="size-3.5" />}
+                  disabled={busy || !hasNameColumn || items.length === 0}
+                  loading={busy}
+                  onClick={() => void runImport(false)}
+                >
+                  {`Import ${formatCount(items.length)} products`}
+                </Btn>
+              </div>
+            </div>
+          </ErpSection>
+        )}
+
+        {result && (
+          <ErpSection
+            title={result.dry_run ? 'Dry-run preview' : 'Import complete'}
+            icon={CheckCircle2}
+            count={result.total}
+            description={
+              result.dry_run
+                ? 'No changes have been saved yet. Review the breakdown below and click Import to commit.'
+                : 'Your catalog and opening stock have been updated.'
+            }
+          >
+            <div className="flex flex-wrap gap-2 px-4 py-3 text-xs">
+              <Chip tone="good" icon={null}>
+                {result.dry_run ? `Will create: ${result.created}` : `Created: ${result.created}`}
+              </Chip>
+              <Chip tone="warn" icon={null}>
+                {result.dry_run ? `Will update: ${result.updated}` : `Updated: ${result.updated}`}
+              </Chip>
+              {result.skipped > 0 && (
+                <Chip tone="default" icon={null}>{`Skipped: ${result.skipped}`}</Chip>
+              )}
+              {result.failed > 0 && (
+                <Chip tone="bad" icon={null}>{`Errors: ${result.failed}`}</Chip>
+              )}
+              {result.categories_created && result.categories_created.length > 0 && (
+                <Chip tone="default" icon={null}>
+                  {`New categories: ${result.categories_created.join(', ')}`}
+                </Chip>
+              )}
+              {(result.stock_lines_posted ?? 0) > 0 && (
+                <Chip tone="good" icon={null}>
+                  {`Stock entries: ${result.stock_lines_posted}`}
+                </Chip>
+              )}
+            </div>
+            <DataTable
+              label="Product import results"
+              columns={outcomeColumns}
+              rows={[...result.rows]}
+              rowKey={(r) => String(r.row)}
+            />
+          </ErpSection>
+        )}
+      </ErpStack>
+    </ErpPage>
+  );
+}

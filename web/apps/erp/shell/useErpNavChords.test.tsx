@@ -25,12 +25,16 @@ describe('useErpNavChords', () => {
     expect(screen.queryByText('Go to…')).toBeNull();
 
     act(() => {
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'g', bubbles: true, cancelable: true }));
+      window.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'g', bubbles: true, cancelable: true }),
+      );
     });
     expect(screen.getByText('Go to…')).toBeTruthy();
 
     act(() => {
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: 's', bubbles: true, cancelable: true }));
+      window.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 's', bubbles: true, cancelable: true }),
+      );
     });
     expect(navigateToAppUrl).toHaveBeenCalledWith('/erp/sales');
     expect(screen.queryByText('Go to…')).toBeNull();
@@ -39,12 +43,16 @@ describe('useErpNavChords', () => {
   it('cancels the pending chord on Escape', () => {
     render(<Harness />);
     act(() => {
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'g', bubbles: true, cancelable: true }));
+      window.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'g', bubbles: true, cancelable: true }),
+      );
     });
     expect(screen.getByText('Go to…')).toBeTruthy();
 
     act(() => {
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      window.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+      );
     });
     expect(screen.queryByText('Go to…')).toBeNull();
     expect(navigateToAppUrl).not.toHaveBeenCalled();
@@ -55,7 +63,9 @@ describe('useErpNavChords', () => {
     try {
       render(<Harness />);
       act(() => {
-        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'g', bubbles: true, cancelable: true }));
+        window.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'g', bubbles: true, cancelable: true }),
+        );
       });
       expect(screen.getByText('Go to…')).toBeTruthy();
 
@@ -65,7 +75,9 @@ describe('useErpNavChords', () => {
       expect(screen.queryByText('Go to…')).toBeNull();
 
       act(() => {
-        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'g', bubbles: true, cancelable: true }));
+        window.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'g', bubbles: true, cancelable: true }),
+        );
       });
       expect(screen.getByText('Go to…')).toBeTruthy();
 

@@ -229,9 +229,23 @@ func (s *DefaultService) ProcessSaleTransaction(
 			return reconcileErr
 		}
 		p.LogicApplied = decisions.List()
+		preStageLogicCount := len(p.LogicApplied)
 		var saleResult *types.Sale
 		if err := s.runSaleStages(txCtx, repo, p, &saleResult); err != nil {
 			return err
+		}
+		if postDecisions := decisions.List(); len(postDecisions) > preStageLogicCount {
+			p.LogicApplied = postDecisions
+			if saleResult != nil {
+				saleResult.LogicApplied = postDecisions
+			}
+			if stored, err := repo.Get(txCtx, "Sale", p.SaleID); err == nil && stored != nil {
+				if raw, ok := logicinvoke.PayloadWithDecisions(stored["raw_payload"], postDecisions); ok {
+					if _, err := repo.Update(txCtx, "Sale", p.SaleID, map[string]any{"raw_payload": raw}); err != nil {
+						return fmt.Errorf("record post-stage sale logic decisions: %w", err)
+					}
+				}
+			}
 		}
 		issuedGiftCards, err := s.issueSaleGiftCards(txCtx, p)
 		if err != nil {

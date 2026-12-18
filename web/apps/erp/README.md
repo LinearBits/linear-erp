@@ -1,6 +1,6 @@
 # Linear ERP (`/erp`)
 
-The linear-erp tenant frontend, mounted as LinearBits' separated business product suite (`/erp` overview, `/erp/workspace` home, unified `ErpSidebarContent` across Learn/Jobs/ERP, and Personal & Learning Mode for tenantless users):
+The linear-erp tenant frontend, mounted as LinearBits' isolated ERP workspace suite (`/erp` overview, `/erp/workspace` home, mode-scoped `ErpSidebarContent` with `ProductSwitcher` to switch cleanly between Learn, Jobs, and ERP, and workspace onboarding for users without a company workspace yet):
 Learn's design primitives and tokens, Learn's auth, Learn's React Flow setup. The ERP API is the
 in-process runtime mounted by the Pad API (`backend/internal/app/subsystem_erp.go`,
 `backend/erp`), so `/erp` talks to the same origin as the rest of LinearBits.
@@ -36,8 +36,8 @@ to edit.
 
 There is no separate ERP sign-in, SSO handoff code, or in-memory ERP JWT. The LinearBits session cookie is the single root of trust:
 
-1. `GET /api/erp/workspaces` lists the ERP workspaces the signed-in LinearBits account can open (`backend/internal/domains/enterprise/erpbridge`), including each workspace's `tenantType` (`personal` vs `organization`). Profile edits and admin updates push display-name/credential sync to `SyncPadProfile` so Pad and ERP identities stay in lockstep, and Learn verifiable credentials sync into `people.employee_certifications` (`GET /api/erp/certifications`, surfaced in `WorkspacePicker` and `GET /api/people/me`).
-2. `WorkspaceGate` selects the active `{ tenantId, companyId }` scope (`@erp-platform/api/session`) and remembers it per LinearBits account in the browser, or enters Personal & Learning Mode cleanly when the user has zero company workspaces. `/erp?tenant=<id>&company=<id>` deep-links a workspace. Shell `⌘K` search (`GlobalSearch`) spans ERP entities (`customers`, `sales_orders`, `invoices`, `products`, `employees`, `tickets`, `documents`) alongside Learn, Jobs, People, Knowledge, Bookings, and Support, and `NotificationCenter` streams persistent cross-module alerts from `/api/notifications`.
+1. `GET /api/erp/workspaces` lists the company ERP workspaces the signed-in LinearBits account can open (`backend/internal/domains/enterprise/erpbridge`). Profile edits and admin updates push display-name sync to `SyncPadProfile` so Pad and ERP identities stay in lockstep.
+2. `WorkspaceGate` selects the active `{ tenantId, companyId }` scope (`@erp-platform/api/session`) and remembers it per LinearBits account in the browser, or shows company workspace onboarding (pending invitations + create workspace) alongside ERP standalone tools when the user has zero company workspaces. `/erp?tenant=<id>&company=<id>` deep-links a workspace. Shell `⌘K` search (`GlobalSearch`) and `NotificationCenter` are scoped to the active product mode (showing ERP entities, documents, and ERP alerts in `/erp/*` while Learn and Jobs surface only their own items).
 3. `/api/v1/*` calls send `credentials: 'include'` (the Pad session cookie directly) with `X-Tenant-ID` / `X-Company-ID` scope headers, plus `Idempotency-Key` on writes. `backend/erp/session_auth.go` resolves the Pad session -> ERP identity/company/role in-process. Platform owners and `erp-platform` delegates also reach the platform console at `/admin/erp` (`/api/platform/*`, `/api/v1/platform/*`) with their LinearBits session cookie (`view` read-only vs `manage` read-write); `/erp/platform` redirects there.
 
 People never get a second ERP credential:
@@ -240,18 +240,17 @@ backed by `public.extension_account_storage` (`/api/extension-storage/{module}/{
 instant local reads/writes while syncing signed-in member state across devices (with GDPR Art. 20
 export and Art. 17 erasure coverage):
 
-- **Workspace & Personal Mode preferences (`erp-prefs`)**: `hooks/useErpPrefs.ts` syncs density,
-  rail collapse, folded categories, hidden columns, and workspace-scoped (`tenantId`) or Personal
-  Mode (`personal`) pinned and recent screens.
-- **Unified Home (`shell/ErpHome.tsx`)**: renders both `ErpHomeCareerTile` (live `/api/jobs/summary`
-  metrics) and `ErpHomeLearningTile` (live Coding Studio, Memory Palaces, Big O City, and Memory
-  House progress), plus Pinned and Continue screen chips in both Personal Mode and company
-  workspaces.
-- **Résumé Parser → Recruitment (`modules/people/recruitment/pages/ApplicantIntakePage.tsx`)**:
-  the parser lives in Linear Jobs (`/jobs/resume-parser`). Its "Add as applicant" stores the parsed
-  résumé with Learn's applicant hand-off (`src/lib/resume/applicantHandoff.ts`, the tab's
-  sessionStorage) and opens `/erp/recruitment/intake`, where `ui/CreateApplicantSheet.tsx` files it
-  as a `JobApplication`.
+- **Workspace preferences (`erp-prefs`)**: `hooks/useErpPrefs.ts` syncs density,
+  rail collapse, folded categories, hidden columns, and workspace-scoped (`tenantId`) pinned and
+  recent ERP screens.
+- **ERP Home (`shell/ErpHome.tsx`)**: without a company workspace, renders company workspace
+  onboarding (`WorkspaceOnboardingCards`) plus standalone ERP tools (`docs`, `dev-tools`); inside
+  an active company workspace, renders `ErpHomeBusinessPulse` (permission- and module-gated live
+  ERP revenue, open orders, low-stock items, and receivables KPIs) alongside ERP pinned/recent
+  screens and business module cards.
+- **Recruitment Intake (`modules/people/recruitment/pages/ApplicantIntakePage.tsx`)**: files a
+  stashed applicant payload (`src/lib/resume/applicantHandoff.ts`) as an ERP `JobApplication` via
+  `ui/CreateApplicantSheet.tsx` or links directly to ERP Recruitment applications.
 - **Linear Learn Catalog ↔ ERP Training (`modules/people/training/lib/learnCatalogBridge.ts`)**: the
   training hub (`/erp/training`, `pages/TrainingHubPage.tsx`) opens `pages/ImportLearnSheet.tsx`.
   The sheet lists Pad's `public.courses` catalog through `lib/learnCatalogBridge.ts`

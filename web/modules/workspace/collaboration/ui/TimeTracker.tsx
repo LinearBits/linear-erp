@@ -1,6 +1,15 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Clock, Play, Plus, Square, Trash2 } from 'lucide-react';
-import { Btn, chromeText, cn, Field, focusRing, Skeleton, TextInput, useToast } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  chromeText,
+  cn,
+  Field,
+  focusRing,
+  Skeleton,
+  TextInput,
+  useToast,
+} from '@linearbits/sdk/ui';
 import { localIsoDay } from '@erp/kit/days';
 import type { ErpRecord } from '@erp/kit/entity';
 import { createEntity, deleteEntity, listEntities } from '@erp-platform/api/client';
@@ -115,7 +124,9 @@ export function TimeTracker({ taskId }: { readonly taskId: string }) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border border-edge bg-panel2/50 px-3 py-2">
-        <span className={cn(chromeText.xs, 'inline-flex items-center gap-1.5 font-medium text-ink2')}>
+        <span
+          className={cn(chromeText.xs, 'inline-flex items-center gap-1.5 font-medium text-ink2')}
+        >
           <Clock aria-hidden="true" className="size-3.5 text-[var(--eh-ink)]" />
           <span>Total logged</span>
           <strong className="font-semibold text-ink tabular-nums">
@@ -125,7 +136,12 @@ export function TimeTracker({ taskId }: { readonly taskId: string }) {
         {canCreate && (
           <div className="flex items-center gap-2">
             {runningSince !== null && (
-              <span className={cn(chromeText.xs, 'inline-flex items-center gap-1.5 font-mono font-semibold text-[var(--eh-ink)] tabular-nums')}>
+              <span
+                className={cn(
+                  chromeText.xs,
+                  'inline-flex items-center gap-1.5 font-mono font-semibold text-[var(--eh-ink)] tabular-nums',
+                )}
+              >
                 <StatusDot tone="good" size="sm" pulse label="Timer running" />
                 {formatElapsed(elapsedSec)}
               </span>
@@ -172,11 +188,7 @@ export function TimeTracker({ taskId }: { readonly taskId: string }) {
             />
           </Field>
           <Field label="Date" dense>
-            <TextInput
-              type="date"
-              value={logDate}
-              onChange={(e) => setLogDate(e.target.value)}
-            />
+            <TextInput type="date" value={logDate} onChange={(e) => setLogDate(e.target.value)} />
           </Field>
           <Field label="Note" dense>
             <TextInput

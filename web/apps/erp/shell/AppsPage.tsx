@@ -23,9 +23,7 @@ export function AppsPage() {
   const { isPersonalMode } = useErpViewerAccess();
   const navigate = useNavigate();
   const searchRef = useRef<HTMLInputElement>(null);
-  const name =
-    workspace?.tenantName ??
-    (isPersonalMode ? 'Personal & Learning Workspace' : 'Company workspace');
+  const name = workspace?.tenantName ?? (isPersonalMode ? 'Linear ERP' : 'Company workspace');
   return (
     <ErpPage
       icon={LayoutGrid}

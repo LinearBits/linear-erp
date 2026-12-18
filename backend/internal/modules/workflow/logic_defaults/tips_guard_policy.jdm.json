@@ -1,0 +1,36 @@
+{
+  "nodes": [
+    { "id": "c1000002-0001-4000-8000-000000000001", "type": "inputNode", "position": { "x": 120, "y": 48 }, "name": "Tips guard input" },
+    {
+      "id": "c1000002-0001-4000-8000-000000000002",
+      "type": "decisionTableNode",
+      "position": { "x": 120, "y": 228 },
+      "name": "Tips guard & payout policy",
+      "content": {
+        "hitPolicy": "first",
+        "inputs": [
+          { "field": "operation", "id": "inpOp", "name": "Operation", "type": "expression" },
+          { "field": "tip_pct", "id": "inpPct", "name": "Tip %", "type": "expression" },
+          { "field": "payout_amount", "id": "inpPayout", "name": "Payout amount", "type": "expression" }
+        ],
+        "outputs": [
+          { "field": "allowed", "id": "outAllowed", "name": "Allowed", "type": "expression" },
+          { "field": "requires_approval", "id": "outApproval", "name": "Requires approval", "type": "expression" },
+          { "field": "max_tip_pct", "id": "outMaxPct", "name": "Max tip %", "type": "expression" },
+          { "field": "reason", "id": "outReason", "name": "Reason", "type": "expression" }
+        ],
+        "rules": [
+          { "_id": "rule-excessive-tip", "inpOp": "\"checkout\"", "inpPct": "> 100", "inpPayout": "", "outAllowed": "false", "outApproval": "true", "outMaxPct": "100", "outReason": "\"tip_exceeds_order_total\"" },
+          { "_id": "rule-high-tip-confirm", "inpOp": "\"checkout\"", "inpPct": "> 30", "inpPayout": "", "outAllowed": "true", "outApproval": "true", "outMaxPct": "100", "outReason": "\"unusually_high_tip\"" },
+          { "_id": "rule-large-payout", "inpOp": "\"payout\"", "inpPct": "", "inpPayout": ">= 1000", "outAllowed": "true", "outApproval": "true", "outMaxPct": "100", "outReason": "\"large_tip_payout\"" },
+          { "_id": "rule-within-policy", "inpOp": "", "inpPct": "", "inpPayout": "", "outAllowed": "true", "outApproval": "false", "outMaxPct": "100", "outReason": "\"within_policy\"" }
+        ]
+      }
+    },
+    { "id": "c1000002-0001-4000-8000-000000000003", "type": "outputNode", "position": { "x": 120, "y": 408 }, "name": "Response" }
+  ],
+  "edges": [
+    { "id": "edge-in-table", "sourceId": "c1000002-0001-4000-8000-000000000001", "type": "edge", "targetId": "c1000002-0001-4000-8000-000000000002" },
+    { "id": "edge-table-out", "sourceId": "c1000002-0001-4000-8000-000000000002", "type": "edge", "targetId": "c1000002-0001-4000-8000-000000000003" }
+  ]
+}

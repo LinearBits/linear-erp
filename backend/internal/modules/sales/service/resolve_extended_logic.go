@@ -12,16 +12,28 @@ import (
 
 // EvaluatePromotionsGiftCardRules evaluates gift card promotion rules via logic.
 func EvaluatePromotionsGiftCardRules(ctx context.Context, cardValue, orderTotal float64) (allowed bool, usedLogic bool) {
-	ctx, span := observability.StartServiceSpan(ctx, "service.EvaluatePromotionsGiftCardRules")
+	allowed, usedLogic, _ = evaluatePromotionsGiftCardRules(ctx, cardValue, orderTotal, "")
+	return allowed, usedLogic
+}
+
+func evaluatePromotionsGiftCardRules(ctx context.Context, cardValue, orderTotal float64, customerTier string) (allowed bool, usedLogic bool, reason string) {
+	ctx, span := observability.StartServiceSpan(ctx, "service.evaluatePromotionsGiftCardRules")
 	defer span.End()
-	out, ok := logicinvoke.EvaluateExtended(ctx, "promotions.gift_card.rules", map[string]any{
-		"card_value": cardValue, "order_total": orderTotal,
-	})
+	input := map[string]any{
+		"card_value":  cardValue,
+		"order_total": orderTotal,
+	}
+	if customerTier != "" {
+		input["customer_tier"] = customerTier
+	}
+	out, ok := logicinvoke.EvaluateExtended(ctx, "promotions.gift_card.rules", input)
 	if !ok {
-		return true, false
+		return true, false, ""
 	}
-	if v, ok := out["allowed"].(bool); ok {
-		return v, true
+	allowed = true
+	if v, found := logicinvoke.BoolOutput(out, "allowed"); found {
+		allowed = v
 	}
-	return true, true
+	reason, _ = logicinvoke.StringOutput(out, "reason")
+	return allowed, true, reason
 }

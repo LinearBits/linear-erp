@@ -311,9 +311,31 @@ func sameReturnLines(prev []returnedLine, requested []receivingtypes.ReturnToSup
 		}
 		l := lines[p.Line]
 		if (req.PurchaseOrderLineID != "" && strings.TrimSpace(req.PurchaseOrderLineID) != l.PurchaseOrderLineID) ||
-			(req.ProductID != "" && strings.TrimSpace(req.ProductID) != l.ProductID) {
+			(req.ProductID != "" && strings.TrimSpace(req.ProductID) != l.ProductID) ||
+			(strings.TrimSpace(req.VariantID) != "" && strings.TrimSpace(req.VariantID) != l.VariantID) {
 			return false
 		}
+		if len(req.SerialNumbers) > 0 && !sameStringSlice(req.SerialNumbers, p.SerialNumbers) {
+			return false
+		}
+	}
+	return true
+}
+
+func sameStringSlice(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	counts := make(map[string]int, len(a))
+	for _, s := range a {
+		counts[strings.TrimSpace(s)]++
+	}
+	for _, s := range b {
+		k := strings.TrimSpace(s)
+		if counts[k] == 0 {
+			return false
+		}
+		counts[k]--
 	}
 	return true
 }

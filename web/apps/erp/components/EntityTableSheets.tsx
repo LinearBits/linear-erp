@@ -317,7 +317,12 @@ export function EntityTableSheets({
                   </span>
                 </span>
               )}
-              <span className={cn(chromeText.xs, 'hidden text-ink3 sm:inline-flex sm:items-center sm:gap-1')}>
+              <span
+                className={cn(
+                  chromeText.xs,
+                  'hidden text-ink3 sm:inline-flex sm:items-center sm:gap-1',
+                )}
+              >
                 <kbd className="erp-kbd">{shortcutHint('S')}</kbd>
                 <span>to save</span>
               </span>

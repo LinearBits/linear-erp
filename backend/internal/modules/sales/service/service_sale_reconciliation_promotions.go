@@ -91,10 +91,21 @@ func (s *DefaultService) verifySaleAppliedPromotions(
 	}
 	policy := evaluatePromotionsApplyPolicy(ctx, matched.GoodsTotal, "pos", matched.CustomerGroupID, float64(len(lines)))
 	if !policy.AutoApply {
-		granted = map[string]types.PromotionMatch{}
-		for _, m := range matched.Applied {
-			matched.Rejected[m.PromotionID] = "promotions are not applied automatically for this cart"
+		explicitPromoIDs := make(map[string]bool, len(claimed))
+		for _, c := range claimed {
+			if c.CouponCode != "" && c.PromotionID != "" {
+				explicitPromoIDs[c.PromotionID] = true
+			}
 		}
+		kept := make(map[string]types.PromotionMatch, len(granted))
+		for id, m := range granted {
+			if explicitPromoIDs[id] {
+				kept[id] = m
+				continue
+			}
+			matched.Rejected[id] = "promotions are not applied automatically for this cart"
+		}
+		granted = kept
 	}
 	capped, total := capPromotionDiscounts(matched, policy, int32(money.Decimals(p.Currency)))
 	amounts := make(map[string]decimal.Decimal, len(capped))

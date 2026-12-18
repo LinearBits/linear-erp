@@ -171,6 +171,10 @@ func (s *stubStore) MarkReceived(_ context.Context, _ receiptScope, id string, l
 	return nil
 }
 
+func (s *stubStore) SaveReceiptPolicy(_ context.Context, _ receiptScope, _ string, _ map[string]any) error {
+	return nil
+}
+
 func (s *stubStore) ProductTracking(_ context.Context, _ receiptScope, keys []productKey) (map[productKey]lineTracking, error) {
 	out := map[productKey]lineTracking{}
 	for _, k := range keys {

@@ -66,8 +66,7 @@ export function DecisionTablePicker({
     if (!q) return list;
     return list.filter(
       (t) =>
-        t.id === tableId ||
-        `${t.name} ${t.logicKey} ${t.description}`.toLowerCase().includes(q),
+        t.id === tableId || `${t.name} ${t.logicKey} ${t.description}`.toLowerCase().includes(q),
     );
   }, [tables.data, search, tableId]);
 

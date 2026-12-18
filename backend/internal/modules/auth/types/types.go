@@ -314,3 +314,28 @@ type UserRoleRecord struct {
 	IsActive  bool   `json:"is_active"`
 	IsDefault bool   `json:"is_default"`
 }
+
+// CreatePosStaffRequest creates a till-only POS employee with PIN/badge access
+// and optional location (warehouse) or register restrictions, without granting
+// back-office ERP system login.
+type CreatePosStaffRequest struct {
+	FullName            string   `json:"full_name"`
+	PIN                 string   `json:"pin"`
+	BadgeID             string   `json:"badge_id,omitempty"`
+	POSRole             string   `json:"pos_role,omitempty"` // "cashier" (default), "supervisor", "manager", "pos_admin"
+	CompanyID           string   `json:"company_id,omitempty"`
+	AllowedWarehouseIDs []string `json:"allowed_warehouse_ids,omitempty"`
+	AllowedRegisterIDs  []string `json:"allowed_register_ids,omitempty"`
+}
+
+// CreatePosStaffResponse returns the newly created POS-only staff record.
+type CreatePosStaffResponse struct {
+	EmployeeID          string   `json:"employee_id"`
+	UserID              string   `json:"user_id"`
+	FullName            string   `json:"full_name"`
+	POSRole             string   `json:"pos_role"`
+	BadgeID             string   `json:"badge_id,omitempty"`
+	AllowedWarehouseIDs []string `json:"allowed_warehouse_ids,omitempty"`
+	AllowedRegisterIDs  []string `json:"allowed_register_ids,omitempty"`
+	PosOnly             bool     `json:"pos_only"`
+}

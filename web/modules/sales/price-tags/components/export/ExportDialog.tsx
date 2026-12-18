@@ -21,7 +21,11 @@ import {
   type LabelPrintSetup,
 } from '../../lib/labelPrinterSetup';
 import { pdfGlyphCheck } from '../../lib/pdfExport';
-import { effectiveTransparent, supportsWebpEncode, usableRasterFormat } from '../../lib/rasterFormat';
+import {
+  effectiveTransparent,
+  supportsWebpEncode,
+  usableRasterFormat,
+} from '../../lib/rasterFormat';
 import { collectSheetItems, type SheetItem, type SheetScope } from '../../lib/sheetItems';
 import { unprintableCodeCount } from '../../lib/preflight';
 import { useProjectStore } from '../../store/projectStore';
@@ -40,7 +44,12 @@ import {
   type ExportFormat,
   type ExportIntent,
 } from './exportDialogModel';
-import { mergeExportPrefs, readExportPrefs, writeExportPrefs, type ExportPrefs } from './exportPrefs';
+import {
+  mergeExportPrefs,
+  readExportPrefs,
+  writeExportPrefs,
+  type ExportPrefs,
+} from './exportPrefs';
 import { placeDesignSizes } from './labelPrinterModel';
 import {
   ActionNoteStatus,
@@ -50,11 +59,7 @@ import {
   pickDefaultNode,
   type ActionNote,
 } from './ExportDialogHelpers';
-import {
-  ExportDialogFooter,
-  ExportErrorBanner,
-  ExportSuccessView,
-} from './ExportDialogViews';
+import { ExportDialogFooter, ExportErrorBanner, ExportSuccessView } from './ExportDialogViews';
 import { computeExportDialogMetrics, countEdgeDesigns } from './exportDialogMetrics';
 import { ExportDialogOptionsPanel } from './ExportDialogOptionsPanel';
 import { ExportDialogFormatRail, ExportDialogOutputSection } from './ExportDialogOutputSection';
@@ -116,7 +121,9 @@ export function ExportDialog({
   // Said once per dialog: a full or blocked storage stays that way while the
   // person keeps adjusting settings.
   const unsavedNotedRef = useRef(false);
-  const setActionNoteRef = useRef<(next: ActionNote | null | ((c: ActionNote | null) => ActionNote | null)) => void>(() => {});
+  const setActionNoteRef = useRef<
+    (next: ActionNote | null | ((c: ActionNote | null) => ActionNote | null)) => void
+  >(() => {});
   const noteUnsaved = useCallback(() => {
     if (unsavedNotedRef.current) return;
     unsavedNotedRef.current = true;

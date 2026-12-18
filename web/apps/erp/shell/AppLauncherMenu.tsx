@@ -11,6 +11,7 @@ import { createPortal } from 'react-dom';
 import { ArrowRight } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { navigateToAppUrl } from '@/lib/navigation/appRoute';
+import { productModeForPathname } from '@/lib/navigation/productMode';
 import { useAppPathname } from '@/lib/navigation/useAppLocation';
 import { ERP_PATHS } from '@erp/erpPaths';
 import { updateErpPrefs, withRecentApp } from '@erp/hooks/useErpPrefs';
@@ -38,6 +39,7 @@ export function AppLauncherMenu({
   const apps = useLauncherApps();
   const { isGuest } = useErpViewerAccess();
   const pathname = useAppPathname();
+  const showAllApps = !isGuest && productModeForPathname(pathname) === 'erp';
   const [open, setOpen] = useState(false);
   const [menuVersion, setMenuVersion] = useState(0);
   const [anchor, setAnchor] = useState<CSSProperties>({});
@@ -187,7 +189,7 @@ export function AppLauncherMenu({
               onOpen={openApp}
               searchRef={searchRef}
               footer={
-                isGuest ? null : (
+                showAllApps ? (
                   <a
                     href={ERP_PATHS.apps}
                     onClick={(event) => {
@@ -200,7 +202,7 @@ export function AppLauncherMenu({
                     All apps
                     <ArrowRight aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
                   </a>
-                )
+                ) : null
               }
             />
           </div>,

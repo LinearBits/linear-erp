@@ -282,7 +282,6 @@ export function buildSettingsIndex(): SettingsEntry[] {
         { label: 'Page width', keywords: 'full width centred centered layout' },
         { label: 'Page descriptions', keywords: 'lede subtitle header text' },
         { label: 'Summary tiles', keywords: 'kpi figures stats cards' },
-        { label: 'Slim header on scroll', keywords: 'condensed header sticky' },
         { label: 'Focus mode', keywords: 'hide navigation rail sidebar distraction' },
       ],
       free,

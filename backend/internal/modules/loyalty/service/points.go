@@ -12,6 +12,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/loyalty/types"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/store"
 )
@@ -114,7 +115,7 @@ func (s *DefaultService) AwardPoints(ctx context.Context, tenantID, customerID s
 				Status:      "active",
 				TotalPoints: points,
 				TotalEarned: points,
-				Tier:        "Standard",
+				Tier:        defaultLoyaltyTier,
 			}
 			createdID, createdBalance, err := s.repo.CreateAccount(ctx, acc)
 			if err != nil {
@@ -203,7 +204,8 @@ func (s *DefaultService) RedeemPoints(ctx context.Context, tenantID, customerID 
 	redeem := func(ctx context.Context) error {
 		// The account lock serializes redemptions of one customer, so the
 		// reference lookup below sees a concurrent retry's committed row.
-		if _, err := s.repo.GetAccountForUpdate(ctx, tenantID, companyID, customerID); err != nil {
+		account, err := s.repo.GetAccountForUpdate(ctx, tenantID, companyID, customerID)
+		if err != nil {
 			return logRedeemErr(ctx, "loyalty.redeem_account_lock_failed", "lock_account", err,
 				slog.String("customer_id_hash", logging.EventID(customerID)),
 			)
@@ -222,6 +224,11 @@ func (s *DefaultService) RedeemPoints(ctx context.Context, tenantID, customerID 
 				return apperr.Conflict("this reference already redeemed a different number of points")
 			}
 			return nil
+		}
+		if account != nil {
+			if err := validateLoyaltyRedemptionPolicy(ctx, points, account.TotalPoints, account.Tier); err != nil {
+				return err
+			}
 		}
 
 		// Atomic conditional deduction: deduct only if the balance is sufficient.
@@ -274,6 +281,30 @@ func (s *DefaultService) RedeemPoints(ctx context.Context, tenantID, customerID 
 			return logLoyaltyInfraError(ctx, "loyalty.redeem_transaction_failed", "redeem_points", "transaction", err)
 		}
 		return err
+	}
+	return nil
+}
+
+const loyaltyValidateRedemptionLogicKey = "loyalty.validate_redemption"
+
+func validateLoyaltyRedemptionPolicy(ctx context.Context, pointsToRedeem, pointsBalance float64, tier string) error {
+	r, ok := logicinvoke.ResolveOptional(ctx, loyaltyValidateRedemptionLogicKey, map[string]any{
+		"points_to_redeem": pointsToRedeem,
+		"points_balance":   pointsBalance,
+		"redemption_value": 0.0,
+		"customer_tier":    ruleTier(tier),
+	})
+	if !ok || !r.UsedLogic {
+		return nil
+	}
+	if r.Error != "" || len(r.Output) == 0 {
+		return apperr.Validation("loyalty redemption check unavailable")
+	}
+	if valid, found := logicinvoke.BoolOutput(r.Output, "valid"); found && !valid {
+		if reason, hasReason := logicinvoke.StringOutput(r.Output, "reason"); hasReason && reason != "" {
+			return apperr.Validation(reason)
+		}
+		return apperr.Validation("loyalty points redemption rejected by policy")
 	}
 	return nil
 }

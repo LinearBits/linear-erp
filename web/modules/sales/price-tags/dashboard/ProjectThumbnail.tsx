@@ -22,7 +22,9 @@ const PADDING_PX = 18;
 const MAX_SCALE = 1.6;
 
 type Preview =
-  { kind: 'empty' } | { kind: 'error' } | { kind: 'label'; resolved: ResolvedLabel; rtl: boolean };
+  | { kind: 'empty' }
+  | { kind: 'error' }
+  | { kind: 'label'; resolved: ResolvedLabel; rtl: boolean };
 
 function previewFor(doc: ProjectDoc | null): Preview {
   const first = doc?.nodes[0];

@@ -9,10 +9,11 @@ const (
 	CashMovementDrop      = "drop"
 	CashMovementPayIn     = "pay_in"
 	CashMovementRefund    = "refund"
-	CashMovementExpense   = "expense"
-	CashMovementTipPayout = "tip_payout"
-	CashMovementOverage   = "overage"
-	CashMovementShortage  = "shortage"
+	CashMovementExpense          = "expense"
+	CashMovementTipPayout        = "tip_payout"
+	CashMovementCommissionPayout = "commission_payout"
+	CashMovementOverage          = "overage"
+	CashMovementShortage         = "shortage"
 )
 
 // cashMovementDirections is each type's drawer direction. Amounts are stored
@@ -20,7 +21,7 @@ const (
 var cashMovementDirections = map[string]int{
 	CashMovementCashIn: 1, CashMovementPayIn: 1, CashMovementOverage: 1,
 	CashMovementDrop: -1, CashMovementRefund: -1, CashMovementExpense: -1,
-	CashMovementTipPayout: -1, CashMovementShortage: -1,
+	CashMovementTipPayout: -1, CashMovementCommissionPayout: -1, CashMovementShortage: -1,
 }
 
 // SessionVarianceReferenceType marks the movement written at close to record

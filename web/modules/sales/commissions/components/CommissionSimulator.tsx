@@ -4,6 +4,8 @@ import { Btn, chromeText, cn, Field, TextInput, useToast } from '@linearbits/sdk
 import { callErpFunction } from '@erp-platform/api/client';
 import { ErpStack } from '@erp/components/PageKit';
 import { RefPicker } from '@erp/components/RefPicker';
+import { ButtonLink } from '@erp/components/ButtonLink';
+import { ruleStudioPath } from '@erp/components/automationIndex';
 import { Sheet } from '@erp/components/Sheet';
 import { previewBasis, type CommissionPreview } from '../lib/preview';
 
@@ -25,7 +27,8 @@ export function CommissionSimulator({ money }: { readonly money: (value: number)
     readonly preview: CommissionPreview;
   } | null>(null);
   const formId = useId();
-  const ready = Boolean(employeeId) && Boolean(Number(saleTotal));
+  const parsedTotal = Number(saleTotal);
+  const ready = Boolean(employeeId) && Number.isFinite(parsedTotal) && parsedTotal > 0;
   // A preview stands only for the inputs it was asked with.
   const asked = [employeeId, saleTotal].join('\n');
   const shown = result?.asked === asked ? result.preview : null;
@@ -113,6 +116,14 @@ export function CommissionSimulator({ money }: { readonly money: (value: number)
                 <p className={cn(chromeText.xs, 'mt-1 text-ink3')}>{previewBasis(shown, money)}</p>
               </div>
             )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2 border-t border-edge pt-2 text-xs">
+            <ButtonLink to={ruleStudioPath('commissions.calculate')}>
+              Edit commission rule
+            </ButtonLink>
+            <ButtonLink to={ruleStudioPath('commissions.clawback_policy')}>
+              Edit clawback policy
+            </ButtonLink>
           </div>
         </ErpStack>
       </Sheet>

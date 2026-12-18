@@ -5,6 +5,7 @@ import {
   FolderTree,
   Landmark,
   Percent,
+  Table2,
 } from 'lucide-react';
 import { Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
@@ -67,6 +68,12 @@ function financeLinks(companyId: string | undefined): SettingsLink[] {
       label: 'Company profile',
       description: 'Base currency, time zone and the details documents print.',
       icon: Building2,
+    },
+    {
+      to: `${erpModulePath('workflow', 'logic-studio')}?rule=finance.expense_policy`,
+      label: 'Finance decision tables',
+      description: 'Edit payment terms, allocation, expense and credit-note rules in Logic Studio.',
+      icon: Table2,
     },
   ];
 }

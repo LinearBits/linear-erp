@@ -1,5 +1,5 @@
 import { useSyncExternalStore, type ReactNode } from 'react';
-import { ChevronsUpDown, Pin, ServerCog, ShieldCheck, Sparkles, X } from 'lucide-react';
+import { Building2, ChevronsUpDown, Pin, ServerCog, ShieldCheck, X } from 'lucide-react';
 import {
   chromeText,
   cn,
@@ -21,6 +21,7 @@ import {
 } from '@erp/hooks/useErpPrefs';
 import { useErpBootstrap, useErpRole, useErpSession } from '@erp/hooks/useErpSession';
 import { useErpCurrentWorkspace, useErpWorkspaces } from '@erp/hooks/useErpWorkspaces';
+import { isModuleInProductMode } from '@/lib/navigation/productMode';
 import { ERP_MODULES } from './moduleRegistry';
 import {
   moduleAppRoot,
@@ -78,6 +79,7 @@ export function UnifiedLink({
   alias,
   aliases,
   exact = false,
+  isActive,
   context = false,
   hue,
   title,
@@ -89,6 +91,7 @@ export function UnifiedLink({
   readonly alias?: string | undefined;
   readonly aliases?: readonly string[] | undefined;
   readonly exact?: boolean | undefined;
+  readonly isActive?: ((pathname: string, search: string) => boolean) | undefined;
   readonly context?: boolean | undefined;
   readonly hue?: string | undefined;
   readonly title?: string | undefined;
@@ -96,15 +99,19 @@ export function UnifiedLink({
   readonly onSelect: (href: string) => void;
   readonly children: ReactNode;
 }) {
-  const currentPath = useSyncExternalStore(
+  const currentLocation = useSyncExternalStore(
     subscribeAppLocation,
-    () => window.location.pathname,
+    () => `${window.location.pathname}${window.location.search}`,
     () => '/',
   );
-  const active =
-    isHrefActive(currentPath, href, exact) ||
-    Boolean(alias && isHrefActive(currentPath, alias, exact)) ||
-    Boolean(aliases?.some((candidate) => isHrefActive(currentPath, candidate, exact)));
+  const qIdx = currentLocation.indexOf('?');
+  const currentPath = qIdx >= 0 ? currentLocation.slice(0, qIdx) : currentLocation;
+  const currentSearch = qIdx >= 0 ? currentLocation.slice(qIdx) : '';
+  const active = isActive
+    ? isActive(currentPath, currentSearch)
+    : isHrefActive(currentPath, href, exact) ||
+      Boolean(alias && isHrefActive(currentPath, alias, exact)) ||
+      Boolean(aliases?.some((candidate) => isHrefActive(currentPath, candidate, exact)));
   return (
     <a
       href={href}
@@ -147,7 +154,7 @@ export function WorkspaceSwitcher({
   const role = useErpRole() ?? workspace?.role;
 
   const isPersonal = session.status !== 'ready';
-  const name = isPersonal ? 'Personal & Learning' : (workspace?.tenantName ?? 'Workspace');
+  const name = isPersonal ? 'Select workspace' : (workspace?.tenantName ?? 'Workspace');
   const companies = bootstrap.data?.companies ?? [];
   const companyId = (!isPersonal && session.selection.companyId) || bootstrap.data?.companyId || '';
 
@@ -175,7 +182,7 @@ export function WorkspaceSwitcher({
             data-erp-hue={isPersonal ? 'cyan' : hueForName(name)}
             className={cn(chromeText.tight, 'erp-chip size-7 shrink-0 font-bold')}
           >
-            {isPersonal ? <Sparkles className="size-3.5" /> : initialsOf(name)}
+            {isPersonal ? <Building2 className="size-3.5" /> : initialsOf(name)}
           </span>
           {!collapsed && (
             <>
@@ -331,7 +338,7 @@ export function PinnedScreens({
   const prefs = useErpPrefs();
   const scopeKey = erpPrefsScopeKey(session.status === 'ready' ? session.selection.tenantId : null);
   const pinned = (prefs.pinned[scopeKey] ?? []).filter((screen) =>
-    ERP_MODULES.some((m) => m.id === screen.moduleId),
+    ERP_MODULES.some((m) => m.id === screen.moduleId && isModuleInProductMode(m, 'erp')),
   );
   if (pinned.length === 0) return null;
   return (

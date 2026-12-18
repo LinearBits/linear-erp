@@ -155,6 +155,64 @@ type VariantImportResult struct {
 	NotFoundProducts []string `json:"not_found_products,omitempty"`
 }
 
+// ProductImportItem is one row in a bulk product upload (CSV/XLSX/API).
+type ProductImportItem struct {
+	Name            string             `json:"name"`
+	SKU             string             `json:"sku,omitempty"`
+	Barcode         string             `json:"barcode,omitempty"`
+	Description     string             `json:"description,omitempty"`
+	CategoryID      string             `json:"category_id,omitempty"`
+	CategoryName    string             `json:"category_name,omitempty"`
+	Price           *float64           `json:"price,omitempty"`
+	CostPrice       *float64           `json:"cost_price,omitempty"`
+	UnitOfMeasure   string             `json:"unit_of_measure,omitempty"`
+	ProductType     string             `json:"product_type,omitempty"`
+	TrackInventory  *bool              `json:"track_inventory,omitempty"`
+	AvailableInPOS  *bool              `json:"available_in_pos,omitempty"`
+	ReorderLevel    *float64           `json:"reorder_level,omitempty"`
+	ImageURL        string             `json:"image_url,omitempty"`
+	IsActive        *bool              `json:"is_active,omitempty"`
+	InitialStock    *float64           `json:"initial_stock,omitempty"`
+	WarehouseID     string             `json:"warehouse_id,omitempty"`
+	WarehouseName   string             `json:"warehouse_name,omitempty"`
+	StockByLocation map[string]float64 `json:"stock_by_location,omitempty"`
+}
+
+// ImportProductsRequest uploads products in bulk with optional SKU upsert,
+// category auto-creation, per-location opening stock, and dry-run validation.
+type ImportProductsRequest struct {
+	CompanyID          string              `json:"company_id,omitempty"`
+	Mode               string              `json:"mode,omitempty"` // "upsert" (default) or "create_only"
+	DryRun             bool                `json:"dry_run,omitempty"`
+	DefaultWarehouseID string              `json:"default_warehouse_id,omitempty"`
+	Products           []ProductImportItem `json:"products"`
+}
+
+// ProductImportRowOutcome reports the disposition of one uploaded product row.
+type ProductImportRowOutcome struct {
+	Row             int     `json:"row"` // 1-based row index in Products
+	SKU             string  `json:"sku,omitempty"`
+	Name            string  `json:"name,omitempty"`
+	Action          string  `json:"action"` // "create", "update", "skip", "error"
+	ProductID       string  `json:"product_id,omitempty"`
+	CategoryCreated string  `json:"category_created,omitempty"`
+	StockSeeded     float64 `json:"stock_seeded,omitempty"`
+	Error           string  `json:"error,omitempty"`
+}
+
+// ProductImportResult summarizes a bulk product upload or dry-run preview.
+type ProductImportResult struct {
+	DryRun            bool                      `json:"dry_run"`
+	Total             int                       `json:"total"`
+	Created           int                       `json:"created"`
+	Updated           int                       `json:"updated"`
+	Skipped           int                       `json:"skipped"`
+	Failed            int                       `json:"failed"`
+	CategoriesCreated []string                  `json:"categories_created,omitempty"`
+	StockLinesPosted  int                       `json:"stock_lines_posted,omitempty"`
+	Rows              []ProductImportRowOutcome `json:"rows"`
+}
+
 type ListProductsFilters struct {
 	TenantID   string
 	CompanyID  string

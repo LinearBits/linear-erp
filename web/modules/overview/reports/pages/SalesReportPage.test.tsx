@@ -6,7 +6,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
 import { formatMoney } from '@erp/kit/format';
 
-const state = vi.hoisted(() => ({ failing: false, loading: false }));
+const state = vi.hoisted(() => ({
+  failing: false,
+  loading: false,
+  lastKey: null as string | null,
+}));
 
 const report = {
   date_from: '2026-11-01',
@@ -19,6 +23,10 @@ const report = {
   daily: [
     { date: '2026-11-01', net: 100, transactions: 2 },
     { date: '2026-11-03', net: 170, transactions: 4 },
+  ],
+  hourly: [
+    { hour: '2026-11-01 00:00', net: 100, transactions: 2 },
+    { hour: '2026-11-03 23:00', net: 170, transactions: 4 },
   ],
   by_cashier: [
     { cashier_id: 'a', cashier_name: 'Ana', transactions: 2, sales: 100, returns: 30, net: 70 },
@@ -33,14 +41,17 @@ const report = {
 };
 
 vi.mock('@erp-platform/api/useErpResource', () => ({
-  useErpResource: (key: string | null) => ({
-    data: !state.failing && key?.startsWith('reports:sales:') ? report : undefined,
-    loading: state.loading,
-    error: state.failing ? 'The server is unavailable' : null,
-    errorStatus: state.failing ? 503 : null,
-    updatedAt: null,
-    reload: vi.fn(),
-  }),
+  useErpResource: (key: string | null) => {
+    if (key?.startsWith('reports:sales:')) state.lastKey = key;
+    return {
+      data: !state.failing && key?.startsWith('reports:sales:') ? report : undefined,
+      loading: state.loading,
+      error: state.failing ? 'The server is unavailable' : null,
+      errorStatus: state.failing ? 503 : null,
+      updatedAt: null,
+      reload: vi.fn(),
+    };
+  },
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({ useErpCurrency: () => 'USD' }));
 vi.mock('@erp/components/ErpPage', () => ({
@@ -66,6 +77,7 @@ afterEach(() => {
   cleanup();
   state.failing = false;
   state.loading = false;
+  state.lastKey = null;
   updateErpPrefs(() => DEFAULT_ERP_PREFS);
 });
 
@@ -124,5 +136,18 @@ describe('SalesReportPage', () => {
     renderAt(custom);
     expect(screen.getByRole('alert').textContent).toContain('The report could not run');
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+  });
+
+  it('renders multi-day hourly trend points without throwing Invalid time value', () => {
+    renderAt(`${custom}&granularity=hourly`);
+    const chartTable = screen.getByRole('table', { name: /Net revenue by hour/i });
+    expect(within(chartTable).getByRole('columnheader', { name: 'Hour' })).toBeTruthy();
+    expect(within(chartTable).getByRole('rowheader', { name: '2026-11-01 00:00' })).toBeTruthy();
+    expect(screen.getByLabelText('Explore hourly net revenue')).toBeTruthy();
+  });
+
+  it('coerces incompatible preset and granularity query params to a valid granularity', () => {
+    renderAt('?range=3y&granularity=hourly');
+    expect(state.lastKey).toContain(':weekly:');
   });
 });

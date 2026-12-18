@@ -103,9 +103,9 @@ describe('EntityStarterGrid & form default helpers', () => {
   });
 
   it('resolves dynamic defaults and auto-default ref candidates accurately', () => {
-    expect(
-      resolveDynamicDefault('companyCurrency', { currency: 'egp', today: '2026-12-15' }),
-    ).toBe('EGP');
+    expect(resolveDynamicDefault('companyCurrency', { currency: 'egp', today: '2026-12-15' })).toBe(
+      'EGP',
+    );
     expect(resolveDynamicDefault('monthStart', { today: '2026-12-15' })).toBe('2026-12-01');
     expect(resolveDynamicDefault('yearEnd', { today: '2026-12-15' })).toBe('2026-12-31');
     expect(resolveDynamicDefault('currentYear', { today: '2026-12-15' })).toBe('2026');

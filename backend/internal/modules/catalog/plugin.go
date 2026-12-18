@@ -16,6 +16,7 @@ var catalogManifest = pluginkit.New("catalog").
 	).
 	Uses(
 		pluginkit.Capability(plugincaps.CapInventoryLookup),
+		pluginkit.Capability(plugincaps.CapInventoryStock),
 		pluginkit.Capability(plugincaps.CapPurchasingLookup),
 		pluginkit.Capability(plugincaps.CapSalesLookup),
 		// A product moved to another company takes its forecasts along.
@@ -84,6 +85,7 @@ var catalogManifest = pluginkit.New("catalog").
 		"productEditHistory",
 		"duplicateVariant",
 		"importVariantsFromCsv",
+		"importProducts",
 		"validateBarcodesUnique",
 		"getProductNavigation",
 		"getProductQuickStats",

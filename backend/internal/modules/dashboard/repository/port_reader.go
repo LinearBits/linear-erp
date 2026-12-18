@@ -104,6 +104,86 @@ func (r *PortReader) DailyRevenue(ctx context.Context, w SalesWindow) ([]types.D
 	return out, err
 }
 
+// HourlyRevenue is each clock-hour's sales, returns and net revenue in TZ.
+func (r *PortReader) HourlyRevenue(ctx context.Context, w SalesWindow) ([]types.HourlyRevenue, error) {
+	out := []types.HourlyRevenue{}
+	if err := w.Scope.Validate(); err != nil {
+		return out, err
+	}
+	sales, ok, err := resolve(ctx, r.sales)
+	if err != nil || !ok {
+		return out, err
+	}
+	hours, err := sales.HourlyRevenue(ctx, w)
+	for _, h := range hours {
+		out = append(out, types.HourlyRevenue(h))
+	}
+	return out, err
+}
+
+// WeeklyRevenue is each ISO week's sales, returns and net revenue in TZ.
+func (r *PortReader) WeeklyRevenue(ctx context.Context, w SalesWindow) ([]types.WeeklyRevenue, error) {
+	out := []types.WeeklyRevenue{}
+	if err := w.Scope.Validate(); err != nil {
+		return out, err
+	}
+	sales, ok, err := resolve(ctx, r.sales)
+	if err != nil || !ok {
+		return out, err
+	}
+	weeks, err := sales.WeeklyRevenue(ctx, w)
+	for _, wk := range weeks {
+		out = append(out, types.WeeklyRevenue(wk))
+	}
+	return out, err
+}
+
+// RevenueByLocation is net revenue per shop location (warehouse).
+func (r *PortReader) RevenueByLocation(ctx context.Context, w SalesWindow) ([]types.LocationRevenue, error) {
+	out := []types.LocationRevenue{}
+	if err := w.Scope.Validate(); err != nil {
+		return out, err
+	}
+	sales, ok, err := resolve(ctx, r.sales)
+	if err != nil || !ok {
+		return out, err
+	}
+	locs, err := sales.RevenueByLocation(ctx, w)
+	for _, loc := range locs {
+		out = append(out, types.LocationRevenue(loc))
+	}
+	return out, err
+}
+
+// RevenueByRegister is net revenue per POS register.
+func (r *PortReader) RevenueByRegister(ctx context.Context, w SalesWindow) ([]types.RegisterRevenue, error) {
+	out := []types.RegisterRevenue{}
+	if err := w.Scope.Validate(); err != nil {
+		return out, err
+	}
+	sales, ok, err := resolve(ctx, r.sales)
+	if err != nil || !ok {
+		return out, err
+	}
+	regs, err := sales.RevenueByRegister(ctx, w)
+	for _, reg := range regs {
+		out = append(out, types.RegisterRevenue(reg))
+	}
+	return out, err
+}
+
+// SalesWindowTotals returns totals for a sales window (used for previous-period comparison).
+func (r *PortReader) SalesWindowTotals(ctx context.Context, w SalesWindow) (plugincaps.SalesWindowTotals, error) {
+	if err := w.Scope.Validate(); err != nil {
+		return plugincaps.SalesWindowTotals{}, err
+	}
+	sales, ok, err := resolve(ctx, r.sales)
+	if err != nil || !ok {
+		return plugincaps.SalesWindowTotals{}, err
+	}
+	return sales.WindowTotals(ctx, w)
+}
+
 // tenderPortChunkSize bounds each TenderRevenue port call so neither side
 // builds an oversized parameter array or payload for wide dashboard windows.
 const tenderPortChunkSize = 1000

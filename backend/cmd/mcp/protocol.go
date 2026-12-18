@@ -70,8 +70,17 @@ func handleRequest(ctx context.Context, dbPool *pgxpool.Pool, req JSONRPCRequest
 
 	switch req.Method {
 	case "initialize":
+		var initParams struct {
+			ProtocolVersion string `json:"protocolVersion"`
+		}
+		_ = json.Unmarshal(req.Params, &initParams)
+		negotiated := "2025-11-25"
+		switch initParams.ProtocolVersion {
+		case "2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05":
+			negotiated = initParams.ProtocolVersion
+		}
 		resp.Result = map[string]any{
-			"protocolVersion": "2024-11-05",
+			"protocolVersion": negotiated,
 			"capabilities": map[string]any{
 				"tools":     map[string]any{},
 				"prompts":   map[string]any{},
@@ -79,7 +88,7 @@ func handleRequest(ctx context.Context, dbPool *pgxpool.Pool, req JSONRPCRequest
 			},
 			"serverInfo": map[string]any{
 				"name":    "linearbits-postgres-mcp",
-				"version": "1.0.0",
+				"version": "1.1.0",
 			},
 		}
 

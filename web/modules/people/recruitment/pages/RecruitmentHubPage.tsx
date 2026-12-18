@@ -1,17 +1,7 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  Briefcase,
-  ExternalLink,
-  Inbox,
-  KanbanSquare,
-  MonitorPlay,
-  ScanText,
-  UserPlus,
-  UsersRound,
-} from 'lucide-react';
+import { Briefcase, Inbox, KanbanSquare, MonitorPlay, UserPlus, UsersRound } from 'lucide-react';
 import { chromeText, cn, EmptyState, focusRing } from '@linearbits/sdk/ui';
-import { jobsLink } from '@/lib/navigation/jobsRoute';
 import { localIsoDay } from '@erp/kit/days';
 import { formatCount, formatPercent } from '@erp/kit/format';
 import { useErpResource } from '@erp-platform/api/useErpResource';
@@ -26,7 +16,6 @@ import { listInterviewSessions, loadApplications, loadPostings, loadStageCounts 
 import { isLiveSession } from '../lib/interviews';
 import { newRecordLink, recruitmentPath } from '../lib/links';
 import { closingSoon, hireRate, inPipeline, perPosting, stageFunnel } from '../lib/pipeline';
-import { AppLink } from '../ui/AppLink';
 import {
   LiveInterviewList,
   OpenRoleList,
@@ -38,12 +27,6 @@ import {
 const CLOSING_DAYS = 14;
 const LIST_SIZE = 8;
 const LIVE_LIST_SIZE = 6;
-
-const headerLink = cn(
-  chromeText.xs,
-  focusRing,
-  'inline-flex min-h-8 items-center gap-1.5 rounded-[var(--radius)] border border-edge px-2.5 py-1.5 font-medium text-ink2 hover:bg-panel2 hover:text-ink',
-);
 
 const panelLink = cn(chromeText.xs, focusRing, 'font-medium text-[var(--eh-ink)] hover:underline');
 
@@ -103,21 +86,11 @@ export default function RecruitmentHubPage() {
       title="Recruitment"
       description="Open roles, where every candidate is in the pipeline, and interviews running now."
       actions={
-        <>
-          <AppLink href={jobsLink('resumeParser')} className={headerLink}>
-            <ScanText aria-hidden="true" className="size-3.5" />
-            Parse résumé
-          </AppLink>
-          <AppLink href={jobsLink('employer')} className={headerLink}>
-            Employer Hiring
-            <ExternalLink aria-hidden="true" className="size-3" />
-          </AppLink>
-          <RefreshButton
-            loading={counts.loading || postings.loading || recent.loading || sessions.loading}
-            onClick={reload}
-            updatedAt={[counts.updatedAt, postings.updatedAt, recent.updatedAt, sessions.updatedAt]}
-          />
-        </>
+        <RefreshButton
+          loading={counts.loading || postings.loading || recent.loading || sessions.loading}
+          onClick={reload}
+          updatedAt={[counts.updatedAt, postings.updatedAt, recent.updatedAt, sessions.updatedAt]}
+        />
       }
     >
       <ErpStack>

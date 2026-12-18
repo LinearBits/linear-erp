@@ -4,7 +4,7 @@ import "encoding/json"
 
 // ExtendedLogicCatalog returns logic keys added after the original primary catalog.
 func ExtendedLogicCatalog() []Entry {
-	return []Entry{
+	entries := []Entry{
 		{
 			Key:            "finance.payment_terms",
 			Title:          "Finance payment terms",
@@ -521,4 +521,5 @@ func ExtendedLogicCatalog() []Entry {
 }`),
 		},
 	}
+	return append(entries, CommercePolicyLogicCatalog()...)
 }

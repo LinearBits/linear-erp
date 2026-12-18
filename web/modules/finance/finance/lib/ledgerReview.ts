@@ -7,7 +7,12 @@ import { callErpFunction } from '@erp-platform/api/client';
  */
 
 type AnomalyKind =
-  'duplicate' | 'unusual_amount' | 'new_pairing' | 'backdated' | 'postdated' | 'round_amount';
+  | 'duplicate'
+  | 'unusual_amount'
+  | 'new_pairing'
+  | 'backdated'
+  | 'postdated'
+  | 'round_amount';
 
 type Severity = 'high' | 'medium' | 'low';
 

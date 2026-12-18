@@ -1,96 +1,64 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, Plus, Rocket, Sliders } from 'lucide-react';
-import { Btn, cn, Field, INPUT_CLS, useToast } from '@linearbits/sdk/ui';
-import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { Btn, cn, Field, INPUT_CLS } from '@linearbits/sdk/ui';
 import { ErpPage } from '@erp/components/ErpPage';
 import { useFocusRescue } from '@erp/components/focusRescue';
 import { ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { Segments, type SegmentOption } from '@erp/components/Segments';
-import { ConfirmDialog } from '@erp/components/Sheet';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { humanize } from '@erp/kit/entity';
-import { graphToJdm } from '../decision-graph/graph';
 import { STARTER_SCENARIO } from '../decision-graph/graphEdit';
 import { gridToJdm } from '../decision-table/jdm';
-import type { DecisionTableDoc } from '../decision-table/model';
 import { useTableDraft } from '../decision-table/useTableDraft';
-import { groupByModule, isCustomRule, type LogicTemplate } from '../lib/logicCatalog';
-import { isVersionConflict, type WorkflowRevision } from '../lib/workflowApi';
+import { groupByModule } from '../lib/logicCatalog';
 import {
-  DECISION_TABLES_ALL_KEY,
-  deleteDecisionTable,
   evaluateDecisionDraft,
   evaluateDecisionTable,
-  evaluateRule,
   hasRuleSwitch,
-  installLogicTemplate,
-  LOGIC_KEY,
-  logicTablesKey,
-  parseValidationReport,
-  publishRule,
-  restoreLogicRevision,
-  saveDecisionTable,
-  setRuleSwitch,
-  SETTINGS_INFO_KEY,
-  validateRule,
-  type DecisionTableRow,
-  type EvaluateMode,
   type ValidationReport,
 } from '../lib/logicStudio';
 import { CreateCustomTableSheet } from './CreateCustomTableSheet';
 import { DecisionTablesTab } from './DecisionTablesTab';
+import { ExecutionsTab } from './LogicExecutionsTab';
+import { LogicStudioDialogs } from './LogicStudioDialogs';
 import { RevisionsTab, RuleSwitchesTab, SimulatorTab } from './LogicStudioTabs';
 import { RuleCatalogGate } from './RuleCatalogGate';
+import { useLogicStudioActions } from './useLogicStudioActions';
 import { useLogicStudioReads } from './useLogicStudioReads';
 import { rowIssuesFromReport, ValidationDiagnostics } from './ValidationDiagnostics';
 
-type StudioTab = 'tables' | 'simulator' | 'revisions' | 'switches';
-type StudioAction =
-  | 'validate'
-  | 'publish'
-  | EvaluateMode
-  | 'save'
-  | 'delete'
-  | 'switch'
-  | 'restore'
-  | 'install'
-  | 'create-custom';
-const STUDIO_TABS: readonly StudioTab[] = ['tables', 'simulator', 'revisions', 'switches'];
-
+type StudioTab = 'tables' | 'simulator' | 'revisions' | 'executions' | 'switches';
+const STUDIO_TABS: readonly StudioTab[] = [
+  'tables',
+  'simulator',
+  'revisions',
+  'executions',
+  'switches',
+];
 const DEFAULT_SIM_INPUT = '{\n  "amount": 250,\n  "quantity": 3\n}';
-
-const failure = (err: unknown, fallback: string) => (err instanceof Error ? err.message : fallback);
 
 /**
  * `/erp/workflow/logic-studio`: one business rule at a time — its decision
  * tables in a visual grid, a simulator that evaluates or executes it, its
- * revisions, and the workspace's switches between custom and built-in logic.
+ * revisions (draft restore & live rollback), recent executions, and rule switches.
  */
 export default function LogicStudioPage() {
-  const toast = useToast();
-  // What the server lets the caller do to rules; controls it would refuse are not offered.
   const can = useErpCan();
   const mayEdit = can('workflowlogic:edit');
   const mayPublish = can('workflowlogic:publish');
   const mayConfigure = can('workflows:configure');
   const [chosenKey, setChosenKey] = useQueryParam('rule', '');
   const [tab, setTab] = useQueryParam<StudioTab>('tab', 'tables', { allowed: STUDIO_TABS });
-  // `?new=tree` (the palette's "New decision tree") opens the editor on a new tree.
   const [startWith, setStartWith] = useQueryParam('new', '');
   const [simInput, setSimInput] = useState(DEFAULT_SIM_INPUT);
   const [simResult, setSimResult] = useState<{ readonly value: unknown } | null>(null);
+  const [validationReport, setValidationReport] = useState<ValidationReport | null>(null);
   const draft = useTableDraft();
   const { guard, prompt } = useUnsavedChanges(draft.dirty, {
     body: 'The decision table in the editor has changes that are not saved.',
   });
-  const [pendingDelete, setPendingDelete] = useState<DecisionTableRow | null>(null);
-  const [pendingRestore, setPendingRestore] = useState<WorkflowRevision | null>(null);
-  const [createCustomOpen, setCreateCustomOpen] = useState(false);
-  const [validationReport, setValidationReport] = useState<ValidationReport | null>(null);
-  const [running, setRunning] = useState<StudioAction | null>(null);
-  const busy = running !== null;
   const tablesList = useRef<HTMLDivElement>(null);
   const newTable = useRef<HTMLButtonElement>(null);
   useFocusRescue(tablesList, { fallback: newTable });
@@ -104,35 +72,31 @@ export default function LogicStudioPage() {
     logicDetail,
     tables,
     revisions,
+    executions,
     ruleTemplates,
     ruleSwitches,
-  } = useLogicStudioReads(chosenKey, tab === 'revisions');
+  } = useLogicStudioReads(chosenKey, tab === 'revisions', tab === 'executions');
+
+  const actions = useLogicStudioActions({
+    selectedKey,
+    draft,
+    draftRule,
+    simInput,
+    setChosenKey,
+    setTab: (next) => setTab(next),
+    setSimResult,
+    setValidationReport,
+  });
+
   const tabOptions: readonly SegmentOption<StudioTab>[] = [
     { value: 'tables', label: 'Decision tables', count: tables.data?.length },
     { value: 'simulator', label: 'Simulator & templates' },
     { value: 'revisions', label: 'Revisions' },
+    { value: 'executions', label: 'Executions' },
     { value: 'switches', label: 'Rule switches' },
   ];
 
-  /** Runs one call with the studio's controls disabled; a failure becomes a toast. */
-  const withBusy = async (
-    action: StudioAction,
-    work: () => Promise<void>,
-    fallback: string,
-  ): Promise<boolean> => {
-    setRunning(action);
-    try {
-      await work();
-      return true;
-    } catch (err) {
-      toast.push(failure(err, fallback), 'error');
-      return false;
-    } finally {
-      setRunning(null);
-    }
-  };
-
-  const { startNew } = draft;
+  const { startNew, startTree } = draft;
   useEffect(() => {
     const last = draftRule.current;
     draftRule.current = { chosen: chosenKey, rule: selectedKey };
@@ -146,18 +110,17 @@ export default function LogicStudioPage() {
   const existingKeys = useMemo(() => new Set(rules.map((r) => r.key)), [rules]);
   const rowIssues = useMemo(() => rowIssuesFromReport(validationReport), [validationReport]);
 
-  const { startTree } = draft;
   useEffect(() => {
     if (!startWith) return;
     if (startWith === 'custom') {
       setStartWith('');
-      if (mayEdit) setCreateCustomOpen(true);
+      if (mayEdit) actions.setCreateCustomOpen(true);
       return;
     }
     if (startWith !== 'tree' || !selectedKey) return;
     setStartWith('');
     if (mayEdit) startTree();
-  }, [startWith, selectedKey, mayEdit, startTree, setStartWith]);
+  }, [startWith, selectedKey, mayEdit, startTree, setStartWith, actions]);
 
   const selectedRule = rules.find((r) => r.key === selectedKey);
   const ruleSample = useMemo(() => {
@@ -168,8 +131,6 @@ export default function LogicStudioPage() {
     }
     return selectedRule.sample;
   }, [selectedRule]);
-  // The simulator starts from a request the selected rule accepts, once per
-  // rule: a catalog refetch (every publish) must not replace what was typed.
   const sampledRule = useRef('');
   useEffect(() => {
     if (!selectedKey || sampledRule.current === selectedKey) return;
@@ -190,208 +151,40 @@ export default function LogicStudioPage() {
       setValidationReport(null);
     });
 
-  const evaluate = async (mode: EvaluateMode) => {
-    if (!selectedKey) return;
-    setRunning(mode);
-    try {
-      const input = simInput.trim() ? (JSON.parse(simInput) as Record<string, unknown>) : {};
-      setSimResult({ value: await evaluateRule(selectedKey, mode, input) });
-      toast.push(mode === 'simulate' ? 'Simulation completed' : 'Rule executed live', 'success');
-    } catch (err) {
-      setSimResult({ value: { error: failure(err, 'Failed') } });
-      toast.push(failure(err, 'Evaluation failed'), 'error');
-    } finally {
-      setRunning(null);
-    }
-  };
-
-  const validate = () => {
-    if (!selectedKey) return;
-    void withBusy(
-      'validate',
-      async () => {
-        const raw = await validateRule(selectedKey);
-        const report = parseValidationReport(raw);
-        setValidationReport(report);
-        const warningCount = report.issues.filter((i) => i.severity === 'warning').length;
-        toast.push(
-          !report.valid
-            ? 'Validation failed — inspect diagnostics below'
-            : warningCount > 0
-              ? `Valid with ${warningCount} lint warning${warningCount === 1 ? '' : 's'}`
-              : 'Rule bundle valid',
-          !report.valid ? 'warn' : warningCount > 0 ? 'warn' : 'success',
-        );
-      },
-      'Validation failed',
-    );
-  };
-
-  const createCustomTable = (logicKey: string, name: string, doc: DecisionTableDoc) =>
-    withBusy(
-      'create-custom',
-      async () => {
-        const jdm = gridToJdm(doc, name);
-        const stored = await saveDecisionTable(logicKey, '', name, jdm);
-        setCreateCustomOpen(false);
-        toast.push(`Custom table "${name}" created`, 'success');
-        invalidateErpResources(LOGIC_KEY);
-        invalidateErpResources(DECISION_TABLES_ALL_KEY);
-        draftRule.current = { chosen: logicKey, rule: logicKey };
-        setChosenKey(logicKey);
-        setTab('tables');
-        setValidationReport(null);
-        draft.edit({
-          id: stored.id,
-          name,
-          content: jdm,
-          state: 'draft',
-          version: stored.version,
-        });
-      },
-      'Could not create custom decision table',
-    );
-
-  const publish = () => {
-    if (!selectedKey) return;
-    void withBusy(
-      'publish',
-      async () => {
-        const outcome = await publishRule(selectedKey);
-        setValidationReport(null);
-        toast.push(
-          outcome === 'pending'
-            ? 'Submitted for approval. The rule goes live once a reviewer approves it.'
-            : 'Business rule published',
-          'success',
-        );
-        invalidateErpResources(LOGIC_KEY);
-        invalidateErpResources(DECISION_TABLES_ALL_KEY);
-      },
-      'Publish failed',
-    );
-  };
-
-  const saveTable = () => {
-    const name = draft.name.trim();
-    if (!selectedKey || !name || draft.locked) return;
-    const { id, version, session, doc, graph } = draft;
-    void withBusy(
-      'save',
-      async () => {
-        try {
-          const stored = await saveDecisionTable(
-            selectedKey,
-            id,
-            name,
-            graph ? graphToJdm(graph) : gridToJdm(doc, name),
-            version,
-          );
-          draft.saved(session, { name, doc, graph }, stored);
-        } catch (err) {
-          if (!id || !isVersionConflict(err)) throw err;
-          invalidateErpResources(logicTablesKey(selectedKey));
-          throw new Error(
-            'Someone changed this table after you opened it. Open it again from the saved tables to see their version.',
-          );
-        }
-        const noun = graph ? 'Decision tree' : 'Decision table';
-        setValidationReport(null);
-        toast.push(id ? `${noun} updated` : `${noun} created`, 'success');
-        invalidateErpResources(logicTablesKey(selectedKey));
-        invalidateErpResources(DECISION_TABLES_ALL_KEY);
-      },
-      'Could not save decision table',
-    );
-  };
-
-  const removeTable = (table: DecisionTableRow) =>
-    void withBusy(
-      'delete',
-      async () => {
-        await deleteDecisionTable(table.id);
-        setPendingDelete(null);
-        if (draft.id === table.id) draft.startNew();
-        setValidationReport(null);
-        toast.push(`${table.name || 'The decision table'} was deleted.`, 'success');
-        invalidateErpResources(logicTablesKey(selectedKey));
-        invalidateErpResources(DECISION_TABLES_ALL_KEY);
-        if (isCustomRule(selectedKey)) invalidateErpResources(LOGIC_KEY);
-      },
-      'Could not delete decision table',
-    );
-
-  const toggleRuleSwitch = (key: string, enabled: boolean) =>
-    void withBusy(
-      'switch',
-      async () => {
-        await setRuleSwitch(key, enabled);
-        toast.push(`${key} ${enabled ? 'enabled' : 'disabled'}`, 'success');
-        invalidateErpResources(SETTINGS_INFO_KEY);
-        invalidateErpResources(LOGIC_KEY);
-      },
-      'Could not update rule switch',
-    );
-
-  const restoreRevision = (revision: WorkflowRevision) => {
-    if (!selectedKey) return;
-    void withBusy(
-      'restore',
-      async () => {
-        await restoreLogicRevision(selectedKey, revision.id);
-        setPendingRestore(null);
-        toast.push('Revision restored into draft', 'success');
-        invalidateErpResources(LOGIC_KEY);
-      },
-      'Restore failed',
-    );
-  };
-
-  const installTemplate = (template: LogicTemplate) =>
-    void withBusy(
-      'install',
-      async () => {
-        await installLogicTemplate(template.id);
-        toast.push(`Installed ${template.name}`, 'success');
-        invalidateErpResources(LOGIC_KEY);
-      },
-      'Install failed',
-    );
-
   return (
     <ErpPage
       icon={Sliders}
       eyebrow="Workflows"
       title="Rules & decision tables"
-      description="Author decision tables and decision trees, trace the path a scenario takes, simulate or execute business rules, toggle rule switches, and restore rule revisions."
+      description="Author decision tables and decision trees, trace the path a scenario takes, simulate or execute business rules, toggle rule switches, inspect executions, and restore rule revisions."
       actions={
         <>
           {mayEdit && (
             <Btn
               variant="ghost"
-              disabled={busy}
+              disabled={actions.busy}
               icon={<Plus aria-hidden="true" className="size-3.5" />}
-              onClick={() => guard(() => setCreateCustomOpen(true))}
+              onClick={() => guard(() => actions.setCreateCustomOpen(true))}
             >
               New custom table
             </Btn>
           )}
           <Btn
             variant="ghost"
-            disabled={(busy && running !== 'validate') || !selectedKey}
-            loading={running === 'validate'}
+            disabled={(actions.busy && actions.running !== 'validate') || !selectedKey}
+            loading={actions.running === 'validate'}
             icon={<CheckCircle2 aria-hidden="true" className="size-3.5" />}
-            onClick={validate}
+            onClick={actions.validate}
           >
             Validate
           </Btn>
           {mayPublish && (
             <Btn
               variant="primary"
-              disabled={(busy && running !== 'publish') || !selectedKey}
-              loading={running === 'publish'}
+              disabled={(actions.busy && actions.running !== 'publish') || !selectedKey}
+              loading={actions.running === 'publish'}
               icon={<Rocket aria-hidden="true" className="size-3.5" />}
-              onClick={publish}
+              onClick={() => actions.setPublishOpen(true)}
             >
               Publish
             </Btn>
@@ -461,14 +254,14 @@ export default function LogicStudioPage() {
               doc={draft.doc}
               locked={draft.locked}
               readOnly={!mayEdit}
-              busy={busy}
-              saving={running === 'save'}
+              busy={actions.busy}
+              saving={actions.running === 'save'}
               onSelect={(table) => guard(() => draft.edit(table))}
               onNew={() => guard(startNew)}
-              onDelete={setPendingDelete}
+              onDelete={actions.setPendingDelete}
               onNameChange={draft.setName}
               onDocChange={draft.setDoc}
-              onSave={saveTable}
+              onSave={actions.saveTable}
               onServerEvaluate={
                 mayEdit && selectedKey
                   ? (input) =>
@@ -491,8 +284,6 @@ export default function LogicStudioPage() {
               onNewTree={() => guard(draft.startTree)}
               onToTree={draft.toTree}
               onEvaluateDraft={
-                // Only editors may evaluate what they drew; a reader's tree is
-                // the saved one, decided as stored.
                 mayEdit
                   ? (content, input) => evaluateDecisionDraft(selectedKey, content, input)
                   : draft.id
@@ -507,17 +298,22 @@ export default function LogicStudioPage() {
           {tab === 'simulator' && (
             <SimulatorTab
               ruleKey={selectedKey}
+              sample={ruleSample}
               input={simInput}
               result={simResult}
               templates={ruleTemplates}
               definition={logicDetail.data}
               definitionRead={logicDetail}
               mayEdit={mayEdit}
-              busy={busy}
-              evaluating={running === 'simulate' || running === 'execute' ? running : null}
+              busy={actions.busy}
+              evaluating={
+                actions.running === 'simulate' || actions.running === 'execute'
+                  ? actions.running
+                  : null
+              }
               onInput={setSimInput}
-              onEvaluate={(mode) => void evaluate(mode)}
-              onInstall={installTemplate}
+              onEvaluate={(mode) => void actions.evaluate(mode)}
+              onInstall={actions.installTemplate}
             />
           )}
 
@@ -527,9 +323,15 @@ export default function LogicStudioPage() {
               revisions={revisions.data}
               read={revisions}
               mayEdit={mayEdit}
-              busy={busy}
-              onRestore={setPendingRestore}
+              mayPublish={mayPublish}
+              busy={actions.busy}
+              onRestore={actions.setPendingRestore}
+              onLiveRestore={actions.setPendingLiveRestore}
             />
+          )}
+
+          {tab === 'executions' && (
+            <ExecutionsTab ruleKey={selectedKey} executions={executions.data} read={executions} />
           )}
 
           {tab === 'switches' && (
@@ -538,36 +340,34 @@ export default function LogicStudioPage() {
               switches={ruleSwitches}
               read={settingsInfo}
               mayConfigure={mayConfigure}
-              busy={busy}
-              onToggle={toggleRuleSwitch}
+              busy={actions.busy}
+              onToggle={actions.toggleRuleSwitch}
             />
           )}
         </RuleCatalogGate>
       </ErpStack>
-      <ConfirmDialog
-        open={pendingRestore !== null}
-        title={`Restore v${pendingRestore?.version ?? ''} into the draft?`}
-        body="The rule's current draft is replaced by this revision. Publish afterwards to make it live."
-        confirmLabel="Restore to draft"
-        busy={busy}
-        onConfirm={() => pendingRestore && restoreRevision(pendingRestore)}
-        onClose={() => setPendingRestore(null)}
-      />
-      <ConfirmDialog
-        open={pendingDelete !== null}
-        title={`Delete ${pendingDelete?.name || 'this decision table'}?`}
-        body="It is removed from this business rule's saved decision tables."
-        confirmLabel="Delete table"
-        busy={busy}
-        onConfirm={() => pendingDelete && removeTable(pendingDelete)}
-        onClose={() => setPendingDelete(null)}
+      <LogicStudioDialogs
+        ruleKey={selectedKey}
+        busy={actions.busy}
+        pendingRestore={actions.pendingRestore}
+        pendingLiveRestore={actions.pendingLiveRestore}
+        pendingDelete={actions.pendingDelete}
+        publishOpen={actions.publishOpen}
+        onConfirmRestore={actions.restoreRevision}
+        onCloseRestore={() => actions.setPendingRestore(null)}
+        onConfirmLiveRestore={actions.requestLiveRestore}
+        onCloseLiveRestore={() => actions.setPendingLiveRestore(null)}
+        onConfirmDelete={actions.removeTable}
+        onCloseDelete={() => actions.setPendingDelete(null)}
+        onConfirmPublish={actions.publish}
+        onClosePublish={() => actions.setPublishOpen(false)}
       />
       <CreateCustomTableSheet
-        open={createCustomOpen}
-        busy={running === 'create-custom'}
+        open={actions.createCustomOpen}
+        busy={actions.running === 'create-custom'}
         existingKeys={existingKeys}
-        onCreate={createCustomTable}
-        onClose={() => setCreateCustomOpen(false)}
+        onCreate={actions.createCustomTable}
+        onClose={() => actions.setCreateCustomOpen(false)}
       />
       {prompt}
     </ErpPage>

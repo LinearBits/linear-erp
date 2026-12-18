@@ -61,7 +61,9 @@ describe('roleAccess', () => {
       unrestricted: false,
     });
     expect(filterRoleAccess(resources, 'allowed', '').map((r) => r.key)).toEqual(['invoices']);
-    expect(filterRoleAccess(resources, 'denied', 'journal').map((r) => r.key)).toEqual(['journals']);
+    expect(filterRoleAccess(resources, 'denied', 'journal').map((r) => r.key)).toEqual([
+      'journals',
+    ]);
     expect(groupRoleAccess(resources).map((g) => g.category)).toEqual(['Finance', 'Sales']);
   });
 

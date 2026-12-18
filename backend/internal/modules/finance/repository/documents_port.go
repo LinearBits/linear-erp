@@ -366,3 +366,31 @@ func (p *DocumentsPort) SubscriptionHasOverdueInvoice(ctx context.Context, tenan
 		tenantID, companyID, subscriptionID, cutoff.Format(time.DateOnly), timezone).Scan(&overdue)
 	return overdue, err
 }
+
+const overdueSubscriptionSummarySQL = `
+SELECT COUNT(*)::int, MIN(due_at)
+FROM invoices
+WHERE tenant_id = $1::uuid AND company_id = $2 AND subscription_id = $3
+  AND deleted_at IS NULL AND status IN ('sent', 'partially_paid', 'overdue')
+  AND CASE WHEN (due_at AT TIME ZONE 'UTC')::time = '00:00' AND (due_at AT TIME ZONE $5)::time <> '00:00'
+           THEN (due_at AT TIME ZONE 'UTC')::date
+           ELSE (due_at AT TIME ZONE $5)::date END < $4::date`
+
+// SubscriptionOverdueSummary implements plugincaps.SubscriptionOverdueSummaryPort.
+func (p *DocumentsPort) SubscriptionOverdueSummary(ctx context.Context, tenantID, companyID, subscriptionID string, cutoff time.Time, timezone string) (plugincaps.SubscriptionOverdueSummary, error) {
+	if !p.ready() {
+		return plugincaps.SubscriptionOverdueSummary{}, nil
+	}
+	var count int
+	var oldest *time.Time
+	err := postgres.Querier(ctx, p.pool).QueryRow(ctx, overdueSubscriptionSummarySQL,
+		tenantID, companyID, subscriptionID, cutoff.Format(time.DateOnly), timezone).Scan(&count, &oldest)
+	if err != nil {
+		return plugincaps.SubscriptionOverdueSummary{}, err
+	}
+	return plugincaps.SubscriptionOverdueSummary{
+		HasOverdue:    count > 0,
+		OverdueCount:  count,
+		OldestDueDate: oldest,
+	}, nil
+}

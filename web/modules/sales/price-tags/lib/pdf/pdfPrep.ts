@@ -107,7 +107,11 @@ export async function resolveForPdf(
   return bakeLabelShadows(await bakeLabelImages(await resolveLabelsForExport(items, ctx.settings)));
 }
 
-export async function openPdf(resolved: ResolvedLabel[], widthMm: Mm, heightMm: Mm): Promise<jsPDF> {
+export async function openPdf(
+  resolved: ResolvedLabel[],
+  widthMm: Mm,
+  heightMm: Mm,
+): Promise<jsPDF> {
   const { jsPDF } = await importChunk(() => import('jspdf'));
   bindPdfBidiEngine(jsPDF);
   const doc = new jsPDF({

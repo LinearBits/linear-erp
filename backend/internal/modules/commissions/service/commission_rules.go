@@ -97,8 +97,10 @@ func (s *Service) calculate(ctx context.Context, in commissionCalcInput) (commis
 	if strings.TrimSpace(in.EmployeeID) == "" || in.Base <= 0 {
 		return commissionCalc{}, nil
 	}
-	logic := evaluateCommissionLogic(ctx, in.EmployeeID, in.SaleID, in.Base)
+	probeCtx, probeDecisions := logicinvoke.WithDecisions(ctx)
+	logic := evaluateCommissionLogic(probeCtx, in.EmployeeID, in.SaleID, in.Base)
 	if logic.Used && isExplicitLogicSource(logic.Source) {
+		logicinvoke.ReplayDecisions(ctx, probeDecisions.List())
 		return fromLogic(logic, commissionSourceLogic, in.Decimals), nil
 	}
 	rules, configured, err := s.loadRules(ctx, in.EffectiveAt)
@@ -110,6 +112,7 @@ func (s *Service) calculate(ctx context.Context, in commissionCalcInput) (commis
 		// or with no rate) set its commission up: it pays nothing meanwhile,
 		// not the built-in default table.
 		if logic.Used && !configured {
+			logicinvoke.ReplayDecisions(ctx, probeDecisions.List())
 			return fromLogic(logic, commissionSourceLogicDefault, in.Decimals), nil
 		}
 		return commissionCalc{}, nil

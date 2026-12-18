@@ -126,7 +126,9 @@ export function InlineCreateSheet({
       onCreated(created);
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : `Could not create ${nounInSentence(surface.noun)}.`);
+      setError(
+        err instanceof Error ? err.message : `Could not create ${nounInSentence(surface.noun)}.`,
+      );
     } finally {
       setSaving(false);
     }

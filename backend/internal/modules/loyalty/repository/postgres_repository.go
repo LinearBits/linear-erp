@@ -35,7 +35,7 @@ type rowScanner interface {
 // copies onto the customer.
 const selectChangedAccountSQL = `
 		SELECT id, COALESCE(tenant_id::text, ''), COALESCE(company_id, ''), customer_id,
-			total_points, total_earned, total_redeemed
+			total_points, total_earned, total_redeemed, COALESCE(tier, '')
 		FROM acc`
 
 // NewPostgresRepository stores loyalty accounts in pool. loyalty_accounts
@@ -56,7 +56,7 @@ func (r *postgresRepository) applyAccountChange(ctx context.Context, query strin
 	err := postgres.RunInTx(ctx, r.Pool, func(tx pgx.Tx) error {
 		if err := tx.QueryRow(ctx, query, args...).Scan(&accountID,
 			&balance.TenantID, &balance.CompanyID, &balance.CustomerID,
-			&balance.TotalPoints, &balance.TotalEarned, &balance.TotalRedeemed,
+			&balance.TotalPoints, &balance.TotalEarned, &balance.TotalRedeemed, &balance.Tier,
 		); err != nil {
 			return err
 		}
@@ -151,7 +151,7 @@ func (r *postgresRepository) CreateAccount(ctx context.Context, account *types.L
 			total_earned = loyalty_accounts.total_earned + EXCLUDED.total_earned,
 			updated_at = EXCLUDED.updated_at
 		WHERE LOWER(COALESCE(loyalty_accounts.status, 'active')) = 'active'
-		RETURNING id, tenant_id, company_id, customer_id, total_points, total_earned, total_redeemed
+		RETURNING id, tenant_id, company_id, customer_id, total_points, total_earned, total_redeemed, tier
 		)` + selectChangedAccountSQL
 	id, balance, err := r.applyAccountChange(ctx, query,
 		account.ID, account.TenantID, account.CompanyID, account.CreatedAt, account.UpdatedAt, account.CreatedByID,
@@ -180,7 +180,7 @@ func (r *postgresRepository) RedeemAtomic(ctx context.Context, tenantID, company
 		  AND voided = FALSE AND archived = FALSE AND customer_id IS NOT NULL
 		  AND LOWER(COALESCE(status, 'active')) = 'active'
 		  AND total_points >= $1
-		RETURNING id, tenant_id, company_id, customer_id, total_points, total_earned, total_redeemed
+		RETURNING id, tenant_id, company_id, customer_id, total_points, total_earned, total_redeemed, tier
 		)` + selectChangedAccountSQL
 	accountID, newBalance, err := r.applyAccountChange(ctx, query, points, time.Now().UTC(), tenantID, companyID, customerID)
 	if err != nil {
@@ -206,7 +206,7 @@ func (r *postgresRepository) AwardAtomic(ctx context.Context, tenantID, companyI
 		WHERE tenant_id = $3 AND company_id = $4 AND customer_id = $5
 		  AND voided = FALSE AND archived = FALSE AND customer_id IS NOT NULL
 		  AND LOWER(COALESCE(status, 'active')) = 'active'
-		RETURNING id, tenant_id, company_id, customer_id, total_points, total_earned, total_redeemed
+		RETURNING id, tenant_id, company_id, customer_id, total_points, total_earned, total_redeemed, tier
 		)` + selectChangedAccountSQL
 	accountID, newBalance, err := r.applyAccountChange(ctx, query, points, time.Now().UTC(), tenantID, companyID, customerID)
 	if err != nil {
@@ -292,7 +292,7 @@ func (r *postgresRepository) ReverseAtomic(ctx context.Context, tenantID, compan
 			updated_at = $3
 		WHERE tenant_id = $4 AND company_id = $5 AND customer_id = $6
 		  AND voided = FALSE AND archived = FALSE AND customer_id IS NOT NULL
-		RETURNING id, tenant_id, company_id, customer_id, total_points, total_earned, total_redeemed
+		RETURNING id, tenant_id, company_id, customer_id, total_points, total_earned, total_redeemed, tier
 		)` + selectChangedAccountSQL
 	accountID, newBalance, err := r.applyAccountChange(ctx, query, earned, redeemed, time.Now().UTC(), tenantID, companyID, customerID)
 	if err != nil {

@@ -10,10 +10,12 @@ import (
 const subscriptionsDunningPolicyLogicKey = "subscriptions.dunning_policy"
 
 type dunningPolicyResult struct {
-	action    string
-	graceDays int
-	hasGrace  bool
-	usedLogic bool
+	action         string
+	graceDays      int
+	hasGrace       bool
+	notifyCustomer bool
+	reason         string
+	usedLogic      bool
 }
 
 // evaluateSubscriptionDunningPolicy evaluates subscriptions.dunning_policy for
@@ -35,6 +37,12 @@ func evaluateSubscriptionDunningPolicy(ctx context.Context, failedAttempts, days
 	if gd, found := logicinvoke.FloatOutput(r.Output, "grace_days"); found && gd >= 0 {
 		out.graceDays = int(gd)
 		out.hasGrace = true
+	}
+	if notify, found := logicinvoke.BoolOutput(r.Output, "notify_customer"); found {
+		out.notifyCustomer = notify
+	}
+	if reason, found := logicinvoke.StringOutput(r.Output, "reason"); found {
+		out.reason = reason
 	}
 	return out
 }

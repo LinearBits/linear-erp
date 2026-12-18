@@ -8,7 +8,12 @@ vi.mock('@linearbits/shared/api/request', async (importOriginal) => {
   return { ...actual, apiUrl: (path: string) => `${api.base}${path}` };
 });
 
-import { connectErpWebSocket, apiWebSocketUrl, parseErpWsFrames, type ErpWsEvent } from './wsClient';
+import {
+  connectErpWebSocket,
+  apiWebSocketUrl,
+  parseErpWsFrames,
+  type ErpWsEvent,
+} from './wsClient';
 import { connectErpWorkspace, resetErpSessionForTests } from '@erp-platform/api/session';
 
 class FakeSocket {
@@ -93,5 +98,37 @@ describe('ERP realtime socket URL', () => {
     );
     expect(parsed).toHaveLength(1);
     expect(parsed[0]?.entity).toBe('Invoice');
+  });
+
+  it('pauses reconnect attempts while offline or hidden and resumes on online/visible', () => {
+    vi.useFakeTimers();
+    try {
+      connectErpWorkspace({ tenantId: 't-1', companyId: 'c-1' }, 'pad-1');
+      const sub = connectErpWebSocket(() => undefined);
+      expect(FakeSocket.instances).toHaveLength(1);
+
+      Object.defineProperty(navigator, 'onLine', { value: false, configurable: true });
+      FakeSocket.instances[0]!.onclose?.();
+      vi.advanceTimersByTime(60_000);
+      expect(FakeSocket.instances).toHaveLength(1);
+
+      Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
+      window.dispatchEvent(new Event('online'));
+      expect(FakeSocket.instances).toHaveLength(2);
+
+      Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+      FakeSocket.instances[1]!.onclose?.();
+      vi.advanceTimersByTime(60_000);
+      expect(FakeSocket.instances).toHaveLength(2);
+
+      Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(FakeSocket.instances).toHaveLength(3);
+      sub.close();
+    } finally {
+      Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
+      Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+      vi.useRealTimers();
+    }
   });
 });

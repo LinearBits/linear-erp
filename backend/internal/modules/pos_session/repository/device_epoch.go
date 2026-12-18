@@ -17,7 +17,13 @@ func (s *Store) deviceEpochKey(deviceID string) string {
 // CurrentDeviceEpoch returns the revocation epoch for a device. Tokens issued
 // with a lower epoch are rejected. Missing keys return 0.
 func (s *Store) CurrentDeviceEpoch(ctx context.Context, deviceID string) (uint64, error) {
-	if s.Rdb == nil || deviceID == "" {
+	if deviceID == "" {
+		return 0, nil
+	}
+	if s.Rdb == nil {
+		if s.Db != nil {
+			return s.pgCurrentDeviceEpoch(ctx, deviceID)
+		}
 		return 0, nil
 	}
 	val, err := s.Rdb.Get(ctx, s.deviceEpochKey(deviceID)).Uint64()
@@ -33,7 +39,13 @@ func (s *Store) CurrentDeviceEpoch(ctx context.Context, deviceID string) (uint64
 // BumpDeviceEpoch increments the device epoch so all outstanding device JWTs
 // for that terminal are invalidated without removing the device binding.
 func (s *Store) BumpDeviceEpoch(ctx context.Context, deviceID string) error {
-	if s.Rdb == nil || deviceID == "" {
+	if deviceID == "" {
+		return nil
+	}
+	if s.Rdb == nil {
+		if s.Db != nil {
+			return s.pgBumpDeviceEpoch(ctx, deviceID)
+		}
 		return nil
 	}
 	if err := s.Rdb.Incr(ctx, s.deviceEpochKey(deviceID)).Err(); err != nil {

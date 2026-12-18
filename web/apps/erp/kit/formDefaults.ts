@@ -41,11 +41,11 @@ export function resolveDynamicDefault(
     case 'currentYear':
       return year;
     case 'companyCurrency':
-      return (context.currency?.trim().toUpperCase() || 'USD');
+      return context.currency?.trim().toUpperCase() || 'USD';
     case 'companyTimezone':
-      return (context.timezone?.trim() || browserTimeZone());
+      return context.timezone?.trim() || browserTimeZone();
     case 'companyCountry':
-      return (context.country?.trim() || '');
+      return context.country?.trim() || '';
   }
 }
 

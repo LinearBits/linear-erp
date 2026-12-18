@@ -220,21 +220,22 @@ export default function SettingsHubPage() {
         to: erpModulePath('templates', 'packs'),
         icon: Package,
         title: 'Industry packs',
-        description: 'Turn on the apps a retail, café or wholesale business needs.',
-        keywords: 'industry pack retail cafe wholesale starter',
-        summary: 'Retail · Café · Wholesale',
+        description:
+          'Turn on the apps a retail, café, wholesale, online store or services business needs.',
+        keywords: 'industry pack retail cafe wholesale ecommerce online services starter',
+        summary: 'Retail · Café · Wholesale · Online · Services',
       });
     }
     if (has(['workflow']) && can('workflows:view'))
       out.push({
         id: 'logic',
         group: 'automation',
-        to: erpModulePath('workflow', 'logic'),
+        to: erpModulePath('workflow', 'logic-studio'),
         icon: Table2,
-        title: 'Business rules',
-        description: 'The decision rules pricing, promotions and the till follow.',
-        keywords: 'logic rules decision tables workflow templates',
-        summary: 'Rule catalog and starter templates',
+        title: 'Business rules & decision tables',
+        description: 'Edit, simulate, validate and publish every decision rule powering the ERP.',
+        keywords: 'logic rules decision tables workflow templates simulator',
+        summary: 'Logic Studio · 37 native decision tables',
       });
     out.push(
       {

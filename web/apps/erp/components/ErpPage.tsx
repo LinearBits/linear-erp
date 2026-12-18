@@ -1,9 +1,7 @@
-import { useId, useRef, useState, type ReactNode, type UIEvent } from 'react';
-import { Link } from 'react-router-dom';
-import { ChevronRight, Info, Pin, PinOff, Rows3, Rows4, type LucideIcon } from 'lucide-react';
+import { useId, useState, type ReactNode } from 'react';
+import { Pin, PinOff, Rows3, Rows4, type LucideIcon } from 'lucide-react';
 import { chromeText, cn, focusRing, RADIUS_CTRL, useModuleScreen } from '@linearbits/sdk/ui';
 import { pageTitle, useDocumentTitle } from '@/hooks/useDocumentTitle';
-import { ERP_PATHS } from '@erp/erpPaths';
 import {
   ERP_DENSITY_LABEL,
   erpPrefsScopeKey,
@@ -58,59 +56,12 @@ function PinButton({ title }: { readonly title: string }) {
   );
 }
 
-function Crumbs({
-  eyebrow,
-  title,
-}: {
-  readonly eyebrow?: string | undefined;
-  readonly title: string;
-}) {
-  const screen = useModuleScreen();
-  const crumbClass = cn(focusRing, 'rounded-sm hover:underline underline-offset-2');
-  if (!screen) {
-    return eyebrow ? (
-      <p className={cn(chromeText.xs, 'erp-page__eyebrow truncate text-ink3')}>{eyebrow}</p>
-    ) : null;
-  }
-  const atModuleRoot = screen.path === screen.modulePath;
-  const crumbs: { label: string; to?: string }[] = [{ label: 'ERP', to: ERP_PATHS.workspace }];
-  if (screen.category !== screen.moduleTitle) crumbs.push({ label: screen.category });
-  if (!atModuleRoot && screen.moduleTitle !== title)
-    crumbs.push({ label: screen.moduleTitle, to: screen.modulePath });
-  return (
-    <nav aria-label="Breadcrumb" className="erp-crumbs min-w-0">
-      <ol className={cn(chromeText.xs, 'flex min-w-0 items-center gap-1 text-ink3')}>
-        {crumbs.map((crumb, index) => (
-          <li key={crumb.label} className="flex min-w-0 items-center gap-1">
-            {index > 0 && (
-              <ChevronRight aria-hidden="true" className="size-3 shrink-0 rtl:-scale-x-100" />
-            )}
-            {crumb.to ? (
-              <Link to={crumb.to} className={cn(crumbClass, 'truncate')}>
-                {crumb.label}
-              </Link>
-            ) : (
-              <span className="truncate">{crumb.label}</span>
-            )}
-          </li>
-        ))}
-      </ol>
-    </nav>
-  );
-}
-
 /**
- * The frame every ERP screen uses: one compact header (hued module tile,
- * breadcrumb, title, lede, actions, view options, pin) over a scrolling body.
- * Its colour comes from the module's hue scope; its density, width, lede and
- * header behaviour follow the viewer's view options.
+ * The frame every ERP screen uses: one compact static header (hued module tile,
+ * title, subtitle, actions, view options, pin) over a scrolling body.
+ * Its colour comes from the module's hue scope; its density, width and lede
+ * follow the viewer's view options.
  */
-function scrollsVertically(el: HTMLElement): boolean {
-  if (el.scrollHeight <= el.clientHeight + 1) return false;
-  const { overflowY } = getComputedStyle(el);
-  return overflowY === 'auto' || overflowY === 'scroll';
-}
-
 export function ErpPage({
   icon: Icon,
   eyebrow,
@@ -136,49 +87,17 @@ export function ErpPage({
   const screen = useModuleScreen();
   const contentWidth = useErpPrefsSlice((p) => p.contentWidth);
   const density = useErpPrefsSlice((p) => p.density);
-  const condenseHeader = useErpPrefsSlice((p) => p.condenseHeader);
   const showLedes = useErpPrefsSlice((p) => p.showLedes);
   const [registry] = useState(createSectionRegistry);
-  const headerRef = useRef<HTMLElement>(null);
   useDocumentTitle(pageTitle(eyebrow && eyebrow !== title ? `${title} · ${eyebrow}` : title));
   const TileIcon = Icon ?? screen?.icon;
-  const trackScroll = (body: HTMLElement) => {
-    const header = headerRef.current;
-    if (!header) return;
-    const scrolled = body.scrollTop > 8;
-    if ((header.dataset['scrolled'] === 'true') !== scrolled) {
-      header.dataset['scrolled'] = String(scrolled);
-    }
-    // Hysteresis: slimming the header grows the body, so a page that barely
-    // overflows would otherwise flip between the two states on every scroll.
-    const condensed = header.dataset['condensed'] === 'true';
-    const next = condensed
-      ? body.scrollTop > 4
-      : body.scrollTop > 48 && body.scrollHeight - body.clientHeight > 120;
-    if (next !== condensed) header.dataset['condensed'] = String(next);
-  };
-  const onBodyScroll = (event: UIEvent<HTMLDivElement>) => trackScroll(event.currentTarget);
-  // A fill page scrolls inside its own pane; the header follows the pane that
-  // scrolls vertically (a table's sideways scroll leaves it alone).
-  const onPaneScroll = (event: UIEvent<HTMLDivElement>) => {
-    const pane = event.target;
-    const frame = event.currentTarget;
-    // Portalled sheets bubble here through React; nested scrollers are not the pane.
-    if (!(pane instanceof HTMLElement) || !frame.contains(pane) || !scrollsVertically(pane)) return;
-    for (let el = pane.parentElement; el && el !== frame; el = el.parentElement) {
-      if (scrollsVertically(el)) return;
-    }
-    trackScroll(pane);
-  };
   return (
     <section
       className="erp-page flex min-h-0 min-w-0 flex-1 flex-col bg-studio"
       aria-labelledby={titleId}
       data-width={fill ? 'full' : contentWidth}
-      data-condense={condenseHeader || undefined}
     >
       <header
-        ref={headerRef}
         className="erp-page__header border-b border-border-default bg-surface-100 @max-[48.01rem]/erp-page:grid-cols-[minmax(0,1fr)_auto]!"
         data-has-actions={Boolean(actions) || undefined}
       >
@@ -189,29 +108,12 @@ export function ErpPage({
             </span>
           )}
           <div className="min-w-0">
-            <Crumbs eyebrow={eyebrow} title={title} />
-            <div className="flex items-center gap-1.5">
-              <h1 id={titleId} className="heading-section erp-page__title font-semibold tracking-tight text-ink">
-                {title}
-              </h1>
-              {description && (
-                <button
-                  type="button"
-                  aria-pressed={showLedes}
-                  aria-controls={showLedes ? ledeId : undefined}
-                  aria-label={showLedes ? 'Hide page description' : 'Show page description'}
-                  title={showLedes ? 'Hide page description' : description}
-                  onClick={() => updateErpPrefs((p) => ({ ...p, showLedes: !p.showLedes }))}
-                  className={cn(
-                    focusRing,
-                    'grid size-5 shrink-0 place-items-center rounded-md text-ink3 transition-colors hover:bg-surface-200 hover:text-ink pointer-coarse:size-11',
-                    showLedes && 'text-[var(--eh-ink)]',
-                  )}
-                >
-                  <Info aria-hidden="true" className="size-3.5" />
-                </button>
-              )}
-            </div>
+            <h1
+              id={titleId}
+              className="heading-section erp-page__title font-semibold tracking-tight text-ink"
+            >
+              {title}
+            </h1>
             {description && showLedes && (
               <p
                 id={ledeId}
@@ -251,8 +153,6 @@ export function ErpPage({
         </div>
       </header>
       <div
-        onScroll={fill ? undefined : onBodyScroll}
-        onScrollCapture={fill ? onPaneScroll : undefined}
         className={cn(
           'erp-page__body min-h-0 min-w-0 flex-1',
           fill

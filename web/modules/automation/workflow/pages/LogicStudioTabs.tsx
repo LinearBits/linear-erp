@@ -1,4 +1,5 @@
-import { History, Play, RotateCcw, Zap } from 'lucide-react';
+import { useState } from 'react';
+import { GitCompare, History, Play, RotateCcw, Zap } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, EmptyState, Field, Notice, TextArea } from '@linearbits/sdk/ui';
 import { ErpColumns, ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
 import { TraceSteps } from '../decision-graph/TraceSteps';
@@ -9,6 +10,8 @@ import type { WorkflowRevision } from '../lib/workflowApi';
 import { JsonBlock } from '../ui/JsonBlock';
 import { ReadGate, type ReadState } from '../ui/ReadGate';
 import { RevisionList } from '../ui/RevisionList';
+import { LogicRevisionDiffSheet } from './LogicRevisionDiffSheet';
+import { LogicScenarioRunner } from './LogicScenarioRunner';
 
 /**
  * The Logic Studio's simulator, revisions, and rule-switch tabs. Like the
@@ -27,6 +30,7 @@ function rulePath(value: unknown) {
 
 export function SimulatorTab({
   ruleKey,
+  sample,
   input,
   result,
   templates,
@@ -40,6 +44,7 @@ export function SimulatorTab({
   onInstall,
 }: {
   readonly ruleKey: string;
+  readonly sample?: Readonly<Record<string, unknown>> | undefined;
   readonly input: string;
   /** The last evaluation's answer (or its error); null before the first. */
   readonly result: { readonly value: unknown } | null;
@@ -56,114 +61,123 @@ export function SimulatorTab({
   readonly onInstall: (template: LogicTemplate) => void;
 }) {
   return (
-    <ErpColumns cols={2}>
-      <ErpSection
-        id="rule-simulator"
-        title="Rule simulator"
-        description="Simulate reads only; Execute runs the rule live."
-        resetKeys={[ruleKey]}
-        landmark
-        padded
-        actions={
-          <>
-            <Btn
-              size="xs"
-              variant="ghost"
-              disabled={(busy && evaluating !== 'simulate') || !ruleKey || !mayEdit}
-              loading={evaluating === 'simulate'}
-              icon={<Play aria-hidden="true" className="size-3" />}
-              onClick={() => onEvaluate('simulate')}
+    <ErpStack>
+      <ErpColumns cols={2}>
+        <ErpSection
+          id="rule-simulator"
+          title="Rule simulator"
+          description="Simulate reads only; Execute runs the rule live."
+          resetKeys={[ruleKey]}
+          landmark
+          padded
+          actions={
+            <>
+              <Btn
+                size="xs"
+                variant="ghost"
+                disabled={(busy && evaluating !== 'simulate') || !ruleKey || !mayEdit}
+                loading={evaluating === 'simulate'}
+                icon={<Play aria-hidden="true" className="size-3" />}
+                onClick={() => onEvaluate('simulate')}
+              >
+                Simulate
+              </Btn>
+              <Btn
+                size="xs"
+                variant="primary"
+                disabled={(busy && evaluating !== 'execute') || !ruleKey || !mayEdit}
+                loading={evaluating === 'execute'}
+                icon={<Zap aria-hidden="true" className="size-3" />}
+                onClick={() => onEvaluate('execute')}
+              >
+                Execute
+              </Btn>
+            </>
+          }
+        >
+          <ErpStack tight>
+            <Field
+              label="Input JSON"
+              hint="An object with the rule's inputs, such as amount."
+              dense
             >
-              Simulate
-            </Btn>
-            <Btn
-              size="xs"
-              variant="primary"
-              disabled={(busy && evaluating !== 'execute') || !ruleKey || !mayEdit}
-              loading={evaluating === 'execute'}
-              icon={<Zap aria-hidden="true" className="size-3" />}
-              onClick={() => onEvaluate('execute')}
-            >
-              Execute
-            </Btn>
-          </>
-        }
-      >
-        <ErpStack tight>
-          <Field label="Input JSON" hint="An object with the rule's inputs, such as amount." dense>
-            <TextArea
-              rows={6}
-              spellCheck={false}
-              value={input}
-              onChange={(e) => onInput(e.target.value)}
-              className="font-mono text-xs"
-            />
-          </Field>
-          <div className="flex min-w-0 flex-col gap-1">
-            <span className={cn(chromeText.xs, 'font-medium text-ink2')}>Evaluation output</span>
-            {result ? (
-              <>
-                {rulePath(result.value).length > 0 && <TraceSteps trace={rulePath(result.value)} />}
-                <JsonBlock label="Evaluation output" value={result.value} />
-              </>
-            ) : (
-              <p className={cn(chromeText.xs, 'text-ink3')}>
-                Run Simulate or Execute to evaluate the active rule.
-              </p>
-            )}
-          </div>
-        </ErpStack>
-      </ErpSection>
-
-      <ErpSection
-        id="rule-definition"
-        title="Starter templates & active definition"
-        count={templates.length}
-        resetKeys={[ruleKey]}
-        padded
-      >
-        <ErpStack tight>
-          {templates.length > 0 && (
-            <ul className="m-0 list-none divide-y divide-edge rounded-[var(--radius)] border border-edge p-0">
-              {templates.map((tpl) => (
-                <li key={tpl.id} className="flex items-center justify-between gap-2 px-3 py-2">
-                  <div className="min-w-0">
-                    <div className={cn(chromeText.sm, 'truncate font-medium text-ink')}>
-                      {tpl.name}
-                    </div>
-                    {tpl.description && (
-                      <div className={cn(chromeText.xs, 'truncate text-ink3')}>
-                        {tpl.description}
-                      </div>
-                    )}
-                  </div>
-                  {!tpl.installable ? (
-                    <Chip tone="good" icon={null}>
-                      Applies already
-                    </Chip>
-                  ) : (
-                    mayEdit && (
-                      <Btn
-                        size="xs"
-                        variant="ghost"
-                        disabled={busy}
-                        aria-label={`Install ${tpl.name}`}
-                        onClick={() => onInstall(tpl)}
-                      >
-                        Install
-                      </Btn>
-                    )
+              <TextArea
+                rows={6}
+                spellCheck={false}
+                value={input}
+                onChange={(e) => onInput(e.target.value)}
+                className="font-mono text-xs"
+              />
+            </Field>
+            <div className="flex min-w-0 flex-col gap-1">
+              <span className={cn(chromeText.xs, 'font-medium text-ink2')}>Evaluation output</span>
+              {result ? (
+                <>
+                  {rulePath(result.value).length > 0 && (
+                    <TraceSteps trace={rulePath(result.value)} />
                   )}
-                </li>
-              ))}
-            </ul>
-          )}
-          <ReadGate read={definitionRead} ready={definition !== undefined} what="the definition">
-            <JsonBlock label="Active definition" value={definition ?? {}} />
-          </ReadGate>
-        </ErpStack>
-      </ErpSection>
-    </ErpColumns>
+                  <JsonBlock label="Evaluation output" value={result.value} />
+                </>
+              ) : (
+                <p className={cn(chromeText.xs, 'text-ink3')}>
+                  Run Simulate or Execute to evaluate the active rule.
+                </p>
+              )}
+            </div>
+          </ErpStack>
+        </ErpSection>
+
+        <ErpSection
+          id="rule-definition"
+          title="Starter templates & active definition"
+          count={templates.length}
+          resetKeys={[ruleKey]}
+          padded
+        >
+          <ErpStack tight>
+            {templates.length > 0 && (
+              <ul className="m-0 list-none divide-y divide-edge rounded-[var(--radius)] border border-edge p-0">
+                {templates.map((tpl) => (
+                  <li key={tpl.id} className="flex items-center justify-between gap-2 px-3 py-2">
+                    <div className="min-w-0">
+                      <div className={cn(chromeText.sm, 'truncate font-medium text-ink')}>
+                        {tpl.name}
+                      </div>
+                      {tpl.description && (
+                        <div className={cn(chromeText.xs, 'truncate text-ink3')}>
+                          {tpl.description}
+                        </div>
+                      )}
+                    </div>
+                    {!tpl.installable ? (
+                      <Chip tone="good" icon={null}>
+                        Applies already
+                      </Chip>
+                    ) : (
+                      mayEdit && (
+                        <Btn
+                          size="xs"
+                          variant="ghost"
+                          disabled={busy}
+                          aria-label={`Install ${tpl.name}`}
+                          onClick={() => onInstall(tpl)}
+                        >
+                          Install
+                        </Btn>
+                      )
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <ReadGate read={definitionRead} ready={definition !== undefined} what="the definition">
+              <JsonBlock label="Active definition" value={definition ?? {}} />
+            </ReadGate>
+          </ErpStack>
+        </ErpSection>
+      </ErpColumns>
+      <LogicScenarioRunner ruleKey={ruleKey} sample={sample} mayEdit={mayEdit} disabled={busy} />
+    </ErpStack>
   );
 }
 
@@ -172,8 +186,10 @@ export function RevisionsTab({
   revisions,
   read,
   mayEdit,
+  mayPublish,
   busy,
   onRestore,
+  onLiveRestore,
 }: {
   readonly ruleKey: string;
   /** Undefined until the rule's revisions are read. */
@@ -181,9 +197,16 @@ export function RevisionsTab({
   readonly read: ReadState;
   /** Restoring into the draft needs workflowlogic:edit, as on the server. */
   readonly mayEdit: boolean;
+  /** Requesting a live rollback needs workflowlogic:publish, as on the server. */
+  readonly mayPublish?: boolean | undefined;
   readonly busy: boolean;
   readonly onRestore: (revision: WorkflowRevision) => void;
+  readonly onLiveRestore?: ((revision: WorkflowRevision) => void) | undefined;
 }) {
+  const [diffTarget, setDiffTarget] = useState<WorkflowRevision | null>(null);
+  const diffIndex =
+    diffTarget && revisions ? revisions.findIndex((r) => r.id === diffTarget.id) : -1;
+  const previousRevision = diffIndex >= 0 && revisions ? revisions[diffIndex + 1] : undefined;
   return (
     <ErpSection
       id="rule-revisions"
@@ -208,24 +231,45 @@ export function RevisionsTab({
         ) : (
           <RevisionList
             revisions={revisions}
-            action={
-              mayEdit
-                ? (rev) => (
-                    <Btn
-                      size="xs"
-                      variant="ghost"
-                      disabled={busy}
-                      icon={<RotateCcw aria-hidden="true" className="size-3" />}
-                      onClick={() => onRestore(rev)}
-                    >
-                      Restore to draft
-                    </Btn>
-                  )
-                : undefined
-            }
+            action={(rev) => (
+              <span className="flex flex-wrap items-center gap-1.5">
+                {rev.content !== undefined && (
+                  <Btn
+                    size="xs"
+                    variant="ghost"
+                    icon={<GitCompare aria-hidden="true" className="size-3" />}
+                    onClick={() => setDiffTarget(rev)}
+                  >
+                    Diff
+                  </Btn>
+                )}
+                {mayPublish && onLiveRestore && rev.status !== 'published' && (
+                  <Btn size="xs" variant="ghost" disabled={busy} onClick={() => onLiveRestore(rev)}>
+                    Restore live
+                  </Btn>
+                )}
+                {mayEdit && (
+                  <Btn
+                    size="xs"
+                    variant="ghost"
+                    disabled={busy}
+                    icon={<RotateCcw aria-hidden="true" className="size-3" />}
+                    onClick={() => onRestore(rev)}
+                  >
+                    Restore to draft
+                  </Btn>
+                )}
+              </span>
+            )}
           />
         )}
       </ReadGate>
+      <LogicRevisionDiffSheet
+        revision={diffTarget}
+        baseline={previousRevision?.content ?? {}}
+        baselineLabel={previousRevision ? `v${previousRevision.version}` : 'empty'}
+        onClose={() => setDiffTarget(null)}
+      />
     </ErpSection>
   );
 }

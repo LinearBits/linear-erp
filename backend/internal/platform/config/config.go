@@ -15,9 +15,10 @@ import (
 // methods (e.g. [Config.DB], [Config.Auth]) for grouped access.
 type Config struct {
 	// --- App ---
-	AppEnv            Env
-	AppName           string
-	AppBaseDomain     string
+	AppEnv             Env
+	AppName            string
+	AppBaseDomain      string
+	MaxOwnedWorkspaces int
 	HTTPPort          string
 	MTLSEnabled       bool
 	MTLSCertFile      string

@@ -99,13 +99,19 @@ export function LogsBarChart({
         <span className="font-medium text-ink2">{title}</span>
         <span className="font-mono tabular-nums">max {max.toLocaleString()}</span>
       </div>
-      <div role="list" aria-label={`${title} buckets`} className="flex items-end gap-0.5" style={{ height: maxHeight }}>
+      <div
+        role="list"
+        aria-label={`${title} buckets`}
+        className="flex items-end gap-0.5"
+        style={{ height: maxHeight }}
+      >
         {data.map((bucket, idx) => {
           const pct = bucket.count > 0 ? Math.max(10, (bucket.count / max) * 100) : 0;
           const errors = bucket.errorCount ?? 0;
-          const tip = errors > 0
-            ? `${bucket.label}: ${bucket.count} (${errors} failed)`
-            : `${bucket.label}: ${bucket.count}`;
+          const tip =
+            errors > 0
+              ? `${bucket.label}: ${bucket.count} (${errors} failed)`
+              : `${bucket.label}: ${bucket.count}`;
           return (
             <div
               key={`${bucket.label}-${idx}`}
@@ -130,7 +136,10 @@ export function LogsBarChart({
         })}
       </div>
       {data.length >= 2 && (
-        <div className="mt-1 flex justify-between gap-2 text-[10px] text-ink3 tabular-nums" aria-hidden="true">
+        <div
+          className="mt-1 flex justify-between gap-2 text-[10px] text-ink3 tabular-nums"
+          aria-hidden="true"
+        >
           <span className="truncate">{data[0]?.label}</span>
           <span className="truncate text-end">{data[data.length - 1]?.label}</span>
         </div>

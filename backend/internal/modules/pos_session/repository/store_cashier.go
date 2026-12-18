@@ -37,6 +37,14 @@ func (s *Store) ResolveUserIDByBadge(ctx context.Context, tenantID, companyID, b
 }
 
 func (s *Store) LoadCashierBundle(ctx context.Context, tenantID, companyID string) ([]types.CashierBundleItem, error) {
+	return s.LoadCashierBundleForRegister(ctx, tenantID, companyID, "", "")
+}
+
+// LoadCashierBundleForRegister loads the eligible PIN-enrolled cashiers for a
+// specific terminal register & location (warehouse). Staff with non-empty
+// allowed_warehouse_ids or allowed_register_ids are excluded when the terminal
+// does not match their assignment.
+func (s *Store) LoadCashierBundleForRegister(ctx context.Context, tenantID, companyID, warehouseID, registerID string) ([]types.CashierBundleItem, error) {
 	ctx = postgres.ReadQueryCtx(ctx, s.Db)
 	staff, err := s.tillStaff(ctx, plugincaps.TillStaffQuery{TenantID: tenantID, CompanyID: strings.TrimSpace(companyID)})
 	if err != nil {
@@ -44,6 +52,22 @@ func (s *Store) LoadCashierBundle(ctx context.Context, tenantID, companyID strin
 	}
 	if len(staff) == 0 {
 		return []types.CashierBundleItem{}, nil
+	}
+	if warehouseID != "" || registerID != "" {
+		filtered := make([]plugincaps.TillStaffRecord, 0, len(staff))
+		for _, rec := range staff {
+			pin := types.PinRecord{
+				AllowedWarehouseIDs: rec.AllowedWarehouseIDs,
+				AllowedRegisterIDs:  rec.AllowedRegisterIDs,
+			}
+			if pin.IsAllowedOn(warehouseID, registerID) {
+				filtered = append(filtered, rec)
+			}
+		}
+		staff = filtered
+		if len(staff) == 0 {
+			return []types.CashierBundleItem{}, nil
+		}
 	}
 	staffJSON, err := json.Marshal(staff)
 	if err != nil {

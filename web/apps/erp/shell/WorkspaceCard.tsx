@@ -1,21 +1,25 @@
 import { useState } from 'react';
-import { ArrowRight, Building2 } from 'lucide-react';
+import { ArrowRight, Building2, MonitorSmartphone } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, Field, INPUT_CLS } from '@linearbits/sdk/ui';
 import type { ErpWorkspaceSelection } from '@erp-platform/api/session';
 import { humanize } from '@erp/kit/entity';
 import type { ErpWorkspaceSummary } from '@erp/platform/bridgeApi';
+import { buildWorkspaceSubdomainUrl } from '@erp/platform/workspaceSubdomain';
+import { ERP_PATHS } from '@erp/erpPaths';
 
 export function WorkspaceCard({
   workspace,
   active,
   activeCompanyId,
   matchedCompanyId,
+  baseDomain,
   onOpen,
 }: {
   readonly workspace: ErpWorkspaceSummary;
   readonly active: boolean;
   readonly activeCompanyId?: string | undefined;
   readonly matchedCompanyId?: string | undefined;
+  readonly baseDomain?: string | undefined;
   readonly onOpen: (selection: ErpWorkspaceSelection) => void;
 }) {
   const [choice, setChoice] = useState<{
@@ -37,6 +41,12 @@ export function WorkspaceCard({
     defaultCompany;
   const companyId = company?.id ?? '';
   const listedCompany = currentCompany ?? (workspace.companies.length === 1 ? company : undefined);
+  const subdomainUrl = workspace.host
+    ? buildWorkspaceSubdomainUrl(workspace.host, ERP_PATHS.home, { baseDomain })
+    : null;
+  const posUrl = workspace.host
+    ? buildWorkspaceSubdomainUrl(workspace.host, ERP_PATHS.posTerminal, { baseDomain })
+    : null;
   const initials = workspace.tenantName
     .split(/\s+/)
     .map((w) => w[0])
@@ -73,6 +83,17 @@ export function WorkspaceCard({
               .map(humanize)
               .join(' · ')}
           </p>
+          {subdomainUrl && (
+            <a
+              href={subdomainUrl}
+              className={cn(
+                chromeText.xs,
+                'mt-0.5 block truncate font-mono text-accent hover:underline',
+              )}
+            >
+              {subdomainUrl.replace(/^https?:\/\//, '')}
+            </a>
+          )}
         </div>
       </header>
       <div className="grid min-w-0 gap-1.5">
@@ -115,24 +136,34 @@ export function WorkspaceCard({
           </Field>
         )}
       </div>
-      <Btn
-        variant={active ? 'primary' : 'quiet'}
-        className="erp-directory__open mt-auto self-start"
-
-        icon={<ArrowRight className="size-3.5" />}
-        onClick={() =>
-          onOpen({
-            tenantId: workspace.tenantId,
-            ...(companyId ? { companyId } : {}),
-          })
-        }
-      >
-        {currentCompany && companyId !== currentCompany.id
-          ? 'Switch company'
-          : active
-            ? 'Continue'
-            : 'Open workspace'}
-      </Btn>
+      <div className="mt-auto flex flex-wrap items-center gap-2">
+        <Btn
+          variant={active ? 'primary' : 'quiet'}
+          className="erp-directory__open"
+          icon={<ArrowRight className="size-3.5" />}
+          onClick={() =>
+            onOpen({
+              tenantId: workspace.tenantId,
+              ...(companyId ? { companyId } : {}),
+            })
+          }
+        >
+          {currentCompany && companyId !== currentCompany.id
+            ? 'Switch company'
+            : active
+              ? 'Continue'
+              : 'Open workspace'}
+        </Btn>
+        {posUrl && (
+          <a
+            href={posUrl}
+            className="inline-flex h-7 items-center gap-1 rounded-[var(--radius)] border border-border-control bg-control px-2.5 text-xs font-medium text-ink2 transition-colors hover:border-border-control-hover hover:text-ink"
+          >
+            <MonitorSmartphone aria-hidden="true" className="size-3.5" />
+            POS Terminal
+          </a>
+        )}
+      </div>
     </article>
   );
 }

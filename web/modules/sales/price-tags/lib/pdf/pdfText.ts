@@ -412,7 +412,12 @@ export function drawTextPrimitive(
   paintPass(0, 0, color, outline);
 }
 
-export function drawModulesPrimitive(doc: jsPDF, p: ResolvedModulesPrimitive, ox: Mm, oy: Mm): void {
+export function drawModulesPrimitive(
+  doc: jsPDF,
+  p: ResolvedModulesPrimitive,
+  ox: Mm,
+  oy: Mm,
+): void {
   if (p.error) return;
   const bg = colorRgb(p.background);
   if (bg) {

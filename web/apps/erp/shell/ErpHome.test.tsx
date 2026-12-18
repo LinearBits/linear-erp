@@ -115,55 +115,31 @@ describe('ErpHome', () => {
     );
   });
 
-  it('builds the personal subtitle from the modules the viewer can open', async () => {
-    mocks.visible = (mod) => mod.category === 'Learning';
+  it('builds the workspace-setup subtitle strictly from standalone ERP modules', () => {
+    mocks.visible = (mod) => mod.id === 'docs' || mod.category === 'Learning';
     renderHome();
-    expect(screen.getByText('Personal account · Learning active')).toBeTruthy();
-    expect(screen.queryByText(/Jobs, Palaces & Tools/)).toBeNull();
+    expect(screen.getByText('Workspace setup · Workspace active')).toBeTruthy();
+    expect(screen.queryByText(/Personal account/)).toBeNull();
+    expect(screen.queryByText(/Personal & Learning Workspace/)).toBeNull();
   });
 
-  it('shows the Career tile for Jobs viewers and links into Jobs', async () => {
-    renderHome();
-    expect(await screen.findByRole('heading', { name: 'Career' })).toBeTruthy();
-    expect(screen.getByText('Active applications')).toBeTruthy();
-    expect(screen.getByText('6')).toBeTruthy();
-    expect(screen.getByText('Onsite · Acme')).toBeTruthy();
-    expect(screen.getByText('5')).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('link', { name: 'Open Jobs' }));
-    expect(mocks.navigateToAppUrl).toHaveBeenCalledWith('/jobs');
-  });
-
-  it('leaves the Career tile out without Jobs access', async () => {
-    mocks.visible = (mod) => mod.id !== 'career-jobs';
+  it('excludes Learn, Jobs, Games, and Company modules from ERP Home and its shortcuts', async () => {
+    updateErpPrefs((p) =>
+      withPinToggled(p, ERP_PERSONAL_SCOPE, {
+        path: '/learn/memory/palaces',
+        label: 'Memory Palaces',
+        moduleId: 'palaces',
+      }),
+    );
     renderHome();
     await Promise.resolve();
+    expect(screen.queryByRole('heading', { name: 'Learning Pulse' })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Career' })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^Company site\b/i })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^Games\b/i })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^LinearBits Learn\b/i })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Memory Palaces/ })).toBeNull();
     expect(mocks.getJobsSummary).not.toHaveBeenCalled();
-  });
-
-  it('stays quiet when the Jobs tracker cannot be read', async () => {
-    mocks.getJobsSummary.mockRejectedValue(new Error('offline'));
-    renderHome();
-    await vi.waitFor(() => expect(mocks.getJobsSummary).toHaveBeenCalled());
-    expect(screen.queryByRole('heading', { name: 'Career' })).toBeNull();
-    expect(screen.getByRole('heading', { name: /Personal & Learning Workspace/ })).toBeTruthy();
-  });
-
-  it('describes empty Career activity in plain language', async () => {
-    mocks.getJobsSummary.mockResolvedValue({
-      ...summary,
-      saved: 0,
-      applied: 0,
-      interviewing: 0,
-      offer: 0,
-      unread: 0,
-      nextInterview: null,
-    });
-    renderHome();
-    expect(await screen.findByText('You’re caught up')).toBeTruthy();
-    expect(screen.getByText('No active applications')).toBeTruthy();
-    expect(screen.getByText('None scheduled')).toBeTruthy();
   });
 
   it('opens Platform Admin on the ERP Platform Ops module', () => {
@@ -173,47 +149,44 @@ describe('ErpHome', () => {
     expect(mocks.navigateToAppUrl).toHaveBeenCalledWith('/admin/erp');
   });
 
-  it('finds accessible destinations and restores the directory when cleared', async () => {
-    mocks.visible = (mod) => mod.id !== 'career-jobs';
+  it('finds accessible ERP destinations and restores the directory when cleared', async () => {
     renderHome();
     const search = screen.getByRole('searchbox', { name: 'Find a module or screen' });
-    fireEvent.change(search, { target: { value: 'memory palaces' } });
+    fireEvent.change(search, { target: { value: 'docs library' } });
     expect(
       screen.getByRole('region', { name: 'Matching screens' }).querySelector('a'),
     ).toBeTruthy();
-    fireEvent.change(search, { target: { value: 'job tracker' } });
+    fireEvent.change(search, { target: { value: 'memory palaces' } });
     expect(screen.getByText('No modules or screens match.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
     expect(screen.queryByRole('region', { name: 'Matching screens' })).toBeNull();
-    expect(await screen.findByRole('heading', { name: 'Learning Pulse' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Docs library/ })).toBeTruthy();
   });
 
-  it('shows valid personal shortcuts and omits unavailable saved paths', async () => {
+  it('shows valid ERP shortcuts and omits unavailable saved paths', () => {
     updateErpPrefs((p) =>
       withRecent(
         withPinToggled(p, ERP_PERSONAL_SCOPE, {
-          path: '/learn/memory/palaces',
-          label: 'Memory Palaces',
-          moduleId: 'palaces',
+          path: '/erp/docs',
+          label: 'Docs library',
+          moduleId: 'docs',
         }),
         ERP_PERSONAL_SCOPE,
         {
-          path: '/learn/memory/city/rooms',
-          label: 'Room library',
-          moduleId: 'big-o-city',
+          path: '/erp/dev-tools',
+          label: 'Developer tools',
+          moduleId: 'dev-tools',
         },
       ),
     );
     updateErpPrefs((p) =>
       withPinToggled(p, ERP_PERSONAL_SCOPE, {
-        path: '/learn/memory/palaces/retired-screen',
+        path: '/erp/docs/retired-screen',
         label: 'Retired screen',
-        moduleId: 'palaces',
+        moduleId: 'docs',
       }),
     );
     renderHome();
-    expect(await screen.findByRole('heading', { name: 'Learning Pulse' })).toBeTruthy();
-    expect(screen.getByText('Practice & Trace')).toBeTruthy();
     expect(screen.getByRole('group', { name: 'Workspace totals' })).toBeTruthy();
     expect(screen.getByRole('link', { name: /^Modules on \d/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: /^Screens \d/ })).toBeTruthy();
@@ -222,6 +195,8 @@ describe('ErpHome', () => {
       true,
     );
     expect(screen.getByRole('region', { name: 'Continue' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Docs library' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Developer tools' })).toBeTruthy();
     expect(screen.queryByText('Retired screen')).toBeNull();
   });
 
@@ -269,7 +244,9 @@ describe('ErpHome', () => {
     renderHome();
     expect(screen.getByRole('button', { name: 'Cards' }).getAttribute('aria-pressed')).toBe('true');
     expect(
-      screen.getByRole('button', { name: 'Expand workspace details' }).getAttribute('aria-expanded'),
+      screen
+        .getByRole('button', { name: 'Expand workspace details' })
+        .getAttribute('aria-expanded'),
     ).toBe('false');
     localStorage.removeItem('lb:erp-home-view');
     localStorage.removeItem('lb:erp-home-personal-banner');

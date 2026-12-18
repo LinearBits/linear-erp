@@ -1,4 +1,9 @@
-import { humanize, type ErpEntityField, type ErpFieldOption, type ErpRecord } from '@erp/kit/entity';
+import {
+  humanize,
+  type ErpEntityField,
+  type ErpFieldOption,
+  type ErpRecord,
+} from '@erp/kit/entity';
 import { formatMoney } from '@erp/kit/format';
 
 /**
@@ -78,7 +83,10 @@ export function readCancellationPolicySummary(
   if (!pol || typeof pol !== 'object') return null;
   const policy = pol as Record<string, unknown>;
   const parts: string[] = [];
-  if (typeof policy['cancellation_fee'] === 'number' && Number.isFinite(policy['cancellation_fee'])) {
+  if (
+    typeof policy['cancellation_fee'] === 'number' &&
+    Number.isFinite(policy['cancellation_fee'])
+  ) {
     const fee = policy['cancellation_fee'];
     parts.push(fee > 0 ? `Fee ${formatMoney(fee, currency)}` : 'No fee');
   }

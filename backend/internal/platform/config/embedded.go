@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"io/fs"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -94,6 +95,15 @@ func LoadEmbedded(opts EmbeddedOptions) (Config, error) {
 	}
 	if base := EmbeddedAppBaseURL(opts.AppURL); base != "" {
 		cfg.AppBaseURL = base
+		if strings.TrimSpace(os.Getenv("APP_BASE_DOMAIN")) == "" {
+			if parsed, err := url.Parse(strings.TrimSpace(opts.AppURL)); err == nil && parsed.Hostname() != "" {
+				cfg.AppBaseDomain = strings.ToLower(parsed.Hostname())
+				cfg.CORSOrigins = maybeAppendTenantWildcardCORS(cfg.CORSOrigins, cfg.AppBaseDomain)
+			}
+		}
+	}
+	if cfg.MaxOwnedWorkspaces <= 0 {
+		cfg.MaxOwnedWorkspaces = 5
 	}
 
 	// Merge Linear Pad allowed origins into ERP CORS origins so Learn and ERP

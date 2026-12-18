@@ -33,6 +33,7 @@ type Service interface {
 	RollbackProductEditHistory(ctx context.Context, historyID string) (*types.ProductEditHistory, error)
 	DuplicateVariant(ctx context.Context, variantID string) (*types.DuplicateVariantResponse, error)
 	ImportVariants(ctx context.Context, companyID string, items []types.VariantImportItem) (*types.VariantImportResult, error)
+	ImportProducts(ctx context.Context, req types.ImportProductsRequest) (*types.ProductImportResult, error)
 	ValidateBarcodes(ctx context.Context, req types.BarcodeValidationRequest) (*types.BarcodeValidationResponse, error)
 	LookupBarcode(ctx context.Context, req types.LookupBarcodeRequest) (*types.LookupBarcodeResponse, error)
 }

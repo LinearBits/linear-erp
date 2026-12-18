@@ -107,6 +107,7 @@ describe('PlatformPaletteSync (unified Cmd+K module source)', () => {
     mock.canOpenAdmin = false;
     mock.canLaunchPlatformAdmin = false;
     mock.impersonating = false;
+    window.history.replaceState(null, '', '/erp/workspace');
   });
 
   afterEach(() => {
@@ -162,11 +163,12 @@ describe('PlatformPaletteSync (unified Cmd+K module source)', () => {
     expect(mock.navigateToAppUrl).toHaveBeenCalledWith('/erp/workflow/logic-studio?new=tree');
   });
 
-  it('includes Admin console and ERP platform for non-impersonating admins only', () => {
+  it('scopes Admin console to Learn mode and ERP platform to ERP mode for non-impersonating admins', () => {
     mock.canOpenAdmin = true;
     mock.canLaunchPlatformAdmin = true;
     let commands: ReturnType<typeof usePlatformPaletteCommands> = [];
-    const view = render(
+    window.history.replaceState(null, '', '/learn');
+    const learnView = render(
       <>
         <PlatformPaletteSync />
         <SnapshotProbe
@@ -177,16 +179,57 @@ describe('PlatformPaletteSync (unified Cmd+K module source)', () => {
       </>,
     );
     const adminCmd = commands.find((c) => c.label === 'Admin console');
-    const erpAdminCmd = commands.find((c) => c.label === 'ERP platform');
     expect(adminCmd).toBeTruthy();
-    expect(erpAdminCmd).toBeTruthy();
+    expect(commands.find((c) => c.label === 'ERP platform')).toBeUndefined();
+    expect(commands.find((c) => c.label === 'Sales')).toBeUndefined();
     adminCmd!.run();
-    erpAdminCmd!.run();
     expect(mock.navigateToAppUrl).toHaveBeenCalledWith(getAdminUrl());
+    learnView.unmount();
+
+    window.history.replaceState(null, '', '/erp/workspace');
+    const erpView = render(
+      <>
+        <PlatformPaletteSync />
+        <SnapshotProbe
+          onCommands={(c) => {
+            commands = c;
+          }}
+        />
+      </>,
+    );
+    const erpAdminCmd = commands.find((c) => c.label === 'ERP platform');
+    expect(erpAdminCmd).toBeTruthy();
+    expect(commands.find((c) => c.label === 'Admin console')).toBeUndefined();
+    expect(commands.find((c) => c.label === 'Practice & Trace')).toBeUndefined();
+    erpAdminCmd!.run();
     expect(mock.navigateToAppUrl).toHaveBeenCalledWith(getAdminUrl('erp'));
-    view.unmount();
+    erpView.unmount();
+
+    window.history.replaceState(null, '', '/jobs/pipeline');
+    const jobsView = render(
+      <>
+        <PlatformPaletteSync />
+        <SnapshotProbe
+          onCommands={(c) => {
+            commands = c;
+          }}
+        />
+      </>,
+    );
+    expect(
+      commands.some(
+        (c) =>
+          c.id.startsWith('mod-screen:/jobs') ||
+          c.keywords?.includes('career-jobs') ||
+          c.keywords?.includes('resume-parser'),
+      ),
+    ).toBe(true);
+    expect(commands.find((c) => c.label === 'Sales')).toBeUndefined();
+    expect(commands.find((c) => c.label === 'LinearBits Learn')).toBeUndefined();
+    jobsView.unmount();
 
     mock.impersonating = true;
+    window.history.replaceState(null, '', '/erp/workspace');
     render(
       <>
         <PlatformPaletteSync />
@@ -200,7 +243,8 @@ describe('PlatformPaletteSync (unified Cmd+K module source)', () => {
     expect(commands.find((c) => c.label === 'ERP platform')).toBeUndefined();
   });
 
-  it('restricts guests to native Learn/Jobs screens and excludes /erp routes and admin items', () => {
+  it('restricts Learn guests to native Learn screens and excludes /jobs, /erp routes, and admin items', () => {
+    window.history.replaceState(null, '', '/learn');
     mock.isGuest = true;
     mock.canOpenAdmin = true;
     let commands: ReturnType<typeof usePlatformPaletteCommands> = [];
@@ -218,9 +262,13 @@ describe('PlatformPaletteSync (unified Cmd+K module source)', () => {
     expect(commands.find((c) => c.label === 'Admin console')).toBeUndefined();
     expect(commands.find((c) => c.label === 'Open Animation Hub')).toBeUndefined();
     expect(commands.find((c) => c.label === 'Sales')).toBeUndefined();
+    expect(
+      commands.find((c) => c.id.includes('career-jobs') || c.keywords?.includes('career-jobs')),
+    ).toBeUndefined();
     for (const cmd of commands) cmd.run();
     const opened = mock.navigateToAppUrl.mock.calls.map(([url]) => url as string);
-    expect(opened).toContain('/jobs');
+    expect(opened.some((url) => url.startsWith('/learn'))).toBe(true);
+    expect(opened.some((url) => url.startsWith('/jobs'))).toBe(false);
     expect(opened.filter(isErpOnlyHref)).toEqual([]);
   });
 });

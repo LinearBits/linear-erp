@@ -1,0 +1,30 @@
+[
+  {
+    "name": "customer_tax_exempt",
+    "label": "Tax-exempt customer",
+    "description": "Zeroes both line and shipping tax for an exempt customer.",
+    "input": { "country_code": "US", "state_code": "CA", "channel": "web", "customer_tax_exempt": true, "product_category": "standard", "is_shipping": false },
+    "expected": { "apply_zero_tax": true, "taxable_shipping": false, "rate_override_pct": 0, "reason": "customer_tax_exempt" }
+  },
+  {
+    "name": "exempt_category",
+    "label": "Exempt product category",
+    "description": "Applies zero tax to exempt product categories.",
+    "input": { "country_code": "US", "state_code": "NY", "channel": "pos", "customer_tax_exempt": false, "product_category": "exempt", "is_shipping": false },
+    "expected": { "apply_zero_tax": true, "taxable_shipping": false, "rate_override_pct": 0, "reason": "exempt_category" }
+  },
+  {
+    "name": "shipping_line",
+    "label": "Shipping charge",
+    "description": "Taxes shipping at the zone default rate.",
+    "input": { "country_code": "US", "state_code": "TX", "channel": "web", "customer_tax_exempt": false, "product_category": "standard", "is_shipping": true },
+    "expected": { "apply_zero_tax": false, "taxable_shipping": true, "rate_override_pct": -1, "reason": "standard_shipping_tax" }
+  },
+  {
+    "name": "zone_default",
+    "label": "Standard taxable item",
+    "description": "Falls back to the active tax zone rules.",
+    "input": { "country_code": "EG", "state_code": "", "channel": "pos", "customer_tax_exempt": false, "product_category": "standard", "is_shipping": false },
+    "expected": { "apply_zero_tax": false, "taxable_shipping": true, "rate_override_pct": -1, "reason": "zone_default" }
+  }
+]

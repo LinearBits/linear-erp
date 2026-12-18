@@ -23,7 +23,7 @@ export const SLA_TARGETS: Readonly<
 > = {
   urgent: { respond: 1, resolve: 4 },
   high: { respond: 4, resolve: 24 },
-  normal: { respond: 8, resolve: 72 },
+  normal: { respond: 24, resolve: 72 },
   low: { respond: 24, resolve: 120 },
 };
 

@@ -44,7 +44,9 @@ export function ChangeDiffList({
             key={row.id ?? `${row.label}-${index}`}
             className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"
           >
-            <span className={cn(chromeText.xs, 'inline-flex items-center gap-1.5 font-medium text-ink')}>
+            <span
+              className={cn(chromeText.xs, 'inline-flex items-center gap-1.5 font-medium text-ink')}
+            >
               <Icon
                 aria-hidden="true"
                 className={cn(
@@ -58,7 +60,12 @@ export function ChangeDiffList({
               />
               <span>{row.label}</span>
             </span>
-            <span className={cn(chromeText.xs, 'inline-flex flex-wrap items-center gap-1.5 tabular-nums')}>
+            <span
+              className={cn(
+                chromeText.xs,
+                'inline-flex flex-wrap items-center gap-1.5 tabular-nums',
+              )}
+            >
               {row.before !== undefined && (
                 <span
                   className={cn(

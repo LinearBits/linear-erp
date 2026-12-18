@@ -108,13 +108,15 @@ func (s *Store) LoadPin(ctx context.Context, tenantID, companyID, userID string)
 		return nil, fmt.Errorf("pos: load pin: %w", err)
 	}
 	var pinHash, roleTier, employeeID, roleName string
-	err = s.Db.QueryRow(ctx, `SELECT COALESCE(e.pos_pin_hash, ''), `+posRoleTierSQL+`, e.id, `+accountRoleNameSQL+`
+	var allowedWarehouses, allowedRegisters []string
+	err = s.Db.QueryRow(ctx, `SELECT COALESCE(e.pos_pin_hash, ''), `+posRoleTierSQL+`, e.id, `+accountRoleNameSQL+`,
+			COALESCE(e.allowed_warehouse_ids, '{}'::text[]), COALESCE(e.allowed_register_ids, '{}'::text[])
 		FROM `+fmt.Sprintf(tillStaffRecordsetSQL, "$4")+`
 		JOIN users u ON u.id = e.user_id AND u.tenant_id::text = e.tenant_id AND `+activeUserSQL+`
 		JOIN companies c ON c.id = e.company_id AND c.tenant_id::text = e.tenant_id
 			AND c.deleted_at IS NULL AND COALESCE(c.is_active, true) AND NOT COALESCE(c.archived, false)
 		WHERE e.user_id = $1 AND e.tenant_id = $2 AND e.company_id = $3 AND `+activeEmployeeSQL+`
-		LIMIT 1`, userID, tenantID, companyID, staffJSON).Scan(&pinHash, &roleTier, &employeeID, &roleName)
+		LIMIT 1`, userID, tenantID, companyID, staffJSON).Scan(&pinHash, &roleTier, &employeeID, &roleName, &allowedWarehouses, &allowedRegisters)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, nil
@@ -124,7 +126,16 @@ func (s *Store) LoadPin(ctx context.Context, tenantID, companyID, userID string)
 	if pinHash == "" {
 		return nil, nil
 	}
-	return &types.PinRecord{UserID: userID, EmployeeID: employeeID, TenantID: tenantID, RoleTier: roleTier, RoleName: roleName, PinHash: pinHash}, nil
+	return &types.PinRecord{
+		UserID:              userID,
+		EmployeeID:          employeeID,
+		TenantID:            tenantID,
+		RoleTier:            roleTier,
+		RoleName:            roleName,
+		PinHash:             pinHash,
+		AllowedWarehouseIDs: allowedWarehouses,
+		AllowedRegisterIDs:  allowedRegisters,
+	}, nil
 }
 
 // ── Rate-limit helpers (Redis-only, ephemeral by design) ─────────────
@@ -167,6 +178,9 @@ return lockouts
 // rejects the attempt.
 func (s *Store) BeginPINAttempt(ctx context.Context, tenantID, userID string) error {
 	if s.Rdb == nil {
+		if s.Db != nil {
+			return s.pgBeginPINAttempt(ctx, tenantID, userID)
+		}
 		return errors.New("pos: pin attempt store unavailable")
 	}
 	keys := []string{s.LockoutKey(tenantID, userID), s.AttemptsKey(tenantID, userID), s.LockoutsKey(tenantID, userID)}
@@ -185,6 +199,9 @@ func (s *Store) BeginPINAttempt(ctx context.Context, tenantID, userID string) er
 
 func (s *Store) ClearAttempts(ctx context.Context, tenantID, userID string) {
 	if s.Rdb == nil {
+		if s.Db != nil {
+			_, _ = pgKVDelete(ctx, s.Db, s.AttemptsKey(tenantID, userID), s.LockoutKey(tenantID, userID))
+		}
 		return
 	}
 	if err := s.Rdb.Del(

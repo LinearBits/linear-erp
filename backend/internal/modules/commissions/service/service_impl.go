@@ -29,6 +29,7 @@ const entityCommissionEntry = commissionstypes.EntityCommissionEntry
 type Service struct {
 	deps        pluginkit.ServiceDeps
 	financePost plugincaps.FinancePostPort
+	posOps      plugincaps.POSSessionOpsPort
 	authz       plugincaps.AuthorizationPort
 }
 
@@ -37,6 +38,7 @@ func New(deps pluginkit.ServiceDeps) *Service {
 	return &Service{
 		deps:        deps,
 		financePost: journalpost.DeferringPost(deps.Registry, deps.Outbox),
+		posOps:      pluginkit.POSSessionOpsFromRegistry(deps.Registry),
 		authz:       pluginkit.AuthorizationFromRegistry(deps.Registry),
 	}
 }
@@ -428,6 +430,7 @@ func (s *Service) onReturnCompleted(ctx context.Context, evt events.Event) error
 	if num := strings.TrimSpace(crud.Stringify(ret["return_number"])); num != "" {
 		reason = "return " + num
 	}
+	daysSinceSale, returnReason := clawbackReturnContext(ctx, crudPort, saleID, ret, reason, s.deps.Now(ctx))
 	err = s.withTx(ctx, func(txCtx context.Context) error {
 		entries, _, listErr := crudPort.ListForUpdate(txCtx, entityCommissionEntry, map[string]any{
 			"tenant_id":  scope.TenantID,
@@ -437,8 +440,31 @@ func (s *Service) onReturnCompleted(ctx context.Context, evt events.Event) error
 		if listErr != nil {
 			return listErr
 		}
+		entryStatus := make(map[string]string, len(entries))
+		for _, entry := range entries {
+			if id := strings.TrimSpace(crud.Stringify(entry["id"])); id != "" {
+				entryStatus[id] = strings.ToLower(strings.TrimSpace(crud.Stringify(entry["status"])))
+			}
+		}
+		policyCtx, decisions := logicinvoke.WithDecisions(txCtx)
 		for _, c := range planReturnClawbacks(entries, returnID, returnNet, decimals) {
+			alreadyPaid := entryStatus[c.SourceEntryID] == "paid"
+			policy := evaluateCommissionClawbackPolicy(policyCtx, daysSinceSale, alreadyPaid, returnReason, -c.Amount)
+			if policy.usedLogic {
+				if !policy.allowed || policy.pct <= 0 {
+					continue
+				}
+				if policy.pct < 100 {
+					c.Amount = money.Round(c.Amount*(policy.pct/100), decimals)
+					if c.Amount == 0 {
+						continue
+					}
+				}
+			}
 			payload := clawbackPayload(c, scope, commissionstypes.EntryTypeReturnClawback, returnID, reason)
+			if raw, ok := logicinvoke.PayloadWithDecisions(payload["raw_payload"], decisions.List()); ok {
+				payload["raw_payload"] = raw
+			}
 			created, createErr := crudPort.Create(txCtx, entityCommissionEntry, payload)
 			if createErr != nil {
 				return createErr

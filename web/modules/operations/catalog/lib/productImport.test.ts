@@ -1,0 +1,115 @@
+/**
+ * @vitest-environment happy-dom
+ */
+import JSZip from 'jszip';
+import { describe, expect, it } from 'vitest';
+import {
+  autoMapProductHeaders,
+  buildProductImportItems,
+  locationStockColumnOf,
+  parseCsvTable,
+  parseXlsxTable,
+  PRODUCT_TEMPLATE_CSV,
+} from './productImport';
+
+describe('productImport CSV & XLSX parsing', () => {
+  it('parses RFC-4180 CSV with quoted commas, escaped quotes, and BOM', () => {
+    const csv = [
+      '\uFEFF"Product Name",SKU,Price,"stock:Downtown","stock:Mall Kiosk"',
+      '"Espresso, ""Dark Roast""",COF-01,$14.50,30,12',
+      'Croissant,BAK-02,3.75,15,8',
+    ].join('\r\n');
+
+    const table = parseCsvTable(csv);
+    expect(table.headers).toEqual([
+      'Product Name',
+      'SKU',
+      'Price',
+      'stock:Downtown',
+      'stock:Mall Kiosk',
+    ]);
+    expect(table.rows).toHaveLength(2);
+    expect(table.rows[0]?.[0]).toBe('Espresso, "Dark Roast"');
+
+    const mapping = autoMapProductHeaders(table.headers);
+    expect(mapping).toEqual(['name', 'sku', 'price', '', '']);
+    expect(locationStockColumnOf('stock:Downtown')).toBe('Downtown');
+    expect(locationStockColumnOf('stock:Mall Kiosk')).toBe('Mall Kiosk');
+    expect(locationStockColumnOf('Price')).toBeNull();
+
+    const items = buildProductImportItems(table.headers, table.rows, mapping);
+    expect(items).toEqual([
+      {
+        name: 'Espresso, "Dark Roast"',
+        sku: 'COF-01',
+        price: 14.5,
+        stock_by_location: { Downtown: 30, 'Mall Kiosk': 12 },
+      },
+      {
+        name: 'Croissant',
+        sku: 'BAK-02',
+        price: 3.75,
+        stock_by_location: { Downtown: 15, 'Mall Kiosk': 8 },
+      },
+    ]);
+  });
+
+  it('auto-maps the downloadable CSV template cleanly', () => {
+    const table = parseCsvTable(PRODUCT_TEMPLATE_CSV);
+    const mapping = autoMapProductHeaders(table.headers);
+    expect(mapping).toContain('name');
+    expect(mapping).toContain('sku');
+    expect(mapping).toContain('barcode');
+    expect(mapping).toContain('category_name');
+    expect(mapping).toContain('price');
+    expect(mapping).toContain('cost_price');
+    expect(mapping).toContain('initial_stock');
+    expect(mapping).toContain('warehouse_name');
+    const items = buildProductImportItems(table.headers, table.rows, mapping);
+    expect(items).toHaveLength(3);
+    expect(items[0]).toMatchObject({
+      name: 'Arabica Espresso Beans 1kg',
+      sku: 'COF-ESP-001',
+      price: 24.5,
+      initial_stock: 40,
+      warehouse_name: 'Main Store',
+    });
+  });
+
+  it('parses minimal .xlsx workbooks via JSZip', async () => {
+    const zip = new JSZip();
+    zip.file(
+      'xl/sharedStrings.xml',
+      `<?xml version="1.0" encoding="UTF-8"?>
+       <sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+         <si><t>name</t></si>
+         <si><t>sku</t></si>
+         <si><t>price</t></si>
+         <si><t>Matcha Latte</t></si>
+         <si><t>TEA-001</t></si>
+       </sst>`,
+    );
+    zip.file(
+      'xl/worksheets/sheet1.xml',
+      `<?xml version="1.0" encoding="UTF-8"?>
+       <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+         <sheetData>
+           <row r="1">
+             <c r="A1" t="s"><v>0</v></c>
+             <c r="B1" t="s"><v>1</v></c>
+             <c r="C1" t="s"><v>2</v></c>
+           </row>
+           <row r="2">
+             <c r="A2" t="s"><v>3</v></c>
+             <c r="B2" t="s"><v>4</v></c>
+             <c r="C2"><v>5.25</v></c>
+           </row>
+         </sheetData>
+       </worksheet>`,
+    );
+    const buffer = await zip.generateAsync({ type: 'arraybuffer' });
+    const table = await parseXlsxTable(buffer);
+    expect(table.headers).toEqual(['name', 'sku', 'price']);
+    expect(table.rows).toEqual([['Matcha Latte', 'TEA-001', '5.25']]);
+  });
+});

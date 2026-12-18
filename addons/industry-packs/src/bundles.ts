@@ -73,6 +73,55 @@ const bundleDefinitions = [
     description: 'Emails a new customer a welcome, or opens a task to collect their contact details.',
     template: 'erp-customer-welcome',
   },
+  {
+    id: 'wf.pos.cash.check',
+    kind: 'workflow',
+    name: 'POS session cash check',
+    description: 'Alerts supervisors and opens a review task when a register closes off by more than 50.',
+    template: 'erp-pos-session-closed',
+  },
+  {
+    id: 'wf.return.refund.review',
+    kind: 'workflow',
+    name: 'Large refund review',
+    description: 'Routes large refunds for approval so store managers review high-value returns.',
+    template: 'erp-return-refund-review',
+  },
+  {
+    id: 'wf.online.order.fulfillment',
+    kind: 'workflow',
+    name: 'Online order fulfillment handoff',
+    description: 'Creates a pick-and-pack task and notifies supervisors when an order is confirmed.',
+    template: 'erp-online-order-fulfillment',
+  },
+  {
+    id: 'wf.rma.eligibility.triage',
+    kind: 'workflow',
+    name: 'RMA eligibility triage',
+    description: 'Runs the RMA eligibility decision table when a return authorization is submitted.',
+    template: 'erp-rma-eligibility-triage',
+  },
+  {
+    id: 'wf.low.stock.auto.po',
+    kind: 'workflow',
+    name: 'Low stock reorder policy triage',
+    description: 'Runs the reorder policy decision table on low-stock events and creates a draft PO task.',
+    template: 'erp-low-stock-auto-po',
+  },
+  {
+    id: 'wf.payment.failed.dunning',
+    kind: 'workflow',
+    name: 'Payment failed dunning follow-up',
+    description: 'Evaluates the subscription dunning decision table when a payment fails.',
+    template: 'erp-payment-failed-dunning',
+  },
+  {
+    id: 'wf.vip.customer.onboarding',
+    kind: 'workflow',
+    name: 'VIP & wholesale onboarding',
+    description: 'Opens dedicated onboarding tasks for VIP and wholesale customers.',
+    template: 'erp-vip-customer-welcome',
+  },
 ] as const satisfies readonly Bundle[];
 
 export type BundleId = (typeof bundleDefinitions)[number]['id'];

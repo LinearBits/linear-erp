@@ -42,6 +42,9 @@ func checkUserStatus(ctx context.Context, user *authtypes.User, s *Service) erro
 	if user == nil {
 		return authtypes.ErrInvalidCredentials
 	}
+	if user.PosOnly {
+		return apperr.Forbidden("POS-only staff accounts can sign in on paired POS terminals only")
+	}
 	if user.IsActive != nil && !*user.IsActive {
 		return authtypes.ErrUserDeactivated
 	}

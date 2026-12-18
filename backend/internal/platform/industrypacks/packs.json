@@ -5,7 +5,7 @@
     {
       "id": "pack.retail",
       "name": "Retail starter pack",
-      "description": "A shop with a till: strict checkout, thermal receipts, promotion stacking and low-stock reorder.",
+      "description": "A shop with a till: strict checkout, thermal receipts, promotion stacking, cash check, refund review, and low-stock reorder.",
       "industries": [
         "retail"
       ],
@@ -14,13 +14,17 @@
         "inventory",
         "sales",
         "promotions",
-        "loyalty"
+        "loyalty",
+        "returns"
       ],
       "bundleIds": [
         "doc.receipt.thermal",
         "logic.pos.checkout.validate",
         "logic.promotions.stack",
-        "wf.low.stock.reorder"
+        "wf.low.stock.reorder",
+        "wf.low.stock.auto.po",
+        "wf.pos.cash.check",
+        "wf.return.refund.review"
       ]
     },
     {
@@ -40,13 +44,14 @@
       "bundleIds": [
         "doc.receipt.thermal",
         "logic.pos.checkout.validate",
-        "logic.promotions.stack"
+        "logic.promotions.stack",
+        "wf.pos.cash.check"
       ]
     },
     {
       "id": "pack.wholesale",
       "name": "Wholesale starter pack",
-      "description": "A trade counter with A4 receipts, discount approval thresholds, purchasing and a welcome for new customers.",
+      "description": "A trade counter with A4 receipts, discount approval thresholds, purchasing and VIP/trade customer onboarding.",
       "industries": [
         "wholesale"
       ],
@@ -55,11 +60,66 @@
         "inventory",
         "sales",
         "purchasing",
-        "vendors"
+        "vendors",
+        "b2b"
       ],
       "bundleIds": [
         "doc.receipt.a4",
         "logic.sales.discount.approval",
+        "wf.customer.onboarding",
+        "wf.vip.customer.onboarding"
+      ]
+    },
+    {
+      "id": "pack.ecommerce",
+      "name": "Online store starter pack",
+      "description": "E-commerce storefront readiness: fulfillment handoff, RMA decision-table triage, reorder policy, tax, and failed-payment dunning.",
+      "industries": [
+        "ecommerce",
+        "online"
+      ],
+      "requiredModules": [
+        "catalog",
+        "inventory",
+        "sales",
+        "promotions",
+        "returns",
+        "rma",
+        "tax",
+        "subscriptions",
+        "support"
+      ],
+      "bundleIds": [
+        "doc.receipt.a4",
+        "logic.promotions.stack",
+        "wf.online.order.fulfillment",
+        "wf.rma.eligibility.triage",
+        "wf.low.stock.auto.po",
+        "wf.payment.failed.dunning"
+      ]
+    },
+    {
+      "id": "pack.services",
+      "name": "Appointments & hospitality pack",
+      "description": "Bookings, table reservations, loyalty, tips, and customer onboarding with till cash variance alerts.",
+      "industries": [
+        "services",
+        "hospitality",
+        "salon"
+      ],
+      "requiredModules": [
+        "pos",
+        "bookings",
+        "reservations",
+        "customers",
+        "loyalty",
+        "tips",
+        "support"
+      ],
+      "bundleIds": [
+        "doc.receipt.thermal",
+        "logic.pos.checkout.validate",
+        "wf.pos.cash.check",
         "wf.customer.onboarding"
       ]
     }
@@ -136,6 +196,55 @@
       "name": "Welcome new customers",
       "description": "Emails a new customer a welcome, or opens a task to collect their contact details.",
       "template": "erp-customer-welcome"
+    },
+    {
+      "id": "wf.pos.cash.check",
+      "kind": "workflow",
+      "name": "POS session cash check",
+      "description": "Alerts supervisors and opens a review task when a register closes off by more than 50.",
+      "template": "erp-pos-session-closed"
+    },
+    {
+      "id": "wf.return.refund.review",
+      "kind": "workflow",
+      "name": "Large refund review",
+      "description": "Routes large refunds for approval so store managers review high-value returns.",
+      "template": "erp-return-refund-review"
+    },
+    {
+      "id": "wf.online.order.fulfillment",
+      "kind": "workflow",
+      "name": "Online order fulfillment handoff",
+      "description": "Creates a pick-and-pack task and notifies supervisors when an order is confirmed.",
+      "template": "erp-online-order-fulfillment"
+    },
+    {
+      "id": "wf.rma.eligibility.triage",
+      "kind": "workflow",
+      "name": "RMA eligibility triage",
+      "description": "Runs the RMA eligibility decision table when a return authorization is submitted.",
+      "template": "erp-rma-eligibility-triage"
+    },
+    {
+      "id": "wf.low.stock.auto.po",
+      "kind": "workflow",
+      "name": "Low stock reorder policy triage",
+      "description": "Runs the reorder policy decision table on low-stock events and creates a draft PO task.",
+      "template": "erp-low-stock-auto-po"
+    },
+    {
+      "id": "wf.payment.failed.dunning",
+      "kind": "workflow",
+      "name": "Payment failed dunning follow-up",
+      "description": "Evaluates the subscription dunning decision table when a payment fails.",
+      "template": "erp-payment-failed-dunning"
+    },
+    {
+      "id": "wf.vip.customer.onboarding",
+      "kind": "workflow",
+      "name": "VIP & wholesale onboarding",
+      "description": "Opens dedicated onboarding tasks for VIP and wholesale customers.",
+      "template": "erp-vip-customer-welcome"
     }
   ]
 }

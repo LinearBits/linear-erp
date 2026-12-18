@@ -15,6 +15,7 @@ func TestCashMovementRegisterDelta(t *testing.T) {
 		{"refund", 20, -20},
 		{"expense", 40, -40},
 		{"tip_payout", 5, -5},
+		{"commission_payout", 12, -12},
 		{"shortage", 2, -2},
 		{"in", 50, 0},
 		{"", 15, 0},

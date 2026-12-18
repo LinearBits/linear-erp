@@ -45,14 +45,14 @@ func (r *postgresUserRepository) Create(ctx context.Context, u *types.User) erro
 		page_visits, table_columns, pos_config, app_id, is_verified, is_service, collaborator_role,
 		password_reset_token, password_reset_expires, password_last_changed, must_change_password,
 		view_preferences, app_settings, email_preferences,
-		customer_id, created_at, updated_at, linearbits_member
+		customer_id, created_at, updated_at, linearbits_member, pos_only
 	) VALUES (
 		$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,
 		$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,
 		$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,
 		$31,$32,$33,$34,$35,$36,$37,$38,$39,$40,
 		$41,$42,$43,$44,$45,$46,$47,$48,$49,$50,
-		$51,$52,$53,$54,$55,$56,$57,$58
+		$51,$52,$53,$54,$55,$56,$57,$58,$59
 	)`
 
 	now := time.Now()
@@ -77,7 +77,7 @@ func (r *postgresUserRepository) Create(ctx context.Context, u *types.User) erro
 		), nullJSONB(u.TableColumns), nullJSONB(u.PosConfig), nullString(u.AppID), u.IsVerified, u.IsService, u.CollaboratorRole,
 		u.PasswordResetToken, u.PasswordResetExpires, u.PasswordLastChanged, u.MustChangePassword,
 		nullJSONB(u.ViewPreferences), nullJSONB(u.AppSettings), nullJSONB(u.NotificationPreferences),
-		nullString(u.CustomerID), u.CreatedAt, u.UpdatedAt, u.LinearBitsMember,
+		nullString(u.CustomerID), u.CreatedAt, u.UpdatedAt, u.LinearBitsMember, u.PosOnly,
 	)
 	if err != nil {
 		return fmt.Errorf("create user: %w", err)

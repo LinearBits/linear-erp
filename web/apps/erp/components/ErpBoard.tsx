@@ -353,7 +353,10 @@ export function ErpBoard<Item>({
                   >
                     <ChevronRight aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
                   </button>
-                  <span aria-hidden="true" className="erp-board__dot size-2 shrink-0 rounded-full" />
+                  <span
+                    aria-hidden="true"
+                    className="erp-board__dot size-2 shrink-0 rounded-full"
+                  />
                   <span
                     className={cn(
                       chromeText.xs,
@@ -374,9 +377,15 @@ export function ErpBoard<Item>({
               ) : (
                 <>
                   <header className="erp-board__head flex items-center gap-1.5 px-2 py-1.5">
-                    <span aria-hidden="true" className="erp-board__dot size-2 shrink-0 rounded-full" />
+                    <span
+                      aria-hidden="true"
+                      className="erp-board__dot size-2 shrink-0 rounded-full"
+                    />
                     <ColumnHeading
-                      className={cn(chromeText.xs, 'min-w-0 flex-1 truncate font-semibold text-ink')}
+                      className={cn(
+                        chromeText.xs,
+                        'min-w-0 flex-1 truncate font-semibold text-ink',
+                      )}
                     >
                       {column.title}
                     </ColumnHeading>
@@ -404,7 +413,9 @@ export function ErpBoard<Item>({
                     </button>
                   </header>
                   {column.meta && (
-                    <p className={cn(chromeText.xs, '-mt-0.5 px-2 pb-1 text-ink3')}>{column.meta}</p>
+                    <p className={cn(chromeText.xs, '-mt-0.5 px-2 pb-1 text-ink3')}>
+                      {column.meta}
+                    </p>
                   )}
                   <ul className="flex min-h-14 flex-col gap-1 overflow-y-auto px-1.5 pb-1.5">
                     {loading && cards.length === 0 ? (

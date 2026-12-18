@@ -1,0 +1,422 @@
+package repository
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/LinearBits/linear-erp/internal/modules/pos_session/types"
+	platformdb "github.com/LinearBits/linear-erp/internal/platform/db"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+)
+
+// Postgres fallback helpers over `pos_ephemeral_kv` used when Redis is not
+// configured (e.g. single-instance embedded deployments). `pos_ephemeral_kv`
+// holds ephemeral pairing tokens, rate-limit windows, device epochs, and
+// revoked JWT IDs keyed by namespaced keys (no tenant RLS).
+
+func kvCtx(ctx context.Context) context.Context {
+	return ctx
+}
+
+func pgKVGet(ctx context.Context, db platformdb.Pool, key string) ([]byte, bool, error) {
+	if db == nil {
+		return nil, false, apperr.ServiceUnavailable("POS session backend offline")
+	}
+	var raw []byte
+	err := db.QueryRow(kvCtx(ctx), `
+		SELECT value FROM pos_ephemeral_kv
+		 WHERE key = $1 AND expires_at > NOW()`, key).Scan(&raw)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	return raw, true, nil
+}
+
+func pgKVSet(ctx context.Context, db platformdb.Pool, key string, value []byte, ttl time.Duration) error {
+	if db == nil {
+		return apperr.ServiceUnavailable("POS session backend offline")
+	}
+	exp := time.Now().UTC().Add(ttl)
+	_, err := db.Exec(kvCtx(ctx), `
+		INSERT INTO pos_ephemeral_kv (key, value, expires_at, updated_at)
+		VALUES ($1, $2::jsonb, $3, NOW())
+		ON CONFLICT (key) DO UPDATE
+		   SET value = EXCLUDED.value,
+		       expires_at = EXCLUDED.expires_at,
+		       updated_at = NOW()`, key, value, exp)
+	return err
+}
+
+func pgKVSetNX(ctx context.Context, db platformdb.Pool, key string, value []byte, ttl time.Duration) (bool, error) {
+	if db == nil {
+		return false, apperr.ServiceUnavailable("POS session backend offline")
+	}
+	exp := time.Now().UTC().Add(ttl)
+	tag, err := db.Exec(kvCtx(ctx), `
+		INSERT INTO pos_ephemeral_kv (key, value, expires_at, updated_at)
+		VALUES ($1, $2::jsonb, $3, NOW())
+		ON CONFLICT (key) DO UPDATE
+		   SET value = EXCLUDED.value,
+		       expires_at = EXCLUDED.expires_at,
+		       updated_at = NOW()
+		 WHERE pos_ephemeral_kv.expires_at <= NOW()`, key, value, exp)
+	if err != nil {
+		return false, err
+	}
+	return tag.RowsAffected() > 0, nil
+}
+
+func pgKVDelete(ctx context.Context, db platformdb.Pool, keys ...string) (int64, error) {
+	if db == nil || len(keys) == 0 {
+		return 0, nil
+	}
+	tag, err := db.Exec(kvCtx(ctx), `DELETE FROM pos_ephemeral_kv WHERE key = ANY($1)`, keys)
+	if err != nil {
+		return 0, err
+	}
+	return tag.RowsAffected(), nil
+}
+
+func pgKVCountInWindow(ctx context.Context, db platformdb.Pool, key string, window time.Duration) (int64, error) {
+	if db == nil {
+		return 0, apperr.ServiceUnavailable("POS session backend offline")
+	}
+	exp := time.Now().UTC().Add(window)
+	var count int64
+	err := db.QueryRow(kvCtx(ctx), `
+		INSERT INTO pos_ephemeral_kv (key, value, expires_at, updated_at)
+		VALUES ($1, '{"n":1}'::jsonb, $2, NOW())
+		ON CONFLICT (key) DO UPDATE
+		   SET value = CASE
+		         WHEN pos_ephemeral_kv.expires_at <= NOW() THEN '{"n":1}'::jsonb
+		         ELSE jsonb_build_object('n', COALESCE((pos_ephemeral_kv.value->>'n')::bigint, 0) + 1)
+		       END,
+		       expires_at = CASE
+		         WHEN pos_ephemeral_kv.expires_at <= NOW() THEN EXCLUDED.expires_at
+		         ELSE pos_ephemeral_kv.expires_at
+		       END,
+		       updated_at = NOW()
+		RETURNING COALESCE((value->>'n')::bigint, 1)`, key, exp).Scan(&count)
+	return count, err
+}
+
+func (ls *RedisLinkStore) pgPut(ctx context.Context, link *types.PendingLink, ttl time.Duration) error {
+	data, err := json.Marshal(link)
+	if err != nil {
+		return fmt.Errorf("marshal pending link: %w", err)
+	}
+	if link.NumericCode != "" {
+		ok, err := pgKVSetNX(ctx, ls.db, linkNumericKey(link.NumericCode), data, ttl)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return ErrNumericCodeInUse
+		}
+	}
+	if err := pgKVSet(ctx, ls.db, linkTokenKey(link.PairingToken), data, ttl); err != nil {
+		return err
+	}
+	return pgKVSet(ctx, ls.db, linkIDKey(link.LinkID), data, ttl)
+}
+
+func (ls *RedisLinkStore) pgAtomicClaim(ctx context.Context, rawToken string, maxAttempts int) (*types.PendingLink, error) {
+	bctx := kvCtx(ctx)
+	tx, err := ls.db.Begin(bctx)
+	if err != nil {
+		return nil, fmt.Errorf("begin link claim: %w", err)
+	}
+	defer func() { _ = tx.Rollback(bctx) }()
+
+	lookupKeys := []string{linkTokenKey(rawToken), linkNumericKey(rawToken)}
+	var raw []byte
+	var expiresAt time.Time
+	err = tx.QueryRow(bctx, `
+		SELECT value, expires_at
+		  FROM pos_ephemeral_kv
+		 WHERE key = ANY($1) AND expires_at > NOW()
+		 ORDER BY (key = $2) DESC
+		 LIMIT 1
+		 FOR UPDATE`, lookupKeys, lookupKeys[0]).Scan(&raw, &expiresAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, apperr.Unauthorized("invalid or expired pairing token")
+	}
+	if err != nil {
+		return nil, fmt.Errorf("lookup pairing token: %w", err)
+	}
+
+	var link types.PendingLink
+	if err := json.Unmarshal(raw, &link); err != nil {
+		return nil, fmt.Errorf("unmarshal pending link: %w", err)
+	}
+	if link.Claimed {
+		return nil, apperr.Unauthorized("pairing link has already been claimed")
+	}
+	link.ClaimAttempts++
+	keys := []string{linkTokenKey(link.PairingToken), linkIDKey(link.LinkID)}
+	if link.NumericCode != "" {
+		keys = append(keys, linkNumericKey(link.NumericCode))
+	}
+	if link.ClaimAttempts > maxAttempts {
+		_, _ = tx.Exec(bctx, `DELETE FROM pos_ephemeral_kv WHERE key = ANY($1)`, keys)
+		_ = tx.Commit(bctx)
+		return nil, apperr.Unauthorized("pairing link has been retired due to too many attempts")
+	}
+
+	link.Claimed = true
+	link.ClaimedAt = time.Now().UTC().Format(time.RFC3339Nano)
+	link.ClaimedBy = ""
+	updated, err := json.Marshal(link)
+	if err != nil {
+		return nil, fmt.Errorf("marshal claimed link: %w", err)
+	}
+	for _, k := range keys {
+		if _, err := tx.Exec(bctx, `
+			INSERT INTO pos_ephemeral_kv (key, value, expires_at, updated_at)
+			VALUES ($1, $2::jsonb, $3, NOW())
+			ON CONFLICT (key) DO UPDATE
+			   SET value = EXCLUDED.value, expires_at = EXCLUDED.expires_at, updated_at = NOW()`,
+			k, updated, expiresAt); err != nil {
+			return nil, fmt.Errorf("save claimed link: %w", err)
+		}
+	}
+	if err := tx.Commit(bctx); err != nil {
+		return nil, fmt.Errorf("commit link claim: %w", err)
+	}
+	return &link, nil
+}
+
+func (ls *RedisLinkStore) pgRestoreClaim(ctx context.Context, link *types.PendingLink) error {
+	if link == nil || link.ClaimedAt == "" {
+		return fmt.Errorf("claimed link is required")
+	}
+	bctx := kvCtx(ctx)
+	raw, ok, err := pgKVGet(bctx, ls.db, linkTokenKey(link.PairingToken))
+	if err != nil || !ok {
+		return err
+	}
+	var cur types.PendingLink
+	if err := json.Unmarshal(raw, &cur); err != nil {
+		return err
+	}
+	if !cur.Claimed || cur.ClaimedAt != link.ClaimedAt || cur.ClaimedBy != "" {
+		return nil
+	}
+	cur.Claimed = false
+	cur.ClaimedAt = ""
+	cur.ClaimedBy = ""
+	restored, err := json.Marshal(cur)
+	if err != nil {
+		return err
+	}
+	ttl := time.Until(cur.ExpiresAt)
+	if ttl <= 0 {
+		return nil
+	}
+	_ = pgKVSet(bctx, ls.db, linkTokenKey(cur.PairingToken), restored, ttl)
+	_ = pgKVSet(bctx, ls.db, linkIDKey(cur.LinkID), restored, ttl)
+	if cur.NumericCode != "" {
+		_ = pgKVSet(bctx, ls.db, linkNumericKey(cur.NumericCode), restored, ttl)
+	}
+	return nil
+}
+
+func (ls *RedisLinkStore) pgUpdateAfterClaim(ctx context.Context, link *types.PendingLink, retention time.Duration) error {
+	data, err := json.Marshal(link)
+	if err != nil {
+		return err
+	}
+	if err := pgKVSet(ctx, ls.db, linkTokenKey(link.PairingToken), data, retention); err != nil {
+		return err
+	}
+	if link.NumericCode != "" {
+		if err := pgKVSet(ctx, ls.db, linkNumericKey(link.NumericCode), data, retention); err != nil {
+			return err
+		}
+	}
+	return pgKVSet(ctx, ls.db, linkIDKey(link.LinkID), data, retention)
+}
+
+func (ls *RedisLinkStore) pgLookupByLinkID(ctx context.Context, linkID string) (*types.PendingLink, error) {
+	raw, ok, err := pgKVGet(ctx, ls.db, linkIDKey(linkID))
+	if err != nil || !ok {
+		return nil, err
+	}
+	var link types.PendingLink
+	if err := json.Unmarshal(raw, &link); err != nil {
+		return nil, err
+	}
+	return &link, nil
+}
+
+func (ls *RedisLinkStore) pgRemoveLink(ctx context.Context, link *types.PendingLink) (bool, error) {
+	keys := []string{linkTokenKey(link.PairingToken), linkIDKey(link.LinkID)}
+	n, err := pgKVDelete(ctx, ls.db, keys...)
+	if err != nil {
+		return n > 0, err
+	}
+	if link.NumericCode != "" {
+		raw, ok, lookupErr := pgKVGet(ctx, ls.db, linkNumericKey(link.NumericCode))
+		if lookupErr == nil && ok {
+			var cur types.PendingLink
+			if json.Unmarshal(raw, &cur) == nil && cur.LinkID == link.LinkID {
+				extra, delErr := pgKVDelete(ctx, ls.db, linkNumericKey(link.NumericCode))
+				if delErr != nil {
+					return n > 0, delErr
+				}
+				n += extra
+			}
+		}
+	}
+	return n > 0, nil
+}
+
+func (s *Store) pgBeginPINAttempt(ctx context.Context, tenantID, userID string) error {
+	if _, locked, err := pgKVGet(ctx, s.Db, s.LockoutKey(tenantID, userID)); err != nil {
+		return fmt.Errorf("pos: check pin lockout: %w", err)
+	} else if locked {
+		return types.ErrLockedOut
+	}
+	count, err := pgKVCountInWindow(ctx, s.Db, s.AttemptsKey(tenantID, userID), PINAttemptWindow)
+	if err != nil {
+		return fmt.Errorf("pos: count pin attempt: %w", err)
+	}
+	if count <= MaxAttemptsBeforeLk {
+		return nil
+	}
+	lockouts, err := pgKVCountInWindow(ctx, s.Db, s.LockoutsKey(tenantID, userID), PINLockoutWindow)
+	if err != nil {
+		return fmt.Errorf("pos: count pin lockouts: %w", err)
+	}
+	lockDur := PINLockoutWindow
+	if lockouts == 1 {
+		lockDur = FirstPINLockout
+	} else if lockouts == 2 {
+		lockDur = SecondPINLockout
+	}
+	_ = pgKVSet(ctx, s.Db, s.LockoutKey(tenantID, userID), []byte(`{"locked":true}`), lockDur)
+	_, _ = pgKVDelete(ctx, s.Db, s.AttemptsKey(tenantID, userID))
+	return types.ErrLockedOut
+}
+
+func (s *Store) pgCurrentDeviceEpoch(ctx context.Context, deviceID string) (uint64, error) {
+	raw, ok, err := pgKVGet(ctx, s.Db, s.deviceEpochKey(deviceID))
+	if err != nil || !ok {
+		return 0, err
+	}
+	var payload struct {
+		N uint64 `json:"n"`
+	}
+	if err := json.Unmarshal(raw, &payload); err != nil {
+		return 0, nil
+	}
+	return payload.N, nil
+}
+
+func (s *Store) pgBumpDeviceEpoch(ctx context.Context, deviceID string) error {
+	_, err := pgKVCountInWindow(ctx, s.Db, s.deviceEpochKey(deviceID), 3650*24*time.Hour)
+	return err
+}
+
+func (s *Store) pgTrackDeviceSession(ctx context.Context, deviceID, tokenID string, expiresAt time.Time) error {
+	ttl := time.Until(expiresAt) + time.Minute
+	if ttl <= 0 {
+		ttl = time.Minute
+	}
+	key := fmt.Sprintf("pos:devsess:%s:%s", deviceID, tokenID)
+	payload, _ := json.Marshal(map[string]any{"device_id": deviceID, "token_id": tokenID, "exp": expiresAt.Unix()})
+	return pgKVSet(ctx, s.Db, key, payload, ttl)
+}
+
+func (s *Store) pgRevokeDeviceSessions(ctx context.Context, deviceID string) error {
+	if s.Db == nil || deviceID == "" {
+		return nil
+	}
+	bctx := kvCtx(ctx)
+	prefix := fmt.Sprintf("pos:devsess:%s:%%", deviceID)
+	rows, err := s.Db.Query(bctx, `
+		SELECT key, value, expires_at FROM pos_ephemeral_kv
+		 WHERE key LIKE $1 AND expires_at > NOW()`, prefix)
+	if err != nil {
+		return fmt.Errorf("pos: list device sessions: %w", err)
+	}
+	defer rows.Close()
+	type sess struct {
+		key, tokenID string
+		exp          time.Time
+	}
+	var live []sess
+	for rows.Next() {
+		var key string
+		var raw []byte
+		var exp time.Time
+		if err := rows.Scan(&key, &raw, &exp); err != nil {
+			return err
+		}
+		var doc struct {
+			TokenID string `json:"token_id"`
+		}
+		_ = json.Unmarshal(raw, &doc)
+		if strings.TrimSpace(doc.TokenID) != "" {
+			live = append(live, sess{key: key, tokenID: doc.TokenID, exp: exp})
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	keysToDelete := make([]string, 0, len(live))
+	for _, it := range live {
+		keysToDelete = append(keysToDelete, it.key)
+		ttl := time.Until(it.exp) + time.Second
+		if ttl > 0 {
+			_ = pgKVSet(ctx, s.Db, jwtRevokedKeyPrefix+it.tokenID, []byte(`{"revoked":true}`), ttl)
+		}
+	}
+	if len(keysToDelete) > 0 {
+		_, _ = pgKVDelete(ctx, s.Db, keysToDelete...)
+	}
+	return nil
+}
+
+// RevokeToken blocklists a JWT ID until ttl in Redis or Postgres fallback.
+func (s *Store) RevokeToken(ctx context.Context, tokenID string, ttl time.Duration) error {
+	if tokenID == "" || ttl <= 0 {
+		return nil
+	}
+	if s.Rdb != nil {
+		return s.Rdb.Set(ctx, jwtRevokedKeyPrefix+tokenID, "1", ttl).Err()
+	}
+	if s.Db != nil {
+		return pgKVSet(ctx, s.Db, jwtRevokedKeyPrefix+tokenID, []byte(`{"revoked":true}`), ttl)
+	}
+	return nil
+}
+
+func (s *Store) pgClaimSessionRefresh(ctx context.Context, tokenID, claim string, ttl time.Duration) (bool, error) {
+	payload, _ := json.Marshal(map[string]string{"claim": claim})
+	return pgKVSetNX(ctx, s.Db, jwtRevokedKeyPrefix+tokenID, payload, ttl)
+}
+
+func (s *Store) pgReleaseSessionRefresh(ctx context.Context, tokenID, claim string) error {
+	raw, ok, err := pgKVGet(ctx, s.Db, jwtRevokedKeyPrefix+tokenID)
+	if err != nil || !ok {
+		return err
+	}
+	var doc struct {
+		Claim string `json:"claim"`
+	}
+	if json.Unmarshal(raw, &doc) == nil && doc.Claim == claim {
+		_, err = pgKVDelete(ctx, s.Db, jwtRevokedKeyPrefix+tokenID)
+		return err
+	}
+	return nil
+}

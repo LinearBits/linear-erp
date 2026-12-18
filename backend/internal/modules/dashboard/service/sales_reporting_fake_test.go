@@ -58,6 +58,22 @@ func (m *memSalesReporting) DailyRevenue(_ context.Context, w plugincaps.SalesWi
 	return []plugincaps.SalesDayRevenue{{Date: "2026-09-25", Sales: total, Net: total, Transactions: orders}}, nil
 }
 
+func (m *memSalesReporting) HourlyRevenue(_ context.Context, w plugincaps.SalesWindow) ([]plugincaps.SalesHourRevenue, error) {
+	return []plugincaps.SalesHourRevenue{}, m.record(w)
+}
+
+func (m *memSalesReporting) WeeklyRevenue(_ context.Context, w plugincaps.SalesWindow) ([]plugincaps.SalesWeekRevenue, error) {
+	return []plugincaps.SalesWeekRevenue{}, m.record(w)
+}
+
+func (m *memSalesReporting) RevenueByLocation(_ context.Context, w plugincaps.SalesWindow) ([]plugincaps.LocationRevenue, error) {
+	return []plugincaps.LocationRevenue{}, m.record(w)
+}
+
+func (m *memSalesReporting) RevenueByRegister(_ context.Context, w plugincaps.SalesWindow) ([]plugincaps.RegisterRevenue, error) {
+	return []plugincaps.RegisterRevenue{}, m.record(w)
+}
+
 func (m *memSalesReporting) RevenueByCashier(_ context.Context, w plugincaps.SalesWindow) ([]plugincaps.CashierRevenue, error) {
 	return []plugincaps.CashierRevenue{}, m.record(w)
 }

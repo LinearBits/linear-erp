@@ -43,8 +43,13 @@ func (s *Service) MarkReservationNoShow(ctx context.Context, data map[string]any
 		if !ok {
 			return apperr.Validation("reservation_time is required to mark a reservation no-show")
 		}
-		if s.deps.Now(ctx).Before(at) {
+		now := s.deps.Now(ctx)
+		if now.Before(at) {
 			return apperr.Validation("a reservation can only be marked no-show after its time has passed")
+		}
+		seating := evaluateReservationSeatingPolicy(ctx, conv.ToInt(data["party_size"]), at, conv.AsString(data["area"]))
+		if seating.usedLogic && seating.noShowGrace > 0 && now.Before(at.Add(seating.noShowGrace)) {
+			return apperr.Validation("no-show grace period has not elapsed under company seating policy")
 		}
 	}
 	return s.applyReservationTransition(ctx, "MarkReservationNoShow", data, entityplugin.LifecycleTransition{

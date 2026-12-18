@@ -132,7 +132,12 @@ export default function ExpenseBoardPage() {
   );
   const listed = useMemo(() => list.data?.items ?? [], [list.data]);
   const expenses = useMemo(() => readExpenses(listed), [listed]);
-  const { rows, reload: reloadApprovals } = usePendingApprovalRows(expensesSurface, listed, [], null);
+  const { rows, reload: reloadApprovals } = usePendingApprovalRows(
+    expensesSurface,
+    listed,
+    [],
+    null,
+  );
   const isAvailable = useActionAvailable();
   const recordsById = useMemo(
     () => new Map(rows.map((record) => [String(record['id']), record])),

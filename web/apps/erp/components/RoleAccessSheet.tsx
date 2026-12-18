@@ -14,13 +14,7 @@ import { useRegisteredModules } from './ErpRegistry';
 import { Segments } from './Segments';
 import { Sheet } from './Sheet';
 
-function ActionChip({
-  action,
-  allowed,
-}: {
-  readonly action: string;
-  readonly allowed: boolean;
-}) {
+function ActionChip({ action, allowed }: { readonly action: string; readonly allowed: boolean }) {
   const Icon = allowed ? Check : X;
   return (
     <span
@@ -157,9 +151,7 @@ function RoleAccessBody() {
                       <span className={cn(chromeText.sm, 'font-medium text-ink')}>
                         {item.label}
                       </span>
-                      <span className={cn(chromeText.xs, 'font-mono text-ink3')}>
-                        {item.key}
-                      </span>
+                      <span className={cn(chromeText.xs, 'font-mono text-ink3')}>{item.key}</span>
                     </div>
                     <div className="flex flex-wrap gap-1">
                       {(mode === 'all' || mode === 'allowed') &&

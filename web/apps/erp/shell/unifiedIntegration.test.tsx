@@ -6,11 +6,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ErpWorkspaceSummary } from '@erp/platform/bridgeApi';
 import type { ErpBootstrap } from '@erp-platform/api/client';
-import {
-  connectErpWorkspace,
-  enterPersonalWorkspace,
-  resetErpSessionForTests,
-} from '@erp-platform/api/session';
+import { connectErpWorkspace, resetErpSessionForTests } from '@erp-platform/api/session';
 import { isPersonalReady, PLATFORM_CATEGORIES, type PlatformModule } from '@linearbits/sdk';
 import {
   readAppSidebarBehavior,
@@ -164,7 +160,7 @@ describe('Unified ERP shell integration', () => {
     expect(grouped.get('Career')).toEqual(expect.arrayContaining(['career-jobs', 'resume-parser']));
   });
 
-  it('allows signed-in users with zero company ERP workspaces straight past WorkspaceGate into Personal Mode', () => {
+  it('allows signed-in users with zero company ERP workspaces past WorkspaceGate with standalone access', () => {
     render(
       <MemoryRouter initialEntries={['/']}>
         <WorkspaceGate>
@@ -177,7 +173,7 @@ describe('Unified ERP shell integration', () => {
     expect(navMock.open).not.toHaveBeenCalled();
   });
 
-  it('auto-opens primary company workspace unless user opted into Personal Mode', () => {
+  it('auto-opens primary company workspace even if a legacy personal entry is stored', () => {
     navMock.workspaces = [
       {
         tenantId: 't-1',
@@ -191,7 +187,11 @@ describe('Unified ERP shell integration', () => {
       },
     ];
 
-    const first = render(
+    window.localStorage.setItem(
+      'linear-erp:workspace:v1',
+      JSON.stringify({ tenantId: '__personal__', padUserId: 'user-1' }),
+    );
+    render(
       <MemoryRouter initialEntries={['/']}>
         <WorkspaceGate>
           <div>Unified ERP Shell</div>
@@ -202,35 +202,24 @@ describe('Unified ERP shell integration', () => {
       tenantId: 't-1',
       companyId: 'c-1',
     });
-    first.unmount();
-
-    navMock.open.mockClear();
-    enterPersonalWorkspace('user-1');
-    render(
-      <MemoryRouter initialEntries={['/']}>
-        <WorkspaceGate>
-          <div>Unified ERP Shell</div>
-        </WorkspaceGate>
-      </MemoryRouter>,
-    );
-    expect(navMock.open).not.toHaveBeenCalled();
   });
 
-  it('renders Personal & Learning Mode welcome hero inside ErpHome and opens Learn modules natively', () => {
+  it('renders ERP onboarding and ERP standalone modules without Learn or Jobs on tenantless ErpHome', () => {
+    window.history.replaceState(null, '', '/erp/workspace');
     render(
-      <MemoryRouter initialEntries={['/']}>
+      <MemoryRouter initialEntries={['/erp/workspace']}>
         <ErpHome />
       </MemoryRouter>,
     );
 
-    expect(screen.getByText(/Personal & Learning Mode/i)).toBeTruthy();
-    const learnLink = screen.getByRole('link', {
-      name: /^LinearBits Learn\b/i,
-    });
-    fireEvent.click(learnLink);
-    const studioHref = ERP_MODULES.find((m) => m.id === 'learn-studio')?.pages?.[0]?.href;
-    expect(studioHref).toBeTruthy();
-    expect(navMock.navigateToAppUrl).toHaveBeenCalledWith(studioHref);
+    expect(screen.getByText(/Workspace setup/i)).toBeTruthy();
+    expect(screen.queryByText(/Personal & Learning Mode/i)).toBeNull();
+    expect(screen.queryByRole('link', { name: /^LinearBits Learn\b/i })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^Company site\b/i })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^Games\b/i })).toBeNull();
+    const docsLink = screen.getByRole('link', { name: /^Docs library\b/i });
+    fireEvent.click(docsLink);
+    expect(navMock.navigateToAppUrl).not.toHaveBeenCalled();
   });
 
   it('shows the company the server works in when the session names none', () => {
@@ -314,7 +303,7 @@ describe('Unified ERP shell integration', () => {
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy();
   });
 
-  it('gives guests a Sign in row and native Tech Prep entries with a single link to Jobs', () => {
+  it('gives guests a Sign in row and switches between Tech Prep and Jobs only via ProductSwitcher', () => {
     window.history.replaceState(null, '', '/learn/courses');
     navMock.guest = true;
     navMock.accountId = '';
@@ -324,18 +313,18 @@ describe('Unified ERP shell integration', () => {
     fireEvent.click(screen.getByRole('button', { name: /Sign in/ }));
     expect(navMock.openAuthDialog).toHaveBeenCalledWith({ source: 'erp-rail' });
 
-    expect(screen.getByRole('link', { name: 'Linear Jobs' }).getAttribute('href')).toBe('/jobs');
     expect(screen.getByRole('link', { name: 'Full-Stack Hub' }).getAttribute('href')).toBe(
       '/learn/tech',
     );
     expect(screen.getByRole('link', { name: 'DSA & Coding' }).getAttribute('href')).toBe(
       '/learn/studio',
     );
-    for (const erpOnly of ['Sales', 'Finance', 'Docs library']) {
-      expect(screen.queryByRole('link', { name: erpOnly })).toBeNull();
+    for (const crossMode of ['Sales', 'Finance', 'Docs library', 'Linear Jobs']) {
+      expect(screen.queryByRole('link', { name: crossMode })).toBeNull();
     }
     const hrefs = screen.getAllByRole('link').map((a) => a.getAttribute('href') ?? '');
     expect(hrefs.filter((href) => href === '/erp' || href.startsWith('/erp/'))).toEqual([]);
+    expect(screen.getByRole('button', { name: /Switch product/ })).toBeTruthy();
   });
 
   it('keeps Linear Jobs open on any /jobs page while link highlighting stays exact', () => {
@@ -398,7 +387,8 @@ describe('Unified ERP shell integration', () => {
     window.history.replaceState(null, '', '/erp/apps');
     const erpHome = render(<ErpSidebarContent collapsed={false} />);
     expect(screen.getByRole('link', { name: 'Home' }).getAttribute('href')).toBe('/erp/workspace');
-    expect(screen.getByRole('link', { name: 'Tech Prep' }).getAttribute('href')).toBe('/learn');
+    expect(screen.getByRole('button', { name: /Switch product/ })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Tech Prep' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Learn Studio' })).toBeNull();
     erpHome.unmount();
 
@@ -689,4 +679,26 @@ describe('Unified ERP shell integration', () => {
     const skeleton = skeletonView.container.querySelector<HTMLElement>('[data-erp-rail-skeleton]');
     expect(skeleton?.style.width).toBe('var(--studio-rail-w, 13.5rem)');
   });
+
+  it.each([
+    ['/learn/plans?practiceView=companies', 'Company Prep', null],
+    ['/learn/plans?company=google', 'Company Prep', null],
+    ['/learn/plans', 'Company Prep', null],
+    ['/learn/plans?practiceView=sets', null, 'Plans & Dojos'],
+    ['/learn/plans?practiceView=sessions', null, 'Plans & Dojos'],
+    ['/learn/plans/plan-123', null, 'Plans & Dojos'],
+    ['/learn/dojo', null, 'Plans & Dojos'],
+  ])(
+    'highlights only one of Company Prep or Plans & Dojos at %s',
+    (url, expectedCompany, expectedPlans) => {
+      window.history.replaceState(null, '', url);
+      render(<ErpSidebarContent collapsed={false} />);
+      expect(screen.getByRole('link', { name: 'Company Prep' }).getAttribute('aria-current')).toBe(
+        expectedCompany ? 'page' : null,
+      );
+      expect(screen.getByRole('link', { name: 'Plans & Dojos' }).getAttribute('aria-current')).toBe(
+        expectedPlans ? 'page' : null,
+      );
+    },
+  );
 });

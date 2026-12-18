@@ -18,7 +18,8 @@ async function copyCellValue(text: string): Promise<boolean> {
     // Fall back to synchronous textarea copy below.
   }
   if (typeof document === 'undefined') return false;
-  const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const previousFocus =
+    document.activeElement instanceof HTMLElement ? document.activeElement : null;
   const field = document.createElement('textarea');
   field.value = text;
   field.setAttribute('readonly', '');

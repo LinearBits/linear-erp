@@ -6,7 +6,13 @@ import { erpModulePath } from '@erp/erpPaths';
  */
 
 type ValueSegment =
-  'champions' | 'loyal' | 'new' | 'promising' | 'needs_attention' | 'at_risk' | 'lost';
+  | 'champions'
+  | 'loyal'
+  | 'new'
+  | 'promising'
+  | 'needs_attention'
+  | 'at_risk'
+  | 'lost';
 
 export type ChurnRisk = 'low' | 'medium' | 'high';
 

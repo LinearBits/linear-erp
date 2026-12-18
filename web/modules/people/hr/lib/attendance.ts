@@ -113,7 +113,13 @@ export function isWeekend(day: string, weekend: ReadonlySet<number> = DEFAULT_WE
 
 /** What one grid cell shows: a clocked day, leave, a holiday, a weekend, or nothing yet. */
 export type CellKind =
-  AttendanceStatus | 'leave' | 'holiday' | 'weekend' | 'none' | 'future' | 'before_hire';
+  | AttendanceStatus
+  | 'leave'
+  | 'holiday'
+  | 'weekend'
+  | 'none'
+  | 'future'
+  | 'before_hire';
 
 export interface AttendanceCell {
   readonly day: string;

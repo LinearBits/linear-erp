@@ -73,7 +73,10 @@ func (s *Service) applySLAPolicy(ctx context.Context, data map[string]any) {
 	if payload == nil {
 		payload = map[string]any{}
 	}
-	sla := map[string]any{}
+	sla, _ := conv.JSONObject(payload["sla_policy"])
+	if sla == nil {
+		sla = map[string]any{}
+	}
 	if firstResp, found := logicinvoke.FloatOutput(r.Output, "first_response_hours"); found && firstResp > 0 {
 		sla["first_response_hours"] = firstResp
 		sla["first_response_due_at"] = opened.UTC().Add(time.Duration(firstResp * float64(time.Hour))).Format(time.RFC3339)

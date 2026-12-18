@@ -125,9 +125,7 @@ function fontFaceName(element: LabelElement): string | null {
   if (element.type !== 'text' && element.type !== 'price') return null;
   const { fontToken, weight, italic } = element.style;
   const baseName = FONTS[fontToken]?.name ?? fontToken;
-  return [baseName, weight === 700 ? 'Bold' : '', italic ? 'Italic' : '']
-    .filter(Boolean)
-    .join(' ');
+  return [baseName, weight === 700 ? 'Bold' : '', italic ? 'Italic' : ''].filter(Boolean).join(' ');
 }
 
 /** Plain description of what Select same would pick in this design. */

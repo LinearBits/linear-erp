@@ -65,7 +65,7 @@ func reorderPolicy(ctx context.Context, product, variant map[string]any, product
 	if level, found := logicinvoke.FloatOutput(r.Output, "low_stock_level"); found && level > 0 {
 		d.level = level
 	}
-	if b, ok := r.Output["reorder"].(bool); ok {
+	if b, found := logicinvoke.BoolOutput(r.Output, "reorder"); found {
 		d.reorder = b
 	}
 	if qty, found := logicinvoke.FloatOutput(r.Output, "suggested_quantity"); found && qty > 0 {

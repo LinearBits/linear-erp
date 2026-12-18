@@ -48,6 +48,11 @@ func checkoutDueByPaymentMethod(p saleParams) float64 {
 	if details.Loyalty.PointsRedeemed > 0 && details.Loyalty.Discount > 0 {
 		due = due.Sub(decimal.NewFromFloat(details.Loyalty.Discount))
 	}
+	for _, t := range p.Tenders {
+		if (t.Method == tenderMethodStoreCredit || t.Method == exchangeCreditTender) && t.Amount.IsPositive() {
+			due = due.Sub(t.Amount)
+		}
+	}
 	if due.IsNegative() {
 		return 0
 	}

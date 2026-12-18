@@ -6,7 +6,14 @@
  */
 
 export type StepId =
-  'profile' | 'apps' | 'accounts' | 'product' | 'stock' | 'customer' | 'sale' | 'team';
+  | 'profile'
+  | 'apps'
+  | 'accounts'
+  | 'product'
+  | 'stock'
+  | 'customer'
+  | 'sale'
+  | 'team';
 
 export interface SetupStep {
   readonly id: StepId;

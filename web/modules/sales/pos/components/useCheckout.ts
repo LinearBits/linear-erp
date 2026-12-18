@@ -153,9 +153,11 @@ export function useCheckout({
         paymentMethod: entries.length > 1 ? 'split' : (entries[0]?.method ?? 'cash'),
         amountReceived: summary.paid,
         customerId: customerId || undefined,
-      }).catch(() => null);
-      if (policy && !policy.valid && policy.rejectionReason) {
-        setPayError(policy.rejectionReason);
+      });
+      if (policy && !policy.valid) {
+        setPayError(
+          policy.rejectionReason || 'Checkout blocked by POS checkout validation policy.',
+        );
         return;
       }
       if (!scopeIsCurrent(scope))

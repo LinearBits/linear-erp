@@ -86,7 +86,8 @@ export function useDocumentLock(id: string, enabled: boolean): DocumentLock | nu
             if (next.locked) release();
             return;
           }
-          if (heldRef.current && !next.locked) announce(next.conflict ?? HELD_ELSEWHERE, 'assertive');
+          if (heldRef.current && !next.locked)
+            announce(next.conflict ?? HELD_ELSEWHERE, 'assertive');
           heldRef.current = next.locked;
           setLock(next);
         })

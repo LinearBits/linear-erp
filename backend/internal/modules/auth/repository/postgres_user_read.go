@@ -72,7 +72,7 @@ func (r *postgresUserRepository) FindByEmail(ctx context.Context, email string) 
 		// workspaces and are signed in to through LinearBits: discovery
 		// without a workspace finds the one account the email names among
 		// the rest.
-		q += ` AND NOT linearbits_member`
+		q += ` AND NOT linearbits_member AND NOT COALESCE(pos_only, false)`
 		ctx = tenant.BypassContext(ctx)
 	}
 

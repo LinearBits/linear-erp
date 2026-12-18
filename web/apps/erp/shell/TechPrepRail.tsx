@@ -1,18 +1,25 @@
 import type { ReactNode } from 'react';
 import {
+  Banknote,
+  Bot,
   Brain,
   Briefcase,
   Building2,
+  CalendarCheck2,
   CalendarClock,
   Code2,
   Compass,
   Cpu,
   FileText,
   Home,
+  Inbox,
   Kanban,
   ListChecks,
   Network,
+  PenTool,
+  Rocket,
   Search,
+  Settings,
   type LucideIcon,
 } from 'lucide-react';
 import {
@@ -43,6 +50,30 @@ interface TrackNavItem {
   readonly exact?: boolean | undefined;
   readonly alias?: string | undefined;
   readonly aliases?: readonly string[] | undefined;
+  readonly isActive?: ((pathname: string, search: string) => boolean) | undefined;
+}
+
+function cleanRailPath(pathname: string): string {
+  const clean = pathname.split(/[?#]/)[0] ?? '/';
+  return clean.length > 1 && clean.endsWith('/') ? clean.slice(0, -1) : clean || '/';
+}
+
+function isCompanyPrepActive(pathname: string, search: string): boolean {
+  const path = cleanRailPath(pathname);
+  if (path === '/company-prep' || path.startsWith('/company-prep/')) return true;
+  if (path !== '/learn/plans') return false;
+  const params = new URLSearchParams(search);
+  if (params.has('company')) return true;
+  const view = params.get('practiceView');
+  return view === 'companies' || view === null;
+}
+
+function isPlansDojosActive(pathname: string, search: string): boolean {
+  const path = cleanRailPath(pathname);
+  if (path === '/learn/dojo' || path.startsWith('/learn/dojo/')) return true;
+  if (path.startsWith('/learn/plans/')) return true;
+  if (path !== '/learn/plans') return false;
+  return !isCompanyPrepActive(pathname, search);
 }
 
 const TECH_PREP_CORE_ITEMS: readonly TrackNavItem[] = [
@@ -70,15 +101,18 @@ const TECH_PREP_STUDY_ITEMS: readonly TrackNavItem[] = [
   {
     id: 'company-prep',
     label: 'Company Prep',
-    href: '/company-prep',
+    href: '/learn/plans?practiceView=companies',
+    alias: '/company-prep',
+    isActive: isCompanyPrepActive,
     icon: Building2,
     hue: 'indigo',
   },
   {
     id: 'plans-dojos',
     label: 'Plans & Dojos',
-    href: '/learn/plans',
-    aliases: ['/learn/dojo', '/dojo/duel'],
+    href: '/learn/plans?practiceView=sets',
+    aliases: ['/learn/dojo', '/learn/dojo/duel', '/learn/dojo/quiz'],
+    isActive: isPlansDojosActive,
     icon: ListChecks,
     hue: 'teal',
   },
@@ -124,7 +158,7 @@ const CAREER_WORKSPACE_ITEMS: readonly TrackNavItem[] = [
     id: 'jobs-resumes',
     label: 'Résumés',
     href: '/jobs/resumes',
-    alias: '/jobs/resume-parser',
+    aliases: ['/jobs/resume-parser', '/jobs/resume-parser/templates'],
     icon: FileText,
     hue: 'teal',
   },
@@ -137,10 +171,66 @@ const CAREER_WORKSPACE_ITEMS: readonly TrackNavItem[] = [
     hue: 'teal',
   },
   {
+    id: 'jobs-inbox',
+    label: 'Inbox',
+    href: '/jobs/pipeline/inbox',
+    icon: Inbox,
+    hue: 'teal',
+  },
+  {
     id: 'jobs-interviews',
     label: 'Interviews',
     href: '/jobs/pipeline/interviews',
     icon: CalendarClock,
+    hue: 'teal',
+  },
+  {
+    id: 'jobs-scheduler',
+    label: 'Scheduler',
+    href: '/jobs/pipeline/scheduler',
+    icon: CalendarCheck2,
+    hue: 'amber',
+  },
+  {
+    id: 'jobs-ai-apply',
+    label: 'AI Apply',
+    href: '/jobs/apply/ai',
+    icon: Bot,
+    hue: 'indigo',
+  },
+  {
+    id: 'jobs-writing-kit',
+    label: 'Writing Kit',
+    href: '/jobs/apply/profile',
+    icon: PenTool,
+    hue: 'indigo',
+  },
+  {
+    id: 'jobs-market',
+    label: 'Comp Lab',
+    href: '/jobs/market',
+    icon: Banknote,
+    hue: 'teal',
+  },
+  {
+    id: 'jobs-employer',
+    label: 'Employers',
+    href: '/jobs/employer',
+    icon: Building2,
+    hue: 'indigo',
+  },
+  {
+    id: 'jobs-work-search',
+    label: 'Work search',
+    href: '/jobs/work-search',
+    icon: Rocket,
+    hue: 'teal',
+  },
+  {
+    id: 'jobs-settings',
+    label: 'Settings',
+    href: '/jobs/settings',
+    icon: Settings,
     hue: 'teal',
   },
 ];
@@ -167,6 +257,7 @@ function RailItemLink({
         exact={Boolean(item.exact || exactForCourses)}
         alias={item.alias}
         aliases={item.aliases}
+        isActive={item.isActive}
         hue={item.hue}
         onSelect={onSelect}
         className={collapsed ? 'w-8 justify-center px-0' : undefined}
@@ -268,9 +359,7 @@ export function TechPrepRail({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      {isGuest ? (
-        <GuestSignIn collapsed={collapsed} showTooltips={showTooltips} onNavigate={onNavigate} />
-      ) : (
+      {(hasLearn || hasCareer) && (
         <ProductSwitcher
           activeProduct={isCareer ? 'jobs' : 'learn'}
           collapsed={collapsed}
@@ -285,6 +374,9 @@ export function TechPrepRail({
           onOpenChange={onPopoverOpenChange}
         />
       )}
+      {isGuest && (
+        <GuestSignIn collapsed={collapsed} showTooltips={showTooltips} onNavigate={onNavigate} />
+      )}
 
       {onOpenPalette && (
         <div
@@ -293,7 +385,11 @@ export function TechPrepRail({
             collapsed && 'justify-center px-0',
           )}
         >
-          <SidebarTooltip label="Search & Jump to…" shortcut={shortcutHint('K')} enabled={showTooltips}>
+          <SidebarTooltip
+            label="Search & Jump to…"
+            shortcut={shortcutHint('K')}
+            enabled={showTooltips}
+          >
             <button
               type="button"
               onClick={onOpenPalette}
@@ -351,58 +447,6 @@ export function TechPrepRail({
             <hr aria-hidden="true" className="erp-rail__sep my-2" />
             <LearnSectionSlot>{learnSlot}</LearnSectionSlot>
           </>
-        )}
-
-        {isGuest && (hasLearn || hasCareer) && (
-          <div className="mt-auto pt-2">
-            <hr aria-hidden="true" className="erp-rail__sep mb-2" />
-            <ul
-              aria-label="Other product"
-              className={cn('flex flex-col gap-0.5', collapsed && 'items-center')}
-            >
-              {isCareer && hasLearn ? (
-                <li className={collapsed ? 'w-full' : undefined}>
-                  <SidebarTooltip label="Tech Prep" enabled={showTooltips}>
-                    <UnifiedLink
-                      href="/learn"
-                      hue="teal"
-                      onSelect={onSelect}
-                      className={collapsed ? 'w-8 justify-center px-0' : undefined}
-                    >
-                      <span aria-hidden="true" className="erp-chip size-5">
-                        <Compass className="size-4" strokeWidth={1.65} />
-                      </span>
-                      {collapsed ? (
-                        <span className="sr-only">Tech Prep</span>
-                      ) : (
-                        <span className="truncate">Tech Prep</span>
-                      )}
-                    </UnifiedLink>
-                  </SidebarTooltip>
-                </li>
-              ) : !isCareer && hasCareer ? (
-                <li className={collapsed ? 'w-full' : undefined}>
-                  <SidebarTooltip label="Linear Jobs" enabled={showTooltips}>
-                    <UnifiedLink
-                      href="/jobs"
-                      hue="teal"
-                      onSelect={onSelect}
-                      className={collapsed ? 'w-8 justify-center px-0' : undefined}
-                    >
-                      <span aria-hidden="true" className="erp-chip size-5">
-                        <Briefcase className="size-4" strokeWidth={1.65} />
-                      </span>
-                      {collapsed ? (
-                        <span className="sr-only">Linear Jobs</span>
-                      ) : (
-                        <span className="truncate">Linear Jobs</span>
-                      )}
-                    </UnifiedLink>
-                  </SidebarTooltip>
-                </li>
-              ) : null}
-            </ul>
-          </div>
         )}
       </nav>
 

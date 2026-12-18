@@ -14,11 +14,13 @@ export function WorkspaceDirectory({
   workspaces,
   activeTenantId,
   activeCompanyId,
+  baseDomain,
   onOpen,
 }: {
   readonly workspaces: readonly ErpWorkspaceSummary[];
   readonly activeTenantId: string | null;
   readonly activeCompanyId?: string | undefined;
+  readonly baseDomain?: string | undefined;
   readonly onOpen: (selection: ErpWorkspaceSelection) => void;
 }) {
   const searchRef = useRef<HTMLInputElement>(null);
@@ -29,7 +31,7 @@ export function WorkspaceDirectory({
   const matches = (text: string) => words.every((word) => text.includes(word));
   const shown = workspaces
     .flatMap((workspace) => {
-      const label = fold([workspace.tenantName, workspace.tenantCode].join(' '));
+      const label = fold([workspace.tenantName, workspace.tenantCode, workspace.host].join(' '));
       if (matches(label)) return [{ workspace, matchedCompanyId: undefined }];
       const companies = workspace.companies.filter((company) =>
         matches(fold([label, company.name, company.code, company.currency].join(' '))),
@@ -144,6 +146,7 @@ export function WorkspaceDirectory({
             active={workspace.tenantId === activeTenantId}
             activeCompanyId={activeCompanyId}
             matchedCompanyId={matchedCompanyId}
+            baseDomain={baseDomain}
             onOpen={onOpen}
           />
         ))}

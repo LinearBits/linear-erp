@@ -647,13 +647,53 @@ describe('LogicStudioPage', () => {
   it('says a publish waits for approval when the gate holds it', async () => {
     mocks.publishRule.mockResolvedValue('pending');
     renderPage();
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+    const dialog = screen.getByRole('dialog');
+    fireEvent.change(within(dialog).getByRole('textbox', { name: /Change summary/ }), {
+      target: { value: 'Holiday rules' },
     });
-    expect(mocks.publishRule).toHaveBeenCalledWith('pricing.volume_discount');
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Publish rule' }));
+    });
+    expect(mocks.publishRule).toHaveBeenCalledWith('pricing.volume_discount', 'Holiday rules');
     expect(mocks.toast).toHaveBeenCalledWith(
       'Submitted for approval. The rule goes live once a reviewer approves it.',
       'success',
+    );
+  });
+
+  it('shows validation diagnostics when publish fails with 422 details', async () => {
+    mocks.publishRule.mockRejectedValue(
+      new ErpApiError('Validation failed', 422, 'VALIDATION_ERROR', {
+        valid: false,
+        checks: [
+          {
+            id: 'lint',
+            label: 'Table lint',
+            status: 'fail',
+            detail: 'Row 1 overlaps row 2',
+            issues: [
+              {
+                code: 'OVERLAP',
+                severity: 'error',
+                table: 'Tiers',
+                row: 1,
+                message: 'Unreachable row after catch-all',
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+    await act(async () => {
+      fireEvent.click(
+        within(screen.getByRole('dialog')).getByRole('button', { name: 'Publish rule' }),
+      );
+    });
+    expect(screen.getByRole('status', { name: 'Validation diagnostics' }).textContent).toContain(
+      'Unreachable row after catch-all',
     );
   });
 
@@ -804,8 +844,12 @@ describe('LogicStudioPage', () => {
     });
 
     // Dialog remains open with typed fields preserved so the user can fix and retry.
-    expect((within(dialog).getByRole('textbox', { name: /Table name/ }) as HTMLInputElement).value).toBe('Shipping Tier');
-    expect((within(dialog).getByRole('textbox', { name: /Table key/ }) as HTMLInputElement).value).toBe('shipping_tier');
+    expect(
+      (within(dialog).getByRole('textbox', { name: /Table name/ }) as HTMLInputElement).value,
+    ).toBe('Shipping Tier');
+    expect(
+      (within(dialog).getByRole('textbox', { name: /Table key/ }) as HTMLInputElement).value,
+    ).toBe('shipping_tier');
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     fireEvent.change(screen.getByRole('combobox', { name: 'Business rule' }), {

@@ -24,6 +24,19 @@ export const SETTINGS_INFO_KEY = 'workflow:settings:info';
 export const logicDetailKey = (ruleKey: string) => `${LOGIC_KEY}detail:${ruleKey}`;
 export const logicTablesKey = (ruleKey: string) => `${LOGIC_KEY}tables:${ruleKey}`;
 export const logicRevisionsKey = (ruleKey: string) => `${LOGIC_KEY}revisions:${ruleKey}`;
+export const logicExecutionsKey = (ruleKey: string) => `${LOGIC_KEY}executions:${ruleKey}`;
+
+export interface LogicExecutionRow {
+  readonly id: string;
+  readonly logicKey: string;
+  readonly status: string;
+  readonly input: unknown;
+  readonly output: unknown;
+  readonly error: string;
+  readonly trace: unknown;
+  readonly durationMs: number | null;
+  readonly createdAt: string;
+}
 
 export interface DecisionTableColumn {
   readonly field: string;
@@ -189,14 +202,36 @@ export function parseLogicRevisions(raw: unknown): WorkflowRevision[] {
         text(rev['summary']) ||
         'Published rule update',
       createdAt: text(rev['createdAt']) || text(rev['created_at']),
+      ...(rev['content'] !== undefined ? { content: rev['content'] } : {}),
     };
   });
+}
+
+/** Recent executions for one rule, from `{ executions: [...] }` or a bare list. */
+export function parseLogicExecutions(raw: unknown): LogicExecutionRow[] {
+  const list = Array.isArray(raw)
+    ? objects<Record<string, unknown>>(raw)
+    : objects<Record<string, unknown>>(record(raw)['executions']);
+  return list
+    .map((row) => ({
+      id: text(row['id']),
+      logicKey: text(row['logicKey']),
+      status: text(row['status']) || 'completed',
+      input: row['input'],
+      output: row['output'],
+      error: text(row['error']),
+      trace: row['trace'],
+      durationMs: finiteNumber(row['durationMs']),
+      createdAt: text(row['createdAt']) || text(row['created_at']),
+    }))
+    .filter((row) => row.id !== '');
 }
 
 /** The rules the workflow settings can switch, each with the setting that holds its switch. */
 const RULE_SWITCH_SETTINGS: Readonly<Record<string, string>> = {
   'pricing.resolve': 'pricing_rules',
   'promotions.apply': 'promotion_rules',
+  'loyalty.calculate': 'loyalty_rules',
 };
 
 export const hasRuleSwitch = (ruleKey: string): boolean =>
@@ -270,6 +305,18 @@ export async function listLogicRevisions(
   );
 }
 
+export async function listLogicExecutions(
+  ruleKey: string,
+  limit = 25,
+  signal?: AbortSignal,
+): Promise<LogicExecutionRow[]> {
+  return parseLogicExecutions(
+    unwrapData<unknown>(
+      await erpRequest(rulePath(ruleKey, `/executions?limit=${limit}`), { signal }),
+    ),
+  );
+}
+
 /** `POST /logic/{key}/simulate` (a read) or `/execute` (live) with the input. */
 export async function evaluateRule(
   ruleKey: string,
@@ -287,19 +334,25 @@ export async function evaluateRule(
 
 /** `GET /logic/{key}/validate`; returns the structured validation report with lint diagnostics. */
 export async function validateRule(ruleKey: string): Promise<ValidationReport> {
-  return parseValidationReport(unwrapData<unknown>(await erpRequest(rulePath(ruleKey, '/validate'))));
+  return parseValidationReport(
+    unwrapData<unknown>(await erpRequest(rulePath(ruleKey, '/validate'))),
+  );
 }
 
 /**
  * Publishes the rule's draft. With the workspace's approval gate on, the
  * revision waits for a second reviewer instead of going live: `pending`.
  */
-export async function publishRule(ruleKey: string): Promise<'published' | 'pending'> {
+export async function publishRule(
+  ruleKey: string,
+  changeSummary = 'Published from ERP Logic Studio',
+): Promise<'published' | 'pending'> {
+  const summary = changeSummary.trim() || 'Published from ERP Logic Studio';
   const answer = record(
     unwrapData<unknown>(
       await erpRequest(rulePath(ruleKey, '/publish'), {
         method: 'POST',
-        body: { changeSummary: 'Published from ERP Logic Studio' },
+        body: { changeSummary: summary },
       }),
     ),
   );
@@ -381,6 +434,17 @@ export async function restoreLogicRevision(ruleKey: string, revisionId: string):
   await erpRequest(
     rulePath(ruleKey, `/revisions/${encodeURIComponent(revisionId)}/restore-draft`),
     { method: 'POST', body: {} },
+  );
+}
+
+export async function requestLogicLiveRestore(
+  ruleKey: string,
+  revisionId: string,
+  changeSummary = 'Live restore requested from ERP Logic Studio',
+): Promise<void> {
+  await erpRequest(
+    rulePath(ruleKey, `/revisions/${encodeURIComponent(revisionId)}/request-live-restore`),
+    { method: 'POST', body: { changeSummary } },
   );
 }
 

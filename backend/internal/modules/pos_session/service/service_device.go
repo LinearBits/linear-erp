@@ -27,7 +27,7 @@ func (s *service) BindDevice(
 ) (*types.BindDeviceResponse, error) {
 	ctx, span := observability.StartServiceSpan(ctx, "service.service.BindDevice")
 	defer span.End()
-	if s.deps.Redis == nil {
+	if !s.hasSessionBackend() {
 		return nil, apperr.ServiceUnavailable("POS session backend offline")
 	}
 	if strings.TrimSpace(tenantID) == "" || strings.TrimSpace(req.RegisterID) == "" {
@@ -140,7 +140,7 @@ func (s *service) saveNewDevice(ctx context.Context, rec types.DeviceRecord, lin
 func (s *service) UnbindDevice(ctx context.Context, tenantID, companyID, deviceID string) error {
 	ctx, span := observability.StartServiceSpan(ctx, "service.service.UnbindDevice")
 	defer span.End()
-	if s.deps.Redis == nil {
+	if !s.hasSessionBackend() {
 		return apperr.ServiceUnavailable("POS session backend offline")
 	}
 	if strings.TrimSpace(tenantID) == "" || strings.TrimSpace(deviceID) == "" {
@@ -192,7 +192,7 @@ func (s *service) UnbindDevice(ctx context.Context, tenantID, companyID, deviceI
 func (s *service) ListDevices(ctx context.Context, tenantID, companyID string) ([]types.DeviceListItem, error) {
 	ctx, span := observability.StartServiceSpan(ctx, "service.service.ListDevices")
 	defer span.End()
-	if s.deps.Redis == nil {
+	if !s.hasSessionBackend() {
 		return nil, apperr.ServiceUnavailable("POS session backend offline")
 	}
 	if strings.TrimSpace(tenantID) == "" {

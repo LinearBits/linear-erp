@@ -34,7 +34,9 @@ export function PrintableEmployeeCardSheet({
     text(record['badge_id']) ||
     text(record['employee_number']) ||
     text(record['employee_code']) ||
-    String(record.id ?? '').slice(0, 8).toUpperCase();
+    String(record.id ?? '')
+      .slice(0, 8)
+      .toUpperCase();
   const email = text(record['email']);
   const hire = isoDayOf(record['hire_date']);
 

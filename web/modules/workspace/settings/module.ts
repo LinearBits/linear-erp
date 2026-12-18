@@ -171,7 +171,8 @@ export default defineModule({
           when: (record, ctx) => record['is_active'] !== false && ownsWorkspace(ctx.roles),
           whenFields: ['is_active'],
           unavailableReason: 'Only the workspace owner can archive a company.',
-          run: (record: ErpRecord) => updateEntity('Company', String(record['id']), { is_active: false }),
+          run: (record: ErpRecord) =>
+            updateEntity('Company', String(record['id']), { is_active: false }),
           done: 'Company archived.',
         },
         {
@@ -180,7 +181,8 @@ export default defineModule({
           when: (record, ctx) => record['is_active'] === false && ownsWorkspace(ctx.roles),
           whenFields: ['is_active'],
           unavailableReason: 'Only the workspace owner can reopen a company.',
-          run: (record: ErpRecord) => updateEntity('Company', String(record['id']), { is_active: true }),
+          run: (record: ErpRecord) =>
+            updateEntity('Company', String(record['id']), { is_active: true }),
           done: 'Company reopened.',
         },
       ],

@@ -6,7 +6,11 @@ import { useSiteConfig } from '@/platform/config/siteConfigContext';
 import { ERP_LAUNCH_PARAMS, ERP_PATHS } from '@erp/erpPaths';
 import { ErpRegistryProvider } from '@erp/components/ErpRegistry';
 import { ErpLayout } from '@erp/shell/ErpLayout';
-import { ERP_MODULES, loadSharedWorkflowPage } from '@erp/shell/moduleRegistry';
+import {
+  ERP_MODULES,
+  loadPosTerminalPage,
+  loadSharedWorkflowPage,
+} from '@erp/shell/moduleRegistry';
 import { ErpRoutes } from '@erp/shell/ErpRoutes';
 import { ErpRuntimeUnavailable, useErpRuntimeMounted } from '@erp/shell/erpRuntime';
 import { PublicSiteFrame, useErpSignedIn } from '@erp/shell/public/PublicSiteFrame';
@@ -40,6 +44,7 @@ const InterviewGuestPage = lazy(() =>
   import('@erp/shell/public/GuestFlowsPages').then((m) => ({ default: m.InterviewGuestPage })),
 );
 const WorkflowSharePage = lazy(loadSharedWorkflowPage);
+const PosTerminalPage = lazy(loadPosTerminalPage);
 const AcceptInvitePage = lazy(() =>
   import('@erp/shell/public/GuestFlowsPages').then((m) => ({ default: m.AcceptInvitePage })),
 );
@@ -54,7 +59,10 @@ const PublicCustomerSignupPage = lazy(() =>
 
 function ShellLoading() {
   return (
-    <div className="flex flex-1 items-center justify-center bg-studio p-8 text-center text-sm text-ink3" role="status">
+    <div
+      className="flex flex-1 items-center justify-center bg-studio p-8 text-center text-sm text-ink3"
+      role="status"
+    >
       Loading Linear ERP…
     </div>
   );
@@ -176,6 +184,17 @@ export function ErpRouterShell() {
               </GuestFlow>
             }
           />
+          {['/erp/pos/terminal', '/erp/pos/pair'].map((path) => (
+            <Route
+              key={path}
+              path={path}
+              element={
+                <GuestFlow feature="POS terminal">
+                  <PosTerminalPage />
+                </GuestFlow>
+              }
+            />
+          ))}
 
           {/* Authenticated workspace & personal modules */}
           <Route

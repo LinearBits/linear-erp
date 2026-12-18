@@ -29,7 +29,12 @@ export interface DayRange {
 }
 
 export type PeriodPreset =
-  'this-month' | 'last-month' | 'this-quarter' | 'last-quarter' | 'ytd' | 'last-year';
+  | 'this-month'
+  | 'last-month'
+  | 'this-quarter'
+  | 'last-quarter'
+  | 'ytd'
+  | 'last-year';
 
 export const PERIOD_PRESETS: readonly { readonly value: PeriodPreset; readonly label: string }[] = [
   { value: 'this-month', label: 'This month' },

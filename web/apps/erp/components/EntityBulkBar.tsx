@@ -1,13 +1,6 @@
 import { Download, Trash2, X } from 'lucide-react';
 import { nounInSentence } from '@erp/kit/entity';
-import {
-  Btn,
-  chromeText,
-  cn,
-  focusRing,
-  ProgressRingSvg,
-  RADIUS_SHELL,
-} from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, focusRing, ProgressRingSvg, RADIUS_SHELL } from '@linearbits/sdk/ui';
 import type { ErpEntityAction } from '@erp/kit/entity';
 
 /**

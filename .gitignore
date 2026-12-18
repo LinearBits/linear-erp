@@ -11,3 +11,10 @@ __pycache__/
 .ruff_cache/
 *.log
 .DS_Store
+
+# Local agent skills
+.agents/*
+!.agents/hooks.json
+!.agents/scripts/
+!.agents/scripts/format_and_lint.sh
+skills-lock.json

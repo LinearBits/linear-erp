@@ -1,6 +1,15 @@
 import { useState, type FormEvent } from 'react';
 import { CheckCircle2, Circle, Plus, Trash2 } from 'lucide-react';
-import { Btn, chromeText, cn, focusRing, Meter, Skeleton, TextInput, useToast } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  chromeText,
+  cn,
+  focusRing,
+  Meter,
+  Skeleton,
+  TextInput,
+  useToast,
+} from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { createEntity, deleteEntity, listEntities, updateEntity } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';

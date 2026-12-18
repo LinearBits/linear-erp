@@ -1,0 +1,36 @@
+{
+  "nodes": [
+    { "id": "c1000005-0001-4000-8000-000000000001", "type": "inputNode", "position": { "x": 120, "y": 48 }, "name": "Membership tier input" },
+    {
+      "id": "c1000005-0001-4000-8000-000000000002",
+      "type": "decisionTableNode",
+      "position": { "x": 120, "y": 228 },
+      "name": "Membership tier policy",
+      "content": {
+        "hitPolicy": "first",
+        "inputs": [
+          { "field": "days_expired", "id": "inpExpired", "name": "Days expired", "type": "expression" },
+          { "field": "points_balance", "id": "inpPoints", "name": "Points balance", "type": "expression" }
+        ],
+        "outputs": [
+          { "field": "qualified_tier", "id": "outTier", "name": "Qualified tier", "type": "expression" },
+          { "field": "discount_pct", "id": "outDiscount", "name": "Discount %", "type": "expression" },
+          { "field": "renewal_allowed", "id": "outRenew", "name": "Renewal allowed", "type": "expression" },
+          { "field": "grace_days", "id": "outGrace", "name": "Grace days", "type": "expression" }
+        ],
+        "rules": [
+          { "_id": "rule-lapsed", "inpExpired": "> 60", "inpPoints": "", "outTier": "\"standard\"", "outDiscount": "0", "outRenew": "false", "outGrace": "30" },
+          { "_id": "rule-platinum", "inpExpired": "", "inpPoints": ">= 5000", "outTier": "\"platinum\"", "outDiscount": "15", "outRenew": "true", "outGrace": "30" },
+          { "_id": "rule-gold", "inpExpired": "", "inpPoints": ">= 2000", "outTier": "\"gold\"", "outDiscount": "10", "outRenew": "true", "outGrace": "30" },
+          { "_id": "rule-silver", "inpExpired": "", "inpPoints": ">= 500", "outTier": "\"silver\"", "outDiscount": "5", "outRenew": "true", "outGrace": "14" },
+          { "_id": "rule-standard", "inpExpired": "", "inpPoints": "", "outTier": "\"standard\"", "outDiscount": "0", "outRenew": "true", "outGrace": "14" }
+        ]
+      }
+    },
+    { "id": "c1000005-0001-4000-8000-000000000003", "type": "outputNode", "position": { "x": 120, "y": 408 }, "name": "Response" }
+  ],
+  "edges": [
+    { "id": "edge-in-table", "sourceId": "c1000005-0001-4000-8000-000000000001", "type": "edge", "targetId": "c1000005-0001-4000-8000-000000000002" },
+    { "id": "edge-table-out", "sourceId": "c1000005-0001-4000-8000-000000000002", "type": "edge", "targetId": "c1000005-0001-4000-8000-000000000003" }
+  ]
+}

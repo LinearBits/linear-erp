@@ -3,10 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { filterFieldsFor, isFilterable } from './filterFields';
 
 const metadata = JSON.parse(
-  readFileSync(
-    new URL('../../../../backend/docs/openapi-metadata.json', import.meta.url),
-    'utf8',
-  ),
+  readFileSync(new URL('../../../../backend/docs/openapi-metadata.json', import.meta.url), 'utf8'),
 ) as { filter_fields: Record<string, string[]> };
 
 describe('ERP filter fields', () => {

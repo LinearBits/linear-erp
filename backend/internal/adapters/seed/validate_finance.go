@@ -10,14 +10,15 @@ import (
 )
 
 var validDrawerMovementTypes = map[string]bool{
-	"cash_in":    true,
-	"drop":       true,
-	"pay_in":     true,
-	"refund":     true,
-	"expense":    true,
-	"tip_payout": true,
-	"overage":    true,
-	"shortage":   true,
+	"cash_in":           true,
+	"drop":              true,
+	"pay_in":            true,
+	"refund":            true,
+	"expense":           true,
+	"tip_payout":        true,
+	"commission_payout": true,
+	"overage":           true,
+	"shortage":          true,
 }
 
 func validateInvoicesAndPayments(seedDataDir, profile string) error {

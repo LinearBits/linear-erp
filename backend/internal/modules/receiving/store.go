@@ -269,6 +269,24 @@ func (s *postgresGoodsReceiptStore) MarkReceived(ctx context.Context, scope rece
 	return nil
 }
 
+func (s *postgresGoodsReceiptStore) SaveReceiptPolicy(ctx context.Context, scope receiptScope, receiptID string, rawPayload map[string]any) error {
+	if len(rawPayload) == 0 {
+		return nil
+	}
+	patch, err := json.Marshal(rawPayload)
+	if err != nil {
+		return fmt.Errorf("encode goods receipt policy payload: %w", err)
+	}
+	_, err = s.q(ctx).Exec(ctx, `UPDATE goods_receipts
+		SET raw_payload = COALESCE(raw_payload, '{}'::jsonb) || $4::jsonb
+		WHERE id = $1 AND tenant_id::text = $2 AND company_id = $3 AND deleted_at IS NULL`,
+		receiptID, scope.TenantID, scope.CompanyID, patch)
+	if err != nil {
+		return fmt.Errorf("save goods receipt policy payload: %w", err)
+	}
+	return nil
+}
+
 func (s *postgresGoodsReceiptStore) ProductTracking(ctx context.Context, scope receiptScope, keys []productKey) (map[productKey]lineTracking, error) {
 	out := make(map[productKey]lineTracking, len(keys))
 	if len(keys) == 0 {

@@ -143,6 +143,23 @@ func TestMapSessionCloseOutput(t *testing.T) {
 	}
 }
 
+func TestEvaluatePOSSessionPolicies_FailClosedOnEngineError(t *testing.T) {
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", Role: "cashier"})
+	runner.Register(&stubPOSLogicExecutor{
+		result: &runner.Result{Error: "zen evaluation failed"},
+	})
+	t.Cleanup(func() { runner.Register(nil) })
+
+	openOut := evaluatePOSSessionOpenPolicy(ctx, "reg-1", "cashier-1", "cashier", 100, defaultPosSettings)
+	if openOut.Allowed || !openOut.UsedLogic || openOut.RejectionReason == "" {
+		t.Fatalf("openOut = %+v, want fail-closed block", openOut)
+	}
+	closeOut := evaluatePOSSessionClosePolicy(ctx, "sess-1", 90, 100, defaultPosSettings)
+	if closeOut.VarianceAction != "block" || !closeOut.UsedLogic || closeOut.RejectionReason == "" {
+		t.Fatalf("closeOut = %+v, want fail-closed block", closeOut)
+	}
+}
+
 func TestResolveCashierRole(t *testing.T) {
 	t.Parallel()
 	ctx := tenant.WithScope(context.Background(), tenant.Scope{BaseRoleType: "supervisor"})

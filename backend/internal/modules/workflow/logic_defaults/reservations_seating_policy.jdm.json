@@ -1,0 +1,35 @@
+{
+  "nodes": [
+    { "id": "c1000004-0001-4000-8000-000000000001", "type": "inputNode", "position": { "x": 120, "y": 48 }, "name": "Reservation seating input" },
+    {
+      "id": "c1000004-0001-4000-8000-000000000002",
+      "type": "decisionTableNode",
+      "position": { "x": 120, "y": 228 },
+      "name": "Reservation seating policy",
+      "content": {
+        "hitPolicy": "first",
+        "inputs": [
+          { "field": "party_size", "id": "inpSize", "name": "Party size", "type": "expression" },
+          { "field": "is_weekend", "id": "inpWeekend", "name": "Is weekend", "type": "expression" }
+        ],
+        "outputs": [
+          { "field": "turn_time_minutes", "id": "outTurn", "name": "Turn time (min)", "type": "expression" },
+          { "field": "no_show_grace_minutes", "id": "outGrace", "name": "No-show grace (min)", "type": "expression" },
+          { "field": "require_deposit", "id": "outDeposit", "name": "Require deposit", "type": "expression" },
+          { "field": "deposit_per_guest", "id": "outPerGuest", "name": "Deposit per guest", "type": "expression" }
+        ],
+        "rules": [
+          { "_id": "rule-large-party", "inpSize": ">= 8", "inpWeekend": "", "outTurn": "150", "outGrace": "15", "outDeposit": "true", "outPerGuest": "15" },
+          { "_id": "rule-medium-party", "inpSize": ">= 5", "inpWeekend": "", "outTurn": "120", "outGrace": "15", "outDeposit": "false", "outPerGuest": "0" },
+          { "_id": "rule-weekend-turn", "inpSize": "", "inpWeekend": "true", "outTurn": "105", "outGrace": "10", "outDeposit": "false", "outPerGuest": "0" },
+          { "_id": "rule-standard-seating", "inpSize": "", "inpWeekend": "", "outTurn": "90", "outGrace": "15", "outDeposit": "false", "outPerGuest": "0" }
+        ]
+      }
+    },
+    { "id": "c1000004-0001-4000-8000-000000000003", "type": "outputNode", "position": { "x": 120, "y": 408 }, "name": "Response" }
+  ],
+  "edges": [
+    { "id": "edge-in-table", "sourceId": "c1000004-0001-4000-8000-000000000001", "type": "edge", "targetId": "c1000004-0001-4000-8000-000000000002" },
+    { "id": "edge-table-out", "sourceId": "c1000004-0001-4000-8000-000000000002", "type": "edge", "targetId": "c1000004-0001-4000-8000-000000000003" }
+  ]
+}

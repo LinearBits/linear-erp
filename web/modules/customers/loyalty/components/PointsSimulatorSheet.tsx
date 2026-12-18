@@ -12,6 +12,8 @@ import {
 import { countOf, formatQuantity } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
 import { ErpStack } from '@erp/components/PageKit';
+import { ButtonLink } from '@erp/components/ButtonLink';
+import { ruleStudioPath } from '@erp/components/automationIndex';
 import { RefPicker } from '@erp/components/RefPicker';
 import { Sheet } from '@erp/components/Sheet';
 import { errorText } from '../lib/loyaltyHub';
@@ -145,11 +147,17 @@ export function PointsSimulatorSheet({
                 {countOf(Number(result.points_earned ?? 0), 'pt', 'pts')}
               </p>
               <p className={cn(chromeText.xs, 'mt-1 text-ink3')}>
-                Rate: {formatQuantity(Number(result.points_rate ?? 1))} pts/unit · Multiplier:{' '}
+                Rate: {formatQuantity(Number(result.points_rate ?? 0))} pts/unit · Multiplier:{' '}
                 {formatQuantity(Number(result.multiplier ?? 1))}×
               </p>
             </div>
           )}
+        </div>
+        <div className="flex flex-wrap items-center gap-2 border-t border-edge pt-2 text-xs">
+          <ButtonLink to={ruleStudioPath('loyalty.calculate')}>Edit earn rule</ButtonLink>
+          <ButtonLink to={ruleStudioPath('loyalty.validate_redemption')}>
+            Edit redemption rule
+          </ButtonLink>
         </div>
       </ErpStack>
     </Sheet>

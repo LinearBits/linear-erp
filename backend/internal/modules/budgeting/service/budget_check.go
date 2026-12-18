@@ -311,6 +311,7 @@ func checkBudget(ctx context.Context, store budgetStore, req plugincaps.BudgetCh
 		if policy.usedLogic && (policy.action == "block" || policy.action == "require_approval") && line.Amount > 0 {
 			result.OverBudget = true
 			result.Warnings = append(result.Warnings, fmt.Sprintf("Budget %q reached %.0f%% utilization and was blocked by budget policy", line.Name, ((committed+req.Amount)/line.Amount)*100))
+			alert(budgetAlert{Type: events.BudgetExceeded, Line: line, Committed: committed, Amount: req.Amount})
 			shouldBlock = true
 		}
 	}

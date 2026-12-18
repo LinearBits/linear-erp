@@ -1,9 +1,20 @@
 import { useId, useState, type FormEvent } from 'react';
-import { Btn, Chip, chromeText, cn, Field, TextInput, useToast } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  Chip,
+  chromeText,
+  cn,
+  Field,
+  INPUT_CLS,
+  TextInput,
+  useToast,
+} from '@linearbits/sdk/ui';
 import { formatMoney } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
+import { ButtonLink } from '@erp/components/ButtonLink';
 import { RefPicker } from '@erp/components/RefPicker';
 import { Sheet } from '@erp/components/Sheet';
+import { ruleStudioPath } from '@erp/components/automationIndex';
 
 /** `applyPromotions` reply; its amounts are decimals, sent as strings. */
 interface SimulationResult {
@@ -15,6 +26,7 @@ interface SimulationResult {
     readonly discount?: number | string;
     readonly type?: string;
   }[];
+  readonly rejected?: Readonly<Record<string, string>>;
 }
 
 /**
@@ -34,6 +46,7 @@ export function PromotionSimulator({
   const toast = useToast();
   const [customerId, setCustomerId] = useState('');
   const [productId, setProductId] = useState('');
+  const [channel, setChannel] = useState<'pos' | 'web' | 'wholesale' | 'api'>('pos');
   const [qty, setQty] = useState('1');
   const [coupon, setCoupon] = useState('');
   const [busy, setBusy] = useState(false);
@@ -46,9 +59,10 @@ export function PromotionSimulator({
   // A result stands only for the cart it was evaluated on.
   const quantity = Number(qty);
   const canEvaluate = productId !== '' && Number.isSafeInteger(quantity) && quantity > 0;
-  const asked = [customerId, productId, qty, coupon].join('\n');
+  const asked = [customerId, productId, channel, qty, coupon].join('\n');
   const result = evaluated?.asked === asked ? evaluated.result : null;
   const applied = result?.applied_promotions ?? [];
+  const rejected = Object.entries(result?.rejected ?? {});
   const close = () => {
     onClose();
     setEvaluated(null);
@@ -61,7 +75,7 @@ export function PromotionSimulator({
     try {
       const res = await callErpFunction<SimulationResult>('applyPromotions', {
         customer_id: customerId || undefined,
-        channel: 'pos',
+        channel,
         items: [{ product_id: productId, quantity }],
         coupons: coupon.trim() ? [coupon.trim()] : [],
       });
@@ -115,6 +129,18 @@ export function PromotionSimulator({
             onChange={setProductId}
           />
         </Field>
+        <Field label="Channel">
+          <select
+            className={cn(INPUT_CLS, 'erp-select')}
+            value={channel}
+            onChange={(e) => setChannel(e.target.value as 'pos' | 'web' | 'wholesale' | 'api')}
+          >
+            <option value="pos">Point of sale</option>
+            <option value="web">Online store</option>
+            <option value="wholesale">Wholesale</option>
+            <option value="api">API</option>
+          </select>
+        </Field>
         <Field label="Quantity" required>
           <TextInput
             required
@@ -138,6 +164,16 @@ export function PromotionSimulator({
         <div role="status">
           {result && (
             <div className="flex flex-col gap-2 rounded-[var(--radius)] border border-edge bg-panel2 p-3">
+              {rejected.length > 0 && (
+                <div className="flex flex-col gap-1 border-t border-edge pt-2 text-xs text-ink2">
+                  <span className="font-medium text-ink">Not applied</span>
+                  {rejected.map(([promoId, reason]) => (
+                    <span key={promoId}>
+                      <span className="font-mono text-ink3">{promoId.slice(0, 8)}</span>: {reason}
+                    </span>
+                  ))}
+                </div>
+              )}
               <div
                 className={cn(
                   chromeText.xs,
@@ -174,6 +210,10 @@ export function PromotionSimulator({
               )}
             </div>
           )}
+        </div>
+        <div className="flex flex-wrap items-center gap-2 border-t border-edge pt-2 text-xs">
+          <ButtonLink to={ruleStudioPath('promotions.apply')}>Edit apply policy</ButtonLink>
+          <ButtonLink to={ruleStudioPath('promotions.stack_policy')}>Edit stack policy</ButtonLink>
         </div>
       </form>
     </Sheet>

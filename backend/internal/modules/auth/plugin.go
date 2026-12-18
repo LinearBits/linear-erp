@@ -83,6 +83,7 @@ var authManifest = pluginkit.New("auth").
 		"changeEmployeePIN",
 		"checkRoleSwitchRateLimit",
 		"createCustomRole",
+		"createPosStaff",
 		"createUserWithDetails",
 		"deleteCustomRole",
 		"deleteUser",

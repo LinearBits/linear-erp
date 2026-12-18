@@ -93,7 +93,9 @@ export default function NewTransferPage() {
     );
     if (active.length < 2) return;
     if (!from && !routeAutoApplied.current.from) {
-      const main = active.find((w) => w['warehouse_type'] === 'main') ?? (active.length === 2 ? active[0] : undefined);
+      const main =
+        active.find((w) => w['warehouse_type'] === 'main') ??
+        (active.length === 2 ? active[0] : undefined);
       if (main && typeof main.id === 'string' && main.id !== to) {
         routeAutoApplied.current.from = true;
         setAutoFrom(main.id);

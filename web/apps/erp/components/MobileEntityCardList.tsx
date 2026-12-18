@@ -96,9 +96,7 @@ export function MobileEntityCardList({
         const key = String(record.id ?? index);
         const ticked = selected.has(key);
         const statusVal = recordStatus(surface, record);
-        const statusOpt = statusField?.options?.find(
-          (o) => o.value.toLowerCase() === statusVal,
-        );
+        const statusOpt = statusField?.options?.find((o) => o.value.toLowerCase() === statusVal);
         const tone: ErpTone = statusOpt?.tone ?? 'neutral';
         const inactive = getRecordInactiveState(record, statusKey);
         const title = recordTitle(record);
@@ -128,11 +126,7 @@ export function MobileEntityCardList({
                   aria-label={`Select ${title}`}
                   checked={ticked}
                   onChange={(e) =>
-                    onToggleRow(
-                      key,
-                      index,
-                      (e.nativeEvent as MouseEvent).shiftKey === true,
-                    )
+                    onToggleRow(key, index, (e.nativeEvent as MouseEvent).shiftKey === true)
                   }
                   className="erp-check mt-1 shrink-0 accent-[var(--eh)]"
                 />
@@ -140,10 +134,7 @@ export function MobileEntityCardList({
               <button
                 type="button"
                 onClick={() => onOpenDetail(record)}
-                className={cn(
-                  focusRing,
-                  'min-w-0 flex-1 rounded text-start',
-                )}
+                className={cn(focusRing, 'min-w-0 flex-1 rounded text-start')}
               >
                 <span className={cn(chromeText.sm, 'block truncate font-semibold text-ink')}>
                   {title}
@@ -179,7 +170,12 @@ export function MobileEntityCardList({
                 {metaFields.map((field) => (
                   <div key={field.key} className="min-w-0">
                     <dt className={cn(chromeText.xs, 'truncate text-ink3')}>{field.label}</dt>
-                    <dd className={cn(chromeText.xs, 'm-0 truncate font-medium text-ink tabular-nums')}>
+                    <dd
+                      className={cn(
+                        chromeText.xs,
+                        'm-0 truncate font-medium text-ink tabular-nums',
+                      )}
+                    >
                       <FieldValue field={field} record={record} context={context} />
                     </dd>
                   </div>

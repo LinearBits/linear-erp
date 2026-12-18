@@ -1,0 +1,30 @@
+[
+  {
+    "name": "defective_waived",
+    "label": "Defective return waived",
+    "description": "Waives commission clawback when the item was returned as defective.",
+    "input": { "days_since_sale": 10, "already_paid": false, "return_reason": "defective", "return_amount": 200 },
+    "expected": { "clawback_allowed": false, "clawback_pct": 0, "reason": "defective_item_waived" }
+  },
+  {
+    "name": "past_paid_window",
+    "label": "Past 90-day paid window",
+    "description": "Does not claw back commissions already paid more than 90 days ago.",
+    "input": { "days_since_sale": 120, "already_paid": true, "return_reason": "change_of_mind", "return_amount": 200 },
+    "expected": { "clawback_allowed": false, "clawback_pct": 0, "reason": "past_paid_clawback_window" }
+  },
+  {
+    "name": "partial_paid",
+    "label": "31-90 day paid return",
+    "description": "Claws back 50% for returns on commissions paid 31 to 90 days earlier.",
+    "input": { "days_since_sale": 45, "already_paid": true, "return_reason": "change_of_mind", "return_amount": 200 },
+    "expected": { "clawback_allowed": true, "clawback_pct": 50, "reason": "partial_paid_clawback" }
+  },
+  {
+    "name": "full_clawback",
+    "label": "Recent or unpaid return",
+    "description": "Applies full pro-rata clawback for recent or unpaid commissions.",
+    "input": { "days_since_sale": 5, "already_paid": false, "return_reason": "change_of_mind", "return_amount": 200 },
+    "expected": { "clawback_allowed": true, "clawback_pct": 100, "reason": "full_pro_rata_clawback" }
+  }
+]

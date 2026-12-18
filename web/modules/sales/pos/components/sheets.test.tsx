@@ -241,9 +241,10 @@ describe('PaymentSheet', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Complete sale' }));
     expect(onPay).toHaveBeenCalledTimes(1);
-    const methods = (onPay.mock.calls[0]?.[0] as { method: string; amount: number }[]).map(
-      (e) => [e.method, e.amount],
-    );
+    const methods = (onPay.mock.calls[0]?.[0] as { method: string; amount: number }[]).map((e) => [
+      e.method,
+      e.amount,
+    ]);
     expect(methods).toEqual([
       ['store_credit', 12],
       ['exchange_credit', 8],

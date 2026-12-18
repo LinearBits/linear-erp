@@ -1,6 +1,7 @@
 package tickets
 
 import (
+	"github.com/LinearBits/linear-erp/internal/domain/events"
 	ticketsservice "github.com/LinearBits/linear-erp/internal/modules/tickets/service"
 	ticketstypes "github.com/LinearBits/linear-erp/internal/modules/tickets/types"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
@@ -29,6 +30,11 @@ func NewModule(deps pluginkit.ServiceDeps) *Module {
 				)(cfg)
 				cfg.BeforeCreate = svc.OpenedAtBeforeCreate
 				cfg.BeforeUpdate = svc.OpenedAtBeforeUpdate
+				cfg.EventCreated = events.TicketCreated
+				cfg.StatusEvents = map[string]events.Type{
+					"resolved": events.TicketResolved,
+					"closed":   events.TicketClosed,
+				}
 				// assigned_to_id is a user of this company, not any id.
 				entityplugin.WithPartyRefs(deps.CRUD, ticketstypes.EntityTicket,
 					entityplugin.PartyRef{Field: "assigned_to_id", Kind: entityplugin.PartyUser, Label: "assignee"},

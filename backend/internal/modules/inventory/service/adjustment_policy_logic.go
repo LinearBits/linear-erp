@@ -99,7 +99,7 @@ func (s *DefaultService) checkStockCountAdjustmentPolicy(
 		if err := checkStockAdjustmentLimit(plugincaps.RoleLimits{MaxStockAdjustment: effectiveMax}, []types.StockUpdateItem{line}); err != nil {
 			return err
 		}
-		if outcome.usedLogic && outcome.requiresApproval && roleLimits.MaxStockAdjustment > 0 {
+		if outcome.usedLogic && outcome.requiresApproval {
 			return apperr.Forbidden("stock count variance requires approval by a higher role or approval workflow under company policy")
 		}
 	}

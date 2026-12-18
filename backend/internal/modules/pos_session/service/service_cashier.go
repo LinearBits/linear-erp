@@ -24,7 +24,7 @@ func (s *service) CashierLogin(
 ) (*types.CashierLoginResponse, error) {
 	ctx, span := observability.StartServiceSpan(ctx, "service.service.CashierLogin")
 	defer span.End()
-	if s.deps.Redis == nil {
+	if !s.hasSessionBackend() {
 		return nil, apperr.ServiceUnavailable("POS session backend offline")
 	}
 	// The device token is the credential: its tenant and company scope every
@@ -98,6 +98,15 @@ func (s *service) CashierLogin(
 	}
 	if !repository.VerifyPIN(pin.PinHash, req.PIN) {
 		return nil, apperr.Unauthorized("invalid PIN")
+	}
+	if len(pin.AllowedWarehouseIDs) > 0 || len(pin.AllowedRegisterIDs) > 0 {
+		whID, _, locErr := s.store.LoadRegisterLocation(ctx, tenantID, device.CompanyID, device.RegisterID)
+		if locErr != nil {
+			return nil, logPOSSessionError(ctx, "pos_session.login.register_location_failed", "cashier_login", "load_register_location", locErr)
+		}
+		if !pin.IsAllowedOn(whID, device.RegisterID) {
+			return nil, apperr.Forbidden("cashier is not assigned to this location or register")
+		}
 	}
 	s.store.ClearAttempts(ctx, tenantID, userID)
 	roleTier := pin.RoleTier
@@ -189,7 +198,7 @@ func (s *service) CashierLogout(ctx context.Context, req types.CashierLogoutRequ
 	if token == "" {
 		return nil
 	}
-	if s.deps.Redis == nil {
+	if !s.hasSessionBackend() {
 		return nil
 	}
 	cl, err := s.deps.JWT.ValidateToken(ctx, token)
@@ -227,7 +236,7 @@ func (s *service) revokeCashierToken(ctx context.Context, cl *claims.Claims, tok
 	if remaining <= 0 {
 		return nil
 	}
-	return s.deps.Redis.Set(ctx, "jwt:revoked:"+cashierRevocationID(cl, token), "1", remaining).Err()
+	return s.store.RevokeToken(ctx, cashierRevocationID(cl, token), remaining)
 }
 
 // cashierTokenOnDevice refuses to refresh a cashier token on a till other
@@ -293,7 +302,16 @@ func (s *service) CashierRefresh(
 	if pin == nil {
 		return nil, apperr.Unauthorized("cashier may no longer sign in at this till")
 	}
-	if s.deps.Redis == nil {
+	if len(pin.AllowedWarehouseIDs) > 0 || len(pin.AllowedRegisterIDs) > 0 {
+		whID, _, locErr := s.store.LoadRegisterLocation(ctx, device.TenantID, device.CompanyID, device.RegisterID)
+		if locErr != nil {
+			return nil, logPOSSessionError(ctx, "pos_session.refresh.register_location_failed", "cashier_refresh", "load_register_location", locErr)
+		}
+		if !pin.IsAllowedOn(whID, device.RegisterID) {
+			return nil, apperr.Forbidden("cashier is no longer assigned to this location or register")
+		}
+	}
+	if !s.hasSessionBackend() {
 		return nil, apperr.ServiceUnavailable("POS session backend offline")
 	}
 	// One sign-in holds one live token: the exchanged token stops working now

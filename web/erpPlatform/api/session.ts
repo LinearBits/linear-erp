@@ -26,9 +26,11 @@ export type ErpSessionState =
 
 const STORAGE_KEY = 'linear-erp:workspace:v1';
 const PERSONAL_SENTINEL = '__personal__';
+const POS_TERMINAL_OWNER = '__pos_terminal__';
 
 let state: ErpSessionState = { status: 'idle' };
 let owner: string | null = null;
+let terminalBearerToken: string | null = null;
 let epoch = 0;
 const listeners = new Set<() => void>();
 let unfollowAccount: (() => void) | null = null;
@@ -45,18 +47,6 @@ export function getErpSessionState(): ErpSessionState {
 export function subscribeErpSession(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
-}
-
-/** True when this user explicitly switched to Personal & Learning Mode without a company tenant. */
-export function isPersonalModePreferred(padUserId: string): boolean {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return false;
-    const parsed = JSON.parse(raw) as { padUserId?: unknown; tenantId?: unknown };
-    return parsed.padUserId === padUserId && parsed.tenantId === PERSONAL_SENTINEL;
-  } catch {
-    return false;
-  }
 }
 
 /** The workspace this LinearBits account last opened in this browser. */
@@ -91,19 +81,6 @@ function storeSelection(selection: ErpWorkspaceSelection, padUserId: string): vo
   }
 }
 
-/** Switches the active browser workspace to tenantless Personal & Learning Mode. */
-export function enterPersonalWorkspace(padUserId: string): void {
-  try {
-    window.localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify({ tenantId: PERSONAL_SENTINEL, padUserId }),
-    );
-  } catch {
-    // Private mode
-  }
-  resetErpSession();
-}
-
 /**
  * Ends the session the moment another account (or none) replaces its owner,
  * before any screen renders a request under the previous account's workspace.
@@ -111,13 +88,20 @@ export function enterPersonalWorkspace(padUserId: string): void {
 function followAccountSession(): void {
   if (unfollowAccount) return;
   unfollowAccount = subscribeAccountSession(() => {
-    if (owner !== null && owner !== currentAccountSession().accountId) resetErpSession();
+    if (
+      owner !== null &&
+      owner !== POS_TERMINAL_OWNER &&
+      owner !== currentAccountSession().accountId
+    ) {
+      resetErpSession();
+    }
   });
 }
 
 /** Opens (or switches to) a workspace for the LinearBits account `padUserId`. */
 export function connectErpWorkspace(selection: ErpWorkspaceSelection, padUserId: string): void {
   followAccountSession();
+  terminalBearerToken = null;
   owner = padUserId;
   epoch += 1;
   const resolved: ErpWorkspaceSelection = {
@@ -135,7 +119,48 @@ export function connectErpWorkspace(selection: ErpWorkspaceSelection, padUserId:
 export function resetErpSession(): void {
   epoch += 1;
   owner = null;
+  terminalBearerToken = null;
   if (state.status !== 'idle') setState({ status: 'idle' });
+}
+
+/**
+ * Opens an in-memory POS terminal session authenticated by a cashier PIN JWT
+ * on a paired shop device (without requiring a LinearBits back-office login).
+ */
+export function connectPosTerminalSession(
+  selection: ErpWorkspaceSelection,
+  bearerToken: string,
+): void {
+  epoch += 1;
+  owner = POS_TERMINAL_OWNER;
+  terminalBearerToken = bearerToken;
+  setState({
+    status: 'ready',
+    selection: {
+      tenantId: selection.tenantId,
+      ...(selection.companyId ? { companyId: selection.companyId } : {}),
+    },
+    epoch,
+  });
+}
+
+/** Rotates the in-memory cashier JWT after a background session refresh. */
+export function updatePosTerminalBearerToken(bearerToken: string): void {
+  if (owner === POS_TERMINAL_OWNER) {
+    terminalBearerToken = bearerToken;
+  }
+}
+
+/** Clears the active cashier session on a paired terminal (keeps device paired). */
+export function clearPosTerminalSession(): void {
+  if (owner === POS_TERMINAL_OWNER) {
+    resetErpSession();
+  }
+}
+
+/** Returns the active POS terminal cashier bearer token, or null in back-office mode. */
+export function currentTerminalBearerToken(): string | null {
+  return terminalBearerToken;
 }
 
 /** The LinearBits account the open ERP session belongs to. */
@@ -167,6 +192,7 @@ export function resetErpSessionForTests(): void {
   unfollowAccount?.();
   unfollowAccount = null;
   owner = null;
+  terminalBearerToken = null;
   epoch = 0;
   listeners.clear();
   state = { status: 'idle' };

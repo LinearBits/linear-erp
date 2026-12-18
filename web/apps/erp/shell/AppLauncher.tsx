@@ -271,9 +271,7 @@ export function AppLauncherGrid({
       ? selectedCategory
       : 'all';
   const visibleGroups =
-    activeCategory === 'all'
-      ? groups
-      : groups.filter((group) => group.category === activeCategory);
+    activeCategory === 'all' ? groups : groups.filter((group) => group.category === activeCategory);
   const resultSummary = !needle
     ? ''
     : matches.length + lockedMatches.length === 0

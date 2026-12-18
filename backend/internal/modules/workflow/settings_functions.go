@@ -17,10 +17,12 @@ import (
 // the module settings.
 
 // WorkflowRuleSwitches are the logic gates a company's owner may switch:
-// pricing rules (pricing.resolve) and promotion rules (promotions.apply).
+// pricing rules (pricing.resolve), promotion rules (promotions.apply), and
+// loyalty rules (loyalty.calculate).
 type WorkflowRuleSwitches struct {
 	PricingRules   *bool `json:"pricing_rules,omitempty"`
 	PromotionRules *bool `json:"promotion_rules,omitempty"`
+	LoyaltyRules   *bool `json:"loyalty_rules,omitempty"`
 }
 
 // WorkflowEngineLimits are the platform's safety limits on every run. They
@@ -41,12 +43,14 @@ type WorkflowEngineLimits struct {
 type WorkflowSettingsInfo struct {
 	PricingRules   bool                 `json:"pricing_rules"`
 	PromotionRules bool                 `json:"promotion_rules"`
+	LoyaltyRules   bool                 `json:"loyalty_rules"`
 	Limits         WorkflowEngineLimits `json:"limits"`
 }
 
 const (
 	pricingRulesFlag   = "logic_engine_pricing"
 	promotionRulesFlag = "advanced_promotions"
+	loyaltyRulesFlag   = "pos_loyalty_program"
 	// approvalEscalationScanMinutes is how often overdue approval stages are
 	// checked (platform/app jobs: the hourly ERP monitors).
 	approvalEscalationScanMinutes = 60
@@ -75,6 +79,7 @@ func workflowSettingsInfo(ctx context.Context) *WorkflowSettingsInfo {
 	return &WorkflowSettingsInfo{
 		PricingRules:   features.LogicKeyEnabled(ctx, "pricing.resolve"),
 		PromotionRules: features.LogicKeyEnabled(ctx, "promotions.apply"),
+		LoyaltyRules:   features.LogicKeyEnabled(ctx, "loyalty.calculate"),
 		Limits:         engineLimits(),
 	}
 }
@@ -92,6 +97,9 @@ func registerSettingsFunctions(registry *functions.Registry, flags companyFlagWr
 		}
 		if req.PromotionRules != nil {
 			patch[promotionRulesFlag] = *req.PromotionRules
+		}
+		if req.LoyaltyRules != nil {
+			patch[loyaltyRulesFlag] = *req.LoyaltyRules
 		}
 		if err := flags.SetCompanyFlags(ctx, patch); err != nil {
 			return nil, err

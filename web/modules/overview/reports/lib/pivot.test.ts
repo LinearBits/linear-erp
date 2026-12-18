@@ -128,7 +128,8 @@ describe('pivot period and measure', () => {
   it('marks exactly the calendar-day date fields as days', () => {
     for (const entity of PIVOT_ENTITIES) {
       const field = schemaFor(entity.entity)?.properties?.[entity.dateField] as
-        { format?: string } | undefined;
+        | { format?: string }
+        | undefined;
       expect(entity.dateIsDay === true, `${entity.id}.${entity.dateField}`).toBe(
         field?.format === 'date',
       );

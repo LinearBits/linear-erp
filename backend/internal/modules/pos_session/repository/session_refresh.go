@@ -22,11 +22,14 @@ return 0
 // its till unbound) gets false. claim marks the revocation as that refresh's
 // own for ReleaseSessionRefresh.
 func (s *Store) ClaimSessionRefresh(ctx context.Context, tokenID, claim string, ttl time.Duration) (bool, error) {
-	if s.Rdb == nil {
-		return false, errors.New("pos: session store unavailable")
-	}
 	if tokenID == "" || claim == "" || ttl <= 0 {
 		return false, nil
+	}
+	if s.Rdb == nil {
+		if s.Db != nil {
+			return s.pgClaimSessionRefresh(ctx, tokenID, claim, ttl)
+		}
+		return false, errors.New("pos: session store unavailable")
 	}
 	won, err := s.Rdb.SetNX(ctx, jwtRevokedKeyPrefix+tokenID, claim, ttl).Result()
 	if err != nil {
@@ -39,7 +42,13 @@ func (s *Store) ClaimSessionRefresh(ctx context.Context, tokenID, claim string, 
 // can retry with the token it still holds. A sign-out or unbind that revoked
 // the token since replaced the claim's marker, and the token stays revoked.
 func (s *Store) ReleaseSessionRefresh(ctx context.Context, tokenID, claim string) error {
-	if s.Rdb == nil || tokenID == "" || claim == "" {
+	if tokenID == "" || claim == "" {
+		return nil
+	}
+	if s.Rdb == nil {
+		if s.Db != nil {
+			return s.pgReleaseSessionRefresh(ctx, tokenID, claim)
+		}
 		return nil
 	}
 	if err := releaseSessionRefreshScript.Run(ctx, s.Rdb, []string{jwtRevokedKeyPrefix + tokenID}, claim).Err(); err != nil {

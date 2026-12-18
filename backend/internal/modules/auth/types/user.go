@@ -16,7 +16,10 @@ type User struct {
 	PasswordHash string     `json:"-"                       db:"password_hash"`
 	// LinearBitsMember marks a LinearBits member's account in this workspace,
 	// signed in to through LinearBits only (see users.linearbits_member).
-	LinearBitsMember bool       `json:"-" db:"linearbits_member"`
+	LinearBitsMember bool `json:"-" db:"linearbits_member"`
+	// PosOnly marks till-only POS staff accounts (PIN/badge on paired
+	// terminals only; blocked from ERP back-office login).
+	PosOnly bool `json:"pos_only,omitempty" db:"pos_only"`
 	FullName         string     `json:"full_name,omitempty"     db:"full_name"`
 	IsActive         *bool      `json:"is_active,omitempty" db:"is_active"`
 	Status           string     `json:"status"                  db:"status"`

@@ -23,7 +23,8 @@ export interface StyleClip {
   typography?: PriceStyle | TextStyle | undefined;
   textBox?: TextBox | null | undefined;
   paint?:
-    { fill: string; gradient?: Gradient | undefined; shadow?: DropShadow | undefined } | undefined;
+    | { fill: string; gradient?: Gradient | undefined; shadow?: DropShadow | undefined }
+    | undefined;
   stroke?: Stroke | null | undefined;
   radiusMm?: number | null | undefined;
   /** Every Adjustments control, flips included, as the inspector groups them. */

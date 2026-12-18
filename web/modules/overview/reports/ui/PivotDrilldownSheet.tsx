@@ -21,7 +21,16 @@ export interface PivotDrilldownSelection {
 }
 
 function recordLabel(row: Row): string {
-  for (const key of ['invoice_number', 'order_number', 'number', 'name', 'title', 'full_name', 'sku', 'code']) {
+  for (const key of [
+    'invoice_number',
+    'order_number',
+    'number',
+    'name',
+    'title',
+    'full_name',
+    'sku',
+    'code',
+  ]) {
     const val = row[key];
     if (typeof val === 'string' && val.trim()) return val.trim();
   }
@@ -134,17 +143,41 @@ export function PivotDrilldownSheet({
               <table className="w-full border-collapse text-start">
                 <thead>
                   <tr className="border-b border-edge bg-panel2/70">
-                    <th scope="col" className={cn(chromeText.xs, 'px-3 py-2 text-start font-semibold text-ink3 uppercase')}>
+                    <th
+                      scope="col"
+                      className={cn(
+                        chromeText.xs,
+                        'px-3 py-2 text-start font-semibold text-ink3 uppercase',
+                      )}
+                    >
                       Record
                     </th>
-                    <th scope="col" className={cn(chromeText.xs, 'px-3 py-2 text-start font-semibold text-ink3 uppercase')}>
+                    <th
+                      scope="col"
+                      className={cn(
+                        chromeText.xs,
+                        'px-3 py-2 text-start font-semibold text-ink3 uppercase',
+                      )}
+                    >
                       Status
                     </th>
-                    <th scope="col" className={cn(chromeText.xs, 'px-3 py-2 text-start font-semibold text-ink3 uppercase')}>
+                    <th
+                      scope="col"
+                      className={cn(
+                        chromeText.xs,
+                        'px-3 py-2 text-start font-semibold text-ink3 uppercase',
+                      )}
+                    >
                       {entity.dateLabel}
                     </th>
                     {entity.measures[0] && (
-                      <th scope="col" className={cn(chromeText.xs, 'px-3 py-2 text-end font-semibold text-ink3 uppercase')}>
+                      <th
+                        scope="col"
+                        className={cn(
+                          chromeText.xs,
+                          'px-3 py-2 text-end font-semibold text-ink3 uppercase',
+                        )}
+                      >
                         {entity.measures[0].label}
                       </th>
                     )}
@@ -185,7 +218,12 @@ export function PivotDrilldownSheet({
                           )}
                         </td>
                         {entity.measures[0] && (
-                          <td className={cn(chromeText.sm, 'px-3 py-2 text-end text-ink tabular-nums')}>
+                          <td
+                            className={cn(
+                              chromeText.sm,
+                              'px-3 py-2 text-end text-ink tabular-nums',
+                            )}
+                          >
                             {amt
                               ? entity.measures[0].money
                                 ? formatMoney(amt.value, amt.currency ?? currency)

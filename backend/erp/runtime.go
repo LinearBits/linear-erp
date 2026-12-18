@@ -51,6 +51,8 @@ type Runtime struct {
 	padSessionResolver PadSessionResolver
 	sessionCache       *sessionClaimsCache
 	unregisterRBAC     func()
+	appBaseDomain      string
+	maxOwnedWorkspaces int
 
 	trainingOnce sync.Once
 	training     *trainingservice.Service
@@ -98,6 +100,8 @@ func Open(ctx context.Context, opts Options) (*Runtime, error) {
 	rt := &Runtime{
 		padSessionResolver: opts.PadSessionResolver,
 		sessionCache:       newSessionClaimsCache(),
+		appBaseDomain:      strings.TrimSpace(strings.ToLower(cfg.AppBaseDomain)),
+		maxOwnedWorkspaces: cfg.MaxOwnedWorkspaces,
 	}
 	rt.unregisterRBAC = platformauth.AddRBACInvalidationListener(func(ctx context.Context, _ string) {
 		if tenantID := tenant.FromContext(ctx).TenantID; tenantID != "" {

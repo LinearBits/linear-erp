@@ -45,7 +45,8 @@ export interface BankReconciliation {
   readonly statement_lines: readonly BankStatementLine[] | null;
   readonly ledger_lines: readonly BankLedgerLine[] | null;
   readonly suggestions:
-    readonly { readonly statement_line_id: string; readonly ledger_id: string }[] | null;
+    | readonly { readonly statement_line_id: string; readonly ledger_id: string }[]
+    | null;
   readonly book_balance: number;
   readonly statement_total: number;
   readonly unmatched_statement: number;

@@ -318,7 +318,11 @@ describe('BookingsPage', () => {
         {
           id: 'x',
           raw_payload: JSON.stringify({
-            cancellation_policy: { cancellation_fee: 0, refund_percent: 100, reason: 'staff_cancellation' },
+            cancellation_policy: {
+              cancellation_fee: 0,
+              refund_percent: 100,
+              reason: 'staff_cancellation',
+            },
           }),
         },
         'USD',

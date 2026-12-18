@@ -5,10 +5,22 @@
  */
 
 type ActionFieldKind =
-  'text' | 'multiline' | 'select' | 'number' | 'json' | 'rule' | 'decisionTable';
+  | 'text'
+  | 'multiline'
+  | 'select'
+  | 'number'
+  | 'json'
+  | 'rule'
+  | 'decisionTable';
 type ActionInputType = 'string' | 'number' | 'json' | 'any';
 export type ActionGroup =
-  'Communication' | 'Data' | 'Rules' | 'Tasks' | 'Finance' | 'Integration' | 'AI';
+  | 'Communication'
+  | 'Data'
+  | 'Rules'
+  | 'Tasks'
+  | 'Finance'
+  | 'Integration'
+  | 'AI';
 
 export interface ActionField {
   readonly name: string;

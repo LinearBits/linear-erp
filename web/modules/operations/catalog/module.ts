@@ -73,6 +73,13 @@ export default defineModule({
       load: () => import('./pages/AttributeValuesPage'),
     },
     {
+      path: 'import',
+      title: 'Import products',
+      permission: 'product:create',
+      icon: Upload,
+      load: () => import('./pages/ProductImportPage'),
+    },
+    {
       path: 'variant-import',
       title: 'Import variants',
       permission: 'productvariant:create',

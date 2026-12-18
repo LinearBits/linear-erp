@@ -131,7 +131,7 @@ func validatePOSReconciledCloses(seedDataDir, profile string) error {
 		switch strVal(movement["movement_type"]) {
 		case "cash_in", "pay_in", "overage":
 			ledger.in += amount
-		case "drop", "refund", "expense", "tip_payout", "shortage":
+		case "drop", "refund", "expense", "tip_payout", "commission_payout", "shortage":
 			ledger.out += amount
 		default:
 			return fmt.Errorf("cash_movements.json: reconciled session %q has unknown movement type", strVal(movement["session_id"]))

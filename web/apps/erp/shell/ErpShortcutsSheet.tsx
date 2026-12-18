@@ -82,7 +82,10 @@ function ShortcutList({ groups }: { readonly groups: readonly ShortcutGroup[] })
         placeholder="Find a keyboard shortcut"
         value={query}
         onChange={(event) => setQuery(event.target.value)}
-        className={cn(INPUT_CLS, 'border-border-control bg-field hover:border-border-control-hover')}
+        className={cn(
+          INPUT_CLS,
+          'border-border-control bg-field hover:border-border-control-hover',
+        )}
       />
       {visible.length === 0 && (
         <p role="status" className={cn(chromeText.sm, 'wrap-anywhere text-ink3')}>

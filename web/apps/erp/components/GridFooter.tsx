@@ -52,7 +52,9 @@ export function GridFooter({
         className,
       )}
     >
-      <div className={cn(chromeText.xs, 'flex flex-wrap items-center gap-2.5 text-ink3 tabular-nums')}>
+      <div
+        className={cn(chromeText.xs, 'flex flex-wrap items-center gap-2.5 text-ink3 tabular-nums')}
+      >
         <span aria-live="polite" aria-atomic="true">
           {total === 0
             ? '0 rows'
@@ -61,9 +63,7 @@ export function GridFooter({
               : `${total.toLocaleString()} ${total === 1 ? 'row' : 'rows'}`}
         </span>
         {selectedCount > 0 && (
-          <span className="font-medium text-ink">
-            {selectedCount.toLocaleString()} selected
-          </span>
+          <span className="font-medium text-ink">{selectedCount.toLocaleString()} selected</span>
         )}
         {isFiltered && onResetFilters && (
           <button

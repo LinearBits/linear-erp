@@ -34,12 +34,7 @@ export function ExportDialogFormatRail({
   onChooseFormat,
 }: ExportDialogFormatRailProps) {
   return (
-    <div
-      className="export-rail"
-      role="radiogroup"
-      aria-label="Export format"
-      onKeyDown={onRailKey}
-    >
+    <div className="export-rail" role="radiogroup" aria-label="Export format" onKeyDown={onRailKey}>
       {FORMAT_GROUPS.map((group) => (
         <div key={group.id} className="export-rail__group">
           <h3 className="export-rail__title">{group.title}</h3>

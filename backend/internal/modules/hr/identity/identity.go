@@ -169,7 +169,9 @@ func (p *Port) AccountEmployments(ctx context.Context, tenantID, userID, linkedE
 const tillStaffSQL = `
 	SELECT id, COALESCE(user_id, ''), COALESCE(tenant_id::text, ''), COALESCE(company_id, ''),
 		COALESCE(full_name, ''), COALESCE(pos_role, ''), COALESCE(pos_pin_hash, ''),
-		COALESCE(badge_id, ''), COALESCE(employment_status, 'active')
+		COALESCE(badge_id, ''), COALESCE(employment_status, 'active'),
+		COALESCE(allowed_warehouse_ids, '{}'::text[]),
+		COALESCE(allowed_register_ids, '{}'::text[])
 	FROM employees
 	WHERE tenant_id = $1 AND deleted_at IS NULL AND COALESCE(user_id, '') <> ''
 		AND LOWER(COALESCE(employment_status, 'active')) = 'active'
@@ -188,7 +190,7 @@ func (p *Port) TillStaff(ctx context.Context, q plugincaps.TillStaffQuery) ([]pl
 	var out []plugincaps.TillStaffRecord
 	for rows.Next() {
 		var r plugincaps.TillStaffRecord
-		if err := rows.Scan(&r.ID, &r.UserID, &r.TenantID, &r.CompanyID, &r.FullName, &r.POSRole, &r.PINHash, &r.BadgeID, &r.EmploymentStatus); err != nil {
+		if err := rows.Scan(&r.ID, &r.UserID, &r.TenantID, &r.CompanyID, &r.FullName, &r.POSRole, &r.PINHash, &r.BadgeID, &r.EmploymentStatus, &r.AllowedWarehouseIDs, &r.AllowedRegisterIDs); err != nil {
 			return nil, fmt.Errorf("list till staff: %w", err)
 		}
 		out = append(out, r)

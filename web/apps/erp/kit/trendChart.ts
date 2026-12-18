@@ -48,7 +48,7 @@ export function niceTicks(min: number, max: number, count = 4): number[] {
 }
 
 export function trendGeometry(points: readonly TrendPoint[]): TrendGeometry {
-  const values = points.map((p) => p.value);
+  const values = points.map((p) => (Number.isFinite(p.value) ? p.value : 0));
   const tickValues = niceTicks(Math.min(0, ...values), Math.max(0, ...values));
   const lo = tickValues[0] ?? 0;
   const hi = tickValues[tickValues.length - 1] ?? 1;

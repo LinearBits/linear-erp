@@ -112,7 +112,10 @@ func (s *DefaultService) applyGiftCardRedemptions(ctx context.Context, p salePar
 	}
 	for _, charge := range charges {
 		amount := charge.amount.InexactFloat64()
-		if allowed, used := EvaluatePromotionsGiftCardRules(ctx, amount, p.Total.InexactFloat64()); used && !allowed {
+		if allowed, used, reason := evaluatePromotionsGiftCardRules(ctx, amount, p.Total.InexactFloat64(), ""); used && !allowed {
+			if reason != "" {
+				return apperr.Validation(fmt.Sprintf("gift card redemption blocked by promotion policy: %s", reason))
+			}
 			return apperr.Validation("gift card redemption blocked by promotion policy")
 		}
 		token := strings.TrimSpace(p.GiftCardTokens[charge.cardID])

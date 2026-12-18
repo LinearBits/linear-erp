@@ -25,7 +25,9 @@ export function EntityFormPresets({
       className="mb-3 rounded-[var(--radius)] border border-edge bg-panel2/60 p-2.5"
     >
       <div className="mb-1.5 flex items-center justify-between gap-2">
-        <span className={cn(chromeText.xs, 'inline-flex items-center gap-1.5 font-medium text-ink2')}>
+        <span
+          className={cn(chromeText.xs, 'inline-flex items-center gap-1.5 font-medium text-ink2')}
+        >
           <Sparkles aria-hidden="true" className="size-3.5 text-[var(--eh-ink)]" />
           <span>Start from template</span>
         </span>
@@ -33,7 +35,11 @@ export function EntityFormPresets({
           <button
             type="button"
             onClick={() => onSelect(null)}
-            className={cn(chromeText.xs, focusRing, 'rounded px-1.5 py-0.5 text-ink3 hover:text-ink')}
+            className={cn(
+              chromeText.xs,
+              focusRing,
+              'rounded px-1.5 py-0.5 text-ink3 hover:text-ink',
+            )}
           >
             Reset defaults
           </button>

@@ -35,10 +35,7 @@ const CUSTOMER_SURFACE: ErpEntitySurface = {
 
 describe('InlineCreateSheet', () => {
   it('excludes ref/json fields and pre-fills initial search query into title field', async () => {
-    expect(selectInlineCreateFields(CUSTOMER_SURFACE).map((f) => f.key)).toEqual([
-      'name',
-      'email',
-    ]);
+    expect(selectInlineCreateFields(CUSTOMER_SURFACE).map((f) => f.key)).toEqual(['name', 'email']);
 
     const onCreated = vi.fn();
     const onClose = vi.fn();
@@ -56,8 +53,12 @@ describe('InlineCreateSheet', () => {
     expect(nameInput.value).toBe('Oasis Bakery');
 
     fireEvent.click(screen.getByRole('button', { name: 'Create customer' }));
-    await waitFor(() => expect(createEntity).toHaveBeenCalledWith('Customer', { name: 'Oasis Bakery' }));
-    expect(onCreated).toHaveBeenCalledWith(expect.objectContaining({ id: 'cust-new-1', name: 'Oasis Bakery' }));
+    await waitFor(() =>
+      expect(createEntity).toHaveBeenCalledWith('Customer', { name: 'Oasis Bakery' }),
+    );
+    expect(onCreated).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'cust-new-1', name: 'Oasis Bakery' }),
+    );
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

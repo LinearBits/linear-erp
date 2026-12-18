@@ -17,6 +17,7 @@ type configRaw struct {
 	AppEnv            string `env:"APP_ENV"`
 	AppName           string `env:"APP_NAME"                           envDefault:"linear-erp-backend"`
 	AppBaseDomain     string `env:"APP_BASE_DOMAIN"                    envDefault:"localhost"`
+	MaxOwnedWorkspaces int   `env:"ERP_MAX_OWNED_WORKSPACES"           envDefault:"5"`
 	HTTPPort          string `env:"HTTP_PORT"                          envDefault:"8081"`
 	MTLSEnabled       bool   `env:"MTLS_ENABLED"                       envDefault:"false"`
 	MTLSCertFile      string `env:"MTLS_CERT_FILE"                     envDefault:""`
@@ -219,6 +220,7 @@ func (raw *configRaw) asConfig() Config {
 		AppEnv:                  Env(raw.AppEnv),
 		AppName:                 raw.AppName,
 		AppBaseDomain:           raw.AppBaseDomain,
+		MaxOwnedWorkspaces:      raw.MaxOwnedWorkspaces,
 		HTTPPort:                raw.HTTPPort,
 		MTLSEnabled:             raw.MTLSEnabled,
 		MTLSCertFile:            raw.MTLSCertFile,

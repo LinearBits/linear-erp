@@ -69,9 +69,15 @@ export function ValidationDiagnostics({
       </div>
 
       {report.issues.length > 0 && (
-        <ul className="mt-2 mb-0 flex list-none flex-col gap-1.5 p-0" aria-label="Decision table lint issues">
+        <ul
+          className="mt-2 mb-0 flex list-none flex-col gap-1.5 p-0"
+          aria-label="Decision table lint issues"
+        >
           {report.issues.map((issue, idx) => (
-            <li key={`${issue.code}-${issue.row}-${idx}`} className="flex flex-wrap items-center gap-1.5 text-xs">
+            <li
+              key={`${issue.code}-${issue.row}-${idx}`}
+              className="flex flex-wrap items-center gap-1.5 text-xs"
+            >
               <Chip tone={issue.severity === 'error' ? 'bad' : 'warn'} icon={null}>
                 {issue.severity === 'error' ? 'Error' : 'Warning'}
               </Chip>
