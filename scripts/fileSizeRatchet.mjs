@@ -9,7 +9,6 @@ export const FILE_SIZE_RATCHET = {
   'apps/erp/shell/public/data/modules.ts': 677,
   'modules/sales/price-tags/components/canvas/CanvasWorkspace.tsx': 938,
   'modules/sales/price-tags/components/canvas/ElementLayer.tsx': 1081,
-  'modules/sales/price-tags/components/design/DesignPanel.tsx': 1139,
   'modules/sales/price-tags/components/editor/StudioTools.tsx': 704,
   'modules/sales/price-tags/components/export/ExportDialogViews.tsx': 892,
   'modules/sales/price-tags/components/export/exportDialogModel.ts': 669,
@@ -28,5 +27,4 @@ export const FILE_SIZE_RATCHET = {
   'modules/sales/price-tags/lib/preflight.ts': 896,
   'modules/sales/price-tags/lib/pricing.ts': 659,
   'modules/sales/price-tags/lib/svgExport.ts': 610,
-  'modules/sales/price-tags/store/persistence.ts': 1142,
 };
