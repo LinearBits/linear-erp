@@ -96,6 +96,7 @@ func (s *Service) BulkUpdateUserRoles(
 
 	var updated int
 	var failed []map[string]any
+	userCache := make(map[string]*authtypes.User, len(req.Updates))
 	for _, u := range req.Updates {
 		userID, role := u.UserID, u.Role
 		if userID == "" || role == "" {
@@ -116,8 +117,16 @@ func (s *Service) BulkUpdateUserRoles(
 			)
 			continue
 		}
-		user, findErr := s.users.FindByID(ctx, userID)
-		if findErr != nil || user == nil {
+		user, cached := userCache[userID]
+		if !cached {
+			var findErr error
+			user, findErr = s.users.FindByID(ctx, userID)
+			if findErr != nil {
+				user = nil
+			}
+			userCache[userID] = user
+		}
+		if user == nil {
 			failed = append(failed, map[string]any{"user_id": userID, "error": "target user not found"})
 			continue
 		}

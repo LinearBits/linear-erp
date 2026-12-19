@@ -56,6 +56,7 @@ FROM (
 	}
 	defer rows.Close()
 
+	var tenantIDs []string
 	hadFailures := false
 	for rows.Next() {
 		var tid string
@@ -64,15 +65,20 @@ FROM (
 			hadFailures = true
 			continue
 		}
-		tid = strings.TrimSpace(tid)
-		if tid == "" {
-			continue
+		if tid = strings.TrimSpace(tid); tid != "" {
+			tenantIDs = append(tenantIDs, tid)
 		}
-		hadFailures = cleanupNullCompanyForTenant(ctx, db, log, tid) || hadFailures
 	}
 	if err := rows.Err(); err != nil {
 		logNullCompanyWarn(ctx, "job.session_cleanup.null_company.tenant_rows_err", err)
 		hadFailures = true
+	}
+	// Close the listing cursor before running per-tenant statements so we never
+	// hold two pool connections (or deadlock on a single-connection pool).
+	rows.Close()
+
+	for _, tid := range tenantIDs {
+		hadFailures = cleanupNullCompanyForTenant(ctx, db, log, tid) || hadFailures
 	}
 	return hadFailures
 }
