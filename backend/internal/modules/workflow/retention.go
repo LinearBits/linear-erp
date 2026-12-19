@@ -1,4 +1,4 @@
-package jobs
+package workflow
 
 import (
 	"context"
@@ -13,18 +13,10 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/workflowsettings"
 )
 
-// Workflow run history retention (Settings > Workflow, "Keep run history"):
-// a company that chose a window has its finished runs older than it deleted,
-// with their step data, waits and feedback (ON DELETE CASCADE). A company
-// that chose nothing keeps every run. A run still going or waiting is never
-// deleted, whatever its age. The purge is per company: each company's own
-// value governs only its own runs.
-
 // workflowRunPurgeBatch bounds one DELETE so a large backlog never holds a
 // long lock on workflow_executions.
 const workflowRunPurgeBatch = 1000
 
-// finishedRunStatuses are the run statuses that end a run.
 var finishedRunStatuses = []string{"completed", "error", "cancelled", "exhausted", "skipped"}
 
 type workflowRunRetention struct {
@@ -32,9 +24,7 @@ type workflowRunRetention struct {
 	days                int
 }
 
-// workflowRunRetentions lists the companies that keep run history for a
-// limited time, with their window. An unreadable value keeps every run.
-func workflowRunRetentions(ctx context.Context, db dbpkg.Pool) ([]workflowRunRetention, error) {
+func loadWorkflowRunRetentions(ctx context.Context, db dbpkg.Pool) ([]workflowRunRetention, error) {
 	rows, err := db.Query(ctx, `
 		SELECT tenant_id::text, company_id, setting_value
 		FROM system_settings
@@ -65,12 +55,16 @@ func workflowRunRetentions(ctx context.Context, db dbpkg.Pool) ([]workflowRunRet
 	return out, rows.Err()
 }
 
-// purgeWorkflowRunHistory deletes each company's finished runs older than its
-// chosen window. One company's failure does not stop the others.
-func purgeWorkflowRunHistory(ctx context.Context, db dbpkg.Pool, now time.Time) error {
-	retentions, err := workflowRunRetentions(ctx, db)
+// PurgeRunHistory deletes each company's finished workflow runs older than its
+// configured retention window. Runs still active or waiting are never deleted.
+func PurgeRunHistory(ctx context.Context, db dbpkg.Pool, now time.Time) error {
+	if db == nil {
+		return nil
+	}
+	retentions, err := loadWorkflowRunRetentions(ctx, db)
 	if err != nil {
-		logRetentionWarn(ctx, "job.retention.workflow_runs_settings_failed", err)
+		logging.InfraEvent(ctx, slog.LevelWarn, "job.retention.workflow_runs_settings_failed",
+			slog.String("job_key", "retention"), logging.ErrorAttr(err))
 		return err
 	}
 	var failures []string
@@ -78,13 +72,13 @@ func purgeWorkflowRunHistory(ctx context.Context, db dbpkg.Pool, now time.Time) 
 		cutoff := now.UTC().AddDate(0, 0, -r.days)
 		deleted, err := purgeCompanyWorkflowRuns(ctx, db, r, cutoff)
 		if err != nil {
-			logRetentionWarn(ctx, "job.retention.workflow_runs_purge_failed", err)
+			logging.InfraEvent(ctx, slog.LevelWarn, "job.retention.workflow_runs_purge_failed",
+				slog.String("job_key", "retention"), logging.ErrorAttr(err))
 			failures = append(failures, r.companyID)
 			continue
 		}
 		if deleted > 0 {
-			logging.InfraEvent(
-				ctx, slog.LevelInfo, "job.retention.workflow_runs_purged",
+			logging.InfraEvent(ctx, slog.LevelInfo, "job.retention.workflow_runs_purged",
 				slog.String("job_key", "retention"),
 				slog.String("tenant_id", r.tenantID),
 				slog.String("company_id", r.companyID),

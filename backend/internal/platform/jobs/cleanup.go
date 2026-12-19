@@ -95,6 +95,7 @@ func StartSessionCleanup(
 	interval time.Duration,
 	health *JobHealthStore,
 	eventPub *DomainEventPublisher,
+	nullCompanyHooks ...NullCompanyCleanupHook,
 ) {
 	// Per-run timeout prevents a slow DB from hanging the cleanup job indefinitely.
 	runTimeout := interval * 4
@@ -108,7 +109,7 @@ func StartSessionCleanup(
 			log *slog.Logger,
 		) bool {
 			hadFailures := runSessionCleanupForAllScopes(runCtx, repo, log, eventPub)
-			return runSessionCleanupNullCompany(runCtx, db, log) || hadFailures
+			return runSessionCleanupNullCompany(runCtx, db, log, nullCompanyHooks...) || hadFailures
 		})
 	}
 

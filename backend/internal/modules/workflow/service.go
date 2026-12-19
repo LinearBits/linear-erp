@@ -107,7 +107,7 @@ func NewService(deps ServiceDeps) *Service {
 		platformSecretTenants: platformSecretTenantsFromEnv(),
 		repo:                  repo,
 		crypto:                deps.Crypto,
-		revs:                  coderevision.NewStore(repo.pool, deps.TxMgr),
+		revs:                  RegisterCodeRevisionTargets(coderevision.NewStore(repo.pool, deps.TxMgr)),
 		flagSvc:               deps.Flags,
 		flagBundles:           features.NewFlagBundleServiceWithFlags(deps.Flags, repo.pool, deps.TxMgr),
 		asyncSem:              make(chan struct{}, defaultAsyncConcurrency),

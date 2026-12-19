@@ -22,13 +22,6 @@ func (s *Store) SubmitForApproval(ctx context.Context, resourceType, resourceID 
 		return nil, err
 	}
 	sk := scopeForResource(ctx, resourceType, resourceID)
-	pending, err := s.hasPending(ctx, sk)
-	if err != nil {
-		return nil, err
-	}
-	if pending {
-		return nil, apperr.Validation("a revision is already pending approval for this resource")
-	}
 	scope := tenant.FromContext(ctx)
 	raw, hashStr, err := marshalContent(content)
 	if err != nil {
@@ -42,29 +35,47 @@ func (s *Store) SubmitForApproval(ctx context.Context, resourceType, resourceID 
 		)
 		return nil, err
 	}
-	nextNum, err := s.nextRevisionNumber(ctx, sk)
+	var rev *Revision
+	err = s.withTx(ctx, func(txCtx context.Context) error {
+		if err := AcquireResourceLock(txCtx, s.querier(txCtx), sk.TenantID, sk.CompanyID, sk.ResourceType, sk.ResourceID); err != nil {
+			return err
+		}
+		pending, err := s.hasPending(txCtx, sk)
+		if err != nil {
+			return err
+		}
+		if pending {
+			return apperr.Validation("a revision is already pending approval for this resource")
+		}
+		nextNum, err := s.nextRevisionNumber(txCtx, sk)
+		if err != nil {
+			return err
+		}
+		now := time.Now()
+		candidate := &Revision{
+			ID:             uuid.New().String(),
+			TenantID:       sk.TenantID,
+			CompanyID:      sk.CompanyID,
+			ScopeLevel:     sk.ScopeLevel,
+			ResourceType:   resourceType,
+			ResourceID:     resourceID,
+			RevisionNumber: nextNum,
+			Content:        raw,
+			ContentHash:    hashStr,
+			ChangeSummary:  summary,
+			Status:         StatusPendingApproval,
+			SubmittedByID:  scope.UserID,
+			SubmittedAt:    &now,
+			CreatedByID:    scope.UserID,
+			CreatedAt:      now,
+		}
+		if err := s.insertRevision(txCtx, candidate); err != nil {
+			return err
+		}
+		rev = candidate
+		return nil
+	})
 	if err != nil {
-		return nil, err
-	}
-	now := time.Now()
-	rev := &Revision{
-		ID:             uuid.New().String(),
-		TenantID:       sk.TenantID,
-		CompanyID:      sk.CompanyID,
-		ScopeLevel:     sk.ScopeLevel,
-		ResourceType:   resourceType,
-		ResourceID:     resourceID,
-		RevisionNumber: nextNum,
-		Content:        raw,
-		ContentHash:    hashStr,
-		ChangeSummary:  summary,
-		Status:         StatusPendingApproval,
-		SubmittedByID:  scope.UserID,
-		SubmittedAt:    &now,
-		CreatedByID:    scope.UserID,
-		CreatedAt:      now,
-	}
-	if err := s.insertRevision(ctx, rev); err != nil {
 		return nil, err
 	}
 	return rev, nil

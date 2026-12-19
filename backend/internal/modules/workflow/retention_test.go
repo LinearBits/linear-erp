@@ -1,4 +1,4 @@
-package jobs
+package workflow
 
 import (
 	"context"
@@ -62,7 +62,7 @@ func TestPurgeWorkflowRunHistory_Integration(t *testing.T) {
 	run("run-recent-"+tenantID, keep30, "completed", recent)
 	run("run-other-company-"+tenantID, keepAll, "completed", old)
 
-	if err := purgeWorkflowRunHistory(ctx, db, now); err != nil {
+	if err := PurgeRunHistory(ctx, db, now); err != nil {
 		t.Fatalf("purge: %v", err)
 	}
 	remaining := map[string]bool{}

@@ -191,7 +191,7 @@ func TestLiveSlotWritesLockTheSlotFirst(t *testing.T) {
 	wantKey := []any{"tenant-1", "company-a", ResourceLogic, "pricing.resolve"}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if err := tc.run(NewStore(tc.pool, testutil.NoOpTxManager{})); err != nil {
+			if err := tc.run(registerTestPublishTargets(NewStore(tc.pool, testutil.NoOpTxManager{}))); err != nil {
 				t.Fatal(err)
 			}
 			lock := tc.pool.index("pg_advisory_xact_lock")

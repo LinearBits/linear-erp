@@ -4,6 +4,7 @@ import (
 	"context"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -19,6 +20,7 @@ import (
 	nodereg "github.com/LinearBits/linear-erp/internal/modules/workflow/nodes/nodereg"
 	workflowservice "github.com/LinearBits/linear-erp/internal/modules/workflow/service"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/entityaccess"
 	"github.com/LinearBits/linear-erp/internal/platform/entityregistry"
 	"github.com/LinearBits/linear-erp/internal/platform/features"
@@ -189,6 +191,17 @@ func (m *WorkflowModule) RegisterPublicRoutes(r any) {
 	router.Route("/workflow", func(r chi.Router) {
 		h := m.handlerOrBuild()
 		h.MountPublic(r)
+	})
+}
+
+// RegisterRetentionHooks contributes per-company workflow run history purging
+// to the platform retention job.
+func (m *WorkflowModule) RegisterRetentionHooks(deps pluginkit.RetentionDeps, register func(pluginkit.RetentionHook)) {
+	register(pluginkit.RetentionHook{
+		Name: "workflow_runs",
+		Run: func(ctx context.Context, pool db.Pool) error {
+			return PurgeRunHistory(ctx, deps.EffectivePool(pool), time.Now())
+		},
 	})
 }
 

@@ -31,7 +31,7 @@ func TestBaseRepositoryCRUDPaths(t *testing.T) {
 	if err := repo.Create(ctx, &model); err != nil {
 		t.Fatalf("create: %v", err)
 	}
-	if !strings.Contains(pool.lastQueryRowSQL, "INSERT INTO products") {
+	if !strings.Contains(pool.lastQueryRowSQL, `INSERT INTO "products"`) {
 		t.Fatalf("unexpected create SQL: %s", pool.lastQueryRowSQL)
 	}
 	payload := pool.lastQueryRowArgs[0].(string)
@@ -52,7 +52,7 @@ func TestBaseRepositoryCRUDPaths(t *testing.T) {
 	if err := repo.Update(ctx, got); err != nil {
 		t.Fatalf("update: %v", err)
 	}
-	if !strings.Contains(pool.lastExecSQL, "UPDATE products SET raw_payload") {
+	if !strings.Contains(pool.lastExecSQL, `UPDATE "products" SET raw_payload`) {
 		t.Fatalf("unexpected update SQL: %s", pool.lastExecSQL)
 	}
 

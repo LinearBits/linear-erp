@@ -176,6 +176,45 @@ type JobRegistrar interface {
 	RegisterJobs(deps BackgroundJobDeps, register func(BackgroundJobSpec))
 }
 
+// RetentionDeps supplies runtime pool and retention windows to module-owned
+// retention hooks registered via RetentionRegistrar.
+type RetentionDeps struct {
+	Pool              db.Pool
+	FileRetentionDays int
+}
+
+// EffectivePool returns d.Pool if set, falling back to the module's default DB pool.
+func (d RetentionDeps) EffectivePool(fallback db.Pool) db.Pool {
+	if d.Pool != nil {
+		return d.Pool
+	}
+	return fallback
+}
+
+// RetentionHook describes a module-owned retention subjob executed under the
+// platform's global retention advisory lock and tenant bypass context.
+type RetentionHook struct {
+	Name string
+	Run  func(ctx context.Context, pool db.Pool) error
+}
+
+// RetentionRegistrar is an OPTIONAL interface a Module may implement to register
+// retention cleanup subjobs without internal/platform/app importing feature modules.
+type RetentionRegistrar interface {
+	RegisterRetentionHooks(deps RetentionDeps, register func(RetentionHook))
+}
+
+// NullCompanyCleanupHook runs a module-owned cleanup or warning pass under
+// tenant.BypassContext for rows where company_id is NULL. It returns true when
+// any query failed.
+type NullCompanyCleanupHook func(ctx context.Context, pool db.Pool) bool
+
+// NullCompanyCleanupRegistrar is an OPTIONAL interface a Module may implement to
+// contribute NULL-company session cleanup checks without platform imports.
+type NullCompanyCleanupRegistrar interface {
+	RegisterNullCompanyCleanups(register func(NullCompanyCleanupHook))
+}
+
 // ModuleServices holds wired domain services produced during bootstrap.
 // Prefer typed plugincaps ports via ServiceDeps.Registry for cross-module deps.
 // Builtin domain services bind via pluginkit.BindModuleService + ModuleService*

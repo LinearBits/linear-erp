@@ -39,8 +39,8 @@ class SchemaError(RuntimeError):
     """Raised when an ERP SQL query fails due to a schema, column, or syntax error."""
 
 
-@lru_cache
-def get_engine() -> Engine:
+@lru_cache(maxsize=1)
+def _build_engine_cached() -> Engine:
     s = get_settings().db
     connect_args: dict[str, Any] = {}
     if s.url.startswith("postgresql"):
@@ -57,13 +57,29 @@ def get_engine() -> Engine:
     )
 
 
+def get_engine() -> Engine:
+    with _engine_lock:
+        return _build_engine_cached()
+
+
+def _clear_engine_cache() -> None:
+    with _engine_lock:
+        _build_engine_cached.cache_clear()
+        _bypass_role_checked.clear()
+
+
+get_engine.cache_clear = _clear_engine_cache  # type: ignore[attr-defined]
+get_engine.cache_info = _build_engine_cached.cache_info  # type: ignore[attr-defined]
+
+
 def dispose_engine() -> None:
     """Dispose the cached SQLAlchemy engine if one has been initialized."""
     with _engine_lock:
-        if get_engine.cache_info().currsize == 0:
+        if _build_engine_cached.cache_info().currsize == 0:
             return
-        engine = get_engine()
-        get_engine.cache_clear()
+        engine = _build_engine_cached()
+        _build_engine_cached.cache_clear()
+        _bypass_role_checked.clear()
     engine.dispose()
 
 
@@ -99,8 +115,9 @@ def _require_bypass_role(conn: Any, url: str) -> None:
     Such a role would read no tenant rows at all, and a model trained on that
     looks healthy. Checked once per database URL.
     """
-    if url in _bypass_role_checked:
-        return
+    with _engine_lock:
+        if url in _bypass_role_checked:
+            return
     bypasses = conn.execute(
         text("SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = current_user")
     ).scalar()
@@ -109,7 +126,8 @@ def _require_bypass_role(conn: Any, url: str) -> None:
             "db.pooled_bypass_rls needs a database role with BYPASSRLS: "
             "no session setting lifts the ERP's tenant isolation"
         )
-    _bypass_role_checked.add(url)
+    with _engine_lock:
+        _bypass_role_checked.add(url)
 
 
 def fetch_df(sql: str, params: dict[str, Any] | None = None) -> pd.DataFrame:

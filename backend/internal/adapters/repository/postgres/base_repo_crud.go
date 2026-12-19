@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/LinearBits/linear-bits/shared/pgkit"
 	"github.com/LinearBits/linear-erp/internal/pkg/entityid"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -50,12 +51,16 @@ func (r *BaseRepository[T]) Create(ctx context.Context, model *T) error {
 		vals = append(vals, fmt.Sprintf("$%d", len(args)))
 	}
 
-	q := fmt.Sprintf(
+	tbl, err := pgkit.QuoteTableRef(r.table)
+	if err != nil {
+		return r.logTableError(ctx, "db.base.create.invalid_table", err)
+	}
+	q := pgkit.FormatSQL(
 		"INSERT INTO %s (%s) VALUES (%s) RETURNING id",
-		r.table,
-		strings.Join(cols, ", "),
-		strings.Join(vals, ", "),
-	)
+		tbl,
+		pgkit.LiteralSQL(strings.Join(cols, ", ")),
+		pgkit.LiteralSQL(strings.Join(vals, ", ")),
+	).SQL()
 	var id string
 	err = Querier(ctx, r.db).QueryRow(ctx, q, args...).Scan(&id)
 	if err != nil {
@@ -89,7 +94,11 @@ func (r *BaseRepository[T]) GetByID(ctx context.Context, tenantID, companyID, id
 		args = append(args, companyID)
 		where += fmt.Sprintf(" AND company_id = $%d", len(args))
 	}
-	q := fmt.Sprintf("SELECT row_to_json(t) FROM %s t WHERE %s LIMIT 1", r.table, where)
+	tbl, err := pgkit.QuoteTableRef(r.table)
+	if err != nil {
+		return nil, err
+	}
+	q := pgkit.FormatSQL("SELECT row_to_json(t) FROM %s t WHERE %s LIMIT 1", tbl, pgkit.LiteralSQL(where)).SQL()
 	var raw []byte
 	if err := Querier(ctx, r.db).QueryRow(ctx, q, args...).Scan(&raw); err != nil {
 		if !errors.Is(err, pgx.ErrNoRows) {
@@ -139,7 +148,11 @@ func (r *BaseRepository[T]) Update(ctx context.Context, model *T) error {
 		args = append(args, companyID)
 		where += fmt.Sprintf(" AND company_id = $%d", len(args))
 	}
-	q := fmt.Sprintf("UPDATE %s SET raw_payload = $1::jsonb, updated_at = NOW() WHERE %s", r.table, where)
+	tbl, err := pgkit.QuoteTableRef(r.table)
+	if err != nil {
+		return r.logTableError(ctx, "db.base.update.invalid_table", err)
+	}
+	q := pgkit.FormatSQL("UPDATE %s SET raw_payload = $1::jsonb, updated_at = NOW() WHERE %s", tbl, pgkit.LiteralSQL(where)).SQL()
 	res, err := Querier(ctx, r.db).Exec(ctx, q, args...)
 	if err != nil {
 		logging.InfraEvent(
@@ -176,9 +189,15 @@ func (r *BaseRepository[T]) Delete(ctx context.Context, tenantID, companyID, id 
 	return nil
 }
 
+const maxBulkInsertParams = 60000
+
 func (r *BaseRepository[T]) BulkCreate(ctx context.Context, items []T) error {
 	if len(items) == 0 {
 		return nil
+	}
+	tbl, err := pgkit.QuoteTableRef(r.table)
+	if err != nil {
+		return err
 	}
 
 	cols := []string{"id", "raw_payload"}
@@ -190,84 +209,97 @@ func (r *BaseRepository[T]) BulkCreate(ctx context.Context, items []T) error {
 	if hasCompany {
 		cols = append(cols, "company_id")
 	}
+	paramsPerRow := 1
+	if hasTenant {
+		paramsPerRow++
+	}
+	if hasCompany {
+		paramsPerRow++
+	}
+	chunkSize := max(1, maxBulkInsertParams/paramsPerRow)
+	colFrag := pgkit.LiteralSQL(strings.Join(cols, ", "))
 
-	args := make([]any, 0, len(items)*3) // Approx size
-	rows := make([]string, len(items))
+	execChunk := func(execCtx context.Context, q db.DBTX, chunk []T, offset int) error {
+		args := make([]any, 0, len(chunk)*paramsPerRow)
+		rows := make([]string, len(chunk))
+		for i, item := range chunk {
+			blob, err := json.Marshal(item)
+			if err != nil {
+				logging.InfraEvent(
+					execCtx, slog.LevelError, "db.base.bulk_create.marshal_failed",
+					logging.ErrorAttr(err),
+					slog.String("table", r.table),
+					slog.Int("index", offset+i),
+				)
+				return err
+			}
+			var tenantID, companyID string
+			blob, tenantID, companyID, err = r.injectScopeIntoModel(execCtx, blob)
+			if err != nil {
+				logging.InfraEvent(
+					execCtx, slog.LevelError, "db.base.bulk_create.scope_inject_failed",
+					logging.ErrorAttr(err),
+					slog.String("table", r.table),
+					slog.Int("index", offset+i),
+				)
+				return err
+			}
 
-	for i, item := range items {
-		blob, err := json.Marshal(item)
-		if err != nil {
+			rowVals := []string{
+				fmt.Sprintf("((($%d::jsonb)->>'id'))", len(args)+1),
+				fmt.Sprintf("$%d::jsonb", len(args)+1),
+			}
+			args = append(args, string(blob))
+			if hasTenant {
+				args = append(args, tenantID)
+				rowVals = append(rowVals, fmt.Sprintf("$%d", len(args)))
+			}
+			if hasCompany {
+				args = append(args, companyID)
+				rowVals = append(rowVals, fmt.Sprintf("$%d", len(args)))
+			}
+			rows[i] = fmt.Sprintf("(%s)", strings.Join(rowVals, ", "))
+		}
+		stmt := pgkit.FormatSQL("INSERT INTO %s (%s) VALUES %s", tbl, colFrag, pgkit.LiteralSQL(strings.Join(rows, ", "))).SQL()
+		if _, err := q.Exec(execCtx, stmt, args...); err != nil {
 			logging.InfraEvent(
-				ctx, slog.LevelError, "db.base.bulk_create.marshal_failed",
+				execCtx,
+				logging.InfraLevel(err),
+				"db.base.bulk_create.failed",
 				logging.ErrorAttr(err),
 				slog.String("table", r.table),
-				slog.Int("index", i),
+				slog.Int("count", len(chunk)),
 			)
 			return err
 		}
-		var tenantID, companyID string
-		blob, tenantID, companyID, err = r.injectScopeIntoModel(ctx, blob)
-		if err != nil {
-			logging.InfraEvent(
-				ctx, slog.LevelError, "db.base.bulk_create.scope_inject_failed",
-				logging.ErrorAttr(err),
-				slog.String("table", r.table),
-				slog.Int("index", i),
-			)
-			return err
-		}
-
-		rowVals := []string{
-			fmt.Sprintf("((($%d::jsonb)->>'id'))", len(args)+1),
-			fmt.Sprintf("$%d::jsonb", len(args)+1),
-		}
-		args = append(args, string(blob))
-
-		if hasTenant {
-			args = append(args, tenantID)
-			rowVals = append(rowVals, fmt.Sprintf("$%d", len(args)))
-		}
-		if hasCompany {
-			args = append(args, companyID)
-			rowVals = append(rowVals, fmt.Sprintf("$%d", len(args)))
-		}
-		rows[i] = fmt.Sprintf("(%s)", strings.Join(rowVals, ", "))
+		return nil
 	}
 
-	q := fmt.Sprintf("INSERT INTO %s (%s) VALUES %s", r.table, strings.Join(cols, ", "), strings.Join(rows, ", "))
-	_, err := Querier(ctx, r.db).Exec(ctx, q, args...)
-	if err != nil {
-		logging.InfraEvent(
-			ctx,
-			logging.InfraLevel(err),
-			"db.base.bulk_create.failed",
-			logging.ErrorAttr(err),
-			slog.String("table", r.table),
-			slog.Int("count", len(items)),
-		)
+	if len(items) <= chunkSize {
+		return execChunk(ctx, Querier(ctx, r.db), items, 0)
 	}
-	return err
+	return WithTx(ctx, r.db, func(tx pgx.Tx) error {
+		for start := 0; start < len(items); start += chunkSize {
+			end := min(start+chunkSize, len(items))
+			if err := execChunk(ctx, tx, items[start:end], start); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 func (r *BaseRepository[T]) BulkUpdate(ctx context.Context, items []T) error {
 	if len(items) == 0 {
 		return nil
 	}
+	tbl, err := pgkit.QuoteTableRef(r.table)
+	if err != nil {
+		return err
+	}
 
 	return WithTx(ctx, r.db, func(tx pgx.Tx) error {
 		batch := &pgx.Batch{}
-		baseWhere := "id = (($1::jsonb)->>'id') AND deleted_at IS NULL"
-		if r.requiresTenantScope() {
-			baseWhere += " AND tenant_id = $2"
-		}
-		if r.requiresCompanyScope() {
-			if r.requiresTenantScope() {
-				baseWhere += " AND company_id = $3"
-			} else {
-				baseWhere += " AND company_id = $2"
-			}
-		}
-		q := fmt.Sprintf("UPDATE %s SET raw_payload = $1::jsonb, updated_at = NOW() WHERE %s", r.table, baseWhere)
 		for i := range items {
 			blob, err := json.Marshal(items[i])
 			if err != nil {
@@ -294,19 +326,24 @@ func (r *BaseRepository[T]) BulkUpdate(ctx context.Context, items []T) error {
 				)
 				return err
 			}
+			where := "id = (($1::jsonb)->>'id') AND deleted_at IS NULL"
 			args := []any{string(blob)}
-			if r.requiresTenantScope() {
+			if r.pinsTenant(tenantID) {
 				args = append(args, tenantID)
+				where += fmt.Sprintf(" AND tenant_id = $%d", len(args))
 			}
 			if r.requiresCompanyScope() {
 				args = append(args, companyID)
+				where += fmt.Sprintf(" AND company_id = $%d", len(args))
 			}
+			q := pgkit.FormatSQL("UPDATE %s SET raw_payload = $1::jsonb, updated_at = NOW() WHERE %s", tbl, pgkit.LiteralSQL(where)).SQL()
 			batch.Queue(q, args...)
 		}
 
 		results := tx.SendBatch(ctx, batch)
 		for range items {
-			if _, err := results.Exec(); err != nil {
+			tag, err := results.Exec()
+			if err != nil {
 				results.Close() // #nosec G104
 				logging.InfraEvent(
 					ctx,
@@ -319,6 +356,10 @@ func (r *BaseRepository[T]) BulkUpdate(ctx context.Context, items []T) error {
 					slog.Int("count", len(items)),
 				)
 				return err
+			}
+			if tag.RowsAffected() == 0 {
+				results.Close() // #nosec G104
+				return pgx.ErrNoRows
 			}
 		}
 		if err := results.Close(); err != nil {

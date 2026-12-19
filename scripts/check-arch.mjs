@@ -15,6 +15,7 @@
  * its package export map in the linear-bits checkout beside this repository.
  * `--prune-frozen-imports` drops baseline entries that are no longer used.
  */
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -118,7 +119,44 @@ function checkFile({ rel, imports }) {
   return violations;
 }
 
-process.exitCode = runSuiteArchGate({
+function checkAddonsHygiene() {
+  const repoRoot = path.dirname(SCRIPTS_DIR);
+  const violations = [];
+  const addonsDir = path.join(repoRoot, 'addons');
+  if (fs.existsSync(addonsDir)) {
+    const required = ['LICENSE', 'NOTICE', 'README.md', 'package.json'];
+    for (const entry of fs.readdirSync(addonsDir, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      for (const file of required) {
+        if (!fs.existsSync(path.join(addonsDir, entry.name, file))) {
+          violations.push(`addons/${entry.name}: missing required ${file}`);
+        }
+      }
+    }
+  }
+  try {
+    const tracked = execFileSync('git', ['-C', repoRoot, 'ls-files', '*.DS_Store', '**/.DS_Store'], {
+      encoding: 'utf8',
+    })
+      .trim()
+      .split('\n')
+      .filter(Boolean);
+    for (const file of tracked) {
+      violations.push(`${file}: tracked .DS_Store file`);
+    }
+  } catch {
+    // Skip git check outside a git checkout.
+  }
+  return violations;
+}
+
+const addonViolations = checkAddonsHygiene();
+if (addonViolations.length > 0) {
+  console.error(`linear-erp addons/hygiene check FAILED (${addonViolations.length} violation(s)):`);
+  for (const v of addonViolations) console.error(`  [hygiene] ${v}`);
+  process.exitCode = 1;
+} else {
+  process.exitCode = runSuiteArchGate({
   name: 'linear-erp web',
   webDir: WEB_DIR,
   boundaryRoot: WORKSPACE,
@@ -140,3 +178,4 @@ process.exitCode = runSuiteArchGate({
     },
   ],
 });
+}

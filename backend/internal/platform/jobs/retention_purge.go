@@ -29,56 +29,46 @@ func logRetentionWarn(ctx context.Context, event string, err error) {
 	)
 }
 
+// retentionDeleteBatchSize bounds each maintenance DELETE statement so large
+// backlogs reclaim space incrementally without long locks or WAL spikes.
+const retentionDeleteBatchSize = 1000
+
+func execBatchedDelete(ctx context.Context, db dbpkg.Pool, target, whereClause string, args ...any) (int64, error) {
+	q := fmt.Sprintf(
+		"DELETE FROM %s WHERE ctid IN (SELECT ctid FROM %s WHERE %s LIMIT $%d)",
+		target, target, whereClause, len(args)+1,
+	)
+	batchArgs := append(append([]any(nil), args...), retentionDeleteBatchSize)
+	var total int64
+	for {
+		tag, err := db.Exec(ctx, q, batchArgs...)
+		if err != nil {
+			return total, err
+		}
+		deleted := tag.RowsAffected()
+		total += deleted
+		if deleted < retentionDeleteBatchSize {
+			return total, nil
+		}
+		if err := ctx.Err(); err != nil {
+			return total, err
+		}
+	}
+}
+
 func purgeOldAuditLogs(ctx context.Context, db dbpkg.Pool, retentionDays int, log *slog.Logger) error {
 	cutoff := time.Now().UTC().AddDate(0, 0, -retentionDays)
-	tag, err := db.Exec(ctx,
-		"DELETE FROM audit_logs WHERE created_at < $1", cutoff)
+	deleted, err := execBatchedDelete(ctx, db, "audit_logs", "created_at < $1", cutoff)
 	if err != nil {
 		logRetentionWarn(ctx, "job.retention.audit_purge_failed", err)
 		observability.RecordBackgroundJobFailure("retention_audit")
 		return err
 	}
-	if tag.RowsAffected() > 0 {
+	if deleted > 0 {
 		logging.InfraEvent(
 			ctx, slog.LevelInfo, "job.retention.audit_purged",
 			slog.String("job_key", "retention"),
-			slog.Int64("deleted", tag.RowsAffected()),
-			slog.String("cutoff", cutoff.Format(time.DateOnly)),
-		)
-	}
-	return nil
-}
-
-// purgeDeletedDocuments hard-deletes documents (and their versions) that were
-// soft-deleted more than retentionDays ago. A live document is never purged:
-// knowledge-base articles and entity attachments have no owner_id, so "no
-// owner" does not mean "orphaned upload".
-func purgeDeletedDocuments(ctx context.Context, db dbpkg.Pool, retentionDays int) error {
-	cutoff := time.Now().UTC().AddDate(0, 0, -retentionDays)
-
-	qDeletedVersions := `DELETE FROM document_versions
-		WHERE document_id IN (
-			SELECT id FROM documents
-			WHERE deleted_at IS NOT NULL
-			  AND deleted_at < $1
-		)`
-	if _, err := db.Exec(ctx, qDeletedVersions, cutoff); err != nil {
-		logRetentionWarn(ctx, "job.retention.soft_deleted_versions_failed", err)
-		observability.RecordBackgroundJobFailure("retention_files")
-		return err
-	}
-
-	tag, err := db.Exec(ctx, "DELETE FROM documents WHERE deleted_at IS NOT NULL AND deleted_at < $1", cutoff)
-	if err != nil {
-		logRetentionWarn(ctx, "job.retention.soft_deleted_files_failed", err)
-		observability.RecordBackgroundJobFailure("retention_files")
-		return err
-	}
-	if tag.RowsAffected() > 0 {
-		logging.InfraEvent(
-			ctx, slog.LevelInfo, "job.retention.soft_deleted_files_purged",
-			slog.String("job_key", "retention"),
-			slog.Int64("deleted", tag.RowsAffected()),
+			slog.Int64("deleted", deleted),
 			slog.String("cutoff", cutoff.Format(time.DateOnly)),
 		)
 	}
@@ -131,7 +121,9 @@ func purgeOldSoftDeletes(ctx context.Context, db dbpkg.Pool, retentionDays int, 
 	}
 	defer rows.Close()
 
+	type softDeleteTable struct{ schema, table string }
 	var (
+		tables    []softDeleteTable
 		total     int64
 		purgeErrs []error
 	)
@@ -145,6 +137,18 @@ func purgeOldSoftDeletes(ctx context.Context, db dbpkg.Pool, retentionDays int, 
 		if !safeTableName.MatchString(table) || (schema != "" && !safeTableName.MatchString(schema)) {
 			continue
 		}
+		tables = append(tables, softDeleteTable{schema: schema, table: table})
+	}
+	if err := rows.Err(); err != nil {
+		logRetentionWarn(ctx, "job.retention.soft_delete_iteration_failed", err)
+		purgeErrs = append(purgeErrs, fmt.Errorf("iterate soft-delete tables: %w", err))
+	}
+	// Release the information_schema cursor before running per-table statements
+	// so we never hold two pool connections (or deadlock on a 1-conn pool).
+	rows.Close()
+
+	for _, entry := range tables {
+		schema, table := entry.schema, entry.table
 		if erp, err := softDeletePurgeable(table); err != nil {
 			logRetentionWarn(ctx, "job.retention.soft_delete_ownership_failed", err)
 			return errors.Join(append(purgeErrs, fmt.Errorf("resolve ERP table ownership: %w", err))...)
@@ -178,17 +182,17 @@ func purgeOldSoftDeletes(ctx context.Context, db dbpkg.Pool, retentionDays int, 
 			}
 			continue
 		}
-		q := `DELETE FROM ` + target + ` WHERE deleted_at IS NOT NULL AND deleted_at < $1`
-		tag, err := db.Exec(ctx, q, cutoff)
+		deleted, err := execBatchedDelete(ctx, db, target, "deleted_at IS NOT NULL AND deleted_at < $1", cutoff)
 		if err != nil {
+			total += deleted
 			var pgErr *pgconn.PgError
 			if errors.As(err, &pgErr) && pgErr.Code == "23503" {
 				// One row another table still points at fails the whole
 				// statement, every night, for every other row of the table.
 				// Those rows are purged one at a time instead; only the
 				// referenced ones stay, and they are counted.
-				deleted, deferred, rowErr := purgeSoftDeletedRowByRowQualified(ctx, db, target, cutoff)
-				total += deleted
+				rowDeleted, deferred, rowErr := purgeSoftDeletedRowByRowQualified(ctx, db, target, cutoff)
+				total += rowDeleted
 				level := slog.LevelInfo
 				if deferred > 0 {
 					level = slog.LevelWarn
@@ -198,7 +202,7 @@ func purgeOldSoftDeletes(ctx context.Context, db dbpkg.Pool, retentionDays int, 
 					slog.String("job_key", "retention"),
 					slog.String("table", table),
 					slog.String("constraint", pgErr.ConstraintName),
-					slog.Int64("deleted", deleted),
+					slog.Int64("deleted", rowDeleted),
 					slog.Int64("still_referenced", deferred),
 				)
 				if rowErr != nil {
@@ -215,19 +219,15 @@ func purgeOldSoftDeletes(ctx context.Context, db dbpkg.Pool, retentionDays int, 
 			purgeErrs = append(purgeErrs, fmt.Errorf("purge soft-deleted rows from %s.%s: %w", schema, table, err))
 			continue
 		}
-		if tag.RowsAffected() > 0 {
-			total += tag.RowsAffected()
+		if deleted > 0 {
+			total += deleted
 			logging.InfraEvent(
 				ctx, slog.LevelInfo, "job.retention.soft_delete_table_purged",
 				slog.String("job_key", "retention"),
 				slog.String("table", table),
-				slog.Int64("deleted", tag.RowsAffected()),
+				slog.Int64("deleted", deleted),
 			)
 		}
-	}
-	if err := rows.Err(); err != nil {
-		logRetentionWarn(ctx, "job.retention.soft_delete_iteration_failed", err)
-		purgeErrs = append(purgeErrs, fmt.Errorf("iterate soft-delete tables: %w", err))
 	}
 	if total > 0 {
 		logging.InfraEvent(
@@ -392,17 +392,17 @@ func purgeSoftDeletedRowByRowQualified(ctx context.Context, db dbpkg.Pool, targe
 
 // purgeExpiredDocumentLocks deletes edit locks that lapsed more than a day ago.
 func purgeExpiredDocumentLocks(ctx context.Context, db dbpkg.Pool) error {
-	tag, err := db.Exec(ctx, `DELETE FROM document_locks WHERE expires_at < now() - interval '1 day'`)
+	deleted, err := execBatchedDelete(ctx, db, "document_locks", "expires_at < now() - interval '1 day'")
 	if err != nil {
 		logRetentionWarn(ctx, "job.retention.document_lock_purge_failed", err)
 		observability.RecordBackgroundJobFailure("retention_document_locks")
 		return err
 	}
-	if tag.RowsAffected() > 0 {
+	if deleted > 0 {
 		logging.InfraEvent(
 			ctx, slog.LevelInfo, "job.retention.document_locks_purged",
 			slog.String("job_key", "retention"),
-			slog.Int64("deleted", tag.RowsAffected()),
+			slog.Int64("deleted", deleted),
 		)
 	}
 	return nil
@@ -411,17 +411,17 @@ func purgeExpiredDocumentLocks(ctx context.Context, db dbpkg.Pool) error {
 // purgeProcessedStripeEvents deletes handled Stripe webhook events after 90
 // days; Stripe stops redelivering an event long before that.
 func purgeProcessedStripeEvents(ctx context.Context, db dbpkg.Pool) error {
-	tag, err := db.Exec(ctx, `DELETE FROM billing.stripe_webhook_events WHERE source = 'erp' AND processed AND received_at < now() - interval '90 days'`)
+	deleted, err := execBatchedDelete(ctx, db, "billing.stripe_webhook_events", "source = 'erp' AND processed AND received_at < now() - interval '90 days'")
 	if err != nil {
 		logRetentionWarn(ctx, "job.retention.stripe_event_purge_failed", err)
 		observability.RecordBackgroundJobFailure("retention_stripe_events")
 		return err
 	}
-	if tag.RowsAffected() > 0 {
+	if deleted > 0 {
 		logging.InfraEvent(
 			ctx, slog.LevelInfo, "job.retention.stripe_events_purged",
 			slog.String("job_key", "retention"),
-			slog.Int64("deleted", tag.RowsAffected()),
+			slog.Int64("deleted", deleted),
 		)
 	}
 	return nil

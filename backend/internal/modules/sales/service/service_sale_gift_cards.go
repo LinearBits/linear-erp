@@ -226,56 +226,108 @@ func (s *DefaultService) issueSaleGiftCards(ctx context.Context, p saleParams) (
 // plaintext, so a new card comes back with PINWithheld (the POS offers a PIN
 // reset). References mirror issueSaleGiftCards ("<sale>:<line>[:<unit>]").
 func (s *DefaultService) replayedSaleGiftCards(ctx context.Context, repo plugincaps.CRUDPort, p saleParams, saleID string) []types.SaleGiftCard {
+	const maxReplayGiftCardUnitsPerLine = 5000
+	const replayPageSize = 500
+
 	var refs []any
 	for idx, item := range p.Items {
 		base := saleID + ":" + strconv.Itoa(idx)
 		refs = append(refs, base)
-		for u := 0; u < int(math.Min(item.Quantity, 100)); u++ {
+		units := int(math.Round(item.Quantity))
+		if units > maxReplayGiftCardUnitsPerLine {
+			logging.InfraEvent(ctx, slog.LevelWarn, "sales.gift_cards.replay_units_capped",
+				slog.String("sale_id", saleID),
+				slog.Int("line_index", idx),
+				slog.Int("requested_units", units),
+				slog.Int("cap", maxReplayGiftCardUnitsPerLine),
+			)
+			units = maxReplayGiftCardUnitsPerLine
+		}
+		for u := 0; u < units; u++ {
 			refs = append(refs, base+":"+strconv.Itoa(u))
 		}
 	}
 	if len(refs) == 0 {
 		return nil
 	}
-	rows, _, err := repo.List(ctx, "GiftCardTransaction", map[string]any{
-		"tenant_id":        p.TenantID,
-		"company_id":       p.CompanyID,
-		"reference_type":   "sale",
-		"reference_id":     map[string]any{"$in": refs},
-		"transaction_type": map[string]any{"$in": []any{"ISSUE", "LOAD"}},
-		"__skip_total":     true,
-	}, 200, 0)
-	if err != nil {
-		logging.InfraEvent(ctx, slog.LevelWarn, "sales.gift_cards.replay_lookup_failed",
-			logging.ErrorAttr(err),
-			slog.String("sale_id", saleID),
-		)
-		return nil
+	var rows []map[string]any
+	for offset := 0; ; offset += replayPageSize {
+		page, _, err := repo.List(ctx, "GiftCardTransaction", map[string]any{
+			"tenant_id":        p.TenantID,
+			"company_id":       p.CompanyID,
+			"reference_type":   "sale",
+			"reference_id":     map[string]any{"$in": refs},
+			"transaction_type": map[string]any{"$in": []any{"ISSUE", "LOAD"}},
+			"__skip_total":     true,
+		}, replayPageSize, int32(offset))
+		if err != nil {
+			logging.InfraEvent(ctx, slog.LevelWarn, "sales.gift_cards.replay_lookup_failed",
+				logging.ErrorAttr(err),
+				slog.String("sale_id", saleID),
+				slog.Int("offset", offset),
+			)
+			if len(rows) == 0 {
+				return nil
+			}
+			break
+		}
+		rows = append(rows, page...)
+		if len(page) < replayPageSize {
+			break
+		}
 	}
 	if len(rows) == 0 {
 		return nil
+	}
+	cardIDSet := make(map[string]struct{}, len(rows))
+	cardIDs := make([]any, 0, len(rows))
+	for _, row := range rows {
+		cid := crud.Stringify(row["gift_card_id"])
+		if cid == "" {
+			continue
+		}
+		if _, seen := cardIDSet[cid]; !seen {
+			cardIDSet[cid] = struct{}{}
+			cardIDs = append(cardIDs, cid)
+		}
+	}
+	cardsByID := make(map[string]map[string]any, len(cardIDs))
+	if len(cardIDs) > 0 {
+		for start := 0; start < len(cardIDs); start += replayPageSize {
+			end := min(start+replayPageSize, len(cardIDs))
+			chunk := cardIDs[start:end]
+			cards, _, cerr := repo.List(ctx, "GiftCard", map[string]any{
+				"tenant_id":    p.TenantID,
+				"company_id":   p.CompanyID,
+				"id":           map[string]any{"$in": chunk},
+				"__skip_total": true,
+			}, int32(len(chunk)), 0)
+			if cerr != nil {
+				logging.InfraEvent(ctx, slog.LevelWarn, "sales.gift_cards.replay_card_lookup_failed",
+					logging.ErrorAttr(cerr),
+					slog.String("sale_id", saleID),
+				)
+				continue
+			}
+			for _, c := range cards {
+				if cid := crud.Stringify(c["id"]); cid != "" {
+					cardsByID[cid] = c
+				}
+			}
+		}
 	}
 	out := make([]types.SaleGiftCard, 0, len(rows))
 	for _, row := range rows {
 		cardID := crud.Stringify(row["gift_card_id"])
 		card := types.SaleGiftCard{
-			CardID:   cardID,
-			Amount:   saleRound(p, conv.ToFloat64(row["amount"])),
-			Reloaded: strings.EqualFold(crud.Stringify(row["transaction_type"]), "LOAD"),
+			CardID:      cardID,
+			Amount:      saleRound(p, conv.ToFloat64(row["amount"])),
+			Reloaded:    strings.EqualFold(crud.Stringify(row["transaction_type"]), "LOAD"),
+			PINWithheld: !strings.EqualFold(crud.Stringify(row["transaction_type"]), "LOAD"),
 		}
-		card.PINWithheld = !card.Reloaded
-		cards, _, cerr := repo.List(ctx, "GiftCard", map[string]any{
-			"tenant_id": p.TenantID, "company_id": p.CompanyID, "id": cardID, "__skip_total": true,
-		}, 1, 0)
-		if cerr != nil {
-			logging.InfraEvent(ctx, slog.LevelWarn, "sales.gift_cards.replay_card_lookup_failed",
-				logging.ErrorAttr(cerr),
-				slog.String("sale_id", saleID),
-				slog.String("card_id", cardID),
-			)
-		} else if len(cards) > 0 {
-			card.CardNumber = crud.Stringify(cards[0]["card_number"])
-			card.Balance = saleRound(p, conv.ToFloat64(cards[0]["balance"]))
+		if c, ok := cardsByID[cardID]; ok {
+			card.CardNumber = crud.Stringify(c["card_number"])
+			card.Balance = saleRound(p, conv.ToFloat64(c["balance"]))
 		}
 		out = append(out, card)
 	}

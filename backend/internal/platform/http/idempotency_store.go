@@ -59,8 +59,17 @@ func (s redisIdempotencyStore) claim(ctx context.Context, key string, pending []
 	return nil, false, errors.New("idempotency key churned during claim")
 }
 
+var errIdempotencyClaimLost = errors.New("idempotency claim lost before completion")
+
 func (s redisIdempotencyStore) complete(ctx context.Context, key string, pending, done []byte, ttl time.Duration) error {
-	return idempotencyCompleteScript.Run(ctx, s.rdb, []string{key}, pending, done, ttl.Milliseconds()).Err()
+	updated, err := idempotencyCompleteScript.Run(ctx, s.rdb, []string{key}, pending, done, ttl.Milliseconds()).Int64()
+	if err != nil {
+		return err
+	}
+	if updated == 0 {
+		return errIdempotencyClaimLost
+	}
+	return nil
 }
 
 func (s redisIdempotencyStore) release(ctx context.Context, key string, pending []byte) error {
@@ -93,20 +102,42 @@ func (s *memoryIdempotencyStore) live(key string, now time.Time) (memoryIdempote
 	return e, true
 }
 
+const maxMemoryIdempotencyEntries = 10000
+
+func (s *memoryIdempotencyStore) evictExpiredLocked(now time.Time) {
+	for k, e := range s.entries {
+		if !now.Before(e.expires) {
+			delete(s.entries, k)
+		}
+	}
+	s.lastSweep = now
+}
+
 func (s *memoryIdempotencyStore) claim(_ context.Context, key string, pending []byte, ttl time.Duration) ([]byte, bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.now()
 	if now.Sub(s.lastSweep) > time.Minute {
-		for k, e := range s.entries {
-			if !now.Before(e.expires) {
-				delete(s.entries, k)
-			}
-		}
-		s.lastSweep = now
+		s.evictExpiredLocked(now)
 	}
 	if e, ok := s.live(key, now); ok {
 		return e.value, false, nil
+	}
+	if len(s.entries) >= maxMemoryIdempotencyEntries {
+		s.evictExpiredLocked(now)
+	}
+	if len(s.entries) >= maxMemoryIdempotencyEntries {
+		var oldestKey string
+		var oldestExpiry time.Time
+		first := true
+		for k, e := range s.entries {
+			if first || e.expires.Before(oldestExpiry) {
+				oldestKey, oldestExpiry, first = k, e.expires, false
+			}
+		}
+		if !first {
+			delete(s.entries, oldestKey)
+		}
 	}
 	s.entries[key] = memoryIdempotencyEntry{value: pending, expires: now.Add(ttl)}
 	return nil, true, nil

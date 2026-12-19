@@ -3,6 +3,8 @@ package service
 import (
 	"fmt"
 	"math"
+	"math/big"
+	"slices"
 	"strings"
 	"time"
 
@@ -223,27 +225,55 @@ func revenueMonths(start, end time.Time) []revenueMonth {
 	return out
 }
 
-// spreadMinor splits total minor units over weights: each part rounded
-// half away from zero, the last part the remainder, so the parts sum to
-// total exactly.
+// spreadMinor splits total minor units over weights using exact rational
+// arithmetic: each part before the last is rounded half away from zero, and the
+// last part takes the remainder so the parts always sum to total exactly.
 func spreadMinor(total int64, weights []float64) []int64 {
 	out := make([]int64, len(weights))
-	if len(weights) == 0 {
+	if len(weights) == 0 || total == 0 {
 		return out
 	}
-	var sum float64
-	for _, w := range weights {
-		sum += w
+	ratWeights := make([]*big.Rat, len(weights))
+	weightSum := new(big.Rat)
+	for i, w := range weights {
+		r := new(big.Rat)
+		if w > 0 {
+			r.SetFloat64(w)
+		}
+		ratWeights[i] = r
+		weightSum.Add(weightSum, r)
 	}
+	if weightSum.Sign() <= 0 {
+		return out
+	}
+	totalRat := new(big.Rat).SetInt64(total)
 	var given int64
 	for i := 0; i < len(weights)-1; i++ {
-		if sum > 0 {
-			out[i] = int64(math.Round(float64(total) * weights[i] / sum))
-		}
+		exact := new(big.Rat).Mul(totalRat, ratWeights[i])
+		exact.Quo(exact, weightSum)
+		out[i] = roundRatHalfAwayFromZero(exact)
 		given += out[i]
 	}
 	out[len(out)-1] = total - given
 	return out
+}
+
+func roundRatHalfAwayFromZero(r *big.Rat) int64 {
+	if r.Sign() == 0 {
+		return 0
+	}
+	abs := new(big.Rat).Abs(r)
+	quot := new(big.Int)
+	rem := new(big.Int)
+	quot.QuoRem(abs.Num(), abs.Denom(), rem)
+	// Compare 2*rem >= denom for half-away-from-zero without floating-point drift.
+	if new(big.Int).Lsh(rem, 1).Cmp(abs.Denom()) >= 0 {
+		quot.Add(quot, big.NewInt(1))
+	}
+	if r.Sign() < 0 {
+		quot.Neg(quot)
+	}
+	return quot.Int64()
 }
 
 // buildInvoiceRevenueSchedule spreads a deferred invoice's net amount over
@@ -312,11 +342,9 @@ func pendingRevenueMonths(lines []types.RevenueScheduleLine, decimals int) []rev
 		}
 		out[i].Minor += money.ToMinor(l.Amount, decimals)
 	}
-	for i := 1; i < len(out); i++ {
-		for j := i; j > 0 && out[j].RecognitionDate.Before(out[j-1].RecognitionDate); j-- {
-			out[j], out[j-1] = out[j-1], out[j]
-		}
-	}
+	slices.SortFunc(out, func(a, b revenuePendingMonth) int {
+		return a.RecognitionDate.Compare(b.RecognitionDate)
+	})
 	return out
 }
 
@@ -348,14 +376,33 @@ func creditNoteRevenueLines(
 	if taken <= 0 {
 		return nil, 0
 	}
+	taken = min(taken, deferred)
 	weights := make([]float64, len(months))
 	for i, m := range months {
 		weights[i] = float64(m.Minor)
 	}
 	parts := spreadMinor(taken, weights)
+	// Cap each month at its remaining deferred balance and redistribute any
+	// excess to months that still have capacity so no minor units vanish.
+	var excess int64
+	for i, m := range months {
+		if parts[i] > m.Minor {
+			excess += parts[i] - m.Minor
+			parts[i] = m.Minor
+		}
+	}
+	for i := len(months) - 1; i >= 0 && excess > 0; i-- {
+		headroom := months[i].Minor - parts[i]
+		if headroom <= 0 {
+			continue
+		}
+		add := min(excess, headroom)
+		parts[i] += add
+		excess -= add
+	}
 	lines := make([]types.RevenueScheduleLine, 0, len(months))
 	for i, m := range months {
-		part := min(parts[i], m.Minor)
+		part := parts[i]
 		if part <= 0 {
 			continue
 		}

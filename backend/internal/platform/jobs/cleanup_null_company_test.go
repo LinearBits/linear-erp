@@ -65,11 +65,23 @@ func (p *rlsScopePool) Exec(ctx context.Context, _ string, _ ...any) (pgconn.Com
 func TestRunSessionCleanupNullCompany_RunsWithRowVisibility(t *testing.T) {
 	pool := &rlsScopePool{}
 
-	if runSessionCleanupNullCompany(context.Background(), pool, slog.Default()) {
+	hookCalled := false
+	hook := func(hookCtx context.Context, _ dbpkg.Pool) bool {
+		hookCalled = true
+		scope := tenant.FromContext(hookCtx)
+		if scope.TenantID == "" && !scope.IsPlatformSuperUser() {
+			t.Fatal("null-company hook ran without bypass scope")
+		}
+		return false
+	}
+	if runSessionCleanupNullCompany(context.Background(), pool, slog.Default(), hook) {
 		t.Fatal("expected no failures")
 	}
-	if len(pool.visible) != 3 {
-		t.Fatalf("ran %d statements, want the tenant listing and two per-tenant statements", len(pool.visible))
+	if !hookCalled {
+		t.Fatal("expected injected null-company hook to be called")
+	}
+	if len(pool.visible) != 2 {
+		t.Fatalf("ran %d statements, want the tenant listing and one per-tenant update", len(pool.visible))
 	}
 	for i, visible := range pool.visible {
 		if !visible {

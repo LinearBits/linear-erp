@@ -7,10 +7,8 @@ export const MAX_PRODUCTION_FILE_LINES = 600;
  */
 export const FILE_SIZE_RATCHET = {
   'apps/erp/shell/public/data/modules.ts': 677,
-  'erpPlatform/api/platformApi.ts': 804,
   'modules/sales/price-tags/components/canvas/CanvasWorkspace.tsx': 938,
   'modules/sales/price-tags/components/canvas/ElementLayer.tsx': 1081,
-  'modules/sales/price-tags/components/design/DesignPanel.tsx': 1139,
   'modules/sales/price-tags/components/editor/StudioTools.tsx': 704,
   'modules/sales/price-tags/components/export/ExportDialogViews.tsx': 892,
   'modules/sales/price-tags/components/export/exportDialogModel.ts': 669,
@@ -21,8 +19,6 @@ export const FILE_SIZE_RATCHET = {
   'modules/sales/price-tags/components/label/LabelCanvas.tsx': 655,
   'modules/sales/price-tags/components/products/ImportDialog.tsx': 1029,
   'modules/sales/price-tags/components/products/ProductEditDialog.tsx': 732,
-  'modules/sales/price-tags/components/products/ProductsPanel.tsx': 798,
-  'modules/sales/price-tags/components/sheet/SheetPreview.tsx': 1198,
   'modules/sales/price-tags/gallery/TemplateGalleryPage.tsx': 771,
   'modules/sales/price-tags/lib/adBlocks.ts': 1005,
   'modules/sales/price-tags/lib/badges.ts': 725,
@@ -31,5 +27,4 @@ export const FILE_SIZE_RATCHET = {
   'modules/sales/price-tags/lib/preflight.ts': 896,
   'modules/sales/price-tags/lib/pricing.ts': 659,
   'modules/sales/price-tags/lib/svgExport.ts': 610,
-  'modules/sales/price-tags/store/persistence.ts': 1142,
 };
