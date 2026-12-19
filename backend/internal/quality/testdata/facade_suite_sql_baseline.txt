@@ -9,7 +9,3 @@ erp	people.job_applications
 erp	people.job_postings
 erp	people.training_courses
 erp	people.training_enrollments
-internal/platform/jobs	automation.workflow_executions
-internal/platform/jobs	commerce.cashier_sessions
-internal/platform/jobs	crmops.document_versions
-internal/platform/jobs	crmops.documents

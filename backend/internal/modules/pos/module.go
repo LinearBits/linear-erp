@@ -55,6 +55,12 @@ func (m *POSModule) RegisterJobs(jdeps pluginkit.BackgroundJobDeps, register fun
 	})
 }
 
+// RegisterNullCompanyCleanups contributes POS cashier session NULL-company
+// reporting to the platform session-cleanup job.
+func (m *POSModule) RegisterNullCompanyCleanups(register func(pluginkit.NullCompanyCleanupHook)) {
+	register(ReportNullCompanyLongRunningCashierSessions)
+}
+
 func (m *POSModule) RegisterFunctions(registry any) {
 	reg := functions.MustRegistry(registry, "pos")
 	service.RegisterFunctions(reg, m.svc, m.deps)

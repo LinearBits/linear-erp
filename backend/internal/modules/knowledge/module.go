@@ -3,8 +3,11 @@
 package knowledge
 
 import (
+	"context"
+
 	"github.com/LinearBits/linear-erp/internal/modules/knowledge/service"
 	"github.com/LinearBits/linear-erp/internal/modules/knowledge/types"
+	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 )
 
@@ -34,3 +37,15 @@ func (m *Module) Name() string { return types.ModuleID }
 
 // RegisterRoutes adds nothing: the entities are served by the generic entity API.
 func (m *Module) RegisterRoutes(any) {}
+
+// RegisterRetentionHooks contributes soft-deleted document cleanup to the
+// platform retention job.
+func (m *Module) RegisterRetentionHooks(deps pluginkit.RetentionDeps, register func(pluginkit.RetentionHook)) {
+	days := deps.FileRetentionDays
+	register(pluginkit.RetentionHook{
+		Name: "files",
+		Run: func(ctx context.Context, pool db.Pool) error {
+			return PurgeDeletedDocuments(ctx, deps.EffectivePool(pool), days)
+		},
+	})
+}

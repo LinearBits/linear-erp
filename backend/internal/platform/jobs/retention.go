@@ -21,12 +21,20 @@ import (
 
 var safeTableName = regexp.MustCompile(`^[a-z0-9_]+$`)
 
+// RetentionHook is a suite-owned retention subjob executed under the global
+// retention advisory lock and tenant bypass context.
+type RetentionHook struct {
+	Name string
+	Run  func(ctx context.Context, db dbpkg.Pool) error
+}
+
 // RetentionConfig controls the audit log, file, and soft-delete retention jobs.
 type RetentionConfig struct {
 	AuditRetentionDays      int
 	FileRetentionDays       int
 	SoftDeleteRetentionDays int // hard-delete rows where deleted_at is older than this (0 = skip)
 	Interval                time.Duration
+	ExtraSubjobs            []RetentionHook
 }
 
 type retentionSubjob struct {
@@ -137,18 +145,21 @@ func StartRetentionJobs(ctx context.Context, db dbpkg.Pool, cfg RetentionConfig,
 				{name: "audit", run: func() error {
 					return purgeOldAuditLogs(lockCtx, db, cfg.AuditRetentionDays, log)
 				}},
-				{name: "files", run: func() error {
-					return purgeDeletedDocuments(lockCtx, db, cfg.FileRetentionDays)
-				}},
 				{name: "document_locks", run: func() error {
 					return purgeExpiredDocumentLocks(lockCtx, db)
 				}},
 				{name: "stripe_events", run: func() error {
 					return purgeProcessedStripeEvents(lockCtx, db)
 				}},
-				{name: "workflow_runs", run: func() error {
-					return purgeWorkflowRunHistory(lockCtx, db, time.Now())
-				}},
+			}
+			for _, extra := range cfg.ExtraSubjobs {
+				hook := extra
+				if hook.Run == nil {
+					continue
+				}
+				subjobs = append(subjobs, retentionSubjob{name: hook.Name, run: func() error {
+					return hook.Run(lockCtx, db)
+				}})
 			}
 			if effectiveSoftDeleteRetentionDays > 0 {
 				subjobs = append(subjobs, retentionSubjob{name: "soft_delete", run: func() error {

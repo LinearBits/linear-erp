@@ -55,9 +55,42 @@ func startBackgroundJobs(
 ) (*jobs.Runner, error) {
 	runner := jobs.NewRunner()
 
+	var (
+		nullCompanyHooks []jobs.NullCompanyCleanupHook
+		retentionHooks   []jobs.RetentionHook
+	)
+	if moduleRegistry != nil {
+		retentionDeps := pluginkit.RetentionDeps{
+			Pool:              db,
+			FileRetentionDays: cfg.FileRetentionDays,
+		}
+		for _, m := range moduleRegistry.Modules() {
+			if ncr, ok := m.(pluginkit.NullCompanyCleanupRegistrar); ok {
+				ncr.RegisterNullCompanyCleanups(func(hook pluginkit.NullCompanyCleanupHook) {
+					if hook != nil {
+						nullCompanyHooks = append(nullCompanyHooks, jobs.NullCompanyCleanupHook(hook))
+					}
+				})
+			}
+			if rr, ok := m.(pluginkit.RetentionRegistrar); ok {
+				rr.RegisterRetentionHooks(retentionDeps, func(hook pluginkit.RetentionHook) {
+					if hook.Run != nil {
+						retentionHooks = append(retentionHooks, jobs.RetentionHook{
+							Name: hook.Name,
+							Run:  hook.Run,
+						})
+					}
+				})
+			}
+		}
+	}
+
 	erpMonitorsPub := &jobs.DomainEventPublisher{Bus: eventBus, Outbox: eventOutbox}
 	runner.Register("session-cleanup", func(ctx context.Context) {
-		jobs.StartSessionCleanup(ctx, entityRepo, db, 30*time.Minute, jobHealth, erpMonitorsPub)
+		jobs.StartSessionCleanup(
+			ctx, entityRepo, db, 30*time.Minute, jobHealth, erpMonitorsPub,
+			nullCompanyHooks...,
+		)
 	})
 
 	runner.Register("erp-domain-monitors", func(ctx context.Context) {
@@ -72,6 +105,7 @@ func startBackgroundJobs(
 			FileRetentionDays:       cfg.FileRetentionDays,
 			SoftDeleteRetentionDays: cfg.SoftDeleteRetentionDays,
 			Interval:                24 * time.Hour,
+			ExtraSubjobs:            retentionHooks,
 		}, jobHealth)
 	})
 
