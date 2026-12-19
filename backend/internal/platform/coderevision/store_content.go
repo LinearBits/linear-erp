@@ -20,8 +20,6 @@ func marshalContent(content any) (json.RawMessage, string, error) {
 
 func resourceTable(resourceType string) (string, bool) {
 	switch resourceType {
-	case ResourceWorkflow:
-		return "workflows", true
 	case ResourceTemplate:
 		return "templates", true
 	case ResourceDecisionTable:

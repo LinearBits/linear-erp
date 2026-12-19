@@ -8,10 +8,44 @@ import (
 
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
+
+func registerTestPublishTargets(store *Store) *Store {
+	execRequired := func(ctx context.Context, q db.DBTX, sql string, args ...any) error {
+		tag, err := q.Exec(ctx, sql, args...)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			return apperr.NotFoundMsg("published resource not found")
+		}
+		return nil
+	}
+	return store.
+		WithPublishTarget(ResourceLogic, func(ctx context.Context, q db.DBTX, _, resourceID, revisionID, _, _ string) error {
+			_, err := q.Exec(ctx, "UPDATE target_logic SET published_revision_id = $1 WHERE id = $2", revisionID, resourceID)
+			return err
+		}).
+		WithPublishTarget(ResourceWorkflow, func(ctx context.Context, q db.DBTX, _, resourceID, revisionID, _, _ string) error {
+			return execRequired(ctx, q, "UPDATE target_workflow SET published_revision_id = $1 WHERE id = $2", revisionID, resourceID)
+		}).
+		WithPublishTarget(ResourcePlatformLogicTemplate, func(ctx context.Context, q db.DBTX, _, resourceID, revisionID, _, _ string) error {
+			return execRequired(ctx, q, "UPDATE target_platform_logic_template SET published_revision_id = $1 WHERE id = $2", revisionID, resourceID)
+		}).
+		WithPublishTarget(ResourcePlatformWorkflowTemplate, func(ctx context.Context, q db.DBTX, _, resourceID, revisionID, _, _ string) error {
+			return execRequired(ctx, q, "UPDATE target_platform_workflow_template SET published_revision_id = $1 WHERE id = $2", revisionID, resourceID)
+		}).
+		WithPublishTarget(ResourceTenantLogicTemplate, func(ctx context.Context, q db.DBTX, _, resourceID, revisionID, _, _ string) error {
+			return execRequired(ctx, q, "UPDATE target_tenant_logic_template SET published_revision_id = $1 WHERE id = $2", revisionID, resourceID)
+		}).
+		WithPublishTarget(ResourceTenantWorkflowTemplate, func(ctx context.Context, q db.DBTX, _, resourceID, revisionID, _, _ string) error {
+			return execRequired(ctx, q, "UPDATE target_tenant_workflow_template SET published_revision_id = $1 WHERE id = $2", revisionID, resourceID)
+		})
+}
 
 func TestMarshalContentHashesCanonicalJSON(t *testing.T) {
 	raw, hash, err := marshalContent(map[string]any{"name": "demo", "enabled": true})
@@ -44,10 +78,13 @@ func TestResourceScopeAndTableHelpers(t *testing.T) {
 	if nullable("") != nil || nullable("x") != "x" || nullableScopeID("") != nil || nullableScopeID("tenant-1") != "tenant-1" {
 		t.Fatal("nullable helpers mismatch")
 	}
-	for _, rt := range []string{ResourceWorkflow, ResourceTemplate, ResourceDecisionTable} {
+	for _, rt := range []string{ResourceTemplate, ResourceDecisionTable} {
 		if table, ok := resourceTable(rt); !ok || table == "" {
 			t.Fatalf("resourceTable(%q)=%q,%v", rt, table, ok)
 		}
+	}
+	if _, ok := resourceTable(ResourceWorkflow); ok {
+		t.Fatal("expected ResourceWorkflow to use a registered PublishTarget instead of resourceTable")
 	}
 	if _, ok := resourceTable("unknown"); ok {
 		t.Fatal("unexpected table for unknown resource")
@@ -60,21 +97,21 @@ func TestSetPublishedRevisionResourceMatrix(t *testing.T) {
 		resourceID   string
 		wantSQL      string
 	}{
-		{ResourceLogic, "logic.key", "UPDATE workflows"},
-		{ResourcePlatformLogicTemplate, "plt-1", "UPDATE platform_logic_templates"},
-		{ResourcePlatformWorkflowTemplate, "pwt-1", "UPDATE platform_workflow_templates"},
-		{ResourceTenantLogicTemplate, "tlt-1", "UPDATE tenant_logic_templates"},
-		{ResourceTenantWorkflowTemplate, "twt-1", "UPDATE tenant_workflow_templates"},
+		{ResourceLogic, "logic.key", "UPDATE target_logic"},
+		{ResourcePlatformLogicTemplate, "plt-1", "UPDATE target_platform_logic_template"},
+		{ResourcePlatformWorkflowTemplate, "pwt-1", "UPDATE target_platform_workflow_template"},
+		{ResourceTenantLogicTemplate, "tlt-1", "UPDATE target_tenant_logic_template"},
+		{ResourceTenantWorkflowTemplate, "twt-1", "UPDATE target_tenant_workflow_template"},
 		{ResourceFeatureFlagBundle, "platform", "UPDATE platform_feature_flag_bundles"},
 		{ResourcePluginSettings, "settings-1", "UPDATE tenant_plugin_settings"},
-		{ResourceWorkflow, "wf-1", "UPDATE workflows"},
+		{ResourceWorkflow, "wf-1", "UPDATE target_workflow"},
 		{ResourceTemplate, "tpl-1", "UPDATE templates"},
 		{ResourceDecisionTable, "dt-1", "UPDATE decision_tables"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.resourceType+"/"+tc.resourceID, func(t *testing.T) {
 			pool := &fakePool{execTag: pgconn.NewCommandTag("UPDATE 1")}
-			store := NewStore(pool, testutil.NoOpTxManager{})
+			store := registerTestPublishTargets(NewStore(pool, testutil.NoOpTxManager{}))
 			err := store.setPublishedRevision(context.Background(), tc.resourceType, tc.resourceID, "rev-1", "tenant-1", "company-1")
 			if err != nil {
 				t.Fatalf("setPublishedRevision: %v", err)
@@ -86,7 +123,7 @@ func TestSetPublishedRevisionResourceMatrix(t *testing.T) {
 	}
 
 	pool := &fakePool{execTag: pgconn.NewCommandTag("UPDATE 0")}
-	store := NewStore(pool, testutil.NoOpTxManager{})
+	store := registerTestPublishTargets(NewStore(pool, testutil.NoOpTxManager{}))
 	if err := store.setPublishedRevision(context.Background(), ResourceWorkflow, "wf-404", "rev-1", "tenant-1", "company-1"); !apperr.IsNotFound(err) {
 		t.Fatalf("expected not found on zero rows, got %v", err)
 	}

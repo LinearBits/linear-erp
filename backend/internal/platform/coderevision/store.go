@@ -29,17 +29,35 @@ func logRevisionFailure(ctx context.Context, event, location, step, resourceType
 	)
 }
 
+// PublishTargetFunc updates the resource row that owns a published revision
+// pointer. It runs inside the caller's approval transaction via q.
+type PublishTargetFunc func(ctx context.Context, q db.DBTX, resourceType, resourceID, revisionID, tenantID, companyID string) error
+
 // Store persists and lists code revisions.
 type Store struct {
-	pool  db.Pool
-	txMgr db.TxManager
-	authz plugincaps.AuthorizationPort
+	pool           db.Pool
+	txMgr          db.TxManager
+	authz          plugincaps.AuthorizationPort
+	publishTargets map[string]PublishTargetFunc
 }
 
 // NewStore returns a Store over pool that runs each multi-statement mutation
 // in one transaction of txMgr.
 func NewStore(pool db.Pool, txMgr db.TxManager) *Store {
 	return &Store{pool: pool, txMgr: txMgr}
+}
+
+// WithPublishTarget registers a suite-owned handler that flips the published
+// pointer for resourceType without coderevision naming suite tables in SQL.
+func (s *Store) WithPublishTarget(resourceType string, fn PublishTargetFunc) *Store {
+	if fn == nil {
+		return s
+	}
+	if s.publishTargets == nil {
+		s.publishTargets = make(map[string]PublishTargetFunc)
+	}
+	s.publishTargets[resourceType] = fn
+	return s
 }
 
 // WithAuthz injects the AuthorizationPort used for submit/approve/view gating.
@@ -116,6 +134,15 @@ func (s *Store) setPublishedRevision(ctx context.Context, resourceType, resource
 	// What this writes changes what a rule runs: an evaluation later in the
 	// same operation must read it again.
 	defer rulecache.Forget(ctx)
+	if fn := s.publishTargets[resourceType]; fn != nil {
+		if err := fn(ctx, s.querier(ctx), resourceType, resourceID, revisionID, tenantID, companyID); err != nil {
+			if !apperr.IsNotFound(err) {
+				logRevisionFailure(ctx, "coderevision.set_published_failed", "coderevision.Store.setPublishedRevision", "exec", resourceType, resourceID, err)
+			}
+			return err
+		}
+		return nil
+	}
 	exec := func(q string, args ...any) error {
 		tag, err := s.querier(ctx).Exec(ctx, q, args...)
 		if err != nil {
@@ -128,33 +155,6 @@ func (s *Store) setPublishedRevision(ctx context.Context, resourceType, resource
 		return nil
 	}
 	switch resourceType {
-	case ResourceLogic:
-		// A logic rule keeps a workflows row only when it has a graph or entity
-		// links; decision-table-only rules have none, and the revision itself
-		// records what is live. So zero rows is not a scope mismatch here.
-		const q = `UPDATE workflows SET published_revision_id = $1, logic_status = 'published', updated_at = NOW()
-			WHERE logic_key = $2 AND kind = 'logic' AND tenant_id = $3 AND company_id = $4 AND deleted_at IS NULL`
-		if _, err := s.querier(ctx).Exec(ctx, q, revisionID, resourceID, tenantID, companyID); err != nil {
-			logRevisionFailure(ctx, "coderevision.set_published_failed", "coderevision.Store.setPublishedRevision", "exec", resourceType, resourceID, err)
-			return err
-		}
-		return nil
-	case ResourcePlatformLogicTemplate:
-		const q = `UPDATE platform_logic_templates SET published_revision_id = $1, draft_status = 'published', status = 'published', updated_at = NOW()
-			WHERE id = $2 AND deleted_at IS NULL`
-		return exec(q, revisionID, resourceID)
-	case ResourcePlatformWorkflowTemplate:
-		const q = `UPDATE platform_workflow_templates SET published_revision_id = $1, draft_status = 'published', status = 'published', updated_at = NOW()
-			WHERE id = $2 AND deleted_at IS NULL`
-		return exec(q, revisionID, resourceID)
-	case ResourceTenantLogicTemplate:
-		const q = `UPDATE tenant_logic_templates SET published_revision_id = $1, draft_status = 'published', status = 'published', updated_at = NOW()
-			WHERE id = $2 AND tenant_id = $3 AND deleted_at IS NULL`
-		return exec(q, revisionID, resourceID, tenantID)
-	case ResourceTenantWorkflowTemplate:
-		const q = `UPDATE tenant_workflow_templates SET published_revision_id = $1, draft_status = 'published', status = 'published', updated_at = NOW()
-			WHERE id = $2 AND tenant_id = $3 AND deleted_at IS NULL`
-		return exec(q, revisionID, resourceID, tenantID)
 	case ResourceFeatureFlagBundle:
 		if resourceID == "platform" {
 			const q = `UPDATE platform_feature_flag_bundles SET published_revision_id = $1, draft_status = 'published', updated_at = NOW() WHERE id = 'platform'`

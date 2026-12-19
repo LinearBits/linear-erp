@@ -111,7 +111,7 @@ func TestApprove_RejectsSameSubmitter(t *testing.T) {
 func TestPublishOwn_PublishesTheSubmittersRevision(t *testing.T) {
 	rev := baseRevision()
 	pool := &fakePool{getRow: fakeRow{rev: rev}, execTag: pgconn.NewCommandTag("UPDATE 1")}
-	store := NewStore(pool, testutil.NoOpTxManager{})
+	store := registerTestPublishTargets(NewStore(pool, testutil.NoOpTxManager{}))
 	ctx := tenant.WithScope(context.Background(), tenant.Scope{
 		UserID: "user-submitter", TenantID: "tenant-1", Role: "tenant_admin",
 	})
@@ -153,7 +153,7 @@ func TestPublishOwn_RejectsOtherUsersAndMissingPermission(t *testing.T) {
 func TestWithdraw_OnlyTheSubmittersPendingRevision(t *testing.T) {
 	rev := baseRevision()
 	pool := &fakePool{getRow: fakeRow{rev: rev}, execTag: pgconn.NewCommandTag("UPDATE 1")}
-	store := NewStore(pool, testutil.NoOpTxManager{})
+	store := registerTestPublishTargets(NewStore(pool, testutil.NoOpTxManager{}))
 
 	other := tenant.WithScope(context.Background(), tenant.Scope{
 		UserID: "user-other", TenantID: "tenant-1", Role: "tenant_admin",

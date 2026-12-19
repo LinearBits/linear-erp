@@ -33,6 +33,7 @@ func TestGenericRevisionRoutesArePlatformOperatorOnly(t *testing.T) {
 		revisionResource+"."+plugincaps.ActionPublish,
 		revisionResource+"."+plugincaps.ActionApprove,
 	))
+	registerTestPublishTargets(handler.store)
 	router := chi.NewRouter()
 	handler.Mount(router)
 
