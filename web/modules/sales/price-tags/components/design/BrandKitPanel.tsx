@@ -46,12 +46,14 @@ const PALETTE_FIELDS: ReadonlyArray<{
   { id: 'accent', label: 'Offer' },
 ];
 
+import { accountLocalKey, readAccountLocalItem } from '@/lib/persistence/moduleState';
+
 const OPEN_STORAGE_KEY = 'lb.erp.price-tags.brand-kit-open:v1';
 
 function loadOpen(): boolean {
   try {
     if (typeof window === 'undefined') return false;
-    return window.localStorage.getItem(OPEN_STORAGE_KEY) === '1';
+    return readAccountLocalItem(window.localStorage, OPEN_STORAGE_KEY) === '1';
   } catch {
     return false;
   }
@@ -59,7 +61,7 @@ function loadOpen(): boolean {
 
 function saveOpen(open: boolean): void {
   try {
-    window.localStorage.setItem(OPEN_STORAGE_KEY, open ? '1' : '0');
+    window.localStorage.setItem(accountLocalKey(OPEN_STORAGE_KEY), open ? '1' : '0');
   } catch {
     // Storage can be blocked; the panel simply is not remembered open.
   }

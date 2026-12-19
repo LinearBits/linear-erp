@@ -9,28 +9,14 @@ import {
   type KeyboardEvent,
 } from 'react';
 import type { JSX } from 'react';
-import {
-  BadgePercent,
-  FileUp,
-  ImagePlus,
-  Package,
-  PackageOpen,
-  Plus,
-  SearchX,
-  Sparkles,
-  Trash2,
-  Upload,
-  Wand2,
-  X,
-} from 'lucide-react';
+import { Package, PackageOpen, Plus, Sparkles, Upload } from 'lucide-react';
 import { usePageKeys } from '@erp/components/pageKeys';
-import { countOf, formatCount } from '@erp/kit/format';
+import { countOf } from '@erp/kit/format';
 import { announce } from '@linearbits/sdk/ui';
 import type { Product } from '../../types';
 import { orderedProducts, useProjectStore } from '../../store/projectStore';
 import { sampleProducts } from '../../store/defaults';
 import { copiesFor } from '../../lib/sheetItems';
-import { tooltipProps } from '../app/useTooltip';
 import {
   copiesKeyStep,
   focusAfterRemoval,
@@ -38,8 +24,6 @@ import {
   isProductViewMode,
   newProduct,
   nextRowIndex,
-  productCopy,
-  productFigures,
   searchListing,
   resultSummary,
   selectRange,
@@ -51,72 +35,26 @@ import {
   type ProductViewMode,
 } from './productList';
 import { dragHasFiles, productsDragKind, productsDropAction } from '../design/designPanelModel';
-import { AdjustPricesPopover } from './AdjustPricesPopover';
-import { ExportProductsPopover } from './ExportProductsPopover';
 import { ProductEditDialog } from './ProductEditDialog';
 import { ProductEditForm } from './ProductEditForm';
 import { GeneratePopover } from './GeneratePopover';
-import { ProductCard, ProductCompactRow, ProductRow } from './ProductListViews';
+import { ProductsFooterBar, type UndoNotice } from './ProductsFooterBar';
+import {
+  ProductsDropCard,
+  SORT_STORAGE_KEY,
+  VIEW_MODE_STORAGE_KEY,
+  loadChoice,
+  saveChoice,
+} from './productsPanelHelpers';
+import { ProductsResultsView } from './ProductsResultsView';
 import { CatalogImportContext } from './catalogImportContext';
 import { ProductPages, useProductPages } from './ProductPages';
 import { ProductsHeader, ProductsListControls } from './ProductsToolbar';
 import '../design/designPanel.css';
 import './products.css';
 
-export { GeneratePopover, ProductEditForm };
-
-const SORT_STORAGE_KEY = 'lb.erp.price-tags.product-sort:v1';
-const VIEW_MODE_STORAGE_KEY = 'lb.erp.price-tags.product-view-mode:v1';
-
-/** A list choice remembered in this browser, or the fallback when storage is blocked. */
-function loadChoice<T extends string>(
-  key: string,
-  accepts: (value: unknown) => value is T,
-  fallback: T,
-): T {
-  try {
-    if (typeof window === 'undefined') return fallback;
-    const stored = window.localStorage.getItem(key);
-    return accepts(stored) ? stored : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-function saveChoice(key: string, value: string): void {
-  try {
-    window.localStorage.setItem(key, value);
-  } catch {
-    // Storage can be blocked; the choice simply is not remembered.
-  }
-}
-
+export { GeneratePopover, ProductEditForm, ProductsDropCard };
 export { downloadProductsCsv } from './productsExport';
-
-interface UndoNotice {
-  text: string;
-  snapshot: unknown;
-}
-
-/** What a file drag over the panel will do, shown while it is held there. */
-export function ProductsDropCard({ kind }: { kind: 'photos' | 'prices' }): JSX.Element {
-  const photos = kind === 'photos';
-  return (
-    <div className="products-panel__drop" aria-hidden="true">
-      <div className="products-panel__drop-card">
-        <span className="import-drop__icon">
-          {photos ? <ImagePlus size={20} /> : <FileUp size={20} />}
-        </span>
-        <strong>{photos ? 'Drop photos to match them' : 'Drop a price list to import it'}</strong>
-        <span>
-          {photos
-            ? 'By barcode, SKU or product name in each file name'
-            : 'A CSV or TSV from Excel, Google Sheets or your POS'}
-        </span>
-      </div>
-    </div>
-  );
-}
 
 export function ProductsPanel({
   onOpenImport,
@@ -558,230 +496,57 @@ export function ProductsPanel({
           </div>
         </div>
       ) : (
-        <div
-          id={`${baseId}-list`}
-          className="products-panel__list"
-          role="list"
-          aria-label="Products"
-          aria-describedby={listHintId}
-        >
-          <p id={listHintId} className="lp-sr-only">
-            Use the up and down arrow keys to move between products, Enter to edit, X to select,
-            Delete to remove the selected products, and plus or minus to change print copies.
-          </p>
-          {matching.length === 0 && (
-            <div className="products-panel__no-results" role="status">
-              <span className="products-panel__empty-icon" aria-hidden="true">
-                <SearchX size={20} />
-              </span>
-              <strong>No matches for “{listedSearch.trim()}”</strong>
-              <p>Try a product name, SKU, barcode or category.</p>
-              <button type="button" className="button button--small" onClick={clearSearch}>
-                Clear search
-              </button>
-            </div>
-          )}
-          {viewMode === 'grid' ? (
-            <div className="products-panel__grid">
-              {visible.map((product) => (
-                <ProductCard
-                  key={product.id}
-                  product={product}
-                  figures={productFigures(product, settings, tagCounts)}
-                  settings={settings}
-                  selected={selected.has(product.id)}
-                  onToggleSelect={(extend) => toggleRowSelection(product.id, extend)}
-                  onOpenDialog={() => setDialogProductId(product.id)}
-                  onDuplicate={() => setDialogProductId(addProduct(productCopy(product, products)))}
-                />
-              ))}
-            </div>
-          ) : viewMode === 'compact' ? (
-            <div className="products-panel__compact-list">
-              {visible.map((product) => (
-                <ProductCompactRow
-                  key={product.id}
-                  product={product}
-                  figures={productFigures(product, settings, tagCounts)}
-                  settings={settings}
-                  selected={selected.has(product.id)}
-                  onToggleSelect={(extend) => toggleRowSelection(product.id, extend)}
-                  onOpenDialog={() => setDialogProductId(product.id)}
-                />
-              ))}
-            </div>
-          ) : (
-            <div className="products-panel__rows">
-              {visible.map((product, index) => {
-                const expanded = product.id === expandedId;
-                const formId = `${baseId}-form-${product.id}`;
-                return (
-                  <ProductRow
-                    key={product.id}
-                    product={product}
-                    figures={productFigures(product, settings, tagCounts)}
-                    settings={settings}
-                    selected={selected.has(product.id)}
-                    expanded={expanded}
-                    outsideSearch={!matchIds.has(product.id)}
-                    search={listedSearch}
-                    tabbable={index === activeIndex}
-                    formId={formId}
-                    rowRef={(element) => {
-                      if (element) rowRefs.current.set(product.id, element);
-                      else rowRefs.current.delete(product.id);
-                    }}
-                    onFocus={() => setFocusIndex(index)}
-                    onKeyDown={(event) => onRowKeyDown(event, index, product)}
-                    onSummaryClick={(event) => {
-                      if (event.shiftKey) {
-                        toggleRowSelection(product.id, true);
-                        return;
-                      }
-                      setNewProductId(null);
-                      setExpandedId(expanded ? null : product.id);
-                    }}
-                    onToggleSelect={(extend) => toggleRowSelection(product.id, extend)}
-                    onOpenDialog={() => setDialogProductId(product.id)}
-                  >
-                    {expanded && (
-                      <ProductEditForm
-                        id={formId}
-                        product={product}
-                        autoFocusName={product.id === newProductId}
-                        onOpenDialog={() => setDialogProductId(product.id)}
-                        onDuplicated={(id) => {
-                          setNewProductId(id);
-                          setExpandedId(id);
-                        }}
-                        onDeleted={(removed) => {
-                          setExpandedId(null);
-                          rememberUndo(`Deleted “${removed.name || 'product'}”.`);
-                        }}
-                      />
-                    )}
-                  </ProductRow>
-                );
-              })}
-            </div>
-          )}
-        </div>
+        <ProductsResultsView
+          baseId={baseId}
+          listHintId={listHintId}
+          viewMode={viewMode}
+          listedSearch={listedSearch}
+          matchingCount={matching.length}
+          visible={visible}
+          products={products}
+          settings={settings}
+          tagCounts={tagCounts}
+          selected={selected}
+          expandedId={expandedId}
+          newProductId={newProductId}
+          matchIds={matchIds}
+          activeIndex={activeIndex}
+          rowRefs={rowRefs}
+          clearSearch={clearSearch}
+          toggleRowSelection={toggleRowSelection}
+          setDialogProductId={setDialogProductId}
+          addProduct={addProduct}
+          setFocusIndex={setFocusIndex}
+          onRowKeyDown={onRowKeyDown}
+          setNewProductId={setNewProductId}
+          setExpandedId={setExpandedId}
+          rememberUndo={rememberUndo}
+        />
       )}
 
-      {ordered.length > 0 || notice ? (
-        <div className="products-panel__footer" data-print="hide">
-          {notice ? (
-            <div className="lp-note lp-note--neutral" role="status">
-              <span className="lp-note__body">
-                <span>{notice.text}</span>
-                {historyTop === notice.snapshot ? (
-                  <button type="button" className="lp-note__action" onClick={undoNotice}>
-                    Undo
-                  </button>
-                ) : null}
-              </span>
-              <button
-                type="button"
-                className="lp-note__dismiss"
-                aria-label="Dismiss message"
-                {...tooltipProps('Dismiss')}
-                onClick={() => setNotice(null)}
-              >
-                <X size={12} aria-hidden="true" />
-              </button>
-            </div>
-          ) : null}
-          {generateOpen && !generateHint && (
-            <GeneratePopover
-              selectedIds={selectedIds}
-              onDone={(generated) => {
-                setGenerateOpen(false);
-                if (generated > 0) {
-                  setSelected(new Set());
-                  rememberUndo(`Generated ${countOf(generated, 'tag')} on the canvas.`);
-                }
-              }}
-            />
-          )}
-          {exportOpen && ordered.length > 0 ? (
-            <ExportProductsPopover
-              onDone={(text) => {
-                setExportOpen(false);
-                exportButtonRef.current?.focus();
-                // Nothing changed in the project, so the notice has no undo.
-                if (text) setNotice({ text, snapshot: null });
-              }}
-            />
-          ) : null}
-          {adjustOpen && selectedCount > 0 ? (
-            <AdjustPricesPopover
-              selectedIds={selectedIds}
-              onDone={(text) => {
-                setAdjustOpen(false);
-                adjustButtonRef.current?.focus();
-                if (text) rememberUndo(text);
-              }}
-            />
-          ) : null}
-          {selectedCount > 0 ? (
-            <div className="products-panel__selection">
-              <span>
-                <strong>{formatCount(selectedCount)}</strong> selected
-              </span>
-              <button
-                ref={adjustButtonRef}
-                type="button"
-                className="products-panel__selection-action"
-                aria-expanded={adjustOpen}
-                title="Raise, lower or set prices, or start and end a sale"
-                onClick={() => {
-                  setGenerateOpen(false);
-                  setAdjustOpen((open) => !open);
-                }}
-              >
-                <BadgePercent size={14} aria-hidden="true" />
-                Adjust prices
-              </button>
-              <button
-                type="button"
-                className="products-panel__icon-button products-panel__icon-button--danger"
-                aria-label={`Delete ${countOf(selectedCount, 'selected product')}`}
-                {...tooltipProps('Delete selected', 'del')}
-                onClick={deleteFromBar}
-              >
-                <Trash2 size={14} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                className="products-panel__icon-button"
-                aria-label="Clear selection"
-                {...tooltipProps('Clear selection', 'esc')}
-                onClick={clearSelectionFromBar}
-              >
-                <X size={14} aria-hidden="true" />
-              </button>
-            </div>
-          ) : null}
-          {ordered.length > 0 ? (
-            <button
-              type="button"
-              className="button button--primary"
-              disabled={Boolean(generateHint)}
-              title={generateHint}
-              aria-expanded={generateOpen}
-              onClick={() => {
-                setAdjustOpen(false);
-                setGenerateOpen((open) => !open);
-              }}
-            >
-              <Wand2 size={14} aria-hidden="true" />
-              {selectedCount > 0
-                ? `Generate tags for ${formatCount(selectedCount)}`
-                : 'Generate tags'}
-            </button>
-          ) : null}
-        </div>
-      ) : null}
+      <ProductsFooterBar
+        orderedCount={ordered.length}
+        notice={notice}
+        historyTop={historyTop}
+        undoNotice={undoNotice}
+        dismissNotice={() => setNotice(null)}
+        generateOpen={generateOpen}
+        setGenerateOpen={setGenerateOpen}
+        generateHint={generateHint}
+        selectedIds={selectedIds}
+        selectedCount={selectedCount}
+        setSelected={setSelected}
+        rememberUndo={rememberUndo}
+        exportOpen={exportOpen}
+        setExportOpen={setExportOpen}
+        exportButtonRef={exportButtonRef}
+        setNotice={setNotice}
+        adjustOpen={adjustOpen}
+        setAdjustOpen={setAdjustOpen}
+        adjustButtonRef={adjustButtonRef}
+        deleteFromBar={deleteFromBar}
+        clearSelectionFromBar={clearSelectionFromBar}
+      />
       <ProductEditDialog
         key={dialogProductId ?? 'closed'}
         open={dialogProductId !== null}

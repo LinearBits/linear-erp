@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { accountLocalKey, readAccountLocalItem } from '@/lib/persistence/moduleState';
 
 export type GridStyle = 'dots' | 'lines' | 'hidden';
 
@@ -22,7 +23,7 @@ function loadCanvasPreferences(): CanvasPreferences {
   if (typeof window === 'undefined') return DEFAULT_CANVAS_PREFERENCES;
   try {
     const parsed = JSON.parse(
-      window.localStorage.getItem(CANVAS_PREFERENCES_KEY) ?? 'null',
+      readAccountLocalItem(window.localStorage, CANVAS_PREFERENCES_KEY) ?? 'null',
     ) as Partial<CanvasPreferences> | null;
     return {
       gridStyle:
@@ -80,7 +81,7 @@ export function updateCanvasPreferences(
   if (next === current) return;
   current = next;
   try {
-    window.localStorage.setItem(CANVAS_PREFERENCES_KEY, JSON.stringify(next));
+    window.localStorage.setItem(accountLocalKey(CANVAS_PREFERENCES_KEY), JSON.stringify(next));
   } catch {
     // Blocked or full storage: the preference still holds for this visit.
   }
