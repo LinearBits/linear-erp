@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/LinearBits/linear-bits/shared/pgkit"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/store"
 )
@@ -110,9 +111,17 @@ func (r *BaseRepository[T]) Sum(
 		where = append(where, fmt.Sprintf("company_id = $%d", len(args)))
 	}
 	where, args = appendSafeFilterClauses(where, args, filters)
-	q := fmt.Sprintf("SELECT COALESCE(SUM(%s), 0) FROM %s WHERE %s", col, r.table, strings.Join(where, " AND "))
+	colIdent, err := pgkit.Ident(col)
+	if err != nil {
+		return 0, err
+	}
+	tbl, err := pgkit.QuoteTableRef(r.table)
+	if err != nil {
+		return 0, err
+	}
+	q := pgkit.FormatSQL("SELECT COALESCE(SUM(%s), 0) FROM %s WHERE %s", colIdent, tbl, pgkit.LiteralSQL(strings.Join(where, " AND "))).SQL()
 	var sum float64
-	err := Querier(ctx, r.db).QueryRow(ctx, q, args...).Scan(&sum)
+	err = Querier(ctx, r.db).QueryRow(ctx, q, args...).Scan(&sum)
 	if err != nil {
 		logging.InfraEvent(
 			ctx,
@@ -143,9 +152,13 @@ func (r *BaseRepository[T]) Exists(ctx context.Context, tenantID, companyID, id 
 		args = append(args, companyID)
 		where += fmt.Sprintf(" AND company_id = $%d", len(args))
 	}
-	q := fmt.Sprintf("SELECT EXISTS(SELECT 1 FROM %s WHERE %s)", r.table, where)
+	tbl, err := pgkit.QuoteTableRef(r.table)
+	if err != nil {
+		return false, err
+	}
+	q := pgkit.FormatSQL("SELECT EXISTS(SELECT 1 FROM %s WHERE %s)", tbl, pgkit.LiteralSQL(where)).SQL()
 	var ok bool
-	err := Querier(ctx, r.db).QueryRow(ctx, q, args...).Scan(&ok)
+	err = Querier(ctx, r.db).QueryRow(ctx, q, args...).Scan(&ok)
 	if err != nil {
 		logging.InfraEvent(
 			ctx,

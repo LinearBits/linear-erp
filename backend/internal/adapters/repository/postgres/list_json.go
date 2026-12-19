@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/LinearBits/linear-bits/shared/pgkit"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 )
 
@@ -53,12 +54,18 @@ func ListJSON(ctx context.Context, q db.DBTX, opts ListJSONOpts) ([]json.RawMess
 		offset = 0
 	}
 
-	limitPos := len(opts.Args) + 1
-	offsetPos := len(opts.Args) + 2
-	sql := fmt.Sprintf(
-		`SELECT row_to_json(t), (SELECT count(*) FROM %s WHERE %s) FROM %s t WHERE %s ORDER BY %s LIMIT $%d OFFSET $%d`,
-		table, where, table, where, orderBy, limitPos, offsetPos,
-	)
+	tbl, err := pgkit.QuoteTableRef(table)
+	if err != nil {
+		return nil, 0, err
+	}
+	whereFrag := pgkit.LiteralSQL(where)
+	orderFrag := pgkit.LiteralSQL(orderBy)
+	limitPos := pgkit.LiteralSQL(fmt.Sprintf("%d", len(opts.Args)+1))
+	offsetPos := pgkit.LiteralSQL(fmt.Sprintf("%d", len(opts.Args)+2))
+	sql := pgkit.FormatSQL(
+		`SELECT row_to_json(t), (SELECT count(*) FROM %s WHERE %s) FROM %s t WHERE %s ORDER BY %s LIMIT $%s OFFSET $%s`,
+		tbl, whereFrag, tbl, whereFrag, orderFrag, limitPos, offsetPos,
+	).SQL()
 	args := append(append([]any{}, opts.Args...), limit, offset)
 
 	rows, err := q.Query(ctx, sql, args...)
@@ -73,7 +80,8 @@ func ListJSON(ctx context.Context, q db.DBTX, opts ListJSONOpts) ([]json.RawMess
 	// The total rides on the rows: a page past the last row has none, so it
 	// is counted on its own (as EntityStore.ListJSON does).
 	if len(raw) == 0 && offset > 0 {
-		if err := q.QueryRow(ctx, fmt.Sprintf("SELECT count(*) FROM %s WHERE %s", table, where), opts.Args...).Scan(&total); err != nil {
+		countSQL := pgkit.FormatSQL("SELECT count(*) FROM %s WHERE %s", tbl, whereFrag).SQL()
+		if err := q.QueryRow(ctx, countSQL, opts.Args...).Scan(&total); err != nil {
 			return nil, 0, err
 		}
 	}

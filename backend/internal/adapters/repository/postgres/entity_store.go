@@ -232,38 +232,45 @@ func (s *EntityStore) ListJSON(ctx context.Context, opts EntityListOptions) ([]j
 	limitPos := len(args) - 1
 	offsetPos := len(args)
 
+	tbl, err := pgkit.QuoteTableRef(s.table)
+	if err != nil {
+		return nil, 0, err
+	}
+	whereFrag := pgkit.LiteralSQL(where)
+	orderFrag := pgkit.LiteralSQL(orderBy)
+	limitFrag := pgkit.LiteralSQL(fmt.Sprintf("%d", limitPos))
+	offsetFrag := pgkit.LiteralSQL(fmt.Sprintf("%d", offsetPos))
 	var sql string
 	colList := strings.TrimSpace(strings.Join(opts.Columns, ", "))
 	if colList == "" {
 		if opts.IncludeTotal {
-			sql = fmt.Sprintf(
-				`SELECT row_to_json(t), (SELECT count(*) FROM %s %s) FROM %s t %s ORDER BY %s LIMIT $%d OFFSET $%d`,
-				s.table, where, s.table, where, orderBy, limitPos, offsetPos,
-			)
+			sql = pgkit.FormatSQL(
+				`SELECT row_to_json(t), (SELECT count(*) FROM %s %s) FROM %s t %s ORDER BY %s LIMIT $%s OFFSET $%s`,
+				tbl, whereFrag, tbl, whereFrag, orderFrag, limitFrag, offsetFrag,
+			).SQL()
 		} else {
-			sql = fmt.Sprintf(
-				`SELECT row_to_json(t) FROM %s t %s ORDER BY %s LIMIT $%d OFFSET $%d`,
-				s.table, where, orderBy, limitPos, offsetPos,
-			)
+			sql = pgkit.FormatSQL(
+				`SELECT row_to_json(t) FROM %s t %s ORDER BY %s LIMIT $%s OFFSET $%s`,
+				tbl, whereFrag, orderFrag, limitFrag, offsetFrag,
+			).SQL()
 		}
-	} else if opts.IncludeTotal {
-		lock := ""
-		if opts.ForUpdate {
-			lock = " FOR UPDATE"
-		}
-		sql = fmt.Sprintf(
-			`SELECT row_to_json(t), (SELECT count(*) FROM %s %s) FROM (SELECT %s FROM %s %s ORDER BY %s LIMIT $%d OFFSET $%d%s) t`,
-			s.table, where, colList, s.table, where, orderBy, limitPos, offsetPos, lock,
-		)
 	} else {
-		lock := ""
+		lock := pgkit.LiteralSQL("")
 		if opts.ForUpdate {
-			lock = " FOR UPDATE"
+			lock = pgkit.LiteralSQL(" FOR UPDATE")
 		}
-		sql = fmt.Sprintf(
-			`SELECT row_to_json(t) FROM (SELECT %s FROM %s %s ORDER BY %s LIMIT $%d OFFSET $%d%s) t`,
-			colList, s.table, where, orderBy, limitPos, offsetPos, lock,
-		)
+		colFrag := pgkit.LiteralSQL(colList)
+		if opts.IncludeTotal {
+			sql = pgkit.FormatSQL(
+				`SELECT row_to_json(t), (SELECT count(*) FROM %s %s) FROM (SELECT %s FROM %s %s ORDER BY %s LIMIT $%s OFFSET $%s%s) t`,
+				tbl, whereFrag, colFrag, tbl, whereFrag, orderFrag, limitFrag, offsetFrag, lock,
+			).SQL()
+		} else {
+			sql = pgkit.FormatSQL(
+				`SELECT row_to_json(t) FROM (SELECT %s FROM %s %s ORDER BY %s LIMIT $%s OFFSET $%s%s) t`,
+				colFrag, tbl, whereFrag, orderFrag, limitFrag, offsetFrag, lock,
+			).SQL()
+		}
 	}
 
 	rows, err := s.Querier(ctx).Query(ctx, sql, args...)
