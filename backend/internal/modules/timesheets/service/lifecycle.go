@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"maps"
 	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
@@ -38,6 +39,7 @@ func (s *Service) SubmitTimesheet(ctx context.Context, data map[string]any) erro
 		return err
 	}
 	policyCtx, decisions := logicinvoke.WithDecisions(ctx)
+	policyData := data
 	if conv.ToFloat64(data["total_hours"]) <= 0 && s.deps.CRUD != nil {
 		if id := strings.TrimSpace(conv.AsString(data["id"])); id != "" {
 			entries, listErr := s.deps.CRUD.ListData(ctx, "TimesheetEntry", map[string]any{"timesheet_id": id, "__skip_total": true}, maxTimesheetEntries, 0)
@@ -45,11 +47,12 @@ func (s *Service) SubmitTimesheet(ctx context.Context, data map[string]any) erro
 				return listErr
 			}
 			if total := approvalHours(entries); total > 0 {
-				data["total_hours"] = total
+				policyData = maps.Clone(data)
+				policyData["total_hours"] = total
 			}
 		}
 	}
-	overtimeOutcome, err := evaluateTimesheetOvertimePolicy(policyCtx, data)
+	overtimeOutcome, err := evaluateTimesheetOvertimePolicy(policyCtx, policyData)
 	if err != nil {
 		return err
 	}

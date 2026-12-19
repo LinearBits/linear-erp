@@ -26,11 +26,11 @@ export function ErpHomePulse({
     <section
       data-erp-hue={hueForCategory(category)}
       aria-labelledby={id}
-      className="erp-band erp-home-pulse p-3"
+      className="erp-home-pulse flex flex-col gap-3"
     >
-      <header className="erp-home-pulse__header">
-        <h2 id={id} className="heading-meta flex items-center gap-1.5 text-[var(--eh-ink)]">
-          <Icon aria-hidden="true" className="size-4 shrink-0" />
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id={id} className="heading-meta flex items-center gap-1.5 text-foreground-light">
+          <Icon aria-hidden="true" className="size-3.5 shrink-0 text-foreground-lighter" strokeWidth={1.5} />
           {title}
         </h2>
         <ErpScreenLink
@@ -38,7 +38,7 @@ export function ErpHomePulse({
           className={cn(
             chromeText.xs,
             focusRing,
-            'inline-flex items-center gap-1.5 rounded-sm font-medium text-ink2 hover:text-ink',
+            'inline-flex items-center gap-1.5 rounded-sm font-medium text-foreground-light transition-colors hover:text-foreground',
           )}
         >
           {action}
@@ -68,18 +68,26 @@ export function ErpHomePulseCard({
   return (
     <ErpScreenLink
       href={href}
-      className="erp-card flex min-w-0 items-start gap-3 border border-border-default bg-surface-100 p-3 transition-colors hover:border-border-control-hover"
+      className="erp-card group flex min-w-0 flex-col justify-between gap-3 rounded-[var(--radius)] border border-border-default bg-surface-100 p-4 transition-colors hover:border-border-control-hover hover:bg-surface-200 active:scale-[0.99]"
     >
-      <span aria-hidden="true" className="erp-chip size-8">
-        <Icon className="size-4" />
-      </span>
-      <span className="min-w-0 flex-1 wrap-anywhere">
-        <span className={cn(chromeText.xs, 'block text-ink3')}>{label}</span>
-        <span className="block text-base leading-tight font-semibold text-ink tabular-nums">
+      <div className="flex items-center justify-between gap-2">
+        <span className="heading-meta truncate text-foreground-lighter">{label}</span>
+        <Icon
+          aria-hidden="true"
+          className="size-4 shrink-0 text-foreground-muted transition-colors group-hover:text-foreground-light"
+          strokeWidth={1.5}
+        />
+      </div>
+      <div className="min-w-0">
+        <span className="block text-2xl leading-tight font-medium tracking-tight text-foreground tabular-nums">
           {value}
         </span>
-        {hint && <span className={cn(chromeText.xs, 'mt-0.5 block text-ink3')}>{hint}</span>}
-      </span>
+        {hint && (
+          <span className={cn(chromeText.xs, 'mt-1 block truncate text-foreground-light')}>
+            {hint}
+          </span>
+        )}
+      </div>
     </ErpScreenLink>
   );
 }

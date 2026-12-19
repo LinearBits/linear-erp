@@ -266,15 +266,14 @@ export function SettingsWorkspace() {
                                 className={cn(
                                   chromeText.sm,
                                   focusRing,
-                                  'relative flex min-h-7 items-center gap-2 rounded-[var(--radius)] px-2 py-1 text-ink2 transition-colors hover:bg-surface-200 hover:text-ink pointer-coarse:min-h-11',
-                                  isActive &&
-                                    'bg-[var(--eh-soft)] font-medium text-[var(--eh-ink)]',
+                                  'relative flex min-h-7 items-center gap-2 rounded-[var(--radius)] px-2 py-1 text-foreground-light transition-colors hover:bg-surface-200 hover:text-foreground pointer-coarse:min-h-11',
+                                  isActive && 'bg-surface-200 font-medium text-foreground',
                                 )}
                               >
                                 {isActive ? (
                                   <span
                                     aria-hidden="true"
-                                    className="absolute inset-y-1 start-0 w-0.5 rounded-full bg-[var(--eh-ink,var(--accent))]"
+                                    className="absolute inset-y-1 start-0 w-0.5 rounded-full bg-accent"
                                   />
                                 ) : null}
                                 {app && (

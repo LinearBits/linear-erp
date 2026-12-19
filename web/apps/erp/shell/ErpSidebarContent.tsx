@@ -57,6 +57,7 @@ import {
 export function ErpSidebarContent({
   collapsed,
   showTooltips = collapsed,
+  showUtilityControls = true,
   sidebarBehavior = 'expandable',
   autoCollapsed = false,
   onChangeBehavior,
@@ -68,6 +69,7 @@ export function ErpSidebarContent({
 }: {
   readonly collapsed: boolean;
   readonly showTooltips?: boolean | undefined;
+  readonly showUtilityControls?: boolean | undefined;
   readonly sidebarBehavior?: SidebarBehavior | undefined;
   readonly autoCollapsed?: boolean | undefined;
   readonly onChangeBehavior?: ((next: SidebarBehavior) => void) | undefined;
@@ -171,6 +173,7 @@ export function ErpSidebarContent({
       <TechPrepRail
         collapsed={collapsed}
         showTooltips={showTooltips}
+        showUtilityControls={showUtilityControls}
         isGuest={isGuest}
         currentPath={currentPath}
         navRef={navRef}

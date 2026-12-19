@@ -135,6 +135,7 @@ export function ErpRouterShell() {
           <Route path="/erp/features" element={<Navigate to={ERP_PATHS.publicProduct} replace />} />
           <Route path="/erp/features/:slug" element={<ErpFeatureRedirect />} />
           <Route path="/erp/pricing" element={<PublicPricingPage />} />
+          <Route path="/erp/solutions" element={<Navigate to="/erp/solutions/retail" replace />} />
           <Route path="/erp/solutions/:slug" element={<PublicSolutionPage />} />
           <Route path="/erp/legal/:slug" element={<PublicLegalPage />} />
 

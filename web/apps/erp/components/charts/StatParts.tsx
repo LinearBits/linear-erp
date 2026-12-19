@@ -87,19 +87,17 @@ export function StatTile({
   const ringTone = tone === 'neutral' ? 'accent' : tone;
   const body = (
     <>
-      <dt className={cn(chromeText.xs, 'flex min-w-0 items-center gap-1.5 font-medium text-ink3')}>
+      <dt className="flex min-w-0 items-center gap-1.5">
         {Icon && (
-          <span aria-hidden="true" className="erp-chip size-5">
-            <Icon className="size-3" />
-          </span>
+          <Icon aria-hidden="true" className="size-3.5 shrink-0 text-foreground-muted" strokeWidth={1.5} />
         )}
-        <span id={labelId} className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+        <span id={labelId} className="heading-meta min-w-0 flex-1 truncate text-foreground-lighter">
           {label}
         </span>
         {to && (
           <ChevronRight
             aria-hidden="true"
-            className="size-3.5 shrink-0 text-ink3 group-hover/stat:text-ink rtl:-scale-x-100"
+            className="size-3.5 shrink-0 text-foreground-lighter group-hover/stat:text-foreground rtl:-scale-x-100"
           />
         )}
       </dt>
@@ -109,7 +107,7 @@ export function StatTile({
             <span
               id={valueId}
               className={cn(
-                'max-w-full text-[length:var(--fs-lg,1.125rem)] leading-tight font-semibold tabular-nums [overflow-wrap:anywhere]',
+                'max-w-full text-2xl leading-tight font-medium tracking-tight tabular-nums [overflow-wrap:anywhere]',
                 TILE_VALUE_TONE[tone],
               )}
             >

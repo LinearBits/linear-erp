@@ -68,14 +68,13 @@ export function PrintableEmployeeCardSheet({
         className="mx-auto max-w-xs overflow-hidden rounded-2xl border border-edge bg-panel text-ink shadow-md"
       >
         <div
-          className="flex items-center justify-between px-4 py-3 text-white"
-          style={{ background: 'var(--eh-grad, linear-gradient(135deg, #4f46e5, #7c3aed))' }}
+          className="flex items-center justify-between border-b border-border-default bg-surface-75 px-4 py-3 text-foreground"
         >
           <span className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wider uppercase">
-            <IdCard aria-hidden="true" className="size-4" />
+            <IdCard aria-hidden="true" className="size-4 text-accent" />
             <span>{company?.name ?? 'Workspace ID'}</span>
           </span>
-          <span className="rounded-full bg-white/20 px-2 py-0.5 font-mono text-[11px] font-semibold">
+          <span className="rounded-[var(--radius)] border border-border-default bg-surface-100 px-2 py-0.5 font-mono text-[11px] font-medium text-foreground-light">
             {code || 'EMP'}
           </span>
         </div>

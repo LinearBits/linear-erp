@@ -33,7 +33,11 @@ vi.mock('@/platform/session/authContext', () => {
   };
 });
 vi.mock('@/shell/auth/AuthButton', () => ({
-  AuthButton: () => <button type="button">Account menu</button>,
+  AuthButton: () => (
+    <button tabIndex={0} type="button">
+      Account menu
+    </button>
+  ),
 }));
 vi.mock('@/platform/config/useSiteConfigFeatures', () => ({
   useFeatureFlag: (key: string) => (key === 'jobs' ? state.jobsFlag : true),
@@ -287,6 +291,16 @@ describe('Level 3 ERP Modules, Solutions, and Pricing', () => {
       </MemoryRouter>,
     );
     expect(document.querySelectorAll('#demo')).toHaveLength(1);
+    for (const [label, expected] of [
+      ['Full name', 'name'],
+      ['Work email', 'email'],
+      ['Company name', 'company'],
+      ['How can we help?', 'message'],
+    ] as const) {
+      const control = screen.getByLabelText(label);
+      expect(control.getAttribute('id')).toBe(`demo-${expected}`);
+      expect(control.getAttribute('name')).toBe(expected);
+    }
     expect(
       screen
         .getAllByRole('link', { name: 'Request a demo' })

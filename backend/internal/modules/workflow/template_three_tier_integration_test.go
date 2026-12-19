@@ -16,6 +16,7 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/features"
 	"github.com/LinearBits/linear-erp/internal/platform/logicengine/runner"
+	"github.com/LinearBits/linear-erp/internal/platform/rulecache"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
@@ -104,6 +105,7 @@ func TestThreeTier_ResolvedTableJDMRequiresPlatformTemplate(t *testing.T) {
 			SET deleted_at = NULL
 			WHERE logic_key = $1 AND (variant_key IS NULL OR variant_key = '')
 		`, dbBackedKey)
+		rulecache.Forget(ctx)
 	}
 	restorePlatformLogicTemplate()
 	t.Cleanup(restorePlatformLogicTemplate)
@@ -119,6 +121,7 @@ func TestThreeTier_ResolvedTableJDMRequiresPlatformTemplate(t *testing.T) {
 	`, dbBackedKey); err != nil {
 		t.Fatalf("soft-delete platform template: %v", err)
 	}
+	rulecache.Forget(ctx)
 
 	if _, err := svc.logic.ResolveSource(ctx, dbBackedKey, true); !apperr.IsConflict(err) {
 		t.Fatalf("without a platform template nothing is published for the rule, got %v", err)

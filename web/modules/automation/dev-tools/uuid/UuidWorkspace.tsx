@@ -45,9 +45,9 @@ const BOARD = defineBoard({
     code: 'Drop it into code',
   },
   accents: {
-    generator: '#7c3aed',
+    generator: 'var(--accent)',
     inspect: '#10b981',
-    formats: '#8b5cf6',
+    formats: 'var(--accent)',
     bulk: '#f59e0b',
     code: '#f43f5e',
   },

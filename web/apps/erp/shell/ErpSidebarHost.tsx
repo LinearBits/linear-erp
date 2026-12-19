@@ -264,6 +264,7 @@ export function ErpSidebarHost({
         {(close) => (
           <ErpSidebarContent
             collapsed={false}
+            showUtilityControls
             onNavigate={close}
             onOpenPalette={() => {
               close();
@@ -301,6 +302,7 @@ export function ErpSidebarHost({
         <ErpSidebarContent
           collapsed={isCollapsed}
           showTooltips={isCollapsed && !isOverlayMode}
+          showUtilityControls={false}
           sidebarBehavior={behavior}
           autoCollapsed={autoCollapse}
           onChangeBehavior={handleChangeBehavior}

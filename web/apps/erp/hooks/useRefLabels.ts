@@ -1,6 +1,9 @@
+import { useMemo } from 'react';
 import { pickRecordLabel, type ErpEntityField, type ErpRecord } from '@erp/kit/entity';
+import { canViewEntityWithParents } from '@erp/platform/parentPermissions';
 import { fetchEntitiesById } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
+import { erpPermissionGate, useErpBootstrap, useErpSession } from './useErpSession';
 
 const EMPTY: ReadonlyMap<string, string> = new Map();
 const REF_BATCH_SIZE = 100;
@@ -75,8 +78,43 @@ export function useRefLabels(
   fields: readonly ErpEntityField[],
   rows: readonly ErpRecord[],
 ): ReadonlyMap<string, string> {
+  const session = useErpSession();
+  const bootstrap = useErpBootstrap();
+  const gate = erpPermissionGate(session, bootstrap.data);
   const plan = refLabelPlan(fields, rows);
-  const key = plan.length ? `refs:${JSON.stringify(plan)}` : null;
-  const { data } = useErpResource(key, (signal) => loadRefLabels(plan, signal));
-  return data ?? EMPTY;
+  const planKey = plan.length ? JSON.stringify(plan) : '';
+  const { allowedPlan, allowedKey, deniedLabels } = useMemo(() => {
+    if (!planKey) {
+      return { allowedPlan: [] as typeof plan, allowedKey: null as string | null, deniedLabels: EMPTY };
+    }
+    const parsed = JSON.parse(planKey) as [string, string[]][];
+    if (gate === 'none') {
+      return { allowedPlan: [] as typeof plan, allowedKey: null as string | null, deniedLabels: EMPTY };
+    }
+    if (gate === 'all') {
+      return { allowedPlan: parsed, allowedKey: `refs:${planKey}`, deniedLabels: EMPTY };
+    }
+    const allowed: (typeof plan)[number][] = [];
+    let denied: Map<string, string> | null = null;
+    for (const entry of parsed) {
+      const [entity, ids] = entry;
+      if (canViewEntityWithParents(gate, entity)) {
+        allowed.push(entry);
+      } else {
+        denied ??= new Map();
+        for (const id of ids) denied.set(id, UNAVAILABLE_LABEL);
+      }
+    }
+    return {
+      allowedPlan: allowed,
+      allowedKey: allowed.length ? `refs:${JSON.stringify(allowed)}` : null,
+      deniedLabels: denied ?? EMPTY,
+    };
+  }, [gate, planKey]);
+  const { data } = useErpResource(allowedKey, (signal) => loadRefLabels(allowedPlan, signal));
+  return useMemo(() => {
+    if (deniedLabels.size === 0) return data ?? EMPTY;
+    if (!data || data.size === 0) return deniedLabels;
+    return new Map([...deniedLabels, ...data]);
+  }, [data, deniedLabels]);
 }

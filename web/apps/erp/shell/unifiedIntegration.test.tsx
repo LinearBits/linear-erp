@@ -464,9 +464,16 @@ describe('Unified ERP shell integration', () => {
     expect(screen.queryByText('Continue where you left off')).toBeNull();
   });
 
-  it('opens the unified Cmd+K search palette from the compact rail button', () => {
+  it('omits duplicate header utilities from the desktop rail and keeps them in the mobile drawer', () => {
     window.history.replaceState(null, '', '/learn/courses');
-    render(<ErpSidebarHost />);
+    navMock.guest = true;
+    navMock.accountId = '';
+    const desktop = render(<ErpSidebarHost />);
+    expect(screen.queryByRole('button', { name: /Jump to/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Sign in/ })).toBeNull();
+    desktop.unmount();
+
+    render(<ErpSidebarHost mobileOpen />);
     fireEvent.click(screen.getByRole('button', { name: /Jump to/ }));
     expect(navMock.openGlobalSearch).toHaveBeenCalledTimes(1);
   });

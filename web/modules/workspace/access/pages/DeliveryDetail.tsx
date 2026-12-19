@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { RotateCcw } from 'lucide-react';
+import { RotateCcwIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { formatCount } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
@@ -9,6 +9,7 @@ import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { JsonFormatter } from '@erp/components/JsonFormatter';
 import { ErpStack } from '@erp/components/PageKit';
 import { StatusCode } from '@erp/components/StatusCode';
+import { ErrorCodeTooltip } from '@erp/components/studio/feedback/ErrorCodeTooltip';
 import { TimestampInfo } from '@erp/components/TimestampInfo';
 import { ToneDot } from '@erp/components/ToneDot';
 import { webhookEventLabel } from '../webhookEvents';
@@ -87,7 +88,25 @@ export function DeliveryDetail({
           },
           {
             label: 'Answer',
-            value: <StatusCode code={shown.statusCode} fallbackText={statusText(shown)} />,
+            value:
+              shown.statusCode >= 400 || shown.statusCode <= 0 ? (
+                <ErrorCodeTooltip
+                  errorCode={shown.statusCode > 0 ? `HTTP ${shown.statusCode}` : 'TIMEOUT'}
+                  service="webhooks"
+                  description={
+                    shown.error ||
+                    (shown.statusCode >= 500
+                      ? 'The receiving endpoint returned a server error. Verify uptime and retry delivery.'
+                      : shown.statusCode >= 400
+                        ? 'The receiving endpoint rejected the request. Check URL, signature secret, and payload schema.'
+                        : 'No HTTP response was received before the delivery timed out.')
+                  }
+                >
+                  <StatusCode code={shown.statusCode} fallbackText={statusText(shown)} />
+                </ErrorCodeTooltip>
+              ) : (
+                <StatusCode code={shown.statusCode} fallbackText={statusText(shown)} />
+              ),
           },
           { label: 'Took', value: formatDuration(shown.durationMs) },
           {
@@ -108,7 +127,7 @@ export function DeliveryDetail({
             variant="primary"
             size="sm"
             loading={busy}
-            icon={<RotateCcw className="size-3.5" />}
+            icon={<RotateCcwIcon className="size-3.5" />}
             onClick={() => void retry()}
           >
             Send again

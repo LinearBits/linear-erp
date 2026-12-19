@@ -2,11 +2,9 @@ import { lazy, Suspense, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
-  ArrowUpRight,
   Building2,
   ChevronDown,
   Clock,
-  Command,
   Home,
   LayoutGrid,
   List,
@@ -20,23 +18,14 @@ import {
   chromeText,
   cn,
   focusRing,
-  SegmentedBarSvg,
   TextInput,
   type SegmentedBarItem,
 } from '@linearbits/sdk/ui';
 import { platformAdminUrl } from '@/lib/adminUrl';
 import { navigateToAppUrl } from '@/lib/navigation/appRoute';
-import { shortcutHint } from '@/lib/utils/keyboard';
 import { ErrorBoundary } from '@/shell/ErrorBoundary';
 import { ERP_PATHS, erpModulePath } from '@erp/erpPaths';
-import {
-  hueForCategory,
-  hueForName,
-  initialsOf,
-  isPersonalReady,
-  type PlatformModule,
-} from '@linearbits/sdk';
-import { humanize } from '@erp/kit/entity';
+import { hueForCategory, isPersonalReady, type PlatformModule } from '@linearbits/sdk';
 import { formatCount } from '@erp/kit/format';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { useWorkspaceCreation } from './erpRuntime';
@@ -54,6 +43,7 @@ import { useErpCurrentWorkspace, useErpWorkspaces } from '@erp/hooks/useErpWorks
 import { useErpChrome } from './erpChrome';
 import { filterModulesForProductMode } from '@/lib/navigation/productMode';
 import { ERP_MODULES, groupErpModules, isErpModuleEnabled } from './moduleRegistry';
+import { ErpHomeHero } from './ErpHomeHero';
 import { ErpHomeModuleCard, ErpHomeScreenChips } from './ErpHomeParts';
 import { ErpScreenLink } from './ErpScreenLink';
 import { WorkspaceOnboardingCards } from './WorkspacePicker';
@@ -72,14 +62,6 @@ export function activeAreasLabel(modules: readonly PlatformModule[]): string {
   const areas = groupErpModules(modules).map((group) => group.category);
   if (areas.length <= 1) return areas.join('');
   return `${areas.slice(0, -1).join(', ')} & ${areas[areas.length - 1]}`;
-}
-
-function greeting(now: Date): string {
-  const hour = now.getHours();
-  if (hour < 5) return 'Working late';
-  if (hour < 12) return 'Good morning';
-  if (hour < 18) return 'Good afternoon';
-  return 'Good evening';
 }
 
 const ERP_HOME_VIEW_KEY = 'lb:erp-home-view';
@@ -180,7 +162,6 @@ export function ErpHome() {
   const name =
     workspace?.tenantName ?? (viewerAccess.isPersonalMode ? 'Linear ERP' : 'Company workspace');
   const company = useErpCompany();
-  const now = new Date();
   const pendingInvites = directory.data?.invitations.length ?? 0;
   const savedWorkspaces = directory.data?.workspaces.length ?? 0;
   const activeAreas = activeAreasLabel(on);
@@ -204,94 +185,30 @@ export function ErpHome() {
     value: group.modules.length,
     tone: idx === 0 ? 'accent' : idx === 1 ? 'good' : idx === 2 ? 'warn' : 'muted',
   }));
+  const activeCompanyMeta = company
+    ? workspace?.companies.find((c) => c.id === company.id)
+    : undefined;
+  const hasCompanyHosts = Boolean(workspace?.companies.some((c) => Boolean(c.host)));
+  const activeHost = activeCompanyMeta?.host || (hasCompanyHosts ? undefined : workspace?.host);
+  const displayName = company?.name ?? name;
   return (
-    <ErpPage icon={Home} eyebrow={name} title="Home">
-      <div className="flex flex-col gap-3">
-        <section data-erp-hue={hueForName(name)} className="erp-hero" aria-label="Workspace">
-          <div className="erp-hero__identity">
-            <span aria-hidden="true" className="erp-chip erp-chip--solid size-11 text-lg font-bold">
-              {viewerAccess.isPersonalMode ? <Building2 className="size-5" /> : initialsOf(name)}
-            </span>
-            <div className="min-w-0 wrap-anywhere">
-              <p className={cn(chromeText.xs, 'font-medium text-ink3')}>
-                {greeting(now)} ·{' '}
-                {now.toLocaleDateString(undefined, {
-                  weekday: 'long',
-                  month: 'long',
-                  day: 'numeric',
-                })}
-              </p>
-              <h2 className="heading-title erp-hero__title text-ink">{name}</h2>
-              <p className={cn(chromeText.xs, 'mt-0.5 text-ink2')}>
-                {viewerAccess.isPersonalMode
-                  ? `Workspace setup${activeAreas ? ` · ${activeAreas} active` : ''}`
-                  : `${humanize(role ?? '')}${company ? ` · ${company.name}` : ''}`}
-              </p>
-            </div>
-          </div>
-          <div className="erp-hero__actions">
-            <Link
-              to={ERP_PATHS.apps}
-              className={cn(
-                chromeText.sm,
-                focusRing,
-                'inline-flex min-h-9 items-center gap-1.5 rounded-[var(--erp-tile-radius)] border border-border-control bg-surface-100 px-2.5 font-semibold text-ink transition-colors hover:border-border-control-hover hover:bg-surface-200',
-              )}
-            >
-              <LayoutGrid aria-hidden="true" className="size-3.5 shrink-0" />
-              All apps
-            </Link>
-            <button
-              type="button"
-              onClick={chrome.openPalette}
-              aria-keyshortcuts="Meta+K Control+K"
-              className={cn(
-                chromeText.sm,
-                focusRing,
-                'inline-flex min-h-9 items-center gap-1.5 rounded-[var(--erp-tile-radius)] border border-border-brand bg-primary-solid px-2.5 font-medium text-primary-solid-foreground transition-colors hover:bg-primary-solid-hover',
-              )}
-            >
-              <Command aria-hidden="true" className="size-3.5 shrink-0" />
-              Jump to…
-              <kbd aria-hidden="true" className="erp-kbd ms-auto">
-                {shortcutHint('K')}
-              </kbd>
-            </button>
-          </div>
-        </section>
-        <div role="group" aria-label="Workspace totals" className="erp-overview">
-          <Link to={ERP_PATHS.apps} className={focusRing}>
-            <span>
-              Modules on <ArrowUpRight aria-hidden="true" />
-            </span>
-            <strong>{formatCount(on.length)}</strong>
-            {categorySegments.length > 1 && (
-              <SegmentedBarSvg
-                segments={categorySegments}
-                width={156}
-                height={4}
-                title="Enabled modules by suite group"
-              />
-            )}
-          </Link>
-          <button type="button" className={focusRing} onClick={chrome.openPalette}>
-            <span>
-              Screens <Search aria-hidden="true" />
-            </span>
-            <strong>{formatCount(totalScreens)}</strong>
-          </button>
-          <button
-            type="button"
-            className={focusRing}
-            disabled={pinnedScreens.length === 0}
-            onClick={() => shortcuts.current?.querySelector('a')?.focus()}
-          >
-            <span>
-              Pinned <Pin aria-hidden="true" />
-            </span>
-            <strong>{formatCount(pinnedScreens.length)}</strong>
-          </button>
-        </div>
+    <ErpPage icon={Home} eyebrow={company?.name ? name : undefined} title="Home">
+      <div className="flex flex-col gap-6">
+        <ErpHomeHero
+          displayName={displayName}
+          parentWorkspaceName={company?.name ? name : undefined}
+          activeHost={activeHost}
+          baseDomain={directory.data?.baseDomain}
+          isPersonalMode={viewerAccess.isPersonalMode}
+          activeAreas={activeAreas}
+          role={role}
+          modulesOnCount={on.length}
+          totalScreens={totalScreens}
+          pinnedCount={pinnedScreens.length}
+          categorySegments={categorySegments}
+          onOpenPalette={chrome.openPalette}
+          onFocusPinned={() => shortcuts.current?.querySelector('a')?.focus()}
+        />
 
         {viewerAccess.isPersonalMode && (
           <section
@@ -503,23 +420,22 @@ export function ErpHome() {
               key={group.category}
               data-erp-hue={hueForCategory(group.category)}
               aria-labelledby={`erp-cat-${group.category}`}
-              className="erp-band p-2.5"
+              className="flex flex-col gap-2.5 border-t border-border-muted pt-5"
             >
               <h2
                 id={`erp-cat-${group.category}`}
-                className="heading-meta mb-1.5 flex items-center gap-1.5 text-[var(--eh-ink)]"
+                className="heading-meta flex items-center gap-2 text-foreground-light"
               >
-                <span aria-hidden="true" className="erp-rail__cat-dot size-2 rounded-full" />
                 {group.category}
-                <span className="font-normal text-ink3 normal-case">
-                  · {group.modules.length} {group.modules.length === 1 ? 'module' : 'modules'}
+                <span className="font-mono font-normal text-foreground-lighter normal-case tabular-nums">
+                  {group.modules.length}
                 </span>
               </h2>
               <div
                 className={
                   moduleView === 'compact'
-                    ? 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,12.5rem),1fr))] gap-1.5'
-                    : 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-2'
+                    ? 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,13rem),1fr))] gap-2'
+                    : 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-3'
                 }
               >
                 {group.modules.map((module) => (

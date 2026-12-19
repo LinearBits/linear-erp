@@ -1,6 +1,6 @@
 import { Fragment, Suspense, lazy, useEffect, useRef, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Boxes, Building2, ShieldCheck, Workflow } from 'lucide-react';
+import { BoxesIcon, Building2Icon, ShieldCheckIcon, WorkflowIcon } from 'lucide-react';
 import { ProductAuthGate } from '@/shell/auth/ProductAuthGate';
 import { ERP_LAUNCH_PARAMS } from '@erp/erpPaths';
 import { ErpLoading } from '@erp/components/ErpLoading';
@@ -13,6 +13,32 @@ import { pickInitialWorkspace } from '@erp/platform/initialWorkspace';
 const ErpEmailGateNotice = lazy(() =>
   import('./ErpEmailGateNotice').then((m) => ({ default: m.ErpEmailGateNotice })),
 );
+
+function ErpGuestGate() {
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const prev = document.title;
+    document.title = 'Linear ERP · LinearBits';
+    return () => {
+      document.title = prev;
+    };
+  }, []);
+  return (
+    <ProductAuthGate
+      variant="erp"
+      headingLevel="h1"
+      icon={<Building2Icon aria-hidden="true" />}
+      eyebrow="Linear ERP"
+      title="Open your ERP workspace"
+      lede="Sign in with your LinearBits account to access sales, inventory, finance, and people in one place."
+      features={[
+        { icon: <BoxesIcon aria-hidden="true" />, label: 'Connected modules' },
+        { icon: <WorkflowIcon aria-hidden="true" />, label: 'Visual workflows' },
+        { icon: <ShieldCheckIcon aria-hidden="true" />, label: 'Workspace roles' },
+      ]}
+    />
+  );
+}
 
 /**
  * Pad account → ERP session. Guests meet the sign-in gate; members with one
@@ -90,23 +116,7 @@ export function WorkspaceGate({
   }, [account.id, list, session, location.pathname, location.search, navigate, open]);
 
   if (account.loading) return <ErpLoading label="Checking your LinearBits session…" />;
-  if (!account.id) {
-    return (
-      <ProductAuthGate
-        variant="erp"
-        headingLevel="h1"
-        icon={<Building2 aria-hidden="true" />}
-        eyebrow="Linear ERP"
-        title="Open your ERP workspace"
-        lede="Sign in with your LinearBits account to access sales, inventory, finance, and people in one place."
-        features={[
-          { icon: <Boxes aria-hidden="true" />, label: 'Connected modules' },
-          { icon: <Workflow aria-hidden="true" />, label: 'Visual workflows' },
-          { icon: <ShieldCheck aria-hidden="true" />, label: 'Workspace roles' },
-        ]}
-      />
-    );
-  }
+  if (!account.id) return <ErpGuestGate />;
   // A session another account opened is on its way out: render nothing under it.
   if (session.status === 'ready' && currentSessionOwner() !== account.id) {
     return <ErpLoading label="Switching your LinearBits account…" />;

@@ -12,7 +12,7 @@ import { BLEED, PuzzleEdge, PuzzlePanel, type Joint, type JointSide } from './pu
 
 /** Card chrome shared by the epoch and UUID puzzle boards. */
 export const PANEL =
-  'relative min-w-0 overflow-hidden rounded-[18px] before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:bg-gradient-to-r before:to-transparent';
+  'relative min-w-0 overflow-hidden rounded-[var(--radius)] border border-border-default bg-surface-100';
 export const CARD_HEADING = 'flex items-start justify-between gap-3';
 export const EYEBROW =
   'inline-flex items-center gap-1.5 whitespace-nowrap text-[8px] font-extrabold uppercase tracking-[.11em]';
@@ -45,7 +45,7 @@ export const SIDEBAR_PANEL_SPACE = 412;
 const ANCHOR_CARD_WIDTH = 820;
 const CARD_WIDTH = 410;
 const COMPACT_CARD_WIDTH = 350;
-const FALLBACK_ACCENT = '#7c3aed';
+const FALLBACK_ACCENT = 'var(--accent)';
 
 type Point = { x: number; y: number };
 

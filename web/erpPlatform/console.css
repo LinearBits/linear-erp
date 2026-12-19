@@ -27,7 +27,9 @@
 }
 
 .erp-platform-tabs > button[aria-pressed='true'] {
-  border-block-end-color: var(--accent);
+  border-block-end-color: var(--foreground, var(--text));
+  color: var(--foreground, var(--text));
+  font-weight: 500;
   box-shadow: none;
 }
 
@@ -45,8 +47,12 @@
   position: sticky;
   inset-block-start: 0;
   z-index: 1;
-  text-transform: none;
-  background: var(--surface-2);
+  font-family: var(--mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--foreground-lighter, var(--text-2));
+  background: var(--surface-75, var(--surface-2));
 }
 
 .erp-platform-panel th {
@@ -55,7 +61,7 @@
 }
 
 .erp-platform-panel tbody > tr:is(:hover, :focus-within) {
-  background: var(--surface-2);
+  background: var(--surface-100, var(--surface-2));
 }
 
 .erp-platform-panel td {

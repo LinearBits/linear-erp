@@ -54,6 +54,11 @@ var eventPrefixEntityTypes = map[string]string{
 	"vendor":           "Vendor",
 	"vendor_quotation": "VendorQuotation",
 	"company":          "Company",
+	"gift_card":        "GiftCard",
+	"loyalty":          "LoyaltyAccount",
+	"promotion":        "Promotion",
+	"support_case":     "SupportCase",
+	"ticket":           "Ticket",
 }
 
 // EventEntityType returns the record type an ERP event is about

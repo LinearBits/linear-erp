@@ -284,6 +284,7 @@ function RailItemLink({
 export function TechPrepRail({
   collapsed,
   showTooltips = collapsed,
+  showUtilityControls = true,
   isGuest,
   currentPath,
   navRef,
@@ -302,6 +303,7 @@ export function TechPrepRail({
 }: {
   readonly collapsed: boolean;
   readonly showTooltips?: boolean | undefined;
+  readonly showUtilityControls?: boolean | undefined;
   readonly isGuest: boolean;
   readonly currentPath: string;
   readonly navRef: React.RefObject<HTMLElement | null>;
@@ -374,11 +376,11 @@ export function TechPrepRail({
           onOpenChange={onPopoverOpenChange}
         />
       )}
-      {isGuest && (
+      {showUtilityControls && isGuest && (
         <GuestSignIn collapsed={collapsed} showTooltips={showTooltips} onNavigate={onNavigate} />
       )}
 
-      {onOpenPalette && (
+      {showUtilityControls && onOpenPalette && (
         <div
           className={cn(
             'erp-rail__tools flex shrink-0 px-2 pt-2',

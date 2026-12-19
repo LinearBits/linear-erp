@@ -88,11 +88,11 @@ export function PlatformSections({
       </label>
       <nav
         aria-label="Platform admin sections"
-        className="hidden grid-cols-[1fr_1.5fr_1.5fr] divide-x divide-edge rounded-[var(--radius)] border border-edge bg-panel @min-[54rem]/platform-sections:grid"
+        className="hidden grid-cols-[1fr_1.5fr_1.5fr] divide-x divide-border-muted rounded-[var(--radius)] border border-border-default bg-surface-100 @min-[54rem]/platform-sections:grid"
       >
         {SECTIONS.map(({ title, tabs }) => (
-          <div key={title} role="group" aria-label={title} className="min-w-0 space-y-1.5 p-2.5">
-            <p className={cn(chromeText.xs, 'm-0 px-1.5 font-medium text-ink3')}>{title}</p>
+          <div key={title} role="group" aria-label={title} className="min-w-0 space-y-1.5 p-3">
+            <p className="heading-meta m-0 px-2 text-foreground-lighter">{title}</p>
             <div className="flex flex-wrap gap-0.5">
               {tabs.map((tab) => (
                 <button
@@ -102,12 +102,21 @@ export function PlatformSections({
                   className={cn(
                     chromeText.xs,
                     focusRing,
-                    'inline-flex min-h-8 items-center gap-1.5 rounded-[var(--radius)] px-2 font-medium',
-                    tab.value === value ? 'bg-panel2 text-ink' : 'text-ink2 hover:bg-panel2',
+                    'inline-flex min-h-8 items-center gap-1.5 rounded-[var(--radius)] px-2 font-medium transition-colors',
+                    tab.value === value
+                      ? 'bg-surface-200 text-foreground'
+                      : 'text-foreground-light hover:bg-surface-200/70 hover:text-foreground',
                   )}
                   onClick={() => onChange(tab.value)}
                 >
-                  <tab.icon aria-hidden="true" className="size-3.5 shrink-0" />
+                  <tab.icon
+                    aria-hidden="true"
+                    strokeWidth={1.5}
+                    className={cn(
+                      'size-3.5 shrink-0',
+                      tab.value === value ? 'text-accent' : 'text-foreground-lighter',
+                    )}
+                  />
                   {tab.label}
                 </button>
               ))}

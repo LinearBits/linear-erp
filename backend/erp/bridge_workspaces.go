@@ -227,6 +227,7 @@ func (r *Runtime) listTenantCompaniesForUser(ctx context.Context, tenantID, user
 		SELECT c.id,
 		       c.name,
 		       COALESCE(c.code, ''),
+		       COALESCE(NULLIF(lower(btrim(c.settings->>'host')), ''), ''),
 		       COALESCE(c.currency, ''),
 		       COALESCE(array_agg(ur.role_type) FILTER (WHERE COALESCE(ur.role_type, '') <> ''), '{}') AS role_types
 		  FROM companies c
@@ -240,7 +241,7 @@ func (r *Runtime) listTenantCompaniesForUser(ctx context.Context, tenantID, user
 		   AND c.is_active = true
 		   AND COALESCE(c.archived, false) = false
 		   AND (ur.id IS NOT NULL OR $3)
-		 GROUP BY c.id, c.name, c.code, c.currency
+		 GROUP BY c.id, c.name, c.code, c.settings, c.currency
 		 ORDER BY c.name ASC`, tenantID, userID, everyCompany)
 	if err != nil {
 		return nil, err
@@ -251,7 +252,7 @@ func (r *Runtime) listTenantCompaniesForUser(ctx context.Context, tenantID, user
 	for rows.Next() {
 		var c CompanySummary
 		var roles []string
-		if err := rows.Scan(&c.ID, &c.Name, &c.Code, &c.Currency, &roles); err != nil {
+		if err := rows.Scan(&c.ID, &c.Name, &c.Code, &c.Host, &c.Currency, &roles); err != nil {
 			return nil, err
 		}
 		c.Role = strongestRole(roles, workspaceRole)
@@ -281,6 +282,7 @@ func (r *Runtime) listBatchCompaniesForUsers(ctx context.Context, queries []work
 		       c.id,
 		       c.name,
 		       COALESCE(c.code, ''),
+		       COALESCE(NULLIF(lower(btrim(c.settings->>'host')), ''), ''),
 		       COALESCE(c.currency, ''),
 		       inp.workspace_role,
 		       COALESCE(array_agg(ur.role_type) FILTER (WHERE COALESCE(ur.role_type, '') <> ''), '{}') AS role_types
@@ -297,7 +299,7 @@ func (r *Runtime) listBatchCompaniesForUsers(ctx context.Context, queries []work
 		   AND `+effectiveGrant+`
 		   AND (ur.company_id = c.id OR ur.company_id IS NULL)
 		 WHERE (ur.id IS NOT NULL OR inp.every_company)
-		 GROUP BY inp.tenant_id, inp.workspace_role, c.id, c.name, c.code, c.currency
+		 GROUP BY inp.tenant_id, inp.workspace_role, c.id, c.name, c.code, c.settings, c.currency
 		 ORDER BY inp.tenant_id, c.name ASC`, tenantIDs, userIDs, workspaceRoles, everyCompanies)
 	if err != nil {
 		return out, err
@@ -308,7 +310,7 @@ func (r *Runtime) listBatchCompaniesForUsers(ctx context.Context, queries []work
 		var tid, workspaceRole string
 		var c CompanySummary
 		var roles []string
-		if err := rows.Scan(&tid, &c.ID, &c.Name, &c.Code, &c.Currency, &workspaceRole, &roles); err != nil {
+		if err := rows.Scan(&tid, &c.ID, &c.Name, &c.Code, &c.Host, &c.Currency, &workspaceRole, &roles); err != nil {
 			return out, err
 		}
 		c.Role = strongestRole(roles, workspaceRole)

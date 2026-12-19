@@ -86,7 +86,7 @@ export function CompanyCard({
           aria-hidden="true"
           className={cn(
             RADIUS_CTRL,
-            'grid size-9 shrink-0 place-items-center bg-[linear-gradient(135deg,var(--eh),var(--eh-2))] font-semibold text-[var(--eh-contrast)]',
+            'grid size-9 shrink-0 place-items-center border border-border-default bg-surface-75 font-medium text-foreground',
           )}
         >
           {(name || '?').slice(0, 1).toUpperCase()}

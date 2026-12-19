@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router-dom';
 import type { PlatformModule } from '@linearbits/sdk';
 
 const reload = vi.fn();
+const canCheck = vi.fn<(permission?: string) => boolean>(() => true);
 const bootstrap = vi.fn(() => ({
   data: undefined as { enabledModules: Set<string> } | undefined,
   error: 'The server is unavailable' as string | null,
@@ -18,7 +19,7 @@ vi.mock('@erp/hooks/useErpSession', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useErpSession: () => ({ status: 'ready', epoch: 1 }),
   useErpBootstrap: () => bootstrap(),
-  useErpCan: () => () => true,
+  useErpCan: () => (perm?: string) => canCheck(perm),
 }));
 vi.mock('@erp/hooks/useErpViewerAccess', () => ({
   useErpViewerAccess: () => ({ canViewModule: () => true, canViewPage: () => true }),
@@ -71,5 +72,28 @@ describe('AccessGuard', () => {
     expect(screen.getByText('This workspace could not be loaded')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(reload).toHaveBeenCalled();
+  });
+
+  it('renders NoPermission with the missing permission code when access is denied', () => {
+    bootstrap.mockReturnValueOnce({
+      data: { enabledModules: new Set(['hr']) },
+      error: null,
+      errorStatus: null,
+      loading: false,
+      reload,
+    });
+    canCheck.mockReturnValueOnce(false);
+    const module = { id: 'hr', title: 'HR' } as unknown as PlatformModule;
+    render(
+      <MemoryRouter>
+        <AccessGuard module={module} permission="employee:manage">
+          <p>restricted page</p>
+        </AccessGuard>
+      </MemoryRouter>,
+    );
+    expect(screen.queryByText('restricted page')).toBeNull();
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toContain('access HR');
+    expect(alert.textContent).toContain('employee:manage');
   });
 });

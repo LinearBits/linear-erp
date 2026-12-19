@@ -19,7 +19,7 @@ import {
   useErpPrefs,
   withPinToggled,
 } from '@erp/hooks/useErpPrefs';
-import { useErpBootstrap, useErpRole, useErpSession } from '@erp/hooks/useErpSession';
+import { useErpBootstrap, useErpCompany, useErpRole, useErpSession } from '@erp/hooks/useErpSession';
 import { useErpCurrentWorkspace, useErpWorkspaces } from '@erp/hooks/useErpWorkspaces';
 import { isModuleInProductMode } from '@/lib/navigation/productMode';
 import { ERP_MODULES } from './moduleRegistry';
@@ -151,10 +151,17 @@ export function WorkspaceSwitcher({
   const directory = useErpWorkspaces({ background: true });
   const bootstrap = useErpBootstrap();
   const workspace = useErpCurrentWorkspace();
+  const activeCompany = useErpCompany();
   const role = useErpRole() ?? workspace?.role;
 
   const isPersonal = session.status !== 'ready';
-  const name = isPersonal ? 'Select workspace' : (workspace?.tenantName ?? 'Workspace');
+  const tenantName = workspace?.tenantName ?? 'Workspace';
+  const name = isPersonal ? 'Select workspace' : (activeCompany?.name ?? tenantName);
+  const subtitle = isPersonal
+    ? directory.data?.workspaces.length
+      ? `${directory.data.workspaces.length} company ${directory.data.workspaces.length === 1 ? 'workspace' : 'workspaces'}`
+      : 'Personal workspace'
+    : [humanize(role ?? ''), activeCompany?.name ? tenantName : ''].filter(Boolean).join(' · ');
   const companies = bootstrap.data?.companies ?? [];
   const companyId = (!isPersonal && session.selection.companyId) || bootstrap.data?.companyId || '';
 
@@ -191,11 +198,7 @@ export function WorkspaceSwitcher({
                   {name}
                 </span>
                 <span className={cn(chromeText.xs, 'block truncate text-ink3')}>
-                  {isPersonal
-                    ? directory.data?.workspaces.length
-                      ? `${directory.data.workspaces.length} company ${directory.data.workspaces.length === 1 ? 'workspace' : 'workspaces'}`
-                      : 'Personal workspace'
-                    : humanize(role ?? '')}
+                  {subtitle}
                 </span>
               </span>
               <ChevronsUpDown aria-hidden="true" className="size-3.5 shrink-0 text-ink3" />

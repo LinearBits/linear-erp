@@ -91,4 +91,44 @@ describe('Workspace directory', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Switch company' }));
     expect(open).toHaveBeenCalledWith({ tenantId: 'zurich', companyId: 'de' });
   });
+
+  it('lists per-company subdomain links inside a shared tenant workspace', () => {
+    const onOpen = vi.fn();
+    render(
+      <WorkspaceDirectory
+        workspaces={[
+          {
+            ...tenant,
+            tenantId: 'lb',
+            tenantName: 'LinearBits',
+            host: 'noor',
+            companies: [
+              { id: 'noor-co', name: 'Noor Shop', host: 'noor', currency: 'EGP' },
+              { id: 'totsy-co', name: 'Totsy Joy', host: 'totsyjoy', currency: 'EGP' },
+              { id: 'platform-co', name: 'LinearBits Platform', currency: 'USD' },
+            ],
+          },
+        ]}
+        activeTenantId="lb"
+        activeCompanyId="noor-co"
+        baseDomain="linearbits.com"
+        onOpen={onOpen}
+      />,
+    );
+    expect(screen.getByRole('link', { name: 'noor.linearbits.com/erp' }).getAttribute('href')).toBe(
+      'https://noor.linearbits.com/erp',
+    );
+    expect(
+      screen.getByRole('link', { name: 'totsyjoy.linearbits.com/erp' }).getAttribute('href'),
+    ).toBe('https://totsyjoy.linearbits.com/erp');
+    fireEvent.click(screen.getByRole('button', { name: 'Totsy Joy' }));
+    expect(onOpen).toHaveBeenCalledWith({ tenantId: 'lb', companyId: 'totsy-co' });
+    const select = screen.getByRole<HTMLSelectElement>('combobox', {
+      name: 'Company for LinearBits',
+    });
+    fireEvent.change(select, { target: { value: 'platform-co' } });
+    expect(screen.queryByRole('link', { name: 'POS Terminal' })).toBeNull();
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'totsyjoy' } });
+    expect(select).toHaveProperty('value', 'totsy-co');
+  });
 });

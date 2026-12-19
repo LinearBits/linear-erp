@@ -1,7 +1,13 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Megaphone, Minimize2, X } from 'lucide-react';
 import { PlatformHostProvider } from '@linearbits/sdk';
-import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
+import {
+  BannerStack,
+  BannerStackProvider,
+  chromeText,
+  cn,
+  focusRing,
+} from '@linearbits/sdk/ui';
 import { openGlobalSearch } from '@/shell/search/searchEvents';
 import { useRegisteredModules } from '@erp/components/ErpRegistry';
 import { isBehindModal, isPopupOpen } from '@erp/components/pageKeys';
@@ -248,7 +254,10 @@ export function ErpLayout({ children }: { readonly children: ReactNode }) {
       )}
       <ErpChromeContext.Provider value={chrome}>
         <PlatformHostProvider value={host}>
-          <ErpUndoProvider>{children}</ErpUndoProvider>
+          <BannerStackProvider>
+            <ErpUndoProvider>{children}</ErpUndoProvider>
+            <BannerStack />
+          </BannerStackProvider>
         </PlatformHostProvider>
       </ErpChromeContext.Provider>
       <ErpShortcutsSheet open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />

@@ -2,8 +2,11 @@ package erp
 
 import (
 	"context"
+	"errors"
 	"net"
 	"strings"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/LinearBits/linear-bits/shared/erpcontract"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -58,6 +61,15 @@ func (r *Runtime) ResolveWorkspaceHost(ctx context.Context, rawHost string) (*er
 		return info, nil
 	}
 
+	// Check company-level host aliases (companies.settings->>'host') first so
+	// multiple companies inside one tenant can each expose their own subdomain
+	// (e.g. noor.linearbits.com and totsyjoy.linearbits.com).
+	if matched, err := r.resolveCompanyHost(ctx, candidates, info); err != nil {
+		return nil, err
+	} else if matched {
+		return info, nil
+	}
+
 	reg := r.app.ModuleServices().ServiceRegistry
 	if reg == nil || !reg.Has(plugincaps.CapSystemLookup) {
 		return info, nil
@@ -86,6 +98,43 @@ func (r *Runtime) ResolveWorkspaceHost(ctx context.Context, rawHost string) (*er
 	info.Host = strings.TrimSpace(strings.ToLower(resolvedHost))
 	info.TenantName = strings.TrimSpace(tenantName)
 	return info, nil
+}
+
+func (r *Runtime) resolveCompanyHost(ctx context.Context, candidates []string, info *erpcontract.WorkspaceHostInfo) (bool, error) {
+	if r == nil || r.app == nil || r.app.DBPool() == nil || len(candidates) == 0 {
+		return false, nil
+	}
+	var tenantID, tenantName, companyID, companyName, companyHost string
+	err := r.app.DBPool().QueryRow(tenant.BypassContext(ctx), `
+		SELECT t.id::text, t.name, c.id, c.name, lower(btrim(c.settings->>'host'))
+		  FROM companies c
+		  JOIN tenants t ON t.id = c.tenant_id
+		 WHERE lower(btrim(c.settings->>'host')) = ANY($1::text[])
+		   AND c.deleted_at IS NULL
+		   AND c.is_active = true
+		   AND COALESCE(c.archived, false) = false
+		   AND t.deleted_at IS NULL
+		   AND t.is_active = true
+		   AND COALESCE(t.archived, false) = false
+		 ORDER BY c.created_at ASC
+		 LIMIT 1`, candidates).Scan(&tenantID, &tenantName, &companyID, &companyName, &companyHost)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return false, nil
+		}
+		return false, err
+	}
+	tenantID = tenant.SanitizeID(strings.TrimSpace(tenantID))
+	if tenantID == "" {
+		return false, nil
+	}
+	info.Matched = true
+	info.TenantID = tenantID
+	info.TenantName = strings.TrimSpace(tenantName)
+	info.CompanyID = strings.TrimSpace(companyID)
+	info.CompanyName = strings.TrimSpace(companyName)
+	info.Host = strings.TrimSpace(strings.ToLower(companyHost))
+	return true, nil
 }
 
 func extractSubdomainLabel(host, baseDomain string) string {

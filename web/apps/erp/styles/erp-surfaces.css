@@ -16,20 +16,20 @@
   display: flex;
   flex-direction: column;
   min-inline-size: 0;
-  padding: clamp(0.5rem, 1.6cqi, 1rem);
-  gap: 0.625rem;
+  padding: clamp(0.75rem, 1.8cqi, 1.25rem);
+  gap: 0.5rem;
   text-align: start;
   color: var(--text);
   background: var(--surface-100, var(--surface));
   border: 1px solid var(--border-default, var(--border));
   border-radius: var(--erp-card-radius);
   transition:
-    border-color 120ms ease,
-    background-color 120ms ease;
+    border-color 150ms cubic-bezier(0.23, 1, 0.32, 1),
+    background-color 150ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 .erp-overview > :is(a, button:enabled):hover {
   border-color: var(--border-control-hover, var(--border-strong));
-  background: var(--surface-75, var(--studio-rail, var(--surface-2)));
+  background: var(--surface-200, var(--surface-2));
 }
 .erp-overview > * > span {
   display: flex;
@@ -323,12 +323,12 @@
  */
 .erp-table tr[data-active='true'],
 .erp-cursor-row[data-active='true'] {
-  --erp-cursor-bar: inset 3px 0 0 var(--eh);
-  background: var(--eh-soft);
+  --erp-cursor-bar: inset 3px 0 0 var(--accent);
+  background: var(--surface-200, var(--eh-soft));
 }
 [dir='rtl'] .erp-table tr[data-active='true'],
 [dir='rtl'] .erp-cursor-row[data-active='true'] {
-  --erp-cursor-bar: inset -3px 0 0 var(--eh);
+  --erp-cursor-bar: inset -3px 0 0 var(--accent);
 }
 .erp-table tr[data-active='true'],
 .erp-cursor-row[data-active='true'],
@@ -339,7 +339,7 @@
     var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow, 0 0 #0000);
 }
 .erp-table tr.erp-row--ticked {
-  background: var(--eh-soft-2);
+  background: color-mix(in oklab, var(--accent) 8%, var(--surface-100, var(--surface)));
 }
 .erp-check {
   width: 0.875rem;
@@ -391,7 +391,7 @@
   z-index: 1;
 }
 .erp-card-rich:hover {
-  border-color: var(--eh-line);
+  border-color: var(--border-control-hover, var(--border-strong));
 }
 
 .erp-stat,
@@ -443,17 +443,17 @@ button.erp-pipeline__step:focus-visible {
   outline-offset: -2px;
 }
 .erp-pipeline__step[data-state='done'] {
-  color: var(--ink2);
-  background: color-mix(in oklab, var(--eh) 5%, var(--surface));
+  color: var(--foreground-light, var(--ink2));
+  background: var(--surface-75, var(--surface));
 }
 .erp-pipeline__step[data-state='current'] {
-  color: var(--eh-contrast);
-  background: var(--eh);
+  color: var(--primary-solid-foreground, #ffffff);
+  background: var(--accent);
   font-weight: 600;
 }
 button.erp-pipeline__step:not(:disabled):hover {
-  background: var(--eh-soft-2);
-  color: var(--eh-ink);
+  background: var(--surface-200, var(--surface-2));
+  color: var(--foreground, var(--text));
   cursor: pointer;
 }
 
@@ -840,21 +840,20 @@ tr:hover > td.erp-col-pinned {
 }
 
 .erp-directory__list .erp-directory__item {
-  padding: 12px;
+  display: flex;
+  flex-direction: column;
 }
 
 @container erp-directory (min-width: 45rem) {
-  .erp-directory__list .erp-directory__item {
+  .erp-directory__list .erp-directory__item > div:first-child {
     display: grid;
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 10rem;
-    align-items: center;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    align-items: start;
     gap: 16px;
-    padding-inline: 16px;
   }
 
   .erp-directory__list .erp-directory__open {
     margin-block: auto;
-    justify-self: end;
   }
 }
 

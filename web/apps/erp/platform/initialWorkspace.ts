@@ -26,6 +26,14 @@ export function pickInitialWorkspace(
   }
   const subdomain = extractWorkspaceSubdomain(hostname, baseDomain);
   if (subdomain) {
+    for (const workspace of workspaces) {
+      const matchedCompany = workspace.companies.find(
+        (c) => typeof c.host === 'string' && c.host.trim().toLowerCase() === subdomain,
+      );
+      if (matchedCompany) {
+        return openableSelection(workspace, matchedCompany.id);
+      }
+    }
     const matchedByHost = workspaces.find(
       (w) => typeof w.host === 'string' && w.host.trim().toLowerCase() === subdomain,
     );

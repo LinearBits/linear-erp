@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { diffRevisionContent, LogicRevisionDiffSheet } from './LogicRevisionDiffSheet';
 
@@ -38,5 +38,9 @@ describe('LogicRevisionDiffSheet', () => {
     expect(screen.getByText('Compare v2 against v1')).toBeTruthy();
     expect(screen.getByText('1 change')).toBeTruthy();
     expect(screen.getByText('threshold')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Line diff' }));
+    expect(screen.getByText('v2 vs v1')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Copy diff' })).toBeTruthy();
   });
 });

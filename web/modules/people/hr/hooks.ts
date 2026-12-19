@@ -2,6 +2,7 @@ import { useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { callErpFunction } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useErpCan } from '@erp/hooks/useErpSession';
 import { loadDepartments, loadLeaveTypes, loadStaff } from './data';
 import { weekendDays } from './lib/attendance';
 import { patchParams } from './lib/params';
@@ -16,7 +17,8 @@ export function useStaff() {
 }
 
 export function useDepartments() {
-  return useErpResource('entity:Department:hr-all', loadDepartments);
+  const can = useErpCan();
+  return useErpResource(can('department:view') ? 'entity:Department:hr-all' : null, loadDepartments);
 }
 
 export function useLeaveTypeNames() {

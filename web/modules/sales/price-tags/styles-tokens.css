@@ -24,16 +24,16 @@
   --pt-line-soft: color-mix(in oklab, var(--border) 60%, var(--surface));
   --pt-line-strong: color-mix(in oklab, var(--text) 14%, var(--border));
 
-  --pt-surface: var(--surface);
-  --pt-surface-raised: var(--surface);
-  --pt-surface-sunken: color-mix(in oklab, var(--surface-2) 55%, var(--surface));
-  --pt-surface-hover: color-mix(in oklab, var(--text) 5%, var(--surface));
-  --pt-surface-active: color-mix(in oklab, var(--text) 9%, var(--surface));
-  --pt-surface-glass: color-mix(in oklab, var(--surface) 90%, transparent);
-  --pt-segment-active: var(--surface);
-  --pt-canvas: color-mix(in oklab, var(--surface-2) 70%, var(--bg));
-  --pt-canvas-dot: color-mix(in oklab, var(--text) 16%, var(--surface-2));
-  --pt-panel: color-mix(in oklab, var(--surface-2) 25%, var(--surface));
+  --pt-surface: var(--surface-100, var(--surface));
+  --pt-surface-raised: var(--surface-100, var(--surface));
+  --pt-surface-sunken: var(--surface-75, var(--surface-2));
+  --pt-surface-hover: var(--surface-200, var(--surface-2));
+  --pt-surface-active: var(--surface-300, var(--surface-2));
+  --pt-surface-glass: color-mix(in oklab, var(--surface-100, var(--surface)) 92%, transparent);
+  --pt-segment-active: var(--surface-100, var(--surface));
+  --pt-canvas: var(--studio, var(--bg));
+  --pt-canvas-dot: color-mix(in oklab, var(--text) 14%, var(--surface-2));
+  --pt-panel: var(--dash-sidebar, var(--surface));
   --pt-overlay: rgba(16, 24, 40, 0.45);
   --pt-scrim: rgba(16, 24, 40, 0.28);
   --pt-selection: color-mix(in oklab, var(--pt-blue) 20%, transparent);
@@ -58,10 +58,10 @@
   --pt-violet: var(--team2-text);
   --pt-violet-soft: color-mix(in oklab, var(--team2-stroke) 9%, var(--surface));
 
-  --pt-radius-xs: var(--studio-control, 6px);
-  --pt-radius-sm: var(--studio-card, 8px);
-  --pt-radius: 12px;
-  --pt-radius-lg: 16px;
+  --pt-radius-xs: var(--radius, 6px);
+  --pt-radius-sm: var(--radius, 6px);
+  --pt-radius: 8px;
+  --pt-radius-lg: 12px;
   --pt-radius-xl: 20px;
   --pt-radius-pill: 999px;
 

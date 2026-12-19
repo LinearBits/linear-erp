@@ -1,6 +1,12 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ChevronLeft, ChevronRight, Download, ScrollText, Search } from 'lucide-react';
-import { announce, Btn, chromeText, cn } from '@linearbits/sdk/ui';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import {
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  DownloadIcon,
+  ScrollTextIcon,
+  SearchIcon,
+} from 'lucide-react';
+import { announce, Btn, chromeText, cn, LiveButton } from '@linearbits/sdk/ui';
 import { csvFileName, toCsv } from '@erp/kit/csv';
 import type { ErpRecord } from '@erp/kit/entity';
 import { countOf, formatCount } from '@erp/kit/format';
@@ -19,6 +25,7 @@ import { useListCursor } from '@erp/components/pageKeys';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments, type SegmentOption } from '@erp/components/Segments';
 import { StatTile } from '@erp/components/charts/StatParts';
+import { TimelineChart, type TimelineBucket } from '@erp/components/studio/charts/TimelineChart';
 import { useErpPrefsSlice } from '@erp/hooks/useErpPrefs';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { useErpResource } from '@erp-platform/api/useErpResource';
@@ -83,6 +90,7 @@ export default function AuditLogPage() {
   const [exporting, setExporting] = useState(false);
   const [exactTimes, setExactTimes] = useScreenPref<boolean>('exactTimes', false);
   const [inspectorOpen, setInspectorOpen] = useScreenPref<boolean>('inspector', true);
+  const [live, setLive] = useState(false);
   const showKpis = useErpPrefsSlice((p) => p.showKpis);
   const wide = useWideScreen();
   const query: AuditQuery = { view, period, q, page };
@@ -189,6 +197,44 @@ export default function AuditLogPage() {
     list.reload();
     counts.reload();
   };
+  const rawItems = list.data?.items;
+  const timelineBuckets = useMemo<TimelineBucket[]>(() => {
+    const stamped: { ms: number; kind: 'ok' | 'warn' | 'err' }[] = [];
+    for (const row of rawItems ?? []) {
+      const raw = text(row['created_at'] ?? row['timestamp']);
+      if (!raw) continue;
+      const ms = new Date(raw).getTime();
+      if (!Number.isFinite(ms)) continue;
+      const action = text(row['action']).toLowerCase();
+      const status = text(row['status']).toLowerCase();
+      const severity = text(row['severity']).toLowerCase();
+      const kind =
+        status === 'failed' || status === 'error' || severity === 'critical'
+          ? 'err'
+          : action.includes('update') || action.includes('delete') || severity === 'high'
+            ? 'warn'
+            : 'ok';
+      stamped.push({ ms, kind });
+    }
+    if (stamped.length === 0) return [];
+    const min = Math.min(...stamped.map((s) => s.ms));
+    const max = Math.max(...stamped.map((s) => s.ms));
+    const span = Math.max(max - min, 60_000);
+    const n = Math.max(4, Math.min(24, stamped.length));
+    const out = Array.from({ length: n }, (_, i) => ({
+      timestamp: min + (span / n) * i,
+      success: 0,
+      warning: 0,
+      error: 0,
+    }));
+    for (const s of stamped) {
+      const idx = Math.min(n - 1, Math.floor(((s.ms - min) / span) * n));
+      if (s.kind === 'err') out[idx]!.error += 1;
+      else if (s.kind === 'warn') out[idx]!.warning += 1;
+      else out[idx]!.success += 1;
+    }
+    return out;
+  }, [rawItems]);
   const listFailed = Boolean(list.error && !list.data);
 
   const main = (
@@ -232,7 +278,7 @@ export default function AuditLogPage() {
               <Btn
                 type="submit"
                 variant="ghost"
-                icon={<Search className="size-3.5" />}
+                icon={<SearchIcon className="size-3.5" />}
                 aria-label="Search"
               >
                 <span className="sr-only sm:not-sr-only">Search</span>
@@ -256,6 +302,11 @@ export default function AuditLogPage() {
           landmark
           resetKeys={[view, period, q, page]}
         >
+          {timelineBuckets.length > 0 && (
+            <div className="border-b border-edge px-[var(--erp-panel-pad,0.75rem)] py-2.5">
+              <TimelineChart data={timelineBuckets} ariaLabel="Audit entry activity timeline" />
+            </div>
+          )}
           <DataTable
             label="Audit entries"
             columns={columns}
@@ -269,7 +320,7 @@ export default function AuditLogPage() {
               narrowed
                 ? noMatches
                 : {
-                    icon: <ScrollText />,
+                    icon: <ScrollTextIcon />,
                     title: NOTHING_RECORDED,
                     hint: 'Creates, changes and sign-ins show up here as they happen. Pick a longer period to look further back.',
                   }
@@ -288,7 +339,7 @@ export default function AuditLogPage() {
               <span className="flex gap-1">
                 <Btn
                   variant="ghost"
-                  icon={<ChevronLeft className="size-3.5 rtl:-scale-x-100" />}
+                  icon={<ChevronLeftIcon className="size-3.5 rtl:-scale-x-100" />}
                   disabled={page <= 1}
                   onClick={() => turnPage(page - 1)}
                 >
@@ -296,7 +347,7 @@ export default function AuditLogPage() {
                 </Btn>
                 <Btn variant="ghost" disabled={!hasNext} onClick={() => turnPage(page + 1)}>
                   Older
-                  <ChevronRight aria-hidden="true" className="ms-1 size-3.5 rtl:-scale-x-100" />
+                  <ChevronRightIcon aria-hidden="true" className="ms-1 size-3.5 rtl:-scale-x-100" />
                 </Btn>
               </span>
             </nav>
@@ -308,7 +359,7 @@ export default function AuditLogPage() {
 
   return (
     <ErpPage
-      icon={ScrollText}
+      icon={ScrollTextIcon}
       eyebrow="Reports"
       title="Audit log"
       description="Every create, change, deletion and sign-in: who did it, to which record, and each field before and after."
@@ -316,7 +367,7 @@ export default function AuditLogPage() {
         <>
           <Btn
             variant="quiet"
-            icon={<Download className="size-3.5" />}
+            icon={<DownloadIcon className="size-3.5" />}
             onClick={() => void exportCsv()}
             loading={exporting}
             disabled={pagedTotal === 0}
@@ -324,6 +375,14 @@ export default function AuditLogPage() {
           >
             CSV
           </Btn>
+          <LiveButton
+            live={live}
+            label={live ? 'Live (15s)' : 'Live'}
+            intervalMs={15_000}
+            refreshOnStart={false}
+            onToggle={setLive}
+            onRefresh={reload}
+          />
           <RefreshButton loading={list.loading} onClick={reload} updatedAt={list.updatedAt} />
         </>
       }

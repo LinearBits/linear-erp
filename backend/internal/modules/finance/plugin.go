@@ -88,7 +88,7 @@ var financeManifest = pluginkit.New("finance").
 	// A payment is voided only by voidPaymentAccounting, which reverses its
 	// journal and invoice application.
 	EntityWithListPolicy("payment", "payments", pluginkit.FlagStandardIsolation, []string{
-		"customer_id", "paid_at", "reference_id", "reference_type", "direction",
+		"customer_id", "paid_at", "reference_id", "reference_type", "direction", "payment_type",
 	}, []string{"paid_at"}).
 	// A payment is for an invoice (reference_type "invoice") or on account:
 	// the unapplied part is an open credit of the party until it is applied.
@@ -115,7 +115,7 @@ var financeManifest = pluginkit.New("finance").
 	EntityWithListPolicy("fixedasset", "fixed_assets", pluginkit.FlagStandardIsolation|pluginkit.FlagArchivable, nil, []string{"purchase_date", "category"}).
 	// acquireAsset moves draft or a leftover pending asset to active.
 	// disposeAsset moves active to disposed. A generic write may only keep a draft.
-	WithEntityLifecycle([]string{"draft", "pending", "active", "disposed"}, "draft", nil,
+	WithEntityLifecycle([]string{"draft", "pending", "active", "disposed"}, "draft", []string{"asset_code", "name", "category"},
 		pluginkit.StatusTransition{From: "draft", To: "active"},
 		pluginkit.StatusTransition{From: "pending", To: "active"},
 		pluginkit.StatusTransition{From: "active", To: "disposed"},
@@ -144,7 +144,7 @@ var financeManifest = pluginkit.New("finance").
 	WithEntityLifecycle([]string{"active", "inactive"}, "active", []string{"name", "code"}).
 	// Tax returns are generated, filed and approved by the reports functions
 	// (generateTaxReport, submitTaxReport, approveTaxReport).
-	EntityWithListPolicy("taxreport", "tax_reports", pluginkit.FlagStandardIsolation, nil, []string{"period_end"}).
+	EntityWithListPolicy("taxreport", "tax_reports", pluginkit.FlagStandardIsolation, []string{"report_type", "period_end"}, []string{"period_end"}).
 	WithEntityReadOnly().
 	EntityWithListPolicy("fiscalperiod", "fiscal_periods", pluginkit.FlagStandardIsolation, nil, []string{"start_date"}).
 	WithEntityLifecycle([]string{"open", "closed", "locked"}, "open", []string{"name"},

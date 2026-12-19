@@ -14,6 +14,7 @@ import {
   EmptyState,
   focusRing,
   ModuleScreenScope,
+  NoPermission,
   type ModuleScreenInfo,
 } from '@linearbits/sdk/ui';
 import { navigateToAppUrl } from '@/lib/navigation/appRoute';
@@ -198,13 +199,12 @@ export function AccessGuard({ module, page, permission, backendModules, children
   }
   if (!can(permission)) {
     return (
-      <div className="flex flex-1 items-center justify-center p-8">
-        <EmptyState
-          icon={<Lock />}
-          title="You don't have access to this page"
-          hint="Ask a workspace admin for the role that includes it."
-        />
-      </div>
+      <NoPermission
+        resourceText={page ? `view ${page.title}` : `access ${module.title}`}
+        permission={permission}
+        description="Ask a workspace admin for the role that includes it."
+        isFullPage
+      />
     );
   }
   return <>{children}</>;

@@ -39,11 +39,11 @@ export function ConverterCard({
   const heroDst = isDST(moment, zone);
   return (
     <section
-      className={`card converter-card w-full p-[clamp(16px,1.6vw,21px)] before:from-violet-500 ${PANEL}`}
+      className={`card converter-card w-full p-[clamp(16px,1.6vw,21px)] before:from-accent ${PANEL}`}
     >
       <CardHeading
         kind="hero"
-        eyebrow="text-violet-600 dark:text-violet-400"
+        eyebrow="text-accent-text"
         step="01"
         icon={<Zap size={12} fill="currentColor" />}
         lead="Start here"
@@ -104,7 +104,7 @@ export function ConverterCard({
         </div>
 
         <span
-          className="swap-mark mb-2.5 grid size-8 place-items-center rounded-full border border-edge bg-panel text-violet-600 max-[620px]:relative max-[620px]:z-10 max-[620px]:-my-3 max-[620px]:mx-auto max-[620px]:rotate-90 dark:text-violet-400"
+          className="swap-mark mb-2.5 grid size-8 place-items-center rounded-full border border-edge bg-panel text-accent-text max-[620px]:relative max-[620px]:z-10 max-[620px]:-my-3 max-[620px]:mx-auto max-[620px]:rotate-90"
           aria-hidden="true"
         >
           <ArrowDownUp size={16} />
@@ -114,7 +114,7 @@ export function ConverterCard({
           <div className="field-label-row flex items-center justify-between gap-2">
             <label htmlFor="date-input">Local date &amp; time</label>
             <select
-              className="max-w-[112px] cursor-pointer border-0 bg-transparent font-sans text-[12px] font-semibold text-violet-600 outline-none dark:text-violet-400"
+              className="max-w-[112px] cursor-pointer border-0 bg-transparent font-sans text-[12px] font-semibold text-accent-text outline-none"
               value={zone}
               onChange={(event) => epoch.setZone(event.target.value)}
               aria-label="Output time zone"
@@ -142,22 +142,22 @@ export function ConverterCard({
         </div>
       </div>
 
-      <div className="hero-result mt-2 grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 rounded-[14px] bg-gradient-to-r from-violet-50 to-emerald-50/70 px-3 py-2.5 dark:from-violet-500/15 dark:to-emerald-500/10 max-[620px]:grid-cols-[1fr_auto]">
+      <div className="hero-result mt-2 grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 rounded-[var(--radius)] border border-border-default bg-surface-75 px-3 py-2.5 max-[620px]:grid-cols-[1fr_auto]">
         <div>
-          <span className="block text-[9px] font-extrabold uppercase tracking-[.07em] text-violet-600 dark:text-violet-400">
+          <span className="heading-meta block text-foreground-lighter">
             {epoch.allZones.find((entry) => entry.id === zone)?.city} ·{' '}
             {formatZoneName(moment, zone)}
             {heroDst ? ' · DST' : ''}
           </span>
-          <strong className="mt-1 block truncate text-xs font-bold">
+          <strong className="mt-1 block truncate text-xs font-medium text-foreground">
             {formatLongDate(moment, zone)}
           </strong>
         </div>
-        <time className="font-mono text-[clamp(19px,2.25vw,28px)] font-bold tracking-[-.05em] tabular-nums text-violet-600 dark:text-violet-400">
+        <time className="font-mono text-[clamp(19px,2.25vw,28px)] font-medium tracking-[-.04em] tabular-nums text-accent-text">
           {formatClock(moment, zone)}
         </time>
         <button
-          className="copy-primary inline-flex min-h-9 items-center justify-center gap-2 rounded-xl bg-violet-600 px-3 text-[11px] font-bold text-white shadow-lg shadow-violet-600/20 transition hover:-translate-y-px max-[620px]:col-span-2"
+          className="copy-primary inline-flex min-h-9 items-center justify-center gap-2 rounded-[var(--radius)] border border-border-brand bg-primary-solid px-3 text-xs font-medium text-primary-solid-foreground transition-colors hover:bg-primary-solid-hover active:scale-[0.98] max-[620px]:col-span-2"
           type="button"
           onClick={() => epoch.copy(epoch.iso, 'hero-iso')}
           aria-keyshortcuts="C"
@@ -198,7 +198,7 @@ export function ConverterCard({
         }}
       >
         <span
-          className="grid size-8 shrink-0 place-items-center rounded-lg bg-violet-500/10 text-violet-600 dark:text-violet-400"
+          className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent/10 text-accent-text"
           aria-hidden="true"
         >
           <Wand2 size={13} />

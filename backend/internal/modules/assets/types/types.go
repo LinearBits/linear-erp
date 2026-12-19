@@ -26,6 +26,7 @@ func PluginSpec() entityplugin.Spec {
 			{
 				Name:            EntityAssetCategory,
 				Table:           "asset_categories",
+				PolicyFlags:     pluginkit.FlagStandardIsolation | pluginkit.FlagArchivable,
 				AllowedStatuses: []string{"active", "inactive", "archived"},
 				DefaultStatus:   "active",
 				RequiredFields:  []string{"name"},
