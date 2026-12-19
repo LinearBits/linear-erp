@@ -3,12 +3,12 @@ package http
 import (
 	"encoding/json"
 	"errors"
-	"io"
 	"log/slog"
 	"net/http"
 	"strings"
 	"sync/atomic"
 
+	sharedhttputil "github.com/LinearBits/linear-bits/shared/httputil"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
@@ -33,13 +33,7 @@ func WriteJSON(w http.ResponseWriter, status int, payload any) {
 }
 
 func isClientGoneWriteError(err error) bool {
-	if logging.IsContextCanceled(err) {
-		return true
-	}
-	msg := strings.ToLower(err.Error())
-	return strings.Contains(msg, "broken pipe") ||
-		strings.Contains(msg, "connection reset by peer") ||
-		strings.Contains(msg, "client disconnected")
+	return logging.IsContextCanceled(err) || sharedhttputil.IsClientGoneWriteError(err)
 }
 
 // SUCCESS RESPONSE TYPES
@@ -221,16 +215,21 @@ func writeProbePayload(w http.ResponseWriter, httpStatus int, status string, che
 	WriteJSON(w, httpStatus, buildProbePayload(status, checks, extras))
 }
 
-// DecodeJSONObject reads a JSON object body into dst. On invalid JSON returns
-// a [apperr.BadRequest] suitable for [RespondError]. Empty body becomes an empty map.
+// DecodeJSONObject reads a bounded JSON object body into dst. On invalid JSON
+// returns an [apperr.BadRequest] (or [apperr.PayloadTooLarge] above
+// MaxRequestBodyBytes) suitable for [RespondError]. Empty or null bodies become
+// an empty map.
 func DecodeJSONObject(r *http.Request, dst *map[string]any) error {
 	var raw map[string]any
-	if err := json.NewDecoder(r.Body).Decode(&raw); err != nil {
-		if errors.Is(err, io.EOF) {
-			raw = map[string]any{}
-		} else {
-			return apperr.BadRequest("invalid JSON payload")
-		}
+	err := sharedhttputil.DecodeJSONInto(nil, r, &raw, MaxRequestBodyBytes, false)
+	switch {
+	case err == nil:
+	case errors.Is(err, sharedhttputil.ErrEmptyBody), errors.Is(err, sharedhttputil.ErrNullBody):
+		raw = map[string]any{}
+	case errors.Is(err, sharedhttputil.ErrRequestTooLarge):
+		return apperr.PayloadTooLarge("request body too large")
+	default:
+		return apperr.BadRequest("invalid JSON payload")
 	}
 	if raw == nil {
 		raw = map[string]any{}
