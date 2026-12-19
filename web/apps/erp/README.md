@@ -275,22 +275,19 @@ export and Art. 17 erasure coverage):
 
 ## Design system
 
-The ERP is drawn in one vibrant, compact language (`styles/erp.css`, imported by `ErpApp.tsx`):
+The ERP follows Supabase Studio's monochrome architectural language (`styles/erp.css`, imported by `ErpApp.tsx`):
 
-- **Category hues.** Every category owns a hue (`kit/hues.ts`: Overview indigo, Sales orange,
-  Customers rose, Finance emerald, People violet, Operations sky, Automation teal, Workspace slate).
-  The shell wraps each screen in `ErpScreenScope` (`components/ErpScreen.tsx`), which sets
-  `data-erp-hue`, so everything inside reads `--eh` (solid), `--eh-2` (gradient partner),
-  `--eh-grad`, `--eh-soft` / `--eh-soft-2` (tints), `--eh-line` (border), and `--eh-ink` (text-safe)
-  without props. Sheets portal out of the frame and set the hue again; a module's own dialog uses
-  `erp-backdrop` for the same dimmed, blurred page behind it. Mixes are `in oklab`: Learn's neutrals
-  carry hue 0, so an oklch mix with them drifts pink. `hueForName` gives people, warehouses, and
-  chart series a stable hue.
-- **Page frame.** `ErpPage` renders a one-row header: a gradient module tile, a breadcrumb from
-  the screen scope, the title, actions, view options, and a pin button. The header casts a shadow
-  once the body scrolls and, on pages with real overflow, slims down (with hysteresis, so a page
-  that barely overflows never flickers). `ErpPanel` takes every `ErpSection` prop and folds by
-  default; pass `collapsible={false}` for one that must stay open.
+- **Tokens and chrome.** Category hue attributes (`data-erp-hue`, from `kit/hues.ts`) remain as
+  semantic hooks, while chrome variables (`--eh`, `--eh-2`, `--eh-grad`, `--eh-soft`,
+  `--eh-soft-2`, `--eh-line`, `--eh-ink`) map onto the host's Supabase-aligned neutral surfaces
+  (`--studio`, `--dash-sidebar`, `--surface-75/100/200`, `--border-default`) and single restrained
+  emerald accent (`--accent`). Semantic tones (`good`, `warn`, `bad`) stay distinct for status dots
+  and alerts. Sheets portal out of the frame and set `data-erp-hue` again; a module's own dialog
+  uses `erp-backdrop` for the same dimmed, blurred page behind it.
+- **Page frame.** `ErpPage` renders a clean `bg-studio` header with a `heading-meta` eyebrow
+  breadcrumb, a monochrome icon tile, the title, optional lede, actions, view options, and a pin
+  button over a hairline border. `ErpPanel` takes every `ErpSection` prop and folds by default;
+  pass `collapsible={false}` for one that must stay open.
 - **View options.** The header's sliders button (`components/ViewOptions.tsx`) holds every
   layout toggle, kept in `useErpPrefs` and synced with the account (the copy changed most
   recently wins a cloud merge; recent screens from both devices are kept): density (compact,
@@ -747,6 +744,19 @@ The ERP is drawn in one vibrant, compact language (`styles/erp.css`, imported by
   `StatusDot` indicators (`components/StatusDot.tsx`), tenant-scoped recent `⌘K` command history
   (`hooks/useCommandMenuHistory.ts`), and drag/keyboard-resizable desktop sidebar width (`railWidth`
   in `shell/ErpSidebarHost.tsx`).
+- **Studio component suite (`components/studio/` & `@linearbits/sdk/ui`).** Fifty adapted Apache-2.0
+  Supabase Studio / UI primitives live under `components/studio/` (`data/`, `charts/`, `forms/`,
+  `workflow/`, `feedback/`, `navigation/`, `display/`, `ops/`). Twelve universal primitives are
+  promoted to `@linearbits/design` and re-exported additively from `@linearbits/sdk/ui`
+  (`LiveButton`, `SkipToContent`, `NoPermission`, `NoSearchResults`, `AlertError`, `BannerStack`,
+  `Dropzone`, `MultiSelect`, `TreeView`, `SteppedFlow`, `TraceWaterfall`, `AuditDiffViewer`), with
+  the matching `components/studio/` files acting as zero-duplication re-export shims. Wired live
+  into `ErpLayout` (`BannerStackProvider` + `BannerStack`), `AccessGuard` (`NoPermission`),
+  `EntityRevisions` (`AuditDiffViewer` + `TwoOptionToggle` + `AlertError`), `PlatformLogsTab`
+  (`LiveButton` + `TimelineChart` + `ChartHighlightActions` + `NoSearchResults` +
+  `CollapsibleDetailSection`), `AuditLogPage` (`LiveButton` + `TimelineChart`),
+  `WebhookDeliveriesPage` / `DeliveryDetail` (`LiveButton` + `ErrorCodeTooltip`), `LiveTillsPage`
+  (`LiveButton`), and `LogicRevisionDiffSheet` (`AuditDiffViewer` + `TwoOptionToggle`).
 
 ## License
 

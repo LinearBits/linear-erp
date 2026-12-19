@@ -232,6 +232,9 @@ func TestPluginsHandler_ApplyPackReportsFailures(t *testing.T) {
 		"logic.pos.checkout.validate": industrypacks.StatusFailed,
 		"logic.promotions.stack":      industrypacks.StatusFailed,
 		"wf.low.stock.reorder":        industrypacks.StatusApplied,
+		"wf.low.stock.auto.po":        industrypacks.StatusApplied,
+		"wf.pos.cash.check":           industrypacks.StatusApplied,
+		"wf.return.refund.review":     industrypacks.StatusApplied,
 	}
 	if len(got.Bundles) != len(want) {
 		t.Fatalf("bundles = %+v", got.Bundles)

@@ -31,6 +31,7 @@ func TestFinanceGenericCreateContracts(t *testing.T) {
 		data    map[string]any
 	}{
 		{"budget", svc.Budgets(), map[string]any{"name": "Operations", "fiscal_year": "2026"}},
+		{"budget_numeric_year", svc.Budgets(), map[string]any{"name": "Numeric FY", "fiscal_year": float64(2026)}},
 		{"currency", svc.Currencies(), map[string]any{"code": "USD", "name": "US Dollar"}},
 		{"invoice", svc.Invoices(), map[string]any{"invoice_number": "INV-1", "total": 100.0, "customer_id": "customer-1"}},
 		{"payment", svc.Payments(), map[string]any{"amount": 100.0, "status": "pending", "reference_id": "invoice-1", "paid_at": "2026-09-08T10:00:00Z", "payment_type": "receipt", "customer_id": "customer-1", "currency": "EGP"}},
@@ -52,6 +53,9 @@ func TestFinanceGenericCreateContracts(t *testing.T) {
 			}
 			if fetched["id"] != id {
 				t.Fatalf("fetched id = %v, want %s", fetched["id"], id)
+			}
+			if tt.name == "budget_numeric_year" && fetched["fiscal_year"] != "2026" {
+				t.Fatalf("budget fiscal_year = %#v, want \"2026\"", fetched["fiscal_year"])
 			}
 			if tt.name == "payment" {
 				for _, field := range []string{"paid_at", "currency"} {

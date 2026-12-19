@@ -341,7 +341,11 @@ export function EntityForm({
       for (const field of fields) {
         const raw = draft[field.key];
         if (raw === undefined || (record !== null && raw === initial[field.key])) continue;
-        payload[field.key] = coerceFormValue(field, raw);
+        const coerced = coerceFormValue(field, raw);
+        // On create, omit blank optional fields so database column defaults apply
+        // instead of failing NOT NULL checks with an explicit null.
+        if (record === null && coerced === null && !field.required) continue;
+        payload[field.key] = coerced;
       }
     } catch (err) {
       if (err instanceof FieldValueError) {

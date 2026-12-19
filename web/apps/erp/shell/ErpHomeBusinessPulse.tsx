@@ -83,6 +83,7 @@ export default function ErpHomeBusinessPulse({
     accessibleModules.some((m) =>
       ['dashboard', 'sales', 'orders', 'inventory', 'customers'].includes(m.id),
     ) && can('reports:view');
+  const canQuerySales = canQueryDashboard && can('sales:view');
   const canQueryFinance =
     (!enabledModules || areBackendCodesEnabled(['accounting'], enabledModules)) &&
     can('reports:view') &&
@@ -90,14 +91,14 @@ export default function ErpHomeBusinessPulse({
 
   const resource = useErpResource<BusinessPulseSnapshot>(
     canQueryDashboard || canQueryFinance
-      ? `erp:home-pulse:${canQueryDashboard ? 1 : 0}:${canQueryFinance ? 1 : 0}`
+      ? `erp:home-pulse:${canQueryDashboard ? 1 : 0}:${canQuerySales ? 1 : 0}:${canQueryFinance ? 1 : 0}`
       : null,
     async (signal) => {
       const [dashboardRes, kpiRes, financeRes] = await Promise.allSettled([
         canQueryDashboard
           ? callErpFunction<RawHomeDashboardData>('getDashboardData', { period: '30d' }, signal)
           : Promise.resolve(null),
-        canQueryDashboard
+        canQuerySales
           ? callErpFunction<RawHomeKpiMetrics>('getKPIMetrics', { period: '30d' }, signal)
           : Promise.resolve(null),
         canQueryFinance

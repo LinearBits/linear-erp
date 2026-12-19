@@ -75,9 +75,19 @@ func TestFinance_FixedAssetCreate(t *testing.T) {
 	repo := newMockRepo()
 	handler := entityHandlerWithAdminScope(repo)
 
+	invalid := doEntityPost(t, handler, "/FixedAsset/", map[string]any{
+		"id":   "fa-bad",
+		"name": "Missing Code and Category",
+	})
+	if invalid.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("expected 422 when asset_code/category omitted, got %d body=%s", invalid.Code, invalid.Body.String())
+	}
+
 	resp := doEntityPost(t, handler, "/FixedAsset/", map[string]any{
-		"id":   "fa-1",
-		"name": "Company Vehicle",
+		"id":         "fa-1",
+		"asset_code": "FA-001",
+		"name":       "Company Vehicle",
+		"category":   "vehicles",
 	})
 	if resp.Code != http.StatusCreated {
 		t.Fatalf("expected 201 for create, got %d body=%s", resp.Code, resp.Body.String())

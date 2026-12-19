@@ -10,6 +10,7 @@ interface ErpCompanySummary {
   readonly id: string;
   readonly name: string;
   readonly code?: string | undefined;
+  readonly host?: string | undefined;
   readonly currency?: string | undefined;
   readonly role?: string | undefined;
 }
@@ -79,6 +80,8 @@ export interface ErpHostContext {
   readonly tenantId?: string | undefined;
   readonly host?: string | undefined;
   readonly tenantName?: string | undefined;
+  readonly companyId?: string | undefined;
+  readonly companyName?: string | undefined;
   readonly baseDomain?: string | undefined;
 }
 
@@ -170,6 +173,8 @@ export async function fetchErpHostContext(
     tenantId: typeof data?.tenantId === 'string' ? data.tenantId : undefined,
     host: typeof data?.host === 'string' ? data.host : undefined,
     tenantName: typeof data?.tenantName === 'string' ? data.tenantName : undefined,
+    companyId: typeof data?.companyId === 'string' ? data.companyId : undefined,
+    companyName: typeof data?.companyName === 'string' ? data.companyName : undefined,
     baseDomain: typeof data?.baseDomain === 'string' ? data.baseDomain : undefined,
   };
 }

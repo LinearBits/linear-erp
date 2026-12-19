@@ -17,16 +17,27 @@ export interface DashboardLoad extends DashboardSources {
 
 const OPTIONAL_STATUS = new Set([403, 404]);
 
-/** The three dashboard reads for `period`, side by side; refusals leave their figure out. */
+export interface DashboardLoadOptions {
+  /** Whether the caller holds `sales:view`; when false, sales endpoints are skipped to avoid 403s. */
+  readonly includeSales?: boolean;
+}
+
+/** The dashboard reads for `period`, side by side; refusals leave their figure out. */
 export async function loadDashboard(
   period: DashboardPeriod,
   signal: AbortSignal,
+  options: DashboardLoadOptions = {},
 ): Promise<DashboardLoad> {
+  const { includeSales = true } = options;
   const payload = { period };
   const results = await Promise.allSettled([
     callErpFunction<RawDashboardData>('getDashboardData', payload, signal),
-    callErpFunction<RawDashboardSales>('getDashboardSales', payload, signal),
-    callErpFunction<RawKpiMetrics>('getKPIMetrics', payload, signal),
+    includeSales
+      ? callErpFunction<RawDashboardSales>('getDashboardSales', payload, signal)
+      : Promise.resolve(null),
+    includeSales
+      ? callErpFunction<RawKpiMetrics>('getKPIMetrics', payload, signal)
+      : Promise.resolve(null),
   ]);
   const failures = results.flatMap((r) => (r.status === 'rejected' ? [r.reason as unknown] : []));
   const hard = failures.filter(
@@ -36,8 +47,8 @@ export async function loadDashboard(
   const [data, sales, kpi] = results;
   return {
     data: data.status === 'fulfilled' ? (data.value ?? {}) : null,
-    sales: sales.status === 'fulfilled' ? (sales.value ?? {}) : null,
-    kpi: kpi.status === 'fulfilled' ? (kpi.value ?? {}) : null,
+    sales: includeSales && sales.status === 'fulfilled' ? (sales.value ?? {}) : null,
+    kpi: includeSales && kpi.status === 'fulfilled' ? (kpi.value ?? {}) : null,
     partial: hard.length > 0,
   };
 }

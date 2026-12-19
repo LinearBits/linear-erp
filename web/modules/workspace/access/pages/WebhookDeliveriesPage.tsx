@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { Activity, Send, Webhook } from 'lucide-react';
-import { Btn, Chip, chromeText, cn } from '@linearbits/sdk/ui';
+import { Btn, Chip, chromeText, cn, LiveButton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { formatCount, formatPercent, showingOf } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
@@ -92,6 +92,7 @@ export default function WebhookDeliveriesPage() {
   const [delivery, setDelivery] = useQueryParam('delivery', '');
   const openId = delivery || null;
   const [testing, setTesting] = useState(false);
+  const [live, setLive] = useState(false);
   const key = `access:webhook-deliveries:${webhookId}`;
 
   const hook = useErpResource(webhookId ? `access:webhook:${webhookId}` : null, async (signal) => {
@@ -242,6 +243,17 @@ export default function WebhookDeliveriesPage() {
               Send test event
             </Btn>
           )}
+          <LiveButton
+            live={live}
+            label={live ? 'Live (10s)' : 'Live'}
+            intervalMs={10_000}
+            refreshOnStart={false}
+            onToggle={setLive}
+            onRefresh={() => {
+              log.reload();
+              counts.reload();
+            }}
+          />
           <RefreshButton
             loading={log.loading}
             onClick={() => {

@@ -148,4 +148,28 @@ describe('EntityForm', () => {
       fiscal_month: 7,
     });
   });
+
+  it('omits blank optional fields on create so database defaults apply', () => {
+    const save = vi.fn();
+    const projectSurface: ErpEntitySurface = {
+      id: 'projects',
+      title: 'Projects',
+      noun: 'Project',
+      entity: 'Project',
+      resource: 'projects',
+      fields: [
+        { key: 'name', label: 'Project', type: 'text', required: true },
+        { key: 'budget', label: 'Budget', type: 'money' },
+        { key: 'description', label: 'Description', type: 'longtext' },
+      ],
+    };
+    const { container } = render(
+      <EntityForm formId="proj" surface={projectSurface} record={null} onSubmit={save} />,
+    );
+    fireEvent.change(screen.getByRole('textbox', { name: 'Project' }), {
+      target: { value: 'Q1 Launch' },
+    });
+    fireEvent.submit(container.querySelector('form')!);
+    expect(save).toHaveBeenCalledWith({ name: 'Q1 Launch' });
+  });
 });

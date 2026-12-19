@@ -2,6 +2,9 @@ package service
 
 import (
 	"context"
+	"math"
+	"strconv"
+	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/domain/events"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
@@ -15,7 +18,36 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/approvalchain"
 	"github.com/LinearBits/linear-erp/internal/platform/cache"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 )
+
+func normalizeBudgetFiscalYear(data map[string]any) error {
+	raw, exists := data["fiscal_year"]
+	if !exists || raw == nil {
+		return nil
+	}
+	var year string
+	switch v := raw.(type) {
+	case string:
+		year = strings.TrimSpace(v)
+	case int:
+		year = strconv.Itoa(v)
+	case int64:
+		year = strconv.FormatInt(v, 10)
+	case float64:
+		if math.IsNaN(v) || math.IsInf(v, 0) || math.Trunc(v) != v {
+			return apperr.Validation("fiscal_year must be a 4-digit year")
+		}
+		year = strconv.FormatInt(int64(v), 10)
+	default:
+		return apperr.Validation("fiscal_year must be a 4-digit year")
+	}
+	if len(year) != 4 || year[0] < '0' || year[0] > '9' || year[1] < '0' || year[1] > '9' || year[2] < '0' || year[2] > '9' || year[3] < '0' || year[3] > '9' {
+		return apperr.Validation("fiscal_year must be a 4-digit year")
+	}
+	data["fiscal_year"] = year
+	return nil
+}
 
 // DefaultService is the production implementation of the finance [Service].
 type DefaultService struct {
@@ -213,8 +245,17 @@ func NewService(deps pluginkit.ServiceDeps, financeRepo financerepo.FinanceRepos
 			deps,
 		),
 		budgets: crud.NewBaseServiceFromDeps[map[string]any](
-			crud.EntityConfig{EntityName: "Budget", Module: "finance", EnableRevision: true,
-				Validators: crud.RequireFields("name", "fiscal_year"),
+			crud.EntityConfig{
+				EntityName:     "Budget",
+				Module:         "finance",
+				EnableRevision: true,
+				Validators:     crud.RequireFields("name", "fiscal_year"),
+				BeforeCreate: func(_ context.Context, data map[string]any) error {
+					return normalizeBudgetFiscalYear(data)
+				},
+				BeforeUpdate: func(_ context.Context, _ string, data map[string]any) error {
+					return normalizeBudgetFiscalYear(data)
+				},
 			},
 			deps,
 		),

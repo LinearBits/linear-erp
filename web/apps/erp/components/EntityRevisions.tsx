@@ -1,12 +1,35 @@
 import { useId, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, History } from 'lucide-react';
-import { Chip, chromeText, cn, focusRing, Skeleton } from '@linearbits/sdk/ui';
+import { ChevronDownIcon, ChevronRightIcon, HistoryIcon } from 'lucide-react';
+import {
+  AlertError,
+  AuditDiffViewer,
+  Chip,
+  chromeText,
+  cn,
+  focusRing,
+  Skeleton,
+  type DiffFieldEntry,
+} from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { erpRequest } from '@erp-platform/api/client';
 import { unwrapData } from '@erp-platform/api/http';
 import { useReviewResource } from './useReviewResource';
 import { JsonFormatter } from './JsonFormatter';
+import { TwoOptionToggle } from './studio/forms/TwoOptionToggle';
 import { TimestampInfo } from './TimestampInfo';
+
+function buildRevisionDiffFields(previousData: unknown, newData: unknown): DiffFieldEntry[] {
+  const prev =
+    previousData && typeof previousData === 'object' && !Array.isArray(previousData)
+      ? (previousData as Record<string, unknown>)
+      : {};
+  const next =
+    newData && typeof newData === 'object' && !Array.isArray(newData)
+      ? (newData as Record<string, unknown>)
+      : {};
+  const keys = [...new Set([...Object.keys(prev), ...Object.keys(next)])].sort();
+  return keys.map((key) => ({ path: key, label: key, before: prev[key], after: next[key] }));
+}
 
 /**
  * Chronological record revision trail (`EntityRevisions`), embedded inside the
@@ -22,6 +45,7 @@ export function EntityRevisionsPanel({
 }) {
   const [open, setOpen] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [viewMode, setViewMode] = useState<'diff' | 'json'>('diff');
   const panelId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
 
@@ -45,6 +69,7 @@ export function EntityRevisionsPanel({
   return (
     <section className="mt-4 border-t border-edge pt-3" aria-label="Revision history">
       <button
+        tabIndex={0}
         ref={trigger}
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -57,40 +82,40 @@ export function EntityRevisionsPanel({
         )}
       >
         {open ? (
-          <ChevronDown className="size-3.5" aria-hidden="true" />
+          <ChevronDownIcon className="size-3.5" aria-hidden="true" />
         ) : (
-          <ChevronRight className="size-3.5" aria-hidden="true" />
+          <ChevronRightIcon className="size-3.5" aria-hidden="true" />
         )}
-        <History className="size-3.5" aria-hidden="true" />
+        <HistoryIcon className="size-3.5" aria-hidden="true" />
         Revision history {open && revisions.data ? `(${rows.length})` : ''}
       </button>
 
       {open && (
         <div id={panelId} className="mt-1 min-w-0" aria-busy={revisions.loading}>
           {revisions.error && (
-            <div
-              className={cn(
-                chromeText.sm,
-                'mb-2 flex flex-wrap items-center justify-between gap-2 rounded border border-edge p-2',
-              )}
-            >
-              <p role="alert" className="min-w-0 flex-1 break-words text-bad">
-                {revisions.error}
-              </p>
-              <button
-                type="button"
-                className={cn(
-                  focusRing,
-                  'min-h-8 rounded border border-edge px-2 text-ink hover:bg-panel2',
-                )}
-                onClick={() => {
-                  trigger.current?.focus();
-                  revisions.reload();
-                }}
-              >
-                Try again
-              </button>
-            </div>
+            <AlertError
+              className="mb-2"
+              subject="Could not load revision history"
+              error={revisions.error}
+              description="Retry loading saved revisions for this record."
+              actions={
+                <button
+                  tabIndex={0}
+                  type="button"
+                  className={cn(
+                    chromeText.xs,
+                    focusRing,
+                    'min-h-8 rounded border border-edge bg-surface-100 px-2.5 font-medium text-ink hover:bg-panel2',
+                  )}
+                  onClick={() => {
+                    trigger.current?.focus();
+                    revisions.reload();
+                  }}
+                >
+                  Try again
+                </button>
+              }
+            />
           )}
           {revisions.loading && !revisions.data ? (
             <div role="status" aria-label="Loading revisions" className="flex flex-col gap-2 py-3">
@@ -99,7 +124,7 @@ export function EntityRevisionsPanel({
             </div>
           ) : !revisions.data ? null : rows.length === 0 ? (
             <p className={cn(chromeText.sm, 'flex items-center gap-2 py-3 text-ink3')}>
-              <History className="size-4" aria-hidden="true" />
+              <HistoryIcon className="size-4" aria-hidden="true" />
               No saved revisions yet.
             </p>
           ) : (
@@ -128,6 +153,7 @@ export function EntityRevisionsPanel({
                           </Chip>
                         )}
                         <button
+                          tabIndex={0}
                           type="button"
                           aria-expanded={expanded}
                           aria-controls={expanded ? diffId : undefined}
@@ -154,20 +180,40 @@ export function EntityRevisionsPanel({
                       </p>
                     )}
                     {expanded && (
-                      <div
-                        id={diffId}
-                        className="mt-2 grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr))]"
-                      >
-                        <JsonFormatter
-                          value={rev['previous_data'] ?? {}}
-                          label="Before"
-                          maxHeightClass="max-h-40"
-                        />
-                        <JsonFormatter
-                          value={rev['new_data'] ?? {}}
-                          label="After"
-                          maxHeightClass="max-h-40"
-                        />
+                      <div id={diffId} className="mt-2 space-y-2">
+                        <div className="flex items-center justify-end">
+                          <TwoOptionToggle
+                            options={[
+                              { value: 'diff', label: 'Diff' },
+                              { value: 'json', label: 'JSON' },
+                            ]}
+                            activeOption={viewMode}
+                            optionWidth={56}
+                            ariaLabel="Revision view mode"
+                            onChange={(next) => setViewMode(next === 'json' ? 'json' : 'diff')}
+                          />
+                        </div>
+                        {viewMode === 'diff' ? (
+                          <AuditDiffViewer
+                            title="Field changes"
+                            fields={buildRevisionDiffFields(rev['previous_data'], rev['new_data'])}
+                            beforeLabel="Before"
+                            afterLabel="After"
+                          />
+                        ) : (
+                          <div className="grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr))]">
+                            <JsonFormatter
+                              value={rev['previous_data'] ?? {}}
+                              label="Before"
+                              maxHeightClass="max-h-40"
+                            />
+                            <JsonFormatter
+                              value={rev['new_data'] ?? {}}
+                              label="After"
+                              maxHeightClass="max-h-40"
+                            />
+                          </div>
+                        )}
                       </div>
                     )}
                   </li>

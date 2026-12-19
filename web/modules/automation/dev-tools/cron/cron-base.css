@@ -57,19 +57,19 @@
   color-scheme: light;
 
   /* ── Light (default) ── */
-  --bg: #f4f6fa;
+  --bg: #fcfcfc;
   --surface: #ffffff;
-  --surface-2: #eef1f7;
-  --border: #dde3ec;
-  --border-control: #8b93aa;
+  --surface-2: #f3f3f3;
+  --border: #dfdfdf;
+  --border-control: #888888;
 
-  --text: #0d1220;
-  --text-2: #4a5568;
-  --text-3: #646e85;
+  --text: #171717;
+  --text-2: #4d4d4d;
+  --text-3: #5c5c5c;
 
-  --accent: #6438e0;
-  --accent-strong: #5127c4;
-  --accent-subtle: #f0ecfe;
+  --accent: #047857;
+  --accent-strong: #065f46;
+  --accent-subtle: #ecfdf5;
   --accent-fg: #ffffff;
 
   --ok: #047857;
@@ -79,12 +79,12 @@
   --err: #c2183c;
   --err-subtle: #ffe9f0;
 
-  --cell-0: #e7eaf2;
-  --cell-1: #8b73e0;
-  --cell-2: #7d61d9;
-  --cell-3: #6f4fd2;
-  --cell-4: #6140c9;
-  --cell-5: #5230bb;
+  --cell-0: #ededed;
+  --cell-1: #0d9488;
+  --cell-2: #047857;
+  --cell-3: #065f46;
+  --cell-4: #064e3b;
+  --cell-5: #022c22;
   --stale-1: #c3c9d6;
   --stale-2: #b3bacb;
   --stale-3: #a3abbf;
@@ -95,30 +95,30 @@
 
 .dark .erp-dev-tools.dt-cron {
   color-scheme: dark;
-  --bg: #0c0d12;
-  --surface: #14161f;
-  --surface-2: #1a1d28;
-  --border: #262d3b;
-  --border-control: #616a80;
-  --text: #eef0f6;
-  --text-2: #a3abc0;
-  --text-3: #7c869e;
-  --accent: #a78bfa;
-  --accent-strong: #8b5cf6;
-  --accent-subtle: #1e1a33;
-  --accent-fg: #100b1f;
+  --bg: #121212;
+  --surface: #171717;
+  --surface-2: #242424;
+  --border: #2e2e2e;
+  --border-control: #6b6b6b;
+  --text: #fafafa;
+  --text-2: #b4b4b4;
+  --text-3: #8f8f8f;
+  --accent: #3ecf8e;
+  --accent-strong: #34b27b;
+  --accent-subtle: #0d2b22;
+  --accent-fg: #0c1a14;
   --ok: #3ecf8e;
   --ok-subtle: #0d2b22;
   --warn: #f5b344;
   --warn-subtle: #2a2009;
   --err: #f87ea0;
   --err-subtle: #2e1418;
-  --cell-0: #171a24;
-  --cell-1: #6f5cbe;
-  --cell-2: #7f6bd0;
-  --cell-3: #8f7ae2;
-  --cell-4: #9f85f0;
-  --cell-5: #b49dff;
+  --cell-0: #1f1f1f;
+  --cell-1: #1f7a56;
+  --cell-2: #28966b;
+  --cell-3: #34b27b;
+  --cell-4: #3ecf8e;
+  --cell-5: #6ee7b7;
   --stale-1: #3b4152;
   --stale-2: #474e63;
   --stale-3: #545c74;

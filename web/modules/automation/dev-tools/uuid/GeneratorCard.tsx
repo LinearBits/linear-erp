@@ -29,11 +29,11 @@ export function GeneratorCard({
   ] as const;
   return (
     <section
-      className={`card generator-card w-full p-[clamp(16px,1.6vw,21px)] before:from-violet-500 ${PANEL}`}
+      className={`card generator-card w-full p-[clamp(16px,1.6vw,21px)] before:from-accent ${PANEL}`}
     >
       <CardHeading
         kind="hero"
-        eyebrow="text-violet-600 dark:text-violet-400"
+        eyebrow="text-accent-text"
         step="01"
         icon={<Zap size={12} fill="currentColor" />}
         lead="Start here"
@@ -73,7 +73,7 @@ export function GeneratorCard({
         {VERSIONS.map((entry) => (
           <button
             key={entry}
-            className={`min-h-8 shrink-0 rounded-lg px-2.5 text-[10px] font-bold transition ${version === entry ? 'bg-violet-600 text-white shadow-lg shadow-violet-600/20' : 'bg-panel2 text-ink3 hover:bg-violet-600 hover:text-white'}`}
+            className={`min-h-8 shrink-0 rounded-lg border px-2.5 text-[10px] font-semibold transition ${version === entry ? 'border-border-brand bg-primary-solid text-primary-solid-foreground' : 'border-border-default bg-surface-100 text-foreground-light hover:border-border-control-hover hover:bg-surface-200 hover:text-foreground'}`}
             type="button"
             role="tab"
             aria-selected={version === entry}
@@ -157,18 +157,18 @@ export function GeneratorCard({
         </div>
       )}
 
-      <div className="hero-result mt-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-[14px] bg-gradient-to-r from-violet-50 to-emerald-50/70 px-3 py-2.5 dark:from-violet-500/15 dark:to-emerald-500/10">
+      <div className="hero-result mt-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-[var(--radius)] border border-border-default bg-surface-75 px-3 py-2.5">
         <div className="min-w-0">
-          <span className="block text-[9px] font-extrabold uppercase tracking-[.07em] text-violet-600 dark:text-violet-400">
+          <span className="heading-meta block text-foreground-lighter">
             {info.versionLabel} · {variantLabel(info.variant)}
             {info.randomBits > 0 ? ` · ${info.randomBits} random bits` : ''}
           </span>
-          <strong className="mt-1 block break-all font-mono text-[clamp(15px,1.9vw,23px)] font-bold tracking-[-.03em] tabular-nums">
+          <strong className="mt-1 block break-all font-mono text-[clamp(15px,1.9vw,23px)] font-medium tracking-[-.025em] tabular-nums text-foreground">
             {current}
           </strong>
         </div>
         <button
-          className="copy-primary inline-flex min-h-9 items-center justify-center gap-2 rounded-xl bg-violet-600 px-3 text-[11px] font-bold text-white shadow-lg shadow-violet-600/20 transition hover:-translate-y-px"
+          className="copy-primary inline-flex min-h-9 items-center justify-center gap-2 rounded-[var(--radius)] border border-border-brand bg-primary-solid px-3 text-xs font-medium text-primary-solid-foreground transition-colors hover:bg-primary-solid-hover active:scale-[0.98]"
           type="button"
           onClick={() => copy(current, 'hero')}
           aria-keyshortcuts="C"
@@ -201,7 +201,7 @@ export function GeneratorCard({
         }}
       >
         <span
-          className="grid size-8 shrink-0 place-items-center rounded-lg bg-violet-500/10 text-violet-600 dark:text-violet-400"
+          className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent/10 text-accent-text"
           aria-hidden="true"
         >
           <Wand2 size={13} />

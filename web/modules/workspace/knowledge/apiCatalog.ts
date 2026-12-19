@@ -207,6 +207,7 @@ export const API_ROUTES: readonly (readonly [method: string, path: string])[] = 
   ['DELETE', '/api/v1/workflow/tenants/{tenantId}/canvas/templates/{id}'],
   ['PUT', '/api/v1/workflow/tenants/{tenantId}/canvas/templates/{id}'],
   ['POST', '/api/v1/workflow/tenants/{tenantId}/canvas/templates/{id}/instantiate'],
+  ['GET', '/api/v1/workflow/tenants/{tenantId}/decision-tables'],
   ['DELETE', '/api/v1/workflow/tenants/{tenantId}/decision-tables/{id}'],
   ['GET', '/api/v1/workflow/tenants/{tenantId}/decision-tables/{id}'],
   ['PUT', '/api/v1/workflow/tenants/{tenantId}/decision-tables/{id}'],

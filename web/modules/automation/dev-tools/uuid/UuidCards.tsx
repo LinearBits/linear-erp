@@ -18,12 +18,12 @@ const V4_RANDOM_BITS = 122;
 
 const TONE_COLORS: Record<string, string> = {
   time: '#10b981',
-  version: '#7c3aed',
+  version: 'var(--accent)',
   variant: '#f43f5e',
   random: '#f59e0b',
   clock: '#0ea5e9',
   node: '#64748b',
-  hash: '#8b5cf6',
+  hash: 'var(--accent-hover, var(--accent))',
   fixed: '#94a3b8',
 };
 
@@ -139,11 +139,11 @@ export function FormatsCard({ uuid, onFocus }: UuidCardProps) {
   const { formats } = uuid;
   return (
     <section
-      className={`card formats-card w-full p-[15px] before:from-violet-500 min-[621px]:pt-7 max-[620px]:pt-8 ${PANEL}`}
+      className={`card formats-card w-full p-[15px] before:from-accent min-[621px]:pt-7 max-[620px]:pt-8 ${PANEL}`}
     >
       <CardHeading
         kind="compact"
-        eyebrow="text-violet-600 dark:text-violet-400"
+        eyebrow="text-accent-text"
         step="03"
         icon={<Braces size={12} />}
         lead="Take it"
@@ -151,7 +151,7 @@ export function FormatsCard({ uuid, onFocus }: UuidCardProps) {
         title="Copy any shape"
         onFocus={onFocus}
       >
-        <span className="count-badge grid size-7 place-items-center rounded-full border border-edge bg-panel2 font-mono text-[10px] font-bold text-violet-600 dark:text-violet-400">
+        <span className="count-badge grid size-7 place-items-center rounded-full border border-edge bg-panel2 font-mono text-[10px] font-bold text-accent-text">
           {formats.length}
         </span>
       </CardHeading>

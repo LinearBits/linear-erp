@@ -161,7 +161,7 @@ func TestApplyIndustryPack_Integration(t *testing.T) {
 			t.Fatalf("bundle %s = %q, want applied (%+v)", id, got, first.Bundles)
 		}
 	}
-	if len(rules.installed) != 2 || len(flows.installed) != 1 {
+	if len(rules.installed) != 2 || len(flows.installed) != 4 {
 		t.Fatalf("rules installed %v, workflows %v", rules.installed, flows.installed)
 	}
 	if n := f.count(t, `SELECT COUNT(*) FROM receipt_templates WHERE tenant_id = $1 AND company_id = $2
@@ -248,8 +248,8 @@ func TestApplyIndustryPackDoubleSubmit_Integration(t *testing.T) {
 		t.Fatalf("receipt templates = %d, want one", n)
 	}
 	if n := f.count(t, `SELECT COUNT(*) FROM workflows WHERE tenant_id = $1 AND company_id = $2
-		AND kind = 'automation' AND deleted_at IS NULL AND NOT enabled`); n != 1 {
-		t.Fatalf("switched-off workflows = %d, want the low stock workflow once", n)
+		AND kind = 'automation' AND deleted_at IS NULL AND NOT enabled`); n != 4 {
+		t.Fatalf("switched-off workflows = %d, want the 4 retail pack workflows once", n)
 	}
 }
 

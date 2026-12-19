@@ -370,7 +370,8 @@ func TestInactiveAccountRejectsFirstAwardPostgres(t *testing.T) {
 			WHERE voided = FALSE AND archived = FALSE AND customer_id IS NOT NULL AND company_id IS NOT NULL`,
 		`CREATE TEMP TABLE customers (
 			id text PRIMARY KEY, tenant_id text, company_id text,
-			loyalty_points numeric(14,4), total_points_earned numeric(14,4), total_points_redeemed numeric(14,4)
+			loyalty_points numeric(14,4), total_points_earned numeric(14,4), total_points_redeemed numeric(14,4),
+			loyalty_tier text
 		) ON COMMIT DROP`,
 		`INSERT INTO customers (id, tenant_id, company_id, loyalty_points, total_points_earned, total_points_redeemed)
 			VALUES ('customer-1', 'tenant-1', 'company-1', 0, 0, 0)`,

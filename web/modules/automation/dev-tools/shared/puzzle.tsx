@@ -195,7 +195,7 @@ export function PuzzleEdge({
     curvature: 0.4,
   });
   const edgeData = data as PuzzleEdgeData | undefined;
-  const accent = edgeData?.accent ?? '#7c3aed';
+  const accent = edgeData?.accent ?? 'var(--accent)';
   return (
     <g className={`puzzle-edge${edgeData?.near ? ' is-near' : ''}`}>
       <path d={path} className="puzzle-edge-glow" style={{ stroke: accent }} />

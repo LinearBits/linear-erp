@@ -87,8 +87,8 @@ const PersonNode = memo(function PersonNode({ data, selected }: NodeProps<OrgFlo
           'grid size-8 shrink-0 place-items-center rounded-full font-semibold',
           nodeText.xs,
           data.onPath || selected
-            ? 'bg-[linear-gradient(135deg,var(--eh),var(--eh-2))] text-[var(--eh-contrast)]'
-            : 'bg-[var(--eh-soft-2)] text-[var(--eh-ink)]',
+            ? 'border border-border-brand bg-primary-solid text-primary-solid-foreground'
+            : 'border border-border-default bg-surface-75 text-foreground-light',
         )}
       >
         {initialsOf(person?.name ?? '?')}
@@ -121,7 +121,7 @@ const DepartmentNode = memo(function DepartmentNode({ data, selected }: NodeProp
       <Ports />
       <span
         aria-hidden="true"
-        className="absolute inset-y-0 start-0 w-1 bg-[linear-gradient(180deg,var(--eh),var(--eh-2))]"
+        className="absolute inset-y-0 start-0 w-1 bg-accent"
       />
       <span
         aria-hidden="true"

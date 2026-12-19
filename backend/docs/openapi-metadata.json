@@ -2542,7 +2542,8 @@
       "paid_at",
       "reference_id",
       "reference_type",
-      "direction"
+      "direction",
+      "payment_type"
     ],
     "payrollleaveday": [
       "id",
@@ -3417,7 +3418,9 @@
       "deleted_at",
       "archived",
       "name",
-      "number"
+      "number",
+      "report_type",
+      "period_end"
     ],
     "taxrule": [
       "id",
@@ -4117,6 +4120,7 @@
     "convertQuotation",
     "createCustomRole",
     "createLeaveRequest",
+    "createPosStaff",
     "createStockCount",
     "createStockTransfer",
     "createUserWithDetails",
@@ -4243,6 +4247,7 @@
     "getWorkflowSettingsInfo",
     "hireApplicant",
     "importBankStatement",
+    "importProducts",
     "importVariantsFromCsv",
     "invoiceSalesOrder",
     "issueCreditNote",

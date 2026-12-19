@@ -114,6 +114,7 @@ export default function OrderComposerPage() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(PRISTINE);
   const focusLine = useRef<string | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const productInputs = useRef(new Map<string, HTMLInputElement>());
   const quoteSeq = useRef(new Map<string, number>());
   const reasonId = useId();
@@ -266,7 +267,7 @@ export default function OrderComposerPage() {
       title="New sales document"
       description="Compose multi-line quotations, sales orders, or invoices with automatic totals."
     >
-      <form onSubmit={(e) => void handleSubmit(e)}>
+      <form ref={formRef} onSubmit={(e) => void handleSubmit(e)}>
         <ErpColumns template="minmax(0, 1fr) 20rem">
           <ErpStack className="min-w-0">
             <ErpSection
@@ -480,7 +481,7 @@ export default function OrderComposerPage() {
           setSaved(PRISTINE);
         }}
         onSave={() => {
-          document.querySelector<HTMLFormElement>('.erp-page form')?.requestSubmit();
+          formRef.current?.requestSubmit();
         }}
       />
     </ErpPage>

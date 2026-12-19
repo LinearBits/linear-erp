@@ -49,7 +49,7 @@ function PinButton({ title }: { readonly title: string }) {
           }),
         )
       }
-      className={cn(HEADER_BUTTON, pinned && 'text-[var(--eh-ink)]')}
+      className={cn(HEADER_BUTTON, pinned && 'text-accent-text')}
     >
       <Icon aria-hidden="true" className="size-5" />
     </button>
@@ -98,19 +98,22 @@ export function ErpPage({
       data-width={fill ? 'full' : contentWidth}
     >
       <header
-        className="erp-page__header border-b border-border-default bg-surface-100 @max-[48.01rem]/erp-page:grid-cols-[minmax(0,1fr)_auto]!"
+        className="erp-page__header border-b border-border-default bg-studio @max-[48.01rem]/erp-page:grid-cols-[minmax(0,1fr)_auto]!"
         data-has-actions={Boolean(actions) || undefined}
       >
         <div className="erp-page__identity">
           {TileIcon && (
             <span aria-hidden="true" className="erp-page__icon erp-chip size-9">
-              <TileIcon className="size-4" />
+              <TileIcon className="size-4" strokeWidth={1.5} />
             </span>
           )}
           <div className="min-w-0">
+            {eyebrow && eyebrow !== title && (
+              <p className="heading-meta mb-0.5 truncate text-foreground-lighter">{eyebrow}</p>
+            )}
             <h1
               id={titleId}
-              className="heading-section erp-page__title font-semibold tracking-tight text-ink"
+              className="erp-page__title font-medium tracking-tight text-foreground"
             >
               {title}
             </h1>
@@ -119,7 +122,7 @@ export function ErpPage({
                 id={ledeId}
                 className={cn(
                   chromeText.xs,
-                  'erp-page__lede mt-0.5 line-clamp-2 max-w-[65ch] text-ink3',
+                  'erp-page__lede mt-0.5 line-clamp-2 max-w-[65ch] text-foreground-light',
                 )}
               >
                 {description}
@@ -133,13 +136,13 @@ export function ErpPage({
               {actions}
             </div>
           )}
-          <div className="erp-page__tools inline-flex items-center gap-0.5 rounded-[var(--radius)] border border-border-default bg-surface-75 p-0.5 @max-[48.01rem]/erp-page:col-start-2 @max-[48.01rem]/erp-page:row-start-1">
+          <div className="erp-page__tools inline-flex items-center gap-0.5 @max-[48.01rem]/erp-page:col-start-2 @max-[48.01rem]/erp-page:row-start-1">
             <button
               type="button"
               aria-label={`Cycle density (currently ${ERP_DENSITY_LABEL[density]})`}
               title={`Density: ${ERP_DENSITY_LABEL[density]} (Shift D)`}
               onClick={() => updateErpPrefs((p) => ({ ...p, density: nextDensity(p.density) }))}
-              className={cn(HEADER_BUTTON, density === 'compact' && 'text-[var(--eh-ink)]')}
+              className={cn(HEADER_BUTTON, density === 'compact' && 'text-foreground')}
             >
               {density === 'compact' ? (
                 <Rows3 aria-hidden="true" className="size-4" />

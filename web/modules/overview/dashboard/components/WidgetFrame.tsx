@@ -91,30 +91,30 @@ export function WidgetFrame({
     <section
       aria-labelledby={titleId}
       className={cn(
-        'flex min-w-0 flex-col overflow-hidden rounded-[var(--erp-card-radius)] border border-[var(--eh-line,var(--border))] bg-panel',
+        'flex min-w-0 flex-col overflow-hidden rounded-[var(--erp-card-radius)] border border-border-default bg-surface-100',
         SPAN_CLASS[span],
       )}
     >
-      <header className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-edge px-3 py-2">
+      <header className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border-muted bg-surface-75/60 px-4 py-2.5">
         <div className="flex min-w-0 flex-[1_1_8rem] items-center gap-2">
-          <span aria-hidden="true" className="erp-chip size-6 shrink-0">
-            <Icon className="size-3.5" />
-          </span>
+          <Icon aria-hidden="true" className="size-3.5 shrink-0 text-foreground-lighter" strokeWidth={1.5} />
           <div className="min-w-0">
             <Heading
               id={titleId}
-              className={cn(chromeText.sm, 'font-semibold break-words text-ink')}
+              className="heading-meta break-words text-foreground-light"
             >
               {title}
             </Heading>
             {meta && (
-              <span className={cn(chromeText.xs, 'block break-words text-ink3')}>{meta}</span>
+              <span className={cn(chromeText.xs, 'block break-words text-foreground-lighter')}>
+                {meta}
+              </span>
             )}
           </div>
         </div>
         {more && <SeeAll to={more.to}>{more.label}</SeeAll>}
       </header>
-      <div className={cn('min-w-0 flex-1 p-[var(--erp-panel-pad,0.75rem)]', bodyClassName)}>
+      <div className={cn('min-w-0 flex-1 p-4', bodyClassName)}>
         {children}
       </div>
     </section>
@@ -145,28 +145,28 @@ export function RankedLinkList({
             <span className="flex min-w-0 items-baseline gap-2">
               <span
                 aria-hidden="true"
-                className={cn(chromeText.xs, 'w-4 shrink-0 font-semibold text-[var(--eh-ink)]')}
+                className="w-4 shrink-0 font-mono text-[11px] font-medium text-foreground-lighter tabular-nums"
               >
                 {i + 1}
               </span>
-              <span className={cn(chromeText.sm, 'min-w-0 flex-1 truncate text-ink')}>
+              <span className={cn(chromeText.sm, 'min-w-0 flex-1 truncate text-foreground')}>
                 {row.name}
               </span>
-              <span className={cn(chromeText.sm, 'erp-num shrink-0 font-medium text-ink')}>
+              <span className={cn(chromeText.sm, 'erp-num shrink-0 font-medium text-foreground')}>
                 {row.value}
               </span>
             </span>
             <span
               aria-hidden="true"
-              className="ms-6 block h-1 overflow-hidden rounded-full bg-[var(--eh-soft-2)]"
+              className="ms-6 block h-1 overflow-hidden rounded-full bg-surface-200"
             >
               <span
-                className="block h-full rounded-full bg-[linear-gradient(90deg,var(--eh),var(--eh-2))]"
+                className="block h-full rounded-full bg-accent"
                 style={{ width: `${Math.round(Math.max(0, Math.min(1, row.share)) * 100)}%` }}
               />
             </span>
             {row.detail && (
-              <span className={cn(chromeText.xs, 'ms-6 block truncate text-ink3')}>
+              <span className={cn(chromeText.xs, 'ms-6 block truncate text-foreground-lighter')}>
                 {row.detail}
               </span>
             )}
@@ -179,7 +179,7 @@ export function RankedLinkList({
                 to={row.to}
                 className={cn(
                   focusRing,
-                  'flex min-w-0 flex-col gap-1 rounded-[calc(var(--radius)-2px)] px-1.5 py-1 hover:bg-[var(--eh-soft)]',
+                  'flex min-w-0 flex-col gap-1 rounded-[var(--radius)] px-1.5 py-1.5 transition-colors hover:bg-surface-200',
                 )}
               >
                 {inner}

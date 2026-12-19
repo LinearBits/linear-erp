@@ -11,6 +11,7 @@ func TestManifestRequiredFieldsMatchPersistenceColumns(t *testing.T) {
 		"account":      {"account_code", "account_name"},
 		"payment":      {"amount"},
 		"budget":       {"name", "fiscal_year"},
+		"fixedasset":   {"asset_code", "name", "category"},
 		"currency":     {"code", "name"},
 		"expense":      {"amount", "category"},
 		"invoice":      {"invoice_number", "total", "customer_id"},

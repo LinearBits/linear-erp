@@ -74,13 +74,16 @@ function SurfaceTile({
   return (
     <li
       className={cn(
-        'erp-card group relative flex min-w-0 flex-col rounded-[var(--radius)] border border-border-default bg-surface-100 transition-colors hover:border-border-control-hover',
-        compact ? 'gap-1.5 p-2.5' : 'gap-2 p-3',
+        'erp-card group relative flex min-w-0 flex-col rounded-[var(--radius)] border border-border-default bg-surface-100 transition-colors hover:border-border-control-hover hover:bg-surface-200',
+        compact ? 'gap-1.5 p-3' : 'gap-2.5 p-4',
       )}
     >
-      <div className="flex items-start gap-2">
-        <span aria-hidden="true" className="erp-chip size-7">
-          <Database className="size-3.5" />
+      <div className="flex items-start gap-2.5">
+        <span
+          aria-hidden="true"
+          className="grid size-7 shrink-0 place-items-center rounded-[var(--radius)] border border-border-default bg-surface-75 text-foreground-light"
+        >
+          <Database className="size-3.5" strokeWidth={1.5} />
         </span>
         <div className="min-w-0 flex-1">
           <Link
@@ -116,7 +119,7 @@ function SurfaceTile({
               title={`New ${nounInSentence(surface.noun)}`}
               className={cn(
                 focusRing,
-                'relative z-[1] grid size-6 place-items-center rounded-md border border-[var(--eh-line)] bg-[var(--eh-soft)] text-[var(--eh-ink)] hover:bg-[var(--eh-soft-2)] pointer-coarse:size-11',
+                'relative z-[1] grid size-6 place-items-center rounded-[var(--radius)] border border-border-control bg-control text-foreground-light transition-colors hover:border-border-control-hover hover:bg-surface-100 hover:text-foreground pointer-coarse:size-11',
               )}
             >
               <Plus aria-hidden="true" className="size-3.5" />
@@ -173,7 +176,7 @@ function SurfaceTile({
           className={cn(
             chromeText.xs,
             focusRing,
-            'relative z-[1] inline-flex items-center gap-1 self-start rounded-full border border-[var(--eh-line)] bg-[var(--eh-soft)] px-2 py-0.5 font-medium text-[var(--eh-ink)] hover:bg-[var(--eh-soft-2)]',
+            'relative z-[1] inline-flex items-center gap-1 self-start rounded-[var(--radius)] border border-border-control bg-control px-2 py-0.5 font-medium text-foreground-light transition-colors hover:border-border-control-hover hover:bg-surface-100 hover:text-foreground',
           )}
         >
           <Plus aria-hidden="true" className="size-3" />
@@ -231,7 +234,7 @@ function RecentRecords({
           className={cn(
             chromeText.xs,
             focusRing,
-            'font-medium text-[var(--eh-ink)] hover:underline',
+            'font-medium text-foreground-light transition-colors hover:text-foreground hover:underline',
           )}
         >
           View all

@@ -8,16 +8,16 @@ import {
 } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
-  ArrowRight,
-  BriefcaseBusiness,
-  Building2,
-  CheckCircle2,
-  Send,
-  Shapes,
-  Store,
-  Warehouse,
+  ArrowRightIcon,
+  BriefcaseBusinessIcon,
+  Building2Icon,
+  CheckCircle2Icon,
+  SendIcon,
+  ShapesIcon,
+  StoreIcon,
+  WarehouseIcon,
 } from 'lucide-react';
-import { Btn, chromeText, cn, Field, TextArea, TextInput, useToast } from '@linearbits/sdk/ui';
+import { chromeText, cn, Field, TextArea, TextInput, useToast } from '@linearbits/sdk/ui';
 import { navigateToAppUrl } from '@/lib/navigation/appRoute';
 import { useAuthOptional } from '@/platform/session/authContext';
 import { LandingShell } from '@/shell/landing/LandingShell';
@@ -29,14 +29,14 @@ import { submitDemoRequest } from '@erp/platform/publicApi';
 import { useErpRuntimeMounted, useWorkspaceCreation } from '../erpRuntime';
 
 const SOLUTION_ICONS = new Map([
-  ['retail', Store],
-  ['wholesale', Warehouse],
-  ['multi-location', Building2],
-  ['services', BriefcaseBusiness],
+  ['retail', StoreIcon],
+  ['wholesale', WarehouseIcon],
+  ['multi-location', Building2Icon],
+  ['services', BriefcaseBusinessIcon],
 ]);
 
 export function solutionIcon(slug: string) {
-  return SOLUTION_ICONS.get(slug) ?? Shapes;
+  return SOLUTION_ICONS.get(slug) ?? ShapesIcon;
 }
 
 /** Lightweight ERP public page title setter (avoids host-internal @/hooks import). */
@@ -206,13 +206,13 @@ export function ErpSignedInActionBand({
           className="lb-btn lb-btn--primary lb-btn--sm"
         >
           <span>{moduleLabel ? `Open ${moduleLabel}` : 'Open ERP Workspace'}</span>
-          <ArrowRight className="size-3.5" aria-hidden="true" />
+          <ArrowRightIcon className="size-3.5" aria-hidden="true" />
         </LandingLink>
         <Link
           to={selfServe ? ERP_PATHS.onboarding : ERP_PATHS.workspaces}
           className="lb-btn lb-btn--ghost lb-btn--sm"
         >
-          <Building2 className="size-3.5" aria-hidden="true" />
+          <Building2Icon className="size-3.5" aria-hidden="true" />
           <span>{selfServe ? 'Create company workspace' : 'Switch workspace'}</span>
         </Link>
       </div>
@@ -303,7 +303,7 @@ export function DemoRequestPanel({
           role="status"
           className="flex items-center gap-2 rounded-lg border border-border-brand bg-surface-75 px-4 py-3 text-sm text-foreground"
         >
-          <CheckCircle2 className="size-4 shrink-0 text-accent" aria-hidden="true" />
+          <CheckCircle2Icon className="size-4 shrink-0 text-accent" aria-hidden="true" />
           Thanks, {name.trim()}! We received your request.
         </div>
       ) : (
@@ -314,6 +314,8 @@ export function DemoRequestPanel({
           <div>
             <Field label="Full name">
               <TextInput
+                id="demo-name"
+                name="name"
                 ref={nameInput}
                 autoComplete="name"
                 maxLength={120}
@@ -335,6 +337,8 @@ export function DemoRequestPanel({
           </div>
           <Field label="Work email">
             <TextInput
+              id="demo-email"
+              name="email"
               type="email"
               autoComplete="email"
               maxLength={254}
@@ -347,6 +351,8 @@ export function DemoRequestPanel({
           </Field>
           <Field label="Company name">
             <TextInput
+              id="demo-company"
+              name="company"
               autoComplete="organization"
               maxLength={200}
               value={company}
@@ -357,6 +363,8 @@ export function DemoRequestPanel({
             <div className="w-full">
               <Field label="How can we help?">
                 <TextArea
+                  id="demo-message"
+                  name="message"
                   rows={2}
                   maxLength={4000}
                   value={message}
@@ -365,15 +373,15 @@ export function DemoRequestPanel({
                 />
               </Field>
             </div>
-            <Btn
+            <button
+              tabIndex={0}
               type="submit"
-              variant="primary"
-              className="shrink-0"
               disabled={busy}
-              icon={<Send className="size-3.5" />}
+              className="lb-btn lb-btn--primary shrink-0 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {busy ? 'Sending…' : 'Request a demo'}
-            </Btn>
+              <SendIcon className="size-3.5" aria-hidden="true" />
+              <span>{busy ? 'Sending…' : 'Request a demo'}</span>
+            </button>
           </div>
         </form>
       )}

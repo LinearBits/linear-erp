@@ -1,87 +1,56 @@
 /*
- * Linear ERP chrome: the category palette, the module rail, page headers,
- * tables, tiles, boards, and sheets. Colour comes from the `--eh*` tokens a
- * `[data-erp-hue]` host defines (see kit/hues.ts), mixed `in oklab` because
- * Learn's neutrals carry hue 0 and an oklch mix with them drifts pink.
+ * Linear ERP chrome aligned to Supabase Studio's monochrome architectural
+ * system: neutral charcoal/white surfaces, 1px hairline borders, and a single
+ * restrained emerald brand accent (`--accent`). Category hue attributes remain
+ * on hosts as semantic hooks without painting chrome in competing hues.
  */
 
 /* ── Palette ─────────────────────────────────────────────────────────── */
 
 [data-erp-hue] {
-  --eh-l: 0.52;
-  --eh-c: 0.17;
-  --eh-h: 275;
-  --eh: oklch(var(--eh-l) var(--eh-c) var(--eh-h));
-  --eh-2: oklch(0.525 calc(var(--eh-c) * 0.95) calc(var(--eh-h) + 38));
-  --eh-ink: oklch(0.32 calc(var(--eh-c) * 0.8) var(--eh-h));
-  --eh-soft: color-mix(in oklab, var(--eh) 9%, var(--surface));
-  --eh-soft-2: color-mix(in oklab, var(--eh) 18%, var(--surface));
-  --eh-line: color-mix(in oklab, var(--eh) 30%, var(--border));
-  --eh-contrast: oklch(0.99 0.01 var(--eh-h));
-  --eh-grad: linear-gradient(135deg, var(--eh), var(--eh-2));
+  --eh: var(--accent);
+  --eh-2: var(--accent-hover, var(--accent));
+  --eh-ink: var(--accent-text, var(--accent));
+  --eh-soft: color-mix(in oklab, var(--accent) 6%, var(--surface-100, var(--surface)));
+  --eh-soft-2: var(--surface-200, var(--surface-2));
+  --eh-line: var(--border-control, var(--border));
+  --eh-contrast: var(--primary-solid-foreground, #ffffff);
+  --eh-grad: var(--accent);
 }
 
 :root.dark [data-erp-hue] {
-  --eh-l: 0.74;
-  --eh-2: oklch(0.8 calc(var(--eh-c) * 0.85) calc(var(--eh-h) + 38));
-  --eh-ink: oklch(0.85 calc(var(--eh-c) * 0.7) var(--eh-h));
-  --eh-soft: color-mix(in oklab, var(--eh) 12%, var(--surface));
-  --eh-soft-2: color-mix(in oklab, var(--eh) 22%, var(--surface));
-  --eh-line: color-mix(in oklab, var(--eh) 36%, var(--border));
-  --eh-contrast: oklch(0.2 0.04 var(--eh-h));
+  --eh: var(--accent);
+  --eh-2: var(--accent-hover, var(--accent));
+  --eh-ink: var(--accent-text, var(--accent));
+  --eh-soft: color-mix(in oklab, var(--accent) 9%, var(--surface-100, var(--surface)));
+  --eh-soft-2: var(--surface-200, var(--surface-2));
+  --eh-line: var(--border-control, var(--border));
+  --eh-contrast: var(--primary-solid-foreground, #0a0a0a);
 }
 
-[data-erp-hue='indigo'] {
-  --eh-h: 275;
-}
-[data-erp-hue='orange'] {
-  --eh-h: 48;
-  --eh-c: 0.16;
-}
-[data-erp-hue='rose'] {
-  --eh-h: 5;
-}
-[data-erp-hue='emerald'] {
-  --eh-h: 158;
-  --eh-c: 0.14;
-}
-[data-erp-hue='violet'] {
-  --eh-h: 305;
-}
-[data-erp-hue='sky'] {
-  --eh-h: 235;
-  --eh-c: 0.14;
-}
-[data-erp-hue='teal'] {
-  --eh-h: 192;
-  --eh-c: 0.12;
-}
-[data-erp-hue='slate'] {
-  --eh-h: 255;
-  --eh-c: 0.06;
-}
-[data-erp-hue='amber'] {
-  --eh-h: 78;
-  --eh-c: 0.15;
-}
-[data-erp-hue='lime'] {
-  --eh-h: 130;
-  --eh-c: 0.16;
-}
-[data-erp-hue='cyan'] {
-  --eh-h: 210;
-  --eh-c: 0.12;
-}
+/* Keep semantic status hue hooks distinct when explicitly scoped on cards. */
+[data-erp-hue='indigo'],
+[data-erp-hue='orange'],
+[data-erp-hue='rose'],
+[data-erp-hue='emerald'],
+[data-erp-hue='violet'],
+[data-erp-hue='sky'],
+[data-erp-hue='teal'],
+[data-erp-hue='slate'],
+[data-erp-hue='amber'],
+[data-erp-hue='lime'],
+[data-erp-hue='cyan'],
 [data-erp-hue='fuchsia'] {
-  --eh-h: 335;
+  --eh: var(--accent);
+  --eh-ink: var(--accent-text, var(--accent));
 }
 
 /* ── App frame + density ─────────────────────────────────────────────── */
 
 :root {
-  --erp-section-radius: var(--studio-card, 0.5rem);
-  --erp-card-radius: var(--studio-card, 0.5rem);
-  --erp-tile-radius: var(--studio-control, 0.375rem);
+  --erp-section-radius: var(--radius, 0.375rem);
+  --erp-card-radius: var(--radius, 0.375rem);
+  --erp-tile-radius: var(--radius, 0.375rem);
 }
 
 .erp-app,
@@ -141,12 +110,12 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  min-block-size: var(--studio-header-h, 2.75rem);
-  column-gap: 0.625rem;
+  min-block-size: 3.5rem;
+  column-gap: 0.75rem;
   row-gap: 0.375rem;
-  padding-block: clamp(0.25rem, 0.75cqi, 0.5rem);
-  background: var(--surface-100, var(--surface));
-  transition: box-shadow 160ms var(--viz-ease, ease);
+  padding-block: clamp(0.5rem, 1cqi, 0.875rem);
+  background: var(--studio, var(--bg));
+  transition: box-shadow 160ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 .erp-page__identity {
   display: flex;
@@ -155,9 +124,9 @@
   gap: clamp(0.5rem, 1cqi, 0.75rem);
 }
 .erp-page__title {
-  font-size: clamp(1.125rem, 2cqi, 1.375rem);
+  font-size: clamp(1.25rem, 2cqi, 1.5rem);
   line-height: 1.25;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.025em;
   overflow-wrap: anywhere;
 }
 .erp-page__lede {
@@ -390,27 +359,29 @@
   }
 }
 
-/* A hued icon tile: modules, page headers, tiles, monograms. */
+/* Monochrome Supabase Studio icon tile: modules, page headers, tiles, monograms. */
 :where(.erp-chip) {
   display: inline-grid;
   place-items: center;
   flex-shrink: 0;
   border-radius: var(--erp-tile-radius);
-  background: var(--studio-rail, var(--surface-2));
-  color: var(--text-2);
+  background: var(--surface-75, var(--surface-2));
+  border: 1px solid var(--border-muted, var(--border-default, var(--border)));
+  color: var(--foreground-light, var(--text-2));
 }
 .erp-chip--solid {
-  background: var(--surface-100, var(--surface));
-  color: var(--eh-ink, var(--text));
+  background: var(--surface-75, var(--surface-100));
+  color: var(--foreground, var(--text));
   border: 1px solid var(--border-default, var(--border));
 }
 .erp-page__icon,
 .app-context__chip {
-  background: var(--studio-selected, var(--surface-200, var(--surface-2)));
-  color: var(--text);
+  background: var(--surface-75, var(--surface-100));
+  border: 1px solid var(--border-default, var(--border));
+  color: var(--foreground-light, var(--text-2));
 }
 .erp-page__tools {
-  background: var(--surface-75, var(--studio-rail, var(--surface)));
+  background: transparent;
   border-radius: var(--erp-tile-radius);
 }
 
@@ -463,9 +434,11 @@
   gap: 0.375rem;
   margin-bottom: 0.375rem;
   padding-inline: 0.375rem;
-  color: var(--eh-ink);
-  font-weight: 600;
-  letter-spacing: 0.04em;
+  color: var(--foreground-lighter, var(--text-2));
+  font-family: var(--mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 .erp-launcher__heading--plain {

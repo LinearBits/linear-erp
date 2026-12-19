@@ -1,12 +1,24 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Pause, Play, RefreshCw, Terminal } from 'lucide-react';
-import { Btn, Chip, chromeText, cn, EmptyState, focusRing, TextInput } from '@linearbits/sdk/ui';
+import { RefreshCwIcon, TerminalIcon } from 'lucide-react';
+import {
+  Btn,
+  Chip,
+  chromeText,
+  cn,
+  EmptyState,
+  focusRing,
+  LiveButton,
+  NoSearchResults,
+  Sheet,
+  TextInput,
+} from '@linearbits/sdk/ui';
+import { CollapsibleDetailSection } from '@erp/components/studio/data/CollapsibleDetailSection';
+import { ChartHighlightActions } from '@erp/components/studio/charts/ChartHighlightActions';
+import { TimelineChart, type TimelineBucket } from '@erp/components/studio/charts/TimelineChart';
 import { fetchPlatformAuditLogs } from './api/platformApi';
 import { usePlatformRead } from './usePlatformRead';
 import { PlatformReadNotice } from './PlatformResults';
-import { ErpPanel } from './ui';
-import { Segments } from './ui';
-import { Sheet } from '@linearbits/sdk/ui';
+import { ErpPanel, Segments } from './ui';
 
 type WindowOption = '15m' | '1h' | '24h' | 'all';
 const LIMIT = 200;
@@ -20,12 +32,52 @@ function sinceIso(win: WindowOption): string | undefined {
   return undefined;
 }
 
+function bucketPlatformLogs(
+  rows: readonly { readonly created_at?: string | undefined; readonly action?: string | undefined }[],
+  bucketCount = 24,
+): TimelineBucket[] {
+  const stamped: { ms: number; kind: 'ok' | 'warn' | 'err' }[] = [];
+  for (const row of rows) {
+    if (!row.created_at) continue;
+    const ms = new Date(row.created_at).getTime();
+    if (!Number.isFinite(ms)) continue;
+    const action = String(row.action ?? '').toLowerCase();
+    const kind =
+      action.includes('delete') || action.includes('fail') || action.includes('error')
+        ? 'err'
+        : action.includes('revoke') || action.includes('disable') || action.includes('warn')
+          ? 'warn'
+          : 'ok';
+    stamped.push({ ms, kind });
+  }
+  if (stamped.length === 0) return [];
+  const min = Math.min(...stamped.map((s) => s.ms));
+  const max = Math.max(...stamped.map((s) => s.ms));
+  const span = Math.max(max - min, 60_000);
+  const count = Math.max(4, Math.min(bucketCount, stamped.length));
+  const buckets = Array.from({ length: count }, (_, i) => ({
+    timestamp: min + (span / count) * i,
+    success: 0,
+    warning: 0,
+    error: 0,
+  }));
+  for (const entry of stamped) {
+    const idx = Math.min(count - 1, Math.floor(((entry.ms - min) / span) * count));
+    const slot = buckets[idx]!;
+    if (entry.kind === 'err') slot.error += 1;
+    else if (entry.kind === 'warn') slot.warning += 1;
+    else slot.success += 1;
+  }
+  return buckets;
+}
+
 export function PlatformLogsTab({ tenantId }: { tenantId?: string | undefined } = {}) {
   const [windowOpt, setWindowOpt] = useState<WindowOption>('24h');
   const [query, setQuery] = useState('');
   const [live, setLive] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [cursors, setCursors] = useState<readonly Cursor[]>([]);
+  const [selectedRange, setSelectedRange] = useState<readonly [number, number] | null>(null);
   const cursor = cursors.at(-1);
   const logs = usePlatformRead(
     `platform:logs-console:${windowOpt}${cursor ? ':' + JSON.stringify(cursor) : ''}`,
@@ -47,18 +99,13 @@ export function PlatformLogsTab({ tenantId }: { tenantId?: string | undefined } 
   // `logs` is a new object every render; its `reload` is stable, so typing in
   // the filter does not keep restarting (and postponing) the poll.
   const reloadLogs = logs.reload;
-  useEffect(() => {
-    if (!live || cursor) return;
-    const id = window.setInterval(reloadLogs, 5000);
-    return () => window.clearInterval(id);
-  }, [live, reloadLogs, cursor]);
 
-  const filtered = useMemo(() => {
+  const baseFiltered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const list = (logs.data ?? []).filter((row) => !tenantId || row.tenant_id === tenantId);
-    if (!q) return list;
-    return list.filter((row) =>
-      [
+    return (logs.data ?? []).filter((row) => {
+      if (tenantId && row.tenant_id !== tenantId) return false;
+      if (!q) return true;
+      return [
         row.action,
         row.entity_name,
         row.entity_id,
@@ -69,9 +116,29 @@ export function PlatformLogsTab({ tenantId }: { tenantId?: string | undefined } 
         String(v ?? '')
           .toLowerCase()
           .includes(q),
-      ),
-    );
+      );
+    });
   }, [logs.data, query, tenantId]);
+
+  const timelineBuckets = useMemo(() => bucketPlatformLogs(baseFiltered), [baseFiltered]);
+  const bucketWidthMs =
+    timelineBuckets.length >= 2
+      ? Math.max(1, timelineBuckets[1]!.timestamp - timelineBuckets[0]!.timestamp)
+      : 60_000;
+
+  const filtered = useMemo(() => {
+    if (!selectedRange) return baseFiltered;
+    const [start, end] = selectedRange;
+    const lastBucketTs = timelineBuckets.at(-1)?.timestamp;
+    const upperBound = end + bucketWidthMs;
+    const inclusiveUpper = lastBucketTs !== undefined && end >= lastBucketTs;
+    return baseFiltered.filter((row) => {
+      if (!row.created_at) return false;
+      const ms = new Date(row.created_at).getTime();
+      if (!Number.isFinite(ms) || ms < start) return false;
+      return inclusiveUpper ? ms <= upperBound : ms < upperBound;
+    });
+  }, [baseFiltered, selectedRange, timelineBuckets, bucketWidthMs]);
 
   return (
     <div className="space-y-4">
@@ -84,6 +151,7 @@ export function PlatformLogsTab({ tenantId }: { tenantId?: string | undefined } 
               value={windowOpt}
               onChange={(nextWindow) => {
                 setCursors([]);
+                setSelectedRange(null);
                 setWindowOpt(nextWindow);
               }}
               options={[
@@ -101,22 +169,21 @@ export function PlatformLogsTab({ tenantId }: { tenantId?: string | undefined } 
               placeholder="Filter action, entity, actor…"
               className="h-8 w-52"
             />
-            <Btn
-              size="xs"
-              variant={live ? 'primary' : 'quiet'}
-              icon={live ? <Pause className="size-3" /> : <Play className="size-3" />}
-              aria-pressed={live}
-              onClick={() => {
+            <LiveButton
+              live={live && !cursor}
+              label={live ? 'Live (5s)' : 'Auto-tail'}
+              intervalMs={5000}
+              refreshOnStart={false}
+              onRefresh={reloadLogs}
+              onToggle={(nextLive) => {
                 setCursors([]);
-                setLive((v) => !v);
+                setLive(nextLive);
               }}
-            >
-              {live ? 'Live (5s)' : 'Auto-tail'}
-            </Btn>
+            />
             <Btn
               size="xs"
               variant="ghost"
-              icon={<RefreshCw className="size-3" />}
+              icon={<RefreshCwIcon className="size-3" />}
               onClick={logs.reload}
               loading={logs.loading}
             >
@@ -126,25 +193,57 @@ export function PlatformLogsTab({ tenantId }: { tenantId?: string | undefined } 
         }
       >
         <PlatformReadNotice read={logs} label="log events" />
+        {timelineBuckets.length > 0 && (
+          <div className="space-y-2 border-b border-edge px-3 py-2.5">
+            <TimelineChart
+              data={timelineBuckets}
+              ariaLabel="Platform log volume timeline"
+              onSelectRange={(startMs, endMs) => setSelectedRange([startMs, endMs])}
+            />
+            {selectedRange && (
+              <ChartHighlightActions
+                start={new Date(selectedRange[0]).toLocaleTimeString()}
+                end={new Date(selectedRange[1] + bucketWidthMs).toLocaleTimeString()}
+                onClear={() => setSelectedRange(null)}
+                actions={[
+                  {
+                    id: 'clear-range',
+                    label: 'Show full window',
+                    onSelect: ({ clear }) => clear(),
+                  },
+                ]}
+              />
+            )}
+          </div>
+        )}
         {!logs.data ? null : filtered.length === 0 ? (
-          <EmptyState
-            icon={<Terminal />}
-            title={
-              query.trim() || tenantId ? 'No matching log events' : 'No log events in this window'
-            }
-            hint={
-              next
-                ? 'Check older events or adjust the filters.'
-                : 'Try another time window or adjust the filters.'
-            }
-            action={
-              query && (
-                <Btn size="sm" variant="quiet" onClick={() => setQuery('')}>
-                  Clear search
-                </Btn>
-              )
-            }
-          />
+          query.trim() || selectedRange ? (
+            <div className="p-3">
+              <NoSearchResults
+                searchString={query}
+                label="No matching log events"
+                description={
+                  !query.trim() && selectedRange
+                    ? 'No log events fall inside the selected time range.'
+                    : undefined
+                }
+                onResetFilter={() => {
+                  setQuery('');
+                  setSelectedRange(null);
+                }}
+              />
+            </div>
+          ) : (
+            <EmptyState
+              icon={<TerminalIcon />}
+              title={tenantId ? 'No matching log events' : 'No log events in this window'}
+              hint={
+                next
+                  ? 'Check older events or adjust the filters.'
+                  : 'Try another time window or adjust the filters.'
+              }
+            />
+          )
         ) : (
           <div
             className="max-h-[34rem] overflow-auto"
@@ -195,6 +294,7 @@ export function PlatformLogsTab({ tenantId }: { tenantId?: string | undefined } 
                       </td>
                       <td className="px-3 py-1.5">
                         <button
+                          tabIndex={0}
                           type="button"
                           className={cn(focusRing, 'erp-directory-trigger')}
                           aria-label={`Inspect ${action} ${row.id}`}
@@ -260,26 +360,28 @@ export function PlatformLogsTab({ tenantId }: { tenantId?: string | undefined } 
       >
         {selected && (
           <div className="erp-platform-details space-y-3">
-            <dl className="erp-platform-fields">
-              <div>
-                <dt>Actor</dt>
-                <dd>{selected.actor_email || selected.user_id || 'system'}</dd>
-              </div>
-              <div>
-                <dt>Tenant</dt>
-                <dd>{selected.tenant_id || 'platform'}</dd>
-              </div>
-              <div>
-                <dt>Entity</dt>
-                <dd>
-                  {[selected.entity_name, selected.entity_id].filter(Boolean).join(' · ') || '—'}
-                </dd>
-              </div>
-              <div>
-                <dt>Event ID</dt>
-                <dd>{selected.id}</dd>
-              </div>
-            </dl>
+            <CollapsibleDetailSection title="Event metadata" defaultOpen>
+              <dl className="erp-platform-fields px-4 pt-1">
+                <div>
+                  <dt>Actor</dt>
+                  <dd>{selected.actor_email || selected.user_id || 'system'}</dd>
+                </div>
+                <div>
+                  <dt>Tenant</dt>
+                  <dd>{selected.tenant_id || 'platform'}</dd>
+                </div>
+                <div>
+                  <dt>Entity</dt>
+                  <dd>
+                    {[selected.entity_name, selected.entity_id].filter(Boolean).join(' · ') || '—'}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Event ID</dt>
+                  <dd>{selected.id}</dd>
+                </div>
+              </dl>
+            </CollapsibleDetailSection>
             {selected.action && (
               <Btn
                 size="sm"
@@ -292,13 +394,15 @@ export function PlatformLogsTab({ tenantId }: { tenantId?: string | undefined } 
                 Filter by action
               </Btn>
             )}
-            <pre
-              tabIndex={0}
-              aria-label="Event payload"
-              className="max-h-[50dvh] overflow-auto rounded-[var(--radius)] border border-edge bg-panel2 p-3 font-mono text-xs whitespace-pre-wrap text-ink"
-            >
-              {JSON.stringify(selected, null, 2)}
-            </pre>
+            <CollapsibleDetailSection title="Raw JSON payload" defaultOpen>
+              <pre
+                tabIndex={0}
+                aria-label="Event payload"
+                className="mx-4 max-h-[50dvh] overflow-auto rounded-[var(--radius)] border border-edge bg-panel2 p-3 font-mono text-xs whitespace-pre-wrap text-ink"
+              >
+                {JSON.stringify(selected, null, 2)}
+              </pre>
+            </CollapsibleDetailSection>
           </div>
         )}
       </Sheet>

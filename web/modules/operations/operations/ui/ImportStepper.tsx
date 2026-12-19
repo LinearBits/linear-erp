@@ -40,10 +40,10 @@ export function ImportStepper({
               focusRing,
               'flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-medium',
               state === 'current' &&
-                'border-transparent bg-[linear-gradient(135deg,var(--eh,var(--accent)),var(--eh-2,var(--accent)))] text-[var(--accent-contrast)]',
+                'border-border-brand bg-primary-solid text-primary-solid-foreground',
               state === 'done' &&
-                'border-[var(--eh-line,var(--border))] bg-[var(--eh-soft,var(--panel2))] text-[var(--eh-ink,var(--text))]',
-              state === 'next' && 'border-edge text-ink3',
+                'border-border-default bg-surface-200 text-foreground',
+              state === 'next' && 'border-border-default bg-surface-75 text-foreground-lighter',
             )}
           >
             <span className="tabular-nums">{i + 1}</span>

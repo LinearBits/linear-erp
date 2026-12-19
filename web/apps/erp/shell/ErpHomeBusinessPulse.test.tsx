@@ -149,4 +149,29 @@ describe('ErpHomeBusinessPulse', () => {
     expect(container.innerHTML).toBe('');
     expect(mocks.callErpFunction).not.toHaveBeenCalled();
   });
+
+  it('skips getKPIMetrics when sales:view is denied', async () => {
+    mocks.can = (perm) => perm !== 'sales:view';
+    mocks.callErpFunction.mockImplementation(async (name: string) => {
+      if (name === 'getDashboardData') {
+        return {
+          availability: { customers: true, open_orders: false, low_stock: true },
+          metrics: { total_customers: 4, low_stock_count: 2 },
+        };
+      }
+      if (name === 'getFinanceMetrics') {
+        return { unpaidAmount: 100, overdueAmount: 0, collectionRate: 90, currency: 'USD' };
+      }
+      return null;
+    });
+    render(
+      <MemoryRouter>
+        <ErpHomeBusinessPulse accessibleModules={MODULES} />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText('Business pulse')).toBeTruthy();
+    const called = mocks.callErpFunction.mock.calls.map((c) => c[0]);
+    expect(called).toContain('getDashboardData');
+    expect(called).not.toContain('getKPIMetrics');
+  });
 });

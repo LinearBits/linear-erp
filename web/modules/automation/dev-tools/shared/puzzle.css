@@ -31,23 +31,11 @@
 }
 
 .erp-dev-tools.dt-puzzle {
-  background:
-    radial-gradient(
-      circle at 4% 2%,
-      color-mix(in oklab, var(--eh, var(--accent)) 11%, transparent),
-      transparent 27rem
-    ),
-    radial-gradient(circle at 96% 10%, rgba(16, 185, 129, 0.09), transparent 25rem), var(--bg);
+  background: var(--studio, var(--bg));
 }
 
 .dark .erp-dev-tools.dt-puzzle {
-  background:
-    radial-gradient(
-      circle at 4% 2%,
-      color-mix(in oklab, var(--eh, var(--accent)) 22%, transparent),
-      transparent 29rem
-    ),
-    radial-gradient(circle at 96% 10%, rgba(16, 185, 129, 0.15), transparent 25rem), var(--bg);
+  background: var(--studio, var(--bg));
 }
 
 .erp-dev-tools.dt-puzzle::before {

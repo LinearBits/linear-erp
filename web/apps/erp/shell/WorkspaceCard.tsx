@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, Building2, MonitorSmartphone } from 'lucide-react';
+import { ArrowRight, Building2, Check, Copy, ExternalLink, MonitorSmartphone } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, Field, INPUT_CLS } from '@linearbits/sdk/ui';
 import type { ErpWorkspaceSelection } from '@erp-platform/api/session';
 import { humanize } from '@erp/kit/entity';
@@ -41,12 +41,24 @@ export function WorkspaceCard({
     defaultCompany;
   const companyId = company?.id ?? '';
   const listedCompany = currentCompany ?? (workspace.companies.length === 1 ? company : undefined);
-  const subdomainUrl = workspace.host
-    ? buildWorkspaceSubdomainUrl(workspace.host, ERP_PATHS.home, { baseDomain })
+  const [copied, setCopied] = useState(false);
+  const companyHosts = workspace.companies.filter((c) => Boolean(c.host));
+  const companyHost = company?.host || (companyHosts.length === 0 ? workspace.host : undefined);
+  const subdomainUrl = companyHost
+    ? buildWorkspaceSubdomainUrl(companyHost, ERP_PATHS.home, { baseDomain })
     : null;
-  const posUrl = workspace.host
-    ? buildWorkspaceSubdomainUrl(workspace.host, ERP_PATHS.posTerminal, { baseDomain })
+  const posUrl = companyHost
+    ? buildWorkspaceSubdomainUrl(companyHost, ERP_PATHS.posTerminal, { baseDomain })
     : null;
+  const copyId = async () => {
+    try {
+      await navigator.clipboard.writeText(workspace.tenantId);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // Ignore clipboard failures
+    }
+  };
   const initials = workspace.tenantName
     .split(/\s+/)
     .map((w) => w[0])
@@ -56,87 +68,145 @@ export function WorkspaceCard({
   return (
     <article
       className={cn(
-        'erp-workspace-card erp-directory__item flex min-w-0 flex-col gap-3 rounded-[var(--radius)] border bg-surface-100 p-4 transition-colors',
-        active ? 'border-border-brand' : 'border-border-default hover:border-border-control-hover',
+        'erp-workspace-card erp-directory__item flex min-w-0 flex-col overflow-hidden rounded-[var(--radius)] border bg-surface-100 transition-colors',
+        active
+          ? 'border-border-brand'
+          : 'border-border-default hover:border-border-control-hover hover:bg-surface-200/40',
       )}
     >
-      <header className="flex min-w-0 items-start gap-2.5">
-        <span
-          aria-hidden="true"
-          className="grid size-9 shrink-0 place-items-center rounded-[var(--radius)] border border-border-default bg-surface-200 text-sm font-medium text-ink2"
-        >
-          {initials || <Building2 className="size-4" />}
-        </span>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <h2 className={cn(chromeText.sm, '[overflow-wrap:anywhere] font-semibold text-ink')}>
-              {workspace.tenantName}
-            </h2>
-            <Chip tone={workspace.tenantType === 'personal' ? 'accent' : 'muted'}>
-              {workspace.tenantType === 'personal' ? 'Personal' : 'Organization'}
-            </Chip>
-            {active && <Chip tone="accent">Open</Chip>}
+      <div className="flex min-w-0 flex-1 flex-col gap-4 p-5">
+        <header className="flex min-w-0 items-start gap-3">
+          <span
+            aria-hidden="true"
+            className="grid size-9 shrink-0 place-items-center rounded-[var(--radius)] border border-border-default bg-surface-75 text-xs font-medium text-foreground-light"
+          >
+            {initials || <Building2 className="size-4" strokeWidth={1.5} />}
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <h2 className={cn(chromeText.sm, '[overflow-wrap:anywhere] font-medium text-foreground')}>
+                {workspace.tenantName}
+              </h2>
+              <Chip tone={workspace.tenantType === 'personal' ? 'accent' : 'muted'}>
+                {workspace.tenantType === 'personal' ? 'Personal' : 'Organization'}
+              </Chip>
+              {active && <Chip tone="accent">Active</Chip>}
+            </div>
+            <p className={cn(chromeText.xs, 'mt-0.5 [overflow-wrap:anywhere] text-foreground-lighter')}>
+              {[workspace.role, workspace.industry, workspace.subscriptionPlan]
+                .filter((v): v is string => Boolean(v))
+                .map(humanize)
+                .join(' · ')}
+            </p>
           </div>
-          <p className={cn(chromeText.xs, 'mt-1 [overflow-wrap:anywhere] text-ink3')}>
-            {[workspace.role, workspace.industry, workspace.subscriptionPlan]
-              .filter((v): v is string => Boolean(v))
-              .map(humanize)
-              .join(' · ')}
-          </p>
-          {subdomainUrl && (
-            <a
-              href={subdomainUrl}
-              className={cn(
-                chromeText.xs,
-                'mt-0.5 block truncate font-mono text-accent hover:underline',
+          <button
+            type="button"
+            onClick={() => void copyId()}
+            title="Copy workspace ID"
+            aria-label={`Copy ID for ${workspace.tenantName}`}
+            className="grid size-7 shrink-0 place-items-center rounded-[var(--radius)] text-foreground-lighter transition-colors hover:bg-surface-200 hover:text-foreground"
+          >
+            {copied ? <Check className="size-3.5 text-accent" /> : <Copy className="size-3.5" />}
+          </button>
+        </header>
+        {companyHosts.length > 0 && (
+          <ul className="grid gap-1.5" aria-label={`Companies in ${workspace.tenantName}`}>
+            {companyHosts.map((c) => {
+              const url = buildWorkspaceSubdomainUrl(c.host!, ERP_PATHS.home, { baseDomain });
+              const isCurrent = active && c.id === activeCompanyId;
+              return (
+                <li
+                  key={c.id}
+                  className={cn(
+                    'flex items-center justify-between gap-2 rounded-[var(--radius)] border px-2.5 py-1.5 text-xs transition-colors',
+                    isCurrent
+                      ? 'border-border-brand bg-surface-75'
+                      : 'border-border-muted bg-surface-75/60 hover:border-border-control-hover hover:bg-surface-200',
+                  )}
+                >
+                  <button
+                    type="button"
+                    onClick={() => onOpen({ tenantId: workspace.tenantId, companyId: c.id })}
+                    className="flex min-w-0 flex-1 items-center gap-2 text-start font-medium text-foreground"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        'size-1.5 shrink-0 rounded-full',
+                        isCurrent ? 'bg-accent' : 'bg-foreground-muted',
+                      )}
+                    />
+                    <span className="truncate">{c.name}</span>
+                  </button>
+                  {url && (
+                    <a
+                      href={url}
+                      className="inline-flex shrink-0 items-center gap-1 font-mono text-[11px] text-foreground-light transition-colors hover:text-accent-text hover:underline"
+                    >
+                      {url.replace(/^https?:\/\//, '')}
+                      <ExternalLink aria-hidden="true" className="size-3" />
+                    </a>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {companyHosts.length === 0 && subdomainUrl && (
+          <a
+            href={subdomainUrl}
+            className={cn(
+              chromeText.xs,
+              'inline-flex items-center gap-1 truncate font-mono text-foreground-light hover:text-accent-text hover:underline',
+            )}
+          >
+            {subdomainUrl.replace(/^https?:\/\//, '')}
+          </a>
+        )}
+        <div className="grid min-w-0 gap-1.5">
+          <span className="heading-meta text-foreground-lighter tabular-nums">
+            {workspace.companies.length} {workspace.companies.length === 1 ? 'company' : 'companies'}
+          </span>
+          {listedCompany && companyHosts.length === 0 && (
+            <p className={cn(chromeText.xs, '[overflow-wrap:anywhere] text-foreground-light')}>
+              {currentCompany ? 'Current company: ' : ''}
+              {listedCompany.name}
+              {listedCompany.currency ? ` · ${listedCompany.currency}` : ''}
+            </p>
+          )}
+          {workspace.companies.length > 1 && (
+            <Field label="Company" dense>
+              <select
+                aria-label={`Company for ${workspace.tenantName}`}
+                className={cn(
+                  INPUT_CLS,
+                  'erp-select min-w-0 max-w-full border-border-control bg-field hover:border-border-control-hover',
+                )}
+                value={companyId}
+                onChange={(event) =>
+                  setChoice({
+                    companyId: event.target.value,
+                    hint: matchedCompanyId,
+                  })
+                }
+              >
+                {workspace.companies.map((company) => (
+                  <option key={company.id} value={company.id}>
+                    {company.name}
+                    {company.currency ? ` (${company.currency})` : ''}
+                  </option>
+                ))}
+              </select>
+              {matchedCompanyId && matchedCompanyId === companyId && (
+                <span className={cn(chromeText.xs, 'text-foreground-lighter')}>
+                  Company matched your search.
+                </span>
               )}
-            >
-              {subdomainUrl.replace(/^https?:\/\//, '')}
-            </a>
+            </Field>
           )}
         </div>
-      </header>
-      <div className="grid min-w-0 gap-1.5">
-        <span className={cn(chromeText.xs, 'font-medium tabular-nums text-ink2')}>
-          {workspace.companies.length} {workspace.companies.length === 1 ? 'company' : 'companies'}
-        </span>
-        {listedCompany && (
-          <p className={cn(chromeText.xs, '[overflow-wrap:anywhere] text-ink3')}>
-            {currentCompany ? 'Current company: ' : ''}
-            {listedCompany.name}
-            {listedCompany.currency ? ` · ${listedCompany.currency}` : ''}
-          </p>
-        )}
-        {workspace.companies.length > 1 && (
-          <Field label="Company" dense>
-            <select
-              aria-label={`Company for ${workspace.tenantName}`}
-              className={cn(
-                INPUT_CLS,
-                'erp-select min-w-0 max-w-full border-border-control bg-field hover:border-border-control-hover',
-              )}
-              value={companyId}
-              onChange={(event) =>
-                setChoice({
-                  companyId: event.target.value,
-                  hint: matchedCompanyId,
-                })
-              }
-            >
-              {workspace.companies.map((company) => (
-                <option key={company.id} value={company.id}>
-                  {company.name}
-                  {company.currency ? ` (${company.currency})` : ''}
-                </option>
-              ))}
-            </select>
-            {matchedCompanyId && matchedCompanyId === companyId && (
-              <span className={cn(chromeText.xs, 'text-ink3')}>Company matched your search.</span>
-            )}
-          </Field>
-        )}
       </div>
-      <div className="mt-auto flex flex-wrap items-center gap-2">
+      <footer className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border-muted bg-surface-75 px-5 py-2.5">
         <Btn
           variant={active ? 'primary' : 'quiet'}
           className="erp-directory__open"
@@ -157,13 +227,13 @@ export function WorkspaceCard({
         {posUrl && (
           <a
             href={posUrl}
-            className="inline-flex h-7 items-center gap-1 rounded-[var(--radius)] border border-border-control bg-control px-2.5 text-xs font-medium text-ink2 transition-colors hover:border-border-control-hover hover:text-ink"
+            className="inline-flex h-7 items-center gap-1 rounded-[var(--radius)] border border-border-control bg-control px-2.5 text-xs font-medium text-foreground-light transition-colors hover:border-border-control-hover hover:bg-surface-100 hover:text-foreground"
           >
-            <MonitorSmartphone aria-hidden="true" className="size-3.5" />
+            <MonitorSmartphone aria-hidden="true" className="size-3.5" strokeWidth={1.5} />
             POS Terminal
           </a>
         )}
-      </div>
+      </footer>
     </article>
   );
 }

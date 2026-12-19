@@ -225,7 +225,7 @@ export function EntityTableToolbar({
                   onClick={() => onModeChange(value)}
                   className={cn(
                     'grid h-full w-6 place-items-center rounded-[calc(var(--radius)-4px)] text-ink3 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/70 focus-visible:outline-none pointer-coarse:w-11',
-                    mode === value && 'bg-[var(--eh-soft-2)] text-[var(--eh-ink)]',
+                    mode === value && 'bg-surface-200 text-foreground shadow-xs',
                   )}
                 >
                   <ModeIcon aria-hidden="true" className="size-3.5" />
@@ -260,7 +260,7 @@ export function EntityTableToolbar({
                         chromeText.sm,
                         focusRing,
                         'rounded px-1.5 py-1 text-left text-ink2 hover:bg-surface-200 hover:text-ink',
-                        groupBy === null && 'bg-[var(--eh-soft)] font-medium text-ink',
+                        groupBy === null && 'bg-surface-200 font-medium text-foreground',
                       )}
                     >
                       None (flat table)
@@ -278,7 +278,7 @@ export function EntityTableToolbar({
                           chromeText.sm,
                           focusRing,
                           'rounded px-1.5 py-1 text-left text-ink2 hover:bg-surface-200 hover:text-ink',
-                          groupBy === field.key && 'bg-[var(--eh-soft)] font-medium text-ink',
+                          groupBy === field.key && 'bg-surface-200 font-medium text-foreground',
                         )}
                       >
                         {field.label}
@@ -322,7 +322,7 @@ export function EntityTableToolbar({
                           name={`density-${searchId}`}
                           checked={prefs.density === density}
                           onChange={() => updateErpPrefs((saved) => ({ ...saved, density }))}
-                          className="accent-[var(--eh)]"
+                          className="accent-accent"
                         />
                         {ERP_DENSITY_LABEL[density]}
                       </label>

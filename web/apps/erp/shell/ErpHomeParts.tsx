@@ -24,25 +24,28 @@ export function ErpHomeModuleCard({
     <>
       <span
         aria-hidden="true"
-        className={cn('erp-chip size-7', href ? 'erp-chip--solid' : 'opacity-60')}
+        className={cn(
+          'grid size-7 shrink-0 place-items-center rounded-[var(--radius)] border border-border-default bg-surface-75 text-foreground-light',
+          !href && 'opacity-50',
+        )}
       >
-        <Icon className="size-3.5" />
+        <Icon className="size-3.5" strokeWidth={1.5} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className={cn(chromeText.sm, 'flex items-center gap-1.5 font-semibold text-ink')}>
+        <span className={cn(chromeText.sm, 'flex items-center gap-1.5 font-medium text-foreground')}>
           <span className="truncate">{module.title}</span>
           <span
             className={cn(
               chromeText.xs,
-              'ms-auto shrink-0 font-medium text-[var(--eh-ink)] tabular-nums',
+              'ms-auto shrink-0 font-mono text-foreground-lighter tabular-nums',
             )}
           >
-            {href ? `${screens} ${screens === 1 ? 'view' : 'views'}` : 'Off'}
+            {href ? `${screens}` : 'Off'}
           </span>
           {href && (
             <ArrowRight
               aria-hidden="true"
-              className="size-3 shrink-0 text-[var(--eh-ink)] opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 rtl:-scale-x-100"
+              className="size-3 shrink-0 text-foreground-lighter opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 rtl:-scale-x-100"
             />
           )}
         </span>
@@ -52,25 +55,31 @@ export function ErpHomeModuleCard({
     <>
       <span
         aria-hidden="true"
-        className={cn('erp-chip size-9', href ? 'erp-chip--solid' : 'opacity-60')}
+        className={cn(
+          'grid size-9 shrink-0 place-items-center rounded-[var(--radius)] border border-border-default bg-surface-75 text-foreground-light',
+          !href && 'opacity-50',
+        )}
       >
-        <Icon className="size-[18px]" />
+        <Icon className="size-[18px]" strokeWidth={1.5} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className={cn(chromeText.sm, 'flex items-center gap-1 font-semibold text-ink')}>
+        <span className={cn(chromeText.sm, 'flex items-center gap-1 font-medium text-foreground')}>
           <span className="truncate">{module.title}</span>
           {href && (
             <ArrowRight
               aria-hidden="true"
-              className="size-3.5 shrink-0 text-[var(--eh-ink)] opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 rtl:-scale-x-100"
+              className="size-3.5 shrink-0 text-foreground-lighter opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 rtl:-scale-x-100"
             />
           )}
         </span>
-        <span className={cn(chromeText.xs, 'mt-0.5 line-clamp-2 block text-ink3')}>
+        <span className={cn(chromeText.xs, 'mt-0.5 line-clamp-2 block text-foreground-light')}>
           {module.description}
         </span>
         <span
-          className={cn(chromeText.xs, 'mt-1 block font-medium text-[var(--eh-ink)] tabular-nums')}
+          className={cn(
+            chromeText.xs,
+            'mt-1.5 block font-mono text-foreground-lighter tabular-nums',
+          )}
         >
           {href
             ? `${screens} ${screens === 1 ? 'screen' : 'screens'}`
@@ -80,9 +89,9 @@ export function ErpHomeModuleCard({
     </>
   );
   const className = cn(
-    'erp-card group flex h-full border border-border-default bg-surface-100 transition-colors',
-    compact ? 'items-center gap-2 px-2.5 py-1.5' : 'items-start gap-3 p-3',
-    href ? 'hover:border-border-control-hover' : 'border-dashed',
+    'erp-card group flex h-full rounded-[var(--radius)] border border-border-default bg-surface-100 transition-colors active:scale-[0.99]',
+    compact ? 'items-center gap-2.5 px-3 py-2' : 'items-start gap-3 p-4',
+    href ? 'hover:border-border-control-hover hover:bg-surface-200' : 'border-dashed opacity-75',
   );
   if (!href) {
     return (
@@ -134,8 +143,11 @@ export function ErpHomeScreenChips({
               'inline-flex max-w-full items-center gap-1.5 rounded-full border border-border-default bg-surface-100 py-0.5 ps-1 pe-2.5 font-medium text-ink2 transition-colors hover:border-border-control-hover hover:bg-surface-200 hover:text-ink',
             )}
           >
-            <span aria-hidden="true" className="erp-chip size-5 shrink-0 rounded-full">
-              <ModuleIcon className="size-3" />
+            <span
+              aria-hidden="true"
+              className="grid size-5 shrink-0 place-items-center rounded-full bg-surface-75 text-foreground-light"
+            >
+              <ModuleIcon className="size-3" strokeWidth={1.5} />
             </span>
             <span className="min-w-0 wrap-anywhere">
               {screen.label}

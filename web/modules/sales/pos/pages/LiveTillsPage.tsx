@@ -9,7 +9,7 @@ import {
   Users,
   Wallet,
 } from 'lucide-react';
-import { Btn, chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, EmptyState, LiveButton, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { countOf, formatCount, formatMoney } from '@erp/kit/format';
 import { listEntities } from '@erp-platform/api/client';
@@ -110,6 +110,7 @@ export default function LiveTillsPage() {
       ),
   );
 
+  const [live, setLive] = useState(true);
   const { reload: reloadRegisters } = registers;
   const { reload: reloadSessions } = sessions;
   const { reload: reloadSales } = sales;
@@ -119,11 +120,12 @@ export default function LiveTillsPage() {
     reloadSales();
   }, [reloadRegisters, reloadSessions, reloadSales]);
   useEffect(() => {
+    if (!live) return undefined;
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') refreshAll();
     }, REFRESH_MS);
     return () => window.clearInterval(timer);
-  }, [refreshAll]);
+  }, [live, refreshAll]);
 
   const board = useMemo(
     () => tillBoard(registers.data?.items ?? [], sessions.data?.items ?? []),
@@ -182,6 +184,11 @@ export default function LiveTillsPage() {
               <Activity aria-hidden="true" className="size-3.5 text-good" />
             )}
           </span>
+          <LiveButton
+            live={live}
+            label={live ? 'Live (30s)' : 'Paused'}
+            onToggle={setLive}
+          />
           <RefreshButton loading={refreshing} onClick={refreshAll} updatedAt={updatedAt} />
         </>
       }

@@ -171,7 +171,7 @@ export default function HelpDeskPage() {
       <ErpStack>
         <section
           aria-label="Search for help"
-          className="rounded-[var(--radius)] border border-[var(--eh-line,var(--border))] bg-[linear-gradient(135deg,var(--eh-soft,var(--panel2)),var(--panel))] p-[var(--erp-panel-pad,0.75rem)]"
+          className="rounded-[var(--radius)] border border-border-default bg-surface-100 p-4"
         >
           <label className="block">
             <span className={cn(chromeText.sm, 'mb-1.5 block font-semibold text-ink')}>

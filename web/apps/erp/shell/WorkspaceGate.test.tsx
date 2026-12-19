@@ -420,6 +420,22 @@ describe('WorkspacePicker', () => {
     await act(async () => {});
   });
 
+  it('sets and restores document.title on the guest sign-in gate', () => {
+    mocks.accountId = null;
+    document.title = 'Previous title';
+    const { unmount } = render(
+      <MemoryRouter initialEntries={['/erp/reports/audit-log']}>
+        <WorkspaceGate>
+          <div>Protected ERP content</div>
+        </WorkspaceGate>
+      </MemoryRouter>,
+    );
+    expect(screen.getByText('AuthGate: Open your ERP workspace')).toBeTruthy();
+    expect(document.title).toBe('Linear ERP · LinearBits');
+    unmount();
+    expect(document.title).toBe('Previous title');
+  });
+
   it('sends Platform Admin to the one admin console, not the duplicate ERP route', () => {
     renderPicker({
       response: {

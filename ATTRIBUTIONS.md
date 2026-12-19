@@ -23,6 +23,17 @@ LinearBits adapted the following controls for ERP. The files identify the ports,
 - [LoadingOpacity](web/apps/erp/components/LoadingOpacity.tsx), [LogsBarChart](web/apps/erp/components/LogsBarChart.tsx), [OperatorSymbolBadge](web/apps/erp/components/OperatorSymbolBadge.tsx) and [PasswordStrengthBar](web/apps/erp/components/PasswordStrengthBar.tsx)
 - [ReferenceRecordPeek](web/apps/erp/components/ReferenceRecordPeek.tsx), [StatusCode](web/apps/erp/components/StatusCode.tsx), [TimestampInfo](web/apps/erp/components/TimestampInfo.tsx), [useCellCopyShortcut](web/apps/erp/hooks/useCellCopyShortcut.ts) and [useCommandMenuHistory](web/apps/erp/hooks/useCommandMenuHistory.ts)
 
+LinearBits additionally adapted 50 components and patterns from a local `supabase/supabase` snapshot (`apps/studio`, `apps/ui-library`, `packages/ui`, and `packages/ui-patterns`, Apache License 2.0) under [web/apps/erp/components/studio/](web/apps/erp/components/studio/). Each file names its exact upstream source path; the Apache license continues to cover upstream material in these adaptations:
+
+- Data & lists (`data/`): `LiveButton`, `FilterPopover`, `SortDropdown`, `CollapsibleDetailSection`, `TableRowNoResults`, `ResourceList`, `SelectionListState` and `RowCarousel`
+- Charts & telemetry (`charts/`): `ChartHeader`, `SparkBar`, `SingleStat`, `TimelineChart`, `NoDataPlaceholder`, `ChartHighlightActions` and `ThresholdZoneLine`
+- Forms & pickers (`forms/`): `MultiSelect`, `ExpandingTextArea`, `TwoOptionToggle`, `DateRangePicker`, `FormSectionCollapse`, `FormBoxEmpty` and `Dropzone`
+- Workflow & timers (`workflow/`): `SteppedFlow`, `CountdownTimerRadial`, `CountdownTimerSpan`, `CountdownWidget`, `SuccessCheck` and `SortableSection`
+- Feedback & banners (`feedback/`): `BannerStack`, `AlertError`, `InformationBox`, `NoPermission`, `NoSearchResults`, `ErrorCodeTooltip` and `FeatureBanner`
+- Navigation & disclosure (`navigation/`): `TreeView`, `NavMenu`, `SkipToContent`, `CollapsibleCardSection` and `DialogDisclosure`
+- Display & micro-interactions (`display/`): `AnimatedCounter`, `CrossfadeIcon`, `ActionCard`, `CardButton`, `StatusIcon` and `AvatarStack`
+- Observability, diff, access & billing (`ops/`): `TraceWaterfall`, `AuditDiffViewer`, `RoleImpersonationPopover` and `ChargeBreakdown`
+
 ## Fonts embedded in the PDF renderer
 
 Copyright 2022 The Noto Project Authors. The [font package](backend/assets/fonts/fonts.go) embeds regular and bold fonts with their SIL Open Font License 1.1 notices.

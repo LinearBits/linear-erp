@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fetchEntitiesById } from '@erp-platform/api/client';
+import { canViewEntityWithParents } from '@erp/platform/parentPermissions';
 import { UNAVAILABLE_LABEL, loadRefLabels } from './useRefLabels';
 
 vi.mock('@erp-platform/api/client', () => ({ fetchEntitiesById: vi.fn() }));
@@ -38,5 +39,18 @@ describe('loadRefLabels', () => {
       ['c1', 'Nile Coffee'],
       ['c2', UNAVAILABLE_LABEL],
     ]);
+  });
+});
+
+describe('canViewEntityWithParents', () => {
+  it('denies Department when only employee:view is granted, while allowing parent-backed LeaveType', () => {
+    const perms = { employee: { view: true } };
+    expect(canViewEntityWithParents(perms, 'Department')).toBe(false);
+    expect(canViewEntityWithParents(perms, 'LeaveType')).toBe(true);
+    expect(canViewEntityWithParents({ department: { view: true } }, 'Department')).toBe(true);
+  });
+
+  it('allows any entity for wildcard admin permissions', () => {
+    expect(canViewEntityWithParents({ '*': { '*': true } }, 'Department')).toBe(true);
   });
 });

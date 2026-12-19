@@ -31,7 +31,7 @@ func TestVoidableEntitiesHaveAStatusCheckThatAcceptsVoided(t *testing.T) {
 			rows, err := pool.Query(ctx, `
 				SELECT c.conname, pg_get_constraintdef(c.oid)
 				FROM pg_constraint c
-				WHERE c.conrelid = to_regclass('public.' || $1) AND c.contype = 'c'
+				WHERE c.conrelid = to_regclass($1) AND c.contype = 'c'
 				  AND pg_get_constraintdef(c.oid) LIKE '%(status = ANY (ARRAY[%'`, e.Table)
 			if err != nil {
 				t.Fatalf("%s: %v", e.Table, err)

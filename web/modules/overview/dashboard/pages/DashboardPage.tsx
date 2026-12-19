@@ -8,7 +8,12 @@ import { useFocusRescue } from '@erp/components/focusRescue';
 import { ErpEmpty, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
-import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
+import {
+  useErpBootstrap,
+  useErpCan,
+  useErpCurrency,
+  useErpSession,
+} from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { Segments } from '@erp/components/Segments';
 import { dayRangeLabel, localIsoDay } from '@erp/kit/days';
@@ -81,10 +86,10 @@ function ArrangeHint() {
       data-print="hide"
       className={cn(
         chromeText.sm,
-        'flex flex-wrap items-center gap-2 rounded-[var(--radius)] border border-[var(--eh-line)] bg-[var(--eh-soft)] px-3 py-2 text-ink2',
+        'flex flex-wrap items-center gap-2 rounded-[var(--radius)] border border-border-default bg-surface-100 px-3 py-2 text-foreground-light',
       )}
     >
-      <Move aria-hidden="true" className="size-4 shrink-0 text-[var(--eh-ink)]" />
+      <Move aria-hidden="true" className="size-4 shrink-0 text-accent" strokeWidth={1.5} />
       Drag a widget by its bar to move it, or use its arrows. S, M and L set its width. Hidden
       widgets come back from Customise.
     </p>
@@ -104,7 +109,11 @@ export default function DashboardPage() {
     { allowed: ARRANGE_FLAGS },
   );
   const currency = useErpCurrency();
+  const session = useErpSession();
+  const bootstrap = useErpBootstrap();
   const can = useErpCan();
+  const canSales = can('sales:view');
+  const permissionsReady = session.status !== 'ready' || Boolean(bootstrap.data);
   const on = useModuleOn();
   const display = useDashboardDisplay();
   const [layout, updateLayout] = useDashboardLayout();
@@ -124,8 +133,9 @@ export default function DashboardPage() {
     control: 'button[data-control="hide"]',
     fallback: customiseRef,
   });
-  const resource = useErpResource(`dashboard:home:${period}`, (signal) =>
-    loadDashboard(period, signal),
+  const resource = useErpResource(
+    permissionsReady ? `dashboard:home:${period}:${canSales ? 1 : 0}` : null,
+    (signal) => loadDashboard(period, signal, { includeSales: canSales }),
   );
   const advisors = useAdvisors(shown.includes('attention'));
   const today = localIsoDay();
@@ -249,7 +259,7 @@ export default function DashboardPage() {
                 title={`${shown.length} of ${shown.length + hiddenCount} widgets shown`}
                 className={cn(
                   chromeText.xs,
-                  'hidden items-center gap-1.5 rounded-full border border-edge/70 bg-panel2/50 px-2 py-0.5 font-medium tabular-nums text-ink3 sm:inline-flex',
+                  'hidden items-center gap-1.5 rounded-[var(--radius)] border border-border-default bg-surface-75 px-2 py-1 font-mono font-medium tabular-nums text-foreground-light sm:inline-flex',
                 )}
               >
                 <ProgressRingSvg
@@ -263,7 +273,7 @@ export default function DashboardPage() {
                   {formatCount(shown.length)}/{formatCount(shown.length + hiddenCount)} widgets
                 </span>
               </span>
-              <div className="inline-flex items-center gap-0.5 rounded-lg border border-edge/75 bg-panel2/50 p-0.5">
+              <div className="inline-flex items-center gap-0.5 rounded-[var(--radius)] border border-border-default bg-surface-75 p-0.5">
                 <Btn
                   variant={arranging ? 'primary' : 'quiet'}
                   size="sm"
@@ -287,7 +297,7 @@ export default function DashboardPage() {
                 >
                   Customise
                   {hiddenCount > 0 && (
-                    <span className="ms-1 rounded-full bg-[var(--eh-soft-2)] px-1.5 text-[var(--eh-ink)] tabular-nums">
+                    <span className="ms-1 rounded bg-surface-200 px-1.5 font-mono text-foreground tabular-nums">
                       {formatCount(hiddenCount)}
                     </span>
                   )}

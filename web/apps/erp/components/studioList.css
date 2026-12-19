@@ -42,15 +42,15 @@
 }
 
 .erp-studio-filters .erp-segments button[aria-pressed='true'] {
-  border-block-end-color: var(--eh);
+  border-block-end-color: var(--foreground, var(--text));
   background: transparent;
   box-shadow: none;
-  color: var(--text);
+  color: var(--foreground, var(--text));
+  font-weight: 500;
 }
 
 .erp-studio-grid .erp-table :is(th, td):not(:last-child) {
-  border-inline-end: 1px solid
-    color-mix(in srgb, var(--border-default, var(--border)) 60%, transparent);
+  border-inline-end: 1px solid var(--border-muted, var(--border-default, var(--border)));
 }
 
 .erp-studio-grid .erp-table :is(th, td) {
@@ -58,6 +58,10 @@
 }
 
 .erp-studio-grid .erp-table thead th {
+  font-family: var(--mono);
+  font-size: 0.6875rem;
   font-weight: 500;
-  color: var(--text-2);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--foreground-lighter, var(--text-2));
 }
