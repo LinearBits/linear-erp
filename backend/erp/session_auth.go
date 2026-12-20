@@ -282,19 +282,19 @@ func (r *Runtime) SyncPadProfile(ctx context.Context, profileID, email, displayN
 	err := r.inBypassTx(ctx, func(txCtx context.Context, tx pgx.Tx) error {
 		_, err := tx.Exec(txCtx, `
 			UPDATE users
-			   SET pad_profile_id = COALESCE(pad_profile_id, $3::uuid),
+			   SET pad_profile_id = COALESCE(pad_profile_id, $2::uuid),
 			       full_name = CASE
-			           WHEN $4 <> '' AND (linearbits_member OR pad_profile_id = $3::uuid OR is_platform_operator)
-			           THEN $4
+			           WHEN $3 <> '' AND (linearbits_member OR pad_profile_id = $2::uuid OR is_platform_operator)
+			           THEN $3
 			           ELSE full_name
 			       END,
-			       updated_at = $5
+			       updated_at = $4
 			 WHERE deleted_at IS NULL
 			   AND (
-			       ($3::uuid IS NOT NULL AND pad_profile_id = $3::uuid)
+			       ($2::uuid IS NOT NULL AND pad_profile_id = $2::uuid)
 			       OR (lower(email) = $1 AND COALESCE(is_verified, true) = true AND (linearbits_member OR is_platform_operator) AND pad_profile_id IS NULL)
 			   )`,
-			normalized, normalized, padProfile, name, time.Now().UTC())
+			normalized, padProfile, name, time.Now().UTC())
 		return err
 	})
 	if err != nil {
