@@ -158,6 +158,40 @@ func (s *DefaultService) requireCashOutApproval(ctx context.Context, req RecordD
 	})
 }
 
+const drawerOverdrawnReason = "drawer_overdrawn"
+
+func drawerOverdrawn(amount, held float64) bool {
+	return roundSnapshotMoney(amount) > roundSnapshotMoney(held)
+}
+
+// drawerOverdrawnError never states what the drawer should hold: a cashier on
+// a blind close must not learn the expected cash from a refused drop.
+func drawerOverdrawnError() error {
+	return apperr.Validation("The drawer does not hold that much cash. Check the amount, and let any offline sales sync first.").
+		WithDetails(map[string]any{"reason": drawerOverdrawnReason})
+}
+
+// refuseSessionOverdraw refuses a drop larger than the cash the session's
+// drawer should hold. It runs under the session row lock.
+func (s *DefaultService) refuseSessionOverdraw(ctx context.Context, req RecordDrawerCashRequest) error {
+	sessionID := strings.TrimSpace(req.SessionID)
+	if req.MovementType != types.CashMovementDrop || sessionID == "" {
+		return nil
+	}
+	session, err := s.Get(ctx, sessionID)
+	if err != nil {
+		return err
+	}
+	held, err := s.computeSessionExpectedCash(ctx, session)
+	if err != nil {
+		return s.LogInfraError(ctx, "cash.out.expected_cash", err)
+	}
+	if drawerOverdrawn(req.Amount, held) {
+		return drawerOverdrawnError()
+	}
+	return nil
+}
+
 // sessionDropTotal is what the session's drops have taken to the safe so far.
 func (s *DefaultService) sessionDropTotal(ctx context.Context, sessionID string) (float64, error) {
 	movements, err := s.listSessionMovementsPaged(ctx, sessionID)
@@ -231,6 +265,9 @@ func (s *DefaultService) RecordDrawerCash(ctx context.Context, req RecordDrawerC
 		Type: req.MovementType, Amount: req.Amount, Reason: req.Reason, Notes: req.Notes,
 		IdempotencyKey: req.IdempotencyKey,
 	}, true, func(txCtx context.Context) error {
+		if err := s.refuseSessionOverdraw(txCtx, req); err != nil {
+			return err
+		}
 		var err error
 		approverID, err = s.requireCashOutApproval(txCtx, req)
 		return err
@@ -408,6 +445,10 @@ func (s *DefaultService) recordCashMovement(
 			if len(open) > 0 {
 				return apperr.Conflict("the register has an open session; adjust cash through that session").
 					WithDetails(map[string]any{"reason": "register_has_open_session", "session_id": crud.Stringify(open[0]["id"])})
+			}
+			if movement.MovementType == types.CashMovementDrop &&
+				drawerOverdrawn(amount, conv.ToFloat64(registers[0]["current_balance"])) {
+				return drawerOverdrawnError()
 			}
 		}
 		row, err := conv.ToSingleMap(movement)

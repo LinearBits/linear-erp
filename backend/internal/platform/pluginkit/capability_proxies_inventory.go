@@ -2,6 +2,7 @@ package pluginkit
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
@@ -61,6 +62,26 @@ func (p *inventoryStockProxy) AtomicStockUpdate(ctx context.Context, req pluginc
 }
 
 var _ plugincaps.InventoryPort = (*inventoryStockProxy)(nil)
+
+// OpeningStockFromRegistry returns an OpeningStockPort served by the
+// CapInventoryStock provider, resolved through registry on every call.
+func OpeningStockFromRegistry(registry ServiceRegistry) plugincaps.OpeningStockPort {
+	return &inventoryStockProxy{resolve: NewPort(registry, InventoryStockCapability).Resolve}
+}
+
+func (p *inventoryStockProxy) PostOpeningStock(ctx context.Context, req plugincaps.OpeningStockRequest) (plugincaps.OpeningStockResult, error) {
+	port, err := p.resolve(ctx)
+	if err != nil {
+		return plugincaps.OpeningStockResult{}, err
+	}
+	opening, ok := port.(plugincaps.OpeningStockPort)
+	if !ok {
+		return plugincaps.OpeningStockResult{}, fmt.Errorf("%s provider does not post opening stock", plugincaps.CapInventoryStock)
+	}
+	return opening.PostOpeningStock(ctx, req)
+}
+
+var _ plugincaps.OpeningStockPort = (*inventoryStockProxy)(nil)
 
 // InventoryTrackingFromRegistry returns an InventoryTrackingPort that resolves CapInventoryTracking through registry
 // on every call.

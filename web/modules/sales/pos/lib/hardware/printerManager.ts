@@ -31,6 +31,10 @@ export interface PrinterConfig {
   readonly paperWidth?: 58 | 80 | undefined;
   readonly baudRate?: number | undefined;
   readonly openDrawerOnCash?: boolean | undefined;
+  /** Print the receipt as soon as a sale completes. */
+  readonly autoPrintReceipt?: boolean | undefined;
+  /** False once the user disconnects the printer: the till then waits for them to connect it. */
+  readonly autoConnect?: boolean | undefined;
 }
 
 interface PrintLine {
@@ -74,6 +78,7 @@ export class PrinterManager {
   private usbPrinter: WebSerialPrinter | WebUsbPrinter | null = null;
   private networkPrinter: HttpNetworkPrinter | WsBridgePrinter | null = null;
   private _isConnected = false;
+  private reconnecting: Promise<boolean> | null = null;
 
   configure(config: PrinterConfig): void {
     this.config = config;
@@ -92,7 +97,29 @@ export class PrinterManager {
     return this.paperColumns() * DOTS_PER_COLUMN;
   }
 
-  async connect(): Promise<void> {
+  /**
+   * Connects the printer saved on this till again after a page load, without
+   * asking. Resolves false when there is none or it does not answer.
+   */
+  reconnectSaved(): Promise<boolean> {
+    if (this.isConnected()) return Promise.resolve(true);
+    this.reconnecting ??= (async () => {
+      const saved = loadSavedPrinterConfig();
+      if (!saved || saved.autoConnect === false) return false;
+      this.configure(saved);
+      try {
+        await this.connect({ remembered: true });
+        return this.isConnected();
+      } catch {
+        return false;
+      }
+    })().finally(() => {
+      this.reconnecting = null;
+    });
+    return this.reconnecting;
+  }
+
+  async connect({ remembered = false }: { readonly remembered?: boolean } = {}): Promise<void> {
     if (!this.config) throw new Error('Configure a receipt printer before connecting.');
     await this.disconnect().catch(() => undefined);
 
@@ -103,11 +130,11 @@ export class PrinterManager {
       }
       if (method === 'webserial') {
         const printer = new WebSerialPrinter();
-        await printer.connect({ baudRate: this.config.baudRate });
+        await printer.connect({ baudRate: this.config.baudRate, remembered });
         this.usbPrinter = printer;
       } else {
         const printer = new WebUsbPrinter();
-        await printer.connect({});
+        await printer.connect({ remembered });
         this.usbPrinter = printer;
       }
       this._isConnected = true;

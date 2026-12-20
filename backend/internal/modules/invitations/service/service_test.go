@@ -644,3 +644,32 @@ func TestAccountEligibleForInvitation(t *testing.T) {
 		t.Fatal("active and unset statuses must stay eligible")
 	}
 }
+
+// heldEmail sends once release is closed.
+type heldEmail struct {
+	fakeEmail
+	release chan struct{}
+}
+
+func (e *heldEmail) SendInvitation(ctx context.Context, to string, data email.InvitationData) error {
+	<-e.release
+	return e.fakeEmail.SendInvitation(ctx, to, data)
+}
+
+func TestDrainWaitsForInvitationEmails(t *testing.T) {
+	users := &fakeUsers{companyTenant: map[string]string{"co-1": "tenant-b"}}
+	mail := &heldEmail{fakeEmail: fakeEmail{done: make(chan struct{})}, release: make(chan struct{})}
+	svc := newTestService(newFakeRepo(), users, mail)
+	if _, err := svc.CreateInvitation(adminCtx(), CreateInvitationInput{CompanyID: "co-1", Email: "new@example.com", Role: "cashier"}); err != nil {
+		t.Fatal(err)
+	}
+	ended, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := svc.Drain(ended); err == nil {
+		t.Fatal("drain did not wait for the email being sent")
+	}
+	close(mail.release)
+	if err := svc.Drain(context.Background()); err != nil || len(mail.sent) != 1 {
+		t.Fatalf("drain = %v with %d emails sent, want the email sent", err, len(mail.sent))
+	}
+}

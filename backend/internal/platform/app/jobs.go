@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"html"
 	"log/slog"
@@ -94,7 +95,7 @@ func startBackgroundJobs(
 	})
 
 	runner.Register("erp-domain-monitors", func(ctx context.Context) {
-		jobs.StartERPMonitorsJob(ctx, db, entityRepo, erpMonitorsPub, time.Hour, jobHealth, jobs.ERPMonitorPluginEnabledFn(services.Deps.IsPluginEnabled))
+		jobs.StartERPMonitorsJob(ctx, db, entityRepo, services.Deps.TxMgr, erpMonitorsPub, time.Hour, jobHealth, jobs.ERPMonitorPluginEnabledFn(services.Deps.IsPluginEnabled))
 	})
 
 	registerDatabaseBackup(runner, cfg, db, jobHealth)
@@ -267,22 +268,24 @@ func (r *scheduledReportRunner) Run(ctx context.Context, cfg jobs.ScheduledRepor
 	}
 	htmlBody := formatReportHTML(cfg.ReportType, dateFromStr, dateToStr, data)
 	subject := fmt.Sprintf("Scheduled report: %s (%s to %s)", cfg.ReportType, dateFromStr, dateToStr)
+	// One address that cannot be reached must not cost the others their copy.
+	var sendErrs []error
 	for _, to := range cfg.Recipients {
 		to = strings.TrimSpace(to)
 		if to == "" {
 			continue
 		}
 		if err := r.emailSvc.SendRaw(ctx, to, subject, htmlBody); err != nil {
-			return logging.LogInfraErrorAndReturn(
+			sendErrs = append(sendErrs, logging.LogInfraErrorAndReturn(
 				ctx,
 				"jobs.scheduled_report.send_failed",
 				"jobs.reports",
 				"send_email",
 				err,
-			)
+			))
 		}
 	}
-	return nil
+	return errors.Join(sendErrs...)
 }
 
 func formatReportHTML(reportType, dateFrom, dateTo string, data any) string {

@@ -3,12 +3,15 @@ package jobs
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"maps"
 	"sort"
 	"testing"
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/domain/events"
 	"github.com/LinearBits/linear-erp/internal/platform/approvalchain"
+	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -93,7 +96,7 @@ func TestScanApprovalReminders(t *testing.T) {
 	t.Run("off by default: nothing is reminded or rejected", func(t *testing.T) {
 		published, expired := captureApprovalEvents(t)
 		store := &reminderStore{requests: requests()}
-		if failed := scanApprovalReminders(ctx, store, now); failed {
+		if failed := scanApprovalReminders(ctx, store, nil, now); failed {
 			t.Fatal("scan failed")
 		}
 		if len(*published) != 0 || len(*expired) != 0 || len(store.updates) != 0 {
@@ -107,7 +110,7 @@ func TestScanApprovalReminders(t *testing.T) {
 			settings: []map[string]any{setting("approval_reminder_hours", `24`), setting("approval_expiry_days", `"7"`)},
 			requests: requests(),
 		}
-		if failed := scanApprovalReminders(ctx, store, now); failed {
+		if failed := scanApprovalReminders(ctx, store, nil, now); failed {
 			t.Fatal("scan failed")
 		}
 		if len(*expired) != 1 || (*expired)[0] != "old:No decision within 7 days, so the request was rejected automatically." {
@@ -141,10 +144,49 @@ func TestScanApprovalReminders_SkipsARequestDecidedMeanwhile(t *testing.T) {
 		requests: []map[string]any{{"id": "due", "status": "pending", "version": 3, "created_at": now.Add(-25 * time.Hour)}},
 		moved:    map[string]bool{"due": true},
 	}
-	if failed := scanApprovalReminders(ctx, store, now); failed {
+	if failed := scanApprovalReminders(ctx, store, nil, now); failed {
 		t.Fatal("a request decided meanwhile counted as a failure")
 	}
 	if len(*published) != 0 || len(store.updates) != 0 {
 		t.Fatalf("published=%v updates=%v, want the request left alone", *published, store.updates)
+	}
+}
+
+// rollbackTx undoes the store's writes when the body fails, as a transaction does.
+type rollbackTx struct {
+	db.TxManager
+	store *reminderStore
+}
+
+func (r rollbackTx) WithTx(ctx context.Context, fn db.TxFunc) error {
+	before := maps.Clone(r.store.updates)
+	err := fn(ctx, nil)
+	if err != nil {
+		r.store.updates = before
+	}
+	return err
+}
+
+// A reminder whose event is lost is not recorded as sent: the next scan sends it.
+func TestScanApprovalReminders_LostEventIsSentByTheNextScan(t *testing.T) {
+	now := time.Date(2026, 10, 10, 12, 0, 0, 0, time.UTC)
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})
+	store := &reminderStore{
+		settings: []map[string]any{setting("approval_reminder_hours", `24`)},
+		requests: []map[string]any{{"id": "due", "status": "pending", "created_at": now.Add(-25 * time.Hour)}},
+	}
+	approvalchain.SetPublisher(func(context.Context, events.Type, string, map[string]any) error {
+		return errors.New("outbox down")
+	})
+	t.Cleanup(func() { approvalchain.SetPublisher(nil) })
+	if failed := scanApprovalReminders(ctx, store, rollbackTx{store: store}, now); !failed {
+		t.Fatal("a lost event must fail the scan")
+	}
+	if len(store.updates) != 0 {
+		t.Fatalf("updates = %v, want the reminder left unrecorded", store.updates)
+	}
+	published, _ := captureApprovalEvents(t)
+	if failed := scanApprovalReminders(ctx, store, rollbackTx{store: store}, now); failed || len(*published) != 1 || len(store.updates) != 1 {
+		t.Fatalf("failed=%v published=%v updates=%v, want the reminder sent and recorded", failed, *published, store.updates)
 	}
 }

@@ -156,7 +156,9 @@ func (h *pluginsHandler) setPluginState(ctx context.Context, tenantID, id string
 		newEnabled   bool
 		stateChanged bool
 	)
-	txErr := postgres.WithTxOnce(ctx, h.pool, func(tx pgx.Tx) error {
+	// Read committed: at the pool's repeatable read, the lock would be granted
+	// after the snapshot was taken, which hides the toggle it waited for.
+	txErr := postgres.WithTxOnceOptions(ctx, h.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx,
 			"SELECT pg_advisory_xact_lock(hashtextextended('plugin_toggle:' || $1::text, 0))",
 			tenantID); err != nil {

@@ -13,6 +13,7 @@ import { EntityFilterChips, EntityFilterMenu } from './EntityFilterBar';
 vi.mock('@erp-platform/api/client', () => ({
   listEntities: vi.fn(async () => ({ items: [{ id: 'role-custom', name: 'Approver' }] })),
   fetchEntitiesById: vi.fn(async () => []),
+  fetchErpBootstrap: vi.fn(async () => null),
 }));
 
 beforeEach(() => {

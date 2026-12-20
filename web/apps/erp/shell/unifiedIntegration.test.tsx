@@ -292,6 +292,23 @@ describe('Unified ERP shell integration', () => {
     expect(navMock.navigateToAppUrl).toHaveBeenCalledWith('/jobs');
   });
 
+  it.each([
+    ['/learn', 'c', '/learn/map'],
+    ['/jobs/search', 'f', '/jobs/search'],
+  ])('gives every rail row on %s its own g shortcut', (path, key, href) => {
+    window.history.replaceState(null, '', path);
+    render(<ErpSidebarContent collapsed={false} />);
+    fireEvent.keyDown(document.body, { key: 'g' });
+    const keys = within(screen.getByRole('status'))
+      .getAllByText(/^[a-z]$/i)
+      .map((node) => node.textContent!.toLowerCase())
+      .filter((letter) => letter !== 'g');
+    expect(keys.length).toBeGreaterThan(5);
+    expect(new Set(keys).size).toBe(keys.length);
+    fireEvent.keyDown(document.body, { key });
+    expect(navMock.navigateToAppUrl).toHaveBeenCalledWith(href);
+  });
+
   it('shows suite coverage only inside a signed-in workspace', () => {
     window.history.replaceState(null, '', '/erp');
     const { rerender } = render(<ErpSidebarContent collapsed={false} />);

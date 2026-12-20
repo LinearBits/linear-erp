@@ -100,7 +100,9 @@ func (s *DefaultService) DiscardOfflineSale(ctx context.Context, req DiscardOffl
 	decimals := money.Decimals(pricing.Currency)
 	repo := s.Repo()
 	out := &DiscardOfflineSaleResponse{Success: true}
-	txErr := s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
+	// Read committed: a discard that waited for a replay of the same sale must
+	// see whether that replay booked it.
+	txErr := db.WithReadCommittedTx(ctx, s.txMgr, func(txCtx context.Context, _ db.Tx) error {
 		// Serializes with a replay of the same sale.
 		if err := sale.LockIdempotencyKey(txCtx, tenantID, companyID, key); err != nil {
 			return err
@@ -196,11 +198,30 @@ func (s *DefaultService) DiscardOfflineSale(ctx context.Context, req DiscardOffl
 }
 
 // refuseDiscardedOfflineSale stops a replay of an offline sale a supervisor
-// discarded from booking it after all.
+// discarded from booking it after all. A marker of a booked sale
+// (markSaleBooked) refuses nothing.
 func (s *DefaultService) refuseDiscardedOfflineSale(ctx context.Context, tenantID, companyID, key string) error {
 	marker, err := s.findIdempotencyRecord(ctx, tenantID, companyID, offlineSaleDiscardKey(key))
 	if err != nil || marker == nil {
 		return err
 	}
+	if payload, ok := marker["response_payload"].(map[string]any); ok && payload["sale_id"] != nil {
+		return nil
+	}
 	return apperr.Conflict("a supervisor discarded this offline sale; it cannot be booked")
+}
+
+// markSaleBooked takes the discard marker's key for a sale being booked. The
+// checkout's snapshot predates its idempotency lock, so a discard it waited for
+// is invisible to refuseDiscardedOfflineSale; the two markers collide instead,
+// and withSaleNumberTx runs the checkout again, which then sees the discard.
+func (s *DefaultService) markSaleBooked(ctx context.Context, p saleParams) error {
+	_, err := s.Repo().Create(ctx, "IdempotencyRecord", map[string]any{
+		"id":               uuid.New().String(),
+		"tenant_id":        p.TenantID,
+		"company_id":       p.CompanyID,
+		"key":              offlineSaleDiscardKey(p.IdempotencyKey),
+		"response_payload": map[string]any{"sale_id": p.SaleID},
+	})
+	return err
 }

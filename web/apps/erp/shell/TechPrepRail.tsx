@@ -23,26 +23,27 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import {
-  chromeText,
-  cn,
-  focusRing,
-  KeyboardShortcut,
-  RADIUS_CTRL,
+  SidebarCommandButton,
   SidebarControlMenu,
-  SidebarTooltip,
+  SidebarFrame,
+  SidebarGroup,
   type SidebarBehavior,
 } from '@linearbits/sdk/ui';
 import type { PlatformModule } from '@linearbits/sdk';
 import { isExtendedFeatureFlagEnabled } from '@/lib/featureFlags';
 import { shortcutHint } from '@/lib/utils/keyboard';
 import { useSiteConfig } from '@/platform/config/siteConfigContext';
+import { ErpChordHud } from './ErpChordHud';
 import { GuestSignIn } from './GuestSignIn';
 import { ErpSidebarHelpPopover } from './ErpSidebarHelpPopover';
-import { LearnSectionSlot, UnifiedLink } from './ErpSidebarLinks';
+import { LearnSectionSlot, RailLink } from './ErpSidebarLinks';
 import { ProductSwitcher } from './ProductSwitcher';
+import { useNavChords } from './useNavChords';
 
 interface TrackNavItem {
   readonly id: string;
+  /** Letter pressed after `g` to open this item; unique within a product's rail. */
+  readonly chord: string;
   readonly label: string;
   readonly href: string;
   readonly icon: LucideIcon;
@@ -77,10 +78,26 @@ function isPlansDojosActive(pathname: string, search: string): boolean {
 }
 
 const TECH_PREP_CORE_ITEMS: readonly TrackNavItem[] = [
-  { id: 'dashboard', label: 'Dashboard', href: '/learn', exact: true, icon: Home, hue: 'teal' },
-  { id: 'full-stack', label: 'Full-Stack Hub', href: '/learn/tech', icon: Cpu, hue: 'cyan' },
+  {
+    id: 'dashboard',
+    chord: 'h',
+    label: 'Dashboard',
+    href: '/learn',
+    exact: true,
+    icon: Home,
+    hue: 'teal',
+  },
+  {
+    id: 'full-stack',
+    chord: 'f',
+    label: 'Full-Stack Hub',
+    href: '/learn/tech',
+    icon: Cpu,
+    hue: 'cyan',
+  },
   {
     id: 'dsa-studio',
+    chord: 'p',
     label: 'DSA & Coding',
     href: '/learn/studio',
     alias: '/workspace',
@@ -89,6 +106,7 @@ const TECH_PREP_CORE_ITEMS: readonly TrackNavItem[] = [
   },
   {
     id: 'system-design',
+    chord: 's',
     label: 'System Design',
     href: '/learn/map/design',
     icon: Network,
@@ -97,9 +115,10 @@ const TECH_PREP_CORE_ITEMS: readonly TrackNavItem[] = [
 ];
 
 const TECH_PREP_STUDY_ITEMS: readonly TrackNavItem[] = [
-  { id: 'courses', label: 'Courses', href: '/learn/map', icon: Compass, hue: 'cyan' },
+  { id: 'courses', chord: 'c', label: 'Courses', href: '/learn/map', icon: Compass, hue: 'cyan' },
   {
     id: 'company-prep',
+    chord: 'o',
     label: 'Company Prep',
     href: '/learn/plans?practiceView=companies',
     alias: '/company-prep',
@@ -109,6 +128,7 @@ const TECH_PREP_STUDY_ITEMS: readonly TrackNavItem[] = [
   },
   {
     id: 'plans-dojos',
+    chord: 'l',
     label: 'Plans & Dojos',
     href: '/learn/plans?practiceView=sets',
     aliases: ['/learn/dojo', '/learn/dojo/duel', '/learn/dojo/quiz'],
@@ -118,6 +138,7 @@ const TECH_PREP_STUDY_ITEMS: readonly TrackNavItem[] = [
   },
   {
     id: 'memory-system',
+    chord: 'm',
     label: 'Memory System',
     href: '/learn/memory',
     aliases: [
@@ -137,15 +158,24 @@ const TECH_PREP_STUDY_ITEMS: readonly TrackNavItem[] = [
 const CAREER_OVERVIEW_ITEMS: readonly TrackNavItem[] = [
   {
     id: 'jobs-home',
+    chord: 'h',
     label: 'Linear Jobs',
     href: '/jobs',
     exact: true,
     icon: Briefcase,
     hue: 'teal',
   },
-  { id: 'jobs-search', label: 'Find Jobs', href: '/jobs/search', icon: Search, hue: 'teal' },
+  {
+    id: 'jobs-search',
+    chord: 'f',
+    label: 'Find Jobs',
+    href: '/jobs/search',
+    icon: Search,
+    hue: 'teal',
+  },
   {
     id: 'jobs-companies',
+    chord: 'c',
     label: 'Companies',
     href: '/jobs/companies',
     icon: Building2,
@@ -156,6 +186,7 @@ const CAREER_OVERVIEW_ITEMS: readonly TrackNavItem[] = [
 const CAREER_WORKSPACE_ITEMS: readonly TrackNavItem[] = [
   {
     id: 'jobs-resumes',
+    chord: 'r',
     label: 'Résumés',
     href: '/jobs/resumes',
     aliases: ['/jobs/resume-parser', '/jobs/resume-parser/templates'],
@@ -164,6 +195,7 @@ const CAREER_WORKSPACE_ITEMS: readonly TrackNavItem[] = [
   },
   {
     id: 'jobs-pipeline',
+    chord: 'p',
     label: 'Pipeline',
     href: '/jobs/pipeline',
     exact: true,
@@ -172,6 +204,7 @@ const CAREER_WORKSPACE_ITEMS: readonly TrackNavItem[] = [
   },
   {
     id: 'jobs-inbox',
+    chord: 'i',
     label: 'Inbox',
     href: '/jobs/pipeline/inbox',
     icon: Inbox,
@@ -179,6 +212,7 @@ const CAREER_WORKSPACE_ITEMS: readonly TrackNavItem[] = [
   },
   {
     id: 'jobs-interviews',
+    chord: 'v',
     label: 'Interviews',
     href: '/jobs/pipeline/interviews',
     icon: CalendarClock,
@@ -186,6 +220,7 @@ const CAREER_WORKSPACE_ITEMS: readonly TrackNavItem[] = [
   },
   {
     id: 'jobs-scheduler',
+    chord: 's',
     label: 'Scheduler',
     href: '/jobs/pipeline/scheduler',
     icon: CalendarCheck2,
@@ -193,6 +228,7 @@ const CAREER_WORKSPACE_ITEMS: readonly TrackNavItem[] = [
   },
   {
     id: 'jobs-ai-apply',
+    chord: 'a',
     label: 'AI Apply',
     href: '/jobs/apply/ai',
     icon: Bot,
@@ -200,6 +236,7 @@ const CAREER_WORKSPACE_ITEMS: readonly TrackNavItem[] = [
   },
   {
     id: 'jobs-writing-kit',
+    chord: 'w',
     label: 'Writing Kit',
     href: '/jobs/apply/profile',
     icon: PenTool,
@@ -207,6 +244,7 @@ const CAREER_WORKSPACE_ITEMS: readonly TrackNavItem[] = [
   },
   {
     id: 'jobs-market',
+    chord: 'm',
     label: 'Comp Lab',
     href: '/jobs/market',
     icon: Banknote,
@@ -214,6 +252,7 @@ const CAREER_WORKSPACE_ITEMS: readonly TrackNavItem[] = [
   },
   {
     id: 'jobs-employer',
+    chord: 'e',
     label: 'Employers',
     href: '/jobs/employer',
     icon: Building2,
@@ -221,6 +260,7 @@ const CAREER_WORKSPACE_ITEMS: readonly TrackNavItem[] = [
   },
   {
     id: 'jobs-work-search',
+    chord: 'k',
     label: 'Work search',
     href: '/jobs/work-search',
     icon: Rocket,
@@ -228,52 +268,13 @@ const CAREER_WORKSPACE_ITEMS: readonly TrackNavItem[] = [
   },
   {
     id: 'jobs-settings',
+    chord: 't',
     label: 'Settings',
     href: '/jobs/settings',
     icon: Settings,
     hue: 'teal',
   },
 ];
-
-function RailItemLink({
-  item,
-  collapsed,
-  showTooltips,
-  currentPath,
-  onSelect,
-}: {
-  readonly item: TrackNavItem;
-  readonly collapsed: boolean;
-  readonly showTooltips: boolean;
-  readonly currentPath: string;
-  readonly onSelect: (href: string) => void;
-}) {
-  const Icon = item.icon;
-  const exactForCourses = item.id === 'courses' && currentPath.startsWith('/learn/map/design');
-  return (
-    <SidebarTooltip label={item.label} enabled={showTooltips}>
-      <UnifiedLink
-        href={item.href}
-        exact={Boolean(item.exact || exactForCourses)}
-        alias={item.alias}
-        aliases={item.aliases}
-        isActive={item.isActive}
-        hue={item.hue}
-        onSelect={onSelect}
-        className={collapsed ? 'w-8 justify-center px-0' : undefined}
-      >
-        <span aria-hidden="true" className="erp-chip size-5">
-          <Icon className="size-4" strokeWidth={1.65} />
-        </span>
-        {collapsed ? (
-          <span className="sr-only">{item.label}</span>
-        ) : (
-          <span className="truncate">{item.label}</span>
-        )}
-      </UnifiedLink>
-    </SidebarTooltip>
-  );
-}
 
 /**
  * Compact, context-aware Supabase-style sidebar mounted on Learn (`/learn/*`)
@@ -358,122 +359,107 @@ export function TechPrepRail({
         { id: 'tech-prep', label: 'Tech Prep', items: coreLearnItems },
         { id: 'study-hub', label: 'Practice & Memory', items: studyLearnItems },
       ].filter((section) => section.items.length > 0);
+  const chords = activeSections.flatMap((section) =>
+    section.items.map(({ chord, label, href }) => ({ key: chord, label, href })),
+  );
+  const { pending: chordPending } = useNavChords(chords);
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      {(hasLearn || hasCareer) && (
-        <ProductSwitcher
-          activeProduct={isCareer ? 'jobs' : 'learn'}
-          collapsed={collapsed}
-          showTooltips={showTooltips}
-          isGuest={isGuest}
-          hasLearn={hasLearn}
-          hasCareer={hasCareer}
-          erpEnabled={erpEnabled}
-          canOpenAdmin={canOpenAdmin}
-          canLaunchPlatformAdmin={canLaunchPlatformAdmin}
-          onSelect={onSelect}
-          onOpenChange={onPopoverOpenChange}
-        />
-      )}
-      {showUtilityControls && isGuest && (
-        <GuestSignIn collapsed={collapsed} showTooltips={showTooltips} onNavigate={onNavigate} />
-      )}
-
-      {showUtilityControls && onOpenPalette && (
-        <div
-          className={cn(
-            'erp-rail__tools flex shrink-0 px-2 pt-2',
-            collapsed && 'justify-center px-0',
-          )}
-        >
-          <SidebarTooltip
-            label="Search & Jump to…"
-            shortcut={shortcutHint('K')}
-            enabled={showTooltips}
-          >
-            <button
-              type="button"
-              onClick={onOpenPalette}
-              aria-label={collapsed ? `Jump to (${shortcutHint('K')})` : undefined}
-              aria-keyshortcuts="Meta+K Control+K"
-              className={cn(
-                chromeText.xs,
-                focusRing,
-                RADIUS_CTRL,
-                'erp-rail__command flex min-w-0 items-center gap-2 border border-border-control bg-field text-foreground-light transition-colors hover:border-border-control-hover hover:bg-surface-100 hover:text-ink',
-                collapsed ? 'size-8 justify-center px-0' : 'flex-1 px-2',
-              )}
-            >
-              <Search aria-hidden="true" className="size-3.5 shrink-0" />
-              {!collapsed && (
-                <>
-                  <span className="min-w-0 flex-1 truncate text-start">Jump to…</span>
-                  <KeyboardShortcut keys={['Meta', 'K']} variant="pill" className="erp-kbd" />
-                </>
-              )}
-            </button>
-          </SidebarTooltip>
-        </div>
-      )}
-
-      <nav
-        ref={navRef}
-        aria-label={isCareer ? 'Career navigation' : 'Tech Prep navigation'}
-        className="erp-rail__nav flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-contain px-2 py-2"
+    <>
+      <ErpChordHud pending={chordPending} chords={chords} />
+      <SidebarFrame
+        collapsed={collapsed}
+        label={isCareer ? 'Career navigation' : 'Tech Prep navigation'}
+        navRef={navRef}
+        header={
+          <>
+            {(hasLearn || hasCareer) && (
+              <ProductSwitcher
+                activeProduct={isCareer ? 'jobs' : 'learn'}
+                collapsed={collapsed}
+                showTooltips={showTooltips}
+                isGuest={isGuest}
+                hasLearn={hasLearn}
+                hasCareer={hasCareer}
+                erpEnabled={erpEnabled}
+                canOpenAdmin={canOpenAdmin}
+                canLaunchPlatformAdmin={canLaunchPlatformAdmin}
+                onSelect={onSelect}
+                onOpenChange={onPopoverOpenChange}
+              />
+            )}
+            {showUtilityControls && isGuest && (
+              <GuestSignIn
+                collapsed={collapsed}
+                showTooltips={showTooltips}
+                onNavigate={onNavigate}
+              />
+            )}
+          </>
+        }
+        tools={
+          showUtilityControls && onOpenPalette ? (
+            <SidebarCommandButton
+              collapsed={collapsed}
+              showTooltip={showTooltips}
+              onOpen={onOpenPalette}
+              shortcut={shortcutHint('K')}
+            />
+          ) : null
+        }
+        footer={
+          <>
+            {onChangeBehavior ? (
+              <SidebarControlMenu
+                value={sidebarBehavior}
+                onChange={onChangeBehavior}
+                autoCollapsed={autoCollapsed}
+                onOpenChange={onPopoverOpenChange}
+              />
+            ) : null}
+            <ErpSidebarHelpPopover
+              collapsed={collapsed}
+              showTooltips={showTooltips}
+              onNavigate={onNavigate}
+              onOpenChange={onPopoverOpenChange}
+            />
+          </>
+        }
       >
-        {activeSections.map((section, index) => (
-          <div key={section.id} className={index === 0 ? undefined : 'mt-1.5'}>
-            {index > 0 && <hr aria-hidden="true" className="erp-rail__sep my-1.5" />}
-            <ul
-              aria-label={section.label}
-              className={cn('flex flex-col gap-0.5', collapsed && 'items-center')}
-            >
+        {activeSections.map((section) => (
+          <SidebarGroup key={section.id} label={section.label} collapsed={collapsed} hideLabel>
+            <ul aria-label={section.label} className="flex flex-col gap-0.5">
               {section.items.map((item) => (
-                <li key={item.id} className={collapsed ? 'w-full' : undefined}>
-                  <RailItemLink
-                    item={item}
+                <li key={item.id}>
+                  <RailLink
+                    label={item.label}
+                    icon={item.icon}
+                    chord={item.chord}
+                    href={item.href}
+                    exact={Boolean(
+                      item.exact ||
+                      (item.id === 'courses' && currentPath.startsWith('/learn/map/design')),
+                    )}
+                    alias={item.alias}
+                    aliases={item.aliases}
+                    isActive={item.isActive}
+                    hue={item.hue}
                     collapsed={collapsed}
                     showTooltips={showTooltips}
-                    currentPath={currentPath}
                     onSelect={onSelect}
                   />
                 </li>
               ))}
             </ul>
-          </div>
+          </SidebarGroup>
         ))}
 
         {!isCareer && learnSlot && (
-          <>
-            <hr aria-hidden="true" className="erp-rail__sep my-2" />
+          <SidebarGroup label="Courses & tracks" collapsed={collapsed} hideLabel>
             <LearnSectionSlot>{learnSlot}</LearnSectionSlot>
-          </>
+          </SidebarGroup>
         )}
-      </nav>
-
-      <footer
-        aria-label="Sidebar controls"
-        className={cn(
-          'erp-rail__foot flex shrink-0 items-center border-t border-border-default bg-dash-sidebar p-1.5',
-          collapsed ? 'flex-col gap-1' : 'justify-between gap-1',
-        )}
-      >
-        {onChangeBehavior ? (
-          <SidebarControlMenu
-            value={sidebarBehavior}
-            onChange={onChangeBehavior}
-            autoCollapsed={autoCollapsed}
-            onOpenChange={onPopoverOpenChange}
-          />
-        ) : null}
-        <ErpSidebarHelpPopover
-          collapsed={collapsed}
-          showTooltips={showTooltips}
-          onNavigate={onNavigate}
-          onOpenChange={onPopoverOpenChange}
-        />
-      </footer>
-    </div>
+      </SidebarFrame>
+    </>
   );
 }

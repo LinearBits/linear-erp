@@ -1,6 +1,12 @@
 import { useId, useState, type ReactNode } from 'react';
 import { Pin, PinOff, Rows3, Rows4, type LucideIcon } from 'lucide-react';
-import { chromeText, cn, focusRing, RADIUS_CTRL, useModuleScreen } from '@linearbits/sdk/ui';
+import {
+  cn,
+  focusRing,
+  RADIUS_CTRL,
+  useModuleScreen,
+  WorkspacePageHeader,
+} from '@linearbits/sdk/ui';
 import { pageTitle, useDocumentTitle } from '@/hooks/useDocumentTitle';
 import {
   ERP_DENSITY_LABEL,
@@ -51,7 +57,7 @@ function PinButton({ title }: { readonly title: string }) {
       }
       className={cn(HEADER_BUTTON, pinned && 'text-accent-text')}
     >
-      <Icon aria-hidden="true" className="size-5" />
+      <Icon aria-hidden="true" className="size-4" />
     </button>
   );
 }
@@ -83,7 +89,6 @@ export function ErpPage({
   readonly fill?: boolean;
 }) {
   const titleId = useId();
-  const ledeId = useId();
   const screen = useModuleScreen();
   const contentWidth = useErpPrefsSlice((p) => p.contentWidth);
   const density = useErpPrefsSlice((p) => p.density);
@@ -97,46 +102,16 @@ export function ErpPage({
       aria-labelledby={titleId}
       data-width={fill ? 'full' : contentWidth}
     >
-      <header
-        className="erp-page__header border-b border-border-default bg-studio @max-[48.01rem]/erp-page:grid-cols-[minmax(0,1fr)_auto]!"
-        data-has-actions={Boolean(actions) || undefined}
-      >
-        <div className="erp-page__identity">
-          {TileIcon && (
-            <span aria-hidden="true" className="erp-page__icon erp-chip size-9">
-              <TileIcon className="size-4" strokeWidth={1.5} />
-            </span>
-          )}
-          <div className="min-w-0">
-            {eyebrow && eyebrow !== title && (
-              <p className="heading-meta mb-0.5 truncate text-foreground-lighter">{eyebrow}</p>
-            )}
-            <h1
-              id={titleId}
-              className="erp-page__title font-medium tracking-tight text-foreground"
-            >
-              {title}
-            </h1>
-            {description && showLedes && (
-              <p
-                id={ledeId}
-                className={cn(
-                  chromeText.xs,
-                  'erp-page__lede mt-0.5 line-clamp-2 max-w-[65ch] text-foreground-light',
-                )}
-              >
-                {description}
-              </p>
-            )}
-          </div>
-        </div>
-        <div className="erp-page__actions @max-[48.01rem]/erp-page:contents!">
-          {actions && (
-            <div className="erp-page__action-slot @max-[48.01rem]/erp-page:col-span-full @max-[48.01rem]/erp-page:row-start-2">
-              {actions}
-            </div>
-          )}
-          <div className="erp-page__tools inline-flex items-center gap-0.5 @max-[48.01rem]/erp-page:col-start-2 @max-[48.01rem]/erp-page:row-start-1">
+      <WorkspacePageHeader
+        id={titleId}
+        className="erp-page__header px-[var(--erp-page-pad)] sm:px-[var(--erp-page-pad)]"
+        icon={TileIcon && <TileIcon strokeWidth={1.5} />}
+        eyebrow={eyebrow !== title ? eyebrow : undefined}
+        title={title}
+        subtitle={showLedes ? description : undefined}
+        actions={actions}
+        tools={
+          <>
             <button
               type="button"
               aria-label={`Cycle density (currently ${ERP_DENSITY_LABEL[density]})`}
@@ -152,9 +127,9 @@ export function ErpPage({
             </button>
             <ViewOptions registry={registry} />
             <PinButton title={title} />
-          </div>
-        </div>
-      </header>
+          </>
+        }
+      />
       <div
         className={cn(
           'erp-page__body min-h-0 min-w-0 flex-1',

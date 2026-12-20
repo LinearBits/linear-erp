@@ -21,7 +21,7 @@ func (s *DefaultService) sendWorkspaceWelcome(ctx context.Context, ownerID strin
 		return
 	}
 	scope := tenant.Scope{TenantID: ws.TenantID, CompanyID: ws.CompanyID, UserID: ownerID}
-	go func() {
+	backgroundEmails.Go(func() {
 		defer logging.Recover(ctx, "system.workspace_welcome")
 		bg, cancel := context.WithTimeout(tenant.DetachedScopeContext(ctx, "system", "workspace_welcome", scope), 30*time.Second)
 		defer cancel()
@@ -38,5 +38,5 @@ func (s *DefaultService) sendWorkspaceWelcome(ctx context.Context, ownerID strin
 		}); err != nil {
 			logging.InfraEvent(bg, slog.LevelWarn, "system.workspace_welcome.send_failed", logging.ErrorAttr(err))
 		}
-	}()
+	})
 }

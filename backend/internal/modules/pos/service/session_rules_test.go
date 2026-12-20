@@ -542,3 +542,46 @@ func TestDrawerCashIsJournaled(t *testing.T) {
 		}
 	}
 }
+
+// A drop larger than the drawer's cash is a typing mistake: it would leave the
+// drawer negative and book cash to the safe that never existed.
+func TestRecordDrawerCashRefusesMoreThanTheDrawerHolds(t *testing.T) {
+	f := newCloseFixture(t, map[string]any{"opening_balance": 100.0}, map[string]any{
+		"id": "s-cash", "tenant_id": "t1", "company_id": "c1", "session_id": "sess-1",
+		"status": "completed", "payment_method": "cash", "total": 30.0,
+	})
+	drop := func(amount float64, key string) error {
+		_, err := f.svc.RecordDrawerCash(f.ctx, RecordDrawerCashRequest{
+			RegisterID: "reg-1", SessionID: "sess-1", MovementType: types.CashMovementDrop,
+			Amount: amount, Reason: "Safe drop", IdempotencyKey: key,
+		})
+		return err
+	}
+	if err := drop(130.01, "too-much"); !apperr.IsBadRequest(err) {
+		t.Fatalf("drop above the drawer's cash = %v, want validation error", err)
+	}
+	if err := drop(130, "all"); err != nil {
+		t.Fatalf("drop of the whole drawer: %v", err)
+	}
+	if err := drop(1, "empty"); !apperr.IsBadRequest(err) {
+		t.Fatalf("drop from an empty drawer = %v, want validation error", err)
+	}
+}
+
+func TestRecordDrawerCashRefusesOverdrawingAClosedRegister(t *testing.T) {
+	f := newCloseFixture(t, map[string]any{"status": "closed"})
+	manager := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "m1", Role: "admin"})
+	drop := func(amount float64, key string) error {
+		_, err := f.svc.RecordDrawerCash(manager, RecordDrawerCashRequest{
+			RegisterID: "reg-1", MovementType: types.CashMovementDrop,
+			Amount: amount, Reason: "Safe drop", IdempotencyKey: key,
+		})
+		return err
+	}
+	if err := drop(1000, "too-much"); !apperr.IsBadRequest(err) {
+		t.Fatalf("drop above the register's cash = %v, want validation error", err)
+	}
+	if err := drop(999, "all"); err != nil {
+		t.Fatalf("drop of the register's cash: %v", err)
+	}
+}

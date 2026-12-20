@@ -65,13 +65,16 @@ func saleNumberTaken(err error) bool {
 }
 
 // withSaleNumberTx runs a sale transaction, again (from the start) when its
-// invoice number was taken by a concurrent checkout.
+// invoice number was taken by a concurrent checkout, or when a concurrent
+// request with its idempotency key booked or discarded the sale first (see
+// markSaleBooked).
 func (s *DefaultService) withSaleNumberTx(ctx context.Context, fn db.TxFunc) error {
 	for attempt := 1; ; attempt++ {
 		err := s.withTx(ctx, fn)
-		if !saleNumberTaken(err) || attempt == saleNumberAttempts {
+		retry := saleNumberTaken(err) || pgerr.IsUniqueViolationOf(err, idempotencyRecordKeyConstraint)
+		if !retry || attempt == saleNumberAttempts {
 			return err
 		}
-		logging.InfraEvent(ctx, slog.LevelInfo, "sales.invoice_number.retry", slog.Int("attempt", attempt))
+		logging.InfraEvent(ctx, slog.LevelInfo, "sales.invoice_number.retry", slog.Int("attempt", attempt), logging.ErrorAttr(err))
 	}
 }

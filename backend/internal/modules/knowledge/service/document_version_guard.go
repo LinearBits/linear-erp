@@ -13,7 +13,24 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
-func NewDocumentVersionService(deps pluginkit.ServiceDeps) *crud.CompositeService {
+// DocumentVersionService numbers each stored version of a document.
+type DocumentVersionService struct {
+	*crud.CompositeService
+	tx db.TxManager
+}
+
+// Create stores the document's next version.
+func (s *DocumentVersionService) Create(ctx context.Context, data map[string]any) (map[string]any, error) {
+	var row map[string]any
+	err := db.WithReadCommittedTx(ctx, s.tx, func(txCtx context.Context, _ db.Tx) error {
+		var err error
+		row, err = s.CompositeService.Create(txCtx, data)
+		return err
+	})
+	return row, err
+}
+
+func NewDocumentVersionService(deps pluginkit.ServiceDeps) *DocumentVersionService {
 	authz := pluginkit.AuthorizationFromRegistry(deps.Registry)
 	cfg := crud.EntityConfigFor("DocumentVersion", "knowledge")
 	cfg.NoArchivable = true
@@ -43,7 +60,8 @@ func NewDocumentVersionService(deps pluginkit.ServiceDeps) *crud.CompositeServic
 			data["created_by_name"] = name
 		}
 		// Two saves of one document both counted N and both wrote N+1. The
-		// transaction lock makes the second count wait for the first insert.
+		// transaction lock makes the second count wait for the first insert. Create
+		// runs at read committed, so that count sees that insert.
 		if tx := db.TxFromContext(ctx); tx != nil {
 			if _, err := tx.Exec(ctx,
 				"SELECT pg_advisory_xact_lock(hashtextextended('knowledge-document-version:' || $1::text, 0))",
@@ -65,7 +83,7 @@ func NewDocumentVersionService(deps pluginkit.ServiceDeps) *crud.CompositeServic
 	cfg.BeforeDelete = func(context.Context, string) error {
 		return documentVersionRewriteForbidden()
 	}
-	return crud.NewCompositeServiceFromDeps(cfg, deps)
+	return &DocumentVersionService{CompositeService: crud.NewCompositeServiceFromDeps(cfg, deps), tx: deps.TxMgr}
 }
 
 func documentVersionRewriteForbidden() error {

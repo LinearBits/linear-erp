@@ -213,6 +213,9 @@ func (s *DefaultService) ProcessSaleTransaction(
 		if err := s.refuseDiscardedOfflineSale(txCtx, p.TenantID, p.CompanyID, p.IdempotencyKey); err != nil {
 			return err
 		}
+		if err := s.markSaleBooked(txCtx, p); err != nil {
+			return err
+		}
 
 		var reconcileErr error
 		if p, reconcileErr = s.bindSaleSession(txCtx, p); reconcileErr != nil {

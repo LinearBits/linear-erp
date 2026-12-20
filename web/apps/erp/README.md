@@ -690,8 +690,11 @@ The ERP follows Supabase Studio's monochrome architectural language (`styles/erp
   chips, pinned screens, foldable categories, and collapses to an icon strip (`[`). `⌘K` opens the
   unified Command & Search Palette (`GlobalSearchDialog`) across Learn, Jobs, Admin, and every ERP
   module/screen (including recent screens, "New <record>" actions, and "My role & permissions").
-  Two-key `g` + letter chords (`kit/navChords.ts`, `shell/useErpNavChords.ts`, `shell/ErpChordHud.tsx`)
-  jump straight to enabled ERP workspaces (`g h` Home, `g a` Apps, `g s` Sales, `g c` Customers,
+  Two-key `g` + letter chords (`kit/navChords.ts`, `shell/useNavChords.ts`, `shell/ErpChordHud.tsx`)
+  work in every rail: each Learn and Jobs row in `shell/TechPrepRail.tsx` declares its own `chord`
+  letter, unique within that rail, and `shell/useErpNavChords.ts` limits the ERP set to modules the
+  viewer can open. Rail tooltips show the keys, at once on the icon strip and after a second on the
+  expanded rail. In ERP they jump straight to enabled ERP workspaces (`g h` Home, `g a` Apps, `g s` Sales, `g c` Customers,
   `g f` Finance, `g i` Inventory, `g p` People, `g o` Operations, `g w` Workflows, `g r` Reports,
   `g k` Collaboration, `g t` Settings) while showing a floating chord HUD. `?` lists every shortcut,
   including the `g` chords and the page's own labelled keys. Density, the collapsed rail, folded

@@ -408,9 +408,13 @@ func (s *stubAuthServiceForFunctions) CreateUserWithDetails(
 }
 
 func (s *stubAuthServiceForFunctions) CreatePosStaff(
-	_ context.Context,
+	ctx context.Context,
 	req types.CreatePosStaffRequest,
+	setPIN func(ctx context.Context, employeeID string) error,
 ) (*types.CreatePosStaffResponse, error) {
+	if err := setPIN(ctx, "emp-pos-1"); err != nil {
+		return nil, err
+	}
 	return &types.CreatePosStaffResponse{
 		EmployeeID: "emp-pos-1",
 		UserID:     "user-pos-1",

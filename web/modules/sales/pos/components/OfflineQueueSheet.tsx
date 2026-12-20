@@ -109,6 +109,12 @@ export function OfflineQueueSheet({
     );
   }, [reload]);
 
+  // Waiting entries also sync in the background while this sheet is open.
+  useEffect(() => {
+    const timer = window.setInterval(() => void reload().catch(() => undefined), 2_000);
+    return () => window.clearInterval(timer);
+  }, [reload]);
+
   useEffect(() => {
     const onOnline = () => setOnline(true);
     const onOffline = () => setOnline(false);

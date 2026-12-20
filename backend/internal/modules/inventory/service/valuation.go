@@ -73,6 +73,7 @@ func (e *InventoryValuationEngine) CalculateInventoryValuation(
 	if req.WarehouseID != "" {
 		levelFilters["warehouse_id"] = req.WarehouseID
 	}
+	levelFilters["__fields"] = []string{"product_id", "product_variant_id", "quantity_on_hand"}
 	levels, err := listAllRows(ctx, repo, "StockLevel", levelFilters)
 	if err != nil {
 		return nil, logging.LogInfraErrorAndReturn(ctx, "inventory.valuation.list_levels_failed", "inventory.valuation", "list_levels", err)
@@ -201,7 +202,9 @@ func loadAverageCosts(ctx context.Context, repo plugincaps.CRUDPort, scope map[s
 		}
 		// Archived items still hold stock (a return of an item archived after
 		// it sold out); they are valued at their own cost all the same.
-		products, err := listAllRows(ctx, repo, "Product", withArchived(withFilter(scope, "id", map[string]any{"$in": ids})))
+		productFilters := withArchived(withFilter(scope, "id", map[string]any{"$in": ids}))
+		productFilters["__fields"] = []string{"id", "cost_price"}
+		products, err := listAllRows(ctx, repo, "Product", productFilters)
 		if err != nil {
 			return out, err
 		}
@@ -214,7 +217,9 @@ func loadAverageCosts(ctx context.Context, repo plugincaps.CRUDPort, scope map[s
 				out.product[conv.AsString(p["id"])] = cost
 			}
 		}
-		variants, err := listAllRows(ctx, repo, "ProductVariant", withArchivedVariant(withFilter(scope, "product_id", map[string]any{"$in": ids})))
+		variantFilters := withArchivedVariant(withFilter(scope, "product_id", map[string]any{"$in": ids}))
+		variantFilters["__fields"] = []string{"id", "cost_price"}
+		variants, err := listAllRows(ctx, repo, "ProductVariant", variantFilters)
 		if err != nil {
 			return out, err
 		}
@@ -247,7 +252,8 @@ var valuationMaxRows = 100_000
 
 // listAllRows pages through every row matching filters up to valuationMaxRows.
 func listAllRows(ctx context.Context, repo plugincaps.CRUDPort, entity string, filters map[string]any) ([]map[string]any, error) {
-	pageSize := int32(pagination.InternalScanBatch)
+	ctx = pagination.WithScan(ctx)
+	pageSize := pagination.ScanPageSize
 	var all []map[string]any
 	for offset := int32(0); ; offset += pageSize {
 		if err := ctx.Err(); err != nil {

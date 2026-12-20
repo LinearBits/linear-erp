@@ -21,6 +21,8 @@ loaded", not "a model is trained".
 from typing import Any
 
 DEFAULT_TRAIN_TIMEOUT_S = 900.0
+# Room for a full 5000-record predict request.
+MAX_REQUEST_BYTES = 8 * 1024 * 1024
 
 
 def create_app() -> Any:
@@ -35,7 +37,7 @@ def create_app() -> Any:
     from linearml_core.contracts import ServiceEndpoint, ServiceManifest, add_manifest_route
     from linearml_core.errors import error_detail
     from linearml_core.metrics import add_metrics_route
-    from linearml_core.middleware import RequestIdMiddleware
+    from linearml_core.middleware import BodySizeLimitMiddleware, RequestIdMiddleware
     from linearml_core.openapi import docs_urls
     from linearml_core.serving import (
         DEFAULT_PREDICT_TIMEOUT_S,
@@ -142,6 +144,7 @@ def create_app() -> Any:
         lifespan=lifespan,
         **docs_urls(service_settings.environment),
     )
+    app.add_middleware(BodySizeLimitMiddleware, max_bytes=MAX_REQUEST_BYTES)
     app.add_middleware(RequestIdMiddleware)
     api_key_present = bool((service_settings.api.api_key or "").strip())
     metrics_deps = [Depends(require_api_key)] if api_key_present else None

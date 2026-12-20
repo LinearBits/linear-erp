@@ -1,10 +1,13 @@
 import { ERP_PATHS, erpModulePath } from '@erp/erpPaths';
 
-export interface ErpNavChord {
+export interface NavChord {
   /** Second key pressed after `g` (lowercase single letter). */
   readonly key: string;
   readonly label: string;
   readonly href: string;
+}
+
+export interface ErpNavChord extends NavChord {
   /** Optional module id required to be enabled & visible; omit for universal ERP routes. */
   readonly moduleId?: string | undefined;
 }
@@ -46,10 +49,18 @@ export function availableNavChords(
   );
 }
 
-export function resolveNavChord(
+/** Expanded rows already show their label, so the shortcut hint waits for a resting pointer. */
+export const CHORD_HINT_DELAY_MS = 1000;
+
+/** Sidebar tooltip keys for a chord: `h` reads "G then H". */
+export function chordHint(key: string | undefined): readonly string[] | undefined {
+  return key === undefined ? undefined : ['G', key.toUpperCase()];
+}
+
+export function resolveNavChord<T extends NavChord>(
   secondKey: string,
-  chords: readonly ErpNavChord[],
-): ErpNavChord | null {
+  chords: readonly T[],
+): T | null {
   const lower = secondKey.toLowerCase();
   return chords.find((chord) => chord.key === lower) ?? null;
 }

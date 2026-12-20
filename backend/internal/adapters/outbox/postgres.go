@@ -2,13 +2,9 @@ package outbox
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"log/slog"
 	"time"
-
-	"github.com/google/uuid"
-	"go.opentelemetry.io/otel/trace"
 
 	typedrepo "github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	"github.com/LinearBits/linear-erp/internal/domain/events"
@@ -107,39 +103,10 @@ func (o *PostgresOutbox) effectiveRetention() time.Duration {
 // The W3C traceparent from the current OTel span is injected into the event TraceID
 // so downstream consumers can continue the same distributed trace (GAP-123).
 func (o *PostgresOutbox) Enqueue(ctx context.Context, event events.Event) error {
-	// Propagate distributed trace: inject traceparent from current OTel span if not already set.
-	if event.TraceID == "" {
-		if span := trace.SpanFromContext(ctx); span.SpanContext().IsValid() {
-			sc := span.SpanContext()
-			event.TraceID = fmt.Sprintf("00-%s-%s-%s",
-				sc.TraceID().String(),
-				sc.SpanID().String(),
-				sc.TraceFlags().String(),
-			)
-		}
-	}
-
-	event.TenantID = normalizeOutboxTenantID(event.TenantID)
-	if !isValidTenantContextValue(event.TenantID) {
-		return fmt.Errorf("outbox enqueue requires tenant_id")
-	}
-	if event.Timestamp.IsZero() {
-		event.Timestamp = time.Now()
-	}
-	event.NormalizeEnvelope()
-	event.CompanyID = normalizeOutboxCompanyID(event.CompanyID)
-	payloadJSON, err := json.Marshal(persistedPayload(ctx, event))
+	row, err := newOutboxRow(ctx, event)
 	if err != nil {
-		logging.InfraEvent(
-			ctx, slog.LevelError, "outbox.enqueue.marshal_failed",
-			logging.ErrorAttr(err),
-			slog.String(logging.FieldFailureLocation, "outbox.Enqueue"),
-			slog.String(logging.FieldFailureStep, "marshal_payload"),
-			slog.String("event_type", string(event.Type)),
-		)
 		return err
 	}
-	outboxID := uuid.New().String()
 	q := typedrepo.Querier(ctx, o.db)
 	// ON CONFLICT matches the partial unique index event_outbox_dedup_tenant_uidx
 	// (tenant_id, dedup_key WHERE dedup_key IS NOT NULL, migration 000288). Without it, a
@@ -152,25 +119,25 @@ func (o *PostgresOutbox) Enqueue(ctx context.Context, event events.Event) error 
 		ON CONFLICT (tenant_id, dedup_key) WHERE dedup_key IS NOT NULL DO NOTHING`
 	_, err = q.Exec(
 		ctx, sql,
-		outboxID,
-		string(event.Type),
-		event.TenantID,
-		event.CompanyID,
-		event.EntityID,
-		payloadJSON,
-		event.Version,
-		outboxDedupKeyParam(event.DedupKey),
-		event.Timestamp,
+		row.id,
+		string(row.event.Type),
+		row.event.TenantID,
+		row.event.CompanyID,
+		row.event.EntityID,
+		row.payloadJSON,
+		row.event.Version,
+		outboxDedupKeyParam(row.event.DedupKey),
+		row.event.Timestamp,
 	)
 	if err != nil {
 		return annotateOutboxErr(err)
 	}
 	logging.InfraEvent(
 		ctx, slog.LevelDebug, "outbox.event.enqueued",
-		slog.String("outbox_id", outboxID),
-		slog.String("event_type", string(event.Type)),
-		slog.String("tenant_id", event.TenantID),
-		slog.String("company_id", event.CompanyID),
+		slog.String("outbox_id", row.id),
+		slog.String("event_type", string(row.event.Type)),
+		slog.String("tenant_id", row.event.TenantID),
+		slog.String("company_id", row.event.CompanyID),
 	)
 	return nil
 }

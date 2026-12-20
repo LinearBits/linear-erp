@@ -155,7 +155,7 @@ func SubmitEntityApproval(
 		"approvals":          json.RawMessage("[]"),
 		"raw_payload":        rawPayload,
 	}
-	created, err := repo.Create(ctx, "ApprovalWorkflow", record)
+	created, err := approvalchain.CreateRequest(ctx, repo, record)
 	if err != nil {
 		return nil, err
 	}

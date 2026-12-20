@@ -3,12 +3,15 @@
 package http_test
 
 import (
+	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/LinearBits/linear-erp/internal/platform/docnumber"
+	"github.com/LinearBits/linear-erp/internal/testutil"
 )
 
 // Two checkouts read the same next invoice number without locking the
@@ -18,8 +21,9 @@ func TestDocumentNumberHTTPFlow(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping integration test in short mode")
 	}
-	db, ctx, cancel := openFlowIntegrationDB(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
+	db := testutil.OpenReadCommittedIntegrationPool(t, ctx)
 	tenantID, companyID := ensureFlowIntegrationFixtures(ctx, t, db)
 	series := "it_series_" + uuid.NewString()[:8]
 

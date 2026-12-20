@@ -5,9 +5,11 @@ import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { usePageKeys } from '@erp/components/pageKeys';
 import * as erpResource from '@erp-platform/api/useErpResource';
+import { connectErpWebSocket } from '@erp/platform/wsClient';
 import { ErpLayout, handleErpWsEvent } from './ErpLayout';
 
-vi.mock('@erp/hooks/useErpSession', () => ({ useErpSession: () => ({ status: 'loading' }) }));
+const session = vi.hoisted(() => ({ current: { status: 'loading' } as Record<string, unknown> }));
+vi.mock('@erp/hooks/useErpSession', () => ({ useErpSession: () => session.current }));
 vi.mock('@erp/hooks/useErpHost', () => ({ usePlatformHostValue: () => ({}) }));
 vi.mock('@erp/platform/wsClient', () => ({ connectErpWebSocket: vi.fn() }));
 vi.mock('@erp-platform/api/platformApi', () => ({ fetchActiveAnnouncements: vi.fn() }));
@@ -110,6 +112,31 @@ describe('ErpLayout view shortcuts', () => {
     const before = document.documentElement.dataset['erpDensity'];
     pressShiftD();
     expect(document.documentElement.dataset['erpDensity']).not.toBe(before);
+  });
+});
+
+describe('ErpLayout live updates', () => {
+  it('reads everything again after a dropped connection comes back', () => {
+    session.current = { status: 'ready', selection: { tenantId: 't1', companyId: 'c1' } };
+    const invalidate = vi
+      .spyOn(erpResource, 'invalidateErpResources')
+      .mockImplementation(() => undefined);
+    try {
+      render(
+        <ErpLayout>
+          <p>Page</p>
+        </ErpLayout>,
+      );
+      const onStatus = vi.mocked(connectErpWebSocket).mock.calls.at(-1)?.[1];
+      act(() => onStatus?.(true));
+      act(() => onStatus?.(false));
+      expect(invalidate).not.toHaveBeenCalled();
+      act(() => onStatus?.(true));
+      expect(invalidate).toHaveBeenCalledExactlyOnceWith('');
+    } finally {
+      invalidate.mockRestore();
+      session.current = { status: 'loading' };
+    }
   });
 });
 

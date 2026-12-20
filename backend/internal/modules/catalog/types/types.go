@@ -197,6 +197,7 @@ type ProductImportRowOutcome struct {
 	ProductID       string  `json:"product_id,omitempty"`
 	CategoryCreated string  `json:"category_created,omitempty"`
 	StockSeeded     float64 `json:"stock_seeded,omitempty"`
+	Note            string  `json:"note,omitempty"`
 	Error           string  `json:"error,omitempty"`
 }
 

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	typedrepo "github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
+	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 
 	"github.com/jackc/pgx/v5"
@@ -135,6 +136,9 @@ func (r *PostgresEntityRepository) listInternalWithTotal(
 	pg, err := normalizeOffsetPagination(limit, offset)
 	if err != nil {
 		return nil, 0, err
+	}
+	if pagination.IsScan(ctx) {
+		pg.limit = max(pg.limit, min(limit, pagination.ScanPageSize))
 	}
 	q := r.querier(ctx)
 	entityKey := normalizeEntityKey(entity)

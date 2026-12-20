@@ -84,7 +84,9 @@ describe('POS split tender', () => {
     expect(pointsValue(250, 0, 2)).toBe(0);
     expect(maxPointsFor(3.3, 1000, 0)).toBe(0);
     expect(maxPointsFor(3.3, 1000, Number.NaN)).toBe(0);
-    expect(quickCash(13.2, 2)).toEqual([13.2, 14, 15, 20]);
+    expect(quickCash(13.2, 2)).toEqual([13.2, 15, 20, 50, 100]);
+    expect(quickCash(66.99, 2)).toEqual([66.99, 70, 100, 200]);
+    expect(quickCash(200, 2)).toEqual([200]);
   });
 
   it('sends a gift card line whole, as is_gift_card, with the topped-up card number', () => {

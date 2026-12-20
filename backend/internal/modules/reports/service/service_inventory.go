@@ -80,7 +80,7 @@ func (s *DefaultReportService) GetInventoryValuation(
 
 	// Warehouse names: one product's stock in two warehouses is two rows.
 	warehouseNames := map[string]string{}
-	warehouses, err := listLookupPages(ctx, func(limit, offset int32) ([]map[string]any, error) {
+	warehouses, err := listLookupPages(ctx, func(ctx context.Context, limit, offset int32) ([]map[string]any, error) {
 		rows, _, err := s.inventory.ListWarehouses(ctx, stockFilters, limit, offset)
 		return rows, err
 	})
@@ -122,6 +122,7 @@ func (s *DefaultReportService) GetInventoryValuation(
 				"id":               map[string]any{"$in": neededIDsList[start:end]},
 				"include_deleted":  true,
 				"include_archived": true,
+				"__fields":         []string{"id", "name", "full_name", "cost_price", "deleted_at"},
 			}
 			products, err := s.listProductsForValuation(ctx, productFilters)
 			if err != nil {
@@ -251,11 +252,12 @@ func (s *DefaultReportService) variantsForValuation(ctx context.Context, tenantI
 		filters := map[string]any{
 			"tenant_id": tenantID, "id": map[string]any{"$in": ids[start:end]},
 			"include_deleted": true, "include_archived_products": true,
+			"__fields": []string{"id", "name", "cost_price"},
 		}
 		if companyID != "" {
 			filters["company_id"] = companyID
 		}
-		rows, err := listLookupPages(ctx, func(limit, offset int32) ([]map[string]any, error) {
+		rows, err := listLookupPages(ctx, func(ctx context.Context, limit, offset int32) ([]map[string]any, error) {
 			rows, _, err := s.catalogLookup.ListVariantRecords(ctx, filters, limit, offset)
 			return rows, err
 		})
@@ -314,7 +316,7 @@ func (s *DefaultReportService) listStockLevelsForValuation(
 	filters map[string]any,
 ) ([]map[string]any, error) {
 	inventory := s.inventory
-	return listLookupPages(ctx, func(limit, offset int32) ([]map[string]any, error) {
+	return listLookupPages(ctx, func(ctx context.Context, limit, offset int32) ([]map[string]any, error) {
 		rows, _, err := inventory.ListStockLevels(ctx, filters, limit, offset)
 		return rows, err
 	})
@@ -324,21 +326,22 @@ func (s *DefaultReportService) listProductsForValuation(
 	ctx context.Context,
 	filters map[string]any,
 ) ([]map[string]any, error) {
-	return listLookupPages(ctx, func(limit, offset int32) ([]map[string]any, error) {
+	return listLookupPages(ctx, func(ctx context.Context, limit, offset int32) ([]map[string]any, error) {
 		rows, _, err := s.catalogLookup.ListProductRecords(ctx, filters, limit, offset)
 		return rows, err
 	})
 }
 
-func listLookupPages(ctx context.Context, fetch func(limit, offset int32) ([]map[string]any, error)) ([]map[string]any, error) {
-	batch := int32(pagination.InternalScanBatch)
+func listLookupPages(ctx context.Context, fetch func(ctx context.Context, limit, offset int32) ([]map[string]any, error)) ([]map[string]any, error) {
+	ctx = pagination.WithScan(ctx)
+	batch := pagination.ScanPageSize
 	var all []map[string]any
 	var offset int32
 	for {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		page, err := fetch(batch, offset)
+		page, err := fetch(ctx, batch, offset)
 		if err != nil {
 			return nil, err
 		}

@@ -1,6 +1,7 @@
 package invitations
 
 import (
+	"context"
 	"strings"
 
 	invitationshttp "github.com/LinearBits/linear-erp/internal/modules/invitations/handlers/http"
@@ -46,6 +47,15 @@ func init() {
 }
 
 func (m *InvitationsModule) Name() string { return "invitations" }
+
+// Shutdown implements pluginkit.Shutdowner: it waits for invitation emails
+// still being sent.
+func (m *InvitationsModule) Shutdown(ctx context.Context) error {
+	if d, ok := m.svc.(interface{ Drain(context.Context) error }); ok {
+		return d.Drain(ctx)
+	}
+	return nil
+}
 
 func (m *InvitationsModule) RegisterFunctions(registry any) {
 	invservice.RegisterFunctions(functions.MustRegistry(registry, "invitations"), m.svc)

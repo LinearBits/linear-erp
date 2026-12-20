@@ -301,3 +301,55 @@ func TestResolvePrice_BackOfficeChannelSkipsThePricingRule(t *testing.T) {
 		}
 	}
 }
+
+// With no pricing rule of its own a company's till charges what its quotations
+// and invoices charge: the built-in engine's price, with the customer group's
+// discount. The platform's default rule takes 2.5% off from ten units and knows
+// no customer group, so it must never price a sale.
+func TestResolvePrice_PlatformDefaultRuleNeverPricesASale(t *testing.T) {
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})
+	repo := testutil.NewMockEntityRepository()
+	repo.Seed("Product", map[string]any{"id": "p1", "price": 100.0, "tenant_id": "t1", "company_id": "c1"})
+	repo.Seed("CustomerGroup", map[string]any{
+		"id": "g1", "discount_percentage": 20.0, "status": "active", "is_active": true, "tenant_id": "t1", "company_id": "c1",
+	})
+	rule := func(source string) *stubLogicExecutor {
+		return &stubLogicExecutor{hasTables: true, result: &runner.Result{
+			Output: map[string]any{"product_id": "p1", "final_price": 97.5, "price_source": "quantity_break", "quantity": 10.0},
+			Trace:  map[string]any{"source": source},
+		}}
+	}
+	isolatePricingTestGlobals(t)
+	svc := newServiceWith(depstest.Complete(pluginkit.ServiceDeps{
+		CRUD: crud.NewCRUDPort(repo), Registry: salesTestRegistry(crud.NewCRUDPort(repo)),
+	}), newMockSaleStore(repo))
+
+	for _, tc := range []struct {
+		name, source, group string
+		want                float64
+	}{
+		{"platform default, walk-in", "platform", "", 100},
+		{"platform default, customer group", "platform", "g1", 80},
+		{"the company's own rule", "company", "", 97.5},
+		{"the tenant's own rule", "tenant", "", 97.5},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			runner.Register(rule(tc.source))
+			req := types.ResolvePriceRequest{ProductID: "p1", Quantity: 10, Channel: "pos", CustomerID: "cust", CustomerGroupID: tc.group}
+			one, err := svc.ResolvePrice(ctx, req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := one.FinalPrice.InexactFloat64(); got != tc.want {
+				t.Errorf("ResolvePrice = %v, want %v", got, tc.want)
+			}
+			bulk, err := svc.ResolveBulkPrices(ctx, types.ResolveBulkPricesRequest{Items: []types.ResolvePriceRequest{req}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := bulk.Items[0].FinalPrice.InexactFloat64(); got != tc.want {
+				t.Errorf("ResolveBulkPrices = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}

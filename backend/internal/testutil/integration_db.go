@@ -55,11 +55,38 @@ func RequireIntegrationDB(tb testing.TB) string {
 	return dbURL
 }
 
+// newIntegrationPool opens a pool with the session defaults production pools
+// set, above all repeatable read: at the server's read committed a concurrency
+// test passes over a lock that does not hold in production.
+func newIntegrationPool(ctx context.Context, dsn string) (*pgxpool.Pool, error) {
+	cfg, err := pgxpool.ParseConfig(dsn)
+	if err != nil {
+		return nil, err
+	}
+	db.ApplyDefaultRuntimeParams(cfg.ConnConfig.RuntimeParams, 0)
+	return pgxpool.NewWithConfig(ctx, cfg)
+}
+
 // OpenIntegrationPool connects to Postgres for integration tests and registers cleanup.
 func OpenIntegrationPool(tb testing.TB, ctx context.Context) *pgxpool.Pool {
 	tb.Helper()
 	dbURL := RequireIntegrationDB(tb)
-	pool, err := pgxpool.New(ctx, dbURL)
+	pool, err := newIntegrationPool(ctx, dbURL)
+	require.NoError(tb, err, "connect integration database")
+	tb.Cleanup(pool.Close)
+	return pool
+}
+
+// OpenReadCommittedIntegrationPool is OpenIntegrationPool at READ COMMITTED, for
+// a test of a lock or claim in bare transactions. Production pools answer such a
+// waiter with a serialization error, and the TxManager runs it again.
+func OpenReadCommittedIntegrationPool(tb testing.TB, ctx context.Context) *pgxpool.Pool {
+	tb.Helper()
+	cfg, err := pgxpool.ParseConfig(RequireIntegrationDB(tb))
+	require.NoError(tb, err, "parse integration database URL")
+	db.ApplyDefaultRuntimeParams(cfg.ConnConfig.RuntimeParams, 0)
+	cfg.ConnConfig.RuntimeParams["default_transaction_isolation"] = "read committed"
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	require.NoError(tb, err, "connect integration database")
 	tb.Cleanup(pool.Close)
 	return pool
@@ -237,7 +264,7 @@ func OpenIntegrationRLSBypassPool(tb testing.TB, ctx context.Context) *pgxpool.P
 	bypassURL, err := dbsafety.PostgresURLWithCredentials(adminURL, rlsBypassTestRole, rlsBypassTestRole)
 	require.NoError(tb, err, "derive integration RLS bypass database URL")
 	require.NoError(tb, dbsafety.ValidateRLSDSN(adminURL, bypassURL, rlsBypassTestRole), "validate integration RLS bypass database URL")
-	pool, err := pgxpool.New(ctx, bypassURL)
+	pool, err := newIntegrationPool(ctx, bypassURL)
 	require.NoError(tb, err, "connect integration RLS bypass database")
 	tb.Cleanup(pool.Close)
 	var currentUser string
@@ -268,7 +295,7 @@ func OpenIntegrationRLSPool(tb testing.TB, ctx context.Context) *pgxpool.Pool {
 	EnsureIntegrationRLSRole(tb, admin)
 	rlsURL, err := IntegrationRLSDatabaseURL()
 	require.NoError(tb, err, "resolve integration RLS database")
-	pool, err := pgxpool.New(ctx, rlsURL)
+	pool, err := newIntegrationPool(ctx, rlsURL)
 	require.NoError(tb, err, "connect integration RLS database")
 	tb.Cleanup(pool.Close)
 	var currentUser, currentDatabase string

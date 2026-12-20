@@ -54,6 +54,7 @@ function TotalRow({
 export function CartPanel({
   lines,
   units,
+  stockOf,
   totals,
   cartDiscount,
   customerId,
@@ -85,6 +86,8 @@ export function CartPanel({
 }: {
   readonly lines: readonly CartLine[];
   readonly units: readonly number[];
+  /** What the till's warehouse holds of a line's item; undefined when stock is not kept for it. */
+  readonly stockOf?: ((line: CartLine) => number | undefined) | undefined;
   readonly totals: CartTotals | null;
   readonly cartDiscount: CartDiscount | null;
   readonly customerId: string;
@@ -352,6 +355,7 @@ export function CartPanel({
                 );
               }
               const badge = discountBadge(line.discount, money);
+              const inStock = stockOf?.(line);
               return (
                 <li key={line.key} className="flex items-center gap-2 py-1.5">
                   <button
@@ -373,6 +377,13 @@ export function CartPanel({
                       {badge && (
                         <span className="rounded bg-[var(--eh-soft)] px-1 font-medium text-[var(--eh-ink)]">
                           {badge}
+                        </span>
+                      )}
+                      {inStock !== undefined && line.quantity > inStock && (
+                        <span className="font-medium text-warn">
+                          {inStock > 0
+                            ? `Only ${formatQuantity(inStock)} in stock`
+                            : 'Out of stock'}
                         </span>
                       )}
                       {line.course && (

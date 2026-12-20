@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"crypto/rand"
+	"fmt"
 	"math/big"
 	"strings"
 	"time"
@@ -226,8 +227,9 @@ func lockEventForSale(ctx context.Context, port plugincaps.CRUDPort, eventID str
 	}
 	event := rows[0]
 	status := entityplugin.StatusOf(event)
+	capacity, _ := conv.AsWholeInt64(event["capacity"])
 	if replay {
-		return status, nil
+		return status, markSeatTaken(ctx, eventID, capacity)
 	}
 	switch {
 	case status == "cancelled" || status == "completed":
@@ -235,7 +237,6 @@ func lockEventForSale(ctx context.Context, port plugincaps.CRUDPort, eventID str
 	case !eventSaleStatuses[status]:
 		return status, apperr.Validation("the event is not scheduled or published yet; its tickets are not on sale")
 	}
-	capacity, _ := conv.AsWholeInt64(event["capacity"])
 	if capacity <= 0 {
 		return status, nil
 	}
@@ -249,7 +250,22 @@ func lockEventForSale(ctx context.Context, port plugincaps.CRUDPort, eventID str
 	if sold >= capacity {
 		return status, apperr.Conflict("the event is sold out")
 	}
-	return status, nil
+	return status, markSeatTaken(ctx, eventID, capacity)
+}
+
+// markSeatTaken writes to the locked event row, changing nothing: at repeatable
+// read a sale that waited for the lock would count without the ticket just
+// sold, and the write makes it fail to serialize and count again.
+func markSeatTaken(ctx context.Context, eventID string, capacity int64) error {
+	tx := db.TxFromContext(ctx)
+	if capacity <= 0 || tx == nil {
+		return nil
+	}
+	if _, err := tx.Exec(ctx, `UPDATE events SET updated_at = updated_at WHERE id = $1 AND tenant_id::text = $2`,
+		eventID, tenant.FromContext(ctx).TenantID); err != nil {
+		return fmt.Errorf("mark event seat taken: %w", err)
+	}
+	return nil
 }
 
 // requireEventAdmits refuses a check-in for an event that was cancelled or is

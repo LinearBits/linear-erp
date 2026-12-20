@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { X } from 'lucide-react';
+import { Printer, X } from 'lucide-react';
 import { Btn, chromeText, cn, Field, TextInput } from '@linearbits/sdk/ui';
 import { countOf, formatCount, formatMoney } from '@erp/kit/format';
 import { ErpFormError } from '@erp/components/ErpFormError';
@@ -8,6 +8,7 @@ import { Segments } from '@erp/components/Segments';
 import { Sheet } from '@erp/components/Sheet';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { parseAmount, roundMoney } from '../lib/checkout';
+import { printerManager } from '../lib/hardware/printerManager';
 import type { IssuedGiftCard } from '../lib/giftCardSale';
 import type { TillTenders } from '../lib/posApi';
 import {
@@ -57,6 +58,7 @@ export function PaymentSheet({
   storeCreditBalance = 0,
   exchangeCredit = null,
   accepted,
+  tips = true,
   initialAmount,
   receipt,
   issuedCards = [],
@@ -85,6 +87,8 @@ export function PaymentSheet({
     | null
     | undefined;
   readonly accepted: TillTenders;
+  /** Whether the till takes tips (the Tips app is on). */
+  readonly tips?: boolean | undefined;
   readonly initialAmount?: string | undefined;
   readonly receipt: SaleReceipt | null;
   /** Gift cards the sale issued, with their one-time PINs (memory only). */
@@ -135,6 +139,14 @@ export function PaymentSheet({
   const [points, setPoints] = useState('');
   const [notes, setNotes] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
+  const [printRequest, setPrintRequest] = useState(0);
+  const [autoPrinted, setAutoPrinted] = useState('');
+  if (receipt?.saleId && autoPrinted !== receipt.saleId) {
+    setAutoPrinted(receipt.saleId);
+    if (printerManager.isConnected() && printerManager.getConfig()?.autoPrintReceipt) {
+      setPrintRequest((n) => n + 1);
+    }
+  }
   const body = useRef<HTMLDivElement>(null);
   const completeRef = useRef<HTMLButtonElement>(null);
   const newSaleRef = useRef<HTMLButtonElement>(null);
@@ -276,9 +288,20 @@ export function PaymentSheet({
       }
       footer={
         receipt ? (
-          <Btn ref={newSaleRef} variant="primary" onClick={onNewSale} autoFocus>
-            New sale
-          </Btn>
+          <>
+            {receipt.saleId && (
+              <Btn
+                variant="ghost"
+                icon={<Printer className="size-3.5" />}
+                onClick={() => setPrintRequest((n) => n + 1)}
+              >
+                Print receipt
+              </Btn>
+            )}
+            <Btn ref={newSaleRef} variant="primary" onClick={onNewSale} autoFocus>
+              New sale
+            </Btn>
+          </>
         ) : unsettled ? (
           <>
             <p role="status" className={cn(chromeText.xs, 'm-0 mr-auto text-ink2')}>
@@ -314,6 +337,7 @@ export function PaymentSheet({
         <ReceiptView
           receipt={receipt}
           currency={currency}
+          printRequest={printRequest}
           extra={<IssuedGiftCards cards={issuedCards} money={money} />}
         />
       ) : (
@@ -387,14 +411,16 @@ export function PaymentSheet({
           )}
           {(left > 0 || entries.length === 0) && (
             <>
-              <TipPicker
-                tipPct={tipPct}
-                customTip={customTip}
-                tipAmount={tipAmount}
-                money={money}
-                onSelectPct={setTipPct}
-                onCustomChange={setCustomTip}
-              />
+              {tips && (
+                <TipPicker
+                  tipPct={tipPct}
+                  customTip={customTip}
+                  tipAmount={tipAmount}
+                  money={money}
+                  onSelectPct={setTipPct}
+                  onCustomChange={setCustomTip}
+                />
+              )}
               <div className="flex flex-col gap-2 rounded-[var(--radius)] border border-[var(--eh-line)] bg-[var(--eh-soft)] p-2.5">
                 <Segments<Method>
                   label="Payment method"

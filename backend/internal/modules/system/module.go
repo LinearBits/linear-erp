@@ -1,6 +1,8 @@
 package system
 
 import (
+	"context"
+
 	"github.com/LinearBits/linear-erp/internal/domain/events"
 	systemhttp "github.com/LinearBits/linear-erp/internal/modules/system/handlers/http"
 	systemrepo "github.com/LinearBits/linear-erp/internal/modules/system/repository"
@@ -47,6 +49,12 @@ func init() {
 }
 
 func (m *SystemModule) Name() string { return "system" }
+
+// Shutdown implements pluginkit.Shutdowner: it waits for notification and
+// welcome emails still being sent.
+func (m *SystemModule) Shutdown(ctx context.Context) error {
+	return service.DrainBackgroundEmails(ctx)
+}
 
 func (m *SystemModule) RegisterFunctions(registry any) {
 	reg := functions.MustRegistry(registry, "system")

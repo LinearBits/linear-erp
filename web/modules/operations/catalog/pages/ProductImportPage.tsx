@@ -128,7 +128,12 @@ export default function ProductImportPage() {
           res.failed > 0 ? 'info' : 'success',
         );
       } else {
-        invalidateErpResources('entity:Product', 'entity:Category', 'entity:StockLevel');
+        invalidateErpResources(
+          'entity:Product',
+          'entity:Category',
+          'entity:StockLevel',
+          'entity:StockAdjustment',
+        );
         toast.push(
           `Imported ${res.created + res.updated} products (${res.created} created, ${res.updated} updated).`,
           res.failed > 0 ? 'info' : 'success',
@@ -173,7 +178,8 @@ export default function ProductImportPage() {
         const parts: string[] = [];
         if (r.category_created) parts.push(`New category: ${r.category_created}`);
         if (r.stock_seeded) parts.push(`Opening stock: +${r.stock_seeded}`);
-        return parts.join(' · ') || 'Ready';
+        if (r.note) parts.push(r.note);
+        return parts.join(' · ') || (result?.dry_run ? 'Ready' : 'Saved');
       },
     },
   ];

@@ -7,6 +7,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/approvalchain"
+	dbpkg "github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/entitystore"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -17,7 +18,7 @@ import (
 // the scoped company whose current stage is past its time limit: the stage's
 // escalation target joins its approvers (approvalchain.Escalate). A request
 // is escalated once per stage, on the first scan after it went overdue.
-func scanApprovalEscalations(ctx context.Context, repo entitystore.EntityRepository, now time.Time) bool {
+func scanApprovalEscalations(ctx context.Context, repo entitystore.EntityRepository, txs dbpkg.TxManager, now time.Time) bool {
 	filters := pagination.IncludeTotal(map[string]any{"status": approvalchain.StatusPending})
 	failed := false
 	var offset int32
@@ -34,19 +35,7 @@ func scanApprovalEscalations(ctx context.Context, repo entitystore.EntityReposit
 		for _, row := range rows {
 			patch, ok, err := approvalchain.Escalate(row, now)
 			if err == nil && ok {
-				var escalated map[string]any
-				escalated, err = repo.Update(ctx, approvalchain.RequestEntity, conv.AsString(row["id"]), pinToReadVersion(row, patch))
-				switch {
-				case apperr.IsConflict(err):
-					// Decided or moved on since the scan read it: the next
-					// scan looks at it afresh.
-					err = nil
-				case err == nil:
-					if escalated == nil {
-						escalated = row
-					}
-					err = approvalchain.PublishEscalated(ctx, escalated)
-				}
+				err = updateAndPublish(ctx, repo, txs, row, patch, approvalchain.PublishEscalated)
 			}
 			if err != nil {
 				failed = true
@@ -60,6 +49,39 @@ func scanApprovalEscalations(ctx context.Context, repo entitystore.EntityReposit
 		}
 	}
 	return failed
+}
+
+// approvalUpdater is the write a scan needs of the entity repository.
+type approvalUpdater interface {
+	Update(ctx context.Context, entity string, id string, payload map[string]any) (map[string]any, error)
+}
+
+// updateAndPublish applies a scan's patch to the request it read and publishes
+// the result, in one transaction: a request marked as notified whose event was
+// lost would never be notified again. A request decided or moved on since the
+// scan read it is left for the next scan.
+func updateAndPublish(ctx context.Context, repo approvalUpdater, txs dbpkg.TxManager, row, patch map[string]any, publish func(context.Context, map[string]any) error) error {
+	pinned := pinToReadVersion(row, patch)
+	write := func(ctx context.Context, _ dbpkg.Tx) error {
+		updated, err := repo.Update(ctx, approvalchain.RequestEntity, conv.AsString(row["id"]), pinned)
+		if err != nil {
+			return err
+		}
+		if updated == nil {
+			updated = row
+		}
+		return publish(ctx, updated)
+	}
+	var err error
+	if txs == nil {
+		err = write(ctx, nil)
+	} else {
+		err = txs.WithTx(ctx, write)
+	}
+	if apperr.IsConflict(err) {
+		return nil
+	}
+	return err
 }
 
 // pinToReadVersion makes a scan's write apply only to the row as the scan

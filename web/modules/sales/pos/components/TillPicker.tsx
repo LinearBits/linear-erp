@@ -7,8 +7,14 @@ import { useOpenTills } from '../lib/usePos';
 import { PickList } from './PickList';
 import { OpenTillSheet, tillLabel } from './TillSheets';
 
-/** Picks the open till a sale is rung on, or opens one. */
-export function TillPicker({ onPick }: { readonly onPick: (session: ErpRecord) => void }) {
+/** Picks the open till a sale is rung on, or opens one (on the paired terminal's own register). */
+export function TillPicker({
+  onPick,
+  terminalRegisterId,
+}: {
+  readonly onPick: (session: ErpRecord) => void;
+  readonly terminalRegisterId?: string | undefined;
+}) {
   const can = useErpCan();
   const tills = useOpenTills();
   const [opening, setOpening] = useState(false);
@@ -50,7 +56,13 @@ export function TillPicker({ onPick }: { readonly onPick: (session: ErpRecord) =
           action: openButton('sm'),
         }}
       />
-      {opening && <OpenTillSheet onClose={() => setOpening(false)} onOpened={onPick} />}
+      {opening && (
+        <OpenTillSheet
+          onClose={() => setOpening(false)}
+          onOpened={onPick}
+          terminalRegisterId={terminalRegisterId}
+        />
+      )}
     </>
   );
 }

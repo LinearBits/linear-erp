@@ -39,9 +39,11 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
 vi.mock('@erp-platform/api/client', () => ({
   createEntity,
   callErpFunction,
+  fetchErpBootstrap: vi.fn(async () => null),
   listEntities: vi.fn(),
 }));
-vi.mock('@erp/hooks/useErpSession', () => ({
+vi.mock('@erp/hooks/useErpSession', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@erp/hooks/useErpSession')>()),
   useErpCan: () => (permission: string) => !denied.has(permission),
 }));
 vi.mock('@erp/components/ErpPage', () => ({

@@ -111,7 +111,7 @@ func (s *DefaultService) ClockAttendance(ctx context.Context, req types.ClockAtt
 	var out *types.AttendanceResponse
 	err = s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
 		// A double tap must not clock in twice or move the clock-in time.
-		if err := lockKey(txCtx, attendanceLockKey(employeeID)); err != nil {
+		if err := lockAttendance(txCtx, employeeID); err != nil {
 			return err
 		}
 		current, err := s.dayAttendance(txCtx, employeeID, day)

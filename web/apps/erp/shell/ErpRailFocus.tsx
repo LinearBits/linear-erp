@@ -1,5 +1,5 @@
 import { ChevronDown, Ellipsis } from 'lucide-react';
-import { chromeText, cn, focusRing, RADIUS_CTRL } from '@linearbits/sdk/ui';
+import { chromeText, cn, SidebarRowIcon, sidebarRowClass } from '@linearbits/sdk/ui';
 
 interface RailGroup {
   readonly category: string;
@@ -59,16 +59,12 @@ export function OtherAppsToggle({
       onClick={onToggle}
       data-erp-rail-others=""
       className={cn(
-        chromeText.sm,
-        focusRing,
-        RADIUS_CTRL,
-        'erp-rail__link mt-2 flex w-full min-w-0 items-center gap-2 px-2 text-ink3 transition-colors hover:bg-panel2 hover:text-ink',
-        collapsed && 'justify-center px-0',
+        sidebarRowClass({ collapsed }),
+        'mt-2 text-foreground-lighter',
+        !collapsed && 'w-full',
       )}
     >
-      <span aria-hidden="true" className="erp-chip size-6">
-        <Ellipsis className="size-3.5" />
-      </span>
+      <SidebarRowIcon icon={Ellipsis} />
       {!collapsed && (
         <>
           <span className="min-w-0 flex-1 truncate text-start">

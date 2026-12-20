@@ -71,14 +71,9 @@ func registerEmployeeFunctions(registry *functions.Registry, d Deps) {
 					return nil, apperr.Validation("pin must contain digits only")
 				}
 			}
-			staff, err := d.Users.CreatePosStaff(ctx, req)
-			if err != nil {
-				return nil, err
-			}
-			if err := d.Credentials.ChangeEmployeePINDirect(ctx, staff.EmployeeID, "", pin); err != nil {
-				return nil, err
-			}
-			return staff, nil
+			return d.Users.CreatePosStaff(ctx, req, func(ctx context.Context, employeeID string) error {
+				return d.Credentials.ChangeEmployeePINDirect(ctx, employeeID, "", pin)
+			})
 		},
 		// Checked inside the handler: requires pos:manage or employee:create.
 		functions.WithAllowAll(),

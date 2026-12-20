@@ -477,7 +477,7 @@ export default function PosTerminalPage() {
               </div>
             }
           >
-            <SellPage />
+            <SellPage terminalRegisterId={terminal.registerId} />
           </Suspense>
         </main>
       )}

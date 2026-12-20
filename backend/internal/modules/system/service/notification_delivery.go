@@ -137,7 +137,7 @@ func emailNotification(ctx context.Context, deps pluginkit.ServiceDeps, row map[
 		data.ManageURL = base + notificationSettingsPath
 	}
 	send := func() {
-		go func() {
+		backgroundEmails.Go(func() {
 			base := context.WithoutCancel(ctx)
 			defer logging.Recover(base, "system.notification_email")
 			// A payroll run or a broadcast notifies many people at once: the
@@ -161,7 +161,7 @@ func emailNotification(ctx context.Context, deps pluginkit.ServiceDeps, row map[
 			if err := deps.EmailSvc.SendNotification(sendCtx, recipient.email, data); err != nil {
 				logging.InfraEvent(sendCtx, slog.LevelWarn, "notification.email.failed", logging.ErrorAttr(err))
 			}
-		}()
+		})
 	}
 	// Inside a transaction the email waits for the commit: a rolled-back
 	// notification is never announced.
@@ -169,6 +169,12 @@ func emailNotification(ctx context.Context, deps pluginkit.ServiceDeps, row map[
 		send()
 	}
 }
+
+// backgroundEmails are the notification and welcome emails still being sent.
+var backgroundEmails pluginkit.BackgroundTasks
+
+// DrainBackgroundEmails waits for the module's emails still being sent.
+func DrainBackgroundEmails(ctx context.Context) error { return backgroundEmails.Drain(ctx) }
 
 // notificationEmailSlots bounds how many notification emails are sent at once.
 var notificationEmailSlots = make(chan struct{}, 8)

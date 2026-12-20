@@ -83,7 +83,7 @@ func cleanExpiredSessions(ctx context.Context, repo entitystore.EntityRepository
 				if companyID == "" {
 					companyID = scope.CompanyID
 				}
-				pub.publish(ctx, events.AuthSessionTimeout, tenantID, companyID, sessionID, "UserSession", "", map[string]any{
+				_ = pub.publish(ctx, events.AuthSessionTimeout, tenantID, companyID, sessionID, "UserSession", "", map[string]any{
 					"auth_user_id": userID,
 				})
 			}

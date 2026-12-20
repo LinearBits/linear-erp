@@ -18,8 +18,12 @@ import (
 )
 
 const (
-	defaultTxRetryAttempts = 3
+	// Every waiter on a row fails when its holder commits, so a burst on one row
+	// (a company's document series) needs several rounds. The waits add up to
+	// about a second.
+	defaultTxRetryAttempts = 10
 	defaultTxRetryBackoff  = 25 * time.Millisecond
+	maxTxRetryBackoff      = 200 * time.Millisecond
 )
 
 type txRetryConfig struct {
@@ -148,7 +152,7 @@ func withTxRetryConfig(ctx context.Context, pool db.Pool, cfg txRetryConfig, fn 
 		if err := safe.SleepContext(ctx, jitteredBackoff(backoff)); err != nil {
 			return err
 		}
-		backoff *= 2
+		backoff = min(backoff*2, maxTxRetryBackoff)
 	}
 	return lastErr
 }
@@ -186,12 +190,15 @@ func RetryOnSerializationFailure(ctx context.Context, fn func() error) error {
 		if err := safe.SleepContext(ctx, jitteredBackoff(backoff)); err != nil {
 			return err
 		}
-		backoff *= 2
+		backoff = min(backoff*2, maxTxRetryBackoff)
 	}
 	return lastErr
 }
 
 func IsRetryableTxError(err error) bool {
+	if errors.Is(err, db.ErrStaleSnapshot) {
+		return true
+	}
 	var pgErr *pgconn.PgError
 	if !errors.As(err, &pgErr) {
 		return false

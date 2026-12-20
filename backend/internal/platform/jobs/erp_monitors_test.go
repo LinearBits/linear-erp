@@ -2,10 +2,12 @@ package jobs
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/domain/events"
+	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
@@ -46,7 +48,7 @@ func TestRunERPMonitors_EmitsInvoiceOverdue(t *testing.T) {
 	pub := &DomainEventPublisher{Outbox: rec}
 	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})
 
-	if RunERPMonitors(ctx, repo, pub, nil) {
+	if RunERPMonitors(ctx, repo, nil, pub, nil) {
 		t.Fatal("expected no failures")
 	}
 	got := map[string]events.Event{}
@@ -76,7 +78,7 @@ func TestRunERPMonitors_EmitsTaskOverdue(t *testing.T) {
 
 	rec := &monitorEventRecorder{}
 	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})
-	if RunERPMonitors(ctx, repo, &DomainEventPublisher{Outbox: rec}, nil) {
+	if RunERPMonitors(ctx, repo, nil, &DomainEventPublisher{Outbox: rec}, nil) {
 		t.Fatal("expected no failures")
 	}
 	var ids []string
@@ -110,7 +112,7 @@ func TestRunERPMonitors_ExpiresPromotions(t *testing.T) {
 
 	rec := &monitorEventRecorder{}
 	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})
-	if RunERPMonitors(ctx, repo, &DomainEventPublisher{Outbox: rec}, nil) {
+	if RunERPMonitors(ctx, repo, nil, &DomainEventPublisher{Outbox: rec}, nil) {
 		t.Fatal("expected no failures")
 	}
 	var ids []string
@@ -144,7 +146,7 @@ func TestRunERPMonitors_ExpiresMemberships(t *testing.T) {
 
 	rec := &monitorEventRecorder{}
 	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})
-	if RunERPMonitors(ctx, repo, &DomainEventPublisher{Outbox: rec}, nil) {
+	if RunERPMonitors(ctx, repo, nil, &DomainEventPublisher{Outbox: rec}, nil) {
 		t.Fatal("expected no failures")
 	}
 	var ids []string
@@ -176,8 +178,8 @@ func TestRunERPMonitors_OverdueEventsCarryDailyDedupKey(t *testing.T) {
 	pub := &DomainEventPublisher{Outbox: rec}
 	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})
 
-	RunERPMonitors(ctx, repo, pub, nil)
-	RunERPMonitors(ctx, repo, pub, nil)
+	RunERPMonitors(ctx, repo, nil, pub, nil)
+	RunERPMonitors(ctx, repo, nil, pub, nil)
 
 	if len(rec.events) != 2 {
 		t.Fatalf("recorded %d events, want one per run", len(rec.events))
@@ -189,5 +191,115 @@ func TestRunERPMonitors_OverdueEventsCarryDailyDedupKey(t *testing.T) {
 	day := time.Now().UTC()
 	if other := overdueDedupKey(events.InvoiceOverdue, "c1", "inv-1", day.AddDate(0, 0, 1)); other == first {
 		t.Fatalf("the next day's key %q must differ", other)
+	}
+}
+
+type failingOutbox struct{}
+
+func (failingOutbox) Enqueue(context.Context, events.Event) error { return errors.New("outbox down") }
+
+// restoreStatusTx puts the records' status back when the body fails, as a
+// rolled-back transaction does.
+type restoreStatusTx struct {
+	db.TxManager
+	repo *testutil.MockEntityRepository
+}
+
+func (r restoreStatusTx) WithTx(ctx context.Context, fn db.TxFunc) error {
+	err := fn(ctx, nil)
+	if err != nil {
+		for entity, id := range map[string]string{"Promotion": "promo", "Member": "member"} {
+			if _, updateErr := r.repo.Update(ctx, entity, id, map[string]any{"status": "active"}); updateErr != nil {
+				return updateErr
+			}
+		}
+	}
+	return err
+}
+
+// An expiry whose event is lost is undone, so the next scan announces it.
+func TestRunERPMonitors_LostExpiryEventIsSentByTheNextScan(t *testing.T) {
+	repo := testutil.NewMockEntityRepository()
+	repo.Seed("Tenant", map[string]any{"id": "t1"})
+	repo.Seed("Company", map[string]any{"id": "c1", "tenant_id": "t1"})
+	past := time.Now().UTC().Add(-48 * time.Hour)
+	repo.Seed("Promotion", map[string]any{
+		"id": "promo", "tenant_id": "t1", "company_id": "c1", "status": "active", "ends_at": past.Format(time.RFC3339),
+	})
+	repo.Seed("Member", map[string]any{
+		"id": "member", "tenant_id": "t1", "company_id": "c1", "status": "active", "expires_at": past.Format(time.DateOnly),
+	})
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})
+	txs := restoreStatusTx{repo: repo}
+
+	if !RunERPMonitors(ctx, repo, txs, &DomainEventPublisher{Outbox: failingOutbox{}}, nil) {
+		t.Fatal("a lost event must fail the scan")
+	}
+	rec := &monitorEventRecorder{}
+	if RunERPMonitors(ctx, repo, txs, &DomainEventPublisher{Outbox: rec}, nil) {
+		t.Fatal("expected no failures")
+	}
+	sent := map[string]bool{}
+	for _, e := range rec.events {
+		sent[e.EntityID] = true
+	}
+	if !sent["promo"] || !sent["member"] {
+		t.Fatalf("events sent = %v, want promo and member", sent)
+	}
+}
+
+// batchRecorder is an outbox that takes batches, refusing those that hold refuse.
+type batchRecorder struct {
+	monitorEventRecorder
+	refuse  string
+	batches int
+}
+
+func (r *batchRecorder) Enqueue(ctx context.Context, e events.Event) error {
+	if e.EntityID == r.refuse {
+		return errors.New("refused")
+	}
+	return r.monitorEventRecorder.Enqueue(ctx, e)
+}
+
+func (r *batchRecorder) EnqueueBatch(_ context.Context, batch []events.Event) error {
+	r.batches++
+	for _, e := range batch {
+		if e.EntityID == r.refuse {
+			return errors.New("refused")
+		}
+	}
+	r.events = append(r.events, batch...)
+	return nil
+}
+
+// Overdue invoices go out in one write, and an event the outbox refuses fails the
+// run without holding back the others.
+func TestRunERPMonitors_SendsOverdueInvoicesInOneBatch(t *testing.T) {
+	repo := testutil.NewMockEntityRepository()
+	repo.Seed("Tenant", map[string]any{"id": "t1"})
+	repo.Seed("Company", map[string]any{"id": "c1", "tenant_id": "t1"})
+	for _, id := range []string{"inv-1", "inv-2", "inv-3"} {
+		repo.Seed("Invoice", map[string]any{
+			"id": id, "tenant_id": "t1", "company_id": "c1", "status": "sent",
+			"due_at": time.Now().UTC().Add(-48 * time.Hour).Format(time.RFC3339), "total": 10.0,
+		})
+	}
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})
+
+	rec := &batchRecorder{}
+	if RunERPMonitors(ctx, repo, nil, &DomainEventPublisher{Outbox: rec}, nil) {
+		t.Fatal("expected no failures")
+	}
+	if rec.batches != 1 || len(rec.events) != 3 {
+		t.Fatalf("batches = %d with %d events, want 1 with 3", rec.batches, len(rec.events))
+	}
+
+	rec = &batchRecorder{refuse: "inv-2"}
+	if !RunERPMonitors(ctx, repo, nil, &DomainEventPublisher{Outbox: rec}, nil) {
+		t.Fatal("a refused event must fail the run")
+	}
+	if len(rec.events) != 2 {
+		t.Fatalf("recorded %d events, want the two the outbox accepts", len(rec.events))
 	}
 }

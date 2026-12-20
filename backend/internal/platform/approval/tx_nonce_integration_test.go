@@ -24,7 +24,7 @@ func TestConsumeInTxAgainstPostgres(t *testing.T) {
 	testutil.RequireIntegrationDB(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	pool := testutil.OpenIntegrationPool(t, ctx)
+	pool := testutil.OpenReadCommittedIntegrationPool(t, ctx)
 
 	approval.SetSigningSecret("approval-nonce-integration")
 	approval.SetNonceStore(nil)

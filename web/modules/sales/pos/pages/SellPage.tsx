@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { PackageSearch, ShoppingCart } from 'lucide-react';
 import { Notice } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
@@ -43,6 +43,7 @@ import { fetchPosHospitalityEnabled } from '../lib/posHospitalityApi';
 import { recordPosProductClick } from '../lib/posRegisterApi';
 import { cartLineOf } from '../lib/saleLine';
 import { useOfflinePending } from '../lib/useOfflinePending';
+import { printerManager } from '../lib/hardware/printerManager';
 import { useOpenTills } from '../lib/usePos';
 import { useSaleParking } from '../lib/useSaleParking';
 import { useCartDraft } from '../lib/cartDraft';
@@ -56,7 +57,11 @@ type Confirm = { readonly kind: 'clear' } | { readonly kind: 'drop'; readonly ca
  * card, gift cards, and points; print the receipt; take a return; pay cash
  * in or out and close the drawer.
  */
-export default function SellPage() {
+export default function SellPage({
+  terminalRegisterId,
+}: {
+  readonly terminalRegisterId?: string | undefined;
+}) {
   const can = useErpCan();
   const companyCurrency = useErpCurrency();
   const [tillId, setTill] = useQueryParam('till', '');
@@ -70,10 +75,14 @@ export default function SellPage() {
   const giftCardsOn =
     sellsGiftCards.data !== false &&
     (!bootstrap.data || bootstrap.data.enabledModules.has('giftcards'));
+  const tipsOn = bootstrap.data?.enabledModules.has('tips') === true;
   const online = useOnline();
   // Charging a booking needs the Bookings app on and a connection to read them.
   const bookingsOn = online && bootstrap.data?.enabledModules.has('bookings') === true;
   const session = tills.data?.items.find((s) => s.id === tillId) ?? null;
+  useEffect(() => {
+    void printerManager.reconnectSaved();
+  }, []);
   const cartRef = useRef<HTMLDivElement>(null);
   const productsRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -140,6 +149,16 @@ export default function SellPage() {
     setTill(next.id, { push: true });
     setCategory(null);
   };
+  // A cashier unlocking a paired terminal goes straight back to their open till.
+  const resumedTill = useRef(false);
+  const ownTillId = terminalRegisterId
+    ? tills.data?.items.find((s) => s['register_id'] === terminalRegisterId)?.id
+    : undefined;
+  useEffect(() => {
+    if (resumedTill.current || session || typeof ownTillId !== 'string') return;
+    resumedTill.current = true;
+    setTill(ownTillId);
+  }, [ownTillId, session, setTill]);
   const changeTill = () => {
     setTill(null, { push: true });
     setCategory(null);
@@ -327,7 +346,7 @@ export default function SellPage() {
             />
           )}
           {!session ? (
-            <TillPicker onPick={pickTill} />
+            <TillPicker terminalRegisterId={terminalRegisterId} onPick={pickTill} />
           ) : (
             <>
               {hospitalityMode && (
@@ -381,6 +400,11 @@ export default function SellPage() {
                   <CartPanel
                     lines={lines}
                     units={units}
+                    stockOf={(line) =>
+                      line.variantId
+                        ? stockByVariant[line.variantId]
+                        : stockByProduct[line.productId]
+                    }
                     totals={totals}
                     cartDiscount={cartDiscount}
                     customerId={customerId}
@@ -448,6 +472,7 @@ export default function SellPage() {
           }}
           onCartDiscount={setCartDiscount}
           online={online}
+          tips={tipsOn}
           giftCards={giftCardsOn}
           onAddGiftCard={(line) => setLines((current) => addToCart(current, line, 1))}
           onAddBooking={(line) =>

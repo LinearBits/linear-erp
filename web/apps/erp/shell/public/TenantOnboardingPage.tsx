@@ -162,30 +162,32 @@ export function TenantOnboardingPage() {
             Workspace "{storeName}" is live!
           </div>
           {(() => {
-            const liveUrl = buildWorkspaceSubdomainUrl(cleanHost, '/erp', {
-              baseDomain: directory.data?.baseDomain,
-            });
-            const posUrl = buildWorkspaceSubdomainUrl(cleanHost, '/erp/pos/terminal', {
-              baseDomain: directory.data?.baseDomain,
-            });
-            return liveUrl ? (
+            const baseDomain = directory.data?.baseDomain;
+            // A single-machine install answers on localhost alone.
+            const ownAddress = (path: string) =>
+              baseDomain === 'localhost'
+                ? null
+                : buildWorkspaceSubdomainUrl(cleanHost, path, { baseDomain });
+            const liveUrl = ownAddress('/erp');
+            const posUrl = ownAddress(ERP_PATHS.posTerminal) ?? ERP_PATHS.posTerminal;
+            return (
               <div className="space-y-1 rounded-[var(--radius)] border border-edge bg-panel2 px-4 py-3 text-xs text-ink2">
-                <p>
-                  Subdomain:{' '}
-                  <a href={liveUrl} className="font-mono text-accent underline">
-                    {liveUrl}
-                  </a>
-                </p>
-                {posUrl && (
+                {liveUrl && (
                   <p>
-                    Shop POS terminal:{' '}
-                    <a href={posUrl} className="font-mono text-accent underline">
-                      {posUrl}
+                    Subdomain:{' '}
+                    <a href={liveUrl} className="font-mono text-accent underline">
+                      {liveUrl}
                     </a>
                   </p>
                 )}
+                <p>
+                  Shop POS terminal:{' '}
+                  <a href={posUrl} className="font-mono text-accent underline">
+                    {posUrl}
+                  </a>
+                </p>
               </div>
-            ) : null;
+            );
           })()}
           <div className="flex flex-wrap gap-2">
             <Link

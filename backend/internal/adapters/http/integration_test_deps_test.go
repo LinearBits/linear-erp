@@ -45,6 +45,10 @@ func (permissiveIntegrationAuthPort) CheckPermissionWithLimits(_ context.Context
 	}, nil
 }
 
+func (p permissiveIntegrationAuthPort) RoleLimitsForUser(ctx context.Context, _ plugincaps.AuthorizeRequest) (plugincaps.RoleLimits, error) {
+	return p.CheckPermissionWithLimits(ctx, "", "")
+}
+
 func (permissiveIntegrationAuthPort) GetPermissions(_ context.Context, _, _ string) ([]string, error) {
 	return nil, nil
 }

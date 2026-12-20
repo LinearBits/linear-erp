@@ -7,7 +7,6 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/sales/types"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
-	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 )
 
@@ -226,16 +225,8 @@ func (s *DefaultService) resolvePriceWithLogicPrefetched(
 	req types.ResolvePriceRequest,
 	pf bulkPricePrefetch,
 ) (*types.ResolvePriceResponse, error) {
-	if !pricingGraphTakesChannel(req.Channel) {
-		return s.pricing.ResolvePriceWithPrefetch(ctx, req, pf)
-	}
-	input := buildPricingLogicInput(req)
-	r := logicinvoke.Resolve(ctx, pricingResolveLogicKey, input, logicinvoke.Options{RequireFeatureFlag: true})
-	if r.UsedLogic && r.Error == "" && len(r.Output) > 0 {
-		if logicOut, mapErr := mapLogicOutputToResolvePrice(r.Output, req); mapErr == nil && logicOut != nil {
-			applyMinPriceGuard(ctx, logicOut, req, s.productMinPrice(ctx, req.ProductID, pf.products))
-			return logicOut, nil
-		}
+	if out := s.publishedRulePrice(ctx, req, pf.products); out != nil {
+		return out, nil
 	}
 	return s.pricing.ResolvePriceWithPrefetch(ctx, req, pf)
 }

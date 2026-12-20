@@ -35,7 +35,7 @@ func (s *DefaultService) recordAttendance(ctx context.Context, req types.RecordA
 	}
 	var row map[string]any
 	err := s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
-		if err := lockKey(txCtx, attendanceLockKey(req.EmployeeID)); err != nil {
+		if err := lockAttendance(txCtx, req.EmployeeID); err != nil {
 			return err
 		}
 		shifts, err := s.attendanceOnDay(txCtx, req.EmployeeID, day)
@@ -62,9 +62,6 @@ func (s *DefaultService) recordAttendance(ctx context.Context, req types.RecordA
 	return types.MapAttendance(&saved), nil
 }
 
-// attendanceLockKey serializes the attendance writes of an employee.
-func attendanceLockKey(employeeID string) string { return "attendance:" + employeeID }
-
 func (s *DefaultService) lockAttendanceUpdate(ctx context.Context, id string, patch map[string]any) error {
 	stored, err := s.attendanceForSync(ctx, id)
 	if err != nil {
@@ -79,7 +76,7 @@ func (s *DefaultService) lockAttendanceUpdate(ctx context.Context, id string, pa
 	}
 	sort.Strings(ids)
 	for _, employeeID := range ids {
-		if err := lockKey(ctx, attendanceLockKey(employeeID)); err != nil {
+		if err := lockAttendance(ctx, employeeID); err != nil {
 			return err
 		}
 	}
