@@ -25,7 +25,7 @@ import { updateErpPrefs, useErpPrefs, withFoldToggled } from '@erp/hooks/useErpP
 import { useErpBootstrap, useErpCan } from '@erp/hooks/useErpSession';
 import { useErpViewerAccess } from '@erp/hooks/useErpViewerAccess';
 import { useErpWorkspaces } from '@erp/hooks/useErpWorkspaces';
-import { ERP_MODULES, groupErpModules, isErpModuleEnabled } from './moduleRegistry';
+import { ERP_MENU, groupErpModules, isErpModuleEnabled } from './moduleMenu';
 import { GuestSignIn } from './GuestSignIn';
 import { ProductSwitcher } from './ProductSwitcher';
 import { ErpSidebarHelpPopover } from './ErpSidebarHelpPopover';
@@ -112,12 +112,12 @@ export function ErpSidebarContent({
   const erpEnabled = isExtendedFeatureFlagEnabled(siteConfig, 'erp', {
     configTrusted: siteConfigTrusted,
   });
-  const accessibleCrossMode = ERP_MODULES.filter(
+  const accessibleCrossMode = ERP_MENU.filter(
     (m) => isErpModuleEnabled(m, enabled) && viewerAccess.canViewModule(m),
   );
   const hasLearn = accessibleCrossMode.some((m) => productModeForModule(m) === 'learn');
   const hasCareer = accessibleCrossMode.some((m) => productModeForModule(m) === 'jobs');
-  const erpModules = filterModulesForProductMode(ERP_MODULES, 'erp');
+  const erpModules = filterModulesForProductMode(ERP_MENU, 'erp');
   const visible = erpModules.filter(
     (m) =>
       isErpModuleEnabled(m, enabled) &&

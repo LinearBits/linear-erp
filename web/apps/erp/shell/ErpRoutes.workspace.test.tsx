@@ -20,9 +20,11 @@ vi.mock('./moduleRegistry', () => ({
   get ERP_MODULES() {
     return [testModule.current];
   },
-  areBackendCodesEnabled: () => true,
-  isErpModuleEnabled: () => true,
   moduleNeedsErpRuntime: () => false,
+}));
+vi.mock('./moduleMenu', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./moduleMenu')>()),
+  isErpModuleEnabled: () => true,
 }));
 vi.mock('./erpRuntime', () => ({
   useErpRuntimeMounted: () => true,

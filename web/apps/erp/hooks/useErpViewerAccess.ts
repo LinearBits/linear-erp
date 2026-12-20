@@ -9,12 +9,8 @@ import { isFeatureEnabled } from '@/lib/siteConfig';
 import { useAuthOptional } from '@/platform/session/authContext';
 import { canSpeculateSignedInSession } from '@/store/auth/signedInHint';
 import { useSiteConfig } from '@/platform/config/siteConfigContext';
-import {
-  isPersonalReady,
-  type ModuleAccess,
-  type ModulePage,
-  type PlatformModule,
-} from '@linearbits/sdk';
+import { isPersonalReady, type ModuleAccess, type ModulePage } from '@linearbits/sdk';
+import type { ErpModuleInfo } from '@erp/kit/moduleMenu';
 import { useErpSession } from './useErpSession';
 
 const KNOWN_FLAGS: ReadonlySet<string> = new Set(FEATURE_FLAG_KEYS);
@@ -70,7 +66,7 @@ export function useErpViewerAccess() {
   );
 
   const canViewModule = useCallback(
-    (module: PlatformModule): boolean => {
+    (module: ErpModuleInfo): boolean => {
       if (!checkAccess(module.access, auth, jobsCustomersEnabled)) return false;
       if (!isFlagOn(module.featureFlag)) return false;
       if (isPersonalMode && !isPersonalReady(module)) return false;
@@ -81,7 +77,7 @@ export function useErpViewerAccess() {
 
   // Hidden only because the viewer is in Personal Mode: a company workspace would show it.
   const needsCompanyWorkspace = useCallback(
-    (module: PlatformModule): boolean =>
+    (module: ErpModuleInfo): boolean =>
       isPersonalMode &&
       !isPersonalReady(module) &&
       checkAccess(module.access, auth, jobsCustomersEnabled) &&
@@ -90,7 +86,7 @@ export function useErpViewerAccess() {
   );
 
   const canViewPage = useCallback(
-    (module: PlatformModule, page: ModulePage): boolean => {
+    (module: ErpModuleInfo, page: ModulePage): boolean => {
       if (!canViewModule(module)) return false;
       if (!checkAccess(page.access, auth, jobsCustomersEnabled)) return false;
       return isFlagOn(page.featureFlag);

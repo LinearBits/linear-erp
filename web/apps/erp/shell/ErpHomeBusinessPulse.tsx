@@ -8,7 +8,7 @@ import {
   TrendingUp,
   Users,
 } from 'lucide-react';
-import type { PlatformModule } from '@linearbits/sdk';
+import { areBackendCodesEnabled } from '@linearbits/sdk';
 import { erpModulePath } from '@erp/erpPaths';
 import { formatCount, formatMoney } from '@erp/kit/format';
 import { shapeReceivables, type RawFinanceMetrics } from '@erp/kit/insightsMetrics';
@@ -16,8 +16,8 @@ import { num } from '@erp/kit/salesAnalytics';
 import { callErpFunction } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpBootstrap, useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
+import type { ErpModuleMenu } from '@erp/kit/moduleMenu';
 import { ErpHomePulse, ErpHomePulseCard } from './ErpHomePulse';
-import { areBackendCodesEnabled } from './moduleRegistry';
 
 interface RawDashboardMetrics {
   readonly total_customers?: unknown;
@@ -49,7 +49,7 @@ export interface BusinessPulseSnapshot {
 }
 
 function moduleLandingHref(
-  accessibleModules: readonly PlatformModule[],
+  accessibleModules: readonly ErpModuleMenu[],
   moduleId: string,
   preferredSubpath?: string,
   fallbackHref?: string,
@@ -72,7 +72,7 @@ function moduleLandingHref(
 export default function ErpHomeBusinessPulse({
   accessibleModules,
 }: {
-  readonly accessibleModules: readonly PlatformModule[];
+  readonly accessibleModules: readonly ErpModuleMenu[];
 }) {
   const bootstrap = useErpBootstrap();
   const can = useErpCan();

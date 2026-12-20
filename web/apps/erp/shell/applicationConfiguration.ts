@@ -1,9 +1,4 @@
-import {
-  areBackendCodesEnabled,
-  moduleBackendCodes,
-  type ModulePage,
-  type PlatformModule,
-} from '@linearbits/sdk';
+import { areBackendCodesEnabled, moduleBackendCodes, type ModulePage } from '@linearbits/sdk';
 import { erpModulePath } from '@erp/erpPaths';
 import type {
   ConfigurationApp,
@@ -11,14 +6,15 @@ import type {
   ErpConfiguration,
 } from '@erp/hooks/useErpConfiguration';
 import { canReadModuleSettings, moduleSettingsBackendModules } from '@erp/kit/settingsPermissions';
+import type { ErpModuleInfo, ErpModuleMenu } from '@erp/kit/moduleMenu';
 import { isModuleInProductMode } from '@/lib/navigation/productMode';
 import { resolveModuleScreenHref, savedScreenAvailable } from './screens';
 
 type Viewer = {
   readonly enabled: ReadonlySet<string> | undefined;
   readonly can: (permission: string | undefined) => boolean;
-  readonly canViewModule: (module: PlatformModule) => boolean;
-  readonly canViewPage: (module: PlatformModule, page: ModulePage) => boolean;
+  readonly canViewModule: (module: ErpModuleMenu) => boolean;
+  readonly canViewPage: (module: ErpModuleMenu, page: ModulePage) => boolean;
 };
 
 type SettingsRoute = readonly [path: string, title: string, find?: string];
@@ -109,7 +105,9 @@ const CONFIGURATION_RECORDS: Readonly<Record<string, readonly string[]>> = {
   ],
 };
 
-function available(module: PlatformModule, path: string, viewer: Viewer): boolean {
+const backendCodes = (module: ErpModuleInfo) => moduleBackendCodes(module);
+
+function available(module: ErpModuleMenu, path: string, viewer: Viewer): boolean {
   return savedScreenAvailable(
     module,
     erpModulePath(module.id, path),
@@ -129,7 +127,7 @@ function canOpenModuleSettings(category: string, viewer: Viewer): boolean {
 }
 
 function recordLink(
-  module: PlatformModule,
+  module: ErpModuleMenu,
   path: string,
   viewer: Viewer,
 ): ConfigurationLink | undefined {
@@ -146,7 +144,7 @@ function recordLink(
 }
 
 export function applicationConfiguration(
-  modules: readonly PlatformModule[],
+  modules: readonly ErpModuleMenu[],
   viewer: Viewer,
 ): ErpConfiguration {
   const byId = new Map(modules.map((module) => [module.id, module]));
@@ -161,7 +159,7 @@ export function applicationConfiguration(
   const enabled = viewer.enabled;
   for (const module of modules) {
     if (!isModuleInProductMode(module, 'erp')) continue;
-    const codes = moduleBackendCodes(module);
+    const codes = backendCodes(module);
     if (
       module === settingsModule ||
       !viewer.canViewModule(module) ||
@@ -229,7 +227,7 @@ export function applicationConfiguration(
       return Boolean(
         module &&
         viewer.canViewModule(module) &&
-        areBackendCodesEnabled(moduleBackendCodes(module), enabled) &&
+        areBackendCodesEnabled(backendCodes(module), enabled) &&
         (!category || canOpenModuleSettings(category, viewer)) &&
         savedScreenAvailable(module, pathname, viewer.can, enabled, viewer.canViewPage),
       );

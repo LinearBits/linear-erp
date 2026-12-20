@@ -1,5 +1,5 @@
 import { LayoutDashboard } from 'lucide-react';
-import type { PlatformModule } from '@linearbits/sdk';
+import type { ErpModuleMenu } from '@erp/kit/moduleMenu';
 import { currentLauncherAppId, type LauncherApp, type LauncherScreen } from './launcherApps';
 
 /** One destination inside the app the viewer is in: its landing first, then its screens. */
@@ -26,7 +26,7 @@ function cleanPath(href: string): string {
 /** The app's landing under its own page title, then every screen, without repeats. */
 export function appSections(
   app: LauncherApp,
-  module: PlatformModule | undefined,
+  module: ErpModuleMenu | undefined,
 ): readonly AppSection[] {
   const landingScreen = app.screens.find((section) => section.href === app.href);
   const landingPage = module?.pages?.find((page) => page.path === '');
@@ -67,7 +67,7 @@ export function currentSectionHref(
 /** The app context for `pathname`, or null on a page no app owns (Home, Apps, marketing). */
 export function resolveAppContext(
   apps: readonly LauncherApp[],
-  modules: readonly PlatformModule[],
+  modules: readonly ErpModuleMenu[],
   pathname: string,
 ): AppContext | null {
   const id = currentLauncherAppId(apps, pathname);

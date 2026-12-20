@@ -1,10 +1,11 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, type Clock } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
-import { hueForCategory, type PlatformModule } from '@linearbits/sdk';
+import { hueForCategory } from '@linearbits/sdk';
 import type { ErpScreenRef } from '@erp/hooks/useErpPrefs';
+import type { ErpModuleMenu } from '@erp/kit/moduleMenu';
 import { isModuleInProductMode } from '@/lib/navigation/productMode';
-import { ERP_MODULES } from './moduleRegistry';
+import { ERP_MENU } from './moduleMenu';
 import { ErpScreenLink } from './ErpScreenLink';
 import { savedScreenContext } from './screens';
 
@@ -14,7 +15,7 @@ export function ErpHomeModuleCard({
   screens,
   compact = false,
 }: {
-  readonly module: PlatformModule;
+  readonly module: ErpModuleMenu;
   readonly href: string | undefined;
   readonly screens: number;
   readonly compact?: boolean | undefined;
@@ -32,7 +33,9 @@ export function ErpHomeModuleCard({
         <Icon className="size-3.5" strokeWidth={1.5} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className={cn(chromeText.sm, 'flex items-center gap-1.5 font-medium text-foreground')}>
+        <span
+          className={cn(chromeText.sm, 'flex items-center gap-1.5 font-medium text-foreground')}
+        >
           <span className="truncate">{module.title}</span>
           <span
             className={cn(
@@ -128,7 +131,7 @@ export function ErpHomeScreenChips({
         {title}
       </span>
       {screens.map((screen) => {
-        const module = ERP_MODULES.find((m) => m.id === screen.moduleId);
+        const module = ERP_MENU.find((m) => m.id === screen.moduleId);
         if (!module || !isModuleInProductMode(module, 'erp')) return null;
         const ModuleIcon = module.icon;
         const context = savedScreenContext(screen, screens, module.title);

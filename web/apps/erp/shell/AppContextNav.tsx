@@ -20,7 +20,7 @@ import { resolveAppContext, type AppContext, type AppSection } from './appContex
 import { useLauncherApps } from './launcherApps';
 import { matchNavQuery } from './navSearch';
 import { filterModulesForProductMode, productModeForPathname } from '@/lib/navigation/productMode';
-import { ERP_MODULES } from './moduleRegistry';
+import { ERP_MENU } from './moduleMenu';
 
 import '@erp/styles/erp.css';
 
@@ -38,7 +38,7 @@ function useAppContext(): AppContext | null {
   const pathname = useAppPathname();
   const mode = productModeForPathname(pathname);
   return useMemo(
-    () => resolveAppContext(apps, filterModulesForProductMode(ERP_MODULES, mode), pathname),
+    () => resolveAppContext(apps, filterModulesForProductMode(ERP_MENU, mode), pathname),
     [apps, mode, pathname],
   );
 }

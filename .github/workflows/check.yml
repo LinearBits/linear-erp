@@ -74,8 +74,9 @@ jobs:
           python-version: '3.12'
       - run: node scripts/check-arch.mjs
       - run: node ../linear-bits/scripts/check-case-hazards.mjs --root .
-      # build-erp-fields needs the host's prettier; the host's ERP test lane
-      # checks those files (kit/filterFields.test.ts).
+      # build-erp-fields and build-erp-menu need the host's toolchain: `make generated`
+      # checks their files locally, and the host's release-tier `test:erp` lane in CI
+      # (kit/filterFields.test.ts, shell/moduleMenu.test.ts).
       - run: node scripts/generators/build-erp-packs.mjs --check
       - run: node addons/check-preview-notices.mjs
       # Note: addon unit tests (`addons/*/test/*.test.mjs`) import built `dist/` outputs;

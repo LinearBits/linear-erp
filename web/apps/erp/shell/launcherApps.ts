@@ -1,24 +1,20 @@
 import { fold, WORD_BREAK } from './navSearch';
 import { useMemo } from 'react';
 import { LayoutList, ServerCog, Settings2, ShieldCheck } from 'lucide-react';
-import {
-  hueForCategory,
-  type ModuleHue,
-  type ModulePage,
-  type PlatformModule,
-} from '@linearbits/sdk';
+import { hueForCategory, type ModuleHue, type ModulePage } from '@linearbits/sdk';
 import { getAdminUrl } from '@/lib/adminUrl';
 import { erpModulePath } from '@erp/erpPaths';
 import { useErpBootstrap, useErpCan } from '@erp/hooks/useErpSession';
 import { useErpViewerAccess } from '@erp/hooks/useErpViewerAccess';
 import { useErpWorkspaces } from '@erp/hooks/useErpWorkspaces';
+import type { ErpModuleMenu } from '@erp/kit/moduleMenu';
 import {
   filterModulesForProductMode,
   productModeForPathname,
   type ActiveProductMode,
 } from '@/lib/navigation/productMode';
 import { useAppPathname } from '@/lib/navigation/useAppLocation';
-import { ERP_MODULES, isErpModuleEnabled } from './moduleRegistry';
+import { ERP_MENU, isErpModuleEnabled } from './moduleMenu';
 import { applicationConfiguration } from './applicationConfiguration';
 import {
   isErpOnlyHref,
@@ -33,7 +29,7 @@ import {
 export interface LauncherScreen {
   readonly label: string;
   readonly href: string;
-  readonly icon?: PlatformModule['icon'] | undefined;
+  readonly icon?: ErpModuleMenu['icon'] | undefined;
 }
 
 /** One tile of the app launcher: an app this viewer can open, and where it opens. */
@@ -42,7 +38,7 @@ export interface LauncherApp {
   readonly title: string;
   readonly description?: string | undefined;
   readonly category: string;
-  readonly icon: PlatformModule['icon'];
+  readonly icon: ErpModuleMenu['icon'];
   readonly hue: ModuleHue;
   readonly href: string;
   /** URL trees the app owns; a page under one marks its tile as the current app. */
@@ -64,8 +60,8 @@ export type LauncherLock = 'workspace' | 'disabled';
 export interface LauncherViewer {
   readonly can: (permission: string | undefined) => boolean;
   readonly enabled: ReadonlySet<string> | undefined;
-  readonly canViewModule: (module: PlatformModule) => boolean;
-  readonly canViewPage: (module: PlatformModule, page: ModulePage) => boolean;
+  readonly canViewModule: (module: ErpModuleMenu) => boolean;
+  readonly canViewPage: (module: ErpModuleMenu, page: ModulePage) => boolean;
   /** Guests get only apps that open natively; `/erp` screens would meet a sign-in wall. */
   readonly isGuest: boolean;
   readonly canOpenAdmin?: boolean | undefined;
@@ -80,7 +76,7 @@ const SHARED_ROOTS: ReadonlySet<string> = new Set(['/learn', '/jobs']);
 
 /** Every app the viewer can open, in registry order, then the consoles they administer. */
 export function launcherApps(
-  modules: readonly PlatformModule[],
+  modules: readonly ErpModuleMenu[],
   viewer: LauncherViewer,
 ): LauncherApp[] {
   const scopedModules = viewer.mode ? filterModulesForProductMode(modules, viewer.mode) : modules;
@@ -164,13 +160,13 @@ export function launcherApps(
  * owner switched off.
  */
 export function lockedLauncherApps(
-  modules: readonly PlatformModule[],
+  modules: readonly ErpModuleMenu[],
   viewer: Pick<LauncherViewer, 'enabled' | 'canViewModule'> & {
-    readonly needsCompanyWorkspace: (module: PlatformModule) => boolean;
+    readonly needsCompanyWorkspace: (module: ErpModuleMenu) => boolean;
     readonly mode?: ActiveProductMode | undefined;
   },
 ): { readonly reason: LauncherLock; readonly apps: readonly LockedLauncherApp[] } | null {
-  const tile = (module: PlatformModule): LockedLauncherApp => ({
+  const tile = (module: ErpModuleMenu): LockedLauncherApp => ({
     id: module.id,
     title: module.title,
     description: module.description,
@@ -301,7 +297,7 @@ export function useLauncherApps(): readonly LauncherApp[] {
     !viewerAccess.isGuest && directory.data?.canLaunchPlatformAdmin === true;
   return useMemo(
     () =>
-      launcherApps(ERP_MODULES, {
+      launcherApps(ERP_MENU, {
         can,
         enabled,
         canViewModule: viewerAccess.canViewModule,
@@ -324,7 +320,7 @@ export function useLockedLauncherApps(): ReturnType<typeof lockedLauncherApps> {
   const enabled = bootstrap.data?.enabledModules;
   return useMemo(
     () =>
-      lockedLauncherApps(ERP_MODULES, {
+      lockedLauncherApps(ERP_MENU, {
         enabled,
         canViewModule: viewerAccess.canViewModule,
         needsCompanyWorkspace: viewerAccess.needsCompanyWorkspace,
@@ -340,7 +336,7 @@ export function useAppSettingsPath(): string | null {
   const can = useErpCan();
   const viewerAccess = useErpViewerAccess();
   const enabled = bootstrap.data?.enabledModules;
-  const settings = ERP_MODULES.find((module) => module.id === 'settings');
+  const settings = ERP_MENU.find((module) => module.id === 'settings');
   const page = settings?.pages?.find((candidate) => candidate.path === 'apps');
   if (!settings || !page) return null;
   if (!viewerAccess.canViewModule(settings) || !isErpModuleEnabled(settings, enabled)) return null;

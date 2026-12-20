@@ -8,7 +8,7 @@ This repository owns the Linear ERP suite:
 - `web/apps/erp/`, `web/erpPlatform/`, `web/modules/`: the ERP shell, platform console and domain modules (`@erp/*`, `@erp-platform/*`)
 - `packages/erp-shared/`: generated RBAC maps and shared schema contracts
 - `addons/`: the ERP's data add-ons `@linearbits/industry-packs`, `@linearbits/label-templates` and `@linearbits/locale-egypt` (`@linearbits/sdk/addon` manifests), mounted into the host build from their `src/`
-- `scripts/generators/`: `build-erp-packs.mjs` (add-on data embedded in the Go build and seed) and `build-erp-fields.mjs` (per-suite list field kits); run `make generated` to check both
+- `scripts/generators/`: `build-erp-packs.mjs` (add-on data embedded in the Go build and seed), `build-erp-fields.mjs` (per-suite list field kits) and `build-erp-menu.mjs` (sidebar and launcher data; run `make menu` after changing a module's menu, pages or entity titles); run `make generated` to check them
 - `ml/services/erp/`: the ERP ML service
 
 ## Task → skill routing
@@ -36,4 +36,5 @@ This repository owns the Linear ERP suite:
 - `backend/internal/quality` keeps two shrink-only SQL baselines under `testdata/`. One records where `erp/` and `internal/platform` name a feature-suite table; route that access through the suite's module service. The other records where Go names a Linear Learn public table. Lower them; never add to them.
 - Web tests, typecheck and formatting run from the host: `npm --prefix ../linear-bits/web run test:erp -- <files>` and `npm --prefix ../linear-bits/web run typecheck`. Run the web ratchet with `node scripts/check-arch.mjs`; it fails on any new `@/` import outside the host seams (older ones are frozen in `scripts/hostImportBaseline.json`).
 - Test only against local or disposable databases, never production data.
+- Commit verified progress frequently after each completed milestone (rather than leaving large uncommitted diffs across sessions or phases).
 - Preserve unrelated work. Never commit secrets, `backend/bin/`, or prepared native archives.

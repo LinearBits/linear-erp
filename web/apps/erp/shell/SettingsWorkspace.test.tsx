@@ -15,8 +15,8 @@ vi.mock('@erp/hooks/useErpSession', () => ({
 vi.mock('@erp/hooks/useErpViewerAccess', () => ({
   useErpViewerAccess: () => ({ canViewModule: accept, canViewPage: accept }),
 }));
-vi.mock('./moduleRegistry', () => ({
-  ERP_MODULES: [{ id: 'settings', pages: [{ path: '' }, { path: 'all' }, { path: 'finance' }] }],
+vi.mock('./moduleMenu', () => ({
+  ERP_MENU: [{ id: 'settings', pages: [{ path: '' }, { path: 'all' }, { path: 'finance' }] }],
 }));
 vi.mock('./applicationConfiguration', () => ({
   applicationConfiguration: () => ({ apps: [], appPath: () => undefined }),

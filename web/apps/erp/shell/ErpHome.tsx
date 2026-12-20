@@ -25,7 +25,7 @@ import { platformAdminUrl } from '@/lib/adminUrl';
 import { navigateToAppUrl } from '@/lib/navigation/appRoute';
 import { ErrorBoundary } from '@/shell/ErrorBoundary';
 import { ERP_PATHS, erpModulePath } from '@erp/erpPaths';
-import { hueForCategory, isPersonalReady, type PlatformModule } from '@linearbits/sdk';
+import { hueForCategory, isPersonalReady } from '@linearbits/sdk';
 import { formatCount } from '@erp/kit/format';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { useWorkspaceCreation } from './erpRuntime';
@@ -40,9 +40,10 @@ import {
 } from '@erp/hooks/useErpSession';
 import { useErpViewerAccess } from '@erp/hooks/useErpViewerAccess';
 import { useErpCurrentWorkspace, useErpWorkspaces } from '@erp/hooks/useErpWorkspaces';
+import type { ErpModuleInfo, ErpModuleMenu } from '@erp/kit/moduleMenu';
 import { useErpChrome } from './erpChrome';
 import { filterModulesForProductMode } from '@/lib/navigation/productMode';
-import { ERP_MODULES, groupErpModules, isErpModuleEnabled } from './moduleRegistry';
+import { ERP_MENU, groupErpModules, isErpModuleEnabled } from './moduleMenu';
 import { ErpHomeHero } from './ErpHomeHero';
 import { ErpHomeModuleCard, ErpHomeScreenChips } from './ErpHomeParts';
 import { ErpScreenLink } from './ErpScreenLink';
@@ -58,7 +59,7 @@ import {
 const ErpHomeBusinessPulse = lazy(() => import('./ErpHomeBusinessPulse'));
 
 /** "Learning, Career & Workspace": the rail groups this viewer can actually open. */
-export function activeAreasLabel(modules: readonly PlatformModule[]): string {
+export function activeAreasLabel(modules: readonly ErpModuleMenu[]): string {
   const areas = groupErpModules(modules).map((group) => group.category);
   if (areas.length <= 1) return areas.join('');
   return `${areas.slice(0, -1).join(', ')} & ${areas[areas.length - 1]}`;
@@ -90,7 +91,7 @@ function readHomeBannerOpen(): boolean {
 
 /** Where a workspace owner turns modules on, once the settings module provides it. */
 function moduleSettingsPath(): string | null {
-  const settings = ERP_MODULES.find((m) => m.id === 'settings');
+  const settings = ERP_MENU.find((m) => m.id === 'settings');
   const page = settings?.pages?.find((p) => p.path === 'apps');
   return settings && page ? erpModulePath(settings.id, page.path) : null;
 }
@@ -131,7 +132,7 @@ export function ErpHome() {
   const workspace = useErpCurrentWorkspace();
   const role = useErpRole() ?? workspace?.role;
   const enabled = bootstrap.data?.enabledModules;
-  const erpModules = filterModulesForProductMode(ERP_MODULES, 'erp');
+  const erpModules = filterModulesForProductMode(ERP_MENU, 'erp');
   const accessible = erpModules.filter((m) => viewerAccess.canViewModule(m));
   const openable = new Map(
     accessible
@@ -148,7 +149,7 @@ export function ErpHome() {
   const on = accessible.filter((module) => openable.has(module.id));
   const off = accessible.filter((m) => !isErpModuleEnabled(m, enabled));
   const companyLocked = viewerAccess.isPersonalMode
-    ? erpModules.filter((m) => !isPersonalReady(m))
+    ? erpModules.filter((m: ErpModuleInfo) => !isPersonalReady(m))
     : [];
   const totalScreens = [...openable.values()].reduce((total, module) => total + module.count, 0);
   const settingsHref = moduleSettingsPath();

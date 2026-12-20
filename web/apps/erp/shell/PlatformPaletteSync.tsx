@@ -23,7 +23,7 @@ import { usePlatformHostValue } from '@erp/hooks/useErpHost';
 import { useErpBootstrap, useErpCan, useErpSession } from '@erp/hooks/useErpSession';
 import { useErpViewerAccess } from '@erp/hooks/useErpViewerAccess';
 import { useErpWorkspaces } from '@erp/hooks/useErpWorkspaces';
-import { ERP_MODULES, isErpModuleEnabled } from './moduleRegistry';
+import { ERP_MENU, isErpModuleEnabled } from './moduleMenu';
 import { isErpOnlyHref, opensOutsideErp, searchScreens } from './screens';
 
 /**
@@ -52,7 +52,7 @@ export function PlatformPaletteSync() {
   const canOpenAdmin = viewerAccess.canOpenAdmin;
   const canLaunchPlatform = directory.data?.canLaunchPlatformAdmin === true && !auth?.impersonating;
   const modeModules = useMemo(
-    () => filterModulesForProductMode(ERP_MODULES, productMode),
+    () => filterModulesForProductMode(ERP_MENU, productMode),
     [productMode],
   );
   const automationOpen =
