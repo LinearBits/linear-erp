@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ErpModuleMenu } from '@erp/kit/moduleMenu';
 import { launcherApps, lockedLauncherApps } from './launcherApps';
-import { ERP_MENU } from './moduleMenu';
-import { ERP_MODULE_MENUS } from './moduleMenu.generated';
+import { ERP_MENU, ERP_MODULE_MENUS } from './moduleMenu';
 import { ERP_MODULES } from './moduleRegistry';
 import { searchScreens } from './screens';
 

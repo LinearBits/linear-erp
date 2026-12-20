@@ -13,7 +13,6 @@ import {
   type InstalledPlatformModule,
 } from '@/lib/extensions/erpContributions';
 import type { ErpModuleInfo, ErpModuleMenu } from '@erp/kit/moduleMenu';
-import { ERP_MODULE_MENUS } from './moduleMenu.generated';
 
 function byOrder(a: ErpModuleInfo, b: ErpModuleInfo): number {
   const category =
@@ -41,6 +40,16 @@ export function mergeErpModules<T extends ErpModuleInfo>(
   }
   return [...builtIn, ...installed.map((entry) => entry.module)].sort(byOrder);
 }
+
+const suiteMenus = import.meta.glob<{ default: readonly ErpModuleMenu[] }>(
+  './menu/*.generated.ts',
+  { eager: true },
+);
+
+/** The ERP's own modules' menus (`make menu`); a `VITE_ERP_SUITES` build keeps its suites'. */
+export const ERP_MODULE_MENUS: readonly ErpModuleMenu[] = Object.values(suiteMenus).flatMap(
+  (file) => file.default,
+);
 
 export const ACTIVE_ERP_SUITES: ReadonlySet<ErpSuiteId> = parseErpSuitesProfile(
   (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_ERP_SUITES,

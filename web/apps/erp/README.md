@@ -187,9 +187,11 @@ directory. Links resolve against the active suite, enabled apps, and route permi
   through `lib/extensions/inTreeModules.ts`. See [Extending Linear Pad](https://github.com/LinearBits/linear-bits/blob/main/docs/EXTENDING.md#in-tree-platform-modules).
 - **Menu data is generated.** The sidebar, app launcher and `⌘K` palette load on every Learn and
   Jobs page, so they read `shell/moduleMenu.ts`: titles, icons, page paths and permissions, without
-  entity fields, actions or API clients. `make menu` writes `shell/moduleMenu.generated.ts` from the
-  `web/modules` files; run it after adding one or changing its menu, pages or entity titles
-  (`make generated` and `shell/moduleMenu.test.ts` fail on drift). Only `ErpRouterShell.tsx` and
+  entity fields, actions or API clients. `make menu` writes `shell/menu/<suite>.generated.ts` from
+  the `web/modules` files (a `VITE_ERP_SUITES` build keeps only its suites'); run it after adding
+  or changing any of them. `make generated` (part of `make check`) and `shell/moduleMenu.test.ts`
+  (the host's `test:erp`) fail on drift, and the host's production build fails if anything on the
+  shared shell reaches the ERP definitions' chunks. Only `ErpRouterShell.tsx` and
   `ErpRoutes.tsx` may import `shell/moduleRegistry.ts` (`scripts/check-arch.mjs`).
 - **List filter and sort keys** come from `backend/docs/openapi-metadata.json`, split by owning
   suite (`entity_suites`) into `kit/fields/<suite>.generated.ts` by
