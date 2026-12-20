@@ -29,17 +29,7 @@ func TestSetCompanyFlags_ConcurrentSavesKeepBothFlagsInPostgres(t *testing.T) {
 	t.Run("read committed", func(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		defer cancel()
-		cfg, err := pgxpool.ParseConfig(testutil.RequireIntegrationDB(t))
-		if err != nil {
-			t.Fatal(err)
-		}
-		cfg.ConnConfig.RuntimeParams["default_transaction_isolation"] = "read committed"
-		pool, err := pgxpool.NewWithConfig(ctx, cfg)
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(pool.Close)
-		runConcurrentFlagSaves(t, ctx, pool, 4)
+		runConcurrentFlagSaves(t, ctx, testutil.OpenReadCommittedIntegrationPool(t, ctx), 4)
 	})
 	// Production pools run at repeatable read: a save that waited for the
 	// row lock fails with a serialization error and the transaction retries.

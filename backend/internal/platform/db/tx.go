@@ -1,6 +1,14 @@
 package db
 
-import "context"
+import (
+	"context"
+	"errors"
+)
+
+// ErrStaleSnapshot asks the transaction manager to run the whole transaction
+// again, as a serialization failure does: the body learned that a row it needs
+// was committed after its snapshot was taken.
+var ErrStaleSnapshot = errors.New("a concurrent transaction committed first")
 
 // Tx is a unit of work handed to a TxFunc.
 type Tx interface {

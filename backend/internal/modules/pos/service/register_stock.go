@@ -51,10 +51,11 @@ func (s *DefaultService) loadRegisterStock(
 			"warehouse_id": warehouseID,
 			"product_id":   map[string]any{"$in": chunk},
 			"__skip_total": true,
+			"__fields":     []string{"product_id", "product_variant_id", "quantity_on_hand"},
 		}
-		batch := int32(pagination.InternalScanBatch)
+		batch := pagination.ScanPageSize
 		for offset := int32(0); ; offset += batch {
-			rows, _, err := s.inventoryLookup.ListStockLevels(ctx, filters, batch, offset)
+			rows, _, err := s.inventoryLookup.ListStockLevels(pagination.WithScan(ctx), filters, batch, offset)
 			if err != nil {
 				return out, logging.LogInfraErrorAndReturn(ctx, "pos.register_stock.levels_failed", "pos.service", "list_stock_levels", err)
 			}
@@ -95,10 +96,11 @@ func (s *DefaultService) productsWithVariants(ctx context.Context, resolved tena
 			"company_id":   resolved.CompanyID,
 			"product_id":   map[string]any{"$in": chunk},
 			"__skip_total": true,
+			"__fields":     []string{"product_id"},
 		}
-		batch := int32(pagination.InternalScanBatch)
+		batch := pagination.ScanPageSize
 		for offset := int32(0); ; offset += batch {
-			rows, _, err := s.catalogLookup.ListVariantRecords(ctx, filters, batch, offset)
+			rows, _, err := s.catalogLookup.ListVariantRecords(pagination.WithScan(ctx), filters, batch, offset)
 			if err != nil {
 				return out, logging.LogInfraErrorAndReturn(ctx, "pos.register_stock.variants_failed", "pos.service", "list_variants", err)
 			}

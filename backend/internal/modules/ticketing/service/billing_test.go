@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
@@ -30,6 +31,10 @@ func billingFixture(t *testing.T) (*Service, *testutil.MockEntityRepository, plu
 // fakeTx marks a context as inside a transaction; the mock repository
 // ignores it.
 type fakeTx struct{ pgx.Tx }
+
+func (fakeTx) Exec(context.Context, string, ...any) (pgconn.CommandTag, error) {
+	return pgconn.CommandTag{}, nil
+}
 
 func txContext() context.Context { return db.ContextWithTx(context.Background(), fakeTx{}) }
 

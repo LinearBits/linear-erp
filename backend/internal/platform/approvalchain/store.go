@@ -2,12 +2,14 @@ package approvalchain
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/pkg/pgerr"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -116,7 +118,7 @@ func Open(ctx context.Context, repo plugincaps.CRUDPort, chain Chain, recordType
 	scope := tenant.FromContext(ctx)
 	record["tenant_id"] = scope.TenantID
 	record["company_id"] = scope.CompanyID
-	created, err := repo.Create(ctx, RequestEntity, record)
+	created, err := CreateRequest(ctx, repo, record)
 	if err != nil {
 		return nil, fmt.Errorf("create approval request for %s %s: %w", recordType, recordID, err)
 	}
@@ -124,6 +126,21 @@ func Open(ctx context.Context, repo plugincaps.CRUDPort, chain Chain, recordType
 		return nil, err
 	}
 	return created, nil
+}
+
+// onePendingIndex allows one pending request per record.
+const onePendingIndex = "idx_approval_workflows_one_pending_per_record"
+
+// CreateRequest stores a record's pending request. At repeatable read a
+// submission that waited in LockRecord still reads the snapshot from before the
+// wait, so it misses the request the other one opened and the index refuses its
+// own. Its transaction then runs again and finds that request.
+func CreateRequest(ctx context.Context, repo plugincaps.CRUDPort, record map[string]any) (map[string]any, error) {
+	created, err := repo.Create(ctx, RequestEntity, record)
+	if pgerr.IsUniqueViolationOf(err, onePendingIndex) && db.TxFromContext(ctx) != nil {
+		return nil, errors.Join(db.ErrStaleSnapshot, err)
+	}
+	return created, err
 }
 
 // LockRecord makes the submissions of one record for approval take turns: it

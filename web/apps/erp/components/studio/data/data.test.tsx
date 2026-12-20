@@ -79,9 +79,12 @@ describe('studio/data components', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: /Sorted by Created/i }));
-    const ascItems = screen.getAllByRole('menuitemradio', { name: 'Ascending' });
-    fireEvent.click(ascItems[0]!);
-    expect(onChange).toHaveBeenCalledWith('total_asc');
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Ascending' }));
+    expect(onChange).toHaveBeenCalledWith('created_at_asc');
+
+    fireEvent.click(screen.getByRole('button', { name: /Sorted by Created/i }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Total' }));
+    expect(onChange).toHaveBeenLastCalledWith('total_desc');
   });
 
   it('CollapsibleDetailSection toggles content and renders summary', () => {
@@ -112,7 +115,7 @@ describe('studio/data components', () => {
     expect(onReset).toHaveBeenCalledOnce();
   });
 
-  it('ResourceList and ResourceItem handle keyboard activation and overflow menu', () => {
+  it('ResourceList and ResourceItem open a row and its overflow menu', () => {
     const onOpen = vi.fn();
     const onArchive = vi.fn();
     render(
@@ -127,7 +130,7 @@ describe('studio/data components', () => {
       </ResourceList>,
     );
 
-    fireEvent.keyDown(screen.getByRole('button', { name: /Warehouse A/i }), { key: 'Enter' });
+    fireEvent.click(screen.getByRole('button', { name: /Warehouse A/i }));
     expect(onOpen).toHaveBeenCalledOnce();
 
     fireEvent.click(screen.getByRole('button', { name: 'More actions' }));

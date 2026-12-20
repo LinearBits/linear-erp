@@ -65,7 +65,9 @@ func (s *DefaultService) AtomicStockUpdate(
 	var stockEvents []map[string]any
 	var valuationChanges map[string]float64
 
-	err = s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
+	// Read committed: every step below locks first and then reads what the
+	// lock's previous holder left.
+	err = db.WithReadCommittedTx(ctx, s.txMgr, func(txCtx context.Context, _ db.Tx) error {
 		updatedItems = nil
 		changedItems = nil
 		stockEvents = nil

@@ -97,94 +97,22 @@
   container: erp-page / inline-size;
   --erp-page-gutter: clamp(0.75rem, 3cqi, var(--hpad, 1rem));
 }
-:where(.erp-page > .erp-page__header, .erp-page > .erp-page__body:not(.erp-page__body--fill)) {
-  padding-inline: var(--erp-page-gutter);
+/* The shared page header and the body line up on one gutter. */
+.erp-page {
+  --erp-page-pad: var(--erp-page-gutter);
 }
-:where(.erp-page[data-width='contained'])
-  > :where(.erp-page__header, .erp-page__body:not(.erp-page__body--fill)) {
-  padding-inline: max(var(--erp-page-gutter), calc((100% - var(--erp-content-max)) / 2));
+.erp-page[data-width='contained'] {
+  --erp-page-pad: max(var(--erp-page-gutter), calc((100% - var(--erp-content-max)) / 2));
+}
+:where(.erp-page > .erp-page__body:not(.erp-page__body--fill)) {
+  padding-inline: var(--erp-page-pad);
 }
 .erp-page__header {
   position: relative;
   z-index: 3;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  min-block-size: 3.5rem;
-  column-gap: 0.75rem;
-  row-gap: 0.375rem;
-  padding-block: clamp(0.5rem, 1cqi, 0.875rem);
-  background: var(--studio, var(--bg));
-  transition: box-shadow 160ms cubic-bezier(0.23, 1, 0.32, 1);
-}
-.erp-page__identity {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: clamp(0.5rem, 1cqi, 0.75rem);
-}
-.erp-page__title {
-  font-size: clamp(1.25rem, 2cqi, 1.5rem);
-  line-height: 1.25;
-  letter-spacing: -0.025em;
-  overflow-wrap: anywhere;
-}
-.erp-page__lede {
-  overflow-wrap: anywhere;
-}
-.erp-page__actions {
-  display: flex;
-  min-width: 0;
-  max-width: 42cqi;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.375rem 0.625rem;
-}
-.erp-page__action-slot,
-.erp-page__tools {
-  display: flex;
-  min-width: 0;
-  max-width: 100%;
-  align-items: center;
-  gap: 0.375rem;
-}
-.erp-page__action-slot {
-  flex-wrap: wrap;
 }
 .erp-page__body:not(.erp-page__body--fill) {
   scrollbar-gutter: stable;
-}
-@container erp-page (max-width: 48rem) {
-  .erp-page__header[data-has-actions] {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .erp-page__actions {
-    max-width: none;
-    justify-content: space-between;
-  }
-  .erp-page__tools {
-    margin-inline-start: auto;
-  }
-}
-@container erp-page (max-width: 38rem) {
-  .erp-page__icon {
-    width: 2rem;
-    height: 2rem;
-  }
-}
-.erp-page__tools > button,
-.erp-page__tools > div > button {
-  min-inline-size: var(--studio-control-h, 2rem);
-  min-block-size: var(--studio-control-h, 2rem);
-  justify-content: center;
-}
-@media (width < 48rem), (pointer: coarse) {
-  .erp-page__tools > button,
-  .erp-page__tools > div > button {
-    min-inline-size: var(--studio-target-h, 2.75rem);
-    min-block-size: var(--studio-target-h, 2.75rem);
-  }
 }
 
 /*
@@ -374,15 +302,10 @@
   color: var(--foreground, var(--text));
   border: 1px solid var(--border-default, var(--border));
 }
-.erp-page__icon,
 .app-context__chip {
   background: var(--surface-75, var(--surface-100));
   border: 1px solid var(--border-default, var(--border));
   color: var(--foreground-light, var(--text-2));
-}
-.erp-page__tools {
-  background: transparent;
-  border-radius: var(--erp-tile-radius);
 }
 
 /* ── App launcher ────────────────────────────────────────────────────── */

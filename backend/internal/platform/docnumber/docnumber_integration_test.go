@@ -9,8 +9,10 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	"github.com/LinearBits/linear-erp/internal/platform/docnumber"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
@@ -51,7 +53,7 @@ func requireContiguous(t *testing.T, numbers []int64) {
 func TestNext_ConcurrentTransactionsGetGapFreeUniqueNumbers(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	pool := testutil.OpenIntegrationPool(t, ctx)
+	pool := testutil.OpenReadCommittedIntegrationPool(t, ctx)
 	tenantID, companyID := sequenceCompany(t, ctx, pool)
 
 	const workers = 40
@@ -115,7 +117,7 @@ func TestNext_ConcurrentTransactionsGetGapFreeUniqueNumbers(t *testing.T) {
 func TestPeekClaim_ConcurrentTransactionsRetryToGapFreeUniqueNumbers(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	pool := testutil.OpenIntegrationPool(t, ctx)
+	pool := testutil.OpenReadCommittedIntegrationPool(t, ctx)
 	tenantID, companyID := sequenceCompany(t, ctx, pool)
 
 	const workers = 25
@@ -183,7 +185,7 @@ func TestPeekClaim_ConcurrentTransactionsRetryToGapFreeUniqueNumbers(t *testing.
 func TestNextFrom_HonoursTheFloorAndStaysUnique(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	pool := testutil.OpenIntegrationPool(t, ctx)
+	pool := testutil.OpenReadCommittedIntegrationPool(t, ctx)
 	tenantID, companyID := sequenceCompany(t, ctx, pool)
 
 	first, err := docnumber.NextFrom(ctx, pool, tenantID, companyID, "register", 4)
@@ -233,4 +235,40 @@ func TestNextFrom_HonoursTheFloorAndStaysUnique(t *testing.T) {
 			t.Fatalf("numbers after the floor are not 5..%d without gaps or duplicates: %v", 4+workers, committed)
 		}
 	}
+}
+
+// Production pools run at repeatable read, where every waiter on the series row
+// fails to serialize when its holder commits. The transaction manager runs them
+// again, so a burst of documents still gets 1..N.
+func TestNext_BurstAtRepeatableReadIsRetriedToGapFreeNumbers(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	pool := testutil.OpenIntegrationPool(t, ctx)
+	tenantID, companyID := sequenceCompany(t, ctx, pool)
+
+	const workers = 40
+	numbers := make([]int64, workers)
+	errs := make([]error, workers)
+	var wg sync.WaitGroup
+	for i := range workers {
+		wg.Go(func() {
+			errs[i] = postgres.WithTxRetry(ctx, pool, func(tx pgx.Tx) error {
+				n, err := docnumber.Next(ctx, tx, tenantID, companyID, "invoice")
+				numbers[i] = n
+				time.Sleep(2 * time.Millisecond)
+				return err
+			})
+		})
+	}
+	wg.Wait()
+	failed := 0
+	for _, err := range errs {
+		if err != nil {
+			failed++
+		}
+	}
+	if failed > 0 {
+		t.Fatalf("%d of %d documents failed: %v", failed, workers, errors.Join(errs...))
+	}
+	requireContiguous(t, numbers)
 }

@@ -77,6 +77,21 @@ func OpenIntegrationPool(tb testing.TB, ctx context.Context) *pgxpool.Pool {
 	return pool
 }
 
+// OpenReadCommittedIntegrationPool is OpenIntegrationPool at READ COMMITTED, for
+// a test of a lock or claim in bare transactions. Production pools answer such a
+// waiter with a serialization error, and the TxManager runs it again.
+func OpenReadCommittedIntegrationPool(tb testing.TB, ctx context.Context) *pgxpool.Pool {
+	tb.Helper()
+	cfg, err := pgxpool.ParseConfig(RequireIntegrationDB(tb))
+	require.NoError(tb, err, "parse integration database URL")
+	db.ApplyDefaultRuntimeParams(cfg.ConnConfig.RuntimeParams, 0)
+	cfg.ConnConfig.RuntimeParams["default_transaction_isolation"] = "read committed"
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
+	require.NoError(tb, err, "connect integration database")
+	tb.Cleanup(pool.Close)
+	return pool
+}
+
 // IntegrationPoolConfigForDatabase derives a pool config from a validated
 // integration DSN and pins the parsed database after all pgx overrides.
 func IntegrationPoolConfigForDatabase(dsn, database string) (*pgxpool.Config, error) {

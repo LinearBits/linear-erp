@@ -34,9 +34,9 @@ func (p *DomainEventPublisher) publish(
 	eventType events.Type,
 	tenantID, companyID, entityID, entityType, dedupKey string,
 	payload map[string]any,
-) {
+) error {
 	if p == nil || (p.Bus == nil && p.Outbox == nil) {
-		return
+		return nil
 	}
 	if payload == nil {
 		payload = make(map[string]any)
@@ -62,10 +62,28 @@ func (p *DomainEventPublisher) publish(
 				logging.ErrorAttr(err),
 				slog.String("event_type", string(eventType)),
 				slog.String("entity_id", entityID))
+			return err
 		}
-		return
+		return nil
 	}
 	p.Bus.Publish(ctx, event)
+	return nil
+}
+
+// expireRecord commits a record's expiry together with its event. The scan
+// lists only active records, so an expiry saved without its event would never
+// be announced.
+func expireRecord(ctx context.Context, repo entitystore.EntityRepository, txs dbpkg.TxManager, entity, id, status string, publish func(context.Context) error) error {
+	write := func(ctx context.Context, _ dbpkg.Tx) error {
+		if _, err := repo.Update(ctx, entity, id, map[string]any{"status": status}); err != nil {
+			return err
+		}
+		return publish(ctx)
+	}
+	if txs == nil {
+		return write(ctx, nil)
+	}
+	return txs.WithTx(ctx, write)
 }
 
 // overdueDedupKey limits an overdue event to one per record and day (the
@@ -139,10 +157,10 @@ func RunERPMonitors(ctx context.Context, repo entitystore.EntityRepository, txs 
 						hadFailures = scanOverdueInvoices(scoped, repo, pub, loc) || hadFailures
 					}
 					if isPluginEnabled(scoped, tid, "promotions") {
-						hadFailures = scanExpiredPromotions(scoped, repo, pub, loc) || hadFailures
+						hadFailures = scanExpiredPromotions(scoped, repo, txs, pub, loc) || hadFailures
 					}
 					if isPluginEnabled(scoped, tid, "memberships") {
-						hadFailures = scanExpiredMemberships(scoped, repo, pub, loc) || hadFailures
+						hadFailures = scanExpiredMemberships(scoped, repo, txs, pub, loc) || hadFailures
 					}
 					// The task/tasks entity is owned by the "system" plugin (see
 					// modules/system/plugin.go). Gate on "system", not "tasks" (not a
@@ -199,6 +217,7 @@ func scanOverdueInvoices(ctx context.Context, repo entitystore.EntityRepository,
 	now := time.Now()
 	today := companyday.Date(now, loc)
 	filters := pagination.IncludeTotal(map[string]any{"status": map[string]any{"$in": unpaidInvoiceStatuses}})
+	hadFailures := false
 	var offset int32
 	for {
 		rows, total, err := repo.List(ctx, "Invoice", filters, erpMonitorsPageSize, offset)
@@ -222,7 +241,7 @@ func scanOverdueInvoices(ctx context.Context, repo entitystore.EntityRepository,
 				// A credit note is owed to the customer (or by the supplier): nothing to collect.
 				continue
 			}
-			pub.publish(ctx, events.InvoiceOverdue, sc.TenantID, sc.CompanyID, id, "Invoice",
+			if err := pub.publish(ctx, events.InvoiceOverdue, sc.TenantID, sc.CompanyID, id, "Invoice",
 				overdueDedupKey(events.InvoiceOverdue, sc.CompanyID, id, today), map[string]any{
 					"due_date": due.Format(time.RFC3339),
 					"amount":   conv.ToFloat64(row["total"]),
@@ -234,14 +253,16 @@ func scanOverdueInvoices(ctx context.Context, repo entitystore.EntityRepository,
 					"balance_due":    conv.ToFloat64(row["balance_due"]),
 					"customer_id":    conv.AsString(row["customer_id"]),
 					"supplier_id":    conv.AsString(row["supplier_id"]),
-				})
+				}); err != nil {
+				hadFailures = true
+			}
 		}
 		offset += erpMonitorsPageSize
 		if int64(offset) >= total || len(rows) == 0 {
 			break
 		}
 	}
-	return false
+	return hadFailures
 }
 
 // scanOverdueTasks emits task.overdue for every open task past its due time
@@ -250,6 +271,7 @@ func scanOverdueTasks(ctx context.Context, repo entitystore.EntityRepository, pu
 	sc := tenant.FromContext(ctx)
 	now := time.Now()
 	today := companyday.Date(now, loc)
+	hadFailures := false
 	var offset int32
 	for {
 		rows, total, err := repo.List(ctx, "Task", pagination.IncludeTotal(nil), erpMonitorsPageSize, offset)
@@ -276,25 +298,27 @@ func scanOverdueTasks(ctx context.Context, repo entitystore.EntityRepository, pu
 			if id == "" {
 				continue
 			}
-			pub.publish(ctx, events.TaskOverdue, sc.TenantID, sc.CompanyID, id, "Task",
+			if err := pub.publish(ctx, events.TaskOverdue, sc.TenantID, sc.CompanyID, id, "Task",
 				overdueDedupKey(events.TaskOverdue, sc.CompanyID, id, today), map[string]any{
 					"due_date": due.Format(time.RFC3339),
 					"title":    conv.AsString(row["title"]),
-				})
+				}); err != nil {
+				hadFailures = true
+			}
 		}
 		offset += erpMonitorsPageSize
 		if int64(offset) >= total || len(rows) == 0 {
 			break
 		}
 	}
-	return false
+	return hadFailures
 }
 
 // scanExpiredPromotions transitions active promotions whose ends_at has passed
 // (using the same company-calendar rule as taskPastDue) to expired and emits
 // promotion.expired once per promotion and company day. Candidates are
 // collected before mutating status so offset pagination never skips rows.
-func scanExpiredPromotions(ctx context.Context, repo entitystore.EntityRepository, pub *DomainEventPublisher, loc *time.Location) bool {
+func scanExpiredPromotions(ctx context.Context, repo entitystore.EntityRepository, txs dbpkg.TxManager, pub *DomainEventPublisher, loc *time.Location) bool {
 	sc := tenant.FromContext(ctx)
 	now := time.Now()
 	today := companyday.Date(now, loc)
@@ -339,7 +363,19 @@ func scanExpiredPromotions(ctx context.Context, repo entitystore.EntityRepositor
 	}
 	hadFailures := false
 	for _, item := range toExpire {
-		if _, err := repo.Update(ctx, "Promotion", item.id, map[string]any{"status": "expired"}); err != nil {
+		err := expireRecord(ctx, repo, txs, "Promotion", item.id, "expired", func(ctx context.Context) error {
+			return pub.publish(ctx, events.PromotionExpired, sc.TenantID, sc.CompanyID, item.id, "Promotion",
+				overdueDedupKey(events.PromotionExpired, sc.CompanyID, item.id, today), map[string]any{
+					"id":            item.id,
+					"name":          item.name,
+					"status":        "expired",
+					"ends_at":       item.endsAt.Format(time.RFC3339),
+					"record_change": "updated",
+					"old_status":    "active",
+					"new_status":    "expired",
+				})
+		})
+		if err != nil {
 			logging.InfraEvent(
 				ctx, slog.LevelWarn, "job.erp_monitors.expire_promotion_failed",
 				slog.String("job_key", "erp-domain-monitors"),
@@ -349,18 +385,7 @@ func scanExpiredPromotions(ctx context.Context, repo entitystore.EntityRepositor
 				logging.ErrorAttr(err),
 			)
 			hadFailures = true
-			continue
 		}
-		pub.publish(ctx, events.PromotionExpired, sc.TenantID, sc.CompanyID, item.id, "Promotion",
-			overdueDedupKey(events.PromotionExpired, sc.CompanyID, item.id, today), map[string]any{
-				"id":            item.id,
-				"name":          item.name,
-				"status":        "expired",
-				"ends_at":       item.endsAt.Format(time.RFC3339),
-				"record_change": "updated",
-				"old_status":    "active",
-				"new_status":    "expired",
-			})
 	}
 	return hadFailures
 }
@@ -370,7 +395,7 @@ func scanExpiredPromotions(ctx context.Context, repo entitystore.EntityRepositor
 // terminal non-suspended status in memberships — and publishes
 // entity.status_changed once per member and company day. Candidates are
 // collected before mutating status so offset pagination never skips rows.
-func scanExpiredMemberships(ctx context.Context, repo entitystore.EntityRepository, pub *DomainEventPublisher, loc *time.Location) bool {
+func scanExpiredMemberships(ctx context.Context, repo entitystore.EntityRepository, txs dbpkg.TxManager, pub *DomainEventPublisher, loc *time.Location) bool {
 	sc := tenant.FromContext(ctx)
 	now := time.Now()
 	today := companyday.Date(now, loc)
@@ -415,7 +440,20 @@ func scanExpiredMemberships(ctx context.Context, repo entitystore.EntityReposito
 	}
 	hadFailures := false
 	for _, item := range toExpire {
-		if _, err := repo.Update(ctx, "Member", item.id, map[string]any{"status": "inactive"}); err != nil {
+		err := expireRecord(ctx, repo, txs, "Member", item.id, "inactive", func(ctx context.Context) error {
+			return pub.publish(ctx, events.EntityStatusChanged, sc.TenantID, sc.CompanyID, item.id, "Member",
+				overdueDedupKey(events.EntityStatusChanged, sc.CompanyID, "Member:"+item.id, today), map[string]any{
+					"id":            item.id,
+					"customer_id":   item.customerID,
+					"status":        "inactive",
+					"expires_at":    item.expiresAt.Format(time.RFC3339),
+					"reason":        "membership_expired",
+					"record_change": "updated",
+					"old_status":    "active",
+					"new_status":    "inactive",
+				})
+		})
+		if err != nil {
 			logging.InfraEvent(
 				ctx, slog.LevelWarn, "job.erp_monitors.expire_member_failed",
 				slog.String("job_key", "erp-domain-monitors"),
@@ -425,19 +463,7 @@ func scanExpiredMemberships(ctx context.Context, repo entitystore.EntityReposito
 				logging.ErrorAttr(err),
 			)
 			hadFailures = true
-			continue
 		}
-		pub.publish(ctx, events.EntityStatusChanged, sc.TenantID, sc.CompanyID, item.id, "Member",
-			overdueDedupKey(events.EntityStatusChanged, sc.CompanyID, "Member:"+item.id, today), map[string]any{
-				"id":            item.id,
-				"customer_id":   item.customerID,
-				"status":        "inactive",
-				"expires_at":    item.expiresAt.Format(time.RFC3339),
-				"reason":        "membership_expired",
-				"record_change": "updated",
-				"old_status":    "active",
-				"new_status":    "inactive",
-			})
 	}
 	return hadFailures
 }

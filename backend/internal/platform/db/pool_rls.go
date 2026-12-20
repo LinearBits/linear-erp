@@ -54,8 +54,8 @@ var ErrNoBypassPool = errors.New("db: cross-tenant scope but no RLS bypass pool 
 
 // RLSPool wraps a Pool so autocommit operations run with tenant RLS GUCs set.
 // When a pgx.Tx is already in context, operations delegate to that transaction.
-// Autocommit paths use session-level GUCs on an acquired connection (PERF) instead
-// of wrapping every query in BEGIN/COMMIT. Scopes that read across tenants
+// Autocommit paths send the tenant pin and the statement as one batch (PERF), so
+// a query costs one round trip. Scopes that read across tenants
 // (tenant.NeedsBypass) run on the bypass pool, whose role has BYPASSRLS.
 type RLSPool struct {
 	inner  Pool
@@ -153,34 +153,16 @@ func (p *RLSPool) Query(ctx context.Context, sql string, args ...any) (pgx.Rows,
 	if p.pgx == nil {
 		return p.queryViaTx(ctx, sql, args...)
 	}
-	var conn *pgxpool.Conn
 	var rows pgx.Rows
 	err := p.executeCB(ctx, func(callCtx context.Context) error {
-		c, err := p.pgx.Acquire(callCtx)
-		if err != nil {
-			logRLSFailure(callCtx, "db.rls.acquire_failed", "query_acquire", err)
-			return err
-		}
-		if err := tenant.ApplyRLSSessionConn(callCtx, c); err != nil {
-			logRLSFailure(callCtx, "db.rls.apply_failed", "query_apply", err)
-			resetRLS(callCtx, c)
-			c.Release()
-			return err
-		}
-		r, err := c.Query(callCtx, sql, args...)
-		if err != nil {
-			resetRLS(callCtx, c)
-			c.Release()
-			return err
-		}
-		conn = c
-		rows = r
-		return nil
+		var err error
+		rows, err = p.queryConn(callCtx, "query", sql, args)
+		return err
 	})
 	if err != nil {
 		return nil, err
 	}
-	return &rlsConnRows{Rows: rows, conn: conn, ctx: ctx}, nil
+	return rows, nil
 }
 
 func (p *RLSPool) QueryRow(ctx context.Context, sql string, args ...any) pgx.Row {
@@ -197,34 +179,16 @@ func (p *RLSPool) QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
 	if p.pgx == nil {
 		return p.queryRowViaTx(ctx, sql, args...)
 	}
-	var conn *pgxpool.Conn
 	var rows pgx.Rows
 	err := p.executeCB(ctx, func(callCtx context.Context) error {
-		c, err := p.pgx.Acquire(callCtx)
-		if err != nil {
-			logRLSFailure(callCtx, "db.rls.acquire_failed", "query_row_acquire", err)
-			return err
-		}
-		if err := tenant.ApplyRLSSessionConn(callCtx, c); err != nil {
-			logRLSFailure(callCtx, "db.rls.apply_failed", "query_row_apply", err)
-			resetRLS(callCtx, c)
-			c.Release()
-			return err
-		}
-		r, err := c.Query(callCtx, sql, args...)
-		if err != nil {
-			resetRLS(callCtx, c)
-			c.Release()
-			return err
-		}
-		conn = c
-		rows = r
-		return nil
+		var err error
+		rows, err = p.queryConn(callCtx, "query_row", sql, args)
+		return err
 	})
 	if err != nil {
 		return errRow{err: err}
 	}
-	return &rlsConnRow{rows: rows, conn: conn, ctx: ctx, cb: p.circuitBreaker()}
+	return &rlsConnRow{rows: rows, cb: p.circuitBreaker()}
 }
 
 func (p *RLSPool) Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error) {
@@ -249,6 +213,12 @@ func (p *RLSPool) Exec(ctx context.Context, sql string, args ...any) (pgconn.Com
 			return err
 		}
 		defer c.Release()
+		// Without arguments pgx uses the simple protocol, so sql may hold several
+		// statements, which a batch cannot carry.
+		if len(args) > 0 {
+			tag, err = execBatch(callCtx, c, sql, args)
+			return err
+		}
 		defer resetRLS(callCtx, c)
 		if err := tenant.ApplyRLSSessionConn(callCtx, c); err != nil {
 			logRLSFailure(callCtx, "db.rls.apply_failed", "exec_apply", err)
@@ -290,27 +260,99 @@ func (p *RLSPool) BeginTx(ctx context.Context, txOptions pgx.TxOptions) (pgx.Tx,
 	return tx, nil
 }
 
+// sendRLSBatch sends sql behind the tenant pin in one round trip. An error means
+// sql did not run, and the batch is already closed.
+func sendRLSBatch(ctx context.Context, conn *pgxpool.Conn, step, sql string, args []any) (pgx.BatchResults, error) {
+	batch := &pgx.Batch{}
+	if err := tenant.QueueRLS(ctx, batch); err != nil {
+		logRLSFailure(ctx, "db.rls.apply_failed", step+"_apply", err)
+		return nil, err
+	}
+	batch.Queue(sql, args...)
+	results := conn.SendBatch(ctx, batch)
+	if _, err := results.Exec(); err != nil {
+		_ = results.Close()
+		// pgx prepares and encodes the whole batch first: this is sql's own error.
+		var rejected pgx.ErrPreprocessingBatch
+		if errors.As(err, &rejected) {
+			return nil, rejected.Unwrap()
+		}
+		logRLSFailure(ctx, "db.rls.apply_failed", step+"_apply", err)
+		return nil, err
+	}
+	return results, nil
+}
+
+func (p *RLSPool) queryConn(ctx context.Context, step, sql string, args []any) (pgx.Rows, error) {
+	conn, err := p.pgx.Acquire(ctx)
+	if err != nil {
+		logRLSFailure(ctx, "db.rls.acquire_failed", step+"_acquire", err)
+		return nil, err
+	}
+	results, err := sendRLSBatch(ctx, conn, step, sql, args)
+	if err != nil {
+		conn.Release()
+		return nil, err
+	}
+	// The error is also in rows.Err, where callers already look for it.
+	rows, _ := results.Query()
+	return &rlsConnRows{Rows: rows, results: results, conn: conn}, nil
+}
+
+func execBatch(ctx context.Context, conn *pgxpool.Conn, sql string, args []any) (pgconn.CommandTag, error) {
+	results, err := sendRLSBatch(ctx, conn, "exec", sql, args)
+	if err != nil {
+		return pgconn.CommandTag{}, err
+	}
+	tag, err := results.Exec()
+	if closeErr := results.Close(); err == nil {
+		err = closeErr
+	}
+	return tag, err
+}
+
+// rlsConnRows owns the connection and the batch its rows came from. The batch
+// commits when it closes, so Err reports a failed commit once the rows end.
 type rlsConnRows struct {
 	pgx.Rows
-	conn *pgxpool.Conn
-	ctx  context.Context
+	results  pgx.BatchResults
+	conn     *pgxpool.Conn
+	batchErr error
+}
+
+func (r *rlsConnRows) Next() bool {
+	if r.Rows.Next() {
+		return true
+	}
+	r.endBatch()
+	return false
+}
+
+func (r *rlsConnRows) Err() error {
+	if err := r.Rows.Err(); err != nil {
+		return err
+	}
+	return r.batchErr
 }
 
 func (r *rlsConnRows) Close() {
-	if r.Rows != nil {
-		r.Rows.Close()
-	}
+	r.Rows.Close()
+	r.endBatch()
 	if r.conn != nil {
-		resetRLS(r.ctx, r.conn)
 		r.conn.Release()
 		r.conn = nil
 	}
 }
 
+func (r *rlsConnRows) endBatch() {
+	if r.results != nil {
+		r.batchErr = r.results.Close()
+		r.results = nil
+	}
+}
+
 type rlsConnRow struct {
 	rows    pgx.Rows
-	conn    *pgxpool.Conn
-	ctx     context.Context
 	cb      *resilience.CircuitBreaker
 	scanErr error
 	done    bool
@@ -324,11 +366,6 @@ func (r *rlsConnRow) Scan(dest ...any) error {
 	defer func() {
 		if r.rows != nil {
 			r.rows.Close()
-		}
-		if r.conn != nil {
-			resetRLS(r.ctx, r.conn)
-			r.conn.Release()
-			r.conn = nil
 		}
 	}()
 	if r.rows == nil {

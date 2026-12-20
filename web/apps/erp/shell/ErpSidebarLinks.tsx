@@ -1,11 +1,23 @@
-import { useSyncExternalStore, type ReactNode } from 'react';
-import { Building2, ChevronsUpDown, Pin, ServerCog, ShieldCheck, X } from 'lucide-react';
+import { useSyncExternalStore, type ComponentProps, type ReactNode } from 'react';
+import {
+  Building2,
+  ChevronsUpDown,
+  Pin,
+  ServerCog,
+  ShieldCheck,
+  X,
+  type LucideIcon,
+} from 'lucide-react';
 import {
   chromeText,
   cn,
   focusRing,
   INPUT_CLS,
   RADIUS_CTRL,
+  SidebarGroup,
+  SidebarRowIcon,
+  SidebarRowLabel,
+  sidebarRowClass,
   SidebarTooltip,
 } from '@linearbits/sdk/ui';
 import { getAdminUrl } from '@/lib/adminUrl';
@@ -20,7 +32,12 @@ import {
   useErpPrefs,
   withPinToggled,
 } from '@erp/hooks/useErpPrefs';
-import { useErpBootstrap, useErpCompany, useErpRole, useErpSession } from '@erp/hooks/useErpSession';
+import {
+  useErpBootstrap,
+  useErpCompany,
+  useErpRole,
+  useErpSession,
+} from '@erp/hooks/useErpSession';
 import { useErpCurrentWorkspace, useErpWorkspaces } from '@erp/hooks/useErpWorkspaces';
 import { isModuleInProductMode } from '@/lib/navigation/productMode';
 import { ERP_MODULES } from './moduleRegistry';
@@ -30,15 +47,6 @@ import {
   resolveModuleScreenHref,
   savedScreenContext,
 } from './screens';
-
-const linkBase = cn(
-  chromeText.sm,
-  focusRing,
-  RADIUS_CTRL,
-  'erp-rail__link flex min-w-0 items-center gap-2 px-2 text-ink2 transition-colors hover:bg-surface-200 hover:text-ink',
-);
-
-const activeClass = 'active font-medium text-ink';
 
 function normalizePath(path: string): string {
   const clean = path.split(/[?#]/)[0] ?? '/';
@@ -82,6 +90,8 @@ export function UnifiedLink({
   exact = false,
   isActive,
   context = false,
+  collapsed = false,
+  nested = false,
   hue,
   title,
   className,
@@ -94,6 +104,8 @@ export function UnifiedLink({
   readonly exact?: boolean | undefined;
   readonly isActive?: ((pathname: string, search: string) => boolean) | undefined;
   readonly context?: boolean | undefined;
+  readonly collapsed?: boolean | undefined;
+  readonly nested?: boolean | undefined;
   readonly hue?: string | undefined;
   readonly title?: string | undefined;
   readonly className?: string | undefined;
@@ -132,10 +144,46 @@ export function UnifiedLink({
           onSelect(href);
         }
       }}
-      className={cn(linkBase, active && activeClass, className)}
+      className={cn(sidebarRowClass({ collapsed, nested }), className)}
     >
       {children}
     </a>
+  );
+}
+
+/** Rows nested under an open parent, joined by a hairline. */
+export const RAIL_SUBLIST =
+  'mt-0.5 mb-1 ms-4 flex flex-col gap-0.5 border-s border-border-default ps-2';
+
+/** One top-level sidebar destination: tooltip, `g` hint, icon, and label. */
+export function RailLink({
+  label,
+  icon,
+  chord,
+  collapsed,
+  showTooltips = collapsed,
+  ...link
+}: Omit<ComponentProps<typeof UnifiedLink>, 'children' | 'nested'> & {
+  readonly label: string;
+  readonly icon: LucideIcon;
+  /** Letter pressed after `g` to open this destination. */
+  readonly chord?: string | undefined;
+  readonly collapsed: boolean;
+  readonly showTooltips?: boolean | undefined;
+}) {
+  const hint = chordHint(chord);
+  return (
+    <SidebarTooltip
+      label={label}
+      shortcut={hint}
+      enabled={showTooltips}
+      expandedDelayMs={hint && CHORD_HINT_DELAY_MS}
+    >
+      <UnifiedLink {...link} collapsed={collapsed}>
+        <SidebarRowIcon icon={icon} />
+        <SidebarRowLabel collapsed={collapsed}>{label}</SidebarRowLabel>
+      </UnifiedLink>
+    </SidebarTooltip>
   );
 }
 
@@ -198,9 +246,7 @@ export function WorkspaceSwitcher({
                 <span className={cn(chromeText.sm, 'block truncate font-semibold text-ink')}>
                   {name}
                 </span>
-                <span className={cn(chromeText.xs, 'block truncate text-ink3')}>
-                  {subtitle}
-                </span>
+                <span className={cn(chromeText.xs, 'block truncate text-ink3')}>{subtitle}</span>
               </span>
               <ChevronsUpDown aria-hidden="true" className="size-3.5 shrink-0 text-ink3" />
             </>
@@ -250,46 +296,32 @@ export function AdminLinks({
   if (!showConsole && !showPlatform) return null;
   if (!showConsole) {
     return (
-      <SidebarTooltip label="Platform Admin" enabled={showTooltips}>
-        <UnifiedLink
-          href={platformHref}
-          hue="indigo"
-          onSelect={onSelect}
-          className={cn('mt-0.5', collapsed && 'w-8 justify-center px-0')}
-        >
-          <span aria-hidden="true" className="erp-chip size-5">
-            <ServerCog className="size-4" strokeWidth={1.65} />
-          </span>
-          {collapsed ? <span className="sr-only">Platform Admin</span> : 'Platform Admin'}
-        </UnifiedLink>
-      </SidebarTooltip>
+      <RailLink
+        label="Platform Admin"
+        icon={ServerCog}
+        href={platformHref}
+        hue="indigo"
+        collapsed={collapsed}
+        showTooltips={showTooltips}
+        onSelect={onSelect}
+      />
     );
   }
   return (
     <>
-      <SidebarTooltip label="Admin console" enabled={showTooltips}>
-        <UnifiedLink
-          href={getAdminUrl()}
-          hue="indigo"
-          onSelect={onSelect}
-          className={cn('mt-0.5', collapsed && 'w-8 justify-center px-0')}
-        >
-          <span aria-hidden="true" className="erp-chip size-5">
-            <ShieldCheck className="size-4" strokeWidth={1.65} />
-          </span>
-          {collapsed ? <span className="sr-only">Admin console</span> : 'Admin console'}
-        </UnifiedLink>
-      </SidebarTooltip>
+      <RailLink
+        label="Admin console"
+        icon={ShieldCheck}
+        href={getAdminUrl()}
+        hue="indigo"
+        collapsed={collapsed}
+        showTooltips={showTooltips}
+        onSelect={onSelect}
+      />
       {showPlatform && !collapsed && (
-        <ul className="erp-rail__sub mt-0.5 mb-1 ms-[1.1rem] flex flex-col gap-0.5 border-s ps-2">
+        <ul className={RAIL_SUBLIST}>
           <li>
-            <UnifiedLink
-              href={platformHref}
-              exact
-              hue="indigo"
-              onSelect={onSelect}
-              className="py-0.5 text-[0.8rem]"
-            >
+            <UnifiedLink href={platformHref} exact nested hue="indigo" onSelect={onSelect}>
               <span className="truncate">ERP platform</span>
             </UnifiedLink>
           </li>
@@ -346,18 +378,11 @@ export function PinnedScreens({
   );
   if (pinned.length === 0) return null;
   return (
-    <div className="mb-1">
-      {!collapsed && (
-        <p className="heading-meta flex items-center gap-1.5 px-1.5 pt-2 pb-1 text-foreground-lighter">
-          <Pin aria-hidden="true" className="size-3" />
-          Pinned
-        </p>
-      )}
+    <SidebarGroup label="Pinned" icon={Pin} collapsed={collapsed}>
       <ul className="flex flex-col gap-0.5" aria-label="Pinned screens">
         {pinned.map((screen) => {
           const module = ERP_MODULES.find((m) => m.id === screen.moduleId);
           if (!module) return null;
-          const Icon = module.icon;
           const href = resolvePinnedHref(screen.path);
           const context = savedScreenContext(screen, pinned, module.title);
           const label = context ? `${screen.label} · ${context}` : screen.label;
@@ -370,11 +395,10 @@ export function PinnedScreens({
                   hue={hueForCategory(module.category)}
                   title={!collapsed && context ? label : undefined}
                   onSelect={onSelect}
-                  className={collapsed ? 'w-8 justify-center px-0' : 'pe-7'}
+                  collapsed={collapsed}
+                  className={collapsed ? undefined : 'pe-7'}
                 >
-                  <span aria-hidden="true" className="erp-chip size-5">
-                    <Icon className="size-4" strokeWidth={1.65} />
-                  </span>
+                  <SidebarRowIcon icon={module.icon} />
                   {collapsed ? (
                     <span className="sr-only">{label}</span>
                   ) : context ? (
@@ -404,7 +428,7 @@ export function PinnedScreens({
           );
         })}
       </ul>
-    </div>
+    </SidebarGroup>
   );
 }
 
@@ -423,33 +447,18 @@ export function ModuleLink({
   readonly hasChildren: boolean;
   readonly onSelect: (href: string) => void;
 }) {
-  const Icon = module.icon;
-  const href = resolveModuleScreenHref(module);
-  const chord = chordHint(ERP_NAV_CHORDS.find((c) => c.moduleId === module.id)?.key);
   return (
-    <SidebarTooltip
+    <RailLink
       label={module.title}
-      shortcut={chord}
-      enabled={showTooltips}
-      expandedDelayMs={chord && CHORD_HINT_DELAY_MS}
-    >
-      <UnifiedLink
-        href={href}
-        exact={hasChildren && open}
-        context={open}
-        hue={hueForCategory(module.category)}
-        onSelect={onSelect}
-        className={collapsed ? 'w-8 justify-center px-0' : undefined}
-      >
-        <span aria-hidden="true" className="erp-chip size-5">
-          <Icon className="size-4" strokeWidth={1.65} />
-        </span>
-        {collapsed ? (
-          <span className="sr-only">{module.title}</span>
-        ) : (
-          <span className="truncate">{module.title}</span>
-        )}
-      </UnifiedLink>
-    </SidebarTooltip>
+      icon={module.icon}
+      chord={ERP_NAV_CHORDS.find((c) => c.moduleId === module.id)?.key}
+      href={resolveModuleScreenHref(module)}
+      exact={hasChildren && open}
+      context={open}
+      hue={hueForCategory(module.category)}
+      collapsed={collapsed}
+      showTooltips={showTooltips}
+      onSelect={onSelect}
+    />
   );
 }

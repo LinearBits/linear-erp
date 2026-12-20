@@ -12,6 +12,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/modules/giftcards/types"
 	"github.com/LinearBits/linear-erp/internal/platform/approval"
+	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
@@ -99,7 +100,9 @@ func (s *DefaultService) VerifyCard(ctx context.Context, tenantID, code, pin str
 	now := s.now().UTC()
 	outcome := pinOK
 	var state types.PinState
-	err = s.withTx(ctx, func(txCtx context.Context) error {
+	// Read committed: several wrong PINs at once take turns on the card and each
+	// is counted, instead of failing to serialize uncounted.
+	err = db.WithReadCommittedTx(ctx, s.txMgr, func(txCtx context.Context, _ db.Tx) error {
 		outcome = pinOK
 		locked, err := s.repo.LockByID(txCtx, tenantID, card.ID)
 		if err != nil {

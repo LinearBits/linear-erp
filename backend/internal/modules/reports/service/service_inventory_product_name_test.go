@@ -39,7 +39,7 @@ func TestValuationUnitCostPrefersVariantCost(t *testing.T) {
 func TestListLookupPages_RespectsContextAndSafetyCeiling(t *testing.T) {
 	canceledCtx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := listLookupPages(canceledCtx, func(_, _ int32) ([]map[string]any, error) {
+	if _, err := listLookupPages(canceledCtx, func(_ context.Context, _, _ int32) ([]map[string]any, error) {
 		t.Fatal("fetch should not run on canceled context")
 		return nil, nil
 	}); !errors.Is(err, context.Canceled) {
@@ -47,10 +47,10 @@ func TestListLookupPages_RespectsContextAndSafetyCeiling(t *testing.T) {
 	}
 
 	orig := lookupMaxRows
-	lookupMaxRows = pagination.InternalScanBatch
+	lookupMaxRows = int(pagination.ScanPageSize)
 	t.Cleanup(func() { lookupMaxRows = orig })
-	fullPage := make([]map[string]any, pagination.InternalScanBatch)
-	_, err := listLookupPages(context.Background(), func(_, _ int32) ([]map[string]any, error) {
+	fullPage := make([]map[string]any, pagination.ScanPageSize)
+	_, err := listLookupPages(context.Background(), func(_ context.Context, _, _ int32) ([]map[string]any, error) {
 		return fullPage, nil
 	})
 	if err == nil || !strings.Contains(err.Error(), "safety row limit") {

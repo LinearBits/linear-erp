@@ -38,9 +38,13 @@ def _collect_prod_modules() -> tuple[dict[str, set[str]], dict[str, int]]:
                 for alias in node.names:
                     if alias.name.startswith("linearml_erp.") and alias.name != mod_name:
                         deps.add(alias.name)
-            elif isinstance(node, ast.ImportFrom) and node.module:
-                if node.module.startswith("linearml_erp") and node.module != mod_name:
-                    deps.add(node.module)
+            elif (
+                isinstance(node, ast.ImportFrom)
+                and node.module
+                and node.module.startswith("linearml_erp")
+                and node.module != mod_name
+            ):
+                deps.add(node.module)
     return edges, line_counts
 
 
@@ -71,9 +75,15 @@ def test_zero_cross_task_or_upper_imports() -> None:
             continue
         src_family = ".".join(src_parts[:3])
         for dst in sorted(deps):
-            if dst.startswith("linearml_erp.tasks.") and not dst.startswith(src_family + ".") and dst != src_family:
+            if (
+                dst.startswith("linearml_erp.tasks.")
+                and not dst.startswith(src_family + ".")
+                and dst != src_family
+            ):
                 violations.append(f"{src} -> {dst} (cross-family task import)")
-            elif dst.startswith(("linearml_erp.api", "linearml_erp.ui", "linearml_erp.cli", "linearml_erp.labeling")):
+            elif dst.startswith(
+                ("linearml_erp.api", "linearml_erp.ui", "linearml_erp.cli", "linearml_erp.labeling")
+            ):
                 violations.append(f"{src} -> {dst} (task importing upper layer)")
     assert not violations, f"ML task boundary violations: {violations}"
 

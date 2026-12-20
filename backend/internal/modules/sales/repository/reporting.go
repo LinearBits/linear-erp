@@ -320,22 +320,27 @@ const productLinesSQL = `
 	WHERE COALESCE(li->>'product_id', '') <> ''`
 
 // RevenueByProduct implements plugincaps.SalesReportingPort. The product's
-// name, SKU and category come from the catalog tables of the same suite.
+// name, SKU and category come from the catalog tables of the same suite, read
+// once per product rather than per line.
 func (p *ReportingPort) RevenueByProduct(ctx context.Context, w plugincaps.SalesWindow, limit int) ([]plugincaps.ProductRevenue, error) {
 	if limit <= 0 {
 		limit = 10
 	}
 	out := []plugincaps.ProductRevenue{}
 	err := p.windowQuery(ctx, w, "product_revenue", `
-		SELECT x.product_id, COALESCE(MAX(p.name), MAX(x.name), ''), COALESCE(MAX(p.sku), ''),
-			COALESCE(MAX(c.name), ''), SUM(x.quantity), SUM(x.revenue)
-		FROM (`+productLinesSQL+`) x
+		SELECT x.product_id, COALESCE(p.name, x.name, ''), COALESCE(p.sku, ''),
+			COALESCE(c.name, ''), x.quantity, x.revenue
+		FROM (
+			SELECT product_id, MAX(name) AS name, SUM(quantity) AS quantity, SUM(revenue) AS revenue
+			FROM (`+productLinesSQL+`) lines
+			GROUP BY product_id
+			HAVING SUM(quantity) <> 0 OR SUM(revenue) <> 0
+			ORDER BY SUM(revenue) DESC, SUM(quantity) DESC, product_id
+			LIMIT $`+nextWindowParam(w)+`
+		) x
 		LEFT JOIN products p ON p.id = x.product_id AND p.tenant_id = $1
 		LEFT JOIN categories c ON c.id = p.category_id AND c.tenant_id = $1
-		GROUP BY x.product_id
-		HAVING SUM(x.quantity) <> 0 OR SUM(x.revenue) <> 0
-		ORDER BY SUM(x.revenue) DESC, SUM(x.quantity) DESC, x.product_id
-		LIMIT $`+nextWindowParam(w)+`
+		ORDER BY x.revenue DESC, x.quantity DESC, x.product_id
 	`, []any{limit}, func(rows pgx.Rows) error {
 		var pr plugincaps.ProductRevenue
 		if err := rows.Scan(&pr.ProductID, &pr.Name, &pr.SKU, &pr.Category, &pr.Quantity, &pr.Revenue); err != nil {
@@ -352,7 +357,11 @@ func (p *ReportingPort) RevenueByCategory(ctx context.Context, w plugincaps.Sale
 	out := []plugincaps.CategoryRevenue{}
 	err := p.windowQuery(ctx, w, "category_revenue", `
 		SELECT COALESCE(c.id, ''), COALESCE(MAX(c.name), ''), SUM(x.quantity), SUM(x.revenue)
-		FROM (`+productLinesSQL+`) x
+		FROM (
+			SELECT product_id, SUM(quantity) AS quantity, SUM(revenue) AS revenue
+			FROM (`+productLinesSQL+`) lines
+			GROUP BY product_id
+		) x
 		LEFT JOIN products p ON p.id = x.product_id AND p.tenant_id = $1
 		LEFT JOIN categories c ON c.id = p.category_id AND c.tenant_id = $1
 		GROUP BY COALESCE(c.id, '')

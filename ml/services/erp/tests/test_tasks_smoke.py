@@ -20,8 +20,19 @@ from linearml_erp.core.registry_tasks import get_task
 )
 def test_train_and_score(name: str) -> None:
     task = get_task(name)
-    result = task.run_training(epochs=1)
+    # One epoch on synthetic data cannot meet the quality gates (test_promotion.py).
+    result = task.run_training(
+        epochs=1,
+        promote_synthetic=True,
+        promote_scaffold=True,
+        acceptance_min_metrics={},
+        acceptance_max_metrics={},
+        promotion_require_acceptance=False,
+        promotion_require_test=False,
+        promotion_metric=None,
+    )
     assert result.metrics
+    assert result.promoted, result.promotion["reasons"]
     preds = get_task(name).run_scoring(write=False)
     assert len(preds.frame) > 0
     assert preds.value_col in preds.frame.columns

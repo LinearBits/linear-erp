@@ -499,7 +499,6 @@ export function AppLauncherGrid({
                   data-erp-hue={group.apps[0]?.hue}
                   className={cn(chromeText.xs, 'erp-launcher__heading')}
                 >
-                  <span aria-hidden="true" className="erp-rail__cat-dot size-1.5 rounded-full" />
                   {group.category}
                 </h2>
                 <ul className="erp-launcher__grid">{group.apps.map((app) => tile('all', app))}</ul>

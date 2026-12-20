@@ -83,6 +83,23 @@ func NeedsBypass(ctx context.Context) bool {
 	return mode == rlsBypass
 }
 
+// QueueRLS queues the statement that pins batch to ctx's tenant. The setting is
+// transaction-local, and a batch is one implicit transaction, so it covers the
+// statements queued after it and ends with the batch: there is nothing to reset
+// before the connection returns to the pool. A cross-tenant scope is refused.
+func QueueRLS(ctx context.Context, batch *pgx.Batch) error {
+	switch mode, tenantID := rlsModeFor(FromContext(ctx)); mode {
+	case rlsTenant:
+		batch.Queue(tenantRLSSQL, tenantID)
+	case rlsBypass:
+		logging.LogInfraFailure(ctx, "tenant.rls.session_apply_failed", "tenant.QueueRLS", "bypass_on_tenant_pool", ErrBypassRoleRequired)
+		return ErrBypassRoleRequired
+	default:
+		batch.Queue(clearRLSSQL)
+	}
+	return nil
+}
+
 // ApplyRLSSessionConn sets session-level GUCs on a pooled tenant connection for
 // autocommit queries outside an explicit transaction. Call ResetRLSSessionConn
 // before release. A cross-tenant scope is refused: it belongs on the bypass pool.

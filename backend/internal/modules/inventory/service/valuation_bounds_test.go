@@ -27,9 +27,9 @@ func TestListAllRows_RespectsContextAndSafetyCeiling(t *testing.T) {
 	}
 
 	orig := valuationMaxRows
-	valuationMaxRows = pagination.InternalScanBatch
+	valuationMaxRows = int(pagination.ScanPageSize)
 	t.Cleanup(func() { valuationMaxRows = orig })
-	full := make([]map[string]any, pagination.InternalScanBatch)
+	full := make([]map[string]any, pagination.ScanPageSize)
 	_, err := listAllRows(context.Background(), infinitePageCRUD{page: full}, "StockLevel", nil)
 	if err == nil || !strings.Contains(err.Error(), "safety row limit") {
 		t.Fatalf("expected safety row limit error, got %v", err)

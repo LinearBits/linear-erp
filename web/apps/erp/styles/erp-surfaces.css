@@ -303,9 +303,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .erp-rail,
-  .erp-card,
-  .erp-page__header,
-  .erp-page[data-condense] .erp-page__lede {
+  .erp-card {
     transition: none;
   }
   a.erp-card:hover,
@@ -693,7 +691,8 @@ tr:hover > td.erp-col-pinned {
   }
   :where(
     .erp-rail,
-    .erp-page__actions,
+    .erp-page__header [data-slot='workspace-page-header-actions'],
+    .erp-page__header [data-slot='workspace-page-header-tools'],
     .erp-toolbar:not(:has(.shared-field), [data-print='params']),
     .erp-section__actions,
     .erp-section__chevron,

@@ -33,20 +33,20 @@ func (s *DefaultReportService) listAll(
 	entity string,
 	filters map[string]any,
 ) ([]map[string]any, bool, error) {
-	batchSize := pagination.InternalScanBatch
+	batchSize := pagination.ScanPageSize
 	maxRows := reportMaxRows
-	res := pagination.Resolve(1, batchSize)
 	if filters == nil {
 		filters = map[string]any{}
 	}
 	filters["__skip_total"] = true
+	ctx = pagination.WithScan(ctx)
 	var all []map[string]any
 	var offset int64
 	for {
 		if offset > math.MaxInt32 {
 			return all, true, nil
 		}
-		items, _, err := s.repo.List(ctx, entity, filters, res.Size, int32(offset))
+		items, _, err := s.repo.List(ctx, entity, filters, batchSize, int32(offset))
 		if err != nil {
 			return nil, false, logging.LogInfraErrorAndReturn(
 				ctx,
@@ -68,10 +68,10 @@ func (s *DefaultReportService) listAll(
 			)
 			return all, true, nil
 		}
-		if len(items) < int(res.Size) {
+		if len(items) < int(batchSize) {
 			break
 		}
-		offset += int64(res.Size)
+		offset += int64(batchSize)
 		if offset == int64(batchSize) {
 			logging.InfraEvent(ctx, slog.LevelWarn, "reports.list_all.large_scan_detected",
 				slog.String(logging.FieldFailureLocation, "reports.service.listAll"),

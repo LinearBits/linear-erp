@@ -39,6 +39,9 @@ sql:
       - "../../linear-bits/backend/db/migrations/20261215060638_erp_backup_tables_runtime_access.sql"
       - "../../linear-bits/backend/db/migrations/20261215064346_erp_coupon_per_customer_limit.sql"
       - "../../linear-bits/backend/db/migrations/20261215070209_erp_invitation_link_shared.sql"
+      - "../../linear-bits/backend/db/migrations/20261220060549_erp_list_sort_indexes.sql"
+      - "../../linear-bits/backend/db/migrations/20261220060550_erp_status_planner_statistics.sql"
+      - "../../linear-bits/backend/db/migrations/20261220060551_erp_drop_replaced_list_indexes.sql"
       # sqlc-only: drops tables whose names singularize onto another's struct.
       - "db/sqlc/schema/codegen_deduplicate.sql"
     queries: "db/sqlc/queries"

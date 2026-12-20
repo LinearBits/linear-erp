@@ -9,6 +9,7 @@ bin/
 __pycache__/
 .pytest_cache/
 .ruff_cache/
+mlruns/
 *.log
 .DS_Store
 

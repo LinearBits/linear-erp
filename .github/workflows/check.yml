@@ -81,3 +81,34 @@ jobs:
       # Note: addon unit tests (`addons/*/test/*.test.mjs`) import built `dist/` outputs;
       # run them in a job that installs deps and builds each addon.
       - run: python3 ml/services/erp/tests/test_architecture.py
+
+  check-ml:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: linear-erp/ml
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          path: linear-erp
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: LinearBits/linear-bits
+          ref: main
+          path: linear-bits
+          sparse-checkout: ml/packages/core
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: '3.12'
+      - run: uv lock --check
+      # Every extra but `embeddings`, which brings torch and its CUDA packages;
+      # its tests skip without it.
+      - run: >-
+          uv sync --locked --package linearml-erp --extra api --extra ui
+          --extra orchestration --extra vector --extra polars --extra monitoring
+          --extra hpo --extra tf
+      - run: uv run --no-sync ruff check .
+      - run: uv run --no-sync pytest services/erp

@@ -2,10 +2,12 @@ package jobs
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/domain/events"
+	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
@@ -189,5 +191,59 @@ func TestRunERPMonitors_OverdueEventsCarryDailyDedupKey(t *testing.T) {
 	day := time.Now().UTC()
 	if other := overdueDedupKey(events.InvoiceOverdue, "c1", "inv-1", day.AddDate(0, 0, 1)); other == first {
 		t.Fatalf("the next day's key %q must differ", other)
+	}
+}
+
+type failingOutbox struct{}
+
+func (failingOutbox) Enqueue(context.Context, events.Event) error { return errors.New("outbox down") }
+
+// restoreStatusTx puts the records' status back when the body fails, as a
+// rolled-back transaction does.
+type restoreStatusTx struct {
+	db.TxManager
+	repo *testutil.MockEntityRepository
+}
+
+func (r restoreStatusTx) WithTx(ctx context.Context, fn db.TxFunc) error {
+	err := fn(ctx, nil)
+	if err != nil {
+		for entity, id := range map[string]string{"Promotion": "promo", "Member": "member"} {
+			if _, updateErr := r.repo.Update(ctx, entity, id, map[string]any{"status": "active"}); updateErr != nil {
+				return updateErr
+			}
+		}
+	}
+	return err
+}
+
+// An expiry whose event is lost is undone, so the next scan announces it.
+func TestRunERPMonitors_LostExpiryEventIsSentByTheNextScan(t *testing.T) {
+	repo := testutil.NewMockEntityRepository()
+	repo.Seed("Tenant", map[string]any{"id": "t1"})
+	repo.Seed("Company", map[string]any{"id": "c1", "tenant_id": "t1"})
+	past := time.Now().UTC().Add(-48 * time.Hour)
+	repo.Seed("Promotion", map[string]any{
+		"id": "promo", "tenant_id": "t1", "company_id": "c1", "status": "active", "ends_at": past.Format(time.RFC3339),
+	})
+	repo.Seed("Member", map[string]any{
+		"id": "member", "tenant_id": "t1", "company_id": "c1", "status": "active", "expires_at": past.Format(time.DateOnly),
+	})
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})
+	txs := restoreStatusTx{repo: repo}
+
+	if !RunERPMonitors(ctx, repo, txs, &DomainEventPublisher{Outbox: failingOutbox{}}, nil) {
+		t.Fatal("a lost event must fail the scan")
+	}
+	rec := &monitorEventRecorder{}
+	if RunERPMonitors(ctx, repo, txs, &DomainEventPublisher{Outbox: rec}, nil) {
+		t.Fatal("expected no failures")
+	}
+	sent := map[string]bool{}
+	for _, e := range rec.events {
+		sent[e.EntityID] = true
+	}
+	if !sent["promo"] || !sent["member"] {
+		t.Fatalf("events sent = %v, want promo and member", sent)
 	}
 }

@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -62,6 +63,7 @@ func TestIsRetryableTxError(t *testing.T) {
 	}{
 		{"serialization failure", newSerializationError(), true},
 		{"deadlock detected", newDeadlockError(), true},
+		{"stale snapshot", fmt.Errorf("create: %w", db.ErrStaleSnapshot), true},
 		{"unique violation (not retryable)", &pgconn.PgError{Code: "23505", Message: "unique violation"}, false},
 		{"non-pg error", errors.New("connection refused"), false},
 		{"nil error", nil, false},

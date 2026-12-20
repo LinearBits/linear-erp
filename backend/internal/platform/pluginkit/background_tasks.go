@@ -4,6 +4,8 @@ import (
 	"context"
 	"sync"
 	"time"
+
+	"github.com/LinearBits/linear-bits/shared/safe"
 )
 
 // backgroundDrainTimeout caps one module's wait, so a wedged mail server does
@@ -26,10 +28,10 @@ func (b *BackgroundTasks) Drain(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, backgroundDrainTimeout)
 	defer cancel()
 	done := make(chan struct{})
-	go func() {
+	safe.GoFunc("erp.pluginkit.background_drain", func() {
 		defer close(done)
 		b.wg.Wait()
-	}()
+	})
 	select {
 	case <-done:
 		return nil
