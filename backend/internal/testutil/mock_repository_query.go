@@ -79,6 +79,9 @@ func (m *MockEntityRepository) applyDefaultFilters(filters map[string]any, items
 				} else if gtVal, ok := vMap["$gt"]; ok {
 					op = "gt"
 					v = gtVal
+				} else if ltVal, ok := vMap["$lt"]; ok && len(vMap) == 1 {
+					op = "lt"
+					v = ltVal
 				} else if ieqVal, ok := vMap["$ieq"]; ok {
 					op = "ieq"
 					v = ieqVal
@@ -125,6 +128,11 @@ func (m *MockEntityRepository) applyDefaultFilters(filters map[string]any, items
 				}
 			} else if op == "gt" {
 				if !mockGreater(item[field], v) {
+					match = false
+					break
+				}
+			} else if op == "lt" {
+				if item[field] == nil || !mockGreater(v, item[field]) {
 					match = false
 					break
 				}
@@ -421,8 +429,10 @@ func mockTime(v any) (time.Time, bool) {
 			return *t, true
 		}
 	case string:
-		if parsed, err := time.Parse(time.RFC3339Nano, t); err == nil {
-			return parsed, true
+		for _, layout := range []string{time.RFC3339Nano, time.DateOnly} {
+			if parsed, err := time.Parse(layout, t); err == nil {
+				return parsed, true
+			}
 		}
 	}
 	return time.Time{}, false

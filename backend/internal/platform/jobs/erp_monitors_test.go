@@ -247,3 +247,59 @@ func TestRunERPMonitors_LostExpiryEventIsSentByTheNextScan(t *testing.T) {
 		t.Fatalf("events sent = %v, want promo and member", sent)
 	}
 }
+
+// batchRecorder is an outbox that takes batches, refusing those that hold refuse.
+type batchRecorder struct {
+	monitorEventRecorder
+	refuse  string
+	batches int
+}
+
+func (r *batchRecorder) Enqueue(ctx context.Context, e events.Event) error {
+	if e.EntityID == r.refuse {
+		return errors.New("refused")
+	}
+	return r.monitorEventRecorder.Enqueue(ctx, e)
+}
+
+func (r *batchRecorder) EnqueueBatch(_ context.Context, batch []events.Event) error {
+	r.batches++
+	for _, e := range batch {
+		if e.EntityID == r.refuse {
+			return errors.New("refused")
+		}
+	}
+	r.events = append(r.events, batch...)
+	return nil
+}
+
+// Overdue invoices go out in one write, and an event the outbox refuses fails the
+// run without holding back the others.
+func TestRunERPMonitors_SendsOverdueInvoicesInOneBatch(t *testing.T) {
+	repo := testutil.NewMockEntityRepository()
+	repo.Seed("Tenant", map[string]any{"id": "t1"})
+	repo.Seed("Company", map[string]any{"id": "c1", "tenant_id": "t1"})
+	for _, id := range []string{"inv-1", "inv-2", "inv-3"} {
+		repo.Seed("Invoice", map[string]any{
+			"id": id, "tenant_id": "t1", "company_id": "c1", "status": "sent",
+			"due_at": time.Now().UTC().Add(-48 * time.Hour).Format(time.RFC3339), "total": 10.0,
+		})
+	}
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})
+
+	rec := &batchRecorder{}
+	if RunERPMonitors(ctx, repo, nil, &DomainEventPublisher{Outbox: rec}, nil) {
+		t.Fatal("expected no failures")
+	}
+	if rec.batches != 1 || len(rec.events) != 3 {
+		t.Fatalf("batches = %d with %d events, want 1 with 3", rec.batches, len(rec.events))
+	}
+
+	rec = &batchRecorder{refuse: "inv-2"}
+	if !RunERPMonitors(ctx, repo, nil, &DomainEventPublisher{Outbox: rec}, nil) {
+		t.Fatal("a refused event must fail the run")
+	}
+	if len(rec.events) != 2 {
+		t.Fatalf("recorded %d events, want the two the outbox accepts", len(rec.events))
+	}
+}
