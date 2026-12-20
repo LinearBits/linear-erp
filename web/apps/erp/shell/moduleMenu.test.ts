@@ -28,8 +28,13 @@ describe('ERP menu', () => {
 
   it('rejects a module whose contributions it would drop', async () => {
     const { menuOf } = await import('../../../../scripts/generators/erpMenu.mjs');
+    const module = ERP_MODULES[0]!;
     const command = { id: 'x', title: 'X', run: () => undefined };
-    expect(() => menuOf({ ...ERP_MODULES[0]!, commands: [command] })).toThrow(/commands/);
+    expect(() => menuOf({ ...module, commands: [command] })).toThrow(/commands/);
+    const badged = { path: 'x', title: 'X', badge: 'New' };
+    expect(() => menuOf({ ...module, pages: [badged] })).toThrow(/page badge/);
+    const lazy = { path: 'x', title: 'X', load: async () => ({ default: () => null }) };
+    expect(menuOf({ ...module, pages: [lazy] }).pages).toEqual([{ path: 'x', title: 'X' }]);
   });
 
   it.each(Object.entries(VIEWERS))('lists the same screens and apps for a %s', (_, can) => {

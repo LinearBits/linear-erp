@@ -1,15 +1,10 @@
 import { matchNavQuery } from './navSearch';
-import {
-  areBackendCodesEnabled,
-  hueForCategory,
-  type ModuleHue,
-  type ModulePage,
-} from '@linearbits/sdk';
+import { areBackendCodesEnabled, hueForCategory, type ModuleHue } from '@linearbits/sdk';
 import { matchPath } from 'react-router-dom';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpScreenRef } from '@erp/hooks/useErpPrefs';
 import { humanize } from '@erp/kit/entity';
-import type { ErpEntityMenu, ErpModuleMenu } from '@erp/kit/moduleMenu';
+import type { ErpEntityMenu, ErpModuleMenu, ErpPageMenu } from '@erp/kit/moduleMenu';
 
 export interface ErpScreenEntry<E extends ErpEntityMenu = ErpEntityMenu> {
   readonly to: string;
@@ -18,16 +13,16 @@ export interface ErpScreenEntry<E extends ErpEntityMenu = ErpEntityMenu> {
   readonly module: ErpModuleMenu;
   readonly hue: ModuleHue;
   readonly hint?: string | undefined;
-  readonly page?: ModulePage | undefined;
+  readonly page?: ErpPageMenu | undefined;
   readonly surface?: E | undefined;
 }
 
 type Can = (permission: string | undefined) => boolean;
-type CanViewPage = (module: ErpModuleMenu, page: ModulePage) => boolean;
+type CanViewPage = (module: ErpModuleMenu, page: ErpPageMenu) => boolean;
 
 function pageAvailable(
   module: ErpModuleMenu,
-  page: ModulePage,
+  page: ErpPageMenu,
   can: Can,
   enabled: ReadonlySet<string> | undefined,
   canViewPage?: CanViewPage,
@@ -107,7 +102,7 @@ export function savedScreenContext(
 }
 
 /** Resolves the browser URL (`href`) for a module landing screen or sub-page. */
-export function resolveModuleScreenHref(module: ErpModuleMenu, page?: ModulePage): string {
+export function resolveModuleScreenHref(module: ErpModuleMenu, page?: ErpPageMenu): string {
   if (page?.href) return page.href;
   if (module.basePath && !isErpOnlyHref(module.basePath)) {
     if (!page || page.path === '') return module.basePath;
