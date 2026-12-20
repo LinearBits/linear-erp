@@ -44,6 +44,16 @@ function Sparkline({
 }
 
 /**
+ * Sizes a figure to its tile, so a long amount shrinks onto one line instead of
+ * breaking between its digits. Widths are in ems: a tabular digit or capital, then punctuation.
+ */
+function figureSize(text: string): string {
+  const wide = text.replace(/[^\p{L}\p{N}]/gu, '').length;
+  const ems = wide * 0.64 + (text.length - wide) * 0.32;
+  return `clamp(0.9375rem, calc(100cqi / ${Math.max(ems, 1).toFixed(2)}), 1.5rem)`;
+}
+
+/**
  * One headline figure: label, value, and either a change chip or a hint. The
  * value and hint may be elements (a `<Timestamp>` with its full-date tooltip).
  */
@@ -89,7 +99,11 @@ export function StatTile({
     <>
       <dt className="flex min-w-0 items-center gap-1.5">
         {Icon && (
-          <Icon aria-hidden="true" className="size-3.5 shrink-0 text-foreground-muted" strokeWidth={1.5} />
+          <Icon
+            aria-hidden="true"
+            className="size-3.5 shrink-0 text-foreground-muted"
+            strokeWidth={1.5}
+          />
         )}
         <span id={labelId} className="heading-meta min-w-0 flex-1 truncate text-foreground-lighter">
           {label}
@@ -103,13 +117,14 @@ export function StatTile({
       </dt>
       <dd className="m-0 flex min-w-0 flex-col gap-0.5">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+          <div className="@container flex min-w-0 flex-1 flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
             <span
               id={valueId}
               className={cn(
                 'max-w-full text-2xl leading-tight font-medium tracking-tight tabular-nums [overflow-wrap:anywhere]',
                 TILE_VALUE_TONE[tone],
               )}
+              style={plainValue ? { fontSize: figureSize(String(value)) } : undefined}
             >
               {value}
             </span>

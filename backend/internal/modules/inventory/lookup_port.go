@@ -154,6 +154,25 @@ type stockPort struct{ svc inventoryservice.Service }
 // NewStockPort returns the inventory.stock capability provider.
 func NewStockPort(svc inventoryservice.Service) plugincaps.InventoryPort { return stockPort{svc: svc} }
 
+func (p stockPort) PostOpeningStock(ctx context.Context, req plugincaps.OpeningStockRequest) (plugincaps.OpeningStockResult, error) {
+	res, err := p.svc.AdjustStock(ctx, types.AdjustStockRequest{
+		TenantID:       req.TenantID,
+		CompanyID:      req.CompanyID,
+		ProductID:      req.ProductID,
+		WarehouseID:    req.WarehouseID,
+		AdjustmentType: "opening",
+		Quantity:       req.Quantity,
+		UnitCost:       req.UnitCost,
+		Reason:         req.Reason,
+	})
+	if err != nil {
+		return plugincaps.OpeningStockResult{}, err
+	}
+	return plugincaps.OpeningStockResult{PendingApproval: res.Status == "pending_approval"}, nil
+}
+
+var _ plugincaps.OpeningStockPort = stockPort{}
+
 // movedSerials is a line's serials as its movement records them: trimmed,
 // without blanks.
 func movedSerials(serials []string) []string {

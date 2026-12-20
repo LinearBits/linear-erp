@@ -34,18 +34,37 @@ func pricingGraphTakesChannel(channel string) bool {
 }
 
 func (s *DefaultService) resolvePriceWithLogic(ctx context.Context, req types.ResolvePriceRequest) (*types.ResolvePriceResponse, error) {
-	if !pricingGraphTakesChannel(req.Channel) {
-		return s.pricing.ResolvePrice(ctx, req)
-	}
-	input := buildPricingLogicInput(req)
-	r := logicinvoke.Resolve(ctx, pricingResolveLogicKey, input, logicinvoke.Options{RequireFeatureFlag: true})
-	if r.UsedLogic && r.Error == "" && len(r.Output) > 0 {
-		if logicOut, mapErr := mapLogicOutputToResolvePrice(r.Output, req); mapErr == nil && logicOut != nil {
-			applyMinPriceGuard(ctx, logicOut, req, s.productMinPrice(ctx, req.ProductID, nil))
-			return logicOut, nil
-		}
+	if out := s.publishedRulePrice(ctx, req, nil); out != nil {
+		return out, nil
 	}
 	return s.pricing.ResolvePrice(ctx, req)
+}
+
+// publishedRulePrice is the price the company's (or tenant's) own
+// pricing.resolve rule gives, or nil when none is published, it failed, or the
+// channel is not one it prices. The platform's default rule never prices a
+// sale: it is the example a company starts its own rule from. It takes a
+// percentage off from ten units and knows no customer group, B2B tier,
+// membership or price list break, so it gave away discounts nobody set and
+// dropped the ones the company did set, at the till only.
+func (s *DefaultService) publishedRulePrice(
+	ctx context.Context,
+	req types.ResolvePriceRequest,
+	prefetched map[string]map[string]any,
+) *types.ResolvePriceResponse {
+	if !pricingGraphTakesChannel(req.Channel) {
+		return nil
+	}
+	r := logicinvoke.Resolve(ctx, pricingResolveLogicKey, buildPricingLogicInput(req), logicinvoke.Options{RequireFeatureFlag: true})
+	if !r.UsedLogic || r.Error != "" || len(r.Output) == 0 || r.Source == logicinvoke.SourcePlatform {
+		return nil
+	}
+	out, err := mapLogicOutputToResolvePrice(r.Output, req)
+	if err != nil || out == nil {
+		return nil
+	}
+	applyMinPriceGuard(ctx, out, req, s.productMinPrice(ctx, req.ProductID, prefetched))
+	return out
 }
 
 func buildPricingLogicInput(req types.ResolvePriceRequest) map[string]any {

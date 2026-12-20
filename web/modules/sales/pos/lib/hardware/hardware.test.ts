@@ -118,6 +118,44 @@ describe('POS ESC/POS hardware drivers', () => {
     }
   });
 
+  it('connects the saved USB printer again after a page load, without asking', async () => {
+    const saved = (config: object) =>
+      vi.stubGlobal('window', { localStorage: { getItem: () => JSON.stringify(config) } });
+    const write = vi.fn(async () => undefined);
+    const port = {
+      open: vi.fn(async () => undefined),
+      close: vi.fn(async () => undefined),
+      writable: { getWriter: () => ({ write, releaseLock: vi.fn() }) },
+    };
+    const requestPort = vi.fn();
+    const getPorts = vi.fn(async () => [port]);
+    vi.stubGlobal('navigator', { serial: { requestPort, getPorts } });
+    try {
+      saved({ type: 'usb', baudRate: 115200, autoPrintReceipt: true });
+      const mgr = createPrinterManager();
+      const both = await Promise.all([mgr.reconnectSaved(), mgr.reconnectSaved()]);
+      expect(both).toEqual([true, true]);
+      expect(port.open).toHaveBeenCalledTimes(1);
+      expect(port.open).toHaveBeenCalledWith({ baudRate: 115200 });
+      expect(requestPort).not.toHaveBeenCalled();
+      expect(mgr.getConfig()?.autoPrintReceipt).toBe(true);
+      await mgr.openDrawer();
+      expect(write).toHaveBeenCalledTimes(1);
+
+      getPorts.mockResolvedValueOnce([port, port]);
+      expect(await createPrinterManager().reconnectSaved()).toBe(false);
+      getPorts.mockResolvedValueOnce([]);
+      expect(await createPrinterManager().reconnectSaved()).toBe(false);
+
+      saved({ type: 'usb', autoConnect: false });
+      getPorts.mockClear();
+      expect(await createPrinterManager().reconnectSaved()).toBe(false);
+      expect(getPorts).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('closes prior WsBridgePrinter socket on reconnect, ignores stale callbacks, and cleans up on error', async () => {
     const sockets: FakeSocket[] = [];
     class FakeSocket {

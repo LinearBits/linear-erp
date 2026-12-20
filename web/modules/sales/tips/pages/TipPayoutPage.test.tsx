@@ -47,6 +47,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
 vi.mock('@erp-platform/api/client', () => ({
   callErpFunction: vi.fn(),
   fetchEntitiesById: vi.fn(async () => []),
+  fetchErpBootstrap: vi.fn(async () => null),
   listEntities: vi.fn(),
 }));
 vi.mock('@erp/hooks/useErpSession', async (importOriginal) => ({

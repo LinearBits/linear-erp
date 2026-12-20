@@ -40,7 +40,7 @@ describe('studio/ops components', () => {
     expect(screen.getByText('Budget check')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Collapse Approve PO' }));
     expect(screen.queryByText('Budget check')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Approve PO' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Approve PO\b/ }));
     expect(screen.getByText('PO-101')).toBeTruthy();
   });
 

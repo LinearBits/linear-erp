@@ -20,6 +20,16 @@ export interface SaleReceipt {
   readonly tickets?: readonly SaleTicket[] | undefined;
 }
 
+/** Whether the sale's prices already hold its tax: the total is then the goods less discounts. */
+export function taxIsIncluded(sale: {
+  readonly subtotal: number;
+  readonly discount: number;
+  readonly tax: number;
+  readonly total: number;
+}): boolean {
+  return sale.tax > 0 && Math.abs(sale.subtotal - sale.discount - sale.total) < 0.0005;
+}
+
 export interface SaleTicket {
   readonly code: string;
   readonly name: string;

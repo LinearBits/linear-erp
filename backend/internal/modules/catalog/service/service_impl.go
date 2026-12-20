@@ -34,7 +34,7 @@ type DefaultService struct {
 	priceHistories   *crud.BaseService[priceHistory]
 	repo             plugincaps.CRUDPort
 	inventoryLookup  plugincaps.InventoryLookupPort
-	inventoryStock   plugincaps.InventoryPort
+	openingStock     plugincaps.OpeningStockPort
 	purchasingLookup plugincaps.PurchasingLookupPort
 	salesLookup      plugincaps.SalesLookupPort
 	authz            plugincaps.AuthorizationPort
@@ -228,7 +228,7 @@ func NewService(deps pluginkit.ServiceDeps) Service {
 		priceHistories:   crud.NewBaseServiceFromDeps[priceHistory](historyCfg, deps),
 		repo:             deps.CRUD,
 		inventoryLookup:  pluginkit.InventoryLookupFromRegistry(deps.Registry),
-		inventoryStock:   pluginkit.InventoryStockFromRegistry(deps.Registry),
+		openingStock:     pluginkit.OpeningStockFromRegistry(deps.Registry),
 		purchasingLookup: pluginkit.PurchasingLookupFromRegistry(deps.Registry),
 		salesLookup:      pluginkit.SalesLookupFromRegistry(deps.Registry),
 		authz:            pluginkit.AuthorizationFromRegistry(deps.Registry),

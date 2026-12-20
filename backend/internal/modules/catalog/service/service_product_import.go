@@ -3,11 +3,11 @@ package service
 import (
 	"context"
 	"fmt"
+	"maps"
 	"math"
 	"net/url"
 	"sort"
 	"strings"
-	"time"
 
 	"github.com/LinearBits/linear-erp/internal/modules/catalog/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
@@ -190,6 +190,32 @@ func (s *DefaultService) ImportProducts(
 			}
 		}
 
+		payloadItem := raw
+		if existingID != "" {
+			var kept []string
+			if raw.CostPrice != nil {
+				moved, err := s.hasStockMovements(ctx, resolved.TenantID, resolved.CompanyID, existingID, "")
+				if err != nil {
+					return nil, fmt.Errorf("check stock history before import: %w", err)
+				}
+				if moved {
+					payloadItem.CostPrice = nil
+					kept = append(kept, "cost")
+				}
+			}
+			planned := len(stockPlan)
+			stockPlan, err = s.unopenedStockLines(ctx, resolved, existingID, stockPlan)
+			if err != nil {
+				return nil, err
+			}
+			if len(stockPlan) < planned {
+				kept = append(kept, "stock")
+			}
+			if len(kept) > 0 {
+				outcome.Note = "Not changed: " + strings.Join(kept, " and ") + ". This product already has stock history; receive goods or use a stock count."
+			}
+		}
+
 		if req.DryRun {
 			if existingID != "" {
 				outcome.Action = "update"
@@ -207,7 +233,7 @@ func (s *DefaultService) ImportProducts(
 			continue
 		}
 
-		payload := buildProductImportPayload(raw, resolved.CompanyID, categoryID, existingID == "")
+		payload := buildProductImportPayload(payloadItem, resolved.CompanyID, categoryID, existingID == "")
 		var productID string
 		if existingID != "" {
 			if _, err := s.products.Update(ctx, existingID, payload); err != nil {
@@ -239,40 +265,12 @@ func (s *DefaultService) ImportProducts(
 			result.Created++
 		}
 
-		if len(stockPlan) > 0 && productID != "" && s.inventoryStock != nil {
-			unitCost := 0.0
-			unitCostProvided := false
-			if raw.CostPrice != nil && *raw.CostPrice >= 0 {
-				unitCost = *raw.CostPrice
-				unitCostProvided = true
-			}
-			items := make([]plugincaps.StockItem, 0, len(stockPlan))
-			var seeded float64
-			for _, st := range stockPlan {
-				items = append(items, plugincaps.StockItem{
-					ProductID:        productID,
-					WarehouseID:      st.warehouseID,
-					Delta:            st.qty,
-					MovementType:     "adjustment",
-					ReferenceID:      productID,
-					ReferenceNumber:  outcome.SKU,
-					UnitCost:         unitCost,
-					UnitCostProvided: unitCostProvided,
-				})
-				seeded += st.qty
-			}
-			_, stockPostErr := s.inventoryStock.AtomicStockUpdate(ctx, plugincaps.StockUpdateRequest{
-				TenantID:  resolved.TenantID,
-				CompanyID: resolved.CompanyID,
-				Items:     items,
-				MovedAt:   time.Now().UTC(),
-			})
-			if stockPostErr != nil {
+		if productID != "" {
+			posted, stockErr := s.postImportedOpeningStock(ctx, resolved, productID, raw.CostPrice, stockPlan, &outcome)
+			result.StockLinesPosted += posted
+			if stockErr != nil {
 				result.Failed++
-				outcome.Error = fmt.Sprintf("product saved, but opening stock failed: %s", apperr.ClientMessage(stockPostErr))
-			} else {
-				outcome.StockSeeded = seeded
-				result.StockLinesPosted += len(items)
+				outcome.Error = fmt.Sprintf("product saved, but opening stock failed: %s", apperr.ClientMessage(stockErr))
 			}
 		}
 
@@ -283,6 +281,61 @@ func (s *DefaultService) ImportProducts(
 		result.CategoriesCreated = createdCategories
 	}
 	return result, nil
+}
+
+// unopenedStockLines keeps the lines of a product's plan whose warehouse has
+// no stock movement, and no adjustment waiting for approval, yet. Importing the same file again must not add its
+// opening stock a second time.
+func (s *DefaultService) unopenedStockLines(ctx context.Context, scope tenant.ResolvedScope, productID string, plan []plannedStockLine) ([]plannedStockLine, error) {
+	out := make([]plannedStockLine, 0, len(plan))
+	for _, line := range plan {
+		filter := func(extra map[string]any) map[string]any {
+			f := map[string]any{
+				"tenant_id": scope.TenantID, "company_id": scope.CompanyID,
+				"product_id": productID, "warehouse_id": line.warehouseID,
+				"__fields": []string{"id"},
+			}
+			maps.Copy(f, extra)
+			return f
+		}
+		known, err := s.repo.ListData(ctx, "StockMovement", filter(nil), 1, 0)
+		if err == nil && len(known) == 0 {
+			known, err = s.repo.ListData(ctx, "StockAdjustment", filter(map[string]any{"status": "pending_approval"}), 1, 0)
+		}
+		if err != nil {
+			return nil, fmt.Errorf("check stock history before import: %w", err)
+		}
+		if len(known) == 0 {
+			out = append(out, line)
+		}
+	}
+	return out, nil
+}
+
+// postImportedOpeningStock posts a row's opening stock, one adjustment per
+// warehouse, and returns how many were posted before any error.
+func (s *DefaultService) postImportedOpeningStock(
+	ctx context.Context, scope tenant.ResolvedScope, productID string, unitCost *float64,
+	plan []plannedStockLine, outcome *types.ProductImportRowOutcome,
+) (int, error) {
+	posted := 0
+	for _, line := range plan {
+		res, err := s.openingStock.PostOpeningStock(ctx, plugincaps.OpeningStockRequest{
+			TenantID: scope.TenantID, CompanyID: scope.CompanyID,
+			ProductID: productID, WarehouseID: line.warehouseID,
+			Quantity: line.qty, UnitCost: unitCost, Reason: "Product import",
+		})
+		if err != nil {
+			return posted, err
+		}
+		if res.PendingApproval {
+			outcome.Note = "Opening stock is waiting for approval."
+			continue
+		}
+		outcome.StockSeeded += line.qty
+		posted++
+	}
+	return posted, nil
 }
 
 type plannedStockLine struct {

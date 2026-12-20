@@ -75,6 +75,24 @@ async function openResolution(kind: OfflineQueueEntry['kind'], onClose = vi.fn()
   return screen.getByRole('textbox', { name: 'Audit reason' });
 }
 
+describe('OfflineQueueSheet list', () => {
+  it('shows a sale that synced in the background while the sheet was open', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      queue.entries = [{ ...conflict('sale'), status: 'pending' }];
+      render(<OfflineQueueSheet session={session} onClose={vi.fn()} />);
+      await settle();
+      expect(screen.getByText('Pending')).toBeTruthy();
+      queue.entries = [{ ...conflict('sale'), status: 'synced' }];
+      act(() => void vi.advanceTimersByTime(2_000));
+      await settle();
+      expect(screen.getByText('Synced')).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe('OfflineQueueSheet resolution', () => {
   it('sends a refused sale again without discarding it; a return still needs a supervisor', async () => {
     queue.entries = [conflict('sale'), conflict('return')];

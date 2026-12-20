@@ -30,16 +30,21 @@ export { tillLabel } from './TillSheetParts';
 export function OpenTillSheet({
   onClose,
   onOpened,
+  terminalRegisterId,
 }: {
   readonly onClose: () => void;
   readonly onOpened?: ((session: ErpRecord) => void) | undefined;
+  /** The register this paired terminal belongs to: the only one it opens. */
+  readonly terminalRegisterId?: string | undefined;
 }) {
   const toast = useToast();
   const currency = useErpCurrency();
   const role = useErpRole();
   const decimals = currencyDecimals(currency);
   const registers = useRegisters();
-  const rows = registers.data?.items ?? [];
+  const allRows = registers.data?.items ?? [];
+  const ownRows = allRows.filter((r) => r.id === terminalRegisterId);
+  const rows = ownRows.length > 0 ? ownRows : allRows;
   const [registerId, setRegisterId] = useState('');
   const [float, setFloat] = useState('');
   const [autoDefaults, setAutoDefaults] = useState({ registerId: '', float: '' });
@@ -73,7 +78,9 @@ export function OpenTillSheet({
 
   useEffect(() => {
     if (autoPickedRegister.current || registerId !== '') return;
-    const unlocked = rows.filter((r) => r['status'] !== 'open' && typeof r.id === 'string');
+    const unlocked = rows.filter(
+      (r) => (r['status'] !== 'open' || r.id === terminalRegisterId) && typeof r.id === 'string',
+    );
     if (unlocked.length === 1 && typeof unlocked[0]?.id === 'string') {
       autoPickedRegister.current = true;
       const id = unlocked[0].id;
@@ -83,7 +90,9 @@ export function OpenTillSheet({
       setRegisterId(id);
       if (presetFloat) setFloat(presetFloat);
     }
-  }, [registerId, rows]);
+  }, [registerId, rows, terminalRegisterId]);
+
+  const inUse = rows.find((r) => r.id === registerId)?.['status'] === 'open';
 
   const submit = async (approvalToken?: string) => {
     const amount = float.trim() === '' ? 0 : parseAmount(float, decimals);
@@ -143,7 +152,13 @@ export function OpenTillSheet({
         label="Register"
         required
         error={fields.errorOf('register')}
-        {...(registers.data && rows.length === 0 ? { hint: 'No active register yet.' } : {})}
+        {...(registers.data && rows.length === 0
+          ? { hint: 'No active register yet.' }
+          : inUse
+            ? {
+                hint: 'Someone already has this register open. They, or a manager from Open tills, must close it before you can open it.',
+              }
+            : {})}
       >
         <select
           className={INPUT_CLS}

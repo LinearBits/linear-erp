@@ -13,11 +13,15 @@ import (
 )
 
 type recordingInventoryPort struct {
-	calls []plugincaps.StockUpdateRequest
+	opened []plugincaps.OpeningStockRequest
 }
 
-func (r *recordingInventoryPort) AtomicStockUpdate(_ context.Context, req plugincaps.StockUpdateRequest) (plugincaps.StockUpdateResult, error) {
-	r.calls = append(r.calls, req)
+func (r *recordingInventoryPort) PostOpeningStock(_ context.Context, req plugincaps.OpeningStockRequest) (plugincaps.OpeningStockResult, error) {
+	r.opened = append(r.opened, req)
+	return plugincaps.OpeningStockResult{}, nil
+}
+
+func (r *recordingInventoryPort) AtomicStockUpdate(context.Context, plugincaps.StockUpdateRequest) (plugincaps.StockUpdateResult, error) {
 	return plugincaps.StockUpdateResult{}, nil
 }
 
@@ -102,9 +106,9 @@ func TestImportProducts_DryRunAndCommitUpsertWithAutoCategoriesAndStock(t *testi
 	if len(dryRes.CategoriesCreated) != 1 || dryRes.CategoriesCreated[0] != "Bakery" {
 		t.Fatalf("expected planned category Bakery, got %+v", dryRes.CategoriesCreated)
 	}
-	if len(inv.calls) != 0 || len(repo.createdRows["Product"]) != 0 || len(repo.createdRows["Category"]) != 0 {
+	if len(inv.opened) != 0 || len(repo.createdRows["Product"]) != 0 || len(repo.createdRows["Category"]) != 0 {
 		t.Fatalf("dry run must not persist writes; inv=%d products=%d cats=%d",
-			len(inv.calls), len(repo.createdRows["Product"]), len(repo.createdRows["Category"]))
+			len(inv.opened), len(repo.createdRows["Product"]), len(repo.createdRows["Category"]))
 	}
 
 	// Commit persists updates, creates new categories & products, and seeds stock per warehouse.
@@ -128,11 +132,39 @@ func TestImportProducts_DryRunAndCommitUpsertWithAutoCategoriesAndStock(t *testi
 	if _, updated := repo.updatedRowsByID["p-existing"]; !updated {
 		t.Fatalf("expected existing product p-existing to be updated")
 	}
-	if len(inv.calls) != 2 {
-		t.Fatalf("expected 2 AtomicStockUpdate batches, got %d", len(inv.calls))
+	if len(inv.opened) != 3 {
+		t.Fatalf("expected 3 opening stock adjustments, got %+v", inv.opened)
 	}
-	if len(inv.calls[1].Items) != 2 {
-		t.Fatalf("expected 2 warehouse stock lines for Butter Croissant, got %+v", inv.calls[1].Items)
+	first := inv.opened[0]
+	if first.ProductID != "p-existing" || first.WarehouseID != "wh-downtown" || first.Quantity != 10 || first.UnitCost == nil || *first.UnitCost != 1.2 {
+		t.Fatalf("opening stock = %+v", first)
+	}
+
+	// The same file again: the product's stock has moved, so nothing is added.
+	repo.list["StockMovement"] = []map[string]any{
+		{"id": "mv-1", "product_id": "p-existing", "warehouse_id": "wh-downtown", "tenant_id": "t1", "company_id": "c1"},
+	}
+	req.Products = req.Products[:1]
+	for _, dry := range []bool{true, false} {
+		req.DryRun = dry
+		again, err := svc.ImportProducts(ctx, req)
+		if err != nil {
+			t.Fatalf("repeated import: %v", err)
+		}
+		if again.Updated != 1 || again.Failed != 0 || again.StockLinesPosted != 0 || again.Rows[0].StockSeeded != 0 || again.Rows[0].Note == "" {
+			t.Fatalf("repeated import (dry=%v) = %+v", dry, again)
+		}
+	}
+	// Opening stock still waiting for approval has not moved, but is not asked for twice.
+	repo.list["StockMovement"] = nil
+	repo.list["StockAdjustment"] = []map[string]any{
+		{"id": "adj-1", "product_id": "p-existing", "warehouse_id": "wh-downtown", "status": "pending_approval", "tenant_id": "t1", "company_id": "c1"},
+	}
+	if _, err := svc.ImportProducts(ctx, req); err != nil {
+		t.Fatalf("import while approval waits: %v", err)
+	}
+	if len(inv.opened) != 3 {
+		t.Fatalf("repeated import added opening stock: %+v", inv.opened)
 	}
 }
 

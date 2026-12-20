@@ -44,12 +44,10 @@ export function WorkspaceCard({
   const [copied, setCopied] = useState(false);
   const companyHosts = workspace.companies.filter((c) => Boolean(c.host));
   const companyHost = company?.host || (companyHosts.length === 0 ? workspace.host : undefined);
-  const subdomainUrl = companyHost
-    ? buildWorkspaceSubdomainUrl(companyHost, ERP_PATHS.home, { baseDomain })
-    : null;
-  const posUrl = companyHost
-    ? buildWorkspaceSubdomainUrl(companyHost, ERP_PATHS.posTerminal, { baseDomain })
-    : null;
+  // A single-machine install answers on localhost alone.
+  const ownAddress = (host: string, path: string = ERP_PATHS.home) =>
+    baseDomain === 'localhost' ? null : buildWorkspaceSubdomainUrl(host, path, { baseDomain });
+  const subdomainUrl = companyHost ? ownAddress(companyHost) : null;
   const copyId = async () => {
     try {
       await navigator.clipboard.writeText(workspace.tenantId);
@@ -84,7 +82,12 @@ export function WorkspaceCard({
           </span>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
-              <h2 className={cn(chromeText.sm, '[overflow-wrap:anywhere] font-medium text-foreground')}>
+              <h2
+                className={cn(
+                  chromeText.sm,
+                  '[overflow-wrap:anywhere] font-medium text-foreground',
+                )}
+              >
                 {workspace.tenantName}
               </h2>
               <Chip tone={workspace.tenantType === 'personal' ? 'accent' : 'muted'}>
@@ -92,7 +95,12 @@ export function WorkspaceCard({
               </Chip>
               {active && <Chip tone="accent">Active</Chip>}
             </div>
-            <p className={cn(chromeText.xs, 'mt-0.5 [overflow-wrap:anywhere] text-foreground-lighter')}>
+            <p
+              className={cn(
+                chromeText.xs,
+                'mt-0.5 [overflow-wrap:anywhere] text-foreground-lighter',
+              )}
+            >
               {[workspace.role, workspace.industry, workspace.subscriptionPlan]
                 .filter((v): v is string => Boolean(v))
                 .map(humanize)
@@ -112,7 +120,7 @@ export function WorkspaceCard({
         {companyHosts.length > 0 && (
           <ul className="grid gap-1.5" aria-label={`Companies in ${workspace.tenantName}`}>
             {companyHosts.map((c) => {
-              const url = buildWorkspaceSubdomainUrl(c.host!, ERP_PATHS.home, { baseDomain });
+              const url = ownAddress(c.host!);
               const isCurrent = active && c.id === activeCompanyId;
               return (
                 <li
@@ -165,7 +173,8 @@ export function WorkspaceCard({
         )}
         <div className="grid min-w-0 gap-1.5">
           <span className="heading-meta text-foreground-lighter tabular-nums">
-            {workspace.companies.length} {workspace.companies.length === 1 ? 'company' : 'companies'}
+            {workspace.companies.length}{' '}
+            {workspace.companies.length === 1 ? 'company' : 'companies'}
           </span>
           {listedCompany && companyHosts.length === 0 && (
             <p className={cn(chromeText.xs, '[overflow-wrap:anywhere] text-foreground-light')}>
@@ -224,9 +233,9 @@ export function WorkspaceCard({
               ? 'Continue'
               : 'Open workspace'}
         </Btn>
-        {posUrl && (
+        {companyHost && (
           <a
-            href={posUrl}
+            href={ownAddress(companyHost, ERP_PATHS.posTerminal) ?? ERP_PATHS.posTerminal}
             className="inline-flex h-7 items-center gap-1 rounded-[var(--radius)] border border-border-control bg-control px-2.5 text-xs font-medium text-foreground-light transition-colors hover:border-border-control-hover hover:bg-surface-100 hover:text-foreground"
           >
             <MonitorSmartphone aria-hidden="true" className="size-3.5" strokeWidth={1.5} />

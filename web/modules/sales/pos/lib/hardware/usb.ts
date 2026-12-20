@@ -34,6 +34,8 @@ interface UsbDeviceFilter {
 type UsbConnectionMethod = 'webserial' | 'webusb';
 
 interface UsbPrinterConfig {
+  /** Reopen the printer this browser was already allowed to use, without asking. */
+  readonly remembered?: boolean | undefined;
   readonly preferredMethod?: UsbConnectionMethod | undefined;
   readonly baudRate?: number | undefined;
   readonly vendorId?: number | undefined;
@@ -53,6 +55,13 @@ export function bestUsbMethod(): UsbConnectionMethod | null {
   return null;
 }
 
+/** With several allowed devices the printer cannot be told apart, so the user picks it again. */
+function onlyRemembered<T>(devices: readonly T[]): T {
+  const [device] = devices;
+  if (!device || devices.length > 1) throw new Error('Choose the receipt printer again.');
+  return device;
+}
+
 export class WebSerialPrinter {
   private port: SerialPortLike | null = null;
   private writer: WritableStreamDefaultWriter<Uint8Array> | null = null;
@@ -62,10 +71,17 @@ export class WebSerialPrinter {
       throw new Error('WebSerial is not supported in this browser.');
     }
     const serial = (
-      navigator as unknown as { serial: { requestPort: () => Promise<SerialPortLike> } }
+      navigator as unknown as {
+        serial: {
+          requestPort: () => Promise<SerialPortLike>;
+          getPorts: () => Promise<SerialPortLike[]>;
+        };
+      }
     ).serial;
     if (this.port) await this.disconnect();
-    const port = await serial.requestPort();
+    const port = config.remembered
+      ? onlyRemembered(await serial.getPorts())
+      : await serial.requestPort();
     try {
       await port.open({ baudRate: config.baudRate ?? 9600 });
       if (!port.writable) throw new Error('Serial port is not writable.');
@@ -113,11 +129,16 @@ export class WebUsbPrinter {
       : [{ classCode: 7 }];
     const usb = (
       navigator as unknown as {
-        usb: { requestDevice: (options: { filters: UsbDeviceFilter[] }) => Promise<UsbDeviceLike> };
+        usb: {
+          requestDevice: (options: { filters: UsbDeviceFilter[] }) => Promise<UsbDeviceLike>;
+          getDevices: () => Promise<UsbDeviceLike[]>;
+        };
       }
     ).usb;
     if (this.device) await this.disconnect();
-    const device = await usb.requestDevice({ filters });
+    const device = config.remembered
+      ? onlyRemembered(await usb.getDevices())
+      : await usb.requestDevice({ filters });
     try {
       await device.open();
       if (device.configuration === null) await device.selectConfiguration(1);

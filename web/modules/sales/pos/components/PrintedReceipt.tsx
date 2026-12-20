@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Mail, Printer, Send } from 'lucide-react';
 import { Btn, chromeText, cn, Skeleton, TextInput, useToast } from '@linearbits/sdk/ui';
 import { formatDate, formatTime } from '@erp/kit/format';
@@ -16,9 +16,18 @@ import type { EscPosReceiptData, ReceiptLanguage } from '../lib/hardware/receipt
 import { receiptLines, saleTip } from '../lib/salesLedger';
 import { receiptTendersFromPayments } from '../lib/tender';
 import { errorText } from '../lib/errors';
-import type { SaleReceipt } from '../lib/receiptTypes';
+import { taxIsIncluded, type SaleReceipt } from '../lib/receiptTypes';
 
+const RECEIPT_LANG_KEY = 'linearbits:pos:receipt-language';
+
+/** This till's last choice, so receipts that print by themselves use it too. */
 function defaultReceiptLang(): ReceiptLanguage {
+  try {
+    const saved = window.localStorage.getItem(RECEIPT_LANG_KEY);
+    if (saved === 'en' || saved === 'ar' || saved === 'bilingual') return saved;
+  } catch {
+    // Blocked storage: the page direction decides.
+  }
   if (typeof document !== 'undefined' && document.documentElement.dir === 'rtl') return 'ar';
   return 'en';
 }
@@ -83,6 +92,7 @@ function buildStructuredThermalData(input: {
         subtotal,
         ...(discount > 0 ? { discount } : {}),
         tax,
+        taxIncluded: taxIsIncluded({ subtotal, discount, tax, total }),
         ...(tip > 0 ? { tip } : {}),
         total,
       },
@@ -116,6 +126,7 @@ function buildStructuredThermalData(input: {
         subtotal: receiptData.subtotal,
         ...(receiptData.discount > 0 ? { discount: receiptData.discount } : {}),
         tax: receiptData.tax,
+        taxIncluded: taxIsIncluded(receiptData),
         ...(receiptData.tip && receiptData.tip > 0 ? { tip: receiptData.tip } : {}),
         total: receiptData.total,
       },
@@ -145,6 +156,8 @@ export function PrintedReceipt(props: {
   readonly saleId: string;
   readonly defaultEmail?: string | undefined;
   readonly receiptData?: SaleReceipt | undefined;
+  /** True once for each print the till asked for; the receipt then prints by itself. */
+  readonly claimPrint?: (() => boolean) | undefined;
 }) {
   return (
     <PanelBoundary what="the printed receipt" resetKeys={[props.saleId]}>
@@ -157,10 +170,12 @@ function PrintedReceiptBody({
   saleId,
   defaultEmail = '',
   receiptData,
+  claimPrint,
 }: {
   readonly saleId: string;
   readonly defaultEmail?: string | undefined;
   readonly receiptData?: SaleReceipt | undefined;
+  readonly claimPrint?: (() => boolean) | undefined;
 }) {
   const toast = useToast();
   const company = useErpCompany();
@@ -284,6 +299,14 @@ function PrintedReceiptBody({
     }
   };
 
+  const printNow = useRef<() => void>(() => undefined);
+  useEffect(() => {
+    printNow.current = () => void (printerManager.isConnected() ? printThermal() : print());
+  });
+  useEffect(() => {
+    if (claimPrint?.()) printNow.current();
+  }, [claimPrint]);
+
   const shown = issued ?? preview.data ?? null;
   const thermalConnected = printerManager.isConnected();
 
@@ -303,6 +326,11 @@ function PrintedReceiptBody({
           onChange={(next) => {
             setIssued(null);
             setLang(next);
+            try {
+              window.localStorage.setItem(RECEIPT_LANG_KEY, next);
+            } catch {
+              // Blocked storage: the choice lasts for this receipt only.
+            }
           }}
           options={[
             { value: 'en', label: 'EN' },

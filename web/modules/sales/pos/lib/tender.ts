@@ -176,15 +176,15 @@ export function maxPointsFor(room: number, balance: number, rate: number): numbe
   return Math.max(0, Math.min(Math.floor(balance), Math.floor(room / rate + 1e-9)));
 }
 
-/** Notes worth suggesting for a cash payment of `amount`: exact, then rounded up. */
+/** What a customer is likely to hand over for `amount`: exact, then rounded up to the notes in use. */
 export function quickCash(amount: number, decimals: number): number[] {
   if (!(amount > 0)) return [];
-  const steps = decimals === 0 ? [100, 500, 1000, 5000, 10000] : [1, 5, 10, 20, 50, 100];
+  const steps = decimals === 0 ? [100, 500, 1000, 5000, 10000] : [5, 10, 50, 100, 200];
   const out = [roundMoney(amount, decimals)];
   for (const step of steps) {
     const next = Math.ceil(amount / step) * step;
     if (next > amount && !out.includes(next)) out.push(next);
-    if (out.length >= 4) break;
+    if (out.length >= 5) break;
   }
   return out;
 }

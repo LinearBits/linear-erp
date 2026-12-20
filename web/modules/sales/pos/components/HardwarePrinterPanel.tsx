@@ -53,6 +53,7 @@ export function HardwarePrinterPanel({
   const [httpPath, setHttpPath] = useState(saved?.httpPath ?? '/print');
   const [wsBridgeUrl, setWsBridgeUrl] = useState(saved?.wsBridgeUrl ?? 'ws://localhost:9101');
   const [openDrawerOnCash, setOpenDrawerOnCash] = useState(saved?.openDrawerOnCash ?? true);
+  const [autoPrintReceipt, setAutoPrintReceipt] = useState(saved?.autoPrintReceipt ?? false);
   const [connected, setConnected] = useState(printerManager.isConnected());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -61,7 +62,23 @@ export function HardwarePrinterPanel({
 
   useEffect(() => {
     if (saved && !printerManager.getConfig()) printerManager.configure(saved);
+    let live = true;
+    void printerManager.reconnectSaved().then((ok) => {
+      if (live && ok) setConnected(true);
+    });
+    return () => {
+      live = false;
+    };
   }, [saved]);
+
+  // A switch changed while connected applies at once: there is no Save to press.
+  const keepOption = (option: Partial<PrinterConfig>) => {
+    const current = printerManager.getConfig();
+    if (!current || !printerManager.isConnected()) return;
+    const next = { ...current, ...option };
+    printerManager.configure(next);
+    savePrinterConfig(next);
+  };
 
   useWedgeScanner((code) => {
     setLastScan(code);
@@ -79,6 +96,8 @@ export function HardwarePrinterPanel({
     httpPath: httpPath.trim() || '/print',
     wsBridgeUrl: wsBridgeUrl.trim() || 'ws://localhost:9101',
     openDrawerOnCash,
+    autoPrintReceipt,
+    autoConnect: true,
   });
 
   const handleConnect = async () => {
@@ -102,6 +121,8 @@ export function HardwarePrinterPanel({
   const handleDisconnect = async () => {
     setBusy(true);
     try {
+      const config = printerManager.getConfig();
+      if (config) savePrinterConfig({ ...config, autoConnect: false });
       await printerManager.disconnect();
       setConnected(false);
       toast.push('Printer disconnected', 'info');
@@ -280,9 +301,21 @@ export function HardwarePrinterPanel({
           )}
           <ErpSwitch
             checked={openDrawerOnCash}
-            onChange={setOpenDrawerOnCash}
-            label="Kick RJ11 cash drawer automatically on cash sales"
-            hint="Saved with the printer when you connect."
+            onChange={(next) => {
+              setOpenDrawerOnCash(next);
+              keepOption({ openDrawerOnCash: next });
+            }}
+            label="Open the cash drawer on cash sales"
+            hint="Saved on this till. The printer connects again by itself when the till opens."
+          />
+          <ErpSwitch
+            checked={autoPrintReceipt}
+            onChange={(next) => {
+              setAutoPrintReceipt(next);
+              keepOption({ autoPrintReceipt: next });
+            }}
+            label="Print the receipt after every sale"
+            hint="Off: the cashier presses Print receipt when the shopper wants one."
           />
           <div className="flex flex-wrap gap-2 pt-1">
             {connected ? (

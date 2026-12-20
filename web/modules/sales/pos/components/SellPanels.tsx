@@ -50,6 +50,7 @@ export function SellPanels({
   onCartDiscount,
   online = true,
   giftCards = true,
+  tips,
   onAddGiftCard,
   onAddBooking,
   onNewSale,
@@ -78,6 +79,8 @@ export function SellPanels({
   readonly online?: boolean | undefined;
   /** Whether the till sells and takes gift cards. */
   readonly giftCards?: boolean | undefined;
+  /** Whether the till takes tips. */
+  readonly tips?: boolean | undefined;
   readonly onAddGiftCard?: ((line: CartLine) => void) | undefined;
   /** Adds a line charging one of the customer's bookings (`BookingChargeSheet`). */
   readonly onAddBooking?: ((line: CartLine) => void) | undefined;
@@ -120,6 +123,7 @@ export function SellPanels({
           storeCreditBalance={storeCreditBalance}
           exchangeCredit={exchangeCredit}
           accepted={{ ...(tenders.data ?? { cash: true, card: true }), giftCard: giftCards }}
+          tips={tips}
           initialAmount={panel.initialAmount}
           receipt={checkout.receipt}
           issuedCards={checkout.issuedCards}

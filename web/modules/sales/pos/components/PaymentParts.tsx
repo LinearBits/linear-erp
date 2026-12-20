@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { Banknote, CheckCircle2, CreditCard, Gift, Repeat, Sparkles, Wallet } from 'lucide-react';
 import { Btn, chromeText, cn, Field, TextInput } from '@linearbits/sdk/ui';
 import { formatMoney, formatQuantity } from '@erp/kit/format';
@@ -9,7 +9,7 @@ import { verifyGiftCard, type VerifiedGiftCard } from '../lib/posApi';
 import type { TenderEntry } from '../lib/tender';
 import { PrintedReceipt } from './PrintedReceipt';
 import { errorText } from '../lib/errors';
-import type { SaleReceipt } from '../lib/receiptTypes';
+import { taxIsIncluded, type SaleReceipt } from '../lib/receiptTypes';
 
 export type { SaleReceipt };
 
@@ -101,13 +101,28 @@ export function ReceiptView({
   receipt,
   currency,
   extra,
+  printRequest = 0,
 }: {
   readonly receipt: SaleReceipt;
   readonly currency: string;
+  /** Counts the times the till asked for a print; each one opens the printed receipt and prints it. */
+  readonly printRequest?: number | undefined;
   /** Shown under the booked line, on either view (the gift cards the sale issued). */
   readonly extra?: ReactNode;
 }) {
-  const [view, setView] = useState<'summary' | 'printed'>('summary');
+  const [view, setView] = useState<'summary' | 'printed'>(printRequest > 0 ? 'printed' : 'summary');
+  const [seenRequest, setSeenRequest] = useState(printRequest);
+  if (printRequest !== seenRequest) {
+    setSeenRequest(printRequest);
+    setView('printed');
+  }
+  // Claimed once per request, so switching views back does not print again.
+  const claimed = useRef(0);
+  const claimPrint = useCallback(() => {
+    if (printRequest <= claimed.current) return false;
+    claimed.current = printRequest;
+    return true;
+  }, [printRequest]);
   const money = (n: number) => formatMoney(n, currency || undefined);
   return (
     <div className="flex flex-col gap-4">
@@ -137,7 +152,7 @@ export function ReceiptView({
         />
       )}
       {view === 'printed' && receipt.saleId ? (
-        <PrintedReceipt saleId={receipt.saleId} receiptData={receipt} />
+        <PrintedReceipt saleId={receipt.saleId} receiptData={receipt} claimPrint={claimPrint} />
       ) : (
         <>
           <p className={cn(chromeText.sm, 'text-ink3')}>{receipt.customer}</p>
@@ -160,7 +175,10 @@ export function ReceiptView({
             {receipt.discount > 0 && (
               <Row label="Discounts" value={`−${money(receipt.discount)}`} />
             )}
-            <Row label="Tax" value={money(receipt.tax)} />
+            <Row
+              label={taxIsIncluded(receipt) ? 'Tax included' : 'Tax'}
+              value={money(receipt.tax)}
+            />
             {receipt.tip !== undefined && receipt.tip > 0 && (
               <Row label="Tip" value={money(receipt.tip)} />
             )}

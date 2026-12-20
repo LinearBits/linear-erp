@@ -60,6 +60,7 @@ export interface ProductImportRowOutcome {
   readonly product_id?: string;
   readonly category_created?: string;
   readonly stock_seeded?: number;
+  readonly note?: string;
   readonly error?: string;
 }
 

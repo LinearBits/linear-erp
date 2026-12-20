@@ -60,6 +60,32 @@ type InventoryPort interface {
 	AtomicStockUpdate(ctx context.Context, req StockUpdateRequest) (StockUpdateResult, error)
 }
 
+// OpeningStockRequest is the stock a product starts with in one warehouse.
+type OpeningStockRequest struct {
+	TenantID    string
+	CompanyID   string
+	ProductID   string
+	WarehouseID string
+	Quantity    float64
+	// UnitCost is nil when the cost is unknown: the product's own cost is used.
+	UnitCost *float64
+	Reason   string
+}
+
+// OpeningStockResult reports how the opening stock was recorded.
+type OpeningStockResult struct {
+	// PendingApproval is true when the quantity is above the caller's limit:
+	// no stock moves until it is approved.
+	PendingApproval bool
+}
+
+// OpeningStockPort books opening stock as a stock adjustment against opening
+// balance equity, so the stock and the ledger start equal. The inventory.stock
+// provider implements it beside InventoryPort.
+type OpeningStockPort interface {
+	PostOpeningStock(ctx context.Context, req OpeningStockRequest) (OpeningStockResult, error)
+}
+
 // ---------------------------------------------------------------------------
 // inventory.lookup
 // ---------------------------------------------------------------------------
