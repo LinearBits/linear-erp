@@ -83,7 +83,8 @@ var unpaidInvoiceStatuses = []string{"sent", "partially_paid", "overdue"}
 // warnings are raised by the budget check of the document that spends.
 // pluginEnabled, when non-nil, is called before each domain-specific scan to skip it when the
 // owning plugin is disabled for that tenant. Pass nil to run all scans unconditionally (tests).
-func RunERPMonitors(ctx context.Context, repo entitystore.EntityRepository, pub *DomainEventPublisher, pluginEnabled ERPMonitorPluginEnabledFn) bool {
+// txs, when non-nil, commits an escalation or a reminder together with its event.
+func RunERPMonitors(ctx context.Context, repo entitystore.EntityRepository, txs dbpkg.TxManager, pub *DomainEventPublisher, pluginEnabled ERPMonitorPluginEnabledFn) bool {
 	if repo == nil || pub == nil {
 		return false
 	}
@@ -149,8 +150,8 @@ func RunERPMonitors(ctx context.Context, repo entitystore.EntityRepository, pub 
 					// silently skips the scan for every tenant).
 					if isPluginEnabled(scoped, tid, "system") {
 						hadFailures = scanOverdueTasks(scoped, repo, pub, loc) || hadFailures
-						hadFailures = scanApprovalEscalations(scoped, repo, time.Now()) || hadFailures
-						hadFailures = scanApprovalReminders(scoped, repo, time.Now()) || hadFailures
+						hadFailures = scanApprovalEscalations(scoped, repo, txs, time.Now()) || hadFailures
+						hadFailures = scanApprovalReminders(scoped, repo, txs, time.Now()) || hadFailures
 					}
 				}
 				companyOffset += erpMonitorsPageSize
@@ -466,6 +467,7 @@ func StartERPMonitorsJob(
 	ctx context.Context,
 	db dbpkg.Pool,
 	repo entitystore.EntityRepository,
+	txs dbpkg.TxManager,
 	pub *DomainEventPublisher,
 	interval time.Duration,
 	health *JobHealthStore,
@@ -481,7 +483,7 @@ func StartERPMonitorsJob(
 	// replicas scanning at once would both notify.
 	run := func() {
 		_, err := withJobLock(ctx, db, "erp-domain-monitors", AdvisoryLockKeyERPMonitors, func(lockCtx context.Context) {
-			hadFailures := RunERPMonitors(lockCtx, repo, pub, pluginEnabled)
+			hadFailures := RunERPMonitors(lockCtx, repo, txs, pub, pluginEnabled)
 			if health != nil {
 				if hadFailures {
 					health.RecordFailure("erp-domain-monitors")

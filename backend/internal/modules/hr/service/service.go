@@ -171,7 +171,7 @@ func NewService(deps pluginkit.ServiceDeps) Service {
 			if err := svc.attendanceWriteHook(ctx, data); err != nil {
 				return err
 			}
-			if err := lockKey(ctx, attendanceLockKey(conv.AsString(data["employee_id"]))); err != nil {
+			if err := lockAttendance(ctx, conv.AsString(data["employee_id"])); err != nil {
 				return err
 			}
 			return svc.checkAttendanceSpan(ctx, "", data)

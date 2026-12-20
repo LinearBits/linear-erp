@@ -17,10 +17,10 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/rolelevel"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/platform/validation"
-	"github.com/LinearBits/linear-bits/shared/safe"
 )
 
 // Service is the business-logic surface for company invitations.
@@ -59,7 +59,11 @@ type DefaultService struct {
 	// accountSetup emails an account created from a shared invitation link
 	// the set-password link its address's owner chooses the password with.
 	accountSetup accountSetupSender
+	background   pluginkit.BackgroundTasks
 }
+
+// Drain waits for the invitation emails still being sent.
+func (s *DefaultService) Drain(ctx context.Context) error { return s.background.Drain(ctx) }
 
 // accountSetupSender emails a new account its set-password link
 // (plugincaps.AuthServicePort); false when no email can be sent.
@@ -239,8 +243,9 @@ func (s *DefaultService) deliverInvitation(ctx context.Context, inv *invtypes.In
 		return &invtypes.CreatedInvitation{Invitation: *inv, InviteURL: s.inviteURL(ctx, invitationTenant(ctx, inv), inv.Token)}
 	}
 	detached := tenant.DetachedScopeContext(ctx, "invitations", "send_email", tenant.FromContext(ctx))
-	safe.Go(detached, "erp.invitations.send_email", func(ctx context.Context) {
-		s.sendInvitationEmail(ctx, inv)
+	s.background.Go(func() {
+		defer logging.Recover(detached, "erp.invitations.send_email")
+		s.sendInvitationEmail(detached, inv)
 	})
 	return &invtypes.CreatedInvitation{Invitation: *inv, EmailQueued: true}
 }

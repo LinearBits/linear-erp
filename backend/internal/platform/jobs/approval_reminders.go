@@ -8,7 +8,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/approvalchain"
-	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	dbpkg "github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -20,7 +20,7 @@ import (
 // repository satisfies it).
 type approvalReminderStore interface {
 	List(ctx context.Context, entity string, filters map[string]any, limit, offset int32) ([]map[string]any, int64, error)
-	Update(ctx context.Context, entity string, id string, payload map[string]any) (map[string]any, error)
+	approvalUpdater
 }
 
 // scanApprovalReminders applies the scoped company's approval time limits
@@ -31,7 +31,7 @@ type approvalReminderStore interface {
 // (approval.reminded). Both are off by default. A till request a cashier
 // sent to a supervisor's device (POSApproval) is left alone: the till drops
 // it after its own few minutes, so nobody is reminded of a stale one.
-func scanApprovalReminders(ctx context.Context, repo approvalReminderStore, now time.Time) bool {
+func scanApprovalReminders(ctx context.Context, repo approvalReminderStore, txs dbpkg.TxManager, now time.Time) bool {
 	settings, err := workflowsettings.Load(ctx, repo, tenant.FromContext(ctx).CompanyID)
 	if err != nil {
 		logging.InfraEvent(ctx, slog.LevelWarn, "job.erp_monitors.approval_reminder_settings_failed", logging.ErrorAttr(err))
@@ -69,17 +69,7 @@ func scanApprovalReminders(ctx context.Context, repo approvalReminderStore, now 
 					expired++
 				}
 			case approvalchain.ReminderDue(row, remindEvery, now):
-				var reminded map[string]any
-				reminded, err = repo.Update(ctx, approvalchain.RequestEntity, id, pinToReadVersion(row, approvalchain.RemindedPatch(row, now)))
-				switch {
-				case apperr.IsConflict(err):
-					err = nil
-				case err == nil:
-					if reminded == nil {
-						reminded = row
-					}
-					err = approvalchain.PublishReminded(ctx, reminded)
-				}
+				err = updateAndPublish(ctx, repo, txs, row, approvalchain.RemindedPatch(row, now), approvalchain.PublishReminded)
 			default:
 				err = nil
 			}

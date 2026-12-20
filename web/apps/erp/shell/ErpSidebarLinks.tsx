@@ -13,6 +13,7 @@ import { subscribeAppLocation } from '@/lib/navigation/useAppLocation';
 import { ERP_PATHS, erpModulePath } from '@erp/erpPaths';
 import { hueForCategory, hueForName, initialsOf, type PlatformModule } from '@linearbits/sdk';
 import { humanize } from '@erp/kit/entity';
+import { CHORD_HINT_DELAY_MS, chordHint, ERP_NAV_CHORDS } from '@erp/kit/navChords';
 import {
   erpPrefsScopeKey,
   updateErpPrefs,
@@ -424,8 +425,14 @@ export function ModuleLink({
 }) {
   const Icon = module.icon;
   const href = resolveModuleScreenHref(module);
+  const chord = chordHint(ERP_NAV_CHORDS.find((c) => c.moduleId === module.id)?.key);
   return (
-    <SidebarTooltip label={module.title} enabled={showTooltips}>
+    <SidebarTooltip
+      label={module.title}
+      shortcut={chord}
+      enabled={showTooltips}
+      expandedDelayMs={chord && CHORD_HINT_DELAY_MS}
+    >
       <UnifiedLink
         href={href}
         exact={hasChildren && open}

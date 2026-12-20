@@ -69,6 +69,14 @@ func (m *TxManager) WithSerializableTx(ctx context.Context, fn db.TxFunc) error 
 	return m.execute(ctx, txExecutionPlan{run: WithSerializableTx, serializable: true}, fn)
 }
 
+// WithReadCommittedTx runs fn inside a READ COMMITTED transaction: see
+// [db.WithReadCommittedTx].
+func (m *TxManager) WithReadCommittedTx(ctx context.Context, fn db.TxFunc) error {
+	return m.execute(ctx, txExecutionPlan{run: func(ctx context.Context, pool db.Pool, fn func(pgx.Tx) error) error {
+		return WithTxRetryOptions(ctx, pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, fn)
+	}}, fn)
+}
+
 func (m *TxManager) execute(ctx context.Context, plan txExecutionPlan, fn db.TxFunc) error {
 	if tx := db.TxFromContext(ctx); tx != nil {
 		// Nested/join branch: fn participates in the outer transaction. Commit

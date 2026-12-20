@@ -10,6 +10,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/rolelevel"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -46,9 +47,14 @@ func cleanIDList(ids []string) []string {
 }
 
 // CreatePosStaff creates a till-only POS staff member (Employee + pos_only User
-// + company role assignment) with optional location/register restrictions. The
-// caller sets the PIN via Credentials.ChangeEmployeePINDirect immediately after.
-func (s *Service) CreatePosStaff(ctx context.Context, req types.CreatePosStaffRequest) (*types.CreatePosStaffResponse, error) {
+// + company role assignment) with optional location/register restrictions. setPIN
+// stores the new employee's PIN in the same transaction, so a refused PIN (one
+// already in use, say) leaves no account behind.
+func (s *Service) CreatePosStaff(
+	ctx context.Context,
+	req types.CreatePosStaffRequest,
+	setPIN func(ctx context.Context, employeeID string) error,
+) (*types.CreatePosStaffResponse, error) {
 	fullName := strings.TrimSpace(req.FullName)
 	if fullName == "" {
 		return nil, apperr.Validation("full_name is required")
@@ -60,6 +66,10 @@ func (s *Service) CreatePosStaff(ctx context.Context, req types.CreatePosStaffRe
 	resolved, err := tenant.ResolveScope(ctx, "", strings.TrimSpace(req.CompanyID))
 	if err != nil {
 		return nil, err
+	}
+	// pos_admin has no rank of its own: the account role it maps to is checked.
+	if !rolelevel.CanAssign(tenant.PolicyRole(resolved.Role), accountRole) {
+		return nil, apperr.Forbidden(types.ErrCannotAssignRole.Error())
 	}
 	tenantID := strings.TrimSpace(resolved.TenantID)
 	companyID := strings.TrimSpace(resolved.CompanyID)
@@ -119,7 +129,7 @@ func (s *Service) CreatePosStaff(ctx context.Context, req types.CreatePosStaffRe
 				return apperr.Internal("link POS staff employee", err)
 			}
 		}
-		return nil
+		return setPIN(txCtx, employeeID)
 	})
 	if err != nil {
 		return nil, err

@@ -140,6 +140,8 @@ export function ErpLayout({ children }: { readonly children: ReactNode }) {
     let hadConnection = false;
     const sub = connectErpWebSocket(handleErpWsEvent, (connected) => {
       if (connected) {
+        // Events sent while the socket was down are gone: read everything again.
+        if (hadConnection) invalidateErpResources('');
         hadConnection = true;
         setWsDisconnected(false);
       } else if (hadConnection) {

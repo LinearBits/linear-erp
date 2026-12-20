@@ -101,10 +101,14 @@ func StartArchivalJob(ctx context.Context, db dbpkg.Pool, cfg ArchivalConfig, he
 			slog.Int64("latency_ms", elapsed.Milliseconds()),
 			slog.Bool("had_failures", hadFailures),
 		)
-		// Only record success when no per-table failures occurred so readiness
-		// probes reflect partial archival failures rather than reporting healthy.
-		if health != nil && !hadFailures {
-			health.RecordSuccess("archival")
+		// A per-table failure fails the run, so readiness probes reflect partial
+		// archival failures rather than reporting healthy.
+		if health != nil {
+			if hadFailures {
+				health.RecordFailure("archival")
+			} else {
+				health.RecordSuccess("archival")
+			}
 		}
 	}
 
@@ -184,7 +188,7 @@ func runArchivalPass(ctx context.Context, db dbpkg.Pool, cfg ArchivalConfig, log
 			)
 			continue
 		}
-		archived, err := archiveTableBatch(ctx, db, base, archiveTable, cutoff)
+		archived, err := archiveOldRows(ctx, db, base, archiveTable, cutoff)
 		if err != nil {
 			logging.InfraEvent(
 				ctx, slog.LevelWarn, "job.archival.table_failed",
@@ -216,6 +220,19 @@ func archiveBatchFailure(ctx context.Context, event, step, base string, err erro
 		slog.String("table", base),
 	)
 	return 0, err
+}
+
+// archiveOldRows archives every old row of base, batch by batch, and returns how
+// many it moved: a single batch a run falls behind any table that gains more.
+func archiveOldRows(ctx context.Context, db dbpkg.Pool, base, archive string, cutoff time.Time) (int, error) {
+	total := 0
+	for {
+		archived, err := archiveTableBatch(ctx, db, base, archive, cutoff)
+		total += archived
+		if err != nil || archived < archivalBatchSize {
+			return total, err
+		}
+	}
 }
 
 // archiveTableBatch copies one batch of old rows from base to base_archive then deletes them.

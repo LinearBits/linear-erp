@@ -83,6 +83,12 @@ func (s *Store) CreateDeviceWithLimit(ctx context.Context, rec types.DeviceRecor
 	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, "pos:register:"+rec.TenantID+":"+rec.RegisterID); err != nil {
 		return fmt.Errorf("pos: lock register device capacity: %w", err)
 	}
+	// At repeatable read the lock alone does not reveal a device bound after
+	// this transaction's snapshot: with the register row written, the later of
+	// two concurrent binds fails to serialize, and its retry counts the first.
+	if _, err := tx.Exec(ctx, `UPDATE registers SET updated_at = updated_at WHERE id = $1 AND tenant_id::text = $2`, rec.RegisterID, rec.TenantID); err != nil {
+		return fmt.Errorf("pos: lock register for device bind: %w", err)
+	}
 	var count int
 	if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM pos_devices WHERE tenant_id = $1 AND register_id = $2 AND status = 'active'`, rec.TenantID, rec.RegisterID).Scan(&count); err != nil {
 		return fmt.Errorf("pos: count devices for register: %w", err)

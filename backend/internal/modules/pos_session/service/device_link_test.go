@@ -11,8 +11,11 @@ import (
 
 	"github.com/google/uuid"
 
+	typedrepo "github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	"github.com/LinearBits/linear-erp/internal/modules/pos_session/repository"
 	"github.com/LinearBits/linear-erp/internal/modules/pos_session/types"
+	"github.com/LinearBits/linear-erp/internal/platform/db"
+	"github.com/LinearBits/linear-erp/internal/testutil"
 )
 
 func TestGenerateDeviceLink_NumericRequiresRegisterAndMethod(t *testing.T) {
@@ -389,34 +392,27 @@ func TestCreateDeviceWithLimitSerializesConcurrentBinds(t *testing.T) {
 	svc, mr := newServiceForTest(t)
 	defer mr.Close()
 	ctx := context.Background()
-	start := make(chan struct{})
-	results := make(chan error, 2)
-	for range 2 {
-		go func() {
-			<-start
-			results <- svc.store.CreateDeviceWithLimit(ctx, types.DeviceRecord{
+	pool := testutil.OpenIntegrationPool(t, ctx)
+	registerID := uuid.NewString()
+	if _, err := pool.Exec(ctx, `INSERT INTO registers (id, tenant_id, company_id, name) VALUES ($1, $2, $3, 'Device limit')`, registerID, testTenantID, testCompanyID); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), `DELETE FROM registers WHERE id = $1`, registerID) })
+	txMgr := typedrepo.NewTxManager(pool)
+	bind := func() error {
+		return txMgr.WithTx(ctx, func(txCtx context.Context, _ db.Tx) error {
+			return svc.store.CreateDeviceWithLimit(txCtx, types.DeviceRecord{
 				ID: uuid.NewString(), TenantID: testTenantID, CompanyID: testCompanyID,
-				RegisterID: "reg-limit", Status: "active", BoundBy: "admin", BoundAt: time.Now().UTC(),
+				RegisterID: registerID, Status: "active", BoundBy: "admin", BoundAt: time.Now().UTC(),
 			}, 1)
-		}()
+		})
 	}
-	close(start)
-	var created, limited int
-	for range 2 {
-		switch err := <-results; {
-		case err == nil:
-			created++
-		case errors.Is(err, repository.ErrDeviceLimitReached):
-			limited++
-		default:
-			t.Fatalf("unexpected bind result: %v", err)
-		}
-	}
-	if created != 1 || limited != 1 {
-		t.Fatalf("created=%d limited=%d, want one of each", created, limited)
+	errs := testutil.RunWhileLocked(ctx, t, pool, "pos:register:"+testTenantID+":"+registerID, bind, bind)
+	if (errs[0] == nil) == (errs[1] == nil) || !errors.Is(errors.Join(errs...), repository.ErrDeviceLimitReached) {
+		t.Fatalf("two binds at a limit of one = %v, want one device and one refusal", errs)
 	}
 	var count int
-	if err := svc.store.Db.QueryRow(ctx, `SELECT COUNT(*) FROM pos_devices WHERE tenant_id = $1 AND register_id = $2 AND status = 'active'`, testTenantID, "reg-limit").Scan(&count); err != nil || count != 1 {
+	if err := svc.store.Db.QueryRow(ctx, `SELECT COUNT(*) FROM pos_devices WHERE tenant_id = $1 AND register_id = $2 AND status = 'active'`, testTenantID, registerID).Scan(&count); err != nil || count != 1 {
 		t.Fatalf("active device count=%d, error=%v", count, err)
 	}
 }

@@ -67,10 +67,12 @@ func logPoolCBFailure(ctx context.Context, event, step string, err error) {
 }
 
 // isClientSQLError returns true when Postgres answered cleanly and rejected a
-// query/statement solely due to missing rows (pgx.ErrNoRows) or caller/data
+// query/statement solely due to missing rows (pgx.ErrNoRows), caller/data
 // constraints (SQLSTATE class 22 data exceptions, class 23 integrity
-// constraint violations). Those are caller/application errors rather than
-// database outages, so they must not trip the circuit breaker.
+// constraint violations, P0001 raised by a trigger), a statement it would not
+// run (class 42) or a concurrent writer (40001: statements run at repeatable
+// read). Those are caller/application errors rather than database outages, so
+// they must not trip the circuit breaker.
 func isClientSQLError(err error) bool {
 	if err == nil {
 		return false
@@ -80,8 +82,11 @@ func isClientSQLError(err error) bool {
 	}
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && len(pgErr.Code) >= 2 {
-		cls := pgErr.Code[:2]
-		return cls == "22" || cls == "23"
+		switch pgErr.Code[:2] {
+		case "22", "23", "42":
+			return true
+		}
+		return pgErr.Code == "40001" || pgErr.Code == "P0001"
 	}
 	return false
 }

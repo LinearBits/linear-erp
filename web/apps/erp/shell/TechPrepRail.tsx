@@ -36,13 +36,18 @@ import type { PlatformModule } from '@linearbits/sdk';
 import { isExtendedFeatureFlagEnabled } from '@/lib/featureFlags';
 import { shortcutHint } from '@/lib/utils/keyboard';
 import { useSiteConfig } from '@/platform/config/siteConfigContext';
+import { CHORD_HINT_DELAY_MS, chordHint } from '@erp/kit/navChords';
+import { ErpChordHud } from './ErpChordHud';
 import { GuestSignIn } from './GuestSignIn';
 import { ErpSidebarHelpPopover } from './ErpSidebarHelpPopover';
 import { LearnSectionSlot, UnifiedLink } from './ErpSidebarLinks';
 import { ProductSwitcher } from './ProductSwitcher';
+import { useNavChords } from './useNavChords';
 
 interface TrackNavItem {
   readonly id: string;
+  /** Letter pressed after `g` to open this item; unique within a product's rail. */
+  readonly chord: string;
   readonly label: string;
   readonly href: string;
   readonly icon: LucideIcon;
@@ -77,10 +82,26 @@ function isPlansDojosActive(pathname: string, search: string): boolean {
 }
 
 const TECH_PREP_CORE_ITEMS: readonly TrackNavItem[] = [
-  { id: 'dashboard', label: 'Dashboard', href: '/learn', exact: true, icon: Home, hue: 'teal' },
-  { id: 'full-stack', label: 'Full-Stack Hub', href: '/learn/tech', icon: Cpu, hue: 'cyan' },
+  {
+    id: 'dashboard',
+    chord: 'h',
+    label: 'Dashboard',
+    href: '/learn',
+    exact: true,
+    icon: Home,
+    hue: 'teal',
+  },
+  {
+    id: 'full-stack',
+    chord: 'f',
+    label: 'Full-Stack Hub',
+    href: '/learn/tech',
+    icon: Cpu,
+    hue: 'cyan',
+  },
   {
     id: 'dsa-studio',
+    chord: 'p',
     label: 'DSA & Coding',
     href: '/learn/studio',
     alias: '/workspace',
@@ -89,6 +110,7 @@ const TECH_PREP_CORE_ITEMS: readonly TrackNavItem[] = [
   },
   {
     id: 'system-design',
+    chord: 's',
     label: 'System Design',
     href: '/learn/map/design',
     icon: Network,
@@ -97,9 +119,10 @@ const TECH_PREP_CORE_ITEMS: readonly TrackNavItem[] = [
 ];
 
 const TECH_PREP_STUDY_ITEMS: readonly TrackNavItem[] = [
-  { id: 'courses', label: 'Courses', href: '/learn/map', icon: Compass, hue: 'cyan' },
+  { id: 'courses', chord: 'c', label: 'Courses', href: '/learn/map', icon: Compass, hue: 'cyan' },
   {
     id: 'company-prep',
+    chord: 'o',
     label: 'Company Prep',
     href: '/learn/plans?practiceView=companies',
     alias: '/company-prep',
@@ -109,6 +132,7 @@ const TECH_PREP_STUDY_ITEMS: readonly TrackNavItem[] = [
   },
   {
     id: 'plans-dojos',
+    chord: 'l',
     label: 'Plans & Dojos',
     href: '/learn/plans?practiceView=sets',
     aliases: ['/learn/dojo', '/learn/dojo/duel', '/learn/dojo/quiz'],
@@ -118,6 +142,7 @@ const TECH_PREP_STUDY_ITEMS: readonly TrackNavItem[] = [
   },
   {
     id: 'memory-system',
+    chord: 'm',
     label: 'Memory System',
     href: '/learn/memory',
     aliases: [
@@ -137,15 +162,24 @@ const TECH_PREP_STUDY_ITEMS: readonly TrackNavItem[] = [
 const CAREER_OVERVIEW_ITEMS: readonly TrackNavItem[] = [
   {
     id: 'jobs-home',
+    chord: 'h',
     label: 'Linear Jobs',
     href: '/jobs',
     exact: true,
     icon: Briefcase,
     hue: 'teal',
   },
-  { id: 'jobs-search', label: 'Find Jobs', href: '/jobs/search', icon: Search, hue: 'teal' },
+  {
+    id: 'jobs-search',
+    chord: 'f',
+    label: 'Find Jobs',
+    href: '/jobs/search',
+    icon: Search,
+    hue: 'teal',
+  },
   {
     id: 'jobs-companies',
+    chord: 'c',
     label: 'Companies',
     href: '/jobs/companies',
     icon: Building2,
@@ -156,6 +190,7 @@ const CAREER_OVERVIEW_ITEMS: readonly TrackNavItem[] = [
 const CAREER_WORKSPACE_ITEMS: readonly TrackNavItem[] = [
   {
     id: 'jobs-resumes',
+    chord: 'r',
     label: 'Résumés',
     href: '/jobs/resumes',
     aliases: ['/jobs/resume-parser', '/jobs/resume-parser/templates'],
@@ -164,6 +199,7 @@ const CAREER_WORKSPACE_ITEMS: readonly TrackNavItem[] = [
   },
   {
     id: 'jobs-pipeline',
+    chord: 'p',
     label: 'Pipeline',
     href: '/jobs/pipeline',
     exact: true,
@@ -172,6 +208,7 @@ const CAREER_WORKSPACE_ITEMS: readonly TrackNavItem[] = [
   },
   {
     id: 'jobs-inbox',
+    chord: 'i',
     label: 'Inbox',
     href: '/jobs/pipeline/inbox',
     icon: Inbox,
@@ -179,6 +216,7 @@ const CAREER_WORKSPACE_ITEMS: readonly TrackNavItem[] = [
   },
   {
     id: 'jobs-interviews',
+    chord: 'v',
     label: 'Interviews',
     href: '/jobs/pipeline/interviews',
     icon: CalendarClock,
@@ -186,6 +224,7 @@ const CAREER_WORKSPACE_ITEMS: readonly TrackNavItem[] = [
   },
   {
     id: 'jobs-scheduler',
+    chord: 's',
     label: 'Scheduler',
     href: '/jobs/pipeline/scheduler',
     icon: CalendarCheck2,
@@ -193,6 +232,7 @@ const CAREER_WORKSPACE_ITEMS: readonly TrackNavItem[] = [
   },
   {
     id: 'jobs-ai-apply',
+    chord: 'a',
     label: 'AI Apply',
     href: '/jobs/apply/ai',
     icon: Bot,
@@ -200,6 +240,7 @@ const CAREER_WORKSPACE_ITEMS: readonly TrackNavItem[] = [
   },
   {
     id: 'jobs-writing-kit',
+    chord: 'w',
     label: 'Writing Kit',
     href: '/jobs/apply/profile',
     icon: PenTool,
@@ -207,6 +248,7 @@ const CAREER_WORKSPACE_ITEMS: readonly TrackNavItem[] = [
   },
   {
     id: 'jobs-market',
+    chord: 'm',
     label: 'Comp Lab',
     href: '/jobs/market',
     icon: Banknote,
@@ -214,6 +256,7 @@ const CAREER_WORKSPACE_ITEMS: readonly TrackNavItem[] = [
   },
   {
     id: 'jobs-employer',
+    chord: 'e',
     label: 'Employers',
     href: '/jobs/employer',
     icon: Building2,
@@ -221,6 +264,7 @@ const CAREER_WORKSPACE_ITEMS: readonly TrackNavItem[] = [
   },
   {
     id: 'jobs-work-search',
+    chord: 'k',
     label: 'Work search',
     href: '/jobs/work-search',
     icon: Rocket,
@@ -228,6 +272,7 @@ const CAREER_WORKSPACE_ITEMS: readonly TrackNavItem[] = [
   },
   {
     id: 'jobs-settings',
+    chord: 't',
     label: 'Settings',
     href: '/jobs/settings',
     icon: Settings,
@@ -251,7 +296,12 @@ function RailItemLink({
   const Icon = item.icon;
   const exactForCourses = item.id === 'courses' && currentPath.startsWith('/learn/map/design');
   return (
-    <SidebarTooltip label={item.label} enabled={showTooltips}>
+    <SidebarTooltip
+      label={item.label}
+      shortcut={chordHint(item.chord)}
+      enabled={showTooltips}
+      expandedDelayMs={CHORD_HINT_DELAY_MS}
+    >
       <UnifiedLink
         href={item.href}
         exact={Boolean(item.exact || exactForCourses)}
@@ -358,9 +408,14 @@ export function TechPrepRail({
         { id: 'tech-prep', label: 'Tech Prep', items: coreLearnItems },
         { id: 'study-hub', label: 'Practice & Memory', items: studyLearnItems },
       ].filter((section) => section.items.length > 0);
+  const chords = activeSections.flatMap((section) =>
+    section.items.map(({ chord, label, href }) => ({ key: chord, label, href })),
+  );
+  const { pending: chordPending } = useNavChords(chords);
 
   return (
     <div className="flex h-full min-h-0 flex-col">
+      <ErpChordHud pending={chordPending} chords={chords} />
       {(hasLearn || hasCareer) && (
         <ProductSwitcher
           activeProduct={isCareer ? 'jobs' : 'learn'}

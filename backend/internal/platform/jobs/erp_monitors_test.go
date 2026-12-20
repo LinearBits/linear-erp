@@ -46,7 +46,7 @@ func TestRunERPMonitors_EmitsInvoiceOverdue(t *testing.T) {
 	pub := &DomainEventPublisher{Outbox: rec}
 	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})
 
-	if RunERPMonitors(ctx, repo, pub, nil) {
+	if RunERPMonitors(ctx, repo, nil, pub, nil) {
 		t.Fatal("expected no failures")
 	}
 	got := map[string]events.Event{}
@@ -76,7 +76,7 @@ func TestRunERPMonitors_EmitsTaskOverdue(t *testing.T) {
 
 	rec := &monitorEventRecorder{}
 	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})
-	if RunERPMonitors(ctx, repo, &DomainEventPublisher{Outbox: rec}, nil) {
+	if RunERPMonitors(ctx, repo, nil, &DomainEventPublisher{Outbox: rec}, nil) {
 		t.Fatal("expected no failures")
 	}
 	var ids []string
@@ -110,7 +110,7 @@ func TestRunERPMonitors_ExpiresPromotions(t *testing.T) {
 
 	rec := &monitorEventRecorder{}
 	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})
-	if RunERPMonitors(ctx, repo, &DomainEventPublisher{Outbox: rec}, nil) {
+	if RunERPMonitors(ctx, repo, nil, &DomainEventPublisher{Outbox: rec}, nil) {
 		t.Fatal("expected no failures")
 	}
 	var ids []string
@@ -144,7 +144,7 @@ func TestRunERPMonitors_ExpiresMemberships(t *testing.T) {
 
 	rec := &monitorEventRecorder{}
 	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})
-	if RunERPMonitors(ctx, repo, &DomainEventPublisher{Outbox: rec}, nil) {
+	if RunERPMonitors(ctx, repo, nil, &DomainEventPublisher{Outbox: rec}, nil) {
 		t.Fatal("expected no failures")
 	}
 	var ids []string
@@ -176,8 +176,8 @@ func TestRunERPMonitors_OverdueEventsCarryDailyDedupKey(t *testing.T) {
 	pub := &DomainEventPublisher{Outbox: rec}
 	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})
 
-	RunERPMonitors(ctx, repo, pub, nil)
-	RunERPMonitors(ctx, repo, pub, nil)
+	RunERPMonitors(ctx, repo, nil, pub, nil)
+	RunERPMonitors(ctx, repo, nil, pub, nil)
 
 	if len(rec.events) != 2 {
 		t.Fatalf("recorded %d events, want one per run", len(rec.events))

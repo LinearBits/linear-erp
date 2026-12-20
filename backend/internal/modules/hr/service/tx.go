@@ -6,6 +6,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 func (s *DefaultService) withTx(ctx context.Context, fn db.TxFunc) error {
@@ -13,6 +14,22 @@ func (s *DefaultService) withTx(ctx context.Context, fn db.TxFunc) error {
 }
 
 func leaveRequestLockKey(employeeID string) string { return "leave_request:" + employeeID }
+
+// lockAttendance serializes the attendance writes of an employee. Transactions
+// run at repeatable read, where the lock alone does not reveal a shift that
+// another transaction recorded after this one's snapshot. With the employee row
+// written, the later of two concurrent writes fails to serialize instead; its
+// transaction is retried and then sees the first shift.
+func lockAttendance(ctx context.Context, employeeID string) error {
+	if err := lockKey(ctx, "attendance:"+employeeID); err != nil {
+		return err
+	}
+	if _, err := db.TxFromContext(ctx).Exec(ctx, `UPDATE employees SET updated_at = updated_at WHERE id = $1 AND tenant_id::text = $2`,
+		employeeID, tenant.FromContext(ctx).TenantID); err != nil {
+		return fmt.Errorf("lock employee attendance: %w", err)
+	}
+	return nil
+}
 
 // lockKey serializes a critical section on key: the transaction-scoped
 // advisory lock is held until the caller's transaction ends.

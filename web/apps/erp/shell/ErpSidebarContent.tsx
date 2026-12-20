@@ -27,6 +27,7 @@ import { shortcutHint } from '@/lib/utils/keyboard';
 import { ERP_PATHS } from '@erp/erpPaths';
 import { hueForCategory } from '@linearbits/sdk';
 import { updateErpPrefs, useErpPrefs, withFoldToggled } from '@erp/hooks/useErpPrefs';
+import { CHORD_HINT_DELAY_MS, chordHint } from '@erp/kit/navChords';
 import { useErpBootstrap, useErpCan } from '@erp/hooks/useErpSession';
 import { useErpViewerAccess } from '@erp/hooks/useErpViewerAccess';
 import { useErpWorkspaces } from '@erp/hooks/useErpWorkspaces';
@@ -411,7 +412,12 @@ export function ErpSidebarContent({
           <>
             {learnSlot && learnTop && <LearnSectionSlot>{learnSlot}</LearnSectionSlot>}
             <div className={cn('flex flex-col gap-0.5', collapsed && 'items-center')}>
-              <SidebarTooltip label="Home" enabled={showTooltips}>
+              <SidebarTooltip
+                label="Home"
+                shortcut={chordHint('h')}
+                enabled={showTooltips}
+                expandedDelayMs={CHORD_HINT_DELAY_MS}
+              >
                 <UnifiedLink
                   href={ERP_PATHS.workspace}
                   alias={ERP_PATHS.home}
@@ -427,7 +433,12 @@ export function ErpSidebarContent({
                 </UnifiedLink>
               </SidebarTooltip>
               {!isGuest && (
-                <SidebarTooltip label="Apps" enabled={showTooltips}>
+                <SidebarTooltip
+                  label="Apps"
+                  shortcut={chordHint('a')}
+                  enabled={showTooltips}
+                  expandedDelayMs={CHORD_HINT_DELAY_MS}
+                >
                   <UnifiedLink
                     href={ERP_PATHS.apps}
                     exact

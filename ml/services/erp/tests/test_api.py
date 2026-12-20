@@ -242,3 +242,17 @@ def test_dispose_engine_is_noop_when_uninitialized_and_disposes_when_cached(
     db.dispose_engine()
     fake_engine.dispose.assert_called_once()
     assert db.get_engine.cache_info().currsize == 0
+
+
+def test_oversized_body_is_refused() -> None:
+    from linearml_erp.api.app import MAX_REQUEST_BYTES
+
+    client = TestClient(create_app())
+
+    response = client.post(
+        "/predict/customer.churn",
+        content=b" " * (MAX_REQUEST_BYTES + 1),
+        headers={"Content-Type": "application/json"},
+    )
+
+    assert response.status_code == 413

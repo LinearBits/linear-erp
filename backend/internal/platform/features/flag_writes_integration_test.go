@@ -13,7 +13,6 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/adapters/repository"
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
-	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	"github.com/LinearBits/linear-erp/internal/platform/entityregistry"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -30,24 +29,24 @@ func TestSetCompanyFlags_ConcurrentSavesKeepBothFlagsInPostgres(t *testing.T) {
 	t.Run("read committed", func(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		defer cancel()
-		runConcurrentFlagSaves(t, ctx, testutil.OpenIntegrationPool(t, ctx), 4)
+		cfg, err := pgxpool.ParseConfig(testutil.RequireIntegrationDB(t))
+		if err != nil {
+			t.Fatal(err)
+		}
+		cfg.ConnConfig.RuntimeParams["default_transaction_isolation"] = "read committed"
+		pool, err := pgxpool.NewWithConfig(ctx, cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(pool.Close)
+		runConcurrentFlagSaves(t, ctx, pool, 4)
 	})
 	// Production pools run at repeatable read: a save that waited for the
 	// row lock fails with a serialization error and the transaction retries.
 	t.Run("repeatable read", func(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		defer cancel()
-		cfg, err := pgxpool.ParseConfig(testutil.RequireIntegrationDB(t))
-		if err != nil {
-			t.Fatal(err)
-		}
-		db.ApplyDefaultRuntimeParams(cfg.ConnConfig.RuntimeParams, 0)
-		pool, err := pgxpool.NewWithConfig(ctx, cfg)
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(pool.Close)
-		runConcurrentFlagSaves(t, ctx, pool, 3)
+		runConcurrentFlagSaves(t, ctx, testutil.OpenIntegrationPool(t, ctx), 3)
 	})
 }
 
