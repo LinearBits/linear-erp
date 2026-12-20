@@ -1,33 +1,32 @@
 import { matchNavQuery } from './navSearch';
 import {
+  areBackendCodesEnabled,
   hueForCategory,
-  type EntitySurface,
   type ModuleHue,
   type ModulePage,
-  type PlatformModule,
 } from '@linearbits/sdk';
 import { matchPath } from 'react-router-dom';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpScreenRef } from '@erp/hooks/useErpPrefs';
 import { humanize } from '@erp/kit/entity';
-import { areBackendCodesEnabled } from './moduleRegistry';
+import type { ErpEntityMenu, ErpModuleMenu } from '@erp/kit/moduleMenu';
 
-export interface ErpScreenEntry {
+export interface ErpScreenEntry<E extends ErpEntityMenu = ErpEntityMenu> {
   readonly to: string;
   readonly href: string;
   readonly label: string;
-  readonly module: PlatformModule;
+  readonly module: ErpModuleMenu;
   readonly hue: ModuleHue;
   readonly hint?: string | undefined;
   readonly page?: ModulePage | undefined;
-  readonly surface?: EntitySurface | undefined;
+  readonly surface?: E | undefined;
 }
 
 type Can = (permission: string | undefined) => boolean;
-type CanViewPage = (module: PlatformModule, page: ModulePage) => boolean;
+type CanViewPage = (module: ErpModuleMenu, page: ModulePage) => boolean;
 
 function pageAvailable(
-  module: PlatformModule,
+  module: ErpModuleMenu,
   page: ModulePage,
   can: Can,
   enabled: ReadonlySet<string> | undefined,
@@ -41,7 +40,7 @@ function pageAvailable(
 }
 
 export function moduleLandingAvailable(
-  module: PlatformModule,
+  module: ErpModuleMenu,
   can: Can,
   enabled: ReadonlySet<string> | undefined,
   canViewPage?: CanViewPage,
@@ -51,7 +50,7 @@ export function moduleLandingAvailable(
 }
 
 export function savedScreenAvailable(
-  module: PlatformModule,
+  module: ErpModuleMenu,
   pathname: string,
   can: Can,
   enabled: ReadonlySet<string> | undefined,
@@ -108,7 +107,7 @@ export function savedScreenContext(
 }
 
 /** Resolves the browser URL (`href`) for a module landing screen or sub-page. */
-export function resolveModuleScreenHref(module: PlatformModule, page?: ModulePage): string {
+export function resolveModuleScreenHref(module: ErpModuleMenu, page?: ModulePage): string {
   if (page?.href) return page.href;
   if (module.basePath && !isErpOnlyHref(module.basePath)) {
     if (!page || page.path === '') return module.basePath;
@@ -126,7 +125,7 @@ export function resolveModuleScreenHref(module: PlatformModule, page?: ModulePag
 const DERIVED_APP_ROOTS: ReadonlySet<string> = new Set(['/jobs']);
 
 /** The app URL a module owns outside `/erp`: its `basePath`, else a `/jobs` first page. */
-export function moduleAppRoot(module: PlatformModule): string | undefined {
+export function moduleAppRoot(module: ErpModuleMenu): string | undefined {
   if (module.basePath && !isErpOnlyHref(module.basePath)) return module.basePath;
   const first = module.pages?.[0]?.href;
   return first && DERIVED_APP_ROOTS.has(first) ? first : undefined;
@@ -138,17 +137,17 @@ export function isErpOnlyHref(href: string): boolean {
 }
 
 /** True when the module's landing screen is a native Learn or Jobs URL rather than an `/erp` screen. */
-export function opensOutsideErp(module: PlatformModule): boolean {
+export function opensOutsideErp(module: ErpModuleMenu): boolean {
   return !isErpOnlyHref(resolveModuleScreenHref(module));
 }
 
 /** A module's screens the viewer may open, pages first, then entity surfaces. */
-export function moduleScreens(
-  module: PlatformModule,
+export function moduleScreens<E extends ErpEntityMenu>(
+  module: ErpModuleMenu<E>,
   can: Can,
   enabled: ReadonlySet<string> | undefined,
-  canViewPage?: (module: PlatformModule, page: ModulePage) => boolean,
-): ErpScreenEntry[] {
+  canViewPage?: CanViewPage,
+): ErpScreenEntry<E>[] {
   const hue = hueForCategory(module.category);
   const pages = (module.pages ?? [])
     .filter(
@@ -184,11 +183,11 @@ export function moduleScreens(
 
 /** Screens whose module or own title contains `query`; a module match lists all its screens. */
 export function searchScreens(
-  modules: readonly PlatformModule[],
+  modules: readonly ErpModuleMenu[],
   can: Can,
   enabled: ReadonlySet<string> | undefined,
   query: string,
-  canViewPage?: (module: PlatformModule, page: ModulePage) => boolean,
+  canViewPage?: CanViewPage,
 ): ErpScreenEntry[] {
   const matches = matchNavQuery(query);
   return modules.flatMap((module) => {

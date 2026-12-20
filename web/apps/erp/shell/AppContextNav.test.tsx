@@ -29,11 +29,11 @@ vi.mock('./launcherApps', async (importOriginal) => {
   return { ...actual, useLauncherApps: () => mocks.apps };
 });
 
-vi.mock('./moduleRegistry', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('./moduleRegistry')>();
+vi.mock('./moduleMenu', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./moduleMenu')>();
   return {
     ...actual,
-    get ERP_MODULES() {
+    get ERP_MENU() {
       return mocks.modules;
     },
   };

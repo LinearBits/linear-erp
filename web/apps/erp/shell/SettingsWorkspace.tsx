@@ -12,7 +12,7 @@ import {
 import { useErpBootstrap, useErpCan, useErpCompany } from '@erp/hooks/useErpSession';
 import { useErpViewerAccess } from '@erp/hooks/useErpViewerAccess';
 import { applicationConfiguration } from './applicationConfiguration';
-import { ERP_MODULES } from './moduleRegistry';
+import { ERP_MENU } from './moduleMenu';
 import { savedScreenAvailable } from './screens';
 
 const ROOT = erpModulePath('settings');
@@ -96,10 +96,10 @@ export function SettingsWorkspace() {
     };
   }, []);
   const configuration = useMemo(
-    () => applicationConfiguration(ERP_MODULES, { ...viewer, can, enabled: data?.enabledModules }),
+    () => applicationConfiguration(ERP_MENU, { ...viewer, can, enabled: data?.enabledModules }),
     [viewer, can, data?.enabledModules],
   );
-  const settingsModule = ERP_MODULES.find((module) => module.id === 'settings');
+  const settingsModule = ERP_MENU.find((module) => module.id === 'settings');
   const destinations = (links: readonly (readonly [string, string])[]): Destination[] =>
     links.flatMap(([path, title]) => {
       const href = erpModulePath('settings', path);

@@ -14,7 +14,7 @@ the rail, from Home, and from the ⌘K palette's **Apps** command), and as the *
 the brand in the shell header (`shell/AppLauncherMenu.tsx`) on every Learn, Jobs and ERP page and in
 the admin console, which the host mounts through `AppLauncherEntry`. A tile opens its app in place;
 a host that must check before leaving (the admin console's unsaved-changes guard) passes `onOpen`.
-An app appears in the launcher as soon as its `module.ts` is discovered; there is no launcher list
+An app appears in the launcher once `make menu` has read its `module.ts`; there is no launcher list
 to edit.
 
 - **Who sees what.** Guests see only the apps that open without a sign-in wall. Administrators also
@@ -101,7 +101,7 @@ and permissions in the owning module. Approval screens start in Review and keep 
 
 ## Adding an ERP domain
 
-Create `web/src/modules/<domain>/<id>/module.ts` with a default export using `defineModule` from `@linearbits/sdk` (or scaffold it with `npm --prefix web run new-extension -- <id> "Title" --erp <suite>`). The registry discovers it by glob, so there is no central table to edit:
+Create `web/src/modules/<domain>/<id>/module.ts` with a default export using `defineModule` from `@linearbits/sdk` (or scaffold it with `npm --prefix web run new-extension -- <id> "Title" --erp <suite>`). The registry discovers it by glob, so there is no central table to edit; run `make menu` to add it to the sidebar and launcher:
 
 ```ts
 import { Coins } from 'lucide-react';
@@ -185,6 +185,12 @@ directory. Links resolve against the active suite, enabled apps, and route permi
 - **Unified drop-in discovery.** Every in-tree module in `web/src/modules/<domain>/<id>/module.ts`
   is discovered directly by `shell/moduleRegistry.ts` (and `lib/extensions/inTreeModules.ts` for
   Learn-shell surfaces). See [Extending Linear Pad](https://github.com/LinearBits/linear-bits/blob/main/docs/EXTENDING.md#in-tree-platform-modules).
+- **Menu data is generated.** The sidebar, app launcher and `⌘K` palette load on every Learn and
+  Jobs page, so they read `shell/moduleMenu.ts`: titles, icons, page paths and permissions, without
+  entity fields, actions or API clients. `make menu` writes `shell/moduleMenu.generated.ts` from the
+  `module.ts` files; run it after adding a module or changing its menu, pages or entity titles
+  (`make generated` and `shell/moduleMenu.test.ts` fail on drift). Only `ErpRouterShell.tsx` and
+  `ErpRoutes.tsx` may import `shell/moduleRegistry.ts` (`scripts/check-arch.mjs`).
 - **List filter and sort keys** come from `backend/docs/openapi-metadata.json`, split by owning
   suite (`entity_suites`) into `kit/fields/<suite>.generated.ts` by
   `node scripts/generators/build-erp-fields.mjs` (`--check` fails on drift). A

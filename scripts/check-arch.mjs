@@ -7,7 +7,9 @@
  *  2. Module isolation: modules/<domain>/<id>/ must not import sibling modules,
  *     @erp/shell, or escape the module directory via relative imports.
  *  3. erpPlatform/ isolation: must not import @erp/shell or modules/.
- *  4. Host seams only: `@/` imports stay within @/lib, @/platform, @/design and
+ *  4. Entity definitions stay off Learn and Jobs pages: only the ERP routes
+ *     import shell/moduleRegistry.ts; the shared shell reads shell/moduleMenu.ts.
+ *  5. Host seams only: `@/` imports stay within @/lib, @/platform, @/design and
  *     @/shell (AGENTS.md); older imports are frozen in hostImportBaseline.json.
  *
  * Zero circular imports, the shrink-only file-size ratchet and the frozen-import
@@ -57,6 +59,12 @@ const APP_LAYER_ORDER = {
   ErpApp: 6,
 };
 
+const MODULE_REGISTRY = 'apps/erp/shell/moduleRegistry.ts';
+const MODULE_REGISTRY_IMPORTERS = new Set([
+  'apps/erp/shell/ErpRouterShell.tsx',
+  'apps/erp/shell/ErpRoutes.tsx',
+]);
+
 function isProductionFile(rel) {
   if (rel.endsWith('.d.ts')) return false;
   if (/\.(test|spec)\.[jt]sx?$/.test(rel)) return false;
@@ -84,6 +92,12 @@ function checkFile({ rel, imports }) {
 
   for (const { spec, target: targetRel } of imports) {
     if (!targetRel || targetRel === rel) continue;
+
+    if (targetRel === MODULE_REGISTRY && !MODULE_REGISTRY_IMPORTERS.has(rel)) {
+      violations.push(
+        `${rel}: loads every entity definition via ${spec}; read shell/moduleMenu.ts instead`,
+      );
+    }
 
     if (srcAppLayer) {
       if (targetRel.startsWith('modules/')) {

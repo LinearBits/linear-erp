@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
+  areBackendCodesEnabled,
   ERP_SUITE_METADATA,
   ERP_SUITES,
   moduleBackendCodes,
@@ -14,15 +15,8 @@ import { isLegacyLearnPathname, pagePath, parsePageFromPathname } from '@/lib/na
 import { JOBS_LINK_PATHS, jobsLink, type JobsLinkPage } from '@/lib/navigation/jobsRoute';
 import { ERP_PATHS } from '@erp/erpPaths';
 import { isSortable } from '@erp/kit/sortFields';
-import {
-  areBackendCodesEnabled,
-  ERP_ALL_MODULES,
-  ERP_MODULES,
-  filterErpModulesBySuites,
-  isErpModuleEnabled,
-  mergeErpModules,
-  moduleNeedsErpRuntime,
-} from './moduleRegistry';
+import { filterErpModulesBySuites, isErpModuleEnabled, mergeErpModules } from './moduleMenu';
+import { ERP_ALL_MODULES, ERP_MODULES, moduleNeedsErpRuntime } from './moduleRegistry';
 
 const JOBS_HREFS = new Set(Object.keys(JOBS_LINK_PATHS).map((k) => jobsLink(k as JobsLinkPage)));
 const MEMORY_HUB_HREFS = new Set([

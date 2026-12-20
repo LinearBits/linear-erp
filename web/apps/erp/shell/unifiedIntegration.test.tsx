@@ -19,7 +19,8 @@ import {
   updateErpPrefs,
   withSidebarBehavior,
 } from '@erp/hooks/useErpPrefs';
-import { ERP_MODULES, groupErpModules } from './moduleRegistry';
+import { groupErpModules } from './moduleMenu';
+import { ERP_MODULES } from './moduleRegistry';
 
 const navMock = vi.hoisted(() => ({
   navigateToAppUrl: vi.fn(),

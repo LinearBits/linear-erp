@@ -29,10 +29,10 @@ import {
   SidebarGroup,
   type SidebarBehavior,
 } from '@linearbits/sdk/ui';
-import type { PlatformModule } from '@linearbits/sdk';
 import { isExtendedFeatureFlagEnabled } from '@/lib/featureFlags';
 import { shortcutHint } from '@/lib/utils/keyboard';
 import { useSiteConfig } from '@/platform/config/siteConfigContext';
+import type { ErpModuleMenu } from '@erp/kit/moduleMenu';
 import { ErpChordHud } from './ErpChordHud';
 import { GuestSignIn } from './GuestSignIn';
 import { ErpSidebarHelpPopover } from './ErpSidebarHelpPopover';
@@ -309,10 +309,10 @@ export function TechPrepRail({
   readonly currentPath: string;
   readonly navRef: React.RefObject<HTMLElement | null>;
   readonly learnSlot: ReactNode;
-  readonly modules: readonly PlatformModule[];
+  readonly modules: readonly ErpModuleMenu[];
   readonly canViewPage: (
-    module: PlatformModule,
-    page: NonNullable<PlatformModule['pages']>[number],
+    module: ErpModuleMenu,
+    page: NonNullable<ErpModuleMenu['pages']>[number],
   ) => boolean;
   readonly canOpenAdmin: boolean;
   readonly canLaunchPlatformAdmin: boolean;

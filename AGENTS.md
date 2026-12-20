@@ -8,7 +8,7 @@ This repository owns the Linear ERP suite:
 - `web/apps/erp/`, `web/erpPlatform/`, `web/modules/`: the ERP shell, platform console and domain modules (`@erp/*`, `@erp-platform/*`)
 - `packages/erp-shared/`: generated RBAC maps and shared schema contracts
 - `addons/`: the ERP's data add-ons `@linearbits/industry-packs`, `@linearbits/label-templates` and `@linearbits/locale-egypt` (`@linearbits/sdk/addon` manifests), mounted into the host build from their `src/`
-- `scripts/generators/`: `build-erp-packs.mjs` (add-on data embedded in the Go build and seed) and `build-erp-fields.mjs` (per-suite list field kits); run `make generated` to check both
+- `scripts/generators/`: `build-erp-packs.mjs` (add-on data embedded in the Go build and seed), `build-erp-fields.mjs` (per-suite list field kits) and `build-erp-menu.mjs` (sidebar and launcher data; run `make menu` after changing a module's menu, pages or entity titles); run `make generated` to check them
 - `ml/services/erp/`: the ERP ML service
 
 ## Task → skill routing

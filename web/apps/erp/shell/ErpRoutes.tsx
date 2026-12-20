@@ -2,6 +2,7 @@ import { Suspense, useEffect, useMemo, type ReactElement, type ReactNode } from 
 import { Link, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { Building2, Lock, PlugZap, SearchX } from 'lucide-react';
 import {
+  areBackendCodesEnabled,
   hueForCategory,
   isPersonalReady,
   type ModulePage,
@@ -36,12 +37,8 @@ import {
 import { useErpViewerAccess } from '@erp/hooks/useErpViewerAccess';
 import { useErpWorkspaces } from '@erp/hooks/useErpWorkspaces';
 import { ErpRuntimeUnavailable, useErpRuntimeMounted } from './erpRuntime';
-import {
-  areBackendCodesEnabled,
-  ERP_MODULES,
-  isErpModuleEnabled,
-  moduleNeedsErpRuntime,
-} from './moduleRegistry';
+import { isErpModuleEnabled } from './moduleMenu';
+import { ERP_MODULES, moduleNeedsErpRuntime } from './moduleRegistry';
 import { AppsPage } from './AppsPage';
 import { lazyPage } from './lazyPage';
 import { ErpHome } from './ErpHome';

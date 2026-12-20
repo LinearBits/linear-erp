@@ -88,7 +88,7 @@ This repository contains the modular Enterprise / ERP suite (`github.com/LinearB
 | `backend/` | Standalone Go module (`github.com/LinearBits/linear-erp`) implementing `github.com/LinearBits/linear-bits/shared/erpcontract.Runtime` and self-registering via `erpcontract.RegisterProvider` in `init()`. |
 | `packages/erp-shared/` | Generated ERP resource/action RBAC maps and shared schema contracts. |
 | `addons/` | ERP data add-ons (`industry-packs`, `label-templates`, `locale-egypt`), declared with `@linearbits/sdk/addon` and mounted into the host build from their `src/`. |
-| `scripts/generators/` | `build-erp-packs.mjs` embeds the add-ons' data in the Go build and seed; `build-erp-fields.mjs` splits list field metadata into `web/apps/erp/kit/fields/`. `make generated` checks both for drift. |
+| `scripts/generators/` | `build-erp-packs.mjs` embeds the add-ons' data in the Go build and seed; `build-erp-fields.mjs` splits list field metadata into `web/apps/erp/kit/fields/`. `build-erp-menu.mjs` (`make menu`) writes the sidebar and launcher data in `web/apps/erp/shell/`. `make generated` checks all three for drift. |
 | `web/apps/erp/` | ERP shell, entity kit, routing, and platform adapter. |
 | `web/modules/` | Modular ERP domain modules (`sales`, `customers`, `finance`, `people`, `operations`, `automation`, `overview`, `workspace`). |
 | `ml/services/erp/` | ERP ML forecasting & analytics service (`AGPL-3.0-or-later`). |

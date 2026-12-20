@@ -23,7 +23,7 @@ import {
 import { getAdminUrl } from '@/lib/adminUrl';
 import { subscribeAppLocation } from '@/lib/navigation/useAppLocation';
 import { ERP_PATHS, erpModulePath } from '@erp/erpPaths';
-import { hueForCategory, hueForName, initialsOf, type PlatformModule } from '@linearbits/sdk';
+import { hueForCategory, hueForName, initialsOf } from '@linearbits/sdk';
 import { humanize } from '@erp/kit/entity';
 import { CHORD_HINT_DELAY_MS, chordHint, ERP_NAV_CHORDS } from '@erp/kit/navChords';
 import {
@@ -39,8 +39,9 @@ import {
   useErpSession,
 } from '@erp/hooks/useErpSession';
 import { useErpCurrentWorkspace, useErpWorkspaces } from '@erp/hooks/useErpWorkspaces';
+import type { ErpModuleMenu } from '@erp/kit/moduleMenu';
 import { isModuleInProductMode } from '@/lib/navigation/productMode';
-import { ERP_MODULES } from './moduleRegistry';
+import { ERP_MENU } from './moduleMenu';
 import {
   moduleAppRoot,
   moduleScreens,
@@ -63,11 +64,11 @@ function isHrefActive(currentPath: string, href: string, exact = false): boolean
 }
 
 export function isModuleOpen(
-  module: PlatformModule,
+  module: ErpModuleMenu,
   currentPath: string,
   can: (p: string | undefined) => boolean,
   enabled: ReadonlySet<string> | undefined,
-  canViewPage: (m: PlatformModule, p: NonNullable<PlatformModule['pages']>[number]) => boolean,
+  canViewPage: (m: ErpModuleMenu, p: NonNullable<ErpModuleMenu['pages']>[number]) => boolean,
 ): boolean {
   const erpRoot = erpModulePath(module.id);
   if (isHrefActive(currentPath, erpRoot)) return true;
@@ -374,14 +375,14 @@ export function PinnedScreens({
   const prefs = useErpPrefs();
   const scopeKey = erpPrefsScopeKey(session.status === 'ready' ? session.selection.tenantId : null);
   const pinned = (prefs.pinned[scopeKey] ?? []).filter((screen) =>
-    ERP_MODULES.some((m) => m.id === screen.moduleId && isModuleInProductMode(m, 'erp')),
+    ERP_MENU.some((m) => m.id === screen.moduleId && isModuleInProductMode(m, 'erp')),
   );
   if (pinned.length === 0) return null;
   return (
     <SidebarGroup label="Pinned" icon={Pin} collapsed={collapsed}>
       <ul className="flex flex-col gap-0.5" aria-label="Pinned screens">
         {pinned.map((screen) => {
-          const module = ERP_MODULES.find((m) => m.id === screen.moduleId);
+          const module = ERP_MENU.find((m) => m.id === screen.moduleId);
           if (!module) return null;
           const href = resolvePinnedHref(screen.path);
           const context = savedScreenContext(screen, pinned, module.title);
@@ -440,7 +441,7 @@ export function ModuleLink({
   hasChildren,
   onSelect,
 }: {
-  readonly module: PlatformModule;
+  readonly module: ErpModuleMenu;
   readonly collapsed: boolean;
   readonly showTooltips?: boolean | undefined;
   readonly open: boolean;
