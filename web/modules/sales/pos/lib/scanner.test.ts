@@ -3,8 +3,17 @@ import { parseScaleBarcode, scanMatchOf } from './scanner';
 
 describe('POS scanner helpers', () => {
   it('parses EAN-13 variable-weight scale barcodes with prefix 20-29', () => {
-    expect(parseScaleBarcode('2000123004509')).toEqual({ plu: '123', weightKg: 0.45 });
-    expect(parseScaleBarcode('2900005012501')).toEqual({ plu: '5', weightKg: 1.25 });
+    expect(parseScaleBarcode('2000123004509')).toEqual({
+      plu: '123',
+      blank: '2000123000008',
+      weightKg: 0.45,
+    });
+    expect(parseScaleBarcode('2900005012501')).toEqual({
+      plu: '5',
+      blank: '2900005000006',
+      weightKg: 1.25,
+    });
+    expect(parseScaleBarcode('2011662002507')?.blank).toBe('2011662000008');
     expect(parseScaleBarcode('1234567890123')).toBeNull();
     expect(parseScaleBarcode('2000000005001')).toBeNull();
     expect(parseScaleBarcode('2000123000001')).toBeNull();

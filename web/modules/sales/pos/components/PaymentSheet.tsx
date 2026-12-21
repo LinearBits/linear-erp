@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Printer, X } from 'lucide-react';
+import { Printer, StickyNote, X } from 'lucide-react';
 import { Btn, chromeText, cn, Field, TextInput } from '@linearbits/sdk/ui';
-import { countOf, formatCount, formatMoney } from '@erp/kit/format';
+import { formatMoney } from '@erp/kit/format';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { focusLanding, rescueFocus } from '@erp/components/focusRescue';
-import { Segments } from '@erp/components/Segments';
 import { Sheet } from '@erp/components/Sheet';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { parseAmount, roundMoney } from '../lib/checkout';
@@ -16,7 +15,6 @@ import {
   POINTS_NOT_REDEEMABLE,
   pointsRedeemable,
   pointsValue,
-  quickCash,
   summarizeTenders,
   tenderLines,
   type TenderEntry,
@@ -33,6 +31,7 @@ import {
   type TipSelection,
 } from './PaymentParts';
 import { IssuedGiftCards } from './GiftCardSale';
+import { AmountForm, MethodPicker, PointsForm } from './TenderForms';
 
 export interface TillLoyalty {
   readonly points: number;
@@ -40,6 +39,8 @@ export interface TillLoyalty {
   /** Money one point is worth at checkout: the server's rate, 0 when points cannot be redeemed. */
   readonly rate: number;
 }
+
+const EXCHANGE_ENTRY = 'exchange';
 
 /**
  * Takes payment for a sale: any mix of cash, card, gift cards, and loyalty
@@ -60,6 +61,7 @@ export function PaymentSheet({
   accepted,
   tips = true,
   initialAmount,
+  initialMethod,
   receipt,
   issuedCards = [],
   error,
@@ -68,6 +70,7 @@ export function PaymentSheet({
   onPay,
   onClose,
   onNewSale,
+  onPayOutExchange,
   unsettled = false,
   onRetry,
 }: {
@@ -90,6 +93,8 @@ export function PaymentSheet({
   /** Whether the till takes tips (the Tips app is on). */
   readonly tips?: boolean | undefined;
   readonly initialAmount?: string | undefined;
+  /** The way to pay it opens on, when the till takes it. */
+  readonly initialMethod?: Method | undefined;
   readonly receipt: SaleReceipt | null;
   /** Gift cards the sale issued, with their one-time PINs (memory only). */
   readonly issuedCards?: readonly IssuedGiftCard[] | undefined;
@@ -105,6 +110,8 @@ export function PaymentSheet({
   ) => void;
   readonly onClose: () => void;
   readonly onNewSale: () => void;
+  /** Opens the sale the goods came back from, to pay out the credit this sale left unspent. */
+  readonly onPayOutExchange?: ((originalSaleId: string) => void) | undefined;
   /**
    * The last payment failed in a way that may have booked it. Until a retry of the
    * same request settles it, the cart and payments are frozen: any change would get
@@ -130,14 +137,34 @@ export function PaymentSheet({
   ];
   const pointsIdle =
     hasCustomer && !!loyalty && loyalty.points > 0 && !pointsRedeemable(loyalty.rate);
-  const [method, setMethod] = useState<Method>(methods[0]?.value ?? 'gift_card');
-  const [entries, setEntries] = useState<readonly TenderEntry[]>([]);
+  const [method, setMethod] = useState<Method>(
+    methods.find((m) => m.value === initialMethod)?.value ?? methods[0]?.value ?? 'gift_card',
+  );
+  // Goods brought back pay for the new ones first: the shopper is never asked for it again.
+  const [entries, setEntries] = useState<readonly TenderEntry[]>(() => {
+    const covered = exchangeCredit
+      ? roundMoney(Math.min(total, exchangeCredit.amount), decimals)
+      : 0;
+    return exchangeCredit && covered > 0
+      ? [
+          {
+            id: EXCHANGE_ENTRY,
+            method: 'exchange_credit',
+            amount: covered,
+            balance: exchangeCredit.amount,
+            returnId: exchangeCredit.returnId,
+            originalSaleId: exchangeCredit.originalSaleId,
+          },
+        ]
+      : [];
+  });
   const [tipPct, setTipPct] = useState<TipSelection>(0);
   const [customTip, setCustomTip] = useState('');
   const [amount, setAmount] = useState(initialAmount ?? '');
   const [reference, setReference] = useState('');
   const [points, setPoints] = useState('');
   const [notes, setNotes] = useState('');
+  const [notesOpen, setNotesOpen] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [printRequest, setPrintRequest] = useState(0);
   const [autoPrinted, setAutoPrinted] = useState('');
@@ -150,10 +177,13 @@ export function PaymentSheet({
   const body = useRef<HTMLDivElement>(null);
   const completeRef = useRef<HTMLButtonElement>(null);
   const newSaleRef = useRef<HTMLButtonElement>(null);
-  const { guard, prompt } = useUnsavedChanges(!receipt && entries.length > 0, {
-    title: 'Drop these payments?',
-    body: 'The payments added so far come off this sale.',
-  });
+  const { guard, prompt } = useUnsavedChanges(
+    !receipt && entries.some((e) => e.id !== EXCHANGE_ENTRY),
+    {
+      title: 'Drop these payments?',
+      body: 'The payments added so far come off this sale.',
+    },
+  );
   const back = () => guard(onClose);
 
   const tipAmount =
@@ -199,7 +229,7 @@ export function PaymentSheet({
     setProblem(null);
   };
 
-  const addCurrent = (preset?: number) => {
+  const addCurrent = () => {
     if (method === 'loyalty') {
       const n = Math.floor(Number(points || maxPoints));
       if (!loyalty || !(n > 0)) return setProblem('Enter how many points to redeem.');
@@ -217,7 +247,7 @@ export function PaymentSheet({
         : method === 'exchange_credit'
           ? Math.min(leftForStored, exchangeRemaining)
           : left;
-    const value = preset ?? (amount.trim() === '' ? defaultAmt : parseAmount(amount, decimals));
+    const value = amount.trim() === '' ? defaultAmt : parseAmount(amount, decimals);
     if (value === null || value <= 0) return setProblem('Enter an amount above zero.');
     if (method === 'store_credit') {
       if (value > creditRemaining) {
@@ -256,12 +286,27 @@ export function PaymentSheet({
     add({ id: nextTenderId(), method: 'cash', amount: value });
   };
 
+  // Cash or a card for the rest needs no "Add" first: what is typed (or, left empty, what is
+  // left to pay) is taken as the last payment when the sale is completed.
+  const simple = method === 'cash' || method === 'card';
+  const typedAmount = amount.trim() === '' ? left : parseAmount(amount, decimals);
+  const last: TenderEntry | null =
+    simple && left > 0 && typedAmount !== null && typedAmount > 0
+      ? method === 'card'
+        ? { id: 'last', method: 'card', amount: typedAmount, reference }
+        : { id: 'last', method: 'cash', amount: typedAmount }
+      : null;
+  const settled = last ? [...entries, last] : entries;
+  const final = last ? summarizeTenders(dueTotal, settled, decimals, money, total) : summary;
+  /** The figures on screen: what was added, with the amount being typed on top. */
+  const shown = amount.trim() === '' ? summary : final;
+
   const pay = () => {
-    if (!summary.ready) {
-      return setProblem(summary.problems[0] ?? `${money(left)} is still to pay.`);
+    if (!final.ready) {
+      return setProblem(final.problems[0] ?? `${money(final.outstanding)} is still to pay.`);
     }
     setProblem(null);
-    onPay(entries, summary, notes, tipAmount);
+    onPay(settled, final, notes, tipAmount);
   };
 
   // A tender that pays the rest takes its amount field away, and booking disables Complete:
@@ -292,13 +337,20 @@ export function PaymentSheet({
             {receipt.saleId && (
               <Btn
                 variant="ghost"
-                icon={<Printer className="size-3.5" />}
+                className="min-h-12 flex-1 justify-center text-base"
+                icon={<Printer className="size-4" />}
                 onClick={() => setPrintRequest((n) => n + 1)}
               >
                 Print receipt
               </Btn>
             )}
-            <Btn ref={newSaleRef} variant="primary" onClick={onNewSale} autoFocus>
+            <Btn
+              ref={newSaleRef}
+              variant="primary"
+              className="min-h-12 flex-1 justify-center text-base"
+              onClick={onNewSale}
+              autoFocus
+            >
               New sale
             </Btn>
           </>
@@ -313,20 +365,21 @@ export function PaymentSheet({
           </>
         ) : (
           <>
-            <Btn variant="quiet" onClick={back} disabled={busy}>
+            <Btn variant="quiet" className="min-h-12" onClick={back} disabled={busy}>
               Back to the cart
             </Btn>
             <Btn
               ref={completeRef}
-              variant="good"
+              variant="primary"
+              className="min-h-12 flex-1 justify-center text-base"
               onClick={pay}
-              disabled={!summary.ready}
+              disabled={!final.ready}
               loading={busy}
             >
               {busy
                 ? 'Completing…'
-                : summary.change > 0
-                  ? `Complete · change ${money(summary.change)}`
+                : final.change > 0
+                  ? `Complete · change ${money(final.change)}`
                   : 'Complete sale'}
             </Btn>
           </>
@@ -338,7 +391,28 @@ export function PaymentSheet({
           receipt={receipt}
           currency={currency}
           printRequest={printRequest}
-          extra={<IssuedGiftCards cards={issuedCards} money={money} />}
+          extra={
+            <>
+              {exchangeCredit && exchangeRemaining > 0 && onPayOutExchange && (
+                <div
+                  role="status"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border border-[var(--eh-line)] bg-[var(--eh-soft)] p-3"
+                >
+                  <p className={cn(chromeText.sm, 'm-0 text-ink')}>
+                    <strong>{money(exchangeRemaining)}</strong> of the exchange credit is left to
+                    give back.
+                  </p>
+                  <Btn
+                    variant="primary"
+                    onClick={() => onPayOutExchange(exchangeCredit.originalSaleId)}
+                  >
+                    Give it back
+                  </Btn>
+                </div>
+              )}
+              <IssuedGiftCards cards={issuedCards} money={money} />
+            </>
+          }
         />
       ) : (
         <div
@@ -347,22 +421,23 @@ export function PaymentSheet({
           inert={unsettled || undefined}
           className="flex flex-col gap-3 outline-none"
         >
-          <dl className="m-0 grid grid-cols-[repeat(auto-fit,minmax(6.5rem,1fr))] gap-2">
+          <dl className="m-0 grid grid-cols-2 gap-2">
             {[
-              ['Due', money(summary.due), ''],
-              ['Paid', money(summary.paid), ''],
-              summary.change > 0
-                ? ['Change due', money(summary.change), 'text-good']
-                : ['Left to pay', money(left), left > 0 ? 'text-[var(--eh-ink)]' : 'text-good'],
+              ['Paid', money(shown.paid), 'text-ink2'],
+              shown.change > 0
+                ? ['Change due', money(shown.change), 'text-good']
+                : [
+                    'Left to pay',
+                    money(shown.outstanding),
+                    shown.outstanding > 0 ? 'text-ink' : 'text-good',
+                  ],
             ].map(([label, value, tone]) => (
               <div
                 key={label}
-                className="rounded-[var(--radius)] border border-edge bg-panel2 px-2.5 py-1.5"
+                className="rounded-[var(--radius)] border border-edge bg-panel2 px-3 py-2"
               >
                 <dt className={cn(chromeText.xs, 'text-ink3')}>{label}</dt>
-                <dd
-                  className={cn(chromeText.title, 'm-0 font-semibold tabular-nums text-ink', tone)}
-                >
+                <dd className={cn('m-0 text-2xl leading-tight font-semibold tabular-nums', tone)}>
                   {value}
                 </dd>
               </div>
@@ -370,7 +445,7 @@ export function PaymentSheet({
           </dl>
           {shownError && <ErpFormError>{shownError}</ErpFormError>}
           {approval}
-          {summary.problems
+          {final.problems
             .filter((p) => p !== shownError)
             .map((p) => (
               <p key={p} className={cn(chromeText.xs, 'text-warn')}>
@@ -411,23 +486,13 @@ export function PaymentSheet({
           )}
           {(left > 0 || entries.length === 0) && (
             <>
-              {tips && (
-                <TipPicker
-                  tipPct={tipPct}
-                  customTip={customTip}
-                  tipAmount={tipAmount}
-                  money={money}
-                  onSelectPct={setTipPct}
-                  onCustomChange={setCustomTip}
-                />
-              )}
-              <div className="flex flex-col gap-2 rounded-[var(--radius)] border border-[var(--eh-line)] bg-[var(--eh-soft)] p-2.5">
-                <Segments<Method>
-                  label="Payment method"
-                  options={methods}
+              <div className="flex flex-col gap-3">
+                <MethodPicker
+                  methods={methods}
                   value={method}
-                  onChange={(m) => {
-                    setMethod(m);
+                  onChange={(next) => {
+                    setMethod(next);
+                    setAmount('');
                     setProblem(null);
                   }}
                 />
@@ -444,134 +509,83 @@ export function PaymentSheet({
                     onAdd={add}
                   />
                 ) : method === 'loyalty' && loyalty ? (
-                  <form
-                    className="flex flex-col gap-2"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      addCurrent();
+                  <PointsForm
+                    available={loyalty.points - pointsUsed}
+                    tier={loyalty.tier}
+                    rate={loyalty.rate}
+                    points={points}
+                    maxPoints={maxPoints}
+                    decimals={decimals}
+                    money={money}
+                    onPoints={setPoints}
+                    onAdd={addCurrent}
+                  />
+                ) : method === 'loyalty' ? null : (
+                  <AmountForm
+                    method={method}
+                    amount={amount}
+                    reference={reference}
+                    suggested={
+                      method === 'store_credit'
+                        ? Math.min(left, creditRemaining)
+                        : method === 'exchange_credit'
+                          ? Math.min(left, exchangeRemaining)
+                          : left
+                    }
+                    decimals={decimals}
+                    balance={
+                      method === 'store_credit' ? (
+                        <>
+                          Available store credit:{' '}
+                          <strong className="tabular-nums">{money(creditRemaining)}</strong>
+                        </>
+                      ) : method === 'exchange_credit' && exchangeCredit ? (
+                        <>
+                          Exchange credit ({exchangeCredit.returnNumber}):{' '}
+                          <strong className="tabular-nums">{money(exchangeRemaining)}</strong>
+                        </>
+                      ) : undefined
+                    }
+                    money={money}
+                    onAmount={(change) => {
+                      setProblem(null);
+                      setAmount(change);
                     }}
-                  >
-                    <p className={cn(chromeText.sm, 'text-ink2')}>
-                      {countOf(loyalty.points - pointsUsed, 'point')}
-                      {loyalty.tier ? ` · ${loyalty.tier}` : ''} · each worth {money(loyalty.rate)}
-                    </p>
-                    <Field
-                      label="Points to redeem"
-                      hint={`Up to ${formatCount(maxPoints)} on this sale.`}
-                    >
-                      <TextInput
-                        inputMode="numeric"
-                        autoComplete="off"
-                        value={points}
-                        placeholder={String(maxPoints)}
-                        onChange={(e) => setPoints(e.target.value)}
-                      />
-                    </Field>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className={cn(chromeText.sm, 'tabular-nums text-ink2')}>
-                        Worth{' '}
-                        {money(
-                          pointsValue(Number(points || maxPoints) || 0, loyalty.rate, decimals),
-                        )}
-                      </span>
-                      <Btn size="xs" variant="primary" type="submit" disabled={maxPoints <= 0}>
-                        Redeem points
-                      </Btn>
-                    </div>
-                  </form>
-                ) : (
-                  <form
-                    className="flex flex-col gap-2"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      addCurrent();
-                    }}
-                  >
-                    {method === 'store_credit' && (
-                      <p className={cn(chromeText.sm, 'text-ink2')}>
-                        Available store credit:{' '}
-                        <strong className="tabular-nums">{money(creditRemaining)}</strong>
-                      </p>
-                    )}
-                    {method === 'exchange_credit' && exchangeCredit && (
-                      <p className={cn(chromeText.sm, 'text-ink2')}>
-                        Exchange credit ({exchangeCredit.returnNumber}):{' '}
-                        <strong className="tabular-nums">{money(exchangeRemaining)}</strong>
-                      </p>
-                    )}
-                    <div
-                      className={cn(
-                        'grid gap-2',
-                        method === 'card' ? 'grid-cols-2' : 'grid-cols-1',
-                      )}
-                    >
-                      <Field
-                        label={
-                          method === 'cash'
-                            ? 'Cash received'
-                            : method === 'store_credit'
-                              ? 'Store credit to apply'
-                              : method === 'exchange_credit'
-                                ? 'Exchange credit to apply'
-                                : 'Amount on the card'
-                        }
-                        hint="Leave empty for what is left."
-                      >
-                        <TextInput
-                          inputMode="decimal"
-                          autoComplete="off"
-                          value={amount}
-                          autoFocus
-                          placeholder={money(
-                            method === 'store_credit'
-                              ? Math.min(left, creditRemaining)
-                              : method === 'exchange_credit'
-                                ? Math.min(left, exchangeRemaining)
-                                : left,
-                          )}
-                          onChange={(e) => setAmount(e.target.value)}
-                        />
-                      </Field>
-                      {method === 'card' && (
-                        <Field label="Terminal reference" hint="The approval code it printed.">
-                          <TextInput
-                            value={reference}
-                            autoComplete="off"
-                            onChange={(e) => setReference(e.target.value)}
-                          />
-                        </Field>
-                      )}
-                    </div>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {method === 'cash' &&
-                        quickCash(left, decimals).map((value, i) => (
-                          <Btn
-                            key={value}
-                            size="xs"
-                            variant="ghost"
-                            onClick={() => addCurrent(value)}
-                          >
-                            {i === 0 ? `Exact ${money(value)}` : money(value)}
-                          </Btn>
-                        ))}
-                      <Btn size="xs" variant="primary" type="submit" className="ms-auto">
-                        {method === 'cash'
-                          ? 'Add cash'
-                          : method === 'store_credit'
-                            ? 'Apply credit'
-                            : method === 'exchange_credit'
-                              ? 'Apply exchange'
-                              : 'Add card'}
-                      </Btn>
-                    </div>
-                  </form>
+                    onReference={setReference}
+                    onAdd={addCurrent}
+                  />
                 )}
               </div>
+              {tips && (
+                <TipPicker
+                  tipPct={tipPct}
+                  customTip={customTip}
+                  tipAmount={tipAmount}
+                  money={money}
+                  onSelectPct={setTipPct}
+                  onCustomChange={setCustomTip}
+                />
+              )}
             </>
           )}
-          <Field label="Note on the sale">
-            <TextInput value={notes} onChange={(e) => setNotes(e.target.value)} />
-          </Field>
+          {notesOpen || notes ? (
+            <Field label="Note on the sale">
+              <TextInput
+                value={notes}
+                autoFocus={notesOpen}
+                onChange={(e) => setNotes(e.target.value)}
+              />
+            </Field>
+          ) : (
+            <Btn
+              variant="quiet"
+              className="min-h-10 self-start pointer-coarse:min-h-11"
+              icon={<StickyNote className="size-3.5" />}
+              onClick={() => setNotesOpen(true)}
+            >
+              Note on the sale
+            </Btn>
+          )}
         </div>
       )}
       {prompt}

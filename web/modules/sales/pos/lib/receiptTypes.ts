@@ -12,6 +12,8 @@ export interface SaleReceipt {
   readonly lines: readonly {
     readonly name: string;
     readonly quantity: number;
+    /** What a line sold by weight, volume, or length is measured in. */
+    readonly unit?: string | undefined;
     readonly amount: number;
   }[];
   readonly customer: string;

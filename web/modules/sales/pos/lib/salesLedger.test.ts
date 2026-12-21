@@ -102,6 +102,32 @@ describe('sales figures', () => {
     expect(receiptLines('not json')).toEqual([]);
   });
 
+  it('lists shelf prices, so the lines add up to the subtotal', () => {
+    const stored = [
+      {
+        name: 'Foil',
+        quantity: 1,
+        unit_price: '17.54',
+        line_total: '17.54',
+        tax_total: '2.46',
+        discount_total: '0',
+      },
+      {
+        name: 'Herbs',
+        quantity: 0.25,
+        unit_price: '263.16',
+        line_total: '65.79',
+        tax_total: '9.21',
+        discount_total: '75',
+      },
+    ];
+    expect(receiptLines(stored, true).map((l) => [l.unitPrice, l.amount])).toEqual([
+      [20, 20],
+      [600, 150],
+    ]);
+    expect(receiptLines(stored)[1]?.amount).toBeCloseTo(140.79);
+  });
+
   it('reads the tip from the payment details', () => {
     expect(saleTip({ raw_payload: { payment_details: { tip_amount: 4 } } })).toBe(4);
     expect(saleTip({})).toBe(0);

@@ -1,0 +1,189 @@
+/*
+ * The register covers the whole window while a till is open. The app frame
+ * behind it is hidden, not just painted over, so neither Tab nor a screen
+ * reader wanders into it; toasts stay on top.
+ */
+:root[data-pos-register='true'] #root {
+  visibility: hidden;
+}
+
+:root[data-pos-register='true'] .pos-register,
+:root[data-pos-register='true'] .app-toast-stack {
+  visibility: visible;
+}
+
+/* The host's connection notice sits over the products, never over the ways to pay. */
+@media (min-width: 768px) {
+  :root[data-pos-register='true'] .connection-notice-frame {
+    inset-inline-end: auto;
+    max-width: 26rem;
+  }
+}
+
+@media (max-width: 767px) {
+  :root[data-pos-register='true'] .connection-notice-frame {
+    bottom: 4.5rem;
+  }
+}
+
+.pos-register {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-chrome, 40);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--bg);
+  color: var(--text);
+  padding-block-end: env(safe-area-inset-bottom);
+}
+
+.pos-register__body {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) clamp(21rem, 30vw, 27rem);
+  min-height: 0;
+}
+
+.pos-register__pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  outline: none;
+}
+
+.pos-register__order {
+  border-inline-start: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.pos-register__switch {
+  display: none;
+}
+
+.pos-catalog {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.pos-rail {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 2px;
+  width: 9.5rem;
+  padding: 0.75rem 0.5rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-inline-end: 1px solid var(--border);
+}
+
+.pos-rail__item {
+  min-height: 2.5rem;
+  overflow-wrap: anywhere;
+}
+
+.pos-rail__item--child {
+  margin-inline-start: 0.75rem;
+}
+
+@media (pointer: coarse) {
+  .pos-rail__item {
+    min-height: 2.75rem;
+  }
+}
+
+/* A tablet held upright: the categories become one scrolling row over the products. */
+@media (max-width: 1100px) {
+  .pos-catalog {
+    flex-direction: column;
+  }
+
+  .pos-rail {
+    flex-direction: row;
+    gap: 0.25rem;
+    width: auto;
+    padding: 0.5rem 0.75rem;
+    overflow: auto hidden;
+    border-inline-end: 0;
+    border-block-end: 1px solid var(--border);
+  }
+
+  .pos-rail__item {
+    flex-shrink: 0;
+    max-width: 14rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .pos-rail__item--child {
+    margin-inline-start: 0;
+  }
+
+  .pos-rail--picker {
+    overflow: visible;
+  }
+
+  .pos-rail--picker > * {
+    flex: 1;
+    max-width: 24rem;
+  }
+}
+
+/* A phone: the products or the order, with a switch between them at the thumb. */
+@media (max-width: 767px) {
+  .pos-register__body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pos-register__order {
+    border-inline-start: 0;
+  }
+
+  .pos-register[data-view='products'] .pos-register__order,
+  .pos-register[data-view='order'] .pos-register__products {
+    display: none;
+  }
+
+  .pos-register__switch {
+    display: grid;
+    grid-template-columns: 1fr 2fr;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    border-block-start: 1px solid var(--border);
+    background: var(--surface);
+  }
+}
+
+/* A short window keeps the order's lines in view before the number pad. */
+@media (max-height: 620px) {
+  .pos-order__pad {
+    grid-template-columns: 1fr;
+  }
+
+  .pos-order__pad > :first-child {
+    display: none;
+  }
+
+  .pos-order__pad > .pos-order__pay {
+    grid-template-rows: none;
+    grid-auto-columns: 1fr;
+    grid-auto-flow: column;
+  }
+}
+
+/* The shared menu's trigger, at the height of the bar's other buttons. */
+.pos-register__menu button[aria-expanded] {
+  height: 2.5rem;
+  padding-inline: 0.75rem;
+}
+
+@media (pointer: coarse) {
+  .pos-register__menu button[aria-expanded] {
+    height: 2.75rem;
+  }
+}

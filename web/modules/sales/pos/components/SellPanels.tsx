@@ -1,5 +1,7 @@
 import type { ErpRecord } from '@erp/kit/entity';
 import type { CartDiscount, CartLine } from '../lib/cart';
+import { measuredUnit } from '../lib/measured';
+import { cartLineOf } from '../lib/saleLine';
 import { splitCheckItems } from '../lib/splitCheck';
 import type { useTillPricing } from '../lib/useTillPricing';
 import { CartDiscountSheet, LineSheet } from './DiscountSheet';
@@ -7,17 +9,35 @@ import { BookingChargeSheet } from './BookingChargeSheet';
 import { GiftCardSaleSheet } from './GiftCardSale';
 import { ManagerApproval } from './ManagerApproval';
 import { ModifierSheet } from './ModifierSheet';
+import type { LineEdit } from './OrderLine';
+import type { PayWith } from './OrderPay';
 import { PaymentSheet } from './PaymentSheet';
 import type { ExchangeCreditSelection } from './ReturnSheet';
 import { SplitCheckSheet } from './SplitCheckSheet';
 import { TableFloorPanel, type SelectedTable } from './TableFloorPanel';
 import { isTillPanel, PanelGuard, TillPanels, type TillPanel } from './TillPanels';
 import type { useCheckout } from './useCheckout';
+import type { ScannedItem } from './useScanToSale';
+import { WeightSheet } from './WeightSheet';
 
 /** What covers the till: payment, a line or cart discount, hospitality sheets, or a drawer panel. */
 export type SellPanel =
-  | { readonly kind: 'pay'; readonly initialAmount?: string | undefined }
-  | { readonly kind: 'line'; readonly key: string }
+  | {
+      readonly kind: 'pay';
+      readonly initialAmount?: string | undefined;
+      /** The way to pay it opens on. */
+      readonly method?: PayWith | undefined;
+    }
+  | {
+      readonly kind: 'line';
+      readonly key: string;
+      readonly edit?: LineEdit | undefined;
+      /** Opened because taking the line off wants a manager. */
+      readonly askRemoval?: boolean | undefined;
+    }
+  /** A product sold by weight, waiting for how much of it. */
+  | { readonly kind: 'weigh'; readonly item: ScannedItem }
+  | { readonly kind: 'weigh-line'; readonly key: string }
   | { readonly kind: 'modifiers'; readonly key: string }
   | { readonly kind: 'cart-discount' }
   | { readonly kind: 'gift-card' }
@@ -25,6 +45,16 @@ export type SellPanel =
   | { readonly kind: 'table-floor' }
   | { readonly kind: 'split-check' }
   | TillPanel;
+
+/** The price on the product (or its variant), shown while weighing; checkout prices the line itself. */
+function catalogPrice({ product, variant }: ScannedItem): number | undefined {
+  for (const raw of [variant?.['price'], product['price']]) {
+    if (raw == null || raw === '') continue;
+    const price = Number(raw);
+    if (Number.isFinite(price)) return price;
+  }
+  return undefined;
+}
 
 /**
  * The sheets over the Sell screen. Closing payment, from the sheet or from
@@ -47,6 +77,9 @@ export function SellPanels({
   onOpenPayShare,
   onLineChange,
   onLineRemove,
+  onWeighed,
+  onQuantity,
+  stockOf,
   onCartDiscount,
   online = true,
   giftCards = true,
@@ -74,6 +107,11 @@ export function SellPanels({
   readonly onOpenPayShare?: ((amount: number) => void) | undefined;
   readonly onLineChange: (oldKey: string, line: CartLine) => void;
   readonly onLineRemove: (key: string) => void;
+  /** Adds a product sold by weight, now that its weight is known. */
+  readonly onWeighed?: ((item: ScannedItem, quantity: number) => void) | undefined;
+  readonly onQuantity?: ((key: string, quantity: number) => void) | undefined;
+  readonly stockOf?:
+    ((line: Pick<CartLine, 'productId' | 'variantId'>) => number | undefined) | undefined;
   readonly onCartDiscount: (discount: CartDiscount | null) => void;
   /** Whether the till has a connection: gift cards are sold online only. */
   readonly online?: boolean | undefined;
@@ -84,7 +122,8 @@ export function SellPanels({
   readonly onAddGiftCard?: ((line: CartLine) => void) | undefined;
   /** Adds a line charging one of the customer's bookings (`BookingChargeSheet`). */
   readonly onAddBooking?: ((line: CartLine) => void) | undefined;
-  readonly onNewSale: () => void;
+  /** Clears the till for the next shopper; `next` opens over it. */
+  readonly onNewSale: (next?: SellPanel) => void;
   readonly onClose: () => void;
   readonly onTillClosed: () => void;
   readonly onOfflineCount: (count: number) => void;
@@ -105,6 +144,11 @@ export function SellPanels({
   const editing = panel?.kind === 'line' ? lines.find((l) => l.key === panel.key) : undefined;
   const modEditing =
     panel?.kind === 'modifiers' ? lines.find((l) => l.key === panel.key) : undefined;
+  const weighing = panel?.kind === 'weigh' ? cartLineOf(panel.item) : undefined;
+  const weighingUnit = measuredUnit(weighing?.unit);
+  const reweighed =
+    panel?.kind === 'weigh-line' ? lines.find((l) => l.key === panel.key) : undefined;
+  const reweighedUnit = measuredUnit(reweighed?.unit);
   const close = () => {
     // A payment that may have booked keeps the sheet open until a retry settles it.
     if (panel?.kind === 'pay' && checkout.unsettled && !checkout.receipt) return;
@@ -125,6 +169,7 @@ export function SellPanels({
           accepted={{ ...(tenders.data ?? { cash: true, card: true }), giftCard: giftCards }}
           tips={tips}
           initialAmount={panel.initialAmount}
+          initialMethod={panel.method}
           receipt={checkout.receipt}
           issuedCards={checkout.issuedCards}
           error={checkout.payError}
@@ -145,7 +190,8 @@ export function SellPanels({
             void checkout.complete(entries, summary, notes, tip)
           }
           onClose={close}
-          onNewSale={onNewSale}
+          onNewSale={() => onNewSale()}
+          onPayOutExchange={(saleId) => onNewSale({ kind: 'return', saleId })}
           unsettled={checkout.unsettled}
           onRetry={checkout.retryUnsettled}
         />
@@ -158,6 +204,8 @@ export function SellPanels({
           currency={currency}
           decimals={decimals}
           pricesIncludeTax={pricesIncludeTax}
+          edit={panel?.kind === 'line' ? panel.edit : undefined}
+          askRemoval={panel?.kind === 'line' && panel.askRemoval}
           onApply={(next) => {
             onLineChange(editing.key, next);
             close();
@@ -165,6 +213,39 @@ export function SellPanels({
           onRemove={() => {
             onLineRemove(editing.key);
             close();
+          }}
+          onClose={close}
+        />
+      )}
+      {panel?.kind === 'weigh' && weighing && weighingUnit && onWeighed && (
+        <WeightSheet
+          name={weighing.name}
+          unit={weighingUnit}
+          unitPrice={catalogPrice(panel.item)}
+          inStock={stockOf?.(weighing)}
+          currency={currency}
+          decimals={decimals}
+          money={money}
+          onApply={(quantity) => {
+            close();
+            onWeighed(panel.item, quantity);
+          }}
+          onClose={close}
+        />
+      )}
+      {reweighed && reweighedUnit && onQuantity && (
+        <WeightSheet
+          name={reweighed.name}
+          unit={reweighedUnit}
+          unitPrice={units[lines.indexOf(reweighed)]}
+          quantity={reweighed.quantity}
+          inStock={stockOf?.(reweighed)}
+          currency={currency}
+          decimals={decimals}
+          money={money}
+          onApply={(quantity) => {
+            close();
+            onQuantity(reweighed.key, quantity);
           }}
           onClose={close}
         />

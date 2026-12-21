@@ -125,6 +125,47 @@ describe('PrintedReceipt', () => {
     expect(thermal.data?.change).toBe(5);
   });
 
+  it('prints shelf prices that add up to the subtotal', async () => {
+    thermal.connected = true;
+    vi.mocked(previewReceipt).mockResolvedValue({ html: HTML, kind: '', copyNumber: 0 });
+    vi.mocked(printReceipt).mockResolvedValue({ html: HTML, kind: 'original', copyNumber: 0 });
+    vi.mocked(getEntity).mockImplementation(async (entity) =>
+      entity === 'Sale'
+        ? {
+            id: 'sale-1',
+            total: 120,
+            subtotal: 240,
+            discount: 120,
+            tax: 14.74,
+            items: [
+              {
+                product_name: 'Chicken strips',
+                quantity: 1,
+                unit_price: '105.26',
+                line_total: '105.26',
+                tax_total: '14.74',
+                discount_total: '120',
+              },
+            ],
+          }
+        : { id: entity },
+    );
+    render(<PrintedReceipt saleId="sale-1" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /Thermal print/ }));
+    await waitFor(() => expect(thermal.sendRaw).toHaveBeenCalled());
+    expect(thermal.data?.items).toEqual([
+      { name: 'Chicken strips', quantity: 1, unitPrice: 240, total: 240 },
+    ]);
+    expect(thermal.data?.totals).toEqual({
+      subtotal: 240,
+      discount: 120,
+      tax: 14.74,
+      taxIncluded: true,
+      total: 120,
+    });
+  });
+
   it('prints the tenders the till just took for its own sale', async () => {
     thermal.connected = true;
     vi.mocked(previewReceipt).mockResolvedValue({ html: HTML, kind: '', copyNumber: 0 });

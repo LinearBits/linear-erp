@@ -83,6 +83,19 @@ describe('ReturnLineList quantity', () => {
     fireEvent.click(screen.getByRole('button', { name: 'One less Cheese' }));
     expect(onChange).toHaveBeenLastCalledWith(0, { quantity: 0 });
   });
+
+  it('takes back part of a weighed line, never more than was sold', () => {
+    const onChange = vi.fn();
+    const weighed: SaleLine = { ...line, name: 'Cheese', sold: 0.75, returnable: 0.75 };
+    render(<ReturnLineList lines={[weighed]} picks={[]} money={money} onChange={onChange} />);
+    const box = screen.getByRole('textbox', { name: 'How much Cheese comes back' });
+    fireEvent.change(box, { target: { value: '0.25' } });
+    fireEvent.blur(box);
+    expect(onChange).toHaveBeenLastCalledWith(0, { quantity: 0.25 });
+    fireEvent.change(box, { target: { value: '3' } });
+    fireEvent.blur(box);
+    expect(onChange).toHaveBeenLastCalledWith(0, { quantity: 0.75 });
+  });
 });
 
 describe('ReturnLineList restock switch', () => {

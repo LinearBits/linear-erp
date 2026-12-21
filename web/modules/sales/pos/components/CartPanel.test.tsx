@@ -55,6 +55,7 @@ describe('CartPanel coupon box', () => {
   it('follows the code on the sale when it changes outside the box', () => {
     const onCoupon = vi.fn();
     const { rerender } = render(panel('', onCoupon));
+    fireEvent.click(screen.getByRole('button', { name: 'Coupon' }));
     const box = () => screen.getByLabelText('Coupon code') as HTMLInputElement;
     fireEvent.change(box(), { target: { value: 'SAVE10' } });
     fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
@@ -106,6 +107,55 @@ function cart(overrides: Partial<ComponentProps<typeof CartPanel>> = {}) {
     />
   );
 }
+
+describe('CartPanel lines', () => {
+  const lines = [
+    { key: 'p1', productId: 'p1', name: 'Mug', quantity: 2, tax: null },
+    { key: 'p2', productId: 'p2', name: 'Cumin', quantity: 0.25, unit: 'kg', tax: null },
+  ];
+  const totals = {
+    lines: [
+      { gross: 20, lineDiscount: 0, cartShare: 0, net: 20, tax: 0 },
+      { gross: 50, lineDiscount: 0, cartShare: 0, net: 50, tax: 0 },
+    ],
+    subtotal: 70,
+    lineDiscounts: 0,
+    cartDiscount: 0,
+    discount: 0,
+    tax: 0,
+    total: 70,
+  };
+
+  it('changes the selected line only, by the piece or by its weight', () => {
+    const onQuantity = vi.fn();
+    const onMeasure = vi.fn();
+    const onSelect = vi.fn();
+    const shown = (selectedKey: string) =>
+      cart({ lines, units: [10, 200], totals, selectedKey, onQuantity, onMeasure, onSelect });
+    const { rerender } = render(shown('p1'));
+    expect(screen.getByText('250 g')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'One more Mug' }));
+    expect(onQuantity).toHaveBeenCalledWith('p1', 3);
+    expect(screen.queryByRole('button', { name: 'Amount of Cumin' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^250 g Cumin/ }));
+    expect(onSelect).toHaveBeenCalledWith('p2');
+    rerender(shown('p2'));
+    expect(screen.queryByRole('button', { name: 'One more Mug' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Amount of Cumin' }));
+    expect(onMeasure).toHaveBeenCalledWith('p2');
+  });
+
+  it('pays the total in one tap, or asks how', () => {
+    const onPay = vi.fn();
+    render(cart({ lines, units: [10, 200], totals, accepted: { cash: true, card: true }, onPay }));
+    fireEvent.click(screen.getByRole('button', { name: /^Cash/ }));
+    expect(onPay).toHaveBeenLastCalledWith('cash');
+    fireEvent.click(screen.getByRole('button', { name: 'Card' }));
+    expect(onPay).toHaveBeenLastCalledWith('card');
+    fireEvent.click(screen.getByRole('button', { name: 'Split or other' }));
+    expect(onPay).toHaveBeenLastCalledWith();
+  });
+});
 
 describe('CartPanel gift cards', () => {
   it('offers a gift card on an empty cart, and says plainly why not while offline', () => {

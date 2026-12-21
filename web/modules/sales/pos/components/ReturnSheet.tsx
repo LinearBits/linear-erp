@@ -61,19 +61,22 @@ export interface ExchangeCreditSelection {
 export function ReturnSheet({
   session,
   currency,
+  initialSaleId = '',
   onStartExchange,
   onSavedOffline,
   onClose,
 }: {
   readonly session: ErpRecord;
   readonly currency: string;
+  /** The sale to open on; without it the cashier finds one. */
+  readonly initialSaleId?: string | undefined;
   readonly onStartExchange?: ((credit: ExchangeCreditSelection) => void) | undefined;
   readonly onSavedOffline?: (() => void) | undefined;
   readonly onClose: () => void;
 }) {
   const can = useErpCan();
   const reasonList = useId();
-  const [saleId, setSaleId] = useState('');
+  const [saleId, setSaleId] = useState(initialSaleId);
   const [picks, setPicks] = useState<readonly ReturnPick[]>([]);
   const [reason, setReason] = useState<string>(RETURN_REASONS[0]);
   const [method, setMethod] = useState<RefundMethod>('original_payment');

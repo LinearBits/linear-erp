@@ -178,3 +178,19 @@ describe('offlineRefund', () => {
     ).toMatch(/go back as points/);
   });
 });
+
+it('prices a line at what the customer paid for it, tax and discount included', () => {
+  const [line] = saleLines({
+    items: [
+      {
+        product_id: 'p1',
+        product_name: 'Cumin',
+        quantity: 0.25,
+        unit_price: '473.68',
+        line_total: '118.42',
+        tax_total: '16.58',
+      },
+    ],
+  });
+  expect(line?.unitPrice).toBe(540);
+});

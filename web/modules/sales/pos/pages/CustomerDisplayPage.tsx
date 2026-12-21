@@ -20,6 +20,7 @@ import { PanelBoundary } from '@erp/components/PanelBoundary';
 import { PickList } from '../components/PickList';
 import { itemCount, type DisplayState } from '../lib/customerDisplay';
 import { displayChannelsSupported, useDisplaySubscriber } from '../lib/useDisplayChannel';
+import { lineQuantityLabel } from '../lib/measured';
 import { useRegisters } from '../lib/usePos';
 
 const SLIDES = [
@@ -129,15 +130,15 @@ function Cart({ state }: { readonly state: DisplayState }) {
             >
               <span
                 aria-hidden="true"
-                className="erp-chip size-9 text-sm font-semibold tabular-nums"
+                className="erp-chip h-9 min-w-9 shrink-0 px-1.5 text-sm font-semibold whitespace-nowrap tabular-nums"
               >
-                {formatQuantity(line.quantity)}
+                {lineQuantityLabel(line)}
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-base font-medium text-ink">{line.name}</span>
                 {line.unitPrice !== null && (
                   <span className={cn(chromeText.sm, 'block text-ink3 tabular-nums')}>
-                    {`${formatQuantity(line.quantity)} × ${money(line.unitPrice)}`}
+                    {`${lineQuantityLabel(line)} × ${money(line.unitPrice)}${line.unit ? `/${line.unit}` : ''}`}
                   </span>
                 )}
               </span>

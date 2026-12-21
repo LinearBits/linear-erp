@@ -168,6 +168,7 @@ export function useReturnRefund({
       invalidateErpResources('entity:CashierSession:');
       invalidateErpResources('pos:shift-report:');
       invalidateErpResources('pos:till-summary:');
+      invalidateErpResources('pos:stock:');
       invalidateErpResources(`pos:receipt-html:${saleId}`);
     } catch (err) {
       const need = approvalNeedFrom(err, { saleId });

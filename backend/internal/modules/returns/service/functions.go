@@ -36,6 +36,9 @@ type returnMetricsRequest struct {
 // the sales module's processReturn.
 func RegisterFunctions(registry *functions.Registry, port ReturnsProcessPort, metrics ReturnMetricsStore) {
 	functions.RegisterTyped(registry, "validateReturn", func(ctx context.Context, req plugincaps.ValidateReturnRequest) (any, error) {
+		// A preview pays nothing out: a cashier sees what the refund comes to,
+		// then processReturn asks for refund authority or a manager's approval.
+		req.SkipRefundAuthority = true
 		return port.ValidateReturn(withReturnPreview(ctx), req)
 	}, functions.WithPermission("return", plugincaps.ActionView), functions.WithReadOnly())
 	functions.RegisterTyped(registry, "getReturnMetrics",

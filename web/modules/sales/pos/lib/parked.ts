@@ -1,6 +1,7 @@
 import type { TaxSettings } from './checkout';
 import type { CartDiscount, CartLine, CartModifier, GiftCardSale, LineDiscount } from './cart';
 import { GIFT_CARD_PRODUCT_ID, GIFT_CARD_TAX, normalizeCardNumber } from './giftCardSale';
+import { measuredUnit } from './measured';
 
 /**
  * Parked carts (linear-erp terminal "hold / recall"): a cart put aside on one
@@ -125,12 +126,14 @@ function parseLine(raw: unknown): CartLine | null {
   }
   const variantId = text(row['variantId']) || undefined;
   const categoryId = text(row['categoryId']) || undefined;
+  const unit = measuredUnit(row['unit'])?.id;
   const modifiers = parseModifiers(row['modifiers']);
   const course = parseCourse(row['course']);
   const seatRaw = finite(row['seatNumber']);
   const seatNumber = seatRaw !== null && seatRaw >= 1 ? Math.floor(seatRaw) : undefined;
   const kitchenNotes = text(row['kitchenNotes']) || undefined;
   const openRaw = finite(row['openPrice']);
+  const listPrice = finite(row['listPrice']);
   const openPrice = openRaw !== null && openRaw > 0 ? openRaw : undefined;
   const firedRaw = finite(row['firedQuantity']);
   const firedQuantity = firedRaw !== null && firedRaw > 0 ? firedRaw : undefined;
@@ -145,6 +148,7 @@ function parseLine(raw: unknown): CartLine | null {
     ...(categoryId ? { categoryId } : {}),
     name: text(row['name']) || 'Item',
     quantity,
+    ...(unit ? { unit } : {}),
     tax: parseTax(row['tax']),
     discount: parseLineDiscount(row['discount']),
     note: text(row['note']) || undefined,
@@ -153,6 +157,7 @@ function parseLine(raw: unknown): CartLine | null {
     ...(seatNumber !== undefined ? { seatNumber } : {}),
     ...(kitchenNotes ? { kitchenNotes } : {}),
     ...(openPrice !== undefined ? { openPrice } : {}),
+    ...(listPrice !== null && listPrice >= 0 ? { listPrice } : {}),
     ...(firedQuantity !== undefined ? { firedQuantity } : {}),
     ...(appointmentId ? { appointmentId, quantity: 1 } : {}),
     ...(bookingPrice !== undefined ? { bookingPrice } : {}),
