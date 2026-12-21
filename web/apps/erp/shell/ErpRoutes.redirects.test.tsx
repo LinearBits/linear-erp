@@ -3,7 +3,7 @@
  */
 import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
@@ -113,14 +113,18 @@ describe('/erp without the ERP runtime', () => {
 
   it('redirects legacy /erp/palaces and /erp/big-o-city paths into Learn Memory System', async () => {
     open('/erp/palaces');
-    expect(navMock.navigateToAppUrl).toHaveBeenCalledWith('/learn/memory/palaces', {
-      replace: true,
-    });
+    await waitFor(() =>
+      expect(navMock.navigateToAppUrl).toHaveBeenCalledWith('/learn/memory/palaces', {
+        replace: true,
+      }),
+    );
     cleanup();
     open('/erp/big-o-city/rooms');
-    expect(navMock.navigateToAppUrl).toHaveBeenCalledWith('/learn/memory/city/rooms', {
-      replace: true,
-    });
+    await waitFor(() =>
+      expect(navMock.navigateToAppUrl).toHaveBeenCalledWith('/learn/memory/city/rooms', {
+        replace: true,
+      }),
+    );
     expect(screen.queryByText(/isn't available yet/)).toBeNull();
   });
 

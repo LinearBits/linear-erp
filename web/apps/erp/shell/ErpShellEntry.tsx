@@ -1,9 +1,16 @@
 import { Suspense, lazy, type ReactNode } from 'react';
+import { SidebarDrawerSkeleton } from '@/shell/chrome/SidebarDrawerSkeleton';
+import { preloadableLazy } from '@/shell/preloadableLazy';
 import { ErpRailSkeleton } from './ErpRailSkeleton';
 
-const LazyErpSidebarHost = lazy(() =>
-  import('./ErpSidebar').then((m) => ({ default: m.ErpSidebarHost })),
+const LazyErpSidebarHost = preloadableLazy(() =>
+  import('./ErpSidebar').then((m) => m.ErpSidebarHost),
 );
+
+/** Fetch the rail before it opens as a drawer, so its first open does not suspend. */
+export function preloadErpSidebar(): Promise<unknown> {
+  return LazyErpSidebarHost.preload();
+}
 const LazyPlatformPaletteSync = lazy(() =>
   import('./PlatformPaletteSync').then((m) => ({ default: m.PlatformPaletteSync })),
 );
@@ -38,7 +45,13 @@ export function ErpSidebarEntry({
 }) {
   return (
     <Suspense
-      fallback={<ErpRailSkeleton mobileOpen={mobileOpen} defaultCollapsed={defaultCollapsed} />}
+      fallback={
+        mobileOpen ? (
+          <SidebarDrawerSkeleton />
+        ) : (
+          <ErpRailSkeleton defaultCollapsed={defaultCollapsed} />
+        )
+      }
     >
       <LazyErpSidebarHost
         mobileOpen={mobileOpen}
