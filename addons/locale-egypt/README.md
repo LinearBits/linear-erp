@@ -35,11 +35,11 @@ A shop in Egypt keeps its books in EGP, charges VAT, withholds income tax from s
 
 ## How it reaches the ERP
 
-This repository publishes the npm package `@linearbits/locale-egypt`. Linear Pad installs it at a pinned version, and a generator embeds its `locale.json` in the ERP's Go build.
+The ERP reads this folder directly. `scripts/generators/build-erp-packs.mjs` writes the pack to `backend/internal/platform/localepack/egypt.json`, which is embedded in the ERP's Go build. The same data is packaged for npm as `@linearbits/locale-egypt`.
 
 ```mermaid
 flowchart LR
-  A["src/*.ts<br>accounts, posting accounts,<br>tax zones, payroll brackets"] -->|"npm package<br>@linearbits/locale-egypt"| B["Linear Pad generator"]
+  A["src/*.ts<br>accounts, posting accounts,<br>tax zones, payroll brackets"] --> B["build-erp-packs.mjs"]
   B --> C["embedded locale JSON<br>in the ERP"]
   C --> D["finance: chart and posting profile"]
   C --> E["tax: default zone and rules"]

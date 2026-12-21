@@ -39,11 +39,11 @@ A shop owner who opens PriceTag Studio wants a label that already works: the nam
 
 ## How it reaches PriceTag Studio
 
-[Linear Pad](https://linearbits.com) installs this package at a pinned version. PriceTag Studio lists the templates in its gallery, draws them with its own renderer, and turns the one a shop owner picks into an editable design.
+The [LinearBits](https://linearbits.com) web build mounts this package from its source. PriceTag Studio lists the templates in its gallery, draws them with its own renderer, and turns the one a shop owner picks into an editable design.
 
 ```mermaid
 flowchart LR
-  A["src/*Catalog.ts<br>templates, themes,<br>sample products"] -->|"npm package<br>@linearbits/label-templates"| B["Linear Pad build"]
+  A["src/*Catalog.ts<br>templates, themes,<br>sample products"] -->|"source alias<br>@linearbits/label-templates"| B["LinearBits web build"]
   B --> C["PriceTag Studio<br>gallery, editor,<br>print and export"]
   A --> D["npm run pages:build<br>preview/ gallery"]
 ```

@@ -4,8 +4,10 @@ sidebar_position: 1
 
 # Allimports Module
 
-Documentation for the `allimports` backend module in **linear-erp**.
+`allimports` is a generated Go file, not a business module. It imports every backend module so that each one registers itself when the server starts.
 
-## Overview
+After adding or removing a module folder, regenerate it from `backend/`:
 
-This module handles the core business logic for Allimports.
+```bash
+go run ./tools/gen-allimports
+```
