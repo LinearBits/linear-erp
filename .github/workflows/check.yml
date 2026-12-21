@@ -74,14 +74,86 @@ jobs:
           python-version: '3.12'
       - run: node scripts/check-arch.mjs
       - run: node ../linear-bits/scripts/check-case-hazards.mjs --root .
-      # build-erp-fields and build-erp-menu need the host's toolchain: `make generated`
-      # checks their files locally, and the host's release-tier `test:erp` lane in CI
-      # (kit/filterFields.test.ts, shell/moduleMenu.test.ts).
+      # The list fields and menu files need the host's toolchain: check-web checks them.
       - run: node scripts/generators/build-erp-packs.mjs --check
       - run: node addons/check-preview-notices.mjs
       # Note: addon unit tests (`addons/*/test/*.test.mjs`) import built `dist/` outputs;
       # run them in a job that installs deps and builds each addon.
       - run: python3 ml/services/erp/tests/test_architecture.py
+
+  # The ERP web tests and the generated list fields and menu
+  # (web/apps/erp/kit/fields/, shell/menu/), on the host's toolchain at its main
+  # with the sibling repos that main pins: the tests render the shared shell,
+  # which shows Learn, Jobs and Memory Language modules beside the ERP's.
+  check-web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    env:
+      LINEARBITS_REQUIRE_ERP_SOURCE: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          path: linear-erp
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: LinearBits/linear-bits
+          ref: main
+          path: linear-bits
+          persist-credentials: false
+      - name: Read the host's pinned sibling revisions
+        id: pins
+        env:
+          PINS: linear-bits/.github/workspace-revisions.json
+        run: echo "revisions=$(jq -c . "$PINS")" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: LinearBits/linear-courses
+          ref: ${{ fromJSON(steps.pins.outputs.revisions)['linear-courses'] }}
+          path: linear-courses
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: LinearBits/linear-encyclopedia
+          ref: ${{ fromJSON(steps.pins.outputs.revisions)['linear-encyclopedia'] }}
+          path: linear-encyclopedia
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: LinearBits/linear-job
+          ref: ${{ fromJSON(steps.pins.outputs.revisions)['linear-job'] }}
+          path: linear-job
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: LinearBits/linear-memory-language
+          ref: ${{ fromJSON(steps.pins.outputs.revisions)['linear-memory-language'] }}
+          path: linear-memory-language
+          lfs: false
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: linear-bits/.nvmrc
+          cache: npm
+          cache-dependency-path: linear-bits/package-lock.json
+      - name: Install the host's web toolchain
+        working-directory: linear-bits
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build:workspaces
+      - name: Generated files match web/modules
+        if: matrix.shard == 1
+        working-directory: linear-erp
+        run: make generated
+      - name: ERP web tests (shard ${{ matrix.shard }}/3)
+        working-directory: linear-bits
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: npm exec --workspace web -- vitest run --config vitest.erp.config.ts --shard="$SHARD/3"
 
   check-ml:
     runs-on: ubuntu-latest
