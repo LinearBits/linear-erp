@@ -192,7 +192,7 @@ directory. Links resolve against the active suite, enabled apps, and route permi
   changing any of them. `make generated` (part of `make check`) and `shell/moduleMenu.test.ts` (the
   host's `test:erp`) fail on drift, and both run on every pull request (the `check-web` job in
   `.github/workflows/check.yml`). The host's production build fails if anything on the shared shell
-  reaches the ERP definitions' chunks. Only `ErpRouterShell.tsx` and `ErpRoutes.tsx` may import
+  reaches the ERP definitions' chunks. Only `ErpWorkspaceShell.tsx` and `ErpRoutes.tsx` may import
   `shell/moduleRegistry.ts` (`scripts/check-arch.mjs`).
 - **List filter and sort keys** come from `backend/docs/openapi-metadata.json`, split by owning
   suite (`entity_suites`) into `kit/fields/<suite>.generated.ts` by
