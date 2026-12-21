@@ -34,7 +34,7 @@ func (e *PromotionEngine) ApplyPromotions(
 ) (*types.ApplyPromotionsResponse, error) {
 	ctx, span := observability.StartServiceSpan(ctx, "service.PromotionEngine.ApplyPromotions")
 	defer span.End()
-	ctx = logging.WithOperation(ctx, "sales", "ApplyPromotions")
+	ctx = withPricingRequestCache(logging.WithOperation(ctx, "sales", "ApplyPromotions"))
 
 	in, err := e.pricedPromotionInput(ctx, req)
 	if err != nil {
@@ -94,7 +94,7 @@ func promotionDecimals(ctx context.Context, repo plugincaps.CRUDPort, companyID 
 	if repo == nil || strings.TrimSpace(companyID) == "" {
 		return 2
 	}
-	d, err := plugincaps.CompanyDecimals(ctx, repo, companyID)
+	d, err := plugincaps.CompanyDecimals(ctx, companyCachingCRUD{repo}, companyID)
 	if err != nil {
 		return 2
 	}

@@ -417,6 +417,55 @@ func TestLookupBarcode_NamesOnlyRecordsTheCallerMayView(t *testing.T) {
 	}
 }
 
+// A till sells the product a code names whatever else has the code, so its
+// lookup stops there; every other caller still sees all that matches.
+func TestLookupBarcode_FirstMatchStopsAtTheProduct(t *testing.T) {
+	for _, tc := range []struct {
+		code      string
+		first     bool
+		want      []string
+		listCalls int
+	}{
+		{"SHARED", false, []string{"product", "customer", "coupon"}, 5},
+		{"SHARED", true, []string{"product"}, 0},
+		{"CARD", false, []string{"customer"}, 5},
+		{"CARD", true, []string{"customer"}, 1},
+		{"NOTHING", true, nil, 6},
+	} {
+		repo := &countingCatalogRepo{stubCatalogEntityRepo: &stubCatalogEntityRepo{list: map[string][]map[string]any{
+			"Customer": {
+				{"id": "cu1", "barcode": "SHARED", "full_name": "Mona", "company_id": "c1"},
+				{"id": "cu2", "barcode": "CARD", "full_name": "Omar", "company_id": "c1"},
+			},
+			"Coupon": {{"id": "co1", "code": "SHARED", "company_id": "c1"}},
+		}}}
+		svc := newFixesTestService(repo.stubCatalogEntityRepo, nil).(*DefaultService)
+		svc.repo, svc.authz = repo, viewOnly{}
+		svc.scanCodes = stubScanCodes{"SHARED": {Product: map[string]any{"id": "p1", "name": "Tea"}}}
+		res, err := svc.LookupBarcode(fixesTestCtx(), types.LookupBarcodeRequest{Barcode: tc.code, FirstMatch: tc.first})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, match := range res.Matches {
+			got = append(got, match.EntityType)
+		}
+		if !slices.Equal(got, tc.want) || repo.calls != tc.listCalls {
+			t.Errorf("%s first=%v: %v after %d queries; want %v after %d", tc.code, tc.first, got, repo.calls, tc.want, tc.listCalls)
+		}
+	}
+}
+
+type countingCatalogRepo struct {
+	*stubCatalogEntityRepo
+	calls int
+}
+
+func (r *countingCatalogRepo) List(ctx context.Context, entity string, filters map[string]any, limit, offset int32) ([]map[string]any, int64, error) {
+	r.calls++
+	return r.stubCatalogEntityRepo.List(ctx, entity, filters, limit, offset)
+}
+
 func TestValidateBarcodesRejectsMismatchedCompany(t *testing.T) {
 	repo := &stubCatalogEntityRepo{}
 	svc := newFixesTestService(repo, nil)

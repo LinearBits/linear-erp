@@ -3,7 +3,7 @@ import { Fingerprint } from 'lucide-react';
 import { Chip, chromeText, cn, EmptyState, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { dayMediumLabel, localIsoDay } from '@erp/kit/days';
-import { pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
+import { labelFields, pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
 import { countOf, formatDateTime, formatQuantity } from '@erp/kit/format';
 import { movementType, str } from '@erp/kit/supplyStock';
 import { fetchEntitiesById } from '@erp-platform/api/client';
@@ -42,7 +42,7 @@ const statusLabel = (value: unknown) => STATUS[str(value)]?.label ?? str(value);
 async function labelOf(entity: string, id: string, signal: AbortSignal): Promise<string> {
   if (!id) return '';
   try {
-    const [row] = await fetchEntitiesById(entity, [id], signal);
+    const [row] = await fetchEntitiesById(entity, [id], signal, labelFields(entity));
     return row ? pickRecordLabel(row) : '';
   } catch {
     return '';

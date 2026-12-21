@@ -114,6 +114,67 @@ describe('platformApi', () => {
     expect(body.filters).toEqual({ id: { $in: ['cu-1'] }, include_archived: true });
   });
 
+  it('leaves the matches uncounted when asked, and names the columns of a lookup', async () => {
+    connectErpWorkspace({ tenantId: 't-1', companyId: 'c-1' }, 'pad-1');
+    const pending = (items: unknown[]) =>
+      jsonResponse({
+        data: {
+          items,
+          total: 0,
+          total_pending: true,
+          has_more: items.length === 2,
+          page: 3,
+          size: 2,
+        },
+      });
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(pending([{ id: 'a' }, { id: 'b' }]))
+      .mockResolvedValueOnce(pending([]))
+      .mockResolvedValueOnce(jsonResponse({ data: { items: [{ id: 'a' }], total: 9 } }))
+      .mockResolvedValueOnce(jsonResponse({ data: [{ id: 'cu-1', full_name: 'Amira' }] }));
+    const params = { page: 3, size: 2, countMode: 'pending' } as const;
+
+    await expect(listEntities('Customer', params)).resolves.toMatchObject({
+      total: 6,
+      hasMore: true,
+    });
+    await expect(listEntities('Customer', params)).resolves.toMatchObject({
+      total: 0,
+      hasMore: false,
+    });
+    await expect(listEntities('Customer')).resolves.toMatchObject({ total: 9 });
+    await fetchEntitiesById('Customer', ['cu-1'], undefined, ['full_name']);
+
+    const bodies = fetchSpy.mock.calls.map((call) => JSON.parse(String(call[1]?.body)));
+    expect(bodies.map((b) => b.count_mode)).toEqual(['pending', 'pending', 'exact', undefined]);
+    expect(bodies[3].fields).toEqual(['full_name']);
+  });
+
+  it('reads the matches per value of a column, unless the server left values out', async () => {
+    connectErpWorkspace({ tenantId: 't-1', companyId: 'c-1' }, 'pad-1');
+    const answer = (total_groups: number) =>
+      jsonResponse({
+        data: { items: [], total: 5, group_counts: { open: 3, closed: 2 }, total_groups },
+      });
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(answer(2))
+      .mockResolvedValueOnce(answer(3));
+
+    await expect(listEntities('SalesOrder', { groupBy: 'status' })).resolves.toMatchObject({
+      total: 5,
+      groupCounts: { open: 3, closed: 2 },
+    });
+    const partial = await listEntities('SalesOrder', { groupBy: 'status' });
+    expect(partial.groupCounts).toBeUndefined();
+    expect(JSON.parse(String(fetchSpy.mock.calls[0]?.[1]?.body))).toMatchObject({
+      group_by: 'status',
+      include_items: false,
+      count_mode: 'exact',
+    });
+  });
+
   it('reads entity lifecycle policy and archives the record in the selected company', async () => {
     connectErpWorkspace({ tenantId: 't-1', companyId: 'c-1' }, 'pad-1');
     const policy = { can_delete: false, archivable: true };

@@ -14,7 +14,7 @@ import {
 } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { localDayOf, localIsoDay } from '@erp/kit/days';
-import { pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
+import { labelFields, pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
 import { formatDate, formatMoney, formatQuantity } from '@erp/kit/format';
 import { num, str } from '@erp/kit/supplyStock';
 import { callErpFunction, fetchEntitiesById, getEntity } from '@erp-platform/api/client';
@@ -169,7 +169,7 @@ export default function ReturnToSupplierPage() {
   const names = useErpResource(
     unnamed.length ? `entity:Product:return-labels:${unnamed.sort().join(',')}` : null,
     async (signal) => {
-      const rows = await fetchEntitiesById('Product', unnamed, signal);
+      const rows = await fetchEntitiesById('Product', unnamed, signal, labelFields('Product'));
       return new Map(rows.map((r) => [String(r.id), pickRecordLabel(r)]));
     },
   );

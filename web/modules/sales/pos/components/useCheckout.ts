@@ -213,7 +213,7 @@ export function useCheckout({
       attempt.done();
       setUnsettled(false);
       retryRef.current = null;
-      invalidateSaleReads();
+      invalidateSaleReads(lines.map((l) => l.productId));
       if (Array.isArray(res?.['tickets']) && res['tickets'].length > 0) {
         invalidateErpResources('entity:IssuedTicket:');
         invalidateErpResources('entity:TicketType:');

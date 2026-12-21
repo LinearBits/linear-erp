@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/LinearBits/linear-bits/shared/pgkit"
+	"github.com/LinearBits/linear-erp/internal/adapters/repository/sqlbuilder"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/store"
 )
@@ -196,19 +197,10 @@ func appendSafeFilterClauses(where []string, args []any, filters []store.FilterO
 		case "lte", "<=":
 			op = "<="
 		case "like":
-			// B-P3: use full-text search (tsvector) as the primary strategy for
-			// the "like" operator. Falls back to strpos on the value treated as a
-			// literal substring, which avoids ILIKE metacharacter injection and
-			// handles Unicode (e.g. Arabic) reliably.
 			strVal := fmt.Sprintf("%v", f.Value)
 			args = append(args, strVal)
 			idx := len(args)
-			// Primary: to_tsvector @@ plainto_tsquery for word-level FTS.
-			// Fallback: strpos(lower(col::text), lower(term)) > 0 for substring match.
-			where = append(where, fmt.Sprintf(
-				"(to_tsvector('simple', COALESCE(%s::text, '')) @@ plainto_tsquery('simple', $%d) OR strpos(lower(COALESCE(%s::text, '')), lower($%d::text)) > 0)",
-				col, idx, col, idx,
-			))
+			where = append(where, sqlbuilder.TextMatch(col, idx))
 			continue
 		case "in":
 			vals, ok := normalizeInValues(f.Value)

@@ -26,7 +26,8 @@ export function useLineRemoval({
   /** Told, to say over the panel, why the order did not change. */
   readonly onCovered: (message: string) => void;
   readonly lines: readonly CartLine[];
-  readonly amountOf: (line: CartLine) => number;
+  /** What the line comes to; `at` is its place in `lines`. */
+  readonly amountOf: (line: CartLine, at: number) => number;
   readonly onLines: (change: (lines: readonly CartLine[]) => readonly CartLine[]) => void;
   readonly onNeedsManager: (key: string) => void;
 }): (key: string) => Promise<void> {
@@ -40,7 +41,7 @@ export function useLineRemoval({
     const at = lines.findIndex((line) => line.key === key);
     const line = lines[at];
     if (!line || asking.current.has(key)) return;
-    const amount = amountOf(line);
+    const amount = amountOf(line, at);
     let needsManager = false;
     if (amount > 0 && !line.giftCard) {
       asking.current.add(key);

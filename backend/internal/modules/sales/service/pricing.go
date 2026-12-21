@@ -112,9 +112,7 @@ func (e *PricingEngine) ResolvePriceWithPrefetch(
 			custRaw = pf.customer
 		}
 		if custRaw == nil {
-			if info, cErr := e.customerLookup.GetCustomer(ctx, customerID); cErr == nil && info != nil {
-				custRaw = customerPricingRow(info)
-			}
+			custRaw = e.customerPricingRecord(ctx, customerID)
 		}
 		if custRaw != nil {
 			groupID, priceListID := customerPricingFields(custRaw)
@@ -208,6 +206,22 @@ func customerPricingRow(info *plugincaps.CustomerInfo) map[string]any {
 		"customer_group_id": info.CustomerGroupID,
 		"price_list_id":     info.PriceListID,
 	}
+}
+
+// customerPricingRecord is the customer's group and price list, read once per
+// request; nil when the customer cannot be read.
+func (e *PricingEngine) customerPricingRecord(ctx context.Context, customerID string) map[string]any {
+	row, err := cachedRow(ctx, "CustomerPricing", customerID, func() (map[string]any, error) {
+		info, err := e.customerLookup.GetCustomer(ctx, customerID)
+		if err != nil || info == nil {
+			return nil, err
+		}
+		return customerPricingRow(info), nil
+	})
+	if err != nil {
+		return nil
+	}
+	return row
 }
 
 // loadActivePriceListData reads the tenant's active, effective price lists.
@@ -387,8 +401,11 @@ func (e *PricingEngine) firstActiveCustomerRow(
 	if customerID == "" {
 		return nil, false
 	}
-	res := pagination.Resolve(1, 5)
-	rows, _, err := e.repo.List(ctx, entity, activeCustomerFilters(tenantID, companyID, customerID), res.Size, res.Offset)
+	rows, err := cachedCustomerRows(ctx, entity, tenantID, companyID, customerID, func() ([]map[string]any, error) {
+		res := pagination.Resolve(1, 5)
+		rows, _, err := e.repo.List(ctx, entity, activeCustomerFilters(tenantID, companyID, customerID), res.Size, res.Offset)
+		return rows, err
+	})
 	if err != nil {
 		if !apperr.IsNotFound(err) {
 			logging.InfraEvent(ctx, slog.LevelWarn, "sales.pricing.customer_tier_lookup_failed", logging.ErrorAttr(err), slog.String("entity", entity), slog.String("customer_id", customerID))

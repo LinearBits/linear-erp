@@ -2,7 +2,7 @@ import { useMemo, type ReactNode } from 'react';
 import { chromeText, cn, Skeleton } from '@linearbits/sdk/ui';
 import { collectPages } from '@erp/kit/collectPages';
 import { addDays, daysBetween, localDayStart, localIsoDay } from '@erp/kit/days';
-import { pickRecordLabel } from '@erp/kit/entity';
+import { labelFields, pickRecordLabel } from '@erp/kit/entity';
 import { formatCount, formatDate, formatDateTime } from '@erp/kit/format';
 import { fetchEntitiesById, listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
@@ -188,7 +188,7 @@ export function useWarehouseNames(ids: readonly string[]) {
   return useErpResource(
     sorted.length ? `entity:Warehouse:labels:${sorted.join(',')}` : null,
     async (signal) => {
-      const rows = await fetchEntitiesById('Warehouse', sorted, signal);
+      const rows = await fetchEntitiesById('Warehouse', sorted, signal, labelFields('Warehouse'));
       return new Map(rows.map((r) => [String(r.id), pickRecordLabel(r)]));
     },
   );

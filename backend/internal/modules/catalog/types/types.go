@@ -101,6 +101,10 @@ func (r BulkUpdateProductsRequest) ParseRows() ([]BulkProductUpdateRow, error) {
 type LookupBarcodeRequest struct {
 	Barcode   string `json:"barcode"`
 	CompanyID string `json:"company_id"`
+	// FirstMatch stops at the first kind of record that has the code: product
+	// or variant, then customer, gift card, coupon and employee. The till acts
+	// on one match in that order, so the rest are read for nothing.
+	FirstMatch bool `json:"first_match"`
 }
 
 // BarcodeLookupMatch is one entity hit for a scanned code.

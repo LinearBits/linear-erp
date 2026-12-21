@@ -155,6 +155,30 @@ describe('CartPanel lines', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Split or other' }));
     expect(onPay).toHaveBeenLastCalledWith();
   });
+
+  it('shows the estimate, marked as updating, and the server figures once they are in', () => {
+    const estimate = {
+      units: [10, 200],
+      totals: { ...totals, subtotal: 777, total: 777 },
+    };
+    const priced = cart({ lines, units: [10, 200], totals });
+    const { rerender } = render(priced);
+    const total = () => screen.getByText('Total').parentElement!;
+    const figures = () => total().parentElement!;
+    const before = total().querySelector('strong')?.textContent;
+    expect(figures().getAttribute('aria-busy')).toBeNull();
+
+    rerender(cart({ lines, units: [], totals: null, estimate, pricing: true }));
+    expect(total().querySelector('strong')?.textContent).toContain('777');
+    expect(figures().getAttribute('aria-busy')).toBe('true');
+    // Prices are in but the promotions are not: still an estimate.
+    rerender(cart({ lines, units: [10, 200], totals, estimate, pricing: true }));
+    expect(total().querySelector('strong')?.textContent).toContain('777');
+
+    rerender(priced);
+    expect(total().querySelector('strong')?.textContent).toBe(before);
+    expect(figures().getAttribute('aria-busy')).toBeNull();
+  });
 });
 
 describe('CartPanel gift cards', () => {

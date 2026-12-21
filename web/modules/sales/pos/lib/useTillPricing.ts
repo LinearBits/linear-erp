@@ -3,7 +3,7 @@ import { pickRecordLabel } from '@erp/kit/entity';
 import { useErpBootstrap } from '@erp/hooks/useErpSession';
 import { callErpFunction, getEntity, listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
-import { cartTotals, type CartDiscount, type CartLine } from './cart';
+import { cartTotals, type CartDiscount, type CartLine, type CartTotals } from './cart';
 import {
   currencyDecimals,
   lineTaxRate,
@@ -13,11 +13,10 @@ import {
 } from './checkout';
 import { isGiftCardLine } from './giftCardSale';
 import { acceptedTenders, evaluateCartPromotions, loyaltyBalance } from './posApi';
-import {
-  fetchPosInitData,
-  fetchRegisterStockLevels,
-  resolvePosRegisterContext,
-} from './posRegisterApi';
+import { fetchPosInitData, resolvePosRegisterContext } from './posRegisterApi';
+import { useRegisterStock } from './useRegisterStock';
+
+const NO_PRODUCTS: readonly string[] = [];
 
 interface PriceRow {
   readonly final_price?: unknown;
@@ -49,6 +48,30 @@ const unreachable = (read: {
   read.error !== null &&
   (read.errorStatus === null || [408, 502, 503, 504].includes(read.errorStatus));
 
+/**
+ * What one unit of the line sells at, given its catalog price for this customer.
+ * Not rounded: a pack price (10.00 for 6) splits into a unit finer than the
+ * currency, and the server rounds each line, not each unit.
+ */
+function unitPriceOf(line: CartLine, catalogPrice: number): number {
+  let unit = catalogPrice;
+  if (line.openPrice !== undefined && line.openPrice > 0 && unit <= 0) unit = line.openPrice;
+  if (line.bookingPrice !== undefined) unit = line.bookingPrice;
+  const modifiers = (line.modifiers ?? []).reduce(
+    (sum, m) => sum + (Number.isFinite(m.priceDelta) ? m.priceDelta : 0),
+    0,
+  );
+  return unit + modifiers;
+}
+
+/** What to show for a cart the server is still pricing; never what to charge for it. */
+export interface PriceEstimate {
+  /** Per cart line; undefined for a product with no price known here yet. */
+  readonly units: readonly (number | undefined)[];
+  /** Null when a line has no known price. */
+  readonly totals: CartTotals | null;
+}
+
 /** The lines' own discounts at these unit prices. */
 function lineDiscountsOf(
   lines: readonly CartLine[],
@@ -76,6 +99,8 @@ function lineDiscountsOf(
  * With the server out of reach a line keeps the last price the server gave it
  * here, else its catalog price, so the shop goes on selling (`offlinePrices`);
  * the server prices the sale again when it syncs and holds one that differs.
+ * While a changed cart is priced, `estimate` holds its figures at those same
+ * last known prices, to look at; only `totals` and `units` are ever charged.
  */
 export function useTillPricing({
   registerId,
@@ -84,6 +109,7 @@ export function useTillPricing({
   cartDiscount,
   couponCode = '',
   companyCurrency,
+  shownProducts = NO_PRODUCTS,
 }: {
   readonly registerId: string;
   readonly customerId: string;
@@ -91,6 +117,8 @@ export function useTillPricing({
   readonly cartDiscount: CartDiscount | null;
   readonly couponCode?: string | undefined;
   readonly companyCurrency: string | undefined;
+  /** The products on screen, whose stock is read along with the cart's. */
+  readonly shownProducts?: readonly string[] | undefined;
 }) {
   const registerContext = useErpResource(
     registerId ? `pos:register-context:${registerId}` : null,
@@ -128,14 +156,9 @@ export function useTillPricing({
     acceptedTenders(registerId, signal),
   );
   const warehouseId = warehouseIdOf(registerContext.data?.ctx);
-  const stock = useErpResource(warehouseId ? `pos:stock:${warehouseId}` : null, async (signal) => {
-    try {
-      return await fetchRegisterStockLevels(warehouseId, signal);
-    } catch {
-      return { byProduct: {}, byVariant: {} };
-    }
-  });
   const catalogLines = useMemo(() => lines.filter((l) => !isGiftCardLine(l)), [lines]);
+  const cartProducts = useMemo(() => catalogLines.map((l) => l.productId), [catalogLines]);
+  const stock = useRegisterStock(warehouseId, shownProducts, cartProducts);
   const priceKey = catalogLines.length
     ? `pos:prices:${customerId}:${catalogLines.map((l) => `${l.key}x${l.quantity}`).join(',')}`
     : null;
@@ -217,21 +240,11 @@ export function useTillPricing({
       }
       const priced = rows[row] ?? {};
       row += 1;
-      let unit = Number(priced.final_price);
-      if (priced.error || !Number.isFinite(unit)) {
+      const catalogPrice = Number(priced.final_price);
+      if (priced.error || !Number.isFinite(catalogPrice)) {
         return { problem: `${line.name}: ${priced.error ?? 'no price'}` } as const;
       }
-      if (line.openPrice !== undefined && line.openPrice > 0 && unit <= 0) {
-        unit = line.openPrice;
-      }
-      if (line.bookingPrice !== undefined) unit = line.bookingPrice;
-      const modDelta = (line.modifiers ?? []).reduce(
-        (sum, m) => sum + (Number.isFinite(m.priceDelta) ? m.priceDelta : 0),
-        0,
-      );
-      // Not rounded: a pack price (10.00 for 6) splits into a unit finer than
-      // the currency, and the server rounds each line, not each unit.
-      nextUnits.push(unit + modDelta);
+      nextUnits.push(unitPriceOf(line, catalogPrice));
     }
     return { units: nextUnits } as const;
   }, [priceRows, taxRates, lines, catalogLines.length]);
@@ -392,6 +405,73 @@ export function useTillPricing({
   }, [taxRates, resolvedUnits, lines, exempt, decimals, cartDiscount, promoDiscount, promoLines]);
   const totals = priced && 'totals' in priced ? priced.totals : null;
   const units = useMemo(() => (priced && 'units' in priced ? priced.units : []), [priced]);
+
+  const lastPromo = useRef<{
+    readonly customerId: string;
+    readonly coupon: string;
+    readonly discount: number;
+    readonly lineKeys: readonly string[];
+  } | null>(null);
+  useEffect(() => {
+    if (promos.data)
+      lastPromo.current = {
+        customerId,
+        coupon: trimmedCoupon,
+        discount: promos.data.totalDiscount,
+        lineKeys: lines.map((line) => line.key),
+      };
+  }, [promos.data]);
+  const unsettled =
+    lines.length > 0 &&
+    ((prices.loading && !prices.data) || (promos.loading && !promos.data)) &&
+    !(priced && 'problem' in priced);
+  const estimate = useMemo((): PriceEstimate | null => {
+    if (!unsettled || !taxRates) return null;
+    const answered = resolvedUnits && 'units' in resolvedUnits ? resolvedUnits.units : null;
+    const known = lines.map((line, i) => {
+      if (line.giftCard) return line.giftCard.amount;
+      const settled = answered?.[i];
+      if (settled !== undefined) return settled;
+      const saved = lastPrices.current.get(lastPriceKey(line)) ?? line.listPrice;
+      return saved === undefined ? undefined : unitPriceOf(line, saved);
+    });
+    if (known.includes(undefined)) return { units: known, totals: null };
+    // The last promotions still count while the order they were worked out for only grew.
+    const promo = lastPromo.current;
+    const promoHolds =
+      promo !== null &&
+      promo.customerId === customerId &&
+      promo.coupon === trimmedCoupon &&
+      promo.lineKeys.every((key) => lines.some((line) => line.key === key));
+    return {
+      units: known,
+      totals: cartTotals(
+        lines.map((line, i) => ({
+          quantity: line.quantity,
+          unitPrice: known[i] ?? 0,
+          taxRate: lineTaxRate(line.tax, taxRates, exempt),
+          discount: line.discount,
+          discountable: !line.giftCard,
+        })),
+        cartDiscount,
+        {
+          decimals,
+          pricesIncludeTax: taxRates.pricesIncludeTax,
+          promoDiscount: promoHolds ? promo.discount : 0,
+        },
+      ),
+    };
+  }, [
+    unsettled,
+    taxRates,
+    resolvedUnits,
+    lines,
+    exempt,
+    decimals,
+    cartDiscount,
+    customerId,
+    trimmedCoupon,
+  ]);
   const appliedPromotions = promos.data?.appliedPromotions ?? [];
   const couponMatch = appliedPromotions.find((p) => p.coupon_code);
   const couponDiscount =
@@ -408,8 +488,8 @@ export function useTillPricing({
     prices,
     tenders,
     warehouseId,
-    stockByProduct: stock.data?.byProduct ?? {},
-    stockByVariant: stock.data?.byVariant ?? {},
+    stockByProduct: stock.byProduct,
+    stockByVariant: stock.byVariant,
     customerName: customerId && customer.data ? pickRecordLabel(customer.data) : '',
     storeCreditBalance,
     taxRates,
@@ -426,6 +506,8 @@ export function useTillPricing({
     reloadPromotions: promos.reload,
     totals,
     units,
+    /** The cart's figures at the last known prices while the server prices it; null once it has. */
+    estimate,
     problem,
     /** The cart is priced from what the till last knew: the server could not be reached. */
     offlinePrices: offlinePrices && totals !== null,

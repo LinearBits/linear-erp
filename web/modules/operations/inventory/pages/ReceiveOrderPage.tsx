@@ -11,7 +11,7 @@ import {
   Skeleton,
 } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
-import { pickRecordLabel } from '@erp/kit/entity';
+import { labelFields, pickRecordLabel } from '@erp/kit/entity';
 import { str } from '@erp/kit/supplyStock';
 import { fetchEntitiesById, listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
@@ -93,7 +93,7 @@ export default function ReceiveOrderPage() {
   const suppliers = useErpResource(
     supplierIds.length ? `entity:Vendor:labels:${supplierIds.join(',')}` : null,
     async (signal) => {
-      const rows = await fetchEntitiesById('Vendor', supplierIds, signal);
+      const rows = await fetchEntitiesById('Vendor', supplierIds, signal, labelFields('Vendor'));
       return new Map(rows.map((r) => [String(r.id), pickRecordLabel(r)]));
     },
   );

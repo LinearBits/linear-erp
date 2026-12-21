@@ -3,7 +3,7 @@ import { ClipboardList, Plus, RefreshCcw } from 'lucide-react';
 import { useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { localIsoDay } from '@erp/kit/days';
-import { pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
+import { labelFields, pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
 import { countOf } from '@erp/kit/format';
 import { isBackendOn, str } from '@erp/kit/supplyStock';
 import { callErpFunction, fetchEntitiesById, listEntities } from '@erp-platform/api/client';
@@ -190,7 +190,7 @@ export default function ProcurementHubPage() {
   const suppliers = useErpResource(
     canSeeSuppliers && supplierIds.length ? `entity:Vendor:labels:${supplierIds.join(',')}` : null,
     async (signal) => {
-      const rows = await fetchEntitiesById('Vendor', supplierIds, signal);
+      const rows = await fetchEntitiesById('Vendor', supplierIds, signal, labelFields('Vendor'));
       return new Map(rows.map((r) => [String(r.id), pickRecordLabel(r)]));
     },
   );

@@ -48,6 +48,9 @@ func (s *DefaultService) LookupBarcode(
 	}
 
 	for _, spec := range barcodeEntitySpecs {
+		if req.FirstMatch && len(matches) > 0 {
+			break
+		}
 		// The function is gated by product:view; a customer, gift card,
 		// coupon or employee is named only to a caller who may see that record.
 		if !s.mayView(ctx, spec.entity) {

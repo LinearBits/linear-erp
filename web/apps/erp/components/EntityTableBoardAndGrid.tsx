@@ -69,6 +69,8 @@ export function LoadErrorNotice({
   );
 }
 
+const ignore = () => undefined;
+
 interface EntityTableBoardAndGridProps {
   surface: ErpEntitySurface;
   icon: LucideIcon;
@@ -80,6 +82,11 @@ interface EntityTableBoardAndGridProps {
   shownFields?: readonly ErpEntityField[] | undefined;
   pinnedCount?: number | undefined;
   isStatusFiltered?: boolean | undefined;
+  /**
+   * The rows or cards are the previous page's, still on screen while the next
+   * one loads: nothing here opens, ticks or acts on them.
+   */
+  rowsHeld?: boolean | undefined;
   boardLoading: boolean;
   boardHasData: boolean;
   boardError: string | null;
@@ -154,6 +161,7 @@ export function EntityTableBoardAndGrid({
   shownFields = [],
   pinnedCount = 0,
   isStatusFiltered = false,
+  rowsHeld = false,
   boardLoading,
   boardHasData,
   boardError,
@@ -194,7 +202,7 @@ export function EntityTableBoardAndGrid({
   actionsFor,
   onReloadResource,
   onReloadBoard,
-  onOpenDetail,
+  onOpenDetail: openDetail,
   onEditRecord,
   onDuplicateRecord,
   onOpenAutomations,
@@ -202,8 +210,8 @@ export function EntityTableBoardAndGrid({
   onDeleteRecord,
   onOpenCreate,
   onSort,
-  onToggleRow,
-  onToggleAll,
+  onToggleRow: toggleRow,
+  onToggleAll: toggleAll,
   onBoardMove,
   onBoardColumnOf,
   onRecordTitle,
@@ -225,8 +233,13 @@ export function EntityTableBoardAndGrid({
   usePinnedTableColumns(tableWrapRef, pinnedCount, mayBulk, columnSig);
   const effectiveMode: 'table' | 'cards' | 'board' =
     mode === 'table' && !explicitView && isNarrow ? 'cards' : mode;
-  const openContextMenu = (record: ErpRecord, x: number, y: number) =>
-    setContextMenu({ record, x, y });
+  const onOpenDetail = rowsHeld ? ignore : openDetail;
+  const onToggleRow = rowsHeld ? ignore : toggleRow;
+  const onToggleAll = rowsHeld ? ignore : toggleAll;
+  const openContextMenu = (record: ErpRecord, x: number, y: number) => {
+    if (!rowsHeld) setContextMenu({ record, x, y });
+  };
+  if (rowsHeld && contextMenu) setContextMenu(null);
   const copyRecordLink = (record: ErpRecord) => {
     const url = new URL(window.location.href);
     if (typeof record.id === 'string') url.searchParams.set('record', record.id);
@@ -260,6 +273,7 @@ export function EntityTableBoardAndGrid({
           <ErpBoard
             label={`${surface.title} by ${groupField.label.toLowerCase()}`}
             loading={boardLoading && !boardHasData}
+            busy={rowsHeld}
             columns={boardColumns}
             items={boardRows}
             itemKey={(record) => String(record.id)}

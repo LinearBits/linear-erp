@@ -105,19 +105,23 @@ export function useScanToSale({
         }
       }
       if (match.kind === 'product') {
-        const product = await getEntity('Product', match.productId);
-        if (!isCurrent()) return true;
-        const scannedQty =
+        const quantityOf = (product: Awaited<ReturnType<typeof getEntity>>) =>
           weighedKg === undefined
             ? undefined
             : kgIn(measuredUnit(product['unit_of_measure']), weighedKg);
         if (match.variantId) {
-          const variant = await getEntity('ProductVariant', match.variantId);
+          const [product, variant] = await Promise.all([
+            getEntity('Product', match.productId),
+            getEntity('ProductVariant', match.variantId),
+          ]);
           if (!isCurrent()) return true;
-          onItem({ product, variant, quantity: scannedQty });
+          onItem({ product, variant, quantity: quantityOf(product) });
           return true;
         }
-        const variants = await variantsOf(match.productId);
+        const [product, variants] = await Promise.all([
+          getEntity('Product', match.productId),
+          variantsOf(match.productId),
+        ]);
         if (!isCurrent()) return true;
         if (variants.length > 0) {
           if (quietMiss()) return false;
@@ -127,10 +131,11 @@ export function useScanToSale({
           );
           return true;
         }
-        onItem({ product, variant: null, quantity: scannedQty });
-        if (scannedQty !== undefined) {
+        const quantity = quantityOf(product);
+        onItem({ product, variant: null, quantity });
+        if (quantity !== undefined) {
           toast.push(
-            `Added ${lineQuantityLabel({ quantity: scannedQty, unit: String(product['unit_of_measure'] ?? '') })} × ${pickRecordLabel(product)}`,
+            `Added ${lineQuantityLabel({ quantity, unit: String(product['unit_of_measure'] ?? '') })} × ${pickRecordLabel(product)}`,
             'success',
           );
         }

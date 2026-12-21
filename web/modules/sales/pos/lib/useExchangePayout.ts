@@ -66,7 +66,7 @@ export function useExchangePayout({
           : 'Exchange credit paid out in cash',
         'success',
       );
-      invalidateSaleReads();
+      invalidateSaleReads([]);
     } catch (err) {
       const message = errorText(err, 'Could not refund the exchange credit.');
       const need = approvalNeedFrom(err, { saleId });

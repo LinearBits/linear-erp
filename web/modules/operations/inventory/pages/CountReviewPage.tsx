@@ -12,7 +12,7 @@ import {
   useToast,
 } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
-import { pickRecordLabel } from '@erp/kit/entity';
+import { labelFields, pickRecordLabel } from '@erp/kit/entity';
 import {
   countOf,
   formatCount,
@@ -119,7 +119,12 @@ export default function CountReviewPage() {
   const warehouse = useErpResource(
     warehouseId ? `entity:Warehouse:labels:${warehouseId}` : null,
     async (signal) => {
-      const rows = await fetchEntitiesById('Warehouse', [warehouseId], signal);
+      const rows = await fetchEntitiesById(
+        'Warehouse',
+        [warehouseId],
+        signal,
+        labelFields('Warehouse'),
+      );
       return new Map(rows.map((r) => [String(r.id), pickRecordLabel(r)]));
     },
   );

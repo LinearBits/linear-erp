@@ -400,8 +400,39 @@ describe('EntityTablePage views', () => {
     expect([...new Uint8Array(await blob.arrayBuffer()).slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
     expect(listEntities).toHaveBeenLastCalledWith(
       'SalesOrder',
-      expect.objectContaining({ page: 2 }),
+      expect.objectContaining({ page: 2, countMode: 'pending' }),
     );
+  });
+
+  it('keeps the old rows readable, but not usable, until the next page arrives', async () => {
+    renderPage();
+    const first = await screen.findByRole('row', { name: /Order 1$/ });
+    let arrive: () => void = () => undefined;
+    vi.mocked(listEntities).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          arrive = () =>
+            resolve({ items: ORDERS.slice(25), total: 30, page: 2, size: 25, hasMore: false });
+        }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Next page/ }));
+    await waitFor(() => expect(listEntities).toHaveBeenCalledTimes(2));
+    expect(screen.getByText('Order 1')).toBeTruthy();
+
+    fireEvent.click(ticks()[0]!);
+    expect(bulkBar()).toBeNull();
+    press('j');
+    press('Enter');
+    fireEvent.contextMenu(first);
+    fireEvent.click(screen.getByText('Order 1'));
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    arrive();
+    expect(await screen.findByText('Order 30')).toBeTruthy();
+    expect(screen.queryByText('Order 1')).toBeNull();
+    fireEvent.click(ticks()[0]!);
+    expect(bulkBar()).toBeTruthy();
   });
 
   it("reads the open record's own revision trail", async () => {
