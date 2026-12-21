@@ -1,27 +1,215 @@
-# Linear ERP Backend (`linear-erp/backend/`)
+# Linear ERP backend
 
-Go module `github.com/LinearBits/linear-erp`, embedded into the `linear-bits` host server when built with `-tags erp_embedded`.
+The Go module `github.com/LinearBits/linear-erp`. The LinearBits host links it into its API when built with `-tags erp_embedded`. [Architecture](../docs/ARCHITECTURE.md) explains the design. [Development](../docs/DEVELOPMENT.md) covers setup and tests.
+
+- [Layout](#layout)
+- [Modules](#modules)
+- [Commands](#commands)
+- [Boundaries](#boundaries)
+- [Checks](#checks)
+- [API reference files](#api-reference-files)
 
 ## Layout
 
 | Path | Purpose |
 | --- | --- |
-| `erp/` | Domain packages (sales, accounting, inventory, hr, crm, pos, projects, etc.) and HTTP/service handlers |
-| `internal/` | Shared ERP internals, runtime wiring, and architecture/SQL quality tests (`internal/quality/`) |
-| `db/` | sqlc query definitions and generated Go query bindings (migrations live in `../linear-bits/backend/db/migrations/`) |
-| `cmd/` | Standalone ERP CLI / utility entrypoints |
-| `assets/` | Embedded static data generated from `../addons/` (`make generated`) |
+| `erp/` | The runtime the host opens: registration, session handling, workspaces, provisioning and the other calls the host makes |
+| `internal/modules/` | The 55 domain modules, one directory each |
+| `internal/suites/` | The suite catalog, table ownership and the packages that link each suite |
+| `internal/platform/` | Shared services: plugin system, configuration, database pools, tenancy, jobs, HTTP middleware, storage and the composition root in `app/` |
+| `internal/adapters/` | HTTP handlers, repositories, the event outbox and the seeder |
+| `internal/domain/` | Domain event types |
+| `internal/pkg/` | Small helpers that depend on nothing else in the ERP, such as money, dates and phone numbers |
+| `internal/quality/` | Architecture and SQL boundary tests, with their baselines in `testdata/` |
+| `internal/testutil/` | Fixtures and helpers for tests |
+| `cmd/` | [Commands](#commands) |
+| `db/seed/` | Seed manifests and data |
+| `db/sqlc/` | Queries and schema inputs for [sqlc](https://sqlc.dev/), which generates `internal/adapters/repository/dbgen` |
+| `docs/` | [API reference files](#api-reference-files) |
+| `assets/fonts/` | Noto Sans and Noto Naskh Arabic fonts, embedded as a Go package |
+| `tools/gen-allimports/` | Regenerates the list that links every module |
+| `load-tests/` | A [k6](https://k6.io/) smoke test for a standalone server |
+| `scripts/` | Helper scripts for running a command in each module and for listing silent returns |
+
+Migrations are not here. They live in the host, in `../linear-bits/backend/db/migrations`.
+
+Data from the add-ons is embedded in `internal/platform/localepack/egypt.json` and `internal/platform/industrypacks/packs.json`. Change the [add-on](../addons/README.md), not these files.
+
+## Modules
+
+Every module is a plugin with a manifest. The manifest names its permissions, entities, events and the capabilities it shares. The names and descriptions below come from those manifests.
+
+A workspace does not see all of them at first. The policy is in [`shop_modules.go`](internal/platform/pluginkit/shop_modules.go):
+
+| State in a new workspace | Modules |
+| --- | --- |
+| Always on | `customers`, `finance`, `hr`, `inventory`, `pos`, `purchasing`, `receiving`, `reports`, `returns`, `sales`, `tax`, `workflow` |
+| Always on, as built-in services | `ai`, `apikeys`, `auth`, `billing`, `catalog`, `dashboard`, `edge_functions`, `export`, `invitations`, `observability`, `platformadmin`, `pos_session`, `system`, `templates`, `vendors`, `webhooks` |
+| On, and can be turned off | `collaboration`, `knowledge`, `payroll` |
+| Off until someone turns them on | The rest |
+
+`TENANT_TOGGLEABLE_PLUGINS` controls which optional modules a workspace administrator may turn on. Platform administrators are not limited by it.
+
+### Platform kernel
+
+Schema `kernel`, 7 modules.
+
+| Module | Name | What it owns |
+| --- | --- | --- |
+| [`apikeys`](internal/modules/apikeys) | API Keys | Tenant API key issuance, rotation and revocation for programmatic access. |
+| [`auth`](internal/modules/auth) | Authentication & Authorization | User login, JWT sessions, MFA, OIDC/SSO, password management, roles and RBAC. |
+| [`billing`](internal/modules/billing) | Billing | Platform plans, Stripe checkout and portal, invoices, payment methods and Stripe webhooks. |
+| [`invitations`](internal/modules/invitations) | Invitations | Team member invitation issuance, acceptance and revocation. |
+| [`observability`](internal/modules/observability) | Observability | Database performance and schema health endpoints for the platform observability UI. |
+| [`platformadmin`](internal/modules/platformadmin) | Platform Admin | Cross-tenant operator functions: system health, tenant counts and tenant deletion. |
+| [`system`](internal/modules/system) | System | Tenant provisioning and workspace settings, signup, audit logs, document locks and the tenant IP allowlist. |
+
+### Commerce and point of sale
+
+Schema `commerce`, 10 modules.
+
+| Module | Name | What it owns |
+| --- | --- | --- |
+| [`b2b`](internal/modules/b2b) | B2B Wholesale | Wholesale contracts and price tiers for business customers. |
+| [`catalog`](internal/modules/catalog) | Product Catalog | Products, variants, categories, brands, attributes, units of measure and barcode management. |
+| [`giftcards`](internal/modules/giftcards) | Gift Cards | Sell, top up and redeem gift cards, with a ledger of every balance change. |
+| [`loyalty`](internal/modules/loyalty) | Loyalty Rewards | Loyalty programs: customers earn points on purchases and redeem them at the till. |
+| [`pos`](internal/modules/pos) | Point of Sale | Cashier sessions, registers, cash management, and terminal config. |
+| [`pos_session`](internal/modules/pos_session) | POS Device & Cashier Sessions | Device pairing, cashier PIN/badge login, session tokens and tenant security for POS terminals. |
+| [`promotions`](internal/modules/promotions) | Promotions Engine | Promotions that discount sales at the till. |
+| [`returns`](internal/modules/returns) | Returns & Exchanges | Customer returns, exchanges and refunds against the original sale. |
+| [`rma`](internal/modules/rma) | RMA Management | Return authorization requests and the items they cover. |
+| [`sales`](internal/modules/sales) | Sales | Sales orders, promotions, price lists, coupons, receipt templates and POS sales policies. |
+
+### Supply chain and inventory
+
+Schema `supply`, 5 modules.
+
+| Module | Name | What it owns |
+| --- | --- | --- |
+| [`forecasting`](internal/modules/forecasting) | Demand Forecasting | Forecast models and the demand predictions they produce. |
+| [`inventory`](internal/modules/inventory) | Inventory | Warehouses, stock levels, movements, goods receipts and transactional stock updates. |
+| [`purchasing`](internal/modules/purchasing) | Purchasing | Purchase orders, vendor quotations and procurement. |
+| [`receiving`](internal/modules/receiving) | Receiving & Putaway | Goods receipts against purchase orders and putaway into warehouse stock. |
+| [`vendors`](internal/modules/vendors) | Vendor Management | Vendor records and the contracts agreed with them. |
+
+### Finance and accounting
+
+Schema `finance`, 4 modules.
+
+| Module | Name | What it owns |
+| --- | --- | --- |
+| [`assets`](internal/modules/assets) | Fixed Assets | Fixed asset register with depreciation schedules posted to the ledger. |
+| [`budgeting`](internal/modules/budgeting) | Budget Planning | Budget lines per account and period, checked against actual spend. |
+| [`finance`](internal/modules/finance) | Finance | Journal entries, accounts receivable/payable, payments, reconciliation, budgets and tax compliance. |
+| [`tax`](internal/modules/tax) | Tax Engine | Tax rates and zones that price tax on sales, purchases and the till. |
+
+### People and HR
+
+Schema `people`, 10 modules.
+
+| Module | Name | What it owns |
+| --- | --- | --- |
+| [`benefits`](internal/modules/benefits) | Employee Benefits | Benefit plans and employee enrollments. |
+| [`commissions`](internal/modules/commissions) | Sales Commissions | Commission rules and the commission entries they earn on sales. |
+| [`hr`](internal/modules/hr) | HR | Human resources: employees, leave requests and attendance. |
+| [`payroll`](internal/modules/payroll) | Payroll | Payroll runs, payslips and salary components. |
+| [`performance`](internal/modules/performance) | Performance Reviews | Employee goals and performance reviews. |
+| [`recruitment`](internal/modules/recruitment) | Applicant Tracking | Job postings and the applications made to them. |
+| [`scheduling`](internal/modules/scheduling) | Employee Scheduling | Employee shift rosters: draft a schedule of shifts, publish it to employees, cancel it. |
+| [`timesheets`](internal/modules/timesheets) | Time Tracking | Projects and the timesheets of hours logged against them. |
+| [`tips`](internal/modules/tips) | Tip Management | Tips taken on sales and paid out to employees. |
+| [`training`](internal/modules/training) | LMS & Training | Training courses and employee enrollments. |
+
+### CRM and service operations
+
+Schema `crm_ops`, 11 modules.
+
+| Module | Name | What it owns |
+| --- | --- | --- |
+| [`bookings`](internal/modules/bookings) | Appointment Bookings | Bookable services and the customer appointments made for them. |
+| [`collaboration`](internal/modules/collaboration) | Collaboration | Tasks, task templates and comments on any record, with mentions and pins. |
+| [`customers`](internal/modules/customers) | Customers | Customer profiles, groups, segments and contact management. |
+| [`events`](internal/modules/events) | Event Management | Events and their sessions, from draft to published and completed. |
+| [`knowledge`](internal/modules/knowledge) | Knowledge Base | Knowledge base articles with review, version history and reading-list bookmarks. |
+| [`memberships`](internal/modules/memberships) | Member Management | Membership tiers and the customers enrolled in them. |
+| [`reservations`](internal/modules/reservations) | Table Reservations | Table layouts and the reservations booked against them. |
+| [`subscriptions`](internal/modules/subscriptions) | Subscription Billing | Subscription plans and the customers subscribed to them. |
+| [`support`](internal/modules/support) | Customer Support | Customer support cases and a library of help articles. |
+| [`ticketing`](internal/modules/ticketing) | Event Ticketing | Ticket types for events and the tickets issued against them. |
+| [`tickets`](internal/modules/tickets) | Helpdesk Tickets | Helpdesk tickets and their comment threads. |
+
+### Analytics and reporting
+
+Schema `analytics`, 3 modules.
+
+| Module | Name | What it owns |
+| --- | --- | --- |
+| [`dashboard`](internal/modules/dashboard) | Dashboard | KPI widgets, sales charts and top-product metrics for the home dashboard. |
+| [`export`](internal/modules/export) | Data Export | On-demand export of entity data to CSV or JSON. |
+| [`reports`](internal/modules/reports) | Reports | Scheduled and on-demand business reports with configurable filters and layouts. |
+
+### Automation and AI
+
+Schema `automation`, 5 modules.
+
+| Module | Name | What it owns |
+| --- | --- | --- |
+| [`ai`](internal/modules/ai) | AI Assistant | Assistant chat and text and image generation for other modules, metered per workspace. |
+| [`edge_functions`](internal/modules/edge_functions) | Edge Functions | Run custom serverless JS functions in the platform. |
+| [`templates`](internal/modules/templates) | Document Templates | Configurable document templates for invoices, receipts, purchase orders and other printable outputs. |
+| [`webhooks`](internal/modules/webhooks) | Webhooks | Outbound webhook delivery for platform domain events to external HTTP endpoints. |
+| [`workflow`](internal/modules/workflow) | Workflow Automation | Visual workflow canvas, logic engine, decision tables, a built-in node library and background scheduler. |
+
+## Commands
+
+Prepare the native library first with `make backend-native` from the repository root. Then run a command with `GOWORK=off go -C backend run ./cmd/<name>`.
+
+| Command | What it does |
+| --- | --- |
+| `server` | Runs the ERP API on its own, on port `8081` by default. Deployments use the host instead. |
+| `migrate` | Applies the host's migration tree, then arranges the suite schemas. `--dry-run` shows what would run. |
+| `seed` | Loads seed data. `validate` and `validate-all` check the data without writing. |
+| `create-admin` | Creates or updates the platform operator from `PLATFORM_USERNAME` and `PLATFORM_PASSWORD`. |
+| `openapi` | `routes` writes the route list, `metadata` writes entity and function metadata. |
+| `gen-entity-schemas` | Writes `docs/entity-schemas.json` from a migrated database. |
+| `outbox-dlq` | Lists or replays domain events that could not be delivered: `--list`, `--replay <id>`, `--replay-all`. |
+| `script-runner` | Runs one tenant script in its own process, so a script that uses too much memory cannot stop the API. |
+| `mcp` | A Model Context Protocol server for inspecting a local database. Read-only unless `MCP_ALLOW_WRITES=1`. |
+| `healthcheck` | Calls `/healthz` on the local port. Used by container health checks. |
+| `check-module-symmetry` | Compares each module with the layout expected of its tier in `internal/platform/symmetry/module_tiers.json`. |
+
+These commands read the settings in [Configuration](../docs/CONFIGURATION.md).
 
 ## Boundaries
 
-- Import only `github.com/LinearBits/linear-bits/shared/*` from the host — never the host's `internal/` packages.
-- Keep `internal/quality/testdata/` shrink-only SQL boundary baselines lowering over time.
+- Import only `github.com/LinearBits/linear-bits/shared/*` from the host, never its `internal/` packages.
+- Never import one module from another. Use a capability from `internal/platform/plugincaps`.
+- Name suite tables without a schema, because their schema depends on configuration.
+- Read other suites' data through their module's port, not with SQL.
+- Lower the baselines in `internal/quality/testdata/`. Never raise them.
 
-## Verification
+## Checks
+
+Run these from the repository root.
 
 ```bash
-make backend-native   # Prepare native assets once
+make backend-native   # prepare the native library once
 make backend-vet      # go vet ./...
-make backend-arch     # Architecture, hygiene, and suite boundary tests
-make backend-test     # go test -short ./erp/...
+make backend-arch     # architecture, hygiene and suite boundary tests
+make backend-test     # go test -short ./...
 ```
+
+Tests behind the `integration` tag need a [disposable PostgreSQL database](../docs/DEVELOPMENT.md#local-postgresql-tests).
+
+## API reference files
+
+| File | Contents | How to update it |
+| --- | --- | --- |
+| `docs/swagger/swagger.json` | The OpenAPI description | Edit it. A test fails when a route is missing from it. |
+| `docs/routes.json` | Every HTTP route | `go run ./cmd/openapi routes` |
+| `docs/openapi-metadata.json` | Entities, their filter and sort fields, their suites, and function names | `go run ./cmd/openapi metadata` |
+| `docs/entity-schemas.json` | Every entity's fields and types | `go run ./cmd/gen-entity-schemas`, against a migrated database |
+| `docs/api/index.html` | The page that displays the OpenAPI description | Edit it |
+
+Run the commands from `backend/` with `GOWORK=off`. The web app's list filters are built from `openapi-metadata.json`, so regenerate them together as described in [Generated files](../docs/DEVELOPMENT.md#generated-files).

@@ -14,4 +14,6 @@ linear-ml-erp train forecasting.demand_forecast --epochs 12 --batch-size 256
 ```
 
 Runtime/service settings (DB URL, MLflow URI, tenant defaults) come from
-environment variables via `.env` (see `core/config.py`), not from these files.
+environment variables or `.env`, not from these files. See
+[Configuration](../README.md#configuration) and
+[`config.py`](../src/linearml_erp/core/config.py).

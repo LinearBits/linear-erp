@@ -1,147 +1,274 @@
-# linear-ml-erp — CPU-first ML backend for LinearBits ERP
+# linear-ml-erp
 
-A standalone, heavily-modular Python service that reads the ERP's Postgres data,
-trains classical CPU models or optional **TensorFlow** models for **all 34 ML
-use-cases**, tracks/serves them, and writes predictions back for the ERP to consume.
+A Python service that learns from ERP data and predicts what comes next: demand, churn, stockouts, prices and more. It reads the ERP's PostgreSQL tables, trains models on a CPU, serves them over HTTP and writes predictions back for reports and automations to use.
 
-Every idea is a **task** with the exact same lifecycle
-(`prepare_data -> build_model -> train -> evaluate -> predict -> register`), so
-the codebase stays uniform and adding a new model is trivial.
+It offers 34 **tasks**. A task is one prediction problem, such as `forecasting.demand_forecast`. Every task has the same steps, so learning one teaches you all of them:
 
-## Why it's organized this way
-
-- `src/linearml_erp/core/` — the shared foundation (DB access, features, model
-  archetypes, MLflow tracking/registry, serving, evaluation, monitoring,
-  write-back, and the `BaseTask` contract + auto-discovery registry).
-- `src/linearml_erp/tasks/<domain>/<task>.py` — one concise module per idea. It
-  declares its SQL + features and picks a model archetype; all the heavy
-  lifecycle logic is inherited from a task-type base class. That keeps each of
-  the 34 tasks small and identical in shape.
-- `src/linearml_erp/api/` — FastAPI app that auto-exposes `POST /predict/{task}`
-  for every registered task.
-- `src/linearml_erp/pipelines/` — Prefect flows to train/score on a schedule.
-- `src/linearml_erp/ui/` — Streamlit **hub**: a multi-page front door over all 34
-  tasks (`app.py` = Home; `pages/` = Tasks, Task Detail, Predictions, Predict,
-  Monitoring). Non-UI logic lives in `ui/lib.py` (pure + unit-tested).
-- `src/linearml_erp/labeling/` — Label Studio integration for vision/NLP tasks.
-
-## Open-source stack
-
-TensorFlow / Keras 3, TF Recommenders, TF Decision Forests, TF Probability,
-TF Hub, KerasNLP, KerasCV, TFLite/TF.js · FastAPI · MLflow · Prefect · Label
-Studio · Streamlit · Evidently · Pandera · Hydra · SQLAlchemy · uv.
-
-## Quickstart
-
-Run everything from the ERP workspace root (`linear-erp/ml/`). Keep `linear-bits` as a sibling checkout for the shared core package. The [workspace setup](../../README.md) covers native and Docker builds.
-
-```bash
-uv sync --package linearml-erp --extra all --extra tf   # venv + everything incl. TensorFlow
-
-# Tasks read the real ERP Postgres by default and FAIL CLOSED if it's
-# unreachable. To explore the stack with no DB, set LINEAR_ML_USE_SYNTHETIC=true
-# (off by default — we never silently train on fake data).
-uv run linear-ml-erp list                                   # list all 34 tasks
-uv run linear-ml-erp train forecasting.demand_forecast      # train one
-uv run linear-ml-erp train customer.churn \
-  --estimator classification.hist_gradient_boosting          # CPU classical variant
-uv run linear-ml-erp score forecasting.demand_forecast      # batch predict + write back
-uv run linear-ml-erp serve --port 8093                      # FastAPI at :8093
-uv run linear-ml-erp ui                                     # Streamlit ops console
+```mermaid
+flowchart LR
+  db[("ERP tables<br>read-only role")] --> prepare["prepare_data"]
+  prepare --> build["build_model"] --> train["train"] --> evaluate["evaluate"]
+  evaluate --> register["register<br>MLflow"]
+  register --> predict["predict"]
+  predict --> out[("ml schema")]
+  predict --> api["HTTP API"]
 ```
 
-Label Studio uses the separate [labeling environment](../../tooling/labeling/README.md).
-Run its `label init` and `label sync` commands with `uv run --project tooling/labeling`
-from the ML workspace root; its NumPy 2.2 dependencies stay isolated from ERP.
+- [Quick start](#quick-start)
+- [Tasks](#tasks)
+- [Commands](#commands)
+- [HTTP API](#http-api)
+- [Web console](#web-console)
+- [Configuration](#configuration)
+- [Data and safety](#data-and-safety)
+- [Choose a model](#choose-a-model)
+- [Code layout](#code-layout)
+- [Add a task](#add-a-task)
+- [Tests](#tests)
+- [Troubleshooting](#troubleshooting)
 
-Light install (no TensorFlow — good for just browsing/serving metadata):
+## Quick start
+
+Run everything from the workspace root, `linear-erp/ml`, with `linear-bits` checked out beside `linear-erp`. You need [uv](https://docs.astral.sh/uv/); it selects Python 3.12.
 
 ```bash
-uv sync --package linearml-erp
+uv sync --package linearml-erp --extra all --extra tf
 uv run linear-ml-erp list
 ```
 
-Install `linearml-erp[hpo]` for Optuna searches and `linearml-erp[tf]` only for
-the optional neural archetypes; all classical training remains in the base
-package.
+To try a task without a database, use generated data. This setting is off by default, so the service never trains on made-up data by accident.
 
-Tabular classification/regression, clustering, and anomaly tasks accept compatible
-variations from `GET /api/v1/model-zoo` through `--estimator`. Forecasting additionally
-supports `forecast.seasonal_naive`, `forecast.ridge_direct`, and
-`forecast.hist_gradient_boosting_direct`. These paths need no TensorFlow or GPU, fit
-only on the training partition, evaluate on temporal/test holdouts, and persist as
-portable joblib artifacts. Use `--cpu-threads 1` (the default) and `max_rows` in task
-config to keep laptop and CI training bounded.
+```bash
+LINEAR_ML_USE_SYNTHETIC=true uv run linear-ml-erp train customer.churn \
+  --estimator classification.hist_gradient_boosting
+```
 
-## The UI hub (Streamlit)
+To use real data, copy the example settings, fill in the database URL, then train, score and serve:
 
-`uv run linear-ml-erp ui` (needs the `ui` extra: `uv sync --package linearml-erp --extra ui` or `--extra all`) launches
-a single multi-page console at `http://localhost:8501` that serves both
-audiences:
+```bash
+cp services/erp/.env.example .env
+uv run linear-ml-erp train forecasting.demand_forecast
+uv run linear-ml-erp score forecasting.demand_forecast
+uv run linear-ml-erp serve
+```
 
-- **Home** — status tiles (tasks, trained, DB reachable, data/writeback mode), a
-  by-domain chart, and one-click links to the specialist dashboards.
-- **Tasks** (operator) — searchable/filterable catalog of all 34 models.
-- **Task Detail** (operator) — train, score-preview, drift, version history +
-  metrics, and a deep-link into MLflow.
-- **Predictions** (business) — browse outputs stored in the `ml` schema with
-  filters, distribution charts, and CSV export.
-- **Predict** (both) — score the latest ERP data or your own JSON rows on demand.
-- **Monitoring** (operator) — Evidently data-drift per trained task.
+The API listens on `http://127.0.0.1:8093`. `GET /readyz` answers once the tasks have loaded.
 
-Deep-links (MLflow/Prefect/Label Studio/MinIO/API) are configured via
-`LINEAR_ML_UI__*` and default to `localhost:<port>` so they open from your
-browser. In Docker these are set to `localhost` on the `ui` service (the
-Docker-internal `mlflow:5000` etc. names are only used server-side). The hub has
-no built-in auth: run it inside the trusted network / behind the ERP's SSO.
+### Smaller installs
 
-## Data, tenancy & safety
+The base package lists tasks and trains the classical models. Add only the extras you need:
 
-- Reads Postgres through a dedicated **read-only** role; always scoped by
-  `tenant_id` + `company_id`. Every connection also sets the ERP's RLS GUCs
-  (`app.tenant_id`), so row-level security applies to the ML reader too. It never
-  mutates business tables. Pooled reads across every tenant
-  (`LINEAR_ML_DB__POOLED_BYPASS_RLS=true`, off by default) need a read-only role
-  with `BYPASSRLS`: no session setting crosses tenants, and the reader refuses a
-  role that does not bypass row-level security.
-- **Fails closed:** if the DB is unreachable, tasks error out rather than
-  fabricate data. Synthetic mode is explicit opt-in (`LINEAR_ML_USE_SYNTHETIC`).
-- Predictions land in the Python-owned `ml` schema by default. Set
-  `LINEAR_ML_WRITE_TO_ERP=true` (with a **writable** role) to route them into the
-  ERP's own tables via opt-in adapters: `ai_predictions`, `customers.ai_segment*`,
-  and pgvector `embedding` columns. Forecasts always stay in the `ml` schema.
-  Adapter failures fall back to the safe `ml` schema so a read-only deployment
-  can never crash a scoring run.
+| Extra | Adds |
+| --- | --- |
+| none | Command line tool, database access, MLflow tracking and the classical models |
+| `tf` | TensorFlow, for the neural models |
+| `api` | The HTTP server |
+| `ui` | The web console |
+| `orchestration` | Prefect flows |
+| `vector`, `embeddings` | Similarity search and text embeddings |
+| `monitoring` | Drift reports and data validation |
+| `hpo` | Optuna hyperparameter search |
+| `polars` | The Polars data frame library |
+| `all` | Everything above except `tf` |
 
-## Serving & the ERP
+```bash
+uv sync --package linearml-erp --extra api
+```
 
-- `POST /predict/{task}` and `POST /train/{task}` are protected by a shared
-  secret (`LINEAR_ML_API__API_KEY`, sent as `Authorization: Bearer …`). Tenant
-  scope is taken from trusted `X-Tenant-Id` / `X-Company-Id` headers; set
-  `LINEAR_ML_API__REQUIRE_TENANT=true` to refuse pooled all-tenant scoring.
-- The Go side calls in through `backend/internal/platform/mlclient`, which
-  forwards the request's tenant scope and degrades gracefully (returns
-  `ErrNotConfigured`) when `ML_SERVICE_BASE_URL` is unset — so the ERP keeps
-  using its existing heuristics until the ML service is wired up.
+## Tasks
 
-## Task maturity / scaffold status
+| Domain | Task | Predicts | Tier |
+| --- | --- | --- | --- |
+| `anomaly` | `ap_anomaly` | Unusual payables and expenses | Scaffold |
+| | `payment_fraud` | Fraudulent payments | Scaffold |
+| | `pos_fraud` | Unusual cashier sessions | Scaffold |
+| | `shrinkage_anomaly` | Unusual stock losses | Scaffold |
+| `customer` | `churn` | Whether a customer stops buying | Mature |
+| | `lead_scoring` | Whether a lead converts | Mature |
+| | `ltv` | Customer lifetime value | Mature |
+| | `segmentation` | Customer groups by buying pattern | Mature |
+| `forecasting` | `cashflow_forecast` | Daily net cash position | Mature |
+| | `demand_forecast` | Demand for a product | Mature |
+| | `revenue_forecast` | Daily revenue per location | Mature |
+| | `staffing_forecast` | Daily transaction volume, to plan staff | Scaffold |
+| | `stockout_prediction` | Whether a product runs out soon | Mature |
+| `nlp` | `auto_categorization` | A category from free text | Scaffold |
+| | `semantic_search` | Product embeddings for similarity search | Scaffold |
+| | `sentiment` | Sentiment of customer feedback | Scaffold |
+| | `ticket_triage` | The queue a support ticket belongs to | Scaffold |
+| `ops` | `delivery_eta` | Delivery time in minutes | Mature |
+| | `predictive_maintenance` | Asset failure within a period | Scaffold |
+| | `supplier_leadtime` | Purchase order lead time in days | Scaffold |
+| | `yield_prediction` | Manufacturing yield per work order | Scaffold |
+| `people` | `attrition` | Employee attrition risk | Mature |
+| | `resume_matching` | Candidate and job matches | Scaffold |
+| `pricing` | `markdown_optimization` | Sell-through against markdown | Scaffold |
+| | `price_elasticity` | Demand against price | Mature |
+| | `promo_uplift` | Extra sales from a promotion | Scaffold |
+| `recommendations` | `market_basket` | Products bought together | Mature |
+| | `next_best_offer` | Whether a customer takes an offer | Scaffold |
+| | `personalized_recs` | Products for a customer | Mature |
+| | `reorder_timing` | Days until a customer's next order | Scaffold |
+| `vision` | `image_tagging` | Tags for product photos | Scaffold |
+| | `invoice_ocr` | The type of a scanned document | Scaffold |
+| | `produce_recognition` | Produce at the till | Scaffold |
+| | `qc_vision` | Visual defects | Scaffold |
 
-All 34 tasks share the same lifecycle and are runnable end-to-end (against real
-data or synthetic). **13 mature** tasks have SQL rewritten and validated against
-the live ERP schema (`MATURE_TASKS` in `core/maturity.py`); Prefect nightly
-trains only those. The other **21** are archetype scaffolds (`SCAFFOLD_TASKS`):
-correct shape and model, with SQL to tighten against your columns before
-production use (`train-all --all`).
+**Mature** (13) means the task's SQL is checked against the ERP schema. The nightly flow and `train-all` run only these. **Scaffold** (21) means the model and steps are complete, but the SQL still needs checking against your tables. A scaffold candidate is not promoted unless you pass `--promote-scaffold`. The lists are in [`maturity.py`](src/linearml_erp/core/maturity.py).
 
-| Tier | Count | Default nightly |
-|---|---|---|
-| Mature | 13 | yes |
-| Scaffold | 21 | opt-in `--all` |
+## Commands
 
-See `docs/training-jobs.md` (Scaffold status) and `docs/ML_IMPLEMENTATION_PLAN.md`.
+Prefix each with `uv run linear-ml-erp`. Add `--help` to a command for its options.
 
-## The 34 tasks
+| Command | What it does |
+| --- | --- |
+| `list` | Lists the tasks by domain |
+| `info <task>` | Shows one task's features and settings |
+| `train <task>` | Trains, evaluates and registers a candidate. Useful options: `--epochs`, `--batch-size`, `--estimator`, `--cpu-threads`, `--hpo` |
+| `train-all` | Trains the 13 mature tasks. `--all` trains all 34 |
+| `score <task>` | Predicts for the latest data and stores the result. `--no-write` only shows it |
+| `monitor <task>` | Compares current data with the training data and reports drift |
+| `export <task>` | Exports a vision model for a device, as TFLite. `--fmt tfjs` needs the `tensorflowjs` package, which no extra installs |
+| `register-models` | Registers trained models in MLflow |
+| `serve` | Runs the HTTP API. `--host`, `--port`, `--reload` |
+| `ui` | Opens the web console |
+| `label init`, `label sync` | Manage labeling projects. Run these from the [labeling environment](../../tooling/labeling/README.md) |
+| `version` | Prints the version |
 
-Run `make list-tasks` (or `linear-ml-erp list`) to see them grouped by domain:
-forecasting, recommendations, customer, pricing, anomaly, vision, nlp, ops,
-people. See the plan for the full mapping of technique -> tables -> output.
+`train`, `score` and `monitor` take `--tenant` and `--company` to limit the data they read.
+
+[`flows.py`](src/linearml_erp/pipelines/flows.py) defines Prefect schedules: train at night, score every hour and check drift every day.
+
+## HTTP API
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /healthz` | The process is running |
+| `GET /readyz` | The tasks have loaded |
+| `GET /manifest` | What this service offers |
+| `GET /tasks` | Every task with its details |
+| `POST /predict/{task}` | Predict for the latest ERP rows, or for rows you send in `records` |
+| `POST /train/{task}` | Train a candidate |
+
+```bash
+curl -X POST http://127.0.0.1:8093/predict/customer.churn \
+  -H "Authorization: Bearer $LINEAR_ML_API__API_KEY" \
+  -H "X-Tenant-Id: <tenant id>" \
+  -H "Content-Type: application/json" \
+  -d '{"limit": 10}'
+```
+
+- **Authentication.** `/tasks`, `/predict` and `/train` need the shared secret in `LINEAR_ML_API__API_KEY`, sent as a bearer token. Without a secret, a development server accepts every request and logs a warning. A production server refuses to start.
+- **Tenant.** The `X-Tenant-Id` and `X-Company-Id` headers win over the request body. Production always requires `X-Tenant-Id`. Elsewhere, set `LINEAR_ML_API__REQUIRE_TENANT=true` to require a tenant.
+- **Limits.** Eight predictions and one training run may be active at once. Further requests get `503` with `Retry-After`.
+
+The ERP does not call this API. It is there for your own integrations, or you can read the stored predictions from the database.
+
+## Web console
+
+```bash
+uv run linear-ml-erp ui
+```
+
+The console opens at `http://localhost:8501`. It needs the `ui` extra.
+
+| Page | Use it to |
+| --- | --- |
+| Home | See how many tasks are trained, whether the database is reachable, and open related tools |
+| Hub Overview | Check the state of the wider ML services |
+| Tasks | Search and filter the 34 tasks |
+| Task Detail | Train, preview scores, check drift and compare versions |
+| Predictions | Browse, chart and export stored predictions |
+| Predict | Score the latest data or your own JSON rows |
+| Monitoring | See drift for each trained task |
+
+The console has no sign-in of its own. Run it only on a trusted network, or behind a proxy that handles sign-in.
+
+## Configuration
+
+Settings are environment variables that start with `LINEAR_ML_`. Two underscores separate a group from its setting. A `.env` file in the directory you run from is read too. [`.env.example`](.env.example) lists the common ones.
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| `LINEAR_ML_DB__URL` | `postgresql+psycopg://localhost:5432/linearbits` | The ERP database. Use a read-only role. |
+| `LINEAR_ML_DB__ML_SCHEMA` | `ml` | Where predictions are stored |
+| `LINEAR_ML_DB__POOLED_BYPASS_RLS` | `false` | Allows reads across all tenants, with a role that has `BYPASSRLS` |
+| `LINEAR_ML_USE_SYNTHETIC` | `false` | Uses generated data when real data is missing |
+| `LINEAR_ML_WRITE_TO_ERP` | `false` | Also writes predictions into ERP tables. Needs a writable role. |
+| `LINEAR_ML_ENVIRONMENT` | `development` | `production` requires an API key and a tenant header |
+| `LINEAR_ML_API__API_KEY` | none | Shared secret for the API |
+| `LINEAR_ML_API__REQUIRE_TENANT` | `false` | Refuses requests that name no tenant |
+| `LINEAR_ML_TENANT__DEFAULT_TENANT_ID` | none | Tenant to use when a command names none |
+| `LINEAR_ML_MLFLOW__TRACKING_URI` | `http://localhost:5001` | MLflow server |
+| `LINEAR_ML_VALIDATE_DATA` | `true` | Checks loaded data against each task's feature list |
+| `LINEAR_ML_MONITOR_ON_SCORE` | `false` | Writes a drift report after every scoring run |
+| `LINEAR_ML_CONF_DIR` | `services/erp/conf` | Task settings. See [conf](conf/README.md). |
+| `LINEAR_ML_HOST` | `127.0.0.1` | Address the API binds to |
+| `LINEAR_ML_UI__*` | `http://localhost:<port>` | Links the console shows to MLflow, Prefect, Label Studio, MinIO and the API |
+
+## Data and safety
+
+- **Read-only by default.** The service reads through a read-only role and never changes business tables. The host's migrations create the `ml` schema and, if a role named `ml_readonly` exists, grant it access.
+- **Tenant scope.** Queries filter by tenant and company, and each connection sets `app.tenant_id` so PostgreSQL's row-level security applies as well. Reading across tenants needs `LINEAR_ML_DB__POOLED_BYPASS_RLS=true` and a read-only role with `BYPASSRLS`. The reader refuses a role without it.
+- **No silent substitutes.** If the database cannot be reached, a task fails. It uses generated data only when you turn that on.
+- **Writing to the ERP is optional.** With `LINEAR_ML_WRITE_TO_ERP=true`, predictions can go to `ai_predictions`, the customer segment columns and product embeddings. Forecasts always stay in the `ml` schema. If a write to an ERP table fails, the result goes to the `ml` schema instead, and if that fails too, to a Parquet file in the data directory.
+
+## Choose a model
+
+Tabular, clustering, anomaly and forecasting tasks accept `--estimator`. These models need no TensorFlow or GPU.
+
+| Kind | Values |
+| --- | --- |
+| Classification | `classification.logistic_regression`, `classification.random_forest`, `classification.hist_gradient_boosting` and others |
+| Regression | `regression.ridge`, `regression.random_forest`, `regression.hist_gradient_boosting` and others |
+| Clustering | `clustering.mini_batch_kmeans`, `clustering.agglomerative`, `clustering.gaussian_mixture` |
+| Anomaly | `anomaly.isolation_forest`, `anomaly.local_outlier_factor`, `anomaly.elliptic_envelope` |
+| Forecasting | `forecast.seasonal_naive`, `forecast.ridge_direct`, `forecast.hist_gradient_boosting_direct` |
+
+Some tasks also accept `auto`, which compares candidates on held-out data. The full list is in [`model_zoo.py`](https://github.com/LinearBits/linear-bits/blob/main/ml/packages/core/src/linearml_core/model_zoo.py).
+
+Models are fitted on the training part of the data only and measured on held-out data. `--cpu-threads 1` is the default. Use it with `max_rows` in the task's settings to keep a laptop run short.
+
+## Code layout
+
+| Path under `src/linearml_erp/` | Contents |
+| --- | --- |
+| `core/` | Database access, features, model types, tracking, evaluation, monitoring, write-back and the shared task steps |
+| `tasks/<domain>/<task>.py` | One module per task: its SQL, features and model type |
+| `api/` | The HTTP API |
+| `pipelines/` | Prefect flows |
+| `ui/` | The web console. Logic that can be tested without a browser is in `lib.py` there |
+| `labeling/` | The Label Studio integration for text and image tasks |
+
+`core/` never imports a task, and tasks in different domains never import each other. `make ml-arch` checks both.
+
+## Add a task
+
+1. Create `src/linearml_erp/tasks/<domain>/<name>.py`. Copy a task of the same kind, such as [`churn.py`](src/linearml_erp/tasks/customer/churn.py).
+2. Declare its SQL, its features and its default settings. Filter every query by tenant and company.
+3. Add `conf/task/<domain>.<name>.yaml`.
+4. List it under `SCAFFOLD_TASKS` in [`maturity.py`](src/linearml_erp/core/maturity.py). Move it to `MATURE_TASKS` once `tests/test_task_sql.py` covers its SQL.
+5. Run the tests.
+
+## Tests
+
+From `linear-erp/ml`:
+
+```bash
+uv run ruff check .
+uv run pytest services/erp
+```
+
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| A task stops because the database cannot be reached | The service does not fall back to generated data | Check `LINEAR_ML_DB__URL`, or set `LINEAR_ML_USE_SYNTHETIC=true` to explore |
+| `ModuleNotFoundError: tensorflow` | A neural model without the `tf` extra | Sync with `--extra tf`, or pass a classical `--estimator` |
+| `X-Tenant-Id header is required` | Production needs a tenant on every request | Send the header |
+| `predict capacity is busy` | Eight predictions are already running | Retry after the delay in `Retry-After` |
+| uv cannot find `linearml-core` | The host checkout is missing | Clone `linear-bits` beside `linear-erp` |
+
+## License
+
+[AGPL-3.0-or-later](LICENSE). See [NOTICE](NOTICE) for attribution.

@@ -1,34 +1,76 @@
-# ERP ML workspace
+# ERP machine learning workspace
 
-Keep `linear-erp` and `linear-bits` as sibling checkouts. This workspace owns the
-ERP service; the shared `linearml-core` source comes from
-`../../linear-bits/ml/packages/core`. Python 3.12.16 is selected by `.python-version`.
+The Python workspace for Linear ERP's predictions. It holds a service that trains and serves models, and a separate runtime for labeling training data. The ERP itself runs without either one.
 
-Run these commands from `linear-erp/ml`:
+## Layout
 
-```sh
+| Path | Contents |
+| --- | --- |
+| [`services/erp/`](services/erp/README.md) | `linear-ml-erp`: 34 prediction tasks with a command line tool, an API and a web console |
+| [`services/erp/conf/`](services/erp/conf/README.md) | Training settings, one file per task |
+| [`tooling/labeling/`](tooling/labeling/README.md) | The Label Studio runtime, with its own environment and lock file |
+| `docker/labeling.Dockerfile` | The image for the labeling runtime |
+| `Makefile` | The [commands](#commands) below |
+
+The shared package `linearml-core` is not here. It comes from the host, in `../../linear-bits/ml/packages/core`, so keep `linear-erp` and `linear-bits` side by side.
+
+## Set up
+
+You need [uv](https://docs.astral.sh/uv/). It reads Python 3.12.16 from `.python-version`.
+
+Run these from `linear-erp/ml`:
+
+```bash
 uv sync --package linearml-erp --extra all --extra tf
 uv run --package linearml-erp linear-ml-erp list
-make check-locks
-make images
 ```
 
-The image targets pass the shared package as a Docker BuildKit named context.
-For a nonstandard checkout location, set `CORE_CONTEXT=/absolute/path/to/packages/core`.
-The direct equivalent for the ERP image, from the same directory, is:
+The second command prints the 34 tasks by domain. No database is needed for it. The [service guide](services/erp/README.md) covers smaller installs, training and serving.
 
-```sh
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `make sync` | Installs the service with every extra and TensorFlow |
+| `make check-locks` | Confirms both lock files match their manifests |
+| `make image` | Builds the service image, `linearml-erp:local` |
+| `make labeling-image` | Builds the labeling image, `linearml-labeling:local` |
+| `make images` | Builds both |
+
+## Tests
+
+```bash
+uv run ruff check .
+uv run pytest services/erp
+```
+
+The architecture check runs with the standard library alone, from the repository root:
+
+```bash
+make ml-arch
+```
+
+## Images
+
+The image targets pass the shared package to Docker as a named build context. If your host checkout is somewhere else, set `CORE_CONTEXT`:
+
+```bash
+make image CORE_CONTEXT=/absolute/path/to/packages/core
+```
+
+To build the ERP image without Make, run from this directory:
+
+```bash
 docker build --build-context linearml-core=../../linear-bits/ml/packages/core \
   -f services/erp/Dockerfile -t linearml-erp:local .
 ```
 
-`make labeling-image` builds the separate Label Studio runtime. Its NumPy 2.2
-dependencies are isolated from the production ERP runtime's NumPy 1.26 lock.
-Use its CLI from this directory with
-`uv run --project tooling/labeling linear-ml-erp label init` or `label sync`.
-The runtime protocol, authentication and host settings are documented in
-[`tooling/labeling/README.md`](tooling/labeling/README.md).
+The service image starts the API on port 8093. The labeling image listens on port 9090.
 
-Keep `uv.lock` and `tooling/labeling/uv.lock` committed with their respective
-manifests. `--frozen` image installs consume those exact locks. Run these extracted-service commands from this workspace. The integrated
-platform keeps its independent service workspace in `linear-bits/ml`.
+## Lock files
+
+`uv.lock` and `tooling/labeling/uv.lock` are committed with their manifests, and images install exactly what they pin. The two are separate because the labeling SDK needs NumPy 2.2 while the service uses a later version.
+
+After you change a dependency, run `uv lock`, or `uv lock --project tooling/labeling`, then `make check-locks`.
+
+The host has its own ML workspace in `linear-bits/ml`. The two do not share an environment.

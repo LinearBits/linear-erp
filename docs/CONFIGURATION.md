@@ -1,0 +1,136 @@
+# Configuration
+
+Settings that change how Linear ERP is built and run. When the ERP is embedded, set them in the LinearBits host's environment. The host's [`backend/.env.example`](https://github.com/LinearBits/linear-bits/blob/main/backend/.env.example) shows each host setting in context.
+
+- [Choose what is included](#choose-what-is-included)
+- [Suite schemas](#suite-schemas)
+- [Required settings](#required-settings)
+- [Database](#database)
+- [Workspaces and access](#workspaces-and-access)
+- [Files, email and background work](#files-email-and-background-work)
+- [Assistant](#assistant)
+- [Commands](#commands)
+- [Error messages](#error-messages)
+
+The backend settings are defined in [`config_raw.go`](../backend/internal/platform/config/config_raw.go). The tables below cover the ones most setups touch. Read that file for logging, rate limits, timeouts and integrations.
+
+Never commit a real value for a secret. Use placeholders in examples.
+
+## Choose what is included
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| `ERP_ENABLED` | `auto` | `auto` starts the ERP when the database holds its tables. `true` makes a boot failure fatal. `false` turns the runtime off. |
+| `VITE_ERP_SUITES` | all suites | Comma-separated suites in the web build, for example `commerce,supply`. The kernel is always included. Read when the web app is built. |
+| `LINEARBITS_REQUIRE_ERP_SOURCE` | unset | `1` makes the host's web build fail when this repository is not checked out beside it. |
+| `TENANT_TOGGLEABLE_PLUGINS` | empty | Optional backend modules a workspace administrator may turn on, as a comma-separated list. `*` allows all. Empty allows only those that ship switched on. |
+
+Suite names are `commerce`, `supply`, `finance`, `people`, `crm-ops`, `analytics` and `automation`. [Architecture](ARCHITECTURE.md#three-independent-switches) explains how these switches differ.
+
+To narrow the backend at compile time, use the [build tags](ARCHITECTURE.md#build-tags).
+
+## Suite schemas
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| `ERP_SUITE_SCHEMAS` | every suite | Suites whose tables live in their own PostgreSQL schema. `none` keeps every table in `public`. A list names some suites. |
+| `ERP_DECOUPLE_SUITE_FKS` | off | `1` moves foreign keys between business suites out of the database and into entity API checks. |
+| `MIGRATE_LOCK_TIMEOUT` | `10s` | How long the move into suite schemas waits for a table lock. `0` waits without a limit. |
+
+A new database needs none of these. A database that already holds ERP data in `public` moves its tables the next time the host migrates, unless you set `ERP_SUITE_SCHEMAS=none` first. Take a backup, then move one suite at a time. The host's [database guide](https://github.com/LinearBits/linear-bits/blob/main/docs/DATABASE.md) gives the order and the rollback steps.
+
+## Required settings
+
+The embedded runtime refuses to start without these.
+
+| Setting | When | Notes |
+| --- | --- | --- |
+| `APP_ENV` | Always | One of `development`, `test`, `staging` or `production`. The host fills in `development` when it is unset outside production. |
+| `APP_ENCRYPTION_KEY` | Always | Encrypts stored secrets. Generate it with `openssl rand -hex 32`. Changing it makes existing encrypted fields unreadable. |
+| `DATABASE_URL` | Always | The host's database. Staging and production need `sslmode=require` or `verify-full` and refuse the `postgres:postgres` login, unless `SINGLE_UNIT=true`. |
+| `CORS_ORIGINS` | Staging and production | Your HTTPS origins, separated by commas. The default lists local addresses, which are refused there unless `SINGLE_UNIT=true`. |
+| `JWT_SECRET` | Always, except `test` | At least 32 characters in staging and production. For a disposable development process you can set `ALLOW_EPHEMERAL_JWT=1` instead. |
+| `JWT_PRIVATE_KEY`, `JWT_PUBLIC_KEY` | Staging and production | A matching RSA pair in PEM format. |
+| `RLS_BYPASS_DATABASE_URL` | Outside local environments | See [Database](#database). |
+| `STORAGE_PROVIDER=s3` with `S3_BUCKET`, `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY` | Staging and production | `S3_REGION` defaults to `us-east-1`. Not needed when `SINGLE_UNIT=true`, the single-server setup that keeps uploads on a local volume. |
+| `METRICS_BEARER_TOKEN` | Staging and production | Protects the metrics endpoint. Not needed when `SINGLE_UNIT=true`. |
+
+## Database
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| `DATABASE_URL` | none | The runtime role. Make it `NOSUPERUSER NOBYPASSRLS` so row-level security applies. |
+| `OWNER_DATABASE_URL` | none | The table owner, for migrations, seeds and backups. It must be a superuser or have `BYPASSRLS`. |
+| `RLS_BYPASS_DATABASE_URL` | none | A `LOGIN NOSUPERUSER BYPASSRLS` role for work that crosses tenants. |
+| `RLS_BYPASS_DB_MAX_CONNS` | `5` | Pool size for the bypass role. |
+| `DB_MAX_CONNS` | `50` | Pool size of the standalone server. When embedded, the ERP shares the host's pool, which `DATABASE_MAX_CONNS` sizes. |
+| `DB_STATEMENT_TIMEOUT_MS` | `30000` | Longest a statement may run on the pools the ERP opens itself. The host's shared pool has its own limit. |
+| `REDIS_URL` | none when embedded, `redis://localhost:6379` standalone | Shared cache, rate limits and idempotency records. |
+| `REDIS_REQUIRED` | `false` | `true` makes a missing Redis fatal. |
+
+The ERP uses the host's database. `ERP_DATABASE_URL` is retired, and the host does not start while it is set unless `ERP_ENABLED=false`.
+
+[Tenancy and row-level security](ARCHITECTURE.md#tenancy-and-row-level-security) explains the three roles.
+
+## Workspaces and access
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| `ERP_MAX_OWNED_WORKSPACES` | `5` | Company workspaces one person may own. |
+| `ERP_API_DOCS_ENABLED` | `false` | Serves `/docs` and `/openapi.json` on the host. `API_DOCS_ENABLED` does the same on the host and the standalone server. |
+| `POS_DEVICE_TTL_DAYS` | `30` | How long a paired till stays paired. |
+| `POS_SESSION_TTL_MINUTES` | `30` | How long a cashier's sign-in lasts without activity. The till renews it while the cashier is active. |
+| `RATE_LIMIT_PER_MIN` | `1200` | API requests allowed each minute from one client address. |
+
+Whether members may create their own workspaces is a host feature flag, `erp_self_serve_workspaces`. It is off by default. The host's [ERP flag guide](https://github.com/LinearBits/linear-bits/blob/main/backend/shared/erpcontract/README.md) describes it and the `erp` switch.
+
+## Files, email and background work
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| `STORAGE_PROVIDER` | `local` | `local` or `s3`. |
+| `FILE_UPLOAD_DIR` | `./uploads` | Where local uploads go. |
+| `FILE_UPLOAD_MAX_MB` | `50` | Largest upload. |
+| `OUTBOX_POLL_INTERVAL_MS` | `5000` | How often queued domain events are delivered. |
+| `SCHEDULED_REPORTS_ENABLED` | `false` | Emails a report on a schedule. Needs `SCHEDULED_REPORTS_TENANT_ID` and `SCHEDULED_REPORTS_RECIPIENTS`. |
+| `ARCHIVAL_ENABLED` | `false` | Moves old rows of the tables named in `ARCHIVAL_TABLES` to archive tables. |
+| `AUDIT_RETENTION_DAYS` | `365` | How long audit entries are kept. |
+| `SOFT_DELETE_RETENTION_DAYS` | `90` | How long soft-deleted rows are kept before they are purged. |
+
+When embedded, the ERP sends mail through the host's mail service if the host has one configured.
+
+## Assistant
+
+The assistant and other AI features stay unavailable until a provider key is set.
+
+| Setting | Effect |
+| --- | --- |
+| `AI_PROVIDER` | `anthropic`, `gemini` or `openai`. Empty uses the first with a key, in the order Gemini, OpenAI, Anthropic. |
+| `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `OPENAI_API_KEY` | Provider keys. |
+| `ANTHROPIC_MODEL`, `GEMINI_MODEL`, `OPENAI_MODEL` | Model overrides. Defaults are in `config_raw.go`. |
+
+## Commands
+
+These apply to the tools in [`backend/cmd`](../backend/README.md#commands).
+
+| Setting | Used by | Effect |
+| --- | --- | --- |
+| `MIGRATIONS_DIR` | `migrate` | Migration directory, when it is not found from the working directory. |
+| `MIGRATE_TIMEOUT` | `migrate` | Longest run, as a duration such as `45m`. Default `30m`. |
+| `HTTP_PORT` | `server` | Standalone port. Default `8081`. |
+| `MCP_ALLOW_WRITES` | `mcp` | `1` allows writes to a local database. |
+
+Test databases have their own variables. See [PostgreSQL tests](DEVELOPMENT.md#local-postgresql-tests). The ML service has separate settings in its [guide](../ml/services/erp/README.md#configuration).
+
+## Error messages
+
+| Message | Cause | Fix |
+| --- | --- | --- |
+| `erp runtime not compiled into this binary` | `ERP_ENABLED=true` on a host built without `-tags erp_embedded` | Rebuild with the tag, or set `ERP_ENABLED=auto`. |
+| `ERP_DATABASE_URL is retired` | The old separate-database setting is present | Remove it. The ERP uses `DATABASE_URL`. |
+| `APP_ENCRYPTION_KEY is required` | No encryption key | Run `openssl rand -hex 32` and set the result. |
+| `JWT_SECRET is required` | No signing secret | Set one, or `ALLOW_EPHEMERAL_JWT=1` for a disposable development process. |
+| `no RLS bypass pool is configured (RLS_BYPASS_DATABASE_URL)` | Cross-tenant work has no role to run on | Create the bypass role and set the URL. |
+| `Unknown ERP suite "..." in VITE_ERP_SUITES` | A typo in the suite list | Use a name from [the suite list](#choose-what-is-included). |
+| `ERP_SUITE_SCHEMAS: unknown suite "..."` | A typo in the schema list | Use `all`, `none` or a suite name. |
+| `erp_not_mounted` in an API response | The host is running without an ERP runtime | Check the host's startup log for lines that begin with `erp`. |
