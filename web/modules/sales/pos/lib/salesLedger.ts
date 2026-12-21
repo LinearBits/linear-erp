@@ -147,8 +147,12 @@ interface ReceiptLine {
   readonly discount: number;
 }
 
-/** A sale's `items` snapshot as receipt lines (the server's own receipt reads the same). */
-export function receiptLines(items: unknown): readonly ReceiptLine[] {
+/**
+ * A sale's `items` snapshot as receipt lines. The snapshot holds each line after
+ * its discounts and before tax; a receipt lists the shelf price, so the lines add
+ * up to the subtotal the discount comes off (the server's own receipt does the same).
+ */
+export function receiptLines(items: unknown, pricesIncludeTax = false): readonly ReceiptLine[] {
   let list: unknown = items;
   if (typeof list === 'string') {
     try {
@@ -162,9 +166,13 @@ export function receiptLines(items: unknown): readonly ReceiptLine[] {
     .filter((item): item is Record<string, unknown> => !!item && typeof item === 'object')
     .map((item) => {
       const quantity = num(item['quantity']);
-      const unitPrice = num(item['unit_price']);
-      const raw = item['line_total'] ?? item['subtotal'];
-      const amount = raw === undefined || raw === null ? quantity * unitPrice : num(raw);
+      const net = item['line_total'] ?? item['subtotal'];
+      const discount = num(item['discount_total'] ?? item['discount']);
+      const added = discount + (pricesIncludeTax ? num(item['tax_total']) : 0);
+      const known = net !== undefined && net !== null;
+      const amount = known ? num(net) + added : quantity * num(item['unit_price']);
+      const unitPrice =
+        known && added > 0 && quantity > 0 ? amount / quantity : num(item['unit_price']);
       const name =
         ['product_name', 'item_name', 'name']
           .map((key) => (typeof item[key] === 'string' ? (item[key] as string).trim() : ''))
@@ -178,7 +186,7 @@ export function receiptLines(items: unknown): readonly ReceiptLine[] {
         quantity,
         unitPrice,
         amount,
-        discount: num(item['discount_total'] ?? item['discount']),
+        discount,
       };
     });
 }
