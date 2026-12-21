@@ -10,6 +10,7 @@ vi.mock('@erp-platform/api/client', () => ({
   listEntities: vi.fn(),
   fetchEntitiesById: vi.fn(),
 }));
+vi.mock('@erp/hooks/useErpSession', () => ({ useErpCan: () => () => true }));
 
 const need: ApprovalNeed = {
   action: 'apply_discount',
