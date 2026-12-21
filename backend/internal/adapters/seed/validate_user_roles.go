@@ -12,7 +12,7 @@ func validSeedRoleTypes() map[string]struct{} {
 		"platform_admin": {}, "tenant_admin": {}, "company_admin": {}, "manager": {},
 		"supervisor": {}, "cashier": {}, "viewer": {}, "admin": {}, "owner": {},
 		"accountant": {}, "inventory_manager": {}, "sales_rep": {}, "inventory_staff": {},
-		"inventory_clerk": {}, "read_only": {}, "customer": {}, "setup_admin": {}, "custom": {},
+		"inventory_clerk": {}, "read_only": {}, "customer": {}, "setup_admin": {}, "custom": {}, "employee": {},
 	}
 }
 

@@ -24,6 +24,7 @@ const ROLE_RANK: Readonly<Record<string, number>> = {
   kb_reviewer: 5,
   inventory_clerk: 6,
   inventory_staff: 6,
+  employee: 7,
   read_only: 7,
   viewer: 7,
   customer: 8,

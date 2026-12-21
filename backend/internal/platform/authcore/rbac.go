@@ -72,6 +72,7 @@ var (
 		"inventory_clerk": inventoryClerkRole(),
 		"setup_admin":     setupAdminRole(),
 		"viewer":          viewerRole(),
+		"employee":        employeeRole(),
 		"read_only":       readOnlyRole(),
 		"customer":        customerRole(),
 		// Knowledge base roles

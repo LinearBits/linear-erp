@@ -106,6 +106,7 @@ var roleLevelForResolver = map[string]int{
 	"pos_user":          6,
 	"viewer":            7,
 	"read_only":         7,
+	"employee":          7,
 }
 
 // GetEffectiveRoleForUser returns the highest-privilege role for the user from

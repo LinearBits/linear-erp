@@ -22,7 +22,10 @@ describe('role grants', () => {
   it('offers an owner every company role and a manager only the ones below', () => {
     expect(grantableRoles('owner').map((r) => r.value)).toContain('company_admin');
     expect(grantableRoles('manager').map((r) => r.value)).not.toContain('manager');
-    expect(grantableRoles('manager').map((r) => r.value)).toContain('viewer');
+    expect(grantableRoles('manager').map((r) => r.value)).toEqual(
+      expect.arrayContaining(['employee', 'viewer']),
+    );
+    expect(grantableRoles('employee')).toEqual([]);
   });
 
   it('labels roles', () => {

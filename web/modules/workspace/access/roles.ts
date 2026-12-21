@@ -23,6 +23,11 @@ const COMPANY_ROLES: readonly CompanyRole[] = [
   { value: 'cashier', label: 'Cashier', hint: 'Sells at the till, takes returns.' },
   { value: 'sales_rep', label: 'Sales rep', hint: 'Customers, quotations, and orders.' },
   { value: 'inventory_staff', label: 'Stock clerk', hint: 'Receives and counts stock.' },
+  {
+    value: 'employee',
+    label: 'Employee',
+    hint: 'Clocks in and sees their own shifts, leave, and payslips. No company records.',
+  },
   { value: 'viewer', label: 'Viewer', hint: 'Sees everything, changes nothing.' },
 ];
 

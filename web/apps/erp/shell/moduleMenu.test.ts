@@ -3,7 +3,13 @@ import type { ErpModuleMenu } from '@erp/kit/moduleMenu';
 import { launcherApps, lockedLauncherApps } from './launcherApps';
 import { ERP_MENU, ERP_MODULE_MENUS } from './moduleMenu';
 import { ERP_MODULES } from './moduleRegistry';
-import { EVERYDAY_SCREENS, screenCreateHref, searchScreens } from './screens';
+import {
+  EVERYDAY_SCREENS,
+  moduleLandingAvailable,
+  moduleReachable,
+  screenCreateHref,
+  searchScreens,
+} from './screens';
 
 const VIEWERS = {
   owner: () => true,
@@ -76,5 +82,21 @@ describe('ERP menu', () => {
     for (const href of EVERYDAY_SCREENS) expect(creates.get(href), href).toBeTruthy();
     expect(creates.get('/erp/purchasing/orders')).toBe('/erp/purchasing/new-order');
     expect(creates.get('/erp/catalog/products')).toBe('/erp/catalog/products?new=1');
+  });
+});
+
+describe('a module without a landing page', () => {
+  const module = (resource: string): ErpModuleMenu => ({
+    ...ERP_MENU[0]!,
+    pages: [{ path: 'one', title: 'One', permission: `${resource}:view` }],
+    entities: [],
+  });
+  const viewer = (permission: string | undefined) => permission === 'mine:view';
+
+  it('opens only for somebody who can open one of its screens', () => {
+    expect(moduleLandingAvailable(module('mine'), viewer, undefined)).toBe(true);
+    expect(moduleLandingAvailable(module('theirs'), viewer, undefined)).toBe(false);
+    expect(moduleReachable(module('mine'), viewer, undefined)).toBe(true);
+    expect(moduleReachable(module('theirs'), viewer, undefined)).toBe(false);
   });
 });

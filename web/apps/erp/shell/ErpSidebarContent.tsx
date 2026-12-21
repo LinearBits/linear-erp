@@ -32,7 +32,13 @@ import { ErpSidebarHelpPopover } from './ErpSidebarHelpPopover';
 import { RailSearch, useRailSearch } from './RailSearch';
 import { TechPrepRail } from './TechPrepRail';
 import { focusRailGroups, OtherAppsToggle } from './ErpRailFocus';
-import { isErpOnlyHref, moduleScreens, opensOutsideErp, searchScreens } from './screens';
+import {
+  isErpOnlyHref,
+  moduleReachable,
+  moduleScreens,
+  opensOutsideErp,
+  searchScreens,
+} from './screens';
 import {
   AdminLinks,
   isModuleOpen,
@@ -122,7 +128,9 @@ export function ErpSidebarContent({
     (m) =>
       isErpModuleEnabled(m, enabled) &&
       viewerAccess.canViewModule(m) &&
-      (!isGuest || opensOutsideErp(m)),
+      (!isGuest || opensOutsideErp(m)) &&
+      // Until the role's grants are read, nothing is known to be closed.
+      (!bootstrap.data || moduleReachable(m, can, enabled, viewerAccess.canViewPage)),
   );
   const guestSafe = <T extends { readonly href: string }>(screens: T[]): T[] =>
     isGuest ? screens.filter((s) => !isErpOnlyHref(s.href)) : screens;

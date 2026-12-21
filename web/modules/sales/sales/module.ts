@@ -86,6 +86,7 @@ export default defineModule({
     {
       path: 'compose',
       title: 'New document',
+      permission: 'invoice:create',
       icon: FilePlus2,
       load: () => import('./pages/OrderComposerPage'),
     },
