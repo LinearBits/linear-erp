@@ -4,11 +4,13 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ErpHeaderActions } from './ErpHeaderActions';
+import type { WaitingApprovals } from './waitingApprovals';
 
 const state = vi.hoisted(() => ({
   pathname: '/erp/apps',
   guest: false,
   can: (_permission: string | undefined): boolean => true,
+  waiting: [] as readonly WaitingApprovals[],
 }));
 const navigateToAppUrl = vi.hoisted(() => vi.fn());
 
@@ -28,6 +30,7 @@ vi.mock('@erp/hooks/useErpViewerAccess', () => ({
     canViewPage: () => true,
   }),
 }));
+vi.mock('./waitingApprovals', () => ({ useWaitingApprovals: () => state.waiting }));
 vi.mock('./moduleMenu', async (importOriginal) => {
   const entity = (id: string, noun: string, allowCreate = true) => ({
     id,
@@ -62,11 +65,26 @@ beforeEach(() => {
   state.pathname = '/erp/apps';
   state.guest = false;
   state.can = () => true;
+  state.waiting = [];
   navigateToAppUrl.mockClear();
 });
 afterEach(cleanup);
 
 describe('ErpHeaderActions', () => {
+  it('says how much waits for the viewer and opens the till requests first', () => {
+    const { rerender } = render(<ErpHeaderActions onOpenShortcuts={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: /waiting/ })).toBeNull();
+    state.waiting = [
+      { id: 'till', count: 2, href: '/erp/pos/approvals', label: '2 till requests' },
+      { id: 'leave', count: 1, href: '/erp/hr/approvals', label: '1 leave request' },
+    ];
+    rerender(<ErpHeaderActions onOpenShortcuts={vi.fn()} />);
+    const button = screen.getByRole('button', { name: '3 waiting' });
+    expect(button.title).toBe('Waiting for you: 2 till requests, 1 leave request');
+    fireEvent.click(button);
+    expect(navigateToAppUrl).toHaveBeenCalledWith('/erp/pos/approvals');
+  });
+
   it('lists the records the viewer may create, the open module first', () => {
     state.pathname = '/erp/sales/orders';
     render(<ErpHeaderActions onOpenShortcuts={vi.fn()} />);
