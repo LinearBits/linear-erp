@@ -251,11 +251,7 @@ export default function SellPage({
       rates.reload();
       reloadPromotions();
     },
-    onSavedOffline: () => {
-      setOfflinePendingCount((n) => n + 1);
-      clearCart();
-      setPanel({ kind: 'offline-queue' });
-    },
+    onSavedOffline: () => setOfflinePendingCount((n) => n + 1),
   });
   const { receipt, lastSaleId } = checkout;
   useUnsavedChanges(lines.length > 0 && receipt === null);
@@ -415,9 +411,10 @@ export default function SellPage({
         }
         onNewSale={newSale}
         onClose={() => setPanel(null)}
-        onTillClosed={() => {
+        onTillClosed={(closed) => {
           setTill(null);
           tills.reload();
+          setPanel({ kind: 'z-report', session: closed });
         }}
         onOfflineCount={setOfflinePendingCount}
       />

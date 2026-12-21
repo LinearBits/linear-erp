@@ -247,7 +247,7 @@ describe('POS offline queue', () => {
       tone: 'warn',
     });
     expect(syncSummary({ synced: 0, conflicts: 0, remaining: 0 })).toEqual({
-      message: 'Offline queue is up to date',
+      message: 'Every offline sale is sent',
       tone: 'info',
     });
   });

@@ -82,11 +82,11 @@ describe('OfflineQueueSheet list', () => {
       queue.entries = [{ ...conflict('sale'), status: 'pending' }];
       render(<OfflineQueueSheet session={session} onClose={vi.fn()} />);
       await settle();
-      expect(screen.getByText('Pending')).toBeTruthy();
+      expect(screen.getByText('Waiting')).toBeTruthy();
       queue.entries = [{ ...conflict('sale'), status: 'synced' }];
       act(() => void vi.advanceTimersByTime(2_000));
       await settle();
-      expect(screen.getByText('Synced')).toBeTruthy();
+      expect(screen.getByText('Sent')).toBeTruthy();
     } finally {
       vi.useRealTimers();
     }
@@ -135,7 +135,7 @@ describe('OfflineQueueSheet resolution', () => {
     await act(async () => {
       await new Promise((resolve) => window.requestAnimationFrame(resolve));
     });
-    const list = screen.getByRole('list', { name: 'Queued transactions' });
+    const list = screen.getByRole('list', { name: 'Offline sales' });
     expect(document.activeElement).toBe(list);
     expect(list.hasAttribute('data-erp-landing')).toBe(true);
   });
@@ -160,7 +160,7 @@ describe('OfflineQueueSheet sync', () => {
     });
     render(<OfflineQueueSheet session={session} onClose={vi.fn()} />);
     await settle();
-    const sync = screen.getByRole('button', { name: /Sync pending/ });
+    const sync = screen.getByRole('button', { name: /Send now/ });
     sync.focus();
     fireEvent.click(sync);
     await settle();
@@ -172,7 +172,7 @@ describe('OfflineQueueSheet sync', () => {
 
   it('lands focus, ringed, on the queue once nothing is left to sync', async () => {
     await syncFrom('synced');
-    const list = screen.getByRole('list', { name: 'Queued transactions' });
+    const list = screen.getByRole('list', { name: 'Offline sales' });
     expect(document.activeElement).toBe(list);
     expect(list.hasAttribute('data-erp-landing')).toBe(true);
   });
@@ -200,7 +200,7 @@ describe('OfflineQueueSheet sync', () => {
     expect(screen.getByText(/Its kitchen tickets are still open/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Clear from list' })).toBeNull();
 
-    const sync = screen.getByRole('button', { name: 'Sync pending (1)' }) as HTMLButtonElement;
+    const sync = screen.getByRole('button', { name: 'Send now (1)' }) as HTMLButtonElement;
     expect(sync.disabled).toBe(false);
     fireEvent.click(sync);
     await settle();

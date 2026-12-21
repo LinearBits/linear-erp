@@ -9,9 +9,8 @@ import { evaluatePosCheckoutValidate } from '../lib/posPolicies';
 import { useCheckout } from './useCheckout';
 import { useReturnRefund } from './useReturnRefund';
 
-const api = vi.hoisted(() => ({ call: vi.fn(), toast: vi.fn() }));
+const api = vi.hoisted(() => ({ call: vi.fn() }));
 vi.mock('@erp-platform/api/client', () => ({ callErpFunction: api.call }));
-vi.mock('@linearbits/sdk/ui', () => ({ useToast: () => ({ push: api.toast }) }));
 vi.mock('@erp-platform/api/useErpResource', () => ({ invalidateErpResources: vi.fn() }));
 vi.mock('@erp-platform/api/session', () => ({
   currentSessionOwner: () => 'account-1',
@@ -53,7 +52,6 @@ function saleProps() {
 beforeEach(() => {
   vi.mocked(invalidateErpResources).mockClear();
   api.call.mockReset();
-  api.toast.mockReset();
 });
 afterEach(() => {
   cleanup();
@@ -212,6 +210,7 @@ describe('POS transaction acknowledgement', () => {
     api.call.mockRejectedValueOnce(new TypeError('Failed to fetch'));
     await act(() => result.current.complete(tenders, summary, ''));
     expect(props.onSavedOffline).toHaveBeenCalledTimes(1);
+    expect(result.current.receipt).toMatchObject({ saleId: '', offline: true, total: 10 });
     const [queued] = JSON.parse([...stored.values()][0] ?? '[]') as { kitchen?: unknown }[];
     expect(queued?.kitchen).toEqual(kitchen);
   });

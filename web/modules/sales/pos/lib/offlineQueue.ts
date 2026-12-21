@@ -574,7 +574,7 @@ export function syncSummary(result: OfflineSyncResult): {
       ? `the kitchen tickets of ${countOf(kitchenRefused, 'booked sale')} could not be closed from here: bump them on the kitchen display`
       : '',
   ].filter(Boolean);
-  if (parts.length === 0) return { message: 'Offline queue is up to date', tone: 'info' };
+  if (parts.length === 0) return { message: 'Every offline sale is sent', tone: 'info' };
   const message = parts.join('; ');
   return {
     message: message.charAt(0).toUpperCase() + message.slice(1),

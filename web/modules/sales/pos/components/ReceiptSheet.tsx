@@ -16,7 +16,7 @@ import type { ErpEntityField, ErpRecord } from '@erp/kit/entity';
 import { formatDateTime, formatMoney } from '@erp/kit/format';
 import { getEntity } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
-import { useErpCan } from '@erp/hooks/useErpSession';
+import { useErpCan, useErpCompany } from '@erp/hooks/useErpSession';
 import { readLabelsOnly, useRefLabels } from '@erp/hooks/useRefLabels';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { focusLanding } from '@erp/components/focusRescue';
@@ -103,8 +103,10 @@ function Receipt({
   const tip = saleTip(sale);
   const change = Number(sale['change_given']) || 0;
   const when = sale['sale_date'] ?? sale['created_at'];
+  // The clock of the shop, as on the printed copy, not of whoever is looking.
+  const zone = useErpCompany()?.timezone;
   const meta: [string, ReactNode][] = [
-    ['Date', formatDateTime(when) ? <Timestamp value={when} /> : '—'],
+    ['Date', formatDateTime(when) ? <Timestamp value={when} timeZone={zone} /> : '—'],
     ['Register', readLabelsOnly(registers).get(registerId) ?? '—'],
     ['Cashier', String(sale['cashier_name'] ?? '') || '—'],
     [

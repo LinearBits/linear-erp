@@ -156,7 +156,7 @@ export default function SalesLedgerPage() {
         ) : oneDay ? (
           <Timestamp value={r['sale_date']} show="time" timeZone={zone} />
         ) : (
-          <Timestamp value={r['sale_date']} />
+          <Timestamp value={r['sale_date']} timeZone={zone} />
         ),
     },
     {

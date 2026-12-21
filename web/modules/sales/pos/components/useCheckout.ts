@@ -1,10 +1,9 @@
 import { useRef, useState } from 'react';
-import { useToast } from '@linearbits/sdk/ui';
+import { countOf } from '@erp/kit/format';
 import type { ErpRecord } from '@erp/kit/entity';
 import { callErpFunction } from '@erp-platform/api/client';
 import { ErpApiError } from '@erp-platform/api/http';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
-import { plural } from '@/lib/utils/plural';
 import { approvalNeedFrom, saleApprovalNeed, type ApprovalNeed } from '../lib/approval';
 import { itemsInCart, type CartDiscount, type CartLine, type CartTotals } from '../lib/cart';
 import { newIdempotencyKey } from '../lib/checkout';
@@ -117,7 +116,6 @@ export function useCheckout({
   /** The sale went to the offline queue: the till moves on to the next shopper. */
   readonly onSavedOffline: () => void;
 }) {
-  const toast = useToast();
   const attempt = useAttemptKey('sale');
   const [busy, setBusy] = useState(false);
   const [payError, setPayError] = useState<string | null>(null);
@@ -227,6 +225,38 @@ export function useCheckout({
     setApproval(null);
     let scope: OfflineQueueScope | undefined;
     let sent = false;
+    /** The sale as the shopper gets it; the server fills in its number, or it waits offline. */
+    const taken = (): SaleReceipt => ({
+      saleId: '',
+      invoiceNumber: '',
+      subtotal: totals.subtotal,
+      discount: totals.discount,
+      tax: totals.tax,
+      ...(tipAmount > 0 ? { tip: tipAmount } : {}),
+      total: totals.total,
+      tenders: tenderLines(entries),
+      change: summary.change,
+      lines: lines.map((l, i) => ({
+        name:
+          l.modifiers && l.modifiers.length > 0
+            ? `${l.name} (${l.modifiers.map((m) => `+${m.name}`).join(', ')})`
+            : l.name,
+        quantity: l.quantity,
+        ...(l.unit ? { unit: l.unit } : {}),
+        amount: totals.lines[i]?.gross ?? 0,
+      })),
+      customer: customerName || 'Walk-in customer',
+      warnings: [],
+    });
+    const openDrawer = () => {
+      if (
+        printerManager.isConnected() &&
+        printerManager.getConfig()?.openDrawerOnCash !== false &&
+        entries.some((e) => e.method === 'cash')
+      ) {
+        void printerManager.openDrawer('pin2').catch(() => undefined);
+      }
+    };
     try {
       scope = captureOfflineQueueScope();
       const policy = await evaluatePosCheckoutValidate({
@@ -253,33 +283,12 @@ export function useCheckout({
       if (!scopeIsCurrent(scope)) return;
       const total = Number(res?.['total']);
       const saleId = confirmedTransactionId(res, 'sale');
-      if (
-        printerManager.isConnected() &&
-        printerManager.getConfig()?.openDrawerOnCash !== false &&
-        entries.some((e) => e.method === 'cash')
-      ) {
-        void printerManager.openDrawer('pin2').catch(() => undefined);
-      }
+      openDrawer();
       setReceipt({
+        ...taken(),
         saleId,
         invoiceNumber: String(res?.['invoice_number'] ?? ''),
-        subtotal: totals.subtotal,
-        discount: totals.discount,
-        tax: totals.tax,
-        ...(tipAmount > 0 ? { tip: tipAmount } : {}),
-        total: Number.isFinite(total) ? total : totals.total,
-        tenders: tenderLines(entries),
-        change: summary.change,
-        lines: lines.map((l, i) => ({
-          name:
-            l.modifiers && l.modifiers.length > 0
-              ? `${l.name} (${l.modifiers.map((m) => `+${m.name}`).join(', ')})`
-              : l.name,
-          quantity: l.quantity,
-          ...(l.unit ? { unit: l.unit } : {}),
-          amount: totals.lines[i]?.gross ?? 0,
-        })),
-        customer: customerName || 'Walk-in customer',
+        ...(Number.isFinite(total) ? { total } : {}),
         warnings: Array.isArray(res?.['warnings'])
           ? (res['warnings'] as unknown[]).filter((w): w is string => typeof w === 'string')
           : [],
@@ -366,7 +375,7 @@ export function useCheckout({
             sessionId: String(session.id ?? ''),
             amount: totals.total,
             currency,
-            summary: `${lines.length} ${plural(lines.length, 'item')} · ${customerName || 'Walk-in'}`,
+            summary: `${countOf(itemsInCart(lines), 'item')} · ${customerName || 'Walk-in'}`,
             payload: { ...payload, ...tokens },
             createdAt: new Date().toISOString(),
             status: 'pending',
@@ -380,11 +389,9 @@ export function useCheckout({
           setUnsettled(false);
           retryRef.current = null;
           setHeld(null);
+          openDrawer();
+          setReceipt({ ...taken(), offline: true });
           onSavedOffline();
-          toast.push(
-            `Connection lost — sale saved to the offline queue${summary.change > 0 ? `. Change due ${money(summary.change)}` : ''}`,
-            'warn',
-          );
         } catch (storageError) {
           setPayError(
             errorText(storageError, 'The sale could not be saved offline. Keep it open and retry.'),

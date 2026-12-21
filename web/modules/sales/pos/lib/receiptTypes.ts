@@ -18,6 +18,8 @@ export interface SaleReceipt {
   }[];
   readonly customer: string;
   readonly warnings: readonly string[];
+  /** Taken without a connection: kept on this device, with no number until it is sent. */
+  readonly offline?: boolean | undefined;
   /** Event tickets the sale issued, printed so the customer can show them at the door. */
   readonly tickets?: readonly SaleTicket[] | undefined;
 }

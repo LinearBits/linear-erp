@@ -97,7 +97,7 @@ export function TillPanels({
   readonly lastSaleId: string;
   readonly onStartExchange?: ((credit: ExchangeCreditSelection) => void) | undefined;
   readonly onClose: () => void;
-  readonly onTillClosed: () => void;
+  readonly onTillClosed: (closed: ErpRecord) => void;
   readonly onOfflineCount: (count: number) => void;
 }) {
   switch (panel.kind) {
@@ -121,15 +121,7 @@ export function TillPanels({
     case 'x-report':
       return <ShiftReportSheet session={session} mode="x" currency={currency} onClose={onClose} />;
     case 'close':
-      return (
-        <CloseTillSheet
-          session={session}
-          onClose={() => {
-            onClose();
-            onTillClosed();
-          }}
-        />
-      );
+      return <CloseTillSheet session={session} onClose={onClose} onClosed={onTillClosed} />;
     case 'last-receipt':
       return lastSaleId ? (
         <Sheet open onClose={onClose} title="Last receipt" subtitle="Preview or print a copy">
