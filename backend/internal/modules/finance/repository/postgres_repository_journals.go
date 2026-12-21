@@ -13,6 +13,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	"github.com/LinearBits/linear-erp/internal/modules/finance/types"
+	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/docnumber"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
@@ -141,6 +142,7 @@ func (r *PostgresRepository) CreateJournalWithEntries(
 			logFinanceRepoInfra(ctx, "db.finance.create_journal_with_entries.exec_failed", "finance.repository.PostgresRepository.CreateJournalWithEntries", "insert_journal", err)
 			return err
 		}
+		batch := &pgx.Batch{}
 		for i := range entries {
 			e := &entries[i]
 			stampLineJournalNumber(e, journal)
@@ -151,10 +153,11 @@ func (r *PostgresRepository) CreateJournalWithEntries(
 			// Typed account_id/debit/credit/amount/transaction_type columns are
 			// written alongside raw_payload so balance and statement queries
 			// filter on indexed columns instead of extracting from JSON.
-			if _, err := tx.Exec(ctx, insertTransactionLedgerSQL, transactionLedgerInsertArgs(journal, e, raw)...); err != nil {
-				logFinanceRepoInfra(ctx, "db.finance.create_journal_with_entries.exec_failed", "finance.repository.PostgresRepository.CreateJournalWithEntries", "exec", err)
-				return err
-			}
+			batch.Queue(insertTransactionLedgerSQL, transactionLedgerInsertArgs(journal, e, raw)...)
+		}
+		if err := db.ExecBatch(ctx, tx, batch); err != nil {
+			logFinanceRepoInfra(ctx, "db.finance.create_journal_with_entries.exec_failed", "finance.repository.PostgresRepository.CreateJournalWithEntries", "exec", err)
+			return err
 		}
 		return nil
 	})

@@ -18,6 +18,10 @@ type companyScopedInventorySnapshot struct {
 	plugincaps.CatalogProductSnapshotPort
 }
 
+func (s companyScopedInventorySnapshot) GetSnapshots(ctx context.Context, productIDs, variantIDs []string) (plugincaps.CatalogSnapshots, error) {
+	return snapshotsOneByOne(ctx, s, productIDs, variantIDs)
+}
+
 func (s companyScopedInventorySnapshot) GetProductSnapshot(ctx context.Context, id string) (*plugincaps.ProductSnapshot, error) {
 	scope := tenant.FromContext(ctx)
 	if scope.TenantID != "t1" || scope.CompanyID != "c1" {

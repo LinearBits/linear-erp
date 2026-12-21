@@ -3,6 +3,8 @@ package service
 import (
 	"context"
 	"fmt"
+	"maps"
+	"slices"
 	"strconv"
 
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -105,15 +107,23 @@ func snapshotName(name, id string) string {
 // products and invalid variant choices also fail.
 func (s *DefaultService) trackedStockCommands(ctx context.Context, cmds []stockMutationCommand) ([]stockMutationCommand, error) {
 	out := cmds[:0:0]
-	snaps := make(map[string]*plugincaps.ProductSnapshot, len(cmds))
+	products, variants := make(map[string]struct{}, len(cmds)), make(map[string]struct{})
 	for _, cmd := range cmds {
-		snap, seen := snaps[cmd.ProductID]
-		if !seen {
-			var err error
-			if snap, err = s.productSnapshot(ctx, cmd.ProductID); err != nil {
-				return nil, err
-			}
-			snaps[cmd.ProductID] = snap
+		products[cmd.ProductID] = struct{}{}
+		if cmd.VariantID != "" {
+			variants[cmd.VariantID] = struct{}{}
+		}
+	}
+	snaps, err := s.catalogSnap.GetSnapshots(ctx, slices.Sorted(maps.Keys(products)), slices.Sorted(maps.Keys(variants)))
+	if err != nil {
+		return nil, logging.LogInfraErrorAndReturn(
+			ctx, "inventory.stock_policy.load_failed", "inventory.service", "load_product_policy", err,
+		)
+	}
+	for _, cmd := range cmds {
+		snap, err := knownProduct(snaps.Products[cmd.ProductID], cmd.ProductID)
+		if err != nil {
+			return nil, err
 		}
 		if !snap.TrackInventory {
 			if cmd.MovementType == "goods_receipt" {
@@ -129,7 +139,7 @@ func (s *DefaultService) trackedStockCommands(ctx context.Context, cmds []stockM
 			return nil, apperr.Validation(fmt.Sprintf("%s has variants (sizes/colours): choose the variant to sell, receive or adjust", snapshotName(snap.Name, cmd.ProductID)))
 		}
 		if cmd.VariantID != "" {
-			if _, err := s.variantSnapshot(ctx, cmd); err != nil {
+			if _, err := knownVariant(snaps.Variants[cmd.VariantID], cmd); err != nil {
 				return nil, err
 			}
 		}
@@ -145,6 +155,10 @@ func (s *DefaultService) productSnapshot(ctx context.Context, productID string) 
 			ctx, "inventory.stock_policy.load_failed", "inventory.service", "load_product_policy", err,
 		)
 	}
+	return knownProduct(snap, productID)
+}
+
+func knownProduct(snap *plugincaps.ProductSnapshot, productID string) (*plugincaps.ProductSnapshot, error) {
 	if snap == nil || !snap.Exists {
 		return nil, apperr.Validation(fmt.Sprintf("product %s not found", productID))
 	}
@@ -160,6 +174,10 @@ func (s *DefaultService) variantSnapshot(ctx context.Context, cmd stockMutationC
 			ctx, "inventory.variant_stock.load_failed", "inventory.service", "load_variant", err,
 		)
 	}
+	return knownVariant(snap, cmd)
+}
+
+func knownVariant(snap *plugincaps.VariantSnapshot, cmd stockMutationCommand) (*plugincaps.VariantSnapshot, error) {
 	if snap == nil || !snap.Exists || snap.ProductID != cmd.ProductID {
 		return nil, apperr.Validation(fmt.Sprintf("product variant %s not found for product %s", cmd.VariantID, cmd.ProductID))
 	}

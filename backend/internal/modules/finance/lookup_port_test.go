@@ -25,6 +25,10 @@ func (s *trackingPostService) CreateJournalEntry(_ context.Context, req financet
 	return &financetypes.AccountingResponse{Success: true, JournalID: "j-post-1"}, nil
 }
 
+func (s *trackingPostService) PostingAccounts(context.Context, string, string, []string) (map[string]string, error) {
+	return nil, nil
+}
+
 // profilePostService is a finance service whose posting profile is profile.
 type profilePostService struct {
 	trackingPostService
@@ -36,6 +40,16 @@ func (s *profilePostService) PostingAccount(_ context.Context, _, _, symbol stri
 		return id, nil
 	}
 	return "", apperr.Validation("set the " + symbol + " posting account")
+}
+
+func (s *profilePostService) PostingAccounts(_ context.Context, _, _ string, refs []string) (map[string]string, error) {
+	out := map[string]string{}
+	for _, ref := range refs {
+		if id := s.profile[ref]; id != "" {
+			out[ref] = id
+		}
+	}
+	return out, nil
 }
 
 type errPostService struct {

@@ -1,84 +1,85 @@
 package service
 
 import (
+	"cmp"
 	"context"
 	"fmt"
-	"sort"
+	"maps"
+	"slices"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
+)
+
+const (
+	lockCostBasisSQL            = "SELECT pg_advisory_xact_lock(hashtextextended('wac:' || $1::text, 0))"
+	lockValuationBasisSQL       = "SELECT pg_advisory_xact_lock(hashtextextended('stock-product:' || $1::text, 0))"
+	lockValuationBasisSharedSQL = "SELECT pg_advisory_xact_lock_shared(hashtextextended('stock-product:' || $1::text, 0))"
 )
 
 // lockProductCostBasis serializes stock mutations and landed-cost updates for
 // one product/variant across warehouses, so WAC reads a stable on-hand basis.
 func lockProductCostBasis(ctx context.Context, tenantID, productID, variantID string) error {
-	tx := db.TxFromContext(ctx)
-	if tx == nil || tenantID == "" || productID == "" {
-		return nil
-	}
-	key := tenantID + ":" + productID + ":" + variantID
-	if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended('wac:' || $1::text, 0))", key); err != nil {
-		return fmt.Errorf("lock product cost basis: %w", err)
-	}
-	return nil
+	return lockStockCostBases(ctx, tenantID, []stockMutationCommand{{ProductID: productID, VariantID: variantID}})
 }
 
 func lockProductValuationBasis(ctx context.Context, tenantID, productID string, exclusive bool) error {
+	return lockStockProductValuations(ctx, tenantID, []stockMutationCommand{{ProductID: productID}}, exclusive)
+}
+
+// lockStockProductValuations takes the valuation lock of every product the
+// commands move, in product order.
+func lockStockProductValuations(ctx context.Context, tenantID string, cmds []stockMutationCommand, exclusive bool) error {
 	tx := db.TxFromContext(ctx)
-	if tx == nil || tenantID == "" || productID == "" {
+	if tx == nil || tenantID == "" {
 		return nil
 	}
-	query := "SELECT pg_advisory_xact_lock_shared(hashtextextended('stock-product:' || $1::text, 0))"
-	if exclusive {
-		query = "SELECT pg_advisory_xact_lock(hashtextextended('stock-product:' || $1::text, 0))"
+	products := make(map[string]struct{}, len(cmds))
+	for _, cmd := range cmds {
+		if cmd.ProductID != "" {
+			products[cmd.ProductID] = struct{}{}
+		}
 	}
-	if _, err := tx.Exec(ctx, query, tenantID+":"+productID); err != nil {
+	query := lockValuationBasisSharedSQL
+	if exclusive {
+		query = lockValuationBasisSQL
+	}
+	batch := &pgx.Batch{}
+	for _, productID := range slices.Sorted(maps.Keys(products)) {
+		batch.Queue(query, tenantID+":"+productID)
+	}
+	if err := db.ExecBatch(ctx, tx, batch); err != nil {
 		return fmt.Errorf("lock product valuation basis: %w", err)
 	}
 	return nil
 }
 
-func lockStockProductValuations(ctx context.Context, tenantID string, cmds []stockMutationCommand, exclusive bool) error {
-	seen := make(map[string]bool, len(cmds))
-	products := make([]string, 0, len(cmds))
-	for _, cmd := range cmds {
-		if !seen[cmd.ProductID] {
-			seen[cmd.ProductID] = true
-			products = append(products, cmd.ProductID)
-		}
-	}
-	sort.Strings(products)
-	for _, productID := range products {
-		if err := lockProductValuationBasis(ctx, tenantID, productID, exclusive); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
+// lockStockCostBases takes the cost lock of every item the commands move, in
+// product and variant order.
 func lockStockCostBases(ctx context.Context, tenantID string, cmds []stockMutationCommand) error {
-	type costKey struct{ productID, variantID string }
-	seen := make(map[costKey]bool, len(cmds))
-	keys := make([]costKey, 0, len(cmds))
+	tx := db.TxFromContext(ctx)
+	if tx == nil || tenantID == "" {
+		return nil
+	}
+	items := make(map[stockItem]struct{}, len(cmds))
 	for _, cmd := range cmds {
-		key := costKey{cmd.ProductID, cmd.VariantID}
-		if !seen[key] {
-			seen[key] = true
-			keys = append(keys, key)
+		if cmd.ProductID != "" {
+			items[cmd.item()] = struct{}{}
 		}
 	}
-	sort.Slice(keys, func(i, j int) bool {
-		if keys[i].productID != keys[j].productID {
-			return keys[i].productID < keys[j].productID
-		}
-		return keys[i].variantID < keys[j].variantID
-	})
-	for _, key := range keys {
-		if err := lockProductCostBasis(ctx, tenantID, key.productID, key.variantID); err != nil {
-			return err
-		}
+	batch := &pgx.Batch{}
+	for _, item := range slices.SortedFunc(maps.Keys(items), func(a, b stockItem) int {
+		return cmp.Or(cmp.Compare(a.productID, b.productID), cmp.Compare(a.variantID, b.variantID))
+	}) {
+		batch.Queue(lockCostBasisSQL, tenantID+":"+item.productID+":"+item.variantID)
+	}
+	if err := db.ExecBatch(ctx, tx, batch); err != nil {
+		return fmt.Errorf("lock product cost basis: %w", err)
 	}
 	return nil
 }
@@ -95,15 +96,29 @@ func (s *DefaultService) AvailableStockQuantity(ctx context.Context, productID s
 }
 
 func (s *DefaultService) sumStockQuantity(ctx context.Context, productID, variantID, column string) (float64, error) {
-	resolved, err := tenant.ResolveScope(ctx, "", "")
+	read, err := stockQuantityRead(ctx, productID, variantID, column)
 	if err != nil {
 		return 0, err
 	}
+	total, err := s.Repo().Sum(ctx, read.Entity, read.Sum, read.Filters)
+	if err != nil {
+		return 0, logging.LogInfraErrorAndReturn(
+			ctx, "inventory.stock_quantity.sum_levels_failed", "inventory.service", "sum_levels", err,
+		)
+	}
+	return total, nil
+}
+
+func stockQuantityRead(ctx context.Context, productID, variantID, column string) (plugincaps.EntityRead, error) {
+	resolved, err := tenant.ResolveScope(ctx, "", "")
+	if err != nil {
+		return plugincaps.EntityRead{}, err
+	}
 	if resolved.TenantID == "" || resolved.CompanyID == "" {
-		return 0, apperr.Forbidden("stock totals require company scope")
+		return plugincaps.EntityRead{}, apperr.Forbidden("stock totals require company scope")
 	}
 	if productID == "" {
-		return 0, apperr.Validation("product_id is required")
+		return plugincaps.EntityRead{}, apperr.Validation("product_id is required")
 	}
 	filters := map[string]any{
 		"product_id": productID,
@@ -113,11 +128,5 @@ func (s *DefaultService) sumStockQuantity(ctx context.Context, productID, varian
 	if variantID != "" {
 		filters["product_variant_id"] = variantID
 	}
-	total, err := s.Repo().Sum(ctx, "StockLevel", column, filters)
-	if err != nil {
-		return 0, logging.LogInfraErrorAndReturn(
-			ctx, "inventory.stock_quantity.sum_levels_failed", "inventory.service", "sum_levels", err,
-		)
-	}
-	return total, nil
+	return plugincaps.EntityRead{Entity: "StockLevel", Sum: column, Filters: filters}, nil
 }

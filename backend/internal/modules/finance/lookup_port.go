@@ -90,6 +90,14 @@ func (p *postPort) PostJournalEntry(ctx context.Context, req plugincaps.JournalE
 	}
 	lines := make([]entryLine, len(req.Lines))
 	var unresolved []string
+	refs := make([]string, len(req.Lines))
+	for i, line := range req.Lines {
+		refs[i] = line.AccountID
+	}
+	postingAccounts, err := p.svc.PostingAccounts(ctx, scope.TenantID, companyID, refs)
+	if err != nil {
+		return plugincaps.JournalPostResult{Posted: false}, err
+	}
 	for i, line := range req.Lines {
 		if !(line.Debit >= 0) || !(line.Credit >= 0) || math.IsInf(line.Debit, 0) || math.IsInf(line.Credit, 0) ||
 			(line.Debit > 0 && line.Credit > 0) || (line.Debit == 0 && line.Credit == 0) {
@@ -98,9 +106,11 @@ func (p *postPort) PostJournalEntry(ctx context.Context, req plugincaps.JournalE
 		if !validate.NumericFitsScale(line.Debit, 10, money.MaxDecimals) || !validate.NumericFitsScale(line.Credit, 10, money.MaxDecimals) {
 			return plugincaps.JournalPostResult{Posted: false, ValidationErrors: []string{"journal amounts exceed the supported precision or range"}}, nil
 		}
-		accountID, err := p.resolveAccountID(ctx, scope.TenantID, companyID, line.AccountID)
-		if err != nil {
-			return plugincaps.JournalPostResult{Posted: false}, err
+		accountID := postingAccounts[strings.TrimSpace(line.AccountID)]
+		if accountID == "" {
+			if accountID, err = p.resolveAccountID(ctx, scope.TenantID, companyID, line.AccountID); err != nil {
+				return plugincaps.JournalPostResult{Posted: false}, err
+			}
 		}
 		if accountID == "" {
 			unresolved = append(unresolved, fmt.Sprintf("account %q is not in the chart of accounts", line.AccountID))

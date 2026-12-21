@@ -276,6 +276,12 @@ type OutboxWriter interface {
 	Enqueue(ctx context.Context, event Event) error
 }
 
+// BatchOutboxWriter is an OutboxWriter that can persist several events, in
+// order, in one statement.
+type BatchOutboxWriter interface {
+	EnqueueBatch(ctx context.Context, batch []Event) error
+}
+
 // defaultHandlerTimeout bounds how long any single subscriber is *expected* to run.
 // It is advisory: handlers that respect ctx will be cancelled, but a handler that
 // ignores ctx cannot be force-killed (Go has no goroutine preemption for this). The

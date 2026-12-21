@@ -97,21 +97,24 @@ func (r *PostgresEntityRepository) ListForUpdate(
 	return r.listInternalWithTotal(ctx, entity, filters, limit, offset, true, false)
 }
 
-// listInternalWithTotal is the shared implementation for List, ListForUpdate, and ListData.
-func (r *PostgresEntityRepository) listInternalWithTotal(
+// entityList is a list ready to run on store.
+type entityList struct {
+	store *typedrepo.EntityStore
+	opts  typedrepo.EntityListOptions
+}
+
+// prepareList compiles a list; filters are already scoped to the caller.
+func (r *PostgresEntityRepository) prepareList(
 	ctx context.Context,
 	entity string,
 	filters map[string]any,
 	limit, offset int32,
 	forUpdate bool,
 	includeTotal bool,
-) ([]map[string]any, int64, error) {
+) (*entityList, error) {
 	table, err := r.resolveTable(entity)
 	if err != nil {
-		return nil, 0, err
-	}
-	if !forUpdate {
-		ctx = r.readCtx(ctx)
+		return nil, err
 	}
 	// PERF: callers that discard the total (e.g. export batch loops) can pass
 	// __skip_total to avoid the correlated count(*) over the full filtered set
@@ -135,12 +138,54 @@ func (r *PostgresEntityRepository) listInternalWithTotal(
 	columnProjection := extractColumnProjection(filters)
 	pg, err := normalizeOffsetPagination(limit, offset)
 	if err != nil {
-		return nil, 0, err
+		return nil, err
 	}
 	if pagination.IsScan(ctx) {
 		pg.limit = max(pg.limit, min(limit, pagination.ScanPageSize))
 	}
-	q := r.querier(ctx)
+	whereSQL, args, err := r.compileEntityFilterQuery(ctx, entity, filters, 1)
+	if err != nil {
+		return nil, err
+	}
+	cols, err := r.getTableColumns(ctx, table)
+	if err != nil {
+		return nil, err
+	}
+	if !fullRow {
+		if forUpdate {
+			cols = resolveLockedListColumns(cols, columnProjection)
+		} else {
+			cols = resolveListColumns(normalizeEntityKey(entity), cols, columnProjection)
+		}
+	}
+	return &entityList{
+		store: typedrepo.NewEntityStore(r.db, table, typedrepo.EntityScopePolicy{}),
+		opts: typedrepo.EntityListOptions{
+			WhereSQL:       whereSQL,
+			Args:           args,
+			Columns:        cols,
+			OrderBy:        defaultListSort,
+			Limit:          int(pg.limit),
+			Offset:         int(pg.offset),
+			IncludeTotal:   includeTotal,
+			ForUpdate:      forUpdate,
+			InitialCapHint: initialResultCapacity(pg.limit),
+		},
+	}, nil
+}
+
+// listInternalWithTotal is the shared implementation for List, ListForUpdate, and ListData.
+func (r *PostgresEntityRepository) listInternalWithTotal(
+	ctx context.Context,
+	entity string,
+	filters map[string]any,
+	limit, offset int32,
+	forUpdate bool,
+	includeTotal bool,
+) ([]map[string]any, int64, error) {
+	if !forUpdate {
+		ctx = r.readCtx(ctx)
+	}
 	entityKey := normalizeEntityKey(entity)
 	eventPrefix := "db.entity.list"
 	failureLocation := "repository.PostgresEntityRepository.listInternalWithTotal"
@@ -148,38 +193,16 @@ func (r *PostgresEntityRepository) listInternalWithTotal(
 		eventPrefix = "db.entity.list_for_update"
 		failureLocation = "repository.PostgresEntityRepository.ListForUpdate"
 	}
+	list, err := r.prepareList(ctx, entity, filters, limit, offset, forUpdate, includeTotal)
+	if err != nil {
+		return nil, 0, err
+	}
 	if forUpdate {
-		if err := applyForUpdateLockTimeout(ctx, q, defaultForUpdateLockTimeout); err != nil {
+		if err := applyForUpdateLockTimeout(ctx, r.querier(ctx), defaultForUpdateLockTimeout); err != nil {
 			return nil, 0, err
 		}
 	}
-	whereSQL, args, err := r.compileEntityFilterQuery(ctx, entity, filters, 1)
-	if err != nil {
-		return nil, 0, err
-	}
-	cols, err := r.getTableColumns(ctx, table)
-	if err != nil {
-		return nil, 0, err
-	}
-	if !fullRow {
-		if forUpdate {
-			cols = resolveLockedListColumns(cols, columnProjection)
-		} else {
-			cols = resolveListColumns(entityKey, cols, columnProjection)
-		}
-	}
-	store := typedrepo.NewEntityStore(r.db, table, typedrepo.EntityScopePolicy{})
-	rawRows, total, err := store.ListJSON(ctx, typedrepo.EntityListOptions{
-		WhereSQL:       whereSQL,
-		Args:           args,
-		Columns:        cols,
-		OrderBy:        defaultListSort,
-		Limit:          int(pg.limit),
-		Offset:         int(pg.offset),
-		IncludeTotal:   includeTotal,
-		ForUpdate:      forUpdate,
-		InitialCapHint: initialResultCapacity(pg.limit),
-	})
+	rawRows, total, err := list.store.ListJSON(ctx, list.opts)
 	if err != nil {
 		logEntityAttrFailure(ctx, eventPrefix+".query_failed", failureLocation, "query", "entity", entityKey, err)
 		return nil, 0, err

@@ -3,7 +3,9 @@ package service
 import (
 	"context"
 	"log/slog"
+	"slices"
 	"strings"
+	"sync"
 
 	"github.com/LinearBits/linear-erp/internal/domain/events"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
@@ -11,9 +13,9 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/pkg/productfields"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
-	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
 // transferLegMovements move stock between the company's own warehouses (out
@@ -30,14 +32,14 @@ var transferLegMovements = map[string]bool{
 // warehouse: a transfer between warehouses, or a sale from a small branch of
 // a well-stocked item, is not low stock, and a sale that takes the total
 // below the level is, whichever warehouse it left. changed are the batch's
-// applied lines (atomicStockUpdatedItem).
-func (s *DefaultService) publishStockLowCrossings(ctx context.Context, tenantID, companyID string, changed []map[string]any) error {
-	type item struct{ productID, variantID string }
-	net := map[item]float64{}
-	warehouse := map[item]string{}
-	var order []item
+// applied lines (atomicStockUpdatedItem); rows are their items' rows, nil to
+// read them here.
+func (s *DefaultService) publishStockLowCrossings(ctx context.Context, tenantID, companyID string, changed []map[string]any, rows stockItemRows) error {
+	net := map[stockItem]float64{}
+	warehouse := map[stockItem]string{}
+	var order []stockItem
 	for _, it := range changed {
-		key := item{crud.Stringify(it["product_id"]), crud.Stringify(it["variant_id"])}
+		key := stockItem{crud.Stringify(it["product_id"]), crud.Stringify(it["variant_id"])}
 		if key.productID == "" {
 			continue
 		}
@@ -51,17 +53,36 @@ func (s *DefaultService) publishStockLowCrossings(ctx context.Context, tenantID,
 			warehouse[key] = crud.Stringify(it["warehouse_id"])
 		}
 	}
-	for _, key := range order {
-		delta := money.Round(net[key], money.MaxDecimals)
-		if delta >= 0 {
-			continue
-		}
-		total, err := s.totalOnHand(ctx, key.productID, key.variantID)
-		if err != nil {
+	order = slices.DeleteFunc(order, func(key stockItem) bool {
+		return money.Round(net[key], money.MaxDecimals) >= 0
+	})
+	if len(order) == 0 {
+		return nil
+	}
+	totals := make([]plugincaps.EntityRead, len(order))
+	for i, key := range order {
+		var err error
+		if totals[i], err = stockQuantityRead(ctx, key.productID, key.variantID, "quantity_on_hand"); err != nil {
 			return err
 		}
-		if err := s.publishStockLowIfNeeded(ctx, tenantID, companyID, key.productID, key.variantID, warehouse[key],
-			money.Round(total, money.MaxDecimals), delta); err != nil {
+	}
+	found, err := plugincaps.ReadEach(ctx, s.Repo(), totals)
+	if err != nil {
+		return logging.LogInfraErrorAndReturn(
+			ctx, "inventory.stock_quantity.sum_levels_failed", "inventory.service", "sum_levels", err,
+		)
+	}
+	if rows == nil {
+		if rows, err = s.stockItemRows(ctx, order); err != nil {
+			return err
+		}
+	}
+	companyLevel := sync.OnceValue(func() float64 {
+		return s.companyLowStockLevel(s.ContextWithOp(ctx, "publishStockLowCrossings"), tenantID, companyID)
+	})
+	for i, key := range order {
+		if err := s.publishStockLowIfNeeded(ctx, tenantID, companyID, key, warehouse[key], rows, companyLevel,
+			money.Round(found[i].Sum, money.MaxDecimals), money.Round(net[key], money.MaxDecimals)); err != nil {
 			return err
 		}
 	}
@@ -79,42 +100,24 @@ func (s *DefaultService) publishStockLowCrossings(ctx context.Context, tenantID,
 // workflow (a reorder, a notification) runs once per crossing.
 func (s *DefaultService) publishStockLowIfNeeded(
 	ctx context.Context,
-	tenantID, companyID, productID, variantID, warehouseID string,
+	tenantID, companyID string,
+	item stockItem,
+	warehouseID string,
+	rows stockItemRows,
+	companyLevel func() float64,
 	newQty, delta float64,
 ) error {
-	if s.Repo() == nil || productID == "" || delta >= 0 {
-		return nil
-	}
-	scopedCtx := s.ContextWithOp(ctx, "publishStockLowIfNeeded")
-	var variant, product map[string]any
-	minLevel := 0.0
-	if variantID != "" {
-		if row, err := s.Repo().Get(scopedCtx, "ProductVariant", variantID); err == nil {
-			variant, minLevel = row, productfields.ReorderPoint(row)
-		}
-	}
+	productID, variantID := item.productID, item.variantID
+	product, variant := rows.product(productID), rows.variant(variantID)
+	minLevel := productfields.ReorderPoint(variant)
 	if minLevel <= 0 {
-		var err error
-		product, err = s.catalogLookup.GetProductRecord(scopedCtx, productID)
-		if err != nil {
-			if !apperr.IsNotFound(err) {
-				logging.InfraEvent(scopedCtx, slog.LevelWarn, "inventory.stock_low.product_lookup_failed",
-					logging.ErrorAttr(err),
-					slog.String("product_id", productID),
-				)
-			}
-			return nil
-		}
 		if product == nil {
 			return nil
 		}
 		minLevel = productfields.ReorderPoint(product)
 	}
 	if minLevel <= 0 {
-		minLevel = s.companyLowStockLevel(scopedCtx, tenantID, companyID)
-	}
-	if product == nil {
-		product, _ = s.catalogLookup.GetProductRecord(scopedCtx, productID)
+		minLevel = companyLevel()
 	}
 	ctx, decisions := logicinvoke.WithDecisions(ctx)
 	policy := reorderPolicy(ctx, product, variant, productID, variantID, warehouseID, newQty, minLevel)

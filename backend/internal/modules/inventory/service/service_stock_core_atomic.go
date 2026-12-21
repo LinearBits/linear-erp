@@ -3,7 +3,9 @@ package service
 import (
 	"context"
 	"fmt"
+	"maps"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -17,6 +19,7 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -64,6 +67,7 @@ func (s *DefaultService) AtomicStockUpdate(
 	var changedItems []map[string]any
 	var stockEvents []map[string]any
 	var valuationChanges map[string]float64
+	var itemRows stockItemRows
 
 	// Read committed: every step below locks first and then reads what the
 	// lock's previous holder left.
@@ -118,6 +122,19 @@ func (s *DefaultService) AtomicStockUpdate(
 			}
 		}
 
+		// No line changes a cost unless one brings goods in at its own, so the
+		// rows the lines' costs and low-stock levels come from are read once.
+		itemRows = nil
+		if !slices.ContainsFunc(parsedItems, inboundUsesProvidedCost) {
+			items := make([]stockItem, len(parsedItems))
+			for i, cmd := range parsedItems {
+				items[i] = cmd.item()
+			}
+			if itemRows, err = s.stockItemRows(txCtx, items); err != nil {
+				return err
+			}
+		}
+		writes := &stockWrites{port: s.Repo()}
 		for _, cmd := range parsedItems {
 			if _, checked := warehouseNames[cmd.WarehouseID]; !checked {
 				name, err := s.ownedWarehouseName(txCtx, resolved.TenantID, resolved.CompanyID, cmd.WarehouseID)
@@ -137,17 +154,23 @@ func (s *DefaultService) AtomicStockUpdate(
 				continue
 			}
 			if req.RequireEmptyStockHistory {
+				if err := writes.send(txCtx); err != nil {
+					return err
+				}
 				if err := s.checkOpeningStockHistory(txCtx, resolved, cmd.ProductID, cmd.VariantID, cmd.WarehouseID, req.OpeningBatchNumber); err != nil {
 					return err
 				}
 			}
 
-			release, err := s.consumeReservationHolds(txCtx, resolved, cmd, lockedLevels[cmd.key()], now)
+			release, err := s.consumeReservationHolds(txCtx, resolved, cmd, lockedLevels[cmd.key()], writes, now)
 			if err != nil {
 				return err
 			}
 
 			if inboundUsesProvidedCost(cmd) {
+				if err := writes.send(txCtx); err != nil {
+					return err
+				}
 				if err := s.applyInboundWeightedAverageCost(txCtx, cmd); err != nil {
 					return err
 				}
@@ -158,7 +181,13 @@ func (s *DefaultService) AtomicStockUpdate(
 			movement.ProductName = stockMovementItemName(productNames, cmd)
 			movement.WarehouseName = warehouseNames[cmd.WarehouseID]
 			if movement.UnitCost == 0 && !inboundUsesProvidedCost(cmd) {
-				cost, err := s.averageUnitCost(txCtx, cmd.ProductID, cmd.VariantID)
+				rows := itemRows
+				if rows == nil {
+					if rows, err = s.stockItemRows(txCtx, []stockItem{cmd.item()}); err != nil {
+						return err
+					}
+				}
+				cost, err := rows.averageUnitCost(cmd.item())
 				if err != nil {
 					return err
 				}
@@ -166,14 +195,14 @@ func (s *DefaultService) AtomicStockUpdate(
 				movement.TotalValue = cost * cmd.Delta
 			}
 			before := lockedLevels[cmd.key()]
-			level, err := s.applyStockDelta(txCtx, resolved, cmd, release, before)
+			level, err := s.applyStockDelta(txCtx, resolved, cmd, release, before, writes)
 			if err != nil {
 				return err
 			}
 			lockedLevels[cmd.key()] = level
-			if err := s.createStockMovementRecord(txCtx, movement); err != nil {
-				return fmt.Errorf("create stock movement for %s: %w", cmd.ProductID, err)
-			}
+			writes.add(stockMovementWrite(movement), func(err error) error {
+				return stockMovementWriteError(txCtx, movement, err)
+			})
 			item := atomicStockUpdatedItem(cmd, level, movement.UnitCost)
 			updatedItems = append(updatedItems, item)
 			// Stock moving between the company's own warehouses is still
@@ -182,6 +211,9 @@ func (s *DefaultService) AtomicStockUpdate(
 				changedItems = append(changedItems, item)
 			}
 			stockEvents = append(stockEvents, stockUpdatedEvent(cmd, before, level, movement.ProductName))
+		}
+		if err := writes.send(txCtx); err != nil {
+			return err
 		}
 		if req.MeasureValuation {
 			after, err := s.stockValuationByProducts(txCtx, resolved.TenantID, resolved.CompanyID, parsedItems)
@@ -193,12 +225,10 @@ func (s *DefaultService) AtomicStockUpdate(
 				valuationChanges[productID] = money.Round(after[productID]-before, money.MaxDecimals)
 			}
 		}
-		for _, payload := range stockEvents {
-			if err := s.publishStockUpdated(txCtx, resolved, payload); err != nil {
-				return err
-			}
+		if err := s.publishStockUpdated(txCtx, resolved, stockEvents); err != nil {
+			return err
 		}
-		return s.publishStockLowCrossings(txCtx, resolved.TenantID, resolved.CompanyID, changedItems)
+		return s.publishStockLowCrossings(txCtx, resolved.TenantID, resolved.CompanyID, changedItems, itemRows)
 	})
 	if err != nil {
 		if apperr.IsClientStatus(err) {
@@ -248,25 +278,30 @@ func stockUpdatedEvent(cmd stockMutationCommand, before, after *types.StockLevel
 	return payload
 }
 
-// publishStockUpdated publishes stock.updated about the product that moved,
+// publishStockUpdated publishes stock.updated about each product that moved,
 // in the write's transaction: entity_id is the product id and entity_type
 // Product, so a trigger narrowed to products, `{{entity.id}}` and the run's
 // record all resolve to it.
-func (s *DefaultService) publishStockUpdated(ctx context.Context, scope tenant.ResolvedScope, payload map[string]any) error {
-	return events.PublishDomainEvent(ctx, s.deps.EventBus, s.deps.Outbox, events.StockUpdated,
-		scope.TenantID, scope.CompanyID, crud.Stringify(payload["product_id"]), "Product", payload)
+func (s *DefaultService) publishStockUpdated(ctx context.Context, scope tenant.ResolvedScope, payloads []map[string]any) error {
+	about := make([]events.EntityPayload, len(payloads))
+	for i, payload := range payloads {
+		about[i] = events.EntityPayload{EntityID: crud.Stringify(payload["product_id"]), Payload: payload}
+	}
+	return events.PublishDomainEvents(ctx, s.deps.EventBus, s.deps.Outbox, events.StockUpdated,
+		scope.TenantID, scope.CompanyID, "Product", about)
 }
 
 // applyStockDelta moves the command's stock row (the variant's for a variant
-// line) by its delta, freeing release reserved stock, and
-// enforces the negative-stock policy before writing; a refusal rolls the
-// transaction back.
+// line) by its delta, freeing release reserved stock: it enforces the
+// negative-stock policy, whose refusal rolls the transaction back, then queues
+// the write and returns the row as that write leaves it.
 func (s *DefaultService) applyStockDelta(
 	ctx context.Context,
 	resolved tenant.ResolvedScope,
 	cmd stockMutationCommand,
 	release float64,
 	locked *types.StockLevel,
+	writes *stockWrites,
 ) (*types.StockLevel, error) {
 	// The row is locked, so the projected stock is what the increment will
 	// leave: refuse before writing.
@@ -281,10 +316,10 @@ func (s *DefaultService) applyStockDelta(
 	if err := s.enforceNegativeStockPolicy(ctx, resolved, cmd, onHand, available); err != nil {
 		return nil, err
 	}
-	level, err := s.applyStockLevelDelta(ctx, resolved.TenantID, resolved.CompanyID, cmd.key(), cmd.Delta, release, locked)
-	if err != nil {
-		return nil, fmt.Errorf("move stock for %s: %w", cmd.ProductID, err)
-	}
+	level, write := stockLevelWrite(resolved.TenantID, resolved.CompanyID, cmd.key(), cmd.Delta, release, locked)
+	writes.add(write, func(err error) error {
+		return fmt.Errorf("move stock for %s: %w", cmd.ProductID, stockLevelWriteError(cmd.key(), write, err))
+	})
 	return level, nil
 }
 
@@ -374,7 +409,9 @@ func (s *DefaultService) batchStockMovementAlreadyApplied(
 
 // batchLockStockLevels locks the stock rows the commands move (FOR UPDATE)
 // before anything reads them, so reservation holds are consumed against the
-// row as it stands. Missing rows take advisory locks before creation.
+// row as it stands. Missing rows take advisory locks before creation. Rows
+// that exist are locked in one round trip up to the next missing one, which
+// takes its advisory lock at its own place in the order.
 func (s *DefaultService) batchLockStockLevels(
 	ctx context.Context,
 	tenantID, companyID string,
@@ -402,7 +439,23 @@ func (s *DefaultService) batchLockStockLevels(
 		}
 		return a.VariantID < b.VariantID
 	})
-	for _, key := range keys {
+	existing, err := s.existingStockLevels(ctx, tenantID, companyID, keys)
+	if err != nil {
+		return nil, fmt.Errorf("batch lock stock levels: %w", err)
+	}
+	for i := 0; i < len(keys); i++ {
+		run := i
+		for run < len(keys) && existing[keys[run]] {
+			run++
+		}
+		if run-i > 1 {
+			if err := s.lockExistingStockLevels(ctx, tenantID, companyID, keys[i:run], locked); err != nil {
+				return nil, fmt.Errorf("batch lock stock levels: %w", err)
+			}
+			i = run - 1
+			continue
+		}
+		key := keys[i]
 		level, err := s.lockStockLevel(ctx, tenantID, companyID, key)
 		if err != nil {
 			return nil, fmt.Errorf("batch lock stock levels: %w", err)
@@ -424,4 +477,75 @@ func (s *DefaultService) batchLockStockLevels(
 		}
 	}
 	return locked, nil
+}
+
+// existingStockLevels says which of keys have a stock row, without locking
+// them; a row it misses is only locked by itself. Outside a transaction the
+// rows are not locked together, so it reads nothing.
+func (s *DefaultService) existingStockLevels(ctx context.Context, tenantID, companyID string, keys []types.StockKey) (map[types.StockKey]bool, error) {
+	if len(keys) < 2 || db.TxFromContext(ctx) == nil {
+		return nil, nil
+	}
+	products, variants, warehouses := map[string]struct{}{}, map[string]struct{}{}, map[string]struct{}{}
+	for _, key := range keys {
+		warehouses[key.WarehouseID] = struct{}{}
+		if key.VariantID != "" {
+			variants[key.VariantID] = struct{}{}
+		} else {
+			products[key.ProductID] = struct{}{}
+		}
+	}
+	var reads []plugincaps.EntityRead
+	read := func(column string, ids map[string]struct{}, filters map[string]any) {
+		if len(ids) == 0 {
+			return
+		}
+		filters["tenant_id"], filters["company_id"] = tenantID, companyID
+		filters["warehouse_id"] = map[string]any{"$in": slices.Sorted(maps.Keys(warehouses))}
+		filters[column] = map[string]any{"$in": slices.Sorted(maps.Keys(ids))}
+		filters["__fields"] = []string{"id", "product_id", "product_variant_id", "warehouse_id"}
+		reads = append(reads, plugincaps.EntityRead{Entity: "StockLevel", Filters: filters, Limit: int32(len(ids) * len(warehouses))})
+	}
+	read("product_id", products, map[string]any{"product_variant_id": nil})
+	read("product_variant_id", variants, map[string]any{})
+	found, err := plugincaps.ReadEach(ctx, s.Repo(), reads)
+	if err != nil {
+		return nil, err
+	}
+	existing := make(map[types.StockKey]bool, len(keys))
+	for _, result := range found {
+		for _, row := range result.Rows {
+			existing[types.StockKey{
+				ProductID:   conv.AsString(row["product_id"]),
+				VariantID:   conv.AsString(row["product_variant_id"]),
+				WarehouseID: conv.AsString(row["warehouse_id"]),
+			}] = true
+		}
+	}
+	return existing, nil
+}
+
+// lockExistingStockLevels locks the rows of keys in order into locked, in one
+// round trip.
+func (s *DefaultService) lockExistingStockLevels(ctx context.Context, tenantID, companyID string, keys []types.StockKey, locked map[types.StockKey]*types.StockLevel) error {
+	reads := make([]plugincaps.EntityRead, len(keys))
+	for i, key := range keys {
+		reads[i] = plugincaps.EntityRead{Entity: "StockLevel", Filters: stockLevelFilters(tenantID, companyID, key), Limit: 1, Lock: true}
+	}
+	found, err := plugincaps.ReadEach(ctx, s.Repo(), reads)
+	if err != nil {
+		return err
+	}
+	for i, key := range keys {
+		level, err := lockedStockLevel(key, found[i].Rows)
+		if err != nil {
+			return err
+		}
+		if level == nil {
+			// Its row was there a moment ago: read everything again.
+			return db.ErrStaleSnapshot
+		}
+		locked[key] = level
+	}
+	return nil
 }

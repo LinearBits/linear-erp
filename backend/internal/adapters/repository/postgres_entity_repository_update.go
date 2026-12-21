@@ -31,6 +31,53 @@ func (r *PostgresEntityRepository) Update(
 ) (map[string]any, error) {
 	defer TrackQuery(ctx, "Update", entity, time.Now(), "postgres_entity_repository_crud.Update")()
 
+	w, err := r.prepareUpdate(ctx, entity, id, payload)
+	if err != nil {
+		return nil, err
+	}
+	if w.sql == "" {
+		return r.Get(ctx, entity, w.id)
+	}
+	return r.guardedUpdate(ctx, w.table, w.id, w.columns, func(ctx context.Context) (map[string]any, error) {
+		var raw []byte
+		if err := r.querier(ctx).QueryRow(ctx, w.sql, w.args...).Scan(&raw); err != nil {
+			return nil, r.updateError(ctx, w, err)
+		}
+		var out map[string]any
+		if err := json.Unmarshal(raw, &out); err != nil {
+			logEntityAttrFailure(ctx, "db.entity.update.unmarshal_failed", "repository.PostgresEntityRepository.Update", "unmarshal", "entity", w.entityKey, err)
+			return nil, err
+		}
+		return out, nil
+	})
+}
+
+// updateError is what Update reports for an update that failed or found no row.
+func (r *PostgresEntityRepository) updateError(ctx context.Context, w *entityWrite, err error) error {
+	var pgErr *pgconn.PgError
+	if w.entityKey == "userrole" && errors.As(err, &pgErr) && pgErr.Code == "23505" {
+		return apperr.Conflict("active role already exists for this user and company")
+	}
+	if errors.Is(err, pgx.ErrNoRows) {
+		if w.version != nil {
+			// A record that is gone (or out of scope) is not a version
+			// conflict: tell the two apart with a scoped read.
+			if _, getErr := r.Get(ctx, w.entity, w.id); getErr != nil {
+				return getErr
+			}
+			return apperr.Conflict("this record was changed by someone else; reload it and apply your changes again")
+		}
+		// The UPDATE RETURNING matched no row: the entity either doesn't exist,
+		// was soft-deleted, or belongs to a different tenant/company scope.
+		return apperr.NotFound(w.entity, w.id)
+	}
+	logEntityAttrFailure(ctx, "db.entity.update.failed", "repository.PostgresEntityRepository.Update", "update", "entity", w.entityKey, err)
+	return err
+}
+
+// prepareUpdate checks payload and builds the update of row id; it has no
+// statement when payload leaves nothing to set.
+func (r *PostgresEntityRepository) prepareUpdate(ctx context.Context, entity, id string, payload map[string]any) (*entityWrite, error) {
 	entityKey := normalizeEntityKey(entity)
 	scope := tenant.FromContext(ctx)
 	if err := validateWriteScope(entityKey, scope); err != nil {
@@ -64,8 +111,9 @@ func (r *PostgresEntityRepository) Update(
 		expectedVersion = v
 		delete(payload, "version")
 	}
+	w := &entityWrite{entity: entity, entityKey: entityKey, table: table, id: id, version: expectedVersion}
 	if len(payload) == 0 && expectedVersion == nil {
-		return r.Get(ctx, entity, id)
+		return w, nil
 	}
 	r.applyWriteDefaults(ctx, table, entityKey, payload, false)
 	if unknown := r.unknownPayloadColumns(ctx, table, payload); len(unknown) > 0 {
@@ -74,7 +122,7 @@ func (r *PostgresEntityRepository) Update(
 		)
 	}
 	if len(payload) == 0 && expectedVersion == nil {
-		return r.Get(ctx, entity, id)
+		return w, nil
 	}
 
 	keys := make([]string, 0, len(payload))
@@ -111,44 +159,15 @@ func (r *PostgresEntityRepository) Update(
 		args = append(args, expectedVersion)
 	}
 	where, args = appendScopedEntityWhere(where, args, entityKey, scope, !allowSoftRestore)
-	sql := fmt.Sprintf(
+	w.sql = fmt.Sprintf(
 		"UPDATE %s SET %s WHERE %s RETURNING row_to_json(%s.*)",
 		table,
 		strings.Join(assignments, ", "),
 		where,
 		table,
 	)
-	return r.guardedUpdate(ctx, table, id, keys, func(ctx context.Context) (map[string]any, error) {
-		var raw []byte
-		err = r.querier(ctx).QueryRow(ctx, sql, args...).Scan(&raw)
-		if err != nil {
-			var pgErr *pgconn.PgError
-			if entityKey == "userrole" && errors.As(err, &pgErr) && pgErr.Code == "23505" {
-				return nil, apperr.Conflict("active role already exists for this user and company")
-			}
-			if errors.Is(err, pgx.ErrNoRows) {
-				if expectedVersion != nil {
-					// A record that is gone (or out of scope) is not a version
-					// conflict: tell the two apart with a scoped read.
-					if _, getErr := r.Get(ctx, entity, id); getErr != nil {
-						return nil, getErr
-					}
-					return nil, apperr.Conflict("this record was changed by someone else; reload it and apply your changes again")
-				}
-				// The UPDATE RETURNING matched no row: the entity either doesn't exist,
-				// was soft-deleted, or belongs to a different tenant/company scope.
-				return nil, apperr.NotFound(entity, id)
-			}
-			logEntityAttrFailure(ctx, "db.entity.update.failed", "repository.PostgresEntityRepository.Update", "update", "entity", entityKey, err)
-			return nil, err
-		}
-		var out map[string]any
-		if err := json.Unmarshal(raw, &out); err != nil {
-			logEntityAttrFailure(ctx, "db.entity.update.unmarshal_failed", "repository.PostgresEntityRepository.Update", "unmarshal", "entity", entityKey, err)
-			return nil, err
-		}
-		return out, nil
-	})
+	w.args, w.columns = args, keys
+	return w, nil
 }
 
 // UpdateMany applies the same payload to every id in one statement per chunk.

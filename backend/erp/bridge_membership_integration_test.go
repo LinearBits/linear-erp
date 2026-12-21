@@ -25,7 +25,11 @@ import (
 func openIntegrationRuntime(ctx context.Context, t *testing.T) (*Runtime, *pgxpool.Pool) {
 	t.Helper()
 	pool := testutil.OpenIntegrationPool(t, ctx)
-	dsn := os.Getenv("INTEGRATION_DATABASE_URL")
+	return openIntegrationRuntimeOn(ctx, t, pool, os.Getenv("INTEGRATION_DATABASE_URL")), pool
+}
+
+func openIntegrationRuntimeOn(ctx context.Context, t *testing.T, pool *pgxpool.Pool, dsn string) *Runtime {
+	t.Helper()
 	if os.Getenv("JWT_SECRET") == "" {
 		t.Setenv("ALLOW_EPHEMERAL_JWT", "1")
 	}
@@ -53,7 +57,7 @@ func openIntegrationRuntime(ctx context.Context, t *testing.T) (*Runtime, *pgxpo
 	})
 	require.NoError(t, err, "open ERP runtime")
 	t.Cleanup(func() { _ = rt.Close(context.Background()) })
-	return rt, pool
+	return rt
 }
 
 // testOrigin is the LinearBits app origin the requests come from.
