@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import {
   Banknote,
+  BellRing,
   Bot,
   Brain,
   Briefcase,
@@ -17,7 +18,6 @@ import {
   ListChecks,
   Network,
   PenTool,
-  Rocket,
   Search,
   Settings,
   type LucideIcon,
@@ -155,42 +155,14 @@ const TECH_PREP_STUDY_ITEMS: readonly TrackNavItem[] = [
   },
 ];
 
-const CAREER_OVERVIEW_ITEMS: readonly TrackNavItem[] = [
+const CAREER_TRACK_ITEMS: readonly TrackNavItem[] = [
   {
     id: 'jobs-home',
     chord: 'h',
-    label: 'Linear Jobs',
+    label: 'Home',
     href: '/jobs',
     exact: true,
-    icon: Briefcase,
-    hue: 'teal',
-  },
-  {
-    id: 'jobs-search',
-    chord: 'f',
-    label: 'Find Jobs',
-    href: '/jobs/search',
-    icon: Search,
-    hue: 'teal',
-  },
-  {
-    id: 'jobs-companies',
-    chord: 'c',
-    label: 'Companies',
-    href: '/jobs/companies',
-    icon: Building2,
-    hue: 'teal',
-  },
-];
-
-const CAREER_WORKSPACE_ITEMS: readonly TrackNavItem[] = [
-  {
-    id: 'jobs-resumes',
-    chord: 'r',
-    label: 'Résumés',
-    href: '/jobs/resumes',
-    aliases: ['/jobs/resume-parser', '/jobs/resume-parser/templates'],
-    icon: FileText,
+    icon: Home,
     hue: 'teal',
   },
   {
@@ -200,6 +172,14 @@ const CAREER_WORKSPACE_ITEMS: readonly TrackNavItem[] = [
     href: '/jobs/pipeline',
     exact: true,
     icon: Kanban,
+    hue: 'teal',
+  },
+  {
+    id: 'jobs-follow-ups',
+    chord: 'u',
+    label: 'Follow-ups',
+    href: '/jobs/pipeline/follow-ups',
+    icon: BellRing,
     hue: 'teal',
   },
   {
@@ -227,6 +207,53 @@ const CAREER_WORKSPACE_ITEMS: readonly TrackNavItem[] = [
     hue: 'amber',
   },
   {
+    id: 'jobs-work-search',
+    chord: 'k',
+    label: 'Work search',
+    href: '/jobs/work-search',
+    icon: ListChecks,
+    hue: 'teal',
+  },
+];
+
+const CAREER_FIND_ITEMS: readonly TrackNavItem[] = [
+  {
+    id: 'jobs-search',
+    chord: 'f',
+    label: 'Find jobs',
+    href: '/jobs/search',
+    icon: Search,
+    hue: 'teal',
+  },
+  {
+    id: 'jobs-companies',
+    chord: 'c',
+    label: 'Companies',
+    href: '/jobs/companies',
+    icon: Building2,
+    hue: 'teal',
+  },
+  {
+    id: 'jobs-market',
+    chord: 'm',
+    label: 'Comp Lab',
+    href: '/jobs/market',
+    icon: Banknote,
+    hue: 'teal',
+  },
+];
+
+const CAREER_APPLY_ITEMS: readonly TrackNavItem[] = [
+  {
+    id: 'jobs-resumes',
+    chord: 'r',
+    label: 'Résumés',
+    href: '/jobs/resumes',
+    aliases: ['/jobs/resume-parser', '/jobs/resume-parser/templates'],
+    icon: FileText,
+    hue: 'teal',
+  },
+  {
     id: 'jobs-ai-apply',
     chord: 'a',
     label: 'AI Apply',
@@ -242,29 +269,16 @@ const CAREER_WORKSPACE_ITEMS: readonly TrackNavItem[] = [
     icon: PenTool,
     hue: 'indigo',
   },
-  {
-    id: 'jobs-market',
-    chord: 'm',
-    label: 'Comp Lab',
-    href: '/jobs/market',
-    icon: Banknote,
-    hue: 'teal',
-  },
+];
+
+const CAREER_MORE_ITEMS: readonly TrackNavItem[] = [
   {
     id: 'jobs-employer',
     chord: 'e',
     label: 'Employers',
     href: '/jobs/employer',
-    icon: Building2,
+    icon: Briefcase,
     hue: 'indigo',
-  },
-  {
-    id: 'jobs-work-search',
-    chord: 'k',
-    label: 'Work search',
-    href: '/jobs/work-search',
-    icon: Rocket,
-    hue: 'teal',
   },
   {
     id: 'jobs-settings',
@@ -352,8 +366,10 @@ export function TechPrepRail({
     readonly items: readonly TrackNavItem[];
   }> = isCareer
     ? [
-        { id: 'career-overview', label: 'Career', items: CAREER_OVERVIEW_ITEMS },
-        { id: 'career-workspace', label: 'Job Workspace', items: CAREER_WORKSPACE_ITEMS },
+        { id: 'career-track', label: 'Your job search', items: CAREER_TRACK_ITEMS },
+        { id: 'career-find', label: 'Find jobs', items: CAREER_FIND_ITEMS },
+        { id: 'career-apply', label: 'Apply', items: CAREER_APPLY_ITEMS },
+        { id: 'career-more', label: 'Employers and settings', items: CAREER_MORE_ITEMS },
       ]
     : [
         { id: 'tech-prep', label: 'Tech Prep', items: coreLearnItems },
