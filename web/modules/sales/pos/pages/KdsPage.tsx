@@ -57,8 +57,16 @@ export default function KdsPage() {
 
   useEffect(() => {
     if (!autoRefresh) return;
-    const id = window.setInterval(() => reloadRef.current(), 10_000);
-    return () => window.clearInterval(id);
+    const refresh = () => {
+      if (document.visibilityState === 'visible') reloadRef.current();
+    };
+    const id = window.setInterval(refresh, 10_000);
+    // A display brought back to the front shows the queue as it is now, not up to 10s late.
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', refresh);
+    };
   }, [autoRefresh]);
 
   const act = async (ticketId: string, fn: () => Promise<void>, label: string) => {

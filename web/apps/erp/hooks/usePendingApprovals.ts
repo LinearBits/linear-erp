@@ -19,25 +19,30 @@ type Approvals = ReadonlyMap<string, PendingApproval>;
 
 /**
  * Which of `ids` wait for an approval request of any of `recordTypes`, one
- * call per type and hundred records.
+ * call per type and hundred records, made together.
  */
 export async function loadPendingApprovals(
   recordTypes: string | readonly string[],
   ids: readonly string[],
   signal: AbortSignal,
 ): Promise<Approvals> {
-  const out = new Map<string, PendingApproval>();
-  for (const recordType of typeof recordTypes === 'string' ? [recordTypes] : recordTypes) {
-    for (let i = 0; i < ids.length; i += PENDING_APPROVALS_BATCH) {
-      const payload = await callErpFunction<unknown>(
-        'getPendingApprovals',
-        { record_type: recordType, record_ids: ids.slice(i, i + PENDING_APPROVALS_BATCH) },
-        signal,
-      );
-      for (const [id, approval] of readPendingApprovals(payload)) out.set(id, approval);
-    }
-  }
-  return out;
+  const batches: (readonly string[])[] = [];
+  for (let i = 0; i < ids.length; i += PENDING_APPROVALS_BATCH)
+    batches.push(ids.slice(i, i + PENDING_APPROVALS_BATCH));
+  const types = typeof recordTypes === 'string' ? [recordTypes] : recordTypes;
+  const answers = await Promise.all(
+    types.flatMap((recordType) =>
+      batches.map((batch) =>
+        callErpFunction<unknown>(
+          'getPendingApprovals',
+          { record_type: recordType, record_ids: batch },
+          signal,
+        ),
+      ),
+    ),
+  );
+  // In the order asked, so a record two types name keeps the later one's request.
+  return new Map(answers.flatMap((payload) => [...readPendingApprovals(payload)]));
 }
 
 const idsOf = (records: readonly (ErpRecord | null)[]) =>

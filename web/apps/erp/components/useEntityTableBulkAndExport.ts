@@ -144,6 +144,7 @@ export function useEntityTableBulkAndExport({
           searchFields: surface.searchFields,
           filter: mode === 'board' ? boardFilter : filter,
           fields: listFields,
+          countMode: 'pending',
         });
         records.push(...batch.items);
         hasMore = batch.hasMore && batch.items.length > 0;

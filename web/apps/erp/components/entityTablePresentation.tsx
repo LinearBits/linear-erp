@@ -30,6 +30,8 @@ interface UseEntityTablePresentationArgs {
   hasBoardData: boolean;
   boardTotal: number;
   hasResourceData: boolean;
+  /** The rows are the previous page's, still on screen while the next one loads. */
+  rowsHeld: boolean;
   page: number;
   effectivePageSize: number;
   total: number;
@@ -58,6 +60,7 @@ export function useEntityTablePresentation({
   hasBoardData,
   boardTotal,
   hasResourceData,
+  rowsHeld,
   page,
   effectivePageSize,
   total,
@@ -76,14 +79,14 @@ export function useEntityTablePresentation({
   const { pushUndo } = useErpUndo();
 
   // A record waiting for its approval request links to it in place of the decisions it holds back.
-  const actionButtons = (record: ErpRecord, size: 'xs' | 'sm') => (
+  const actionButtons = (record: ErpRecord, size: 'xs' | 'sm', off = false) => (
     <>
       {actionsFor(record).map((action) => (
         <Btn
           key={action.id}
           size={size}
           variant={action.danger ? 'danger' : 'ghost'}
-          disabled={busyAction !== null}
+          disabled={off || busyAction !== null}
           onClick={(event) => {
             event.stopPropagation();
             startAction(record, action);
@@ -112,7 +115,7 @@ export function useEntityTablePresentation({
             headerHidden: true,
             render: (record: ErpRecord) => (
               <span className="flex flex-nowrap justify-end gap-1">
-                {actionButtons(record, 'xs')}
+                {actionButtons(record, 'xs', rowsHeld)}
               </span>
             ),
           },
@@ -150,7 +153,7 @@ export function useEntityTablePresentation({
       boardColumns.push({ id: OTHER_BOARD_STATUS, title: 'Other status' });
     }
   }
-  const boardMoves = boardMovesByEdit(surface) && mayEdit && groupField !== null;
+  const boardMoves = boardMovesByEdit(surface) && mayEdit && groupField !== null && !rowsHeld;
   const moveCard = async (record: ErpRecord, to: string) => {
     if (typeof record.id !== 'string') return;
     const recordId = record.id;

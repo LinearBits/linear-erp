@@ -6,12 +6,10 @@ import {
   isRecordLocked,
   recordStatus,
   tableFields,
-  titleFieldOf,
   type ErpEntitySurface,
   type ErpRecord,
   nounInSentence,
 } from '@erp/kit/entity';
-import { actionWhenFields } from '@erp/kit/actionRules';
 import { boardField, cardFields } from '@erp/kit/entityViews';
 import { getEntity, getEntityLifecycle, listEntities } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
@@ -35,7 +33,13 @@ import { NewButton } from './NewButton';
 import { usePageKeys } from './pageKeys';
 import { RefreshButton } from './RefreshButton';
 import { useEntityTableBulkAndExport } from './useEntityTableBulkAndExport';
-import { ALL, BOARD_SIZE, resolveRecordTitle, useEntityTableParams } from './useEntityTableParams';
+import {
+  ALL,
+  BOARD_SIZE,
+  resolveRecordTitle,
+  tableReadFields,
+  useEntityTableParams,
+} from './useEntityTableParams';
 import { useEntityTableSheetActions } from './useEntityTableSheetActions';
 
 /** Shared list, review, board, record sheets and permission-checked actions. */
@@ -144,36 +148,24 @@ export function EntityTablePage({
     () => ({ ...filters, ...(status ? { [statusKey]: status } : {}), ...surface.baseFilter }),
     [surface.baseFilter, filters, status, statusKey],
   );
-  const listFields = useMemo(() => {
-    const keys = new Set<string>([
-      'id',
-      titleFieldOf(surface),
-      ...tableFields(surface).map((f) => f.key),
-    ]);
-    if (surface.actions?.length && surface.fields.some((f) => f.key === statusKey))
-      keys.add(statusKey);
-    for (const key of actionWhenFields(surface.actions ?? [])) keys.add(key);
-    // A built-in row offers no edit, delete or archive: the list must know which rows are.
-    for (const key of Object.keys(surface.lockedWhen ?? {})) keys.add(key);
-    for (const field of tableFields(surface)) {
-      const currencyKey = field.type === 'money' ? (field.currencyField ?? 'currency') : null;
-      if (currencyKey && surface.fields.some((f) => f.key === currencyKey)) keys.add(currencyKey);
-    }
-    return [...keys];
-  }, [surface, statusKey]);
+  const listFields = useMemo(() => tableReadFields(surface, statusKey), [surface, statusKey]);
 
   const tableKey = `${prefix}${surface.id}:${JSON.stringify(filter)}:${page}:${pageSize}:${sort ?? ''}:${q}`;
-  const resource = useReviewResource(mode !== 'board' ? tableKey : null, (signal) =>
-    listEntities(surface.entity, {
-      page: page + 1,
-      size: pageSize,
-      q,
-      sort,
-      searchFields: surface.searchFields,
-      filter,
-      fields: listFields,
-      signal,
-    }),
+  const resource = useReviewResource(
+    mode !== 'board' ? tableKey : null,
+    (signal) =>
+      listEntities(surface.entity, {
+        page: page + 1,
+        size: pageSize,
+        q,
+        sort,
+        searchFields: surface.searchFields,
+        filter,
+        fields: listFields,
+        signal,
+      }),
+    // The review layout acts on its first row at once, so it waits for the new page.
+    { keepPrevious: view.layout === 'review' ? undefined : `${surface.entity}:${surface.id}` },
   );
   const listedRows = useMemo(() => resource.data?.items ?? [], [resource.data]);
   const total = resource.data?.total ?? 0;
@@ -215,9 +207,12 @@ export function EntityTablePage({
         ],
         signal,
       }),
+    { keepPrevious: `${surface.entity}:${surface.id}:board` },
   );
   const listedBoardRows = useMemo(() => board.data?.items ?? [], [board.data]);
   const listResource = mode === 'board' ? board : resource;
+  // Rows of the page or filter just left, on screen until the new ones arrive: to read, not to act on.
+  const rowsHeld = listResource.previous === true;
 
   const mayCreateInForm = surface.allowCreate === true && can(`${surface.resource}:create`);
   const mayCreate =
@@ -327,10 +322,10 @@ export function EntityTablePage({
   });
 
   // `/` search, and in the table `j`/`k` move a cursor, `Enter` opens, `x` ticks (`n` is NewButton's).
-  const tableRows = mode === 'table' && rows.length > 0;
+  const tableRows = mode === 'table' && rows.length > 0 && !rowsHeld;
   const reviewing = view.layout === 'review';
   const cursorIndex = reviewing ? Math.max(0, bulk.cursor) : bulk.cursor;
-  const cursorRow = mode === 'table' ? rows[cursorIndex] : undefined;
+  const cursorRow = mode === 'table' && !rowsHeld ? rows[cursorIndex] : undefined;
   const moveCursor = (step: 1 | -1) =>
     bulk.setCursorKey((current) => {
       const index = current === null ? (reviewing ? 0 : -1) : bulk.rowKeys.indexOf(current);
@@ -363,9 +358,10 @@ export function EntityTablePage({
     shownFields,
     rows,
     boardRows,
-    hasBoardData: Boolean(board.data),
+    hasBoardData: Boolean(board.data) && !rowsHeld,
     boardTotal: board.data?.total ?? 0,
-    hasResourceData: Boolean(resource.data),
+    hasResourceData: Boolean(resource.data) && !rowsHeld,
+    rowsHeld,
     page,
     effectivePageSize,
     total,
@@ -475,6 +471,7 @@ export function EntityTablePage({
         pinnedCount={pinnedCount}
         isStatusFiltered={status !== view.defaultStatus}
         boardLoading={board.loading}
+        rowsHeld={rowsHeld}
         boardHasData={Boolean(board.data)}
         boardError={board.error}
         boardErrorStatus={board.errorStatus}

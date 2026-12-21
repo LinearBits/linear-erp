@@ -1,4 +1,5 @@
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { refreshRegisterStock } from './useRegisterStock';
 
 const SALE_READS = [
   'entity:Sale:',
@@ -6,7 +7,6 @@ const SALE_READS = [
   'entity:CashierSession:',
   'pos:shift-report:',
   'pos:till-summary:',
-  'pos:stock:',
   'pos:customer:',
   'pos:loyalty:',
   'pos:exchange-credit:',
@@ -14,7 +14,11 @@ const SALE_READS = [
   'pos:bookings-to-charge:',
 ];
 
-/** What the till has read that a sale, a refund, a void, or a payout changes. */
-export function invalidateSaleReads(): void {
+/**
+ * What the till has read that a sale, a refund, a void, or a payout changes.
+ * Stock is read again only for the products that moved, or all when unnamed.
+ */
+export function invalidateSaleReads(movedProducts?: readonly string[]): void {
   for (const key of SALE_READS) invalidateErpResources(key);
+  refreshRegisterStock(movedProducts);
 }

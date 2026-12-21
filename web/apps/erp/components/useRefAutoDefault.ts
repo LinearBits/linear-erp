@@ -66,6 +66,7 @@ export function useRefAutoDefault({
         ? { items: await source.search('', AUTO_CANDIDATE_LIMIT, signal) }
         : listEntities(entity, {
             size: AUTO_CANDIDATE_LIMIT,
+            countMode: 'pending',
             ...(filter ? { filter } : {}),
             signal,
           }),

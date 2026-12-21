@@ -30,6 +30,15 @@ type Tokens = Readonly<Record<string, string>>;
 const WAITING_TEXT =
   'A refund of this sale is waiting in the offline queue. Sync the queue before refunding more of it.';
 
+/** The products of a `processReturn` request; undefined (every product) when it names none. */
+function returnedProducts(payload: Record<string, unknown>): readonly string[] | undefined {
+  const items = Array.isArray(payload['items']) ? payload['items'] : [];
+  const ids = items.flatMap((item: { product_id?: unknown } | null) =>
+    typeof item?.product_id === 'string' ? [item.product_id] : [],
+  );
+  return ids.length > 0 ? ids : undefined;
+}
+
 /** What a refund needs to wait in the till's offline queue when the server cannot be reached. */
 export interface OfflineReturnContext {
   readonly registerId: string;
@@ -164,7 +173,7 @@ export function useReturnRefund({
         refunds: parseRefunds(res?.['refunds']),
       });
       toast.push('Return refunded', 'success');
-      invalidateSaleReads();
+      invalidateSaleReads(returnedProducts(payload));
       invalidateErpResources(`pos:receipt-html:${saleId}`);
     } catch (err) {
       const need = approvalNeedFrom(err, { saleId });

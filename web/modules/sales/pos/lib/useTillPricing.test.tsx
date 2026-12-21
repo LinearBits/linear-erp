@@ -104,3 +104,64 @@ describe('useTillPricing without a connection', () => {
     expect(state.reload).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('useTillPricing while a changed cart is priced', () => {
+  const loading = { data: undefined, loading: true };
+  const promo = (totalDiscount: number) => ({
+    data: { appliedPromotions: [], totalDiscount, lineDiscounts: [], standaloneCouponDiscount: 0 },
+  });
+  const serve = (prices: object, promos: object) => {
+    state.reads = { 'pos:tax-rates': { data: rates }, 'pos:prices': prices, 'pos:promos': promos };
+  };
+
+  it('estimates the changed cart at the last known prices, and gives nothing to charge', () => {
+    serve(priced(12), promo(0));
+    const view = render([line()]);
+    expect(view.result.current.totals?.total).toBe(24);
+    expect(view.result.current.estimate).toBeNull();
+
+    serve(loading, {});
+    view.rerender({
+      lines: [line({ quantity: 3 }), line({ key: 'p2:', productId: 'p2', listPrice: 5 })],
+    });
+    expect(view.result.current.totals).toBeNull();
+    expect(view.result.current.units).toEqual([]);
+    expect(view.result.current.estimate?.units).toEqual([12, 5]);
+    expect(view.result.current.estimate?.totals?.total).toBe(46);
+
+    serve({ data: { items: [{ final_price: 11 }, { final_price: 4 }] } }, promo(0));
+    view.rerender({
+      lines: [line({ quantity: 3 }), line({ key: 'p2:', productId: 'p2', listPrice: 5 })],
+    });
+    expect(view.result.current.estimate).toBeNull();
+    expect(view.result.current.totals?.total).toBe(41);
+  });
+
+  it('carries the last promotion in the estimate until the new one arrives', () => {
+    serve(priced(10), promo(4));
+    const view = render([line()]);
+    expect(view.result.current.totals?.total).toBe(16);
+    serve(priced(10), loading);
+    view.rerender({ lines: [line({ quantity: 3 })] });
+    expect(view.result.current.estimate?.totals?.total).toBe(26);
+    // Another order: the last one's promotion says nothing about it.
+    view.rerender({ lines: [line({ key: 'p2:', productId: 'p2', quantity: 3 })] });
+    expect(view.result.current.estimate?.totals?.total).toBe(30);
+    view.rerender({ lines: [line({ quantity: 3 })] });
+    expect(view.result.current.promotionsLoading).toBe(true);
+  });
+
+  it('estimates no total for a product no price is known for', () => {
+    serve(loading, {});
+    const { result } = render([line()]);
+    expect(result.current.estimate).toEqual({ units: [undefined], totals: null });
+    expect(result.current.totals).toBeNull();
+  });
+
+  it('estimates nothing once the server refuses a price', () => {
+    serve({ data: { items: [{ error: 'not for sale' }] } }, {});
+    const { result } = render([line({ listPrice: 5 })]);
+    expect(result.current.estimate).toBeNull();
+    expect(result.current.problem).toContain('not for sale');
+  });
+});

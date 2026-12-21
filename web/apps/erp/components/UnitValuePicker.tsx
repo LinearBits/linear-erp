@@ -54,6 +54,7 @@ export function UnitValuePicker({
         sort: 'name',
         filter: { is_active: true },
         fields: ['id', 'name', 'abbreviation', 'uom_type', 'is_active'],
+        countMode: 'pending',
         signal,
       }),
   );

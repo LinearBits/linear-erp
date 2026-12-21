@@ -9,13 +9,15 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/sales/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/validitywindow"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
 type pricingRequestCacheKey struct{}
 
 // pricingRequestCache holds what pricing reads while one request prices its
-// lines: the active price lists, the company and the catalog rows of the
-// lines. A cart reprice or a checkout attaches one cache for all its lines
+// lines: the active price lists, the company, the catalog rows of the lines
+// and the customer with its contracts and memberships. A cart reprice, a
+// promotion preview or a checkout attaches one cache for all its lines
 // (the pricing graph's steps are handed the same context), so none of these
 // is read again for every line.
 type pricingRequestCache struct {
@@ -24,6 +26,9 @@ type pricingRequestCache struct {
 	priceListsRaw map[string]map[string]any
 	priceListsSet bool
 	entities      map[string]map[string]any
+	// customerRows holds a customer's active contracts and memberships, by
+	// entity, tenant, company and customer.
+	customerRows map[string][]map[string]any
 	// floors holds each answer of the minimum-price rule by its exact inputs.
 	floors map[minPriceFloorInput]float64
 }
@@ -134,6 +139,43 @@ func cachedRow(ctx context.Context, entity, id string, load func() (map[string]a
 	}
 	cache.storeEntity(key, row)
 	return row, nil
+}
+
+// cachedCustomerRows returns the request's copy of a customer's rows of entity
+// (contracts, memberships), loading them on first use. A failed load is not
+// remembered: the next line asks again.
+func cachedCustomerRows(ctx context.Context, entity, tenantID, companyID, customerID string, load func() ([]map[string]any, error)) ([]map[string]any, error) {
+	cache := pricingRequestCacheFrom(ctx)
+	key := strings.Join([]string{entity, tenantID, companyID, customerID}, "\x00")
+	cache.mu.Lock()
+	rows, ok := cache.customerRows[key]
+	cache.mu.Unlock()
+	if ok {
+		return rows, nil
+	}
+	rows, err := load()
+	if err != nil {
+		return nil, err
+	}
+	cache.mu.Lock()
+	defer cache.mu.Unlock()
+	if cache.customerRows == nil {
+		cache.customerRows = map[string][]map[string]any{}
+	}
+	cache.customerRows[key] = rows
+	return rows, nil
+}
+
+// companyCachingCRUD reads the company through the request's cache: its time
+// zone and currency are asked for on every line a customer has a discount on.
+type companyCachingCRUD struct{ plugincaps.CRUDPort }
+
+func (c companyCachingCRUD) Get(ctx context.Context, entity, id string) (map[string]any, error) {
+	load := func() (map[string]any, error) { return c.CRUDPort.Get(ctx, entity, id) }
+	if entity != "Company" {
+		return load()
+	}
+	return cachedRow(ctx, entity, id, load)
 }
 
 // cachePricingCatalogRows hands the request's cache the catalog rows a caller

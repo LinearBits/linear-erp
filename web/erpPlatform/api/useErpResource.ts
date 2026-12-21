@@ -205,16 +205,36 @@ export interface ErpResource<T> {
    * is in flight, so a refused read still reads as refused during a refresh.
    */
   readonly lastErrorStatus?: number | null | undefined;
+  /**
+   * `data` is still the answer to the previous key (`keepPrevious`) while this
+   * key's first read runs: show it, but offer nothing that acts on it.
+   */
+  readonly previous?: boolean | undefined;
+}
+
+interface HeldAnswer {
+  readonly scope: string;
+  readonly group: string;
+  readonly data: unknown;
+  readonly okAt: number | null;
 }
 
 /**
  * Reads `key` through `load`; `key: null` skips the read. `unscoped` reads
  * belong to the LinearBits account rather than the open workspace.
+ *
+ * `keepPrevious` names what the keys have in common (one entity's list): when
+ * the key changes to another page or filter of it, `data` stays the last
+ * answer, marked `previous`, until the new one arrives. It never crosses to
+ * another name or workspace, and a failed read ends it.
  */
 export function useErpResource<T>(
   key: string | null,
   load: (signal: AbortSignal) => Promise<T>,
-  options: { readonly unscoped?: boolean } = {},
+  options: {
+    readonly unscoped?: boolean;
+    readonly keepPrevious?: string | undefined;
+  } = {},
 ): ErpResource<T> {
   const unscoped = options.unscoped === true;
   const getScope = unscoped ? currentAccountScope : currentWorkspaceScope;
@@ -261,15 +281,34 @@ export function useErpResource<T>(
     cancelRead(full);
     start(full, loadRef.current);
   }, [full]);
+  const group = options.keepPrevious;
+  const answered = useRef<HeldAnswer | null>(null);
+  const failed = entry.error !== null || entry.lastError !== null;
+  useEffect(() => {
+    if (!full || group === undefined || failed) answered.current = null;
+    else if (entry.data !== undefined)
+      answered.current = { scope, group, data: entry.data, okAt: entry.okAt };
+  }, [full, group, failed, scope, entry]);
+  const last = answered.current;
+  const held =
+    full !== null &&
+    entry.data === undefined &&
+    entry.loading &&
+    !failed &&
+    last?.scope === scope &&
+    last.group === group
+      ? last
+      : null;
   return {
-    data: entry.data as T | undefined,
+    data: (held ? held.data : entry.data) as T | undefined,
     error: entry.error,
     errorStatus: entry.errorStatus ?? null,
     loading: full !== null && entry.loading,
     reload,
-    updatedAt: entry.okAt,
+    updatedAt: held ? held.okAt : entry.okAt,
     lastError: entry.lastError,
     lastErrorStatus: entry.lastErrorStatus,
+    ...(held ? { previous: true } : {}),
   };
 }
 

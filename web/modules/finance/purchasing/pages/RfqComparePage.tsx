@@ -4,7 +4,7 @@ import { FileQuestion, Trophy } from 'lucide-react';
 import { Chip, chromeText, cn, EmptyState, focusRing, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { localIsoDay } from '@erp/kit/days';
-import { pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
+import { labelFields, pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
 import { countOf, formatMoney } from '@erp/kit/format';
 import { num, str } from '@erp/kit/supplyStock';
 import { callErpFunction, fetchEntitiesById, listEntities } from '@erp-platform/api/client';
@@ -125,8 +125,8 @@ function RfqCompare({ id }: { readonly id: string }) {
       : null,
     async (signal) => {
       const [products, variants] = await Promise.all([
-        fetchEntitiesById('Product', productIds, signal),
-        fetchEntitiesById('ProductVariant', variantIds, signal),
+        fetchEntitiesById('Product', productIds, signal, labelFields('Product')),
+        fetchEntitiesById('ProductVariant', variantIds, signal, labelFields('ProductVariant')),
       ]);
       return new Map(
         [...products, ...variants].map((row) => [String(row.id), pickRecordLabel(row)]),
@@ -139,7 +139,7 @@ function RfqCompare({ id }: { readonly id: string }) {
       ? `entity:Vendor:labels:${vendorIds.join(',')}`
       : null,
     async (signal) => {
-      const rows = await fetchEntitiesById('Vendor', vendorIds, signal);
+      const rows = await fetchEntitiesById('Vendor', vendorIds, signal, labelFields('Vendor'));
       return new Map(rows.map((row) => [String(row.id), pickRecordLabel(row)]));
     },
   );

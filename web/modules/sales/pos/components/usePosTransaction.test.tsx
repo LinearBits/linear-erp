@@ -6,6 +6,7 @@ import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { giftCardLine } from '../lib/giftCardSale';
 import { summarizeTenders, type TenderEntry } from '../lib/tender';
 import { evaluatePosCheckoutValidate } from '../lib/posPolicies';
+import { refreshRegisterStock } from '../lib/useRegisterStock';
 import { useCheckout } from './useCheckout';
 import { useReturnRefund } from './useReturnRefund';
 
@@ -17,6 +18,7 @@ vi.mock('@erp-platform/api/session', () => ({
   currentSessionOwner: () => 'account-1',
   currentSelection: () => ({ tenantId: 'tenant-1', companyId: 'company-1' }),
 }));
+vi.mock('../lib/useRegisterStock', () => ({ refreshRegisterStock: vi.fn() }));
 vi.mock('../lib/posPolicies', () => ({ evaluatePosCheckoutValidate: vi.fn(async () => null) }));
 vi.mock('../lib/hardware/printerManager', () => ({ printerManager: { isConnected: () => false } }));
 
@@ -52,6 +54,7 @@ function saleProps() {
 
 beforeEach(() => {
   vi.mocked(invalidateErpResources).mockClear();
+  vi.mocked(refreshRegisterStock).mockClear();
   api.call.mockReset();
   api.toast.mockReset();
 });
@@ -78,6 +81,8 @@ describe('POS transaction acknowledgement', () => {
     expect(invalidateErpResources).toHaveBeenCalledWith('pos:till-summary:');
     expect(invalidateErpResources).toHaveBeenCalledWith('pos:exchange-credit:');
     expect(invalidateErpResources).toHaveBeenCalledWith('pos:customer:');
+    // Only the stock the sale moved is read again.
+    expect(vi.mocked(refreshRegisterStock).mock.calls).toEqual([[['p1']]]);
   });
 
   it('retries an unsettled sale exactly as sent, even after the cart changed', async () => {
@@ -279,8 +284,21 @@ describe('POS transaction acknowledgement', () => {
     });
     await act(() => result.current.refund({ sale_id: 'sale-1' }));
     expect(result.current.done?.number).toBe('RET-1');
+    expect(vi.mocked(refreshRegisterStock).mock.calls).toEqual([[undefined]]);
     expect(api.call.mock.calls[1]?.[1].idempotency_key).toBe(firstKey);
     expect(invalidateErpResources).toHaveBeenCalledWith('pos:till-summary:');
     expect(invalidateErpResources).toHaveBeenCalledWith('pos:shift-report:');
+  });
+
+  it('reads the stock of the returned products again', async () => {
+    const picks: never[] = [];
+    const { result } = renderHook(() =>
+      useReturnRefund({ saleId: 'sale-1', picks, method: 'cash' }),
+    );
+    api.call.mockResolvedValueOnce({ return_id: 'return-1', return_number: 'RET-1' });
+    await act(() =>
+      result.current.refund({ sale_id: 'sale-1', items: [{ product_id: 'p3', quantity: 1 }] }),
+    );
+    expect(vi.mocked(refreshRegisterStock).mock.calls).toEqual([[['p3']]]);
   });
 });

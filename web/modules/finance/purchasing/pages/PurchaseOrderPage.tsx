@@ -22,7 +22,7 @@ import { erpModulePath } from '@erp/erpPaths';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { collectPages } from '@erp/kit/collectPages';
-import { pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
+import { labelFields, pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
 import { formatMoney, formatQuantity } from '@erp/kit/format';
 import { num, str } from '@erp/kit/supplyStock';
 import { RecordAutomationsButton } from '@erp/components/EntityAutomations';
@@ -116,7 +116,7 @@ function OrderScreen({ id }: { readonly id: string }) {
   const supplier = useErpResource(
     supplierId ? `entity:Vendor:po-record:${supplierId}` : null,
     async (signal) => {
-      const [row] = await fetchEntitiesById('Vendor', [supplierId], signal);
+      const [row] = await fetchEntitiesById('Vendor', [supplierId], signal, labelFields('Vendor'));
       return row ? pickRecordLabel(row) : '';
     },
   );
@@ -131,8 +131,10 @@ function OrderScreen({ id }: { readonly id: string }) {
       : null,
     async (signal) => {
       const [products, variants] = await Promise.all([
-        fetchEntitiesById('Product', productIds, signal),
-        variantIds.length ? fetchEntitiesById('ProductVariant', variantIds, signal) : [],
+        fetchEntitiesById('Product', productIds, signal, labelFields('Product')),
+        variantIds.length
+          ? fetchEntitiesById('ProductVariant', variantIds, signal, labelFields('ProductVariant'))
+          : [],
       ]);
       return new Map(
         [...products, ...variants].map((row) => [String(row.id), pickRecordLabel(row)]),

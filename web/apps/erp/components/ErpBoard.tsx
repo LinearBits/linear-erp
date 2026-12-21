@@ -166,6 +166,7 @@ export function ErpBoard<Item>({
   onMove,
   canMove,
   loading = false,
+  busy = false,
   emptyColumn = 'Nothing here',
   headingLevel = 3,
 }: {
@@ -180,6 +181,8 @@ export function ErpBoard<Item>({
   /** Whether `item` may move to `toColumn` (allowed lifecycle steps). */
   readonly canMove?: ((item: Item, toColumn: string) => boolean) | undefined;
   readonly loading?: boolean;
+  /** The cards are about to be replaced: dimmed, and not for the pointer. */
+  readonly busy?: boolean;
   readonly emptyColumn?: string;
   /** Column title level: 3 inside a titled section (default), 2 straight on a page. */
   readonly headingLevel?: 2 | 3 | undefined;
@@ -285,7 +288,13 @@ export function ErpBoard<Item>({
   };
 
   return (
-    <div className="flex min-h-0 flex-col gap-1.5">
+    <div
+      aria-busy={busy || undefined}
+      className={cn(
+        'flex min-h-0 flex-col gap-1.5 transition-opacity duration-150',
+        busy && 'pointer-events-none opacity-50 select-none',
+      )}
+    >
       {columns.length > 1 && items.length > 0 && (
         <div
           data-print="hide"

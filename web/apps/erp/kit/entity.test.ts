@@ -6,6 +6,7 @@ import {
   formFields,
   FieldValueError,
   inputValueOf,
+  labelFields,
   pickRecordLabel,
   tableFields,
   type ErpEntityField,
@@ -113,6 +114,38 @@ describe('formatting', () => {
     expect(pickRecordLabel({ id: 'x', first_name: 'Omar', last_name: 'Said' })).toBe('Omar Said');
     expect(pickRecordLabel({ id: 'abcdef1234', invoice_number: 'INV-7' })).toBe('INV-7');
     expect(pickRecordLabel({ id: 'abcdef1234' })).toBe('abcdef12');
+  });
+
+  it('reads enough of a referenced record to label it as the whole record would', () => {
+    // Every text column these entities could be labelled by, as the server lists them.
+    const columns: Readonly<Record<string, readonly string[]>> = {
+      Account: ['account_code', 'account_name', 'account_type'],
+      Category: ['code', 'description', 'name'],
+      Department: ['code', 'description', 'name'],
+      Product: ['barcode', 'model_number', 'name', 'scale_number', 'sku'],
+      ProductVariant: ['barcode', 'name', 'scale_number', 'sku'],
+      Register: ['code', 'location', 'name', 'register_number'],
+      Sale: ['cashier_name', 'customer_name', 'invoice_number', 'sale_number', 'status'],
+      Vendor: ['contact_name', 'email', 'name', 'phone'],
+      Warehouse: ['address', 'code', 'email', 'name'],
+    };
+    for (const [entity, all] of Object.entries(columns)) {
+      const fields = labelFields(entity) ?? [];
+      const blank = new Set<string>();
+      for (let round = 0; round <= fields.length; round += 1) {
+        const whole = {
+          id: 'abcdef1234',
+          ...Object.fromEntries(all.map((key) => [key, blank.has(key) ? '' : key])),
+        };
+        const read = Object.fromEntries(
+          Object.entries(whole).filter(([key]) => key === 'id' || fields.includes(key)),
+        );
+        const label = pickRecordLabel(read);
+        expect([entity, label]).toEqual([entity, pickRecordLabel(whole)]);
+        blank.add(label);
+      }
+    }
+    expect(labelFields('RFQ')).toBeUndefined();
   });
 
   it('round-trips form values by type', () => {

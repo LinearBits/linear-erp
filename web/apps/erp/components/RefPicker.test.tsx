@@ -90,6 +90,28 @@ describe('RefPicker results without the Popover API', () => {
   });
 });
 
+describe('RefPicker requests', () => {
+  it('reads label columns only, and asks for no count of the matches', async () => {
+    vi.mocked(listEntities).mockClear();
+    render(<Harness onChange={vi.fn()} />);
+    await openResults();
+    expect(listEntities).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(listEntities).mock.calls[0]?.[1]).toMatchObject({
+      countMode: 'pending',
+      fields: ['full_name', 'email', 'customer_number'],
+    });
+    cleanup();
+    vi.mocked(fetchEntitiesById).mockClear();
+    render(<RefPicker entity="Customer" name="customer_id" value="c-7" onChange={vi.fn()} />);
+    await waitFor(() => expect(fetchEntitiesById).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(fetchEntitiesById).mock.calls[0]?.[3]).toEqual([
+      'full_name',
+      'email',
+      'customer_number',
+    ]);
+  });
+});
+
 describe('RefPicker keyboard', () => {
   it('picks a match for the typed text when Enter beats the search debounce', async () => {
     const onChange = vi.fn();
