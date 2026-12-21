@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -748,7 +748,7 @@ describe('Device pairing', () => {
 });
 
 describe('Sell', () => {
-  it('asks for an open till before ringing up', () => {
+  it('asks for an open till before ringing up', async () => {
     state.reads.set('entity:CashierSession:pos-open', {
       data: { items: [SESSION], total: 1 },
     });
@@ -757,10 +757,22 @@ describe('Sell', () => {
     expect(search()).toBe('?till=sess-1');
     expect(screen.getByRole('region', { name: 'Products' })).toBeTruthy();
     expect(screen.getByRole('region', { name: 'Sale' }).textContent).toMatch(/The cart is empty/);
-    const cart = screen.getByRole('button', { name: 'Cart 0' });
-    fireEvent.click(cart);
-    expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Sale' }).parentElement);
+    expect(screen.getByRole('heading', { level: 1, name: 'Front till' })).toBeTruthy();
+    expect(document.documentElement.dataset['posRegister']).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Order 0' }));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('region', { name: 'Sale' }).parentElement,
+      ),
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Products' }));
-    expect(document.activeElement).toBe(screen.getByRole('searchbox', { name: 'Search products' }));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('searchbox', { name: 'Search products' }),
+      ),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Leave the register' }));
+    expect(search()).toBe('');
+    expect(document.documentElement.dataset['posRegister']).toBeUndefined();
   });
 });

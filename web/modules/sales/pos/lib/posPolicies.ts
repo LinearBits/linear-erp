@@ -14,7 +14,12 @@ interface OverringPolicyResult {
 }
 
 export async function evaluateOverringPolicy(
-  input: { readonly amount: number; readonly cashierRole: string; readonly operation: string },
+  input: {
+    readonly amount: number;
+    readonly cashierRole: string;
+    /** The rule knows only these: for any other it errs, and asks for a manager every time. */
+    readonly operation: 'void' | 'price_override' | 'discount';
+  },
   signal?: AbortSignal,
 ): Promise<OverringPolicyResult> {
   const res = await callErpFunction<Record<string, unknown> | null>(

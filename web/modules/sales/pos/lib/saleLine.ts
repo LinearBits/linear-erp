@@ -1,6 +1,7 @@
 import { pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
 import type { CartLine } from './cart';
 import { taxSettingsOf } from './checkout';
+import { measuredUnit } from './measured';
 
 /**
  * One unit (or weighed quantity) of a product (or one of its variants) as a
@@ -21,6 +22,7 @@ export function cartLineOf({
   const variantId = typeof variant?.id === 'string' ? variant.id : undefined;
   const rawCat = product['category_id'];
   const categoryId = typeof rawCat === 'string' && rawCat.trim() ? rawCat.trim() : undefined;
+  const unit = measuredUnit(product['unit_of_measure'])?.id;
   return {
     key: `${productId}:${variantId ?? ''}`,
     productId,
@@ -30,6 +32,7 @@ export function cartLineOf({
       ? `${pickRecordLabel(product)} · ${pickRecordLabel(variant)}`
       : pickRecordLabel(product),
     quantity: quantity > 0 ? quantity : 1,
+    ...(unit ? { unit } : {}),
     tax: taxSettingsOf(variant) ?? taxSettingsOf(product),
   };
 }

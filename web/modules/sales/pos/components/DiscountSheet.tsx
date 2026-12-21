@@ -11,9 +11,10 @@ import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { parseAmount, roundMoney } from '../lib/checkout';
 import { cartTotals, type CartDiscount, type CartLine, type LineDiscount } from '../lib/cart';
 import { evaluateDiscountApproval, evaluateOverringPolicy } from '../lib/posPolicies';
-import { ReasonField } from './DiscountParts';
+import { PercentChips, ReasonField } from './DiscountParts';
 import { ManagerApproval } from './ManagerApproval';
 import { useFieldErrors } from './focusHelpers';
+import type { LineEdit } from './OrderLine';
 
 type Mode = 'none' | 'percent' | 'amount' | 'price';
 
@@ -50,6 +51,8 @@ export function LineSheet({
   currency,
   decimals,
   pricesIncludeTax,
+  edit,
+  askRemoval = false,
   onApply,
   onRemove,
   onClose,
@@ -60,6 +63,10 @@ export function LineSheet({
   readonly currency: string;
   readonly decimals: number;
   readonly pricesIncludeTax: boolean;
+  /** What the sheet was opened to change: it starts there. */
+  readonly edit?: LineEdit | undefined;
+  /** The line is being taken off and policy wants a manager for it. */
+  readonly askRemoval?: boolean | undefined;
   readonly onApply: (line: CartLine) => void;
   readonly onRemove: () => void;
   readonly onClose: () => void;
@@ -67,16 +74,17 @@ export function LineSheet({
   const money = (n: number) => formatMoney(n, currency || undefined);
   const role = useErpRole();
   const [quantity, setQuantity] = useState(String(line.quantity));
-  const [mode, setMode] = useState<Mode>(line.discount?.kind ?? 'none');
+  const startMode: Mode = line.discount?.kind ?? (edit === 'discount' ? 'percent' : 'none');
+  const [mode, setMode] = useState<Mode>(startMode);
   const [value, setValue] = useState(initialValue(line.discount));
   const [reason, setReason] = useState(line.discount?.reason ?? '');
   const [note, setNote] = useState(line.note ?? '');
-  const [needRemoveApproval, setNeedRemoveApproval] = useState(false);
+  const [needRemoveApproval, setNeedRemoveApproval] = useState(askRemoval);
   const fields = useFieldErrors<DiscountField>();
   const formId = useId();
   const { guard, prompt } = useUnsavedChanges(
     quantity !== String(line.quantity) ||
-      mode !== (line.discount?.kind ?? 'none') ||
+      mode !== startMode ||
       value !== initialValue(line.discount) ||
       reason !== (line.discount?.reason ?? '') ||
       note !== (line.note ?? ''),
@@ -102,7 +110,7 @@ export function LineSheet({
         {
           amount: overringAmount,
           cashierRole: role ?? 'cashier',
-          operation: 'line_void',
+          operation: 'void',
         },
         signal,
       ),
@@ -140,7 +148,11 @@ export function LineSheet({
       open
       onClose={leave}
       title={line.name}
-      subtitle={unitPrice !== undefined ? `${money(unitPrice)} each` : 'Pricing…'}
+      subtitle={
+        unitPrice !== undefined
+          ? `${money(unitPrice)} ${line.unit ? `per ${line.unit}` : 'each'}`
+          : 'Pricing…'
+      }
       footer={
         <>
           <Btn
@@ -176,7 +188,11 @@ export function LineSheet({
           apply();
         }}
       >
-        <Field label="Quantity" required error={fields.errorOf('quantity')}>
+        <Field
+          label={line.unit ? `Quantity (${line.unit})` : 'Quantity'}
+          required
+          error={fields.errorOf('quantity')}
+        >
           <TextInput
             inputMode="decimal"
             autoComplete="off"
@@ -213,11 +229,16 @@ export function LineSheet({
                 onChange={(e) => setValue(e.target.value)}
               />
             </Field>
+            {mode === 'percent' && <PercentChips value={value} onPick={setValue} />}
             <ReasonField value={reason} error={fields.errorOf('reason')} onChange={setReason} />
           </>
         )}
         <Field label="Line note" hint="Gift wrap, special order…">
-          <TextInput value={note} onChange={(e) => setNote(e.target.value)} />
+          <TextInput
+            value={note}
+            autoFocus={edit === 'note'}
+            onChange={(e) => setNote(e.target.value)}
+          />
         </Field>
         {preview && (
           <dl
@@ -396,6 +417,7 @@ export function CartDiscountSheet({
                 onChange={(e) => setValue(e.target.value)}
               />
             </Field>
+            {mode === 'percent' && <PercentChips value={value} onPick={setValue} />}
             <ReasonField value={reason} error={fields.errorOf('reason')} onChange={setReason} />
             {off !== null && off > 0 && (
               <p className={cn(chromeText.sm, 'tabular-nums text-ink2')}>

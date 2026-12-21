@@ -477,7 +477,14 @@ export default function PosTerminalPage() {
               </div>
             }
           >
-            <SellPage terminalRegisterId={terminal.registerId} />
+            <SellPage
+              terminalRegisterId={terminal.registerId}
+              station={{
+                cashier: activeCashier.name,
+                onLock: () => void handleSwitchCashier(),
+                onInstall: pwa.installed ? undefined : () => void handleInstall(),
+              }}
+            />
           </Suspense>
         </main>
       )}

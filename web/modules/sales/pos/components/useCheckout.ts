@@ -6,7 +6,7 @@ import { ErpApiError } from '@erp-platform/api/http';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { plural } from '@/lib/utils/plural';
 import { approvalNeedFrom, type ApprovalNeed } from '../lib/approval';
-import type { CartDiscount, CartLine, CartTotals } from '../lib/cart';
+import { itemsInCart, type CartDiscount, type CartLine, type CartTotals } from '../lib/cart';
 import { newIdempotencyKey } from '../lib/checkout';
 import { isGiftCardLine, issuedGiftCards, type IssuedGiftCard } from '../lib/giftCardSale';
 import { saleTickets } from '../lib/receiptTypes';
@@ -148,7 +148,7 @@ export function useCheckout({
     try {
       scope = captureOfflineQueueScope();
       const policy = await evaluatePosCheckoutValidate({
-        itemCount: lines.reduce((n, l) => n + l.quantity, 0),
+        itemCount: itemsInCart(lines),
         cartTotal: totals.total,
         paymentMethod: entries.length > 1 ? 'split' : (entries[0]?.method ?? 'cash'),
         amountReceived: summary.paid,
@@ -193,6 +193,7 @@ export function useCheckout({
               ? `${l.name} (${l.modifiers.map((m) => `+${m.name}`).join(', ')})`
               : l.name,
           quantity: l.quantity,
+          ...(l.unit ? { unit: l.unit } : {}),
           amount: totals.lines[i]?.net ?? 0,
         })),
         customer: customerName || 'Walk-in customer',

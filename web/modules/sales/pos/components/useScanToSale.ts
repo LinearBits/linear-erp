@@ -1,8 +1,8 @@
 import { useLayoutEffect, useRef } from 'react';
 import { useToast } from '@linearbits/sdk/ui';
 import { pickRecordLabel } from '@erp/kit/entity';
-import { formatQuantity } from '@erp/kit/format';
 import { getEntity } from '@erp-platform/api/client';
+import { lineQuantityLabel } from '../lib/measured';
 import { lookupCode } from '../lib/posApi';
 import { parseScaleBarcode, scanMatchOf } from '../lib/scanner';
 import { useWedgeScanner } from '../lib/useTillDevice';
@@ -83,8 +83,12 @@ export function useScanToSale({
       if (match.kind === 'none') {
         const scale = parseScaleBarcode(code);
         if (scale) {
-          match = scanMatchOf(await lookupCode(scale.plu), scale.plu);
+          match = scanMatchOf(await lookupCode(scale.blank), scale.blank);
           if (!isCurrent()) return true;
+          if (match.kind === 'none') {
+            match = scanMatchOf(await lookupCode(scale.plu), scale.plu);
+            if (!isCurrent()) return true;
+          }
           if (match.kind === 'product') scannedQty = scale.weightKg;
         }
       }
@@ -110,7 +114,7 @@ export function useScanToSale({
         onItem({ product, variant: null, quantity: scannedQty });
         if (scannedQty !== undefined) {
           toast.push(
-            `Added ${formatQuantity(scannedQty)} × ${pickRecordLabel(product)}`,
+            `Added ${lineQuantityLabel({ quantity: scannedQty, unit: String(product['unit_of_measure'] ?? '') })} × ${pickRecordLabel(product)}`,
             'success',
           );
         }
