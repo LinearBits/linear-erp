@@ -18,6 +18,15 @@ func (stubReturnsProcessPort) ValidateReturn(_ context.Context, _ plugincaps.Val
 	return &plugincaps.ValidateReturnResponse{Valid: true}, nil
 }
 
+type recordingReturnsProcessPort struct {
+	req plugincaps.ValidateReturnRequest
+}
+
+func (p *recordingReturnsProcessPort) ValidateReturn(_ context.Context, req plugincaps.ValidateReturnRequest) (*plugincaps.ValidateReturnResponse, error) {
+	p.req = req
+	return &plugincaps.ValidateReturnResponse{Valid: true}, nil
+}
+
 type stubReturnMetrics struct {
 	tenantID, companyID string
 	since               time.Time
@@ -49,6 +58,20 @@ func TestRegisterFunctions_validateReturn(t *testing.T) {
 	resp, ok := out.(*plugincaps.ValidateReturnResponse)
 	if !ok || !resp.Valid {
 		t.Fatalf("unexpected result: %#v", out)
+	}
+}
+
+// A cashier may not refund alone, but the till shows them the amount before
+// processReturn asks a manager: the preview leaves refund authority to it.
+func TestValidateReturnPreview_LeavesRefundAuthorityToProcessReturn(t *testing.T) {
+	port := &recordingReturnsProcessPort{}
+	reg := functions.NewRegistry()
+	RegisterFunctions(reg, port, &stubReturnMetrics{})
+	if _, err := reg.Dispatch(context.Background(), "validateReturn", []byte(`{"sale_id":"sale-1"}`)); err != nil {
+		t.Fatalf("Dispatch: %v", err)
+	}
+	if !port.req.SkipRefundAuthority {
+		t.Fatal("the preview must not refuse a caller who needs an approval to refund")
 	}
 }
 
