@@ -1,4 +1,5 @@
 import type { CartLine, CartTotals } from './cart';
+import type { DisplayOffer } from './customerDisplay';
 import type { DisplayDraft } from './useDisplayChannel';
 
 /** The parts of a completed sale the shopper sees on the "Thank you" screen. */
@@ -25,6 +26,8 @@ interface PaidSale {
 export function displayDraftOf(input: {
   readonly registerId: string;
   readonly registerName: string;
+  readonly shopName: string;
+  readonly offers: readonly DisplayOffer[];
   readonly cashierName: string;
   readonly taxIncluded: boolean;
   readonly currency: string;
@@ -38,6 +41,8 @@ export function displayDraftOf(input: {
   const base = {
     registerId: input.registerId,
     registerName: input.registerName,
+    shopName: input.shopName,
+    offers: input.offers,
     cashierName: input.cashierName,
     taxIncluded: input.taxIncluded,
     currency: input.currency,

@@ -384,6 +384,17 @@ export async function acceptedTenders(
   }
 }
 
+/** After how many idle minutes a register's own device locks; 0 when it sets no limit. */
+export async function fetchIdleMinutes(registerId: string, signal?: AbortSignal): Promise<number> {
+  const res = await callErpFunction<Record<string, unknown> | null>(
+    'getPosTerminalConfig',
+    { register_id: registerId },
+    signal,
+  );
+  const minutes = Number(asRecord(res?.['config'])?.['idle_timeout_minutes']);
+  return Number.isFinite(minutes) && minutes > 0 ? minutes : 0;
+}
+
 export interface AppliedPromotionMatch {
   readonly promotion_id: string;
   readonly promotion_name: string;

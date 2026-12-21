@@ -39,6 +39,11 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: vi.fn(),
 }));
 
+const fetchIdleMinutes = vi.fn();
+vi.mock('../lib/posApi', () => ({
+  fetchIdleMinutes: (...args: unknown[]) => fetchIdleMinutes(...args) as unknown,
+}));
+
 vi.mock('../components/GiftCardSale', () => ({
   useOnline: () => true,
 }));
@@ -70,6 +75,7 @@ import PosTerminalPage from './PosTerminalPage';
 
 beforeEach(() => {
   vi.clearAllMocks();
+  fetchIdleMinutes.mockResolvedValue(0);
   fetchErpHostContext.mockResolvedValue({
     matched: true,
     tenantId: 't-1',
@@ -97,7 +103,8 @@ describe('PosTerminalPage', () => {
     expect(await screen.findByText('This till cannot reach the server')).toBeTruthy();
     expect(screen.queryByPlaceholderText('1234 5678')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByRole('heading', { name: 'Downtown Till 1' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Who is selling?' })).toBeTruthy();
+    expect(document.title).toBe('Till · Downtown Till 1 · LinearBits');
   });
 
   it('pairs an unpaired shop device, lists eligible cashiers, unlocks till, and locks without unpairing', async () => {
@@ -117,13 +124,17 @@ describe('PosTerminalPage', () => {
         employeeId: 'emp-dana',
         fullName: 'Dana Downtown',
         roleTier: 'cashier',
+        role: 'cashier',
+        roleName: '',
         badgeIds: ['BADGE-1'],
       },
       {
         userId: 'u-fadi',
         employeeId: 'emp-fadi',
         fullName: 'Fadi Float',
-        roleTier: 'cashier',
+        roleTier: 'supervisor',
+        role: 'manager',
+        roleName: '',
         badgeIds: [],
       },
     ]);
@@ -140,18 +151,23 @@ describe('PosTerminalPage', () => {
 
     render(<PosTerminalPage />);
 
-    // Step 1: Unpaired terminal asks for a pairing code and shows workspace name + Install POS button.
+    // Step 1: Unpaired terminal asks for a pairing code, under the workspace's name.
     const codeInput = await screen.findByPlaceholderText('1234 5678');
     expect(screen.getByText(/Alpha Roastery/i)).toBeTruthy();
-    expect(screen.getByRole('button', { name: /install pos/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /install as an app/i })).toBeTruthy();
 
     fireEvent.change(codeInput, { target: { value: 'PAIR-1234' } });
-    fireEvent.click(screen.getByRole('button', { name: /register pos terminal/i }));
+    fireEvent.click(screen.getByRole('button', { name: /pair this device/i }));
 
     // Step 2: Paired terminal loads eligible cashier roster and shows keypad.
     await waitFor(() => expect(claimPairingCode).toHaveBeenCalledWith('PAIR-1234'));
     expect(await screen.findByText('Dana Downtown')).toBeTruthy();
-    expect(screen.getByText('Fadi Float')).toBeTruthy();
+    expect(screen.getByRole('radio', { name: /Fadi Float.*Manager/ })).toBeTruthy();
+    expect(screen.queryByText(/supervisor/i)).toBeNull();
+
+    // Nobody is picked while there is a choice, so a PIN cannot go to the wrong name.
+    expect(screen.queryByRole('radio', { checked: true })).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: /Dana Downtown/ }));
 
     // Tap PIN 1-1-1-1 on touch keypad and unlock.
     const digitOne = screen.getByRole('button', { name: '1' });
@@ -159,7 +175,7 @@ describe('PosTerminalPage', () => {
     fireEvent.click(digitOne);
     fireEvent.click(digitOne);
     fireEvent.click(digitOne);
-    fireEvent.click(screen.getByRole('button', { name: /unlock|sign in/i }));
+    fireEvent.click(screen.getByRole('button', { name: /unlock/i }));
 
     await waitFor(() =>
       expect(cashierPinLogin).toHaveBeenCalledWith({
@@ -174,7 +190,7 @@ describe('PosTerminalPage', () => {
 
     // Step 3: Active SellPage renders with Lock / Switch cashier button.
     expect(await screen.findByTestId('mock-sell-page')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /lock|switch/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lock' }));
 
     // Locking logs the cashier out and returns to the PIN screen (terminal remains paired!).
     await waitFor(() => expect(cashierLogout).toHaveBeenCalledWith('jwt-dana'));
@@ -191,7 +207,15 @@ describe('PosTerminalPage', () => {
       companyId: 'c-1',
     });
     fetchTerminalCashiers.mockResolvedValue([
-      { userId: 'u-dana', employeeId: 'e', fullName: 'Dana', roleTier: 'cashier', badgeIds: [] },
+      {
+        userId: 'u-dana',
+        employeeId: 'e',
+        fullName: 'Dana',
+        roleTier: 'cashier',
+        role: 'cashier',
+        roleName: '',
+        badgeIds: [],
+      },
     ]);
     cashierPinLogin.mockResolvedValueOnce({
       sessionToken: 'jwt-dana',
@@ -221,5 +245,60 @@ describe('PosTerminalPage', () => {
     await act(async () => void window.dispatchEvent(new Event('online')));
     expect(screen.queryByTestId('mock-sell-page')).toBeNull();
     expect(clearPosTerminalSession).toHaveBeenCalled();
+  });
+
+  it('locks itself after the idle minutes its register sets', async () => {
+    verifyTerminal.mockResolvedValue({
+      deviceId: 'dev-1',
+      registerId: 'reg-dt-1',
+      registerName: 'Downtown Till 1',
+      tenantId: 't-1',
+      companyId: 'c-1',
+    });
+    const dana = {
+      userId: 'u-dana',
+      employeeId: 'e',
+      fullName: 'Dana',
+      roleTier: 'cashier',
+      role: 'cashier',
+      roleName: '',
+      badgeIds: [],
+    };
+    fetchTerminalCashiers.mockResolvedValue([dana]);
+    cashierPinLogin.mockResolvedValueOnce({ sessionToken: 'jwt-dana', userId: 'u-dana' });
+    cashierLogout.mockResolvedValue(undefined);
+    fetchIdleMinutes.mockResolvedValue(9);
+    refreshCashierSession.mockResolvedValue({ sessionToken: 'jwt-dana', expiresAt: 1 });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      render(<PosTerminalPage />);
+      fireEvent.change(await screen.findByLabelText('PIN'), { target: { value: '1111' } });
+      fireEvent.click(screen.getByRole('button', { name: /unlock/i }));
+      await screen.findByTestId('mock-sell-page');
+      expect(fetchIdleMinutes).toHaveBeenCalledWith('reg-dt-1', expect.anything());
+      await act(async () => vi.advanceTimersByTimeAsync(8 * 60_000));
+      expect(screen.getByTestId('mock-sell-page')).toBeTruthy();
+      await act(async () => vi.advanceTimersByTimeAsync(61_000));
+      expect(screen.queryByTestId('mock-sell-page')).toBeNull();
+      expect(cashierLogout).toHaveBeenCalledWith('jwt-dana');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('asks for a new code when the back office unpairs a locked till', async () => {
+    verifyTerminal.mockResolvedValue({
+      deviceId: 'dev-1',
+      registerId: 'reg-dt-1',
+      registerName: 'Downtown Till 1',
+      tenantId: 't-1',
+      companyId: 'c-1',
+    });
+    fetchTerminalCashiers.mockResolvedValueOnce([]);
+    render(<PosTerminalPage />);
+    expect(await screen.findByText('Nobody can sell here yet')).toBeTruthy();
+    fetchTerminalCashiers.mockRejectedValueOnce(new ErpApiError('device revoked', 401));
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(await screen.findByPlaceholderText('1234 5678')).toBeTruthy();
   });
 });

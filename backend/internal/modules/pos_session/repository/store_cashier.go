@@ -82,6 +82,8 @@ func (s *Store) LoadCashierBundleForRegister(ctx context.Context, tenantID, comp
 		COALESCE(e.id, '') AS employee_id,
 		COALESCE(NULLIF(u.full_name, ''), NULLIF(e.full_name, ''), u.email, '') AS full_name,
 		` + posRoleTierSQL + ` AS role_tier,
+		COALESCE(NULLIF(` + accountRoleTypeSQL + `, ''), LOWER(TRIM(COALESCE(e.pos_role, '')))) AS role,
+		` + accountRoleNameSQL + ` AS role_name,
 		COALESCE(e.pos_pin_hash, '') AS pin_hash,
 		COALESCE(u.updated_at, NOW()) AS updated_at,
 		NULLIF(e.badge_id, '') AS badge_id
@@ -100,9 +102,9 @@ func (s *Store) LoadCashierBundleForRegister(ctx context.Context, tenantID, comp
 	q += ` ORDER BY updated_at DESC, u.id, COALESCE(e.badge_id, '')`
 
 	type cashierBundleRow struct {
-		userID, employeeID, fullName, roleTier, pinHash string
-		updatedAt                                       time.Time
-		badgeID                                         *string
+		userID, employeeID, fullName, roleTier, role, roleName, pinHash string
+		updatedAt                                                       time.Time
+		badgeID                                                         *string
 	}
 	scanned, err := pagination.ScanCapped(0, func(limit, offset int32) ([]cashierBundleRow, error) {
 		paged, pageArgs := pagination.AppendLimitOffset(q, args, limit, offset)
@@ -114,7 +116,7 @@ func (s *Store) LoadCashierBundleForRegister(ctx context.Context, tenantID, comp
 		var page []cashierBundleRow
 		for rows.Next() {
 			var row cashierBundleRow
-			if err := rows.Scan(&row.userID, &row.employeeID, &row.fullName, &row.roleTier, &row.pinHash, &row.updatedAt, &row.badgeID); err != nil {
+			if err := rows.Scan(&row.userID, &row.employeeID, &row.fullName, &row.roleTier, &row.role, &row.roleName, &row.pinHash, &row.updatedAt, &row.badgeID); err != nil {
 				return nil, fmt.Errorf("pos: cashier bundle scan failed: %w", err)
 			}
 			page = append(page, row)
@@ -148,6 +150,8 @@ func (s *Store) LoadCashierBundleForRegister(ctx context.Context, tenantID, comp
 				EmployeeID: employeeID,
 				FullName:   fullName,
 				RoleTier:   roleTier,
+				Role:       row.role,
+				RoleName:   row.roleName,
 				BadgeIDs:   []string{},
 				UpdatedAt:  updatedAt.Unix(),
 			}

@@ -43,6 +43,9 @@ const WorkflowSharePage = lazy(() =>
 const PosTerminalPage = lazy(() =>
   import('@erp/shell/ErpWorkspaceShell').then((m) => ({ default: m.PosTerminalRoute })),
 );
+const PosCustomerScreenPage = lazy(() =>
+  import('@erp/shell/ErpWorkspaceShell').then((m) => ({ default: m.PosCustomerScreenRoute })),
+);
 const AcceptInvitePage = lazy(() =>
   import('@erp/shell/public/GuestFlowsPages').then((m) => ({ default: m.AcceptInvitePage })),
 );
@@ -194,6 +197,15 @@ export function ErpRouterShell() {
             }
           />
         ))}
+
+        <Route
+          path={ERP_PATHS.posCustomerScreen}
+          element={
+            <GuestFlow feature="Customer screen">
+              <PosCustomerScreenPage />
+            </GuestFlow>
+          }
+        />
 
         {/* Authenticated workspace & personal modules */}
         <Route path="/erp/*" element={<ErpWorkspaceShell />} />

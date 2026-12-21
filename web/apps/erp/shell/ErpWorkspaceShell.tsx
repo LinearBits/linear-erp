@@ -3,6 +3,7 @@ import { ErpRegistryProvider } from '@erp/components/ErpRegistry';
 import { ErpLayout } from '@erp/shell/ErpLayout';
 import {
   ERP_MODULES,
+  loadPosCustomerScreenPage,
   loadPosTerminalPage,
   loadSharedWorkflowPage,
 } from '@erp/shell/moduleRegistry';
@@ -11,6 +12,7 @@ import { WorkspaceGate } from '@erp/shell/WorkspaceGate';
 
 const WorkflowSharePage = lazy(loadSharedWorkflowPage);
 const PosTerminalPage = lazy(loadPosTerminalPage);
+const PosCustomerScreenPage = lazy(loadPosCustomerScreenPage);
 
 function WithRegistry({ children }: { readonly children: ReactNode }) {
   return <ErpRegistryProvider modules={ERP_MODULES}>{children}</ErpRegistryProvider>;
@@ -45,6 +47,14 @@ export function PosTerminalRoute() {
   return (
     <WithRegistry>
       <PosTerminalPage />
+    </WithRegistry>
+  );
+}
+
+export function PosCustomerScreenRoute() {
+  return (
+    <WithRegistry>
+      <PosCustomerScreenPage />
     </WithRegistry>
   );
 }

@@ -164,6 +164,9 @@ type ApprovalTarget struct {
 	ApprovalAction     string   `json:"approval_action"`
 	ApprovalResourceID string   `json:"approval_resource_id"`
 	ApprovalAmount     *float64 `json:"approval_amount"`
+	// ApprovalDiscountPct is how deep a discount cuts, to tell an approver whose
+	// own limit is lower before the sale does.
+	ApprovalDiscountPct *float64 `json:"approval_discount_pct,omitempty"`
 }
 
 type VerifyEmployeePINRequest struct {

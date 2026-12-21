@@ -180,7 +180,9 @@ func (s *Service) VerifyManagerCredentials(
 		"employee": responseEmployee,
 		"user":     manager,
 	}
-	attachApprovalToken(ctx, data, authUserID, resolvedScope.TenantID, resolvedScope.CompanyID, req.ApprovalTarget)
+	if err := s.attachApprovalToken(ctx, data, authUserID, resolvedScope.TenantID, resolvedScope.CompanyID, req.ApprovalTarget); err != nil {
+		return types.AuthActionResponse{}, err
+	}
 	return types.AuthActionResponse{Success: true, Data: data}, nil
 }
 

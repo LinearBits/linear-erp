@@ -1,14 +1,16 @@
-import { useState } from 'react';
-import { Plus, Wallet } from 'lucide-react';
-import { Btn } from '@linearbits/sdk/ui';
+import { useState, type ReactNode } from 'react';
+import { Plus, ShoppingCart, Wallet } from 'lucide-react';
+import { Btn, Notice } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
+import { ErpPage } from '@erp/components/ErpPage';
+import { ErpStack } from '@erp/components/PageKit';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { useOpenTills } from '../lib/usePos';
 import { PickList } from './PickList';
 import { OpenTillSheet, tillLabel } from './TillSheets';
 
 /** Picks the open till a sale is rung on, or opens one (on the paired terminal's own register). */
-export function TillPicker({
+function TillPicker({
   onPick,
   terminalRegisterId,
 }: {
@@ -64,5 +66,49 @@ export function TillPicker({
         />
       )}
     </>
+  );
+}
+
+/** Sell before a till is chosen. On a paired terminal there is no app around it to frame. */
+export function TillStart({
+  gone,
+  paired,
+  terminalRegisterId,
+  onPick,
+  children,
+}: {
+  /** The till in the address was closed since. */
+  readonly gone: boolean;
+  readonly paired: boolean;
+  readonly terminalRegisterId?: string | undefined;
+  readonly onPick: (session: ErpRecord) => void;
+  readonly children: ReactNode;
+}) {
+  const start = (
+    <>
+      <ErpStack>
+        {gone && (
+          <Notice
+            badge="Closed"
+            badgeTone="warning"
+            title="That till is no longer open"
+            description="Choose another open till, or open one."
+          />
+        )}
+        <TillPicker terminalRegisterId={terminalRegisterId} onPick={onPick} />
+      </ErpStack>
+      {children}
+    </>
+  );
+  if (paired) return <div className="mx-auto w-full max-w-2xl flex-1 p-4 sm:p-8">{start}</div>;
+  return (
+    <ErpPage
+      icon={ShoppingCart}
+      eyebrow="Point of sale"
+      title="Sell"
+      description="Ring up a sale on an open till."
+    >
+      {start}
+    </ErpPage>
   );
 }

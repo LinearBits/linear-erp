@@ -1,8 +1,8 @@
-import { useEffect, useLayoutEffect, type ReactNode, type Ref } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { PackageSearch, ShoppingCart } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { formatCount } from '@erp/kit/format';
-import './register.css';
+import { useWholeWindow } from './WholeWindow';
 
 export type RegisterView = 'products' | 'order';
 
@@ -42,20 +42,7 @@ export function RegisterScreen({
   readonly amount: string | null;
   readonly children?: ReactNode;
 }) {
-  useEffect(() => {
-    const previous = document.title;
-    document.title = `${title} · LinearBits`;
-    return () => {
-      document.title = previous;
-    };
-  }, [title]);
-  useLayoutEffect(() => {
-    const root = document.documentElement;
-    root.dataset['posRegister'] = 'true';
-    return () => {
-      delete root.dataset['posRegister'];
-    };
-  }, []);
+  useWholeWindow(title);
   const tab = (active: boolean) =>
     cn(
       chromeText.sm,

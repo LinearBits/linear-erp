@@ -1,15 +1,25 @@
 /*
- * The register covers the whole window while a till is open. The app frame
- * behind it is hidden, not just painted over, so neither Tab nor a screen
- * reader wanders into it; toasts stay on top.
+ * The register, the paired terminal and the customer's screen cover the whole
+ * window. The app frame behind them is hidden, not just painted over, so
+ * neither Tab nor a screen reader wanders into it; toasts stay on top, except
+ * on the screen a shopper reads.
  */
-:root[data-pos-register='true'] #root {
+:root[data-pos-register] #root {
   visibility: hidden;
 }
 
-:root[data-pos-register='true'] .pos-register,
+:root[data-pos-register] .pos-register,
 :root[data-pos-register='true'] .app-toast-stack {
   visibility: visible;
+}
+
+:root[data-pos-register='shopper'] .connection-notice-frame {
+  display: none;
+}
+
+/* A till open inside the terminal's frame covers the frame's own bar. */
+.pos-register:has(.pos-register) > header {
+  visibility: hidden;
 }
 
 /* The host's connection notice sits over the products, never over the ways to pay. */

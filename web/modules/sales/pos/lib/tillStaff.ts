@@ -1,7 +1,7 @@
 import type { ErpRecord } from '@erp/kit/entity';
 import { currentTerminalBearerToken } from '@erp-platform/api/session';
 import { fetchPosUsers } from './posRegisterApi';
-import { fetchTerminalCashiers } from './terminalAuth';
+import { fetchTerminalCashiers, type TerminalCashier } from './terminalAuth';
 
 /** What a person may do at a till, lowest first (the PIN sign-in's role tiers). */
 export type TillTier = 'cashier' | 'supervisor' | 'admin';
@@ -45,6 +45,13 @@ export function tillRoleName(role: unknown): string {
   return ROLE_NAMES[key] ?? 'Cashier';
 }
 
+/** What to call a person on a paired terminal: a custom role by its own name. */
+export function terminalRoleName(
+  staff: Pick<TerminalCashier, 'roleTier' | 'role' | 'roleName'>,
+): string {
+  return staff.roleName || tillRoleName(staff.role || staff.roleTier);
+}
+
 export interface TillStaffMember {
   readonly employeeId: string;
   readonly userId: string;
@@ -83,7 +90,7 @@ export async function fetchTillApprovers(
   if (currentTerminalBearerToken()) {
     return (await fetchTerminalCashiers())
       .filter((s) => s.employeeId && tillTier(s.roleTier) !== 'cashier')
-      .map((s) => ({ employeeId: s.employeeId, name: s.fullName, role: tillRoleName(s.roleTier) }));
+      .map((s) => ({ employeeId: s.employeeId, name: s.fullName, role: terminalRoleName(s) }));
   }
   return (await fetchPosUsers(signal))
     .map(tillStaffMember)

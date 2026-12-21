@@ -36,7 +36,7 @@ const TOKEN_FIELD: Readonly<Record<ApprovalAction, string>> = {
 const TITLES: Readonly<Record<ApprovalAction, string>> = {
   apply_discount: 'Discount over the limit',
   void_sale: 'Void a sale',
-  process_return: 'Refund over the limit',
+  process_return: 'A refund needs a manager',
   cash_refund: 'Cash back on a card sale',
   open_session: 'Approve opening cash',
   close_session_with_variance: 'Approve drawer difference',
@@ -50,6 +50,8 @@ export interface ApprovalNeed {
   readonly resourceId: string;
   /** The bound amount; the server compares it to a minor unit. */
   readonly amount: number | null;
+  /** How deep a discount cuts, so an approver whose own limit is lower hears it at once. */
+  readonly discountPct: number | null;
   /** The server's own words for why. */
   readonly message: string;
   /** A token was offered and refused (expired, the approver's limit too low): ask again. */
@@ -119,6 +121,7 @@ function needFromDetails(
     action,
     resourceId,
     amount,
+    discountPct: finite(details['discount_pct']),
     message,
     refused: reason === 'approval_refused' || reason === 'approver_limit_exceeded',
     tokenField: TOKEN_FIELD[action],
@@ -161,7 +164,15 @@ export function approvalTarget(need: ApprovalNeed): Record<string, unknown> {
     approval_action: need.action,
     approval_resource_id: need.resourceId,
     ...(need.amount !== null ? { approval_amount: need.amount } : {}),
+    ...(need.discountPct !== null ? { approval_discount_pct: need.discountPct } : {}),
   };
+}
+
+/** Why an approval did not happen, as a sentence for the till. */
+export function approvalRefusal(err: unknown, fallback: string): string {
+  const said = err instanceof Error ? err.message.trim() : '';
+  if (/^invalid pin\b/i.test(said)) return 'That PIN is not right. Check it and try again.';
+  return said ? said.charAt(0).toUpperCase() + said.slice(1) : fallback;
 }
 
 /** A PIN or sign-in check answers `{ success, data: { approval_token } }`; some paths unwrap `data`. */

@@ -312,7 +312,7 @@ describe('ReturnSheet', () => {
     await settle();
 
     // Manager approval prompt is now open.
-    expect(screen.getByText('Refund over the limit')).toBeTruthy();
+    expect(screen.getByText('A refund needs a manager')).toBeTruthy();
 
     // Simulate background useErpResource refresh producing a brand-new Sale object & items array.
     const cashSaleV2 = {
@@ -332,6 +332,6 @@ describe('ReturnSheet', () => {
 
     // Both the cashier's picked return quantity ($10.00 refund) and manager approval prompt survive!
     expect(screen.getByRole('button', { name: /Refund \$10\.00/ })).toBeTruthy();
-    expect(screen.getByText('Refund over the limit')).toBeTruthy();
+    expect(screen.getByText('A refund needs a manager')).toBeTruthy();
   });
 });

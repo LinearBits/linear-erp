@@ -26,6 +26,11 @@ vi.mock('@erp/shell/moduleRegistry', () => ({
       return <h1>POS Terminal</h1>;
     },
   }),
+  loadPosCustomerScreenPage: async () => ({
+    default: function PosCustomerScreenFixture() {
+      return <h1>Customer screen</h1>;
+    },
+  }),
 }));
 vi.mock('@erp/shell/ErpLayout', () => ({ ErpLayout: () => null }));
 vi.mock('@erp/shell/ErpRoutes', () => ({ ErpRoutes: () => null }));
@@ -99,6 +104,15 @@ it.each(['/erp/workflow/shared/demo-token', '/erp/workflow/share/demo-token'])(
     expect(await screen.findByRole('heading', { name: 'Shared workflow demo-token' })).toBeTruthy();
   },
 );
+
+it.each([
+  ['/erp/pos/terminal', 'POS Terminal'],
+  ['/erp/pos/pair', 'POS Terminal'],
+  ['/erp/pos/customer-screen?register=reg-1', 'Customer screen'],
+])('opens %s without an account', async (path, name) => {
+  open(path);
+  expect(await screen.findByRole('heading', { name })).toBeTruthy();
+});
 
 it('keeps the workflow designer behind the workspace gate', async () => {
   open('/erp/workflow/canvas/demo-workflow');

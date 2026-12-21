@@ -11,6 +11,8 @@ import {
 const state: DisplayState = {
   registerId: 'reg-1',
   registerName: 'Front',
+  shopName: 'Corner Shop',
+  offers: ['loyalty'],
   cashierName: 'Mona',
   phase: 'cart',
   lines: [

@@ -114,9 +114,19 @@ func TestPINRoleTierCountsOnlyAccountRolesInForce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The roster names the role itself: an account role in force here, else the
+	// till role on the HR record.
+	roles := map[string]string{"u-admin": "company_admin", "u-tenant-admin": "tenant_admin"}
 	for _, item := range bundle {
 		if tier := want[item.UserID]; item.RoleTier != tier {
 			t.Errorf("cashier roster %s role tier = %q, want %q", item.UserID, item.RoleTier, tier)
+		}
+		role := roles[item.UserID]
+		if role == "" {
+			role = "cashier"
+		}
+		if item.Role != role {
+			t.Errorf("cashier roster %s role = %q, want %q", item.UserID, item.Role, role)
 		}
 	}
 }

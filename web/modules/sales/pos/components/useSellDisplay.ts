@@ -1,8 +1,10 @@
 import { useMemo } from 'react';
 import { useHref } from 'react-router-dom';
-import { erpModulePath } from '@erp/erpPaths';
+import { ERP_PATHS } from '@erp/erpPaths';
+import { useErpBootstrap, useErpCompany } from '@erp/hooks/useErpSession';
 import type { ErpRecord } from '@erp/kit/entity';
 import type { CartLine, CartTotals } from '../lib/cart';
+import type { DisplayOffer } from '../lib/customerDisplay';
 import { displayDraftOf } from '../lib/sellDisplay';
 import { useDisplayPublisher } from '../lib/useDisplayChannel';
 import type { SaleReceipt } from './PaymentParts';
@@ -15,6 +17,7 @@ import type { SaleReceipt } from './PaymentParts';
 export function useSellDisplay({
   session,
   registerId,
+  giftCards,
   taxIncluded,
   currency,
   customerName,
@@ -26,6 +29,8 @@ export function useSellDisplay({
 }: {
   readonly session: ErpRecord | null;
   readonly registerId: string;
+  /** The till sells gift cards, so the welcome screen may offer them. */
+  readonly giftCards: boolean;
   readonly taxIncluded: boolean;
   readonly currency: string;
   readonly customerName: string;
@@ -35,8 +40,15 @@ export function useSellDisplay({
   readonly units: readonly number[];
   readonly totals: CartTotals | null;
 }): () => void {
-  const href = useHref(
-    `${erpModulePath('pos', 'customer-display')}?register=${encodeURIComponent(registerId)}`,
+  const href = useHref(`${ERP_PATHS.posCustomerScreen}?register=${encodeURIComponent(registerId)}`);
+  const shopName = useErpCompany()?.name ?? '';
+  const loyalty = useErpBootstrap().data?.enabledModules.has('loyalty') === true;
+  const offers = useMemo<readonly DisplayOffer[]>(
+    () => [
+      ...(loyalty ? (['loyalty'] as const) : []),
+      ...(giftCards ? (['gift-cards'] as const) : []),
+    ],
+    [loyalty, giftCards],
   );
   const display = useMemo(
     () =>
@@ -44,6 +56,8 @@ export function useSellDisplay({
         ? displayDraftOf({
             registerId,
             registerName: String(session['register_name'] ?? ''),
+            shopName,
+            offers,
             cashierName: String(session['cashier_name'] ?? ''),
             taxIncluded,
             currency,
@@ -58,6 +72,8 @@ export function useSellDisplay({
     [
       session,
       registerId,
+      shopName,
+      offers,
       taxIncluded,
       currency,
       customerName,

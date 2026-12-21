@@ -19,7 +19,8 @@ const need: ApprovalNeed = {
   action: 'apply_discount',
   resourceId: 'sess-1',
   amount: 12.5,
-  message: 'a 25.00% discount is over your 10% limit; it needs approval',
+  discountPct: 25,
+  message: 'a 25% discount is over your 10% limit; it needs approval',
   refused: false,
   tokenField: 'discount_approval_token',
   title: 'Discount over the limit',
@@ -68,6 +69,7 @@ describe('ManagerApproval', () => {
       approval_action: 'apply_discount',
       approval_resource_id: 'sess-1',
       approval_amount: 12.5,
+      approval_discount_pct: 25,
       metadata: { register_id: 'reg-1', register_name: 'Front till', reason: 'Regular customer' },
     });
     expect(screen.getByText(/Waiting for a manager/)).toBeTruthy();
@@ -234,6 +236,7 @@ describe('ManagerApproval', () => {
       approval_action: 'apply_discount',
       approval_resource_id: 'sess-1',
       approval_amount: 12.5,
+      approval_discount_pct: 25,
     });
     expect(onApproved).toHaveBeenCalledWith('tok-7');
     expect(outer).not.toHaveBeenCalled();

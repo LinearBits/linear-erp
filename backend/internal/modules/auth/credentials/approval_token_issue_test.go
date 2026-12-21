@@ -7,6 +7,8 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/modules/auth/types"
 	"github.com/LinearBits/linear-erp/internal/platform/approval"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 )
 
 // A manager credential never mints an unbound token (every consumer refuses
@@ -27,8 +29,10 @@ func TestAttachApprovalToken_OnlyForManagerActions(t *testing.T) {
 		{approval.ActionOpenSession, true},
 	} {
 		data := map[string]any{}
-		attachApprovalToken(context.Background(), data, "mgr-1", "t1", "c1",
-			types.ApprovalTarget{ApprovalAction: tc.action, ApprovalResourceID: "mgr-1"})
+		if err := (&Service{}).attachApprovalToken(context.Background(), data, "mgr-1", "t1", "c1",
+			types.ApprovalTarget{ApprovalAction: tc.action, ApprovalResourceID: "mgr-1"}); err != nil {
+			t.Fatal(err)
+		}
 		token, got := data["approval_token"].(string)
 		if got != tc.want {
 			t.Fatalf("action %q: token issued = %v, want %v", tc.action, got, tc.want)
@@ -38,6 +42,37 @@ func TestAttachApprovalToken_OnlyForManagerActions(t *testing.T) {
 			if err != nil || c.Action != tc.action {
 				t.Fatalf("action %q: claims %+v err %v", tc.action, c, err)
 			}
+		}
+	}
+}
+
+// limitsPort answers one approver's limits.
+type limitsPort struct {
+	plugincaps.AuthorizationPort
+	limits plugincaps.RoleLimits
+}
+
+func (l limitsPort) RoleLimitsForUser(context.Context, plugincaps.AuthorizeRequest) (plugincaps.RoleLimits, error) {
+	return l.limits, nil
+}
+
+// The right PIN of somebody whose own limit is lower approves nothing.
+func TestAttachApprovalToken_RefusesBeyondTheApproversLimit(t *testing.T) {
+	approval.SetSigningSecret("attach-approval-test-secret")
+	t.Cleanup(func() { approval.SetSigningSecret("") })
+	registry := pluginkit.NewServiceRegistry()
+	registry.Register(plugincaps.CapAuthorization, limitsPort{limits: plugincaps.RoleLimits{MaxDiscountPercent: 25}})
+	svc := &Service{registry: registry}
+
+	for pct, want := range map[float64]bool{25: true, 25.5: false, 50: false} {
+		data := map[string]any{}
+		err := svc.attachApprovalToken(context.Background(), data, "sup-1", "t1", "",
+			types.ApprovalTarget{ApprovalAction: approval.ActionApplyDiscount, ApprovalResourceID: "s1", ApprovalDiscountPct: &pct})
+		if got := err == nil && data["approval_token"] != nil; got != want {
+			t.Errorf("%v%%: approved = %v (%v), want %v", pct, got, err, want)
+		}
+		if !want && data["approval_token"] != nil {
+			t.Errorf("%v%%: a refusal carried a token", pct)
 		}
 	}
 }

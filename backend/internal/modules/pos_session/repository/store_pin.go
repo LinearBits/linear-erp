@@ -72,6 +72,20 @@ const accountRoleNameSQL = `COALESCE((
 		ORDER BY (COALESCE(ur.company_id, '') = '') LIMIT 1
 	), '')`
 
+// accountRoleTypeSQL is the built-in role type of that same assignment, empty
+// without one: the tier alone calls a manager "supervisor" on the till's own
+// list of staff.
+const accountRoleTypeSQL = `COALESCE((
+		SELECT LOWER(COALESCE(NULLIF(ur.base_role_type, ''), ur.role_type, '')) FROM user_roles ur
+		WHERE ur.auth_user_id = u.id AND ur.tenant_id = u.tenant_id AND ur.deleted_at IS NULL
+			AND COALESCE(ur.is_active, true)
+			AND LOWER(COALESCE(NULLIF(ur.status, ''), 'active')) = 'active'
+			AND (ur.valid_from IS NULL OR ur.valid_from <= NOW())
+			AND (ur.expires_at IS NULL OR ur.expires_at > NOW())
+			AND (COALESCE(ur.company_id, '') = '' OR ur.company_id = e.company_id)
+		ORDER BY (COALESCE(ur.company_id, '') = '') LIMIT 1
+	), '')`
+
 // activeEmployeeSQL restricts e to employees that may sign in at a till: working
 // (identity.EmploymentWorksTill), with a POS staff role on the HR record or on
 // the account in that company (the roster the terminal lists, pos

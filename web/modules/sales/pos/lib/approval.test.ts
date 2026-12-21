@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ErpApiError } from '@erp-platform/api/http';
 import {
   approvalNeedFrom,
+  approvalRefusal,
   approvalTarget,
   askNote,
   decisionPayload,
@@ -15,7 +16,7 @@ import {
 
 const refused = (details: unknown, status = 403) =>
   new ErpApiError(
-    'a 25.00% discount is over your 10% limit; it needs approval',
+    'a 25% discount is over your 10% limit; it needs approval',
     status,
     'FORBIDDEN',
     details,
@@ -44,7 +45,19 @@ describe('approval needs from a refusal', () => {
       approval_action: 'apply_discount',
       approval_resource_id: 'sess-1',
       approval_amount: 12.5,
+      approval_discount_pct: 25,
     });
+  });
+
+  it.each([
+    ['invalid pin', 'That PIN is not right. Check it and try again.'],
+    [
+      "this approver's limit is 25% and the discount is 50%; ask somebody with a higher limit",
+      "This approver's limit is 25% and the discount is 50%; ask somebody with a higher limit",
+    ],
+    ['', 'Not approved.'],
+  ])('puts the refusal "%s" in a sentence', (said, shown) => {
+    expect(approvalRefusal(new Error(said), 'Not approved.')).toBe(shown);
   });
 
   it.each([

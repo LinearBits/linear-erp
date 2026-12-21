@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"strconv"
 	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/possettings"
@@ -100,6 +101,11 @@ func (s *DefaultService) enforceSaleDiscountAuthority(
 	return s.consumeDiscountApproval(ctx, p, posRules, serverSubtotal, effectiveDiscount, discountPct, limits.MaxDiscountPercent, floorBreaches)
 }
 
+// percentText writes a percentage as people do: 50, 12.5, 33.33.
+func percentText(pct float64) string {
+	return strconv.FormatFloat(math.Round(pct*100)/100, 'f', -1, 64)
+}
+
 // discountPctEpsilon absorbs float noise when a percentage meets a cap exactly.
 const discountPctEpsilon = 1e-6
 
@@ -169,9 +175,9 @@ func (s *DefaultService) consumeDiscountApproval(ctx context.Context, p salePara
 				"%s would sell below its minimum price; it needs approval", strings.Join(floorBreaches, ", ")))
 		}
 		return "", refuse("approval_required", fmt.Sprintf(
-			"a %.2f%% discount is over your %.0f%% limit; it needs approval", pct, cap))
+			"a %s%% discount is over your %s%% limit; it needs approval", percentText(pct), percentText(cap)))
 	}
-	denied := fmt.Sprintf("the approver's discount limit does not cover %.2f%%", pct)
+	denied := fmt.Sprintf("the approver's discount limit does not cover %s%%", percentText(pct))
 	claims, err := s.approveTillAction(ctx, p.DiscountApprovalToken, p.TenantID, p.CompanyID, approval.Binding{
 		Action:          approval.ActionApplyDiscount,
 		ResourceID:      p.SessionID,
@@ -179,7 +185,7 @@ func (s *DefaultService) consumeDiscountApproval(ctx context.Context, p salePara
 		AmountRequired:  true,
 		AmountTolerance: saleFromMinor(p, 1),
 	}, tillApprovalPolicy{
-		resource: "sale", action: plugincaps.ActionCreate, reference: fmt.Sprintf("Discount of %.2f%% over the limit", pct),
+		resource: "sale", action: plugincaps.ActionCreate, reference: fmt.Sprintf("Discount of %s%% over the limit", percentText(pct)),
 		selfMessage: "you cannot approve your own discount", deniedMessage: denied,
 		refuse: func(msg string) error { return refuse("approval_refused", msg) },
 		check: func(limits plugincaps.RoleLimits) error {

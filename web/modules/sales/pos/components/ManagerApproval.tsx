@@ -6,6 +6,7 @@ import { callErpFunction } from '@erp-platform/api/client';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { Segments } from '@erp/components/Segments';
 import {
+  approvalRefusal,
   approvalTarget,
   pollDelayMs,
   remoteOutcome,
@@ -189,7 +190,7 @@ export function ManagerApproval({
       if (!token) throw new Error('That PIN did not return an approval. Try again.');
       onApproved(token);
     } catch (err) {
-      setError(errorText(err, 'The manager could not approve this.'));
+      setError(approvalRefusal(err, 'The manager could not approve this.'));
     } finally {
       // Used once: never left in the form.
       setPin('');

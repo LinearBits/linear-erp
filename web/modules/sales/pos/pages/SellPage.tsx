@@ -1,14 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ShoppingCart } from 'lucide-react';
-import { Notice, useToast } from '@linearbits/sdk/ui';
+import { useToast } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatMoney } from '@erp/kit/format';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpBootstrap, useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { useViewMode } from '@erp/hooks/useScreenPref';
-import { ErpPage } from '@erp/components/ErpPage';
-import { ErpStack } from '@erp/components/PageKit';
 import { isBehindModal, isTypingTarget } from '@erp/components/pageKeys';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { CartPanel } from '../components/CartPanel';
@@ -20,7 +17,7 @@ import { RegisterBar, type RegisterStation } from '../components/RegisterBar';
 import { RegisterScreen, type RegisterView } from '../components/RegisterScreen';
 import { SellConfirm, type SellConfirming } from '../components/SellConfirm';
 import { SellPanels, type SellPanel } from '../components/SellPanels';
-import { TillPicker } from '../components/TillPicker';
+import { TillStart } from '../components/TillPicker';
 import { useCheckout } from '../components/useCheckout';
 import { useKitchenOrder } from '../components/useKitchenOrder';
 import { useLineKeypad } from '../components/useLineKeypad';
@@ -283,6 +280,7 @@ export default function SellPage({
   const openDisplay = useSellDisplay({
     session,
     registerId,
+    giftCards: giftCardsOn && sellsGiftCards.data === true,
     taxIncluded: taxRates?.pricesIncludeTax === true,
     currency,
     customerName: shopperName,
@@ -432,25 +430,14 @@ export default function SellPage({
 
   if (!session) {
     return (
-      <ErpPage
-        icon={ShoppingCart}
-        eyebrow="Point of sale"
-        title="Sell"
-        description="Ring up a sale on an open till."
+      <TillStart
+        gone={tillId !== '' && !!tills.data && !tills.loading}
+        terminalRegisterId={terminalRegisterId}
+        paired={station !== undefined}
+        onPick={pickTill}
       >
-        <ErpStack>
-          {tillId && tills.data && !tills.loading && (
-            <Notice
-              badge="Closed"
-              badgeTone="warning"
-              title="That till is no longer open"
-              description="Choose another open till, or open one."
-            />
-          )}
-          <TillPicker terminalRegisterId={terminalRegisterId} onPick={pickTill} />
-        </ErpStack>
         {overlays}
-      </ErpPage>
+      </TillStart>
     );
   }
 

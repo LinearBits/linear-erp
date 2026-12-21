@@ -14,6 +14,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/auth/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/approval"
+	"github.com/LinearBits/linear-erp/internal/platform/approval/reach"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -118,7 +119,9 @@ func (s *Service) VerifyEmployeePIN(
 		"effective_permissions": effectivePermissions,
 	}
 	if strings.TrimSpace(req.ApproverRoleFilter) != "" {
-		attachApprovalToken(ctx, data, approverUserID, scope.TenantID, scope.CompanyID, req.ApprovalTarget)
+		if err := s.attachApprovalToken(ctx, data, approverUserID, scope.TenantID, scope.CompanyID, req.ApprovalTarget); err != nil {
+			return types.AuthActionResponse{}, err
+		}
 	}
 	return types.AuthActionResponse{Success: true, Data: data}, nil
 }
@@ -188,13 +191,23 @@ func employeePINMatches(employee map[string]any, pin string) bool {
 // attachApprovalToken adds a server-minted approval token for an approver whose
 // credential and approver authority were just verified. Void/return/session
 // paths require this token; a bare approver id from the client is not
-// accepted. The token authorizes only the target the client asked for.
-func attachApprovalToken(ctx context.Context, data map[string]any, approverUserID, tenantID, companyID string, target types.ApprovalTarget) {
+// accepted. The token authorizes only the target the client asked for, and an
+// approver whose own limit does not reach that far is told so here.
+func (s *Service) attachApprovalToken(ctx context.Context, data map[string]any, approverUserID, tenantID, companyID string, target types.ApprovalTarget) error {
 	// The MFA-enrollment action is minted only by login, never by a manager
 	// credential; a request naming no action gets no token.
 	switch strings.ToLower(strings.TrimSpace(target.ApprovalAction)) {
 	case approval.ActionMFAEnrollment, "":
-		return
+		return nil
+	}
+	problem, err := reach.Problem(ctx, pluginkit.AuthorizationFromRegistry(s.registry), s.crud,
+		reach.Approver{UserID: approverUserID, TenantID: tenantID, CompanyID: companyID},
+		reach.Step{Action: target.ApprovalAction, Amount: target.ApprovalAmount, DiscountPercent: target.ApprovalDiscountPct})
+	if err != nil {
+		return err
+	}
+	if problem != "" {
+		return apperr.Forbidden(problem).WithDetails(map[string]any{"reason": "approver_limit_exceeded"})
 	}
 	token, err := approval.Issue(approverUserID, tenantID, companyID, approval.Binding{
 		Action:     target.ApprovalAction,
@@ -206,7 +219,8 @@ func attachApprovalToken(ctx context.Context, data map[string]any, approverUserI
 			logging.ErrorAttr(err),
 			slog.String(logging.FieldFailureLocation, "auth.service.attachApprovalToken"),
 		)
-		return
+		return nil
 	}
 	data["approval_token"] = token
+	return nil
 }

@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import CustomerDisplayPage from './CustomerDisplayPage';
 import DevicesPage from './DevicesPage';
 import EndOfDayPage from './EndOfDayPage';
@@ -380,14 +380,31 @@ describe('Till approvals', () => {
 });
 
 describe('Customer display', () => {
-  it('asks which register the screen faces, then follows it', () => {
+  beforeEach(() => {
     state.reads.set('entity:Register:pos-active', {
       data: { items: [{ id: 'reg-1', name: 'Front till' }], total: 1 },
     });
+  });
+  const pick = () => fireEvent.click(screen.getByRole('button', { name: 'Front till' }));
+
+  it('opens the screen for the chosen register in a window of its own', () => {
+    const opened = vi.spyOn(window, 'open').mockReturnValue(window);
     show(<CustomerDisplayPage />);
-    fireEvent.click(screen.getByRole('button', { name: 'Front till' }));
-    expect(search()).toBe('?register=reg-1');
-    expect(screen.getByRole('region', { name: 'Customer display' })).toBeTruthy();
+    pick();
+    expect(opened.mock.calls[0]?.slice(0, 2)).toEqual([
+      '/erp/pos/customer-screen?register=reg-1',
+      'customer-display-reg-1',
+    ]);
+    expect(screen.queryByText('The browser blocked the new window')).toBeNull();
+    opened.mockRestore();
+  });
+
+  it('says so when the browser blocks the window', () => {
+    const opened = vi.spyOn(window, 'open').mockReturnValue(null);
+    show(<CustomerDisplayPage />);
+    pick();
+    expect(screen.getByText('The browser blocked the new window')).toBeTruthy();
+    opened.mockRestore();
   });
 });
 
