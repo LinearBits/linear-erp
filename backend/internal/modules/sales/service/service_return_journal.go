@@ -121,7 +121,8 @@ func (s *DefaultService) postReturnJournal(
 }
 
 // returnRestockCosts uses the sold movements' quantity-weighted unit cost.
-// A recorded zero cost is valid; missing movement cost fails the return.
+// Goods sold before they had a cost come back without one, as a void puts them
+// back; a line no movement took out of stock fails the return.
 func (s *DefaultService) returnRestockCosts(
 	ctx context.Context,
 	repo plugincaps.CRUDPort,
@@ -138,6 +139,7 @@ func (s *DefaultService) returnRestockCosts(
 	type saleMovementCost struct {
 		quantity float64
 		value    float64
+		known    bool
 		invalid  bool
 	}
 	movementCosts := map[string]saleMovementCost{}
@@ -148,7 +150,11 @@ func (s *DefaultService) returnRestockCosts(
 		key := saleStockLineKey(crud.Stringify(row["product_id"]), crud.Stringify(row["product_variant_id"]))
 		movement := movementCosts[key]
 		qty, qtyOK := conv.AsFloat64(row["quantity"])
-		cost, costOK := conv.AsFloat64(row["unit_cost"])
+		cost, costOK := 0.0, true
+		if row["unit_cost"] != nil {
+			cost, costOK = conv.AsFloat64(row["unit_cost"])
+			movement.known = true
+		}
 		if !qtyOK || qty >= 0 || !costOK || cost < 0 || math.IsInf(qty*cost, 0) {
 			movement.invalid = true
 		} else {
@@ -166,6 +172,7 @@ func (s *DefaultService) returnRestockCosts(
 		if !found || movement.invalid || movement.quantity <= 0 {
 			return nil, apperr.Validation(fmt.Sprintf("the sale has no cost for returned product %s", line.ProductID))
 		}
+		line.CostKnown = movement.known
 		line.UnitCost = money.Round(movement.value/movement.quantity, money.MaxDecimals)
 		out = append(out, line)
 	}
