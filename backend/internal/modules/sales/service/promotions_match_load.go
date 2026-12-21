@@ -48,6 +48,7 @@ func listScopedByIDs[T any](
 		if err != nil {
 			return nil, err
 		}
+		cachePricingCatalogRows(ctx, entity, rows)
 		for _, row := range rows {
 			v, mapErr := conv.ToStructResult[T](row)
 			if mapErr != nil {
@@ -144,19 +145,10 @@ func listPromotionsPaged(
 	return all, nil
 }
 
-// lineCategories maps each cart product to its categories (category_id plus
-// category_ids), loaded only when a promotion targets categories.
-func (e *PromotionEngine) lineCategories(ctx context.Context, in promotionMatchInput, promos []promotionRecord) (map[string][]string, error) {
-	out := map[string][]string{}
-	needed := false
-	for _, p := range promos {
-		if p.AppliesTo == "categories" {
-			needed = true
-			break
-		}
-	}
-	if !needed || e.repo == nil {
-		return out, nil
+// cartProducts are the catalog rows of the cart's lines, read once per match.
+func (e *PromotionEngine) cartProducts(ctx context.Context, in promotionMatchInput) (map[string]*types.Product, error) {
+	if in.products != nil || e.repo == nil || len(in.Items) == 0 {
+		return in.products, nil
 	}
 	ids := make([]string, 0, len(in.Items))
 	for _, item := range in.Items {
@@ -164,7 +156,17 @@ func (e *PromotionEngine) lineCategories(ctx context.Context, in promotionMatchI
 	}
 	products, err := listScopedByIDs[types.Product](ctx, e.repo, "Product", in.TenantID, in.CompanyID, ids)
 	if err != nil {
-		return nil, logging.LogInfraErrorAndReturn(ctx, "sales.promotions.load_categories_failed", "sales.promotion_engine", "match", err)
+		return nil, logging.LogInfraErrorAndReturn(ctx, "sales.promotions.load_products_failed", "sales.promotion_engine", "match", err)
+	}
+	return products, nil
+}
+
+// lineCategories maps each cart product to its categories (category_id plus
+// category_ids), only when a promotion targets categories.
+func lineCategories(products map[string]*types.Product, promos []promotionRecord) map[string][]string {
+	out := map[string][]string{}
+	if !slices.ContainsFunc(promos, func(p promotionRecord) bool { return p.AppliesTo == "categories" }) {
+		return out
 	}
 	for id, product := range products {
 		cats := append([]string{}, product.CategoryIDs...)
@@ -173,37 +175,22 @@ func (e *PromotionEngine) lineCategories(ctx context.Context, in promotionMatchI
 		}
 		out[id] = cats
 	}
-	return out, nil
+	return out
 }
 
-// discountableLines are the cart lines a promotion may discount: every line
-// but gift cards, whose value is loaded in full.
-func (e *PromotionEngine) discountableLines(ctx context.Context, in promotionMatchInput) ([]types.LineItemDTO, []int, error) {
-	if e.repo == nil || len(in.Items) == 0 {
-		index := make([]int, len(in.Items))
-		for i := range index {
-			index[i] = i
-		}
-		return in.Items, index, nil
-	}
-	ids := make([]string, 0, len(in.Items))
-	for _, item := range in.Items {
-		ids = append(ids, item.ProductID)
-	}
-	products, err := listScopedByIDs[types.Product](ctx, e.repo, "Product", in.TenantID, in.CompanyID, ids)
-	if err != nil {
-		return nil, nil, logging.LogInfraErrorAndReturn(ctx, "sales.promotions.load_products_failed", "sales.promotion_engine", "match", err)
-	}
-	goods := make([]types.LineItemDTO, 0, len(in.Items))
-	index := make([]int, 0, len(in.Items))
-	for i, item := range in.Items {
-		if product, ok := products[item.ProductID]; ok && isGiftCardProduct(product) {
+// discountableLines are the cart lines a promotion may discount, with their
+// positions: every line but gift cards, whose value is loaded in full.
+func discountableLines(items []types.LineItemDTO, products map[string]*types.Product) ([]types.LineItemDTO, []int) {
+	goods := make([]types.LineItemDTO, 0, len(items))
+	index := make([]int, 0, len(items))
+	for i, item := range items {
+		if isGiftCardProduct(products[item.ProductID]) {
 			continue
 		}
 		goods = append(goods, item)
 		index = append(index, i)
 	}
-	return goods, index, nil
+	return goods, index
 }
 
 // promotionEligibleLines returns the priced cart lines promo targets:

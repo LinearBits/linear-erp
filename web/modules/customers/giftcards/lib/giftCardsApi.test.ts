@@ -138,7 +138,11 @@ describe('withCustomerNames', () => {
       { id: 'g2', customer_id: 'c2', customer_name: 'Walk-in' },
       { id: 'g3' },
     ]);
-    expect(mocks.byId).toHaveBeenCalledWith('Customer', ['c1'], undefined);
+    expect(mocks.byId).toHaveBeenCalledWith('Customer', ['c1'], undefined, [
+      'full_name',
+      'email',
+      'customer_number',
+    ]);
     expect(cards.map((c) => c['customer_name'])).toEqual([
       'Sara Hassan Trading',
       'Walk-in',

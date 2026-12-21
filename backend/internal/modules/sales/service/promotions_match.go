@@ -51,6 +51,9 @@ type promotionMatchInput struct {
 	// Only, when non-nil, restricts evaluation (and stacking) to these
 	// promotions: checkout verifies exactly the promotions the client claims.
 	Only map[string]bool
+	// products are the lines' catalog rows when pricing them already read
+	// them; nil makes the match read them (see cartProducts).
+	products map[string]*types.Product
 }
 
 // MatchPromotionsForApply prices the cart from the catalog, then matches the
@@ -61,6 +64,7 @@ func (e *PromotionEngine) MatchPromotionsForApply(
 ) (PromotionMatchResult, error) {
 	ctx, span := observability.StartServiceSpan(ctx, "service.PromotionEngine.MatchPromotionsForApply")
 	defer span.End()
+	ctx = withPricingRequestCache(ctx)
 	in, err := e.pricedPromotionInput(ctx, req)
 	if err != nil {
 		return PromotionMatchResult{Channel: req.Channel}, err
@@ -86,7 +90,7 @@ func (e *PromotionEngine) pricedPromotionInput(ctx context.Context, req types.Ap
 			return promotionMatchInput{}, apperr.Validation("promotion cart line quantities must be positive")
 		}
 	}
-	items, err := e.catalogPricedLines(ctx, resolved.TenantID, resolved.CompanyID, req.Items)
+	items, products, err := e.catalogPricedLines(ctx, resolved.TenantID, resolved.CompanyID, req.Items)
 	if err != nil {
 		return promotionMatchInput{}, err
 	}
@@ -101,6 +105,7 @@ func (e *PromotionEngine) pricedPromotionInput(ctx context.Context, req types.Ap
 		Channel:     req.Channel,
 		Items:       items,
 		CouponCodes: req.Coupons,
+		products:    products,
 	}, nil
 }
 
@@ -130,19 +135,20 @@ func (e *PromotionEngine) customerPricedLines(ctx context.Context, tenantID, com
 }
 
 // catalogPricedLines replaces client unit prices with catalog prices so promotion
-// discounts are never computed from a client-supplied price.
+// discounts are never computed from a client-supplied price. It also returns
+// the products it read, and leaves their rows in the request's pricing cache.
 func (e *PromotionEngine) catalogPricedLines(
 	ctx context.Context,
 	tenantID, companyID string,
 	items []types.LineItemDTO,
-) ([]types.LineItemDTO, error) {
+) ([]types.LineItemDTO, map[string]*types.Product, error) {
 	out := make([]types.LineItemDTO, len(items))
 	if e.repo == nil {
 		for i, item := range items {
 			out[i] = item
 			out[i].LineTotal = item.UnitPrice.Mul(decimal.NewFromFloat(item.Quantity))
 		}
-		return out, nil
+		return out, nil, nil
 	}
 	productIDs := make([]string, 0, len(items))
 	variantIDs := make([]string, 0)
@@ -154,22 +160,22 @@ func (e *PromotionEngine) catalogPricedLines(
 	}
 	products, err := listScopedByIDs[types.Product](ctx, e.repo, "Product", tenantID, companyID, productIDs)
 	if err != nil {
-		return nil, logging.LogInfraErrorAndReturn(ctx, "sales.promotions.load_products_failed", "sales.promotion_engine", "price_cart", err)
+		return nil, nil, logging.LogInfraErrorAndReturn(ctx, "sales.promotions.load_products_failed", "sales.promotion_engine", "price_cart", err)
 	}
 	variants, err := listScopedByIDs[types.ProductVariant](ctx, e.repo, "ProductVariant", tenantID, companyID, variantIDs)
 	if err != nil {
-		return nil, logging.LogInfraErrorAndReturn(ctx, "sales.promotions.load_variants_failed", "sales.promotion_engine", "price_cart", err)
+		return nil, nil, logging.LogInfraErrorAndReturn(ctx, "sales.promotions.load_variants_failed", "sales.promotion_engine", "price_cart", err)
 	}
 	for i, item := range items {
 		product, ok := products[item.ProductID]
 		if !ok {
-			return nil, apperr.Validation("unknown or inaccessible product: " + item.ProductID)
+			return nil, nil, apperr.Validation("unknown or inaccessible product: " + item.ProductID)
 		}
 		var variant *types.ProductVariant
 		if item.VariantID != "" {
 			v, vok := variants[item.VariantID]
 			if !vok || v.ProductID != item.ProductID {
-				return nil, apperr.Validation("unknown or inaccessible product variant: " + item.VariantID)
+				return nil, nil, apperr.Validation("unknown or inaccessible product variant: " + item.VariantID)
 			}
 			variant = v
 		}
@@ -182,7 +188,7 @@ func (e *PromotionEngine) catalogPricedLines(
 			LineTotal: decimal.NewFromFloat(unit * item.Quantity),
 		}
 	}
-	return out, nil
+	return out, products, nil
 }
 
 // matchPromotions evaluates the company's usable promotions against server-priced
@@ -202,10 +208,11 @@ func (e *PromotionEngine) matchPromotions(ctx context.Context, in promotionMatch
 	out.CartTotal = cartTotal
 	// Gift card value is loaded in full: a promotion's threshold, its lines
 	// and its discount are judged on the goods only.
-	goods, goodsIndex, err := e.discountableLines(ctx, in)
+	products, err := e.cartProducts(ctx, in)
 	if err != nil {
 		return out, err
 	}
+	goods, goodsIndex := discountableLines(in.Items, products)
 	out.lineWeights = map[string][]promotionLineWeight{}
 	goodsTotal := 0.0
 	for _, item := range goods {
@@ -234,10 +241,7 @@ func (e *PromotionEngine) matchPromotions(ctx context.Context, in promotionMatch
 		}
 		promos = kept
 	}
-	categories, err := e.lineCategories(ctx, in, promos)
-	if err != nil {
-		return out, err
-	}
+	categories := lineCategories(products, promos)
 	sort.Slice(promos, func(i, j int) bool {
 		if promos[i].Priority != promos[j].Priority {
 			return promos[i].Priority > promos[j].Priority

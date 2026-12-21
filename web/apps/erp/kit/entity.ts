@@ -127,6 +127,34 @@ export function nounInSentence(noun: string): string {
     .join(' ');
 }
 
+/**
+ * The columns `pickRecordLabel` reads on the records other records point at
+ * most, so naming them does not fetch whole products or whole receipts. Only
+ * columns the entity's default list returns belong here: one it leaves out
+ * could win over the label shown today.
+ */
+const ENTITY_LABEL_FIELDS: Readonly<Record<string, readonly string[]>> = {
+  Account: ['account_name'],
+  Category: ['name', 'code'],
+  Customer: ['full_name', 'email', 'customer_number'],
+  Department: ['name', 'code'],
+  Employee: ['full_name', 'email', 'employee_number'],
+  Invoice: ['invoice_number', 'customer_name'],
+  Product: ['name', 'sku', 'model_number', 'scale_number'],
+  ProductVariant: ['name', 'sku', 'scale_number'],
+  Register: ['name', 'code', 'register_number'],
+  Sale: ['sale_number', 'invoice_number', 'customer_name', 'cashier_name'],
+  SalesOrder: ['order_number', 'customer_name'],
+  User: ['full_name', 'email'],
+  Vendor: ['name', 'email', 'contact_name'],
+  Warehouse: ['name', 'code', 'email'],
+};
+
+/** What to read of an `entity` record to label it; undefined reads the default columns. */
+export function labelFields(entity: string): readonly string[] | undefined {
+  return ENTITY_LABEL_FIELDS[entity];
+}
+
 /** The human label of a referenced record (a customer's name, an invoice's number). */
 export function pickRecordLabel(record: ErpRecord): string {
   for (const key of LABEL_KEYS) {

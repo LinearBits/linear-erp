@@ -5,11 +5,13 @@ import {
   humanize,
   nounInSentence,
   recordStatus,
+  tableFields,
   titleFieldOf,
   type ErpEntityAction,
   type ErpEntitySurface,
   type ErpRecord,
 } from '@erp/kit/entity';
+import { actionWhenFields } from '@erp/kit/actionRules';
 import type { FieldValueContext } from './FieldValue';
 import {
   boardField,
@@ -217,4 +219,23 @@ export function useEntityTableParams(surface: ErpEntitySurface, tabValues: reado
       );
     },
   };
+}
+
+/** The columns the table reads: what it shows, and what its rows' actions depend on. */
+export function tableReadFields(surface: ErpEntitySurface, statusKey: string): string[] {
+  const keys = new Set<string>([
+    'id',
+    titleFieldOf(surface),
+    ...tableFields(surface).map((f) => f.key),
+  ]);
+  if (surface.actions?.length && surface.fields.some((f) => f.key === statusKey))
+    keys.add(statusKey);
+  for (const key of actionWhenFields(surface.actions ?? [])) keys.add(key);
+  // A built-in row offers no edit, delete or archive: the list must know which rows are.
+  for (const key of Object.keys(surface.lockedWhen ?? {})) keys.add(key);
+  for (const field of tableFields(surface)) {
+    const currencyKey = field.type === 'money' ? (field.currencyField ?? 'currency') : null;
+    if (currencyKey && surface.fields.some((f) => f.key === currencyKey)) keys.add(currencyKey);
+  }
+  return [...keys];
 }

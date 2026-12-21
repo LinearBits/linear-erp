@@ -23,6 +23,7 @@ export function RegisterScreen({
   orderRef,
   count,
   amount,
+  amountUpdating = false,
   children,
 }: {
   /** The browser tab's title. */
@@ -40,6 +41,8 @@ export function RegisterScreen({
   readonly orderRef: Ref<HTMLDivElement>;
   readonly count: number;
   readonly amount: string | null;
+  /** `amount` is an estimate until the server has priced the order. */
+  readonly amountUpdating?: boolean;
   readonly children?: ReactNode;
 }) {
   useEffect(() => {
@@ -109,7 +112,16 @@ export function RegisterScreen({
         >
           <ShoppingCart aria-hidden="true" className="size-4 shrink-0" />
           Order {formatCount(count)}
-          {amount && <strong className="ms-auto font-semibold tabular-nums">{amount}</strong>}
+          {amount && (
+            <strong
+              className={cn(
+                'ms-auto font-semibold tabular-nums transition-opacity',
+                amountUpdating && 'opacity-60',
+              )}
+            >
+              {amount}
+            </strong>
+          )}
         </button>
       </nav>
       {children}

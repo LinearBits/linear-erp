@@ -32,6 +32,22 @@ describe('loadPendingApprovals', () => {
     expect(approvals.get('r120')?.approvalId).toBe('ap-r120');
   });
 
+  it('makes its calls together, and merges them in the order asked', async () => {
+    let running = 0;
+    let most = 0;
+    call.mockImplementation(async (_name: string, payload: { record_type: string }) => {
+      running += 1;
+      most = Math.max(most, running);
+      // The type asked first answers last.
+      await new Promise((resolve) => setTimeout(resolve, payload.record_type === 'a' ? 15 : 1));
+      running -= 1;
+      return { items: [{ record_id: 'r1', approval_id: `ap-${payload.record_type}` }] };
+    });
+    const approvals = await loadPendingApprovals(['a', 'b'], ['r1'], new AbortController().signal);
+    expect(most).toBe(2);
+    expect(approvals.get('r1')?.approvalId).toBe('ap-b');
+  });
+
   it('asks about each record type a row can wait on', async () => {
     call.mockImplementation(async (_name: string, payload: { record_type: string }) => ({
       items:

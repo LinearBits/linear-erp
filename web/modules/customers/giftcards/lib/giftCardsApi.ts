@@ -1,5 +1,5 @@
 import { collectPages } from '@erp/kit/collectPages';
-import { pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
+import { labelFields, pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
 import {
   erpRequest,
   fetchEntitiesById,
@@ -110,7 +110,9 @@ export async function withCustomerNames(
     !String(card['customer_name'] ?? '').trim() && String(card['customer_id'] ?? '').trim();
   const ids = cards.filter(unnamed).map((card) => String(card['customer_id']).trim());
   if (ids.length === 0) return [...cards];
-  const customers = await fetchEntitiesById('Customer', ids, signal).catch(() => []);
+  const customers = await fetchEntitiesById('Customer', ids, signal, labelFields('Customer')).catch(
+    () => [],
+  );
   const names = new Map(customers.map((c) => [String(c.id), pickRecordLabel(c)]));
   return cards.map((card) => {
     const name = unnamed(card) ? names.get(String(card['customer_id']).trim()) : undefined;

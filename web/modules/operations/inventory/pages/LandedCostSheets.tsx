@@ -10,7 +10,7 @@ import {
   TextInput,
   useToast,
 } from '@linearbits/sdk/ui';
-import { pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
+import { labelFields, pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
 import { countOf, formatDate, formatMoney, formatPercent } from '@erp/kit/format';
 import { str } from '@erp/kit/supplyStock';
 import { callErpFunction, fetchEntitiesById } from '@erp-platform/api/client';
@@ -66,7 +66,7 @@ export function AllocationTable({
   const names = useErpResource(
     ids.length ? `entity:Product:labels:${ids.join(',')}` : null,
     async (signal) => {
-      const rows = await fetchEntitiesById('Product', ids, signal);
+      const rows = await fetchEntitiesById('Product', ids, signal, labelFields('Product'));
       return new Map(rows.map((r) => [String(r.id), pickRecordLabel(r)]));
     },
   );

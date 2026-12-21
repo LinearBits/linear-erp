@@ -163,35 +163,55 @@ export async function createQuickCustomer(input: QuickCustomerInput): Promise<Er
   });
 }
 
-export interface RegisterStockMaps {
-  readonly byProduct: Readonly<Record<string, number>>;
-  readonly byVariant: Readonly<Record<string, number>>;
+/** One product's on-hand counts in a warehouse; `total` is undefined when it keeps none there. */
+export interface ProductStock {
+  /** Its own stock and that of its variants together. */
+  readonly total: number | undefined;
+  readonly variants: Readonly<Record<string, number>>;
 }
 
-/** Loads on-hand stock counts for a register's warehouse keyed by product & variant id. */
+/**
+ * On-hand counts of these products in a warehouse, one answer per product. A
+ * list with more rows than one read may return is asked for in halves; a
+ * product that still does not fit is left out rather than half counted.
+ */
 export async function fetchRegisterStockLevels(
   warehouseId: string,
-  signal?: AbortSignal,
-): Promise<RegisterStockMaps> {
-  if (!warehouseId) return { byProduct: {}, byVariant: {} };
+  productIds: readonly string[],
+  signal: AbortSignal,
+): Promise<ReadonlyMap<string, ProductStock>> {
+  if (!warehouseId || productIds.length === 0) return new Map();
   const page = await loadPages(
     'StockLevel',
     {
-      filter: { warehouse_id: warehouseId },
+      filter: { warehouse_id: warehouseId, product_id: { $in: productIds } },
       fields: ['id', 'product_id', 'product_variant_id', 'quantity_on_hand'],
     },
-    signal ?? new AbortController().signal,
+    signal,
   );
-  const byProduct: Record<string, number> = {};
-  const byVariant: Record<string, number> = {};
+  if (page.capped) {
+    if (productIds.length === 1) return new Map();
+    const half = Math.ceil(productIds.length / 2);
+    const [first, second] = await Promise.all([
+      fetchRegisterStockLevels(warehouseId, productIds.slice(0, half), signal),
+      fetchRegisterStockLevels(warehouseId, productIds.slice(half), signal),
+    ]);
+    return new Map([...first, ...second]);
+  }
+  const found = new Map(
+    productIds.map((id) => [
+      id,
+      { total: undefined as number | undefined, variants: {} as Record<string, number> },
+    ]),
+  );
   for (const row of page.rows) {
     const qty = Number(row['quantity_on_hand']);
-    if (!Number.isFinite(qty)) continue;
-    const variantId =
-      typeof row['product_variant_id'] === 'string' ? row['product_variant_id'] : '';
-    const productId = typeof row['product_id'] === 'string' ? row['product_id'] : '';
-    if (variantId) byVariant[variantId] = (byVariant[variantId] ?? 0) + qty;
-    if (productId) byProduct[productId] = (byProduct[productId] ?? 0) + qty;
+    const stock = found.get(String(row['product_id'] ?? ''));
+    if (!stock || !Number.isFinite(qty)) continue;
+    stock.total = (stock.total ?? 0) + qty;
+    const variantId = row['product_variant_id'];
+    if (typeof variantId === 'string' && variantId)
+      stock.variants[variantId] = (stock.variants[variantId] ?? 0) + qty;
   }
-  return { byProduct, byVariant };
+  return found;
 }

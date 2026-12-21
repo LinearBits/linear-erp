@@ -11,7 +11,10 @@ import (
 // companyLocation returns the company's configured timezone, UTC when unset or
 // unknown, so day/month windows and buckets follow the company's calendar.
 func companyLocation(ctx context.Context, repo plugincaps.CRUDPort, companyID string) *time.Location {
-	return companyday.Location(ctx, repo, companyID)
+	if repo == nil {
+		return time.UTC
+	}
+	return companyday.Location(ctx, companyCachingCRUD{repo}, companyID)
 }
 
 // companyFiscalDate is today's calendar date in the company timezone, stored

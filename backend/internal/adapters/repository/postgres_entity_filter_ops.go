@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/LinearBits/linear-erp/internal/adapters/repository/sqlbuilder"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 )
@@ -77,17 +78,9 @@ type tableColumnChecker interface {
 	tableHasColumn(ctx context.Context, table, column string) bool
 }
 
-// buildTextSearch appends full-text search (tsvector/tsquery) OR substring
-// fallback conditions for free-text queries across searchFields.
-//
-// Strategy (B-P3):
-//  1. Prefer PostgreSQL full-text: to_tsvector('simple', ...) @@ plainto_tsquery('simple', $n)
-//     This gives stemming, stop-word removal, and inverted-index acceleration.
-//  2. Fallback per field: when the query contains non-word characters that
-//     plainto_tsquery cannot handle, or when the field is a JSON/numeric type,
-//     use strpos(lower(field::text), lower($n)) > 0.
-//
-// The search term is bound once; all field conditions share the same parameter.
+// buildTextSearch appends the free-text condition of a query over searchFields:
+// any one of them matches it (see [sqlbuilder.TextMatch]). The search term is
+// bound once; all field conditions share the same parameter.
 func buildTextSearch(
 	ctx context.Context,
 	r tableColumnChecker,
@@ -122,19 +115,7 @@ func buildTextSearch(
 
 	parts := make([]string, 0, len(validFields))
 	for _, field := range validFields {
-		// Full-text: to_tsvector('simple', col::text) @@ plainto_tsquery('simple', $n)
-		// Wrapped in a COALESCE so NULL fields don't break the tsquery match.
-		ftsCond := fmt.Sprintf(
-			"to_tsvector('simple', COALESCE(%s::text, '')) @@ plainto_tsquery('simple', $%d::text)",
-			field, paramIdx,
-		)
-		// Substring fallback for single-token or non-alphabetic queries.
-		substringCond := fmt.Sprintf(
-			"strpos(lower(COALESCE(%s::text, '')), lower($%d::text)) > 0",
-			field, paramIdx,
-		)
-		// Use OR: if full-text matches, great; otherwise try substring.
-		parts = append(parts, fmt.Sprintf("(%s OR %s)", ftsCond, substringCond))
+		parts = append(parts, sqlbuilder.TextMatch(field, paramIdx))
 	}
 	return " AND (" + strings.Join(parts, " OR ") + ")", args, nil
 }

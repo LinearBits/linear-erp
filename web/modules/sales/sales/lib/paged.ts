@@ -17,6 +17,10 @@ export async function collectPages<T>(
   pageSize: number,
   maxPages: number,
 ): Promise<Collected<T>> {
-  const result = await collect(fetchPage, { size: pageSize, maxPages, maxRequests: maxPages });
+  const result = await collect((page, size) => fetchPage(page, size), {
+    size: pageSize,
+    maxPages,
+    maxRequests: maxPages,
+  });
   return { rows: result.items, total: result.total, capped: result.truncated };
 }
