@@ -60,7 +60,8 @@ export function TwoOptionToggle({
       {pair.map((opt, idx) => {
         const active = activeIdx === idx;
         return (
-          <button tabIndex={0}
+          <button
+            tabIndex={0}
             key={opt.value}
             type="button"
             aria-pressed={active}

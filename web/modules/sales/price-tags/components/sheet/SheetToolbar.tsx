@@ -19,11 +19,7 @@ import { PAGE_SIZES, PAGE_SIZE_OPTIONS } from '../../lib/units';
 import { tooltipProps } from '../app/useTooltip';
 import { AlignmentTestButton } from './AlignmentTestButton';
 import { DraftNumberInput } from './DraftNumberInput';
-import {
-  SHEET_SPACING_FIELD,
-  sheetPresetPatch,
-  sheetScopeOptions,
-} from './sheetPreviewModel';
+import { SHEET_SPACING_FIELD, sheetPresetPatch, sheetScopeOptions } from './sheetPreviewModel';
 
 const MARGIN_SIDES = [
   { side: 'top', short: 'T', name: 'Top' },

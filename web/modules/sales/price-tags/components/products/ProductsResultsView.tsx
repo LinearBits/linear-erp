@@ -65,8 +65,8 @@ export function ProductsResultsView({
       aria-describedby={listHintId}
     >
       <p id={listHintId} className="lp-sr-only">
-        Use the up and down arrow keys to move between products, Enter to edit, X to select,
-        Delete to remove the selected products, and plus or minus to change print copies.
+        Use the up and down arrow keys to move between products, Enter to edit, X to select, Delete
+        to remove the selected products, and plus or minus to change print copies.
       </p>
       {matchingCount === 0 && (
         <div className="products-panel__no-results" role="status">

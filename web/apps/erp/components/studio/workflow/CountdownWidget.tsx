@@ -71,10 +71,7 @@ export function CountdownWidget({
   if (showSeconds) segments.push({ key: 's', value: seconds, unit: 's' });
 
   return (
-    <div
-      role="timer"
-      className={cn('inline-flex items-center gap-1 text-ink3', className)}
-    >
+    <div role="timer" className={cn('inline-flex items-center gap-1 text-ink3', className)}>
       {segments.map((seg, idx) => (
         <span key={seg.key} className="inline-flex items-center gap-1">
           {idx > 0 && (

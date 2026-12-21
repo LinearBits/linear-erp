@@ -195,7 +195,11 @@ export function ProductPhotoSection({
           </span>
         </button>
         {working ? (
-          <span className="design-panel__progress" role="progressbar" aria-label="Optimising photo" />
+          <span
+            className="design-panel__progress"
+            role="progressbar"
+            aria-label="Optimising photo"
+          />
         ) : null}
       </div>
       <input

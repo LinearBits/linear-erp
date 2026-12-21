@@ -66,7 +66,8 @@ export function DialogDisclosureTrigger({
 }) {
   const { open, toggle, contentId } = useDisclosure();
   return (
-    <button tabIndex={0}
+    <button
+      tabIndex={0}
       type="button"
       aria-expanded={open}
       aria-controls={contentId}

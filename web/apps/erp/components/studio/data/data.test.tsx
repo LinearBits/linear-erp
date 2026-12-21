@@ -23,7 +23,9 @@ describe('studio/data components', () => {
     vi.useFakeTimers();
     const onToggle = vi.fn();
     const onRefresh = vi.fn().mockResolvedValue(undefined);
-    const { rerender } = render(<LiveButton live={false} onToggle={onToggle} onRefresh={onRefresh} />);
+    const { rerender } = render(
+      <LiveButton live={false} onToggle={onToggle} onRefresh={onRefresh} />,
+    );
 
     fireEvent.click(screen.getByRole('button', { name: 'Live' }));
     expect(onToggle).toHaveBeenCalledWith(true);
@@ -89,7 +91,12 @@ describe('studio/data components', () => {
 
   it('CollapsibleDetailSection toggles content and renders summary', () => {
     render(
-      <CollapsibleDetailSection title="Audit metadata" icon={FileTextIcon} summary="4 keys" defaultOpen={false}>
+      <CollapsibleDetailSection
+        title="Audit metadata"
+        icon={FileTextIcon}
+        summary="4 keys"
+        defaultOpen={false}
+      >
         <p>Section details</p>
       </CollapsibleDetailSection>,
     );

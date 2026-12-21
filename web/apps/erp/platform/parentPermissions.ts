@@ -56,5 +56,7 @@ export function canViewEntityWithParents(permissions: PermissionMap, entity: str
   if (canAccessPermission(permissions, `${entity}:view`)) return true;
   const key = entity.trim().toLowerCase().replace(/_/g, '');
   const parents = PARENT_PERMISSION_RESOURCES[key];
-  return parents ? parents.some((parent) => canAccessPermission(permissions, `${parent}:view`)) : false;
+  return parents
+    ? parents.some((parent) => canAccessPermission(permissions, `${parent}:view`))
+    : false;
 }

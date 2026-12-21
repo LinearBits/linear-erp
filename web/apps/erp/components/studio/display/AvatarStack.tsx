@@ -47,7 +47,9 @@ export function AvatarStack({
       aria-label={`${avatars.length} ${avatars.length === 1 ? 'person' : 'people'}`}
       className={cn(
         'flex items-center',
-        orientation === 'vertical' ? 'flex-col -space-y-2' : 'flex-row -space-x-2 rtl:space-x-reverse',
+        orientation === 'vertical'
+          ? 'flex-col -space-y-2'
+          : 'flex-row -space-x-2 rtl:space-x-reverse',
         className,
       )}
     >

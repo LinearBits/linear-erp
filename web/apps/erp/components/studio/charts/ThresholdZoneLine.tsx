@@ -38,7 +38,10 @@ export function getThresholdZoneRuns(
 /** Returns the index of the highest non-always-visible zone crossed by `values`. */
 export function getHighestCrossedThresholdZone(
   values: readonly (number | null | undefined)[],
-  zones: readonly { readonly runs: readonly ThresholdZoneRun[]; readonly isAlwaysVisible?: boolean | undefined }[],
+  zones: readonly {
+    readonly runs: readonly ThresholdZoneRun[];
+    readonly isAlwaysVisible?: boolean | undefined;
+  }[],
 ): number | undefined {
   for (let z = zones.length - 1; z >= 0; z -= 1) {
     const zone = zones[z]!;

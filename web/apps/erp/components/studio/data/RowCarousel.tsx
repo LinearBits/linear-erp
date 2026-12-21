@@ -131,7 +131,8 @@ export const RowCarousel = forwardRef<HTMLDivElement, RowCarouselProps>(
     return (
       <div ref={ref} className={cn('relative w-full', className)} {...rest}>
         {showArrows && canScrollLeft && (
-          <button tabIndex={0}
+          <button
+            tabIndex={0}
             type="button"
             aria-label="Scroll left"
             onClick={() => scrollByStep(-1)}
@@ -145,7 +146,8 @@ export const RowCarousel = forwardRef<HTMLDivElement, RowCarouselProps>(
         )}
 
         {showArrows && canScrollRight && (
-          <button tabIndex={0}
+          <button
+            tabIndex={0}
             type="button"
             aria-label="Scroll right"
             onClick={() => scrollByStep(1)}

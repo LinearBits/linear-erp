@@ -164,9 +164,7 @@ export function ProductsFooterBar({
           }}
         >
           <Wand2 size={14} aria-hidden="true" />
-          {selectedCount > 0
-            ? `Generate tags for ${formatCount(selectedCount)}`
-            : 'Generate tags'}
+          {selectedCount > 0 ? `Generate tags for ${formatCount(selectedCount)}` : 'Generate tags'}
         </button>
       ) : null}
     </div>

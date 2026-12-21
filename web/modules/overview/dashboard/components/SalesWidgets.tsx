@@ -72,7 +72,12 @@ export function NoSalesYet() {
   const pos = on(['pos']) && on(['sales']) && can('sale:create');
   const sales = on(['sales']) && can('quotations:view');
   return (
-    <div className={cn('rounded-[var(--radius)] border border-border-default bg-surface-100', SPAN_CLASS.full)}>
+    <div
+      className={cn(
+        'rounded-[var(--radius)] border border-border-default bg-surface-100',
+        SPAN_CLASS.full,
+      )}
+    >
       <EmptyState
         className="py-10"
         icon={<ShoppingCart />}

@@ -184,11 +184,7 @@ export default function LiveTillsPage() {
               <Activity aria-hidden="true" className="size-3.5 text-good" />
             )}
           </span>
-          <LiveButton
-            live={live}
-            label={live ? 'Live (30s)' : 'Paused'}
-            onToggle={setLive}
-          />
+          <LiveButton live={live} label={live ? 'Live (30s)' : 'Paused'} onToggle={setLive} />
           <RefreshButton loading={refreshing} onClick={refreshAll} updatedAt={updatedAt} />
         </>
       }

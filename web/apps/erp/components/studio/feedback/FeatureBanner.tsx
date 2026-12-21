@@ -76,7 +76,8 @@ export function FeatureBanner({
       {children}
       {illustration}
       {dismissable && storageKey && (
-        <button tabIndex={0}
+        <button
+          tabIndex={0}
           type="button"
           aria-label="Dismiss announcement"
           onClick={handleDismiss}

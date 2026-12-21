@@ -54,7 +54,8 @@ export function ChargeBreakdown({
   formatAmount = defaultFormatAmount,
   className,
 }: ChargeBreakdownProps) {
-  const showSubtotal = total !== subtotal || discount > 0 || (taxStatus === 'calculated' && (tax?.amount ?? 0) > 0);
+  const showSubtotal =
+    total !== subtotal || discount > 0 || (taxStatus === 'calculated' && (tax?.amount ?? 0) > 0);
 
   return (
     <div
@@ -66,7 +67,12 @@ export function ChargeBreakdown({
       )}
     >
       {showSubtotal && (
-        <div className={cn(chromeText.sm, 'flex items-center justify-between gap-2 border-b border-border-default py-2')}>
+        <div
+          className={cn(
+            chromeText.sm,
+            'flex items-center justify-between gap-2 border-b border-border-default py-2',
+          )}
+        >
           <span>{subtotalLabel}</span>
           <span className="text-end font-mono tabular-nums" translate="no">
             {formatAmount(subtotal, currency)}
@@ -75,7 +81,12 @@ export function ChargeBreakdown({
       )}
 
       {discount > 0 && (
-        <div className={cn(chromeText.sm, 'flex items-center justify-between gap-2 border-b border-border-default py-2 text-good')}>
+        <div
+          className={cn(
+            chromeText.sm,
+            'flex items-center justify-between gap-2 border-b border-border-default py-2 text-good',
+          )}
+        >
           <span>{discountLabel}</span>
           <span className="text-end font-mono tabular-nums" translate="no">
             -{formatAmount(discount, currency)}
@@ -84,7 +95,12 @@ export function ChargeBreakdown({
       )}
 
       {taxStatus === 'calculated' && tax && tax.amount > 0 && (
-        <div className={cn(chromeText.sm, 'flex items-center justify-between gap-2 border-b border-border-default py-2')}>
+        <div
+          className={cn(
+            chromeText.sm,
+            'flex items-center justify-between gap-2 border-b border-border-default py-2',
+          )}
+        >
           <span>
             {tax.label ?? 'Tax'} ({tax.percentage}%)
           </span>

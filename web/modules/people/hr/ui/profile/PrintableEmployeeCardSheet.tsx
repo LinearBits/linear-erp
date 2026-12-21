@@ -67,9 +67,7 @@ export function PrintableEmployeeCardSheet({
         ref={cardRef}
         className="mx-auto max-w-xs overflow-hidden rounded-2xl border border-edge bg-panel text-ink shadow-md"
       >
-        <div
-          className="flex items-center justify-between border-b border-border-default bg-surface-75 px-4 py-3 text-foreground"
-        >
+        <div className="flex items-center justify-between border-b border-border-default bg-surface-75 px-4 py-3 text-foreground">
           <span className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wider uppercase">
             <IdCard aria-hidden="true" className="size-4 text-accent" />
             <span>{company?.name ?? 'Workspace ID'}</span>

@@ -42,9 +42,7 @@ export const NavMenuItem = forwardRef<HTMLLIElement, NavMenuItemProps>(
       className={cn(
         chromeText.sm,
         'inline-flex shrink-0 items-center justify-center border-b-2 whitespace-nowrap transition-colors',
-        active
-          ? 'border-ink font-medium text-ink'
-          : 'border-transparent text-ink3 hover:text-ink',
+        active ? 'border-ink font-medium text-ink' : 'border-transparent text-ink3 hover:text-ink',
         '*:inline-flex *:items-center *:gap-1.5 *:rounded-xs *:py-2 *:outline-none',
         '*:focus-visible:ring-2 *:focus-visible:ring-accent/70 *:focus-visible:ring-offset-2 *:focus-visible:ring-offset-bg',
         className,

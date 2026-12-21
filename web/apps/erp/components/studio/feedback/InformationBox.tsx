@@ -55,7 +55,8 @@ export const InformationBox = forwardRef<HTMLDivElement, InformationBoxProps>(
             <h5 className={cn(chromeText.sm, 'truncate font-medium text-ink')}>{title}</h5>
           </div>
           {hasDetails && !hideCollapse && (
-            <button tabIndex={0}
+            <button
+              tabIndex={0}
               type="button"
               aria-expanded={open}
               aria-controls={panelId}

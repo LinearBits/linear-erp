@@ -29,7 +29,8 @@ export function CollapsibleCardSection({
 
   return (
     <div className={cn('w-full', className)}>
-      <button tabIndex={0}
+      <button
+        tabIndex={0}
         type="button"
         aria-expanded={open}
         aria-controls={panelId}

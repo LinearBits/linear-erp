@@ -55,9 +55,21 @@ describe('PlatformLogsTab', () => {
     const base = new Date('2026-12-18T00:00:00.000Z').getTime();
     mockRows = [
       { id: 'e1', created_at: new Date(base).toISOString(), action: 'tenant.create' },
-      { id: 'e2', created_at: new Date(base + 2 * 3_600_000).toISOString(), action: 'tenant.update' },
-      { id: 'e3', created_at: new Date(base + 12 * 3_600_000).toISOString(), action: 'role.revoke' },
-      { id: 'e4', created_at: new Date(base + 24 * 3_600_000).toISOString(), action: 'user.delete' },
+      {
+        id: 'e2',
+        created_at: new Date(base + 2 * 3_600_000).toISOString(),
+        action: 'tenant.update',
+      },
+      {
+        id: 'e3',
+        created_at: new Date(base + 12 * 3_600_000).toISOString(),
+        action: 'role.revoke',
+      },
+      {
+        id: 'e4',
+        created_at: new Date(base + 24 * 3_600_000).toISOString(),
+        action: 'user.delete',
+      },
     ];
     render(<PlatformLogsTab />);
 

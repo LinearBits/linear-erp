@@ -97,12 +97,13 @@ export function WidgetFrame({
     >
       <header className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border-muted bg-surface-75/60 px-4 py-2.5">
         <div className="flex min-w-0 flex-[1_1_8rem] items-center gap-2">
-          <Icon aria-hidden="true" className="size-3.5 shrink-0 text-foreground-lighter" strokeWidth={1.5} />
+          <Icon
+            aria-hidden="true"
+            className="size-3.5 shrink-0 text-foreground-lighter"
+            strokeWidth={1.5}
+          />
           <div className="min-w-0">
-            <Heading
-              id={titleId}
-              className="heading-meta break-words text-foreground-light"
-            >
+            <Heading id={titleId} className="heading-meta break-words text-foreground-light">
               {title}
             </Heading>
             {meta && (
@@ -114,9 +115,7 @@ export function WidgetFrame({
         </div>
         {more && <SeeAll to={more.to}>{more.label}</SeeAll>}
       </header>
-      <div className={cn('min-w-0 flex-1 p-4', bodyClassName)}>
-        {children}
-      </div>
+      <div className={cn('min-w-0 flex-1 p-4', bodyClassName)}>{children}</div>
     </section>
   );
 }

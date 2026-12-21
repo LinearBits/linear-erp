@@ -16,7 +16,9 @@ export function InfoStatusIcon({ hideBackground = false, className, ...props }: 
       fill="currentColor"
       aria-hidden="true"
       className={cn(
-        hideBackground ? 'size-3.5 text-ink3' : 'size-4 rounded-xs bg-ink3/85 p-0.5 text-[var(--bg)]',
+        hideBackground
+          ? 'size-3.5 text-ink3'
+          : 'size-4 rounded-xs bg-ink3/85 p-0.5 text-[var(--bg)]',
         className,
       )}
       {...props}
@@ -102,7 +104,12 @@ export function CheckStatusIcon({ hideBackground = false, className, ...props }:
       )}
       {...props}
     >
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="m4.5 12.75 6 6 9-13.5" />
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth={3}
+        d="m4.5 12.75 6 6 9-13.5"
+      />
     </svg>
   );
 }
