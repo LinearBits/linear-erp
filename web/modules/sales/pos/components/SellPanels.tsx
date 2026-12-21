@@ -122,7 +122,8 @@ export function SellPanels({
   readonly onAddGiftCard?: ((line: CartLine) => void) | undefined;
   /** Adds a line charging one of the customer's bookings (`BookingChargeSheet`). */
   readonly onAddBooking?: ((line: CartLine) => void) | undefined;
-  readonly onNewSale: () => void;
+  /** Clears the till for the next shopper; `next` opens over it. */
+  readonly onNewSale: (next?: SellPanel) => void;
   readonly onClose: () => void;
   readonly onTillClosed: () => void;
   readonly onOfflineCount: (count: number) => void;
@@ -189,7 +190,8 @@ export function SellPanels({
             void checkout.complete(entries, summary, notes, tip)
           }
           onClose={close}
-          onNewSale={onNewSale}
+          onNewSale={() => onNewSale()}
+          onPayOutExchange={(saleId) => onNewSale({ kind: 'return', saleId })}
           unsettled={checkout.unsettled}
           onRetry={checkout.retryUnsettled}
         />

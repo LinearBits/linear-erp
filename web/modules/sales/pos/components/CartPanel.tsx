@@ -549,7 +549,13 @@ export function CartPanel({
           </div>
         )}
         <OrderPay
-          total={shown && !empty ? money(shown.total) : ''}
+          total={
+            !shown || empty
+              ? ''
+              : exchangeCredit && exchangeCredit.amount >= shown.total
+                ? 'Paid by exchange'
+                : money(shown.total - (exchangeCredit?.amount ?? 0))
+          }
           accepted={accepted}
           disabled={empty || (!totals && !pricing)}
           waiting={payWaiting}

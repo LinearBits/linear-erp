@@ -13,7 +13,11 @@ import { CashSheet, CloseTillSheet } from './TillSheets';
 
 /** A drawer or back-office panel opened from the till's menus. */
 export type TillPanel =
-  | { readonly kind: 'return' }
+  | {
+      readonly kind: 'return';
+      /** Opens on this sale instead of asking which. */
+      readonly saleId?: string | undefined;
+    }
   | { readonly kind: 'cash'; readonly direction: 'in' | 'out' }
   | { readonly kind: 'close' }
   | { readonly kind: 'x-report' }
@@ -102,6 +106,7 @@ export function TillPanels({
         <ReturnSheet
           session={session}
           currency={currency}
+          initialSaleId={panel.saleId}
           onStartExchange={onStartExchange}
           onSavedOffline={() =>
             void listOfflineEntries(String(session['register_id'] ?? '')).then((rows) =>
