@@ -3,7 +3,7 @@
  */
 import { cleanup, fireEvent, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useIdleLock } from './useIdleLock';
+import { useHoldIdleLock, useIdleLock } from './useIdleLock';
 
 const lock = vi.fn();
 const MINUTE = 60_000;
@@ -34,6 +34,18 @@ describe('useIdleLock', () => {
     fireEvent.keyDown(document.body, { key: '1' });
     vi.advanceTimersByTime(4 * MINUTE);
     expect(lock).not.toHaveBeenCalled();
+  });
+
+  it('waits while something is in hand, then gives the full time again', () => {
+    renderHook(() => useIdleLock(5, lock));
+    const hold = renderHook(({ on }) => useHoldIdleLock(on), { initialProps: { on: true } });
+    vi.advanceTimersByTime(30 * MINUTE);
+    expect(lock).not.toHaveBeenCalled();
+    hold.rerender({ on: false });
+    vi.advanceTimersByTime(4 * MINUTE);
+    expect(lock).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(MINUTE);
+    expect(lock).toHaveBeenCalledTimes(1);
   });
 
   it('never locks when the register sets no limit', () => {

@@ -6,6 +6,7 @@ import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { giftCardLine } from '../lib/giftCardSale';
 import { summarizeTenders, type TenderEntry } from '../lib/tender';
 import { evaluatePosCheckoutValidate } from '../lib/posPolicies';
+import { useIdleLock } from '../lib/useIdleLock';
 import { useCheckout } from './useCheckout';
 import { useReturnRefund } from './useReturnRefund';
 
@@ -92,6 +93,25 @@ describe('POS transaction acknowledgement', () => {
     const second = api.call.mock.calls[1]?.[1];
     expect(second).toEqual(first);
     expect(result.current.unsettled).toBe(false);
+  });
+
+  it('keeps the till from locking itself until an unconfirmed sale is settled', async () => {
+    vi.useFakeTimers();
+    try {
+      const lock = vi.fn();
+      renderHook(() => useIdleLock(1, lock));
+      const { result } = renderHook(() => useCheckout(saleProps()));
+      api.call.mockResolvedValueOnce(null);
+      await act(() => result.current.complete(tenders, summary, ''));
+      vi.advanceTimersByTime(10 * 60_000);
+      expect(lock).not.toHaveBeenCalled();
+      api.call.mockResolvedValueOnce({ sale_id: 'sale-1', total: 10 });
+      await act(async () => result.current.retryUnsettled());
+      vi.advanceTimersByTime(60_000);
+      expect(lock).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('clears the unsettled state when the server refuses the same request', async () => {

@@ -4,13 +4,12 @@ import (
 	"context"
 	"errors"
 
-	"github.com/LinearBits/linear-erp/internal/platform/stringutil"
-
 	"github.com/LinearBits/linear-erp/internal/modules/sales/types"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/stringutil"
 )
 
 // SaleApprovalCheck is what checkSaleApproval answers: the approval checkout
@@ -26,8 +25,9 @@ type SaleApprovalCheck struct {
 // CheckSaleApproval tells the till, when payment opens, whether the shop has
 // the stock and whether the cart's discount needs a manager, so the cashier
 // knows before taking the money. It prices the cart and judges the discount
-// exactly as checkout does and writes nothing. Any other reason checkout would refuse the cart is left to
-// checkout, which decides again: an answer here never lets a sale through.
+// exactly as checkout does and writes nothing. Any other reason checkout would
+// refuse the cart is left to checkout, which decides again: an answer here
+// never lets a sale through.
 func (s *DefaultService) CheckSaleApproval(ctx context.Context, req types.ProcessSaleRequest) (*SaleApprovalCheck, error) {
 	ctx, span := observability.StartServiceSpan(ctx, "service.DefaultService.CheckSaleApproval")
 	defer span.End()

@@ -32,6 +32,7 @@ import {
   type TenderEntry,
   type TenderSummary,
 } from '../lib/tender';
+import { useHoldIdleLock } from '../lib/useIdleLock';
 import { useAttemptKey } from '../lib/usePos';
 import { errorText } from '../lib/errors';
 import type { SaleReceipt } from './PaymentParts';
@@ -140,6 +141,7 @@ export function useCheckout({
   const [receipt, setReceipt] = useState<SaleReceipt | null>(null);
   /** A payment failed without a refusal: the server may have booked it. */
   const [unsettled, setUnsettled] = useState(false);
+  useHoldIdleLock(busy || unsettled);
   /** Sends the unsettled request again, unchanged, so it keeps its idempotency key. */
   const retryRef = useRef<(() => void) | null>(null);
   const [issuedCards, setIssuedCards] = useState<readonly IssuedGiftCard[]>([]);

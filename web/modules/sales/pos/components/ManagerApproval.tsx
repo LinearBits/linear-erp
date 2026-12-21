@@ -15,6 +15,7 @@ import {
   type ApprovalNeed,
 } from '../lib/approval';
 import { errorText } from '../lib/errors';
+import { useHoldIdleLock } from '../lib/useIdleLock';
 import { ApproverPicker } from './ApproverPicker';
 
 type Mode = 'remote' | 'pin';
@@ -85,6 +86,7 @@ export function ManagerApproval({
   const approvedRef = useRef(onApproved);
   approvedRef.current = onApproved;
   const waitingId = remote.kind === 'waiting' ? remote.id : null;
+  useHoldIdleLock(waitingId !== null);
   /** The error on screen is a failed poll's: it goes once the server answers again. */
   const lostTouch = useRef(false);
 
