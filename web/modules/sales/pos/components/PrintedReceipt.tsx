@@ -13,6 +13,7 @@ import { currencyDecimals } from '../lib/checkout';
 import { emailSaleReceipt, previewReceipt, printReceipt, type ReceiptHtml } from '../lib/posApi';
 import { buildEscPosReceipt, printerManager } from '../lib/hardware/printerManager';
 import type { EscPosReceiptData, ReceiptLanguage } from '../lib/hardware/receiptTemplate';
+import { measuredUnit } from '../lib/measured';
 import { receiptLines, saleTip } from '../lib/salesLedger';
 import { receiptTendersFromPayments } from '../lib/tender';
 import { errorText } from '../lib/errors';
@@ -66,6 +67,7 @@ function buildStructuredThermalData(input: {
     const items = receiptLines(saleRecord['items'], taxIncluded).map((l) => ({
       name: l.name,
       quantity: l.quantity,
+      unit: l.unit,
       unitPrice: l.unitPrice,
       total: l.amount,
     }));
@@ -119,6 +121,7 @@ function buildStructuredThermalData(input: {
       items: receiptData.lines.map((l) => ({
         name: l.name,
         quantity: l.quantity,
+        unit: measuredUnit(l.unit)?.id,
         unitPrice: l.quantity > 0 ? l.amount / l.quantity : l.amount,
         total: l.amount,
       })),

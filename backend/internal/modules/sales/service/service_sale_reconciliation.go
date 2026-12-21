@@ -346,7 +346,7 @@ func (s *DefaultService) reconcileSaleTotals(
 		// it carries the net price actually paid per unit, not a client figure.
 		item := &items[line.itemIdx]
 		if product, ok := ProductByID[item.ProductID]; ok {
-			item.ProductName, item.SKU = product.Name, product.SKU
+			item.ProductName, item.SKU, item.UnitOfMeasure = product.Name, product.SKU, product.UnitOfMeasure
 		}
 		item.VariantName = ""
 		if variant, ok := variantByID[item.VariantID]; ok {

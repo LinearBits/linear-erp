@@ -172,15 +172,16 @@ func TestReconcileSaleTotalsRejectsOutOfRangeTotal(t *testing.T) {
 
 func TestReconcileSaleTotals_SnapshotsAuthoritativeProductIdentity(t *testing.T) {
 	svc, ctx, repo := reconcileFixture(t, nil, func(mock *testutil.MockEntityRepository) {
-		mock.Seed("Product", map[string]any{"id": "prod-a", "tenant_id": "tenant-test", "company_id": "company-test", "name": "Juice", "sku": "JUICE-1", "price": 100.0})
+		mock.Seed("Product", map[string]any{"id": "prod-a", "tenant_id": "tenant-test", "company_id": "company-test", "name": "Juice", "sku": "JUICE-1", "unit_of_measure": "l", "price": 100.0})
 	})
 	p := reconcileParams([]reconcileLine{{product: "prod-a", qty: 1}}, 0, 0, nil)
 	p.Items[0].ProductName, p.Items[0].SKU, p.Items[0].VariantName = "Forged name", "FORGED", "Forged variant"
+	p.Items[0].UnitOfMeasure = "forged"
 	got, err := svc.reconcileSaleTotals(ctx, repo, p)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if item := got.Items[0]; item.ProductName != "Juice" || item.SKU != "JUICE-1" || item.VariantName != "" {
+	if item := got.Items[0]; item.ProductName != "Juice" || item.SKU != "JUICE-1" || item.UnitOfMeasure != "l" || item.VariantName != "" {
 		t.Fatalf("untrusted product identity persisted: %+v", item)
 	}
 }

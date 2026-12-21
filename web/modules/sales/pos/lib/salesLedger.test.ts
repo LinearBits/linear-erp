@@ -100,6 +100,9 @@ describe('sales figures', () => {
     ]);
     expect(receiptLines('[{"name":"Bag","quantity":1,"unit_price":2}]')[0]?.name).toBe('Bag');
     expect(receiptLines('not json')).toEqual([]);
+    const weighed = { name: 'Cumin', quantity: 0.25, unit_price: 300, unit_of_measure: 'Kilogram' };
+    expect(receiptLines([weighed])[0]?.unit).toBe('kg');
+    expect(receiptLines([{ ...weighed, unit_of_measure: 'pcs' }])[0]?.unit).toBeUndefined();
   });
 
   it('lists shelf prices, so the lines add up to the subtotal', () => {

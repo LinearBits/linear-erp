@@ -42,6 +42,25 @@ describe('POS ESC/POS hardware drivers', () => {
     expect(text).toContain('{BSALE-001');
   });
 
+  it('prints what weighed goods weigh and cost per unit', () => {
+    const bytes = buildEscPosReceipt(
+      {
+        store: { name: 'Noor Spices' },
+        receipt: { number: 'INV-1', date: '2026-12-20', time: '09:30' },
+        items: [
+          { name: 'Cumin', quantity: 1, unit: 'kg', unitPrice: 300, total: 300 },
+          { name: 'Saffron', quantity: 2.5, unit: 'g', unitPrice: 3, total: 7.5 },
+        ],
+        totals: { subtotal: 307.5, tax: 0, total: 307.5 },
+        payments: [{ method: 'cash', amount: 307.5 }],
+      },
+      { width: 48, currency: 'EGP', decimals: 2 },
+    );
+    const text = new TextDecoder().decode(bytes);
+    expect(text).toMatch(/Cumin\n {2}1 kg @ EGP 300\.00\/kg +EGP 300\.00\n/);
+    expect(text).toMatch(/Saffron\n {2}2\.5 g @ EGP 3\.00\/g +EGP 7\.50\n/);
+  });
+
   it('formats 58mm and 80mm ESC/POS receipts cleanly', () => {
     const buf = buildEscPosReceipt(
       {
