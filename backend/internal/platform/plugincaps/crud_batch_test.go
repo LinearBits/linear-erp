@@ -75,6 +75,29 @@ func TestReadEachWithoutABatcher(t *testing.T) {
 	}
 }
 
+// A blank id must not turn a read of one row into a list of any.
+func TestReadEachRefusesAListWithoutFilters(t *testing.T) {
+	port := &callRecorder{}
+	if _, err := ReadEach(context.Background(), port, []EntityRead{{Entity: "Product", ID: ""}}); err == nil || len(port.calls) != 0 {
+		t.Fatalf("err = %v, calls = %q", err, port.calls)
+	}
+}
+
+func TestGetEachTellsEntitiesApart(t *testing.T) {
+	port := &callRecorder{}
+	product, variant := EntityRef{"Product", "x"}, EntityRef{"ProductVariant", "x"}
+	rows, err := GetEach(context.Background(), port, []EntityRef{variant, product, {"ProductVariant", ""}, {"Product", "gone"}, product})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"get ProductVariant x", "get Product x", "get Product gone"}; !reflect.DeepEqual(port.calls, want) {
+		t.Fatalf("calls = %q, want %q", port.calls, want)
+	}
+	if len(rows) != 2 || rows[product] == nil || rows[variant] == nil {
+		t.Fatalf("rows = %v", rows)
+	}
+}
+
 func TestWriteEachStopsAtTheWriteThatFails(t *testing.T) {
 	port := &callRecorder{fail: "update StockLevel s1"}
 	failed, err := WriteEach(context.Background(), port, []EntityWrite{

@@ -40,28 +40,27 @@ func (s *DefaultService) averageUnitCost(ctx context.Context, productID, variant
 	return rows.averageUnitCost(item)
 }
 
-// stockItemRows are the product and variant rows of stock items, by id.
-type stockItemRows map[string]map[string]any
+// stockItemRows are the product and variant rows of stock items.
+type stockItemRows map[plugincaps.EntityRef]map[string]any
+
+func (rows stockItemRows) product(id string) map[string]any {
+	return rows[plugincaps.EntityRef{Entity: "Product", ID: id}]
+}
+
+func (rows stockItemRows) variant(id string) map[string]any {
+	return rows[plugincaps.EntityRef{Entity: "ProductVariant", ID: id}]
+}
 
 func (s *DefaultService) stockItemRows(ctx context.Context, items []stockItem) (stockItemRows, error) {
-	rows := make(stockItemRows, len(items))
-	var reads []plugincaps.EntityRead
-	add := func(entity, id string) {
-		if _, seen := rows[id]; !seen && id != "" {
-			rows[id] = nil
-			reads = append(reads, plugincaps.EntityRead{Entity: entity, ID: id})
-		}
-	}
+	refs := make([]plugincaps.EntityRef, 0, 2*len(items))
 	for _, item := range items {
-		add("ProductVariant", item.variantID)
-		add("Product", item.productID)
+		refs = append(refs,
+			plugincaps.EntityRef{Entity: "ProductVariant", ID: item.variantID},
+			plugincaps.EntityRef{Entity: "Product", ID: item.productID})
 	}
-	found, err := plugincaps.ReadEach(ctx, s.Repo(), reads)
+	rows, err := plugincaps.GetEach(ctx, s.Repo(), refs)
 	if err != nil {
 		return nil, fmt.Errorf("load stock items: %w", err)
-	}
-	for i, read := range reads {
-		rows[read.ID] = found[i].Row()
 	}
 	return rows, nil
 }
@@ -69,8 +68,8 @@ func (s *DefaultService) stockItemRows(ctx context.Context, items []stockItem) (
 // averageUnitCost is the item's stored cost: the variant's own, else the
 // product's, else 0.
 func (rows stockItemRows) averageUnitCost(item stockItem) (float64, error) {
-	for _, id := range []string{item.variantID, item.productID} {
-		cost, present, err := storedAverageCost(rows[id]["cost_price"])
+	for _, row := range []map[string]any{rows.variant(item.variantID), rows.product(item.productID)} {
+		cost, present, err := storedAverageCost(row["cost_price"])
 		if err != nil {
 			return 0, err
 		}

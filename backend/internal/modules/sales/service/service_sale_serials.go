@@ -63,41 +63,36 @@ func newLineTracking(product, variant map[string]any) lineTracking {
 	return lineTracking{serial: serial, batch: batch && !serial}
 }
 
-// saleTracking are the product and variant rows of a sale's lines, by id.
-type saleTracking map[string]map[string]any
+// saleTracking are the product and variant rows of a sale's lines.
+type saleTracking map[plugincaps.EntityRef]map[string]any
+
+func saleLineRefs(line types.ProcessSaleItem) (product, variant plugincaps.EntityRef) {
+	return plugincaps.EntityRef{Entity: "Product", ID: line.ProductID}, plugincaps.EntityRef{Entity: "ProductVariant", ID: line.VariantID}
+}
 
 // loadSaleTracking reads the rows saleLineTracking would read for each line.
 func loadSaleTracking(ctx context.Context, repo plugincaps.CRUDPort, lines []types.ProcessSaleItem) (saleTracking, error) {
-	rows := make(saleTracking, len(lines))
-	var reads []plugincaps.EntityRead
-	add := func(entity, id string) {
-		if _, seen := rows[id]; !seen && id != "" {
-			rows[id] = nil
-			reads = append(reads, plugincaps.EntityRead{Entity: entity, ID: id})
-		}
-	}
+	refs := make([]plugincaps.EntityRef, 0, 2*len(lines))
 	for _, line := range lines {
-		add("Product", line.ProductID)
-		add("ProductVariant", line.VariantID)
+		product, variant := saleLineRefs(line)
+		refs = append(refs, product, variant)
 	}
-	found, err := plugincaps.ReadEach(ctx, repo, reads)
+	rows, err := plugincaps.GetEach(ctx, repo, refs)
 	if err != nil {
 		return nil, apperr.Wrap("load product tracking", err)
-	}
-	for i, read := range reads {
-		rows[read.ID] = found[i].Row()
 	}
 	return rows, nil
 }
 
 func (rows saleTracking) of(line types.ProcessSaleItem) (lineTracking, error) {
-	if rows[line.ProductID] == nil {
+	product, variant := saleLineRefs(line)
+	if rows[product] == nil {
 		return lineTracking{}, apperr.Wrap("load product tracking", apperr.NotFound("Product", line.ProductID))
 	}
-	if line.VariantID != "" && rows[line.VariantID] == nil {
+	if line.VariantID != "" && rows[variant] == nil {
 		return lineTracking{}, apperr.Wrap("load variant tracking", apperr.NotFound("ProductVariant", line.VariantID))
 	}
-	return newLineTracking(rows[line.ProductID], rows[line.VariantID]), nil
+	return newLineTracking(rows[product], rows[variant]), nil
 }
 
 // checkLineSerials returns the line's distinct, trimmed serials; a serial-tracked

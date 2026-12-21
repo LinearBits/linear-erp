@@ -1,8 +1,10 @@
 package catalog
 
 import (
+	"cmp"
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -23,7 +25,7 @@ func (a *catalogProductSnapshotAdapter) GetProductSnapshot(ctx context.Context, 
 	if err != nil {
 		return nil, err
 	}
-	return snaps.Products[productID], nil
+	return cmp.Or(snaps.Products[productID], productSnapshot(productID, nil, false)), nil
 }
 
 func (a *catalogProductSnapshotAdapter) GetVariantSnapshot(ctx context.Context, variantID string) (*plugincaps.VariantSnapshot, error) {
@@ -31,10 +33,11 @@ func (a *catalogProductSnapshotAdapter) GetVariantSnapshot(ctx context.Context, 
 	if err != nil {
 		return nil, err
 	}
-	return snaps.Variants[variantID], nil
+	return cmp.Or(snaps.Variants[variantID], variantSnapshot(variantID, nil)), nil
 }
 
 func (a *catalogProductSnapshotAdapter) GetSnapshots(ctx context.Context, productIDs, variantIDs []string) (plugincaps.CatalogSnapshots, error) {
+	productIDs, variantIDs = namedIDs(productIDs), namedIDs(variantIDs)
 	reads := make([]plugincaps.EntityRead, 0, 2*len(productIDs)+len(variantIDs))
 	for _, id := range productIDs {
 		reads = append(reads,
@@ -59,6 +62,10 @@ func (a *catalogProductSnapshotAdapter) GetSnapshots(ctx context.Context, produc
 		out.Variants[id] = variantSnapshot(id, found[2*len(productIDs)+i].Row())
 	}
 	return out, nil
+}
+
+func namedIDs(ids []string) []string {
+	return slices.DeleteFunc(slices.Clone(ids), func(id string) bool { return id == "" })
 }
 
 func productSnapshot(id string, row map[string]any, hasVariants bool) *plugincaps.ProductSnapshot {

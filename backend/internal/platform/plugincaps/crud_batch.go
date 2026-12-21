@@ -2,6 +2,7 @@ package plugincaps
 
 import (
 	"context"
+	"fmt"
 
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 )
@@ -60,12 +61,49 @@ type entityWriter interface {
 	Update(ctx context.Context, entity string, id string, payload map[string]any) (map[string]any, error)
 }
 
-// ReadEach runs reads in order, in one round trip where port can.
+// ReadEach runs reads in order, in one round trip where port can. A list
+// needs filters, so a blank id never becomes a read of the whole table.
 func ReadEach(ctx context.Context, port entityReader, reads []EntityRead) ([]EntityReadResult, error) {
+	for _, read := range reads {
+		if read.ID == "" && read.Sum == "" && len(read.Filters) == 0 {
+			return nil, fmt.Errorf("read of %s names no row and has no filters", read.Entity)
+		}
+	}
 	if batcher, ok := port.(EntityBatcher); ok {
 		return batcher.ReadEach(ctx, reads)
 	}
 	return ReadOneByOne(ctx, port, reads)
+}
+
+// EntityRef names a row. Ids are unique within an entity, not across them.
+type EntityRef struct {
+	Entity string
+	ID     string
+}
+
+// GetEach reads the rows refs name, each once and in order, in one round trip
+// where port can. A blank id and a row that is not there are left out.
+func GetEach(ctx context.Context, port entityReader, refs []EntityRef) (map[EntityRef]map[string]any, error) {
+	reads := make([]EntityRead, 0, len(refs))
+	seen := make(map[EntityRef]struct{}, len(refs))
+	for _, ref := range refs {
+		if _, again := seen[ref]; again || ref.ID == "" {
+			continue
+		}
+		seen[ref] = struct{}{}
+		reads = append(reads, EntityRead{Entity: ref.Entity, ID: ref.ID})
+	}
+	found, err := ReadEach(ctx, port, reads)
+	if err != nil {
+		return nil, err
+	}
+	rows := make(map[EntityRef]map[string]any, len(reads))
+	for i, read := range reads {
+		if row := found[i].Row(); row != nil {
+			rows[EntityRef{read.Entity, read.ID}] = row
+		}
+	}
+	return rows, nil
 }
 
 // WriteEach runs writes in order, in one round trip where port can. On an error

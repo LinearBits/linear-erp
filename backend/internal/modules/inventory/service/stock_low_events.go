@@ -108,7 +108,7 @@ func (s *DefaultService) publishStockLowIfNeeded(
 	newQty, delta float64,
 ) error {
 	productID, variantID := item.productID, item.variantID
-	product, variant := rows[productID], rows[variantID]
+	product, variant := rows.product(productID), rows.variant(variantID)
 	minLevel := productfields.ReorderPoint(variant)
 	if minLevel <= 0 {
 		if product == nil {
