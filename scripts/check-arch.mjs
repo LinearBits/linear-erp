@@ -61,7 +61,7 @@ const APP_LAYER_ORDER = {
 
 const MODULE_REGISTRY = 'apps/erp/shell/moduleRegistry.ts';
 const MODULE_REGISTRY_IMPORTERS = new Set([
-  'apps/erp/shell/ErpRouterShell.tsx',
+  'apps/erp/shell/ErpWorkspaceShell.tsx',
   'apps/erp/shell/ErpRoutes.tsx',
 ]);
 

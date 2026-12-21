@@ -4,17 +4,8 @@ import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import '@erp/platform/rbacAliases';
 import { useSiteConfig } from '@/platform/config/siteConfigContext';
 import { ERP_LAUNCH_PARAMS, ERP_PATHS } from '@erp/erpPaths';
-import { ErpRegistryProvider } from '@erp/components/ErpRegistry';
-import { ErpLayout } from '@erp/shell/ErpLayout';
-import {
-  ERP_MODULES,
-  loadPosTerminalPage,
-  loadSharedWorkflowPage,
-} from '@erp/shell/moduleRegistry';
-import { ErpRoutes } from '@erp/shell/ErpRoutes';
 import { ErpRuntimeUnavailable, useErpRuntimeMounted } from '@erp/shell/erpRuntime';
 import { PublicSiteFrame, useErpSignedIn } from '@erp/shell/public/PublicSiteFrame';
-import { WorkspaceGate } from '@erp/shell/WorkspaceGate';
 import '../styles/erp.css';
 
 const PublicHomePage = lazy(() =>
@@ -43,8 +34,15 @@ const PublicLegalPage = lazy(() =>
 const InterviewGuestPage = lazy(() =>
   import('@erp/shell/public/GuestFlowsPages').then((m) => ({ default: m.InterviewGuestPage })),
 );
-const WorkflowSharePage = lazy(loadSharedWorkflowPage);
-const PosTerminalPage = lazy(loadPosTerminalPage);
+const ErpWorkspaceShell = lazy(() =>
+  import('@erp/shell/ErpWorkspaceShell').then((m) => ({ default: m.ErpWorkspaceShell })),
+);
+const WorkflowSharePage = lazy(() =>
+  import('@erp/shell/ErpWorkspaceShell').then((m) => ({ default: m.SharedWorkflowRoute })),
+);
+const PosTerminalPage = lazy(() =>
+  import('@erp/shell/ErpWorkspaceShell').then((m) => ({ default: m.PosTerminalRoute })),
+);
 const AcceptInvitePage = lazy(() =>
   import('@erp/shell/public/GuestFlowsPages').then((m) => ({ default: m.AcceptInvitePage })),
 );
@@ -62,6 +60,7 @@ function ShellLoading() {
     <div
       className="flex flex-1 items-center justify-center bg-studio p-8 text-center text-sm text-ink3"
       role="status"
+      data-route-skeleton=""
     >
       Loading Linear ERP…
     </div>
@@ -123,93 +122,82 @@ export function ErpRouterShell() {
   const { settled } = useSiteConfig();
   if (!settled) return <ShellLoading />;
   return (
-    <ErpRegistryProvider modules={ERP_MODULES}>
-      <Suspense fallback={<ShellLoading />}>
-        <Routes>
-          {/* Unified ERP public overview & marketing routes */}
-          <Route path="/erp" element={<ErpIndexRoute />} />
-          <Route path="/erp/site" element={<PublicHomePage />} />
-          <Route path="/erp/welcome" element={<PublicHomePage />} />
-          <Route path="/erp/product" element={<PublicProductOverviewPage />} />
-          <Route path="/erp/product/:slug" element={<PublicModulePage />} />
-          <Route path="/erp/features" element={<Navigate to={ERP_PATHS.publicProduct} replace />} />
-          <Route path="/erp/features/:slug" element={<ErpFeatureRedirect />} />
-          <Route path="/erp/pricing" element={<PublicPricingPage />} />
-          <Route path="/erp/solutions" element={<Navigate to="/erp/solutions/retail" replace />} />
-          <Route path="/erp/solutions/:slug" element={<PublicSolutionPage />} />
-          <Route path="/erp/legal/:slug" element={<PublicLegalPage />} />
+    <Suspense fallback={<ShellLoading />}>
+      <Routes>
+        {/* Unified ERP public overview & marketing routes */}
+        <Route path="/erp" element={<ErpIndexRoute />} />
+        <Route path="/erp/site" element={<PublicHomePage />} />
+        <Route path="/erp/welcome" element={<PublicHomePage />} />
+        <Route path="/erp/product" element={<PublicProductOverviewPage />} />
+        <Route path="/erp/product/:slug" element={<PublicModulePage />} />
+        <Route path="/erp/features" element={<Navigate to={ERP_PATHS.publicProduct} replace />} />
+        <Route path="/erp/features/:slug" element={<ErpFeatureRedirect />} />
+        <Route path="/erp/pricing" element={<PublicPricingPage />} />
+        <Route path="/erp/solutions" element={<Navigate to="/erp/solutions/retail" replace />} />
+        <Route path="/erp/solutions/:slug" element={<PublicSolutionPage />} />
+        <Route path="/erp/legal/:slug" element={<PublicLegalPage />} />
 
-          {/* Unauthenticated guest & onboarding flows */}
+        {/* Unauthenticated guest & onboarding flows */}
+        <Route
+          path="/erp/interview/:token"
+          element={
+            <GuestFlow feature="Interview room">
+              <InterviewGuestPage />
+            </GuestFlow>
+          }
+        />
+        {['/erp/workflow/shared/:token', '/erp/workflow/share/:token'].map((path) => (
           <Route
-            path="/erp/interview/:token"
+            key={path}
+            path={path}
             element={
-              <GuestFlow feature="Interview room">
-                <InterviewGuestPage />
+              <GuestFlow feature="Shared workflow">
+                <PublicSiteFrame showHeader={false}>
+                  <WorkflowSharePage />
+                </PublicSiteFrame>
               </GuestFlow>
             }
           />
-          {['/erp/workflow/shared/:token', '/erp/workflow/share/:token'].map((path) => (
-            <Route
-              key={path}
-              path={path}
-              element={
-                <GuestFlow feature="Shared workflow">
-                  <PublicSiteFrame showHeader={false}>
-                    <WorkflowSharePage />
-                  </PublicSiteFrame>
-                </GuestFlow>
-              }
-            />
-          ))}
+        ))}
+        <Route
+          path={ERP_PATHS.acceptInvite}
+          element={
+            <GuestFlow feature="Workspace invitation">
+              <AcceptInvitePage />
+            </GuestFlow>
+          }
+        />
+        <Route
+          path={ERP_PATHS.onboarding}
+          element={
+            <GuestFlow feature="Company ERP onboarding">
+              <TenantOnboardingPage />
+            </GuestFlow>
+          }
+        />
+        <Route
+          path={ERP_PATHS.customerSignup}
+          element={
+            <GuestFlow feature="Customer sign-up">
+              <PublicCustomerSignupPage />
+            </GuestFlow>
+          }
+        />
+        {['/erp/pos/terminal', '/erp/pos/pair'].map((path) => (
           <Route
-            path={ERP_PATHS.acceptInvite}
+            key={path}
+            path={path}
             element={
-              <GuestFlow feature="Workspace invitation">
-                <AcceptInvitePage />
+              <GuestFlow feature="POS terminal">
+                <PosTerminalPage />
               </GuestFlow>
             }
           />
-          <Route
-            path={ERP_PATHS.onboarding}
-            element={
-              <GuestFlow feature="Company ERP onboarding">
-                <TenantOnboardingPage />
-              </GuestFlow>
-            }
-          />
-          <Route
-            path={ERP_PATHS.customerSignup}
-            element={
-              <GuestFlow feature="Customer sign-up">
-                <PublicCustomerSignupPage />
-              </GuestFlow>
-            }
-          />
-          {['/erp/pos/terminal', '/erp/pos/pair'].map((path) => (
-            <Route
-              key={path}
-              path={path}
-              element={
-                <GuestFlow feature="POS terminal">
-                  <PosTerminalPage />
-                </GuestFlow>
-              }
-            />
-          ))}
+        ))}
 
-          {/* Authenticated workspace & personal modules */}
-          <Route
-            path="/erp/*"
-            element={
-              <WorkspaceGate>
-                <ErpLayout>
-                  <ErpRoutes />
-                </ErpLayout>
-              </WorkspaceGate>
-            }
-          />
-        </Routes>
-      </Suspense>
-    </ErpRegistryProvider>
+        {/* Authenticated workspace & personal modules */}
+        <Route path="/erp/*" element={<ErpWorkspaceShell />} />
+      </Routes>
+    </Suspense>
   );
 }
