@@ -23,6 +23,7 @@ import {
 import { useAttemptKey } from '../lib/usePos';
 import { confirmedTransactionId } from '../lib/transactionResult';
 import type { ReturnDoneSummary } from './ReturnParts';
+import { invalidateSaleReads } from '../lib/saleReads';
 
 type Tokens = Readonly<Record<string, string>>;
 
@@ -163,12 +164,7 @@ export function useReturnRefund({
         refunds: parseRefunds(res?.['refunds']),
       });
       toast.push('Return refunded', 'success');
-      invalidateErpResources('entity:Sale:');
-      invalidateErpResources('entity:Return:');
-      invalidateErpResources('entity:CashierSession:');
-      invalidateErpResources('pos:shift-report:');
-      invalidateErpResources('pos:till-summary:');
-      invalidateErpResources('pos:stock:');
+      invalidateSaleReads();
       invalidateErpResources(`pos:receipt-html:${saleId}`);
     } catch (err) {
       const need = approvalNeedFrom(err, { saleId });

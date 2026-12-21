@@ -33,6 +33,7 @@ import {
 import { discardOfflineSale, resolveOfflineReturn } from '../lib/posResolutionApi';
 import { errorText } from '../lib/errors';
 import { useFieldErrors } from './focusHelpers';
+import { invalidateSaleReads } from '../lib/saleReads';
 
 const STATUS: Readonly<
   Record<
@@ -133,11 +134,7 @@ export function OfflineQueueSheet({
       const res = await syncOfflineEntries(registerId || undefined);
       await reload();
       if (res.synced > 0) {
-        invalidateErpResources('entity:Sale:');
-        invalidateErpResources('entity:Return:');
-        invalidateErpResources('entity:CashierSession:');
-        invalidateErpResources('pos:shift-report:');
-        invalidateErpResources('pos:till-summary:');
+        invalidateSaleReads();
       }
       if (res.synced > 0 || res.kitchenClosed || res.kitchenRefused) {
         invalidateErpResources('pos:kds:');

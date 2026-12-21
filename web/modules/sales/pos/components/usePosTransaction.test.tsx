@@ -76,6 +76,8 @@ describe('POS transaction acknowledgement', () => {
     expect(result.current.unsettled).toBe(false);
     expect(api.call.mock.calls[1]?.[1].idempotency_key).toBe(firstKey);
     expect(invalidateErpResources).toHaveBeenCalledWith('pos:till-summary:');
+    expect(invalidateErpResources).toHaveBeenCalledWith('pos:exchange-credit:');
+    expect(invalidateErpResources).toHaveBeenCalledWith('pos:customer:');
   });
 
   it('retries an unsettled sale exactly as sent, even after the cart changed', async () => {
