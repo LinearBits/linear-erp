@@ -41,7 +41,7 @@ var remoteApprovalActions = map[string]struct{}{
 	approval.ActionApplyDiscount:        {},
 	approval.ActionCashRefund:           {},
 	approval.ActionPettyCash:            {},
-	approvalActionCashOut:               {},
+	approval.ActionCashOut:              {},
 }
 
 // remoteApprovalDisplayFields are the descriptive metadata keys the POS may set.
@@ -79,10 +79,13 @@ func remoteApprovalStale(payload map[string]any, now time.Time) bool {
 
 // RemoteApprovalRequestInput asks for a remote approval of one bound operation.
 type RemoteApprovalRequestInput struct {
-	ApprovalAction     string         `json:"approval_action"`
-	ApprovalResourceID string         `json:"approval_resource_id"`
-	ApprovalAmount     *float64       `json:"approval_amount"`
-	Metadata           map[string]any `json:"metadata"`
+	ApprovalAction     string   `json:"approval_action"`
+	ApprovalResourceID string   `json:"approval_resource_id"`
+	ApprovalAmount     *float64 `json:"approval_amount"`
+	// ApprovalDiscountPct is how deep a discount cuts: an approver whose own
+	// limit is lower is told so when they decide.
+	ApprovalDiscountPct *float64       `json:"approval_discount_pct,omitempty"`
+	Metadata            map[string]any `json:"metadata"`
 }
 
 // RemoteApprovalDecisionInput approves or rejects a pending request. The
@@ -164,7 +167,7 @@ func (s *DefaultService) RequestRemoteApproval(ctx context.Context, in RemoteApp
 	if _, ok := remoteApprovalActions[action]; !ok {
 		return nil, apperr.Validation("approval_action is not remotely approvable")
 	}
-	if !validRemoteApprovalAmount(in.ApprovalAmount) {
+	if !validRemoteApprovalAmount(in.ApprovalAmount) || !validRemoteApprovalAmount(in.ApprovalDiscountPct) {
 		return nil, apperr.Validation("approval_amount must be a non-negative number")
 	}
 	// Every consumer binds its approval to one resource (sale, register,
@@ -188,6 +191,9 @@ func (s *DefaultService) RequestRemoteApproval(ctx context.Context, in RemoteApp
 		metadata["cashier_name"] = name
 	}
 	metadata["submitted_at"] = now.Format(time.RFC3339)
+	if in.ApprovalDiscountPct != nil && action == approval.ActionApplyDiscount {
+		metadata["discount_pct"] = *in.ApprovalDiscountPct
+	}
 	binding := map[string]any{"action": action, "resource_id": resourceID}
 	if in.ApprovalAmount != nil {
 		binding["amount"] = *in.ApprovalAmount
@@ -296,6 +302,9 @@ func (s *DefaultService) DecideRemoteApproval(ctx context.Context, in RemoteAppr
 		if !remoteApprovalShownMatches(shown, action, resourceID, amount) {
 			return apperr.Conflict("approval request changed; reload and review it again")
 		}
+		if err := s.approverReaches(txCtx, approver, scope, req.Payload); err != nil {
+			return err
+		}
 		token, err := approval.Issue(approver, scope.TenantID, scope.CompanyID, approval.Binding{
 			Action:          action,
 			ResourceID:      resourceID,
@@ -333,7 +342,7 @@ func (s *DefaultService) DecideRemoteApproval(ctx context.Context, in RemoteAppr
 func remoteApprovalEventRow(req types.RemoteApproval) map[string]any {
 	action, resourceID, amount := remoteApprovalBinding(req.Payload)
 	meta, _ := req.Payload["metadata"].(map[string]any)
-	reference := "POS " + strings.ReplaceAll(action, "_", " ")
+	reference := approval.ActionName(action)
 	if register := strings.TrimSpace(conv.AsString(meta["register_name"])); register != "" {
 		reference += " · " + register
 	}
@@ -374,6 +383,16 @@ func remoteApprovalShownMatches(shown approval.Binding, action, resourceID strin
 	return amount == nil || math.Abs(*shown.Amount-*amount) < 0.005
 }
 
+// closeRemoteApproval stores a request that ended without a decision (withdrawn
+// or expired) and says so: the approvers' notifications stop waiting.
+func (s *DefaultService) closeRemoteApproval(ctx context.Context, scope tenant.ResolvedScope, req types.RemoteApproval, at string) error {
+	if err := s.posRepo.UpdateRemoteApproval(ctx, scope.TenantID, scope.CompanyID, req,
+		map[string]any{"decision": req.Status, "decided_at": at}); err != nil {
+		return err
+	}
+	return approvalchain.PublishDecided(ctx, remoteApprovalEventRow(req))
+}
+
 // ClaimRemoteApproval reports a request's status to the user who made it and,
 // once approved, hands over its approval token exactly once. With Cancel the
 // requester withdraws the request; one already decided and collected is
@@ -405,22 +424,24 @@ func (s *DefaultService) ClaimRemoteApproval(ctx context.Context, in RemoteAppro
 			delete(req.Payload, "approval_token")
 			req.Payload["cancelled_at"] = now
 			out = map[string]any{"id": id, "status": remoteApprovalCancelled}
-			return s.posRepo.UpdateRemoteApproval(txCtx, scope.TenantID, scope.CompanyID, req,
-				map[string]any{"decision": remoteApprovalCancelled, "decided_at": now})
+			return s.closeRemoteApproval(txCtx, scope, req, now)
 		}
 		if req.Status == remoteApprovalPending && remoteApprovalStale(req.Payload, time.Now().UTC()) {
 			now := time.Now().UTC().Format(time.RFC3339)
 			req.Status = remoteApprovalExpired
 			req.Payload["expired_at"] = now
 			out = map[string]any{"id": id, "status": remoteApprovalExpired}
-			return s.posRepo.UpdateRemoteApproval(txCtx, scope.TenantID, scope.CompanyID, req,
-				map[string]any{"decision": remoteApprovalExpired, "decided_at": now})
+			return s.closeRemoteApproval(txCtx, scope, req, now)
 		}
 		out = map[string]any{
 			"id":               id,
 			"status":           req.Status,
 			"approved_by":      conv.AsString(req.Payload["decided_by"]),
 			"approved_by_name": conv.AsString(req.Payload["decided_by_name"]),
+		}
+		// The manager writes a refusal's reason for the cashier to read.
+		if reason := strings.TrimSpace(conv.AsString(req.Payload["decision_reason"])); reason != "" {
+			out["decision_reason"] = reason
 		}
 		if req.Status != remoteApprovalApproved {
 			return nil

@@ -46,6 +46,7 @@ import { filterModulesForProductMode } from '@/lib/navigation/productMode';
 import { ERP_MENU, groupErpModules, isErpModuleEnabled } from './moduleMenu';
 import { ErpHomeHero } from './ErpHomeHero';
 import { ErpHomeModuleCard, ErpHomeScreenChips } from './ErpHomeParts';
+import { ErpHomeStart } from './ErpHomeStart';
 import { ErpScreenLink } from './ErpScreenLink';
 import { WorkspaceOnboardingCards } from './WorkspacePicker';
 import {
@@ -297,6 +298,8 @@ export function ErpHome() {
             showEmptyState={false}
           />
         )}
+
+        <ErpHomeStart />
 
         {(pinnedScreens.length > 0 || recentScreens.length > 0) && (
           <div ref={shortcuts} className="flex flex-col gap-2">

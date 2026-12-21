@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { CheckCircle2, Clock, LayoutGrid, PanelRight, ShieldCheck, XCircle } from 'lucide-react';
 import {
   Btn,
@@ -25,8 +26,13 @@ import { Monogram } from '@erp/components/CommerceBlocks';
 import { focusLanding } from '@erp/components/focusRescue';
 import { LoadFailed } from '@erp/components/HubParts';
 import { Timestamp } from '@erp/components/Timestamp';
-import { decisionPayload, timeLeft, tillRequestFrom, type TillRequest } from '../lib/approval';
-import { errorText } from '../lib/errors';
+import {
+  approvalRefusal,
+  decisionPayload,
+  timeLeft,
+  tillRequestFrom,
+  type TillRequest,
+} from '../lib/approval';
 import { useHeldError } from '../lib/usePos';
 
 const REFRESH_MS = 5000;
@@ -85,7 +91,7 @@ function RequestCard({
       );
       onDecided();
     } catch (err) {
-      updateDraft({ error: errorText(err, 'The decision was not saved.') });
+      updateDraft({ error: approvalRefusal(err, 'The decision was not saved.') });
     } finally {
       updateDraft({ busy: null });
     }
@@ -251,11 +257,13 @@ export default function TillApprovalsPage() {
   const [showExpired, setShowExpired] = useScreenPref<boolean>('show-expired', true);
   const shown = showExpired ? list : waiting;
   const [layout, setLayout] = useViewMode(['review', 'cards'] as const, 'review', 'approvalLayout');
-  const [selected, setSelected] = useState<string | null>(null);
+  // A notification links to its request; the list's first otherwise.
+  const [params] = useSearchParams();
+  const [selected, setSelected] = useState<string | null>(() => params.get('record'));
   const selectedId = shown.find((request) => request.id === selected)?.id ?? shown[0]?.id ?? null;
   useEffect(() => {
-    if (selectedId !== selected) setSelected(selectedId);
-  }, [selectedId, selected]);
+    if (requests.data && selectedId !== selected) setSelected(selectedId);
+  }, [requests.data, selectedId, selected]);
   const [drafts, setDrafts] = useState<ReadonlyMap<string, DecisionDraft>>(new Map());
   useEffect(() => {
     setDrafts((current) => {

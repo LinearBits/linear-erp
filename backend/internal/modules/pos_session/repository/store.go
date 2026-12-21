@@ -56,6 +56,18 @@ func (s *Store) tillStaff(ctx context.Context, q plugincaps.TillStaffQuery) ([]p
 	return staff.TillStaff(ctx, q)
 }
 
+// RecordSignIn notes on the staff record that the person signed in just now.
+func (s *Store) RecordSignIn(ctx context.Context, tenantID, employeeID string) error {
+	if s.Staff == nil {
+		return nil
+	}
+	staff, ok, err := s.Staff(ctx)
+	if err != nil || !ok {
+		return err
+	}
+	return staff.RecordTillSignIn(ctx, tenantID, employeeID)
+}
+
 // tillStaffRecordsetSQL turns the HR rows (a JSON array, as tillStaff returns
 // them) into e, the employees relation the till SQL reads.
 const tillStaffRecordsetSQL = `jsonb_to_recordset(%s::jsonb) AS e(

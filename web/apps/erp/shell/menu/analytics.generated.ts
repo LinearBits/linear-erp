@@ -31,16 +31,21 @@ const menus: readonly ErpModuleMenu[] = [
     order: 10,
     backendModules: [],
     pages: [
-      { path: '', title: 'Overview', icon: LayoutDashboard },
-      { path: 'inbox', title: 'Approvals inbox', icon: Inbox },
-      { path: 'import-wizard', title: 'Import wizard', icon: Upload },
+      { path: '', title: 'Overview', permission: 'approvalworkflow:view', icon: LayoutDashboard },
+      { path: 'inbox', title: 'Approvals inbox', permission: 'approvalworkflow:view', icon: Inbox },
+      {
+        path: 'import-wizard',
+        title: 'Import wizard',
+        permission: 'importhistory:view',
+        icon: Upload,
+      },
       {
         path: 'import-monitor',
         title: 'Import monitor',
         permission: 'importhistory:view',
         icon: ListChecks,
       },
-      { path: 'export', title: 'Export data', icon: FileDown },
+      { path: 'export', title: 'Export data', permission: 'reports:view', icon: FileDown },
     ],
     entities: [
       {

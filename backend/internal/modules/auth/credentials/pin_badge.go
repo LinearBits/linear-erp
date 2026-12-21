@@ -113,20 +113,6 @@ func posTargetLimit(key string) credentialFailureLimit {
 	return credentialFailureLimit{key: key, limit: posCredAttemptLimit}
 }
 
-var posAllowedRoles = map[string]bool{
-	"platform_admin":    true,
-	"company_admin":     true,
-	"tenant_admin":      true,
-	"admin":             true,
-	"manager":           true,
-	"supervisor":        true,
-	"cashier":           true,
-	"sales_rep":         true,
-	"inventory_staff":   true,
-	"inventory_clerk":   true,
-	"inventory_manager": true,
-}
-
 // checkPOSRoleAccess verifies that the user may operate a POS terminal: a
 // built-in POS role, or any other (custom) role that grants pos:edit, the
 // permission terminal operation needs.
@@ -140,7 +126,7 @@ func (s *Service) checkPOSRoleAccess(ctx context.Context, userID string) error {
 	if role == "" {
 		return apperr.Forbidden("user does not have POS access")
 	}
-	if posAllowedRoles[strings.ToLower(role)] {
+	if identity.RoleWorksTill(role) {
 		return nil
 	}
 	scope := tenant.FromContext(ctx)
@@ -185,8 +171,7 @@ func employeeStandalonePOSEligible(employee map[string]any) bool {
 	if employee == nil {
 		return false
 	}
-	pr := strings.ToLower(strings.TrimSpace(conv.AsString(employee["pos_role"])))
-	return pr != "" && posAllowedRoles[pr]
+	return identity.RoleWorksTill(conv.AsString(employee["pos_role"]))
 }
 
 // employeeMatchesRequestCompany enforces POS login is bound to the store company when the
@@ -279,7 +264,7 @@ func (s *Service) verifyEmployeeAccess(
 
 	// 1. Check Employment Status: only working employees may sign in or approve
 	// (suspended, on_leave, resigned, inactive ... are refused).
-	if !employmentStatusAllowsPOS(conv.AsString(employee["employment_status"])) {
+	if !identity.EmploymentWorksTill(conv.AsString(employee["employment_status"])) {
 		return nil, apperr.Forbidden("employee account is not active")
 	}
 
@@ -325,15 +310,6 @@ func (s *Service) verifyEmployeeAccess(
 		"employee": employee,
 		"user":     linkedUser,
 	}, nil
-}
-
-func employmentStatusAllowsPOS(status string) bool {
-	switch strings.ToLower(strings.TrimSpace(status)) {
-	case "", "active", "probation":
-		return true
-	default:
-		return false
-	}
 }
 
 // ChangeEmployeePIN sets the POS PIN of the employee linked to userID (or
@@ -428,7 +404,7 @@ func (s *Service) ChangeEmployeePINDirect(ctx context.Context, employeeID, curre
 	if fp := pinFingerprint(s.pinKey, tenant.FromContext(ctx).TenantID, newPIN); fp != "" {
 		fingerprint = fp
 	}
-	_, err = s.crud.Update(ctx, "Employee", employeeID, map[string]any{
+	updated, err := s.crud.Update(ctx, "Employee", employeeID, map[string]any{
 		"pos_pin_hash":        string(hash),
 		"pos_pin_fingerprint": fingerprint,
 	})
@@ -440,6 +416,7 @@ func (s *Service) ChangeEmployeePINDirect(ctx context.Context, employeeID, curre
 			ctx, "auth.employee_pin.update_failed", "auth.service", "update_employee", err,
 		)
 	}
+	s.unlockTill(ctx, strings.TrimSpace(conv.AsString(updated["user_id"])))
 	return nil
 }
 
@@ -447,15 +424,15 @@ func (s *Service) ChangeEmployeePINDirect(ctx context.Context, employeeID, curre
 // failure limits of a PIN sign-in, so a PIN change cannot be used to guess it.
 func (s *Service) checkCurrentEmployeePIN(ctx context.Context, employeeID, pin string) error {
 	callerLimit := posCallerLimit(tenant.FromContext(ctx).UserID)
-	targetLimit := posTargetLimit(fmt.Sprintf("pos-pin:employee:%s", employeeID))
-	if err := s.checkCredentialFailureLimits(ctx, posCredAttemptWindow, callerLimit, targetLimit); err != nil {
-		return err
-	}
 	stored, err := s.crud.Get(ctx, "Employee", employeeID)
 	if err != nil && !apperr.IsNotFound(err) {
 		return logging.LogInfraErrorAndReturn(
 			ctx, "auth.employee_pin.read_failed", "auth.service", "get_employee", err,
 		)
+	}
+	targetLimit := posPINLimit(employeeID, stored)
+	if err := s.checkCredentialFailureLimits(ctx, posCredAttemptWindow, callerLimit, targetLimit); err != nil {
+		return err
 	}
 	if !employeePINMatches(stored, pin) {
 		s.recordCredentialFailure(ctx, posCredAttemptWindow, targetLimit, callerLimit)

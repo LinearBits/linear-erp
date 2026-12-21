@@ -176,7 +176,7 @@ func (s *Service) assertOutranksSessionUser(ctx context.Context, resolved tenant
 	}
 	targetRank := access.RoleRank(identity.RoleType, identity.BaseRoleType)
 	if targetRank < 999 && targetRank <= access.RoleRank(resolved.Role, resolved.BaseRoleType) {
-		return apperr.Forbidden("you cannot end the session of a user with equal or higher privileges")
+		return apperr.Forbidden("only somebody with a higher role can end this session")
 	}
 	return nil
 }

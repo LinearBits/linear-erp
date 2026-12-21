@@ -104,9 +104,14 @@ export async function fetchTillSummary(sessionId: string, signal?: AbortSignal) 
   } satisfies TillSummary;
 }
 
-/** Closes a till on the counted drawer cash; the server derives expected cash and the difference. */
+/**
+ * Closes a till on the counted drawer cash; the server derives expected cash and the difference.
+ * A supervisor closes a colleague's (`forColleague`) in their own name: it is recorded as closed
+ * for the cashier, with the same count.
+ */
 export async function closeTill(input: {
   readonly sessionId: string;
+  readonly forColleague: boolean;
   readonly counted: number;
   readonly notes: string;
   readonly recountConfirmed: boolean;
@@ -114,14 +119,23 @@ export async function closeTill(input: {
   /** The count by note and coin (`denomination_breakdown`), when the drawer was counted that way. */
   readonly breakdown?: Record<string, unknown> | undefined;
 }): Promise<void> {
+  const count = {
+    closing_balance: input.counted,
+    ...(input.notes.trim() ? { notes: input.notes.trim() } : {}),
+    ...(input.breakdown ? { denomination_breakdown: input.breakdown } : {}),
+  };
+  if (input.forColleague) {
+    await callErpFunction('sessionOperations', {
+      action: 'force_close_session',
+      session_id: input.sessionId,
+      updates: { ...count, status: 'force_closed', close_reason: 'closed_for_cashier' },
+    });
+    return;
+  }
   await callErpFunction('sessionOperations', {
     action: 'close_session',
     session_id: input.sessionId,
-    session_update: {
-      closing_balance: input.counted,
-      ...(input.notes.trim() ? { notes: input.notes.trim() } : {}),
-      ...(input.breakdown ? { denomination_breakdown: input.breakdown } : {}),
-    },
+    session_update: count,
     ...(input.approvalToken ? { approval_token: input.approvalToken } : {}),
     ...(input.recountConfirmed ? { recount_confirmed: true } : {}),
   });
@@ -399,6 +413,17 @@ export async function acceptedTenders(
   } catch {
     return { cash: true, card: true, storeCredit: true, accountCredit: true };
   }
+}
+
+/** After how many idle minutes a register's own device locks; 0 when it sets no limit. */
+export async function fetchIdleMinutes(registerId: string, signal?: AbortSignal): Promise<number> {
+  const res = await callErpFunction<Record<string, unknown> | null>(
+    'getPosTerminalConfig',
+    { register_id: registerId },
+    signal,
+  );
+  const minutes = Number(asRecord(res?.['config'])?.['idle_timeout_minutes']);
+  return Number.isFinite(minutes) && minutes > 0 ? minutes : 0;
 }
 
 export interface AppliedPromotionMatch {

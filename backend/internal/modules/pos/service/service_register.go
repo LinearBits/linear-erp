@@ -89,10 +89,6 @@ type RecordDrawerCashRequest struct {
 	ApprovalToken string `json:"approval_token,omitempty"`
 }
 
-// approvalActionCashOut is the approval a drop past the company's cash-out
-// limit needs (Settings → POS, cash_out_approval_threshold).
-const approvalActionCashOut = "cash_out"
-
 // cashOutApprovalRequiredReason marks the refusal so the POS can ask a
 // supervisor (on the till or remotely) and retry with the approval.
 const cashOutApprovalRequiredReason = "cash_out_approval_required"
@@ -134,7 +130,7 @@ func (s *DefaultService) requireCashOutApproval(ctx context.Context, req RecordD
 		// token added) fail as a reused key.
 		return "", apperr.Forbidden("A supervisor must approve taking this much cash out of the drawer.").WithDetails(map[string]any{
 			"reason":          cashOutApprovalRequiredReason,
-			"approval_action": approvalActionCashOut,
+			"approval_action": approval.ActionCashOut,
 			"resource_id":     sessionID,
 			"amount":          amount,
 			"threshold":       rules.CashOutApprovalThreshold,
@@ -150,7 +146,7 @@ func (s *DefaultService) requireCashOutApproval(ctx context.Context, req RecordD
 		return "", err
 	}
 	return s.verifySessionApproval(ctx, req.ApprovalToken, crud.Stringify(session["cashier_id"]), approval.Binding{
-		Action:          approvalActionCashOut,
+		Action:          approval.ActionCashOut,
 		ResourceID:      sessionID,
 		Amount:          &amount,
 		AmountRequired:  true,

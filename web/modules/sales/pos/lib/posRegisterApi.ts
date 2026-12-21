@@ -45,12 +45,44 @@ export async function fetchPosInitData(
   );
 }
 
+/** The company's till staff: all of them, as an approver on a second page would never be offered. */
 export async function fetchPosUsers(signal?: AbortSignal): Promise<readonly ErpRecord[]> {
-  const res = await callErpFunction<unknown>('getPosUsers', {}, signal);
+  const res = await callErpFunction<unknown>('getPosUsers', { size: 500 }, signal);
   if (Array.isArray(res)) return res as ErpRecord[];
   const obj = asRecord(res);
   const users = obj?.['users'] ?? obj?.['items'] ?? obj?.['data'];
   return Array.isArray(users) ? (users as ErpRecord[]) : [];
+}
+
+/** What a till sign-in is limited to; an empty list is everywhere. */
+export interface TillAccess {
+  readonly pos_role?: string | undefined;
+  readonly badge_id?: string | undefined;
+  readonly allowed_warehouse_ids?: readonly string[] | undefined;
+  readonly allowed_register_ids?: readonly string[] | undefined;
+}
+
+/** Gives somebody new (`full_name`), or already on the staff list (`employee_id`), a till sign-in. */
+export function addTillStaff(
+  person: ({ readonly full_name: string } | { readonly employee_id: string }) & {
+    readonly pin: string;
+  } & TillAccess,
+): Promise<unknown> {
+  return callErpFunction('createPosStaff', person);
+}
+
+export function updateTillStaff(employeeId: string, access: TillAccess): Promise<unknown> {
+  return callErpFunction('updatePosStaff', { employee_id: employeeId, ...access });
+}
+
+/** Takes the till sign-in away; the person stays on the staff list. */
+export function removeTillStaff(employeeId: string): Promise<unknown> {
+  return callErpFunction('removePosStaff', { employee_id: employeeId });
+}
+
+/** Sets a person's PIN, which also ends a lockout after wrong ones. */
+export function setTillPin(employeeId: string, pin: string): Promise<unknown> {
+  return callErpFunction('changeEmployeePIN', { employee_id: employeeId, new_pin: pin });
 }
 
 export async function listServerParkedOrders(

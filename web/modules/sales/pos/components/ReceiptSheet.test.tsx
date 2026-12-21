@@ -34,6 +34,7 @@ vi.mock('@erp-platform/api/client', () => ({
 vi.mock('@erp/hooks/useErpSession', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@erp/hooks/useErpSession')>()),
   useErpCan: () => () => true,
+  useErpCompany: () => undefined,
 }));
 vi.mock('@erp/hooks/useRefLabels', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@erp/hooks/useRefLabels')>()),

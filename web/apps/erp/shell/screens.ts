@@ -55,7 +55,10 @@ export function moduleLandingAvailable(
   canViewPage?: CanViewPage,
 ): boolean {
   const landing = module.pages?.find((page) => page.path === '');
-  return !landing || pageAvailable(module, landing, can, enabled, canViewPage);
+  if (landing) return pageAvailable(module, landing, can, enabled, canViewPage);
+  // Without a page of its own the landing lists the module's screens: none, and it is a dead end.
+  const listed = Boolean(module.pages?.length || module.entities?.length);
+  return !listed || moduleScreens(module, can, enabled, canViewPage).length > 0;
 }
 
 export function savedScreenAvailable(
@@ -201,6 +204,19 @@ export function moduleScreens<E extends ErpEntityMenu>(
       surface,
     }));
   return [...pages, ...surfaces];
+}
+
+/** Whether the viewer can open anything in the module: its landing, or one of its screens. */
+export function moduleReachable(
+  module: ErpModuleMenu,
+  can: Can,
+  enabled: ReadonlySet<string> | undefined,
+  canViewPage?: CanViewPage,
+): boolean {
+  return (
+    moduleLandingAvailable(module, can, enabled, canViewPage) ||
+    moduleScreens(module, can, enabled, canViewPage).length > 0
+  );
 }
 
 /** Screens whose module or own title contains `query`; a module match lists all its screens. */

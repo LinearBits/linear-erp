@@ -1,23 +1,23 @@
 import { useMemo, useRef, useState } from 'react';
-import { ExternalLink, Link2, MonitorSmartphone, Unlink, UserPlus, UserRound } from 'lucide-react';
-import { Btn, Chip, chromeText, cn, EmptyState, Skeleton, useToast } from '@linearbits/sdk/ui';
-import { humanize, pickRecordLabel, type ErpEntityField } from '@erp/kit/entity';
+import { ExternalLink, Link2, MonitorSmartphone, Unlink, Users } from 'lucide-react';
+import { Btn, Chip, chromeText, cn, useToast } from '@linearbits/sdk/ui';
+import { humanize, type ErpEntityField } from '@erp/kit/entity';
+import { erpModulePath } from '@erp/erpPaths';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { useRefLabels } from '@erp/hooks/useRefLabels';
+import { ButtonLink } from '@erp/components/ButtonLink';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
 import { useFocusRescue } from '@erp/components/focusRescue';
 import { LoadFailed } from '@erp/components/HubParts';
-import { ErpGrid, ErpSection, ErpStack } from '@erp/components/PageKit';
+import { ErpSection, ErpStack } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { ConfirmDialog } from '@erp/components/Sheet';
 import { Timestamp } from '@erp/components/Timestamp';
 import { usePageKeys } from '@erp/components/pageKeys';
-import { AddPosStaffSheet } from '../components/AddPosStaffSheet';
 import { HardwarePrinterPanel } from '../components/HardwarePrinterPanel';
 import { PairSheet } from '../components/PairSheet';
-import { fetchPosUsers } from '../lib/posRegisterApi';
 import { listDevices, unpairDevice, type PairedDevice } from '../lib/posApi';
 import { errorText } from '../lib/errors';
 
@@ -41,13 +41,10 @@ export default function DevicesPage() {
   const can = useErpCan();
   const toast = useToast();
   const devices = useErpResource('pos:devices', listDevices);
-  const posUsers = useErpResource('pos:users', fetchPosUsers);
   const rows = useMemo(() => devices.data ?? [], [devices.data]);
   const registerRefs = useMemo(() => rows.map((d) => ({ register_id: d.register_id })), [rows]);
   const registerNames = useRefLabels(REGISTER_REF, registerRefs);
-  const operators = posUsers.data ?? [];
   const [pairing, setPairing] = useState(false);
-  const [addingStaff, setAddingStaff] = useState(false);
   const [unpairing, setUnpairing] = useState<PairedDevice | null>(null);
   const [busy, setBusy] = useState(false);
   const mayManage = can('pos:manage');
@@ -133,6 +130,13 @@ export default function DevicesPage() {
             onClick={devices.reload}
             updatedAt={devices.updatedAt}
           />
+          <ButtonLink
+            to={erpModulePath('pos', 'staff')}
+            variant="quiet"
+            icon={<Users className="size-3.5" />}
+          >
+            Till staff
+          </ButtonLink>
           <a
             href="/erp/pos/terminal"
             target="_blank"
@@ -204,78 +208,8 @@ export default function DevicesPage() {
           </ErpSection>
         </div>
         <HardwarePrinterPanel onScannerTest={setScannerTest} />
-        <ErpSection
-          id="pos-cashiers-operators"
-          title="POS cashiers & operators"
-          description="Eligible to sign in on a paired terminal; a PIN lets them sign in at the till."
-          icon={UserRound}
-          count={posUsers.data ? operators.length : undefined}
-          actions={
-            mayManage ? (
-              <Btn
-                size="xs"
-                variant="primary"
-                icon={<UserPlus className="size-3" />}
-                onClick={() => setAddingStaff(true)}
-              >
-                Add POS staff
-              </Btn>
-            ) : undefined
-          }
-          padded
-        >
-          {posUsers.error && !posUsers.data ? (
-            <LoadFailed
-              bare
-              title="Could not load the POS operators."
-              error={posUsers.error}
-              onRetry={posUsers.reload}
-            />
-          ) : posUsers.loading && operators.length === 0 ? (
-            <ErpGrid min="15rem" aria-busy="true">
-              {[0, 1, 2].map((i) => (
-                <Skeleton
-                  key={i}
-                  className="h-12 w-full"
-                  {...(i === 0 ? { ariaLabel: 'Loading POS operators' } : {})}
-                />
-              ))}
-            </ErpGrid>
-          ) : operators.length === 0 ? (
-            <EmptyState
-              className="py-4"
-              icon={<UserRound />}
-              title="No POS cashiers with PIN access found for this company."
-              hint="Give a cashier POS access and a PIN in People to let them sign in at a terminal."
-            />
-          ) : (
-            <ErpGrid as="ul" min="15rem" label="POS operators">
-              {operators.map((u, idx) => (
-                <li
-                  key={String(u.id ?? idx)}
-                  className="flex items-center justify-between gap-2 rounded-[var(--radius)] border border-edge bg-panel2 px-3 py-2"
-                >
-                  <div className="min-w-0">
-                    <p className={cn(chromeText.sm, 'truncate font-medium text-ink')}>
-                      {pickRecordLabel(u)}
-                    </p>
-                    <p className={cn(chromeText.xs, 'truncate text-ink3')}>
-                      {String(u['role'] ?? u['email'] ?? 'Cashier')}
-                    </p>
-                  </div>
-                  <Chip tone={u['has_pin'] === true ? 'good' : 'default'} icon={null}>
-                    {u['has_pin'] === true ? 'PIN set' : 'Active'}
-                  </Chip>
-                </li>
-              ))}
-            </ErpGrid>
-          )}
-        </ErpSection>
       </ErpStack>
       {pairing && <PairSheet onClose={() => setPairing(false)} onPaired={devices.reload} />}
-      {addingStaff && (
-        <AddPosStaffSheet onClose={() => setAddingStaff(false)} onCreated={posUsers.reload} />
-      )}
       <ConfirmDialog
         open={unpairing !== null}
         title="Unpair this terminal?"

@@ -133,16 +133,19 @@ export default function LeaveApprovalsPage() {
   const typeOf = (id: string) => types.data?.get(id) ?? 'Leave';
   const awayRows = useMemo(() => away.data?.rows ?? [], [away.data]);
 
-  const base = useMemo<BoardItem[]>(
-    () => [
-      ...pendingRows.map((row) => ({ row, column: 'pending' as const })),
+  const base = useMemo<BoardItem[]>(() => {
+    const notMine = (row: LeaveRow) => reviews.data?.get(row.id)?.decision === 'none';
+    return [
+      // What the viewer decides comes first; each group keeps the soonest start on top.
+      ...pendingRows
+        .map((row) => ({ row, column: 'pending' as const }))
+        .sort((a, b) => Number(notMine(a.row)) - Number(notMine(b.row))),
       ...(recent.data?.rows ?? []).map((row) => ({
         row,
         column: row.status === 'approved' ? ('approved' as const) : ('rejected' as const),
       })),
-    ],
-    [pendingRows, recent.data],
-  );
+    ];
+  }, [pendingRows, recent.data, reviews.data]);
   const items = useMemo(
     () =>
       base

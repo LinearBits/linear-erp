@@ -57,10 +57,8 @@ func registerEmployeeFunctions(registry *functions.Registry, d Deps) {
 		registry,
 		"createPosStaff",
 		func(ctx context.Context, req types.CreatePosStaffRequest) (any, error) {
-			if _, err := platformauth.VerifyAccess(ctx, "pos", platformauth.ActionManage, "", ""); err != nil {
-				if _, empErr := platformauth.VerifyAccess(ctx, "employee", platformauth.ActionCreate, "", ""); empErr != nil {
-					return nil, err
-				}
+			if err := mayManageTillStaff(ctx, platformauth.ActionCreate); err != nil {
+				return nil, err
 			}
 			pin := strings.TrimSpace(req.PIN)
 			if len(pin) < 4 || len(pin) > 8 {
@@ -78,4 +76,44 @@ func registerEmployeeFunctions(registry *functions.Registry, d Deps) {
 		// Checked inside the handler: requires pos:manage or employee:create.
 		functions.WithAllowAll(),
 	)
+
+	functions.RegisterTyped(
+		registry,
+		"updatePosStaff",
+		func(ctx context.Context, req types.UpdatePosStaffRequest) (any, error) {
+			if err := mayManageTillStaff(ctx, platformauth.ActionEdit); err != nil {
+				return nil, err
+			}
+			return d.Users.UpdatePosStaff(ctx, req)
+		},
+		// Checked inside the handler: requires pos:manage or employee:edit.
+		functions.WithAllowAll(),
+	)
+
+	functions.RegisterTyped(
+		registry,
+		"removePosStaff",
+		func(ctx context.Context, req types.RemovePosStaffRequest) (any, error) {
+			if err := mayManageTillStaff(ctx, platformauth.ActionEdit); err != nil {
+				return nil, err
+			}
+			if err := d.Users.RemovePosStaff(ctx, req); err != nil {
+				return nil, err
+			}
+			return map[string]any{"status": "ok"}, nil
+		},
+		// Checked inside the handler: requires pos:manage or employee:edit.
+		functions.WithAllowAll(),
+	)
+}
+
+// mayManageTillStaff lets whoever runs the tills (pos:manage), or keeps the
+// staff list (employee, with the given action), manage who works them.
+func mayManageTillStaff(ctx context.Context, action platformauth.Action) error {
+	if _, err := platformauth.VerifyAccess(ctx, "pos", platformauth.ActionManage, "", ""); err != nil {
+		if _, staffErr := platformauth.VerifyAccess(ctx, "employee", action, "", ""); staffErr != nil {
+			return err
+		}
+	}
+	return nil
 }

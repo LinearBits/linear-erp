@@ -410,6 +410,9 @@ func (r *Runtime) resolveTenantSessionClaims(ctx context.Context, profileID, ema
 		if err != nil {
 			return nil, apperr.Internal("failed to resolve ERP employee", err)
 		}
+		if !acct.ProfileLinked {
+			r.linkProfile(ctx, acct.ERPUserID, profileID, email)
+		}
 		companyClaims := make([]claims.CompanyClaim, 0, len(companies))
 		for _, c := range companies {
 			companyClaims = append(companyClaims, claims.CompanyClaim{ID: c.ID, Name: c.Name, TenantID: acct.TenantID, Role: c.Role})

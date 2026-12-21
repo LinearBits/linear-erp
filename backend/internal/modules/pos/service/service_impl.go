@@ -6,6 +6,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/modules/pos/types"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	"github.com/LinearBits/linear-erp/internal/platform/identity"
 	"github.com/LinearBits/linear-erp/internal/platform/journalpost"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
@@ -148,16 +149,12 @@ func (s *DefaultService) KitchenTicketItems() crud.Service {
 // This is stricter than [isPosAllowed] (e.g. "accountant" may have pos:view in RBAC but is not a register role).
 // Kept in sync with auth.pin_badge [posAllowedRoles].
 func isPosTerminalStaffRole(role string) bool {
-	switch strings.ToLower(strings.TrimSpace(role)) {
-	case "platform_admin", "company_admin", "tenant_admin", "admin", "manager", "supervisor",
-		"cashier", "sales_rep", "inventory_staff", "inventory_clerk", "inventory_manager":
-		return true
-	default:
-		return false
-	}
+	return identity.RoleWorksTill(role)
 }
 
-// employeeActiveForPOSLogin mirrors auth.pin_badge verifyEmployeeAccess employment checks.
+// employeeActiveForPOSLogin reports whether the person still works here: their
+// open session keeps selling. Who may sign in, open a till or approve is
+// identity.EmploymentWorksTill.
 func employeeActiveForPOSLogin(employmentStatus string) bool {
 	switch strings.ToLower(strings.TrimSpace(employmentStatus)) {
 	case "", "active":
@@ -179,7 +176,7 @@ func filterPosLoginEmployees(employees []types.Employee, linkedPOSAccess func(us
 	seenUsers := make(map[string]bool)
 
 	for _, emp := range employees {
-		if !employeeActiveForPOSLogin(emp.EmploymentStatus) {
+		if !identity.EmploymentWorksTill(emp.EmploymentStatus) {
 			continue
 		}
 

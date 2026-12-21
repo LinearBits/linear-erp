@@ -16,6 +16,11 @@ export function displayChannelName(registerId: string): string {
 
 type DisplayPhase = 'idle' | 'cart' | 'paying' | 'paid';
 
+/** What the shop has on, for the welcome screen to mention. */
+export type DisplayOffer = 'loyalty' | 'gift-cards';
+
+const OFFERS: readonly DisplayOffer[] = ['loyalty', 'gift-cards'];
+
 export interface DisplayLine {
   readonly name: string;
   readonly quantity: number;
@@ -28,6 +33,8 @@ export interface DisplayLine {
 export interface DisplayState {
   readonly registerId: string;
   readonly registerName: string;
+  readonly shopName: string;
+  readonly offers: readonly DisplayOffer[];
   readonly cashierName: string;
   readonly phase: DisplayPhase;
   readonly lines: readonly DisplayLine[];
@@ -90,6 +97,8 @@ export function parseDisplayMessage(raw: unknown): DisplayMessage | null {
     state: {
       registerId,
       registerName: text(s['registerName']),
+      shopName: text(s['shopName']),
+      offers: OFFERS.filter((o) => Array.isArray(s['offers']) && s['offers'].includes(o)),
       cashierName: text(s['cashierName']),
       phase,
       lines: s['lines'].map(parseLine).filter((line): line is DisplayLine => line !== null),

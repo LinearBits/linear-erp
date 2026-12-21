@@ -18,6 +18,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
 vi.mock('@erp-platform/api/client', () => ({
   callErpFunction: vi.fn(),
   fetchEntitiesById: vi.fn(async () => []),
+  fetchErpBootstrap: vi.fn(async () => null),
   listEntities: vi.fn(),
 }));
 vi.mock('@erp/hooks/useErpSession', async (importOriginal) => ({
@@ -85,5 +86,20 @@ describe('SellPanels', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(checkout.dropApproval).not.toHaveBeenCalled();
+  });
+
+  it('leaves the till open when closing it is called off', () => {
+    const { props, onClose } = panels({ kind: 'close' });
+    render(<SellPanels {...props} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(props.onTillClosed).not.toHaveBeenCalled();
+  });
+
+  it('reports the shift just closed, though its till is no longer open', () => {
+    const session = { id: 'sess-1', session_number: 'SES-1', register_name: 'Front' };
+    const { props } = panels({ kind: 'z-report', session });
+    render(<SellPanels {...props} session={null} />);
+    expect(screen.getByRole('dialog', { name: /Z-Report/ })).toBeTruthy();
   });
 });

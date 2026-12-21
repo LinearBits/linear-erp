@@ -6,8 +6,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/LinearBits/linear-erp/internal/domain/events"
 	"github.com/LinearBits/linear-erp/internal/modules/pos/types"
 	"github.com/LinearBits/linear-erp/internal/platform/approval"
+	"github.com/LinearBits/linear-erp/internal/platform/approvalchain"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -204,11 +206,11 @@ func TestRemoteApproval_RejectedHasNoToken(t *testing.T) {
 		t.Fatal(err)
 	}
 	id := created["id"].(string)
-	if _, err := svc.DecideRemoteApproval(remoteApprovalCtx("mgr-1", "manager"), RemoteApprovalDecisionInput{ID: id, Decision: "reject"}); err != nil {
+	if _, err := svc.DecideRemoteApproval(remoteApprovalCtx("mgr-1", "manager"), RemoteApprovalDecisionInput{ID: id, Decision: "reject", Reason: " ten percent at most "}); err != nil {
 		t.Fatal(err)
 	}
 	got, err := svc.ClaimRemoteApproval(cashier, RemoteApprovalClaimInput{ID: id})
-	if err != nil || got["status"] != "rejected" || got["approval_token"] != nil {
+	if err != nil || got["status"] != "rejected" || got["approval_token"] != nil || got["decision_reason"] != "ten percent at most" {
 		t.Fatalf("claim = %v, %v", got, err)
 	}
 }
@@ -259,6 +261,14 @@ func TestRemoteApproval_BoundToRequestedResource(t *testing.T) {
 // cashier has no grant on the approval entity, so this is the only way.
 func TestRemoteApproval_RequesterCancels(t *testing.T) {
 	svc, store := newRemoteApprovalService(t)
+	var closed []string
+	approvalchain.SetPublisher(func(_ context.Context, eventType events.Type, id string, payload map[string]any) error {
+		if eventType == events.ApprovalDecided {
+			closed = append(closed, id+" "+payload["status"].(string))
+		}
+		return nil
+	})
+	t.Cleanup(func() { approvalchain.SetPublisher(nil) })
 	cashier := remoteApprovalCtx("cashier-1", "cashier")
 	manager := remoteApprovalCtx("mgr-1", "manager")
 	request := func() string {
@@ -279,6 +289,10 @@ func TestRemoteApproval_RequesterCancels(t *testing.T) {
 	got, err := svc.ClaimRemoteApproval(cashier, RemoteApprovalClaimInput{ID: id, Cancel: true})
 	if err != nil || got["status"] != "cancelled" || store.rows[id].Status != "cancelled" {
 		t.Fatalf("cancel = %v, %v, stored %q", got, err, store.rows[id].Status)
+	}
+	// Whoever was asked is told it no longer waits.
+	if len(closed) != 1 || closed[0] != id+" cancelled" {
+		t.Fatalf("closed = %v", closed)
 	}
 	if _, err := svc.DecideRemoteApproval(manager, RemoteApprovalDecisionInput{ID: id, Decision: "approve", ApprovalAction: approval.ActionVoidSale, ApprovalResourceID: "sale-1"}); !isAppErr(err, apperr.IsConflict) {
 		t.Fatalf("deciding a cancelled request = %v, want conflict", err)

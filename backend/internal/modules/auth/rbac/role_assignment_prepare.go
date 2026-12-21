@@ -144,6 +144,9 @@ func (s *Service) commitUserRoleAssignment(
 		if prepareErr != nil {
 			return prepareErr
 		}
+		if err := s.carryTillRole(txCtx, mutation.previous, mutation.assignment); err != nil {
+			return err
+		}
 		return s.ensureAssigneeEmployee(txCtx, mutation.assignment)
 	})
 	if err != nil {

@@ -27,6 +27,7 @@ func (p *userLookupPort) FindByID(ctx context.Context, id string) (map[string]an
 		"email":     u.Email,
 		"full_name": u.FullName,
 		"status":    u.Status,
+		"pos_only":  u.PosOnly,
 	}, nil
 }
 

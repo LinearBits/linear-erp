@@ -169,6 +169,9 @@ export function LeaveCard({
           )}
         </div>
       )}
+      {pending && details?.decision === 'none' && details.note && (
+        <p className={cn(chromeText.xs, 'text-ink3')}>{details.note}</p>
+      )}
       {decidable && (
         <div className="flex gap-1">
           <Btn

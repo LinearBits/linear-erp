@@ -39,6 +39,7 @@ func newNotificationService(deps pluginkit.ServiceDeps) *crud.CompositeService {
 		return nil
 	}
 	cfg.BeforeCreate = func(ctx context.Context, data map[string]any) error {
+		addressNotification(ctx, deps, data)
 		applyNotificationPreferences(ctx, deps, data)
 		return nil
 	}
@@ -77,6 +78,10 @@ func normalizeNotificationCreate(data map[string]any) error {
 		return apperr.Forbidden("a notification starts unread")
 	}
 	data["is_read"] = false
+	// The server addresses the row (addressNotification).
+	for _, key := range []string{"profile_id", "source_module", "event_type", "dedupe_key"} {
+		delete(data, key)
+	}
 	delete(data, "read_at")
 	delete(data, "created_at")
 	delete(data, "updated_at")

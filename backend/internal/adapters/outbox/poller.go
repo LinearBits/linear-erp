@@ -11,7 +11,23 @@ import (
 	"github.com/LinearBits/linear-bits/shared/safe"
 )
 
-const defaultPollerMaxBackoffMultiple = 5
+const (
+	defaultPollerMaxBackoffMultiple = 5
+	// writtenPollDelay is how soon after an event is enqueued the poller looks
+	// for it. The enqueuing transaction commits in between; one that takes
+	// longer is found by the next poll, an Interval later.
+	writtenPollDelay = 300 * time.Millisecond
+)
+
+// signalWritten wakes the poller without waiting for it: an idle poller backs
+// off to several Intervals, too long for an approval a cashier stands waiting
+// for. A signal nobody has read yet covers this event too.
+func (o *PostgresOutbox) signalWritten() {
+	select {
+	case o.written <- struct{}{}:
+	default:
+	}
+}
 
 // PollerConfig makes the outbox poller policy explicit without changing its
 // delivery semantics.
@@ -86,6 +102,15 @@ func (o *PostgresOutbox) RunPollerWithConfig(ctx context.Context, bus *events.Bu
 		select {
 		case <-ctx.Done():
 			return
+		case <-o.written:
+			idleInterval = cfg.Interval
+			if cfg.Interval <= writtenPollDelay {
+				continue
+			}
+			if safe.SleepContext(ctx, writtenPollDelay) != nil {
+				return
+			}
+			timer.Reset(0)
 		case <-timer.C:
 			n, err := o.drainAvailableBatches(ctx, bus, cfg.BatchSize)
 			if err != nil {

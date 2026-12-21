@@ -25,6 +25,8 @@ const totals = cartTotals(
 const base = {
   registerId: 'reg-1',
   registerName: 'Front',
+  shopName: 'Corner Shop',
+  offers: ['loyalty'],
   cashierName: 'Mona',
   taxIncluded: false,
   currency: 'USD',

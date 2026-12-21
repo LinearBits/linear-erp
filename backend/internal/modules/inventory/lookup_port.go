@@ -185,9 +185,17 @@ func movedSerials(serials []string) []string {
 	return out
 }
 
-func (p stockPort) AtomicStockUpdate(ctx context.Context, req plugincaps.StockUpdateRequest) (plugincaps.StockUpdateResult, error) {
-	items := make([]types.StockUpdateItem, 0, len(req.Items))
-	for _, it := range req.Items {
+func (p stockPort) CheckSaleStock(ctx context.Context, req plugincaps.StockUpdateRequest) error {
+	return p.svc.CheckSaleStock(ctx, types.AtomicStockUpdateRequest{
+		TenantID: req.TenantID, CompanyID: req.CompanyID, Items: stockUpdateItems(req.Items),
+	})
+}
+
+var _ plugincaps.SaleStockPort = stockPort{}
+
+func stockUpdateItems(lines []plugincaps.StockItem) []types.StockUpdateItem {
+	items := make([]types.StockUpdateItem, 0, len(lines))
+	for _, it := range lines {
 		items = append(items, types.StockUpdateItem{
 			ProductID:        it.ProductID,
 			WarehouseID:      it.WarehouseID,
@@ -202,10 +210,14 @@ func (p stockPort) AtomicStockUpdate(ctx context.Context, req plugincaps.StockUp
 			SerialNumbers:    movedSerials(it.SerialNumbers),
 		})
 	}
+	return items
+}
+
+func (p stockPort) AtomicStockUpdate(ctx context.Context, req plugincaps.StockUpdateRequest) (plugincaps.StockUpdateResult, error) {
 	result, err := p.svc.AtomicStockUpdate(ctx, types.AtomicStockUpdateRequest{
 		TenantID:         req.TenantID,
 		CompanyID:        req.CompanyID,
-		Items:            items,
+		Items:            stockUpdateItems(req.Items),
 		MeasureValuation: req.MeasureValuation,
 		MovedAt:          req.MovedAt,
 	})

@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { ChevronDown, Keyboard, Plus } from 'lucide-react';
+import { ChevronDown, Keyboard, Plus, ShieldCheck } from 'lucide-react';
 import {
   PopoverMenuPanel,
   popoverMenuItemClass,
@@ -10,10 +10,12 @@ import { navigateToAppUrl } from '@/lib/navigation/appRoute';
 import { filterModulesForProductMode } from '@/lib/navigation/productMode';
 import { useAppPathname } from '@/lib/navigation/useAppLocation';
 import { nounInSentence } from '@erp/kit/entity';
+import { formatCount } from '@erp/kit/format';
 import { useErpBootstrap, useErpCan } from '@erp/hooks/useErpSession';
 import { useErpViewerAccess } from '@erp/hooks/useErpViewerAccess';
 import { ERP_MENU, isErpModuleEnabled } from './moduleMenu';
 import { EVERYDAY_SCREENS, screenCreateHref, searchScreens, type ErpScreenEntry } from './screens';
+import { useWaitingApprovals } from './waitingApprovals';
 
 const MAX_ROWS = 10;
 const ERP_MODULES = filterModulesForProductMode(ERP_MENU, 'erp');
@@ -52,9 +54,22 @@ function useCreateActions() {
 /** The ERP's own buttons in the platform header: create a record, and the shortcuts sheet. */
 export function ErpHeaderActions({ onOpenShortcuts }: { readonly onOpenShortcuts: () => void }) {
   const creates = useCreateActions();
+  const waiting = useWaitingApprovals({ poll: true });
+  const total = waiting.reduce((sum, entry) => sum + entry.count, 0);
   const menu = usePopoverMenu({ align: 'right', width: 256 });
   return (
     <div className="flex items-center gap-0.5">
+      {waiting[0] && (
+        <button
+          type="button"
+          title={`Waiting for you: ${waiting.map((entry) => entry.label).join(', ')}`}
+          onClick={() => navigateToAppUrl(waiting[0]!.href)}
+          className={cn(BUTTON, 'text-ink')}
+        >
+          <ShieldCheck aria-hidden="true" className="size-3.5 text-accent" />
+          {formatCount(total)} waiting
+        </button>
+      )}
       {creates.length > 0 && (
         <button
           ref={menu.anchorRef}

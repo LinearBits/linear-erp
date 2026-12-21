@@ -106,6 +106,7 @@ var roleLevelForResolver = map[string]int{
 	"pos_user":          6,
 	"viewer":            7,
 	"read_only":         7,
+	"employee":          7,
 }
 
 // GetEffectiveRoleForUser returns the highest-privilege role for the user from
@@ -115,6 +116,11 @@ var roleLevelForResolver = map[string]int{
 // Update writes the account's profile and settings columns. The password
 // hash is not among them (UpdatePassword): a profile save from a stale
 // in-memory user must never put an old password back.
+//
+// An account an administrator made is linked to a LinearBits profile by its
+// email, so moving it to another email drops that link: the next person to
+// sign in with the new address takes it over. A member who joined by
+// invitation keeps their account whatever its email.
 func (r *postgresUserRepository) Update(ctx context.Context, u *types.User) error {
 	args := []any{
 		u.ID, nullString(u.TenantID), u.Email, u.FullName, u.Status,
@@ -146,6 +152,7 @@ func (r *postgresUserRepository) Update(ctx context.Context, u *types.User) erro
 		page_visits=$40, table_columns=$41, pos_config=$42, app_id=$43, is_verified=$44, is_service=$45, collaborator_role=$46,
 		password_reset_token=$47, password_reset_expires=$48, password_last_changed=$49, must_change_password=$50,
 		view_preferences=$51, app_settings=$52, email_preferences=$53,
+		pad_profile_id=CASE WHEN linearbits_member OR lower(email)=lower($3) THEN pad_profile_id END,
 		updated_at=$54
 	WHERE %s`, where)
 	_, err := r.querier(ctx).Exec(ctx, q, args...)

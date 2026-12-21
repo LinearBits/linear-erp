@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { EmployeeAccessActions, posPinProblem } from './EmployeeAccessSheets';
+import { posPinProblem } from '@erp/kit/posPin';
+import { EmployeeAccessActions } from './EmployeeAccessSheets';
 
 const { callErpFunction } = vi.hoisted(() => ({
   callErpFunction: vi.fn<(name: string, body: Record<string, unknown>) => Promise<unknown>>(),
@@ -49,6 +51,7 @@ describe('EmployeeAccessActions', () => {
         record={record}
         name="Ana"
         canSetPin
+        canManageTill={false}
         canLinkLogin={false}
         onChanged={vi.fn()}
       />,
@@ -66,6 +69,25 @@ describe('EmployeeAccessActions', () => {
     );
   });
 
+  it('sends whoever runs the till to the till’s own staff page', () => {
+    render(
+      <MemoryRouter>
+        <EmployeeAccessActions
+          record={record}
+          name="Ana"
+          canSetPin
+          canManageTill
+          canLinkLogin={false}
+          onChanged={vi.fn()}
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('link', { name: 'Till access' }).getAttribute('href')).toBe(
+      '/erp/pos/staff?person=emp-1',
+    );
+    expect(screen.queryByRole('button', { name: /set pos pin/i })).toBeNull();
+  });
+
   it('links a login to the employee', async () => {
     callErpFunction.mockResolvedValue({ user: {} });
     const onChanged = vi.fn();
@@ -74,6 +96,7 @@ describe('EmployeeAccessActions', () => {
         record={record}
         name="Ana"
         canSetPin={false}
+        canManageTill={false}
         canLinkLogin
         onChanged={onChanged}
       />,
@@ -97,6 +120,7 @@ describe('EmployeeAccessActions', () => {
         record={record}
         name="Ana"
         canSetPin={false}
+        canManageTill={false}
         canLinkLogin={false}
         onChanged={vi.fn()}
       />,

@@ -43,17 +43,25 @@ const (
 		'manager', 'supervisor', 'cashier', 'sales_rep', 'inventory_staff', 'inventory_clerk', 'inventory_manager'`
 )
 
+// neverGrantedSQL is true when the person's account (u) was never given a role
+// in the workspace. Only then does the HR record's pos_role say what they may
+// do at the till.
+const neverGrantedSQL = `NOT EXISTS (
+			SELECT 1 FROM user_roles ur WHERE ur.auth_user_id = u.id AND ur.tenant_id = u.tenant_id
+		)`
+
 // posRoleTierSQL maps an employee to the PIN role tier: pos_admin, supervisor
-// or cashier. The tier is the higher of the employee's HR pos_role and the
-// person's account role in that company (u and e are the users and employees
-// rows of the query): a company admin whose HR record says "manager" keeps admin
-// tools at the till, and a manager assigned per company approves as one.
-// It compares the role trimmed and lower-cased, as activeEmployeeSQL does.
+// or cashier. The account's role in that company decides it (u and e are the
+// users and employees rows of the query). The HR record's pos_role is a copy
+// made when the person joined: reading it as a rank of its own kept a demoted
+// manager approving at the till. For an account with a role it only lets the
+// person in, as a cashier. It compares the role trimmed and lower-cased, as
+// activeEmployeeSQL does.
 var posRoleTierSQL = `CASE
-	WHEN LOWER(TRIM(COALESCE(e.pos_role, ''))) IN ('platform_admin', 'tenant_admin', 'company_admin', 'admin')
-		OR ` + accountRoleInSQL(posAdminRolesSQL) + ` THEN 'pos_admin'
-	WHEN LOWER(TRIM(COALESCE(e.pos_role, ''))) IN (` + posSupervisorRolesSQL + `)
-		OR ` + accountRoleInSQL(posSupervisorRolesSQL) + ` THEN 'supervisor'
+	WHEN ` + accountRoleInSQL(posAdminRolesSQL) + `
+		OR (` + neverGrantedSQL + ` AND LOWER(TRIM(COALESCE(e.pos_role, ''))) IN (` + posAdminRolesSQL + `)) THEN 'pos_admin'
+	WHEN ` + accountRoleInSQL(posSupervisorRolesSQL) + `
+		OR (` + neverGrantedSQL + ` AND LOWER(TRIM(COALESCE(e.pos_role, ''))) IN (` + posSupervisorRolesSQL + `)) THEN 'supervisor'
 	ELSE 'cashier'
 END`
 
@@ -72,13 +80,36 @@ const accountRoleNameSQL = `COALESCE((
 		ORDER BY (COALESCE(ur.company_id, '') = '') LIMIT 1
 	), '')`
 
-// activeEmployeeSQL restricts e to employees that may sign in at a till: active,
-// with a POS staff role on the HR record or on the account in that company (the
-// roster the terminal lists, pos isPosTerminalStaffRole and auth posAllowedRoles).
+// accountRoleTypeSQL is the built-in role type of that same assignment, empty
+// without one: the tier alone calls a manager "supervisor" on the till's own
+// list of staff.
+const accountRoleTypeSQL = `COALESCE((
+		SELECT LOWER(COALESCE(NULLIF(ur.base_role_type, ''), ur.role_type, '')) FROM user_roles ur
+		WHERE ur.auth_user_id = u.id AND ur.tenant_id = u.tenant_id AND ur.deleted_at IS NULL
+			AND COALESCE(ur.is_active, true)
+			AND LOWER(COALESCE(NULLIF(ur.status, ''), 'active')) = 'active'
+			AND (ur.valid_from IS NULL OR ur.valid_from <= NOW())
+			AND (ur.expires_at IS NULL OR ur.expires_at > NOW())
+			AND (COALESCE(ur.company_id, '') = '' OR ur.company_id = e.company_id)
+		ORDER BY (COALESCE(ur.company_id, '') = '') LIMIT 1
+	), '')`
+
+// tillRoleSQL is the role the till names a person by: the account's when that
+// role works a till, else what the HR record admits them as.
+var tillRoleSQL = `CASE
+	WHEN ` + accountRoleTypeSQL + ` IN (` + posAdminRolesSQL + `, ` + posStaffRolesSQL + `) THEN ` + accountRoleTypeSQL + `
+	WHEN ` + neverGrantedSQL + ` THEN LOWER(TRIM(COALESCE(e.pos_role, '')))
+	ELSE 'cashier'
+END`
+
+// activeEmployeeSQL restricts e to employees that may sign in at a till: working
+// (identity.EmploymentWorksTill), with a POS staff role on the HR record or on
+// the account in that company (the roster the terminal lists, pos
+// isPosTerminalStaffRole and auth posAllowedRoles).
 // Without the role check a viewer or an accountant with a PIN signed in at the
 // till as a cashier. u must be the employee's account.
 var activeEmployeeSQL = `e.deleted_at IS NULL
-	AND LOWER(COALESCE(e.employment_status, 'active')) = 'active'
+	AND ` + identity.EmploymentWorksTillSQL("e.employment_status") + `
 	AND (LOWER(TRIM(COALESCE(e.pos_role, ''))) IN (` + posStaffRolesSQL + `)
 		OR ` + accountRoleInSQL(posStaffRolesSQL) + `)`
 

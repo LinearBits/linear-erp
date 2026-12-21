@@ -37,6 +37,7 @@ import {
   Tags,
   TrendingUp,
   Upload,
+  Users,
   Wallet,
   WandSparkles,
 } from 'lucide-react';
@@ -306,6 +307,7 @@ const menus: readonly ErpModuleMenu[] = [
         icon: ReceiptText,
         backendModules: ['sales'],
       },
+      { path: 'staff', title: 'Till staff', permission: 'pos:manage', icon: Users },
       {
         path: 'devices',
         title: 'Device pairing',
@@ -430,12 +432,12 @@ const menus: readonly ErpModuleMenu[] = [
     order: 80,
     backendModules: [],
     pages: [
-      { path: '', title: 'Dashboard', icon: House },
-      { path: 'editor', title: 'Studio', icon: PenTool },
-      { path: 'templates', title: 'Templates', icon: LayoutTemplate },
-      { path: 'labels', title: 'Labels', icon: Tag },
-      { path: 'products', title: 'Products', icon: Package },
-      { path: 'export', title: 'Print & export', icon: Printer },
+      { path: '', title: 'Dashboard', permission: 'products:view', icon: House },
+      { path: 'editor', title: 'Studio', permission: 'products:view', icon: PenTool },
+      { path: 'templates', title: 'Templates', permission: 'products:view', icon: LayoutTemplate },
+      { path: 'labels', title: 'Labels', permission: 'products:view', icon: Tag },
+      { path: 'products', title: 'Products', permission: 'products:view', icon: Package },
+      { path: 'export', title: 'Print & export', permission: 'products:view', icon: Printer },
     ],
   },
   {
@@ -554,7 +556,7 @@ const menus: readonly ErpModuleMenu[] = [
         icon: PackageSearch,
         backendModules: ['reports'],
       },
-      { path: 'compose', title: 'New document', icon: FilePlus2 },
+      { path: 'compose', title: 'New document', permission: 'invoice:create', icon: FilePlus2 },
       {
         path: 'coupon-usage',
         title: 'Coupon usage',

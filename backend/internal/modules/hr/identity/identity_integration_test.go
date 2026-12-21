@@ -64,6 +64,28 @@ func TestEmployeeAccountsPostgres(t *testing.T) {
 	if err != nil || len(staff) != 1 || staff[0].UserID != cashier || staff[0].PINHash != "pin-hash" || staff[0].BadgeID != "B-1" {
 		t.Fatalf("till staff = %+v, %v; want only the active cashier", staff, err)
 	}
+	if staff[0].LastPOSLoginAt != nil {
+		t.Fatalf("last till sign-in = %v before any", staff[0].LastPOSLoginAt)
+	}
+	edited := func() (at time.Time) {
+		t.Helper()
+		if err := pool.QueryRow(ctx, `SELECT updated_at FROM employees WHERE id = $1`, cashierEmployee).Scan(&at); err != nil {
+			t.Fatal(err)
+		}
+		return at
+	}
+	before := edited()
+	if err := p.RecordTillSignIn(ctx, tenantID, cashierEmployee); err != nil {
+		t.Fatal(err)
+	}
+	// Signing in is no edit: somebody with the record open can still save it.
+	if after := edited(); !after.Equal(before) {
+		t.Fatalf("a till sign-in moved updated_at from %v to %v", before, after)
+	}
+	staff, err = p.TillStaff(ctx, plugincaps.TillStaffQuery{TenantID: tenantID, CompanyID: companyID, UserID: cashier})
+	if err != nil || len(staff) != 1 || staff[0].LastPOSLoginAt == nil {
+		t.Fatalf("after a till sign-in = %+v, %v", staff, err)
+	}
 	if other, err := p.TillStaff(ctx, plugincaps.TillStaffQuery{TenantID: tenantID, CompanyID: otherCompany}); err != nil || len(other) != 0 {
 		t.Fatalf("another company's till staff = %+v, %v", other, err)
 	}

@@ -181,7 +181,7 @@ const menus: readonly ErpModuleMenu[] = [
     order: 10,
     backendModules: ['accounting'],
     pages: [
-      { path: '', title: 'Overview', icon: LayoutDashboard },
+      { path: '', title: 'Overview', permission: 'reports:view', icon: LayoutDashboard },
       {
         path: 'statements',
         title: 'Financial statements',

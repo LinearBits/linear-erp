@@ -1,5 +1,7 @@
 package authcore
 
+import "github.com/LinearBits/linear-erp/internal/platform/rolelevel"
+
 // viewerRole grants ActionView (and export where the frontend viewer role exports)
 // on the cross-module read set declared in permissionConstants.ts viewer.
 // Broader than readOnlyRole; kept separate so viewer API access matches FE grants.
@@ -56,6 +58,38 @@ func viewerRole() *RolePermissions {
 			"forecastmodels":      view,
 			"forecastpredictions": view,
 		}, sessionInfraView()),
+	}
+}
+
+// The generated catalog carries its own copy of the role ranks.
+func init() {
+	generatedRoleHierarchy[rolelevel.Employee] = rolelevel.AssignmentLevel(rolelevel.Employee)
+}
+
+// employeeRole is a member of staff with nothing to run in the ERP. Their own
+// hours, shifts, leave and payslips come from the self-service functions
+// (getMy*, createLeaveRequest, clockAttendance), which answer for the caller's
+// record alone and ask for no grant. Beside those they get what a leave request
+// is filled in from, tasks given to them, and the knowledge base. They never
+// read customers, sales, suppliers, money, or anybody else's staff record.
+func employeeRole() *RolePermissions {
+	view := map[Action]bool{ActionView: true}
+	return &RolePermissions{
+		Name: "employee",
+		Permissions: map[string]map[Action]bool{
+			"company":         view,
+			"companysettings": view,
+			"module":          view,
+			"tenantmodule":    view,
+			"plugins":         view,
+			"notification":    {ActionView: true, ActionEdit: true, ActionCreate: true, ActionDelete: true},
+			"auditlog":        {ActionCreate: true},
+			"task":            view,
+			"comment":         {ActionView: true, ActionCreate: true, ActionDelete: true},
+			"knowledgebase":   view,
+			"kbbookmark":      view,
+			"ai":              view,
+		},
 	}
 }
 

@@ -10,6 +10,7 @@ import {
   Smartphone,
   Store,
   Table2,
+  Users,
 } from 'lucide-react';
 import { Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
@@ -76,6 +77,12 @@ const LINKS: readonly SettingsLink[] = [
     label: 'Kitchen display',
     description: 'Station queue for kitchen, grill, bar and pastry orders.',
     icon: ChefHat,
+  },
+  {
+    to: erpModulePath('pos', 'staff'),
+    label: 'Till staff',
+    description: 'Who can open the till: PINs, roles, badges and registers.',
+    icon: Users,
   },
   {
     to: erpModulePath('pos', 'devices'),

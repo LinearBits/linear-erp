@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { verifyGiftCard } from '../lib/posApi';
-import { GiftCardForm } from './PaymentParts';
+import { GiftCardForm, ReceiptView } from './PaymentParts';
 
 vi.mock('../lib/posApi', async (actual) => {
   const real = await actual<typeof import('../lib/posApi')>();
@@ -61,5 +61,36 @@ describe('GiftCardForm', () => {
     fireEvent.change(amount, { target: { value: '10.25' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add gift card' }));
     expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ amount: 10.25 }));
+  });
+});
+
+describe('ReceiptView for a sale taken without a connection', () => {
+  afterEach(cleanup);
+
+  it('says it is saved, keeps the change in sight, and offers no printed copy yet', () => {
+    render(
+      <ReceiptView
+        currency="USD"
+        receipt={{
+          saleId: '',
+          invoiceNumber: '',
+          subtotal: 30,
+          discount: 0,
+          tax: 0,
+          total: 30,
+          tenders: [{ label: 'Cash', amount: 50 }],
+          change: 20,
+          lines: [{ name: 'Cola', quantity: 2, amount: 30 }],
+          customer: 'Walk-in customer',
+          warnings: [],
+          offline: true,
+        }}
+      />,
+    );
+    const status = screen.getByRole('status');
+    expect(status.textContent).toContain('Sale saved on this device');
+    expect(status.textContent).toContain('$20.00');
+    expect(screen.getByText(/sent by itself once it is back/)).toBeTruthy();
+    expect(screen.queryByText('Printed receipt')).toBeNull();
   });
 });

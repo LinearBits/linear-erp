@@ -41,10 +41,10 @@ const STATUS: Readonly<
     { readonly label: string; readonly tone: 'good' | 'bad' | 'warn' | 'default' }
   >
 > = {
-  pending: { label: 'Pending', tone: 'warn' },
-  syncing: { label: 'Syncing', tone: 'warn' },
-  conflict: { label: 'Conflict', tone: 'bad' },
-  synced: { label: 'Synced', tone: 'good' },
+  pending: { label: 'Waiting', tone: 'warn' },
+  syncing: { label: 'Sending', tone: 'warn' },
+  conflict: { label: 'Refused', tone: 'bad' },
+  synced: { label: 'Sent', tone: 'good' },
   discarded: { label: 'Discarded', tone: 'default' },
 };
 
@@ -106,7 +106,7 @@ export function OfflineQueueSheet({
 
   useEffect(() => {
     void reload().catch((err: unknown) =>
-      setError(errorText(err, 'Could not read the offline queue.')),
+      setError(errorText(err, 'Could not read the offline sales.')),
     );
   }, [reload]);
 
@@ -144,7 +144,7 @@ export function OfflineQueueSheet({
       toast.push(summary.message, summary.tone);
       synced.current = true;
     } catch (err) {
-      setError(errorText(err, 'Could not sync offline queue.'));
+      setError(errorText(err, 'Could not send the offline sales.'));
     } finally {
       setSyncing(false);
     }
@@ -241,8 +241,8 @@ export function OfflineQueueSheet({
     <Sheet
       open
       onClose={() => guard(onClose)}
-      title="Offline queue"
-      subtitle="Transactions saved on this device when the network drops"
+      title="Offline sales"
+      subtitle="Sales and refunds taken without a connection. They are sent by themselves once it is back."
       footer={
         <>
           <Btn variant="quiet" onClick={() => guard(onClose)}>
@@ -255,7 +255,11 @@ export function OfflineQueueSheet({
             disabled={pendingCount === 0}
             onClick={() => void syncAll()}
           >
-            {syncing ? 'Syncing…' : `Sync pending (${formatCount(pendingCount)})`}
+            {syncing
+              ? 'Sending…'
+              : pendingCount > 0
+                ? `Send now (${formatCount(pendingCount)})`
+                : 'All sent'}
           </Btn>
         </>
       }
@@ -268,10 +272,10 @@ export function OfflineQueueSheet({
             ) : (
               <CloudOff className="size-4 text-warn" aria-hidden="true" />
             )}
-            {online ? 'Online — ready to replay queued entries' : 'Offline — capturing locally'}
+            {online ? 'Connected' : 'No connection: kept on this device'}
           </span>
           <Chip tone={pendingCount > 0 ? 'warn' : 'good'} icon={null}>
-            {`${formatCount(entries.length)} total`}
+            {pendingCount > 0 ? `${formatCount(pendingCount)} waiting` : 'All sent'}
           </Chip>
         </div>
         {error && <ErpFormError>{error}</ErpFormError>}
@@ -279,14 +283,14 @@ export function OfflineQueueSheet({
           <EmptyState
             className="py-8"
             icon={<CheckCircle2 />}
-            title="No offline transactions queued"
-            hint="If the connection drops during checkout or a refund, the till stores it here and replays it with its original idempotency key."
+            title="Nothing was taken offline"
+            hint="If the connection drops during a sale or a refund, the till keeps it here and sends it once, when the connection is back."
           />
         ) : (
           <ul
             ref={listRef}
             tabIndex={-1}
-            aria-label="Queued transactions"
+            aria-label="Offline sales"
             className="flex flex-col gap-2 outline-none"
           >
             {entries.map((entry) => (
@@ -304,12 +308,14 @@ export function OfflineQueueSheet({
                 </div>
                 <div className={cn(chromeText.xs, 'flex flex-wrap gap-x-3 text-ink3 tabular-nums')}>
                   <span>{formatMoney(entry.amount, entry.currency || undefined)}</span>
-                  <span>{`Attempts: ${formatCount(entry.attempts)}`}</span>
+                  {entry.attempts > 1 && entry.status !== 'synced' && (
+                    <span>{`Tried ${formatCount(entry.attempts)} times`}</span>
+                  )}
                   <span>
                     {formatDateTime(entry.createdAt) ? <Timestamp value={entry.createdAt} /> : '—'}
                   </span>
                 </div>
-                {entry.lastError && (
+                {entry.lastError && (online || entry.status !== 'pending') && (
                   <p className={cn(chromeText.xs, 'flex items-start gap-1.5 text-bad')}>
                     <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
                     {entry.lastError}

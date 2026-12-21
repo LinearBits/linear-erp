@@ -225,7 +225,7 @@ export function EditAssignmentSheet({
             row.roleId
               ? 'A custom role. Give a different role from “Give someone a role”.'
               : mayChangeRole
-                ? 'Roles below your own.'
+                ? (roles.find((r) => r.value === role)?.hint ?? 'Roles below your own.')
                 : 'Your role cannot change this one.'
           }
         >

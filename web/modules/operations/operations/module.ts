@@ -21,18 +21,21 @@ export default defineModule({
     {
       path: '',
       title: 'Overview',
+      permission: 'approvalworkflow:view',
       icon: LayoutDashboard,
       load: () => import('./pages/OperationsHubPage'),
     },
     {
       path: 'inbox',
       title: 'Approvals inbox',
+      permission: 'approvalworkflow:view',
       icon: Inbox,
       load: () => import('./pages/ApprovalsInboxPage'),
     },
     {
       path: 'import-wizard',
       title: 'Import wizard',
+      permission: 'importhistory:view',
       icon: Upload,
       load: () => import('./pages/ImportWizardPage'),
     },
@@ -46,6 +49,7 @@ export default defineModule({
     {
       path: 'export',
       title: 'Export data',
+      permission: 'reports:view',
       icon: FileDown,
       load: () => import('./pages/ExportCenterPage'),
     },

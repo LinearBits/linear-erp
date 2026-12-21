@@ -10,13 +10,17 @@ vi.mock('@erp-platform/api/client', () => ({
   listEntities: vi.fn(),
   fetchEntitiesById: vi.fn(),
 }));
-vi.mock('@erp/hooks/useErpSession', () => ({ useErpCan: () => () => true }));
+vi.mock('../lib/tillStaff', () => ({
+  fetchTillApprovers: () =>
+    Promise.resolve([{ employeeId: 'emp-mona', name: 'Mona', role: 'Manager' }]),
+}));
 
 const need: ApprovalNeed = {
   action: 'apply_discount',
   resourceId: 'sess-1',
   amount: 12.5,
-  message: 'a 25.00% discount is over your 10% limit; it needs approval',
+  discountPct: 25,
+  message: 'a 25% discount is over your 10% limit; it needs approval',
   refused: false,
   tokenField: 'discount_approval_token',
   title: 'Discount over the limit',
@@ -65,6 +69,7 @@ describe('ManagerApproval', () => {
       approval_action: 'apply_discount',
       approval_resource_id: 'sess-1',
       approval_amount: 12.5,
+      approval_discount_pct: 25,
       metadata: { register_id: 'reg-1', register_name: 'Front till', reason: 'Regular customer' },
     });
     expect(screen.getByText(/Waiting for a manager/)).toBeTruthy();
@@ -118,14 +123,38 @@ describe('ManagerApproval', () => {
       await Promise.resolve();
     });
     view.unmount();
-    expect(call).toHaveBeenLastCalledWith('claimPosRemoteApproval', { id: 'apr-2', cancel: true });
+    expect(call).toHaveBeenLastCalledWith(
+      'claimPosRemoteApproval',
+      { id: 'apr-2', cancel: true },
+      undefined,
+      { keepalive: true },
+    );
+  });
+
+  it('withdraws the request when the till’s page closes', async () => {
+    call.mockResolvedValue({ id: 'apr-5', status: 'pending' });
+    render(<ManagerApproval need={need} session={session} money={money} onApproved={vi.fn()} />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Ask a manager' }));
+      await Promise.resolve();
+    });
+    window.dispatchEvent(new Event('pagehide'));
+    expect(call).toHaveBeenLastCalledWith(
+      'claimPosRemoteApproval',
+      { id: 'apr-5', cancel: true },
+      undefined,
+      { keepalive: true },
+    );
+    const calls = call.mock.calls.length;
+    cleanup();
+    expect(call).toHaveBeenCalledTimes(calls);
   });
 
   it('says so when the manager turns it down', async () => {
     call.mockImplementation(async (name: string) =>
       name === 'requestPosRemoteApproval'
         ? { id: 'apr-3', status: 'pending' }
-        : { status: 'rejected', approved_by_name: 'Mona' },
+        : { status: 'rejected', approved_by_name: 'Mona', decision_reason: 'Ten percent at most' },
     );
     render(<ManagerApproval need={need} session={session} money={money} onApproved={vi.fn()} />);
     await act(async () => {
@@ -135,34 +164,48 @@ describe('ManagerApproval', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1500);
     });
-    expect(screen.getByText('Mona turned it down.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Ask again' })).toBeTruthy();
+    expect(screen.getByText('Mona turned it down: “Ten percent at most”')).toBeTruthy();
+    // Answered: nothing is left to withdraw when the till moves on.
+    const calls = call.mock.calls.length;
+    cleanup();
+    expect(call).toHaveBeenCalledTimes(calls);
   });
 
-  it('approves with a manager’s email and password, and never keeps the password', async () => {
+  it('takes a PIN while a request is still out, and withdraws the request', async () => {
     const onApproved = vi.fn();
-    call.mockResolvedValue({ success: true, data: { verified: true, approval_token: 'tok-9' } });
-    render(<ManagerApproval need={need} session={session} money={money} onApproved={onApproved} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Email and password' }));
-    fireEvent.change(screen.getByLabelText("Manager's email"), {
-      target: { value: 'mona@nile.example' },
+    call.mockImplementation(async (name: string) => {
+      if (name === 'requestPosRemoteApproval') return { id: 'apr-1', status: 'pending' };
+      if (name === 'verifyEmployeePIN') return { approval_token: 'tok-pin' };
+      return { status: 'pending' };
     });
-    const password = screen.getByLabelText('Password');
-    fireEvent.change(password, { target: { value: 's3cret' } });
+    const { unmount } = render(
+      <ManagerApproval need={need} session={session} money={money} onApproved={onApproved} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Ask remotely' }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Ask a manager' }));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Manager PIN' }));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(screen.getByText(/request you sent still waits/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: /Mona/ }));
+    fireEvent.change(screen.getByLabelText('Their PIN'), { target: { value: '4321' } });
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
-      await Promise.resolve();
+      await vi.advanceTimersByTimeAsync(0);
     });
-    expect(call).toHaveBeenCalledWith('verifyManagerCredentials', {
-      email: 'mona@nile.example',
-      password: 's3cret',
-      approver_role_filter: 'approver',
-      approval_action: 'apply_discount',
-      approval_resource_id: 'sess-1',
-      approval_amount: 12.5,
-    });
-    expect(onApproved).toHaveBeenCalledWith('tok-9');
-    expect((password as HTMLInputElement).value).toBe('');
+    expect(onApproved).toHaveBeenCalledExactlyOnceWith('tok-pin');
+    unmount();
+    expect(call).toHaveBeenLastCalledWith(
+      'claimPosRemoteApproval',
+      { id: 'apr-1', cancel: true },
+      undefined,
+      { keepalive: true },
+    );
   });
 
   it('approves with a PIN without submitting the form the panel sits in', async () => {
@@ -174,14 +217,32 @@ describe('ManagerApproval', () => {
         <ManagerApproval need={need} session={session} money={money} onApproved={onApproved} />
       </form>,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Manager PIN' }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Manager PIN' }));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(screen.getByRole('radio', { name: /Mona/ }).getAttribute('aria-checked')).toBe('true');
+    expect(screen.queryByText('Email and password')).toBeNull();
     fireEvent.change(screen.getByLabelText('Their PIN'), { target: { value: '4321' } });
     const approve = screen.getByRole('button', { name: 'Approve' });
     await act(async () => {
       fireEvent.submit(approve.closest('form') as HTMLFormElement);
       await Promise.resolve();
     });
+    expect(call).toHaveBeenCalledWith('verifyEmployeePIN', {
+      employee_id: 'emp-mona',
+      pin: '4321',
+      approver_role_filter: 'approver',
+      approval_action: 'apply_discount',
+      approval_resource_id: 'sess-1',
+      approval_amount: 12.5,
+      approval_discount_pct: 25,
+    });
     expect(onApproved).toHaveBeenCalledWith('tok-7');
     expect(outer).not.toHaveBeenCalled();
+    // A refused approval asks again the same way, without choosing it again.
+    cleanup();
+    render(<ManagerApproval need={need} session={session} money={money} onApproved={onApproved} />);
+    expect(screen.getByLabelText('Their PIN')).toBeTruthy();
   });
 });

@@ -222,7 +222,7 @@ func resolveDataScopeType(ctx context.Context, scope tenant.Scope) string {
 		return "company"
 	}
 	switch strings.ToLower(strings.TrimSpace(scope.Role)) {
-	case "sales_rep", "cashier":
+	case "sales_rep", "cashier", "employee":
 		return "own"
 	case "viewer", "read_only", "customer":
 		return "company"

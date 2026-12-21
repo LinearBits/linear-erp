@@ -130,7 +130,7 @@ func (s *DefaultService) salesOrderApprovalReasons(ctx context.Context, order ma
 			overCap := money.ToMinor(discount, d) > money.ToMinor(gross*limits.MaxDiscountPercent/100, d) ||
 				maxLinePct > limits.MaxDiscountPercent+discountPctEpsilon
 			if overCap && !EvaluateSalesDiscountApprovalStrict(ctx, pct, role, conv.ToFloat64(order["total"])).AutoApprove {
-				reasons = append(reasons, fmt.Sprintf("a %.2f%% discount is above your %.2f%% limit", pct, limits.MaxDiscountPercent))
+				reasons = append(reasons, fmt.Sprintf("a %s%% discount is above your %s%% limit", percentText(pct), percentText(limits.MaxDiscountPercent)))
 			}
 		}
 	}

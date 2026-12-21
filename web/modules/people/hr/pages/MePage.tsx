@@ -10,6 +10,7 @@ import { ErpColumns, ErpGrid, ErpStack } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Monogram } from '@erp/components/CommerceBlocks';
 import { LoadFailed } from '@erp/components/HubParts';
+import { useErpCan } from '@erp/hooks/useErpSession';
 import { useBackendModuleOn } from '@erp/components/ErpRegistry';
 import { profileLink } from '../links';
 import { readMyProfile } from '../lib/selfService';
@@ -41,6 +42,7 @@ const MY_KEYS = [
  */
 export default function MePage() {
   const on = useBackendModuleOn();
+  const can = useErpCan();
   const [pinOpen, setPinOpen] = useState(false);
   const profile = useErpResource('hr:my-profile', async (signal) =>
     readMyProfile(await callErpFunction<unknown>('getMyEmployeeProfile', {}, signal)),
@@ -60,9 +62,11 @@ export default function MePage() {
       description="Your own time clock, leave, shifts, payslips, reviews, and training."
       actions={
         <>
-          <Btn size="sm" variant="quiet" onClick={() => setPinOpen(true)}>
-            Change POS PIN
-          </Btn>
+          {can('sale:create') && (
+            <Btn size="sm" variant="quiet" onClick={() => setPinOpen(true)}>
+              Change POS PIN
+            </Btn>
+          )}
           <RefreshButton
             loading={profile.loading}
             onClick={refresh}
@@ -108,9 +112,11 @@ export default function MePage() {
                   .join(' · ') || 'Employee'}
               </p>
             </div>
-            <ButtonLink to={profileLink(me.id)} icon={<UserRound className="size-3.5" />}>
-              Full profile
-            </ButtonLink>
+            {can('employees:view') && (
+              <ButtonLink to={profileLink(me.id)} icon={<UserRound className="size-3.5" />}>
+                Full profile
+              </ButtonLink>
+            )}
           </section>
 
           <ErpColumns template="minmax(18rem, 24rem) minmax(0, 1fr)">

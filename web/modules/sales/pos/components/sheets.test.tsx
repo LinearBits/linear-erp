@@ -12,6 +12,13 @@ import { ProductSearch } from './ProductSearch';
 import { PanelGuard } from './TillPanels';
 import { CashSheet } from './TillSheets';
 
+vi.mock('./ApproverPicker', () => ({
+  ApproverPicker: ({ onChange }: { onChange: (id: string) => void }) => (
+    <button type="button" onClick={() => onChange('emp-mona')}>
+      Mona
+    </button>
+  ),
+}));
 vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: vi.fn(),
   useErpResource: () => ({
@@ -26,6 +33,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
 vi.mock('@erp-platform/api/client', () => ({
   callErpFunction: vi.fn(),
   fetchEntitiesById: vi.fn(async () => []),
+  fetchErpBootstrap: vi.fn(async () => null),
   listEntities: vi.fn(),
 }));
 vi.mock('@erp/hooks/useErpSession', async (importOriginal) => ({
@@ -586,13 +594,9 @@ describe('CloseTillSheet', () => {
     expect(
       counted.closest('form')!.contains(panel.getByRole('button', { name: 'Ask a manager' })),
     ).toBe(false);
-    fireEvent.click(panel.getByRole('button', { name: 'Email and password' }));
-    fireEvent.change(panel.getByLabelText("Manager's email"), {
-      target: { value: 'manager@example.test' },
-    });
-    fireEvent.change(panel.getByLabelText('Password', { exact: true }), {
-      target: { value: 'test-password' },
-    });
+    fireEvent.click(panel.getByRole('button', { name: 'Manager PIN' }));
+    fireEvent.click(panel.getByRole('button', { name: 'Mona' }));
+    fireEvent.change(panel.getByLabelText('Their PIN'), { target: { value: '4321' } });
     fireEvent.submit(panel.getByRole('button', { name: 'Approve' }).closest('form')!);
     await settle();
     expect(call).toHaveBeenLastCalledWith('sessionOperations', {

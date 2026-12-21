@@ -119,5 +119,6 @@ func (o *PostgresOutbox) enqueueRows(ctx context.Context, batch []events.Event) 
 		slog.Int("events", n),
 		slog.Int64("stored", tag.RowsAffected()),
 	)
+	o.signalWritten()
 	return nil
 }

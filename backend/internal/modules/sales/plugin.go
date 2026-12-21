@@ -159,6 +159,7 @@ var salesManifest = pluginkit.New("sales").
 	Functions(
 		"getSaleTaxRates",
 		"getShopSetupStatus",
+		"checkSaleApproval",
 		"processSaleTransaction",
 		"processVoidTransaction",
 		"settleCustomerDue",

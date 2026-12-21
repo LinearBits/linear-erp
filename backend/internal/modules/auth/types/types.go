@@ -164,6 +164,9 @@ type ApprovalTarget struct {
 	ApprovalAction     string   `json:"approval_action"`
 	ApprovalResourceID string   `json:"approval_resource_id"`
 	ApprovalAmount     *float64 `json:"approval_amount"`
+	// ApprovalDiscountPct is how deep a discount cuts, to tell an approver whose
+	// own limit is lower before the sale does.
+	ApprovalDiscountPct *float64 `json:"approval_discount_pct,omitempty"`
 }
 
 type VerifyEmployeePINRequest struct {
@@ -317,8 +320,10 @@ type UserRoleRecord struct {
 
 // CreatePosStaffRequest creates a till-only POS employee with PIN/badge access
 // and optional location (warehouse) or register restrictions, without granting
-// back-office ERP system login.
+// back-office ERP system login. EmployeeID gives the access to somebody who is
+// already on the staff list; FullName is then not needed.
 type CreatePosStaffRequest struct {
+	EmployeeID          string   `json:"employee_id,omitempty"`
 	FullName            string   `json:"full_name"`
 	PIN                 string   `json:"pin"`
 	BadgeID             string   `json:"badge_id,omitempty"`
@@ -338,4 +343,19 @@ type CreatePosStaffResponse struct {
 	AllowedWarehouseIDs []string `json:"allowed_warehouse_ids,omitempty"`
 	AllowedRegisterIDs  []string `json:"allowed_register_ids,omitempty"`
 	PosOnly             bool     `json:"pos_only"`
+}
+
+// UpdatePosStaffRequest changes what one person may do at the till. A field
+// left out stays as it is; an empty badge or list clears it.
+type UpdatePosStaffRequest struct {
+	EmployeeID          string    `json:"employee_id"`
+	POSRole             *string   `json:"pos_role,omitempty"`
+	BadgeID             *string   `json:"badge_id,omitempty"`
+	AllowedWarehouseIDs *[]string `json:"allowed_warehouse_ids,omitempty"`
+	AllowedRegisterIDs  *[]string `json:"allowed_register_ids,omitempty"`
+}
+
+// RemovePosStaffRequest takes away one person's till sign-in.
+type RemovePosStaffRequest struct {
+	EmployeeID string `json:"employee_id"`
 }

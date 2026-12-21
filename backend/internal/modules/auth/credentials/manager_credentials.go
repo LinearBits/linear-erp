@@ -152,7 +152,7 @@ func (s *Service) VerifyManagerCredentials(
 	employee := s.findEmployeeWithFallback(ctx, map[string]any{"user_id": authUserID})
 	// As for a PIN approval: someone who no longer works here (left, on
 	// leave, suspended) approves nothing, whatever their login still allows.
-	if employee != nil && !employmentStatusAllowsPOS(conv.AsString(employee["employment_status"])) {
+	if employee != nil && !identity.EmploymentWorksTill(conv.AsString(employee["employment_status"])) {
 		return types.AuthActionResponse{}, apperr.Forbidden("insufficient_role: the approver is not an active employee of this company")
 	}
 	if employee != nil && req.CompanyID != "" {
@@ -180,7 +180,9 @@ func (s *Service) VerifyManagerCredentials(
 		"employee": responseEmployee,
 		"user":     manager,
 	}
-	attachApprovalToken(ctx, data, authUserID, resolvedScope.TenantID, resolvedScope.CompanyID, req.ApprovalTarget)
+	if err := s.attachApprovalToken(ctx, data, authUserID, resolvedScope.TenantID, resolvedScope.CompanyID, req.ApprovalTarget); err != nil {
+		return types.AuthActionResponse{}, err
+	}
 	return types.AuthActionResponse{Success: true, Data: data}, nil
 }
 

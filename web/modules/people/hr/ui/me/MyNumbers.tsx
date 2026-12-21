@@ -1,6 +1,6 @@
 import { Banknote, CalendarClock, GraduationCap, Star } from 'lucide-react';
 import { dayRangeLabel, localIsoDay } from '@erp/kit/days';
-import { formatCount, formatDate, formatMoney, formatQuantity } from '@erp/kit/format';
+import { countOf, formatCount, formatDate, formatMoney } from '@erp/kit/format';
 import { useErpCurrency } from '@erp/hooks/useErpSession';
 import { StatTile } from '@erp/components/charts/StatParts';
 import { KpiRow } from '@erp/components/HubParts';
@@ -14,7 +14,11 @@ export function MyNumbers() {
   const on = useBackendModuleOn();
   const fallback = useErpCurrency();
   const { year, leave, shifts, payslips, reviews, training } = useMyReads();
-  const available = (leave.data?.balances ?? []).reduce((s, b) => s + b.available, 0);
+  const today = localIsoDay();
+  const off = (leave.data?.requests ?? [])
+    .filter((r) => r.status === 'approved' && r.end >= today)
+    .sort((a, b) => a.start.localeCompare(b.start))[0];
+  const undecided = (leave.data?.requests ?? []).filter((r) => r.status === 'pending').length;
   const next = (shifts.data ?? []).find((s) => Date.parse(s.start) >= Date.now());
   const last = payslips.data?.payslips[0];
   const toRead = (reviews.data ?? []).filter((r) => r.status === 'approved').length;
@@ -25,12 +29,14 @@ export function MyNumbers() {
   return (
     <KpiRow label="Your numbers" busy={busy}>
       <StatTile
-        label="Leave available"
-        value={leave.data ? `${formatQuantity(available)} d` : '…'}
+        label="Next time off"
+        value={leave.data ? (off ? dayRangeLabel(off.start, off.end) : 'None') : '…'}
         hint={
-          leave.data
-            ? `${formatCount(leave.data.requests.filter((r) => r.status === 'pending').length)} waiting`
-            : undefined
+          undecided
+            ? `${countOf(undecided, 'request')} waiting for a decision`
+            : off
+              ? off.typeName
+              : leave.data && 'Nothing booked'
         }
       />
       {on('scheduling') && (

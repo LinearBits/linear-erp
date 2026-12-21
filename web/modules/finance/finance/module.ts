@@ -52,6 +52,7 @@ export default defineModule({
     {
       path: '',
       title: 'Overview',
+      permission: 'reports:view',
       icon: LayoutDashboard,
       load: () => import('./pages/FinanceDashboardPage'),
     },

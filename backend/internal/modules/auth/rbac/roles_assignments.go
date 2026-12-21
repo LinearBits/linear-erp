@@ -242,6 +242,11 @@ func (s *Service) ensureUserRole(
 		if _, err := repo.Update(mutationCtx, "UserRole", rid, updates); err != nil {
 			return true, err
 		}
+		if !sameRole {
+			if err := s.replaceTillRole(ctx, userID, tenantID, companyID, strings.TrimSpace(prevRole), roleType); err != nil {
+				return true, err
+			}
+		}
 		s.auditUserRoleAssignment(ctx, rid, "user_role.assigned", userID, roleType, tenantID, companyID, prevRole)
 		platformauth.PublishRBACPolicyInvalidation(ctx, "")
 		s.revokeAccessTokens(ctx, userID)

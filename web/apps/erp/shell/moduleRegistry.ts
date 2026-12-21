@@ -41,6 +41,9 @@ const guestWorkflowLoaders = import.meta.glob<{ default: ComponentType }>(
 const posTerminalLoaders = import.meta.glob<{ default: ComponentType }>(
   '../../../modules/sales/pos/pages/PosTerminalPage.tsx',
 );
+const posCustomerScreenLoaders = import.meta.glob<{ default: ComponentType }>(
+  '../../../modules/sales/pos/pages/CustomerScreenPage.tsx',
+);
 
 /**
  * Resolves the guest shared-workflow page registered by the active workflow
@@ -60,6 +63,15 @@ export async function loadSharedWorkflowPage(): Promise<{ default: ComponentType
  */
 export async function loadPosTerminalPage(): Promise<{ default: ComponentType }> {
   const loader = Object.values(posTerminalLoaders)[0];
+  if (!loader || !ERP_MODULES.some((m) => m.id === 'pos')) {
+    return { default: () => null };
+  }
+  return loader();
+}
+
+/** The screen a shopper reads: no account, no app around it. */
+export async function loadPosCustomerScreenPage(): Promise<{ default: ComponentType }> {
+  const loader = Object.values(posCustomerScreenLoaders)[0];
   if (!loader || !ERP_MODULES.some((m) => m.id === 'pos')) {
     return { default: () => null };
   }

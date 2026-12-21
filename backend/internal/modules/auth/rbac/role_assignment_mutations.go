@@ -111,6 +111,9 @@ func (s *Service) AssignUserRoles(
 			if mutateErr != nil {
 				return mutateErr
 			}
+			if err := s.carryTillRole(txCtx, mutation.previous, mutation.assignment); err != nil {
+				return err
+			}
 			if err := s.ensureAssigneeEmployee(txCtx, mutation.assignment); err != nil {
 				return err
 			}
@@ -408,8 +411,10 @@ func (s *Service) mutateRoleAssignment(
 			return defaultErr
 		}
 		defaultChanges = append(defaultChanges, changes...)
-		updated, metaErr = repo.Get(txCtx, "UserRole", assignmentID)
-		return metaErr
+		if updated, metaErr = repo.Get(txCtx, "UserRole", assignmentID); metaErr != nil {
+			return metaErr
+		}
+		return s.carryTillRole(txCtx, previous, updated)
 	})
 	return updated, previous, defaultChanges, err
 }

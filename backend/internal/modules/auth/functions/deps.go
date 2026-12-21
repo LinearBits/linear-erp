@@ -14,6 +14,8 @@ type Users interface {
 	CreateUserWithDetails(ctx context.Context, req types.CreateUserWithDetailsRequest) (*types.User, error)
 	// CreatePosStaff calls setPIN in the transaction that creates the employee.
 	CreatePosStaff(ctx context.Context, req types.CreatePosStaffRequest, setPIN func(ctx context.Context, employeeID string) error) (*types.CreatePosStaffResponse, error)
+	UpdatePosStaff(ctx context.Context, req types.UpdatePosStaffRequest) (*types.CreatePosStaffResponse, error)
+	RemovePosStaff(ctx context.Context, req types.RemovePosStaffRequest) error
 	UpdateUser(ctx context.Context, userID string, req types.UpdateUserRequest) (*types.User, error)
 	DeleteUser(ctx context.Context, userID string) error
 	ResetUserMFA(ctx context.Context, userID string) error

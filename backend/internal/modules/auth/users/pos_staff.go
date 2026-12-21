@@ -10,6 +10,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/identity"
 	"github.com/LinearBits/linear-erp/internal/platform/rolelevel"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -19,7 +20,7 @@ func normalizePOSStaffRole(raw string) (posRole, accountRole string, ok bool) {
 	case "", "cashier":
 		return "cashier", "cashier", true
 	case "supervisor":
-		return "supervisor", "manager", true
+		return "supervisor", "supervisor", true
 	case "manager":
 		return "manager", "manager", true
 	case "pos_admin":
@@ -46,19 +47,17 @@ func cleanIDList(ids []string) []string {
 	return out
 }
 
-// CreatePosStaff creates a till-only POS staff member (Employee + pos_only User
-// + company role assignment) with optional location/register restrictions. setPIN
-// stores the new employee's PIN in the same transaction, so a refused PIN (one
-// already in use, say) leaves no account behind.
+// CreatePosStaff gives somebody a sign-in for the till only: a new person, or
+// (EmployeeID set) one who is already on the staff list. It creates a pos_only
+// account with the matching company role and links it to their employee record,
+// with optional location and register restrictions. setPIN stores the PIN in the
+// same transaction, so a refused PIN (one already in use, say) leaves no
+// account behind.
 func (s *Service) CreatePosStaff(
 	ctx context.Context,
 	req types.CreatePosStaffRequest,
 	setPIN func(ctx context.Context, employeeID string) error,
 ) (*types.CreatePosStaffResponse, error) {
-	fullName := strings.TrimSpace(req.FullName)
-	if fullName == "" {
-		return nil, apperr.Validation("full_name is required")
-	}
 	posRole, accountRole, ok := normalizePOSStaffRole(req.POSRole)
 	if !ok {
 		return nil, apperr.Validation("pos_role must be cashier, supervisor, manager, or pos_admin")
@@ -69,7 +68,7 @@ func (s *Service) CreatePosStaff(
 	}
 	// pos_admin has no rank of its own: the account role it maps to is checked.
 	if !rolelevel.CanAssign(tenant.PolicyRole(resolved.Role), accountRole) {
-		return nil, apperr.Forbidden(types.ErrCannotAssignRole.Error())
+		return nil, types.ErrCannotAssignRole
 	}
 	tenantID := strings.TrimSpace(resolved.TenantID)
 	companyID := strings.TrimSpace(resolved.CompanyID)
@@ -80,69 +79,115 @@ func (s *Service) CreatePosStaff(
 		return nil, err
 	}
 
-	badgeID := strings.TrimSpace(req.BadgeID)
-	allowedWarehouses := cleanIDList(req.AllowedWarehouseIDs)
-	allowedRegisters := cleanIDList(req.AllowedRegisterIDs)
-	userID := uuid.NewString()
-	syntheticEmail := "pos-" + strings.ReplaceAll(userID, "-", "")[:12] + "@pos.local"
+	out := &types.CreatePosStaffResponse{
+		EmployeeID:          strings.TrimSpace(req.EmployeeID),
+		FullName:            strings.TrimSpace(req.FullName),
+		POSRole:             posRole,
+		BadgeID:             strings.TrimSpace(req.BadgeID),
+		AllowedWarehouseIDs: cleanIDList(req.AllowedWarehouseIDs),
+		AllowedRegisterIDs:  cleanIDList(req.AllowedRegisterIDs),
+	}
+	access := map[string]any{
+		"pos_role":              posRole,
+		"allowed_warehouse_ids": out.AllowedWarehouseIDs,
+		"allowed_register_ids":  out.AllowedRegisterIDs,
+	}
+	if out.BadgeID != "" {
+		access["badge_id"] = out.BadgeID
+	}
 
-	var employeeID string
-	err = s.txMgr.WithTx(ctx, func(txCtx context.Context, _ db.Tx) error {
-		user := &types.User{
-			ID:               userID,
-			TenantID:         tenantID,
-			DefaultTenantID:  tenantID,
-			DefaultCompanyID: companyID,
-			Email:            syntheticEmail,
-			FullName:         fullName,
-			BadgeID:          badgeID,
-			Status:           "active",
-			PosOnly:          true,
-		}
-		if err := s.userRepo.Create(txCtx, user); err != nil {
-			return apperr.Internal("create POS staff account", err)
-		}
-		if err := s.roles.EnsureUserRole(txCtx, userID, accountRole, tenantID, companyID); err != nil {
-			return apperr.Internal("assign POS staff role", err)
-		}
-
-		empPayload := map[string]any{
-			"company_id":            companyID,
-			"user_id":               userID,
-			"full_name":             fullName,
-			"pos_role":              posRole,
-			"employment_status":     "active",
-			"allowed_warehouse_ids": allowedWarehouses,
-			"allowed_register_ids":  allowedRegisters,
-		}
-		if badgeID != "" {
-			empPayload["badge_id"] = badgeID
-		}
-		createdEmp, err := s.crud.Create(txCtx, "Employee", empPayload)
+	var member *types.User
+	if out.EmployeeID != "" {
+		employee, account, err := s.tillPerson(ctx, resolved.Scope, out.EmployeeID)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		employeeID = strings.TrimSpace(conv.AsString(createdEmp["id"]))
-		if employeeID != "" {
-			user.EmployeeID = employeeID
-			if err := s.userRepo.Update(txCtx, user); err != nil {
-				return apperr.Internal("link POS staff employee", err)
+		if !identity.EmploymentWorksTill(conv.AsString(employee["employment_status"])) {
+			return nil, apperr.Validation("this person is not working here now, so they cannot be given till access").
+				WithDetails(map[string]any{"field": "employee_id"})
+		}
+		out.FullName, member = strings.TrimSpace(conv.AsString(employee["full_name"])), account
+	}
+	if out.FullName == "" {
+		return nil, apperr.Validation("full_name is required")
+	}
+	if member != nil {
+		if err := s.admitMember(ctx, resolved.Scope, member, posRole, access); err != nil {
+			return nil, err
+		}
+	}
+
+	err = s.txMgr.WithTx(ctx, func(txCtx context.Context, _ db.Tx) error {
+		if member == nil {
+			account, err := s.createTillAccount(txCtx, tenantID, companyID, accountRole, out)
+			if err != nil {
+				return err
+			}
+			out.UserID, out.PosOnly = account.ID, true
+			access["user_id"] = account.ID
+			if err := s.saveTillEmployee(txCtx, companyID, out, access); err != nil {
+				return err
+			}
+			if out.EmployeeID != "" {
+				account.EmployeeID = out.EmployeeID
+				if err := s.userRepo.Update(txCtx, account); err != nil {
+					return apperr.Internal("link POS staff employee", err)
+				}
+			}
+		} else {
+			out.UserID, out.PosOnly = member.ID, member.PosOnly
+			if _, err := s.crud.Update(txCtx, "Employee", out.EmployeeID, access); err != nil {
+				return err
 			}
 		}
-		return setPIN(txCtx, employeeID)
+		return setPIN(txCtx, out.EmployeeID)
 	})
 	if err != nil {
 		return nil, err
 	}
+	s.audit.Write(ctx, "Employee", out.EmployeeID, "pos_staff.added", map[string]any{"pos_role": posRole, "user_id": out.UserID})
+	return out, nil
+}
 
-	return &types.CreatePosStaffResponse{
-		EmployeeID:          employeeID,
-		UserID:              userID,
-		FullName:            fullName,
-		POSRole:             posRole,
-		BadgeID:             badgeID,
-		AllowedWarehouseIDs: allowedWarehouses,
-		AllowedRegisterIDs:  allowedRegisters,
-		PosOnly:             true,
-	}, nil
+func (s *Service) createTillAccount(ctx context.Context, tenantID, companyID, accountRole string, staff *types.CreatePosStaffResponse) (*types.User, error) {
+	userID := uuid.NewString()
+	user := &types.User{
+		ID:               userID,
+		TenantID:         tenantID,
+		DefaultTenantID:  tenantID,
+		DefaultCompanyID: companyID,
+		Email:            "pos-" + strings.ReplaceAll(userID, "-", "")[:12] + "@pos.local",
+		FullName:         staff.FullName,
+		BadgeID:          staff.BadgeID,
+		Status:           "active",
+		PosOnly:          true,
+	}
+	if err := s.userRepo.Create(ctx, user); err != nil {
+		return nil, apperr.Internal("create POS staff account", err)
+	}
+	if err := s.roles.EnsureUserRole(ctx, userID, accountRole, tenantID, companyID); err != nil {
+		return nil, apperr.Internal("assign POS staff role", err)
+	}
+	return user, nil
+}
+
+// saveTillEmployee links the new account to the person's employee record, or
+// creates the record of somebody new and sets staff.EmployeeID.
+func (s *Service) saveTillEmployee(ctx context.Context, companyID string, staff *types.CreatePosStaffResponse, access map[string]any) error {
+	if staff.EmployeeID != "" {
+		_, err := s.crud.Update(ctx, "Employee", staff.EmployeeID, access)
+		return err
+	}
+	payload := map[string]any{
+		"company_id": companyID, "full_name": staff.FullName, "employment_status": "active",
+	}
+	for k, v := range access {
+		payload[k] = v
+	}
+	created, err := s.crud.Create(ctx, "Employee", payload)
+	if err != nil {
+		return err
+	}
+	staff.EmployeeID = strings.TrimSpace(conv.AsString(created["id"]))
+	return nil
 }

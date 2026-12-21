@@ -124,7 +124,7 @@ func TestSalesOrderConfirmGate_IncludedTaxIsNotADiscount(t *testing.T) {
 	if err := svc.salesOrderConfirmGate(ctx, order, patch); err != nil {
 		t.Fatal(err)
 	}
-	if patch["status"] != salesOrderPendingApproval || !strings.Contains(patch["approval_note"].(string), "10.00% discount") {
+	if patch["status"] != salesOrderPendingApproval || !strings.Contains(patch["approval_note"].(string), "10% discount") {
 		t.Fatalf("patch = %+v, want pending_approval for the 10%% discount", patch)
 	}
 }
@@ -276,7 +276,7 @@ func TestSalesOrderConfirmGate_LineDiscountAboveTheLimit(t *testing.T) {
 	if err := svc.salesOrderConfirmGate(ctx, order, patch); err != nil {
 		t.Fatal(err)
 	}
-	if patch["status"] != salesOrderPendingApproval || !strings.Contains(patch["approval_note"].(string), "12.00% discount") {
+	if patch["status"] != salesOrderPendingApproval || !strings.Contains(patch["approval_note"].(string), "12% discount") {
 		t.Fatalf("patch = %+v, want pending_approval for the 12%% line", patch)
 	}
 }
@@ -335,7 +335,7 @@ func TestSalesOrderConfirmGate_PriceTypedBelowTheListIsADiscount(t *testing.T) {
 	if err := svc.salesOrderConfirmGate(ctx, order, patch); err != nil {
 		t.Fatal(err)
 	}
-	if patch["status"] != salesOrderPendingApproval || !strings.Contains(patch["approval_note"].(string), "40.00% discount") {
+	if patch["status"] != salesOrderPendingApproval || !strings.Contains(patch["approval_note"].(string), "40% discount") {
 		t.Fatalf("patch = %+v, want pending_approval for a price 40%% under the list", patch)
 	}
 }

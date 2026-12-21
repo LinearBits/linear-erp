@@ -65,6 +65,7 @@ describe('applicationConfiguration', () => {
     ['catalog', 'attribute-values'],
     ['finance', 'currencies'],
     ['pos', 'devices'],
+    ['pos', 'staff'],
     ['pos', 'modifier-options'],
     ['purchasing', 'suppliers'],
     ['purchasing', 'contracts'],

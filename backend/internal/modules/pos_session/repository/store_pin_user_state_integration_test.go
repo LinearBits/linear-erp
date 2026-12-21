@@ -55,7 +55,7 @@ func TestPINLoginRefusesAccountsThatMayNotSignIn(t *testing.T) {
 			id text PRIMARY KEY, user_id text, tenant_id text, company_id text, full_name text,
 			pos_role text, pos_pin_hash text, badge_id text, employment_status text,
 			allowed_warehouse_ids text[] NOT NULL DEFAULT '{}'::text[],
-			allowed_register_ids text[] NOT NULL DEFAULT '{}'::text[],
+			allowed_register_ids text[] NOT NULL DEFAULT '{}'::text[], last_pos_login_at timestamptz,
 			deleted_at timestamptz
 		);
 		CREATE TABLE user_roles (

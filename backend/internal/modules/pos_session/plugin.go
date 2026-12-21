@@ -12,6 +12,7 @@ var posSessionManifest = pluginkit.New("pos_session").
 	EnabledByDefault().
 	CatalogStatus("production").
 	DependsOn("pos").
+	Provides(pluginkit.Capability(plugincaps.CapPOSPinLocks)).
 	Requires(
 		pluginkit.Capability(plugincaps.CapAuthorization),
 		pluginkit.Capability(plugincaps.CapUserLookup),

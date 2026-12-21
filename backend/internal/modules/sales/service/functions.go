@@ -27,6 +27,13 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 			functions.WithPermission("sale", plugincaps.ActionCreate),
 			functions.WithReadOnly(),
 		)
+		functions.RegisterTyped(
+			registry,
+			"checkSaleApproval",
+			def.CheckSaleApproval,
+			functions.WithPermission("sale", plugincaps.ActionCreate),
+			functions.WithReadOnly(),
+		)
 		functions.RegisterTyped(registry, "getSalesOrderMetrics",
 			func(ctx context.Context, _ struct{}) (map[string]any, error) {
 				snap, err := def.GetSalesOrderMetrics(ctx)

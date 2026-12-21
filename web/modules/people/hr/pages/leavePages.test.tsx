@@ -348,6 +348,34 @@ describe('LeaveApprovalsPage', () => {
     expect(screen.getByText(`${nextYear}: 7 available · 6 left after`)).toBeTruthy();
   });
 
+  it('puts what the viewer decides first and says who decides the rest', () => {
+    reads.set('entity:LeaveRequest:hr-approvals-pending', {
+      rows: [leave('p1', 'pending', soon, soon), leave('p2', 'pending', soon, soon)],
+      total: 2,
+      truncated: false,
+      reasons: new Map([
+        ['p1', 'Not mine'],
+        ['p2', 'Mine'],
+      ]),
+    });
+    const note = 'Only the employee’s manager or HR can review this leave request.';
+    reads.set(
+      'hr:leave-review:',
+      new Map([
+        ['p1', { id: 'p1', decision: 'none', approvalId: '', note, years: [] }],
+        ['p2', { id: 'p2', decision: 'direct', approvalId: '', note: '', years: [] }],
+      ]),
+    );
+    show(<LeaveApprovalsPage />);
+    // The first request is the one open for review.
+    expect(screen.getByText('Mine')).toBeTruthy();
+    expect(screen.queryByText(note)).toBeNull();
+    const other = document.querySelector('.erp-review__queue button[aria-pressed="false"]');
+    fireEvent.click(other as HTMLElement);
+    expect(screen.getByText('Not mine')).toBeTruthy();
+    expect(screen.getByText(note)).toBeTruthy();
+  });
+
   it('keeps the plain empty text when nothing waits at all', () => {
     reads.set('entity:LeaveRequest:hr-approvals-pending', {
       rows: [],
@@ -429,6 +457,29 @@ describe('RequestLeavePage', () => {
     expect(await screen.findByText('Balance after: 9 d')).toBeTruthy();
   });
 
+  it('starts without dates and books one day until a last day is picked', () => {
+    show(<RequestLeavePage />, '/request?from=me&type=t1');
+    const first = screen.getByLabelText<HTMLInputElement>(/First day/);
+    const last = screen.getByLabelText<HTMLInputElement>(/Last day/);
+    expect([first.value, last.value]).toEqual(['', '']);
+    fireEvent.change(first, { target: { value: soon } });
+    expect(last.value).toBe(soon);
+    fireEvent.change(last, { target: { value: addDays(soon, 3) } });
+    fireEvent.change(first, { target: { value: addDays(soon, 1) } });
+    expect(last.value).toBe(addDays(soon, 3));
+  });
+
+  it('says a refusal once when the request is sent anyway', async () => {
+    call.mockRejectedValue(new Error('These dates overlap another leave request.'));
+    show(<RequestLeavePage />, '/request?from=me&type=t1');
+    fireEvent.change(screen.getByLabelText(/First day/), { target: { value: soon } });
+    await screen.findByText('These dates overlap another leave request.');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Send request' }));
+    });
+    expect(screen.getAllByText('These dates overlap another leave request.')).toHaveLength(1);
+  });
+
   it('says why the dates would be refused instead of dropping the preview silently', async () => {
     call.mockImplementation((name: unknown) =>
       name === 'previewLeaveRequest'
@@ -447,14 +498,16 @@ describe('RequestLeavePage', () => {
   });
 
   it('lets staff who cannot read HR records pick from their own leave types', async () => {
-    state.denied.add('employees:view');
+    state.denied.add('employees:edit');
     reads.set('hr:my-leave', {
       year: 2026,
       leaveTypes: [
         { id: 't1', name: 'Annual leave', paid: true },
         { id: 't2', name: 'Study leave', paid: false },
       ],
-      balances: [],
+      balances: [
+        { typeId: 't1', typeName: 'Annual leave', paid: true, balance: 21, available: 1, used: 20 },
+      ],
       requests: [],
     });
     show(<RequestLeavePage />, '/request?from=me');
@@ -464,7 +517,7 @@ describe('RequestLeavePage', () => {
       within(type)
         .getAllByRole('option')
         .map((o) => o.textContent),
-    ).toEqual(['Choose a leave type', 'Annual leave', 'Study leave (unpaid)']);
+    ).toEqual(['Choose a leave type', 'Annual leave (1 day left in 2026)', 'Study leave (unpaid)']);
     fireEvent.change(type, { target: { value: 't2' } });
     fireEvent.change(screen.getByLabelText(/First day/), { target: { value: soon } });
     fireEvent.change(screen.getByLabelText(/Last day/), { target: { value: soon } });

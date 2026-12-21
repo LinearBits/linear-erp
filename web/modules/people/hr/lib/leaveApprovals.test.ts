@@ -25,7 +25,7 @@ describe('readReviewDetails', () => {
     const map = readReviewDetails([
       { id: 'r1', decision: 'direct', years: [{ year: 2026, days: 3, available_days: 10 }] },
       { id: 'r2', decision: 'workflow', approval_id: 'ap', years: [] },
-      { id: 'r3', years: [{ year: 2026, days: 2, available_days: null }] },
+      { id: 'r3', note: 'HR decides.', years: [{ year: 2026, days: 2, available_days: null }] },
       null,
       { decision: 'direct' },
     ]);
@@ -34,10 +34,11 @@ describe('readReviewDetails', () => {
       id: 'r1',
       decision: 'direct',
       approvalId: '',
+      note: '',
       years: [{ year: 2026, days: 3, available: 10 }],
     });
     expect(map.get('r2')?.approvalId).toBe('ap');
-    expect(map.get('r3')?.decision).toBe('none');
+    expect(map.get('r3')).toMatchObject({ decision: 'none', note: 'HR decides.' });
     expect(map.get('r3')?.years[0]?.available).toBeNull();
     expect(readReviewDetails({}).size).toBe(0);
   });

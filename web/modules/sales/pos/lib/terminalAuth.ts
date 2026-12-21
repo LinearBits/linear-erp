@@ -104,6 +104,7 @@ export interface CashierSignIn {
   /** Epoch seconds. */
   readonly expiresAt: number;
   readonly userId: string;
+  readonly employeeId: string;
   readonly roleTier: string;
   readonly registerId: string;
   readonly companyId: string;
@@ -134,6 +135,7 @@ export async function cashierPinLogin(input: {
     sessionToken: token,
     expiresAt: epoch(raw?.['expires_at']),
     userId: text(raw?.['user_id']),
+    employeeId: text(raw?.['employee_id']),
     roleTier: text(raw?.['role_tier']),
     registerId: text(raw?.['register_id']),
     companyId: text(raw?.['company_id']),
@@ -166,6 +168,9 @@ export interface TerminalCashier {
   readonly employeeId: string;
   readonly fullName: string;
   readonly roleTier: string;
+  /** The account or till role behind the tier, and the name of a custom one. */
+  readonly role: string;
+  readonly roleName: string;
   readonly badgeIds: readonly string[];
 }
 
@@ -180,6 +185,8 @@ export async function fetchTerminalCashiers(): Promise<readonly TerminalCashier[
       employeeId: text(item['employee_id']),
       fullName: text(item['full_name']) || 'Cashier',
       roleTier: text(item['role_tier']) || 'cashier',
+      role: text(item['role']),
+      roleName: text(item['role_name']),
       badgeIds: Array.isArray(item['badge_ids'])
         ? item['badge_ids'].filter((b): b is string => typeof b === 'string' && b.trim() !== '')
         : [],

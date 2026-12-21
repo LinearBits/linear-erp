@@ -71,6 +71,9 @@ type PostgresOutbox struct {
 	// retention is how long a delivered outbox row is kept before PurgeDelivered
 	// removes it. Defaults to defaultRetention; override via SetRetention.
 	retention time.Duration
+
+	// written tells this process's poller that an event was just enqueued.
+	written chan struct{}
 }
 
 // NewPostgresOutbox creates an outbox that uses the pool (and tx from context when inside WithTx).
@@ -78,6 +81,7 @@ func NewPostgresOutbox(dbtx db.DBTX) *PostgresOutbox {
 	return &PostgresOutbox{
 		db:        dbtx,
 		retention: defaultRetention,
+		written:   make(chan struct{}, 1),
 	}
 }
 
@@ -139,6 +143,7 @@ func (o *PostgresOutbox) Enqueue(ctx context.Context, event events.Event) error 
 		slog.String("tenant_id", row.event.TenantID),
 		slog.String("company_id", row.event.CompanyID),
 	)
+	o.signalWritten()
 	return nil
 }
 

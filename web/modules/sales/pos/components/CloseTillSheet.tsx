@@ -32,6 +32,7 @@ import {
 } from '../lib/offlineQueue';
 import { closeTill, fetchTillSummary } from '../lib/posApi';
 import { evaluatePosSessionClosePolicy } from '../lib/posPolicies';
+import { useTillHold } from '../lib/tillHold';
 import { invalidateTills } from '../lib/usePos';
 import { errorText } from '../lib/errors';
 import { plural } from '@/lib/utils/plural';
@@ -156,6 +157,7 @@ export function CloseTillSheet({
   readonly onClose: () => void;
 }) {
   const toast = useToast();
+  const holdOf = useTillHold();
   const currency = useErpCurrency();
   const decimals = currencyDecimals(currency);
   const id = typeof session.id === 'string' ? session.id : '';
@@ -240,6 +242,7 @@ export function CloseTillSheet({
       }
       await closeTill({
         sessionId: id,
+        forColleague: holdOf(session) === 'close',
         counted: value,
         approvalToken,
         notes,

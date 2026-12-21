@@ -1,4 +1,6 @@
+import { chromeText, cn } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
+import { askNote } from '../lib/approval';
 import type { CartDiscount, CartLine } from '../lib/cart';
 import { measuredUnit } from '../lib/measured';
 import { cartLineOf } from '../lib/saleLine';
@@ -15,6 +17,7 @@ import { PaymentSheet } from './PaymentSheet';
 import type { ExchangeCreditSelection } from './ReturnSheet';
 import { SplitCheckSheet } from './SplitCheckSheet';
 import { TableFloorPanel, type SelectedTable } from './TableFloorPanel';
+import { ShiftReportSheet } from './ShiftReportSheet';
 import { isTillPanel, PanelGuard, TillPanels, type TillPanel } from './TillPanels';
 import type { useCheckout } from './useCheckout';
 import type { ScannedItem } from './useScanToSale';
@@ -35,6 +38,8 @@ export type SellPanel =
       /** Opened because taking the line off wants a manager. */
       readonly askRemoval?: boolean | undefined;
     }
+  /** A shift just closed here. Its till is gone from the open ones, so it brings its own row. */
+  | { readonly kind: 'z-report'; readonly session: ErpRecord }
   /** A product sold by weight, waiting for how much of it. */
   | { readonly kind: 'weigh'; readonly item: ScannedItem }
   | { readonly kind: 'weigh-line'; readonly key: string }
@@ -111,7 +116,8 @@ export function SellPanels({
   readonly onWeighed?: ((item: ScannedItem, quantity: number) => void) | undefined;
   readonly onQuantity?: ((key: string, quantity: number) => void) | undefined;
   readonly stockOf?:
-    ((line: Pick<CartLine, 'productId' | 'variantId'>) => number | undefined) | undefined;
+    | ((line: Pick<CartLine, 'productId' | 'variantId'>) => number | undefined)
+    | undefined;
   readonly onCartDiscount: (discount: CartDiscount | null) => void;
   /** Whether the till has a connection: gift cards are sold online only. */
   readonly online?: boolean | undefined;
@@ -125,7 +131,8 @@ export function SellPanels({
   /** Clears the till for the next shopper; `next` opens over it. */
   readonly onNewSale: (next?: SellPanel) => void;
   readonly onClose: () => void;
-  readonly onTillClosed: () => void;
+  /** The till is counted and closed: its row as closed, for the report of the shift. */
+  readonly onTillClosed: (closed: ErpRecord) => void;
   readonly onOfflineCount: (count: number) => void;
 }) {
   const {
@@ -180,12 +187,24 @@ export function SellPanels({
                 key={`${approval.need.action}:${approval.need.amount ?? ''}`}
                 need={approval.need}
                 session={session}
-                reason={cartDiscount?.reason}
+                reason={askNote(
+                  approval.need,
+                  [cartDiscount?.reason, ...lines.map((l) => (l.discount ? l.note : ''))].find(
+                    (r) => r?.trim(),
+                  ),
+                  totals.subtotal,
+                  money,
+                )}
                 money={money}
                 onApproved={approval.retry}
               />
+            ) : checkout.approved ? (
+              <p role="status" className={cn(chromeText.sm, 'm-0 font-medium text-good')}>
+                {`Discount approved${checkout.approved.amount === null ? '' : ` · ${money(checkout.approved.amount)}`}`}
+              </p>
             ) : null
           }
+          awaitingApproval={approval !== null}
           onPay={(entries, summary, notes, tip) =>
             void checkout.complete(entries, summary, notes, tip)
           }
@@ -314,6 +333,9 @@ export function SellPanels({
           }}
           onClose={close}
         />
+      )}
+      {panel?.kind === 'z-report' && (
+        <ShiftReportSheet session={panel.session} mode="z" currency={currency} onClose={close} />
       )}
       {panel && isTillPanel(panel) && session && (
         <TillPanels

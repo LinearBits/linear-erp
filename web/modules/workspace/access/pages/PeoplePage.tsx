@@ -50,7 +50,12 @@ const peopleColumns = (
       <span className="font-medium text-ink">{p.full_name?.trim() || p.email.split('@')[0]}</span>
     ),
   },
-  { key: 'email', header: 'Email', render: (p) => p.email },
+  {
+    key: 'email',
+    header: 'Email',
+    // A till-only person has no mailbox: the stored address is a placeholder.
+    render: (p) => (p.email.endsWith('@pos.local') ? 'Till only' : p.email),
+  },
   {
     key: 'role',
     header: 'Role',

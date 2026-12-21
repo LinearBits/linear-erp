@@ -6,13 +6,13 @@ import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { giftCardLine } from '../lib/giftCardSale';
 import { summarizeTenders, type TenderEntry } from '../lib/tender';
 import { evaluatePosCheckoutValidate } from '../lib/posPolicies';
+import { useIdleLock } from '../lib/useIdleLock';
 import { refreshRegisterStock } from '../lib/useRegisterStock';
 import { useCheckout } from './useCheckout';
 import { useReturnRefund } from './useReturnRefund';
 
-const api = vi.hoisted(() => ({ call: vi.fn(), toast: vi.fn() }));
+const api = vi.hoisted(() => ({ call: vi.fn() }));
 vi.mock('@erp-platform/api/client', () => ({ callErpFunction: api.call }));
-vi.mock('@linearbits/sdk/ui', () => ({ useToast: () => ({ push: api.toast }) }));
 vi.mock('@erp-platform/api/useErpResource', () => ({ invalidateErpResources: vi.fn() }));
 vi.mock('@erp-platform/api/session', () => ({
   currentSessionOwner: () => 'account-1',
@@ -56,7 +56,6 @@ beforeEach(() => {
   vi.mocked(invalidateErpResources).mockClear();
   vi.mocked(refreshRegisterStock).mockClear();
   api.call.mockReset();
-  api.toast.mockReset();
 });
 afterEach(() => {
   cleanup();
@@ -101,6 +100,25 @@ describe('POS transaction acknowledgement', () => {
     expect(result.current.unsettled).toBe(false);
   });
 
+  it('keeps the till from locking itself until an unconfirmed sale is settled', async () => {
+    vi.useFakeTimers();
+    try {
+      const lock = vi.fn();
+      renderHook(() => useIdleLock(1, lock));
+      const { result } = renderHook(() => useCheckout(saleProps()));
+      api.call.mockResolvedValueOnce(null);
+      await act(() => result.current.complete(tenders, summary, ''));
+      vi.advanceTimersByTime(10 * 60_000);
+      expect(lock).not.toHaveBeenCalled();
+      api.call.mockResolvedValueOnce({ sale_id: 'sale-1', total: 10 });
+      await act(async () => result.current.retryUnsettled());
+      vi.advanceTimersByTime(60_000);
+      expect(lock).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('clears the unsettled state when the server refuses the same request', async () => {
     const { result } = renderHook(() => useCheckout(saleProps()));
     api.call.mockResolvedValueOnce(null);
@@ -108,6 +126,118 @@ describe('POS transaction acknowledgement', () => {
     api.call.mockRejectedValueOnce(new ErpApiError('Out of stock', 422));
     await act(async () => result.current.retryUnsettled());
     expect(result.current.unsettled).toBe(false);
+  });
+
+  describe('asks for the approval before the money is taken', () => {
+    const discounted = () => {
+      const props = saleProps();
+      return { ...props, totals: { ...props.totals, cartDiscount: 5, discount: 5, total: 5 } };
+    };
+    const needs = (amount: number) => ({
+      required: true,
+      message: 'a 50.00% discount is over your 10% limit; it needs approval',
+      approval: {
+        reason: 'approval_required',
+        approval_action: 'apply_discount',
+        resource_id: 'session-1',
+        amount,
+      },
+    });
+    const calls = (name: string) => api.call.mock.calls.filter(([fn]) => fn === name);
+
+    it('holds the token given as payment opens and spends it once, at checkout', async () => {
+      const { result } = renderHook(() => useCheckout(discounted()));
+      api.call.mockResolvedValueOnce(needs(5));
+      await act(async () => result.current.startPayment());
+      expect(calls('checkSaleApproval')).toHaveLength(1);
+      expect(result.current.approval?.need.amount).toBe(5);
+      act(() => result.current.approval?.retry('tok-1'));
+      expect(result.current.approval).toBeNull();
+      expect(result.current.approved?.amount).toBe(5);
+      expect(calls('processSaleTransaction')).toHaveLength(0);
+
+      // Back to the cart and in again, with the same discount: it is not asked twice.
+      act(() => result.current.dropApproval());
+      api.call.mockResolvedValueOnce(needs(5));
+      await act(async () => result.current.startPayment());
+      expect(result.current.approval).toBeNull();
+
+      api.call.mockResolvedValueOnce({ sale_id: 'sale-1', total: 5 });
+      await act(() => result.current.complete(tenders, summary, ''));
+      expect(calls('processSaleTransaction')[0]?.[1].discount_approval_token).toBe('tok-1');
+      expect(result.current.receipt?.saleId).toBe('sale-1');
+      expect(result.current.approved).toBeNull();
+    });
+
+    it('asks again when the discount changed since it was approved', async () => {
+      const { result } = renderHook(() => useCheckout(discounted()));
+      api.call.mockResolvedValueOnce(needs(5));
+      await act(async () => result.current.startPayment());
+      act(() => result.current.approval?.retry('tok-1'));
+      api.call.mockResolvedValueOnce(needs(7));
+      await act(async () => result.current.startPayment());
+      expect(result.current.approval?.need.amount).toBe(7);
+      expect(result.current.approved).toBeNull();
+    });
+
+    it('asks again when the server refuses the approval it held', async () => {
+      const { result } = renderHook(() => useCheckout(discounted()));
+      api.call.mockResolvedValueOnce(needs(5));
+      await act(async () => result.current.startPayment());
+      act(() => result.current.approval?.retry('expired'));
+      api.call.mockRejectedValueOnce(
+        new ErpApiError('the approval expired', 403, 'FORBIDDEN', {
+          ...needs(5).approval,
+          reason: 'approval_refused',
+        }),
+      );
+      await act(() => result.current.complete(tenders, summary, ''));
+      expect(result.current.approval?.need.refused).toBe(true);
+      expect(result.current.approved).toBeNull();
+      api.call.mockResolvedValueOnce({ sale_id: 'sale-1', total: 5 });
+      await act(async () => result.current.approval?.retry('fresh'));
+      expect(calls('processSaleTransaction')[1]?.[1].discount_approval_token).toBe('fresh');
+      expect(result.current.receipt?.saleId).toBe('sale-1');
+    });
+
+    it('asks nothing for a sale without a discount, or when the check fails', async () => {
+      const plain = renderHook(() => useCheckout(saleProps()));
+      await act(async () => plain.result.current.startPayment());
+      expect(api.call).not.toHaveBeenCalled();
+      const { result } = renderHook(() => useCheckout(discounted()));
+      api.call.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+      await act(async () => result.current.startPayment());
+      expect(result.current.approval).toBeNull();
+      expect(result.current.payError).toBeNull();
+    });
+
+    it('says there is no stock to sell before the money is taken, and asks only when it may be so', async () => {
+      const { result, rerender } = renderHook((props) => useCheckout(props), {
+        initialProps: { ...saleProps(), shortOfStock: false },
+      });
+      await act(async () => result.current.startPayment());
+      expect(api.call).not.toHaveBeenCalled();
+      rerender({ ...saleProps(), shortOfStock: true });
+      api.call.mockResolvedValueOnce({
+        required: false,
+        blocked: true,
+        message: 'Not enough stock of Cola',
+      });
+      await act(async () => result.current.startPayment());
+      expect(api.call.mock.calls[0]?.[0]).toBe('checkSaleApproval');
+      expect(result.current.payError).toBe('Not enough stock of Cola');
+      expect(result.current.approval).toBeNull();
+    });
+
+    it('drops an answer that comes after the payment was closed', async () => {
+      const { result } = renderHook(() => useCheckout(discounted()));
+      let answer: (value: unknown) => void = () => undefined;
+      api.call.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+      act(() => result.current.startPayment());
+      act(() => result.current.dropApproval());
+      await act(async () => answer(needs(5)));
+      expect(result.current.approval).toBeNull();
+    });
   });
 
   it('queues a hospitality sale offline with the tickets and table it has to settle', async () => {
@@ -123,6 +253,7 @@ describe('POS transaction acknowledgement', () => {
     api.call.mockRejectedValueOnce(new TypeError('Failed to fetch'));
     await act(() => result.current.complete(tenders, summary, ''));
     expect(props.onSavedOffline).toHaveBeenCalledTimes(1);
+    expect(result.current.receipt).toMatchObject({ saleId: '', offline: true, total: 10 });
     const [queued] = JSON.parse([...stored.values()][0] ?? '[]') as { kitchen?: unknown }[];
     expect(queued?.kitchen).toEqual(kitchen);
   });

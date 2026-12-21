@@ -133,7 +133,9 @@ export function ReceiptView({
       >
         <span className={cn(chromeText.sm, 'inline-flex items-center gap-2 font-medium')}>
           <CheckCircle2 aria-hidden="true" className="size-4" />
-          Sale {receipt.invoiceNumber || 'booked'}
+          {receipt.offline
+            ? 'Sale saved on this device'
+            : `Sale ${receipt.invoiceNumber || 'booked'}`}
         </span>
         {receipt.change > 0 && (
           <span className="ms-auto text-end">
@@ -144,6 +146,12 @@ export function ReceiptView({
           </span>
         )}
       </div>
+      {receipt.offline && (
+        <p className={cn(chromeText.sm, 'm-0 text-ink2')}>
+          There is no connection. The sale is sent by itself once it is back, and gets its number
+          and printed receipt then.
+        </p>
+      )}
       {extra}
       {receipt.saleId && (
         <Segments<'summary' | 'printed'>

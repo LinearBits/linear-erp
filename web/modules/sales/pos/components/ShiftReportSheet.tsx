@@ -81,6 +81,7 @@ export function ShiftReportSheet({
   const [printing, setPrinting] = useState(false);
   const sessionId = typeof session.id === 'string' ? session.id : '';
   const money = (n: number) => formatMoney(n, currency || undefined);
+  const minus = (n: number) => (n > 0 ? `−${money(n)}` : money(0));
   const shown = (n: number | null) => (n === null ? HIDDEN : money(n));
 
   const report = useErpResource(
@@ -399,13 +400,10 @@ export function ShiftReportSheet({
               <Row label="Returns / refunds" value={String(stats.refundCount)} />
             )}
             <Row label="Gross sales" value={shown(stats.grossSales)} />
-            <Row label="Discounts" value={`−${money(stats.discounts)}`} />
+            <Row label="Discounts" value={minus(stats.discounts)} />
             <Row label="Tax collected" value={shown(stats.tax)} />
             {stats.tips > 0 && <Row label="Tips collected" value={money(stats.tips)} />}
-            <Row
-              label="Refunds"
-              value={stats.refunds === null ? HIDDEN : `−${money(stats.refunds)}`}
-            />
+            <Row label="Refunds" value={stats.refunds === null ? HIDDEN : minus(stats.refunds)} />
             <Row label="Net sales" value={shown(stats.netSales)} strong />
           </dl>
           <dl

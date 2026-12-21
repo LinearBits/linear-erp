@@ -1,14 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ShoppingCart } from 'lucide-react';
-import { Notice, useToast } from '@linearbits/sdk/ui';
+import { useToast } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatMoney } from '@erp/kit/format';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpBootstrap, useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { useViewMode } from '@erp/hooks/useScreenPref';
-import { ErpPage } from '@erp/components/ErpPage';
-import { ErpStack } from '@erp/components/PageKit';
 import { isBehindModal, isTypingTarget } from '@erp/components/pageKeys';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { CartPanel } from '../components/CartPanel';
@@ -20,7 +17,7 @@ import { RegisterBar, type RegisterStation } from '../components/RegisterBar';
 import { RegisterScreen, type RegisterView } from '../components/RegisterScreen';
 import { SellConfirm, type SellConfirming } from '../components/SellConfirm';
 import { SellPanels, type SellPanel } from '../components/SellPanels';
-import { TillPicker } from '../components/TillPicker';
+import { TillStart } from '../components/TillPicker';
 import { useCheckout } from '../components/useCheckout';
 import { useKitchenOrder } from '../components/useKitchenOrder';
 import { useLineKeypad } from '../components/useLineKeypad';
@@ -40,6 +37,7 @@ import { giftCardsOnSale } from '../lib/posApi';
 import { fetchPosHospitalityEnabled } from '../lib/posHospitalityApi';
 import { recordPosProductClick } from '../lib/posRegisterApi';
 import { cartLineOf } from '../lib/saleLine';
+import { useTillHold } from '../lib/tillHold';
 import { useOfflinePending } from '../lib/useOfflinePending';
 import { printerManager } from '../lib/hardware/printerManager';
 import { useOpenTills } from '../lib/usePos';
@@ -84,7 +82,11 @@ export default function SellPage({
   const online = useOnline();
   // Charging a booking needs the Bookings app on and a connection to read them.
   const bookingsOn = online && bootstrap.data?.enabledModules.has('bookings') === true;
-  const session = tills.data?.items.find((s) => s.id === tillId) ?? null;
+  const holdOf = useTillHold();
+  const picked = tills.data?.items.find((s) => s.id === tillId) ?? null;
+  // Nobody rings a sale into a colleague's drawer: their till only closes, or shows its report.
+  const colleague = picked && holdOf(picked) !== 'run' ? picked : null;
+  const session = colleague ? null : picked;
   useEffect(() => {
     void printerManager.reconnectSaved();
   }, []);
@@ -166,8 +168,8 @@ export default function SellPage({
   useEffect(() => {
     if (resumedTill.current || typeof ownTillId !== 'string') return;
     resumedTill.current = true;
-    if (!session) setTill(ownTillId);
-  }, [ownTillId, session, setTill]);
+    if (!picked) setTill(ownTillId);
+  }, [ownTillId, picked, setTill]);
   const changeTill = () => {
     setTill(null, { push: true });
     setCategory(null);
@@ -219,6 +221,9 @@ export default function SellPage({
     keypad.reset();
     kitchen.restore(cart);
   };
+  const inCart = useMemo(() => quantitiesByProduct(lines), [lines]);
+  const stockOf = (line: Pick<CartLine, 'productId' | 'variantId'>) =>
+    line.variantId ? stockByVariant[line.variantId] : stockByProduct[line.productId];
   const checkout = useCheckout({
     session,
     registerId,
@@ -235,6 +240,7 @@ export default function SellPage({
     currency,
     decimals,
     money,
+    shortOfStock: lines.some((l) => (stockOf(l) ?? Infinity) < (inCart[l.productId] ?? 0)),
     kitchen: hospitalityMode ? kitchen.settlement : undefined,
     onCompleted: (saleId) => {
       recordSold(
@@ -248,11 +254,7 @@ export default function SellPage({
       rates.reload();
       reloadPromotions();
     },
-    onSavedOffline: () => {
-      setOfflinePendingCount((n) => n + 1);
-      clearCart();
-      setPanel({ kind: 'offline-queue' });
-    },
+    onSavedOffline: () => setOfflinePendingCount((n) => n + 1),
   });
   const { receipt, lastSaleId } = checkout;
   useUnsavedChanges(lines.length > 0 && receipt === null);
@@ -282,6 +284,7 @@ export default function SellPage({
   const openDisplay = useSellDisplay({
     session,
     registerId,
+    giftCards: giftCardsOn && sellsGiftCards.data === true,
     taxIncluded: taxRates?.pricesIncludeTax === true,
     currency,
     customerName: shopperName,
@@ -361,15 +364,11 @@ export default function SellPage({
     () => (order.generation >= 0 ? oftenSold(registerId) : []),
     [registerId, order.generation],
   );
-  const inCart = useMemo(() => quantitiesByProduct(lines), [lines]);
-
-  const stockOf = (line: Pick<CartLine, 'productId' | 'variantId'>) =>
-    line.variantId ? stockByVariant[line.variantId] : stockByProduct[line.productId];
   const overlays = (
     <>
       <SellPanels
         panel={panel}
-        session={session}
+        session={picked}
         lines={lines}
         cartDiscount={order.discount}
         customerId={customerId}
@@ -409,9 +408,10 @@ export default function SellPage({
         }
         onNewSale={newSale}
         onClose={() => setPanel(null)}
-        onTillClosed={() => {
+        onTillClosed={(closed) => {
           setTill(null);
           tills.reload();
+          setPanel({ kind: 'z-report', session: closed });
         }}
         onOfflineCount={setOfflinePendingCount}
       />
@@ -429,25 +429,22 @@ export default function SellPage({
 
   if (!session) {
     return (
-      <ErpPage
-        icon={ShoppingCart}
-        eyebrow="Point of sale"
-        title="Sell"
-        description="Ring up a sale on an open till."
+      <TillStart
+        gone={tillId !== '' && !colleague && !!tills.data && !tills.loading}
+        colleague={
+          colleague && {
+            session: colleague,
+            onReport: () => setPanel({ kind: 'x-report' }),
+            onCloseTill: holdOf(colleague) === 'close' ? () => setPanel({ kind: 'close' }) : null,
+            onLeave: terminalRegisterId ? null : changeTill,
+          }
+        }
+        terminalRegisterId={terminalRegisterId}
+        paired={station !== undefined}
+        onPick={pickTill}
       >
-        <ErpStack>
-          {tillId && tills.data && !tills.loading && (
-            <Notice
-              badge="Closed"
-              badgeTone="warning"
-              title="That till is no longer open"
-              description="Choose another open till, or open one."
-            />
-          )}
-          <TillPicker terminalRegisterId={terminalRegisterId} onPick={pickTill} />
-        </ErpStack>
         {overlays}
-      </ErpPage>
+      </TillStart>
     );
   }
 

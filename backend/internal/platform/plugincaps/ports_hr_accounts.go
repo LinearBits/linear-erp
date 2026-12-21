@@ -1,6 +1,9 @@
 package plugincaps
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
 // Capabilities through which the people suite (hr) shares the employee
 // records linked to user accounts. The kernel (auth, system, platformadmin)
@@ -91,17 +94,18 @@ type AccountEmployment struct {
 // PIN; it never leaves the server. A field the record leaves unset is "",
 // except EmploymentStatus, which is then "active".
 type TillStaffRecord struct {
-	ID                  string   `json:"id"`
-	UserID              string   `json:"user_id"`
-	TenantID            string   `json:"tenant_id"`
-	CompanyID           string   `json:"company_id"`
-	FullName            string   `json:"full_name"`
-	POSRole             string   `json:"pos_role"`
-	PINHash             string   `json:"pos_pin_hash"`
-	BadgeID             string   `json:"badge_id"`
-	EmploymentStatus    string   `json:"employment_status"`
-	AllowedWarehouseIDs []string `json:"allowed_warehouse_ids,omitempty"`
-	AllowedRegisterIDs  []string `json:"allowed_register_ids,omitempty"`
+	ID                  string     `json:"id"`
+	UserID              string     `json:"user_id"`
+	TenantID            string     `json:"tenant_id"`
+	CompanyID           string     `json:"company_id"`
+	FullName            string     `json:"full_name"`
+	POSRole             string     `json:"pos_role"`
+	PINHash             string     `json:"pos_pin_hash"`
+	BadgeID             string     `json:"badge_id"`
+	EmploymentStatus    string     `json:"employment_status"`
+	AllowedWarehouseIDs []string   `json:"allowed_warehouse_ids,omitempty"`
+	AllowedRegisterIDs  []string   `json:"allowed_register_ids,omitempty"`
+	LastPOSLoginAt      *time.Time `json:"last_pos_login_at,omitempty"`
 }
 
 // TillStaffQuery selects the till staff of a tenant, narrowed to one company
@@ -118,4 +122,6 @@ type HRTillStaffPort interface {
 	// UserIDByBadge returns the account linked to the live employee holding
 	// badgeID in the company; "" when there is none.
 	UserIDByBadge(ctx context.Context, tenantID, companyID, badgeID string) (string, error)
+	// RecordTillSignIn notes that the employee signed in at a till now.
+	RecordTillSignIn(ctx context.Context, tenantID, employeeID string) error
 }

@@ -240,8 +240,8 @@ const menus: readonly ErpModuleMenu[] = [
     order: 60,
     backendModules: ['support', 'tickets'],
     pages: [
-      { path: '', title: 'Support desk', icon: SquareKanban },
-      { path: 'queue', title: 'Queue', icon: ListOrdered },
+      { path: '', title: 'Support desk', permission: 'tickets:view', icon: SquareKanban },
+      { path: 'queue', title: 'Queue', permission: 'tickets:view', icon: ListOrdered },
       {
         path: 'ticket',
         title: 'Ticket',

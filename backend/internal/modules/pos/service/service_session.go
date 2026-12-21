@@ -29,14 +29,13 @@ func (s *DefaultService) GetPosUsers(ctx context.Context, req types.GetPosUsersR
 		return nil, s.Forbidden("insufficient permissions for POS access")
 	}
 	filters := map[string]any{
-		"tenant_id":         resolved.TenantID,
-		"company_id":        resolved.CompanyID,
-		"employment_status": "active",
+		"tenant_id":  resolved.TenantID,
+		"company_id": resolved.CompanyID,
 	}
 
 	res := pagination.Resolve(req.Page, req.Size)
 
-	// Till staff are picked out of every active employee and then paged: paging
+	// Till staff are picked out of every employee and then paged: paging
 	// the employees first hid any cashier past the first page of a larger
 	// company from the login picker.
 	filters = pagination.SkipTotal(filters)
@@ -62,12 +61,32 @@ func (s *DefaultService) GetPosUsers(ctx context.Context, req types.GetPosUsersR
 			Action:    plugincaps.ActionEdit,
 		}).Allowed
 	})
-	// The login picker shows who works the till, to every till user; pay is
-	// read only with employee compensation rights (the employee list).
+	tillFacts, err := s.tillStaffFacts(ctx, resolved.TenantID, resolved.CompanyID)
+	if err != nil {
+		return nil, s.LogInfraError(ctx, "users.list_pins", err)
+	}
+	// Every till user reads this list to know who works the till and who can
+	// approve there. Pay is read only with employee compensation rights, and
+	// contact details, the badge and HR notes only with the employee list.
+	readsEmployees := s.authz.CheckPermission(plugincaps.WithSilentPermissionCheck(ctx), "employee", plugincaps.ActionView) == nil
 	for i := range eligible {
+		facts := tillFacts[eligible[i].ID]
+		eligible[i].HasPIN = facts.PINHash != ""
+		eligible[i].BadgeID = facts.BadgeID
+		eligible[i].LastPosLoginAt = facts.LastPOSLoginAt
+		eligible[i].AllowedWarehouseIDs = nonNil(facts.AllowedWarehouseIDs)
+		eligible[i].AllowedRegisterIDs = nonNil(facts.AllowedRegisterIDs)
 		eligible[i].Salary, eligible[i].HourlyRate = 0, nil
+		if !readsEmployees {
+			e := &eligible[i]
+			e.Email, e.Phone, e.Mobile, e.BadgeID, e.Barcode, e.Notes, e.Tags, e.LastPosLoginAt = "", "", "", "", "", "", nil, nil
+		}
 	}
 	s.fillAccountPosRoles(ctx, resolved.CompanyID, eligible)
+	s.fillPINLocks(ctx, resolved.TenantID, eligible)
+	for i := range eligible {
+		eligible[i].IsYou = eligible[i].UserID != "" && eligible[i].UserID == resolved.UserID
+	}
 
 	return &types.PosUsersResponse{
 		Success: true,
@@ -180,33 +199,4 @@ func (s *DefaultService) GetSessions(ctx context.Context, req types.GetSessionsR
 		Page:     int(res.Page),
 		Size:     int(res.Size),
 	}, nil
-}
-
-// fillAccountPosRoles gives staff whose HR record names no POS role the role
-// their account holds in the company, as the PIN sign-in tier does: an invited
-// manager is offered as an approver at the till, not only people whose HR
-// record says so. A lookup failure leaves the role blank (not an approver).
-func (s *DefaultService) fillAccountPosRoles(ctx context.Context, companyID string, staff []types.Employee) {
-	var users plugincaps.UserLookupPort
-	for i := range staff {
-		if strings.TrimSpace(staff[i].POSRole) != "" || staff[i].UserID == "" {
-			continue
-		}
-		if users == nil {
-			resolved, err := s.userRoles.Resolve(ctx)
-			if err != nil {
-				_ = s.LogInfraError(ctx, "users.role_lookup", err)
-				return
-			}
-			users = resolved
-		}
-		role, err := users.GetRoleForCompany(ctx, staff[i].UserID, companyID)
-		if err != nil {
-			_ = s.LogInfraError(ctx, "users.role_for_company", err)
-			continue
-		}
-		if role = strings.ToLower(strings.TrimSpace(role)); isPosTerminalStaffRole(role) {
-			staff[i].POSRole = role
-		}
-	}
 }
