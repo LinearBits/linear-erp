@@ -12,6 +12,7 @@ interface PaidSale {
   readonly lines: readonly {
     readonly name: string;
     readonly quantity: number;
+    readonly unit?: string | undefined;
     readonly amount: number;
   }[];
 }
@@ -61,6 +62,7 @@ export function displayDraftOf(input: {
     lines: lines.map((l, i) => ({
       name: l.name,
       quantity: l.quantity,
+      ...(l.unit ? { unit: l.unit } : {}),
       unitPrice: input.units[i] ?? null,
       amount: totals?.lines[i]?.net ?? null,
     })),

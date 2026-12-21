@@ -4,7 +4,6 @@ import { Btn, chromeText, cn, Field, INPUT_CLS, RADIUS_SHELL } from '@linearbits
 import type { ErpRecord } from '@erp/kit/entity';
 import { callErpFunction } from '@erp-platform/api/client';
 import { ErpFormError } from '@erp/components/ErpFormError';
-import { RefPicker } from '@erp/components/RefPicker';
 import { Segments } from '@erp/components/Segments';
 import {
   approvalTarget,
@@ -15,6 +14,7 @@ import {
   type ApprovalNeed,
 } from '../lib/approval';
 import { errorText } from '../lib/errors';
+import { ApproverPicker } from './ApproverPicker';
 
 type Mode = 'remote' | 'pin' | 'password';
 
@@ -285,14 +285,7 @@ export function ManagerApproval({
           }
         >
           <Field label="Manager">
-            <RefPicker
-              entity="Employee"
-              name="approval-manager"
-              label="Manager"
-              value={employeeId}
-              onChange={setEmployeeId}
-              placeholder="Find the manager"
-            />
+            <ApproverPicker value={employeeId} onChange={setEmployeeId} />
           </Field>
           <Field label="Their PIN">
             <input

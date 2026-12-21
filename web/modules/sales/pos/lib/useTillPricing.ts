@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { pickRecordLabel } from '@erp/kit/entity';
 import { useErpBootstrap } from '@erp/hooks/useErpSession';
 import { callErpFunction, getEntity, listEntities } from '@erp-platform/api/client';
@@ -41,6 +41,14 @@ function couponValidToday(coupon: Record<string, unknown>): boolean {
   return (!from || today >= from) && (!to || today <= to);
 }
 
+/** The read never reached the server, rather than being refused by it. */
+const unreachable = (read: {
+  readonly error: string | null;
+  readonly errorStatus: number | null;
+}) =>
+  read.error !== null &&
+  (read.errorStatus === null || [408, 502, 503, 504].includes(read.errorStatus));
+
 /** The lines' own discounts at these unit prices. */
 function lineDiscountsOf(
   lines: readonly CartLine[],
@@ -65,6 +73,9 @@ function lineDiscountsOf(
  * promotions, the accepted tenders, and the server's price for every line,
  * folded into the cart's totals. A gift card line is priced at the amount it
  * loads: it is not a catalog product, and no promotion or discount touches it.
+ * With the server out of reach a line keeps the last price the server gave it
+ * here, else its catalog price, so the shop goes on selling (`offlinePrices`);
+ * the server prices the sale again when it syncs and holds one that differs.
  */
 export function useTillPricing({
   registerId,
@@ -144,6 +155,40 @@ export function useTillPricing({
     ),
   );
 
+  const lastPrices = useRef(new Map<string, number>());
+  const lastPriceKey = (line: CartLine) =>
+    `${customerId}:${line.productId}:${line.variantId ?? ''}`;
+  useEffect(() => {
+    const rows = prices.data?.items ?? [];
+    if (rows.length !== catalogLines.length) return;
+    catalogLines.forEach((line, i) => {
+      const price = Number(rows[i]?.final_price);
+      if (!rows[i]?.error && Number.isFinite(price)) {
+        lastPrices.current.set(lastPriceKey(line), price);
+      }
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prices.data]);
+  const offlinePrices = !prices.data && unreachable(prices);
+  const priceRows = useMemo((): readonly PriceRow[] => {
+    if (!offlinePrices) return prices.data?.items ?? [];
+    const saved = catalogLines.map(
+      (line) => lastPrices.current.get(lastPriceKey(line)) ?? line.listPrice,
+    );
+    return saved.includes(undefined) ? [] : saved.map((price) => ({ final_price: price }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [offlinePrices, prices.data, catalogLines, customerId]);
+  const reads = [prices, rates, registerContext];
+  const readsRef = useRef(reads);
+  readsRef.current = reads;
+  useEffect(() => {
+    const again = () => {
+      for (const read of readsRef.current) if (read.error) read.reload();
+    };
+    window.addEventListener('online', again);
+    return () => window.removeEventListener('online', again);
+  }, []);
+
   const taxRates: SaleTaxRates | undefined = rates.data;
   const currency = taxRates?.currency || companyCurrency || '';
   const decimals = currencyDecimals(currency);
@@ -161,7 +206,7 @@ export function useTillPricing({
       : null;
 
   const resolvedUnits = useMemo(() => {
-    const rows = prices.data?.items ?? [];
+    const rows = priceRows;
     if (!taxRates || rows.length !== catalogLines.length) return null;
     const nextUnits: number[] = [];
     let row = 0;
@@ -189,7 +234,7 @@ export function useTillPricing({
       nextUnits.push(unit + modDelta);
     }
     return { units: nextUnits } as const;
-  }, [prices.data, taxRates, lines, catalogLines.length]);
+  }, [priceRows, taxRates, lines, catalogLines.length]);
 
   /** The goods, at their resolved unit prices: promotions and coupons never see gift card value. */
   const goods = useMemo(() => {
@@ -352,9 +397,9 @@ export function useTillPricing({
   const couponDiscount =
     promos.data?.standaloneCouponDiscount || (couponMatch ? couponMatch.discount : 0);
   const problem =
-    rates.error ??
-    prices.error ??
-    registerContext.error ??
+    (rates.data && unreachable(rates) ? null : rates.error) ??
+    (totals && unreachable(prices) ? null : prices.error) ??
+    (registerContext.data && unreachable(registerContext) ? null : registerContext.error) ??
     (priced && 'problem' in priced ? priced.problem : null);
 
   return {
@@ -382,5 +427,7 @@ export function useTillPricing({
     totals,
     units,
     problem,
+    /** The cart is priced from what the till last knew: the server could not be reached. */
+    offlinePrices: offlinePrices && totals !== null,
   };
 }

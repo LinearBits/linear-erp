@@ -13,7 +13,7 @@ import {
 } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpEntityField, ErpRecord } from '@erp/kit/entity';
-import { formatDateTime, formatMoney, formatQuantity } from '@erp/kit/format';
+import { formatDateTime, formatMoney } from '@erp/kit/format';
 import { getEntity } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
@@ -25,10 +25,13 @@ import { Sheet } from '@erp/components/Sheet';
 import { LoadFailed, StatusChip } from '@erp/components/CommerceBlocks';
 import { Timestamp } from '@erp/components/Timestamp';
 import { errorText } from '../lib/errors';
+import { lineQuantityLabel } from '../lib/measured';
+import { taxIsIncluded } from '../lib/receiptTypes';
 import { receiptLines, saleTip } from '../lib/salesLedger';
 import { salesSurface } from '../surfaces';
 import { useFieldErrors } from './focusHelpers';
 import { PrintedReceipt } from './PrintedReceipt';
+import { invalidateSaleReads } from '../lib/saleReads';
 
 const REGISTER_REF: readonly ErpEntityField[] = [
   { key: 'register_id', label: 'Register', type: 'ref', refEntity: 'Register' },
@@ -86,12 +89,18 @@ function Receipt({
   const saleCurrency =
     typeof sale['currency'] === 'string' && sale['currency'] ? sale['currency'] : currency;
   const money = (value: unknown) => formatMoney(Number(value) || 0, saleCurrency);
-  const lines = receiptLines(sale['items']);
+  const discount = Number(sale['discount']) || 0;
+  const taxIncluded = taxIsIncluded({
+    subtotal: Number(sale['subtotal']) || 0,
+    discount,
+    tax: Number(sale['tax']) || 0,
+    total: Number(sale['total']) || 0,
+  });
+  const lines = receiptLines(sale['items'], taxIncluded);
   const registers = useRefLabels(REGISTER_REF, [sale]);
   const registerId = String(sale['register_id'] ?? '');
   const customerId = String(sale['customer_id'] ?? '');
   const tip = saleTip(sale);
-  const discount = Number(sale['discount']) || 0;
   const change = Number(sale['change_given']) || 0;
   const when = sale['sale_date'] ?? sale['created_at'];
   const meta: [string, ReactNode][] = [
@@ -150,7 +159,7 @@ function Receipt({
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-ink">{line.name}</span>
                 <span className={cn(chromeText.xs, 'block text-ink3 tabular-nums')}>
-                  {`${formatQuantity(line.quantity)} × ${money(line.unitPrice)}${line.discount > 0 ? ` · −${money(line.discount)}` : ''}`}
+                  {`${lineQuantityLabel(line)} × ${money(line.unitPrice)}${line.unit ? `/${line.unit}` : ''}${line.discount > 0 ? ` · −${money(line.discount)}` : ''}`}
                 </span>
               </span>
               <span className="erp-num shrink-0 text-ink">{money(line.amount)}</span>
@@ -161,7 +170,7 @@ function Receipt({
       <dl className={cn(chromeText.sm, 'm-0 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1')}>
         <Total label="Subtotal" value={money(sale['subtotal'])} />
         {discount > 0 && <Total label="Discount" value={`−${money(discount)}`} />}
-        <Total label="Tax" value={money(sale['tax'])} />
+        <Total label={taxIncluded ? 'Tax included' : 'Tax'} value={money(sale['tax'])} />
         {tip > 0 && <Total label="Tip" value={money(tip)} />}
         <Total label="Total" value={money(sale['total'])} strong />
         <Total
@@ -217,10 +226,7 @@ export function ReceiptSheet({
     try {
       await voidAction.run(record, { reason: reason.trim() });
       toast.push(voidAction.done, 'success');
-      invalidateErpResources('entity:Sale:');
-      invalidateErpResources('entity:CashierSession:');
-      invalidateErpResources('pos:shift-report:');
-      invalidateErpResources('pos:till-summary:');
+      invalidateSaleReads();
       invalidateErpResources(`pos:receipt-html:${saleId}`);
       setVoiding(false);
       setReason('');

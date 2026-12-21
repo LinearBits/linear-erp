@@ -6,7 +6,7 @@ import { ErpApiError } from '@erp-platform/api/http';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { plural } from '@/lib/utils/plural';
 import { approvalNeedFrom, type ApprovalNeed } from '../lib/approval';
-import type { CartDiscount, CartLine, CartTotals } from '../lib/cart';
+import { itemsInCart, type CartDiscount, type CartLine, type CartTotals } from '../lib/cart';
 import { newIdempotencyKey } from '../lib/checkout';
 import { isGiftCardLine, issuedGiftCards, type IssuedGiftCard } from '../lib/giftCardSale';
 import { saleTickets } from '../lib/receiptTypes';
@@ -31,6 +31,7 @@ import {
 import { useAttemptKey } from '../lib/usePos';
 import { errorText } from '../lib/errors';
 import type { SaleReceipt } from './PaymentParts';
+import { invalidateSaleReads } from '../lib/saleReads';
 
 /**
  * Completing a sale at the till (`processSaleTransaction`): the checkout
@@ -145,10 +146,11 @@ export function useCheckout({
     setPayError(null);
     setApproval(null);
     let scope: OfflineQueueScope | undefined;
+    let sent = false;
     try {
       scope = captureOfflineQueueScope();
       const policy = await evaluatePosCheckoutValidate({
-        itemCount: lines.reduce((n, l) => n + l.quantity, 0),
+        itemCount: itemsInCart(lines),
         cartTotal: totals.total,
         paymentMethod: entries.length > 1 ? 'split' : (entries[0]?.method ?? 'cash'),
         amountReceived: summary.paid,
@@ -162,6 +164,7 @@ export function useCheckout({
       }
       if (!scopeIsCurrent(scope))
         throw new Error('The workspace changed. Reopen checkout in the original company.');
+      sent = true;
       const res = await callErpFunction<Record<string, unknown> | null>('processSaleTransaction', {
         ...payload,
         ...approvals,
@@ -193,7 +196,8 @@ export function useCheckout({
               ? `${l.name} (${l.modifiers.map((m) => `+${m.name}`).join(', ')})`
               : l.name,
           quantity: l.quantity,
-          amount: totals.lines[i]?.net ?? 0,
+          ...(l.unit ? { unit: l.unit } : {}),
+          amount: totals.lines[i]?.gross ?? 0,
         })),
         customer: customerName || 'Walk-in customer',
         warnings: Array.isArray(res?.['warnings'])
@@ -209,18 +213,10 @@ export function useCheckout({
       attempt.done();
       setUnsettled(false);
       retryRef.current = null;
-      invalidateErpResources('entity:Sale:');
-      invalidateErpResources('entity:CashierSession:');
-      invalidateErpResources('pos:shift-report:');
-      invalidateErpResources('pos:till-summary:');
-      invalidateErpResources('pos:stock:');
+      invalidateSaleReads();
       if (Array.isArray(res?.['tickets']) && res['tickets'].length > 0) {
         invalidateErpResources('entity:IssuedTicket:');
         invalidateErpResources('entity:TicketType:');
-      }
-      if (customerId) {
-        invalidateErpResources(`pos:loyalty:${customerId}`);
-        invalidateErpResources(`pos:customer:${customerId}`);
       }
     } catch (err) {
       const refused =
@@ -238,8 +234,12 @@ export function useCheckout({
       // been booked, and only the same request (same key) can safely find out.
       const need = refused ? approvalNeedFrom(err) : null;
       if (!refused) {
-        setUnsettled(true);
-        retryRef.current = () => void complete(entries, summary, notes, tipAmount, approvals);
+        // A connection that went before the sale was sent booked nothing: the cashier
+        // may still change how it is paid.
+        if (sent) {
+          setUnsettled(true);
+          retryRef.current = () => void complete(entries, summary, notes, tipAmount, approvals);
+        }
       } else if (!(err instanceof ErpApiError && err.status === 409)) {
         // The server weighed this request and refused it, so nothing was booked.
         setUnsettled(false);
@@ -298,7 +298,10 @@ export function useCheckout({
           setUnsettled(false);
           retryRef.current = null;
           onSavedOffline();
-          toast.push('Connection lost — sale saved to the offline queue', 'warn');
+          toast.push(
+            `Connection lost — sale saved to the offline queue${summary.change > 0 ? `. Change due ${money(summary.change)}` : ''}`,
+            'warn',
+          );
         } catch (storageError) {
           setPayError(
             errorText(storageError, 'The sale could not be saved offline. Keep it open and retry.'),

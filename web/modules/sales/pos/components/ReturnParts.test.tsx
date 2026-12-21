@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { measuredUnit } from '../lib/measured';
 import type { ReturnPick, SaleLine } from '../lib/returns';
 import { CardRefundConfirm, ReturnDone, ReturnLineList, ReturnPolicyNote } from './ReturnParts';
 
@@ -82,6 +84,81 @@ describe('ReturnLineList quantity', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'One less Cheese' }));
     expect(onChange).toHaveBeenLastCalledWith(0, { quantity: 0 });
+  });
+
+  it('takes back part of a weighed line, never more than was sold', () => {
+    const onChange = vi.fn();
+    const weighed: SaleLine = { ...line, name: 'Cheese', sold: 0.75, returnable: 0.75 };
+    render(<ReturnLineList lines={[weighed]} picks={[]} money={money} onChange={onChange} />);
+    const box = screen.getByRole('textbox', { name: 'How much Cheese comes back' });
+    fireEvent.change(box, { target: { value: '0.25' } });
+    fireEvent.blur(box);
+    expect(onChange).toHaveBeenLastCalledWith(0, { quantity: 0.25 });
+  });
+
+  it('types a weighed line in grams, also when whole kilos were sold', () => {
+    const onChange = vi.fn();
+    const units = new Map([['p1', measuredUnit('kg')!]]);
+    const kilo: SaleLine = { ...line, name: 'Cumin', sold: 1, returnable: 1 };
+    render(
+      <ReturnLineList lines={[kilo]} picks={[]} units={units} money={money} onChange={onChange} />,
+    );
+    expect(screen.getByText(/per kg · sold 1 kg/)).toBeTruthy();
+    const box = screen.getByRole('textbox', { name: 'How much Cumin comes back, in g' });
+    fireEvent.change(box, { target: { value: '250' } });
+    fireEvent.blur(box);
+    expect(onChange).toHaveBeenLastCalledWith(0, { quantity: 0.25 });
+  });
+
+  it('takes a weight after a pause, without leaving the box', () => {
+    vi.useFakeTimers();
+    const onChange = vi.fn();
+    render(
+      <ReturnLineList
+        lines={[{ ...line, name: 'Cumin', sold: 0.5, returnable: 0.5 }]}
+        picks={[]}
+        units={new Map([['p1', measuredUnit('kg')!]])}
+        money={money}
+        onChange={onChange}
+      />,
+    );
+    const box = screen.getByRole('textbox', { name: /How much Cumin/ });
+    fireEvent.change(box, { target: { value: '10' } });
+    act(() => vi.advanceTimersByTime(300));
+    fireEvent.change(box, { target: { value: '100' } });
+    act(() => vi.advanceTimersByTime(700));
+    vi.useRealTimers();
+    expect(onChange.mock.calls).toEqual([[0, { quantity: 0.1 }]]);
+  });
+
+  it('refuses more than was sold instead of refunding all of it', () => {
+    function Lines() {
+      const [quantity, setQuantity] = useState(0.25);
+      return (
+        <>
+          <ReturnLineList
+            lines={[{ ...line, name: 'Cumin', sold: 0.5, returnable: 0.5 }]}
+            picks={[pick({ quantity })]}
+            units={new Map([['p1', measuredUnit('kg')!]])}
+            money={money}
+            onChange={(_, patch) => setQuantity(patch.quantity ?? quantity)}
+          />
+          <output>{quantity}</output>
+        </>
+      );
+    }
+    render(<Lines />);
+    const box = screen.getByRole<HTMLInputElement>('textbox', { name: /How much Cumin/ });
+    expect(box.value).toBe('250');
+    fireEvent.change(box, { target: { value: '750' } });
+    fireEvent.blur(box);
+    expect(screen.getByRole('alert').textContent).toBe('Only 500 g can come back.');
+    expect(screen.getByRole('status').textContent).toBe('0');
+    expect(box.value).toBe('750');
+    fireEvent.change(box, { target: { value: '500' } });
+    fireEvent.blur(box);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('status').textContent).toBe('0.5');
   });
 });
 

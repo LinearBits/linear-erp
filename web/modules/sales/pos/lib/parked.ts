@@ -1,6 +1,7 @@
 import type { TaxSettings } from './checkout';
 import type { CartDiscount, CartLine, CartModifier, GiftCardSale, LineDiscount } from './cart';
 import { GIFT_CARD_PRODUCT_ID, GIFT_CARD_TAX, normalizeCardNumber } from './giftCardSale';
+import { measuredUnit } from './measured';
 
 /**
  * Parked carts (linear-erp terminal "hold / recall"): a cart put aside on one
@@ -21,6 +22,15 @@ export interface ParkedTable {
   readonly guestCount: number;
 }
 
+/** Credit from goods brought back, held on the sale they came from until an order spends it. */
+export interface ParkedExchangeCredit {
+  readonly amount: number;
+  readonly returnId: string;
+  readonly originalSaleId: string;
+  readonly returnNumber: string;
+  readonly customerId?: string | undefined;
+}
+
 export interface ParkedCart {
   readonly id: string;
   readonly registerId: string;
@@ -32,6 +42,8 @@ export interface ParkedCart {
   readonly discount: CartDiscount | null;
   /** The coupon typed on the sale, checked again when the cart is resumed. */
   readonly couponCode?: string | undefined;
+  /** The exchange this order is paid with; the server refuses credit spent meanwhile. */
+  readonly exchangeCredit?: ParkedExchangeCredit | undefined;
   /** The table the order is on, so paying it after a resume still closes the table's check. */
   readonly table?: ParkedTable | undefined;
   /** Kitchen tickets already fired for this order, settled when it is paid. */
@@ -125,12 +137,14 @@ function parseLine(raw: unknown): CartLine | null {
   }
   const variantId = text(row['variantId']) || undefined;
   const categoryId = text(row['categoryId']) || undefined;
+  const unit = measuredUnit(row['unit'])?.id;
   const modifiers = parseModifiers(row['modifiers']);
   const course = parseCourse(row['course']);
   const seatRaw = finite(row['seatNumber']);
   const seatNumber = seatRaw !== null && seatRaw >= 1 ? Math.floor(seatRaw) : undefined;
   const kitchenNotes = text(row['kitchenNotes']) || undefined;
   const openRaw = finite(row['openPrice']);
+  const listPrice = finite(row['listPrice']);
   const openPrice = openRaw !== null && openRaw > 0 ? openRaw : undefined;
   const firedRaw = finite(row['firedQuantity']);
   const firedQuantity = firedRaw !== null && firedRaw > 0 ? firedRaw : undefined;
@@ -145,6 +159,7 @@ function parseLine(raw: unknown): CartLine | null {
     ...(categoryId ? { categoryId } : {}),
     name: text(row['name']) || 'Item',
     quantity,
+    ...(unit ? { unit } : {}),
     tax: parseTax(row['tax']),
     discount: parseLineDiscount(row['discount']),
     note: text(row['note']) || undefined,
@@ -153,6 +168,7 @@ function parseLine(raw: unknown): CartLine | null {
     ...(seatNumber !== undefined ? { seatNumber } : {}),
     ...(kitchenNotes ? { kitchenNotes } : {}),
     ...(openPrice !== undefined ? { openPrice } : {}),
+    ...(listPrice !== null && listPrice >= 0 ? { listPrice } : {}),
     ...(firedQuantity !== undefined ? { firedQuantity } : {}),
     ...(appointmentId ? { appointmentId, quantity: 1 } : {}),
     ...(bookingPrice !== undefined ? { bookingPrice } : {}),
@@ -173,22 +189,41 @@ function parseTable(raw: unknown): ParkedTable | undefined {
   };
 }
 
+function parseExchangeCredit(raw: unknown): ParkedExchangeCredit | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const row = raw as Record<string, unknown>;
+  const amount = finite(row['amount']);
+  const returnId = text(row['returnId']);
+  const originalSaleId = text(row['originalSaleId']);
+  const customerId = text(row['customerId']);
+  if (amount === null || amount <= 0 || !returnId || !originalSaleId) return undefined;
+  return {
+    amount,
+    returnId,
+    originalSaleId,
+    returnNumber: text(row['returnNumber']) || returnId.slice(0, 8),
+    ...(customerId ? { customerId } : {}),
+  };
+}
+
 /**
- * What a parked hospitality order carries besides its lines, read from this
+ * What a parked order carries besides its lines, read from this
  * browser's copy or the server row's `order_context`; absent fields are left out.
  */
 export function parkedOrderContext(
   raw: unknown,
-): Pick<ParkedCart, 'couponCode' | 'table' | 'ticketIds'> {
+): Pick<ParkedCart, 'couponCode' | 'exchangeCredit' | 'table' | 'ticketIds'> {
   if (!raw || typeof raw !== 'object') return {};
   const row = raw as Readonly<Record<string, unknown>>;
   const couponCode = text(row['couponCode']).trim();
+  const exchangeCredit = parseExchangeCredit(row['exchangeCredit']);
   const table = parseTable(row['table']);
   const ticketIds = Array.isArray(row['ticketIds'])
     ? row['ticketIds'].filter((id): id is string => typeof id === 'string' && id !== '')
     : [];
   return {
     ...(couponCode ? { couponCode } : {}),
+    ...(exchangeCredit ? { exchangeCredit } : {}),
     ...(table ? { table } : {}),
     ...(ticketIds.length > 0 ? { ticketIds } : {}),
   };

@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import {
   listOfflineEntries,
   syncableCount,
   syncOfflineEntries,
   unsyncedCount,
 } from './offlineQueue';
+import { invalidateSaleReads } from './saleReads';
 
 /** A server restart drops no network event, so waiting entries are also retried on a timer. */
 const RETRY_MS = 30_000;
@@ -28,17 +28,7 @@ export function useOfflinePending(registerId: string) {
     const send = async () => {
       if (!(await refresh()) || !current || navigator.onLine === false) return;
       const result = await syncOfflineEntries(registerId);
-      if (result.synced > 0) {
-        for (const key of [
-          'entity:Sale:',
-          'entity:Return:',
-          'entity:CashierSession:',
-          'pos:shift-report:',
-          'pos:till-summary:',
-          'pos:stock:',
-        ])
-          invalidateErpResources(key);
-      }
+      if (result.synced > 0) invalidateSaleReads();
       await refresh();
     };
     // Unsent entries stay queued, and the queue sheet says why.

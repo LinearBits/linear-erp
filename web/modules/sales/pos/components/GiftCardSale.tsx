@@ -205,10 +205,12 @@ export function GiftCardCartLine({
   readonly onRemove: () => void;
 }) {
   return (
-    <li className="flex items-center gap-2 py-2">
+    <li className="flex items-center gap-2 border-b border-edge px-3 py-2">
       <Gift aria-hidden="true" className="size-3.5 shrink-0 text-[var(--eh-ink)]" />
       <span className="min-w-0 flex-1">
-        <span className={cn(chromeText.sm, 'block truncate text-ink')}>{line.name}</span>
+        <span className={cn(chromeText.sm, 'block truncate font-medium text-ink')}>
+          {line.name}
+        </span>
         <span className={cn(chromeText.xs, 'block text-ink3')}>
           Gift card value · no discount or tax
         </span>
@@ -218,9 +220,10 @@ export function GiftCardCartLine({
         variant="quiet"
         aria-label={`Remove ${line.name}`}
         icon={<X className="size-3" />}
+        className="min-h-9 min-w-9 justify-center pointer-coarse:min-h-11 pointer-coarse:min-w-11"
         onClick={onRemove}
       />
-      <span className={cn(chromeText.sm, 'erp-num w-20 text-ink')}>{money(amount)}</span>
+      <span className={cn(chromeText.sm, 'erp-num font-semibold text-ink')}>{money(amount)}</span>
     </li>
   );
 }

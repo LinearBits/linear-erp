@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import type { ErpRecord } from '@erp/kit/entity';
 import { useErpResource } from '@erp-platform/api/useErpResource';
+import { itemsInCart } from './cart';
 import { evaluatePosReturnPolicy } from './posPolicies';
 import { saleAgeDays, type ReturnPick } from './returns';
 
@@ -23,7 +24,7 @@ export function useReturnPolicy({
   readonly returnValue: number;
 }) {
   const ageDays = useMemo(() => saleAgeDays(record, Date.now()), [record]);
-  const itemCount = chosen.reduce((n, p) => n + p.quantity, 0);
+  const itemCount = itemsInCart(chosen);
   const key =
     record && chosen.length > 0
       ? `pos:return-policy:${saleId}:${ageDays}:${reason}:${itemCount}:${returnValue}`

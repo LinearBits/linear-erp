@@ -64,19 +64,19 @@ describe('ProductSearch', () => {
 
     expect(await screen.findByText('Green Tea')).toBeTruthy();
     expect(screen.getByText(/12 left/)).toBeTruthy();
-    expect(screen.getByText('GT-001')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Green Tea/ }).title).toContain('GT-001');
   });
 
   it('pages through matches and never treats the last page as a unique result', async () => {
     const onPick = vi.fn();
     vi.mocked(listEntities).mockImplementation(async (entity, options) => {
       if (entity !== 'Product') return { items: [], total: 0 };
-      const items = Array.from({ length: 25 }, (_, i) => ({
+      const items = Array.from({ length: 49 }, (_, i) => ({
         id: String(i + 1),
         name: 'Blend ' + (i + 1),
-        price: i === 24 ? null : 2,
+        price: i === 48 ? null : 2,
       }));
-      return { items: options?.page === 2 ? items.slice(24) : items.slice(0, 24), total: 25 };
+      return { items: options?.page === 2 ? items.slice(48) : items.slice(0, 48), total: 49 };
     });
     render(
       <ProductSearch onPick={onPick} category="" onCategory={vi.fn()} clearKey={0} scannerReady />,
@@ -91,7 +91,7 @@ describe('ProductSearch', () => {
       ).toBe(true),
     );
     fireEvent.click(await screen.findByRole('button', { name: 'Next page' }));
-    expect(await screen.findByText('Blend 25')).toBeTruthy();
+    expect(await screen.findByText('Blend 49')).toBeTruthy();
     expect(screen.getByText('Price unavailable')).toBeTruthy();
     fireEvent.keyDown(box, { key: 'Enter' });
     expect(onPick).not.toHaveBeenCalled();
@@ -298,5 +298,36 @@ describe('ProductSearch', () => {
     await screen.findByText('Only');
     await new Promise((r) => setTimeout(r, 50));
     expect(onPick).not.toHaveBeenCalled();
+  });
+
+  it('keeps a picked result in place, so a second tap adds it again', async () => {
+    vi.mocked(listEntities).mockImplementation(async (entity, options) => {
+      if (entity !== 'Product') return { items: [], total: 0 };
+      const items = options?.q
+        ? [{ id: 'mug', name: 'Mug', price: 2 }]
+        : [
+            { id: 'tea', name: 'Tea', price: 3 },
+            { id: 'mug', name: 'Mug', price: 2 },
+          ];
+      return { items, total: items.length };
+    });
+    const onPick = vi.fn();
+    render(
+      <ProductSearch onPick={onPick} category="" onCategory={vi.fn()} clearKey={0} scannerReady />,
+    );
+    const box = screen.getByRole('searchbox', { name: 'Search products' }) as HTMLInputElement;
+    await screen.findByRole('button', { name: /Tea/ });
+    fireEvent.change(box, { target: { value: 'Mug' } });
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Tea/ })).toBeNull());
+    fireEvent.click(await screen.findByRole('button', { name: /Mug/ }));
+    await waitFor(() => expect(onPick).toHaveBeenCalledTimes(1));
+    expect(box.value).toBe('');
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    const only = screen.getByRole('button', { name: /Mug/ }) as HTMLButtonElement;
+    expect(screen.queryByRole('button', { name: /Tea/ })).toBeNull();
+    expect(only.disabled).toBe(false);
+    fireEvent.click(only);
+    await waitFor(() => expect(onPick).toHaveBeenCalledTimes(2));
+    await screen.findByRole('button', { name: /Tea/ }, { timeout: 2500 });
   });
 });

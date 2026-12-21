@@ -17,6 +17,7 @@ import {
   connectPosTerminalSession,
   updatePosTerminalBearerToken,
 } from '@erp-platform/api/session';
+import { ErpApiError } from '@erp-platform/api/http';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { fetchErpHostContext, type ErpHostContext } from '@erp/platform/bridgeApi';
 import { useOnline } from '../components/GiftCardSale';
@@ -38,6 +39,7 @@ const SellPage = lazy(() => import('./SellPage'));
 
 const KEYPAD_DIGITS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'Clear', '0', '⌫'] as const;
 const REFRESH_INTERVAL_MS = 10 * 60 * 1000;
+const BOOT_RETRY_MS = 15 * 1000;
 
 /**
  * `/erp/pos/terminal`: installable shop POS terminal (standalone PWA).
@@ -53,6 +55,9 @@ export default function PosTerminalPage() {
   const pwa = usePosPwaInstall();
 
   const [booting, setBooting] = useState(true);
+  /** The pairing could not be checked: nothing says this till is unpaired. */
+  const [bootError, setBootError] = useState<string | null>(null);
+  const [bootTry, setBootTry] = useState(0);
   const [hostInfo, setHostInfo] = useState<ErpHostContext | null>(null);
   const [terminal, setTerminal] = useState<PairedTerminal | null>(null);
   const [cashiers, setCashiers] = useState<readonly TerminalCashier[]>([]);
@@ -113,7 +118,7 @@ export default function PosTerminalPage() {
         if (verified) void loadRoster();
       })
       .catch((err) => {
-        if (active) toast.push(errorText(err, 'Could not verify terminal pairing.'), 'error');
+        if (active) setBootError(errorText(err, 'Could not reach the server.'));
       })
       .finally(() => {
         if (active) setBooting(false);
@@ -122,13 +127,28 @@ export default function PosTerminalPage() {
       active = false;
       clearPosTerminalSession();
     };
-  }, [loadRoster, toast]);
+  }, [loadRoster, bootTry]);
+
+  const retryBoot = useCallback(() => {
+    setBooting(true);
+    setBootError(null);
+    setBootTry((n) => n + 1);
+  }, []);
+  useEffect(() => {
+    if (!bootError) return;
+    const id = window.setInterval(retryBoot, BOOT_RETRY_MS);
+    window.addEventListener('online', retryBoot);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener('online', retryBoot);
+    };
+  }, [bootError, retryBoot]);
 
   // Keep the cashier's till session token fresh while unlocked.
   useEffect(() => {
     if (!activeCashier) return;
     tokenRef.current = activeCashier.signIn.sessionToken;
-    const id = window.setInterval(() => {
+    const refresh = () => {
       const current = tokenRef.current;
       if (!current) return;
       void refreshCashierSession(current).then(
@@ -136,15 +156,22 @@ export default function PosTerminalPage() {
           tokenRef.current = next.sessionToken;
           updatePosTerminalBearerToken(next.sessionToken);
         },
-        () => {
+        (err: unknown) => {
+          // Only the server can end the sign-in: through an outage the till keeps selling.
+          if (!(err instanceof ErpApiError) || (err.status !== 401 && err.status !== 403)) return;
           tokenRef.current = null;
           clearPosTerminalSession();
           setActiveCashier(null);
           toast.push('Cashier session expired — enter your PIN to resume.', 'info');
         },
       );
-    }, REFRESH_INTERVAL_MS);
-    return () => window.clearInterval(id);
+    };
+    const id = window.setInterval(refresh, REFRESH_INTERVAL_MS);
+    window.addEventListener('online', refresh);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener('online', refresh);
+    };
   }, [activeCashier, toast]);
 
   const handleInstall = async () => {
@@ -289,6 +316,27 @@ export default function PosTerminalPage() {
           <p role="status" className="text-sm text-ink3">
             Checking terminal registration…
           </p>
+        </main>
+      ) : bootError ? (
+        <main className="flex flex-1 items-center justify-center p-6">
+          <section
+            role="alert"
+            className="w-full max-w-md space-y-4 rounded-[var(--radius)] border border-edge bg-panel p-6"
+          >
+            <h1 className="text-lg font-semibold text-ink">This till cannot reach the server</h1>
+            <p className={cn(chromeText.sm, 'text-ink3')}>
+              Check that the shop server is running and this device is on the network. The till
+              tries again every few seconds and keeps its pairing. ({bootError})
+            </p>
+            <Btn
+              variant="primary"
+              className="w-full"
+              icon={<RefreshCw className="size-4" />}
+              onClick={retryBoot}
+            >
+              Try again
+            </Btn>
+          </section>
         </main>
       ) : !terminal ? (
         <main className="flex flex-1 items-center justify-center p-6">
@@ -477,7 +525,14 @@ export default function PosTerminalPage() {
               </div>
             }
           >
-            <SellPage terminalRegisterId={terminal.registerId} />
+            <SellPage
+              terminalRegisterId={terminal.registerId}
+              station={{
+                cashier: activeCashier.name,
+                onLock: () => void handleSwitchCashier(),
+                onInstall: pwa.installed ? undefined : () => void handleInstall(),
+              }}
+            />
           </Suspense>
         </main>
       )}

@@ -38,6 +38,7 @@ const VALID: ReturnPreview = {
   tax: 0,
   fee: 0,
   net: 10,
+  needsApproval: false,
 };
 const split = (...methods: string[]) => ({
   payment_method: 'split',
@@ -146,6 +147,17 @@ describe('offlineRefund', () => {
     ).toEqual({ ok: true, method: 'cash' });
   });
 
+  it('hands no cash back for a cashier who needs a manager, until one approved it', () => {
+    const sale = { payment_method: 'cash' };
+    const preview = { ...VALID, needsApproval: true };
+    const verdict = check(sale, 'cash', { preview });
+    expect(verdict.ok ? '' : verdict.why).toMatch(/A manager must approve this refund/);
+    expect(check(sale, 'cash', { preview, tokens: { approval_token: 'tok' } })).toEqual({
+      ok: true,
+      method: 'cash',
+    });
+  });
+
   it('keeps what only the server can check or pay', () => {
     const refused = (verdict: ReturnType<typeof offlineRefund>) => (verdict.ok ? '' : verdict.why);
     expect(refused(check({ payment_method: 'cash' }, 'cash', { preview: undefined }))).toMatch(
@@ -177,4 +189,20 @@ describe('offlineRefund', () => {
       refused(check(points, 'cash', { tokens: { cash_refund_approval_token: 'tok' } })),
     ).toMatch(/go back as points/);
   });
+});
+
+it('prices a line at what the customer paid for it, tax and discount included', () => {
+  const [line] = saleLines({
+    items: [
+      {
+        product_id: 'p1',
+        product_name: 'Cumin',
+        quantity: 0.25,
+        unit_price: '473.68',
+        line_total: '118.42',
+        tax_total: '16.58',
+      },
+    ],
+  });
+  expect(line?.unitPrice).toBe(540);
 });

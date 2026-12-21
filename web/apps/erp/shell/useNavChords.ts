@@ -51,6 +51,8 @@ export function useNavChords(chords: readonly NavChord[], enabled: boolean = tru
 
     const onFirstKey = (event: KeyboardEvent) => {
       if (event.key !== 'g' || event.shiftKey || event.defaultPrevented || event.repeat) return;
+      // The register covers the sidebar, and a scanner types letters too.
+      if (document.documentElement.dataset['posRegister']) return;
       if (event.metaKey || event.ctrlKey || event.altKey || isTypingTarget(event.target)) return;
       if (chordsRef.current.length === 0 || isBehindModal() || isPopupOpen()) return;
       event.preventDefault();

@@ -1,10 +1,14 @@
+import { useEffect, useEffectEvent, useId, useRef, useState } from 'react';
 import { CheckCircle2, CloudOff, Minus, Plus, RotateCcw } from 'lucide-react';
 import { Btn, chromeText, cn, Field, INPUT_CLS, Skeleton, TextInput } from '@linearbits/sdk/ui';
 import { formatPercent, formatQuantity } from '@erp/kit/format';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpSwitch } from '@erp/components/PageKit';
+import { parseAmount } from '../lib/checkout';
+import { formatMeasure, roundMeasure, type MeasuredUnit } from '../lib/measured';
 import type { ReturnPolicyResult } from '../lib/posPolicies';
 import type { SaleExchangeCreditSummary } from '../lib/posResolutionApi';
+import type { ExchangePaidOut } from '../lib/useExchangePayout';
 import {
   RETURN_CONDITIONS,
   refundedThrough,
@@ -179,17 +183,130 @@ export function ExchangeCredits({
   );
 }
 
+/** What to hand over once leftover exchange credit was given back. */
+export function PaidOutCredit({
+  paid,
+  money,
+}: {
+  readonly paid: ExchangePaidOut;
+  readonly money: Money;
+}) {
+  return (
+    <p
+      className={cn(
+        chromeText.sm,
+        'flex items-center gap-2 rounded-md border border-good/40 bg-goodbg px-3 py-2 font-medium text-good',
+      )}
+    >
+      <CheckCircle2 aria-hidden="true" className="size-4 shrink-0" />
+      {paid.method === 'cash'
+        ? `Hand ${money(paid.amount)} back from this till’s drawer.`
+        : `${money(paid.amount)} was added to the customer’s store credit.`}
+    </p>
+  );
+}
+
 const STAYS_OFF_SHELF: readonly ReturnCondition[] = ['damaged', 'defective'];
+
+/** How much of a weighed line comes back, typed as the till weighs it (250 g): any part of what is left. */
+function WeightBack({
+  name,
+  quantity,
+  most,
+  unit,
+  onChange,
+}: {
+  readonly name: string;
+  readonly quantity: number;
+  readonly most: number;
+  /** What the product is sold by; undefined while that is not known. */
+  readonly unit: MeasuredUnit | undefined;
+  readonly onChange: (quantity: number) => void;
+}) {
+  const problemId = useId();
+  const per = unit?.small?.per ?? 1;
+  const label = unit?.small?.label ?? unit?.id;
+  const shown = (q: number) => (q > 0 ? String(roundMeasure(q * per)) : '');
+  const [text, setText] = useState(shown(quantity));
+  const [problem, setProblem] = useState<string | null>(null);
+  const left = unit ? formatMeasure(most, unit) : formatQuantity(most);
+  const current = useRef(quantity);
+  useEffect(() => {
+    if (current.current === quantity) return;
+    current.current = quantity;
+    setText(quantity > 0 ? String(roundMeasure(quantity * per)) : '');
+    setProblem(null);
+  }, [quantity, per]);
+  const change = (next: number) => {
+    if (next === quantity) return;
+    current.current = next;
+    onChange(next);
+  };
+  const commit = () => {
+    const typed = text.trim() === '' ? 0 : parseAmount(text, 3);
+    const next = typed === null ? null : roundMeasure(typed / per);
+    if (next === null || next > most) {
+      setProblem(next === null ? 'Enter a weight.' : `Only ${left} can come back.`);
+      // What the box says cannot be refunded, so nothing is until it is put right.
+      change(0);
+      return;
+    }
+    setProblem(null);
+    change(next);
+  };
+  // Taken after a pause too, so Refund is ready without leaving the box first.
+  const commitTyped = useEffectEvent(() => {
+    if (text !== shown(quantity)) commit();
+  });
+  useEffect(() => {
+    const timer = window.setTimeout(commitTyped, 600);
+    return () => window.clearTimeout(timer);
+  }, [text]);
+  return (
+    <span className="flex flex-col items-end gap-0.5">
+      <span className="flex items-center gap-1.5">
+        <TextInput
+          className="w-20 text-center tabular-nums"
+          inputMode="decimal"
+          autoComplete="off"
+          aria-label={`How much ${name} comes back${label ? `, in ${label}` : ''}`}
+          aria-invalid={problem ? true : undefined}
+          aria-describedby={problem ? problemId : undefined}
+          placeholder="0"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter') return;
+            e.preventDefault();
+            commit();
+          }}
+        />
+        <span className={cn(chromeText.xs, 'text-ink3 tabular-nums')}>
+          {label ? `${label} of ${left}` : `of ${left}`}
+        </span>
+      </span>
+      {problem && (
+        <span id={problemId} role="alert" className={cn(chromeText.xs, 'text-bad')}>
+          {problem}
+        </span>
+      )}
+    </span>
+  );
+}
 
 /** Each line on the sale: how many come back, their condition, and whether they are restocked. */
 export function ReturnLineList({
   lines,
   picks,
+  units,
   money,
   onChange,
 }: {
   readonly lines: readonly SaleLine[];
   readonly picks: readonly ReturnPick[];
+  /** What each weighed product is sold by, by product id. */
+  readonly units?: ReadonlyMap<string, MeasuredUnit> | undefined;
   readonly money: Money;
   readonly onChange: (index: number, patch: Partial<ReturnPick>) => void;
 }) {
@@ -199,14 +316,17 @@ export function ReturnLineList({
         const pick = picks.find((p) => p.index === line.index);
         const qty = pick?.quantity ?? 0;
         const offShelf = pick ? STAYS_OFF_SHELF.includes(pick.condition) : false;
+        const unit = units?.get(line.productId);
+        const amount = (q: number) => (unit ? formatMeasure(q, unit) : formatQuantity(q));
         return (
           <li key={line.index} className="flex flex-col gap-1.5 py-2">
             <div className="flex items-center gap-2">
               <span className="min-w-0 flex-1">
                 <span className={cn(chromeText.sm, 'block truncate text-ink')}>{line.name}</span>
                 <span className={cn(chromeText.xs, 'block text-ink3 tabular-nums')}>
-                  {money(line.unitPrice)} each · sold {formatQuantity(line.sold)}
-                  {line.returned > 0 ? ` · ${formatQuantity(line.returned)} back already` : ''}
+                  {money(line.unitPrice)} {unit ? `per ${unit.id}` : 'each'} · sold{' '}
+                  {amount(line.sold)}
+                  {line.returned > 0 ? ` · ${amount(line.returned)} back already` : ''}
                 </span>
               </span>
               {line.returnable === 0 ? (
@@ -214,21 +334,32 @@ export function ReturnLineList({
               ) : (
                 <span className="flex items-center gap-1">
                   <Btn
-                    size="xs"
                     variant="quiet"
+                    className="min-h-10 min-w-10 justify-center pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                     aria-label={`One less ${line.name}`}
-                    icon={<Minus className="size-3" />}
+                    icon={<Minus className="size-4" />}
                     disabled={qty <= 0}
                     onClick={() => onChange(line.index, { quantity: Math.max(0, qty - 1) })}
                   />
-                  <span className={cn(chromeText.sm, 'w-12 text-center tabular-nums text-ink')}>
-                    {formatQuantity(qty)}/{formatQuantity(line.returnable)}
-                  </span>
+                  {!unit && Number.isInteger(line.returnable) ? (
+                    <span className={cn(chromeText.sm, 'w-12 text-center tabular-nums text-ink')}>
+                      {formatQuantity(qty)}/{formatQuantity(line.returnable)}
+                    </span>
+                  ) : (
+                    <WeightBack
+                      key={unit?.id ?? ''}
+                      unit={unit}
+                      name={line.name}
+                      quantity={qty}
+                      most={line.returnable}
+                      onChange={(quantity) => onChange(line.index, { quantity })}
+                    />
+                  )}
                   <Btn
-                    size="xs"
                     variant="quiet"
+                    className="min-h-10 min-w-10 justify-center pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                     aria-label={`One more ${line.name}`}
-                    icon={<Plus className="size-3" />}
+                    icon={<Plus className="size-4" />}
                     disabled={qty >= line.returnable}
                     onClick={() =>
                       onChange(line.index, { quantity: Math.min(line.returnable, qty + 1) })

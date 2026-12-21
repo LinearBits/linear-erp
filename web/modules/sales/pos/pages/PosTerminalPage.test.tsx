@@ -1,7 +1,7 @@
 /**
  * @vitest-environment happy-dom
  */
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const verifyTerminal = vi.fn();
@@ -65,6 +65,7 @@ vi.mock('@linearbits/sdk/ui', async () => {
   };
 });
 
+import { ErpApiError } from '@erp-platform/api/http';
 import PosTerminalPage from './PosTerminalPage';
 
 beforeEach(() => {
@@ -82,6 +83,23 @@ afterEach(() => {
 });
 
 describe('PosTerminalPage', () => {
+  it('never asks a paired till to pair again when the server cannot be reached', async () => {
+    verifyTerminal.mockRejectedValueOnce(new Error('Network error'));
+    verifyTerminal.mockResolvedValue({
+      deviceId: 'dev-1',
+      registerId: 'reg-dt-1',
+      registerName: 'Downtown Till 1',
+      tenantId: 't-1',
+      companyId: 'c-1',
+    });
+    fetchTerminalCashiers.mockResolvedValue([]);
+    render(<PosTerminalPage />);
+    expect(await screen.findByText('This till cannot reach the server')).toBeTruthy();
+    expect(screen.queryByPlaceholderText('1234 5678')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('heading', { name: 'Downtown Till 1' })).toBeTruthy();
+  });
+
   it('pairs an unpaired shop device, lists eligible cashiers, unlocks till, and locks without unpairing', async () => {
     verifyTerminal.mockResolvedValue(null);
     claimPairingCode.mockResolvedValueOnce({
@@ -162,5 +180,46 @@ describe('PosTerminalPage', () => {
     await waitFor(() => expect(cashierLogout).toHaveBeenCalledWith('jwt-dana'));
     expect(clearPosTerminalSession).toHaveBeenCalled();
     expect(await screen.findByText('Dana Downtown')).toBeTruthy();
+  });
+
+  it('keeps the cashier selling through an outage, and asks for the PIN only when the sign-in ended', async () => {
+    verifyTerminal.mockResolvedValue({
+      deviceId: 'dev-1',
+      registerId: 'reg-dt-1',
+      registerName: 'Downtown Till 1',
+      tenantId: 't-1',
+      companyId: 'c-1',
+    });
+    fetchTerminalCashiers.mockResolvedValue([
+      { userId: 'u-dana', employeeId: 'e', fullName: 'Dana', roleTier: 'cashier', badgeIds: [] },
+    ]);
+    cashierPinLogin.mockResolvedValueOnce({
+      sessionToken: 'jwt-dana',
+      expiresAt: 9999999999,
+      userId: 'u-dana',
+      roleTier: 'cashier',
+      registerId: 'reg-dt-1',
+      companyId: 'c-1',
+      permissions: null,
+    });
+    render(<PosTerminalPage />);
+    const one = await screen.findByRole('button', { name: '1' });
+    for (let i = 0; i < 4; i += 1) fireEvent.click(one);
+    fireEvent.click(screen.getByRole('button', { name: /unlock|sign in/i }));
+    await screen.findByTestId('mock-sell-page');
+    clearPosTerminalSession.mockClear();
+
+    for (const failure of [new TypeError('Failed to fetch'), new ErpApiError('Bad gateway', 502)]) {
+      refreshCashierSession.mockRejectedValueOnce(failure);
+      await act(async () => void window.dispatchEvent(new Event('online')));
+    }
+    expect(refreshCashierSession).toHaveBeenCalledTimes(2);
+    expect(screen.getByTestId('mock-sell-page')).toBeTruthy();
+    expect(clearPosTerminalSession).not.toHaveBeenCalled();
+
+    refreshCashierSession.mockRejectedValueOnce(new ErpApiError('Signed out', 401));
+    await act(async () => void window.dispatchEvent(new Event('online')));
+    expect(screen.queryByTestId('mock-sell-page')).toBeNull();
+    expect(clearPosTerminalSession).toHaveBeenCalled();
   });
 });

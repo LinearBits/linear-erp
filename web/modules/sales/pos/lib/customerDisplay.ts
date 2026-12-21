@@ -1,3 +1,5 @@
+import { itemsInCart } from './cart';
+
 /**
  * The customer display (linear-erp `CustomerDisplay`): a second screen that
  * shows the shopper the cart the till is ringing up. The till posts its state
@@ -17,6 +19,8 @@ type DisplayPhase = 'idle' | 'cart' | 'paying' | 'paid';
 export interface DisplayLine {
   readonly name: string;
   readonly quantity: number;
+  /** What a line sold by weight, volume, or length is measured in. */
+  readonly unit?: string | undefined;
   readonly unitPrice: number | null;
   readonly amount: number | null;
 }
@@ -59,6 +63,7 @@ function parseLine(raw: unknown): DisplayLine | null {
   return {
     name: text(row['name']) || 'Item',
     quantity,
+    ...(text(row['unit']) ? { unit: text(row['unit']) } : {}),
     unitPrice: amount(row['unitPrice']),
     amount: amount(row['amount']),
   };
@@ -102,7 +107,7 @@ export function parseDisplayMessage(raw: unknown): DisplayMessage | null {
 }
 
 export function itemCount(lines: readonly DisplayLine[]): number {
-  return lines.reduce((sum, line) => sum + line.quantity, 0);
+  return itemsInCart(lines);
 }
 
 /** A cart the till has not touched for this long is shown as idle on the admin display. */

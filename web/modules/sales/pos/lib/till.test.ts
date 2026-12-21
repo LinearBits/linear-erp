@@ -67,6 +67,9 @@ describe('POS scanner', () => {
     keys.forEach((k, i) => expect(scan.feed(k, 1000 + i * 8)).toBeNull());
     expect(scan.feed('Shift', 1110)).toBeNull();
     expect(scan.feed('Enter', 1112)).toBe('6291041500213');
+    const arabic = createWedgeDetector();
+    '٦٢٢١'.split('').forEach((k, i) => arabic.feed(k, i * 8));
+    expect(arabic.feed('Enter', 40)).toBe('6221');
     const typed = createWedgeDetector();
     'tea'.split('').forEach((k, i) => typed.feed(k, i * 180));
     expect(typed.feed('Enter', 700)).toBeNull();
@@ -179,6 +182,11 @@ describe('POS returns', () => {
       valid: true,
       net: 18,
       tax: 1,
+      // A server that does not say who may refund is not taken to allow it.
+      needsApproval: true,
     });
+    expect(parseReturnPreview({ valid: true, refund_needs_approval: false }).needsApproval).toBe(
+      false,
+    );
   });
 });

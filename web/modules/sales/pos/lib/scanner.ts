@@ -5,6 +5,8 @@
  * a scan when it is long enough. A slower typist never trips it.
  */
 
+import { latinDigits } from './checkout';
+
 export interface WedgeOptions {
   readonly minLength?: number;
   /** The longest pause between two scanned keys. */
@@ -33,7 +35,8 @@ export function createWedgeDetector({
         return code;
       }
       if (key.length !== 1) return null;
-      buffer = gap <= maxGapMs ? buffer + key : key;
+      const typed = latinDigits(key);
+      buffer = gap <= maxGapMs ? buffer + typed : typed;
       last = at;
       return null;
     },
@@ -53,7 +56,15 @@ export type ScanMatch =
 
 export interface ScaleBarcode {
   readonly plu: string;
+  /** The same label with no weight on it, as many shops store it on the product. */
+  readonly blank: string;
   readonly weightKg: number;
+}
+
+/** The last digit of an EAN-13, from the twelve before it. */
+function ean13CheckDigit(digits: string): string {
+  const sum = [...digits].reduce((n, d, i) => n + Number(d) * (i % 2 === 0 ? 1 : 3), 0);
+  return String((10 - (sum % 10)) % 10);
 }
 
 /**
@@ -68,7 +79,12 @@ export function parseScaleBarcode(code: string): ScaleBarcode | null {
   const plu = String(Number(rawPlu));
   const grams = Number(digits.slice(7, 12));
   if (!Number.isFinite(grams) || grams <= 0 || plu === '0') return null;
-  return { plu, weightKg: Math.round(grams) / 1000 };
+  const unweighed = `${digits.slice(0, 7)}00000`;
+  return {
+    plu,
+    blank: `${unweighed}${ean13CheckDigit(unweighed)}`,
+    weightKg: Math.round(grams) / 1000,
+  };
 }
 
 /**

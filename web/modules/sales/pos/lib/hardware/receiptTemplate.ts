@@ -7,6 +7,8 @@ export type ReceiptLanguage = 'en' | 'ar' | 'bilingual';
 export interface EscPosReceiptItem {
   readonly name: string;
   readonly quantity: number;
+  /** What the goods are measured in ("kg"); unset for goods sold by the piece. */
+  readonly unit?: string | undefined;
   readonly unitPrice: number;
   readonly total: number;
   readonly discount?: number | undefined;
@@ -129,6 +131,16 @@ const LABELS: Readonly<Record<ReceiptLanguage, ReceiptStrings>> = {
   },
 };
 
+const ARABIC_UNITS: Readonly<Record<string, string>> = {
+  kg: 'كجم',
+  g: 'جم',
+  l: 'لتر',
+  ml: 'مل',
+  lb: 'رطل',
+  oz: 'أونصة',
+  m: 'متر',
+};
+
 function fmtQty(n: number): string {
   return Number.isInteger(n) ? String(n) : n.toFixed(3).replace(/\.?0+$/, '');
 }
@@ -175,7 +187,15 @@ export function buildEscPosReceipt(
   for (const item of data.items) {
     const qtyStr = item.quantity === 1 ? '' : `${fmtQty(item.quantity)}x`;
     const priceStr = fmt(item.total);
-    if ([...item.name].length > maxNameLen) {
+    if (item.unit) {
+      const unit = (lang === 'ar' && ARABIC_UNITS[item.unit]) || item.unit;
+      b.line(item.name);
+      b.twoColumns(
+        `  ${fmtQty(item.quantity)} ${unit} @ ${fmt(item.unitPrice)}/${unit}`,
+        priceStr,
+        width,
+      );
+    } else if ([...item.name].length > maxNameLen) {
       b.line(item.name);
       b.twoColumns(`  ${qtyStr} @ ${fmt(item.unitPrice)}`, priceStr, width);
     } else {

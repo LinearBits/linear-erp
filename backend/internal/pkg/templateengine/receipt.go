@@ -108,6 +108,38 @@ func ReceiptLabels(language string) map[string]any {
 	return out
 }
 
+// receiptUnits are the units goods are weighed or measured in, and how each
+// prints on an Arabic receipt.
+var receiptUnits = map[string]string{
+	"kg": "كجم", "g": "جم", "l": "لتر", "ml": "مل", "lb": "رطل", "oz": "أونصة", "m": "متر",
+}
+
+var receiptUnitNames = map[string]string{
+	"kgs": "kg", "kilo": "kg", "kilos": "kg", "kilogram": "kg", "kilograms": "kg", "كجم": "kg", "كيلو": "kg",
+	"gm": "g", "gms": "g", "gram": "g", "grams": "g", "جرام": "g", "جم": "g",
+	"liter": "l", "liters": "l", "litre": "l", "litres": "l", "لتر": "l",
+	"milliliter": "ml", "millilitre": "ml",
+	"lbs": "lb", "pound": "lb", "pounds": "lb", "ounce": "oz", "ounces": "oz",
+	"meter": "m", "meters": "m", "metre": "m", "metres": "m", "متر": "m",
+}
+
+// ReceiptUnit is how a line's unit prints beside its quantity ("kg" / "كجم"),
+// or "" for goods sold by the piece, whose count needs none.
+func ReceiptUnit(unit, language string) string {
+	key := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(unit)), ".")
+	if name, ok := receiptUnitNames[key]; ok {
+		key = name
+	}
+	arabic, ok := receiptUnits[key]
+	if !ok {
+		return ""
+	}
+	if ReceiptLanguage(language) == "ar" {
+		return arabic
+	}
+	return key
+}
+
 // ReceiptTenderLabel is how a payment method prints on the receipt
 // ("gift_card" → "Gift card" / "بطاقة هدية"); a method without wording of its
 // own prints its name.
@@ -177,7 +209,7 @@ func receiptMoney(amount any, currency, label, sign string, _ *raymond.Options) 
 // receiptPartials are the pieces of the till receipt. It reads the same
 // company context as the other documents, the document (number, date,
 // cashier, totals, copy marking, rtl, tax_included), party, lines (name,
-// quantity, unit_price, amount), tenders (method, amount) and labels (the
+// quantity, unit, unit_price, amount), tenders (method, amount) and labels (the
 // wording in the receipt's language, ReceiptLabels).
 var receiptPartials = map[string]string{
 	"receipt_styles": `<style>
@@ -222,7 +254,7 @@ var receiptPartials = map[string]string{
 	"receipt_lines": `<div class="receipt-section">
   {{#each lines}}
   <div class="receipt-row"><span>{{name}}</span><span>{{receiptMoney amount ../document.currency ../document.currency_label ""}}</span></div>
-  <div class="receipt-line-detail">{{quantity}} x {{receiptMoney unit_price ../document.currency ../document.currency_label ""}}</div>
+  <div class="receipt-line-detail">{{quantity}}{{#if unit}} {{unit}}{{/if}} x {{receiptMoney unit_price ../document.currency ../document.currency_label ""}}{{#if unit}}/{{unit}}{{/if}}</div>
   {{#if note}}<div class="receipt-line-detail">{{note}}</div>{{/if}}
   {{/each}}
 </div>`,

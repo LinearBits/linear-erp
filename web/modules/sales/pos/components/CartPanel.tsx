@@ -1,14 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   CalendarCheck,
-  ChefHat,
   ChevronDown,
   Gift,
-  Minus,
   PauseCircle,
   Percent,
-  Plus,
-  ShoppingCart,
   Sparkles,
   Tag,
   Trash2,
@@ -17,40 +13,74 @@ import {
   X,
 } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, Field, focusRing, TextInput } from '@linearbits/sdk/ui';
-import { countOf, formatQuantity } from '@erp/kit/format';
-import { ErpSection } from '@erp/components/PageKit';
+import { countOf } from '@erp/kit/format';
 import { RefPicker } from '@erp/components/RefPicker';
-import {
-  discountBadge,
-  itemsInCart,
-  type CartDiscount,
-  type CartLine,
-  type CartTotals,
-} from '../lib/cart';
+import { discountBadge, type CartDiscount, type CartLine, type CartTotals } from '../lib/cart';
+import type { PadKey } from '../lib/keypad';
 import type { AppliedPromotionMatch } from '../lib/posApi';
 import { POINTS_NOT_REDEEMABLE, pointsRedeemable } from '../lib/tender';
 import { CustomerQuickCreateSheet } from './CustomerQuickCreateSheet';
 import { GiftCardCartLine } from './GiftCardSale';
+import { OrderLine, type LineEdit } from './OrderLine';
+import { OrderPay, type PayWith } from './OrderPay';
 import type { TillLoyalty } from './PaymentSheet';
 
-function TotalRow({
+const BOTH = { cash: true, card: true } as const;
+
+function OrderAction({
   label,
-  value,
-  strong = false,
+  icon,
+  active,
+  title,
+  shortcut,
+  disabled = false,
+  onClick,
 }: {
   readonly label: string;
-  readonly value: string;
-  readonly strong?: boolean;
+  readonly icon: ReactNode;
+  /** Whether the order already carries one; undefined for a plain action. */
+  readonly active?: boolean | undefined;
+  readonly title?: string | undefined;
+  readonly shortcut?: string | undefined;
+  readonly disabled?: boolean | undefined;
+  readonly onClick: () => void;
 }) {
   return (
-    <>
-      <dt className={strong ? 'font-semibold text-ink' : 'text-ink3'}>{label}</dt>
-      <dd className={cn('erp-num m-0 text-ink', strong && 'font-semibold')}>{value}</dd>
-    </>
+    <button
+      type="button"
+      disabled={disabled}
+      title={title}
+      aria-keyshortcuts={shortcut}
+      onClick={onClick}
+      className={cn(
+        chromeText.xs,
+        focusRing,
+        'flex min-h-11 min-w-0 flex-1 touch-manipulation flex-col items-center justify-center gap-1 rounded-[var(--radius)] border px-1 py-1 font-medium transition-colors disabled:opacity-40 motion-reduce:transition-none',
+        active
+          ? 'border-[var(--eh-ink)] bg-[var(--eh-soft)] text-[var(--eh-ink)]'
+          : 'border-edge bg-panel text-ink2 enabled:hover:border-[var(--eh-ink)] enabled:hover:text-ink',
+      )}
+    >
+      {icon}
+      <span className="max-w-full truncate">{label}</span>
+    </button>
   );
 }
 
-/** The sale being rung up: customer, lines, discounts, totals, and the way to payment. */
+function Figure({ label, value }: { readonly label: string; readonly value: string }) {
+  return (
+    <div className="flex items-baseline gap-1.5">
+      <dt className="text-ink3">{label}</dt>
+      <dd className="m-0 tabular-nums text-ink2">{value}</dd>
+    </div>
+  );
+}
+
+/**
+ * The order being rung up: customer, lines, discounts, and totals, then the
+ * number pad and the ways to pay. The parts below the lines never move, so the
+ * pay buttons are always under the same finger.
+ */
 export function CartPanel({
   lines,
   units,
@@ -68,12 +98,21 @@ export function CartPanel({
   hospitalityMode = false,
   pricesIncludeTax,
   problem,
+  offlinePrices = false,
   pricing,
+  payWaiting = false,
+  accepted = BOTH,
   money,
+  selectedKey = null,
+  typing = null,
+  keypad = null,
+  onSelect,
   onCustomer,
   onCoupon,
   onClearExchange,
   onQuantity,
+  onRemoveLine,
+  onMeasure,
   onEditLine,
   onEditModifiers,
   onCartDiscount,
@@ -107,13 +146,37 @@ export function CartPanel({
   readonly hospitalityMode?: boolean | undefined;
   readonly pricesIncludeTax: boolean;
   readonly problem: string | null;
+  /** The server is out of reach: the prices are the last ones this till saw. */
+  readonly offlinePrices?: boolean | undefined;
   readonly pricing: boolean;
+  /** A pay button was pressed while the prices were loading: payment opens once they are in. */
+  readonly payWaiting?: boolean | undefined;
+  /** The quick ways to pay this register takes. */
+  readonly accepted?: { readonly cash: boolean; readonly card: boolean } | undefined;
   readonly money: (n: number) => string;
+  /** The line the number pad acts on. */
+  readonly selectedKey?: string | null | undefined;
+  /** A half-typed quantity of the selected line. */
+  readonly typing?: string | null | undefined;
+  /** The number pad; null when hidden. */
+  readonly keypad?:
+    | {
+        readonly enabled: boolean;
+        readonly decimals: boolean;
+        readonly press: (key: PadKey) => void;
+      }
+    | null
+    | undefined;
+  readonly onSelect?: ((key: string) => void) | undefined;
   readonly onCustomer: (id: string) => void;
   readonly onCoupon?: ((code: string) => void) | undefined;
   readonly onClearExchange?: (() => void) | undefined;
   readonly onQuantity: (key: string, quantity: number) => void;
-  readonly onEditLine: (key: string) => void;
+  /** Takes a line off; without it the quantity goes to zero. */
+  readonly onRemoveLine?: ((key: string) => void) | undefined;
+  /** Asks for the weight of a line sold by weight. */
+  readonly onMeasure?: ((key: string) => void) | undefined;
+  readonly onEditLine: (key: string, what?: LineEdit) => void;
   readonly onEditModifiers?: ((key: string) => void) | undefined;
   readonly onCartDiscount: () => void;
   /** Sell or top up a gift card; absent when the shop does not sell them. */
@@ -124,7 +187,7 @@ export function CartPanel({
   readonly giftCardBlocked?: string | null | undefined;
   readonly onPark: () => void;
   readonly onClear: () => void;
-  readonly onPay: () => void;
+  readonly onPay: (method?: PayWith) => void;
 }) {
   const [creatingCustomer, setCreatingCustomer] = useState(false);
   const [customerOpen, setCustomerOpen] = useState(false);
@@ -132,6 +195,7 @@ export function CartPanel({
   const customerTrigger = useRef<HTMLButtonElement>(null);
   const focusAfterToggle = useRef(false);
   const [couponDraft, setCouponDraft] = useState(couponCode);
+  const [couponOpen, setCouponOpen] = useState(false);
   useEffect(() => {
     if (!focusAfterToggle.current) return;
     focusAfterToggle.current = false;
@@ -150,74 +214,30 @@ export function CartPanel({
     setCouponShown(couponCode);
     setCouponDraft(couponCode);
   }
-  const count = itemsInCart(lines);
+  const empty = lines.length === 0;
+  // While a changed order is priced again its last figures stay, dimmed, instead of blinking out.
+  const [last, setLast] = useState<{
+    readonly totals: CartTotals;
+    readonly lines: ReadonlyMap<string, CartTotals['lines'][number]>;
+  } | null>(null);
+  if (empty) {
+    if (last) setLast(null);
+    if (couponOpen) setCouponOpen(false);
+  } else if (totals && last?.totals !== totals) {
+    const byLine = new Map<string, CartTotals['lines'][number]>();
+    lines.forEach((line, i) => {
+      const at = totals.lines[i];
+      if (at) byLine.set(`${line.key}x${line.quantity}`, at);
+    });
+    setLast({ totals, lines: byLine });
+  }
+  const shown = totals ?? (pricing ? (last?.totals ?? null) : null);
+  const showCoupon = !!onCoupon && !empty && (couponOpen || !!couponCode || !!promoProblem);
+  const selected = lines.find((line) => line.key === selectedKey);
+
   return (
-    <ErpSection
-      id="sale"
-      title="Sale"
-      icon={ShoppingCart}
-      count={count > 0 ? count : undefined}
-      collapsible={false}
-      landmark
-      padded
-      className="min-h-0 lg:flex lg:flex-col"
-      bodyClassName="lg:flex lg:min-h-0 lg:flex-1 lg:flex-col"
-      actions={
-        (lines.length > 0 || onGiftCard || onBooking) && (
-          <div className="inline-flex items-center gap-0.5 rounded-lg border border-edge/70 bg-panel2/50 p-0.5">
-            {onBooking && (
-              <Btn
-                size="xs"
-                variant="quiet"
-                icon={<CalendarCheck className="size-3" />}
-                title="Charge one of this customer's bookings"
-                onClick={onBooking}
-              >
-                Booking
-              </Btn>
-            )}
-            {onGiftCard && (
-              <Btn
-                size="xs"
-                variant="quiet"
-                icon={<Gift className="size-3" />}
-                disabled={!!giftCardBlocked}
-                title={giftCardBlocked ?? 'Sell or top up a gift card'}
-                onClick={onGiftCard}
-              >
-                Gift card
-              </Btn>
-            )}
-            {lines.length > 0 && (
-              <>
-                <Btn
-                  size="xs"
-                  variant="quiet"
-                  icon={<PauseCircle className="size-3" />}
-                  aria-keyshortcuts="F4"
-                  title="Park this cart (F4)"
-                  onClick={onPark}
-                >
-                  Park
-                </Btn>
-                <Btn
-                  size="xs"
-                  variant="quiet"
-                  icon={<Trash2 className="size-3" />}
-                  onClick={onClear}
-                >
-                  Clear
-                </Btn>
-              </>
-            )}
-          </div>
-        )
-      }
-    >
-      <div className="flex flex-col gap-2 lg:min-h-0 lg:flex-1">
-        {onGiftCard && giftCardBlocked && (
-          <p className={cn(chromeText.xs, 'text-ink3')}>{giftCardBlocked}</p>
-        )}
+    <section aria-label="Sale" className="flex min-h-0 flex-1 flex-col">
+      <div className="flex shrink-0 flex-col gap-2 border-b border-edge p-3">
         {customerOpen || Boolean(customerId) ? (
           <Field label="Customer">
             <div className="flex items-center gap-1.5">
@@ -257,26 +277,26 @@ export function CartPanel({
             </div>
           </Field>
         ) : (
-          <div className="flex items-center justify-between gap-1.5 rounded-lg border border-edge/70 bg-panel2/40 px-2.5 py-1">
+          <div className="flex items-center justify-between gap-1.5 rounded-[var(--radius)] border border-edge ps-2.5">
             <button
               type="button"
               ref={customerTrigger}
               onClick={toggleCustomerPicker}
               aria-expanded={false}
               className={cn(
-                chromeText.xs,
+                chromeText.sm,
                 focusRing,
-                'inline-flex min-w-0 flex-1 items-center gap-1.5 rounded text-start font-medium text-ink2 hover:text-ink pointer-coarse:min-h-11',
+                'inline-flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded text-start font-medium text-ink pointer-coarse:min-h-11',
               )}
             >
-              <User aria-hidden="true" className="size-3.5 shrink-0 text-ink3" />
+              <User aria-hidden="true" className="size-4 shrink-0 text-ink3" />
               <span className="truncate">Walk-in customer</span>
-              <ChevronDown aria-hidden="true" className="ms-auto size-3 shrink-0 text-ink3" />
+              <ChevronDown aria-hidden="true" className="ms-auto size-3.5 shrink-0 text-ink3" />
             </button>
             <Btn
-              size="xs"
+              size="sm"
               variant="quiet"
-              icon={<UserPlus className="size-3" />}
+              icon={<UserPlus className="size-3.5" />}
               title="Create a new customer"
               aria-label="New customer"
               onClick={() => setCreatingCustomer(true)}
@@ -311,7 +331,7 @@ export function CartPanel({
           <div
             className={cn(
               chromeText.xs,
-              'flex items-center justify-between gap-2 rounded-lg border border-edge bg-well px-2.5 py-1.5 text-ink',
+              'flex items-center justify-between gap-2 rounded-[var(--radius)] border border-edge bg-well px-2.5 py-1.5 text-ink',
             )}
           >
             <span>
@@ -329,239 +349,219 @@ export function CartPanel({
             )}
           </div>
         )}
-        {lines.length === 0 ? (
+      </div>
+      {empty ? (
+        <div className="grid min-h-0 flex-1 place-items-center overflow-y-auto p-3">
           <EmptyState
             className="py-4"
             illustration="empty-table"
             title="The cart is empty"
-            hint="Scan an item, tap a quick key, or search for a product."
+            hint="Tap a product, scan its barcode, or search for it."
           />
-        ) : (
-          <ul
-            aria-label="Cart"
-            className="flex flex-col divide-y divide-edge lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain"
-          >
-            {lines.map((line, i) => {
-              const t = totals?.lines[i];
-              if (line.giftCard) {
-                return (
-                  <GiftCardCartLine
-                    key={line.key}
-                    line={line}
-                    amount={t?.gross ?? line.giftCard.amount}
-                    money={money}
-                    onRemove={() => onQuantity(line.key, 0)}
-                  />
-                );
-              }
-              const badge = discountBadge(line.discount, money);
-              const inStock = stockOf?.(line);
+        </div>
+      ) : (
+        <ul
+          aria-label="Cart"
+          className="m-0 min-h-24 flex-1 list-none overflow-y-auto overscroll-contain p-0"
+        >
+          {lines.map((line, i) => {
+            const amount =
+              totals?.lines[i] ??
+              (pricing ? last?.lines.get(`${line.key}x${line.quantity}`) : undefined);
+            const remove = () => (onRemoveLine ? onRemoveLine(line.key) : onQuantity(line.key, 0));
+            if (line.giftCard) {
               return (
-                <li key={line.key} className="flex items-center gap-2 py-1.5">
-                  <button
-                    type="button"
-                    onClick={() => onEditLine(line.key)}
-                    title="Change the quantity, discount, or note"
-                    className={cn(focusRing, 'min-w-0 flex-1 rounded text-start')}
-                  >
-                    <span className={cn(chromeText.sm, 'block truncate text-ink hover:underline')}>
-                      {line.name}
-                    </span>
-                    <span
-                      className={cn(
-                        chromeText.xs,
-                        'flex flex-wrap items-center gap-x-1.5 text-ink3 tabular-nums',
-                      )}
-                    >
-                      {units[i] !== undefined ? `${money(units[i])} each` : 'Pricing…'}
-                      {badge && (
-                        <span className="rounded bg-[var(--eh-soft)] px-1 font-medium text-[var(--eh-ink)]">
-                          {badge}
-                        </span>
-                      )}
-                      {inStock !== undefined && line.quantity > inStock && (
-                        <span className="font-medium text-warn">
-                          {inStock > 0
-                            ? `Only ${formatQuantity(inStock)} in stock`
-                            : 'Out of stock'}
-                        </span>
-                      )}
-                      {line.course && (
-                        <span className="rounded bg-well px-1 uppercase text-ink2">
-                          {line.course}
-                          {line.seatNumber ? ` · S${line.seatNumber}` : ''}
-                        </span>
-                      )}
-                      {line.modifiers && line.modifiers.length > 0 && (
-                        <span className="truncate text-[var(--eh-ink)]">
-                          + {line.modifiers.map((m) => m.name).join(', ')}
-                        </span>
-                      )}
-                      {(line.kitchenNotes || line.note) && (
-                        <span className="truncate italic">{line.kitchenNotes || line.note}</span>
-                      )}
-                    </span>
-                  </button>
-                  {hospitalityMode && onEditModifiers && (
-                    <Btn
-                      size="xs"
-                      variant="quiet"
-                      aria-label={`Modifiers for ${line.name}`}
-                      title="Course, seat & kitchen modifiers"
-                      icon={<ChefHat className="size-3" />}
-                      onClick={() => onEditModifiers(line.key)}
-                    />
-                  )}
-                  <span className="flex items-center gap-1">
-                    <Btn
-                      size="xs"
-                      variant="quiet"
-                      aria-label={`One less ${line.name}`}
-                      icon={<Minus className="size-3" />}
-                      onClick={() => onQuantity(line.key, line.quantity - 1)}
-                    />
-                    <span className={cn(chromeText.sm, 'w-7 text-center tabular-nums text-ink')}>
-                      {formatQuantity(line.quantity)}
-                    </span>
-                    <Btn
-                      size="xs"
-                      variant="quiet"
-                      aria-label={`One more ${line.name}`}
-                      icon={<Plus className="size-3" />}
-                      onClick={() => onQuantity(line.key, line.quantity + 1)}
-                    />
-                  </span>
-                  <span className={cn(chromeText.sm, 'erp-num w-20 text-ink')}>
-                    {t ? (
-                      t.lineDiscount > 0 ? (
-                        <>
-                          <s className="block text-ink3">{money(t.gross)}</s>
-                          {money(t.gross - t.lineDiscount)}
-                        </>
-                      ) : (
-                        money(t.gross)
-                      )
-                    ) : (
-                      '—'
-                    )}
-                  </span>
-                </li>
+                <GiftCardCartLine
+                  key={line.key}
+                  line={line}
+                  amount={amount?.gross ?? line.giftCard.amount}
+                  money={money}
+                  onRemove={remove}
+                />
               );
-            })}
-          </ul>
-        )}
-        {problem && lines.length > 0 && (
-          <p role="alert" className={cn(chromeText.sm, 'text-bad')}>
+            }
+            return (
+              <OrderLine
+                key={line.key}
+                line={line}
+                unitPrice={units[i]}
+                amount={amount}
+                inStock={stockOf?.(line)}
+                selected={line.key === selectedKey}
+                typing={line.key === selectedKey ? typing : null}
+                hospitality={hospitalityMode}
+                money={money}
+                onSelect={() => (onSelect ? onSelect(line.key) : onEditLine(line.key))}
+                onQuantity={(quantity) => onQuantity(line.key, quantity)}
+                onRemove={remove}
+                onMeasure={onMeasure ? () => onMeasure(line.key) : undefined}
+                onEdit={(what) => onEditLine(line.key, what)}
+                onModifiers={onEditModifiers ? () => onEditModifiers(line.key) : undefined}
+              />
+            );
+          })}
+        </ul>
+      )}
+      <div className="flex shrink-0 flex-col gap-2 border-t border-edge p-3">
+        {problem && !empty && (
+          <p role="alert" className={cn(chromeText.sm, 'm-0 text-bad')}>
             {problem}
           </p>
         )}
-        {lines.length > 0 && (
-          <>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={onCartDiscount}
+        {offlinePrices && !problem && !empty && (
+          <p role="status" className={cn(chromeText.sm, 'm-0 text-warn')}>
+            No connection: using the last known prices. The sale syncs when you are back online.
+          </p>
+        )}
+        {onGiftCard && giftCardBlocked && (
+          <p className={cn(chromeText.xs, 'm-0 text-ink3')}>{giftCardBlocked}</p>
+        )}
+        <div role="group" aria-label="Order actions" className="flex gap-1.5">
+          <OrderAction
+            label="Discount"
+            icon={<Percent aria-hidden="true" className="size-4" />}
+            title="Discount the whole order"
+            active={cartDiscount ? true : undefined}
+            disabled={empty}
+            onClick={onCartDiscount}
+          />
+          {onCoupon && (
+            <OrderAction
+              label="Coupon"
+              icon={<Tag aria-hidden="true" className="size-4" />}
+              active={couponCode ? true : undefined}
+              disabled={empty}
+              onClick={() => setCouponOpen((open) => !open)}
+            />
+          )}
+          {onGiftCard && (
+            <OrderAction
+              label="Gift card"
+              icon={<Gift aria-hidden="true" className="size-4" />}
+              title={giftCardBlocked ?? 'Sell or top up a gift card'}
+              disabled={!!giftCardBlocked}
+              onClick={onGiftCard}
+            />
+          )}
+          {onBooking && (
+            <OrderAction
+              label="Booking"
+              icon={<CalendarCheck aria-hidden="true" className="size-4" />}
+              title="Charge one of this customer's bookings"
+              onClick={onBooking}
+            />
+          )}
+          <OrderAction
+            label="Park"
+            icon={<PauseCircle aria-hidden="true" className="size-4" />}
+            title="Park this order and serve the next shopper (F4)"
+            shortcut="F4"
+            disabled={empty}
+            onClick={onPark}
+          />
+          <OrderAction
+            label="Clear"
+            icon={<Trash2 aria-hidden="true" className="size-4" />}
+            disabled={empty}
+            onClick={onClear}
+          />
+        </div>
+        {showCoupon && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              onCoupon(couponDraft.trim());
+            }}
+            className="flex items-center gap-1.5"
+          >
+            <TextInput
+              value={couponDraft}
+              onChange={(e) => setCouponDraft(e.target.value)}
+              placeholder="Coupon code"
+              aria-label="Coupon code"
+              autoComplete="off"
+              autoFocus={couponOpen && !couponCode}
+              className="min-w-0 flex-1"
+            />
+            <Btn type="submit">Apply</Btn>
+            {couponCode && (
+              <Btn
+                variant="quiet"
+                aria-label="Clear coupon"
+                icon={<X className="size-3.5" />}
+                onClick={() => {
+                  setCouponDraft('');
+                  setCouponOpen(false);
+                  onCoupon('');
+                }}
+              />
+            )}
+          </form>
+        )}
+        {appliedPromotions.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {appliedPromotions.map((p) => (
+              <span
+                key={`${p.promotion_id}:${p.coupon_code ?? ''}`}
                 className={cn(
                   chromeText.xs,
-                  focusRing,
-                  'inline-flex min-h-8 items-center gap-1.5 rounded px-1 py-0.5 font-medium text-[var(--eh-ink)] hover:underline',
+                  'inline-flex items-center gap-1 rounded bg-[var(--eh-soft)] px-2 py-0.5 font-medium text-[var(--eh-ink)]',
                 )}
               >
-                <Percent aria-hidden="true" className="size-3" />
-                {cartDiscount
-                  ? `Cart discount ${discountBadge(cartDiscount, money)} · ${cartDiscount.reason}`
-                  : 'Add a cart discount'}
-              </button>
-              {onCoupon && (
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    onCoupon(couponDraft.trim());
-                  }}
-                  className="flex items-center gap-1"
-                >
-                  <Tag aria-hidden="true" className="size-3 text-ink3" />
-                  <TextInput
-                    value={couponDraft}
-                    onChange={(e) => setCouponDraft(e.target.value)}
-                    placeholder="Coupon code"
-                    aria-label="Coupon code"
-                    className="h-7 w-28 text-xs"
-                  />
-                  <Btn size="xs" variant="quiet" type="submit">
-                    Apply
-                  </Btn>
-                  {couponCode && (
-                    <Btn
-                      size="xs"
-                      variant="quiet"
-                      aria-label="Clear coupon"
-                      icon={<X className="size-3" />}
-                      onClick={() => {
-                        setCouponDraft('');
-                        onCoupon('');
-                      }}
-                    />
-                  )}
-                </form>
+                <Tag aria-hidden="true" className="size-3" />
+                {p.promotion_name || p.coupon_code || 'Promo'} (−{money(p.discount)})
+              </span>
+            ))}
+          </div>
+        )}
+        {promoProblem && !empty && (
+          <p role="alert" className={cn(chromeText.xs, 'm-0 text-warn')}>
+            {promoProblem}
+          </p>
+        )}
+        {!empty && (
+          <div aria-busy={!totals || undefined} className={cn(!totals && 'opacity-60')}>
+            <dl className={cn(chromeText.xs, 'm-0 flex flex-wrap gap-x-4 gap-y-0.5')}>
+              <Figure label="Subtotal" value={shown ? money(shown.subtotal) : '…'} />
+              {shown && shown.lineDiscounts > 0 && (
+                <Figure label="Line discounts" value={`−${money(shown.lineDiscounts)}`} />
               )}
-            </div>
-            {appliedPromotions.length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
-                {appliedPromotions.map((p) => (
-                  <span
-                    key={`${p.promotion_id}:${p.coupon_code ?? ''}`}
-                    className={cn(
-                      chromeText.xs,
-                      'inline-flex items-center gap-1 rounded bg-[var(--eh-soft)] px-2 py-0.5 font-medium text-[var(--eh-ink)]',
-                    )}
-                  >
-                    <Tag aria-hidden="true" className="size-3" />
-                    {p.promotion_name || p.coupon_code || 'Promo'} (−{money(p.discount)})
-                  </span>
-                ))}
-              </div>
-            )}
-            {promoProblem && (
-              <p role="alert" className={cn(chromeText.xs, 'text-warn')}>
-                {promoProblem}
-              </p>
-            )}
-            <dl
-              className={cn(
-                chromeText.sm,
-                'grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 border-t border-edge pt-3',
-              )}
-            >
-              <TotalRow label="Subtotal" value={totals ? money(totals.subtotal) : '—'} />
-              {totals && totals.lineDiscounts + totals.cartDiscount > 0 && (
-                <TotalRow
-                  label="Discounts"
-                  value={`−${money(totals.lineDiscounts + totals.cartDiscount)}`}
+              {shown && cartDiscount && shown.cartDiscount > 0 && (
+                <Figure
+                  label={`Discount ${cartDiscount.kind === 'percent' ? discountBadge(cartDiscount, money) : ''}`.trim()}
+                  value={`−${money(shown.cartDiscount)}`}
                 />
               )}
-              {totals && (totals.promoDiscount ?? 0) > 0 && (
-                <TotalRow label="Promotions" value={`−${money(totals.promoDiscount ?? 0)}`} />
+              {shown && (shown.promoDiscount ?? 0) > 0 && (
+                <Figure label="Promotions" value={`−${money(shown.promoDiscount ?? 0)}`} />
               )}
-              <TotalRow
+              <Figure
                 label={pricesIncludeTax ? 'Tax included' : 'Tax'}
-                value={totals ? money(totals.tax) : '—'}
+                value={shown ? money(shown.tax) : '…'}
               />
-              <TotalRow label="Total" value={totals ? money(totals.total) : '—'} strong />
             </dl>
-          </>
+            <p className="m-0 flex items-baseline justify-between gap-3">
+              <span className={cn(chromeText.title, 'text-ink')}>Total</span>
+              <strong className="text-2xl leading-tight font-semibold tabular-nums text-ink">
+                {shown ? money(shown.total) : '…'}
+              </strong>
+            </p>
+          </div>
         )}
-        <Btn
-          variant="primary"
-          disabled={!totals || pricing || lines.length === 0}
-          aria-busy={pricing}
-          className="min-h-10 justify-center"
-          aria-keyshortcuts="F9"
-          title="Take payment (F9)"
-          onClick={onPay}
-        >
-          {totals ? `Take payment · ${money(totals.total)}` : 'Take payment'}
-        </Btn>
+        <OrderPay
+          total={
+            !shown || empty
+              ? ''
+              : exchangeCredit && exchangeCredit.amount >= shown.total
+                ? 'Paid by exchange'
+                : money(shown.total - (exchangeCredit?.amount ?? 0))
+          }
+          accepted={accepted}
+          disabled={empty || (!totals && !pricing)}
+          waiting={payWaiting}
+          keypad={keypad ? { ...keypad, line: selected?.name ?? '' } : null}
+          onPay={onPay}
+        />
       </div>
       {creatingCustomer && (
         <CustomerQuickCreateSheet
@@ -569,6 +569,6 @@ export function CartPanel({
           onCreated={onCustomer}
         />
       )}
-    </ErpSection>
+    </section>
   );
 }

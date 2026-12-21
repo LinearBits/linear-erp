@@ -2,6 +2,8 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ErpApiError } from '@erp-platform/api/http';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { refundExchangeCredit } from '../lib/posResolutionApi';
 import { ReturnSheet } from './ReturnSheet';
 
 const state = vi.hoisted(() => ({
@@ -26,6 +28,11 @@ vi.mock('../lib/offlineQueue', async (importOriginal) => ({
   putOfflineEntry: state.putOfflineEntry,
 }));
 
+vi.mock('../lib/posResolutionApi', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/posResolutionApi')>()),
+  refundExchangeCredit: vi.fn(async () => ({ net_refund: 3 })),
+}));
+
 vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: vi.fn(),
   useErpResource: (key: string | null) => ({
@@ -45,6 +52,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
 }));
 vi.mock('@erp-platform/api/client', () => ({
   callErpFunction: state.callErpFunction,
+  fetchEntitiesById: vi.fn(async () => []),
   getEntity: vi.fn(),
   listEntities: vi.fn(),
 }));
@@ -148,11 +156,13 @@ describe('ReturnSheet', () => {
       'processReturn',
       expect.objectContaining({ idempotency_key: expect.any(String) }),
     );
+    expect(invalidateErpResources).toHaveBeenCalledWith('pos:exchange-credit:');
+    expect(invalidateErpResources).toHaveBeenCalledWith('pos:customer:');
   });
 
   describe('when the connection drops', () => {
     const CASH_SALE = { ...SALE, payment_method: 'cash' };
-    const refundOffline = async (onSavedOffline = vi.fn()) => {
+    const refundOffline = async (onSavedOffline = vi.fn(), needsApproval = false) => {
       state.reads.set('entity:Sale:pos-return-recent:', { items: [CASH_SALE], total: 1 });
       state.reads.set('entity:Sale:record:', CASH_SALE);
       state.reads.set('pos:return-preview:', {
@@ -163,6 +173,7 @@ describe('ReturnSheet', () => {
         tax: 0,
         fee: 0,
         net: 10,
+        needsApproval,
       });
       state.callErpFunction.mockRejectedValueOnce(new TypeError('Failed to fetch'));
       render(
@@ -183,8 +194,7 @@ describe('ReturnSheet', () => {
     it('queues a cash refund the server already previewed, under the same key', async () => {
       const saved = await refundOffline();
       const call = state.callErpFunction.mock.calls.find(([fn]) => fn === 'processReturn') as
-        | [string, Record<string, unknown>]
-        | undefined;
+        [string, Record<string, unknown>] | undefined;
       expect(state.putOfflineEntry).toHaveBeenCalledWith(
         expect.objectContaining({
           kind: 'return',
@@ -202,6 +212,14 @@ describe('ReturnSheet', () => {
       expect(screen.getByText(/Hand the cash back from this till’s drawer/)).toBeTruthy();
     });
 
+    it('asks for no cash back when this cashier needs a manager to refund', async () => {
+      const saved = await refundOffline(vi.fn(), true);
+      expect(state.putOfflineEntry).not.toHaveBeenCalled();
+      expect(saved).not.toHaveBeenCalled();
+      expect(screen.queryByText(/Hand the cash back/)).toBeNull();
+      expect(screen.getByText(/Do not hand any money back yet/)).toBeTruthy();
+    });
+
     it('refunds nothing more of a sale that already has a refund waiting', async () => {
       state.queued = [{ kind: 'return', saleId: 'sale-1', status: 'pending' }];
       const saved = await refundOffline();
@@ -212,6 +230,36 @@ describe('ReturnSheet', () => {
         screen.getByText(/A refund of this sale is waiting in the offline queue/),
       ).toBeTruthy();
     });
+  });
+
+  it('gives exchange credit back on a sale whose goods all came back', async () => {
+    const onStartExchange = vi.fn();
+    state.reads.set('entity:Sale:record:', { ...SALE, status: 'refunded' });
+    state.reads.set('pos:exchange-credit:', {
+      total: 4,
+      hasCustomer: false,
+      credits: [{ returnId: 'ret-1', returnNumber: 'RET-1', amount: 4 }],
+    });
+    render(
+      <ReturnSheet
+        session={{ id: 'sess-1', register_id: 'reg-1' }}
+        currency="USD"
+        initialSaleId="sale-1"
+        onStartExchange={onStartExchange}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('No goods left to bring back')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Ring up exchange' }));
+    expect(onStartExchange).toHaveBeenCalledWith(
+      expect.objectContaining({ amount: 4, returnId: 'ret-1', originalSaleId: 'sale-1' }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Pay cash' }));
+    await settle();
+    expect(refundExchangeCredit).toHaveBeenCalledWith(
+      expect.objectContaining({ returnId: 'ret-1', refundMethod: 'cash', sessionId: 'sess-1' }),
+    );
+    expect(screen.getByText(/Hand .*3\.00 back from this till’s drawer/)).toBeTruthy();
   });
 
   it('preserves cashier return quantities and open manager approval across background sale refreshes', async () => {
