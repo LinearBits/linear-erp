@@ -24,7 +24,7 @@ import { useErpBootstrap, useErpCan, useErpSession } from '@erp/hooks/useErpSess
 import { useErpViewerAccess } from '@erp/hooks/useErpViewerAccess';
 import { useErpWorkspaces } from '@erp/hooks/useErpWorkspaces';
 import { ERP_MENU, isErpModuleEnabled } from './moduleMenu';
-import { isErpOnlyHref, opensOutsideErp, searchScreens } from './screens';
+import { isErpOnlyHref, opensOutsideErp, screenCreateHref, searchScreens } from './screens';
 
 /**
  * Publishes every accessible PlatformModule screen, "New <entity>" action,
@@ -137,13 +137,16 @@ export function PlatformPaletteSync() {
         run: () => navigateToAppUrl(screen.href),
       });
       const surface = screen.surface;
-      if (!guest && surface?.allowCreate === true && can(`${surface.resource}:create`)) {
+      const createHref = guest
+        ? undefined
+        : screenCreateHref(screen, can, enabled, viewerAccess.canViewPage);
+      if (surface && createHref) {
         out.push({
           id: `mod-create:${screen.href}`,
           label: `New ${nounInSentence(surface.noun)}`,
           hint: screen.module.title,
           keywords: ['new', 'create', 'add', surface.noun, surface.title, screen.module.title],
-          run: () => navigateToAppUrl(`${screen.href}?new=1`),
+          run: () => navigateToAppUrl(createHref),
         });
       }
     }

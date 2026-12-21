@@ -1,13 +1,9 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Megaphone, Minimize2, X } from 'lucide-react';
 import { PlatformHostProvider } from '@linearbits/sdk';
-import {
-  BannerStack,
-  BannerStackProvider,
-  chromeText,
-  cn,
-  focusRing,
-} from '@linearbits/sdk/ui';
+import { BannerStack, BannerStackProvider, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
+import { useMediaQuery } from '@/lib/utils/useMediaQuery';
+import { AppHeaderActions } from '@/shell/AppHeaderContext';
 import { openGlobalSearch } from '@/shell/search/searchEvents';
 import { useRegisteredModules } from '@erp/components/ErpRegistry';
 import { isBehindModal, isPopupOpen } from '@erp/components/pageKeys';
@@ -22,6 +18,7 @@ import { fetchActiveAnnouncements } from '@erp-platform/api/platformApi';
 import { connectErpWebSocket, type ErpWsEvent } from '@erp/platform/wsClient';
 import { ErpChromeContext } from './erpChrome';
 import { ErpChordHud } from './ErpChordHud';
+import { ErpHeaderActions } from './ErpHeaderActions';
 import { ErpResilienceBanners } from './ErpResilienceBanners';
 import { ErpShortcutsSheet } from './ErpShortcutsSheet';
 import { useErpNavChords } from './useErpNavChords';
@@ -95,6 +92,7 @@ export function ErpLayout({ children }: { readonly children: ReactNode }) {
   const session = useErpSession();
   const host = usePlatformHostValue('erp');
   const prefs = useErpPrefs();
+  const roomyHeader = useMediaQuery('(min-width: 1024px)');
   const registeredModules = useRegisteredModules();
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [roleAccessOpen, setRoleAccessOpen] = useState(false);
@@ -205,6 +203,12 @@ export function ErpLayout({ children }: { readonly children: ReactNode }) {
       data-density={prefs.density}
       data-width={prefs.contentWidth}
     >
+      {/* Below this the header puts page actions on a second row, too much for two buttons. */}
+      {roomyHeader && (
+        <AppHeaderActions>
+          <ErpHeaderActions onOpenShortcuts={chrome.openShortcuts} />
+        </AppHeaderActions>
+      )}
       <ErpResilienceBanners wsDisconnected={wsDisconnected} />
       {visibleAnnouncements.length > 0 && (
         <div className="flex shrink-0 flex-col gap-1 border-b border-border-default bg-surface-75 px-3 py-2 sm:px-4">

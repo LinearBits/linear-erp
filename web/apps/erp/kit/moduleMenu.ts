@@ -21,6 +21,7 @@ export const ERP_ENTITY_MENU_KEYS = [
   'noun',
   'resource',
   'allowCreate',
+  'createPage',
   'backendModules',
 ] as const satisfies readonly (keyof EntitySurface)[];
 

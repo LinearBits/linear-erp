@@ -332,6 +332,7 @@ const menus: readonly ErpModuleMenu[] = [
         description: 'Every posting to the books: the modules’ automatic journals and manual ones.',
         noun: 'Journal',
         resource: 'journalentry',
+        createPage: 'journal-entry',
       },
       {
         id: 'ledger',
@@ -354,6 +355,7 @@ const menus: readonly ErpModuleMenu[] = [
           'What is owed to suppliers: their bills and what is still open on each. Pay them under Payments.',
         noun: 'Bill',
         resource: 'invoice',
+        createPage: 'read-bill',
       },
       {
         id: 'expenses',
