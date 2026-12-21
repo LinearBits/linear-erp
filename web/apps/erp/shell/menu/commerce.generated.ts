@@ -37,6 +37,7 @@ import {
   Tags,
   TrendingUp,
   Upload,
+  Users,
   Wallet,
   WandSparkles,
 } from 'lucide-react';
@@ -306,6 +307,7 @@ const menus: readonly ErpModuleMenu[] = [
         icon: ReceiptText,
         backendModules: ['sales'],
       },
+      { path: 'staff', title: 'Till staff', permission: 'pos:manage', icon: Users },
       {
         path: 'devices',
         title: 'Device pairing',

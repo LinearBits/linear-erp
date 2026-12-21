@@ -36,6 +36,7 @@ import { giftCardsOnSale } from '../lib/posApi';
 import { fetchPosHospitalityEnabled } from '../lib/posHospitalityApi';
 import { recordPosProductClick } from '../lib/posRegisterApi';
 import { cartLineOf } from '../lib/saleLine';
+import { useTillHold } from '../lib/tillHold';
 import { useOfflinePending } from '../lib/useOfflinePending';
 import { printerManager } from '../lib/hardware/printerManager';
 import { useOpenTills } from '../lib/usePos';
@@ -80,7 +81,11 @@ export default function SellPage({
   const online = useOnline();
   // Charging a booking needs the Bookings app on and a connection to read them.
   const bookingsOn = online && bootstrap.data?.enabledModules.has('bookings') === true;
-  const session = tills.data?.items.find((s) => s.id === tillId) ?? null;
+  const holdOf = useTillHold();
+  const picked = tills.data?.items.find((s) => s.id === tillId) ?? null;
+  // Nobody rings a sale into a colleague's drawer: their till only closes, or shows its report.
+  const colleague = picked && holdOf(picked) !== 'run' ? picked : null;
+  const session = colleague ? null : picked;
   useEffect(() => {
     void printerManager.reconnectSaved();
   }, []);
@@ -161,8 +166,8 @@ export default function SellPage({
   useEffect(() => {
     if (resumedTill.current || typeof ownTillId !== 'string') return;
     resumedTill.current = true;
-    if (!session) setTill(ownTillId);
-  }, [ownTillId, session, setTill]);
+    if (!picked) setTill(ownTillId);
+  }, [ownTillId, picked, setTill]);
   const changeTill = () => {
     setTill(null, { push: true });
     setCategory(null);
@@ -370,7 +375,7 @@ export default function SellPage({
     <>
       <SellPanels
         panel={panel}
-        session={session}
+        session={picked}
         lines={lines}
         cartDiscount={order.discount}
         customerId={customerId}
@@ -431,7 +436,15 @@ export default function SellPage({
   if (!session) {
     return (
       <TillStart
-        gone={tillId !== '' && !!tills.data && !tills.loading}
+        gone={tillId !== '' && !colleague && !!tills.data && !tills.loading}
+        colleague={
+          colleague && {
+            session: colleague,
+            onReport: () => setPanel({ kind: 'x-report' }),
+            onCloseTill: holdOf(colleague) === 'close' ? () => setPanel({ kind: 'close' }) : null,
+            onLeave: terminalRegisterId ? null : changeTill,
+          }
+        }
         terminalRegisterId={terminalRegisterId}
         paired={station !== undefined}
         onPick={pickTill}

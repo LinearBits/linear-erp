@@ -42,7 +42,7 @@ func validateUserRoleAssignment(scope tenant.Scope, payload map[string]any) erro
 		return nil
 	}
 	if !rolelevel.CanAssign(callerRole, roleType) {
-		return apperr.Forbidden("caller cannot assign this role: hierarchy violation")
+		return apperr.Forbidden("you can only give people roles below your own; ask somebody with a higher role")
 	}
 	if !highPrivilegeRoleTypes[roleType] {
 		return nil

@@ -25,6 +25,7 @@ import { RefreshButton } from '@erp/components/RefreshButton';
 import { Timestamp } from '@erp/components/Timestamp';
 import { ShiftReportSheet } from '../components/ShiftReportSheet';
 import { CashSheet, CloseTillSheet, OpenTillSheet } from '../components/TillSheets';
+import { useTillHold } from '../lib/tillHold';
 import { useOpenTills } from '../lib/usePos';
 
 type Pending =
@@ -56,6 +57,7 @@ export default function TillsPage() {
   const mayOpen = can('cashier_sessions:create');
   const mayMoveCash = can('cash_movements:create');
   const mayClose = can('cashier_sessions:edit');
+  const holdOf = useTillHold();
   const money = (value: unknown) => formatMoney(amount(value), currency);
   const totals = useMemo(
     () =>
@@ -96,7 +98,7 @@ export default function TillsPage() {
       align: 'right',
       render: (r) => (
         <span data-print="hide" className="flex flex-wrap justify-end gap-1">
-          {mayMoveCash && (
+          {mayMoveCash && holdOf(r) === 'run' && (
             <>
               <Btn
                 size="xs"
@@ -130,7 +132,7 @@ export default function TillsPage() {
           >
             X-Report
           </Btn>
-          {mayClose && (
+          {mayClose && holdOf(r) !== 'look' && (
             <Btn
               size="xs"
               variant="danger"

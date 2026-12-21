@@ -2,7 +2,6 @@ package credentials
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
 	"strings"
 	"time"
@@ -68,16 +67,15 @@ func (s *Service) VerifyEmployeePIN(
 		return types.AuthActionResponse{}, apperr.Forbidden("invalid pin")
 	}
 
-	empID := strings.TrimSpace(conv.AsString(employee["id"]))
-	targetLimit := posTargetLimit(fmt.Sprintf("pos-pin:employee:%s", empID))
-	if err := s.checkCredentialFailureLimits(ctx, posCredAttemptWindow, targetLimit); err != nil {
-		return types.AuthActionResponse{}, err
-	}
-
 	// 2. Check PIN against the stored row: an employee lookup never carries
 	// the credential hash.
+	empID := strings.TrimSpace(conv.AsString(employee["id"]))
 	stored, err := s.crud.Get(ctx, "Employee", empID)
 	if err != nil && !apperr.IsNotFound(err) {
+		return types.AuthActionResponse{}, err
+	}
+	targetLimit := posPINLimit(empID, stored)
+	if err := s.checkCredentialFailureLimits(ctx, posCredAttemptWindow, targetLimit); err != nil {
 		return types.AuthActionResponse{}, err
 	}
 	if !employeePINMatches(stored, req.PIN) {

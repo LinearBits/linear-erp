@@ -24,7 +24,8 @@ func TestCreatePosStaff_AccountRoleNeedsRankAboveIt(t *testing.T) {
 	}{
 		{"manager", "cashier", true},
 		{"manager", "", true},
-		{"manager", "supervisor", false},
+		{"manager", "supervisor", true},
+		{"manager", "manager", false},
 		{"manager", "pos_admin", false},
 		{"company_admin", "manager", true},
 		{"company_admin", "pos_admin", false},

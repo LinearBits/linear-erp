@@ -11,7 +11,6 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
-	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -62,7 +61,7 @@ func (s *DefaultService) GetPosUsers(ctx context.Context, req types.GetPosUsersR
 			Action:    plugincaps.ActionEdit,
 		}).Allowed
 	})
-	hasPIN, err := s.employeesWithPIN(ctx, resolved.TenantID, resolved.CompanyID)
+	tillFacts, err := s.tillStaffFacts(ctx, resolved.TenantID, resolved.CompanyID)
 	if err != nil {
 		return nil, s.LogInfraError(ctx, "users.list_pins", err)
 	}
@@ -71,14 +70,23 @@ func (s *DefaultService) GetPosUsers(ctx context.Context, req types.GetPosUsersR
 	// contact details, the badge and HR notes only with the employee list.
 	readsEmployees := s.authz.CheckPermission(plugincaps.WithSilentPermissionCheck(ctx), "employee", plugincaps.ActionView) == nil
 	for i := range eligible {
-		eligible[i].HasPIN = hasPIN[eligible[i].ID]
+		facts := tillFacts[eligible[i].ID]
+		eligible[i].HasPIN = facts.PINHash != ""
+		eligible[i].BadgeID = facts.BadgeID
+		eligible[i].LastPosLoginAt = facts.LastPOSLoginAt
+		eligible[i].AllowedWarehouseIDs = nonNil(facts.AllowedWarehouseIDs)
+		eligible[i].AllowedRegisterIDs = nonNil(facts.AllowedRegisterIDs)
 		eligible[i].Salary, eligible[i].HourlyRate = 0, nil
 		if !readsEmployees {
 			e := &eligible[i]
-			e.Email, e.Phone, e.Mobile, e.BadgeID, e.Barcode, e.Notes, e.Tags = "", "", "", "", "", "", nil
+			e.Email, e.Phone, e.Mobile, e.BadgeID, e.Barcode, e.Notes, e.Tags, e.LastPosLoginAt = "", "", "", "", "", "", nil, nil
 		}
 	}
 	s.fillAccountPosRoles(ctx, resolved.CompanyID, eligible)
+	s.fillPINLocks(ctx, resolved.TenantID, eligible)
+	for i := range eligible {
+		eligible[i].IsYou = eligible[i].UserID != "" && eligible[i].UserID == resolved.UserID
+	}
 
 	return &types.PosUsersResponse{
 		Success: true,
@@ -87,27 +95,6 @@ func (s *DefaultService) GetPosUsers(ctx context.Context, req types.GetPosUsersR
 		Page:    int(res.Page),
 		Size:    int(res.Size),
 	}, nil
-}
-
-// employeesWithPIN is the company's till staff who set a PIN, by employee id.
-// HR keeps the hash out of every employee it hands out and answers for the
-// till through its own port; without HR nobody signs in with a PIN.
-func (s *DefaultService) employeesWithPIN(ctx context.Context, tenantID, companyID string) (map[string]bool, error) {
-	port, ok, err := pluginkit.ResolveOptional(ctx, s.deps.Registry, pluginkit.HRTillStaffCapability)
-	if err != nil || !ok {
-		return nil, err
-	}
-	staff, err := port.TillStaff(ctx, plugincaps.TillStaffQuery{TenantID: tenantID, CompanyID: companyID})
-	if err != nil {
-		return nil, err
-	}
-	out := make(map[string]bool, len(staff))
-	for _, r := range staff {
-		if r.PINHash != "" {
-			out[r.ID] = true
-		}
-	}
-	return out, nil
 }
 
 func (s *DefaultService) GetSessions(ctx context.Context, req types.GetSessionsRequest) (*types.GetSessionsResponse, error) {
@@ -212,33 +199,4 @@ func (s *DefaultService) GetSessions(ctx context.Context, req types.GetSessionsR
 		Page:     int(res.Page),
 		Size:     int(res.Size),
 	}, nil
-}
-
-// fillAccountPosRoles gives staff whose HR record names no POS role the role
-// their account holds in the company, as the PIN sign-in tier does: an invited
-// manager is offered as an approver at the till, not only people whose HR
-// record says so. A lookup failure leaves the role blank (not an approver).
-func (s *DefaultService) fillAccountPosRoles(ctx context.Context, companyID string, staff []types.Employee) {
-	var users plugincaps.UserLookupPort
-	for i := range staff {
-		if strings.TrimSpace(staff[i].POSRole) != "" || staff[i].UserID == "" {
-			continue
-		}
-		if users == nil {
-			resolved, err := s.userRoles.Resolve(ctx)
-			if err != nil {
-				_ = s.LogInfraError(ctx, "users.role_lookup", err)
-				return
-			}
-			users = resolved
-		}
-		role, err := users.GetRoleForCompany(ctx, staff[i].UserID, companyID)
-		if err != nil {
-			_ = s.LogInfraError(ctx, "users.role_for_company", err)
-			continue
-		}
-		if role = strings.ToLower(strings.TrimSpace(role)); isPosTerminalStaffRole(role) {
-			staff[i].POSRole = role
-		}
-	}
 }

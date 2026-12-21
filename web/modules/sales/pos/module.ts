@@ -11,6 +11,7 @@ import {
   ShoppingCart,
   Store,
   Tablet,
+  Users,
   Wallet,
 } from 'lucide-react';
 import { defineModule } from '@linearbits/sdk';
@@ -131,6 +132,13 @@ export default defineModule({
       icon: ReceiptText,
       backendModules: ['sales'],
       load: () => import('./pages/ReceiptPreviewPage'),
+    },
+    {
+      path: 'staff',
+      title: 'Till staff',
+      permission: 'pos:manage',
+      icon: Users,
+      load: () => import('./pages/TillStaffPage'),
     },
     {
       path: 'devices',

@@ -67,6 +67,7 @@ func AllCapabilityVersions() []CapabilityVersion {
 		CapPurchasingCommitments,
 		CapForecastProductMove,
 		CapPOSRegisters,
+		CapPOSPinLocks,
 		CapHRAccounts,
 		CapHRTillStaff,
 		CapInventoryProvisioning,

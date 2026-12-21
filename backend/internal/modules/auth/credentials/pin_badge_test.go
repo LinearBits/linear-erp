@@ -143,8 +143,11 @@ func TestChangeEmployeePIN_ChecksTheCurrentPINWhenOneIsSent(t *testing.T) {
 		t.Fatalf("a reset without the current PIN: err = %v, new PIN stored = %v", err, storedPIN("3333"))
 	}
 
-	for i := 1; i < posCredAttemptLimit; i++ {
-		_ = svc.ChangeEmployeePIN(ctx, "e1", "0000", "4444")
+	// The mistake made with the PIN before the reset no longer counts.
+	for i := 0; i < posCredAttemptLimit; i++ {
+		if err := svc.ChangeEmployeePIN(ctx, "e1", "0000", "4444"); !apperr.IsForbidden(err) {
+			t.Fatalf("wrong current PIN %d: err = %v, want forbidden", i+1, err)
+		}
 	}
 	if err := svc.ChangeEmployeePIN(ctx, "e1", "3333", "4444"); apperr.HTTPStatus(err) != http.StatusTooManyRequests {
 		t.Fatalf("after %d wrong current PINs: err = %v, want rate limited", posCredAttemptLimit, err)

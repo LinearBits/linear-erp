@@ -19,3 +19,15 @@ func EmploymentWorksTill(status string) bool {
 func EmploymentWorksTillSQL(column string) string {
 	return "LOWER(BTRIM(COALESCE(" + column + ", ''))) IN ('', 'active', 'probation')"
 }
+
+// RoleWorksTill reports whether a role lets its holder sign in at a till:
+// shop and stock staff, and everyone above them. A custom role does by its own
+// grants.
+func RoleWorksTill(role string) bool {
+	switch strings.ToLower(strings.TrimSpace(role)) {
+	case "platform_admin", "company_admin", "tenant_admin", "admin", "manager", "supervisor",
+		"cashier", "sales_rep", "inventory_staff", "inventory_clerk", "inventory_manager":
+		return true
+	}
+	return false
+}

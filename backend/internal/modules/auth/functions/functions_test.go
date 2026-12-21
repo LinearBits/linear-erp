@@ -407,6 +407,17 @@ func (s *stubAuthServiceForFunctions) CreateUserWithDetails(
 	return &types.User{ID: "new-user", Email: req.Email, FullName: req.FullName}, nil
 }
 
+func (s *stubAuthServiceForFunctions) UpdatePosStaff(
+	_ context.Context,
+	req types.UpdatePosStaffRequest,
+) (*types.CreatePosStaffResponse, error) {
+	return &types.CreatePosStaffResponse{EmployeeID: req.EmployeeID}, nil
+}
+
+func (s *stubAuthServiceForFunctions) RemovePosStaff(context.Context, types.RemovePosStaffRequest) error {
+	return nil
+}
+
 func (s *stubAuthServiceForFunctions) CreatePosStaff(
 	ctx context.Context,
 	req types.CreatePosStaffRequest,

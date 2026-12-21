@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Download, Lock, Maximize2, Minimize2, RefreshCw, Store, WifiOff } from 'lucide-react';
+import { subscribeSessionUnauthorized } from '@linearbits/shared/api/sessionSignal';
 import { Btn, Chip, chromeText, cn, useToast } from '@linearbits/sdk/ui';
 import {
   clearPosTerminalSession,
@@ -26,6 +27,7 @@ import {
   type TerminalCashier,
 } from '../lib/terminalAuth';
 import { useFullScreen } from '../lib/useFullScreen';
+import { TerminalPerson } from '../lib/tillHold';
 import { useIdleLock } from '../lib/useIdleLock';
 import { usePosPwaInstall } from '../lib/usePosPwaInstall';
 
@@ -123,31 +125,39 @@ export default function PosTerminalPage() {
   useEffect(() => {
     if (!activeCashier) return;
     tokenRef.current = activeCashier.signIn.sessionToken;
+    let asking = false;
     const refresh = () => {
       const current = tokenRef.current;
-      if (!current) return;
+      if (!current || asking) return;
+      asking = true;
       void refreshCashierSession(current).then(
         (next) => {
+          asking = false;
           tokenRef.current = next.sessionToken;
           updatePosTerminalBearerToken(next.sessionToken);
         },
         (err: unknown) => {
+          asking = false;
           // Only the server can end the sign-in: through an outage the till keeps selling.
           if (!(err instanceof ErpApiError) || (err.status !== 401 && err.status !== 403)) return;
           tokenRef.current = null;
           clearPosTerminalSession();
           setActiveCashier(null);
+          void loadRoster();
           toast.push('Your sign-in ended. Enter your PIN to carry on.', 'info');
         },
       );
     };
     const id = window.setInterval(refresh, REFRESH_INTERVAL_MS);
     window.addEventListener('online', refresh);
+    // A refused request may mean somebody took this person off the till meanwhile.
+    const stopWatching = subscribeSessionUnauthorized(refresh);
     return () => {
       window.clearInterval(id);
       window.removeEventListener('online', refresh);
+      stopWatching();
     };
-  }, [activeCashier, toast]);
+  }, [activeCashier, loadRoster, toast]);
 
   const [idleMinutes, setIdleMinutes] = useState(0);
   const registerId = terminal?.registerId ?? '';
@@ -297,14 +307,16 @@ export default function PosTerminalPage() {
             </p>
           }
         >
-          <SellPage
-            terminalRegisterId={terminal.registerId}
-            station={{
-              cashier: activeCashier.name,
-              onLock: () => void lock(),
-              onInstall: pwa.installed ? undefined : () => void handleInstall(),
-            }}
-          />
+          <TerminalPerson value={activeCashier.signIn.employeeId}>
+            <SellPage
+              terminalRegisterId={terminal.registerId}
+              station={{
+                cashier: activeCashier.name,
+                onLock: () => void lock(),
+                onInstall: pwa.installed ? undefined : () => void handleInstall(),
+              }}
+            />
+          </TerminalPerson>
         </Suspense>
       )}
     </KioskFrame>

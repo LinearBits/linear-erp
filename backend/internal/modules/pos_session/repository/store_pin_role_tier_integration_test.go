@@ -56,7 +56,7 @@ func TestPINRoleTierCountsOnlyAccountRolesInForce(t *testing.T) {
 			id text PRIMARY KEY, user_id text, tenant_id text, company_id text, full_name text,
 			pos_role text, pos_pin_hash text, badge_id text, employment_status text,
 			allowed_warehouse_ids text[] NOT NULL DEFAULT '{}'::text[],
-			allowed_register_ids text[] NOT NULL DEFAULT '{}'::text[],
+			allowed_register_ids text[] NOT NULL DEFAULT '{}'::text[], last_pos_login_at timestamptz,
 			deleted_at timestamptz
 		);
 		CREATE TABLE user_roles (
@@ -74,9 +74,12 @@ func TestPINRoleTierCountsOnlyAccountRolesInForce(t *testing.T) {
 			('u-admin', 't1', 'Admin'), ('u-tenant-admin', 't1', 'Tenant admin'),
 			('u-scheduled', 't1', 'Scheduled'), ('u-expired', 't1', 'Expired'),
 			('u-revoked', 't1', 'Revoked'), ('u-off', 't1', 'Switched off'),
-			('u-other-company', 't1', 'Other company'), ('u-cashier', 't1', 'Cashier');
+			('u-other-company', 't1', 'Other company'), ('u-cashier', 't1', 'Cashier'),
+			('u-demoted', 't1', 'Demoted'), ('u-removed', 't1', 'Removed'), ('u-viewer', 't1', 'Viewer'),
+			('u-legacy', 't1', 'Legacy manager'), ('u-supervisor', 't1', 'Supervisor');
 		INSERT INTO employees (id, user_id, tenant_id, company_id, pos_role, pos_pin_hash, employment_status)
 		SELECT 'e-' || id, id, 't1', 'c1', 'cashier', 'hash', 'active' FROM users;
+		UPDATE employees SET pos_role = 'Manager' WHERE user_id IN ('u-demoted', 'u-removed', 'u-viewer', 'u-legacy');
 		INSERT INTO user_roles (id, auth_user_id, tenant_id, company_id, role_type, base_role_type, is_active, status, valid_from, expires_at) VALUES
 			('r-admin', 'u-admin', 't1', 'c1', 'company_admin', 'company_admin', true, 'active', NULL, NULL),
 			('r-tenant-admin', 'u-tenant-admin', 't1', NULL, 'tenant_admin', 'tenant_admin', true, 'active', NOW() - interval '1 day', NULL),
@@ -85,6 +88,10 @@ func TestPINRoleTierCountsOnlyAccountRolesInForce(t *testing.T) {
 			('r-revoked', 'u-revoked', 't1', 'c1', 'company_admin', 'company_admin', true, 'revoked', NULL, NULL),
 			('r-off', 'u-off', 't1', 'c1', 'company_admin', 'company_admin', false, 'active', NULL, NULL),
 			('r-other-company', 'u-other-company', 't1', 'c2', 'company_admin', 'company_admin', true, 'active', NULL, NULL),
+			('r-demoted', 'u-demoted', 't1', 'c1', 'cashier', 'cashier', true, 'active', NULL, NULL),
+			('r-removed', 'u-removed', 't1', 'c1', 'manager', 'manager', false, 'revoked', NULL, NULL),
+			('r-viewer', 'u-viewer', 't1', 'c1', 'viewer', 'viewer', true, 'active', NULL, NULL),
+			('r-supervisor', 'u-supervisor', 't1', 'c1', 'supervisor', 'supervisor', true, 'active', NULL, NULL),
 			('r-cashier', 'u-cashier', 't1', 'c1', 'cashier', 'cashier', true, 'active', NULL, NULL);
 	`); err != nil {
 		t.Fatal(err)
@@ -95,7 +102,11 @@ func TestPINRoleTierCountsOnlyAccountRolesInForce(t *testing.T) {
 	want := map[string]string{
 		"u-admin": "pos_admin", "u-tenant-admin": "pos_admin",
 		"u-scheduled": "cashier", "u-expired": "cashier", "u-revoked": "cashier", "u-off": "cashier",
-		"u-other-company": "cashier", "u-cashier": "cashier",
+		"u-other-company": "cashier", "u-cashier": "cashier", "u-supervisor": "supervisor",
+		// Their HR record still says manager; the account's role decides.
+		"u-demoted": "cashier", "u-removed": "cashier", "u-viewer": "cashier",
+		// Never given a role on the account: the HR record is all there is.
+		"u-legacy": "supervisor",
 	}
 	for userID, tier := range want {
 		pin, err := store.LoadPin(ctx, "t1", "c1", userID)
@@ -116,7 +127,9 @@ func TestPINRoleTierCountsOnlyAccountRolesInForce(t *testing.T) {
 	}
 	// The roster names the role itself: an account role in force here, else the
 	// till role on the HR record.
-	roles := map[string]string{"u-admin": "company_admin", "u-tenant-admin": "tenant_admin"}
+	roles := map[string]string{
+		"u-admin": "company_admin", "u-tenant-admin": "tenant_admin", "u-legacy": "manager", "u-supervisor": "supervisor",
+	}
 	for _, item := range bundle {
 		if tier := want[item.UserID]; item.RoleTier != tier {
 			t.Errorf("cashier roster %s role tier = %q, want %q", item.UserID, item.RoleTier, tier)

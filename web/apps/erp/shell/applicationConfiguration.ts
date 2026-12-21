@@ -80,6 +80,7 @@ const CONFIGURATION_RECORDS: Readonly<Record<string, readonly string[]>> = {
   payroll: ['salary-components', 'salary-assignments', 'tax-brackets'],
   pos: [
     'registers',
+    'staff',
     'devices',
     'cash-reasons',
     'receipt-templates',

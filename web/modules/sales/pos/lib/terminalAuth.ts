@@ -104,6 +104,7 @@ export interface CashierSignIn {
   /** Epoch seconds. */
   readonly expiresAt: number;
   readonly userId: string;
+  readonly employeeId: string;
   readonly roleTier: string;
   readonly registerId: string;
   readonly companyId: string;
@@ -134,6 +135,7 @@ export async function cashierPinLogin(input: {
     sessionToken: token,
     expiresAt: epoch(raw?.['expires_at']),
     userId: text(raw?.['user_id']),
+    employeeId: text(raw?.['employee_id']),
     roleTier: text(raw?.['role_tier']),
     registerId: text(raw?.['register_id']),
     companyId: text(raw?.['company_id']),

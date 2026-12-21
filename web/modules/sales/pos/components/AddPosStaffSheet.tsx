@@ -1,56 +1,69 @@
 import { useId, useState, type FormEvent } from 'react';
-import { Btn, Field, INPUT_CLS, TextInput, useToast } from '@linearbits/sdk/ui';
-import { callErpFunction, listEntities } from '@erp-platform/api/client';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { Btn, Field, TextInput, useToast } from '@linearbits/sdk/ui';
+import { posPinProblem } from '@erp/kit/posPin';
+import { useErpRole } from '@erp/hooks/useErpSession';
 import { ErpFormError } from '@erp/components/ErpFormError';
+import { RefPicker } from '@erp/components/RefPicker';
+import { Segments } from '@erp/components/Segments';
 import { Sheet } from '@erp/components/Sheet';
 import { errorText } from '../lib/errors';
+import { addTillStaff } from '../lib/posRegisterApi';
+import { grantableTillRoles } from '../lib/tillStaff';
+import { NO_PIN, PinFields, PlaceFields, TillRoleField, type PlaceDraft } from './TillStaffFields';
 
-/** Creates a POS-only staff member with PIN/badge access and optional shop-location restrictions. */
+type Who = 'new' | 'employee';
+
+const EVERYWHERE: PlaceDraft = { registerIds: [], warehouseIds: [] };
+
+/**
+ * Lets somebody open the till with a PIN or badge: a new person, who gets an
+ * account for the till only, or one already on the staff list.
+ */
 export function AddPosStaffSheet({
   onClose,
-  onCreated,
+  onAdded,
 }: {
   readonly onClose: () => void;
-  readonly onCreated: () => void;
+  readonly onAdded: () => void;
 }) {
   const toast = useToast();
   const formId = useId();
+  const roles = grantableTillRoles(useErpRole());
+  const [who, setWho] = useState<Who>('new');
   const [fullName, setFullName] = useState('');
-  const [pin, setPin] = useState('');
+  const [employeeId, setEmployeeId] = useState('');
+  const [role, setRole] = useState('cashier');
+  const [pin, setPin] = useState(NO_PIN);
   const [badgeId, setBadgeId] = useState('');
-  const [posRole, setPosRole] = useState('cashier');
-  const [allowedWarehouses, setAllowedWarehouses] = useState<string[]>([]);
+  const [places, setPlaces] = useState(EVERYWHERE);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const warehouses = useErpResource('entity:Warehouse:pos-staff-scope', (signal) =>
-    listEntities('Warehouse', { size: 100, sort: 'name', fields: ['id', 'name', 'code'], signal }),
-  );
-  const locations = warehouses.data?.items ?? [];
-
-  const toggleLocation = (id: string) => {
-    setAllowedWarehouses((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
-  };
+  const person = who === 'new' ? fullName.trim() : employeeId;
+  const ready = person !== '' && posPinProblem(pin.pin, pin.again) === '';
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (busy || !fullName.trim() || !pin.trim()) return;
+    if (busy || !ready) return;
     setBusy(true);
     setError(null);
     try {
-      await callErpFunction('createPosStaff', {
-        full_name: fullName.trim(),
-        pin: pin.trim(),
-        pos_role: posRole,
+      await addTillStaff({
+        ...(who === 'new' ? { full_name: person } : { employee_id: person }),
+        pin: pin.pin,
+        pos_role: role,
         ...(badgeId.trim() ? { badge_id: badgeId.trim() } : {}),
-        ...(allowedWarehouses.length > 0 ? { allowed_warehouse_ids: allowedWarehouses } : {}),
+        ...(places.registerIds.length ? { allowed_register_ids: places.registerIds } : {}),
+        ...(places.warehouseIds.length ? { allowed_warehouse_ids: places.warehouseIds } : {}),
       });
-      toast.push(`${fullName.trim()} added as POS staff.`, 'success');
-      onCreated();
+      toast.push(
+        who === 'new' ? `${person} can open the till.` : 'They can open the till now.',
+        'success',
+      );
+      onAdded();
       onClose();
     } catch (err) {
-      setError(errorText(err, 'Could not create POS staff member.'));
+      setError(errorText(err, 'They were not added.'));
     } finally {
       setBusy(false);
     }
@@ -60,80 +73,71 @@ export function AddPosStaffSheet({
     <Sheet
       open
       onClose={busy ? () => undefined : onClose}
-      title="Add POS staff"
-      subtitle="Creates a till-only employee (PIN/badge login on paired POS terminals; no ERP back-office login)."
+      title="Add till staff"
+      subtitle="They open a paired till with their PIN or badge. Tell them the PIN in person."
       footer={
         <>
           <Btn variant="quiet" onClick={onClose} disabled={busy}>
             Cancel
           </Btn>
-          <Btn variant="primary" type="submit" form={formId} loading={busy}>
-            {busy ? 'Creating…' : 'Add POS staff'}
+          <Btn variant="primary" type="submit" form={formId} loading={busy} disabled={!ready}>
+            {busy ? 'Adding…' : 'Add to the till'}
           </Btn>
         </>
       }
     >
       <form id={formId} onSubmit={(e) => void submit(e)} className="space-y-4">
-        <Field label="Full name" required>
-          <TextInput
-            value={fullName}
-            onChange={(e) => setFullName(e.target.value)}
-            placeholder="e.g. Sara Mansour"
+        <Segments<Who>
+          label="Who"
+          options={[
+            { value: 'new', label: 'Somebody new' },
+            { value: 'employee', label: 'On the staff list' },
+          ]}
+          value={who}
+          onChange={setWho}
+        />
+        {who === 'new' ? (
+          <Field
+            label="Full name"
             required
-          />
-        </Field>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="POS PIN" hint="4 to 8 digits." required>
+            hint="They join the staff list too, without ERP access."
+          >
             <TextInput
-              type="password"
-              inputMode="numeric"
-              value={pin}
-              onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 8))}
-              placeholder="4821"
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              autoComplete="off"
               required
             />
           </Field>
-          <Field label="Badge ID (optional)">
-            <TextInput
-              value={badgeId}
-              onChange={(e) => setBadgeId(e.target.value)}
-              placeholder="BADGE-104"
+        ) : (
+          <Field
+            label="Employee"
+            required
+            hint="With an ERP account, their role there decides what they may do at the till."
+          >
+            <RefPicker
+              entity="Employee"
+              name="employee_id"
+              label="Employee"
+              value={employeeId}
+              onChange={setEmployeeId}
+              allowCreate={false}
+              placeholder="Search by name"
             />
           </Field>
-        </div>
-        <Field label="Till role">
-          <select
-            className={INPUT_CLS}
-            value={posRole}
-            onChange={(e) => setPosRole(e.target.value)}
-          >
-            <option value="cashier">Cashier</option>
-            <option value="supervisor">Supervisor</option>
-            <option value="pos_admin">POS Admin</option>
-          </select>
-        </Field>
-        {locations.length > 0 && (
-          <fieldset className="space-y-2">
-            <legend className="text-xs font-medium text-ink2">
-              Allowed shop locations (leave unchecked for all locations)
-            </legend>
-            <div className="grid gap-1.5 sm:grid-cols-2">
-              {locations.map((loc) => {
-                const id = String(loc.id);
-                const checked = allowedWarehouses.includes(id);
-                return (
-                  <label
-                    key={id}
-                    className="flex items-center gap-2 rounded-[var(--radius)] border border-edge bg-panel2 px-2.5 py-2 text-xs text-ink"
-                  >
-                    <input type="checkbox" checked={checked} onChange={() => toggleLocation(id)} />
-                    <span className="truncate">{String(loc['name'] ?? loc['code'] ?? id)}</span>
-                  </label>
-                );
-              })}
-            </div>
-          </fieldset>
         )}
+        <TillRoleField roles={roles} value={role} onChange={setRole} />
+        <PinFields draft={pin} onChange={setPin} />
+        <Field label="Badge" hint="Scan it, or type its number. Leave empty for none.">
+          <TextInput
+            value={badgeId}
+            onChange={(e) => setBadgeId(e.target.value)}
+            // A scanner ends with Enter; the form is not finished yet.
+            onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
+            autoComplete="off"
+          />
+        </Field>
+        <PlaceFields draft={places} onChange={setPlaces} />
         {error && <ErpFormError>{error}</ErpFormError>}
       </form>
     </Sheet>

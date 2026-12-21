@@ -58,6 +58,7 @@ func AllTypedCapabilityNames() []string {
 		string(POSRegistersCapability),
 		string(HRAccountsCapability),
 		string(HRTillStaffCapability),
+		string(POSPinLocksCapability),
 		string(InventoryProvisioningCapability),
 		string(POSProvisioningCapability),
 		string(FinanceProvisioningCapability),

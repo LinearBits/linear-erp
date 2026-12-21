@@ -128,6 +128,10 @@ func (s *service) CashierLogin(
 		)
 	}
 
+	if err := s.store.RecordSignIn(ctx, tenantID, pin.EmployeeID); err != nil {
+		_ = logPOSSessionError(ctx, "pos_session.login.record_failed", "cashier_login", "record_sign_in", err)
+	}
+
 	s.store.EmitAuditEvent(ctx, repository.PosAuditEntry{
 		TenantID:   tenantID,
 		EventType:  repository.AuditEventCashierLogin,
@@ -146,6 +150,7 @@ func (s *service) CashierLogin(
 		SessionToken:         token,
 		ExpiresAt:            time.Now().Add(s.sessionTTL).Unix(),
 		UserID:               userID,
+		EmployeeID:           pin.EmployeeID,
 		RoleTier:             roleTier,
 		RoleName:             pin.RoleName,
 		RegisterID:           device.RegisterID,

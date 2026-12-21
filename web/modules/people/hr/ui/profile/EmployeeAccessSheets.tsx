@@ -2,19 +2,13 @@ import { useState, type FormEvent } from 'react';
 import { KeyRound, Link2 } from 'lucide-react';
 import { Btn, Field, TextInput, useToast } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
+import { pinDigits, posPinProblem } from '@erp/kit/posPin';
 import { callErpFunction } from '@erp-platform/api/client';
 import { ErpStack } from '@erp/components/PageKit';
 import { RefPicker } from '@erp/components/RefPicker';
 import { Sheet } from '@erp/components/Sheet';
 import { errorText } from '../../lib/errors';
 import { text } from '../../lib/raw';
-
-/** 4 to 8 digits, the rule the server sets every POS PIN under. */
-export function posPinProblem(pin: string, again: string): string {
-  if (!/^\d{4,8}$/.test(pin)) return 'Use 4 to 8 digits.';
-  if (pin !== again) return 'The two PINs differ.';
-  return '';
-}
 
 /**
  * Sets or resets an employee's POS / kiosk PIN (`changeEmployeePIN` with
@@ -36,7 +30,7 @@ export function EmployeePinSheet({
   const [pin, setPin] = useState('');
   const [again, setAgain] = useState('');
   const [busy, setBusy] = useState(false);
-  const problem = pin || again ? posPinProblem(pin, again) : '';
+  const problem = pin && again ? posPinProblem(pin, again) : '';
   const close = () => {
     setPin('');
     setAgain('');
@@ -70,7 +64,7 @@ export function EmployeePinSheet({
             inputMode="numeric"
             autoComplete="new-password"
             value={pin}
-            onChange={(e) => setPin(e.target.value.trim())}
+            onChange={(e) => setPin(pinDigits(e.target.value))}
             required
           />
         </Field>
@@ -80,7 +74,7 @@ export function EmployeePinSheet({
             inputMode="numeric"
             autoComplete="new-password"
             value={again}
-            onChange={(e) => setAgain(e.target.value.trim())}
+            onChange={(e) => setAgain(pinDigits(e.target.value))}
             required
           />
         </Field>

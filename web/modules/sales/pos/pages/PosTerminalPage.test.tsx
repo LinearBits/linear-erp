@@ -2,6 +2,7 @@
  * @vitest-environment happy-dom
  */
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { publishSessionUnauthorized } from '@linearbits/shared/api/sessionSignal';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const verifyTerminal = vi.fn();
@@ -241,8 +242,14 @@ describe('PosTerminalPage', () => {
     expect(screen.getByTestId('mock-sell-page')).toBeTruthy();
     expect(clearPosTerminalSession).not.toHaveBeenCalled();
 
+    // One refused request is not proof: the sign-in is asked about, and holds.
+    refreshCashierSession.mockResolvedValueOnce({ sessionToken: 'jwt-2', expiresAt: 9999999999 });
+    await act(async () => publishSessionUnauthorized('/api/v1/functions/resolveBulkPrices'));
+    expect(screen.getByTestId('mock-sell-page')).toBeTruthy();
+
+    // Somebody took Dana off the till: the next refused request locks it.
     refreshCashierSession.mockRejectedValueOnce(new ErpApiError('Signed out', 401));
-    await act(async () => void window.dispatchEvent(new Event('online')));
+    await act(async () => publishSessionUnauthorized('/api/v1/functions/resolveBulkPrices'));
     expect(screen.queryByTestId('mock-sell-page')).toBeNull();
     expect(clearPosTerminalSession).toHaveBeenCalled();
   });

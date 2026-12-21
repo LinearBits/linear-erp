@@ -104,6 +104,8 @@ func (f *fakeTillStaff) UserIDByBadge(_ context.Context, tenantID, companyID, ba
 	return f.badgeUserID, nil
 }
 
+func (f *fakeTillStaff) RecordTillSignIn(context.Context, string, string) error { return nil }
+
 func (f *fakeTillStaff) source() TillStaffSource {
 	return func(context.Context) (plugincaps.HRTillStaffPort, bool, error) { return f, true, nil }
 }
@@ -246,5 +248,8 @@ func TestPOSRoleTierSQLMatchesRoleCaseInsensitively(t *testing.T) {
 	}
 	if strings.Contains(posRoleTierSQL, "WHEN e.pos_role IN") {
 		t.Fatalf("posRoleTierSQL still compares the raw pos_role: %s", posRoleTierSQL)
+	}
+	if strings.Count(posRoleTierSQL, neverGrantedSQL+" AND LOWER(TRIM(COALESCE(e.pos_role, '')))") != 2 {
+		t.Fatalf("pos_role may only rank an account that was never given a role: %s", posRoleTierSQL)
 	}
 }

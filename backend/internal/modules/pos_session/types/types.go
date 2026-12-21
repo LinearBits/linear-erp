@@ -127,6 +127,7 @@ type CashierLoginResponse struct {
 	SessionToken    string `json:"session_token"`
 	ExpiresAt       int64  `json:"expires_at"`
 	UserID          string `json:"user_id"`
+	EmployeeID      string `json:"employee_id,omitempty"`
 	RoleTier        string `json:"role_tier"`
 	RoleName        string `json:"role_name,omitempty"`
 	RegisterID      string `json:"register_id,omitempty"`

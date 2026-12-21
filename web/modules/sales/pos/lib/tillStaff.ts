@@ -1,4 +1,5 @@
 import type { ErpRecord } from '@erp/kit/entity';
+import { canGrantRole, outranksRole } from '@erp/kit/roleRank';
 import { currentTerminalBearerToken } from '@erp-platform/api/session';
 import { fetchPosUsers } from './posRegisterApi';
 import { fetchTerminalCashiers, type TerminalCashier } from './terminalAuth';
@@ -56,13 +57,28 @@ export interface TillStaffMember {
   readonly employeeId: string;
   readonly userId: string;
   readonly name: string;
+  readonly employeeNumber: string;
   readonly role: string;
   readonly tier: TillTier;
   readonly hasPin: boolean;
+  /** An account made for the till: no ERP sign-in, and its role is set here. */
+  readonly tillOnly: boolean;
+  readonly isYou: boolean;
+  /** When wrong PINs stop keeping them out; null while they may sign in. */
+  readonly lockedUntil: string | null;
+  readonly badgeId: string;
+  readonly lastSignIn: string;
+  /** Empty is every location, or register. */
+  readonly warehouseIds: readonly string[];
+  readonly registerIds: readonly string[];
 }
 
-export function tillStaffMember(row: ErpRecord): TillStaffMember {
+const ids = (value: unknown): readonly string[] =>
+  Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string' && !!id) : [];
+
+export function tillStaffMember(row: ErpRecord, now: number = Date.now()): TillStaffMember {
   const read = (key: string) => (typeof row[key] === 'string' ? row[key].trim() : '');
+  const lockedUntil = read('pin_locked_until');
   const role = read('pos_role');
   return {
     employeeId: read('id'),
@@ -71,10 +87,60 @@ export function tillStaffMember(row: ErpRecord): TillStaffMember {
       read('full_name') ||
       [read('first_name'), read('last_name')].filter(Boolean).join(' ') ||
       'Unnamed',
+    employeeNumber: read('employee_number'),
     role,
     tier: tillTier(role),
     hasPin: row['has_pin'] === true,
+    tillOnly: row['till_only'] === true,
+    isYou: row['is_you'] === true,
+    lockedUntil: Date.parse(lockedUntil) > now ? lockedUntil : null,
+    badgeId: read('badge_id'),
+    lastSignIn: read('last_pos_login_at'),
+    warehouseIds: ids(row['allowed_warehouse_ids']),
+    registerIds: ids(row['allowed_register_ids']),
   };
+}
+
+/** A role somebody may be given at the till, and the account role it stands for. */
+const TILL_ROLES = [
+  {
+    value: 'cashier',
+    accountRole: 'cashier',
+    hint: 'Sells and takes returns; anything bigger needs an approval.',
+  },
+  {
+    value: 'supervisor',
+    accountRole: 'supervisor',
+    hint: 'Approves what a cashier may not do alone.',
+  },
+  { value: 'manager', accountRole: 'manager', hint: 'Approves larger discounts and refunds.' },
+  { value: 'pos_admin', accountRole: 'company_admin', hint: 'No limits at the till.' },
+] as const;
+
+export interface TillRole {
+  readonly value: string;
+  readonly label: string;
+  readonly hint: string;
+}
+
+/** The till roles `caller` may give: those ranked below their own. */
+export function grantableTillRoles(caller: string | undefined): readonly TillRole[] {
+  return TILL_ROLES.filter((r) => canGrantRole(caller, r.accountRole)).map((r) => ({
+    value: r.value,
+    label: tillRoleName(r.value),
+    hint: r.hint,
+  }));
+}
+
+/**
+ * Why `caller` may not change this person's till access, as the server will
+ * answer; null when they may.
+ */
+export function whyNotManaged(caller: string | undefined, member: TillStaffMember): string | null {
+  if (member.isYou) return 'This is you. Change your own PIN on your Me page.';
+  return outranksRole(caller, member.role)
+    ? null
+    : 'Only somebody with a higher role than theirs can change this.';
 }
 
 /**

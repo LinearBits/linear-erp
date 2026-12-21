@@ -24,6 +24,8 @@ var authManifest = pluginkit.New("auth").
 		// Employee names in the session directory and the POS credentials
 		// a deleted account leaves on its employee record.
 		pluginkit.Capability(plugincaps.CapHRAccounts),
+		// A new POS PIN ends the lockout wrong ones led to.
+		pluginkit.Capability(plugincaps.CapPOSPinLocks),
 	).
 	PermSet("user", "view", "create", "edit", "delete", "admin").
 	PermSet("role").
@@ -99,6 +101,7 @@ var authManifest = pluginkit.New("auth").
 		"getUserRoles",
 		"getUsers",
 		"requestPasswordReset",
+		"removePosStaff",
 		"revokeUserSessions",
 		"revokeUserRole",
 		"revokeUserRoles",
@@ -111,6 +114,7 @@ var authManifest = pluginkit.New("auth").
 		"setupAdmin",
 		"trackSession",
 		"updateCustomRolePermissions",
+		"updatePosStaff",
 		"updateUser",
 		"validatePermission",
 		"validateRoleSwitch",

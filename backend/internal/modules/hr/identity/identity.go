@@ -74,7 +74,7 @@ func (p *Port) EmployeeIdentities(ctx context.Context, q plugincaps.EmployeeIden
 
 // ClearAccountCredentials implements plugincaps.HRAccountsPort.
 func (p *Port) ClearAccountCredentials(ctx context.Context, tenantID, userID, employeeID string) error {
-	_, err := postgres.Querier(ctx, p.pool).Exec(ctx, `UPDATE employees SET pos_pin_hash = NULL, badge_id = NULL, updated_at = NOW()
+	_, err := postgres.Querier(ctx, p.pool).Exec(ctx, `UPDATE employees SET pos_pin_hash = NULL, pos_pin_fingerprint = NULL, badge_id = NULL, updated_at = NOW()
 		WHERE (user_id = $1 OR id = NULLIF($2, '')) AND ($3 = '' OR tenant_id = NULLIF($3, '')::uuid)`, userID, employeeID, tenantID)
 	return err
 }
@@ -172,7 +172,7 @@ var tillStaffSQL = `
 		COALESCE(full_name, ''), COALESCE(pos_role, ''), COALESCE(pos_pin_hash, ''),
 		COALESCE(badge_id, ''), COALESCE(employment_status, 'active'),
 		COALESCE(allowed_warehouse_ids, '{}'::text[]),
-		COALESCE(allowed_register_ids, '{}'::text[])
+		COALESCE(allowed_register_ids, '{}'::text[]), last_pos_login_at
 	FROM employees
 	WHERE tenant_id = $1 AND deleted_at IS NULL AND COALESCE(user_id, '') <> ''
 		AND ` + platformidentity.EmploymentWorksTillSQL("employment_status") + `
@@ -191,7 +191,7 @@ func (p *Port) TillStaff(ctx context.Context, q plugincaps.TillStaffQuery) ([]pl
 	var out []plugincaps.TillStaffRecord
 	for rows.Next() {
 		var r plugincaps.TillStaffRecord
-		if err := rows.Scan(&r.ID, &r.UserID, &r.TenantID, &r.CompanyID, &r.FullName, &r.POSRole, &r.PINHash, &r.BadgeID, &r.EmploymentStatus, &r.AllowedWarehouseIDs, &r.AllowedRegisterIDs); err != nil {
+		if err := rows.Scan(&r.ID, &r.UserID, &r.TenantID, &r.CompanyID, &r.FullName, &r.POSRole, &r.PINHash, &r.BadgeID, &r.EmploymentStatus, &r.AllowedWarehouseIDs, &r.AllowedRegisterIDs, &r.LastPOSLoginAt); err != nil {
 			return nil, fmt.Errorf("list till staff: %w", err)
 		}
 		out = append(out, r)
@@ -200,6 +200,18 @@ func (p *Port) TillStaff(ctx context.Context, q plugincaps.TillStaffQuery) ([]pl
 		return nil, fmt.Errorf("list till staff: %w", err)
 	}
 	return out, nil
+}
+
+// RecordTillSignIn implements plugincaps.HRTillStaffPort. updated_at stays as it
+// is: somebody editing the record meanwhile has lost nothing.
+func (p *Port) RecordTillSignIn(ctx context.Context, tenantID, employeeID string) error {
+	_, err := postgres.Querier(ctx, p.pool).Exec(ctx,
+		`UPDATE employees SET last_pos_login_at = now() WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
+		employeeID, tenantID)
+	if err != nil {
+		return fmt.Errorf("record till sign-in: %w", err)
+	}
+	return nil
 }
 
 // UserIDByBadge implements plugincaps.HRTillStaffPort. Badge uniqueness is

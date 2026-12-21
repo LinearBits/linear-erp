@@ -38,6 +38,7 @@ var posManifest = pluginkit.New("pos").
 		pluginkit.Capability(plugincaps.CapCustomerLookup),
 		pluginkit.Capability(plugincaps.CapHRLookup),
 		pluginkit.Capability(plugincaps.CapHRTillStaff),
+		pluginkit.Capability(plugincaps.CapPOSPinLocks),
 		pluginkit.Capability(plugincaps.CapFinanceLookup),
 		pluginkit.Capability(plugincaps.CapFinancePost),
 		// Drawer and tender totals read the sale payments finance recorded.

@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { EmployeeAccessActions, posPinProblem } from './EmployeeAccessSheets';
+import { posPinProblem } from '@erp/kit/posPin';
+import { EmployeeAccessActions } from './EmployeeAccessSheets';
 
 const { callErpFunction } = vi.hoisted(() => ({
   callErpFunction: vi.fn<(name: string, body: Record<string, unknown>) => Promise<unknown>>(),

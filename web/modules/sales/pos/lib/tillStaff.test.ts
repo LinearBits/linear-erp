@@ -1,5 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fetchTillApprovers, tillRoleName, tillTier } from './tillStaff';
+import {
+  fetchTillApprovers,
+  grantableTillRoles,
+  tillRoleName,
+  tillStaffMember,
+  tillTier,
+  whyNotManaged,
+} from './tillStaff';
 
 const token = vi.fn<() => string | null>();
 const posUsers = vi.fn();
@@ -27,6 +34,47 @@ describe('till roles', () => {
   ])('%s is tier %s, read as %s', (role, tier, name) => {
     expect(tillTier(role)).toBe(tier);
     expect(tillRoleName(role)).toBe(name);
+  });
+});
+
+describe('who may manage whom at the till', () => {
+  it.each([
+    ['tenant_admin', ['cashier', 'supervisor', 'manager', 'pos_admin']],
+    ['company_admin', ['cashier', 'supervisor', 'manager']],
+    ['manager', ['cashier', 'supervisor']],
+    ['supervisor', ['cashier']],
+    ['cashier', []],
+    [undefined, []],
+  ])('%s gives only the roles below their own', (caller, roles) => {
+    expect(grantableTillRoles(caller).map((r) => r.value)).toEqual(roles);
+  });
+
+  const member = (pos_role: string, extra = {}) =>
+    tillStaffMember({ id: 'e1', user_id: 'u1', full_name: 'Sara', pos_role, ...extra });
+
+  it.each([
+    ['manager', 'cashier', true],
+    ['manager', 'supervisor', true],
+    ['manager', 'manager', false],
+    ['supervisor', 'supervisor', false],
+    ['supervisor', 'manager', false],
+    ['company_admin', 'pos_admin', true],
+    ['tenant_admin', 'tenant_admin', false],
+    ['manager', 'shift_lead', true],
+  ])('%s and a %s: %s', (caller, role, may) => {
+    expect(whyNotManaged(caller, member(role)) === null).toBe(may);
+  });
+
+  it('leaves somebody their own access to Me, whatever their role', () => {
+    expect(whyNotManaged('tenant_admin', member('cashier', { is_you: true }))).toMatch(/Me page/);
+  });
+
+  it('reads a lockout only while it lasts', () => {
+    const now = Date.parse('2026-12-21T10:00:00Z');
+    const until = (at: string) =>
+      tillStaffMember({ id: 'e1', pos_role: 'cashier', pin_locked_until: at }, now).lockedUntil;
+    expect(until('2026-12-21T10:05:00Z')).toBe('2026-12-21T10:05:00Z');
+    expect(until('2026-12-21T09:55:00Z')).toBeNull();
   });
 });
 

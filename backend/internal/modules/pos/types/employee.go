@@ -37,4 +37,14 @@ type Employee struct {
 	// HasPIN reports that a POS PIN is set, so the person can sign in at a
 	// terminal and approve at a till. The hash itself never leaves the server.
 	HasPIN bool `json:"has_pin" db:"-"`
+	// TillOnly reports an account made for the till: no ERP sign-in, and its
+	// role is set with the till staff rather than under People.
+	TillOnly bool `json:"till_only" db:"-"`
+	// IsYou marks the person asking: nobody manages their own till access.
+	IsYou bool `json:"is_you" db:"-"`
+	// PINLockedUntil is set while repeated wrong PINs keep the person out.
+	PINLockedUntil *time.Time `json:"pin_locked_until,omitempty" db:"-"`
+	// The locations and registers the person may work; empty is all of them.
+	AllowedWarehouseIDs []string `json:"allowed_warehouse_ids" db:"allowed_warehouse_ids"`
+	AllowedRegisterIDs  []string `json:"allowed_register_ids"  db:"allowed_register_ids"`
 }

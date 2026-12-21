@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ErpApiError } from '@erp-platform/api/http';
 import {
+  closeTill,
   evaluateCartPromotions,
   fetchTillSummary,
   giftCardBalance,
@@ -71,6 +72,34 @@ describe('fetchTillSummary', () => {
       totalRefunds: 0,
       totalCash: 0,
       totalCard: 0,
+    });
+  });
+});
+
+describe('closeTill', () => {
+  const count = { sessionId: 's1', counted: 645, notes: ' Shift over ', recountConfirmed: false };
+
+  it('closes one’s own till with its count', async () => {
+    await closeTill({ ...count, forColleague: false, approvalToken: 'tok' });
+    expect(api.call).toHaveBeenCalledWith('sessionOperations', {
+      action: 'close_session',
+      session_id: 's1',
+      session_update: { closing_balance: 645, notes: 'Shift over' },
+      approval_token: 'tok',
+    });
+  });
+
+  it('closes a colleague’s in the supervisor’s own name, with the same count', async () => {
+    await closeTill({ ...count, forColleague: true });
+    expect(api.call).toHaveBeenCalledWith('sessionOperations', {
+      action: 'force_close_session',
+      session_id: 's1',
+      updates: {
+        closing_balance: 645,
+        notes: 'Shift over',
+        status: 'force_closed',
+        close_reason: 'closed_for_cashier',
+      },
     });
   });
 });

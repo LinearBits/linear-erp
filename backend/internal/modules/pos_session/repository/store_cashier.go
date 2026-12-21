@@ -82,7 +82,7 @@ func (s *Store) LoadCashierBundleForRegister(ctx context.Context, tenantID, comp
 		COALESCE(e.id, '') AS employee_id,
 		COALESCE(NULLIF(u.full_name, ''), NULLIF(e.full_name, ''), u.email, '') AS full_name,
 		` + posRoleTierSQL + ` AS role_tier,
-		COALESCE(NULLIF(` + accountRoleTypeSQL + `, ''), LOWER(TRIM(COALESCE(e.pos_role, '')))) AS role,
+		` + tillRoleSQL + ` AS role,
 		` + accountRoleNameSQL + ` AS role_name,
 		COALESCE(e.pos_pin_hash, '') AS pin_hash,
 		COALESCE(u.updated_at, NOW()) AS updated_at,

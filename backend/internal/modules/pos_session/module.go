@@ -4,6 +4,7 @@ import (
 	possessionhttp "github.com/LinearBits/linear-erp/internal/modules/pos_session/handlers/http"
 	possessionsvc "github.com/LinearBits/linear-erp/internal/modules/pos_session/service"
 	possessiontypes "github.com/LinearBits/linear-erp/internal/modules/pos_session/types"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 )
 
@@ -33,6 +34,12 @@ func init() {
 }
 
 func (m *Module) Name() string { return "pos_session" }
+
+func (m *Module) RegisterCapabilities(registry pluginkit.ServiceRegistry, _ pluginkit.ModuleServices) {
+	if locks, ok := m.svc.(plugincaps.POSPinLocksPort); ok {
+		pluginkit.RegisterCapabilityBindings(registry, pluginkit.BindCapability(plugincaps.CapPOSPinLocks, locks))
+	}
+}
 
 func (m *Module) RegisterRoutes(r any) {
 	router := pluginkit.MustChiRouter(r, "pos_session")

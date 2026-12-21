@@ -149,13 +149,7 @@ func (s *DefaultService) KitchenTicketItems() crud.Service {
 // This is stricter than [isPosAllowed] (e.g. "accountant" may have pos:view in RBAC but is not a register role).
 // Kept in sync with auth.pin_badge [posAllowedRoles].
 func isPosTerminalStaffRole(role string) bool {
-	switch strings.ToLower(strings.TrimSpace(role)) {
-	case "platform_admin", "company_admin", "tenant_admin", "admin", "manager", "supervisor",
-		"cashier", "sales_rep", "inventory_staff", "inventory_clerk", "inventory_manager":
-		return true
-	default:
-		return false
-	}
+	return identity.RoleWorksTill(role)
 }
 
 // employeeActiveForPOSLogin reports whether the person still works here: their
