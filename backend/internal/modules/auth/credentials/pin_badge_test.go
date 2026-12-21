@@ -40,23 +40,6 @@ func TestVerifyEmployeeAccess_RefusesADeactivatedLinkedAccount(t *testing.T) {
 	}
 }
 
-func TestEmploymentStatusAllowsPOS(t *testing.T) {
-	for status, want := range map[string]bool{
-		"":           true,
-		"active":     true,
-		"Probation":  true,
-		"suspended":  false,
-		"on_leave":   false,
-		"resigned":   false,
-		"inactive":   false,
-		"terminated": false,
-	} {
-		if got := employmentStatusAllowsPOS(status); got != want {
-			t.Errorf("employmentStatusAllowsPOS(%q) = %v, want %v", status, got, want)
-		}
-	}
-}
-
 func TestCredentialFailureLimitsCountOnlyFailures(t *testing.T) {
 	rl := resilience.NewInMemoryRateLimiter()
 	defer rl.Stop()

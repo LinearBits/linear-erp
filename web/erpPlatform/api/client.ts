@@ -395,12 +395,14 @@ export async function callErpFunction<T>(
   name: string,
   payload: Record<string, unknown> = {},
   signal?: AbortSignal,
+  options: { readonly keepalive?: boolean | undefined } = {},
 ): Promise<T> {
   return unwrapData<T>(
     await erpRequest(`/api/v1/functions/${encodeURIComponent(name)}`, {
       method: 'POST',
       body: payload,
       signal,
+      ...(options.keepalive ? { keepalive: true } : {}),
     }),
   );
 }

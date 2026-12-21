@@ -125,7 +125,7 @@ func TestRemoteApprovalEventRowCarriesNoToken(t *testing.T) {
 	row := remoteApprovalEventRow(types.RemoteApproval{
 		ID: "apr-1", Status: remoteApprovalApproved,
 		Payload: map[string]any{
-			"binding":        map[string]any{"action": approvalActionCashOut, "resource_id": "sess-1", "amount": amount},
+			"binding":        map[string]any{"action": approval.ActionCashOut, "resource_id": "sess-1", "amount": amount},
 			"metadata":       map[string]any{"register_name": "Front"},
 			"approval_token": "secret",
 		},
@@ -134,7 +134,7 @@ func TestRemoteApprovalEventRowCarriesNoToken(t *testing.T) {
 	if row["entity_type"] != "POSApproval" || row["entity_id"] != "apr-1" || row["status"] != remoteApprovalApproved {
 		t.Fatalf("row = %v", row)
 	}
-	if raw["reference"] != "POS cash out · Front" || raw["amount"] != amount || raw["approval_token"] != nil {
+	if raw["reference"] != "Cash out · Front" || raw["amount"] != amount || raw["approval_token"] != nil {
 		t.Fatalf("raw_payload = %v", raw)
 	}
 }
@@ -213,7 +213,7 @@ func TestCashOutApprovalReplayReturnsTheBookedDrop(t *testing.T) {
 	f.svc.deps.Registry.Deregister(plugincaps.CapAuthorization)
 	f.svc.deps.Registry.Register(plugincaps.CapAuthorization, realAuthzWithApprover{AuthorizationPort: authztest.RealAuthorizationPort(), approver: "mgr-1"})
 	amount := 150.0
-	tok, err := approval.Issue("mgr-1", "t1", "c1", approval.Binding{Action: approvalActionCashOut, ResourceID: "sess-1", Amount: &amount}, time.Now())
+	tok, err := approval.Issue("mgr-1", "t1", "c1", approval.Binding{Action: approval.ActionCashOut, ResourceID: "sess-1", Amount: &amount}, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}

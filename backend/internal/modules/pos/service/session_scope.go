@@ -8,6 +8,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/identity"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -88,7 +89,7 @@ func (s *DefaultService) activeEmployee(ctx context.Context, employeeID string) 
 		}
 		return nil, err
 	}
-	if !employeeActiveForPOSLogin(crud.Stringify(emp["employment_status"])) {
+	if !identity.EmploymentWorksTill(crud.Stringify(emp["employment_status"])) {
 		return nil, apperr.Validation("cashier is not an active employee")
 	}
 	return emp, nil

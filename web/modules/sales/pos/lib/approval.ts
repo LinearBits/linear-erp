@@ -5,8 +5,8 @@ import { ErpApiError } from '@erp-platform/api/http';
  * Manager approval at the till. Checkout and returns refuse a step over the
  * cashier's limit with `details.reason = approval_required` and the binding
  * an approval must carry (action, resource, amount). A manager approves that
- * exact binding — with their PIN or sign-in at the till, or from another
- * device through a remote request — and the till retries the step with the
+ * exact binding — with their PIN at the till, or from another device through
+ * a remote request — and the till retries the step with the
  * server-minted token in the field that step reads. Nothing here decides
  * money: the server re-checks the approver's own limit when it spends it.
  */
@@ -87,11 +87,17 @@ export function approvalNeedFrom(
   context: { readonly saleId?: string | undefined } = {},
 ): ApprovalNeed | null {
   if (!(err instanceof ErpApiError) || ![403, 422].includes(err.status)) return null;
-  const details =
-    err.details && typeof err.details === 'object'
-      ? (err.details as Record<string, unknown>)
-      : null;
-  if (!details) return null;
+  return err.details && typeof err.details === 'object'
+    ? needFromDetails(err.details as Record<string, unknown>, err.message, err.status, context)
+    : null;
+}
+
+function needFromDetails(
+  details: Record<string, unknown>,
+  message: string,
+  status: number,
+  context: { readonly saleId?: string | undefined } = {},
+): ApprovalNeed | null {
   const reason = String(details['reason'] ?? '');
   const action = details['approval_action'];
   if (!NEEDS_APPROVAL.has(reason) || !isAction(action)) return null;
@@ -99,7 +105,7 @@ export function approvalNeedFrom(
     action === 'open_session' || action === 'close_session_with_variance' || action === 'cash_out';
   // A return past its window is refused as a validation error (422), not a 403.
   const windowOverride = action === 'return_window_override';
-  if (!tillControl && !windowOverride && err.status !== 403) return null;
+  if (!tillControl && !windowOverride && status !== 403) return null;
   const resourceId =
     typeof details['resource_id'] === 'string' && details['resource_id']
       ? details['resource_id']
@@ -113,11 +119,40 @@ export function approvalNeedFrom(
     action,
     resourceId,
     amount,
-    message: err.message,
+    message,
     refused: reason === 'approval_refused' || reason === 'approver_limit_exceeded',
     tokenField: TOKEN_FIELD[action],
     title: TITLES[action],
   };
+}
+
+/**
+ * The approval `checkSaleApproval` says this cart needs before payment is
+ * taken, or null when the cashier may book it alone.
+ */
+export function saleApprovalNeed(res: unknown): ApprovalNeed | null {
+  if (!res || typeof res !== 'object') return null;
+  const { required, approval, message } = res as Record<string, unknown>;
+  if (required !== true || !approval || typeof approval !== 'object') return null;
+  return needFromDetails(approval as Record<string, unknown>, String(message ?? ''), 403);
+}
+
+/**
+ * What the cashier sends with the request: their reason and what it is about
+ * ("Price match · 50% off goods worth EGP 250.00"). Only the bound amount is
+ * the server's figure; the manager reads this as the cashier's own words.
+ */
+export function askNote(
+  need: ApprovalNeed,
+  reason: string | undefined,
+  goods: number,
+  money: (n: number) => string,
+): string {
+  const share =
+    need.action === 'apply_discount' && need.amount !== null && goods > 0
+      ? `${Number(((need.amount / goods) * 100).toFixed(1))}% off goods worth ${money(goods)}`
+      : '';
+  return [reason?.trim(), share].filter(Boolean).join(' · ');
 }
 
 /** The approval target every way of approving sends (`approval_action`, `_resource_id`, `_amount`). */
@@ -145,6 +180,8 @@ export interface RemoteOutcome {
   readonly status: RemoteStatus;
   readonly token: string | null;
   readonly decidedBy: string;
+  /** What the manager wrote with the decision, for the cashier. */
+  readonly reason: string;
 }
 
 const REMOTE_STATUSES: readonly RemoteStatus[] = [
@@ -165,6 +202,7 @@ export function remoteOutcome(res: unknown): RemoteOutcome {
     status,
     token: token || null,
     decidedBy: String(row['approved_by_name'] ?? '').trim(),
+    reason: String(row['decision_reason'] ?? '').trim(),
   };
 }
 

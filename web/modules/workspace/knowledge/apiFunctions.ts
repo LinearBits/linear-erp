@@ -57,6 +57,7 @@ export const API_FUNCTIONS: readonly string[] = [
   'cancelTrainingEnrollment',
   'changeEmployeePIN',
   'checkRoleSwitchRateLimit',
+  'checkSaleApproval',
   'checkSchedule',
   'checkTenantHostAvailability',
   'claimPosRemoteApproval',

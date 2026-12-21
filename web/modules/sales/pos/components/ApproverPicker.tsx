@@ -1,15 +1,9 @@
 import { useEffect } from 'react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
-import { RefPicker } from '@erp/components/RefPicker';
-import { useErpCan } from '@erp/hooks/useErpSession';
 import { useErpResource } from '@erp-platform/api/useErpResource';
-import { fetchTerminalCashiers } from '../lib/terminalAuth';
+import { fetchTillApprovers } from '../lib/tillStaff';
 
-/**
- * Who approves with their PIN. A cashier may not read the employee list, so on
- * a paired till they pick from the staff the terminal already knows who can
- * approve; anyone who may read employees searches them.
- */
+/** Who approves with their PIN: the supervisors and managers who set one. */
 export function ApproverPicker({
   value,
   onChange,
@@ -17,39 +11,26 @@ export function ApproverPicker({
   readonly value: string;
   readonly onChange: (employeeId: string) => void;
 }) {
-  const readsEmployees = useErpCan()('employees:view');
-  const staff = useErpResource(readsEmployees ? null : 'pos:terminal-approvers', async () =>
-    (await fetchTerminalCashiers()).filter((s) => s.employeeId && s.roleTier !== 'cashier'),
-  );
+  const staff = useErpResource('pos:till-approvers', fetchTillApprovers);
   const approvers = staff.data ?? [];
   const only = approvers.length === 1 ? approvers[0]?.employeeId : undefined;
   useEffect(() => {
     if (only && !value) onChange(only);
   }, [only, value, onChange]);
 
-  if (readsEmployees) {
-    return (
-      <RefPicker
-        entity="Employee"
-        name="approval-manager"
-        label="Manager"
-        value={value}
-        onChange={onChange}
-        placeholder="Find the manager"
-      />
-    );
-  }
   if (approvers.length === 0) {
     return (
       <p role="status" className={cn(chromeText.sm, 'm-0 text-ink2')}>
         {staff.loading
           ? 'Loading the managers…'
-          : 'No supervisor or manager has a PIN for this till. Ask remotely, or use their email and password.'}
+          : staff.error
+            ? 'Could not load the managers. Ask remotely instead.'
+            : 'No supervisor or manager has a till PIN yet. Ask remotely instead.'}
       </p>
     );
   }
   return (
-    <div role="radiogroup" aria-label="Manager" className="flex flex-wrap gap-1.5">
+    <div role="radiogroup" aria-label="Who approves" className="flex flex-wrap gap-1.5">
       {approvers.map((person) => (
         <button
           tabIndex={0}
@@ -61,13 +42,14 @@ export function ApproverPicker({
           className={cn(
             focusRing,
             chromeText.sm,
-            'min-h-11 rounded-[var(--radius)] border px-3 font-medium text-ink',
+            'min-h-11 rounded-[var(--radius)] border px-3 text-start font-medium text-ink',
             value === person.employeeId
               ? 'border-[var(--eh-ink)] bg-[var(--eh-soft)]'
               : 'border-border-control bg-control hover:border-[var(--eh-ink)]',
           )}
         >
-          {person.fullName}
+          {person.name}
+          <span className={cn(chromeText.xs, 'block font-normal text-ink3')}>{person.role}</span>
         </button>
       ))}
     </div>

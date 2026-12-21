@@ -279,7 +279,7 @@ func (s *Service) verifyEmployeeAccess(
 
 	// 1. Check Employment Status: only working employees may sign in or approve
 	// (suspended, on_leave, resigned, inactive ... are refused).
-	if !employmentStatusAllowsPOS(conv.AsString(employee["employment_status"])) {
+	if !identity.EmploymentWorksTill(conv.AsString(employee["employment_status"])) {
 		return nil, apperr.Forbidden("employee account is not active")
 	}
 
@@ -325,15 +325,6 @@ func (s *Service) verifyEmployeeAccess(
 		"employee": employee,
 		"user":     linkedUser,
 	}, nil
-}
-
-func employmentStatusAllowsPOS(status string) bool {
-	switch strings.ToLower(strings.TrimSpace(status)) {
-	case "", "active", "probation":
-		return true
-	default:
-		return false
-	}
 }
 
 // ChangeEmployeePIN sets the POS PIN of the employee linked to userID (or

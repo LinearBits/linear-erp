@@ -72,13 +72,14 @@ const accountRoleNameSQL = `COALESCE((
 		ORDER BY (COALESCE(ur.company_id, '') = '') LIMIT 1
 	), '')`
 
-// activeEmployeeSQL restricts e to employees that may sign in at a till: active,
-// with a POS staff role on the HR record or on the account in that company (the
-// roster the terminal lists, pos isPosTerminalStaffRole and auth posAllowedRoles).
+// activeEmployeeSQL restricts e to employees that may sign in at a till: working
+// (identity.EmploymentWorksTill), with a POS staff role on the HR record or on
+// the account in that company (the roster the terminal lists, pos
+// isPosTerminalStaffRole and auth posAllowedRoles).
 // Without the role check a viewer or an accountant with a PIN signed in at the
 // till as a cashier. u must be the employee's account.
 var activeEmployeeSQL = `e.deleted_at IS NULL
-	AND LOWER(COALESCE(e.employment_status, 'active')) = 'active'
+	AND ` + identity.EmploymentWorksTillSQL("e.employment_status") + `
 	AND (LOWER(TRIM(COALESCE(e.pos_role, ''))) IN (` + posStaffRolesSQL + `)
 		OR ` + accountRoleInSQL(posStaffRolesSQL) + `)`
 

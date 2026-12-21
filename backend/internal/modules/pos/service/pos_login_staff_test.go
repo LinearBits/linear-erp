@@ -2,6 +2,9 @@ package service
 
 import (
 	"context"
+	"encoding/json"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/LinearBits/linear-erp/internal/modules/pos/types"
@@ -42,17 +45,19 @@ func TestFilterPosLoginEmployeesIncludesLinkedUsersWithPOSRole(t *testing.T) {
 		{FullName: "cashier", UserID: "u-cashier", EmploymentStatus: "active"},
 		{FullName: "baker", UserID: "u-baker", EmploymentStatus: "active"},
 		{FullName: "clerk", EmploymentStatus: "active"},
+		{FullName: "new hire", UserID: "u-new", EmploymentStatus: "probation"},
+		{FullName: "on leave", UserID: "u-leave", EmploymentStatus: "on_leave"},
 		{FullName: "gone", UserID: "u-gone", EmploymentStatus: "terminated"},
 	}
-	posUsers := map[string]bool{"u-cashier": true, "u-gone": true}
+	posUsers := map[string]bool{"u-cashier": true, "u-new": true, "u-leave": true, "u-gone": true}
 	got := filterPosLoginEmployees(employees, func(userID string) bool { return posUsers[userID] })
 
 	ids := make([]string, 0, len(got))
 	for _, e := range got {
 		ids = append(ids, e.FullName)
 	}
-	if len(ids) != 2 || ids[0] != "owner" || ids[1] != "cashier" {
-		t.Fatalf("till staff = %v, want [owner cashier]", ids)
+	if !slices.Equal(ids, []string{"owner", "cashier", "new hire"}) {
+		t.Fatalf("till staff = %v, want [owner cashier new hire]", ids)
 	}
 }
 
@@ -115,5 +120,68 @@ func TestGetPosUsersCarriesAccountRole(t *testing.T) {
 	}
 	if roles["u-mona"] != "manager" || roles["u-karim"] != "cashier" {
 		t.Fatalf("till roles = %v, want Mona manager and Karim cashier", roles)
+	}
+}
+
+// tillStaffPINs answers HR's till staff port with a PIN hash per employee.
+type tillStaffPINs map[string]string
+
+func (p tillStaffPINs) TillStaff(context.Context, plugincaps.TillStaffQuery) ([]plugincaps.TillStaffRecord, error) {
+	out := make([]plugincaps.TillStaffRecord, 0, len(p))
+	for id, hash := range p {
+		out = append(out, plugincaps.TillStaffRecord{ID: id, PINHash: hash})
+	}
+	return out, nil
+}
+
+func (tillStaffPINs) UserIDByBadge(context.Context, string, string, string) (string, error) {
+	return "", nil
+}
+
+// The till learns who set a PIN (who can approve there), never the hash. A
+// colleague's contact details, badge and HR notes go only to someone who may
+// read employees.
+func TestGetPosUsersSaysWhoHasAPINAndKeepsHRDetailsPrivate(t *testing.T) {
+	seed := func() Service {
+		repo := testutil.NewMockEntityRepository()
+		repo.Seed("Employee", map[string]any{
+			"id": "emp-mona", "user_id": "u-mona", "full_name": "Mona", "tenant_id": "t1", "company_id": "c1", "employment_status": "active",
+			"pos_role": "manager", "email": "mona@shop.example", "phone": "010", "badge_id": "B-1", "notes": "review due", "salary": 900.0,
+		})
+		repo.Seed("Employee", map[string]any{
+			"id": "emp-samir", "user_id": "u-samir", "full_name": "Samir", "tenant_id": "t1", "company_id": "c1", "employment_status": "active",
+			"pos_role": "supervisor", "email": "samir@shop.example",
+		})
+		svc := withPOSRoleUsers(newPOSTestService(repo))
+		svc.(*DefaultService).deps.Registry.Register(plugincaps.CapHRTillStaff, tillStaffPINs{"emp-mona": "$2a$hash", "emp-samir": ""})
+		return svc
+	}
+	list := func(role string) map[string]types.Employee {
+		ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "u-reader", Role: role})
+		out, err := seed().GetPosUsers(ctx, types.GetPosUsersRequest{})
+		if err != nil {
+			t.Fatalf("%s: %v", role, err)
+		}
+		raw, err := json.Marshal(out)
+		if err != nil || strings.Contains(string(raw), "$2a$hash") {
+			t.Fatalf("%s: the PIN hash left the server (%v)", role, err)
+		}
+		byID := map[string]types.Employee{}
+		for _, e := range out.Items {
+			byID[e.ID] = e
+		}
+		return byID
+	}
+	for _, role := range []string{"cashier", "admin"} {
+		got := list(role)
+		if !got["emp-mona"].HasPIN || got["emp-samir"].HasPIN || got["emp-mona"].Salary != 0 {
+			t.Errorf("%s reads %+v", role, got)
+		}
+	}
+	if m := list("cashier")["emp-mona"]; m.Email != "" || m.Phone != "" || m.BadgeID != "" || m.Notes != "" {
+		t.Errorf("a cashier reads a colleague's HR details: %+v", m)
+	}
+	if m := list("admin")["emp-mona"]; m.Email != "mona@shop.example" || m.BadgeID != "B-1" {
+		t.Errorf("an admin does not read the staff record: %+v", m)
 	}
 }

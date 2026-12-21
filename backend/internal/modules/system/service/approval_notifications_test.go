@@ -79,8 +79,11 @@ func TestApprovalRequestersPreferChainSnapshot(t *testing.T) {
 // the keys and parameters the client translates it from; the English text
 // stays as the fallback.
 func TestApprovalNotificationCopyIsTranslatable(t *testing.T) {
-	if got := approvalInboxLink("apr-9"); got != "/operations/approvals?record=apr-9" {
+	if got := approvalLink("PurchaseOrder", "apr-9"); got != "/operations/approvals?record=apr-9" {
 		t.Fatalf("link = %q", got)
+	}
+	if got := approvalLink("POSApproval", "apr-9"); got != "/pos/approvals?record=apr-9" {
+		t.Fatalf("till request link = %q", got)
 	}
 	text := approvalNotifier{}.approvalCopy(context.Background(), map[string]any{
 		"record_type": "PurchaseOrder", "reference": "PO-12", "amount": 1500.0,
@@ -95,6 +98,12 @@ func TestApprovalNotificationCopyIsTranslatable(t *testing.T) {
 	}
 	if text.messageKey("") != "notifications.approval.message" || text.messageKey("late") != "notifications.approval.messageWithReason" {
 		t.Fatalf("message keys = %q / %q", text.messageKey(""), text.messageKey("late"))
+	}
+	till := approvalNotifier{}.approvalCopy(context.Background(), map[string]any{
+		"record_type": "POSApproval", "reference": "Discount · Register 1 · Karim", "amount": 62.5,
+	})
+	if till.record != "Discount of 62.50" || till.params["record"] != till.record || till.message != "Discount · Register 1 · Karim · 62.50" {
+		t.Fatalf("till copy = %+v", till)
 	}
 	leave := approvalNotifier{}.approvalCopy(context.Background(), map[string]any{"record_type": "leave_request", "amount": 3.0})
 	if leave.params["amount_kind"] != "days" || leave.message != "Leave request · 3 days" {

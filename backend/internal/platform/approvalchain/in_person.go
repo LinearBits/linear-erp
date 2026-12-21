@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/LinearBits/linear-erp/internal/platform/approval"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -66,7 +67,7 @@ func RecordInPerson(ctx context.Context, a InPersonApproval, now time.Time) erro
 	}
 	reference := strings.TrimSpace(a.Reference)
 	if reference == "" {
-		reference = "POS " + strings.ReplaceAll(action, "_", " ")
+		reference = approval.ActionName(action)
 	}
 	binding := map[string]any{"action": action, "resource_id": strings.TrimSpace(a.ResourceID)}
 	raw := map[string]any{

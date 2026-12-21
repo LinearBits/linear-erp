@@ -4,56 +4,44 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resetErpResourcesForTests } from '@erp-platform/api/useErpResource';
 import { ApproverPicker } from './ApproverPicker';
 
-const state = vi.hoisted(() => ({ readsEmployees: false, staff: vi.fn() }));
-vi.mock('@erp/hooks/useErpSession', () => ({ useErpCan: () => () => state.readsEmployees }));
-vi.mock('@erp/components/RefPicker', () => ({ RefPicker: () => <input aria-label="Search" /> }));
-vi.mock('../lib/terminalAuth', () => ({ fetchTerminalCashiers: () => state.staff() }));
-
-const person = (employeeId: string, fullName: string, roleTier: string) => ({
-  userId: `u-${employeeId}`,
-  employeeId,
-  fullName,
-  roleTier,
-  badgeIds: [],
-});
+const staff = vi.hoisted(() => vi.fn());
+vi.mock('../lib/tillStaff', () => ({ fetchTillApprovers: () => staff() as unknown }));
 
 afterEach(() => {
   cleanup();
   resetErpResourcesForTests();
-  state.readsEmployees = false;
 });
 
 describe('ApproverPicker', () => {
-  it('lets a cashier pick from the staff who can approve on this till', async () => {
-    state.staff.mockResolvedValue([
-      person('e1', 'Sara', 'cashier'),
-      person('e2', 'Mona', 'supervisor'),
-      person('e3', 'Omar', 'pos_admin'),
+  it('lets a cashier pick who approves, each with their role', async () => {
+    staff.mockResolvedValue([
+      { employeeId: 'e2', name: 'Mona', role: 'Manager' },
+      { employeeId: 'e3', name: 'Omar', role: 'Admin' },
     ]);
     const onChange = vi.fn();
     render(<ApproverPicker value="" onChange={onChange} />);
-    fireEvent.click(await screen.findByRole('radio', { name: 'Omar' }));
+    fireEvent.click(await screen.findByRole('radio', { name: /Omar.*Admin/ }));
     expect(onChange).toHaveBeenCalledExactlyOnceWith('e3');
-    expect(screen.queryByRole('radio', { name: 'Sara' })).toBeNull();
   });
 
   it('picks the only one who can', async () => {
-    state.staff.mockResolvedValue([person('e2', 'Mona', 'supervisor')]);
+    staff.mockResolvedValue([{ employeeId: 'e2', name: 'Mona', role: 'Manager' }]);
     const onChange = vi.fn();
     render(<ApproverPicker value="" onChange={onChange} />);
-    await screen.findByRole('radio', { name: 'Mona' });
+    await screen.findByRole('radio', { name: /Mona/ });
     expect(onChange).toHaveBeenCalledWith('e2');
   });
 
-  it('says what else works when nobody here can', async () => {
-    state.staff.mockRejectedValue(new Error('not paired'));
+  it('says what else works when nobody has a PIN, or the list does not load', async () => {
+    staff.mockResolvedValueOnce([]);
     render(<ApproverPicker value="" onChange={vi.fn()} />);
-    expect(await screen.findByText(/Ask remotely, or use their email/)).toBeTruthy();
-  });
-
-  it('searches employees for someone who may read them', () => {
-    state.readsEmployees = true;
+    expect(await screen.findByText(/has a till PIN yet. Ask remotely instead/)).toBeTruthy();
+    cleanup();
+    resetErpResourcesForTests();
+    staff.mockRejectedValueOnce(new Error('offline'));
     render(<ApproverPicker value="" onChange={vi.fn()} />);
-    expect(screen.getByLabelText('Search')).toBeTruthy();
+    expect(
+      await screen.findByText('Could not load the managers. Ask remotely instead.'),
+    ).toBeTruthy();
   });
 });

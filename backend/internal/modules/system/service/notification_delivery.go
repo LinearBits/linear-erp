@@ -131,7 +131,7 @@ func emailNotification(ctx context.Context, deps pluginkit.ServiceDeps, row map[
 		Message: conv.AsString(row["message"]),
 	}
 	if base := notificationLinkBase(ctx, deps, conv.AsString(row["tenant_id"])); base != "" {
-		if link := strings.TrimSpace(conv.AsString(row["action_url"])); strings.HasPrefix(link, "/") && !strings.HasPrefix(link, "//") {
+		if link := appLink(conv.AsString(row["action_url"])); strings.HasPrefix(link, "/") && !strings.HasPrefix(link, "//") {
 			data.ActionURL, data.ActionText = base+link, "Open"
 		}
 		data.ManageURL = base + notificationSettingsPath

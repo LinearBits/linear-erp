@@ -33,4 +33,8 @@ type Employee struct {
 	IsTenantAdmin    bool       `json:"is_tenant_admin"             db:"is_tenant_admin"`
 	Tags             []string   `json:"tags"                        db:"tags"`
 	Notes            string     `json:"notes"                       db:"notes"`
+
+	// HasPIN reports that a POS PIN is set, so the person can sign in at a
+	// terminal and approve at a till. The hash itself never leaves the server.
+	HasPIN bool `json:"has_pin" db:"-"`
 }

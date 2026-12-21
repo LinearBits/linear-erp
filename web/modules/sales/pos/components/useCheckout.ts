@@ -5,7 +5,7 @@ import { callErpFunction } from '@erp-platform/api/client';
 import { ErpApiError } from '@erp-platform/api/http';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { plural } from '@/lib/utils/plural';
-import { approvalNeedFrom, type ApprovalNeed } from '../lib/approval';
+import { approvalNeedFrom, saleApprovalNeed, type ApprovalNeed } from '../lib/approval';
 import { itemsInCart, type CartDiscount, type CartLine, type CartTotals } from '../lib/cart';
 import { newIdempotencyKey } from '../lib/checkout';
 import { isGiftCardLine, issuedGiftCards, type IssuedGiftCard } from '../lib/giftCardSale';
@@ -33,10 +33,36 @@ import { errorText } from '../lib/errors';
 import type { SaleReceipt } from './PaymentParts';
 import { invalidateSaleReads } from '../lib/saleReads';
 
+/** An approval given before the money is taken, held until the sale is booked. */
+interface HeldApproval {
+  readonly need: ApprovalNeed;
+  readonly token: string;
+  readonly at: number;
+}
+
+/** Less than the server's 5 minutes, so an approval is not offered as it runs out. */
+const HELD_APPROVAL_MS = 4.5 * 60_000;
+
+const NOTHING_PAID: TenderSummary = {
+  due: 0,
+  giftCards: 0,
+  loyalty: 0,
+  storeCredit: 0,
+  exchangeCredit: 0,
+  cash: 0,
+  card: 0,
+  paid: 0,
+  outstanding: 0,
+  change: 0,
+  problems: [],
+  ready: false,
+};
+
 /**
  * Completing a sale at the till (`processSaleTransaction`): the checkout
  * policy, the booking under one idempotency key per distinct request, a
- * manager approval for a step over the cashier's limit, and the offline queue
+ * manager approval for a step over the cashier's limit (asked as payment opens,
+ * before the money is taken; again if checkout still refuses), and the offline queue
  * when the connection drops. A refusal booked nothing, so the till reprices;
  * any other failure keeps the key, so a retry can never book twice. A sale
  * that sells gift cards never waits offline: the server issues the cards.
@@ -100,6 +126,11 @@ export function useCheckout({
     readonly need: ApprovalNeed;
     readonly retry: (token: string) => void;
   } | null>(null);
+  const [held, setHeld] = useState<HeldApproval | null>(null);
+  const heldRef = useRef(held);
+  heldRef.current = held;
+  /** Counts payments opened and sent, so a late answer about an older one is dropped. */
+  const asked = useRef(0);
   const [receipt, setReceipt] = useState<SaleReceipt | null>(null);
   /** A payment failed without a refusal: the server may have booked it. */
   const [unsettled, setUnsettled] = useState(false);
@@ -107,6 +138,67 @@ export function useCheckout({
   const retryRef = useRef<(() => void) | null>(null);
   const [issuedCards, setIssuedCards] = useState<readonly IssuedGiftCard[]>([]);
   const [lastSaleId, setLastSaleId] = useState('');
+
+  const requestFor = (
+    entries: readonly TenderEntry[],
+    summary: TenderSummary,
+    notes: string,
+    tipAmount: number,
+  ) =>
+    session && totals
+      ? buildCheckoutPayload({
+          session,
+          customer: customerId ? { id: customerId, name: customerName || 'Customer' } : null,
+          lines: lines.map((line, i) => ({ line, unitPrice: units[i] ?? 0 })),
+          totals,
+          currency,
+          decimals,
+          tenders: entries,
+          summary,
+          tipAmount,
+          appliedPromotions,
+          couponCode,
+          couponDiscount,
+          notes,
+          formatAmount: money,
+          idempotencyKey: '',
+        })
+      : null;
+
+  /**
+   * Asks the server, as payment opens, whether this discount needs a manager.
+   * No answer (offline, an older server) asks nothing: checkout decides again.
+   */
+  const askAhead = async () => {
+    const turn = (asked.current += 1);
+    if (!totals || totals.discount <= 0) return;
+    const request = requestFor([], NOTHING_PAID, '', 0);
+    if (!request) return;
+    let need: ApprovalNeed | null;
+    try {
+      need = saleApprovalNeed(await callErpFunction('checkSaleApproval', request));
+    } catch {
+      return;
+    }
+    if (asked.current !== turn || !need) return;
+    const have = heldRef.current;
+    if (
+      have &&
+      have.need.resourceId === need.resourceId &&
+      have.need.amount === need.amount &&
+      Date.now() - have.at < HELD_APPROVAL_MS
+    )
+      return;
+    const wanted = need;
+    setHeld(null);
+    setApproval({
+      need: wanted,
+      retry: (token) => {
+        setHeld({ need: wanted, token, at: Date.now() });
+        setApproval(null);
+      },
+    });
+  };
 
   const complete = async (
     entries: readonly TenderEntry[],
@@ -117,31 +209,19 @@ export function useCheckout({
     approvals: Readonly<Record<string, string>> = {},
   ) => {
     if (!session || !totals) return;
+    asked.current += 1;
+    const given = heldRef.current;
+    const tokens = given ? { [given.need.tokenField]: given.token, ...approvals } : approvals;
     const saleNotes = [
       cartDiscount?.reason.trim() ? `Cart discount: ${cartDiscount.reason.trim()}` : '',
       notes.trim(),
     ]
       .filter(Boolean)
       .join(' · ');
-    const payload = buildCheckoutPayload({
-      session,
-      customer: customerId ? { id: customerId, name: customerName || 'Customer' } : null,
-      lines: lines.map((line, i) => ({ line, unitPrice: units[i] ?? 0 })),
-      totals,
-      currency,
-      decimals,
-      tenders: entries,
-      summary,
-      tipAmount,
-      appliedPromotions,
-      couponCode,
-      couponDiscount,
-      notes: saleNotes,
-      formatAmount: money,
-      idempotencyKey: '',
-    });
+    const payload = requestFor(entries, summary, saleNotes, tipAmount);
+    if (!payload) return;
     // An approval changes the request, so it gets its own key: the refused one booked nothing.
-    const idempotencyKey = attempt.keyFor(JSON.stringify({ ...payload, ...approvals }));
+    const idempotencyKey = attempt.keyFor(JSON.stringify({ ...payload, ...tokens }));
     setBusy(true);
     setPayError(null);
     setApproval(null);
@@ -167,7 +247,7 @@ export function useCheckout({
       sent = true;
       const res = await callErpFunction<Record<string, unknown> | null>('processSaleTransaction', {
         ...payload,
-        ...approvals,
+        ...tokens,
         idempotency_key: idempotencyKey,
       });
       if (!scopeIsCurrent(scope)) return;
@@ -205,6 +285,7 @@ export function useCheckout({
           : [],
         tickets: saleTickets(res),
       });
+      setHeld(null);
       setIssuedCards(issuedGiftCards(res));
       if (saleId) {
         setLastSaleId(saleId);
@@ -238,7 +319,7 @@ export function useCheckout({
         // may still change how it is paid.
         if (sent) {
           setUnsettled(true);
-          retryRef.current = () => void complete(entries, summary, notes, tipAmount, approvals);
+          retryRef.current = () => void complete(entries, summary, notes, tipAmount, tokens);
         }
       } else if (!(err instanceof ErpApiError && err.status === 409)) {
         // The server weighed this request and refused it, so nothing was booked.
@@ -247,12 +328,13 @@ export function useCheckout({
       }
       if (need) {
         // A manager approves exactly this discount; the sale then goes through as it is.
+        setHeld(null);
         setPayError(need.refused ? null : `${message}.`);
         setApproval({
           need,
           retry: (token) =>
             void complete(entries, summary, notes, tipAmount, {
-              ...approvals,
+              ...tokens,
               [need.tokenField]: token,
             }),
         });
@@ -285,7 +367,7 @@ export function useCheckout({
             amount: totals.total,
             currency,
             summary: `${lines.length} ${plural(lines.length, 'item')} · ${customerName || 'Walk-in'}`,
-            payload: { ...payload, ...approvals },
+            payload: { ...payload, ...tokens },
             createdAt: new Date().toISOString(),
             status: 'pending',
             attempts: 1,
@@ -297,6 +379,7 @@ export function useCheckout({
           attempt.done();
           setUnsettled(false);
           retryRef.current = null;
+          setHeld(null);
           onSavedOffline();
           toast.push(
             `Connection lost — sale saved to the offline queue${summary.change > 0 ? `. Change due ${money(summary.change)}` : ''}`,
@@ -319,6 +402,8 @@ export function useCheckout({
     busy,
     payError,
     approval,
+    /** What a manager already approved for this payment. */
+    approved: held?.need ?? null,
     receipt,
     issuedCards,
     lastSaleId,
@@ -326,12 +411,16 @@ export function useCheckout({
     complete,
     /** Sends the payment that may have booked again, exactly as it was. */
     retryUnsettled: () => retryRef.current?.(),
-    /** Before payment opens: no stale error or approval from the last try. */
+    /** As payment opens: no stale error from the last try, and any approval asked for first. */
     startPayment: () => {
       setPayError(null);
       setApproval(null);
+      void askAhead();
     },
-    dropApproval: () => setApproval(null),
+    dropApproval: () => {
+      asked.current += 1;
+      setApproval(null);
+    },
     /** The next shopper: the receipt, error, and approval go. */
     reset: () => {
       setReceipt(null);
@@ -340,6 +429,8 @@ export function useCheckout({
       setIssuedCards([]);
       setPayError(null);
       setApproval(null);
+      setHeld(null);
+      asked.current += 1;
     },
   };
 }

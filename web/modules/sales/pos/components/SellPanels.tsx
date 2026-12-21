@@ -1,4 +1,6 @@
+import { chromeText, cn } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
+import { askNote } from '../lib/approval';
 import type { CartDiscount, CartLine } from '../lib/cart';
 import { measuredUnit } from '../lib/measured';
 import { cartLineOf } from '../lib/saleLine';
@@ -180,12 +182,24 @@ export function SellPanels({
                 key={`${approval.need.action}:${approval.need.amount ?? ''}`}
                 need={approval.need}
                 session={session}
-                reason={cartDiscount?.reason}
+                reason={askNote(
+                  approval.need,
+                  [cartDiscount?.reason, ...lines.map((l) => (l.discount ? l.note : ''))].find(
+                    (r) => r?.trim(),
+                  ),
+                  totals.subtotal,
+                  money,
+                )}
                 money={money}
                 onApproved={approval.retry}
               />
+            ) : checkout.approved ? (
+              <p role="status" className={cn(chromeText.sm, 'm-0 font-medium text-good')}>
+                {`Discount approved${checkout.approved.amount === null ? '' : ` · ${money(checkout.approved.amount)}`}`}
+              </p>
             ) : null
           }
+          awaitingApproval={approval !== null}
           onPay={(entries, summary, notes, tip) =>
             void checkout.complete(entries, summary, notes, tip)
           }

@@ -67,6 +67,7 @@ export function PaymentSheet({
   error,
   busy,
   approval,
+  awaitingApproval = false,
   onPay,
   onClose,
   onNewSale,
@@ -100,8 +101,10 @@ export function PaymentSheet({
   readonly issuedCards?: readonly IssuedGiftCard[] | undefined;
   readonly error: string | null;
   readonly busy: boolean;
-  /** "Ask a manager" when checkout refused a step over the cashier's limit. */
+  /** "Ask a manager" for a step over the cashier's limit, or that one approved it. */
   readonly approval?: ReactNode;
+  /** The sale cannot be completed before a manager approves it. */
+  readonly awaitingApproval?: boolean | undefined;
   readonly onPay: (
     tenders: readonly TenderEntry[],
     summary: TenderSummary,
@@ -302,6 +305,7 @@ export function PaymentSheet({
   const shown = amount.trim() === '' ? summary : final;
 
   const pay = () => {
+    if (awaitingApproval) return;
     if (!final.ready) {
       return setProblem(final.problems[0] ?? `${money(final.outstanding)} is still to pay.`);
     }
@@ -373,14 +377,16 @@ export function PaymentSheet({
               variant="primary"
               className="min-h-12 flex-1 justify-center text-base"
               onClick={pay}
-              disabled={!final.ready}
+              disabled={!final.ready || awaitingApproval}
               loading={busy}
             >
               {busy
                 ? 'Completing…'
-                : final.change > 0
-                  ? `Complete · change ${money(final.change)}`
-                  : 'Complete sale'}
+                : awaitingApproval
+                  ? 'Waiting for approval'
+                  : final.change > 0
+                    ? `Complete · change ${money(final.change)}`
+                    : 'Complete sale'}
             </Btn>
           </>
         )

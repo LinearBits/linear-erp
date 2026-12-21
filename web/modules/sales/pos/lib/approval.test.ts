@@ -3,9 +3,11 @@ import { ErpApiError } from '@erp-platform/api/http';
 import {
   approvalNeedFrom,
   approvalTarget,
+  askNote,
   decisionPayload,
   pollDelayMs,
   remoteOutcome,
+  saleApprovalNeed,
   timeLeft,
   tillRequestFrom,
   tokenFrom,
@@ -154,9 +156,22 @@ describe('tokens and remote requests', () => {
       status: 'approved',
       token: 'tok',
       decidedBy: 'Mona',
+      reason: '',
     });
+    expect(
+      remoteOutcome({
+        status: 'rejected',
+        approved_by_name: 'Mona',
+        decision_reason: ' Too much ',
+      }),
+    ).toMatchObject({ status: 'rejected', reason: 'Too much' });
     expect(remoteOutcome({ status: 'weird' }).status).toBe('pending');
-    expect(remoteOutcome(undefined)).toEqual({ status: 'pending', token: null, decidedBy: '' });
+    expect(remoteOutcome(undefined)).toEqual({
+      status: 'pending',
+      token: null,
+      decidedBy: '',
+      reason: '',
+    });
   });
 
   it('polls quickly first, then every 4 s, and counts down the 10 minutes', () => {
@@ -164,6 +179,57 @@ describe('tokens and remote requests', () => {
     expect(timeLeft(0, 0)).toBe('10:00');
     expect(timeLeft(0, 61_500)).toBe('8:59');
     expect(timeLeft(0, 11 * 60_000)).toBe('0:00');
+  });
+});
+
+describe('asking before the money is taken', () => {
+  const answer = {
+    required: true,
+    message: 'a 50.00% discount is over your 10% limit; it needs approval',
+    approval: {
+      reason: 'approval_required',
+      approval_action: 'apply_discount',
+      resource_id: 'sess-1',
+      amount: 125,
+      discount_pct: 50,
+    },
+  };
+
+  it('reads the same need checkout would refuse with', () => {
+    const need = saleApprovalNeed(answer);
+    expect(need).toEqual(
+      approvalNeedFrom(refused(answer.approval)) && {
+        ...approvalNeedFrom(refused(answer.approval)),
+        message: answer.message,
+      },
+    );
+    expect(need).toMatchObject({
+      amount: 125,
+      refused: false,
+      tokenField: 'discount_approval_token',
+    });
+  });
+
+  it('asks for nothing when the cashier may book it alone, or the answer is unreadable', () => {
+    for (const res of [
+      { required: false },
+      null,
+      'yes',
+      { required: true },
+      { required: true, approval: {} },
+    ])
+      expect(saleApprovalNeed(res)).toBeNull();
+  });
+
+  it('sends the reason and the share of the goods with the request', () => {
+    const need = saleApprovalNeed(answer);
+    if (!need) throw new Error('no need');
+    const money = (n: number) => `EGP ${n.toFixed(2)}`;
+    expect(askNote(need, 'Price match', 250, money)).toBe(
+      'Price match · 50% off goods worth EGP 250.00',
+    );
+    expect(askNote(need, undefined, 375, money)).toBe('33.3% off goods worth EGP 375.00');
+    expect(askNote({ ...need, action: 'process_return' }, 'Broken', 250, money)).toBe('Broken');
   });
 });
 

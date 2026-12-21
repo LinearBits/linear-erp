@@ -12,6 +12,13 @@ import { ProductSearch } from './ProductSearch';
 import { PanelGuard } from './TillPanels';
 import { CashSheet } from './TillSheets';
 
+vi.mock('./ApproverPicker', () => ({
+  ApproverPicker: ({ onChange }: { onChange: (id: string) => void }) => (
+    <button type="button" onClick={() => onChange('emp-mona')}>
+      Mona
+    </button>
+  ),
+}));
 vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: vi.fn(),
   useErpResource: () => ({
@@ -586,13 +593,9 @@ describe('CloseTillSheet', () => {
     expect(
       counted.closest('form')!.contains(panel.getByRole('button', { name: 'Ask a manager' })),
     ).toBe(false);
-    fireEvent.click(panel.getByRole('button', { name: 'Email and password' }));
-    fireEvent.change(panel.getByLabelText("Manager's email"), {
-      target: { value: 'manager@example.test' },
-    });
-    fireEvent.change(panel.getByLabelText('Password', { exact: true }), {
-      target: { value: 'test-password' },
-    });
+    fireEvent.click(panel.getByRole('button', { name: 'Manager PIN' }));
+    fireEvent.click(panel.getByRole('button', { name: 'Mona' }));
+    fireEvent.change(panel.getByLabelText('Their PIN'), { target: { value: '4321' } });
     fireEvent.submit(panel.getByRole('button', { name: 'Approve' }).closest('form')!);
     await settle();
     expect(call).toHaveBeenLastCalledWith('sessionOperations', {

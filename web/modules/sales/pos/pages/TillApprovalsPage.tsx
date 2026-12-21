@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { CheckCircle2, Clock, LayoutGrid, PanelRight, ShieldCheck, XCircle } from 'lucide-react';
 import {
   Btn,
@@ -251,11 +252,13 @@ export default function TillApprovalsPage() {
   const [showExpired, setShowExpired] = useScreenPref<boolean>('show-expired', true);
   const shown = showExpired ? list : waiting;
   const [layout, setLayout] = useViewMode(['review', 'cards'] as const, 'review', 'approvalLayout');
-  const [selected, setSelected] = useState<string | null>(null);
+  // A notification links to its request; the list's first otherwise.
+  const [params] = useSearchParams();
+  const [selected, setSelected] = useState<string | null>(() => params.get('record'));
   const selectedId = shown.find((request) => request.id === selected)?.id ?? shown[0]?.id ?? null;
   useEffect(() => {
-    if (selectedId !== selected) setSelected(selectedId);
-  }, [selectedId, selected]);
+    if (requests.data && selectedId !== selected) setSelected(selectedId);
+  }, [requests.data, selectedId, selected]);
   const [drafts, setDrafts] = useState<ReadonlyMap<string, DecisionDraft>>(new Map());
   useEffect(() => {
     setDrafts((current) => {

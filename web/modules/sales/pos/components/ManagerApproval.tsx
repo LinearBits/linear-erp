@@ -16,7 +16,7 @@ import {
 import { errorText } from '../lib/errors';
 import { ApproverPicker } from './ApproverPicker';
 
-type Mode = 'remote' | 'pin' | 'password';
+type Mode = 'remote' | 'pin';
 
 type Remote =
   | { readonly kind: 'idle' }
@@ -27,21 +27,37 @@ type Remote =
       readonly sentAt: number;
       readonly attempt: number;
     }
-  | { readonly kind: 'rejected'; readonly by: string }
+  | { readonly kind: 'rejected'; readonly by: string; readonly why: string }
   | { readonly kind: 'expired' }
   | { readonly kind: 'cancelled' };
 
 const MODES: readonly { value: Mode; label: string }[] = [
   { value: 'remote', label: 'Ask remotely' },
   { value: 'pin', label: 'Manager PIN' },
-  { value: 'password', label: 'Email and password' },
 ];
+
+/** The way last used on this till: a refused approval asks again the same way. */
+let lastMode: Mode = 'remote';
+
+/** The requests this till still has out, to take back when nobody is left to use the answer. */
+const openRequests = new Set<string>();
+
+/** Withdraws every request still waiting (the till is locked or its page closed). */
+export function withdrawTillRequests(): void {
+  for (const id of openRequests) {
+    void callErpFunction('claimPosRemoteApproval', { id, cancel: true }, undefined, {
+      keepalive: true,
+    }).catch(() => undefined);
+  }
+  openRequests.clear();
+}
 
 /**
  * "Ask a manager" for a till step over the cashier's limit. The manager can
  * send an approval from their own device (the request waits up to 10 minutes
- * and the till collects the token once), or approve here with their PIN or
- * their email and password. Credentials are sent once and never kept.
+ * and the till collects the token once), or approve here with their PIN, which
+ * is sent once and never kept. Whichever comes first counts: the PIN stays
+ * open while a request is out, and a request left behind is withdrawn.
  */
 export function ManagerApproval({
   need,
@@ -58,22 +74,16 @@ export function ManagerApproval({
   /** Called with the token; the caller retries the step with it. */
   readonly onApproved: (token: string) => void;
 }) {
-  const [mode, setMode] = useState<Mode>('remote');
+  const [mode, setMode] = useState<Mode>(lastMode);
   const [remote, setRemote] = useState<Remote>({ kind: 'idle' });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [employeeId, setEmployeeId] = useState('');
   const [pin, setPin] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [mfa, setMfa] = useState('');
   const approvedRef = useRef(onApproved);
   approvedRef.current = onApproved;
   const waitingId = remote.kind === 'waiting' ? remote.id : null;
-  // The request still open on the server, withdrawn if the till moves on without an answer.
-  const openRequest = useRef<string | null>(null);
-  openRequest.current = waitingId;
   /** The error on screen is a failed poll's: it goes once the server answers again. */
   const lostTouch = useRef(false);
 
@@ -91,12 +101,12 @@ export function ManagerApproval({
           lostTouch.current = false;
           setError(null);
         }
-        if (outcome.status !== 'pending') openRequest.current = null;
+        if (outcome.status !== 'pending') openRequests.delete(remote.id);
         if (outcome.status === 'approved' && outcome.token) {
           setRemote({ kind: 'idle' });
           approvedRef.current(outcome.token);
         } else if (outcome.status === 'rejected')
-          setRemote({ kind: 'rejected', by: outcome.decidedBy });
+          setRemote({ kind: 'rejected', by: outcome.decidedBy, why: outcome.reason });
         else if (outcome.status === 'expired') setRemote({ kind: 'expired' });
         else if (outcome.status === 'cancelled') setRemote({ kind: 'cancelled' });
         else setRemote({ ...remote, attempt: remote.attempt + 1 });
@@ -119,14 +129,15 @@ export function ManagerApproval({
     const tick = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(tick);
   }, [waitingId]);
-  useEffect(
-    () => () => {
-      const id = openRequest.current;
-      if (id)
-        void callErpFunction('claimPosRemoteApproval', { id, cancel: true }).catch(() => undefined);
-    },
-    [],
-  );
+  // A request nobody can use any more leaves the managers' list: this panel is
+  // the only one asking, so its request is the till's only one.
+  useEffect(() => {
+    window.addEventListener('pagehide', withdrawTillRequests);
+    return () => {
+      window.removeEventListener('pagehide', withdrawTillRequests);
+      withdrawTillRequests();
+    };
+  }, []);
 
   const send = async () => {
     setError(null);
@@ -145,6 +156,7 @@ export function ManagerApproval({
       );
       const id = typeof res?.['id'] === 'string' ? res['id'] : '';
       if (!id) throw new Error('The request was not recorded. Try again.');
+      openRequests.add(id);
       setNow(Date.now());
       setRemote({ kind: 'waiting', id, sentAt: Date.now(), attempt: 0 });
     } catch (err) {
@@ -155,14 +167,11 @@ export function ManagerApproval({
 
   const withdraw = () => {
     if (remote.kind !== 'waiting') return;
-    openRequest.current = null;
-    void callErpFunction('claimPosRemoteApproval', { id: remote.id, cancel: true }).catch(
-      () => undefined,
-    );
+    withdrawTillRequests();
     setRemote({ kind: 'cancelled' });
   };
 
-  const verify = async (event: FormEvent, fn: string, body: Record<string, unknown>) => {
+  const approveWithPin = async (event: FormEvent) => {
     event.preventDefault();
     // The panel can sit inside the step's own form (a return): this submit is the approval's alone.
     event.stopPropagation();
@@ -170,26 +179,23 @@ export function ManagerApproval({
     setError(null);
     try {
       const token = tokenFrom(
-        await callErpFunction(fn, {
-          ...body,
+        await callErpFunction('verifyEmployeePIN', {
+          employee_id: employeeId,
+          pin: pin.trim(),
           approver_role_filter: 'approver',
           ...approvalTarget(need),
         }),
       );
-      if (!token) throw new Error('That sign-in did not return an approval. Try again.');
+      if (!token) throw new Error('That PIN did not return an approval. Try again.');
       onApproved(token);
     } catch (err) {
       setError(errorText(err, 'The manager could not approve this.'));
     } finally {
-      // Credentials are used once: never left in the form.
+      // Used once: never left in the form.
       setPin('');
-      setPassword('');
-      setMfa('');
       setBusy(false);
     }
   };
-
-  const waiting = remote.kind === 'waiting' || remote.kind === 'sending';
 
   return (
     <section
@@ -225,10 +231,9 @@ export function ManagerApproval({
         options={MODES}
         value={mode}
         onChange={(next) => {
-          if (!waiting) {
-            setMode(next);
-            setError(null);
-          }
+          lastMode = next;
+          setMode(next);
+          setError(null);
         }}
       />
       {error && <ErpFormError>{error}</ErpFormError>}
@@ -255,7 +260,7 @@ export function ManagerApproval({
           <div className="flex flex-wrap items-center gap-2">
             <p className={cn(chromeText.sm, 'flex-1 text-ink2')} aria-live="polite">
               {remote.kind === 'rejected'
-                ? `${remote.by || 'The manager'} turned it down.`
+                ? `${remote.by || 'The manager'} turned it down${remote.why ? `: “${remote.why}”` : '.'}`
                 : remote.kind === 'expired'
                   ? 'Nobody answered within 10 minutes.'
                   : remote.kind === 'cancelled'
@@ -278,15 +283,19 @@ export function ManagerApproval({
         ))}
 
       {mode === 'pin' && (
-        <form
-          className="flex flex-col gap-2"
-          onSubmit={(e) =>
-            void verify(e, 'verifyEmployeePIN', { employee_id: employeeId, pin: pin.trim() })
-          }
-        >
-          <Field label="Manager">
+        <form className="flex flex-col gap-2" onSubmit={(e) => void approveWithPin(e)}>
+          <div className="flex flex-col gap-1.5">
+            <p aria-hidden="true" className={cn(chromeText.xs, 'm-0 font-medium text-ink2')}>
+              Who approves
+              {remote.kind === 'waiting' && (
+                <span className="font-normal text-ink3">
+                  {' '}
+                  · the request you sent still waits too
+                </span>
+              )}
+            </p>
             <ApproverPicker value={employeeId} onChange={setEmployeeId} />
-          </Field>
+          </div>
           <Field label="Their PIN">
             <input
               type="password"
@@ -303,62 +312,6 @@ export function ManagerApproval({
             variant="primary"
             className="self-end"
             disabled={!employeeId || pin.trim().length < 4}
-            loading={busy}
-          >
-            {busy ? 'Checking…' : 'Approve'}
-          </Btn>
-        </form>
-      )}
-
-      {mode === 'password' && (
-        <form
-          className="flex flex-col gap-2"
-          autoComplete="off"
-          onSubmit={(e) =>
-            void verify(e, 'verifyManagerCredentials', {
-              email: email.trim(),
-              password,
-              ...(mfa.trim() ? { mfa_code: mfa.trim() } : {}),
-            })
-          }
-        >
-          <p className={cn(chromeText.xs, 'text-ink3')}>
-            For managers with an ERP email and password. It checks them without signing anyone in or
-            out of this till.
-          </p>
-          <Field label="Manager's email">
-            <input
-              type="email"
-              autoComplete="off"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className={cn(INPUT_CLS, 'shared-text-input')}
-            />
-          </Field>
-          <Field label="Password">
-            <input
-              type="password"
-              autoComplete="off"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className={cn(INPUT_CLS, 'shared-text-input')}
-            />
-          </Field>
-          <Field label="Authenticator code" hint="Only if their account uses one.">
-            <input
-              inputMode="numeric"
-              autoComplete="off"
-              value={mfa}
-              onChange={(e) => setMfa(e.target.value)}
-              className={cn(INPUT_CLS, 'shared-text-input')}
-            />
-          </Field>
-          <Btn
-            type="submit"
-            size="sm"
-            variant="primary"
-            className="self-end"
-            disabled={!email.trim() || !password}
             loading={busy}
           >
             {busy ? 'Checking…' : 'Approve'}

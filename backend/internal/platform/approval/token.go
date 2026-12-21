@@ -63,6 +63,10 @@ const (
 	// ActionPettyCash lets a cashier who may not approve expenses pay one
 	// expense from their drawer (resource = the session, amount = the payout).
 	ActionPettyCash = "petty_cash"
+	// ActionCashOut approves a drop past the company's cash-out limit
+	// (Settings → POS, cash_out_approval_threshold), bound to the session and
+	// the amount.
+	ActionCashOut = "cash_out"
 	// ActionRedeemGiftCard is not a manager approval: a correct gift card PIN
 	// mints it for the user who entered it, and checkout charges the card only
 	// with it (resource = the card id).

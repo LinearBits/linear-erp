@@ -11,6 +11,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -29,14 +30,13 @@ func (s *DefaultService) GetPosUsers(ctx context.Context, req types.GetPosUsersR
 		return nil, s.Forbidden("insufficient permissions for POS access")
 	}
 	filters := map[string]any{
-		"tenant_id":         resolved.TenantID,
-		"company_id":        resolved.CompanyID,
-		"employment_status": "active",
+		"tenant_id":  resolved.TenantID,
+		"company_id": resolved.CompanyID,
 	}
 
 	res := pagination.Resolve(req.Page, req.Size)
 
-	// Till staff are picked out of every active employee and then paged: paging
+	// Till staff are picked out of every employee and then paged: paging
 	// the employees first hid any cashier past the first page of a larger
 	// company from the login picker.
 	filters = pagination.SkipTotal(filters)
@@ -62,10 +62,21 @@ func (s *DefaultService) GetPosUsers(ctx context.Context, req types.GetPosUsersR
 			Action:    plugincaps.ActionEdit,
 		}).Allowed
 	})
-	// The login picker shows who works the till, to every till user; pay is
-	// read only with employee compensation rights (the employee list).
+	hasPIN, err := s.employeesWithPIN(ctx, resolved.TenantID, resolved.CompanyID)
+	if err != nil {
+		return nil, s.LogInfraError(ctx, "users.list_pins", err)
+	}
+	// Every till user reads this list to know who works the till and who can
+	// approve there. Pay is read only with employee compensation rights, and
+	// contact details, the badge and HR notes only with the employee list.
+	readsEmployees := s.authz.CheckPermission(plugincaps.WithSilentPermissionCheck(ctx), "employee", plugincaps.ActionView) == nil
 	for i := range eligible {
+		eligible[i].HasPIN = hasPIN[eligible[i].ID]
 		eligible[i].Salary, eligible[i].HourlyRate = 0, nil
+		if !readsEmployees {
+			e := &eligible[i]
+			e.Email, e.Phone, e.Mobile, e.BadgeID, e.Barcode, e.Notes, e.Tags = "", "", "", "", "", "", nil
+		}
 	}
 	s.fillAccountPosRoles(ctx, resolved.CompanyID, eligible)
 
@@ -76,6 +87,27 @@ func (s *DefaultService) GetPosUsers(ctx context.Context, req types.GetPosUsersR
 		Page:    int(res.Page),
 		Size:    int(res.Size),
 	}, nil
+}
+
+// employeesWithPIN is the company's till staff who set a PIN, by employee id.
+// HR keeps the hash out of every employee it hands out and answers for the
+// till through its own port; without HR nobody signs in with a PIN.
+func (s *DefaultService) employeesWithPIN(ctx context.Context, tenantID, companyID string) (map[string]bool, error) {
+	port, ok, err := pluginkit.ResolveOptional(ctx, s.deps.Registry, pluginkit.HRTillStaffCapability)
+	if err != nil || !ok {
+		return nil, err
+	}
+	staff, err := port.TillStaff(ctx, plugincaps.TillStaffQuery{TenantID: tenantID, CompanyID: companyID})
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]bool, len(staff))
+	for _, r := range staff {
+		if r.PINHash != "" {
+			out[r.ID] = true
+		}
+	}
+	return out, nil
 }
 
 func (s *DefaultService) GetSessions(ctx context.Context, req types.GetSessionsRequest) (*types.GetSessionsResponse, error) {

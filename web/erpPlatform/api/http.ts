@@ -40,6 +40,8 @@ export interface HttpOptions {
   readonly timeoutMs?: number | undefined;
   /** Read a successful answer as text (a CSV export), not JSON. */
   readonly text?: boolean | undefined;
+  /** Finishes sending after the page is closed. */
+  readonly keepalive?: boolean | undefined;
 }
 
 function withQuery(path: string, query: HttpOptions['query']): string {
@@ -142,6 +144,7 @@ async function send<T>(
       headers,
       credentials: 'include',
       signal: scope.signal,
+      ...(options.keepalive ? { keepalive: true } : {}),
       ...(body !== undefined ? { body } : {}),
     });
   } catch (err) {

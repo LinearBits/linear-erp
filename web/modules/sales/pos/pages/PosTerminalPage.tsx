@@ -21,6 +21,7 @@ import { ErpApiError } from '@erp-platform/api/http';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { fetchErpHostContext, type ErpHostContext } from '@erp/platform/bridgeApi';
 import { useOnline } from '../components/GiftCardSale';
+import { withdrawTillRequests } from '../components/ManagerApproval';
 import { errorText } from '../lib/errors';
 import {
   cashierLogout,
@@ -235,6 +236,7 @@ export default function PosTerminalPage() {
   const handleSwitchCashier = async () => {
     const token = tokenRef.current ?? activeCashier?.signIn.sessionToken;
     tokenRef.current = null;
+    withdrawTillRequests();
     clearPosTerminalSession();
     setActiveCashier(null);
     setPin('');

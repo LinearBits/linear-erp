@@ -15,6 +15,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
+	platformidentity "github.com/LinearBits/linear-erp/internal/platform/identity"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
@@ -166,7 +167,7 @@ func (p *Port) AccountEmployments(ctx context.Context, tenantID, userID, linkedE
 	return out, nil
 }
 
-const tillStaffSQL = `
+var tillStaffSQL = `
 	SELECT id, COALESCE(user_id, ''), COALESCE(tenant_id::text, ''), COALESCE(company_id, ''),
 		COALESCE(full_name, ''), COALESCE(pos_role, ''), COALESCE(pos_pin_hash, ''),
 		COALESCE(badge_id, ''), COALESCE(employment_status, 'active'),
@@ -174,7 +175,7 @@ const tillStaffSQL = `
 		COALESCE(allowed_register_ids, '{}'::text[])
 	FROM employees
 	WHERE tenant_id = $1 AND deleted_at IS NULL AND COALESCE(user_id, '') <> ''
-		AND LOWER(COALESCE(employment_status, 'active')) = 'active'
+		AND ` + platformidentity.EmploymentWorksTillSQL("employment_status") + `
 		AND ($2 = '' OR company_id = $2)
 		AND ($3 = '' OR user_id = $3)
 	ORDER BY id`
@@ -215,7 +216,7 @@ func (p *Port) UserIDByBadge(ctx context.Context, tenantID, companyID, badgeID s
 		FROM employees
 		WHERE badge_id = $1 AND tenant_id = $2 AND company_id = $3 AND deleted_at IS NULL
 			AND NOT COALESCE(archived, false)
-			AND LOWER(COALESCE(employment_status, 'active')) = 'active'
+			AND `+platformidentity.EmploymentWorksTillSQL("employment_status")+`
 		LIMIT 1`, badgeID, tenantID, companyID).Scan(&userID)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return "", err

@@ -6,6 +6,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/modules/pos/types"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	"github.com/LinearBits/linear-erp/internal/platform/identity"
 	"github.com/LinearBits/linear-erp/internal/platform/journalpost"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
@@ -157,7 +158,9 @@ func isPosTerminalStaffRole(role string) bool {
 	}
 }
 
-// employeeActiveForPOSLogin mirrors auth.pin_badge verifyEmployeeAccess employment checks.
+// employeeActiveForPOSLogin reports whether the person still works here: their
+// open session keeps selling. Who may sign in, open a till or approve is
+// identity.EmploymentWorksTill.
 func employeeActiveForPOSLogin(employmentStatus string) bool {
 	switch strings.ToLower(strings.TrimSpace(employmentStatus)) {
 	case "", "active":
@@ -179,7 +182,7 @@ func filterPosLoginEmployees(employees []types.Employee, linkedPOSAccess func(us
 	seenUsers := make(map[string]bool)
 
 	for _, emp := range employees {
-		if !employeeActiveForPOSLogin(emp.EmploymentStatus) {
+		if !identity.EmploymentWorksTill(emp.EmploymentStatus) {
 			continue
 		}
 

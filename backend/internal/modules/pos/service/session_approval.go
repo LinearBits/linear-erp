@@ -124,14 +124,6 @@ func (s *DefaultService) verifySessionApproval(ctx context.Context, token, cashi
 	return claims.ApproverUserID, nil
 }
 
-// sessionApprovalReferences names a spent session approval for people.
-var sessionApprovalReferences = map[string]string{
-	approval.ActionOpenSession:       "Open session",
-	approval.ActionCloseSession:      "Close session with a cash difference",
-	approval.ActionForceCloseSession: "Force close session",
-	approvalActionCashOut:            "Cash out over the limit",
-}
-
 // recordSessionApproval records a session approval given in person at the
 // till, in the operation's transaction, as a decided POS approval request
 // (approval.decided fires for workflows). An approval decided from a
@@ -145,6 +137,5 @@ func recordSessionApproval(ctx context.Context, claims approval.Claims) error {
 		ResourceID:     claims.ResourceID,
 		Amount:         claims.Amount,
 		ApproverUserID: claims.ApproverUserID,
-		Reference:      sessionApprovalReferences[claims.Action],
 	}, time.Now())
 }

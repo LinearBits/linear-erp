@@ -5,6 +5,7 @@ export const API_READ_ONLY_FUNCTIONS: readonly string[] = [
   'applyPromotions',
   'calculateCommission',
   'calculateLoyaltyPoints',
+  'checkSaleApproval',
   'checkSchedule',
   'checkTenantHostAvailability',
   'convertCurrency',

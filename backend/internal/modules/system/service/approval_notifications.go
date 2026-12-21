@@ -28,11 +28,24 @@ import (
 // (notifycopy). The notifications go through the Notification service, so
 // each user's in-app and email choices apply.
 
-const approvalsInboxURL = "/operations/approvals"
+const (
+	approvalsInboxURL = "/operations/approvals"
+	// tillApprovalsURL is where a till request is decided: it shows the
+	// amount and what the cashier wrote, and approving sends the till its token.
+	tillApprovalsURL = "/pos/approvals"
+)
 
-// approvalInboxLink opens the request itself in the Approvals inbox.
-func approvalInboxLink(approvalID string) string {
-	return approvalsInboxURL + "?record=" + approvalID
+// tillApprovalRecord is the record type of a request sent from a till.
+const tillApprovalRecord = approvalchain.POSApprovalEntity
+
+// approvalLink opens the request itself: a till's in Till approvals, any other
+// in the Approvals inbox.
+func approvalLink(recordType, approvalID string) string {
+	page := approvalsInboxURL
+	if strings.EqualFold(recordType, tillApprovalRecord) {
+		page = tillApprovalsURL
+	}
+	return page + "?record=" + approvalID
 }
 
 // Translation keys of the approval notifications (frontend
@@ -221,7 +234,7 @@ func (n approvalNotifier) notify(ctx context.Context, e events.Event, recipients
 			"priority":     "normal",
 			"entity_type":  conv.AsString(e.Payload["record_type"]),
 			"entity_id":    conv.AsString(e.Payload["record_id"]),
-			"action_url":   approvalInboxLink(e.EntityID),
+			"action_url":   approvalLink(conv.AsString(e.Payload["record_type"]), e.EntityID),
 			"metadata":     notifycopy.Metadata(metadata, titleKey, messageKey, params),
 		}
 		for k, v := range base {
@@ -364,8 +377,16 @@ func (c approvalCopy) messageKey(reason string) string {
 func (n approvalNotifier) approvalCopy(ctx context.Context, payload map[string]any) approvalCopy {
 	recordType := conv.AsString(payload["record_type"])
 	reference := approvalReference(payload)
+	record := humanizeRecordType(recordType)
+	// A till request is named by what is asked ("Discount of EGP 62.50"): the
+	// approver decides it with a customer waiting.
+	what, _, _ := strings.Cut(reference, " · ")
+	till := strings.EqualFold(recordType, tillApprovalRecord) && what != ""
+	if till {
+		record = what
+	}
 	copy := approvalCopy{
-		record:  humanizeRecordType(recordType),
+		record:  record,
 		message: reference,
 		params: map[string]any{
 			"record_type": snakeRecordType(recordType),
@@ -384,6 +405,10 @@ func (n approvalNotifier) approvalCopy(ctx context.Context, payload map[string]a
 	}
 	label := approvalAmountLabel(recordType, amount, currency)
 	copy.message += " · " + label
+	if till {
+		copy.record += " of " + label
+		copy.params["record"] = copy.record
+	}
 	copy.params["amount"] = label
 	copy.params["amount_value"] = amount
 	copy.params["amount_kind"] = approvalAmountKind(recordType)
