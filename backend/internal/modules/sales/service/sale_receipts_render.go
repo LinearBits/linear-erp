@@ -216,6 +216,7 @@ func (s *DefaultService) saleReceiptContext(ctx context.Context, repo plugincaps
 		lines = append(lines, map[string]any{
 			"name":     name,
 			"quantity": qty, "unit_price": price, "amount": amount,
+			"unit": templateengine.ReceiptUnit(crud.Stringify(item["unit_of_measure"]), issued.language),
 			"note": strings.TrimSpace(crud.Stringify(item["notes"])),
 		})
 	}

@@ -86,9 +86,12 @@ type SaleCardReference struct {
 }
 
 type ProcessSaleItem struct {
-	ProductID     string          `json:"product_id"`
-	ProductName   string          `json:"product_name,omitempty"`
-	SKU           string          `json:"sku,omitempty"`
+	ProductID   string `json:"product_id"`
+	ProductName string `json:"product_name,omitempty"`
+	SKU         string `json:"sku,omitempty"`
+	// UnitOfMeasure is the product's unit when the line was sold ("kg"), for
+	// the receipt; the server fills it in.
+	UnitOfMeasure string          `json:"unit_of_measure,omitempty"`
 	VariantName   string          `json:"variant_name,omitempty"`
 	VariantID     string          `json:"variant_id"`
 	Quantity      float64         `json:"quantity"`

@@ -185,6 +185,30 @@ func TestSaleReceiptContextShowsTheTip(t *testing.T) {
 	}
 }
 
+func TestGetSaleReceipt_WeighedGoodsSayTheirUnit(t *testing.T) {
+	h, _ := newReceiptHarness(t, permissiveAuthPort{})
+	ctx := testutil.ScopedContext(t, "t1", "c1", "u1", "manager")
+	sale := listRows(t, h, "Sale", map[string]any{"id": "s1"})[0]
+	sale["items"] = []any{
+		map[string]any{"product_id": "p1", "product_name": "Cumin", "quantity": 0.25, "unit_price": 300, "line_total": 75, "unit_of_measure": "kg"},
+		map[string]any{"product_id": "p2", "product_name": "Tea box", "quantity": 2, "unit_price": 50, "line_total": 100, "unit_of_measure": "pcs"},
+	}
+	for language, want := range map[string][]string{
+		"en": {"0.25 kg x 300.00 EGP/kg", "2 x 50.00 EGP<"},
+		"ar": {`0.25 كجم x <span dir="ltr">300.00</span> ج.م./كجم`, `2 x <span dir="ltr">50.00</span> ج.م.<`},
+	} {
+		html, err := h.svc.renderSaleReceipt(ctx, h.svc.Repo(), sale, issuedReceipt{language: language})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, line := range want {
+			if !strings.Contains(html, line) {
+				t.Errorf("%s receipt lacks %q", language, line)
+			}
+		}
+	}
+}
+
 func TestGetSaleReceipt_SellerDetailsAndNothingIssued(t *testing.T) {
 	h, _ := newReceiptHarness(t, permissiveAuthPort{})
 	ctx := testutil.ScopedContext(t, "t1", "c1", "u1", "manager")

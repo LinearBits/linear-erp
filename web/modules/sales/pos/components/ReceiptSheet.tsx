@@ -13,7 +13,7 @@ import {
 } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpEntityField, ErpRecord } from '@erp/kit/entity';
-import { formatDateTime, formatMoney, formatQuantity } from '@erp/kit/format';
+import { formatDateTime, formatMoney } from '@erp/kit/format';
 import { getEntity } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
@@ -25,6 +25,7 @@ import { Sheet } from '@erp/components/Sheet';
 import { LoadFailed, StatusChip } from '@erp/components/CommerceBlocks';
 import { Timestamp } from '@erp/components/Timestamp';
 import { errorText } from '../lib/errors';
+import { lineQuantityLabel } from '../lib/measured';
 import { taxIsIncluded } from '../lib/receiptTypes';
 import { receiptLines, saleTip } from '../lib/salesLedger';
 import { salesSurface } from '../surfaces';
@@ -158,7 +159,7 @@ function Receipt({
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-ink">{line.name}</span>
                 <span className={cn(chromeText.xs, 'block text-ink3 tabular-nums')}>
-                  {`${formatQuantity(line.quantity)} × ${money(line.unitPrice)}${line.discount > 0 ? ` · −${money(line.discount)}` : ''}`}
+                  {`${lineQuantityLabel(line)} × ${money(line.unitPrice)}${line.unit ? `/${line.unit}` : ''}${line.discount > 0 ? ` · −${money(line.discount)}` : ''}`}
                 </span>
               </span>
               <span className="erp-num shrink-0 text-ink">{money(line.amount)}</span>
