@@ -66,7 +66,13 @@ export function RegisterScreen({
         : 'border-edge bg-panel text-ink2',
     );
   return (
-    <div className="pos-register" data-view={view} inert={busy} aria-busy={busy}>
+    <div
+      className="pos-register"
+      data-erp-hue="indigo"
+      data-view={view}
+      inert={busy}
+      aria-busy={busy}
+    >
       {bar}
       {above}
       <div className="pos-register__body">
@@ -85,6 +91,7 @@ export function RegisterScreen({
       </div>
       <nav aria-label="Show" className="pos-register__switch">
         <button
+          tabIndex={0}
           type="button"
           aria-pressed={view === 'products'}
           onClick={() => onView('products')}
@@ -94,6 +101,7 @@ export function RegisterScreen({
           Products
         </button>
         <button
+          tabIndex={0}
           type="button"
           aria-pressed={view === 'order'}
           onClick={() => onView('order')}

@@ -86,6 +86,7 @@ function OrderTabs({
           return (
             <li key={cart.id} className="flex shrink-0 items-center">
               <button
+                tabIndex={0}
                 type="button"
                 title={detail}
                 aria-label={`Open ${name}, ${detail}`}
@@ -98,6 +99,7 @@ function OrderTabs({
                 <bdi className="truncate">{name}</bdi>
               </button>
               <button
+                tabIndex={0}
                 type="button"
                 aria-label={`Discard ${name}`}
                 title={`Discard ${name}`}
@@ -151,6 +153,7 @@ function MenuGroup({
       {items.map((item) => (
         <li key={item.key}>
           <button
+            tabIndex={0}
             type="button"
             className={cn(
               chromeText.sm,

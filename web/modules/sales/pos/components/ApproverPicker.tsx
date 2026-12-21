@@ -52,6 +52,7 @@ export function ApproverPicker({
     <div role="radiogroup" aria-label="Manager" className="flex flex-wrap gap-1.5">
       {approvers.map((person) => (
         <button
+          tabIndex={0}
           key={person.employeeId}
           type="button"
           role="radio"

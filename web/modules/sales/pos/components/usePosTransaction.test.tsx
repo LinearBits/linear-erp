@@ -5,6 +5,7 @@ import { ErpApiError } from '@erp-platform/api/http';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { giftCardLine } from '../lib/giftCardSale';
 import { summarizeTenders, type TenderEntry } from '../lib/tender';
+import { evaluatePosCheckoutValidate } from '../lib/posPolicies';
 import { useCheckout } from './useCheckout';
 import { useReturnRefund } from './useReturnRefund';
 
@@ -152,6 +153,25 @@ describe('POS transaction acknowledgement', () => {
       result.current.complete(giftCard, summarizeTenders(10, giftCard, 2, money), ''),
     );
     expect(api.call.mock.calls[1]?.[1].idempotency_key).toBe(firstKey);
+  });
+
+  it('lets the cashier take cash instead when the connection went before the sale was sent', async () => {
+    const credit: readonly TenderEntry[] = [
+      {
+        id: 'ex-1',
+        method: 'exchange_credit',
+        amount: 10,
+        balance: 10,
+        returnId: 'ret-1',
+        originalSaleId: 'sale-0',
+      },
+    ];
+    vi.mocked(evaluatePosCheckoutValidate).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    const { result } = renderHook(() => useCheckout(saleProps()));
+    await act(() => result.current.complete(credit, summarizeTenders(10, credit, 2, money), ''));
+    expect(api.call).not.toHaveBeenCalled();
+    expect(result.current.payError).toContain('take cash or card instead');
+    expect(result.current.unsettled).toBe(false);
   });
 
   it('sells gift cards online only: a dropped connection queues nothing and keeps the key', async () => {

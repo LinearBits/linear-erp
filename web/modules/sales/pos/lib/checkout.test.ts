@@ -98,6 +98,8 @@ describe('POS checkout figures', () => {
 
   it('reads amounts and tax rates defensively', () => {
     expect(parseAmount('12,50', 2)).toBe(12.5);
+    expect(parseAmount('١٢٫٥٠', 2)).toBe(12.5);
+    expect(parseAmount('۲۵۰', 0)).toBe(250);
     expect(parseAmount('1.234', 2)).toBeNull();
     expect(parseAmount('-3', 2)).toBeNull();
     expect(

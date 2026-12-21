@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { parkCart, parkedStorageKey, parseParked, removeParked, type ParkedCart } from './parked';
+import { latinDigits } from './checkout';
 import { createWedgeDetector } from './scanner';
 
 /**
@@ -112,4 +113,45 @@ export function useWedgeScanner(onScan: (code: string) => void, enabled: boolean
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
   }, [enabled]);
+}
+
+/** A box for an amount, which no scan is meant for; codes, names, and PINs go in the others. */
+const isAmountBox = (field: HTMLElement): field is HTMLInputElement =>
+  field instanceof HTMLInputElement && ['none', 'decimal'].includes(field.inputMode);
+
+/** Takes a scanned code back out of the box the scanner typed it into. */
+function untype(field: HTMLInputElement, code: string): void {
+  if (!latinDigits(field.value).endsWith(code)) return;
+  const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+  setValue?.call(field, field.value.slice(0, -code.length));
+  field.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+/**
+ * Catches a scan made while a panel is `active`: left alone, its digits would
+ * land in the amount being typed and its Enter would press the panel's button.
+ */
+export function useScanGuard(onBlocked: (code: string) => void, active: boolean): void {
+  const handler = useRef(onBlocked);
+  handler.current = onBlocked;
+  useEffect(() => {
+    if (!active) return undefined;
+    const detector = createWedgeDetector();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const field = typingTarget(event.target);
+      if (field && !isAmountBox(field)) {
+        detector.reset();
+        return;
+      }
+      const code = detector.feed(event.key, event.timeStamp || performance.now());
+      if (!code) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (field) untype(field, code);
+      handler.current(code);
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [active]);
 }

@@ -51,9 +51,19 @@ it('keeps the last quantity while the number typed is not one yet', () => {
   expect(result.current.pending).toBeNull();
 });
 
-it('asks to take the line off once its last digit is deleted', () => {
-  const { press, onRemove } = pad({ ...mug, quantity: 12 });
+it('deletes down to 0 and waits there for the new number', () => {
+  const { result, press, onRemove } = pad({ ...mug, quantity: 1 });
   press('back');
+  expect(result.current.pending).toBe('0');
+  expect(result.current.quantity).toBe(1);
+  press('3');
+  expect(onRemove).not.toHaveBeenCalled();
+  expect(result.current.quantity).toBe(3);
+});
+
+it('takes the line off on one more delete after 0', () => {
+  const { press, onRemove } = pad({ ...mug, quantity: 12 });
+  press('back', 'back');
   expect(onRemove).not.toHaveBeenCalled();
   press('back');
   expect(onRemove).toHaveBeenCalledWith('p1');

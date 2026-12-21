@@ -16,6 +16,7 @@ const draft: CartDraft = {
   discount: { kind: 'percent', value: 10, reason: 'Staff' },
   customerId: 'c1',
   couponCode: 'SAVE5',
+  exchangeCredit: { amount: 40, returnId: 'ret-1', originalSaleId: 's-0', returnNumber: 'RET-1' },
   table: { label: 'T4', guestCount: 2 },
   ticketIds: ['k1'],
 };
@@ -30,6 +31,7 @@ describe('parseCartDraft', () => {
       discount: draft.discount,
       customerId: 'c1',
       couponCode: 'SAVE5',
+      exchangeCredit: draft.exchangeCredit,
       table: { label: 'T4', guestCount: 2 },
       ticketIds: ['k1'],
     });

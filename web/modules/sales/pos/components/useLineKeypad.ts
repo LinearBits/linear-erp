@@ -14,8 +14,8 @@ interface Typing {
 /**
  * The number pad acting on the selected line's quantity. The first digit
  * replaces the quantity and the next ones follow it; the delete key takes
- * digits off, then the line. Only a quantity above zero is ever put on the
- * line, so what it shows is always what is charged. A weighed line is typed in
+ * digits off down to 0, where another takes the line off. Only a quantity
+ * above zero is ever put on the line, so a 0 still waits for its number. A weighed line is typed in
  * its small unit (grams for a product priced per kg).
  */
 export function useLineKeypad({
@@ -38,12 +38,12 @@ export function useLineKeypad({
   const press = (key: PadKey) => {
     if (!line || !editable) return;
     const shown = String(roundMeasure(line.quantity * per));
-    if (key === 'back' && (current ?? shown).length <= 1) {
+    if (key === 'back' && current === '0') {
       setTyping(null);
       onRemove(line.key);
       return;
     }
-    const text = pressPad(current ?? (key === 'back' ? shown : ''), key, decimals);
+    const text = pressPad(current ?? (key === 'back' ? shown : ''), key, decimals) || '0';
     const typed = parseAmount(text, decimals);
     const quantity = typed === null ? 0 : roundMeasure(typed / per);
     if (quantity > 0) onQuantity(line.key, quantity);

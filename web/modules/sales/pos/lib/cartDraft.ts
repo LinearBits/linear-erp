@@ -1,6 +1,11 @@
 import { useEffect, useRef } from 'react';
 import type { CartDiscount, CartLine } from './cart';
-import { parseParked, type ParkedCart, type ParkedTable } from './parked';
+import {
+  parseParked,
+  type ParkedCart,
+  type ParkedExchangeCredit,
+  type ParkedTable,
+} from './parked';
 
 /**
  * The sale in hand, kept in this tab's session storage so a reload (or a slip
@@ -15,6 +20,7 @@ export interface CartDraft {
   readonly discount: CartDiscount | null;
   readonly customerId: string;
   readonly couponCode: string;
+  readonly exchangeCredit?: ParkedExchangeCredit | null | undefined;
   readonly table?: ParkedTable | null | undefined;
   readonly ticketIds?: readonly string[] | undefined;
 }
@@ -37,6 +43,7 @@ export function serializeCartDraft(
     discount: draft.discount,
     customerId: draft.customerId,
     couponCode: draft.couponCode,
+    ...(draft.exchangeCredit ? { exchangeCredit: draft.exchangeCredit } : {}),
     ...(draft.table ? { table: draft.table } : {}),
     ...(draft.ticketIds && draft.ticketIds.length > 0 ? { ticketIds: draft.ticketIds } : {}),
   });
@@ -92,7 +99,7 @@ export function useCartDraft({
   const keptUnder = useRef('');
   const restore = useRef(onRestore);
   restore.current = onRestore;
-  const { lines, discount, customerId, couponCode, table, ticketIds } = draft;
+  const { lines, discount, customerId, couponCode, exchangeCredit, table, ticketIds } = draft;
 
   useEffect(() => {
     if (!registerId || !sessionId) return;
@@ -121,6 +128,7 @@ export function useCartDraft({
             discount,
             customerId,
             couponCode,
+            exchangeCredit,
             table,
             ticketIds,
           }),
@@ -131,5 +139,16 @@ export function useCartDraft({
     } catch {
       /* A full or blocked store only loses the reload copy; the sale in hand is untouched. */
     }
-  }, [registerId, sessionId, keep, lines, discount, customerId, couponCode, table, ticketIds]);
+  }, [
+    registerId,
+    sessionId,
+    keep,
+    lines,
+    discount,
+    customerId,
+    couponCode,
+    exchangeCredit,
+    table,
+    ticketIds,
+  ]);
 }

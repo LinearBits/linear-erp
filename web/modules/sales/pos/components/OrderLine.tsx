@@ -24,6 +24,7 @@ function LineButton({
 }) {
   return (
     <button
+      tabIndex={0}
       type="button"
       aria-label={label}
       title={text ? undefined : label}
@@ -89,6 +90,7 @@ export function OrderLine({
   return (
     <li ref={row} className={cn('border-b border-edge', selected && 'bg-[var(--eh-soft)]')}>
       <button
+        tabIndex={0}
         type="button"
         aria-pressed={selected}
         onMouseDown={(event) => event.preventDefault()}

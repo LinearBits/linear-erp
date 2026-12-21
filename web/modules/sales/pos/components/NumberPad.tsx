@@ -42,6 +42,7 @@ export function NumberPad({
       <div className="grid grid-cols-3 gap-1.5">
         {KEYS.map((key) => (
           <button
+            tabIndex={0}
             key={key}
             type="button"
             disabled={disabled || (key === '.' && !decimals)}

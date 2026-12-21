@@ -45,7 +45,8 @@ export function WeightSheet({
   const [mode, setMode] = useState<Mode>(unit.small ? 'small' : 'unit');
   const [text, setText] = useState('');
   const editing = quantity !== undefined;
-  const typed = parseAmount(text, mode === 'money' ? decimals : 3);
+  const places = mode === 'small' ? 0 : mode === 'money' ? decimals : 3;
+  const typed = parseAmount(text, places);
   const amount =
     typed === null || typed <= 0
       ? 0
@@ -104,6 +105,7 @@ export function WeightSheet({
         <div role="group" aria-label="Usual amounts" className="grid grid-cols-3 gap-2">
           {unit.presets.map((preset) => (
             <button
+              tabIndex={0}
               key={preset}
               type="button"
               onClick={() => onApply(preset)}
@@ -162,11 +164,7 @@ export function WeightSheet({
           <NumberPad
             label="Number pad"
             decimals={mode !== 'small'}
-            onKey={(key) =>
-              setText((current) =>
-                pressPad(current, key, mode === 'small' ? 0 : mode === 'money' ? decimals : 3),
-              )
-            }
+            onKey={(key) => setText((current) => pressPad(current, key, places))}
           />
         </div>
       </form>

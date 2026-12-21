@@ -5,7 +5,13 @@ import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErp
 import type { CartDiscount, CartLine } from './cart';
 import { newIdempotencyKey } from './checkout';
 import { captureOfflineQueueScope, scopeIsCurrent } from './offlineQueue';
-import { parkedServerId, withServerParked, type ParkedCart, type ParkedTable } from './parked';
+import {
+  parkedServerId,
+  withServerParked,
+  type ParkedCart,
+  type ParkedExchangeCredit,
+  type ParkedTable,
+} from './parked';
 import { ensureServerParked, serverParkPayload, verifiedParkedRow } from './parkedServer';
 import {
   createServerParkedOrder,
@@ -22,6 +28,7 @@ interface SaleInHand {
   readonly customerName: string;
   readonly total: number;
   readonly couponCode?: string | undefined;
+  readonly exchangeCredit?: ParkedExchangeCredit | null | undefined;
   readonly table?: ParkedTable | null | undefined;
   readonly ticketIds?: readonly string[] | undefined;
 }
@@ -69,6 +76,7 @@ export function useSaleParking({
     lines: sale.lines,
     discount: sale.discount,
     ...(sale.couponCode?.trim() ? { couponCode: sale.couponCode.trim() } : {}),
+    ...(sale.exchangeCredit ? { exchangeCredit: sale.exchangeCredit } : {}),
     ...(sale.table ? { table: sale.table } : {}),
     ...(sale.ticketIds && sale.ticketIds.length > 0 ? { ticketIds: sale.ticketIds } : {}),
   });

@@ -167,7 +167,7 @@ export function ErpLayout({ children }: { readonly children: ReactNode }) {
         });
       } else if (event.shiftKey) {
         const toggle = VIEW_SHORTCUTS[event.code];
-        if (!toggle) return;
+        if (!toggle || document.documentElement.dataset['posRegister']) return;
         event.preventDefault();
         updateErpPrefs(toggle);
       }

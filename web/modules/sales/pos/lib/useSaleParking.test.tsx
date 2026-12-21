@@ -102,6 +102,22 @@ describe('parked sale preservation', () => {
     );
   });
 
+  it('keeps the exchange credit with the order it pays for', async () => {
+    const input = props();
+    const exchangeCredit = {
+      amount: 40,
+      returnId: 'ret-1',
+      originalSaleId: 'sale-0',
+      returnNumber: 'RET-1',
+    };
+    const { result } = renderHook(() =>
+      useSaleParking({ ...input, sale: { ...input.sale, exchangeCredit } }),
+    );
+    await act(() => result.current.park());
+    await act(() => result.current.resume(result.current.carts[0]!.id));
+    expect(input.onRestore).toHaveBeenCalledWith(expect.objectContaining({ exchangeCredit }));
+  });
+
   it("stores the order's table, tickets, and coupon on the server, and nothing extra for a plain sale", async () => {
     api.create.mockImplementation(async (payload: Record<string, unknown>) => ({
       id: payload['id'],
