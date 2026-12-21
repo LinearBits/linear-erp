@@ -775,4 +775,13 @@ describe('Sell', () => {
     expect(search()).toBe('');
     expect(document.documentElement.dataset['posRegister']).toBeUndefined();
   });
+
+  it('does not put a paired terminal back on the till it just left', () => {
+    state.reads.set('entity:CashierSession:pos-open', {
+      data: { items: [SESSION], total: 1 },
+    });
+    show(<SellPage terminalRegisterId="reg-1" />, '/?till=sess-1');
+    fireEvent.click(screen.getByRole('button', { name: 'Leave the register' }));
+    expect(search()).toBe('');
+  });
 });

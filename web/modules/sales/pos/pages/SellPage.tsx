@@ -170,9 +170,9 @@ export default function SellPage({
     ? tills.data?.items.find((s) => s['register_id'] === terminalRegisterId)?.id
     : undefined;
   useEffect(() => {
-    if (resumedTill.current || session || typeof ownTillId !== 'string') return;
+    if (resumedTill.current || typeof ownTillId !== 'string') return;
     resumedTill.current = true;
-    setTill(ownTillId);
+    if (!session) setTill(ownTillId);
   }, [ownTillId, session, setTill]);
   const changeTill = () => {
     setTill(null, { push: true });
