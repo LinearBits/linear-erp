@@ -4,6 +4,9 @@ package seed_test
 
 import (
 	"context"
+	"fmt"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -15,6 +18,10 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/app"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
+
+// seedFileHRModuleID is the HR module's id in db/seed/data/*/modules.json. A
+// database bootstrapped before its first seed gives the module another one.
+const seedFileHRModuleID = "5b11b03a-1474-5b90-ba05-f1e926593ff4"
 
 func TestSeeder_BootstrapPreservesModuleIdentities(t *testing.T) {
 	t.Setenv("SEED_DEV_USER_PASSWORD", "LocalTestPassword123!")
@@ -36,14 +43,21 @@ func TestSeeder_BootstrapPreservesModuleIdentities(t *testing.T) {
 	rows.Close()
 	require.NotEmpty(t, identities["hr"])
 
-	tenantID := uuid.NewString()
-	referenceID := "module-identity-reference-" + tenantID
-	_, err = db.Exec(ctx, `INSERT INTO tenants (id, name) VALUES ($1, 'Module identity regression')`, tenantID)
+	tenantID, seededTenantID := uuid.NewString(), uuid.NewString()
+	referenceID, seededID := "module-identity-reference-"+tenantID, "module-identity-seeded-"+seededTenantID
+	_, err = db.Exec(ctx, `INSERT INTO tenants (id, name) VALUES ($1, 'Module identity regression'), ($2, 'Module identity bundle')`, tenantID, seededTenantID)
 	require.NoError(t, err)
 	t.Cleanup(func() {
-		_, _ = db.Exec(context.Background(), `DELETE FROM tenant_modules WHERE id = $1`, referenceID)
-		_, _ = db.Exec(context.Background(), `DELETE FROM tenants WHERE id = $1`, tenantID)
+		_, _ = db.Exec(context.Background(), `DELETE FROM tenant_modules WHERE id IN ($1, $2)`, referenceID, seededID)
+		_, _ = db.Exec(context.Background(), `DELETE FROM tenants WHERE id IN ($1, $2)`, tenantID, seededTenantID)
 	})
+	// The public seed data enables no modules for any tenant, so a bundle of the
+	// test's own stands in for the private development one.
+	bundle := t.TempDir()
+	t.Setenv("SEED_PRIVATE_DATA_DIR", bundle)
+	require.NoError(t, os.MkdirAll(filepath.Join(bundle, "tenants", "identity", "tenant"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(bundle, "tenants", "identity", "tenant", "tenant_modules.json"),
+		fmt.Appendf(nil, `[{"id":%q,"tenant_id":%q,"module_id":%q,"module_code":"hr"}]`, seededID, seededTenantID, seedFileHRModuleID), 0o644))
 	_, err = db.Exec(ctx, `INSERT INTO tenant_modules (id, tenant_id, module_id, module_code) VALUES ($1, $2, $3, 'hr')`, referenceID, tenantID, identities["hr"])
 	require.NoError(t, err)
 
@@ -54,7 +68,7 @@ func TestSeeder_BootstrapPreservesModuleIdentities(t *testing.T) {
 			require.NoError(t, db.QueryRow(ctx, `SELECT id FROM modules WHERE code = $1 AND deleted_at IS NULL`, code).Scan(&afterID))
 			require.Equal(t, beforeID, afterID, code)
 		}
-		for _, id := range []string{referenceID, "tm-dev-hr"} {
+		for _, id := range []string{referenceID, seededID} {
 			var moduleID string
 			require.NoError(t, db.QueryRow(ctx, `SELECT module_id FROM tenant_modules WHERE id = $1`, id).Scan(&moduleID))
 			require.Equal(t, identities["hr"], moduleID, id)
