@@ -47,6 +47,15 @@ describe('useNavChords', () => {
     expect(screen.getByRole('status').textContent).toBe('idle');
   });
 
+  it('leaves the letters of a scanned barcode alone while the register covers the page', () => {
+    render(<Harness />);
+    document.documentElement.dataset['posRegister'] = 'true';
+    fireEvent.keyDown(document.body, { key: 'g' });
+    fireEvent.keyDown(document.body, { key: 'c' });
+    delete document.documentElement.dataset['posRegister'];
+    expect(navigateToAppUrl).not.toHaveBeenCalled();
+  });
+
   it('ignores typing, modified keys, and a disabled rail', () => {
     const view = render(<Harness />);
     fireEvent.keyDown(screen.getByLabelText('Search'), { key: 'g' });

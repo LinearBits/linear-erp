@@ -5,6 +5,8 @@
  * a scan when it is long enough. A slower typist never trips it.
  */
 
+import { latinDigits } from './checkout';
+
 export interface WedgeOptions {
   readonly minLength?: number;
   /** The longest pause between two scanned keys. */
@@ -33,7 +35,8 @@ export function createWedgeDetector({
         return code;
       }
       if (key.length !== 1) return null;
-      buffer = gap <= maxGapMs ? buffer + key : key;
+      const typed = latinDigits(key);
+      buffer = gap <= maxGapMs ? buffer + typed : typed;
       last = at;
       return null;
     },

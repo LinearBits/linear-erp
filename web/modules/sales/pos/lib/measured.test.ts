@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatMeasure, lineQuantityLabel, measuredUnit, quantityWorth } from './measured';
+import { formatMeasure, kgIn, lineQuantityLabel, measuredUnit, quantityWorth } from './measured';
 
 const kg = measuredUnit('kg')!;
 
@@ -17,6 +17,13 @@ describe('measured units', () => {
     expect(formatMeasure(1.25, kg)).toBe('1.25 kg');
     expect(lineQuantityLabel({ quantity: 0.0625, unit: 'kg' })).toBe('62.5 g');
     expect(lineQuantityLabel({ quantity: 3 })).toBe('3');
+  });
+
+  it('puts a scale label’s kilograms in the unit the product is priced in', () => {
+    expect(kgIn(kg, 0.35)).toBe(0.35);
+    expect(kgIn(measuredUnit('g'), 0.35)).toBe(350);
+    expect(kgIn(measuredUnit('lb'), 0.45359237)).toBe(1);
+    expect(kgIn(null, 0.35)).toBe(0.35);
   });
 
   it('turns money into a weight, and gives nothing without a price', () => {

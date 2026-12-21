@@ -228,9 +228,14 @@ export function buildSalePayload(input: {
   };
 }
 
-/** A typed amount (`12.5`, `12,50`) as a number with the currency's decimals, or null. */
+/** Arabic-Indic and Persian digits (٠–٩, ۰–۹) as 0–9; every other character stays. */
+export function latinDigits(text: string): string {
+  return text.replace(/[٠-٩۰-۹]/g, (digit) => String((digit.codePointAt(0) ?? 0) & 0xf));
+}
+
+/** A typed amount (`12.5`, `12,50`, `١٢٫٥`) as a number with the currency's decimals, or null. */
 export function parseAmount(text: string, decimals: number): number | null {
-  const cleaned = text.trim().replace(/\s/g, '').replace(',', '.');
+  const cleaned = latinDigits(text).replace(/\s/g, '').replace(/[,٫]/, '.');
   if (!/^\d+(\.\d+)?$/.test(cleaned)) return null;
   const [, fraction = ''] = cleaned.split('.');
   if (fraction.length > decimals) return null;

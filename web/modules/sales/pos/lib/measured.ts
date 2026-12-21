@@ -68,6 +68,16 @@ export function measuredUnit(raw: unknown): MeasuredUnit | null {
   return Object.hasOwn(UNITS, id) ? UNITS[id] : null;
 }
 
+const KG_PER: Partial<Record<MeasuredUnitId, number>> = {
+  g: 0.001,
+  lb: 0.45359237,
+  oz: 0.028349523125,
+};
+
+/** Kilograms (what a scale label says) in the unit the product is priced in. */
+export const kgIn = (unit: MeasuredUnit | null, kg: number) =>
+  roundMeasure(kg / ((unit && KG_PER[unit.id]) ?? 1));
+
 /** Rounds to what the cart keeps: thousandths of the unit. */
 export const roundMeasure = (quantity: number) => Math.round(quantity * 1000) / 1000;
 

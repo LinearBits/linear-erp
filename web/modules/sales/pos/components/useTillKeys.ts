@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { isBehindModal } from '@erp/components/pageKeys';
 
 /** F9 takes payment and F4 parks the cart, while `enabled` (a till is open and nothing covers it). */
 export function useTillKeys(
@@ -8,7 +9,7 @@ export function useTillKeys(
   useEffect(() => {
     if (!enabled) return undefined;
     const onKey = (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.ctrlKey || event.metaKey || event.altKey || isBehindModal()) return;
       if (event.key === 'F9') {
         event.preventDefault();
         keys.onPay();

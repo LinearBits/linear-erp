@@ -24,6 +24,7 @@ export function MethodPicker({
     >
       {methods.map((option) => (
         <button
+          tabIndex={0}
           key={option.value}
           type="button"
           aria-pressed={option.value === value}

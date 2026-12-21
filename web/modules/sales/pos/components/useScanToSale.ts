@@ -1,11 +1,11 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react';
 import { useToast } from '@linearbits/sdk/ui';
 import { pickRecordLabel } from '@erp/kit/entity';
 import { getEntity } from '@erp-platform/api/client';
-import { lineQuantityLabel } from '../lib/measured';
+import { kgIn, lineQuantityLabel, measuredUnit } from '../lib/measured';
 import { lookupCode } from '../lib/posApi';
 import { parseScaleBarcode, scanMatchOf } from '../lib/scanner';
-import { useWedgeScanner } from '../lib/useTillDevice';
+import { useScanGuard, useWedgeScanner } from '../lib/useTillDevice';
 import { errorText } from '../lib/errors';
 import { variantsOf, type PickedItem } from './ProductSearch';
 
@@ -18,9 +18,14 @@ export interface ScannedItem extends PickedItem {
  * product or variant it names (including GS1/scale variable-weight barcodes),
  * attach the customer on a loyalty card, apply a coupon, or say how to redeem
  * a gift card. A product with variants waits for the variant.
+ *
+ * With a panel open nothing is sold, and nothing is typed into its amounts
+ * either: the cashier is told, unless the panel can give way to the next sale.
  */
 export function useScanToSale({
   enabled,
+  covered = false,
+  makeWay,
   saleKey,
   onItem,
   onCustomer,
@@ -28,6 +33,10 @@ export function useScanToSale({
   onScanned,
 }: {
   readonly enabled: boolean;
+  /** A panel is over the till. */
+  readonly covered?: boolean;
+  /** Closes a panel that is only waiting to be dismissed (a receipt); false keeps it. */
+  readonly makeWay?: (() => boolean) | undefined;
   readonly saleKey?: string;
   readonly onItem: (item: ScannedItem) => void;
   readonly onCustomer: (customerId: string) => void;
@@ -79,7 +88,7 @@ export function useScanToSale({
     try {
       let match = scanMatchOf(await lookupCode(code), code);
       if (!isCurrent()) return true;
-      let scannedQty: number | undefined;
+      let weighedKg: number | undefined;
       if (match.kind === 'none') {
         const scale = parseScaleBarcode(code);
         if (scale) {
@@ -89,12 +98,16 @@ export function useScanToSale({
             match = scanMatchOf(await lookupCode(scale.plu), scale.plu);
             if (!isCurrent()) return true;
           }
-          if (match.kind === 'product') scannedQty = scale.weightKg;
+          if (match.kind === 'product') weighedKg = scale.weightKg;
         }
       }
       if (match.kind === 'product') {
         const product = await getEntity('Product', match.productId);
         if (!isCurrent()) return true;
+        const scannedQty =
+          weighedKg === undefined
+            ? undefined
+            : kgIn(measuredUnit(product['unit_of_measure']), weighedKg);
         if (match.variantId) {
           const variant = await getEntity('ProductVariant', match.variantId);
           if (!isCurrent()) return true;
@@ -141,6 +154,22 @@ export function useScanToSale({
     return true;
   };
   useWedgeScanner((code) => void onScan(code), enabled);
+  /** A scan that dismissed the panel, sold once the till is clear. */
+  const held = useRef<string | null>(null);
+  useScanGuard((code) => {
+    if (makeWay?.()) held.current = code;
+    else {
+      toast.push('That scan was not added. Finish or close this first, then scan again.', 'warn');
+    }
+  }, covered);
+  const sellHeld = useEffectEvent(() => {
+    const code = held.current;
+    held.current = null;
+    if (code) void onScan(code);
+  });
+  useEffect(() => {
+    if (enabled) sellHeld();
+  }, [enabled]);
   return {
     lookupTyped: (code: string, quiet: () => boolean = () => true) => onScan(code, quiet),
   };

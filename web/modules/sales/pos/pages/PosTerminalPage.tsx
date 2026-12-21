@@ -17,6 +17,7 @@ import {
   connectPosTerminalSession,
   updatePosTerminalBearerToken,
 } from '@erp-platform/api/session';
+import { ErpApiError } from '@erp-platform/api/http';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { fetchErpHostContext, type ErpHostContext } from '@erp/platform/bridgeApi';
 import { useOnline } from '../components/GiftCardSale';
@@ -147,7 +148,7 @@ export default function PosTerminalPage() {
   useEffect(() => {
     if (!activeCashier) return;
     tokenRef.current = activeCashier.signIn.sessionToken;
-    const id = window.setInterval(() => {
+    const refresh = () => {
       const current = tokenRef.current;
       if (!current) return;
       void refreshCashierSession(current).then(
@@ -155,15 +156,22 @@ export default function PosTerminalPage() {
           tokenRef.current = next.sessionToken;
           updatePosTerminalBearerToken(next.sessionToken);
         },
-        () => {
+        (err: unknown) => {
+          // Only the server can end the sign-in: through an outage the till keeps selling.
+          if (!(err instanceof ErpApiError) || (err.status !== 401 && err.status !== 403)) return;
           tokenRef.current = null;
           clearPosTerminalSession();
           setActiveCashier(null);
           toast.push('Cashier session expired — enter your PIN to resume.', 'info');
         },
       );
-    }, REFRESH_INTERVAL_MS);
-    return () => window.clearInterval(id);
+    };
+    const id = window.setInterval(refresh, REFRESH_INTERVAL_MS);
+    window.addEventListener('online', refresh);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener('online', refresh);
+    };
   }, [activeCashier, toast]);
 
   const handleInstall = async () => {

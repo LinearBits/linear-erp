@@ -68,6 +68,7 @@ export function CategoryRail({
         const active = item.id === value;
         return (
           <button
+            tabIndex={0}
             key={item.id || 'all'}
             type="button"
             aria-pressed={active}

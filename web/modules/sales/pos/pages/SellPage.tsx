@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ShoppingCart } from 'lucide-react';
-import { Notice } from '@linearbits/sdk/ui';
+import { Notice, useToast } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatMoney } from '@erp/kit/format';
 import { useErpResource } from '@erp-platform/api/useErpResource';
@@ -9,8 +9,7 @@ import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { useViewMode } from '@erp/hooks/useScreenPref';
 import { ErpPage } from '@erp/components/ErpPage';
 import { ErpStack } from '@erp/components/PageKit';
-import { isBehindModal } from '@erp/components/pageKeys';
-import { ConfirmDialog } from '@erp/components/Sheet';
+import { isBehindModal, isTypingTarget } from '@erp/components/pageKeys';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { CartPanel } from '../components/CartPanel';
 import { useOnline } from '../components/GiftCardSale';
@@ -19,29 +18,22 @@ import type { PayWith } from '../components/OrderPay';
 import { ProductSearch } from '../components/ProductSearch';
 import { RegisterBar, type RegisterStation } from '../components/RegisterBar';
 import { RegisterScreen, type RegisterView } from '../components/RegisterScreen';
-import type { ExchangeCreditSelection } from '../components/ReturnSheet';
+import { SellConfirm, type SellConfirming } from '../components/SellConfirm';
 import { SellPanels, type SellPanel } from '../components/SellPanels';
 import { TillPicker } from '../components/TillPicker';
 import { useCheckout } from '../components/useCheckout';
 import { useKitchenOrder } from '../components/useKitchenOrder';
 import { useLineKeypad } from '../components/useLineKeypad';
 import { useLineRemoval } from '../components/useLineRemoval';
+import { useOrderInHand } from '../components/useOrderInHand';
 import { useScanToSale, type ScannedItem } from '../components/useScanToSale';
 import { useSellDisplay } from '../components/useSellDisplay';
 import { useTillKeys } from '../components/useTillKeys';
-import {
-  addToCart,
-  itemsInCart,
-  markFired,
-  replaceCartLine,
-  setLineQuantity,
-  type CartDiscount,
-  type CartLine,
-} from '../lib/cart';
+import { addToCart, itemsInCart, markFired, setLineQuantity } from '../lib/cart';
 import { GIFT_CARDS_OFFLINE } from '../lib/giftCardSale';
 import { measuredUnit, quantitiesByProduct } from '../lib/measured';
 import { oftenSold, recordSold } from '../lib/oftenSold';
-import { parkedTitle, type ParkedCart } from '../lib/parked';
+import type { ParkedCart } from '../lib/parked';
 import { giftCardsOnSale } from '../lib/posApi';
 import { fetchPosHospitalityEnabled } from '../lib/posHospitalityApi';
 import { recordPosProductClick } from '../lib/posRegisterApi';
@@ -52,8 +44,6 @@ import { useOpenTills } from '../lib/usePos';
 import { useSaleParking } from '../lib/useSaleParking';
 import { useCartDraft } from '../lib/cartDraft';
 import { useTillPricing } from '../lib/useTillPricing';
-
-type Confirm = { readonly kind: 'clear' } | { readonly kind: 'drop'; readonly cart: ParkedCart };
 
 /** Focusing the search on a touch screen would raise its on-screen keyboard over the till. */
 const touchScreen = () => window.matchMedia?.('(pointer: coarse)').matches === true;
@@ -75,6 +65,7 @@ export default function SellPage({
   readonly station?: RegisterStation | undefined;
 }) {
   const can = useErpCan();
+  const toast = useToast();
   const companyCurrency = useErpCurrency();
   const [tillId, setTill] = useQueryParam('till', '');
   const [category, setCategory] = useQueryParam('cat', '');
@@ -98,26 +89,24 @@ export default function SellPage({
   const cartRef = useRef<HTMLDivElement>(null);
   const productsRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
-  /** The next scan or search starts in the product search (after a sale, a clear, a removed line). */
+  /** The next scan or search starts in the product search, not in the box used last. */
   const focusSearch = () => {
     window.requestAnimationFrame(() => {
-      if (!isBehindModal() && !touchScreen()) searchRef.current?.focus();
+      if (isBehindModal()) return;
+      const active = document.activeElement;
+      if (!touchScreen()) searchRef.current?.focus();
+      else if (active instanceof HTMLElement && isTypingTarget(active)) active.blur();
     });
   };
   const registerId = session ? String(session['register_id'] ?? '') : '';
-  const [lines, setLines] = useState<readonly CartLine[]>([]);
-  const [saleGeneration, setSaleGeneration] = useState(0);
-  const [cartDiscount, setCartDiscount] = useState<CartDiscount | null>(null);
-  const [customerId, setCustomerId] = useState('');
-  const [couponCode, setCouponCode] = useState('');
-  const [exchangeCredit, setExchangeCredit] = useState<ExchangeCreditSelection | null>(null);
-  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const order = useOrderInHand();
+  const { lines, setLines, customerId, couponCode, exchangeCredit, selected } = order;
   const [view, setView] = useState<RegisterView>('products');
   const [keypadMode, setKeypadMode] = useViewMode(KEYPAD_MODES, 'shown', 'number-pad');
   /** A way to pay asked for while the prices were still loading. */
   const [payNext, setPayNext] = useState<{ readonly method?: PayWith | undefined } | null>(null);
   const [panel, setPanel] = useState<SellPanel | null>(null);
-  const [confirming, setConfirming] = useState<Confirm | null>(null);
+  const [confirming, setConfirming] = useState<SellConfirming | null>(null);
   const [clearKey, setClearKey] = useState(0);
   const [offlinePendingCount, setOfflinePendingCount] = useOfflinePending(registerId);
   const kitchen = useKitchenOrder({
@@ -131,7 +120,7 @@ export default function SellPage({
     registerId,
     customerId,
     lines,
-    cartDiscount,
+    cartDiscount: order.discount,
     couponCode,
     companyCurrency,
   });
@@ -158,6 +147,7 @@ export default function SellPage({
   } = pricing;
   const money = (n: number) => formatMoney(n, currency || undefined);
   const paying = panel?.kind === 'pay';
+  const covered = panel !== null || confirming !== null;
 
   const pickTill = (next: ErpRecord) => {
     if (typeof next.id !== 'string') return;
@@ -181,6 +171,8 @@ export default function SellPage({
   const setQuantity = (key: string, quantity: number) =>
     setLines((current) => setLineQuantity(current, key, quantity));
   const removeLine = useLineRemoval({
+    order: order.generation,
+    covered,
     lines,
     amountOf: (line) => {
       const at = lines.indexOf(line);
@@ -189,16 +181,17 @@ export default function SellPage({
     onLines: setLines,
     onNeedsManager: (key) => setPanel({ kind: 'line', key, askRemoval: true }),
   });
-  // The number pad acts on the line picked last; without one, on the last line rung up.
-  const selected = lines.find((l) => l.key === selectedKey) ?? lines.at(-1) ?? null;
   const keypad = useLineKeypad({
     line: selected,
     onQuantity: setQuantity,
-    onRemove: (key) => void removeLine(key),
+    onRemove: (key) => {
+      order.setSelectedKey(key);
+      void removeLine(key);
+    },
   });
   const select = (key: string) => {
     keypad.reset();
-    setSelectedKey(key);
+    order.setSelectedKey(key);
   };
   const add = (item: ScannedItem) => {
     const line = cartLineOf(item);
@@ -212,29 +205,16 @@ export default function SellPage({
     void recordPosProductClick(line.productId);
   };
   const clearCart = () => {
-    setSaleGeneration((value) => value + 1);
-    setLines([]);
-    setCartDiscount(null);
-    setCustomerId('');
-    setCouponCode('');
-    setExchangeCredit(null);
+    order.replace(null);
     setPayNext(null);
-    setSelectedKey(null);
     setView('products');
     keypad.reset();
     kitchen.restore();
     focusSearch();
   };
-  // A resumed cart replaces the whole sale in hand: nothing of the last one rides along.
   const resumeCart = (cart: ParkedCart) => {
-    setSaleGeneration((value) => value + 1);
-    setLines(cart.lines);
-    setCartDiscount(cart.discount);
-    setCustomerId(cart.customerId);
-    setCouponCode(cart.couponCode ?? '');
-    setExchangeCredit(null);
+    order.replace(cart);
     setPayNext(null);
-    setSelectedKey(null);
     keypad.reset();
     kitchen.restore(cart);
   };
@@ -246,7 +226,7 @@ export default function SellPage({
     totals,
     customerId,
     customerName: shopperName,
-    cartDiscount,
+    cartDiscount: order.discount,
     appliedPromotions,
     couponCode,
     couponDiscount,
@@ -279,9 +259,10 @@ export default function SellPage({
     sessionId: session ? String(session.id ?? '') : '',
     draft: {
       lines,
-      discount: cartDiscount,
+      discount: order.discount,
       customerId,
       couponCode,
+      exchangeCredit,
       table: kitchen.table,
       ticketIds: kitchen.ticketIds,
     },
@@ -314,11 +295,12 @@ export default function SellPage({
     sessionId: session ? String(session.id ?? '') : '',
     sale: {
       lines,
-      discount: cartDiscount,
+      discount: order.discount,
       customerId,
       customerName: shopperName,
       total: totals?.total ?? 0,
       couponCode,
+      exchangeCredit,
       table: kitchen.table,
       ticketIds: kitchen.ticketIds,
     },
@@ -328,11 +310,17 @@ export default function SellPage({
   });
 
   const { lookupTyped } = useScanToSale({
-    saleKey: `${registerId}:${saleGeneration}`,
-    enabled: !!session && panel === null && confirming === null && !parking.busy,
+    saleKey: `${registerId}:${order.generation}`,
+    enabled: !!session && !covered && !parking.busy,
+    covered: !!session && covered,
+    makeWay: () => {
+      if (!paying || !receipt) return false;
+      newSale();
+      return true;
+    },
     onItem: add,
-    onCustomer: setCustomerId,
-    onCoupon: setCouponCode,
+    onCustomer: order.changeCustomer,
+    onCoupon: order.setCouponCode,
     onScanned: () => setClearKey((n) => n + 1),
   });
 
@@ -343,6 +331,13 @@ export default function SellPage({
   };
   const openPay = (method?: PayWith) => {
     if (lines.length === 0) return;
+    if (selected && keypad.pending !== null) {
+      toast.push(
+        `How many ${selected.name}? Type a number, or delete once more to take it off.`,
+        'warn',
+      );
+      return;
+    }
     keypad.reset();
     if (priced) takePayment(method);
     else if (!problem) setPayNext({ method });
@@ -356,14 +351,14 @@ export default function SellPage({
       takePayment(payNext.method);
     }
   });
-  useTillKeys(!!session && panel === null && confirming === null && !parking.busy, {
+  useTillKeys(!!session && !covered && !parking.busy, {
     onPay: () => openPay(),
     onPark: () => void parking.park(),
   });
   // The usual products are read once per sale, so the tiles do not move while one is rung up.
   const usual = useMemo(
-    () => (saleGeneration >= 0 ? oftenSold(registerId) : []),
-    [registerId, saleGeneration],
+    () => (order.generation >= 0 ? oftenSold(registerId) : []),
+    [registerId, order.generation],
   );
   const inCart = useMemo(() => quantitiesByProduct(lines), [lines]);
 
@@ -375,17 +370,14 @@ export default function SellPage({
         panel={panel}
         session={session}
         lines={lines}
-        cartDiscount={cartDiscount}
+        cartDiscount={order.discount}
         customerId={customerId}
         exchangeCredit={exchangeCredit}
         selectedTable={kitchen.table}
         pricing={pricing}
         checkout={checkout}
         money={money}
-        onStartExchange={(credit) => {
-          setExchangeCredit(credit);
-          if (credit.customerId) setCustomerId(credit.customerId);
-        }}
+        onStartExchange={order.startExchange}
         onSelectTable={kitchen.setTable}
         onClearTable={() => kitchen.setTable(null)}
         onOpenPayShare={(shareAmount) => {
@@ -393,9 +385,7 @@ export default function SellPage({
           checkout.startPayment();
           setPanel({ kind: 'pay', initialAmount: shareAmount.toFixed(decimals) });
         }}
-        onLineChange={(oldKey, next) =>
-          setLines((current) => replaceCartLine(current, oldKey, next))
-        }
+        onLineChange={order.changeLine}
         onLineRemove={(key) => {
           setQuantity(key, 0);
           focusSearch();
@@ -406,7 +396,7 @@ export default function SellPage({
         }}
         onQuantity={setQuantity}
         stockOf={stockOf}
-        onCartDiscount={setCartDiscount}
+        onCartDiscount={order.setDiscount}
         online={online}
         tips={tipsOn}
         giftCards={giftCardsOn}
@@ -424,21 +414,12 @@ export default function SellPage({
         }}
         onOfflineCount={setOfflinePendingCount}
       />
-      <ConfirmDialog
-        open={confirming !== null}
-        title={confirming?.kind === 'drop' ? 'Discard this parked cart?' : 'Clear the cart?'}
-        body={
-          confirming?.kind === 'drop'
-            ? `${parkedTitle(confirming.cart)} is removed from the parked carts for good.`
-            : 'Every line, the discount, and the customer come off this sale.'
-        }
-        confirmLabel={confirming?.kind === 'drop' ? 'Discard' : 'Clear cart'}
+      <SellConfirm
+        confirming={confirming}
+        hasExchange={exchangeCredit !== null}
         restoreFocusTo={searchRef}
-        onConfirm={() => {
-          if (confirming?.kind === 'drop') void parking.drop(confirming.cart.id);
-          else clearCart();
-          setConfirming(null);
-        }}
+        onDrop={(cart) => void parking.drop(cart.id)}
+        onClear={clearCart}
         onClose={() => setConfirming(null)}
       />
     </>
@@ -533,10 +514,14 @@ export default function SellPage({
         <ProductSearch
           onPick={add}
           category={category}
-          onCategory={setCategory}
+          onCategory={(id) => {
+            setCategory(id);
+            // The category box (a shop with many) would keep the next scan to itself.
+            if (isTypingTarget(document.activeElement)) focusSearch();
+          }}
           inputRef={searchRef}
           clearKey={clearKey}
-          scannerReady={panel === null && confirming === null}
+          scannerReady={!covered}
           stockByProduct={stockByProduct}
           stockByVariant={stockByVariant}
           inCart={inCart}
@@ -551,7 +536,7 @@ export default function SellPage({
           units={units}
           stockOf={stockOf}
           totals={totals}
-          cartDiscount={cartDiscount}
+          cartDiscount={order.discount}
           customerId={customerId}
           exempt={exempt}
           loyalty={loyalty}
@@ -576,9 +561,15 @@ export default function SellPage({
               : null
           }
           onSelect={select}
-          onCustomer={setCustomerId}
-          onCoupon={setCouponCode}
-          onClearExchange={() => setExchangeCredit(null)}
+          onCustomer={(id) => {
+            order.changeCustomer(id);
+            focusSearch();
+          }}
+          onCoupon={(code) => {
+            order.setCouponCode(code);
+            focusSearch();
+          }}
+          onClearExchange={() => order.setExchangeCredit(null)}
           onQuantity={setQuantity}
           onRemoveLine={(key) => void removeLine(key)}
           onMeasure={(key) => setPanel({ kind: 'weigh-line', key })}

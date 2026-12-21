@@ -1,7 +1,15 @@
 // @vitest-environment happy-dom
 import { useState } from 'react';
-import { act, renderHook, cleanup, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useSaleParking } from '../lib/useSaleParking';
 import { useScanToSale } from './useScanToSale';
 import type { CartLine } from '../lib/cart';
@@ -320,4 +328,98 @@ it('finds a scale label by the product barcode stored without a weight', async (
     '2011662000008',
   ]);
   expect(onItem.mock.calls[0]?.[0]).toMatchObject({ quantity: 0.25 });
+});
+
+it('puts a scale label’s weight in the unit the product is priced in', async () => {
+  mocks.lookup.mockResolvedValue({ matches: [] });
+  mocks.lookup
+    .mockResolvedValueOnce({ matches: [] })
+    .mockResolvedValueOnce({ matches: [{ entityType: 'product', entityId: 'p1' }] });
+  mocks.entity.mockResolvedValue({ id: 'p1', name: 'Saffron', unit_of_measure: 'g' });
+  const onItem = vi.fn();
+  renderHook(() =>
+    useScanToSale({ enabled: true, onItem, onCustomer: vi.fn(), onScanned: vi.fn() }),
+  );
+  act(() => mocks.scan?.('2011662002507'));
+  await waitFor(() => expect(onItem).toHaveBeenCalled());
+  expect(onItem.mock.calls[0]?.[0]).toMatchObject({ quantity: 250 });
+});
+
+describe('a scan while a panel is open', () => {
+  /** What a scanner does: types the code into whatever has focus, then presses Enter. */
+  const scanInto = (target: HTMLElement, code: string) => {
+    let entered = true;
+    act(() => {
+      for (const key of [...code, 'Enter']) {
+        const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+        const allowed = target.dispatchEvent(event);
+        if (key === 'Enter') entered = allowed;
+        else if (allowed && target instanceof HTMLInputElement) {
+          fireEvent.input(target, { target: { value: target.value + key } });
+        }
+      }
+    });
+    return entered;
+  };
+
+  function Panel({ onItem, receipt }: { onItem: (item: PickedItem) => void; receipt: boolean }) {
+    const [open, setOpen] = useState(true);
+    const [amount, setAmount] = useState('20');
+    const [code, setCode] = useState('');
+    useScanToSale({
+      enabled: !open,
+      covered: open,
+      makeWay: () => {
+        if (receipt) setOpen(false);
+        return receipt;
+      },
+      onItem,
+      onCustomer: vi.fn(),
+      onScanned: vi.fn(),
+    });
+    return open ? (
+      <>
+        <input
+          aria-label="Cash"
+          inputMode="none"
+          value={amount}
+          onChange={(e) => setAmount(e.target.value)}
+        />
+        <input aria-label="Card number" value={code} onChange={(e) => setCode(e.target.value)} />
+        <button tabIndex={0} type="button">
+          Complete
+        </button>
+      </>
+    ) : null;
+  }
+  const box = (name: string) => screen.getByRole('textbox', { name }) as HTMLInputElement;
+
+  it('takes the code back out of an amount, presses nothing, and says so', () => {
+    const onItem = vi.fn();
+    render(<Panel onItem={onItem} receipt={false} />);
+    expect(scanInto(box('Cash'), '6221234567890')).toBe(false);
+    expect(box('Cash').value).toBe('20');
+    expect(scanInto(screen.getByRole('button', { name: 'Complete' }), '6221234567890')).toBe(false);
+    expect(mocks.toast).toHaveBeenCalledTimes(2);
+    expect(mocks.toast).toHaveBeenCalledWith(expect.stringContaining('was not added'), 'warn');
+    expect(mocks.lookup).not.toHaveBeenCalled();
+    expect(onItem).not.toHaveBeenCalled();
+  });
+
+  it('leaves a code scanned into a box that takes one', () => {
+    render(<Panel onItem={vi.fn()} receipt={false} />);
+    expect(scanInto(box('Card number'), 'GC-12345')).toBe(true);
+    expect(box('Card number').value).toBe('GC-12345');
+    expect(mocks.toast).not.toHaveBeenCalled();
+  });
+
+  it('starts the next sale with the item scanned on a finished one', async () => {
+    mocks.lookup.mockResolvedValue({ matches: [{ entityType: 'product', entityId: 'p1' }] });
+    const onItem = vi.fn();
+    render(<Panel onItem={onItem} receipt />);
+    expect(scanInto(screen.getByRole('button', { name: 'Complete' }), '6221234567890')).toBe(false);
+    await waitFor(() => expect(onItem).toHaveBeenCalledTimes(1));
+    expect(mocks.lookup).toHaveBeenCalledWith('6221234567890');
+    expect(mocks.toast).not.toHaveBeenCalled();
+  });
 });

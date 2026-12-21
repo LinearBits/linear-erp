@@ -299,4 +299,35 @@ describe('ProductSearch', () => {
     await new Promise((r) => setTimeout(r, 50));
     expect(onPick).not.toHaveBeenCalled();
   });
+
+  it('keeps a picked result in place, so a second tap adds it again', async () => {
+    vi.mocked(listEntities).mockImplementation(async (entity, options) => {
+      if (entity !== 'Product') return { items: [], total: 0 };
+      const items = options?.q
+        ? [{ id: 'mug', name: 'Mug', price: 2 }]
+        : [
+            { id: 'tea', name: 'Tea', price: 3 },
+            { id: 'mug', name: 'Mug', price: 2 },
+          ];
+      return { items, total: items.length };
+    });
+    const onPick = vi.fn();
+    render(
+      <ProductSearch onPick={onPick} category="" onCategory={vi.fn()} clearKey={0} scannerReady />,
+    );
+    const box = screen.getByRole('searchbox', { name: 'Search products' }) as HTMLInputElement;
+    await screen.findByRole('button', { name: /Tea/ });
+    fireEvent.change(box, { target: { value: 'Mug' } });
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Tea/ })).toBeNull());
+    fireEvent.click(await screen.findByRole('button', { name: /Mug/ }));
+    await waitFor(() => expect(onPick).toHaveBeenCalledTimes(1));
+    expect(box.value).toBe('');
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    const only = screen.getByRole('button', { name: /Mug/ }) as HTMLButtonElement;
+    expect(screen.queryByRole('button', { name: /Tea/ })).toBeNull();
+    expect(only.disabled).toBe(false);
+    fireEvent.click(only);
+    await waitFor(() => expect(onPick).toHaveBeenCalledTimes(2));
+    await screen.findByRole('button', { name: /Tea/ }, { timeout: 2500 });
+  });
 });

@@ -178,10 +178,17 @@ export function ProductSearch({
   const categories = useCategories();
   const [browse, setBrowse] = useViewMode(BROWSE_MODES, 'tiles', 'products-view');
 
+  /** Results picked since the last keystroke. They stay put a moment after each, so a second
+   * tap adds the same product and not the one that takes its place. */
+  const [picks, setPicks] = useState(0);
+  const holding = picks > 0 && text === '' && query !== '';
   useEffect(() => {
-    const timer = window.setTimeout(() => setQuery(text.trim()), 200);
+    const timer = window.setTimeout(
+      () => setQuery(text.trim()),
+      picks > 0 && text === '' ? 1200 : 200,
+    );
     return () => window.clearTimeout(timer);
-  }, [text]);
+  }, [text, picks]);
   useEffect(() => {
     if (clearKey > 0) setText('');
   }, [clearKey]);
@@ -225,7 +232,7 @@ export function ProductSearch({
     }
   }, [page, pageCount, pageKey, results.data, results.loading, results.error]);
   /** The list on screen answers what is typed: not an earlier search still being replaced. */
-  const settled = query === text.trim() && !results.loading;
+  const settled = (holding || query === text.trim()) && !results.loading;
   /** Enter pressed before its results arrived: what was typed, picked once they do. */
   const enterFor = useRef<string | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -243,6 +250,7 @@ export function ProductSearch({
     if (variants.length > 0) return setChoosing({ product, variants });
     onPick({ product, variant: null });
     setText('');
+    if (query) setPicks((n) => n + 1);
   };
   const pick = async (product: ErpRecord) => {
     const id = String(product.id ?? '');
@@ -380,6 +388,7 @@ export function ProductSearch({
             value={text}
             onChange={(value) => {
               setCursor(null);
+              setPicks(0);
               setText(value);
             }}
             slashFocus
@@ -387,7 +396,10 @@ export function ProductSearch({
             autoComplete="off"
             data-pos-scan=""
             size="lg"
-            onClear={() => setText('')}
+            onClear={() => {
+              setPicks(0);
+              setText('');
+            }}
             className="min-w-0 flex-1"
             onKeyDown={(e) => {
               const first = products[0];

@@ -39,6 +39,16 @@ it('takes grams from the number pad and says what they come to', () => {
   expect(onApply).toHaveBeenCalledWith(0.175);
 });
 
+it('reads grams typed in Arabic digits, and no fraction of one', () => {
+  const onApply = show();
+  const box = screen.getByRole('textbox', { name: 'Amount in g' });
+  fireEvent.change(box, { target: { value: '0.5' } });
+  expect(screen.getByRole('button', { name: 'Add to the order' })).toHaveProperty('disabled', true);
+  fireEvent.change(box, { target: { value: '٢٥٠' } });
+  fireEvent.click(screen.getByRole('button', { name: /Add 250 g/ }));
+  expect(onApply).toHaveBeenCalledWith(0.25);
+});
+
 it('weighs out an amount of money', () => {
   const onApply = show();
   fireEvent.click(screen.getByRole('button', { name: 'EGP worth' }));

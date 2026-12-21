@@ -28,6 +28,7 @@ function PayButton({
 }) {
   return (
     <button
+      tabIndex={0}
       type="button"
       disabled={disabled}
       aria-busy={busy || undefined}
