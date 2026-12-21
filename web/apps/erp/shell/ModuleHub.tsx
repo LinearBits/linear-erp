@@ -24,7 +24,7 @@ import { ErpPage, ErpPanel } from '@erp/components/ErpPage';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { StatusMix } from '@erp/components/charts/StatusMix';
 import { ErpScreenLink } from './ErpScreenLink';
-import { moduleScreens, savedScreenAvailable, type ErpScreenEntry } from './screens';
+import { moduleScreens, screenCreateHref, type ErpScreenEntry } from './screens';
 
 const TONE_CHIP = {
   neutral: 'default',
@@ -64,12 +64,7 @@ function SurfaceTile({
   const { canViewPage } = useErpViewerAccess();
   const enabled = useErpBootstrap().data?.enabledModules;
   const counts = useSurfaceCounts(surface, { enabled: live });
-  const createPath = surface.createPage && erpModulePath(screen.module.id, surface.createPage);
-  const mayCreate =
-    can(`${surface.resource}:create`) &&
-    (createPath
-      ? savedScreenAvailable(screen.module, createPath, can, enabled, canViewPage)
-      : surface.allowCreate === true);
+  const createHref = screenCreateHref(screen, can, enabled, canViewPage);
   const statuses = counts.data?.statuses ?? [];
   return (
     <li
@@ -112,9 +107,9 @@ function SurfaceTile({
               )}
             </span>
           )}
-          {compact && mayCreate && (
+          {compact && createHref && (
             <Link
-              to={createPath || `${screen.to}?new=1`}
+              to={createHref}
               aria-label={`New ${nounInSentence(surface.noun)}`}
               title={`New ${nounInSentence(surface.noun)}`}
               className={cn(
@@ -170,9 +165,9 @@ function SurfaceTile({
           <RefreshButton label="Retry counts" loading={counts.loading} onClick={counts.reload} />
         </div>
       )}
-      {!compact && mayCreate && (
+      {!compact && createHref && (
         <Link
-          to={createPath || `${screen.to}?new=1`}
+          to={createHref}
           className={cn(
             chromeText.xs,
             focusRing,

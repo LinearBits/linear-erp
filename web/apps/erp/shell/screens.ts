@@ -17,6 +17,20 @@ export interface ErpScreenEntry<E extends ErpEntityMenu = ErpEntityMenu> {
   readonly surface?: E | undefined;
 }
 
+/** What a business adds most days, offered first from outside the record's own module. */
+export const EVERYDAY_SCREENS: readonly string[] = [
+  '/erp/customers/directory',
+  '/erp/catalog/products',
+  '/erp/purchasing/orders',
+  '/erp/finance/expenses',
+  '/erp/collaboration/tasks',
+  '/erp/support/tickets',
+  '/erp/bookings/appointments',
+  '/erp/purchasing/suppliers',
+  '/erp/hr/employees',
+  '/erp/collaboration/projects',
+];
+
 type Can = (permission: string | undefined) => boolean;
 type CanViewPage = (module: ErpModuleMenu, page: ErpPageMenu) => boolean;
 
@@ -74,6 +88,19 @@ export function savedScreenAvailable(
     can(`${surface.resource}:view`) &&
     areBackendCodesEnabled(surface.backendModules, enabled),
   );
+}
+
+/** Where a surface's "New" goes: its own create page, else the form on its table. */
+export function screenCreateHref(
+  { surface, module, href }: ErpScreenEntry,
+  can: Can,
+  enabled: ReadonlySet<string> | undefined,
+  canViewPage?: CanViewPage,
+): string | undefined {
+  if (!surface || !can(`${surface.resource}:create`)) return undefined;
+  if (!surface.createPage) return surface.allowCreate === true ? `${href}?new=1` : undefined;
+  const page = erpModulePath(module.id, surface.createPage);
+  return savedScreenAvailable(module, page, can, enabled, canViewPage) ? page : undefined;
 }
 
 function parentSegments(screen: ErpScreenRef): string[] {

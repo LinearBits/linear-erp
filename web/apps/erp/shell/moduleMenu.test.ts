@@ -3,7 +3,7 @@ import type { ErpModuleMenu } from '@erp/kit/moduleMenu';
 import { launcherApps, lockedLauncherApps } from './launcherApps';
 import { ERP_MENU, ERP_MODULE_MENUS } from './moduleMenu';
 import { ERP_MODULES } from './moduleRegistry';
-import { searchScreens } from './screens';
+import { EVERYDAY_SCREENS, screenCreateHref, searchScreens } from './screens';
 
 const VIEWERS = {
   owner: () => true,
@@ -45,7 +45,8 @@ describe('ERP menu', () => {
         hint: screen.hint,
         hue: screen.hue,
         module: screen.module.id,
-        create: screen.surface?.allowCreate && `${screen.surface.resource} ${screen.surface.noun}`,
+        create:
+          screen.surface && `${screenCreateHref(screen, can, undefined)} ${screen.surface.noun}`,
       }));
     for (const query of ['', 'invoice', 'stock', 'settings']) {
       expect(screens(ERP_MENU, query)).toEqual(screens(ERP_MODULES, query));
@@ -62,5 +63,18 @@ describe('ERP menu', () => {
     expect(launcherApps(ERP_MENU, viewer)).toEqual(launcherApps(ERP_MODULES, viewer));
     const locked = { ...viewer, needsCompanyWorkspace: () => true };
     expect(lockedLauncherApps(ERP_MENU, locked)).toEqual(lockedLauncherApps(ERP_MODULES, locked));
+  });
+
+  it('can create each everyday record, on its own page where it has one', () => {
+    const all = () => true;
+    const creates = new Map(
+      searchScreens(ERP_MENU, all, undefined, '').map((screen) => [
+        screen.href,
+        screenCreateHref(screen, all, undefined),
+      ]),
+    );
+    for (const href of EVERYDAY_SCREENS) expect(creates.get(href), href).toBeTruthy();
+    expect(creates.get('/erp/purchasing/orders')).toBe('/erp/purchasing/new-order');
+    expect(creates.get('/erp/catalog/products')).toBe('/erp/catalog/products?new=1');
   });
 });
