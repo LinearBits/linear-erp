@@ -1,0 +1,27 @@
+import { describe, expect, it } from 'vitest';
+import { formatMeasure, lineQuantityLabel, measuredUnit, quantityWorth } from './measured';
+
+const kg = measuredUnit('kg')!;
+
+describe('measured units', () => {
+  it('knows weight, volume, and length, however the catalog writes them', () => {
+    expect(measuredUnit(' KG ')?.id).toBe('kg');
+    expect(measuredUnit('كجم')?.id).toBe('kg');
+    expect(measuredUnit('Units')).toBeNull();
+    expect(measuredUnit('constructor')).toBeNull();
+    expect(measuredUnit(undefined)).toBeNull();
+  });
+
+  it('says less than one in the small unit', () => {
+    expect(formatMeasure(0.25, kg)).toBe('250 g');
+    expect(formatMeasure(1.25, kg)).toBe('1.25 kg');
+    expect(lineQuantityLabel({ quantity: 0.0625, unit: 'kg' })).toBe('62.5 g');
+    expect(lineQuantityLabel({ quantity: 3 })).toBe('3');
+  });
+
+  it('turns money into a weight, and gives nothing without a price', () => {
+    expect(quantityWorth(100, 600)).toBe(0.167);
+    expect(quantityWorth(100, 0)).toBe(0);
+    expect(quantityWorth(100, undefined)).toBe(0);
+  });
+});

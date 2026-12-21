@@ -44,6 +44,8 @@ export interface CartLine {
   readonly categoryId?: string | undefined;
   readonly name: string;
   readonly quantity: number;
+  /** The unit a weighed, poured, or cut line is measured in (`measured.ts`); absent for pieces. */
+  readonly unit?: string | undefined;
   readonly tax: TaxSettings | null;
   readonly discount?: LineDiscount | null | undefined;
   /** The cashier's note on the line (prints under it on the receipt). */
@@ -341,8 +343,14 @@ export function setLineQuantity(
     : lines.map((l) => (l.key === key ? { ...l, quantity: qty } : l));
 }
 
-export function itemsInCart(lines: readonly Pick<CartLine, 'quantity'>[]): number {
-  return lines.reduce((sum, l) => sum + l.quantity, 0);
+/** How many items the cart holds: a weighed line is one item, whatever it weighs. */
+export function itemsInCart(
+  lines: readonly { readonly quantity: number; readonly unit?: string | undefined }[],
+): number {
+  return lines.reduce(
+    (sum, l) => sum + (l.unit || !Number.isInteger(l.quantity) ? 1 : l.quantity),
+    0,
+  );
 }
 
 /**

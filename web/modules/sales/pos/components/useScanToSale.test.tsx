@@ -304,3 +304,20 @@ it('leaves a typed code for a product with variants to the search', async () => 
   expect(onItem).not.toHaveBeenCalled();
   expect(mocks.toast).not.toHaveBeenCalled();
 });
+
+it('finds a scale label by the product barcode stored without a weight', async () => {
+  mocks.lookup
+    .mockResolvedValueOnce({ matches: [] })
+    .mockResolvedValueOnce({ matches: [{ entityType: 'product', entityId: 'p1' }] });
+  const onItem = vi.fn();
+  renderHook(() =>
+    useScanToSale({ enabled: true, onItem, onCustomer: vi.fn(), onScanned: vi.fn() }),
+  );
+  act(() => mocks.scan?.('2011662002507'));
+  await waitFor(() => expect(onItem).toHaveBeenCalled());
+  expect(mocks.lookup.mock.calls.map(([code]) => code as string)).toEqual([
+    '2011662002507',
+    '2011662000008',
+  ]);
+  expect(onItem.mock.calls[0]?.[0]).toMatchObject({ quantity: 0.25 });
+});

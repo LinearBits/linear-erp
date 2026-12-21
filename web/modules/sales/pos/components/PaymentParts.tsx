@@ -1,10 +1,11 @@
 import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { Banknote, CheckCircle2, CreditCard, Gift, Repeat, Sparkles, Wallet } from 'lucide-react';
 import { Btn, chromeText, cn, Field, TextInput } from '@linearbits/sdk/ui';
-import { formatMoney, formatQuantity } from '@erp/kit/format';
+import { formatMoney } from '@erp/kit/format';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { Segments } from '@erp/components/Segments';
 import { parseAmount, roundMoney } from '../lib/checkout';
+import { lineQuantityLabel } from '../lib/measured';
 import { verifyGiftCard, type VerifiedGiftCard } from '../lib/posApi';
 import type { TenderEntry } from '../lib/tender';
 import { PrintedReceipt } from './PrintedReceipt';
@@ -126,19 +127,23 @@ export function ReceiptView({
   const money = (n: number) => formatMoney(n, currency || undefined);
   return (
     <div className="flex flex-col gap-4">
-      <p
+      <div
         role="status"
-        className={cn(
-          chromeText.sm,
-          'flex items-center gap-2 rounded-md border border-good/40 bg-goodbg px-3 py-2 text-good',
-        )}
+        className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-[var(--radius)] border border-good/40 bg-goodbg px-4 py-3 text-good"
       >
-        <CheckCircle2 aria-hidden="true" className="size-4" />
-        Sale {receipt.invoiceNumber || 'booked'}
+        <span className={cn(chromeText.sm, 'inline-flex items-center gap-2 font-medium')}>
+          <CheckCircle2 aria-hidden="true" className="size-4" />
+          Sale {receipt.invoiceNumber || 'booked'}
+        </span>
         {receipt.change > 0 && (
-          <span className="ms-auto font-semibold tabular-nums">Change {money(receipt.change)}</span>
+          <span className="ms-auto text-end">
+            <span className={cn(chromeText.xs, 'block')}>Change to give back</span>
+            <strong className="block text-3xl leading-tight font-semibold tabular-nums">
+              {money(receipt.change)}
+            </strong>
+          </span>
         )}
-      </p>
+      </div>
       {extra}
       {receipt.saleId && (
         <Segments<'summary' | 'printed'>
@@ -160,7 +165,12 @@ export function ReceiptView({
             {receipt.lines.map((line, i) => (
               <Row
                 key={i}
-                label={`${formatQuantity(line.quantity)} × ${line.name}`}
+                label={
+                  <>
+                    {`${lineQuantityLabel(line)} × `}
+                    <bdi>{line.name}</bdi>
+                  </>
+                }
                 value={money(line.amount)}
               />
             ))}

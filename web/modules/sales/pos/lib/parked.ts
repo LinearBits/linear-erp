@@ -1,6 +1,7 @@
 import type { TaxSettings } from './checkout';
 import type { CartDiscount, CartLine, CartModifier, GiftCardSale, LineDiscount } from './cart';
 import { GIFT_CARD_PRODUCT_ID, GIFT_CARD_TAX, normalizeCardNumber } from './giftCardSale';
+import { measuredUnit } from './measured';
 
 /**
  * Parked carts (linear-erp terminal "hold / recall"): a cart put aside on one
@@ -125,6 +126,7 @@ function parseLine(raw: unknown): CartLine | null {
   }
   const variantId = text(row['variantId']) || undefined;
   const categoryId = text(row['categoryId']) || undefined;
+  const unit = measuredUnit(row['unit'])?.id;
   const modifiers = parseModifiers(row['modifiers']);
   const course = parseCourse(row['course']);
   const seatRaw = finite(row['seatNumber']);
@@ -145,6 +147,7 @@ function parseLine(raw: unknown): CartLine | null {
     ...(categoryId ? { categoryId } : {}),
     name: text(row['name']) || 'Item',
     quantity,
+    ...(unit ? { unit } : {}),
     tax: parseTax(row['tax']),
     discount: parseLineDiscount(row['discount']),
     note: text(row['note']) || undefined,
