@@ -30,7 +30,11 @@ export function ErpHomePulse({
     >
       <header className="flex flex-wrap items-center justify-between gap-2">
         <h2 id={id} className="heading-meta flex items-center gap-1.5 text-foreground-light">
-          <Icon aria-hidden="true" className="size-3.5 shrink-0 text-foreground-lighter" strokeWidth={1.5} />
+          <Icon
+            aria-hidden="true"
+            className="size-3.5 shrink-0 text-foreground-lighter"
+            strokeWidth={1.5}
+          />
           {title}
         </h2>
         <ErpScreenLink

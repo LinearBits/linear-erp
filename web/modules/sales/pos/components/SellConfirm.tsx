@@ -3,7 +3,8 @@ import { ConfirmDialog } from '@erp/components/Sheet';
 import { parkedTitle, type ParkedCart } from '../lib/parked';
 
 export type SellConfirming =
-  { readonly kind: 'clear' } | { readonly kind: 'drop'; readonly cart: ParkedCart };
+  | { readonly kind: 'clear' }
+  | { readonly kind: 'drop'; readonly cart: ParkedCart };
 
 /** Asks before an order goes for good: the one in hand, or a parked one. */
 export function SellConfirm({

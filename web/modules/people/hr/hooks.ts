@@ -18,7 +18,10 @@ export function useStaff() {
 
 export function useDepartments() {
   const can = useErpCan();
-  return useErpResource(can('department:view') ? 'entity:Department:hr-all' : null, loadDepartments);
+  return useErpResource(
+    can('department:view') ? 'entity:Department:hr-all' : null,
+    loadDepartments,
+  );
 }
 
 export function useLeaveTypeNames() {

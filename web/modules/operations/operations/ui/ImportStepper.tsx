@@ -41,8 +41,7 @@ export function ImportStepper({
               'flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-medium',
               state === 'current' &&
                 'border-border-brand bg-primary-solid text-primary-solid-foreground',
-              state === 'done' &&
-                'border-border-default bg-surface-200 text-foreground',
+              state === 'done' && 'border-border-default bg-surface-200 text-foreground',
               state === 'next' && 'border-border-default bg-surface-75 text-foreground-lighter',
             )}
           >

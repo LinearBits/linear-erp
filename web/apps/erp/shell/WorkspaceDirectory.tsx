@@ -34,7 +34,9 @@ export function WorkspaceDirectory({
       const label = fold([workspace.tenantName, workspace.tenantCode, workspace.host].join(' '));
       if (matches(label)) return [{ workspace, matchedCompanyId: undefined }];
       const companies = workspace.companies.filter((company) =>
-        matches(fold([label, company.name, company.code, company.host, company.currency].join(' '))),
+        matches(
+          fold([label, company.name, company.code, company.host, company.currency].join(' ')),
+        ),
       );
       return companies.length
         ? [{ workspace, matchedCompanyId: companies.length === 1 ? companies[0]?.id : undefined }]

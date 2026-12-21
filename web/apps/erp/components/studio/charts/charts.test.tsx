@@ -47,16 +47,27 @@ describe('studio/charts components', () => {
   });
 
   it('SparkBar renders horizontal and vertical progressbars', () => {
-    const { rerender } = render(<SparkBar value={75} max={100} labelBottom="Stock" labelTop="75%" />);
+    const { rerender } = render(
+      <SparkBar value={75} max={100} labelBottom="Stock" labelTop="75%" />,
+    );
     expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('75');
 
     rerender(<SparkBar type="vertical" value={25} max={50} ariaLabel="Load" />);
-    expect(screen.getByRole('progressbar', { name: 'Load' }).getAttribute('aria-valuemax')).toBe('50');
+    expect(screen.getByRole('progressbar', { name: 'Load' }).getAttribute('aria-valuemax')).toBe(
+      '50',
+    );
   });
 
   it('SingleStat supports clickable drill-down action', () => {
     const onClick = vi.fn();
-    render(<SingleStat icon={<DollarSignIcon />} label="Receivables" value="$12,400" onClick={onClick} />);
+    render(
+      <SingleStat
+        icon={<DollarSignIcon />}
+        label="Receivables"
+        value="$12,400"
+        onClick={onClick}
+      />,
+    );
     fireEvent.click(screen.getByRole('button', { name: /Receivables/i }));
     expect(onClick).toHaveBeenCalledOnce();
   });
@@ -115,20 +126,18 @@ describe('studio/charts components', () => {
   });
 
   it('ThresholdZoneLine collapses runs, detects crossed zone, and renders SVG path', () => {
-    const runs = getThresholdZoneRuns([
-      [10, 20],
-      [10, 20],
-      null,
-      [30, 50],
-    ]);
+    const runs = getThresholdZoneRuns([[10, 20], [10, 20], null, [30, 50]]);
     expect(runs).toEqual([
       { startIndex: 0, endIndex: 1, lower: 10, upper: 20 },
       { startIndex: 3, endIndex: 3, lower: 30, upper: 50 },
     ]);
-    const crossed = getHighestCrossedThresholdZone([5, 12, 15, 25], [
-      { runs: [{ startIndex: 0, endIndex: 3, lower: 10, upper: 20 }] },
-      { runs: [{ startIndex: 0, endIndex: 3, lower: 30, upper: 40 }] },
-    ]);
+    const crossed = getHighestCrossedThresholdZone(
+      [5, 12, 15, 25],
+      [
+        { runs: [{ startIndex: 0, endIndex: 3, lower: 10, upper: 20 }] },
+        { runs: [{ startIndex: 0, endIndex: 3, lower: 30, upper: 40 }] },
+      ],
+    );
     expect(crossed).toBe(0);
 
     const { container } = render(

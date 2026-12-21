@@ -125,7 +125,8 @@ export function DateRangePicker({
 
   return (
     <div ref={rootRef} className={cn('relative inline-block', className)}>
-      <button tabIndex={0}
+      <button
+        tabIndex={0}
         ref={triggerRef}
         type="button"
         disabled={disabled}
@@ -157,7 +158,8 @@ export function DateRangePicker({
           {options.map((option) => {
             const active = option.key === value;
             return (
-              <button tabIndex={0}
+              <button
+                tabIndex={0}
                 key={option.key}
                 type="button"
                 role="menuitemradio"

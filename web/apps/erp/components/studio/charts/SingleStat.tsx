@@ -34,7 +34,11 @@ export function SingleStat({ icon, label, value, href, onClick, className }: Sin
 
   if (href) {
     return (
-      <a href={href} onClick={onClick} className={cn(focusRing, 'group block rounded-[var(--radius)]')}>
+      <a
+        href={href}
+        onClick={onClick}
+        className={cn(focusRing, 'group block rounded-[var(--radius)]')}
+      >
         {inner}
       </a>
     );
@@ -42,7 +46,8 @@ export function SingleStat({ icon, label, value, href, onClick, className }: Sin
 
   if (onClick) {
     return (
-      <button tabIndex={0}
+      <button
+        tabIndex={0}
         type="button"
         onClick={onClick}
         className={cn(focusRing, 'group block w-full rounded-[var(--radius)] text-start')}

@@ -29,7 +29,12 @@ export function DetailSectionHeader({
   className,
 }: DetailSectionHeaderProps) {
   return (
-    <div className={cn('relative flex h-10 min-w-0 flex-1 items-center justify-between gap-3 px-4', className)}>
+    <div
+      className={cn(
+        'relative flex h-10 min-w-0 flex-1 items-center justify-between gap-3 px-4',
+        className,
+      )}
+    >
       <div className="flex min-w-0 items-center gap-2">
         {Icon ? (
           <Icon size={14} strokeWidth={1.5} className="shrink-0 text-ink3" aria-hidden="true" />
@@ -39,7 +44,9 @@ export function DetailSectionHeader({
         <span className={cn(chromeText.sm, 'truncate font-medium text-ink')}>{title}</span>
       </div>
       {summary !== undefined && summary !== null && summary !== '' && (
-        <span className={cn(chromeText.xs, 'truncate text-end font-mono text-ink2')}>{summary}</span>
+        <span className={cn(chromeText.xs, 'truncate text-end font-mono text-ink2')}>
+          {summary}
+        </span>
       )}
     </div>
   );
@@ -85,7 +92,8 @@ export function CollapsibleDetailSection({
 
   return (
     <div className={cn('border-b border-border-default last:border-b-0', className)}>
-      <button tabIndex={0}
+      <button
+        tabIndex={0}
         type="button"
         aria-expanded={isOpen}
         aria-controls={contentId}

@@ -50,7 +50,12 @@ export function ChartHighlightActions({
         className,
       )}
     >
-      <span className={cn(chromeText.tight, 'inline-flex items-center gap-1.5 px-2 font-mono text-ink2')}>
+      <span
+        className={cn(
+          chromeText.tight,
+          'inline-flex items-center gap-1.5 px-2 font-mono text-ink2',
+        )}
+      >
         <span>{start}</span>
         <ArrowRightIcon aria-hidden="true" className="size-3 text-ink3" />
         <span>{end}</span>
@@ -61,7 +66,8 @@ export function ChartHighlightActions({
           typeof action.disabled === 'function' ? action.disabled(ctx) : Boolean(action.disabled);
         const label = typeof action.label === 'function' ? action.label(ctx) : action.label;
         return (
-          <button tabIndex={0}
+          <button
+            tabIndex={0}
             key={action.id}
             type="button"
             disabled={isDisabled}
@@ -77,7 +83,8 @@ export function ChartHighlightActions({
           </button>
         );
       })}
-      <button tabIndex={0}
+      <button
+        tabIndex={0}
         type="button"
         aria-label="Clear selected range"
         onClick={onClear}

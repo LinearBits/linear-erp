@@ -1,5 +1,1 @@
-export {
-  AlertError,
-  formatAlertErrorDiagnostics,
-  type AlertErrorProps,
-} from '@linearbits/sdk/ui';
+export { AlertError, formatAlertErrorDiagnostics, type AlertErrorProps } from '@linearbits/sdk/ui';

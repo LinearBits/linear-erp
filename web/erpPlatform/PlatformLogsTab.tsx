@@ -33,7 +33,10 @@ function sinceIso(win: WindowOption): string | undefined {
 }
 
 function bucketPlatformLogs(
-  rows: readonly { readonly created_at?: string | undefined; readonly action?: string | undefined }[],
+  rows: readonly {
+    readonly created_at?: string | undefined;
+    readonly action?: string | undefined;
+  }[],
   bucketCount = 24,
 ): TimelineBucket[] {
   const stamped: { ms: number; kind: 'ok' | 'warn' | 'err' }[] = [];

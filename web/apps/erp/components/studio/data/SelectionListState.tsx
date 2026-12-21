@@ -49,7 +49,10 @@ export function SelectionListState({
       {isLoading && (
         <div aria-hidden="true" className={cn('flex w-full flex-col gap-1.5 p-2', className)}>
           {Array.from({ length: SKELETON_ROWS[skeletonVariant] }, (_, i) => (
-            <Skeleton key={i} className={skeletonVariant === 'command' ? 'h-6 w-full' : 'h-5 w-full'} />
+            <Skeleton
+              key={i}
+              className={skeletonVariant === 'command' ? 'h-6 w-full' : 'h-5 w-full'}
+            />
           ))}
         </div>
       )}

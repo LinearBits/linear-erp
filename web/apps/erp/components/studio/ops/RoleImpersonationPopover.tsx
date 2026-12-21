@@ -64,7 +64,8 @@ export function RoleImpersonationPopover({
 
   return (
     <div ref={rootRef} className={cn('relative inline-block', className)}>
-      <button tabIndex={0}
+      <button
+        tabIndex={0}
         ref={triggerRef}
         type="button"
         aria-haspopup="menu"
@@ -112,7 +113,8 @@ export function RoleImpersonationPopover({
             {roles.map((role) => {
               const active = role.id === activeRoleId;
               return (
-                <button tabIndex={0}
+                <button
+                  tabIndex={0}
                   key={role.id}
                   type="button"
                   role="menuitemradio"
@@ -134,7 +136,12 @@ export function RoleImpersonationPopover({
                       <p className={cn(chromeText.tight, 'text-ink3')}>{role.description}</p>
                     )}
                   </div>
-                  {active && <CheckIcon aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-accent" />}
+                  {active && (
+                    <CheckIcon
+                      aria-hidden="true"
+                      className="mt-0.5 size-3.5 shrink-0 text-accent"
+                    />
+                  )}
                 </button>
               );
             })}

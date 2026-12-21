@@ -19,7 +19,8 @@ afterEach(() => {
 function BannerSeeder() {
   const { addBanner, dismissBanner } = useBannerStack();
   return (
-    <button tabIndex={0}
+    <button
+      tabIndex={0}
       type="button"
       onClick={() =>
         addBanner({
@@ -77,9 +78,7 @@ describe('studio/feedback components', () => {
   });
 
   it('InformationBox expands and collapses details', () => {
-    render(
-      <InformationBox title="VAT rounding" description="Lines round half-up per tax rate." />,
-    );
+    render(<InformationBox title="VAT rounding" description="Lines round half-up per tax rate." />);
     expect(screen.queryByText(/Lines round half-up/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Expand details' }));
     expect(screen.getByText(/Lines round half-up/)).toBeTruthy();

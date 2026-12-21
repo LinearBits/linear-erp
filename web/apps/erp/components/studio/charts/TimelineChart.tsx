@@ -126,7 +126,8 @@ export function TimelineChart({
           const okPct = (bucket.success / meta.max) * 100;
           const warnPct = (warn / meta.max) * 100;
           const errPct = (err / meta.max) * 100;
-          const inSelection = selLow !== null && selHigh !== null && idx >= selLow && idx <= selHigh;
+          const inSelection =
+            selLow !== null && selHigh !== null && idx >= selLow && idx <= selHigh;
           const tip = `${FMT_FULL.format(new Date(bucket.timestamp))}: ${bucket.success} ok, ${warn} warn, ${err} err`;
           return (
             <div
@@ -135,13 +136,21 @@ export function TimelineChart({
               aria-label={tip}
               title={tip}
               data-selected={inSelection ? '' : undefined}
-              onPointerDown={onSelectRange ? () => {
-                setDragStart(idx);
-                setDragEnd(idx);
-              } : undefined}
-              onPointerEnter={onSelectRange ? () => {
-                if (dragStart !== null) setDragEnd(idx);
-              } : undefined}
+              onPointerDown={
+                onSelectRange
+                  ? () => {
+                      setDragStart(idx);
+                      setDragEnd(idx);
+                    }
+                  : undefined
+              }
+              onPointerEnter={
+                onSelectRange
+                  ? () => {
+                      if (dragStart !== null) setDragEnd(idx);
+                    }
+                  : undefined
+              }
               className={cn(
                 'flex h-full min-w-[2px] flex-1 flex-col justify-end rounded-t-xs transition-colors',
                 inSelection && 'bg-accent/15',
@@ -150,13 +159,22 @@ export function TimelineChart({
               {total > 0 ? (
                 <div className="flex h-full flex-col justify-end gap-px">
                   {err > 0 && (
-                    <span className="w-full rounded-t-xs bg-bad" style={{ height: `${Math.max(4, errPct)}%` }} />
+                    <span
+                      className="w-full rounded-t-xs bg-bad"
+                      style={{ height: `${Math.max(4, errPct)}%` }}
+                    />
                   )}
                   {warn > 0 && (
-                    <span className="w-full bg-warn" style={{ height: `${Math.max(4, warnPct)}%` }} />
+                    <span
+                      className="w-full bg-warn"
+                      style={{ height: `${Math.max(4, warnPct)}%` }}
+                    />
                   )}
                   {bucket.success > 0 && (
-                    <span className="w-full bg-good/80" style={{ height: `${Math.max(4, okPct)}%` }} />
+                    <span
+                      className="w-full bg-good/80"
+                      style={{ height: `${Math.max(4, okPct)}%` }}
+                    />
                   )}
                 </div>
               ) : (

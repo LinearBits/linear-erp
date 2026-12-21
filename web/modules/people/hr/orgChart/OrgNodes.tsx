@@ -119,10 +119,7 @@ const DepartmentNode = memo(function DepartmentNode({ data, selected }: NodeProp
   return (
     <div className={frame(selected, data)} style={SIZE}>
       <Ports />
-      <span
-        aria-hidden="true"
-        className="absolute inset-y-0 start-0 w-1 bg-accent"
-      />
+      <span aria-hidden="true" className="absolute inset-y-0 start-0 w-1 bg-accent" />
       <span
         aria-hidden="true"
         className={cn(

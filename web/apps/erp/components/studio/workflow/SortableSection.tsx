@@ -48,14 +48,22 @@ export function SortableSection({
       data-sortable-id={id}
       draggable={Boolean(onDragStart)}
       onDragStart={onDragStart ? (e) => onDragStart(id, e) : undefined}
-      onDragOver={onDragOver ? (e) => {
-        e.preventDefault();
-        onDragOver(id, e);
-      } : undefined}
-      onDrop={onDrop ? (e) => {
-        e.preventDefault();
-        onDrop(id, e);
-      } : undefined}
+      onDragOver={
+        onDragOver
+          ? (e) => {
+              e.preventDefault();
+              onDragOver(id, e);
+            }
+          : undefined
+      }
+      onDrop={
+        onDrop
+          ? (e) => {
+              e.preventDefault();
+              onDrop(id, e);
+            }
+          : undefined
+      }
       onDragEnd={onDragEnd}
       className={cn(
         'group relative flex w-full min-w-0 items-start gap-2 rounded-[var(--radius)] transition-opacity',
@@ -76,7 +84,8 @@ export function SortableSection({
         </span>
         {onMove && (
           <div className="flex flex-col gap-0.5 opacity-60 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
-            <button tabIndex={0}
+            <button
+              tabIndex={0}
               type="button"
               disabled={!canMoveUp}
               aria-label={`Move ${label} up`}
@@ -88,7 +97,8 @@ export function SortableSection({
             >
               <ArrowUpIcon aria-hidden="true" className="size-3" />
             </button>
-            <button tabIndex={0}
+            <button
+              tabIndex={0}
               type="button"
               disabled={!canMoveDown}
               aria-label={`Move ${label} down`}

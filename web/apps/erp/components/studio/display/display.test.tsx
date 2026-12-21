@@ -35,7 +35,12 @@ describe('studio/display components', () => {
   it('ActionCard renders clickable action button', () => {
     const onClick = vi.fn();
     render(
-      <ActionCard icon={<PlusIcon />} title="Add SKU" description="Create catalog item" onClick={onClick} />,
+      <ActionCard
+        icon={<PlusIcon />}
+        title="Add SKU"
+        description="Create catalog item"
+        onClick={onClick}
+      />,
     );
     fireEvent.click(screen.getByRole('button', { name: /Add SKU/i }));
     expect(onClick).toHaveBeenCalledOnce();

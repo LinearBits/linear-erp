@@ -47,9 +47,9 @@ describe('studio/workflow components', () => {
 
   it('CountdownTimerRadial clamps progress cleanly', () => {
     render(<CountdownTimerRadial progress={140} ariaLabel="Hold timer" />);
-    expect(screen.getByRole('progressbar', { name: 'Hold timer' }).getAttribute('aria-valuenow')).toBe(
-      '100',
-    );
+    expect(
+      screen.getByRole('progressbar', { name: 'Hold timer' }).getAttribute('aria-valuenow'),
+    ).toBe('100');
   });
 
   it('CountdownTimerSpan formats hours, minutes, and seconds', () => {

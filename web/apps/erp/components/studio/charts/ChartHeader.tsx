@@ -179,7 +179,8 @@ export function ChartHeader({
         )}
 
         {onChartStyleChange && (
-          <button tabIndex={0}
+          <button
+            tabIndex={0}
             type="button"
             onClick={() => onChartStyleChange(chartStyle === 'bar' ? 'line' : 'bar')}
             aria-label={`View as ${chartStyle === 'bar' ? 'line' : 'bar'} chart`}
@@ -198,7 +199,8 @@ export function ChartHeader({
         )}
 
         {onToggleMaxValue && (
-          <button tabIndex={0}
+          <button
+            tabIndex={0}
             type="button"
             aria-pressed={showMaxValue}
             onClick={() => onToggleMaxValue(!showMaxValue)}
