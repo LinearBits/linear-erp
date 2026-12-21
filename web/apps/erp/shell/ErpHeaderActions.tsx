@@ -1,0 +1,99 @@
+import { useMemo } from 'react';
+import { ChevronDown, Keyboard, Plus } from 'lucide-react';
+import {
+  PopoverMenuPanel,
+  popoverMenuItemClass,
+  usePopoverMenu,
+} from '@linearbits/design/ui/popoverMenu';
+import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
+import { navigateToAppUrl } from '@/lib/navigation/appRoute';
+import { filterModulesForProductMode } from '@/lib/navigation/productMode';
+import { useAppPathname } from '@/lib/navigation/useAppLocation';
+import { nounInSentence } from '@erp/kit/entity';
+import { useErpBootstrap, useErpCan } from '@erp/hooks/useErpSession';
+import { useErpViewerAccess } from '@erp/hooks/useErpViewerAccess';
+import { ERP_MENU, isErpModuleEnabled } from './moduleMenu';
+import { searchScreens } from './screens';
+
+const MAX_ROWS = 10;
+const ERP_MODULES = filterModulesForProductMode(ERP_MENU, 'erp');
+
+const BUTTON = cn(
+  focusRing,
+  'inline-flex h-[var(--app-header-control)] shrink-0 items-center justify-center gap-1.5 rounded-[var(--studio-control)] px-2 text-[length:var(--studio-nav-font)] font-medium text-ink2 transition-colors hover:bg-panel2 hover:text-ink aria-expanded:bg-panel2 aria-expanded:text-ink motion-reduce:transition-none',
+);
+
+/** "New <record>" for every record the viewer may create, the open module's first. */
+function useCreateActions() {
+  const moduleId = useAppPathname().match(/^\/erp\/([^/]+)/)?.[1];
+  const can = useErpCan();
+  const enabled = useErpBootstrap().data?.enabledModules;
+  const { isGuest, canViewModule, canViewPage } = useErpViewerAccess();
+  return useMemo(() => {
+    if (isGuest) return [];
+    const visible = ERP_MODULES.filter((m) => isErpModuleEnabled(m, enabled) && canViewModule(m));
+    const creates = searchScreens(visible, can, enabled, '', canViewPage).flatMap((screen) =>
+      screen.surface?.allowCreate === true && can(`${screen.surface.resource}:create`)
+        ? [{ href: `${screen.href}?new=1`, noun: screen.surface.noun, module: screen.module }]
+        : [],
+    );
+    const here = creates.filter((create) => create.module.id === moduleId);
+    const elsewhere = creates.filter((create) => create.module.id !== moduleId);
+    return [...here, ...elsewhere].slice(0, MAX_ROWS);
+  }, [can, canViewModule, canViewPage, enabled, isGuest, moduleId]);
+}
+
+/** The ERP's own buttons in the platform header: create a record, and the shortcuts sheet. */
+export function ErpHeaderActions({ onOpenShortcuts }: { readonly onOpenShortcuts: () => void }) {
+  const creates = useCreateActions();
+  const menu = usePopoverMenu({ align: 'right', width: 256 });
+  return (
+    <div className="flex items-center gap-0.5">
+      {creates.length > 0 && (
+        <button
+          ref={menu.anchorRef}
+          type="button"
+          aria-haspopup="menu"
+          aria-expanded={menu.open}
+          aria-controls={menu.open ? menu.panelId : undefined}
+          title="Create a record"
+          onClick={menu.toggle}
+          className={BUTTON}
+        >
+          <Plus aria-hidden="true" className="size-3.5" />
+          New
+          <ChevronDown aria-hidden="true" className="size-3" />
+        </button>
+      )}
+      <button
+        type="button"
+        aria-label="Keyboard shortcuts"
+        aria-keyshortcuts="?"
+        title="Keyboard shortcuts (?)"
+        onClick={onOpenShortcuts}
+        className={BUTTON}
+      >
+        <Keyboard aria-hidden="true" className="size-3.5" />
+      </button>
+      <PopoverMenuPanel menu={menu} role="menu" aria-label="Create a record" className="p-1">
+        {creates.map((create) => (
+          <button
+            key={create.href}
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              menu.close();
+              navigateToAppUrl(create.href);
+            }}
+            className={popoverMenuItemClass()}
+          >
+            <span className="min-w-0 flex-1 truncate">New {nounInSentence(create.noun)}</span>
+            <span className={cn(chromeText.xs, 'max-w-28 shrink-0 truncate text-ink3')}>
+              {create.module.title}
+            </span>
+          </button>
+        ))}
+      </PopoverMenuPanel>
+    </div>
+  );
+}
