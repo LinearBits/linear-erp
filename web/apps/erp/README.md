@@ -2,8 +2,8 @@
 
 The linear-erp tenant frontend, mounted as LinearBits' isolated ERP workspace suite (`/erp` overview, `/erp/workspace` home, mode-scoped `ErpSidebarContent` with `ProductSwitcher` to switch cleanly between Learn, Jobs, and ERP, and workspace onboarding for users without a company workspace yet):
 Learn's design primitives and tokens, Learn's auth, Learn's React Flow setup. The ERP API is the
-in-process runtime mounted by the Pad API (`backend/internal/app/subsystem_erp.go`,
-`backend/erp`), so `/erp` talks to the same origin as the rest of LinearBits.
+in-process runtime (`backend/erp` here, mounted by the host's
+`backend/internal/app/subsystem_erp.go`), so `/erp` talks to the same origin as the rest of LinearBits.
 
 The shared rail is announced as **Workspace sidebar** in Learn, Jobs, and ERP. Its navigation landmark
 is **Workspace apps**, and the phone drawer opens as **Workspace navigation**.
@@ -78,16 +78,16 @@ Resolved sessions are cached for 10 seconds per member. Joining a workspace or c
 
 ## Layers
 
-`SEALED_APPS.erp` in `scripts/lib/layers.mjs` enforces this downward graph:
+`scripts/check-arch.mjs` (`make web-arch`) enforces this graph. Each layer may import those above it in the table:
 
 | Layer         | Holds                                                                                                                                                                                                                     |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `erpPaths.ts` | Canonical `/erp/*` path builders                                                                                                                                                                                          |
-| `kit/`        | Pure ERP helpers: entity formatting, field/sort mirrors, CSV export, saved views                                                                                                                                          |
 | `platform/`   | HTTP: the bridge (`bridgeApi.ts`), the live socket (`wsClient.ts`) and the public site API; the one ERP client (entities, functions, bootstrap), session, `useErpResource` and platform API live in `@erp-platform/api/*` |
+| `kit/`        | Pure ERP helpers: entity formatting, field/sort mirrors, CSV export, saved views                                                                                                                                          |
 | `hooks/`      | Session, permissions, currency, `useErpPrefs`                                                                                                                                                                             |
 | `components/` | ERP screens' building blocks on `@linearbits/sdk/ui`: `ErpPage`, the `PageKit` layout kit, `ViewOptions`, `DataTable`, `Sheet`, `EntityTablePage`                                                                         |
-| `shell/`      | Module registry (discovers `src/modules/*/*/module.ts`), routes, unified `PlatformSidebar`, workspace gate and picker                                                                                                     |
+| `shell/`      | Module registry (discovers `web/modules/*/*/module.ts`), routes, unified `PlatformSidebar`, workspace gate and picker                                                                                                     |
 
 ERP domain modules live in `web/modules/` in this checkout. The host uses `web/src/modules/<domain>/<id>/`, where `<domain>` is the manifest `category` in lower case ([domain map](https://github.com/LinearBits/linear-bits/blob/main/docs/MODULES.md#platform-module-domains)). `web/apps/erp/` never statically imports any module folder, and sibling modules never import one another.
 
@@ -139,7 +139,7 @@ appears automatically. Add existing setup records or shared company settings to
 [`shell/applicationConfiguration.ts`](shell/applicationConfiguration.ts) when they belong in that
 directory. Links resolve against the active suite, enabled apps, and route permissions.
 
-- **Composable suite bundling.** Every manifest declares `suite: ErpSuiteId` (shared with `@linearbits/sdk` and mirrored in `backend/erp/internal/suites/catalog.go`). Set `VITE_ERP_SUITES=commerce,supply` to build only those domain suites (always retaining `kernel`); `viteErpSuites.mts` strips unrequested suites before Rollup/Rolldown module resolution and splits output into `erp-core` plus per-suite `erp-suite-<suite>` chunks holding the suite's manifests; each page keeps its own lazy chunk, so a heavy page loads only when opened.
+- **Composable suite bundling.** Every manifest declares `suite: ErpSuiteId` (shared with `@linearbits/sdk` and mirrored in `backend/internal/suites/catalog.go`). Set `VITE_ERP_SUITES=commerce,supply` to build only those domain suites (always retaining `kernel`); `viteErpSuites.mts` strips unrequested suites before Rollup/Rolldown module resolution and splits output into `erp-core` plus per-suite `erp-suite-<suite>` chunks holding the suite's manifests; each page keeps its own lazy chunk, so a heavy page loads only when opened.
 
 - An **entity surface** is a full screen: search, sort, paging, a detail sheet, and create, edit, and
   delete when the surface allows them and the viewer's permissions grant them. `ref` fields show the
@@ -171,10 +171,10 @@ directory. Links resolve against the active suite, enabled apps, and route permi
 - The list's view state lives in the URL (`?status=&q=&sort=&page=`), and `?record=<id>` opens a
   record's detail sheet, so any filtered list or record is a link. `/` focuses search and `n`
   starts a new record.
-- A **page** is a custom screen under `src/modules/<domain>/<id>/pages/`. Build it from
+- A **page** is a custom screen under `web/modules/<domain>/<id>/pages/`. Build it from
   `@erp/components/*` and the SDK UI kit (`@linearbits/sdk/ui`: buttons, fields, `Card`, `Chip`,
-  `EmptyState`, `Skeleton`, `Pager`, `DataTable`, `Sheet`, `useToast`, `cn`). `check:boundaries`
-  refuses the Learn paths that kit replaces (`sdkImports` in `scripts/lib/layers.mjs`). Read data
+  `EmptyState`, `Skeleton`, `Pager`, `DataTable`, `Sheet`, `useToast`, `cn`). `make web-arch`
+  refuses host imports outside `@/lib`, `@/platform`, `@/design` and `@/shell`. Read data
   with `useErpResource` and call business commands with `callErpFunction`, or use
   `usePlatformHost()` from `@linearbits/sdk` (`workspace`, `viewer`, `can`, `callFunction`,
   `entityApi`, `state`, `notify`), which `shell/ErpLayout.tsx` provides. `host.context.path` and
@@ -202,16 +202,16 @@ directory. Links resolve against the active suite, enabled apps, and route permi
 - A module is listed only when the tenant has one of its `backendModules` enabled (bootstrap
   `plugins`); a page or surface that needs another backend module names it in its own
   `backendModules`. Pages and surfaces are gated by permission, resolved through the ERP's RBAC
-  aliases (`kit/rbacAliases.ts`), so `tip_entries:update` checks the `tipentries` row's `edit`.
+  aliases (`platform/rbacAliases.ts`), so `tip_entries:update` checks the `tipentries` row's `edit`.
 - Take field lists, labels, enum values, and permissions from the linear-erp domain's
-  `defineEntityCrudSchema` configs. `backend/erp/docs/entity-schemas.json` gives every entity's
+  `defineEntityCrudSchema` configs. `backend/docs/entity-schemas.json` gives every entity's
   fields and types.
 
 `shell/moduleRegistry.test.ts` checks every module against the backend: entities and fields exist
 in `entity-schemas.json`, backend module codes exist, and default sorts are in the server's sort
-allowlist. `kit/rbacAliases.ts` and `kit/sortFields.ts` mirror `rbac_catalog.generated.go` and
-`docs/openapi-metadata.json`; their tests fail when the backend changes, and the fix is to
-regenerate the mirror. The list endpoint returns a default projection, so the table always sends
+allowlist. `platform/rbacAliases.ts` registers the aliases in `packages/erp-shared`, which mirror
+`backend/internal/platform/authcore/rbac_catalog.generated.go`, and `kit/sortFields.ts` mirrors
+`backend/docs/openapi-metadata.json`. Their tests fail when the two sides differ. The list endpoint returns a default projection, so the table always sends
 the `fields` it shows and the detail sheet loads the full record.
 
 The workflow designer is built on Learn's React Flow foundation (`@xyflow/react`,
@@ -238,8 +238,8 @@ such as the Big O City paintings.
 
 Static files a module fetches at runtime (fonts, art, data, content) live in
 `web/public/erp-apps/<id>/` and are requested as `/erp-apps/<id>/...`. Everything else
-stays in `modules/<domain>/<id>/`. The résumé parser's NLP API is `ml/services/resume`
-(`make resume-parser-dev`).
+stays in `modules/<domain>/<id>/`. The résumé parser's NLP API is `ml/services/resume` in
+`linear-bits` (`make resume-parser-dev` there).
 
 ### Unified PostgreSQL persistence & cross-module bridges
 
@@ -286,7 +286,7 @@ export and Art. 17 erasure coverage):
 
 The ERP follows Supabase Studio's monochrome architectural language (`styles/erp.css`, imported by `ErpApp.tsx`):
 
-- **Tokens and chrome.** Category hue attributes (`data-erp-hue`, from `kit/hues.ts`) remain as
+- **Tokens and chrome.** Category hue attributes (`data-erp-hue`, from `hueForCategory` in `@linearbits/sdk`) remain as
   semantic hooks, while chrome variables (`--eh`, `--eh-2`, `--eh-grad`, `--eh-soft`,
   `--eh-soft-2`, `--eh-line`, `--eh-ink`) map onto the host's Supabase-aligned neutral surfaces
   (`--studio`, `--dash-sidebar`, `--surface-75/100/200`, `--border-default`) and single restrained

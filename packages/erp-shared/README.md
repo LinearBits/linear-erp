@@ -1,10 +1,28 @@
 # @linearbits/erp-shared
 
-Generated ERP contract tables shared between `@linearbits/sdk` and the embedded Linear ERP backend (`backend/erp/`):
+Generated tables that the ERP's web app and its Go backend must agree on. The LinearBits host mounts this folder as `@linearbits/erp-shared`. It has no `package.json` and is not published.
 
-- `shared/rbac/actionAliases.generated.ts` — canonical RBAC action aliases (`@linearbits/sdk`).
-- `apps/tenants/src/domains/auth/runtime/resources.generated.ts` — canonical RBAC resource aliases (`@linearbits/sdk`).
-- `apps/tenants/src/routePaths.generated.ts` — ERP frontend route registry checked against backend seed pages by `backend/erp/internal/quality/seed_module_route_contract_test.go`.
+| File | Contents | Checked against |
+| --- | --- | --- |
+| `shared/rbac/actionAliases.generated.ts` | Permission action aliases, such as `read` for `view` | `backend/internal/platform/authcore/rbac_catalog.generated.go` |
+| `apps/tenants/src/domains/auth/runtime/resources.generated.ts` | Permission resources and their aliases | `backend/internal/platform/authcore/rbac_catalog.generated.go` |
+| `apps/tenants/src/routePaths.generated.ts` | Page keys and the paths they open | The page keys in the backend's seed data |
+
+## Where they are used
+
+- [`web/apps/erp/platform/rbacAliases.ts`](../../web/apps/erp/platform/rbacAliases.ts) registers the action and resource aliases with `@linearbits/sdk`, so `tip_entries:update` in a module manifest resolves to the permission the server stores.
+- [`backend/internal/quality/seed_module_route_contract_test.go`](../../backend/internal/quality/seed_module_route_contract_test.go) checks that every page in the seed data has a route.
+
+## Changing them
+
+The scripts named in the file headers are not in this repository. Treat the files as fixed contracts. When a permission resource, action or seeded page changes on the server, update the matching entries here in the same change, then run both checks from the repository root:
+
+```bash
+make backend-arch
+npm --prefix ../linear-bits/web run test:erp -- permissions
+```
+
+`permissions.test.ts` compares the aliases with the Go catalog and fails on any difference. The web check needs the [full workspace](../../docs/DEVELOPMENT.md#set-up-the-workspace).
 
 ## License
 

@@ -1,14 +1,16 @@
 # Contributing to LinearBits ERP
 
-Start by reading [README](README.md) and setting up the sibling `../linear-bits` checkout.
+Start with the [README](README.md), then follow [Development](docs/DEVELOPMENT.md) to set up the sibling checkouts. [Architecture](docs/ARCHITECTURE.md) explains the boundaries the checks enforce.
 
 1. Reproduce the issue or describe the behavior you want to change.
 2. Keep module boundaries strict (`make check` enforces Go DAG/layer rules, zero cross-module Go imports, frontend boundary rules, and ML architecture rules).
 3. Verify your changes before opening a pull request:
    - `make check`
-   - `GOWORK=off go -C backend test -short ./...`
-   - From `../linear-bits`: `npm --prefix web run test:erp` and `make erp-arch`
-4. Use synthetic data for test fixtures (for example, RFC 2606 domains such as `example.test` and reserved/fictional phone numbers). Keep credentials, tokens, customer/employee records, and live tenant data out of issues, fixtures, and pull requests.
+   - For web changes: `npm --prefix ../linear-bits/web run typecheck` and `npm --prefix ../linear-bits/web run test:erp`
+   - For backend boundary changes: `make -C ../linear-bits erp-arch`, which runs the same architecture tests as the host builds them
+   - For ML changes: `uv run ruff check .` and `uv run pytest services/erp`, from `ml/`
+4. Commit regenerated files with the change that caused them. [Generated files](docs/DEVELOPMENT.md#generated-files) says which command to run.
+5. Use synthetic data for test fixtures (for example, RFC 2606 domains such as `example.test` and reserved/fictional phone numbers). Keep credentials, tokens, customer/employee records, and live tenant data out of issues, fixtures, and pull requests.
 
 See [Security](SECURITY.md) for private reporting and the [Code of Conduct](CODE_OF_CONDUCT.md) for community expectations.
 

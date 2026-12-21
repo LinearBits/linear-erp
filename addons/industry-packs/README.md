@@ -39,11 +39,11 @@ Each bundle is one of three kinds the ERP creates:
 
 ## Applying a pack
 
-This repository publishes the npm package `@linearbits/industry-packs`. Linear Pad installs it at a pinned version and embeds `packs.json` in the ERP, which serves the packs and applies them.
+The ERP reads this folder directly. `scripts/generators/build-erp-packs.mjs` writes the catalog to `backend/internal/platform/industrypacks/packs.json`, which is embedded in the ERP's Go build. The ERP serves the packs and applies them. The same data is packaged for npm as `@linearbits/industry-packs`.
 
 ```mermaid
 flowchart LR
-  A["src/packs.ts<br>src/bundles.ts"] -->|"npm package<br>@linearbits/industry-packs"| B["Linear Pad generator"]
+  A["src/packs.ts<br>src/bundles.ts"] --> B["build-erp-packs.mjs"]
   B --> C["embedded packs.json<br>in the ERP"]
   C --> D["Templates → Industry packs"]
   D -->|"apply"| E["apps turned on"]
