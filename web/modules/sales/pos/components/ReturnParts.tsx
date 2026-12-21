@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useId, useRef, useState } from 'react';
 import { CheckCircle2, CloudOff, Minus, Plus, RotateCcw } from 'lucide-react';
 import { Btn, chromeText, cn, Field, INPUT_CLS, Skeleton, TextInput } from '@linearbits/sdk/ui';
 import { formatPercent, formatQuantity } from '@erp/kit/format';
@@ -8,6 +8,7 @@ import { parseAmount } from '../lib/checkout';
 import { formatMeasure, roundMeasure, type MeasuredUnit } from '../lib/measured';
 import type { ReturnPolicyResult } from '../lib/posPolicies';
 import type { SaleExchangeCreditSummary } from '../lib/posResolutionApi';
+import type { ExchangePaidOut } from '../lib/useExchangePayout';
 import {
   RETURN_CONDITIONS,
   refundedThrough,
@@ -182,6 +183,29 @@ export function ExchangeCredits({
   );
 }
 
+/** What to hand over once leftover exchange credit was given back. */
+export function PaidOutCredit({
+  paid,
+  money,
+}: {
+  readonly paid: ExchangePaidOut;
+  readonly money: Money;
+}) {
+  return (
+    <p
+      className={cn(
+        chromeText.sm,
+        'flex items-center gap-2 rounded-md border border-good/40 bg-goodbg px-3 py-2 font-medium text-good',
+      )}
+    >
+      <CheckCircle2 aria-hidden="true" className="size-4 shrink-0" />
+      {paid.method === 'cash'
+        ? `Hand ${money(paid.amount)} back from this till’s drawer.`
+        : `${money(paid.amount)} was added to the customer’s store credit.`}
+    </p>
+  );
+}
+
 const STAYS_OFF_SHELF: readonly ReturnCondition[] = ['damaged', 'defective'];
 
 /** How much of a weighed line comes back, typed as the till weighs it (250 g): any part of what is left. */
@@ -230,6 +254,14 @@ function WeightBack({
     setProblem(null);
     change(next);
   };
+  // Taken after a pause too, so Refund is ready without leaving the box first.
+  const commitTyped = useEffectEvent(() => {
+    if (text !== shown(quantity)) commit();
+  });
+  useEffect(() => {
+    const timer = window.setTimeout(commitTyped, 600);
+    return () => window.clearTimeout(timer);
+  }, [text]);
   return (
     <span className="flex flex-col items-end gap-0.5">
       <span className="flex items-center gap-1.5">

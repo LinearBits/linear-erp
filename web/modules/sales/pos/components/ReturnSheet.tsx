@@ -37,6 +37,7 @@ import { FindSale } from './ReturnFindSale';
 import {
   CardRefundConfirm,
   ExchangeCredits,
+  PaidOutCredit,
   RefundPreview,
   ReturnDone,
   ReturnLineList,
@@ -378,6 +379,7 @@ export function ReturnSheet({
       ) : !returnable?.ok ? (
         // A sale returned in full may still hold exchange credit to give back.
         <div className="flex flex-col gap-3">
+          {exchange.paidOut && <PaidOutCredit paid={exchange.paidOut} money={money} />}
           {exchangeCredits}
           {error && <ErpFormError>{error}</ErpFormError>}
           {exchangeApproval}
@@ -385,7 +387,9 @@ export function ReturnSheet({
             className="py-8"
             icon={<ReceiptText />}
             title={
-              exchangeCredits ? 'No goods left to bring back' : 'This sale cannot take a return'
+              exchangeCredits || exchange.paidOut
+                ? 'No goods left to bring back'
+                : 'This sale cannot take a return'
             }
             hint={returnable?.why ?? ''}
           />
@@ -399,6 +403,7 @@ export function ReturnSheet({
           {giftCardLines > 0 && (
             <p className={cn(chromeText.xs, 'text-ink3')}>{GIFT_CARDS_NOT_RETURNABLE}</p>
           )}
+          {exchange.paidOut && <PaidOutCredit paid={exchange.paidOut} money={money} />}
           {exchangeCredits}
           <ReturnPolicyNote policy={returnPolicy.data} />
           {waitingOffline && !error && (

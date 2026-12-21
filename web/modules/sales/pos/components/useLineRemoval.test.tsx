@@ -28,11 +28,13 @@ const line = (key: string): CartLine => ({
 function till() {
   const at = { cart: [line('tea'), line('cumin')] as readonly CartLine[] };
   const onNeedsManager = vi.fn();
+  const onCovered = vi.fn();
   const hook = renderHook(
     ({ order, covered }: { order: number; covered: boolean }) =>
       useLineRemoval({
         order,
         covered,
+        onCovered,
         lines: at.cart,
         amountOf: () => 10,
         onLines: (change) => {
@@ -43,7 +45,7 @@ function till() {
     { initialProps: { order: 1, covered: false } },
   );
   const undo = () => act(() => toast.push.mock.calls[0]?.[2].onClick());
-  return { ...hook, at, undo, onNeedsManager, keys: () => at.cart.map((l) => l.key) };
+  return { ...hook, at, undo, onNeedsManager, onCovered, keys: () => at.cart.map((l) => l.key) };
 }
 
 it('puts a removed line back on its own order, never on the next one', async () => {
@@ -67,7 +69,7 @@ it.each([false, true])(
   async (requiresManagerPin) => {
     let answer!: (value: unknown) => void;
     policy.mockReturnValue(new Promise((resolve) => (answer = resolve)));
-    const { result, rerender, onNeedsManager, keys } = till();
+    const { result, rerender, onNeedsManager, onCovered, keys } = till();
     let removal!: Promise<void>;
     act(() => {
       removal = result.current('tea');
@@ -79,6 +81,6 @@ it.each([false, true])(
     });
     expect(keys()).toEqual(['tea', 'cumin']);
     expect(onNeedsManager).not.toHaveBeenCalled();
-    expect(toast.push).toHaveBeenCalledWith(expect.stringContaining('still on the order'), 'warn');
+    expect(onCovered).toHaveBeenCalledWith(expect.stringContaining('still on the order'));
   },
 );

@@ -14,6 +14,7 @@ import { evaluateOverringPolicy } from '../lib/posPolicies';
 export function useLineRemoval({
   order,
   covered,
+  onCovered,
   lines,
   amountOf,
   onLines,
@@ -22,6 +23,8 @@ export function useLineRemoval({
   /** Changes with every new, cleared, or resumed order. */
   readonly order: number;
   readonly covered: boolean;
+  /** Told, to say over the panel, why the order did not change. */
+  readonly onCovered: (message: string) => void;
   readonly lines: readonly CartLine[];
   readonly amountOf: (line: CartLine) => number;
   readonly onLines: (change: (lines: readonly CartLine[]) => readonly CartLine[]) => void;
@@ -56,7 +59,7 @@ export function useLineRemoval({
     }
     if (till.current.order !== order) return;
     if (till.current.covered) {
-      toast.push(`${line.name} is still on the order. Close this first, then remove it.`, 'warn');
+      onCovered(`${line.name} is still on the order. Close this first, then remove it.`);
       return;
     }
     if (needsManager) {
@@ -72,7 +75,7 @@ export function useLineRemoval({
           return;
         }
         if (till.current.covered) {
-          toast.push(`${line.name} was not put back. Close this first, then add it again.`, 'warn');
+          onCovered(`${line.name} was not put back. Close this first, then add it again.`);
           return;
         }
         onLines((current) =>

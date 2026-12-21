@@ -6,6 +6,13 @@ import { approvalNeedFrom, type ApprovalNeed } from './approval';
 import { errorText } from './errors';
 import { getSaleExchangeCredit, refundExchangeCredit } from './posResolutionApi';
 
+/** Credit just given back, for the cashier to hand over. */
+export interface ExchangePaidOut {
+  readonly saleId: string;
+  readonly amount: number;
+  readonly method: 'cash' | 'store_credit';
+}
+
 /**
  * Exchange credit earlier returns left on a sale, and paying it out of this
  * till in cash or to store credit. A failed payout goes to `onError`, which
@@ -26,6 +33,7 @@ export function useExchangePayout({
     getSaleExchangeCredit(saleId, signal),
   );
   const [payingId, setPayingId] = useState<string | null>(null);
+  const [paidOut, setPaidOut] = useState<ExchangePaidOut | null>(null);
   const [approval, setApproval] = useState<{
     readonly need: ApprovalNeed;
     readonly retry: (token: string) => void;
@@ -36,7 +44,9 @@ export function useExchangePayout({
     method: 'cash' | 'store_credit',
     tokens: Readonly<Record<string, string>> = {},
   ) => {
+    const amount = credit.data?.credits.find((c) => c.returnId === returnId)?.amount ?? 0;
     setPayingId(returnId);
+    setPaidOut(null);
     setApproval(null);
     onError(null);
     try {
@@ -48,6 +58,7 @@ export function useExchangePayout({
         approvalToken: tokens['approval_token'],
         cashRefundApprovalToken: tokens['cash_refund_approval_token'],
       });
+      setPaidOut({ saleId, amount, method });
       toast.push(
         method === 'store_credit'
           ? 'Exchange credit issued to store credit'
@@ -74,5 +85,11 @@ export function useExchangePayout({
     }
   };
 
-  return { credit, payingId, payout, approval };
+  return {
+    credit,
+    payingId,
+    payout,
+    approval,
+    paidOut: paidOut?.saleId === saleId ? paidOut : null,
+  };
 }

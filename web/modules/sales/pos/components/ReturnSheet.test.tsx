@@ -256,6 +256,7 @@ describe('ReturnSheet', () => {
     expect(refundExchangeCredit).toHaveBeenCalledWith(
       expect.objectContaining({ returnId: 'ret-1', refundMethod: 'cash', sessionId: 'sess-1' }),
     );
+    expect(screen.getByText(/Hand .*4\.00 back from this till’s drawer/)).toBeTruthy();
   });
 
   it('preserves cashier return quantities and open manager approval across background sale refreshes', async () => {
