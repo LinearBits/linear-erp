@@ -43,6 +43,7 @@ vi.mock('@/platform/config/useSiteConfigFeatures', () => ({
   useFeatureFlag: (key: string) => (key === 'jobs' ? state.jobsFlag : true),
   useFeatureFlagReader: () => (key: string) => (key === 'jobs' ? state.jobsFlag : true),
   useFeatureGate: () => true,
+  useSiteContactEmail: () => 'hello@example.com',
 }));
 vi.mock('@/platform/config/siteConfigContext', () => ({
   useSiteConfig: () => ({

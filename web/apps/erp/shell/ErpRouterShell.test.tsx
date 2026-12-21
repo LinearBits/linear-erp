@@ -69,6 +69,7 @@ vi.mock('@/platform/config/useSiteConfigFeatures', () => ({
   useFeatureFlag: () => true,
   useFeatureFlagReader: () => () => true,
   useFeatureGate: () => true,
+  useSiteContactEmail: () => 'hello@example.com',
 }));
 
 import { ErpRouterShell } from './ErpRouterShell';
