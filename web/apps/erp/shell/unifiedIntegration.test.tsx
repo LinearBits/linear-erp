@@ -284,7 +284,7 @@ describe('Unified ERP shell integration', () => {
     expect(screen.queryByRole('link', { name: /Acme Corp/ })).toBeNull();
     expect(screen.queryByLabelText('Workspace suite coverage')).toBeNull();
     // Career items are no longer dumped inline inside Tech Prep — switch cleanly via top switcher.
-    expect(screen.queryByRole('link', { name: 'Find Jobs' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Find jobs' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /Switch product/ }));
     const jobsItem = await screen.findByRole('menuitem', {
       name: /Linear Jobs/,
@@ -345,16 +345,14 @@ describe('Unified ERP shell integration', () => {
     expect(screen.getByRole('button', { name: /Switch product/ })).toBeTruthy();
   });
 
-  it('keeps Linear Jobs open on any /jobs page while link highlighting stays exact', () => {
+  it('keeps the Jobs menu on any /jobs page while link highlighting stays exact', () => {
     window.history.replaceState(null, '', '/jobs/settings');
     render(<ErpSidebarContent collapsed={false} />);
 
-    expect(screen.getByRole('link', { name: 'Find Jobs' }).getAttribute('href')).toBe(
+    expect(screen.getByRole('link', { name: 'Find jobs' }).getAttribute('href')).toBe(
       '/jobs/search',
     );
-    expect(
-      screen.getByRole('link', { name: 'Linear Jobs' }).getAttribute('aria-current'),
-    ).toBeNull();
+    expect(screen.getByRole('link', { name: 'Home' }).getAttribute('aria-current')).toBeNull();
   });
 
   it.each([
@@ -385,8 +383,12 @@ describe('Unified ERP shell integration', () => {
     render(<ErpSidebarContent collapsed={false} />);
     const nav = screen.getByRole('navigation', { name: 'Career navigation' });
 
-    expect(within(nav).getByRole('link', { name: 'Linear Jobs' })).toBeTruthy();
-    expect(within(nav).getByRole('link', { name: 'Find Jobs' })).toBeTruthy();
+    const links = within(nav)
+      .getAllByRole('link')
+      .map((link) => link.getAttribute('href'))
+      .filter((href) => href?.startsWith('/jobs'));
+    expect(links.slice(0, 3)).toEqual(['/jobs', '/jobs/pipeline', '/jobs/pipeline/follow-ups']);
+    expect(within(nav).getByRole('link', { name: 'Find jobs' })).toBeTruthy();
     expect(within(nav).getByRole('link', { name: 'Résumés' })).toBeTruthy();
     expect(within(nav).queryByRole('link', { name: 'DSA & Coding' })).toBeNull();
     expect(within(nav).queryByRole('button', { name: /^Show \d+ other apps?$/ })).toBeNull();
@@ -420,7 +422,7 @@ describe('Unified ERP shell integration', () => {
   it('keeps active product tracks accessible in collapsed icon-rail mode too', () => {
     window.history.replaceState(null, '', '/jobs/search');
     const jobsView = render(<ErpSidebarContent collapsed />);
-    expect(screen.getByRole('link', { name: 'Find Jobs' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Find jobs' })).toBeTruthy();
     jobsView.unmount();
 
     window.history.replaceState(null, '', '/learn/map');
