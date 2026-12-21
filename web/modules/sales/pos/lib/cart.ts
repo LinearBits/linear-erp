@@ -47,6 +47,8 @@ export interface CartLine {
   /** The unit a weighed, poured, or cut line is measured in (`measured.ts`); absent for pieces. */
   readonly unit?: string | undefined;
   readonly tax: TaxSettings | null;
+  /** The catalog price when it was added: what the line sells for while the server is out of reach. */
+  readonly listPrice?: number | undefined;
   readonly discount?: LineDiscount | null | undefined;
   /** The cashier's note on the line (prints under it on the receipt). */
   readonly note?: string | undefined;

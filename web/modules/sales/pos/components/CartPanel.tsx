@@ -98,6 +98,7 @@ export function CartPanel({
   hospitalityMode = false,
   pricesIncludeTax,
   problem,
+  offlinePrices = false,
   pricing,
   payWaiting = false,
   accepted = BOTH,
@@ -145,6 +146,8 @@ export function CartPanel({
   readonly hospitalityMode?: boolean | undefined;
   readonly pricesIncludeTax: boolean;
   readonly problem: string | null;
+  /** The server is out of reach: the prices are the last ones this till saw. */
+  readonly offlinePrices?: boolean | undefined;
   readonly pricing: boolean;
   /** A pay button was pressed while the prices were loading: payment opens once they are in. */
   readonly payWaiting?: boolean | undefined;
@@ -403,6 +406,11 @@ export function CartPanel({
         {problem && !empty && (
           <p role="alert" className={cn(chromeText.sm, 'm-0 text-bad')}>
             {problem}
+          </p>
+        )}
+        {offlinePrices && !problem && !empty && (
+          <p role="status" className={cn(chromeText.sm, 'm-0 text-warn')}>
+            No connection: using the last known prices. The sale syncs when you are back online.
           </p>
         )}
         {onGiftCard && giftCardBlocked && (

@@ -12,6 +12,20 @@
   visibility: visible;
 }
 
+/* The host's connection notice sits over the products, never over the ways to pay. */
+@media (min-width: 768px) {
+  :root[data-pos-register='true'] .connection-notice-frame {
+    inset-inline-end: auto;
+    max-width: 26rem;
+  }
+}
+
+@media (max-width: 767px) {
+  :root[data-pos-register='true'] .connection-notice-frame {
+    bottom: 4.5rem;
+  }
+}
+
 .pos-register {
   position: fixed;
   inset: 0;
