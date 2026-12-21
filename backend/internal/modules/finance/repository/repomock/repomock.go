@@ -196,6 +196,20 @@ func (r *Repository) PostingAccount(ctx context.Context, tid, cid, symbol string
 	return res.Items[0].ID, nil
 }
 
+func (r *Repository) ActivePostingAccounts(ctx context.Context, tid, cid string, symbols []string) (map[string]string, error) {
+	out := map[string]string{}
+	for _, symbol := range symbols {
+		id, err := r.PostingAccount(ctx, tid, cid, symbol)
+		if err != nil {
+			return nil, err
+		}
+		if id != "" {
+			out[symbol] = id
+		}
+	}
+	return out, nil
+}
+
 func (r *Repository) PostingAccounts(context.Context, string, string) (map[string]string, error) {
 	out := map[string]string{}
 	for k, v := range r.postingAccounts {

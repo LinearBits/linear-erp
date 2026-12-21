@@ -107,6 +107,32 @@ func (t testCatalogProductSnapshot) GetProductSnapshot(ctx context.Context, prod
 	}, nil
 }
 
+func (t testCatalogProductSnapshot) GetSnapshots(ctx context.Context, productIDs, variantIDs []string) (plugincaps.CatalogSnapshots, error) {
+	return snapshotsOneByOne(ctx, t, productIDs, variantIDs)
+}
+
+func snapshotsOneByOne(ctx context.Context, port plugincaps.CatalogProductSnapshotPort, productIDs, variantIDs []string) (plugincaps.CatalogSnapshots, error) {
+	out := plugincaps.CatalogSnapshots{
+		Products: map[string]*plugincaps.ProductSnapshot{},
+		Variants: map[string]*plugincaps.VariantSnapshot{},
+	}
+	for _, id := range productIDs {
+		snap, err := port.GetProductSnapshot(ctx, id)
+		if err != nil {
+			return out, err
+		}
+		out.Products[id] = snap
+	}
+	for _, id := range variantIDs {
+		snap, err := port.GetVariantSnapshot(ctx, id)
+		if err != nil {
+			return out, err
+		}
+		out.Variants[id] = snap
+	}
+	return out, nil
+}
+
 func (t testCatalogProductSnapshot) GetVariantSnapshot(ctx context.Context, variantID string) (*plugincaps.VariantSnapshot, error) {
 	row, err := t.repo.Get(ctx, "ProductVariant", variantID)
 	if err != nil {

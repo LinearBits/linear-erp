@@ -98,8 +98,17 @@ type VariantSnapshot struct {
 	Exists             bool   `json:"exists"`
 }
 
+// CatalogSnapshots are product and variant snapshots by id. An id that names no
+// row has a snapshot whose Exists is false.
+type CatalogSnapshots struct {
+	Products map[string]*ProductSnapshot
+	Variants map[string]*VariantSnapshot
+}
+
 // CatalogProductSnapshotPort exposes product/variant snapshots for inventory modules.
 type CatalogProductSnapshotPort interface {
+	// GetSnapshots is GetProductSnapshot and GetVariantSnapshot for many ids.
+	GetSnapshots(ctx context.Context, productIDs, variantIDs []string) (CatalogSnapshots, error)
 	GetProductSnapshot(ctx context.Context, productID string) (*ProductSnapshot, error)
 	GetVariantSnapshot(ctx context.Context, variantID string) (*VariantSnapshot, error)
 	ProductExists(ctx context.Context, productID string) (bool, error)

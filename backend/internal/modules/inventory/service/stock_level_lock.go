@@ -7,6 +7,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/modules/inventory/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
 // lockStockLevel reads the stock row of key (a variant's row for a variant
@@ -19,6 +20,11 @@ func (s *DefaultService) lockStockLevel(ctx context.Context, tenantID, companyID
 	if err != nil {
 		return nil, fmt.Errorf("lock stock level: %w", err)
 	}
+	return lockedStockLevel(key, rows)
+}
+
+// lockedStockLevel is the level of key from the rows its lock returned.
+func lockedStockLevel(key types.StockKey, rows []map[string]any) (*types.StockLevel, error) {
 	if len(rows) == 0 {
 		return nil, nil
 	}
@@ -60,6 +66,28 @@ func (s *DefaultService) applyStockLevelDelta(
 	delta, release float64,
 	locked *types.StockLevel,
 ) (*types.StockLevel, error) {
+	level, write := stockLevelWrite(tenantID, companyID, key, delta, release, locked)
+	if _, err := plugincaps.WriteOneByOne(ctx, s.Repo(), []plugincaps.EntityWrite{write}); err != nil {
+		return nil, stockLevelWriteError(key, write, err)
+	}
+	return level, nil
+}
+
+func stockLevelWriteError(key types.StockKey, write plugincaps.EntityWrite, err error) error {
+	if write.ID != "" {
+		return fmt.Errorf("update stock level for %s: %w", key.ProductID, err)
+	}
+	return fmt.Errorf("create stock level for %s: %w", key.ProductID, err)
+}
+
+// stockLevelWrite is the write applyStockLevelDelta makes, and the row as it
+// leaves it.
+func stockLevelWrite(
+	tenantID, companyID string,
+	key types.StockKey,
+	delta, release float64,
+	locked *types.StockLevel,
+) (*types.StockLevel, plugincaps.EntityWrite) {
 	now := time.Now()
 	if locked != nil {
 		level := *locked
@@ -67,15 +95,12 @@ func (s *DefaultService) applyStockLevelDelta(
 		level.QuantityReserved -= release
 		level.QuantityAvailable += delta + release
 		level.UpdatedAt = now
-		if _, err := s.Repo().Update(ctx, "StockLevel", level.ID, map[string]any{
+		return &level, plugincaps.EntityWrite{Entity: "StockLevel", ID: level.ID, Payload: map[string]any{
 			"quantity_on_hand":   level.QuantityOnHand,
 			"quantity_available": level.QuantityAvailable,
 			"quantity_reserved":  level.QuantityReserved,
 			"updated_at":         now,
-		}); err != nil {
-			return nil, fmt.Errorf("update stock level for %s: %w", key.ProductID, err)
-		}
-		return &level, nil
+		}}
 	}
 	level := &types.StockLevel{
 		BaseModel:         types.NewBaseModel(tenantID, companyID),
@@ -100,8 +125,5 @@ func (s *DefaultService) applyStockLevelDelta(
 	if key.VariantID != "" {
 		row["product_variant_id"] = key.VariantID
 	}
-	if _, err := s.Repo().Create(ctx, "StockLevel", row); err != nil {
-		return nil, fmt.Errorf("create stock level for %s: %w", key.ProductID, err)
-	}
-	return level, nil
+	return level, plugincaps.EntityWrite{Entity: "StockLevel", Payload: row}
 }

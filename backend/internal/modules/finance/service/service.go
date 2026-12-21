@@ -75,6 +75,7 @@ type Service interface {
 	LoadStandardChart(ctx context.Context, tenantID, companyID string) (*types.SeedChartOfAccountsResponse, error)
 	// PostingAccount resolves a posting symbol to the company's account.
 	PostingAccount(ctx context.Context, tenantID, companyID, symbol string) (string, error)
+	PostingAccounts(ctx context.Context, tenantID, companyID string, refs []string) (map[string]string, error)
 	GetPostingAccounts(ctx context.Context, payload map[string]any) (map[string]any, error)
 	SetPostingAccount(ctx context.Context, req types.SetPostingAccountRequest) (map[string]any, error)
 	// Revenue spread over a service period: the recognition job's run for

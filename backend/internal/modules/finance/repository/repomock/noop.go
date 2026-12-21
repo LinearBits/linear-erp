@@ -105,6 +105,10 @@ func (r NoOp) PostingAccount(context.Context, string, string, string) (string, e
 	return "", nil
 }
 
+func (r NoOp) ActivePostingAccounts(context.Context, string, string, []string) (map[string]string, error) {
+	return map[string]string{}, nil
+}
+
 func (r NoOp) PostingAccounts(context.Context, string, string) (map[string]string, error) {
 	return map[string]string{}, nil
 }

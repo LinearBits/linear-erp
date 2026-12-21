@@ -41,30 +41,63 @@ func (s *DefaultService) saleLineTracking(ctx context.Context, cache map[string]
 	if t, ok := cache[key]; ok {
 		return t, nil
 	}
-	var t lineTracking
 	product, err := s.catalogLookup.GetProductRecord(ctx, productID)
 	if err != nil {
-		return t, apperr.Wrap("load product tracking", err)
+		return lineTracking{}, apperr.Wrap("load product tracking", err)
 	}
-	if product != nil {
-		t.serial = conv.ToBool(product["track_serial_numbers"])
-		t.batch = conv.ToBool(product["track_batches"])
-	}
+	var variant map[string]any
 	if variantID != "" {
-		variant, err := s.catalogLookup.GetVariantRecord(ctx, variantID)
-		if err != nil {
-			return t, apperr.Wrap("load variant tracking", err)
-		}
-		if variant != nil {
-			t.serial = t.serial || conv.ToBool(variant["track_serial_numbers"])
-			t.batch = t.batch || conv.ToBool(variant["track_batches"])
+		if variant, err = s.catalogLookup.GetVariantRecord(ctx, variantID); err != nil {
+			return lineTracking{}, apperr.Wrap("load variant tracking", err)
 		}
 	}
-	if t.serial {
-		t.batch = false
-	}
+	t := newLineTracking(product, variant)
 	cache[key] = t
 	return t, nil
+}
+
+// newLineTracking is a line's tracking from its product and variant rows.
+func newLineTracking(product, variant map[string]any) lineTracking {
+	serial := conv.ToBool(product["track_serial_numbers"]) || conv.ToBool(variant["track_serial_numbers"])
+	batch := conv.ToBool(product["track_batches"]) || conv.ToBool(variant["track_batches"])
+	return lineTracking{serial: serial, batch: batch && !serial}
+}
+
+// saleTracking are the product and variant rows of a sale's lines, by id.
+type saleTracking map[string]map[string]any
+
+// loadSaleTracking reads the rows saleLineTracking would read for each line.
+func loadSaleTracking(ctx context.Context, repo plugincaps.CRUDPort, lines []types.ProcessSaleItem) (saleTracking, error) {
+	rows := make(saleTracking, len(lines))
+	var reads []plugincaps.EntityRead
+	add := func(entity, id string) {
+		if _, seen := rows[id]; !seen && id != "" {
+			rows[id] = nil
+			reads = append(reads, plugincaps.EntityRead{Entity: entity, ID: id})
+		}
+	}
+	for _, line := range lines {
+		add("Product", line.ProductID)
+		add("ProductVariant", line.VariantID)
+	}
+	found, err := plugincaps.ReadEach(ctx, repo, reads)
+	if err != nil {
+		return nil, apperr.Wrap("load product tracking", err)
+	}
+	for i, read := range reads {
+		rows[read.ID] = found[i].Row()
+	}
+	return rows, nil
+}
+
+func (rows saleTracking) of(line types.ProcessSaleItem) (lineTracking, error) {
+	if rows[line.ProductID] == nil {
+		return lineTracking{}, apperr.Wrap("load product tracking", apperr.NotFound("Product", line.ProductID))
+	}
+	if line.VariantID != "" && rows[line.VariantID] == nil {
+		return lineTracking{}, apperr.Wrap("load variant tracking", apperr.NotFound("ProductVariant", line.VariantID))
+	}
+	return newLineTracking(rows[line.ProductID], rows[line.VariantID]), nil
 }
 
 // checkLineSerials returns the line's distinct, trimmed serials; a serial-tracked
@@ -149,10 +182,10 @@ func (s *DefaultService) allocateSaleSerialsAndBatches(
 	p saleParams,
 	defaultWarehouse string,
 ) error {
-	cache := make(map[string]lineTracking)
 	serials := make(map[string]saleSerialLine)
 	var serialOrder []string
 	takes := make(map[batchKey]float64)
+	var lines []types.ProcessSaleItem
 	for _, item := range p.Items {
 		if item.IsGiftCard || item.ProductID == "" || item.Quantity <= 0 {
 			continue
@@ -160,7 +193,14 @@ func (s *DefaultService) allocateSaleSerialsAndBatches(
 		if _, known := p.ProductByID[item.ProductID]; !known {
 			continue // processSaleItems reports the unknown product
 		}
-		tr, err := s.saleLineTracking(ctx, cache, item.ProductID, item.VariantID)
+		lines = append(lines, item)
+	}
+	tracking, err := loadSaleTracking(ctx, repo, lines)
+	if err != nil {
+		return err
+	}
+	for _, item := range lines {
+		tr, err := tracking.of(item)
 		if err != nil {
 			return err
 		}

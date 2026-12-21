@@ -66,6 +66,8 @@ type FinanceRepository interface {
 	// symbol to ("" when none); PostingAccounts is the whole profile.
 	PostingAccount(ctx context.Context, tenantID, companyID, symbol string) (string, error)
 	PostingAccounts(ctx context.Context, tenantID, companyID string) (map[string]string, error)
+	// ActivePostingAccounts is PostingAccount for several symbols at once.
+	ActivePostingAccounts(ctx context.Context, tenantID, companyID string, symbols []string) (map[string]string, error)
 	SetPostingAccount(ctx context.Context, tenantID, companyID, symbol, accountID, userID string) error
 
 	// The receivables and payables subledger: allocations of payments, credit

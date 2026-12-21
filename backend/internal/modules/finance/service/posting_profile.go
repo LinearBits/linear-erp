@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/modules/finance/types"
@@ -93,6 +95,25 @@ func IsPostingSymbol(ref string) bool {
 // PostingAccount resolves a posting symbol to the company's account.
 func (s *DefaultService) PostingAccount(ctx context.Context, tenantID, companyID, symbol string) (string, error) {
 	return s.postingAccount(ctx, tenantID, companyID, symbol)
+}
+
+// PostingAccounts resolves the posting symbols among refs to the company's
+// accounts. A symbol without an account is left out: PostingAccount says why.
+func (s *DefaultService) PostingAccounts(ctx context.Context, tenantID, companyID string, refs []string) (map[string]string, error) {
+	symbols := make(map[string]struct{}, len(refs))
+	for _, ref := range refs {
+		if ref = strings.TrimSpace(ref); IsPostingSymbol(ref) {
+			symbols[ref] = struct{}{}
+		}
+	}
+	if len(symbols) == 0 {
+		return nil, nil
+	}
+	accounts, err := s.financeRepo.ActivePostingAccounts(ctx, tenantID, companyID, slices.Sorted(maps.Keys(symbols)))
+	if err != nil {
+		return nil, fmt.Errorf("posting accounts: %w", err)
+	}
+	return accounts, nil
 }
 
 func (s *DefaultService) postingAccount(ctx context.Context, tenantID, companyID, symbol string) (string, error) {

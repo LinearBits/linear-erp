@@ -352,15 +352,17 @@ func (s *DefaultService) reservationHoldsByIDOrReference(
 // and those holds are marked fulfilled, so a cashier's own holds never block
 // their sale of the last units. level is the stock row the mutation holds
 // locked; it returns the reserved quantity the decrement frees, which the
-// caller moves with the decrement.
+// caller moves with the decrement. The lines' queued writes are sent before
+// the holds are locked.
 func (s *DefaultService) consumeReservationHolds(
 	ctx context.Context,
 	resolved tenant.ResolvedScope,
 	cmd stockMutationCommand,
 	level *types.StockLevel,
+	writes *stockWrites,
 	now time.Time,
 ) (float64, error) {
-	if cmd.ReservationRef == "" || cmd.Delta >= 0 || level == nil || s.reservations == nil {
+	if cmd.ReservationRef == "" || cmd.Delta >= 0 || level == nil || level.QuantityReserved <= 0 || s.reservations == nil {
 		return 0, nil
 	}
 	holds, err := s.sessionReservationHolds(ctx, resolved, cmd.key(), cmd.ReservationRef)
@@ -374,6 +376,9 @@ func (s *DefaultService) consumeReservationHolds(
 	take := math.Min(math.Min(-cmd.Delta, held), level.QuantityReserved)
 	if take <= 0 {
 		return 0, nil
+	}
+	if err := writes.send(ctx); err != nil {
+		return 0, err
 	}
 	return take, s.settleReservationHolds(ctx, holds, take, reservationStatusFulfilled, now)
 }

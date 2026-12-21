@@ -49,26 +49,38 @@ func (r *PostgresEntityRepository) Sum(
 ) (float64, error) {
 	defer TrackQuery(ctx, "Sum", entity, time.Now(), "postgres_entity_aggregate.Sum")()
 	ctx = r.readCtx(ctx)
-	if err := validateReadScope(normalizeEntityKey(entity), tenant.FromContext(ctx)); err != nil {
+	sql, args, err := r.prepareSum(ctx, entity, column, filters)
+	if err != nil {
 		return 0, err
 	}
+	return scanSum(ctx, entity, r.querier(ctx).QueryRow(ctx, sql, args...))
+}
+
+// prepareSum is the statement Sum totals column with.
+func (r *PostgresEntityRepository) prepareSum(ctx context.Context, entity, column string, filters map[string]any) (string, []any, error) {
+	if err := validateReadScope(normalizeEntityKey(entity), tenant.FromContext(ctx)); err != nil {
+		return "", nil, err
+	}
 	if !safeColumn.MatchString(column) {
-		return 0, fmt.Errorf("unsafe sum column: %s", column)
+		return "", nil, fmt.Errorf("unsafe sum column: %s", column)
 	}
 	filters = normalizeAndScopeEntityFilters(ctx, entity, filters)
 	filters = entitypolicy.ApplyDefaultArchivedFilter(entity, filters)
 	table, err := r.resolveTable(entity)
 	if err != nil {
-		return 0, err
+		return "", nil, err
 	}
 	r.dropUnknownFilterColumns(ctx, table, filters)
 	whereSQL, args, err := buildWhereClauseForEntity(entity, filters, 1)
 	if err != nil {
-		return 0, err
+		return "", nil, err
 	}
-	sql := fmt.Sprintf("SELECT COALESCE(SUM(%s),0) FROM %s %s", column, table, whereSQL)
+	return fmt.Sprintf("SELECT COALESCE(SUM(%s),0) FROM %s %s", column, table, whereSQL), args, nil
+}
+
+func scanSum(ctx context.Context, entity string, row pgx.Row) (float64, error) {
 	var v float64
-	if err := r.querier(ctx).QueryRow(ctx, sql, args...).Scan(&v); err != nil {
+	if err := row.Scan(&v); err != nil {
 		logEntityAttrFailure(ctx, "db.entity.aggregate.sum_failed", "repository.PostgresEntityRepository.Sum", "query", "entity", normalizeEntityKey(entity), err)
 		return 0, err
 	}

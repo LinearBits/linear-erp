@@ -47,10 +47,17 @@ type recordingCostBasisTx struct {
 	keys []string
 }
 
-func (tx *recordingCostBasisTx) Exec(_ context.Context, _ string, args ...any) (pgconn.CommandTag, error) {
-	tx.keys = append(tx.keys, args[0].(string))
-	return pgconn.NewCommandTag("SELECT 1"), nil
+func (tx *recordingCostBasisTx) SendBatch(_ context.Context, batch *pgx.Batch) pgx.BatchResults {
+	for _, query := range batch.QueuedQueries {
+		tx.keys = append(tx.keys, query.Arguments[0].(string))
+	}
+	return lockedResults{}
 }
+
+type lockedResults struct{ pgx.BatchResults }
+
+func (lockedResults) Exec() (pgconn.CommandTag, error) { return pgconn.NewCommandTag("SELECT 1"), nil }
+func (lockedResults) Close() error                     { return nil }
 
 func TestLockStockCostBasesUsesStableUniqueOrder(t *testing.T) {
 	tx := &recordingCostBasisTx{}

@@ -8,7 +8,6 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/modules/inventory/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
-	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -33,29 +32,51 @@ func (s *DefaultService) costStockLines(ctx context.Context, lines []types.Stock
 }
 
 func (s *DefaultService) averageUnitCost(ctx context.Context, productID, variantID string) (float64, error) {
-	if variantID != "" {
-		row, err := s.Repo().Get(ctx, "ProductVariant", variantID)
-		if err != nil && !apperr.IsNotFound(err) {
-			return 0, fmt.Errorf("load cost of variant %s: %w", variantID, err)
+	item := stockItem{productID, variantID}
+	rows, err := s.stockItemRows(ctx, []stockItem{item})
+	if err != nil {
+		return 0, err
+	}
+	return rows.averageUnitCost(item)
+}
+
+// stockItemRows are the product and variant rows of stock items, by id.
+type stockItemRows map[string]map[string]any
+
+func (s *DefaultService) stockItemRows(ctx context.Context, items []stockItem) (stockItemRows, error) {
+	rows := make(stockItemRows, len(items))
+	var reads []plugincaps.EntityRead
+	add := func(entity, id string) {
+		if _, seen := rows[id]; !seen && id != "" {
+			rows[id] = nil
+			reads = append(reads, plugincaps.EntityRead{Entity: entity, ID: id})
 		}
-		cost, present, err := storedAverageCost(row["cost_price"])
+	}
+	for _, item := range items {
+		add("ProductVariant", item.variantID)
+		add("Product", item.productID)
+	}
+	found, err := plugincaps.ReadEach(ctx, s.Repo(), reads)
+	if err != nil {
+		return nil, fmt.Errorf("load stock items: %w", err)
+	}
+	for i, read := range reads {
+		rows[read.ID] = found[i].Row()
+	}
+	return rows, nil
+}
+
+// averageUnitCost is the item's stored cost: the variant's own, else the
+// product's, else 0.
+func (rows stockItemRows) averageUnitCost(item stockItem) (float64, error) {
+	for _, id := range []string{item.variantID, item.productID} {
+		cost, present, err := storedAverageCost(rows[id]["cost_price"])
 		if err != nil {
 			return 0, err
 		}
 		if present {
 			return cost, nil
 		}
-	}
-	row, err := s.Repo().Get(ctx, "Product", productID)
-	if err != nil && !apperr.IsNotFound(err) {
-		return 0, fmt.Errorf("load cost of product %s: %w", productID, err)
-	}
-	cost, present, err := storedAverageCost(row["cost_price"])
-	if err != nil {
-		return 0, err
-	}
-	if present {
-		return cost, nil
 	}
 	return 0, nil
 }

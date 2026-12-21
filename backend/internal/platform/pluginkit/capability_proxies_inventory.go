@@ -33,6 +33,14 @@ func (p *catalogProductSnapshotProxy) GetVariantSnapshot(ctx context.Context, va
 	return port.GetVariantSnapshot(ctx, variantID)
 }
 
+func (p *catalogProductSnapshotProxy) GetSnapshots(ctx context.Context, productIDs, variantIDs []string) (plugincaps.CatalogSnapshots, error) {
+	port, err := p.resolve(ctx)
+	if err != nil {
+		return plugincaps.CatalogSnapshots{}, err
+	}
+	return port.GetSnapshots(ctx, productIDs, variantIDs)
+}
+
 func (p *catalogProductSnapshotProxy) ProductExists(ctx context.Context, productID string) (bool, error) {
 	port, err := p.resolve(ctx)
 	if err != nil {

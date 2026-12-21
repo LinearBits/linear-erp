@@ -141,6 +141,16 @@ func (p crudPort) QueryAnalytical(
 	return p.repo.QueryAnalytical(ctx, entity, opts, filters, groupBy, aggregations)
 }
 
+// ReadEach and WriteEach send several statements in one round trip when the
+// repository can (plugincaps.EntityBatcher).
+func (p crudPort) ReadEach(ctx context.Context, reads []plugincaps.EntityRead) ([]plugincaps.EntityReadResult, error) {
+	return plugincaps.ReadEach(ctx, p.repo, reads)
+}
+
+func (p crudPort) WriteEach(ctx context.Context, writes []plugincaps.EntityWrite) (int, error) {
+	return plugincaps.WriteEach(ctx, p.repo, writes)
+}
+
 func (p crudPort) Unwrap() entitystore.EntityRepository {
 	return p.repo
 }
