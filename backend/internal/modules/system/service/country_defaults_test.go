@@ -51,7 +51,7 @@ func TestProvisionRequestEGPShopTakesThePackTax(t *testing.T) {
 func TestProvisionRequestUnknownCountryChargesNoTax(t *testing.T) {
 	req := types.ProvisionTenantRequest{StoreName: "Noor", Host: "noor", Currency: "USD"}
 	req.Normalize()
-	if *req.SalesTaxRate != 0 || *req.PricesIncludeTax || req.Timezone != "" {
+	if *req.SalesTaxRate != 0 || *req.PricesIncludeTax || req.Timezone != "UTC" {
 		t.Fatalf("unknown country defaults = %+v", req)
 	}
 }

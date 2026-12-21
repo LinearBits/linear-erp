@@ -23,12 +23,12 @@ var salesManifest = pluginkit.New("sales").
 		pluginkit.Capability(plugincaps.CapCatalogLookup),
 		pluginkit.Capability(plugincaps.CapPOSLookup),
 		pluginkit.Capability(plugincaps.CapPOSSessionOps),
+	).
+	// Cross-suite capabilities, optional commerce apps, and returns validation degrade when disabled or absent.
+	Uses(
 		pluginkit.Capability(plugincaps.CapGiftCard),
 		pluginkit.Capability(plugincaps.CapLoyaltyPoints),
 		pluginkit.Capability(plugincaps.CapPromotionsLookup),
-	).
-	// Cross-suite capabilities and returns validation degrade when their provider suite is disabled or absent.
-	Uses(
 		pluginkit.Capability(plugincaps.CapWorkflow),
 		pluginkit.Capability(plugincaps.CapFinancePost),
 		// Sale, void and return journals: posted now, or kept by finance (or the

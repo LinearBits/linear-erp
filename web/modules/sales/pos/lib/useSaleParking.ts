@@ -4,7 +4,7 @@ import { useToast } from '@linearbits/sdk/ui';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import type { CartDiscount, CartLine } from './cart';
 import { newIdempotencyKey } from './checkout';
-import { captureOfflineQueueScope, scopeIsCurrent } from './offlineQueue';
+import { captureOfflineQueueScope, isLikelyOfflineError, scopeIsCurrent } from './offlineQueue';
 import {
   parkedServerId,
   withServerParked,
@@ -209,7 +209,27 @@ export function useSaleParking({
         'success',
       );
     } catch (err) {
-      if (current()) report(err);
+      if (!current()) return;
+      if (selected.server?.state === 'pending' && isLikelyOfflineError(err)) {
+        const replacement = sale.lines.length > 0 ? inHand() : null;
+        const { server: _server, ...localCart } = selected;
+        if (replacement && !parked.park(replacement)) {
+          report(
+            new Error(
+              'Could not keep the current sale. Free browser storage or a parked-cart slot and retry.',
+            ),
+          );
+          return;
+        }
+        parked.take(selected.id);
+        onRestore(localCart);
+        toast.push(
+          'Offline: resumed locally saved cart. Verify orders once reconnected.',
+          'warn',
+        );
+        return;
+      }
+      report(err);
     } finally {
       working(false);
     }
@@ -255,7 +275,13 @@ export function useSaleParking({
       invalidateErpResources('entity:ParkedOrder:');
       toast.push('Parked order discarded', 'info');
     } catch (err) {
-      if (current()) report(err);
+      if (!current()) return;
+      if (selected.server?.state === 'pending' && isLikelyOfflineError(err)) {
+        parked.drop(selected.id);
+        toast.push('Offline: discarded locally pending parked cart.', 'info');
+        return;
+      }
+      report(err);
     } finally {
       working(false);
     }

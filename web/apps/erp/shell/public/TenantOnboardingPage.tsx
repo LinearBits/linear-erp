@@ -18,10 +18,10 @@ export function TenantOnboardingPage() {
   const [storeName, setStoreName] = useState('');
   const [host, setHost] = useState('');
   const [industry, setIndustry] = useState('retail');
-  const [country, setCountry] = useState('Egypt');
-  const [currency, setCurrency] = useState('EGP');
+  const [country, setCountry] = useState('');
+  const [currency, setCurrency] = useState('');
   const [phone, setPhone] = useState('');
-  const [taxRate, setTaxRate] = useState('14');
+  const [taxRate, setTaxRate] = useState('');
   const [hostStatus, setHostStatus] = useState<{
     checked: string;
     available: boolean;
@@ -200,18 +200,20 @@ export function TenantOnboardingPage() {
             >
               Enter workspace <ArrowRight className="size-4" />
             </Link>
-            <Btn
-              type="button"
-              variant="quiet"
-              onClick={() => {
-                setCreatedTenantId(null);
-                setStoreName('');
-                setHost('');
-                setHostStatus(null);
-              }}
-            >
-              Create another workspace
-            </Btn>
+            {canCreate && (
+              <Btn
+                type="button"
+                variant="quiet"
+                onClick={() => {
+                  setCreatedTenantId(null);
+                  setStoreName('');
+                  setHost('');
+                  setHostStatus(null);
+                }}
+              >
+                Create another workspace
+              </Btn>
+            )}
           </div>
         </div>
       ) : (
@@ -280,25 +282,31 @@ export function TenantOnboardingPage() {
                   onChange={(e) => setIndustry(e.target.value)}
                 >
                   <option value="retail">Retail</option>
-                  <option value="restaurant">Restaurant / Cafe</option>
-                  <option value="clothing">Apparel & Fashion</option>
+                  <option value="fnb">Café / Restaurant</option>
                   <option value="wholesale">Wholesale & B2B</option>
-                  <option value="services">Services & Operations</option>
+                  <option value="ecommerce">E-commerce / Online</option>
+                  <option value="services">Services & Bookings</option>
                 </select>
               </Field>
-              <Field label="Base currency">
-                <TextInput value={currency} onChange={(e) => setCurrency(e.target.value)} />
+              <Field label="Base currency" hint="Optional. Leave blank for the country default.">
+                <TextInput
+                  value={currency}
+                  maxLength={3}
+                  onChange={(e) => setCurrency(e.target.value.toUpperCase())}
+                  placeholder="Auto (e.g. USD, EGP)"
+                />
               </Field>
             </div>
             <div className="grid gap-3 sm:grid-cols-3">
-              <Field label="Country">
+              <Field label="Country" hint="Sets currency, time zone & tax.">
                 <TextInput
                   autoComplete="country-name"
                   value={country}
                   onChange={(e) => setCountry(e.target.value)}
+                  placeholder="e.g. Egypt, United States"
                 />
               </Field>
-              <Field label="Sales tax (%)">
+              <Field label="Sales tax (%)" hint="Optional override.">
                 <TextInput
                   type="number"
                   min="0"
@@ -306,6 +314,7 @@ export function TenantOnboardingPage() {
                   step="0.5"
                   value={taxRate}
                   onChange={(e) => setTaxRate(e.target.value)}
+                  placeholder="Auto"
                 />
               </Field>
               <Field label="Phone">

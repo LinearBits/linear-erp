@@ -157,6 +157,11 @@ func (s *DomainService) emailLockedOrder(ctx context.Context, po map[string]any,
 			return nil, err
 		}
 		out.Status = strings.ToLower(conv.AsString(po["status"]))
+	} else {
+		// Persist last_email for re-sent orders so the duplicate-send guard holds.
+		if _, err := s.deps.CRUD.Update(ctx, "PurchaseOrder", id, map[string]any{"raw_payload": raw}); err != nil {
+			logging.InfraEvent(ctx, slog.LevelWarn, "purchasing.po.last_email_persist_failed", slog.String("id", id), logging.ErrorAttr(err))
+		}
 	}
 	return out, nil
 }

@@ -1,9 +1,6 @@
 package workflow
 
-import (
-	"strings"
-	"testing"
-)
+import "testing"
 
 func TestNameFromEmail(t *testing.T) {
 	if nameFromEmail("alice@corp.com") != "alice" {
@@ -15,9 +12,9 @@ func TestNameFromEmail(t *testing.T) {
 }
 
 func TestAvatarURLFromEmail(t *testing.T) {
-	url := avatarURLFromEmail("Alice@Example.com")
-	if url == "" || !strings.Contains(url, "gravatar.com/avatar/") {
-		t.Fatalf("unexpected url: %q", url)
+	// Collaborator emails must never be leaked (even MD5-hashed) to third-party Gravatar.
+	if url := avatarURLFromEmail("Alice@Example.com"); url != "" {
+		t.Fatalf("expected empty avatar url, got %q", url)
 	}
 	if avatarURLFromEmail("  ") != "" {
 		t.Fatal("blank email should be empty url")

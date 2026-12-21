@@ -4,6 +4,7 @@ import { localIsoDay } from '@erp/kit/days';
 import { formatMoney } from '@erp/kit/format';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { useErpBootstrap, useErpCan } from '@erp/hooks/useErpSession';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
 import { Sheet } from '@erp/components/Sheet';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
@@ -48,8 +49,13 @@ export function RemitSheet({
   readonly onRemitted: () => void;
 }) {
   const toast = useToast();
+  const can = useErpCan();
+  const enabled = useErpBootstrap().data?.enabledModules;
+  const financeOn = !enabled || enabled.size === 0 || enabled.has('finance');
   // Payroll pays from a cash or bank account only: the server refuses any other.
-  const accounts = useErpResource('entity:Account:payroll-paid-from', (signal) =>
+  const accounts = useErpResource(
+    financeOn && can('account:view') ? 'entity:Account:payroll-paid-from' : null,
+    (signal) =>
     listEntities('Account', {
       filter: {
         account_type: 'asset',

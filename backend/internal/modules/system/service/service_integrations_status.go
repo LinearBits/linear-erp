@@ -13,6 +13,8 @@ func (s *DefaultService) GetPlatformIntegrationStatus(
 ) (*types.PlatformIntegrationStatusResponse, error) {
 	emailConfigured := s.emailSvc != nil && s.emailSvc.Available()
 	smsConfigured := s.smsSvc != nil && s.smsSvc.Available()
+	billingConfigured := strings.TrimSpace(s.cfg.StripeSecretKey) != ""
+	webhooksConfigured := strings.TrimSpace(s.cfg.StripeWebhookSecret) != ""
 	resp := &types.PlatformIntegrationStatusResponse{
 		EmailConfigured: emailConfigured,
 		SmsConfigured:   smsConfigured,
@@ -22,6 +24,8 @@ func (s *DefaultService) GetPlatformIntegrationStatus(
 		AiConfigured: strings.TrimSpace(s.cfg.OpenAIAPIKey) != "" ||
 			strings.TrimSpace(s.cfg.GeminiAPIKey) != "" ||
 			strings.TrimSpace(s.cfg.AnthropicAPIKey) != "",
+		BillingConfigured:        billingConfigured,
+		StripeWebhooksConfigured: webhooksConfigured,
 	}
 	if !resp.EmailConfigured {
 		resp.EmailMessage = "Outbound email is not configured. Configure Resend or SMTP to deliver invitations and notifications."
@@ -31,6 +35,11 @@ func (s *DefaultService) GetPlatformIntegrationStatus(
 	}
 	if !resp.AiConfigured {
 		resp.AiMessage = "AI insights are not configured. Set ANTHROPIC_API_KEY, GEMINI_API_KEY or OPENAI_API_KEY to enable."
+	}
+	if !resp.BillingConfigured {
+		resp.BillingMessage = "Stripe billing is not configured. Set STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET to enable self-serve checkout and portal."
+	} else if !resp.StripeWebhooksConfigured {
+		resp.BillingMessage = "Stripe webhooks are not configured. Set STRIPE_WEBHOOK_SECRET so subscription changes sync automatically."
 	}
 	return resp, nil
 }

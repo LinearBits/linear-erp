@@ -134,7 +134,7 @@ export function ReceiptView({
         <span className={cn(chromeText.sm, 'inline-flex items-center gap-2 font-medium')}>
           <CheckCircle2 aria-hidden="true" className="size-4" />
           {receipt.offline
-            ? 'Sale saved on this device'
+            ? `Saved offline (${receipt.invoiceNumber || 'Pending sync'})`
             : `Sale ${receipt.invoiceNumber || 'booked'}`}
         </span>
         {receipt.change > 0 && (
@@ -147,10 +147,20 @@ export function ReceiptView({
         )}
       </div>
       {receipt.offline && (
-        <p className={cn(chromeText.sm, 'm-0 text-ink2')}>
-          There is no connection. The sale is sent by itself once it is back, and gets its number
-          and printed receipt then.
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border border-warn/40 bg-warnbg/40 px-3 py-2">
+          <p className={cn(chromeText.xs, 'm-0 text-ink2')}>
+            OFFLINE — PENDING SYNC. Give this temporary reference{' '}
+            <strong className="font-mono text-ink">{receipt.invoiceNumber || 'Pending'}</strong>.
+            It syncs automatically once connected and receives its final invoice number.
+          </p>
+          <Btn
+            size="xs"
+            variant="ghost"
+            onClick={() => window.print()}
+          >
+            Print offline copy
+          </Btn>
+        </div>
       )}
       {extra}
       {receipt.saleId && (

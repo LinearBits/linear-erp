@@ -17,7 +17,7 @@ export function toEdgeFunction(record: ErpRecord): EdgeFunction {
     id: String(record.id ?? ''),
     name: String(record['name'] ?? ''),
     description: String(record['description'] ?? ''),
-    active: record['active'] !== false,
+    active: record['active'] === true,
     scriptBody: typeof body === 'string' ? body : '',
   };
 }

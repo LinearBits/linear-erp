@@ -33,6 +33,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
 }));
 vi.mock('../lib/offlineQueue', () => ({
   captureOfflineQueueScope: () => ({ accountId: 'a', tenantId: 't', companyId: 'c' }),
+  isLikelyOfflineError: () => false,
   scopeIsCurrent: () => true,
 }));
 vi.mock('../lib/posRegisterApi', () => ({

@@ -8,7 +8,7 @@ import { formatFieldValue, type ErpEntityField, type ErpRecord } from '@erp/kit/
 import { countOf, showingOf } from '@erp/kit/format';
 import { listEntities } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
-import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
+import { useErpBootstrap, useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { useRefLabels } from '@erp/hooks/useRefLabels';
 import { useScreenPref, useViewMode } from '@erp/hooks/useScreenPref';
@@ -146,8 +146,10 @@ export default function BookingsPage() {
         signal,
       }),
   );
+  const enabled = useErpBootstrap().data?.enabledModules;
+  const hrOn = !enabled || enabled.size === 0 || enabled.has('hr');
   const staff = useErpResource(
-    can('employees:view') ? 'entity:Employee:bookings-filter' : null,
+    hrOn && can('employees:view') ? 'entity:Employee:bookings-filter' : null,
     (signal) =>
       listEntities('Employee', {
         sort: 'full_name',

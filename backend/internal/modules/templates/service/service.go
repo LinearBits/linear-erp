@@ -69,17 +69,23 @@ func (s *serviceImpl) checkTemplate(ctx context.Context, id string, merged map[s
 	}
 	scope := tenant.FromContext(ctx)
 	port := s.crudPort()
-	others, _, err := port.List(ctx, "Template", map[string]any{
-		"tenant_id": scope.TenantID, "company_id": scope.CompanyID, "category": category, "is_default": true,
-	}, 50, 0)
-	if err != nil {
-		return err
-	}
-	for _, other := range others {
-		if otherID := conv.AsString(other["id"]); otherID != id && conv.ToBool(other["is_default"]) {
-			if _, err := port.Update(ctx, "Template", otherID, map[string]any{"is_default": false}); err != nil {
-				return err
+	const pageSize int32 = 100
+	for offset := int32(0); ; offset += pageSize {
+		others, _, err := port.List(ctx, "Template", map[string]any{
+			"tenant_id": scope.TenantID, "company_id": scope.CompanyID, "category": category, "is_default": true,
+		}, pageSize, offset)
+		if err != nil {
+			return err
+		}
+		for _, other := range others {
+			if otherID := conv.AsString(other["id"]); otherID != id && conv.ToBool(other["is_default"]) {
+				if _, err := port.Update(ctx, "Template", otherID, map[string]any{"is_default": false}); err != nil {
+					return err
+				}
 			}
+		}
+		if int32(len(others)) < pageSize {
+			break
 		}
 	}
 	return nil

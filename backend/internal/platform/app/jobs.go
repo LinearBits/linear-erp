@@ -268,6 +268,15 @@ func (r *scheduledReportRunner) Run(ctx context.Context, cfg jobs.ScheduledRepor
 	}
 	htmlBody := formatReportHTML(cfg.ReportType, dateFromStr, dateToStr, data)
 	subject := fmt.Sprintf("Scheduled report: %s (%s to %s)", cfg.ReportType, dateFromStr, dateToStr)
+	if len(cfg.Recipients) > 0 && (r.emailSvc == nil || !r.emailSvc.Available()) {
+		return logging.LogInfraErrorAndReturn(
+			ctx,
+			"jobs.scheduled_report.email_not_configured",
+			"jobs.reports",
+			"send_email",
+			errors.New("outbound email is not configured for scheduled reports"),
+		)
+	}
 	// One address that cannot be reached must not cost the others their copy.
 	var sendErrs []error
 	for _, to := range cfg.Recipients {

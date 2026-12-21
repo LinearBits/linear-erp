@@ -52,6 +52,26 @@ var table = []Defaults{
 	{"IT", "Italy", "EUR", "Europe/Rome", 22, "VAT", true},
 	{"NL", "Netherlands", "EUR", "Europe/Amsterdam", 21, "VAT", true},
 	{"PT", "Portugal", "EUR", "Europe/Lisbon", 23, "VAT", true},
+	{"LB", "Lebanon", "LBP", "Asia/Beirut", 11, "VAT", true},
+	{"MA", "Morocco", "MAD", "Africa/Casablanca", 20, "VAT", true},
+	{"TN", "Tunisia", "TND", "Africa/Tunis", 19, "VAT", true},
+	{"TR", "Turkey", "TRY", "Europe/Istanbul", 20, "VAT", true},
+	{"SG", "Singapore", "SGD", "Asia/Singapore", 9, "GST", true},
+	{"NZ", "New Zealand", "NZD", "Pacific/Auckland", 15, "GST", true},
+	{"ZA", "South Africa", "ZAR", "Africa/Johannesburg", 15, "VAT", true},
+	{"BR", "Brazil", "BRL", "America/Sao_Paulo", 0, "", true},
+	{"MX", "Mexico", "MXN", "America/Mexico_City", 16, "IVA", true},
+	{"CH", "Switzerland", "CHF", "Europe/Zurich", 8.1, "VAT", true},
+	{"SE", "Sweden", "SEK", "Europe/Stockholm", 25, "VAT", true},
+	{"NO", "Norway", "NOK", "Europe/Oslo", 25, "VAT", true},
+	{"DK", "Denmark", "DKK", "Europe/Copenhagen", 25, "VAT", true},
+	{"PL", "Poland", "PLN", "Europe/Warsaw", 23, "VAT", true},
+	{"PK", "Pakistan", "PKR", "Asia/Karachi", 18, "Sales tax", true},
+	{"MY", "Malaysia", "MYR", "Asia/Kuala_Lumpur", 8, "SST", false},
+	{"ID", "Indonesia", "IDR", "Asia/Jakarta", 11, "VAT", true},
+	{"PH", "Philippines", "PHP", "Asia/Manila", 12, "VAT", true},
+	{"NG", "Nigeria", "NGN", "Africa/Lagos", 7.5, "VAT", true},
+	{"KE", "Kenya", "KES", "Africa/Nairobi", 16, "VAT", true},
 }
 
 var aliases = map[string]string{
@@ -83,4 +103,36 @@ func Lookup(country string) (Defaults, bool) {
 		}
 	}
 	return Defaults{}, false
+}
+
+// LookupByCurrency returns the defaults for a currency only when exactly one
+// country in the table uses it and the currency is not widely shared across
+// countries (e.g. USD or EUR).
+func LookupByCurrency(currency string) (Defaults, bool) {
+	code := strings.ToUpper(strings.TrimSpace(currency))
+	if code == "" || code == "USD" || code == "EUR" {
+		return Defaults{}, false
+	}
+	var match Defaults
+	count := 0
+	for _, d := range table {
+		if d.Currency == code {
+			match = d
+			count++
+			if count > 1 {
+				return Defaults{}, false
+			}
+		}
+	}
+	if count == 1 {
+		return match, true
+	}
+	return Defaults{}, false
+}
+
+// All returns a copy of all known country defaults.
+func All() []Defaults {
+	out := make([]Defaults, len(table))
+	copy(out, table)
+	return out
 }

@@ -37,7 +37,9 @@ func TestPlanDowngradeSuspendsModulesTheNewPlanLacks(t *testing.T) {
 		   WHERE deleted_at IS NULL AND COALESCE(is_active, true)
 		     AND code NOT IN ('pos','inventory','sales','customers','returns','finance','accounting','tax',
 		       'purchasing','receiving','workflow','auth','catalog','billing','pos_session','vendors',
-		       'invitations','dashboard','core_dashboard','coderevision','settings','onboarding','core','hr','reports')
+		       'invitations','dashboard','core_dashboard','coderevision','settings','onboarding','core','hr','reports',
+		       'payroll','collaboration','knowledge','ai','apikeys','edge_functions','export','observability',
+		       'platformadmin','system','templates','webhooks')
 		   ORDER BY code LIMIT 2) m`).Scan(&shared, &proOnly); err != nil || shared == proOnly {
 		t.Skipf("need two optional modules: %v", err)
 	}

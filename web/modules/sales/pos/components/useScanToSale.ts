@@ -2,8 +2,11 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react';
 import { useToast } from '@linearbits/sdk/ui';
 import { pickRecordLabel } from '@erp/kit/entity';
 import { getEntity } from '@erp-platform/api/client';
+import { currentSelection } from '@erp-platform/api/session';
 import { kgIn, lineQuantityLabel, measuredUnit } from '../lib/measured';
+import { isLikelyOfflineError } from '../lib/offlineQueue';
 import { lookupCode } from '../lib/posApi';
+import { lookupSnapshotBarcode, readPosSnapshot } from '../lib/posSnapshot';
 import { parseScaleBarcode, scanMatchOf } from '../lib/scanner';
 import { useScanGuard, useWedgeScanner } from '../lib/useTillDevice';
 import { errorText } from '../lib/errors';
@@ -155,6 +158,22 @@ export function useScanToSale({
         toast.push(`Nothing has the code ${code}.`, 'warn');
       }
     } catch (err) {
+      if (isCurrent() && isLikelyOfflineError(err)) {
+        const sel = currentSelection();
+        if (sel?.tenantId) {
+          const snap = await readPosSnapshot({
+            tenantId: sel.tenantId,
+            companyId: sel.companyId ?? '',
+            registerId: 'shared',
+          });
+          const hit = lookupSnapshotBarcode(snap?.catalog, code);
+          if (hit && isCurrent()) {
+            onItem({ product: hit.product, variant: hit.variant });
+            toast.push(`Offline match: ${pickRecordLabel(hit.variant ?? hit.product)}`, 'info');
+            return true;
+          }
+        }
+      }
       if (isCurrent()) toast.push(errorText(err, 'The scan could not be looked up.'), 'error');
     } finally {
       if (scope.current.epoch === epoch) scope.current.pending -= 1;

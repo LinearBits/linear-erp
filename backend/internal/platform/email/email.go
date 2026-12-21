@@ -63,8 +63,8 @@ func (s *Sender) Send(ctx context.Context, to, subject, htmlBody string) error {
 	if !s.Available() {
 		logging.InfraEvent(
 			ctx, slog.LevelWarn, "email.send.skipped_not_configured",
-			slog.String("to", to),
-			slog.String("subject", subject),
+			slog.Bool("has_recipient", strings.TrimSpace(to) != ""),
+			slog.Bool("has_subject", strings.TrimSpace(subject) != ""),
 		)
 		return nil
 	}

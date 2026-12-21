@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ErpApiError } from '@erp-platform/api/http';
 import * as erpClient from '@erp-platform/api/client';
-import { connectErpWorkspace, resetErpSessionForTests } from '@erp-platform/api/session';
+import {
+  connectErpWorkspace,
+  connectPosTerminalSession,
+  resetErpSessionForTests,
+} from '@erp-platform/api/session';
 import {
   isLikelyOfflineError,
   listOfflineEntries,
@@ -361,5 +365,32 @@ describe('POS offline queue', () => {
     } finally {
       vi.stubGlobal('indexedDB', origIdb);
     }
+  });
+
+  it('keeps Cashier A queued sale pending when Cashier B receives 403 on a shared terminal', async () => {
+    connectPosTerminalSession({ tenantId: 'tenant-1', companyId: 'company-1' }, 'tok-a', 'cashier-a');
+    await putOfflineEntry({
+      id: 'off-cashier-a',
+      kind: 'sale',
+      idempotencyKey: 'key-a',
+      registerId: 'reg-1',
+      sessionId: 'sess-a',
+      amount: 25,
+      currency: 'USD',
+      summary: '1 item · Walk-in',
+      payload: { register_id: 'reg-1', total: 25 },
+      createdAt: '2026-12-21T12:00:00Z',
+      status: 'pending',
+      attempts: 1,
+    });
+
+    connectPosTerminalSession({ tenantId: 'tenant-1', companyId: 'company-1' }, 'tok-b', 'cashier-b');
+    vi.spyOn(erpClient, 'callErpFunction').mockRejectedValueOnce(new ErpApiError('Forbidden', 403));
+
+    const result = await syncOfflineEntries('reg-1');
+    expect(result.conflicts).toBe(0);
+    expect(result.remaining).toBe(1);
+    const [row] = await listOfflineEntries('reg-1');
+    expect(row?.status).toBe('pending');
   });
 });

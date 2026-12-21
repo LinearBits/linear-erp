@@ -12,7 +12,10 @@ const api = vi.hoisted(() => ({
   callErpFunction: vi.fn(),
 }));
 vi.mock('@erp-platform/api/client', () => api);
-vi.mock('@erp/hooks/useErpSession', () => ({ useErpCan: () => () => true }));
+vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpBootstrap: () => ({ data: undefined }),
+  useErpCan: () => () => true,
+}));
 
 /** Serves the order's receipts and bills; `pending` bills wait for their approval request. */
 function serve(

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { publishAccountSession, resetAccountSessionForTests } from '@/lib/session/accountSession';
 import {
   connectErpWorkspace,
+  connectPosTerminalSession,
   currentSelection,
   currentSessionOwner,
   getErpSessionState,
@@ -46,5 +47,12 @@ describe('ERP session follows the LinearBits account', () => {
     publishAccountSession({ id: 'pad-1', anonymous: false });
     expect(currentSelection()).toEqual({ tenantId: 't-1' });
     expect(currentSessionOwner()).toBe('pad-1');
+  });
+
+  it('scopes POS terminal sessions per cashier id so shared tills stay isolated', () => {
+    connectPosTerminalSession({ tenantId: 't-1', companyId: 'c-1' }, 'tok-a', 'cashier-a');
+    expect(currentSessionOwner()).toBe('__pos_terminal__:cashier-a');
+    connectPosTerminalSession({ tenantId: 't-1', companyId: 'c-1' }, 'tok-b', 'cashier-b');
+    expect(currentSessionOwner()).toBe('__pos_terminal__:cashier-b');
   });
 });

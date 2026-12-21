@@ -27,7 +27,11 @@ func (s *defaultService) GenerateImage(ctx context.Context, prompt string) (stri
 	}
 	apiKey := s.cfg.OpenAIAPIKey
 	if apiKey == "" {
-		return "", apperr.ServiceUnavailable("image generation provider is not configured")
+		return "", apperr.ServiceUnavailable("image generation provider is not configured; set OPENAI_API_KEY").WithDetails(map[string]any{
+			"reason":   "not_configured",
+			"feature":  "ai_image",
+			"required": []string{"OPENAI_API_KEY"},
+		})
 	}
 	var imageURL string
 	err := s.metered(ctx, func() (int, error) {

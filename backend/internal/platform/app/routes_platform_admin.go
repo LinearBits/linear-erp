@@ -111,6 +111,9 @@ func handlePluginEnablementMatrix(pool dbpkg.Pool, host *pluginkit.Host) http.Ha
 			  JOIN modules m ON m.id = tm.module_id
 			 WHERE m.code IS NOT NULL AND m.code <> ''
 			   AND m.deleted_at IS NULL
+			   AND tm.deleted_at IS NULL
+			   AND tm.company_id IS NULL
+			   AND COALESCE(tm.status, 'active') = 'active'
 			 GROUP BY tm.tenant_id, m.code
 			 ORDER BY tm.tenant_id, m.code`
 		rows, err := pool.Query(r.Context(), q)

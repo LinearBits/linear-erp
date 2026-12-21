@@ -12,7 +12,7 @@ export const addon = defineAddon({
   targetModule: 'erp',
   version,
   title: 'ERP Industry Starter Packs',
-  description: 'Starter packs for retail, cafe, and wholesale setups with receipt templates and rules.',
+  description: 'Starter packs for retail, cafe/F&B, wholesale, e-commerce, and services setups with receipt templates and rules.',
   payload: catalog,
 });
 

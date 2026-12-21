@@ -28,6 +28,10 @@ const STORAGE_KEY = 'linear-erp:workspace:v1';
 const PERSONAL_SENTINEL = '__personal__';
 const POS_TERMINAL_OWNER = '__pos_terminal__';
 
+function isPosTerminalOwner(value: string | null): boolean {
+  return value === POS_TERMINAL_OWNER || (value !== null && value.startsWith(`${POS_TERMINAL_OWNER}:`));
+}
+
 let state: ErpSessionState = { status: 'idle' };
 let owner: string | null = null;
 let terminalBearerToken: string | null = null;
@@ -90,7 +94,7 @@ function followAccountSession(): void {
   unfollowAccount = subscribeAccountSession(() => {
     if (
       owner !== null &&
-      owner !== POS_TERMINAL_OWNER &&
+      !isPosTerminalOwner(owner) &&
       owner !== currentAccountSession().accountId
     ) {
       resetErpSession();
@@ -126,13 +130,18 @@ export function resetErpSession(): void {
 /**
  * Opens an in-memory POS terminal session authenticated by a cashier PIN JWT
  * on a paired shop device (without requiring a LinearBits back-office login).
+ * Passing `cashierId` scopes offline queue ownership per cashier so another
+ * cashier unlocking the same shared till cannot turn their queued sale into a
+ * permanent conflict.
  */
 export function connectPosTerminalSession(
   selection: ErpWorkspaceSelection,
   bearerToken: string,
+  cashierId?: string,
 ): void {
   epoch += 1;
-  owner = POS_TERMINAL_OWNER;
+  const cleanCashier = cashierId?.trim();
+  owner = cleanCashier ? `${POS_TERMINAL_OWNER}:${cleanCashier}` : POS_TERMINAL_OWNER;
   terminalBearerToken = bearerToken;
   setState({
     status: 'ready',
@@ -146,14 +155,14 @@ export function connectPosTerminalSession(
 
 /** Rotates the in-memory cashier JWT after a background session refresh. */
 export function updatePosTerminalBearerToken(bearerToken: string): void {
-  if (owner === POS_TERMINAL_OWNER) {
+  if (isPosTerminalOwner(owner)) {
     terminalBearerToken = bearerToken;
   }
 }
 
 /** Clears the active cashier session on a paired terminal (keeps device paired). */
 export function clearPosTerminalSession(): void {
-  if (owner === POS_TERMINAL_OWNER) {
+  if (isPosTerminalOwner(owner)) {
     resetErpSession();
   }
 }

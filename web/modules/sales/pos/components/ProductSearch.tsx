@@ -3,7 +3,6 @@ import { ArrowLeft, LayoutGrid, List, PackageSearch, ScanBarcode } from 'lucide-
 import { Btn, chromeText, cn, EmptyState, focusRing, Pager, Skeleton } from '@linearbits/sdk/ui';
 import { pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
 import { formatMoney } from '@erp/kit/format';
-import { listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCurrency } from '@erp/hooks/useErpSession';
 import { LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
@@ -12,32 +11,15 @@ import { ErpGrid, ViewToggle, type ViewToggleOption } from '@erp/components/Page
 import { useViewMode } from '@erp/hooks/useScreenPref';
 import { errorText } from '../lib/errors';
 import { measuredUnit } from '../lib/measured';
+import {
+  loadPageVariants,
+  loadPosCategories,
+  loadPosProducts,
+  loadProductVariants,
+} from '../lib/posCatalogReads';
 import { CategoryRail, OFTEN_SOLD, railItems } from './CategoryRail';
 import { ProductTile, ResultButton } from './ProductItems';
 
-const PRODUCT_FIELDS = [
-  'id',
-  'name',
-  'sku',
-  'barcode',
-  'price',
-  'tax_rate',
-  'tax_category',
-  'category_id',
-  'available_in_pos',
-  'image_url',
-  'unit_of_measure',
-];
-const VARIANT_FIELDS = [
-  'id',
-  'product_id',
-  'name',
-  'sku',
-  'price',
-  'tax_rate',
-  'tax_category',
-  'is_active',
-];
 const RESULT_COUNT = 48;
 /** Alt+1 … Alt+9 add the first nine products while browsing. */
 const QUICK_KEYS = 9;
@@ -58,26 +40,12 @@ export interface PickedItem {
 const INLINE_CATEGORIES = 60;
 function useCategories() {
   return useErpResource('entity:Category:pos-filter', (signal) =>
-    listEntities('Category', {
-      filter: { is_active: true },
-      sort: 'name',
-      size: INLINE_CATEGORIES + 1,
-      fields: ['id', 'name', 'parent_id'],
-      signal,
-    }),
+    loadPosCategories(INLINE_CATEGORIES + 1, signal),
   );
 }
 
 /** Loads a product's active variants; none means the product sells as itself. */
-export async function variantsOf(productId: string): Promise<readonly ErpRecord[]> {
-  const page = await listEntities('ProductVariant', {
-    filter: { product_id: productId, is_active: true },
-    size: 50,
-    fields: VARIANT_FIELDS,
-    countMode: 'pending',
-  });
-  return page.items.filter((v) => v['is_active'] !== false);
-}
+export const variantsOf = loadProductVariants;
 
 const PAGE_VARIANTS = 200;
 
@@ -90,13 +58,7 @@ function usePageVariants(products: readonly ErpRecord[]) {
   const ids = products.map((p) => String(p.id ?? '')).filter(Boolean);
   const page = useErpResource(
     ids.length > 0 ? `entity:ProductVariant:pos-page:${ids.join(',')}` : null,
-    (signal) =>
-      listEntities('ProductVariant', {
-        filter: { product_id: { $in: ids }, is_active: true },
-        size: PAGE_VARIANTS,
-        fields: VARIANT_FIELDS,
-        signal,
-      }),
+    (signal) => loadPageVariants(ids, PAGE_VARIANTS, signal),
   );
   const items = page.data?.items;
   const complete = !!items && !page.loading && (page.data?.total ?? items.length) <= items.length;
@@ -201,22 +163,13 @@ export function ProductSearch({
   const results = useErpResource(
     `entity:Product:pos-search:${JSON.stringify([category, query, page, often ? oftenSold : []])}`,
     (signal) =>
-      listEntities('Product', {
-        ...(query ? { q: query, searchFields: ['name', 'sku', 'barcode'] } : {}),
-        filter: {
-          is_active: true,
-          available_in_pos: true,
-          // A search looks through the whole shop, not only the category that was open.
-          ...(query || !category
-            ? {}
-            : often
-              ? { id: { $in: oftenSold } }
-              : { category_id: category }),
-        },
-        sort: 'name',
-        page: page + 1,
-        size: RESULT_COUNT,
-        fields: PRODUCT_FIELDS,
+      loadPosProducts({
+        query,
+        category,
+        often,
+        oftenSold,
+        page,
+        pageSize: RESULT_COUNT,
         signal,
       }),
   );

@@ -14,7 +14,7 @@ import { localIsoDay } from '@erp/kit/days';
 import type { ErpRecord } from '@erp/kit/entity';
 import { createEntity, deleteEntity, listEntities } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
-import { useErpCan } from '@erp/hooks/useErpSession';
+import { useErpBootstrap, useErpCan } from '@erp/hooks/useErpSession';
 import { StatusDot } from '@erp/components/StatusDot';
 import { Timestamp } from '@erp/components/Timestamp';
 import { errorText, recordId, text } from '../lib/records';
@@ -58,7 +58,9 @@ export function TimeTracker({ taskId }: { readonly taskId: string }) {
     return () => window.clearInterval(tick);
   }, [runningSince]);
 
-  const logs = useErpResource(`entity:TimeLog:task:${taskId}`, (signal) =>
+  const enabled = useErpBootstrap().data?.enabledModules;
+  const hrOn = !enabled || enabled.size === 0 || enabled.has('hr');
+  const logs = useErpResource(hrOn ? `entity:TimeLog:task:${taskId}` : null, (signal) =>
     listEntities('TimeLog', {
       size: 100,
       sort: '-log_date',

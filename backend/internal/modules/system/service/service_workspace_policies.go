@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/modules/system/types"
+	"github.com/LinearBits/linear-erp/internal/platform/authcore"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
@@ -144,6 +145,9 @@ func (s *DefaultService) DeleteTenantWorkspace(ctx context.Context, req types.De
 		return nil, apperr.NotFound("Tenant", scope.TenantID)
 	}
 	platformhttp.InvalidateTenantCache(scope.TenantID)
+	authcore.ForgetTenantUserStatus(scope.TenantID)
+	authcore.DisconnectTenantWS(scope.TenantID)
+	authcore.PublishRBACPolicyInvalidation(tenant.WithScope(ctx, tenant.Scope{TenantID: scope.TenantID}), "")
 	if s.auditWriter != nil {
 		s.auditWriter.Write(ctx, "Tenant", scope.TenantID, "workspace_deleted", map[string]any{
 			"name":       name,

@@ -170,14 +170,25 @@ func (r *ProvisionTenantRequest) Normalize() {
 // usual currency, time zone and sales tax.
 func (r *ProvisionTenantRequest) applyCountryDefaults() {
 	d, known := countrydefaults.Lookup(r.Country)
+	if !known && r.Country == "" && r.Currency != "" {
+		d, known = countrydefaults.LookupByCurrency(r.Currency)
+	}
 	if known {
 		r.Country = d.Name
 	}
-	if r.Currency == "" && known {
-		r.Currency = d.Currency
+	if r.Currency == "" {
+		if known {
+			r.Currency = d.Currency
+		} else {
+			r.Currency = "USD"
+		}
 	}
-	if r.Timezone == "" && known {
-		r.Timezone = d.Timezone
+	if r.Timezone == "" {
+		if known {
+			r.Timezone = d.Timezone
+		} else {
+			r.Timezone = "UTC"
+		}
 	}
 	if r.SalesTaxRate == nil {
 		rate, _, _ := localepack.StandardSalesTax(r.Country, r.Currency)
@@ -249,11 +260,14 @@ type CheckTenantHostAvailabilityResponse struct {
 }
 
 type PlatformIntegrationStatusResponse struct {
-	EmailConfigured bool   `json:"email_configured"`
-	SmsConfigured   bool   `json:"sms_configured"`
-	OidcConfigured  bool   `json:"oidc_configured"`
-	AiConfigured    bool   `json:"ai_configured"`
-	EmailMessage    string `json:"email_message,omitempty"`
-	OidcMessage     string `json:"oidc_message,omitempty"`
-	AiMessage       string `json:"ai_message,omitempty"`
+	EmailConfigured          bool   `json:"email_configured"`
+	SmsConfigured            bool   `json:"sms_configured"`
+	OidcConfigured           bool   `json:"oidc_configured"`
+	AiConfigured             bool   `json:"ai_configured"`
+	BillingConfigured        bool   `json:"billing_configured"`
+	StripeWebhooksConfigured bool   `json:"stripe_webhooks_configured"`
+	EmailMessage             string `json:"email_message,omitempty"`
+	OidcMessage              string `json:"oidc_message,omitempty"`
+	AiMessage                string `json:"ai_message,omitempty"`
+	BillingMessage           string `json:"billing_message,omitempty"`
 }

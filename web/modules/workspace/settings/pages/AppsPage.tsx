@@ -232,11 +232,16 @@ export default function AppsPage() {
       title="Apps"
       description={`Manage app availability and open configuration for ${scope}.`}
       actions={
-        <RefreshButton
-          loading={catalogue.loading}
-          onClick={catalogue.reload}
-          updatedAt={catalogue.updatedAt}
-        />
+        <div className="flex items-center gap-2">
+          <ButtonLink to="/erp/templates/packs" variant="ghost">
+            Industry packs
+          </ButtonLink>
+          <RefreshButton
+            loading={catalogue.loading}
+            onClick={catalogue.reload}
+            updatedAt={catalogue.updatedAt}
+          />
+        </div>
       }
     >
       <ErpStack className={cn(layout === 'list' && 'max-w-5xl')}>

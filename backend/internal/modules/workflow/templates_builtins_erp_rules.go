@@ -92,7 +92,7 @@ func erpRuleDrivenTemplateSpecs() []builtinTemplateSpec {
 			}),
 		erpEventFlow("erp-rma-eligibility-triage", "RMA eligibility triage",
 			"When a return request (RMA) is submitted, evaluate the company's RMA eligibility decision table and either notify reviewers or flag the request for rejection review.",
-			"rotate-ccw", "returns",
+			"rotate-ccw", "rma",
 			[]builtinNodeSpec{
 				eventTrigger("When an RMA is submitted", "rma.submitted"),
 				businessRule("rma_rule", "Evaluate RMA eligibility", "rma.eligibility_policy",
@@ -119,7 +119,7 @@ func erpRuleDrivenTemplateSpecs() []builtinTemplateSpec {
 			}),
 		erpEventFlow("erp-payment-failed-dunning", "Payment failed: dunning follow-up",
 			"When a payment fails, evaluate the subscription dunning decision table, alert admins, and open a recovery task.",
-			"alert-triangle", "finance",
+			"alert-triangle", "subscriptions",
 			[]builtinNodeSpec{
 				eventTrigger("When a payment fails", "payment.failed"),
 				businessRule("dunning_rule", "Evaluate dunning policy", "subscriptions.dunning_policy",

@@ -333,6 +333,9 @@ func (r *Runtime) listEnabledTenantModulesBatch(ctx context.Context, tenantIDs [
 		  JOIN modules m ON m.id = tm.module_id
 		 WHERE tm.tenant_id = ANY($1::uuid[])
 		   AND tm.enabled = true
+		   AND tm.deleted_at IS NULL
+		   AND tm.company_id IS NULL
+		   AND COALESCE(tm.status, 'active') = 'active'
 		   AND m.deleted_at IS NULL
 		   AND COALESCE(m.code, '') <> ''
 		 ORDER BY tm.tenant_id::text, m.code ASC`, tenantIDs)
@@ -373,7 +376,7 @@ func (r *Runtime) ListAllTenants(ctx context.Context, limit int) ([]TenantOvervi
 		       t.is_active,
 		       (SELECT count(*) FROM companies c WHERE c.tenant_id = t.id AND c.deleted_at IS NULL AND c.is_active = true),
 		       (SELECT count(*) FROM users u WHERE u.tenant_id = t.id AND u.deleted_at IS NULL AND COALESCE(u.status, 'active') = 'active'),
-		       (SELECT count(DISTINCT tm.module_id) FROM tenant_modules tm WHERE tm.tenant_id = t.id AND tm.enabled = true),
+		       (SELECT count(DISTINCT tm.module_id) FROM tenant_modules tm WHERE tm.tenant_id = t.id AND tm.enabled = true AND tm.deleted_at IS NULL AND tm.company_id IS NULL AND COALESCE(tm.status, 'active') = 'active'),
 		       t.created_at
 		  FROM tenants t
 		 WHERE t.deleted_at IS NULL
