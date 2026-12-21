@@ -360,9 +360,26 @@ export async function loyaltyBalance(
   }
 }
 
+/** Whether the server knows `first_match`: one deployed before this page refuses the field. */
+let firstMatchKnown = true;
+
 /** What a scanned code is (`lookupBarcode`): a product, variant, customer, or gift card. */
 export async function lookupCode(code: string, signal?: AbortSignal): Promise<unknown> {
-  return callErpFunction<unknown>('lookupBarcode', { barcode: code.trim() }, signal);
+  const barcode = code.trim();
+  if (firstMatchKnown) {
+    try {
+      return await callErpFunction<unknown>(
+        'lookupBarcode',
+        { barcode, first_match: true },
+        signal,
+      );
+    } catch (err) {
+      if (!(err instanceof ErpApiError && err.status === 400)) throw err;
+    }
+  }
+  const found = await callErpFunction<unknown>('lookupBarcode', { barcode }, signal);
+  firstMatchKnown = false;
+  return found;
 }
 
 export interface TillTenders {

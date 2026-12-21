@@ -16,6 +16,7 @@ import { Btn, chromeText, cn, EmptyState, Field, focusRing, TextInput } from '@l
 import { countOf } from '@erp/kit/format';
 import { RefPicker } from '@erp/components/RefPicker';
 import { discountBadge, type CartDiscount, type CartLine, type CartTotals } from '../lib/cart';
+import type { PriceEstimate } from '../lib/useTillPricing';
 import type { PadKey } from '../lib/keypad';
 import type { AppliedPromotionMatch } from '../lib/posApi';
 import { POINTS_NOT_REDEEMABLE, pointsRedeemable } from '../lib/tender';
@@ -86,6 +87,7 @@ export function CartPanel({
   units,
   stockOf,
   totals,
+  estimate = null,
   cartDiscount,
   customerId,
   exempt,
@@ -128,6 +130,8 @@ export function CartPanel({
   /** What the till's warehouse holds of a line's item; undefined when stock is not kept for it. */
   readonly stockOf?: ((line: CartLine) => number | undefined) | undefined;
   readonly totals: CartTotals | null;
+  /** The figures at the last known prices while `totals` is still being worked out. */
+  readonly estimate?: PriceEstimate | null | undefined;
   readonly cartDiscount: CartDiscount | null;
   readonly customerId: string;
   readonly exempt: boolean;
@@ -215,7 +219,9 @@ export function CartPanel({
     setCouponDraft(couponCode);
   }
   const empty = lines.length === 0;
-  // While a changed order is priced again its last figures stay, dimmed, instead of blinking out.
+  // While a changed order is priced again it shows what it should come to at the last known
+  // prices, or failing that its last figures, dimmed: never charged, and never blank.
+  const settled = estimate ? null : totals;
   const [last, setLast] = useState<{
     readonly totals: CartTotals;
     readonly lines: ReadonlyMap<string, CartTotals['lines'][number]>;
@@ -223,15 +229,16 @@ export function CartPanel({
   if (empty) {
     if (last) setLast(null);
     if (couponOpen) setCouponOpen(false);
-  } else if (totals && last?.totals !== totals) {
+  } else if (settled && last?.totals !== settled) {
     const byLine = new Map<string, CartTotals['lines'][number]>();
     lines.forEach((line, i) => {
-      const at = totals.lines[i];
+      const at = settled.lines[i];
       if (at) byLine.set(`${line.key}x${line.quantity}`, at);
     });
-    setLast({ totals, lines: byLine });
+    setLast({ totals: settled, lines: byLine });
   }
-  const shown = totals ?? (pricing ? (last?.totals ?? null) : null);
+  const shown = settled ?? estimate?.totals ?? (pricing ? (last?.totals ?? null) : null);
+  const updating = !empty && pricing;
   const showCoupon = !!onCoupon && !empty && (couponOpen || !!couponCode || !!promoProblem);
   const selected = lines.find((line) => line.key === selectedKey);
 
@@ -366,7 +373,8 @@ export function CartPanel({
         >
           {lines.map((line, i) => {
             const amount =
-              totals?.lines[i] ??
+              settled?.lines[i] ??
+              estimate?.totals?.lines[i] ??
               (pricing ? last?.lines.get(`${line.key}x${line.quantity}`) : undefined);
             const remove = () => (onRemoveLine ? onRemoveLine(line.key) : onQuantity(line.key, 0));
             if (line.giftCard) {
@@ -384,7 +392,7 @@ export function CartPanel({
               <OrderLine
                 key={line.key}
                 line={line}
-                unitPrice={units[i]}
+                unitPrice={units[i] ?? estimate?.units[i]}
                 amount={amount}
                 inStock={stockOf?.(line)}
                 selected={line.key === selectedKey}
@@ -520,7 +528,10 @@ export function CartPanel({
           </p>
         )}
         {!empty && (
-          <div aria-busy={!totals || undefined} className={cn(!totals && 'opacity-60')}>
+          <div
+            aria-busy={updating || !settled || undefined}
+            className={cn((updating || !settled) && 'opacity-60')}
+          >
             <dl className={cn(chromeText.xs, 'm-0 flex flex-wrap gap-x-4 gap-y-0.5')}>
               <Figure label="Subtotal" value={shown ? money(shown.subtotal) : '…'} />
               {shown && shown.lineDiscounts > 0 && (
@@ -541,7 +552,19 @@ export function CartPanel({
               />
             </dl>
             <p className="m-0 flex items-baseline justify-between gap-3">
-              <span className={cn(chromeText.title, 'text-ink')}>Total</span>
+              <span className={cn(chromeText.title, 'text-ink')}>
+                Total
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    chromeText.xs,
+                    'ms-2 font-normal text-ink3 transition-opacity motion-reduce:transition-none',
+                    updating ? 'opacity-100 delay-150' : 'opacity-0',
+                  )}
+                >
+                  updating…
+                </span>
+              </span>
               <strong className="text-2xl leading-tight font-semibold tabular-nums text-ink">
                 {shown ? money(shown.total) : '…'}
               </strong>
@@ -557,6 +580,7 @@ export function CartPanel({
                 : money(shown.total - (exchangeCredit?.amount ?? 0))
           }
           accepted={accepted}
+          updating={updating}
           disabled={empty || (!totals && !pricing)}
           waiting={payWaiting}
           keypad={keypad ? { ...keypad, line: selected?.name ?? '' } : null}

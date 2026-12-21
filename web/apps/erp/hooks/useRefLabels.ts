@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { pickRecordLabel, type ErpEntityField, type ErpRecord } from '@erp/kit/entity';
+import { labelFields, pickRecordLabel, type ErpEntityField, type ErpRecord } from '@erp/kit/entity';
 import { canViewEntityWithParents } from '@erp/platform/parentPermissions';
 import { fetchEntitiesById } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
@@ -56,7 +56,7 @@ export async function loadRefLabels(
     plan.map(async ([entity, ids]) => {
       for (let offset = 0; offset < ids.length; offset += REF_BATCH_SIZE) {
         const batch = ids.slice(offset, offset + REF_BATCH_SIZE);
-        const read = () => fetchEntitiesById(entity, batch, signal);
+        const read = () => fetchEntitiesById(entity, batch, signal, labelFields(entity));
         const records = await read()
           .catch((err: unknown) => (isRefusal(err) || signal?.aborted ? null : read()))
           .catch((err: unknown) => {
@@ -85,11 +85,19 @@ export function useRefLabels(
   const planKey = plan.length ? JSON.stringify(plan) : '';
   const { allowedPlan, allowedKey, deniedLabels } = useMemo(() => {
     if (!planKey) {
-      return { allowedPlan: [] as typeof plan, allowedKey: null as string | null, deniedLabels: EMPTY };
+      return {
+        allowedPlan: [] as typeof plan,
+        allowedKey: null as string | null,
+        deniedLabels: EMPTY,
+      };
     }
     const parsed = JSON.parse(planKey) as [string, string[]][];
     if (gate === 'none') {
-      return { allowedPlan: [] as typeof plan, allowedKey: null as string | null, deniedLabels: EMPTY };
+      return {
+        allowedPlan: [] as typeof plan,
+        allowedKey: null as string | null,
+        deniedLabels: EMPTY,
+      };
     }
     if (gate === 'all') {
       return { allowedPlan: parsed, allowedKey: `refs:${planKey}`, deniedLabels: EMPTY };

@@ -12,7 +12,7 @@ import {
   TextInput,
   useToast,
 } from '@linearbits/sdk/ui';
-import { pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
+import { labelFields, pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
 import { formatMoney, formatQuantity } from '@erp/kit/format';
 import { str } from '@erp/kit/supplyStock';
 import { callErpFunction, fetchEntitiesById, listEntities } from '@erp-platform/api/client';
@@ -118,8 +118,8 @@ export function OrderLines({
       : null,
     async (signal) => {
       const [products, variants] = await Promise.all([
-        fetchEntitiesById('Product', productIds, signal),
-        fetchEntitiesById('ProductVariant', variantIds, signal),
+        fetchEntitiesById('Product', productIds, signal, labelFields('Product')),
+        fetchEntitiesById('ProductVariant', variantIds, signal, labelFields('ProductVariant')),
       ]);
       return {
         products: new Map(products.map((r) => [String(r.id), pickRecordLabel(r)])),

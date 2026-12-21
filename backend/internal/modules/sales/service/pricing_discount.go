@@ -29,7 +29,7 @@ func percentDiscountedPrice(basePrice, discountPct float64) (float64, bool) {
 func roundDiscountedPrice(ctx context.Context, repo plugincaps.CRUDPort, companyID string, price float64) float64 {
 	decimals := 2
 	if repo != nil && strings.TrimSpace(companyID) != "" {
-		if d, err := plugincaps.CompanyDecimals(ctx, repo, companyID); err == nil {
+		if d, err := plugincaps.CompanyDecimals(ctx, companyCachingCRUD{repo}, companyID); err == nil {
 			decimals = d
 		}
 	}

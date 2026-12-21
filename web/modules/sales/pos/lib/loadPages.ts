@@ -6,6 +6,8 @@ import { listEntities, type EntityListParams } from '@erp-platform/api/client';
 // log, notification), so every page comes back full until the last one.
 export const READ_PAGE = 100;
 export const READ_PAGES = 10;
+/** Pages read at once after the first, which alone counts the matches. */
+const READS_IN_FLIGHT = 4;
 
 /**
  * Reads an entity list a page at a time, up to `READ_PAGES` pages, for screens
@@ -22,8 +24,20 @@ export async function loadPages(
   readonly total: number;
 }> {
   const result = await collect(
-    (page, size) => listEntities(entity, { ...params, page, size, signal }),
-    { size: READ_PAGE, maxPages: READ_PAGES, maxRequests: READ_PAGES },
+    (page, size, counted) =>
+      listEntities(entity, {
+        ...params,
+        page,
+        size,
+        countMode: counted ? 'exact' : 'pending',
+        signal,
+      }),
+    {
+      size: READ_PAGE,
+      maxPages: READ_PAGES,
+      maxRequests: READ_PAGES,
+      inFlight: READS_IN_FLIGHT,
+    },
   );
   return { rows: result.items, total: result.total, capped: result.truncated };
 }

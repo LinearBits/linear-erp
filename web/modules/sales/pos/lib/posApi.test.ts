@@ -6,6 +6,7 @@ import {
   fetchTillSummary,
   giftCardBalance,
   giftCardsOnSale,
+  lookupCode,
   loyaltyBalance,
   verifyGiftCard,
 } from './posApi';
@@ -16,6 +17,36 @@ vi.mock('@erp-platform/api/client', () => ({ callErpFunction: api.call, erpReque
 beforeEach(() => {
   api.call.mockReset();
   api.request.mockReset();
+});
+
+describe('lookupCode', () => {
+  it('asks for the first match only, and does without it on a server that refuses the field', async () => {
+    const found = { matches: [{ entityType: 'product', entityId: 'p1' }] };
+    api.call.mockResolvedValueOnce(found);
+    await expect(lookupCode(' 622 ')).resolves.toEqual(found);
+    expect(api.call.mock.calls[0]?.[1]).toEqual({ barcode: '622', first_match: true });
+
+    api.call.mockRejectedValueOnce(new ErpApiError('Service unavailable', 503));
+    await expect(lookupCode('622')).rejects.toThrow('Service unavailable');
+    expect(api.call).toHaveBeenCalledTimes(2);
+
+    // A code refused either way says nothing about the field.
+    api.call.mockRejectedValue(new ErpApiError('invalid payload', 400));
+    await expect(lookupCode('622')).rejects.toThrow('invalid payload');
+    expect(api.call).toHaveBeenCalledTimes(4);
+
+    api.call
+      .mockReset()
+      .mockRejectedValueOnce(new ErpApiError('invalid payload', 400))
+      .mockResolvedValue(found);
+    await expect(lookupCode('622')).resolves.toEqual(found);
+    await expect(lookupCode('623')).resolves.toEqual(found);
+    expect(api.call.mock.calls.map(([, body]) => body as unknown)).toEqual([
+      { barcode: '622', first_match: true },
+      { barcode: '622' },
+      { barcode: '623' },
+    ]);
+  });
 });
 
 describe('fetchTillSummary', () => {

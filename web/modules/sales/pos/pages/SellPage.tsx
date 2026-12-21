@@ -24,6 +24,7 @@ import { useLineKeypad } from '../components/useLineKeypad';
 import { useLineRemoval } from '../components/useLineRemoval';
 import { useOrderInHand } from '../components/useOrderInHand';
 import { usePanelNotice } from '../components/usePanelNotice';
+import { usePayWhenPriced } from '../components/usePayWhenPriced';
 import { useScanToSale, type ScannedItem } from '../components/useScanToSale';
 import { useSellDisplay } from '../components/useSellDisplay';
 import { useTillKeys } from '../components/useTillKeys';
@@ -106,8 +107,6 @@ export default function SellPage({
   const { lines, setLines, customerId, couponCode, exchangeCredit, selected } = order;
   const [view, setView] = useState<RegisterView>('products');
   const [keypadMode, setKeypadMode] = useViewMode(KEYPAD_MODES, 'shown', 'number-pad');
-  /** A way to pay asked for while the prices were still loading. */
-  const [payNext, setPayNext] = useState<{ readonly method?: PayWith | undefined } | null>(null);
   const [panel, setPanel] = useState<SellPanel | null>(null);
   const [confirming, setConfirming] = useState<SellConfirming | null>(null);
   const [clearKey, setClearKey] = useState(0);
@@ -119,6 +118,7 @@ export default function SellPage({
     onFired: (sent) => setLines((current) => markFired(current, sent)),
   });
 
+  const [shownProducts, setShownProducts] = useState<readonly string[]>([]);
   const pricing = useTillPricing({
     registerId,
     customerId,
@@ -126,6 +126,7 @@ export default function SellPage({
     cartDiscount: order.discount,
     couponCode,
     companyCurrency,
+    shownProducts,
   });
   const {
     rates,
@@ -146,6 +147,7 @@ export default function SellPage({
     reloadPromotions,
     totals,
     units,
+    estimate,
     problem,
   } = pricing;
   const money = (n: number) => formatMoney(n, currency || undefined);
@@ -179,10 +181,8 @@ export default function SellPage({
     covered,
     onCovered: say,
     lines,
-    amountOf: (line) => {
-      const at = lines.indexOf(line);
-      return totals?.lines[at]?.gross ?? (units[at] ?? 0) * line.quantity;
-    },
+    amountOf: (line, at) =>
+      totals?.lines[at]?.gross ?? (units[at] ?? estimate?.units[at] ?? 0) * line.quantity,
     onLines: setLines,
     onNeedsManager: (key) => setPanel({ kind: 'line', key, askRemoval: true }),
   });
@@ -211,7 +211,6 @@ export default function SellPage({
   };
   const clearCart = () => {
     order.replace(null);
-    setPayNext(null);
     setView('products');
     keypad.reset();
     kitchen.restore();
@@ -219,7 +218,6 @@ export default function SellPage({
   };
   const resumeCart = (cart: ParkedCart) => {
     order.replace(cart);
-    setPayNext(null);
     keypad.reset();
     kitchen.restore(cart);
   };
@@ -231,7 +229,8 @@ export default function SellPage({
     registerId,
     lines,
     units,
-    totals,
+    // Nothing is booked on figures the server is still working out.
+    totals: estimate ? null : totals,
     customerId,
     customerName: shopperName,
     cartDiscount: order.discount,
@@ -304,7 +303,7 @@ export default function SellPage({
       discount: order.discount,
       customerId,
       customerName: shopperName,
-      total: totals?.total ?? 0,
+      total: (totals ?? estimate?.totals)?.total ?? 0,
       couponCode,
       exchangeCredit,
       table: kitchen.table,
@@ -332,10 +331,17 @@ export default function SellPage({
   });
 
   const priced = !!totals && !prices.loading && !promotionsLoading;
+  const shownTotal = estimate ? estimate.totals?.total : totals?.total;
   const takePayment = (method?: PayWith) => {
     checkout.startPayment();
     setPanel({ kind: 'pay', method });
   };
+  const payNext = usePayWhenPriced({
+    sale: order.generation,
+    priced,
+    blocked: panel !== null || !!problem || lines.length === 0,
+    onPay: takePayment,
+  });
   const openPay = (method?: PayWith) => {
     if (lines.length === 0) return;
     if (selected && keypad.pending !== null) {
@@ -347,17 +353,8 @@ export default function SellPage({
     }
     keypad.reset();
     if (priced) takePayment(method);
-    else if (!problem) setPayNext({ method });
+    else if (!problem) payNext.wait(method);
   };
-  // Pay pressed right after the last item waits for its price instead of being lost.
-  useEffect(() => {
-    if (!payNext) return;
-    if (panel !== null || problem || lines.length === 0) setPayNext(null);
-    else if (priced) {
-      setPayNext(null);
-      takePayment(payNext.method);
-    }
-  });
   useTillKeys(!!session && !covered && !parking.busy, {
     onPay: () => openPay(),
     onPark: () => void parking.park(),
@@ -469,7 +466,8 @@ export default function SellPage({
       productsRef={productsRef}
       orderRef={cartRef}
       count={count}
-      amount={lines.length > 0 && priced ? money(totals.total) : null}
+      amount={lines.length > 0 && shownTotal !== undefined ? money(shownTotal) : null}
+      amountUpdating={!priced}
       bar={
         <RegisterBar
           register={register}
@@ -530,6 +528,7 @@ export default function SellPage({
           oftenSold={usual}
           autoFocus={!touchScreen()}
           onEnterCode={lookupTyped}
+          onShown={setShownProducts}
         />
       }
       order={
@@ -538,6 +537,7 @@ export default function SellPage({
           units={units}
           stockOf={stockOf}
           totals={totals}
+          estimate={estimate}
           cartDiscount={order.discount}
           customerId={customerId}
           exempt={exempt}
@@ -552,7 +552,7 @@ export default function SellPage({
           problem={problem}
           offlinePrices={pricing.offlinePrices}
           pricing={prices.loading || promotionsLoading}
-          payWaiting={payNext !== null}
+          payWaiting={payNext.waiting}
           accepted={pricing.tenders.data ?? undefined}
           money={money}
           selectedKey={selected?.key ?? null}

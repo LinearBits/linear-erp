@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { callErpFunction } from '@erp-platform/api/client';
@@ -20,6 +20,39 @@ describe('POS Kitchen Display Page', () => {
   beforeEach(() => {
     resetErpResourcesForTests();
     vi.mocked(callErpFunction).mockReset();
+  });
+
+  it('stops polling while the tab is hidden and catches up when it is shown again', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+    try {
+      vi.mocked(callErpFunction).mockResolvedValue({ tickets: [] });
+      render(
+        <MemoryRouter initialEntries={['/erp/pos/kds']}>
+          <KdsPage />
+        </MemoryRouter>,
+      );
+      const reads = (n: number) =>
+        waitFor(() => expect(callErpFunction).toHaveBeenCalledTimes(n), { interval: 5 });
+      const idle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+      await reads(1);
+      await idle();
+      act(() => vi.advanceTimersByTime(10_000));
+      await reads(2);
+      await idle();
+
+      visibility.mockReturnValue('hidden');
+      act(() => vi.advanceTimersByTime(60_000));
+      await idle();
+      expect(callErpFunction).toHaveBeenCalledTimes(2);
+
+      visibility.mockReturnValue('visible');
+      act(() => void document.dispatchEvent(new Event('visibilitychange')));
+      await reads(3);
+    } finally {
+      visibility.mockRestore();
+      vi.useRealTimers();
+    }
   });
 
   it('loads active tickets and triggers bump and recall actions', async () => {

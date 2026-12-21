@@ -21,7 +21,12 @@ import {
   RADIUS_CTRL,
   RADIUS_SHELL,
 } from '@linearbits/sdk/ui';
-import { pickRecordLabel, type ErpRecord, type ErpRefAutoSelect } from '@erp/kit/entity';
+import {
+  labelFields,
+  pickRecordLabel,
+  type ErpRecord,
+  type ErpRefAutoSelect,
+} from '@erp/kit/entity';
 import { refSource } from '@erp/kit/refSources';
 import { fetchEntitiesById, listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
@@ -276,6 +281,8 @@ export function RefPicker({
         : listEntities(entity, {
             q: query,
             size: RESULT_COUNT,
+            countMode: 'pending',
+            fields: labelFields(entity),
             ...(filter ? { filter } : {}),
             signal,
           }),
@@ -285,7 +292,7 @@ export function RefPicker({
     async (signal) => {
       const [record] = await (source
         ? source.byIds([value], signal)
-        : fetchEntitiesById(entity, [value], signal));
+        : fetchEntitiesById(entity, [value], signal, labelFields(entity)));
       return record ? pickRecordLabel(record) : value;
     },
   );

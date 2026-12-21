@@ -195,6 +195,20 @@ it.each(['lookup', 'product', 'variant', 'variants', 'customer'])(
     await waitFor(() => expect(onItem).toHaveBeenCalledTimes(1));
   },
 );
+it('reads the product and its variants together after the lookup', async () => {
+  mocks.lookup.mockResolvedValue({ matches: [{ entityType: 'product', entityId: 'p1' }] });
+  const product = deferred<unknown>();
+  mocks.entity.mockReturnValue(product.promise);
+  const onItem = vi.fn();
+  renderHook(() =>
+    useScanToSale({ enabled: true, onItem, onCustomer: vi.fn(), onScanned: vi.fn() }),
+  );
+  act(() => mocks.scan!('code'));
+  await waitFor(() => expect(mocks.variants).toHaveBeenCalledWith('p1'));
+  expect(onItem).not.toHaveBeenCalled();
+  await act(async () => product.resolve({ id: 'p1' }));
+  expect(onItem).toHaveBeenCalledTimes(1);
+});
 it('does not apply a pending scan or emit a toast after unmount', async () => {
   const pending = deferred<unknown>();
   mocks.lookup.mockReturnValue(pending.promise);

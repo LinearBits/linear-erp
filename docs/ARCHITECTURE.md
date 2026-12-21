@@ -1,0 +1,339 @@
+# Architecture
+
+How the Linear ERP suite is built, how it joins the LinearBits host, and which rules the checks enforce. For setup and commands, read [Development](DEVELOPMENT.md). For settings, read [Configuration](CONFIGURATION.md).
+
+- [System overview](#system-overview)
+- [Runtime contract and registration](#runtime-contract-and-registration)
+- [Build tags](#build-tags)
+- [The eight suites](#the-eight-suites)
+- [Backend structure](#backend-structure)
+- [Tenancy and row-level security](#tenancy-and-row-level-security)
+- [Sessions and roles](#sessions-and-roles)
+- [Web structure](#web-structure)
+- [Add-ons](#add-ons)
+- [Generated files](#generated-files)
+- [ML service](#ml-service)
+- [Architecture gates](#architecture-gates)
+
+## System overview
+
+Linear ERP is a modular monolith. It has no server or web app of its own in production: the [LinearBits platform](https://github.com/LinearBits/linear-bits) compiles the Go module into its API and bundles the React modules into its web app. Both sides share one origin, one session cookie and one PostgreSQL database.
+
+```mermaid
+flowchart TB
+  subgraph host["linear-bits (host)"]
+    web["Web app (Vite)"]
+    api["Go API"]
+    contract["shared/erpcontract"]
+    migrations["backend/db/migrations"]
+  end
+  subgraph erp["linear-erp (this repository)"]
+    shell["web/apps/erp<br>shell, kit, components"]
+    console["web/erpPlatform<br>operator console, API client"]
+    modules["web/modules<br>45 modules"]
+    runtime["backend/erp<br>runtime"]
+    domains["backend/internal/modules<br>55 modules"]
+    addons["addons<br>data packages"]
+    ml["ml/services/erp<br>separate process"]
+  end
+  db[("PostgreSQL")]
+  web -->|"@erp"| shell
+  web -->|"@erp-platform"| console
+  shell -->|"glob discovery"| modules
+  api --> contract
+  runtime -->|"RegisterProvider"| contract
+  runtime --> domains
+  shell -->|"/api/v1"| api
+  addons -->|"generated JSON"| domains
+  addons -->|"source aliases"| web
+  migrations --> db
+  domains --> db
+  ml -->|"reads tables, writes ml schema"| db
+```
+
+The host owns the migrations, the session, the web build and deployment. This repository owns the business logic, the screens, the reference data and the ML service.
+
+## Runtime contract and registration
+
+The host never imports ERP packages by name in ordinary code. It depends on a small contract, [`shared/erpcontract`](https://github.com/LinearBits/linear-bits/tree/main/backend/shared/erpcontract), which defines:
+
+| Symbol | Role |
+| --- | --- |
+| `Runtime` | What a running ERP offers the host: the HTTP handler, health, module list, status, workspaces, invitations, provisioning, search, and the learning and revenue ports. |
+| `Options` | What the host passes in: environment, database URLs, the shared connection pool, the migration tree, allowed origins, a session resolver, a mail sender and an event hook. |
+| `RegisterProvider` | Called by the ERP to say how to open a runtime. |
+| `RegisterPostMigrate` | Called by the ERP to add work that runs after the host migrates the database. |
+| `Open` | Called by the host. Returns `ErrNotCompiled` when no provider registered. |
+
+[`backend/erp/register.go`](../backend/erp/register.go) implements the ERP side. Its `init()` registers `erp.Open` as the provider and the [suite schema](#database-schemas) reconciliation as the post-migrate step. A compile-time assertion checks that `*erp.Runtime` satisfies the contract.
+
+Registration happens only when the host links the package. Two host files do that with a blank import, both behind `//go:build erp_embedded && !no_erp`:
+
+- `backend/internal/app/subsystem_erp_embedded.go` for the API server
+- `backend/cmd/migrate/erp_embedded.go` for the migration command
+
+```mermaid
+sequenceDiagram
+  participant Init as Go init()
+  participant Contract as erpcontract
+  participant Host as Host API
+  participant ERP as erp.Runtime
+  Init->>Contract: RegisterProvider(open)
+  Init->>Contract: RegisterPostMigrate(reconcile schemas)
+  Host->>Contract: HasProvider()
+  Host->>Host: look for the ERP tables
+  Host->>Contract: Open(ctx, Options)
+  Contract->>ERP: erp.Open(ctx, Options)
+  ERP-->>Host: Runtime
+  Host->>Host: mount /api/v1, /api/platform and diagnostics
+```
+
+`ERP_ENABLED` decides what the host does at boot:
+
+| Value | Behavior |
+| --- | --- |
+| `auto` (default) | Starts the ERP when the database already holds its tables. If the ERP then fails to boot, the failure is logged and the host serves without it. |
+| `true` | Any boot failure stops the host. A binary built without the ERP fails with `ErrNotCompiled`. |
+| `false` | Leaves the runtime off. The tables remain. |
+
+Once open, the runtime serves `/api/v1/*`, `/api/platform/*`, `/openapi.json`, `/docs`, `/workerz` and `/startupz` on the host's port. A server without a runtime answers the ERP API prefixes with `503` and `erp_not_mounted`.
+
+Domain events cross the boundary in both directions. ERP events go to the host through `Options.DomainEventHook`. Host events reach the ERP through `Runtime.PublishExternalEvent`.
+
+The ERP imports only `github.com/LinearBits/linear-bits/shared/*` from the host, never the host's `internal/` packages.
+
+## Build tags
+
+| Tag | Where | Effect |
+| --- | --- | --- |
+| `erp_embedded` | Host | Links the ERP. Without it the host binary holds no ERP code. |
+| `no_erp` | Host | Keeps the ERP out even when `erp_embedded` is set. |
+| `erp_custom` | ERP | Links the kernel plus only the suites named by the tags below. Without it all suites are linked. |
+| `erp_commerce`, `erp_supply`, `erp_finance`, `erp_people`, `erp_crmops`, `erp_analytics`, `erp_automation` | ERP | Each adds one suite to an `erp_custom` build. |
+| `integration` | ERP tests | Compiles the tests that need PostgreSQL. |
+
+The suite tags live in [`backend/internal/suites/profile`](../backend/internal/suites/profile).
+
+## The eight suites
+
+A suite is a group of modules that can be built, stored and reviewed as a unit. There are seven business suites and one mandatory suite, the platform kernel. Every backend module, frontend module and database table belongs to exactly one.
+
+| Suite | Backend ID | PostgreSQL schema | Backend modules | Frontend modules |
+| --- | --- | --- | --- | --- |
+| Platform kernel | `kernel` | `kernel` | 7 | 3 |
+| Commerce | `commerce` | `commerce` | 10 | 9 |
+| Supply chain | `supply` | `supply` | 5 | 2 |
+| Finance | `finance` | `finance` | 4 | 4 |
+| People | `people` | `people` | 10 | 10 |
+| CRM and service | `crmops` | `crm_ops` | 11 | 9 |
+| Analytics | `analytics` | `analytics` | 3 | 4 |
+| Automation | `automation` | `automation` | 5 | 4 |
+| **Total** | | | **55** | **45** |
+
+The counts differ because the two sides split work differently. One Returns screen covers the backend modules `returns` and `rma`, for example, and the backend modules `apikeys` and `billing` have no frontend module of their own.
+
+The frontend spells the CRM suite `crm-ops`. The backend ID is `crmops` and the schema is `crm_ops`. The settings that take suite names accept all three spellings.
+
+[`backend/internal/suites/catalog.go`](../backend/internal/suites/catalog.go) is the backend list. [`backend/internal/suites/tables.go`](../backend/internal/suites/tables.go) maps tables to suites. On the frontend, each `module.ts` manifest names its suite, and a manifest without one belongs to the kernel. The list of valid names is `ERP_SUITES` in `@linearbits/sdk`.
+
+### Three independent switches
+
+Suites can be narrowed in three places. They do not follow one another, so set each on purpose.
+
+| Layer | Setting | When it applies | What it removes |
+| --- | --- | --- | --- |
+| Backend code | `erp_custom` and suite tags | Go build | The suite's Go packages and routes |
+| Frontend code | `VITE_ERP_SUITES` | Web build | The suite's screens, fields and menu entries |
+| One workspace | Settings, then Apps | Runtime | Access to a module for that tenant |
+
+**Frontend filtering.** The host's Vite plugin `web/scripts/viteErpSuites.mts` reads `VITE_ERP_SUITES`, then rewrites the glob patterns in [`moduleRegistry.ts`](../web/apps/erp/shell/moduleRegistry.ts), [`fieldMetadata.ts`](../web/apps/erp/kit/fieldMetadata.ts) and [`moduleMenu.ts`](../web/apps/erp/shell/moduleMenu.ts) so unselected modules never enter the bundle. The kernel always stays. An unknown suite name stops the build. The selected suites are split into chunks named `erp-suite-<suite>` beside the shared `erp-core`. Vitest ignores the setting so tests see every module.
+
+**Workspace filtering.** Some modules, such as Sales and Finance, are always on. The others are optional, and a workspace stores its choice for each one. The API checks that choice before it runs a module's route, and the web shell hides a module when none of its backend modules is enabled. `TENANT_TOGGLEABLE_PLUGINS` lists the optional modules a workspace administrator may turn on. The [backend guide](../backend/README.md#modules) says which modules start on.
+
+### Database schemas
+
+ERP tables are created by the host's migrations in `linear-bits/backend/db/migrations`. After migrating, the ERP moves each suite's tables into that suite's schema. The move runs in one transaction under an advisory lock, so two servers starting together cannot collide.
+
+- `ERP_SUITE_SCHEMAS` chooses the layout. Unset means one schema per suite, the kernel included. `none` keeps every table in `public`. A list places only the named suites in their own schema. Before you deploy to a database that already holds ERP data in `public`, read [suite schemas](CONFIGURATION.md#suite-schemas).
+- `ERP_DECOUPLE_SUITE_FKS=1` replaces foreign keys between suites with checks in the entity API ([`refguard`](../backend/internal/platform/refguard)). Those checks cover entity API writes only, not SQL inside modules. The keys stay in the database by default.
+
+The implementation is [`suiteschema`](../backend/internal/platform/suiteschema). The search path lists `public` first, then each suite schema, so queries use unqualified table names in both layouts.
+
+## Backend structure
+
+The Go module is `github.com/LinearBits/linear-erp`. The [backend guide](../backend/README.md) describes each directory.
+
+### Layers
+
+Packages form a one-way graph. Each layer may import only those listed before it. [`internal/quality/architecture_test.go`](../backend/internal/quality/architecture_test.go) enforces it.
+
+```mermaid
+flowchart LR
+  leaf["leaf<br>internal/pkg, internal/suites"] --> core["platform core"]
+  core --> domain["domain"]
+  domain --> services["platform services"]
+  services --> adapters["adapters"]
+  adapters --> modules["modules"]
+  modules --> app["app"]
+  app --> suites["suites"]
+  suites --> entry["erp, cmd, tools"]
+```
+
+The arrows show build order: a package on the right may import one on its left.
+
+### Modules as plugins
+
+Each directory in `backend/internal/modules` is a plugin. It publishes a manifest through [`pluginkit`](../backend/internal/platform/pluginkit) that declares:
+
+- its ID, title, version and default state;
+- the capabilities it provides, requires and uses;
+- its permissions, entities, functions and events.
+
+A module never imports another module. When Sales needs stock, it asks for the inventory capability declared in [`plugincaps`](../backend/internal/platform/plugincaps). `Requires` names a capability the module cannot work without, and it must stay inside the suite or the kernel. `Uses` names one that is consumed only while its provider is enabled, which is how suites cooperate without depending on each other. Ports are resolved for each call with the caller's context, so a module turned off for one tenant is off for that tenant only.
+
+Kernel routes and modules that opt in with `MountAtRoot` are served at `/api/v1/<path>`. Others are served under `/api/v1/plugins/<id>`.
+
+### HTTP surface
+
+Most screens use two generic endpoints rather than one route per action:
+
+| Endpoint | Purpose |
+| --- | --- |
+| `/api/v1/entities/<Entity>` | List, filter, read, create, update and delete a declared entity. Filter and sort fields come from an allowlist. |
+| `/api/v1/functions/<name>` | Run a named business command, such as posting a document. |
+| `/api/v1/bootstrap/context` | What the web shell needs on load: the member's role, permissions, companies and enabled modules. |
+| `/api/v1/ws` | Live updates over a WebSocket. |
+
+Writes accept an `Idempotency-Key` header so a retried request is not applied twice. The OpenAPI description is [`backend/docs/swagger/swagger.json`](../backend/docs/swagger), and [`backend/docs/entity-schemas.json`](../backend/docs/entity-schemas.json) lists every entity's fields.
+
+## Tenancy and row-level security
+
+A **tenant** is one customer workspace. A tenant holds one or more **companies**, each with its own books. Three checks apply to a signed-in request to a workspace. Public pages, paired tills and operator routes have their own rules.
+
+1. **Membership.** The web client names a workspace and company in the `X-Tenant-ID` and `X-Company-ID` headers. The server accepts them only when the signed-in member belongs to the workspace and may open the company. A role that administers the whole workspace may open all of its companies.
+2. **Permission.** The member's role must grant the action on the resource.
+3. **Row-level security (RLS).** PostgreSQL itself hides rows of another tenant, even if a query forgets its `WHERE` clause. This works only when the server connects as a role that RLS applies to. See [Database roles](#database-roles).
+
+Every suite table with a `tenant_id` column has RLS enabled and forced, with a `tenant_isolation` policy:
+
+```sql
+USING (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid)
+```
+
+A few tables have further policies. Seven hold platform defaults, such as currencies and role templates, in rows without a tenant that every workspace may read. A few tables shared with the host, such as appointments, also admit the host's own queries.
+
+[`RLSPool`](../backend/internal/platform/db/pool_rls.go) wraps the connection pool. It sends the tenant setting together with the statement, and the setting ends with that statement or transaction. A statement without arguments uses a connection-level setting that is reset before the connection is reused. If the reset fails, the connection is closed. Under `tenant_isolation`, a query that carries no tenant sees no rows.
+
+### Database roles
+
+The `tenant_isolation` policy has no setting that turns it off. ERP work that must cross tenants, such as platform administration and scheduled jobs, runs on a separate role.
+
+| Setting | Role attributes | Used for |
+| --- | --- | --- |
+| `DATABASE_URL` | `NOSUPERUSER NOBYPASSRLS` | Every tenant request |
+| `OWNER_DATABASE_URL` | Table owner, `SUPERUSER` or `BYPASSRLS` | Migrations, seeds and backups |
+| `RLS_BYPASS_DATABASE_URL` | `LOGIN NOSUPERUSER BYPASSRLS`, data access only | Cross-tenant platform work |
+
+In staging and production the ERP refuses to start without the bypass role, or when `DATABASE_URL` uses a role that ignores RLS. In development it only logs a warning. By default the community stack connects as the `postgres` superuser, so RLS does not filter rows there.
+
+Code reaches the bypass role through a few named entry points, mainly `tenant.BypassContext`. [`rls_bypass_test.go`](../backend/internal/quality/rls_bypass_test.go) lists the code allowed to use each one. The host's [database guide](https://github.com/LinearBits/linear-bits/blob/main/docs/DATABASE.md) covers creating the roles.
+
+## Sessions and roles
+
+There is no separate ERP sign-in when embedded. People use their LinearBits session cookie. Two other credentials exist: a workspace API key for programs, and the device and cashier session of a paired till.
+
+[`backend/erp/session_auth.go`](../backend/erp/session_auth.go) turns the LinearBits session into ERP claims in one of three ways:
+
+- on operator routes, a platform operator acts as an operator, with either view or manage access;
+- when the request names a workspace, the member acts in it with the strongest role granted there;
+- otherwise the member acts without a workspace.
+
+Resolved claims are cached for 10 seconds. Joining or creating a workspace clears that member's entries at once. The [ERP app guide](../web/apps/erp/README.md#session) describes the same flow from the browser's side.
+
+## Web structure
+
+The React code has no build of its own. The host mounts it through path aliases:
+
+| Alias | Directory | Holds |
+| --- | --- | --- |
+| `@erp` | [`web/apps/erp`](../web/apps/erp/README.md) | Shell, routing, page kit, components, hooks |
+| `@erp-platform` | `web/erpPlatform` | The operator console at `/admin/erp`, and the ERP API client and session store |
+| `@linearbits/erp-shared` | [`packages/erp-shared`](../packages/erp-shared/README.md) | Generated permission aliases and route paths |
+| `@linearbits/industry-packs`, `@linearbits/label-templates`, `@linearbits/locale-egypt` | `addons/*/src` | Data add-ons |
+
+The mount record is `web/scripts/lib/siblingSuites.mjs` in the host. When this repository is not checked out, the host substitutes stubs so its own build still works. Set `LINEARBITS_REQUIRE_ERP_SOURCE=1` to fail instead.
+
+### Shell layers
+
+`web/apps/erp` is a one-way graph. Each layer may import those before it:
+
+`erpPaths` → `platform` → `kit` → `hooks` → `components` → `shell` → `ErpApp`
+
+### Module isolation
+
+A module is a folder, `web/modules/<domain>/<id>/`, whose `module.ts` exports `defineModule(...)`. The registry finds manifests by glob, so there is no central list to edit. Three rules keep modules separable:
+
+- A module never imports another module or `@erp/shell`, and its relative imports never leave its folder.
+- The shell never imports a module by path. Only `ErpWorkspaceShell.tsx` and `ErpRoutes.tsx` import the registry, which keeps module code out of the pages that only need a menu.
+- `web/erpPlatform` never imports the shell or a module.
+
+From the host, ERP code may import only `@/lib`, `@/platform`, `@/design` and `@/shell`, plus the published packages `@linearbits/design`, `@linearbits/shared` and `@linearbits/sdk`. A few older imports are recorded in [`hostImportBaseline.json`](../scripts/hostImportBaseline.json), which can only shrink.
+
+## Add-ons
+
+[Add-ons](../addons/README.md) are data packages with an `@linearbits/sdk/addon` manifest. They hold no server code.
+
+| Add-on | Used by the web app | Embedded in the Go build |
+| --- | --- | --- |
+| [`industry-packs`](../addons/industry-packs/README.md) | Operator console | `backend/internal/platform/industrypacks/packs.json` |
+| [`label-templates`](../addons/label-templates/README.md) | PriceTag Studio | No |
+| [`locale-egypt`](../addons/locale-egypt/README.md) | No | `backend/internal/platform/localepack/egypt.json` |
+
+The host mounts each add-on from its TypeScript source, so a change needs no package release to be tested locally.
+
+## Generated files
+
+Do not edit these by hand. Change the source, then run the generator.
+
+| Output | Source | Command |
+| --- | --- | --- |
+| `backend/internal/platform/localepack/egypt.json`, `backend/internal/platform/industrypacks/packs.json` and the matching seed files | `addons/*/src` | `node scripts/generators/build-erp-packs.mjs` |
+| `web/apps/erp/kit/fields/<suite>.generated.ts` | `backend/docs/openapi-metadata.json` | `node scripts/generators/build-erp-fields.mjs` |
+| `web/apps/erp/shell/menu/<suite>.generated.ts` | Every `web/modules/*/*/module.ts` | `make menu` |
+| `backend/docs/openapi-metadata.json` | Backend manifests | `GOWORK=off go -C backend run ./cmd/openapi metadata` |
+| `backend/internal/modules/allimports` | Module directories | `GOWORK=off go -C backend run ./tools/gen-allimports` |
+
+`make generated` checks the first three for drift.
+
+## ML service
+
+[`ml/services/erp`](../ml/services/erp/README.md) is a separate Python process with its own image. It is not part of the Go runtime, and the ERP runs without it.
+
+It registers 34 tasks in nine domains, such as demand forecasting, churn and price elasticity. Every task has the same steps: prepare data, build a model, train, evaluate, predict and register. The service reads ERP tables through a read-only role and writes predictions to its own `ml` schema. Writing into ERP tables is off unless `LINEAR_ML_WRITE_TO_ERP=true`.
+
+The shared foundation, `linearml-core`, comes from the sibling `linear-bits/ml/packages/core`.
+
+## Architecture gates
+
+The rules above are tests. `make arch` runs all three groups.
+
+**Backend** (`make backend-arch`, in [`backend/internal/quality`](../backend/internal/quality)):
+
+- the layer graph holds and has no cycles;
+- no module imports another module, and no suite requires a capability from another business suite;
+- every migrated table has exactly one owning suite;
+- SQL that crosses suites can only decrease, measured against the baselines in `testdata/`;
+- only allowlisted packages bypass row-level security;
+- production files stay within their size limits;
+- seeded pages match the frontend routes.
+
+**Web** (`make web-arch`, [`scripts/check-arch.mjs`](../scripts/check-arch.mjs)):
+
+- the shell layers, module isolation and host import rules hold;
+- there are no import cycles;
+- files stay under 600 lines, except those in [`fileSizeRatchet.mjs`](../scripts/fileSizeRatchet.mjs), which may only shrink;
+- each add-on has its license, notice, README and package manifest.
+
+**ML** (`make ml-arch`): the core never imports tasks, tasks in different domains never import each other, there are no cycles, and files stay under 600 lines.
+
+The baselines are shrink-only. When a change trips one, remove the coupling instead of raising the number.

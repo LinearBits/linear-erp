@@ -2,7 +2,7 @@ import { useMemo, type ReactNode } from 'react';
 import { ClipboardList, Truck } from 'lucide-react';
 import { chromeText, cn, EmptyState } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
-import { pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
+import { labelFields, pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
 import { countOf, formatMoney, formatPercent, formatQuantity } from '@erp/kit/format';
 import { isBackendOn, num, str } from '@erp/kit/supplyStock';
 import { fetchEntitiesById, listEntities } from '@erp-platform/api/client';
@@ -152,7 +152,7 @@ export function ProductSuppliersTab({
   const suppliers = useErpResource(
     supplierIds.length ? `entity:Vendor:labels:${supplierIds.join(',')}` : null,
     async (signal) => {
-      const rows = await fetchEntitiesById('Vendor', supplierIds, signal);
+      const rows = await fetchEntitiesById('Vendor', supplierIds, signal, labelFields('Vendor'));
       return new Map(rows.map((r) => [String(r.id), pickRecordLabel(r)]));
     },
   );

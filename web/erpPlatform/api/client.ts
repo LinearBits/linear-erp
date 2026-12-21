@@ -162,15 +162,57 @@ export interface EntityListParams {
   readonly filter?: Readonly<Record<string, unknown>> | undefined;
   /** Columns to return; the list's default projection omits many fields. */
   readonly fields?: readonly string[] | undefined;
+  /**
+   * `pending` skips counting the matches: for a caller that shows no total and
+   * no page count. `total` is then only the rows known so far.
+   */
+  readonly countMode?: 'exact' | 'pending' | undefined;
+  /**
+   * Counts the matches per value of this column (`groupCounts`) and returns no
+   * records. 403 when the viewer's role may not read the column.
+   */
+  readonly groupBy?: string | undefined;
   readonly signal?: AbortSignal | undefined;
 }
 
 export interface EntityPage {
   readonly items: readonly EntityRecord[];
+  /** Every match, or with `countMode: 'pending'` at least the rows up to this page. */
   readonly total: number;
   readonly page: number;
   readonly size: number;
   readonly hasMore: boolean;
+  /**
+   * With `groupBy`: the matches per stored value, records with none under
+   * "Ungrouped". Absent when the server left some values out of the answer.
+   */
+  readonly groupCounts?: Readonly<Record<string, number>> | undefined;
+}
+
+/** The request fields every record list sends. */
+function listBody(params: EntityListParams, page: number, size: number) {
+  return {
+    filters: params.filter ?? {},
+    page,
+    size,
+    sort: params.sort || undefined,
+    q: params.q?.trim() || undefined,
+    search_fields: params.searchFields?.length ? params.searchFields : undefined,
+    fields: params.fields?.length ? params.fields : undefined,
+    ...(params.groupBy ? { group_by: params.groupBy, include_items: false } : {}),
+    count_mode: params.countMode ?? 'exact',
+    response_mode: 'paginated',
+  };
+}
+
+function readGroupCounts(
+  meta: Record<string, unknown> | undefined,
+): Readonly<Record<string, number>> | undefined {
+  const counts = meta?.['group_counts'];
+  if (!counts || typeof counts !== 'object') return undefined;
+  const listed = Object.keys(counts).length;
+  const all = meta['total_groups'];
+  return typeof all === 'number' && all > listed ? undefined : (counts as Record<string, number>);
 }
 
 const entityPath = (entity: string) => `/api/v1/entities/${encodeURIComponent(entity)}`;
@@ -199,12 +241,20 @@ function readEntityPage(payload: unknown, page: number, size: number): EntityPag
     );
   }
   const records = items as EntityRecord[];
+  const servedPage = typeof meta?.['page'] === 'number' ? meta['page'] : page;
+  const servedSize = typeof meta?.['size'] === 'number' ? meta['size'] : size;
+  let total = records.length;
+  if (meta?.['total_pending'] === true) {
+    if (records.length > 0) total += (servedPage - 1) * servedSize;
+  } else if (typeof meta?.['total'] === 'number') total = meta['total'];
+  const groupCounts = readGroupCounts(meta);
   return {
     items: records,
-    total: typeof meta?.['total'] === 'number' ? meta['total'] : records.length,
-    page: typeof meta?.['page'] === 'number' ? meta['page'] : page,
-    size: typeof meta?.['size'] === 'number' ? meta['size'] : size,
+    total,
+    page: servedPage,
+    size: servedSize,
     hasMore: meta?.['has_more'] === true,
+    ...(groupCounts ? { groupCounts } : {}),
   };
 }
 
@@ -222,17 +272,7 @@ export async function listPlatformEntities(
     read: true,
     tenantId,
     signal: params.signal,
-    body: {
-      filters: params.filter ?? {},
-      page,
-      size,
-      sort: params.sort || undefined,
-      q: params.q?.trim() || undefined,
-      search_fields: params.searchFields?.length ? params.searchFields : undefined,
-      fields: params.fields?.length ? params.fields : undefined,
-      count_mode: 'exact',
-      response_mode: 'paginated',
-    },
+    body: listBody(params, page, size),
   });
   return readEntityPage(payload, page, size);
 }
@@ -275,17 +315,7 @@ export async function listEntities(
       method: 'POST',
       read: true,
       signal: params.signal,
-      body: {
-        filters: params.filter ?? {},
-        page,
-        size,
-        sort: params.sort || undefined,
-        q: params.q?.trim() || undefined,
-        search_fields: params.searchFields?.length ? params.searchFields : undefined,
-        fields: params.fields?.length ? params.fields : undefined,
-        count_mode: 'exact',
-        response_mode: 'paginated',
-      },
+      body: listBody(params, page, size),
     },
   );
   return readEntityPage(payload, page, size);
@@ -294,7 +324,8 @@ export async function listEntities(
 async function fetchEntityChunk(
   entity: string,
   ids: readonly string[],
-  signal?: AbortSignal,
+  signal: AbortSignal | undefined,
+  fields: readonly string[] | undefined,
 ): Promise<readonly EntityRecord[]> {
   if (ids.length === 0) return [];
   const payload = await erpRequest<{ data?: unknown } | unknown[]>(`${entityPath(entity)}/filter`, {
@@ -304,6 +335,7 @@ async function fetchEntityChunk(
     body: {
       filters: { id: { $in: ids }, include_archived: true },
       size: ids.length,
+      fields: fields?.length ? fields : undefined,
       response_mode: 'array',
     },
     signal,
@@ -315,11 +347,15 @@ async function fetchEntityChunk(
 export const ID_LOOKUP_CHUNK = 100;
 const ID_LOOKUPS_IN_FLIGHT = 4;
 
-/** The records with these ids the caller may read, however many ids there are. */
+/**
+ * The records with these ids the caller may read, however many ids there are.
+ * `fields` are the columns to return; without it, the entity's own default ones.
+ */
 export async function fetchEntitiesById(
   entity: string,
   ids: readonly string[],
   signal?: AbortSignal,
+  fields?: readonly string[],
 ): Promise<readonly EntityRecord[]> {
   const unique = [...new Set(ids)];
   const chunks: string[][] = [];
@@ -331,7 +367,7 @@ export async function fetchEntitiesById(
     const pages = await Promise.all(
       chunks
         .slice(i, i + ID_LOOKUPS_IN_FLIGHT)
-        .map((chunk) => fetchEntityChunk(entity, chunk, signal)),
+        .map((chunk) => fetchEntityChunk(entity, chunk, signal, fields)),
     );
     for (const page of pages) found.push(...page);
   }

@@ -4,12 +4,12 @@ sidebar_position: 1
 
 # Frontend Documentation
 
-Welcome to the Linear ERP Frontend documentation.
+The Linear ERP frontend is a set of React modules that the LinearBits web app loads. There is no separate ERP website to build or deploy.
 
 ## Overview
 
-This section contains all documentation related to the UI, state management, and component architecture for the ERP frontend.
+These pages describe how the frontend is organized.
 
 ## Architecture
 
-Linear ERP uses modern frontend technologies to deliver a world-class user experience.
+Each business area, such as sales or payroll, is a module with its own screens. A shared shell adds navigation, sign-in and permissions. Read Frontend Architecture for the details.

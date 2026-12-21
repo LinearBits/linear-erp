@@ -74,6 +74,7 @@ export async function variantsOf(productId: string): Promise<readonly ErpRecord[
     filter: { product_id: productId, is_active: true },
     size: 50,
     fields: VARIANT_FIELDS,
+    countMode: 'pending',
   });
   return page.items.filter((v) => v['is_active'] !== false);
 }
@@ -136,6 +137,7 @@ export function ProductSearch({
   oftenSold = [],
   autoFocus = true,
   onEnterCode,
+  onShown,
 }: {
   readonly onPick: (item: PickedItem) => void;
   readonly category: string;
@@ -159,6 +161,8 @@ export function ProductSearch({
    * resolves false: the code goes back in the box and is searched for.
    */
   readonly onEnterCode?: ((code: string, quiet: () => boolean) => Promise<boolean>) | undefined;
+  /** The ids of the products on screen, each time they change. */
+  readonly onShown?: ((productIds: readonly string[]) => void) | undefined;
 }) {
   const currency = useErpCurrency();
   const [text, setText] = useState('');
@@ -223,6 +227,10 @@ export function ProductSearch({
       )
     : found;
   const pageVariants = usePageVariants(products);
+  const shownKey = products.map((p) => String(p.id ?? '')).join(',');
+  useEffect(() => {
+    if (shownKey) onShown?.(shownKey.split(','));
+  }, [shownKey, onShown]);
   const total = results.data?.total ?? products.length;
   const pageCount = Math.ceil(total / RESULT_COUNT);
   const uniqueMatch = page === 0 && total === 1 && products.length === 1;

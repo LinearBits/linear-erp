@@ -2,7 +2,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Package, Pencil, SlidersHorizontal, Tag } from 'lucide-react';
 import { chromeText, cn, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
-import { pickRecordLabel } from '@erp/kit/entity';
+import { labelFields, pickRecordLabel } from '@erp/kit/entity';
 import { oldestRead } from '@erp/kit/format';
 import { isBackendOn, marginPercent, num, stockHealth, str } from '@erp/kit/supplyStock';
 import { callErpFunction, fetchEntitiesById, listEntities } from '@erp-platform/api/client';
@@ -130,7 +130,7 @@ export default function ProductDetailPage() {
         refIds
           .filter(([, value]) => value)
           .map(async ([entity, value]) => {
-            const [row] = await fetchEntitiesById(entity, [value], signal);
+            const [row] = await fetchEntitiesById(entity, [value], signal, labelFields(entity));
             if (row) out.set(entity, pickRecordLabel(row));
           }),
       );

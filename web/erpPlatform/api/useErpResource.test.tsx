@@ -2,7 +2,74 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { ErpApiError } from './http';
+import { connectErpWorkspace, resetErpSessionForTests } from './session';
 import { invalidateErpResources, useErpResource } from './useErpResource';
+
+describe('useErpResource keepPrevious', () => {
+  const answers = new Map<string, (value: string | Error) => void>();
+  const load = (key: string) => () =>
+    new Promise<string>((resolve, reject) => {
+      answers.set(key, (value) => (value instanceof Error ? reject(value) : resolve(value)));
+    });
+  const settle = (key: string, value: string | Error) => act(async () => answers.get(key)?.(value));
+  const list = (first: string, group = 'Order') =>
+    renderHook(
+      ({ page, name }) => useErpResource(`keep:${page}`, load(page), { keepPrevious: name }),
+      { initialProps: { page: first, name: group } },
+    );
+
+  it('keeps the last page, marked previous, until the next one arrives', async () => {
+    const { result, rerender } = list('a1');
+    expect(result.current.data).toBeUndefined();
+    await settle('a1', 'page 1');
+    const readAt = result.current.updatedAt;
+    expect(result.current).toMatchObject({ data: 'page 1', loading: false });
+    expect(result.current.previous).toBeUndefined();
+    rerender({ page: 'a2', name: 'Order' });
+    expect(result.current).toMatchObject({
+      data: 'page 1',
+      previous: true,
+      loading: true,
+      updatedAt: readAt,
+    });
+    rerender({ page: 'a3', name: 'Order' });
+    expect(result.current).toMatchObject({ data: 'page 1', previous: true });
+    await settle('a3', 'page 3');
+    expect(result.current).toMatchObject({ data: 'page 3', loading: false });
+    expect(result.current.previous).toBeUndefined();
+  });
+
+  it('never shows one list under the name of another', async () => {
+    const { result, rerender } = list('b1');
+    await settle('b1', 'orders');
+    rerender({ page: 'b2', name: 'Invoice' });
+    expect(result.current.data).toBeUndefined();
+    expect(result.current.previous).toBeUndefined();
+  });
+
+  it('never shows one workspace the rows of another', async () => {
+    connectErpWorkspace({ tenantId: 't1', companyId: 'c1' }, 'pad-1');
+    const { result } = list('c1');
+    await settle('c1', 'rows of c1');
+    expect(result.current.data).toBe('rows of c1');
+    act(() => connectErpWorkspace({ tenantId: 't1', companyId: 'c2' }, 'pad-1'));
+    expect(result.current.data).toBeUndefined();
+    expect(result.current.previous).toBeUndefined();
+    resetErpSessionForTests();
+  });
+
+  it('drops the old rows when the next read is refused, also while it is tried again', async () => {
+    const { result, rerender } = list('d1');
+    await settle('d1', 'page 1');
+    rerender({ page: 'd2', name: 'Order' });
+    expect(result.current.data).toBe('page 1');
+    await settle('d2', new ErpApiError('forbidden', 403));
+    expect(result.current).toMatchObject({ data: undefined, errorStatus: 403 });
+    act(() => result.current.reload());
+    expect(result.current).toMatchObject({ data: undefined, loading: true });
+    expect(result.current.previous).toBeUndefined();
+  });
+});
 
 describe('useErpResource', () => {
   it('keeps the HTTP status of a refused read', async () => {

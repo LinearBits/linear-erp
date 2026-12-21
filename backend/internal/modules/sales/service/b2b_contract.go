@@ -48,9 +48,12 @@ func currentB2BContract(ctx context.Context, repo plugincaps.CRUDPort, tenantID,
 	if repo == nil || strings.TrimSpace(customerID) == "" {
 		return nil, false
 	}
-	filters := activeCustomerFilters(tenantID, companyID, customerID)
-	filters["__skip_total"] = true
-	rows, _, err := repo.List(ctx, "B2bContract", filters, b2bContractScan, 0)
+	rows, err := cachedCustomerRows(ctx, "B2bContract", tenantID, companyID, customerID, func() ([]map[string]any, error) {
+		filters := activeCustomerFilters(tenantID, companyID, customerID)
+		filters["__skip_total"] = true
+		rows, _, err := repo.List(ctx, "B2bContract", filters, b2bContractScan, 0)
+		return rows, err
+	})
 	if err != nil {
 		if !apperr.IsNotFound(err) {
 			logging.InfraEvent(ctx, slog.LevelWarn, "sales.pricing.customer_tier_lookup_failed", logging.ErrorAttr(err),

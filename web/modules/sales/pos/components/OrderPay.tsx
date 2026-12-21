@@ -10,6 +10,7 @@ export type PayWith = 'cash' | 'card';
 function PayButton({
   label,
   detail,
+  detailDimmed,
   icon,
   primary,
   disabled,
@@ -19,6 +20,7 @@ function PayButton({
 }: {
   readonly label: string;
   readonly detail?: string | undefined;
+  readonly detailDimmed: boolean;
   readonly icon: ReactNode;
   readonly primary: boolean;
   readonly disabled: boolean;
@@ -49,7 +51,15 @@ function PayButton({
         <span className="truncate">{label}</span>
       </span>
       {detail && (
-        <span className={cn(chromeText.sm, 'max-w-full truncate font-medium')}>{detail}</span>
+        <span
+          className={cn(
+            chromeText.sm,
+            'max-w-full truncate font-medium',
+            detailDimmed && 'opacity-60',
+          )}
+        >
+          {detail}
+        </span>
       )}
     </button>
   );
@@ -58,6 +68,7 @@ function PayButton({
 /** The foot of the order: the number pad for the selected line and the ways to pay. */
 export function OrderPay({
   total,
+  updating = false,
   accepted,
   disabled,
   waiting,
@@ -66,6 +77,8 @@ export function OrderPay({
 }: {
   /** What is to pay, formatted; empty while it is worked out. */
   readonly total: string;
+  /** `total` is an estimate while the server prices the order; payment waits for the answer. */
+  readonly updating?: boolean;
   readonly accepted: { readonly cash: boolean; readonly card: boolean };
   readonly disabled: boolean;
   /** Payment was asked for and opens once the prices are in. */
@@ -80,7 +93,7 @@ export function OrderPay({
   readonly onPay: (method?: PayWith) => void;
 }) {
   const quick = accepted.cash || accepted.card;
-  const shared = { disabled, busy: waiting };
+  const shared = { disabled, busy: waiting, detailDimmed: updating };
   const buttons = (
     <>
       {accepted.cash && (

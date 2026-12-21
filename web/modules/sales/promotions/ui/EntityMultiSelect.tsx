@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { X } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
-import { pickRecordLabel } from '@erp/kit/entity';
+import { labelFields, pickRecordLabel } from '@erp/kit/entity';
 import { fetchEntitiesById } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { RefPicker } from '@erp/components/RefPicker';
@@ -36,7 +36,12 @@ export function EntityMultiSelect({
     sorted.length ? `refs:promotions-targets:${entity}:${sorted.join(',')}` : null,
     async (signal) => {
       const map = new Map<string, string>();
-      for (const record of await fetchEntitiesById(entity, sorted, signal).catch(() => [])) {
+      for (const record of await fetchEntitiesById(
+        entity,
+        sorted,
+        signal,
+        labelFields(entity),
+      ).catch(() => [])) {
         if (typeof record.id === 'string') map.set(record.id, pickRecordLabel(record));
       }
       return map as ReadonlyMap<string, string>;
