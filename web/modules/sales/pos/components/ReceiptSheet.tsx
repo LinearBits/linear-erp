@@ -30,6 +30,7 @@ import { receiptLines, saleTip } from '../lib/salesLedger';
 import { salesSurface } from '../surfaces';
 import { useFieldErrors } from './focusHelpers';
 import { PrintedReceipt } from './PrintedReceipt';
+import { invalidateSaleReads } from '../lib/saleReads';
 
 const REGISTER_REF: readonly ErpEntityField[] = [
   { key: 'register_id', label: 'Register', type: 'ref', refEntity: 'Register' },
@@ -224,10 +225,7 @@ export function ReceiptSheet({
     try {
       await voidAction.run(record, { reason: reason.trim() });
       toast.push(voidAction.done, 'success');
-      invalidateErpResources('entity:Sale:');
-      invalidateErpResources('entity:CashierSession:');
-      invalidateErpResources('pos:shift-report:');
-      invalidateErpResources('pos:till-summary:');
+      invalidateSaleReads();
       invalidateErpResources(`pos:receipt-html:${saleId}`);
       setVoiding(false);
       setReason('');

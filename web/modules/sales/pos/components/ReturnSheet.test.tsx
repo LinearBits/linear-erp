@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ErpApiError } from '@erp-platform/api/http';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { refundExchangeCredit } from '../lib/posResolutionApi';
 import { ReturnSheet } from './ReturnSheet';
 
@@ -29,7 +30,7 @@ vi.mock('../lib/offlineQueue', async (importOriginal) => ({
 
 vi.mock('../lib/posResolutionApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../lib/posResolutionApi')>()),
-  refundExchangeCredit: vi.fn(async () => ({})),
+  refundExchangeCredit: vi.fn(async () => ({ net_refund: 3 })),
 }));
 
 vi.mock('@erp-platform/api/useErpResource', () => ({
@@ -155,6 +156,8 @@ describe('ReturnSheet', () => {
       'processReturn',
       expect.objectContaining({ idempotency_key: expect.any(String) }),
     );
+    expect(invalidateErpResources).toHaveBeenCalledWith('pos:exchange-credit:');
+    expect(invalidateErpResources).toHaveBeenCalledWith('pos:customer:');
   });
 
   describe('when the connection drops', () => {
@@ -256,7 +259,7 @@ describe('ReturnSheet', () => {
     expect(refundExchangeCredit).toHaveBeenCalledWith(
       expect.objectContaining({ returnId: 'ret-1', refundMethod: 'cash', sessionId: 'sess-1' }),
     );
-    expect(screen.getByText(/Hand .*4\.00 back from this till’s drawer/)).toBeTruthy();
+    expect(screen.getByText(/Hand .*3\.00 back from this till’s drawer/)).toBeTruthy();
   });
 
   it('preserves cashier return quantities and open manager approval across background sale refreshes', async () => {

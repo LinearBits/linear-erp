@@ -31,6 +31,7 @@ import {
 import { useAttemptKey } from '../lib/usePos';
 import { errorText } from '../lib/errors';
 import type { SaleReceipt } from './PaymentParts';
+import { invalidateSaleReads } from '../lib/saleReads';
 
 /**
  * Completing a sale at the till (`processSaleTransaction`): the checkout
@@ -212,18 +213,10 @@ export function useCheckout({
       attempt.done();
       setUnsettled(false);
       retryRef.current = null;
-      invalidateErpResources('entity:Sale:');
-      invalidateErpResources('entity:CashierSession:');
-      invalidateErpResources('pos:shift-report:');
-      invalidateErpResources('pos:till-summary:');
-      invalidateErpResources('pos:stock:');
+      invalidateSaleReads();
       if (Array.isArray(res?.['tickets']) && res['tickets'].length > 0) {
         invalidateErpResources('entity:IssuedTicket:');
         invalidateErpResources('entity:TicketType:');
-      }
-      if (customerId) {
-        invalidateErpResources(`pos:loyalty:${customerId}`);
-        invalidateErpResources(`pos:customer:${customerId}`);
       }
     } catch (err) {
       const refused =

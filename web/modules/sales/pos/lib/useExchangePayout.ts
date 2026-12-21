@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { useToast } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
-import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { useErpResource } from '@erp-platform/api/useErpResource';
 import { approvalNeedFrom, type ApprovalNeed } from './approval';
 import { errorText } from './errors';
 import { getSaleExchangeCredit, refundExchangeCredit } from './posResolutionApi';
+import { invalidateSaleReads } from './saleReads';
 
 /** Credit just given back, for the cashier to hand over. */
 export interface ExchangePaidOut {
@@ -50,7 +51,7 @@ export function useExchangePayout({
     setApproval(null);
     onError(null);
     try {
-      await refundExchangeCredit({
+      const res = await refundExchangeCredit({
         returnId,
         refundMethod: method,
         registerId: String(session['register_id'] ?? ''),
@@ -58,18 +59,14 @@ export function useExchangePayout({
         approvalToken: tokens['approval_token'],
         cashRefundApprovalToken: tokens['cash_refund_approval_token'],
       });
-      setPaidOut({ saleId, amount, method });
+      setPaidOut({ saleId, amount: Number(res?.['net_refund']) || amount, method });
       toast.push(
         method === 'store_credit'
           ? 'Exchange credit issued to store credit'
           : 'Exchange credit paid out in cash',
         'success',
       );
-      invalidateErpResources(`pos:exchange-credit:${saleId}`);
-      invalidateErpResources('entity:Return:');
-      invalidateErpResources('entity:CashierSession:');
-      invalidateErpResources('pos:shift-report:');
-      invalidateErpResources('pos:till-summary:');
+      invalidateSaleReads();
     } catch (err) {
       const message = errorText(err, 'Could not refund the exchange credit.');
       const need = approvalNeedFrom(err, { saleId });
