@@ -67,6 +67,8 @@ type saleCOGSLine struct {
 	VariantID string
 	Quantity  float64
 	UnitCost  float64
+	// CostKnown is false for returned goods that were sold without a cost.
+	CostKnown bool
 	// Account is the inventory account the product is carried in (raw
 	// materials, finished goods or inventory); empty means inventory.
 	Account string

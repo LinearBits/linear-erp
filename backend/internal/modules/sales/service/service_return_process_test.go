@@ -971,6 +971,30 @@ func TestProcessReturn_ZeroCostStockStillRestocks(t *testing.T) {
 	}
 }
 
+func TestProcessReturn_StockSoldWithoutACostStillComesBack(t *testing.T) {
+	h := newReturnHarness(t, permissiveAuthPort{})
+	h.seedSale(map[string]any{"payment_method": "cash", "amount": 110.0})
+	h.returns.resp = oneLineValidation(55, 5)
+	ctx := testutil.ScopedContext(t, "t1", "c1", "u1", "admin")
+	if _, err := h.repo.Update(ctx, "StockMovement", "sm-s1", map[string]any{"unit_cost": nil}); err != nil {
+		t.Fatal(err)
+	}
+	costs, err := h.svc.returnRestockCosts(ctx, crud.NewCRUDPort(h.repo), "t1", "c1", "s1", []returnCostLine{{ProductID: "p1", Quantity: 1}})
+	if err != nil || len(costs) != 1 || costs[0].UnitCost != 0 || costs[0].CostKnown {
+		t.Fatalf("costs = %+v, err %v; want an unknown cost", costs, err)
+	}
+	out, err := h.svc.ProcessReturn(ctx, ProcessReturnRequest{
+		SaleID: "s1", IdempotencyKey: "no-cost-return", RegisterID: "reg-1", SessionID: "sess-1",
+		Items: []ProcessReturnItem{{ProductID: "p1", Quantity: 1}},
+	})
+	if err != nil || out == nil || !out.Success {
+		t.Fatalf("return = %+v, err %v", out, err)
+	}
+	if got := conv.ToFloat64(listRows(t, h, "StockLevel", map[string]any{"id": "sl1"})[0]["quantity_on_hand"]); got != 6 {
+		t.Fatalf("restocked quantity = %v, want 6", got)
+	}
+}
+
 func TestReturnRestockCosts_WeightsSplitSaleMovements(t *testing.T) {
 	h := newReturnHarness(t, permissiveAuthPort{})
 	h.seedSale()

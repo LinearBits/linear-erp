@@ -86,9 +86,8 @@ func (s *DefaultService) restockReturnLines(ctx context.Context, tenantID, compa
 			ReferenceID:     returnID,
 			ReferenceNumber: returnNumber,
 			UnitCost:        line.UnitCost,
-			// The sale's recorded cost (zero included): returnRestockCosts
-			// refuses a line without one.
-			UnitCostProvided: true,
+			// The cost the sale recorded, zero included, is what comes back.
+			UnitCostProvided: line.CostKnown,
 			SerialNumbers:    line.SerialNumbers,
 		})
 	}

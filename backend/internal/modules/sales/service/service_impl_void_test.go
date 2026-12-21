@@ -452,7 +452,7 @@ func TestVoidAndReturnStockMovementsCarryTheDocumentNumber(t *testing.T) {
 	if err := svc.restoreVoidStock(ctx, crud.NewCRUDPort(repo), sale, "t1", "c1", "s1", "reason", time.Now()); err != nil {
 		t.Fatalf("restore: %v", err)
 	}
-	if err := svc.restockReturnLines(ctx, "t1", "c1", "ret-1", "RET-000007", "wh-1", []returnCostLine{{ProductID: "p1", Quantity: 1, UnitCost: 5}}); err != nil {
+	if err := svc.restockReturnLines(ctx, "t1", "c1", "ret-1", "RET-000007", "wh-1", []returnCostLine{{ProductID: "p1", Quantity: 1, UnitCost: 5, CostKnown: true}}); err != nil {
 		t.Fatalf("restock: %v", err)
 	}
 	if len(write.reqs) != 2 || len(write.reqs[0].Items) != 1 || len(write.reqs[1].Items) != 1 {
