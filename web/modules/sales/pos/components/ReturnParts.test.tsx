@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { measuredUnit } from '../lib/measured';
@@ -108,6 +108,27 @@ describe('ReturnLineList quantity', () => {
     fireEvent.change(box, { target: { value: '250' } });
     fireEvent.blur(box);
     expect(onChange).toHaveBeenLastCalledWith(0, { quantity: 0.25 });
+  });
+
+  it('takes a weight after a pause, without leaving the box', () => {
+    vi.useFakeTimers();
+    const onChange = vi.fn();
+    render(
+      <ReturnLineList
+        lines={[{ ...line, name: 'Cumin', sold: 0.5, returnable: 0.5 }]}
+        picks={[]}
+        units={new Map([['p1', measuredUnit('kg')!]])}
+        money={money}
+        onChange={onChange}
+      />,
+    );
+    const box = screen.getByRole('textbox', { name: /How much Cumin/ });
+    fireEvent.change(box, { target: { value: '10' } });
+    act(() => vi.advanceTimersByTime(300));
+    fireEvent.change(box, { target: { value: '100' } });
+    act(() => vi.advanceTimersByTime(700));
+    vi.useRealTimers();
+    expect(onChange.mock.calls).toEqual([[0, { quantity: 0.1 }]]);
   });
 
   it('refuses more than was sold instead of refunding all of it', () => {

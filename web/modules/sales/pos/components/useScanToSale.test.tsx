@@ -362,6 +362,7 @@ describe('a scan while a panel is open', () => {
     return entered;
   };
 
+  const onMissed = vi.fn();
   function Panel({ onItem, receipt }: { onItem: (item: PickedItem) => void; receipt: boolean }) {
     const [open, setOpen] = useState(true);
     const [amount, setAmount] = useState('20');
@@ -373,6 +374,7 @@ describe('a scan while a panel is open', () => {
         if (receipt) setOpen(false);
         return receipt;
       },
+      onMissed,
       onItem,
       onCustomer: vi.fn(),
       onScanned: vi.fn(),
@@ -400,8 +402,8 @@ describe('a scan while a panel is open', () => {
     expect(scanInto(box('Cash'), '6221234567890')).toBe(false);
     expect(box('Cash').value).toBe('20');
     expect(scanInto(screen.getByRole('button', { name: 'Complete' }), '6221234567890')).toBe(false);
-    expect(mocks.toast).toHaveBeenCalledTimes(2);
-    expect(mocks.toast).toHaveBeenCalledWith(expect.stringContaining('was not added'), 'warn');
+    expect(onMissed).toHaveBeenCalledTimes(2);
+    expect(onMissed).toHaveBeenCalledWith(expect.stringContaining('was not added'));
     expect(mocks.lookup).not.toHaveBeenCalled();
     expect(onItem).not.toHaveBeenCalled();
   });
@@ -410,7 +412,7 @@ describe('a scan while a panel is open', () => {
     render(<Panel onItem={vi.fn()} receipt={false} />);
     expect(scanInto(box('Card number'), 'GC-12345')).toBe(true);
     expect(box('Card number').value).toBe('GC-12345');
-    expect(mocks.toast).not.toHaveBeenCalled();
+    expect(onMissed).not.toHaveBeenCalled();
   });
 
   it('starts the next sale with the item scanned on a finished one', async () => {
@@ -420,6 +422,6 @@ describe('a scan while a panel is open', () => {
     expect(scanInto(screen.getByRole('button', { name: 'Complete' }), '6221234567890')).toBe(false);
     await waitFor(() => expect(onItem).toHaveBeenCalledTimes(1));
     expect(mocks.lookup).toHaveBeenCalledWith('6221234567890');
-    expect(mocks.toast).not.toHaveBeenCalled();
+    expect(onMissed).not.toHaveBeenCalled();
   });
 });

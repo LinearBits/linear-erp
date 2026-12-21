@@ -26,6 +26,7 @@ export function useScanToSale({
   enabled,
   covered = false,
   makeWay,
+  onMissed,
   saleKey,
   onItem,
   onCustomer,
@@ -37,6 +38,8 @@ export function useScanToSale({
   readonly covered?: boolean;
   /** Closes a panel that is only waiting to be dismissed (a receipt); false keeps it. */
   readonly makeWay?: (() => boolean) | undefined;
+  /** Told, to say over the panel, that a scan was not sold. */
+  readonly onMissed?: ((message: string) => void) | undefined;
   readonly saleKey?: string;
   readonly onItem: (item: ScannedItem) => void;
   readonly onCustomer: (customerId: string) => void;
@@ -158,9 +161,7 @@ export function useScanToSale({
   const held = useRef<string | null>(null);
   useScanGuard((code) => {
     if (makeWay?.()) held.current = code;
-    else {
-      toast.push('That scan was not added. Finish or close this first, then scan again.', 'warn');
-    }
+    else onMissed?.('That scan was not added. Finish or close this first, then scan again.');
   }, covered);
   const sellHeld = useEffectEvent(() => {
     const code = held.current;

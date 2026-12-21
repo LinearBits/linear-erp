@@ -26,6 +26,7 @@ import { useKitchenOrder } from '../components/useKitchenOrder';
 import { useLineKeypad } from '../components/useLineKeypad';
 import { useLineRemoval } from '../components/useLineRemoval';
 import { useOrderInHand } from '../components/useOrderInHand';
+import { usePanelNotice } from '../components/usePanelNotice';
 import { useScanToSale, type ScannedItem } from '../components/useScanToSale';
 import { useSellDisplay } from '../components/useSellDisplay';
 import { useTillKeys } from '../components/useTillKeys';
@@ -148,6 +149,7 @@ export default function SellPage({
   const money = (n: number) => formatMoney(n, currency || undefined);
   const paying = panel?.kind === 'pay';
   const covered = panel !== null || confirming !== null;
+  const { notice, say } = usePanelNotice(panel ?? confirming);
 
   const pickTill = (next: ErpRecord) => {
     if (typeof next.id !== 'string') return;
@@ -173,6 +175,7 @@ export default function SellPage({
   const removeLine = useLineRemoval({
     order: order.generation,
     covered,
+    onCovered: say,
     lines,
     amountOf: (line) => {
       const at = lines.indexOf(line);
@@ -318,6 +321,7 @@ export default function SellPage({
       newSale();
       return true;
     },
+    onMissed: say,
     onItem: add,
     onCustomer: order.changeCustomer,
     onCoupon: order.setCouponCode,
@@ -422,6 +426,7 @@ export default function SellPage({
         onClear={clearCart}
         onClose={() => setConfirming(null)}
       />
+      {notice}
     </>
   );
 
