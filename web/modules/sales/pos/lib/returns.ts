@@ -227,6 +227,8 @@ export interface ReturnPreview {
   readonly tax: number;
   readonly fee: number;
   readonly net: number;
+  /** Whether this cashier needs a manager's approval to refund it; assumed when the server does not say. */
+  readonly needsApproval: boolean;
 }
 
 export function parseReturnPreview(raw: unknown): ReturnPreview {
@@ -242,6 +244,7 @@ export function parseReturnPreview(raw: unknown): ReturnPreview {
     tax: num(row['tax_refund']),
     fee: num(row['total_restocking_fee']),
     net: num(row['net_refund']),
+    needsApproval: row['refund_needs_approval'] !== false,
   };
 }
 
@@ -318,9 +321,10 @@ const RETRY_ONLINE = 'Retry once the till is back online.';
 /**
  * Whether a refund the server could not be reached for may wait in the till's
  * offline queue. Only one the server already checked (a valid preview: the
- * lines, the return window and the cashier's own refund limit) and that the
- * till pays without the server qualifies: cash from this drawer, or a card
- * refund already given on the terminal, on a sale paid with that one tender.
+ * lines and the return window), that this cashier may give alone or a manager
+ * approved, and that the till pays without the server qualifies: cash from
+ * this drawer, or a card refund already given on the terminal, on a sale paid
+ * with that one tender.
  * Store credit, exchanges, gift cards, points and account credit are the
  * server's to pay, and so is cash back on a card sale without a manager's
  * approval. A sale paid partly with points gets that share back as points
@@ -337,6 +341,12 @@ export function offlineRefund(input: {
     return {
       ok: false,
       why: `The refund was not checked by the server before the connection dropped. ${RETRY_ONLINE}`,
+    };
+  }
+  if (input.preview.needsApproval && !input.tokens['approval_token']) {
+    return {
+      ok: false,
+      why: `A manager must approve this refund, and only the server can check that. Do not hand any money back yet. ${RETRY_ONLINE}`,
     };
   }
   if (input.method === 'store_credit' || input.method === 'exchange_credit') {

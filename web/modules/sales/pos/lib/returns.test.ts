@@ -38,6 +38,7 @@ const VALID: ReturnPreview = {
   tax: 0,
   fee: 0,
   net: 10,
+  needsApproval: false,
 };
 const split = (...methods: string[]) => ({
   payment_method: 'split',
@@ -144,6 +145,17 @@ describe('offlineRefund', () => {
         tokens: { cash_refund_approval_token: 'tok' },
       }),
     ).toEqual({ ok: true, method: 'cash' });
+  });
+
+  it('hands no cash back for a cashier who needs a manager, until one approved it', () => {
+    const sale = { payment_method: 'cash' };
+    const preview = { ...VALID, needsApproval: true };
+    const verdict = check(sale, 'cash', { preview });
+    expect(verdict.ok ? '' : verdict.why).toMatch(/A manager must approve this refund/);
+    expect(check(sale, 'cash', { preview, tokens: { approval_token: 'tok' } })).toEqual({
+      ok: true,
+      method: 'cash',
+    });
   });
 
   it('keeps what only the server can check or pay', () => {

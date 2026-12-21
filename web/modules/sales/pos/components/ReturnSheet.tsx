@@ -3,7 +3,7 @@ import { ArrowLeft, ReceiptText } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, Field, Skeleton, TextInput } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatMoney } from '@erp/kit/format';
-import { callErpFunction, getEntity } from '@erp-platform/api/client';
+import { callErpFunction, fetchEntitiesById, getEntity } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { ErpFormError } from '@erp/components/ErpFormError';
@@ -27,6 +27,7 @@ import {
   type ReturnCondition,
   type ReturnPick,
 } from '../lib/returns';
+import { measuredUnit, type MeasuredUnit } from '../lib/measured';
 import { listOfflineEntries, saleHasWaitingReturn } from '../lib/offlineQueue';
 import { useExchangePayout } from '../lib/useExchangePayout';
 import { useReturnPolicy } from '../lib/useReturnPolicy';
@@ -127,6 +128,21 @@ export function ReturnSheet({
     );
   }, [saleId, record, lines]);
 
+  // A booked line does not say what it was sold by: its product does.
+  const productIds = useMemo(() => [...new Set(lines.map((l) => l.productId))], [lines]);
+  const units = useErpResource(
+    productIds.length > 0 ? `entity:Product:return-units:${productIds.join(',')}` : null,
+    async (signal) =>
+      new Map(
+        (await fetchEntitiesById('Product', productIds, signal)).flatMap(
+          (p): [string, MeasuredUnit][] => {
+            const unit = measuredUnit(p['unit_of_measure']);
+            return unit ? [[String(p.id), unit]] : [];
+          },
+        ),
+      ),
+  );
+
   const chosen = picks.filter((p) => p.quantity > 0);
   const previewKey =
     record && chosen.length > 0
@@ -152,14 +168,14 @@ export function ReturnSheet({
   const hasCustomer = !!record?.['customer_id'];
   const needsCardConfirm = method === 'original_payment' && tookCard;
   const registerId = String(session['register_id'] ?? '');
-  const units = chosen.reduce((n, p) => n + p.quantity, 0);
+  const pieces = chosen.reduce((n, p) => n + p.quantity, 0);
   const offline: OfflineReturnContext | null = record
     ? {
         registerId,
         sessionId: String(session.id ?? ''),
         currency: saleCurrency,
         net: preview.data?.net ?? 0,
-        summary: `${units} ${units === 1 ? 'item' : 'items'} · ${String(record['sale_number'] ?? '') || saleId.slice(0, 8)}`,
+        summary: `${pieces} ${pieces === 1 ? 'item' : 'items'} · ${String(record['sale_number'] ?? '') || saleId.slice(0, 8)}`,
         check: (tokens) =>
           offlineRefund({
             sale: record,
@@ -246,6 +262,37 @@ export function ReturnSheet({
     setCardRef('');
   };
 
+  const exchangeCredits = exchange.credit.data && exchange.credit.data.credits.length > 0 && (
+    <ExchangeCredits
+      summary={exchange.credit.data}
+      money={money}
+      payingId={exchange.payingId}
+      onPayout={(returnId, payoutMethod) => void exchange.payout(returnId, payoutMethod)}
+      onRingUpExchange={
+        onStartExchange
+          ? (credit) => {
+              onStartExchange({
+                ...credit,
+                originalSaleId: saleId,
+                customerId:
+                  typeof record?.['customer_id'] === 'string' ? record['customer_id'] : undefined,
+              });
+              onClose();
+            }
+          : undefined
+      }
+    />
+  );
+  const exchangeApproval = exchange.approval && !approval && (
+    <ManagerApproval
+      key={`exchange:${exchange.approval.need.action}:${exchange.approval.need.amount ?? ''}`}
+      need={exchange.approval.need}
+      session={session}
+      money={money}
+      onApproved={exchange.approval.retry}
+    />
+  );
+
   return (
     <Sheet
       open
@@ -329,12 +376,20 @@ export function ReturnSheet({
       ) : !record ? (
         <Skeleton className="h-48 w-full" ariaLabel="Loading the sale" />
       ) : !returnable?.ok ? (
-        <EmptyState
-          className="py-8"
-          icon={<ReceiptText />}
-          title="This sale cannot take a return"
-          hint={returnable?.why ?? ''}
-        />
+        // A sale returned in full may still hold exchange credit to give back.
+        <div className="flex flex-col gap-3">
+          {exchangeCredits}
+          {error && <ErpFormError>{error}</ErpFormError>}
+          {exchangeApproval}
+          <EmptyState
+            className="py-8"
+            icon={<ReceiptText />}
+            title={
+              exchangeCredits ? 'No goods left to bring back' : 'This sale cannot take a return'
+            }
+            hint={returnable?.why ?? ''}
+          />
+        </div>
       ) : (
         <div className="flex flex-col gap-3">
           <p className={cn(chromeText.sm, 'text-ink3')}>
@@ -344,29 +399,7 @@ export function ReturnSheet({
           {giftCardLines > 0 && (
             <p className={cn(chromeText.xs, 'text-ink3')}>{GIFT_CARDS_NOT_RETURNABLE}</p>
           )}
-          {exchange.credit.data && exchange.credit.data.credits.length > 0 && (
-            <ExchangeCredits
-              summary={exchange.credit.data}
-              money={money}
-              payingId={exchange.payingId}
-              onPayout={(returnId, payoutMethod) => void exchange.payout(returnId, payoutMethod)}
-              onRingUpExchange={
-                onStartExchange
-                  ? (credit) => {
-                      onStartExchange({
-                        ...credit,
-                        originalSaleId: saleId,
-                        customerId:
-                          typeof record['customer_id'] === 'string'
-                            ? record['customer_id']
-                            : undefined,
-                      });
-                      onClose();
-                    }
-                  : undefined
-              }
-            />
-          )}
+          {exchangeCredits}
           <ReturnPolicyNote policy={returnPolicy.data} />
           {waitingOffline && !error && (
             <ErpFormError>
@@ -375,15 +408,7 @@ export function ReturnSheet({
             </ErpFormError>
           )}
           {error && <ErpFormError>{error}</ErpFormError>}
-          {exchange.approval && !approval && (
-            <ManagerApproval
-              key={`exchange:${exchange.approval.need.action}:${exchange.approval.need.amount ?? ''}`}
-              need={exchange.approval.need}
-              session={session}
-              money={money}
-              onApproved={exchange.approval.retry}
-            />
-          )}
+          {exchangeApproval}
           {approval && (
             <ManagerApproval
               key={`${approval.action}:${approval.amount ?? ''}`}
@@ -403,7 +428,13 @@ export function ReturnSheet({
               if (!busy && !refundBlocked) submit();
             }}
           >
-            <ReturnLineList lines={lines} picks={picks} money={money} onChange={setPick} />
+            <ReturnLineList
+              lines={lines}
+              picks={picks}
+              units={units.data}
+              money={money}
+              onChange={setPick}
+            />
             <Field label="Reason" required error={fields.errorOf('reason')}>
               <TextInput
                 list={reasonList}

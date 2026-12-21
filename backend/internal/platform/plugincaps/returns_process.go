@@ -85,6 +85,9 @@ type ValidateReturnResponse struct {
 	// WindowOverriddenBy is the approver whose return_window_override
 	// approval admitted this return past the configured window.
 	WindowOverriddenBy string `json:"window_overridden_by,omitempty"`
+	// RefundNeedsApproval tells a till previewing the return that the caller may
+	// not refund it alone. Offline, nothing else stops cash leaving the drawer.
+	RefundNeedsApproval bool `json:"refund_needs_approval"`
 }
 
 // ValidatedReturnItem is a validated return line with refund breakdown.
