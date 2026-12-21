@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import { CheckCircle2, CloudOff, Minus, Plus, RotateCcw } from 'lucide-react';
 import { Btn, chromeText, cn, Field, INPUT_CLS, Skeleton, TextInput } from '@linearbits/sdk/ui';
 import { formatPercent, formatQuantity } from '@erp/kit/format';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpSwitch } from '@erp/components/PageKit';
+import { parseAmount } from '../lib/checkout';
 import type { ReturnPolicyResult } from '../lib/posPolicies';
 import type { SaleExchangeCreditSummary } from '../lib/posResolutionApi';
 import {
@@ -181,6 +183,44 @@ export function ExchangeCredits({
 
 const STAYS_OFF_SHELF: readonly ReturnCondition[] = ['damaged', 'defective'];
 
+/** How much of a weighed line comes back: any part of what is left of it. */
+function WeightBack({
+  name,
+  quantity,
+  most,
+  onChange,
+}: {
+  readonly name: string;
+  readonly quantity: number;
+  readonly most: number;
+  readonly onChange: (quantity: number) => void;
+}) {
+  const [text, setText] = useState(quantity > 0 ? String(quantity) : '');
+  const commit = () => {
+    const typed = text.trim() === '' ? 0 : parseAmount(text, 3);
+    const next = typed === null ? quantity : Math.min(most, Math.max(0, typed));
+    if (next === quantity) setText(quantity > 0 ? String(quantity) : '');
+    else onChange(next);
+  };
+  return (
+    <TextInput
+      className="w-20 text-center tabular-nums"
+      inputMode="decimal"
+      autoComplete="off"
+      aria-label={`How much ${name} comes back`}
+      placeholder={`0/${formatQuantity(most)}`}
+      value={text}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        commit();
+      }}
+    />
+  );
+}
+
 /** Each line on the sale: how many come back, their condition, and whether they are restocked. */
 export function ReturnLineList({
   lines,
@@ -214,21 +254,31 @@ export function ReturnLineList({
               ) : (
                 <span className="flex items-center gap-1">
                   <Btn
-                    size="xs"
                     variant="quiet"
+                    className="min-h-10 min-w-10 justify-center pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                     aria-label={`One less ${line.name}`}
-                    icon={<Minus className="size-3" />}
+                    icon={<Minus className="size-4" />}
                     disabled={qty <= 0}
                     onClick={() => onChange(line.index, { quantity: Math.max(0, qty - 1) })}
                   />
-                  <span className={cn(chromeText.sm, 'w-12 text-center tabular-nums text-ink')}>
-                    {formatQuantity(qty)}/{formatQuantity(line.returnable)}
-                  </span>
+                  {Number.isInteger(line.returnable) ? (
+                    <span className={cn(chromeText.sm, 'w-12 text-center tabular-nums text-ink')}>
+                      {formatQuantity(qty)}/{formatQuantity(line.returnable)}
+                    </span>
+                  ) : (
+                    <WeightBack
+                      key={qty}
+                      name={line.name}
+                      quantity={qty}
+                      most={line.returnable}
+                      onChange={(quantity) => onChange(line.index, { quantity })}
+                    />
+                  )}
                   <Btn
-                    size="xs"
                     variant="quiet"
+                    className="min-h-10 min-w-10 justify-center pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                     aria-label={`One more ${line.name}`}
-                    icon={<Plus className="size-3" />}
+                    icon={<Plus className="size-4" />}
                     disabled={qty >= line.returnable}
                     onClick={() =>
                       onChange(line.index, { quantity: Math.min(line.returnable, qty + 1) })

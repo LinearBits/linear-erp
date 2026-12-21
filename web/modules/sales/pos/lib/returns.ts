@@ -21,7 +21,7 @@ export interface SaleLine {
   readonly sold: number;
   readonly returned: number;
   readonly returnable: number;
-  /** The net price paid per unit (after discounts, before tax). */
+  /** What the customer paid per unit: after discounts, with its tax, as on the receipt. */
   readonly unitPrice: number;
 }
 
@@ -39,6 +39,12 @@ function itemsOf(raw: unknown): readonly Record<string, unknown>[] {
   return Array.isArray(list)
     ? list.filter((i): i is Record<string, unknown> => !!i && typeof i === 'object')
     : [];
+}
+
+function paidPerUnit(item: Record<string, unknown>, sold: number): number {
+  const goods = num(item['line_total']);
+  if (!(sold > 0) || !(goods > 0)) return num(item['unit_price']);
+  return Math.round(((goods + num(item['tax_total'])) / sold) * 1000) / 1000;
 }
 
 export function saleLines(sale: ErpRecord): readonly SaleLine[] {
@@ -60,7 +66,7 @@ export function saleLines(sale: ErpRecord): readonly SaleLine[] {
         sold,
         returned,
         returnable: Math.max(0, sold - returned),
-        unitPrice: num(item['unit_price']),
+        unitPrice: paidPerUnit(item, sold),
       };
       return [line];
     })
