@@ -20,18 +20,21 @@ const EVERYWHERE: PlaceDraft = { registerIds: [], warehouseIds: [] };
  * account for the till only, or one already on the staff list.
  */
 export function AddPosStaffSheet({
+  employeeId: asked = '',
   onClose,
   onAdded,
 }: {
+  /** Somebody already on the staff list, to start from. */
+  readonly employeeId?: string | undefined;
   readonly onClose: () => void;
   readonly onAdded: () => void;
 }) {
   const toast = useToast();
   const formId = useId();
   const roles = grantableTillRoles(useErpRole());
-  const [who, setWho] = useState<Who>('new');
+  const [who, setWho] = useState<Who>(asked ? 'employee' : 'new');
   const [fullName, setFullName] = useState('');
-  const [employeeId, setEmployeeId] = useState('');
+  const [employeeId, setEmployeeId] = useState(asked);
   const [role, setRole] = useState('cashier');
   const [pin, setPin] = useState(NO_PIN);
   const [badgeId, setBadgeId] = useState('');

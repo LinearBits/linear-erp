@@ -226,4 +226,21 @@ describe('Till staff', () => {
       }),
     );
   });
+
+  it('starts adding the employee it was opened for, when they have no till access yet', async () => {
+    show('/?person=emp-9');
+    expect(screen.getByRole('dialog', { name: 'Add till staff' })).toBeTruthy();
+    expect(screen.getByLabelText<HTMLInputElement>(/^Employee/).value).toBe('emp-9');
+    type(/^PIN/, '7799');
+    type(/Repeat the PIN/, '7799');
+    press('Add to the till');
+    await waitFor(() =>
+      expect(state.call).toHaveBeenCalledWith('createPosStaff', {
+        employee_id: 'emp-9',
+        pin: '7799',
+        pos_role: 'cashier',
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
 });

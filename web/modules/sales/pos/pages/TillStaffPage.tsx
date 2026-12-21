@@ -94,6 +94,8 @@ export default function TillStaffPage() {
   );
   const rows = q ? members.filter((m) => matches(m, q)) : members;
   const person = members.find((m) => m.employeeId === personId);
+  // The staff profile links here for anybody, whether or not they have a PIN yet.
+  const notYet = staff.data && personId && !person ? personId : '';
   const placeNames = useMemo(
     () => new Map([...registers, ...locations].map((p) => [p.id, p.name])),
     [registers, locations],
@@ -195,7 +197,17 @@ export default function TillStaffPage() {
           />
         )}
       </ErpStack>
-      {adding && <AddPosStaffSheet onClose={() => setAdding(false)} onAdded={staff.reload} />}
+      {(adding || notYet) && (
+        <AddPosStaffSheet
+          key={notYet}
+          employeeId={notYet}
+          onClose={() => {
+            setAdding(false);
+            if (notYet) setPersonId('');
+          }}
+          onAdded={staff.reload}
+        />
+      )}
       {person && (
         <TillPersonSheet
           key={person.employeeId}

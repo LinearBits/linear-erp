@@ -262,7 +262,7 @@ func (s *Service) assertCanManageUser(ctx context.Context, scope tenant.Scope, t
 		targetRank = 0
 	}
 	if targetRank < callerRank || (credentialChange && targetRank == callerRank && targetRank < 999) {
-		return apperr.Forbidden("forbidden: cannot manage a user with equal or higher privileges")
+		return apperr.Forbidden("only somebody with a higher role can change this account")
 	}
 	// Tenant-wide administrators manage every company; everyone else only
 	// users who belong to their active company.

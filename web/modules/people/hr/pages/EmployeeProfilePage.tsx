@@ -218,6 +218,7 @@ function Profile({ id }: { readonly id: string }) {
               record={record}
               name={name}
               canSetPin={can('employees:edit')}
+              canManageTill={can('pos:manage') && on('pos')}
               canLinkLogin={can('users:edit')}
               onChanged={employee.reload}
             />

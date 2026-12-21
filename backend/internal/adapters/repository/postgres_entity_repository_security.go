@@ -90,7 +90,7 @@ func validateExistingUserRoleMutationPrivilege(scope tenant.Scope, row map[strin
 		roleType = strings.ToLower(strings.TrimSpace(asString(row["base_role_type"])))
 	}
 	if roleType == "" || !rolelevel.CanAssign(callerRole, roleType) {
-		return apperr.Forbidden("caller cannot modify an equal or higher-privilege role assignment")
+		return apperr.Forbidden("only somebody with a higher role can change this role")
 	}
 	return nil
 }

@@ -4,6 +4,8 @@ import { Btn, Field, TextInput, useToast } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { pinDigits, posPinProblem } from '@erp/kit/posPin';
 import { callErpFunction } from '@erp-platform/api/client';
+import { erpModulePath } from '@erp/erpPaths';
+import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpStack } from '@erp/components/PageKit';
 import { RefPicker } from '@erp/components/RefPicker';
 import { Sheet } from '@erp/components/Sheet';
@@ -180,29 +182,41 @@ export function LinkLoginSheet({
 }
 
 /**
- * The profile's access actions: set the POS PIN (employees:edit) and link the
- * login that works as this employee (users:edit).
+ * The profile's access actions: the till, and the login that works as this
+ * employee (users:edit). Who manages the till gets its staff page, with the
+ * role, badge and registers; HR alone (employees:edit) sets the PIN.
  */
 export function EmployeeAccessActions({
   record,
   name,
   canSetPin,
+  canManageTill,
   canLinkLogin,
   onChanged,
 }: {
   readonly record: ErpRecord;
   readonly name: string;
   readonly canSetPin: boolean;
+  readonly canManageTill: boolean;
   readonly canLinkLogin: boolean;
   readonly onChanged: () => void;
 }) {
   const [sheet, setSheet] = useState<'pin' | 'login' | null>(null);
   const employeeId = text(record['id']);
   const userId = text(record['user_id']);
-  if (!employeeId || (!canSetPin && !canLinkLogin)) return null;
+  if (!employeeId || (!canSetPin && !canManageTill && !canLinkLogin)) return null;
   return (
     <>
-      {canSetPin && (
+      {canManageTill && (
+        <ButtonLink
+          to={`${erpModulePath('pos', 'staff')}?person=${encodeURIComponent(employeeId)}`}
+          variant="quiet"
+          icon={<KeyRound className="size-3.5" />}
+        >
+          Till access
+        </ButtonLink>
+      )}
+      {canSetPin && !canManageTill && (
         <Btn
           size="sm"
           variant="quiet"
