@@ -141,6 +141,10 @@ func (r *financeRepoForAccountingTests) PostingAccount(_ context.Context, _, _, 
 	return r.accountsByType[symbol], nil
 }
 
+func (r *financeRepoForAccountingTests) ActivePostingAccounts(_ context.Context, _, _ string, _ []string) (map[string]string, error) {
+	return r.accountsByType, nil
+}
+
 type stubPaymentRepo struct {
 	testutil.NoOpRepository[types.Payment]
 	entityRepo plugincaps.CRUDPort
@@ -373,6 +377,10 @@ func (s *stubFinanceRepo) UpdatePaymentStatus(
 
 func (s *stubFinanceRepo) PostingAccount(_ context.Context, _, _, symbol string) (string, error) {
 	return s.accountsByType[symbol], nil
+}
+
+func (s *stubFinanceRepo) ActivePostingAccounts(ctx context.Context, tenantID, companyID string, _ []string) (map[string]string, error) {
+	return s.PostingAccounts(ctx, tenantID, companyID)
 }
 
 func (s *stubFinanceRepo) PostingAccounts(context.Context, string, string) (map[string]string, error) {

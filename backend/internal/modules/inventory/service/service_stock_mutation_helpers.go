@@ -87,12 +87,9 @@ func newStockMovement(tenantID, companyID string, cmd stockMutationCommand, move
 	return m
 }
 
-// createStockMovementRecord inserts a movement without empty optional FK
-// columns (an empty string violates their foreign keys). A replay never gets
-// here (AtomicStockUpdate skips lines whose movement exists), so a hit on
-// idx_stock_movements_reference_idempotent is a conflict, not a success: the
-// stock level was already changed in this transaction.
-func (s *DefaultService) createStockMovementRecord(ctx context.Context, movement types.StockMovement) error {
+// stockMovementWrite inserts a movement without empty optional FK columns (an
+// empty string violates their foreign keys).
+func stockMovementWrite(movement types.StockMovement) plugincaps.EntityWrite {
 	payload := map[string]any{
 		"id":            movement.ID,
 		"tenant_id":     movement.TenantID,
@@ -136,16 +133,23 @@ func (s *DefaultService) createStockMovementRecord(ctx context.Context, movement
 	if movement.TotalValue != 0 || zeroCostRecorded || transferMovement {
 		payload["total_value"] = movement.TotalValue
 	}
-	_, err := s.Repo().Create(ctx, "StockMovement", payload)
-	if err != nil && isStockMovementUniqueViolation(err) {
-		return apperr.Conflict("stock movement " + movement.ReferenceType + ":" + movement.ReferenceID + " was already recorded")
-	}
-	if err != nil {
-		return logging.LogInfraErrorAndReturn(
+	return plugincaps.EntityWrite{Entity: "StockMovement", Payload: payload}
+}
+
+// stockMovementWriteError is what a batch reports for a movement it could not
+// insert. A replay never gets here (AtomicStockUpdate skips lines whose
+// movement exists), so a hit on idx_stock_movements_reference_idempotent is a
+// conflict, not a success: the stock level was already changed in this
+// transaction.
+func stockMovementWriteError(ctx context.Context, movement types.StockMovement, err error) error {
+	if isStockMovementUniqueViolation(err) {
+		err = apperr.Conflict("stock movement " + movement.ReferenceType + ":" + movement.ReferenceID + " was already recorded")
+	} else {
+		err = logging.LogInfraErrorAndReturn(
 			ctx, "inventory.movement.create_failed", "inventory.service", "create_movement", err,
 		)
 	}
-	return nil
+	return fmt.Errorf("create stock movement for %s: %w", movement.ProductID, err)
 }
 
 func isStockMovementUniqueViolation(err error) bool {

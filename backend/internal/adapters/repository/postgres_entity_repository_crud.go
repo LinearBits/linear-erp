@@ -44,30 +44,26 @@ func enforceFetchedRowMatchesScope(entityKey string, row map[string]any, scope t
 	return nil
 }
 
-func (r *PostgresEntityRepository) Get(ctx context.Context, entity string, id string) (map[string]any, error) {
-	defer TrackQuery(ctx, "Get", entity, time.Now(), "postgres_entity_repository_crud.Get")()
-	qCtx, cancel := withListQueryTimeout(ctx)
-	defer cancel()
-	ctx = r.readCtx(qCtx)
-
+// prepareGet is the statement Get reads a row with.
+func (r *PostgresEntityRepository) prepareGet(ctx context.Context, entity, id string) (string, []any, error) {
 	entityKey := normalizeEntityKey(entity)
 	scope := tenant.FromContext(ctx)
 	// Get is a read: use the same read-scope rules as List. Write-scope here
 	// blocked platform_admin global reads and other read-only callers.
 	if err := validateReadScope(entityKey, scope); err != nil {
-		return nil, err
+		return "", nil, err
 	}
 	table, err := r.resolveTable(entity)
 	if err != nil {
-		return nil, err
+		return "", nil, err
 	}
 	where, args, err := buildIDScopeWhere(entityKey, id, scope, scopeWhereOpts{IncludeGlobalRows: true, Read: true})
 	if err != nil {
-		return nil, err
+		return "", nil, err
 	}
 	cols, err := r.getTableColumns(ctx, table)
 	if err != nil {
-		return nil, err
+		return "", nil, err
 	}
 	sql := fmt.Sprintf(
 		"SELECT row_to_json(t) FROM (SELECT %s FROM %s WHERE %s) t",
@@ -75,7 +71,13 @@ func (r *PostgresEntityRepository) Get(ctx context.Context, entity string, id st
 		table,
 		where,
 	)
-	out, err := scanSingleRowJSON(r.querier(ctx).QueryRow(ctx, sql, args...))
+	return sql, args, nil
+}
+
+// gotRow is Get's answer from the row its statement returned.
+func gotRow(ctx context.Context, entity, id string, row pgx.Row) (map[string]any, error) {
+	entityKey := normalizeEntityKey(entity)
+	out, err := scanSingleRowJSON(row)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, apperr.NotFound(entity, id)
@@ -83,10 +85,37 @@ func (r *PostgresEntityRepository) Get(ctx context.Context, entity string, id st
 		logEntityAttrFailure(ctx, "db.entity.get.failed", "repository.PostgresEntityRepository.Get", "query", "entity", entityKey, err)
 		return nil, err
 	}
-	if err := enforceFetchedRowMatchesScope(entityKey, out, scope); err != nil {
+	if err := enforceFetchedRowMatchesScope(entityKey, out, tenant.FromContext(ctx)); err != nil {
 		return nil, err
 	}
 	return out, nil
+}
+
+func (r *PostgresEntityRepository) Get(ctx context.Context, entity string, id string) (map[string]any, error) {
+	defer TrackQuery(ctx, "Get", entity, time.Now(), "postgres_entity_repository_crud.Get")()
+	qCtx, cancel := withListQueryTimeout(ctx)
+	defer cancel()
+	ctx = r.readCtx(qCtx)
+
+	sql, args, err := r.prepareGet(ctx, entity, id)
+	if err != nil {
+		return nil, err
+	}
+	return gotRow(ctx, entity, id, r.querier(ctx).QueryRow(ctx, sql, args...))
+}
+
+// entityWrite is a create or update, checked and ready to run.
+type entityWrite struct {
+	entity    string
+	entityKey string
+	table     string
+	// id and columns are the row and columns an update sets.
+	id      string
+	columns []string
+	sql     string
+	args    []any
+	// version is the row version an update expects.
+	version any
 }
 
 func (r *PostgresEntityRepository) Create(
@@ -96,6 +125,37 @@ func (r *PostgresEntityRepository) Create(
 ) (map[string]any, error) {
 	defer TrackQuery(ctx, "Create", entity, time.Now(), "postgres_entity_repository_crud.Create")()
 
+	w, err := r.prepareCreate(ctx, entity, payload)
+	if err != nil {
+		return nil, err
+	}
+	return r.guardedWrite(ctx, w.table, func(ctx context.Context) (map[string]any, error) {
+		var raw []byte
+		if err := r.querier(ctx).QueryRow(ctx, w.sql, w.args...).Scan(&raw); err != nil {
+			return nil, w.createError(ctx, err)
+		}
+		var out map[string]any
+		if err := json.Unmarshal(raw, &out); err != nil {
+			logEntityAttrFailure(ctx, "db.entity.create.unmarshal_failed", "repository.PostgresEntityRepository.Create", "unmarshal", "entity", w.entityKey, err)
+			return nil, err
+		}
+		return out, nil
+	})
+}
+
+// createError is what Create reports for a failed insert.
+func (w *entityWrite) createError(ctx context.Context, err error) error {
+	var pgErr *pgconn.PgError
+	if w.entityKey == "userrole" && errors.As(err, &pgErr) && pgErr.Code == "23505" {
+		return apperr.Conflict("active role already exists for this user and scope")
+	}
+	logEntityAttrFailure(ctx, "db.entity.create.failed", "repository.PostgresEntityRepository.Create", "insert", "entity", w.entityKey, err)
+	return err
+}
+
+// prepareCreate checks payload, fills what the server sets and builds the
+// insert.
+func (r *PostgresEntityRepository) prepareCreate(ctx context.Context, entity string, payload map[string]any) (*entityWrite, error) {
 	entityKey := normalizeEntityKey(entity)
 	scope := tenant.FromContext(ctx)
 	if err := validateWriteScope(entityKey, scope); err != nil {
@@ -174,23 +234,7 @@ func (r *PostgresEntityRepository) Create(
 			table, strings.Join(cols, ", "), strings.Join(vals, ", "), strings.Join(assignments, ", "), table,
 		)
 	}
-	return r.guardedWrite(ctx, table, func(ctx context.Context) (map[string]any, error) {
-		var raw []byte
-		if err := r.querier(ctx).QueryRow(ctx, sql, args...).Scan(&raw); err != nil {
-			var pgErr *pgconn.PgError
-			if entityKey == "userrole" && errors.As(err, &pgErr) && pgErr.Code == "23505" {
-				return nil, apperr.Conflict("active role already exists for this user and scope")
-			}
-			logEntityAttrFailure(ctx, "db.entity.create.failed", "repository.PostgresEntityRepository.Create", "insert", "entity", entityKey, err)
-			return nil, err
-		}
-		var out map[string]any
-		if err := json.Unmarshal(raw, &out); err != nil {
-			logEntityAttrFailure(ctx, "db.entity.create.unmarshal_failed", "repository.PostgresEntityRepository.Create", "unmarshal", "entity", entityKey, err)
-			return nil, err
-		}
-		return out, nil
-	})
+	return &entityWrite{entity: entity, entityKey: entityKey, table: table, sql: sql, args: args}, nil
 }
 
 // normalizeAuditLogPayload guards JSONB NOT NULL columns against explicit NULL writes.

@@ -11,6 +11,14 @@ func (cmd stockMutationCommand) key() types.StockKey {
 	return types.StockKey{ProductID: cmd.ProductID, VariantID: cmd.VariantID, WarehouseID: cmd.WarehouseID}
 }
 
+// stockItem is a product, or one variant of it: what a cost and a low-stock
+// level belong to.
+type stockItem struct{ productID, variantID string }
+
+func (cmd stockMutationCommand) item() stockItem {
+	return stockItem{productID: cmd.ProductID, variantID: cmd.VariantID}
+}
+
 type stockMovementKey struct {
 	productID     string
 	warehouseID   string

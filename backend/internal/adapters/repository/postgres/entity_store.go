@@ -209,16 +209,17 @@ func (s *EntityStore) CountWhere(ctx context.Context, whereSQL string, args []an
 	return total, nil
 }
 
-func (s *EntityStore) ListJSON(ctx context.Context, opts EntityListOptions) ([]json.RawMessage, int64, error) {
+// ListSQL is the statement ListJSON runs with opts.Args.
+func (s *EntityStore) ListSQL(opts EntityListOptions) (string, error) {
 	where := normalizeWhereClause(opts.WhereSQL)
 	if where == "" {
-		return nil, 0, fmt.Errorf("where clause is required")
+		return "", fmt.Errorf("where clause is required")
 	}
 	orderBy := strings.TrimSpace(opts.OrderBy)
 	if orderBy == "" {
 		orderBy = "created_at DESC NULLS LAST, id"
 	} else if err := validateOrderBy(orderBy); err != nil {
-		return nil, 0, err
+		return "", err
 	}
 	limit := opts.Limit
 	if limit <= 0 {
@@ -230,7 +231,7 @@ func (s *EntityStore) ListJSON(ctx context.Context, opts EntityListOptions) ([]j
 	}
 	tbl, err := pgkit.QuoteTableRef(s.table)
 	if err != nil {
-		return nil, 0, err
+		return "", err
 	}
 	whereFrag := pgkit.LiteralSQL(where)
 	orderFrag := pgkit.LiteralSQL(orderBy)
@@ -272,6 +273,14 @@ func (s *EntityStore) ListJSON(ctx context.Context, opts EntityListOptions) ([]j
 		}
 	}
 
+	return sql, nil
+}
+
+func (s *EntityStore) ListJSON(ctx context.Context, opts EntityListOptions) ([]json.RawMessage, int64, error) {
+	sql, err := s.ListSQL(opts)
+	if err != nil {
+		return nil, 0, err
+	}
 	rows, err := s.Querier(ctx).Query(ctx, sql, opts.Args...)
 	if err != nil {
 		return nil, 0, err
@@ -282,7 +291,7 @@ func (s *EntityStore) ListJSON(ctx context.Context, opts EntityListOptions) ([]j
 		if err != nil {
 			return nil, 0, err
 		}
-		if len(raw) == 0 && offset > 0 {
+		if len(raw) == 0 && opts.Offset > 0 {
 			total, err = s.CountWhere(ctx, opts.WhereSQL, opts.Args)
 			if err != nil {
 				return nil, 0, err

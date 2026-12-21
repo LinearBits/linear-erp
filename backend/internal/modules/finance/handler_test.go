@@ -142,6 +142,9 @@ func (m *mockFinanceService) ReverseJournal(context.Context, financetypes.Revers
 func (m *mockFinanceService) PostingAccount(context.Context, string, string, string) (string, error) {
 	return "", nil
 }
+func (m *mockFinanceService) PostingAccounts(context.Context, string, string, []string) (map[string]string, error) {
+	return nil, nil
+}
 func (m *mockFinanceService) GetPostingAccounts(context.Context, map[string]any) (map[string]any, error) {
 	return nil, nil
 }
