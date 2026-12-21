@@ -38,6 +38,7 @@ type checkoutShop struct {
 	token      string
 	customerID string
 	idPrefix   string
+	remoteAddr string // the shop's own, as pairing a till is limited per address
 	labels     map[string]string
 }
 
@@ -56,6 +57,8 @@ func openCheckoutShop(ctx context.Context, t *testing.T) *checkoutShop {
 	t.Cleanup(pool.Close)
 
 	s := &checkoutShop{t: t, rt: openIntegrationRuntimeOn(ctx, t, pool, dsn), pool: pool, tracer: tracer, idPrefix: uuid.NewString()[:24], labels: map[string]string{}}
+	from := uuid.New()
+	s.remoteAddr = fmt.Sprintf("10.%d.%d.%d:1234", from[0], from[1], from[2])
 
 	email, profileID := uniqueEmail("checkout-owner"), uuid.NewString()
 	s.exec(ctx, `INSERT INTO profiles (id, email, display_name) VALUES ($1, $2, 'Checkout Owner')`, profileID, email)
@@ -216,6 +219,7 @@ func (s *checkoutShop) post(ctx context.Context, path string, headers map[string
 	raw, err := json.Marshal(body)
 	require.NoError(s.t, err)
 	req := httptest.NewRequest(http.MethodPost, path, bytes.NewReader(raw)).WithContext(ctx)
+	req.RemoteAddr = s.remoteAddr
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Origin", testOrigin)
 	for k, v := range headers {
