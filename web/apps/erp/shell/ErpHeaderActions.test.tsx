@@ -45,8 +45,8 @@ vi.mock('./moduleMenu', async (importOriginal) => {
   return {
     ...(await importOriginal<typeof import('./moduleMenu')>()),
     ERP_MENU: [
-      module('catalog', 'Catalog', [entity('products', 'Product'), entity('logs', 'Log', false)]),
       module('sales', 'Sales', [entity('orders', 'Order')]),
+      module('catalog', 'Catalog', [entity('logs', 'Log', false), entity('products', 'Product')]),
     ],
   };
 });
@@ -79,6 +79,11 @@ describe('ErpHeaderActions', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: /New product/ }));
     expect(navigateToAppUrl).toHaveBeenCalledWith('/erp/catalog/products?new=1');
     expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  it('puts everyday records first outside their module', () => {
+    render(<ErpHeaderActions onOpenShortcuts={vi.fn()} />);
+    expect(openMenu()).toEqual(['New productCatalog', 'New orderSales']);
   });
 
   it('leaves out records the viewer may not create', () => {

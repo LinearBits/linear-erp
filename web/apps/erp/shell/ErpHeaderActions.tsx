@@ -13,7 +13,7 @@ import { nounInSentence } from '@erp/kit/entity';
 import { useErpBootstrap, useErpCan } from '@erp/hooks/useErpSession';
 import { useErpViewerAccess } from '@erp/hooks/useErpViewerAccess';
 import { ERP_MENU, isErpModuleEnabled } from './moduleMenu';
-import { searchScreens } from './screens';
+import { EVERYDAY_SCREENS, screenCreateHref, searchScreens, type ErpScreenEntry } from './screens';
 
 const MAX_ROWS = 10;
 const ERP_MODULES = filterModulesForProductMode(ERP_MENU, 'erp');
@@ -23,7 +23,7 @@ const BUTTON = cn(
   'inline-flex h-[var(--app-header-control)] shrink-0 items-center justify-center gap-1.5 rounded-[var(--studio-control)] px-2 text-[length:var(--studio-nav-font)] font-medium text-ink2 transition-colors hover:bg-panel2 hover:text-ink aria-expanded:bg-panel2 aria-expanded:text-ink motion-reduce:transition-none',
 );
 
-/** "New <record>" for every record the viewer may create, the open module's first. */
+/** "New <record>" for records the viewer may create: the open module's, then everyday ones. */
 function useCreateActions() {
   const moduleId = useAppPathname().match(/^\/erp\/([^/]+)/)?.[1];
   const can = useErpCan();
@@ -32,14 +32,20 @@ function useCreateActions() {
   return useMemo(() => {
     if (isGuest) return [];
     const visible = ERP_MODULES.filter((m) => isErpModuleEnabled(m, enabled) && canViewModule(m));
-    const creates = searchScreens(visible, can, enabled, '', canViewPage).flatMap((screen) =>
-      screen.surface?.allowCreate === true && can(`${screen.surface.resource}:create`)
-        ? [{ href: `${screen.href}?new=1`, noun: screen.surface.noun, module: screen.module }]
-        : [],
-    );
-    const here = creates.filter((create) => create.module.id === moduleId);
-    const elsewhere = creates.filter((create) => create.module.id !== moduleId);
-    return [...here, ...elsewhere].slice(0, MAX_ROWS);
+    const rank = (screen: ErpScreenEntry) => {
+      if (screen.module.id === moduleId) return -1;
+      const everyday = EVERYDAY_SCREENS.indexOf(screen.href);
+      return everyday < 0 ? EVERYDAY_SCREENS.length : everyday;
+    };
+    return searchScreens(visible, can, enabled, '', canViewPage)
+      .sort((a, b) => rank(a) - rank(b))
+      .flatMap((screen) => {
+        const href = screenCreateHref(screen, can, enabled, canViewPage);
+        return screen.surface && href
+          ? [{ href, noun: screen.surface.noun, module: screen.module }]
+          : [];
+      })
+      .slice(0, MAX_ROWS);
   }, [can, canViewModule, canViewPage, enabled, isGuest, moduleId]);
 }
 

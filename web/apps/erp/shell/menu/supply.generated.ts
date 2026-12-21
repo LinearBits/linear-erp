@@ -102,6 +102,7 @@ const menus: readonly ErpModuleMenu[] = [
         description: 'Orders placed with suppliers, from draft through approval to received.',
         noun: 'Purchase order',
         resource: 'purchaseorder',
+        createPage: 'new-order',
       },
       {
         id: 'contracts',
@@ -118,6 +119,7 @@ const menus: readonly ErpModuleMenu[] = [
           'Price requests sent to suppliers, with their lines. Award one from the quotations it received.',
         noun: 'RFQ',
         resource: 'rfq',
+        createPage: 'new-rfq',
       },
       {
         id: 'quotations',
