@@ -233,9 +233,6 @@ describe('PaymentSheet', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Store credit' }));
     fireEvent.click(screen.getByRole('button', { name: 'Apply credit' }));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Exchange' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Apply exchange' }));
-
     fireEvent.click(screen.getByRole('button', { name: 'Cash' }));
     fireEvent.click(screen.getByRole('button', { name: 'Add cash' }));
 
@@ -246,11 +243,63 @@ describe('PaymentSheet', () => {
       e.amount,
     ]);
     expect(methods).toEqual([
-      ['store_credit', 12],
-      ['exchange_credit', 8],
+      ['exchange_credit', 10],
+      ['store_credit', 10],
       ['cash', 2],
     ]);
     expect(onPay.mock.calls[0]?.[3]).toBe(2);
+  });
+
+  it('pays with the exchange credit first, then offers what is left of it back', () => {
+    const onPay = vi.fn();
+    const onPayOutExchange = vi.fn();
+    const props = {
+      total: 170,
+      currency: 'USD',
+      decimals: 2,
+      hasCustomer: false,
+      loyalty: null,
+      exchangeCredit: {
+        amount: 240,
+        returnId: 'ret-1',
+        originalSaleId: 'sale-0',
+        returnNumber: 'RET-1',
+      },
+      accepted: { cash: true, card: true },
+      initialMethod: 'cash' as const,
+      error: null,
+      busy: false,
+      onPay,
+      onPayOutExchange,
+      onClose: vi.fn(),
+      onNewSale: vi.fn(),
+    };
+    const { rerender } = render(<PaymentSheet {...props} receipt={null} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Complete sale' }));
+    expect(onPay.mock.calls[0]?.[0]).toEqual([
+      expect.objectContaining({ method: 'exchange_credit', amount: 170, returnId: 'ret-1' }),
+    ]);
+    rerender(
+      <PaymentSheet
+        {...props}
+        receipt={{
+          saleId: 'sale-1',
+          invoiceNumber: 'INV-1',
+          subtotal: 170,
+          discount: 0,
+          tax: 0,
+          total: 170,
+          tenders: [{ label: 'Exchange credit', amount: 170 }],
+          change: 0,
+          lines: [],
+          customer: 'Walk-in customer',
+          warnings: [],
+        }}
+      />,
+    );
+    expect(screen.getByText('$70.00')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Give it back' }));
+    expect(onPayOutExchange).toHaveBeenCalledExactlyOnceWith('sale-0');
   });
 });
 

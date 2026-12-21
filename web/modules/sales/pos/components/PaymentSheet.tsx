@@ -40,6 +40,8 @@ export interface TillLoyalty {
   readonly rate: number;
 }
 
+const EXCHANGE_ENTRY = 'exchange';
+
 /**
  * Takes payment for a sale: any mix of cash, card, gift cards, and loyalty
  * points, with the change due worked out as checkout does. Completing books
@@ -68,6 +70,7 @@ export function PaymentSheet({
   onPay,
   onClose,
   onNewSale,
+  onPayOutExchange,
   unsettled = false,
   onRetry,
 }: {
@@ -107,6 +110,8 @@ export function PaymentSheet({
   ) => void;
   readonly onClose: () => void;
   readonly onNewSale: () => void;
+  /** Opens the sale the goods came back from, to pay out the credit this sale left unspent. */
+  readonly onPayOutExchange?: ((originalSaleId: string) => void) | undefined;
   /**
    * The last payment failed in a way that may have booked it. Until a retry of the
    * same request settles it, the cart and payments are frozen: any change would get
@@ -135,7 +140,24 @@ export function PaymentSheet({
   const [method, setMethod] = useState<Method>(
     methods.find((m) => m.value === initialMethod)?.value ?? methods[0]?.value ?? 'gift_card',
   );
-  const [entries, setEntries] = useState<readonly TenderEntry[]>([]);
+  // Goods brought back pay for the new ones first: the shopper is never asked for it again.
+  const [entries, setEntries] = useState<readonly TenderEntry[]>(() => {
+    const covered = exchangeCredit
+      ? roundMoney(Math.min(total, exchangeCredit.amount), decimals)
+      : 0;
+    return exchangeCredit && covered > 0
+      ? [
+          {
+            id: EXCHANGE_ENTRY,
+            method: 'exchange_credit',
+            amount: covered,
+            balance: exchangeCredit.amount,
+            returnId: exchangeCredit.returnId,
+            originalSaleId: exchangeCredit.originalSaleId,
+          },
+        ]
+      : [];
+  });
   const [tipPct, setTipPct] = useState<TipSelection>(0);
   const [customTip, setCustomTip] = useState('');
   const [amount, setAmount] = useState(initialAmount ?? '');
@@ -155,10 +177,13 @@ export function PaymentSheet({
   const body = useRef<HTMLDivElement>(null);
   const completeRef = useRef<HTMLButtonElement>(null);
   const newSaleRef = useRef<HTMLButtonElement>(null);
-  const { guard, prompt } = useUnsavedChanges(!receipt && entries.length > 0, {
-    title: 'Drop these payments?',
-    body: 'The payments added so far come off this sale.',
-  });
+  const { guard, prompt } = useUnsavedChanges(
+    !receipt && entries.some((e) => e.id !== EXCHANGE_ENTRY),
+    {
+      title: 'Drop these payments?',
+      body: 'The payments added so far come off this sale.',
+    },
+  );
   const back = () => guard(onClose);
 
   const tipAmount =
@@ -366,7 +391,28 @@ export function PaymentSheet({
           receipt={receipt}
           currency={currency}
           printRequest={printRequest}
-          extra={<IssuedGiftCards cards={issuedCards} money={money} />}
+          extra={
+            <>
+              {exchangeCredit && exchangeRemaining > 0 && onPayOutExchange && (
+                <div
+                  role="status"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border border-[var(--eh-line)] bg-[var(--eh-soft)] p-3"
+                >
+                  <p className={cn(chromeText.sm, 'm-0 text-ink')}>
+                    <strong>{money(exchangeRemaining)}</strong> of the exchange credit is left to
+                    give back.
+                  </p>
+                  <Btn
+                    variant="primary"
+                    onClick={() => onPayOutExchange(exchangeCredit.originalSaleId)}
+                  >
+                    Give it back
+                  </Btn>
+                </div>
+              )}
+              <IssuedGiftCards cards={issuedCards} money={money} />
+            </>
+          }
         />
       ) : (
         <div

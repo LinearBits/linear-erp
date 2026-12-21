@@ -290,10 +290,10 @@ export default function SellPage({
     keep: receipt === null && !checkout.busy && !checkout.unsettled,
     onRestore: resumeCart,
   });
-  const newSale = () => {
+  const newSale = (next: SellPanel | null = null) => {
     clearCart();
     checkout.reset();
-    setPanel(null);
+    setPanel(next);
   };
 
   const openDisplay = useSellDisplay({
