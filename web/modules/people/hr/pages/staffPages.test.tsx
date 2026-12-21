@@ -52,6 +52,7 @@ const state = vi.hoisted(() => ({
 }));
 const reads = vi.hoisted(() => new Map<string, unknown>());
 const asked = vi.hoisted(() => new Set<string>());
+const denied = vi.hoisted(() => new Set<string>());
 const called = vi.hoisted(() => [] as { name: string; body: unknown }[]);
 
 vi.mock('@erp-platform/api/useErpResource', () => ({
@@ -81,8 +82,7 @@ vi.mock('@erp-platform/api/client', () => ({
     called.push({ name, body });
     await state.hold;
     const leave = reads.get('hr:my-leave') as
-      | { readonly requests: readonly { readonly status: string }[] }
-      | undefined;
+      { readonly requests: readonly { readonly status: string }[] } | undefined;
     if (name === 'cancelLeaveRequest' && leave) {
       reads.set('hr:my-leave', {
         ...leave,
@@ -96,7 +96,7 @@ vi.mock('@erp-platform/api/client', () => ({
   fetchEntitiesById: () => Promise.resolve([]),
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({
-  useErpCan: () => () => true,
+  useErpCan: () => (permission: string) => !denied.has(permission),
   useErpCurrency: () => 'USD',
   useErpCompany: () => ({ name: 'Acme' }),
 }));
@@ -384,6 +384,18 @@ describe('EmployeeProfilePage', () => {
 });
 
 describe('MePage', () => {
+  it('offers the till PIN and the full record only to those who can use them', () => {
+    const { unmount } = show(<MePage />);
+    expect(screen.getByRole('button', { name: 'Change POS PIN' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Full profile' })).toBeTruthy();
+    unmount();
+    denied.add('sale:create').add('employees:view');
+    show(<MePage />);
+    expect(screen.queryByRole('button', { name: 'Change POS PIN' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Full profile' })).toBeNull();
+    denied.clear();
+  });
+
   it('shows your own record, leave, and contact details', () => {
     show(<MePage />);
     expect(screen.getByRole('region', { name: 'You' }).textContent).toContain('Ada Lovelace');

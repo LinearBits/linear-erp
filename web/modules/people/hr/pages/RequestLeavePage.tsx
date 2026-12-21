@@ -12,8 +12,8 @@ import {
   TextInput,
   useToast,
 } from '@linearbits/sdk/ui';
+import { plural } from '@/lib/utils/plural';
 import { erpModulePath } from '@erp/erpPaths';
-import { localIsoDay } from '@erp/kit/days';
 import { formatQuantity } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
@@ -24,6 +24,7 @@ import { ErpGrid, ErpSection, ErpStack } from '@erp/components/PageKit';
 import { RefPicker } from '@erp/components/RefPicker';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { errorText } from '../lib/errors';
+import type { MyLeaveType } from '../lib/selfService';
 import { loadMyLeave } from '../ui/me/loaders';
 
 interface LeavePreview {
@@ -48,17 +49,15 @@ export default function RequestLeavePage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const from = params.get('from');
-  const hr = useErpCan()('employees:view');
+  // The server lets only HR book somebody else's leave (`leaveSubject`).
+  const hr = useErpCan()('employees:edit');
   const ownLeave = useErpResource(hr ? null : 'hr:my-leave', loadMyLeave);
-  const [initial] = useState(() => {
-    const today = localIsoDay();
-    return {
-      employeeId: params.get('employee') ?? '',
-      leaveTypeId: params.get('type') ?? '',
-      startDate: today,
-      endDate: today,
-    };
-  });
+  const [initial] = useState(() => ({
+    employeeId: params.get('employee') ?? '',
+    leaveTypeId: params.get('type') ?? '',
+    startDate: '',
+    endDate: '',
+  }));
   const [employeeId, setEmployeeId] = useState(initial.employeeId);
   const [leaveTypeId, setLeaveTypeId] = useState(initial.leaveTypeId);
   const [autoLeaveTypeId, setAutoLeaveTypeId] = useState(initial.leaveTypeId);
@@ -93,6 +92,14 @@ export default function RequestLeavePage() {
       setLeaveTypeId(types[0].id);
     }
   }, [hr, leaveTypeId, ownLeave.data]);
+
+  const typeLabel = (type: MyLeaveType) => {
+    if (!type.paid) return `${type.name} (unpaid)`;
+    const left = ownLeave.data?.balances.find((b) => b.typeId === type.id)?.available;
+    return left === undefined
+      ? type.name
+      : `${type.name} (${formatQuantity(left)} ${plural(left, 'day')} left in ${ownLeave.data!.year})`;
+  };
 
   const dirty =
     !sent &&
@@ -189,7 +196,7 @@ export default function RequestLeavePage() {
     >
       <ErpSection padded className="max-w-xl">
         <ErpStack as="form" ref={formRef} onSubmit={(e) => void submit(e)}>
-          {error && <ErpFormError>{error}</ErpFormError>}
+          {error && error !== shownRefusal && <ErpFormError>{error}</ErpFormError>}
           {hr && (
             <Field label="Employee" hint="Leave empty to request for yourself.">
               <RefPicker
@@ -239,7 +246,7 @@ export default function RequestLeavePage() {
                   <option value="">Choose a leave type</option>
                   {(ownLeave.data?.leaveTypes ?? []).map((type) => (
                     <option key={type.id} value={type.id}>
-                      {type.paid ? type.name : `${type.name} (unpaid)`}
+                      {typeLabel(type)}
                     </option>
                   ))}
                 </select>
@@ -251,7 +258,11 @@ export default function RequestLeavePage() {
               <TextInput
                 type="date"
                 value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
+                onChange={(e) => {
+                  setStartDate(e.target.value);
+                  // One day off is the common case, and a last day before the first is no leave.
+                  if (!endDate || endDate < e.target.value) setEndDate(e.target.value);
+                }}
                 required
               />
             </Field>

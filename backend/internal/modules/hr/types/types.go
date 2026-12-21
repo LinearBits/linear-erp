@@ -48,10 +48,12 @@ type LeaveReviewDetailsRequest struct {
 }
 
 type LeaveReviewDetails struct {
-	ID         string            `json:"id"`
-	Decision   string            `json:"decision,omitempty"`
-	ApprovalID string            `json:"approval_id,omitempty"`
-	Years      []LeaveReviewYear `json:"years,omitempty"`
+	ID         string `json:"id"`
+	Decision   string `json:"decision,omitempty"`
+	ApprovalID string `json:"approval_id,omitempty"`
+	// Note is who decides the request instead, when the caller may not.
+	Note  string            `json:"note,omitempty"`
+	Years []LeaveReviewYear `json:"years,omitempty"`
 }
 
 type LeaveReviewYear struct {

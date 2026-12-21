@@ -2,7 +2,10 @@ package service
 
 import (
 	"context"
+	"errors"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/LinearBits/linear-erp/internal/modules/hr/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
@@ -75,6 +78,7 @@ func (s *DefaultService) leaveReviewDetails(ctx context.Context, request, approv
 	employeeID := strings.TrimSpace(conv.AsString(request["employee_id"]))
 	if approval != nil {
 		if !canDecideChain || !approvalchain.IsChainRequest(approval) {
+			result.Note = "Your role does not decide approval requests."
 			return result, nil
 		}
 		actor, err := approvalchain.DecidingActor(ctx, approval)
@@ -83,6 +87,7 @@ func (s *DefaultService) leaveReviewDetails(ctx context.Context, request, approv
 		}
 		if err := approvalchain.Authorize(approval, actor); err != nil {
 			if apperr.IsForbidden(err) {
+				result.Note = refusalNote(err)
 				return result, nil
 			}
 			return result, err
@@ -91,10 +96,12 @@ func (s *DefaultService) leaveReviewDetails(ctx context.Context, request, approv
 		result.ApprovalID = conv.AsString(approval["id"])
 	} else {
 		if !canDecideLegacy {
+			result.Note = "Your role does not decide leave."
 			return result, nil
 		}
 		if err := s.authorizeLegacyLeaveReviewer(ctx, employeeID, "review"); err != nil {
 			if apperr.IsForbidden(err) || apperr.IsNotFound(err) {
+				result.Note = refusalNote(err)
 				return result, nil
 			}
 			return result, err
@@ -143,4 +150,21 @@ func (s *DefaultService) leaveReviewYears(ctx context.Context, employeeID string
 		years = append(years, part)
 	}
 	return years, nil
+}
+
+// refusalNote is a refusal's reason as a sentence of its own.
+func refusalNote(err error) string {
+	var refusal *apperr.AppError
+	if !errors.As(err, &refusal) {
+		return ""
+	}
+	first, size := utf8.DecodeRuneInString(refusal.Message)
+	if size == 0 {
+		return ""
+	}
+	note := string(unicode.ToUpper(first)) + refusal.Message[size:]
+	if !strings.HasSuffix(note, ".") {
+		note += "."
+	}
+	return note
 }

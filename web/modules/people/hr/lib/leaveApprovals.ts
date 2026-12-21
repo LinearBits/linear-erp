@@ -22,6 +22,8 @@ export interface ReviewDetails {
   readonly id: string;
   readonly decision: LeaveDecision;
   readonly approvalId: string;
+  /** Who decides it instead, when it is not the viewer's. */
+  readonly note: string;
   readonly years: readonly ReviewYear[];
 }
 
@@ -58,6 +60,7 @@ export function readReviewDetails(payload: unknown): Map<string, ReviewDetails> 
       id,
       decision,
       approvalId: typeof row['approval_id'] === 'string' ? row['approval_id'] : '',
+      note: typeof row['note'] === 'string' ? row['note'] : '',
       years,
     });
   }
