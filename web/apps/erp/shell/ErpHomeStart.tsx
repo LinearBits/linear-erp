@@ -1,10 +1,10 @@
 import {
-  ArrowRight,
-  CalendarCheck,
-  CircleUser,
-  ShieldCheck,
-  ShoppingBag,
-  Wallet,
+  ArrowRightIcon,
+  CalendarCheckIcon,
+  CircleUserIcon,
+  ShieldCheckIcon,
+  ShoppingBagIcon,
+  WalletIcon,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { chromeText, cn } from '@linearbits/sdk/ui';
@@ -23,8 +23,8 @@ interface StartTile {
 }
 
 const WAITING = {
-  till: { icon: ShieldCheck, hint: 'A cashier is waiting for your answer' },
-  leave: { icon: CalendarCheck, hint: 'Waiting for your decision' },
+  till: { icon: ShieldCheckIcon, hint: 'A cashier is waiting for your answer' },
+  leave: { icon: CalendarCheckIcon, hint: 'Waiting for your decision' },
 } as const;
 
 /** Where this person's day starts: what waits for them, the till, and their own hours and leave. */
@@ -41,7 +41,7 @@ export function useStartTiles(): readonly StartTile[] {
   if (open('pos', 'sell')) {
     tiles.push({
       href: erpModulePath('pos', 'sell'),
-      icon: ShoppingBag,
+      icon: ShoppingBagIcon,
       title: 'Sell',
       hint: 'Open the till and ring up a sale',
     });
@@ -49,7 +49,7 @@ export function useStartTiles(): readonly StartTile[] {
   if (can('pos:approve') && open('pos', 'tills')) {
     tiles.push({
       href: erpModulePath('pos', 'tills'),
-      icon: Wallet,
+      icon: WalletIcon,
       title: 'Open tills',
       hint: 'Who is selling, and closing a drawer',
     });
@@ -57,7 +57,7 @@ export function useStartTiles(): readonly StartTile[] {
   if (open('hr', 'me')) {
     tiles.push({
       href: erpModulePath('hr', 'me'),
-      icon: CircleUser,
+      icon: CircleUserIcon,
       title: 'My work',
       hint: 'Clock in, shifts, leave, and payslips',
     });
@@ -100,7 +100,7 @@ export function ErpHomeStart() {
                 <span className="block text-base font-medium text-foreground">{title}</span>
                 <span className={cn(chromeText.xs, 'block text-foreground-light')}>{hint}</span>
               </span>
-              <ArrowRight
+              <ArrowRightIcon
                 aria-hidden="true"
                 className="size-4 shrink-0 text-foreground-lighter transition-colors group-hover:text-foreground rtl:-scale-x-100"
               />

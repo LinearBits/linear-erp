@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Maximize2, Minimize2, ShoppingBag } from 'lucide-react';
+import { Maximize2Icon, Minimize2Icon, ShoppingBagIcon } from 'lucide-react';
 import { Btn, chromeText, cn } from '@linearbits/sdk/ui';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
@@ -45,7 +45,7 @@ export default function CustomerScreenPage() {
       audience="shopper"
       bar={
         <>
-          <ShoppingBag aria-hidden="true" className="size-5 text-[var(--eh-ink)]" />
+          <ShoppingBagIcon aria-hidden="true" className="size-5 text-[var(--eh-ink)]" />
           <span className="min-w-0 flex-1 truncate text-base font-semibold text-ink">
             {live ? shop.name || state.registerName || 'Checkout' : ''}
           </span>
@@ -62,7 +62,11 @@ export default function CustomerScreenPage() {
               variant="quiet"
               className="min-h-10 pointer-coarse:min-h-11"
               icon={
-                full.active ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />
+                full.active ? (
+                  <Minimize2Icon className="size-4" />
+                ) : (
+                  <Maximize2Icon className="size-4" />
+                )
               }
               onClick={full.toggle}
             >

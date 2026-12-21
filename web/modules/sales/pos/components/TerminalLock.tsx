@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Delete, IdCard, LockOpen, RefreshCw, Users } from 'lucide-react';
+import { DeleteIcon, IdCardIcon, LockOpenIcon, RefreshCwIcon, UsersIcon } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, Field, focusRing, TextInput } from '@linearbits/sdk/ui';
 import { ErpApiError } from '@erp-platform/api/http';
 import { LoadFailed, Monogram } from '@erp/components/CommerceBlocks';
@@ -138,7 +138,7 @@ export function TerminalLock({
           <Btn
             variant="quiet"
             className="min-h-10 pointer-coarse:min-h-11"
-            icon={<RefreshCw className="size-4" />}
+            icon={<RefreshCwIcon className="size-4" />}
             loading={loading}
             onClick={onRefresh}
           >
@@ -150,7 +150,7 @@ export function TerminalLock({
           <LoadFailed what="the staff" error={problem} onRetry={onRefresh} />
         ) : cashiers.length === 0 && !loading ? (
           <EmptyState
-            icon={<Users />}
+            icon={<UsersIcon />}
             title="Nobody can sell here yet"
             hint="A manager adds till staff and their PINs in the back office, under Point of sale → Till staff."
           />
@@ -211,7 +211,7 @@ export function TerminalLock({
           <Btn
             variant="quiet"
             className="min-h-10 pointer-coarse:min-h-11"
-            icon={<IdCard className="size-4" />}
+            icon={<IdCardIcon className="size-4" />}
             onClick={() => setTypingBadge(true)}
           >
             Type a badge number
@@ -266,7 +266,7 @@ export function TerminalLock({
             onClick={() => setPin((now) => now.slice(0, -1))}
             className={cn(key, 'text-ink2')}
           >
-            <Delete aria-hidden="true" className="size-5" />
+            <DeleteIcon aria-hidden="true" className="size-5" />
           </button>
         </div>
         <Btn
@@ -275,7 +275,7 @@ export function TerminalLock({
           className="min-h-14 w-full text-base"
           loading={busy}
           disabled={busy || !known || pin.length < PIN_MIN}
-          icon={<LockOpen className="size-4" />}
+          icon={<LockOpenIcon className="size-4" />}
         >
           {busy ? 'Checking…' : 'Unlock the till'}
         </Btn>

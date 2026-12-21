@@ -116,7 +116,8 @@ export function SellPanels({
   readonly onWeighed?: ((item: ScannedItem, quantity: number) => void) | undefined;
   readonly onQuantity?: ((key: string, quantity: number) => void) | undefined;
   readonly stockOf?:
-    ((line: Pick<CartLine, 'productId' | 'variantId'>) => number | undefined) | undefined;
+    | ((line: Pick<CartLine, 'productId' | 'variantId'>) => number | undefined)
+    | undefined;
   readonly onCartDiscount: (discount: CartDiscount | null) => void;
   /** Whether the till has a connection: gift cards are sold online only. */
   readonly online?: boolean | undefined;

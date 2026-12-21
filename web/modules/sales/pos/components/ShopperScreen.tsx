@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Gift, Heart, Sparkles, Star, type LucideIcon } from 'lucide-react';
+import { GiftIcon, HeartIcon, SparklesIcon, StarIcon, type LucideIcon } from 'lucide-react';
 import { chromeText, cn } from '@linearbits/sdk/ui';
 import { formatMoney, formatQuantity } from '@erp/kit/format';
 import { itemCount, type DisplayOffer, type DisplayState } from '../lib/customerDisplay';
@@ -14,15 +14,15 @@ interface Slide {
 }
 
 const SLIDES: readonly [Slide, ...Slide[]] = [
-  { icon: Heart, title: 'Welcome', line: 'Thank you for shopping with us.', offer: null },
+  { icon: HeartIcon, title: 'Welcome', line: 'Thank you for shopping with us.', offer: null },
   {
-    icon: Star,
+    icon: StarIcon,
     title: 'Earn as you shop',
     line: 'Ask about our loyalty programme.',
     offer: 'loyalty',
   },
   {
-    icon: Gift,
+    icon: GiftIcon,
     title: 'Gift cards',
     line: 'The easy present, in any amount.',
     offer: 'gift-cards',
@@ -103,7 +103,7 @@ export function ShopperCart({ state }: { readonly state: DisplayState }) {
         role="status"
       >
         <span aria-hidden="true" className="erp-chip erp-chip--solid size-20 rounded-full">
-          <Sparkles className="size-9" />
+          <SparklesIcon className="size-9" />
         </span>
         <p className="erp-hero__title text-5xl font-bold">Thank you!</p>
         <p className="text-2xl font-semibold tabular-nums text-ink">{money(state.total)}</p>

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { CheckCircle2, Link2 } from 'lucide-react';
+import { CheckCircle2Icon, Link2Icon } from 'lucide-react';
 import { Btn, Field, TextInput } from '@linearbits/sdk/ui';
 import { errorText } from '../lib/errors';
 import { claimPairingCode, type PairedTerminal } from '../lib/terminalAuth';
@@ -36,7 +36,7 @@ export function TerminalPairing({
   return (
     <section className="m-auto w-full max-w-md space-y-5 p-6">
       <header className="space-y-2">
-        <Link2 className="size-7 text-[var(--eh-ink)]" aria-hidden="true" />
+        <Link2Icon className="size-7 text-[var(--eh-ink)]" aria-hidden="true" />
         <h1 className="text-xl font-semibold text-ink">Pair this device with a register</h1>
         <p className="text-sm text-ink3">
           A manager gets the code in the back office, under{' '}
@@ -67,7 +67,7 @@ export function TerminalPairing({
           className="min-h-12 w-full"
           loading={busy}
           disabled={busy || !code.trim()}
-          icon={<CheckCircle2 className="size-4" />}
+          icon={<CheckCircle2Icon className="size-4" />}
         >
           {busy ? 'Pairing…' : 'Pair this device'}
         </Btn>

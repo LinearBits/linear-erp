@@ -82,7 +82,8 @@ vi.mock('@erp-platform/api/client', () => ({
     called.push({ name, body });
     await state.hold;
     const leave = reads.get('hr:my-leave') as
-      { readonly requests: readonly { readonly status: string }[] } | undefined;
+      | { readonly requests: readonly { readonly status: string }[] }
+      | undefined;
     if (name === 'cancelLeaveRequest' && leave) {
       reads.set('hr:my-leave', {
         ...leave,

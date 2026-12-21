@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ExternalLink, Users } from 'lucide-react';
+import { ExternalLinkIcon, UsersIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn } from '@linearbits/sdk/ui';
 import { showingOf } from '@erp/kit/format';
 import { ERP_PATHS } from '@erp/erpPaths';
@@ -107,7 +107,7 @@ export default function TillStaffPage() {
 
   return (
     <ErpPage
-      icon={Users}
+      icon={UsersIcon}
       eyebrow="Point of sale"
       title="Till staff"
       description="Who can open the till, and what they may do there."
@@ -124,7 +124,7 @@ export default function TillStaffPage() {
             rel="noopener noreferrer"
             className={cn(chromeText.xs, 'inline-flex items-center gap-1.5 text-ink2 underline')}
           >
-            <ExternalLink className="size-3.5" aria-hidden="true" />
+            <ExternalLinkIcon className="size-3.5" aria-hidden="true" />
             Open the paired till
           </a>
           <NewButton label="Add till staff" onClick={() => setAdding(true)} />
@@ -184,7 +184,7 @@ export default function TillStaffPage() {
                     hint: 'Try another name, badge or role.',
                   })
                 : {
-                    icon: <Users />,
+                    icon: <UsersIcon />,
                     title: 'No one can open the till yet',
                     hint: 'Add your cashiers and give each a PIN.',
                     action: (
