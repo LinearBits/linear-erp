@@ -86,6 +86,14 @@ type OpeningStockPort interface {
 	PostOpeningStock(ctx context.Context, req OpeningStockRequest) (OpeningStockResult, error)
 }
 
+// SaleStockPort says whether a sale's stock lines would be refused for taking
+// an item below zero, moving nothing: the till asks before it takes the money.
+// Stock held by another cart, and stock sold in between, is left to the sale
+// itself. The inventory.stock provider implements it beside InventoryPort.
+type SaleStockPort interface {
+	CheckSaleStock(ctx context.Context, req StockUpdateRequest) error
+}
+
 // ---------------------------------------------------------------------------
 // inventory.lookup
 // ---------------------------------------------------------------------------

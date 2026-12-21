@@ -223,6 +223,9 @@ export default function SellPage({
     keypad.reset();
     kitchen.restore(cart);
   };
+  const inCart = useMemo(() => quantitiesByProduct(lines), [lines]);
+  const stockOf = (line: Pick<CartLine, 'productId' | 'variantId'>) =>
+    line.variantId ? stockByVariant[line.variantId] : stockByProduct[line.productId];
   const checkout = useCheckout({
     session,
     registerId,
@@ -238,6 +241,7 @@ export default function SellPage({
     currency,
     decimals,
     money,
+    shortOfStock: lines.some((l) => (stockOf(l) ?? Infinity) < (inCart[l.productId] ?? 0)),
     kitchen: hospitalityMode ? kitchen.settlement : undefined,
     onCompleted: (saleId) => {
       recordSold(
@@ -363,10 +367,6 @@ export default function SellPage({
     () => (order.generation >= 0 ? oftenSold(registerId) : []),
     [registerId, order.generation],
   );
-  const inCart = useMemo(() => quantitiesByProduct(lines), [lines]);
-
-  const stockOf = (line: Pick<CartLine, 'productId' | 'variantId'>) =>
-    line.variantId ? stockByVariant[line.variantId] : stockByProduct[line.productId];
   const overlays = (
     <>
       <SellPanels

@@ -4,7 +4,12 @@ import type { ErpRecord } from '@erp/kit/entity';
 import { callErpFunction } from '@erp-platform/api/client';
 import { ErpApiError } from '@erp-platform/api/http';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
-import { approvalNeedFrom, saleApprovalNeed, type ApprovalNeed } from '../lib/approval';
+import {
+  approvalNeedFrom,
+  saleApprovalNeed,
+  saleBlocked,
+  type ApprovalNeed,
+} from '../lib/approval';
 import { itemsInCart, type CartDiscount, type CartLine, type CartTotals } from '../lib/cart';
 import { newIdempotencyKey } from '../lib/checkout';
 import { isGiftCardLine, issuedGiftCards, type IssuedGiftCard } from '../lib/giftCardSale';
@@ -88,6 +93,7 @@ export function useCheckout({
   currency,
   decimals,
   money,
+  shortOfStock = false,
   kitchen,
   onCompleted,
   onRefused,
@@ -107,6 +113,8 @@ export function useCheckout({
   readonly currency: string;
   readonly decimals: number;
   readonly money: (n: number) => string;
+  /** The cart holds more of something than the till last saw in stock. */
+  readonly shortOfStock?: boolean | undefined;
   /** A hospitality order's tickets and table, kept with a sale that is queued offline. */
   readonly kitchen?: KitchenSettlement | undefined;
   /** Invoked once a sale is booked on the server with its confirmed `saleId`. */
@@ -164,17 +172,21 @@ export function useCheckout({
       : null;
 
   /**
-   * Asks the server, as payment opens, whether this discount needs a manager.
-   * No answer (offline, an older server) asks nothing: checkout decides again.
+   * Asks the server, as payment opens, whether this discount needs a manager and
+   * whether a cart past the stock last seen may be sold. No answer (offline, an
+   * older server) asks nothing: checkout decides again.
    */
   const askAhead = async () => {
     const turn = (asked.current += 1);
-    if (!totals || totals.discount <= 0) return;
+    if (!totals || (totals.discount <= 0 && !shortOfStock)) return;
     const request = requestFor([], NOTHING_PAID, '', 0);
     if (!request) return;
     let need: ApprovalNeed | null;
     try {
-      need = saleApprovalNeed(await callErpFunction('checkSaleApproval', request));
+      const answer = await callErpFunction('checkSaleApproval', request);
+      const blocked = saleBlocked(answer);
+      if (blocked && asked.current === turn) setPayError(blocked);
+      need = saleApprovalNeed(answer);
     } catch {
       return;
     }

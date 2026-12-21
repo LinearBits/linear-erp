@@ -83,6 +83,20 @@ func (p *inventoryStockProxy) PostOpeningStock(ctx context.Context, req pluginca
 
 var _ plugincaps.OpeningStockPort = (*inventoryStockProxy)(nil)
 
+func (p *inventoryStockProxy) CheckSaleStock(ctx context.Context, req plugincaps.StockUpdateRequest) error {
+	port, err := p.resolve(ctx)
+	if err != nil {
+		return err
+	}
+	check, ok := port.(plugincaps.SaleStockPort)
+	if !ok {
+		return fmt.Errorf("%s provider does not check sale stock", plugincaps.CapInventoryStock)
+	}
+	return check.CheckSaleStock(ctx, req)
+}
+
+var _ plugincaps.SaleStockPort = (*inventoryStockProxy)(nil)
+
 // InventoryTrackingFromRegistry returns an InventoryTrackingPort that resolves CapInventoryTracking through registry
 // on every call.
 func InventoryTrackingFromRegistry(registry ServiceRegistry) plugincaps.InventoryTrackingPort {

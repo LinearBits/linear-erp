@@ -186,6 +186,24 @@ describe('POS transaction acknowledgement', () => {
       expect(result.current.payError).toBeNull();
     });
 
+    it('says there is no stock to sell before the money is taken, and asks only when it may be so', async () => {
+      const { result, rerender } = renderHook((props) => useCheckout(props), {
+        initialProps: { ...saleProps(), shortOfStock: false },
+      });
+      await act(async () => result.current.startPayment());
+      expect(api.call).not.toHaveBeenCalled();
+      rerender({ ...saleProps(), shortOfStock: true });
+      api.call.mockResolvedValueOnce({
+        required: false,
+        blocked: true,
+        message: 'Not enough stock of Cola',
+      });
+      await act(async () => result.current.startPayment());
+      expect(api.call.mock.calls[0]?.[0]).toBe('checkSaleApproval');
+      expect(result.current.payError).toBe('Not enough stock of Cola');
+      expect(result.current.approval).toBeNull();
+    });
+
     it('drops an answer that comes after the payment was closed', async () => {
       const { result } = renderHook(() => useCheckout(discounted()));
       let answer: (value: unknown) => void = () => undefined;

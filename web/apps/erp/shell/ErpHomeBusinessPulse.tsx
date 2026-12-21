@@ -197,7 +197,7 @@ export default function ErpHomeBusinessPulse({
         href: inventoryHref,
         label: 'Low stock items',
         value: metrics ? formatCount(lowStock) : '—',
-        hint: lowStock > 0 ? 'At or below reorder level' : 'Stock levels healthy',
+        hint: lowStock > 0 ? 'At or below reorder level' : 'None at their reorder level',
       });
     }
 

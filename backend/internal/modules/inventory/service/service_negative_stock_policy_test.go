@@ -84,6 +84,18 @@ func TestAtomicStockUpdate_EnforcesNegativeStockPolicy(t *testing.T) {
 			})
 			svc := NewService(inventoryTestDepsWith(crud.NewCRUDPort(mock), events.NewBus(), &stubInventoryTxManager{}))
 
+			// What the till asks before payment agrees with the sale, also when the
+			// cart carries the item on two lines.
+			for _, lines := range [][]types.StockUpdateItem{
+				{{ProductID: "p1", WarehouseID: "w1", QuantityChange: tt.quantity}},
+				{{ProductID: "p1", WarehouseID: "w1", QuantityChange: tt.quantity + 1}, {ProductID: "p1", WarehouseID: "w1", QuantityChange: -1}},
+			} {
+				asked := svc.CheckSaleStock(ctx, types.AtomicStockUpdateRequest{Items: lines, MovementType: "sale"})
+				if (asked != nil) != tt.wantErr || (asked != nil && !strings.Contains(asked.Error(), tt.errSubstr)) {
+					t.Fatalf("CheckSaleStock(%d lines) = %v, want refusal %t", len(lines), asked, tt.wantErr)
+				}
+			}
+
 			_, err := svc.AtomicStockUpdate(ctx, types.AtomicStockUpdateRequest{
 				Items:        []types.StockUpdateItem{{ProductID: "p1", WarehouseID: "w1", QuantityChange: tt.quantity}},
 				MovementType: "sale",

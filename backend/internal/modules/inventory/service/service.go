@@ -35,6 +35,9 @@ type Service interface {
 	// (or minimum) level, else the company's level for products without one.
 	ProductReorderPoint(ctx context.Context, productID string) float64
 	AtomicStockUpdate(ctx context.Context, req types.AtomicStockUpdateRequest) (*types.AtomicStockUpdateResponse, error)
+	// CheckSaleStock refuses what AtomicStockUpdate would for taking an item
+	// below zero on hand (plugincaps.SaleStockPort); it moves nothing.
+	CheckSaleStock(ctx context.Context, req types.AtomicStockUpdateRequest) error
 	AdjustStock(ctx context.Context, req types.AdjustStockRequest) (*types.AdjustStockResponse, error)
 	// Web sales invoice stock (plugincaps.InvoiceStockPort).
 	IssueInvoiceStock(ctx context.Context, invoice map[string]any) error

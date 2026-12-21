@@ -140,6 +140,13 @@ export function saleApprovalNeed(res: unknown): ApprovalNeed | null {
   return needFromDetails(approval as Record<string, unknown>, String(message ?? ''), 403);
 }
 
+/** Why the shop has not the stock for this cart, as `checkSaleApproval` says it, or null. */
+export function saleBlocked(res: unknown): string | null {
+  if (!res || typeof res !== 'object') return null;
+  const { blocked, message } = res as Record<string, unknown>;
+  return blocked === true && typeof message === 'string' && message ? message : null;
+}
+
 /**
  * What the cashier sends with the request: their reason and what it is about
  * ("Price match · 50% off goods worth EGP 250.00"). Only the bound amount is
