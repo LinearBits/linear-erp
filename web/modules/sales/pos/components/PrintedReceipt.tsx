@@ -58,17 +58,17 @@ function buildStructuredThermalData(input: {
   };
 
   if (saleRecord) {
-    const items = receiptLines(saleRecord['items']).map((l) => ({
-      name: l.name,
-      quantity: l.quantity,
-      unitPrice: l.unitPrice,
-      total: l.amount,
-      discount: l.discount > 0 ? l.discount : undefined,
-    }));
     const total = Number(saleRecord['total']) || 0;
     const tax = Number(saleRecord['tax']) || 0;
     const subtotal = Number(saleRecord['subtotal']) || total;
     const discount = Number(saleRecord['discount']) || 0;
+    const taxIncluded = taxIsIncluded({ subtotal, discount, tax, total });
+    const items = receiptLines(saleRecord['items'], taxIncluded).map((l) => ({
+      name: l.name,
+      quantity: l.quantity,
+      unitPrice: l.unitPrice,
+      total: l.amount,
+    }));
     const change = Number(saleRecord['change_given']) || 0;
     const tip = saleTip(saleRecord);
     const received = Number(saleRecord['amount_received']) || total;
@@ -92,7 +92,7 @@ function buildStructuredThermalData(input: {
         subtotal,
         ...(discount > 0 ? { discount } : {}),
         tax,
-        taxIncluded: taxIsIncluded({ subtotal, discount, tax, total }),
+        taxIncluded,
         ...(tip > 0 ? { tip } : {}),
         total,
       },

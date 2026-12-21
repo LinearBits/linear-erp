@@ -194,7 +194,7 @@ export function useCheckout({
               : l.name,
           quantity: l.quantity,
           ...(l.unit ? { unit: l.unit } : {}),
-          amount: totals.lines[i]?.net ?? 0,
+          amount: totals.lines[i]?.gross ?? 0,
         })),
         customer: customerName || 'Walk-in customer',
         warnings: Array.isArray(res?.['warnings'])
