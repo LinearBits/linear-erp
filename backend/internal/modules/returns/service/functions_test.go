@@ -10,6 +10,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
+	"github.com/LinearBits/linear-erp/internal/testutil"
 )
 
 type stubReturnsProcessPort struct{}
@@ -140,5 +141,54 @@ func TestGetReturnMetrics_WindowTotalsEveryReturnSinceFrom(t *testing.T) {
 
 	if _, err := reg.Dispatch(ctx, "getReturnMetrics", []byte(`{"from":"last week"}`)); err == nil {
 		t.Fatal("an unreadable from must be refused")
+	}
+}
+
+// A till that loses its connection after the preview may hand cash back only
+// when the preview said this cashier needs no approval for it.
+func TestValidateReturnPreview_SaysWhenTheRefundNeedsApproval(t *testing.T) {
+	cases := []struct {
+		name     string
+		role     string
+		refunded float64
+		quantity float64
+		want     bool
+	}{
+		{"a cashier may not refund alone", "cashier", 0, 1, true},
+		{"a supervisor within the limit", "supervisor", 0, 1, false},
+		{"a supervisor over the limit", "supervisor", 0, 6, true},
+		{"earlier refunds on the sale count", "supervisor", 450, 1, true},
+		{"an owner has no limit", "tenant_admin", 450, 6, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := testutil.NewMockEntityRepository()
+			repo.Seed("Sale", map[string]any{
+				"id": "sale-1", "tenant_id": "t1", "company_id": "c1", "status": "completed", "currency": "EGP",
+				"created_at":  time.Now().UTC().Format(time.RFC3339),
+				"raw_payload": map[string]any{"refund_amount": tc.refunded},
+				"items":       []any{map[string]any{"product_id": "p1", "quantity": 10.0, "line_total": 1000.0}},
+			})
+			reg := functions.NewRegistry()
+			RegisterFunctions(reg, testReturnEngine(repo), &stubReturnMetrics{})
+			ctx := tenant.WithScope(context.Background(), tenant.Scope{
+				TenantID: "t1", CompanyID: "c1", UserID: "u1", Role: tc.role, BaseRoleType: tc.role,
+			})
+			body, _ := json.Marshal(map[string]any{
+				"sale_id": "sale-1", "reason": "Changed mind",
+				"items": []any{map[string]any{"product_id": "p1", "quantity": tc.quantity}},
+			})
+			out, err := reg.Dispatch(ctx, "validateReturn", body)
+			if err != nil {
+				t.Fatalf("Dispatch: %v", err)
+			}
+			resp, ok := out.(*plugincaps.ValidateReturnResponse)
+			if !ok || !resp.Valid {
+				t.Fatalf("preview = %+v", out)
+			}
+			if resp.RefundNeedsApproval != tc.want {
+				t.Fatalf("needs approval = %v, want %v", resp.RefundNeedsApproval, tc.want)
+			}
+		})
 	}
 }

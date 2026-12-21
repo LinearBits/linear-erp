@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/pkg/possettings"
 	"github.com/LinearBits/linear-erp/internal/platform/approval"
@@ -216,7 +217,16 @@ func (e *ReturnEngine) ValidateReturn(ctx context.Context, req plugincaps.Valida
 		}
 	}
 
+	needsApproval := false
+	if isReturnPreview(ctx) {
+		needsApproval, err = e.refundNeedsApproval(ctx, sale, netRefund, decimals)
+		if err != nil {
+			return nil, err
+		}
+	}
+
 	return &plugincaps.ValidateReturnResponse{
+		RefundNeedsApproval:  needsApproval,
 		Valid:                true,
 		SaleID:               saleID,
 		Reason:               reason,
@@ -230,6 +240,30 @@ func (e *ReturnEngine) ValidateReturn(ctx context.Context, req plugincaps.Valida
 		RestockingFeePercent: restockingFeePct,
 		WindowOverriddenBy:   windowOverriddenBy,
 	}, nil
+}
+
+// refundNeedsApproval reports whether the caller must bring a manager's approval
+// to refund netRefund. The role limit holds per sale, so what the sale already
+// refunded counts toward it; processReturn leaves out the refunds a manager
+// approved, so this can ask once too often but never too seldom.
+func (e *ReturnEngine) refundNeedsApproval(ctx context.Context, sale map[string]any, netRefund float64, decimals int) (bool, error) {
+	limits, err := e.authz.CheckPermissionWithLimits(ctx, "return", plugincaps.ActionCreate)
+	if apperr.IsForbidden(err) {
+		return true, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if !limits.CanRefund {
+		return true, nil
+	}
+	if limits.MaxRefundAmount <= 0 {
+		return false, nil
+	}
+	raw, _ := sale["raw_payload"].(map[string]any)
+	before := math.Max(0, conv.ToFloat64(raw["refund_amount"]))
+	over, valid := money.CompareRounded(netRefund+before, limits.MaxRefundAmount, decimals)
+	return !valid || over > 0, nil
 }
 
 type returnPreviewKey struct{}
