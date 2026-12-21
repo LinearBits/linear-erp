@@ -3,6 +3,12 @@ import type { CartLine } from './cart';
 import { taxSettingsOf } from './checkout';
 import { measuredUnit } from './measured';
 
+const catalogPrice = (raw: unknown): number | undefined => {
+  if (raw == null || String(raw).trim() === '') return undefined;
+  const price = Number(raw);
+  return Number.isFinite(price) && price >= 0 ? price : undefined;
+};
+
 /**
  * One unit (or weighed quantity) of a product (or one of its variants) as a
  * cart line: keyed by product and variant, so the same item adds to its line
@@ -23,6 +29,7 @@ export function cartLineOf({
   const rawCat = product['category_id'];
   const categoryId = typeof rawCat === 'string' && rawCat.trim() ? rawCat.trim() : undefined;
   const unit = measuredUnit(product['unit_of_measure'])?.id;
+  const listPrice = catalogPrice(variant?.['price']) ?? catalogPrice(product['price']);
   return {
     key: `${productId}:${variantId ?? ''}`,
     productId,
@@ -33,6 +40,7 @@ export function cartLineOf({
       : pickRecordLabel(product),
     quantity: quantity > 0 ? quantity : 1,
     ...(unit ? { unit } : {}),
+    ...(listPrice !== undefined ? { listPrice } : {}),
     tax: taxSettingsOf(variant) ?? taxSettingsOf(product),
   };
 }

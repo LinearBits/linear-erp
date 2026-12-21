@@ -82,6 +82,23 @@ afterEach(() => {
 });
 
 describe('PosTerminalPage', () => {
+  it('never asks a paired till to pair again when the server cannot be reached', async () => {
+    verifyTerminal.mockRejectedValueOnce(new Error('Network error'));
+    verifyTerminal.mockResolvedValue({
+      deviceId: 'dev-1',
+      registerId: 'reg-dt-1',
+      registerName: 'Downtown Till 1',
+      tenantId: 't-1',
+      companyId: 'c-1',
+    });
+    fetchTerminalCashiers.mockResolvedValue([]);
+    render(<PosTerminalPage />);
+    expect(await screen.findByText('This till cannot reach the server')).toBeTruthy();
+    expect(screen.queryByPlaceholderText('1234 5678')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('heading', { name: 'Downtown Till 1' })).toBeTruthy();
+  });
+
   it('pairs an unpaired shop device, lists eligible cashiers, unlocks till, and locks without unpairing', async () => {
     verifyTerminal.mockResolvedValue(null);
     claimPairingCode.mockResolvedValueOnce({

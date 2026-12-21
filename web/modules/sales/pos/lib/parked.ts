@@ -133,6 +133,7 @@ function parseLine(raw: unknown): CartLine | null {
   const seatNumber = seatRaw !== null && seatRaw >= 1 ? Math.floor(seatRaw) : undefined;
   const kitchenNotes = text(row['kitchenNotes']) || undefined;
   const openRaw = finite(row['openPrice']);
+  const listPrice = finite(row['listPrice']);
   const openPrice = openRaw !== null && openRaw > 0 ? openRaw : undefined;
   const firedRaw = finite(row['firedQuantity']);
   const firedQuantity = firedRaw !== null && firedRaw > 0 ? firedRaw : undefined;
@@ -156,6 +157,7 @@ function parseLine(raw: unknown): CartLine | null {
     ...(seatNumber !== undefined ? { seatNumber } : {}),
     ...(kitchenNotes ? { kitchenNotes } : {}),
     ...(openPrice !== undefined ? { openPrice } : {}),
+    ...(listPrice !== null && listPrice >= 0 ? { listPrice } : {}),
     ...(firedQuantity !== undefined ? { firedQuantity } : {}),
     ...(appointmentId ? { appointmentId, quantity: 1 } : {}),
     ...(bookingPrice !== undefined ? { bookingPrice } : {}),

@@ -107,7 +107,7 @@ export function OrderPay({
       <PayButton
         {...shared}
         label={quick ? 'Split or other' : 'Take payment'}
-        icon={<WalletCards aria-hidden="true" className="size-4 shrink-0" />}
+        icon={<WalletCards aria-hidden="true" className="size-4 shrink-0 max-xl:hidden" />}
         primary={!quick}
         onClick={() => onPay()}
       />

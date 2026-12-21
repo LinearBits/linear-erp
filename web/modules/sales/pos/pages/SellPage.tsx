@@ -61,12 +61,10 @@ const touchScreen = () => window.matchMedia?.('(pointer: coarse)').matches === t
 const KEYPAD_MODES = ['shown', 'hidden'] as const;
 
 /**
- * The till. Without one it asks which till to ring up on; with one it is the
- * register, over the whole window: tap a photo, scan, or search; weigh what is
- * sold by weight; type quantities on the number pad; discount a line or the
- * order; keep several orders open; sell or top up gift cards; take any mix of
- * cash, card, gift cards, and points; print the receipt; take a return; pay
- * cash in or out and close the drawer.
+ * The till. Without one it asks which to ring up on; with one it is the register, over the whole
+ * window: tap a photo, scan, or search; weigh what is sold by weight; discount a line or the
+ * order; keep several orders open; take any mix of cash, card, gift cards, and points; print the
+ * receipt; take a return; pay cash in or out and close the drawer.
  */
 export default function SellPage({
   terminalRegisterId,
@@ -420,7 +418,10 @@ export default function SellPage({
         }
         onNewSale={newSale}
         onClose={() => setPanel(null)}
-        onTillClosed={tills.reload}
+        onTillClosed={() => {
+          setTill(null);
+          tills.reload();
+        }}
         onOfflineCount={setOfflinePendingCount}
       />
       <ConfirmDialog
@@ -467,9 +468,11 @@ export default function SellPage({
     );
   }
 
+  const register = String(session['register_name'] ?? '').trim() || 'Till';
   const count = itemsInCart(lines);
   return (
     <RegisterScreen
+      title={`Sell · ${register}`}
       busy={parking.busy}
       view={view}
       onView={(next) => {
@@ -486,7 +489,7 @@ export default function SellPage({
       amount={lines.length > 0 && priced ? money(totals.total) : null}
       bar={
         <RegisterBar
-          register={String(session['register_name'] ?? '').trim() || 'Till'}
+          register={register}
           detail={String(session['cashier_name'] ?? '').trim()}
           station={station}
           onExit={changeTill}
@@ -560,6 +563,7 @@ export default function SellPage({
           hospitalityMode={hospitalityMode}
           pricesIncludeTax={taxRates?.pricesIncludeTax === true}
           problem={problem}
+          offlinePrices={pricing.offlinePrices}
           pricing={prices.loading || promotionsLoading}
           payWaiting={payNext !== null}
           accepted={pricing.tenders.data ?? undefined}
