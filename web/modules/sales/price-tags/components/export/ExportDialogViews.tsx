@@ -13,9 +13,9 @@ import {
   Share2,
   X,
 } from 'lucide-react';
-import type { PageSizeId, ResolvedLabel, SheetConfig } from '../../types';
+import type { PageSizeId, ResolvedLabel, SheetConfig, SheetPreset } from '../../types';
 import { pixelSizeFor } from '../../catalog/digitalSizes';
-import { getSheetPreset, SHEET_PRESETS } from '../../catalog/sheetPresets';
+import { getSheetPreset } from '../../catalog/sheetPresets';
 import { downloadBlob } from '../../lib/download';
 import { placeLabel } from '../../lib/labelPrinterLayout';
 import type { LabelPrintSetup } from '../../lib/labelPrinterSetup';
@@ -73,7 +73,7 @@ type ExportErrorInfo = ReturnType<typeof describeExportError>;
 export interface ExportStagePreviewProps {
   format: ExportFormat;
   plan: SheetPlanResult | null;
-  items: SheetItem[];
+  items: readonly SheetItem[];
   sheet: SheetConfig;
   safePreviewPage: number;
   stageBox: { width: number; height: number };
@@ -324,7 +324,7 @@ export interface ExportSheetOptionsProps {
   sheet: SheetConfig;
   orientation: SheetConfig['orientation'];
   preset: SheetPresetValue;
-  pagePresets: readonly (typeof SHEET_PRESETS)[number][];
+  pagePresets: readonly SheetPreset[];
   plan: SheetPlanResult | null;
   pickingStart: boolean;
   canPickStart: boolean;

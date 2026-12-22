@@ -276,6 +276,7 @@ export function LineSheet({
               overringPolicy.data?.rejectionReason ||
               `Removing ${line.name} (${money(overringAmount)}) requires manager approval.`,
             refused: false,
+            discountPct: null,
             tokenField: 'approval_token',
             title: 'Approve removing line',
           }}

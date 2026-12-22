@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Btn, Chip, Field, INPUT_CLS, Sheet, TextInput, useToast } from '@linearbits/sdk/ui';
+import { CountryFields, countryReady, countryRequest, type CountryChoice } from './CountryFields';
 import { checkTenantHostAvailability, provisionNewTenant } from './api/platformApi';
 import { invalidateErpResources } from './api/useErpResource';
 
@@ -21,8 +22,7 @@ export function ProvisionTenantSheet({
   const [ownerEmail, setOwnerEmail] = useState('');
   const [host, setHost] = useState('');
   const [industry, setIndustry] = useState('retail');
-  const [country, setCountry] = useState('');
-  const [currency, setCurrency] = useState('');
+  const [place, setPlace] = useState<CountryChoice>({ country: '', other: false, currency: '' });
   const [phone, setPhone] = useState('');
   const [hostCheck, setHostCheck] = useState<{
     checked: string;
@@ -64,8 +64,7 @@ export function ProvisionTenantSheet({
         host: host.trim().toLowerCase(),
         owner_email: ownerEmail.trim().toLowerCase(),
         industry,
-        country: country.trim() || undefined,
-        currency: currency.trim().toUpperCase() || undefined,
+        ...countryRequest(place),
         phone: phone.trim() || undefined,
       });
       toast.push(`Provisioned workspace "${storeName.trim()}".`, 'success');
@@ -156,23 +155,7 @@ export function ProvisionTenantSheet({
               <option value="services">Services & Bookings</option>
             </select>
           </Field>
-          <Field label="Currency" hint="Optional; auto from country.">
-            <TextInput
-              value={currency}
-              maxLength={3}
-              onChange={(e) => setCurrency(e.target.value.toUpperCase())}
-              placeholder="Auto (e.g. USD, EGP)"
-            />
-          </Field>
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Country" hint="Sets currency, time zone & tax.">
-            <TextInput
-              value={country}
-              onChange={(e) => setCountry(e.target.value)}
-              placeholder="e.g. Egypt, United States"
-            />
-          </Field>
+          <CountryFields value={place} onChange={setPlace} />
           <Field label="Phone">
             <TextInput value={phone} onChange={(e) => setPhone(e.target.value)} />
           </Field>
@@ -184,7 +167,13 @@ export function ProvisionTenantSheet({
           <Btn
             type="submit"
             variant="primary"
-            disabled={busy || !storeName.trim() || !host.trim() || !ownerEmail.trim()}
+            disabled={
+              busy ||
+              !storeName.trim() ||
+              !host.trim() ||
+              !ownerEmail.trim() ||
+              !countryReady(place)
+            }
           >
             {busy ? 'Provisioning…' : 'Provision workspace'}
           </Btn>

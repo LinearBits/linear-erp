@@ -68,7 +68,7 @@ export function addTillStaff(
     readonly pin: string;
   } & TillAccess,
 ): Promise<unknown> {
-  return callErpFunction('createPosStaff', person);
+  return callErpFunction('createPosStaff', { ...person });
 }
 
 export function updateTillStaff(employeeId: string, access: TillAccess): Promise<unknown> {

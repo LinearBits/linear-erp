@@ -89,7 +89,7 @@ export default function PosTerminalPage() {
           warehouseId: target.warehouseId,
           tenantId: target.tenantId,
           companyId: target.companyId,
-          cashiers: list.map((c) => ({ id: c.userId, name: c.name })),
+          cashiers: list.map((c) => ({ id: c.userId, name: c.fullName })),
           syncedAt: new Date().toISOString(),
         });
       }

@@ -1,9 +1,9 @@
 import type {
-  LabelSettings,
+  ProjectSettings,
   Product,
   ResolvedLabel,
   SheetConfig,
-  TagTemplateNode,
+  LabelNodeShape,
 } from '../../types';
 import { getDigitalSize, pixelSizeFor, DIGITAL_SIZES } from '../../catalog/digitalSizes';
 import { SHEET_PRESETS, getSheetPreset } from '../../catalog/sheetPresets';
@@ -60,7 +60,7 @@ export interface ExportDialogMetricsInput {
   format: ExportFormat;
   usesScope: boolean;
   usesActiveDesign: boolean;
-  nodes: readonly TagTemplateNode[];
+  nodes: readonly LabelNodeShape[];
   products: Readonly<Record<string, Product>>;
   productOrder: readonly string[];
   sheet: SheetConfig;
@@ -77,12 +77,12 @@ export interface ExportDialogMetricsInput {
   labelSetup: LabelPrintSetup;
   labelPrinter: ReturnType<typeof resolveLabelPrinter>;
   labelSizes: ReturnType<typeof placeDesignSizes>;
-  activeNode: TagTemplateNode | null;
+  activeNode: LabelNodeShape | null;
   activeProduct: Product | null;
   activeResolved: ResolvedLabel | null;
   prefs: ExportPrefs;
   raster: RasterFormat;
-  settings: LabelSettings;
+  settings: ProjectSettings;
   projectName: string;
   checkedDesigns: readonly SheetItem[];
   unprintableCodes: number;

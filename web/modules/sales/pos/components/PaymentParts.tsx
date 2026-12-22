@@ -85,7 +85,7 @@ function Row({
   value,
   strong,
 }: {
-  readonly label: string;
+  readonly label: ReactNode;
   readonly value: string;
   readonly strong?: boolean;
 }) {

@@ -28,9 +28,9 @@ import { usePayWhenPriced } from '../components/usePayWhenPriced';
 import { useScanToSale, type ScannedItem } from '../components/useScanToSale';
 import { useSellDisplay } from '../components/useSellDisplay';
 import { useTillKeys } from '../components/useTillKeys';
-import { addToCart, itemsInCart, markFired, setLineQuantity } from '../lib/cart';
+import { addToCart, itemsInCart, markFired, setLineQuantity, type CartLine } from '../lib/cart';
 import { GIFT_CARDS_OFFLINE } from '../lib/giftCardSale';
-import { measuredUnit, quantitiesByProduct } from '../lib/measured';
+import { measuredUnit, quantitiesByProduct, sellsPastStock } from '../lib/measured';
 import { oftenSold, recordSold } from '../lib/oftenSold';
 import type { ParkedCart } from '../lib/parked';
 import { giftCardsOnSale } from '../lib/posApi';
@@ -240,7 +240,7 @@ export default function SellPage({
     currency,
     decimals,
     money,
-    shortOfStock: lines.some((l) => (stockOf(l) ?? Infinity) < (inCart[l.productId] ?? 0)),
+    shortOfStock: sellsPastStock(lines, stockOf),
     kitchen: hospitalityMode ? kitchen.settlement : undefined,
     onCompleted: (saleId) => {
       recordSold(

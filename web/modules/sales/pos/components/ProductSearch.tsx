@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type Ref } from 'react';
 import { ArrowLeft, LayoutGrid, List, PackageSearch, ScanBarcode } from 'lucide-react';
-import { Btn, chromeText, cn, EmptyState, focusRing, Pager, Skeleton } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, EmptyState, Pager, Skeleton } from '@linearbits/sdk/ui';
 import { pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
 import { formatMoney } from '@erp/kit/format';
 import { useErpResource } from '@erp-platform/api/useErpResource';

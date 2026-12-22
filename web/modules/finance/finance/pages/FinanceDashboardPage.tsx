@@ -6,7 +6,6 @@ import {
   Clock,
   FileBarChart,
   Landmark,
-  TrendingUp,
 } from 'lucide-react';
 import { chromeText, cn, EmptyState, SegmentedBarSvg } from '@linearbits/sdk/ui';
 import { formatMoney } from '@erp/kit/format';

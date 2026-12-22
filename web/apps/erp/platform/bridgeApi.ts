@@ -95,6 +95,8 @@ export interface ErpProvisionRequest {
   readonly country?: string | undefined;
   readonly phone?: string | undefined;
   readonly salesTaxRate?: number | undefined;
+  /** The owner's till PIN, 4 to 8 digits. */
+  readonly ownerPosPin?: string | undefined;
 }
 
 /** Why the bridge refused a LinearBits account: it has no email, or has not confirmed it. */

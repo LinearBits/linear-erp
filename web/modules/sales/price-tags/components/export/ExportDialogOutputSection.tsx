@@ -1,4 +1,4 @@
-import type { KeyboardEvent as ReactKeyboardEvent, MutableRefObject, RefObject } from 'react';
+import type { KeyboardEvent as ReactKeyboardEvent, MutableRefObject } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { ResolvedLabel, SheetConfig } from '../../types';
 import type { LabelPrintSetup, resolveLabelPrinter } from '../../lib/labelPrinterSetup';
@@ -82,7 +82,7 @@ interface ExportDialogOutputSectionProps {
   metrics: Metrics;
   items: readonly SheetItem[];
   sheet: SheetConfig;
-  stageRef: RefObject<HTMLDivElement | null>;
+  stageRef: (node: HTMLDivElement | null) => void;
   stageBox: { width: number; height: number };
   artBox: { width: number; height: number };
   resolveItem: (item: SheetItem) => ResolvedLabel;

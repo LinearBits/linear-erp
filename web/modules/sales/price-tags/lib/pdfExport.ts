@@ -69,7 +69,7 @@ async function exportLabelPages(
   return doc.output('blob');
 }
 
-export function exportSingleLabelsPdf(items: SheetItem[], ctx: ExportContext): Promise<Blob> {
+export function exportSingleLabelsPdf(items: readonly SheetItem[], ctx: ExportContext): Promise<Blob> {
   return exportLabelPages(items, ctx, (label) => ({
     pageWidthMm: label.widthMm,
     pageHeightMm: label.heightMm,
@@ -79,7 +79,7 @@ export function exportSingleLabelsPdf(items: SheetItem[], ctx: ExportContext): P
 
 /** One page per label at the roll's size, for Brother QL, DYMO and thermal printers. */
 export function exportLabelPrinterPdf(
-  items: SheetItem[],
+  items: readonly SheetItem[],
   stock: LabelStock,
   options: LabelPlacementOptions,
   ctx: ExportContext,
@@ -88,7 +88,7 @@ export function exportLabelPrinterPdf(
 }
 
 export async function exportSheetPdf(
-  items: SheetItem[],
+  items: readonly SheetItem[],
   sheet: SheetConfig,
   ctx: ExportContext,
 ): Promise<Blob> {

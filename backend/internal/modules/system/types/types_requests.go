@@ -151,6 +151,8 @@ type ProvisionTenantRequest struct {
 	OwnerEmail string `json:"owner_email"`
 
 	salesTaxRateDefaulted bool
+	// currencyGuessed: the country is not one we know and no currency came with it.
+	currencyGuessed bool
 }
 
 func (r *ProvisionTenantRequest) Normalize() {
@@ -180,6 +182,7 @@ func (r *ProvisionTenantRequest) applyCountryDefaults() {
 		if known {
 			r.Currency = d.Currency
 		} else {
+			r.currencyGuessed = r.Country != ""
 			r.Currency = "USD"
 		}
 	}
@@ -217,6 +220,9 @@ func (r *ProvisionTenantRequest) SalesTaxRateChosen() bool {
 func (r *ProvisionTenantRequest) Validate() error {
 	if n := len([]rune(r.StoreName)); n < 2 || n > 120 {
 		return errors.Validation("store_name must be 2 to 120 characters")
+	}
+	if r.currencyGuessed {
+		return errors.Validation("we don't know the currency of " + r.Country + "; choose one")
 	}
 	unit, err := currency.ParseISO(r.Currency)
 	if err != nil || unit == currency.XXX || r.Currency == "XTS" {

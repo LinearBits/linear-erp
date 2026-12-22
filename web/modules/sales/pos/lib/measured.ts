@@ -115,6 +115,25 @@ export function quantitiesByProduct(
   return new Map([...sums].map(([id, sum]) => [id, lineQuantityLabel(sum)]));
 }
 
+/** Whether the order holds more of a product, or of one of its variants, than was last in stock. */
+export function sellsPastStock<
+  T extends {
+    readonly productId: string;
+    readonly variantId?: string | undefined;
+    readonly quantity: number;
+    readonly giftCard?: unknown;
+  },
+>(lines: readonly T[], stockOf: (line: T) => number | undefined): boolean {
+  const wanted = new Map<string, number>();
+  return lines.some((line) => {
+    if (line.giftCard) return false;
+    const key = `${line.productId}:${line.variantId ?? ''}`;
+    const quantity = (wanted.get(key) ?? 0) + line.quantity;
+    wanted.set(key, quantity);
+    return quantity > (stockOf(line) ?? Infinity);
+  });
+}
+
 /** The quantity `amount` buys at `unitPrice`; 0 when the price gives no answer. */
 export function quantityWorth(amount: number, unitPrice: number | undefined): number {
   if (!(amount > 0) || unitPrice === undefined || !(unitPrice > 0)) return 0;

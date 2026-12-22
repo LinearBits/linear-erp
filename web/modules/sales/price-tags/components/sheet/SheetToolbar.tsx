@@ -6,8 +6,7 @@ import {
   RectangleVertical,
   Scissors,
 } from 'lucide-react';
-import type { LabelNode, PageSizeId, SheetConfig } from '../../types';
-import type { SheetPreset } from '../../catalog/sheetPresets';
+import type { LabelNodeShape, PageSizeId, SheetConfig, SheetPreset } from '../../types';
 import { effectiveSheetScope, type SheetScope } from '../../lib/sheetItems';
 import {
   MAX_PRINT_COPIES,
@@ -32,7 +31,7 @@ export interface SheetToolbarProps {
   scope: SheetScope;
   setScope(scope: SheetScope): void;
   setPage(page: number): void;
-  nodes: readonly LabelNode[];
+  nodes: readonly LabelNodeShape[];
   selectedCount: number;
   runBaseValue: string;
   setRunBaseId(id: string): void;

@@ -94,7 +94,7 @@ export function CreateCustomTableSheet({
       open={open}
       onClose={resetAndClose}
       title="New custom decision table"
-      description="Create a company-owned decision table for automation workflows. It starts as a draft and follows the full validate and publish lifecycle."
+      subtitle="Create a company-owned decision table for automation workflows. It starts as a draft and follows the full validate and publish lifecycle."
     >
       <form onSubmit={(e) => void handleSubmit(e)}>
         <ErpStack>
