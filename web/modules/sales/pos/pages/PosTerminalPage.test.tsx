@@ -290,7 +290,9 @@ describe('PosTerminalPage', () => {
       fireEvent.change(await screen.findByLabelText('PIN'), { target: { value: '1111' } });
       fireEvent.click(screen.getByRole('button', { name: /unlock/i }));
       await screen.findByTestId('mock-sell-page');
-      expect(fetchIdleMinutes).toHaveBeenCalledWith('reg-dt-1', expect.anything());
+      await waitFor(() =>
+        expect(fetchIdleMinutes).toHaveBeenCalledWith('reg-dt-1', expect.anything()),
+      );
       await act(async () => vi.advanceTimersByTimeAsync(8 * 60_000));
       expect(screen.getByTestId('mock-sell-page')).toBeTruthy();
       await act(async () => vi.advanceTimersByTimeAsync(61_000));
@@ -402,6 +404,18 @@ describe('PosTerminalPage', () => {
       await act(async () => void window.dispatchEvent(new Event('online')));
       await waitFor(() => expect(screen.queryByTestId('mock-sell-page')).toBeNull());
       expect(toastPush).toHaveBeenCalledWith(expect.stringMatching(/PIN again/), 'warn');
+    });
+
+    it('forgets the shop once the back office unpaired it', async () => {
+      verifyTerminal.mockResolvedValue(null);
+      const { unmount } = render(<PosTerminalPage />);
+      expect(await screen.findByPlaceholderText('1234 5678')).toBeTruthy();
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 100)));
+      unmount();
+      verifyTerminal.mockRejectedValue(down());
+      render(<PosTerminalPage />);
+      expect(await screen.findByText('This till cannot reach the server')).toBeTruthy();
+      expect(screen.queryByLabelText('PIN')).toBeNull();
     });
   });
 });
