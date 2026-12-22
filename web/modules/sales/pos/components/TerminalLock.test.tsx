@@ -129,6 +129,12 @@ describe('TerminalLock', () => {
     expect(signInProblem(new ErpApiError(message, status))).toMatch(expected);
   });
 
+  it('sends people to their name when Quick PIN is locked', () => {
+    const locked = new ErpApiError('account temporarily locked', 403);
+    expect(signInProblem(locked, true)).toMatch(/Pick your name instead/);
+    expect(signInProblem(locked)).not.toMatch(/Pick your name/);
+  });
+
   it('supports Quick PIN sign-in without picking a cashier first', async () => {
     cashierPinLogin.mockResolvedValue({ userId: 'u-karim' });
     render(

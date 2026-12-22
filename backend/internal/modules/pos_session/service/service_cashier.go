@@ -136,7 +136,9 @@ func (s *service) CashierLogin(
 	}
 	s.store.ClearAttempts(ctx, tenantID, userID)
 	if pinOnly {
-		s.store.ClearAttempts(ctx, tenantID, devicePINKey)
+		// The till's count is everyone's: this PIN being right says nothing
+		// about the wrong ones typed before it.
+		s.store.UncountPINAttempt(ctx, tenantID, devicePINKey)
 	}
 	roleTier := pin.RoleTier
 

@@ -176,3 +176,60 @@ func TestBeginPINAttempt_RepeatedLockoutsEscalate(t *testing.T) {
 	exhaust("a day without a lockout")
 	lockFor("a day without a lockout", FirstPINLockout)
 }
+
+// UncountPINAttempt takes back a right PIN's own attempt and nothing else.
+func TestUncountPINAttempt(t *testing.T) {
+	ctx := context.Background()
+	begin := func(t *testing.T, s *Store, wantLock bool) {
+		t.Helper()
+		err := s.BeginPINAttempt(ctx, "t", "till")
+		if wantLock != errors.Is(err, types.ErrLockedOut) || (!wantLock && err != nil) {
+			t.Fatalf("attempt: got %v, want locked = %v", err, wantLock)
+		}
+	}
+
+	t.Run("wrong PINs stay counted", func(t *testing.T) {
+		s, _ := newAttemptStore(t)
+		for i := 1; i < MaxAttemptsBeforeLk; i++ {
+			begin(t, s, false)
+		}
+		for i := 0; i < 3; i++ {
+			begin(t, s, false)
+			s.UncountPINAttempt(ctx, "t", "till")
+		}
+		begin(t, s, false)
+		begin(t, s, true)
+	})
+
+	t.Run("right PINs never add up", func(t *testing.T) {
+		s, _ := newAttemptStore(t)
+		for i := 0; i < 3*MaxAttemptsBeforeLk; i++ {
+			begin(t, s, false)
+			s.UncountPINAttempt(ctx, "t", "till")
+		}
+	})
+
+	t.Run("the window does not move", func(t *testing.T) {
+		s, mr := newAttemptStore(t)
+		begin(t, s, false)
+		mr.FastForward(PINAttemptWindow / 2)
+		begin(t, s, false)
+		s.UncountPINAttempt(ctx, "t", "till")
+		if got := mr.TTL(s.AttemptsKey("t", "till")); got != PINAttemptWindow/2 {
+			t.Fatalf("window left = %v, want %v", got, PINAttemptWindow/2)
+		}
+	})
+
+	t.Run("a lockout stays", func(t *testing.T) {
+		s, mr := newAttemptStore(t)
+		for i := 0; i < MaxAttemptsBeforeLk; i++ {
+			begin(t, s, false)
+		}
+		begin(t, s, true)
+		s.UncountPINAttempt(ctx, "t", "till")
+		if mr.Exists(s.AttemptsKey("t", "till")) {
+			t.Fatal("taking back an attempt that was already reset left a count behind")
+		}
+		begin(t, s, true)
+	})
+}

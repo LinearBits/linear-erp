@@ -228,6 +228,44 @@ func (s *Store) BeginPINAttempt(ctx context.Context, tenantID, userID string) er
 	return nil
 }
 
+// uncountPINAttemptScript takes one attempt off a count that still holds one.
+// DECR keeps the key's expiry, so the window does not move.
+var uncountPINAttemptScript = redis.NewScript(`
+local count = tonumber(redis.call('GET', KEYS[1]) or '0')
+if count > 0 then
+	return redis.call('DECR', KEYS[1])
+end
+return 0
+`)
+
+// UncountPINAttempt takes back the one attempt BeginPINAttempt counted for a
+// PIN that turned out right, and leaves the wrong ones before it counted. It is
+// for a counter several people share, such as a till's: ClearAttempts there
+// would let anyone with a PIN of their own reset the limit between guesses. It
+// never lifts a lockout. On a store error the attempt stays counted.
+func (s *Store) UncountPINAttempt(ctx context.Context, tenantID, key string) {
+	var err error
+	switch {
+	case s.Rdb != nil:
+		err = uncountPINAttemptScript.Run(ctx, s.Rdb, []string{s.AttemptsKey(tenantID, key)}).Err()
+	case s.Db != nil:
+		err = pgKVUncount(ctx, s.Db, s.AttemptsKey(tenantID, key))
+	}
+	if err != nil {
+		logging.InfraEvent(
+			ctx,
+			slog.LevelError,
+			"pos_session.pin.uncount_attempt_failed",
+			logging.ErrorAttr(err),
+			slog.String(logging.FieldFailureLocation, "pos_session.repository.UncountPINAttempt"),
+			slog.String(logging.FieldFailureStep, "uncount_attempt"),
+			slog.String(logging.FieldErrorKind, string(logging.ErrorKindTransient)),
+			slog.String("module", "pos_session"),
+			slog.String("operation", "uncount_pin_attempt"),
+		)
+	}
+}
+
 func (s *Store) ClearAttempts(ctx context.Context, tenantID, userID string) {
 	if s.Rdb == nil {
 		if s.Db != nil {

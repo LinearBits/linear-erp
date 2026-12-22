@@ -25,9 +25,12 @@ type UnlockMode = 'staff' | 'quick-pin' | 'badge';
 type RoleFilter = 'all' | 'managers' | 'cashiers';
 
 /** Why the till stayed locked, in words that say what to do next. */
-export function signInProblem(err: unknown): string {
+export function signInProblem(err: unknown, quickPin = false): string {
   const said = errorText(err, '').toLowerCase();
-  if (said.includes('locked')) return 'Too many wrong PINs. Wait a few minutes, then try again.';
+  if (said.includes('locked'))
+    return quickPin
+      ? 'Too many wrong PINs for Quick PIN. Pick your name instead, or try again later.'
+      : 'Too many wrong PINs. Wait a few minutes, then try again.';
   if (said.includes('not enrolled')) return 'No PIN is set for this person. Ask a manager for one.';
   if (said.includes('badge')) return 'That badge is not known here. Pick your name instead.';
   if (said.includes('not assigned')) return 'This person does not work at this register.';
@@ -210,7 +213,7 @@ export function TerminalLock({
         pin,
       );
     } catch (err) {
-      setRefused(signInProblem(err));
+      setRefused(signInProblem(err, mode === 'quick-pin'));
       setPin('');
       setBusy(false);
       pinRef.current?.focus();
@@ -314,8 +317,8 @@ export function TerminalLock({
             <div className="rounded-[var(--radius)] border border-border-default bg-surface-100 p-4 text-sm text-ink2">
               <p className="font-medium text-ink">Enter your unique PIN on the keypad</p>
               <p className={cn(chromeText.xs, 'mt-1 text-ink3')}>
-                Fast shift switch — no need to pick your name first. Repeated wrong attempts
-                temporarily lock this terminal.
+                Fast shift switch — no need to pick your name first. Too many wrong PINs turn Quick
+                PIN off for a while; you can still pick your name.
               </p>
             </div>
           )}
