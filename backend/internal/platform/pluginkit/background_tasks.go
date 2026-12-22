@@ -4,8 +4,6 @@ import (
 	"context"
 	"sync"
 	"time"
-
-	"github.com/LinearBits/linear-bits/shared/safe"
 )
 
 // backgroundDrainTimeout caps one module's wait, so a wedged mail server does
@@ -16,24 +14,50 @@ const backgroundDrainTimeout = 15 * time.Second
 // (emails sent after the reply), so the owning module's Shutdown can wait for
 // them instead of the process exiting under them. The zero value is ready.
 type BackgroundTasks struct {
-	wg sync.WaitGroup
+	mu      sync.Mutex
+	running int
+	// idle is closed when the last running task finishes; nil while none runs.
+	idle chan struct{}
 }
 
 // Go runs fn in a tracked goroutine. fn recovers its own panics.
-func (b *BackgroundTasks) Go(fn func()) { b.wg.Go(fn) }
+func (b *BackgroundTasks) Go(fn func()) {
+	b.mu.Lock()
+	if b.running == 0 {
+		b.idle = make(chan struct{})
+	}
+	b.running++
+	b.mu.Unlock()
+	go func() {
+		defer b.finish()
+		fn()
+	}()
+}
+
+func (b *BackgroundTasks) finish() {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.running--
+	if b.running == 0 {
+		close(b.idle)
+		b.idle = nil
+	}
+}
 
 // Drain blocks until the tracked goroutines finish, ctx ends, or
-// backgroundDrainTimeout passes.
+// backgroundDrainTimeout passes. A sync.WaitGroup does not fit here: a drain
+// that gives up leaves its Wait running, and a task started then panics.
 func (b *BackgroundTasks) Drain(ctx context.Context) error {
+	b.mu.Lock()
+	idle := b.idle
+	b.mu.Unlock()
+	if idle == nil {
+		return nil
+	}
 	ctx, cancel := context.WithTimeout(ctx, backgroundDrainTimeout)
 	defer cancel()
-	done := make(chan struct{})
-	safe.GoFunc("erp.pluginkit.background_drain", func() {
-		defer close(done)
-		b.wg.Wait()
-	})
 	select {
-	case <-done:
+	case <-idle:
 		return nil
 	case <-ctx.Done():
 		return ctx.Err()
