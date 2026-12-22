@@ -64,9 +64,7 @@ function TriggerFields({
   const staticKnown = TRIGGER_EVENTS.some((e) => e.value === event);
   const liveErpTriggers = (catalog.data?.triggers ?? []).filter(
     (t) =>
-      t.category === 'erp' &&
-      t.eventName &&
-      !TRIGGER_EVENTS.some((e) => e.value === t.eventName),
+      t.category === 'erp' && t.eventName && !TRIGGER_EVENTS.some((e) => e.value === t.eventName),
   );
   const liveKnown = liveErpTriggers.some((t) => t.eventName === event);
   const known = staticKnown || liveKnown;
@@ -101,8 +99,7 @@ function TriggerFields({
             <optgroup label="All ERP module events">
               {liveErpTriggers.map((t) => (
                 <option key={t.eventName} value={t.eventName}>
-                  {t.label} ({t.eventName})
-                  {t.moduleEnabled ? '' : ' — module off'}
+                  {t.label} ({t.eventName}){t.moduleEnabled ? '' : ' — module off'}
                 </option>
               ))}
             </optgroup>

@@ -100,7 +100,9 @@ export function WorkflowDesigner({
   const [issues, setIssues] = useState<readonly WorkflowIssue[]>(doc.issues);
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
-  const [publishedRevisionNumber, setPublishedRevisionNumber] = useState(doc.publishedRevisionNumber);
+  const [publishedRevisionNumber, setPublishedRevisionNumber] = useState(
+    doc.publishedRevisionNumber,
+  );
   const [hasUnpublishedChanges, setHasUnpublishedChanges] = useState(doc.hasUnpublishedChanges);
   const [pendingRevisionId, setPendingRevisionId] = useState(doc.pendingRevisionId);
   const [toggling, setToggling] = useState(false);
@@ -246,7 +248,8 @@ export function WorkflowDesigner({
         if (answer.issues.length > 0) setIssues(answer.issues);
         invalidateErpResources(WORKFLOWS_KEY);
         broadcastAutomationChange('workflow', doc.id);
-        const unsaved = next && dirty ? ' It runs the last published version until you publish.' : '';
+        const unsaved =
+          next && dirty ? ' It runs the last published version until you publish.' : '';
         const attention =
           answer.issues.length > 0 ? ` ${issueCount(answer.issues.length)} attention.` : '';
         toast.push(
@@ -297,7 +300,10 @@ export function WorkflowDesigner({
         setConflict(true);
         return;
       }
-      const refused = rejectedIssues(err, graphRef.current.nodes.find((n) => n.type === 'trigger')?.id);
+      const refused = rejectedIssues(
+        err,
+        graphRef.current.nodes.find((n) => n.type === 'trigger')?.id,
+      );
       if (refused) {
         setIssues(refused);
         const first = refused.find((issue) => issue.severity === 'error' && issue.nodeId);
@@ -310,7 +316,18 @@ export function WorkflowDesigner({
     } finally {
       setPublishing(false);
     }
-  }, [adoptVersion, conflict, dirty, doc.id, editable, focusStep, graphRef, publishing, save, toast]);
+  }, [
+    adoptVersion,
+    conflict,
+    dirty,
+    doc.id,
+    editable,
+    focusStep,
+    graphRef,
+    publishing,
+    save,
+    toast,
+  ]);
 
   const closeInspector = useCallback(() => {
     select(null);

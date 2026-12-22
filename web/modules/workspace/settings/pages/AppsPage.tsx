@@ -177,7 +177,9 @@ export default function AppsPage() {
       const sel = currentSelection();
       if (!sel) return [];
       try {
-        const res = unwrapData<{ workflows?: { name?: string; inPublished?: boolean; enabled?: boolean }[] }>(
+        const res = unwrapData<{
+          workflows?: { name?: string; inPublished?: boolean; enabled?: boolean }[];
+        }>(
           await erpRequest(
             `/api/v1/workflow/tenants/${encodeURIComponent(sel.tenantId)}/dependencies`,
             { query: { kind: 'module', id: turningOff.id }, signal },

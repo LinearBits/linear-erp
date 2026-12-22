@@ -85,9 +85,8 @@ export default function EdgeFunctionsPage() {
   const dirty = !sameDraft(draft, baseline);
   const atRisk = hasOwnEdits(draft, baseline);
   const target = draft.name.trim();
-  const impact = useErpResource(
-    target ? dependenciesKey('edge_function', target) : '',
-    (signal) => (target ? fetchDependencies('edge_function', target, signal) : Promise.resolve(null)),
+  const impact = useErpResource(target ? dependenciesKey('edge_function', target) : '', (signal) =>
+    target ? fetchDependencies('edge_function', target, signal) : Promise.resolve(null),
   );
   const liveDependents = (impact.data?.workflows ?? []).filter((w) => w.inPublished);
   const unsaved = useUnsavedChanges(atRisk, {

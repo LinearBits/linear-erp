@@ -6,7 +6,11 @@ import { SELECT_CLS } from './fieldKit';
 
 export type EntityCapability = 'read' | 'create' | 'update' | 'delete' | 'action' | 'any';
 
-function supports(entity: CatalogEntity, cap: EntityCapability, actionEntities: Set<string>): boolean {
+function supports(
+  entity: CatalogEntity,
+  cap: EntityCapability,
+  actionEntities: Set<string>,
+): boolean {
   switch (cap) {
     case 'create':
       return entity.creatable;
@@ -65,8 +69,7 @@ export function EntityTypePicker({
     const q = search.trim().toLowerCase();
     if (!q) return list;
     return list.filter(
-      (e) =>
-        e.type === current || `${e.type} ${e.module}`.toLowerCase().includes(q),
+      (e) => e.type === current || `${e.type} ${e.module}`.toLowerCase().includes(q),
     );
   }, [catalog.data?.entities, capability, actionEntities, search, current]);
 

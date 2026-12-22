@@ -34,7 +34,11 @@ export function LifecycleActionPicker({
 
   if (catalog.error) {
     return (
-      <Field label={label} required={required} hint="Enter the lifecycle action verb (e.g. approve).">
+      <Field
+        label={label}
+        required={required}
+        hint="Enter the lifecycle action verb (e.g. approve)."
+      >
         <TextInput
           className={MONO_CLS}
           value={current}

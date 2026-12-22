@@ -14,10 +14,7 @@ interface VariableGroup {
   readonly items: readonly VariableChip[];
 }
 
-function collectAncestors(
-  nodeId: string,
-  edges: readonly WorkflowEdge[],
-): Set<string> {
+function collectAncestors(nodeId: string, edges: readonly WorkflowEdge[]): Set<string> {
   const seen = new Set<string>();
   const queue = [nodeId];
   while (queue.length > 0) {
