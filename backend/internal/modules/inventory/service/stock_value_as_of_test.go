@@ -22,7 +22,7 @@ func (a limitedAuth) CheckPermission(_ context.Context, resource, _ string) erro
 	return nil
 }
 
-func (a limitedAuth) DataScopeType(context.Context) string { return a.scope }
+func (a limitedAuth) DataScopeType(context.Context, string) string { return a.scope }
 
 func TestStockValueKeepsTheLedgerToThoseWhoMaySeeIt(t *testing.T) {
 	s := &DefaultService{auth: limitedAuth{refused: "journalentry"}}
@@ -30,8 +30,10 @@ func TestStockValueKeepsTheLedgerToThoseWhoMaySeeIt(t *testing.T) {
 	if err != nil || accounts != nil {
 		t.Fatalf("accounts = %v, %v; want none", accounts, err)
 	}
-	s.auth = limitedAuth{scope: "own"}
-	if _, err := s.GetStockValueAsOf(context.Background(), types.GetStockValueAsOfRequest{AsOf: "2026-12-31"}); apperr.HTTPStatus(err) != 403 {
-		t.Fatalf("a role limited to its own records = %v, want forbidden", err)
+	for _, scope := range []string{"own", "locations"} {
+		s.auth = limitedAuth{scope: scope}
+		if _, err := s.GetStockValueAsOf(context.Background(), types.GetStockValueAsOfRequest{AsOf: "2026-12-31"}); apperr.HTTPStatus(err) != 403 {
+			t.Fatalf("a role with the %q data scope = %v, want forbidden", scope, err)
+		}
 	}
 }
