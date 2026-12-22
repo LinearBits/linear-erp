@@ -3,6 +3,7 @@ package users
 import (
 	"context"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -103,7 +104,7 @@ func (s *Service) CreatePosStaff(
 		if err != nil {
 			return nil, err
 		}
-		if !identity.EmploymentWorksTill(conv.AsString(employee["employment_status"])) {
+		if !identity.EmployeeWorksTill(ctx, s.crud, employee, time.Now()) {
 			return nil, apperr.Validation("this person is not working here now, so they cannot be given till access").
 				WithDetails(map[string]any{"field": "employee_id"})
 		}

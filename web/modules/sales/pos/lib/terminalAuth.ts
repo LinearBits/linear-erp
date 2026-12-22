@@ -203,6 +203,8 @@ export interface TerminalCashier {
   readonly role: string;
   readonly roleName: string;
   readonly badgeIds: readonly string[];
+  /** When their last working day ends (epoch seconds); 0 when they are not leaving. */
+  readonly accessEndsAt: number;
 }
 
 export interface TerminalRoster {
@@ -228,6 +230,7 @@ export async function fetchTerminalRoster(): Promise<TerminalRoster> {
       badgeIds: Array.isArray(item['badge_ids'])
         ? item['badge_ids'].filter((b): b is string => typeof b === 'string' && b.trim() !== '')
         : [],
+      accessEndsAt: epoch(item['access_ends_at']),
     }))
     .filter((c) => c.userId !== '');
   return {

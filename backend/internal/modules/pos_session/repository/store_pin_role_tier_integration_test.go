@@ -58,7 +58,7 @@ func TestPINRoleTierCountsOnlyAccountRolesInForce(t *testing.T) {
 			id text PRIMARY KEY, user_id text, tenant_id text, company_id text, full_name text,
 			pos_role text, pos_pin_hash text, badge_id text, employment_status text,
 			allowed_warehouse_ids text[] NOT NULL DEFAULT '{}'::text[],
-			allowed_register_ids text[] NOT NULL DEFAULT '{}'::text[], last_pos_login_at timestamptz,
+			allowed_register_ids text[] NOT NULL DEFAULT '{}'::text[], last_pos_login_at timestamptz, termination_date date,
 			deleted_at timestamptz
 		);
 		CREATE TABLE user_roles (
@@ -69,7 +69,7 @@ func TestPINRoleTierCountsOnlyAccountRolesInForce(t *testing.T) {
 		);
 		CREATE TABLE roles (id text PRIMARY KEY, name text, deleted_at timestamptz);
 		CREATE TABLE companies (
-			id text PRIMARY KEY, tenant_id text, is_active boolean DEFAULT true,
+			id text PRIMARY KEY, tenant_id text, timezone text, is_active boolean DEFAULT true,
 			archived boolean DEFAULT false, deleted_at timestamptz
 		);
 		INSERT INTO companies (id, tenant_id) VALUES ('c1', 't1');

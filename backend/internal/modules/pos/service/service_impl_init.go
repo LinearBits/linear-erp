@@ -12,6 +12,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/identity"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
@@ -343,7 +344,8 @@ func (s *DefaultService) ensurePosEmployeeAccess(ctx context.Context, resolved t
 	}
 
 	employmentStatus := strings.ToLower(strings.TrimSpace(employees[0].EmploymentStatus))
-	if employmentStatus != "" && employmentStatus != "active" {
+	if (employmentStatus != "" && employmentStatus != "active") ||
+		identity.EmploymentOver(ctx, s.deps.CRUD, employee, s.deps.Now(ctx)) {
 		return s.Forbidden("POS terminal access requires an active employee profile")
 	}
 

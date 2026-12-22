@@ -123,6 +123,9 @@ var defaultListColumnsByEntity = map[string][]string{
 		// salary and employment_status are read by payroll run processing;
 		// omitting them made every listed employee's salary read as 0.
 		"salary", "employment_status",
+		// A leaver signs in at no till, and approves nothing, once their last
+		// working day has passed.
+		"termination_date", "leaving_status",
 		// user_id and badge_id identify who is signing in at the POS. Omitting
 		// them made every PIN login fail as "user_id or badge_id is required".
 		"user_id", "badge_id",

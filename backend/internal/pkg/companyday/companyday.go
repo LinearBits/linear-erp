@@ -60,3 +60,20 @@ func Today(ctx context.Context, reader CompanyReader, companyID string, now time
 func TodayString(ctx context.Context, reader CompanyReader, companyID string, now time.Time) string {
 	return Today(ctx, reader, companyID, now).Format(time.DateOnly)
 }
+
+// Over reports whether a calendar day (a DATE column: a time, or text that
+// starts YYYY-MM-DD) is before today. No day, or one that cannot be read, is
+// never over.
+func Over(day any, today time.Time) bool {
+	d := Date(conv.ToTime(day), time.UTC)
+	return !conv.ToTime(day).IsZero() && d.Before(Date(today, time.UTC))
+}
+
+// End is the instant a calendar day ends for a company in loc.
+func End(day time.Time, loc *time.Location) time.Time {
+	if loc == nil {
+		loc = time.UTC
+	}
+	y, m, d := day.Date()
+	return time.Date(y, m, d+1, 0, 0, 0, 0, loc)
+}

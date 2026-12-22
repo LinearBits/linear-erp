@@ -7,7 +7,7 @@ import type { CashierSignIn, PairedTerminal, TerminalCashier } from './terminalA
  * After each PIN the server accepts, the till keeps a check value for that
  * cashier: PBKDF2 over the PIN, sealed with a key the browser will not export.
  * It opens this till only, for `MAX_AGE_MS` after the server last accepted the
- * PIN, and wrong PINs lock it. It is not a sign-in: the till sends nothing until
+ * PIN and never after the person's last working day, and wrong PINs lock it. It is not a sign-in: the till sends nothing until
  * the server has checked the PIN itself.
  */
 
@@ -102,7 +102,10 @@ async function keptFor(till: Till): Promise<readonly KeptCashier[]> {
   ).catch(() => undefined);
   const now = Date.now();
   return (rows ?? []).filter(
-    (row) => row.till === tillKey(till) && Math.abs(now - row.acceptedAt) <= MAX_AGE_MS,
+    (row) =>
+      row.till === tillKey(till) &&
+      Math.abs(now - row.acceptedAt) <= MAX_AGE_MS &&
+      !(row.cashier.accessEndsAt > 0 && now >= row.cashier.accessEndsAt * 1000),
   );
 }
 
@@ -199,20 +202,28 @@ export async function unlockOffline(
   return { ...row.signIn, sessionToken: '', expiresAt: 0 };
 }
 
-/** Drops people the server no longer lists for this till; everyone when it was unpaired. */
+/**
+ * Drops people the server no longer lists for this till (everyone when it was
+ * unpaired) and keeps what it now says of the others: a last working day may
+ * have been set since they last signed in.
+ */
 export async function forgetCashiers(
   till: Till,
   stillHere: readonly TerminalCashier[] = [],
 ): Promise<void> {
   if (!supported()) return;
-  const keep = new Set(stillHere.map((c) => `${tillKey(till)}|${c.userId}`));
+  const listed = new Map(stillHere.map((c) => [`${tillKey(till)}|${c.userId}`, c]));
   await withDb('readwrite', (tx) => {
     const cursor = tx.objectStore(CASHIERS).openCursor();
     cursor.onsuccess = () => {
       const at = cursor.result;
       if (!at) return;
       const row = at.value as KeptCashier;
-      if (row.till === tillKey(till) && !keep.has(row.id)) at.delete();
+      if (row.till === tillKey(till)) {
+        const cashier = listed.get(row.id);
+        if (cashier) at.update({ ...row, cashier });
+        else at.delete();
+      }
       at.continue();
     };
     return null;

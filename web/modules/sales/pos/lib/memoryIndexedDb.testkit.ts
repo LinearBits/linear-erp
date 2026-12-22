@@ -75,6 +75,7 @@ export function memoryIndexedDb() {
                       ? {
                           value: row.value,
                           delete: () => rows.delete(row.key),
+                          update: (value: unknown) => rows.set(row.key, value),
                           continue: () => {
                             at += 1;
                             step();

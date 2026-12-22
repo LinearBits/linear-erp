@@ -207,6 +207,10 @@ type CashierBundleItem struct {
 	RoleName  string   `json:"role_name,omitempty"`
 	BadgeIDs  []string `json:"badge_ids"`
 	UpdatedAt int64    `json:"updated_at,omitempty"`
+	// AccessEndsAt (epoch seconds) is when the last working day of somebody
+	// who is leaving ends: a till without a connection stops letting them in
+	// then. Absent for everyone else.
+	AccessEndsAt int64 `json:"access_ends_at,omitempty"`
 }
 
 type CashierBundleResponse struct {

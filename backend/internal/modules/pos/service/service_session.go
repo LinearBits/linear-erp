@@ -2,12 +2,14 @@ package service
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/modules/pos/types"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/identity"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -47,6 +49,9 @@ func (s *DefaultService) GetPosUsers(ctx context.Context, req types.GetPosUsersR
 		return nil, s.LogInfraError(ctx, "users.list", err)
 	}
 
+	rawEmployees = slices.DeleteFunc(rawEmployees, func(row map[string]any) bool {
+		return identity.EmploymentOver(ctx, s.deps.CRUD, row, s.deps.Now(ctx))
+	})
 	employees, err := conv.ToStructResult[[]types.Employee](rawEmployees)
 	if err != nil {
 		return nil, err
