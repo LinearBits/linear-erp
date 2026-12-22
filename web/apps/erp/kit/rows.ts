@@ -1,4 +1,5 @@
 import type { EntityField, EntityRecord } from '@linearbits/sdk';
+import { fieldDayOf } from './days';
 
 /**
  * `json` fields with a `rows` spec: a stored list of objects (spend tiers, benefits,
@@ -76,7 +77,8 @@ function isPlainObject(value: unknown): value is EntityRecord {
 function asTyped(sub: EntityField, value: unknown): string | boolean {
   if (sub.type === 'boolean') return value === true || value === 'true';
   if (value === null || value === undefined) return '';
-  if (sub.type === 'date' && typeof value === 'string') return value.slice(0, 10);
+  if (sub.type === 'date' && typeof value === 'string')
+    return fieldDayOf(value) ?? value.slice(0, 10);
   if (typeof value === 'object') return JSON.stringify(value);
   return String(value);
 }

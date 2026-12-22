@@ -1003,3 +1003,18 @@ func TestReceivePurchaseOrder_SkipsJournalOnlyWhenEveryLineIsZero(t *testing.T) 
 		t.Fatalf("valued line must journal: stock calls %d journals %d", valued.inv.calls, len(valued.fin.entries))
 	}
 }
+
+func TestAReceiptLineWithoutANameTakesTheCatalogName(t *testing.T) {
+	lines := []receiptLine{{ProductID: "p1", Quantity: 2}, {ProductID: "p2", ProductName: "As ordered", Quantity: 1}}
+	tracked := map[productKey]lineTracking{{ProductID: "p1"}: {Name: "Black tea"}, {ProductID: "p2"}: {Name: "Renamed since"}}
+	if err := checkTracking(lines, tracked); err != nil {
+		t.Fatal(err)
+	}
+	if lines[0].ProductName != "Black tea" || lines[1].ProductName != "As ordered" {
+		t.Fatalf("names = %q, %q", lines[0].ProductName, lines[1].ProductName)
+	}
+	err := checkTracking([]receiptLine{{ProductID: "p3", Quantity: 1}}, map[productKey]lineTracking{{ProductID: "p3"}: {Serial: true, Name: "Phone X1"}})
+	if err == nil || !strings.Contains(err.Error(), "Phone X1") {
+		t.Fatalf("refusal = %v, want the product's name", err)
+	}
+}

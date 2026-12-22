@@ -2,6 +2,7 @@
 export {
   isIsoDay,
   isoDayOf,
+  fieldDayOf,
   addDays,
   monthStart,
   monthEnd,

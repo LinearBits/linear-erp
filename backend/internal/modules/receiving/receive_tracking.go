@@ -91,8 +91,12 @@ func sameReceiptTracking(a, b receivingtypes.Tracking) bool {
 }
 
 // lineTracking is how a product (or its variant) is tracked; sales reads the
-// same flags (product OR variant) when it takes serials and batches.
-type lineTracking struct{ Serial, Batch bool }
+// same flags (product OR variant) when it takes serials and batches. Name is
+// the product's own.
+type lineTracking struct {
+	Serial, Batch bool
+	Name          string
+}
 
 // productKey names a product and variant.
 type productKey struct{ ProductID, VariantID string }
@@ -106,11 +110,15 @@ func checkTracking(lines []receiptLine, tracked map[productKey]lineTracking) err
 	seen := map[string]bool{}
 	for i := range lines {
 		l := &lines[i]
+		t := tracked[productKey{l.ProductID, l.VariantID}]
+		// A quick receipt names no product: its bill and receipt read the catalog's name.
+		if l.ProductName == "" {
+			l.ProductName = t.Name
+		}
 		name := l.ProductName
 		if name == "" {
 			name = "product " + l.ProductID
 		}
-		t := tracked[productKey{l.ProductID, l.VariantID}]
 		sel := plugincaps.TrackedSelection{
 			Serials: l.SerialNumbers, BatchNumber: l.BatchNumber, ExpiryDate: l.ExpiryDate, Quantity: l.Quantity,
 		}

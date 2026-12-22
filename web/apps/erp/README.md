@@ -523,7 +523,8 @@ The ERP follows Supabase Studio's monochrome architectural language (`styles/erp
   `show`, `seconds`, `timeZone`, `locale` (the language of a `relative` time), `className`) renders
   a `<time dateTime>` with the full date and time as its tooltip, in the browser or on the server
   (`renderToStaticMarkup`). `show` is `datetime` (default) | `date` | `short` (no year, for chips) |
-  `day` (a date field's calendar day: the API's `2026-11-30T00:00:00Z` stays Nov 30 in every zone) |
+  `day` (a date field's calendar day: the API's `2026-11-30T00:00:00Z` stays Nov 30 in every zone,
+  and any other instant is the company's day, the rule the server uses; `fieldDayOf` in `kit/days.ts`) |
   `time` | `relative` ("5 min. ago" within a week, the date and time beyond) | `age` ("12 days",
   kept current on the shared clock). Entity date and datetime cells render through it (a
   date field with `show="day"`, so its cell, CSV, and tooltip keep the written calendar day). Never show

@@ -31,12 +31,13 @@ func New(pool db.Pool) *Port {
 
 var _ plugincaps.CatalogStockFactsPort = (*Port)(nil)
 
-// ProductTrackingQuery loads serial/batch flags for a batch of product/variant
+// ProductTrackingQuery loads the name and serial/batch flags for a batch of product/variant
 // keys in one statement.
 const ProductTrackingQuery = `
 	SELECT k.product_id, k.variant_id,
 		COALESCE(p.track_serial_numbers, false) OR COALESCE(v.track_serial_numbers, false),
-		COALESCE(p.track_batches, false) OR COALESCE(v.track_batches, false)
+		COALESCE(p.track_batches, false) OR COALESCE(v.track_batches, false),
+		COALESCE(p.name, '')
 	FROM unnest($3::text[], $4::text[]) AS k(product_id, variant_id)
 	JOIN products p ON p.id = k.product_id AND p.tenant_id::text = $1 AND p.company_id = $2
 	LEFT JOIN product_variants v ON v.id = NULLIF(k.variant_id, '') AND v.product_id = p.id`
@@ -66,7 +67,7 @@ func (p *Port) ProductTracking(ctx context.Context, tenantID, companyID string, 
 	for rows.Next() {
 		var k plugincaps.TrackingKey
 		var t plugincaps.TrackingFlags
-		if err := rows.Scan(&k.ProductID, &k.VariantID, &t.Serial, &t.Batch); err != nil {
+		if err := rows.Scan(&k.ProductID, &k.VariantID, &t.Serial, &t.Batch, &t.Name); err != nil {
 			return nil, fmt.Errorf("load product tracking: %w", err)
 		}
 		out[k] = t

@@ -304,7 +304,7 @@ func (s *postgresGoodsReceiptStore) ProductTracking(ctx context.Context, scope r
 		return nil, err
 	}
 	for k, t := range flags {
-		out[productKey{ProductID: k.ProductID, VariantID: k.VariantID}] = lineTracking{Serial: t.Serial, Batch: t.Batch}
+		out[productKey{ProductID: k.ProductID, VariantID: k.VariantID}] = lineTracking{Serial: t.Serial, Batch: t.Batch, Name: t.Name}
 	}
 	return out, nil
 }
