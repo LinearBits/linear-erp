@@ -28,14 +28,15 @@ type returnCostLine = saleCOGSLine
 
 // returnJournalLines mirrors the POS sale journal for the returned share:
 //
-//	Dr revenue for the refunded value before tax (the restocking fee stays revenue)
+//	Dr service charge income for a service charge given back
+//	Dr revenue for the rest of the refunded value before tax (the restocking fee stays revenue)
 //	Dr tax payable for the refunded tax
 //	Cr each refund tender's account (cash drawer, card clearing, receivable, ...)
 //	Dr inventory / Cr COGS at the original cost for lines put back in stock
 //
 // Tenders are rounded to the sale currency's minor units (decimals) and
 // revenue takes the rounding, as in the sale.
-func returnJournalLines(number string, decimals int, tax float64, tenders []returnRefundTender, restocked []returnCostLine) []plugincaps.JournalLine {
+func returnJournalLines(number string, decimals int, tax, serviceCharge float64, tenders []returnRefundTender, restocked []returnCostLine) []plugincaps.JournalLine {
 	desc := "POS return " + number
 	var lines []plugincaps.JournalLine
 	byAccount := map[string]float64{}
@@ -56,7 +57,11 @@ func returnJournalLines(number string, decimals int, tax float64, tenders []retu
 	credits = money.Round(credits, decimals)
 	if credits > 0 {
 		tax = math.Min(money.Round(math.Max(tax, 0), decimals), credits)
-		if revenue := money.Round(credits-tax, decimals); revenue > 0 {
+		serviceCharge = math.Min(money.Round(math.Max(serviceCharge, 0), decimals), money.Round(credits-tax, decimals))
+		if serviceCharge > 0 {
+			lines = append(lines, plugincaps.JournalLine{AccountID: saleAcctServiceCharge, Debit: serviceCharge, Description: desc + " (service charge)"})
+		}
+		if revenue := money.Round(credits-tax-serviceCharge, decimals); revenue > 0 {
 			lines = append(lines, plugincaps.JournalLine{AccountID: saleAcctRevenue, Debit: revenue, Description: desc})
 		}
 		if tax > 0 {
@@ -79,6 +84,24 @@ func returnJournalLines(number string, decimals int, tax float64, tenders []retu
 	return lines
 }
 
+// returnedServiceCharge is what the return gives back of the sale's service
+// charge, before tax: the sale booked it as income of its own.
+func returnedServiceCharge(saleRow map[string]any, validated []plugincaps.ValidatedReturnItem) float64 {
+	charges := map[string]bool{}
+	for _, raw := range conv.ExtractItems(saleRow["items"]) {
+		if m, ok := raw.(map[string]any); ok && conv.ToBool(m["is_service_charge"]) {
+			charges[crud.Stringify(m["product_id"])] = true
+		}
+	}
+	var net float64
+	for _, v := range validated {
+		if charges[v.ProductID] {
+			net += v.Subtotal
+		}
+	}
+	return net
+}
+
 // postReturnJournal posts the return's journal through finance's single
 // posting path inside the caller's transaction, idempotent per return (dedupe
 // key "return:<id>"). strict (a return made at the till now): when the
@@ -90,12 +113,12 @@ func (s *DefaultService) postReturnJournal(
 	ctx context.Context,
 	companyID, returnID, number string,
 	decimals int,
-	tax float64,
+	tax, serviceCharge float64,
 	tenders []returnRefundTender,
 	restocked []returnCostLine,
 	strict bool,
 ) (string, error) {
-	lines := returnJournalLines(number, decimals, tax, tenders, restocked)
+	lines := returnJournalLines(number, decimals, tax, serviceCharge, tenders, restocked)
 	if len(lines) == 0 {
 		return "none", nil
 	}

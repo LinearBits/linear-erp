@@ -242,6 +242,9 @@ func TestPOSServiceChargeIntegration(t *testing.T) {
 		if out.NetRefund != 9.45 || out.JournalStatus != "posted" {
 			t.Fatalf("return = %+v, want 9.45 back", out)
 		}
+		if posted, want := journal("return:"+out.ReturnID), (map[string]float64{"1000": -9.45, "2200": 0.45, "4110": 9}); !maps.Equal(posted, want) {
+			t.Fatalf("return journal = %v, want %v: the charge comes back out of its own income account", posted, want)
+		}
 		if _, err := returner.ProcessReturn(scoped, request()); err == nil {
 			t.Fatal("the service charge was refunded twice")
 		}

@@ -48,7 +48,7 @@ func TestSaleAndReturnJournals_RelieveEachProductsInventoryAccount(t *testing.T)
 		}
 	}
 
-	debit, credit, got = journalTotals(returnJournalLines("R-9", 2, 0, []returnRefundTender{{Method: "cash", Amount: 100}}, cogs))
+	debit, credit, got = journalTotals(returnJournalLines("R-9", 2, 0, 0, []returnRefundTender{{Method: "cash", Amount: 100}}, cogs))
 	if debit != credit || got[saleAcctCOGS] != -56 {
 		t.Fatalf("return journal unbalanced or COGS wrong: %v/%v %v", debit, credit, got)
 	}
