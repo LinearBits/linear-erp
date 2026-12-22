@@ -14,13 +14,15 @@ describe('received deliveries and their landed costs', () => {
   it('asks which of the listed receipts have costs, however old the allocation is', async () => {
     listEntities.mockResolvedValueOnce(page([{ id: 'r1' }, { id: 'r2' }], 2)).mockResolvedValueOnce(
       page([
-        { id: 'lc1', goods_receipt_id: 'r2' },
-        { id: 'lc2', goods_receipt_id: 'r2' },
+        { id: 'lc1', goods_receipt_id: 'r2', total_cost: '30.5', status: 'allocated' },
+        { id: 'lc2', goods_receipt_id: 'r2', total_cost: 20, status: 'allocated' },
+        { id: 'lc3', goods_receipt_id: 'r2', total_cost: 9, status: 'reversed' },
+        { id: 'lc4', goods_receipt_id: 'r1', total_cost: 9, status: 'reversed' },
       ]),
     );
     const receipts = await loadLandedReceipts(signal);
     expect(receipts.items.map((r) => r.id)).toEqual(['r1', 'r2']);
-    expect(receipts.allocated).toEqual(['r2']);
+    expect([...receipts.costs]).toEqual([['r2', { count: 2, total: 50.5 }]]);
     expect(listEntities).toHaveBeenLastCalledWith(
       'LandedCost',
       expect.objectContaining({ filter: { goods_receipt_id: { $in: ['r1', 'r2'] } } }),
@@ -29,7 +31,7 @@ describe('received deliveries and their landed costs', () => {
 
   it('asks for no allocations when nothing was received', async () => {
     listEntities.mockResolvedValueOnce(page([]));
-    expect(await loadLandedReceipts(signal)).toEqual({ items: [], total: 0, allocated: [] });
+    expect(await loadLandedReceipts(signal)).toEqual({ items: [], total: 0, costs: new Map() });
     expect(listEntities).toHaveBeenCalledTimes(1);
   });
 });

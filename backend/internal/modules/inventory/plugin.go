@@ -81,7 +81,7 @@ var inventoryManifest = pluginkit.New("inventory").
 		"expiry_date", "product_id", "quantity", "batch_number", "status",
 	}, []string{"expiry_date"}).
 	WithEntityLifecycle([]string{"active", "depleted", "on_hold"}, "active", []string{"product_id"}).
-	// allocateLandedCosts writes one allocation per received goods receipt.
+	// allocateLandedCosts writes an allocation per bill of a received goods receipt.
 	// The entity is read-only. A generic write cannot change the amount.
 	EntityWithListPolicy("landedcost", "landed_costs", pluginkit.FlagStandardIsolation, []string{"goods_receipt_id"}, nil).
 	WithEntityReadOnly().
@@ -126,8 +126,9 @@ var inventoryManifest = pluginkit.New("inventory").
 	Perm("stocklevel", "view", "edit").
 	Perm("stockmovement", "view").
 	Perm("batch", "view", "edit").
-	// allocateLandedCosts capitalises costs into product cost and posts their journal.
-	Perm("landedcost", "view", "create").
+	// allocateLandedCosts capitalises costs into product cost and posts their
+	// journal; reverseLandedCost takes one back.
+	Perm("landedcost", "view", "create", "void").
 	// The cost reports (stock valuation, cost of goods sold): the grant of
 	// their pages, kept apart from stock viewing so a clerk does not read cost.
 	Perm("inventory_reports", "view", "export").
@@ -152,6 +153,7 @@ var inventoryManifest = pluginkit.New("inventory").
 		"getCOGSReport",
 		"getStockValueAsOf",
 		"allocateLandedCosts",
+		"reverseLandedCost",
 		"listRefusedStockPostings",
 		"retryRefusedStockPosting",
 		"dismissRefusedStockPosting",

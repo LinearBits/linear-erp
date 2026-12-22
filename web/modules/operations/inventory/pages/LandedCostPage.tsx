@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Plus, Receipt } from 'lucide-react';
-import { Btn, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
+import { Btn, Chip, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
-import { formatCount, formatList, formatMoney, showingOf } from '@erp/kit/format';
+import { countOf, formatCount, formatList, formatMoney, showingOf } from '@erp/kit/format';
 import { sortRowsBy } from '@erp/kit/sort';
 import { num, str } from '@erp/kit/supplyStock';
 import { listEntities } from '@erp-platform/api/client';
@@ -30,6 +30,7 @@ import {
 } from '../lib/landedCost';
 import { loadLandedReceipts } from '../lib/landedCostReads';
 import { AllocationDetail } from './LandedCostDetail';
+import { ReversedNotice, ReverseLandedCostForm } from './LandedCostReverse';
 import { AllocateSheet, dateOf } from './LandedCostSheets';
 
 const SAMPLE = 200;
@@ -39,13 +40,18 @@ interface AllocationRow {
   readonly receiptId: string;
   readonly total: number;
   readonly createdAt: string;
+  readonly reference: string;
+  readonly reversed: boolean;
+  readonly reversedAt: string;
+  readonly reversalReason: string;
   readonly detail: LandedCostDetail;
 }
 
 /**
  * `/erp/inventory/landed-costs`: freight, duty and other costs of a received
  * delivery spread over its lines and capitalised into the items' cost
- * (linear-erp `LandedCostCrudContent`, inventory `allocateLandedCosts`).
+ * (inventory `allocateLandedCosts`), one per bill, and taken back when wrong
+ * (`reverseLandedCost`).
  */
 export default function LandedCostPage() {
   const can = useErpCan();
@@ -53,7 +59,12 @@ export default function LandedCostPage() {
   const money = (value: number) => formatMoney(value, currency);
   const [preselect, setPreselect] = useQueryParam('receipt', '');
   const [allocating, setAllocating] = useState(preselect !== '');
-  const [selected, setSelected] = useState<AllocationRow | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [reversing, setReversing] = useState(false);
+  const select = (row: AllocationRow | null) => {
+    setSelectedId(row?.id ?? null);
+    setReversing(false);
+  };
   const [sort, setSort] = useState<string | undefined>(undefined);
   const canAllocate = can('landedcost:create');
 
@@ -61,7 +72,17 @@ export default function LandedCostPage() {
     listEntities('LandedCost', {
       size: SAMPLE,
       sort: '-created_at',
-      fields: ['id', 'goods_receipt_id', 'total_cost', 'status', 'raw_payload', 'created_at'],
+      fields: [
+        'id',
+        'goods_receipt_id',
+        'total_cost',
+        'status',
+        'bill_reference',
+        'reversed_at',
+        'reversal_reason',
+        'raw_payload',
+        'created_at',
+      ],
       signal,
     }),
   );
@@ -74,6 +95,10 @@ export default function LandedCostPage() {
         receiptId: str(r['goods_receipt_id']),
         total: num(r['total_cost']),
         createdAt: str(r['created_at']),
+        reference: str(r['bill_reference']),
+        reversed: str(r['status']) === 'reversed',
+        reversedAt: str(r['reversed_at']),
+        reversalReason: str(r['reversal_reason']),
         detail: readLandedCostDetail(r['raw_payload']),
       })),
     [costs.data],
@@ -82,14 +107,14 @@ export default function LandedCostPage() {
     () => new Map((receipts.data?.items ?? []).map((r) => [String(r.id), r])),
     [receipts.data],
   );
-  const open = useMemo(() => {
-    const allocated = new Set([
-      ...rows.map((r) => r.receiptId),
-      ...(receipts.data?.allocated ?? []),
-    ]);
-    return (receipts.data?.items ?? []).filter((r) => !allocated.has(String(r.id)));
-  }, [rows, receipts.data]);
-  const totalLanded = useMemo(() => rows.reduce((s, r) => s + r.total, 0), [rows]);
+  const selected = rows.find((r) => r.id === selectedId) ?? null;
+  const received = receipts.data?.items ?? [];
+  const open = useMemo(
+    () => (receipts.data?.items ?? []).filter((r) => !receipts.data?.costs.has(String(r.id))),
+    [receipts.data],
+  );
+  const landed = useMemo(() => rows.filter((r) => !r.reversed), [rows]);
+  const totalLanded = useMemo(() => landed.reduce((s, r) => s + r.total, 0), [landed]);
   const sampled = (costs.data?.total ?? 0) > rows.length;
   const receiptField = (row: AllocationRow, field: string) =>
     str(receiptById.get(row.receiptId)?.[field]);
@@ -104,7 +129,7 @@ export default function LandedCostPage() {
       }),
     [rows, sort, receiptById],
   );
-  const { activeKey } = useListCursor(sortedRows, (r) => r.id, { onOpen: setSelected });
+  const { activeKey } = useListCursor(sortedRows, (r) => r.id, { onOpen: select });
 
   const closeAllocate = () => {
     setAllocating(false);
@@ -131,10 +156,19 @@ export default function LandedCostPage() {
     {
       key: 'costs',
       header: 'Costs',
-      render: (r) =>
-        r.detail.costs.length
-          ? formatList([...new Set(r.detail.costs.map((c) => costTypeLabel(c.type)))])
-          : '—',
+      render: (r) => (
+        <span className="flex flex-wrap items-center gap-1.5">
+          {r.detail.costs.length
+            ? formatList([...new Set(r.detail.costs.map((c) => costTypeLabel(c.type)))])
+            : '—'}
+          {r.reference && <span className="text-ink3">{r.reference}</span>}
+          {r.reversed && (
+            <Chip tone="warn" icon={null}>
+              Reversed
+            </Chip>
+          )}
+        </span>
+      ),
     },
     {
       key: 'method',
@@ -154,7 +188,13 @@ export default function LandedCostPage() {
       header: 'Total',
       align: 'right',
       sortable: true,
-      render: (r) => <span className="erp-num font-medium text-ink">{money(r.total)}</span>,
+      render: (r) => (
+        <span
+          className={cn('erp-num font-medium', r.reversed ? 'text-ink3 line-through' : 'text-ink')}
+        >
+          {money(r.total)}
+        </span>
+      ),
     },
   ];
 
@@ -182,7 +222,7 @@ export default function LandedCostPage() {
           {canAllocate && (
             <NewButton
               label="Allocate costs"
-              disabled={open.length === 0}
+              disabled={received.length === 0}
               onClick={() => setAllocating(true)}
             />
           )}
@@ -218,7 +258,7 @@ export default function LandedCostPage() {
             <StatTile
               label="Allocations"
               value={formatCount(costs.data.total ?? rows.length)}
-              hint="One per receipt"
+              hint={`On ${countOf(new Set(landed.map((r) => r.receiptId)).size, 'receipt')}`}
             />
             <StatTile
               label="Total landed"
@@ -292,7 +332,7 @@ export default function LandedCostPage() {
               loading={!costs.data || (rows.length === 0 && !receipts.data && !receipts.error)}
               sort={sort}
               onSort={setSort}
-              onRowActivate={setSelected}
+              onRowActivate={select}
               activeKey={activeKey}
               footer={
                 rows.length > 1 ? (
@@ -336,7 +376,8 @@ export default function LandedCostPage() {
           key={preselect || 'new'}
           open
           onClose={closeAllocate}
-          receipts={open}
+          receipts={received}
+          costs={receipts.data.costs}
           initialReceipt={preselect}
           currency={currency}
         />
@@ -344,17 +385,57 @@ export default function LandedCostPage() {
 
       <Sheet
         open={selected !== null}
-        onClose={() => setSelected(null)}
+        onClose={() => select(null)}
         title={str(receiptById.get(selected?.receiptId ?? '')?.['receipt_number']) || 'Landed cost'}
         subtitle={
           selected
             ? `${methodLabel(selected.detail.method)} · ${dateOf(selected.createdAt)}`
             : undefined
         }
+        footer={
+          selected && !reversing ? (
+            <>
+              {can('landedcost:void') && !selected.reversed && (
+                <Btn variant="quiet" onClick={() => setReversing(true)}>
+                  Reverse
+                </Btn>
+              )}
+              {canAllocate && receiptById.has(selected.receiptId) && (
+                <Btn
+                  variant="primary"
+                  onClick={() => {
+                    setPreselect(selected.receiptId);
+                    setAllocating(true);
+                    select(null);
+                  }}
+                >
+                  Add another cost
+                </Btn>
+              )}
+            </>
+          ) : undefined
+        }
       >
         {selected && (
           <PanelBoundary what="this allocation" resetKeys={[selected.id]} bare>
-            <AllocationDetail detail={selected.detail} total={selected.total} money={money} />
+            <AllocationDetail
+              detail={selected.detail}
+              total={selected.total}
+              reference={selected.reference}
+              money={money}
+              notice={
+                selected.reversed ? (
+                  <ReversedNotice at={selected.reversedAt} reason={selected.reversalReason} />
+                ) : reversing ? (
+                  <ReverseLandedCostForm
+                    key={selected.id}
+                    id={selected.id}
+                    money={money}
+                    onClose={() => setReversing(false)}
+                  />
+                ) : undefined
+              }
+            />
           </PanelBoundary>
         )}
       </Sheet>

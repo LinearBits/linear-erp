@@ -279,9 +279,15 @@ type CreateStockTransferLine struct {
 // AllocateLandedCostsRequest spreads freight, duty and other costs of a goods
 // receipt over its lines and capitalises them into the products' cost.
 type AllocateLandedCostsRequest struct {
+	// ID is the client's id for the landed cost (a UUID), kept across retries:
+	// a retry of one already recorded returns it instead of a second. A receipt
+	// takes a further landed cost only under an id of its own.
+	ID               string           `json:"id,omitempty"`
 	GoodsReceiptID   string           `json:"goods_receipt_id"`
 	AllocationMethod string           `json:"allocation_method,omitempty"` // by_value (default), by_quantity, by_weight, by_volume
 	Costs            []LandedCostLine `json:"costs"`
+	// BillReference is the number of the carrier's or customs bill.
+	BillReference string `json:"bill_reference,omitempty"`
 }
 
 type LandedCostLine struct {
@@ -305,6 +311,22 @@ type LandedCostAllocation struct {
 	PerUnitLandedCost float64 `json:"per_unit_landed_cost"`
 	AllocationRatio   float64 `json:"allocation_ratio"`
 	Capitalized       bool    `json:"capitalized"`
+}
+
+// ReverseLandedCostRequest takes an allocated landed cost back out of the books.
+type ReverseLandedCostRequest struct {
+	ID     string `json:"id"`
+	Reason string `json:"reason"`
+}
+
+type ReverseLandedCostResponse struct {
+	ID        string  `json:"id"`
+	Status    string  `json:"status"`
+	TotalCost float64 `json:"total_cost"`
+	// FromStock left the value of the stock still on hand; FromCostOfSales is
+	// the rest, of goods already sold.
+	FromStock       float64 `json:"from_stock"`
+	FromCostOfSales float64 `json:"from_cost_of_sales"`
 }
 
 // ListRefusedStockPostingsRequest lists the company's open refused stock postings.

@@ -251,7 +251,7 @@ func inventoryManagerRole() *RolePermissions {
 			"stockmovement":    crudWithDelete,
 			"stockadjustment":  crud,
 			"stockcount":       mergeActions(crudWithDelete, ActionApprove),
-			"landedcost":       {ActionView: true, ActionCreate: true},
+			"landedcost":       {ActionView: true, ActionCreate: true, ActionVoid: true},
 			"goodsreceipt":     crudWithDelete,
 			"purchaseorder":    mergeActions(crudWithDelete, ActionApprove, ActionReceive),
 			"rfq":              crudWithDelete,

@@ -320,6 +320,8 @@ const fixtures = (): Record<string, Read> => ({
           id: 'lc1',
           goods_receipt_id: 'r1',
           total_cost: 50,
+          status: 'allocated',
+          bill_reference: 'BL-7',
           raw_payload: {
             method: 'by_value',
             costs: [
@@ -334,6 +336,9 @@ const fixtures = (): Record<string, Read> => ({
           id: 'lc2',
           goods_receipt_id: 'r3',
           total_cost: 25,
+          status: 'reversed',
+          reversed_at: '2026-11-23T10:00:00Z',
+          reversal_reason: 'Wrong receipt',
           raw_payload: { method: 'by_quantity', costs: [], allocations: [] },
           created_at: '2026-11-22T10:00:00Z',
         },
@@ -365,6 +370,7 @@ const fixtures = (): Record<string, Read> => ({
         },
       ],
       total: 3,
+      costs: new Map([['r1', { count: 1, total: 50 }]]),
     },
     error: null,
   },
@@ -1147,7 +1153,10 @@ describe('LandedCostPage', () => {
   it('does not offer a receipt whose costs are older than the allocations listed', () => {
     const read = reads['entity:GoodsReceipt:landed'];
     reads['entity:GoodsReceipt:landed'] = {
-      data: { ...(read?.data as Record<string, unknown>), allocated: ['r2'] },
+      data: {
+        ...(read?.data as Record<string, unknown>),
+        costs: new Map(['r1', 'r2', 'r3'].map((id) => [id, { count: 1, total: 5 }])),
+      },
       error: null,
     };
     show(LandedCostPage, '/erp/inventory/landed-costs');
@@ -1156,7 +1165,74 @@ describe('LandedCostPage', () => {
         name: 'Received deliveries without landed costs',
       }),
     ).toBeNull();
-    expect(screen.getByRole('button', { name: 'Allocate costs' })).toHaveProperty('disabled', true);
+  });
+
+  it('adds a later bill to a receipt that has one, under one id for its retries', async () => {
+    callErpFunction.mockRejectedValueOnce(new Error('Connection lost'));
+    show(LandedCostPage, '/erp/inventory/landed-costs');
+    fireEvent.click(screen.getByText('GR-1'));
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'GR-1' })).getByRole('button', {
+        name: 'Add another cost',
+      }),
+    );
+    const sheet = screen.getByRole('dialog', { name: 'Allocate landed costs' });
+    expect(within(sheet).getByText(/already carries 1 landed cost, \$50\.00 in all/)).toBeTruthy();
+    fireEvent.change(within(sheet).getByRole('spinbutton', { name: 'Cost 1 amount' }), {
+      target: { value: '12' },
+    });
+    fireEvent.change(within(sheet).getByLabelText(/Bill number/), { target: { value: 'C-9' } });
+    const form = sheet.querySelector('form');
+    if (!form) throw new Error('no form');
+    fireEvent.submit(form);
+    await within(sheet).findByText('Connection lost');
+    callErpFunction.mockResolvedValueOnce({ method: 'by_value', costs: [], allocations: [] });
+    fireEvent.submit(form);
+    await waitFor(() => expect(callErpFunction).toHaveBeenCalledTimes(2));
+    const [first, second] = callErpFunction.mock.calls;
+    expect(first).toEqual(second);
+    expect(first?.[1]).toMatchObject({ goods_receipt_id: 'r1', bill_reference: 'C-9' });
+    expect(first?.[1]).toHaveProperty('id', expect.stringMatching(/^[0-9a-f-]{36}$/));
+  });
+
+  it('reverses a landed cost with a reason', async () => {
+    callErpFunction.mockResolvedValueOnce({ from_stock: 30, from_cost_of_sales: 20 });
+    show(LandedCostPage, '/erp/inventory/landed-costs');
+    fireEvent.click(screen.getByText('GR-1'));
+    const sheet = screen.getByRole('dialog', { name: 'GR-1' });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Reverse' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Reverse landed cost' }));
+    expect(within(sheet).getByText('Say why it is reversed.')).toBeTruthy();
+    expect(callErpFunction).not.toHaveBeenCalled();
+    fireEvent.change(within(sheet).getByRole('textbox', { name: /Reason/ }), {
+      target: { value: 'Typed twice' },
+    });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Reverse landed cost' }));
+    await waitFor(() =>
+      expect(callErpFunction).toHaveBeenCalledWith('reverseLandedCost', {
+        id: 'lc1',
+        reason: 'Typed twice',
+      }),
+    );
+  });
+
+  it('keeps a reversed cost in the list, out of the total, and not reversible again', () => {
+    show(LandedCostPage, '/erp/inventory/landed-costs');
+    expect(screen.getByText('Reversed')).toBeTruthy();
+    expect(screen.getAllByText('$50.00').length).toBeGreaterThan(1);
+    expect(screen.queryByText('$75.00')).toBeNull();
+    const table = screen.getByRole('table', { name: 'Landed cost allocations' });
+    fireEvent.click(within(table).getByText('GR-3'));
+    const sheet = screen.getByRole('dialog', { name: 'GR-3' });
+    expect(within(sheet).getByText(/Wrong receipt/)).toBeTruthy();
+    expect(within(sheet).queryByRole('button', { name: 'Reverse' })).toBeNull();
+  });
+
+  it('offers no reversal without the permission', () => {
+    denied.add('landedcost:void');
+    show(LandedCostPage, '/erp/inventory/landed-costs');
+    fireEvent.click(screen.getByText('GR-1'));
+    expect(screen.queryByRole('button', { name: 'Reverse' })).toBeNull();
   });
 
   it('asks before dropping a typed cost', () => {

@@ -327,13 +327,24 @@ func (s *DefaultService) AllocateLandedCosts(
 ) (*types.AllocateLandedCostsResponse, error) {
 	out, err := traceCall(ctx, "AllocateLandedCosts", req, s.landedCost.AllocateLandedCosts)
 	if err == nil {
-		// The allocation raised average costs: the hub's cached stock value
-		// is stale.
-		if resolved, scopeErr := tenant.ResolveScope(ctx, "", ""); scopeErr == nil {
-			s.invalidateHubStatsCache(ctx, resolved.TenantID, resolved.CompanyID)
-		}
+		s.landedCostsChanged(ctx)
 	}
 	return out, err
+}
+
+func (s *DefaultService) ReverseLandedCost(ctx context.Context, req types.ReverseLandedCostRequest) (*types.ReverseLandedCostResponse, error) {
+	out, err := traceCall(ctx, "ReverseLandedCost", req, s.landedCost.ReverseLandedCost)
+	if err == nil {
+		s.landedCostsChanged(ctx)
+	}
+	return out, err
+}
+
+// landedCostsChanged drops the hub's cached stock value: average costs moved.
+func (s *DefaultService) landedCostsChanged(ctx context.Context) {
+	if resolved, err := tenant.ResolveScope(ctx, "", ""); err == nil {
+		s.invalidateHubStatsCache(ctx, resolved.TenantID, resolved.CompanyID)
+	}
 }
 
 // refuseWarehouseInUse refuses to take a warehouse out of use (archive,

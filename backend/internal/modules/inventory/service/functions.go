@@ -95,6 +95,9 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 	functions.RegisterTyped(registry, "allocateLandedCosts", func(ctx context.Context, req types.AllocateLandedCostsRequest) (any, error) {
 		return svc.AllocateLandedCosts(ctx, req)
 	}, functions.WithPermission("landedcost", plugincaps.ActionCreate))
+	functions.RegisterTyped(registry, "reverseLandedCost", func(ctx context.Context, req types.ReverseLandedCostRequest) (any, error) {
+		return svc.ReverseLandedCost(ctx, req)
+	}, functions.WithPermission("landedcost", plugincaps.ActionVoid))
 
 	// An invoice's deferred stock movement inventory refused stays listed
 	// until it is retried or dismissed (refused_stock.go).

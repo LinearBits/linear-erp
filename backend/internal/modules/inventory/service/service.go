@@ -87,4 +87,5 @@ type Service interface {
 	GetCOGSReport(ctx context.Context, req types.GetCOGSReportRequest) (*types.GetCOGSReportResponse, error)
 
 	AllocateLandedCosts(ctx context.Context, req types.AllocateLandedCostsRequest) (*types.AllocateLandedCostsResponse, error)
+	ReverseLandedCost(ctx context.Context, req types.ReverseLandedCostRequest) (*types.ReverseLandedCostResponse, error)
 }

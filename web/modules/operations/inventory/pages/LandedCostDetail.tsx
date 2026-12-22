@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Chip, chromeText, cn, EmptyState } from '@linearbits/sdk/ui';
 import { ErpStack } from '@erp/components/PageKit';
 import { costTypeLabel, type LandedCostDetail } from '../lib/landedCost';
@@ -7,16 +8,23 @@ import { AllocationTable } from './LandedCostSheets';
 export function AllocationDetail({
   detail,
   total,
+  reference,
   money,
+  notice,
 }: {
   readonly detail: LandedCostDetail;
   readonly total: number;
+  readonly reference: string;
   readonly money: (n: number) => string;
+  /** Shown first: that the allocation was reversed, or the form that reverses it. */
+  readonly notice?: ReactNode;
 }) {
   return (
     <ErpStack>
+      {notice}
       <section aria-label="Costs" className="flex flex-col gap-1">
         <h3 className={cn(chromeText.sm, 'font-semibold text-ink')}>Costs</h3>
+        {reference && <p className={cn(chromeText.xs, 'text-ink3')}>{`Bill ${reference}`}</p>}
         {detail.costs.length === 0 ? (
           <EmptyState title="No cost lines were recorded" />
         ) : (

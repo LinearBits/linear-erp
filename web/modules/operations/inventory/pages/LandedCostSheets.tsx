@@ -36,6 +36,7 @@ import {
   type LandedCostMethod,
   type LandedCostType,
 } from '../lib/landedCost';
+import type { ReceiptCosts } from '../lib/landedCostReads';
 
 /** A day for display ("—" when it does not parse). */
 export const dateOf = (value: string) => formatDate(value) || '—';
@@ -120,12 +121,15 @@ export function AllocateSheet({
   open,
   onClose,
   receipts,
+  costs,
   initialReceipt,
   currency,
 }: {
   readonly open: boolean;
   readonly onClose: () => void;
   readonly receipts: readonly ErpRecord[];
+  /** The landed costs each receipt already carries. */
+  readonly costs: ReadonlyMap<string, ReceiptCosts>;
   readonly initialReceipt: string;
   readonly currency: string | undefined;
 }) {
@@ -137,8 +141,10 @@ export function AllocateSheet({
   const [draft, setDraft] = useState<KeyedDraft>(() => ({
     receiptId: startReceipt,
     method: 'by_value',
+    reference: '',
     lines: [blankLine()],
   }));
+  const attempt = useRef(crypto.randomUUID());
   const [error, setError] = useState<string | null>(null);
   const [badLine, setBadLine] = useState<number | null>(null);
   const [failedTries, setFailedTries] = useState(0);
@@ -147,6 +153,9 @@ export function AllocateSheet({
   const [doneLabel, setDoneLabel] = useState('');
   const total = draftTotal(draft.lines);
   const receipt = receipts.find((r) => r.id === draft.receiptId);
+  const already = costs.get(draft.receiptId);
+  const waiting = receipts.filter((r) => !costs.has(String(r.id)));
+  const costed = receipts.filter((r) => costs.has(String(r.id)));
   const errorId = useId();
   const formRef = useRef<HTMLElement>(null);
   const addCostRef = useRef<HTMLButtonElement>(null);
@@ -156,6 +165,7 @@ export function AllocateSheet({
     !result &&
     (draft.receiptId !== startReceipt ||
       draft.method !== 'by_value' ||
+      draft.reference.trim() !== '' ||
       draft.lines.length > 1 ||
       draft.lines.some(hasContent));
   const { guard, prompt } = useUnsavedChanges(dirty);
@@ -208,10 +218,14 @@ export function AllocateSheet({
     setError(null);
     setBadLine(null);
     try {
-      const response = await callErpFunction<unknown>('allocateLandedCosts', { ...built.payload });
+      const response = await callErpFunction<unknown>('allocateLandedCosts', {
+        id: attempt.current,
+        ...built.payload,
+      });
       setDoneLabel(str(receipt?.['receipt_number']) || 'Receipt');
       setResult(readLandedCostDetail(response));
       invalidateErpResources('entity:LandedCost:');
+      invalidateErpResources('entity:GoodsReceipt:landed');
       refreshStock();
       toast.push('Landed costs allocated', 'success');
     } catch (err) {
@@ -230,7 +244,7 @@ export function AllocateSheet({
         subtitle={
           result
             ? `${doneLabel} · ${methodLabel(result.method)}`
-            : 'Capitalised into the received items’ average cost and posted to the books. Once per receipt.'
+            : 'Capitalised into the received items’ average cost and posted to the books. Add each bill when it arrives.'
         }
         footer={
           result ? (
@@ -272,18 +286,40 @@ export function AllocateSheet({
                 onChange={(e) => setDraft((d) => ({ ...d, receiptId: e.target.value }))}
               >
                 <option value="">Choose a received delivery…</option>
-                {receipts.map((r) => (
-                  <option key={String(r.id)} value={String(r.id)}>
-                    {[
-                      str(r['receipt_number']) || 'Receipt',
-                      str(r['supplier_name']),
-                      dateOf(str(r['received_at'])),
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </option>
-                ))}
+                {[
+                  { label: 'No landed costs yet', list: waiting },
+                  { label: 'With landed costs', list: costed },
+                ].map(
+                  (group) =>
+                    group.list.length > 0 && (
+                      <optgroup key={group.label} label={group.label}>
+                        {group.list.map((r) => (
+                          <option key={String(r.id)} value={String(r.id)}>
+                            {[
+                              str(r['receipt_number']) || 'Receipt',
+                              str(r['supplier_name']),
+                              dateOf(str(r['received_at'])),
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ),
+                )}
               </select>
+            </Field>
+            {already && (
+              <p role="status" className={cn(chromeText.xs, 'text-ink3')}>
+                {`This receipt already carries ${countOf(already.count, 'landed cost')}, ${money(already.total)} in all. What you enter here is added to it.`}
+              </p>
+            )}
+            <Field label="Bill number" hint="The carrier’s or customs bill, if you have it.">
+              <TextInput
+                value={draft.reference}
+                maxLength={200}
+                onChange={(e) => setDraft((d) => ({ ...d, reference: e.target.value }))}
+              />
             </Field>
             <Field
               label="Spread the costs"
