@@ -17,6 +17,7 @@ func PluginSpec() entityplugin.Spec {
 		CatalogStatus:    "production",
 		EnabledByDefault: true,
 		Requires: []pluginkit.Capability{
+			plugincaps.CapAuthorization,
 			plugincaps.CapInventoryStock,
 			plugincaps.CapPurchasingReceive,
 			plugincaps.CapInventoryTracking,

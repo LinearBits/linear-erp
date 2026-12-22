@@ -2,6 +2,7 @@ package types
 
 import (
 	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 )
 
@@ -65,6 +66,7 @@ func PluginSpec() entityplugin.Spec {
 				},
 			},
 		},
+		Requires:  []pluginkit.Capability{plugincaps.CapAuthorization},
 		Functions: []string{"publishSchedule", "cancelSchedule", "cancelShift", "getMyShifts", "checkSchedule", "findShiftCover"},
 	}
 }

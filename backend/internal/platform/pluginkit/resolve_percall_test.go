@@ -140,6 +140,9 @@ func TestAuthorizationProxy_FailsClosedWhenUnresolved(t *testing.T) {
 	if got := authz.StripReadRestrictedFields(ctx, "sale", map[string]any{"total": 1}); len(got) != 0 {
 		t.Fatalf("StripReadRestrictedFields = %v, want empty", got)
 	}
+	if !plugincaps.SeesPartOfCompany(ctx, authz, "sale") {
+		t.Fatal("SeesPartOfCompany lets a company-wide figure through without an authorization provider")
+	}
 	filters := authz.ApplyDataScopeToFilters(ctx, "sale", map[string]any{"status": "open"})
 	if filters["id"] != noRecordID || filters["status"] != "open" {
 		t.Fatalf("ApplyDataScopeToFilters = %v, want the match-nothing id", filters)
