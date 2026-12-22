@@ -18,6 +18,7 @@ import (
 	platformemail "github.com/LinearBits/linear-erp/internal/platform/email"
 	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/observability"
 )
 
 // EmbeddedDeps supplies shared host Linear Pad infrastructure when running
@@ -27,6 +28,7 @@ type EmbeddedDeps struct {
 	SessionResolver    platformhttp.SessionClaimsResolver
 	ExternalMailSender platformemail.ExternalSendFunc
 	DomainEventHook    func(ctx context.Context, event events.Event)
+	ErrorReporter      observability.HostReporter
 }
 
 // NewEmbeddedWithDeps initializes the embedded ERP backend wired directly to
@@ -42,9 +44,11 @@ func NewEmbeddedWithDeps(ctx context.Context, cfg platformcfg.Config, edeps Embe
 	if err != nil {
 		return nil, fmt.Errorf("erp infra init: %w", err)
 	}
+	restoreReporter := observability.UseHostReporter(edeps.ErrorReporter)
 	success := false
 	defer func() {
 		if !success {
+			restoreReporter()
 			if infra.RDB != nil {
 				_ = infra.RDB.Close()
 			}
@@ -120,6 +124,7 @@ func NewEmbeddedWithDeps(ctx context.Context, cfg platformcfg.Config, edeps Embe
 		return out
 	}
 	*stack.jobStatusesSlot = jobStatusesFn
+	platformadmin.SetHealthProbes(healthProbes(stack.operations, infra.RDB))
 	platformadmin.SetBackgroundJobsLister(func() []platformadmin.BackgroundJobSnapshot {
 		return platformadmin.Snapshots(jobRunner.Status(), stack.jobHealth.Statuses())
 	})
@@ -133,6 +138,10 @@ func NewEmbeddedWithDeps(ctx context.Context, cfg platformcfg.Config, edeps Embe
 		core.auditPool,
 		stack.impersonationAuditWriter,
 	)
+	closers = append(closers, namedCloser{name: "error_reporter", fn: func(context.Context) error {
+		restoreReporter()
+		return nil
+	}})
 
 	success = true
 	return &Application{
@@ -153,6 +162,7 @@ func NewEmbeddedWithDeps(ctx context.Context, cfg platformcfg.Config, edeps Embe
 		services:       core.services,
 		jwtMgr:         core.jwtMgr,
 		jobStatuses:    jobStatusesFn,
+		operations:     stack.operations,
 		draining:       stack.draining,
 		wsHubCancel:    stack.wsHubCancel,
 	}, nil

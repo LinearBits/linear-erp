@@ -20,7 +20,7 @@ type (
 )
 
 // SyncEmployeeCertification upserts a Learn credential into
-// people.employee_certifications for every active employee linked to
+// employee_certifications for every active employee linked to
 // cert.ProfileID across all ERP workspaces. It is idempotent and returns the
 // number of employee certification records upserted.
 func (r *Runtime) SyncEmployeeCertification(ctx context.Context, cert EmployeeCertificationSync) (int, error) {
@@ -73,8 +73,8 @@ func (r *Runtime) SyncEmployeeCertification(ctx context.Context, cert EmployeeCe
 	}
 	rows, err := r.app.DBPool().Query(bctx, `
 		SELECT DISTINCT e.tenant_id::text, COALESCE(e.company_id, ''), e.id
-		  FROM people.employees e
-		  LEFT JOIN kernel.users u
+		  FROM employees e
+		  LEFT JOIN users u
 		    ON u.tenant_id = e.tenant_id
 		   AND u.deleted_at IS NULL
 		   AND COALESCE(u.status, 'active') = 'active'
@@ -104,7 +104,7 @@ func (r *Runtime) SyncEmployeeCertification(ctx context.Context, cert EmployeeCe
 	for _, l := range links {
 		scoped := tenant.WithScope(ctx, tenant.Scope{TenantID: l.tenantID, CompanyID: l.companyID})
 		_, err := r.app.DBPool().Exec(scoped, `
-			INSERT INTO people.employee_certifications (
+			INSERT INTO employee_certifications (
 				tenant_id, company_id, employee_id, profile_id, credential_id,
 				certification_slug, title, issuer, verification_code,
 				issued_at, expires_at, status, metadata, updated_at
@@ -112,15 +112,15 @@ func (r *Runtime) SyncEmployeeCertification(ctx context.Context, cert EmployeeCe
 			VALUES ($1::uuid, $2, $3, $4::uuid, $5::uuid, $6, $7, $8, $9, $10, $11, $12, $13::jsonb, now())
 			ON CONFLICT (tenant_id, employee_id, certification_slug)
 			DO UPDATE SET
-				profile_id        = COALESCE(EXCLUDED.profile_id, people.employee_certifications.profile_id),
-				credential_id     = COALESCE(EXCLUDED.credential_id, people.employee_certifications.credential_id),
+				profile_id        = COALESCE(EXCLUDED.profile_id, employee_certifications.profile_id),
+				credential_id     = COALESCE(EXCLUDED.credential_id, employee_certifications.credential_id),
 				title             = EXCLUDED.title,
 				issuer            = EXCLUDED.issuer,
-				verification_code = CASE WHEN EXCLUDED.verification_code <> '' THEN EXCLUDED.verification_code ELSE people.employee_certifications.verification_code END,
+				verification_code = CASE WHEN EXCLUDED.verification_code <> '' THEN EXCLUDED.verification_code ELSE employee_certifications.verification_code END,
 				issued_at         = EXCLUDED.issued_at,
 				expires_at        = EXCLUDED.expires_at,
 				status            = EXCLUDED.status,
-				metadata          = people.employee_certifications.metadata || EXCLUDED.metadata,
+				metadata          = employee_certifications.metadata || EXCLUDED.metadata,
 				updated_at        = now()`,
 			l.tenantID, l.companyID, l.employeeID, profileID, credID,
 			slug, title, issuer, strings.TrimSpace(cert.VerificationCode),
@@ -163,10 +163,10 @@ func (r *Runtime) ListEmployeeCertificationsForProfile(ctx context.Context, prof
 		       ec.status,
 		       ec.metadata,
 		       ec.updated_at
-		  FROM people.employee_certifications ec
-		  JOIN kernel.tenants t ON t.id = ec.tenant_id AND t.deleted_at IS NULL
-		  JOIN people.employees e ON e.id = ec.employee_id AND e.tenant_id = ec.tenant_id AND e.deleted_at IS NULL
-		  LEFT JOIN kernel.companies c ON c.id = ec.company_id AND c.tenant_id = ec.tenant_id
+		  FROM employee_certifications ec
+		  JOIN tenants t ON t.id = ec.tenant_id AND t.deleted_at IS NULL
+		  JOIN employees e ON e.id = ec.employee_id AND e.tenant_id = ec.tenant_id AND e.deleted_at IS NULL
+		  LEFT JOIN companies c ON c.id = ec.company_id AND c.tenant_id = ec.tenant_id
 		 WHERE ec.profile_id = $1::uuid
 		 ORDER BY ec.issued_at DESC, ec.title ASC`, profileID)
 	if err != nil {
@@ -207,10 +207,10 @@ func (r *Runtime) ListWorkspaceEmployeeCertifications(ctx context.Context, tenan
 		       ec.status,
 		       ec.metadata,
 		       ec.updated_at
-		  FROM people.employee_certifications ec
-		  JOIN kernel.tenants t ON t.id = ec.tenant_id AND t.deleted_at IS NULL
-		  JOIN people.employees e ON e.id = ec.employee_id AND e.tenant_id = ec.tenant_id AND e.deleted_at IS NULL
-		  LEFT JOIN kernel.companies c ON c.id = ec.company_id AND c.tenant_id = ec.tenant_id
+		  FROM employee_certifications ec
+		  JOIN tenants t ON t.id = ec.tenant_id AND t.deleted_at IS NULL
+		  JOIN employees e ON e.id = ec.employee_id AND e.tenant_id = ec.tenant_id AND e.deleted_at IS NULL
+		  LEFT JOIN companies c ON c.id = ec.company_id AND c.tenant_id = ec.tenant_id
 		 WHERE ($1 = '' OR ec.employee_id = $1)
 		   AND ($2::boolean OR ec.company_id = ANY($3::text[]))
 		 ORDER BY ec.issued_at DESC, ec.title ASC

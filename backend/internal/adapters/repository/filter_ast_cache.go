@@ -41,7 +41,7 @@ func (r *PostgresEntityRepository) compileEntityFilterQuery(
 	filters = restrictTenantlessSetupAdminReads(ctx, entity, filters)
 	filters = normalizeAndScopeEntityFilters(ctx, entity, filters)
 	if r != nil && r.db != nil {
-		if table, err := r.resolveTable(entity); err == nil {
+		if table, err := r.resolveReadTable(entity); err == nil {
 			r.dropUnknownFilterColumns(ctx, table, filters)
 			if err := r.checkJSONPathFilterColumns(ctx, table, filters); err != nil {
 				return "", nil, err

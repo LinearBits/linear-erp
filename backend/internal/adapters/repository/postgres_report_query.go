@@ -293,7 +293,7 @@ func (r *PostgresEntityRepository) QueryReport(ctx context.Context, entity strin
 	if err := validateReadScope(entityKey, tenant.FromContext(ctx)); err != nil {
 		return nil, err
 	}
-	table, err := r.resolveTable(entity)
+	table, err := r.resolveReadTable(entity)
 	if err != nil {
 		return nil, err
 	}

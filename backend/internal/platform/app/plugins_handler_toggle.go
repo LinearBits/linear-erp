@@ -17,6 +17,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	"github.com/LinearBits/linear-erp/internal/domain/events"
+	"github.com/LinearBits/linear-erp/internal/platform/audit"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
@@ -134,6 +135,24 @@ func toggleDesiredState(r *http.Request) (*bool, error) {
 	return desired, nil
 }
 
+// auditToggle records a module switched on or off, for one company or (no
+// companyID) for the whole workspace, on the transaction that switches it.
+func auditToggle(ctx context.Context, tx pgx.Tx, m pluginkit.Manifest, tenantID, companyID string, enabled, changed bool) error {
+	if !changed {
+		return nil
+	}
+	action := "disable"
+	if enabled {
+		action = "enable"
+	}
+	entry := audit.NewEntry(ctx, "Module", m.ID, action)
+	entry.TenantID, entry.CompanyID = tenantID, companyID
+	entry.EntityName = m.Title
+	entry.Severity = audit.SeverityHigh
+	entry.Changes = []audit.ChangeSet{{Field: "enabled", OldValue: !enabled, NewValue: enabled}}
+	return audit.Insert(ctx, tx, entry)
+}
+
 // setPluginState sets plugin id on or off (desired), or flips it (nil): for
 // the caller's company when one is in scope, else tenant-wide. It validates the
 // prospective set, writes the row and its event in one locked transaction,
@@ -169,6 +188,9 @@ func (h *pluginsHandler) setPluginState(ctx context.Context, tenantID, id string
 			var err error
 			newEnabled, stateChanged, err = h.toggleCompanyModule(ctx, tx, tenantID, companyID, moduleID, id, m, desired)
 			if err != nil {
+				return err
+			}
+			if err := auditToggle(ctx, tx, m, tenantID, companyID, newEnabled, stateChanged); err != nil {
 				return err
 			}
 			return h.enqueueToggleEvent(db.ContextWithTx(ctx, tx), tenantID, companyID, id, newEnabled, stateChanged)
@@ -268,6 +290,9 @@ func (h *pluginsHandler) setPluginState(ctx context.Context, tenantID, id string
 				return fmt.Errorf("update tenant module mapping: %w", err)
 			}
 		}
+		if err := auditToggle(ctx, tx, m, tenantID, "", newEnabled, stateChanged); err != nil {
+			return err
+		}
 		return h.enqueueToggleEvent(db.ContextWithTx(ctx, tx), tenantID, "", id, newEnabled, stateChanged)
 	})
 	if txErr != nil {
@@ -295,7 +320,6 @@ func (h *pluginsHandler) setPluginState(ctx context.Context, tenantID, id string
 		)
 	}
 
-	// B3-25: audit log for plugin toggle.
 	logging.DomainEvent(
 		ctx, "pluginkit.toggled",
 		slog.String(logging.FieldModule, "plugin"),

@@ -14,16 +14,16 @@ import (
 // configRaw maps environment variables to scalar types (github.com/caarlos0/env/v11).
 // Durations in [Config] are assembled from minute/second/hour integer fields here.
 type configRaw struct {
-	AppEnv            string `env:"APP_ENV"`
-	AppName           string `env:"APP_NAME"                           envDefault:"linear-erp-backend"`
-	AppBaseDomain     string `env:"APP_BASE_DOMAIN"                    envDefault:"localhost"`
-	MaxOwnedWorkspaces int   `env:"ERP_MAX_OWNED_WORKSPACES"           envDefault:"5"`
-	HTTPPort          string `env:"HTTP_PORT"                          envDefault:"8081"`
-	MTLSEnabled       bool   `env:"MTLS_ENABLED"                       envDefault:"false"`
-	MTLSCertFile      string `env:"MTLS_CERT_FILE"                     envDefault:""`
-	MTLSKeyFile       string `env:"MTLS_KEY_FILE"                      envDefault:""`
-	MTLSClientCAFile  string `env:"MTLS_CLIENT_CA_FILE"                envDefault:""`
-	SPIFFETrustDomain string `env:"SPIFFE_TRUST_DOMAIN"                envDefault:""`
+	AppEnv             string `env:"APP_ENV"`
+	AppName            string `env:"APP_NAME"                           envDefault:"linear-erp-backend"`
+	AppBaseDomain      string `env:"APP_BASE_DOMAIN"                    envDefault:"localhost"`
+	MaxOwnedWorkspaces int    `env:"ERP_MAX_OWNED_WORKSPACES"           envDefault:"5"`
+	HTTPPort           string `env:"HTTP_PORT"                          envDefault:"8081"`
+	MTLSEnabled        bool   `env:"MTLS_ENABLED"                       envDefault:"false"`
+	MTLSCertFile       string `env:"MTLS_CERT_FILE"                     envDefault:""`
+	MTLSKeyFile        string `env:"MTLS_KEY_FILE"                      envDefault:""`
+	MTLSClientCAFile   string `env:"MTLS_CLIENT_CA_FILE"                envDefault:""`
+	SPIFFETrustDomain  string `env:"SPIFFE_TRUST_DOMAIN"                envDefault:""`
 	// The HTTP drain budget; resource close gets another 30s after it. The
 	// default keeps the whole shutdown inside Railway's 60s draining window.
 	ShutdownTimeoutSeconds int `env:"SHUTDOWN_TIMEOUT_SECONDS"           envDefault:"20"`
@@ -166,7 +166,7 @@ type configRaw struct {
 	OutboxPollIntervalMs          int    `env:"OUTBOX_POLL_INTERVAL_MS"            envDefault:"5000"`
 	OutboxBatchSize               int    `env:"OUTBOX_BATCH_SIZE"                  envDefault:"50"`
 	OutboxRetentionHours          int    `env:"OUTBOX_RETENTION_HOURS"             envDefault:"168"`
-	AuditRetentionDays            int    `env:"AUDIT_RETENTION_DAYS"               envDefault:"365"`
+	AuditRetentionDays            int    `env:"AUDIT_RETENTION_DAYS"               envDefault:"2557"`
 	FileRetentionDays             int    `env:"FILE_RETENTION_DAYS"                envDefault:"30"`
 	SoftDeleteRetentionDays       int    `env:"SOFT_DELETE_RETENTION_DAYS"         envDefault:"90"`
 	BackupDir                     string `env:"BACKUP_DIR"                         envDefault:"./backups"`
@@ -174,7 +174,7 @@ type configRaw struct {
 	ArchivalEnabled               bool   `env:"ARCHIVAL_ENABLED"                   envDefault:"false"`
 	ArchivalIntervalHours         int    `env:"ARCHIVAL_INTERVAL_HOURS"            envDefault:"24"`
 	ArchivalRetentionDays         int    `env:"ARCHIVAL_RETENTION_DAYS"            envDefault:"365"`
-	ArchivalTables                string `env:"ARCHIVAL_TABLES"                    envDefault:""`
+	ArchivalTables                string `env:"ARCHIVAL_TABLES"                    envDefault:"audit_logs"`
 	BackupS3Region                string `env:"BACKUP_S3_REGION"                   envDefault:""`
 	BackupS3Bucket                string `env:"BACKUP_S3_BUCKET"                   envDefault:""`
 	BackupS3Prefix                string `env:"BACKUP_S3_PREFIX"                   envDefault:"backups/"`

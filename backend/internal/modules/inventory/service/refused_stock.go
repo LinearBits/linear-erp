@@ -47,7 +47,7 @@ func (s *DefaultService) ListRefusedStockPostings(ctx context.Context, _ types.L
 	if q == nil {
 		return []RefusedStockPosting{}, nil
 	}
-	rows, err := q.Query(ctx, `SELECT `+refusedStockColumns+` FROM kernel.event_outbox_dead WHERE `+refusedStockScope+`
+	rows, err := q.Query(ctx, `SELECT `+refusedStockColumns+` FROM event_outbox_dead WHERE `+refusedStockScope+`
 		ORDER BY failed_at DESC LIMIT 200`, string(stockpost.EventInvoiceStockRequested), scope.TenantID, scope.CompanyID)
 	if err != nil {
 		return nil, err
@@ -95,7 +95,7 @@ func (s *DefaultService) closeRefusedStock(ctx context.Context, id string, apply
 			return apperr.Internal("refused stock postings need the database", nil)
 		}
 		posting, payload, err := scanRefusedStock(tx.QueryRow(txCtx, `SELECT `+refusedStockColumns+`
-			FROM kernel.event_outbox_dead WHERE id::text = $4 AND `+refusedStockScope+` FOR UPDATE`,
+			FROM event_outbox_dead WHERE id::text = $4 AND `+refusedStockScope+` FOR UPDATE`,
 			string(stockpost.EventInvoiceStockRequested), scope.TenantID, scope.CompanyID, id))
 		if errors.Is(err, pgx.ErrNoRows) {
 			return apperr.NotFound("RefusedStockPosting", id)
@@ -112,7 +112,7 @@ func (s *DefaultService) closeRefusedStock(ctx context.Context, id string, apply
 				return err
 			}
 		}
-		if _, err := tx.Exec(txCtx, `UPDATE kernel.event_outbox_dead SET acknowledged_at = now() WHERE id::text = $1`, id); err != nil {
+		if _, err := tx.Exec(txCtx, `UPDATE event_outbox_dead SET acknowledged_at = now() WHERE id::text = $1`, id); err != nil {
 			return err
 		}
 		closed = posting

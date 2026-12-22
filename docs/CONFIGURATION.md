@@ -53,7 +53,7 @@ The embedded runtime refuses to start without these.
 | `JWT_PRIVATE_KEY`, `JWT_PUBLIC_KEY` | Staging and production | A matching RSA pair in PEM format. |
 | `RLS_BYPASS_DATABASE_URL` | Outside local environments | See [Database](#database). |
 | `STORAGE_PROVIDER=s3` with `S3_BUCKET`, `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY` | Staging and production | `S3_REGION` defaults to `us-east-1`. Not needed when `SINGLE_UNIT=true`, the single-server setup that keeps uploads on a local volume. |
-| `METRICS_BEARER_TOKEN` | Staging and production | Protects the metrics endpoint. Not needed when `SINGLE_UNIT=true`. |
+| `METRICS_BEARER_TOKEN` | Staging and production | Protects `/workerz`, `/startupz` and, in the standalone server, `/metrics`. Not needed when `SINGLE_UNIT=true`. |
 
 ## Database
 
@@ -65,7 +65,7 @@ The embedded runtime refuses to start without these.
 | `RLS_BYPASS_DB_MAX_CONNS` | `5` | Pool size for the bypass role. |
 | `DB_MAX_CONNS` | `50` | Pool size of the standalone server. When embedded, the ERP shares the host's pool, which `DATABASE_MAX_CONNS` sizes. |
 | `DB_STATEMENT_TIMEOUT_MS` | `30000` | Longest a statement may run on the pools the ERP opens itself. The host's shared pool has its own limit. |
-| `REDIS_URL` | none when embedded, `redis://localhost:6379` standalone | Shared cache, rate limits and idempotency records. |
+| `REDIS_URL` | none when embedded, `redis://localhost:6379` standalone | Shared cache, rate limits and idempotency records. Without it, idempotency records are kept in Postgres. |
 | `REDIS_REQUIRED` | `false` | `true` makes a missing Redis fatal. |
 
 The ERP uses the host's database. `ERP_DATABASE_URL` is retired, and the host does not start while it is set unless `ERP_ENABLED=false`.
@@ -94,8 +94,11 @@ Whether members may create their own workspaces is a host feature flag, `erp_sel
 | `FILE_UPLOAD_MAX_MB` | `50` | Largest upload. |
 | `OUTBOX_POLL_INTERVAL_MS` | `5000` | How often queued domain events are delivered. |
 | `SCHEDULED_REPORTS_ENABLED` | `false` | Emails a report on a schedule. Needs `SCHEDULED_REPORTS_TENANT_ID` and `SCHEDULED_REPORTS_RECIPIENTS`. |
-| `ARCHIVAL_ENABLED` | `false` | Moves old rows of the tables named in `ARCHIVAL_TABLES` to archive tables. |
-| `AUDIT_RETENTION_DAYS` | `365` | How long audit entries are kept. |
+| `AUDIT_RETENTION_DAYS` | `2557` | How long audit entries are kept, 7 years by default and never less than 365 days. A workspace can choose its own period. See [Audit log](archival.md). |
+| `ARCHIVAL_ENABLED` | `false` | Moves old rows of the tables named in `ARCHIVAL_TABLES` to archive tables. The audit log screen still shows them. |
+| `ARCHIVAL_TABLES` | `audit_logs` | Tables to archive. Each needs a `<table>_archive` table. |
+| `ARCHIVAL_RETENTION_DAYS` | `365` | How old a row is before it moves. |
+| `ARCHIVAL_INTERVAL_HOURS` | `24` | How often rows are moved. |
 | `SOFT_DELETE_RETENTION_DAYS` | `90` | How long soft-deleted rows are kept before they are purged. |
 
 When embedded, the ERP sends mail through the host's mail service if the host has one configured.

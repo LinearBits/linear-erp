@@ -15,6 +15,7 @@ func openAPIOperationsCreateFixtures(t *testing.T, ctx context.Context, pool *pg
 	warehouseID := uuid.NewString()
 	purchaseOrderID := uuid.NewString()
 	rmaRequestID := uuid.NewString()
+	fixedAssetID := uuid.NewString()
 	for _, fixture := range []struct {
 		name string
 		sql  string
@@ -50,6 +51,12 @@ func openAPIOperationsCreateFixtures(t *testing.T, ctx context.Context, pool *pg
 				VALUES ($1, $2, $3, $4, 'OpenAPI Operations Return', 'OAPI-OPS-RMA', 'Inspection requested', 'draft')`,
 			args: []any{rmaRequestID, tenantID, companyID, refs["customer"]},
 		},
+		{
+			name: "fixed asset",
+			sql: `INSERT INTO fixed_assets (id, tenant_id, company_id, name, asset_code, category, purchase_cost, useful_life_months, status)
+				VALUES ($1, $2, $3, 'OpenAPI Operations Asset', 'OAPI-OPS-ASSET', 'equipment', 1200, 24, 'active')`,
+			args: []any{fixedAssetID, tenantID, companyID},
+		},
 	} {
 		if _, err := pool.Exec(ctx, fixture.sql, fixture.args...); err != nil {
 			t.Fatalf("seed %s: %v", fixture.name, err)
@@ -82,6 +89,23 @@ func openAPIOperationsCreateFixtures(t *testing.T, ctx context.Context, pool *pg
 			"quantity":       1,
 			"unit_price":     5,
 			"condition":      "opened",
+		},
+		"fixedasset": {
+			"name":               "OpenAPI Contract Asset",
+			"asset_code":         "OAPI-CONTRACT-ASSET",
+			"category":           "equipment",
+			"purchase_cost":      900,
+			"useful_life_months": 36,
+		},
+		"depreciationschedule": {
+			"name":               "OpenAPI Contract Schedule",
+			"asset_id":           fixedAssetID,
+			"method":             "straight_line",
+			"useful_life_months": 24,
+		},
+		"parkedorder": {
+			"name":        "OpenAPI Parked Order",
+			"register_id": refs["register"],
 		},
 	}
 }

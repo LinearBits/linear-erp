@@ -16,6 +16,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/redis/go-redis/v9"
 
+	dbpkg "github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -60,12 +61,18 @@ var replayedHeaders = []string{"Content-Type", "Content-Disposition", "Location"
 // path. Requests without the header, and safe methods, pass through unchanged.
 // When the store is unavailable a keyed write is refused (503) instead of
 // running unprotected, since the client asked for exactly-once.
-// rdb nil selects the in-process store (development/tests only).
-func IdempotencyMiddleware(rdb *redis.Client) func(http.Handler) http.Handler {
-	if rdb == nil {
+// Records live in Redis when it is configured and in Postgres otherwise, so they
+// outlive a restart either way. The in-process store serves only a router built
+// without a database (tests, the OpenAPI export).
+func IdempotencyMiddleware(rdb *redis.Client, db dbpkg.Pool) func(http.Handler) http.Handler {
+	switch {
+	case rdb != nil:
+		return newIdempotencyMiddleware(redisIdempotencyStore{rdb: rdb})
+	case db != nil:
+		return newIdempotencyMiddleware(postgresIdempotencyStore{db: db})
+	default:
 		return newIdempotencyMiddleware(newMemoryIdempotencyStore())
 	}
-	return newIdempotencyMiddleware(redisIdempotencyStore{rdb: rdb})
 }
 
 // SkipIdempotencyForReadOnlyFunctions bypasses idempotency for /functions/{fn}

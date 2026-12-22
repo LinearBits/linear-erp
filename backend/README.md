@@ -61,7 +61,7 @@ Schema `kernel`, 7 modules.
 | [`billing`](internal/modules/billing) | Billing | Platform plans, Stripe checkout and portal, invoices, payment methods and Stripe webhooks. |
 | [`invitations`](internal/modules/invitations) | Invitations | Team member invitation issuance, acceptance and revocation. |
 | [`observability`](internal/modules/observability) | Observability | Database performance and schema health endpoints for the platform observability UI. |
-| [`platformadmin`](internal/modules/platformadmin) | Platform Admin | Cross-tenant operator functions: system health, tenant counts and tenant deletion. |
+| [`platformadmin`](internal/modules/platformadmin) | Platform Admin | Cross-tenant operator functions: system health, background jobs, tenant counts and tenant deletion. |
 | [`system`](internal/modules/system) | System | Tenant provisioning and workspace settings, signup, audit logs, document locks and the tenant IP allowlist. |
 
 ### Commerce and point of sale
@@ -200,7 +200,7 @@ make backend-arch     # architecture, hygiene and suite boundary tests
 make backend-test     # go test -short ./...
 ```
 
-Tests behind the `integration` tag need a [disposable PostgreSQL database](../docs/DEVELOPMENT.md#local-postgresql-tests).
+Tests behind the `integration` tag need a [disposable PostgreSQL database](../docs/DEVELOPMENT.md#local-postgresql-tests): `make backend-database` migrates it and `make backend-test-database` runs them. CI runs them in both table layouts.
 
 ## API reference files
 

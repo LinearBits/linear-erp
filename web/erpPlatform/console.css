@@ -160,7 +160,7 @@
 }
 
 @container erp-console (max-width: 42rem) {
-  .erp-directory--jobs :is(th, td):is(:nth-child(4), :nth-child(5)),
+  .erp-directory--jobs :is(th, td):is(:nth-child(4), :nth-child(5), :nth-child(6)),
   .erp-directory--logs :is(th, td):is(:nth-child(4), :nth-child(5)) {
     display: none;
   }

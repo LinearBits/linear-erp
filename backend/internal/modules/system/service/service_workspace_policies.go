@@ -2,10 +2,15 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
+	"github.com/jackc/pgx/v5"
+
+	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	"github.com/LinearBits/linear-erp/internal/modules/system/types"
+	"github.com/LinearBits/linear-erp/internal/platform/audit"
 	"github.com/LinearBits/linear-erp/internal/platform/authcore"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
@@ -57,15 +62,50 @@ func (s *DefaultService) GetTenantWorkspacePolicies(ctx context.Context, _ struc
 	if err != nil {
 		return nil, err
 	}
-	var mfa string
-	err = s.dbPool.QueryRow(ctx,
-		`SELECT COALESCE(mfa_enforcement, 'off') FROM tenants WHERE id = $1 AND deleted_at IS NULL`,
-		scope.TenantID,
-	).Scan(&mfa)
+	stored, err := s.readWorkspacePolicies(ctx, scope.TenantID, "")
 	if err != nil {
 		return nil, s.LogDomainError(ctx, "workspace_policies", err)
 	}
-	return &types.WorkspacePoliciesResponse{MfaEnforcement: mfa}, nil
+	return s.workspacePoliciesResponse(stored), nil
+}
+
+// workspacePolicies are the policy columns of a workspace. A nil auditDays is
+// the standard period.
+type workspacePolicies struct {
+	mfa       string
+	auditDays *int
+}
+
+func (p workspacePolicies) auditFields() map[string]any {
+	fields := map[string]any{"mfa_enforcement": p.mfa, "audit_retention_days": "standard"}
+	if p.auditDays != nil {
+		fields["audit_retention_days"] = *p.auditDays
+	}
+	return fields
+}
+
+func (s *DefaultService) readWorkspacePolicies(ctx context.Context, tenantID, lock string) (workspacePolicies, error) {
+	var p workspacePolicies
+	err := postgres.Querier(ctx, s.dbPool).QueryRow(ctx,
+		`SELECT COALESCE(mfa_enforcement, 'off'), audit_retention_days FROM tenants WHERE id = $1 AND deleted_at IS NULL `+lock,
+		tenantID,
+	).Scan(&p.mfa, &p.auditDays)
+	return p, err
+}
+
+func (s *DefaultService) workspacePoliciesResponse(p workspacePolicies) *types.WorkspacePoliciesResponse {
+	standard := audit.EffectiveRetentionDays(s.cfg.AuditRetentionDays)
+	out := &types.WorkspacePoliciesResponse{
+		MfaEnforcement:             p.mfa,
+		AuditRetentionDays:         standard,
+		AuditRetentionIsStandard:   p.auditDays == nil,
+		AuditRetentionStandardDays: standard,
+		AuditRetentionMinDays:      audit.MinRetentionDays,
+	}
+	if p.auditDays != nil {
+		out.AuditRetentionDays = *p.auditDays
+	}
+	return out
 }
 
 func (s *DefaultService) UpdateTenantWorkspacePolicies(ctx context.Context, req types.UpdateWorkspacePoliciesRequest) (*types.WorkspacePoliciesResponse, error) {
@@ -76,24 +116,64 @@ func (s *DefaultService) UpdateTenantWorkspacePolicies(ctx context.Context, req 
 		return nil, err
 	}
 
-	if req.MfaEnforcement == nil {
+	if req.MfaEnforcement == nil && req.AuditRetentionDays == nil {
 		return s.GetTenantWorkspacePolicies(ctx, struct{}{})
 	}
-	mfa, err := normalizeMfaEnforcement(*req.MfaEnforcement)
-	if err != nil {
-		return nil, apperr.BadRequest(err.Error())
+	var mfa string
+	if req.MfaEnforcement != nil {
+		if mfa, err = normalizeMfaEnforcement(*req.MfaEnforcement); err != nil {
+			return nil, apperr.BadRequest(err.Error())
+		}
 	}
-	tag, err := s.dbPool.Exec(ctx,
-		`UPDATE tenants SET mfa_enforcement = $2, updated_at = NOW() WHERE id = $1 AND deleted_at IS NULL`,
-		scope.TenantID, mfa,
-	)
+	if days := req.AuditRetentionDays; days != nil && *days != 0 && (*days < audit.MinRetentionDays || *days > audit.MaxRetentionDays) {
+		return nil, apperr.Validation(fmt.Sprintf("the audit log must be kept between %d and %d days", audit.MinRetentionDays, audit.MaxRetentionDays))
+	}
+
+	var saved workspacePolicies
+	err = postgres.WithAudit(ctx, s.dbPool, func(ctx context.Context) (*audit.Entry, error) {
+		old, err := s.readWorkspacePolicies(ctx, scope.TenantID, "FOR UPDATE")
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, apperr.NotFound("tenant", scope.TenantID)
+		}
+		if err != nil {
+			return nil, err
+		}
+		saved = old
+		if req.MfaEnforcement != nil {
+			saved.mfa = mfa
+		}
+		if days := req.AuditRetentionDays; days != nil {
+			saved.auditDays = nil
+			if *days != 0 {
+				saved.auditDays = days
+			}
+		}
+		if _, err := postgres.Querier(ctx, s.dbPool).Exec(ctx,
+			`UPDATE tenants SET mfa_enforcement = $2, audit_retention_days = $3, updated_at = NOW() WHERE id = $1`,
+			scope.TenantID, saved.mfa, saved.auditDays,
+		); err != nil {
+			return nil, err
+		}
+		return workspaceSecurityEntry(ctx, "WorkspacePolicy", scope.TenantID, "update", old.auditFields(), saved.auditFields()), nil
+	})
 	if err != nil {
 		return nil, s.LogDomainError(ctx, "workspace_policies", err)
 	}
-	if tag.RowsAffected() == 0 {
-		return nil, apperr.NotFound("tenant", scope.TenantID)
+	return s.workspacePoliciesResponse(saved), nil
+}
+
+// workspaceSecurityEntry is the audit entry of a change to how the whole
+// workspace is protected, or nil when the save changed nothing.
+func workspaceSecurityEntry(ctx context.Context, entityType, tenantID, action string, before, after map[string]any) *audit.Entry {
+	changes := audit.Diff(before, after)
+	if len(changes) == 0 {
+		return nil
 	}
-	return s.GetTenantWorkspacePolicies(ctx, struct{}{})
+	entry := audit.NewEntry(ctx, entityType, tenantID, action)
+	entry.TenantID, entry.CompanyID = tenantID, ""
+	entry.Severity = audit.SeverityHigh
+	entry.Changes = changes
+	return &entry
 }
 
 // openSubscriptionStatuses are the Stripe statuses of a subscription Stripe

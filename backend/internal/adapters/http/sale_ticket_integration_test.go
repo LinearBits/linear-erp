@@ -82,11 +82,11 @@ func TestTillSaleBillsTicketsAndBookings(t *testing.T) {
 		VALUES ($1, $2, $3, 'Gig admission', 20, $4, false)`, productID, tenantID, companyID, "GIG-"+productID[:8]); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec(ctx, `INSERT INTO crm_ops.events (id, tenant_id, company_id, name, status, capacity)
+	if _, err := db.Exec(ctx, `INSERT INTO events (id, tenant_id, company_id, name, status, capacity)
 		VALUES ($1, $2, $3, 'Gig', 'published', 3)`, eventID, tenantID, companyID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec(ctx, `INSERT INTO crm_ops.ticket_types (id, tenant_id, company_id, name, event_id, status, price, quantity_available, product_id)
+	if _, err := db.Exec(ctx, `INSERT INTO ticket_types (id, tenant_id, company_id, name, event_id, status, price, quantity_available, product_id)
 		VALUES ($1, $2, $3, 'Standing', $4, 'active', 20, 10, $5)`, typeID, tenantID, companyID, eventID, productID); err != nil {
 		t.Fatal(err)
 	}
@@ -130,7 +130,7 @@ func TestTillSaleBillsTicketsAndBookings(t *testing.T) {
 		t.Fatalf("tickets in the response = %+v", resp.Data.Tickets)
 	}
 	var issued int
-	if err := db.QueryRow(ctx, `SELECT count(*) FROM crm_ops.issued_tickets WHERE sale_id = $1 AND status = 'issued'`, resp.Data.SaleID).Scan(&issued); err != nil {
+	if err := db.QueryRow(ctx, `SELECT count(*) FROM issued_tickets WHERE sale_id = $1 AND status = 'issued'`, resp.Data.SaleID).Scan(&issued); err != nil {
 		t.Fatal(err)
 	}
 	if issued != 2 {
@@ -141,7 +141,7 @@ func TestTillSaleBillsTicketsAndBookings(t *testing.T) {
 		t.Fatalf("sale past capacity: %d %s", refused.Code, refused.Body.String())
 	}
 	var tickets int
-	if err := db.QueryRow(ctx, `SELECT count(*) FROM crm_ops.issued_tickets WHERE ticket_type_id = $1`, typeID).Scan(&tickets); err != nil {
+	if err := db.QueryRow(ctx, `SELECT count(*) FROM issued_tickets WHERE ticket_type_id = $1`, typeID).Scan(&tickets); err != nil {
 		t.Fatal(err)
 	}
 	if tickets != 2 {
@@ -156,11 +156,11 @@ func TestTillSaleBillsTicketsAndBookings(t *testing.T) {
 		VALUES ($1, $2, $3, 'Haircut', 30, $4, false)`, serviceProduct, tenantID, companyID, "HC-"+serviceProduct[:8]); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec(ctx, `INSERT INTO crm_ops.booking_services (id, tenant_id, company_id, name, duration_minutes, price, status, product_id)
+	if _, err := db.Exec(ctx, `INSERT INTO booking_services (id, tenant_id, company_id, name, duration_minutes, price, status, product_id)
 		VALUES ($1, $2, $3, 'Haircut', 30, 30, 'active', $4)`, serviceID, tenantID, companyID, serviceProduct); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec(ctx, `INSERT INTO crm_ops.appointments (id, tenant_id, company_id, customer_id, service_id, status, appointment_start, appointment_end, price)
+	if _, err := db.Exec(ctx, `INSERT INTO appointments (id, tenant_id, company_id, customer_id, service_id, status, appointment_start, appointment_end, price)
 		VALUES ($1, $2, $3, $4, $5, 'confirmed', now() - interval '10 minutes', now() + interval '20 minutes', 45)`,
 		bookingID, tenantID, companyID, testutil.SaleFixtureCustomerID, serviceID); err != nil {
 		t.Fatal(err)
@@ -170,7 +170,7 @@ func TestTillSaleBillsTicketsAndBookings(t *testing.T) {
 		t.Fatalf("booking charge: %d %s", rec.Code, rec.Body.String())
 	}
 	var saleID *string
-	if err := db.QueryRow(ctx, `SELECT sale_id::text FROM crm_ops.appointments WHERE id = $1`, bookingID).Scan(&saleID); err != nil || saleID == nil {
+	if err := db.QueryRow(ctx, `SELECT sale_id::text FROM appointments WHERE id = $1`, bookingID).Scan(&saleID); err != nil || saleID == nil {
 		t.Fatalf("booking sale_id = %v (%v)", saleID, err)
 	}
 	var charged float64

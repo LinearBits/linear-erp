@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/LinearBits/linear-erp/internal/platform/audit"
 	dbpkg "github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
@@ -81,9 +82,12 @@ func addRetentionFailure(result retentionRunResult, name string, err error) rete
 }
 
 // StartRetentionJobs launches daily background jobs for:
-//   - Audit log retention: hard-deletes audit_logs older than AuditRetentionDays
+//   - Audit log retention: deletes audit entries past the period their workspace
+//     chose, or past AuditRetentionDays where it chose none
 //   - Deleted documents: hard-deletes documents soft-deleted more than FileRetentionDays ago
 //   - Document locks: deletes locks that expired more than a day ago
+//   - Idempotency keys: deletes the stored answers of keyed writes once they expire
+//   - Job runs: deletes the record of background job runs after 90 days
 //   - Soft-delete cleanup: hard-deletes rows with deleted_at older than SoftDeleteRetentionDays
 //   - Workflow run history: each company's finished runs older than its own
 //     window (Settings > Workflow); a company without one keeps every run
@@ -97,9 +101,7 @@ func addRetentionFailure(result retentionRunResult, name string, err error) rete
 // purged, logged as a clean run forever.
 func StartRetentionJobs(ctx context.Context, db dbpkg.Pool, cfg RetentionConfig, health *JobHealthStore) {
 	ctx = tenant.BypassContext(ctx)
-	if cfg.AuditRetentionDays <= 0 {
-		cfg.AuditRetentionDays = 365
-	}
+	cfg.AuditRetentionDays = audit.EffectiveRetentionDays(cfg.AuditRetentionDays)
 	if cfg.FileRetentionDays <= 0 {
 		cfg.FileRetentionDays = 30
 	}
@@ -119,7 +121,10 @@ func StartRetentionJobs(ctx context.Context, db dbpkg.Pool, cfg RetentionConfig,
 		slog.Duration("interval", cfg.Interval),
 	)
 
-	runOnce := func() {
+	wake, unregister := registerRunnable("retention", nil)
+	defer unregister()
+
+	runOnce := func(by RunStarter) {
 		runID := uuid.New().String()
 		log := logging.L(ctx).With("run_id", runID, "job", "retention")
 		started := time.Now()
@@ -143,13 +148,19 @@ func StartRetentionJobs(ctx context.Context, db dbpkg.Pool, cfg RetentionConfig,
 		ran, lockErr := withJobLock(ctx, db, "retention", advisoryLockKeyRetention, func(lockCtx context.Context) {
 			subjobs := []retentionSubjob{
 				{name: "audit", run: func() error {
-					return purgeOldAuditLogs(lockCtx, db, cfg.AuditRetentionDays, log)
+					return purgeOldAuditLogs(lockCtx, db, cfg.AuditRetentionDays)
 				}},
 				{name: "document_locks", run: func() error {
 					return purgeExpiredDocumentLocks(lockCtx, db)
 				}},
 				{name: "stripe_events", run: func() error {
 					return purgeProcessedStripeEvents(lockCtx, db)
+				}},
+				{name: "idempotency_keys", run: func() error {
+					return purgeExpiredIdempotencyKeys(lockCtx, db)
+				}},
+				{name: "job_runs", run: func() error {
+					return purgeOldJobRuns(lockCtx, db)
 				}},
 			}
 			for _, extra := range cfg.ExtraSubjobs {
@@ -166,7 +177,10 @@ func StartRetentionJobs(ctx context.Context, db dbpkg.Pool, cfg RetentionConfig,
 					return purgeOldSoftDeletes(lockCtx, db, effectiveSoftDeleteRetentionDays, log)
 				}})
 			}
-			result = executeRetentionSubjobs(subjobs)
+			_ = recordRun(lockCtx, db, "retention", by, func() error {
+				result = executeRetentionSubjobs(subjobs)
+				return result.err
+			})
 		})
 		result = addRetentionFailure(result, "lock", lockErr)
 		if !ran && lockErr == nil {
@@ -203,7 +217,7 @@ func StartRetentionJobs(ctx context.Context, db dbpkg.Pool, cfg RetentionConfig,
 		)
 	}
 
-	recoverTick(ctx, "job.retention.tick", runOnce)
+	recoverTick(ctx, "job.retention.tick", func() { runOnce(StartedBySchedule) })
 	for {
 		select {
 		case <-ctx.Done():
@@ -212,8 +226,10 @@ func StartRetentionJobs(ctx context.Context, db dbpkg.Pool, cfg RetentionConfig,
 				slog.String("job_key", "retention"),
 			)
 			return
+		case <-wake:
+			recoverTick(ctx, "job.retention.tick", func() { runOnce(StartedByOperator) })
 		case <-ticker.C:
-			recoverTick(ctx, "job.retention.tick", runOnce)
+			recoverTick(ctx, "job.retention.tick", func() { runOnce(StartedBySchedule) })
 		}
 	}
 }
@@ -257,5 +273,3 @@ func loadSoftDeleteRetentionDaysOverride(ctx context.Context, db dbpkg.Pool) (in
 	}
 	return parsed, true
 }
-
-// purgeOldAuditLogs hard-deletes audit log entries older than retentionDays.

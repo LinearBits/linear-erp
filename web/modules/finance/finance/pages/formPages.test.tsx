@@ -300,6 +300,26 @@ describe('Record payment', () => {
     expect(second).toBe(first);
   });
 
+  it('sends the same payment again after a reload that lost the answer', async () => {
+    const pay = async (error?: Error) => {
+      renderAt(<RecordPaymentPage />, '/erp/finance/record-payment?invoice=inv&party=c&amount=25');
+      const before = mocks.create.mock.calls.length;
+      if (error) mocks.create.mockRejectedValueOnce(error);
+      fireEvent.submit((screen.getByLabelText(/^Amount/) as HTMLInputElement).form!);
+      await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(before + 1));
+      if (error) await waitFor(() => expect(screen.getByText(error.message)).toBeTruthy());
+      else await waitFor(() => expect(location()).toContain('/payments'));
+      cleanup();
+      return mocks.create.mock.calls[before]![1] as Record<string, unknown>;
+    };
+    const lost = await pay(new Error('Network error'));
+    const resent = await pay();
+    expect(lost['idempotency_key']).toEqual(expect.any(String));
+    expect(resent).toEqual(lost);
+    const next = await pay();
+    expect(next['idempotency_key']).not.toBe(lost['idempotency_key']);
+  });
+
   it('retries an allocation under the same key', async () => {
     renderAt(
       <RecordPaymentPage />,

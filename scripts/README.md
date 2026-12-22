@@ -1,12 +1,14 @@
 # Scripts
 
-The web architecture check and the generators. Run them from the repository root with Node.js 24.19.0. All of them read files from the sibling `../linear-bits` checkout.
+The web architecture check, the database test runner and the generators. Run them from the repository root with Node.js 24.19.0. All of them read files from the sibling `../linear-bits` checkout.
 
 | Path | Command | Purpose |
 | --- | --- | --- |
 | `check-arch.mjs` | `make web-arch` | Checks shell layers, module isolation, host imports, import cycles, file sizes and add-on files |
 | `fileSizeRatchet.mjs` | Read by `check-arch.mjs` | Production files over 600 lines and the size each may not exceed |
 | `hostImportBaseline.json` | Read by `check-arch.mjs` | Older `@/` imports outside the allowed host paths |
+| `integration-tests.mjs` | `make backend-test-database` | Runs the Go tests that need PostgreSQL, whole or in shards, and fails when one skips because it found no database |
+| `integrationTests.lib.mjs` | Read by `integration-tests.mjs` | How packages are split into shards and which skips count. Tested by `integrationTests.test.mjs` |
 | `generators/build-erp-packs.mjs` | `node scripts/generators/build-erp-packs.mjs` | Writes the industry pack and Egypt locale data that the Go build and seeds embed |
 | `generators/build-erp-fields.mjs` | `node scripts/generators/build-erp-fields.mjs` | Splits list filter and sort metadata into one file per suite |
 | `generators/build-erp-menu.mjs` | `make menu` | Writes the sidebar and launcher data from the module manifests |

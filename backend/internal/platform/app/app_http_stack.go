@@ -23,7 +23,8 @@ type httpStack struct {
 	jobStatusesSlot          *func() map[string]string
 	wsHubCancel              context.CancelFunc
 	// draining makes /readyz fail once shutdown starts.
-	draining *atomic.Bool
+	draining   *atomic.Bool
+	operations *operationsReader
 }
 
 func buildHTTPStack(cfg platformcfg.Config, infra *Infra, core *applicationBootCore) (*httpStack, error) {
@@ -72,6 +73,9 @@ func buildHTTPStackWithMode(cfg platformcfg.Config, infra *Infra, core *applicat
 	wsHub, wsHubCancel := startRuntimeHub(infra.RDB, infra.EventBus, infra.Cache, services.PluginEnabled)
 
 	draining := &atomic.Bool{}
+	operations := &operationsReader{
+		db: infra.JobsPool, outbox: core.eventOutbox, audit: core.auditPool, capabilities: services.ServiceRegistry,
+	}
 	router, jobHealth, impersonationAuditWriter, jobStatusesSlot, err := wireApplicationHTTPRouter(
 		cfg,
 		infra,
@@ -80,6 +84,7 @@ func buildHTTPStackWithMode(cfg platformcfg.Config, infra *Infra, core *applicat
 		handlers,
 		wsHub,
 		draining,
+		operations,
 		embedded,
 	)
 	if err != nil {
@@ -93,5 +98,6 @@ func buildHTTPStackWithMode(cfg platformcfg.Config, infra *Infra, core *applicat
 		jobStatusesSlot:          jobStatusesSlot,
 		wsHubCancel:              wsHubCancel,
 		draining:                 draining,
+		operations:               operations,
 	}, nil
 }

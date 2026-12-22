@@ -252,6 +252,37 @@ func TestSuiteTablesInSQLCQueriesUseSearchPath(t *testing.T) {
 	}
 }
 
+// A suite table named with its suite schema resolves only in the split layout:
+// under ERP_SUITE_SCHEMAS=none the table is in public and the statement fails.
+func TestSuiteTablesInGoSQLUseSearchPath(t *testing.T) {
+	refs := suiteQualifiedRefs(t)
+	root := erpBackendRoot(t)
+	qualified := regexp.MustCompile(`(?i)\b(?:from|join|into|update|table|only)\s+"?(?:` + strings.Join(suites.Schemas(), "|") + `)"?\."?([a-z_][a-z0-9_]*)"?`)
+	for _, dir := range []string{"internal", "cmd", "erp"} {
+		err := filepath.WalkDir(filepath.Join(root, dir), func(path string, d os.DirEntry, err error) error {
+			slash := filepath.ToSlash(path)
+			if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") ||
+				strings.Contains(slash, "/internal/platform/suiteschema/") || strings.HasSuffix(slash, "/internal/quality/schema_qualified_refs_test.go") {
+				return err
+			}
+			raw, err := os.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			for _, hit := range qualified.FindAllStringSubmatch(string(raw), -1) {
+				if refs.movableTables[strings.ToLower(hit[1])] {
+					rel, _ := filepath.Rel(root, path)
+					t.Errorf("%s: %q does not resolve when ERP_SUITE_SCHEMAS keeps the table in public; drop the schema", rel, hit[0])
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 func TestQualifiedRefsCoverIndexesAndSequences(t *testing.T) {
 	refs := qualifiedRefs{
 		movable: map[string]string{

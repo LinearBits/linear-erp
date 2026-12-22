@@ -15,6 +15,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/LinearBits/linear-erp/internal/modules/apikeys/types"
+	"github.com/LinearBits/linear-erp/internal/platform/audit"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -114,10 +115,36 @@ func (s *DefaultService) Create(ctx context.Context, key *types.APIKey) (string,
 	key.CreatedAt = now
 	key.UpdatedAt = now
 
-	if err := s.repo.Insert(ctx, key); err != nil {
+	err = s.repo.WithAudit(ctx, func(ctx context.Context) (*audit.Entry, error) {
+		if err := s.repo.Insert(ctx, key); err != nil {
+			return nil, err
+		}
+		entry := keyEntry(ctx, key, "create")
+		entry.Metadata = keyDetails(key)
+		return entry, nil
+	})
+	if err != nil {
 		return "", err
 	}
 	return rawKey, nil
+}
+
+func keyEntry(ctx context.Context, key *types.APIKey, action string) *audit.Entry {
+	entry := audit.NewEntry(ctx, "ApiKey", key.ID, action)
+	entry.TenantID, entry.CompanyID = key.TenantID, key.CompanyID
+	entry.EntityName = key.Name
+	entry.Severity = audit.SeverityHigh
+	return &entry
+}
+
+// keyDetails is what the audit log keeps of a key: enough to tell which one it
+// was and what it could do, never the key or its hash.
+func keyDetails(key *types.APIKey) map[string]any {
+	details := map[string]any{"name": key.Name, "starts_with": key.KeyPrefix, "scopes": key.Scopes}
+	if key.ExpiresAt != nil {
+		details["expires_at"] = key.ExpiresAt.UTC().Format(time.RFC3339)
+	}
+	return details
 }
 
 func (s *DefaultService) Scopes(ctx context.Context, id, companyID string) ([]string, error) {
@@ -152,7 +179,21 @@ func (s *DefaultService) Roll(ctx context.Context, id, companyID string) (string
 	}
 	newHash := types.HashKey(rawKey)
 	newPrefix := rawKey[:11]
-	if err := s.repo.UpdateHash(ctx, id, companyID, newHash, newPrefix, rolledBy); err != nil {
+	err = s.repo.WithAudit(ctx, func(ctx context.Context) (*audit.Entry, error) {
+		old, err := s.repo.Lock(ctx, id, companyID)
+		if err != nil {
+			return nil, err
+		}
+		if err := s.repo.UpdateHash(ctx, id, companyID, newHash, newPrefix, rolledBy); err != nil {
+			return nil, err
+		}
+		entry := keyEntry(ctx, old, "roll")
+		entry.Changes = audit.Diff(
+			map[string]any{"starts_with": old.KeyPrefix, "works_as_user": old.CreatedBy},
+			map[string]any{"starts_with": newPrefix, "works_as_user": rolledBy})
+		return entry, nil
+	})
+	if err != nil {
 		return "", err
 	}
 	return rawKey, nil
@@ -178,7 +219,18 @@ func (s *DefaultService) Delete(ctx context.Context, id, companyID string) error
 	if id == "" || companyID == "" {
 		return apperr.BadRequest("company_id and key_id are required")
 	}
-	return s.repo.Delete(ctx, id, companyID)
+	return s.repo.WithAudit(ctx, func(ctx context.Context) (*audit.Entry, error) {
+		old, err := s.repo.Lock(ctx, id, companyID)
+		if err != nil {
+			return nil, err
+		}
+		if err := s.repo.Delete(ctx, id, companyID); err != nil {
+			return nil, err
+		}
+		entry := keyEntry(ctx, old, "delete")
+		entry.Metadata = keyDetails(old)
+		return entry, nil
+	})
 }
 
 func (s *DefaultService) Verify(ctx context.Context, rawKey string) (*types.APIKey, error) {

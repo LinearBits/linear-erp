@@ -57,9 +57,35 @@ interface PlatformBackgroundJob {
   readonly critical?: boolean;
   readonly panicked?: boolean;
   readonly health?: string;
+  /** How the last recorded run ended: running, ok, failed or interrupted. */
+  readonly lastResult?: string;
+  readonly lastSuccess?: string;
+  readonly nextRun?: string;
+  readonly attempts?: number;
+  readonly canRun?: boolean;
+}
+
+export interface PlatformOperationsBacklog {
+  readonly count: number;
+  readonly items?: readonly {
+    readonly id: string;
+    readonly label: string;
+    readonly since: string;
+  }[];
+}
+
+/** What has stopped in some workspace and waits for a person. */
+export interface PlatformOperations {
+  readonly deadLetters: PlatformOperationsBacklog;
+  readonly journalRequests: PlatformOperationsBacklog;
+  readonly failedJobs: PlatformOperationsBacklog;
+  readonly oldestEventSeconds: number;
+  readonly auditRowsLost: number;
+  readonly unavailable?: readonly string[];
 }
 
 interface PlatformSystemHealth {
+  readonly operations?: PlatformOperations;
   readonly status?: string;
   readonly database?: string;
   readonly redis?: string;
@@ -305,6 +331,11 @@ export async function fetchPlatformSystemHealth(
     },
   );
   return res ?? {};
+}
+
+/** Starts a scheduled background job now. It answers before the job has finished. */
+export async function runPlatformJob(job: string): Promise<void> {
+  await callErpPlatformFunction('platformRunJob', { job });
 }
 
 export async function fetchPlatformAccessRows(

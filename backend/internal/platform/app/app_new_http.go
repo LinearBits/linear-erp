@@ -24,6 +24,7 @@ func wireApplicationHTTPRouter(
 	handlers *coreHTTPHandlers,
 	wsHub *adaptershttp.WSHub,
 	draining *atomic.Bool,
+	operations *operationsReader,
 	embedded bool,
 ) (*chi.Mux, *jobs.JobHealthStore, *platformhttp.ImpersonationAuditWriter, *func() map[string]string, error) {
 	db := infra.DB
@@ -61,7 +62,7 @@ func wireApplicationHTTPRouter(
 			return jobStatuses()
 		}
 		return map[string]string{}
-	}, draining, cfg.MetricsBearerToken, embedded)
+	}, operations, draining, cfg.MetricsBearerToken, embedded)
 	if cfg.APIDocsEnabled {
 		openAPISpecHandler := platformhttp.OpenAPISpecHandler("docs/swagger/swagger.json")
 		router.Get("/openapi.json", openAPISpecHandler)
@@ -82,6 +83,7 @@ func wireApplicationHTTPRouter(
 		moduleRegistry:       moduleRegistry,
 		queries:              queries,
 		rdb:                  rdb,
+		dbPool:               dbPool,
 		functionRateLimitRPM: mergeFunctionRateLimits(defaultExpensiveFunctionLimits(), cfg.FunctionRateLimitRPM),
 		pluginsHandler: newPluginsHandler(services.Plugins, services.PluginEnabled, dbPool, rdb, pluginkit.AuthorizationFromRegistry(services.ServiceRegistry)).
 			withEventBus(eventBus).

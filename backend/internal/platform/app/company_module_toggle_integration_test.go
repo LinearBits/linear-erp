@@ -7,6 +7,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 
 	"github.com/go-chi/chi/v5"
@@ -110,6 +111,15 @@ func TestCompanyModuleTogglePersistenceAndIsolation(t *testing.T) {
 	}
 	if response := request(companyA, "tenant_admin", "scheduling", true); response.Code != http.StatusOK {
 		t.Fatalf("re-enable failed: %d %s", response.Code, response.Body.String())
+	}
+	// Each switch leaves one entry; the repeated "on" changed nothing and leaves none.
+	var switched []string
+	if err := pool.QueryRow(ctx, `SELECT array_agg(action ORDER BY seq_id) FROM audit_logs
+ WHERE tenant_id=$1 AND company_id=$2 AND entity_type='Module' AND entity_id='scheduling' AND severity='high'`, tenantID, companyA).Scan(&switched); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"enable", "disable", "enable", "disable", "enable"}; !slices.Equal(switched, want) {
+		t.Fatalf("audit log says %v, want %v", switched, want)
 	}
 	if err := repo.SeedCompanyModules(ctx, tenantID, companyA, ""); err != nil {
 		t.Fatal(err)

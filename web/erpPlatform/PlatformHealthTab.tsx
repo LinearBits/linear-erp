@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { Btn, Chip, cn, focusRing, Sheet, TextInput, useToast } from '@linearbits/sdk/ui';
+import { PlatformOperationsPanel } from './PlatformOperationsPanel';
 import { PlatformReadNotice, PlatformResults } from './PlatformResults';
 import { usePlatformRead } from './usePlatformRead';
 import {
+  runPlatformJob,
   fetchObservabilityInsights,
   fetchPlatformLogLevel,
   fetchPlatformSystemHealth,
@@ -48,6 +50,20 @@ function displayTime(value?: string) {
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
 }
 
+const RUN_RESULTS: Readonly<Record<string, string>> = {
+  ok: 'Finished',
+  failed: 'Failed',
+  running: 'Running now',
+  interrupted: 'Stopped by a restart, will run again',
+};
+
+function runResult(job: Worker) {
+  const result = RUN_RESULTS[job.lastResult ?? ''] ?? '—';
+  return job.lastResult === 'failed' && (job.attempts ?? 0) > 1
+    ? `${result} after ${job.attempts} tries`
+    : result;
+}
+
 function WorkerStatus({ job }: { job: Worker }) {
   const tone = job.panicked ? 'bad' : serviceTone(job.status);
   return (
@@ -64,6 +80,7 @@ export function PlatformHealthTab() {
   const [mode, setMode] = useState<Filter>('all');
   const [worker, setWorker] = useState<string | null>(null);
   const [updating, setUpdating] = useState<string | null>(null);
+  const [starting, setStarting] = useState(false);
   const health = usePlatformRead('platform:system-health', fetchPlatformSystemHealth);
   const logLevel = usePlatformRead('platform:log-level', fetchPlatformLogLevel);
   const observability = usePlatformRead('platform:observability', fetchObservabilityInsights);
@@ -103,6 +120,20 @@ export function PlatformHealthTab() {
     }
   };
 
+  const handleRun = async (job: Worker) => {
+    if (!canManage || starting) return;
+    setStarting(true);
+    try {
+      await runPlatformJob(job.name);
+      toast.push(`${job.name} started. Refresh to see how it ended.`, 'success');
+      invalidateErpResources('platform:system-health');
+    } catch (err) {
+      toast.push(err instanceof Error ? err.message : 'Could not start the job', 'error');
+    } finally {
+      setStarting(false);
+    }
+  };
+
   return (
     <div className="min-w-0 space-y-4">
       <dl className="erp-platform-figures" aria-label="Service health">
@@ -128,6 +159,7 @@ export function PlatformHealthTab() {
           tone={attention?.length ? 'warn' : 'neutral'}
         />
       </dl>
+      {health.data?.operations && <PlatformOperationsPanel operations={health.data.operations} />}
       <ErpPanel
         title="Background Jobs & Workers"
         actions={
@@ -188,11 +220,13 @@ export function PlatformHealthTab() {
               >
                 <thead className="border-b border-edge bg-panel2 text-ink3">
                   <tr>
-                    {['Worker', 'Status', 'Health', 'Last run', 'Last error'].map((name) => (
-                      <th scope="col" key={name} className="px-3 py-2">
-                        {name}
-                      </th>
-                    ))}
+                    {['Worker', 'Status', 'Health', 'Last run', 'Next run', 'Last error'].map(
+                      (name) => (
+                        <th scope="col" key={name} className="px-3 py-2">
+                          {name}
+                        </th>
+                      ),
+                    )}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-edge">
@@ -220,6 +254,7 @@ export function PlatformHealthTab() {
                       </td>
                       <td className="px-3 py-2 text-ink2">{job.health || '—'}</td>
                       <td className="px-3 py-2 text-ink3">{displayTime(job.lastRun)}</td>
+                      <td className="px-3 py-2 text-ink3">{displayTime(job.nextRun)}</td>
                       <td className="px-3 py-2 text-bad">
                         <span className="line-clamp-2">{job.lastError || '—'}</span>
                       </td>
@@ -259,6 +294,18 @@ export function PlatformHealthTab() {
                 <dd>{displayTime(selected.lastRun)}</dd>
               </div>
               <div>
+                <dt>Last result</dt>
+                <dd>{runResult(selected)}</dd>
+              </div>
+              <div>
+                <dt>Last success</dt>
+                <dd>{displayTime(selected.lastSuccess)}</dd>
+              </div>
+              <div>
+                <dt>Next run</dt>
+                <dd>{displayTime(selected.nextRun)}</dd>
+              </div>
+              <div>
                 <dt>Critical</dt>
                 <dd>{selected.critical === undefined ? '—' : selected.critical ? 'Yes' : 'No'}</dd>
               </div>
@@ -272,9 +319,21 @@ export function PlatformHealthTab() {
                 {selected.lastError || 'No error reported'}
               </pre>
             </div>
-            <Btn variant="quiet" size="sm" loading={health.loading} onClick={health.reload}>
-              Refresh worker
-            </Btn>
+            <div className="flex flex-wrap items-center gap-2">
+              {selected.canRun && (
+                <Btn
+                  size="sm"
+                  loading={starting}
+                  {...manageControl(canManage, starting || selected.lastResult === 'running')}
+                  onClick={() => void handleRun(selected)}
+                >
+                  Run now
+                </Btn>
+              )}
+              <Btn variant="quiet" size="sm" loading={health.loading} onClick={health.reload}>
+                Refresh worker
+              </Btn>
+            </div>
           </div>
         )}
       </Sheet>

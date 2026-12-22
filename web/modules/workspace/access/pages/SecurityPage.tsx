@@ -19,10 +19,12 @@ import { LinearBitsSignInPanel } from '../ui/LinearBitsSignInPanel';
 import { DangerZoneSection } from './SecurityDangerZone';
 import { AllowlistSection, MfaSection } from './SecuritySignInSections';
 import { PosSection } from './SecurityTillSection';
+import { LogRetentionSection } from './SecurityLogSection';
 
 /**
  * `/erp/access/security` (linear-erp workspace Security and settings
- * security): two-step sign-in, the address allow-list, and till security.
+ * security): two-step sign-in, the address allow-list, till security, and how
+ * long the audit log is kept.
  * Only a workspace owner changes how the whole workspace signs in.
  */
 export default function SecurityPage() {
@@ -155,6 +157,7 @@ export default function SecurityPage() {
           </p>
         )}
         {showPos && <PosSection canEdit={owner} />}
+        <LogRetentionSection canEdit={owner && can('settings:configure')} />
         {canDeleteWorkspace(role) && can('settings:configure') && currentWorkspace?.tenantName && (
           <DangerZoneSection workspaceName={currentWorkspace.tenantName} />
         )}

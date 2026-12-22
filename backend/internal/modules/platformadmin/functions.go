@@ -2,6 +2,7 @@ package platformadmin
 
 import (
 	"context"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -14,6 +15,8 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
 	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
+	"github.com/LinearBits/linear-erp/internal/platform/jobs"
+	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -72,6 +75,10 @@ type auditLogsRequest struct {
 	Since    *time.Time `json:"since"`
 	Before   *time.Time `json:"before"`
 	BeforeID string     `json:"before_id"`
+}
+
+type runJobRequest struct {
+	Job string `json:"job"`
 }
 
 type accessRowsRequest struct {
@@ -142,11 +149,39 @@ func RegisterFunctions(registry *functions.Registry, db appdb.Pool, auditWriter 
 			if err != nil {
 				return nil, err
 			}
-			health["jobs"] = listBackgroundJobs()
+			// A database that cannot answer already shows above; the workers of
+			// this process are still worth showing.
+			runs, err := jobs.LatestRuns(ctx, db)
+			if err != nil {
+				logging.InfraEvent(ctx, slog.LevelError, "platformadmin.system_health.job_runs_failed", logging.ErrorAttr(err))
+			}
+			health["jobs"] = withRecordedRuns(listBackgroundJobs(), runs, time.Now())
+			addProbes(ctx, health)
 			return health, nil
 		}),
 		functions.WithPermission("platform_admin", plugincaps.ActionView),
 		functions.WithReadOnly(),
+	)
+
+	// platformRunJob starts a scheduled job now, for a run that failed or that the
+	// server missed. It answers at once; the job's row shows how the run ends.
+	functions.RegisterTyped(registry, "platformRunJob",
+		platformOnly(func(ctx context.Context, req runJobRequest) (any, error) {
+			key := strings.TrimSpace(req.Job)
+			if key == "" {
+				return nil, apperr.Validation("job is required")
+			}
+			if !jobs.RunNow(key) {
+				return nil, apperr.NotFound("BackgroundJob", key)
+			}
+			if auditWriter != nil {
+				auditWriter.Write(tenant.OrSystem(ctx), "BackgroundJob", key, "job_run_requested", map[string]any{
+					"requested_by": tenant.FromContext(ctx).UserID,
+				})
+			}
+			return map[string]any{"success": true, "job": key}, nil
+		}),
+		functions.WithPermission("platform_admin", plugincaps.ActionAdmin),
 	)
 
 	// companies/users force RLS; the operator gate makes the bypass safe.

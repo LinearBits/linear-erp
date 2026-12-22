@@ -96,6 +96,16 @@ func (r *PostgresEntityRepository) resolveTable(entity string) (string, error) {
 	return t, nil
 }
 
+// resolveReadTable is what reads of entity select from: its table, or for the
+// audit log the view that also holds the entries moved to the archive.
+func (r *PostgresEntityRepository) resolveReadTable(entity string) (string, error) {
+	table, err := r.resolveTable(entity)
+	if err == nil && entitypolicy.NormalizeEntity(entity) == "auditlog" {
+		return "audit_log_history", nil
+	}
+	return table, err
+}
+
 type offsetPagination struct {
 	limit  int32
 	offset int32

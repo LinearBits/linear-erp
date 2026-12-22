@@ -53,7 +53,7 @@ func (r *PostgresEntityRepository) prepareGet(ctx context.Context, entity, id st
 	if err := validateReadScope(entityKey, scope); err != nil {
 		return "", nil, err
 	}
-	table, err := r.resolveTable(entity)
+	table, err := r.resolveReadTable(entity)
 	if err != nil {
 		return "", nil, err
 	}

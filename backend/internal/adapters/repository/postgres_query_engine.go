@@ -67,7 +67,7 @@ func (e *QueryEngine) BuildQuery(
 		return "", nil, fmt.Errorf("analytical query requires at least one group_by or aggregation")
 	}
 
-	table, err := e.repo.resolveTable(entity)
+	table, err := e.repo.resolveReadTable(entity)
 	if err != nil {
 		logQueryEngineFailure(ctx, "repository.analytical.build.resolve_table_failed", "repository.QueryEngine.BuildQuery", "resolve_table", entity, err)
 		return "", nil, err

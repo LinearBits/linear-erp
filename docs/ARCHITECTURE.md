@@ -204,7 +204,13 @@ Most screens use two generic endpoints rather than one route per action:
 | `/api/v1/bootstrap/context` | What the web shell needs on load: the member's role, permissions, companies and enabled modules. |
 | `/api/v1/ws` | Live updates over a WebSocket. |
 
-Writes accept an `Idempotency-Key` header so a retried request is not applied twice. The OpenAPI description is [`backend/docs/swagger/swagger.json`](../backend/docs/swagger), and [`backend/docs/entity-schemas.json`](../backend/docs/entity-schemas.json) lists every entity's fields.
+Writes accept an `Idempotency-Key` header so a retried request is not applied twice. The answers are kept for a day in Redis, or in Postgres (`http_idempotency_keys`) without it. A `Payment` also accepts `idempotency_key` in its body, which records it once however late it is sent again. The OpenAPI description is [`backend/docs/swagger/swagger.json`](../backend/docs/swagger), and [`backend/docs/entity-schemas.json`](../backend/docs/entity-schemas.json) lists every entity's fields.
+
+### Background jobs
+
+Daily jobs (subscription renewals, revenue recognition, recurring journals, till reconciliation, depreciation) record each run in `job_runs`. A run the server missed because it was off is done when it starts, and a failed one is tried again after 5, 15 and 60 minutes. The platform console's Health tab shows the last and next run and can start one. A daily job must therefore cover everything due so far and be safe to repeat.
+
+What has stopped and waits for a person is one snapshot, `Runtime.Operations`: events that failed for good, journals refused for over an hour, failed jobs, the age of the oldest undelivered event, and lost audit entries. `/workerz` and the Health tab show it, and the host's alert worker reads it in process. What to do about each is in the host's [ERP incident runbook](https://github.com/LinearBits/linear-bits/blob/main/docs/RUNBOOK-ERP-INCIDENTS.md). Inside the host, internal errors and panics go to the host's error reporter.
 
 ## Tenancy and row-level security
 

@@ -79,13 +79,13 @@ func TestTicketAndBookingBillingFlow(t *testing.T) {
 	countTickets := func(filter string, args ...any) int {
 		t.Helper()
 		var n int
-		must("count tickets", pool.QueryRow(ctx, `SELECT count(*) FROM crm_ops.issued_tickets WHERE tenant_id = $1 AND `+filter, append([]any{tenantID}, args...)...).Scan(&n))
+		must("count tickets", pool.QueryRow(ctx, `SELECT count(*) FROM issued_tickets WHERE tenant_id = $1 AND `+filter, append([]any{tenantID}, args...)...).Scan(&n))
 		return n
 	}
 	available := func(typeID string) int {
 		t.Helper()
 		var n int
-		must("read availability", pool.QueryRow(ctx, `SELECT quantity_available FROM crm_ops.ticket_types WHERE id = $1`, typeID).Scan(&n))
+		must("read availability", pool.QueryRow(ctx, `SELECT quantity_available FROM ticket_types WHERE id = $1`, typeID).Scan(&n))
 		return n
 	}
 
@@ -115,8 +115,8 @@ func TestTicketAndBookingBillingFlow(t *testing.T) {
 		t.Fatalf("quantity_available = %d, want 6", left)
 	}
 	must("check one in", inTx(func(txCtx context.Context) error {
-		_, err := pool.Exec(txCtx, `UPDATE crm_ops.issued_tickets SET status = 'checked_in', checked_in_at = now()
-			WHERE id = (SELECT id FROM crm_ops.issued_tickets WHERE invoice_id = $1 ORDER BY source_unit LIMIT 1)`, invoiceID)
+		_, err := pool.Exec(txCtx, `UPDATE issued_tickets SET status = 'checked_in', checked_in_at = now()
+			WHERE id = (SELECT id FROM issued_tickets WHERE invoice_id = $1 ORDER BY source_unit LIMIT 1)`, invoiceID)
 		return err
 	}))
 	_, err = sales.IssueCreditNote(scope, salesservice.IssueCreditNoteRequest{InvoiceID: invoiceID, Reason: "too many", Lines: []salesservice.CreditNoteLineInput{{Line: 0, Quantity: 3}}})
