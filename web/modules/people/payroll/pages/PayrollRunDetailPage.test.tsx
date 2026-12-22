@@ -20,6 +20,8 @@ const state = vi.hoisted(() => ({
   pick: { data: undefined, error: null, loading: false } as Resource,
   run: { data: undefined, error: null, loading: false } as Resource,
   slips: { data: undefined, error: null, loading: false } as Resource,
+  payments: { data: undefined, error: null, loading: false } as Resource,
+  unpaid: { data: undefined, error: null, loading: false } as Resource,
   reloadRun: vi.fn(),
   toast: vi.fn(),
 }));
@@ -40,7 +42,17 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
           ? { ...state.run, errorStatus: null, reload: state.reloadRun }
           : key === 'entity:Payslip:payroll-run:run-1'
             ? { ...state.slips, errorStatus: null, reload: vi.fn() }
-            : { data: undefined, error: null, errorStatus: null, loading: false, reload: vi.fn() },
+            : key === 'entity:PayrollPayment:payroll-run:run-1'
+              ? { ...state.payments, errorStatus: null, reload: vi.fn() }
+              : key === 'payroll:bank-file:run-1:'
+                ? { ...state.unpaid, errorStatus: null, reload: vi.fn() }
+                : {
+                    data: undefined,
+                    error: null,
+                    errorStatus: null,
+                    loading: false,
+                    reload: vi.fn(),
+                  },
 }));
 vi.mock('@erp-platform/api/client', () => ({
   callErpFunction: vi.fn(),
@@ -50,6 +62,7 @@ vi.mock('@erp-platform/api/client', () => ({
 vi.mock('@erp/hooks/useErpSession', () => ({
   useErpCan: () => () => true,
   useErpCurrency: () => 'USD',
+  useErpBootstrap: () => ({ data: undefined }),
 }));
 vi.mock('@erp/hooks/useErpActionContext', () => ({
   useErpViewer: () => ({}),
@@ -136,6 +149,8 @@ afterEach(() => {
   state.pick = IDLE;
   state.run = IDLE;
   state.slips = IDLE;
+  state.payments = IDLE;
+  state.unpaid = IDLE;
   state.reloadRun.mockReset();
   state.toast.mockReset();
   vi.mocked(callErpFunction).mockReset();
@@ -301,6 +316,104 @@ describe('PayrollRunDetailPage', () => {
       'Approval requested. A run no approver covers is approved at once.',
       'success',
     );
+  });
+
+  it('pays the rest of a partly paid run and lists what was paid and what came back', async () => {
+    loaded({ ...RUN, status: 'partially_paid', accrual_date: '2026-11-30' });
+    state.payments = {
+      data: {
+        items: [
+          {
+            id: 'pay-2',
+            kind: 'return',
+            method: 'bank',
+            payslip_id: 'ps-2',
+            payslip_count: 1,
+            amount: 670,
+            payment_date: '2026-12-02',
+            reason: 'Account closed',
+          },
+          {
+            id: 'pay-1',
+            kind: 'payment',
+            method: 'bank',
+            payslip_count: 2,
+            amount: 1650,
+            payment_date: '2026-11-30',
+            reference: 'TRF-9',
+          },
+        ],
+        total: 2,
+      },
+      error: null,
+      loading: false,
+    };
+    state.unpaid = {
+      data: {
+        runNumber: 'PR-0001',
+        payDate: '2026-11-30',
+        currency: 'USD',
+        total: 670,
+        withoutAccount: [],
+        transfers: [
+          {
+            payslipId: 'ps-2',
+            employeeId: 'e-2',
+            name: 'Bo Chen',
+            bank: 'First Bank',
+            account: '222',
+            amount: 670,
+            reference: '',
+          },
+        ],
+      },
+      error: null,
+      loading: false,
+    };
+    vi.mocked(callErpFunction).mockResolvedValue({ paid: true });
+    render(page('?id=run-1'));
+    expect(screen.getByRole('region', { name: 'Run' }).textContent).toContain('Partly paid');
+    expect(screen.getByRole('region', { name: 'Run' }).textContent).toContain('cost booked on');
+    const paid = bodyRows(screen.getByRole('table', { name: 'Payments of this run' }));
+    expect(paid[0]?.textContent).toContain('Came back');
+    expect(paid[0]?.textContent).toContain('Bo Chen');
+    expect(paid[0]?.textContent).toContain('Account closed');
+    expect(paid[1]?.textContent).toContain('2 employees');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pay the rest' }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Pay $670.00' }));
+    });
+    expect(callErpFunction).toHaveBeenCalledWith(
+      'payPayrollRun',
+      expect.objectContaining({
+        payroll_run_id: 'run-1',
+        payment_method: 'bank',
+        payslip_ids: ['ps-2'],
+      }),
+    );
+  });
+
+  it('asks for the day the cost is booked on', async () => {
+    loaded();
+    vi.mocked(callErpFunction).mockResolvedValue(undefined);
+    render(page('?id=run-1'));
+    fireEvent.click(screen.getByRole('button', { name: 'Change booking date' }));
+    const sheet = screen.getByRole('dialog', { name: 'Change booking date: PR-0001' });
+    const confirm = within(sheet).getByRole<HTMLButtonElement>('button', {
+      name: 'Change booking date',
+    });
+    expect(confirm.disabled).toBe(true);
+    fireEvent.change(within(sheet).getByLabelText(/^Book the cost on/), {
+      target: { value: '2026-12-01' },
+    });
+    await act(async () => {
+      fireEvent.click(confirm);
+    });
+    expect(callErpFunction).toHaveBeenCalledWith('changePayrollBookingDate', {
+      payroll_run_id: 'run-1',
+      accrual_date: '2026-12-01',
+    });
   });
 
   it('keeps the run read last when its refresh fails, as a quiet line', () => {

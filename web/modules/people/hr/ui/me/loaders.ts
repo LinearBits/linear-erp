@@ -2,6 +2,7 @@ import { localIsoDay } from '@erp/kit/days';
 import { callErpFunction } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useBackendModuleOn } from '@erp/components/ErpRegistry';
+import { readMyLoans } from '../../lib/myLoans';
 import { readMyPayslips } from '../../lib/payslips';
 import {
   readMyClock,
@@ -23,6 +24,8 @@ export const loadMyReviews = async (signal: AbortSignal) =>
   readMyReviews(await callErpFunction<unknown>('getMyReviews', {}, signal));
 export const loadMyTraining = async (signal: AbortSignal) =>
   readMyTraining(await callErpFunction<unknown>('getMyTraining', {}, signal));
+export const loadMyLoans = async (signal: AbortSignal) =>
+  readMyLoans(await callErpFunction<unknown>('getMyLoans', {}, signal));
 export const loadMyPayslips = (year: number) => async (signal: AbortSignal) =>
   readMyPayslips(await callErpFunction<unknown>('getMyPayslips', { year }, signal));
 

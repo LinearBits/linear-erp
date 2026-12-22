@@ -1,4 +1,5 @@
 import type { ErpActionInput, ErpEntityAction, ErpFieldOption, ErpRecord } from '@erp/kit/entity';
+import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { callForRecord } from '@erp/components/entityActions';
 import {
@@ -8,14 +9,22 @@ import {
   viewerHasRole,
 } from '@erp/kit/actionRules';
 
-/** processing → calculated → approved → paid; error and cancelled are final. Only the server moves it. */
+/** processing → calculated → approved → (partially paid) → paid; error and cancelled are final. Only the server moves it. */
 export const PAYROLL_RUN_STATUS: readonly ErpFieldOption[] = [
   { value: 'processing', label: 'Calculating', tone: 'warn', selectable: false },
   { value: 'calculated', label: 'Calculated', tone: 'accent', selectable: false },
   { value: 'approved', label: 'Approved', tone: 'good', selectable: false },
+  { value: 'partially_paid', label: 'Partly paid', tone: 'warn', selectable: false },
   { value: 'paid', label: 'Paid', tone: 'good', selectable: false },
   { value: 'error', label: 'Failed', tone: 'bad', selectable: false },
   { value: 'cancelled', label: 'Cancelled', tone: 'neutral', selectable: false },
+];
+
+/** What a run pays: the month for everyone, pay items outside it, or somebody's last pay. */
+export const PAYROLL_RUN_TYPE: readonly ErpFieldOption[] = [
+  { value: 'regular', label: 'Regular' },
+  { value: 'off_cycle', label: 'Off-cycle', tone: 'accent' },
+  { value: 'final', label: 'Final pay', tone: 'warn' },
 ];
 
 /** A run status as its chip option; an unknown status shows as itself. */
@@ -33,6 +42,8 @@ function runFunction(fn: string) {
     await call(record, input);
     invalidateErpResources('entity:Payslip:');
     invalidateErpResources('entity:PayrollLiability:');
+    invalidateErpResources('entity:PayrollPayItem:');
+    invalidateErpResources('entity:PayrollPayment:');
   };
 }
 
@@ -71,12 +82,27 @@ export const PAYROLL_RUN_ACTIONS: readonly ErpEntityAction[] = [
     ),
   },
   {
+    id: 'booking-date',
+    label: 'Change booking date',
+    from: ['calculated'],
+    permission: 'payroll_runs:approve',
+    confirm:
+      'The cost of this run is booked in the ledger on the last day of its period. Change it only when that month is closed: pick a day in the first open month.',
+    input: { key: 'accrual_date', label: 'Book the cost on', type: 'date', required: true },
+    run: (record, input) =>
+      callErpFunction('changePayrollBookingDate', {
+        payroll_run_id: record.id,
+        accrual_date: typeof input.value === 'string' ? input.value.slice(0, 10) : '',
+      }),
+    done: 'Booking date changed',
+  },
+  {
     id: 'pay',
     label: 'Pay employees',
-    from: ['approved'],
+    from: ['approved', 'partially_paid'],
     permission: 'payroll_runs:edit',
     confirm:
-      'Net pay is paid today from the company’s payroll bank account, and every payslip in the run is marked paid.',
+      'Everyone not paid yet is paid today from the company’s payroll bank account. To pay some people in cash, from another account, or on another day, open the run instead.',
     run: runFunction('payPayrollRun'),
     done: 'Employees paid',
   },
@@ -87,7 +113,7 @@ export const PAYROLL_RUN_ACTIONS: readonly ErpEntityAction[] = [
     permission: 'payroll_runs:approve',
     danger: true,
     confirm:
-      'Posts the mirror journal, takes its withholdings back off the liabilities, and cancels its payslips so the period can be run again. A paid run is corrected in the next run instead.',
+      'Posts the mirror journal, takes its withholdings back off the liabilities, and cancels its payslips so the period can be run again. A run that paid somebody is corrected with a pay item in the next run instead.',
     reason: { label: 'Why it is reversed', required: true },
     run: runFunction('reversePayrollRun'),
     done: 'Approval reversed. The period is free for a corrected run.',

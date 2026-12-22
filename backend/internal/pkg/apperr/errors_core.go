@@ -371,7 +371,11 @@ var constraintMessages = map[string]string{
 	"timesheets_employee_no_overlap":     "the employee already has a timesheet covering part of this period",
 
 	// Payroll
-	"idx_employee_salary_components_unique":     "this employee is already assigned this salary component; edit that assignment instead",
+	"employee_salary_components_no_overlap":     "this employee already has this salary component on some of these days; edit that assignment, or give this one other dates",
+	"salary_components_dates_check":             "the last day must not be before the first day",
+	"employee_salary_components_dates_check":    "the last day must not be before the first day",
+	"payroll_pay_items_source_uidx":             "a pay item for this source already exists",
+	"payroll_runs_no_overlap":                   "a payroll run already covers part of this period",
 	"idx_payroll_tax_brackets_company_up_to":    "another active tax band already ends at this amount; bands may not overlap",
 	"idx_payroll_tax_brackets_company_open_top": "only one active tax band may have no upper limit (the top band)",
 	"uq_payroll_runs_run_number":                "a payroll run with this run number already exists",

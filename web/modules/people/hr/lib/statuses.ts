@@ -42,6 +42,27 @@ export const PAYSLIP_STATUS = [
   opt('cancelled', 'Cancelled', 'bad'),
 ];
 
+export const LOAN_STATUS = [
+  opt('requested', 'Asked for', 'warn'),
+  opt('approved', 'Ready to pay out', 'accent'),
+  opt('active', 'Being repaid', 'accent'),
+  opt('settled', 'Repaid', 'good'),
+  opt('written_off', 'Written off', 'neutral'),
+  opt('rejected', 'Turned down', 'bad'),
+  opt('cancelled', 'Cancelled', 'neutral'),
+];
+
+/** The same, as the employee reads it. */
+export const MY_LOAN_STATUS = [
+  opt('requested', 'Waiting for an answer', 'warn'),
+  opt('approved', 'Approved, not paid yet', 'accent'),
+  opt('active', 'Being repaid', 'accent'),
+  opt('settled', 'Repaid', 'good'),
+  opt('written_off', 'Nothing more to repay', 'neutral'),
+  opt('rejected', 'Turned down', 'bad'),
+  opt('cancelled', 'Cancelled', 'neutral'),
+];
+
 export const REVIEW_STATUS = [
   opt('draft', 'Draft', 'neutral'),
   opt('submitted', 'Submitted', 'warn'),

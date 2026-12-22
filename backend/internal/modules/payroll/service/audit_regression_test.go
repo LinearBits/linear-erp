@@ -45,12 +45,16 @@ func (p auditAssignmentCRUD) Get(_ context.Context, entity, _ string) (map[strin
 	return map[string]any{"company_id": "C1", "calculation_type": "fixed"}, nil
 }
 
+func (auditAssignmentCRUD) List(context.Context, string, map[string]any, int32, int32) ([]map[string]any, int64, error) {
+	return nil, 0, nil
+}
+
 func TestAuditSalaryAssignmentPreservesLookupErrors(t *testing.T) {
 	want := errors.New("database unavailable")
 	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "T1", CompanyID: "C1"})
 	for _, entity := range []string{"SalaryComponent", "Employee"} {
 		s := &Service{deps: pluginkit.ServiceDeps{CRUD: auditAssignmentCRUD{errEntity: entity, err: want}}}
-		err := s.checkSalaryAssignment(ctx, map[string]any{"salary_component_id": "SC1", "employee_id": "E1"})
+		err := s.checkSalaryAssignment(ctx, "", map[string]any{"salary_component_id": "SC1", "employee_id": "E1"})
 		if !errors.Is(err, want) {
 			t.Fatalf("%s lookup = %v", entity, err)
 		}
@@ -61,7 +65,7 @@ func TestAuditSalaryAssignmentPersistsNormalizedIdentifiers(t *testing.T) {
 	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "T1", CompanyID: "C1"})
 	s := &Service{deps: pluginkit.ServiceDeps{CRUD: auditAssignmentCRUD{}}}
 	data := map[string]any{"salary_component_id": " SC1 ", "employee_id": " E1 "}
-	if err := s.checkSalaryAssignment(ctx, data); err != nil {
+	if err := s.checkSalaryAssignment(ctx, "", data); err != nil {
 		t.Fatal(err)
 	}
 	if data["salary_component_id"] != "SC1" || data["employee_id"] != "E1" {

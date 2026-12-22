@@ -68,6 +68,7 @@ func TestPayrollAtomicityAndConcurrentRequestsIntegration(t *testing.T) {
 	entities.Register(entityregistry.EntityDefinition{Name: "Payslip", TableName: "payslips"})
 	entities.Register(entityregistry.EntityDefinition{Name: "Employee", TableName: "employees"})
 	entities.Register(entityregistry.EntityDefinition{Name: "PayrollLiability", TableName: "payroll_liabilities"})
+	entities.Register(entityregistry.EntityDefinition{Name: "PayrollPayment", TableName: "payroll_payments"})
 	// A direct approval checks for a pending approval request and a chain.
 	entities.Register(entityregistry.EntityDefinition{Name: "ApprovalWorkflow", TableName: "approval_workflows"})
 	entities.Register(entityregistry.EntityDefinition{Name: "ApprovalChain", TableName: "approval_chains"})

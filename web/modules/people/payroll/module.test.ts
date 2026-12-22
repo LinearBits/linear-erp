@@ -6,20 +6,25 @@ describe('payroll module', () => {
     expect(payroll.entities?.map((surface) => surface.id)).toEqual([
       'runs',
       'payslips',
+      'payments',
+      'pay-items',
+      'loans',
       'salary-components',
       'salary-assignments',
       'tax-brackets',
       'liabilities',
       'remittances',
       'leave-days',
+      'paid-days',
     ]);
   });
 
-  it('opens runs and payslips on their own pages', () => {
+  it('opens runs, payslips, and loans on their own pages', () => {
     const recordPages = Object.fromEntries(
       (payroll.entities ?? []).map((surface) => [surface.id, surface.recordPage]),
     );
     expect(recordPages['runs']).toBe('run-detail');
     expect(recordPages['payslips']).toBe('payslip');
+    expect(recordPages['loans']).toBe('loan');
   });
 });

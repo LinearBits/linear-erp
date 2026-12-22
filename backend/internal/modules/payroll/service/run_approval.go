@@ -138,7 +138,7 @@ func (p *payrollRunPort) refuseWorkflowDecidedRun(ctx context.Context, run map[s
 // PayrollRun status change starts on it too.
 func publishRunMove(ctx context.Context, outbox events.OutboxWriter, eventType events.Type, tenantID, companyID, runID string, run map[string]any, from, to string, extra map[string]any) error {
 	payload := map[string]any{"status": to}
-	for _, field := range []string{"run_number", "period_start", "period_end", "pay_date", "currency", "total_gross", "total_deductions", "total_tax", "total_net", "employee_count", "created_by_id", "notes"} {
+	for _, field := range []string{"run_number", "run_type", "period_start", "period_end", "pay_date", "currency", "total_gross", "total_deductions", "total_tax", "total_net", "employee_count", "created_by_id", "notes"} {
 		if v, ok := run[field]; ok && v != nil {
 			payload[field] = v
 		}

@@ -96,7 +96,11 @@ func (s *DefaultService) lockAttendanceUpdate(ctx context.Context, id string, pa
 		return apperr.Conflict("the attendance employee changed; reopen the record and retry")
 	}
 	markManualClock(patch, current)
-	return nil
+	row, err := s.deps.CRUD.Get(ctx, "Attendance", id)
+	if err != nil {
+		return err
+	}
+	return s.stampTimesheetLock(ctx, row, patch)
 }
 
 // markManualClock marks the clock times a write sets by hand, so a corrected

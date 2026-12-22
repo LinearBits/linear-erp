@@ -18,6 +18,7 @@ import { ClockCard } from '../ui/ClockCard';
 import { loadMyClock, useMyReads } from '../ui/me/loaders';
 import { MyDetailsPanel } from '../ui/me/MyDetailsPanel';
 import { MyLeavePanel } from '../ui/me/MyLeavePanel';
+import { MyLoansPanel } from '../ui/me/MyLoansPanel';
 import { MyNumbers } from '../ui/me/MyNumbers';
 import { MyPayslipsPanel } from '../ui/me/MyPayslipsPanel';
 import { MyReviewsPanel, MyShiftsPanel, MyTrainingPanel } from '../ui/me/MyWorkPanels';
@@ -29,6 +30,7 @@ const MY_KEYS = [
   'hr:my-clock',
   'hr:my-shifts',
   'hr:my-payslips',
+  'hr:my-loans',
   'hr:my-reviews',
   'hr:my-training',
 ] as const;
@@ -128,6 +130,7 @@ export default function MePage() {
             <MyLeavePanel />
             {on('scheduling') && <MyShiftsPanel />}
             {on('payroll') && <MyPayslipsPanel name={me.name} />}
+            {on('payroll') && <MyLoansPanel />}
             {on('performance') && <MyReviewsPanel />}
             {on('training') && <MyTrainingPanel />}
             <MyDetailsPanel

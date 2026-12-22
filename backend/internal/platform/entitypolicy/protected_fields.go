@@ -66,10 +66,25 @@ var protectedFieldRules = map[string][]protectedFieldRule{
 			unlessStatus: statusSet("draft")},
 	},
 	"commissionentry": {{fields: []string{"commission_amount"}, unlessStatus: statusSet("pending")}},
-	"timesheet":       {{fields: []string{"rejection_reason"}, createStrip: true}},
+	"timesheet":       {{fields: []string{"rejection_reason", "reopened_at", "reopened_by_id", "reopen_reason"}, createStrip: true}},
+	// The attendance write itself finds the locked timesheet of the day.
+	"attendance": {{fields: []string{"timesheet_locked_id"}, createStrip: true}},
 	// Attendance sync writes attendance entries; payroll records the run that
 	// paid an entry.
 	"timesheetentry": {{fields: []string{"source", "paid_in_run_id"}, createStrip: true}},
+	// Payroll records who approved a pay item, the payslip it is on and the
+	// record it came from.
+	"payrollpayitem": {{
+		fields: []string{"approved_by", "approved_at", "paid_in_run_id", "payslip_id", "source_type", "source_id", "source_line",
+			"split_from_id", "correction_date", "correction_hours", "created_by_id"},
+		createStrip: true,
+	}},
+	// Payroll keeps what is owed on a loan and how it was decided and paid out.
+	"employeeloan": {{
+		fields: []string{"outstanding", "approved_by", "approved_at", "decision_note", "paid_out_on", "payment_account_id", "payment_method",
+			"payment_reference", "journal_id", "created_by_id"},
+		createStrip: true,
+	}},
 	// Written only by approveExpense / rejectExpense / reimburseExpense. What
 	// the approver saw and the ledger booked (the amount and the tax in it, who
 	// is reimbursed, the supplier, the category that picks the expense account,

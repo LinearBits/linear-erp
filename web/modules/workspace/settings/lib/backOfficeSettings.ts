@@ -76,7 +76,7 @@ export const HR_SETTINGS: ModuleSettingsSchema = {
 export const PAYROLL_SETTINGS: ModuleSettingsSchema = {
   category: 'payroll',
   title: 'Payroll',
-  description: 'Pay day, unpaid leave, overtime and pay periods.',
+  description: 'Pay day, days off, overtime and pay periods.',
   backendModules: MODULE_SETTINGS_BACKEND_MODULES.payroll,
   sections: [
     {
@@ -101,6 +101,34 @@ export const PAYROLL_SETTINGS: ModuleSettingsSchema = {
             ['working_days', 'Salary ÷ working days in the period'],
             ['calendar_30', 'Monthly salary ÷ 30'],
           ]),
+        },
+        {
+          key: 'standard_daily_hours',
+          label: 'Hours in a working day',
+          type: 'number',
+          defaultValue: 8,
+          min: 1,
+          max: 24,
+          unit: 'hours',
+          hint: 'What a day of approved paid leave pays hourly staff, less the hours their timesheet has for that day.',
+        },
+        {
+          key: 'hourly_holiday_pay',
+          label: 'Public holidays for hourly staff',
+          type: 'select',
+          defaultValue: 'off',
+          options: opts([
+            ['off', 'Not paid'],
+            ['when_not_worked', 'Paid, less the hours worked that day'],
+            ['always', 'Paid in full, on top of hours worked'],
+          ]),
+        },
+        {
+          key: 'staff_loan_requests',
+          label: 'Staff can ask for salary advances and loans',
+          type: 'boolean',
+          defaultValue: false,
+          hint: 'From their Me page. Someone who approves payroll still decides.',
         },
         {
           key: 'enforce_pay_period',

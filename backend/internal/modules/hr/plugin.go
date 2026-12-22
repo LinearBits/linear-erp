@@ -21,6 +21,7 @@ var hrManifest = pluginkit.New("hr").
 	// accounts to the kernel and the POS till; hr.till_clock clocks them in
 	// and out there.
 	Provides(pluginkit.Capability(plugincaps.CapHRLookup), pluginkit.Capability(plugincaps.CapHRCalendar),
+		pluginkit.Capability(plugincaps.CapHRAttendance),
 		pluginkit.Capability(plugincaps.CapHRAccounts), pluginkit.Capability(plugincaps.CapHRTillStaff),
 		pluginkit.Capability(plugincaps.CapHRTillClock)).
 	// configure is Settings > HR & payroll (updateHRSettings).
@@ -33,7 +34,7 @@ var hrManifest = pluginkit.New("hr").
 	// Archived (only once terminated or resigned, see employeeArchivable):
 	// off lists and pickers; payroll still pays them up to their
 	// termination_date, and history keeps the record.
-	EntityWithListPolicy("employee", "employees", pluginkit.FlagStandardIsolation|pluginkit.FlagArchivable, []string{"email", "department_id", "user_id", "employment_status", "manager_id"}, []string{"full_name"}).
+	EntityWithListPolicy("employee", "employees", pluginkit.FlagStandardIsolation|pluginkit.FlagArchivable, []string{"email", "department_id", "user_id", "employment_status", "manager_id", "termination_date"}, []string{"full_name", "termination_date"}).
 	WithEntityLifecycle(nil, "active", []string{"full_name"}).
 	Entity("department", "departments").
 	WithEntityLifecycle(nil, "", []string{"name"}).
@@ -76,6 +77,7 @@ var hrManifest = pluginkit.New("hr").
 		"adjustLeaveBalance",
 		"clockAttendance",
 		"getMyAttendance",
+		"getAttendanceNotOnTimesheet",
 		"getMyEmployeeProfile",
 		"updateMyEmployeeProfile",
 		"getHRSettings",

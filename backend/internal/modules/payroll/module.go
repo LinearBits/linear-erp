@@ -41,11 +41,22 @@ func NewModule(deps pluginkit.ServiceDeps) *Module {
 				payrolltypes.EntityPayrollRemittance: payrollservice.LockCalculatedPayrollDocument(
 					"a remittance is recorded by payroll",
 				),
+				payrolltypes.EntityPayrollPayment: payrollservice.LockCalculatedPayrollDocument(
+					"a payment is recorded by payroll",
+				),
 				payrolltypes.EntityPayrollLeaveDay: payrollservice.LockCalculatedPayrollDocument(
 					"an unpaid-leave day changes only through payroll",
 				),
+				payrolltypes.EntityPayrollPaidDay: payrollservice.LockCalculatedPayrollDocument(
+					"a paid day off changes only through payroll",
+				),
 				payrolltypes.EntitySalaryComponent:         svc.SalaryComponentConfig(),
 				payrolltypes.EntityEmployeeSalaryComponent: svc.SalaryAssignmentConfig(),
+				payrolltypes.EntityPayrollPayItem:          svc.PayItemConfig(),
+				payrolltypes.EntityEmployeeLoan:            svc.LoanConfig(),
+				payrolltypes.EntityEmployeeLoanEntry: payrollservice.LockCalculatedPayrollDocument(
+					"a loan's history is recorded by payroll",
+				),
 				payrolltypes.EntityPayrollTaxBracket: entityplugin.WithCreateUpdateNormalizers(
 					payrollservice.NormalizePayrollTaxBracketCreate,
 					payrollservice.NormalizePayrollTaxBracketUpdate,

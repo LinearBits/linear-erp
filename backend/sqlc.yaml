@@ -51,6 +51,11 @@ sql:
       - "../../linear-bits/backend/db/migrations/20261222160300_erp_journal_schedules.sql"
       - "../../linear-bits/backend/db/migrations/20261222170100_erp_batch_stock.sql"
       - "../../linear-bits/backend/db/migrations/20261222170300_erp_stock_value_days.sql"
+      - "../../linear-bits/backend/db/migrations/20261222190100_erp_payroll_pay_items.sql"
+      - "../../linear-bits/backend/db/migrations/20261222190200_erp_payroll_paid_days.sql"
+      - "../../linear-bits/backend/db/migrations/20261222190300_erp_timesheet_corrections.sql"
+      - "../../linear-bits/backend/db/migrations/20261222190400_erp_payroll_payments.sql"
+      - "../../linear-bits/backend/db/migrations/20261222190500_erp_employee_loans.sql"
       # sqlc-only: drops tables whose names singularize onto another's struct.
       - "db/sqlc/schema/codegen_deduplicate.sql"
     queries: "db/sqlc/queries"

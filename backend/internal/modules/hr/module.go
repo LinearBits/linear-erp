@@ -51,6 +51,9 @@ func (m *HRModule) RegisterCapabilities(registry pluginkit.ServiceRegistry, exte
 	if clock, ok := m.svc.(plugincaps.HRTillClockPort); ok {
 		bindings = append(bindings, pluginkit.BindCapability(plugincaps.CapHRTillClock, clock))
 	}
+	if attendance, ok := m.svc.(plugincaps.HRAttendancePort); ok {
+		bindings = append(bindings, pluginkit.BindCapability(plugincaps.CapHRAttendance, attendance))
+	}
 	if m.identity != nil {
 		bindings = append(bindings,
 			pluginkit.BindCapability(plugincaps.CapHRAccounts, m.identity),

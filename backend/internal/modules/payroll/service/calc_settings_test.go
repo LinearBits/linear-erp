@@ -24,7 +24,7 @@ func TestBuildPayrollPreviews_UnpaidLeaveOnThe30DayBasis(t *testing.T) {
 	in := payrollInputs{decimals: 2,
 		taxBrackets: testBrackets,
 		calendar:    workCalendar{Weekend: defaultWeekend},
-		unpaidLeave: unpaidLeave{approved: map[string]map[time.Time]string{
+		unpaidLeave: approvedLeave{approved: map[string]map[time.Time]string{
 			"full": unpaidDays(day(2026, 6, 2), day(2026, 6, 3)),
 		}},
 	}
@@ -154,9 +154,9 @@ func TestProcessPayroll_EnforcedPayPeriod(t *testing.T) {
 // A ceiling caps the pay a percentage component is worked out on, scaled to
 // the period: 11% of min(20,000, 14,500) = 1,595 a month.
 func TestComponentLines_InsuranceCeiling(t *testing.T) {
-	comps := []map[string]any{
-		{"id": "si", "name": "Social insurance", "calculation_type": "percentage", "rate": 11.0, "max_base": 14500.0},
-		{"id": "nocap", "name": "Union", "calculation_type": "percentage", "rate": 1.0, "max_base": nil},
+	comps := []dueComponent{
+		{row: map[string]any{"id": "si", "name": "Social insurance", "calculation_type": "percentage", "rate": 11.0, "max_base": 14500.0}, share: 1},
+		{row: map[string]any{"id": "nocap", "name": "Union", "calculation_type": "percentage", "rate": 1.0, "max_base": nil}, share: 1},
 	}
 	lines, err := componentLines(comps, "deduction", 1, 20000, 2)
 	if err != nil {

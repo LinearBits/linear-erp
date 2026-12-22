@@ -13,6 +13,10 @@ const (
 	// EntityPayrollLeaveDay is a working day of unpaid leave a run deducted
 	// (and the run that refunded it when the leave was cancelled).
 	EntityPayrollLeaveDay = "PayrollLeaveDay"
+	// EntityPayrollPaidDay is a day off a run paid an hourly employee (leave
+	// or a public holiday), and the run that took it back when the leave was
+	// cancelled.
+	EntityPayrollPaidDay = "PayrollPaidDay"
 	// EntityPayrollLiability is what payroll owes for a liability (tax,
 	// deductions, benefits); EntityPayrollRemittance is a payment of it.
 	EntityPayrollLiability  = "PayrollLiability"
@@ -24,6 +28,9 @@ const (
 	// EntityEmployeeSalaryComponent assigns a salary component to one
 	// employee, optionally with the employee's own amount or rate.
 	EntityEmployeeSalaryComponent = "EmployeeSalaryComponent"
+	// EntityPayrollPayItem is pay or a deduction taken once (payroll_pay_items):
+	// a bonus, a penalty, back pay, a loan instalment.
+	EntityPayrollPayItem = "PayrollPayItem"
 )
 
 // PluginSpec returns the payroll entityplugin registration spec.
@@ -36,13 +43,14 @@ func PluginSpec() entityplugin.Spec {
 		EnabledByDefault: false,
 		Entities: []entityplugin.EntitySpec{
 			{
-				Name:              EntityPayrollRun,
-				Table:             "payroll_runs",
-				PolicyFlags:       pluginkit.FlagStandardIsolation | pluginkit.FlagSoftDeletable,
-				AllowedSortFields: []string{"period_start", "run_number"},
-				ReadOnly:          true,
-				AllowedStatuses:   []string{"processing", "calculated", "approved", "paid", "error", "cancelled"},
-				DefaultStatus:     "processing",
+				Name:                EntityPayrollRun,
+				Table:               "payroll_runs",
+				PolicyFlags:         pluginkit.FlagStandardIsolation | pluginkit.FlagSoftDeletable,
+				AllowedFilterFields: []string{"run_type"},
+				AllowedSortFields:   []string{"period_start", "run_number"},
+				ReadOnly:            true,
+				AllowedStatuses:     []string{"processing", "calculated", "approved", "partially_paid", "paid", "error", "cancelled"},
+				DefaultStatus:       "processing",
 				Transitions: []pluginkit.StatusTransition{
 					{From: "processing", To: "calculated"},
 					{From: "processing", To: "error"},
@@ -50,7 +58,13 @@ func PluginSpec() entityplugin.Spec {
 					{From: "calculated", To: "approved"},
 					{From: "calculated", To: "cancelled"},
 					{From: "error", To: "cancelled"},
+					{From: "approved", To: "partially_paid"},
 					{From: "approved", To: "paid"},
+					{From: "partially_paid", To: "paid"},
+					// A payment that came back.
+					{From: "partially_paid", To: "approved"},
+					{From: "paid", To: "partially_paid"},
+					{From: "paid", To: "approved"},
 					{From: "approved", To: "cancelled"},
 				},
 			},
@@ -60,8 +74,11 @@ func PluginSpec() entityplugin.Spec {
 			// Written by run approval and remitPayrollLiability.
 			{Name: EntityPayrollLiability, Table: "payroll_liabilities", PolicyFlags: pluginkit.FlagStandardIsolation, AllowedFilterFields: []string{"liability"}, ReadOnly: true},
 			{Name: EntityPayrollRemittance, Table: "payroll_remittances", PolicyFlags: pluginkit.FlagStandardIsolation, AllowedFilterFields: []string{"liability"}, AllowedSortFields: []string{"payment_date"}, ReadOnly: true},
+			// Payouts of a run, and the ones that came back.
+			{Name: EntityPayrollPayment, Table: "payroll_payments", PolicyFlags: pluginkit.FlagStandardIsolation, AllowedFilterFields: []string{"payroll_run_id", "kind", "method", "payslip_id"}, AllowedSortFields: []string{"payment_date"}, ReadOnly: true},
 			// Unpaid leave days deducted by the payroll calculation.
 			{Name: EntityPayrollLeaveDay, Table: "payroll_leave_days", PolicyFlags: pluginkit.FlagStandardIsolation, AllowedFilterFields: []string{"employee_id", "payroll_run_id", "refunded_in_run_id", "status", "leave_day"}, AllowedSortFields: []string{"leave_day"}, ReadOnly: true},
+			{Name: EntityPayrollPaidDay, Table: "payroll_paid_days", PolicyFlags: pluginkit.FlagStandardIsolation, AllowedFilterFields: []string{"employee_id", "kind", "payroll_run_id", "payslip_id", "leave_request_id", "recovered_in_run_id", "status", "paid_day"}, AllowedSortFields: []string{"paid_day"}, ReadOnly: true},
 			{
 				Name:                EntitySalaryComponent,
 				Table:               "salary_components",
@@ -75,7 +92,50 @@ func PluginSpec() entityplugin.Spec {
 				PolicyFlags:         pluginkit.FlagStandardIsolation | pluginkit.FlagSoftDeletable,
 				RequiredFields:      []string{"salary_component_id", "employee_id"},
 				AllowedFilterFields: []string{"salary_component_id", "employee_id"},
+				AllowedSortFields:   []string{"starts_on"},
 			},
+			{
+				Name:                EntityPayrollPayItem,
+				Table:               "payroll_pay_items",
+				PolicyFlags:         pluginkit.FlagStandardIsolation | pluginkit.FlagSoftDeletable,
+				RequiredFields:      []string{"employee_id", "name", "amount", "effective_date"},
+				AllowedFilterFields: []string{"employee_id", "status", "kind", "effective_date", "paid_in_run_id", "source_type", "source_id"},
+				AllowedSortFields:   []string{"effective_date", "amount", "name"},
+				AllowedStatuses:     []string{PayItemDraft, PayItemApproved, PayItemInRun, PayItemCancelled},
+				DefaultStatus:       PayItemDraft,
+				Transitions: []pluginkit.StatusTransition{
+					{From: PayItemDraft, To: PayItemApproved},
+					{From: PayItemDraft, To: PayItemCancelled},
+					{From: PayItemApproved, To: PayItemInRun},
+					{From: PayItemApproved, To: PayItemCancelled},
+					{From: PayItemInRun, To: PayItemApproved},
+				},
+			},
+			{
+				Name:                EntityEmployeeLoan,
+				Table:               "employee_loans",
+				PolicyFlags:         pluginkit.FlagStandardIsolation | pluginkit.FlagSoftDeletable,
+				RequiredFields:      []string{"employee_id", "principal", "first_deduction_date"},
+				AllowedFilterFields: []string{"employee_id", "status", "kind"},
+				AllowedSortFields:   []string{"principal", "outstanding", "first_deduction_date", "paid_out_on"},
+				AllowedStatuses:     []string{LoanRequested, LoanApproved, LoanActive, LoanSettled, LoanWrittenOff, LoanRejected, LoanCancelled},
+				DefaultStatus:       LoanRequested,
+				Transitions: []pluginkit.StatusTransition{
+					{From: LoanRequested, To: LoanApproved},
+					{From: LoanRequested, To: LoanRejected},
+					{From: LoanRequested, To: LoanCancelled},
+					{From: LoanApproved, To: LoanActive},
+					{From: LoanApproved, To: LoanCancelled},
+					{From: LoanActive, To: LoanSettled},
+					{From: LoanActive, To: LoanWrittenOff},
+					{From: LoanActive, To: LoanCancelled},
+					// A repayment, write-off or payroll run undone.
+					{From: LoanSettled, To: LoanActive},
+					{From: LoanWrittenOff, To: LoanActive},
+				},
+			},
+			// What was paid out and came back on a loan, written with its journals.
+			{Name: EntityEmployeeLoanEntry, Table: "employee_loan_entries", PolicyFlags: pluginkit.FlagStandardIsolation, AllowedFilterFields: []string{"loan_id", "entry_type", "payroll_run_id"}, AllowedSortFields: []string{"entry_date"}, ReadOnly: true},
 			{
 				Name:                EntityPayrollTaxBracket,
 				Table:               "payroll_tax_brackets",
@@ -104,9 +164,27 @@ func PluginSpec() entityplugin.Spec {
 			"approvePayrollRun",
 			"cancelPayrollRun",
 			"payPayrollRun",
+			"markPayslipPaymentFailed",
+			"changePayrollBookingDate",
 			"remitPayrollLiability",
 			"reversePayrollRun",
 			"getPayrollBankFile",
+			"approvePayrollPayItems",
+			"cancelPayrollPayItem",
+			"importPayrollPayItems",
+			"getPaidHours",
+			"correctPaidHours",
+			"approveEmployeeLoan",
+			"rejectEmployeeLoan",
+			"cancelEmployeeLoan",
+			"rescheduleEmployeeLoan",
+			"payOutEmployeeLoan",
+			"recordEmployeeLoanRepayment",
+			"writeOffEmployeeLoan",
+			"reverseEmployeeLoanEntry",
+			"getMyLoans",
+			"requestMyLoan",
+			"withdrawMyLoanRequest",
 		},
 	}
 }
@@ -169,10 +247,13 @@ type PayrollBankFileRequest struct {
 	TenantID     string `json:"tenant_id"`
 	CompanyID    string `json:"company_id"`
 	PayrollRunID string `json:"payroll_run_id"`
+	// PaymentID asks for one payment's transfers, made already.
+	PaymentID string `json:"payment_id,omitempty"`
 }
 
 // PayrollBankTransfer is one employee's net pay to their bank account.
 type PayrollBankTransfer struct {
+	PayslipID    string  `json:"payslip_id"`
 	EmployeeID   string  `json:"employee_id"`
 	EmployeeName string  `json:"employee_name"`
 	BankName     string  `json:"bank_name"`
@@ -223,25 +304,4 @@ type RemitPayrollLiabilityResult struct {
 	JournalID       string  `json:"journal_id,omitempty"`
 	Outstanding     float64 `json:"outstanding"`
 	AlreadyRecorded bool    `json:"already_recorded,omitempty"`
-}
-
-// PayPayrollRunRequest pays out an approved payroll run's net pay.
-type PayPayrollRunRequest struct {
-	TenantID     string `json:"tenant_id"`
-	CompanyID    string `json:"company_id"`
-	PayrollRunID string `json:"payroll_run_id"`
-	// PaymentAccountID is the bank/cash account paid from (id or account
-	// code); blank uses the company's payroll cash/bank account.
-	PaymentAccountID string `json:"payment_account_id,omitempty"`
-	// PaymentDate (YYYY-MM-DD) dates the payment journal; blank is today.
-	PaymentDate string `json:"payment_date,omitempty"`
-}
-
-// PayPayrollRunResult reports a payroll payment.
-type PayPayrollRunResult struct {
-	Paid           bool    `json:"paid"`
-	AlreadyPaid    bool    `json:"already_paid,omitempty"`
-	PayslipCount   int     `json:"payslip_count"`
-	TotalNetPay    float64 `json:"total_net_pay"`
-	JournalEntryID string  `json:"journal_entry_id,omitempty"`
 }

@@ -45,6 +45,7 @@ type timesheetFixture struct {
 	fnReg *functions.Registry
 	spy   *lockSpyCRUD
 	txs   *int
+	reg   pluginkit.ServiceRegistry
 }
 
 func newTimesheetFixture(t *testing.T, status string) timesheetFixture {
@@ -64,7 +65,7 @@ func newTimesheetFixture(t *testing.T, status string) timesheetFixture {
 	txs := 0
 	fnReg := functions.NewRegistry()
 	RegisterFunctions(fnReg, New(depstest.Complete(pluginkit.ServiceDeps{CRUD: spy, Registry: reg, TxMgr: flagTx{calls: &txs}})))
-	return timesheetFixture{repo: repo, fnReg: fnReg, spy: spy, txs: &txs}
+	return timesheetFixture{repo: repo, fnReg: fnReg, spy: spy, txs: &txs, reg: reg}
 }
 
 func scopeFor(employeeID, userID string) context.Context {
@@ -120,7 +121,7 @@ func TestRejectTimesheet(t *testing.T) {
 				if row["rejection_reason"] == nil || strings.TrimSpace(row["rejection_reason"].(string)) != row["rejection_reason"] {
 					t.Fatalf("rejection_reason = %#v", row["rejection_reason"])
 				}
-				if len(fx.spy.locked) != 1 || fx.spy.locked[0] != "Timesheet:ts-1" || *fx.txs != 1 {
+				if len(fx.spy.locked) != 1 || fx.spy.locked[0] != "Timesheet:ts-1" || *fx.txs == 0 {
 					t.Fatalf("row not locked in a tx: locked=%v txs=%d", fx.spy.locked, *fx.txs)
 				}
 			} else if row["rejection_reason"] != nil {
@@ -133,7 +134,7 @@ func TestRejectTimesheet(t *testing.T) {
 func TestRejectTimesheet_RequiresApprovePermission(t *testing.T) {
 	fnReg := functions.NewRegistry()
 	RegisterFunctions(fnReg, New(depstest.Complete(pluginkit.ServiceDeps{})))
-	for _, name := range []string{"approveTimesheet", "rejectTimesheet"} {
+	for _, name := range []string{"approveTimesheet", "rejectTimesheet", "reopenTimesheet"} {
 		perm, ok := fnReg.GetPermission(name)
 		if !ok || perm.Resource != "timesheet" || perm.Action != plugincaps.ActionApprove {
 			t.Fatalf("%s gated by %+v", name, perm)
@@ -192,6 +193,57 @@ func TestTimesheetReview_RefusesTheEmployeesLinkedUser(t *testing.T) {
 			}
 			if _, err := fx.fnReg.Dispatch(scopeFor("", "u-someone-else"), fn, raw); err != nil {
 				t.Fatalf("another reviewer: %v", err)
+			}
+		})
+	}
+}
+
+type attendanceSpy struct{ synced *[]string }
+
+func (a attendanceSpy) SyncTimesheetAttendance(_ context.Context, id string) error {
+	*a.synced = append(*a.synced, id)
+	return nil
+}
+
+func TestReopenTimesheet(t *testing.T) {
+	cases := []struct {
+		name, status, caller, paidBy string
+		reason                       string
+		wantErr                      func(error) bool
+	}{
+		{name: "approved", status: "approved", caller: "e-mgr", reason: "Friday is missing"},
+		{name: "without a reason", status: "approved", caller: "e-mgr", reason: " ", wantErr: apperr.IsBadRequest},
+		{name: "own timesheet", status: "approved", caller: "e-owner", reason: "x", wantErr: apperr.IsForbidden},
+		{name: "not approved", status: "submitted", caller: "e-mgr", reason: "x", wantErr: apperr.IsBadRequest},
+		{name: "paid by a run", status: "approved", caller: "e-mgr", reason: "x", paidBy: "run-1", wantErr: apperr.IsConflict},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			fx := newTimesheetFixture(t, tc.status)
+			var synced []string
+			fx.reg.Register(plugincaps.CapHRAttendance, attendanceSpy{&synced})
+			fx.repo.Seed("TimesheetEntry", map[string]any{"id": "en-1", "timesheet_id": "ts-1", "hours": 8, "paid_in_run_id": tc.paidBy})
+			ctx := scopeFor(tc.caller, "u-"+tc.caller)
+			raw, _ := json.Marshal(map[string]any{"id": "ts-1", "reason": tc.reason})
+			_, err := fx.fnReg.Dispatch(ctx, "reopenTimesheet", raw)
+			row, _ := fx.repo.Get(ctx, "Timesheet", "ts-1")
+			if tc.wantErr != nil {
+				if err == nil || !tc.wantErr(err) {
+					t.Fatalf("err = %v", err)
+				}
+				if row["status"] != tc.status || row["reopen_reason"] != nil || len(synced) != 0 {
+					t.Fatalf("refused reopen changed the timesheet: %v, synced %v", row, synced)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if row["status"] != "draft" || row["reopen_reason"] != tc.reason || row["reopened_by_id"] != "u-"+tc.caller || row["reopened_at"] == nil {
+				t.Fatalf("reopened timesheet = %v", row)
+			}
+			if len(synced) != 1 || synced[0] != "ts-1" {
+				t.Fatalf("attendance was not brought in: %v", synced)
 			}
 		})
 	}

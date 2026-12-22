@@ -17,6 +17,7 @@ import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpPage, ErpPanel } from '@erp/components/ErpPage';
+import { useBackendModuleOn } from '@erp/components/ErpRegistry';
 import { ErpColumns, ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
 import { PeriodStepper } from '@erp/components/PeriodStepper';
 import { RefreshButton } from '@erp/components/RefreshButton';
@@ -31,6 +32,7 @@ import { attendanceGrid, clockedInAt, hoursText, monthOf, visibleDays } from '..
 import { calendarWindow, holidaysInWindow, shiftAnchor } from '../lib/leaveCalendar';
 import { AttendanceLegend, AttendanceMonthGrid } from '../ui/AttendanceMonthGrid';
 import { ClockCard } from '../ui/ClockCard';
+import { NotOnTimesheet } from '../ui/NotOnTimesheet';
 
 type Show = 'all' | 'issues';
 const SHOWS: readonly { readonly value: Show; readonly label: string }[] = [
@@ -56,6 +58,7 @@ export default function AttendancePage() {
   const clearFilters = () => patch({ dept: null, show: null }, { push: true });
   const [showWeekends, setShowWeekends] = useScreenPref<boolean>('weekends', true);
 
+  const timesheetsOn = useBackendModuleOn();
   const staff = useStaff();
   const departments = useDepartments();
   const weekend = useWeekend();
@@ -263,6 +266,8 @@ export default function AttendancePage() {
             description="Narrow the view to one department, or open the attendance records for the rest."
           />
         )}
+
+        {!failed && timesheetsOn('timesheets') && <NotOnTimesheet from={span.from} to={span.to} />}
 
         {!failed && (
           <ErpPanel

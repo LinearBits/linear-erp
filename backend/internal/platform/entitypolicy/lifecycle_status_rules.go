@@ -34,7 +34,8 @@ var lifecycleStatusRules = map[string]lifecycleStatusRule{
 	// rejectLeaveRequest and cancelLeaveRequest move it. A generic write
 	// cannot start or move one; the entity is read-only.
 	"leaverequest": {free: statusSet()},
-	// submitTimesheet, approveTimesheet and rejectTimesheet move a timesheet.
+	// submitTimesheet, approveTimesheet, rejectTimesheet and reopenTimesheet
+	// move a timesheet.
 	// A rejected timesheet is resubmitted; a generic write may only keep a draft.
 	"timesheet": {free: statusSet("draft")},
 	// A job posting is draft, open (active), or closed (inactive). A save may
@@ -53,6 +54,14 @@ var lifecycleStatusRules = map[string]lifecycleStatusRule{
 	// The entity is read-only, and its normalizer refuses a generic write that
 	// omits status (an empty status would otherwise pass this rule).
 	"payrollrun": {free: statusSet()},
+	// A payslip follows its run, and markPayslipPaymentFailed reopens a paid one.
+	"payslip": {free: statusSet()},
+	// approvePayrollPayItems and cancelPayrollPayItem move a pay item, and a
+	// payroll run puts it on a payslip. A generic write may only keep a draft.
+	"payrollpayitem": {free: statusSet("draft")},
+	// approveEmployeeLoan, payOutEmployeeLoan and the other loan functions
+	// move a loan. A generic write may only keep a request.
+	"employeeloan": {free: statusSet("requested")},
 	// submitRmaRequest, approveRmaRequest and rejectRmaRequest move a request.
 	// A generic write may only keep it a draft. closed is not stored.
 	"rmarequest": {free: statusSet("draft")},

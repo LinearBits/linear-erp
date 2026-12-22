@@ -43,11 +43,12 @@ func normalizeSalaryComponentScope(data map[string]any, create bool) error {
 // SalaryAssignmentConfig wires EmployeeSalaryComponent: an employee of this
 // company assigned to a salary component of this company, optionally with
 // the employee's own amount (fixed components) or rate (percentage
-// components). Who and which component are fixed once assigned.
+// components) and the days it holds for. Who and which component are fixed
+// once assigned.
 func (s *Service) SalaryAssignmentConfig() entityplugin.EntityConfigMutator {
 	return func(cfg *crud.EntityConfig) {
 		cfg.BeforeCreate = func(ctx context.Context, data map[string]any) error {
-			return s.checkSalaryAssignment(ctx, data)
+			return s.checkSalaryAssignment(ctx, "", data)
 		}
 		cfg.BeforeUpdate = func(ctx context.Context, id string, merged map[string]any) error {
 			stored, err := s.deps.CRUD.Get(ctx, "EmployeeSalaryComponent", id)
@@ -62,7 +63,7 @@ func (s *Service) SalaryAssignmentConfig() entityplugin.EntityConfigMutator {
 					return apperr.Validation(key + " cannot change; remove the assignment and add a new one")
 				}
 			}
-			return s.checkSalaryAssignment(ctx, merged)
+			return s.checkSalaryAssignment(ctx, id, merged)
 		}
 	}
 }
@@ -89,7 +90,7 @@ func (s *Service) refuseAssignedComponentDelete(ctx context.Context, id string) 
 	return nil
 }
 
-func (s *Service) checkSalaryAssignment(ctx context.Context, data map[string]any) error {
+func (s *Service) checkSalaryAssignment(ctx context.Context, id string, data map[string]any) error {
 	companyID := tenant.FromContext(ctx).CompanyID
 	port := s.deps.CRUD
 	componentID := strings.TrimSpace(conv.AsString(data["salary_component_id"]))
@@ -112,6 +113,12 @@ func (s *Service) checkSalaryAssignment(ctx context.Context, data map[string]any
 		return apperr.Validation("employee " + employeeID + " was not found in this company")
 	}
 	data["salary_component_id"], data["employee_id"] = componentID, employeeID
+	if err := normalizeDateRange(data); err != nil {
+		return err
+	}
+	if err := s.refuseOverlappingAssignment(ctx, id, data); err != nil {
+		return err
+	}
 	percentage := strings.EqualFold(conv.AsString(component["calculation_type"]), "percentage")
 	for _, field := range []string{"amount", "rate"} {
 		raw, ok := data[field]
@@ -133,6 +140,29 @@ func (s *Service) checkSalaryAssignment(ctx context.Context, data map[string]any
 			return apperr.Validation("This component is a fixed amount: enter an override amount, not a rate.")
 		}
 		data[field] = v
+	}
+	return nil
+}
+
+// refuseOverlappingAssignment refuses a second assignment of the same
+// component to the same employee on days another one already covers.
+func (s *Service) refuseOverlappingAssignment(ctx context.Context, id string, data map[string]any) error {
+	rows, _, err := s.deps.CRUD.List(ctx, "EmployeeSalaryComponent", map[string]any{
+		"salary_component_id": data["salary_component_id"], "employee_id": data["employee_id"], "__skip_total": true,
+	}, 200, 0)
+	if err != nil {
+		return err
+	}
+	mine := rangeOf(data)
+	for _, row := range rows {
+		if conv.AsString(row["id"]) == id || conv.AsString(row["employee_id"]) != conv.AsString(data["employee_id"]) ||
+			conv.AsString(row["salary_component_id"]) != conv.AsString(data["salary_component_id"]) {
+			continue
+		}
+		both := rangeOf(row).within(mine)
+		if both.from.IsZero() || both.to.IsZero() || !both.to.Before(both.from) {
+			return apperr.Conflict("this employee already has this salary component on some of these days; edit that assignment, or give this one other dates")
+		}
 	}
 	return nil
 }

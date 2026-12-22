@@ -25,10 +25,10 @@ func TestBuildPayrollPreviews_PerEmployeeSalaryComponents(t *testing.T) {
 		{"id": "pension", "component_type": "deduction", "calculation_type": "percentage", "rate": 5.0, "is_active": true, "applies_to": "all"},
 	}
 	in := flatTax(0)
-	in.salaryAssignments = map[string]map[string]map[string]any{
-		"a": {"car": {"salary_component_id": "car", "employee_id": "a"}},
-		"b": {"car": {"salary_component_id": "car", "employee_id": "b", "amount": 800.0}},
-		"c": {"pension": {"salary_component_id": "pension", "employee_id": "c", "rate": 10.0}},
+	in.salaryAssignments = salaryAssignments{
+		"a": {"car": {{"salary_component_id": "car", "employee_id": "a"}}},
+		"b": {"car": {{"salary_component_id": "car", "employee_id": "b", "amount": 800.0}}},
+		"c": {"pension": {{"salary_component_id": "pension", "employee_id": "c", "rate": 10.0}}},
 	}
 	previews, _ := mustPreviews(t, emps, comps, in, period)
 	got := map[string][2]float64{}
@@ -55,7 +55,7 @@ func TestPayrollSalaryAssignments_CompanyScoped(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 1 || got["e1"]["car"]["amount"] != 700.0 {
+	if len(got) != 1 || got["e1"]["car"][0]["amount"] != 700.0 {
 		t.Fatalf("assignments = %v", got)
 	}
 }

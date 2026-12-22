@@ -1,5 +1,16 @@
-import { Banknote, CalendarClock, CalendarRange, PlayCircle, ReceiptText } from 'lucide-react';
+import {
+  Banknote,
+  CalendarClock,
+  CalendarRange,
+  Clock,
+  FileUp,
+  HandCoins,
+  PlayCircle,
+  ReceiptText,
+} from 'lucide-react';
 import { defineModule } from '@linearbits/sdk';
+import { loansSurface } from './loansSurface';
+import { payItemsSurface } from './payItemsSurface';
 import {
   salaryAssignmentsSurface,
   salaryComponentsSurface,
@@ -7,6 +18,8 @@ import {
 } from './setupSurfaces';
 import {
   leaveDaysSurface,
+  paidDaysSurface,
+  paymentsSurface,
   liabilitiesSurface,
   payslipsSurface,
   remittancesSurface,
@@ -22,7 +35,7 @@ export default defineModule({
   id: 'payroll',
   suite: 'people',
   title: 'Payroll',
-  description: 'Pay runs, payslips, salary components, and income-tax bands.',
+  description: 'Pay runs, payslips, one-off pay items, salary components, and income-tax bands.',
   icon: Banknote,
   category: 'People',
   order: 20,
@@ -34,6 +47,20 @@ export default defineModule({
       permission: 'payroll_runs:view',
       icon: PlayCircle,
       load: () => import('./pages/RunPayrollPage'),
+    },
+    {
+      path: 'import-pay-items',
+      title: 'Import pay items',
+      permission: 'payroll_runs:create',
+      icon: FileUp,
+      load: () => import('./pages/ImportPayItemsPage'),
+    },
+    {
+      path: 'correct-hours',
+      title: 'Correct paid hours',
+      permission: 'payroll_runs:create',
+      icon: Clock,
+      load: () => import('./pages/CorrectHoursPage'),
     },
     {
       path: 'year-summary',
@@ -65,15 +92,27 @@ export default defineModule({
       nav: false,
       load: () => import('./pages/PayslipPage'),
     },
+    {
+      path: 'loan',
+      title: 'Advance or loan',
+      permission: 'payroll_runs:view',
+      icon: HandCoins,
+      nav: false,
+      load: () => import('./pages/LoanPage'),
+    },
   ],
   entities: [
     runsSurface,
     payslipsSurface,
+    paymentsSurface,
+    payItemsSurface,
+    loansSurface,
     salaryComponentsSurface,
     salaryAssignmentsSurface,
     taxBracketsSurface,
     liabilitiesSurface,
     remittancesSurface,
     leaveDaysSurface,
+    paidDaysSurface,
   ],
 });

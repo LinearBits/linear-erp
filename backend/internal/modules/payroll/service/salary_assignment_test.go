@@ -43,7 +43,7 @@ func TestSalaryAssignmentChecks(t *testing.T) {
 		{"unknown component", map[string]any{"salary_component_id": "nope", "employee_id": "e1"}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if err := svc.checkSalaryAssignment(ctx, tc.data); (err == nil) != tc.ok {
+			if err := svc.checkSalaryAssignment(ctx, "", tc.data); (err == nil) != tc.ok {
 				t.Fatalf("err=%v want ok=%v", err, tc.ok)
 			}
 		})

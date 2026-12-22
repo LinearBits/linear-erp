@@ -212,7 +212,8 @@ export const attendanceSurface = defineEntitySurface({
   entity: 'Attendance',
   title: 'Attendance',
   noun: 'Attendance record',
-  description: 'Each completed shift adds its worked hours to the employee’s timesheet.',
+  description:
+    'Each completed shift adds its worked hours to the employee’s timesheet, unless the timesheet was already sent or approved.',
   resource: 'employees',
   titleField: 'employee_id',
   defaultSort: '-work_date',
@@ -278,6 +279,15 @@ export const attendanceSurface = defineEntitySurface({
       column: false,
     },
     { key: 'notes', label: 'Notes', type: 'longtext', column: false },
+    {
+      key: 'timesheet_locked_id',
+      label: 'Not on timesheet',
+      type: 'ref',
+      refEntity: 'Timesheet',
+      column: false,
+      readOnly: true,
+      hint: 'This timesheet was already sent or approved and does not have these hours. Send it back or reopen it.',
+    },
   ],
 });
 

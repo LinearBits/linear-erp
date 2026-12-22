@@ -12,18 +12,17 @@ import (
 )
 
 // payrollYearToDate sums, per employee, the taxable pay and tax of the
-// company's payslips of earlier periods in the (calendar) tax year of the
-// run's period (cancelled payslips excluded), with the start of the
-// employee's first such payslip (not before 1 January).
+// company's other issued payslips in the (calendar) tax year of the run's
+// period, up to and including the period itself: an off-cycle or final run
+// may share it. from and to are the days of the year their regular pay
+// covered (not before 1 January).
 func payrollYearToDate(ctx context.Context, crudPort plugincaps.CRUDPort, tenantID, companyID, runID string, period payrollPeriod, decimals int) (map[string]yearToDate, error) {
 	out := map[string]yearToDate{}
 	yearStart := time.Date(period.end.Year(), 1, 1, 0, 0, 0, 0, time.UTC)
-	if !period.start.After(yearStart) {
-		return out, nil
-	}
 	filter := map[string]any{
 		"company_id":   companyID,
-		"period_end":   map[string]any{"$gte": yearStart.Format(time.DateOnly), "$lt": period.start.Format(time.DateOnly)},
+		"period_end":   map[string]any{"$gte": yearStart.Format(time.DateOnly)},
+		"period_start": map[string]any{"$lte": period.end.Format(time.DateOnly)},
 		"__skip_total": true,
 	}
 	if tenantID != "" {
@@ -41,26 +40,37 @@ func payrollYearToDate(ctx context.Context, crudPort plugincaps.CRUDPort, tenant
 			default:
 				continue
 			}
-			end, ok := mapDate(slip, "period_end")
-			if !ok || end.Before(yearStart) || !end.Before(period.start) || mapString(slip, "payroll_run_id") == runID {
+			start, hasStart := mapDate(slip, "period_start")
+			end, hasEnd := mapDate(slip, "period_end")
+			if !hasEnd || end.Before(yearStart) || end.Year() != yearStart.Year() || mapString(slip, "payroll_run_id") == runID ||
+				(hasStart && start.After(period.end)) || (!hasStart && !end.Before(period.start)) {
 				continue
 			}
 			taxable, okTaxable := mapFloatOK(slip, "taxable_pay")
+			oneOff, okOneOff := mapFloatOK(slip, "one_off_taxable")
 			tax, okTax := mapFloatOK(slip, "tax_amount")
-			if !okTaxable || !okTax {
-				return nil, fmt.Errorf("payslip %s has non-numeric taxable pay or tax", mapString(slip, "id"))
+			base, okBase := mapFloatOK(slip, "base_salary")
+			if !okTaxable || !okTax || !okOneOff || !okBase {
+				return nil, fmt.Errorf("payslip %s has non-numeric pay or tax", mapString(slip, "id"))
 			}
 			emp := mapString(slip, "employee_id")
 			y := out[emp]
-			if start, ok := mapDate(slip, "period_start"); ok {
-				if start.Before(yearStart) {
-					start = yearStart
+			// A payslip of pay items only does not make its days paid days.
+			if itemsOnly := oneOff > 0 && base == 0 && money.ToMinor(taxable, decimals) == money.ToMinor(oneOff, decimals); !itemsOnly {
+				if hasStart {
+					if start.Before(yearStart) {
+						start = yearStart
+					}
+					if y.from.IsZero() || start.Before(y.from) {
+						y.from = start
+					}
 				}
-				if y.from.IsZero() || start.Before(y.from) {
-					y.from = start
+				if end.After(y.to) {
+					y.to = end
 				}
 			}
 			y.taxable = money.Round(y.taxable+taxable, decimals)
+			y.oneOff = money.Round(y.oneOff+oneOff, decimals)
 			y.tax = money.Round(y.tax+tax, decimals)
 			out[emp] = y
 		}

@@ -208,6 +208,7 @@ export function runEmployerCost(run: ErpRecord): number {
 }
 
 export interface BankTransfer {
+  readonly payslipId: string;
   readonly employeeId: string;
   readonly name: string;
   readonly bank: string;
@@ -229,6 +230,7 @@ function toTransfer(raw: unknown): BankTransfer | null {
   if (!raw || typeof raw !== 'object') return null;
   const row = raw as Record<string, unknown>;
   return {
+    payslipId: text(row['payslip_id']),
     employeeId: text(row['employee_id']),
     name: text(row['employee_name']) || 'Employee',
     bank: text(row['bank_name']),

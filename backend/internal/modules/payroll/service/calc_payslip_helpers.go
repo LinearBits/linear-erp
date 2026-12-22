@@ -98,10 +98,11 @@ func mapDate(m map[string]any, key string) (time.Time, bool) {
 }
 
 // yearToDate is an employee's taxable pay and tax withheld so far in the tax
-// year, and the start of their first payslip period of the year (from).
+// year; oneOff is the part of taxable that came from pay items. from and to
+// are the first and last day their regular pay of the year covered.
 type yearToDate struct {
-	taxable, tax float64
-	from         time.Time
+	taxable, tax, oneOff float64
+	from, to             time.Time
 }
 
 // yearMonths is the number of months from day from through day to: each day

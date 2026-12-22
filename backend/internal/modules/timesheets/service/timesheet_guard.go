@@ -14,10 +14,10 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
-// lifecycleFields change through submit/approve/reject; everything else on a
+// lifecycleFields change through submit/approve/reject/reopen; everything else on a
 // submitted or approved timesheet is what the reviewer saw and is frozen.
 var lifecycleFields = map[string]bool{
-	"status": true, "submitted_at": true, "rejection_reason": true, "updated_at": true, "updated_by_id": true,
+	"status": true, "submitted_at": true, "rejection_reason": true, "reopened_at": true, "reopened_by_id": true, "reopen_reason": true, "updated_at": true, "updated_by_id": true,
 }
 
 // TimesheetConfig wires the generic Timesheet writes: a timesheet belongs to

@@ -105,7 +105,7 @@ func (s *Service) RejectTimesheet(ctx context.Context, req entityplugin.Rejectio
 	if err != nil {
 		return nil, err
 	}
-	return crud.ApplyEntityActionLocked(ctx, s.deps, crud.ApplyActionConfig{
+	return s.applyAndSync(ctx, crud.ApplyActionConfig{
 		EntityName:    "Timesheet",
 		DefaultAction: "reject",
 		Actions: map[string]crud.ActionFunc{

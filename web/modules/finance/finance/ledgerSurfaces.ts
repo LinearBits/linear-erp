@@ -23,6 +23,7 @@ export const ACCOUNT_SUBTYPES: readonly ErpFieldOption[] = [
   { value: 'card_clearing', label: 'Card clearing' },
   { value: 'cash_in_transit', label: 'Cash in safe' },
   { value: 'accounts_receivable', label: 'Accounts receivable' },
+  { value: 'employee_advances', label: 'Employee advances & loans' },
   { value: 'inventory', label: 'Inventory' },
   { value: 'raw_materials_inventory', label: 'Raw materials inventory' },
   { value: 'finished_goods_inventory', label: 'Finished goods inventory' },

@@ -17,6 +17,7 @@ func AllTypedCapabilityNames() []string {
 		string(SystemLookupCapability),
 		string(HRLookupCapability),
 		string(HRCalendarCapability),
+		string(HRAttendanceCapability),
 		string(ReportsGenerationCapability),
 		string(WebhooksDeliveryCapability),
 		string(InventoryStockCapability),

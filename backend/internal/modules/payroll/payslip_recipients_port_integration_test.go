@@ -32,8 +32,8 @@ func TestPayslipRecipientsPostgres(t *testing.T) {
 			t.Fatalf("seed: %v\n%s", err, sql)
 		}
 	}
-	user, formerUser := uuid.NewString(), uuid.NewString()
-	for _, u := range []string{user, formerUser} {
+	user, formerUser, unpaidUser, unpaid := uuid.NewString(), uuid.NewString(), uuid.NewString(), uuid.NewString()
+	for _, u := range []string{user, formerUser, unpaidUser} {
 		exec(`INSERT INTO users (id, tenant_id, email, password_hash) VALUES ($1, $2, $3, 'x')`, u, tenantID, u+"@example.test")
 	}
 	withLogin, withoutLogin, withDeletedSlip := uuid.NewString(), uuid.NewString(), uuid.NewString()
@@ -46,6 +46,9 @@ func TestPayslipRecipientsPostgres(t *testing.T) {
 	exec(slip, paid, tenantID, companyID, runID, withLogin, nil)
 	exec(slip, noLogin, tenantID, companyID, runID, withoutLogin, nil)
 	exec(slip, deleted, tenantID, companyID, runID, withDeletedSlip, time.Now())
+	exec(`INSERT INTO employees (id, tenant_id, company_id, user_id) VALUES ($1, $2, $3, $4)`, unpaid, tenantID, companyID, unpaidUser)
+	exec(`INSERT INTO payslips (id, tenant_id, company_id, payroll_run_id, employee_id, period_start, period_end, status, gross_pay, net_pay)
+		VALUES ($1, $2, $3, $4, $1, '2026-10-01', '2026-10-31', 'finalized', 100, 100)`, unpaid, tenantID, companyID, runID)
 
 	got, err := NewPayslipRecipientsPort(pool).PayslipRecipients(ctx, companyID, runID)
 	if err != nil {

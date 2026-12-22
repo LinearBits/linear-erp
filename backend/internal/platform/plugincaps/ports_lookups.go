@@ -93,6 +93,13 @@ type HRCalendarPort interface {
 	CompanyPayPeriod(ctx context.Context, tenantID, companyID string, day time.Time) (start, end time.Time, err error)
 }
 
+// HRAttendancePort lets timesheets bring a timesheet that takes entries again
+// (sent back or reopened) up to date with the attendance recorded while it was
+// locked. It runs in the caller's transaction.
+type HRAttendancePort interface {
+	SyncTimesheetAttendance(ctx context.Context, timesheetID string) error
+}
+
 // ---------------------------------------------------------------------------
 // sales.loyalty
 // ---------------------------------------------------------------------------

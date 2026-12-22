@@ -6,8 +6,8 @@
 
 [![License: AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-2563eb)](LICENSE)
 [![Version 1.0.3](https://img.shields.io/badge/version-1.0.3-0f766e)](package.json)
-![62 accounts](https://img.shields.io/badge/accounts-62-0ea5e9)
-![47 posting accounts](https://img.shields.io/badge/posting%20accounts-47-f59e0b)
+![64 accounts](https://img.shields.io/badge/accounts-64-0ea5e9)
+![50 posting accounts](https://img.shields.io/badge/posting%20accounts-50-f59e0b)
 ![1 VAT rule](https://img.shields.io/badge/VAT%20rules-1-7c3aed)
 ![7 payroll brackets](https://img.shields.io/badge/payroll%20brackets-7-16a34a)
 
@@ -27,8 +27,8 @@ A shop in Egypt keeps its books in EGP, charges VAT, withholds income tax from s
 
 | | |
 | --- | --- |
-| **62 accounts** | 13 asset, 17 liability, 4 equity, 6 revenue and 22 expense accounts, each with an English and an Arabic name, the ERP subtype that classifies it, and whether it is a system account (47 are). The chart is flat, as the Egyptian companies' books are: no account has a parent. |
-| **47 posting accounts** | The account each ERP posting symbol (`cash`, `sales_tax_payable`, `payroll_expense`, …) books to. |
+| **64 accounts** | 14 asset, 18 liability, 4 equity, 6 revenue and 22 expense accounts, each with an English and an Arabic name, the ERP subtype that classifies it, and whether it is a system account (49 are). The chart is flat, as the Egyptian companies' books are: no account has a parent. |
+| **50 posting accounts** | The account each ERP posting symbol (`cash`, `sales_tax_payable`, `payroll_expense`, …) books to. |
 | **1 VAT zone** | The default zone `Egypt` (`EG`) with its standard VAT rule at 14%. |
 | **7 payroll brackets** | The progressive income-tax bands payroll withholds, from 0% up to 40,000 EGP to 27.5% above 1,200,000 EGP of annual taxable income. |
 | **Currency** | EGP. |
@@ -105,7 +105,7 @@ An accountant should confirm these before the pack is relied on for a company's 
 - **Payroll brackets.** The bands are the table the Egyptian companies' payroll uses, in EGP of annual taxable income. Confirm they match the income tax law in force for the payroll year, and whether payroll must apply any exemption or rule that plain progressive bands do not express. In particular, the ERP's payroll engine applies the bands as plain marginal rates: if the law removes the lower bands for high annual incomes (a review of this pack raised this for incomes above about 600,000 EGP), withholding on those salaries comes out too low.
 - **VAT.** The 14% standard rate comes from the ERP's country defaults for Egypt. The Egyptian companies' own default zone has no rules (they charge no VAT). Confirm for each company whether it is VAT-registered, and whether it sells anything taxed at another rate or exempt; the pack has one standard rule only.
 - **Account 2200.** The Egyptian companies' books name it `ضريبة القيمة المضافة 14% - VAT Payable`. The pack leaves the rate out of the name, so the name stays right for any rate.
-- **Translated Arabic names.** The Egyptian companies' books name these accounts in English only, so their Arabic names were translated for this pack: 1020, 1030, 1040, 1210, 1220, 1250, 1300, 2010, 2050, 2100, 2110, 2120, 2130, 2140, 2145, 2150, 2160, 2170, 2210, 2300, 2350, 2360, 2500, 3200, 3900, 4100, 4200, 4300, 4900, 4950, 5100, 5150, 5200, 6010, 6020, 6050, 6350, 6360, 6500, 6650, 6710, 6800, 6900 and 6950.
+- **Translated Arabic names.** The Egyptian companies' books name these accounts in English only, so their Arabic names were translated for this pack: 1020, 1030, 1040, 1150, 1210, 1220, 1250, 1300, 2010, 2050, 2100, 2110, 2120, 2130, 2140, 2145, 2150, 2160, 2170, 2210, 2300, 2350, 2360, 2500, 3200, 3900, 4100, 4200, 4300, 4900, 4950, 5100, 5150, 5200, 6010, 6020, 6050, 6350, 6360, 6500, 6650, 6710, 6800, 6900 and 6950.
 - **Shop wording.** Accounts 6100 (`إيجار المحل`, shop rent) and 6400 (`Store Supplies`) keep the retail names of the Egyptian companies' books; a company that is not a shop may rename them.
 - **Not included.** Salary components (such as the employee social insurance deduction the Egyptian companies' payroll uses), fiscal year settings and whether prices include VAT are set per company in the ERP and are not part of this pack.
 

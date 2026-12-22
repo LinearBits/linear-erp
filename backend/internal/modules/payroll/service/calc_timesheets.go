@@ -165,6 +165,9 @@ func approvedTimesheetHours(
 // meantime fails the calculation (it would be paid twice).
 func claimTimesheetEntries(ctx context.Context, crudPort plugincaps.CRUDPort, runID string, entries []payrollHoursEntry) error {
 	const chunk = 200
+	if err := lockApprovedTimesheets(ctx, crudPort, entries); err != nil {
+		return err
+	}
 	for start := 0; start < len(entries); start += chunk {
 		part := entries[start:min(start+chunk, len(entries))]
 		in := make([]any, len(part))
@@ -191,6 +194,38 @@ func claimTimesheetEntries(ctx context.Context, crudPort plugincaps.CRUDPort, ru
 			if _, err := crudPort.Update(ctx, "TimesheetEntry", current.id, map[string]any{"paid_in_run_id": runID}); err != nil {
 				return err
 			}
+		}
+	}
+	return nil
+}
+
+// lockApprovedTimesheets locks the timesheets the entries come from: one that
+// was reopened since the hours were read is not paid from. Reopening locks the
+// timesheet before its entries too, so the two cannot deadlock.
+func lockApprovedTimesheets(ctx context.Context, crudPort plugincaps.CRUDPort, entries []payrollHoursEntry) error {
+	seen := map[string]bool{}
+	var ids []any
+	for _, entry := range entries {
+		if !seen[entry.timesheetID] {
+			seen[entry.timesheetID] = true
+			ids = append(ids, entry.timesheetID)
+		}
+	}
+	const chunk = 200
+	for start := 0; start < len(ids); start += chunk {
+		part := ids[start:min(start+chunk, len(ids))]
+		rows, _, err := crudPort.ListForUpdate(ctx, "Timesheet", map[string]any{"id": map[string]any{"$in": part}, "__skip_total": true}, int32(len(part)), 0)
+		if err != nil {
+			return err
+		}
+		approved := 0
+		for _, row := range rows {
+			if strings.EqualFold(strings.TrimSpace(mapString(row, "status")), "approved") {
+				approved++
+			}
+		}
+		if approved != len(part) {
+			return apperr.Conflict("a timesheet of this run was reopened meanwhile; run payroll again")
 		}
 	}
 	return nil

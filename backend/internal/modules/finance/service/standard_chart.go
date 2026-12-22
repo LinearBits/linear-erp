@@ -15,6 +15,7 @@ var standardChart = []standardAccount{
 	{"1030", "Card Clearing", "asset", "card_clearing", true},
 	{"1040", "Cash in Safe", "asset", "cash_in_transit", true},
 	{"1100", "Accounts Receivable", "asset", "accounts_receivable", true},
+	{"1150", "Employee Advances & Loans", "asset", "employee_advances", true},
 	{"1200", "Inventory", "asset", "inventory", true},
 	{"1210", "Raw Materials Inventory", "asset", "raw_materials_inventory", true},
 	{"1220", "Finished Goods Inventory", "asset", "finished_goods_inventory", true},

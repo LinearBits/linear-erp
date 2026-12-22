@@ -24,11 +24,13 @@ const (
 	leaveDayRefunded = "refunded"
 )
 
-// unpaidLeave is what payroll knows about each employee's unpaid leave: the
-// approved working days (the leave request each belongs to) and the days
-// earlier runs deducted and did not refund.
-type unpaidLeave struct {
+// approvedLeave is what payroll knows about each employee's leave: the
+// approved working days that cost pay and those that do not (the leave
+// request each belongs to), and the days earlier runs deducted and did not
+// refund.
+type approvedLeave struct {
 	approved map[string]map[time.Time]string
+	paid     map[string]map[time.Time]string
 	deducted map[string]map[time.Time]deductedLeaveDay
 }
 
@@ -49,23 +51,33 @@ type leaveAdjustment struct {
 	refundAmount    float64
 	deductions      []types.PayrollLeaveDayDTO
 	refundedLeaveID []string // payroll_leave_days ids
+	// Paid leave that was cancelled after hourly staff were paid for it.
+	takenBackDays   float64
+	takenBackAmount float64
+	takenBackIDs    []string // payroll_paid_days ids
 	// decimals of the payroll currency the amounts are rounded to.
 	decimals int
 }
 
-func (a leaveAdjustment) deductedDays() float64 { return a.currentDays + a.lateDays }
+func (a leaveAdjustment) deductedDays() float64 { return a.currentDays + a.lateDays + a.takenBackDays }
+
+// laterAmount is what leave of earlier periods takes off this pay.
+func (a leaveAdjustment) laterAmount() float64 {
+	return money.Round(a.lateAmount+a.takenBackAmount, a.decimals)
+}
 func (a leaveAdjustment) deductedAmount() float64 {
-	return money.Round(a.currentAmount+a.lateAmount, a.decimals)
+	return money.Round(a.currentAmount+a.laterAmount(), a.decimals)
 }
 
-// payrollLeaveLookback is the first day payroll deducts unpaid leave from:
-// the start of the company's first live run (or of this one). Leave before
-// the company ran payroll here was never paid here.
-func payrollLeaveLookback(ctx context.Context, crudPort plugincaps.CRUDPort, tenantID, companyID, runID string, period payrollPeriod) (time.Time, error) {
-	from := period.start
+// payrollLeaveLookback is the first day payroll deducts unpaid leave from
+// (unpaid): the start of the company's first live regular run, or of this
+// one. Leave before the company ran payroll here was never paid here. paid is
+// the same for the leave of hourly staff, from the first run that paid it.
+func payrollLeaveLookback(ctx context.Context, crudPort plugincaps.CRUDPort, tenantID, companyID, runID string, period payrollPeriod) (unpaid, paid time.Time, err error) {
+	unpaid, paid = period.start, period.start
 	filter := map[string]any{
 		"company_id":   companyID,
-		"status":       map[string]any{"$in": []any{"calculated", "approved", "paid"}},
+		"status":       map[string]any{"$in": []any{runCalculated, runApproved, runPartlyPaid, runPaid}},
 		"period_start": map[string]any{"$lt": period.start.Format(time.DateOnly)},
 		"__skip_total": true,
 	}
@@ -76,36 +88,43 @@ func payrollLeaveLookback(ctx context.Context, crudPort plugincaps.CRUDPort, ten
 	for offset := int32(0); ; offset += batch {
 		page, _, err := crudPort.List(ctx, "PayrollRun", filter, batch, offset)
 		if err != nil {
-			return time.Time{}, fmt.Errorf("list payroll runs: %w", err)
+			return unpaid, paid, fmt.Errorf("list payroll runs: %w", err)
 		}
 		for _, run := range page {
-			if mapString(run, "id") == runID {
+			if mapString(run, "id") == runID || runTypeOf(run) != types.RunTypeRegular {
 				continue
 			}
-			if d, ok := mapDate(run, "period_start"); ok && d.Before(from) {
-				from = d
+			d, ok := mapDate(run, "period_start")
+			if !ok {
+				continue
+			}
+			if d.Before(unpaid) {
+				unpaid = d
+			}
+			if d.Before(paid) && mapBool(run, "pays_hourly_leave") {
+				paid = d
 			}
 		}
 		if len(page) < int(batch) {
 			break
 		}
 	}
-	return from, nil
+	return unpaid, paid, nil
 }
 
-// payrollUnpaidLeave loads, per employee, the working days (weekends and
-// company holidays excluded) of approved unpaid leave in [from, to], and the
-// deductions not refunded yet. Leave is unpaid when the request says so
+// payrollApprovedLeave loads, per employee, the working days (weekends and
+// company holidays excluded) of approved leave in [from, to], and the
+// deductions of unpaid leave not refunded yet. Leave is unpaid when the request says so
 // (raw_payload.deduct_pay, what the company's leave policy decided when it
 // was sent), else when its type is unpaid (is_paid=false).
-func payrollUnpaidLeave(
+func payrollApprovedLeave(
 	ctx context.Context,
 	crudPort plugincaps.CRUDPort,
 	tenantID, companyID string,
 	from, to time.Time,
 	cal workCalendar,
-) (unpaidLeave, error) {
-	out := unpaidLeave{approved: map[string]map[time.Time]string{}, deducted: map[string]map[time.Time]deductedLeaveDay{}}
+) (approvedLeave, error) {
+	out := approvedLeave{approved: map[string]map[time.Time]string{}, paid: map[string]map[time.Time]string{}, deducted: map[string]map[time.Time]deductedLeaveDay{}}
 	scoped := func(f map[string]any) map[string]any {
 		f["company_id"] = companyID
 		if tenantID != "" {
@@ -175,8 +194,9 @@ func payrollUnpaidLeave(
 			if ruled, ok := leaveDeductsPay(lr); ok {
 				deducts = ruled
 			}
-			if !deducts {
-				continue
+			days := out.paid
+			if deducts {
+				days = out.approved
 			}
 			start, okFrom := mapDate(lr, "start_date")
 			end, okTo := mapDate(lr, "end_date")
@@ -194,10 +214,10 @@ func payrollUnpaidLeave(
 				if !cal.IsWorkingDay(d) {
 					continue
 				}
-				if out.approved[emp] == nil {
-					out.approved[emp] = map[time.Time]string{}
+				if days[emp] == nil {
+					days[emp] = map[time.Time]string{}
 				}
-				out.approved[emp][d] = mapString(lr, "id")
+				days[emp][d] = mapString(lr, "id")
 			}
 		}
 		if len(page) < int(batch) {
@@ -401,6 +421,9 @@ func leaveAdjustmentLines(adj leaveAdjustment) []types.PayslipLineDTO {
 	}
 	if adj.lateAmount > 0 {
 		lines = append(lines, types.PayslipLineDTO{Type: "unpaid_leave", Name: fmt.Sprintf("Unpaid leave of earlier periods (%s)", leaveDaysLabel(adj.lateDays)), Amount: adj.lateAmount})
+	}
+	if adj.takenBackAmount > 0 {
+		lines = append(lines, types.PayslipLineDTO{Type: "unpaid_leave", Name: fmt.Sprintf("Cancelled paid leave (%s)", leaveDaysLabel(adj.takenBackDays)), Amount: adj.takenBackAmount})
 	}
 	if adj.refundAmount > 0 {
 		lines = append(lines, types.PayslipLineDTO{Type: "unpaid_leave_refund", Name: fmt.Sprintf("Refund of cancelled unpaid leave (%g days)", adj.refundDays), Amount: adj.refundAmount, Taxable: true})

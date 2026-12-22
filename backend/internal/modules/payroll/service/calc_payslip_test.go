@@ -10,6 +10,7 @@ import (
 
 	types "github.com/LinearBits/linear-erp/internal/modules/payroll/types"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
@@ -340,22 +341,39 @@ func TestClaimTimesheetEntriesRefusesEntriesThatNoLongerCount(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			repo := testutil.NewMockEntityRepository()
 			repo.ListFilterFunc = inListFilter
-			row := map[string]any{"id": "present", "status": "approved", "work_date": "2026-06-02", "hours": 8.0}
+			row := map[string]any{"id": "present", "timesheet_id": "ts", "status": "approved", "work_date": "2026-06-02", "hours": 8.0}
 			original, valid := readPayrollHoursEntry(row)
 			if !valid {
 				t.Fatal("invalid entry fixture")
 			}
 			requested := []payrollHoursEntry{original}
 			if tc.removed {
-				requested = append(requested, payrollHoursEntry{id: "removed"})
+				requested = append(requested, payrollHoursEntry{id: "removed", timesheetID: "ts"})
 			}
 			row["status"], row["hours"] = tc.status, tc.hours
 			repo.Seed("TimesheetEntry", row)
+			repo.Seed("Timesheet", map[string]any{"id": "ts", "status": "approved"})
 			err := claimTimesheetEntries(context.Background(), crud.NewCRUDPort(repo), "run-1", requested)
 			if err == nil || !strings.Contains(err.Error(), "timesheet entries of this run changed") {
 				t.Fatalf("expected stale timesheet to be refused, got %v", err)
 			}
 		})
+	}
+}
+
+func TestClaimTimesheetEntriesRefusesReopenedTimesheet(t *testing.T) {
+	repo := testutil.NewMockEntityRepository()
+	repo.ListFilterFunc = inListFilter
+	row := map[string]any{"id": "e", "timesheet_id": "ts", "status": "approved", "work_date": "2026-06-02", "hours": 8.0}
+	repo.Seed("TimesheetEntry", row)
+	repo.Seed("Timesheet", map[string]any{"id": "ts", "status": "draft"})
+	entry, _ := readPayrollHoursEntry(row)
+	err := claimTimesheetEntries(context.Background(), crud.NewCRUDPort(repo), "run-1", []payrollHoursEntry{entry})
+	if !apperr.IsConflict(err) || !strings.Contains(err.Error(), "reopened") {
+		t.Fatalf("a reopened timesheet was paid from: %v", err)
+	}
+	if stored, _ := repo.Get(context.Background(), "TimesheetEntry", "e"); stored["paid_in_run_id"] != nil {
+		t.Fatalf("entry claimed: %v", stored)
 	}
 }
 

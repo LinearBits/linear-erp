@@ -70,6 +70,9 @@ func (s *DefaultService) GetHRSettings(ctx context.Context, _ types.GetHRSetting
 		OvertimeAfterHours:   hr.OvertimeAfterHours,
 		OvertimeMultiplier:   hr.OvertimeMultiplier,
 		EnforcePayPeriod:     hr.EnforcePayPeriod,
+		StandardDailyHours:   hr.StandardDailyHours,
+		HourlyHolidayPay:     hr.HourlyHolidayPay,
+		StaffLoanRequests:    hr.StaffLoanRequests,
 		Timezone:             strings.TrimSpace(conv.AsString(company["timezone"])),
 		Currency:             strings.TrimSpace(conv.AsString(company["currency"])),
 		CanEdit:              s.authorizationPort().CheckPermission(ctx, "hr", plugincaps.ActionConfigure) == nil,
@@ -130,6 +133,9 @@ func hrSettingValues(req types.UpdateHRSettingsRequest) map[string]any {
 	put(hrsettings.KeyOvertimeAfterHours, req.OvertimeAfterHours != nil, deref(req.OvertimeAfterHours))
 	put(hrsettings.KeyOvertimeMultiplier, req.OvertimeMultiplier != nil, deref(req.OvertimeMultiplier))
 	put(hrsettings.KeyEnforcePayPeriod, req.EnforcePayPeriod != nil, deref(req.EnforcePayPeriod))
+	put(hrsettings.KeyStandardDailyHours, req.StandardDailyHours != nil, deref(req.StandardDailyHours))
+	put(hrsettings.KeyHourlyHolidayPay, req.HourlyHolidayPay != nil, deref(req.HourlyHolidayPay))
+	put(hrsettings.KeyStaffLoanRequests, req.StaffLoanRequests != nil, deref(req.StaffLoanRequests))
 	return values
 }
 
