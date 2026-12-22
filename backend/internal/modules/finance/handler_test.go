@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/LinearBits/linear-erp/internal/modules/finance/service"
 	"github.com/LinearBits/linear-erp/internal/modules/finance/types"
 	financetypes "github.com/LinearBits/linear-erp/internal/modules/finance/types" //nolint:depguard
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
@@ -11,7 +12,7 @@ import (
 )
 
 type mockFinanceService struct {
-	crud.Service
+	service.Service
 }
 
 func (m *mockFinanceService) BaseCurrencyRate(context.Context, plugincaps.BaseCurrencyRateRequest) (plugincaps.BaseCurrencyRate, error) {

@@ -112,8 +112,12 @@ func (p *payrollRunPort) finalizeApproval(ctx context.Context, req payrolltypes.
 		return payrolltypes.PayrollRunResult{}, apperr.Validation("payroll run has no payslips to approve; cancel it instead")
 	}
 
+	costs, err := departmentCosts(ctx, crud, req.CompanyID, payslips, totals)
+	if err != nil {
+		return payrolltypes.PayrollRunResult{}, err
+	}
 	journalEntryID := ""
-	if lines := accrualLines(totals); len(lines) > 0 {
+	if lines := accrualLines(totals, costs); len(lines) > 0 {
 		entry := plugincaps.JournalEntryRequest{
 			CompanyID:       req.CompanyID,
 			Description:     "Payroll run " + firstNonEmpty(conv.FirstString(run, "run_number"), req.PayrollRunID),

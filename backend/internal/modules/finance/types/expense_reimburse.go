@@ -57,6 +57,8 @@ type RecordPaidExpenseRequest struct {
 	// ReceiptURLs are uploaded receipt files (images or PDFs) kept on the expense.
 	ReceiptURLs []string `json:"receipt_urls,omitempty"`
 	Notes       string   `json:"notes,omitempty"`
+	// CostCenterID is the branch, department or project the money was spent for.
+	CostCenterID string `json:"cost_center_id,omitempty"`
 	ExpenseSupplier
 	// IdempotencyKey identifies the recording: a retry returns the first one.
 	IdempotencyKey string `json:"idempotency_key"`

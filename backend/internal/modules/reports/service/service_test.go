@@ -512,6 +512,14 @@ func (r *reportsFinanceLookupStub) AggregateLedgers(
 	}}, nil
 }
 
+func (r *reportsFinanceLookupStub) AggregateLedgersByCostCenter(context.Context, string, string, string, string) ([]plugincaps.FinanceCostCenterLedgerRow, error) {
+	return nil, nil
+}
+
+func (r *reportsFinanceLookupStub) CostCenters(context.Context, string, string) ([]plugincaps.FinanceCostCenter, error) {
+	return nil, nil
+}
+
 func (r *reportsFinanceLookupStub) AggregateLedgerSources(context.Context, string, string, string, string, []string) ([]plugincaps.FinanceLedgerSourceRow, error) {
 	return nil, nil
 }

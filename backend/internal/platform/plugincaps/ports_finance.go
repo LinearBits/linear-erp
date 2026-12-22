@@ -30,6 +30,23 @@ type FinanceLedgerAggregateRow struct {
 	Credit         float64 `json:"credit"`
 }
 
+// FinanceCostCenter is a branch, department or project the ledger is split by.
+type FinanceCostCenter struct {
+	ID       string `json:"id"`
+	Code     string `json:"code"`
+	Name     string `json:"name"`
+	Kind     string `json:"kind"`
+	ParentID string `json:"parent_id,omitempty"`
+	Active   bool   `json:"active"`
+}
+
+// FinanceCostCenterLedgerRow is one account's totals in one cost center ("" is
+// unassigned).
+type FinanceCostCenterLedgerRow struct {
+	FinanceLedgerAggregateRow
+	CostCenterID string `json:"cost_center_id"`
+}
+
 // FinanceLedgerSourceRow is one account's debit/credit totals from one kind
 // of source document: the journal's reference type ("sale", "return", ...),
 // or for an invoice journal the invoice's type ("sales", "credit_note",
@@ -89,6 +106,12 @@ type FinanceLookupPort interface {
 	CountInvoices(ctx context.Context, tenantID, companyID string) (int64, error)
 	// AggregateLedgers returns SUM(debit)/SUM(credit) per account for financial reports.
 	AggregateLedgers(ctx context.Context, tenantID, companyID, dateFrom, dateTo string) ([]FinanceLedgerAggregateRow, error)
+	// AggregateLedgersByCostCenter is AggregateLedgers split by cost center;
+	// per account the rows total what AggregateLedgers reports.
+	AggregateLedgersByCostCenter(ctx context.Context, tenantID, companyID, dateFrom, dateTo string) ([]FinanceCostCenterLedgerRow, error)
+	// CostCenters lists the company's cost centers, those no longer used among
+	// them as inactive.
+	CostCenters(ctx context.Context, tenantID, companyID string) ([]FinanceCostCenter, error)
 	// AggregateLedgerSources sums the given accounts' posted lines over the
 	// window per account and source document kind; per account they total
 	// what AggregateLedgers reports.
@@ -113,6 +136,8 @@ type JournalLine struct {
 	Debit       float64 `json:"debit" db:"debit"`
 	Credit      float64 `json:"credit" db:"credit"`
 	Description string  `json:"description" db:"description"`
+	// CostSource overrides the entry's for this line.
+	CostSource CostSource `json:"cost_source,omitzero"`
 }
 
 // JournalEntryRequest is a request to post a journal entry to the general ledger.
@@ -132,6 +157,9 @@ type JournalEntryRequest struct {
 	ReferenceID     string
 	ReferenceNumber string
 	JournalType     string // optional: "sale", "payment", "depreciation"...
+	// CostSource is where the entry comes from, which decides the cost center
+	// its lines are booked to.
+	CostSource CostSource `json:",omitzero"`
 }
 
 // JournalPostResult is the outcome of a journal posting attempt.

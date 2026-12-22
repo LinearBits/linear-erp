@@ -118,6 +118,39 @@ func (p *financeLookupPort) AggregateLedgers(
 	return out, nil
 }
 
+func (p *financeLookupPort) AggregateLedgersByCostCenter(
+	ctx context.Context,
+	tenantID, companyID, dateFrom, dateTo string,
+) ([]plugincaps.FinanceCostCenterLedgerRow, error) {
+	rows, err := p.financeRepo.AggregateLedgersByCostCenter(ctx, tenantID, companyID, dateFrom, dateTo)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]plugincaps.FinanceCostCenterLedgerRow, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, plugincaps.FinanceCostCenterLedgerRow{
+			CostCenterID: row.CostCenterID,
+			FinanceLedgerAggregateRow: plugincaps.FinanceLedgerAggregateRow{
+				AccountID: row.AccountID, AccountCode: row.AccountCode, AccountName: row.AccountName,
+				AccountType: row.AccountType, AccountSubtype: row.AccountSubtype, Debit: row.Debit, Credit: row.Credit,
+			},
+		})
+	}
+	return out, nil
+}
+
+func (p *financeLookupPort) CostCenters(ctx context.Context, tenantID, companyID string) ([]plugincaps.FinanceCostCenter, error) {
+	centers, err := p.financeRepo.CostCenters(ctx, tenantID, companyID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]plugincaps.FinanceCostCenter, len(centers))
+	for i, c := range centers {
+		out[i] = plugincaps.FinanceCostCenter(c)
+	}
+	return out, nil
+}
+
 func (p *financeLookupPort) AggregateLedgerSources(
 	ctx context.Context,
 	tenantID, companyID, dateFrom, dateTo string,

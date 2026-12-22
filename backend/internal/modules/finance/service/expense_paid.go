@@ -90,6 +90,9 @@ func (s *DefaultService) RecordPaidExpense(ctx context.Context, req types.Record
 	if !(amount > 0) {
 		return nil, apperr.Validation("amount must be positive")
 	}
+	if err := s.checkCostCenters(ctx, resolved.TenantID, resolved.CompanyID, req.CostCenterID); err != nil {
+		return nil, err
+	}
 	supplierID := strings.TrimSpace(req.SupplierID)
 	supplierName, err := s.expenseSupplier(ctx, resolved, supplierID, strings.TrimSpace(req.SupplierName), amount, req.TaxAmount, decimals)
 	if err != nil {
@@ -113,7 +116,8 @@ func (s *DefaultService) RecordPaidExpense(ctx context.Context, req types.Record
 			}); err != nil {
 				return err
 			}
-			if rawDate != "" && !parseJournalDate(existing["expense_date"]).Equal(expenseDate) {
+			if strings.TrimSpace(req.CostCenterID) != crud.Stringify(existing["cost_center_id"]) ||
+				(rawDate != "" && !parseJournalDate(existing["expense_date"]).Equal(expenseDate)) {
 				return apperr.Conflict("idempotency_key already belongs to a different expense")
 			}
 			out = map[string]any{"expense": existing, "status": "paid", "already_recorded": true}
@@ -150,6 +154,9 @@ func (s *DefaultService) RecordPaidExpense(ctx context.Context, req types.Record
 			},
 		}
 		setExpenseSupplier(expense, supplierID, supplierName)
+		if center := strings.TrimSpace(req.CostCenterID); center != "" {
+			expense["cost_center_id"] = center
+		}
 		if receipts := cleanReceiptURLs(req.ReceiptURLs); len(receipts) > 0 {
 			expense["raw_payload"].(map[string]any)["receipt_urls"] = receipts
 		}

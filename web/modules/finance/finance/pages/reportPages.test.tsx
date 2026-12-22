@@ -62,7 +62,7 @@ vi.mock('@erp/components/ErpPage', () => ({
 import AccountLedgerPage from './AccountLedgerPage';
 import BalanceSheetPage from './BalanceSheetPage';
 import CashFlowPage from './CashFlowPage';
-import CostCenterSpendPage from './CostCenterSpendPage';
+import CostCenterProfitPage from './CostCenterProfitPage';
 import ProfitLossPage from './ProfitLossPage';
 import StatementsHubPage from './StatementsHubPage';
 import { rangeTitle } from '../lib/periods';
@@ -175,12 +175,6 @@ function seed() {
     total: 2,
     hasMore: false,
   };
-  mocks.answers['entity:CostCenter:finance-spend'] = {
-    items: [{ id: 'cc1', code: 'CC-1', name: 'Head office', status: 'active' }],
-    total: 1,
-    hasMore: false,
-  };
-  mocks.answers['entity:Expense:finance-cost-centers'] = { items: [], total: 0, hasMore: false };
 }
 
 function Where() {
@@ -277,37 +271,60 @@ describe('Account ledger', () => {
   });
 });
 
-describe('Spend by cost center', () => {
-  it('lists the cost centers and offers them all back when the filter hides every one', () => {
-    renderAt(<CostCenterSpendPage />, '/?from=2026-01-01&to=2026-11-30');
-    expect(screen.getByRole('table', { name: 'Spend by cost center' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('switch', { name: 'Only with spend or budget' }));
-    expect(screen.getByText('No cost center has spend or a budget')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Show every cost center' }));
-    expect(screen.getByRole('table', { name: 'Spend by cost center' })).toBeTruthy();
+describe('Profit by cost center', () => {
+  const part = (sales: number, rent: number) => ({
+    ...PROFIT_LOSS,
+    revenue: { sales, service_income: 0, other_income: 0 },
+    expenses: { ...PROFIT_LOSS.expenses, salaries: 0, rent },
+    total_revenue: sales,
+    total_cogs: 0,
+    gross_profit: sales,
+    total_expenses: rent,
+    net_profit: sales - rent,
+  });
+  const center = (id: string, name: string, statement: object) => ({
+    cost_center_id: id,
+    code: id.toUpperCase(),
+    name,
+    kind: 'branch',
+    active: true,
+    statement,
   });
 
-  it('reads the expenses of its own period and says when it could not read them all', () => {
-    seed();
-    mocks.answers['entity:Expense:finance-cost-centers:2025-01-01:2025-03-31'] = {
-      items: [
-        {
-          id: 'e1',
-          paid_by: 'x',
-          amount: 70,
-          expense_date: '2025-02-03T00:00:00Z',
-          status: 'paid',
-        },
-      ],
-      total: 30_000,
+  it('splits the statement and adds up to the company', () => {
+    mocks.answers['fn:getProfitLossByCostCenter:'] = {
+      columns: [center('city', 'City', part(900, 300)), center('idle', 'Idle', part(0, 0))],
+      unassigned: part(300, 100),
+      total: part(1200, 400),
     };
-    render(
-      <MemoryRouter initialEntries={['/?from=2025-01-01&to=2025-03-31']}>
-        <CostCenterSpendPage />
-      </MemoryRouter>,
-    );
-    const figures = screen.getByLabelText('Cost center spend');
-    expect(within(figures).getByText('$70.00')).toBeTruthy();
-    expect(screen.getByText(/Showing 1 of 30,000 expenses, the newest first\./)).toBeTruthy();
+    renderAt(<CostCenterProfitPage />, '/?from=2026-01-01&to=2026-11-30');
+    const table = screen.getByRole('table', { name: 'Profit by cost center' });
+    const row = (name: RegExp) => within(table).getByRole('row', { name });
+    expect(within(row(/City/)).getByText('$600.00')).toBeTruthy();
+    expect(within(row(/^Unassigned/)).getByText('$200.00')).toBeTruthy();
+    expect(within(row(/^Company/)).getByText('$800.00')).toBeTruthy();
+    const statement = screen.getByRole('table', { name: 'Statement by cost center' });
+    expect(
+      within(statement)
+        .getAllByRole('columnheader')
+        .map((h) => h.textContent),
+    ).toEqual(['Line', 'City', 'Unassigned', 'Company']);
+    fireEvent.click(screen.getByRole('switch', { name: 'Only with postings or a budget' }));
+    expect(within(table).queryByText('Idle')).toBeNull();
+  });
+
+  it('offers them all back when the filter hides every one', () => {
+    mocks.answers['fn:getProfitLossByCostCenter:'] = {
+      columns: [center('idle', 'Idle', part(0, 0))],
+      unassigned: part(300, 100),
+      total: part(300, 100),
+    };
+    renderAt(<CostCenterProfitPage />, '/?from=2026-01-01&to=2026-11-30');
+    if (!screen.queryByText('No cost center has postings or a budget')) {
+      fireEvent.click(screen.getByRole('switch', { name: 'Only with postings or a budget' }));
+    }
+    expect(screen.getByText('No cost center has postings or a budget')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Show every cost center' }));
+    expect(screen.getByRole('table', { name: 'Profit by cost center' })).toBeTruthy();
   });
 });

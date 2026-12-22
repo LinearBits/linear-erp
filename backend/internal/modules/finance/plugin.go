@@ -32,6 +32,8 @@ var financeManifest = pluginkit.New("finance").
 		// An issued web sales invoice ships its goods when supply/inventory is enabled.
 		pluginkit.Capability(plugincaps.CapInvoiceStock),
 		pluginkit.Capability(plugincaps.CapPOSSessionOps),
+		// A till's postings go to the cost center of the warehouse it stands in.
+		pluginkit.Capability(plugincaps.CapPOSRegisters),
 		// A customer statement numbers its return credits from sales.
 		pluginkit.Capability(plugincaps.CapSalesReporting),
 		// A sales order's stock holds follow its invoices (issued, voided).
@@ -55,6 +57,7 @@ var financeManifest = pluginkit.New("finance").
 	Perm("sale", "view").
 	Perm("report", "view").
 	PermSet("exchangerate").
+	Perm("costcenter", "view", "edit").
 	// Posting into a soft-closed (status "closed") fiscal period.
 	Perm("fiscalperiod", "admin").
 	Perm("accounts_payable", "edit").
@@ -144,7 +147,7 @@ var financeManifest = pluginkit.New("finance").
 	// journal hooks), so the ledger always balances.
 	// The general ledger page lists posted lines by account and date.
 	EntityWithListPolicy("transactionledger", "transaction_ledgers", pluginkit.FlagStandardIsolation, []string{
-		"transaction_date", "transaction_type", "account_id", "journal_id", "status",
+		"transaction_date", "transaction_type", "account_id", "journal_id", "status", "cost_center_id",
 	}, []string{"transaction_date", "journal_id", "debit", "credit"}).
 	WithEntityReadOnly().
 	// Period reports (cost centre spend, the close checklist) read the expenses
@@ -210,7 +213,7 @@ var financeManifest = pluginkit.New("finance").
 	WithEntityLifecycle(nil, "", []string{"from_currency", "to_currency", "rate", "effective_date"}).
 	Functions(
 		"closeFiscalPeriod", "lockFiscalPeriod", "reopenFiscalPeriod",
-		"convertCurrency", "getPostingAccounts", "setPostingAccount", "postJournal", "reverseJournal",
+		"convertCurrency", "getPostingAccounts", "setPostingAccount", "getCostCenterDefaults", "setCostCenterDefault", "postJournal", "reverseJournal",
 		"getJournalSchedules", "setJournalRecurrence", "stopJournalRecurrence", "setJournalReversalDate",
 		"seedChartOfAccounts",
 		"getFinanceMetrics", "getInvoiceMetrics", "revalueForeignCurrency", "importBankStatement", "getBankReconciliation", "matchBankStatementLine", "unmatchBankStatementLine",

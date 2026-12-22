@@ -285,6 +285,13 @@ export const ledgerSurface = defineEntitySurface({
     { key: 'notes', label: 'Description', type: 'text', column: true },
     { key: 'debit', label: 'Debit', type: 'money', column: true },
     { key: 'credit', label: 'Credit', type: 'money', column: true },
+    {
+      key: 'cost_center_id',
+      label: 'Cost center',
+      type: 'ref',
+      refEntity: 'CostCenter',
+      column: false,
+    },
     { key: 'journal_id', label: 'Journal', type: 'ref', refEntity: 'JournalEntry', column: false },
     { key: 'transaction_type', label: 'Posted by', type: 'text', column: false },
     { key: 'description', label: 'Line memo', type: 'text', column: false },

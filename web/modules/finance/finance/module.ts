@@ -221,10 +221,19 @@ export default defineModule({
     },
     {
       path: 'cost-center-spend',
-      title: 'Spend by cost center',
+      title: 'Profit by cost center',
+      permission: 'journalentry:view',
+      icon: Network,
+      load: () => import('./pages/CostCenterProfitPage'),
+    },
+    {
+      path: 'cost-center-defaults',
+      title: 'Where sales and stock are booked',
       permission: 'costcenter:view',
       icon: Network,
-      load: () => import('./pages/CostCenterSpendPage'),
+      // Opened from Cost centers and Profit by cost center.
+      nav: false,
+      load: () => import('./pages/CostCenterDefaultsPage'),
     },
     {
       path: 'bank-reconciliation',

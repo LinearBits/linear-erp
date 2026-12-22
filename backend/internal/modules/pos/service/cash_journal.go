@@ -34,7 +34,7 @@ func (s *DefaultService) postDrawerTransfer(ctx context.Context, companyID strin
 	}
 	return s.postCashJournal(ctx, companyID, cashJournal{
 		key: "cash_movement:" + m.ID, source: "pos_cash_movement", referenceID: m.ID,
-		debit: to, credit: from, amount: m.Amount, description: desc, at: m.CreatedAt,
+		debit: to, credit: from, amount: m.Amount, description: desc, at: m.CreatedAt, registerID: m.RegisterID,
 	})
 }
 
@@ -43,11 +43,11 @@ func (s *DefaultService) postDrawerTransfer(ctx context.Context, companyID strin
 // idempotent on the session: a float topped up from the safe, or the excess
 // taken back to it. Without it the ledger's drawer lost the float every day
 // the drawer was emptied into the safe at close.
-func (s *DefaultService) postSessionFloat(ctx context.Context, companyID, sessionID string, opening, leftInDrawer float64, at time.Time) error {
+func (s *DefaultService) postSessionFloat(ctx context.Context, companyID, sessionID, registerID string, opening, leftInDrawer float64, at time.Time) error {
 	j := cashJournal{
 		key: "session_float:" + sessionID, source: "pos_session_float", referenceID: sessionID,
 		debit: cashAcctDrawer, credit: cashAcctSafe, amount: opening - leftInDrawer,
-		description: "Opening float from the safe", at: at,
+		description: "Opening float from the safe", at: at, registerID: registerID,
 	}
 	if j.amount < 0 {
 		j.debit, j.credit, j.amount, j.description = cashAcctSafe, cashAcctDrawer, -j.amount, "Drawer cash above the opening float to the safe"
@@ -57,14 +57,14 @@ func (s *DefaultService) postSessionFloat(ctx context.Context, companyID, sessio
 
 // postSessionVariance journals a close's counted variance against cash
 // over/short, idempotent on the session.
-func (s *DefaultService) postSessionVariance(ctx context.Context, companyID, sessionID string, variance float64, at time.Time) error {
+func (s *DefaultService) postSessionVariance(ctx context.Context, companyID, sessionID, registerID string, variance float64, at time.Time) error {
 	debit, credit, desc := cashAcctDrawer, cashAcctOverShort, "Cash overage at session close"
 	if variance < 0 {
 		debit, credit, desc = cashAcctOverShort, cashAcctDrawer, "Cash shortage at session close"
 	}
 	return s.postCashJournal(ctx, companyID, cashJournal{
 		key: "session_variance:" + sessionID, source: "pos_session_variance", referenceID: sessionID,
-		debit: debit, credit: credit, amount: math.Abs(variance), description: desc, at: at,
+		debit: debit, credit: credit, amount: math.Abs(variance), description: desc, at: at, registerID: registerID,
 	})
 }
 
@@ -74,6 +74,7 @@ type cashJournal struct {
 	amount                   float64
 	description              string
 	at                       time.Time
+	registerID               string
 }
 
 // postCashJournal posts a two-line cash journal in the caller's transaction:
@@ -98,6 +99,7 @@ func (s *DefaultService) postCashJournal(ctx context.Context, companyID string, 
 		ReferenceType: j.source,
 		ReferenceID:   j.referenceID,
 		JournalType:   "cash",
+		CostSource:    plugincaps.CostSource{RegisterID: j.registerID},
 	})
 	if err != nil {
 		return err

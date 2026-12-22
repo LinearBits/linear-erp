@@ -171,5 +171,5 @@ func (s *DefaultService) postCreditNoteCOGS(ctx context.Context, scope tenant.Re
 		desc, key = "Goods returned reversed, void of credit note "+number, "credit-note-cogs-void:"+noteID
 	}
 	// A return is the reverse of a sale's cost entry; its void re-applies it.
-	return s.postCOGSJournal(ctx, scope, noteID, number, values, ids, total, decimals, !void, desc, key, documentPostingDate(note, void))
+	return s.postCOGSJournal(ctx, scope, noteID, number, conv.AsString(note["cost_center_id"]), values, ids, total, decimals, !void, desc, key, documentPostingDate(note, void))
 }

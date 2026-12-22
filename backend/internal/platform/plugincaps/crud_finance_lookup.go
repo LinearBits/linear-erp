@@ -90,6 +90,14 @@ func (p *CRUDFinanceLookup) AggregateLedgers(context.Context, string, string, st
 	return nil, errNotSupportedByCRUDLookup
 }
 
+func (p *CRUDFinanceLookup) AggregateLedgersByCostCenter(context.Context, string, string, string, string) ([]FinanceCostCenterLedgerRow, error) {
+	return nil, errNotSupportedByCRUDLookup
+}
+
+func (p *CRUDFinanceLookup) CostCenters(context.Context, string, string) ([]FinanceCostCenter, error) {
+	return nil, errNotSupportedByCRUDLookup
+}
+
 func (p *CRUDFinanceLookup) AggregateLedgerSources(context.Context, string, string, string, string, []string) ([]FinanceLedgerSourceRow, error) {
 	return nil, errNotSupportedByCRUDLookup
 }

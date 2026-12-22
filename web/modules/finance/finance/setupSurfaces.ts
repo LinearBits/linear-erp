@@ -1,6 +1,7 @@
 import { callForRecord } from '@erp/components/entityActions';
 import { defineEntitySurface } from '@erp/kit/entity';
 import { EXCHANGE_RATE_SOURCE_OPTIONS, ISO_CURRENCY_OPTIONS } from '@erp/kit/formDefaults';
+import { COST_CENTER_KINDS } from './lib/costCenterOptions';
 import { TAX_RETURN_TYPES } from './lib/taxFiling';
 
 export const costCentersSurface = defineEntitySurface({
@@ -8,7 +9,8 @@ export const costCentersSurface = defineEntitySurface({
   entity: 'CostCenter',
   title: 'Cost centers',
   noun: 'Cost center',
-  description: 'The departments and projects expenses are allocated to.',
+  description:
+    'The branches, departments and projects income and costs are split by. Choose the tills and warehouses of each from Profit by cost center.',
   resource: 'costcenter',
   titleField: 'name',
   defaultSort: 'code',
@@ -19,6 +21,14 @@ export const costCentersSurface = defineEntitySurface({
   fields: [
     { key: 'code', label: 'Code', type: 'text', required: true, column: true },
     { key: 'name', label: 'Name', type: 'text', required: true, column: true },
+    {
+      key: 'kind',
+      label: 'Kind',
+      type: 'enum',
+      column: true,
+      defaultValue: 'department',
+      options: COST_CENTER_KINDS,
+    },
     { key: 'parent_id', label: 'Part of', type: 'ref', refEntity: 'CostCenter', column: true },
     {
       key: 'status',
@@ -30,6 +40,7 @@ export const costCentersSurface = defineEntitySurface({
         { value: 'active', label: 'Active', tone: 'good' },
         { value: 'inactive', label: 'Inactive' },
       ],
+      hint: 'An inactive cost center takes no new postings.',
     },
   ],
 });

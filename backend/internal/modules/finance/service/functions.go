@@ -42,6 +42,11 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 		functions.WithPermission("account", plugincaps.ActionView), functions.WithReadOnly())
 	functions.RegisterTyped(registry, "setPostingAccount", svc.SetPostingAccount,
 		functions.WithPermission("account", plugincaps.ActionEdit))
+	// The warehouses and tills whose postings go to each cost center.
+	functions.RegisterTyped(registry, "getCostCenterDefaults", svc.GetCostCenterDefaults,
+		functions.WithPermission("costcenter", plugincaps.ActionView), functions.WithReadOnly())
+	functions.RegisterTyped(registry, "setCostCenterDefault", svc.SetCostCenterDefault,
+		functions.WithPermission("costcenter", plugincaps.ActionEdit))
 	functions.RegisterTyped(
 		registry,
 		"reverseJournal",

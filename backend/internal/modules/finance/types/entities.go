@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/store"
 
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -134,6 +135,8 @@ type Journal struct {
 	VoidedAt        *time.Time      `json:"voided_at,omitempty"    db:"voided_at"`
 	VoidedByID      string          `json:"voided_by_id,omitempty" db:"voided_by_id"`
 	VoidReason      string          `json:"void_reason,omitempty"  db:"void_reason"`
+	// CostSource is where the entry comes from (see plugincaps.CostSource).
+	CostSource plugincaps.CostSource `json:"-" db:"-"`
 }
 
 // InvoiceAllocation settles part of an invoice or bill with a payment, a
@@ -227,6 +230,9 @@ type TransactionLedger struct {
 	Status          string   `json:"status"           db:"status"`
 	Tags            []string `json:"tags"             db:"tags"`
 	Notes           string   `json:"notes"            db:"notes"`
+	CostCenterID    string   `json:"cost_center_id"   db:"cost_center_id"`
+	// CostSource is where the line comes from, until it has a cost center.
+	CostSource plugincaps.CostSource `json:"-" db:"-"`
 }
 
 type Currency struct {

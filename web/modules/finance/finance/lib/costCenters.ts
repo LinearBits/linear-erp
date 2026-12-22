@@ -1,189 +1,213 @@
 /**
- * Spend by cost center. Postings carry no cost center, so spend is attributed
- * through the organisation: a department names its cost center (by code or
- * name), and an approved or paid expense counts toward the department of the
- * employee who paid it. Department budgets add up the same way; a center's
- * totals include the centers under it.
+ * The profit and loss split by cost center (`getProfitLossByCostCenter`): the
+ * cost centers as a tree with what each earned and cost, and the statement
+ * with a column for each. What names no cost center is in a column of its own,
+ * so every line adds up to the company's profit and loss.
  */
+import { PROFIT_LOSS_ORDER, profitLossLines, type StatementLine } from './statementLines';
+import { num, type ProfitLoss } from './statements';
 
-const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
-const num = (value: unknown): number => {
-  const n = typeof value === 'number' ? value : Number(value);
-  return Number.isFinite(n) ? n : 0;
-};
+export interface CostCenterColumn {
+  readonly cost_center_id: string;
+  readonly code: string;
+  readonly name: string;
+  readonly kind: string;
+  readonly parent_id?: string | undefined;
+  readonly active: boolean;
+  readonly statement: ProfitLoss;
+}
+
+export interface ProfitLossByCostCenter {
+  readonly columns: readonly CostCenterColumn[] | null;
+  readonly unassigned: ProfitLoss;
+  readonly total: ProfitLoss;
+  readonly date_from: string;
+  readonly date_to: string;
+}
 
 type Row = Readonly<Record<string, unknown>>;
 
-interface CostCenterLine {
+/** What a cost center earned and cost. */
+export interface CostCenterFigures {
+  readonly revenue: number;
+  readonly costOfSales: number;
+  readonly expenses: number;
+  readonly profit: number;
+}
+
+export interface CostCenterLine {
   readonly id: string;
   readonly code: string;
   readonly name: string;
+  readonly kind: string;
   readonly depth: number;
   readonly active: boolean;
-  readonly departments: number;
-  readonly headcount: number;
-  /** This center's own departments. */
-  readonly spend: number;
+  /** Booked to this cost center itself. */
+  readonly own: CostCenterFigures;
+  /** Including the cost centers under it. */
+  readonly total: CostCenterFigures;
+  /** The annual budgets of its departments, and of those under it. */
   readonly budget: number;
-  /** Including the centers under it. */
-  readonly totalSpend: number;
-  readonly totalBudget: number;
-  readonly expenses: number;
+  readonly hasParts: boolean;
 }
 
-interface CostCenterReport {
-  readonly lines: readonly CostCenterLine[];
-  /** Spend that reached no cost center (no payer, no department, or an unmapped department). */
-  readonly unassigned: number;
-  readonly unassignedCount: number;
-  readonly total: number;
-  /** Departments whose cost center matches none. */
-  readonly unmappedDepartments: readonly string[];
-}
+const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
+const NOTHING: CostCenterFigures = { revenue: 0, costOfSales: 0, expenses: 0, profit: 0 };
 
-export function costCenterReport(input: {
-  readonly centers: readonly Row[];
-  readonly departments: readonly Row[];
-  readonly employees: readonly Row[];
-  readonly expenses: readonly Row[];
-  readonly from: string;
-  readonly to: string;
-}): CostCenterReport {
-  const centers = input.centers
-    .filter((c) => typeof c['id'] === 'string')
-    .map((c) => ({
-      id: String(c['id']),
-      code: text(c['code']),
-      name: text(c['name']) || text(c['code']) || 'Unnamed center',
-      parentId: text(c['parent_id']),
-      active: text(c['status']).toLowerCase() !== 'inactive',
-    }));
-  const byKey = new Map<string, string>();
-  for (const c of centers) {
-    if (c.code) byKey.set(c.code.toLowerCase(), c.id);
-  }
-  for (const c of centers) {
-    if (!byKey.has(c.name.toLowerCase())) byKey.set(c.name.toLowerCase(), c.id);
-  }
-
-  const deptCenter = new Map<string, string>();
-  const own = new Map<
-    string,
-    { departments: number; headcount: number; spend: number; budget: number; expenses: number }
-  >();
-  const bucket = (id: string) => {
-    let b = own.get(id);
-    if (!b) own.set(id, (b = { departments: 0, headcount: 0, spend: 0, budget: 0, expenses: 0 }));
-    return b;
+export function figuresOf(statement: ProfitLoss): CostCenterFigures {
+  return {
+    revenue: num(statement.total_revenue),
+    costOfSales: num(statement.total_cogs),
+    expenses: num(statement.total_expenses),
+    profit: num(statement.net_profit),
   };
+}
+
+const add = (a: CostCenterFigures, b: CostCenterFigures): CostCenterFigures => ({
+  revenue: a.revenue + b.revenue,
+  costOfSales: a.costOfSales + b.costOfSales,
+  expenses: a.expenses + b.expenses,
+  profit: a.profit + b.profit,
+});
+
+const moves = (f: CostCenterFigures) =>
+  Math.abs(f.revenue) >= 0.005 || Math.abs(f.costOfSales) >= 0.005 || Math.abs(f.expenses) >= 0.005;
+
+/** Annual department budgets by cost center: a department names its own by code or name. */
+function departmentBudgets(
+  columns: readonly CostCenterColumn[],
+  departments: readonly Row[],
+): { readonly budgets: ReadonlyMap<string, number>; readonly unmapped: readonly string[] } {
+  const byKey = new Map<string, string>();
+  for (const c of columns) if (c.code) byKey.set(c.code.toLowerCase(), c.cost_center_id);
+  for (const c of columns) {
+    const name = c.name.toLowerCase();
+    if (name && !byKey.has(name)) byKey.set(name, c.cost_center_id);
+  }
+  const budgets = new Map<string, number>();
   const unmapped: string[] = [];
-  for (const d of input.departments) {
-    if (typeof d['id'] !== 'string') continue;
+  for (const d of departments) {
     const key = text(d['cost_center']).toLowerCase();
-    const centerId = key ? byKey.get(key) : undefined;
-    if (!centerId) {
-      if (key) unmapped.push(text(d['name']) || String(d['id']));
-      continue;
-    }
-    deptCenter.set(String(d['id']), centerId);
-    const b = bucket(centerId);
-    b.departments += 1;
-    b.budget += num(d['budget']);
+    if (!key) continue;
+    const id = byKey.get(key);
+    if (id) budgets.set(id, (budgets.get(id) ?? 0) + num(d['budget']));
+    else unmapped.push(text(d['name']) || text(d['id']));
   }
+  return { budgets, unmapped };
+}
 
-  const employeeCenter = new Map<string, string>();
-  for (const e of input.employees) {
-    if (typeof e['id'] !== 'string') continue;
-    const centerId = deptCenter.get(text(e['department_id']));
-    if (!centerId) continue;
-    employeeCenter.set(String(e['id']), centerId);
-    bucket(centerId).headcount += 1;
+/** The cost centers in tree order, each with its own figures and those of the ones under it. */
+export function costCenterTree(
+  columns: readonly CostCenterColumn[],
+  departments: readonly Row[],
+): { readonly lines: readonly CostCenterLine[]; readonly unmappedDepartments: readonly string[] } {
+  const { budgets, unmapped } = departmentBudgets(columns, departments);
+  const ids = new Set(columns.map((c) => c.cost_center_id));
+  const children = new Map<string, CostCenterColumn[]>();
+  for (const c of columns) {
+    const parent = c.parent_id && ids.has(c.parent_id) && c.parent_id !== c.cost_center_id;
+    const key = parent ? (c.parent_id ?? '') : '';
+    children.set(key, [...(children.get(key) ?? []), c]);
   }
-
-  let unassigned = 0;
-  let unassignedCount = 0;
-  let total = 0;
-  for (const x of input.expenses) {
-    const status = text(x['status']).toLowerCase();
-    if (status !== 'approved' && status !== 'paid') continue;
-    const day = text(x['expense_date']).slice(0, 10);
-    if (!day || day < input.from || day > input.to) continue;
-    const amount = num(x['amount']);
-    total += amount;
-    const centerId = employeeCenter.get(text(x['paid_by']));
-    if (!centerId) {
-      unassigned += amount;
-      unassignedCount += 1;
-      continue;
-    }
-    const b = bucket(centerId);
-    b.spend += amount;
-    b.expenses += 1;
-  }
-
-  const ids = new Set(centers.map((c) => c.id));
-  const children = new Map<string, typeof centers>();
-  for (const c of centers) {
-    const parent = c.parentId && ids.has(c.parentId) && c.parentId !== c.id ? c.parentId : '';
-    children.set(parent, [...(children.get(parent) ?? []), c]);
-  }
-  const lines: CostCenterLine[] = [];
-  const seen = new Set<string>();
-  const walk = (c: (typeof centers)[number], depth: number): { spend: number; budget: number } => {
-    seen.add(c.id);
-    const b = own.get(c.id) ?? { departments: 0, headcount: 0, spend: 0, budget: 0, expenses: 0 };
-    const index = lines.length;
-    lines.push({
-      id: c.id,
-      code: c.code,
-      name: c.name,
-      depth,
-      active: c.active,
-      departments: b.departments,
-      headcount: b.headcount,
-      spend: b.spend,
-      budget: b.budget,
-      totalSpend: b.spend,
-      totalBudget: b.budget,
-      expenses: b.expenses,
-    });
-    let spend = b.spend;
-    let budget = b.budget;
-    const kids = (children.get(c.id) ?? []).sort((a, z) =>
+  const ordered = (list: readonly CostCenterColumn[]) =>
+    [...list].sort((a, z) =>
       (a.code || a.name).localeCompare(z.code || z.name, undefined, { numeric: true }),
     );
-    for (const kid of kids) {
-      if (seen.has(kid.id)) continue;
-      const sub = walk(kid, depth + 1);
-      spend += sub.spend;
-      budget += sub.budget;
+  const lines: CostCenterLine[] = [];
+  const seen = new Set<string>();
+  const walk = (c: CostCenterColumn, depth: number): { f: CostCenterFigures; budget: number } => {
+    seen.add(c.cost_center_id);
+    const own = figuresOf(c.statement);
+    let total = add(NOTHING, own);
+    let budget = budgets.get(c.cost_center_id) ?? 0;
+    const at = lines.length;
+    lines.push({
+      id: c.cost_center_id,
+      code: c.code,
+      name: c.name || c.code || 'Unnamed cost center',
+      kind: c.kind,
+      depth,
+      active: c.active,
+      own,
+      total,
+      budget,
+      hasParts: false,
+    });
+    for (const part of ordered(children.get(c.cost_center_id) ?? [])) {
+      if (seen.has(part.cost_center_id)) continue;
+      const below = walk(part, depth + 1);
+      total = add(total, below.f);
+      budget += below.budget;
     }
-    lines[index] = { ...(lines[index] as CostCenterLine), totalSpend: spend, totalBudget: budget };
-    return { spend, budget };
+    lines[at] = {
+      ...(lines[at] as CostCenterLine),
+      total,
+      budget,
+      hasParts: lines.length > at + 1,
+    };
+    return { f: total, budget };
   };
-  const roots = (children.get('') ?? []).sort((a, z) =>
-    (a.code || a.name).localeCompare(z.code || z.name, undefined, { numeric: true }),
-  );
-  for (const root of roots) walk(root, 0);
-  // Centers caught in a parent loop are listed at the top level.
-  for (const c of centers) if (!seen.has(c.id)) walk(c, 0);
-
-  return { lines, unassigned, unassignedCount, total, unmappedDepartments: unmapped };
+  for (const root of ordered(children.get('') ?? [])) walk(root, 0);
+  // Cost centers caught in a parent loop are listed at the top level.
+  for (const c of columns) if (!seen.has(c.cost_center_id)) walk(c, 0);
+  return { lines, unmappedDepartments: unmapped };
 }
 
 /**
- * The lines with spend or a budget of their own or below them (lines are in
- * tree order), so every kept line's parents are kept too and the tree stays
- * whole, even where refunds net a parent's total to zero.
+ * The lines with postings or a budget of their own or below them (lines are in
+ * tree order), so every kept line's parents are kept too, even where refunds
+ * net a parent's figures to zero.
  */
 export function linesWithActivity(lines: readonly CostCenterLine[]): readonly CostCenterLine[] {
-  const busy = (line: CostCenterLine) => line.spend !== 0 || line.budget !== 0;
   return lines.filter((line, i) => {
     for (let j = i; j < lines.length; j += 1) {
       const next = lines[j] as CostCenterLine;
       if (j > i && next.depth <= line.depth) break;
-      if (busy(next)) return true;
+      if (moves(next.own) || next.budget !== 0) return true;
     }
     return false;
   });
+}
+
+export interface SplitLine {
+  readonly key: string;
+  readonly label: string;
+  readonly kind: StatementLine['kind'];
+  /** One amount per column, then the unassigned, then the company's. */
+  readonly amounts: readonly (number | null)[];
+}
+
+/** The statement's lines with the amount of every column, the unassigned and the company. */
+export function splitStatement(
+  report: ProfitLossByCostCenter,
+  columns: readonly CostCenterColumn[],
+): SplitLine[] {
+  const statements = [...columns.map((c) => c.statement), report.unassigned, report.total];
+  const amounts = new Map<string, Map<number, StatementLine>>();
+  statements.forEach((statement, i) => {
+    for (const line of profitLossLines(statement)) {
+      const cells = amounts.get(line.key) ?? new Map<number, StatementLine>();
+      cells.set(i, line);
+      amounts.set(line.key, cells);
+    }
+  });
+  // Every line any column has: one that nets to zero for the company still
+  // shows what each cost center had on it.
+  return PROFIT_LOSS_ORDER.filter((key) => amounts.has(key)).map((key) => {
+    const cells = amounts.get(key) ?? new Map<number, StatementLine>();
+    const first = [...cells.values()][0] as StatementLine;
+    return {
+      key,
+      label: first.label,
+      kind: first.kind,
+      amounts: statements.map((_, i) =>
+        first.kind === 'heading' ? null : (cells.get(i)?.current ?? 0),
+      ),
+    };
+  });
+}
+
+/** The columns with income or costs in the period, by code. */
+export function busyColumns(report: ProfitLossByCostCenter): readonly CostCenterColumn[] {
+  return (report.columns ?? []).filter((c) => moves(figuresOf(c.statement)));
 }

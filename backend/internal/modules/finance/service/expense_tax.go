@@ -63,5 +63,9 @@ func (s *DefaultService) expenseDebitLines(ctx context.Context, tenantID, compan
 	if tax > 0 {
 		lines = append(lines, types.TransactionLedger{AccountType: "input_tax", Debit: tax, SupplierID: cost.SupplierID, Notes: "Input tax: " + note})
 	}
+	source := expenseCostSource(expense)
+	for i := range lines {
+		lines[i].CostSource = source
+	}
 	return lines
 }

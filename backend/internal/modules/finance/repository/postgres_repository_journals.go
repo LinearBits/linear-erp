@@ -78,8 +78,8 @@ func journalAccountingDay(journal *types.Journal) string {
 
 const insertTransactionLedgerSQL = `INSERT INTO transaction_ledgers (
 	id, tenant_id, company_id, journal_id, account_id, debit, credit, raw_payload, amount, transaction_type,
-	reference_type, reference_id, reference_number, status, notes, customer_id, supplier_id
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, NULLIF($10::text, ''), $11, $12, $13, $14, $15, $16, $17)`
+	reference_type, reference_id, reference_number, status, notes, customer_id, supplier_id, cost_center_id
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, NULLIF($10::text, ''), $11, $12, $13, $14, $15, $16, $17, $18)`
 
 func transactionLedgerInsertArgs(journal *types.Journal, entry *types.TransactionLedger, raw []byte) []any {
 	jID := journal.ID
@@ -104,6 +104,7 @@ func transactionLedgerInsertArgs(journal *types.Journal, entry *types.Transactio
 		postgres.TextOptional(entry.Notes),
 		postgres.TextOptional(entry.CustomerID),
 		postgres.TextOptional(entry.SupplierID),
+		postgres.TextOptional(entry.CostCenterID),
 	}
 }
 

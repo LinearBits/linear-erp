@@ -168,8 +168,10 @@ func (s *DefaultService) postStockAdjustmentJournal(
 		return nil
 	}
 	ids := make([]string, 0, len(lines))
+	warehouses := make([]string, 0, len(lines))
 	for _, l := range lines {
 		ids = append(ids, l.ProductID)
+		warehouses = append(warehouses, l.WarehouseID)
 	}
 	repo := s.deps.CRUD
 	accounts, err := plugincaps.InventoryAccounts(ctx, repo, resolved.TenantID, resolved.CompanyID, ids)
@@ -198,6 +200,7 @@ func (s *DefaultService) postStockAdjustmentJournal(
 		ReferenceType: referenceType,
 		ReferenceID:   referenceID,
 		Lines:         journal,
+		CostSource:    plugincaps.CostSource{WarehouseID: plugincaps.OneWarehouse(warehouses...)},
 	})
 	return err
 }

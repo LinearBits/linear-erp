@@ -211,6 +211,7 @@ func (s *DefaultService) ProcessInvoiceAccounting(
 			Description:     "Auto-generated journal for invoice " + invoiceNumber,
 			Notes:           fx.note(),
 			JournalDate:     &journalDate,
+			CostSource:      plugincaps.CostSource{CostCenterID: crud.Stringify(invoiceRaw["cost_center_id"])},
 		}
 		entries := append([]types.TransactionLedger(nil), ledgerEntries...)
 		stampLedgerLines(entries, journal)
@@ -224,7 +225,7 @@ func (s *DefaultService) ProcessInvoiceAccounting(
 		journalID = journal.ID
 		switch kind {
 		case invoicekind.Purchase:
-			err = s.putBillAssetsInUse(txCtx, resolved, invoiceID, invoiceNumber, journalDate, assets)
+			err = s.putBillAssetsInUse(txCtx, resolved, invoiceID, invoiceNumber, crud.Stringify(invoiceRaw["cost_center_id"]), journalDate, assets)
 		case invoicekind.PurchaseCredit:
 			err = s.adjustCreditedAssets(txCtx, resolved, invoiceRaw, assets, -1)
 		}

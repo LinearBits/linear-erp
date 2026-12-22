@@ -264,6 +264,7 @@ func (s *Service) postPeriod(txCtx context.Context, scope tenant.ResolvedScope, 
 		ReferenceType: "depreciation_entry",
 		ReferenceID:   entryID,
 		JournalType:   "depreciation",
+		CostSource:    plugincaps.CostSource{CostCenterID: conv.AsString(asset["cost_center_id"])},
 		Lines: []plugincaps.JournalLine{
 			{AccountID: "depreciation_expense", Debit: amount, Description: "Depreciation expense"},
 			{AccountID: "accumulated_depreciation", Credit: amount, Description: "Accumulated depreciation"},

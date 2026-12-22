@@ -76,6 +76,8 @@ type DefaultService struct {
 	invoiceStock plugincaps.InvoiceStockPort
 	taxCalc      plugincaps.TaxCalculationPort
 	catalog      plugincaps.CatalogLookupPort
+	// registers says which warehouse a till stands in, for its cost center.
+	registers func(context.Context) (plugincaps.POSRegistersPort, error)
 }
 
 // NewService constructs a finance [DefaultService] with double-entry accounting
@@ -282,6 +284,7 @@ func NewService(deps pluginkit.ServiceDeps, financeRepo financerepo.FinanceRepos
 		invoiceStock:  stockpost.DeferringInvoiceStock(deps.Registry, deps.Outbox),
 		taxCalc:       pluginkit.TaxCalculationFromRegistry(deps.Registry),
 		catalog:       pluginkit.CatalogLookupFromRegistry(deps.Registry),
+		registers:     pluginkit.NewPort(deps.Registry, pluginkit.POSRegistersCapability).Resolve,
 	}
 
 	approvalchain.RegisterOutcome(approvalchain.RecordExpense, svc.applyExpenseChainOutcome)

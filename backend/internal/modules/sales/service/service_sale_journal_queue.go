@@ -117,6 +117,7 @@ func (s *DefaultService) postSaleJournal(ctx context.Context, repo plugincaps.CR
 		ReferenceID:     p.SaleID,
 		ReferenceNumber: p.InvoiceNumber,
 		JournalType:     "sale",
+		CostSource:      plugincaps.CostSource{RegisterID: p.RegisterID, WarehouseID: p.WarehouseID},
 	}, p.QueuedAt == nil)
 }
 

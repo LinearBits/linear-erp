@@ -192,6 +192,13 @@ export const DOCUMENT_SURFACES = [
       { key: 'payment_terms', label: 'Payment terms', type: 'text', column: false },
       { key: 'reference', label: 'Reference', type: 'text', column: false },
       {
+        key: 'cost_center_id',
+        label: 'Cost center',
+        type: 'ref',
+        refEntity: 'CostCenter',
+        column: false,
+      },
+      {
         key: 'sales_order_id',
         label: 'Sales order',
         type: 'ref',

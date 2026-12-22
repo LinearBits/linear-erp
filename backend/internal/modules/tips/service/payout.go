@@ -202,6 +202,7 @@ func (s *Service) PayoutTips(ctx context.Context, req tipstypes.PayoutTipsReques
 			ReferenceType: "tip_payout",
 			ReferenceID:   id,
 			JournalType:   "payment",
+			CostSource:    plugincaps.CostSource{RegisterID: in.RegisterID, EmployeeID: in.EmployeeID},
 		})
 		if err != nil {
 			return err

@@ -1,114 +1,113 @@
 import { describe, expect, it } from 'vitest';
-import { costCenterReport, linesWithActivity } from './costCenters';
+import {
+  busyColumns,
+  costCenterTree,
+  linesWithActivity,
+  splitStatement,
+  type CostCenterColumn,
+  type ProfitLossByCostCenter,
+} from './costCenters';
+import type { ProfitLoss } from './statements';
 
-const CENTERS = [
-  { id: 'ops', code: 'CC-OPS', name: 'Operations' },
-  { id: 'store', code: 'CC-ST', name: 'Stores', parent_id: 'ops' },
-  { id: 'mkt', code: 'CC-MKT', name: 'Marketing', status: 'inactive' },
-  { id: 'x', code: 'X', name: 'Loop X', parent_id: 'y' },
-  { id: 'y', code: 'Y', name: 'Loop Y', parent_id: 'x' },
-];
-const DEPARTMENTS = [
-  { id: 'd-ops', name: 'Ops team', cost_center: 'cc-ops', budget: 1000 },
-  { id: 'd-store', name: 'Store team', cost_center: 'Stores', budget: 500 },
-  { id: 'd-mkt', name: 'Brand', cost_center: 'CC-MKT', budget: '200' },
-  { id: 'd-none', name: 'Finance', cost_center: '' },
-  { id: 'd-bad', name: 'Legal', cost_center: 'CC-LEGAL' },
-];
-const EMPLOYEES = [
-  { id: 'e1', department_id: 'd-ops' },
-  { id: 'e2', department_id: 'd-store' },
-  { id: 'e3', department_id: 'd-store' },
-  { id: 'e4', department_id: 'd-mkt' },
-  { id: 'e5', department_id: 'd-none' },
-];
-const EXPENSES = [
-  { paid_by: 'e1', amount: 100, expense_date: '2026-11-02', status: 'paid' },
-  { paid_by: 'e2', amount: 40, expense_date: '2026-11-03', status: 'approved' },
-  { paid_by: 'e3', amount: 60, expense_date: '2026-11-04', status: 'paid' },
-  { paid_by: 'e4', amount: 25, expense_date: '2026-11-05', status: 'paid' },
-  { paid_by: 'e5', amount: 9, expense_date: '2026-11-05', status: 'paid' },
-  { paid_by: '', amount: 1, expense_date: '2026-11-05', status: 'paid' },
-  { paid_by: 'e1', amount: 999, expense_date: '2026-11-06', status: 'pending' },
-  { paid_by: 'e1', amount: 999, expense_date: '2026-10-31', status: 'paid' },
-];
+function statement(sales: number, cogs: number, rent: number, other = 0): ProfitLoss {
+  return {
+    revenue: { sales, service_income: 0, other_income: 0 },
+    expenses: { salaries: 0, rent, utilities: 0, marketing: 0, depreciation: 0, other },
+    total_revenue: sales,
+    total_cogs: cogs,
+    gross_profit: sales - cogs,
+    total_expenses: rent + other,
+    net_profit: sales - cogs - rent - other,
+    gross_margin: 0,
+    net_margin: 0,
+    accounts: [],
+    date_from: '2026-11-01',
+    date_to: '2026-11-30',
+  };
+}
 
-describe('cost center spend', () => {
-  const report = costCenterReport({
-    centers: CENTERS,
-    departments: DEPARTMENTS,
-    employees: EMPLOYEES,
-    expenses: EXPENSES,
-    from: '2026-11-01',
-    to: '2026-11-30',
-  });
+const column = (
+  id: string,
+  name: string,
+  figures: ProfitLoss,
+  more: Partial<CostCenterColumn> = {},
+): CostCenterColumn => ({
+  cost_center_id: id,
+  code: id.toUpperCase(),
+  name,
+  kind: 'branch',
+  active: true,
+  statement: figures,
+  ...more,
+});
 
-  it('attributes expenses through the payer’s department and rolls children up', () => {
-    expect(report.lines.map((l) => `${l.depth}:${l.id}`)).toEqual([
-      '0:mkt',
-      '0:ops',
-      '1:store',
+const COLUMNS = [
+  column('city', 'City', statement(100, 40, 10)),
+  column('kiosk', 'Kiosk', statement(50, 20, 0, 5), { parent_id: 'city' }),
+  column('idle', 'Idle', statement(0, 0, 0)),
+  column('x', 'Loop X', statement(0, 0, 0), { parent_id: 'y' }),
+  column('y', 'Loop Y', statement(0, 0, 0), { parent_id: 'x' }),
+];
+const REPORT: ProfitLossByCostCenter = {
+  columns: COLUMNS,
+  unassigned: statement(7, 0, 3, -5),
+  total: statement(157, 60, 13, 0),
+  date_from: '2026-11-01',
+  date_to: '2026-11-30',
+};
+
+describe('cost center tree', () => {
+  const { lines, unmappedDepartments } = costCenterTree(COLUMNS, [
+    { id: 'd1', name: 'Counter', cost_center: 'city', budget: 1000 },
+    { id: 'd2', name: 'Kiosk team', cost_center: 'Kiosk', budget: '500' },
+    { id: 'd3', name: 'Legal', cost_center: 'CC-LEGAL' },
+    { id: 'd4', name: 'Finance', cost_center: '' },
+  ]);
+
+  it('puts each cost center under its parent and adds the ones below to it', () => {
+    expect(lines.map((l) => `${l.depth}:${l.id}`)).toEqual([
+      '0:city',
+      '1:kiosk',
+      '0:idle',
       '0:x',
       '1:y',
     ]);
-    const ops = report.lines.find((l) => l.id === 'ops')!;
-    expect(ops).toMatchObject({
-      spend: 100,
-      totalSpend: 200,
-      budget: 1000,
-      totalBudget: 1500,
-      headcount: 1,
-      departments: 1,
+    expect(lines[0]).toMatchObject({
+      own: { revenue: 100, costOfSales: 40, expenses: 10, profit: 50 },
+      total: { revenue: 150, costOfSales: 60, expenses: 15, profit: 75 },
+      budget: 1500,
+      hasParts: true,
     });
-    const store = report.lines.find((l) => l.id === 'store')!;
-    expect(store).toMatchObject({ spend: 100, headcount: 2, expenses: 2 });
-    expect(report.lines.find((l) => l.id === 'mkt')).toMatchObject({
-      spend: 25,
-      budget: 200,
-      active: false,
-    });
+    expect(lines[1]).toMatchObject({ budget: 500, hasParts: false });
+    expect(unmappedDepartments).toEqual(['Legal']);
   });
 
-  it('reports what reached no center and departments pointing nowhere', () => {
-    expect(report.total).toBe(235);
-    expect(report.unassigned).toBe(10);
-    expect(report.unassignedCount).toBe(2);
-    expect(report.unmappedDepartments).toEqual(['Legal']);
+  it('drops idle cost centers but keeps the parents of busy ones', () => {
+    expect(linesWithActivity(lines).map((l) => l.id)).toEqual(['city', 'kiosk']);
+  });
+});
+
+describe('statement by cost center', () => {
+  const busy = busyColumns(REPORT);
+  const rows = splitStatement(REPORT, busy);
+  const row = (key: string) => rows.find((r) => r.key === key);
+
+  it('adds up to the company on every line', () => {
+    expect(busy.map((c) => c.cost_center_id)).toEqual(['city', 'kiosk']);
+    expect(row('sales')?.amounts).toEqual([100, 50, 7, 157]);
+    expect(row('net-profit')?.amounts).toEqual([50, 25, 9, 84]);
+    for (const r of rows) {
+      if (r.kind === 'heading') continue;
+      const amounts = r.amounts.map((a) => a ?? 0);
+      const parts = amounts.slice(0, -1).reduce((sum, a) => sum + a, 0);
+      expect(parts, r.key).toBeCloseTo(amounts.at(-1) ?? 0, 6);
+    }
   });
 
-  it('drops idle centers but keeps the parents of busy ones', () => {
-    const quiet = costCenterReport({
-      centers: [...CENTERS, { id: 'idle', code: 'CC-IDLE', name: 'Idle', parent_id: 'ops' }],
-      departments: DEPARTMENTS,
-      employees: EMPLOYEES,
-      expenses: EXPENSES,
-      from: '2026-11-01',
-      to: '2026-11-30',
-    });
-    expect(linesWithActivity(quiet.lines).map((l) => l.id)).toEqual(['mkt', 'ops', 'store']);
-  });
-
-  it('keeps a parent whose children net to zero', () => {
-    const line = (id: string, depth: number, spend: number) => ({
-      id,
-      code: id,
-      name: id,
-      depth,
-      active: true,
-      departments: 0,
-      headcount: 0,
-      spend,
-      budget: 0,
-      totalSpend: spend,
-      totalBudget: 0,
-      expenses: 0,
-    });
-    const lines = [
-      { ...line('parent', 0, 0), totalSpend: 0 },
-      line('refund', 1, -50),
-      line('spend', 1, 50),
-      line('idle', 0, 0),
-    ];
-    expect(linesWithActivity(lines).map((l) => l.id)).toEqual(['parent', 'refund', 'spend']);
+  it('shows a line that nets to zero for the company, in its place', () => {
+    expect(row('other-expenses')?.amounts).toEqual([0, 5, -5, 0]);
+    const keys = rows.map((r) => r.key);
+    expect(keys.indexOf('other-expenses')).toBeGreaterThan(keys.indexOf('rent'));
+    expect(keys.indexOf('other-expenses')).toBeLessThan(keys.indexOf('total-expenses'));
   });
 });

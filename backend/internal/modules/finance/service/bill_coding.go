@@ -29,7 +29,7 @@ func (s *DefaultService) codeBillLines(ctx context.Context, resolved tenant.Reso
 		for i := range lines {
 			l := &lines[i]
 			l.TaxRate, l.AccountID, l.AccountName, l.ExpenseCategory = nil, "", "", ""
-			l.FixedAsset, l.AssetCategory, l.AssetID = false, "", ""
+			l.FixedAsset, l.AssetCategory, l.AssetID, l.CostCenterID = false, "", "", ""
 		}
 		return nil
 	}
@@ -40,6 +40,16 @@ func (s *DefaultService) codeBillLines(ctx context.Context, resolved tenant.Reso
 	var stockless map[string]bool
 	accounts := map[string]string{}
 	assets := map[string]bool{}
+	chosen := make([]string, 0, len(lines))
+	for i := range lines {
+		if !credited[i] {
+			lines[i].CostCenterID = strings.TrimSpace(lines[i].CostCenterID)
+			chosen = append(chosen, lines[i].CostCenterID)
+		}
+	}
+	if err := s.checkCostCenters(ctx, resolved.TenantID, resolved.CompanyID, chosen...); err != nil {
+		return err
+	}
 	for i := range lines {
 		if credited[i] {
 			continue
@@ -149,12 +159,14 @@ func (s *DefaultService) billLineAccount(ctx context.Context, resolved tenant.Re
 	return "", apperr.Validation(fmt.Sprintf("a bill line is booked to an expense, asset or liability account, not %s", name))
 }
 
-// codedAmount is what a bill books to one account, or for one fixed asset:
-// Asset is the bill line that buys it, nil for an expense.
+// codedAmount is what a bill books to one account in one cost center ("" is
+// the bill's own), or for one fixed asset: Asset is the bill line that buys it,
+// nil for an expense.
 type codedAmount struct {
-	AccountID string
-	Asset     *billLine
-	Amount    float64
+	AccountID    string
+	CostCenterID string
+	Asset        *billLine
+	Amount       float64
 }
 
 // codedAmounts splits amount, the part of a bill that is expensed or
@@ -165,7 +177,7 @@ func codedAmounts(lines []billLine, amount float64, decimals int) []codedAmount 
 	var out []codedAmount
 	var values []float64
 	var all float64
-	byAccount := map[string]int{}
+	booked := map[codedAmount]int{}
 	for i := range lines {
 		l := &lines[i]
 		if l.Value <= 0 {
@@ -173,29 +185,30 @@ func codedAmounts(lines []billLine, amount float64, decimals int) []codedAmount 
 		}
 		all += l.Value
 		if l.FixedAsset {
-			out, values = append(out, codedAmount{Asset: l}), append(values, l.Value)
+			out, values = append(out, codedAmount{Asset: l, CostCenterID: l.CostCenterID}), append(values, l.Value)
 			continue
 		}
-		at, ok := byAccount[l.AccountID]
+		place := codedAmount{AccountID: l.AccountID, CostCenterID: l.CostCenterID}
+		at, ok := booked[place]
 		if !ok {
 			at = len(out)
-			byAccount[l.AccountID] = at
-			out, values = append(out, codedAmount{AccountID: l.AccountID}), append(values, 0)
+			booked[place] = at
+			out, values = append(out, place), append(values, 0)
 		}
 		values[at] += l.Value
 	}
 	if len(out) == 0 {
 		return []codedAmount{{Amount: amount}}
 	}
-	var before, booked float64
+	var before, split float64
 	for i := range out {
 		before += values[i]
 		upTo := money.Round(amount*before/all, decimals)
 		if i == len(out)-1 {
 			upTo = amount
 		}
-		out[i].Amount = money.Round(upTo-booked, decimals)
-		booked = upTo
+		out[i].Amount = money.Round(upTo-split, decimals)
+		split = upTo
 	}
 	return out
 }
@@ -232,6 +245,7 @@ func (s *DefaultService) codedLedgerLines(
 			BaseModel: types.BaseModel{TenantID: tenantID, CompanyID: companyID},
 			AccountID: coded.AccountID, TransactionType: "debit",
 			Debit: coded.Amount, Amount: coded.Amount, SupplierID: supplierID, Notes: note,
+			CostCenterID: coded.CostCenterID,
 		}
 		switch {
 		case coded.Asset != nil:
@@ -258,6 +272,7 @@ func (s *DefaultService) codedLedgerLines(
 func billLineCoding(l *billLine, index int, row map[string]any) {
 	l.Index = index
 	l.Name = firstNonEmptyString(crud.Stringify(row["description"]), crud.Stringify(row["product_name"]))
+	l.CostCenterID = crud.Stringify(row["cost_center_id"])
 	if l.FixedAsset = conv.ToBool(row["fixed_asset"]); l.FixedAsset {
 		l.AssetID = crud.Stringify(row["asset_id"])
 		l.CreditedLine = int(conv.ToFloat64(row["credited_invoice_line"]))

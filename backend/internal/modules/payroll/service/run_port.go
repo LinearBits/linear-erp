@@ -224,17 +224,30 @@ func runPayslips(ctx context.Context, crud plugincaps.CRUDPort, companyID, runID
 // repaid of their advances, benefit contributions owed to the providers
 // (employee and employer share), employer contributions owed to the authority
 // and net pay owed to employees. Balanced because every payslip's gross is its
-// net plus deductions plus tax.
-func accrualLines(t payrollAmounts) []plugincaps.JournalLine {
+// net plus deductions plus tax. costs splits the three costs by cost center;
+// they add up to the totals.
+func accrualLines(t payrollAmounts, costs []departmentCost) []plugincaps.JournalLine {
 	var lines []plugincaps.JournalLine
 	add := func(account string, debit, credit float64, description string) {
 		if debit > 0 || credit > 0 {
 			lines = append(lines, plugincaps.JournalLine{AccountID: account, Debit: debit, Credit: credit, Description: description})
 		}
 	}
-	add("payroll_expense", money.Round(t.gross-t.costRecovered, t.decimals), 0, "Gross payroll")
-	add("benefits_expense", t.employer, 0, "Employer benefit contributions")
-	add("employer_contributions_expense", t.contributions, 0, "Employer statutory contributions")
+	for _, cost := range []struct {
+		account, description string
+		of                   func(payrollAmounts) float64
+	}{
+		{"payroll_expense", "Gross payroll", func(a payrollAmounts) float64 { return a.gross - a.costRecovered }},
+		{"benefits_expense", "Employer benefit contributions", func(a payrollAmounts) float64 { return a.employer }},
+		{"employer_contributions_expense", "Employer statutory contributions", func(a payrollAmounts) float64 { return a.contributions }},
+	} {
+		for _, c := range costs {
+			if amount := money.Round(cost.of(c.amounts), t.decimals); amount > 0 {
+				lines = append(lines, plugincaps.JournalLine{AccountID: cost.account, Debit: amount, Description: cost.description,
+					CostSource: plugincaps.CostSource{DepartmentID: c.departmentID}})
+			}
+		}
+	}
 	add("payroll_tax_payable", 0, t.tax, "Payroll tax withheld")
 	add("payroll_deductions_payable", 0, t.withheld(), "Payroll deductions withheld")
 	add("employee_advances_receivable", 0, t.advanceRecovered, "Advances and loans repaid from pay")

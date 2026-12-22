@@ -1,4 +1,4 @@
-import { callForRecord, saveStatus } from '@erp/components/entityActions';
+import { callForRecord, costCenterAction, saveStatus } from '@erp/components/entityActions';
 import {
   allGates,
   notAwaitingApproval,
@@ -257,6 +257,7 @@ export const billsSurface = defineEntitySurface({
       // A bill sent to its approval chain stays a draft until they issue it.
       ...notAwaitingApproval(),
     },
+    costCenterAction('Invoice'),
     {
       id: 'cancel',
       label: 'Cancel',
@@ -288,6 +289,13 @@ export const billsSurface = defineEntitySurface({
     { key: 'amount_paid', label: 'Paid', type: 'money', column: false },
     { key: 'tax', label: 'Tax', type: 'money', column: false },
     { key: 'payment_terms', label: 'Terms', type: 'text', column: false },
+    {
+      key: 'cost_center_id',
+      label: 'Cost center',
+      type: 'ref',
+      refEntity: 'CostCenter',
+      column: false,
+    },
     { key: 'currency', label: 'Currency', type: 'text', column: false },
     {
       key: 'is_opening',
@@ -468,6 +476,16 @@ export const expensesSurface = defineEntitySurface({
       refEntity: 'Employee',
       column: false,
       editableIn: ['draft', 'rejected'],
+    },
+    {
+      key: 'cost_center_id',
+      label: 'Cost center',
+      type: 'ref',
+      refEntity: 'CostCenter',
+      refFilter: { status: 'active' },
+      column: false,
+      editableIn: ['draft', 'rejected'],
+      hint: 'The branch, department or project it is for. Blank: the department of the person who paid.',
     },
     { key: 'paid_at', label: 'Paid at', type: 'datetime', column: false, readOnly: true },
     {

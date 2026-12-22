@@ -99,6 +99,9 @@ type Service interface {
 	PostingAccount(ctx context.Context, tenantID, companyID, symbol string) (string, error)
 	PostingAccounts(ctx context.Context, tenantID, companyID string, refs []string) (map[string]string, error)
 	GetPostingAccounts(ctx context.Context, payload map[string]any) (map[string]any, error)
+	// Which warehouses and tills are booked to which cost center.
+	GetCostCenterDefaults(ctx context.Context, _ struct{}) (*types.CostCenterDefaults, error)
+	SetCostCenterDefault(ctx context.Context, req types.CostCenterDefault) (*types.CostCenterDefaults, error)
 	SetPostingAccount(ctx context.Context, req types.SetPostingAccountRequest) (map[string]any, error)
 	// Tax returns: filing settles the tax a return declares, payments and
 	// refunds clear what is due (reports generates the returns).

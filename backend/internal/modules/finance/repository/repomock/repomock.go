@@ -22,6 +22,7 @@ func New(m *testutil.MockEntityRepository) *Repository {
 type Repository struct {
 	*testutil.MockEntityRepository
 	bankNoOp
+	costCentersNoOp
 	postingAccounts map[string]string
 	allocations     []mockAllocation
 	refunds         []mockCreditRefund

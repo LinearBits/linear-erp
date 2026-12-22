@@ -120,6 +120,28 @@ type ProfitLossResponse struct {
 	DateTo        string             `json:"date_to"`
 }
 
+// CostCenterProfitLoss is one cost center's column.
+type CostCenterProfitLoss struct {
+	CostCenterID string             `json:"cost_center_id"`
+	Code         string             `json:"code"`
+	Name         string             `json:"name"`
+	Kind         string             `json:"kind"`
+	ParentID     string             `json:"parent_id,omitempty"`
+	Active       bool               `json:"active"`
+	Statement    ProfitLossResponse `json:"statement"`
+}
+
+// ProfitLossByCostCenterResponse splits the profit and loss by cost center.
+// Every line of Columns and Unassigned adds up to the same line of Total,
+// which is the company's profit and loss.
+type ProfitLossByCostCenterResponse struct {
+	Columns    []CostCenterProfitLoss `json:"columns"`
+	Unassigned ProfitLossResponse     `json:"unassigned"`
+	Total      ProfitLossResponse     `json:"total"`
+	DateFrom   string                 `json:"date_from"`
+	DateTo     string                 `json:"date_to"`
+}
+
 // CashFlowResponse is the indirect-method cash flow over a period from the
 // ledger: net income adjusted by the movement on every non-cash balance sheet
 // account. The sections sum to the movement on the cash and bank accounts, so

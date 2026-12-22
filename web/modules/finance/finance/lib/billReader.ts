@@ -118,6 +118,8 @@ export interface DraftLine {
   readonly taxRate: string;
   /** Where the line is booked; null books it as the supplier's last bill did. */
   readonly booking: Booking | null;
+  /** The branch, department or project the line is for; empty for none. */
+  readonly costCenterId: string;
 }
 
 /** Whether the line prices include tax for this bill, or as the company setting says. */
@@ -168,6 +170,7 @@ export const EMPTY_LINE: DraftLine = {
   discount: '',
   taxRate: '',
   booking: null,
+  costCenterId: '',
 };
 
 /** The form for a bill entered by hand: dated today, with one empty line. */
@@ -213,6 +216,7 @@ export function draftOf(bill: ExtractedBill): BillDraft {
         discount: priced ? text(line.discount) : '',
         taxRate: '',
         booking: null,
+        costCenterId: '',
       };
     }),
   };
@@ -285,6 +289,7 @@ export function billPayload(
         ...(discount > 0 ? { discount } : {}),
         ...(taxRate !== null ? { tax_rate: taxRate } : {}),
         ...bookingFields(line.booking ?? suggestedBooking(last, line.description)),
+        ...(line.costCenterId ? { cost_center_id: line.costCenterId } : {}),
       };
     }),
   };

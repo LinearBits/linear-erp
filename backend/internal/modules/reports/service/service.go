@@ -13,6 +13,9 @@ type ReportService interface {
 	GetTrialBalance(ctx context.Context, req types.ReportRequest) (*types.TrialBalanceResponse, error)
 	GetBalanceSheet(ctx context.Context, req types.ReportRequest) (*types.BalanceSheetResponse, error)
 	GetProfitLoss(ctx context.Context, req types.ReportRequest) (*types.ProfitLossResponse, error)
+	// GetProfitLossByCostCenter is GetProfitLoss split by cost center, what
+	// has none in a column of its own.
+	GetProfitLossByCostCenter(ctx context.Context, req types.ReportRequest) (*types.ProfitLossByCostCenterResponse, error)
 	GetCashFlow(ctx context.Context, req types.ReportRequest) (*types.CashFlowResponse, error)
 	// GetCashForecast projects cash week by week from the cash held today
 	// and the open receivables and payables.

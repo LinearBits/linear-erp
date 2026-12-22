@@ -93,11 +93,11 @@ func (s *DefaultService) recognizeRevenueLine(ctx context.Context, store revenue
 			}
 			date = today
 		}
-		number := ""
+		number, center := "", ""
 		if invoice, err := hookRow(s.Repo().Get(txCtx, "Invoice", line.InvoiceID)); err != nil {
 			return err
 		} else if invoice != nil {
-			number = crud.Stringify(invoice["invoice_number"])
+			number, center = crud.Stringify(invoice["invoice_number"]), crud.Stringify(invoice["cost_center_id"])
 		}
 		amount := math.Abs(line.Amount)
 		period := line.PeriodStart.Format(time.DateOnly) + " – " + line.PeriodEnd.Format(time.DateOnly)
@@ -110,6 +110,7 @@ func (s *DefaultService) recognizeRevenueLine(ctx context.Context, store revenue
 			note = "Credited revenue for invoice " + number + " (" + period + ")"
 		}
 		debit.Notes, credit.Notes = note, note
+		debit.CostCenterID, credit.CostCenterID = center, center
 		journalID, err := s.postRevenueJournal(txCtx, tenantID, companyID, revenueJournal{
 			Type: "revenue_recognition", Key: documentJournalKey(revenueRecognitionKey, line.ID),
 			ReferenceID: line.InvoiceID, ReferenceNumber: number, Date: date,

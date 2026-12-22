@@ -151,7 +151,7 @@ func (e *LandedCostEngine) AllocateLandedCosts(
 		if err != nil {
 			return err
 		}
-		return e.postLandedCostJournal(txCtx, resolved, gr, "landed-cost:"+lcID, "Landed costs for goods receipt ",
+		return e.postLandedCostJournal(txCtx, resolved, gr, "landed-cost:"+lcID, "", "Landed costs for goods receipt ",
 			landedCostJournalLines(totalCost, decimals, capitalisedValues, accounts))
 	})
 	if err != nil {
@@ -299,7 +299,7 @@ func (e *LandedCostEngine) landedCostAccounts(ctx context.Context, resolved tena
 	return accounts, nil
 }
 
-func (e *LandedCostEngine) postLandedCostJournal(ctx context.Context, resolved tenant.ResolvedScope, receipt map[string]any, dedupeKey, description string, lines []plugincaps.JournalLine) error {
+func (e *LandedCostEngine) postLandedCostJournal(ctx context.Context, resolved tenant.ResolvedScope, receipt map[string]any, dedupeKey, reverses, description string, lines []plugincaps.JournalLine) error {
 	id := conv.AsString(receipt["id"])
 	_, err := plugincaps.PostJournalSideEffect(ctx, e.finance, plugincaps.JournalSideEffectConfig{
 		CompanyID:       resolved.CompanyID,
@@ -309,6 +309,7 @@ func (e *LandedCostEngine) postLandedCostJournal(ctx context.Context, resolved t
 		ReferenceID:     id,
 		ReferenceNumber: conv.AsString(receipt["receipt_number"]),
 		Lines:           lines,
+		CostSource:      plugincaps.CostSource{WarehouseID: conv.AsString(receipt["warehouse_id"]), Reverses: reverses},
 	})
 	return err
 }

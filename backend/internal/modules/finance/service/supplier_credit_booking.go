@@ -40,6 +40,7 @@ func (s *DefaultService) creditedBillCoding(ctx context.Context, resolved tenant
 		l.TaxRate, l.LandedCost = from.TaxRate, from.LandedCost
 		l.AccountID, l.AccountName, l.ExpenseCategory = from.AccountID, from.AccountName, from.ExpenseCategory
 		l.FixedAsset, l.AssetCategory, l.AssetID = from.FixedAsset, from.AssetCategory, from.AssetID
+		l.CostCenterID = from.CostCenterID
 		named[i] = true
 	}
 	return named, nil

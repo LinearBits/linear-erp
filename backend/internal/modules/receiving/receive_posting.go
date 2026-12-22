@@ -206,8 +206,18 @@ func (r *receiver) postStockAndJournal(ctx context.Context, scope receiptScope, 
 		ReferenceID:   receiptID,
 		Date:          receivedAt,
 		Lines:         journalLines,
+		CostSource:    stockCostSource(items),
 	})
 	return err
+}
+
+// stockCostSource is the warehouse the goods moved in, when they all moved in one.
+func stockCostSource(items []plugincaps.StockItem) plugincaps.CostSource {
+	ids := make([]string, 0, len(items))
+	for _, item := range items {
+		ids = append(ids, item.WarehouseID)
+	}
+	return plugincaps.CostSource{WarehouseID: plugincaps.OneWarehouse(ids...)}
 }
 
 // currencyDecimals is the decimals of a document currency, or of the

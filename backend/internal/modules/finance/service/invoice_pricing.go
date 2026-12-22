@@ -72,6 +72,9 @@ type invoiceLine struct {
 	FixedAsset      bool   `json:"fixed_asset,omitempty"`
 	AssetCategory   string `json:"asset_category,omitempty"`
 	AssetID         string `json:"asset_id,omitempty"`
+	// CostCenterID books the line to its own cost center instead of the
+	// document's.
+	CostCenterID string `json:"cost_center_id,omitempty"`
 }
 
 // invoicePricedFields are the inputs to an invoice's price.
@@ -83,7 +86,7 @@ var invoiceLockedAfterIssueFields = []string{
 	"items", "discount", "currency", "invoice_type", "subtotal", "tax", "total",
 	"amount_paid", "balance_due", "payment_status", "invoice_number",
 	"customer_id", "supplier_id", "sales_order_id", "goods_receipt_id", "sale_id", "invoice_date", "issued_at", "due_at", "exchange_rate",
-	"credited_invoice_id",
+	"credited_invoice_id", "cost_center_id",
 }
 
 func invoiceLockedChanges(ctx context.Context, old, merged map[string]any, fields []string) []string {
@@ -153,6 +156,9 @@ func (s *DefaultService) invoiceNormalizeCreate(ctx context.Context, data map[st
 	// An invoice created with only its customer or supplier id (an import, a
 	// workflow, the mobile app) still names the party on lists and prints.
 	if err := s.stampPaymentPartyName(ctx, data); err != nil {
+		return err
+	}
+	if err := s.invoiceCostCenter(ctx, data, kind); err != nil {
 		return err
 	}
 	if err := s.priceInvoice(ctx, data); err != nil {
@@ -268,6 +274,12 @@ func (s *DefaultService) invoiceNormalizeUpdate(ctx context.Context, id string, 
 	if err := s.guardPendingBill(ctx, id, stored, merged, touches || linked || fixed); err != nil {
 		return err
 	}
+	if v, ok := patch["cost_center_id"]; ok && strings.TrimSpace(conv.AsString(v)) == "" {
+		patch["cost_center_id"], merged["cost_center_id"] = nil, nil
+	}
+	if err := s.checkCostCenters(ctx, conv.AsString(stored["tenant_id"]), conv.AsString(stored["company_id"]), conv.AsString(patch["cost_center_id"])); err != nil {
+		return err
+	}
 	if !touches && !statusChange && !linked {
 		return nil
 	}
@@ -305,7 +317,7 @@ func (s *DefaultService) invoiceNormalizeUpdate(ctx context.Context, id string, 
 		}
 		patch["invoice_number"] = merged["invoice_number"]
 	}
-	for _, k := range []string{"invoice_type", "items", "subtotal", "tax", "total", "amount_paid", "balance_due", "payment_status", "invoice_date", "issued_at", "due_at", "payment_terms"} {
+	for _, k := range []string{"invoice_type", "items", "subtotal", "tax", "total", "amount_paid", "balance_due", "payment_status", "invoice_date", "issued_at", "due_at", "payment_terms", "cost_center_id"} {
 		if v, ok := merged[k]; ok {
 			patch[k] = v
 		}

@@ -33,6 +33,7 @@ var reportsManifest = pluginkit.New("reports").
 		"getTrialBalance",
 		"getBalanceSheet",
 		"getProfitLoss",
+		"getProfitLossByCostCenter",
 		"getCashFlow",
 		"getCashForecast",
 		"getCollectionsWorklist",
