@@ -61,6 +61,7 @@ async function addPerson() {
     </MemoryRouter>,
   );
   fireEvent.change(screen.getByLabelText(/Email/), { target: { value: 'grace@shop.example' } });
+  fireEvent.click(screen.getByRole('checkbox', { name: /^Cashier/ }));
   await act(async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Invite' }));
   });

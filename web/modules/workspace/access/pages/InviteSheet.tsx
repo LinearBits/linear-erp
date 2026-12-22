@@ -49,19 +49,17 @@ export function InviteSheet({
   const ownBranches = useOwnBranches();
   const [email, setEmail] = useState('');
   const [fullName, setFullName] = useState('');
-  const [picked, setPicked] = useState<readonly string[] | null>(null);
+  const [picked, setPicked] = useState<readonly string[]>([]);
   const [branches, setBranches] = useState<readonly string[]>([]);
   const [rolesError, setRolesError] = useState<string | null>(null);
   const [emailError, setEmailError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const fallback = choices.builtIn.at(-1)?.key;
-  const keys = picked ?? (fallback ? [fallback] : []);
   const dirty =
     state.kind === 'form' &&
     (email.trim() !== '' ||
       fullName.trim() !== '' ||
-      picked !== null ||
+      picked.length > 0 ||
       !sameList(branches, ownBranches));
   const { guard, prompt } = useUnsavedChanges(dirty);
   const close = () => guard(onClose);
@@ -70,7 +68,7 @@ export function InviteSheet({
     if (state.kind !== 'form') return;
     setEmail('');
     setFullName('');
-    setPicked(null);
+    setPicked([]);
     setBranches(ownBranches);
     setRolesError(null);
     setEmailError(null);
@@ -85,7 +83,7 @@ export function InviteSheet({
       window.requestAnimationFrame(() => focusFirstInvalid(formRef.current));
       return;
     }
-    const roles = keys.flatMap((key) => {
+    const roles = picked.flatMap((key) => {
       const choice = choices.find(key);
       return choice ? [{ ...roleGrant(choice), warehouse_ids: branches }] : [];
     });
@@ -93,7 +91,7 @@ export function InviteSheet({
       setRolesError('Tick at least one role.');
       return;
     }
-    const missing = missingBranches(keys.map(choices.find), branches);
+    const missing = missingBranches(picked.map(choices.find), branches);
     if (missing) {
       setRolesError(missing);
       return;
@@ -243,7 +241,7 @@ export function InviteSheet({
             />
           </Field>
           <div role="group" aria-label="Roles" className="flex flex-col gap-3">
-            <RoleChecklist choices={choices} picked={keys} onChange={setPicked} />
+            <RoleChecklist choices={choices} picked={picked} onChange={setPicked} />
             {rolesError && (
               <p role="alert" className={cn(chromeText.xs, 'text-bad')}>
                 {rolesError}
@@ -252,7 +250,7 @@ export function InviteSheet({
             <BranchesField
               legend="Branches these roles cover"
               picked={branches}
-              needed={keys.some((key) => choices.find(key)?.needsBranches)}
+              needed={picked.some((key) => choices.find(key)?.needsBranches)}
               onChange={setBranches}
             />
           </div>

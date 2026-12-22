@@ -145,9 +145,6 @@ describe('inviting somebody with several jobs', () => {
   it('sends every ticked role, with the branches they cover', async () => {
     show();
     fireEvent.change(screen.getByLabelText(/Email/), { target: { value: 'grace@shop.example' } });
-    for (const box of screen.getAllByRole<HTMLInputElement>('checkbox')) {
-      if (box.checked) fireEvent.click(box);
-    }
     tick(/^Cashier/);
     tick(/^Accountant/);
     tick(/^Night shift/);
@@ -162,12 +159,13 @@ describe('inviting somebody with several jobs', () => {
     expect(body).not.toHaveProperty('role');
   });
 
-  it('asks for a role before sending anything', async () => {
+  it('starts with no role ticked and asks for one before sending anything', async () => {
     show();
     fireEvent.change(screen.getByLabelText(/Email/), { target: { value: 'grace@shop.example' } });
-    for (const box of screen.getAllByRole<HTMLInputElement>('checkbox')) {
-      if (box.checked) fireEvent.click(box);
-    }
+    const ticked = screen
+      .getAllByRole<HTMLInputElement>('checkbox')
+      .filter((box) => box.checked);
+    expect(ticked).toEqual([]);
     await press('Invite');
     expect(screen.getByRole('alert').textContent).toBe('Tick at least one role.');
     expect(mocks.call).not.toHaveBeenCalled();
