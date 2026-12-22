@@ -48,7 +48,7 @@ func TestRefusedStockPostingsRetryAndDismiss(t *testing.T) {
 			"warehouse_id": testutil.SaleFixtureWarehouseID,
 			"items":        []map[string]any{{"product_id": productID, "quantity": 2, "unit_price": 10}},
 		}})
-		if _, err := db.Exec(ctx, `INSERT INTO kernel.event_outbox_dead (id, source_id, event_type, tenant_id, company_id, entity_id, payload_json, failure_reason)
+		if _, err := db.Exec(ctx, `INSERT INTO event_outbox_dead (id, source_id, event_type, tenant_id, company_id, entity_id, payload_json, failure_reason)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, 'insufficient stock')`,
 			deadID, uuid.NewString(), string(stockpost.EventInvoiceStockRequested), tenantID, company, invoiceID, payload); err != nil {
 			t.Fatal(err)

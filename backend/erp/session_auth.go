@@ -574,7 +574,7 @@ func (r *Runtime) companyEmployeeID(ctx context.Context, tenantID, companyID, us
 	var id string
 	err := r.app.DBPool().QueryRow(tenant.BypassContext(ctx), `
 		SELECT e.id::text
-		  FROM people.employees e
+		  FROM employees e
 		 WHERE e.tenant_id = $1::uuid
 		   AND e.company_id = $2
 		   AND e.deleted_at IS NULL
