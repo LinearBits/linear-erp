@@ -6,7 +6,7 @@ import {
   CalendarDays,
   ClipboardCheck,
   FileText,
-  ListPlus,
+  ListPlusIcon,
   PlayCircle,
   Users,
 } from 'lucide-react';
@@ -112,7 +112,7 @@ export default function RunPayrollPage() {
           actions={
             [
               { id: 'runs', label: 'All runs', icon: FileText, to: RUNS_PATH },
-              { id: 'items', label: 'Pay items', icon: ListPlus, to: PAY_ITEMS_PATH },
+              { id: 'items', label: 'Pay items', icon: ListPlusIcon, to: PAY_ITEMS_PATH },
               {
                 id: 'liab',
                 label: 'Liabilities due',

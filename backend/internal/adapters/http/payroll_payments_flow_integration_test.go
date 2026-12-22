@@ -49,7 +49,9 @@ func TestPayrollCostIsBookedInItsPeriodHTTP(t *testing.T) {
 	approve := map[string]any{"payroll_run_id": january["id"]}
 	require.Contains(t, f.refused(flowApprover, "approvePayrollRun", approve, http.StatusUnprocessableEntity), "Change the booking date")
 	require.Equal(t, "calculated", f.runStatus(january["id"]))
-	move := func(day string) map[string]any { return map[string]any{"payroll_run_id": january["id"], "accrual_date": day} }
+	move := func(day string) map[string]any {
+		return map[string]any{"payroll_run_id": january["id"], "accrual_date": day}
+	}
 	f.refused(flowApprover, "changePayrollBookingDate", move("2025-12-31"), http.StatusUnprocessableEntity)
 	other := uuid.NewString()
 	require.Equal(t, http.StatusNotFound, f.serve(f.fns, other, other, flowApprover, http.MethodPost, "/changePayrollBookingDate", move("2026-02-01")).Code)

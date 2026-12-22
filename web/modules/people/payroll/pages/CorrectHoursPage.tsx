@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Clock, ListPlus } from 'lucide-react';
+import { ClockIcon, ListPlusIcon } from 'lucide-react';
 import { Btn, Button, Field, Notice, Skeleton, TextInput, useToast } from '@linearbits/sdk/ui';
 import { dayMediumLabel, isIsoDay } from '@erp/kit/days';
 import { formatMoney, formatQuantity } from '@erp/kit/format';
@@ -70,14 +70,14 @@ export default function CorrectHoursPage() {
   );
   return (
     <ErpPage
-      icon={Clock}
+      icon={ClockIcon}
       eyebrow="Payroll"
       title="Correct paid hours"
       description="Fix a day that was paid with the wrong hours. The payslip stays as it is; the next run pays or takes back the difference."
       actions={
         <Button asChild variant="quiet" size="sm">
           <Link to={PAY_ITEMS_PATH}>
-            <ListPlus aria-hidden="true" className="size-3.5" />
+            <ListPlusIcon aria-hidden="true" className="size-3.5" />
             Pay items
           </Link>
         </Button>
@@ -94,7 +94,7 @@ export default function CorrectHoursPage() {
         )}
         <ErpSection
           title="Which day"
-          icon={Clock}
+          icon={ClockIcon}
           landmark
           padded
           description="Choose an approved timesheet that payroll has paid. One it has not paid yet is reopened instead."

@@ -1,6 +1,13 @@
 import { useMemo, useState } from 'react';
 import { Navigate } from 'react-router-dom';
-import { CalendarClock, CircleDollarSign, HandCoins, History, Pencil, Scale } from 'lucide-react';
+import {
+  CalendarClockIcon,
+  CircleDollarSignIcon,
+  HandCoinsIcon,
+  HistoryIcon,
+  PencilIcon,
+  ScaleIcon,
+} from 'lucide-react';
 import { Btn, chromeText, cn, Skeleton } from '@linearbits/sdk/ui';
 import { dayMediumLabel } from '@erp/kit/days';
 import type { ErpEntityField, ErpRecord } from '@erp/kit/entity';
@@ -173,7 +180,7 @@ function Loan({ id }: { readonly id: string }) {
 
   return (
     <ErpPage
-      icon={HandCoins}
+      icon={HandCoinsIcon}
       eyebrow={record ? loanKind(record['kind']).label : 'Advance or loan'}
       title={record ? employee : 'Advance or loan'}
       description="Money lent to an employee, and how payroll takes it back."
@@ -207,7 +214,7 @@ function Loan({ id }: { readonly id: string }) {
           {status === 'requested' && can('payroll_runs:edit') && (
             <ButtonLink
               to={`${LOANS_PATH}?record=${encodeURIComponent(id)}`}
-              icon={<Pencil className="size-3.5" />}
+              icon={<PencilIcon className="size-3.5" />}
             >
               Edit
             </ButtonLink>
@@ -244,20 +251,24 @@ function Loan({ id }: { readonly id: string }) {
               value={money(record['outstanding'])}
               hint={held > 0 ? `${money(held)} is on a payroll run to approve` : undefined}
               tone={num(record['outstanding']) > 0 ? 'warn' : undefined}
-              icon={Scale}
+              icon={ScaleIcon}
             />
-            <StatTile label="Amount" value={money(record['principal'])} icon={CircleDollarSign} />
+            <StatTile
+              label="Amount"
+              value={money(record['principal'])}
+              icon={CircleDollarSignIcon}
+            />
             <StatTile
               label="Taken each month"
               value={money(record['installment_amount'])}
               hint={monthsToRepay(num(record['principal']), num(record['installment_amount']))}
-              icon={HandCoins}
+              icon={HandCoinsIcon}
             />
             <StatTile
               label="Next deduction"
               value={next ? day(next['effective_date']) : '—'}
               hint={next ? money(next['amount']) : undefined}
-              icon={CalendarClock}
+              icon={CalendarClockIcon}
             />
           </KpiStrip>
           <SplitView
@@ -269,7 +280,7 @@ function Loan({ id }: { readonly id: string }) {
               {(status === 'active' || instalments.length > 0) && (
                 <ErpSection
                   title="Still to come off pay"
-                  icon={CalendarClock}
+                  icon={CalendarClockIcon}
                   landmark
                   padded
                   stack="tight"
@@ -291,7 +302,7 @@ function Loan({ id }: { readonly id: string }) {
                       loading={planned.loading}
                       failed={planned.error !== null}
                       empty={{
-                        icon: <CalendarClock />,
+                        icon: <CalendarClockIcon />,
                         title: 'Nothing left to plan',
                         hint: 'The rest is on a payroll run that is waiting for approval.',
                       }}
@@ -301,7 +312,7 @@ function Loan({ id }: { readonly id: string }) {
               )}
               <ErpSection
                 title="History"
-                icon={History}
+                icon={HistoryIcon}
                 landmark
                 padded
                 stack="tight"
@@ -323,7 +334,7 @@ function Loan({ id }: { readonly id: string }) {
                     loading={entries.loading}
                     failed={entries.error !== null}
                     empty={{
-                      icon: <History />,
+                      icon: <HistoryIcon />,
                       title: 'No money has moved yet',
                       hint: 'Once approved, pay it out from here.',
                     }}

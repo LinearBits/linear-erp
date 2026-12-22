@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Calculator } from 'lucide-react';
+import { CalculatorIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, focusRing, TextInput, useToast } from '@linearbits/sdk/ui';
 import {
   addDays,
@@ -169,7 +169,7 @@ export function CalculateRunForm({
   return (
     <ErpSection
       title="Calculate a pay period"
-      icon={Calculator}
+      icon={CalculatorIcon}
       landmark
       padded
       description={ABOUT[runType]}
@@ -264,7 +264,7 @@ export function CalculateRunForm({
             <Btn
               type="submit"
               variant="primary"
-              icon={<Calculator className="size-3.5" />}
+              icon={<CalculatorIcon className="size-3.5" />}
               disabled={!companyId}
               loading={calculating}
             >
