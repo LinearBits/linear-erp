@@ -31,6 +31,9 @@ var (
 	// transferAccounts are the accounts money moves between: paying a company
 	// credit card off is a transfer into it.
 	transferAccounts = moneyAccounts{"cash": "asset", "bank": "asset", "card_clearing": "asset", "cash_in_transit": "asset", "credit_card": "liability"}
+	// reconciledAccounts are the ones a bank or card company sends a
+	// statement of.
+	reconciledAccounts = moneyAccounts{"cash": "asset", "bank": "asset", "credit_card": "liability"}
 )
 
 func accountSubtype(account map[string]any) string {

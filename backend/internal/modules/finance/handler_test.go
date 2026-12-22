@@ -76,6 +76,18 @@ func (m *mockFinanceService) ApplyPaymentToOpenInvoices(context.Context, finance
 func (m *mockFinanceService) TransferFunds(context.Context, financetypes.TransferFundsRequest) (*financetypes.FundTransfer, error) {
 	return nil, nil
 }
+func (m *mockFinanceService) MatchBankStatementLines(context.Context, financetypes.MatchBankStatementLinesRequest) (*financetypes.BankStatementLine, error) {
+	return &financetypes.BankStatementLine{}, nil
+}
+func (m *mockFinanceService) RemoveBankStatementLines(context.Context, financetypes.RemoveBankStatementLinesRequest) (*financetypes.RemoveBankStatementLinesResult, error) {
+	return &financetypes.RemoveBankStatementLinesResult{}, nil
+}
+func (m *mockFinanceService) GetUnsettledCardSales(context.Context, financetypes.UnsettledCardSalesRequest) (*financetypes.UnsettledCardSales, error) {
+	return &financetypes.UnsettledCardSales{}, nil
+}
+func (m *mockFinanceService) SettleCardClearing(context.Context, financetypes.SettleCardClearingRequest) (*financetypes.FundTransfer, error) {
+	return &financetypes.FundTransfer{}, nil
+}
 func (m *mockFinanceService) VoidFundTransfer(context.Context, financetypes.VoidFundTransferRequest) (*financetypes.FundTransfer, error) {
 	return nil, nil
 }

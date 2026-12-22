@@ -141,6 +141,11 @@ func (s *DefaultService) afterFundTransfer(ctx context.Context, t *types.FundTra
 		slog.String("transfer_number", t.TransferNumber), slog.String("journal_id", t.JournalID))
 }
 
+// fundTransferID is the id of the transfer an idempotency key records.
+func fundTransferID(tenantID, companyID, key string) string {
+	return uuid.NewSHA1(uuid.NameSpaceOID, []byte(tenantID+"|"+companyID+"|fund-transfer|"+key)).String()
+}
+
 // recordFundTransfer posts a transfer inside the caller's posting transaction.
 func (s *DefaultService) recordFundTransfer(ctx context.Context, tenantID, companyID string, in fundTransferInput) (*types.FundTransfer, error) {
 	base, err := s.companyBaseCurrency(ctx, tenantID, companyID)
@@ -150,7 +155,7 @@ func (s *DefaultService) recordFundTransfer(ctx context.Context, tenantID, compa
 	if err := in.inBase(base); err != nil {
 		return nil, err
 	}
-	id := uuid.NewSHA1(uuid.NameSpaceOID, []byte(tenantID+"|"+companyID+"|fund-transfer|"+in.key)).String()
+	id := fundTransferID(tenantID, companyID, in.key)
 	existing, err := s.financeRepo.LockFundTransfer(ctx, tenantID, companyID, id)
 	if err != nil {
 		return nil, fmt.Errorf("load transfer: %w", err)
@@ -333,7 +338,9 @@ func (s *DefaultService) feeAccount(ctx context.Context, tenantID, companyID, re
 
 // VoidFundTransfer takes a transfer back: its journal is reversed (dated the
 // transfer's day while that period is open, otherwise today) and the transfer
-// is marked voided. Voiding it again answers with the voided transfer.
+// is marked voided. The card sales a payout settled, and the statement line
+// matched to it, are free again. Voiding it again answers with the voided
+// transfer.
 func (s *DefaultService) VoidFundTransfer(ctx context.Context, req types.VoidFundTransferRequest) (*types.FundTransfer, error) {
 	ctx = s.ContextWithOp(ctx, "VoidFundTransfer")
 	id, reason := strings.TrimSpace(req.TransferID), strings.TrimSpace(req.Reason)
@@ -381,6 +388,15 @@ func (s *DefaultService) VoidFundTransfer(ctx context.Context, req types.VoidFun
 		t.Status, t.VoidJournalID, t.VoidReason, t.VoidedAt = types.FundTransferVoided, reversal.ID, reason, &now
 		t.VoidedByID = tenant.FromContext(txCtx).UserID
 		if err := s.financeRepo.MarkFundTransferVoided(txCtx, t); err != nil {
+			return err
+		}
+		if t.Kind == types.FundTransferKindCardSettlement {
+			if err := s.financeRepo.DeleteCardSettlementLines(txCtx, tenantID, companyID, t.ID); err != nil {
+				return fmt.Errorf("free settled card sales: %w", err)
+			}
+		}
+		// The statement line it was matched to is some other movement.
+		if err := s.unmatchLinesOfJournal(txCtx, resolved, t.JournalID); err != nil {
 			return err
 		}
 		return s.recordAudit(txCtx, tenantID, companyID, "FundTransfer", t.ID, "void_fund_transfer", map[string]any{

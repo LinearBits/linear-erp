@@ -42,11 +42,14 @@ type BankMatchSuggestion struct {
 // the end of the period; UnmatchedStatement and UnmatchedLedger total what is
 // not reconciled yet.
 type BankReconciliation struct {
-	AccountID          string                `json:"account_id"`
-	From               string                `json:"from"`
-	To                 string                `json:"to"`
-	StatementLines     []BankStatementLine   `json:"statement_lines"`
-	LedgerLines        []BankLedgerLine      `json:"ledger_lines"`
+	AccountID      string              `json:"account_id"`
+	From           string              `json:"from"`
+	To             string              `json:"to"`
+	StatementLines []BankStatementLine `json:"statement_lines"`
+	LedgerLines    []BankLedgerLine    `json:"ledger_lines"`
+	// EarlierLines are the ledger lines dated before From that no statement
+	// line is matched to yet: a cheque the bank paid a month later.
+	EarlierLines       []BankLedgerLine      `json:"earlier_lines"`
 	Suggestions        []BankMatchSuggestion `json:"suggestions"`
 	BookBalance        float64               `json:"book_balance"`
 	StatementTotal     float64               `json:"statement_total"`
@@ -59,6 +62,60 @@ type BankReconciliation struct {
 type MatchBankStatementLineRequest struct {
 	StatementLineID string `json:"statement_line_id"`
 	LedgerID        string `json:"ledger_id"`
+}
+
+// MatchBankStatementLinesRequest matches one statement line to the posted
+// ledger lines it is made of (matchBankStatementLines). When they do not add
+// up to it, or there are none, the difference is posted to
+// DifferenceAccountID: the bank's fee, interest it paid.
+type MatchBankStatementLinesRequest struct {
+	StatementLineID     string   `json:"statement_line_id"`
+	LedgerIDs           []string `json:"ledger_ids,omitempty"`
+	DifferenceAccountID string   `json:"difference_account_id,omitempty"`
+	DifferenceNote      string   `json:"difference_note,omitempty"`
+}
+
+// RemoveBankStatementLinesRequest takes back statement lines that were
+// imported by mistake (removeBankStatementLines). A matched line is unmatched
+// first.
+type RemoveBankStatementLinesRequest struct {
+	StatementLineIDs []string `json:"statement_line_ids"`
+}
+
+type RemoveBankStatementLinesResult struct {
+	Removed int `json:"removed"`
+}
+
+// UnsettledCardSalesRequest asks for the card clearing lines dated in
+// [From, To] (YYYY-MM-DD) that no payout has settled (getUnsettledCardSales).
+type UnsettledCardSalesRequest struct {
+	From string `json:"from"`
+	To   string `json:"to"`
+}
+
+// UnsettledCardSales are card sales (positive) and refunds (negative) waiting
+// for the processor's payout, oldest first. Truncated: there are more.
+type UnsettledCardSales struct {
+	Lines     []BankLedgerLine `json:"lines"`
+	Total     float64          `json:"total"`
+	Truncated bool             `json:"truncated"`
+}
+
+// SettleCardClearingRequest records a card processor's payout
+// (settleCardClearing): the card clearing lines it paid, less its fee, arrive
+// in a bank account. With StatementLineID the bank account, amount and date
+// are the statement line's, and the line is matched to the payout; without it
+// BankAccountID, ReceivedAmount and Date say them.
+type SettleCardClearingRequest struct {
+	StatementLineID string   `json:"statement_line_id,omitempty"`
+	BankAccountID   string   `json:"bank_account_id,omitempty"`
+	ReceivedAmount  float64  `json:"received_amount,omitempty"`
+	Date            string   `json:"date,omitempty"`
+	LedgerIDs       []string `json:"ledger_ids"`
+	FeeAccountID    string   `json:"fee_account_id,omitempty"` // empty: the bank_charges posting account
+	Reference       string   `json:"reference,omitempty"`
+	Notes           string   `json:"notes,omitempty"`
+	IdempotencyKey  string   `json:"idempotency_key"`
 }
 
 // UnmatchBankStatementLineRequest clears a statement line's match

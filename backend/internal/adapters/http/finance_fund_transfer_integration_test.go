@@ -4,7 +4,6 @@ package http_test
 
 import (
 	"fmt"
-	"sync"
 	"testing"
 	"time"
 
@@ -218,17 +217,7 @@ func TestTransferFundsBetweenCurrencies(t *testing.T) {
 func TestTransferFundsConcurrently(t *testing.T) {
 	f := newCashFixture(t)
 	both := func(name string, payload func(i int) map[string]any) []error {
-		errs := make([]error, 4)
-		var wg sync.WaitGroup
-		for i := range errs {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
-				errs[i] = f.call(f.ctx, name, payload(i), nil)
-			}()
-		}
-		wg.Wait()
-		return errs
+		return f.atOnce(4, func(i int) error { return f.call(f.ctx, name, payload(i), nil) })
 	}
 	for _, err := range both("transferFunds", func(int) map[string]any {
 		return map[string]any{"from_account_id": "1010", "to_account_id": "1000", "amount": 75, "date": "2026-03-05", "idempotency_key": "once"}

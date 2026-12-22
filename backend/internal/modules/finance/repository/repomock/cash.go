@@ -2,26 +2,79 @@ package repomock
 
 import (
 	"context"
+	"time"
 
 	financetypes "github.com/LinearBits/linear-erp/internal/modules/finance/types"
 )
 
-func (r NoOp) InsertFundTransfer(context.Context, *financetypes.FundTransfer) error { return nil }
+// bankNoOp is a finance.BankRepository with nothing imported, nothing to
+// match and no transfer.
+type bankNoOp struct{}
 
-func (r NoOp) LockFundTransfer(context.Context, string, string, string) (*financetypes.FundTransfer, error) {
+func (bankNoOp) InsertBankStatementLines(_ context.Context, _, _ string, lines []financetypes.BankStatementLine) (int, error) {
+	return len(lines), nil
+}
+
+func (bankNoOp) BankStatementLines(context.Context, string, string, string, time.Time, time.Time) ([]financetypes.BankStatementLine, error) {
 	return nil, nil
 }
 
-func (r NoOp) MarkFundTransferVoided(context.Context, *financetypes.FundTransfer) error { return nil }
-
-func (r *Repository) InsertFundTransfer(ctx context.Context, t *financetypes.FundTransfer) error {
-	return NoOp{}.InsertFundTransfer(ctx, t)
+func (bankNoOp) LockBankStatementLine(context.Context, string, string, string) (*financetypes.BankStatementLine, error) {
+	return nil, nil
 }
 
-func (r *Repository) LockFundTransfer(ctx context.Context, tid, cid, id string) (*financetypes.FundTransfer, error) {
-	return NoOp{}.LockFundTransfer(ctx, tid, cid, id)
+func (bankNoOp) DeleteUnmatchedBankStatementLines(context.Context, string, string, []string) (int, error) {
+	return 0, nil
 }
 
-func (r *Repository) MarkFundTransferVoided(ctx context.Context, t *financetypes.FundTransfer) error {
-	return NoOp{}.MarkFundTransferVoided(ctx, t)
+func (bankNoOp) BankStatementMatches(context.Context, string, string, []string) (map[string][]financetypes.BankStatementMatch, error) {
+	return nil, nil
 }
+
+func (bankNoOp) SetBankStatementMatch(context.Context, string, string, string, []string, string, string) error {
+	return nil
+}
+
+func (bankNoOp) ClearBankStatementMatch(context.Context, string, string, string) error { return nil }
+
+func (bankNoOp) LockBankStatementLinesOfJournal(context.Context, string, string, string) ([]financetypes.BankStatementLine, error) {
+	return nil, nil
+}
+
+func (bankNoOp) BankLedgerLines(context.Context, string, string, string, time.Time, time.Time) ([]financetypes.BankLedgerLine, error) {
+	return nil, nil
+}
+
+func (bankNoOp) BankLedgerLinesByID(context.Context, string, string, string, []string) ([]financetypes.BankLedgerLine, error) {
+	return nil, nil
+}
+
+func (bankNoOp) BankLedgerLinesOfJournal(context.Context, string, string, string, string) ([]financetypes.BankLedgerLine, error) {
+	return nil, nil
+}
+
+func (bankNoOp) UnmatchedBankLedgerLinesBefore(context.Context, string, string, string, time.Time, int) ([]financetypes.BankLedgerLine, error) {
+	return nil, nil
+}
+
+func (bankNoOp) UnsettledCardLines(context.Context, string, string, time.Time, time.Time, int) ([]financetypes.BankLedgerLine, error) {
+	return nil, nil
+}
+
+func (bankNoOp) UnsettledCardLinesByID(context.Context, string, string, []string) ([]financetypes.BankLedgerLine, error) {
+	return nil, nil
+}
+
+func (bankNoOp) InsertCardSettlementLines(context.Context, string, string, string, []string) error {
+	return nil
+}
+
+func (bankNoOp) DeleteCardSettlementLines(context.Context, string, string, string) error { return nil }
+
+func (bankNoOp) InsertFundTransfer(context.Context, *financetypes.FundTransfer) error { return nil }
+
+func (bankNoOp) LockFundTransfer(context.Context, string, string, string) (*financetypes.FundTransfer, error) {
+	return nil, nil
+}
+
+func (bankNoOp) MarkFundTransferVoided(context.Context, *financetypes.FundTransfer) error { return nil }

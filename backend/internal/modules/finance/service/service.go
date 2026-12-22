@@ -41,7 +41,12 @@ type Service interface {
 	ImportBankStatement(ctx context.Context, req types.ImportBankStatementRequest) (*types.ImportBankStatementResult, error)
 	GetBankReconciliation(ctx context.Context, req types.BankReconciliationRequest) (*types.BankReconciliation, error)
 	MatchBankStatementLine(ctx context.Context, req types.MatchBankStatementLineRequest) (*types.BankStatementLine, error)
+	MatchBankStatementLines(ctx context.Context, req types.MatchBankStatementLinesRequest) (*types.BankStatementLine, error)
 	UnmatchBankStatementLine(ctx context.Context, req types.UnmatchBankStatementLineRequest) (*types.BankStatementLine, error)
+	RemoveBankStatementLines(ctx context.Context, req types.RemoveBankStatementLinesRequest) (*types.RemoveBankStatementLinesResult, error)
+	// Card sales waiting for the processor, and the payouts that settle them.
+	GetUnsettledCardSales(ctx context.Context, req types.UnsettledCardSalesRequest) (*types.UnsettledCardSales, error)
+	SettleCardClearing(ctx context.Context, req types.SettleCardClearingRequest) (*types.FundTransfer, error)
 	// Transfers between the company's own accounts.
 	TransferFunds(ctx context.Context, req types.TransferFundsRequest) (*types.FundTransfer, error)
 	VoidFundTransfer(ctx context.Context, req types.VoidFundTransferRequest) (*types.FundTransfer, error)

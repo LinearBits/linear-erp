@@ -157,7 +157,15 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 		functions.WithPermission("journalentry", plugincaps.ActionView), functions.WithReadOnly())
 	functions.RegisterTyped(registry, "matchBankStatementLine", svc.MatchBankStatementLine,
 		functions.WithPermission("journalentry", plugincaps.ActionCreate))
+	functions.RegisterTyped(registry, "matchBankStatementLines", svc.MatchBankStatementLines,
+		functions.WithPermission("journalentry", plugincaps.ActionCreate))
 	functions.RegisterTyped(registry, "unmatchBankStatementLine", svc.UnmatchBankStatementLine,
+		functions.WithPermission("journalentry", plugincaps.ActionCreate))
+	functions.RegisterTyped(registry, "removeBankStatementLines", svc.RemoveBankStatementLines,
+		functions.WithPermission("journalentry", plugincaps.ActionCreate))
+	functions.RegisterTyped(registry, "getUnsettledCardSales", svc.GetUnsettledCardSales,
+		functions.WithPermission("journalentry", plugincaps.ActionView), functions.WithReadOnly())
+	functions.RegisterTyped(registry, "settleCardClearing", svc.SettleCardClearing,
 		functions.WithPermission("journalentry", plugincaps.ActionCreate))
 
 	functions.RegisterTyped(registry, "convertCurrency", func(ctx context.Context, req types.ConvertCurrencyRequest) (any, error) {

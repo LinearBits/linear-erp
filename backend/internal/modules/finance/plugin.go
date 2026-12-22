@@ -193,6 +193,7 @@ var financeManifest = pluginkit.New("finance").
 		"closeFiscalPeriod", "lockFiscalPeriod", "reopenFiscalPeriod",
 		"convertCurrency", "getPostingAccounts", "setPostingAccount", "postJournal", "reverseJournal", "seedChartOfAccounts",
 		"getFinanceMetrics", "getInvoiceMetrics", "revalueForeignCurrency", "importBankStatement", "getBankReconciliation", "matchBankStatementLine", "unmatchBankStatementLine",
+		"matchBankStatementLines", "removeBankStatementLines", "getUnsettledCardSales", "settleCardClearing",
 		"approveExpense", "rejectExpense", "reimburseExpense", "cancelExpense", "recordPettyCashExpense", "recordPaidExpense",
 		"voidPaymentAccounting",
 		"applyCreditNote", "allocatePayment", "applyPaymentToOpenInvoices", "getSubledgerReconciliation", "getOpenItems",
