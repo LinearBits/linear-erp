@@ -20,13 +20,12 @@ import { listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { NewButton } from '@erp/components/NewButton';
-import { StatTile } from '@erp/components/charts/StatParts';
 import { StatusMix } from '@erp/components/charts/StatusMix';
 import { ErpPage } from '@erp/components/ErpPage';
 import { ErpColumns, ErpSection, ErpStack } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
+import { StudioStatBar } from '@erp/components/StudioStatBar';
 import {
-  KpiStrip,
   KpiStripSkeleton,
   LoadFailed as RefreshFailed,
 } from '@erp/components/CommerceBlocks';
@@ -148,45 +147,49 @@ export default function PromotionsHubPage() {
         {!counts ? (
           !failed && <KpiStripSkeleton count={5} />
         ) : (
-          <KpiStrip label="Promotion figures" busy={data.loading}>
-            <StatTile
-              label="Live now"
-              value={formatCount(counts.active)}
-              icon={Sparkles}
-              tone={counts.active > 0 ? 'good' : 'neutral'}
-              to={`${ALL}?status=active`}
-            />
-            <StatTile
-              label="Paused"
-              value={formatCount(counts.paused)}
-              icon={CirclePause}
-              tone={counts.paused > 0 ? 'warn' : 'neutral'}
-              to={`${ALL}?status=paused`}
-            />
-            <StatTile
-              label="Drafts"
-              value={formatCount(counts.draft)}
-              hint={
-                upcoming.length
-                  ? `${formatCount(upcoming.length)} with a start date ahead`
-                  : undefined
-              }
-              icon={CalendarClock}
-              to={`${ALL}?status=draft`}
-            />
-            <StatTile
-              label="Ending this week"
-              value={formatCount(ending.length)}
-              icon={Flame}
-              tone={ending.length > 0 ? 'warn' : 'neutral'}
-            />
-            <StatTile
-              label="Times used"
-              value={formatCount(totalUses)}
-              hint={sampled ? `Latest ${formatCount(SAMPLE)} promotions` : 'Across all promotions'}
-              icon={Ticket}
-            />
-          </KpiStrip>
+          <StudioStatBar
+            label="Promotion figures"
+            items={[
+              {
+                id: 'active',
+                label: 'Live now',
+                value: formatCount(counts.active),
+                icon: Sparkles,
+                tone: counts.active > 0 ? 'good' : 'neutral',
+                to: `${ALL}?status=active`,
+              },
+              {
+                id: 'paused',
+                label: 'Paused',
+                value: formatCount(counts.paused),
+                icon: CirclePause,
+                tone: counts.paused > 0 ? 'warn' : 'neutral',
+                to: `${ALL}?status=paused`,
+              },
+              {
+                id: 'draft',
+                label: 'Drafts',
+                value: formatCount(counts.draft),
+                hint: upcoming.length ? `${formatCount(upcoming.length)} scheduled` : undefined,
+                icon: CalendarClock,
+                to: `${ALL}?status=draft`,
+              },
+              {
+                id: 'ending',
+                label: 'Ending 7d',
+                value: formatCount(ending.length),
+                icon: Flame,
+                tone: ending.length > 0 ? 'warn' : 'neutral',
+              },
+              {
+                id: 'uses',
+                label: 'Times used',
+                value: formatCount(totalUses),
+                hint: sampled ? `Latest ${formatCount(SAMPLE)}` : 'All offers',
+                icon: Ticket,
+              },
+            ]}
+          />
         )}
 
         {counts && (

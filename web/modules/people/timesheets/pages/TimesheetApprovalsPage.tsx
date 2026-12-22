@@ -20,6 +20,7 @@ import { useListCursor } from '@erp/components/pageKeys';
 import { ErpSection, ErpStack, ErpSwitch, ErpToolbar, ViewToggle } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
+import { StudioQuickActions, type StudioQuickAction } from '@erp/components/StudioStatBar';
 import {
   ENTRY_FIELDS,
   hoursBySheet,
@@ -211,6 +212,15 @@ export default function TimesheetApprovalsPage() {
       }
     >
       <ErpStack>
+        <StudioQuickActions
+          label="Timesheets quick actions"
+          actions={[
+            { id: 'weekly', label: 'Weekly grid', icon: Table2, to: '/erp/timesheets/weekly' },
+            { id: 'all', label: 'All timesheets', icon: Inbox, to: '/erp/timesheets/timesheets' },
+            { id: 'entries', label: 'Entries', icon: ClipboardCheck, to: '/erp/timesheets/entries' },
+            { id: 'payroll', label: 'Run payroll', icon: CheckCheck, to: '/erp/payroll/run' },
+          ] satisfies StudioQuickAction[]}
+        />
         {sheets.error && !sheets.data ? (
           <LoadFailed
             title="Timesheets could not load"

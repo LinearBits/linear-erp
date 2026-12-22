@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { CalendarPlus, Coffee, Hourglass, UserPlus, Users } from 'lucide-react';
+import { CalendarPlus, Clock, Coffee, Hourglass, Network, UserCheck, UserPlus, Users } from 'lucide-react';
 import { Chip, chromeText, cn, EmptyState } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { dayRangeLabel, localIsoDay } from '@erp/kit/days';
@@ -13,6 +13,7 @@ import { RefreshButton } from '@erp/components/RefreshButton';
 import { BreakdownList, StatTile, StatTileSkeleton } from '@erp/components/charts/StatParts';
 import { KpiRow, LoadFailed } from '@erp/components/HubParts';
 import { SeeAll } from '@erp/components/CommerceBlocks';
+import { StudioQuickActions, type StudioQuickAction } from '@erp/components/StudioStatBar';
 import { loadLeaveOverlapping, loadPendingLeave } from '../data';
 import { useDepartments, useLeaveTypeNames, useStaff } from '../hooks';
 import { profileLink } from '../links';
@@ -106,6 +107,18 @@ export default function PeopleHubPage() {
       }
     >
       <ErpStack>
+        <StudioQuickActions
+          label="HR quick actions"
+          actions={[
+            { id: 'employees', label: 'Employees', icon: Users, to: erpModulePath('hr', 'employees'), primary: true },
+            { id: 'approvals', label: 'Leave approvals', icon: UserCheck, to: erpModulePath('hr', 'approvals') },
+            { id: 'calendar', label: 'Leave calendar', icon: CalendarPlus, to: erpModulePath('hr', 'leave-calendar') },
+            { id: 'clock', label: 'Time clock', icon: Clock, to: erpModulePath('hr', 'time-clock') },
+            { id: 'onboarding', label: 'Onboarding', icon: UserPlus, to: erpModulePath('hr', 'onboarding') },
+            { id: 'org', label: 'Org chart', icon: Network, to: erpModulePath('hr', 'org-chart') },
+            { id: 'till-staff', label: 'Till staff & PINs', icon: Users, to: erpModulePath('pos', 'staff') },
+          ] satisfies StudioQuickAction[]}
+        />
         {staffFailed ? (
           <LoadFailed title="Could not load staff." error={staff.error} onRetry={staff.reload} />
         ) : (

@@ -16,6 +16,7 @@ import { PanelBoundary } from '@erp/components/PanelBoundary';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
 import { KpiStrip, KpiStripSkeleton } from '@erp/components/CommerceBlocks';
+import { StudioQuickActions, type StudioQuickAction } from '@erp/components/StudioStatBar';
 import { AdjustPointsSheet } from '../components/AdjustPointsSheet';
 import { ActivityPanel, PointsTrendPanel, SourcesPanel } from '../components/LedgerPanels';
 import { PointsSimulatorSheet } from '../components/PointsSimulatorSheet';
@@ -151,6 +152,20 @@ export default function LoyaltyHubPage() {
       }
     >
       <ErpStack>
+        <StudioQuickActions
+          label="Loyalty shortcuts"
+          actions={[
+            { id: 'accounts', label: 'Members', icon: Users, to: erpModulePath('loyalty', 'accounts') },
+            ...(ledgerOn
+              ? [{ id: 'ledger', label: 'Points ledger', icon: Coins, to: erpModulePath('loyalty', 'ledger') }]
+              : []),
+            ...(programsOn
+              ? [{ id: 'programs', label: 'Programs', icon: Award, to: erpModulePath('loyalty', 'programs') }]
+              : []),
+            { id: 'rewards', label: 'Rewards', icon: Gift, to: erpModulePath('loyalty', 'rewards') },
+            { id: 'sim', label: 'Simulator', icon: Calculator, onClick: () => setSimOpen(true) },
+          ] satisfies StudioQuickAction[]}
+        />
         <PanelBoundary what="the loyalty figures" resetKeys={[span]}>
           {!accounts.data && !accounts.error ? (
             <KpiStripSkeleton count={ledgerOn ? 4 : 2} />
