@@ -11,6 +11,7 @@ export type StepId =
   | 'accounts'
   | 'product'
   | 'stock'
+  | 'opening'
   | 'customer'
   | 'sale'
   | 'team';
@@ -54,6 +55,13 @@ export const SETUP_STEPS: readonly SetupStep[] = [
     title: 'Record your opening stock',
     description: 'Add the quantities you already have, if you stock products.',
     actionLabel: 'Adjust stock',
+    optional: true,
+  },
+  {
+    id: 'opening',
+    title: 'Bring in your opening balances',
+    description: 'If you switch from other books: your account balances and unpaid invoices.',
+    actionLabel: 'Open opening balances',
     optional: true,
   },
   {

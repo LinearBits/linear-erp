@@ -289,6 +289,13 @@ export const billsSurface = defineEntitySurface({
     { key: 'tax', label: 'Tax', type: 'money', column: false },
     { key: 'payment_terms', label: 'Terms', type: 'text', column: false },
     { key: 'currency', label: 'Currency', type: 'text', column: false },
+    {
+      key: 'is_opening',
+      label: 'Opening balance',
+      type: 'boolean',
+      column: false,
+      readOnly: true,
+    },
     { key: 'notes', label: 'Notes', type: 'longtext', column: false },
   ],
 });

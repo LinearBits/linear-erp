@@ -43,6 +43,4 @@ type ReportService interface {
 	GetTaxSummary(ctx context.Context, req types.ReportRequest) (*types.TaxSummaryResponse, error)
 	// Tax returns: generated from the tax summary, then filed and approved.
 	GenerateTaxReport(ctx context.Context, req GenerateTaxReportRequest) (map[string]any, error)
-	SubmitTaxReport(ctx context.Context, req TaxReportRequest) (map[string]any, error)
-	ApproveTaxReport(ctx context.Context, req TaxReportRequest) (map[string]any, error)
 }

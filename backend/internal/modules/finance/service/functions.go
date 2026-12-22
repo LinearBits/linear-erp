@@ -49,6 +49,15 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 		functions.WithPermission("journalentry", plugincaps.ActionCreate),
 		functions.WithLifecycle(functions.Lifecycle{Entity: "journalEntry", IDKey: "journal_id", ReasonKey: "reason"}),
 	)
+	functions.RegisterTyped(registry, "getJournalSchedules", svc.GetJournalSchedules,
+		functions.WithPermission("journalentry", plugincaps.ActionView), functions.WithReadOnly())
+	// auto_post also needs journalentry:create, checked in the service.
+	functions.RegisterTyped(registry, "setJournalRecurrence", svc.SetJournalRecurrence,
+		functions.WithPermission("journalentry", plugincaps.ActionEdit))
+	functions.RegisterTyped(registry, "stopJournalRecurrence", svc.StopJournalRecurrence,
+		functions.WithPermission("journalentry", plugincaps.ActionEdit))
+	functions.RegisterTyped(registry, "setJournalReversalDate", svc.SetJournalReversalDate,
+		functions.WithPermission("journalentry", plugincaps.ActionCreate))
 	// Invoices and payments are journaled by their own save; voiding a
 	// payment reverses its journal and allocations.
 	functions.RegisterTyped(
@@ -144,6 +153,30 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 		functions.WithPermission("invoice", plugincaps.ActionView), functions.WithReadOnly())
 	functions.RegisterTyped(registry, "refundCredit", svc.RefundCredit,
 		functions.WithPermission("payment", plugincaps.ActionCreate))
+	// Tax returns: reports generates them, finance files and pays them.
+	// Recording the money also needs payment:create, taking it back payment:edit.
+	functions.RegisterTyped(registry, "submitTaxReport", svc.SubmitTaxReport,
+		functions.WithPermission("taxreport", plugincaps.ActionEdit))
+	functions.RegisterTyped(registry, "approveTaxReport", svc.ApproveTaxReport,
+		functions.WithPermission("taxreport", plugincaps.ActionEdit))
+	functions.RegisterTyped(registry, "reopenTaxReport", svc.ReopenTaxReport,
+		functions.WithPermission("taxreport", plugincaps.ActionEdit))
+	functions.RegisterTyped(registry, "payTaxReturn", svc.PayTaxReturn,
+		functions.WithPermission("taxreport", plugincaps.ActionEdit))
+	functions.RegisterTyped(registry, "reverseTaxPayment", svc.ReverseTaxPayment,
+		functions.WithPermission("taxreport", plugincaps.ActionEdit))
+	// Opening balances: posting the documents among them also needs
+	// invoice:create.
+	functions.RegisterTyped(registry, "getOpeningBalances", svc.GetOpeningBalances,
+		functions.WithPermission("journalentry", plugincaps.ActionView), functions.WithReadOnly())
+	functions.RegisterTyped(registry, "saveOpeningBalances", svc.SaveOpeningBalances,
+		functions.WithPermission("journalentry", plugincaps.ActionCreate))
+	functions.RegisterTyped(registry, "discardOpeningBalances", svc.DiscardOpeningBalances,
+		functions.WithPermission("journalentry", plugincaps.ActionCreate))
+	functions.RegisterTyped(registry, "postOpeningBalances", svc.PostOpeningBalances,
+		functions.WithPermission("journalentry", plugincaps.ActionCreate))
+	functions.RegisterTyped(registry, "reverseOpeningBalances", svc.ReverseOpeningBalances,
+		functions.WithPermission("journalentry", plugincaps.ActionEdit))
 	// What deferred invoices still owe as service and what was recognised.
 	functions.RegisterTyped(registry, "getRevenueSchedule", svc.GetRevenueSchedule,
 		functions.WithPermission("invoice", plugincaps.ActionView), functions.WithReadOnly())

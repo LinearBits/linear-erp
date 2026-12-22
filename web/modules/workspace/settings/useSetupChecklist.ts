@@ -58,6 +58,7 @@ export function useSetupChecklist() {
   const canApps = has([]) && can('plugins:view');
   const canProducts = has(['catalog']) && can('product:view') && can('product:create');
   const canStock = has(['inventory']) && can('stockmovement:view') && can('stocklevel:edit');
+  const canOpening = has(['accounting']) && can('journalentry:create');
   const canCustomers = has(['customers']) && can('customers:view') && can('customers:create');
   const salesOn = has(['sales']);
   const posOn = salesOn && has(['pos']);
@@ -70,6 +71,8 @@ export function useSetupChecklist() {
   const posting = usePostingAccounts(canAccounts);
   const products = useSetupCount('Product', canProducts, { is_active: true });
   const stock = useSetupCount('StockMovement', canStock);
+  // A draft is not in the books yet.
+  const opening = useSetupCount('OpeningBalance', canOpening, { status: 'posted' });
   const customers = useSetupCount('Customer', canCustomers && canInvoice);
   const sales = useSetupCount('Sale', posOn && can('sales:view'), {
     status: { $in: ['completed', 'refunded', 'partially_refunded'] },
@@ -99,6 +102,7 @@ export function useSetupChecklist() {
     apps: apps.data ? groupApps(apps.data).switchable.some((a) => a.enabled) : null,
     product: hasRecords(products.data),
     stock: hasRecords(stock.data),
+    opening: hasRecords(opening.data),
     customer: hasRecords(customers.data),
     accounts: posting.data
       ? posting.data.length > 0 && missingPostingAccounts(posting.data) === 0
@@ -112,6 +116,7 @@ export function useSetupChecklist() {
     accounts: canAccounts,
     product: canProducts,
     stock: canStock,
+    opening: canOpening,
     customer: canCustomers && canInvoice,
     sale: canSellAtTill || canInvoice,
     team: canTeam,
@@ -124,6 +129,7 @@ export function useSetupChecklist() {
     ...(canAccounts ? [posting] : []),
     ...(canProducts ? [products] : []),
     ...(canStock ? [stock] : []),
+    ...(canOpening ? [opening] : []),
     ...(canCustomers && canInvoice ? [customers] : []),
     ...(posOn && can('sales:view') ? [sales] : []),
     ...(salesOn && can('invoices:view') ? [invoices] : []),

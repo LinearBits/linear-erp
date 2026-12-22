@@ -8,6 +8,7 @@ import type { DataTableColumn } from '@erp/components/DataTable';
 import { recordPath } from '../lib/links';
 import { rangeTitle } from '../lib/periods';
 import { num } from '../lib/statements';
+import { TAX_DUE_LABELS, TAX_DUE_TONES, taxDue } from '../lib/taxDue';
 import { FILING_STATE_LABELS, type FilingRow, type FilingState } from '../lib/taxFiling';
 
 const STATE_TONE: Readonly<Record<FilingState, 'default' | 'good' | 'warn' | 'bad' | 'accent'>> = {
@@ -29,10 +30,12 @@ function timing(row: FilingRow): string {
 
 /**
  * The filing calendar's columns: each period, the state of its return, its
- * net tax, and the next step (generate, file, record it accepted).
+ * net tax, whether it is paid, and the next step (generate, file, record it
+ * accepted).
  */
 export function filingColumns({
   money,
+  today,
   canGenerate,
   canFile,
   busy,
@@ -40,6 +43,7 @@ export function filingColumns({
   onMove,
 }: {
   readonly money: (value: number) => string;
+  readonly today: string;
   readonly canGenerate: boolean;
   readonly canFile: boolean;
   /** The return being saved, if one is; every step waits for it. */
@@ -82,6 +86,19 @@ export function filingColumns({
       align: 'right',
       render: (row) =>
         row.taxReturn ? money(num(row.taxReturn.net_tax)) : <span className="text-ink3">—</span>,
+    },
+    {
+      key: 'payment',
+      header: 'Payment',
+      render: (row) => {
+        const due = row.taxReturn ? taxDue(row.taxReturn, today) : null;
+        if (!due) return <span className="text-ink3">—</span>;
+        return (
+          <Chip tone={TAX_DUE_TONES[due.state]} icon={null}>
+            {TAX_DUE_LABELS[due.state]}
+          </Chip>
+        );
+      },
     },
     {
       key: 'actions',

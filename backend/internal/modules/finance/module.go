@@ -66,12 +66,14 @@ func (m *FinanceModule) RegisterJobs(jdeps pluginkit.BackgroundJobDeps, register
 	if enabledFn == nil {
 		enabledFn = func(context.Context, string, string) bool { return false }
 	}
-	recurringJournals := finrepo.NewRecurringJournalJob(pool, enabledFn)
+	journalSchedules := service.NewJournalScheduleJob(pool, m.svc, enabledFn)
 	register(pluginkit.BackgroundJobSpec{
 		Name: "recurring-journals",
 		Run: func(ctx context.Context) {
-			// 01:00 UTC daily on one replica; generates every period due by today (UTC).
-			jobs.RunDailyAt(ctx, pool, "recurring-journals", jobs.AdvisoryLockKeyRecurringJournals, time.Hour, recurringJournals.RunDaily)
+			// 01:00 UTC daily on one replica: writes the due copies of repeating
+			// journals, posts the ones to be posted, and reverses the journals
+			// whose day has come on their company's calendar.
+			jobs.RunDailyAt(ctx, pool, "recurring-journals", jobs.AdvisoryLockKeyRecurringJournals, time.Hour, journalSchedules.RunDaily)
 		},
 	})
 	revenue := service.NewRevenueRecognitionJob(pool, m.svc, enabledFn)

@@ -2,6 +2,12 @@ import { callForRecord } from '@erp/components/entityActions';
 import { defineEntitySurface, type ErpFieldOption } from '@erp/kit/entity';
 import { ISO_CURRENCY_OPTIONS } from '@erp/kit/formDefaults';
 import { heldForApproval, journalPostHeld } from './lib/approvalHold';
+import {
+  isManualJournal,
+  JOURNAL_SCHEDULE_ACTIONS,
+  reverseJournalOn,
+} from './lib/journalScheduleActions';
+import { FREQUENCIES } from './lib/journalSchedule';
 
 const ACCOUNT_TYPES: readonly ErpFieldOption[] = [
   { value: 'asset', label: 'Asset', tone: 'good' },
@@ -38,6 +44,7 @@ export const ACCOUNT_SUBTYPES: readonly ErpFieldOption[] = [
   { value: 'commissions_payable', label: 'Commissions payable' },
   { value: 'employee_payable', label: 'Employee reimbursements payable' },
   { value: 'tax_payable', label: 'Sales tax payable' },
+  { value: 'tax_settlement', label: 'Tax due on filed returns' },
   { value: 'gift_card_liability', label: 'Gift card liability' },
   { value: 'customer_credit_liability', label: 'Customer credit liability' },
   { value: 'long_term_liability', label: 'Long-term liability' },
@@ -94,6 +101,9 @@ export const JOURNAL_TYPES: readonly ErpFieldOption[] = [
   { value: 'payroll', label: 'Payroll', tone: 'accent' },
   { value: 'payroll_payment', label: 'Payroll payment', tone: 'accent' },
   { value: 'payroll_remittance', label: 'Payroll remittance', tone: 'accent' },
+  { value: 'tax_settlement', label: 'Tax return filed', tone: 'accent' },
+  { value: 'tax_payment', label: 'Tax payment', tone: 'accent' },
+  { value: 'opening_balance', label: 'Opening balance', tone: 'accent' },
   { value: 'commission', label: 'Commission', tone: 'accent' },
   { value: 'depreciation', label: 'Depreciation', tone: 'accent' },
   { value: 'fixed_asset', label: 'Fixed asset', tone: 'accent' },
@@ -198,11 +208,22 @@ export const journalsSurface = defineEntitySurface({
       permission: 'journalentry:create',
       danger: true,
       confirm:
-        'Posts a mirror entry dated today and marks this journal reversed. A module’s journals are undone from their own document.',
+        'Posts a mirror entry on the date below and marks this journal reversed. If it repeats, that stops too. A module’s journals are undone from their own document.',
+      input: {
+        key: 'reversal_date',
+        label: 'Date of the reversal',
+        type: 'date',
+        defaultFrom: 'today',
+        hint: 'On or after the journal’s own date, in an open period.',
+      },
       reason: { label: 'Why is it being reversed?' },
-      run: callForRecord('reverseJournal', { idKey: 'journal_id', reasonKey: 'reason' }),
+      run: reverseJournalOn,
       done: 'Journal reversed',
+      when: isManualJournal,
+      whenFields: ['is_auto_generated', 'dedupe_key'],
+      unavailableReason: 'A module’s journal is undone from its own document.',
     },
+    ...JOURNAL_SCHEDULE_ACTIONS,
   ],
   fields: [
     { key: 'journal_number', label: 'Journal', type: 'text', column: true },
@@ -228,18 +249,18 @@ export const journalsSurface = defineEntitySurface({
     { key: 'reference_number', label: 'Reference', type: 'text', column: false },
     { key: 'posted_at', label: 'Posted at', type: 'datetime', column: false },
     { key: 'is_auto_generated', label: 'Posted by a module', type: 'boolean', column: false },
-    { key: 'is_recurring', label: 'Recurring', type: 'boolean', column: false },
+    { key: 'is_recurring', label: 'Repeating', type: 'boolean', column: false },
     {
       key: 'recurring_frequency',
       label: 'Repeats',
       type: 'enum',
       column: false,
-      options: [
-        { value: 'monthly', label: 'Monthly' },
-        { value: 'quarterly', label: 'Quarterly' },
-        { value: 'yearly', label: 'Yearly' },
-      ],
+      options: FREQUENCIES,
     },
+    { key: 'recurring_next_date', label: 'Next copy', type: 'date', column: false },
+    { key: 'recurring_end_date', label: 'Repeats until', type: 'date', column: false },
+    { key: 'auto_reverse_on', label: 'Reverses on', type: 'date', column: false },
+    { key: 'schedule_problem', label: 'Not done by itself', type: 'text', column: false },
     { key: 'notes', label: 'Internal notes', type: 'longtext', column: false },
     { key: 'void_reason', label: 'Void reason', type: 'text', column: false },
   ],

@@ -136,6 +136,7 @@ describe('source documents', () => {
       label: 'Expense',
       to: '/erp/finance/expenses?record=e1',
     });
+    expect(sourceDocumentLink('opening_balance', 'o1')?.to).toBe('/erp/finance/opening-balances');
     expect(sourceDocumentLink('journal', 'j1')?.to).toBe('/erp/finance/journal-entry?id=j1');
     expect(sourceDocumentLink('manual', 'x')).toBeNull();
     expect(sourceDocumentLink('unknown_thing', 'x')).toBeNull();

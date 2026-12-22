@@ -32,7 +32,14 @@ func (s *DefaultService) PostJournal(ctx context.Context, req types.PostJournalR
 	defer span.End()
 	ctx = s.ContextWithOp(ctx, "PostJournal")
 
-	journalID := strings.TrimSpace(req.JournalID)
+	return s.postJournal(ctx, req.JournalID, nil)
+}
+
+// postJournal is PostJournal. claim, when set, runs under the journal's lock
+// before anything is checked, and leaves the journal alone (a nil answer) by
+// returning false.
+func (s *DefaultService) postJournal(ctx context.Context, journalID string, claim func(context.Context) (bool, error)) (*types.AccountingResponse, error) {
+	journalID = strings.TrimSpace(journalID)
 	if journalID == "" {
 		return nil, apperr.Validation("journal_id is required")
 	}
@@ -42,9 +49,15 @@ func (s *DefaultService) PostJournal(ctx context.Context, req types.PostJournalR
 	}
 	var out *types.AccountingResponse
 	err = s.withJournalPostingTx(ctx, func(txCtx context.Context, _ db.Tx) error {
+		out = nil
 		draft, err := s.lockJournal(txCtx, resolved, journalID)
 		if err != nil {
 			return err
+		}
+		if claim != nil {
+			if ok, err := claim(txCtx); err != nil || !ok {
+				return err
+			}
 		}
 		switch st := lowerStatus(draft["status"]); st {
 		case "draft":
@@ -190,7 +203,14 @@ func (s *DefaultService) ReverseJournal(ctx context.Context, req types.ReverseJo
 	ctx, span := observability.StartServiceSpan(ctx, "service.DefaultService.ReverseJournal")
 	defer span.End()
 	ctx = s.ContextWithOp(ctx, "ReverseJournal")
+	return s.reverseJournal(ctx, req, false)
+}
 
+// reverseJournal is ReverseJournal. scheduled is the daily job reversing a
+// journal on the day set for it: it leaves the journal alone (a nil answer)
+// when that day has changed, and lets it go on repeating. A person reversing
+// it takes its schedule away.
+func (s *DefaultService) reverseJournal(ctx context.Context, req types.ReverseJournalRequest, scheduled bool) (*types.AccountingResponse, error) {
 	journalID := strings.TrimSpace(req.JournalID)
 	if journalID == "" {
 		return nil, apperr.Validation("journal_id is required")
@@ -211,9 +231,16 @@ func (s *DefaultService) ReverseJournal(ctx context.Context, req types.ReverseJo
 
 	var out *types.AccountingResponse
 	err = s.withJournalPostingTx(ctx, func(txCtx context.Context, _ db.Tx) error {
+		out = nil
 		original, err := s.lockJournal(txCtx, resolved, journalID)
 		if err != nil {
 			return err
+		}
+		if scheduled {
+			day := parseJournalDate(original["auto_reverse_on"])
+			if day.IsZero() || day.Format("2006-01-02") != rawDate || lowerStatus(original["status"]) != "posted" {
+				return nil
+			}
 		}
 		prior, err := s.financeRepo.GetJournalByDedupeKey(txCtx, resolved.TenantID, resolved.CompanyID, documentJournalKey(journalReversalReference, journalID))
 		if err != nil {
@@ -256,7 +283,11 @@ func (s *DefaultService) ReverseJournal(ctx context.Context, req types.ReverseJo
 		if err != nil {
 			return err
 		}
-		if _, err := s.Repo().Update(txCtx, "JournalEntry", journalID, map[string]any{"status": "reversed"}); err != nil {
+		reversed := map[string]any{"status": "reversed", "schedule_problem": nil}
+		if !scheduled {
+			reversed["auto_reverse_on"], reversed["is_recurring"] = nil, false
+		}
+		if _, err := s.Repo().Update(txCtx, "JournalEntry", journalID, reversed); err != nil {
 			return fmt.Errorf("mark journal reversed: %w", err)
 		}
 		if err := events.PublishDomainEvent(txCtx, s.deps.EventBus, s.deps.Outbox, events.JournalReversed,

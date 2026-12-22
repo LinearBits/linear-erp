@@ -9,6 +9,7 @@ import {
   CalendarClock,
   Coins,
   CreditCard,
+  DoorOpen,
   FileBarChart,
   FileScan,
   FileSpreadsheet,
@@ -21,6 +22,7 @@ import {
   NotebookPen,
   Receipt,
   ReceiptText,
+  Repeat,
   Scale,
   ScanSearch,
   TrendingUp,
@@ -36,6 +38,7 @@ import {
   exchangeRatesSurface,
   fiscalPeriodsSurface,
   taxEntriesSurface,
+  taxPaymentsSurface,
   taxReturnsSurface,
 } from './setupSurfaces';
 import { supplierCreditsSurface } from './supplierCreditsSurface';
@@ -182,6 +185,20 @@ export default defineModule({
       load: () => import('./pages/JournalEntryPage'),
     },
     {
+      path: 'recurring-journals',
+      title: 'Repeating journals',
+      permission: 'journalentry:view',
+      icon: Repeat,
+      load: () => import('./pages/RecurringJournalsPage'),
+    },
+    {
+      path: 'opening-balances',
+      title: 'Opening balances',
+      permission: 'journalentry:view',
+      icon: DoorOpen,
+      load: () => import('./pages/OpeningBalancesPage'),
+    },
+    {
       path: 'period-close',
       title: 'Period close',
       permission: 'fiscalperiod:view',
@@ -288,6 +305,7 @@ export default defineModule({
     exchangeRatesSurface,
     fiscalPeriodsSurface,
     taxReturnsSurface,
+    taxPaymentsSurface,
     taxEntriesSurface,
   ],
 });

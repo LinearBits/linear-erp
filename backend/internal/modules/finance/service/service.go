@@ -86,6 +86,13 @@ type Service interface {
 	ReopenFiscalPeriod(ctx context.Context, req types.FiscalPeriodRequest) (map[string]any, error)
 	LockFiscalPeriod(ctx context.Context, req types.FiscalPeriodRequest) (map[string]any, error)
 	ReverseJournal(ctx context.Context, req types.ReverseJournalRequest) (*types.AccountingResponse, error)
+	// SetJournalRecurrence repeats a manual journal; SetJournalReversalDate has it reverse itself on a day.
+	SetJournalRecurrence(ctx context.Context, req types.SetJournalRecurrenceRequest) (*types.JournalScheduleView, error)
+	StopJournalRecurrence(ctx context.Context, req types.StopJournalRecurrenceRequest) (*types.JournalScheduleView, error)
+	SetJournalReversalDate(ctx context.Context, req types.SetJournalReversalDateRequest) (*types.JournalScheduleView, error)
+	GetJournalSchedules(ctx context.Context, _ struct{}) (*types.JournalSchedules, error)
+	PostScheduledCopy(ctx context.Context, j types.ScheduledJournal) (bool, error)
+	ReverseScheduledJournal(ctx context.Context, j types.ScheduledJournal) (bool, error)
 	SeedChartOfAccounts(ctx context.Context, req types.SeedChartOfAccountsRequest) (*types.SeedChartOfAccountsResponse, error)
 	LoadStandardChart(ctx context.Context, tenantID, companyID string) (*types.SeedChartOfAccountsResponse, error)
 	// PostingAccount resolves a posting symbol to the company's account.
@@ -93,6 +100,20 @@ type Service interface {
 	PostingAccounts(ctx context.Context, tenantID, companyID string, refs []string) (map[string]string, error)
 	GetPostingAccounts(ctx context.Context, payload map[string]any) (map[string]any, error)
 	SetPostingAccount(ctx context.Context, req types.SetPostingAccountRequest) (map[string]any, error)
+	// Tax returns: filing settles the tax a return declares, payments and
+	// refunds clear what is due (reports generates the returns).
+	SubmitTaxReport(ctx context.Context, req types.TaxReportRequest) (map[string]any, error)
+	ApproveTaxReport(ctx context.Context, req types.TaxReportRequest) (map[string]any, error)
+	ReopenTaxReport(ctx context.Context, req types.ReopenTaxReportRequest) (map[string]any, error)
+	PayTaxReturn(ctx context.Context, req types.PayTaxReturnRequest) (*types.TaxPaymentResult, error)
+	ReverseTaxPayment(ctx context.Context, req types.ReverseTaxPaymentRequest) (*types.TaxPaymentResult, error)
+	// What a company brings in from its old books: prepared in a draft, then
+	// posted or taken back as one.
+	GetOpeningBalances(ctx context.Context, _ struct{}) (*types.OpeningBalances, error)
+	SaveOpeningBalances(ctx context.Context, req types.SaveOpeningBalancesRequest) (*types.OpeningBalances, error)
+	DiscardOpeningBalances(ctx context.Context, req types.DiscardOpeningBalancesRequest) (*types.OpeningBalances, error)
+	PostOpeningBalances(ctx context.Context, req types.PostOpeningBalancesRequest) (*types.OpeningBalances, error)
+	ReverseOpeningBalances(ctx context.Context, req types.ReverseOpeningBalancesRequest) (*types.OpeningBalances, error)
 	// Revenue spread over a service period: the recognition job's run for
 	// one company, and a schedule read.
 	RecognizeDueRevenue(ctx context.Context, tenantID, companyID string, now time.Time) (int, error)

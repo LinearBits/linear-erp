@@ -148,16 +148,16 @@ func TestTaxEntriesAndGeneratedTaxReturn(t *testing.T) {
 	if crud.Stringify(again["id"]) != id {
 		t.Fatalf("regenerating a draft made a second return: %v and %v", id, again["id"])
 	}
-	_, err = reports.ApproveTaxReport(actx, reportsservice.TaxReportRequest{ID: id})
+	_, err = fin.ApproveTaxReport(actx, financetypes.TaxReportRequest{ID: id})
 	if !apperr.IsConflict(err) {
 		t.Fatalf("approving a draft = %v, want a conflict", err)
 	}
-	_, err = reports.SubmitTaxReport(actx, reportsservice.TaxReportRequest{ID: id})
+	_, err = fin.SubmitTaxReport(actx, financetypes.TaxReportRequest{ID: id})
 	must("submit", err)
 	if _, err := reports.GenerateTaxReport(actx, period); !apperr.IsConflict(err) {
 		t.Fatalf("regenerating a filed return = %v, want a conflict", err)
 	}
-	approved, err := reports.ApproveTaxReport(actx, reportsservice.TaxReportRequest{ID: id})
+	approved, err := fin.ApproveTaxReport(actx, financetypes.TaxReportRequest{ID: id})
 	must("approve", err)
 	if approved["status"] != "approved" || math.Abs(conv.ToFloat64(approved["tax_collected"])-140) > 0.001 {
 		t.Fatalf("approved return = %+v", approved)

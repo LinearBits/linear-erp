@@ -37,7 +37,7 @@ func hookRow(row map[string]any, err error) (map[string]any, error) {
 // take a document's posting slot) and the posting stamps.
 var journalServerFields = []string{
 	"journal_number", "reference_type", "reference_id", "dedupe_key", "is_auto_generated", "posted_at", "posted_by",
-	"recurring_source_id", "recurring_period",
+	"recurring_source_id", "recurring_period", "recurring_auto_post", "schedule_problem",
 }
 
 // ── Payment ────────────────────────────────────────────────────────────────

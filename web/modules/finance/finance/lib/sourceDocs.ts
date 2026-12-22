@@ -53,6 +53,9 @@ export function sourceDocumentLink(
       to: `${erpModulePath('finance', 'journal-entry')}?id=${encodeURIComponent(id)}`,
     };
   }
+  if (type === 'opening_balance') {
+    return { label: 'Opening balances', to: erpModulePath('finance', 'opening-balances') };
+  }
   const target = TARGETS[type];
   if (!target) return null;
   return {

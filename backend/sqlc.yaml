@@ -46,6 +46,9 @@ sql:
       - "../../linear-bits/backend/db/migrations/20261222150200_erp_bank_statement_matches.sql"
       - "../../linear-bits/backend/db/migrations/20261222150300_erp_bank_sign_offs.sql"
       - "../../linear-bits/backend/db/migrations/20261222150400_erp_bank_rules.sql"
+      - "../../linear-bits/backend/db/migrations/20261222160100_erp_tax_return_settlement.sql"
+      - "../../linear-bits/backend/db/migrations/20261222160200_erp_opening_balances.sql"
+      - "../../linear-bits/backend/db/migrations/20261222160300_erp_journal_schedules.sql"
       - "../../linear-bits/backend/db/migrations/20261222170100_erp_batch_stock.sql"
       - "../../linear-bits/backend/db/migrations/20261222170300_erp_stock_value_days.sql"
       # sqlc-only: drops tables whose names singularize onto another's struct.

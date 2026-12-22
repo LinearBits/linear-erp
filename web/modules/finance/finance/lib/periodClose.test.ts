@@ -38,6 +38,7 @@ const PERIODS = readPeriods([
 ]);
 
 const LINKS: CloseInputs['links'] = {
+  schedules: '/erp/finance/recurring-journals',
   journals: '/j',
   saleJournals: '/s',
   expenses: '/e',
@@ -45,6 +46,7 @@ const LINKS: CloseInputs['links'] = {
   trialBalance: '/t',
   subledger: '/r',
   depreciation: '/d',
+  tax: '/x',
   bank: '/b',
 };
 
@@ -141,6 +143,20 @@ describe('fiscal period close', () => {
         { account_id: 'a', statement_date: '2026-09-30' },
       ]),
     ).toEqual(['2026-10-31', '2026-09-30']);
+  });
+
+  it('lists the copies and reversals a period still waits for', () => {
+    const review = (schedules: NonNullable<CloseInputs['schedules']>) =>
+      closeChecklist({ period: PERIODS[1]!, today: TODAY, links: LINKS, schedules }).find(
+        (c) => c.key === 'schedules',
+      );
+    expect(review({ unposted: 2, unwritten: 0, unreversed: 1 })).toMatchObject({
+      state: 'warn',
+      count: 3,
+      detail: 'The period still waits for 2 copies to post, 1 accrual not reversed.',
+      to: LINKS.schedules,
+    });
+    expect(review({ unposted: 0, unwritten: 0, unreversed: 0 })?.state).toBe('ok');
   });
 
   it('warns before closing a period that has not ended', () => {

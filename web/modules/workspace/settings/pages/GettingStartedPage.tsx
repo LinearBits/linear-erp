@@ -5,6 +5,7 @@ import {
   Circle,
   CircleHelp,
   Compass,
+  DoorOpen,
   Landmark,
   PackagePlus,
   PartyPopper,
@@ -35,6 +36,7 @@ const STEP_ICON: Record<StepId, LucideIcon> = {
   apps: Puzzle,
   product: PackagePlus,
   stock: Warehouse,
+  opening: DoorOpen,
   customer: UserPlus,
   accounts: Landmark,
   sale: ShoppingCart,
@@ -51,6 +53,8 @@ function stepPath(id: StepId, companyId: string | undefined, salePath: 'pos' | '
       return `${erpModulePath('catalog', 'products')}?new=1`;
     case 'stock':
       return `${erpModulePath('inventory', 'adjust')}?type=opening`;
+    case 'opening':
+      return erpModulePath('finance', 'opening-balances');
     case 'customer':
       return `${erpModulePath('customers', 'directory')}?new=1`;
     case 'accounts':

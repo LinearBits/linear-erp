@@ -137,6 +137,14 @@ func (r NoOp) GetJournalByDedupeKey(_ context.Context, _, _, _ string) (*finance
 	return nil, nil
 }
 
+func (r NoOp) OpeningStockBooked(context.Context, string, string, string, []string) (map[string]float64, error) {
+	return nil, nil
+}
+
+func (r NoOp) JournalsDatedThrough(context.Context, string, string, string, time.Time) (int, error) {
+	return 0, nil
+}
+
 func (r NoOp) OpenItems(context.Context, string, string, string, time.Time) ([]financetypes.OpenItemRow, error) {
 	return nil, nil
 }

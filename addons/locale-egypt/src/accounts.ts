@@ -39,6 +39,7 @@ const rows = [
   ['2160', 'Commissions Payable', 'عمولات مستحقة', 'liability', 'commissions_payable', true],
   ['2170', 'Employee Reimbursements Payable', 'مصروفات مستردة مستحقة للعاملين', 'liability', 'employee_payable', true],
   ['2200', 'VAT Payable', 'ضريبة القيمة المضافة المستحقة', 'liability', 'tax_payable', true],
+  ['2210', 'VAT Due on Filed Returns', 'ضريبة القيمة المضافة المستحقة عن الإقرارات المقدمة', 'liability', 'tax_settlement', true],
   ['2300', 'Unearned Revenue', 'إيرادات مقدمة', 'liability', 'current_liability', false],
   ['2350', 'Gift Card Liability', 'التزامات بطاقات الهدايا', 'liability', 'gift_card_liability', true],
   ['2360', 'Customer Credit Liability', 'أرصدة دائنة للعملاء', 'liability', 'customer_credit_liability', true],

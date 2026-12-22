@@ -312,6 +312,14 @@ func (r *Repository) AggregateInvoiceMetrics(_ context.Context, _, _, _ string) 
 	return &financetypes.InvoiceListMetricsSnapshot{}, nil
 }
 
+func (r *Repository) OpeningStockBooked(context.Context, string, string, string, []string) (map[string]float64, error) {
+	return nil, nil
+}
+
+func (r *Repository) JournalsDatedThrough(context.Context, string, string, string, time.Time) (int, error) {
+	return 0, nil
+}
+
 func (r *Repository) OpenItems(context.Context, string, string, string, time.Time) ([]financetypes.OpenItemRow, error) {
 	return nil, nil
 }

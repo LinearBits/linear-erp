@@ -33,7 +33,8 @@ var (
 //  1. Read the posting profile's output- and input-tax accounts.
 //  2. Sum the posted ledger lines on those accounts per source document: the
 //     headline is their total and each breakdown line a subset, so the lines
-//     always add up to the headline.
+//     always add up to the headline. Entries that settle or pay an earlier
+//     return are not tax of the window.
 //  3. Split each issued invoice's net amount (after discounts, before tax)
 //     into taxable and exempt sales or purchases, and count the invoices.
 func (s *DefaultReportService) GetTaxSummary(ctx context.Context, req types.ReportRequest) (*types.TaxSummaryResponse, error) {
@@ -68,15 +69,9 @@ func (s *DefaultReportService) GetTaxSummary(ctx context.Context, req types.Repo
 		}
 	}
 
-	var taxAccounts []string
-	for _, id := range []string{outputTaxAccount, inputTaxAccount} {
-		if id != "" {
-			taxAccounts = append(taxAccounts, id)
-		}
-	}
-	sources, err := s.financeLookup.AggregateLedgerSources(ctx, resolved.TenantID, resolved.CompanyID, req.DateFrom, req.DateTo, taxAccounts)
+	sources, err := s.taxLedgerSources(ctx, resolved, req.DateFrom, req.DateTo, profile)
 	if err != nil {
-		return nil, logging.LogAndReturn(ctx, "reports.tax.ledger_sources_failed", fmt.Errorf("aggregate tax ledger: %w", err))
+		return nil, logging.LogAndReturn(ctx, "reports.tax.ledger_sources_failed", err)
 	}
 	var outputTaxCollected, inputTaxPaid float64
 	var invoiceTaxCollected, creditNoteTax, otherOutputTax, invoiceTaxPaid, otherInputTax float64

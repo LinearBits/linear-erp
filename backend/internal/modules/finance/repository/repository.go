@@ -80,6 +80,11 @@ type FinanceRepository interface {
 	ControlAccountBalanceAsOf(ctx context.Context, tenantID, companyID, accountID string, asOf time.Time) (float64, error)
 	// ControlAccountRevaluationAsOf is the part of that balance posted by foreign-currency revaluation.
 	ControlAccountRevaluationAsOf(ctx context.Context, tenantID, companyID, accountID string, asOf time.Time) (float64, error)
+	// OpeningStockBooked is the opening stock value on inventory accounts;
+	// JournalsDatedThrough counts the posted journals dated up to a day that do
+	// not post to opening balance equity.
+	OpeningStockBooked(ctx context.Context, tenantID, companyID, equityAccountID string, accountIDs []string) (map[string]float64, error)
+	JournalsDatedThrough(ctx context.Context, tenantID, companyID, equityAccountID string, day time.Time) (int, error)
 	OpenItems(ctx context.Context, tenantID, companyID, side string, asOf time.Time) ([]financetypes.OpenItemRow, error)
 	// PartyOpenItems is OpenItems of one customer or supplier.
 	PartyOpenItems(ctx context.Context, tenantID, companyID, side, partyID string, asOf time.Time) ([]financetypes.OpenItemRow, error)

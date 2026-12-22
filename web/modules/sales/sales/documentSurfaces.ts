@@ -199,6 +199,13 @@ export const DOCUMENT_SURFACES = [
         column: false,
       },
       { key: 'sale_id', label: 'Till sale', type: 'ref', refEntity: 'Sale', column: false },
+      {
+        key: 'is_opening',
+        label: 'Opening balance',
+        type: 'boolean',
+        column: false,
+        readOnly: true,
+      },
       { key: 'issued_at', label: 'Issued', type: 'datetime', column: false },
       { key: 'paid_at', label: 'Paid on', type: 'datetime', column: false },
       { key: 'void_reason', label: 'Void reason', type: 'text', column: false },
