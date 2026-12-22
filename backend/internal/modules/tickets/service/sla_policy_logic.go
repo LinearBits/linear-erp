@@ -11,13 +11,6 @@ import (
 
 const ticketSLAPolicyLogicKey = "support.sla_policy"
 
-// applyTicketSLAPolicy evaluates support.sla_policy using defaults only; callers
-// with Service dependencies should call Service.applySLAPolicy so linked
-// customer tiers can be resolved as well.
-func applyTicketSLAPolicy(ctx context.Context, data map[string]any) {
-	(&Service{}).applySLAPolicy(ctx, data)
-}
-
 func (s *Service) resolveCustomerTier(ctx context.Context, data map[string]any) string {
 	if tier := strings.ToLower(strings.TrimSpace(conv.AsString(data["customer_tier"]))); tier != "" {
 		return tier
