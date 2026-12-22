@@ -200,6 +200,10 @@ func (s *DefaultService) ProcessPaymentAccounting(
 			counterEntry.CustomerID = payment.CustomerID
 			counterEntry.Notes = "AR credit for payment " + paymentNumber
 		}
+		// The cheque or transfer number is what the bank statement shows.
+		if payment.ReferenceNumber != "" {
+			cashEntry.Notes += " (" + payment.ReferenceNumber + ")"
+		}
 		ledgerEntries := []types.TransactionLedger{cashEntry, counterEntry}
 		if diff := fx.roundBase((cashEntry.Debit + counterEntry.Debit) - (cashEntry.Credit + counterEntry.Credit)); diff != 0 {
 			fxAccount, err := s.postingAccount(txCtx, tenantID, companyID, "exchange_gain_loss")

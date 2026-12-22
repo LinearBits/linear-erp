@@ -7,7 +7,7 @@
 [![License: AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-2563eb)](LICENSE)
 [![Version 1.0.3](https://img.shields.io/badge/version-1.0.3-0f766e)](package.json)
 ![62 accounts](https://img.shields.io/badge/accounts-62-0ea5e9)
-![45 posting accounts](https://img.shields.io/badge/posting%20accounts-45-f59e0b)
+![47 posting accounts](https://img.shields.io/badge/posting%20accounts-47-f59e0b)
 ![1 VAT rule](https://img.shields.io/badge/VAT%20rules-1-7c3aed)
 ![7 payroll brackets](https://img.shields.io/badge/payroll%20brackets-7-16a34a)
 
@@ -28,7 +28,7 @@ A shop in Egypt keeps its books in EGP, charges VAT, withholds income tax from s
 | | |
 | --- | --- |
 | **62 accounts** | 13 asset, 17 liability, 4 equity, 6 revenue and 22 expense accounts, each with an English and an Arabic name, the ERP subtype that classifies it, and whether it is a system account (47 are). The chart is flat, as the Egyptian companies' books are: no account has a parent. |
-| **45 posting accounts** | The account each ERP posting symbol (`cash`, `sales_tax_payable`, `payroll_expense`, …) books to. |
+| **47 posting accounts** | The account each ERP posting symbol (`cash`, `sales_tax_payable`, `payroll_expense`, …) books to. |
 | **1 VAT zone** | The default zone `Egypt` (`EG`) with its standard VAT rule at 14%. |
 | **7 payroll brackets** | The progressive income-tax bands payroll withholds, from 0% up to 40,000 EGP to 27.5% above 1,200,000 EGP of annual taxable income. |
 | **Currency** | EGP. |

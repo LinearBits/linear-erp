@@ -1,4 +1,5 @@
 import {
+  ArrowLeftRight,
   Banknote,
   BellRing,
   BookOpenText,
@@ -27,7 +28,7 @@ import {
 } from 'lucide-react';
 import { defineModule } from '@linearbits/sdk';
 import { accountsSurface, journalsSurface, ledgerSurface } from './ledgerSurfaces';
-import { billsSurface, expensesSurface, paymentsSurface } from './moneySurfaces';
+import { billsSurface, expensesSurface, paymentsSurface, transfersSurface } from './moneySurfaces';
 import {
   costCentersSurface,
   currenciesSurface,
@@ -236,6 +237,15 @@ export default defineModule({
       load: () => import('./pages/RecordPaymentPage'),
     },
     {
+      path: 'transfer-money',
+      title: 'Transfer money',
+      permission: 'journalentry:create',
+      icon: ArrowLeftRight,
+      // Opened from Transfers, the overview and the bank reconciliation.
+      nav: false,
+      load: () => import('./pages/TransferMoneyPage'),
+    },
+    {
       path: 'generate-tax-return',
       title: 'Generate tax return',
       permission: 'taxreport:create',
@@ -248,6 +258,7 @@ export default defineModule({
     journalsSurface,
     ledgerSurface,
     paymentsSurface,
+    transfersSurface,
     billsSurface,
     expensesSurface,
     costCentersSurface,

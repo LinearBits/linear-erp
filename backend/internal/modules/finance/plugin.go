@@ -7,7 +7,7 @@ import (
 
 var financeManifest = pluginkit.New("finance").
 	Title("Finance").
-	Description("Journal entries, accounts receivable/payable, payments, reconciliation, budgets and tax compliance.").
+	Description("Journal entries, accounts receivable/payable, payments, transfers between own accounts, bank reconciliation, budgets and tax compliance.").
 	MountAtRoot().
 	EnabledByDefault().
 	Provides(

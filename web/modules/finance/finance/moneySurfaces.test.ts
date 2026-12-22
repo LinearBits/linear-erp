@@ -15,7 +15,7 @@ vi.mock('@erp-platform/api/client', () => ({
 }));
 
 import { journalsSurface } from './ledgerSurfaces';
-import { billsSurface, paymentsSurface } from './moneySurfaces';
+import { billsSurface, paymentsSurface, transfersSurface } from './moneySurfaces';
 
 const ctx = { now: new Date('2026-12-13T10:00:00Z') };
 
@@ -87,5 +87,20 @@ describe('journalsSurface', () => {
     expect(actionDoneText(post, await post.run({ id: 'j1' }, {}))).toBe('Sent for approval');
     client.call.mockResolvedValueOnce({ success: true, journal_id: 'j1', message: 'JE-0007' });
     expect(actionDoneText(post, await post.run({ id: 'j1' }, {}))).toBe('Journal posted');
+  });
+});
+
+describe('transfersSurface', () => {
+  it('voids a posted transfer with the typed reason, and offers no edit', async () => {
+    expect(offered(transfersSurface, 'void', { status: 'posted' })).toBe(true);
+    expect(action(transfersSurface, 'void').from).toEqual(['posted']);
+    expect(action(transfersSurface, 'void').reason).toBeTruthy();
+    await action(transfersSurface, 'void').run({ id: 't1' }, { reason: 'Wrong bank' });
+    expect(client.call).toHaveBeenCalledWith('voidFundTransfer', {
+      transfer_id: 't1',
+      reason: 'Wrong bank',
+    });
+    expect(transfersSurface.allowEdit).toBeFalsy();
+    expect(transfersSurface.allowDelete).toBeFalsy();
   });
 });

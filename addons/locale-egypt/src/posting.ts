@@ -47,6 +47,7 @@ const rows: readonly (readonly [symbol: string, code: AccountCode])[] = [
   ['customer_goodwill_expense', '6360'],
   ['depreciation_expense', '6600'],
   ['asset_disposal_gain_loss', '6650'],
+  ['bank_charges', '6700'],
   ['cash_over_short', '6710'],
   ['general_expense', '6900'],
   ['exchange_gain_loss', '6950'],
