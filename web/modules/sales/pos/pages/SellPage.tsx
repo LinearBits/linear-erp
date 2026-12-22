@@ -31,7 +31,7 @@ import { useTillFeatures } from '../components/useTillFeatures';
 import { useTillInHand } from '../components/useTillInHand';
 import { useTillKeys } from '../components/useTillKeys';
 import { withMinAge } from '../lib/ageCheck';
-import { addToCart, itemsInCart, markFired, setLineQuantity, type CartLine } from '../lib/cart';
+import { addToCart, itemsInCart, markFired, setLineQuantity } from '../lib/cart';
 import { GIFT_CARDS_OFFLINE } from '../lib/giftCardSale';
 import { TRACKED_OFFLINE, withTracks } from '../lib/lineTracking';
 import { measuredUnit, quantitiesByProduct, sellsPastStock } from '../lib/measured';
@@ -111,6 +111,7 @@ export default function SellPage({
     storeCreditBalance,
     stockByProduct,
     stockByVariant,
+    stockOf,
     taxRates,
     currency,
     decimals,
@@ -189,8 +190,6 @@ export default function SellPage({
     kitchen.restore(cart);
   };
   const inCart = useMemo(() => quantitiesByProduct(lines), [lines]);
-  const stockOf = (line: Pick<CartLine, 'productId' | 'variantId'>) =>
-    line.variantId ? stockByVariant[line.variantId] : stockByProduct[line.productId];
   const checkout = useCheckout({
     session,
     registerId,

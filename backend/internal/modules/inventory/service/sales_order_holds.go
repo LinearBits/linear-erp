@@ -45,6 +45,9 @@ func (s *DefaultService) HoldSalesOrderStock(ctx context.Context, order map[stri
 	if err != nil {
 		return err
 	}
+	if lines, _, err = s.expandBundles(ctx, scope, lines, nil, false); err != nil {
+		return err
+	}
 	if lines, err = s.stockedInvoiceLines(ctx, scope.CompanyID, lines, false); err != nil || len(lines) == 0 {
 		return err
 	}

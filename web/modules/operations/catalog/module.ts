@@ -147,11 +147,13 @@ export default defineModule({
           type: 'enum',
           column: false,
           defaultValue: 'standard',
+          hint: 'A bundle or recipe is sold as one thing and takes its parts from stock. Add them under Made of on the product’s page.',
           options: [
             { value: 'standard', label: 'Standard' },
             { value: 'variant', label: 'Has variants' },
             { value: 'service', label: 'Service' },
             { value: 'digital', label: 'Digital' },
+            { value: 'bundle', label: 'Bundle or recipe' },
           ],
         },
         { key: 'barcode', label: 'Barcode', type: 'text', column: false },

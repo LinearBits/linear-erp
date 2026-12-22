@@ -396,6 +396,9 @@ func (s *DefaultService) reconcileSaleTotals(
 	p.Total = decimal.NewFromFloat(serverTotal)
 	p.ProductByID = ProductByID
 	p.SaleItems = SaleItems
+	if p.Items, err = s.fillSaleBundles(ctx, p); err != nil {
+		return p, err
+	}
 	queued.audit(ctx)
 
 	return p, nil

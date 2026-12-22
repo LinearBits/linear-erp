@@ -239,7 +239,7 @@ func (s *DefaultService) ProcessReturn(ctx context.Context, req ProcessReturnReq
 		if err := s.refuseGiftCardReturnLines(txCtx, validation.Items); err != nil {
 			return err
 		}
-		items, restock := buildReturnLines(req.Items, validation.Items, saleRow, lineWarehouses, warehouseID)
+		items, restock := buildReturnLines(req.Items, validation.Items, saleRow, priorReturns, lineWarehouses, warehouseID)
 		restock, err = s.trackedReturnLines(txCtx, restock)
 		if err != nil {
 			return err

@@ -88,19 +88,21 @@ func (s *DefaultService) processSaleItems(ctx context.Context, repo plugincaps.C
 		}
 		processedCount++
 
-		key := saleStockLineKey(item.ProductID, item.VariantID) + "|" + wid
-		if line, ok := lineByKey[key]; ok {
-			line.qty += item.Quantity
-			line.serials = append(line.serials, item.SerialNumbers...)
-			line.batches = append(line.batches, stockBatches(item.Batches)...)
-			continue
+		for _, part := range saleLineParts(item) {
+			key := saleStockLineKey(part.ProductID, part.VariantID) + "|" + wid
+			if line, ok := lineByKey[key]; ok {
+				line.qty += part.Quantity
+				line.serials = append(line.serials, part.SerialNumbers...)
+				line.batches = append(line.batches, stockBatches(part.Batches)...)
+				continue
+			}
+			line := &saleStockLine{
+				productID: part.ProductID, variantID: part.VariantID, warehouseID: wid, qty: part.Quantity,
+				serials: slices.Clone(part.SerialNumbers), batches: stockBatches(part.Batches),
+			}
+			lineByKey[key] = line
+			lines = append(lines, line)
 		}
-		line := &saleStockLine{
-			productID: item.ProductID, variantID: item.VariantID, warehouseID: wid, qty: item.Quantity,
-			serials: slices.Clone(item.SerialNumbers), batches: stockBatches(item.Batches),
-		}
-		lineByKey[key] = line
-		lines = append(lines, line)
 	}
 
 	if processedCount == 0 {

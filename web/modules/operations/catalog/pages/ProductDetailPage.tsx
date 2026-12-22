@@ -17,7 +17,7 @@ import { ErpEmpty, ErpStack } from '@erp/components/PageKit';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
-import { holdsStock, productTab, PRODUCT_TABS, type ProductTab } from '../lib/product';
+import { holdsStock, isBundle, productTab, PRODUCT_TABS, type ProductTab } from '../lib/product';
 import {
   ProductFigures,
   ProductPager,
@@ -27,6 +27,7 @@ import {
 } from './ProductDetailHeader';
 import { ProductMovementsTab } from './ProductMovementsTab';
 import { ProductOverviewTab } from './ProductOverviewTab';
+import { ProductPartsTab } from './ProductPartsTab';
 import { ProductPricingTab } from './ProductPricingTab';
 import { ProductStockTab } from './ProductStockTab';
 import { ProductSuppliersTab } from './ProductSuppliersTab';
@@ -66,6 +67,7 @@ const PRODUCT_FIELDS = [
 /** The reads behind the tab panels, by key prefix: Refresh re-reads the open one too. */
 const panelReads = (id: string) => [
   `entity:Product:history:${id}`,
+  `product-parts:${id}`,
   `entity:StockLevel:product:${id}`,
   `entity:StockMovement:product:${id}:`,
   `entity:ProductVariant:of:${id}:`,
@@ -206,7 +208,11 @@ export default function ProductDetailPage() {
       void navigate(`${erpModulePath('catalog', `products/${target}`)}${tab ? `?tab=${tab}` : ''}`);
   };
   const tabs = PRODUCT_TABS.filter((t) =>
-    t.value === 'stock' ? stockVisible : t.value === 'movements' ? movementsVisible : true,
+    t.value === 'stock'
+      ? stockVisible
+      : t.value === 'movements'
+        ? movementsVisible
+        : t.value !== 'parts' || stocked || isBundle(p),
   ).map((t) =>
     t.value === 'variants' && variantCount.data !== undefined
       ? { ...t, count: variantCount.data }
@@ -311,6 +317,9 @@ export default function ProductDetailPage() {
           )}
           {activeTab === 'variants' && (
             <ProductVariantsTab product={p} currency={currency} showStock={stockVisible} />
+          )}
+          {activeTab === 'parts' && (
+            <ProductPartsTab key={id} product={p} currency={currency} showStock={showStock} />
           )}
           {activeTab === 'stock' && (
             <ProductStockTab product={p} hasVariants={(variantCount.data ?? 0) > 0} />

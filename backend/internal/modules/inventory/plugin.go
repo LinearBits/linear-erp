@@ -147,6 +147,7 @@ var inventoryManifest = pluginkit.New("inventory").
 		"cancelStockCount",
 		"getWarehouseStock",
 		"getSellableTracking",
+		"getProductSupply",
 		"listBatchStock",
 		"getBatchTrace",
 		"setBatchHold",

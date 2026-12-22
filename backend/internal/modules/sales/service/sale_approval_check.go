@@ -81,11 +81,13 @@ func (s *DefaultService) checkSaleStock(ctx context.Context, p saleParams) error
 		if item.ProductID == "" || item.Quantity <= 0 {
 			continue
 		}
-		items = append(items, plugincaps.StockItem{
-			ProductID: item.ProductID, VariantID: item.VariantID,
-			WarehouseID: stringutil.FirstNonEmpty(item.WarehouseID, warehouse),
-			Delta:       -item.Quantity, MovementType: "sale",
-		})
+		for _, part := range saleLineParts(item) {
+			items = append(items, plugincaps.StockItem{
+				ProductID: part.ProductID, VariantID: part.VariantID,
+				WarehouseID: stringutil.FirstNonEmpty(part.WarehouseID, warehouse),
+				Delta:       -part.Quantity, MovementType: "sale",
+			})
+		}
 	}
 	err = port.CheckSaleStock(ctx, plugincaps.StockUpdateRequest{TenantID: p.TenantID, CompanyID: p.CompanyID, Items: items})
 	var refused *apperr.AppError

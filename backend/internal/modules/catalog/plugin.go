@@ -90,6 +90,8 @@ var catalogManifest = pluginkit.New("catalog").
 		"getProductNavigation",
 		"getProductQuickStats",
 		"lookupBarcode",
+		"getProductComponents",
+		"setProductComponents",
 	).
 	Build()
 

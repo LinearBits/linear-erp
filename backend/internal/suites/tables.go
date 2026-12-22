@@ -41,6 +41,7 @@ var tableOwners = map[string]string{
 	"migration_000097_pricing_graph_backup":        "catalog",
 	"noor_product_thumbnail_backups":               "catalog",
 	"product_barcodes":                             "catalog",
+	"product_components":                           "catalog",
 	"customer_balance_split_log":                   "customers",
 	"customer_balance_split_review":                "customers",
 	"dashboard_definitions":                        "dashboard",

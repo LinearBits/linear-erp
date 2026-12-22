@@ -38,6 +38,16 @@ func (s *DefaultService) productLabels(ctx context.Context, tenantID string, pro
 	return catalog.ProductLabels(ctx, tenantID, productIDs)
 }
 
+// productParts is what the products are made of (catalog.stock_facts). Without
+// catalog none is known.
+func (s *DefaultService) productParts(ctx context.Context, tenantID, companyID string, productIDs []string) (plugincaps.ProductPartLists, error) {
+	catalog, ok, err := s.stockFacts(ctx)
+	if err != nil || !ok {
+		return nil, err
+	}
+	return catalog.ProductParts(ctx, tenantID, companyID, productIDs)
+}
+
 // StockedItems is catalog's sellable stock items of the company with their own
 // reorder thresholds (catalog.stock_facts), the items the low-stock rule
 // checks. Without catalog (facts nil or catalog not available to the tenant)

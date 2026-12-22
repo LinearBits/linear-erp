@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 
 	"github.com/LinearBits/linear-erp/internal/modules/inventory/types"
 )
@@ -36,6 +37,11 @@ type Service interface {
 	// (or minimum) level, else the company's level for products without one.
 	ProductReorderPoint(ctx context.Context, productID string) float64
 	AtomicStockUpdate(ctx context.Context, req types.AtomicStockUpdateRequest) (*types.AtomicStockUpdateResponse, error)
+	// PickBatches chooses the batches of outgoing lines that name none
+	// (plugincaps.BatchPickPort).
+	PickBatches(ctx context.Context, items []types.StockUpdateItem) ([][]plugincaps.StockBatch, error)
+	// GetProductSupply says how many of the products their parts are enough for.
+	GetProductSupply(ctx context.Context, req types.GetProductSupplyRequest) (*types.GetProductSupplyResponse, error)
 	// CheckSaleStock refuses what AtomicStockUpdate would for taking an item
 	// below zero on hand (plugincaps.SaleStockPort); it moves nothing.
 	CheckSaleStock(ctx context.Context, req types.AtomicStockUpdateRequest) error

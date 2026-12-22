@@ -71,6 +71,11 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 	functions.RegisterTyped(registry, "getSellableTracking", func(ctx context.Context, req types.GetSellableTrackingRequest) (any, error) {
 		return svc.GetSellableTracking(ctx, req)
 	}, functions.WithPermission("stocklevel", plugincaps.ActionView), functions.WithReadOnly())
+	// getProductSupply is the till's stock count of a bundle: without a
+	// warehouse it covers every one of the company's.
+	functions.RegisterTyped(registry, "getProductSupply", func(ctx context.Context, req types.GetProductSupplyRequest) (any, error) {
+		return svc.GetProductSupply(ctx, req)
+	}, functions.WithPermission("stocklevel", plugincaps.ActionView), functions.WithReadOnly(), functions.WithBranchChoice())
 	functions.RegisterTyped(registry, "listBatchStock", func(ctx context.Context, req types.ListBatchStockRequest) (any, error) {
 		return svc.ListBatchStock(ctx, req)
 	}, functions.WithPermission("batch", plugincaps.ActionView), functions.WithReadOnly())

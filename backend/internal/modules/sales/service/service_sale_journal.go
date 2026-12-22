@@ -266,7 +266,7 @@ func saleTaxByRule(p saleParams) []saleTaxLine {
 
 // saleCOGS values the sale's stocked lines at the unit cost recorded on the
 // sale's stock movement, the value inventory took off the books (zero for
-// stock that came in without a cost). Only a line with no movement (stock
+// stock that came in without a cost). A bundle costs what its parts did. Only a line with no movement (stock
 // not kept by inventory) falls back to the variant's or product's current
 // cost price. Lines of untracked products, services and products without a
 // cost are left out.
@@ -297,7 +297,7 @@ func (s *DefaultService) saleCOGS(ctx context.Context, repo plugincaps.CRUDPort,
 			return false
 		}
 		switch strings.ToLower(strings.TrimSpace(product.ProductType)) {
-		case "service", "non_inventory", "non-inventory", "digital":
+		case "service", "non_inventory", "non-inventory", "digital", plugincaps.ProductTypeBundle:
 			return false
 		}
 		return true
@@ -344,6 +344,10 @@ func (s *DefaultService) saleCOGS(ctx context.Context, repo plugincaps.CRUDPort,
 
 	var out []saleCOGSLine
 	for _, item := range p.Items {
+		if len(item.Components) > 0 {
+			out = append(out, componentCOGS(item, movementCost)...)
+			continue
+		}
 		product := p.ProductByID[item.ProductID]
 		if !isTrackedCOGSProduct(product, item.Quantity) {
 			continue

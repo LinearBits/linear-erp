@@ -408,7 +408,7 @@ func voidedBatches(items any, movements []map[string]any) map[string][]plugincap
 		left              float64
 	}
 	picks := map[string][]*pick{}
-	for _, line := range recordedLinePicks(items) {
+	for _, line := range append(recordedLinePicks(items), recordedPartPicks(items)...) {
 		for _, b := range line.Batches {
 			if bn := strings.TrimSpace(b.BatchNumber); bn != "" && b.Quantity > 0 {
 				picks[line.key()] = append(picks[line.key()], &pick{strings.TrimSpace(line.WarehouseID), bn, b.Quantity})

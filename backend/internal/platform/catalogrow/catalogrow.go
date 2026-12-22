@@ -18,7 +18,7 @@ func ProductTracksStock(product map[string]any) bool {
 		return false
 	}
 	switch strings.ToLower(strings.TrimSpace(conv.AsString(product["product_type"]))) {
-	case "service", "non_inventory", "non-inventory", "digital":
+	case "service", "non_inventory", "non-inventory", "digital", "bundle":
 		return false
 	default:
 		return true

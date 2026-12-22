@@ -71,7 +71,7 @@ Schema `commerce`, 10 modules.
 | Module | Name | What it owns |
 | --- | --- | --- |
 | [`b2b`](internal/modules/b2b) | B2B Wholesale | Wholesale contracts and price tiers for business customers. |
-| [`catalog`](internal/modules/catalog) | Product Catalog | Products, variants, categories, brands, attributes, units of measure and barcode management. |
+| [`catalog`](internal/modules/catalog) | Product Catalog | Products, variants, categories, brands, attributes, units of measure and barcode management. `setProductComponents` keeps what a product is made of (`product_components`): the parts of a bundle, which is sold as one priced line and keeps no stock, or of a product the shop makes ahead. |
 | [`giftcards`](internal/modules/giftcards) | Gift Cards | Sell, top up and redeem gift cards, with a ledger of every balance change. |
 | [`loyalty`](internal/modules/loyalty) | Loyalty Rewards | Loyalty programs: customers earn points on purchases and redeem them at the till. |
 | [`pos`](internal/modules/pos) | Point of Sale | Cashier sessions, registers, cash management, shift totals by way to pay, terminal config, and table service: kitchen tickets with their order type, and each station's printer. |
@@ -79,7 +79,7 @@ Schema `commerce`, 10 modules.
 | [`promotions`](internal/modules/promotions) | Promotions Engine | Promotions that discount sales at the till. |
 | [`returns`](internal/modules/returns) | Returns & Exchanges | Customer returns, exchanges and refunds against the original sale. |
 | [`rma`](internal/modules/rma) | RMA Management | Return authorization requests and the items they cover. |
-| [`sales`](internal/modules/sales) | Sales | Sales orders, promotions, price lists, coupons, receipt templates, POS sales policies, the buyer's age check, order types and the service charge. A till line for goods tracked by serial number or batch names the units it sells and, on a return, the units that come back; the receipt prints the serial numbers. |
+| [`sales`](internal/modules/sales) | Sales | Sales orders, promotions, price lists, coupons, receipt templates, POS sales policies, the buyer's age check, order types and the service charge. A till line for goods tracked by serial number or batch names the units it sells and, on a return, the units that come back; the receipt prints the serial numbers. A line for a bundle takes its parts from stock; the sale keeps what they were, for its void and its returns. |
 
 ### Supply chain and inventory
 
@@ -88,7 +88,7 @@ Schema `supply`, 5 modules.
 | Module | Name | What it owns |
 | --- | --- | --- |
 | [`forecasting`](internal/modules/forecasting) | Demand Forecasting | Forecast models and the demand predictions they produce. |
-| [`inventory`](internal/modules/inventory) | Inventory | Warehouses, stock levels, movements, goods receipts and transactional stock updates. Every movement of a batch-tracked product also moves the batch in its warehouse (`batch_stock`), so a batch can be traced from its supplier to its customers and held back from sale. An invoice or credit note line for goods tracked by serial number or batch names the units it moves. A background job records what each company's stock was worth when its day ended (`stock_value_days`, `stock_value_positions`); `getStockValueAsOf` reads it back and compares it with the inventory accounts. A receipt takes a landed cost per bill, and `reverseLandedCost` takes one back out of stock and cost of sales. |
+| [`inventory`](internal/modules/inventory) | Inventory | Warehouses, stock levels, movements, goods receipts and transactional stock updates. Every movement of a batch-tracked product also moves the batch in its warehouse (`batch_stock`), so a batch can be traced from its supplier to its customers and held back from sale. An invoice or credit note line for goods tracked by serial number or batch names the units it moves; a line for a bundle moves its parts, and the invoice keeps what they were for its credit notes. `getProductSupply` says how many of a bundle its parts are enough for. A background job records what each company's stock was worth when its day ended (`stock_value_days`, `stock_value_positions`); `getStockValueAsOf` reads it back and compares it with the inventory accounts. A receipt takes a landed cost per bill, and `reverseLandedCost` takes one back out of stock and cost of sales. |
 | [`purchasing`](internal/modules/purchasing) | Purchasing | Purchase orders, vendor quotations and procurement. An order line without a price takes the one on the supplier's list. |
 | [`receiving`](internal/modules/receiving) | Receiving & Putaway | Goods receipts against purchase orders and putaway into warehouse stock. |
 | [`vendors`](internal/modules/vendors) | Vendor Management | Vendor records (tax and registration numbers, address, how they charge tax, bank details behind the `vendorbank` permission), what they charge for each item by quantity and date (`VendorItem`, read with `getSupplierPrices`), and the contracts agreed with them. |
