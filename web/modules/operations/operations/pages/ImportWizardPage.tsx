@@ -16,6 +16,7 @@ import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { csvTable, type CsvTable } from '../lib/csvParse';
 import { downloadImportTemplate } from '../lib/download';
 import { IMPORT_TARGETS, type ImportTarget } from '../lib/importCatalog';
+import { targetFor } from '../lib/importTarget';
 import { autoMap, buildImport, unmappedRequired, type ColumnMapping } from '../lib/importPlan';
 import { runImport, type ImportProgress, type ImportResult } from '../lib/importRun';
 import {
@@ -73,7 +74,7 @@ export default function ImportWizardPage() {
         (t) =>
           can(`${t.resource}:create`) &&
           (!enabled || enabled.size === 0 || t.backendModules.some((code) => enabled.has(code))),
-      ),
+      ).map((t) => targetFor(t, can)),
     [can, enabled],
   );
   const target = targets.find((t) => t.id === targetId) ?? null;

@@ -7,6 +7,7 @@ import {
   HandCoinsIcon,
   PlayCircle,
   ReceiptText,
+  TableProperties,
 } from 'lucide-react';
 import { defineModule } from '@linearbits/sdk';
 import { loansSurface } from './loansSurface';
@@ -61,6 +62,13 @@ export default defineModule({
       permission: 'payroll_runs:create',
       icon: ClockIcon,
       load: () => import('./pages/CorrectHoursPage'),
+    },
+    {
+      path: 'register',
+      title: 'Payroll register',
+      permission: 'payroll_runs:view',
+      icon: TableProperties,
+      load: () => import('./pages/PayrollRegisterPage'),
     },
     {
       path: 'year-summary',

@@ -172,12 +172,15 @@ export function ProfileOverview({
             ? formatMoney(num(record['salary']), currency)
             : '',
     },
+    { label: 'Tax number', value: text(record['tax_id']) },
+    { label: 'Social insurance number', value: text(record['social_security_number']) },
     { label: 'Schedule', value: text(record['work_schedule']) },
   ];
   const contact: DetailItem[] = [
     { label: 'Work email', value: text(record['email']) },
     { label: 'Phone', value: text(record['phone']) || text(record['mobile']) },
     { label: 'Personal email', value: text(record['personal_email']) },
+    { label: 'Nationality', value: text(record['nationality']) },
     {
       label: 'Emergency contact',
       value: [

@@ -83,7 +83,7 @@ func PluginSpec() entityplugin.Spec {
 				Name:                EntitySalaryComponent,
 				Table:               "salary_components",
 				PolicyFlags:         pluginkit.FlagStandardIsolation | pluginkit.FlagSoftDeletable,
-				AllowedFilterFields: []string{"component_type", "calculation_type", "is_taxable", "is_active", "applies_to"},
+				AllowedFilterFields: []string{"component_type", "calculation_type", "is_taxable", "is_active", "applies_to", "statutory_code"},
 				AllowedSortFields:   []string{"name", "component_type", "amount", "rate"},
 			},
 			{
@@ -160,6 +160,7 @@ func PluginSpec() entityplugin.Spec {
 			"processPayroll",
 			"getMyPayslips",
 			"getPayrollYearSummary",
+			"getPayrollRegister",
 			"submitPayrollRun",
 			"approvePayrollRun",
 			"cancelPayrollRun",

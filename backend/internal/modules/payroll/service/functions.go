@@ -38,6 +38,10 @@ func RegisterFunctions(registry *functions.Registry, svc *Service, runs RunActio
 	functions.RegisterTyped(registry, "getMyPayslips", svc.GetMyPayslips, functions.WithAllowAll(), functions.WithReadOnly())
 	functions.RegisterTyped(registry, "getPayrollYearSummary", svc.GetPayrollYearSummary,
 		functions.WithPermission("payrollrun", plugincaps.ActionView), functions.WithReadOnly())
+	// The register names what each person is paid and their tax and insurance
+	// numbers: it needs employeecompensation:view as well.
+	functions.RegisterTyped(registry, "getPayrollRegister", svc.GetPayrollRegister,
+		functions.WithPermission("payrollrun", plugincaps.ActionView), functions.WithReadOnly(), functions.WithWholeCompany())
 	// Asking for a calculated run's approval belongs to whoever calculates
 	// runs; the workflow (approval chain or approval.route) names who decides.
 	functions.RegisterTyped(registry, "submitPayrollRun", func(ctx context.Context, req payrolltypes.PayrollRunRequest) (any, error) {

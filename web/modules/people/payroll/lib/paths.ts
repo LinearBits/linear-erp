@@ -10,6 +10,8 @@ export const TIME_CLOCK_PATH = erpModulePath('hr', 'time-clock');
 export const REMITTANCES_PATH = erpModulePath('payroll', 'remittances');
 export const LIABILITIES_PATH = erpModulePath('payroll', 'liabilities');
 
+export const REGISTER_PATH = erpModulePath('payroll', 'register');
+
 export function runDetailPath(id: string): string {
   return `${erpModulePath('payroll', 'run-detail')}?id=${encodeURIComponent(id)}`;
 }
