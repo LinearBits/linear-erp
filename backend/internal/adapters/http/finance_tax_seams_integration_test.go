@@ -156,3 +156,42 @@ func TestTaxReturnDraftSurvivesThePaymentOfAnEarlierReturn(t *testing.T) {
 		t.Fatalf("February = %+v, want it filed with 14 due", row)
 	}
 }
+
+// Generating a draft again settles the question even when no figure changes:
+// December's late tax stays on February while January is filed a second time.
+func TestTaxReturnDraftGeneratedAgainWithTheSameFiguresIsFiled(t *testing.T) {
+	b := newFinanceBooks(t, permissiveIntegrationAuthPort{})
+	customer := b.create("Customer", map[string]any{"full_name": "VAT Customer"})
+	b.fileReturn("2024-12-01", "2024-12-31")
+	b.issue("2025-01-10", 1000, map[string]any{"customer_id": customer})
+	january := b.fileReturn("2025-01-01", "2025-01-31")
+	b.issue("2024-12-20", 100, map[string]any{"customer_id": customer})
+	february := b.generateReturn("2025-02-01", "2025-02-28")
+	b.wantReturn("February with December's late tax", february, map[string]float64{"adjustment_output_tax": 14, "amount_due": 14})
+	b.mustCall("reopenTaxReport", map[string]any{"id": january, "reason": "checked again"})
+	b.mustCall("submitTaxReport", map[string]any{"id": january})
+	february = b.generateReturn("2025-02-01", "2025-02-28")
+	b.wantReturn("February again", february, map[string]float64{"adjustment_output_tax": 14, "amount_due": 14})
+	b.mustCall("submitTaxReport", map[string]any{"id": february["id"]})
+}
+
+// Late tax is declared once when returns are filed out of order: March took
+// January's, so February, filed after it, has none of it left to declare.
+func TestTaxReturnFiledAfterALaterOneLeavesLateTaxToIt(t *testing.T) {
+	b := newFinanceBooks(t, permissiveIntegrationAuthPort{})
+	customer := b.create("Customer", map[string]any{"full_name": "VAT Customer"})
+	b.issue("2025-01-10", 1000, map[string]any{"customer_id": customer})
+	b.fileReturn("2025-01-01", "2025-01-31")
+	b.issue("2025-01-20", 100, map[string]any{"customer_id": customer})
+	b.issue("2025-02-20", 200, map[string]any{"customer_id": customer})
+	february := b.generateReturn("2025-02-01", "2025-02-28")
+	b.fileReturn("2025-03-01", "2025-03-31")
+	b.wantBalance("March took January's late tax", "2210", "", -154)
+	if _, err := b.call(b.ctx, "submitTaxReport", map[string]any{"id": february["id"]}); !apperr.IsConflict(err) {
+		t.Errorf("filing the February draft that declares it too = %v, want a conflict", err)
+	}
+	b.fileReturn("2025-02-01", "2025-02-28")
+	b.wantBalance("February filed", "2210", "", -182)
+	b.issue("2025-01-25", 50, map[string]any{"customer_id": customer})
+	b.wantReturn("April", b.generateReturn("2025-04-01", "2025-04-30"), map[string]float64{"adjustment_output_tax": 7, "amount_due": 7})
+}

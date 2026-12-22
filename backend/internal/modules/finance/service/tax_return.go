@@ -44,7 +44,7 @@ func (s *DefaultService) SubmitTaxReport(ctx context.Context, req types.TaxRepor
 		if err := s.refuseFiledOverlap(txCtx, resolved, id, period); err != nil {
 			return nil, err
 		}
-		if err := s.refuseStaleAdjustment(txCtx, resolved, report, period); err != nil {
+		if err := s.refuseStaleAdjustment(txCtx, resolved, report); err != nil {
 			return nil, err
 		}
 		decimals, err := s.ledgerDecimals(txCtx, resolved.TenantID, resolved.CompanyID)
@@ -235,8 +235,9 @@ func (s *DefaultService) refuseFiledOverlap(ctx context.Context, resolved tenant
 
 // refuseStaleAdjustment refuses to file a draft that declares tax of an earlier
 // period when that period's return was reopened or filed again after the draft
-// was worked out: the earlier return may declare the same tax itself now.
-func (s *DefaultService) refuseStaleAdjustment(ctx context.Context, resolved tenant.ResolvedScope, report map[string]any, period taxreturn.Period) error {
+// was worked out, or the return of a later period was filed: that return may
+// declare the same tax itself now.
+func (s *DefaultService) refuseStaleAdjustment(ctx context.Context, resolved tenant.ResolvedScope, report map[string]any) error {
 	if conv.ToFloat64(report["adjustment_output_tax"]) == 0 && conv.ToFloat64(report["adjustment_input_tax"]) == 0 {
 		return nil
 	}
@@ -246,7 +247,7 @@ func (s *DefaultService) refuseStaleAdjustment(ctx context.Context, resolved ten
 	}
 	workedOut := conv.ToTime(report["updated_at"])
 	for _, other := range reports {
-		if !taxReportPeriod(other).End.Before(period.Start) || conv.ToInt(other["times_filed"]) == 0 {
+		if crud.Stringify(other["id"]) == crud.Stringify(report["id"]) || conv.ToInt(other["times_filed"]) == 0 {
 			continue
 		}
 		changed := conv.ToTime(other["submitted_at"])

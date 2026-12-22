@@ -21,8 +21,10 @@ import (
 // voided in its own month. No return shows it otherwise, so the return
 // starting on start declares it. It is what the ledger holds for the earlier
 // filed periods less what their returns declared, which a later return's own
-// adjustments are part of, so each late posting is declared once. Returns
-// filed before settlements were booked declare nothing here and are left out.
+// adjustments are part of, so each late posting is declared once. A return
+// filed after one of a later period declares none: that one took what there
+// was, and the next takes what has come since. Returns filed before
+// settlements were booked declare nothing here and are left out.
 // The ledger is read on the accounts those returns were settled on as well as
 // on today's: after a change of tax account the earlier tax is still on the old.
 func (s *DefaultReportService) earlierPeriodAdjustments(ctx context.Context, resolved tenant.ResolvedScope, start time.Time, decimals int) (output, input float64, err error) {
@@ -36,17 +38,23 @@ func (s *DefaultReportService) earlierPeriodAdjustments(ctx context.Context, res
 	for offset := int32(0); ; offset += pageSize {
 		rows, _, err := s.repo.List(ctx, "TaxReport", map[string]any{
 			"tenant_id": resolved.TenantID, "company_id": resolved.CompanyID,
-			"period_end": map[string]any{"$lt": start.Format(time.DateOnly)},
 			"deleted_at": nil, "__skip_total": true,
 		}, pageSize, offset)
 		if err != nil {
-			return 0, 0, fmt.Errorf("list earlier tax reports: %w", err)
+			return 0, 0, fmt.Errorf("list tax reports: %w", err)
 		}
 		for _, row := range rows {
 			if conv.ToTime(row["submitted_at"]).IsZero() {
 				continue
 			}
-			periods = append(periods, taxreturn.Period{Start: taxreturn.Day(conv.ToTime(row["period_start"])), End: taxreturn.Day(conv.ToTime(row["period_end"]))})
+			period := taxreturn.Period{Start: taxreturn.Day(conv.ToTime(row["period_start"])), End: taxreturn.Day(conv.ToTime(row["period_end"]))}
+			if period.Start.After(start) {
+				return 0, 0, nil
+			}
+			if !period.End.Before(start) {
+				continue
+			}
+			periods = append(periods, period)
 			output -= conv.ToFloat64(row["output_tax_due"])
 			input -= conv.ToFloat64(row["input_tax_due"])
 			settled, err := conv.JSONObject(row["raw_payload"])
