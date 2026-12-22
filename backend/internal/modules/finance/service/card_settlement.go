@@ -178,7 +178,11 @@ func (s *DefaultService) repeatedSettlement(ctx context.Context, scope tenant.Re
 	if err != nil {
 		return nil, err
 	}
-	if existing.Kind != types.FundTransferKindCardSettlement ||
+	same, err := namesAccount(ctx, s.Repo(), payout.ToAccountID, existing.ToAccountID)
+	if err != nil {
+		return nil, err
+	}
+	if !same || existing.Kind != types.FundTransferKindCardSettlement ||
 		money.ToMinor(existing.Amount, decimals) != money.ToMinor(payout.Amount, decimals) {
 		return nil, apperr.Conflict("idempotency_key already belongs to a different transfer")
 	}

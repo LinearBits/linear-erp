@@ -235,6 +235,13 @@ func TestSettleCardClearing(t *testing.T) {
 	if rec = f.reconciliation("1010", "2026-03-01", "2026-03-31"); rec.UnmatchedStatement != 926.25 || rec.UnmatchedLedger != 1000 {
 		t.Fatalf("after voiding = %+v", rec)
 	}
+	byHand := map[string]any{"bank_account_id": "1010", "received_amount": 65, "date": "2026-03-05", "ledger_ids": []string{later}, "idempotency_key": "by-hand"}
+	f.must("settle into the bank", f.call(f.ctx, "settleCardClearing", byHand, &trf))
+	byHand["bank_account_id"] = "1000"
+	if err := f.call(f.ctx, "settleCardClearing", byHand, nil); !apperr.IsConflict(err) {
+		t.Fatalf("the key of a payout into another account: %v", err)
+	}
+	f.must("void", f.call(f.ctx, "voidFundTransfer", map[string]any{"transfer_id": trf.ID, "reason": "a test of the key"}, nil))
 	settle["idempotency_key"] = "payout-3"
 	won := 0
 	for _, err := range f.atOnce(3, func(i int) error {
