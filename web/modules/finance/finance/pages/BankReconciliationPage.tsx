@@ -1,13 +1,24 @@
 import { useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   BookOpenTextIcon,
   CheckCheckIcon,
   CreditCardIcon,
   FileUpIcon,
   LandmarkIcon,
+  StampIcon,
   Trash2Icon,
 } from 'lucide-react';
-import { Btn, cn, ConfirmDialog, Field, INPUT_CLS } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  chromeText,
+  cn,
+  ConfirmDialog,
+  Field,
+  focusRing,
+  INPUT_CLS,
+} from '@linearbits/sdk/ui';
+import { dayMediumLabel } from '@erp/kit/days';
 import { countOf, formatMoney } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
@@ -23,6 +34,7 @@ import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { Segments } from '@erp/components/Segments';
 import {
   currencyDecimals,
+  isSignedOff,
   ledgerCandidates,
   reconciliationProgress,
   reconciliationSummary,
@@ -57,7 +69,7 @@ type LineFilter = 'all' | 'unmatched' | 'matched';
 export default function BankReconciliationPage() {
   const can = useErpCan();
   const currency = useErpCurrency();
-  const company = useErpCompany();
+  const today = companyDay(useErpCompany()?.timezone);
   const decimals = currencyDecimals(currency);
   const money = (value: number) => formatMoney(value, currency);
   const [params, setParam] = useUrlParams();
@@ -141,6 +153,7 @@ export default function BankReconciliationPage() {
               stillOpen(picks[line.id]) ?? stillOpen(suggested) ?? candidates[0]?.ledger_id ?? ''
             }
             pending={busy.has(line.id)}
+            signedOff={isSignedOff(data, line)}
             canWrite={canWrite}
             money={money}
             onPick={(ledgerId) => setPicks((p) => ({ ...p, [line.id]: ledgerId }))}
@@ -158,7 +171,9 @@ export default function BankReconciliationPage() {
   const tilesLoading = recon.loading && !data;
   const accountName = accountLabel(account);
   const cardPayouts = account?.['account_type'] === 'asset';
-  const unmatchedIds = (data?.statement_lines ?? []).filter((l) => !l.ledger_id).map((l) => l.id);
+  const unmatchedIds = (data?.statement_lines ?? [])
+    .filter((l) => !l.ledger_id && !isSignedOff(data, l))
+    .map((l) => l.id);
   const query = new URLSearchParams(params);
   query.set('account', accountId);
   if (range) {
@@ -202,6 +217,18 @@ export default function BankReconciliationPage() {
                 </Btn>
               )}
             </>
+          )}
+          {canWrite && accountId && (
+            <ButtonLink
+              to={financePath('bank-sign-off', {
+                account: accountId,
+                from: range?.from,
+                date: range ? (range.to < today ? range.to : today) : undefined,
+              })}
+              icon={<StampIcon className="size-3.5" />}
+            >
+              Sign off
+            </ButtonLink>
           )}
           {data && (
             <ReportCsvButton
@@ -272,6 +299,20 @@ export default function BankReconciliationPage() {
               }
             />
             <PeriodControls period={period} withCompare={false} />
+            {data?.signed_off_to && (
+              <p className={cn(chromeText.xs, 'm-0 text-ink3')}>
+                Signed off to {dayMediumLabel(data.signed_off_to)}.{' '}
+                <Link
+                  to={financePath('bank-sign-offs')}
+                  className={cn(
+                    focusRing,
+                    'rounded font-medium text-[var(--eh-ink)] hover:underline',
+                  )}
+                >
+                  Signed-off statements
+                </Link>
+              </p>
+            )}
           </ErpStack>
 
           {actions.parseError && <Notice>{actions.parseError}</Notice>}
@@ -438,7 +479,7 @@ export default function BankReconciliationPage() {
           accountId={accountId}
           open={openLines}
           cardPayouts={cardPayouts}
-          today={companyDay(company?.timezone)}
+          today={today}
           decimals={decimals}
           money={money}
           query={query.toString()}

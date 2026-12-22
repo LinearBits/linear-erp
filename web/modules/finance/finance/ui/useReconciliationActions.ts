@@ -117,14 +117,22 @@ export function useReconciliationActions({
     if (!preview || !accountId) return;
     setImporting(true);
     try {
-      const result = await callErpFunction<{ imported?: number; skipped?: number }>(
-        'importBankStatement',
-        { account_id: accountId, lines: preview.lines },
-      );
+      const result = await callErpFunction<{
+        imported?: number;
+        skipped?: number;
+        signed_off?: number;
+      }>('importBankStatement', { account_id: accountId, lines: preview.lines });
       const imported = Number(result.imported) || 0;
       const skipped = Number(result.skipped) || 0;
+      const signedOff = Number(result.signed_off) || 0;
       toast.push(
-        `${countOf(imported, 'line')} imported${skipped ? `, ${formatCount(skipped)} already there` : ''}`,
+        [
+          `${countOf(imported, 'line')} imported`,
+          skipped ? `${formatCount(skipped)} already there` : '',
+          signedOff ? `${formatCount(signedOff)} left out of a signed-off period` : '',
+        ]
+          .filter(Boolean)
+          .join(', '),
         'success',
       );
       const days = preview.lines.map((l) => l.date).sort();

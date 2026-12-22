@@ -26,6 +26,7 @@ import { useRetryKey } from './useRetryKey';
 export const TRANSFER_INVALIDATES = [
   'entity:FundTransfer:',
   'fn:getBankReconciliation:',
+  'fn:getBankSignOff:',
   ...LEDGER_CACHES,
 ] as const;
 

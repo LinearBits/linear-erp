@@ -112,6 +112,7 @@ describe('busy finance buttons keep focus', () => {
         suggested={undefined}
         picked=""
         pending
+        signedOff={false}
         canWrite
         money={money}
         onPick={() => undefined}

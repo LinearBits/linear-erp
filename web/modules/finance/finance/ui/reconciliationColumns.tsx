@@ -160,6 +160,7 @@ export function MatchCell({
   suggested,
   picked,
   pending,
+  signedOff,
   canWrite,
   money,
   onPick,
@@ -172,6 +173,8 @@ export function MatchCell({
   readonly suggested: string | undefined;
   readonly picked: string;
   readonly pending: boolean;
+  /** Its statement is signed off, so its match cannot change. */
+  readonly signedOff: boolean;
   readonly canWrite: boolean;
   readonly money: (value: number) => string;
   readonly onPick: (ledgerId: string) => void;
@@ -184,10 +187,10 @@ export function MatchCell({
     return (
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <Chip tone="good" icon={null}>
-          Matched
+          {signedOff ? 'Signed off' : 'Matched'}
         </Chip>
         <MatchedJournals line={line} />
-        {canWrite && (
+        {canWrite && !signedOff && (
           <Btn
             size="xs"
             variant="quiet"
@@ -201,6 +204,11 @@ export function MatchCell({
           </Btn>
         )}
       </span>
+    );
+  }
+  if (signedOff) {
+    return (
+      <span className={cn(chromeText.xs, 'text-ink3')}>Before the first signed-off statement</span>
     );
   }
   const more = (label: string) => (

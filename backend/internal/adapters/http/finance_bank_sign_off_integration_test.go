@@ -77,6 +77,12 @@ func TestBankSignOffChain(t *testing.T) {
 		t.Fatalf("completed = %+v, again %+v", march, again)
 	}
 
+	record, err := f.crud.Get(f.ctx, "BankSignOff", march.ID)
+	f.must("open the record", err)
+	if lines, ok := record["outstanding"].([]any); !ok || len(lines) != 3 {
+		t.Fatalf("the record's outstanding lines = %T %v", record["outstanding"], record["outstanding"])
+	}
+
 	// Signed off: its lines stay as they are.
 	for name, err := range map[string]error{
 		"unmatch":                 f.call(f.ctx, "unmatchBankStatementLine", map[string]any{"statement_line_id": lines[0]}, nil),

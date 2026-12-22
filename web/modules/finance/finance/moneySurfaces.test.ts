@@ -15,7 +15,8 @@ vi.mock('@erp-platform/api/client', () => ({
 }));
 
 import { journalsSurface } from './ledgerSurfaces';
-import { billsSurface, paymentsSurface, transfersSurface } from './moneySurfaces';
+import { signOffsSurface, transfersSurface } from './cashSurfaces';
+import { billsSurface, paymentsSurface } from './moneySurfaces';
 
 const ctx = { now: new Date('2026-12-13T10:00:00Z') };
 
@@ -102,5 +103,18 @@ describe('transfersSurface', () => {
     });
     expect(transfersSurface.allowEdit).toBeFalsy();
     expect(transfersSurface.allowDelete).toBeFalsy();
+  });
+});
+
+describe('signOffsSurface', () => {
+  it('reopens a completed statement with a reason, and offers no edit', async () => {
+    expect(action(signOffsSurface, 'reopen').from).toEqual(['completed']);
+    await action(signOffsSurface, 'reopen').run({ id: 'b1' }, { reason: 'Wrong match' });
+    expect(client.call).toHaveBeenCalledWith('reopenBankSignOff', {
+      sign_off_id: 'b1',
+      reason: 'Wrong match',
+    });
+    expect(signOffsSurface.allowEdit).toBeFalsy();
+    expect(signOffsSurface.allowDelete).toBeFalsy();
   });
 });

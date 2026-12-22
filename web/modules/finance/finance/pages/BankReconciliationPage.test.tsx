@@ -210,7 +210,7 @@ describe('Bank reconciliation', () => {
     mocks.call.mockRejectedValueOnce(new Error('Offline'));
     fireEvent.click(sheet().getByRole('button', { name: 'Record payout' }));
     expect(await sheet().findByText('Offline')).toBeTruthy();
-    fireEvent.click(sheet().getByRole('button', { name: 'Record payout' }));
+    fireEvent.click(await sheet().findByRole('button', { name: 'Record payout' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     const [first, second] = mocks.call.mock.calls.map(([, args]) => args);
     expect(first).toMatchObject({ statement_line_id: 's1', ledger_ids: ['c1', 'c2', 'refund'] });
@@ -283,6 +283,25 @@ describe('Bank reconciliation', () => {
       expect(mocks.call).toHaveBeenCalledWith('removeBankStatementLines', {
         statement_line_ids: ['s1', 's2'],
       }),
+    );
+  });
+
+  it('leaves the lines of a signed-off statement alone', () => {
+    reconciliation({
+      signed_off_to: '2026-11-04',
+      statement_lines: [
+        statement('s1', 5, { ledger_id: 'a' }),
+        statement('s2', 6),
+        statement('s3', 7, { statement_date: '2026-11-05T00:00:00Z' }),
+      ],
+    });
+    open('/?account=bank&from=2026-11-01&to=2026-11-30');
+    const lines = within(screen.getByRole('table', { name: 'Statement lines' }));
+    expect(lines.getByText('Signed off')).toBeTruthy();
+    expect(lines.queryByRole('button', { name: /Unmatch/ })).toBeNull();
+    expect(lines.getAllByRole('button', { name: /^Match or post/ })).toHaveLength(1);
+    expect(screen.getByRole('link', { name: 'Sign off' }).getAttribute('href')).toContain(
+      '/erp/finance/bank-sign-off?account=bank&from=2026-11-01&date=2026-11-30',
     );
   });
 

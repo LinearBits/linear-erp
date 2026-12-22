@@ -66,6 +66,16 @@ export interface BankReconciliation {
   readonly statement_total: number;
   readonly unmatched_statement: number;
   readonly unmatched_ledger: number;
+  /** The day the account's statements are signed off to; lines up to it cannot change. */
+  readonly signed_off_to?: string | undefined;
+}
+
+/** The line belongs to a statement that is signed off. */
+export function isSignedOff(
+  data: Pick<BankReconciliation, 'signed_off_to'> | null | undefined,
+  line: Pick<BankStatementLine, 'statement_date'>,
+): boolean {
+  return Boolean(data?.signed_off_to && line.statement_date.slice(0, 10) <= data.signed_off_to);
 }
 
 /** Splits CSV text (comma or semicolon, quoted cells, CRLF) into rows of cells. */
