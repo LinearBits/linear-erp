@@ -518,7 +518,7 @@
           "Functions"
         ],
         "summary": "Invoke registered function",
-        "description": "Invokes a registered server function by name. The URL path sets `functionName` (see [HandleInvoke](https://github.com/linearbits/erp)). The JSON request body is the function payload. Requires `Content-Type: application/json`.\n\n**Registered function names (from codebase scan):**\n\n- `acceptInvitation`\n- `acknowledgePerformanceReview`\n- `acquireAsset`\n- `activateContract`\n- `activateDepreciationSchedule`\n- `activateMembership`\n- `activateSubscription`\n- `activateVendor`\n- `adjustLeaveBalance`\n- `adjustRegisterCash`\n- `adjustStock`\n- `allocateLandedCosts`\n- `allocatePayment`\n- `applyCreditNote`\n- `applyPaymentToOpenInvoices`\n- `applyPromotions`\n- `approveBudget`\n- `approveBudgetLine`\n- `approveCommissionEntries`\n- `approveExpense`\n- `approveLeaveRequest`\n- `approvePayrollRun`\n- `approvePerformanceReview`\n- `approvePurchaseOrder`\n- `approveRmaRequest`\n- `approveRoleChange`\n- `approveStockCount`\n- `approveTaxReport`\n- `approveTimesheet`\n- `assignDashboardToRole`\n- `assignSuperAdmin`\n- `assignTenantAdmin`\n- `assignUserRole`\n- `assignUserRoles`\n- `awardRfq`\n- `bulkUpdateProducts`\n- `bulkUpdateUserRoles`\n- `calculateCommission`\n- `calculateLoyaltyPoints`\n- `cancelBooking`\n- `cancelEvent`\n- `cancelExpense`\n- `cancelLeaveRequest`\n- `cancelPayrollRun`\n- `cancelPromotion`\n- `cancelReservation`\n- `cancelSchedule`\n- `cancelShift`\n- `cancelStockCount`\n- `cancelStockTransfer`\n- `cancelSubscription`\n- `cancelTrainingEnrollment`\n- `changeEmployeePIN`\n- `checkRoleSwitchRateLimit`\n- `checkSaleApproval`\n- `checkSchedule`\n- `checkTenantHostAvailability`\n- `claimPosRemoteApproval`\n- `clockAttendance`\n- `closeBudget`\n- `closeFiscalPeriod`\n- `closeSupportCase`\n- `closeTicket`\n- `completeBankSignOff`\n- `completeEvent`\n- `completeTrainingEnrollment`\n- `confirmBooking`\n- `confirmReservation`\n- `convertCurrency`\n- `convertQuotation`\n- `createCustomRole`\n- `createLeaveRequest`\n- `createStockCount`\n- `createStockTransfer`\n- `createUserWithDetails`\n- `decideApprovalRequest`\n- `decidePosRemoteApproval`\n- `deleteCustomRole`\n- `deleteTenantSsoConfig`\n- `deleteTenantWorkspace`\n- `deleteUser`\n- `deleteWebhook`\n- `deleteWidgetInstance`\n- `depositStoreCredit`\n- `discardOfflineSale`\n- `discardOpeningBalances`\n- `disposeAsset`\n- `documentLocking`\n- `duplicateVariant`\n- `edgeFunctionsInvoke`\n- `emailPurchaseOrder`\n- `emailSaleReceipt`\n- `emailSalesDocument`\n- `escalateSupportCase`\n- `escalateTicket`\n- `evaluateDiscountApproval`\n- `evaluateOverringPolicy`\n- `evaluatePosCheckoutValidate`\n- `evaluatePosReturnPolicy`\n- `evaluatePosSessionClosePolicy`\n- `evaluatePosSessionOpenPolicy`\n- `executeWorkflow`\n- `expirePromotion`\n- `findShiftCover`\n- `generateTaxReport`\n- `getAPAgingReport`\n- `getARAgingReport`\n- `getBalanceSheet`\n- `getBankReconciliation`\n- `getBankSignOff`\n- `getBatchTrace`\n- `getBillMatching`\n- `getBudgetVsActual`\n- `getCOGSReport`\n- `getCashFlow`\n- `getCashForecast`\n- `getCollectionsWorklist`\n- `getCustomRolePermissions`\n- `getCustomer`\n- `getCustomerInsights`\n- `getCustomerStatement`\n- `getDashboardData`\n- `getDashboardSales`\n- `getFinanceMetrics`\n- `getForecastOutlook`\n- `getHRSettings`\n- `getInventoryHubStats`\n- `getInventoryValuation`\n- `getInvoiceMetrics`\n- `getJournalSchedules`\n- `getKPIMetrics`\n- `getLeaveReviewDetails`\n- `getLedgerAnomalies`\n- `getLowStockItems`\n- `getModuleSettings`\n- `getMyApprovalRequests`\n- `getMyAttendance`\n- `getMyEmployeeProfile`\n- `getMyLeave`\n- `getMyPayslips`\n- `getMyReviews`\n- `getMySessions`\n- `getMyShifts`\n- `getMyTraining`\n- `getOpenItems`\n- `getOpeningBalances`\n- `getOrderPromising`\n- `getPayrollBankFile`\n- `getPayrollYearSummary`\n- `getPendingApprovals`\n- `getPendingTimesheetApprovalIds`\n- `getPerformanceReviewActor`\n- `getPlatformAccessRows`\n- `getPlatformAuditLogs`\n- `getPlatformIntegrationStatus`\n- `getPlatformTenants`\n- `getPlatformUsers`\n- `getPosFeatureSwitches`\n- `getPosInitData`\n- `getPosTerminalConfig`\n- `getPosUsers`\n- `getPostingAccounts`\n- `getProductNavigation`\n- `getProductQuickStats`\n- `getProductVariants`\n- `getProfitLoss`\n- `getPurchaseOrderApproveOutcomes`\n- `getPurchaseOrderMetrics`\n- `getQuotationMetrics`\n- `getRecentSales`\n- `getRefundableCredit`\n- `getReturnMetrics`\n- `getSaleExchangeCredit`\n- `getSaleReceipt`\n- `getSaleTaxRates`\n- `getSalesAnalytics`\n- `getSalesOrderMetrics`\n- `getSellableTracking`\n- `getSessions`\n- `getSetupAdminEligibility`\n- `getShopDashboard`\n- `getShopSetupStatus`\n- `getStockValueAsOf`\n- `getSubledgerReconciliation`\n- `getSystemHealth`\n- `getTaxSummary`\n- `getTenantSsoConfig`\n- `getTenantWorkspacePolicies`\n- `getTopProducts`\n- `getTransactionReport`\n- `getTrialBalance`\n- `getUnsettledCardSales`\n- `getUser`\n- `getUserCompanies`\n- `getUserRoles`\n- `getUsers`\n- `getVendorScorecards`\n- `getWarehouseStock`\n- `getWebhookLogs`\n- `getWorkflowSettingsInfo`\n- `hireApplicant`\n- `importBankStatement`\n- `importVariantsFromCsv`\n- `invoiceSalesOrder`\n- `issueCreditNote`\n- `issueGoodwillStoreCredit`\n- `issueTicket`\n- `launchPromotion`\n- `listAssignableMembers`\n- `listBatchStock`\n- `listCompanyUserSessions`\n- `listDashboardTemplates`\n- `listDeadLetterLogs`\n- `listInteractions`\n- `listMentionableMembers`\n- `listPendingRefunds`\n- `listPendingSaleJournals`\n- `listReportDatasets`\n- `listReportFieldValues`\n- `listRoleAssignments`\n- `listUserAccessSummaries`\n- `listWebhooks`\n- `listWidgetInstances`\n- `listWidgetTypes`\n- `lockBudgetLine`\n- `lockFiscalPeriod`\n- `logInteraction`\n- `lookupBarcode`\n- `markCommissionEntriesPaid`\n- `markNoShow`\n- `markPendingRefundManual`\n- `markReservationNoShow`\n- `matchBankStatementLine`\n- `matchBankStatementLines`\n- `module_background_start`\n- `module_shutdown`\n- `openPosSession`\n- `pausePromotion`\n- `pauseSubscription`\n- `payPayrollRun`\n- `payTaxReturn`\n- `payoutTips`\n- `planReplenishment`\n- `platformDeleteTenant`\n- `platformListPlans`\n- `platformRunJob`\n- `platformSavePlan`\n- `platformSetTenantActive`\n- `postDepreciationEntry`\n- `postJournal`\n- `postOpeningBalances`\n- `previewCreditNote`\n- `previewLeaveRequest`\n- `previewReceiptTemplate`\n- `printSaleReceipt`\n- `processPayroll`\n- `processReturn`\n- `processSaleTransaction`\n- `processVoidTransaction`\n- `productEditHistory`\n- `provisionNewTenant`\n- `publicRegisterCustomer`\n- `publishEvent`\n- `publishForecast`\n- `publishSchedule`\n- `queryWidgetData`\n- `queryWidgetsData`\n- `quickReceive`\n- `receivePurchaseOrder`\n- `receiveStockTransfer`\n- `recordPaidExpense`\n- `recordPettyCashExpense`\n- `recordPosProductClick`\n- `redeemReward`\n- `redeemTicket`\n- `refundCredit`\n- `refundExchangeCredit`\n- `registerWebhook`\n- `reimburseExpense`\n- `rejectExpense`\n- `rejectLeaveRequest`\n- `rejectPerformanceReview`\n- `rejectRmaRequest`\n- `rejectTimesheet`\n- `releaseStockReservation`\n- `remitPayrollLiability`\n- `removeBankStatementLines`\n- `reopenBankSignOff`\n- `reopenFiscalPeriod`\n- `reopenTaxReport`\n- `requestPasswordReset`\n- `requestPosRemoteApproval`\n- `resendVerificationEmail`\n- `reserveStock`\n- `resetPasswordWithToken`\n- `resetUserMFA`\n- `resetUserPassword`\n- `resolveBulkPrices`\n- `resolveDashboardForUser`\n- `resolveOfflineReturn`\n- `resolvePosRegisterContext`\n- `resolvePrice`\n- `resolveSupportCase`\n- `resolveTicket`\n- `resumePromotion`\n- `resumeSubscription`\n- `retryDeadLetter`\n- `retryPendingSaleJournals`\n- `revalueForeignCurrency`\n- `reverseJournal`\n- `reverseLandedCost`\n- `reverseOpeningBalances`\n- `reversePayrollRun`\n- `reverseTaxPayment`\n- `revokeUserRole`\n- `revokeUserRoles`\n- `revokeUserSessions`\n- `runDepreciation`\n- `runReport`\n- `saveDashboardTemplate`\n- `saveModuleSettings`\n- `saveOpeningBalances`\n- `saveWidgetInstance`\n- `scheduleEvent`\n- `seedChartOfAccounts`\n- `sendPasswordResetEmail`\n- `sendTestWebhook`\n- `sessionOperations`\n- `setBatchHold`\n- `setJournalRecurrence`\n- `setJournalReversalDate`\n- `setPosFeatureSwitches`\n- `setPostingAccount`\n- `setWorkflowRuleSwitches`\n- `settleCardClearing`\n- `settleCustomerDue`\n- `setupAdmin`\n- `shipStockTransfer`\n- `startEvent`\n- `startMyTrainingEnrollment`\n- `startTrainingEnrollment`\n- `stopJournalRecurrence`\n- `submitExpenseForApproval`\n- `submitPayrollRun`\n- `submitPerformanceReview`\n- `submitRmaRequest`\n- `submitTaxReport`\n- `submitTimesheet`\n- `suspendMembership`\n- `suspendVendor`\n- `terminateBenefitEnrollment`\n- `terminateContract`\n- `trackSession`\n- `trainForecastModel`\n- `transferFunds`\n- `unmatchBankStatementLine`\n- `updateCustomRolePermissions`\n- `updateHRSettings`\n- `updateMyEmployeeProfile`\n- `updateTenantSsoConfig`\n- `updateTenantWorkspacePolicies`\n- `updateUser`\n- `updateUserRoleAssignment`\n- `updateWebhook`\n- `validateBarcodesUnique`\n- `validateInvitationToken`\n- `validatePermission`\n- `validateReturn`\n- `validateRoleSwitch`\n- `validateSecurityAction`\n- `verifyEmail`\n- `verifyEmployeePIN`\n- `verifyManagerCredentials`\n- `voidCommissionEntries`\n- `voidFundTransfer`\n- `voidPaymentAccounting`\n- `voidTicket`",
+        "description": "Invokes a registered server function by name. The URL path sets `functionName` (see [HandleInvoke](https://github.com/linearbits/erp)). The JSON request body is the function payload. Requires `Content-Type: application/json`.\n\n**Registered function names (from codebase scan):**\n\n- `acceptInvitation`\n- `acknowledgePerformanceReview`\n- `acquireAsset`\n- `activateContract`\n- `activateDepreciationSchedule`\n- `activateMembership`\n- `activateSubscription`\n- `activateVendor`\n- `adjustLeaveBalance`\n- `adjustRegisterCash`\n- `adjustStock`\n- `allocateLandedCosts`\n- `allocatePayment`\n- `applyCreditNote`\n- `applyPaymentToOpenInvoices`\n- `applyPromotions`\n- `approveBudget`\n- `approveBudgetLine`\n- `approveCommissionEntries`\n- `approveEmployeeLoan`\n- `approveExpense`\n- `approveLeaveRequest`\n- `approvePayrollPayItems`\n- `approvePayrollRun`\n- `approvePerformanceReview`\n- `approvePurchaseOrder`\n- `approveRmaRequest`\n- `approveRoleChange`\n- `approveStockCount`\n- `approveTaxReport`\n- `approveTimesheet`\n- `assignDashboardToRole`\n- `assignSuperAdmin`\n- `assignTenantAdmin`\n- `assignUserRole`\n- `assignUserRoles`\n- `awardRfq`\n- `bulkUpdateProducts`\n- `bulkUpdateUserRoles`\n- `calculateCommission`\n- `calculateLoyaltyPoints`\n- `cancelBooking`\n- `cancelEmployeeLoan`\n- `cancelEvent`\n- `cancelExpense`\n- `cancelLeaveRequest`\n- `cancelPayrollPayItem`\n- `cancelPayrollRun`\n- `cancelPromotion`\n- `cancelReservation`\n- `cancelSchedule`\n- `cancelShift`\n- `cancelStockCount`\n- `cancelStockTransfer`\n- `cancelSubscription`\n- `cancelTrainingEnrollment`\n- `changeEmployeePIN`\n- `changePayrollBookingDate`\n- `checkRoleSwitchRateLimit`\n- `checkSaleApproval`\n- `checkSchedule`\n- `checkTenantHostAvailability`\n- `claimPosRemoteApproval`\n- `clockAttendance`\n- `closeBudget`\n- `closeFiscalPeriod`\n- `closeSupportCase`\n- `closeTicket`\n- `completeBankSignOff`\n- `completeEvent`\n- `completeTrainingEnrollment`\n- `confirmBooking`\n- `confirmReservation`\n- `convertCurrency`\n- `convertQuotation`\n- `correctPaidHours`\n- `createCustomRole`\n- `createLeaveRequest`\n- `createStockCount`\n- `createStockTransfer`\n- `createUserWithDetails`\n- `decideApprovalRequest`\n- `decidePosRemoteApproval`\n- `deleteCustomRole`\n- `deleteTenantSsoConfig`\n- `deleteTenantWorkspace`\n- `deleteUser`\n- `deleteWebhook`\n- `deleteWidgetInstance`\n- `depositStoreCredit`\n- `discardOfflineSale`\n- `discardOpeningBalances`\n- `disposeAsset`\n- `documentLocking`\n- `duplicateVariant`\n- `edgeFunctionsInvoke`\n- `emailPurchaseOrder`\n- `emailSaleReceipt`\n- `emailSalesDocument`\n- `escalateSupportCase`\n- `escalateTicket`\n- `evaluateDiscountApproval`\n- `evaluateOverringPolicy`\n- `evaluatePosCheckoutValidate`\n- `evaluatePosReturnPolicy`\n- `evaluatePosSessionClosePolicy`\n- `evaluatePosSessionOpenPolicy`\n- `executeWorkflow`\n- `expirePromotion`\n- `findShiftCover`\n- `generateTaxReport`\n- `getAPAgingReport`\n- `getARAgingReport`\n- `getAttendanceNotOnTimesheet`\n- `getBalanceSheet`\n- `getBankReconciliation`\n- `getBankSignOff`\n- `getBatchTrace`\n- `getBillMatching`\n- `getBudgetVsActual`\n- `getCOGSReport`\n- `getCashFlow`\n- `getCashForecast`\n- `getCollectionsWorklist`\n- `getCustomRolePermissions`\n- `getCustomer`\n- `getCustomerInsights`\n- `getCustomerStatement`\n- `getDashboardData`\n- `getDashboardSales`\n- `getFinanceMetrics`\n- `getForecastOutlook`\n- `getHRSettings`\n- `getInventoryHubStats`\n- `getInventoryValuation`\n- `getInvoiceMetrics`\n- `getJournalSchedules`\n- `getKPIMetrics`\n- `getLeaveReviewDetails`\n- `getLedgerAnomalies`\n- `getLowStockItems`\n- `getModuleSettings`\n- `getMyApprovalRequests`\n- `getMyAttendance`\n- `getMyEmployeeProfile`\n- `getMyLeave`\n- `getMyLoans`\n- `getMyPayslips`\n- `getMyReviews`\n- `getMySessions`\n- `getMyShifts`\n- `getMyTraining`\n- `getOpenItems`\n- `getOpeningBalances`\n- `getOrderPromising`\n- `getPaidHours`\n- `getPayrollBankFile`\n- `getPayrollYearSummary`\n- `getPendingApprovals`\n- `getPendingTimesheetApprovalIds`\n- `getPerformanceReviewActor`\n- `getPlatformAccessRows`\n- `getPlatformAuditLogs`\n- `getPlatformIntegrationStatus`\n- `getPlatformTenants`\n- `getPlatformUsers`\n- `getPosFeatureSwitches`\n- `getPosInitData`\n- `getPosTerminalConfig`\n- `getPosUsers`\n- `getPostingAccounts`\n- `getProductNavigation`\n- `getProductQuickStats`\n- `getProductVariants`\n- `getProfitLoss`\n- `getPurchaseOrderApproveOutcomes`\n- `getPurchaseOrderMetrics`\n- `getQuotationMetrics`\n- `getRecentSales`\n- `getRefundableCredit`\n- `getReturnMetrics`\n- `getSaleExchangeCredit`\n- `getSaleReceipt`\n- `getSaleTaxRates`\n- `getSalesAnalytics`\n- `getSalesOrderMetrics`\n- `getSellableTracking`\n- `getSessions`\n- `getSetupAdminEligibility`\n- `getShopDashboard`\n- `getShopSetupStatus`\n- `getStockValueAsOf`\n- `getSubledgerReconciliation`\n- `getSystemHealth`\n- `getTaxSummary`\n- `getTenantSsoConfig`\n- `getTenantWorkspacePolicies`\n- `getTopProducts`\n- `getTransactionReport`\n- `getTrialBalance`\n- `getUnsettledCardSales`\n- `getUser`\n- `getUserCompanies`\n- `getUserRoles`\n- `getUsers`\n- `getVendorScorecards`\n- `getWarehouseStock`\n- `getWebhookLogs`\n- `getWorkflowSettingsInfo`\n- `hireApplicant`\n- `importBankStatement`\n- `importPayrollPayItems`\n- `importVariantsFromCsv`\n- `invoiceSalesOrder`\n- `issueCreditNote`\n- `issueGoodwillStoreCredit`\n- `issueTicket`\n- `launchPromotion`\n- `listAssignableMembers`\n- `listBatchStock`\n- `listCompanyUserSessions`\n- `listDashboardTemplates`\n- `listDeadLetterLogs`\n- `listInteractions`\n- `listMentionableMembers`\n- `listPendingRefunds`\n- `listPendingSaleJournals`\n- `listReportDatasets`\n- `listReportFieldValues`\n- `listRoleAssignments`\n- `listUserAccessSummaries`\n- `listWebhooks`\n- `listWidgetInstances`\n- `listWidgetTypes`\n- `lockBudgetLine`\n- `lockFiscalPeriod`\n- `logInteraction`\n- `lookupBarcode`\n- `markCommissionEntriesPaid`\n- `markNoShow`\n- `markPayslipPaymentFailed`\n- `markPendingRefundManual`\n- `markReservationNoShow`\n- `matchBankStatementLine`\n- `matchBankStatementLines`\n- `module_background_start`\n- `module_shutdown`\n- `openPosSession`\n- `pausePromotion`\n- `pauseSubscription`\n- `payOutEmployeeLoan`\n- `payPayrollRun`\n- `payTaxReturn`\n- `payoutTips`\n- `planReplenishment`\n- `platformDeleteTenant`\n- `platformListPlans`\n- `platformRunJob`\n- `platformSavePlan`\n- `platformSetTenantActive`\n- `postDepreciationEntry`\n- `postJournal`\n- `postOpeningBalances`\n- `previewCreditNote`\n- `previewLeaveRequest`\n- `previewReceiptTemplate`\n- `printSaleReceipt`\n- `processPayroll`\n- `processReturn`\n- `processSaleTransaction`\n- `processVoidTransaction`\n- `productEditHistory`\n- `provisionNewTenant`\n- `publicRegisterCustomer`\n- `publishEvent`\n- `publishForecast`\n- `publishSchedule`\n- `queryWidgetData`\n- `queryWidgetsData`\n- `quickReceive`\n- `receivePurchaseOrder`\n- `receiveStockTransfer`\n- `recordEmployeeLoanRepayment`\n- `recordPaidExpense`\n- `recordPettyCashExpense`\n- `recordPosProductClick`\n- `redeemReward`\n- `redeemTicket`\n- `refundCredit`\n- `refundExchangeCredit`\n- `registerWebhook`\n- `reimburseExpense`\n- `rejectEmployeeLoan`\n- `rejectExpense`\n- `rejectLeaveRequest`\n- `rejectPerformanceReview`\n- `rejectRmaRequest`\n- `rejectTimesheet`\n- `releaseStockReservation`\n- `remitPayrollLiability`\n- `removeBankStatementLines`\n- `reopenBankSignOff`\n- `reopenFiscalPeriod`\n- `reopenTaxReport`\n- `reopenTimesheet`\n- `requestMyLoan`\n- `requestPasswordReset`\n- `requestPosRemoteApproval`\n- `rescheduleEmployeeLoan`\n- `resendVerificationEmail`\n- `reserveStock`\n- `resetPasswordWithToken`\n- `resetUserMFA`\n- `resetUserPassword`\n- `resolveBulkPrices`\n- `resolveDashboardForUser`\n- `resolveOfflineReturn`\n- `resolvePosRegisterContext`\n- `resolvePrice`\n- `resolveSupportCase`\n- `resolveTicket`\n- `resumePromotion`\n- `resumeSubscription`\n- `retryDeadLetter`\n- `retryPendingSaleJournals`\n- `revalueForeignCurrency`\n- `reverseEmployeeLoanEntry`\n- `reverseJournal`\n- `reverseLandedCost`\n- `reverseOpeningBalances`\n- `reversePayrollRun`\n- `reverseTaxPayment`\n- `revokeUserRole`\n- `revokeUserRoles`\n- `revokeUserSessions`\n- `runDepreciation`\n- `runReport`\n- `saveDashboardTemplate`\n- `saveModuleSettings`\n- `saveOpeningBalances`\n- `saveWidgetInstance`\n- `scheduleEvent`\n- `seedChartOfAccounts`\n- `sendPasswordResetEmail`\n- `sendTestWebhook`\n- `sessionOperations`\n- `setBatchHold`\n- `setJournalRecurrence`\n- `setJournalReversalDate`\n- `setPosFeatureSwitches`\n- `setPostingAccount`\n- `setWorkflowRuleSwitches`\n- `settleCardClearing`\n- `settleCustomerDue`\n- `setupAdmin`\n- `shipStockTransfer`\n- `startEvent`\n- `startMyTrainingEnrollment`\n- `startTrainingEnrollment`\n- `stopJournalRecurrence`\n- `submitExpenseForApproval`\n- `submitPayrollRun`\n- `submitPerformanceReview`\n- `submitRmaRequest`\n- `submitTaxReport`\n- `submitTimesheet`\n- `suspendMembership`\n- `suspendVendor`\n- `terminateBenefitEnrollment`\n- `terminateContract`\n- `trackSession`\n- `trainForecastModel`\n- `transferFunds`\n- `unmatchBankStatementLine`\n- `updateCustomRolePermissions`\n- `updateHRSettings`\n- `updateMyEmployeeProfile`\n- `updateTenantSsoConfig`\n- `updateTenantWorkspacePolicies`\n- `updateUser`\n- `updateUserRoleAssignment`\n- `updateWebhook`\n- `validateBarcodesUnique`\n- `validateInvitationToken`\n- `validatePermission`\n- `validateReturn`\n- `validateRoleSwitch`\n- `validateSecurityAction`\n- `verifyEmail`\n- `verifyEmployeePIN`\n- `verifyManagerCredentials`\n- `voidCommissionEntries`\n- `voidFundTransfer`\n- `voidPaymentAccounting`\n- `voidTicket`\n- `withdrawMyLoanRequest`\n- `writeOffEmployeeLoan`",
         "parameters": [
           {
             "name": "functionName",
@@ -22717,6 +22717,10 @@
             "type": "string",
             "x-ref-entity": "tenant"
           },
+          "timesheet_locked_id": {
+            "type": "string",
+            "x-ref-entity": "timesheet"
+          },
           "updated_at": {
             "format": "date-time",
             "type": "string"
@@ -26826,6 +26830,189 @@
         ],
         "type": "object"
       },
+      "Entity_Employeeloan": {
+        "description": "Entity record for employeeloan",
+        "properties": {
+          "approved_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "approved_by": {
+            "type": "string"
+          },
+          "company_id": {
+            "type": "string",
+            "x-ref-entity": "company"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "created_by_id": {
+            "type": "string"
+          },
+          "decision_note": {
+            "type": "string"
+          },
+          "deleted_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "employee_id": {
+            "type": "string",
+            "x-ref-entity": "employee"
+          },
+          "first_deduction_date": {
+            "format": "date",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "installment_amount": {
+            "type": "number"
+          },
+          "journal_id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "outstanding": {
+            "type": "number"
+          },
+          "paid_out_on": {
+            "format": "date",
+            "type": "string"
+          },
+          "payment_account_id": {
+            "type": "string"
+          },
+          "payment_method": {
+            "type": "string"
+          },
+          "payment_reference": {
+            "type": "string"
+          },
+          "principal": {
+            "type": "number"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "status": {
+            "default": "requested",
+            "enum": [
+              "requested",
+              "approved",
+              "active",
+              "settled",
+              "written_off",
+              "rejected",
+              "cancelled"
+            ],
+            "type": "string"
+          },
+          "tenant_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updated_by_id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "employee_id",
+          "principal",
+          "installment_amount",
+          "first_deduction_date"
+        ],
+        "type": "object"
+      },
+      "Entity_Employeeloanentry": {
+        "description": "Entity record for employeeloanentry",
+        "properties": {
+          "amount": {
+            "type": "number"
+          },
+          "company_id": {
+            "type": "string",
+            "x-ref-entity": "company"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "created_by_id": {
+            "type": "string"
+          },
+          "entry_date": {
+            "format": "date",
+            "type": "string"
+          },
+          "entry_type": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "journal_id": {
+            "type": "string"
+          },
+          "loan_id": {
+            "type": "string",
+            "x-ref-entity": "employeeloan"
+          },
+          "pay_item_id": {
+            "type": "string",
+            "x-ref-entity": "payrollpayitem"
+          },
+          "payment_account_id": {
+            "type": "string"
+          },
+          "payment_method": {
+            "type": "string"
+          },
+          "payroll_run_id": {
+            "type": "string",
+            "x-ref-entity": "payrollrun"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "reverses_entry_id": {
+            "type": "string",
+            "x-ref-entity": "employeeloanentry"
+          },
+          "tenant_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "loan_id",
+          "entry_type",
+          "amount",
+          "entry_date"
+        ],
+        "type": "object"
+      },
       "Entity_Employeesalarycomponent": {
         "description": "Entity record for employeesalarycomponent",
         "properties": {
@@ -26851,6 +27038,10 @@
             "type": "string",
             "x-ref-entity": "employee"
           },
+          "ends_on": {
+            "format": "date",
+            "type": "string"
+          },
           "id": {
             "type": "string"
           },
@@ -26866,6 +27057,10 @@
           "salary_component_id": {
             "type": "string",
             "x-ref-entity": "salarycomponent"
+          },
+          "starts_on": {
+            "format": "date",
+            "type": "string"
           },
           "tenant_id": {
             "format": "uuid",
@@ -30843,6 +31038,271 @@
         ],
         "type": "object"
       },
+      "Entity_Payrollpaidday": {
+        "description": "Entity record for payrollpaidday",
+        "properties": {
+          "amount": {
+            "type": "number"
+          },
+          "company_id": {
+            "type": "string",
+            "x-ref-entity": "company"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "employee_id": {
+            "type": "string",
+            "x-ref-entity": "employee"
+          },
+          "hours": {
+            "type": "number"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "leave_request_id": {
+            "type": "string",
+            "x-ref-entity": "leaverequest"
+          },
+          "paid_day": {
+            "format": "date",
+            "type": "string"
+          },
+          "payroll_run_id": {
+            "type": "string",
+            "x-ref-entity": "payrollrun"
+          },
+          "payslip_id": {
+            "type": "string",
+            "x-ref-entity": "payslip"
+          },
+          "recovered_in_run_id": {
+            "type": "string",
+            "x-ref-entity": "payrollrun"
+          },
+          "status": {
+            "type": "string"
+          },
+          "tenant_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "employee_id",
+          "kind",
+          "paid_day",
+          "hours",
+          "amount",
+          "payroll_run_id",
+          "payslip_id"
+        ],
+        "type": "object"
+      },
+      "Entity_Payrollpayitem": {
+        "description": "Entity record for payrollpayitem",
+        "properties": {
+          "amount": {
+            "type": "number"
+          },
+          "approved_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "approved_by": {
+            "type": "string"
+          },
+          "books_to": {
+            "type": "string"
+          },
+          "company_id": {
+            "type": "string",
+            "x-ref-entity": "company"
+          },
+          "correction_date": {
+            "format": "date",
+            "type": "string"
+          },
+          "correction_hours": {
+            "type": "number"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "created_by_id": {
+            "type": "string"
+          },
+          "deleted_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "effective_date": {
+            "format": "date",
+            "type": "string"
+          },
+          "employee_id": {
+            "type": "string",
+            "x-ref-entity": "employee"
+          },
+          "id": {
+            "type": "string"
+          },
+          "is_taxable": {
+            "type": "boolean"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "paid_in_run_id": {
+            "type": "string",
+            "x-ref-entity": "payrollrun"
+          },
+          "payslip_id": {
+            "type": "string",
+            "x-ref-entity": "payslip"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "source_id": {
+            "type": "string"
+          },
+          "source_line": {
+            "type": "integer"
+          },
+          "source_type": {
+            "type": "string"
+          },
+          "split_from_id": {
+            "type": "string",
+            "x-ref-entity": "payrollpayitem"
+          },
+          "status": {
+            "default": "draft",
+            "enum": [
+              "draft",
+              "approved",
+              "in_run",
+              "cancelled"
+            ],
+            "type": "string"
+          },
+          "tenant_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updated_by_id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "employee_id",
+          "name",
+          "amount",
+          "effective_date"
+        ],
+        "type": "object"
+      },
+      "Entity_Payrollpayment": {
+        "description": "Entity record for payrollpayment",
+        "properties": {
+          "amount": {
+            "type": "number"
+          },
+          "company_id": {
+            "type": "string",
+            "x-ref-entity": "company"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "created_by_id": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "journal_id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "payment_account_id": {
+            "type": "string"
+          },
+          "payment_date": {
+            "format": "date",
+            "type": "string"
+          },
+          "payroll_run_id": {
+            "type": "string",
+            "x-ref-entity": "payrollrun"
+          },
+          "payslip_count": {
+            "type": "integer"
+          },
+          "payslip_id": {
+            "type": "string",
+            "x-ref-entity": "payslip"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "returns_payment_id": {
+            "type": "string",
+            "x-ref-entity": "payrollpayment"
+          },
+          "tenant_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "payroll_run_id",
+          "kind",
+          "method",
+          "amount",
+          "payment_date",
+          "payment_account_id",
+          "payslip_count"
+        ],
+        "type": "object"
+      },
       "Entity_Payrollremittance": {
         "description": "Entity record for payrollremittance",
         "properties": {
@@ -30904,6 +31364,10 @@
       "Entity_Payrollrun": {
         "description": "Entity record for payrollrun",
         "properties": {
+          "accrual_date": {
+            "format": "date",
+            "type": "string"
+          },
           "approved_at": {
             "format": "date-time",
             "type": "string"
@@ -30955,6 +31419,9 @@
           "payment_journal_id": {
             "type": "string"
           },
+          "pays_hourly_leave": {
+            "type": "boolean"
+          },
           "period_end": {
             "format": "date",
             "type": "string"
@@ -30966,12 +31433,16 @@
           "run_number": {
             "type": "string"
           },
+          "run_type": {
+            "type": "string"
+          },
           "status": {
             "default": "processing",
             "enum": [
               "processing",
               "calculated",
               "approved",
+              "partially_paid",
               "paid",
               "error",
               "cancelled"
@@ -31078,6 +31549,9 @@
       "Entity_Payslip": {
         "description": "Entity record for payslip",
         "properties": {
+          "advance_recovered": {
+            "type": "number"
+          },
           "base_salary": {
             "type": "number"
           },
@@ -31090,6 +31564,9 @@
           "company_id": {
             "type": "string",
             "x-ref-entity": "company"
+          },
+          "cost_recovered": {
+            "type": "number"
           },
           "created_at": {
             "format": "date-time",
@@ -31121,11 +31598,25 @@
           "id": {
             "type": "string"
           },
+          "is_hourly": {
+            "type": "boolean"
+          },
           "net_pay": {
             "type": "number"
           },
           "notes": {
             "type": "string"
+          },
+          "one_off_taxable": {
+            "type": "number"
+          },
+          "paid_on": {
+            "format": "date",
+            "type": "string"
+          },
+          "payroll_payment_id": {
+            "type": "string",
+            "x-ref-entity": "payrollpayment"
           },
           "payroll_run_id": {
             "type": "string",
@@ -34260,6 +34751,10 @@
           "description": {
             "type": "string"
           },
+          "ends_on": {
+            "format": "date",
+            "type": "string"
+          },
           "id": {
             "type": "string"
           },
@@ -34277,6 +34772,10 @@
           },
           "rate": {
             "type": "number"
+          },
+          "starts_on": {
+            "format": "date",
+            "type": "string"
           },
           "tenant_id": {
             "format": "uuid",
@@ -38041,6 +38540,16 @@
           "rejection_reason": {
             "type": "string"
           },
+          "reopen_reason": {
+            "type": "string"
+          },
+          "reopened_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "reopened_by_id": {
+            "type": "string"
+          },
           "status": {
             "default": "draft",
             "enum": [
@@ -40113,8 +40622,10 @@
     "approveBudget",
     "approveBudgetLine",
     "approveCommissionEntries",
+    "approveEmployeeLoan",
     "approveExpense",
     "approveLeaveRequest",
+    "approvePayrollPayItems",
     "approvePayrollRun",
     "approvePerformanceReview",
     "approvePurchaseOrder",
@@ -40137,9 +40648,11 @@
     "calculateCommission",
     "calculateLoyaltyPoints",
     "cancelBooking",
+    "cancelEmployeeLoan",
     "cancelEvent",
     "cancelExpense",
     "cancelLeaveRequest",
+    "cancelPayrollPayItem",
     "cancelPayrollRun",
     "cancelPromotion",
     "cancelReservation",
@@ -40150,6 +40663,7 @@
     "cancelSubscription",
     "cancelTrainingEnrollment",
     "changeEmployeePIN",
+    "changePayrollBookingDate",
     "checkRoleSwitchRateLimit",
     "checkSaleApproval",
     "checkSchedule",
@@ -40168,6 +40682,7 @@
     "confirmReservation",
     "convertCurrency",
     "convertQuotation",
+    "correctPaidHours",
     "createCustomRole",
     "createLeaveRequest",
     "createPosStaff",
@@ -40210,6 +40725,7 @@
     "getAPAgingReport",
     "getARAgingReport",
     "getActiveKitchenTickets",
+    "getAttendanceNotOnTimesheet",
     "getBalanceSheet",
     "getBankReconciliation",
     "getBankSignOff",
@@ -40242,6 +40758,7 @@
     "getMyAttendance",
     "getMyEmployeeProfile",
     "getMyLeave",
+    "getMyLoans",
     "getMyPayslips",
     "getMyReviews",
     "getMySessions",
@@ -40250,6 +40767,7 @@
     "getOpenItems",
     "getOpeningBalances",
     "getOrderPromising",
+    "getPaidHours",
     "getPayrollBankFile",
     "getPayrollYearSummary",
     "getPendingApprovals",
@@ -40307,6 +40825,7 @@
     "getWorkflowSettingsInfo",
     "hireApplicant",
     "importBankStatement",
+    "importPayrollPayItems",
     "importProducts",
     "importVariantsFromCsv",
     "invoiceSalesOrder",
@@ -40338,6 +40857,7 @@
     "lookupBarcode",
     "markCommissionEntriesPaid",
     "markNoShow",
+    "markPayslipPaymentFailed",
     "markPendingRefundManual",
     "markReservationNoShow",
     "matchBankStatementLine",
@@ -40347,6 +40867,7 @@
     "openPosSession",
     "pausePromotion",
     "pauseSubscription",
+    "payOutEmployeeLoan",
     "payPayrollRun",
     "payTaxReturn",
     "payoutTips",
@@ -40381,6 +40902,7 @@
     "recallKitchenTicket",
     "receivePurchaseOrder",
     "receiveStockTransfer",
+    "recordEmployeeLoanRepayment",
     "recordPaidExpense",
     "recordPettyCashExpense",
     "recordPosProductClick",
@@ -40390,6 +40912,7 @@
     "refundExchangeCredit",
     "registerWebhook",
     "reimburseExpense",
+    "rejectEmployeeLoan",
     "rejectExpense",
     "rejectLeaveRequest",
     "rejectPerformanceReview",
@@ -40402,8 +40925,11 @@
     "reopenBankSignOff",
     "reopenFiscalPeriod",
     "reopenTaxReport",
+    "reopenTimesheet",
+    "requestMyLoan",
     "requestPasswordReset",
     "requestPosRemoteApproval",
+    "rescheduleEmployeeLoan",
     "resendVerificationEmail",
     "reserveStock",
     "resetPasswordWithToken",
@@ -40423,6 +40949,7 @@
     "retryRefusedStockPosting",
     "returnToSupplier",
     "revalueForeignCurrency",
+    "reverseEmployeeLoanEntry",
     "reverseJournal",
     "reverseLandedCost",
     "reverseOpeningBalances",
@@ -40494,7 +41021,9 @@
     "voidCommissionEntries",
     "voidFundTransfer",
     "voidPaymentAccounting",
-    "voidTicket"
+    "voidTicket",
+    "withdrawMyLoanRequest",
+    "writeOffEmployeeLoan"
   ],
   "x-read-only-entities": [
     "auditlog",
@@ -40506,6 +41035,7 @@
     "couponredemption",
     "customertransaction",
     "depreciationentry",
+    "employeeloanentry",
     "endofdaysnapshot",
     "entityrevisions",
     "forecastprediction",
@@ -40523,6 +41053,8 @@
     "openingbalance",
     "payrollleaveday",
     "payrollliability",
+    "payrollpaidday",
+    "payrollpayment",
     "payrollremittance",
     "payrollrun",
     "payslip",
@@ -40861,13 +41393,32 @@
       "name",
       "created_at",
       "updated_at",
-      "full_name"
+      "full_name",
+      "termination_date"
+    ],
+    "employeeloan": [
+      "id",
+      "name",
+      "created_at",
+      "updated_at",
+      "principal",
+      "outstanding",
+      "first_deduction_date",
+      "paid_out_on"
+    ],
+    "employeeloanentry": [
+      "id",
+      "name",
+      "created_at",
+      "updated_at",
+      "entry_date"
     ],
     "employeesalarycomponent": [
       "id",
       "name",
       "created_at",
-      "updated_at"
+      "updated_at",
+      "starts_on"
     ],
     "endofdaysnapshot": [
       "id",
@@ -41141,6 +41692,28 @@
       "name",
       "created_at",
       "updated_at"
+    ],
+    "payrollpaidday": [
+      "id",
+      "name",
+      "created_at",
+      "updated_at",
+      "paid_day"
+    ],
+    "payrollpayitem": [
+      "id",
+      "name",
+      "created_at",
+      "updated_at",
+      "effective_date",
+      "amount"
+    ],
+    "payrollpayment": [
+      "id",
+      "name",
+      "created_at",
+      "updated_at",
+      "payment_date"
     ],
     "payrollremittance": [
       "id",
@@ -41800,6 +42373,7 @@
     "getAPAgingReport",
     "getARAgingReport",
     "getActiveKitchenTickets",
+    "getAttendanceNotOnTimesheet",
     "getBalanceSheet",
     "getBankReconciliation",
     "getBankSignOff",
@@ -41832,6 +42406,7 @@
     "getMyAttendance",
     "getMyEmployeeProfile",
     "getMyLeave",
+    "getMyLoans",
     "getMyPayslips",
     "getMyReviews",
     "getMySessions",
@@ -41840,6 +42415,7 @@
     "getOpenItems",
     "getOpeningBalances",
     "getOrderPromising",
+    "getPaidHours",
     "getPayrollBankFile",
     "getPayrollYearSummary",
     "getPendingApprovals",

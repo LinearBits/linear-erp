@@ -568,6 +568,10 @@
           "type": "string",
           "x-ref-entity": "tenant"
         },
+        "timesheet_locked_id": {
+          "type": "string",
+          "x-ref-entity": "timesheet"
+        },
         "updated_at": {
           "format": "date-time",
           "type": "string"
@@ -4677,6 +4681,189 @@
       ],
       "type": "object"
     },
+    "Entity_Employeeloan": {
+      "description": "Entity record for employeeloan",
+      "properties": {
+        "approved_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "approved_by": {
+          "type": "string"
+        },
+        "company_id": {
+          "type": "string",
+          "x-ref-entity": "company"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "created_by_id": {
+          "type": "string"
+        },
+        "decision_note": {
+          "type": "string"
+        },
+        "deleted_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "employee_id": {
+          "type": "string",
+          "x-ref-entity": "employee"
+        },
+        "first_deduction_date": {
+          "format": "date",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "installment_amount": {
+          "type": "number"
+        },
+        "journal_id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "outstanding": {
+          "type": "number"
+        },
+        "paid_out_on": {
+          "format": "date",
+          "type": "string"
+        },
+        "payment_account_id": {
+          "type": "string"
+        },
+        "payment_method": {
+          "type": "string"
+        },
+        "payment_reference": {
+          "type": "string"
+        },
+        "principal": {
+          "type": "number"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "status": {
+          "default": "requested",
+          "enum": [
+            "requested",
+            "approved",
+            "active",
+            "settled",
+            "written_off",
+            "rejected",
+            "cancelled"
+          ],
+          "type": "string"
+        },
+        "tenant_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "updated_by_id": {
+          "type": "string"
+        },
+        "version": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "employee_id",
+        "principal",
+        "installment_amount",
+        "first_deduction_date"
+      ],
+      "type": "object"
+    },
+    "Entity_Employeeloanentry": {
+      "description": "Entity record for employeeloanentry",
+      "properties": {
+        "amount": {
+          "type": "number"
+        },
+        "company_id": {
+          "type": "string",
+          "x-ref-entity": "company"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "created_by_id": {
+          "type": "string"
+        },
+        "entry_date": {
+          "format": "date",
+          "type": "string"
+        },
+        "entry_type": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "journal_id": {
+          "type": "string"
+        },
+        "loan_id": {
+          "type": "string",
+          "x-ref-entity": "employeeloan"
+        },
+        "pay_item_id": {
+          "type": "string",
+          "x-ref-entity": "payrollpayitem"
+        },
+        "payment_account_id": {
+          "type": "string"
+        },
+        "payment_method": {
+          "type": "string"
+        },
+        "payroll_run_id": {
+          "type": "string",
+          "x-ref-entity": "payrollrun"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "reference": {
+          "type": "string"
+        },
+        "reverses_entry_id": {
+          "type": "string",
+          "x-ref-entity": "employeeloanentry"
+        },
+        "tenant_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "loan_id",
+        "entry_type",
+        "amount",
+        "entry_date"
+      ],
+      "type": "object"
+    },
     "Entity_Employeesalarycomponent": {
       "description": "Entity record for employeesalarycomponent",
       "properties": {
@@ -4702,6 +4889,10 @@
           "type": "string",
           "x-ref-entity": "employee"
         },
+        "ends_on": {
+          "format": "date",
+          "type": "string"
+        },
         "id": {
           "type": "string"
         },
@@ -4717,6 +4908,10 @@
         "salary_component_id": {
           "type": "string",
           "x-ref-entity": "salarycomponent"
+        },
+        "starts_on": {
+          "format": "date",
+          "type": "string"
         },
         "tenant_id": {
           "format": "uuid",
@@ -8694,6 +8889,271 @@
       ],
       "type": "object"
     },
+    "Entity_Payrollpaidday": {
+      "description": "Entity record for payrollpaidday",
+      "properties": {
+        "amount": {
+          "type": "number"
+        },
+        "company_id": {
+          "type": "string",
+          "x-ref-entity": "company"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "employee_id": {
+          "type": "string",
+          "x-ref-entity": "employee"
+        },
+        "hours": {
+          "type": "number"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "leave_request_id": {
+          "type": "string",
+          "x-ref-entity": "leaverequest"
+        },
+        "paid_day": {
+          "format": "date",
+          "type": "string"
+        },
+        "payroll_run_id": {
+          "type": "string",
+          "x-ref-entity": "payrollrun"
+        },
+        "payslip_id": {
+          "type": "string",
+          "x-ref-entity": "payslip"
+        },
+        "recovered_in_run_id": {
+          "type": "string",
+          "x-ref-entity": "payrollrun"
+        },
+        "status": {
+          "type": "string"
+        },
+        "tenant_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "employee_id",
+        "kind",
+        "paid_day",
+        "hours",
+        "amount",
+        "payroll_run_id",
+        "payslip_id"
+      ],
+      "type": "object"
+    },
+    "Entity_Payrollpayitem": {
+      "description": "Entity record for payrollpayitem",
+      "properties": {
+        "amount": {
+          "type": "number"
+        },
+        "approved_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "approved_by": {
+          "type": "string"
+        },
+        "books_to": {
+          "type": "string"
+        },
+        "company_id": {
+          "type": "string",
+          "x-ref-entity": "company"
+        },
+        "correction_date": {
+          "format": "date",
+          "type": "string"
+        },
+        "correction_hours": {
+          "type": "number"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "created_by_id": {
+          "type": "string"
+        },
+        "deleted_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "effective_date": {
+          "format": "date",
+          "type": "string"
+        },
+        "employee_id": {
+          "type": "string",
+          "x-ref-entity": "employee"
+        },
+        "id": {
+          "type": "string"
+        },
+        "is_taxable": {
+          "type": "boolean"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "paid_in_run_id": {
+          "type": "string",
+          "x-ref-entity": "payrollrun"
+        },
+        "payslip_id": {
+          "type": "string",
+          "x-ref-entity": "payslip"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "source_id": {
+          "type": "string"
+        },
+        "source_line": {
+          "type": "integer"
+        },
+        "source_type": {
+          "type": "string"
+        },
+        "split_from_id": {
+          "type": "string",
+          "x-ref-entity": "payrollpayitem"
+        },
+        "status": {
+          "default": "draft",
+          "enum": [
+            "draft",
+            "approved",
+            "in_run",
+            "cancelled"
+          ],
+          "type": "string"
+        },
+        "tenant_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "updated_by_id": {
+          "type": "string"
+        },
+        "version": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "employee_id",
+        "name",
+        "amount",
+        "effective_date"
+      ],
+      "type": "object"
+    },
+    "Entity_Payrollpayment": {
+      "description": "Entity record for payrollpayment",
+      "properties": {
+        "amount": {
+          "type": "number"
+        },
+        "company_id": {
+          "type": "string",
+          "x-ref-entity": "company"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "created_by_id": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "journal_id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "method": {
+          "type": "string"
+        },
+        "payment_account_id": {
+          "type": "string"
+        },
+        "payment_date": {
+          "format": "date",
+          "type": "string"
+        },
+        "payroll_run_id": {
+          "type": "string",
+          "x-ref-entity": "payrollrun"
+        },
+        "payslip_count": {
+          "type": "integer"
+        },
+        "payslip_id": {
+          "type": "string",
+          "x-ref-entity": "payslip"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "reference": {
+          "type": "string"
+        },
+        "returns_payment_id": {
+          "type": "string",
+          "x-ref-entity": "payrollpayment"
+        },
+        "tenant_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "payroll_run_id",
+        "kind",
+        "method",
+        "amount",
+        "payment_date",
+        "payment_account_id",
+        "payslip_count"
+      ],
+      "type": "object"
+    },
     "Entity_Payrollremittance": {
       "description": "Entity record for payrollremittance",
       "properties": {
@@ -8755,6 +9215,10 @@
     "Entity_Payrollrun": {
       "description": "Entity record for payrollrun",
       "properties": {
+        "accrual_date": {
+          "format": "date",
+          "type": "string"
+        },
         "approved_at": {
           "format": "date-time",
           "type": "string"
@@ -8806,6 +9270,9 @@
         "payment_journal_id": {
           "type": "string"
         },
+        "pays_hourly_leave": {
+          "type": "boolean"
+        },
         "period_end": {
           "format": "date",
           "type": "string"
@@ -8817,12 +9284,16 @@
         "run_number": {
           "type": "string"
         },
+        "run_type": {
+          "type": "string"
+        },
         "status": {
           "default": "processing",
           "enum": [
             "processing",
             "calculated",
             "approved",
+            "partially_paid",
             "paid",
             "error",
             "cancelled"
@@ -8929,6 +9400,9 @@
     "Entity_Payslip": {
       "description": "Entity record for payslip",
       "properties": {
+        "advance_recovered": {
+          "type": "number"
+        },
         "base_salary": {
           "type": "number"
         },
@@ -8941,6 +9415,9 @@
         "company_id": {
           "type": "string",
           "x-ref-entity": "company"
+        },
+        "cost_recovered": {
+          "type": "number"
         },
         "created_at": {
           "format": "date-time",
@@ -8972,11 +9449,25 @@
         "id": {
           "type": "string"
         },
+        "is_hourly": {
+          "type": "boolean"
+        },
         "net_pay": {
           "type": "number"
         },
         "notes": {
           "type": "string"
+        },
+        "one_off_taxable": {
+          "type": "number"
+        },
+        "paid_on": {
+          "format": "date",
+          "type": "string"
+        },
+        "payroll_payment_id": {
+          "type": "string",
+          "x-ref-entity": "payrollpayment"
         },
         "payroll_run_id": {
           "type": "string",
@@ -12111,6 +12602,10 @@
         "description": {
           "type": "string"
         },
+        "ends_on": {
+          "format": "date",
+          "type": "string"
+        },
         "id": {
           "type": "string"
         },
@@ -12128,6 +12623,10 @@
         },
         "rate": {
           "type": "number"
+        },
+        "starts_on": {
+          "format": "date",
+          "type": "string"
         },
         "tenant_id": {
           "format": "uuid",
@@ -15890,6 +16389,16 @@
         },
         "raw_payload": {},
         "rejection_reason": {
+          "type": "string"
+        },
+        "reopen_reason": {
+          "type": "string"
+        },
+        "reopened_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "reopened_by_id": {
           "type": "string"
         },
         "status": {

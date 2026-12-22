@@ -501,6 +501,22 @@
       "deletable": true
     },
     {
+      "type": "EmployeeLoan",
+      "module": "payroll",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "EmployeeLoanEntry",
+      "module": "payroll",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
       "type": "EmployeeSalaryComponent",
       "module": "payroll",
       "readable": true,
@@ -854,6 +870,30 @@
     },
     {
       "type": "PayrollLiability",
+      "module": "payroll",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "PayrollPaidDay",
+      "module": "payroll",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "PayrollPayItem",
+      "module": "payroll",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "PayrollPayment",
       "module": "payroll",
       "readable": true,
       "creatable": false,
@@ -1650,6 +1690,8 @@
     "Document",
     "DocumentVersion",
     "Employee",
+    "EmployeeLoan",
+    "EmployeeLoanEntry",
     "EmployeeSalaryComponent",
     "Event",
     "EventSession",
@@ -1693,6 +1735,9 @@
     "Payment",
     "PayrollLeaveDay",
     "PayrollLiability",
+    "PayrollPaidDay",
+    "PayrollPayItem",
+    "PayrollPayment",
     "PayrollRemittance",
     "PayrollRun",
     "PayrollTaxBracket",
@@ -1843,6 +1888,26 @@
         "action": "activate"
       }
     ],
+    "EmployeeLoan": [
+      {
+        "action": "approve"
+      },
+      {
+        "action": "cancel",
+        "reason": "required"
+      },
+      {
+        "action": "pay_out"
+      },
+      {
+        "action": "reject",
+        "reason": "required"
+      },
+      {
+        "action": "write_off",
+        "reason": "required"
+      }
+    ],
     "Event": [
       {
         "action": "cancel",
@@ -1979,6 +2044,15 @@
         "reason": "optional"
       }
     ],
+    "PayrollPayItem": [
+      {
+        "action": "approve"
+      },
+      {
+        "action": "cancel",
+        "reason": "required"
+      }
+    ],
     "PayrollRun": [
       {
         "action": "approve",
@@ -2000,6 +2074,12 @@
       },
       {
         "action": "submit"
+      }
+    ],
+    "Payslip": [
+      {
+        "action": "return_payment",
+        "reason": "required"
       }
     ],
     "Promotion": [
@@ -2182,6 +2262,10 @@
       },
       {
         "action": "reject",
+        "reason": "required"
+      },
+      {
+        "action": "reopen",
         "reason": "required"
       },
       {

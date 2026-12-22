@@ -61,6 +61,15 @@
       "parent": null
     },
     {
+      "code": "1150",
+      "nameEn": "Employee Advances & Loans",
+      "nameAr": "سلف وقروض العاملين",
+      "type": "asset",
+      "subtype": "employee_advances",
+      "system": true,
+      "parent": null
+    },
+    {
       "code": "1200",
       "nameEn": "Merchandise Inventory",
       "nameAr": "مخزون البضاعة",
@@ -602,6 +611,10 @@
     {
       "symbol": "accounts_receivable",
       "code": "1100"
+    },
+    {
+      "symbol": "employee_advances_receivable",
+      "code": "1150"
     },
     {
       "symbol": "inventory",

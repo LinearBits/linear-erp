@@ -14,7 +14,9 @@ import {
   ClipboardCheck,
   Clock,
   Coins,
+  FileUp,
   GraduationCap,
+  HandCoins,
   HeartHandshake,
   LayoutDashboard,
   LayoutGrid,
@@ -177,7 +179,8 @@ const menus: readonly ErpModuleMenu[] = [
       {
         id: 'attendance',
         title: 'Attendance',
-        description: 'Each completed shift adds its worked hours to the employee’s timesheet.',
+        description:
+          'Each completed shift adds its worked hours to the employee’s timesheet, unless the timesheet was already sent or approved.',
         noun: 'Attendance record',
         resource: 'employees',
         allowCreate: true,
@@ -196,13 +199,25 @@ const menus: readonly ErpModuleMenu[] = [
     id: 'payroll',
     suite: 'people',
     title: 'Payroll',
-    description: 'Pay runs, payslips, salary components, and income-tax bands.',
+    description: 'Pay runs, payslips, one-off pay items, salary components, and income-tax bands.',
     icon: Banknote,
     category: 'People',
     order: 20,
     backendModules: ['payroll'],
     pages: [
       { path: 'run', title: 'Run payroll', permission: 'payroll_runs:view', icon: CirclePlay },
+      {
+        path: 'import-pay-items',
+        title: 'Import pay items',
+        permission: 'payroll_runs:create',
+        icon: FileUp,
+      },
+      {
+        path: 'correct-hours',
+        title: 'Correct paid hours',
+        permission: 'payroll_runs:create',
+        icon: Clock,
+      },
       {
         path: 'year-summary',
         title: 'Year summary',
@@ -229,6 +244,13 @@ const menus: readonly ErpModuleMenu[] = [
         nav: false,
         icon: ReceiptText,
       },
+      {
+        path: 'loan',
+        title: 'Advance or loan',
+        permission: 'payroll_runs:view',
+        nav: false,
+        icon: HandCoins,
+      },
     ],
     entities: [
       {
@@ -245,6 +267,33 @@ const menus: readonly ErpModuleMenu[] = [
         description: 'Each employee’s pay for a period: gross, deductions, tax, and net.',
         noun: 'Payslip',
         resource: 'payslips',
+      },
+      {
+        id: 'payments',
+        title: 'Salary payments',
+        description:
+          'What payroll runs paid out, from which account, and the payments that came back.',
+        noun: 'Salary payment',
+        resource: 'payroll_runs',
+        allowCreate: false,
+      },
+      {
+        id: 'pay-items',
+        title: 'Pay items',
+        description:
+          'One-off amounts for one person: a bonus, commission, penalty, or correction. Approved items go on the next payslip.',
+        noun: 'Pay item',
+        resource: 'payroll_runs',
+        allowCreate: true,
+      },
+      {
+        id: 'loans',
+        title: 'Advances and loans',
+        description:
+          'Money lent to staff. Payroll takes it back from their pay each month until nothing is owed.',
+        noun: 'Advance or loan',
+        resource: 'payroll_runs',
+        allowCreate: true,
       },
       {
         id: 'salary-components',
@@ -291,6 +340,14 @@ const menus: readonly ErpModuleMenu[] = [
         title: 'Unpaid leave deductions',
         description: 'Individual unpaid leave days deducted or refunded in payroll runs.',
         noun: 'Payroll leave day',
+        resource: 'payroll_runs',
+        allowCreate: false,
+      },
+      {
+        id: 'paid-days',
+        title: 'Paid days off',
+        description: 'Leave and public holidays that payroll runs paid hourly staff, day by day.',
+        noun: 'Paid day off',
         resource: 'payroll_runs',
         allowCreate: false,
       },
