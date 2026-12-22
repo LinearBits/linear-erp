@@ -102,6 +102,9 @@ selling when the connection drops. `[x]` is done and checked, `[ ]` is open.
 - A product can ask for the buyer's age (**Catalog > Product > Check the buyer's age**). The till
   asks the cashier to look at an ID, with or without a connection, and the sale keeps that it was
   checked. The birth date is never typed or kept.
+- Staff clock in and out at the locked till with the PIN they sell with, picked by name, badge or
+  PIN alone (the HR app must be on). The attendance record keeps the register, and a time HR
+  corrects says so. Clocking needs a connection: a till that lost it says so and records nothing.
 - Offline sign-in works for a cashier who unlocked that till in the last 3 days.
 - A till paired before this version must be opened once while connected.
 - The back office needs the server; only the till works without it.

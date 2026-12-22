@@ -171,6 +171,7 @@ func NewService(deps pluginkit.ServiceDeps) Service {
 			if err := svc.attendanceWriteHook(ctx, data); err != nil {
 				return err
 			}
+			markManualClock(data, nil)
 			if err := lockAttendance(ctx, conv.AsString(data["employee_id"])); err != nil {
 				return err
 			}

@@ -9311,6 +9311,67 @@
         }
       }
     },
+    "/api/v1/public/pos/sessions/clock": {
+      "post": {
+        "tags": [
+          "Modules"
+        ],
+        "summary": "Clock staff in or out at a till",
+        "description": "Clocks the person whose PIN it is in or out at the paired till, without signing them in. Takes the fields of cashier-login and `action`, `in` or `out`. Wrong PINs count toward the same limit as sign-in.",
+        "security": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModuleRequestBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A device token is required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Module dependency unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/public/public-settings": {
       "post": {
         "tags": [

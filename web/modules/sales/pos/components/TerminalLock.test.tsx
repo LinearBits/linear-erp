@@ -5,8 +5,10 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const cashierPinLogin = vi.fn();
+const clockAtTill = vi.fn();
 vi.mock('../lib/terminalAuth', () => ({
   cashierPinLogin: (...args: unknown[]) => cashierPinLogin(...args) as unknown,
+  clockAtTill: (...args: unknown[]) => clockAtTill(...args) as unknown,
   fetchTerminalCashiers: vi.fn(),
 }));
 
@@ -167,5 +169,78 @@ describe('TerminalLock', () => {
       target: { value: 'lb-badge:7788001' },
     });
     expect(screen.getByRole('radio', { name: /Karim/, checked: true })).toBeTruthy();
+  });
+});
+
+describe('Clocking in at the locked till', () => {
+  const clockIn = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Clock in' });
+  const show = (offline = false) =>
+    render(
+      <TerminalLock
+        register="Register 1"
+        cashiers={staff}
+        loading={false}
+        problem={null}
+        onRefresh={vi.fn()}
+        onSignedIn={onSignedIn}
+        clockEnabled
+        offline={offline}
+      />,
+    );
+
+  it('clocks the person in, says so, and leaves the till locked', async () => {
+    clockAtTill.mockResolvedValue({
+      userId: 'u-karim',
+      clockIn: '2026-12-22T09:02:00Z',
+      clockOut: null,
+    });
+    show();
+    expect(clockIn().disabled).toBe(true);
+    fireEvent.click(screen.getByRole('radio', { name: /Karim/ }));
+    typePin('1234');
+    fireEvent.click(clockIn());
+    await waitFor(() => expect(screen.getByText(/Karim Cashier clocked in at/)).toBeTruthy());
+    expect(clockAtTill).toHaveBeenCalledWith('in', { pin: '1234', userId: 'u-karim' });
+    expect(onSignedIn).not.toHaveBeenCalled();
+    expect(pinBox().value).toBe('');
+    expect(clockIn().disabled).toBe(true);
+  });
+
+  it('clocks out by badge and says how long the shift was', async () => {
+    clockAtTill.mockResolvedValue({
+      userId: 'u-karim',
+      clockIn: '2026-12-22T09:00:00Z',
+      clockOut: '2026-12-22T17:03:00Z',
+    });
+    show();
+    scan('7788001');
+    typePin('1234');
+    fireEvent.click(screen.getByRole('button', { name: 'Clock out' }));
+    await waitFor(() =>
+      expect(screen.getByText(/clocked out at .*, after 8 h 3 min/)).toBeTruthy(),
+    );
+    expect(clockAtTill).toHaveBeenCalledWith('out', { pin: '1234', badgeId: '7788001' });
+  });
+
+  it('shows the reason the clock was refused, not a PIN problem', async () => {
+    clockAtTill.mockRejectedValue(new ErpApiError('You are already clocked in.', 409));
+    show();
+    fireEvent.click(screen.getByRole('radio', { name: /Karim/ }));
+    typePin('1234');
+    fireEvent.click(clockIn());
+    await waitFor(() => expect(screen.getByText('You are already clocked in.')).toBeTruthy());
+  });
+
+  it('needs a connection, and says so', () => {
+    show(true);
+    fireEvent.click(screen.getByRole('radio', { name: /Karim/ }));
+    typePin('1234');
+    expect(clockIn().disabled).toBe(true);
+    expect(screen.getByText('Clocking in and out needs a connection.')).toBeTruthy();
+  });
+
+  it('is not offered when the HR app is off', () => {
+    lock();
+    expect(screen.queryByRole('button', { name: 'Clock in' })).toBeNull();
   });
 });

@@ -18,9 +18,11 @@ var hrManifest = pluginkit.New("hr").
 	// (a leaver cannot sign in), in the same transaction.
 	Uses(pluginkit.Capability(plugincaps.CapUserWrite)).
 	// hr.accounts and hr.till_staff serve the employees linked to user
-	// accounts to the kernel and the POS till.
+	// accounts to the kernel and the POS till; hr.till_clock clocks them in
+	// and out there.
 	Provides(pluginkit.Capability(plugincaps.CapHRLookup), pluginkit.Capability(plugincaps.CapHRCalendar),
-		pluginkit.Capability(plugincaps.CapHRAccounts), pluginkit.Capability(plugincaps.CapHRTillStaff)).
+		pluginkit.Capability(plugincaps.CapHRAccounts), pluginkit.Capability(plugincaps.CapHRTillStaff),
+		pluginkit.Capability(plugincaps.CapHRTillClock)).
 	// configure is Settings > HR & payroll (updateHRSettings).
 	PermSet("employee", "view", "create", "edit", "delete", "configure").
 	// Pay, bank and government-id fields of employees (view to read them on
@@ -45,7 +47,10 @@ var hrManifest = pluginkit.New("hr").
 		pluginkit.StatusTransition{From: "approved", To: "cancelled"},
 	).
 	WithEntityReadOnly().
-	EntityWithListPolicy("attendance", "attendance", pluginkit.FlagStandardIsolation, []string{"employee_id", "work_date"}, []string{"work_date"}).
+	// Where a clock time came from is the server's to say.
+	EntityWithRestrictedFieldsAndListPolicy("attendance", "attendance", pluginkit.FlagStandardIsolation,
+		[]string{"clock_in_source", "clock_in_register_id", "clock_out_source", "clock_out_register_id"},
+		[]string{"employee_id", "work_date", "clock_in_source", "clock_out_source"}, []string{"work_date"}).
 	// Balances move through leave approval/cancellation and HR adjustments
 	// (adjustLeaveBalance), each adjustment recorded with its reason.
 	EntityWithListPolicy("leavebalance", "leave_balances", pluginkit.FlagStandardIsolation, []string{"year", "employee_id", "leave_type_id"}, []string{"year"}).

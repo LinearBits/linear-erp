@@ -13,6 +13,7 @@ import (
 var (
 	HRAccountsCapability            = CapabilityRef[plugincaps.HRAccountsPort](plugincaps.CapHRAccounts)
 	HRTillStaffCapability           = CapabilityRef[plugincaps.HRTillStaffPort](plugincaps.CapHRTillStaff)
+	HRTillClockCapability           = CapabilityRef[plugincaps.HRTillClockPort](plugincaps.CapHRTillClock)
 	POSPinLocksCapability           = CapabilityRef[plugincaps.POSPinLocksPort](plugincaps.CapPOSPinLocks)
 	InventoryProvisioningCapability = CapabilityRef[plugincaps.WarehouseProvisioningPort](plugincaps.CapInventoryProvisioning)
 	POSProvisioningCapability       = CapabilityRef[plugincaps.RegisterProvisioningPort](plugincaps.CapPOSProvisioning)

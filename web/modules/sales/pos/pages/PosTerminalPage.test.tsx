@@ -24,6 +24,7 @@ vi.mock('../lib/terminalAuth', () => ({
   fetchTerminalRoster: async () => ({
     cashiers: await fetchTerminalCashiers(),
     quickPinEnabled: false,
+    clockEnabled: false,
   }),
   cashierPinLogin: (...args: unknown[]) => cashierPinLogin(...args),
   cashierLogout: (...args: unknown[]) => cashierLogout(...args),

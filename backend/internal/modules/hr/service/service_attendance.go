@@ -33,6 +33,11 @@ func (s *DefaultService) recordAttendance(ctx context.Context, req types.RecordA
 		"status":    req.Status,
 		"notes":     req.Notes,
 	}
+	side := "clock_in"
+	if req.ClockOut != nil {
+		side = "clock_out"
+	}
+	fields[side+"_source"], fields[side+"_register_id"] = req.Source, conv.NullIfEmpty(req.RegisterID)
 	var row map[string]any
 	err := s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
 		if err := lockAttendance(txCtx, req.EmployeeID); err != nil {
@@ -90,7 +95,34 @@ func (s *DefaultService) lockAttendanceUpdate(ctx context.Context, id string, pa
 	if current.EmployeeID != stored.EmployeeID {
 		return apperr.Conflict("the attendance employee changed; reopen the record and retry")
 	}
+	markManualClock(patch, current)
 	return nil
+}
+
+// markManualClock marks the clock times a write sets by hand, so a corrected
+// time never reads as one taken at a till. The clock itself says its source.
+func markManualClock(data map[string]any, stored *types.Attendance) {
+	if stored == nil {
+		stored = &types.Attendance{}
+	}
+	for side, was := range map[string]*time.Time{"clock_in": stored.ClockIn, "clock_out": stored.ClockOut} {
+		if _, sent := data[side]; !sent {
+			continue
+		}
+		if _, clocked := data[side+"_source"]; clocked {
+			continue
+		}
+		// A time that does not parse is refused by the write hook that follows.
+		at, err := mapTimestamp(data, side)
+		if err == nil && (at == nil && was == nil || at != nil && was != nil && at.Equal(*was)) {
+			continue
+		}
+		data[side+"_register_id"] = nil
+		data[side+"_source"] = types.ClockSourceManual
+		if err == nil && at == nil {
+			data[side+"_source"] = nil
+		}
+	}
 }
 
 func (s *DefaultService) checkAttendanceSpan(ctx context.Context, id string, doc map[string]any) error {

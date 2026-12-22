@@ -7,7 +7,7 @@ import {
   WifiIcon,
   WifiOffIcon,
 } from 'lucide-react';
-import { type FormEvent, type RefObject } from 'react';
+import { type FormEvent, type ReactNode, type RefObject } from 'react';
 import { Btn, chromeText, cn, Field, focusRing, TextInput } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { CopyButton } from '@erp/components/CopyButton';
@@ -29,6 +29,7 @@ export function TerminalPinPad({
   canSubmit,
   pinRef,
   onSubmit,
+  children,
 }: {
   readonly heading: React.ReactNode;
   readonly pin: string;
@@ -41,6 +42,7 @@ export function TerminalPinPad({
   readonly canSubmit: boolean;
   readonly pinRef: RefObject<HTMLInputElement | null>;
   readonly onSubmit: (e: FormEvent) => void;
+  readonly children?: ReactNode;
 }) {
   const press = (digit: string) => {
     setRefused(null);
@@ -145,6 +147,7 @@ export function TerminalPinPad({
       >
         {busy ? 'Checking…' : 'Unlock the till'}
       </Btn>
+      {children}
     </form>
   );
 }

@@ -11,6 +11,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -95,21 +96,45 @@ func openAttendanceAt(a *types.Attendance, now time.Time) bool {
 	return isOpenAttendance(a) && !a.ClockIn.After(now) && now.Sub(*a.ClockIn) <= maxShiftLength
 }
 
-// ClockAttendance clocks the signed-in user's employee in ("in") or out
-// ("out") at the server's time. Clock-out closes the open shift, including an overnight shift.
+// ClockAttendance clocks the signed-in user's employee in ("in") or out ("out").
 func (s *DefaultService) ClockAttendance(ctx context.Context, req types.ClockAttendanceRequest) (*types.AttendanceResponse, error) {
 	employeeID, err := s.ownEmployeeID(ctx)
 	if err != nil {
 		return nil, err
 	}
-	action := strings.ToLower(strings.TrimSpace(req.Action))
+	return s.clock(ctx, employeeID, req.Action, types.ClockSourceWeb, "")
+}
+
+// ClockAtTill implements plugincaps.HRTillClockPort.
+func (s *DefaultService) ClockAtTill(ctx context.Context, req plugincaps.TillClock) (plugincaps.TillClocked, error) {
+	if strings.TrimSpace(req.RegisterID) == "" {
+		return plugincaps.TillClocked{}, apperr.Validation("register_id is required")
+	}
+	if err := s.validateEmployeeInScope(ctx, req.EmployeeID); err != nil {
+		return plugincaps.TillClocked{}, err
+	}
+	saved, err := s.clock(ctx, req.EmployeeID, req.Action, types.ClockSourceTill, req.RegisterID)
+	if err != nil {
+		return plugincaps.TillClocked{}, err
+	}
+	clocked := plugincaps.TillClocked{ClockOut: saved.ClockOut}
+	if saved.ClockIn != nil {
+		clocked.ClockIn = *saved.ClockIn
+	}
+	return clocked, nil
+}
+
+// clock records the employee's clock at the server's time. Clock-out closes
+// the open shift, including an overnight shift.
+func (s *DefaultService) clock(ctx context.Context, employeeID, action, source, registerID string) (*types.AttendanceResponse, error) {
+	action = strings.ToLower(strings.TrimSpace(action))
 	if action != "in" && action != "out" {
 		return nil, apperr.Validation(`action must be "in" or "out"`)
 	}
 	now := s.deps.Now(ctx).UTC().Truncate(time.Second)
 	day, loc := s.clockDay(ctx, now)
 	var out *types.AttendanceResponse
-	err = s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
+	err := s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
 		// A double tap must not clock in twice or move the clock-in time.
 		if err := lockAttendance(txCtx, employeeID); err != nil {
 			return err
@@ -139,7 +164,9 @@ func (s *DefaultService) ClockAttendance(ctx context.Context, req types.ClockAtt
 			if current == nil || current.ClockIn == nil {
 				status = s.clockInStatus(txCtx, day, loc, now)
 			}
-			out, err = s.recordAttendance(txCtx, types.RecordAttendance{EmployeeID: employeeID, WorkDate: day, ClockIn: &now, Status: status})
+			out, err = s.recordAttendance(txCtx, types.RecordAttendance{
+				EmployeeID: employeeID, WorkDate: day, ClockIn: &now, Status: status, Source: source, RegisterID: registerID,
+			})
 			return err
 		}
 		if !openAttendanceAt(current, now) {
@@ -157,7 +184,7 @@ func (s *DefaultService) ClockAttendance(ctx context.Context, req types.ClockAtt
 		}
 		out, err = s.recordAttendance(txCtx, types.RecordAttendance{
 			EmployeeID: employeeID, WorkDate: current.WorkDate, ClockIn: current.ClockIn, ClockOut: &now,
-			Status: firstNonBlank(current.Status, "present"), Notes: current.Notes,
+			Status: firstNonBlank(current.Status, "present"), Notes: current.Notes, Source: source, RegisterID: registerID,
 		})
 		return err
 	})

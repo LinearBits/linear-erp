@@ -150,6 +150,7 @@ export const API_ROUTES: readonly (readonly [method: string, path: string])[] = 
   ['POST', '/api/v1/public/pos/sessions/cashier-login'],
   ['POST', '/api/v1/public/pos/sessions/cashier-logout'],
   ['POST', '/api/v1/public/pos/sessions/cashier-refresh'],
+  ['POST', '/api/v1/public/pos/sessions/clock'],
   ['POST', '/api/v1/public/public-settings'],
   ['POST', '/api/v1/public/system/web-vitals'],
   ['GET', '/api/v1/public/workflow/share/{token}'],
