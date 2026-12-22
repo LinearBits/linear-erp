@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { NotebookPen, Repeat, Send, Undo2 } from 'lucide-react';
+import { NotebookPenIcon, RepeatIcon, SendIcon, Undo2Icon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, focusRing, useToast } from '@linearbits/sdk/ui';
 import { dayMediumLabel } from '@erp/kit/days';
 import { formatMoney } from '@erp/kit/format';
@@ -120,7 +120,7 @@ export default function RecurringJournalsPage() {
           <Btn
             size="sm"
             variant="ghost"
-            icon={<Send className="size-3.5" />}
+            icon={<SendIcon className="size-3.5" />}
             aria-label={`Post ${nameOf(j)} of ${dayOf(j.journal_date)}`}
             loading={busy === j.journal_id}
             disabled={busy !== null}
@@ -184,7 +184,7 @@ export default function RecurringJournalsPage() {
 
   return (
     <ErpPage
-      icon={Repeat}
+      icon={RepeatIcon}
       eyebrow="Finance"
       title="Repeating journals"
       description="Journals that are written again each period, and accruals that reverse on a day set ahead. Copies are written once a day."
@@ -195,7 +195,7 @@ export default function RecurringJournalsPage() {
               size="sm"
               variant="quiet"
               to={financePath('journal-entry')}
-              icon={<NotebookPen className="size-3.5" />}
+              icon={<NotebookPenIcon className="size-3.5" />}
             >
               New journal
             </ButtonLink>
@@ -250,7 +250,7 @@ export default function RecurringJournalsPage() {
               empty={{
                 title: 'No journal is set to reverse',
                 hint: 'Give a month-end accrual the day it should reverse, usually the first of the next month.',
-                icon: <Undo2 />,
+                icon: <Undo2Icon />,
               }}
             />
           </ErpSection>

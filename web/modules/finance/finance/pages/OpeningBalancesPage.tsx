@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { DoorOpen, Save, Send, Trash2, Undo2 } from 'lucide-react';
+import { DoorOpenIcon, SaveIcon, SendIcon, Trash2Icon, Undo2Icon } from 'lucide-react';
 import { Btn, Chip, Field, TextInput } from '@linearbits/sdk/ui';
 import { dayMediumLabel, localIsoDay } from '@erp/kit/days';
 import { countOf, formatDate, formatMoney } from '@erp/kit/format';
@@ -129,7 +129,7 @@ export default function OpeningBalancesPage() {
   const failed = !set && opening.resource.error ? opening.resource.error : null;
   return (
     <ErpPage
-      icon={DoorOpen}
+      icon={DoorOpenIcon}
       eyebrow="Finance"
       title="Opening balances"
       description="What your business had, owed and was owed on the day you switch. Bring it in once, and your reports carry on from your old books."
@@ -140,7 +140,7 @@ export default function OpeningBalancesPage() {
               {set.status === 'draft' && (
                 <Btn
                   variant="quiet"
-                  icon={<Trash2 className="size-3.5" />}
+                  icon={<Trash2Icon className="size-3.5" />}
                   disabled={busy !== null}
                   onClick={() => setConfirm('discard')}
                 >
@@ -149,7 +149,7 @@ export default function OpeningBalancesPage() {
               )}
               <Btn
                 variant={dirty || set.status === 'none' ? 'primary' : 'ghost'}
-                icon={<Save className="size-3.5" />}
+                icon={<SaveIcon className="size-3.5" />}
                 loading={busy === 'save'}
                 disabled={busy !== null || (!dirty && set.status === 'draft')}
                 onClick={() => {
@@ -161,7 +161,7 @@ export default function OpeningBalancesPage() {
               </Btn>
               <Btn
                 variant={dirty || set.status === 'none' ? 'ghost' : 'primary'}
-                icon={<Send className="size-3.5" />}
+                icon={<SendIcon className="size-3.5" />}
                 loading={busy === 'post'}
                 disabled={busy !== null || dirty || !check?.ready}
                 title={
@@ -180,7 +180,7 @@ export default function OpeningBalancesPage() {
           {posted && canReverse && (
             <Btn
               variant="ghost"
-              icon={<Undo2 className="size-3.5" />}
+              icon={<Undo2Icon className="size-3.5" />}
               disabled={busy !== null}
               onClick={() => {
                 opening.setError(null);
@@ -217,7 +217,7 @@ export default function OpeningBalancesPage() {
             <OpeningPosted set={set} money={money} />
           ) : !canWrite && set.status === 'none' ? (
             <ErpEmpty
-              icon={<DoorOpen />}
+              icon={<DoorOpenIcon />}
               title="No opening balances yet"
               hint="Someone who may create journal entries brings them in here."
             />

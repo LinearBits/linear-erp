@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Banknote, CircleCheck } from 'lucide-react';
+import { BanknoteIcon, CircleCheckIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { dayMediumLabel } from '@erp/kit/days';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
@@ -85,7 +85,7 @@ function columns({
           <Btn
             size="xs"
             variant="primary"
-            icon={<Banknote className="size-3" />}
+            icon={<BanknoteIcon className="size-3" />}
             onClick={() => onPay(row)}
           >
             {row.due.refund ? 'Record refund' : 'Record payment'}
@@ -128,7 +128,7 @@ export function TaxDueSection({
         loading={loading}
         failed={failed}
         empty={{
-          icon: <CircleCheck />,
+          icon: <CircleCheckIcon />,
           title: 'No tax to pay',
           hint: 'A return shows here once it is filed, until its payment is recorded.',
         }}

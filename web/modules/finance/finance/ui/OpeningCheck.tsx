@@ -1,4 +1,4 @@
-import { CircleAlert, CircleCheck, Info } from 'lucide-react';
+import { CircleAlertIcon, CircleCheckIcon, InfoIcon } from 'lucide-react';
 import { Chip, chromeText, cn } from '@linearbits/sdk/ui';
 import { ErpSection } from '@erp/components/PageKit';
 import type { OpeningCheck as Check, OpeningControl, OpeningProblem } from '../lib/openingBalances';
@@ -70,7 +70,7 @@ export function OpeningCheckSection({
       <ul className={cn(chromeText.sm, 'm-0 flex list-none flex-col gap-1.5 px-3 py-2')}>
         {general.map((p) => (
           <li key={`${p.section}-${p.message}`} className="flex items-start gap-2 text-bad">
-            <CircleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+            <CircleAlertIcon aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
             <span>
               <span className="font-medium">{SECTION_LABEL[p.section]}.</span> {p.message}
             </span>
@@ -78,7 +78,7 @@ export function OpeningCheckSection({
         ))}
         {rowProblems > 0 && (
           <li className="flex items-start gap-2 text-bad">
-            <CircleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+            <CircleAlertIcon aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
             <span>
               {rowProblems === 1
                 ? 'One row needs correcting. It is marked in its table.'
@@ -94,9 +94,9 @@ export function OpeningCheckSection({
             )}
           >
             {check.difference === 0 ? (
-              <CircleCheck aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-good" />
+              <CircleCheckIcon aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-good" />
             ) : (
-              <CircleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+              <CircleAlertIcon aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
             )}
             <span>
               {check.difference === 0
@@ -107,7 +107,7 @@ export function OpeningCheckSection({
         )}
         {check.notes.map((note) => (
           <li key={note} className="flex items-start gap-2 text-ink2">
-            <Info aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-ink3" />
+            <InfoIcon aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-ink3" />
             <span>{note}</span>
           </li>
         ))}

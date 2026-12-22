@@ -287,9 +287,9 @@ describe('GettingStartedPage', () => {
     expect(screen.getByRole('link', { name: 'Adjust stock' }).getAttribute('href')).toBe(
       '/erp/inventory/adjust?type=opening',
     );
-    expect(
-      screen.getByRole('link', { name: 'Open opening balances' }).getAttribute('href'),
-    ).toBe('/erp/finance/opening-balances');
+    expect(screen.getByRole('link', { name: 'Open opening balances' }).getAttribute('href')).toBe(
+      '/erp/finance/opening-balances',
+    );
     expect(screen.getByRole('link', { name: 'Start selling' }).getAttribute('href')).toBe(
       '/erp/sales/compose?type=invoice',
     );

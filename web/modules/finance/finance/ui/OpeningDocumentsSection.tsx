@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { Plus, Receipt } from 'lucide-react';
+import { PlusIcon, ReceiptIcon } from 'lucide-react';
 import { Btn, chromeText, cn, INPUT_CLS, TextInput } from '@linearbits/sdk/ui';
 import { countOf } from '@erp/kit/format';
 import { ErpEmpty, ErpSection } from '@erp/components/PageKit';
@@ -122,10 +122,10 @@ export function OpeningDocumentsSection({
         <ErpEmpty
           className="py-3"
           title={`No unpaid ${side === 'receivable' ? 'invoices' : 'bills'} yet`}
-          icon={<Receipt />}
+          icon={<ReceiptIcon />}
           hint="Add them one by one, or read them from a CSV."
           action={
-            <Btn size="sm" variant="ghost" icon={<Plus className="size-3.5" />} onClick={add}>
+            <Btn size="sm" variant="ghost" icon={<PlusIcon className="size-3.5" />} onClick={add}>
               {copy.add}
             </Btn>
           }
@@ -293,7 +293,12 @@ export function OpeningDocumentsSection({
             <tfoot>
               <tr className={cn(chromeText.sm, 'border-t border-edge2 bg-panel2')}>
                 <td colSpan={5} className={CELL}>
-                  <Btn size="xs" variant="quiet" icon={<Plus className="size-3" />} onClick={add}>
+                  <Btn
+                    size="xs"
+                    variant="quiet"
+                    icon={<PlusIcon className="size-3" />}
+                    onClick={add}
+                  >
                     {copy.add}
                   </Btn>
                 </td>

@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
-import { FileUp, Trash2 } from 'lucide-react';
+import { FileUpIcon, Trash2Icon } from 'lucide-react';
 import { Btn, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { formatCount } from '@erp/kit/format';
 
@@ -126,7 +126,7 @@ export function CsvUpload({
       <Btn
         size="xs"
         variant="ghost"
-        icon={<FileUp className="size-3.5" />}
+        icon={<FileUpIcon className="size-3.5" />}
         disabled={disabled}
         aria-label={label}
         onClick={() => ref.current?.click()}
@@ -155,7 +155,7 @@ export function RemoveRowButton({
         'grid size-7 place-items-center rounded text-ink3 hover:bg-badbg hover:text-bad',
       )}
     >
-      <Trash2 aria-hidden="true" className="size-3.5" />
+      <Trash2Icon aria-hidden="true" className="size-3.5" />
     </button>
   );
 }

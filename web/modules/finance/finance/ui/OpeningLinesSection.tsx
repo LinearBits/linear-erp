@@ -1,5 +1,5 @@
 import { useId, useMemo } from 'react';
-import { Plus } from 'lucide-react';
+import { PlusIcon } from 'lucide-react';
 import { Btn, chromeText, cn, INPUT_CLS, TextInput } from '@linearbits/sdk/ui';
 import { ErpSection } from '@erp/components/PageKit';
 import { ReportCsvButton } from '@erp/components/ReportCsvButton';
@@ -181,7 +181,7 @@ export function OpeningLinesSection({
                 <Btn
                   size="xs"
                   variant="quiet"
-                  icon={<Plus className="size-3" />}
+                  icon={<PlusIcon className="size-3" />}
                   onClick={() => {
                     onChange([...lines, emptyOpeningLine()]);
                     view.showLast();
