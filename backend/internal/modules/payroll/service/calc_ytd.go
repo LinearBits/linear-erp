@@ -55,8 +55,10 @@ func payrollYearToDate(ctx context.Context, crudPort plugincaps.CRUDPort, tenant
 			}
 			emp := mapString(slip, "employee_id")
 			y := out[emp]
-			// A payslip of pay items only does not make its days paid days.
-			if itemsOnly := oneOff > 0 && base == 0 && money.ToMinor(taxable, decimals) == money.ToMinor(oneOff, decimals); !itemsOnly {
+			// A payslip of pay items only does not make its days paid days. It
+			// has no regular pay, taxed or not, and nobody's pay by the hour.
+			_, regular := slip["is_hourly"].(bool)
+			if itemsOnly := !regular && base == 0 && money.ToMinor(taxable, decimals) == money.ToMinor(oneOff, decimals); !itemsOnly {
 				if hasStart {
 					if start.Before(yearStart) {
 						start = yearStart
