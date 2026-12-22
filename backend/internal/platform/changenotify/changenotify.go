@@ -15,6 +15,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/LinearBits/linear-bits/shared/safe"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 )
@@ -154,7 +155,7 @@ func StartListener(ctx context.Context, pool db.Pool) {
 	if pgPool == nil || ctx == nil {
 		return
 	}
-	go func() {
+	safe.Go(ctx, "erp.changenotify.listen", func(ctx context.Context) {
 		backoff := 500 * time.Millisecond
 		const maxBackoff = 15 * time.Second
 		for {
@@ -183,7 +184,7 @@ func StartListener(ctx context.Context, pool db.Pool) {
 				}
 			}
 		}
-	}()
+	})
 }
 
 func listenOnce(ctx context.Context, pool *pgxpool.Pool) error {
