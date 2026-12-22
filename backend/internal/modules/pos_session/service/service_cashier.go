@@ -11,6 +11,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/pos_session/types"
 	"github.com/LinearBits/linear-erp/internal/platform/authcore/claims"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	platformidentity "github.com/LinearBits/linear-erp/internal/platform/identity"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
@@ -51,7 +52,10 @@ func (s *service) CashierLogin(
 
 	userID := strings.TrimSpace(req.UserID)
 	badgeID := strings.TrimSpace(req.BadgeID)
+	trimmedPIN := strings.TrimSpace(req.PIN)
 	badgeLogin := false
+	pinOnly := false
+	devicePINKey := "device-pin:" + device.ID
 
 	if badgeID != "" {
 		resolvedUID, resolveErr := s.store.ResolveUserIDByBadge(ctx, tenantID, device.CompanyID, badgeID)
@@ -66,14 +70,36 @@ func (s *service) CashierLogin(
 		badgeLogin = true
 	}
 
-	if userID == "" {
-		return nil, apperr.BadRequest("one of user_id or badge_id is required")
-	}
 	// The badge (or user_id) says who; the PIN in the same request proves it.
 	// A request without one is incomplete, not a failed PIN, so it is refused
 	// before an attempt is counted.
-	if strings.TrimSpace(req.PIN) == "" {
+	if trimmedPIN == "" {
 		return nil, apperr.BadRequest("pin is required")
+	}
+
+	// Fast PIN-only quick sign-in: locate the unique company-scoped employee
+	// via the keyed HMAC fingerprint, guarded by a per-device attempt limit.
+	if userID == "" {
+		fp := platformidentity.PINFingerprint(s.pinFingerprintKey, tenantID, trimmedPIN)
+		if fp == "" {
+			return nil, apperr.BadRequest("one of user_id or badge_id is required")
+		}
+		if err := s.store.BeginPINAttempt(ctx, tenantID, devicePINKey); err != nil {
+			if errors.Is(err, types.ErrLockedOut) {
+				return nil, types.ErrLockedOut
+			}
+			_ = logPOSSessionError(ctx, "pos_session.login.device_attempt_count_failed", "cashier_login", "begin_device_pin_attempt", err)
+			return nil, apperr.ServiceUnavailable("PIN login is temporarily unavailable")
+		}
+		resolvedUID, resolveErr := s.store.ResolveUserIDByPINFingerprint(ctx, tenantID, device.CompanyID, fp)
+		if resolveErr != nil {
+			return nil, logPOSSessionError(ctx, "pos_session.pin.resolve_failed", "cashier_login", "resolve_pin_fingerprint", resolveErr)
+		}
+		if resolvedUID == "" {
+			return nil, apperr.Unauthorized("invalid PIN")
+		}
+		userID = resolvedUID
+		pinOnly = true
 	}
 
 	// Counted before the PIN is checked so concurrent guesses cannot overrun
@@ -109,6 +135,9 @@ func (s *service) CashierLogin(
 		}
 	}
 	s.store.ClearAttempts(ctx, tenantID, userID)
+	if pinOnly {
+		s.store.ClearAttempts(ctx, tenantID, devicePINKey)
+	}
 	roleTier := pin.RoleTier
 
 	role := pinToSessionRole(roleTier)
@@ -143,6 +172,7 @@ func (s *service) CashierLogin(
 		Meta: map[string]any{
 			"role_tier":   roleTier,
 			"badge_login": badgeLogin,
+			"pin_only":    pinOnly,
 		},
 	})
 

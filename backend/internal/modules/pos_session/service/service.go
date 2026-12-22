@@ -11,9 +11,11 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/pos_session/repository"
 	"github.com/LinearBits/linear-erp/internal/modules/pos_session/types"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	platformidentity "github.com/LinearBits/linear-erp/internal/platform/identity"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/platform/secretbox"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -44,11 +46,12 @@ func deriveTenantSlug(host string) string {
 const maxDevicesPerRegister = 300
 
 type service struct {
-	deps       pluginkit.ServiceDeps
-	store      *repository.Store
-	linkStore  *repository.RedisLinkStore
-	deviceTTL  time.Duration
-	sessionTTL time.Duration
+	deps              pluginkit.ServiceDeps
+	store             *repository.Store
+	linkStore         *repository.RedisLinkStore
+	deviceTTL         time.Duration
+	sessionTTL        time.Duration
+	pinFingerprintKey []byte
 	// loadPin reads a cashier's PIN record (Store.LoadPin).
 	loadPin func(ctx context.Context, tenantID, companyID, userID string) (*types.PinRecord, error)
 }
@@ -63,13 +66,18 @@ func NewService(deps pluginkit.ServiceDeps) types.Service {
 	store.Staff = func(ctx context.Context) (plugincaps.HRTillStaffPort, bool, error) {
 		return pluginkit.ResolveOptional(ctx, deps.Registry, pluginkit.HRTillStaffCapability)
 	}
+	var pinFPKey []byte
+	if len(deps.Config.EncryptionKey) >= secretbox.KeySize {
+		pinFPKey = secretbox.DeriveKey(deps.Config.EncryptionKey, platformidentity.PINFingerprintPurpose)
+	}
 	return &service{
-		deps:       deps,
-		store:      store,
-		loadPin:    store.LoadPin,
-		linkStore:  repository.NewRedisLinkStoreWithDB(deps.Redis, deps.DB),
-		deviceTTL:  deviceTTL,
-		sessionTTL: sessionTTL,
+		deps:              deps,
+		store:             store,
+		loadPin:           store.LoadPin,
+		linkStore:         repository.NewRedisLinkStoreWithDB(deps.Redis, deps.DB),
+		deviceTTL:         deviceTTL,
+		sessionTTL:        sessionTTL,
+		pinFingerprintKey: pinFPKey,
 	}
 }
 

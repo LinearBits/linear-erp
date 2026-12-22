@@ -12,6 +12,7 @@ import { NewButton } from '@erp/components/NewButton';
 import { ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { useListCursor } from '@erp/components/pageKeys';
 import { RefreshButton } from '@erp/components/RefreshButton';
+import { StudioFilterPills, StudioStatBar } from '@erp/components/StudioStatBar';
 import { Timestamp } from '@erp/components/Timestamp';
 import { AddPosStaffSheet } from '../components/AddPosStaffSheet';
 import { PinState, TillPersonSheet } from '../components/TillPersonSheet';
@@ -86,13 +87,28 @@ export default function TillStaffPage() {
   const [draft, setDraft, applied] = useQueryText('q');
   const [personId, setPersonId] = useQueryParam('person', '');
   const [adding, setAdding] = useState(false);
+  const [staffFilter, setStaffFilter] = useState<'all' | 'missing_pin' | 'locked' | 'badge' | 'managers'>('all');
   const { registers, locations } = useTillPlaces();
   const q = applied.trim().toLowerCase();
   const members = useMemo(
     () => (staff.data ?? []).map((row) => tillStaffMember(row)),
     [staff.data],
   );
-  const rows = q ? members.filter((m) => matches(m, q)) : members;
+  const missingPinCount = members.filter((m) => !m.hasPin).length;
+  const lockedCount = members.filter((m) => Boolean(m.lockedUntil)).length;
+  const badgeCount = members.filter((m) => Boolean(m.badgeId)).length;
+  const managerCount = members.filter((m) => m.tier !== 'cashier').length;
+  const rows = useMemo(
+    () =>
+      members.filter((m) => {
+        if (staffFilter === 'missing_pin' && m.hasPin) return false;
+        if (staffFilter === 'locked' && !m.lockedUntil) return false;
+        if (staffFilter === 'badge' && !m.badgeId) return false;
+        if (staffFilter === 'managers' && m.tier === 'cashier') return false;
+        return !q || matches(m, q);
+      }),
+    [members, q, staffFilter],
+  );
   const person = members.find((m) => m.employeeId === personId);
   // The staff profile links here for anybody, whether or not they have a PIN yet.
   const notYet = staff.data && personId && !person ? personId : '';
@@ -132,6 +148,71 @@ export default function TillStaffPage() {
       }
     >
       <ErpStack>
+        {staff.data && (
+          <StudioStatBar
+            label="Till staff readiness"
+            items={[
+              {
+                id: 'all',
+                label: 'Total staff',
+                value: members.length,
+                active: staffFilter === 'all',
+                onClick: () => setStaffFilter('all'),
+              },
+              {
+                id: 'pin-ok',
+                label: 'PIN set',
+                value: members.length - missingPinCount,
+                tone: members.length - missingPinCount > 0 ? 'good' : 'neutral',
+              },
+              {
+                id: 'missing',
+                label: 'Missing PIN',
+                value: missingPinCount,
+                tone: missingPinCount > 0 ? 'warn' : 'neutral',
+                active: staffFilter === 'missing_pin',
+                onClick: () => setStaffFilter('missing_pin'),
+              },
+              {
+                id: 'locked',
+                label: 'Locked out',
+                value: lockedCount,
+                tone: lockedCount > 0 ? 'bad' : 'neutral',
+                active: staffFilter === 'locked',
+                onClick: () => setStaffFilter('locked'),
+              },
+              {
+                id: 'badge',
+                label: 'With badge',
+                value: badgeCount,
+                tone: badgeCount > 0 ? 'accent' : 'neutral',
+                active: staffFilter === 'badge',
+                onClick: () => setStaffFilter('badge'),
+              },
+              {
+                id: 'managers',
+                label: 'Managers',
+                value: managerCount,
+                active: staffFilter === 'managers',
+                onClick: () => setStaffFilter('managers'),
+              },
+            ]}
+          />
+        )}
+        {members.length > 0 && (
+          <StudioFilterPills
+            label="Filter till staff"
+            value={staffFilter}
+            onChange={setStaffFilter}
+            options={[
+              { value: 'all', label: 'All', count: members.length },
+              { value: 'missing_pin', label: 'Missing PIN', count: missingPinCount, tone: 'warn' },
+              { value: 'locked', label: 'Locked', count: lockedCount, tone: 'bad' },
+              { value: 'badge', label: 'Has badge', count: badgeCount, tone: 'accent' },
+              { value: 'managers', label: 'Managers', count: managerCount },
+            ]}
+          />
+        )}
         <ErpToolbar
           label="Find till staff"
           sticky

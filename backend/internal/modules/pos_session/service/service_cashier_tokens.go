@@ -175,13 +175,14 @@ func (s *service) CashierBundle(ctx context.Context, deviceToken string, clientI
 		return nil, logPOSSessionError(ctx, "pos_session.cashier_bundle.load_failed", "cashier_bundle", "load_bundle", err)
 	}
 	return &types.CashierBundleResponse{
-		DeviceID:   device.ID,
-		RegisterID: device.RegisterID,
-		CompanyID:  device.CompanyID,
-		TenantID:   device.TenantID,
-		IssuedAt:   time.Now().Unix(),
-		TTLSeconds: int64((7 * 24 * time.Hour).Seconds()),
-		Cashiers:   items,
+		DeviceID:        device.ID,
+		RegisterID:      device.RegisterID,
+		CompanyID:       device.CompanyID,
+		TenantID:        device.TenantID,
+		IssuedAt:        time.Now().Unix(),
+		TTLSeconds:      int64((7 * 24 * time.Hour).Seconds()),
+		QuickPinEnabled: len(s.pinFingerprintKey) > 0,
+		Cashiers:        items,
 	}, nil
 }
 

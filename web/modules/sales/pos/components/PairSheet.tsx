@@ -1,4 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { HashIcon, NfcIcon, QrCodeIcon } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
 import {
   Btn,
   Chip,
@@ -10,21 +12,38 @@ import {
   useToast,
 } from '@linearbits/sdk/ui';
 import { pickRecordLabel } from '@erp/kit/entity';
+import { CopyButton } from '@erp/components/CopyButton';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { Sheet } from '@erp/components/Sheet';
+import { revokePairingCode } from '../lib/posApi';
 import {
-  generatePairingCode,
-  pairingStatus,
-  revokePairingCode,
-  type PairingCode,
-} from '../lib/posApi';
+  formatPairingCode,
+  generatePairingLink,
+  pairingAbsoluteUrl,
+  type PairingLink,
+  type PairingMethod,
+} from '../lib/posDeviceApi';
+import { isWebNfcSupported, writeNfcTag } from '../lib/posScanInput';
 import { useRegisters } from '../lib/usePos';
 import { errorText } from '../lib/errors';
 import { useFieldErrors } from './focusHelpers';
 
 const POLL_MS = 3000;
 
-/** Generates a one-time code a terminal types to pair with a register, and watches for the claim. */
+const METHODS: readonly {
+  readonly id: PairingMethod;
+  readonly label: string;
+  readonly icon: typeof HashIcon;
+}[] = [
+  { id: 'numeric', label: 'Numeric code', icon: HashIcon },
+  { id: 'qr', label: 'QR code', icon: QrCodeIcon },
+  { id: 'nfc', label: 'NFC tap', icon: NfcIcon },
+];
+
+/**
+ * Generates a one-time pairing credential (8-digit code, scannable QR link,
+ * or NFC payload) to bind a terminal to a register, and watches for the claim.
+ */
 export function PairSheet({
   onClose,
   onPaired,
@@ -38,13 +57,16 @@ export function PairSheet({
   const [registerId, setRegisterId] = useState('');
   const autoPicked = useRef(false);
   const [label, setLabel] = useState('');
-  const [link, setLink] = useState<PairingCode | null>(null);
+  const [method, setMethod] = useState<PairingMethod>('numeric');
+  const [link, setLink] = useState<PairingLink | null>(null);
   const [left, setLeft] = useState(0);
   const [status, setStatus] = useState('pending');
   const [busy, setBusy] = useState(false);
+  const [writingNfc, setWritingNfc] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fields = useFieldErrors<'register'>();
   const formId = useId();
+  const nfcSupported = isWebNfcSupported();
 
   useEffect(() => {
     if (autoPicked.current || registerId !== '') return;
@@ -58,16 +80,19 @@ export function PairSheet({
     if (!link) return;
     const started = Date.now();
     const controller = new AbortController();
-    // Once the code is claimed or has run out there is nothing left to ask about.
+    let active = true;
     const poll = window.setInterval(() => {
-      pairingStatus(link.linkId, controller.signal).then(
-        (next) => {
-          setStatus(next);
-          if (next !== 'pending') window.clearInterval(poll);
-          if (next === 'claimed') onPaired();
-        },
-        () => undefined,
-      );
+      import('../lib/posApi')
+        .then(({ pairingStatus }) => pairingStatus(link.linkId, controller.signal))
+        .then(
+          (next) => {
+            if (!active) return;
+            setStatus(next);
+            if (next !== 'pending') window.clearInterval(poll);
+            if (next === 'claimed') onPaired();
+          },
+          () => undefined,
+        );
     }, POLL_MS);
     const tick = window.setInterval(() => {
       const remaining = Math.max(
@@ -78,6 +103,7 @@ export function PairSheet({
       if (remaining === 0) window.clearInterval(poll);
     }, 1000);
     return () => {
+      active = false;
       window.clearInterval(tick);
       window.clearInterval(poll);
       controller.abort();
@@ -85,6 +111,7 @@ export function PairSheet({
   }, [link, onPaired]);
 
   const live = link !== null && status === 'pending' && left > 0;
+  const pct = link && link.expiresInSeconds > 0 ? Math.min(100, (left / link.expiresInSeconds) * 100) : 0;
 
   const generate = async () => {
     if (!registerId) {
@@ -95,10 +122,11 @@ export function PairSheet({
     setError(null);
     try {
       const register = rows.find((r) => r.id === registerId);
-      const next = await generatePairingCode({
+      const next = await generatePairingLink({
         registerId,
         registerName: register ? pickRecordLabel(register) : '',
         label,
+        method,
       });
       setLink(next);
       setLeft(next.expiresInSeconds);
@@ -116,7 +144,7 @@ export function PairSheet({
     try {
       await revokePairingCode(link.linkId);
       setStatus('revoked');
-      toast.push('Pairing code revoked', 'success');
+      toast.push('Pairing credential revoked', 'success');
     } catch (err) {
       setError(errorText(err, 'The code was not revoked.'));
     } finally {
@@ -124,21 +152,36 @@ export function PairSheet({
     }
   };
 
+  const handleWriteNfc = async () => {
+    if (!link?.nfcPayload || writingNfc) return;
+    setWritingNfc(true);
+    try {
+      await writeNfcTag(link.nfcPayload);
+      toast.push('NFC tag written. Tap it on the terminal to pair.', 'success');
+    } catch (err) {
+      toast.push(errorText(err, 'Could not write the NFC tag.'), 'error');
+    } finally {
+      setWritingNfc(false);
+    }
+  };
+
   const outcome =
     status === 'claimed'
       ? { tone: 'good' as const, text: 'Paired. The terminal is ready for cashier sign-in.' }
       : status === 'revoked'
-        ? { tone: 'bad' as const, text: 'Revoked. The code no longer works.' }
+        ? { tone: 'bad' as const, text: 'Revoked. The credential no longer works.' }
         : link && left === 0
-          ? { tone: 'warn' as const, text: 'Expired. Generate a new code.' }
+          ? { tone: 'warn' as const, text: 'Expired. Generate a new one.' }
           : null;
+
+  const qrHref = link ? pairingAbsoluteUrl(link.qrUrl, link.pairingToken) : '';
 
   return (
     <Sheet
       open
       onClose={busy ? () => undefined : onClose}
       title="Pair a terminal"
-      subtitle="A one-time code the terminal enters on its pairing screen"
+      subtitle="Choose numeric code, scannable QR link, or NFC tap payload"
       footer={
         <>
           <Btn variant="quiet" onClick={onClose} disabled={busy}>
@@ -146,11 +189,19 @@ export function PairSheet({
           </Btn>
           {live ? (
             <Btn variant="danger" onClick={() => void revoke()} loading={busy}>
-              Revoke code
+              Revoke
             </Btn>
           ) : (
             <Btn variant="primary" type="submit" form={formId} loading={busy}>
-              {busy ? 'Working…' : link ? 'New code' : 'Generate code'}
+              {busy
+                ? 'Working…'
+                : link
+                  ? 'Generate new'
+                  : method === 'qr'
+                    ? 'Generate QR code'
+                    : method === 'nfc'
+                      ? 'Generate NFC payload'
+                      : 'Generate code'}
             </Btn>
           )}
         </>
@@ -167,6 +218,42 @@ export function PairSheet({
         }}
       >
         {(error ?? registers.error) && <ErpFormError>{error ?? registers.error}</ErpFormError>}
+
+        <div
+          role="radiogroup"
+          aria-label="Pairing method"
+          className="grid grid-cols-3 gap-1 rounded-[var(--radius)] border border-border-default bg-surface-75 p-0.5"
+        >
+          {METHODS.map(({ id, label: text, icon: Icon }) => {
+            const active = method === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                disabled={live}
+                onClick={() => {
+                  setMethod(id);
+                  setLink(null);
+                  setError(null);
+                }}
+                className={cn(
+                  chromeText.xs,
+                  'inline-flex h-8 items-center justify-center gap-1.5 rounded-[calc(var(--radius)-2px)] px-2 font-medium transition-colors',
+                  active
+                    ? 'bg-surface-200 text-ink shadow-xs'
+                    : 'text-ink3 hover:text-ink',
+                  live && 'opacity-60',
+                )}
+              >
+                <Icon aria-hidden="true" className="size-3.5" />
+                <span>{text}</span>
+              </button>
+            );
+          })}
+        </div>
+
         <Field label="Register" required error={fields.errorOf('register')}>
           <select
             className={INPUT_CLS}
@@ -190,22 +277,99 @@ export function PairSheet({
             onChange={(e) => setLabel(e.target.value)}
           />
         </Field>
+
         {link && (
-          <div className="flex flex-col items-center gap-2 rounded-[var(--radius)] border border-edge bg-panel2 px-4 py-5">
-            <p className={cn(chromeText.xs, 'text-ink3')}>Pairing code</p>
-            <p
-              aria-live="polite"
-              className={cn(
-                'font-mono text-[length:var(--fs-xl)] font-semibold tracking-[0.3em] tabular-nums',
-                live ? 'text-ink' : 'text-ink3 line-through',
-              )}
-            >
-              {link.code}
-            </p>
+          <div className="flex flex-col items-center gap-2.5 overflow-hidden rounded-[var(--radius)] border border-border-default bg-surface-100 p-4">
+            {link.method === 'numeric' && (
+              <>
+                <p className="font-mono text-[0.625rem] tracking-[0.08em] text-ink3 uppercase">
+                  One-time pairing code
+                </p>
+                <div className="flex items-center gap-2">
+                  <p
+                    aria-live="polite"
+                    className={cn(
+                      'font-mono text-[length:var(--fs-xl)] font-semibold tracking-[0.2em] tabular-nums',
+                      live ? 'text-ink' : 'text-ink3 line-through',
+                    )}
+                  >
+                    {formatPairingCode(link.code)}
+                  </p>
+                  {live && <CopyButton value={link.code} label="Copy pairing code" />}
+                </div>
+              </>
+            )}
+
+            {link.method === 'qr' && (
+              <>
+                <p className="font-mono text-[0.625rem] tracking-[0.08em] text-ink3 uppercase">
+                  Scan on the till device
+                </p>
+                <div
+                  className={cn(
+                    'rounded-[var(--radius)] border border-border-default bg-white p-3',
+                    !live && 'opacity-40 grayscale',
+                  )}
+                >
+                  <QRCodeSVG
+                    value={qrHref}
+                    size={168}
+                    level="M"
+                    bgColor="#ffffff"
+                    fgColor="#0a0a0a"
+                  />
+                </div>
+                <div className="flex w-full min-w-0 items-center gap-1 rounded-[var(--radius)] border border-border-default bg-surface-75 px-2 py-1">
+                  <code className="min-w-0 flex-1 truncate font-mono text-[0.6875rem] text-ink3">
+                    {qrHref}
+                  </code>
+                  {live && <CopyButton value={qrHref} label="Copy pairing link" />}
+                </div>
+              </>
+            )}
+
+            {link.method === 'nfc' && (
+              <>
+                <p className="font-mono text-[0.625rem] tracking-[0.08em] text-ink3 uppercase">
+                  NFC pairing payload
+                </p>
+                <div className="flex w-full min-w-0 items-center gap-1 rounded-[var(--radius)] border border-border-default bg-surface-75 px-2.5 py-2">
+                  <code
+                    className={cn(
+                      'min-w-0 flex-1 truncate font-mono text-xs',
+                      live ? 'text-ink' : 'text-ink3 line-through',
+                    )}
+                  >
+                    {link.nfcPayload}
+                  </code>
+                  {live && <CopyButton value={link.nfcPayload} label="Copy NFC payload" />}
+                </div>
+                {live && nfcSupported && (
+                  <Btn
+                    size="sm"
+                    variant="quiet"
+                    loading={writingNfc}
+                    icon={<NfcIcon className="size-3.5" />}
+                    onClick={() => void handleWriteNfc()}
+                  >
+                    Write to NFC tag
+                  </Btn>
+                )}
+              </>
+            )}
+
             {live && (
-              <p className={cn(chromeText.xs, 'text-ink3 tabular-nums')}>
-                Expires in {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}
-              </p>
+              <div className="w-full space-y-1">
+                <div className="h-1 w-full overflow-hidden rounded-full bg-surface-200">
+                  <div
+                    className="h-full bg-accent transition-[width] duration-1000 linear"
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+                <p className={cn(chromeText.xs, 'text-center text-ink3 tabular-nums')}>
+                  Expires in {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}
+                </p>
+              </div>
             )}
             {outcome && (
               <Chip tone={outcome.tone} icon={null}>

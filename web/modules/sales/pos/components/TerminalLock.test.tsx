@@ -128,4 +128,38 @@ describe('TerminalLock', () => {
   ])('explains "%s"', (message, status, expected) => {
     expect(signInProblem(new ErpApiError(message, status))).toMatch(expected);
   });
+
+  it('supports Quick PIN sign-in without picking a cashier first', async () => {
+    cashierPinLogin.mockResolvedValue({ userId: 'u-karim' });
+    render(
+      <TerminalLock
+        register="Register 1"
+        registerId="reg-12345678"
+        cashiers={staff}
+        loading={false}
+        problem={null}
+        onRefresh={vi.fn()}
+        onSignedIn={onSignedIn}
+        quickPinEnabled
+      />,
+    );
+    fireEvent.click(screen.getByRole('tab', { name: /Quick PIN/ }));
+    typePin('4821');
+    fireEvent.click(unlock());
+    await waitFor(() => expect(cashierPinLogin).toHaveBeenCalledWith({ pin: '4821' }));
+    expect(onSignedIn).toHaveBeenCalledWith({ userId: 'u-karim' }, 'Karim Cashier', '4821');
+  });
+
+  it('toggles PIN visibility and parses lb-badge QR payloads', () => {
+    lock();
+    fireEvent.click(screen.getByRole('button', { name: 'Show PIN' }));
+    expect(pinBox().type).toBe('text');
+    fireEvent.click(screen.getByRole('button', { name: 'Hide PIN' }));
+    expect(pinBox().type).toBe('password');
+    fireEvent.click(screen.getByRole('tab', { name: /Badge/ }));
+    fireEvent.change(screen.getByLabelText('Badge number'), {
+      target: { value: 'lb-badge:7788001' },
+    });
+    expect(screen.getByRole('radio', { name: /Karim/, checked: true })).toBeTruthy();
+  });
 });

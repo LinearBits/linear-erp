@@ -36,6 +36,28 @@ func (s *Store) ResolveUserIDByBadge(ctx context.Context, tenantID, companyID, b
 	return userID, nil
 }
 
+// ResolveUserIDByPINFingerprint looks up the user_id whose company-scoped PIN
+// fingerprint matches (HR's, through hr.till_staff). Returns ("", nil) when
+// not found, when company or fingerprint is empty, or when HR is unavailable.
+func (s *Store) ResolveUserIDByPINFingerprint(ctx context.Context, tenantID, companyID, fingerprint string) (string, error) {
+	ctx = postgres.ReadQueryCtx(ctx, s.Db)
+	if fingerprint == "" || companyID == "" || s.Staff == nil {
+		return "", nil
+	}
+	staff, ok, err := s.Staff(ctx)
+	if err != nil {
+		return "", fmt.Errorf("pos: resolve pin fingerprint: %w", err)
+	}
+	if !ok {
+		return "", nil
+	}
+	userID, err := staff.UserIDByPINFingerprint(ctx, tenantID, companyID, fingerprint)
+	if err != nil {
+		return "", fmt.Errorf("pos: resolve pin fingerprint: %w", err)
+	}
+	return userID, nil
+}
+
 func (s *Store) LoadCashierBundle(ctx context.Context, tenantID, companyID string) ([]types.CashierBundleItem, error) {
 	return s.LoadCashierBundleForRegister(ctx, tenantID, companyID, "", "")
 }

@@ -235,3 +235,25 @@ func (p *Port) UserIDByBadge(ctx context.Context, tenantID, companyID, badgeID s
 	}
 	return userID, nil
 }
+
+// UserIDByPINFingerprint implements plugincaps.HRTillStaffPort. PIN
+// fingerprints are unique per company among working employees
+// (employees_pos_pin_fingerprint_uidx); a leaver's fingerprint is cleared on
+// exit and filtered here as well.
+func (p *Port) UserIDByPINFingerprint(ctx context.Context, tenantID, companyID, fingerprint string) (string, error) {
+	if fingerprint == "" || companyID == "" {
+		return "", nil
+	}
+	ctx = postgres.ReadQueryCtx(ctx, p.pool)
+	var userID string
+	err := postgres.Querier(ctx, p.pool).QueryRow(ctx, `SELECT COALESCE(user_id,'')
+		FROM employees
+		WHERE pos_pin_fingerprint = $1 AND tenant_id = $2 AND company_id = $3 AND deleted_at IS NULL
+			AND NOT COALESCE(archived, false)
+			AND `+platformidentity.EmploymentWorksTillSQL("employment_status")+`
+		LIMIT 1`, fingerprint, tenantID, companyID).Scan(&userID)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return "", err
+	}
+	return userID, nil
+}

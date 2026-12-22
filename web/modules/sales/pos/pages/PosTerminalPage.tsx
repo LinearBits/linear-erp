@@ -19,7 +19,7 @@ import { errorText } from '../lib/errors';
 import { fetchIdleMinutes } from '../lib/posApi';
 import {
   cashierLogout,
-  fetchTerminalCashiers,
+  fetchTerminalRoster,
   refreshCashierSession,
   verifyTerminal,
   type CashierSignIn,
@@ -61,6 +61,9 @@ export default function PosTerminalPage() {
   const [hostInfo, setHostInfo] = useState<ErpHostContext | null>(null);
   const [terminal, setTerminal] = useState<PairedTerminal | null>(null);
   const [cashiers, setCashiers] = useState<readonly TerminalCashier[]>([]);
+  const [quickPinEnabled, setQuickPinEnabled] = useState(false);
+  const [offlineReadyIds, setOfflineReadyIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [lastCashierId, setLastCashierId] = useState('');
   const [loadingCashiers, setLoadingCashiers] = useState(false);
   const [rosterError, setRosterError] = useState<string | null>(null);
 
@@ -75,31 +78,51 @@ export default function PosTerminalPage() {
   const terminalRef = useRef<PairedTerminal | null>(null);
   terminalRef.current = terminal;
 
-  const loadRoster = useCallback(async (paired?: PairedTerminal | null) => {
-    const target = paired ?? terminalRef.current;
-    setLoadingCashiers(true);
-    setRosterError(null);
+  const refreshOfflineReady = useCallback(async (target?: PairedTerminal | null) => {
+    const t = target ?? terminalRef.current;
+    if (!t) return;
+    const known = await offlineCashiers(t).catch(() => []);
+    setOfflineReadyIds(new Set(known.map((c) => c.userId)));
     try {
-      const list = await fetchTerminalCashiers();
-      setCashiers(list);
-      setFromDevice(false);
-      if (target) void keepTill(target, list);
-    } catch (err) {
-      // Unpaired from the back office while it stood locked.
-      if (err instanceof ErpApiError && err.status === 401) {
-        if (target) void forgetTill(target);
-        setTerminal(null);
-        return;
-      }
-      const known = target && isLikelyOfflineError(err) ? await offlineCashiers(target) : [];
-      if (known.length > 0) {
-        setCashiers(known);
-        setFromDevice(true);
-      } else setRosterError(errorText(err, 'The server did not answer.'));
-    } finally {
-      setLoadingCashiers(false);
+      setLastCashierId(window.localStorage.getItem(`pos:last-cashier:${t.registerId}`) ?? '');
+    } catch {
+      // Storage unavailable (private mode).
     }
   }, []);
+
+  const loadRoster = useCallback(
+    async (paired?: PairedTerminal | null) => {
+      const target = paired ?? terminalRef.current;
+      setLoadingCashiers(true);
+      setRosterError(null);
+      try {
+        const roster = await fetchTerminalRoster();
+        setCashiers(roster.cashiers);
+        setQuickPinEnabled(roster.quickPinEnabled);
+        setFromDevice(false);
+        if (target) {
+          void keepTill(target, roster.cashiers);
+          void refreshOfflineReady(target);
+        }
+      } catch (err) {
+        // Unpaired from the back office while it stood locked.
+        if (err instanceof ErpApiError && err.status === 401) {
+          if (target) void forgetTill(target);
+          setTerminal(null);
+          return;
+        }
+        const known = target && isLikelyOfflineError(err) ? await offlineCashiers(target) : [];
+        if (known.length > 0) {
+          setCashiers(known);
+          setOfflineReadyIds(new Set(known.map((c) => c.userId)));
+          setFromDevice(true);
+        } else setRosterError(errorText(err, 'The server did not answer.'));
+      } finally {
+        setLoadingCashiers(false);
+      }
+    },
+    [refreshOfflineReady],
+  );
 
   // Cold start: verify existing device cookie and resolve subdomain workspace label.
   useEffect(() => {
@@ -219,6 +242,14 @@ export default function PosTerminalPage() {
     if (!terminal) return;
     const cashier = cashiers.find((c) => c.userId === signIn.userId);
     if (signIn.sessionToken && cashier) void tillSignedIn(terminal, signIn, cashier, pin);
+    if (signIn.userId) {
+      setLastCashierId(signIn.userId);
+      try {
+        window.localStorage.setItem(`pos:last-cashier:${terminal.registerId}`, signIn.userId);
+      } catch {
+        // Storage unavailable.
+      }
+    }
     pinRef.current = signIn.sessionToken ? '' : pin;
     connectPosTerminalSession(
       { tenantId: terminal.tenantId, companyId: signIn.companyId || terminal.companyId },
@@ -351,12 +382,17 @@ export default function PosTerminalPage() {
       ) : !activeCashier ? (
         <TerminalLock
           register={register || 'This register'}
+          registerId={terminal.registerId}
           cashiers={cashiers}
           loading={loadingCashiers}
           problem={rosterError}
           onRefresh={() => void loadRoster()}
           onSignedIn={signedIn}
           offlineUnlock={(input) => unlockOffline(terminal, input)}
+          quickPinEnabled={quickPinEnabled}
+          offline={!online || fromDevice}
+          offlineReadyIds={offlineReadyIds}
+          lastCashierId={lastCashierId}
         />
       ) : (
         <Suspense

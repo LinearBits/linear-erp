@@ -7,6 +7,7 @@ import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { useRefLabels } from '@erp/hooks/useRefLabels';
 import { ButtonLink } from '@erp/components/ButtonLink';
+import { CopyButton } from '@erp/components/CopyButton';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
 import { useFocusRescue } from '@erp/components/focusRescue';
@@ -14,10 +15,12 @@ import { LoadFailed } from '@erp/components/HubParts';
 import { ErpSection, ErpStack } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { ConfirmDialog } from '@erp/components/Sheet';
+import { StudioFilterPills, StudioStatBar } from '@erp/components/StudioStatBar';
 import { Timestamp } from '@erp/components/Timestamp';
 import { usePageKeys } from '@erp/components/pageKeys';
 import { HardwarePrinterPanel } from '../components/HardwarePrinterPanel';
 import { PairSheet } from '../components/PairSheet';
+import { PosSecurityPanel } from '../components/PosSecurityPanel';
 import { listDevices, unpairDevice, type PairedDevice } from '../lib/posApi';
 import { errorText } from '../lib/errors';
 
@@ -46,7 +49,21 @@ export default function DevicesPage() {
   const registerNames = useRefLabels(REGISTER_REF, registerRefs);
   const [pairing, setPairing] = useState(false);
   const [unpairing, setUnpairing] = useState<PairedDevice | null>(null);
+  const [fleetFilter, setFleetFilter] = useState<'all' | 'recent' | 'stale'>('all');
   const [busy, setBusy] = useState(false);
+  const nowMs = Date.now();
+  const recentCount = rows.filter((d) => d.last_seen_at && nowMs - d.last_seen_at <= 5 * 60_000).length;
+  const staleCount = rows.filter((d) => !d.last_seen_at || nowMs - d.last_seen_at > 60 * 60_000).length;
+  const activeCount = rows.filter((d) => d.status === 'active').length;
+  const filteredRows = useMemo(() => {
+    if (fleetFilter === 'recent') {
+      return rows.filter((d) => d.last_seen_at && nowMs - d.last_seen_at <= 5 * 60_000);
+    }
+    if (fleetFilter === 'stale') {
+      return rows.filter((d) => !d.last_seen_at || nowMs - d.last_seen_at > 60 * 60_000);
+    }
+    return rows;
+  }, [fleetFilter, nowMs, rows]);
   const mayManage = can('pos:manage');
   const listRef = useRef<HTMLDivElement>(null);
   useFocusRescue(listRef);
@@ -75,7 +92,17 @@ export default function DevicesPage() {
       header: 'Register',
       render: (d) => registerNames.get(d.register_id) ?? d.register_id.slice(0, 8),
     },
-    { key: 'label', header: 'Terminal', render: (d) => d.label || '—' },
+    {
+      key: 'label',
+      header: 'Terminal',
+      render: (d) => (
+        <span className="inline-flex items-center gap-1">
+          <span>{d.label || '—'}</span>
+          <span className="font-mono text-[0.6875rem] text-ink3">{d.device_id.slice(0, 8)}</span>
+          <CopyButton value={d.device_id} label="Copy device ID" revealOnHover />
+        </span>
+      ),
+    },
     {
       key: 'status',
       header: 'Status',
@@ -163,6 +190,54 @@ export default function DevicesPage() {
       }
     >
       <ErpStack>
+        {devices.data && (
+          <StudioStatBar
+            label="Paired terminal health"
+            items={[
+              {
+                id: 'all',
+                label: 'Paired',
+                value: rows.length,
+                active: fleetFilter === 'all',
+                onClick: () => setFleetFilter('all'),
+              },
+              {
+                id: 'active',
+                label: 'Active',
+                value: activeCount,
+                tone: activeCount > 0 ? 'good' : 'neutral',
+              },
+              {
+                id: 'recent',
+                label: 'Seen < 5m',
+                value: recentCount,
+                tone: recentCount > 0 ? 'accent' : 'neutral',
+                active: fleetFilter === 'recent',
+                onClick: () => setFleetFilter('recent'),
+              },
+              {
+                id: 'stale',
+                label: 'Idle > 1h',
+                value: staleCount,
+                tone: staleCount > 0 ? 'warn' : 'neutral',
+                active: fleetFilter === 'stale',
+                onClick: () => setFleetFilter('stale'),
+              },
+            ]}
+          />
+        )}
+        {rows.length > 0 && (
+          <StudioFilterPills
+            label="Filter terminals"
+            value={fleetFilter}
+            onChange={setFleetFilter}
+            options={[
+              { value: 'all', label: 'All', count: rows.length },
+              { value: 'recent', label: 'Seen recently', count: recentCount, tone: 'good' },
+              { value: 'stale', label: 'Idle / offline', count: staleCount, tone: 'warn' },
+            ]}
+          />
+        )}
         {devices.error && (
           <LoadFailed
             title="Could not load the paired terminals."
@@ -175,13 +250,13 @@ export default function DevicesPage() {
             id="paired-terminals"
             title="Paired terminals"
             icon={MonitorSmartphone}
-            count={devices.data ? rows.length : undefined}
+            count={devices.data ? filteredRows.length : undefined}
             landmark
           >
             <DataTable
               label="Paired terminals"
               columns={columns}
-              rows={rows}
+              rows={filteredRows}
               rowKey={(d) => d.device_id}
               loading={devices.loading}
               failed={devices.error !== null}
@@ -207,6 +282,7 @@ export default function DevicesPage() {
             />
           </ErpSection>
         </div>
+        <PosSecurityPanel canManage={mayManage} />
         <HardwarePrinterPanel onScannerTest={setScannerTest} />
       </ErpStack>
       {pairing && <PairSheet onClose={() => setPairing(false)} onPaired={devices.reload} />}

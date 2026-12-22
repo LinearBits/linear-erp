@@ -192,13 +192,14 @@ type CashierBundleItem struct {
 }
 
 type CashierBundleResponse struct {
-	DeviceID   string              `json:"device_id"`
-	RegisterID string              `json:"register_id"`
-	CompanyID  string              `json:"company_id,omitempty"`
-	TenantID   string              `json:"tenant_id"`
-	IssuedAt   int64               `json:"issued_at"`
-	TTLSeconds int64               `json:"ttl_seconds"`
-	Cashiers   []CashierBundleItem `json:"cashiers"`
+	DeviceID        string              `json:"device_id"`
+	RegisterID      string              `json:"register_id"`
+	CompanyID       string              `json:"company_id,omitempty"`
+	TenantID        string              `json:"tenant_id"`
+	IssuedAt        int64               `json:"issued_at"`
+	TTLSeconds      int64               `json:"ttl_seconds"`
+	QuickPinEnabled bool                `json:"quick_pin_enabled,omitempty"`
+	Cashiers        []CashierBundleItem `json:"cashiers"`
 }
 
 // ── Tenant Security DTOs ─────────────────────────────────────────────
