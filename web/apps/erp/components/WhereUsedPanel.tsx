@@ -3,11 +3,7 @@ import { Chip, chromeText, cn, RADIUS_CTRL } from '@linearbits/sdk/ui';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { erpModulePath } from '@erp/erpPaths';
-import {
-  dependenciesKey,
-  fetchDependencies,
-  type DependencyKind,
-} from '@erp/hooks/automationSync';
+import { dependenciesKey, fetchDependencies, type DependencyKind } from '@erp/hooks/automationSync';
 
 /**
  * Shows every workflow (and, for built-in business rules, ERP module & entity

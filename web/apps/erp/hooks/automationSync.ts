@@ -188,9 +188,7 @@ export function useAutomationChangeSync(onEvent?: (ev: AutomationChangeEvent) =>
           const chunks = buffer.split('\n\n');
           buffer = chunks.pop() ?? '';
           for (const chunk of chunks) {
-            const dataLine = chunk
-              .split('\n')
-              .find((line) => line.startsWith('data:'));
+            const dataLine = chunk.split('\n').find((line) => line.startsWith('data:'));
             if (!dataLine) continue;
             try {
               const ev = JSON.parse(dataLine.slice(5).trim()) as AutomationChangeEvent;

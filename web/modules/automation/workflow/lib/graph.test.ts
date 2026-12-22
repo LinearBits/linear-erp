@@ -164,9 +164,7 @@ describe('loading a stored workflow', () => {
     expect(approval.type).toBe('action');
     expect(approval.data.actionType).toBe('record_action');
 
-    const unknown = backendNodeToCanvas(
-      node('y', 'vendor-custom-step', { key: 'val' }),
-    );
+    const unknown = backendNodeToCanvas(node('y', 'vendor-custom-step', { key: 'val' }));
     expect(unknown.type).toBe('logic');
     expect(unknown.data.backendType).toBe('vendor-custom-step');
   });

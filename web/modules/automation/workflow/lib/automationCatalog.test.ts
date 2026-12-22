@@ -11,9 +11,9 @@ describe('dynamic automation catalog & actions', () => {
     expect(WORKFLOW_ACTIONS.find((a) => a.id === 'complete_task')).toBeDefined();
 
     // Existing complete_task nodes must keep decoding as complete_task.
-    expect(
-      matchAction('erp-record-action', { entityType: 'Task', action: 'complete' })?.id,
-    ).toBe('complete_task');
+    expect(matchAction('erp-record-action', { entityType: 'Task', action: 'complete' })?.id).toBe(
+      'complete_task',
+    );
     // Any other entity/verb decodes as record_action.
     expect(
       matchAction('erp-record-action', { entityType: 'PurchaseOrder', action: 'approve' })?.id,

@@ -1,5 +1,14 @@
 import { useEffect, useRef, type MouseEventHandler } from 'react';
-import { Activity, ArrowLeft, FlaskConical, History, Redo2, Rocket, Save, Undo2 } from 'lucide-react';
+import {
+  Activity,
+  ArrowLeft,
+  FlaskConical,
+  History,
+  Redo2,
+  Rocket,
+  Save,
+  Undo2,
+} from 'lucide-react';
 import { Btn, Chip, chromeText, cn, Notice } from '@linearbits/sdk/ui';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { focusLost } from '@erp/components/focusRescue';

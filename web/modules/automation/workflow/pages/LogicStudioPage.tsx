@@ -247,12 +247,7 @@ export default function LogicStudioPage() {
         )}
 
         {selectedKey && (
-          <WhereUsedPanel
-            kind="rule"
-            id={selectedKey}
-            title="Where this rule is used"
-            compact
-          />
+          <WhereUsedPanel kind="rule" id={selectedKey} title="Where this rule is used" compact />
         )}
 
         <RuleCatalogGate catalog={catalog}>
