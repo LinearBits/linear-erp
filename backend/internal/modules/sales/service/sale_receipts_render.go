@@ -117,15 +117,18 @@ func (s *DefaultService) saleReceiptContext(ctx context.Context, repo plugincaps
 			changeTender = i
 		}
 	}
+	references := saleTenderReferences(saleRow)
 	tenders := make([]any, 0, len(payments))
 	for i, payment := range payments {
 		amount := payment.Amount
 		if i == changeTender {
 			amount += change
 		}
-		tenders = append(tenders, map[string]any{
-			"method": templateengine.ReceiptTenderLabel(payment.Method, issued.language), "amount": amount,
-		})
+		label := templateengine.ReceiptTenderLabel(payment.Method, issued.language)
+		if reference := references[payment.Method]; reference != "" {
+			label += " · " + reference
+		}
+		tenders = append(tenders, map[string]any{"method": label, "amount": amount})
 	}
 
 	items := conv.ExtractItems(saleRow["items"])

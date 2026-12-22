@@ -70,6 +70,9 @@ type ProcessSaleRequest struct {
 type SalePaymentDetails struct {
 	// CardReferences are the card terminal's references of the card tenders.
 	CardReferences []SaleCardReference `json:"card_references,omitempty"`
+	// TenderReferences are the references of the mobile wallet, bank transfer
+	// and cheque tenders.
+	TenderReferences []SaleTenderReference `json:"tender_references,omitempty"`
 	// ExchangeReturnID is the return whose exchange credit the sale's
 	// exchange_credit tender spends.
 	ExchangeReturnID string `json:"exchange_return_id,omitempty"`
@@ -81,6 +84,14 @@ type SalePaymentDetails struct {
 
 // SaleCardReference is one card tender's terminal reference.
 type SaleCardReference struct {
+	Amount    decimal.Decimal `json:"amount"`
+	Reference string          `json:"reference"`
+}
+
+// SaleTenderReference is one wallet, bank transfer or cheque tender's
+// reference: a transaction number, or the number on the cheque.
+type SaleTenderReference struct {
+	Method    string          `json:"method"`
 	Amount    decimal.Decimal `json:"amount"`
 	Reference string          `json:"reference"`
 }

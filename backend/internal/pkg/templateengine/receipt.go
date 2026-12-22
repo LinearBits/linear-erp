@@ -42,9 +42,10 @@ var receiptLabels = map[string]map[string]string{
 		"product_unavailable": "Product unavailable", "walk_in": "Walk-in customer",
 		"date_format": "Jan 2, 2006 15:04",
 		"tender_cash": "Cash", "tender_card": "Card", "tender_store_credit": "Store credit",
-		"tender_account_credit": "Account credit", "tender_gift_card": "Gift card",
+		"tender_account_credit": "On account", "tender_gift_card": "Gift card",
 		"tender_loyalty": "Loyalty", "tender_exchange_credit": "Exchange credit",
 		"tender_mobile": "Mobile", "tender_bank_transfer": "Bank transfer",
+		"tender_mobile_payment": "Mobile wallet", "tender_check": "Cheque",
 	},
 	"ar": {
 		"receipt": "إيصال", "tax_invoice": "فاتورة ضريبية", "copy": "نسخة", "voided": "ملغاة",
@@ -59,6 +60,8 @@ var receiptLabels = map[string]map[string]string{
 		"tender_account_credit": "على الحساب", "tender_gift_card": "بطاقة هدية",
 		"tender_loyalty": "نقاط الولاء", "tender_exchange_credit": "رصيد استبدال",
 		"tender_mobile": "محفظة إلكترونية", "tender_bank_transfer": "تحويل بنكي",
+		"tender_mobile_payment": "محفظة إلكترونية", "tender_check": "شيك",
+		"tender_loyalty_points": "نقاط الولاء",
 	},
 }
 

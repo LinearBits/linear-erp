@@ -95,7 +95,10 @@ selling when the connection drops. `[x]` is done and checked, `[ ]` is open.
 
 ## Known limits
 
-- An offline till takes cash and card. Gift cards, points and store credit need the server.
+- An offline till takes cash, cards, mobile wallets, bank transfers and cheques. Selling on account,
+  gift cards, points and store credit need the server, which holds the balance.
+- Mobile wallets, bank transfers and cheques show at the till once **Settings > POS** offers them.
+  The cashier types the transaction or cheque number, and it prints on the receipt.
 - Offline sign-in works for a cashier who unlocked that till in the last 3 days.
 - A till paired before this version must be opened once while connected.
 - The back office needs the server; only the till works without it.

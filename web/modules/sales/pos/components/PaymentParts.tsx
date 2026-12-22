@@ -1,5 +1,17 @@
 import { useCallback, useRef, useState, type ReactNode } from 'react';
-import { Banknote, CheckCircle2, CreditCard, Gift, Repeat, Sparkles, Wallet } from 'lucide-react';
+import {
+  Banknote,
+  CheckCircle2,
+  CreditCard,
+  Gift,
+  Landmark,
+  NotebookPen,
+  Repeat,
+  ScrollText,
+  Smartphone,
+  Sparkles,
+  Wallet,
+} from 'lucide-react';
 import { Btn, chromeText, cn, Field, TextInput } from '@linearbits/sdk/ui';
 import { formatMoney } from '@erp/kit/format';
 import { ErpFormError } from '@erp/components/ErpFormError';
@@ -10,13 +22,14 @@ import { lineQuantityLabel } from '../lib/measured';
 import { printOfflineReceipt } from '../lib/offlineReceipt';
 import { verifyGiftCard, type VerifiedGiftCard } from '../lib/posApi';
 import type { TenderEntry } from '../lib/tender';
+import type { Method } from '../lib/tillMethods';
 import { PrintedReceipt } from './PrintedReceipt';
 import { errorText } from '../lib/errors';
 import { taxIsIncluded, type SaleReceipt } from '../lib/receiptTypes';
 
 export type { SaleReceipt };
 
-export type Method = 'cash' | 'card' | 'gift_card' | 'loyalty' | 'store_credit' | 'exchange_credit';
+export type { Method };
 
 export const METHOD_ICON: Readonly<Record<Method, ReactNode>> = {
   cash: <Banknote className="size-3.5" />,
@@ -25,6 +38,10 @@ export const METHOD_ICON: Readonly<Record<Method, ReactNode>> = {
   loyalty: <Sparkles className="size-3.5" />,
   store_credit: <Wallet className="size-3.5" />,
   exchange_credit: <Repeat className="size-3.5" />,
+  mobile_payment: <Smartphone className="size-3.5" />,
+  bank_transfer: <Landmark className="size-3.5" />,
+  check: <ScrollText className="size-3.5" />,
+  account_credit: <NotebookPen className="size-3.5" />,
 };
 
 export type TipSelection = 0 | 10 | 15 | 20 | 'custom';

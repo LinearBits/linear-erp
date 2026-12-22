@@ -79,6 +79,7 @@ describe('ShiftReportSheet', () => {
       totalRefunds: 30,
       totalCash: 100,
       totalCard: 0,
+      byTender: { cash: 100, card: 0, account_credit: 40, check: 25, mobile: 0 },
       cashIn: 0,
       cashOut: 0,
       transactions: 1,
@@ -107,6 +108,10 @@ describe('ShiftReportSheet', () => {
 
     expect(await screen.findByText('−$30.00')).toBeTruthy();
     expect(screen.getByText('$70.00')).toBeTruthy();
+    // Every other way to pay shows its own total; one that took nothing is left out.
+    expect(screen.getByText('On account sales').nextSibling?.textContent).toBe('$40.00');
+    expect(screen.getByText('Cheque sales').nextSibling?.textContent).toBe('$25.00');
+    expect(screen.queryByText('Mobile wallet sales')).toBeNull();
   });
 
   it('counts a refunded sale in gross, tax, and discounts when the summary is unavailable', async () => {

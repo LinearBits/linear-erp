@@ -7,6 +7,7 @@ import {
   pointsRedeemable,
   pointsValue,
   quickCash,
+  receiptTendersFromPayments,
   STORED_VALUE_PAYS_NO_TIP,
   summarizeTenders,
   tenderLines,
@@ -199,6 +200,82 @@ describe('POS split tender', () => {
       line_total: 18,
       notes: 'Price override to 9.00: Chipped',
     });
+  });
+
+  it('sends references and the account amount, and refuses what the server would', () => {
+    const totals = cartTotals([{ quantity: 1, unitPrice: 30, taxRate: 0 }], null, {
+      decimals: 2,
+      pricesIncludeTax: false,
+    });
+    const send = (tenders: readonly TenderEntry[]) =>
+      buildCheckoutPayload({
+        session: { id: 's1', register_id: 'r1' },
+        customer: { id: 'c1', name: 'Mona' },
+        lines: [
+          {
+            line: { key: 'p', productId: 'p', name: 'Pen', quantity: 1, tax: null },
+            unitPrice: 30,
+          },
+        ],
+        totals,
+        currency: 'USD',
+        decimals: 2,
+        tenders,
+        summary: summarizeTenders(30, tenders, 2, usd),
+        formatAmount: usd,
+        idempotencyKey: 'k',
+      });
+    expect(
+      send([
+        { id: 'a', method: 'account_credit', amount: 10, balance: 50 },
+        { id: 'q', method: 'check', amount: 15, reference: ' 0042 ' },
+        { id: 'k', method: 'cash', amount: 5 },
+      ]),
+    ).toMatchObject({
+      payment_method: 'split',
+      amount_to_account: 10,
+      amount_received: 20,
+      payment_details: { tender_references: [{ method: 'check', amount: 15, reference: '0042' }] },
+    });
+    expect(send([{ id: 'a', method: 'account_credit', amount: 30, balance: 50 }])).toMatchObject({
+      payment_method: 'account_credit',
+      amount_to_account: 30,
+      amount_received: 0,
+    });
+    expect(
+      summarizeTenders(30, [{ id: 'a', method: 'account_credit', amount: 30, balance: 20 }], 2, usd)
+        .problems,
+    ).toEqual(['The credit limit leaves only 20.00.']);
+    // The account cannot carry the tip.
+    expect(
+      summarizeTenders(
+        33,
+        [{ id: 'a', method: 'account_credit', amount: 33, balance: 50 }],
+        2,
+        usd,
+        30,
+      ).problems,
+    ).toEqual([STORED_VALUE_PAYS_NO_TIP]);
+    expect(
+      summarizeTenders(
+        30,
+        [{ id: 'w', method: 'mobile_payment', amount: 30, reference: ' ' }],
+        2,
+        usd,
+      ).problems,
+    ).toEqual(['Type the wallet’s transaction number.']);
+  });
+
+  it('prints the kept reference beside its payment', () => {
+    const payments = [
+      { status: 'completed', payment_method: 'check', amount: 15 },
+      { status: 'completed', payment_method: 'cash', amount: 5 },
+    ];
+    const details = { tender_references: [{ method: 'check', amount: 15, reference: '0042' }] };
+    expect(receiptTendersFromPayments(payments, 1, details)).toEqual([
+      { label: 'Cheque · 0042', amount: 15 },
+      { label: 'Cash', amount: 6 },
+    ]);
   });
 
   it('sends one tender as that method, and a sale gift cards cover as gift_card', () => {

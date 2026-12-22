@@ -140,7 +140,7 @@ export function TillSummary() {
   const rows = useModuleSettingsRows('pos');
   const v = rows.data ? currentRuleValues(TILL, rows.data.rows ?? []) : null;
   const takes = v
-    ? TENDERS.filter((t) => v[`accept_${t.key}`] !== false).map((t) => t.label.toLowerCase())
+    ? TENDERS.filter((t) => v[t.rule] !== false).map((t) => t.label.toLowerCase())
     : [];
   return (
     <Summary resource={rows}>

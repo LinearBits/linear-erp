@@ -38,10 +38,14 @@ func tillCompanySettings(rules posSettings) map[string]any {
 	}
 	return map[string]any{
 		"max_discount_pct": caps,
-		// Settings → POS payment methods; checkout refuses the others too.
+		// Settings → POS payment methods. Checkout refuses cash, card and the
+		// credits when they are off; a wallet, bank transfer or cheque that is
+		// off has no button, but an API caller may still send one.
 		"accepted_tenders": map[string]any{
 			"cash": rules.AcceptCash, "card": rules.AcceptCard,
 			"store_credit": rules.AcceptStoreCredit, "account_credit": rules.AcceptAccountCredit,
+			"mobile_payment": rules.OfferMobilePayment, "bank_transfer": rules.OfferBankTransfer,
+			"check": rules.OfferCheck,
 		},
 	}
 }

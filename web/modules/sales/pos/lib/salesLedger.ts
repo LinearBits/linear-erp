@@ -195,12 +195,17 @@ export function receiptLines(items: unknown, pricesIncludeTax = false): readonly
     });
 }
 
+/** How a sale was paid, as checkout keeps it on the sale. */
+export function paymentDetailsOf(
+  sale: Readonly<ErpRecord> | null | undefined,
+): Readonly<Record<string, unknown>> | null {
+  const payload = sale?.['raw_payload'];
+  if (!payload || typeof payload !== 'object') return null;
+  const details = (payload as Record<string, unknown>)['payment_details'];
+  return details && typeof details === 'object' ? (details as Record<string, unknown>) : null;
+}
+
 /** The tip on a sale, kept in its payment details. */
 export function saleTip(sale: ErpRecord): number {
-  const payload = sale['raw_payload'];
-  if (!payload || typeof payload !== 'object') return 0;
-  const details = (payload as Record<string, unknown>)['payment_details'];
-  return details && typeof details === 'object'
-    ? num((details as Record<string, unknown>)['tip_amount'])
-    : 0;
+  return num(paymentDetailsOf(sale)?.['tip_amount']);
 }

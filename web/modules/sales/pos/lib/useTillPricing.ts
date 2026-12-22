@@ -14,6 +14,7 @@ import {
 import { isGiftCardLine } from './giftCardSale';
 import { acceptedTenders, evaluateCartPromotions, loyaltyBalance } from './posApi';
 import { fetchPosInitData, resolvePosRegisterContext } from './posRegisterApi';
+import { tillAccount } from './tillMethods';
 import { useRegisterStock } from './useRegisterStock';
 
 const NO_PRODUCTS: readonly string[] = [];
@@ -219,6 +220,7 @@ export function useTillPricing({
   const rawCredit = Number(customer.data?.['store_credit_balance'] ?? 0);
   const storeCreditBalance =
     customerId && Number.isFinite(rawCredit) && rawCredit > 0 ? rawCredit : 0;
+  const account = customerId ? tillAccount(customer.data, decimals) : null;
   const loyalty =
     customerId && points.data?.status === 'active'
       ? {
@@ -492,6 +494,8 @@ export function useTillPricing({
     stockByVariant: stock.byVariant,
     customerName: customerId && customer.data ? pickRecordLabel(customer.data) : '',
     storeCreditBalance,
+    /** What the customer owes and may still charge, or null when they may not buy on account. */
+    account,
     taxRates,
     currency,
     decimals,

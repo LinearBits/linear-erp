@@ -31,7 +31,9 @@ const TENDERS: readonly ErpFieldOption[] = [
   { value: 'split', label: 'Split' },
   { value: 'account_credit', label: 'On account' },
   { value: 'store_credit', label: 'Store credit' },
+  { value: 'mobile_payment', label: 'Mobile wallet' },
   { value: 'bank_transfer', label: 'Bank transfer' },
+  { value: 'check', label: 'Cheque' },
   { value: 'credit', label: 'Credit' },
 ];
 

@@ -55,6 +55,7 @@ describe('fetchTillSummary', () => {
       summary: { opening_balance: 100, cash_in: 5, cash_out: 0, total_transactions: 3 },
     });
     expect(await fetchTillSummary('session-1')).toEqual({
+      byTender: null,
       expectedCash: null,
       openingBalance: 100,
       totalSales: null,

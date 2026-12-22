@@ -33,6 +33,7 @@ import {
   type TenderEntry,
   type TenderSummary,
 } from '../lib/tender';
+import { needsServerBalance } from '../lib/tillMethods';
 import { useHoldIdleLock } from '../lib/useIdleLock';
 import { useAttemptKey } from '../lib/usePos';
 import { errorText } from '../lib/errors';
@@ -57,6 +58,8 @@ const NOTHING_PAID: TenderSummary = {
   exchangeCredit: 0,
   cash: 0,
   card: 0,
+  referenced: 0,
+  account: 0,
   paid: 0,
   outstanding: 0,
   change: 0,
@@ -75,11 +78,6 @@ const NOTHING_PAID: TenderSummary = {
  * The cards it issued come back with their PINs in `issuedCards`, held in
  * memory for the receipt screen only (never on the receipt, the queue or disk).
  */
-/** Tenders spent from a balance the server holds: a sale paid with one cannot wait offline. */
-function needsServerBalance(entry: TenderEntry): boolean {
-  return entry.method !== 'cash' && entry.method !== 'card';
-}
-
 export function useCheckout({
   session,
   registerId,
@@ -374,11 +372,15 @@ export function useCheckout({
         setPayError(
           'The connection dropped. Gift cards are sold only online: retry once the till is back online, or take the gift card off the sale.',
         );
-      } else if (scope && isLikelyOfflineError(err) && entries.some(needsServerBalance)) {
+      } else if (
+        scope &&
+        isLikelyOfflineError(err) &&
+        entries.some((e) => needsServerBalance(e.method))
+      ) {
         // The card or account balance is only checked when the sale books: a queued sale
         // could spend the same balance twice. The key stays, so a retry never books twice.
         setPayError(
-          'The connection dropped. A gift card, points or credit payment needs the server: take cash or card instead, or retry once back online.',
+          'The connection dropped. A gift card, points, store credit or on-account payment needs the server: take cash or card instead, or retry once back online.',
         );
       } else if (scope && isLikelyOfflineError(err)) {
         try {

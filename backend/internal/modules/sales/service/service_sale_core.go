@@ -70,6 +70,13 @@ func salePaymentDetails(req types.ProcessSaleRequest) ([]byte, error) {
 	if len(req.PaymentDetails.CardReferences) > 0 {
 		details["card_references"] = req.PaymentDetails.CardReferences
 	}
+	if len(req.PaymentDetails.TenderReferences) > 0 {
+		refs, err := cleanTenderReferences(req.PaymentDetails.TenderReferences)
+		if err != nil {
+			return nil, err
+		}
+		details["tender_references"] = refs
+	}
 	if id := strings.TrimSpace(req.PaymentDetails.ExchangeReturnID); id != "" {
 		details["exchange_return_id"] = id
 	}
@@ -334,6 +341,9 @@ func (s *DefaultService) resolveSaleTendersChecked(ctx context.Context, repo plu
 		return p, err
 	}
 	if err := s.checkAcceptedTenders(ctx, resolved); err != nil {
+		return p, err
+	}
+	if err := checkTenderReferences(resolved); err != nil {
 		return p, err
 	}
 	if err := validateLoyaltyRedemption(ctx, repo, resolved, rate); err != nil {

@@ -27,7 +27,8 @@ import { Timestamp } from '@erp/components/Timestamp';
 import { errorText } from '../lib/errors';
 import { lineQuantityLabel } from '../lib/measured';
 import { taxIsIncluded } from '../lib/receiptTypes';
-import { receiptLines, saleTip } from '../lib/salesLedger';
+import { paymentDetailsOf, receiptLines, saleTip } from '../lib/salesLedger';
+import { paymentLabel, tenderReferences } from '../lib/tender';
 import { salesSurface } from '../surfaces';
 import { useFieldErrors } from './focusHelpers';
 import { PrintedReceipt } from './PrintedReceipt';
@@ -179,6 +180,13 @@ function Receipt({
           label={`Paid by ${tenderLabel(sale['payment_method']).toLowerCase()}`}
           value={money(sale['amount_received'] ?? sale['total'])}
         />
+        {[...tenderReferences(paymentDetailsOf(sale))].map(([method, reference]) => (
+          <Total
+            key={method}
+            label={`${paymentLabel(method)} ${method === 'check' ? 'number' : 'reference'}`}
+            value={reference}
+          />
+        ))}
         {change > 0 && <Total label="Change" value={money(change)} />}
       </dl>
       {String(sale['void_reason'] ?? '') && (

@@ -133,7 +133,7 @@ export default function PosSettingsPage() {
     });
     return { total: page.total, items: readRegisters(page.items) };
   });
-  const tendersOn = values ? TENDERS.filter((t) => values[`accept_${t.key}`] !== false).length : 0;
+  const tendersOn = values ? TENDERS.filter((t) => values[t.rule] !== false).length : 0;
   const { formKey, refresh } = useSettingsRefresh(() => {
     rules.reload();
     registers.reload();
