@@ -105,10 +105,6 @@
   },
   {
     "method": "POST",
-    "pattern": "/api/v1/auth/switch-role"
-  },
-  {
-    "method": "POST",
     "pattern": "/api/v1/billing/checkout"
   },
   {

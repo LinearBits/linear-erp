@@ -9446,6 +9446,9 @@
         "gross_pay": {
           "type": "number"
         },
+        "hourly_rate": {
+          "type": "number"
+        },
         "id": {
           "type": "string"
         },
@@ -17466,6 +17469,9 @@
         },
         "version": {
           "type": "integer"
+        },
+        "warehouse_ids": {
+          "type": "string"
         }
       },
       "required": [
