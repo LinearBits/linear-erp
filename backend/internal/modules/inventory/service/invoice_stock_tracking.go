@@ -32,7 +32,9 @@ func creditedInvoiceID(note map[string]any) string {
 // checkDocumentPicks refuses a line that does not say which serials or batches
 // it moves: the units would change without the records a later sale picks from.
 // The batches themselves are checked where they move (moveStockBatches).
-func (s *DefaultService) checkDocumentPicks(ctx context.Context, items []types.StockUpdateItem) error {
+// unnamed are the products that left without anybody recording which units:
+// they come back as a quantity.
+func (s *DefaultService) checkDocumentPicks(ctx context.Context, items []types.StockUpdateItem, unnamed map[types.StockKey]bool) error {
 	listed := map[string]bool{}
 	for i := range items {
 		item := &items[i]
@@ -44,6 +46,9 @@ func (s *DefaultService) checkDocumentPicks(ctx context.Context, items []types.S
 			return err
 		}
 		units, serials := math.Abs(item.QuantityChange), len(item.SerialNumbers)
+		if serials == 0 && len(item.Batches) == 0 && unnamed[types.StockKey{ProductID: item.ProductID, VariantID: item.VariantID}] {
+			continue
+		}
 		switch {
 		case t.serial && math.Abs(units-float64(serials)) > trackingEpsilon:
 			return apperr.Validation(fmt.Sprintf("%s is tracked by serial number: choose %v serial number(s) for it, %d chosen", t.name, units, serials))
@@ -62,6 +67,31 @@ func (s *DefaultService) checkDocumentPicks(ctx context.Context, items []types.S
 		}
 	}
 	return nil
+}
+
+// shippedWithoutPicks are the products the invoice shipped with no serial or
+// batch on record: from before invoices named them, or before the product was
+// tracked.
+func (s *DefaultService) shippedWithoutPicks(ctx context.Context, scope tenant.ResolvedScope, invoiceID string) (map[types.StockKey]bool, error) {
+	if invoiceID == "" {
+		return nil, nil
+	}
+	moves, err := s.invoiceMovements(ctx, scope, invoiceStockReference, invoiceID)
+	if err != nil {
+		return nil, err
+	}
+	items, _, err := s.reversalItems(ctx, scope, moves, invoiceVoidStockReference, invoiceID, true)
+	if err != nil {
+		return nil, err
+	}
+	out := map[types.StockKey]bool{}
+	named := map[types.StockKey]bool{}
+	for _, item := range items {
+		key := types.StockKey{ProductID: item.ProductID, VariantID: item.VariantID}
+		named[key] = named[key] || len(item.SerialNumbers)+len(item.Batches) > 0
+		out[key] = !named[key]
+	}
+	return out, nil
 }
 
 // sellSerialsToInvoice hands the lines' serials to the invoice's customer.
