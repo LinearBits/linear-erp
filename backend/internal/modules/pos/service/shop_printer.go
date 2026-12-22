@@ -22,7 +22,7 @@ const (
 	shopPrinterTimeout  = 10 * time.Second
 	shopPrinterMaxBytes = 700 << 10
 	// Receipt printers listen on 9100, and print servers with several outlets
-	// on the ports after it. Nothing else on the shop's network can be dialled.
+	// on the ports after it. Nothing else on the shop's network can be dialed.
 	shopPrinterFirstPort = 9100
 	shopPrinterLastPort  = 9109
 )
@@ -98,7 +98,7 @@ func notAnswering() error {
 }
 
 // resolve accepts only an address on a private network, and hands back the
-// address itself so a name cannot point elsewhere by the time it is dialled.
+// address itself so a name cannot point elsewhere by the time it is dialed.
 func (p *shopPrinter) resolve(ctx context.Context, host string) (net.IP, error) {
 	host = strings.TrimSpace(host)
 	if host == "" {

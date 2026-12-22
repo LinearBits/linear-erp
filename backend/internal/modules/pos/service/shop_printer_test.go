@@ -12,7 +12,7 @@ import (
 
 func printerFor(t *testing.T, enabled bool, names map[string]string) (*shopPrinter, *[]string, chan []byte) {
 	t.Helper()
-	dialled := &[]string{}
+	dialed := &[]string{}
 	printed := make(chan []byte, 1)
 	return &shopPrinter{
 		enabled: func() bool { return enabled },
@@ -23,16 +23,16 @@ func printerFor(t *testing.T, enabled bool, names map[string]string) (*shopPrint
 			return nil, errors.New("no such host")
 		},
 		dial: func(_ context.Context, _, address string) (net.Conn, error) {
-			*dialled = append(*dialled, address)
+			*dialed = append(*dialed, address)
 			till, printer := net.Pipe()
 			go func() { data, _ := io.ReadAll(printer); printed <- data }()
 			return till, nil
 		},
-	}, dialled, printed
+	}, dialed, printed
 }
 
 func TestShopPrinter_SendsTheReceiptToAPrinterOnTheShopNetwork(t *testing.T) {
-	p, dialled, printed := printerFor(t, true, map[string]string{"printer.shop": "192.168.1.50"})
+	p, dialed, printed := printerFor(t, true, map[string]string{"printer.shop": "192.168.1.50"})
 	for _, tc := range []struct {
 		req  ShopPrintRequest
 		want string
@@ -47,8 +47,8 @@ func TestShopPrinter_SendsTheReceiptToAPrinterOnTheShopNetwork(t *testing.T) {
 		if got := <-printed; string(got) != "receipt" {
 			t.Fatalf("printed %q", got)
 		}
-		if got := (*dialled)[len(*dialled)-1]; got != tc.want {
-			t.Fatalf("dialled %s, want %s", got, tc.want)
+		if got := (*dialed)[len(*dialed)-1]; got != tc.want {
+			t.Fatalf("dialed %s, want %s", got, tc.want)
 		}
 	}
 }
@@ -70,10 +70,10 @@ func TestShopPrinter_RefusesEverythingButAPrinterInTheShop(t *testing.T) {
 		"too long":                {req: ShopPrintRequest{Host: "192.168.1.40", Data: make([]byte, shopPrinterMaxBytes+1)}},
 	} {
 		t.Run(name, func(t *testing.T) {
-			p, dialled, _ := printerFor(t, !tc.off, names)
+			p, dialed, _ := printerFor(t, !tc.off, names)
 			_, err := p.Print(context.Background(), tc.req)
-			if !apperr.IsClientStatus(err) || len(*dialled) != 0 {
-				t.Fatalf("err %v, dialled %v; want a refusal before dialling", err, *dialled)
+			if !apperr.IsClientStatus(err) || len(*dialed) != 0 {
+				t.Fatalf("err %v, dialed %v; want a refusal before dialing", err, *dialed)
 			}
 		})
 	}
