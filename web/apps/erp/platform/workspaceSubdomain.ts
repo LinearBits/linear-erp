@@ -24,7 +24,7 @@ const RESERVED_SUBDOMAINS = new Set([
   'jobs',
 ]);
 
-function isIPAddress(hostname: string): boolean {
+export function isIPAddress(hostname: string): boolean {
   return (
     /^\d{1,3}(\.\d{1,3}){3}$/.test(hostname) || hostname.includes(':') || hostname.startsWith('[')
   );

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import type { ErpRecord } from '@erp/kit/entity';
 import type { EntityListParams } from '@erp-platform/api/client';
+import { keptRead } from '@erp-platform/api/terminalReads';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { newIdempotencyKey } from './checkout';
 import { loadPages } from './loadPages';
@@ -32,10 +33,12 @@ const TILL_FIELDS = [
 /** Every open cashier session the viewer may read, newest first. */
 export function useOpenTills() {
   return useErpResource('entity:CashierSession:pos-open', (signal) =>
-    readAll(
-      'CashierSession',
-      { filter: { status: 'open' }, sort: '-opened_at', fields: TILL_FIELDS },
-      signal,
+    keptRead('open-tills', () =>
+      readAll(
+        'CashierSession',
+        { filter: { status: 'open' }, sort: '-opened_at', fields: TILL_FIELDS },
+        signal,
+      ),
     ),
   );
 }

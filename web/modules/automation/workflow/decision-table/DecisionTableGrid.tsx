@@ -302,14 +302,15 @@ export function DecisionTableGrid({
                       )}
                       {issues.length > 0 && (
                         <>
-                          <AlertTriangle
-                            aria-hidden="true"
-                            className={cn(
-                              'me-1 inline-block size-3',
-                              hasError ? 'text-bad' : 'text-warn',
-                            )}
-                            title={issueSummary}
-                          />
+                          <span title={issueSummary}>
+                            <AlertTriangle
+                              aria-hidden="true"
+                              className={cn(
+                                'me-1 inline-block size-3',
+                                hasError ? 'text-bad' : 'text-warn',
+                              )}
+                            />
+                          </span>
                           <span className="sr-only">{issueSummary}: </span>
                         </>
                       )}

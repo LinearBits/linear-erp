@@ -1,5 +1,5 @@
 import { Field, INPUT_CLS, TextInput } from '@linearbits/sdk/ui';
-import { pickRecordLabel } from '@erp/kit/entity';
+import { pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
 import { pinDigits, posPinProblem } from '@erp/kit/posPin';
 import { listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
@@ -84,7 +84,7 @@ export function useTillPlaces(): {
   const warehouses = useErpResource('entity:Warehouse:pos-staff-scope', (signal) =>
     listEntities('Warehouse', { size: 100, sort: 'name', fields: ['id', 'name', 'code'], signal }),
   );
-  const places = (items: readonly { readonly id?: unknown }[] | undefined) =>
+  const places = (items: readonly ErpRecord[] | undefined) =>
     (items ?? []).map((row) => ({ id: String(row.id), name: pickRecordLabel(row) }));
   return { registers: places(registers.data?.items), locations: places(warehouses.data?.items) };
 }

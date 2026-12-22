@@ -28,12 +28,12 @@ const fn = (over: Partial<EdgeFunction>): EdgeFunction => ({
 });
 
 describe('edge function rows', () => {
-  it('reads a record, treating a missing active flag as on', () => {
+  it('reads a record, treating a missing active flag as off, as the server does', () => {
     expect(toEdgeFunction({ id: 'a', name: 'tier', script_body: 42 })).toEqual({
       id: 'a',
       name: 'tier',
       description: '',
-      active: true,
+      active: false,
       scriptBody: '',
     });
     expect(toEdgeFunction({ id: 'b', active: false }).active).toBe(false);

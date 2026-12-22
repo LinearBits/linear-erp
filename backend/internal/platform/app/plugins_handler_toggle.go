@@ -204,7 +204,7 @@ func (h *pluginsHandler) setPluginState(ctx context.Context, tenantID, id string
 			newEnabled = *desired
 		}
 		stateChanged = newEnabled != effectiveOld
-		if err := h.checkEnableAllowed(ctx, m, newEnabled); err != nil {
+		if err := h.checkEnableAllowed(ctx, tx, m, newEnabled); err != nil {
 			return err
 		}
 

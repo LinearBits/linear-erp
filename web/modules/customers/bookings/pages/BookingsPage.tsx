@@ -427,8 +427,7 @@ export default function BookingsPage() {
           if (!policy) return null;
           return (
             <Notice
-              badge={policy.badge}
-              badgeTone="neutral"
+              {...(policy.badge ? { badge: policy.badge } : {})}
               title="Cancellation policy"
               description={policy.summary}
             />

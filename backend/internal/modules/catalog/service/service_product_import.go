@@ -88,6 +88,12 @@ func (s *DefaultService) ImportProducts(
 	if strings.TrimSpace(req.DefaultWarehouseID) != "" && defaultWh == "" {
 		return nil, apperr.Validation("default_warehouse_id was not found in this company")
 	}
+	if defaultWh == "" && len(warehouseByID) == 1 {
+		// A shop with one location has one place its stock can go.
+		for id := range warehouseByID {
+			defaultWh = resolveWarehouseRef(id, warehouseByID, warehouseByName)
+		}
+	}
 
 	result := &types.ProductImportResult{
 		DryRun: req.DryRun,

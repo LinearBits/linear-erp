@@ -37,7 +37,7 @@ func (h *pluginsHandler) toggleCompanyModule(ctx context.Context, tx pgx.Tx, ten
 	if desired != nil {
 		enabled = *desired
 	}
-	if err := h.checkEnableAllowed(ctx, manifest, enabled); err != nil {
+	if err := h.checkEnableAllowed(ctx, tx, manifest, enabled); err != nil {
 		return false, false, err
 	}
 	if err := h.host.ValidateCompanyModules(stored, pluginID, enabled); err != nil {

@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import type {
-  LabelSettings,
+  ProjectSettings,
   Product,
   ResolvedLabel,
   SheetConfig,
-  TagTemplateNode,
+  LabelNodeShape,
 } from '../../types';
 import type { getDigitalSize } from '../../catalog/digitalSizes';
 import { downloadBlob, openPrintWindow, printPdfBlob } from '../../lib/download';
@@ -37,7 +37,7 @@ import {
   type ExportFormat,
 } from './exportDialogModel';
 import { describeBatchFailure } from './exportSizeGuard';
-import { EXPORT_DPI_OPTIONS, type ExportDpi, type ExportPrefs } from './exportPrefs';
+import { EXPORT_DPI_OPTIONS, type ExportPrefs } from './exportPrefs';
 import {
   ACTION_NOTE_MS,
   shareableFile,
@@ -56,13 +56,13 @@ interface UseExportDialogRunnerArgs {
   format: ExportFormat;
   items: readonly SheetItem[];
   sheet: SheetConfig;
-  settings: LabelSettings;
+  settings: ProjectSettings;
   labelPrinter: ReturnType<typeof resolveLabelPrinter>;
   labelSetup: LabelPrintSetup;
-  activeNode: TagTemplateNode | null;
+  activeNode: LabelNodeShape | null;
   activeProduct: Product | null;
   activeResolved: ResolvedLabel | null;
-  dpi: ExportDpi;
+  dpi: ExportPrefs['dpi'];
   zipItemFormat: ExportPrefs['zipItemFormat'];
   raster: RasterFormat;
   quality: number;
@@ -119,6 +119,7 @@ export function useExportDialogRunner({
     entries: Array<{ name: string; blob: Blob }>;
     total: number;
   } | null>(null);
+  const renderedTags = () => partialZipRef.current?.entries.length ?? 0;
 
   useEffect(() => {
     const runs = runRef;
@@ -278,7 +279,7 @@ export function useExportDialogRunner({
       setError({
         message: cause instanceof Error ? cause.message : 'Export failed. Please try again.',
         action: 'download',
-        rescuableTags: partialZipRef.current?.entries.length ?? 0,
+        rescuableTags: renderedTags(),
       });
     }
   };
@@ -428,7 +429,7 @@ export function useExportDialogRunner({
         setError({
           message: cause instanceof Error ? cause.message : 'The archive couldn’t be built.',
           action: 'download',
-          rescuableTags: partialZipRef.current?.entries.length ?? 0,
+          rescuableTags: renderedTags(),
         });
       },
     );

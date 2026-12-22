@@ -254,7 +254,8 @@ describe('POS transaction acknowledgement', () => {
     await act(() => result.current.complete(tenders, summary, ''));
     expect(props.onSavedOffline).toHaveBeenCalledTimes(1);
     expect(result.current.receipt).toMatchObject({ saleId: '', offline: true, total: 10 });
-    const [queued] = JSON.parse([...stored.values()][0] ?? '[]') as { kitchen?: unknown }[];
+    const queue = [...stored.values()].find((value) => value.startsWith('['));
+    const [queued] = JSON.parse(queue ?? '[]') as { kitchen?: unknown }[];
     expect(queued?.kitchen).toEqual(kitchen);
   });
 

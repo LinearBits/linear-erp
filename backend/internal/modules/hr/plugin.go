@@ -76,6 +76,7 @@ var hrManifest = pluginkit.New("hr").
 		"getHRSettings",
 		"updateHRSettings",
 	).
+	Subscribes("company.provisioned").
 	Build()
 
 func (m *HRModule) Manifest() pluginkit.Manifest { return hrManifest }

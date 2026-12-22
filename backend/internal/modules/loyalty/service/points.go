@@ -226,7 +226,7 @@ func (s *DefaultService) RedeemPoints(ctx context.Context, tenantID, customerID 
 			return nil
 		}
 		if account != nil {
-			if err := validateLoyaltyRedemptionPolicy(ctx, points, account.TotalPoints, account.Tier); err != nil {
+			if err := validateLoyaltyRedemptionPolicy(ctx, customerID, points, account.TotalPoints, account.Tier); err != nil {
 				return err
 			}
 		}
@@ -287,8 +287,9 @@ func (s *DefaultService) RedeemPoints(ctx context.Context, tenantID, customerID 
 
 const loyaltyValidateRedemptionLogicKey = "loyalty.validate_redemption"
 
-func validateLoyaltyRedemptionPolicy(ctx context.Context, pointsToRedeem, pointsBalance float64, tier string) error {
+func validateLoyaltyRedemptionPolicy(ctx context.Context, customerID string, pointsToRedeem, pointsBalance float64, tier string) error {
 	r, ok := logicinvoke.ResolveOptional(ctx, loyaltyValidateRedemptionLogicKey, map[string]any{
+		"customer_id":      customerID,
 		"points_to_redeem": pointsToRedeem,
 		"points_balance":   pointsBalance,
 		"redemption_value": 0.0,

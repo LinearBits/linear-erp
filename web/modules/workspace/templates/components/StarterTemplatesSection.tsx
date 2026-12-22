@@ -136,7 +136,7 @@ export function StarterTemplatesSection({
         canCreate && missingDefaults.length > 1 ? (
           <Btn
             size="sm"
-            variant="secondary"
+            variant="quiet"
             icon={<Sparkles className="size-3.5" />}
             loading={busyId === '__defaults__'}
             disabled={busyId !== null}
@@ -159,7 +159,7 @@ export function StarterTemplatesSection({
               <div className="flex flex-col gap-1">
                 <div className="flex flex-wrap items-center justify-between gap-1.5">
                   <span className={cn(chromeText.sm, 'font-semibold text-ink')}>{tpl.name}</span>
-                  <Chip tone="neutral">{kindLabel(tpl.category)}</Chip>
+                  <Chip tone="muted">{kindLabel(tpl.category)}</Chip>
                 </div>
                 <p className={cn(chromeText.xs, 'm-0 text-ink3')}>{tpl.description}</p>
               </div>
@@ -188,7 +188,7 @@ export function StarterTemplatesSection({
                   canCreate && (
                     <Btn
                       size="sm"
-                      variant="secondary"
+                      variant="quiet"
                       icon={<Plus className="size-3.5" />}
                       loading={busyId === tpl.id}
                       disabled={busyId !== null}

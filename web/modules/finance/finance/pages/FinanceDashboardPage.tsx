@@ -1,13 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import {
-  AlertTriangle,
-  Banknote,
-  BookOpenText,
-  Clock,
-  FileBarChart,
-  Landmark,
-  TrendingUp,
-} from 'lucide-react';
+import { AlertTriangle, Banknote, BookOpenText, Clock, FileBarChart, Landmark } from 'lucide-react';
 import { chromeText, cn, EmptyState, SegmentedBarSvg } from '@linearbits/sdk/ui';
 import { formatMoney } from '@erp/kit/format';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';

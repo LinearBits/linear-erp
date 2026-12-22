@@ -98,6 +98,7 @@ func (s *DefaultService) reconcileSaleTotals(
 		return p, err
 	}
 
+	queued := &queuedPrices{svc: s, repo: repo, p: p}
 	var subtotalMinor int64
 	lines := make([]saleReconcileLine, 0, len(p.Items))
 	for idx, item := range p.Items {
@@ -143,12 +144,17 @@ func (s *DefaultService) reconcileSaleTotals(
 			// product's min_price floor still applies below.
 			catalogUnit = item.UnitPrice.InexactFloat64()
 		}
+		var modifiers float64
 		if len(item.ModifierOptionIDs) > 0 {
 			delta, merr := s.resolveSaleModifierDelta(ctx, repo, p.TenantID, p.CompanyID, item.ModifierOptionIDs, decimals)
 			if merr != nil {
 				return p, merr
 			}
+			modifiers = delta
 			catalogUnit = money.Round(catalogUnit+delta, decimals)
+		}
+		if catalogUnit, err = queued.price(ctx, item, pRow, vRow, catalogUnit, modifiers, decimals); err != nil {
+			return p, err
 		}
 		if math.IsNaN(catalogUnit) || math.IsInf(catalogUnit, 0) || catalogUnit < 0 {
 			return p, apperr.Validation("invalid catalog price for product: " + item.ProductID)
@@ -370,6 +376,7 @@ func (s *DefaultService) reconcileSaleTotals(
 	p.Total = decimal.NewFromFloat(serverTotal)
 	p.ProductByID = ProductByID
 	p.SaleItems = SaleItems
+	queued.audit(ctx)
 
 	return p, nil
 }

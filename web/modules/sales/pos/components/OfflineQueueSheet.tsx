@@ -31,8 +31,10 @@ import {
   type OfflineQueueEntry,
 } from '../lib/offlineQueue';
 import { discardOfflineSale, resolveOfflineReturn } from '../lib/posResolutionApi';
+import { offlineEntryNeed } from '../lib/approval';
 import { errorText } from '../lib/errors';
 import { useFieldErrors } from './focusHelpers';
+import { ManagerApproval } from './ManagerApproval';
 import { invalidateSaleReads } from '../lib/saleReads';
 
 const STATUS: Readonly<
@@ -69,7 +71,8 @@ export function OfflineQueueSheet({
   const [syncing, setSyncing] = useState(false);
   const [resolving, setResolving] = useState<OfflineQueueEntry | null>(null);
   const [reason, setReason] = useState('');
-  const [approvalToken, setApprovalToken] = useState('');
+  /** What a manager is being asked to allow for the entry in `resolving`. */
+  const [asking, setAsking] = useState<'discard' | 'retry' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [online, setOnline] = useState(() =>
     typeof navigator === 'undefined' ? true : navigator.onLine,
@@ -77,10 +80,10 @@ export function OfflineQueueSheet({
   const fields = useFieldErrors<'reason'>();
   const listRef = useRef<HTMLUListElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
-  const { guard, prompt } = useUnsavedChanges(
-    resolving !== null && (reason.trim() !== '' || approvalToken.trim() !== ''),
-    { title: 'Drop this resolution?', body: 'The audit reason you typed is not kept.' },
-  );
+  const { guard, prompt } = useUnsavedChanges(resolving !== null && reason.trim() !== '', {
+    title: 'Drop this resolution?',
+    body: 'The audit reason you typed is not kept.',
+  });
   const synced = useRef(false);
   /** A row or the resolution panel left with focus inside it: focus the list instead. */
   const refocus = () =>
@@ -163,16 +166,26 @@ export function OfflineQueueSheet({
     await syncAll();
   };
 
-  const resolveConflict = async (entry: OfflineQueueEntry, action: 'discard' | 'retry') => {
+  const askManager = (action: 'discard' | 'retry') => {
     if (!reason.trim()) return fields.fail('reason', 'Enter a reason for the audit trail.');
     fields.clear();
+    setError(null);
+    setAsking(action);
+  };
+
+  const resolveConflict = async (
+    entry: OfflineQueueEntry,
+    action: 'discard' | 'retry',
+    approvalToken: string,
+  ) => {
+    setAsking(null);
     setSyncing(true);
     setError(null);
     try {
       if (entry.kind === 'sale') {
         const res = await discardOfflineSale({
           idempotencyKey: entry.idempotencyKey,
-          approvalToken: approvalToken.trim() || undefined,
+          approvalToken,
           amount: entry.amount,
           reason,
           registerId: entry.registerId || registerId,
@@ -195,7 +208,7 @@ export function OfflineQueueSheet({
         const res = await resolveOfflineReturn({
           action,
           idempotencyKey: entry.idempotencyKey,
-          approvalToken: approvalToken.trim() || undefined,
+          approvalToken,
           reason,
           amount: entry.amount,
           saleId: entry.saleId,
@@ -225,7 +238,6 @@ export function OfflineQueueSheet({
       }
       setResolving(null);
       setReason('');
-      setApprovalToken('');
       await reload();
       refocus();
     } catch (err) {
@@ -308,6 +320,7 @@ export function OfflineQueueSheet({
                 </div>
                 <div className={cn(chromeText.xs, 'flex flex-wrap gap-x-3 text-ink3 tabular-nums')}>
                   <span>{formatMoney(entry.amount, entry.currency || undefined)}</span>
+                  {entry.syncedNumber && <span>{entry.syncedNumber}</span>}
                   {entry.attempts > 1 && entry.status !== 'synced' && (
                     <span>{`Tried ${formatCount(entry.attempts)} times`}</span>
                   )}
@@ -341,7 +354,7 @@ export function OfflineQueueSheet({
                         guard(() => {
                           setResolving(entry);
                           setReason('');
-                          setApprovalToken('');
+                          setAsking(null);
                           fields.clear();
                         })
                       }
@@ -392,18 +405,8 @@ export function OfflineQueueSheet({
                 autoFocus
                 value={reason}
                 placeholder="e.g. Price changed while offline; re-rung on new receipt"
+                readOnly={asking !== null}
                 onChange={(e) => setReason(e.target.value)}
-              />
-            </Field>
-            <Field
-              label="Manager approval token"
-              hint="Optional when you already hold supervisor authority."
-            >
-              <TextInput
-                autoComplete="off"
-                value={approvalToken}
-                placeholder="Approval token (if required)"
-                onChange={(e) => setApprovalToken(e.target.value)}
               />
             </Field>
             <div className="flex flex-wrap justify-end gap-2">
@@ -412,6 +415,7 @@ export function OfflineQueueSheet({
                 onClick={() =>
                   guard(() => {
                     setResolving(null);
+                    setAsking(null);
                     fields.clear();
                     refocus();
                   })
@@ -423,8 +427,8 @@ export function OfflineQueueSheet({
               {resolving.kind === 'return' && (
                 <Btn
                   variant="ghost"
-                  disabled={syncing}
-                  onClick={() => void resolveConflict(resolving, 'retry')}
+                  disabled={syncing || asking !== null}
+                  onClick={() => askManager('retry')}
                 >
                   Approve retry
                 </Btn>
@@ -432,12 +436,23 @@ export function OfflineQueueSheet({
               <Btn
                 variant="danger"
                 loading={syncing}
-                onClick={() => void resolveConflict(resolving, 'discard')}
+                disabled={asking !== null}
+                onClick={() => askManager('discard')}
               >
                 Discard entry
               </Btn>
             </div>
           </form>
+        )}
+        {resolving && asking && (
+          <ManagerApproval
+            key={asking}
+            need={offlineEntryNeed(resolving)}
+            session={session}
+            reason={`${reason.trim()} · ${resolving.summary}`}
+            money={(n) => formatMoney(n, resolving.currency || undefined)}
+            onApproved={(token) => void resolveConflict(resolving, asking, token)}
+          />
         )}
       </div>
       {prompt}

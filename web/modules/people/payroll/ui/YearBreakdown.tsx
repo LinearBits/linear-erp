@@ -11,7 +11,7 @@ export function YearBreakdown({
 }: {
   readonly employee: YearEmployee | null;
   readonly year: number;
-  readonly currency: string;
+  readonly currency: string | undefined;
   readonly onClose: () => void;
 }) {
   return (

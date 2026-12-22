@@ -54,6 +54,7 @@ vi.mock('@erp-platform/api/client', () => ({
   listEntities: vi.fn(),
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpBootstrap: () => ({ data: undefined }),
   useErpCan: () => (permission: string) => permission !== 'payroll_runs:edit' || state.canRemit,
   useErpCurrency: () => 'USD',
 }));

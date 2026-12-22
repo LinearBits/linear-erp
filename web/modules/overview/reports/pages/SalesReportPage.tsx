@@ -530,7 +530,7 @@ export default function SalesReportPage() {
             )
           }
         />
-        <ErpToolbar>
+        <ErpToolbar label="Report options">
           <Segments
             label="Report granularity"
             options={REPORT_GRANULARITIES}

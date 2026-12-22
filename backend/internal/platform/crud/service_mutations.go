@@ -12,6 +12,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -85,8 +86,12 @@ func (s *CRUDService) Create(ctx context.Context, input map[string]any) (map[str
 
 		result, err = s.repo.Create(txCtx, s.cfg.EntityName, data)
 		if err != nil {
+			level := slog.LevelError
+			if apperr.IsClientStatus(err) {
+				level = slog.LevelWarn
+			}
 			logging.InfraEvent(
-				txCtx, slog.LevelError, "crud.create.repo_failed",
+				txCtx, level, "crud.create.repo_failed",
 				logging.ErrorAttr(err),
 				slog.String(logging.FieldFailureLocation, "crud.service.Create"),
 				slog.String(logging.FieldFailureStep, "repo_create"),

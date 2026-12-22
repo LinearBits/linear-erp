@@ -72,7 +72,7 @@ func postToggle(t *testing.T, h *pluginsHandler, pluginID, body string, scope te
 }
 
 func TestPluginsHandler_ToggleEditionPolicy(t *testing.T) {
-	const deniedMsg = "This app isn't included in your plan."
+	const deniedMsg = errModuleNotInEdition
 	owner := tenant.Scope{TenantID: "t1", UserID: "u1", Role: "tenant_admin"}
 	companyOwner := tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "u1", Role: "tenant_admin"}
 	platformAdmin := tenant.Scope{TenantID: "t1", UserID: "u2", Role: "platform_admin"}
@@ -147,5 +147,29 @@ func TestTenantMayEnable_ShopDefaultOnAppIgnoresAllowList(t *testing.T) {
 	}
 	if h.tenantMayEnable("loyalty") {
 		t.Error("loyalty must stay outside the shop edition")
+	}
+}
+
+// An app the tenant's plan includes can be turned back on after it was turned
+// off, without an allow-list entry.
+func TestPluginsHandler_ToggleAppIncludedInPlan(t *testing.T) {
+	pool := togglePolicyPool()
+	inner := pool.queryRowFunc
+	pool.queryRowFunc = func(ctx context.Context, sql string, args ...any) pgx.Row {
+		if strings.Contains(sql, "included_modules") {
+			return mockRow{scanFunc: func(dest ...any) error {
+				*(dest[0].(*[]byte)) = []byte(`["loyalty"]`)
+				return nil
+			}}
+		}
+		return inner(ctx, sql, args...)
+	}
+	h := newPluginsHandler(togglePolicyHost(t), &mockEnablementReader{}, pool, nil, testAuthz)
+	owner := tenant.Scope{TenantID: "t1", UserID: "u1", Role: "tenant_admin"}
+	if w := postToggle(t, h, "loyalty", `{"enabled":true}`, owner); w.Code != http.StatusOK {
+		t.Fatalf("an app in the plan: %d %s", w.Code, w.Body.String())
+	}
+	if w := postToggle(t, h, "crm", `{"enabled":true}`, owner); w.Code != http.StatusForbidden {
+		t.Fatalf("an app outside the plan: %d %s", w.Code, w.Body.String())
 	}
 }

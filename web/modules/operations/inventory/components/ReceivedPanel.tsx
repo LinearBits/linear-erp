@@ -22,7 +22,7 @@ export function ReceivedPanel({
 }: {
   readonly message: string;
   readonly receiptId: string | undefined;
-  readonly warnings?: readonly string[];
+  readonly warnings?: readonly string[] | undefined;
   readonly againLabel: string;
   readonly onAgain: () => void;
 }) {
