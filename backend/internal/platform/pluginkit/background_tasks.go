@@ -4,6 +4,8 @@ import (
 	"context"
 	"sync"
 	"time"
+
+	"github.com/LinearBits/linear-bits/shared/safe"
 )
 
 // backgroundDrainTimeout caps one module's wait, so a wedged mail server does
@@ -20,7 +22,7 @@ type BackgroundTasks struct {
 	idle chan struct{}
 }
 
-// Go runs fn in a tracked goroutine. fn recovers its own panics.
+// Go runs fn in a tracked goroutine, recovering a panic in it.
 func (b *BackgroundTasks) Go(fn func()) {
 	b.mu.Lock()
 	if b.running == 0 {
@@ -28,10 +30,10 @@ func (b *BackgroundTasks) Go(fn func()) {
 	}
 	b.running++
 	b.mu.Unlock()
-	go func() {
+	safe.GoFunc("erp.pluginkit.background_task", func() {
 		defer b.finish()
 		fn()
-	}()
+	})
 }
 
 func (b *BackgroundTasks) finish() {
