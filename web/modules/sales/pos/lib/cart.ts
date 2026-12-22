@@ -1,4 +1,6 @@
+import type { LinePicks } from '@erp/kit/trackingPicks';
 import { roundMoney, type TaxSettings } from './checkout';
+import { joinPicks, type LineTracks } from './lineTracking';
 
 /**
  * The till's cart and its discounts, priced the way checkout reconciles a
@@ -69,6 +71,10 @@ export interface CartLine {
   readonly appointmentId?: string | undefined;
   /** The booking's price, charged instead of the catalog price, as the server does. */
   readonly bookingPrice?: number | undefined;
+  /** Its units are told apart by serial number or batch (`lineTracking.ts`). */
+  readonly tracks?: LineTracks | undefined;
+  /** The serial numbers or batches chosen by hand. */
+  readonly picks?: LinePicks | undefined;
 }
 
 export function cartLineSignatureKey(
@@ -351,7 +357,11 @@ export function addToCart(
 ): readonly CartLine[] {
   const qty = roundQty(quantity);
   return lines.some((l) => l.key === line.key)
-    ? lines.map((l) => (l.key === line.key ? { ...l, quantity: roundQty(l.quantity + qty) } : l))
+    ? lines.map((l) => {
+        if (l.key !== line.key) return l;
+        const picks = line.picks ? joinPicks(l.picks, line.picks) : l.picks;
+        return { ...l, quantity: roundQty(l.quantity + qty), ...(picks ? { picks } : {}) };
+      })
     : [...lines, { ...line, quantity: qty }];
 }
 
@@ -389,7 +399,8 @@ export function replaceCartLine(
   const twin = next.key === oldKey ? undefined : lines.find((l) => l.key === next.key);
   if (!twin) return lines.map((l) => (l.key === oldKey ? next : l));
   const fired = roundQty((twin.firedQuantity ?? 0) + (next.firedQuantity ?? 0));
-  const { firedQuantity: _fired, ...merged } = next;
+  const { firedQuantity: _fired, picks: _picks, ...merged } = next;
+  const picks = joinPicks(twin.picks, next.picks);
   return lines
     .filter((l) => l.key !== oldKey)
     .map((l) =>
@@ -398,6 +409,7 @@ export function replaceCartLine(
             ...merged,
             quantity: roundQty(twin.quantity + next.quantity),
             ...(fired > 0 ? { firedQuantity: fired } : {}),
+            ...(picks ? { picks } : {}),
           }
         : l,
     );

@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   offlineRefund,
   parseRefunds,
+  processReturnPayload,
   refundedThrough,
+  returnedUnitsError,
   saleAgeDays,
   saleLines,
   saleReturnable,
@@ -98,6 +100,83 @@ describe('gift card lines on a sale', () => {
   });
 });
 
+describe('goods sold by serial number or batch', () => {
+  const SOLD = {
+    id: 's1',
+    status: 'partially_refunded',
+    items: [
+      {
+        product_id: 'phone',
+        product_name: 'Phone',
+        quantity: 3,
+        unit_price: 100,
+        returned_quantity: 1,
+        serial_numbers: ['S1', 'S2', 'S3'],
+        returned_serial_numbers: ['S2'],
+      },
+      {
+        product_id: 'milk',
+        product_name: 'Milk',
+        quantity: 5,
+        unit_price: 2,
+        returned_quantity: 1,
+        batches: [
+          { batch_number: 'M1', quantity: 1 },
+          { batch_number: 'M2', quantity: 4 },
+        ],
+        returned_batches: [{ batch_number: 'M1', quantity: 1 }],
+      },
+      { product_id: 'pen', product_name: 'Pen', quantity: 1, unit_price: 1 },
+    ],
+  };
+  const lines = saleLines(SOLD);
+  const pick = (index: number, quantity: number, serials?: readonly string[]) => ({
+    index,
+    quantity,
+    reason: '',
+    condition: 'resellable' as const,
+    restock: true,
+    ...(serials ? { units: { serials, batches: null } } : {}),
+  });
+  const request = (...picks: ReturnType<typeof pick>[]) =>
+    processReturnPayload({
+      saleId: 's1',
+      session: null,
+      lines,
+      picks,
+      refundMethod: 'cash',
+      reason: 'Changed mind',
+      notes: '',
+      cardRefundConfirmed: false,
+      cardRefundReference: '',
+      idempotencyKey: 'k',
+    })['items'];
+
+  it('offers only the units still out', () => {
+    expect(lines.map((l) => l.units)).toEqual([
+      { serials: ['S1', 'S3'], serialCount: 2, batches: null },
+      {
+        serials: null,
+        serialCount: 0,
+        batches: [{ batchNumber: 'M2', expiryDate: '', quantity: 4 }],
+      },
+      null,
+    ]);
+  });
+
+  it('asks which one came back, and sends it', () => {
+    expect(returnedUnitsError(lines[0]!, pick(0, 1))).toMatch(/Choose 1 serial number/);
+    expect(returnedUnitsError(lines[0]!, pick(0, 1, ['S3']))).toBeNull();
+    expect(returnedUnitsError(lines[0]!, pick(0, 2))).toBeNull();
+    expect(returnedUnitsError(lines[2]!, pick(2, 1))).toBeNull();
+    expect(request(pick(0, 1, ['S3']), pick(1, 2), pick(2, 1))).toMatchObject([
+      { product_id: 'phone', serial_numbers: ['S3'] },
+      { product_id: 'milk', batches: [{ batch_number: 'M2', quantity: 2 }] },
+      { product_id: 'pen' },
+    ]);
+  });
+});
+
 describe('the refund the server paid', () => {
   it('reads each tender of the split, so a points share is not counted as cash', () => {
     const refunds = parseRefunds([
@@ -166,6 +245,9 @@ describe('offlineRefund', () => {
     expect(
       refused(check({ payment_method: 'cash' }, 'cash', { preview: { ...VALID, valid: false } })),
     ).toMatch(/not checked by the server/);
+    expect(refused(check({ payment_method: 'cash' }, 'cash', { tracked: true }))).toMatch(
+      /serial number or batch are taken back only with a connection/,
+    );
     expect(refused(check({ payment_method: 'cash' }, 'store_credit'))).toMatch(/Store credit/);
     expect(refused(check({ payment_method: 'cash' }, 'exchange_credit'))).toMatch(/exchanges/);
     expect(refused(check({ payment_method: 'card' }, 'cash'))).toMatch(/manager's approval/);

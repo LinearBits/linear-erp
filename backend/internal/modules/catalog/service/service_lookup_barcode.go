@@ -51,8 +51,8 @@ func (s *DefaultService) LookupBarcode(
 		if req.FirstMatch && len(matches) > 0 {
 			break
 		}
-		// The function is gated by product:view; a customer, gift card,
-		// coupon or employee is named only to a caller who may see that record.
+		// The function is gated by product:view; a serial number, customer, gift
+		// card, coupon or employee is named only to a caller who may see that record.
 		if !s.mayView(ctx, spec.entity) {
 			continue
 		}
@@ -62,7 +62,13 @@ func (s *DefaultService) LookupBarcode(
 				return nil, err
 			}
 			if row != nil {
-				matches = append(matches, entityToBarcodeMatch(spec.entityType, row, field))
+				match := entityToBarcodeMatch(spec.entityType, row, field)
+				if spec.entityType == "serial" {
+					// The till sells this very unit, when its status allows.
+					match.Label, match.Sublabel = crud.Stringify(row["serial"]), crud.Stringify(row["status"])
+					match.ProductID, match.VariantID = crud.Stringify(row["product_id"]), crud.Stringify(row["product_variant_id"])
+				}
+				matches = append(matches, match)
 				break
 			}
 		}
@@ -103,6 +109,7 @@ type barcodeEntitySpec struct {
 }
 
 var barcodeEntitySpecs = []barcodeEntitySpec{
+	{entity: "SerialNumber", entityType: "serial", fields: []string{"serial"}},
 	{entity: "Customer", entityType: "customer", fields: []string{"barcode", "customer_number"}},
 	{entity: "GiftCard", entityType: "giftcard", fields: []string{"card_number"}},
 	{entity: "Coupon", entityType: "coupon", fields: []string{"code"}},
@@ -123,7 +130,11 @@ func (s *DefaultService) lookupEntityByCode(
 	}
 	// The matched column is asked for by name: a Customer or Employee list
 	// carries no barcode otherwise, and the check below could never match one.
-	filters := map[string]any{field: target, "__fields": []string{"id", field, "full_name", "name", "code"}}
+	fields := []string{"id", field, "full_name", "name", "code"}
+	if entity == "SerialNumber" {
+		fields = []string{"id", field, "status", "product_id", "product_variant_id"}
+	}
+	filters := map[string]any{field: target, "__fields": fields}
 	if strings.TrimSpace(companyID) != "" {
 		filters["company_id"] = companyID
 	}

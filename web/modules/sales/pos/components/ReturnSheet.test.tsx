@@ -160,6 +160,57 @@ describe('ReturnSheet', () => {
     expect(invalidateErpResources).toHaveBeenCalledWith('pos:customer:');
   });
 
+  it('asks which serial number came back before anything is refunded', async () => {
+    const sold = {
+      ...SALE,
+      payment_method: 'cash',
+      items: [
+        {
+          product_id: 'p1',
+          product_name: 'Phone',
+          quantity: 2,
+          unit_price: 10,
+          serial_numbers: ['S1', 'S2'],
+        },
+      ],
+    };
+    state.reads.set('entity:Sale:record:', sold);
+    state.reads.set('pos:return-preview:', {
+      valid: true,
+      reason: '',
+      issues: [],
+      subtotal: 10,
+      tax: 0,
+      fee: 0,
+      net: 10,
+    });
+    render(
+      <ReturnSheet
+        session={{ id: 'sess-1', register_id: 'reg-1' }}
+        initialSaleId="sale-1"
+        currency="USD"
+        onClose={vi.fn()}
+      />,
+    );
+    await settle();
+    fireEvent.click(screen.getByRole('button', { name: 'One more Phone' }));
+    const refundIt = () => fireEvent.click(screen.getByRole('button', { name: /^Refund/ }));
+    refundIt();
+    await settle();
+    expect(screen.getByText(/^Phone: Choose 1 serial number/)).toBeTruthy();
+    expect(state.callErpFunction).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'S2' }));
+    fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: 'Faulty' } });
+    refundIt();
+    await settle();
+    expect(state.callErpFunction).toHaveBeenCalledWith(
+      'processReturn',
+      expect.objectContaining({
+        items: [expect.objectContaining({ product_id: 'p1', serial_numbers: ['S2'] })],
+      }),
+    );
+  });
+
   describe('when the connection drops', () => {
     const CASH_SALE = { ...SALE, payment_method: 'cash' };
     const refundOffline = async (onSavedOffline = vi.fn(), needsApproval = false) => {

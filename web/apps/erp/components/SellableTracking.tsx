@@ -213,12 +213,25 @@ function SerialPicks({
         {`Serial numbers of ${name}: ${formatCount(chosen.length)} of ${formatQuantity(quantity)} chosen`}
       </legend>
       {listed.length > 12 && (
-        <SearchField
-          label={`Find a serial number of ${name}`}
-          placeholder="Find or scan a serial number"
-          value={search}
-          onChange={setSearch}
-        />
+        <div
+          onKeyDown={(event) => {
+            // A scanner types the number and presses Enter: that ticks it.
+            if (event.key !== 'Enter' || !query) return;
+            event.preventDefault();
+            const typed = query.toLowerCase();
+            const hit = matches.find((serial) => serial.toLowerCase() === typed);
+            if (!hit) return;
+            if (!chosen.includes(hit)) onChange([...chosen, hit]);
+            setSearch('');
+          }}
+        >
+          <SearchField
+            label={`Find a serial number of ${name}`}
+            placeholder="Find or scan a serial number"
+            value={search}
+            onChange={setSearch}
+          />
+        </div>
       )}
       {listed.length === 0 && (
         <p className={cn(chromeText.xs, 'text-warn')}>

@@ -28,6 +28,8 @@ export const POS_PRODUCT_FIELDS = [
   'unit_of_measure',
   'requires_age_verification',
   'min_age',
+  'track_serial_numbers',
+  'track_batches',
 ];
 
 export const POS_VARIANT_FIELDS = [
@@ -42,6 +44,8 @@ export const POS_VARIANT_FIELDS = [
   'tax_rate',
   'tax_category',
   'is_active',
+  'track_serial_numbers',
+  'track_batches',
 ];
 
 export function sharedSnapshotScope(): PosSnapshotKey | null {

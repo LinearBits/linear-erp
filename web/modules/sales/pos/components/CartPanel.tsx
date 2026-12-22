@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import {
   CalendarCheck,
   ChevronDown,
@@ -109,6 +109,7 @@ export function CartPanel({
   onMeasure,
   onEditLine,
   onEditModifiers,
+  trackingOf,
   onCartDiscount,
   onGiftCard,
   onBooking,
@@ -174,6 +175,9 @@ export function CartPanel({
   readonly onMeasure?: ((key: string) => void) | undefined;
   readonly onEditLine: (key: string, what?: LineEdit) => void;
   readonly onEditModifiers?: ((key: string) => void) | undefined;
+  readonly trackingOf?:
+    | ((line: CartLine) => ComponentProps<typeof OrderLine>['tracking'])
+    | undefined;
   readonly onCartDiscount: () => void;
   /** Sell or top up a gift card; absent when the shop does not sell them. */
   readonly onGiftCard?: (() => void) | undefined;
@@ -397,6 +401,7 @@ export function CartPanel({
                 onMeasure={onMeasure ? () => onMeasure(line.key) : undefined}
                 onEdit={(what) => onEditLine(line.key, what)}
                 onModifiers={onEditModifiers ? () => onEditModifiers(line.key) : undefined}
+                tracking={line.tracks ? trackingOf?.(line) : undefined}
               />
             );
           })}

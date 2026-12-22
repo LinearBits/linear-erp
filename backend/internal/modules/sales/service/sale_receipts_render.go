@@ -227,7 +227,7 @@ func (s *DefaultService) saleReceiptContext(ctx context.Context, repo plugincaps
 			"name":     name,
 			"quantity": qty, "unit_price": price, "amount": amount,
 			"unit": templateengine.ReceiptUnit(crud.Stringify(item["unit_of_measure"]), issued.language),
-			"note": strings.TrimSpace(crud.Stringify(item["notes"])),
+			"note": receiptLineNote(item, conv.AsString(labels["serial_numbers"])),
 		})
 	}
 
@@ -252,6 +252,23 @@ func (s *DefaultService) saleReceiptContext(ctx context.Context, repo plugincaps
 	}
 	templateengine.ReceiptLocale(vars, document, issued.language, currency)
 	return vars, nil
+}
+
+// receiptLineNote is what prints under a line: its note, and the serial
+// numbers it sold, which a warranty claim is checked against.
+func receiptLineNote(item map[string]any, serialLabel string) string {
+	var parts []string
+	if note := strings.TrimSpace(crud.Stringify(item["notes"])); note != "" {
+		parts = append(parts, note)
+	}
+	var serials []string
+	for _, line := range recordedLinePicks([]any{item}) {
+		serials = append(serials, line.SerialNumbers...)
+	}
+	if len(serials) > 0 {
+		parts = append(parts, serialLabel+" "+strings.Join(serials, ", "))
+	}
+	return strings.Join(parts, " · ")
 }
 
 // saleRowPricesIncludeTax reports whether a sale was rung up at tax-inclusive

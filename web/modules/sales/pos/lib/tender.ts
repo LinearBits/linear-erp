@@ -249,6 +249,8 @@ export function quickCash(amount: number, decimals: number): number[] {
 export interface CheckoutLine {
   readonly line: CartLine;
   readonly unitPrice: number;
+  /** The serial numbers or batches it takes, as `picksPayload` words them. */
+  readonly units?: Readonly<Record<string, unknown>> | undefined;
 }
 
 /** The `processSaleTransaction` request for a cart and its tenders. */
@@ -326,7 +328,7 @@ export function buildCheckoutPayload(input: {
     session_id: input.session.id,
     ...(input.customer ? { customer_id: input.customer.id } : {}),
     customer_name: input.customer?.name ?? 'Walk-in customer',
-    items: input.lines.map(({ line, unitPrice }, i) => {
+    items: input.lines.map(({ line, unitPrice, units }, i) => {
       if (line.giftCard) return giftCardSaleItem({ ...line, giftCard: line.giftCard }, decimals);
       const t = totals.lines[i];
       const note = lineNote(line, input.formatAmount);
@@ -354,6 +356,7 @@ export function buildCheckoutPayload(input: {
         ...(openPrice ? { open_price: true } : {}),
         ...(note ? { notes: note } : {}),
         ...(line.appointmentId ? { appointment_id: line.appointmentId } : {}),
+        ...units,
       };
     }),
     subtotal: totals.subtotal,

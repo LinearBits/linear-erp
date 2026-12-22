@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"math"
@@ -94,10 +95,10 @@ func (rows saleTracking) of(line types.ProcessSaleItem) (lineTracking, error) {
 
 // checkLineSerials returns the line's distinct, trimmed serials; a serial-tracked
 // line needs a whole quantity and exactly that many serials.
-func checkLineSerials(productID string, qty float64, serials []string) ([]string, error) {
+func checkLineSerials(product string, qty float64, serials []string) ([]string, error) {
 	whole := math.Round(qty)
 	if math.Abs(qty-whole) > serialBatchEpsilon || whole < 1 {
-		return nil, apperr.Validation(fmt.Sprintf("product %s is serial-tracked: its quantity must be a whole number", productID))
+		return nil, apperr.Validation(fmt.Sprintf("%s is sold by serial number: its quantity must be a whole number", product))
 	}
 	out := make([]string, 0, len(serials))
 	seen := make(map[string]struct{}, len(serials))
@@ -114,7 +115,7 @@ func checkLineSerials(productID string, qty float64, serials []string) ([]string
 	}
 	if len(out) != int(whole) {
 		return nil, apperr.Validation(fmt.Sprintf(
-			"product %s is serial-tracked: %d serial number(s) are required, %d were given", productID, int(whole), len(out),
+			"%s is sold by serial number: %d serial number(s) are required, %d were given", product, int(whole), len(out),
 		))
 	}
 	return out, nil
@@ -122,17 +123,17 @@ func checkLineSerials(productID string, qty float64, serials []string) ([]string
 
 // checkLineBatches merges the line's batch picks by batch number; a
 // batch-tracked line's picks must be positive and add up to its quantity.
-func checkLineBatches(productID string, qty float64, picks []types.SaleBatchPick) ([]types.SaleBatchPick, error) {
+func checkLineBatches(product string, qty float64, picks []types.SaleBatchPick) ([]types.SaleBatchPick, error) {
 	var out []types.SaleBatchPick
 	index := make(map[string]int, len(picks))
 	sum := 0.0
 	for _, p := range picks {
 		bn := strings.TrimSpace(p.BatchNumber)
 		if bn == "" {
-			return nil, apperr.Validation(fmt.Sprintf("product %s: every batch needs a batch_number", productID))
+			return nil, apperr.Validation(fmt.Sprintf("%s: every batch needs a batch_number", product))
 		}
 		if !(p.Quantity > 0) || math.IsInf(p.Quantity, 0) {
-			return nil, apperr.Validation(fmt.Sprintf("product %s: batch %s needs a positive quantity", productID, bn))
+			return nil, apperr.Validation(fmt.Sprintf("%s: batch %s needs a positive quantity", product, bn))
 		}
 		sum += p.Quantity
 		if i, ok := index[bn]; ok {
@@ -144,10 +145,20 @@ func checkLineBatches(productID string, qty float64, picks []types.SaleBatchPick
 	}
 	if len(out) == 0 || math.Abs(sum-qty) > serialBatchEpsilon {
 		return nil, apperr.Validation(fmt.Sprintf(
-			"product %s is batch-tracked: batch quantities must add up to %v (got %v)", productID, qty, sum,
+			"%s is sold by batch: batch quantities must add up to %v (got %v)", product, qty, sum,
 		))
 	}
 	return out, nil
+}
+
+// trackingNeeded marks the refusal of a line that named none of its units, so
+// a till that did not know the product is tracked can ask for them.
+func trackingNeeded(err error, productID, tracks string, none bool) error {
+	var appErr *apperr.AppError
+	if none && errors.As(err, &appErr) {
+		return appErr.WithDetails(map[string]any{"reason": "tracking_required", "product_ids": []string{productID}, "tracks": tracks})
+	}
+	return err
 }
 
 func refuseUntrackedPicks(productID string, serials []string, batches []types.SaleBatchPick) error {
@@ -206,9 +217,9 @@ func (s *DefaultService) allocateSaleSerialsAndBatches(
 			if len(item.Batches) > 0 {
 				return apperr.Validation(fmt.Sprintf("product %s is serial-tracked: send serial_numbers, not batches", item.ProductID))
 			}
-			lineSerials, err := checkLineSerials(item.ProductID, item.Quantity, item.SerialNumbers)
+			lineSerials, err := checkLineSerials(p.ProductByID[item.ProductID].Name, item.Quantity, item.SerialNumbers)
 			if err != nil {
-				return err
+				return trackingNeeded(err, item.ProductID, "serial", len(item.SerialNumbers) == 0)
 			}
 			wid := strings.TrimSpace(item.WarehouseID)
 			if wid == "" {
@@ -225,8 +236,8 @@ func (s *DefaultService) allocateSaleSerialsAndBatches(
 			if len(item.SerialNumbers) > 0 {
 				return apperr.Validation(fmt.Sprintf("product %s is batch-tracked: send batches, not serial_numbers", item.ProductID))
 			}
-			if _, err := checkLineBatches(item.ProductID, item.Quantity, item.Batches); err != nil {
-				return err
+			if _, err := checkLineBatches(p.ProductByID[item.ProductID].Name, item.Quantity, item.Batches); err != nil {
+				return trackingNeeded(err, item.ProductID, "batch", len(item.Batches) == 0)
 			}
 		default:
 			if err := refuseUntrackedPicks(item.ProductID, item.SerialNumbers, item.Batches); err != nil {

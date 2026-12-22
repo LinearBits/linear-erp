@@ -102,8 +102,8 @@ type LookupBarcodeRequest struct {
 	Barcode   string `json:"barcode"`
 	CompanyID string `json:"company_id"`
 	// FirstMatch stops at the first kind of record that has the code: product
-	// or variant, then customer, gift card, coupon and employee. The till acts
-	// on one match in that order, so the rest are read for nothing.
+	// or variant, then serial number, customer, gift card, coupon and employee.
+	// The till acts on one match in that order, so the rest are read for nothing.
 	FirstMatch bool `json:"first_match"`
 }
 
@@ -114,7 +114,9 @@ type BarcodeLookupMatch struct {
 	Label       string `json:"label"`
 	Sublabel    string `json:"sublabel,omitempty"`
 	SourceField string `json:"sourceField,omitempty"`
-	ProductID   string `json:"product_id,omitempty"`
+	// ProductID and VariantID are what a variant or a serial number belongs to.
+	ProductID string `json:"product_id,omitempty"`
+	VariantID string `json:"variant_id,omitempty"`
 }
 
 // LookupBarcodeResponse is returned by the lookupBarcode function.

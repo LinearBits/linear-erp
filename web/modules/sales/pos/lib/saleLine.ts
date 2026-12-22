@@ -2,6 +2,7 @@ import { pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
 import { requiredAge } from './ageCheck';
 import type { CartLine } from './cart';
 import { taxSettingsOf } from './checkout';
+import { tracksOf } from './lineTracking';
 import { measuredUnit } from './measured';
 
 const catalogPrice = (raw: unknown): number | undefined => {
@@ -20,10 +21,13 @@ export function cartLineOf({
   product,
   variant,
   quantity = 1,
+  serial,
 }: {
   readonly product: ErpRecord;
   readonly variant: ErpRecord | null;
   readonly quantity?: number | undefined;
+  /** The serial number scanned: the unit the line takes. */
+  readonly serial?: string | undefined;
 }): CartLine {
   const productId = String(product.id ?? '');
   const variantId = typeof variant?.id === 'string' ? variant.id : undefined;
@@ -32,6 +36,7 @@ export function cartLineOf({
   const unit = measuredUnit(product['unit_of_measure'])?.id;
   const listPrice = catalogPrice(variant?.['price']) ?? catalogPrice(product['price']);
   const minAge = requiredAge(product);
+  const tracks = tracksOf(product, variant);
   return {
     key: `${productId}:${variantId ?? ''}`,
     productId,
@@ -44,6 +49,8 @@ export function cartLineOf({
     ...(unit ? { unit } : {}),
     ...(listPrice !== undefined ? { listPrice } : {}),
     ...(minAge ? { minAge } : {}),
+    ...(tracks ? { tracks } : {}),
+    ...(tracks === 'serial' && serial ? { picks: { serials: [serial], batches: null } } : {}),
     tax: taxSettingsOf(variant) ?? taxSettingsOf(product),
   };
 }

@@ -93,6 +93,8 @@ func saleReturnBookkeeping(saleRow map[string]any, returns []map[string]any) (ma
 			line[k] = v
 		}
 		line["returned_quantity"] = 0.0
+		delete(line, "returned_serial_numbers")
+		delete(line, "returned_batches")
 		lines = append(lines, line)
 	}
 
@@ -154,6 +156,8 @@ func saleReturnBookkeeping(saleRow map[string]any, returns []map[string]any) (ma
 			}
 		}
 	}
+
+	recordReturnedUnits(lines, returns)
 
 	var sold, returned float64
 	for _, line := range lines {

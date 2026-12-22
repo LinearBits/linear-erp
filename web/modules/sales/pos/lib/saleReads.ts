@@ -12,6 +12,8 @@ const SALE_READS = [
   'pos:exchange-credit:',
   'pos:return-preview:',
   'pos:bookings-to-charge:',
+  'inventory:sellable:',
+  'inventory:sellable-serials:',
 ];
 
 /**

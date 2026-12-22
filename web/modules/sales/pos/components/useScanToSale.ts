@@ -7,13 +7,15 @@ import { kgIn, lineQuantityLabel, measuredUnit } from '../lib/measured';
 import { isLikelyOfflineError } from '../lib/offlineQueue';
 import { lookupCode } from '../lib/posApi';
 import { lookupSnapshotBarcode, readPosSnapshot } from '../lib/posSnapshot';
-import { parseScaleBarcode, scanMatchOf } from '../lib/scanner';
+import { parseScaleBarcode, scanMatchOf, serialOutText } from '../lib/scanner';
 import { useScanGuard, useWedgeScanner } from '../lib/useTillDevice';
 import { errorText } from '../lib/errors';
 import { variantsOf, type PickedItem } from './ProductSearch';
 
 export interface ScannedItem extends PickedItem {
   readonly quantity?: number | undefined;
+  /** The serial number scanned: that unit is sold. */
+  readonly serial?: string | undefined;
 }
 
 /**
@@ -118,7 +120,7 @@ export function useScanToSale({
             getEntity('ProductVariant', match.variantId),
           ]);
           if (!isCurrent()) return true;
-          onItem({ product, variant, quantity: quantityOf(product) });
+          onItem({ product, variant, quantity: quantityOf(product), serial: match.serial });
           return true;
         }
         const [product, variants] = await Promise.all([
@@ -135,13 +137,15 @@ export function useScanToSale({
           return true;
         }
         const quantity = quantityOf(product);
-        onItem({ product, variant: null, quantity });
+        onItem({ product, variant: null, quantity, serial: match.serial });
         if (quantity !== undefined) {
           toast.push(
             `Added ${lineQuantityLabel({ quantity, unit: String(product['unit_of_measure'] ?? '') })} × ${pickRecordLabel(product)}`,
             'success',
           );
         }
+      } else if (match.kind === 'serial_out') {
+        toast.push(serialOutText(match), 'warn');
       } else if (match.kind === 'customer') {
         onCustomer(match.customerId);
         toast.push(`Customer: ${match.label || 'added to the sale'}`, 'success');
