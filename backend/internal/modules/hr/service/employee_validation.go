@@ -66,10 +66,33 @@ func (s *DefaultService) guardPOSRoleWrite(ctx context.Context, id string, data 
 			return nil
 		}
 	}
-	if !rolelevel.CanAssign(tenant.PolicyRole(tenant.FromContext(ctx).Role), role) {
+	granter, err := s.employeeWriterRole(ctx, id)
+	if err != nil {
+		return err
+	}
+	if !rolelevel.CanAssign(tenant.PolicyRole(granter), role) {
 		return apperr.Forbidden("you cannot assign the POS role " + role)
 	}
 	return nil
+}
+
+// employeeWriterRole is the role the caller saves the employee under. With
+// several roles it is the strongest that may save employees: another role's
+// rank does not carry over.
+func (s *DefaultService) employeeWriterRole(ctx context.Context, id string) (string, error) {
+	scope := tenant.FromContext(ctx)
+	if len(scope.Grants()) < 2 {
+		return scope.Role, nil
+	}
+	action := plugincaps.ActionEdit
+	if id == "" {
+		action = plugincaps.ActionCreate
+	}
+	limits, err := s.authorizationPort().CheckPermissionWithLimits(ctx, "employee", action)
+	if err != nil {
+		return "", err
+	}
+	return limits.RolesOr(scope.Role)[0], nil
 }
 
 func employeeBeforeCreate(ctx context.Context, data map[string]any) error {

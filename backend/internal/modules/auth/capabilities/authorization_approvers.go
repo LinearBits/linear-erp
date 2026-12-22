@@ -3,10 +3,8 @@ package capabilities
 import (
 	"context"
 	"strings"
-	"time"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
-	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/identity"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -18,27 +16,11 @@ const (
 	approverBatchSize     = 500
 )
 
-type approverRoleKey struct {
-	role           string
-	roleID         string
-	baseRoleType   string
-	claimCompanyID string
-}
-
-type resolvedUserRole struct {
-	userID         string
-	role           string
-	roleID         string
-	baseRoleType   string
-	roleTenantID   string
-	claimCompanyID string
-}
-
 // CountCompanyApprovers implements plugincaps.CompanyApproverCounter: the
 // distinct users other than req.UserID with an active role row for the tenant
 // (tenant-wide or for req.CompanyID) whose account is not deactivated and
-// whose own role grants req.Resource/req.Action with CanApproveOrders, up to
-// limit.
+// one of whose roles grants req.Resource/req.Action with CanApproveOrders, up
+// to limit.
 func (p *authorizationPort) CountCompanyApprovers(ctx context.Context, req plugincaps.AuthorizeRequest, limit int) (int, error) {
 	tenantID := strings.TrimSpace(req.TenantID)
 	companyID := strings.TrimSpace(req.CompanyID)
@@ -63,6 +45,8 @@ func (p *authorizationPort) CountCompanyApprovers(ctx context.Context, req plugi
 		return limit, nil // too many role rows to inspect: assume other approvers exist
 	}
 
+	rows = p.withBaseRoles(ctx, tenantID, rows)
+
 	excludedUserID := strings.TrimSpace(req.UserID)
 	rolesByUser := make(map[string][]map[string]any)
 	var userOrder []string
@@ -81,106 +65,25 @@ func (p *authorizationPort) CountCompanyApprovers(ctx context.Context, req plugi
 		return 0, nil
 	}
 
-	now := time.Now().UTC()
-	resolvedUsers := make([]resolvedUserRole, 0, len(userOrder))
-	missingRoleSet := make(map[string]struct{})
-	var missingRoleIDs []string
-	for _, uid := range userOrder {
-		target := tenant.Scope{TenantID: tenantID, CompanyID: companyID, UserID: uid}
-		best := selectEffectiveUserRoleForScope(rolesByUser[uid], target, now)
-		if best == nil {
-			continue
-		}
-		role := strings.TrimSpace(conv.AsString(best["role_type"]))
-		roleID := strings.TrimSpace(conv.AsString(best["role_id"]))
-		baseRoleType := strings.TrimSpace(conv.AsString(best["base_role_type"]))
-		if baseRoleType == "" && roleID != "" {
-			if _, seenRole := missingRoleSet[roleID]; !seenRole {
-				missingRoleSet[roleID] = struct{}{}
-				missingRoleIDs = append(missingRoleIDs, roleID)
-			}
-		}
-		resolvedUsers = append(resolvedUsers, resolvedUserRole{
-			userID:         uid,
-			role:           role,
-			roleID:         roleID,
-			baseRoleType:   baseRoleType,
-			roleTenantID:   conv.AsString(best["tenant_id"]),
-			claimCompanyID: strings.TrimSpace(conv.AsString(best["company_id"])),
-		})
-	}
-	if len(resolvedUsers) == 0 {
-		return 0, nil
-	}
-
-	baseRoleByID := make(map[string]string, len(missingRoleIDs))
-	for start := 0; start < len(missingRoleIDs); start += approverBatchSize {
-		end := min(start+approverBatchSize, len(missingRoleIDs))
-		chunk := missingRoleIDs[start:end]
-		if roles, rErr := p.repo.ListData(lookupCtx, "Role", map[string]any{
-			"id": map[string]any{"$in": chunk},
-		}, int32(len(chunk)), 0); rErr == nil {
-			for _, r := range roles {
-				if rid := strings.TrimSpace(conv.AsString(r["id"])); rid != "" {
-					baseRoleByID[rid] = strings.TrimSpace(conv.AsString(r["base_role_type"]))
-				}
-			}
-		}
-	}
-
-	roleCanApprove := make(map[approverRoleKey]bool)
+	canApproveWith := make(map[string]bool)
 	var candidateIDs []string
-	for _, ru := range resolvedUsers {
-		baseRole := ru.baseRoleType
-		if baseRole == "" && ru.roleID != "" {
-			baseRole = baseRoleByID[ru.roleID]
-		}
-		role := ru.role
-		if role == "" {
-			role = baseRole
-		}
-		if role == "" {
+	for _, uid := range userOrder {
+		userCtx, ok := p.actingContext(ctx, tenant.Scope{TenantID: tenantID, CompanyID: companyID, UserID: uid}, rolesByUser[uid])
+		if !ok {
 			continue
 		}
-		role = tenant.NormalizeRoleForScope(role, ru.roleTenantID)
-		key := approverRoleKey{
-			role:           role,
-			roleID:         ru.roleID,
-			baseRoleType:   baseRole,
-			claimCompanyID: ru.claimCompanyID,
-		}
-		canApprove, cached := roleCanApprove[key]
+		key := tenant.GrantsKey(tenant.FromContext(userCtx).Grants())
+		canApprove, cached := canApproveWith[key]
 		if !cached {
-			target := tenant.Scope{
-				TenantID:     tenantID,
-				CompanyID:    companyID,
-				UserID:       ru.userID,
-				Role:         role,
-				RoleID:       ru.roleID,
-				BaseRoleType: baseRole,
-			}
-			userClaims := &platformauth.Claims{
-				UserID:       ru.userID,
-				TenantID:     tenantID,
-				CompanyID:    ru.claimCompanyID,
-				Role:         role,
-				RoleID:       ru.roleID,
-				BaseRoleType: baseRole,
-			}
-			userCtx := context.WithValue(tenant.WithScope(ctx, target), platformauth.ClaimsContextKey, userClaims)
 			limits, lErr := p.CheckPermissionWithLimits(userCtx, req.Resource, req.Action)
-			if lErr != nil {
-				if !apperr.IsForbidden(lErr) {
-					return 0, lErr
-				}
-				canApprove = false
-			} else {
-				canApprove = limits.CanApproveOrders
+			if lErr != nil && !apperr.IsForbidden(lErr) {
+				return 0, lErr
 			}
-			roleCanApprove[key] = canApprove
+			canApprove = lErr == nil && limits.CanApproveOrders
+			canApproveWith[key] = canApprove
 		}
 		if canApprove {
-			candidateIDs = append(candidateIDs, ru.userID)
+			candidateIDs = append(candidateIDs, uid)
 		}
 	}
 	if len(candidateIDs) == 0 {

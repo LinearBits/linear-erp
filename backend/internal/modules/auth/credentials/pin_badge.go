@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 	authtypes "github.com/LinearBits/linear-erp/internal/modules/auth/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/pgerr"
+	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/identity"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -116,20 +118,24 @@ func posTargetLimit(key string) credentialFailureLimit {
 // checkPOSRoleAccess verifies that the user may operate a POS terminal: a
 // built-in POS role, or any other (custom) role that grants pos:edit, the
 // permission terminal operation needs.
-func (s *Service) checkPOSRoleAccess(ctx context.Context, userID string) error {
-	role, err := s.userRepo.GetEffectiveRoleForUser(ctx, userID)
+func (s *Service) checkPOSRoleAccess(ctx context.Context, userID, registerID string) error {
+	roles, _, err := s.rolesAtRegister(ctx, userID, registerID)
 	if err != nil {
 		return logging.LogInfraErrorAndReturn(
 			ctx, "auth.pos.role_resolve_failed", "auth.service", "get_effective_role", err,
 		)
 	}
-	if role == "" {
+	if len(roles) == 0 {
 		return apperr.Forbidden("user does not have POS access")
 	}
-	if identity.RoleWorksTill(role) {
+	if slices.ContainsFunc(roles, identity.RoleWorksTill) {
 		return nil
 	}
 	scope := tenant.FromContext(ctx)
+	if scope.TillRegisterID == "" && registerID != "" {
+		scope.TillRegisterID = registerID
+		ctx = tenant.WithScope(ctx, scope)
+	}
 	if pluginkit.AuthorizationFromRegistry(s.registry).Authorize(ctx, plugincaps.AuthorizeRequest{
 		UserID:    userID,
 		TenantID:  scope.TenantID,
@@ -140,6 +146,56 @@ func (s *Service) checkPOSRoleAccess(ctx context.Context, userID string) error {
 		return nil
 	}
 	return apperr.Forbidden("user does not have POS access")
+}
+
+// rolesAtRegister are the types of the roles userID holds that count at the
+// register the request comes from: a till sign-in's own, else the one the
+// request names. elsewhere reports that a role was left out because it covers
+// other branches. Without a register every role counts.
+func (s *Service) rolesAtRegister(ctx context.Context, userID, registerID string) (roles []string, elsewhere bool, err error) {
+	held, err := s.userRepo.GetResolvedRoleIdentity(ctx, userID)
+	if err != nil || held == nil {
+		return nil, false, err
+	}
+	scope := tenant.FromContext(ctx)
+	if scope.TillRegisterID != "" {
+		registerID = scope.TillRegisterID
+	}
+	grants := held.Grants()
+	here := platformauth.GrantsAtRegister(ctx, scope.TenantID, scope.CompanyID, registerID, grants)
+	for _, g := range here {
+		roles = append(roles, g.Role)
+	}
+	return roles, len(here) < len(grants), nil
+}
+
+// approverRoles are the roles userID may approve with at the register. A role
+// limited to some branches approves only where the register is known to be in
+// one of them.
+func (s *Service) approverRoles(ctx context.Context, userID, registerID string) (roles []string, elsewhere bool, err error) {
+	if strings.TrimSpace(registerID) != "" || tenant.FromContext(ctx).TillRegisterID != "" {
+		return s.rolesAtRegister(ctx, userID, registerID)
+	}
+	held, err := s.userRepo.GetResolvedRoleIdentity(ctx, userID)
+	if err != nil || held == nil {
+		return nil, false, err
+	}
+	for _, g := range held.Grants() {
+		if len(g.WarehouseIDs) > 0 {
+			elsewhere = true
+			continue
+		}
+		roles = append(roles, g.Role)
+	}
+	return roles, elsewhere, nil
+}
+
+// refuseApprover says why someone may not approve.
+func refuseApprover(elsewhere bool) error {
+	if elsewhere {
+		return apperr.Forbidden("insufficient_role: this person's role covers other branches; ask a manager or supervisor of this one")
+	}
+	return apperr.Forbidden("insufficient_role: a manager or supervisor role is required to approve this action")
 }
 
 // validateApproverAuthority enforces, server-side, that the verified employee
@@ -153,15 +209,13 @@ func (s *Service) checkPOSRoleAccess(ctx context.Context, userID string) error {
 // "manager_only" requires a manager-tier role; any other value (incl. the
 // default "approver") requires an approver-tier role. Fails closed when the
 // role cannot be resolved.
-func (s *Service) validateApproverAuthority(ctx context.Context, userID, approverRoleFilter string) error {
-	role, err := s.userRepo.GetEffectiveRoleForUser(ctx, userID)
+func (s *Service) validateApproverAuthority(ctx context.Context, userID, registerID, approverRoleFilter string) error {
+	roles, elsewhere, err := s.approverRoles(ctx, userID, registerID)
 	if err != nil {
 		return apperr.Forbidden("insufficient_role: unable to resolve approver authority")
 	}
-	if !roleSatisfiesApproverFilter(role, approverRoleFilter) {
-		return apperr.Forbidden(
-			"insufficient_role: a manager or supervisor role is required to approve this action",
-		)
+	if !rolesSatisfyApproverFilter(roles, approverRoleFilter) {
+		return refuseApprover(elsewhere)
 	}
 	return nil
 }
@@ -256,7 +310,7 @@ func (s *Service) findEmployeeWithFallback(ctx context.Context, filters map[stri
 func (s *Service) verifyEmployeeAccess(
 	ctx context.Context,
 	employee map[string]any,
-	requestCompanyID string,
+	requestCompanyID, registerID string,
 ) (map[string]any, error) {
 	if employee == nil {
 		return nil, apperr.NotFoundMsg("employee not found")
@@ -293,13 +347,19 @@ func (s *Service) verifyEmployeeAccess(
 	eligible := false
 	if linkedUser != nil {
 		// Try User Role first (allows Admins/Managers even if Employee.pos_role is empty)
-		if err := s.checkPOSRoleAccess(ctx, uid); err == nil {
+		if err := s.checkPOSRoleAccess(ctx, uid, registerID); err == nil {
 			eligible = true
 		}
 	}
 
 	if !eligible && employeeStandalonePOSEligible(employee) {
-		eligible = true
+		// The staff record does not open a till their account's roles leave to
+		// other branches.
+		elsewhere := false
+		if uid != "" {
+			_, elsewhere, _ = s.rolesAtRegister(ctx, uid, registerID)
+		}
+		eligible = !elsewhere
 	}
 
 	if !eligible {
@@ -460,23 +520,21 @@ func (s *Service) assertCanSetEmployeePIN(ctx context.Context, employeeID string
 	if scope.EmployeeID != "" && strings.TrimSpace(scope.EmployeeID) == employeeID {
 		return nil
 	}
-	targetRole := strings.TrimSpace(conv.AsString(employee["pos_role"]))
+	targetRoles := []string{conv.AsString(employee["pos_role"])}
 	if targetUserID != "" && s.userRepo != nil {
-		role, err := s.userRepo.GetEffectiveRoleForUser(ctx, targetUserID)
+		held, err := s.userRepo.GetEffectiveRolesForUser(ctx, targetUserID)
 		if err != nil {
 			return logging.LogInfraErrorAndReturn(
 				ctx, "auth.employee_pin.target_role_failed", "auth.service", "get_effective_role", err,
 			)
 		}
-		if access.RoleRank(role, "") < access.RoleRank(targetRole, "") {
-			targetRole = role
+		targetRoles = append(targetRoles, held...)
+	}
+	for _, role := range targetRoles {
+		role = strings.ToLower(strings.TrimSpace(role))
+		if approverTierRoles[role] && access.CallerRank(ctx) >= access.RoleRank(role, "") {
+			return apperr.Forbidden("you cannot set the POS PIN of an employee with equal or higher authority")
 		}
 	}
-	if !approverTierRoles[strings.ToLower(strings.TrimSpace(targetRole))] {
-		return nil
-	}
-	if access.RoleRank(scope.Role, scope.BaseRoleType) < access.RoleRank(targetRole, "") {
-		return nil
-	}
-	return apperr.Forbidden("you cannot set the POS PIN of an employee with equal or higher authority")
+	return nil
 }

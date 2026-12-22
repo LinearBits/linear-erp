@@ -392,5 +392,6 @@ func assignmentResponse(row map[string]any) map[string]any {
 		"expires_at":    row["expires_at"],
 		"assigned_by":   conv.AsString(row["assigned_by"]),
 		"assigned_date": row["assigned_date"],
+		"warehouse_ids": rowBranches(row),
 	}
 }

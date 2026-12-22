@@ -1,6 +1,6 @@
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpTone } from '@erp/kit/entity';
-import { roleLabel } from '../roles';
+import { heldRoleLabel } from '../roles';
 
 /**
  * Role assignments as `listRoleAssignments` returns them (one directory row
@@ -28,6 +28,8 @@ export interface AssignmentRow {
   readonly validFrom: string;
   readonly expiresAt: string;
   readonly note: string;
+  /** The locations the role is limited to; empty covers the whole company. */
+  readonly warehouseIds: readonly string[];
 }
 
 export interface AssignmentDirectory {
@@ -78,6 +80,9 @@ export function readAssignmentDirectory(payload: unknown): AssignmentDirectory {
       validFrom: text(a['valid_from']),
       expiresAt: text(a['expires_at']),
       note: text(a['approval_note']),
+      warehouseIds: Array.isArray(a['warehouse_ids'])
+        ? (a['warehouse_ids'] as unknown[]).filter((v): v is string => typeof v === 'string')
+        : [],
     });
   }
   return {
@@ -100,7 +105,12 @@ export function personLabel(row: Pick<AssignmentRow, 'name' | 'email'>): string 
 
 /** The role as people read it: the custom role's name, else the built-in role's label. */
 export function assignmentRoleLabel(row: Pick<AssignmentRow, 'roleName' | 'roleType'>): string {
-  return row.roleName || (row.roleType ? roleLabel(row.roleType) : 'No role');
+  return heldRoleLabel(row.roleType, row.roleName) || 'No role';
+}
+
+/** "3 branches", or empty when the role covers every one. */
+export function branchCount(count: number): string {
+  return count === 0 ? '' : count === 1 ? '1 branch' : `${count} branches`;
 }
 
 export type AssignmentState = 'active' | 'pending' | 'scheduled' | 'expired' | 'inactive';

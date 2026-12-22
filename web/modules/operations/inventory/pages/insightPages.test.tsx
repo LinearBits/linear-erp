@@ -454,10 +454,11 @@ vi.mock('@erp-platform/api/client', async (importOriginal) => ({
   listEntities: vi.fn(),
   fetchEntitiesById: vi.fn(),
 }));
+let heldRoles: { role: string; name: string; warehouseIds: string[] }[] = [];
 vi.mock('@erp/hooks/useErpSession', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@erp/hooks/useErpSession')>()),
   useErpBootstrap: () => ({
-    data: { enabledModules: new Set(['inventory', 'reports']) },
+    data: { enabledModules: new Set(['inventory', 'reports']), roles: heldRoles },
   }),
   useErpCan: () => (permission: string) => !denied.has(permission),
   useErpCurrency: () => 'USD',
@@ -515,6 +516,7 @@ import CountReviewPage from './CountReviewPage';
 
 afterEach(() => {
   denied.clear();
+  heldRoles = [];
   cleanup();
   reads = fixtures();
   reload.mockClear();
@@ -595,6 +597,17 @@ describe('InventoryDashboardPage', () => {
       target: { value: 'w2' },
     });
     expect(where()).toBe('/erp/inventory?warehouse=w2');
+  });
+
+  it('totals one of their branches at a time for somebody held to several', () => {
+    heldRoles = [{ role: 'manager', name: '', warehouseIds: ['w2', 'w1'] }];
+    show(InventoryDashboardPage, '/erp/inventory');
+    const pick = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Warehouse' });
+    expect(pick.value).toBe('w2');
+    expect(within(pick).queryByRole('option', { name: 'All warehouses' })).toBeNull();
+    expect(readKeys).toContain('entity:StockLevel:hub:w2');
+    expect(readKeys).not.toContain('entity:StockLevel:hub:');
+    expect(readKeys).not.toContain('inventory:refused-stock-postings');
   });
 
   it('keeps warehouse and period in stock drill-through and labels company-wide reorder alerts', () => {

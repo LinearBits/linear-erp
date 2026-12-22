@@ -25,12 +25,27 @@ function rows(payload: unknown): Record<string, unknown>[] {
 const companyPath = (companyId: string, tail: string) =>
   `/api/v1/companies/${encodeURIComponent(companyId)}/${tail}`;
 
+/** A role to give, as the invitation and new-account endpoints read it. */
+export interface RoleToGive {
+  readonly role_type: string;
+  readonly role_id?: string;
+  readonly warehouse_ids?: readonly string[];
+}
+
 /* ── Invitations ─────────────────────────────────────────────────────── */
+
+/** A role an invitation gives; `roleId` and `name` are set for a custom one. */
+export interface InvitedRole {
+  readonly roleType: string;
+  readonly roleId: string;
+  readonly name: string;
+  readonly branches: number;
+}
 
 export interface Invitation {
   readonly id: string;
   readonly email: string;
-  readonly role: string;
+  readonly roles: readonly InvitedRole[];
   readonly status: string;
   readonly invitedAt: string;
   readonly expiresAt: string;
@@ -46,6 +61,27 @@ export interface CreatedInvitation extends Invitation {
   readonly emailQueued: boolean;
 }
 
+function readInvitedRoles(row: Record<string, unknown>): readonly InvitedRole[] {
+  const listed = Array.isArray(row['roles']) ? (row['roles'] as unknown[]) : [];
+  const roles = listed.flatMap((raw): InvitedRole[] => {
+    const role = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+    const roleType = text(role['role_type']).toLowerCase();
+    if (!roleType) return [];
+    const limits = role['warehouse_ids'];
+    return [
+      {
+        roleType,
+        roleId: text(role['role_id']),
+        name: text(role['role_name']),
+        branches: Array.isArray(limits) ? limits.length : 0,
+      },
+    ];
+  });
+  // An invitation sent before people could hold several roles names one.
+  const only = text(row['role']).toLowerCase();
+  return roles.length || !only ? roles : [{ roleType: only, roleId: '', name: '', branches: 0 }];
+}
+
 function readInvitation(row: Record<string, unknown>): Invitation {
   const expiresAt = text(row['expires_at']);
   const expired = expiresAt !== '' && new Date(expiresAt).getTime() < Date.now();
@@ -53,7 +89,7 @@ function readInvitation(row: Record<string, unknown>): Invitation {
   return {
     id: text(row['id']),
     email: text(row['email']),
-    role: text(row['role']),
+    roles: readInvitedRoles(row),
     status: status === 'pending' && expired ? 'expired' : status,
     invitedAt: text(row['invited_at']) || text(row['created_at']),
     expiresAt,
@@ -73,7 +109,7 @@ export async function listInvitations(
 
 export async function createInvitation(
   companyId: string,
-  input: { readonly email: string; readonly role: string },
+  input: { readonly email: string; readonly roles: readonly RoleToGive[] },
 ): Promise<CreatedInvitation> {
   const row = unwrapData<Record<string, unknown>>(
     await erpRequest(companyPath(companyId, 'invitations'), { method: 'POST', body: input }),

@@ -36,19 +36,7 @@ func (realAuthorizationPort) CheckPermissionWithLimits(ctx context.Context, reso
 	if err != nil {
 		return plugincaps.RoleLimits{}, err
 	}
-	return plugincaps.RoleLimits{
-		MaxDiscountPercent: limits.MaxDiscountPercent,
-		CanVoidSale:        limits.CanVoidSale,
-		CanRefund:          limits.CanRefund,
-		MaxRefundAmount:    limits.MaxRefundAmount,
-		CanAdjustStock:     limits.CanAdjustStock,
-		MaxStockAdjustment: limits.MaxStockAdjustment,
-		CanApproveOrders:   limits.CanApproveOrders,
-		CanManageUsers:     limits.CanManageUsers,
-		CanExportData:      limits.CanExportData,
-		CanConfigureSystem: limits.CanConfigureSystem,
-		DiscountTier:       limits.DiscountTier,
-	}, nil
+	return limits.PluginLimits(), nil
 }
 
 func (realAuthorizationPort) GetPermissions(_ context.Context, _, _ string) ([]string, error) {
@@ -76,8 +64,16 @@ func (realAuthorizationPort) ApplyDataScopeToFilters(ctx context.Context, entity
 	return platformauth.ApplyDataScopeToFilters(ctx, entity, filters)
 }
 
-func (realAuthorizationPort) DataScopeType(ctx context.Context) string {
-	return platformauth.DataScopeType(ctx)
+func (realAuthorizationPort) BranchLimit(ctx context.Context, resource, action string) ([]string, bool) {
+	return platformauth.BranchLimit(ctx, resource, platformauth.NormalizeAction(action))
+}
+
+func (realAuthorizationPort) RoleRecordFilters(ctx context.Context, entity string, filters map[string]any) map[string]any {
+	return platformauth.RoleRecordFilters(ctx, entity, filters)
+}
+
+func (realAuthorizationPort) DataScopeType(ctx context.Context, resource string) string {
+	return platformauth.DataScopeType(ctx, resource)
 }
 
 // RealAuthorizationPort returns a plugincaps.AuthorizationPort backed by

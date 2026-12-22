@@ -462,6 +462,14 @@ export interface ErpBootstrapCompany {
   readonly isDefault: boolean;
 }
 
+export interface ErpBootstrapRole {
+  readonly role: string;
+  /** A custom role's own name; empty for a built-in role. */
+  readonly name: string;
+  /** The locations the role is limited to; empty is the whole company. */
+  readonly warehouseIds: readonly string[];
+}
+
 export interface ErpBootstrap {
   /** Backend module codes enabled for this tenant (lowercase). */
   readonly enabledModules: ReadonlySet<string>;
@@ -471,6 +479,12 @@ export interface ErpBootstrap {
   readonly permissions: PermissionMap | null;
   /** The role this session acts as in its workspace and company (`tenant_admin`, `manager`, …). */
   readonly role: string | undefined;
+  /** Every role this session acts under, strongest first; their permissions add up. */
+  readonly roles?: readonly ErpBootstrapRole[] | undefined;
+  /** Fields the session's roles hide, by record type. */
+  readonly hiddenFields?: Readonly<Record<string, readonly string[]>> | undefined;
+  /** Fields they show and do not let change, by record type. */
+  readonly readOnlyFields?: Readonly<Record<string, readonly string[]>> | undefined;
   /** `linearbits` when the LinearBits session signs people in; `erp` on a standalone ERP. */
   readonly authMode?: string | undefined;
 }
@@ -489,6 +503,29 @@ const PLUGIN_MODULE_CODES: Readonly<Record<string, string>> = {
 
 function asText(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() ? value.trim() : undefined;
+}
+
+function bootstrapRoles(value: unknown): readonly ErpBootstrapRole[] {
+  if (!Array.isArray(value)) return [];
+  return (value as Record<string, unknown>[]).flatMap((entry) => {
+    const role = asText(entry?.['role']);
+    if (!role) return [];
+    const limits = entry['warehouseIds'];
+    return [
+      {
+        role,
+        name: asText(entry['name']) ?? '',
+        warehouseIds: Array.isArray(limits) ? limits.filter((id) => typeof id === 'string') : [],
+      },
+    ];
+  });
+}
+
+function bootstrapFields(value: unknown): Readonly<Record<string, readonly string[]>> {
+  if (!value || typeof value !== 'object') return {};
+  return Object.fromEntries(
+    Object.entries(value).map(([entity, fields]) => [entity, Array.isArray(fields) ? fields : []]),
+  );
 }
 
 export async function fetchErpBootstrap(signal?: AbortSignal): Promise<ErpBootstrap> {
@@ -529,6 +566,9 @@ export async function fetchErpBootstrap(signal?: AbortSignal): Promise<ErpBootst
     companyId: asText(raw?.['companyId']),
     permissions: perms && typeof perms === 'object' ? (perms as PermissionMap) : null,
     role: asText(raw?.['role']),
+    roles: bootstrapRoles(raw?.['roles']),
+    hiddenFields: bootstrapFields(raw?.['hiddenFields']),
+    readOnlyFields: bootstrapFields(raw?.['readOnlyFields']),
     authMode: asText(raw?.['authMode']),
   };
 }

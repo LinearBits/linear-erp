@@ -15,6 +15,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -421,6 +422,7 @@ func (s *DefaultService) GetActiveKitchenTickets(ctx context.Context, req GetAct
 	if tbl := strings.TrimSpace(req.TableLayoutID); tbl != "" {
 		filter["table_layout_id"] = tbl
 	}
+	filter = plugincaps.RoleRecordFilters(ctx, s.authz, "POSKitchenTicket", filter)
 	tickets, _, err := s.deps.CRUD.List(ctx, "POSKitchenTicket", filter, 200, 0)
 	if err != nil {
 		return nil, err

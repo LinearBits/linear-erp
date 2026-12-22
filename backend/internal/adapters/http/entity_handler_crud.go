@@ -78,11 +78,11 @@ func (h *EntityHandler) handleCreate(w http.ResponseWriter, r *http.Request) {
 	platformhttp.RespondJSON(w, http.StatusCreated, item)
 }
 
-// checkWrittenRow refuses a create or update whose resulting row falls
+// checkWrittenRow refuses a create or update (action) whose resulting row falls
 // outside the caller's data scope; returned inside the write transaction, it
 // rolls the write back.
-func (h *EntityHandler) checkWrittenRow(ctx context.Context, entity string, row map[string]any) error {
-	return h.access().CheckWrittenRow(ctx, entity, row)
+func (h *EntityHandler) checkWrittenRow(ctx context.Context, entity string, row map[string]any, action string) error {
+	return h.access().CheckWrittenRow(ctx, entity, row, action)
 }
 
 // readable removes the fields the caller may not read from a written row.
@@ -284,7 +284,7 @@ func (h *EntityHandler) handleRollback(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
-		if !h.access().InScope(ctx, entity, parent) {
+		if !h.access().InScopeFor(ctx, entity, parent, plugincaps.ActionEdit) {
 			return apperr.Forbidden("record outside data scope")
 		}
 		if err := entitypolicy.CheckGenericStatusChange(entity, parent, target); err != nil {
@@ -300,7 +300,7 @@ func (h *EntityHandler) handleRollback(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
-		return h.checkWrittenRow(ctx, entity, item)
+		return h.checkWrittenRow(ctx, entity, item, plugincaps.ActionEdit)
 	})
 	if err != nil {
 		platformhttp.RespondError(w, r, err)

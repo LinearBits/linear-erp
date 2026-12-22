@@ -28,8 +28,8 @@ func (s *DefaultConfigService) QueryWidgetData(ctx context.Context, req types.Qu
 	case "financial-summary":
 		// A statement is company-wide by nature; it cannot be cut down to
 		// an "own records" caller's journal entries.
-		if rowScope(ctx, s.auth, "JournalEntry", resolved.CompanyID) != nil || plugincaps.DataScopeType(ctx, s.auth) == "own" {
-			return types.QueryWidgetDataResponse{}, apperr.Forbidden("financial statements are not available to roles limited to their own records")
+		if rowScope(ctx, s.auth, "JournalEntry", resolved.CompanyID) != nil || plugincaps.SeesPartOfCompany(ctx, s.auth, "journalentry") {
+			return types.QueryWidgetDataResponse{}, apperr.Forbidden("financial statements are not available to roles limited to part of the company's records")
 		}
 		// The statement functions need journal entry rights; the widget reads
 		// the same figures, so it needs them too (dashboard:view is not enough).

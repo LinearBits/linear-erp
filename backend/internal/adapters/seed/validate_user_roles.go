@@ -6,7 +6,7 @@ import (
 )
 
 // validSeedRoleTypes returns role_type values allowed in user_roles.json.
-// Keep in sync with platformauth roleRegistry and auth roleLevel / user_repository roleLevelForResolver.
+// Keep in sync with platformauth roleRegistry.
 func validSeedRoleTypes() map[string]struct{} {
 	return map[string]struct{}{
 		"platform_admin": {}, "tenant_admin": {}, "company_admin": {}, "manager": {},
@@ -24,8 +24,8 @@ func loadAllUserRoles(seedDataDir, profile string) ([]map[string]any, error) {
 	return roles, nil
 }
 
-func userRoleScopeKey(authUserID, companyID string) string {
-	return authUserID + "|" + strings.TrimSpace(companyID)
+func userRoleScopeKey(authUserID, companyID, roleType string) string {
+	return authUserID + "|" + strings.TrimSpace(companyID) + "|" + strings.ToLower(strings.TrimSpace(roleType))
 }
 
 func validateUserRolesJSON(roles []map[string]any) error {
@@ -51,6 +51,8 @@ func validateUserRolesJSON(roles []map[string]any) error {
 	return nil
 }
 
+// validateUserRoleDuplicateScopes refuses the same role twice for one user in
+// one company. Several different roles are fine.
 func validateUserRoleDuplicateScopes(roles []map[string]any) error {
 	type scopeEntry struct {
 		id  string
@@ -62,7 +64,7 @@ func validateUserRoleDuplicateScopes(roles []map[string]any) error {
 		if uid == "" {
 			continue
 		}
-		key := userRoleScopeKey(uid, strVal(r["company_id"]))
+		key := userRoleScopeKey(uid, strVal(r["company_id"]), strVal(r["role_type"]))
 		byScope[key] = append(byScope[key], scopeEntry{id: strVal(r["id"]), src: i})
 	}
 	for key, entries := range byScope {
@@ -74,7 +76,7 @@ func validateUserRoleDuplicateScopes(roles []map[string]any) error {
 			ids[j] = e.id
 		}
 		return fmt.Errorf(
-			"user_roles.json: duplicate scope auth_user_id|company_id=%q with different ids: %v (consolidate to one row per company scope)",
+			"user_roles.json: duplicate scope auth_user_id|company_id|role_type=%q with different ids: %v (give each role once per company)",
 			key,
 			ids,
 		)

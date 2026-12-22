@@ -65,7 +65,14 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
 }));
 
 const BOOTSTRAP = {
-  data: { enabledModules: new Set(['accounting', 'hr']), role: 'tenant_admin' as string },
+  data: {
+    enabledModules: new Set(['accounting', 'hr']),
+    role: 'tenant_admin' as string,
+    roles: [
+      { role: 'accountant', name: '', warehouseIds: [] },
+      { role: 'cashier', name: 'Night till', warehouseIds: [] },
+    ],
+  },
   error: null,
   errorStatus: null,
   loading: false,
@@ -231,7 +238,7 @@ describe('MyProfilePage', () => {
     const summary = screen.getByLabelText('Account summary');
     expect(summary.textContent).toContain(formatDateTime('2026-11-30T10:00:00Z'));
     expect(summary.textContent).toContain(formatDate('2025-01-15T09:00:00Z'));
-    expect(summary.textContent).toContain('Store manager');
+    expect(summary.textContent).toContain('RolesAccountant, Night till');
     const times = summary.querySelectorAll('time');
     expect(times).toHaveLength(2);
     for (const time of times) expect(time.getAttribute('title')).toBeTruthy();

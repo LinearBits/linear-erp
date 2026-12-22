@@ -13,6 +13,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/email"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rolelevel"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
@@ -113,6 +114,21 @@ func (u *fakeUsers) SyncEmployeeLoginStatus(context.Context, string, string) err
 
 func (u *fakeUsers) IsCompanyMember(_ context.Context, userID, companyID string) (bool, error) {
 	return u.members[userID+"/"+companyID], nil
+}
+
+// CheckRolesToGive holds the caller to the rank rule; the rest of the rules are
+// auth/rbac's, tested there and against the database.
+func (u *fakeUsers) CheckRolesToGive(ctx context.Context, _ string, roles []plugincaps.CompanyRole) ([]plugincaps.CompanyRole, error) {
+	for i := range roles {
+		roles[i].RoleType = strings.ToLower(strings.TrimSpace(roles[i].RoleType))
+		if rolelevel.AssignmentLevel(roles[i].RoleType) >= 999 || tenant.IsTenantAdminRole(roles[i].RoleType) {
+			return nil, apperr.Validation("role must be a company role")
+		}
+		if !rolelevel.CanAssign(tenant.FromContext(ctx).Role, roles[i].RoleType) {
+			return nil, apperr.Forbidden("you cannot give a role at or above your own")
+		}
+	}
+	return roles, nil
 }
 
 func (u *fakeUsers) FindByEmail(ctx context.Context, addr string) (*plugincaps.UserWriteInfo, error) {
@@ -470,7 +486,7 @@ func TestAcceptInvitation_NewAccount(t *testing.T) {
 	if _, err := svc.AcceptInvitation(context.Background(), invtypes.InvitationAcceptRequest{Token: "tok", Password: "NewPass1234!"}); err != nil {
 		t.Fatal(err)
 	}
-	if len(users.created) != 1 || users.created[0].TenantID != "tenant-b" || users.created[0].Role != "cashier" || users.created[0].CompanyID != "co-1" {
+	if len(users.created) != 1 || users.created[0].TenantID != "tenant-b" || users.created[0].Roles[0].RoleType != "cashier" || users.created[0].CompanyID != "co-1" {
 		t.Fatalf("created = %+v", users.created)
 	}
 	// The link reached only the invitee's mailbox: the address is proven.

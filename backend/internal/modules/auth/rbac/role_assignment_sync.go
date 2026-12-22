@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/LinearBits/linear-erp/internal/modules/auth/access"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/rolelevel"
@@ -59,7 +60,7 @@ func (s *Service) ensureActiveDefaultAssignment(
 			return changes, nil
 		}
 		if fallback == nil && validateManagedAssignmentScope(resolved, row) == nil &&
-			(rolelevel.CanAssign(resolved.Role, assignmentRoleType(row)) || tenant.IsPlatformAdminRole(resolved.Role)) {
+			(rolelevel.CanAssign(access.GrantingRole(ctx), assignmentRoleType(row)) || tenant.IsPlatformAdminRole(resolved.Role)) {
 			fallback = row
 		}
 	}

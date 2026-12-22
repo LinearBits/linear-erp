@@ -12,7 +12,6 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
-	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
 
@@ -544,7 +543,7 @@ type ownRecords struct {
 	scoped []string
 }
 
-func (ownRecords) DataScopeType(context.Context) string { return "own" }
+func (ownRecords) DataScopeType(context.Context, string) string { return "own" }
 
 func (a ownRecords) ApplyDataScopeToFilters(_ context.Context, entity string, filters map[string]any) map[string]any {
 	if slices.Contains(a.scoped, entity) {
@@ -555,7 +554,7 @@ func (a ownRecords) ApplyDataScopeToFilters(_ context.Context, entity string, fi
 
 func TestRunReport_ARoleLimitedToItsOwnRecords(t *testing.T) {
 	count := []types.ReportSpecMeasure{{Agg: "count"}}
-	auth := ownRecords{scoped: []string{"Invoice", "Expense"}}
+	auth := ownRecords{scoped: []string{"Invoice", "Expense", plugincaps.SaleFigures}}
 
 	// Nothing narrows payments to the role's own: no company-wide figures.
 	svc, port := reportService(t, auth)
@@ -568,8 +567,7 @@ func TestRunReport_ARoleLimitedToItsOwnRecords(t *testing.T) {
 	}
 
 	// Expenses are narrowed by the role's data scope, sales to what it rang up.
-	user := tenant.FromContext(adminCtx(t)).UserID
-	for dataset, want := range map[string]any{"expenses": "u-own", "sales": user} {
+	for dataset, want := range map[string]any{"expenses": "u-own", "sales": "u-own"} {
 		svc, port := reportService(t, auth)
 		if _, err := svc.RunReport(adminCtx(t), types.ReportSpec{Dataset: dataset, Measures: count}); err != nil {
 			t.Fatalf("%s: %v", dataset, err)

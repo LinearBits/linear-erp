@@ -6,10 +6,11 @@ import {
   filterRoleAccess,
   formatRoleToken,
   groupRoleAccess,
+  sessionRoleNames,
   summarizeRoleAccess,
   type RoleAccessMode,
 } from '@erp/kit/roleAccess';
-import { useErpBootstrap, useErpCompany, useErpRole } from '@erp/hooks/useErpSession';
+import { useErpBootstrap, useErpCompany } from '@erp/hooks/useErpSession';
 import { useRegisteredModules } from './ErpRegistry';
 import { Segments } from './Segments';
 import { Sheet } from './Sheet';
@@ -34,7 +35,7 @@ function ActionChip({ action, allowed }: { readonly action: string; readonly all
 
 function RoleAccessBody() {
   const bootstrap = useErpBootstrap();
-  const role = useErpRole();
+  const roleNames = sessionRoleNames(bootstrap.data?.roles, bootstrap.data?.role);
   const company = useErpCompany();
   const modules = useRegisteredModules();
   const [mode, setMode] = useState<RoleAccessMode>('all');
@@ -70,8 +71,8 @@ function RoleAccessBody() {
               <Shield className="size-4" />
             </span>
             <div className="min-w-0">
-              <p className={cn(chromeText.sm, 'truncate font-semibold text-ink')}>
-                {role ? formatRoleToken(role) : 'Workspace member'}
+              <p className={cn(chromeText.sm, 'font-semibold text-ink')}>
+                {roleNames.join(', ') || 'Workspace member'}
               </p>
               {company?.name && (
                 <p className={cn(chromeText.xs, 'truncate text-ink3')}>{company.name}</p>
@@ -129,7 +130,7 @@ function RoleAccessBody() {
           {query.trim()
             ? `No permission areas match “${query.trim()}”.`
             : mode === 'denied'
-              ? 'No restricted areas for your current role.'
+              ? 'No restricted areas for your roles.'
               : 'No permission records loaded for this workspace yet.'}
         </p>
       ) : (
@@ -189,7 +190,7 @@ export function RoleAccessSheet({
     <Sheet
       open={open}
       onClose={onClose}
-      title="My role & permissions"
+      title="My roles & permissions"
       subtitle="Effective access in this workspace"
     >
       {open && <RoleAccessBody />}

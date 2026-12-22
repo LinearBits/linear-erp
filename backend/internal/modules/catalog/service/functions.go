@@ -67,7 +67,7 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 
 	functions.RegisterTyped(registry, "importProducts", func(ctx context.Context, req types.ImportProductsRequest) (any, error) {
 		return svc.ImportProducts(ctx, req)
-	}, functions.WithPermission("product", plugincaps.ActionCreate))
+	}, functions.WithPermission("product", plugincaps.ActionCreate), functions.WithWholeCompany())
 
 	functions.RegisterTyped(
 		registry,

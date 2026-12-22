@@ -8,6 +8,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	"github.com/LinearBits/linear-erp/internal/modules/auth/types"
+	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
 	"github.com/LinearBits/linear-erp/internal/platform/authcore/claims"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -74,10 +75,9 @@ func (r *postgresUserRepository) AddCompanyAccess(ctx context.Context, a *types.
 		roleType = "company_admin"
 		roleID = ""
 	}
-	// A conflict is a lapsed or scheduled assignment (an effective one makes
-	// the user a member already): the new role replaces it whole, so a custom
-	// role it named does not come back with it.
-	const q = `INSERT INTO user_roles (id, auth_user_id, tenant_id, company_id, role_id, role_type, base_role_type, is_active, status, created_at)
+	// The role is added to the ones the user has. A conflict is the same role
+	// under a lapsed or scheduled assignment, which is given again whole.
+	const q = `INSERT INTO user_roles (id, auth_user_id, tenant_id, company_id, role_id, role_type, base_role_type, is_active, status, created_at, warehouse_ids, is_default)
 		VALUES (
 			$1, $2,
 			(SELECT tenant_id FROM companies WHERE id = $3),
@@ -87,18 +87,22 @@ func (r *postgresUserRepository) AddCompanyAccess(ctx context.Context, a *types.
 			NULLIF($5, ''),
 			true,
 			'active',
-			$6
+			$6,
+			$7,
+			NOT EXISTS (SELECT 1 FROM user_roles held
+				WHERE held.auth_user_id = $2 AND held.is_default AND held.deleted_at IS NULL
+				  AND held.tenant_id = (SELECT tenant_id FROM companies WHERE id = $3))
 		)
-		ON CONFLICT (auth_user_id, company_id)
+		ON CONFLICT (auth_user_id, tenant_id, company_id, (COALESCE(NULLIF(role_id, ''), lower(role_type))))
 		WHERE auth_user_id IS NOT NULL
 		  AND auth_user_id <> ''
-		  AND company_id IS NOT NULL
 		  AND deleted_at IS NULL
 		  AND COALESCE(is_active, true) = true
 		DO UPDATE SET
 			role_id = EXCLUDED.role_id,
 			role_type = COALESCE(NULLIF(EXCLUDED.role_type, ''), user_roles.role_type),
 			base_role_type = COALESCE(NULLIF(EXCLUDED.base_role_type, ''), user_roles.base_role_type),
+			warehouse_ids = EXCLUDED.warehouse_ids,
 			is_active = true,
 			status = 'active',
 			valid_from = NULL,
@@ -106,7 +110,11 @@ func (r *postgresUserRepository) AddCompanyAccess(ctx context.Context, a *types.
 			updated_at = NOW()`
 
 	a.CreatedAt = time.Now()
-	_, err := r.querier(ctx).Exec(ctx, q, a.ID, a.UserID, a.CompanyID, roleID, roleType, a.CreatedAt)
+	branches := a.WarehouseIDs
+	if branches == nil {
+		branches = []string{}
+	}
+	_, err := r.querier(ctx).Exec(ctx, q, a.ID, a.UserID, a.CompanyID, roleID, roleType, a.CreatedAt, branches)
 	if err != nil {
 		return logUserRepoError(ctx, "auth.user_repo.add_company_access_failed", "add_company_access", fmt.Errorf("add company access: %w", err))
 	}
@@ -117,7 +125,7 @@ func (r *postgresUserRepository) AddCompanyAccess(ctx context.Context, a *types.
 // the role held there: each company the user has a role in, and for a
 // tenant-wide administrator every open company of the tenant (including those
 // someone else created), so the switcher and the single-company landing see
-// them. A company with a role of its own is listed once, with that role.
+// them. A company with roles of its own is listed once, with the strongest.
 func (r *postgresUserRepository) GetUserCompaniesForJWT(ctx context.Context, userID string) ([]claims.CompanyClaim, error) {
 	ctx = postgres.ReadQueryCtx(ctx, r.db)
 	const tenantWideRole = `lower(btrim(COALESCE(NULLIF(btrim(ur.role_type), ''), r.base_role_type, '')))`
@@ -125,7 +133,7 @@ func (r *postgresUserRepository) GetUserCompaniesForJWT(ctx context.Context, use
 		SELECT c.id, c.name, c.tenant_id,
 		       COALESCE(ur.role_type, COALESCE(r.base_role_type, '')) AS role, 0 AS via_tenant
 		FROM user_roles ur
-		JOIN companies c ON c.id = ur.company_id
+		JOIN companies c ON c.id = ur.company_id AND (ur.tenant_id IS NULL OR ur.tenant_id = c.tenant_id)
 		LEFT JOIN roles r ON r.id = ur.role_id
 		WHERE ur.auth_user_id = $1
 		  AND ` + effectiveUserRolePredicate + `
@@ -151,19 +159,24 @@ func (r *postgresUserRepository) GetUserCompaniesForJWT(ctx context.Context, use
 	defer rows.Close()
 
 	var out []claims.CompanyClaim
-	seen := map[string]bool{}
+	seen := map[string]int{}
+	viaTenantWide := map[string]int{}
 	for rows.Next() {
 		var cc claims.CompanyClaim
 		var viaTenant int
 		if err := rows.Scan(&cc.ID, &cc.Name, &cc.TenantID, &cc.Role, &viaTenant); err != nil {
 			return nil, logUserRepoError(ctx, "auth.user_repo.scan_company_claim_row_failed", "scan_company_claim_row", fmt.Errorf("scan company claim row: %w", err))
 		}
-		// Rows come by name, id, then company role before tenant-wide role.
-		if seen[cc.ID] {
+		// Rows come by name, id, then company roles before tenant-wide ones.
+		at, listed := seen[cc.ID]
+		if !listed {
+			seen[cc.ID], viaTenantWide[cc.ID] = len(out), viaTenant
+			out = append(out, cc)
 			continue
 		}
-		seen[cc.ID] = true
-		out = append(out, cc)
+		if viaTenant == viaTenantWide[cc.ID] && platformauth.ResolverLevel(cc.Role) < platformauth.ResolverLevel(out[at].Role) {
+			out[at].Role = cc.Role
+		}
 	}
 	return out, rows.Err()
 }

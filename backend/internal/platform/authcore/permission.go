@@ -93,6 +93,9 @@ func VerifyAccess(
 		role:         resolved.Role,
 		roleID:       resolved.RoleID,
 		baseRoleType: resolved.BaseRoleType,
+		warehouseIDs: resolved.MainGrant().WarehouseIDs,
+		others:       resolved.OtherGrants(),
+		companyID:    resolved.CompanyID,
 	}
 	if subject.baseRoleType == "" {
 		subject.baseRoleType = resolved.Role

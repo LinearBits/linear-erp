@@ -18,7 +18,6 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
-	"github.com/LinearBits/linear-erp/internal/platform/rolelevel"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/platform/validation"
 )
@@ -90,7 +89,7 @@ func (s *DefaultService) auditEvent(ctx context.Context, inv *invtypes.Invitatio
 		return
 	}
 	s.audit.Write(ctx, "Invitation", inv.ID, action, map[string]any{
-		"email": inv.Email, "role": inv.Role, "company_id": inv.CompanyID,
+		"email": inv.Email, "role": inv.Role, "roles": inv.GivenRoles(), "company_id": inv.CompanyID,
 	})
 }
 
@@ -122,20 +121,11 @@ func NewService(
 	}
 }
 
-// authorizeInviteRole allows a company role (not a tenant-wide, platform or
-// customer role) that the caller ranks strictly above.
-func authorizeInviteRole(callerRole, role string) error {
-	if role == "" {
-		return apperr.Validation("role is required")
-	}
-	if rolelevel.AssignmentLevel(role) >= 999 || tenant.IsTenantAdminRole(role) ||
-		role == "setup_admin" || role == "customer" {
-		return apperr.Validation("role must be a company role")
-	}
-	if !rolelevel.CanAssign(callerRole, role) {
-		return apperr.Forbidden("cannot invite with a role at or above your own")
-	}
-	return nil
+// checkRoles refuses roles the caller of ctx may not give in companyID, and
+// returns them as an invitation stores them.
+func checkRoles(ctx context.Context, users plugincaps.UserWritePort, companyID string, roles []plugincaps.CompanyRole) ([]plugincaps.CompanyRole, error) {
+	return users.CheckRolesToGive(
+		plugincaps.WithGate(ctx, plugincaps.Gate{Resource: "invitation", Action: plugincaps.ActionCreate}), companyID, roles)
 }
 
 // inviteURL is the accept link embedded in invitation emails: on the
@@ -171,8 +161,10 @@ func (s *DefaultService) workspaceOrigin(ctx context.Context, tenantID string) s
 // CreateInvitationInput is the payload for issuing a company invitation. The
 // tenant, inviter and inviter's role come from the caller's scope.
 type CreateInvitationInput struct {
-	Email     string
+	Email string
+	// Roles are given on acceptance; Role alone names one built-in role.
 	Role      string
+	Roles     []plugincaps.CompanyRole
 	CompanyID string
 }
 
@@ -192,8 +184,12 @@ func (s *DefaultService) CreateInvitation(ctx context.Context, in CreateInvitati
 	if err := validation.Email("email", addr); err != nil {
 		return nil, err
 	}
-	role := strings.ToLower(strings.TrimSpace(in.Role))
-	if err := authorizeInviteRole(scope.Role, role); err != nil {
+	roles := in.Roles
+	if len(roles) == 0 {
+		roles = []plugincaps.CompanyRole{{RoleType: in.Role}}
+	}
+	roles, err := checkRoles(ctx, s.userWrite, in.CompanyID, roles)
+	if err != nil {
 		return nil, err
 	}
 	if err := s.refuseMember(ctx, addr, in.CompanyID); err != nil {
@@ -216,7 +212,8 @@ func (s *DefaultService) CreateInvitation(ctx context.Context, in CreateInvitati
 	inv := &invtypes.Invitation{
 		Email:      addr,
 		CompanyID:  in.CompanyID,
-		Role:       role,
+		Role:       roles[0].RoleType,
+		Roles:      roles,
 		InvitedBy:  scope.UserID,
 		LinkShared: !s.canEmailInvitations(),
 	}
@@ -270,7 +267,7 @@ func (s *DefaultService) ResendInvitation(ctx context.Context, invitationID, com
 	if current == nil || current.Status != "pending" {
 		return nil, apperr.NotFoundMsg("this invitation was accepted or revoked; send a new one")
 	}
-	if err := authorizeInviteRole(tenant.FromContext(ctx).Role, current.Role); err != nil {
+	if _, err := checkRoles(ctx, s.userWrite, companyID, current.GivenRoles()); err != nil {
 		return nil, err
 	}
 	inv, err := s.repo.Reissue(ctx, invitationID, companyID, !s.canEmailInvitations())
@@ -370,7 +367,7 @@ func (s *DefaultService) DeleteInvitation(ctx context.Context, invitationID, com
 	if current == nil {
 		return apperr.NotFound("invitation", invitationID)
 	}
-	if err := authorizeRevokeRole(tenant.FromContext(ctx).Role, current.Role); err != nil {
+	if err := authorizeRevoke(ctx, current); err != nil {
 		return err
 	}
 	if err := s.repo.Delete(ctx, invitationID, companyID); err != nil {

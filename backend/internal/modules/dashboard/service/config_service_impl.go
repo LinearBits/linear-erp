@@ -215,9 +215,15 @@ func (s *DefaultConfigService) ResolveDashboardForUser(ctx context.Context, req 
 		return types.ResolveDashboardResponse{}, apperr.Validation("dashboard_key is required")
 	}
 
-	// The role is the session's: a role id named in the request would show
+	// The roles are the session's: a role id named in the request would show
 	// another role's dashboard.
-	instances, err := s.repo.ResolveDashboardForUser(ctx, resolved.TenantID, resolved.CompanyID, req.DashboardKey, resolved.RoleID)
+	roleIDs := []string{}
+	for _, g := range resolved.Grants() {
+		if g.RoleID != "" {
+			roleIDs = append(roleIDs, g.RoleID)
+		}
+	}
+	instances, err := s.repo.ResolveDashboardForUser(ctx, resolved.TenantID, resolved.CompanyID, req.DashboardKey, roleIDs)
 	if err != nil {
 		return types.ResolveDashboardResponse{}, err
 	}

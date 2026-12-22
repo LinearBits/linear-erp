@@ -2,6 +2,7 @@ package capabilities
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -13,7 +14,7 @@ import (
 )
 
 type captureRolePermissionEngine struct {
-	role string
+	roles []string
 }
 
 func (*captureRolePermissionEngine) CheckPermission(context.Context, string, string) error {
@@ -30,7 +31,7 @@ func (e *captureRolePermissionEngine) ListEffectivePermissions(
 	_ context.Context,
 	role, _, _ string,
 ) map[string]map[string]bool {
-	e.role = role
+	e.roles = append(e.roles, role)
 	return map[string]map[string]bool{"captured": {"view": true}}
 }
 func (*captureRolePermissionEngine) NormalizeAction(action string) string { return action }
@@ -145,9 +146,10 @@ func TestNewAuthorizationPort_GetPermissions_UsesSelectedCompanyOrTenantWideRole
 	if _, err := port.GetPermissions(ctx, "u1", "t1"); err != nil {
 		t.Fatal(err)
 	}
-	if engine.role != "cashier" {
-		t.Fatalf("selected role=%q, want cashier for c1", engine.role)
+	if !slices.Equal(engine.roles, []string{"cashier"}) {
+		t.Fatalf("selected roles=%q, want cashier for c1", engine.roles)
 	}
+	engine.roles = nil
 
 	repo.Seed("UserRole", map[string]any{
 		"id": "tenant-admin", "auth_user_id": "u1", "tenant_id": "t1",
@@ -156,8 +158,8 @@ func TestNewAuthorizationPort_GetPermissions_UsesSelectedCompanyOrTenantWideRole
 	if _, err := port.GetPermissions(ctx, "u1", "t1"); err != nil {
 		t.Fatal(err)
 	}
-	if engine.role != "tenant_admin" {
-		t.Fatalf("selected role=%q, want tenant-wide tenant_admin", engine.role)
+	if !slices.Equal(engine.roles, []string{"tenant_admin", "cashier"}) {
+		t.Fatalf("selected roles=%q, want tenant-wide tenant_admin and c1's cashier", engine.roles)
 	}
 }
 
@@ -190,8 +192,8 @@ func TestNewAuthorizationPort_GetPermissions_BlankCompanyUsesCanonicalLandingCom
 			if _, err := port.GetPermissions(ctx, "u1", "t1"); err != nil {
 				t.Fatal(err)
 			}
-			if engine.role != test.wantRole {
-				t.Fatalf("selected role=%q, want %q", engine.role, test.wantRole)
+			if !slices.Equal(engine.roles, []string{test.wantRole}) {
+				t.Fatalf("selected roles=%q, want %q", engine.roles, test.wantRole)
 			}
 		})
 	}

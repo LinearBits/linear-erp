@@ -16,4 +16,7 @@ type POSRegistersPort interface {
 	// when it has none); found is false when the register does not exist or
 	// is deleted.
 	RegisterWarehouse(ctx context.Context, tenantID, companyID, registerID string) (warehouseID string, found bool, err error)
+	// RegistersIn returns the ids of the company's registers that stand in
+	// warehouseIDs.
+	RegistersIn(ctx context.Context, tenantID, companyID string, warehouseIDs []string) ([]string, error)
 }

@@ -86,8 +86,8 @@ type stockValueBasis struct {
 func (s *DefaultService) GetStockValueAsOf(ctx context.Context, req types.GetStockValueAsOfRequest) (*types.GetStockValueAsOfResponse, error) {
 	ctx, span := observability.StartServiceSpan(ctx, "service.DefaultService.GetStockValueAsOf")
 	defer span.End()
-	if plugincaps.DataScopeType(ctx, s.auth) == "own" {
-		return nil, apperr.Forbidden("the stock value is not available to roles limited to their own records")
+	if plugincaps.SeesPartOfCompany(ctx, s.auth, "") {
+		return nil, apperr.Forbidden("the stock value covers the whole company, and your role sees only part of it")
 	}
 	day, err := time.Parse(time.DateOnly, strings.TrimSpace(req.AsOf))
 	if err != nil {

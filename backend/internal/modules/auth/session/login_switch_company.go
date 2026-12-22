@@ -104,6 +104,8 @@ func (s *Service) SwitchCompany(ctx context.Context, companyID string) (*authtyp
 	}
 
 	if isTenantLevelAccess {
+		// An administrator's role needs nothing the further roles add: it
+		// allows every action, everywhere.
 		identity.Role = currentRole
 	} else {
 		ri, roleErr := s.userRepo.GetRoleForCompany(ctx, user.ID, companyID)
@@ -126,6 +128,7 @@ func (s *Service) SwitchCompany(ctx context.Context, companyID string) (*authtyp
 		identity.Role = ri.RoleType
 		identity.BaseRoleType = ri.BaseRoleType
 		identity.RoleID = ri.RoleID
+		identity.WarehouseIDs, identity.Others = ri.WarehouseIDs, ri.Others
 	}
 
 	accessToken, refreshToken, err := s.generateTokens(ctx, user, identity)

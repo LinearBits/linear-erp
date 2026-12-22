@@ -10,7 +10,6 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/maps"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
-	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 // rowScope is what the caller's row data scope adds for entity beyond the
@@ -32,27 +31,15 @@ func rowScope(ctx context.Context, auth plugincaps.AuthorizationPort, entity, co
 	return extra
 }
 
-// noRowsID matches no row: an "own records" caller who cannot be identified
-// sees nothing.
+// noRowsID matches no row.
 const noRowsID = "00000000-0000-0000-0000-000000000000"
 
-// saleRowScope is the caller's row scope for sales. Sale is deliberately not
-// a data-scope entity (that would also hide other cashiers' sales from POS
-// history and block returns of them), so rowScope leaves an "own records"
-// role company-wide; its dashboard figures are narrowed here to the sales it
-// rang up (checkout stamps created_by with the user).
+// saleRowScope is the caller's row scope for sales figures. The sales list
+// itself is company-wide for an "own records" role (it has to find other
+// cashiers' sales to take them back), so the figures have their own name
+// (plugincaps.SaleFigures): such a role gets those of the sales it rang up.
 func saleRowScope(ctx context.Context, auth plugincaps.AuthorizationPort, companyID string) map[string]any {
-	if scope := rowScope(ctx, auth, "Sale", companyID); scope != nil {
-		return scope
-	}
-	if plugincaps.DataScopeType(ctx, auth) != "own" {
-		return nil
-	}
-	userID := strings.TrimSpace(tenant.FromContext(ctx).UserID)
-	if userID == "" {
-		userID = noRowsID
-	}
-	return map[string]any{"created_by": userID}
+	return rowScope(ctx, auth, plugincaps.SaleFigures, companyID)
 }
 
 // withRowScope returns filters narrowed by scope; filters itself when scope is
@@ -68,21 +55,14 @@ func withRowScope(filters, scope map[string]any) map[string]any {
 	return out
 }
 
-// sqlRowScope converts scope to repository predicates. ok is false when a
-// value is not a plain string, so the caller must not use the raw-SQL path.
+// sqlRowScope converts scope to repository predicates. ok is false when SQL
+// cannot express it, so the caller must not use the raw-SQL path.
 func sqlRowScope(scope map[string]any) (dashboardrepo.RowScope, bool) {
 	if len(scope) == 0 {
 		return nil, true
 	}
-	out := make(dashboardrepo.RowScope, len(scope))
-	for k, v := range scope {
-		s, isString := v.(string)
-		if !isString {
-			return nil, false
-		}
-		out[k] = s
-	}
-	return out, true
+	out := dashboardrepo.RowScope(scope)
+	return out, out.Validate() == nil
 }
 
 // scopeKey fingerprints row scopes for singleflight keys, so a narrowed

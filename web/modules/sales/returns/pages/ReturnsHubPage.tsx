@@ -17,6 +17,7 @@ import { areBackendCodesEnabled } from '@linearbits/sdk';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpBootstrap, useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
+import { useOwnBranches } from '@erp/hooks/useRoleView';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { BreakdownList, StatTile } from '@erp/components/charts/StatParts';
 import { ErpPage } from '@erp/components/ErpPage';
@@ -88,8 +89,10 @@ export default function ReturnsHubPage() {
   const rmaOn = areBackendCodesEnabled(['rma'], enabled) && can('rma_requests:view');
   const refundsOn = areBackendCodesEnabled(['returns'], enabled) && can('returns:view');
   // Listing and settling refunds a terminal or gateway still owes is a till
-  // manager's job: the server asks for sales:void on both.
-  const settleOn = refundsOn && can('sales:void');
+  // manager's job: the server asks for sales:void on both, and lists the whole
+  // company's, so not to somebody held to some branches.
+  const companyWide = useOwnBranches().length === 0;
+  const settleOn = refundsOn && companyWide && can('sales:void');
   const [span, setSpan] = useScreenPref<Span>('window', '30', { allowed: SPAN_VALUES });
   const [showVoided, setShowVoided] = useScreenPref<boolean>('showVoided', true);
   const today = localIsoDay();

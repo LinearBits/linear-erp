@@ -12,7 +12,6 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/auth/types" //nolint:depguard
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
 	"github.com/LinearBits/linear-erp/internal/platform/stringutil"
-	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 func registerRoleFunctions(registry *functions.Registry, d Deps) {
@@ -82,6 +81,7 @@ func registerRoleFunctions(registry *functions.Registry, d Deps) {
 				ApprovalNote: payload.ApprovalNote,
 				ValidFrom:    payload.ValidFrom,
 				ExpiresAt:    payload.ExpiresAt,
+				WarehouseIDs: payload.WarehouseIDs,
 			})
 			if err != nil {
 				return nil, err
@@ -153,55 +153,6 @@ func registerRoleFunctions(registry *functions.Registry, d Deps) {
 		functions.WithReadOnly(),
 	)
 
-	functions.RegisterTyped(
-		registry,
-		"checkRoleSwitchRateLimit",
-		func(ctx context.Context, req types.CheckRoleSwitchRateLimitRequest) (any, error) {
-			// The limit is the caller's own: a user_id from the payload would let
-			// one account spend, or dodge, another's.
-			req.UserID = tenant.FromContext(ctx).UserID
-			return d.RBAC.CheckRoleSwitchRateLimit(ctx, req)
-		},
-		functions.WithAllowAll(),
-	)
-
-	// validateRoleSwitch answers whether the caller's own session could switch
-	// to to_role now: the same rate limit and held-role check switch-role
-	// applies, without issuing a token.
-	functions.RegisterTyped(registry, "validateRoleSwitch", func(ctx context.Context, req struct {
-		UserID    string `json:"user_id"`
-		FromRole  string `json:"from_role"`
-		ToRole    string `json:"to_role"`
-		TenantID  string `json:"tenant_id"`
-		CompanyID string `json:"company_id"`
-	}) (any, error) {
-		scope := tenant.FromContext(ctx)
-		toRole := strings.TrimSpace(req.ToRole)
-		rateResult, err := d.RBAC.CheckRoleSwitchRateLimit(ctx, types.CheckRoleSwitchRateLimitRequest{UserID: scope.UserID})
-		if err != nil {
-			return nil, err
-		}
-		var held map[string]any
-		if toRole != "" {
-			held, err = d.RBAC.FindActiveUserRole(
-				tenant.ContextForOwnRoleRowsLookup(ctx, scope), scope.UserID, scope.TenantID, scope.CompanyID, toRole,
-			)
-			if err != nil {
-				return nil, err
-			}
-		}
-		out := map[string]any{
-			"allowed":    held != nil,
-			"from_role":  req.FromRole,
-			"to_role":    toRole,
-			"rate_check": rateResult,
-		}
-		if held == nil {
-			out["reason"] = "role_not_assigned"
-		}
-		return out, nil
-	}, functions.WithAllowAll())
-
 	functions.RegisterTyped(registry, "approveRoleChange", func(ctx context.Context, req struct {
 		UserID   string `json:"user_id"`
 		FromRole string `json:"from_role"`
@@ -212,10 +163,6 @@ func registerRoleFunctions(registry *functions.Registry, d Deps) {
 		if err != nil {
 			return nil, err
 		}
-		return d.RBAC.AssignUserRole(ctx, types.AssignUserRoleRequest{
-			UserID:   targetUserID,
-			RoleType: req.ToRole,
-			TenantID: req.TenantID,
-		})
+		return d.RBAC.ChangeUserRole(ctx, targetUserID, req.FromRole, req.ToRole, req.TenantID)
 	}, functions.WithPermission("accesscontrol", platformauth.ActionManage))
 }

@@ -21,9 +21,13 @@ import { fetchPosUsers } from '../lib/posRegisterApi';
 import { tillRoleName, tillStaffMember, type TillStaffMember } from '../lib/tillStaff';
 
 const matches = (member: TillStaffMember, q: string) =>
-  [member.name, member.employeeNumber, member.badgeId, tillRoleName(member.role)].some((text) =>
-    text.toLowerCase().includes(q),
-  );
+  [
+    member.name,
+    member.employeeNumber,
+    member.badgeId,
+    tillRoleName(member.role),
+    ...member.accountRoles,
+  ].some((text) => text.toLowerCase().includes(q));
 
 function columns(placeNames: ReadonlyMap<string, string>): DataTableColumn<TillStaffMember>[] {
   return [
@@ -46,6 +50,11 @@ function columns(placeNames: ReadonlyMap<string, string>): DataTableColumn<TillS
             {tillRoleName(m.role)}
           </Chip>
           {m.tillOnly && <span className={cn(chromeText.xs, 'text-ink3')}>till only</span>}
+          {m.accountRoles.length > 1 && (
+            <span className={cn(chromeText.xs, 'text-ink3')}>
+              {`Roles: ${m.accountRoles.join(', ')}`}
+            </span>
+          )}
         </span>
       ),
     },

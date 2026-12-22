@@ -222,7 +222,7 @@ func (s *service) CashierRefresh(
 	if err := s.checkDeviceFingerprint(ctx, tsc, device, req.Fingerprint, "cashier_refresh"); err != nil {
 		return nil, err
 	}
-	pin, err := s.loadPin(ctx, device.TenantID, device.CompanyID, cl.UserID)
+	pin, err := s.loadPin(ctx, device, cl.UserID)
 	if err != nil {
 		return nil, logPOSSessionError(ctx, "pos_session.pin.load_failed", "cashier_refresh", "load_pin", err)
 	}

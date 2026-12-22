@@ -3,6 +3,8 @@ package types
 import (
 	"encoding/json"
 	"strings"
+
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
 type UpdateCurrentUserRequest struct {
@@ -39,6 +41,9 @@ type CreateUserWithDetailsRequest struct {
 	FullName  string `json:"full_name"`
 	Role      string `json:"role"`
 	RoleType  string `json:"role_type"`
+	// Roles gives the new account several roles in the company, in place of
+	// Role: built-in or custom, each for every branch or for some.
+	Roles []plugincaps.CompanyRole `json:"roles,omitempty"`
 	// PosRole is the dedicated POS terminal role for the employee (pos_role on Employee record).
 	// Not sent, it defaults to RoleType; sent empty ("No POS Access"), the employee gets none.
 	PosRole     *string `json:"pos_role"`
@@ -186,6 +191,7 @@ type VerifyManagerCredentialsRequest struct {
 	Email              string `json:"email"`
 	Password           string `json:"password"`
 	CompanyID          string `json:"company_id"`
+	RegisterID         string `json:"register_id"`          // the till the approval is for
 	ApproverRoleFilter string `json:"approver_role_filter"` // "approver" | "manager_only"
 	// MFACode is required when the approver's account has MFA enabled.
 	MFACode string `json:"mfa_code"`
@@ -202,10 +208,6 @@ type TrackSessionRequest struct {
 	RoleID     string `json:"role_id"`
 	Location   string `json:"location"`
 	UserAgent  string `json:"user_agent"`
-}
-
-type CheckRoleSwitchRateLimitRequest struct {
-	UserID string `json:"user_id"`
 }
 
 type GetUserRolesRequest struct {
@@ -228,6 +230,8 @@ type AssignUserRoleRequest struct {
 	ApprovalNote *string `json:"approval_note,omitempty"`
 	ValidFrom    *string `json:"valid_from,omitempty"`
 	ExpiresAt    *string `json:"expires_at,omitempty"`
+	// WarehouseIDs limits the role to these branches; empty covers them all.
+	WarehouseIDs []string `json:"warehouse_ids,omitempty"`
 }
 
 type AssignUserRolesRequest struct {
@@ -244,6 +248,9 @@ type UpdateUserRoleAssignmentRequest struct {
 	ApprovalNote *string `json:"approval_note,omitempty"`
 	ValidFrom    *string `json:"valid_from,omitempty"`
 	ExpiresAt    *string `json:"expires_at,omitempty"`
+	// WarehouseIDs, when sent, replaces the branches the role is limited to; an
+	// empty list covers every branch.
+	WarehouseIDs *[]string `json:"warehouse_ids,omitempty"`
 }
 
 type RevokeUserRoleRequest struct {
@@ -316,6 +323,12 @@ type UserRoleRecord struct {
 	CompanyID string `json:"company_id"`
 	IsActive  bool   `json:"is_active"`
 	IsDefault bool   `json:"is_default"`
+	// RoleID and RoleName name a custom role built on RoleType.
+	RoleID   string `json:"role_id,omitempty"`
+	RoleName string `json:"role_name,omitempty"`
+	Status   string `json:"status,omitempty"`
+	// WarehouseIDs are the branches the role is limited to; none covers them all.
+	WarehouseIDs []string `json:"warehouse_ids,omitempty"`
 }
 
 // CreatePosStaffRequest creates a till-only POS employee with PIN/badge access

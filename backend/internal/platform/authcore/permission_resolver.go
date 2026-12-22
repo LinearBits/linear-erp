@@ -2,33 +2,55 @@ package authcore
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 // PermissionResolution holds the outcome of a unified permission check.
 type PermissionResolution struct {
 	Allowed bool
-	Limits  RoleLimits
-	Role    string
+	// Limits are the most generous among the roles that allow the action.
+	Limits RoleLimits
+	Role   string
+	// Grants are the roles that allow the action, strongest first.
+	Grants []tenant.RoleGrant
 }
 
+// permissionSubject is who a check is for: one role (role, roleID,
+// baseRoleType) and any further roles held beside it.
 type permissionSubject struct {
 	role         string
 	roleID       string
 	baseRoleType string
 	apiKeyScopes []string
+	warehouseIDs []string
+	others       []tenant.RoleGrant
+	companyID    string
 }
 
 func permissionSubjectFromContext(ctx context.Context) permissionSubject {
 	role := roleFromContext(ctx)
+	scope := tenant.FromContext(ctx)
 	sub := permissionSubject{
 		role:         role,
 		roleID:       roleIDFromContext(ctx),
 		baseRoleType: baseRoleFromContext(ctx),
 		apiKeyScopes: apiKeyScopesFromContext(ctx),
+		warehouseIDs: scope.MainGrant().WarehouseIDs,
+		others:       scope.OtherGrants(),
+		companyID:    scope.CompanyID,
+	}
+	// The other roles come from where the main one does: a token's roles are
+	// never combined with those of a different caller's scope.
+	if claims, _ := ctx.Value(ClaimsContextKey).(*Claims); claims != nil && claims.Role != "" {
+		sub.warehouseIDs, sub.others = claims.WarehouseIDs, claims.OtherRoles
+		if sub.companyID == "" {
+			sub.companyID = claims.CompanyID
+		}
 	}
 	if sub.baseRoleType == "" {
 		sub.baseRoleType = sub.role
@@ -36,9 +58,59 @@ func permissionSubjectFromContext(ctx context.Context) permissionSubject {
 	return sub
 }
 
+func subjectFromGrant(g tenant.RoleGrant) permissionSubject {
+	return permissionSubject{role: strings.TrimSpace(g.Role), roleID: g.RoleID, baseRoleType: g.Base()}
+}
+
+func (s permissionSubject) grants() []tenant.RoleGrant {
+	main := tenant.RoleGrant{Role: s.role, RoleID: s.roleID, BaseRoleType: s.baseRoleType, WarehouseIDs: s.warehouseIDs}
+	return tenant.GrantsIn(main, s.others, s.companyID)
+}
+
 // ResolvePermission is the single authorization brain for system roles, custom
-// roles, and API key scopes. Callers enforce company scope separately when needed.
+// roles, and API key scopes. A person with several roles may do what any one
+// of them allows: each is judged alone, with its own overrides and
+// restrictions, so a denial in one role neither spreads to nor is lifted by
+// another. Callers enforce company scope separately when needed.
 func ResolvePermission(
+	ctx context.Context,
+	subject permissionSubject,
+	resource string,
+	action Action,
+) (PermissionResolution, error) {
+	grants := subject.grants()
+	if len(grants) < 2 {
+		res, err := resolveRolePermission(ctx, subject, resource, action)
+		if err == nil {
+			res.Grants = grants
+		}
+		return res, err
+	}
+	res := PermissionResolution{Role: subject.role, Limits: GetRoleLimits(subject.baseRoleType)}
+	var limits []RoleLimits
+	for _, g := range grants {
+		one, err := resolveRolePermission(ctx, subjectFromGrant(g), resource, action)
+		if err != nil || !one.Allowed {
+			continue
+		}
+		res.Grants = append(res.Grants, g)
+		limits = append(limits, one.Limits)
+	}
+	if len(res.Grants) == 0 {
+		return res, apperr.Forbidden("insufficient permissions for " + string(NormalizeAction(string(action))) + " on " + resolveResource(resource))
+	}
+	res.Allowed = true
+	res.Limits = mergeRoleLimits(limits)
+	for _, g := range res.Grants {
+		if base := g.Base(); !slices.Contains(res.Limits.Roles, base) {
+			res.Limits.Roles = append(res.Limits.Roles, base)
+		}
+	}
+	return res, nil
+}
+
+// resolveRolePermission judges one role on its own.
+func resolveRolePermission(
 	ctx context.Context,
 	subject permissionSubject,
 	resource string,
@@ -72,7 +144,7 @@ func ResolvePermission(
 			if allowed {
 				// GAP-188: apply ABAC restrictions after the RBAC grant succeeds.
 				if abac := getABACEvaluator(); abac != nil {
-					if !abac.EvaluateRestrictions(ctx, subject.roleID, canonResource, canonAction) {
+					if !abac.EvaluateRestrictions(ctx, subject.roleID, subject.role, canonResource, canonAction) {
 						return res, apperr.Forbidden("ABAC restriction denied " + string(canonAction) + " on " + canonResource)
 					}
 				}
@@ -90,7 +162,7 @@ func ResolvePermission(
 	// GAP-188: apply ABAC restrictions for system roles that pass the RBAC check.
 	// ABAC is invoked AFTER RBAC to further restrict (never to expand) access.
 	if abac := getABACEvaluator(); abac != nil {
-		if !abac.EvaluateRestrictions(ctx, subject.roleID, canonResource, canonAction) {
+		if !abac.EvaluateRestrictions(ctx, subject.roleID, subject.role, canonResource, canonAction) {
 			res.Allowed = false
 			return res, apperr.Forbidden("ABAC restriction denied " + string(canonAction) + " on " + canonResource)
 		}
@@ -98,76 +170,37 @@ func ResolvePermission(
 	return res, nil
 }
 
-// ListEffectivePermissions returns resource→action grants for bootstrap/UI.
-func ListEffectivePermissions(
-	ctx context.Context,
-	role, roleID, baseRoleType string,
-) map[string]map[string]bool {
-	subject := permissionSubject{role: role, roleID: roleID, baseRoleType: baseRoleType}
-	if subject.baseRoleType == "" {
-		subject.baseRoleType = role
+// AuthorityRole is the built-in role whose rank bounds an action that grants,
+// changes or removes another person's access: the strongest of the caller's
+// roles that itself allows action on resource. Without it a person could
+// borrow the rank of one role for a permission only a weaker one gives them.
+// Empty when no role allows the action.
+func AuthorityRole(ctx context.Context, resource string, actions ...Action) string {
+	subject := permissionSubjectFromContext(ctx)
+	if len(subject.grants()) < 2 {
+		return rankedRole(tenant.RoleGrant{Role: subject.role, BaseRoleType: subject.baseRoleType})
 	}
-	out := make(map[string]map[string]bool)
-
-	if strings.EqualFold(role, "platform_admin") {
-		out["*"] = map[string]bool{"*": true}
-		return out
-	}
-
-	roleRegistryMu.RLock()
-	roleDef, ok := roleRegistry[strings.ToLower(role)]
-	roleRegistryMu.RUnlock()
-
-	if !ok && baseRoleType != "" {
-		roleRegistryMu.RLock()
-		roleDef, ok = roleRegistry[strings.ToLower(baseRoleType)]
-		roleRegistryMu.RUnlock()
-	}
-
-	if ok {
-		for res, acts := range roleDef.Permissions {
-			row := out[res]
-			if row == nil {
-				row = make(map[string]bool)
-				out[res] = row
-			}
-			for act, granted := range acts {
-				if granted {
-					row[string(act)] = true
-				}
+	best, bestLevel := "", 1000
+	for _, action := range actions {
+		res, err := ResolvePermission(ctx, subject, resource, action)
+		if err != nil {
+			continue
+		}
+		for _, g := range res.Grants {
+			role := rankedRole(g)
+			if level := ResolverLevel(role); level < bestLevel {
+				best, bestLevel = role, level
 			}
 		}
 	}
+	return best
+}
 
-	if roleID != "" {
-		if loader := getCustomRoleLoader(); loader != nil {
-			perms, err := loader.LoadCustomRolePermissions(ctx, roleID)
-			if err != nil {
-				logging.LogInfraFailure(ctx, "auth.permission.list_custom_role_failed", "auth.ListEffectivePermissions", "load_custom_role_permissions", err)
-			}
-			if err != nil {
-				return map[string]map[string]bool{}
-			}
-			if err == nil {
-				for res, acts := range perms {
-					row := out[res]
-					if row == nil {
-						row = make(map[string]bool)
-						for action, granted := range out["*"] {
-							row[action] = granted
-						}
-						out[res] = row
-					}
-					for act, granted := range acts {
-						row[string(act)] = granted
-					}
-				}
-			}
-		} else {
-			return map[string]map[string]bool{}
-		}
+// rankedRole is the name a grant ranks by: its role, or the built-in role
+// behind it when the role itself has no rank.
+func rankedRole(g tenant.RoleGrant) string {
+	if role := strings.TrimSpace(g.Role); ResolverLevel(role) < 999 {
+		return role
 	}
-
-	out["platform_admin"] = map[string]bool{"view": false, "admin": false}
-	return out
+	return g.Base()
 }

@@ -23,6 +23,7 @@ const row = (patch: Partial<AssignmentRow>): AssignmentRow => ({
   validFrom: '',
   expiresAt: '',
   note: '',
+  warehouseIds: [],
   ...patch,
 });
 
@@ -50,6 +51,14 @@ describe('assignment columns', () => {
     cleanup();
     cell('company', row({}));
     expect(screen.getByText('Every company')).toBeTruthy();
+  });
+
+  it('says how many branches a role is limited to', () => {
+    cell('role', row({ warehouseIds: ['w-1', 'w-2'] }));
+    expect(screen.getByText('2 branches')).toBeTruthy();
+    cleanup();
+    cell('role', row({}));
+    expect(screen.queryByText(/branch/)).toBeNull();
   });
 
   it('never calls a one-company grant company-wide when its name is withheld', () => {

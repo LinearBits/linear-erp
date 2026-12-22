@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/LinearBits/linear-bits/shared/safe"
 	"github.com/LinearBits/linear-erp/internal/domain/events"
 	"github.com/LinearBits/linear-erp/internal/modules/auth/authevents"
 	"github.com/LinearBits/linear-erp/internal/modules/auth/credentials"
@@ -22,7 +23,6 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/resilience"
 	"github.com/LinearBits/linear-erp/internal/platform/secretbox"
-	"github.com/LinearBits/linear-bits/shared/safe"
 )
 
 // drainTimeout caps how long [Services.Drain] waits for background work.
@@ -59,7 +59,7 @@ type LoginLockout interface {
 	RecordSuccess(ctx context.Context, email string)
 }
 
-// RateLimiter limits repeated actions such as role switches and MFA attempts.
+// RateLimiter limits repeated actions such as MFA attempts.
 type RateLimiter interface {
 	Allow(ctx context.Context, key string, limit int, window time.Duration) (bool, error)
 }
@@ -168,7 +168,6 @@ func NewServices(deps pluginkit.ServiceDeps, userRepo authrepo.UserRepository, o
 		Users:       userRepo,
 		Preferences: s.Preferences,
 		Secrets:     secretbox.New(deps.Config.EncryptionKey, "mfa-secrets"),
-		RateLimiter: o.rateLimiter,
 		Steps:       o.totpSteps,
 		Audit:       auditWriter,
 	})
@@ -178,7 +177,6 @@ func NewServices(deps pluginkit.ServiceDeps, userRepo authrepo.UserRepository, o
 		CRUD:            crudPort,
 		Users:           userRepo,
 		TxMgr:           deps.TxMgr,
-		RateLimiter:     o.rateLimiter,
 		Audit:           auditWriter,
 		Tokens:          deps.JWT,
 	})

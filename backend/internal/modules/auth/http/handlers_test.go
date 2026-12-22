@@ -177,10 +177,6 @@ func (s *stubAuthService) SwitchCompany(_ context.Context, companyID string) (*t
 	return &types.LoginResult{AccessToken: "switched-token", RefreshToken: "switched-refresh", RefreshExpiresIn: time.Hour}, nil
 }
 
-func (s *stubAuthService) SwitchActiveRole(context.Context, string) (*types.LoginResult, error) {
-	return &types.LoginResult{AccessToken: "switched-role-token", RefreshToken: "switched-role-refresh", RefreshExpiresIn: time.Hour}, nil
-}
-
 func (s *stubAuthService) WorkspaceDisplayName(_ context.Context, workspace string) string {
 	if workspace == "deltabakery" {
 		return "Delta Bakery"

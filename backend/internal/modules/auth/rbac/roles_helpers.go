@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/LinearBits/linear-erp/internal/modules/auth/access"
 	"github.com/LinearBits/linear-erp/internal/modules/auth/types"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/rolelevel"
@@ -17,7 +18,7 @@ func callerCanMutateExistingRole(ctx context.Context, existingRole string) bool 
 		return true
 	}
 	existingRole = strings.ToLower(strings.TrimSpace(existingRole))
-	return existingRole != "" && rolelevel.CanAssign(scope.Role, existingRole)
+	return existingRole != "" && rolelevel.CanAssign(access.GrantingRole(ctx), existingRole)
 }
 
 func validateUserTenant(user *types.User, tenantID, label string) error {

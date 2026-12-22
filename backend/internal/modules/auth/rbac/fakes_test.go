@@ -2,7 +2,6 @@ package rbac
 
 import (
 	"context"
-	"time"
 
 	authrepo "github.com/LinearBits/linear-erp/internal/modules/auth/repository"
 	authtypes "github.com/LinearBits/linear-erp/internal/modules/auth/types"
@@ -42,15 +41,6 @@ func activeUsersIn(tenantID string) func(context.Context, string) (*authtypes.Us
 	return func(_ context.Context, userID string) (*authtypes.User, error) {
 		return &authtypes.User{ID: userID, TenantID: tenantID, Status: "active"}, nil
 	}
-}
-
-// fakeRateLimiter delegates to allow.
-type fakeRateLimiter struct {
-	allow func(ctx context.Context, key string, limit int, window time.Duration) (bool, error)
-}
-
-func (f fakeRateLimiter) Allow(ctx context.Context, key string, limit int, window time.Duration) (bool, error) {
-	return f.allow(ctx, key, limit, window)
 }
 
 // funcAuditWriter records Write calls through write; other methods are no-ops.

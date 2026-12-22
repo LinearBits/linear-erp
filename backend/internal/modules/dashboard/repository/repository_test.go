@@ -277,7 +277,7 @@ func TestResolveDashboardForUser_Success(t *testing.T) {
 			}, nil
 		},
 	})
-	out, err := repo.ResolveDashboardForUser(context.Background(), "t1", "c1", "sales", "role-admin")
+	out, err := repo.ResolveDashboardForUser(context.Background(), "t1", "c1", "sales", []string{"role-admin"})
 	if err != nil || len(out) != 1 {
 		t.Fatalf("out=%+v err=%v", out, err)
 	}
@@ -360,7 +360,7 @@ func TestRepository_QueryErrors(t *testing.T) {
 	if _, err := repo.ListWidgetInstances(context.Background(), "t1", "c1", ""); err == nil {
 		t.Fatal("expected list widgets error")
 	}
-	if _, err := repo.ResolveDashboardForUser(context.Background(), "t1", "c1", "k", "r"); err == nil {
+	if _, err := repo.ResolveDashboardForUser(context.Background(), "t1", "c1", "k", []string{"r"}); err == nil {
 		t.Fatal("expected resolve error")
 	}
 }

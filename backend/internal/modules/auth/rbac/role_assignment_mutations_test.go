@@ -897,10 +897,8 @@ func TestRoleChange_BaseRoleTypeFollowsRoleType(t *testing.T) {
 			})
 			return err
 		},
-		"assign": func(svc *Service) error {
-			_, err := svc.AssignUserRole(ctx, authtypes.AssignUserRoleRequest{
-				UserID: "target", RoleType: "cashier", TenantID: "t1", CompanyID: "c1",
-			})
+		"change": func(svc *Service) error {
+			_, err := svc.ChangeUserRole(ctx, "target", "manager", "cashier", "t1")
 			return err
 		},
 		"ensure": func(svc *Service) error {

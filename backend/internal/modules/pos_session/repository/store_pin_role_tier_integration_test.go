@@ -5,6 +5,7 @@ package repository
 import (
 	"context"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -12,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/LinearBits/linear-erp/internal/modules/hr/identity"
+	"github.com/LinearBits/linear-erp/internal/modules/pos_session/types"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
@@ -62,7 +64,8 @@ func TestPINRoleTierCountsOnlyAccountRolesInForce(t *testing.T) {
 		CREATE TABLE user_roles (
 			id text PRIMARY KEY, auth_user_id text, tenant_id text, company_id text,
 			role_type text, base_role_type text, is_active boolean DEFAULT true, status text,
-			valid_from timestamptz, expires_at timestamptz, deleted_at timestamptz, role_id text
+			valid_from timestamptz, expires_at timestamptz, deleted_at timestamptz, role_id text, warehouse_ids text[] NOT NULL DEFAULT '{}',
+			created_at timestamptz DEFAULT NOW()
 		);
 		CREATE TABLE roles (id text PRIMARY KEY, name text, deleted_at timestamptz);
 		CREATE TABLE companies (
@@ -76,7 +79,10 @@ func TestPINRoleTierCountsOnlyAccountRolesInForce(t *testing.T) {
 			('u-revoked', 't1', 'Revoked'), ('u-off', 't1', 'Switched off'),
 			('u-other-company', 't1', 'Other company'), ('u-cashier', 't1', 'Cashier'),
 			('u-demoted', 't1', 'Demoted'), ('u-removed', 't1', 'Removed'), ('u-viewer', 't1', 'Viewer'),
-			('u-legacy', 't1', 'Legacy manager'), ('u-supervisor', 't1', 'Supervisor');
+			('u-legacy', 't1', 'Legacy manager'), ('u-supervisor', 't1', 'Supervisor'),
+			('u-books-and-floor', 't1', 'Accountant and supervisor'), ('u-till-and-lead', 't1', 'Cashier and shift lead'),
+			('u-lost-one', 't1', 'Lost the stronger role');
+		INSERT INTO roles (id, name) VALUES ('shift-lead', 'Shift lead'), ('till-hand', 'Till hand');
 		INSERT INTO employees (id, user_id, tenant_id, company_id, pos_role, pos_pin_hash, employment_status)
 		SELECT 'e-' || id, id, 't1', 'c1', 'cashier', 'hash', 'active' FROM users;
 		UPDATE employees SET pos_role = 'Manager' WHERE user_id IN ('u-demoted', 'u-removed', 'u-viewer', 'u-legacy');
@@ -92,7 +98,15 @@ func TestPINRoleTierCountsOnlyAccountRolesInForce(t *testing.T) {
 			('r-removed', 'u-removed', 't1', 'c1', 'manager', 'manager', false, 'revoked', NULL, NULL),
 			('r-viewer', 'u-viewer', 't1', 'c1', 'viewer', 'viewer', true, 'active', NULL, NULL),
 			('r-supervisor', 'u-supervisor', 't1', 'c1', 'supervisor', 'supervisor', true, 'active', NULL, NULL),
-			('r-cashier', 'u-cashier', 't1', 'c1', 'cashier', 'cashier', true, 'active', NULL, NULL);
+			('r-cashier', 'u-cashier', 't1', 'c1', 'cashier', 'cashier', true, 'active', NULL, NULL),
+			('a-books', 'u-books-and-floor', 't1', 'c1', 'accountant', 'accountant', true, 'active', NULL, NULL),
+			('b-floor', 'u-books-and-floor', 't1', 'c1', 'supervisor', 'supervisor', true, 'active', NULL, NULL),
+			('a-hand', 'u-till-and-lead', 't1', 'c1', 'cashier', 'cashier', true, 'active', NULL, NULL),
+			('b-lead', 'u-till-and-lead', 't1', 'c1', 'supervisor', 'supervisor', true, 'active', NULL, NULL),
+			('a-kept', 'u-lost-one', 't1', 'c1', 'cashier', 'cashier', true, 'active', NULL, NULL),
+			('b-lost', 'u-lost-one', 't1', 'c1', 'manager', 'manager', false, 'revoked', NULL, NULL);
+		UPDATE user_roles SET role_id = 'till-hand' WHERE id = 'a-hand';
+		UPDATE user_roles SET role_id = 'shift-lead' WHERE id = 'b-lead';
 	`); err != nil {
 		t.Fatal(err)
 	}
@@ -107,9 +121,11 @@ func TestPINRoleTierCountsOnlyAccountRolesInForce(t *testing.T) {
 		"u-demoted": "cashier", "u-removed": "cashier", "u-viewer": "cashier",
 		// Never given a role on the account: the HR record is all there is.
 		"u-legacy": "supervisor",
+		// Several jobs: the strongest one that is in force decides.
+		"u-books-and-floor": "supervisor", "u-till-and-lead": "supervisor", "u-lost-one": "cashier",
 	}
 	for userID, tier := range want {
-		pin, err := store.LoadPin(ctx, "t1", "c1", userID)
+		pin, err := store.LoadPin(ctx, "t1", "c1", userID, "")
 		if err != nil {
 			t.Fatalf("LoadPin(%s): %v", userID, err)
 		}
@@ -129,6 +145,7 @@ func TestPINRoleTierCountsOnlyAccountRolesInForce(t *testing.T) {
 	// till role on the HR record.
 	roles := map[string]string{
 		"u-admin": "company_admin", "u-tenant-admin": "tenant_admin", "u-legacy": "manager", "u-supervisor": "supervisor",
+		"u-books-and-floor": "supervisor", "u-till-and-lead": "supervisor",
 	}
 	for _, item := range bundle {
 		if tier := want[item.UserID]; item.RoleTier != tier {
@@ -140,6 +157,44 @@ func TestPINRoleTierCountsOnlyAccountRolesInForce(t *testing.T) {
 		}
 		if item.Role != role {
 			t.Errorf("cashier roster %s role = %q, want %q", item.UserID, item.Role, role)
+		}
+		name := ""
+		if item.UserID == "u-till-and-lead" {
+			name = "Shift lead"
+		}
+		if item.RoleName != name {
+			t.Errorf("cashier roster %s role name = %q, want %q", item.UserID, item.RoleName, name)
+		}
+	}
+
+	// Roles limited to branches count at the tills of those only.
+	if _, err := pool.Exec(ctx, `UPDATE user_roles SET warehouse_ids = '{north}' WHERE id IN ('b-lead', 'r-supervisor')`); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ user, branch, tier string }{
+		{"u-till-and-lead", "north", "supervisor"}, {"u-till-and-lead", "south", "cashier"}, {"u-till-and-lead", "", "cashier"},
+		{"u-supervisor", "north", "supervisor"}, {"u-supervisor", "south", ""}, {"u-supervisor", "", ""},
+		{"u-cashier", "south", "cashier"},
+	} {
+		pin, err := store.LoadPin(ctx, "t1", "c1", tc.user, tc.branch)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tier := ""
+		if pin != nil {
+			tier = pin.RoleTier
+		}
+		if tier != tc.tier {
+			t.Errorf("%s at a till in %q signs in as %q, want %q", tc.user, tc.branch, tier, tc.tier)
+		}
+	}
+	for branch, listed := range map[string]bool{"north": true, "south": false} {
+		bundle, err := store.LoadCashierBundleForRegister(ctx, "t1", "c1", branch, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := slices.ContainsFunc(bundle, func(c types.CashierBundleItem) bool { return c.UserID == "u-supervisor" }); got != listed {
+			t.Errorf("roster of a till in %s lists the supervisor of north = %t, want %t", branch, got, listed)
 		}
 	}
 }

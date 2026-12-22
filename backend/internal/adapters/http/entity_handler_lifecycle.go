@@ -13,6 +13,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/entityregistry"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
 func (h *EntityHandler) handleLifecyclePolicy(w http.ResponseWriter, r *http.Request) {
@@ -95,7 +96,7 @@ func (h *EntityHandler) runArchiveAction(w http.ResponseWriter, r *http.Request,
 		}
 		// Scope first: a record outside the caller's scope must not reveal
 		// its archive state through a 409.
-		if !h.access().InScope(ctx, entity, data) {
+		if !h.access().InScopeFor(ctx, entity, data, plugincaps.ActionEdit) {
 			return apperr.Forbidden("record outside data scope")
 		}
 		if conv.ToBool(data["archived"]) == archive {
@@ -150,7 +151,7 @@ func (h *EntityHandler) handleVoid(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
-		if !h.access().InScope(ctx, entity, data) {
+		if !h.access().InScopeFor(ctx, entity, data, plugincaps.ActionEdit) {
 			return apperr.Forbidden("record outside data scope")
 		}
 		if strings.EqualFold(strings.TrimSpace(crud.Stringify(data["status"])), "voided") {

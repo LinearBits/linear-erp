@@ -233,6 +233,7 @@ describe('ManagerApproval', () => {
       employee_id: 'emp-mona',
       pin: '4321',
       approver_role_filter: 'approver',
+      register_id: 'reg-1',
       approval_action: 'apply_discount',
       approval_resource_id: 'sess-1',
       approval_amount: 12.5,

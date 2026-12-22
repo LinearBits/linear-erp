@@ -9,6 +9,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
@@ -55,6 +56,10 @@ func (r *tillAccounts) GetRoleForCompany(_ context.Context, userID, companyID st
 }
 
 type grantedRoles struct{ granted map[string]string }
+
+func (g *grantedRoles) CheckRolesToGive(_ context.Context, _ string, roles []plugincaps.CompanyRole) ([]plugincaps.CompanyRole, error) {
+	return roles, nil
+}
 
 func (g *grantedRoles) EnsureUserRole(_ context.Context, userID, role, _, _ string) error {
 	g.granted[userID] = role

@@ -70,17 +70,18 @@ func (s *ReportService) mayRead(ctx context.Context, entity string) error {
 // nothing narrows the dataset's rows to that role's own: a report would hand
 // it the whole company's figures.
 func (s *ReportService) ownRecordsOnly(ctx context.Context, d reportDataset, companyID string) error {
-	if plugincaps.DataScopeType(ctx, s.auth) != "own" {
+	resource := d.entity
+	if strings.EqualFold(d.entity, "Sale") {
+		resource = plugincaps.SaleFigures
+	}
+	if !plugincaps.SeesPartOfCompany(ctx, s.auth, resource) {
 		return nil
 	}
-	scope := rowScope(ctx, s.auth, d.entity, companyID)
-	if strings.EqualFold(d.entity, "Sale") {
-		scope = saleRowScope(ctx, s.auth, companyID)
-	}
+	scope := rowScope(ctx, s.auth, resource, companyID)
 	if len(scope) > 0 {
 		return nil
 	}
-	return apperr.Forbidden(fmt.Sprintf("reports on %s are not available to roles limited to their own records", strings.ToLower(d.title)))
+	return apperr.Forbidden(fmt.Sprintf("reports on %s are not available to roles limited to part of the company's records", strings.ToLower(d.title)))
 }
 
 // readable is the dataset's fields the caller's role may read.

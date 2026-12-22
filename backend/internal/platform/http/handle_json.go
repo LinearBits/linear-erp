@@ -41,6 +41,7 @@ func HandleJSON[T any, R any](
 				RespondError(w, r, apperr.ToHTTPError(err))
 				return
 			}
+			ctx = plugincaps.WithGate(ctx, plugincaps.Gate{Resource: opts.Resource, Action: opts.Action})
 		}
 
 		if opts.MaxBodyBytes > 0 {
@@ -97,6 +98,7 @@ func HandleJSONNoBody(
 				RespondError(w, r, apperr.ToHTTPError(err))
 				return
 			}
+			ctx = plugincaps.WithGate(ctx, plugincaps.Gate{Resource: opts.Resource, Action: opts.Action})
 		}
 
 		res, err := fn(ctx, r)

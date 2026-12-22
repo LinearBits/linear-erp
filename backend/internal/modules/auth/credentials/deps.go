@@ -8,13 +8,13 @@ import (
 	"sync"
 	"time"
 
+	"github.com/LinearBits/linear-bits/shared/safe"
 	authrepo "github.com/LinearBits/linear-erp/internal/modules/auth/repository"
 	"github.com/LinearBits/linear-erp/internal/modules/auth/types"
 	platformaudit "github.com/LinearBits/linear-erp/internal/platform/audit"
 	platformemail "github.com/LinearBits/linear-erp/internal/platform/email"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
-	"github.com/LinearBits/linear-bits/shared/safe"
 )
 
 // RateLimiter throttles credential attempts.

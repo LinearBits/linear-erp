@@ -1,6 +1,6 @@
-import { RBAC_ACTION_ALIASES, RBAC_RESOURCE_ALIASES } from '@linearbits/sdk';
 import { humanize } from '@erp/kit/entity';
-import { resourceLabel, summarizePermissions, type PermissionLine } from '../roles';
+import { summarizePermissions, type PermissionLine } from '../roles';
+import { canonicalAction, canonicalArea, resourceLabel } from './permissionAreas';
 
 /**
  * Roles × resources, read-only. Every role's grants are reduced to canonical
@@ -19,16 +19,6 @@ export const MATRIX_ACTION_LABELS: Readonly<Record<MatrixAction, string>> = {
   delete: 'Delete',
 };
 
-function canonicalResource(resource: string): string {
-  const key = resource.trim().toLowerCase();
-  return RBAC_RESOURCE_ALIASES[key] ?? key;
-}
-
-function canonicalAction(action: string): string {
-  const key = action.trim().toLowerCase();
-  return RBAC_ACTION_ALIASES[key] ?? key;
-}
-
 /** One resource's grants on one role: every action, or a set of canonical ones. */
 export interface Grant {
   readonly all: boolean;
@@ -44,7 +34,7 @@ export type GrantIndex = ReadonlyMap<string, Grant>;
 export function indexGrants(lines: readonly PermissionLine[]): GrantIndex {
   const index = new Map<string, { all: boolean; actions: Set<string> }>();
   for (const line of lines) {
-    const resource = line.resource === '*' ? '*' : canonicalResource(line.resource);
+    const resource = line.resource === '*' ? '*' : canonicalArea(line.resource);
     if (!resource) continue;
     let grant = index.get(resource);
     if (!grant) index.set(resource, (grant = { all: false, actions: new Set() }));
@@ -210,7 +200,7 @@ export function templateEntries(
   const seen = new Set<string>();
   for (const line of summarizePermissions(raw)) {
     if (line.resource === '*') continue;
-    const resource = canonicalResource(line.resource);
+    const resource = canonicalArea(line.resource);
     for (const action of line.actions) {
       if (action === 'all') continue;
       const canonical = canonicalAction(action);

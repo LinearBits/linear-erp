@@ -81,7 +81,7 @@ func (h *EntityHandler) handleBulkCreate(w http.ResponseWriter, r *http.Request)
 				)
 				return bulkItemError("bulk_create", i, "", err)
 			}
-			if err := h.checkWrittenRow(ctx, entity, res); err != nil {
+			if err := h.checkWrittenRow(ctx, entity, res, plugincaps.ActionCreate); err != nil {
 				return bulkItemError("bulk_create", i, "", err)
 			}
 			results = append(results, h.readable(ctx, entity, res))
@@ -174,7 +174,7 @@ func (h *EntityHandler) handleBulkUpdate(w http.ResponseWriter, r *http.Request)
 				)
 				return bulkItemError("bulk_update", i, id, err)
 			}
-			if !h.access().InScope(ctx, entity, existing) {
+			if !h.access().InScopeFor(ctx, entity, existing, plugincaps.ActionEdit) {
 				return apperr.Forbidden("record outside data scope")
 			}
 			if err := entitypolicy.PrepareGenericUpdate(entity, existing, item); err != nil {
@@ -188,7 +188,7 @@ func (h *EntityHandler) handleBulkUpdate(w http.ResponseWriter, r *http.Request)
 				)
 				return bulkItemError("bulk_update", i, id, err)
 			}
-			if err := h.checkWrittenRow(ctx, entity, res); err != nil {
+			if err := h.checkWrittenRow(ctx, entity, res, plugincaps.ActionEdit); err != nil {
 				return bulkItemError("bulk_update", i, id, err)
 			}
 			updated++
@@ -263,7 +263,7 @@ func (h *EntityHandler) handleBulkDelete(w http.ResponseWriter, r *http.Request)
 				)
 				return bulkItemError("bulk_delete", i, id, err)
 			}
-			if !h.access().InScope(ctx, entity, existing) {
+			if !h.access().InScopeFor(ctx, entity, existing, plugincaps.ActionDelete) {
 				return apperr.Forbidden("record outside data scope")
 			}
 			if err := entitypolicy.CheckGenericDelete(entity, existing); err != nil {

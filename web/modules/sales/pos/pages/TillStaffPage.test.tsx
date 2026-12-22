@@ -165,10 +165,27 @@ describe('Till staff', () => {
     );
   });
 
-  it('sends an ERP account to People for its role, and says a new PIN ends a lockout', () => {
+  it('names every role an ERP account holds, not only the one the till uses', () => {
+    state.staff = [
+      {
+        ...KARIM,
+        roles: [
+          { role_type: 'supervisor', role_id: '', warehouse_ids: [] },
+          { role_type: 'accountant', role_id: '', warehouse_ids: ['wh-1'] },
+          { role_type: 'cashier', role_id: 'r-1', role_name: 'Night till' },
+        ],
+      },
+    ];
+    show('/?person=emp-karim');
+    const names = 'Supervisor, Accountant, 1 branch, Night till';
+    expect(screen.getByRole('row', { name: /Karim Adel/ }).textContent).toContain(names);
+    expect(screen.getByRole('dialog').textContent).toContain(names);
+  });
+
+  it('sends an ERP account to People for its roles, and says a new PIN ends a lockout', () => {
     show('/?person=emp-karim');
     expect(screen.queryByLabelText(/Role at the till/)).toBeNull();
-    expect(screen.getByRole('link', { name: /under People/ }).getAttribute('href')).toBe(
+    expect(screen.getByRole('link', { name: 'Add or change roles' }).getAttribute('href')).toBe(
       '/erp/access/person/u-karim',
     );
     expect(screen.getByText(/A new one lets them in at once/)).toBeTruthy();

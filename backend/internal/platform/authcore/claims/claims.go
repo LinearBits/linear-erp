@@ -1,7 +1,11 @@
 package claims
 
 import (
+	"slices"
+
 	"github.com/golang-jwt/jwt/v5"
+
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 // CompanyClaim represents a single company the user has access to.
@@ -34,6 +38,11 @@ type Claims struct {
 	PermissionsHash string         `json:"ph,omitempty"`
 	APIScopes       []string       `json:"api_scopes,omitempty"`
 	Companies       []CompanyClaim `json:"companies,omitempty"`
+	// Role, BaseRoleType and RoleID are the strongest role held in CompanyID.
+	// WarehouseIDs limits that role to these branches; OtherRoles are the
+	// further roles held there (see tenant.RoleGrant).
+	WarehouseIDs []string           `json:"wh,omitempty"`
+	OtherRoles   []tenant.RoleGrant `json:"roles,omitempty"`
 	// DeviceID and DeviceEpoch are set on POS device JWTs. DeviceEpoch is
 	// checked against Redis on every validation; bumping the epoch revokes all
 	// outstanding device tokens for that terminal without unbinding it.
@@ -50,4 +59,20 @@ type Claims struct {
 	// It is never serialized into JWTs.
 	DelegatedPlatformOperator bool `json:"-"`
 	jwt.RegisteredClaims
+}
+
+// MainGrant is the token's strongest role on its own.
+func (c *Claims) MainGrant() tenant.RoleGrant {
+	return tenant.RoleGrant{Role: c.Role, RoleID: c.RoleID, BaseRoleType: c.BaseRoleType, WarehouseIDs: c.WarehouseIDs}
+}
+
+// Clone copies the claims with their own slices, so a cached token's roles
+// cannot be changed through a request's copy.
+func (c *Claims) Clone() *Claims {
+	cp := *c
+	cp.APIScopes = slices.Clone(c.APIScopes)
+	cp.Companies = slices.Clone(c.Companies)
+	cp.WarehouseIDs = slices.Clone(c.WarehouseIDs)
+	cp.OtherRoles = tenant.CloneGrants(c.OtherRoles)
+	return &cp
 }

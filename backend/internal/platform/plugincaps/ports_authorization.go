@@ -39,6 +39,42 @@ type RoleLimits struct {
 	CanConfigureSystem bool
 	// DiscountTier: cashier, supervisor, manager or "" (authcore.RoleLimits).
 	DiscountTier string
+	// Discounts lists each role's own tier and percentage for a person with
+	// several roles; read them through DiscountCap.
+	Discounts []DiscountLimit
+	// Roles are the built-in roles behind the permission when a person has
+	// several, strongest first. Read them through RolesOr.
+	Roles []string
+}
+
+// RolesOr are the roles that give the caller the permission these limits came
+// with, or role alone for a caller with one role. A rule written per role
+// (a decision table on "cashier") is asked about each of them.
+func (l RoleLimits) RolesOr(role string) []string {
+	if len(l.Roles) == 0 {
+		return []string{role}
+	}
+	return l.Roles
+}
+
+// DiscountLimit is one role's discount tier and built-in maximum percentage.
+type DiscountLimit struct {
+	Tier    string
+	Percent float64
+}
+
+// DiscountCap is the largest discount percentage any of the caller's roles may
+// give. companyCap answers the company's cap for a tier, given the role's
+// built-in one.
+func (l RoleLimits) DiscountCap(companyCap func(tier string, builtIn float64) float64) float64 {
+	if len(l.Discounts) == 0 {
+		return companyCap(l.DiscountTier, l.MaxDiscountPercent)
+	}
+	best := companyCap(l.Discounts[0].Tier, l.Discounts[0].Percent)
+	for _, d := range l.Discounts[1:] {
+		best = max(best, companyCap(d.Tier, d.Percent))
+	}
+	return best
 }
 
 // AuthorizationPort is the authorization (permission) checking capability. Provided

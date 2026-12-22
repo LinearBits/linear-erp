@@ -203,14 +203,15 @@ export function TillPersonSheet({
                 <TillRoleField roles={grantableTillRoles(caller)} value={role} onChange={setRole} />
               ) : (
                 <p className={cn(chromeText.sm, 'text-ink2')}>
-                  Works the till as {tillRoleName(member.role).toLowerCase()}, from the role on
-                  their ERP account.{' '}
+                  Works the till as {tillRoleName(member.role).toLowerCase()}, from the roles on
+                  their ERP account
+                  {member.accountRoles.length > 0 && `: ${member.accountRoles.join(', ')}`}.{' '}
                   {can('user_roles:view') && member.userId && (
                     <Link
                       className="underline"
                       to={erpModulePath('access', `person/${encodeURIComponent(member.userId)}`)}
                     >
-                      Change it under People
+                      Add or change roles
                     </Link>
                   )}
                 </p>

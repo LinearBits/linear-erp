@@ -46,7 +46,7 @@ People never get a second ERP credential:
   visitor in with LinearBits, then joins the workspace in one click through
   `GET /api/erp/invitations/by-token` and `POST /api/erp/invitations/accept-token`. The invitation
   email must match the account's verified email. In Access → People, an administrator who can grant
-  the invited role can renew a waiting or expired invitation and copy its replacement link. The
+  every invited role can renew a waiting or expired invitation and copy its replacement link. The
   earlier link expires immediately. Expired invitations do not appear in the recipient’s workspace picker.
 - `/erp/customer-signup` opens the LinearBits sign-up and continues to `/erp/onboarding`.
 - The bootstrap's `authMode` is `linearbits` when embedded. In that mode the Access SSO, Sessions and
@@ -71,7 +71,7 @@ One rule decides each step, so the workspace list, the API, and the screens alwa
 
 - **Who may enter:** `PadIdentity.AccessError` (`backend/erp/pad_identity.go`) admits a member to both `/api/erp/*` and `/api/v1/*`. `erpbridge.NewPadSessionResolver` maps the LinearBits profile to it.
 - **Which account:** a member holds one ERP account per workspace (`workspaceAccounts`, `backend/erp/bridge_workspaces.go`). A request naming no workspace acts only as an account in none, never as an ERP platform operator's.
-- **Which role:** `workspaceRole` (`backend/erp/workspace_role.go`) uses ERP's own sign-in rule: the strongest grant in effect for the workspace and company. `/api/v1/bootstrap/context` reports it as `role`, and screens read it with `useErpRole()`, never from the workspace list. The server still authorizes every call.
+- **Which roles:** `workspaceRole` (`backend/erp/workspace_role.go`) uses ERP's own sign-in rule: every grant in effect for the workspace and company, the strongest first. `/api/v1/bootstrap/context` reports the strongest as `role` (screens read it with `useErpRole()`) and all of them as `roles`, never the workspace list. What each role allows [adds up](../../../docs/ARCHITECTURE.md#several-roles). `hiddenFields` and `readOnlyFields` name what the roles [keep back](../../../docs/ARCHITECTURE.md#rules-on-a-role): entity lists, forms and record sheets leave those out by themselves, and a screen of its own asks `useFieldShown()` (`hooks/useRoleView.ts`). `useOwnBranches()` there lists the branches somebody is held to. The server still authorizes every call.
 - **Operator routes:** `platformPathPrefixes` in `session_auth.go` lists the routes that act as the operator. Add a prefix there when ERP mounts another operator surface.
 
 Resolved sessions are cached for 10 seconds per member. Joining a workspace or creating one clears that member's entries at once (`sessionClaimsCache.forget`).
@@ -698,7 +698,7 @@ The ERP follows Supabase Studio's monochrome architectural language (`styles/erp
 - **Navigation.** The unified persistent `PlatformSidebar` (`ErpSidebarHost`) shows hued module
   chips, pinned screens, foldable categories, and collapses to an icon strip (`[`). `⌘K` opens the
   unified Command & Search Palette (`GlobalSearchDialog`) across Learn, Jobs, Admin, and every ERP
-  module/screen (including recent screens, "New <record>" actions, and "My role & permissions").
+  module/screen (including recent screens, "New <record>" actions, and "My roles & permissions").
   Two-key `g` + letter chords (`kit/navChords.ts`, `shell/useNavChords.ts`, `shell/ErpChordHud.tsx`)
   work in every rail: each Learn and Jobs row in `shell/TechPrepRail.tsx` declares its own `chord`
   letter, unique within that rail, and `shell/useErpNavChords.ts` limits the ERP set to modules the
@@ -710,7 +710,7 @@ The ERP follows Supabase Studio's monochrome architectural language (`styles/erp
   categories, pins, recents, and hidden columns live in `hooks/useErpPrefs.ts` (backed by
   `createModuleStateStore`).
 - **Role inspector, resilience & undo.** `RoleAccessSheet` (`components/RoleAccessSheet.tsx`,
-  `kit/roleAccess.ts`, opened from View Options or `⌘K`) shows the viewer's active role, allowed vs.
+  `kit/roleAccess.ts`, opened from View Options or `⌘K`) shows the viewer's roles in the company, allowed vs.
   restricted actions grouped by area, and live search. `ErpResilienceBanners`
   (`shell/ErpResilienceBanners.tsx`, `hooks/useErpResilience.ts`, `@erp-platform/api/clockSkew.ts`)
   monitors offline connectivity with retry, live WebSocket reconnection, and passive HTTP `Date`

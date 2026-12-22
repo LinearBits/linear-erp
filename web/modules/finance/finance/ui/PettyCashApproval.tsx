@@ -159,6 +159,7 @@ export function PettyCashApproval({
           employee_id: employeeId,
           pin: pin.trim(),
           approver_role_filter: 'approver',
+          ...(registerId ? { register_id: registerId } : {}),
           ...pettyApprovalTarget(need),
         }),
       );

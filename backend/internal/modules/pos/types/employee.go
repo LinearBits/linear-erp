@@ -3,6 +3,7 @@ package types
 import (
 	"time"
 
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/store"
 )
 
@@ -40,6 +41,8 @@ type Employee struct {
 	// TillOnly reports an account made for the till: no ERP sign-in, and its
 	// role is set with the till staff rather than under People.
 	TillOnly bool `json:"till_only" db:"-"`
+	// Roles are the roles the person's account holds in the company.
+	Roles []plugincaps.CompanyRole `json:"roles" db:"-"`
 	// IsYou marks the person asking: nobody manages their own till access.
 	IsYou bool `json:"is_you" db:"-"`
 	// PINLockedUntil is set while repeated wrong PINs keep the person out.

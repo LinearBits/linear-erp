@@ -146,6 +146,7 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 			"invoiceSalesOrder",
 			def.InvoiceSalesOrder,
 			functions.WithPermission("invoice", plugincaps.ActionCreate),
+			functions.WithBranchChoice(),
 		)
 		functions.RegisterTyped(
 			registry,
@@ -251,8 +252,8 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 
 	if def, ok := svc.(*DefaultService); ok {
 		functions.RegisterTyped(registry, "listPendingRefunds", def.ListPendingRefunds,
-			functions.WithPermission("sale", plugincaps.ActionVoid), functions.WithReadOnly())
+			functions.WithPermission("sale", plugincaps.ActionVoid), functions.WithReadOnly(), functions.WithWholeCompany())
 		functions.RegisterTyped(registry, "markPendingRefundManual", def.MarkPendingRefundManual,
-			functions.WithPermission("sale", plugincaps.ActionVoid))
+			functions.WithPermission("sale", plugincaps.ActionVoid), functions.WithWholeCompany())
 	}
 }

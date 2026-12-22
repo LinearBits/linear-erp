@@ -73,7 +73,7 @@ describe('permission matrix', () => {
     const next = idx({ sale: { view: true }, customer: { view: true, edit: true } });
     const diff = diffGrants(base, next);
     expect(diff.added).toEqual([
-      { resource: 'customer', label: 'Customer', actions: ['edit', 'view'] },
+      { resource: 'customer', label: 'Customers', actions: ['edit', 'view'] },
     ]);
     expect(diff.removed.map((c) => [c.resource, c.actions])).toEqual([
       ['report', ['view']],

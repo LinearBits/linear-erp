@@ -134,6 +134,7 @@ func wireModuleServicesWithOptions(
 	// The composition root builds exactly one Host and one registry; Resolve
 	// applies the Host's gates (SetActiveHost) to every capability lookup.
 	pluginHost.AttachRegistry(registry)
+	platformauth.SetBranchRegisters(pluginkit.NewPort(registry, pluginkit.POSRegistersCapability).Resolve)
 	pluginkit.SetActiveHost(pluginHost)
 	deps.PluginEnabled = func(ctx context.Context, tenantID, pluginID string) (bool, error) {
 		ok, err := pluginHost.IsModuleEnabled(ctx, pluginEnabled, tenantID, pluginID)

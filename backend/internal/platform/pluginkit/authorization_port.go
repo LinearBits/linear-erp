@@ -135,13 +135,34 @@ func (p *authorizationProxy) CountCompanyApprovers(ctx context.Context, req plug
 
 // DataScopeType implements plugincaps.DataScopeTypeResolver by delegating to
 // the resolved port; a port without the extension reports "".
-func (p *authorizationProxy) DataScopeType(ctx context.Context) string {
+func (p *authorizationProxy) DataScopeType(ctx context.Context, resource string) string {
 	port, err := p.resolve(ctx)
 	if err != nil {
 		logAuthorizationResolveFailure(ctx, "authorizationProxy.DataScopeType", err)
 		return ""
 	}
-	return plugincaps.DataScopeType(ctx, port)
+	return plugincaps.DataScopeType(ctx, port, resource)
+}
+
+// BranchLimit and RoleRecordFilters implement plugincaps.RoleRecordScope by
+// delegating to the resolved port. When it cannot be resolved the caller
+// reaches no branch.
+func (p *authorizationProxy) BranchLimit(ctx context.Context, resource, action string) ([]string, bool) {
+	port, err := p.resolve(ctx)
+	if err != nil {
+		logAuthorizationResolveFailure(ctx, "authorizationProxy.BranchLimit", err)
+		return nil, true
+	}
+	return plugincaps.BranchLimit(ctx, port, resource, action)
+}
+
+func (p *authorizationProxy) RoleRecordFilters(ctx context.Context, entity string, filters map[string]any) map[string]any {
+	port, err := p.resolve(ctx)
+	if err != nil {
+		logAuthorizationResolveFailure(ctx, "authorizationProxy.RoleRecordFilters", err)
+		return map[string]any{"id": "-none-"}
+	}
+	return plugincaps.RoleRecordFilters(ctx, port, entity, filters)
 }
 
 func (p *authorizationProxy) PassesDataScope(ctx context.Context, entity string, item map[string]any) bool {

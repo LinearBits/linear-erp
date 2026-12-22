@@ -101,7 +101,7 @@ var errApprovalChainsAdminOnly = apperr.Forbidden(
 // their own purchase orders or delete the chain that sends them to the owner.
 func mayChangeApprovalChains(ctx context.Context) error {
 	scope := tenant.FromContext(ctx)
-	if scope.UserID == "" || approvalchain.IsAdminRole(scope.Role) || approvalchain.IsAdminRole(scope.BaseRoleType) || tenant.IsPlatformAdminRole(scope.Role) {
+	if scope.UserID == "" || scope.HasRole(approvalchain.IsAdminRole) || tenant.IsPlatformAdminRole(scope.Role) {
 		return nil
 	}
 	return errApprovalChainsAdminOnly

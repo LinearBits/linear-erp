@@ -189,7 +189,7 @@ func decidesNow(ctx context.Context, scope tenant.Scope, request map[string]any)
 		return approvalchain.Authorize(request, actor) == nil, nil
 	}
 	if route.IsRequester(request, scope.UserID) {
-		return route.CanSelfApprove(ctx, request, scope.Role, scope.BaseRoleType)
+		return route.CanSelfApprove(ctx, request)
 	}
 	approvers := route.RequiredApproverRoles(request)
 	if len(approvers) == 0 {
@@ -197,7 +197,7 @@ func decidesNow(ctx context.Context, scope tenant.Scope, request map[string]any)
 		return role == "tenant_admin" || role == "admin", nil
 	}
 	return slices.ContainsFunc(approvers, func(required string) bool {
-		return approvalchain.RoleSatisfies(required, scope.Role, scope.BaseRoleType)
+		return approvalchain.RoleSatisfies(required, scope.RoleNames()...)
 	}), nil
 }
 

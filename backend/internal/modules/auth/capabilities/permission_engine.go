@@ -31,19 +31,7 @@ func (authcorePermissionEngine) CheckPermissionWithLimits(ctx context.Context, r
 	if err != nil {
 		return plugincaps.RoleLimits{}, err
 	}
-	return plugincaps.RoleLimits{
-		MaxDiscountPercent: limits.MaxDiscountPercent,
-		CanVoidSale:        limits.CanVoidSale,
-		CanRefund:          limits.CanRefund,
-		MaxRefundAmount:    limits.MaxRefundAmount,
-		CanAdjustStock:     limits.CanAdjustStock,
-		MaxStockAdjustment: limits.MaxStockAdjustment,
-		CanApproveOrders:   limits.CanApproveOrders,
-		CanManageUsers:     limits.CanManageUsers,
-		CanExportData:      limits.CanExportData,
-		CanConfigureSystem: limits.CanConfigureSystem,
-		DiscountTier:       limits.DiscountTier,
-	}, nil
+	return limits.PluginLimits(), nil
 }
 
 func (authcorePermissionEngine) ListEffectivePermissions(ctx context.Context, role, roleID, baseRoleType string) map[string]map[string]bool {

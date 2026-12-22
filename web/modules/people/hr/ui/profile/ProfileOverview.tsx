@@ -18,6 +18,7 @@ import { num, text } from '../../lib/raw';
 import { EMPLOYMENT_TYPE, optionOf } from '../../lib/statuses';
 import { dayText } from '../format';
 import { BenefitsPanel } from './BenefitsPanel';
+import { EmployeeRolesPanel } from './EmployeeRolesPanel';
 
 const REPORTS_SHOWN = 8;
 
@@ -273,6 +274,10 @@ export function ProfileOverview({
         >
           <DetailList items={contact} showEmpty={showEmpty} />
         </ErpSection>
+        <EmployeeRolesPanel
+          userId={text(record['user_id'])}
+          name={text(record['first_name']) || text(record['full_name']) || 'this person'}
+        />
         {showBenefits && <BenefitsPanel employeeId={id} currency={currency} />}
       </ErpStack>
     </SplitView>

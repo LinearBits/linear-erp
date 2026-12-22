@@ -222,7 +222,7 @@ func (s *DomainService) approverStages(ctx context.Context, data map[string]any)
 // request exists.
 func (s *DomainService) callerApprovesAlone(ctx context.Context, stages [][]string) (bool, error) {
 	scope := tenant.FromContext(ctx)
-	if strings.TrimSpace(scope.UserID) == "" || !(approvalchain.IsAdminRole(scope.Role) || approvalchain.IsAdminRole(scope.BaseRoleType)) {
+	if strings.TrimSpace(scope.UserID) == "" || !scope.HasRole(approvalchain.IsAdminRole) {
 		return false, nil
 	}
 	for _, approvers := range stages {
@@ -230,7 +230,7 @@ func (s *DomainService) callerApprovesAlone(ctx context.Context, stages [][]stri
 			if id, ok := strings.CutPrefix(strings.TrimSpace(token), "user:"); ok {
 				return strings.TrimSpace(id) == scope.UserID
 			}
-			return approvalchain.RoleSatisfies(token, scope.Role, scope.BaseRoleType)
+			return approvalchain.RoleSatisfies(token, scope.RoleNames()...)
 		}) {
 			return false, nil
 		}

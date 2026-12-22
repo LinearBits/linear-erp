@@ -162,10 +162,6 @@ func (s *stubAuthServiceForIntegration) RevokeAllTenantTokens(_ context.Context,
 	return 0, nil
 }
 
-func (s *stubAuthServiceForIntegration) SwitchActiveRole(context.Context, string) (*types.LoginResult, error) {
-	return &types.LoginResult{AccessToken: "switched-role-token"}, nil
-}
-
 func (s *stubAuthServiceForIntegration) WorkspaceDisplayName(context.Context, string) string {
 	return ""
 }

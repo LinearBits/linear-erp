@@ -214,7 +214,7 @@ A module appears for a member when the build includes its suite, the workspace h
 | Module | What it covers |
 | --- | --- |
 | [Docs library](web/modules/workspace/docs) | Linear ERP documentation: its architecture and every backend module. |
-| [People and access](web/modules/workspace/access) | Who can open this workspace and with which role, its companies, usage, billing, and security. |
+| [People and access](web/modules/workspace/access) | Who can open this workspace and with which roles, its companies, usage, billing, and security. |
 | [Settings](web/modules/workspace/settings) | How the business is set up: apps, company, finance, stock, till and module rules. |
 
 </details>

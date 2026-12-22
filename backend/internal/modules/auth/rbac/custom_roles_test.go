@@ -3,7 +3,6 @@ package rbac
 import (
 	"context"
 	"testing"
-	"time"
 
 	authtypes "github.com/LinearBits/linear-erp/internal/modules/auth/types"
 	platformaudit "github.com/LinearBits/linear-erp/internal/platform/audit"
@@ -20,9 +19,6 @@ func rbacSvcWithRepo(t *testing.T) (*Service, *testutil.MockEntityRepository) {
 		CRUD:  port,
 		Users: &fakeUserRepo{findByID: activeUsersIn("t1")},
 		TxMgr: testutil.NoOpTxManager{},
-		RateLimiter: fakeRateLimiter{allow: func(context.Context, string, int, time.Duration) (bool, error) {
-			return true, nil
-		}},
 		Audit: platformaudit.NullWriter{},
 	})
 	return svc, repo

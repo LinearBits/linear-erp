@@ -137,6 +137,13 @@ func (s *Service) GetUserCompanies(ctx context.Context, userID string) ([]types.
 			continue
 		}
 		if _, exists := seen[companyID]; exists {
+			// Several roles in one company: it is listed with the strongest.
+			listed := accessMap[companyID]
+			listed.IsDefault = listed.IsDefault || a.IsDefault
+			if role := strings.TrimSpace(a.RoleType); platformauth.ResolverLevel(role) < platformauth.ResolverLevel(listed.Role) {
+				listed.Role = role
+			}
+			accessMap[companyID] = listed
 			continue
 		}
 		seen[companyID] = struct{}{}

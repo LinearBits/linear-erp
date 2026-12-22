@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { UserPlus } from 'lucide-react';
 import {
   Btn,
@@ -10,47 +10,59 @@ import {
   TextInput,
   useToast,
 } from '@linearbits/sdk/ui';
-import type { ErpRecord } from '@erp/kit/entity';
-import { callErpFunction, listEntities } from '@erp-platform/api/client';
+import { callErpFunction } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpRole } from '@erp/hooks/useErpSession';
+import { useOwnBranches } from '@erp/hooks/useRoleView';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { Sheet } from '@erp/components/Sheet';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
-import { canGrantRole, grantableRoles, managesEveryCompany, roleLabel } from '../roles';
+import { managesEveryCompany } from '../roles';
 import { refreshAssignments } from '../lib/assignmentActions';
 import { endOfDay, errorText } from '../lib/format';
+import {
+  missingBranches,
+  roleGrant,
+  sameList,
+  useRoleChoices,
+  type RoleChoice,
+} from '../lib/roleChoices';
+import { BranchesField } from '../ui/RoleChecklist';
 
-interface PersonOption {
+export interface PersonOption {
   readonly id: string;
   readonly email: string;
   readonly full_name?: string;
 }
 
-interface CustomRoleOption {
-  readonly id: string;
-  readonly name: string;
-  readonly base: string;
-}
+const optionLabel = (role: RoleChoice) => `${role.label}: ${role.hint}`;
 
-/** Gives one person a role in this company (`assignUserRole`), optionally until a day. */
+/**
+ * Gives one person a role in this company (`assignUserRole`), beside the ones
+ * they have, for every branch or some, and optionally until a day. `forPerson`
+ * is somebody already chosen.
+ */
 export function AssignRoleSheet({
   open,
   onClose,
   companyId,
+  forPerson,
 }: {
   readonly open: boolean;
   readonly onClose: () => void;
   readonly companyId: string;
+  readonly forPerson?: PersonOption | undefined;
 }) {
   const toast = useToast();
   const formId = useId();
   const roleRef = useRef<HTMLSelectElement>(null);
   const callerRole = useErpRole();
-  const builtIn = useMemo(() => grantableRoles(callerRole), [callerRole]);
+  const choices = useRoleChoices(open, callerRole);
+  const ownBranches = useOwnBranches();
   const [search, setSearch] = useState('');
   const [person, setPerson] = useState<PersonOption | null>(null);
   const [role, setRole] = useState('');
+  const [branches, setBranches] = useState<readonly string[]>([]);
   const [ends, setEnds] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -60,16 +72,17 @@ export function AssignRoleSheet({
     setSearch('');
     setPerson(null);
     setRole('');
+    setBranches(ownBranches);
     setEnds('');
     setError(null);
-  }, [open]);
+  }, [open, ownBranches]);
 
   const q = search.trim();
   // The workspace owner picks from every company's members, so someone who
   // works in one company can be given a role in this one.
   const acrossCompanies = managesEveryCompany(callerRole);
   const people = useErpResource(
-    open && q.length >= 2
+    open && !forPerson && q.length >= 2
       ? `access:assignments:pick:${acrossCompanies ? 'all' : companyId}:${q}`
       : null,
     (signal) =>
@@ -81,55 +94,37 @@ export function AssignRoleSheet({
         signal,
       ),
   );
-  const custom = useErpResource(open ? 'access:assignments:custom-roles' : null, async (signal) => {
-    const page = await listEntities('Role', {
-      page: 1,
-      size: 100,
-      sort: 'name',
-      fields: ['id', 'name', 'base_role_type', 'is_system_role', 'is_active'],
-      signal,
-    });
-    return page.items
-      .filter((r: ErpRecord) => r['is_system_role'] !== true && r['is_active'] !== false)
-      .map((r: ErpRecord): CustomRoleOption => ({
-        id: String(r.id ?? ''),
-        name: String(r['name'] ?? 'Custom role'),
-        base: String(r['base_role_type'] ?? '').toLowerCase(),
-      }))
-      .filter((r) => r.id && canGrantRole(callerRole, r.base));
-  });
-  const customRoles = custom.data ?? [];
-  const lowest = builtIn.at(-1)?.value;
-  const chosen = role || (lowest ? `type:${lowest}` : '');
-  const dirty = open && (person !== null || ends !== '' || role !== '');
+  const chosen = choices.find(role) ?? choices.builtIn.at(-1);
+  const target = forPerson ?? person;
+  const dirty =
+    open && (person !== null || ends !== '' || role !== '' || !sameList(branches, ownBranches));
   const { guard, prompt } = useUnsavedChanges(dirty);
   const close = () => guard(onClose);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!person) {
+    if (!target) {
       setError('Choose the person first.');
       return;
     }
-    const [kind, value = ''] = chosen.split(':');
-    const customRole = kind === 'id' ? customRoles.find((r) => r.id === value) : undefined;
-    const roleType = customRole ? customRole.base : value;
-    if (!roleType) return;
+    if (!chosen) return;
+    const missing = missingBranches([chosen], branches);
+    if (missing) {
+      setError(missing);
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
       await callErpFunction('assignUserRole', {
-        user_id: person.id,
-        role_type: roleType,
-        ...(customRole ? { role_id: customRole.id } : {}),
+        user_id: target.id,
+        ...roleGrant(chosen),
         company_id: companyId,
+        warehouse_ids: branches,
         ...(ends ? { expires_at: endOfDay(ends) } : {}),
       });
       refreshAssignments();
-      toast.push(
-        `${person.full_name?.trim() || person.email} is now ${customRole?.name ?? roleLabel(roleType)}`,
-        'success',
-      );
+      toast.push(`${target.full_name?.trim() || target.email} now has ${chosen.label}`, 'success');
       onClose();
     } catch (err) {
       setError(errorText(err, 'Could not give this role.'));
@@ -143,8 +138,8 @@ export function AssignRoleSheet({
     <Sheet
       open={open}
       onClose={busy ? () => undefined : close}
-      title="Give someone a role"
-      subtitle="In this company, in place of the role they have here now. Their roles in other companies stay."
+      title={forPerson ? 'Add a role' : 'Give someone a role'}
+      subtitle="In this company, beside the roles they already have. What each role allows adds up."
       footer={
         <>
           <Btn variant="quiet" disabled={busy} onClick={close}>
@@ -154,7 +149,7 @@ export function AssignRoleSheet({
             type="submit"
             form={formId}
             variant="primary"
-            disabled={!person || !chosen}
+            disabled={!target || !chosen}
             loading={busy}
             icon={<UserPlus className="size-3.5" />}
           >
@@ -165,17 +160,19 @@ export function AssignRoleSheet({
     >
       <form id={formId} onSubmit={(e) => void submit(e)} className="flex flex-col gap-3">
         {error && <ErpFormError>{error}</ErpFormError>}
-        {person ? (
+        {target ? (
           <div className="flex items-center justify-between gap-2 rounded-[var(--radius)] border border-[var(--eh-line)] bg-[var(--eh-soft)] px-3 py-2">
             <span className="min-w-0">
               <span className={cn(chromeText.sm, 'block truncate font-medium text-ink')}>
-                {person.full_name?.trim() || person.email}
+                {target.full_name?.trim() || target.email}
               </span>
-              <span className={cn(chromeText.xs, 'block truncate text-ink3')}>{person.email}</span>
+              <span className={cn(chromeText.xs, 'block truncate text-ink3')}>{target.email}</span>
             </span>
-            <Btn size="xs" variant="quiet" onClick={() => setPerson(null)}>
-              Change
-            </Btn>
+            {!forPerson && (
+              <Btn size="xs" variant="quiet" onClick={() => setPerson(null)}>
+                Change
+              </Btn>
+            )}
           </div>
         ) : (
           <div className="flex flex-col gap-1">
@@ -250,7 +247,7 @@ export function AssignRoleSheet({
           label="Role"
           required
           hint={
-            builtIn.length === 0
+            choices.builtIn.length === 0
               ? 'Your role cannot give anyone a role.'
               : 'You can give roles below your own.'
           }
@@ -258,27 +255,38 @@ export function AssignRoleSheet({
           <select
             ref={roleRef}
             className={cn(INPUT_CLS, 'erp-select')}
-            value={chosen}
+            value={chosen?.key ?? ''}
             onChange={(e) => setRole(e.target.value)}
           >
             <optgroup label="Built-in roles">
-              {builtIn.map((r) => (
-                <option key={r.value} value={`type:${r.value}`}>
-                  {`${r.label} — ${r.hint}`}
+              {choices.builtIn.map((r) => (
+                <option key={r.key} value={r.key}>
+                  {optionLabel(r)}
                 </option>
               ))}
             </optgroup>
-            {customRoles.length > 0 && (
+            {choices.custom.length > 0 && (
               <optgroup label="Custom roles">
-                {customRoles.map((r) => (
-                  <option key={r.id} value={`id:${r.id}`}>
-                    {`${r.name} (on ${roleLabel(r.base)})`}
+                {choices.custom.map((r) => (
+                  <option key={r.key} value={r.key}>
+                    {optionLabel(r)}
                   </option>
                 ))}
               </optgroup>
             )}
           </select>
         </Field>
+        {choices.customError && (
+          <p role="alert" className={cn(chromeText.xs, 'text-bad')}>
+            {`Custom roles could not load. ${choices.customError}`}
+          </p>
+        )}
+        <BranchesField
+          picked={branches}
+          needed={chosen?.needsBranches ?? false}
+          disabled={busy}
+          onChange={setBranches}
+        />
         <Field label="Ends on" hint="Leave empty for a role that does not end.">
           <TextInput type="date" value={ends} onChange={(e) => setEnds(e.target.value)} />
         </Field>

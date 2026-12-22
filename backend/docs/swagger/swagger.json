@@ -3329,62 +3329,6 @@
         }
       }
     },
-    "/api/v1/auth/switch-role": {
-      "post": {
-        "tags": [
-          "Authentication"
-        ],
-        "summary": "Authenticated user/session operation",
-        "description": "Authenticated user/session operation",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Envelope"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "A role type is required",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/billing/checkout": {
       "post": {
         "tags": [
@@ -41013,7 +40957,6 @@
     "validateInvitationToken",
     "validatePermission",
     "validateReturn",
-    "validateRoleSwitch",
     "validateSecurityAction",
     "verifyEmail",
     "verifyEmployeePIN",

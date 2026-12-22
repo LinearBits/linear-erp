@@ -118,7 +118,7 @@ func (s *service) identifyAtTill(
 		return nil, apperr.ServiceUnavailable("PIN login is temporarily unavailable")
 	}
 
-	pin, pinErr := s.loadPin(ctx, tenantID, device.CompanyID, userID)
+	pin, pinErr := s.loadPin(ctx, device, userID)
 	if pinErr != nil {
 		return nil, logPOSSessionError(ctx, "pos_session.pin.load_failed", operation, "load_pin", pinErr)
 	}

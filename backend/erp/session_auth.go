@@ -332,7 +332,7 @@ func sessionClaims(cl claims.Claims, now time.Time) *claims.Claims {
 	if cl.BaseRoleType == "" {
 		cl.BaseRoleType = cl.Role
 	}
-	cl.PermissionsHash = shortPermissionsHash(cl.Role, cl.BaseRoleType, cl.RoleID)
+	cl.PermissionsHash = shortPermissionsHash(&cl)
 	cl.IssuedAt = jwt.NewNumericDate(now)
 	if cl.ExpiresAt == nil {
 		cl.ExpiresAt = jwt.NewNumericDate(now.Add(padSessionClaimsTTL))
@@ -426,6 +426,8 @@ func (r *Runtime) resolveTenantSessionClaims(ctx context.Context, profileID, ema
 			BaseRoleType: ri.BaseRoleType,
 			EmployeeID:   employeeID,
 			RoleID:       ri.RoleID,
+			WarehouseIDs: ri.WarehouseIDs,
+			OtherRoles:   ri.Others,
 			Companies:    companyClaims,
 		}, now), nil
 	})
@@ -556,8 +558,13 @@ func (r *Runtime) ensurePlatformAdminUser(ctx context.Context, profileID, email,
 	return userID, operatorEmail, nil
 }
 
-func shortPermissionsHash(role, baseRole, roleID string) string {
-	sum := sha256.Sum256([]byte(strings.Join([]string{role, baseRole, roleID}, ":")))
+// shortPermissionsHash changes whenever any of the member's roles does.
+func shortPermissionsHash(cl *claims.Claims) string {
+	key := strings.Join([]string{cl.Role, cl.BaseRoleType, cl.RoleID}, ":")
+	if held := tenant.Held(cl.WarehouseIDs, cl.OtherRoles); held != nil {
+		key += "|" + strings.Join(held.WarehouseIDs, ",") + "|" + tenant.GrantsKey(held.Others)
+	}
+	sum := sha256.Sum256([]byte(key))
 	return hex.EncodeToString(sum[:4])
 }
 

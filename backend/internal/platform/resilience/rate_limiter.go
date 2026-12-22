@@ -10,8 +10,8 @@ import (
 
 	"github.com/redis/go-redis/v9"
 
-	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-bits/shared/safe"
+	"github.com/LinearBits/linear-erp/internal/platform/logging"
 )
 
 // slidingWindowScript is a Redis Lua script that implements a sliding window
@@ -93,7 +93,7 @@ func (d *DistributedRateLimiter) Allow(ctx context.Context, key string, limit in
 		slog.String("key", key),
 	)
 	// Fail CLOSED for auth-sensitive keys (login/mfa/auth/password/token, e.g. the
-	// "auth:role_switch:<user>" key built by the auth module) during Redis
+	// "auth:change_password:<user>" key built by the auth module) during Redis
 	// outages: returning allowed=false makes the caller deny the request so an
 	// outage cannot be used to bypass brute-force/abuse protection on the most
 	// security-critical paths.

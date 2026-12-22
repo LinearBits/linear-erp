@@ -10,6 +10,7 @@ import (
 
 	"golang.org/x/sync/singleflight"
 
+	"github.com/LinearBits/linear-bits/shared/safe"
 	"github.com/LinearBits/linear-erp/internal/modules/auth/types"
 	platformaudit "github.com/LinearBits/linear-erp/internal/platform/audit"
 	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
@@ -18,7 +19,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
-	"github.com/LinearBits/linear-bits/shared/safe"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 // Identity holds tenant/role fields resolved during login, refresh, or company switch.
@@ -29,6 +30,10 @@ type Identity struct {
 	BaseRoleType string
 	EmployeeID   string
 	RoleID       string
+	// WarehouseIDs limits Role to these branches and Others are the further
+	// roles held in the company (see authrepo.ResolvedRoleIdentity).
+	WarehouseIDs []string
+	Others       []tenant.RoleGrant
 	Companies    []claims.CompanyClaim
 	// SessionID is the sign-in the tokens continue (the refresh-token
 	// family); empty starts a new one.

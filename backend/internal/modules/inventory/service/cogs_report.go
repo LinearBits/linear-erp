@@ -27,6 +27,9 @@ const cogsReportRowCap = 5000
 func (s *DefaultService) GetCOGSReport(ctx context.Context, req types.GetCOGSReportRequest) (*types.GetCOGSReportResponse, error) {
 	ctx, span := observability.StartServiceSpan(ctx, "service.DefaultService.GetCOGSReport")
 	defer span.End()
+	if s.auth != nil && !plugincaps.SeesProductCost(ctx, s.auth) {
+		return nil, plugincaps.ErrProductCostHidden
+	}
 	resolved, err := tenant.ResolveScope(ctx, "", "")
 	if err != nil {
 		return nil, err

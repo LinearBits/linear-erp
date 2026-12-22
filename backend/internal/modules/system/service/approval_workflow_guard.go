@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -92,7 +93,7 @@ func (s *approvalWorkflowService) Get(ctx context.Context, id string) (map[strin
 // decide the row.
 func (s *approvalWorkflowService) markSelfApprovable(ctx context.Context, rows ...map[string]any) error {
 	scope := tenant.FromContext(ctx)
-	if s.tx == nil || scope.UserID == "" || !(approvalchain.IsAdminRole(scope.Role) || approvalchain.IsAdminRole(scope.BaseRoleType)) {
+	if s.tx == nil || scope.UserID == "" || !scope.HasRole(approvalchain.IsAdminRole) {
 		return nil
 	}
 	var mine []map[string]any
@@ -115,7 +116,7 @@ func (s *approvalWorkflowService) markSelfApprovable(ctx context.Context, rows .
 			if approvalchain.IsChainRequest(row) {
 				alone, err = approvalchain.CanSelfApprove(txCtx, row, actor)
 			} else {
-				alone, err = route.CanSelfApprove(txCtx, row, scope.Role, scope.BaseRoleType)
+				alone, err = route.CanSelfApprove(txCtx, row)
 			}
 			if err != nil {
 				return err
@@ -257,7 +258,7 @@ func (a approvalRequests) normalizeUpdate(ctx context.Context, id string, data m
 		// A requester decides only when nobody else can: a company with one
 		// administrator still gets its payroll approved, and the decision
 		// says so.
-		alone, err := route.CanSelfApprove(ctx, row, scope.Role, scope.BaseRoleType)
+		alone, err := route.CanSelfApprove(ctx, row)
 		if err != nil {
 			return err
 		}
@@ -267,13 +268,27 @@ func (a approvalRequests) normalizeUpdate(ctx context.Context, id string, data m
 		selfApproved = true
 	}
 	history, err := route.ApprovalHistoryWith(row, route.ApprovalDecision{
-		Status: next, Reason: reason, DecidedBy: scope.UserID, DecidedByRole: scope.Role, SelfApproved: selfApproved,
+		Status: next, Reason: reason, DecidedBy: scope.UserID, DecidedByRole: decidingRole(row, scope), SelfApproved: selfApproved,
 	}, a.now(ctx))
 	if err != nil {
 		return err
 	}
 	data[route.ApprovalHistoryField] = history
 	return nil
+}
+
+// decidingRole is the caller's role a decision is recorded under: the one that
+// makes them an approver of the request, else the strongest they hold.
+func decidingRole(row map[string]any, scope tenant.Scope) string {
+	required := route.RequiredApproverRoles(row)
+	for _, g := range scope.Grants() {
+		if slices.ContainsFunc(required, func(role string) bool {
+			return approvalchain.RoleSatisfies(role, g.Role, g.BaseRoleType)
+		}) {
+			return g.Role
+		}
+	}
+	return scope.Role
 }
 
 // approvalFigureKeys are the raw_payload entries the approver is shown beside
@@ -315,7 +330,7 @@ func mayCancelApproval(row map[string]any, scope tenant.Scope) bool {
 	if scope.UserID == "" {
 		return true
 	}
-	if route.IsRequester(row, scope.UserID) || approvalchain.IsAdminRole(scope.Role) || approvalchain.IsAdminRole(scope.BaseRoleType) {
+	if route.IsRequester(row, scope.UserID) || scope.HasRole(approvalchain.IsAdminRole) {
 		return true
 	}
 	for _, key := range []string{"created_by_id", "created_by"} {

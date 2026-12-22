@@ -188,7 +188,8 @@ func scanRolePolicyRow(rows Rows) (*RolePolicy, bool, error) {
 }
 
 // parseFieldPermissions reads roles.field_permissions, shaped
-// {resource: {field: bool}} (false = hidden), keyed by canonical resource.
+// {resource: {field: bool}} (false = hidden), keyed by canonical resource. The
+// fields under "resource:edit" are only kept from being written.
 func parseFieldPermissions(raw []byte) (map[string]map[string]bool, error) {
 	var entries map[string]map[string]bool
 	if err := json.Unmarshal(raw, &entries); err != nil {
@@ -196,7 +197,11 @@ func parseFieldPermissions(raw []byte) (map[string]map[string]bool, error) {
 	}
 	out := make(map[string]map[string]bool, len(entries))
 	for key, fields := range entries {
-		canon := resolveResource(key)
+		resource, readOnly := strings.CutSuffix(key, readOnlySuffix)
+		canon := resolveResource(resource)
+		if readOnly {
+			canon += readOnlySuffix
+		}
 		if out[canon] == nil {
 			out[canon] = make(map[string]bool, len(fields))
 		}

@@ -64,7 +64,7 @@ func TestLowStockItemsParamMatchesTheRule(t *testing.T) {
 	if rows[0]["threshold"] != "2.5" {
 		t.Fatalf("threshold = %#v, want the string 2.5", rows[0]["threshold"])
 	}
-	record := regexp.MustCompile(`AS t\(([^)]*)\)`).FindStringSubmatch(productfields.LowStockItemsCTE(1))
+	record := regexp.MustCompile(`AS t\(([^)]*)\)`).FindStringSubmatch(productfields.LowStockItemsCTE(1, 0))
 	if record == nil {
 		t.Fatal("the low-stock rule declares no items record")
 	}

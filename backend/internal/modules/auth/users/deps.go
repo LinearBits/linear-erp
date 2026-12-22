@@ -30,6 +30,8 @@ type Outbox interface {
 // Roles grants the role a new or updated user is given.
 type Roles interface {
 	EnsureUserRole(ctx context.Context, userID, roleType, tenantID, companyID string) error
+	// CheckRolesToGive refuses roles the caller may not give in the company.
+	CheckRolesToGive(ctx context.Context, companyID string, roles []plugincaps.CompanyRole) ([]plugincaps.CompanyRole, error)
 }
 
 // Sessions revokes a user's tokens after a credential or status change.

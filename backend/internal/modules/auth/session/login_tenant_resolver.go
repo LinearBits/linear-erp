@@ -82,6 +82,8 @@ func (s *Service) resolveTenantAndRole(
 				BaseRoleType: ri.BaseRoleType,
 				EmployeeID:   user.EmployeeID,
 				RoleID:       ri.RoleID,
+				WarehouseIDs: ri.WarehouseIDs,
+				Others:       ri.Others,
 			}
 		}
 	} else {
@@ -139,6 +141,8 @@ func (s *Service) resolveTenantAndRole(
 				BaseRoleType: ri.BaseRoleType,
 				EmployeeID:   user.EmployeeID,
 				RoleID:       ri.RoleID,
+				WarehouseIDs: ri.WarehouseIDs,
+				Others:       ri.Others,
 			}
 		}
 	}

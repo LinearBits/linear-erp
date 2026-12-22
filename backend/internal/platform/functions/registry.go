@@ -15,6 +15,7 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
 // SuccessIndicator is an optional interface that function response types can
@@ -60,6 +61,10 @@ type Registry struct {
 	lifecycles map[string]LifecycleFunction
 	// readOnly holds the functions registered WithReadOnly.
 	readOnly map[string]struct{}
+	// branches holds how each function treats a caller held to some branches,
+	// for those that said (WithBranchChoice, WithWholeCompany).
+	branches map[string]BranchRule
+	guard    CallGuard
 }
 
 // Permission defines the authorization required to execute a function.
@@ -75,6 +80,7 @@ type RegistryOption func(*registrationConfig)
 type registrationConfig struct {
 	permission Permission
 	readOnly   bool
+	branches   BranchRule
 	lifecycle  *Lifecycle
 }
 
@@ -108,6 +114,7 @@ func NewRegistry() *Registry {
 		handlers:    make(map[string]Executor),
 		permissions: make(map[string]Permission),
 		readOnly:    make(map[string]struct{}),
+		branches:    make(map[string]BranchRule),
 	}
 }
 
@@ -182,6 +189,9 @@ func (r *Registry) Register(name string, executor Executor, opts ...RegistryOpti
 	if cfg.readOnly {
 		r.readOnly[name] = struct{}{}
 	}
+	if cfg.branches != BranchRuleNone {
+		r.branches[name] = cfg.branches
+	}
 	if cfg.lifecycle != nil {
 		r.recordLifecycleLocked(name, *cfg.lifecycle)
 	}
@@ -241,6 +251,12 @@ func (r *Registry) Dispatch(ctx context.Context, name string, payload json.RawMe
 	ctx = logging.WithOperationName(ctx, "dispatch")
 	r.mu.RLock()
 	executor, ok := r.handlers[name]
+	permission := r.permissions[name]
+	call := Call{Name: name, Permission: permission, Branches: r.branches[name]}
+	if lifecycle, moves := r.lifecycles[name]; moves {
+		call.Record = &lifecycle
+	}
+	guard := r.guard
 	r.mu.RUnlock()
 	if !ok {
 		return nil, fmt.Errorf("function %q not found: %w", name, ErrFunctionNotFound)
@@ -250,7 +266,17 @@ func (r *Registry) Dispatch(ctx context.Context, name string, payload json.RawMe
 		slog.String("function", name),
 	)
 
-	result, err := executor.Execute(ctx, payload)
+	ctx = plugincaps.WithGate(ctx, plugincaps.Gate{Resource: permission.Resource, Action: permission.Action})
+	ctx = plugincaps.WithCallRegister(ctx, sync.OnceValue(func() string { return registerNamed(payload) }))
+	var result any
+	var err error
+	if guard != nil {
+		call.Payload = payload
+		payload, err = guard(ctx, call)
+	}
+	if err == nil {
+		result, err = executor.Execute(ctx, payload)
+	}
 	elapsed := time.Since(start)
 	observability.RecordFunctionDispatchDuration(name, elapsed)
 	if err != nil {

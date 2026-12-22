@@ -24,7 +24,6 @@ export const API_ROUTES: readonly (readonly [method: string, path: string])[] = 
   ['GET', '/api/v1/auth/permission-revision'],
   ['GET', '/api/v1/auth/session-policy'],
   ['POST', '/api/v1/auth/switch-company'],
-  ['POST', '/api/v1/auth/switch-role'],
   ['POST', '/api/v1/billing/checkout'],
   ['GET', '/api/v1/billing/customer'],
   ['GET', '/api/v1/billing/invoices'],

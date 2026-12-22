@@ -39,6 +39,8 @@ export function RefusedStockPanel({ canEdit }: { readonly canEdit: boolean }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
   const rows = list.data ?? [];
+  // The list covers the whole company; a role held to some branches has no part in it.
+  if (list.errorStatus === 403) return null;
   if (list.error) {
     return (
       <ErpSection title="Stock that did not move" padded>

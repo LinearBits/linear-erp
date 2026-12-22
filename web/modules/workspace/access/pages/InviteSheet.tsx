@@ -1,16 +1,18 @@
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { UserPlus } from 'lucide-react';
-import { Btn, chromeText, cn, Field, INPUT_CLS, TextInput, useToast } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, Field, TextInput, useToast } from '@linearbits/sdk/ui';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useOwnBranches } from '@erp/hooks/useRoleView';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
 import { Sheet } from '@erp/components/Sheet';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { createInvitation, isEmailTaken, type CreatedInvitation } from '../api';
 import { CopyValue } from '../CopyValue';
-import { grantableRoles } from '../roles';
 import { useErpAuthMode } from '../authMode';
 import { errorText } from '../lib/format';
+import { missingBranches, roleGrant, sameList, useRoleChoices } from '../lib/roleChoices';
+import { BranchesField, RoleChecklist } from '../ui/RoleChecklist';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -20,8 +22,9 @@ export type InviteState =
   | { readonly kind: 'invited' | 'renewed'; readonly invitation: CreatedInvitation };
 
 /**
- * Invite a person: creates their ERP account (`createUserWithDetails`), or a
- * company invitation when the email already has one.
+ * Invite a person with every role they need: creates their ERP account
+ * (`createUserWithDetails`), or a company invitation when the email already
+ * has one.
  */
 export function InviteSheet({
   state,
@@ -42,19 +45,24 @@ export function InviteSheet({
   const formId = useId();
   const formRef = useRef<HTMLFormElement>(null);
   const linearbits = useErpAuthMode() === 'linearbits';
-  const roles = useMemo(() => grantableRoles(callerRole), [callerRole]);
+  const choices = useRoleChoices(state.kind === 'form', callerRole);
+  const ownBranches = useOwnBranches();
   const [email, setEmail] = useState('');
   const [fullName, setFullName] = useState('');
-  const [role, setRole] = useState('');
+  const [picked, setPicked] = useState<readonly string[] | null>(null);
+  const [branches, setBranches] = useState<readonly string[]>([]);
+  const [rolesError, setRolesError] = useState<string | null>(null);
   const [emailError, setEmailError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const fallbackRole = roles.at(-1)?.value ?? '';
-  const chosen = roles.some((r) => r.value === role) ? role : fallbackRole;
-  const roleHint = roles.find((r) => r.value === chosen)?.hint;
+  const fallback = choices.builtIn.at(-1)?.key;
+  const keys = picked ?? (fallback ? [fallback] : []);
   const dirty =
     state.kind === 'form' &&
-    (email.trim() !== '' || fullName.trim() !== '' || chosen !== fallbackRole);
+    (email.trim() !== '' ||
+      fullName.trim() !== '' ||
+      picked !== null ||
+      !sameList(branches, ownBranches));
   const { guard, prompt } = useUnsavedChanges(dirty);
   const close = () => guard(onClose);
 
@@ -62,10 +70,12 @@ export function InviteSheet({
     if (state.kind !== 'form') return;
     setEmail('');
     setFullName('');
-    setRole('');
+    setPicked(null);
+    setBranches(ownBranches);
+    setRolesError(null);
     setEmailError(null);
     setError(null);
-  }, [state.kind]);
+  }, [state.kind, ownBranches]);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -75,8 +85,21 @@ export function InviteSheet({
       window.requestAnimationFrame(() => focusFirstInvalid(formRef.current));
       return;
     }
-    if (!chosen) return;
+    const roles = keys.flatMap((key) => {
+      const choice = choices.find(key);
+      return choice ? [{ ...roleGrant(choice), warehouse_ids: branches }] : [];
+    });
+    if (roles.length === 0) {
+      setRolesError('Tick at least one role.');
+      return;
+    }
+    const missing = missingBranches(keys.map(choices.find), branches);
+    if (missing) {
+      setRolesError(missing);
+      return;
+    }
     setBusy(true);
+    setRolesError(null);
     setEmailError(null);
     setError(null);
     try {
@@ -85,7 +108,7 @@ export function InviteSheet({
         {
           email: address,
           full_name: fullName.trim(),
-          role: chosen,
+          roles,
           company_id: companyId,
         },
       );
@@ -108,7 +131,7 @@ export function InviteSheet({
     } catch (err) {
       if (isEmailTaken(err) && canInvite) {
         try {
-          const invitation = await createInvitation(companyId, { email: address, role: chosen });
+          const invitation = await createInvitation(companyId, { email: address, roles });
           invalidateErpResources('access:invitations');
           onInvited(invitation);
         } catch (inviteErr) {
@@ -134,7 +157,7 @@ export function InviteSheet({
             ? 'Invitation created'
             : 'Invite a person'
       }
-      subtitle={invited ? invited.email : 'They get the role you choose in this company.'}
+      subtitle={invited ? invited.email : 'They get the roles you tick, in this company.'}
       footer={
         invited ? (
           <Btn variant="primary" onClick={onClose}>
@@ -149,7 +172,7 @@ export function InviteSheet({
               type="submit"
               form={formId}
               variant="primary"
-              disabled={!chosen}
+              disabled={choices.builtIn.length === 0}
               loading={busy}
               icon={<UserPlus className="size-3.5" />}
             >
@@ -187,7 +210,7 @@ export function InviteSheet({
           className="flex flex-col gap-3"
         >
           {error && <ErpFormError>{error}</ErpFormError>}
-          {roles.length === 0 && (
+          {choices.builtIn.length === 0 && (
             <ErpFormError>Your role cannot give anyone access in this company.</ErpFormError>
           )}
           <Field
@@ -219,20 +242,20 @@ export function InviteSheet({
               onChange={(e) => setFullName(e.target.value)}
             />
           </Field>
-          <Field label="Role" required {...(roleHint ? { hint: roleHint } : {})}>
-            <select
-              className={cn(INPUT_CLS, 'erp-select')}
-              value={chosen}
-              required
-              onChange={(e) => setRole(e.target.value)}
-            >
-              {roles.map((r) => (
-                <option key={r.value} value={r.value}>
-                  {r.label}
-                </option>
-              ))}
-            </select>
-          </Field>
+          <div role="group" aria-label="Roles" className="flex flex-col gap-3">
+            <RoleChecklist choices={choices} picked={keys} onChange={setPicked} />
+            {rolesError && (
+              <p role="alert" className={cn(chromeText.xs, 'text-bad')}>
+                {rolesError}
+              </p>
+            )}
+            <BranchesField
+              legend="Branches these roles cover"
+              picked={branches}
+              needed={keys.some((key) => choices.find(key)?.needsBranches)}
+              onChange={setBranches}
+            />
+          </div>
         </form>
       )}
       {prompt}

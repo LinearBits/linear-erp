@@ -90,11 +90,11 @@ func TestDeviceTokenLifetime_SignedExpiryMatchesPolicyAcrossIssuanceAndRenewal(t
 			if err != nil {
 				t.Fatal(err)
 			}
-			svc.loadPin = func(_ context.Context, tenantID, companyID, userID string) (*types.PinRecord, error) {
-				if tenantID != testTenantID || companyID != testCompanyID || userID != "cashier-1" {
-					t.Fatalf("PIN renewal lost the terminal scope: %s/%s/%s", tenantID, companyID, userID)
+			svc.loadPin = func(_ context.Context, till *types.DeviceRecord, userID string) (*types.PinRecord, error) {
+				if till.TenantID != testTenantID || till.CompanyID != testCompanyID || userID != "cashier-1" {
+					t.Fatalf("PIN renewal lost the terminal scope: %s/%s/%s", till.TenantID, till.CompanyID, userID)
 				}
-				return &types.PinRecord{UserID: userID, EmployeeID: "emp-1", TenantID: tenantID, RoleTier: "cashier", PinHash: string(pinHash)}, nil
+				return &types.PinRecord{UserID: userID, EmployeeID: "emp-1", TenantID: till.TenantID, RoleTier: "cashier", PinHash: string(pinHash)}, nil
 			}
 			pool.queryScopes = nil
 			login, err := svc.CashierLogin(context.Background(), types.CashierLoginRequest{
@@ -169,7 +169,7 @@ func assertCashierRefresh(t *testing.T, svc *service, pool *scopeCapturingPOSPoo
 		}
 	}
 	loadPin := svc.loadPin
-	svc.loadPin = func(context.Context, string, string, string) (*types.PinRecord, error) { return nil, nil }
+	svc.loadPin = func(context.Context, *types.DeviceRecord, string) (*types.PinRecord, error) { return nil, nil }
 	defer func() { svc.loadPin = loadPin }()
 	pool.queryScopes = nil
 	if _, err := svc.CashierRefresh(ctx, types.CashierRefreshRequest{DeviceToken: deviceToken, SessionToken: sessionToken}, ""); apperr.ToCode(err) != apperr.CodeUnauthorized {

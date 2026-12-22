@@ -217,7 +217,7 @@ func (s *DefaultService) AcceptInvitation(ctx context.Context, req invtypes.Invi
 				TenantID:  inv.TenantID,
 				CompanyID: inv.CompanyID,
 				FullName:  name,
-				Role:      inv.Role,
+				Roles:     inv.GivenRoles(),
 			}
 			if confirm {
 				input.Password = uuid.New().String() + "A1!"
@@ -244,12 +244,7 @@ func (s *DefaultService) AcceptInvitation(ctx context.Context, req invtypes.Invi
 			return nil
 		}
 		userID = account.ID
-		return s.userWrite.AddCompanyAccess(txCtx, plugincaps.UserCompanyAccessWrite{
-			ID:        uuid.New().String(),
-			UserID:    account.ID,
-			CompanyID: inv.CompanyID,
-			RoleType:  inv.Role,
-		})
+		return GiveRoles(txCtx, s.userWrite, account.ID, inv)
 	})
 	if err != nil {
 		return nil, err
@@ -263,6 +258,19 @@ func (s *DefaultService) AcceptInvitation(ctx context.Context, req invtypes.Invi
 		return map[string]any{"success": true, "password_setup_emailed": true}, nil
 	}
 	return map[string]any{"success": true}, nil
+}
+
+// GiveRoles gives an existing account the invitation's roles in its company.
+func GiveRoles(ctx context.Context, users plugincaps.UserWritePort, userID string, inv *invtypes.Invitation) error {
+	for _, role := range inv.GivenRoles() {
+		if err := users.AddCompanyAccess(ctx, plugincaps.UserCompanyAccessWrite{
+			ID: uuid.New().String(), UserID: userID, CompanyID: inv.CompanyID,
+			RoleType: role.RoleType, RoleID: role.RoleID, WarehouseIDs: role.WarehouseIDs,
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // errCannotConfirmEmail refuses a new account from a shared invitation link

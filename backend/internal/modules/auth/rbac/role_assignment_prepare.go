@@ -2,12 +2,13 @@ package rbac
 
 import (
 	"context"
-	authrepo "github.com/LinearBits/linear-erp/internal/modules/auth/repository"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
 
+	"github.com/LinearBits/linear-erp/internal/modules/auth/access"
+	authrepo "github.com/LinearBits/linear-erp/internal/modules/auth/repository"
 	authtypes "github.com/LinearBits/linear-erp/internal/modules/auth/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
@@ -100,7 +101,7 @@ func (s *Service) prepareUserRoleAssignment(
 	if metadata.isDefault != nil && *metadata.isDefault && !assignmentMetadataEffective(metadata, time.Now().UTC()) {
 		return preparedRoleAssignment{}, apperr.Validation("default assignment must be currently effective")
 	}
-	if metadata.isActive && !rolelevel.CanGrant(resolved.Role, roleType) {
+	if metadata.isActive && !rolelevel.CanGrant(access.GrantingRole(ctx), roleType) {
 		return preparedRoleAssignment{}, authtypes.ErrCannotAssignRole
 	}
 	if req.IsDefault != nil && *req.IsDefault && !canChangeAssignmentDefaults(resolved) {
@@ -111,6 +112,9 @@ func (s *Service) prepareUserRoleAssignment(
 	if userID == "" {
 		return preparedRoleAssignment{}, apperr.Validation("user_id is required")
 	}
+	if err := refuseOwnRoles(ctx, userID); err != nil {
+		return preparedRoleAssignment{}, err
+	}
 	mutationCtx := tenant.WithScope(ctx, resolved.Scope)
 	user, err := s.users.FindByID(mutationCtx, userID)
 	if err != nil || user == nil {
@@ -120,11 +124,22 @@ func (s *Service) prepareUserRoleAssignment(
 		return preparedRoleAssignment{}, err
 	}
 	roleID := strings.TrimSpace(req.RoleID)
-	if err := s.validateAssignableRoleID(mutationCtx, roleID, roleType, resolved.TenantID, resolved.CompanyID); err != nil {
+	role, err := s.assignableRole(mutationCtx, roleID, roleType, resolved.TenantID, resolved.CompanyID)
+	if err != nil {
+		return preparedRoleAssignment{}, err
+	}
+	branches, err := s.assignableBranches(mutationCtx, req.WarehouseIDs, roleType, resolved.TenantID, resolved.CompanyID)
+	if err != nil {
+		return preparedRoleAssignment{}, err
+	}
+	if err := role.requireBranches(branches); err != nil {
+		return preparedRoleAssignment{}, err
+	}
+	if err := refuseWiderBranches(ctx, branches); err != nil {
 		return preparedRoleAssignment{}, err
 	}
 	return preparedRoleAssignment{
-		req: req, resolved: resolved, metadata: metadata, roleType: roleType, roleID: roleID, userID: userID,
+		req: req, resolved: resolved, metadata: metadata, role: role, branches: branches, userID: userID,
 	}, nil
 }
 
@@ -181,38 +196,45 @@ func (s *Service) assignPreparedRoleInTx(
 	if err != nil {
 		return roleAssignmentMutation{}, err
 	}
-	if err := s.validateAssignableRoleID(
+	if _, err := s.assignableRole(
 		txCtx,
-		prepared.roleID,
-		prepared.roleType,
+		prepared.role.roleID,
+		prepared.role.roleType,
 		prepared.resolved.TenantID,
 		prepared.resolved.CompanyID,
 	); err != nil {
 		return roleAssignmentMutation{}, err
 	}
 
+	// The role is added to the ones the person has. Giving the same role again
+	// updates that assignment.
 	scopeRows := assignmentRowsForScope(rows, prepared.resolved.TenantID, prepared.resolved.CompanyID)
 	var target map[string]any
-	if prepared.metadata.isActive {
-		for _, row := range scopeRows {
-			if userRoleAdministrativelyActive(row) {
-				target = row
-				break
-			}
+	held := 0
+	for _, row := range scopeRows {
+		active := userRoleAdministrativelyActive(row)
+		if active {
+			held++
 		}
-	} else {
-		for _, row := range scopeRows {
-			if !userRoleAdministrativelyActive(row) &&
-				strings.EqualFold(normalizeRoleType(conv.AsString(row["role_type"])), prepared.roleType) &&
-				normalizeAssignmentStatus(conv.AsString(row["status"])) == prepared.metadata.status {
-				target = row
-				break
-			}
+		if target != nil || active != prepared.metadata.isActive ||
+			(!active && normalizeAssignmentStatus(conv.AsString(row["status"])) != prepared.metadata.status) {
+			continue
 		}
+		same, sameErr := s.givesRole(txCtx, row, prepared.role)
+		if sameErr != nil {
+			return roleAssignmentMutation{}, sameErr
+		}
+		if same {
+			target = row
+		}
+	}
+	if target == nil && prepared.metadata.isActive && held >= maxRolesPerCompany {
+		return roleAssignmentMutation{}, apperr.Validation("a person can have at most 10 roles in one company; remove one first")
 	}
 
 	payload := assignmentMetadataPayload(prepared.metadata)
-	setAssignmentRole(payload, prepared.roleType, prepared.roleID)
+	setAssignmentRole(payload, prepared.role.roleType, prepared.role.roleID)
+	payload["warehouse_ids"] = prepared.branches
 	mutation := roleAssignmentMutation{}
 	if target != nil {
 		mutation.previous = cloneAssignment(target)
@@ -220,11 +242,14 @@ func (s *Service) assignPreparedRoleInTx(
 		if userRoleAdministrativelyActive(target) && !callerCanMutateExistingRole(txCtx, previousRole) {
 			return roleAssignmentMutation{}, authtypes.ErrCannotAssignRole
 		}
+		if limitErr := refuseWiderBranches(txCtx, rowBranches(target)); limitErr != nil {
+			return roleAssignmentMutation{}, limitErr
+		}
 		wasEffective := userRoleAssignmentActiveAt(target, time.Now().UTC())
 		willBeEffective := assignmentMetadataEffective(prepared.metadata, time.Now().UTC())
 		if wasEffective && tenantWideAssignmentRole(assignmentRoleType(target)) {
 			requiredUntil, hasExpiry := assignmentTime(prepared.metadata.expiresAt)
-			if !tenantWideAssignmentRole(prepared.roleType) || !willBeEffective || hasExpiry {
+			if !tenantWideAssignmentRole(prepared.role.roleType) || !willBeEffective || hasExpiry {
 				if protectErr := ensureTenantAdminContinuity(
 					txCtx,
 					repo,
@@ -277,7 +302,7 @@ func (s *Service) assignPreparedRoleInTx(
 		}
 		mutation.defaultChanges = append(mutation.defaultChanges, changedIDs...)
 	}
-	if tenantWideAssignmentRole(prepared.roleType) {
+	if tenantWideAssignmentRole(prepared.role.roleType) {
 		requiredUntil, hasExpiry := assignmentTime(prepared.metadata.expiresAt)
 		if !assignmentMetadataEffective(prepared.metadata, time.Now().UTC()) || hasExpiry {
 			if protectErr := ensureTenantAdminContinuity(

@@ -35,7 +35,7 @@ func (p *purchasesPort) PurchasesByCustomer(_ context.Context, w plugincaps.Sale
 // ownScope answers the data-scope question for a role limited to its own records.
 type ownScope struct{ plugincaps.AuthorizationPort }
 
-func (ownScope) DataScopeType(context.Context) string { return "own" }
+func (ownScope) DataScopeType(context.Context, string) string { return "own" }
 
 // readsCustomers lets the caller read every customer field.
 type readsCustomers struct{ authztest.DenyAll }

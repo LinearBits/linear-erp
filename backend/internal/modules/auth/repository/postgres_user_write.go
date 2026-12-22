@@ -85,34 +85,6 @@ func (r *postgresUserRepository) Create(ctx context.Context, u *types.User) erro
 	return nil
 }
 
-// roleLevelForResolver: lower number = higher privilege. Used to pick highest role.
-var roleLevelForResolver = map[string]int{
-	"platform_admin": 0,
-	"tenant_admin":   1,
-	"owner":          1,
-	// Pre-tenant onboarding role: lower priority than tenant_admin when both exist.
-	"setup_admin":       20,
-	"company_admin":     2,
-	"admin":             2,
-	"manager":           3,
-	"inventory_manager": 4,
-	"supervisor":        4,
-	"cashier":           5,
-	"pos_cashier":       5,
-	"sales_rep":         5,
-	"accountant":        5,
-	"inventory_staff":   6,
-	"inventory_clerk":   6,
-	"pos_user":          6,
-	"viewer":            7,
-	"read_only":         7,
-	"employee":          7,
-}
-
-// GetEffectiveRoleForUser returns the highest-privilege role for the user from
-// user_roles, scoped to the tenant in context when available. Without tenant
-// scoping a cross-tenant platform_admin row could be returned for a user who
-// is only a cashier in the caller's tenant.
 // Update writes the account's profile and settings columns. The password
 // hash is not among them (UpdatePassword): a profile save from a stale
 // in-memory user must never put an old password back.

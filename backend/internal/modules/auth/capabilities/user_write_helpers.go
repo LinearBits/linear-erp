@@ -23,9 +23,11 @@ func userWriteInfoFromUser(u *authtypes.User) *plugincaps.UserWriteInfo {
 
 func userCompanyAccessFromWrite(access plugincaps.UserCompanyAccessWrite) *authtypes.UserCompanyAccess {
 	return &authtypes.UserCompanyAccess{
-		ID:        access.ID,
-		UserID:    access.UserID,
-		CompanyID: access.CompanyID,
-		RoleType:  access.RoleType,
+		ID:           access.ID,
+		UserID:       access.UserID,
+		CompanyID:    access.CompanyID,
+		RoleType:     access.RoleType,
+		RoleID:       access.RoleID,
+		WarehouseIDs: access.WarehouseIDs,
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/LinearBits/linear-erp/internal/modules/auth/types"
+	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -32,10 +33,10 @@ func TestVerifyEmployeeAccess_RefusesADeactivatedLinkedAccount(t *testing.T) {
 		}
 	}
 
-	if _, err := svc.verifyEmployeeAccess(context.Background(), employee("u-off"), "c1"); err == nil {
+	if _, err := svc.verifyEmployeeAccess(context.Background(), employee("u-off"), "c1", ""); err == nil {
 		t.Fatal("the PIN of an employee whose account is deactivated was accepted")
 	}
-	if _, err := svc.verifyEmployeeAccess(context.Background(), employee("u-on"), "c1"); err != nil {
+	if _, err := svc.verifyEmployeeAccess(context.Background(), employee("u-on"), "c1", ""); err != nil {
 		t.Fatalf("an active linked account was refused: %v", err)
 	}
 }
@@ -161,11 +162,79 @@ func TestValidateApproverAuthority(t *testing.T) {
 	svc := newTestService(t, Deps{Users: &fakeUsers{rolesByUserID: map[string]string{"mgr": "manager", "cash": "cashier"}}})
 	ctx := context.Background()
 
-	if err := svc.validateApproverAuthority(ctx, "mgr", "approver"); err != nil {
+	if err := svc.validateApproverAuthority(ctx, "mgr", "", "approver"); err != nil {
 		t.Fatalf("manager should satisfy approver filter: %v", err)
 	}
-	if err := svc.validateApproverAuthority(ctx, "cash", "approver"); err == nil {
+	if err := svc.validateApproverAuthority(ctx, "cash", "", "approver"); err == nil {
 		t.Fatal("cashier should not satisfy approver filter")
+	}
+	// Somebody with several jobs approves when one of them may, and only then.
+	svc.userRepo = &fakeUsers{rolesByUserID: map[string]string{
+		"books-and-floor": "accountant,supervisor", "books-and-till": "accountant,cashier",
+	}}
+	if err := svc.validateApproverAuthority(ctx, "books-and-floor", "", "approver"); err != nil {
+		t.Fatalf("a supervisor who also keeps the books should approve: %v", err)
+	}
+	if err := svc.validateApproverAuthority(ctx, "books-and-floor", "", "manager_only"); err == nil {
+		t.Fatal("a supervisor should not approve what only a manager may")
+	}
+	if err := svc.validateApproverAuthority(ctx, "books-and-till", "", "approver"); err == nil {
+		t.Fatal("neither an accountant nor a cashier approves, so holding both should not")
+	}
+}
+
+type registers map[string]string
+
+func (r registers) RegisterWarehouse(_ context.Context, _, _, registerID string) (string, bool, error) {
+	warehouseID, ok := r[registerID]
+	return warehouseID, ok, nil
+}
+
+func (r registers) RegistersIn(context.Context, string, string, []string) ([]string, error) {
+	return nil, nil
+}
+
+// A manager of one branch does not approve at another's till, nor where the
+// till is not known, and does not sign in there either.
+func TestABranchManagerApprovesInTheirBranchOnly(t *testing.T) {
+	platformauth.SetBranchRegisters(func(context.Context) (plugincaps.POSRegistersPort, error) {
+		return registers{"till-a": "branch-a", "till-b": "branch-b"}, nil
+	})
+	t.Cleanup(func() { platformauth.SetBranchRegisters(nil) })
+	svc := newTestService(t, Deps{Users: &fakeUsers{
+		rolesByUserID:    map[string]string{"mgr-a": "manager", "mgr": "manager"},
+		branchesByUserID: map[string][]string{"mgr-a": {"branch-a"}},
+		usersByID:        map[string]*types.User{"mgr-a": {ID: "mgr-a", Status: "active"}},
+	}})
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "cashier"})
+	for _, tc := range []struct {
+		user, register string
+		want           bool
+	}{
+		{"mgr-a", "till-a", true},
+		{"mgr-a", "till-b", false},
+		{"mgr-a", "till-unknown", false},
+		{"mgr-a", "", false},
+		{"mgr", "till-b", true},
+		{"mgr", "", true},
+	} {
+		if err := svc.validateApproverAuthority(ctx, tc.user, tc.register, "approver"); (err == nil) != tc.want {
+			t.Errorf("%s at %q: err = %v, want allowed %v", tc.user, tc.register, err, tc.want)
+		}
+	}
+	atTillB := tenant.WithScope(ctx, tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "cashier", TillRegisterID: "till-b"})
+	if err := svc.validateApproverAuthority(atTillB, "mgr-a", "till-a", "approver"); err == nil {
+		t.Error("naming another till's register in the request let a manager approve at this one")
+	}
+	if err := svc.checkPOSRoleAccess(ctx, "mgr-a", "till-b"); err == nil {
+		t.Error("a role limited to another branch opened this till")
+	}
+	employee := map[string]any{"employment_status": "active", "company_id": "c1", "user_id": "mgr-a", "pos_role": "cashier"}
+	if _, err := svc.verifyEmployeeAccess(ctx, employee, "c1", "till-b"); err == nil {
+		t.Error("the staff record's till role let in somebody whose account role covers another branch")
+	}
+	if _, err := svc.verifyEmployeeAccess(ctx, employee, "c1", "till-a"); err != nil {
+		t.Errorf("their own branch's till refused them: %v", err)
 	}
 }
 

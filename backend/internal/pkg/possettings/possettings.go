@@ -154,7 +154,7 @@ func FromContext(ctx context.Context) Settings {
 }
 
 // DiscountCap is the manual discount cap of a till tier: the company's saved
-// value, else builtIn (the role's cap from shared/rbac/manifest.yaml). A role
+// value, else builtIn (the role's cap from authcore/rbac_catalog.generated.go). A role
 // outside the till tiers keeps builtIn.
 func (s Settings) DiscountCap(tier string, builtIn float64) float64 {
 	var p Percent

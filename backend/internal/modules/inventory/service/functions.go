@@ -18,7 +18,7 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 
 	functions.RegisterTyped(registry, "getInventoryHubStats", func(ctx context.Context, req types.GetInventoryHubStatsRequest) (any, error) {
 		return svc.GetInventoryHubStats(ctx, req)
-	}, functions.WithPermission("stocklevel", plugincaps.ActionView), functions.WithReadOnly())
+	}, functions.WithPermission("stocklevel", plugincaps.ActionView), functions.WithReadOnly(), functions.WithBranchChoice())
 
 	// getLowStockItems backs the low stock page and the dashboard low-stock
 	// widgets; its product_count is the figure every screen shows (one
@@ -85,10 +85,10 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 	// report page's own), not the stock view every cashier holds.
 	functions.RegisterTyped(registry, "getCOGSReport", func(ctx context.Context, req types.GetCOGSReportRequest) (any, error) {
 		return svc.GetCOGSReport(ctx, req)
-	}, functions.WithPermission("inventory_reports", plugincaps.ActionView), functions.WithReadOnly())
+	}, functions.WithPermission("inventory_reports", plugincaps.ActionView), functions.WithReadOnly(), functions.WithWholeCompany())
 	functions.RegisterTyped(registry, "getStockValueAsOf", func(ctx context.Context, req types.GetStockValueAsOfRequest) (any, error) {
 		return svc.GetStockValueAsOf(ctx, req)
-	}, functions.WithPermission("inventory_reports", plugincaps.ActionView), functions.WithReadOnly())
+	}, functions.WithPermission("inventory_reports", plugincaps.ActionView), functions.WithReadOnly(), functions.WithWholeCompany())
 
 	// Allocating landed costs capitalises amounts into the products' average
 	// cost and posts their journal: the landed cost grant, not stock editing.
@@ -104,13 +104,13 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 	if refused, ok := svc.(refusedStockPostings); ok {
 		functions.RegisterTyped(registry, "listRefusedStockPostings", func(ctx context.Context, req types.ListRefusedStockPostingsRequest) (any, error) {
 			return refused.ListRefusedStockPostings(ctx, req)
-		}, functions.WithPermission("stocklevel", plugincaps.ActionView), functions.WithReadOnly())
+		}, functions.WithPermission("stocklevel", plugincaps.ActionView), functions.WithReadOnly(), functions.WithWholeCompany())
 		functions.RegisterTyped(registry, "retryRefusedStockPosting", func(ctx context.Context, req types.RefusedStockPostingRequest) (any, error) {
 			return refused.RetryRefusedStockPosting(ctx, req)
-		}, functions.WithPermission("stocklevel", plugincaps.ActionEdit))
+		}, functions.WithPermission("stocklevel", plugincaps.ActionEdit), functions.WithWholeCompany())
 		functions.RegisterTyped(registry, "dismissRefusedStockPosting", func(ctx context.Context, req types.RefusedStockPostingRequest) (any, error) {
 			return refused.DismissRefusedStockPosting(ctx, req)
-		}, functions.WithPermission("stocklevel", plugincaps.ActionEdit))
+		}, functions.WithPermission("stocklevel", plugincaps.ActionEdit), functions.WithWholeCompany())
 	}
 }
 

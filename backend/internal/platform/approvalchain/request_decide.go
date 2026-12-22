@@ -15,13 +15,14 @@ import (
 )
 
 // Actor is who decides: the caller's user id and role (and the base role
-// and id of a custom role).
+// and id of a custom role), and the further roles they hold.
 type Actor struct {
 	UserID   string
 	Role     string
 	BaseRole string
 	// RoleID is the custom role the caller acts in, if any.
 	RoleID string
+	Others []tenant.RoleGrant
 	// SelfApproval lets a requester decide: the caller found that nobody
 	// else can (CanSelfApprove). The decision is recorded as self-approved.
 	SelfApproval bool
@@ -53,7 +54,15 @@ func DecidingActor(ctx context.Context, row map[string]any) (Actor, error) {
 
 // ActorOf is the actor the caller of ctx decides as.
 func ActorOf(scope tenant.Scope) Actor {
-	return Actor{UserID: scope.UserID, Role: scope.Role, BaseRole: scope.BaseRoleType, RoleID: scope.RoleID}
+	actor := Actor{UserID: scope.UserID, Role: scope.Role, BaseRole: scope.BaseRoleType, RoleID: scope.RoleID}
+	if grants := scope.Grants(); len(grants) > 1 {
+		actor.Others = grants[1:]
+	}
+	return actor
+}
+
+func (a Actor) grants() []tenant.RoleGrant {
+	return append([]tenant.RoleGrant{{Role: a.Role, BaseRoleType: a.BaseRole, RoleID: a.RoleID}}, a.Others...)
 }
 
 func (a Actor) matches(approver Approver) bool {
@@ -61,13 +70,38 @@ func (a Actor) matches(approver Approver) bool {
 	case ApproverUser:
 		return a.UserID != "" && a.UserID == approver.UserID
 	case ApproverRole:
-		return approver.decidedBy(a.Role, a.BaseRole, a.RoleID)
+		return a.roleFor(approver) != ""
 	}
 	return false
 }
 
+// roleFor is the actor's role that approver names, "" when none does.
+func (a Actor) roleFor(approver Approver) string {
+	for _, g := range a.grants() {
+		if approver.decidedBy(g.Role, g.BaseRoleType, g.RoleID) {
+			return g.Role
+		}
+	}
+	return ""
+}
+
+// decidingRole is the role the decision is recorded under: the one that makes
+// the actor an approver, else the strongest they hold.
+func (a Actor) decidingRole(approvers []Approver) string {
+	for _, approver := range approvers {
+		if role := a.roleFor(approver); role != "" {
+			return role
+		}
+	}
+	return a.Role
+}
+
 // isAdmin reports whether the actor administers the company.
-func (a Actor) isAdmin() bool { return IsAdminRole(a.Role) || IsAdminRole(a.BaseRole) }
+func (a Actor) isAdmin() bool {
+	return slices.ContainsFunc(a.grants(), func(g tenant.RoleGrant) bool {
+		return IsAdminRole(g.Role) || IsAdminRole(g.BaseRoleType)
+	})
+}
 
 // isRequester reports whether the actor submitted the request or entered its record.
 func (a Actor) isRequester(snap *Snapshot) bool {
@@ -256,7 +290,7 @@ func Decide(row map[string]any, actor Actor, decision, reason string, now time.T
 	entry := map[string]any{
 		HistoryDecisionKey: decision,
 		HistoryUserKey:     actor.UserID,
-		HistoryRoleKey:     actor.Role,
+		HistoryRoleKey:     actor.decidingRole(snap.approvers(index)),
 		HistoryAtKey:       now.UTC().Format(time.RFC3339),
 		HistoryStageKey:    number,
 	}

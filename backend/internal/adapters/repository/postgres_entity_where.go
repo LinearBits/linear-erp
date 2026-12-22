@@ -253,6 +253,15 @@ func buildWhereParts(entity string, filters map[string]any, baseIdx int) ([]stri
 		for _, k := range keys {
 			v := filters[k]
 
+			if k == entitypolicy.RowAlternativesKey {
+				part, na, err := buildRowAlternatives(v, baseIdx, args)
+				if err != nil {
+					return nil, nil, err
+				}
+				parts = append(parts, part)
+				args = na
+				continue
+			}
 			// A JSON path key (metadata->>'product_id') was checked above and is
 			// used as written.
 			//
@@ -350,6 +359,29 @@ func buildWhereParts(entity string, filters map[string]any, baseIdx int) ([]stri
 	}
 
 	return parts, args, nil
+}
+
+// buildRowAlternatives compiles a record scope of several conditions. Only the
+// server's own type is accepted: a list a client sent under the key is not
+// one.
+func buildRowAlternatives(v any, baseIdx int, args []any) (string, []any, error) {
+	alternatives, ok := v.(entitypolicy.RowAlternatives)
+	if !ok {
+		return "", nil, apperr.BadRequest("invalid filter field: " + entitypolicy.RowAlternativesKey)
+	}
+	part, err := alternatives.SQL(
+		func(column string) (string, error) {
+			if !safeColumn.MatchString(column) {
+				return "", apperr.BadRequest("invalid filter field: " + column)
+			}
+			return column, nil
+		},
+		func(value any) string {
+			args = append(args, value)
+			return fmt.Sprintf("$%d", baseIdx+len(args)-1)
+		},
+	)
+	return part, args, err
 }
 
 func toSlice(v any) ([]any, error) {
