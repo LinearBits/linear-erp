@@ -394,6 +394,7 @@ export default function ProductImportPage() {
             </div>
             <DataTable
               label="Product import results"
+              empty={{ title: 'The file has no products' }}
               columns={outcomeColumns}
               rows={[...result.rows]}
               rowKey={(r) => String(r.row)}

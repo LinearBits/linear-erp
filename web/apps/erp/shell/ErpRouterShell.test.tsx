@@ -8,10 +8,11 @@ const state = vi.hoisted(() => ({
   accountId: null as string | null,
   accountLoading: false,
   runtimeMounted: true,
+  configTrusted: true,
 }));
 
 vi.mock('@/platform/config/siteConfigContext', () => ({
-  useSiteConfig: () => ({ settled: true }),
+  useSiteConfig: () => ({ settled: true, configTrusted: state.configTrusted }),
 }));
 vi.mock('@erp/shell/moduleRegistry', () => ({
   ERP_MODULES: [],
@@ -43,6 +44,7 @@ vi.mock('@erp/shell/WorkspaceGate', () => ({
 vi.mock('@erp/shell/erpRuntime', () => ({
   useErpRuntimeMounted: () => state.runtimeMounted,
   useWorkspaceCreation: () => ({ selfServe: false, canCreate: false }),
+  ErpRuntimeUnavailable: ({ feature }: { feature: string }) => <h1>{feature} unavailable</h1>,
 }));
 vi.mock('@erp/hooks/useErpWorkspaces', () => ({
   usePadAccountId: () => ({ id: state.accountId, loading: state.accountLoading }),
@@ -83,6 +85,7 @@ beforeEach(() => {
   state.accountId = null;
   state.accountLoading = false;
   state.runtimeMounted = true;
+  state.configTrusted = true;
 });
 
 afterEach(cleanup);
@@ -113,6 +116,17 @@ it.each([
 ])('opens %s without an account', async (path, name) => {
   open(path);
   expect(await screen.findByRole('heading', { name })).toBeTruthy();
+});
+
+it('opens the till while the server is out of reach, and closes it only on the server’s word', async () => {
+  state.runtimeMounted = false;
+  state.configTrusted = false;
+  open('/erp/pos/terminal');
+  expect(await screen.findByRole('heading', { name: 'POS Terminal' })).toBeTruthy();
+  cleanup();
+  state.configTrusted = true;
+  open('/erp/pos/terminal');
+  expect(await screen.findByRole('heading', { name: 'POS terminal unavailable' })).toBeTruthy();
 });
 
 it('keeps the workflow designer behind the workspace gate', async () => {

@@ -116,7 +116,7 @@ export function owedByEmployee(
 export function countExcludedCurrencies(
   entries: readonly ErpRecord[],
   upTo: string,
-  currency: string,
+  currency: string | undefined,
 ): number {
   const target = normalizeCurrency(currency);
   if (!target) return 0;

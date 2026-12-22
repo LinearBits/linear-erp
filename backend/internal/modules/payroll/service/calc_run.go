@@ -205,7 +205,12 @@ func (s *Service) ProcessPayroll(
 		periodStart: req.PeriodStart, periodEnd: req.PeriodEnd, currency: currency,
 	}
 	if err := s.calculatePayrollRun(ctx, runRef); err != nil {
-		logging.LogErrorEvent(ctx, "payroll.calculation_failed", err)
+		// A missing tax band or salary is the shop's to fix, and the run says so.
+		level := slog.LevelError
+		if apperr.IsClientStatus(err) {
+			level = slog.LevelWarn
+		}
+		logging.InfraEvent(ctx, level, "payroll.calculation_failed", logging.ErrorAttr(err))
 		if writeErr := s.failPayrollRun(ctx, runRef, err); writeErr != nil {
 			return nil, apperr.Internal("could not record the failure of payroll run "+runID, errors.Join(err, writeErr))
 		}

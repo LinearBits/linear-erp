@@ -63,7 +63,7 @@ export function LogicStudioDialogs({
         open={publishOpen}
         onClose={closePublish}
         title={`Publish ${ruleKey}?`}
-        description="Validates and publishes the current draft (or submits it for approval when review is required)."
+        subtitle="Validates and publishes the current draft (or submits it for approval when review is required)."
       >
         <form onSubmit={handlePublish}>
           <ErpStack>

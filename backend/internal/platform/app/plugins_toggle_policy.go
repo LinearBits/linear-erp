@@ -4,6 +4,8 @@ import (
 	"context"
 	"strings"
 
+	"github.com/LinearBits/linear-erp/internal/platform/db"
+	"github.com/LinearBits/linear-erp/internal/platform/entitlements"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -15,7 +17,7 @@ const tenantToggleAllowAll = "*"
 
 // errModuleNotInEdition is what a tenant administrator gets for a module the
 // deployment does not offer to tenants.
-const errModuleNotInEdition = "This app isn't included in your plan."
+const errModuleNotInEdition = "This app isn't part of your plan. The person who runs your Linear ERP server can add it."
 
 // withTenantToggleAllowList sets the optional plugin IDs a tenant administrator
 // may enable (TENANT_TOGGLEABLE_PLUGINS). Empty means none: the shop edition,
@@ -63,13 +65,19 @@ func checkToggleFixed(m pluginkit.Manifest) error {
 // administrator may turn an optional module on only when it is allow-listed;
 // turning one off is always permitted, so a tenant that already has a module on
 // can remove it. A bare flip is judged by the state it would write. Platform
-// administrators are exempt from the allow-list. Essential and provider modules
+// administrators are exempt from the allow-list, and an app the tenant's plan
+// includes needs no entry on it: turned off, it can come back on. Essential and provider modules
 // never reach this check (see checkToggleFixed).
-func (h *pluginsHandler) checkEnableAllowed(ctx context.Context, m pluginkit.Manifest, enabling bool) error {
-	if !enabling || tenant.FromContext(ctx).IsSuperAdmin() {
+func (h *pluginsHandler) checkEnableAllowed(ctx context.Context, q db.DBTX, m pluginkit.Manifest, enabling bool) error {
+	scope := tenant.FromContext(ctx)
+	if !enabling || scope.IsSuperAdmin() || h.tenantMayEnable(m.ID) {
 		return nil
 	}
-	if !h.tenantMayEnable(m.ID) {
+	included, err := entitlements.PlanIncludes(ctx, q, scope.TenantID, pluginkit.ModuleCodeFor(m.ID))
+	if err != nil {
+		return err
+	}
+	if !included {
 		return apperr.Forbidden(errModuleNotInEdition)
 	}
 	return nil

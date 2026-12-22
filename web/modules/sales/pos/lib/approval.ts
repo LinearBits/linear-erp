@@ -19,7 +19,9 @@ type ApprovalAction =
   | 'open_session'
   | 'close_session_with_variance'
   | 'cash_out'
-  | 'return_window_override';
+  | 'return_window_override'
+  | 'discard_offline_sale'
+  | 'resolve_offline_return';
 
 /** The request field each step reads its approval token from. */
 const TOKEN_FIELD: Readonly<Record<ApprovalAction, string>> = {
@@ -31,6 +33,8 @@ const TOKEN_FIELD: Readonly<Record<ApprovalAction, string>> = {
   close_session_with_variance: 'approval_token',
   cash_out: 'approval_token',
   return_window_override: 'window_override_token',
+  discard_offline_sale: 'approval_token',
+  resolve_offline_return: 'approval_token',
 };
 
 const TITLES: Readonly<Record<ApprovalAction, string>> = {
@@ -42,6 +46,8 @@ const TITLES: Readonly<Record<ApprovalAction, string>> = {
   close_session_with_variance: 'Approve drawer difference',
   cash_out: 'Approve cash paid out',
   return_window_override: 'Return after the return window',
+  discard_offline_sale: 'Discard an offline sale',
+  resolve_offline_return: 'Settle an offline return',
 };
 
 export interface ApprovalNeed {
@@ -58,6 +64,28 @@ export interface ApprovalNeed {
   readonly refused: boolean;
   readonly tokenField: string;
   readonly title: string;
+}
+
+/** The approval to settle a sale or refund the server refused once it was sent. */
+export function offlineEntryNeed(entry: {
+  readonly kind: 'sale' | 'return';
+  readonly idempotencyKey: string;
+  readonly amount: number;
+}): ApprovalNeed {
+  const action = entry.kind === 'sale' ? 'discard_offline_sale' : 'resolve_offline_return';
+  return {
+    action,
+    resourceId: entry.idempotencyKey,
+    amount: entry.amount,
+    discountPct: null,
+    message:
+      entry.kind === 'sale'
+        ? 'Another person who may void sales has to approve this.'
+        : 'Another person who may give refunds has to approve this.',
+    refused: false,
+    tokenField: TOKEN_FIELD[action],
+    title: TITLES[action],
+  };
 }
 
 function isAction(value: unknown): value is ApprovalAction {
@@ -260,10 +288,7 @@ const OTHER_TITLES: Readonly<Record<string, string>> = {
   open_session: 'Open a till',
   close_session_with_variance: 'Close a till with a difference',
   force_close_session: 'Force-close a till',
-  return_window_override: 'Return after the return window',
   reset_gift_card_pin: 'Reset a gift card PIN',
-  resolve_offline_return: 'Settle an offline return',
-  discard_offline_sale: 'Discard an offline sale',
   petty_cash: 'Petty cash',
   cash_out: 'Cash out of the drawer',
 };

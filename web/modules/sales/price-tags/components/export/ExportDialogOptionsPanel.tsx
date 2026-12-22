@@ -1,6 +1,6 @@
 import type { RefObject } from 'react';
 import { Upload } from 'lucide-react';
-import type { PageSizeId, SheetConfig, SheetPreset, TagTemplateNode } from '../../types';
+import type { PageSizeId, SheetConfig, SheetPreset, LabelNodeShape } from '../../types';
 import { DIGITAL_SIZES } from '../../catalog/digitalSizes';
 import type { LabelPrintSetup, resolveLabelPrinter } from '../../lib/labelPrinterSetup';
 import type { RasterFormat } from '../../lib/rasterFormat';
@@ -19,11 +19,11 @@ interface ExportDialogOptionsPanelProps {
   format: ExportFormat;
   formatTitle: string;
   busy: boolean;
-  nodes: readonly TagTemplateNode[];
+  nodes: readonly LabelNodeShape[];
   selectedCount: number;
   scope: SheetScope;
   effectiveRunId: string | null;
-  activeNode: TagTemplateNode | null;
+  activeNode: LabelNodeShape | null;
   sheet: SheetConfig;
   orientation: SheetConfig['orientation'];
   preset: SheetPreset | null;

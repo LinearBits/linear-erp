@@ -5,6 +5,7 @@ import { isLikelyOfflineError } from './offlineQueue';
 import {
   mergePosSnapshotCatalog,
   readPosSnapshot,
+  replacePosSnapshotCatalog,
   searchSnapshotProducts,
   type PosSnapshotKey,
 } from './posSnapshot';
@@ -14,6 +15,10 @@ export const POS_PRODUCT_FIELDS = [
   'name',
   'sku',
   'barcode',
+  'barcodes',
+  'ean',
+  'upc',
+  'scale_number',
   'price',
   'tax_rate',
   'tax_category',
@@ -28,6 +33,9 @@ export const POS_VARIANT_FIELDS = [
   'product_id',
   'name',
   'sku',
+  'barcode',
+  'barcodes',
+  'scale_number',
   'price',
   'tax_rate',
   'tax_category',
@@ -38,6 +46,75 @@ export function sharedSnapshotScope(): PosSnapshotKey | null {
   const sel = currentSelection();
   if (!sel?.tenantId) return null;
   return { tenantId: sel.tenantId, companyId: sel.companyId ?? '', registerId: 'shared' };
+}
+
+const DOWNLOAD_PAGE = 200;
+/** 100,000 rows: past that a shop needs more than a browser's copy of its catalog. */
+const DOWNLOAD_PAGES = 500;
+
+async function readWhole(
+  entity: string,
+  filter: Readonly<Record<string, unknown>>,
+  fields: readonly string[],
+  signal: AbortSignal,
+): Promise<readonly ErpRecord[]> {
+  const rows = new Map<string, ErpRecord>();
+  for (let page = 1; page <= DOWNLOAD_PAGES; page += 1) {
+    const res = await listEntities(entity, {
+      filter,
+      sort: 'id',
+      page,
+      size: DOWNLOAD_PAGE,
+      fields: [...fields],
+      countMode: 'pending',
+      signal,
+    });
+    for (const row of res.items) rows.set(String(row.id ?? ''), row);
+    if (!res.hasMore || res.items.length === 0) break;
+  }
+  return [...rows.values()];
+}
+
+/** How old the kept catalog may be before a till with a connection reads it again. */
+export const CATALOG_REFRESH_MS = 30 * 60_000;
+
+/**
+ * Keeps everything this till can sell on the device, so a connection lost at
+ * any moment finds all of it here, not only the pages somebody opened. A read
+ * that fails part-way changes nothing.
+ */
+export async function downloadPosCatalog(signal: AbortSignal): Promise<boolean> {
+  const scope = sharedSnapshotScope();
+  if (!scope) return false;
+  const kept = (await readPosSnapshot(scope))?.catalog?.completeAt;
+  if (kept && Math.abs(Date.now() - Date.parse(kept)) < CATALOG_REFRESH_MS) return false;
+  const products = await readWhole(
+    'Product',
+    { is_active: true, available_in_pos: true },
+    POS_PRODUCT_FIELDS,
+    signal,
+  );
+  const variants = await readWhole(
+    'ProductVariant',
+    { is_active: true },
+    POS_VARIANT_FIELDS,
+    signal,
+  );
+  const categories = await readWhole(
+    'Category',
+    { is_active: true },
+    ['id', 'name', 'parent_id'],
+    signal,
+  );
+  if (signal.aborted) return false;
+  await replacePosSnapshotCatalog(scope, {
+    products,
+    variants,
+    categories: [...categories].sort((a, b) =>
+      String(a['name'] ?? '').localeCompare(String(b['name'] ?? '')),
+    ),
+  });
+  return true;
 }
 
 export async function loadPosCategories(maxSize: number, signal?: AbortSignal) {
@@ -57,7 +134,7 @@ export async function loadPosCategories(maxSize: number, signal?: AbortSignal) {
   } catch (err) {
     if (scope && isLikelyOfflineError(err)) {
       const snap = await readPosSnapshot(scope);
-      if (snap?.catalog?.categories.length) {
+      if (snap?.catalog && (snap.catalog.categories.length > 0 || snap.catalog.completeAt)) {
         return {
           items: [...snap.catalog.categories],
           total: snap.catalog.categories.length,

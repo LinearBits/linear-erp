@@ -2,14 +2,30 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Building2, CheckCircle2 } from 'lucide-react';
 import { Btn, Field, INPUT_CLS, Notice, TextInput, useToast } from '@linearbits/sdk/ui';
+import {
+  CountryFields,
+  countryReady,
+  countryRequest,
+  type CountryChoice,
+} from '@erp-platform/CountryFields';
+import { countryHere } from '@erp-platform/businessCountries';
 import { openAuthDialog } from '@/platform/session/authDialogStore';
 import { ERP_PATHS } from '@erp/erpPaths';
 import { useErpWorkspaces, usePadAccountId } from '@erp/hooks/useErpWorkspaces';
 import { provisionErpWorkspace } from '@erp/platform/bridgeApi';
 import { checkTenantHostAvailability } from '@erp/platform/publicApi';
-import { buildWorkspaceSubdomainUrl } from '@erp/platform/workspaceSubdomain';
+import { buildWorkspaceSubdomainUrl, isIPAddress } from '@erp/platform/workspaceSubdomain';
 import { useWorkspaceCreation } from '../erpRuntime';
 import { GuestAccessPanel } from './GuestAccessPanel';
+
+const hostRefusal = (host: string, reason?: string | undefined): string =>
+  reason === 'taken'
+    ? `${host} is already taken. Try another name.`
+    : reason === 'reserved'
+      ? `${host} is reserved. Try another name.`
+      : reason === 'invalid'
+        ? 'Use 3 to 63 letters, numbers and hyphens.'
+        : reason || `${host} is unavailable`;
 
 export function TenantOnboardingPage() {
   const toast = useToast();
@@ -18,8 +34,14 @@ export function TenantOnboardingPage() {
   const [storeName, setStoreName] = useState('');
   const [host, setHost] = useState('');
   const [industry, setIndustry] = useState('retail');
-  const [country, setCountry] = useState('');
-  const [currency, setCurrency] = useState('');
+  const [place, setPlace] = useState<CountryChoice>(() => ({
+    country: countryHere(),
+    other: false,
+    currency: '',
+  }));
+  const [ownerPin, setOwnerPin] = useState('');
+  const pinError = ownerPin && !/^\d{4,8}$/.test(ownerPin) ? 'Use 4 to 8 digits.' : undefined;
+  const incomplete = !storeName.trim() || !countryReady(place) || Boolean(pinError);
   const [phone, setPhone] = useState('');
   const [taxRate, setTaxRate] = useState('');
   const [hostStatus, setHostStatus] = useState<{
@@ -35,7 +57,7 @@ export function TenantOnboardingPage() {
   const hostError = invalidHost
     ? 'Use letters, numbers and hyphens only.'
     : hostStatus && !hostStatus.available
-      ? hostStatus.reason || `${hostStatus.checked} is unavailable`
+      ? hostRefusal(hostStatus.checked, hostStatus.reason)
       : undefined;
   const [busy, setBusy] = useState(false);
   const [createdTenantId, setCreatedTenantId] = useState<string | null>(null);
@@ -68,7 +90,7 @@ export function TenantOnboardingPage() {
 
   const handleProvision = async (e: FormEvent) => {
     e.preventDefault();
-    if (busy || checking || !storeName.trim() || !cleanHost || hostError) return;
+    if (busy || checking || incomplete || !cleanHost || hostError) return;
     setBusy(true);
     try {
       const parsedTax = taxRate.trim() !== '' ? Number(taxRate) : undefined;
@@ -76,8 +98,8 @@ export function TenantOnboardingPage() {
         storeName: storeName.trim(),
         host: cleanHost,
         industry,
-        country: country.trim() || undefined,
-        currency: currency.trim().toUpperCase() || undefined,
+        ...countryRequest(place),
+        ownerPosPin: ownerPin || undefined,
         phone: phone.trim() || undefined,
         salesTaxRate: parsedTax !== undefined && Number.isFinite(parsedTax) ? parsedTax : undefined,
       });
@@ -163,9 +185,9 @@ export function TenantOnboardingPage() {
           </div>
           {(() => {
             const baseDomain = directory.data?.baseDomain;
-            // A single-machine install answers on localhost alone.
+            // An install on one machine or a bare IP address has no address per workspace.
             const ownAddress = (path: string) =>
-              baseDomain === 'localhost'
+              baseDomain === undefined || !baseDomain.includes('.') || isIPAddress(baseDomain)
                 ? null
                 : buildWorkspaceSubdomainUrl(cleanHost, path, { baseDomain });
             const liveUrl = ownAddress('/erp');
@@ -288,24 +310,7 @@ export function TenantOnboardingPage() {
                   <option value="services">Services & Bookings</option>
                 </select>
               </Field>
-              <Field label="Base currency" hint="Optional. Leave blank for the country default.">
-                <TextInput
-                  value={currency}
-                  maxLength={3}
-                  onChange={(e) => setCurrency(e.target.value.toUpperCase())}
-                  placeholder="Auto (e.g. USD, EGP)"
-                />
-              </Field>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-3">
-              <Field label="Country" hint="Sets currency, time zone & tax.">
-                <TextInput
-                  autoComplete="country-name"
-                  value={country}
-                  onChange={(e) => setCountry(e.target.value)}
-                  placeholder="e.g. Egypt, United States"
-                />
-              </Field>
+              <CountryFields value={place} onChange={setPlace} />
               <Field label="Sales tax (%)" hint="Optional override.">
                 <TextInput
                   type="number"
@@ -325,6 +330,20 @@ export function TenantOnboardingPage() {
                   onChange={(e) => setPhone(e.target.value)}
                 />
               </Field>
+              <Field
+                label="Your till PIN"
+                hint="Optional. 4 to 8 digits, to unlock the till yourself."
+                error={pinError}
+              >
+                <TextInput
+                  type="password"
+                  inputMode="numeric"
+                  autoComplete="new-password"
+                  maxLength={8}
+                  value={ownerPin}
+                  onChange={(e) => setOwnerPin(e.target.value)}
+                />
+              </Field>
             </div>
           </fieldset>
           <div className="flex flex-wrap justify-end border-t border-edge pt-4">
@@ -332,7 +351,7 @@ export function TenantOnboardingPage() {
               type="submit"
               variant="primary"
               className="w-full sm:w-auto"
-              disabled={busy || checking || !storeName.trim() || !cleanHost || Boolean(hostError)}
+              disabled={busy || checking || incomplete || !cleanHost || Boolean(hostError)}
               loading={busy}
             >
               {busy ? 'Creating workspace…' : 'Create workspace'}

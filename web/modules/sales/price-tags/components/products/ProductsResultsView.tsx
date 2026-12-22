@@ -49,7 +49,7 @@ export function ProductsResultsView({
   clearSearch(): void;
   toggleRowSelection(id: string, extend: boolean): void;
   setDialogProductId(id: string | null): void;
-  addProduct(product: Product): string;
+  addProduct(product: Omit<Product, 'id'>): string;
   setFocusIndex(index: number): void;
   onRowKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number, product: Product): void;
   setNewProductId(id: string | null): void;

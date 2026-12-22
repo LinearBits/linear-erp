@@ -313,14 +313,14 @@ export function useErpResource<T>(
 }
 
 /**
- * Marks every cached read whose key starts with `prefix` stale (plus the
+ * Marks every cached read whose key starts with one of `prefixes` stale (plus the
  * reference-label reads); mounted readers re-read at once, unmounted ones on
  * their next mount.
  */
-export function invalidateErpResources(prefix: string): void {
+export function invalidateErpResources(...prefixes: readonly string[]): void {
   for (const full of entries.keys()) {
     const key = keyOf(full);
-    if (!key.startsWith(prefix) && !key.startsWith('refs:')) continue;
+    if (!key.startsWith('refs:') && !prefixes.some((prefix) => key.startsWith(prefix))) continue;
     stale.add(full);
     cancelRead(full);
     const current = entries.get(full);

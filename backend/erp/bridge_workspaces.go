@@ -3,10 +3,12 @@ package erp
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/platform/authcore"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -319,26 +321,32 @@ func (r *Runtime) listBatchCompaniesForUsers(ctx context.Context, queries []work
 	return out, rows.Err()
 }
 
+// listEnabledTenantModulesBatch lists the module codes that are on for each
+// workspace as a whole. Most apps have no stored row (they are always on, or on
+// by default), so the stored switches are laid over the shop's defaults the way
+// Host.IsModuleEnabled reads them.
 func (r *Runtime) listEnabledTenantModulesBatch(ctx context.Context, tenantIDs []string) (map[string][]string, error) {
 	out := make(map[string][]string, len(tenantIDs))
 	if len(tenantIDs) == 0 {
 		return out, nil
 	}
+	stored := make(map[string]map[string]bool, len(tenantIDs))
 	for _, tid := range tenantIDs {
 		out[tid] = []string{}
+		stored[tid] = map[string]bool{}
 	}
 	rows, err := r.app.DBPool().Query(ctx, `
-		SELECT DISTINCT tm.tenant_id::text, m.code
+		SELECT tm.tenant_id::text, m.code,
+		       bool_or(tm.enabled AND COALESCE(tm.status, 'active') = 'active'
+		         AND (tm.subscription_type IS DISTINCT FROM 'trial' OR tm.trial_ends_at IS NULL OR tm.trial_ends_at > now()))
 		  FROM tenant_modules tm
 		  JOIN modules m ON m.id = tm.module_id
 		 WHERE tm.tenant_id = ANY($1::uuid[])
-		   AND tm.enabled = true
 		   AND tm.deleted_at IS NULL
 		   AND tm.company_id IS NULL
-		   AND COALESCE(tm.status, 'active') = 'active'
 		   AND m.deleted_at IS NULL
 		   AND COALESCE(m.code, '') <> ''
-		 ORDER BY tm.tenant_id::text, m.code ASC`, tenantIDs)
+		 GROUP BY tm.tenant_id, m.code`, tenantIDs)
 	if err != nil {
 		return out, err
 	}
@@ -346,12 +354,30 @@ func (r *Runtime) listEnabledTenantModulesBatch(ctx context.Context, tenantIDs [
 
 	for rows.Next() {
 		var tid, code string
-		if err := rows.Scan(&tid, &code); err != nil {
+		var on bool
+		if err := rows.Scan(&tid, &code, &on); err != nil {
 			return out, err
 		}
-		out[tid] = append(out[tid], code)
+		stored[tid][pluginkit.PluginIDForModuleCode(code)] = on
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return out, err
+	}
+	manifests := pluginkit.DefaultRegistry().All()
+	for tid, switches := range stored {
+		for _, m := range manifests {
+			on, found := switches[m.ID]
+			if !found {
+				on = pluginkit.ShopModuleEnabledByDefault(m)
+			}
+			if on || pluginkit.IsEssentialShopModule(m) || pluginkit.IsShopProvider(m) {
+				out[tid] = append(out[tid], pluginkit.ModuleCodeFor(m.ID))
+			}
+		}
+		slices.Sort(out[tid])
+		out[tid] = slices.Compact(out[tid])
+	}
+	return out, nil
 }
 
 // ListAllTenants returns a cross-tenant overview for the Pad Platform Owner's
@@ -376,7 +402,6 @@ func (r *Runtime) ListAllTenants(ctx context.Context, limit int) ([]TenantOvervi
 		       t.is_active,
 		       (SELECT count(*) FROM companies c WHERE c.tenant_id = t.id AND c.deleted_at IS NULL AND c.is_active = true),
 		       (SELECT count(*) FROM users u WHERE u.tenant_id = t.id AND u.deleted_at IS NULL AND COALESCE(u.status, 'active') = 'active'),
-		       (SELECT count(DISTINCT tm.module_id) FROM tenant_modules tm WHERE tm.tenant_id = t.id AND tm.enabled = true AND tm.deleted_at IS NULL AND tm.company_id IS NULL AND COALESCE(tm.status, 'active') = 'active'),
 		       t.created_at
 		  FROM tenants t
 		 WHERE t.deleted_at IS NULL
@@ -406,12 +431,26 @@ func (r *Runtime) ListAllTenants(ctx context.Context, limit int) ([]TenantOvervi
 			&row.IsActive,
 			&row.CompanyCount,
 			&row.UserCount,
-			&row.EnabledModules,
 			&row.CreatedAt,
 		); err != nil {
 			return nil, err
 		}
 		out = append(out, row)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows.Close()
+	tenantIDs := make([]string, len(out))
+	for i := range out {
+		tenantIDs[i] = out[i].TenantID
+	}
+	modules, err := r.listEnabledTenantModulesBatch(bctx, tenantIDs)
+	if err != nil {
+		return nil, fmt.Errorf("erp list tenant modules: %w", err)
+	}
+	for i := range out {
+		out[i].EnabledModules = len(modules[out[i].TenantID])
+	}
+	return out, nil
 }

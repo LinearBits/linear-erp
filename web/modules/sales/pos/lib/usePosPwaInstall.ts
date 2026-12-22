@@ -18,7 +18,7 @@ function isStandaloneDisplay(): boolean {
  * Activates the dedicated POS web manifest while the shop terminal is open and
  * exposes a one-click PWA install trigger when the browser offers one.
  */
-export function usePosPwaInstall() {
+export function usePosPwaInstall(tillOpen = false) {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [installed, setInstalled] = useState<boolean>(isStandaloneDisplay);
 
@@ -78,7 +78,7 @@ export function usePosPwaInstall() {
         if (
           parsed.origin === window.location.origin &&
           !parsed.search &&
-          /^\/assets\/.*\.(?:js|mjs|css|wasm)$/.test(parsed.pathname)
+          /^\/assets\/.*\.(?:js|mjs|css|wasm|woff2)$/.test(parsed.pathname)
         ) {
           urls.add(parsed.pathname);
         }
@@ -92,6 +92,8 @@ export function usePosPwaInstall() {
         collect(el.getAttribute('src') ?? el.getAttribute('href'));
       });
     const timer = window.setTimeout(() => {
+      // The sell screen loads in pieces after the PIN: keep every piece that arrived.
+      for (const entry of performance.getEntriesByType?.('resource') ?? []) collect(entry.name);
       void (async () => {
         try {
           const assetCache = await caches.open('linear-learn-lazy-assets-v2');
@@ -110,7 +112,7 @@ export function usePosPwaInstall() {
       })();
     }, 1_500);
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [tillOpen]);
 
   const install = useCallback(async (): Promise<'accepted' | 'dismissed' | 'manual'> => {
     if (!deferredPrompt) return 'manual';

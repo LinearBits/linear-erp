@@ -1,6 +1,5 @@
 import {
   useCallback,
-  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -8,7 +7,14 @@ import {
   type JSX,
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
-import type { LabelData, PageSizeId, Product, ProjectSettings, ResolvedLabel } from '../../types';
+import type {
+  LabelData,
+  PageSizeId,
+  Product,
+  ProjectSettings,
+  ResolvedLabel,
+  SheetConfig,
+} from '../../types';
 import { EmptySheet } from './EmptySheet';
 import { useProjectStore } from '../../store/projectStore';
 import {
@@ -24,15 +30,11 @@ import { useFontsVersion } from '../../hooks/useFontsVersion';
 import { resolveLabel } from '../../lib/labelRender';
 import {
   SLOT_CAP,
-  canPickStartSlot,
-  emptySlots,
   fitZoom,
   formatMm,
-  occupiedSlots,
   pickStartBlockedReason,
   previewPageCount,
   sheetNotices,
-  skippedSlots,
   stepZoom,
   unboundItemCount,
 } from './sheetPreviewModel';

@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -40,7 +41,7 @@ func validateLoyaltyRedemption(ctx context.Context, repo plugincaps.CRUDPort, p 
 	}
 	if account != nil {
 		balance = conv.ToFloat64(account["total_points"])
-		tier = conv.AsString(account["tier"])
+		tier = strings.ToLower(strings.TrimSpace(conv.AsString(account["tier"])))
 	}
 	r := logicinvoke.Resolve(ctx, loyaltyValidateRedemptionLogicKey, map[string]any{
 		"customer_id":      p.CustomerID,

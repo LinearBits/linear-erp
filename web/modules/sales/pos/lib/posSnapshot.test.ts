@@ -5,6 +5,7 @@ import {
   mergePosSnapshotCatalog,
   nextOfflineReceiptNumber,
   readPosSnapshot,
+  replacePosSnapshotCatalog,
   resetPosSnapshotFallbackForTests,
   savePosSnapshotMeta,
   searchSnapshotProducts,
@@ -82,5 +83,52 @@ describe('posSnapshot', () => {
     const second = nextOfflineReceiptNumber('reg-9f8e', 'sale-abc-5678');
     expect(first).toBe('OFF-REG9-0001-1234');
     expect(second).toBe('OFF-REG9-0002-5678');
+  });
+
+  it('keeps every page when several are saved at once', async () => {
+    await Promise.all(
+      Array.from({ length: 20 }, (_, i) =>
+        mergePosSnapshotCatalog(SCOPE, { products: [{ id: `p-${i}`, name: `P${i}` }] }),
+      ),
+    );
+    expect((await readPosSnapshot(SCOPE))?.catalog?.products).toHaveLength(20);
+  });
+
+  it('drops what the shop stopped selling when the whole catalog is read again', async () => {
+    await mergePosSnapshotCatalog(SCOPE, { products: [{ id: 'gone', name: 'Gone' }] });
+    await replacePosSnapshotCatalog(SCOPE, {
+      products: [{ id: 'p-1', name: 'Tea' }],
+      variants: [],
+      categories: [],
+    });
+    const catalog = (await readPosSnapshot(SCOPE))?.catalog;
+    expect(catalog?.products.map((p) => p.id)).toEqual(['p-1']);
+    expect(catalog?.completeAt).toBeTruthy();
+  });
+
+  it('finds a product by any of its codes, a barcode before a SKU', async () => {
+    await replacePosSnapshotCatalog(SCOPE, {
+      products: [
+        { id: 'sku-twin', name: 'Twin', sku: '622100' },
+        { id: 'p-1', name: 'Tea', barcodes: ['622100', '622200'], ean: '622300' },
+        { id: 'p-2', name: 'Rice' },
+      ],
+      variants: [
+        { id: 'v-1', product_id: 'p-2', barcodes: ['777'], scale_number: 42 },
+        { id: 'v-orphan', product_id: 'nope', barcode: '622300' },
+      ],
+      categories: [],
+    });
+    const catalog = (await readPosSnapshot(SCOPE))?.catalog;
+    const found = (code: string) => {
+      const hit = lookupSnapshotBarcode(catalog, code);
+      return hit && [hit.product.id, hit.variant?.id];
+    };
+    expect(found('622100')).toEqual(['p-1', undefined]);
+    expect(found('622300')).toEqual(['p-1', undefined]);
+    expect(found('777')).toEqual(['p-2', 'v-1']);
+    expect(found('42')).toEqual(['p-2', 'v-1']);
+    expect(found('999')).toBeNull();
+    expect(searchSnapshotProducts(catalog, '6222').map((p) => p.id)).toEqual(['p-1']);
   });
 });

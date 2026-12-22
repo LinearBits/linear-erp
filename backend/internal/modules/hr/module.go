@@ -13,6 +13,7 @@ type HRModule struct {
 	// identity serves the employees linked to user accounts (hr.accounts,
 	// hr.till_staff).
 	identity *identity.Port
+	crud     plugincaps.CRUDPort
 	pluginkit.NoOpMethods
 }
 
@@ -30,6 +31,7 @@ func init() {
 		}
 		mod := NewModule(svc)
 		mod.identity = identity.New(deps.DB)
+		mod.crud = deps.CRUD
 		return mod
 	})
 }

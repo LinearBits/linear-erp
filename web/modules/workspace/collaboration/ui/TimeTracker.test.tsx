@@ -8,6 +8,7 @@ import { resetErpResourcesForTests } from '@erp-platform/api/useErpResource';
 import { TimeTracker } from './TimeTracker';
 
 vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpBootstrap: () => ({ data: undefined }),
   useErpCan: () => () => true,
 }));
 vi.mock('@erp-platform/api/client', () => ({

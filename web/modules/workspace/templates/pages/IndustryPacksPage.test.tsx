@@ -200,7 +200,7 @@ describe('IndustryPacksPage', () => {
     await waitFor(() =>
       expect(request).toHaveBeenCalledWith('/api/v1/plugins/packs/pack.retail/apply', {
         method: 'POST',
-        body: {},
+        body: { language: 'en' },
       }),
     );
     const results = await screen.findByRole('region', { name: 'Created' });
