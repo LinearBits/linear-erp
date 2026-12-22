@@ -109,6 +109,18 @@ func pgKVCountInWindow(ctx context.Context, db platformdb.Pool, key string, wind
 	return count, err
 }
 
+// pgKVUncount takes one off a pgKVCountInWindow count still in its window. A
+// count back at zero ends the window, so the next one starts a full window.
+func pgKVUncount(ctx context.Context, db platformdb.Pool, key string) error {
+	_, err := db.Exec(kvCtx(ctx), `
+		UPDATE pos_ephemeral_kv
+		   SET value = jsonb_build_object('n', (value->>'n')::bigint - 1),
+		       expires_at = CASE WHEN (value->>'n')::bigint = 1 THEN NOW() ELSE expires_at END,
+		       updated_at = NOW()
+		 WHERE key = $1 AND expires_at > NOW() AND COALESCE((value->>'n')::bigint, 0) > 0`, key)
+	return err
+}
+
 func (ls *RedisLinkStore) pgPut(ctx context.Context, link *types.PendingLink, ttl time.Duration) error {
 	data, err := json.Marshal(link)
 	if err != nil {

@@ -118,3 +118,75 @@ func TestCashierLogin_QuickPinDisabledWithoutKey(t *testing.T) {
 		t.Fatal("expected error when quick PIN key is unset")
 	}
 }
+
+// A PIN-only sign-in proves nothing about the wrong PINs typed before it. When
+// it cleared the till's count, a cashier could guess, sign in with their own
+// PIN and guess again without end.
+func TestCashierLogin_QuickPinSuccessKeepsEarlierWrongGuesses(t *testing.T) {
+	svc, mr := newServiceForTest(t)
+	defer mr.Close()
+	signIn := quickPinTill(t, svc)
+
+	for i := 1; i < maxAttemptsBeforeLk; i++ {
+		if err := signIn("9999"); err == nil || errors.Is(err, types.ErrLockedOut) {
+			t.Fatalf("wrong PIN %d: got %v, want a refused PIN", i, err)
+		}
+	}
+	if err := signIn("4821"); err != nil {
+		t.Fatalf("own PIN under the limit: %v", err)
+	}
+	if err := signIn("9999"); err == nil || errors.Is(err, types.ErrLockedOut) {
+		t.Fatalf("last wrong PIN under the limit: got %v, want a refused PIN", err)
+	}
+	if err := signIn("9999"); !errors.Is(err, types.ErrLockedOut) {
+		t.Fatalf("wrong PIN past the limit: got %v, want the till locked out", err)
+	}
+	if err := signIn("4821"); !errors.Is(err, types.ErrLockedOut) {
+		t.Fatalf("own PIN on a locked till: got %v, want the till locked out", err)
+	}
+}
+
+// Staff change all day at a shared till: right PINs must not use up its limit.
+func TestCashierLogin_QuickPinSuccessesDoNotLockTheTill(t *testing.T) {
+	svc, mr := newServiceForTest(t)
+	defer mr.Close()
+	signIn := quickPinTill(t, svc)
+
+	for i := 1; i <= 3*maxAttemptsBeforeLk; i++ {
+		if err := signIn("4821"); err != nil {
+			t.Fatalf("sign-in %d: %v", i, err)
+		}
+	}
+}
+
+// quickPinTill pairs a till where cashier-1 holds PIN 4821 and returns a
+// PIN-only sign-in at it.
+func quickPinTill(t *testing.T, svc *service) func(pin string) error {
+	t.Helper()
+	svc.pinFingerprintKey = secretbox.DeriveKey([]byte("0123456789abcdef0123456789abcdef"), platformidentity.PINFingerprintPurpose)
+	pinHash, err := bcrypt.GenerateFromPassword([]byte("4821"), bcrypt.MinCost)
+	if err != nil {
+		t.Fatalf("hash pin: %v", err)
+	}
+	fp := platformidentity.PINFingerprint(svc.pinFingerprintKey, testTenantID, "4821")
+	svc.store.Staff = func(context.Context) (plugincaps.HRTillStaffPort, bool, error) {
+		return &quickPinStaffFake{byFP: map[string]string{testTenantID + "|" + testCompanyID + "|" + fp: "cashier-1"}}, true, nil
+	}
+	svc.loadPin = func(_ context.Context, tenantID, _, userID string) (*types.PinRecord, error) {
+		if userID != "cashier-1" {
+			return nil, nil
+		}
+		return &types.PinRecord{UserID: userID, EmployeeID: "emp-1", TenantID: tenantID, RoleTier: "cashier", PinHash: string(pinHash)}, nil
+	}
+	bind, err := svc.BindDevice(adminCtx(), testTenantID, "admin-1", types.BindDeviceRequest{
+		RegisterID: "reg-1",
+		CompanyID:  testCompanyID,
+	}, "127.0.0.1")
+	if err != nil {
+		t.Fatalf("bind device: %v", err)
+	}
+	return func(pin string) error {
+		_, err := svc.CashierLogin(context.Background(), types.CashierLoginRequest{DeviceToken: bind.DeviceToken, PIN: pin}, "127.0.0.1")
+		return err
+	}
+}
