@@ -35,6 +35,7 @@ var standardChart = []standardAccount{
 	{"2160", "Commissions Payable", "liability", "commissions_payable", true},
 	{"2170", "Employee Reimbursements Payable", "liability", "employee_payable", true},
 	{"2200", "Sales Tax Payable", "liability", "tax_payable", true},
+	{"2210", "Tax Due on Filed Returns", "liability", "tax_settlement", true},
 	{"2300", "Unearned Revenue", "liability", "current_liability", false},
 	{"2350", "Gift Card Liability", "liability", "gift_card_liability", true},
 	{"2360", "Customer Credit Liability", "liability", "customer_credit_liability", true},

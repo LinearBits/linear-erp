@@ -83,6 +83,9 @@ export interface CloseInputs {
   /** Active depreciation schedules, and the last month depreciation was posted for (`YYYY-MM`). */
   readonly activeSchedules?: number | undefined;
   readonly lastDepreciationMonth?: string | undefined;
+  /** Filed tax returns with tax still to pay by the period end, and what is left on them. */
+  readonly unpaidTaxReturns?: number | undefined;
+  readonly unpaidTax?: string | undefined;
   readonly links: {
     readonly journals: string;
     readonly saleJournals: string;
@@ -90,6 +93,7 @@ export interface CloseInputs {
     readonly trialBalance: string;
     readonly subledger: string;
     readonly depreciation: string;
+    readonly tax: string;
     readonly bank: string;
   };
 }
@@ -234,6 +238,27 @@ export function closeChecklist(input: CloseInputs): CloseCheck[] {
             detail: `${countOf(input.activeSchedules, 'asset depreciates', 'assets depreciate')}, but depreciation is posted only through ${posted || 'no month yet'}. Run depreciation for ${due}.`,
             state: 'warn',
             to: links.depreciation,
+          },
+    );
+  }
+
+  if (input.unpaidTaxReturns !== undefined) {
+    checks.push(
+      input.unpaidTaxReturns > 0
+        ? {
+            key: 'tax',
+            title: 'Unpaid tax returns',
+            detail: `${countOf(input.unpaidTaxReturns, 'filed return has', 'filed returns have')} ${input.unpaidTax ?? 'tax'} left to pay. Record the payment if you have made it; otherwise it stays in the books as owed.`,
+            state: 'warn',
+            to: links.tax,
+            count: input.unpaidTaxReturns,
+          }
+        : {
+            key: 'tax',
+            title: 'Unpaid tax returns',
+            detail: 'No filed return was due by the period end and is still unpaid.',
+            state: 'ok',
+            to: links.tax,
           },
     );
   }

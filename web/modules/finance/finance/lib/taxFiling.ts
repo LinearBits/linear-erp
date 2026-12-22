@@ -41,6 +41,11 @@ export interface TaxReturn {
   readonly period_end?: string | undefined;
   readonly net_tax?: number | string | undefined;
   readonly status?: string | undefined;
+  /** What filing booked and payments cleared (see `taxDue`). */
+  readonly amount_due?: number | string | null | undefined;
+  readonly amount_paid?: number | string | null | undefined;
+  readonly due_date?: string | null | undefined;
+  readonly submitted_at?: string | null | undefined;
 }
 
 export interface FilingPeriod {

@@ -2,18 +2,14 @@ package service
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
 	"time"
-
-	"github.com/google/uuid"
 
 	financedomain "github.com/LinearBits/linear-erp/internal/modules/finance/domain"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
-	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 // fiscalPeriodOverrideResource/Action is the finance-admin permission that
@@ -100,29 +96,12 @@ func (s *DefaultService) recordClosedPeriodOverride(ctx context.Context, tenantI
 	day := postingDateParam(postingDate)
 	logging.LogAuditTrail(ctx, "finance.fiscal_period.closed_period_override", "FiscalPeriod",
 		periodID, "post_into_closed_period", slog.String("posting_date", day))
-	actor := tenant.FromContext(ctx).UserID
-	if actor == "" {
-		actor = "system"
-	}
-	if _, err := s.Repo().Create(ctx, "AuditLog", map[string]any{
-		"id":          uuid.NewString(),
-		"tenant_id":   tenantID,
-		"company_id":  companyID,
-		"entity_type": "FiscalPeriod",
-		"entity_id":   periodID,
-		"action":      "post_into_closed_period",
-		"actor_id":    actor,
-		"metadata": map[string]any{
-			"posting_date":  day,
-			"period_name":   crud.Stringify(out["period_name"]),
-			"period_status": crud.Stringify(out["period_status"]),
-			"reason":        crud.Stringify(out["reason"]),
-		},
-		"created_at": time.Now(),
-	}); err != nil {
-		return fmt.Errorf("record closed fiscal period override: %w", err)
-	}
-	return nil
+	return s.recordAudit(ctx, tenantID, companyID, "FiscalPeriod", periodID, "post_into_closed_period", map[string]any{
+		"posting_date":  day,
+		"period_name":   crud.Stringify(out["period_name"]),
+		"period_status": crud.Stringify(out["period_status"]),
+		"reason":        crud.Stringify(out["reason"]),
+	})
 }
 
 // reversalPostingDate is the day the reversal journal of a void is dated: the

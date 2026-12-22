@@ -151,6 +151,26 @@ func (m *mockFinanceService) GetPostingAccounts(context.Context, map[string]any)
 func (m *mockFinanceService) SetPostingAccount(context.Context, financetypes.SetPostingAccountRequest) (map[string]any, error) {
 	return nil, nil
 }
+func (m *mockFinanceService) SubmitTaxReport(context.Context, financetypes.TaxReportRequest) (map[string]any, error) {
+	return nil, nil
+}
+
+func (m *mockFinanceService) ApproveTaxReport(context.Context, financetypes.TaxReportRequest) (map[string]any, error) {
+	return nil, nil
+}
+
+func (m *mockFinanceService) ReopenTaxReport(context.Context, financetypes.ReopenTaxReportRequest) (map[string]any, error) {
+	return nil, nil
+}
+
+func (m *mockFinanceService) PayTaxReturn(context.Context, financetypes.PayTaxReturnRequest) (*financetypes.TaxPaymentResult, error) {
+	return nil, nil
+}
+
+func (m *mockFinanceService) ReverseTaxPayment(context.Context, financetypes.ReverseTaxPaymentRequest) (*financetypes.TaxPaymentResult, error) {
+	return nil, nil
+}
+
 func (m *mockFinanceService) RecognizeDueRevenue(context.Context, string, string, time.Time) (int, error) {
 	return 0, nil
 }

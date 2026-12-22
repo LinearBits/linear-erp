@@ -43,6 +43,7 @@ const LINKS: CloseInputs['links'] = {
   trialBalance: '/t',
   subledger: '/r',
   depreciation: '/d',
+  tax: '/x',
   bank: '/b',
 };
 

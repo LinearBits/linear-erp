@@ -27,6 +27,8 @@ var parentPermissionResources = map[string][]string{
 	"payrollleaveday":         {"payrollrun"},
 	"payrollliability":        {"payrollrun"},
 	"payrollremittance":       {"payrollrun"},
+	// Payments of a tax return are recorded and listed with the returns.
+	"taxpayment": {"taxreport"},
 	// Budget lines are maintained under their budget.
 	"budgetline": {"budget"},
 	// An article's saved versions are its history, kept under the article.

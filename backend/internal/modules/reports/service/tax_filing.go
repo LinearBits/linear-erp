@@ -25,17 +25,18 @@ type GenerateTaxReportRequest struct {
 	ReportType  string `json:"report_type"`
 	PeriodStart string `json:"period_start"`
 	PeriodEnd   string `json:"period_end"`
-}
-
-// TaxReportRequest names a tax return (submitTaxReport, approveTaxReport).
-type TaxReportRequest struct {
-	ID string `json:"id"`
+	// DueDate is the day the tax authority wants the return paid, optional.
+	// Left out when a draft is generated again, the draft keeps its own.
+	DueDate string `json:"due_date"`
 }
 
 // GenerateTaxReport computes a tax return for a period from the ledger (the
 // tax summary) and saves it as a draft TaxReport; generating again replaces a
 // draft's figures. A period already submitted or approved is not generated
-// again. The figures are never typed in.
+// again. The figures are never typed in. What the return declares is the
+// period's own tax plus the tax posted into earlier filed periods since they
+// were filed (see earlierPeriodAdjustments). Finance files, settles and pays
+// the return (submitTaxReport, payTaxReturn).
 func (s *DefaultReportService) GenerateTaxReport(ctx context.Context, req GenerateTaxReportRequest) (map[string]any, error) {
 	reportType := strings.TrimSpace(req.ReportType)
 	if !taxReportTypes[reportType] {
@@ -48,6 +49,13 @@ func (s *DefaultReportService) GenerateTaxReport(ctx context.Context, req Genera
 	end, err := time.Parse("2006-01-02", strings.TrimSpace(req.PeriodEnd))
 	if err != nil || end.Before(start) {
 		return nil, apperr.Validation("period_end must be a YYYY-MM-DD date on or after period_start")
+	}
+	dueDate := strings.TrimSpace(req.DueDate)
+	if dueDate != "" {
+		due, err := time.Parse(time.DateOnly, dueDate)
+		if err != nil || due.Before(end) {
+			return nil, apperr.Validation("due_date must be a YYYY-MM-DD date on or after period_end")
+		}
 	}
 	resolved, err := tenant.ResolveScope(ctx, "", "")
 	if err != nil {
@@ -77,6 +85,13 @@ func (s *DefaultReportService) GenerateTaxReport(ctx context.Context, req Genera
 		if err != nil {
 			return err
 		}
+		decimals := s.companyDecimals(txCtx, resolved.CompanyID)
+		adjustOutput, adjustInput, err := s.earlierPeriodAdjustments(txCtx, resolved, start, decimals)
+		if err != nil {
+			return err
+		}
+		outputDue := money.Round(summary.OutputTaxCollected+adjustOutput, decimals)
+		inputDue := money.Round(summary.InputTaxPaid+adjustInput, decimals)
 		figures := map[string]any{
 			"total_sales":     summary.TotalRevenue,
 			"taxable_sales":   summary.TaxableSales,
@@ -84,6 +99,15 @@ func (s *DefaultReportService) GenerateTaxReport(ctx context.Context, req Genera
 			"total_purchases": money.Round(summary.TaxablePurchases+summary.ExemptPurchases, money.MaxDecimals),
 			"tax_paid":        summary.InputTaxPaid,
 			"net_tax":         summary.NetTaxLiability,
+
+			"adjustment_output_tax": adjustOutput,
+			"adjustment_input_tax":  adjustInput,
+			"output_tax_due":        outputDue,
+			"input_tax_due":         inputDue,
+			"amount_due":            money.Round(outputDue-inputDue, decimals),
+		}
+		if dueDate != "" {
+			figures["due_date"] = dueDate
 		}
 		if len(rows) == 1 {
 			out, err = s.repo.Update(txCtx, "TaxReport", crud.Stringify(rows[0]["id"]), figures)
@@ -108,51 +132,4 @@ func (s *DefaultReportService) GenerateTaxReport(ctx context.Context, req Genera
 		return nil, err
 	}
 	return out, nil
-}
-
-// SubmitTaxReport marks a draft return as filed; its figures are final.
-func (s *DefaultReportService) SubmitTaxReport(ctx context.Context, req TaxReportRequest) (map[string]any, error) {
-	return s.moveTaxReport(ctx, req.ID, "draft", "submitted")
-}
-
-// ApproveTaxReport records that a filed return was accepted.
-func (s *DefaultReportService) ApproveTaxReport(ctx context.Context, req TaxReportRequest) (map[string]any, error) {
-	return s.moveTaxReport(ctx, req.ID, "submitted", "approved")
-}
-
-func (s *DefaultReportService) moveTaxReport(ctx context.Context, id, from, to string) (map[string]any, error) {
-	id = strings.TrimSpace(id)
-	if id == "" {
-		return nil, apperr.Validation("id is required")
-	}
-	resolved, err := tenant.ResolveScope(ctx, "", "")
-	if err != nil {
-		return nil, err
-	}
-	var out map[string]any
-	err = s.withTx(ctx, func(txCtx context.Context) error {
-		rows, _, err := s.repo.ListForUpdate(txCtx, "TaxReport", map[string]any{
-			"id": id, "tenant_id": resolved.TenantID, "company_id": resolved.CompanyID, "__skip_total": true,
-		}, 1, 0)
-		if err != nil {
-			return err
-		}
-		if len(rows) == 0 {
-			return apperr.NotFound("TaxReport", id)
-		}
-		if status := strings.ToLower(crud.Stringify(rows[0]["status"])); status != from {
-			return apperr.Conflict(fmt.Sprintf("only a %s tax report can become %s (it is %s)", from, to, status))
-		}
-		out, err = s.repo.Update(txCtx, "TaxReport", id, map[string]any{"status": to})
-		return err
-	})
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-// withTx runs fn in a transaction.
-func (s *DefaultReportService) withTx(ctx context.Context, fn func(context.Context) error) error {
-	return s.deps.TxMgr.WithTx(ctx, func(txCtx context.Context, _ db.Tx) error { return fn(txCtx) })
 }

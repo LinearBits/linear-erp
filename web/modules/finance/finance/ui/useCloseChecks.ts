@@ -3,11 +3,14 @@ import { erpModulePath } from '@erp/erpPaths';
 import { areBackendCodesEnabled } from '@linearbits/sdk';
 import { callErpFunction, listEntities, type EntityPage } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
-import { useErpBootstrap, useErpCan } from '@erp/hooks/useErpSession';
+import { useErpBootstrap, useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
+import { collectPages } from '@erp/kit/collectPages';
+import { formatMoney } from '@erp/kit/format';
 import { countPeriodExpenses } from '../lib/expenseReads';
 import { financePath, trialBalancePath } from '../lib/links';
 import { closeChecklist, type FiscalPeriodRow } from '../lib/periodClose';
 import { num, type TrialBalance } from '../lib/statements';
+import { TAX_DUE_FIELDS, taxDueRows, taxDueTotals, type TaxDueReturn } from '../lib/taxDue';
 import { useStatement } from './useStatement';
 
 interface PendingSaleJournals {
@@ -27,11 +30,12 @@ interface OpenExpenses {
 /**
  * Everything the close checklist of a fiscal period reads (unposted journals,
  * till sales waiting to post, open expenses, the trial balance, the
- * subledgers, depreciation), and the checks it makes of them. `readTimes`
+ * subledgers, depreciation, unpaid tax), and the checks it makes of them. `readTimes`
  * holds when each read the viewer may run last succeeded, for "Updated …".
  */
 export function useCloseChecks(period: FiscalPeriodRow | null | undefined, today: string) {
   const can = useErpCan();
+  const currency = useErpCurrency();
   const enabledModules = useErpBootstrap().data?.enabledModules;
   const assetsOn = areBackendCodesEnabled(['assets'], enabledModules);
   const start = period?.start ?? '';
@@ -102,8 +106,31 @@ export function useCloseChecks(period: FiscalPeriodRow | null | undefined, today
       }),
   );
 
+  const canTax = can('taxreport:view');
+  const filedReturns = useErpResource<readonly TaxDueReturn[]>(
+    period && canTax ? 'entity:TaxReport:close-tax-due' : null,
+    async (signal) => {
+      const result = await collectPages((page, size) =>
+        listEntities('TaxReport', {
+          filter: { status: { $in: ['submitted', 'approved'] } },
+          sort: '-period_end',
+          page,
+          size,
+          fields: [...TAX_DUE_FIELDS],
+          signal,
+        }),
+      );
+      if (result.truncated) throw new Error('Only part of the filed returns loaded.');
+      return result.items as unknown as readonly TaxDueReturn[];
+    },
+  );
+
   const checks = useMemo(() => {
     if (!period) return [];
+    const unpaidTax = taxDueRows(filedReturns.data ?? [], today).filter(
+      ({ due, taxReturn }) =>
+        !due.refund && (taxReturn.due_date || taxReturn.period_end || '').slice(0, 10) <= end,
+    );
     return closeChecklist({
       period,
       today,
@@ -123,6 +150,8 @@ export function useCloseChecks(period: FiscalPeriodRow | null | undefined, today
       lastDepreciationMonth: lastDepreciation.data
         ? String(lastDepreciation.data.items[0]?.['entry_date'] ?? '').slice(0, 7)
         : undefined,
+      unpaidTaxReturns: filedReturns.data ? unpaidTax.length : undefined,
+      unpaidTax: formatMoney(taxDueTotals(unpaidTax).toPay, currency),
       links: {
         journals: financePath('journals', { status: 'draft' }),
         saleJournals: financePath('journals'),
@@ -130,6 +159,7 @@ export function useCloseChecks(period: FiscalPeriodRow | null | undefined, today
         trialBalance: trialBalancePath('', end),
         subledger: financePath('receivables'),
         depreciation: erpModulePath('assets'),
+        tax: financePath('tax-compliance'),
         bank: financePath('bank-reconciliation', { from: start, to: end }),
       },
     });
@@ -143,6 +173,8 @@ export function useCloseChecks(period: FiscalPeriodRow | null | undefined, today
     subledger.data,
     schedules.data,
     lastDepreciation.data,
+    filedReturns.data,
+    currency,
     start,
     end,
   ]);
@@ -155,6 +187,7 @@ export function useCloseChecks(period: FiscalPeriodRow | null | undefined, today
     subledger.reload();
     schedules.reload();
     lastDepreciation.reload();
+    filedReturns.reload();
   };
 
   return {
@@ -169,6 +202,7 @@ export function useCloseChecks(period: FiscalPeriodRow | null | undefined, today
       ...(can('depreciationschedule:view')
         ? [schedules.updatedAt, lastDepreciation.updatedAt]
         : []),
+      ...(period && canTax ? [filedReturns.updatedAt] : []),
     ],
     reload,
   } as const;

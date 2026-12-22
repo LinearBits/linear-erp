@@ -28,7 +28,7 @@ var reportsManifest = pluginkit.New("reports").
 		pluginkit.Capability(plugincaps.CapFinanceLookup),
 		pluginkit.Capability(plugincaps.CapInventoryLookup),
 	).
-	PermSet("taxreport", "view", "create", "edit").
+	PermSet("taxreport", "view", "create").
 	Functions(
 		"getTrialBalance",
 		"getBalanceSheet",
@@ -47,8 +47,6 @@ var reportsManifest = pluginkit.New("reports").
 		"getBudgetVsActual",
 		"getTaxSummary",
 		"generateTaxReport",
-		"submitTaxReport",
-		"approveTaxReport",
 	).
 	Build()
 

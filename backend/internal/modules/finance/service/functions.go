@@ -141,6 +141,18 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 	functions.RegisterTyped(registry, "refundCredit", svc.RefundCredit,
 		functions.WithPermission("payment", plugincaps.ActionCreate))
 	// What deferred invoices still owe as service and what was recognised.
+	// Tax returns: reports generates them, finance files and pays them.
+	// Recording the money also needs payment:create, taking it back payment:edit.
+	functions.RegisterTyped(registry, "submitTaxReport", svc.SubmitTaxReport,
+		functions.WithPermission("taxreport", plugincaps.ActionEdit))
+	functions.RegisterTyped(registry, "approveTaxReport", svc.ApproveTaxReport,
+		functions.WithPermission("taxreport", plugincaps.ActionEdit))
+	functions.RegisterTyped(registry, "reopenTaxReport", svc.ReopenTaxReport,
+		functions.WithPermission("taxreport", plugincaps.ActionEdit))
+	functions.RegisterTyped(registry, "payTaxReturn", svc.PayTaxReturn,
+		functions.WithPermission("taxreport", plugincaps.ActionEdit))
+	functions.RegisterTyped(registry, "reverseTaxPayment", svc.ReverseTaxPayment,
+		functions.WithPermission("taxreport", plugincaps.ActionEdit))
 	functions.RegisterTyped(registry, "getRevenueSchedule", svc.GetRevenueSchedule,
 		functions.WithPermission("invoice", plugincaps.ActionView), functions.WithReadOnly())
 	functions.RegisterTyped(registry, "revalueForeignCurrency", svc.RevalueForeignCurrency,

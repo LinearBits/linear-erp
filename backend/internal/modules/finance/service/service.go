@@ -78,6 +78,13 @@ type Service interface {
 	PostingAccounts(ctx context.Context, tenantID, companyID string, refs []string) (map[string]string, error)
 	GetPostingAccounts(ctx context.Context, payload map[string]any) (map[string]any, error)
 	SetPostingAccount(ctx context.Context, req types.SetPostingAccountRequest) (map[string]any, error)
+	// Tax returns: filing settles the tax a return declares, payments and
+	// refunds clear what is due (reports generates the returns).
+	SubmitTaxReport(ctx context.Context, req types.TaxReportRequest) (map[string]any, error)
+	ApproveTaxReport(ctx context.Context, req types.TaxReportRequest) (map[string]any, error)
+	ReopenTaxReport(ctx context.Context, req types.ReopenTaxReportRequest) (map[string]any, error)
+	PayTaxReturn(ctx context.Context, req types.PayTaxReturnRequest) (*types.TaxPaymentResult, error)
+	ReverseTaxPayment(ctx context.Context, req types.ReverseTaxPaymentRequest) (*types.TaxPaymentResult, error)
 	// Revenue spread over a service period: the recognition job's run for
 	// one company, and a schedule read.
 	RecognizeDueRevenue(ctx context.Context, tenantID, companyID string, now time.Time) (int, error)

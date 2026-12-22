@@ -34,6 +34,7 @@ import {
   exchangeRatesSurface,
   fiscalPeriodsSurface,
   taxEntriesSurface,
+  taxPaymentsSurface,
   taxReturnsSurface,
 } from './setupSurfaces';
 
@@ -255,6 +256,7 @@ export default defineModule({
     exchangeRatesSurface,
     fiscalPeriodsSurface,
     taxReturnsSurface,
+    taxPaymentsSurface,
     taxEntriesSurface,
   ],
 });
