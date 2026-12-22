@@ -180,6 +180,15 @@ type ProductImportItem struct {
 	WarehouseID     string             `json:"warehouse_id,omitempty"`
 	WarehouseName   string             `json:"warehouse_name,omitempty"`
 	StockByLocation map[string]float64 `json:"stock_by_location,omitempty"`
+	SupplierID      string             `json:"supplier_id,omitempty"`
+	// SupplierName is the supplier's name or code.
+	SupplierName       string   `json:"supplier_name,omitempty"`
+	LeadTimeDays       *float64 `json:"lead_time_days,omitempty"`
+	ReorderQuantity    *float64 `json:"reorder_quantity,omitempty"`
+	MaxStockLevel      *float64 `json:"max_stock_level,omitempty"`
+	TrackSerialNumbers *bool    `json:"track_serial_numbers,omitempty"`
+	TrackBatches       *bool    `json:"track_batches,omitempty"`
+	AllowNegativeStock *bool    `json:"allow_negative_stock,omitempty"`
 }
 
 // ImportProductsRequest uploads products in bulk with optional SKU upsert,

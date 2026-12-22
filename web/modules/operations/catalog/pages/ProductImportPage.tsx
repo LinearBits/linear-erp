@@ -12,7 +12,7 @@ import {
   useToast,
 } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
-import { formatCount } from '@erp/kit/format';
+import { countOf, formatCount } from '@erp/kit/format';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { ButtonLink } from '@erp/components/ButtonLink';
@@ -27,6 +27,7 @@ import {
   parseXlsxTable,
   PRODUCT_IMPORT_FIELDS,
   PRODUCT_TEMPLATE_CSV,
+  unreadableCells,
   type ProductImportFieldKey,
   type ProductImportResult,
   type ProductImportRowOutcome,
@@ -110,6 +111,10 @@ export default function ProductImportPage() {
     [headers, rows, mapping],
   );
   const hasNameColumn = mapping.includes('name');
+  const unreadable = useMemo(
+    () => unreadableCells(headers, rows, mapping),
+    [headers, rows, mapping],
+  );
 
   const runImport = async (dryRun: boolean) => {
     if (busy || items.length === 0) return;
@@ -295,6 +300,14 @@ export default function ProductImportPage() {
                   description="Choose which column holds the product name before validating or importing."
                 />
               )}
+              {unreadable.length > 0 && (
+                <Notice
+                  badge="Fix first"
+                  badgeTone="warning"
+                  title={`${countOf(unreadable.length, 'cell')} cannot be read`}
+                  description={`${unreadable.slice(0, 5).join(' ')}${unreadable.length > 5 ? ` And ${unreadable.length - 5} more.` : ''}`}
+                />
+              )}
               <ErpGrid min="13rem">
                 {headers.map((header, idx) => {
                   const locCol = locationStockColumnOf(header);
@@ -337,7 +350,7 @@ export default function ProductImportPage() {
                 <Btn
                   variant="quiet"
                   icon={<Play className="size-3.5" />}
-                  disabled={busy || !hasNameColumn || items.length === 0}
+                  disabled={busy || !hasNameColumn || items.length === 0 || unreadable.length > 0}
                   loading={busy}
                   onClick={() => void runImport(true)}
                 >
@@ -346,7 +359,7 @@ export default function ProductImportPage() {
                 <Btn
                   variant="primary"
                   icon={<Upload className="size-3.5" />}
-                  disabled={busy || !hasNameColumn || items.length === 0}
+                  disabled={busy || !hasNameColumn || items.length === 0 || unreadable.length > 0}
                   loading={busy}
                   onClick={() => void runImport(false)}
                 >

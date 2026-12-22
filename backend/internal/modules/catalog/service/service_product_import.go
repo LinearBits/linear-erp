@@ -68,6 +68,11 @@ func (s *DefaultService) ImportProducts(
 		return nil, err
 	}
 
+	suppliers, err := s.loadSupplierIndex(ctx, resolved.TenantID, resolved.CompanyID, req.Products)
+	if err != nil {
+		return nil, err
+	}
+
 	needsStock := strings.TrimSpace(req.DefaultWarehouseID) != ""
 	for _, item := range req.Products {
 		if (item.InitialStock != nil && *item.InitialStock > 0) || len(item.StockByLocation) > 0 ||
@@ -113,7 +118,11 @@ func (s *DefaultService) ImportProducts(
 			Name: strings.TrimSpace(raw.Name),
 		}
 
-		if errMsg := validateProductImportItem(raw); errMsg != "" {
+		errMsg := validateProductImportItem(raw)
+		if errMsg == "" {
+			errMsg = checkImportBuying(&raw, suppliers)
+		}
+		if errMsg != "" {
 			outcome.Action = "error"
 			outcome.Error = errMsg
 			result.Failed++
@@ -486,6 +495,7 @@ func buildProductImportPayload(item types.ProductImportItem, companyID, category
 	if item.ReorderLevel != nil {
 		payload["reorder_level"] = *item.ReorderLevel
 	}
+	addImportBuying(payload, item)
 	if img := strings.TrimSpace(item.ImageURL); img != "" {
 		payload["image_url"] = img
 	}

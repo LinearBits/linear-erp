@@ -12,6 +12,13 @@ export type ProductImportFieldKey =
   | 'warehouse_name'
   | 'unit_of_measure'
   | 'reorder_level'
+  | 'reorder_quantity'
+  | 'max_stock_level'
+  | 'supplier_name'
+  | 'lead_time_days'
+  | 'track_serial_numbers'
+  | 'track_batches'
+  | 'allow_negative_stock'
   | 'image_url'
   | 'description';
 
@@ -32,6 +39,13 @@ export const PRODUCT_IMPORT_FIELDS: readonly ProductImportFieldOption[] = [
   { key: 'warehouse_name', label: 'Location / Warehouse' },
   { key: 'unit_of_measure', label: 'Unit of measure' },
   { key: 'reorder_level', label: 'Reorder level' },
+  { key: 'reorder_quantity', label: 'Reorder quantity' },
+  { key: 'max_stock_level', label: 'Most to keep' },
+  { key: 'supplier_name', label: 'Supplier name or code' },
+  { key: 'lead_time_days', label: 'Lead time in days' },
+  { key: 'track_serial_numbers', label: 'Track serial numbers (yes/no)' },
+  { key: 'track_batches', label: 'Track batches (yes/no)' },
+  { key: 'allow_negative_stock', label: 'Sell when out of stock (yes/no)' },
   { key: 'image_url', label: 'Image URL' },
   { key: 'description', label: 'Description' },
 ];
@@ -48,6 +62,13 @@ export interface ProductImportItemPayload {
   readonly stock_by_location?: Readonly<Record<string, number>>;
   readonly unit_of_measure?: string;
   readonly reorder_level?: number;
+  readonly reorder_quantity?: number;
+  readonly max_stock_level?: number;
+  readonly supplier_name?: string;
+  readonly lead_time_days?: number;
+  readonly track_serial_numbers?: boolean;
+  readonly track_batches?: boolean;
+  readonly allow_negative_stock?: boolean;
   readonly image_url?: string;
   readonly description?: string;
 }
@@ -77,10 +98,10 @@ export interface ProductImportResult {
 }
 
 export const PRODUCT_TEMPLATE_CSV = [
-  'name,sku,barcode,category,price,cost_price,initial_stock,location,unit,reorder_level,image_url',
-  'Arabica Espresso Beans 1kg,COF-ESP-001,6220001000011,Beverages,24.50,14.00,40,Main Store,bag,10,',
-  'Cold Brew Bottle 330ml,COF-CB-002,6220001000028,Beverages,4.75,2.10,120,Main Store,bottle,24,',
-  'Ceramic Pour-Over Dripper,EQP-DRP-003,6220001000035,Equipment,38.00,19.50,15,Main Store,piece,5,',
+  'name,sku,barcode,category,price,cost_price,initial_stock,location,unit,reorder_level,reorder_quantity,lead_time_days,image_url',
+  'Arabica Espresso Beans 1kg,COF-ESP-001,6220001000011,Beverages,24.50,14.00,40,Main Store,bag,10,40,7,',
+  'Cold Brew Bottle 330ml,COF-CB-002,6220001000028,Beverages,4.75,2.10,120,Main Store,bottle,24,120,3,',
+  'Ceramic Pour-Over Dripper,EQP-DRP-003,6220001000035,Equipment,38.00,19.50,15,Main Store,piece,5,10,21,',
 ].join('\n');
 
 const HEADER_ALIASES: Readonly<Record<string, ProductImportFieldKey>> = {
@@ -125,6 +146,23 @@ const HEADER_ALIASES: Readonly<Record<string, ProductImportFieldKey>> = {
   reorder: 'reorder_level',
   reorderlevel: 'reorder_level',
   minstock: 'reorder_level',
+  reorderqty: 'reorder_quantity',
+  reorderquantity: 'reorder_quantity',
+  maxstock: 'max_stock_level',
+  maxstocklevel: 'max_stock_level',
+  maximumstock: 'max_stock_level',
+  supplier: 'supplier_name',
+  suppliername: 'supplier_name',
+  suppliercode: 'supplier_name',
+  vendor: 'supplier_name',
+  leadtime: 'lead_time_days',
+  leadtimedays: 'lead_time_days',
+  serialtracked: 'track_serial_numbers',
+  trackserials: 'track_serial_numbers',
+  trackserialnumbers: 'track_serial_numbers',
+  batchtracked: 'track_batches',
+  trackbatches: 'track_batches',
+  allownegativestock: 'allow_negative_stock',
   image: 'image_url',
   imageurl: 'image_url',
   photo: 'image_url',
@@ -278,6 +316,46 @@ function parseOptionalNumber(raw: string): number | undefined {
   return Number.isFinite(num) ? num : Number.NaN;
 }
 
+const NUMBER_FIELDS: ReadonlySet<ProductImportFieldKey> = new Set([
+  'price',
+  'cost_price',
+  'initial_stock',
+  'reorder_level',
+  'reorder_quantity',
+  'max_stock_level',
+  'lead_time_days',
+]);
+const YES_NO_FIELDS: ReadonlySet<ProductImportFieldKey> = new Set([
+  'track_serial_numbers',
+  'track_batches',
+  'allow_negative_stock',
+]);
+const YES = new Set(['yes', 'y', 'true', '1', 'on']);
+const NO = new Set(['no', 'n', 'false', '0', 'off']);
+
+/** The cells that cannot be read as their column's kind, in words. */
+export function unreadableCells(
+  headers: readonly string[],
+  rows: readonly (readonly string[])[],
+  mapping: readonly ProductImportFieldKey[],
+): string[] {
+  const label = new Map(PRODUCT_IMPORT_FIELDS.map((f) => [f.key, f.label]));
+  return rows.flatMap((row, r) =>
+    headers.flatMap((_, idx) => {
+      const field = mapping[idx] ?? '';
+      const raw = (row[idx] ?? '').trim();
+      if (!raw) return [];
+      const what =
+        NUMBER_FIELDS.has(field) && Number.isNaN(parseOptionalNumber(raw))
+          ? 'a number'
+          : YES_NO_FIELDS.has(field) && !YES.has(raw.toLowerCase()) && !NO.has(raw.toLowerCase())
+            ? 'yes or no'
+            : '';
+      return what ? [`Row ${r + 1}, ${label.get(field)}: "${raw}" is not ${what}.`] : [];
+    }),
+  );
+}
+
 export function buildProductImportItems(
   headers: readonly string[],
   rows: readonly (readonly string[])[],
@@ -298,14 +376,11 @@ export function buildProductImportItems(
       }
       const field = mapping[idx];
       if (!field) return;
-      if (
-        field === 'price' ||
-        field === 'cost_price' ||
-        field === 'initial_stock' ||
-        field === 'reorder_level'
-      ) {
+      if (NUMBER_FIELDS.has(field)) {
         const num = parseOptionalNumber(rawValue);
         if (num !== undefined) item[field] = num;
+      } else if (YES_NO_FIELDS.has(field)) {
+        item[field] = YES.has(rawValue.toLowerCase());
       } else {
         item[field] = rawValue;
       }

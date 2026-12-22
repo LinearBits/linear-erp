@@ -51,6 +51,12 @@ func productOnCreate(_ context.Context, data map[string]any) error {
 	if err := rejectNegativePrices(data, productPriceFields); err != nil {
 		return err
 	}
+	if err := rejectNegativePrices(data, reorderFields); err != nil {
+		return err
+	}
+	if err := guardProductTracking(nil, data); err != nil {
+		return err
+	}
 	if _, ok := data["is_active"]; !ok {
 		data["is_active"] = true
 	}
@@ -75,6 +81,9 @@ func (s *DefaultService) productOnUpdate(ctx context.Context, id string, data ma
 	if err := rejectNegativePrices(data, productPriceFields); err != nil {
 		return err
 	}
+	if err := rejectNegativePrices(data, reorderFields); err != nil {
+		return err
+	}
 	if raw, present := data["inventory_account"]; present {
 		acct, ok := plugincaps.NormalizeInventoryAccount(conv.AsString(raw))
 		if !ok {
@@ -87,6 +96,15 @@ func (s *DefaultService) productOnUpdate(ctx context.Context, id string, data ma
 	}
 	if err := s.guardStockTrackingType(ctx, id, data); err != nil {
 		return err
+	}
+	if touchesTracking(data) {
+		stored, err := s.repo.Get(ctx, "Product", id)
+		if err != nil {
+			return err
+		}
+		if err := guardProductTracking(stored, data); err != nil {
+			return err
+		}
 	}
 	if err := s.guardNegativeStock(ctx, data); err != nil {
 		return err
@@ -107,8 +125,20 @@ func (s *DefaultService) variantOnUpdate(ctx context.Context, id string, data ma
 	if err := rejectNegativePrices(data, variantPriceFields); err != nil {
 		return err
 	}
+	if err := rejectNegativePrices(data, reorderFields); err != nil {
+		return err
+	}
 	if err := s.guardStockFields(ctx, "ProductVariant", id, data, variantStockBoundFields); err != nil {
 		return err
+	}
+	if tracked(data) {
+		stored, err := s.repo.Get(ctx, "ProductVariant", id)
+		if err != nil {
+			return err
+		}
+		if err := s.guardVariantTracking(ctx, stored, data); err != nil {
+			return err
+		}
 	}
 	if err := s.refuseVariantMoveOverProductStock(ctx, id, data); err != nil {
 		return err
@@ -170,7 +200,7 @@ func (s *DefaultService) guardStockFields(
 		}
 		return nil
 	}
-	return apperr.Validation(strings.Join(changed, ", ") + " cannot change once the product has stock movements")
+	return apperr.Validation(labelledFields(changed) + " cannot change once the product has stock movements")
 }
 
 // guardStockTrackingType refuses a product_type change that starts or stops

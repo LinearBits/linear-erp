@@ -125,6 +125,12 @@ func NewService(deps pluginkit.ServiceDeps) Service {
 			if err := rejectNegativePrices(data, variantPriceFields); err != nil {
 				return err
 			}
+			if err := rejectNegativePrices(data, reorderFields); err != nil {
+				return err
+			}
+			if err := svc.guardVariantTracking(ctx, nil, data); err != nil {
+				return err
+			}
 			defaultVariantActive(data)
 			if err := svc.guardNegativeStock(ctx, data); err != nil {
 				return err

@@ -10,6 +10,7 @@ import {
   parseCsvTable,
   parseXlsxTable,
   PRODUCT_TEMPLATE_CSV,
+  unreadableCells,
 } from './productImport';
 
 describe('productImport CSV & XLSX parsing', () => {
@@ -111,5 +112,41 @@ describe('productImport CSV & XLSX parsing', () => {
     const table = await parseXlsxTable(buffer);
     expect(table.headers).toEqual(['name', 'sku', 'price']);
     expect(table.rows).toEqual([['Matcha Latte', 'TEA-001', '5.25']]);
+  });
+
+  it('reads supplier, reordering and tracking columns and names the cells it cannot read', () => {
+    const headers = [
+      'Name',
+      'Supplier',
+      'Lead time',
+      'Reorder qty',
+      'Track batches',
+      'Track serials',
+    ];
+    const mapping = autoMapProductHeaders(headers);
+    expect(mapping).toEqual([
+      'name',
+      'supplier_name',
+      'lead_time_days',
+      'reorder_quantity',
+      'track_batches',
+      'track_serial_numbers',
+    ]);
+    const good = [['Milk', 'DC-1', '7', '24', 'Yes', 'no']];
+    expect(unreadableCells(headers, good, mapping)).toEqual([]);
+    expect(buildProductImportItems(headers, good, mapping)).toEqual([
+      {
+        name: 'Milk',
+        supplier_name: 'DC-1',
+        lead_time_days: 7,
+        reorder_quantity: 24,
+        track_batches: true,
+        track_serial_numbers: false,
+      },
+    ]);
+    expect(unreadableCells(headers, [['Milk', '', '7 days', '', 'maybe', '']], mapping)).toEqual([
+      'Row 1, Lead time in days: "7 days" is not a number.',
+      'Row 1, Track batches (yes/no): "maybe" is not yes or no.',
+    ]);
   });
 });
