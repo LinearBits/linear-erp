@@ -34,7 +34,8 @@ var lifecycleStatusRules = map[string]lifecycleStatusRule{
 	// rejectLeaveRequest and cancelLeaveRequest move it. A generic write
 	// cannot start or move one; the entity is read-only.
 	"leaverequest": {free: statusSet()},
-	// submitTimesheet, approveTimesheet and rejectTimesheet move a timesheet.
+	// submitTimesheet, approveTimesheet, rejectTimesheet and reopenTimesheet
+	// move a timesheet.
 	// A rejected timesheet is resubmitted; a generic write may only keep a draft.
 	"timesheet": {free: statusSet("draft")},
 	// A job posting is draft, open (active), or closed (inactive). A save may

@@ -42,6 +42,9 @@ const (
 const (
 	PayItemSourceManual = "manual"
 	PayItemSourceImport = "import"
+	// PayItemSourceTimesheet corrects hours a payslip already paid; the source
+	// id is the timesheet, and correction_date the day.
+	PayItemSourceTimesheet = "timesheet"
 )
 
 // PayItemsRequest approves pay items: one (ID) or several (IDs).
@@ -100,4 +103,41 @@ type ImportPayItemsResult struct {
 	Created         int                  `json:"created"`
 	AlreadyImported bool                 `json:"already_imported,omitempty"`
 	Errors          []PayItemImportError `json:"errors,omitempty"`
+}
+
+// PaidHoursRequest names a day of an approved timesheet.
+type PaidHoursRequest struct {
+	TimesheetID string `json:"timesheet_id"`
+	WorkDate    string `json:"work_date"`
+}
+
+// PaidHours is what an employee is paid for a day: the timesheet's hours and
+// what pay items corrected since.
+type PaidHours struct {
+	TimesheetID    string  `json:"timesheet_id"`
+	EmployeeID     string  `json:"employee_id"`
+	EmployeeName   string  `json:"employee_name"`
+	WorkDate       string  `json:"work_date"`
+	TimesheetHours float64 `json:"timesheet_hours"`
+	CorrectedHours float64 `json:"corrected_hours"`
+	Hours          float64 `json:"hours"`
+	HourlyRate     float64 `json:"hourly_rate"`
+	Currency       string  `json:"currency"`
+}
+
+// CorrectPaidHoursRequest says how many hours a paid day really had.
+type CorrectPaidHoursRequest struct {
+	TimesheetID string  `json:"timesheet_id"`
+	WorkDate    string  `json:"work_date"`
+	Hours       float64 `json:"hours"`
+	Reason      string  `json:"reason"`
+}
+
+// CorrectPaidHoursResult is the draft pay item a correction wrote.
+type CorrectPaidHoursResult struct {
+	PayItemID   string  `json:"pay_item_id"`
+	Kind        string  `json:"kind"`
+	Amount      float64 `json:"amount"`
+	HoursBefore float64 `json:"hours_before"`
+	HoursAfter  float64 `json:"hours_after"`
 }

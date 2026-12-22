@@ -218,6 +218,7 @@ var (
 	SystemLookupCapability           = CapabilityRef[plugincaps.SystemLookupPort](plugincaps.CapSystemLookup)
 	HRLookupCapability               = CapabilityRef[plugincaps.HRLookupPort](plugincaps.CapHRLookup)
 	HRCalendarCapability             = CapabilityRef[plugincaps.HRCalendarPort](plugincaps.CapHRCalendar)
+	HRAttendanceCapability           = CapabilityRef[plugincaps.HRAttendancePort](plugincaps.CapHRAttendance)
 	ReportsGenerationCapability      = CapabilityRef[plugincaps.ReportsGenerationPort](plugincaps.CapReportsGeneration)
 	WebhooksDeliveryCapability       = CapabilityRef[plugincaps.WebhooksDeliveryPort](plugincaps.CapWebhooksDelivery)
 	InventoryStockCapability         = CapabilityRef[plugincaps.InventoryPort](plugincaps.CapInventoryStock)

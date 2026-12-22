@@ -46,6 +46,8 @@ export interface MyClock {
   readonly clockIn: string | null;
   readonly clockOut: string | null;
   readonly status: string;
+  /** The day's timesheet was sent or approved without these hours. */
+  readonly notOnTimesheet: boolean;
 }
 
 /** `getMyAttendance` (or a `clockAttendance` answer): today's record, or an overnight one still open. */
@@ -64,6 +66,7 @@ export function readMyClock(payload: unknown): MyClock {
     clockIn,
     clockOut,
     status: text(row?.['status']),
+    notOnTimesheet: text(row?.['timesheet_locked_id']) !== '',
   };
 }
 

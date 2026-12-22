@@ -90,7 +90,11 @@ func (s *DefaultService) lockAttendanceUpdate(ctx context.Context, id string, pa
 	if current.EmployeeID != stored.EmployeeID {
 		return apperr.Conflict("the attendance employee changed; reopen the record and retry")
 	}
-	return nil
+	row, err := s.deps.CRUD.Get(ctx, "Attendance", id)
+	if err != nil {
+		return err
+	}
+	return s.stampTimesheetLock(ctx, row, patch)
 }
 
 func (s *DefaultService) checkAttendanceSpan(ctx context.Context, id string, doc map[string]any) error {

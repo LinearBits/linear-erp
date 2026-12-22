@@ -64,7 +64,9 @@ var protectedFieldRules = map[string][]protectedFieldRule{
 			unlessStatus: statusSet("draft")},
 	},
 	"commissionentry": {{fields: []string{"commission_amount"}, unlessStatus: statusSet("pending")}},
-	"timesheet":       {{fields: []string{"rejection_reason"}, createStrip: true}},
+	"timesheet":       {{fields: []string{"rejection_reason", "reopened_at", "reopened_by_id", "reopen_reason"}, createStrip: true}},
+	// The attendance write itself finds the locked timesheet of the day.
+	"attendance": {{fields: []string{"timesheet_locked_id"}, createStrip: true}},
 	// Attendance sync writes attendance entries; payroll records the run that
 	// paid an entry.
 	"timesheetentry": {{fields: []string{"source", "paid_in_run_id"}, createStrip: true}},

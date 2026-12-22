@@ -285,6 +285,32 @@ describe('AttendancePage', () => {
   });
 });
 
+describe('AttendancePage timesheets', () => {
+  it('lists the hours a sent timesheet does not have, with what to do', () => {
+    state.modules.add('timesheets');
+    reads.set('entity:Attendance:not-on-timesheet', [
+      {
+        attendanceId: 'a9',
+        employeeId: 'e1',
+        employeeName: 'Hana',
+        day: '2026-06-08',
+        attendanceHours: 10,
+        paidHours: 8,
+        timesheetId: 't1',
+        timesheetStatus: 'approved',
+        paid: false,
+        hourly: true,
+      },
+    ]);
+    show(<AttendancePage />);
+    const table = screen.getByRole('table', { name: 'Hours the timesheet does not have' });
+    expect(table.textContent).toContain('Hana');
+    expect(screen.getByRole('link', { name: 'Reopen it' }).getAttribute('href')).toContain(
+      'record=t1',
+    );
+  });
+});
+
 describe('AttendancePage keys', () => {
   it('steps through the months with the period keys', () => {
     show(<AttendancePage />);

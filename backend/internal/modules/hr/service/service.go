@@ -32,6 +32,7 @@ type Service interface {
 	AdjustLeaveBalance(ctx context.Context, req types.AdjustLeaveBalanceRequest) (*types.AdjustLeaveBalanceResponse, error)
 	ClockAttendance(ctx context.Context, req types.ClockAttendanceRequest) (*types.AttendanceResponse, error)
 	GetMyAttendance(ctx context.Context, req types.MyAttendanceRequest) (*types.MyAttendanceResponse, error)
+	GetAttendanceNotOnTimesheet(ctx context.Context, req types.AttendanceNotOnTimesheetRequest) (*types.AttendanceNotOnTimesheetResponse, error)
 	GetMyEmployeeProfile(ctx context.Context, req types.GetMyEmployeeProfileRequest) (*types.MyEmployeeProfileResponse, error)
 	UpdateMyEmployeeProfile(ctx context.Context, req types.UpdateMyEmployeeProfileRequest) (*types.MyEmployeeProfile, error)
 	GetMyLeave(ctx context.Context, req types.MyLeaveRequest) (*types.MyLeaveResponse, error)
@@ -174,7 +175,10 @@ func NewService(deps pluginkit.ServiceDeps) Service {
 			if err := lockAttendance(ctx, conv.AsString(data["employee_id"])); err != nil {
 				return err
 			}
-			return svc.checkAttendanceSpan(ctx, "", data)
+			if err := svc.checkAttendanceSpan(ctx, "", data); err != nil {
+				return err
+			}
+			return svc.stampTimesheetLock(ctx, nil, data)
 		},
 		NormalizeUpdate: func(ctx context.Context, id string, data map[string]any) error {
 			return svc.lockAttendanceUpdate(ctx, id, data)

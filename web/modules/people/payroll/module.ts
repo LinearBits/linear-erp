@@ -2,6 +2,7 @@ import {
   Banknote,
   CalendarClock,
   CalendarRange,
+  Clock,
   FileUp,
   PlayCircle,
   ReceiptText,
@@ -50,6 +51,13 @@ export default defineModule({
       permission: 'payroll_runs:create',
       icon: FileUp,
       load: () => import('./pages/ImportPayItemsPage'),
+    },
+    {
+      path: 'correct-hours',
+      title: 'Correct paid hours',
+      permission: 'payroll_runs:create',
+      icon: Clock,
+      load: () => import('./pages/CorrectHoursPage'),
     },
     {
       path: 'year-summary',

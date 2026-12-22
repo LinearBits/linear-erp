@@ -32,6 +32,10 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 	// server-side, so any signed-in user may call these.
 	functions.RegisterTyped(registry, "clockAttendance", svc.ClockAttendance, functions.WithAllowAll())
 	functions.RegisterTyped(registry, "getMyAttendance", svc.GetMyAttendance, functions.WithAllowAll(), functions.WithReadOnly())
+	// Days whose timesheet was already sent or approved when the attendance
+	// changed: pay goes by the timesheet until it is reopened or corrected.
+	functions.RegisterTyped(registry, "getAttendanceNotOnTimesheet", svc.GetAttendanceNotOnTimesheet,
+		functions.WithPermission("employee", plugincaps.ActionView), functions.WithReadOnly())
 	// My Profile: the caller's own employee record and its self-service fields.
 	functions.RegisterTyped(registry, "getMyEmployeeProfile", svc.GetMyEmployeeProfile, functions.WithAllowAll(), functions.WithReadOnly())
 	functions.RegisterTyped(registry, "updateMyEmployeeProfile", svc.UpdateMyEmployeeProfile, functions.WithAllowAll())

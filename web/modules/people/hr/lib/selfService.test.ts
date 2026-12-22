@@ -38,6 +38,7 @@ describe('readMyClock', () => {
       clockIn: '2026-11-28T08:00:00Z',
       clockOut: null,
       status: '',
+      notOnTimesheet: false,
     });
     expect(readMyClock({ attendance: null, clocked_in: false }).clockedIn).toBe(false);
   });

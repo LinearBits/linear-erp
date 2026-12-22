@@ -112,12 +112,12 @@ Schema `people`, 10 modules.
 | --- | --- | --- |
 | [`benefits`](internal/modules/benefits) | Employee Benefits | Benefit plans and employee enrollments. |
 | [`commissions`](internal/modules/commissions) | Sales Commissions | Commission rules and the commission entries they earn on sales. |
-| [`hr`](internal/modules/hr) | HR | Human resources: employees, leave requests and attendance. |
-| [`payroll`](internal/modules/payroll) | Payroll | Payroll runs (regular, off-cycle and final pay), payslips, salary components with start and end dates, and one-off pay items: bonuses, penalties and corrections that a second person approves and one run pays. Hourly staff are paid approved timesheet hours and approved paid leave; public holidays are paid when the company turns that on. |
+| [`hr`](internal/modules/hr) | HR | Human resources: employees, leave requests and attendance. Shifts fill the draft timesheet; one changed after its timesheet was sent or approved names that timesheet and is listed until the hours agree. |
+| [`payroll`](internal/modules/payroll) | Payroll | Payroll runs (regular, off-cycle and final pay), payslips, salary components with start and end dates, and one-off pay items: bonuses, penalties and corrections that a second person approves and one run pays. Hourly staff are paid approved timesheet hours and approved paid leave; public holidays are paid when the company turns that on. Hours wrong on a paid timesheet are corrected by a pay item. |
 | [`performance`](internal/modules/performance) | Performance Reviews | Employee goals and performance reviews. |
 | [`recruitment`](internal/modules/recruitment) | Applicant Tracking | Job postings and the applications made to them. |
 | [`scheduling`](internal/modules/scheduling) | Employee Scheduling | Employee shift rosters: draft a schedule of shifts, publish it to employees, cancel it. |
-| [`timesheets`](internal/modules/timesheets) | Time Tracking | Projects and the timesheets of hours logged against them. |
+| [`timesheets`](internal/modules/timesheets) | Time Tracking | Projects and the timesheets of hours logged against them. An approved timesheet can be reopened, with a reason, while payroll has paid nothing from it. |
 | [`tips`](internal/modules/tips) | Tip Management | Tips taken on sales and paid out to employees. |
 | [`training`](internal/modules/training) | LMS & Training | Training courses and employee enrollments. |
 

@@ -20,6 +20,8 @@ type RunActions interface {
 	ApprovePayItems(context.Context, payrolltypes.PayItemsRequest) (payrolltypes.ApprovePayItemsResult, error)
 	CancelPayItem(context.Context, payrolltypes.CancelPayItemRequest) (payrolltypes.CancelPayItemResult, error)
 	ImportPayItems(context.Context, payrolltypes.ImportPayItemsRequest) (payrolltypes.ImportPayItemsResult, error)
+	PaidHours(context.Context, payrolltypes.PaidHoursRequest) (payrolltypes.PaidHours, error)
+	CorrectPaidHours(context.Context, payrolltypes.CorrectPaidHoursRequest) (payrolltypes.CorrectPaidHoursResult, error)
 }
 
 // RegisterFunctions wires payroll into the platform function registry:
@@ -81,5 +83,13 @@ func registerPayItemFunctions(registry *functions.Registry, runs RunActions) {
 		functions.WithLifecycle(functions.Lifecycle{Entity: "payrollPayItem", Verb: "cancel", ReasonKey: "reason", ReasonRequired: true}))
 	functions.RegisterTyped(registry, "importPayrollPayItems", func(ctx context.Context, req payrolltypes.ImportPayItemsRequest) (any, error) {
 		return runs.ImportPayItems(ctx, req)
+	}, functions.WithPermission("payrollrun", plugincaps.ActionCreate))
+	// Hours wrong on a timesheet payroll already paid are settled by a draft
+	// pay item, approved like any other.
+	functions.RegisterTyped(registry, "getPaidHours", func(ctx context.Context, req payrolltypes.PaidHoursRequest) (any, error) {
+		return runs.PaidHours(ctx, req)
+	}, functions.WithPermission("payrollrun", plugincaps.ActionCreate), functions.WithReadOnly())
+	functions.RegisterTyped(registry, "correctPaidHours", func(ctx context.Context, req payrolltypes.CorrectPaidHoursRequest) (any, error) {
+		return runs.CorrectPaidHours(ctx, req)
 	}, functions.WithPermission("payrollrun", plugincaps.ActionCreate))
 }

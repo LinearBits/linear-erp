@@ -71,7 +71,7 @@ func newPayrollFlow(t *testing.T) *payrollFlow {
 	t.Cleanup(func() {
 		bg := context.Background()
 		for _, table := range []string{
-			"payroll_pay_items", "payroll_remittances", "payroll_liabilities", "payroll_leave_days", "payroll_paid_days", "system_settings", "transaction_ledgers", "journals",
+			"payroll_pay_items", "payroll_remittances", "payroll_liabilities", "payroll_leave_days", "payroll_paid_days", "system_settings", "entity_revisions", "transaction_ledgers", "journals",
 			"payslip_lines", "timesheet_entries", "timesheets", "attendance", "payslips", "payroll_runs", "leave_requests", "leave_types",
 			"employee_salary_components", "salary_components", "company_holidays", "payroll_tax_brackets", "employees", "users",
 			"posting_accounts", "chart_of_accounts", "event_outbox", "audit_logs",
@@ -96,6 +96,8 @@ func newPayrollFlow(t *testing.T) *payrollFlow {
 	deps.Registry.Register(plugincaps.CapFinancePost, financemodule.NewFinancePostPort(fin, port))
 	people := hrservice.NewService(deps)
 	deps.Registry.Register(plugincaps.CapHRCalendar, people.(plugincaps.HRCalendarPort))
+	deps.Registry.Register(plugincaps.CapHRAttendance, people.(plugincaps.HRAttendancePort))
+	crud.Register("Attendance", people.Attendance())
 	sheets := timesheetsservice.New(deps)
 	pay := payrollservice.New(deps)
 	for entity, cfg := range map[[2]string]entityplugin.EntityConfigMutator{

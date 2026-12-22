@@ -21,4 +21,8 @@ func RegisterFunctions(registry *functions.Registry, svc *Service) {
 	functions.RegisterTyped(registry, "rejectTimesheet", svc.RejectTimesheet,
 		functions.WithPermission("timesheet", plugincaps.ActionApprove),
 		functions.WithLifecycle(functions.Lifecycle{Entity: "timesheet", ReasonKey: "reason", ReasonRequired: true}))
+	// Undoing an approval is the approver's duty.
+	functions.RegisterTyped(registry, "reopenTimesheet", svc.ReopenTimesheet,
+		functions.WithPermission("timesheet", plugincaps.ActionApprove),
+		functions.WithLifecycle(functions.Lifecycle{Entity: "timesheet", Verb: "reopen", ReasonKey: "reason", ReasonRequired: true}))
 }

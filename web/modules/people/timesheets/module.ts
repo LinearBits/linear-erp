@@ -9,7 +9,7 @@ const OPEN = ['draft', 'rejected'];
 
 /**
  * Timesheets (linear-erp `domains/timesheets`). A timesheet's status moves
- * only through submit / approve / reject; approved hours pay hourly staff.
+ * only through submit / approve / reject / reopen; approved hours pay hourly staff.
  * Entries take their timesheet's employee, and attendance writes its own.
  */
 export default defineModule({
@@ -83,6 +83,19 @@ export default defineModule({
             notAwaitingApproval(),
           ),
         },
+        {
+          id: 'reopen',
+          label: 'Reopen',
+          from: ['approved'],
+          permission: 'timesheets:approve',
+          danger: true,
+          confirm:
+            'It is a draft again and takes any attendance recorded since. A timesheet payroll already pays cannot be reopened.',
+          reason: { label: 'Why it is reopened', required: true },
+          run: callForRecord('reopenTimesheet'),
+          done: 'Timesheet reopened',
+          ...notSelfApproved("You can't reopen a timesheet that is yours or that you entered"),
+        },
       ],
       allowCreate: true,
       allowEdit: true,
@@ -144,6 +157,14 @@ export default defineModule({
         {
           key: 'rejection_reason',
           label: 'Sent back because',
+          type: 'longtext',
+          column: false,
+          readOnly: true,
+        },
+        { key: 'reopened_at', label: 'Reopened', type: 'datetime', column: false, readOnly: true },
+        {
+          key: 'reopen_reason',
+          label: 'Reopened because',
           type: 'longtext',
           column: false,
           readOnly: true,

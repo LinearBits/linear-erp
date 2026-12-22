@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/LinearBits/linear-erp/internal/modules/hr/types"
+	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -44,95 +45,145 @@ func (s *DefaultService) attendanceTimesheetOwner(ctx context.Context, employeeI
 // (timesheet_entries.source).
 const entrySourceAttendance = "attendance"
 
+// attendanceSheet is the timesheet side of an attendance record: the entry its
+// hours are on, the timesheet covering its day (with a submitted or approved
+// one first) and the pay period around it.
+type attendanceSheet struct {
+	tenantID, companyID  string
+	day                  time.Time
+	entry, covering      map[string]any
+	sheets               []map[string]any
+	periodFrom, periodTo time.Time
+}
+
+func (a attendanceSheet) scoped(f map[string]any) map[string]any {
+	if a.tenantID != "" {
+		f["tenant_id"] = a.tenantID
+	}
+	if a.companyID != "" {
+		f["company_id"] = a.companyID
+	}
+	return f
+}
+
+// locked reports that the day is on a timesheet under review or approved.
+func (a attendanceSheet) locked() bool {
+	return a.covering != nil && !editableTimesheet(a.covering)
+}
+
+// paidHours are the hours the record's entry counts.
+func (a attendanceSheet) paidHours() float64 {
+	if a.entry == nil || strings.EqualFold(mapString(a.entry, "status"), "voided") {
+		return 0
+	}
+	return conv.ToFloat64(a.entry["hours"])
+}
+
+func editableTimesheet(ts map[string]any) bool {
+	return editableTimesheetStatuses[strings.ToLower(strings.TrimSpace(mapString(ts, "status")))]
+}
+
+// attendanceHours are the hours an attendance record adds to a timesheet.
+func attendanceHours(att types.Attendance) float64 {
+	if !attendanceShiftPays(att) {
+		return 0
+	}
+	return math.Round(att.ClockOut.Sub(*att.ClockIn).Hours()*100) / 100
+}
+
+// attendanceSheetOf finds where an attendance record's hours belong and locks
+// it: a draft timesheet cannot be submitted before the caller's transaction
+// ends. It must run inside the attendance write's transaction.
+func (s *DefaultService) attendanceSheetOf(ctx context.Context, att types.Attendance) (attendanceSheet, error) {
+	crudPort := s.deps.CRUD
+	scope := tenant.FromContext(ctx)
+	out := attendanceSheet{tenantID: att.TenantID, companyID: att.CompanyID, day: leaveDate(att.WorkDate)}
+	if out.tenantID == "" {
+		out.tenantID = scope.TenantID
+	}
+	if out.companyID == "" {
+		out.companyID = scope.CompanyID
+	}
+	if err := lockKey(ctx, "timesheet:"+att.EmployeeID); err != nil {
+		return out, err
+	}
+
+	if att.ID != "" {
+		entries, _, err := crudPort.List(ctx, "TimesheetEntry", out.scoped(map[string]any{
+			"employee_id":   att.EmployeeID,
+			"work_date":     out.day.Format(dateLayout),
+			"source":        entrySourceAttendance,
+			"attendance_id": att.ID,
+			"__full_row":    true, "__skip_total": true,
+		}), 1, 0)
+		if err != nil {
+			return out, fmt.Errorf("find attendance timesheet entry: %w", err)
+		}
+		if len(entries) != 0 && isAttendanceEntry(entries[0]) && mapString(entries[0], "attendance_id") == att.ID {
+			out.entry = entries[0]
+		}
+	}
+
+	payPeriod, err := s.companyPayPeriod(ctx, out.companyID)
+	if err != nil {
+		return out, err
+	}
+	out.periodFrom, out.periodTo = payPeriod.periodFor(out.day)
+	out.sheets, err = s.employeeTimesheets(ctx, crudPort, out.scoped, att.EmployeeID, out.periodFrom, out.periodTo)
+	if err != nil {
+		return out, err
+	}
+	// Any submitted or approved timesheet covering the day locks it, even when
+	// an overlapping draft also covers it.
+	for _, ts := range out.sheets {
+		from, to, ok := timesheetWindow(ts)
+		if !ok || out.day.Before(from) || out.day.After(to) {
+			continue
+		}
+		if out.covering == nil || !editableTimesheet(ts) {
+			out.covering = ts
+		}
+	}
+	// Submit, approve and reopen lock the timesheet row: re-read it under that
+	// lock so an entry cannot land in a timesheet submitted meanwhile, and one
+	// reopened meanwhile takes it.
+	if out.covering != nil {
+		if out.covering, err = entityplugin.LockRow(ctx, crudPort, "Timesheet", mapString(out.covering, "id")); err != nil {
+			return out, fmt.Errorf("lock covering timesheet: %w", err)
+		}
+	}
+	return out, nil
+}
+
 // syncAttendanceTimesheet mirrors a closed attendance record (clock-in and
 // clock-out) into the employee's timesheet so hourly pay sees the hours: it
 // upserts one entry for this attendance in the draft timesheet covering that
 // day, creating a draft for the day's pay period (the company's pay_frequency,
-// else the calendar month) when none exists. A day inside a
-// submitted or approved timesheet is left alone. Re-running it is a no-op, and
-// an attendance that is no longer closed voids its entry. It must run inside
-// the attendance write's transaction.
+// else the calendar month) when none exists. A day inside a submitted or
+// approved timesheet is left alone; the record then names that timesheet
+// (stampTimesheetLock). Re-running it is a no-op, and an attendance that is no
+// longer closed voids its entry. It must run inside the attendance write's
+// transaction.
 func (s *DefaultService) syncAttendanceTimesheet(ctx context.Context, att types.Attendance) error {
 	if att.ID == "" || strings.TrimSpace(att.EmployeeID) == "" || att.WorkDate.IsZero() {
 		return nil
 	}
 	crudPort := s.deps.CRUD
-	scope := tenant.FromContext(ctx)
-	tenantID, companyID := att.TenantID, att.CompanyID
-	if tenantID == "" {
-		tenantID = scope.TenantID
-	}
-	if companyID == "" {
-		companyID = scope.CompanyID
-	}
-	scoped := func(f map[string]any) map[string]any {
-		if tenantID != "" {
-			f["tenant_id"] = tenantID
-		}
-		if companyID != "" {
-			f["company_id"] = companyID
-		}
-		return f
-	}
-	day := leaveDate(att.WorkDate)
-	dayStr := day.Format("2006-01-02")
-
-	if err := lockKey(ctx, "timesheet:"+att.EmployeeID); err != nil {
-		return err
-	}
-
-	entries, _, err := crudPort.List(ctx, "TimesheetEntry", scoped(map[string]any{
-		"employee_id":   att.EmployeeID,
-		"work_date":     dayStr,
-		"source":        entrySourceAttendance,
-		"attendance_id": att.ID,
-		"__full_row":    true, "__skip_total": true,
-	}), 1, 0)
-	if err != nil {
-		return fmt.Errorf("find attendance timesheet entry: %w", err)
-	}
-	var entry map[string]any
-	if len(entries) != 0 && isAttendanceEntry(entries[0]) && mapString(entries[0], "attendance_id") == att.ID {
-		entry = entries[0]
-	}
-
-	payPeriod, err := s.companyPayPeriod(ctx, companyID)
+	sheet, err := s.attendanceSheetOf(ctx, att)
 	if err != nil {
 		return err
 	}
-	periodFrom, periodTo := payPeriod.periodFor(day)
-	sheets, err := s.employeeTimesheets(ctx, crudPort, scoped, att.EmployeeID, periodFrom, periodTo)
-	if err != nil {
-		return err
-	}
-	// Any submitted or approved timesheet covering the day locks it, even when
-	// an overlapping draft also covers it.
-	var covering map[string]any
-	for _, ts := range sheets {
-		from, to, ok := timesheetWindow(ts)
-		if !ok || day.Before(from) || day.After(to) {
-			continue
-		}
-		if covering == nil || !editableTimesheetStatuses[strings.ToLower(strings.TrimSpace(mapString(ts, "status")))] {
-			covering = ts
-		}
-	}
-	// Submit and approve lock the timesheet row: re-read the draft under that
-	// lock so an entry cannot land in a timesheet submitted meanwhile.
-	if covering != nil && editableTimesheetStatuses[strings.ToLower(strings.TrimSpace(mapString(covering, "status")))] {
-		if covering, err = entityplugin.LockRow(ctx, crudPort, "Timesheet", mapString(covering, "id")); err != nil {
-			return fmt.Errorf("lock covering timesheet: %w", err)
-		}
-	}
-	if covering != nil && !editableTimesheetStatuses[strings.ToLower(strings.TrimSpace(mapString(covering, "status")))] {
+	dayStr := sheet.day.Format(dateLayout)
+	if sheet.locked() {
 		logging.InfraEvent(ctx, slog.LevelInfo, "hr.attendance.timesheet_locked",
 			slog.String("employee_id", att.EmployeeID),
 			slog.String("work_date", dayStr),
-			slog.String("timesheet_id", mapString(covering, "id")),
+			slog.String("timesheet_id", mapString(sheet.covering, "id")),
 		)
 		return nil
 	}
 
+	entry := sheet.entry
 	closed := attendanceShiftPays(att)
 	if !closed {
 		if entry != nil && strings.ToLower(mapString(entry, "status")) != "voided" {
@@ -141,19 +192,19 @@ func (s *DefaultService) syncAttendanceTimesheet(ctx context.Context, att types.
 		}
 		return nil
 	}
-	hours := math.Round(att.ClockOut.Sub(*att.ClockIn).Hours()*100) / 100
+	hours := attendanceHours(att)
 
 	var timesheetID string
-	if covering != nil {
-		timesheetID = mapString(covering, "id")
+	if sheet.covering != nil {
+		timesheetID = mapString(sheet.covering, "id")
 	} else {
-		from, to := draftTimesheetPeriod(day, periodFrom, periodTo, sheets)
+		from, to := draftTimesheetPeriod(sheet.day, sheet.periodFrom, sheet.periodTo, sheet.sheets)
 		timesheetID = uuid.New().String()
 		owner, err := s.attendanceTimesheetOwner(ctx, att.EmployeeID)
 		if err != nil {
 			return err
 		}
-		if _, err := crudPort.Create(ctx, "Timesheet", scoped(map[string]any{
+		if _, err := crudPort.Create(ctx, "Timesheet", sheet.scoped(map[string]any{
 			"id":            timesheetID,
 			"name":          "Timesheet " + from.Format("2006-01-02") + " – " + to.Format("2006-01-02"),
 			"employee_id":   att.EmployeeID,
@@ -184,7 +235,7 @@ func (s *DefaultService) syncAttendanceTimesheet(ctx context.Context, att types.
 	fields["id"] = uuid.New().String()
 	fields["employee_id"] = att.EmployeeID
 	fields["name"] = "Attendance " + dayStr
-	_, err = crudPort.Create(ctx, "TimesheetEntry", scoped(fields))
+	_, err = crudPort.Create(ctx, "TimesheetEntry", sheet.scoped(fields))
 	return err
 }
 
@@ -199,15 +250,15 @@ func (s *DefaultService) syncAttendanceTimesheetByID(ctx context.Context, id str
 }
 
 // releaseAttendanceTimesheetByID voids the timesheet entry of an attendance
-// row that is being deleted, so its hours stop counting toward hourly pay
-// (a submitted or approved timesheet is still left alone).
+// row that is being deleted, so its hours stop counting toward hourly pay. A
+// record whose hours are on a submitted or approved timesheet stays: nothing
+// else would say why the timesheet pays them.
 func (s *DefaultService) releaseAttendanceTimesheetByID(ctx context.Context, id string) error {
 	att, err := s.attendanceForSync(ctx, id)
 	if err != nil || att == nil {
 		return err
 	}
-	att.ClockIn, att.ClockOut = nil, nil
-	return s.syncAttendanceTimesheet(ctx, *att)
+	return s.releaseAttendanceEntry(ctx, *att, "deleted")
 }
 
 // releaseMovedAttendanceTimesheet voids the entry an attendance row wrote for
@@ -229,8 +280,7 @@ func (s *DefaultService) releaseMovedAttendanceTimesheet(ctx context.Context, id
 	if nextEmployee == att.EmployeeID && leaveDate(nextDay).Equal(leaveDate(att.WorkDate)) {
 		return nil
 	}
-	att.ClockIn, att.ClockOut = nil, nil
-	return s.syncAttendanceTimesheet(ctx, *att)
+	return s.releaseAttendanceEntry(ctx, *att, "moved")
 }
 
 func (s *DefaultService) attendanceForSync(ctx context.Context, id string) (*types.Attendance, error) {
@@ -242,9 +292,14 @@ func (s *DefaultService) attendanceForSync(ctx context.Context, id string) (*typ
 	if err != nil || row == nil {
 		return nil, err
 	}
-	att := types.Attendance{EmployeeID: mapString(row, "employee_id"), Status: mapString(row, "status")}
+	return attendanceFromRow(row)
+}
+
+func attendanceFromRow(row map[string]any) (*types.Attendance, error) {
+	att := types.Attendance{EmployeeID: mapString(row, "employee_id"), Status: mapString(row, "status"), TimesheetLockedID: mapString(row, "timesheet_locked_id")}
 	att.ID, att.TenantID, att.CompanyID = mapString(row, "id"), mapString(row, "tenant_id"), mapString(row, "company_id")
 	att.WorkDate, _ = mapDate(row, "work_date")
+	var err error
 	if att.ClockIn, err = mapTimestamp(row, "clock_in"); err != nil {
 		return nil, err
 	}

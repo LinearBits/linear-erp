@@ -65,6 +65,7 @@ func allCapConstantValues() map[string]struct{} {
 		CapSystemLookup,
 		CapHRLookup,
 		CapHRCalendar,
+		CapHRAttendance,
 		CapPurchasingLookup,
 		CapPurchasingReceive,
 		CapInventoryTracking,

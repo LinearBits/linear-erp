@@ -20,6 +20,7 @@ var hrManifest = pluginkit.New("hr").
 	// hr.accounts and hr.till_staff serve the employees linked to user
 	// accounts to the kernel and the POS till.
 	Provides(pluginkit.Capability(plugincaps.CapHRLookup), pluginkit.Capability(plugincaps.CapHRCalendar),
+		pluginkit.Capability(plugincaps.CapHRAttendance),
 		pluginkit.Capability(plugincaps.CapHRAccounts), pluginkit.Capability(plugincaps.CapHRTillStaff)).
 	// configure is Settings > HR & payroll (updateHRSettings).
 	PermSet("employee", "view", "create", "edit", "delete", "configure").
@@ -71,6 +72,7 @@ var hrManifest = pluginkit.New("hr").
 		"adjustLeaveBalance",
 		"clockAttendance",
 		"getMyAttendance",
+		"getAttendanceNotOnTimesheet",
 		"getMyEmployeeProfile",
 		"updateMyEmployeeProfile",
 		"getHRSettings",

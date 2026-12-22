@@ -124,7 +124,7 @@ func (s *Service) applyChainOutcome(ctx context.Context, timesheetID, decision, 
 	default:
 		return apperr.Validation("unknown approval decision " + decision)
 	}
-	_, err := crud.ApplyEntityActionLocked(ctx, s.deps, crud.ApplyActionConfig{
+	_, err := s.applyAndSync(ctx, crud.ApplyActionConfig{
 		EntityName:    "Timesheet",
 		DefaultAction: decision,
 		Actions: map[string]crud.ActionFunc{

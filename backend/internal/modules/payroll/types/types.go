@@ -137,6 +137,8 @@ func PluginSpec() entityplugin.Spec {
 			"approvePayrollPayItems",
 			"cancelPayrollPayItem",
 			"importPayrollPayItems",
+			"getPaidHours",
+			"correctPaidHours",
 		},
 	}
 }
