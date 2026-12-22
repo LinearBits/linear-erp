@@ -63,6 +63,40 @@ func TestTrackedInvoiceIssuedWithoutPicksCanStillBeVoided(t *testing.T) {
 	}
 }
 
+// Goods an invoice shipped before picks were recorded come back the way they
+// left, as a quantity: no serial is on record as sold on it, and an adjustment
+// refuses one that is still available.
+func TestTrackedGoodsShippedWithoutPicksComeBackByCreditNote(t *testing.T) {
+	for _, flag := range []string{"track_serial_numbers", "track_batches"} {
+		t.Run(flag, func(t *testing.T) {
+			f := newInvoiceStockFixture(t)
+			invoice := f.document("sales", "sent")
+			if err := f.svc.IssueInvoiceStock(f.ctx, invoice); err != nil {
+				t.Fatal(err)
+			}
+			f.exec(`UPDATE products SET `+flag+` = true WHERE id = $1`, f.product)
+			shipped := f.onHand()
+
+			note := f.document("credit_note", "sent")
+			note["credited_invoice_id"] = invoice["id"]
+			for range 2 {
+				if err := f.svc.RestockCreditNote(f.ctx, note); err != nil {
+					t.Fatalf("restock: %v", err)
+				}
+			}
+			if got := f.onHand(); got != 100 {
+				t.Fatalf("on hand after the credit note = %v, want 100", got)
+			}
+			if err := f.svc.UnstockVoidedCreditNote(f.ctx, note); err != nil {
+				t.Fatal(err)
+			}
+			if got := f.onHand(); got != shipped {
+				t.Fatalf("on hand after voiding the credit note = %v, want %v", got, shipped)
+			}
+		})
+	}
+}
+
 // Serials and batches named on an invoice leave with it, come back with its
 // credit note, go out again when that is voided and return when the invoice is.
 func TestTrackedInvoiceMovesItsSerialsAndBatches(t *testing.T) {

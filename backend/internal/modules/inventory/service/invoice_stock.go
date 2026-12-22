@@ -263,7 +263,7 @@ func (s *DefaultService) IssueInvoiceStock(ctx context.Context, invoice map[stri
 			if err != nil {
 				return err
 			}
-			if err := s.checkDocumentPicks(txCtx, items); err != nil {
+			if err := s.checkDocumentPicks(txCtx, items, nil); err != nil {
 				return err
 			}
 			// A sales order's invoice ships what the order set aside; finance

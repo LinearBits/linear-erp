@@ -37,9 +37,9 @@ func creditNoteRestockLines(note map[string]any) ([]invoiceStockLine, error) {
 // marked restock) back into the company's warehouse at their current average
 // cost and moves that value out of cost of goods sold back into inventory, in
 // the caller's transaction. A product with sizes/colours must name the
-// variant returned, and a tracked one the serials or batches. A retry finds
-// the restock recorded. A credit note whose void inventory applied first
-// restocks nothing.
+// variant returned, and a tracked one the serials or batches, unless the
+// invoice shipped it without recording any. A retry finds the restock
+// recorded. A credit note whose void inventory applied first restocks nothing.
 func (s *DefaultService) RestockCreditNote(ctx context.Context, note map[string]any) error {
 	noteID := strings.TrimSpace(conv.AsString(note["id"]))
 	if noteID == "" {
@@ -74,7 +74,11 @@ func (s *DefaultService) RestockCreditNote(ctx context.Context, note map[string]
 			if err != nil {
 				return err
 			}
-			if err := s.checkDocumentPicks(txCtx, items); err != nil {
+			unnamed, err := s.shippedWithoutPicks(txCtx, scope, creditedInvoiceID(note))
+			if err != nil {
+				return err
+			}
+			if err := s.checkDocumentPicks(txCtx, items, unnamed); err != nil {
 				return err
 			}
 			if _, err := s.AtomicStockUpdate(txCtx, types.AtomicStockUpdateRequest{

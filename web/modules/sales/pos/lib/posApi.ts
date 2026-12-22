@@ -402,31 +402,30 @@ export interface TillTenders {
   readonly giftCard?: boolean | undefined;
 }
 
-/** The payment methods the company takes at the till (Settings → POS), or all when unknown. */
+/**
+ * The payment methods the company takes at the till (Settings → POS). Fails when
+ * the server does not answer, so a till that lost its connection keeps the last answer.
+ */
 export async function acceptedTenders(
   registerId: string,
   signal?: AbortSignal,
 ): Promise<TillTenders> {
-  try {
-    const res = await callErpFunction<Record<string, unknown> | null>(
-      'getPosTerminalConfig',
-      { register_id: registerId },
-      signal,
-    );
-    const settings = asRecord(res?.['company_settings']);
-    const accepted = asRecord(settings?.['accepted_tenders']);
-    return {
-      cash: accepted?.['cash'] !== false,
-      card: accepted?.['card'] !== false,
-      storeCredit: accepted?.['store_credit'] !== false,
-      accountCredit: accepted?.['account_credit'] !== false,
-      mobilePayment: accepted?.['mobile_payment'] === true,
-      bankTransfer: accepted?.['bank_transfer'] === true,
-      check: accepted?.['check'] === true,
-    };
-  } catch {
-    return { cash: true, card: true, storeCredit: true, accountCredit: true };
-  }
+  const res = await callErpFunction<Record<string, unknown> | null>(
+    'getPosTerminalConfig',
+    { register_id: registerId },
+    signal,
+  );
+  const settings = asRecord(res?.['company_settings']);
+  const accepted = asRecord(settings?.['accepted_tenders']);
+  return {
+    cash: accepted?.['cash'] !== false,
+    card: accepted?.['card'] !== false,
+    storeCredit: accepted?.['store_credit'] !== false,
+    accountCredit: accepted?.['account_credit'] !== false,
+    mobilePayment: accepted?.['mobile_payment'] === true,
+    bankTransfer: accepted?.['bank_transfer'] === true,
+    check: accepted?.['check'] === true,
+  };
 }
 
 /** After how many idle minutes a register's own device locks; 0 when it sets no limit. */

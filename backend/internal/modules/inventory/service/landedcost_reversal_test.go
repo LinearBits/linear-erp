@@ -45,6 +45,8 @@ func TestStockLeftSince(t *testing.T) {
 		"sold and restocked":            {140, []move{{"sale", -60}, {"goods_receipt", 100}}, 0.4, 100},
 		"restocked and sold":            {140, []move{{"goods_receipt", 100}, {"sale", -60}}, 0.7, 100},
 		"a voided sale":                 {100, []move{{"sale", -60}, {"void_reversal", 60}}, 1, 100},
+		"sold out, then voided":         {100, []move{{"sale", -100}, {"void_reversal", 100}}, 1, 100},
+		"sold out, then part came back": {30, []move{{"sale", -100}, {"return_restock", 30}}, 0.3, 100},
 		"sold out in between":           {50, []move{{"sale", -100}, {"goods_receipt", 50}}, 0, 100},
 		"sold below zero, then covered": {30, []move{{"sale", -120}, {"goods_receipt", 50}}, 0, 100},
 		"moved between warehouses":      {100, []move{{"transfer_out", -30}, {"transfer_in", 30}}, 1, 100},

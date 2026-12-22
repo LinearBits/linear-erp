@@ -34,40 +34,52 @@ func batchPickTotal(picks []types.SaleBatchPick) float64 {
 }
 
 // setShippedPicks works out which of the serials and batches each invoice line
-// shipped are still with the customer, after the notes that took some back.
+// shipped are still with the customer, after the notes that took some back. A
+// note that says which line it credited takes them off that line, any other off
+// the first lines that shipped them.
 func setShippedPicks(lines []creditLine, notes []map[string]any) {
-	back := map[string]float64{}
-	key := func(item map[string]any, kind, number string) string {
-		return creditLineKey(item) + "|" + kind + "|" + number
+	type unit struct {
+		line         int // -1 when the note does not say
+		key          string
+		kind, number string
 	}
+	back := map[unit]float64{}
 	for _, note := range notes {
 		for _, entry := range conv.ExtractItems(note["items"]) {
 			item, _ := entry.(map[string]any)
 			if item == nil || !conv.ToBool(item["restock"]) {
 				continue
 			}
+			at := unit{line: creditedLineIndex(lines, item), key: creditLineKey(item)}
 			picks := linePicksOf(item)
 			for _, sn := range picks.serials {
-				back[key(item, "serial", sn)]++
+				at.kind, at.number = "serial", sn
+				back[at]++
 			}
 			for _, b := range picks.batches {
-				back[key(item, "batch", b.BatchNumber)] += b.Quantity
+				at.kind, at.number = "batch", b.BatchNumber
+				back[at] += b.Quantity
 			}
 		}
 	}
+	take := func(line int, key, kind, number string, quantity float64) float64 {
+		for _, i := range []int{line, -1} {
+			at := unit{line: i, key: key, kind: kind, number: number}
+			took := math.Min(back[at], quantity)
+			back[at] -= took
+			quantity -= took
+		}
+		return quantity
+	}
 	for i := range lines {
-		item := lines[i].item
-		picks := linePicksOf(item)
+		key, picks := creditLineKey(lines[i].item), linePicksOf(lines[i].item)
 		for _, sn := range picks.serials {
-			if back[key(item, "serial", sn)] == 0 {
+			if take(i, key, "serial", sn, 1) > serialBatchEpsilon {
 				lines[i].shipped.serials = append(lines[i].shipped.serials, sn)
 			}
 		}
 		for _, b := range picks.batches {
-			k := key(item, "batch", b.BatchNumber)
-			took := math.Min(back[k], b.Quantity)
-			back[k] -= took
-			if b.Quantity -= took; b.Quantity > serialBatchEpsilon {
+			if b.Quantity = take(i, key, "batch", b.BatchNumber, b.Quantity); b.Quantity > serialBatchEpsilon {
 				lines[i].shipped.batches = append(lines[i].shipped.batches, b)
 			}
 		}

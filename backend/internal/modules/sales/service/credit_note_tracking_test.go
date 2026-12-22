@@ -55,3 +55,21 @@ func TestReturnedPicks(t *testing.T) {
 		})
 	}
 }
+
+// Two lines of one product may ship the same batch: a note that credited the
+// second leaves the first line's units with the customer.
+func TestShippedPicksOfTwoLinesWithOneBatch(t *testing.T) {
+	line := func() map[string]any {
+		return map[string]any{"product_id": "milk", "quantity": 2, "unit_price": 1, "batches": []any{map[string]any{"batch_number": "A", "quantity": 2}}}
+	}
+	credited := line()
+	credited["restock"], credited["credited_invoice_line"] = true, 1
+	lines := creditLinesOf([]any{line(), line()}, []map[string]any{{"items": []any{credited}}}, 2)
+	if len(lines[1].shipped.batches) != 0 {
+		t.Fatalf("the credited line still ships %+v", lines[1].shipped)
+	}
+	got, err := returnedPicks(lines[0], CreditNoteLineInput{Quantity: 2})
+	if want := []types.SaleBatchPick{{BatchNumber: "A", Quantity: 2}}; err != nil || !reflect.DeepEqual(got.batches, want) {
+		t.Fatalf("the other line brings back %+v, %v; want %+v", got, err, want)
+	}
+}
