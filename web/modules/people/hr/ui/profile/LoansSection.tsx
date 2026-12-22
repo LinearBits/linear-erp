@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { HandCoins } from 'lucide-react';
+import { HandCoinsIcon } from 'lucide-react';
 import { erpModulePath } from '@erp/erpPaths';
 import { dayMediumLabel, isoDayOf } from '@erp/kit/days';
 import type { ErpRecord } from '@erp/kit/entity';
@@ -95,7 +95,7 @@ export function LoansSection({
           rows={rows}
           rowKey={(r, i) => String(r.id ?? i)}
           columns={columns}
-          empty={{ icon: <HandCoins />, title: 'No advances or loans' }}
+          empty={{ icon: <HandCoinsIcon />, title: 'No advances or loans' }}
           onRowActivate={(r) =>
             void navigate(
               `${erpModulePath('payroll', 'loan')}?id=${encodeURIComponent(String(r.id ?? ''))}`,

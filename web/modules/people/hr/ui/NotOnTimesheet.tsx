@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarX2 } from 'lucide-react';
+import { CalendarX2Icon } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { dayMediumLabel } from '@erp/kit/days';
 import { callErpFunction } from '@erp-platform/api/client';
@@ -92,7 +92,7 @@ export function NotOnTimesheet({ from, to }: { readonly from: string; readonly t
   return (
     <ErpSection
       title="Hours the timesheet does not have"
-      icon={CalendarX2}
+      icon={CalendarX2Icon}
       landmark
       count={days.data.length}
       description="These clock times changed after the timesheet was sent or approved. Pay goes by the timesheet until you fix it."

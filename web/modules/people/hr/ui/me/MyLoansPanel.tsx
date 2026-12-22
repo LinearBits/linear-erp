@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { HandCoins } from 'lucide-react';
+import { HandCoinsIcon } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, useToast } from '@linearbits/sdk/ui';
 import { dayMediumLabel } from '@erp/kit/days';
 import { formatMoney } from '@erp/kit/format';
@@ -81,7 +81,7 @@ export function MyLoansPanel() {
           <Btn
             size="xs"
             variant="primary"
-            icon={<HandCoins className="size-3" />}
+            icon={<HandCoinsIcon className="size-3" />}
             disabled={waiting}
             title={waiting ? 'Your last request is still waiting for an answer' : undefined}
             onClick={() => setAsking(crypto.randomUUID())}
@@ -101,7 +101,7 @@ export function MyLoansPanel() {
       ) : data.loans.length === 0 ? (
         <EmptyState
           className="py-4"
-          icon={<HandCoins />}
+          icon={<HandCoinsIcon />}
           title="You owe nothing"
           hint="Ask for a salary advance or a loan here. Payroll takes it back from your pay."
         />

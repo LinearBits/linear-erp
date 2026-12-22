@@ -1,4 +1,4 @@
-import { HandCoins } from 'lucide-react';
+import { HandCoinsIcon } from 'lucide-react';
 import { chromeText, cn } from '@linearbits/sdk/ui';
 import { dayMediumLabel } from '@erp/kit/days';
 import type { ErpRecord } from '@erp/kit/entity';
@@ -71,7 +71,7 @@ export function RunPayments({
   return (
     <ErpSection
       title="Payments"
-      icon={HandCoins}
+      icon={HandCoinsIcon}
       landmark
       padded
       stack="tight"
@@ -93,7 +93,7 @@ export function RunPayments({
           loading={payments.loading}
           failed={payments.error !== null}
           empty={{
-            icon: <HandCoins />,
+            icon: <HandCoinsIcon />,
             title: 'No payments listed',
             hint: 'This run was paid before payments were listed one by one. Its journal is in the ledger.',
           }}

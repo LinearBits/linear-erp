@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { FileUp, ListPlus } from 'lucide-react';
+import { FileUpIcon, ListPlusIcon } from 'lucide-react';
 import { Btn, Button, chromeText, cn, Field, Notice, useToast } from '@linearbits/sdk/ui';
 import { countOf, formatMoney } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
@@ -119,14 +119,14 @@ export default function ImportPayItemsPage() {
 
   return (
     <ErpPage
-      icon={FileUp}
+      icon={FileUpIcon}
       eyebrow="Payroll"
       title="Import pay items"
       description="Add many bonuses, commissions, or penalties at once from a spreadsheet saved as CSV."
       actions={
         <Button asChild variant="quiet" size="sm">
           <Link to={PAY_ITEMS_PATH}>
-            <ListPlus aria-hidden="true" className="size-3.5" />
+            <ListPlusIcon aria-hidden="true" className="size-3.5" />
             Pay items
           </Link>
         </Button>
@@ -143,7 +143,7 @@ export default function ImportPayItemsPage() {
         )}
         <ErpSection
           title="Choose the file"
-          icon={FileUp}
+          icon={FileUpIcon}
           landmark
           padded
           description="One row per amount. Name the employee by number, email, or full name."
