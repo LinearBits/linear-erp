@@ -9,13 +9,13 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/LinearBits/linear-bits/shared/erpcontract"
 	trainingservice "github.com/LinearBits/linear-erp/internal/modules/training/service"
 	trainingtypes "github.com/LinearBits/linear-erp/internal/modules/training/types"
 	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
 	"github.com/LinearBits/linear-erp/internal/platform/authcore/claims"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
-	"github.com/LinearBits/linear-bits/shared/erpcontract"
 )
 
 // LearnCourseCodePrefix marks a training course imported from Linear Learn:
@@ -384,6 +384,7 @@ func memberScope(ctx context.Context, cl *claims.Claims) context.Context {
 		Role:         cl.Role,
 		BaseRoleType: cl.BaseRoleType,
 		RoleID:       cl.RoleID,
+		Held:         tenant.Held(cl.WarehouseIDs, cl.OtherRoles),
 		EmployeeID:   cl.EmployeeID,
 	})
 }

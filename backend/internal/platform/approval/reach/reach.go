@@ -87,7 +87,7 @@ func Problem(ctx context.Context, auth plugincaps.AuthorizationPort, settings po
 	if err != nil {
 		return "", err
 	}
-	return discountProblem(who, rules.DiscountCap(limits.DiscountTier, limits.MaxDiscountPercent), *step.DiscountPercent), nil
+	return discountProblem(who, limits.DiscountCap(rules.DiscountCap), *step.DiscountPercent), nil
 }
 
 func discountProblem(who Approver, limit, percent float64) string {

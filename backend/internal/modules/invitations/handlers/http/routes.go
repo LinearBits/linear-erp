@@ -29,6 +29,8 @@ func (h *Routes) HandleCreateInvitation(w http.ResponseWriter, r *http.Request) 
 	type createInvitationBody struct {
 		Email string `json:"email"`
 		Role  string `json:"role"`
+		// Roles gives several roles, custom ones and branch limits included.
+		Roles []plugincaps.CompanyRole `json:"roles"`
 	}
 	platformhttp.HandleJSON(platformhttp.HandleJSONOptions{
 		Resource: "invitation", Action: plugincaps.ActionCreate,
@@ -38,6 +40,7 @@ func (h *Routes) HandleCreateInvitation(w http.ResponseWriter, r *http.Request) 
 		return h.svc.CreateInvitation(ctx, invsvc.CreateInvitationInput{
 			Email:     req.Email,
 			Role:      req.Role,
+			Roles:     req.Roles,
 			CompanyID: chi.URLParamFromCtx(ctx, "companyId"),
 		})
 	})(w, r)

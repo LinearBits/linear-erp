@@ -9,7 +9,6 @@ import (
 	"golang.org/x/crypto/bcrypt"
 
 	authtypes "github.com/LinearBits/linear-erp/internal/modules/auth/types"
-	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/identity"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -117,110 +116,8 @@ func (s *Service) verifyPassword(
 	return nil
 }
 
-// SwitchActiveRole reissues a JWT scoped to a role the authenticated user
-// already holds, so backend permission checks match the role the user selected
-// in the UI (least-privilege). Unlike login/refresh — which always pick the
-// user's highest assigned role — this honors the explicitly requested role.
-//
-// It fails closed: if the user does not hold an active assignment for the
-// requested role in their tenant, it returns 403 and does not reissue a token.
-// The selected role is also persisted to current_session so the choice is
-// remembered for the session.
-func (s *Service) SwitchActiveRole(ctx context.Context, roleType string) (*authtypes.LoginResult, error) {
-	ctx = logging.WithOperation(ctx, "auth", "Service.SwitchActiveRole")
-
-	scope := tenant.FromContext(ctx)
-	if scope.UserID == "" {
-		return nil, apperr.Unauthorized("switch role requires authentication")
-	}
-	roleType = strings.TrimSpace(roleType)
-	if roleType == "" {
-		return nil, apperr.Validation("role_type is required")
-	}
-
-	// Resolve the caller's own principal cross-tenant (FORCE RLS would hide the
-	// row of a caller — e.g. a platform operator — whose user record is not in
-	// the current tenant scope), matching SwitchCompany and refresh/logout.
-	user, err := s.userRepo.FindByIDForAuth(ctx, scope.UserID)
-	if err != nil {
-		return nil, logging.LogInfraErrorAndReturn(
-			ctx,
-			"auth.switch_role.user_not_found",
-			"auth.service",
-			"find_user",
-			err,
-		)
-	}
-	if err := checkSessionUser(ctx, user, s); err != nil {
-		return nil, err
-	}
-
-	// Verify the user actually holds the requested role. We look only at the
-	// caller's own assignments (auth_user_id / user_id), scoped to the tenant,
-	// so this cannot be used to assume a role the user was never granted.
-	// A role switch stays in the token's company: moving company is
-	// switch-company's job, and a role of the same name in another company
-	// must not drag the session there.
-	matched, err := s.roles.FindActiveUserRole(
-		tenant.ContextForOwnRoleRowsLookup(ctx, tenant.FromContext(ctx)),
-		user.ID, scope.TenantID, scope.CompanyID, roleType,
-	)
-	if err != nil {
-		return nil, logging.LogInfraErrorAndReturn(
-			ctx,
-			"auth.switch_role.find_role_failed",
-			"auth.service",
-			"find_active_user_role",
-			err,
-		)
-	}
-	if matched == nil {
-		logging.LogSecurityEvent(ctx, slog.LevelWarn, "auth.switch_role.denied", "role_not_assigned",
-			slog.String("user_id", user.ID),
-			slog.String("requested_role", roleType),
-		)
-		return nil, apperr.Forbidden("user does not hold the requested role")
-	}
-
-	identity := &Identity{
-		TenantID:     scope.TenantID,
-		CompanyID:    conv.AsString(matched["company_id"]),
-		Role:         roleType,
-		BaseRoleType: conv.AsString(matched["base_role_type"]),
-		EmployeeID:   user.EmployeeID,
-		RoleID:       conv.AsString(matched["role_id"]),
-		SessionID:    requestSessionID(ctx),
-	}
-	if identity.TenantID == "" {
-		identity.TenantID = conv.AsString(matched["tenant_id"])
-	}
-
-	accessToken, refreshToken, err := s.generateTokens(ctx, user, identity)
-	if err != nil {
-		return nil, logging.LogInfraErrorAndReturn(
-			ctx,
-			"auth.switch_role.token_generation_failed",
-			"auth.service",
-			"generate_tokens",
-			err,
-		)
-	}
-
-	// Persist the selected role so the session remembers it. Best-effort: a
-	// failure here must not block reissuing the (already generated) token.
-	s.persistCurrentSessionRole(ctx, user, identity)
-
-	logging.DomainEvent(
-		ctx, "auth.switch_role.succeeded",
-		slog.String("user_id", user.ID),
-		slog.String("new_role", roleType),
-	)
-
-	return s.buildLoginResult(ctx, user, accessToken, refreshToken, identity.TenantID, identity), nil
-}
-
-// persistCurrentSessionRole stores the selected role in the user's
-// current_session preference so the choice survives reloads.
+// persistCurrentSessionRole stores the company and role of the session in the
+// user's current_session preference.
 func (s *Service) persistCurrentSessionRole(ctx context.Context, user *authtypes.User, identity *Identity) {
 	if user == nil || identity == nil || strings.TrimSpace(identity.TenantID) == "" {
 		return
@@ -242,7 +139,7 @@ func (s *Service) persistCurrentSessionRole(ctx context.Context, user *authtypes
 	})
 	if err := s.preferences.Sync(scoped, user, patch); err != nil {
 		logging.InfraEvent(
-			ctx, slog.LevelWarn, "auth.switch_role.persist_session_failed",
+			ctx, slog.LevelWarn, "auth.session.persist_current_failed",
 			slog.String("user_id", user.ID),
 			logging.ErrorAttr(err),
 		)

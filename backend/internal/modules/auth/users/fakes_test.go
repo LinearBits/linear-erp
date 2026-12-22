@@ -165,6 +165,11 @@ func (passThroughSecurity) Reset(context.Context, *types.User) error { return ni
 // fakeRoles records the roles granted.
 type fakeRoles struct {
 	granted []string
+	refuse  error
+}
+
+func (f *fakeRoles) CheckRolesToGive(_ context.Context, _ string, roles []plugincaps.CompanyRole) ([]plugincaps.CompanyRole, error) {
+	return roles, f.refuse
 }
 
 func (f *fakeRoles) EnsureUserRole(_ context.Context, userID, roleType, _, _ string) error {

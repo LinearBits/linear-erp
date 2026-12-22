@@ -15,6 +15,7 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
 // SuccessIndicator is an optional interface that function response types can
@@ -241,6 +242,7 @@ func (r *Registry) Dispatch(ctx context.Context, name string, payload json.RawMe
 	ctx = logging.WithOperationName(ctx, "dispatch")
 	r.mu.RLock()
 	executor, ok := r.handlers[name]
+	permission := r.permissions[name]
 	r.mu.RUnlock()
 	if !ok {
 		return nil, fmt.Errorf("function %q not found: %w", name, ErrFunctionNotFound)
@@ -250,6 +252,7 @@ func (r *Registry) Dispatch(ctx context.Context, name string, payload json.RawMe
 		slog.String("function", name),
 	)
 
+	ctx = plugincaps.WithGate(ctx, plugincaps.Gate{Resource: permission.Resource, Action: permission.Action})
 	result, err := executor.Execute(ctx, payload)
 	elapsed := time.Since(start)
 	observability.RecordFunctionDispatchDuration(name, elapsed)

@@ -54,3 +54,8 @@ export function outranksRole(caller: string | undefined, target: string): boolea
 export function managesEveryCompany(role: string | undefined): boolean {
   return rank(role) <= 1;
 }
+
+/** Whether `role` holds every permission of its company already. */
+export function administersCompany(role: string | undefined): boolean {
+  return rank(role) <= 2;
+}

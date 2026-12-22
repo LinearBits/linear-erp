@@ -4,6 +4,8 @@ package capabilities
 
 import (
 	"context"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -62,7 +64,7 @@ func (p *authorizationPort) Authorize(ctx context.Context, req plugincaps.Author
 	return plugincaps.AuthorizeResult{Allowed: true}
 }
 
-// scopeForUser returns ctx carrying userID's own effective role for the
+// scopeForUser returns ctx carrying userID's own effective roles for the
 // tenant/company (defaulting to the caller's), or false when the user holds
 // no active role there.
 func (p *authorizationPort) scopeForUser(ctx context.Context, userID, tenantID, companyID string) (context.Context, bool) {
@@ -76,7 +78,6 @@ func (p *authorizationPort) scopeForUser(ctx context.Context, userID, tenantID, 
 	if p.repo == nil || tenantID == "" {
 		return ctx, false
 	}
-	lookupCtx := tenant.WithScope(ctx, tenant.Scope{TenantID: tenantID})
 	items, err := p.activeUserRolesForCompany(ctx, tenantID, companyID, map[string]any{
 		"auth_user_id": userID,
 		"is_active":    true,
@@ -85,40 +86,69 @@ func (p *authorizationPort) scopeForUser(ctx context.Context, userID, tenantID, 
 	if err != nil {
 		return ctx, false
 	}
-	target := tenant.Scope{TenantID: tenantID, CompanyID: companyID, UserID: userID}
-	best := selectEffectiveUserRoleForScope(items, target, time.Now().UTC())
-	if best == nil {
+	return p.actingContext(ctx, tenant.Scope{TenantID: tenantID, CompanyID: companyID, UserID: userID}, p.withBaseRoles(ctx, tenantID, items))
+}
+
+// actingContext returns ctx carrying who's roles, as the user_roles rows give
+// them in who's company, or false when none is in effect.
+func (p *authorizationPort) actingContext(ctx context.Context, who tenant.Scope, rows []map[string]any) (context.Context, bool) {
+	effective, _ := authrepo.EffectiveUserRoles(rows, who, time.Now().UTC())
+	identity := authrepo.ResolveRoleIdentity(effective, who.CompanyID)
+	if identity == nil || identity.RoleType == "" {
 		return ctx, false
 	}
-	target.Role = strings.TrimSpace(conv.AsString(best["role_type"]))
-	target.RoleID = strings.TrimSpace(conv.AsString(best["role_id"]))
-	target.BaseRoleType = strings.TrimSpace(conv.AsString(best["base_role_type"]))
-	if target.BaseRoleType == "" && target.RoleID != "" {
-		// Same fallback as the login role resolution: a custom-role assignment
-		// without its own base_role_type inherits the role's.
-		if roles, err := p.repo.ListData(lookupCtx, "Role", map[string]any{"id": target.RoleID}, 1, 0); err == nil && len(roles) > 0 {
-			target.BaseRoleType = strings.TrimSpace(conv.AsString(roles[0]["base_role_type"]))
-		}
-	}
-	if target.Role == "" {
-		target.Role = target.BaseRoleType
-	}
-	if target.Role == "" {
-		return ctx, false
-	}
-	target.Role = tenant.NormalizeRoleForScope(target.Role, conv.AsString(best["tenant_id"]))
+	who.Role, who.RoleID, who.BaseRoleType = identity.RoleType, identity.RoleID, identity.BaseRoleType
+	who.Held = tenant.Held(identity.WarehouseIDs, identity.Others)
 	// The permission engine reads the role from the request's JWT claims before
 	// the tenant scope, so the caller's claims must be replaced too; otherwise
 	// the check silently evaluates the caller instead of userID.
-	userClaims := &platformauth.Claims{
-		UserID:       userID,
-		TenantID:     tenantID,
-		CompanyID:    strings.TrimSpace(conv.AsString(best["company_id"])),
-		Role:         target.Role,
-		RoleID:       target.RoleID,
-		BaseRoleType: target.BaseRoleType,
+	claims := &platformauth.Claims{
+		UserID:       who.UserID,
+		TenantID:     who.TenantID,
+		CompanyID:    strings.TrimSpace(conv.AsString(effective[0]["company_id"])),
+		Role:         who.Role,
+		RoleID:       who.RoleID,
+		BaseRoleType: who.BaseRoleType,
+		WarehouseIDs: identity.WarehouseIDs,
+		OtherRoles:   identity.Others,
 	}
-	return context.WithValue(tenant.WithScope(ctx, target), platformauth.ClaimsContextKey, userClaims), true
+	return context.WithValue(tenant.WithScope(ctx, who), platformauth.ClaimsContextKey, claims), true
+}
+
+// withBaseRoles gives each custom-role assignment stored without its own
+// base_role_type the role's, as the sign-in role resolution does.
+func (p *authorizationPort) withBaseRoles(ctx context.Context, tenantID string, rows []map[string]any) []map[string]any {
+	var missing []string
+	for _, row := range rows {
+		if id := strings.TrimSpace(conv.AsString(row["role_id"])); id != "" && strings.TrimSpace(conv.AsString(row["base_role_type"])) == "" {
+			if !slices.Contains(missing, id) {
+				missing = append(missing, id)
+			}
+		}
+	}
+	if len(missing) == 0 {
+		return rows
+	}
+	base := make(map[string]string, len(missing))
+	lookupCtx := tenant.WithScope(ctx, tenant.Scope{TenantID: tenantID})
+	for chunk := range slices.Chunk(missing, approverBatchSize) {
+		roles, err := p.repo.ListData(lookupCtx, "Role", map[string]any{"id": map[string]any{"$in": chunk}}, int32(len(chunk)), 0)
+		if err != nil {
+			continue
+		}
+		for _, r := range roles {
+			base[strings.TrimSpace(conv.AsString(r["id"]))] = strings.TrimSpace(conv.AsString(r["base_role_type"]))
+		}
+	}
+	out := slices.Clone(rows)
+	for i, row := range out {
+		if id := strings.TrimSpace(conv.AsString(row["role_id"])); base[id] != "" && strings.TrimSpace(conv.AsString(row["base_role_type"])) == "" {
+			filled := maps.Clone(row)
+			filled["base_role_type"] = base[id]
+			out[i] = filled
+		}
+	}
+	return out
 }
 
 func (p *authorizationPort) CheckPermission(ctx context.Context, resource string, action string) error {
@@ -192,37 +222,21 @@ func (p *authorizationPort) GetPermissions(ctx context.Context, userID, tenantID
 	}
 
 	scope := tenant.FromContext(ctx)
-	role := scope.Role
-	roleID := scope.RoleID
-	baseRole := scope.BaseRoleType
-	effectiveRole := selectEffectiveUserRoleForScope(items, scope, time.Now().UTC())
-	if effectiveRole != nil {
-		if rt, ok := effectiveRole["role_type"].(string); ok && rt != "" {
-			role = rt
-		}
-		if rid, ok := effectiveRole["role_id"].(string); ok {
-			roleID = rid
-		}
-		if br, ok := effectiveRole["base_role_type"].(string); ok {
-			baseRole = br
-		}
+	grants := scope.Grants()
+	if held := authrepo.ResolveRoleIdentity(authrepo.EffectiveUserRoles(items, scope, time.Now().UTC())); held != nil {
+		grants = held.Grants()
 	}
-
-	effective := p.engine.ListEffectivePermissions(ctx, role, roleID, baseRole)
+	perRole := make([]map[string]map[string]bool, len(grants))
+	for i, g := range grants {
+		perRole[i] = p.engine.ListEffectivePermissions(ctx, g.Role, g.RoleID, g.BaseRoleType)
+	}
 	var perms []string
-	for resource, actions := range effective {
-		for action, granted := range actions {
-			if granted {
-				perms = append(perms, resource+":"+action)
-			}
+	for resource, row := range platformauth.AddPermissions(perRole) {
+		for _, action := range platformauth.GrantedActions(row) {
+			perms = append(perms, resource+":"+action)
 		}
 	}
 	return perms, nil
-}
-
-func selectEffectiveUserRoleForScope(items []map[string]any, scope tenant.Scope, now time.Time) map[string]any {
-	best, _ := authrepo.SelectEffectiveUserRole(items, scope, now)
-	return best
 }
 
 // PassesDataScope, StripUnpermittedFields, StripReadRestrictedFields, and

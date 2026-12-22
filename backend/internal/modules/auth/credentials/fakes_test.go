@@ -119,12 +119,13 @@ func (f *fakeUsers) UpdatePassword(_ context.Context, u *types.User) error {
 	return nil
 }
 
-// GetEffectiveRoleForUser returns the user's mapped role, or "viewer".
-func (f *fakeUsers) GetEffectiveRoleForUser(_ context.Context, userID string) (string, error) {
+// GetEffectiveRolesForUser returns the user's mapped roles (comma separated),
+// or "viewer".
+func (f *fakeUsers) GetEffectiveRolesForUser(_ context.Context, userID string) ([]string, error) {
 	if r, ok := f.rolesByUserID[userID]; ok {
-		return r, nil
+		return strings.Split(r, ","), nil
 	}
-	return "viewer", nil
+	return []string{"viewer"}, nil
 }
 
 func (f *fakeUsers) UserHasActiveRoleForCompany(_ context.Context, userID, companyID string) (bool, error) {

@@ -264,7 +264,7 @@ func (r *PostgresEntityRepository) validateApprovalWorkflowUpdate(
 	}
 
 	for _, role := range requiredApprovers {
-		if approvalchain.RoleSatisfies(role, callerRole, scope.BaseRoleType) {
+		if approvalchain.RoleSatisfies(role, scope.RoleNames()...) {
 			return nil
 		}
 	}

@@ -14,7 +14,7 @@ import {
   type CreatedInvitation,
   type Invitation,
 } from '../api';
-import { canGrantRole, roleLabel } from '../roles';
+import { canGrantRole, heldRoleLabel } from '../roles';
 import { errorText } from '../lib/format';
 import { When } from '../ui/When';
 
@@ -85,7 +85,19 @@ export function InvitationsPanel({
 
   const columns: DataTableColumn<Invitation>[] = [
     { key: 'email', header: 'Email', render: (inv) => inv.email },
-    { key: 'role', header: 'Role', render: (inv) => roleLabel(inv.role) },
+    {
+      key: 'role',
+      header: 'Roles',
+      render: (inv) => (
+        <span className="flex flex-wrap gap-1">
+          {inv.roles.map((role) => (
+            <Chip key={role.roleId || role.roleType} tone="accent" icon={null}>
+              {heldRoleLabel(role.roleType, role.name, role.branches)}
+            </Chip>
+          ))}
+        </span>
+      ),
+    },
     {
       key: 'status',
       header: 'Status',
@@ -104,7 +116,7 @@ export function InvitationsPanel({
             header: 'Renew',
             headerHidden: true,
             render: (inv: Invitation) =>
-              canGrantRole(callerRole, inv.role) && (
+              inv.roles.every((role) => canGrantRole(callerRole, role.roleType)) && (
                 <Btn
                   size="xs"
                   variant="quiet"

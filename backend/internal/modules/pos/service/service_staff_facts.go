@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/modules/pos/types"
@@ -38,7 +39,8 @@ func nonNil(ids []string) []string {
 }
 
 // fillAccountPosRoles gives staff the role they work the till with, as the PIN
-// sign-in tier does: the one their account holds in the company. The HR
+// sign-in tier does: the strongest one their account holds in the company that
+// works a till. It also lists every role they hold there. The HR
 // record's own role is a copy made when they joined, so it only stands in for
 // an account without one; next to an account role that works no till it lets
 // the person in as a cashier. It also marks the accounts made for the till
@@ -60,16 +62,17 @@ func (s *DefaultService) fillAccountPosRoles(ctx context.Context, companyID stri
 		if account, err := users.FindByID(ctx, staff[i].UserID); err == nil {
 			staff[i].TillOnly = conv.ToBool(account["pos_only"])
 		}
-		role, err := users.GetRoleForCompany(ctx, staff[i].UserID, companyID)
+		held, err := users.GetRolesForCompany(ctx, staff[i].UserID, companyID)
 		if err != nil {
 			_ = s.LogInfraError(ctx, "users.role_for_company", err)
 			continue
 		}
-		role = strings.ToLower(strings.TrimSpace(role))
+		staff[i].Roles = held
+		tillRole := slices.IndexFunc(held, func(r plugincaps.CompanyRole) bool { return isPosTerminalStaffRole(r.RoleType) })
 		switch {
-		case isPosTerminalStaffRole(role):
-			staff[i].POSRole = role
-		case role != "" && isPosTerminalStaffRole(staff[i].POSRole):
+		case tillRole >= 0:
+			staff[i].POSRole = strings.ToLower(strings.TrimSpace(held[tillRole].RoleType))
+		case len(held) > 0 && isPosTerminalStaffRole(staff[i].POSRole):
 			staff[i].POSRole = "cashier"
 		}
 	}

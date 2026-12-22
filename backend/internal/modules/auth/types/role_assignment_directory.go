@@ -22,6 +22,8 @@ type DirectoryRoleAssignment struct {
 	ApprovalNote string     `json:"approval_note,omitempty"`
 	ValidFrom    *time.Time `json:"valid_from,omitempty"`
 	ExpiresAt    *time.Time `json:"expires_at,omitempty"`
+	// WarehouseIDs are the branches the role is limited to; none covers them all.
+	WarehouseIDs []string `json:"warehouse_ids,omitempty"`
 }
 
 type RoleAssignmentDirectoryItem struct {

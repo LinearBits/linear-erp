@@ -124,7 +124,7 @@ beforeEach(() => {
       {
         id: 'i-1',
         email: 'cy@acme.io',
-        role: 'cashier',
+        roles: [{ roleType: 'cashier', roleId: '', name: '', branches: 0 }],
         status: 'pending',
         invitedAt: '2026-11-20T10:00:00Z',
         expiresAt: '2026-12-20T10:00:00Z',
@@ -187,7 +187,15 @@ afterEach(() => {
 
 it('recovers an expired invitation with a replacement link when email delivery is unavailable', async () => {
   mocks.fixtures['access:invitations'] = [
-    { id: 'i-1', email: 'cy@acme.io', role: 'cashier', status: 'expired' },
+    {
+      id: 'i-1',
+      email: 'cy@acme.io',
+      roles: [
+        { roleType: 'cashier', roleId: '', name: '', branches: 0 },
+        { roleType: 'accountant', roleId: '', name: '', branches: 0 },
+      ],
+      status: 'expired',
+    },
   ];
   mocks.resendInvitation.mockResolvedValue({
     email: 'cy@acme.io',

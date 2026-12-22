@@ -17,7 +17,7 @@ import { humanize } from '@erp/kit/entity';
 import { countOf, formatCount } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
-import { useErpCan, useErpRole } from '@erp/hooks/useErpSession';
+import { useErpCan, useErpCompanyId, useErpRole } from '@erp/hooks/useErpSession';
 import { useErpCurrentWorkspace } from '@erp/hooks/useErpWorkspaces';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { Monogram } from '@erp/components/CommerceBlocks';
@@ -28,11 +28,14 @@ import { ErpSection, ErpStack, SplitView } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { ConfirmDialog } from '@erp/components/Sheet';
 import { StatTile, StatTileSkeleton } from '@erp/components/charts/StatParts';
-import { assignmentState } from '../lib/assignments';
+import { assignmentState, type AssignmentRow } from '../lib/assignments';
+import { administersCompany } from '../roles';
 import { deviceLabel, errorText, formatDateTime } from '../lib/format';
 import { useErpAuthMode } from '../authMode';
 import { canMakeWorkspaceAdmin } from '../workspaceAdmin';
 import { When } from '../ui/When';
+import { AssignmentEditor } from './AssignmentEditor';
+import { AssignRoleSheet } from './AssignRoleSheet';
 import { PasswordResetSheet } from './PasswordResetSheet';
 import { PersonAccountActions } from './PersonAccountActions';
 import {
@@ -63,7 +66,11 @@ export default function PersonPage() {
   const canAudit = can('audit_logs:view');
   const canSendReset = !linearbits && !isSelf && can('users:edit');
   const canSetPassword = !linearbits && !isSelf && can('users:admin');
-  const canPromote = can('users:edit') && canMakeWorkspaceAdmin(useErpRole(), isSelf);
+  const callerRole = useErpRole();
+  const canPromote = can('users:edit') && canMakeWorkspaceAdmin(callerRole, isSelf);
+  const companyId = useErpCompanyId() ?? '';
+  // Nobody below an administrator changes their own roles; the server refuses it.
+  const canGiveRoles = canRoles && (!isSelf || administersCompany(callerRole));
   const accountRights = {
     canChangeStatus: !isSelf && can('users:edit'),
     canResetMfa: !linearbits && !isSelf && can('users:admin'),
@@ -75,6 +82,8 @@ export default function PersonPage() {
   const [resetOpen, setResetOpen] = useState(false);
   const [promoteOpen, setPromoteOpen] = useState(false);
   const [promoting, setPromoting] = useState(false);
+  const [editingRole, setEditingRole] = useState<AssignmentRow | null>(null);
+  const [addingRole, setAddingRole] = useState(false);
 
   const { user, email, companies, roles, sessions } = usePersonResources(userId, {
     canRoles,
@@ -167,6 +176,7 @@ export default function PersonPage() {
   const companyList = (
     <CompanyAccessList
       rows={companyRows}
+      roles={roleRows}
       loading={!companies.data}
       error={companies.error}
       hidden={companiesHidden}
@@ -177,7 +187,8 @@ export default function PersonPage() {
     <ErpStack>
       {canRoles && (
         <PersonRolesSection
-          changeLink={assignmentsLink}
+          onOpen={setEditingRole}
+          onAdd={canGiveRoles && companyId && user.data ? () => setAddingRole(true) : undefined}
           data={{
             rows: roleRows,
             loaded: Boolean(roles.data),
@@ -422,6 +433,15 @@ export default function PersonPage() {
         onConfirm={() => void makeWorkspaceAdmin()}
         onClose={() => setPromoteOpen(false)}
       />
+      <AssignmentEditor row={editingRole} onClose={() => setEditingRole(null)} />
+      {companyId && user.data && (
+        <AssignRoleSheet
+          open={addingRole}
+          onClose={() => setAddingRole(false)}
+          companyId={companyId}
+          forPerson={{ id: userId, email, full_name: name }}
+        />
+      )}
       <PasswordResetSheet
         open={resetOpen}
         userId={userId}

@@ -197,9 +197,9 @@ func (r *Repository) ListWidgetInstances(ctx context.Context, tenantID, companyI
 }
 
 // ResolveDashboardForUser resolves the widget instances for a dashboard key:
-// the tenant's own widgets and the ones bound to roleID (the caller's role).
-// An empty roleID matches no role's widgets.
-func (r *Repository) ResolveDashboardForUser(ctx context.Context, tenantID, companyID, dashboardKey, roleID string) ([]types.WidgetInstanceDTO, error) {
+// the tenant's own widgets and the ones bound to any of roleIDs (the caller's
+// roles).
+func (r *Repository) ResolveDashboardForUser(ctx context.Context, tenantID, companyID, dashboardKey string, roleIDs []string) ([]types.WidgetInstanceDTO, error) {
 	ctx = postgres.ReadQueryCtx(ctx, r.pool)
 	q := `
 		SELECT id, COALESCE(company_id,''), COALESCE(dashboard_definition_id,''), dashboard_key, widget_type_key, title, config,
@@ -212,10 +212,10 @@ func (r *Repository) ResolveDashboardForUser(ctx context.Context, tenantID, comp
 			AND (source = 'tenant' OR id IN (
 				SELECT wi.id FROM dashboard_widget_instances wi
 				JOIN dashboard_definitions dd ON dd.id = wi.dashboard_definition_id
-				WHERE dd.role_id = NULLIF($4,'') AND dd.deleted_at IS NULL AND wi.deleted_at IS NULL
+				WHERE dd.role_id = ANY($4::text[]) AND dd.deleted_at IS NULL AND wi.deleted_at IS NULL
 			))
 		ORDER BY sort_order, created_at, id`
-	args := []any{tenantID, dashboardKey, companyID, roleID}
+	args := []any{tenantID, dashboardKey, companyID, roleIDs}
 	return pagination.ScanCapped(0, func(limit, offset int32) ([]types.WidgetInstanceDTO, error) {
 		paged, pageArgs := pagination.AppendLimitOffset(q, args, limit, offset)
 		rows, err := postgres.Querier(ctx, r.pool).Query(ctx, paged, pageArgs...)

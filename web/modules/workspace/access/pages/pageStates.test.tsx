@@ -120,6 +120,7 @@ const assignment = {
   validFrom: '',
   expiresAt: '',
   note: '',
+  warehouseIds: [],
 };
 
 const RECORD_KEY =

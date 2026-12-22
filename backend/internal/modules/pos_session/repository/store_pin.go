@@ -65,34 +65,41 @@ var posRoleTierSQL = `CASE
 	ELSE 'cashier'
 END`
 
-// accountRoleNameSQL is the name of the custom role the person's account holds
-// in e's company (or tenant-wide), empty for a built-in role type: the till shows
-// "Shift lead", not its base tier. A company assignment wins over a tenant one.
-const accountRoleNameSQL = `COALESCE((
-		SELECT NULLIF(TRIM(r.name), '') FROM user_roles ur
-		JOIN roles r ON r.id = ur.role_id AND r.deleted_at IS NULL
+// tillRoleOrderSQL ranks the roles a person may work the till with, the ones
+// above every other first (array_position is null for the rest, which come
+// last).
+const tillRoleOrderSQL = `ARRAY['platform_admin', 'tenant_admin', 'owner', 'admin', 'company_admin', 'manager',
+	'supervisor', 'inventory_manager', 'sales_rep', 'cashier', 'inventory_staff', 'inventory_clerk']`
+
+// tillAssignmentSQL reads column from the assignment the person's account (u)
+// works the till with in e's company, empty without one: the strongest till
+// role they hold there or across the workspace, else any role in force. The
+// same assignment gives the role and its name.
+func tillAssignmentSQL(column string) string {
+	return `COALESCE((
+		SELECT ` + column + ` FROM user_roles ur
+		LEFT JOIN roles r ON r.id = ur.role_id AND r.deleted_at IS NULL
 		WHERE ur.auth_user_id = u.id AND ur.tenant_id = u.tenant_id AND ur.deleted_at IS NULL
 			AND COALESCE(ur.is_active, true)
 			AND LOWER(COALESCE(NULLIF(ur.status, ''), 'active')) = 'active'
 			AND (ur.valid_from IS NULL OR ur.valid_from <= NOW())
 			AND (ur.expires_at IS NULL OR ur.expires_at > NOW())
 			AND (COALESCE(ur.company_id, '') = '' OR ur.company_id = e.company_id)
-		ORDER BY (COALESCE(ur.company_id, '') = '') LIMIT 1
+		ORDER BY array_position(` + tillRoleOrderSQL + `, LOWER(COALESCE(NULLIF(ur.base_role_type, ''), ur.role_type, ''))),
+			(COALESCE(ur.company_id, '') = ''), ur.created_at, ur.id
+		LIMIT 1
 	), '')`
+}
+
+// accountRoleNameSQL is the name of the custom role the person works the till
+// with, empty for a built-in role type: the till shows "Shift lead", not its
+// base tier.
+var accountRoleNameSQL = tillAssignmentSQL(`NULLIF(TRIM(r.name), '')`)
 
 // accountRoleTypeSQL is the built-in role type of that same assignment, empty
 // without one: the tier alone calls a manager "supervisor" on the till's own
 // list of staff.
-const accountRoleTypeSQL = `COALESCE((
-		SELECT LOWER(COALESCE(NULLIF(ur.base_role_type, ''), ur.role_type, '')) FROM user_roles ur
-		WHERE ur.auth_user_id = u.id AND ur.tenant_id = u.tenant_id AND ur.deleted_at IS NULL
-			AND COALESCE(ur.is_active, true)
-			AND LOWER(COALESCE(NULLIF(ur.status, ''), 'active')) = 'active'
-			AND (ur.valid_from IS NULL OR ur.valid_from <= NOW())
-			AND (ur.expires_at IS NULL OR ur.expires_at > NOW())
-			AND (COALESCE(ur.company_id, '') = '' OR ur.company_id = e.company_id)
-		ORDER BY (COALESCE(ur.company_id, '') = '') LIMIT 1
-	), '')`
+var accountRoleTypeSQL = tillAssignmentSQL(`LOWER(COALESCE(NULLIF(ur.base_role_type, ''), ur.role_type, ''))`)
 
 // tillRoleSQL is the role the till names a person by: the account's when that
 // role works a till, else what the HR record admits them as.

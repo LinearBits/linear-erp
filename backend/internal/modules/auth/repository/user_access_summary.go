@@ -49,7 +49,8 @@ WITH effective AS (
   SELECT ur.auth_user_id AS user_id, NULLIF(BTRIM(ur.company_id), '') AS company_id,
     CASE WHEN 'role_type' = ANY($5::text[]) THEN NULLIF(LOWER(BTRIM(ur.role_type)), '') END AS role_type,
     COALESCE(NULLIF(BTRIM(r.name), ''),
-      CASE WHEN 'role_name' = ANY($5::text[]) THEN NULLIF(BTRIM(ur.role_name), '') END) AS role_name
+      CASE WHEN 'role_name' = ANY($5::text[]) THEN NULLIF(BTRIM(ur.role_name), '') END) AS role_name,
+    CASE WHEN 'warehouse_ids' = ANY($5::text[]) THEN NULLIF(cardinality(ur.warehouse_ids), 0) END AS branches
   FROM user_roles ur
   JOIN users u ON u.id = ur.auth_user_id AND u.tenant_id = ur.tenant_id AND u.deleted_at IS NULL
   LEFT JOIN roles r ON 'role_id' = ANY($5::text[]) AND 'name' = ANY($6::text[])
@@ -61,7 +62,7 @@ WITH effective AS (
     AND ` + effectiveUserRolePredicate + `
 ), summaries AS (
   SELECT user_id,
-    COALESCE(jsonb_agg(DISTINCT jsonb_strip_nulls(jsonb_build_object('type', role_type, 'name', role_name)))
+    COALESCE(jsonb_agg(DISTINCT jsonb_strip_nulls(jsonb_build_object('type', role_type, 'name', role_name, 'branches', branches)))
       FILTER (WHERE (role_type IS NOT NULL OR role_name IS NOT NULL)
         AND ($2 = '' OR company_id = $2 OR company_id IS NULL)), '[]'::jsonb) AS roles,
     CASE WHEN 'company_id' = ANY($5::text[]) THEN count(DISTINCT company_id) END AS company_count,

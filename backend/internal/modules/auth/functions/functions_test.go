@@ -395,7 +395,6 @@ type stubAuthServiceForFunctions struct {
 	lastRevokeUserSessionsReq  types.RevokeUserSessionsRequest
 	lastSessionDirectoryReq    types.SessionDirectoryRequest
 	lastSetupEmailUser         *types.User
-	lastRoleSwitchRateLimitReq types.CheckRoleSwitchRateLimitRequest
 	// lastPINChange is the target, current PIN and new PIN of the last change.
 	lastPINChange [3]string
 }
@@ -517,14 +516,6 @@ func (s *stubAuthServiceForFunctions) ValidateSecurityAction(
 	return types.AuthActionResponse{Success: true}, nil
 }
 
-func (s *stubAuthServiceForFunctions) CheckRoleSwitchRateLimit(
-	_ context.Context,
-	req types.CheckRoleSwitchRateLimitRequest,
-) (types.AuthActionResponse, error) {
-	s.lastRoleSwitchRateLimitReq = req
-	return types.AuthActionResponse{Success: true}, nil
-}
-
 func (s *stubAuthServiceForFunctions) AssignTenantAdmin(context.Context, string) (types.AuthActionResponse, error) {
 	return types.AuthActionResponse{Success: true}, nil
 }
@@ -603,6 +594,10 @@ func (s *stubAuthServiceForFunctions) AssignUserRoles(
 	req types.AssignUserRolesRequest,
 ) (types.AuthActionResponse, error) {
 	s.lastAssignUserRolesReq = req
+	return types.AuthActionResponse{Success: true}, nil
+}
+
+func (s *stubAuthServiceForFunctions) ChangeUserRole(context.Context, string, string, string, string) (types.AuthActionResponse, error) {
 	return types.AuthActionResponse{Success: true}, nil
 }
 

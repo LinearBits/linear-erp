@@ -63,6 +63,8 @@ type assignUserRolePayload struct {
 	ApprovalNote *string `json:"approval_note,omitempty"`
 	ValidFrom    *string `json:"valid_from,omitempty"`
 	ExpiresAt    *string `json:"expires_at,omitempty"`
+	// WarehouseIDs limits the role to these branches; empty covers them all.
+	WarehouseIDs []string `json:"warehouse_ids,omitempty"`
 }
 
 // RegisterFunctions registers all auth-module named functions.

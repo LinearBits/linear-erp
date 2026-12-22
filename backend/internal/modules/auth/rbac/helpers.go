@@ -2,15 +2,9 @@ package rbac
 
 import (
 	"strings"
-	"time"
 
 	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
-)
-
-const (
-	rateLimitWindow    = 5 * time.Minute
-	rateLimitThreshold = 5
 )
 
 var actionMap = map[string]struct {
@@ -43,6 +37,11 @@ var getUserRolesAllowedTypes = map[string]struct{}{
 	"admin":          {},
 	"company_admin":  {},
 	"manager":        {},
+}
+
+func mayListUserRoles(role string) bool {
+	_, ok := getUserRolesAllowedTypes[strings.ToLower(role)]
+	return ok
 }
 
 func normalizeRoleType(roleType string) string {

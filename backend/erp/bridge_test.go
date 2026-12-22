@@ -7,6 +7,9 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/LinearBits/linear-erp/internal/platform/authcore/claims"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 func TestClientErrorAndPermissionsHash(t *testing.T) {
@@ -14,10 +17,18 @@ func TestClientErrorAndPermissionsHash(t *testing.T) {
 	if ce.Error() != "host taken" {
 		t.Fatalf("ClientError.Error() = %q, want %q", ce.Error(), "host taken")
 	}
-	h1 := shortPermissionsHash("tenant_admin", "tenant_admin", "r1")
-	h2 := shortPermissionsHash("tenant_admin", "tenant_admin", "r2")
-	if len(h1) != 8 || h1 == h2 {
-		t.Fatalf("unexpected permissions hashes: %q vs %q", h1, h2)
+	base := claims.Claims{Role: "manager", BaseRoleType: "manager", RoleID: "r1"}
+	other, second, branches := base, base, base
+	other.RoleID = "r2"
+	second.OtherRoles = []tenant.RoleGrant{{Role: "cashier"}}
+	branches.WarehouseIDs = []string{"wh-1"}
+	seen := map[string]bool{}
+	for _, cl := range []claims.Claims{base, other, second, branches} {
+		h := shortPermissionsHash(&cl)
+		if len(h) != 8 || seen[h] {
+			t.Fatalf("permissions hash %q is not its own for %+v", h, cl)
+		}
+		seen[h] = true
 	}
 }
 

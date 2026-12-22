@@ -46,24 +46,6 @@ func TestRoleFunctions_BulkUpdateUserRoles_NormalizesRoleType(t *testing.T) {
 	}
 }
 
-func TestRoleFunctions_RoleSwitchRateLimitIsTheCallersOwn(t *testing.T) {
-	ctx := tenant.WithScope(context.Background(), tenant.Scope{
-		TenantID: "t1", UserID: "caller", Role: "cashier",
-	})
-	payload, _ := json.Marshal(map[string]string{"user_id": "someone-else"})
-	for _, fn := range []string{"checkRoleSwitchRateLimit", "validateRoleSwitch"} {
-		reg := functions.NewRegistry()
-		stub := &stubAuthServiceForFunctions{}
-		RegisterFunctions(reg, stubDeps(stub))
-		if _, err := reg.Dispatch(ctx, fn, payload); err != nil {
-			t.Fatalf("%s: %v", fn, err)
-		}
-		if got := stub.lastRoleSwitchRateLimitReq.UserID; got != "caller" {
-			t.Fatalf("%s counted against %q, want the caller", fn, got)
-		}
-	}
-}
-
 func TestSecurityFunctions_VerifyManagerCredentials(t *testing.T) {
 	reg := functions.NewRegistry()
 	RegisterFunctions(reg, stubDeps(&stubAuthServiceForFunctions{}))

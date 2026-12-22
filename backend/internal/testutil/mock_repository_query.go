@@ -47,6 +47,13 @@ func (m *MockEntityRepository) applyDefaultFilters(filters map[string]any, items
 			if k == "include_archived" || k == "include_archived_products" || k == "include_total" || k == "__skip_total" || k == "__fields" || k == "__full_row" {
 				continue
 			}
+			if alternatives, ok := v.(entitypolicy.RowAlternatives); ok {
+				if !alternatives.Matches(item) {
+					match = false
+					break
+				}
+				continue
+			}
 			if strings.Contains(k, "->>") {
 				// Mock JSONB path matching: metadata->>'product_id'
 				parts := strings.Split(k, "->>")

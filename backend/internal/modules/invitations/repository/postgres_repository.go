@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -25,7 +26,7 @@ import (
 const invitationTTL = 7 * 24 * time.Hour
 
 const invitationColumns = `id, email, company_id, tenant_id::text, role, status,
-	invited_by, expires_at, accepted_at, created_at, updated_at, link_shared`
+	invited_by, expires_at, accepted_at, created_at, updated_at, link_shared, roles`
 
 // Repository handles persistence for company invitations. Tokens are stored
 // as SHA-256 hashes; the raw token exists only in the emailed link.
@@ -64,12 +65,16 @@ func (r *Repository) Create(ctx context.Context, inv *types.Invitation) error {
 		return tenant.MissingTenantScopeError("invitation")
 	}
 
-	_, err := r.Querier(ctx).Exec(ctx, `INSERT INTO company_invitations
-		(id, email, company_id, tenant_id, role, status, invited_by, token_hash, expires_at, created_at, updated_at, link_shared)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+	roles, err := json.Marshal(inv.GivenRoles())
+	if err != nil {
+		return fmt.Errorf("encode invitation roles: %w", err)
+	}
+	_, err = r.Querier(ctx).Exec(ctx, `INSERT INTO company_invitations
+		(id, email, company_id, tenant_id, role, status, invited_by, token_hash, expires_at, created_at, updated_at, link_shared, roles)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
 		inv.ID, inv.Email, inv.CompanyID, inv.TenantID,
 		inv.Role, inv.Status, inv.InvitedBy, TokenHash(inv.Token),
-		inv.ExpiresAt, inv.CreatedAt, inv.UpdatedAt, inv.LinkShared,
+		inv.ExpiresAt, inv.CreatedAt, inv.UpdatedAt, inv.LinkShared, roles,
 	)
 	if err != nil {
 		// uq_company_invitations_pending_email backs the duplicate pre-check
@@ -225,10 +230,18 @@ func (r *Repository) GetPendingByEmail(ctx context.Context, email, companyID str
 
 func scanInvitation(row pgx.Row) (*types.Invitation, error) {
 	inv := &types.Invitation{}
+	var roles []byte
 	err := row.Scan(
 		&inv.ID, &inv.Email, &inv.CompanyID, &inv.TenantID,
 		&inv.Role, &inv.Status, &inv.InvitedBy,
-		&inv.ExpiresAt, &inv.AcceptedAt, &inv.CreatedAt, &inv.UpdatedAt, &inv.LinkShared,
+		&inv.ExpiresAt, &inv.AcceptedAt, &inv.CreatedAt, &inv.UpdatedAt, &inv.LinkShared, &roles,
 	)
-	return inv, err
+	if err != nil {
+		return inv, err
+	}
+	if err := json.Unmarshal(roles, &inv.Roles); err != nil {
+		return nil, fmt.Errorf("decode invitation roles: %w", err)
+	}
+	inv.Roles = inv.GivenRoles()
+	return inv, nil
 }

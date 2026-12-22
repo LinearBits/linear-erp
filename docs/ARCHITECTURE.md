@@ -211,7 +211,7 @@ Writes accept an `Idempotency-Key` header so a retried request is not applied tw
 A **tenant** is one customer workspace. A tenant holds one or more **companies**, each with its own books. Three checks apply to a signed-in request to a workspace. Public pages, paired tills and operator routes have their own rules.
 
 1. **Membership.** The web client names a workspace and company in the `X-Tenant-ID` and `X-Company-ID` headers. The server accepts them only when the signed-in member belongs to the workspace and may open the company. A role that administers the whole workspace may open all of its companies.
-2. **Permission.** The member's role must grant the action on the resource.
+2. **Permission.** One of the member's roles must grant the action on the resource. See [Several roles](#several-roles).
 3. **Row-level security (RLS).** PostgreSQL itself hides rows of another tenant, even if a query forgets its `WHERE` clause. This works only when the server connects as a role that RLS applies to. See [Database roles](#database-roles).
 
 Every suite table with a `tenant_id` column has RLS enabled and forced, with a `tenant_isolation` policy:
@@ -245,10 +245,22 @@ There is no separate ERP sign-in when embedded. People use their LinearBits sess
 [`backend/erp/session_auth.go`](../backend/erp/session_auth.go) turns the LinearBits session into ERP claims in one of three ways:
 
 - on operator routes, a platform operator acts as an operator, with either view or manage access;
-- when the request names a workspace, the member acts in it with the strongest role granted there;
+- when the request names a workspace, the member acts in it with every role granted there, named by the strongest;
 - otherwise the member acts without a workspace.
 
 Resolved claims are cached for 10 seconds. Joining or creating a workspace clears that member's entries at once. The [ERP app guide](../web/apps/erp/README.md#session) describes the same flow from the browser's side.
+
+### Several roles
+
+One person can hold up to ten roles in a company: a cashier who also keeps the books, for example. Each role is one row of `user_roles`, may be limited to some locations (`warehouse_ids`), and may end on a day. [`authcore`](../backend/internal/platform/authcore) resolves them together:
+
+- **Allowed** when any one role allows the action.
+- **Limits** (discount, refund, approval) take the most generous role among those that allow the action.
+- **Records** are decided per role: a role that sees every location does not widen what another role sees of a different kind of record.
+- **Fields** hidden by one role show only when another role that allows the same action shows them.
+- **Giving roles** is measured against the role that lets the caller do it, so a second, stronger role does not raise what the first may give. Below an administrator, nobody changes their own roles.
+
+`Scope.Role` holds the strongest role, for labels and logs. Ask `Scope.HasRole` or `authcore` for a decision, never `Scope.Role`.
 
 ## Web structure
 

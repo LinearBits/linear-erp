@@ -54,10 +54,13 @@ func (s *DefaultService) ResolvePosRegisterContext(
 	// Load the register under its home company scope. Caller X-Company-ID may point at a
 	// different workspace; ResolveRegisterHome + access check already validated this row.
 	registerScope := tenant.WithScope(ctx, tenant.Scope{
-		TenantID:  tenantID,
-		CompanyID: companyID,
-		UserID:    resolved.UserID,
-		Role:      resolved.Role,
+		TenantID:     tenantID,
+		CompanyID:    companyID,
+		UserID:       resolved.UserID,
+		Role:         resolved.Role,
+		BaseRoleType: resolved.BaseRoleType,
+		RoleID:       resolved.RoleID,
+		Held:         resolved.Held,
 	})
 	raw, err := s.Repo().Get(registerScope, "Register", registerID)
 	if err != nil {

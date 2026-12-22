@@ -9,13 +9,13 @@ import (
 
 	"github.com/gorilla/websocket"
 
+	"github.com/LinearBits/linear-bits/shared/safe"
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/dbgen"
 	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
-	"github.com/LinearBits/linear-bits/shared/safe"
 )
 
 func logWSRemoteWarn(ctx context.Context, event, remoteAddr string) {
@@ -287,10 +287,13 @@ func HandleWebSocketWithSession(
 			return
 		}
 		ctx = tenant.WithScope(ctx, tenant.Scope{
-			TenantID:  tenantID,
-			CompanyID: companyID,
-			UserID:    claims.UserID,
-			Role:      claims.Role,
+			TenantID:     tenantID,
+			CompanyID:    companyID,
+			UserID:       claims.UserID,
+			Role:         claims.Role,
+			BaseRoleType: claims.BaseRoleType,
+			RoleID:       claims.RoleID,
+			Held:         tenant.Held(claims.WarehouseIDs, claims.OtherRoles),
 		})
 		ctx = logging.WithTenantID(ctx, tenantID)
 		ctx = logging.WithCompanyID(ctx, companyID)

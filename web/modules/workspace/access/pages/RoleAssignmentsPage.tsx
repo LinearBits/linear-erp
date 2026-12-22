@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Grid3x3, History, List, UserCog, UserPlus } from 'lucide-react';
-import { Btn, chromeText, cn, focusRing, Skeleton, useToast } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { formatCount, showingOf } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
@@ -18,23 +18,19 @@ import { NewButton } from '@erp/components/NewButton';
 import { ErpSection, ErpStack, ErpToolbar, ViewToggle } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
-import { ConfirmDialog } from '@erp/components/Sheet';
 import { StatTile } from '@erp/components/charts/StatParts';
 import {
-  assignmentRoleLabel,
   personLabel,
   personPath,
   readAssignmentDirectory,
   type AssignmentRow,
 } from '../lib/assignments';
-import { refreshAssignments, updateAssignments } from '../lib/assignmentActions';
-import { errorText } from '../lib/format';
 import { usePageParam } from '../lib/urlParams';
 import { useListCursor } from '@erp/components/pageKeys';
 import { assignmentColumns } from '../ui/assignmentColumns';
 import { ListPager } from '../ui/ListPager';
 import { AssignRoleSheet } from './AssignRoleSheet';
-import { EditAssignmentSheet, type PendingAssignment } from './EditAssignmentSheet';
+import { AssignmentEditor } from './AssignmentEditor';
 import { PeopleRoleGrid } from './PeopleRoleGrid';
 
 const PAGE_SIZE = 50;
@@ -91,7 +87,6 @@ function assignmentListColumns(now: Date): DataTableColumn<AssignmentRow>[] {
  * approve a waiting one, and remove one (`revokeUserRoles`, kept for audit).
  */
 export default function RoleAssignmentsPage() {
-  const toast = useToast();
   const can = useErpCan();
   const companyId = useErpCompanyId() ?? '';
   const [status, setStatus] = useQueryParam<StatusFilter>('status', 'all', { allowed: STATUSES });
@@ -101,8 +96,6 @@ export default function RoleAssignmentsPage() {
   const [page, setPage] = usePageParam();
   const [assigning, setAssigning] = useState(false);
   const [editing, setEditing] = useState<AssignmentRow | null>(null);
-  const [pending, setPending] = useState<PendingAssignment | null>(null);
-  const [busy, setBusy] = useState(false);
   const canManage = can('access_control:manage');
 
   const canAssign = canManage && Boolean(companyId);
@@ -168,34 +161,6 @@ export default function RoleAssignmentsPage() {
               }
             : {}),
         };
-
-  const confirm = async () => {
-    if (!pending) return;
-    setBusy(true);
-    try {
-      if (pending.kind === 'revoke') {
-        await callErpFunction('revokeUserRoles', { assignment_ids: pending.row.ids });
-        toast.push(
-          `${personLabel(pending.row)} no longer has ${assignmentRoleLabel(pending.row)}`,
-          'success',
-        );
-      } else {
-        await updateAssignments(pending.row.ids, { is_active: false });
-        toast.push(
-          `${assignmentRoleLabel(pending.row)} is off for ${personLabel(pending.row)}`,
-          'success',
-        );
-      }
-      rescue();
-      setPending(null);
-      setEditing(null);
-    } catch (err) {
-      toast.push(errorText(err, 'Could not save.'), 'error');
-    } finally {
-      refreshAssignments();
-      setBusy(false);
-    }
-  };
 
   return (
     <ErpPage
@@ -351,29 +316,7 @@ export default function RoleAssignmentsPage() {
           companyId={companyId}
         />
       )}
-      {editing && (
-        <EditAssignmentSheet
-          key={editing.key}
-          row={editing}
-          onClose={() => setEditing(null)}
-          onAsk={setPending}
-        />
-      )}
-      <ConfirmDialog
-        open={pending !== null}
-        title={pending?.kind === 'revoke' ? 'Remove this role?' : 'Turn this role off?'}
-        body={
-          pending
-            ? pending.kind === 'revoke'
-              ? `${personLabel(pending.row)} loses ${assignmentRoleLabel(pending.row)} at once. The record stays in the audit trail.`
-              : `${personLabel(pending.row)} loses ${assignmentRoleLabel(pending.row)} until it is turned back on.`
-            : ''
-        }
-        confirmLabel={pending?.kind === 'revoke' ? 'Remove' : 'Turn off'}
-        busy={busy}
-        onConfirm={() => void confirm()}
-        onClose={() => setPending(null)}
-      />
+      <AssignmentEditor row={editing} onClose={() => setEditing(null)} onRemoved={rescue} />
     </ErpPage>
   );
 }

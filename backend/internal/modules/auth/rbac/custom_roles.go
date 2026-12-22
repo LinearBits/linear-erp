@@ -40,7 +40,7 @@ func (s *Service) CreateCustomRole(
 	if req.BaseRoleType == "" {
 		return nil, apperr.Validation("base_role_type is required")
 	}
-	if err := validateCustomRoleHierarchy(resolved.Role, req.BaseRoleType); err != nil {
+	if err := validateCustomRoleHierarchy(platformauth.AuthorityRole(ctx, "role", platformauth.ActionCreate), req.BaseRoleType); err != nil {
 		return nil, err
 	}
 	if strings.TrimSpace(resolved.TenantID) == "" {
@@ -204,7 +204,7 @@ func (s *Service) UpdateCustomRolePermissions(
 	if err := assertCustomRoleInScope(role, resolved); err != nil {
 		return nil, err
 	}
-	if err := validateCustomRoleHierarchy(resolved.Role, conv.AsString(role["base_role_type"])); err != nil {
+	if err := validateCustomRoleHierarchy(platformauth.AuthorityRole(ctx, "role", platformauth.ActionEdit), conv.AsString(role["base_role_type"])); err != nil {
 		return nil, err
 	}
 	if err := validateDelegatedPermissions(ctx, req.Permissions); err != nil {
@@ -337,7 +337,7 @@ func (s *Service) DeleteCustomRole(ctx context.Context, roleID string) error {
 	if err := assertCustomRoleInScope(role, resolved); err != nil {
 		return err
 	}
-	if err := validateCustomRoleHierarchy(resolved.Role, conv.AsString(role["base_role_type"])); err != nil {
+	if err := validateCustomRoleHierarchy(platformauth.AuthorityRole(ctx, "role", platformauth.ActionDelete), conv.AsString(role["base_role_type"])); err != nil {
 		return err
 	}
 

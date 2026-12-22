@@ -236,6 +236,7 @@ func (s *DefaultService) sessionScopeContext(ctx context.Context, payload map[st
 		BaseRoleType:     resolved.BaseRoleType,
 		EmployeeID:       resolved.EmployeeID,
 		RoleID:           resolved.RoleID,
+		Held:             resolved.Held,
 		CustomerID:       resolved.CustomerID,
 		SignupMode:       resolved.SignupMode,
 		TillRegisterID:   resolved.TillRegisterID,

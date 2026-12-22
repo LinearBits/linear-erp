@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 	"time"
 
@@ -123,13 +124,16 @@ func (s *DefaultService) salesOrderApprovalReasons(ctx context.Context, order ma
 			if err != nil {
 				return nil, err
 			}
-			limits.MaxDiscountPercent = posRules.DiscountCap(limits.DiscountTier, limits.MaxDiscountPercent)
+			limits.MaxDiscountPercent = limits.DiscountCap(posRules.DiscountCap)
 			// As at the till: the order's discount, or its largest line
 			// discount when that is the steeper one.
 			pct := math.Max(discount/gross*100, maxLinePct)
 			overCap := money.ToMinor(discount, d) > money.ToMinor(gross*limits.MaxDiscountPercent/100, d) ||
 				maxLinePct > limits.MaxDiscountPercent+discountPctEpsilon
-			if overCap && !EvaluateSalesDiscountApprovalStrict(ctx, pct, role, conv.ToFloat64(order["total"])).AutoApprove {
+			autoApproved := slices.ContainsFunc(limits.RolesOr(role), func(held string) bool {
+				return EvaluateSalesDiscountApprovalStrict(ctx, pct, tenant.PolicyRole(held), conv.ToFloat64(order["total"])).AutoApprove
+			})
+			if overCap && !autoApproved {
 				reasons = append(reasons, fmt.Sprintf("a %s%% discount is above your %s%% limit", percentText(pct), percentText(limits.MaxDiscountPercent)))
 			}
 		}

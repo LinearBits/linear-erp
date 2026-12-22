@@ -258,9 +258,8 @@ func failureReason(err error) string {
 // user who started it (own records, a department) must not leave anyone out;
 // the permission to run payroll was checked when it was started.
 func payrollCompanyContext(ctx context.Context, tenantID, companyID string) context.Context {
-	scope := tenant.FromContext(ctx)
+	scope := tenant.FromContext(ctx).WithRole("tenant_admin")
 	scope.TenantID, scope.CompanyID = tenantID, companyID
-	scope.Role, scope.RoleID, scope.BaseRoleType = "tenant_admin", "", ""
 	return tenant.WithScope(ctx, scope)
 }
 

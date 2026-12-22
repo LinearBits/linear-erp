@@ -57,9 +57,8 @@ var bypassContextPackages = map[string]string{
 
 // ownRoleRowsLookupPackages may call tenant.ContextForOwnRoleRowsLookup.
 var ownRoleRowsLookupPackages = map[string]string{
-	"internal/modules/auth/functions": "role switch",
-	"internal/modules/auth/session":   "login tenant resolution",
-	"internal/platform/app":           "bootstrap",
+	"internal/modules/auth/session": "login tenant resolution",
+	"internal/platform/app":         "bootstrap",
 }
 
 // privilegedScopeFiles may build a tenant-less platform_admin or setup_admin

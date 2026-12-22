@@ -61,7 +61,8 @@ func TestPINLoginRefusesAccountsThatMayNotSignIn(t *testing.T) {
 		CREATE TABLE user_roles (
 			id text PRIMARY KEY, auth_user_id text, tenant_id text, company_id text,
 			role_type text, base_role_type text, is_active boolean DEFAULT true, status text,
-			valid_from timestamptz, expires_at timestamptz, deleted_at timestamptz, role_id text
+			valid_from timestamptz, expires_at timestamptz, deleted_at timestamptz, role_id text,
+			created_at timestamptz DEFAULT NOW()
 		);
 		CREATE TABLE roles (id text PRIMARY KEY, name text, deleted_at timestamptz);
 		CREATE TABLE companies (

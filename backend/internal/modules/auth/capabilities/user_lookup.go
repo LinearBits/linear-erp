@@ -45,23 +45,12 @@ func (p *userLookupPort) FindByEmail(ctx context.Context, email string) (map[str
 	}, nil
 }
 
-func (p *userLookupPort) GetEffectiveRoleForUser(ctx context.Context, userID string) (string, error) {
-	return p.repo.GetEffectiveRoleForUser(ctx, userID)
-}
-
 func (p *userLookupPort) GetCompanyTenantID(ctx context.Context, companyID string) (string, error) {
 	return p.repo.GetCompanyTenantID(ctx, companyID)
 }
 
-func (p *userLookupPort) GetRoleForCompany(ctx context.Context, userID, companyID string) (string, error) {
-	r, err := p.repo.GetRoleForCompany(ctx, userID, companyID)
-	if err != nil {
-		return "", err
-	}
-	if r == nil {
-		return "", nil
-	}
-	return r.RoleType, nil
+func (p *userLookupPort) GetRolesForCompany(ctx context.Context, userID, companyID string) ([]plugincaps.CompanyRole, error) {
+	return p.repo.GetRolesForCompany(ctx, userID, companyID)
 }
 
 var _ plugincaps.UserLookupPort = (*userLookupPort)(nil)

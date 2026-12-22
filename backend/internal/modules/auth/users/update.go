@@ -187,7 +187,7 @@ func (s *Service) UpdateUser(
 	}
 	if roleType := strings.TrimSpace(req.RoleType); roleType != "" && !strings.EqualFold(roleType, user.RoleType) &&
 		!(roleHeld && strings.EqualFold(roleType, strings.TrimSpace(req.Role))) &&
-		!rolelevel.CanAssign(resolvedScope.Role, roleType) {
+		!rolelevel.CanAssign(access.GrantingRole(ctx), roleType) {
 		return nil, apperr.Forbidden(types.ErrCannotAssignRole.Error())
 	}
 	// The employee editor re-sends the current pos_role on every save; only a
@@ -195,7 +195,7 @@ func (s *Service) UpdateUser(
 	// nothing, as in the HR employee save.
 	if posRole := sentPOSRole(req); posRole != "" &&
 		!strings.EqualFold(posRole, s.currentEmployeePOSRole(ctx, user.EmployeeID)) &&
-		!rolelevel.CanAssign(resolvedScope.Role, posRole) {
+		!rolelevel.CanAssign(access.GrantingRole(ctx), posRole) {
 		return nil, apperr.Forbidden(types.ErrCannotAssignRole.Error())
 	}
 
@@ -207,7 +207,7 @@ func (s *Service) UpdateUser(
 	// save refused later (email taken, weak password, employee already linked)
 	// must not leave the new role behind.
 	grantRole := req.Role != "" && !roleHeld
-	if grantRole && !rolelevel.CanAssign(resolvedScope.Role, req.Role) {
+	if grantRole && !rolelevel.CanAssign(access.GrantingRole(ctx), req.Role) {
 		return nil, apperr.Forbidden(types.ErrCannotAssignRole.Error())
 	}
 

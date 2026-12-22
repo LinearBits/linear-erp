@@ -135,13 +135,13 @@ func (p *authorizationProxy) CountCompanyApprovers(ctx context.Context, req plug
 
 // DataScopeType implements plugincaps.DataScopeTypeResolver by delegating to
 // the resolved port; a port without the extension reports "".
-func (p *authorizationProxy) DataScopeType(ctx context.Context) string {
+func (p *authorizationProxy) DataScopeType(ctx context.Context, resource string) string {
 	port, err := p.resolve(ctx)
 	if err != nil {
 		logAuthorizationResolveFailure(ctx, "authorizationProxy.DataScopeType", err)
 		return ""
 	}
-	return plugincaps.DataScopeType(ctx, port)
+	return plugincaps.DataScopeType(ctx, port, resource)
 }
 
 func (p *authorizationProxy) PassesDataScope(ctx context.Context, entity string, item map[string]any) bool {

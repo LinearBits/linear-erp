@@ -94,7 +94,8 @@ func APIKeyMiddleware(verifier APIKeyVerifier) func(http.Handler) http.Handler {
 			scope.TenantID = tenantID
 			scope.CompanyID = companyID
 			scope.UserID = apiClaims.UserID
-			scope.Role = apiClaims.Role
+			// A key acts by its own scopes, never by a role.
+			scope = scope.WithRole(apiClaims.Role)
 			scope.BaseRoleType = apiClaims.BaseRoleType
 			ctx = tenant.WithScope(ctx, scope)
 			ctx = context.WithValue(ctx, verifiedAPIKeyScopeContextKey{}, companyAccessKey{userID: scope.UserID, tenantID: tenantID, companyID: companyID})

@@ -3,23 +3,9 @@ package rbac
 import (
 	"context"
 	"testing"
-	"time"
 
-	authtypes "github.com/LinearBits/linear-erp/internal/modules/auth/types"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
-
-func TestCheckRoleSwitchRateLimit_BlockedWhenDenied(t *testing.T) {
-	svc, _ := rbacSvcWithRepo(t)
-	svc.rateLimiter = fakeRateLimiter{allow: func(_ context.Context, _ string, _ int, _ time.Duration) (bool, error) {
-		return false, nil
-	}}
-	ctx := tenant.WithScope(context.Background(), tenant.Scope{UserID: "u1", TenantID: "t1", Role: "manager"})
-	_, err := svc.CheckRoleSwitchRateLimit(ctx, authtypes.CheckRoleSwitchRateLimitRequest{UserID: "u1"})
-	if err == nil {
-		t.Fatal("expected rate limit error")
-	}
-}
 
 func TestEnsureUserRole_CreatesRow(t *testing.T) {
 	svc, repo := rbacSvcWithRepo(t)

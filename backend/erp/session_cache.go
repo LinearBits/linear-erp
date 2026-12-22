@@ -2,7 +2,6 @@ package erp
 
 import (
 	"container/list"
-	"slices"
 	"sync"
 	"time"
 
@@ -66,10 +65,9 @@ func (c *sessionClaimsCache) get(key sessionKey, now time.Time) (*claims.Claims,
 	if !ok || !now.Before(entry.expiresAt) {
 		return nil, generation
 	}
-	cp := *entry.claims
-	cp.Companies = slices.Clone(entry.claims.Companies)
+	cp := entry.claims.Clone()
 	cp.IssuedAt = jwt.NewNumericDate(now)
-	return &cp, generation
+	return cp, generation
 }
 
 func (c *sessionClaimsCache) set(key sessionKey, cl *claims.Claims, now time.Time, generation uint64) {
@@ -90,10 +88,8 @@ func (c *sessionClaimsCache) set(key sessionKey, cl *claims.Claims, now time.Tim
 		oldest := c.order.Front().Value.(sessionKey)
 		c.remove(oldest, c.entries[oldest])
 	}
-	cp := *cl
-	cp.Companies = slices.Clone(cl.Companies)
 	c.entries[key] = cachedSessionClaims{
-		claims: &cp, expiresAt: now.Add(sessionClaimsCacheTTL), order: c.order.PushBack(key),
+		claims: cl.Clone(), expiresAt: now.Add(sessionClaimsCacheTTL), order: c.order.PushBack(key),
 	}
 }
 

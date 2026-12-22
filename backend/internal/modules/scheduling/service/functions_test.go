@@ -55,7 +55,7 @@ func (a *roleAccess) CheckPermission(_ context.Context, resource, action string)
 	return nil
 }
 
-func (a *roleAccess) DataScopeType(context.Context) string { return a.scope }
+func (a *roleAccess) DataScopeType(context.Context, string) string { return a.scope }
 
 // newFixture seeds a draft schedule "sch-draft" (Jun 1-7 2026, UTC), a
 // published one "sch-pub", a cancelled one "sch-cancel" and three employees.

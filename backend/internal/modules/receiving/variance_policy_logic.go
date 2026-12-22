@@ -26,12 +26,13 @@ func canApproveReceivingVariance(ctx context.Context, auth plugincaps.Authorizat
 			return false
 		}
 	}
-	switch strings.ToLower(strings.TrimSpace(tenant.FromContext(ctx).Role)) {
-	case "tenant_admin", "company_admin", "admin", "owner", "supervisor", "manager":
-		return true
-	default:
+	return tenant.FromContext(ctx).HasRole(func(role string) bool {
+		switch strings.ToLower(role) {
+		case "tenant_admin", "company_admin", "admin", "owner", "supervisor", "manager":
+			return true
+		}
 		return false
-	}
+	})
 }
 
 // checkReceivingVariancePolicy evaluates receiving.variance_policy for every

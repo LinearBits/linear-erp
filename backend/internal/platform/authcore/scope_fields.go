@@ -1,0 +1,149 @@
+package authcore
+
+import (
+	"context"
+	"slices"
+
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
+)
+
+// hiddenFields answers which fields of an entity the caller may not read (or,
+// for a create or edit, write). Nil means none.
+//
+// With several roles a field one of them hides shows only through another
+// that allows the same action on the same record: a role whose own scope does
+// not reach the record is left out, so one that shows costs on a person's own
+// orders does not show them on everybody's. When it cannot be told that any
+// role reaches the record, a field one of them hides stays hidden.
+func hiddenFields(ctx context.Context, scope tenant.Scope, entityKey string, action Action, record map[string]any) func(string) bool {
+	if tenant.IsTenantAdminRole(scope.Role) {
+		return nil
+	}
+	e := scopedEntityFor(entityKey)
+	grants := scope.Grants()
+	if len(grants) == 0 {
+		grants = []tenant.RoleGrant{scope.MainGrant()}
+	}
+	rules := make([]map[string]bool, len(grants))
+	restricted := false
+	for i, g := range grants {
+		if policy := LoadRolePolicyForScope(ctx, g.RoleID, g.Role, scope.TenantID); policy != nil {
+			rules[i] = policy.FieldPermissions[e.canon]
+			restricted = restricted || slices.Contains(valuesOf(rules[i]), false)
+		}
+	}
+	if !restricted {
+		return nil
+	}
+	hides := func(rule map[string]bool, field string) bool {
+		allowed, named := rule[field]
+		return named && !allowed
+	}
+	if len(grants) == 1 {
+		return func(field string) bool { return hides(rules[0], field) }
+	}
+	var allowing []int
+	if covering, sure := coveringGrants(ctx, grants, e, action); sure {
+		for i, g := range grants {
+			if slices.ContainsFunc(covering, g.Same) {
+				allowing = append(allowing, i)
+			}
+		}
+	}
+	showing := allowing
+	if len(allowing) > 1 {
+		showing = slices.DeleteFunc(slices.Clone(allowing), func(i int) bool {
+			return !grantRowRules(ctx, scope, grants[i:i+1], e)[0].reaches(scope, record, action)
+		})
+	}
+	if len(showing) == 0 {
+		candidates := allowing
+		if len(candidates) == 0 {
+			candidates = allIndexes(len(grants))
+		}
+		return func(field string) bool {
+			return slices.ContainsFunc(candidates, func(i int) bool { return hides(rules[i], field) })
+		}
+	}
+	return func(field string) bool {
+		return !slices.ContainsFunc(showing, func(i int) bool { return !hides(rules[i], field) })
+	}
+}
+
+// reaches reports whether the role's scope takes in the record a field is read
+// from or written to. A list of field names, or a patch, does not carry the
+// columns a narrower scope reads, and is then not in reach; a new record is
+// its creator's own.
+func (r rowRule) reaches(scope tenant.Scope, record map[string]any, action Action) bool {
+	if r.every {
+		return true
+	}
+	if r.company {
+		company := scopeRecordString(record, "company_id")
+		return company == "" || company == scope.CompanyID
+	}
+	return slices.ContainsFunc(r.alts, func(alt []rowTest) bool {
+		return !slices.ContainsFunc(alt, func(t rowTest) bool {
+			if t.field == "company_id" && scopeRecordString(record, "company_id") == "" {
+				return false
+			}
+			if action == ActionCreate && t.field == "created_by" {
+				return false
+			}
+			return !t.passes(record)
+		})
+	})
+}
+
+func allIndexes(n int) []int {
+	out := make([]int, n)
+	for i := range out {
+		out[i] = i
+	}
+	return out
+}
+
+func valuesOf(m map[string]bool) []bool {
+	out := make([]bool, 0, len(m))
+	for _, v := range m {
+		out = append(out, v)
+	}
+	return out
+}
+
+// HiddenFields lists, for the session's screens, the fields each entity hides
+// from the caller when reading, whatever record they appear on.
+func HiddenFields(ctx context.Context) map[string][]string {
+	scope := tenant.FromContext(ctx)
+	if tenant.IsTenantAdminRole(scope.Role) {
+		return nil
+	}
+	named := map[string][]string{}
+	for _, g := range scope.Grants() {
+		policy := LoadRolePolicyForScope(ctx, g.RoleID, g.Role, scope.TenantID)
+		if policy == nil {
+			continue
+		}
+		for entity, fields := range policy.FieldPermissions {
+			for field, allowed := range fields {
+				if !allowed && !slices.Contains(named[entity], field) {
+					named[entity] = append(named[entity], field)
+				}
+			}
+		}
+	}
+	out := map[string][]string{}
+	for entity, fields := range named {
+		hidden := hiddenFields(ctx, scope, entity, ActionView, nil)
+		if hidden == nil {
+			continue
+		}
+		for _, field := range fields {
+			if hidden(field) {
+				out[entity] = append(out[entity], field)
+			}
+		}
+		slices.Sort(out[entity])
+	}
+	return out
+}

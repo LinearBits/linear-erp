@@ -281,6 +281,7 @@ describe('Form errors and unsaved changes', () => {
       validFrom: '2026-01-05',
       expiresAt: '',
       note: '',
+      warehouseIds: [],
     };
     render(
       <MemoryRouter>

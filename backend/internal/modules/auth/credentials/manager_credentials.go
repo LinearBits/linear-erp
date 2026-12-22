@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 
@@ -63,6 +64,14 @@ var approverTierRoles = map[string]bool{
 	"admin":          true,
 	"manager":        true,
 	"supervisor":     true,
+}
+
+// rolesSatisfyApproverFilter reports whether any role the person holds carries
+// the approver authority of roleSatisfiesApproverFilter.
+func rolesSatisfyApproverFilter(roles []string, approverRoleFilter string) bool {
+	return slices.ContainsFunc(roles, func(role string) bool {
+		return roleSatisfiesApproverFilter(role, approverRoleFilter)
+	})
 }
 
 // roleSatisfiesApproverFilter reports whether the given role meets the approver
@@ -141,8 +150,8 @@ func (s *Service) VerifyManagerCredentials(
 	// "manager_only". The default "approver" filter must also reject roles
 	// that lack approval authority (cashier/sales_rep/inventory_*), so a
 	// cashier's email+password is never accepted as a valid approver.
-	role, roleErr := s.userRepo.GetEffectiveRoleForUser(ctx, authUserID)
-	if roleErr != nil || !roleSatisfiesApproverFilter(role, req.ApproverRoleFilter) {
+	roles, roleErr := s.userRepo.GetEffectiveRolesForUser(ctx, authUserID)
+	if roleErr != nil || !rolesSatisfyApproverFilter(roles, req.ApproverRoleFilter) {
 		return types.AuthActionResponse{}, apperr.Forbidden(
 			"insufficient_role: a manager or supervisor role is required to approve this action",
 		)

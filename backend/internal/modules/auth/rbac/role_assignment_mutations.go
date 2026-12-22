@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/LinearBits/linear-erp/internal/modules/auth/access"
 	authtypes "github.com/LinearBits/linear-erp/internal/modules/auth/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
@@ -21,6 +22,10 @@ const maxRoleAssignmentRows = int32(5000)
 const roleAssignmentPage = int32(1000)
 const maxBulkRoleAssignments = 100
 
+// maxRolesPerCompany bounds the roles one person holds in a company: every
+// request carries them.
+const maxRolesPerCompany = 10
+
 type assignmentMetadata struct {
 	isActive     bool
 	isDefault    *bool
@@ -34,8 +39,8 @@ type preparedRoleAssignment struct {
 	req      authtypes.AssignUserRoleRequest
 	resolved tenant.ResolvedScope
 	metadata assignmentMetadata
-	roleType string
-	roleID   string
+	role     assignedRole
+	branches []string
 	userID   string
 }
 
@@ -150,7 +155,8 @@ func (s *Service) AssignUserRoles(
 	return authtypes.AuthActionResponse{Success: true, Data: map[string]any{"items": items}}, nil
 }
 
-// UpdateUserRoleAssignment changes only lifecycle metadata on an existing assignment.
+// UpdateUserRoleAssignment changes one of a person's assignments: its role,
+// the branches it covers, or when it applies. Their other roles stay.
 func (s *Service) UpdateUserRoleAssignment(
 	ctx context.Context,
 	req authtypes.UpdateUserRoleAssignmentRequest,
@@ -160,7 +166,7 @@ func (s *Service) UpdateUserRoleAssignment(
 		return authtypes.AuthActionResponse{}, err
 	}
 	if req.RoleType == nil && req.RoleID == nil && req.IsActive == nil && req.IsDefault == nil && req.Status == nil && req.ApprovalNote == nil &&
-		req.ValidFrom == nil && req.ExpiresAt == nil {
+		req.ValidFrom == nil && req.ExpiresAt == nil && req.WarehouseIDs == nil {
 		return authtypes.AuthActionResponse{}, apperr.Validation("at least one assignment field is required")
 	}
 
@@ -306,6 +312,11 @@ func (s *Service) mutateRoleAssignment(
 		}
 		txCtx = rowpolicy.WithGovernedMutation(txCtx, "UserRole")
 
+		// A caller limited to some branches leaves roles that reach further alone.
+		if limitErr := refuseWiderBranches(txCtx, rowBranches(row)); limitErr != nil {
+			return limitErr
+		}
+		callerRole := access.GrantingRole(ctx)
 		previousRoleType := assignmentRoleType(row)
 		roleType := previousRoleType
 		roleID := strings.TrimSpace(conv.AsString(row["role_id"]))
@@ -330,17 +341,40 @@ func (s *Service) mutateRoleAssignment(
 		rowTenantID := strings.TrimSpace(conv.AsString(row["tenant_id"]))
 		rowCompanyID := strings.TrimSpace(conv.AsString(row["company_id"]))
 		if roleChanged {
-			if !rolelevel.CanAssign(resolved.Role, previousRoleType) || !rolelevel.CanAssign(resolved.Role, roleType) {
+			if !rolelevel.CanAssign(callerRole, previousRoleType) || !rolelevel.CanAssign(callerRole, roleType) {
 				return authtypes.ErrCannotAssignRole
 			}
-			if validateErr := s.validateAssignableRoleID(txCtx, roleID, roleType, rowTenantID, rowCompanyID); validateErr != nil {
+			role, validateErr := s.assignableRole(txCtx, roleID, roleType, rowTenantID, rowCompanyID)
+			if validateErr != nil {
 				return validateErr
+			}
+			if takenErr := s.refuseRoleHeldTwice(txCtx, row, role); takenErr != nil {
+				return takenErr
+			}
+		}
+		branches := rowBranches(row)
+		if req.WarehouseIDs != nil {
+			var branchErr error
+			if branches, branchErr = s.assignableBranches(txCtx, *req.WarehouseIDs, roleType, rowTenantID, rowCompanyID); branchErr != nil {
+				return branchErr
+			}
+		}
+		// Changing a role changes what its branches give away, so both are
+		// judged together.
+		if roleChanged || req.WarehouseIDs != nil {
+			if limitErr := refuseWiderBranches(txCtx, branches); limitErr != nil {
+				return limitErr
 			}
 		}
 		wasEffective := userRoleAssignmentActiveAt(row, time.Now().UTC())
 		metadata, metaErr := normalizeAssignmentUpdate(row, req, time.Now().UTC())
 		if metaErr != nil {
 			return metaErr
+		}
+		if metadata.isActive || roleChanged {
+			if ownErr := refuseOwnRoles(txCtx, conv.AsString(row["auth_user_id"])); ownErr != nil {
+				return ownErr
+			}
 		}
 		willBeEffective := assignmentMetadataEffective(metadata, time.Now().UTC())
 		if metadata.isDefault != nil && *metadata.isDefault && !willBeEffective {
@@ -368,8 +402,8 @@ func (s *Service) mutateRoleAssignment(
 		// A scheduled or lapsed grant is still one a higher rank made: changing
 		// it needs the same rank as changing one in effect.
 		requiresHierarchy := userRoleAdministrativelyActive(row) || willBeEffective || roleChanged || (req.IsDefault != nil && *req.IsDefault) ||
-			req.ValidFrom != nil || req.ExpiresAt != nil || (metadata.isActive && metadata.status == "active")
-		if requiresHierarchy && !rolelevel.CanAssign(resolved.Role, roleType) &&
+			req.ValidFrom != nil || req.ExpiresAt != nil || req.WarehouseIDs != nil || (metadata.isActive && metadata.status == "active")
+		if requiresHierarchy && !rolelevel.CanAssign(callerRole, roleType) &&
 			!tenant.IsPlatformAdminRole(resolved.Role) {
 			return authtypes.ErrCannotAssignRole
 		}
@@ -401,6 +435,9 @@ func (s *Service) mutateRoleAssignment(
 		updates := assignmentMetadataPayload(metadata)
 		if roleChanged {
 			setAssignmentRole(updates, roleType, roleID)
+		}
+		if req.WarehouseIDs != nil {
+			updates["warehouse_ids"] = branches
 		}
 		updated, metaErr = repo.Update(txCtx, "UserRole", assignmentID, updates)
 		if metaErr != nil {

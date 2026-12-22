@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/LinearBits/linear-erp/internal/pkg/maps"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -237,13 +238,15 @@ func (r *PostgresEntityRepository) dropUnknownFilterColumns(ctx context.Context,
 		"__fields":                  true,
 		// PERF: lets internal batch callers (export) that discard the total
 		// count opt out of the correlated count(*) in listInternalWithTotal.
-		"__skip_total":               true,
-		userMemberOfCompanyFilterKey: true,
+		"__skip_total":                  true,
+		userMemberOfCompanyFilterKey:    true,
+		entitypolicy.RowAlternativesKey: true,
 	}
 	if table == "users" {
 		rewriteUserCompanyFilter("User", filters)
 	}
 	r.resolveOwnerFilterColumn(ctx, table, filters)
+	r.resolveRowAlternatives(ctx, table, filters)
 	for key := range filters {
 		if key == "tenant_id" || key == "company_id" {
 			if r.db == nil {
@@ -289,6 +292,29 @@ func (r *PostgresEntityRepository) resolveOwnerFilterColumn(ctx context.Context,
 		}
 	}
 	filters["id"] = noOwnerColumnID
+}
+
+// resolveRowAlternatives maps each alternative of a record scope onto the
+// columns the table has. An alternative that names a column the table lacks
+// matches nothing: dropping the condition would show the rows it held back.
+func (r *PostgresEntityRepository) resolveRowAlternatives(ctx context.Context, table string, filters map[string]any) {
+	alternatives, ok := filters[entitypolicy.RowAlternativesKey].(entitypolicy.RowAlternatives)
+	if !ok || r.db == nil {
+		return
+	}
+	out := make(entitypolicy.RowAlternatives, len(alternatives))
+	for i, alternative := range alternatives {
+		row := maps.CloneAny(alternative)
+		r.resolveOwnerFilterColumn(ctx, table, row)
+		for column := range row {
+			if exists, known := r.columnExists(ctx, table, column); known && !exists {
+				row = map[string]any{"id": noOwnerColumnID}
+				break
+			}
+		}
+		out[i] = row
+	}
+	filters[entitypolicy.RowAlternativesKey] = out
 }
 
 // ---------------------------------------------------------------------------

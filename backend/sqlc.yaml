@@ -42,6 +42,9 @@ sql:
       - "../../linear-bits/backend/db/migrations/20261220060549_erp_list_sort_indexes.sql"
       - "../../linear-bits/backend/db/migrations/20261220060550_erp_status_planner_statistics.sql"
       - "../../linear-bits/backend/db/migrations/20261220060551_erp_drop_replaced_list_indexes.sql"
+      - "../../linear-bits/backend/db/migrations/20261222200100_erp_user_roles_several_per_company.sql"
+      - "../../linear-bits/backend/db/migrations/20261222200200_erp_user_role_branches.sql"
+      - "../../linear-bits/backend/db/migrations/20261222200300_erp_invitation_roles.sql"
       # sqlc-only: drops tables whose names singularize onto another's struct.
       - "db/sqlc/schema/codegen_deduplicate.sql"
     queries: "db/sqlc/queries"

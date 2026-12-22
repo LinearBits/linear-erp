@@ -53,6 +53,30 @@ export function formatRoleToken(token: string): string {
 }
 
 /**
+ * A role somebody holds, as people read it: a custom role by its own name, a
+ * built-in one from its code. `limit` is how many locations it is held to.
+ */
+export function heldRoleName(
+  roleType: string,
+  name: string,
+  limit = 0,
+  labelOf: (role: string) => string = formatRoleToken,
+): string {
+  const builtIn = name.trim().toLowerCase().replace(/\s+/g, '_') === roleType;
+  const label = name && !builtIn ? name : roleType ? labelOf(roleType) : name;
+  return label && limit > 0 ? `${label}, ${limit === 1 ? '1 branch' : `${limit} branches`}` : label;
+}
+
+/** The names of the roles a session acts under: a custom role by its own name. */
+export function sessionRoleNames(
+  roles: readonly { readonly role: string; readonly name: string }[] | undefined,
+  strongest: string | undefined,
+): readonly string[] {
+  const held = roles?.length ? roles : strongest ? [{ role: strongest, name: '' }] : [];
+  return [...new Set(held.map((r) => r.name || formatRoleToken(r.role)))];
+}
+
+/**
  * Builds the resource access matrix from registered ERP module surfaces plus
  * any additional keys present in the server's `effectivePermissions` map.
  */

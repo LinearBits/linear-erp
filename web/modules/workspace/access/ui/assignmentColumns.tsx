@@ -5,6 +5,7 @@ import {
   ASSIGNMENT_STATES,
   assignmentRoleLabel,
   assignmentState,
+  branchCount,
   type AssignmentRow,
 } from '../lib/assignments';
 import { When } from './When';
@@ -22,13 +23,18 @@ export function assignmentColumns(
       key: 'role',
       header: 'Role',
       render: (row) => (
-        <span className="flex items-center gap-1.5">
+        <span className="flex flex-wrap items-center gap-1.5">
           <span className={cn('text-ink', leading && 'font-medium')}>
             {assignmentRoleLabel(row)}
           </span>
           {row.roleId && (
             <Chip tone="accent" icon={null}>
               Custom
+            </Chip>
+          )}
+          {row.warehouseIds.length > 0 && (
+            <Chip tone="muted" icon={null}>
+              {branchCount(row.warehouseIds.length)}
             </Chip>
           )}
         </span>

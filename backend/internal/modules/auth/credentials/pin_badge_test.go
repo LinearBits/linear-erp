@@ -167,6 +167,19 @@ func TestValidateApproverAuthority(t *testing.T) {
 	if err := svc.validateApproverAuthority(ctx, "cash", "approver"); err == nil {
 		t.Fatal("cashier should not satisfy approver filter")
 	}
+	// Somebody with several jobs approves when one of them may, and only then.
+	svc.userRepo = &fakeUsers{rolesByUserID: map[string]string{
+		"books-and-floor": "accountant,supervisor", "books-and-till": "accountant,cashier",
+	}}
+	if err := svc.validateApproverAuthority(ctx, "books-and-floor", "approver"); err != nil {
+		t.Fatalf("a supervisor who also keeps the books should approve: %v", err)
+	}
+	if err := svc.validateApproverAuthority(ctx, "books-and-floor", "manager_only"); err == nil {
+		t.Fatal("a supervisor should not approve what only a manager may")
+	}
+	if err := svc.validateApproverAuthority(ctx, "books-and-till", "approver"); err == nil {
+		t.Fatal("neither an accountant nor a cashier approves, so holding both should not")
+	}
 }
 
 func TestEmployeeAllowedHelpers(t *testing.T) {

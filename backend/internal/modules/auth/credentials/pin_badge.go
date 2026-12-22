@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 
@@ -117,16 +118,16 @@ func posTargetLimit(key string) credentialFailureLimit {
 // built-in POS role, or any other (custom) role that grants pos:edit, the
 // permission terminal operation needs.
 func (s *Service) checkPOSRoleAccess(ctx context.Context, userID string) error {
-	role, err := s.userRepo.GetEffectiveRoleForUser(ctx, userID)
+	roles, err := s.userRepo.GetEffectiveRolesForUser(ctx, userID)
 	if err != nil {
 		return logging.LogInfraErrorAndReturn(
 			ctx, "auth.pos.role_resolve_failed", "auth.service", "get_effective_role", err,
 		)
 	}
-	if role == "" {
+	if len(roles) == 0 {
 		return apperr.Forbidden("user does not have POS access")
 	}
-	if identity.RoleWorksTill(role) {
+	if slices.ContainsFunc(roles, identity.RoleWorksTill) {
 		return nil
 	}
 	scope := tenant.FromContext(ctx)
@@ -154,11 +155,11 @@ func (s *Service) checkPOSRoleAccess(ctx context.Context, userID string) error {
 // default "approver") requires an approver-tier role. Fails closed when the
 // role cannot be resolved.
 func (s *Service) validateApproverAuthority(ctx context.Context, userID, approverRoleFilter string) error {
-	role, err := s.userRepo.GetEffectiveRoleForUser(ctx, userID)
+	roles, err := s.userRepo.GetEffectiveRolesForUser(ctx, userID)
 	if err != nil {
 		return apperr.Forbidden("insufficient_role: unable to resolve approver authority")
 	}
-	if !roleSatisfiesApproverFilter(role, approverRoleFilter) {
+	if !rolesSatisfyApproverFilter(roles, approverRoleFilter) {
 		return apperr.Forbidden(
 			"insufficient_role: a manager or supervisor role is required to approve this action",
 		)
@@ -460,23 +461,21 @@ func (s *Service) assertCanSetEmployeePIN(ctx context.Context, employeeID string
 	if scope.EmployeeID != "" && strings.TrimSpace(scope.EmployeeID) == employeeID {
 		return nil
 	}
-	targetRole := strings.TrimSpace(conv.AsString(employee["pos_role"]))
+	targetRoles := []string{conv.AsString(employee["pos_role"])}
 	if targetUserID != "" && s.userRepo != nil {
-		role, err := s.userRepo.GetEffectiveRoleForUser(ctx, targetUserID)
+		held, err := s.userRepo.GetEffectiveRolesForUser(ctx, targetUserID)
 		if err != nil {
 			return logging.LogInfraErrorAndReturn(
 				ctx, "auth.employee_pin.target_role_failed", "auth.service", "get_effective_role", err,
 			)
 		}
-		if access.RoleRank(role, "") < access.RoleRank(targetRole, "") {
-			targetRole = role
+		targetRoles = append(targetRoles, held...)
+	}
+	for _, role := range targetRoles {
+		role = strings.ToLower(strings.TrimSpace(role))
+		if approverTierRoles[role] && access.CallerRank(ctx) >= access.RoleRank(role, "") {
+			return apperr.Forbidden("you cannot set the POS PIN of an employee with equal or higher authority")
 		}
 	}
-	if !approverTierRoles[strings.ToLower(strings.TrimSpace(targetRole))] {
-		return nil
-	}
-	if access.RoleRank(scope.Role, scope.BaseRoleType) < access.RoleRank(targetRole, "") {
-		return nil
-	}
-	return apperr.Forbidden("you cannot set the POS PIN of an employee with equal or higher authority")
+	return nil
 }

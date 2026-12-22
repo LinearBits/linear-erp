@@ -1,7 +1,8 @@
 import { humanize } from '@erp/kit/entity';
+import { heldRoleName } from '@erp/kit/roleAccess';
 import { canGrantRole } from '@erp/kit/roleRank';
 
-export { canGrantRole, managesEveryCompany } from '@erp/kit/roleRank';
+export { administersCompany, canGrantRole, managesEveryCompany } from '@erp/kit/roleRank';
 
 /** Company roles a person can be given; who may give them is `@erp/kit/roleRank`. */
 export interface CompanyRole {
@@ -47,6 +48,11 @@ const EXTRA_LABELS: Readonly<Record<string, string>> = {
 export function roleLabel(role: string): string {
   const key = role.trim().toLowerCase();
   return COMPANY_ROLES.find((r) => r.value === key)?.label ?? EXTRA_LABELS[key] ?? humanize(key);
+}
+
+/** A role somebody holds, by the names this app gives the built-in ones. */
+export function heldRoleLabel(roleType: string, roleName: string, branches = 0): string {
+  return heldRoleName(roleType, roleName, branches, roleLabel);
 }
 
 export interface PermissionLine {

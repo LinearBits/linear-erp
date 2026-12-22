@@ -246,20 +246,20 @@ func requesterIDsOf(approval map[string]any) []string {
 
 // CanSelfApprove reports whether the user of ctx, a requester of the
 // approval.route request approval, may decide it anyway: they administer the
-// company in role (or baseRole), that role is one of the request's approvers,
-// and no other user can decide it. It reads the company's role assignments
-// in ctx's transaction.
-func CanSelfApprove(ctx context.Context, approval map[string]any, role, baseRole string) (bool, error) {
+// company, one of their roles is among the request's approvers, and no other
+// user can decide it. It reads the company's role assignments in ctx's
+// transaction.
+func CanSelfApprove(ctx context.Context, approval map[string]any) (bool, error) {
 	if !workflowsettings.Current(ctx).AllowAdminSelfApproval {
 		return false, nil
 	}
 	scope := tenant.FromContext(ctx)
-	if !IsRequester(approval, scope.UserID) || !(approvalchain.IsAdminRole(role) || approvalchain.IsAdminRole(baseRole)) {
+	if !IsRequester(approval, scope.UserID) || !scope.HasRole(approvalchain.IsAdminRole) {
 		return false, nil
 	}
 	approvers := RequiredApproverRoles(approval)
 	if !slices.ContainsFunc(approvers, func(required string) bool {
-		return approvalchain.RoleSatisfies(required, role, baseRole)
+		return approvalchain.RoleSatisfies(required, scope.RoleNames()...)
 	}) {
 		return false, nil
 	}

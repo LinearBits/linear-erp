@@ -18,7 +18,7 @@ func TestDataScopeType(t *testing.T) {
 		{tenant.Scope{UserID: "u1", Role: "tenant_admin"}, "all"},
 		{tenant.Scope{}, "company"},
 	} {
-		if got := DataScopeType(tenant.WithScope(context.Background(), tc.scope)); got != tc.want {
+		if got := DataScopeType(tenant.WithScope(context.Background(), tc.scope), ""); got != tc.want {
 			t.Errorf("%q: DataScopeType = %q, want %q", tc.scope.Role, got, tc.want)
 		}
 	}

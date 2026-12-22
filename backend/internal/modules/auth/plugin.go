@@ -7,7 +7,7 @@ import (
 
 var authManifest = pluginkit.New("auth").
 	Title("Authentication & Authorization").
-	Description("User login, JWT sessions, MFA, OIDC/SSO, password management, roles and RBAC.").
+	Description("User login, JWT sessions, MFA, OIDC/SSO, password management, roles and RBAC. A person can hold several roles in a company.").
 	Core().
 	Provides(
 		pluginkit.Capability(plugincaps.CapAuthorization),
@@ -83,7 +83,6 @@ var authManifest = pluginkit.New("auth").
 		"assignUserRoles",
 		"bulkUpdateUserRoles",
 		"changeEmployeePIN",
-		"checkRoleSwitchRateLimit",
 		"createCustomRole",
 		"createPosStaff",
 		"createUserWithDetails",
@@ -117,7 +116,6 @@ var authManifest = pluginkit.New("auth").
 		"updatePosStaff",
 		"updateUser",
 		"validatePermission",
-		"validateRoleSwitch",
 		"validateSecurityAction",
 		"verifyEmail",
 		"verifyEmployeePIN",

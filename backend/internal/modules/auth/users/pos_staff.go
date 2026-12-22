@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/LinearBits/linear-erp/internal/modules/auth/access"
 	"github.com/LinearBits/linear-erp/internal/modules/auth/types" //nolint:depguard
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
@@ -67,7 +68,7 @@ func (s *Service) CreatePosStaff(
 		return nil, err
 	}
 	// pos_admin has no rank of its own: the account role it maps to is checked.
-	if !rolelevel.CanAssign(tenant.PolicyRole(resolved.Role), accountRole) {
+	if !rolelevel.CanAssign(tenant.PolicyRole(access.GrantingRole(ctx)), accountRole) {
 		return nil, types.ErrCannotAssignRole
 	}
 	tenantID := strings.TrimSpace(resolved.TenantID)
@@ -87,13 +88,13 @@ func (s *Service) CreatePosStaff(
 		AllowedWarehouseIDs: cleanIDList(req.AllowedWarehouseIDs),
 		AllowedRegisterIDs:  cleanIDList(req.AllowedRegisterIDs),
 	}
-	access := map[string]any{
+	tillAccess := map[string]any{
 		"pos_role":              posRole,
 		"allowed_warehouse_ids": out.AllowedWarehouseIDs,
 		"allowed_register_ids":  out.AllowedRegisterIDs,
 	}
 	if out.BadgeID != "" {
-		access["badge_id"] = out.BadgeID
+		tillAccess["badge_id"] = out.BadgeID
 	}
 
 	var member *types.User
@@ -112,7 +113,7 @@ func (s *Service) CreatePosStaff(
 		return nil, apperr.Validation("full_name is required")
 	}
 	if member != nil {
-		if err := s.admitMember(ctx, resolved.Scope, member, posRole, access); err != nil {
+		if err := s.admitMember(ctx, resolved.Scope, member, posRole, tillAccess); err != nil {
 			return nil, err
 		}
 	}
@@ -124,8 +125,8 @@ func (s *Service) CreatePosStaff(
 				return err
 			}
 			out.UserID, out.PosOnly = account.ID, true
-			access["user_id"] = account.ID
-			if err := s.saveTillEmployee(txCtx, companyID, out, access); err != nil {
+			tillAccess["user_id"] = account.ID
+			if err := s.saveTillEmployee(txCtx, companyID, out, tillAccess); err != nil {
 				return err
 			}
 			if out.EmployeeID != "" {
@@ -136,7 +137,7 @@ func (s *Service) CreatePosStaff(
 			}
 		} else {
 			out.UserID, out.PosOnly = member.ID, member.PosOnly
-			if _, err := s.crud.Update(txCtx, "Employee", out.EmployeeID, access); err != nil {
+			if _, err := s.crud.Update(txCtx, "Employee", out.EmployeeID, tillAccess); err != nil {
 				return err
 			}
 		}
