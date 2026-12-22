@@ -38,7 +38,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: vi.fn(),
 }));
 
-import { WhereUsedPanel } from '../ui/WhereUsedPanel';
+import { WhereUsedPanel } from '@erp/components/WhereUsedPanel';
 import { EdgeFunctionPicker } from './EdgeFunctionPicker';
 import { EntityTypePicker } from './EntityTypePicker';
 import { LifecycleActionPicker } from './LifecycleActionPicker';

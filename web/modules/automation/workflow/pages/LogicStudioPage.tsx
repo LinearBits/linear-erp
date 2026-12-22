@@ -29,7 +29,7 @@ import { RuleCatalogGate } from './RuleCatalogGate';
 import { useLogicStudioActions } from './useLogicStudioActions';
 import { useLogicStudioReads } from './useLogicStudioReads';
 import { rowIssuesFromReport, ValidationDiagnostics } from './ValidationDiagnostics';
-import { WhereUsedPanel } from '../ui/WhereUsedPanel';
+import { WhereUsedPanel } from '@erp/components/WhereUsedPanel';
 
 type StudioTab = 'tables' | 'simulator' | 'revisions' | 'executions' | 'switches';
 const STUDIO_TABS: readonly StudioTab[] = [

@@ -17,8 +17,8 @@ import {
   dependenciesKey,
   fetchDependencies,
   useAutomationChangeSync,
-} from '../../workflow/lib/automationCatalog';
-import { WhereUsedPanel } from '../../workflow/ui/WhereUsedPanel';
+} from '@erp/hooks/automationSync';
+import { WhereUsedPanel } from '@erp/components/WhereUsedPanel';
 import { FunctionEditor } from '../components/FunctionEditor';
 import { FunctionList } from '../components/FunctionList';
 import { TestRunner } from '../components/TestRunner';

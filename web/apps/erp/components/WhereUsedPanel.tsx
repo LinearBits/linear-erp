@@ -7,7 +7,7 @@ import {
   dependenciesKey,
   fetchDependencies,
   type DependencyKind,
-} from '../lib/automationCatalog';
+} from '@erp/hooks/automationSync';
 
 /**
  * Shows every workflow (and, for built-in business rules, ERP module & entity

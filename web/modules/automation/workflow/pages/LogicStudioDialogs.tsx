@@ -5,7 +5,7 @@ import { ConfirmDialog, Sheet } from '@erp/components/Sheet';
 import { isCustomRule } from '../lib/logicCatalog';
 import type { DecisionTableRow } from '../lib/logicStudio';
 import type { WorkflowRevision } from '../lib/workflowApi';
-import { WhereUsedPanel } from '../ui/WhereUsedPanel';
+import { WhereUsedPanel } from '@erp/components/WhereUsedPanel';
 
 /**
  * Confirmation dialogs owned by Logic Studio, including optional change summary
