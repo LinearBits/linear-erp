@@ -7,7 +7,7 @@ import (
 
 var financeManifest = pluginkit.New("finance").
 	Title("Finance").
-	Description("Journal entries, accounts receivable/payable, payments, reconciliation, budgets, opening balances, and tax returns with their filing, payment and refund.").
+	Description("Journal entries, including ones that repeat or reverse themselves, accounts receivable/payable, payments, reconciliation, budgets, opening balances, and tax returns with their filing, payment and refund.").
 	MountAtRoot().
 	EnabledByDefault().
 	Provides(
@@ -70,7 +70,7 @@ var financeManifest = pluginkit.New("finance").
 	// Journals and invoices are not generically voidable: the generic void skips
 	// the period check and the ledger reversal their status update performs.
 	EntityWithListPolicy("journalentry", "journals", pluginkit.FlagStandardIsolation, []string{
-		"journal_date",
+		"journal_date", "is_recurring",
 	}, []string{"journal_date"}).
 	// postJournal posts a draft. reverseJournal marks a posted journal reversed.
 	// A generic write may keep a draft, cancel it, or void a manual posted
@@ -191,7 +191,9 @@ var financeManifest = pluginkit.New("finance").
 	WithEntityLifecycle(nil, "", []string{"from_currency", "to_currency", "rate", "effective_date"}).
 	Functions(
 		"closeFiscalPeriod", "lockFiscalPeriod", "reopenFiscalPeriod",
-		"convertCurrency", "getPostingAccounts", "setPostingAccount", "postJournal", "reverseJournal", "seedChartOfAccounts",
+		"convertCurrency", "getPostingAccounts", "setPostingAccount", "postJournal", "reverseJournal",
+		"getJournalSchedules", "setJournalRecurrence", "stopJournalRecurrence", "setJournalReversalDate",
+		"seedChartOfAccounts",
 		"getFinanceMetrics", "getInvoiceMetrics", "revalueForeignCurrency", "importBankStatement", "getBankReconciliation", "matchBankStatementLine", "unmatchBankStatementLine",
 		"approveExpense", "rejectExpense", "reimburseExpense", "cancelExpense", "recordPettyCashExpense", "recordPaidExpense",
 		"voidPaymentAccounting",

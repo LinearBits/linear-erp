@@ -178,3 +178,56 @@ func TestRecurringTemplateCompanyDay(t *testing.T) {
 		}
 	}
 }
+
+func recurringTestDay(t *testing.T, s string) time.Time {
+	t.Helper()
+	d, err := time.Parse(time.DateOnly, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return d
+}
+
+func TestRecurringScheduleAnchor(t *testing.T) {
+	tests := []struct {
+		name, next, journal, previous string
+		stored, want                  int
+	}{
+		{"the journal's day, clamped by February", "2026-02-28", "2026-01-30", "", 0, 30},
+		{"a month end stays one", "2026-02-28", "2026-01-31", "", 0, 31},
+		{"another day than the journal's", "2026-02-15", "2026-01-30", "", 0, 15},
+		{"from February to an ordinary day", "2026-03-28", "2026-02-28", "", 0, 28},
+		{"an unchanged date keeps its anchor", "2026-02-28", "2026-01-10", "2026-02-28", 29, 29},
+		{"a moved date drops the anchor it had", "2026-04-28", "2026-01-10", "2026-03-30", 30, 28},
+		{"a moved date in February is not the old anchor", "2027-02-28", "2026-01-10", "2027-01-30", 30, 31},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var previous *time.Time
+			if tt.previous != "" {
+				d := recurringTestDay(t, tt.previous)
+				previous = &d
+			}
+			if got := RecurringScheduleAnchor(recurringTestDay(t, tt.next), recurringTestDay(t, tt.journal), previous, tt.stored); got != tt.want {
+				t.Fatalf("anchor = %d, want %d", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestRecurringReversalDay(t *testing.T) {
+	tests := []struct{ name, journal, reverseOn, period, want string }{
+		{"the first of the next month", "2026-01-31", "2026-02-01", "2026-02-28", "2026-03-01"},
+		{"from mid-month to the first", "2026-01-15", "2026-02-01", "2026-12-15", "2027-01-01"},
+		{"a month end stays one", "2026-01-15", "2026-01-31", "2026-02-15", "2026-02-28"},
+		{"never on the copy's own date", "2026-01-30", "2026-01-31", "2026-02-28", "2026-03-01"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := recurringReversalDay(recurringTestDay(t, tt.journal), recurringTestDay(t, tt.reverseOn), recurringTestDay(t, tt.period))
+			if got.Format(time.DateOnly) != tt.want {
+				t.Fatalf("reversal day = %s, want %s", got.Format(time.DateOnly), tt.want)
+			}
+		})
+	}
+}

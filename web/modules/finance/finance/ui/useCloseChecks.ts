@@ -7,6 +7,7 @@ import { useErpBootstrap, useErpCan, useErpCurrency } from '@erp/hooks/useErpSes
 import { collectPages } from '@erp/kit/collectPages';
 import { formatMoney } from '@erp/kit/format';
 import { countPeriodExpenses } from '../lib/expenseReads';
+import { reviewSchedules, type JournalSchedules } from '../lib/journalSchedule';
 import { financePath, trialBalancePath } from '../lib/links';
 import { closeChecklist, type FiscalPeriodRow } from '../lib/periodClose';
 import { num, type TrialBalance } from '../lib/statements';
@@ -29,7 +30,7 @@ interface OpenExpenses {
 
 /**
  * Everything the close checklist of a fiscal period reads (unposted journals,
- * till sales waiting to post, open expenses, the trial balance, the
+ * repeating journals, till sales waiting to post, open expenses, the trial balance, the
  * subledgers, depreciation, unpaid tax), and the checks it makes of them. `readTimes`
  * holds when each read the viewer may run last succeeded, for "Updated …".
  */
@@ -52,6 +53,10 @@ export function useCloseChecks(period: FiscalPeriodRow | null | undefined, today
         fields: ['journal_number', 'journal_date', 'description', 'total_debit', 'status'],
         signal,
       }),
+  );
+  const schedules = useErpResource<JournalSchedules>(
+    canJournals ? 'fn:getJournalSchedules:' : null,
+    (signal) => callErpFunction<JournalSchedules>('getJournalSchedules', {}, signal),
   );
   const saleJournals = useErpResource<PendingSaleJournals>(
     canJournals ? 'fn:listPendingSaleJournals:' : null,
@@ -81,7 +86,7 @@ export function useCloseChecks(period: FiscalPeriodRow | null | undefined, today
         signal,
       ),
   );
-  const schedules = useErpResource<EntityPage>(
+  const depreciation = useErpResource<EntityPage>(
     assetsOn && can('depreciationschedule:view')
       ? 'entity:DepreciationSchedule:finance-close-active'
       : null,
@@ -135,6 +140,7 @@ export function useCloseChecks(period: FiscalPeriodRow | null | undefined, today
       period,
       today,
       unpostedJournals: journals.data ? journals.data.total : undefined,
+      schedules: schedules.data ? reviewSchedules(schedules.data, { start, end }) : undefined,
       pendingSaleJournals: saleJournals.data
         ? (saleJournals.data.total ?? saleJournals.data.items?.length ?? 0)
         : undefined,
@@ -146,7 +152,7 @@ export function useCloseChecks(period: FiscalPeriodRow | null | undefined, today
         subledger.data && typeof subledger.data.balanced === 'boolean'
           ? subledger.data.balanced
           : undefined,
-      activeSchedules: schedules.data ? schedules.data.total : undefined,
+      activeSchedules: depreciation.data ? depreciation.data.total : undefined,
       lastDepreciationMonth: lastDepreciation.data
         ? String(lastDepreciation.data.items[0]?.['entry_date'] ?? '').slice(0, 7)
         : undefined,
@@ -154,6 +160,7 @@ export function useCloseChecks(period: FiscalPeriodRow | null | undefined, today
       unpaidTax: formatMoney(taxDueTotals(unpaidTax).toPay, currency),
       links: {
         journals: financePath('journals', { status: 'draft' }),
+        schedules: financePath('recurring-journals'),
         saleJournals: financePath('journals'),
         expenses: financePath('expense-board'),
         trialBalance: trialBalancePath('', end),
@@ -167,11 +174,12 @@ export function useCloseChecks(period: FiscalPeriodRow | null | undefined, today
     period,
     today,
     journals.data,
+    schedules.data,
     saleJournals.data,
     expenses.data,
     trial.data,
     subledger.data,
-    schedules.data,
+    depreciation.data,
     lastDepreciation.data,
     filedReturns.data,
     currency,
@@ -181,11 +189,12 @@ export function useCloseChecks(period: FiscalPeriodRow | null | undefined, today
 
   const reload = () => {
     journals.reload();
+    schedules.reload();
     saleJournals.reload();
     expenses.reload();
     trial.reload();
     subledger.reload();
-    schedules.reload();
+    depreciation.reload();
     lastDepreciation.reload();
     filedReturns.reload();
   };
@@ -195,12 +204,12 @@ export function useCloseChecks(period: FiscalPeriodRow | null | undefined, today
     journals,
     loading: journals.loading || trial.loading,
     readTimes: [
-      ...(canJournals ? [saleJournals.updatedAt] : []),
+      ...(canJournals ? [schedules.updatedAt, saleJournals.updatedAt] : []),
       ...(period && canJournals ? [journals.updatedAt, trial.updatedAt] : []),
       ...(period && can('expense:view') ? [expenses.updatedAt] : []),
       ...(period && can('report:view') ? [subledger.updatedAt] : []),
       ...(can('depreciationschedule:view')
-        ? [schedules.updatedAt, lastDepreciation.updatedAt]
+        ? [depreciation.updatedAt, lastDepreciation.updatedAt]
         : []),
       ...(period && canTax ? [filedReturns.updatedAt] : []),
     ],

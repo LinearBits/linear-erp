@@ -101,7 +101,7 @@ Schema `finance`, 4 modules.
 | --- | --- | --- |
 | [`assets`](internal/modules/assets) | Fixed Assets | Fixed asset register with depreciation schedules posted to the ledger. |
 | [`budgeting`](internal/modules/budgeting) | Budget Planning | Budget lines per account and period, checked against actual spend. |
-| [`finance`](internal/modules/finance) | Finance | Journal entries, accounts receivable/payable, payments, reconciliation, budgets, opening balances, and tax returns with their filing, payment and refund. |
+| [`finance`](internal/modules/finance) | Finance | Journal entries, including ones that repeat or reverse themselves, accounts receivable/payable, payments, reconciliation, budgets, opening balances, and tax returns with their filing, payment and refund. |
 | [`tax`](internal/modules/tax) | Tax Engine | Tax rates and zones that price tax on sales, purchases and the till. |
 
 ### People and HR

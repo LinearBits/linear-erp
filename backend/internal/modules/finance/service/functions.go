@@ -49,6 +49,15 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 		functions.WithPermission("journalentry", plugincaps.ActionCreate),
 		functions.WithLifecycle(functions.Lifecycle{Entity: "journalEntry", IDKey: "journal_id", ReasonKey: "reason"}),
 	)
+	functions.RegisterTyped(registry, "getJournalSchedules", svc.GetJournalSchedules,
+		functions.WithPermission("journalentry", plugincaps.ActionView), functions.WithReadOnly())
+	// auto_post also needs journalentry:create, checked in the service.
+	functions.RegisterTyped(registry, "setJournalRecurrence", svc.SetJournalRecurrence,
+		functions.WithPermission("journalentry", plugincaps.ActionEdit))
+	functions.RegisterTyped(registry, "stopJournalRecurrence", svc.StopJournalRecurrence,
+		functions.WithPermission("journalentry", plugincaps.ActionEdit))
+	functions.RegisterTyped(registry, "setJournalReversalDate", svc.SetJournalReversalDate,
+		functions.WithPermission("journalentry", plugincaps.ActionCreate))
 	// Invoices and payments are journaled by their own save; voiding a
 	// payment reverses its journal and allocations.
 	functions.RegisterTyped(

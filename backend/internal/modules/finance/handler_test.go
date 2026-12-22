@@ -135,6 +135,30 @@ func (m *mockFinanceService) LockFiscalPeriod(context.Context, financetypes.Fisc
 func (m *mockFinanceService) PostJournal(context.Context, financetypes.PostJournalRequest) (*financetypes.AccountingResponse, error) {
 	return nil, nil
 }
+func (m *mockFinanceService) SetJournalRecurrence(context.Context, financetypes.SetJournalRecurrenceRequest) (*financetypes.JournalScheduleView, error) {
+	return nil, nil
+}
+
+func (m *mockFinanceService) StopJournalRecurrence(context.Context, financetypes.StopJournalRecurrenceRequest) (*financetypes.JournalScheduleView, error) {
+	return nil, nil
+}
+
+func (m *mockFinanceService) SetJournalReversalDate(context.Context, financetypes.SetJournalReversalDateRequest) (*financetypes.JournalScheduleView, error) {
+	return nil, nil
+}
+
+func (m *mockFinanceService) GetJournalSchedules(context.Context, struct{}) (*financetypes.JournalSchedules, error) {
+	return nil, nil
+}
+
+func (m *mockFinanceService) PostScheduledCopy(context.Context, financetypes.ScheduledJournal) (bool, error) {
+	return false, nil
+}
+
+func (m *mockFinanceService) ReverseScheduledJournal(context.Context, financetypes.ScheduledJournal) (bool, error) {
+	return false, nil
+}
+
 func (m *mockFinanceService) ReverseJournal(context.Context, financetypes.ReverseJournalRequest) (*financetypes.AccountingResponse, error) {
 	return &financetypes.AccountingResponse{Success: true}, nil
 }

@@ -199,7 +199,7 @@ func (r *PostgresRepository) lockFiscalPeriods(ctx context.Context, tenantID, co
 const postDraftJournalSQL = `
 UPDATE journals
 SET status = 'posted', journal_number = $4, posted_at = $5, posted_by = $6,
-	total_debit = $7, total_credit = $8, updated_at = NOW(), version = version + 1
+	total_debit = $7, total_credit = $8, schedule_problem = NULL, updated_at = NOW(), version = version + 1
 WHERE id = $1 AND tenant_id = $2::uuid AND company_id = $3 AND status IN ('draft', 'pending') AND deleted_at IS NULL`
 
 // PostDraftJournal posts a draft (or approved pending) journal: it takes the next number of the

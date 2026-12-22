@@ -21,6 +21,7 @@ import {
   NotebookPen,
   Receipt,
   ReceiptText,
+  Repeat,
   Scale,
   ScanSearch,
   TrendingUp,
@@ -171,6 +172,13 @@ export default defineModule({
       permission: 'journalentry:view',
       icon: NotebookPen,
       load: () => import('./pages/JournalEntryPage'),
+    },
+    {
+      path: 'recurring-journals',
+      title: 'Repeating journals',
+      permission: 'journalentry:view',
+      icon: Repeat,
+      load: () => import('./pages/RecurringJournalsPage'),
     },
     {
       path: 'opening-balances',

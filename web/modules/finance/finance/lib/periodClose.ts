@@ -1,4 +1,5 @@
 import { countOf, formatDecimal } from '@erp/kit/format';
+import type { ScheduleReview } from './journalSchedule';
 import { rangeTitle } from './periods';
 
 /**
@@ -71,6 +72,8 @@ export interface CloseInputs {
   readonly today: string;
   /** Draft or pending journals dated in the period. */
   readonly unpostedJournals?: number | undefined;
+  /** Copies and reversals the period still waits for. */
+  readonly schedules?: ScheduleReview | undefined;
   /** POS sale journals waiting to post (any date). */
   readonly pendingSaleJournals?: number | undefined;
   /** Expenses in the period waiting for approval, and approved but unpaid. */
@@ -88,6 +91,7 @@ export interface CloseInputs {
   readonly unpaidTax?: string | undefined;
   readonly links: {
     readonly journals: string;
+    readonly schedules: string;
     readonly saleJournals: string;
     readonly expenses: string;
     readonly trialBalance: string;
@@ -127,6 +131,33 @@ export function closeChecklist(input: CloseInputs): CloseCheck[] {
             state: 'ok',
           },
   );
+
+  if (input.schedules) {
+    const { unposted, unwritten, unreversed } = input.schedules;
+    const open = [
+      unposted > 0 && `${countOf(unposted, 'copy', 'copies')} to post`,
+      unwritten > 0 && `${countOf(unwritten, 'journal')} still to be copied`,
+      unreversed > 0 && `${countOf(unreversed, 'accrual')} not reversed`,
+    ].filter((part): part is string => Boolean(part));
+    checks.push(
+      open.length > 0
+        ? {
+            key: 'schedules',
+            title: 'Repeating journals',
+            detail: `The period still waits for ${open.join(', ')}.`,
+            state: 'warn',
+            to: links.schedules,
+            count: unposted + unwritten + unreversed,
+          }
+        : {
+            key: 'schedules',
+            title: 'Repeating journals',
+            detail: 'Every copy and reversal due in the period is posted.',
+            state: 'ok',
+            to: links.schedules,
+          },
+    );
+  }
 
   if (input.pendingSaleJournals !== undefined) {
     checks.push(

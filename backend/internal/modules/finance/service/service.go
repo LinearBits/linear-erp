@@ -71,6 +71,13 @@ type Service interface {
 	ReopenFiscalPeriod(ctx context.Context, req types.FiscalPeriodRequest) (map[string]any, error)
 	LockFiscalPeriod(ctx context.Context, req types.FiscalPeriodRequest) (map[string]any, error)
 	ReverseJournal(ctx context.Context, req types.ReverseJournalRequest) (*types.AccountingResponse, error)
+	// SetJournalRecurrence repeats a manual journal; SetJournalReversalDate has it reverse itself on a day.
+	SetJournalRecurrence(ctx context.Context, req types.SetJournalRecurrenceRequest) (*types.JournalScheduleView, error)
+	StopJournalRecurrence(ctx context.Context, req types.StopJournalRecurrenceRequest) (*types.JournalScheduleView, error)
+	SetJournalReversalDate(ctx context.Context, req types.SetJournalReversalDateRequest) (*types.JournalScheduleView, error)
+	GetJournalSchedules(ctx context.Context, _ struct{}) (*types.JournalSchedules, error)
+	PostScheduledCopy(ctx context.Context, j types.ScheduledJournal) (bool, error)
+	ReverseScheduledJournal(ctx context.Context, j types.ScheduledJournal) (bool, error)
 	SeedChartOfAccounts(ctx context.Context, req types.SeedChartOfAccountsRequest) (*types.SeedChartOfAccountsResponse, error)
 	LoadStandardChart(ctx context.Context, tenantID, companyID string) (*types.SeedChartOfAccountsResponse, error)
 	// PostingAccount resolves a posting symbol to the company's account.
