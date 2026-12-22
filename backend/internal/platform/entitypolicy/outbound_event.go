@@ -132,6 +132,11 @@ func outboundMap(m map[string]any, in outboundContext) map[string]any {
 	out := make(map[string]any, len(m))
 	for k, v := range m {
 		nk := outboundKey(k)
+		// Fields a company added to its employees hold what it likes about a
+		// person, so none of them leaves unchecked.
+		if in.employee && k == "custom_fields" {
+			continue
+		}
 		if isOutboundSecretKey(k) || outboundPayKeys[nk] ||
 			(in.employee && outboundEmployeeKeys[nk]) || (in.payroll && outboundPayrollKeys[nk]) {
 			continue

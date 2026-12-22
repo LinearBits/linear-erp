@@ -41,6 +41,12 @@ func TestOutboundEventPayloadDropsPayAndCredentials(t *testing.T) {
 	nested := OutboundEventPayload("leave.approved", map[string]any{"employee": clone(employee), "days": 3})
 	mustNotMention(t, "nested employee", nested, words...)
 
+	own := map[string]any{"custom_fields": map[string]any{"passport_number": "A123"}, "full_name": "Nour Samir"}
+	mustNotMention(t, "an employee's own fields", OutboundEventPayload("entity.updated", map[string]any{"entity_type": "Employee", "record": clone(own)}), "A123")
+	if kept := OutboundEventPayload("customer.updated", clone(own)); kept["custom_fields"] == nil {
+		t.Error("a customer's own fields were dropped")
+	}
+
 	// A customer's tax id is business data, not pay.
 	customer := OutboundEventPayload("entity.updated", map[string]any{"entity_type": "Customer", "tax_id": "312-456-789", "bank_name": "CIB", "salary": 1})
 	if customer["tax_id"] != "312-456-789" || customer["bank_name"] != "CIB" {

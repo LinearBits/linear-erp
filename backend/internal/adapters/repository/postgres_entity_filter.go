@@ -203,7 +203,8 @@ func (r *PostgresEntityRepository) QueryEntityData(
 	if err != nil {
 		return err
 	}
-	sortClause := r.resolveSortClause(ctx, table, compiled.params.Sort, "id ASC", "", true)
+	sortClause, sortArgs := r.resolveSortClause(ctx, table, compiled.params.Sort, "id ASC", "", true, len(compiled.args)+1)
+	compiled.args = append(compiled.args, sortArgs...)
 
 	colList, err := r.resolveFilterColumnList(ctx, entityKey, table, compiled.columnProjection)
 	if err != nil {

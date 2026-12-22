@@ -13,7 +13,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	"github.com/LinearBits/linear-erp/internal/modules/export/types"
+	"github.com/LinearBits/linear-erp/internal/platform/customfields"
+	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -29,6 +32,7 @@ type Service struct {
 	repo    plugincaps.CRUDPort
 	authz   plugincaps.AuthorizationPort
 	maxRows int64
+	pool    db.Pool
 }
 
 var _ types.ExportService = (*Service)(nil)
@@ -57,6 +61,7 @@ func NewService(deps pluginkit.ServiceDeps, maxRows int64) types.ExportService {
 		repo:    deps.CRUD,
 		authz:   pluginkit.AuthorizationFromRegistry(deps.Registry),
 		maxRows: maxRows,
+		pool:    deps.DB,
 	}
 }
 
@@ -131,6 +136,41 @@ func (s *Service) stripReadRestricted(ctx context.Context, entityName string, it
 	}
 }
 
+// customColumns names a CSV column for each of the company's own fields of
+// entityName the caller may read, those no longer in use included: an export is
+// how a company takes its data with it.
+func (s *Service) customColumns(ctx context.Context, entityName string) ([]string, error) {
+	if _, takes := customfields.RecordName(entityName); !takes || s.pool == nil {
+		return nil, nil
+	}
+	fields, err := customfields.Load(ctx, postgres.Querier(ctx, s.pool), entityName)
+	if err != nil || len(fields) == 0 {
+		return nil, err
+	}
+	probe := make(map[string]any, len(fields))
+	for _, f := range fields {
+		probe[f.Name()] = true
+	}
+	readable := s.authz.StripReadRestrictedFields(ctx, entitypolicy.NormalizeRegistryKey(entityName), probe)
+	columns := make([]string, 0, len(readable))
+	for name := range readable {
+		columns = append(columns, name)
+	}
+	return columns, nil
+}
+
+// spreadCustomFields gives each own field of a row a column of its own in place
+// of the one JSON column that stores them.
+func spreadCustomFields(items []map[string]any, columns []string) {
+	for _, item := range items {
+		values, _ := item[customfields.Column].(map[string]any)
+		delete(item, customfields.Column)
+		for _, name := range columns {
+			item[name] = values[strings.TrimPrefix(name, customfields.Prefix)]
+		}
+	}
+}
+
 // ExportCSV writes entity data as CSV to w.
 func (s *Service) ExportCSV(
 	ctx context.Context,
@@ -147,6 +187,10 @@ func (s *Service) ExportCSV(
 		return logExportError(ctx, "export.scope_resolution_failed", "resolve_scope", err)
 	}
 	filters["__full_row"] = true
+	customColumns, err := s.customColumns(ctx, entityName)
+	if err != nil {
+		return logExportError(ctx, "export.custom_fields_failed", "read_custom_fields", err)
+	}
 
 	writer := csv.NewWriter(w)
 
@@ -183,6 +227,7 @@ func (s *Service) ExportCSV(
 			break
 		}
 		s.stripReadRestricted(ctx, entityName, items)
+		spreadCustomFields(items, customColumns)
 
 		if !headerWritten {
 			// Every row of an entity carries its list columns (null or not),

@@ -206,6 +206,19 @@ Most screens use two generic endpoints rather than one route per action:
 
 Writes accept an `Idempotency-Key` header so a retried request is not applied twice. The answers are kept for a day in Redis, or in Postgres (`http_idempotency_keys`) without it. A `Payment` also accepts `idempotency_key` in its body, which records it once however late it is sent again. The OpenAPI description is [`backend/docs/swagger/swagger.json`](../backend/docs/swagger), and [`backend/docs/entity-schemas.json`](../backend/docs/entity-schemas.json) lists every entity's fields.
 
+### Custom fields
+
+A company adds its own fields to customers, suppliers, products, employees, sales and purchase orders, invoices, projects and assets under **Settings**, then **Your own fields**. [`internal/platform/customfields`](../backend/internal/platform/customfields) holds the rules; the `system` module holds the functions that manage them (`customfield:manage`).
+
+- A definition is a row of `custom_field_definitions`, for one company or for all of the workspace's. Its type is text, number, date, yes/no or choice. The type, the record type and the key do not change once it is added, because the values depend on them.
+- Values are in the record's `custom_fields` column (JSON), written as `{"custom_fields": {"delivery_area": "North"}}`. A write names only the values it changes; `null` empties one. The entity repository checks them, so forms, imports, bulk changes and functions all obey the same rules.
+- Lists filter and sort on `custom_fields.<key>`. The key must belong to a definition and is bound as a parameter, like the value.
+- A role rule on `custom_fields.<key>`, or on `custom_fields` for all of them, hides a field or makes it read only. Portal customers never see them, and outgoing webhooks leave out an employee's.
+- A required field is asked for wherever the fields are shown and in imports. A record made without them, such as a quick customer at the till, is still saved.
+- A field is retired, not deleted: records keep their values, the data export still includes them, and the field can be brought back.
+
+`Invoice` rows are both sales invoices and supplier bills, so a field on invoices is on both.
+
 ### Background jobs
 
 Daily jobs (subscription renewals, revenue recognition, recurring journals, till reconciliation, depreciation) record each run in `job_runs`. A run the server missed because it was off is done when it starts, and a failed one is tried again after 5, 15 and 60 minutes. The platform console's Health tab shows the last and next run and can start one. A daily job must therefore cover everything due so far and be safe to repeat.

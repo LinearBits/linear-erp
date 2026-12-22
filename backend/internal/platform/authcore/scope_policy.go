@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/platform/customfields"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -288,6 +289,9 @@ func StripUnpermittedFields(
 	if action == ActionCreate {
 		record = data
 	}
+	if tenant.FromContext(ctx).IsCustomer() {
+		data = withoutCustomFields(data)
+	}
 	hidden := hiddenFields(ctx, tenant.FromContext(ctx), entityKey, action, record)
 	if hidden == nil {
 		return data
@@ -297,6 +301,9 @@ func StripUnpermittedFields(
 		if !hidden(k) {
 			out[k] = v
 		}
+	}
+	if values, ok := out[customfields.Column]; ok {
+		out[customfields.Column] = withoutHiddenCustomFields(values, hidden)
 	}
 	return out
 }
@@ -339,6 +346,11 @@ func StripReadRestrictedFields(
 	if tenant.IsPlatformAdminRole(scope.Role) || tenant.IsTenantAdminRole(scope.Role) {
 		return record
 	}
+	// What a company notes on its records in fields of its own is for its
+	// staff, not for the customer who reads their order in the portal.
+	if scope.IsCustomer() {
+		record = withoutCustomFields(record)
+	}
 	canon := NormalizeResource(strings.ToLower(strings.TrimSpace(entityKey)))
 	switch canon {
 	case "employee":
@@ -358,6 +370,9 @@ func StripReadRestrictedFields(
 			continue
 		}
 		out[k] = v
+	}
+	if values, ok := out[customfields.Column]; ok {
+		out[customfields.Column] = withoutHiddenCustomFields(values, hidden)
 	}
 	stripNestedFields(out, hidden)
 	return out

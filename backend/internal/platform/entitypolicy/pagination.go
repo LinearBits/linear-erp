@@ -84,6 +84,9 @@ func AllowedFilterFields(entity string) []string {
 	return DefaultIndexedFilterFields
 }
 
+// customFieldPrefix is customfields.Prefix, which this package cannot import.
+const customFieldPrefix = "custom_fields."
+
 // ValidateFilterFields rejects filter keys that are not in the entity allowlist.
 // Special query-engine keys (include_deleted, JSON paths) are ignored.
 func ValidateFilterFields(entity string, filters map[string]any) error {
@@ -119,6 +122,11 @@ func isSpecialFilterKey(key string) bool {
 		return true
 	}
 	if strings.Contains(key, "->>") {
+		return true
+	}
+	// A field of the company's own: the repository checks it against the
+	// company's definitions and refuses one that is not there.
+	if strings.HasPrefix(key, customFieldPrefix) {
 		return true
 	}
 	// JSONB containment paths (GIN-indexed); see migration 000172_metadata_expression_indexes.

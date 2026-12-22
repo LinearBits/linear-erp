@@ -11,6 +11,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/maps"
+	"github.com/LinearBits/linear-erp/internal/platform/customfields"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -86,6 +87,9 @@ func (s *CRUDService) Rollback(ctx context.Context, revisionID string) (map[stri
 	// update may not (archive and void state, record owner, an employee's
 	// account link, the entity's own restricted fields).
 	entitypolicy.StripRestrictedPayloadFields(s.cfg.EntityName, payload)
+	if values, ok := payload[customfields.Column].(map[string]any); ok {
+		payload[customfields.Column] = customfields.Snapshot(values)
+	}
 
 	// 4. Apply the update, recorded as a restore of this revision.
 	return s.Update(withRollbackSource(ctx, revisionID), entityID, payload)

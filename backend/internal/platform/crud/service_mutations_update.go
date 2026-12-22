@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/LinearBits/linear-erp/internal/platform/customfields"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -148,6 +149,11 @@ func (s *CRUDService) Update(ctx context.Context, id string, input map[string]an
 		if err != nil {
 			logMutationFailure(txCtx, "crud.update.repo_failed", "crud.service.Update", "repo_update", s.cfg.EntityName, id, err)
 			return err
+		}
+		// The patch names only the custom values it sets. The audit row compares
+		// the whole column, so it needs all of them.
+		if _, ok := data[customfields.Column]; ok && result != nil {
+			data[customfields.Column] = result[customfields.Column]
 		}
 
 		if s.cfg.EnableRevision && oldData != nil {

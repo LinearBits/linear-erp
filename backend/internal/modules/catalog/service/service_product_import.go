@@ -11,6 +11,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/modules/catalog/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/platform/customfields"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -69,6 +70,11 @@ func (s *DefaultService) ImportProducts(
 	}
 
 	suppliers, err := s.loadSupplierIndex(ctx, resolved.TenantID, resolved.CompanyID, req.Products)
+	if err != nil {
+		return nil, err
+	}
+
+	customFields, err := s.importCustomFields(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -162,6 +168,14 @@ func (s *DefaultService) ImportProducts(
 				continue
 			}
 			canEditChecked = true
+		}
+
+		if errMsg := s.checkImportCustomFields(ctx, &raw, customFields, existingID == ""); errMsg != "" {
+			outcome.Action = "error"
+			outcome.Error = errMsg
+			result.Failed++
+			result.Rows = append(result.Rows, outcome)
+			continue
 		}
 
 		stockPlan, stockErr := planImportStock(raw, defaultWh, warehouseByID, warehouseByName)
@@ -496,6 +510,9 @@ func buildProductImportPayload(item types.ProductImportItem, companyID, category
 		payload["reorder_level"] = *item.ReorderLevel
 	}
 	addImportBuying(payload, item)
+	if len(item.CustomFields) > 0 {
+		payload[customfields.Column] = item.CustomFields
+	}
 	if img := strings.TrimSpace(item.ImageURL); img != "" {
 		payload["image_url"] = img
 	}

@@ -14,6 +14,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"go.opentelemetry.io/otel/attribute"
 
+	"github.com/LinearBits/linear-erp/internal/platform/customfields"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	"github.com/LinearBits/linear-erp/internal/platform/entityregistry"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -316,9 +317,14 @@ func (h *EntityHandler) handleRollback(w http.ResponseWriter, r *http.Request) {
 func (h *EntityHandler) checkRestorableFields(ctx context.Context, entity string, current, target map[string]any) error {
 	changed := make(map[string]any)
 	for k, v := range target {
-		if !reflect.DeepEqual(current[k], v) {
-			changed[k] = v
+		if reflect.DeepEqual(current[k], v) {
+			continue
 		}
+		if k == customfields.Column {
+			maps.Copy(changed, customfields.Changed(current[k], v))
+			continue
+		}
+		changed[k] = v
 	}
 	if len(changed) == 0 {
 		return nil

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/maps"
+	"github.com/LinearBits/linear-erp/internal/platform/customfields"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -260,8 +261,9 @@ func (r *PostgresEntityRepository) dropUnknownFilterColumns(ctx context.Context,
 		if specialKeys[key] {
 			continue
 		}
-		if strings.Contains(key, "->>") {
-			// Allow JSONB path expressions like "metadata->>'product_id'"
+		if strings.Contains(key, "->>") || strings.HasPrefix(key, customfields.Prefix) {
+			// Allow JSONB path expressions like "metadata->>'product_id'", and
+			// the company's own fields, which readCustomFilters checks.
 			continue
 		}
 		if exists, known := r.columnExists(ctx, table, key); known && !exists {

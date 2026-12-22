@@ -62,7 +62,7 @@ Schema `kernel`, 7 modules.
 | [`invitations`](internal/modules/invitations) | Invitations | Team member invitation issuance, acceptance and revocation. |
 | [`observability`](internal/modules/observability) | Observability | Database performance and schema health endpoints for the platform observability UI. |
 | [`platformadmin`](internal/modules/platformadmin) | Platform Admin | Cross-tenant operator functions: system health, background jobs, tenant counts and tenant deletion. |
-| [`system`](internal/modules/system) | System | Tenant provisioning and workspace settings, signup, audit logs, document locks and the tenant IP allowlist. |
+| [`system`](internal/modules/system) | System | Tenant provisioning and workspace settings, signup, audit logs, document locks, the tenant IP allowlist and custom fields (`custom_field_definitions`: a company's own fields on customers, suppliers, products, employees, orders, bills and invoices, projects and assets). |
 
 ### Commerce and point of sale
 

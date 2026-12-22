@@ -71,6 +71,9 @@ func (r *PostgresEntityRepository) prepareSum(ctx context.Context, entity, colum
 		return "", nil, err
 	}
 	r.dropUnknownFilterColumns(ctx, table, filters)
+	if err := r.readCustomFilters(ctx, entity, filters); err != nil {
+		return "", nil, err
+	}
 	whereSQL, args, err := buildWhereClauseForEntity(entity, filters, 1)
 	if err != nil {
 		return "", nil, err
@@ -111,6 +114,9 @@ func (r *PostgresEntityRepository) MaxUpdatedAt(
 		return nil, nil
 	}
 	r.dropUnknownFilterColumns(ctx, table, filters)
+	if err := r.readCustomFilters(ctx, entity, filters); err != nil {
+		return nil, err
+	}
 	whereSQL, args, err := buildWhereClauseForEntity(entity, filters, 1)
 	if err != nil {
 		return nil, err

@@ -10,6 +10,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/modules/catalog/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/platform/customfields"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
@@ -30,6 +31,13 @@ func (s *DefaultService) requireWritable(ctx context.Context, entity string, dat
 	for field := range data {
 		if _, ok := allowed[field]; !ok {
 			refused = append(refused, field)
+		}
+	}
+	sent, _ := data[customfields.Column].(map[string]any)
+	kept, _ := allowed[customfields.Column].(map[string]any)
+	for key := range sent {
+		if _, ok := kept[key]; !ok && allowed[customfields.Column] != nil {
+			refused = append(refused, customfields.Prefix+key)
 		}
 	}
 	if len(refused) == 0 {

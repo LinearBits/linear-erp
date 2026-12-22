@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/LinearBits/linear-erp/internal/platform/customfields"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -39,6 +40,9 @@ func hiddenFields(ctx context.Context, scope tenant.Scope, entityKey string, act
 	}
 	hides := func(rule map[string]bool, field string) bool {
 		allowed, named := rule[field]
+		if !named && strings.HasPrefix(field, customfields.Prefix) {
+			allowed, named = rule[customfields.Column]
+		}
 		return named && !allowed
 	}
 	if len(grants) == 1 {
@@ -125,6 +129,38 @@ func valuesOf(m map[string]bool) []bool {
 	out := make([]bool, 0, len(m))
 	for _, v := range m {
 		out = append(out, v)
+	}
+	return out
+}
+
+// MayWriteField reports whether the caller's roles let them set field on a
+// record of entityKey they create or edit (action).
+func MayWriteField(ctx context.Context, entityKey, field string, action Action) bool {
+	hidden := hiddenFields(ctx, tenant.FromContext(ctx), entityKey, action, nil)
+	return hidden == nil || !hidden(field)
+}
+
+// withoutCustomFields copies record without the company's own fields.
+func withoutCustomFields(record map[string]any) map[string]any {
+	out := maps.Clone(record)
+	maps.DeleteFunc(out, func(field string, _ any) bool {
+		return field == customfields.Column || strings.HasPrefix(field, customfields.Prefix)
+	})
+	return out
+}
+
+// withoutHiddenCustomFields copies values, what a record or a payload has in
+// custom_fields, without the ones hidden names.
+func withoutHiddenCustomFields(values any, hidden func(string) bool) any {
+	fields, ok := values.(map[string]any)
+	if !ok {
+		return values
+	}
+	out := make(map[string]any, len(fields))
+	for key, value := range fields {
+		if !hidden(customfields.Prefix + key) {
+			out[key] = value
+		}
 	}
 	return out
 }

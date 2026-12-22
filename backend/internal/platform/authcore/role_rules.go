@@ -58,7 +58,7 @@ func OwnScopeRecords() []string {
 }
 
 var (
-	ruleFieldPattern = regexp.MustCompile(`^[a-z][a-z0-9_]{0,62}$`)
+	ruleFieldPattern = regexp.MustCompile(`^(custom_fields\.)?[a-z][a-z0-9_]{0,62}$`)
 	ruleActions      = []Action{
 		ActionView, ActionCreate, ActionEdit, ActionDelete, ActionApprove, ActionExport, ActionImport, ActionManage,
 		ActionVoid, ActionAccess, ActionConfigure, ActionReceive, ActionAssign, ActionArchive, ActionRestore, ActionPublish,
