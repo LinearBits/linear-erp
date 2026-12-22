@@ -2,6 +2,8 @@ package jobs
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"log/slog"
 	"regexp"
 	"strings"
@@ -65,9 +67,11 @@ func StartArchivalJob(ctx context.Context, db dbpkg.Pool, cfg ArchivalConfig, he
 		runTimeout = 2 * time.Hour
 	}
 
-	runOnce := func() {
+	wake, unregister := registerRunnable("archival", nil)
+	defer unregister()
+
+	runOnce := func(by RunStarter) {
 		runID := uuid.New().String()
-		log := logging.L(ctx).With("run_id", runID, "job", "archival")
 		started := time.Now()
 		logging.InfraEvent(
 			ctx, slog.LevelInfo, "job.archival.started",
@@ -80,9 +84,11 @@ func StartArchivalJob(ctx context.Context, db dbpkg.Pool, cfg ArchivalConfig, he
 		// multiple replicas races two pods onto the same id batch, causing
 		// duplicate-INSERT conflicts. The advisory lock makes archival run on
 		// exactly one replica per tick.
-		hadFailures := false
+		var passErr error
 		ran, lockErr := withJobLock(runCtx, db, "archival", advisoryLockKeyArchival, func(lockCtx context.Context) {
-			hadFailures = runArchivalPass(lockCtx, db, cfg, log)
+			passErr = recordRun(lockCtx, db, "archival", by, func() error {
+				return runArchivalPass(lockCtx, db, cfg)
+			})
 		})
 		if lockErr != nil {
 			recordJobLockFailure(ctx, "archival", lockErr, health)
@@ -99,12 +105,12 @@ func StartArchivalJob(ctx context.Context, db dbpkg.Pool, cfg ArchivalConfig, he
 			slog.String("run_id", runID),
 			slog.Duration("duration", elapsed),
 			slog.Int64("latency_ms", elapsed.Milliseconds()),
-			slog.Bool("had_failures", hadFailures),
+			slog.Bool("had_failures", passErr != nil),
 		)
 		// A per-table failure fails the run, so readiness probes reflect partial
 		// archival failures rather than reporting healthy.
 		if health != nil {
-			if hadFailures {
+			if passErr != nil {
 				health.RecordFailure("archival")
 			} else {
 				health.RecordSuccess("archival")
@@ -112,7 +118,7 @@ func StartArchivalJob(ctx context.Context, db dbpkg.Pool, cfg ArchivalConfig, he
 		}
 	}
 
-	recoverTick(ctx, "job.archival.tick", runOnce)
+	recoverTick(ctx, "job.archival.tick", func() { runOnce(StartedBySchedule) })
 	for {
 		select {
 		case <-ctx.Done():
@@ -121,83 +127,41 @@ func StartArchivalJob(ctx context.Context, db dbpkg.Pool, cfg ArchivalConfig, he
 				slog.String("job_key", "archival"),
 			)
 			return
+		case <-wake:
+			recoverTick(ctx, "job.archival.tick", func() { runOnce(StartedByOperator) })
 		case <-ticker.C:
-			recoverTick(ctx, "job.archival.tick", runOnce)
+			recoverTick(ctx, "job.archival.tick", func() { runOnce(StartedBySchedule) })
 		}
 	}
 }
 
-// runArchivalPass performs one archival run. When Enabled is false, it no-ops.
-// When enabled, for each configured table it copies rows older than retention to
-// table_archive (if that table exists) then deletes them in batches.
-// Returns true if any per-table error was encountered so the caller can suppress
-// the health RecordSuccess (false = clean run, true = at least one failure).
-func runArchivalPass(ctx context.Context, db dbpkg.Pool, cfg ArchivalConfig, log *slog.Logger) (hadFailures bool) {
+// runArchivalPass performs one archival run: for each configured table it copies
+// the rows older than retention to table_archive, then deletes them, in batches.
+// It does nothing when archival is off. The error names every table it could not
+// archive, one without an archive table included: rows nobody moves are rows the
+// setting promised were safe.
+func runArchivalPass(ctx context.Context, db dbpkg.Pool, cfg ArchivalConfig) error {
 	if !cfg.Enabled {
 		logging.InfraEvent(
 			ctx, slog.LevelDebug, "job.archival.skipped_disabled",
 			slog.String("job_key", "archival"),
 		)
-		return false
-	}
-	if len(cfg.Tables) == 0 {
-		logging.InfraEvent(
-			ctx, slog.LevelDebug, "job.archival.skipped_no_tables",
-			slog.String("job_key", "archival"),
-		)
-		return false
+		return nil
 	}
 	cutoff := time.Now().UTC().AddDate(0, 0, -cfg.RetentionDays)
+	var failures []error
 	for _, base := range cfg.Tables {
 		base = strings.TrimSpace(base)
-		if base == "" || !archivalSafeTableName.MatchString(base) {
-			logging.InfraEvent(
-				ctx, slog.LevelWarn, "job.archival.invalid_table",
-				slog.String("job_key", "archival"),
-				slog.String("table", base),
-			)
-			hadFailures = true
-			continue
-		}
-		archiveTable := base + "_archive"
-		if !archivalSafeTableName.MatchString(archiveTable) {
-			continue
-		}
-		// Check archive table exists
-		var exists bool
-		err := db.QueryRow(
-			ctx,
-			`SELECT to_regclass(quote_ident($1)) IS NOT NULL`,
-			archiveTable,
-		).Scan(&exists)
+		archived, err := archiveTable(ctx, db, base, cutoff)
 		if err != nil {
 			logging.InfraEvent(
-				ctx, slog.LevelWarn, "job.archival.check_table_failed",
-				slog.String("job_key", "archival"),
-				slog.String("base", base),
-				logging.ErrorAttr(err),
-			)
-			hadFailures = true
-			continue
-		}
-		if !exists {
-			logging.InfraEvent(
-				ctx, slog.LevelDebug, "job.archival.skip_no_archive_table",
-				slog.String("job_key", "archival"),
-				slog.String("base", base),
-			)
-			continue
-		}
-		archived, err := archiveOldRows(ctx, db, base, archiveTable, cutoff)
-		if err != nil {
-			logging.InfraEvent(
-				ctx, slog.LevelWarn, "job.archival.table_failed",
+				ctx, slog.LevelError, "job.archival.table_failed",
 				slog.String("job_key", "archival"),
 				slog.String("table", base),
 				logging.ErrorAttr(err),
 			)
 			observability.RecordBackgroundJobFailure("archival")
-			hadFailures = true
+			failures = append(failures, fmt.Errorf("archive %s: %w", base, err))
 			continue
 		}
 		if archived > 0 {
@@ -208,7 +172,22 @@ func runArchivalPass(ctx context.Context, db dbpkg.Pool, cfg ArchivalConfig, log
 			)
 		}
 	}
-	return hadFailures
+	return errors.Join(failures...)
+}
+
+func archiveTable(ctx context.Context, db dbpkg.Pool, base string, cutoff time.Time) (int, error) {
+	archive := base + "_archive"
+	if !archivalSafeTableName.MatchString(base) {
+		return 0, errors.New("not a table name")
+	}
+	var exists bool
+	if err := db.QueryRow(ctx, `SELECT to_regclass(quote_ident($1)) IS NOT NULL`, archive).Scan(&exists); err != nil {
+		return 0, fmt.Errorf("look for %s: %w", archive, err)
+	}
+	if !exists {
+		return 0, fmt.Errorf("%s does not exist", archive)
+	}
+	return archiveOldRows(ctx, db, base, archive, cutoff)
 }
 
 func archiveBatchFailure(ctx context.Context, event, step, base string, err error) (int, error) {

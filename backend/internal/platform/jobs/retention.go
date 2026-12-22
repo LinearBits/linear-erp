@@ -85,6 +85,7 @@ func addRetentionFailure(result retentionRunResult, name string, err error) rete
 //   - Deleted documents: hard-deletes documents soft-deleted more than FileRetentionDays ago
 //   - Document locks: deletes locks that expired more than a day ago
 //   - Idempotency keys: deletes the stored answers of keyed writes once they expire
+//   - Job runs: deletes the record of background job runs after 90 days
 //   - Soft-delete cleanup: hard-deletes rows with deleted_at older than SoftDeleteRetentionDays
 //   - Workflow run history: each company's finished runs older than its own
 //     window (Settings > Workflow); a company without one keeps every run
@@ -120,7 +121,10 @@ func StartRetentionJobs(ctx context.Context, db dbpkg.Pool, cfg RetentionConfig,
 		slog.Duration("interval", cfg.Interval),
 	)
 
-	runOnce := func() {
+	wake, unregister := registerRunnable("retention", nil)
+	defer unregister()
+
+	runOnce := func(by RunStarter) {
 		runID := uuid.New().String()
 		log := logging.L(ctx).With("run_id", runID, "job", "retention")
 		started := time.Now()
@@ -155,6 +159,9 @@ func StartRetentionJobs(ctx context.Context, db dbpkg.Pool, cfg RetentionConfig,
 				{name: "idempotency_keys", run: func() error {
 					return purgeExpiredIdempotencyKeys(lockCtx, db)
 				}},
+				{name: "job_runs", run: func() error {
+					return purgeOldJobRuns(lockCtx, db)
+				}},
 			}
 			for _, extra := range cfg.ExtraSubjobs {
 				hook := extra
@@ -170,7 +177,10 @@ func StartRetentionJobs(ctx context.Context, db dbpkg.Pool, cfg RetentionConfig,
 					return purgeOldSoftDeletes(lockCtx, db, effectiveSoftDeleteRetentionDays, log)
 				}})
 			}
-			result = executeRetentionSubjobs(subjobs)
+			_ = recordRun(lockCtx, db, "retention", by, func() error {
+				result = executeRetentionSubjobs(subjobs)
+				return result.err
+			})
 		})
 		result = addRetentionFailure(result, "lock", lockErr)
 		if !ran && lockErr == nil {
@@ -207,7 +217,7 @@ func StartRetentionJobs(ctx context.Context, db dbpkg.Pool, cfg RetentionConfig,
 		)
 	}
 
-	recoverTick(ctx, "job.retention.tick", runOnce)
+	recoverTick(ctx, "job.retention.tick", func() { runOnce(StartedBySchedule) })
 	for {
 		select {
 		case <-ctx.Done():
@@ -216,8 +226,10 @@ func StartRetentionJobs(ctx context.Context, db dbpkg.Pool, cfg RetentionConfig,
 				slog.String("job_key", "retention"),
 			)
 			return
+		case <-wake:
+			recoverTick(ctx, "job.retention.tick", func() { runOnce(StartedByOperator) })
 		case <-ticker.C:
-			recoverTick(ctx, "job.retention.tick", runOnce)
+			recoverTick(ctx, "job.retention.tick", func() { runOnce(StartedBySchedule) })
 		}
 	}
 }

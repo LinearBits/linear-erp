@@ -437,6 +437,8 @@ func TestPlatformOperatorRefusals(t *testing.T) {
 		{"owner saving a plan", owner, "/api/v1/functions/platformSavePlan", false},
 		{"owner deleting a workspace", owner, "/api/v1/functions/platformDeleteTenant", false},
 		{"manage delegate suspending a workspace", manager, "/api/v1/functions/platformSetTenantActive", false},
+		{"manage delegate starting a background job", manager, "/api/v1/functions/platformRunJob", false},
+		{"view delegate starting a background job", viewer, "/api/v1/functions/platformRunJob", true},
 		{"manage delegate updating a user", manager, "/api/v1/functions/updateUser", false},
 		{"view delegate writing", viewer, "/api/v1/functions/provisionNewTenant", true},
 		{"view delegate reading", viewer, "/api/v1/functions/getPlatformUsers", false},

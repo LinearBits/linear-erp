@@ -446,3 +446,14 @@ func purgeExpiredIdempotencyKeys(ctx context.Context, db dbpkg.Pool) error {
 	}
 	return nil
 }
+
+// purgeOldJobRuns deletes the record of runs nobody looks back at.
+func purgeOldJobRuns(ctx context.Context, db dbpkg.Pool) error {
+	cutoff := time.Now().UTC().AddDate(0, 0, -jobRunRetentionDays)
+	if _, err := execBatchedDelete(ctx, db, "job_runs", "started_at < $1", cutoff); err != nil {
+		logRetentionWarn(ctx, "job.retention.job_run_purge_failed", err)
+		observability.RecordBackgroundJobFailure("retention_job_runs")
+		return err
+	}
+	return nil
+}
