@@ -25,6 +25,7 @@ var parentPermissionResources = map[string][]string{
 	"payrolltaxbracket":       {"payrollrun"},
 	"payslipline":             {"payrollrun"},
 	"payrollleaveday":         {"payrollrun"},
+	"payrollpayitem":          {"payrollrun"},
 	"payrollliability":        {"payrollrun"},
 	"payrollremittance":       {"payrollrun"},
 	// Budget lines are maintained under their budget.

@@ -1,7 +1,7 @@
 import { defineEntitySurface } from '@erp/kit/entity';
 import { LIABILITY_OPTIONS as LIABILITIES } from './lib/liabilities';
 import { PAYSLIP_STATUS } from './lib/payslip';
-import { PAYROLL_RUN_ACTIONS, PAYROLL_RUN_STATUS } from './runLifecycle';
+import { PAYROLL_RUN_ACTIONS, PAYROLL_RUN_STATUS, PAYROLL_RUN_TYPE } from './runLifecycle';
 
 /**
  * What the payroll functions write: runs, payslips, the liabilities they
@@ -26,6 +26,7 @@ export const runsSurface = defineEntitySurface({
   actions: PAYROLL_RUN_ACTIONS,
   fields: [
     { key: 'run_number', label: 'Run', type: 'text', column: true },
+    { key: 'run_type', label: 'Type', type: 'enum', column: true, options: PAYROLL_RUN_TYPE },
     { key: 'period_start', label: 'From', type: 'date', column: true },
     { key: 'period_end', label: 'To', type: 'date', column: true },
     { key: 'pay_date', label: 'Pay date', type: 'date', column: true },

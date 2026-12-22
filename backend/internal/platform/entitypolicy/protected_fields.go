@@ -68,6 +68,13 @@ var protectedFieldRules = map[string][]protectedFieldRule{
 	// Attendance sync writes attendance entries; payroll records the run that
 	// paid an entry.
 	"timesheetentry": {{fields: []string{"source", "paid_in_run_id"}, createStrip: true}},
+	// Payroll records who approved a pay item, the payslip it is on and the
+	// record it came from.
+	"payrollpayitem": {{
+		fields: []string{"approved_by", "approved_at", "paid_in_run_id", "payslip_id", "source_type", "source_id", "source_line",
+			"split_from_id", "correction_date", "correction_hours", "created_by_id"},
+		createStrip: true,
+	}},
 	// Written only by approveExpense / rejectExpense / reimburseExpense. What
 	// the approver saw and the ledger booked (the amount, who is reimbursed,
 	// the category that picks the expense account, the day, and the payload

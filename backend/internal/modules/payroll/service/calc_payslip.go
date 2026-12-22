@@ -1,16 +1,13 @@
 package service
 
 import (
-	"context"
 	"fmt"
-	"log/slog"
 	"math"
 	"strings"
 
 	types "github.com/LinearBits/linear-erp/internal/modules/payroll/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/platform/hrsettings"
-	"github.com/LinearBits/linear-erp/internal/platform/logging"
 )
 
 // sumPayrollPreviews totals the payslips in the minor units of the payroll
@@ -70,7 +67,14 @@ type payrollInputs struct {
 	benefits map[string][]benefitCharge
 	// salaryAssignments are the employee → component assignments
 	// (EmployeeSalaryComponent) with optional amount/rate overrides.
-	salaryAssignments map[string]map[string]map[string]any
+	salaryAssignments salaryAssignments
+	// payItems are each employee's approved pay items due by the period end.
+	payItems map[string][]payItem
+	// itemsOnly is an off-cycle run: it pays pay items and nothing else.
+	itemsOnly bool
+	// paidElsewhere names the other run that already pays an employee's
+	// salary for part of the period: this one pays them hours and items only.
+	paidElsewhere map[string]string
 }
 
 // isHourly reports whether the employee is paid hourly_rate per approved
@@ -106,225 +110,14 @@ func monthlySalary(salary float64, salaryType string) float64 {
 	return salary
 }
 
-// buildPayrollPreviews calculates each employee's payslip. An employee who
-// cannot be paid (no salary, no hours, negative net) is skipped with the
-// reason; a salary component whose rate or amount is not a number fails the
-// whole run, since paying it as 0 would underpay everyone it applies to.
-func buildPayrollPreviews(
-	ctx context.Context,
-	employees []map[string]any,
-	components []map[string]any,
-	inputs payrollInputs,
-	period payrollPeriod,
-) ([]types.PayslipPreviewDTO, []types.SkippedEmployeeDTO, error) {
-	out := make([]types.PayslipPreviewDTO, 0, len(employees))
-	var skipped []types.SkippedEmployeeDTO
-
-	empName := func(emp map[string]any) string {
-		if n := mapString(emp, "full_name"); n != "" {
-			return n
-		}
-		if n := strings.TrimSpace(mapString(emp, "first_name") + " " + mapString(emp, "last_name")); n != "" {
-			return n
-		}
-		for _, key := range []string{"employee_number", "email"} {
-			if n := mapString(emp, key); n != "" {
-				return n
-			}
-		}
-		return mapString(emp, "id")
-	}
-	skip := func(emp map[string]any, reason string) {
-		skipped = append(skipped, types.SkippedEmployeeDTO{
-			EmployeeID:   mapString(emp, "id"),
-			EmployeeName: empName(emp),
-			Reason:       reason,
-		})
-	}
-
-	d := inputs.decimals
-	months := period.months()
-
-	for _, emp := range employees {
-		id := mapString(emp, "id")
-		hourly := isHourly(emp)
-		hours := inputs.approvedHours[id]
-		status := strings.ToLower(strings.TrimSpace(mapString(emp, "employment_status")))
-		_, paidStatus := paidEmploymentStatuses[status]
-		_, hasTermination := mapDate(emp, "termination_date")
-		if !paidStatus && !hasTermination {
-			// Former staff earn nothing; an unrecognised status is reported
-			// rather than silently dropped.
-			if _, gone := unpaidEmploymentStatuses[status]; !gone {
-				skip(emp, "employment status "+status+" is not paid")
-			}
-			continue
-		}
-		fraction := period.employedFraction(emp)
-		if fraction <= 0 && (!hourly || hours <= 0) {
-			if paidStatus {
-				skip(emp, "not employed during the pay period")
-			}
-			continue
-		}
-		scale := months * fraction
-		var periodBase float64
-		var leave leaveAdjustment
-		var overtime overtimeLine
-		if hourly {
-			rate, valid := mapFloatOK(emp, "hourly_rate")
-			if !valid || !(rate > 0) || math.IsInf(rate, 0) {
-				skip(emp, "hourly employee has no hourly rate")
-				continue
-			}
-			if hours <= 0 {
-				skip(emp, "hourly employee: no approved timesheet hours in the pay period")
-				continue
-			}
-			overtime = overtimePay(inputs.overtimeHours[id], rate, inputs.settings.OvertimeMultiplier, d)
-			periodBase = money.Round((hours-overtime.hours)*rate, d)
-		} else {
-			base, salaryOK := mapFloatOK(emp, "salary")
-			if !salaryOK || math.IsNaN(base) || math.IsInf(base, 0) {
-				logging.InfraEvent(ctx, slog.LevelWarn, "payroll.employee_skipped_invalid_salary",
-					slog.String("employee_id", id),
-					slog.String("raw_salary", fmt.Sprintf("%v", emp["salary"])),
-					slog.String(logging.FieldFailureLocation, "hr.service_payroll.buildPayrollPreviews"),
-					slog.String(logging.FieldFailureReason, "salary_not_numeric"),
-					slog.String(logging.FieldErrorKind, string(logging.ErrorKindClient)),
-				)
-				skip(emp, "salary field is non-numeric")
-				continue
-			}
-			if base <= 0 {
-				skip(emp, "no salary set")
-				continue
-			}
-			monthly := monthlySalary(base, mapString(emp, "salary_type"))
-			periodBase = money.Round(monthly*scale, d)
-			leave = unpaidLeaveAdjustment(emp, monthly*months, periodBase, period, inputs)
-		}
-		// This period's unpaid leave reduces the salary it earns: rate-based
-		// components follow the reduced base. Leave of earlier periods
-		// deducted or refunded now changes this payslip's pay and tax.
-		earnedBase := periodBase - leave.currentAmount
-
-		earningComps, deductionComps, employerComps := splitSalaryComponents(employeeComponents(emp, components, inputs.salaryAssignments))
-		earningLines, err := componentLines(earningComps, "earning", scale, earnedBase, d)
-		if err != nil {
-			return nil, nil, err
-		}
-		deductionLines, err := componentLines(deductionComps, "deduction", scale, earnedBase, d)
-		if err != nil {
-			return nil, nil, err
-		}
-		employerLines, err := componentLines(employerComps, "employer_contribution", scale, earnedBase, d)
-		if err != nil {
-			return nil, nil, err
-		}
-		employerContributions, _ := sumLines(employerLines, d)
-		earnings, taxableEarnings := sumLines(earningLines, d)
-		earnings = money.Round(earnings+leave.refundAmount+overtime.amount, d)
-		taxableEarnings = money.Round(taxableEarnings+leave.refundAmount+overtime.amount, d)
-		// Deductions taken before tax (employee social insurance) reduce
-		// taxable pay.
-		componentDeductions, preTaxDeductions := sumLines(deductionLines, d)
-
-		// Benefit contributions: pre-tax ones reduce taxable pay; both are
-		// deductions from net pay.
-		benefit := benefitsFor(emp, inputs.benefits[mapString(emp, "id")], period, d)
-		deductions := money.Round(componentDeductions+benefit.preTax+benefit.postTax, d)
-		gross := money.Round(earnedBase-leave.lateAmount+earnings, d)
-		taxableBase := math.Max(0, earnedBase-leave.lateAmount+taxableEarnings-benefit.preTax-preTaxDeductions)
-
-		// Cumulative year to date: the brackets are annual, so the tax due on
-		// the year's taxable pay so far is the tax on it annualized over the
-		// part of the year this system paid the employee (from their first
-		// payslip of the year, or this period when it is the first, or their
-		// later hire date, to the period end or their termination date),
-		// times that share of the year; this payslip withholds what earlier
-		// ones did not. Months nobody paid them here are not assumed unpaid:
-		// that would spread this pay over them and under-withhold.
-		// Over-withholding is not refunded mid-year.
-		prior := inputs.ytd[mapString(emp, "id")]
-		windowStart := period.start
-		if !prior.from.IsZero() && prior.from.Before(windowStart) {
-			windowStart = prior.from
-		}
-		if hired, ok := mapDate(emp, "hire_date"); ok && hired.After(windowStart) && !hired.After(period.end) {
-			windowStart = hired
-		}
-		windowEnd := period.end
-		if left, ok := mapDate(emp, "termination_date"); ok && left.Before(windowEnd) && !left.Before(windowStart) {
-			windowEnd = left
-		}
-		yearShare := yearMonths(windowStart, windowEnd) / 12
-		taxablePay := money.Round(taxableBase, d)
-		ytdTaxable := prior.taxable + taxablePay
-		ytdTax := computeBracketTax(ytdTaxable/yearShare, inputs.taxBrackets) * yearShare
-		tax := money.Round(math.Max(0, ytdTax-prior.tax), d)
-		net := money.Round(gross-deductions-tax, d)
-		// An employee whose deductions and tax exceed their pay is not paid a
-		// negative amount: they are left out and reported.
-		if net < 0 {
-			skip(emp, "computed net pay is negative")
-			continue
-		}
-
-		lines := []types.PayslipLineDTO{{Type: "base", Name: "Base pay", Amount: periodBase, Taxable: true}}
-		lines = append(lines, leaveAdjustmentLines(leave)...)
-		if overtime.amount > 0 {
-			lines = append(lines, types.PayslipLineDTO{Type: "earning", Name: overtime.name(), Amount: overtime.amount, Taxable: true})
-		}
-		lines = append(lines, earningLines...)
-		lines = append(lines, deductionLines...)
-		if benefit.preTax > 0 {
-			lines = append(lines, types.PayslipLineDTO{Type: "benefit_pre_tax", Name: "Benefits (pre-tax)", Amount: benefit.preTax})
-		}
-		if benefit.postTax > 0 {
-			lines = append(lines, types.PayslipLineDTO{Type: "benefit_post_tax", Name: "Benefits", Amount: benefit.postTax})
-		}
-		if tax > 0 {
-			lines = append(lines, types.PayslipLineDTO{Type: "tax", Name: "Income tax", Amount: tax})
-		}
-		if benefit.employer > 0 {
-			lines = append(lines, types.PayslipLineDTO{Type: "employer_benefit", Name: "Employer benefit contribution", Amount: benefit.employer})
-		}
-		lines = append(lines, employerLines...)
-
-		out = append(out, types.PayslipPreviewDTO{
-			EmployeeID:   mapString(emp, "id"),
-			EmployeeName: empName(emp),
-			Base:         periodBase,
-			Earnings:     earnings,
-			Deductions:   deductions,
-			Tax:          tax,
-			Gross:        gross,
-			Net:          net,
-			TaxablePay:   taxablePay,
-			Lines:        lines,
-
-			UnpaidLeaveDays:      leave.deductedDays(),
-			UnpaidLeaveDeduction: leave.deductedAmount(),
-			LeaveDays:            leave.deductions,
-			RefundedLeaveDays:    leave.refundedLeaveID,
-
-			BenefitPreTax:   benefit.preTax,
-			BenefitPostTax:  benefit.postTax,
-			EmployerBenefit: benefit.employer,
-
-			EmployerContributions: employerContributions,
-		})
-	}
-	return out, skipped, nil
-}
-
 // componentLines are the payslip lines of an employee's earning or
 // deduction components: a fixed amount scaled to the period, or a percentage
-// of the earned base, each rounded to the currency's minor units (decimals).
-func componentLines(components []map[string]any, lineType string, scale, earnedBase float64, decimals int) ([]types.PayslipLineDTO, error) {
+// of the earned base, each for the component's share of the paid days and
+// rounded to the currency's minor units (decimals).
+func componentLines(components []dueComponent, lineType string, scale, earnedBase float64, decimals int) ([]types.PayslipLineDTO, error) {
 	out := make([]types.PayslipLineDTO, 0, len(components))
-	for _, c := range components {
+	for _, due := range components {
+		c, scale, earnedBase := due.row, scale*due.share, earnedBase*due.share
 		name := mapString(c, "name")
 		if name == "" {
 			name = mapString(c, "id")
@@ -359,7 +152,7 @@ func componentLines(components []map[string]any, lineType string, scale, earnedB
 				(lineType == "deduction" && mapBool(c, "deduct_before_tax")),
 		})
 	}
-	return out, nil
+	return mergeComponentLines(out, decimals), nil
 }
 
 // sumLines is the total of lines and the taxable part of it, in minor units
@@ -387,12 +180,12 @@ func skippedSummary(skipped []types.SkippedEmployeeDTO) string {
 	return fmt.Sprintf("Not paid in this run (%d): %s", len(skipped), strings.Join(parts, "; "))
 }
 
-func splitSalaryComponents(components []map[string]any) (earnings, deductions, employer []map[string]any) {
+func splitSalaryComponents(components []dueComponent) (earnings, deductions, employer []dueComponent) {
 	for _, c := range components {
-		if !mapBool(c, "is_active") {
+		if !mapBool(c.row, "is_active") {
 			continue
 		}
-		switch strings.ToLower(mapString(c, "component_type")) {
+		switch strings.ToLower(mapString(c.row, "component_type")) {
 		case "deduction":
 			deductions = append(deductions, c)
 		case "employer_contribution":

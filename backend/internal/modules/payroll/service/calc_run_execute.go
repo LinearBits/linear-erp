@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/LinearBits/linear-erp/internal/domain/events"
+	types "github.com/LinearBits/linear-erp/internal/modules/payroll/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -24,6 +25,8 @@ type payrollRunRef struct {
 	id, tenantID, companyID string
 	periodStart, periodEnd  string
 	currency                string
+	runType                 string
+	employeeIDs             []string // who a final or off-cycle run is limited to
 }
 
 // calculatePayrollRun calculates a run's payslips and moves the run to
@@ -35,7 +38,7 @@ func (s *Service) calculatePayrollRun(ctx context.Context, run payrollRunRef) er
 	runID, tenantID, companyID := run.id, run.tenantID, run.companyID
 	ctx = payrollCompanyContext(ctx, tenantID, companyID)
 	periodStart, periodEnd, currency := run.periodStart, run.periodEnd, run.currency
-	inputs := payrollInputs{decimals: money.Decimals(currency)}
+	inputs := payrollInputs{decimals: money.Decimals(currency), itemsOnly: run.runType == types.RunTypeOffCycle}
 
 	crudPort := s.deps.CRUD
 	period, err := parsePayrollPeriod(periodStart, periodEnd)
@@ -64,6 +67,9 @@ func (s *Service) calculatePayrollRun(ctx context.Context, run payrollRunRef) er
 		if len(batch) == 0 || len(batch) < 100 {
 			break
 		}
+	}
+	if employees, err = chosenEmployees(employees, run.employeeIDs, run.runType, period); err != nil {
+		return err
 	}
 
 	const componentPageSize int32 = 100
@@ -113,6 +119,15 @@ func (s *Service) calculatePayrollRun(ctx context.Context, run payrollRunRef) er
 		return payrollInputError{"Benefit enrolments could not be loaded", err}
 	}
 
+	inputs.payItems, err = duePayItems(ctx, crudPort, tenantID, companyID, period)
+	if err != nil {
+		return payrollInputError{"Pay items could not be loaded", err}
+	}
+	inputs.paidElsewhere, err = salaryPaidElsewhere(ctx, crudPort, tenantID, companyID, runID, run.runType, period)
+	if err != nil {
+		return payrollInputError{"Other payroll runs of the period could not be loaded", err}
+	}
+
 	inputs.ytd, err = payrollYearToDate(ctx, crudPort, tenantID, companyID, runID, period, inputs.decimals)
 	if err != nil {
 		return payrollInputError{"Year-to-date pay could not be loaded", err}
@@ -125,12 +140,15 @@ func (s *Service) calculatePayrollRun(ctx context.Context, run payrollRunRef) er
 	if inputs.settings.OvertimeEnabled {
 		overtimeAfter = inputs.settings.OvertimeAfterHours
 	}
-	hours, err := approvedTimesheetHours(ctx, crudPort, tenantID, companyID, period, employees, overtimeAfter)
+	hours := timesheetHours{}
+	if !inputs.itemsOnly {
+		hours, err = approvedTimesheetHours(ctx, crudPort, tenantID, companyID, period, employees, overtimeAfter)
+		if err != nil {
+			return payrollInputError{"Approved timesheet hours could not be loaded", err}
+		}
+	}
 	inputs.approvedHours = hours.hours
 	inputs.overtimeHours = hours.overtime
-	if err != nil {
-		return payrollInputError{"Approved timesheet hours could not be loaded", err}
-	}
 	previews, skipped, err := buildPayrollPreviews(ctx, employees, components, inputs, period)
 	if err != nil {
 		return err
@@ -140,8 +158,14 @@ func (s *Service) calculatePayrollRun(ctx context.Context, run payrollRunRef) er
 		// A run that pays nobody is an error to look at, not a payroll.
 		if notes == "" {
 			notes = "No employees to pay in this period."
+			if inputs.itemsOnly {
+				notes = "No approved pay items are due by the end of this period."
+			}
 		}
 		return errors.New(notes)
+	}
+	if carried := carriedSummary(previews); carried != "" {
+		notes = strings.TrimSpace(notes + "\n" + carried)
 	}
 
 	totals := sumPayrollPreviews(previews, inputs.decimals)
@@ -189,9 +213,15 @@ func (s *Service) calculatePayrollRun(ctx context.Context, run payrollRunRef) er
 				"benefit_deduction_post_tax":    p.BenefitPostTax,
 				"employer_benefit_contribution": p.EmployerBenefit,
 				"employer_contributions":        p.EmployerContributions,
+				"one_off_taxable":               p.OneOffTaxable,
+				"cost_recovered":                p.CostRecovered,
+				"advance_recovered":             p.AdvanceRecovered,
 				"status":                        "draft",
 			}); err != nil {
 				return fmt.Errorf("create payslip for %s: %w", p.EmployeeID, err)
+			}
+			if err := claimPayItems(txCtx, txCrudPort, tenantID, companyID, runID, payslipID, p.EmployeeID, p.PayItems); err != nil {
+				return err
 			}
 			if err := recordLeaveDays(txCtx, txCrudPort, tenantID, companyID, runID, payslipID, p.LeaveDays, p.RefundedLeaveDays); err != nil {
 				return err

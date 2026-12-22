@@ -18,6 +18,13 @@ export const PAYROLL_RUN_STATUS: readonly ErpFieldOption[] = [
   { value: 'cancelled', label: 'Cancelled', tone: 'neutral', selectable: false },
 ];
 
+/** What a run pays: the month for everyone, pay items outside it, or somebody's last pay. */
+export const PAYROLL_RUN_TYPE: readonly ErpFieldOption[] = [
+  { value: 'regular', label: 'Regular' },
+  { value: 'off_cycle', label: 'Off-cycle', tone: 'accent' },
+  { value: 'final', label: 'Final pay', tone: 'warn' },
+];
+
 /** A run status as its chip option; an unknown status shows as itself. */
 export function payrollRunStatusOption(value: unknown): ErpFieldOption {
   const status = typeof value === 'string' ? value : '';
@@ -33,6 +40,7 @@ function runFunction(fn: string) {
     await call(record, input);
     invalidateErpResources('entity:Payslip:');
     invalidateErpResources('entity:PayrollLiability:');
+    invalidateErpResources('entity:PayrollPayItem:');
   };
 }
 
@@ -87,7 +95,7 @@ export const PAYROLL_RUN_ACTIONS: readonly ErpEntityAction[] = [
     permission: 'payroll_runs:approve',
     danger: true,
     confirm:
-      'Posts the mirror journal, takes its withholdings back off the liabilities, and cancels its payslips so the period can be run again. A paid run is corrected in the next run instead.',
+      'Posts the mirror journal, takes its withholdings back off the liabilities, and cancels its payslips so the period can be run again. A paid run is corrected with a pay item in the next run instead.',
     reason: { label: 'Why it is reversed', required: true },
     run: runFunction('reversePayrollRun'),
     done: 'Approval reversed. The period is free for a corrected run.',

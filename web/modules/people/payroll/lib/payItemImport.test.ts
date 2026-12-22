@@ -1,0 +1,66 @@
+import { describe, expect, it } from 'vitest';
+import { PAY_ITEM_COLUMNS, PAY_ITEM_TEMPLATE, readPayItemFile } from './payItemImport';
+
+const csv = (...lines: readonly string[]) => lines.join('\r\n');
+
+describe('readPayItemFile', () => {
+  it('reads its own template', () => {
+    const file = readPayItemFile(
+      csv(PAY_ITEM_COLUMNS.join(','), ...PAY_ITEM_TEMPLATE.map((row) => row.join(','))),
+    );
+    expect(file.problems).toEqual([]);
+    expect(file.rows).toEqual([
+      {
+        employee: 'E-001',
+        name: 'Sales commission',
+        kind: 'earning',
+        amount: 1250,
+        taxable: true,
+        books_to: '',
+        effective_date: '2026-06-25',
+        reason: 'May sales',
+      },
+      {
+        employee: 'mona@example.com',
+        name: 'Late penalty',
+        kind: 'deduction',
+        amount: 100,
+        taxable: false,
+        books_to: '',
+        effective_date: '2026-06-25',
+        reason: '',
+      },
+    ]);
+  });
+
+  it('reads quoted amounts, a byte-order mark, and columns in any order', () => {
+    const file = readPayItemFile(
+      '\uFEFF' +
+        csv('Amount,Employee,Due from,What for', '"1,250.50",E-1,2026-06-01,"Bonus, June"'),
+    );
+    expect(file.rows[0]).toMatchObject({ amount: 1250.5, name: 'Bonus, June', taxable: null });
+  });
+
+  it('names each row that cannot be read and keeps none', () => {
+    const file = readPayItemFile(
+      csv(
+        'Employee,What for,Amount,Due from,Effect on pay',
+        'E-1,Bonus,100,2026-06-01,add',
+        'E-2,,free,1/6/2026,maybe',
+      ),
+    );
+    expect(file.rows).toEqual([]);
+    expect(file.problems).toHaveLength(1);
+    expect(file.problems[0]?.row).toBe(3);
+    expect(file.problems[0]?.message).toContain('Amount is a number');
+  });
+
+  it('says which columns are missing', () => {
+    expect(readPayItemFile('Employee,Amount\nE-1,5').problems[0]?.message).toBe(
+      'The first row must name these columns: What for, Due from.',
+    );
+    expect(readPayItemFile('Employee,What for,Amount,Due from').problems[0]?.message).toBe(
+      'The file has no pay items.',
+    );
+  });
+});

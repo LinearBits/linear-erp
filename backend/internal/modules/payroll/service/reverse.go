@@ -20,8 +20,8 @@ import (
 // posts the mirror of the accrual journal on the reversal date, takes the
 // run's withholdings back off payroll's liabilities (refused when they were
 // remitted meanwhile), cancels the payslips and frees the period, the
-// timesheet hours and the unpaid leave days for a corrected run. A paid run
-// is corrected by the next run instead.
+// timesheet hours, the pay items and the unpaid leave days for a corrected
+// run. A paid run is corrected with a pay item in the next run instead.
 func (p *payrollRunPort) ReversePayrollRun(ctx context.Context, req payrolltypes.ReversePayrollRunRequest) (payrolltypes.ReversePayrollRunResult, error) {
 	if err := runScope(ctx, &req.TenantID, &req.CompanyID, &req.PayrollRunID); err != nil {
 		return payrolltypes.ReversePayrollRunResult{}, err
@@ -51,7 +51,7 @@ func (p *payrollRunPort) ReversePayrollRun(ctx context.Context, req payrolltypes
 		switch status {
 		case runApproved:
 		case runPaid:
-			return apperr.Validation("a paid payroll run cannot be reversed; correct it in the next run")
+			return apperr.Validation("a paid payroll run cannot be reversed; add a pay item to correct it in the next run")
 		default:
 			return apperr.Validation(fmt.Sprintf("payroll run status %q cannot be reversed; only approved runs can be (cancel a run that is not approved)", status))
 		}

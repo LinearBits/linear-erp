@@ -33,7 +33,7 @@ import { dayLabel, firstDay, periodLabel } from '../lib/labels';
 import { runDetailPath, RUNS_PATH } from '../lib/paths';
 import { readBankFile, runEmployerCost, visibleRunPayslips } from '../lib/payslip';
 import { num, text } from '../lib/values';
-import { PAYROLL_RUN_ACTIONS, payrollRunStatusOption } from '../runLifecycle';
+import { PAYROLL_RUN_ACTIONS, PAYROLL_RUN_TYPE, payrollRunStatusOption } from '../runLifecycle';
 import { BankFileSection } from '../ui/BankFileSection';
 import { DayStamp } from '../ui/DayStamp';
 import { RecordPicker } from '../ui/RecordPicker';
@@ -190,6 +190,10 @@ function RunDetail({ id }: { readonly id: string }) {
   const notes = text(record?.['notes']);
   const approvedAt = record?.['approved_at'];
   const name = (record && String(record['run_number'] ?? '')) || 'Payroll run';
+  // The month's regular run needs no label.
+  const runType = PAYROLL_RUN_TYPE.find(
+    (option) => option.value !== 'regular' && option.value === record?.['run_type'],
+  );
 
   const refresh = () => {
     run.reload();
@@ -266,6 +270,7 @@ function RunDetail({ id }: { readonly id: string }) {
               <p className="flex flex-wrap items-center gap-2">
                 <span className={cn(chromeText.title, 'truncate text-ink')}>{name}</span>
                 <StatusChip option={payrollRunStatusOption(status)} />
+                {runType && <StatusChip option={runType} />}
               </p>
               <p className={cn(chromeText.xs, 'mt-0.5 text-ink3')}>
                 {`Period ${periodLabel(record)} · pay date `}

@@ -31,7 +31,7 @@ var hrManifest = pluginkit.New("hr").
 	// Archived (only once terminated or resigned, see employeeArchivable):
 	// off lists and pickers; payroll still pays them up to their
 	// termination_date, and history keeps the record.
-	EntityWithListPolicy("employee", "employees", pluginkit.FlagStandardIsolation|pluginkit.FlagArchivable, []string{"email", "department_id", "user_id", "employment_status", "manager_id"}, []string{"full_name"}).
+	EntityWithListPolicy("employee", "employees", pluginkit.FlagStandardIsolation|pluginkit.FlagArchivable, []string{"email", "department_id", "user_id", "employment_status", "manager_id", "termination_date"}, []string{"full_name", "termination_date"}).
 	WithEntityLifecycle(nil, "active", []string{"full_name"}).
 	Entity("department", "departments").
 	WithEntityLifecycle(nil, "", []string{"name"}).

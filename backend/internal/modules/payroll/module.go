@@ -46,6 +46,7 @@ func NewModule(deps pluginkit.ServiceDeps) *Module {
 				),
 				payrolltypes.EntitySalaryComponent:         svc.SalaryComponentConfig(),
 				payrolltypes.EntityEmployeeSalaryComponent: svc.SalaryAssignmentConfig(),
+				payrolltypes.EntityPayrollPayItem:          svc.PayItemConfig(),
 				payrolltypes.EntityPayrollTaxBracket: entityplugin.WithCreateUpdateNormalizers(
 					payrollservice.NormalizePayrollTaxBracketCreate,
 					payrollservice.NormalizePayrollTaxBracketUpdate,

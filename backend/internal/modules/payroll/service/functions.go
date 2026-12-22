@@ -17,6 +17,9 @@ type RunActions interface {
 	RemitPayrollLiability(context.Context, payrolltypes.RemitPayrollLiabilityRequest) (payrolltypes.RemitPayrollLiabilityResult, error)
 	ReversePayrollRun(context.Context, payrolltypes.ReversePayrollRunRequest) (payrolltypes.ReversePayrollRunResult, error)
 	PayrollBankFile(context.Context, payrolltypes.PayrollBankFileRequest) (payrolltypes.PayrollBankFile, error)
+	ApprovePayItems(context.Context, payrolltypes.PayItemsRequest) (payrolltypes.ApprovePayItemsResult, error)
+	CancelPayItem(context.Context, payrolltypes.CancelPayItemRequest) (payrolltypes.CancelPayItemResult, error)
+	ImportPayItems(context.Context, payrolltypes.ImportPayItemsRequest) (payrolltypes.ImportPayItemsResult, error)
 }
 
 // RegisterFunctions wires payroll into the platform function registry:
@@ -62,4 +65,21 @@ func RegisterFunctions(registry *functions.Registry, svc *Service, runs RunActio
 	functions.RegisterTyped(registry, "remitPayrollLiability", func(ctx context.Context, req payrolltypes.RemitPayrollLiabilityRequest) (any, error) {
 		return runs.RemitPayrollLiability(ctx, req)
 	}, functions.WithPermission("payrollrun", plugincaps.ActionEdit))
+	registerPayItemFunctions(registry, runs)
+}
+
+// registerPayItemFunctions wires pay items: writing them (create) and
+// approving them (approve) are separate duties, as for a run.
+func registerPayItemFunctions(registry *functions.Registry, runs RunActions) {
+	functions.RegisterTyped(registry, "approvePayrollPayItems", func(ctx context.Context, req payrolltypes.PayItemsRequest) (any, error) {
+		return runs.ApprovePayItems(ctx, req)
+	}, functions.WithPermission("payrollrun", plugincaps.ActionApprove),
+		functions.WithLifecycle(functions.Lifecycle{Entity: "payrollPayItem", Verb: "approve"}))
+	functions.RegisterTyped(registry, "cancelPayrollPayItem", func(ctx context.Context, req payrolltypes.CancelPayItemRequest) (any, error) {
+		return runs.CancelPayItem(ctx, req)
+	}, functions.WithPermission("payrollrun", plugincaps.ActionCreate),
+		functions.WithLifecycle(functions.Lifecycle{Entity: "payrollPayItem", Verb: "cancel", ReasonKey: "reason", ReasonRequired: true}))
+	functions.RegisterTyped(registry, "importPayrollPayItems", func(ctx context.Context, req payrolltypes.ImportPayItemsRequest) (any, error) {
+		return runs.ImportPayItems(ctx, req)
+	}, functions.WithPermission("payrollrun", plugincaps.ActionCreate))
 }

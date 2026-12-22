@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"maps"
 	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/domain/events"
@@ -92,9 +93,9 @@ func (p *payrollRunPort) cancelLockedRun(ctx context.Context, req payrolltypes.P
 }
 
 // releaseRunInputs frees what a cancelled or reversed run consumed: the
-// timesheet hours it paid and the unpaid leave it deducted or refunded go to
-// the next run. When a pool is available this is two statements; tests that
-// only supply CRUD keep the per-row path.
+// timesheet hours and pay items it paid and the unpaid leave it deducted or
+// refunded go to the next run. When a pool is available this is one statement
+// each; tests that only supply CRUD keep the per-row path.
 func releaseRunInputs(ctx context.Context, pool db.Pool, crud plugincaps.CRUDPort, companyID, runID string) error {
 	tenantID := strings.TrimSpace(tenant.FromContext(ctx).TenantID)
 	if pool != nil && tenantID != "" {
@@ -105,22 +106,37 @@ func releaseRunInputs(ctx context.Context, pool db.Pool, crud plugincaps.CRUDPor
 			runID, companyID, tenantID); err != nil {
 			return fmt.Errorf("release timesheet hours: %w", err)
 		}
+		if _, err := pool.Exec(ctx, `
+			UPDATE payroll_pay_items
+			SET status = 'approved', paid_in_run_id = NULL, payslip_id = NULL, updated_at = NOW()
+			WHERE paid_in_run_id = $1 AND company_id = $2 AND tenant_id = $3::uuid`,
+			runID, companyID, tenantID); err != nil {
+			return fmt.Errorf("release pay items: %w", err)
+		}
 		return releaseLeaveDaysSQL(ctx, pool, companyID, tenantID, runID)
 	}
-	for {
-		entries, _, err := crud.List(ctx, "TimesheetEntry", map[string]any{
-			"paid_in_run_id": runID, "company_id": companyID, "__skip_total": true,
-		}, 200, 0)
-		if err != nil {
-			return err
-		}
-		for _, e := range entries {
-			if _, err := crud.Update(ctx, "TimesheetEntry", conv.FirstString(e, "id"), map[string]any{"paid_in_run_id": nil}); err != nil {
+	for _, release := range []struct {
+		entity string
+		patch  map[string]any
+	}{
+		{"TimesheetEntry", map[string]any{"paid_in_run_id": nil}},
+		{payrolltypes.EntityPayrollPayItem, map[string]any{"status": payrolltypes.PayItemApproved, "paid_in_run_id": nil, "payslip_id": nil}},
+	} {
+		for {
+			rows, _, err := crud.List(ctx, release.entity, map[string]any{
+				"paid_in_run_id": runID, "company_id": companyID, "__skip_total": true,
+			}, 200, 0)
+			if err != nil {
 				return err
 			}
-		}
-		if len(entries) < 200 {
-			break
+			for _, row := range rows {
+				if _, err := crud.Update(ctx, release.entity, conv.FirstString(row, "id"), maps.Clone(release.patch)); err != nil {
+					return err
+				}
+			}
+			if len(rows) < 200 {
+				break
+			}
 		}
 	}
 	return releaseLeaveDays(ctx, crud, companyID, runID)

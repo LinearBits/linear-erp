@@ -6,6 +6,7 @@ describe('payroll module', () => {
     expect(payroll.entities?.map((surface) => surface.id)).toEqual([
       'runs',
       'payslips',
+      'pay-items',
       'salary-components',
       'salary-assignments',
       'tax-brackets',

@@ -1,5 +1,13 @@
-import { Banknote, CalendarClock, CalendarRange, PlayCircle, ReceiptText } from 'lucide-react';
+import {
+  Banknote,
+  CalendarClock,
+  CalendarRange,
+  FileUp,
+  PlayCircle,
+  ReceiptText,
+} from 'lucide-react';
 import { defineModule } from '@linearbits/sdk';
+import { payItemsSurface } from './payItemsSurface';
 import {
   salaryAssignmentsSurface,
   salaryComponentsSurface,
@@ -22,7 +30,7 @@ export default defineModule({
   id: 'payroll',
   suite: 'people',
   title: 'Payroll',
-  description: 'Pay runs, payslips, salary components, and income-tax bands.',
+  description: 'Pay runs, payslips, one-off pay items, salary components, and income-tax bands.',
   icon: Banknote,
   category: 'People',
   order: 20,
@@ -34,6 +42,13 @@ export default defineModule({
       permission: 'payroll_runs:view',
       icon: PlayCircle,
       load: () => import('./pages/RunPayrollPage'),
+    },
+    {
+      path: 'import-pay-items',
+      title: 'Import pay items',
+      permission: 'payroll_runs:create',
+      icon: FileUp,
+      load: () => import('./pages/ImportPayItemsPage'),
     },
     {
       path: 'year-summary',
@@ -69,6 +84,7 @@ export default defineModule({
   entities: [
     runsSurface,
     payslipsSurface,
+    payItemsSurface,
     salaryComponentsSurface,
     salaryAssignmentsSurface,
     taxBracketsSurface,

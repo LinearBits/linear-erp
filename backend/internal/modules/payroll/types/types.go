@@ -24,6 +24,9 @@ const (
 	// EntityEmployeeSalaryComponent assigns a salary component to one
 	// employee, optionally with the employee's own amount or rate.
 	EntityEmployeeSalaryComponent = "EmployeeSalaryComponent"
+	// EntityPayrollPayItem is pay or a deduction taken once (payroll_pay_items):
+	// a bonus, a penalty, back pay, a loan instalment.
+	EntityPayrollPayItem = "PayrollPayItem"
 )
 
 // PluginSpec returns the payroll entityplugin registration spec.
@@ -36,13 +39,14 @@ func PluginSpec() entityplugin.Spec {
 		EnabledByDefault: false,
 		Entities: []entityplugin.EntitySpec{
 			{
-				Name:              EntityPayrollRun,
-				Table:             "payroll_runs",
-				PolicyFlags:       pluginkit.FlagStandardIsolation | pluginkit.FlagSoftDeletable,
-				AllowedSortFields: []string{"period_start", "run_number"},
-				ReadOnly:          true,
-				AllowedStatuses:   []string{"processing", "calculated", "approved", "paid", "error", "cancelled"},
-				DefaultStatus:     "processing",
+				Name:                EntityPayrollRun,
+				Table:               "payroll_runs",
+				PolicyFlags:         pluginkit.FlagStandardIsolation | pluginkit.FlagSoftDeletable,
+				AllowedFilterFields: []string{"run_type"},
+				AllowedSortFields:   []string{"period_start", "run_number"},
+				ReadOnly:            true,
+				AllowedStatuses:     []string{"processing", "calculated", "approved", "paid", "error", "cancelled"},
+				DefaultStatus:       "processing",
 				Transitions: []pluginkit.StatusTransition{
 					{From: "processing", To: "calculated"},
 					{From: "processing", To: "error"},
@@ -75,6 +79,24 @@ func PluginSpec() entityplugin.Spec {
 				PolicyFlags:         pluginkit.FlagStandardIsolation | pluginkit.FlagSoftDeletable,
 				RequiredFields:      []string{"salary_component_id", "employee_id"},
 				AllowedFilterFields: []string{"salary_component_id", "employee_id"},
+				AllowedSortFields:   []string{"starts_on"},
+			},
+			{
+				Name:                EntityPayrollPayItem,
+				Table:               "payroll_pay_items",
+				PolicyFlags:         pluginkit.FlagStandardIsolation | pluginkit.FlagSoftDeletable,
+				RequiredFields:      []string{"employee_id", "name", "amount", "effective_date"},
+				AllowedFilterFields: []string{"employee_id", "status", "kind", "effective_date", "paid_in_run_id", "source_type", "source_id"},
+				AllowedSortFields:   []string{"effective_date", "amount", "name"},
+				AllowedStatuses:     []string{PayItemDraft, PayItemApproved, PayItemInRun, PayItemCancelled},
+				DefaultStatus:       PayItemDraft,
+				Transitions: []pluginkit.StatusTransition{
+					{From: PayItemDraft, To: PayItemApproved},
+					{From: PayItemDraft, To: PayItemCancelled},
+					{From: PayItemApproved, To: PayItemInRun},
+					{From: PayItemApproved, To: PayItemCancelled},
+					{From: PayItemInRun, To: PayItemApproved},
+				},
 			},
 			{
 				Name:                EntityPayrollTaxBracket,
@@ -107,6 +129,9 @@ func PluginSpec() entityplugin.Spec {
 			"remitPayrollLiability",
 			"reversePayrollRun",
 			"getPayrollBankFile",
+			"approvePayrollPayItems",
+			"cancelPayrollPayItem",
+			"importPayrollPayItems",
 		},
 	}
 }

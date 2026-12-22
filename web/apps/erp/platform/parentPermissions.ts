@@ -21,6 +21,7 @@ export const PARENT_PERMISSION_RESOURCES: Readonly<Record<string, readonly strin
   employeesalarycomponent: ['payrollrun'],
   payrolltaxbracket: ['payrollrun'],
   payslipline: ['payrollrun'],
+  payrollpayitem: ['payrollrun'],
   payrollleaveday: ['payrollrun'],
   payrollliability: ['payrollrun'],
   payrollremittance: ['payrollrun'],

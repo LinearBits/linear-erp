@@ -29,7 +29,7 @@ func (s *Service) ContextWithOp(ctx context.Context, operation string) context.C
 }
 
 func (s *Service) withTx(ctx context.Context, fn db.TxFunc) error {
-	return s.deps.TxMgr.WithTx(ctx, fn)
+	return db.WithReadCommittedTx(ctx, s.deps.TxMgr, fn)
 }
 
 // companyCalendar is the company's weekend and holidays in [from, to] as HR

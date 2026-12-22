@@ -59,8 +59,8 @@ func (a leaveAdjustment) deductedAmount() float64 {
 }
 
 // payrollLeaveLookback is the first day payroll deducts unpaid leave from:
-// the start of the company's first live run (or of this one). Leave before
-// the company ran payroll here was never paid here.
+// the start of the company's first live regular run (or of this one). Leave
+// before the company ran payroll here was never paid here.
 func payrollLeaveLookback(ctx context.Context, crudPort plugincaps.CRUDPort, tenantID, companyID, runID string, period payrollPeriod) (time.Time, error) {
 	from := period.start
 	filter := map[string]any{
@@ -79,7 +79,7 @@ func payrollLeaveLookback(ctx context.Context, crudPort plugincaps.CRUDPort, ten
 			return time.Time{}, fmt.Errorf("list payroll runs: %w", err)
 		}
 		for _, run := range page {
-			if mapString(run, "id") == runID {
+			if mapString(run, "id") == runID || runTypeOf(run) != types.RunTypeRegular {
 				continue
 			}
 			if d, ok := mapDate(run, "period_start"); ok && d.Before(from) {

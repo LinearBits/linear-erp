@@ -13,6 +13,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/domain/events"
 	types "github.com/LinearBits/linear-erp/internal/modules/payroll/types"
+	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/hrsettings"
@@ -75,21 +76,29 @@ func (s *Service) ProcessPayroll(
 	if err != nil {
 		return nil, apperr.Validation(err.Error())
 	}
+	if err := normalizeRunType(&req); err != nil {
+		return nil, err
+	}
 	req.PeriodStart = period.start.Format("2006-01-02")
 	req.PeriodEnd = period.end.Format("2006-01-02")
 	settings, err := hrsettings.Load(ctx, s.deps.CRUD, companyID)
 	if err != nil {
 		return nil, err
 	}
-	if settings.EnforcePayPeriod {
+	if settings.EnforcePayPeriod && req.RunType == types.RunTypeRegular {
 		if err := s.refuseOffPeriodRun(ctx, scope.TenantID, companyID, period); err != nil {
 			return nil, err
 		}
 	}
 	if strings.TrimSpace(req.PayDate) == "" {
 		// The company's default pay day (Settings > HR & payroll), the
-		// period's last day unless it chose a day of the month.
-		req.PayDate = settings.PayDate(period.end).Format("2006-01-02")
+		// period's last day unless it chose a day of the month. A run outside
+		// the regular payroll is paid when it is made.
+		payDate := settings.PayDate(period.end)
+		if req.RunType != types.RunTypeRegular {
+			payDate = companyday.Today(ctx, s.deps.CRUD, companyID, time.Now())
+		}
+		req.PayDate = payDate.Format("2006-01-02")
 	}
 	if _, err := time.Parse("2006-01-02", strings.TrimSpace(req.PayDate)); err != nil {
 		return nil, apperr.Validation("pay_date must be a YYYY-MM-DD date")
@@ -119,7 +128,7 @@ func (s *Service) ProcessPayroll(
 	autoNumber := runNumber == ""
 	if autoNumber {
 		ps := strings.TrimSpace(req.PeriodStart)
-		runNumber = fmt.Sprintf("PR-%s", ps[:min(7, len(ps))])
+		runNumber = fmt.Sprintf("%s-%s", runNumberPrefixes[req.RunType], ps[:min(7, len(ps))])
 	}
 
 	runData := map[string]any{
@@ -127,6 +136,7 @@ func (s *Service) ProcessPayroll(
 		"company_id":       companyID,
 		"tenant_id":        tenantID,
 		"run_number":       runNumber,
+		"run_type":         req.RunType,
 		"period_start":     req.PeriodStart,
 		"period_end":       req.PeriodEnd,
 		"pay_date":         req.PayDate,
@@ -157,10 +167,10 @@ func (s *Service) ProcessPayroll(
 			}
 			runData["run_number"] = runNumber
 		}
-		if err := s.rejectOverlappingPayrollRun(txCtx, crudPort, tenantID, companyID, runNumber, period); err != nil {
+		if err := s.rejectOverlappingPayrollRun(txCtx, crudPort, tenantID, companyID, runNumber, req.RunType, period); err != nil {
 			return err
 		}
-		if err := checkPayrollChronology(txCtx, crudPort, tenantID, companyID, "", period, true); err != nil {
+		if err := checkPayrollChronology(txCtx, crudPort, tenantID, companyID, runPlace{period: period}, true); err != nil {
 			return err
 		}
 
@@ -181,6 +191,7 @@ func (s *Service) ProcessPayroll(
 			"pay_date":     req.PayDate,
 			"currency":     currency,
 			"run_number":   runNumber,
+			"run_type":     req.RunType,
 		}
 		created = events.Event{
 			Type:      events.PayrollRunCreated,
@@ -203,6 +214,7 @@ func (s *Service) ProcessPayroll(
 	runRef := payrollRunRef{
 		id: runID, tenantID: tenantID, companyID: companyID,
 		periodStart: req.PeriodStart, periodEnd: req.PeriodEnd, currency: currency,
+		runType: req.RunType, employeeIDs: req.EmployeeIDs,
 	}
 	if err := s.calculatePayrollRun(ctx, runRef); err != nil {
 		// A missing tax band or salary is the shop's to fix, and the run says so.
@@ -236,13 +248,14 @@ func (s *Service) ProcessPayroll(
 	}, nil
 }
 
-// rejectOverlappingPayrollRun refuses a run whose period overlaps a live run
-// of the same company (or reuses its run number); cancelled and failed runs
-// do not count. Legitimate weekly/bi-weekly runs never overlap.
+// rejectOverlappingPayrollRun refuses a regular run whose period overlaps a
+// live regular run of the same company, and any run that reuses a run number;
+// cancelled and failed runs do not count. Legitimate weekly/bi-weekly runs
+// never overlap. Off-cycle and final runs fall inside a regular period.
 func (s *Service) rejectOverlappingPayrollRun(
 	ctx context.Context,
 	crudPort plugincaps.CRUDPort,
-	tenantID, companyID, runNumber string,
+	tenantID, companyID, runNumber, runType string,
 	period payrollPeriod,
 ) error {
 	filters := map[string]any{
@@ -253,13 +266,13 @@ func (s *Service) rejectOverlappingPayrollRun(
 		"__skip_total": true,
 	}
 	const pageSize int32 = 100
-	for offset := int32(0); ; offset += pageSize {
+	for offset := int32(0); runType == types.RunTypeRegular; offset += pageSize {
 		rows, _, err := crudPort.List(ctx, "PayrollRun", filters, pageSize, offset)
 		if err != nil {
 			return err
 		}
 		for _, r := range rows {
-			if payrollRunIsDead(r) {
+			if payrollRunIsDead(r) || runTypeOf(r) != types.RunTypeRegular {
 				continue
 			}
 			start, okStart := mapDate(r, "period_start")
