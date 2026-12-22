@@ -1,6 +1,6 @@
-import { useMemo } from 'react';
 import { chromeText, cn } from '@linearbits/sdk/ui';
-import { useErpBootstrap, useErpCan } from '@erp/hooks/useErpSession';
+import { useErpCan } from '@erp/hooks/useErpSession';
+import { useOwnBranches } from '@erp/hooks/useRoleView';
 import { PlaceList, useCompanyLocations } from '@erp/components/PlaceList';
 import type { RoleChoice, RoleChoices } from '../lib/roleChoices';
 
@@ -74,26 +74,19 @@ export function RoleChecklist({
 }
 
 /**
- * The locations the signed-in person is held to themselves: a role they give
- * has to stay within them. Empty when one of their roles covers the company.
+ * Limits a role to some of the company's locations; hidden when there is only
+ * one, unless the role is `needed` to name some.
  */
-export function useOwnBranches(): readonly string[] {
-  const roles = useErpBootstrap().data?.roles;
-  const limited = roles?.length && roles.every((r) => r.warehouseIds.length > 0);
-  const key = limited ? [...new Set(roles.flatMap((r) => r.warehouseIds))].join(' ') : '';
-  // By value: a reload of the session must not clear a half-filled form.
-  return useMemo(() => (key ? key.split(' ') : []), [key]);
-}
-
-/** Limits a role to some of the company's locations; hidden when there is only one. */
 export function BranchesField({
   legend = 'Branches',
   picked,
+  needed = false,
   disabled = false,
   onChange,
 }: {
   readonly legend?: string;
   readonly picked: readonly string[];
+  readonly needed?: boolean;
   readonly disabled?: boolean;
   readonly onChange: (ids: readonly string[]) => void;
 }) {
@@ -116,9 +109,11 @@ export function BranchesField({
       everywhere={
         own.length > 0
           ? 'Tick the branches this role covers. You can only give your own.'
-          : 'Every branch. Tick some to limit the role to them.'
+          : needed
+            ? 'This role works only in the branches you tick.'
+            : 'Every branch. Tick some to limit the role to them.'
       }
-      required={own.length > 0}
+      required={needed || own.length > 0}
       places={locations}
       picked={picked}
       disabled={disabled}

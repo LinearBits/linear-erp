@@ -116,7 +116,3 @@ export function summarizePermissions(raw: unknown): PermissionLine[] {
       a.resource === '*' ? -1 : b.resource === '*' ? 1 : a.resource.localeCompare(b.resource),
     );
 }
-
-export function resourceLabel(resource: string): string {
-  return resource === '*' ? 'Everything' : humanize(resource);
-}

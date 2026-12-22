@@ -481,6 +481,10 @@ export interface ErpBootstrap {
   readonly role: string | undefined;
   /** Every role this session acts under, strongest first; their permissions add up. */
   readonly roles?: readonly ErpBootstrapRole[] | undefined;
+  /** Fields the session's roles hide, by record type. */
+  readonly hiddenFields?: Readonly<Record<string, readonly string[]>> | undefined;
+  /** Fields they show and do not let change, by record type. */
+  readonly readOnlyFields?: Readonly<Record<string, readonly string[]>> | undefined;
   /** `linearbits` when the LinearBits session signs people in; `erp` on a standalone ERP. */
   readonly authMode?: string | undefined;
 }
@@ -515,6 +519,13 @@ function bootstrapRoles(value: unknown): readonly ErpBootstrapRole[] {
       },
     ];
   });
+}
+
+function bootstrapFields(value: unknown): Readonly<Record<string, readonly string[]>> {
+  if (!value || typeof value !== 'object') return {};
+  return Object.fromEntries(
+    Object.entries(value).map(([entity, fields]) => [entity, Array.isArray(fields) ? fields : []]),
+  );
 }
 
 export async function fetchErpBootstrap(signal?: AbortSignal): Promise<ErpBootstrap> {
@@ -556,6 +567,8 @@ export async function fetchErpBootstrap(signal?: AbortSignal): Promise<ErpBootst
     permissions: perms && typeof perms === 'object' ? (perms as PermissionMap) : null,
     role: asText(raw?.['role']),
     roles: bootstrapRoles(raw?.['roles']),
+    hiddenFields: bootstrapFields(raw?.['hiddenFields']),
+    readOnlyFields: bootstrapFields(raw?.['readOnlyFields']),
     authMode: asText(raw?.['authMode']),
   };
 }

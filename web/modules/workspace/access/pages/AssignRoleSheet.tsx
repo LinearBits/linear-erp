@@ -13,14 +13,21 @@ import {
 import { callErpFunction } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpRole } from '@erp/hooks/useErpSession';
+import { useOwnBranches } from '@erp/hooks/useRoleView';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { Sheet } from '@erp/components/Sheet';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { managesEveryCompany } from '../roles';
 import { refreshAssignments } from '../lib/assignmentActions';
 import { endOfDay, errorText } from '../lib/format';
-import { roleGrant, sameList, useRoleChoices, type RoleChoice } from '../lib/roleChoices';
-import { BranchesField, useOwnBranches } from '../ui/RoleChecklist';
+import {
+  missingBranches,
+  roleGrant,
+  sameList,
+  useRoleChoices,
+  type RoleChoice,
+} from '../lib/roleChoices';
+import { BranchesField } from '../ui/RoleChecklist';
 
 export interface PersonOption {
   readonly id: string;
@@ -101,6 +108,11 @@ export function AssignRoleSheet({
       return;
     }
     if (!chosen) return;
+    const missing = missingBranches([chosen], branches);
+    if (missing) {
+      setError(missing);
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -269,7 +281,12 @@ export function AssignRoleSheet({
             {`Custom roles could not load. ${choices.customError}`}
           </p>
         )}
-        <BranchesField picked={branches} disabled={busy} onChange={setBranches} />
+        <BranchesField
+          picked={branches}
+          needed={chosen?.needsBranches ?? false}
+          disabled={busy}
+          onChange={setBranches}
+        />
         <Field label="Ends on" hint="Leave empty for a role that does not end.">
           <TextInput type="date" value={ends} onChange={(e) => setEnds(e.target.value)} />
         </Field>

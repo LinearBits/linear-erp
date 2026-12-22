@@ -262,6 +262,22 @@ One person can hold up to ten roles in a company: a cashier who also keeps the b
 
 `Scope.Role` holds the strongest role, for labels and logs. Ask `Scope.HasRole` or `authcore` for a decision, never `Scope.Role`.
 
+### Rules on a role
+
+A role the workspace made starts from a built-in one and says where it differs. Besides its permissions, the role editor (**Roles**, then the role) sets three rules, kept on the `roles` row and read by [`authcore/role_rules.go`](../backend/internal/platform/authcore/role_rules.go):
+
+| Tab | Column | Meaning |
+| --- | --- | --- |
+| Records | `data_scope` | The whole company; only the branches chosen for each person (`locations`); or only the person's own records (`own`), with the further record types to hold to them |
+| Fields | `field_permissions` | Fields the role does not see (`{"product": {"cost_price": false}}`), or sees and cannot change (under `"product:edit"`) |
+| Never allow | `restrictions` | Actions the role refuses whatever its permissions say, in one area or in all (`*`) |
+
+The server applies them to every list, count, export, report and function call; the web app only hides what would come back empty, from `hiddenFields` and `readOnlyFields` in the bootstrap. Three things to know:
+
+- A record can be held to a branch only if it stores one. Customers, products, sales and purchase orders and payments do not, so a branch-limited role still sees all of them. Company-wide work, such as importing products or the cost of goods sold report, is refused to it.
+- A role limited to branches must name at least one on each person who holds it.
+- Nobody gives or edits a role that reaches further than the role that lets them do it.
+
 ## Web structure
 
 The React code has no build of its own. The host mounts it through path aliases:

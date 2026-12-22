@@ -186,6 +186,7 @@ export function ManagerApproval({
           employee_id: employeeId,
           pin: pin.trim(),
           approver_role_filter: 'approver',
+          register_id: String(session['register_id'] ?? ''),
           ...approvalTarget(need),
         }),
       );

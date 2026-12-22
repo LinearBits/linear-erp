@@ -34,7 +34,7 @@ import {
 } from '../lib/assignments';
 import { refreshAssignments, updateAssignments } from '../lib/assignmentActions';
 import { dayOf, endOfDay, errorText } from '../lib/format';
-import { roleGrant, sameList, useRoleChoices } from '../lib/roleChoices';
+import { missingBranches, roleGrant, sameList, useRoleChoices } from '../lib/roleChoices';
 import { DetailList } from '../ui/DetailList';
 import { BranchesField } from '../ui/RoleChecklist';
 import { When } from '../ui/When';
@@ -144,7 +144,9 @@ export function EditAssignmentSheet({
       onClose();
       return;
     }
-    setReviewOpen(true);
+    const missing = missingBranches([choices.find(role)], branches);
+    setError(missing);
+    if (!missing) setReviewOpen(true);
   };
 
   return (
@@ -272,6 +274,7 @@ export function EditAssignmentSheet({
         {row.companyId && (
           <BranchesField
             picked={branches}
+            needed={choices.find(role)?.needsBranches ?? false}
             disabled={busy || !mayChangeRole}
             onChange={setBranches}
           />

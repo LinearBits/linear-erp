@@ -3,6 +3,7 @@ import { UserPlus } from 'lucide-react';
 import { Btn, chromeText, cn, Field, TextInput, useToast } from '@linearbits/sdk/ui';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useOwnBranches } from '@erp/hooks/useRoleView';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
 import { Sheet } from '@erp/components/Sheet';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
@@ -10,8 +11,8 @@ import { createInvitation, isEmailTaken, type CreatedInvitation } from '../api';
 import { CopyValue } from '../CopyValue';
 import { useErpAuthMode } from '../authMode';
 import { errorText } from '../lib/format';
-import { roleGrant, sameList, useRoleChoices } from '../lib/roleChoices';
-import { BranchesField, RoleChecklist, useOwnBranches } from '../ui/RoleChecklist';
+import { missingBranches, roleGrant, sameList, useRoleChoices } from '../lib/roleChoices';
+import { BranchesField, RoleChecklist } from '../ui/RoleChecklist';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -90,6 +91,11 @@ export function InviteSheet({
     });
     if (roles.length === 0) {
       setRolesError('Tick at least one role.');
+      return;
+    }
+    const missing = missingBranches(keys.map(choices.find), branches);
+    if (missing) {
+      setRolesError(missing);
       return;
     }
     setBusy(true);
@@ -246,6 +252,7 @@ export function InviteSheet({
             <BranchesField
               legend="Branches these roles cover"
               picked={branches}
+              needed={keys.some((key) => choices.find(key)?.needsBranches)}
               onChange={setBranches}
             />
           </div>

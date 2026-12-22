@@ -57,7 +57,7 @@ Schema `kernel`, 7 modules.
 | Module | Name | What it owns |
 | --- | --- | --- |
 | [`apikeys`](internal/modules/apikeys) | API Keys | Tenant API key issuance, rotation and revocation for programmatic access. |
-| [`auth`](internal/modules/auth) | Authentication & Authorization | User login, JWT sessions, MFA, OIDC/SSO, password management, roles and RBAC. A person can hold several roles in a company. |
+| [`auth`](internal/modules/auth) | Authentication & Authorization | User login, JWT sessions, MFA, OIDC/SSO, password management, roles and RBAC. A person can hold several roles in a company. A role can be held to some branches or to a person's own records, hide fields, and rule actions out. |
 | [`billing`](internal/modules/billing) | Billing | Platform plans, Stripe checkout and portal, invoices, payment methods and Stripe webhooks. |
 | [`invitations`](internal/modules/invitations) | Invitations | Team member invitation issuance, acceptance and revocation. |
 | [`observability`](internal/modules/observability) | Observability | Database performance and schema health endpoints for the platform observability UI. |

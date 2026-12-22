@@ -3,6 +3,7 @@ import type { ErpRecord } from '@erp/kit/entity';
 import { listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { canGrantRole, grantableRoles, roleLabel } from '../roles';
+import { needsBranches } from './roleRules';
 
 /** A role somebody may be given: a built-in one, or one the workspace made. */
 export interface RoleChoice {
@@ -13,6 +14,19 @@ export interface RoleChoice {
   readonly roleType: string;
   /** Empty for a built-in role. */
   readonly roleId: string;
+  /** The role works only in branches chosen for each person who holds it. */
+  readonly needsBranches: boolean;
+}
+
+/** Why `roles` cannot be given with these branches, or null when they can. */
+export function missingBranches(
+  roles: readonly (RoleChoice | undefined)[],
+  branches: readonly string[],
+): string | null {
+  const asks = roles.find((r) => r?.needsBranches);
+  return asks && branches.length === 0
+    ? `${asks.label} works only in the branches you choose. Tick at least one.`
+    : null;
 }
 
 /** The fields every endpoint that gives a role reads it from. */
@@ -48,6 +62,7 @@ export function useRoleChoices(open: boolean, callerRole: string | undefined): R
         hint: r.hint,
         roleType: r.value,
         roleId: '',
+        needsBranches: false,
       })),
     [callerRole],
   );
@@ -56,7 +71,7 @@ export function useRoleChoices(open: boolean, callerRole: string | undefined): R
       page: 1,
       size: 100,
       sort: 'name',
-      fields: ['id', 'name', 'base_role_type', 'is_system_role', 'is_active'],
+      fields: ['id', 'name', 'base_role_type', 'is_system_role', 'is_active', 'data_scope'],
       signal,
     });
     return page.items
@@ -69,6 +84,7 @@ export function useRoleChoices(open: boolean, callerRole: string | undefined): R
           hint: `A custom role, on ${roleLabel(roleType)}.`,
           roleType,
           roleId: String(r.id ?? ''),
+          needsBranches: needsBranches(r['data_scope']),
         };
       })
       .filter((r) => r.roleId);

@@ -293,7 +293,7 @@ describe('the j/k cursor on card views', () => {
 
 describe('a deleted custom role', () => {
   it('drops the cached role lists that still offer it', async () => {
-    mocks.fixtures['access:role:r-9'] = [];
+    mocks.fixtures['access:role:r-9'] = { lines: [], settings: null };
     mocks.call.mockResolvedValue(null);
     const onDeleted = vi.fn();
     renderAt(

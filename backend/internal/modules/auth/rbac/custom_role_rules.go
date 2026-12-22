@@ -3,6 +3,7 @@ package rbac
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	authtypes "github.com/LinearBits/linear-erp/internal/modules/auth/types"
@@ -79,6 +80,18 @@ func rolePermissions(baseRoleType string, permissions []authtypes.CustomRolePerm
 		}
 		return platformauth.HasPermission(baseRoleType, resource, action)
 	}
+}
+
+// builtInPermissions lists what a built-in role allows, by record type.
+func builtInPermissions(ctx context.Context, role string) map[string][]string {
+	out := map[string][]string{}
+	for resource, row := range platformauth.ListEffectivePermissions(ctx, role, "", "") {
+		if actions := platformauth.GrantedActions(row); len(actions) > 0 {
+			slices.Sort(actions)
+			out[resource] = actions
+		}
+	}
+	return out
 }
 
 // refuseHoldersWithoutBranch keeps a role from being set to chosen branches

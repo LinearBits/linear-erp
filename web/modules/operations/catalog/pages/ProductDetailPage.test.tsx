@@ -24,6 +24,7 @@ const mocks = vi.hoisted(() => ({
     },
   ] as Record<string, unknown>[],
   call: vi.fn(),
+  hidden: {} as Record<string, string[]>,
 }));
 
 const PRODUCT = {
@@ -86,7 +87,9 @@ vi.mock('@erp-platform/api/client', () => ({
 vi.mock('@erp/hooks/useErpSession', () => ({
   useErpCan: () => (permission: string) => !mocks.denied.has(permission),
   useErpCurrency: () => 'USD',
-  useErpBootstrap: () => ({ data: { enabledModules: new Set<string>() } }),
+  useErpBootstrap: () => ({
+    data: { enabledModules: new Set<string>(), hiddenFields: mocks.hidden },
+  }),
 }));
 vi.mock('@erp/components/StockFlowChart', () => ({
   StockFlowChart: ({ title }: { readonly title: string }) => <figure aria-label={title} />,
@@ -142,6 +145,8 @@ afterEach(() => {
   mocks.levels = [];
   mocks.variants = null;
   mocks.denied.clear();
+  mocks.hidden = {};
+  answers['entity:Product:stats:p1'] = () => ({ stockQty: 4, forecastedQty: 4, soldQty: 2 });
   mocks.history = mocks.history.map((h) => ({ ...h, rollback: false }));
   mocks.call.mockReset();
   vi.mocked(invalidateErpResources).mockClear();
@@ -157,6 +162,28 @@ describe('ProductDetailPage', () => {
     expect(edits.querySelector('time')?.getAttribute('dateTime')).toBe('2026-11-18T10:00:00.000Z');
     expect(edits.textContent).toContain('Ana');
     expect(screen.getByText(/^Updated/)).toBeTruthy();
+  });
+
+  it('leaves the cost out for a role that does not see it', () => {
+    renderProduct();
+    expect(screen.getByText('Cost')).toBeTruthy();
+    cleanup();
+    mocks.hidden = { product: ['cost_price'] };
+    renderProduct('/erp/catalog/products/p1');
+    expect(screen.queryByText('Cost')).toBeNull();
+    cleanup();
+    renderProduct('/erp/catalog/products/p1?tab=pricing');
+    const prices = screen.getByText('Selling price').closest('dl');
+    expect(prices?.textContent).toContain('Tax rate');
+    expect(prices?.textContent).not.toMatch(/Cost|Margin/);
+  });
+
+  it('shows somebody held to some locations their own stock and no company totals', () => {
+    answers['entity:Product:stats:p1'] = () => ({ stockQty: 3, branches_only: true });
+    renderProduct();
+    expect(screen.getByText('In your locations')).toBeTruthy();
+    expect(screen.queryByText('Sold')).toBeNull();
+    expect(screen.queryByText('Include this product')).toBeNull();
   });
 
   it('keeps the tab in the URL and sorts and opens variants', () => {

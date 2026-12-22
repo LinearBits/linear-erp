@@ -226,6 +226,7 @@ describe('Petty cash by someone who may not approve expenses', () => {
       employee_id: 'emp1',
       pin: '4321',
       approver_role_filter: 'approver',
+      register_id: 'r1',
       approval_action: 'petty_cash',
       approval_resource_id: 's1',
       approval_amount: 12,

@@ -66,5 +66,8 @@ type CustomRoleResponse struct {
 	Description  string                      `json:"description"`
 	BaseRoleType string                      `json:"base_role_type"`
 	Permissions  []CustomRolePermissionEntry `json:"permissions"`
+	// BasePermissions is what the built-in role under this one allows, by
+	// record type: it counts wherever Permissions says nothing.
+	BasePermissions map[string][]string `json:"base_permissions,omitempty"`
 	CustomRoleRules
 }

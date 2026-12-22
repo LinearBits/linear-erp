@@ -9,7 +9,8 @@ import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { useErpCan, useErpRole } from '@erp/hooks/useErpSession';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
 import { ErpStack } from '@erp/components/PageKit';
-import { canGrantRole, resourceLabel, roleLabel } from '../roles';
+import { canGrantRole, roleLabel } from '../roles';
+import { resourceLabel } from '../lib/permissionAreas';
 import {
   diffGrants,
   grantActions,

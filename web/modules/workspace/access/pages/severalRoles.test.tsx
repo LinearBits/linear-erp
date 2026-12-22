@@ -120,6 +120,7 @@ beforeEach(() => {
         hint: 'A custom role, on Cashier.',
         roleType: 'cashier',
         roleId: 'r-7',
+        needsBranches: true,
       },
     ],
   };
@@ -303,5 +304,64 @@ describe('a person with several roles', () => {
     expect(screen.getByText('Accountant')).toBeTruthy();
     expect(screen.queryByText('Manager')).toBeNull();
     expect(screen.queryByText(/HR/)).toBeNull();
+  });
+});
+
+describe('a role that works only in chosen branches', () => {
+  it('is not given, changed to or sent in an invitation without one', async () => {
+    const { unmount } = render(
+      <MemoryRouter>
+        <AssignRoleSheet
+          open
+          onClose={vi.fn()}
+          companyId="c-1"
+          forPerson={{ id: 'u-1', email: 'ana@acme.io' }}
+        />
+      </MemoryRouter>,
+    );
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'id:r-7' } });
+    expect(screen.getByText('This role works only in the branches you tick.')).toBeTruthy();
+    await press('Give the role');
+    expect(screen.getByRole('alert').textContent).toMatch(/Night shift works only in the branches/);
+    expect(mocks.call).not.toHaveBeenCalled();
+    tick('Harbour');
+    await press('Give the role');
+    expect(mocks.call).toHaveBeenCalledWith(
+      'assignUserRole',
+      expect.objectContaining({ role_id: 'r-7', warehouse_ids: ['w-2'] }),
+    );
+    unmount();
+
+    const edit = render(
+      <MemoryRouter>
+        <AssignmentEditor row={row({})} onClose={vi.fn()} />
+      </MemoryRouter>,
+    );
+    fireEvent.change(screen.getByRole('combobox', { name: /Role/ }), {
+      target: { value: 'id:r-7' },
+    });
+    await press(/^Save/);
+    expect(screen.getByRole('alert').textContent).toMatch(/Tick at least one/);
+    expect(screen.queryByRole('button', { name: 'Apply access changes' })).toBeNull();
+    edit.unmount();
+
+    mocks.call.mockClear();
+    render(
+      <MemoryRouter>
+        <InviteSheet
+          state={{ kind: 'form' }}
+          callerRole="tenant_admin"
+          companyId="c-1"
+          canInvite
+          onClose={vi.fn()}
+          onInvited={vi.fn()}
+        />
+      </MemoryRouter>,
+    );
+    fireEvent.change(screen.getByLabelText(/Email/), { target: { value: 'grace@shop.example' } });
+    tick(/^Night shift/);
+    await press('Invite');
+    expect(screen.getByRole('alert').textContent).toMatch(/Tick at least one/);
+    expect(mocks.call).not.toHaveBeenCalled();
   });
 });

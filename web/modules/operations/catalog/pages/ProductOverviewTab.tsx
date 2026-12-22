@@ -17,6 +17,7 @@ import { num, str } from '@erp/kit/supplyStock';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
+import { useFieldShown } from '@erp/hooks/useRoleView';
 import { ErpPanel } from '@erp/components/ErpPage';
 import { ErpGrid, SplitView } from '@erp/components/PageKit';
 import { describeFields, readHistory, type ProductTab } from '../lib/product';
@@ -170,6 +171,7 @@ function ProductFacts({
 }) {
   const can = useErpCan();
   const supplierId = str(product['supplier_id']);
+  const shown = useFieldShown();
   const cost = num(product['cost_price']);
   const reorder = num(product['reorder_level']);
   const leadDays = num(product['lead_time_days']);
@@ -197,7 +199,9 @@ function ProductFacts({
             (refs?.get('Vendor') ?? '—')
           )}
         </DetailRow>
-        <DetailRow label="Cost">{cost > 0 ? formatMoney(cost, currency) : '—'}</DetailRow>
+        {shown('product', 'cost_price') && (
+          <DetailRow label="Cost">{cost > 0 ? formatMoney(cost, currency) : '—'}</DetailRow>
+        )}
         <DetailRow label="Reorder at">{reorder > 0 ? formatQuantity(reorder) : '—'}</DetailRow>
         <DetailRow label="Lead time">{leadDays > 0 ? countOf(leadDays, 'day') : '—'}</DetailRow>
         <DetailRow label="Tracks">{tracks || (stocked ? 'Quantity' : '—')}</DetailRow>

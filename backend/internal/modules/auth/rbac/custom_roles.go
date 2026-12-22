@@ -367,6 +367,7 @@ func (s *Service) GetCustomRolePermissions(ctx context.Context, roleID string) (
 		BaseRoleType: base,
 		Permissions:  entries,
 
+		BasePermissions: builtInPermissions(ctx, base),
 		CustomRoleRules: describeRoleRules(rules),
 	}, nil
 }

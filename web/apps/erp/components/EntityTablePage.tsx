@@ -19,6 +19,7 @@ import { useErpPrefs } from '@erp/hooks/useErpPrefs';
 import { applyColumnLayout } from './ColumnMenu';
 import { usePendingApprovalRows } from '@erp/hooks/usePendingApprovals';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
+import { useRoleSurface } from '@erp/hooks/useRoleView';
 import { useRefLabels } from '@erp/hooks/useRefLabels';
 import { archiveRecordAction } from './entityActions';
 import { buildSheetPagination } from './EditPaginationBar';
@@ -44,7 +45,7 @@ import { useEntityTableSheetActions } from './useEntityTableSheetActions';
 
 /** Shared list, review, board, record sheets and permission-checked actions. */
 export function EntityTablePage({
-  surface,
+  surface: declared,
   moduleTitle,
   icon,
 }: {
@@ -52,6 +53,7 @@ export function EntityTablePage({
   readonly moduleTitle: string;
   readonly icon: LucideIcon;
 }) {
+  const surface = useRoleSurface(declared);
   const can = useErpCan();
   const formId = useId();
   const searchRef = useRef<HTMLInputElement>(null);

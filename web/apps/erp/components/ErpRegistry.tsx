@@ -1,6 +1,7 @@
 import { useCallback, useMemo, type ReactNode } from 'react';
 import { areBackendCodesEnabled, moduleBackendCodes, type PlatformModule } from '@linearbits/sdk';
 import { relatedSurfaces, type RelatedSurface } from '@erp/kit/entityViews';
+import { surfaceForRole } from '@erp/kit/roleFields';
 import { useErpBootstrap, useErpCan } from '@erp/hooks/useErpSession';
 import {
   ErpRegistryContext,
@@ -18,9 +19,26 @@ export function ErpRegistryProvider({
   readonly modules: readonly PlatformModule[];
   readonly children: ReactNode;
 }) {
-  const enabledModules = useErpBootstrap().data?.enabledModules;
+  const { data } = useErpBootstrap();
+  const enabledModules = data?.enabledModules;
+  const hidden = data?.hiddenFields;
+  const readOnly = data?.readOnlyFields;
   const can = useErpCan();
-  const value = useMemo(() => ({ modules, enabledModules, can }), [modules, enabledModules, can]);
+  const value = useMemo(
+    () => ({
+      modules: modules.map((module) =>
+        module.entities
+          ? {
+              ...module,
+              entities: module.entities.map((surface) => surfaceForRole(surface, hidden, readOnly)),
+            }
+          : module,
+      ),
+      enabledModules,
+      can,
+    }),
+    [modules, enabledModules, can, hidden, readOnly],
+  );
   return <ErpRegistryContext.Provider value={value}>{children}</ErpRegistryContext.Provider>;
 }
 

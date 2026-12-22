@@ -481,11 +481,30 @@ func TestSavingRoleRules(t *testing.T) {
 	for _, want := range all {
 		require.Contains(t, stored(), want)
 	}
+	require.Contains(t, stored(), `"base_permissions":{`, "the screen shows what the built-in role underneath allows")
 	code, resp = shop.setRole(shop.owner, id, nil, "customer:view", "customer:edit")
 	require.Equal(t, http.StatusOK, code, "%+v", resp)
 	for _, want := range all {
 		require.Contains(t, stored(), want, "a save that does not name a rule keeps it")
 	}
+
+	// Everything the role editor offers is accepted (web access/lib/fieldGroups.ts, roleRules.ts).
+	var fields, never []map[string]any
+	for _, entity := range []string{"product", "productvariant", "pricehistory", "stockmovement", "landedcost", "customer", "invoice", "receipt", "vendor", "employee"} {
+		fields = append(fields, map[string]any{"resource": entity, "field": "notes", "access": "hidden"})
+	}
+	for _, action := range []string{"delete", "edit", "create", "approve", "export", "import", "void", "manage", "view"} {
+		never = append(never, map[string]any{"resource": "*", "action": action})
+	}
+	code, resp = shop.setRole(shop.owner, id, map[string]any{
+		"data_scope": map[string]any{"type": "own", "records": []string{
+			"customer", "payment", "goodsreceipt", "stockadjustment", "stockcount", "stocktransfer", "timesheet",
+		}},
+		"field_rules": fields, "restrictions": never,
+	}, "customer:view")
+	require.Equal(t, http.StatusOK, code, "%+v", resp)
+	code, resp = shop.setRole(shop.owner, id, rules, "customer:view")
+	require.Equal(t, http.StatusOK, code, "%+v", resp)
 
 	for name, rule := range map[string]map[string]any{
 		"every company":         {"data_scope": map[string]any{"type": "all"}},
