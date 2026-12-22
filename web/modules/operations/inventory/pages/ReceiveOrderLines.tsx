@@ -35,7 +35,8 @@ import {
   type ReceiveField,
   type ReceiveProblem,
 } from '../lib/receive';
-import { BatchInput, SerialEntry, TRACKING_UNKNOWN, useTracking } from './tracking';
+import { TRACKING_UNKNOWN, useTracking } from '@erp/components/productTracking';
+import { BatchInput, SerialEntry } from './tracking';
 
 export interface ReceiveResult {
   readonly receipt_id?: string;

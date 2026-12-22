@@ -24,7 +24,7 @@ import {
   type Tracked,
 } from '../lib/receive';
 import { QuickLineRow } from './QuickLineRow';
-import { TRACKING_UNKNOWN, useTracking } from './tracking';
+import { TRACKING_UNKNOWN, useTracking } from '@erp/components/productTracking';
 
 interface QuickResult {
   readonly receipt_id?: string;

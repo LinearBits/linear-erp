@@ -51,6 +51,11 @@ type invoiceLine struct {
 	AppointmentID string `json:"appointment_id,omitempty"`
 	// Restock marks a sales credit note line whose goods came back.
 	Restock bool `json:"restock,omitempty"`
+	// SerialNumbers and Batches are the units a line of a tracked product ships
+	// (sales) or takes back (a restocking credit note). Inventory checks them
+	// when the document moves the stock.
+	SerialNumbers []string                `json:"serial_numbers,omitempty"`
+	Batches       []plugincaps.StockBatch `json:"batches,omitempty"`
 	// LandedCost marks a supplier bill line without a product that charges a
 	// landed cost (freight, duty) allocated into stock: it clears the
 	// landed-cost account instead of being expensed.
@@ -335,6 +340,7 @@ func (s *DefaultService) priceInvoice(ctx context.Context, doc map[string]any) e
 		lines[i].AppointmentID = strings.TrimSpace(l.AppointmentID)
 		if kind != invoicekind.Sales && kind != invoicekind.SalesCredit {
 			lines[i].TicketTypeID, lines[i].AppointmentID = "", ""
+			lines[i].SerialNumbers, lines[i].Batches = nil, nil
 		}
 		if lines[i].TicketTypeID != "" && lines[i].AppointmentID != "" {
 			return apperr.Validation("a line bills an event ticket or a booking, not both")

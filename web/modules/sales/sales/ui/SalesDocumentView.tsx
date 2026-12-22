@@ -48,7 +48,9 @@ import { linkQueries, type LinkQuery } from '../lib/documentLinks';
 import { errorText, withArticle } from '../lib/format';
 import { DocumentInspector, type LinkedGroup } from './DocumentInspector';
 import { CreditNoteSheet } from './CreditNoteSheet';
+import { IssueInvoiceSheet } from './IssueInvoiceSheet';
 import { PartInvoiceSheet } from './PartInvoiceSheet';
+import { useShipsTracked } from './ShipUnits';
 import { hasOpenLines, orderInvoiceLines } from '../lib/orderInvoicing';
 import { DocumentPaper, paperCompany } from './DocumentPaper';
 import { DocumentPreview } from './DocumentPreview';
@@ -151,7 +153,8 @@ function DocumentScreen({
   const [confirmEmail, setConfirmEmail] = useState(false);
   const [running, setRunning] = useState<string | null>(null);
   const [crediting, setCrediting] = useState(false);
-  const [invoicingPart, setInvoicingPart] = useState(false);
+  const [invoicingPart, setInvoicingPart] = useState<'part' | 'all' | null>(null);
+  const [issuing, setIssuing] = useState(false);
   const busy = running !== null;
 
   const doc = useReviewResource(`entity:${requested.entity}:sales-doc:${id}`, (signal) =>
@@ -207,6 +210,11 @@ function DocumentScreen({
     ['confirmed', 'processing'].includes(status.value) &&
     can('invoices:create') &&
     hasOpenLines(orderInvoiceLines(record));
+  const shipsTracked = useShipsTracked(
+    canInvoicePart || (spec.kind === 'invoice' && actions.some((action) => action.id === 'issue'))
+      ? record
+      : undefined,
+  );
   const mayEmail =
     !!status &&
     can(`${spec.resource}:edit`) &&
@@ -219,7 +227,8 @@ function DocumentScreen({
       setActionError(null);
     }
     if (!canCredit && crediting) setCrediting(false);
-    if (!canInvoicePart && invoicingPart) setInvoicingPart(false);
+    if (!canInvoicePart && invoicingPart) setInvoicingPart(null);
+    if (!shipsTracked && issuing) setIssuing(false);
     if (!mayEmail && confirmEmail) setConfirmEmail(false);
   }, [
     pendingStep,
@@ -228,6 +237,8 @@ function DocumentScreen({
     crediting,
     canInvoicePart,
     invoicingPart,
+    shipsTracked,
+    issuing,
     mayEmail,
     confirmEmail,
   ]);
@@ -302,7 +313,9 @@ function DocumentScreen({
   const startAction = (action: ErpEntityAction) => {
     setActionValue('');
     setActionError(null);
-    if (action.input || action.confirm) setPending(action);
+    if (shipsTracked && action.id === 'invoice') setInvoicingPart('all');
+    else if (shipsTracked && action.id === 'issue') setIssuing(true);
+    else if (action.input || action.confirm) setPending(action);
     else void run(action);
   };
 
@@ -370,7 +383,7 @@ function DocumentScreen({
               variant="ghost"
               icon={<FileText className="size-3.5" />}
               disabled={busy}
-              onClick={() => setInvoicingPart(true)}
+              onClick={() => setInvoicingPart('part')}
             >
               Invoice part
             </Btn>
@@ -502,16 +515,36 @@ function DocumentScreen({
       {canInvoicePart && invoicingPart && (
         <PartInvoiceSheet
           order={record}
-          onClose={() => setInvoicingPart(false)}
+          title={invoicingPart === 'all' ? 'Create invoice' : undefined}
+          onClose={() => setInvoicingPart(null)}
           onCreated={(result) => {
-            setInvoicingPart(false);
-            toast.push('Invoice created for part of the order', 'success');
+            setInvoicingPart(null);
+            toast.push(
+              invoicingPart === 'all'
+                ? 'Invoice created for the order'
+                : 'Invoice created for part of the order',
+              'success',
+            );
             invalidateErpResources('entity:SalesOrder:');
             invalidateErpResources('entity:Invoice:');
             invalidateErpResources('sales:');
             const invoiceId = text(result?.['invoice_id']);
             if (invoiceId && can('invoices:view'))
               void navigate(documentPath('invoice', invoiceId));
+          }}
+        />
+      )}
+      {shipsTracked && issuing && (
+        <IssueInvoiceSheet
+          invoice={record}
+          confirm={actions.find((action) => action.id === 'issue')?.confirm}
+          onClose={() => setIssuing(false)}
+          onIssued={() => {
+            setIssuing(false);
+            toast.push('Invoice issued', 'success');
+            invalidateErpResources('entity:Invoice:');
+            invalidateErpResources('entity:SalesOrder:');
+            invalidateErpResources('sales:');
           }}
         />
       )}

@@ -93,15 +93,16 @@ export function Trace({ serial }: { readonly serial: ErpRecord }) {
   const id = String(serial.id);
   const productId = str(serial['product_id']);
   const links = useErpResource(`entity:SerialNumber:trace-links:${id}`, async (signal) => {
-    const [product, variant, warehouse, batch, order, sale] = await Promise.all([
+    const [product, variant, warehouse, batch, order, sale, invoice] = await Promise.all([
       labelOf('Product', productId, signal),
       labelOf('ProductVariant', str(serial['product_variant_id']), signal),
       labelOf('Warehouse', str(serial['warehouse_id']), signal),
       labelOf('Batch', str(serial['batch_id']), signal),
       labelOf('PurchaseOrder', str(serial['purchase_order_id']), signal),
       labelOf('Sale', str(serial['sale_id']), signal),
+      labelOf('Invoice', str(serial['invoice_id']), signal),
     ]);
-    return { product, variant, warehouse, batch, order, sale };
+    return { product, variant, warehouse, batch, order, sale, invoice };
   });
   const serialValue = str(serial['serial']);
   const movements = useErpResource(
@@ -127,7 +128,7 @@ export function Trace({ serial }: { readonly serial: ErpRecord }) {
           ['Received', formatDateTime(str(serial['created_at'])) || '—'],
           ['Purchase order', l?.order || '—'],
           ['Batch', l?.batch || '—'],
-          ['Sold on', l?.sale || '—'],
+          ['Sold on', l?.sale || l?.invoice || '—'],
           [
             'Warranty',
             serial['warranty_start'] || serial['warranty_end']

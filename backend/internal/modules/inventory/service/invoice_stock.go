@@ -35,6 +35,7 @@ type invoiceStockLine struct {
 	VariantID   string
 	WarehouseID string
 	Quantity    float64
+	documentPicks
 }
 
 // decodeInvoiceItems reads an invoice's items column (a JSON array of lines).
@@ -98,13 +99,19 @@ func stockLinesFromItems(items []map[string]any, headerWarehouse string) ([]invo
 		if warehouseID == "" {
 			warehouseID = headerWarehouse
 		}
+		var picks documentPicks
+		if err := conv.ToStruct(item, &picks); err != nil {
+			return nil, apperr.Validation(fmt.Sprintf("the serial numbers or batches of invoice item %d cannot be read", i+1))
+		}
 		key := productID + "|" + variantID + "|" + warehouseID
 		if i, ok := index[key]; ok {
 			out[i].Quantity += qty
+			out[i].SerialNumbers = append(out[i].SerialNumbers, picks.SerialNumbers...)
+			out[i].Batches = append(out[i].Batches, picks.Batches...)
 			continue
 		}
 		index[key] = len(out)
-		out = append(out, invoiceStockLine{ProductID: productID, VariantID: variantID, WarehouseID: warehouseID, Quantity: qty})
+		out = append(out, invoiceStockLine{ProductID: productID, VariantID: variantID, WarehouseID: warehouseID, Quantity: qty, documentPicks: picks})
 	}
 	return out, nil
 }
@@ -193,6 +200,7 @@ func (s *DefaultService) invoiceStockItems(ctx context.Context, scope tenant.Res
 		items = append(items, types.StockUpdateItem{
 			ProductID: line.ProductID, VariantID: line.VariantID, WarehouseID: warehouseID,
 			QuantityChange: direction * line.Quantity,
+			SerialNumbers:  line.SerialNumbers, Batches: line.Batches,
 		})
 	}
 	return items, nil
@@ -219,8 +227,9 @@ func (s *DefaultService) invoiceMovements(ctx context.Context, scope tenant.Reso
 // caller's transaction: each line leaves the company's default warehouse at
 // the product's average cost (recorded on the movement), under the product's
 // negative-stock rule, and Dr cost of goods sold / Cr inventory is posted
-// once. A retry skips lines already issued and finds the journal posted. An
-// invoice whose void inventory applied first ships nothing.
+// once. A line of a serial- or batch-tracked product names the serials or
+// batches it ships. A retry skips lines already issued and finds the journal
+// posted. An invoice whose void inventory applied first ships nothing.
 func (s *DefaultService) IssueInvoiceStock(ctx context.Context, invoice map[string]any) error {
 	invoiceID := strings.TrimSpace(conv.AsString(invoice["id"]))
 	if invoiceID == "" {
@@ -254,8 +263,7 @@ func (s *DefaultService) IssueInvoiceStock(ctx context.Context, invoice map[stri
 			if err != nil {
 				return err
 			}
-			if err := s.refuseTracked(txCtx, items, "this invoice does not say which serials or batches leave, so it cannot take them out of stock; "+
-				"sell it at the till, or leave the product off the invoice"); err != nil {
+			if err := s.checkDocumentPicks(txCtx, items); err != nil {
 				return err
 			}
 			// A sales order's invoice ships what the order set aside; finance
@@ -270,6 +278,9 @@ func (s *DefaultService) IssueInvoiceStock(ctx context.Context, invoice map[stri
 				ReferenceNumber: conv.AsString(invoice["invoice_number"]),
 				Reason:          "Invoice " + conv.AsString(invoice["invoice_number"]),
 			}); err != nil {
+				return err
+			}
+			if err := s.sellSerialsToInvoice(txCtx, scope, items, invoiceID); err != nil {
 				return err
 			}
 			if issued, err = s.invoiceMovements(txCtx, scope, invoiceStockReference, invoiceID); err != nil {
@@ -304,9 +315,9 @@ func (s *DefaultService) RestockVoidedInvoice(ctx context.Context, invoice map[s
 		if len(issued) == 0 {
 			return recordInvoiceStockVoid(txCtx, scope, invoiceStockDocInvoice, invoice, invoiceID)
 		}
-		items := make([]types.StockUpdateItem, 0, len(issued))
-		for _, m := range issued {
-			items = append(items, restockItemFromMovement(m, true))
+		items, reversed, err := s.reversalItems(txCtx, scope, issued, invoiceVoidStockReference, invoiceID, true)
+		if err != nil {
+			return err
 		}
 		if _, err := s.AtomicStockUpdate(txCtx, types.AtomicStockUpdateRequest{
 			TenantID: scope.TenantID, CompanyID: scope.CompanyID, Items: items,
@@ -315,6 +326,11 @@ func (s *DefaultService) RestockVoidedInvoice(ctx context.Context, invoice map[s
 			Reason:          "Void of invoice " + conv.AsString(invoice["invoice_number"]),
 		}); err != nil {
 			return err
+		}
+		if !reversed {
+			if err := s.takeSerialsBackFromInvoice(txCtx, scope, items, invoiceID); err != nil {
+				return err
+			}
 		}
 		return s.postInvoiceCOGS(txCtx, scope, invoice, issued, true)
 	})
@@ -331,6 +347,7 @@ func restockItemFromMovement(m map[string]any, inbound bool) types.StockUpdateIt
 		VariantID:      conv.AsString(m["product_variant_id"]),
 		WarehouseID:    conv.AsString(m["warehouse_id"]),
 		QuantityChange: -math.Abs(conv.ToFloat64(m["quantity"])),
+		SerialNumbers:  splitMovementSerials(m["serial_number"]),
 	}
 	if inbound {
 		item.QuantityChange = -item.QuantityChange

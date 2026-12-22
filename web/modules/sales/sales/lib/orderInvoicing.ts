@@ -7,6 +7,8 @@ export interface OrderInvoiceLine {
   readonly ordered: number;
   readonly invoiced: number;
   readonly open: number;
+  readonly productId: string;
+  readonly variantId: string;
 }
 
 const EPSILON = 0.00005;
@@ -24,7 +26,15 @@ export function orderInvoiceLines(order: Record<string, unknown>): readonly Orde
       text(item['sku']) ||
       `Line ${index + 1}`;
     const open = ordered - invoiced;
-    return { index, name, ordered, invoiced, open: open < EPSILON ? 0 : open };
+    return {
+      index,
+      name,
+      ordered,
+      invoiced,
+      open: open < EPSILON ? 0 : open,
+      productId: text(item['product_id']),
+      variantId: text(item['product_variant_id']) || text(item['variant_id']),
+    };
   });
 }
 
@@ -59,16 +69,18 @@ export function checkPartDraft(
   };
 }
 
-/** The `invoiceSalesOrder` request for the draft's quantities. */
+/** The `invoiceSalesOrder` request for the draft's quantities; `unitsOf` adds a line's serials and batches. */
 export function partInvoiceRequest(
   orderId: string,
   lines: readonly OrderInvoiceLine[],
   draft: Readonly<Record<number, string>>,
   warehouseId?: string,
+  unitsOf: (index: number) => Record<string, unknown> = () => ({}),
 ): Record<string, unknown> {
   const picked = lines
     .map((line) => ({ line: line.index, quantity: Number((draft[line.index] ?? '').trim() || 0) }))
-    .filter((entry) => entry.quantity > 0);
+    .filter((entry) => entry.quantity > 0)
+    .map((entry) => ({ ...entry, ...unitsOf(entry.line) }));
   return {
     sales_order_id: orderId,
     lines: picked,

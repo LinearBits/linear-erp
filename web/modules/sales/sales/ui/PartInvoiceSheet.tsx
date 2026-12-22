@@ -13,18 +13,22 @@ import {
   orderInvoiceLines,
   partInvoiceRequest,
 } from '../lib/orderInvoicing';
+import { ShipLineUnits, ShipWarehouse, useShipUnits } from './ShipUnits';
 
 /**
  * "Invoice part" on a confirmed or processing sales order: each line's open
  * quantity, prefilled, to lower. The server bills them at the order's prices
  * and its share of the discounts, and ships the goods when it is issued.
+ * Goods tracked by serial number or batch are chosen here.
  */
 export function PartInvoiceSheet({
   order,
+  title = 'Invoice part of the order',
   onClose,
   onCreated,
 }: {
   readonly order: ErpRecord;
+  readonly title?: string | undefined;
   readonly onClose: () => void;
   readonly onCreated: (result: { readonly invoice_id?: string } | null) => void;
 }) {
@@ -35,19 +39,27 @@ export function PartInvoiceSheet({
   const [attempted, setAttempted] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [warehouse, setWarehouse] = useState('');
   const check = checkPartDraft(lines, draft);
+  const ship = useShipUnits(
+    lines
+      .filter((line) => line.open > 0)
+      .map((line) => ({ ...line, quantity: Number((draft[line.index] ?? '').trim()) || 0 })),
+    warehouse,
+  );
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (busy) return;
     setAttempted(true);
     if (check.formError || Object.keys(check.lineErrors).length > 0) return;
+    if (ship.tracked && !ship.ready) return;
     setBusy(true);
     setServerError(null);
     try {
       const result = await callErpFunction<{ invoice_id?: string } | null>(
         'invoiceSalesOrder',
-        partInvoiceRequest(id, lines, draft),
+        partInvoiceRequest(id, lines, draft, ship.tracked ? warehouse : '', ship.payload),
       );
       onCreated(result ?? null);
     } catch (err) {
@@ -61,7 +73,7 @@ export function PartInvoiceSheet({
     <Sheet
       open
       onClose={() => !busy && onClose()}
-      title="Invoice part of the order"
+      title={title}
       subtitle={[text(order['order_number']), text(order['customer_name'])]
         .filter(Boolean)
         .join(' · ')}
@@ -80,9 +92,17 @@ export function PartInvoiceSheet({
         {serverError && <ErpFormError>{serverError}</ErpFormError>}
         {attempted && check.formError && <ErpFormError>{check.formError}</ErpFormError>}
         <p className={cn(chromeText.sm, 'text-ink2')}>
-          Lower a quantity to leave it for a later invoice. Stock items ship from the default or
-          only active warehouse.
+          {`Lower a quantity to leave it for a later invoice.${ship.tracked ? '' : ' Stock items ship from the default or only active warehouse.'}`}
         </p>
+        {ship.failed}
+        {attempted && ship.tracked && ship.notReady && <ErpFormError>{ship.notReady}</ErpFormError>}
+        {ship.tracked && (
+          <ShipWarehouse
+            value={warehouse}
+            missing={attempted && ship.needsWarehouse}
+            onChange={setWarehouse}
+          />
+        )}
         <ul aria-label="Lines to invoice" className="flex flex-col gap-2">
           {lines.map((line) => (
             <li key={line.index} className="rounded-[var(--radius)] border border-edge p-2.5">
@@ -113,6 +133,7 @@ export function PartInvoiceSheet({
                   />
                 </Field>
               )}
+              <ShipLineUnits ship={ship} index={line.index} attempted={attempted} />
             </li>
           ))}
         </ul>

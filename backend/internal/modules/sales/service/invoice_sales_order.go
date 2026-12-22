@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/LinearBits/linear-erp/internal/modules/sales/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/pkg/orderbilling"
@@ -46,6 +47,9 @@ type InvoiceSalesOrderRequest struct {
 type InvoiceSalesOrderLine struct {
 	Line     int     `json:"line"`
 	Quantity float64 `json:"quantity"`
+	// SerialNumbers or Batches are the units a tracked product's line ships.
+	SerialNumbers []string              `json:"serial_numbers,omitempty"`
+	Batches       []types.SaleBatchPick `json:"batches,omitempty"`
 }
 
 // InvoiceSalesOrderResult names the invoice the order was fulfilled by.
@@ -124,6 +128,7 @@ func (s *DefaultService) InvoiceSalesOrder(ctx context.Context, req InvoiceSales
 		if err != nil {
 			return err
 		}
+		addOrderLinePicks(lines, req.Lines)
 		settings, err := salessettings.Load(txCtx, port, conv.AsString(order["company_id"]))
 		if err != nil {
 			return err
@@ -295,6 +300,26 @@ func invoiceQuantities(open []float64, asked []InvoiceSalesOrderLine) ([]float64
 		}
 	}
 	return nil, apperr.Validation("nothing on this sales order is left to invoice")
+}
+
+// addOrderLinePicks puts the serials and batches asked for each order line on
+// the invoice line that bills it.
+func addOrderLinePicks(lines []map[string]any, asked []InvoiceSalesOrderLine) {
+	for _, line := range lines {
+		for _, a := range asked {
+			if line[orderbilling.LineField] != a.Line {
+				continue
+			}
+			if len(a.SerialNumbers) > 0 {
+				picked, _ := line["serial_numbers"].([]string)
+				line["serial_numbers"] = append(picked, a.SerialNumbers...)
+			}
+			if len(a.Batches) > 0 {
+				picked, _ := line["batches"].([]types.SaleBatchPick)
+				line["batches"] = append(picked, a.Batches...)
+			}
+		}
+	}
 }
 
 // orderInvoiceDiscount is the invoice's share of the order discount

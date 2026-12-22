@@ -188,7 +188,8 @@ func (s *DefaultService) takeSerials(ctx context.Context, resolved tenant.Resolv
 }
 
 // checkSerialAvailable refuses a serial that is not an available unit of the
-// line's product (and variant) in the line's warehouse.
+// line's product (and variant) in the line's warehouse. One whose warehouse
+// was never recorded is taken as being there, as the till does.
 func checkSerialAvailable(sn string, row map[string]any, m trackedMove) error {
 	switch {
 	case row == nil:
@@ -199,7 +200,7 @@ func checkSerialAvailable(sn string, row map[string]any, m trackedMove) error {
 		return apperr.Validation("serial number " + sn + " belongs to another variant")
 	case serialState(row) != serialAvailable:
 		return apperr.Validation(fmt.Sprintf("serial number %s is not available (status %s)", sn, serialState(row)))
-	case conv.AsString(row["warehouse_id"]) != m.warehouseID:
+	case conv.AsString(row["warehouse_id"]) != "" && conv.AsString(row["warehouse_id"]) != m.warehouseID:
 		return apperr.Validation("serial number " + sn + " is not in this warehouse")
 	}
 	return nil

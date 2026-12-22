@@ -11,17 +11,11 @@ import { ErpPage } from '@erp/components/ErpPage';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
 import { ErpGrid, ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RefPicker } from '@erp/components/RefPicker';
+import { TRACKING_UNKNOWN, useTracking } from '@erp/components/productTracking';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { useDefaultCost } from '../lib/useDefaultCost';
 import { ADJUSTMENT_TYPES, refreshStock } from '../fields';
-import {
-  BatchInput,
-  parseSerials,
-  SerialEntry,
-  SerialSelect,
-  TRACKING_UNKNOWN,
-  useTracking,
-} from './tracking';
+import { BatchInput, parseSerials, SerialEntry, SerialSelect } from './tracking';
 
 function newId(): string {
   return crypto.randomUUID();

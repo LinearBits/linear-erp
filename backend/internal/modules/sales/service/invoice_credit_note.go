@@ -6,6 +6,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/LinearBits/linear-erp/internal/modules/sales/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/invoicekind"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
@@ -36,6 +37,10 @@ type CreditNoteLineInput struct {
 	Quantity float64  `json:"quantity"`
 	Amount   *float64 `json:"amount,omitempty"`
 	Restock  bool     `json:"restock,omitempty"`
+	// SerialNumbers or Batches are the units that came back, of those the
+	// invoice line shipped; left out when all that is left of them came back.
+	SerialNumbers []string              `json:"serial_numbers,omitempty"`
+	Batches       []types.SaleBatchPick `json:"batches,omitempty"`
 }
 
 // IssueCreditNoteResult is the issued credit note and where its credit went:
@@ -203,6 +208,9 @@ type creditLine struct {
 	creditedNet  int64
 	creditedQty  float64
 	restockedQty float64
+	// shipped are the serials and batches the invoice line shipped and no
+	// credit note took back.
+	shipped linePicks
 }
 
 func (l creditLine) leftNet() int64 { return max(0, l.net-l.creditedNet) }
@@ -290,6 +298,7 @@ func creditLinesOf(items any, notes []map[string]any, d int) []creditLine {
 		p.qty -= qty
 		p.restocked -= restocked
 	}
+	setShippedPicks(lines, notes)
 	return lines
 }
 
@@ -323,6 +332,7 @@ type plannedCredit struct {
 	quantity float64
 	amount   int64
 	restock  bool
+	picks    linePicks
 }
 
 const creditQtyEpsilon = 1e-9
@@ -374,6 +384,13 @@ func planCreditLines(lines []creditLine, req []CreditNoteLineInput, d int, curre
 		if r.Restock && r.Quantity > l.quantity-l.restockedQty+creditQtyEpsilon {
 			return nil, apperr.Validation(fmt.Sprintf("only %s of %s is left to put back in stock", formatQty(math.Max(0, l.quantity-l.restockedQty)), l.name))
 		}
+		var picks linePicks
+		if r.Restock {
+			var err error
+			if picks, err = returnedPicks(l, r); err != nil {
+				return nil, err
+			}
+		}
 		left := l.leftNet()
 		if left <= 0 {
 			return nil, apperr.Validation(l.name + " is already fully credited; leave it out")
@@ -396,7 +413,7 @@ func planCreditLines(lines []creditLine, req []CreditNoteLineInput, d int, curre
 		if want > left {
 			return nil, apperr.Validation(fmt.Sprintf("only %s is left to credit on %s; lower the amount", amount(left), l.name))
 		}
-		planned = append(planned, plannedCredit{line: r.Line, quantity: r.Quantity, amount: want, restock: r.Restock})
+		planned = append(planned, plannedCredit{line: r.Line, quantity: r.Quantity, amount: want, restock: r.Restock, picks: picks})
 	}
 	return planned, nil
 }
@@ -511,6 +528,12 @@ func creditNotePayload(invoice map[string]any, lines []creditLine, planned []pla
 			item["restock"] = true
 			if warehouse := strings.TrimSpace(crud.Stringify(l.item["warehouse_id"])); warehouse != "" {
 				item["warehouse_id"] = warehouse
+			}
+			if len(p.picks.serials) > 0 {
+				item["serial_numbers"] = p.picks.serials
+			}
+			if len(p.picks.batches) > 0 {
+				item["batches"] = p.picks.batches
 			}
 		}
 		items = append(items, item)

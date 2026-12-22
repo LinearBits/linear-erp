@@ -1,6 +1,7 @@
 import { erpModulePath } from '@erp/erpPaths';
 import { localDayOf } from '@erp/kit/days';
 import { currencyMinorUnits } from '@erp/kit/format';
+import { linePicksText } from '@erp/kit/trackingPicks';
 import type { ErpEntityAction, ErpFieldOption, ErpRecord, ErpTone } from '@erp/kit/entity';
 import {
   CREDIT_NOTE_ACTIONS,
@@ -234,7 +235,7 @@ export function documentLines(record: ErpRecord): readonly DocumentLine[] {
       return {
         key: text(item['id']) || `${index}`,
         name,
-        detail: [sku, description && description !== name ? description : '']
+        detail: [sku, description && description !== name ? description : '', linePicksText(item)]
           .filter(Boolean)
           .join(' · '),
         quantity,

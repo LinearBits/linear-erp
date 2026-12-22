@@ -260,6 +260,11 @@ func creditLineKey(l invoiceLine) string {
 	return strings.TrimSpace(l.ProductID) + "|" + strings.TrimSpace(l.VariantID)
 }
 
+// creditBatchKey names one batch of a product line.
+func creditBatchKey(l invoiceLine, batchNumber string) string {
+	return creditLineKey(l) + "|batch|" + strings.TrimSpace(batchNumber)
+}
+
 func decodeCreditLines(raw any) []invoiceLine {
 	var lines []invoiceLine
 	if items := conv.ExtractItems(raw); items != nil {
@@ -291,12 +296,16 @@ func (s *DefaultService) guardCreditNoteRestock(ctx context.Context, tenantID, c
 	return nil
 }
 
-// restockedQuantities is what a credit note puts back into stock, by line.
+// restockedQuantities is what a credit note puts back into stock, by line and
+// by batch of a line.
 func restockedQuantities(raw any) map[string]float64 {
 	out := map[string]float64{}
 	for _, l := range decodeCreditLines(raw) {
 		if l.Restock && strings.TrimSpace(l.ProductID) != "" && l.Quantity > 0 {
 			out[creditLineKey(l)] += l.Quantity
+			for _, b := range l.Batches {
+				out[creditBatchKey(l, b.BatchNumber)] += b.Quantity
+			}
 		}
 	}
 	return out
@@ -305,18 +314,34 @@ func restockedQuantities(raw any) map[string]float64 {
 // returnedBeyondInvoiced reports the first product a credit note would
 // restock past what the invoice sold, counting the invoice's earlier notes:
 // crediting six knives of an invoice for five would put a knife that never
-// left into stock.
+// left into stock. A batch is held to what the invoice shipped of it, when the
+// invoice says which batches it shipped.
 func returnedBeyondInvoiced(invoiceItems any, returnedBefore map[string]float64, noteItems any) (string, bool) {
 	sold := map[string]float64{}
+	shippedBatches := map[string]bool{}
 	for _, l := range decodeCreditLines(invoiceItems) {
 		sold[creditLineKey(l)] += l.Quantity
+		for _, b := range l.Batches {
+			sold[creditBatchKey(l, b.BatchNumber)] += b.Quantity
+			shippedBatches[creditLineKey(l)] = true
+		}
 	}
 	names := map[string]string{}
 	this := map[string]float64{}
 	for _, l := range decodeCreditLines(noteItems) {
-		if l.Restock && strings.TrimSpace(l.ProductID) != "" && l.Quantity > 0 {
-			this[creditLineKey(l)] += l.Quantity
-			names[creditLineKey(l)] = firstNonBlank(l.ProductName, "of a product")
+		if !l.Restock || strings.TrimSpace(l.ProductID) == "" || l.Quantity <= 0 {
+			continue
+		}
+		name := firstNonBlank(l.ProductName, "of a product")
+		this[creditLineKey(l)] += l.Quantity
+		names[creditLineKey(l)] = name
+		if !shippedBatches[creditLineKey(l)] {
+			continue
+		}
+		for _, b := range l.Batches {
+			key := creditBatchKey(l, b.BatchNumber)
+			this[key] += b.Quantity
+			names[key] = name + " of batch " + strings.TrimSpace(b.BatchNumber)
 		}
 	}
 	for key, qty := range this {

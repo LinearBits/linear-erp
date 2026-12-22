@@ -37,8 +37,9 @@ func creditNoteRestockLines(note map[string]any) ([]invoiceStockLine, error) {
 // marked restock) back into the company's warehouse at their current average
 // cost and moves that value out of cost of goods sold back into inventory, in
 // the caller's transaction. A product with sizes/colours must name the
-// variant returned. A retry finds the restock recorded. A credit note whose
-// void inventory applied first restocks nothing.
+// variant returned, and a tracked one the serials or batches. A retry finds
+// the restock recorded. A credit note whose void inventory applied first
+// restocks nothing.
 func (s *DefaultService) RestockCreditNote(ctx context.Context, note map[string]any) error {
 	noteID := strings.TrimSpace(conv.AsString(note["id"]))
 	if noteID == "" {
@@ -73,8 +74,7 @@ func (s *DefaultService) RestockCreditNote(ctx context.Context, note map[string]
 			if err != nil {
 				return err
 			}
-			if err := s.refuseTracked(txCtx, items, "this credit note does not say which serials or batches came back; "+
-				"credit it without putting it back in stock, then post a stock adjustment that names them"); err != nil {
+			if err := s.checkDocumentPicks(txCtx, items); err != nil {
 				return err
 			}
 			if _, err := s.AtomicStockUpdate(txCtx, types.AtomicStockUpdateRequest{
@@ -83,6 +83,9 @@ func (s *DefaultService) RestockCreditNote(ctx context.Context, note map[string]
 				ReferenceNumber: conv.AsString(note["invoice_number"]),
 				Reason:          "Credit note " + conv.AsString(note["invoice_number"]),
 			}); err != nil {
+				return err
+			}
+			if err := s.takeSerialsBackFromInvoice(txCtx, scope, items, creditedInvoiceID(note)); err != nil {
 				return err
 			}
 			if restocked, err = s.invoiceMovements(txCtx, scope, creditNoteStockReference, noteID); err != nil {
@@ -116,9 +119,9 @@ func (s *DefaultService) UnstockVoidedCreditNote(ctx context.Context, note map[s
 		if len(restocked) == 0 {
 			return recordInvoiceStockVoid(txCtx, scope, invoiceStockDocCreditNote, note, noteID)
 		}
-		items := make([]types.StockUpdateItem, 0, len(restocked))
-		for _, m := range restocked {
-			items = append(items, restockItemFromMovement(m, false))
+		items, reversed, err := s.reversalItems(txCtx, scope, restocked, creditNoteVoidStockReference, noteID, false)
+		if err != nil {
+			return err
 		}
 		if _, err := s.AtomicStockUpdate(txCtx, types.AtomicStockUpdateRequest{
 			TenantID: scope.TenantID, CompanyID: scope.CompanyID, Items: items,
@@ -128,6 +131,11 @@ func (s *DefaultService) UnstockVoidedCreditNote(ctx context.Context, note map[s
 			Reason:          "Void of credit note " + conv.AsString(note["invoice_number"]),
 		}); err != nil {
 			return err
+		}
+		if !reversed {
+			if err := s.sellSerialsToInvoice(txCtx, scope, items, creditedInvoiceID(note)); err != nil {
+				return err
+			}
 		}
 		// The goods left at today's average: book what the void's movements record.
 		unstocked, err := s.invoiceMovements(txCtx, scope, creditNoteVoidStockReference, noteID)

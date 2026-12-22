@@ -74,12 +74,6 @@ func editableFieldsUpdateHook(repo plugincaps.CRUDPort, entity string, editable 
 // quantities would drift from their serial and batch rows. Such stock is
 // corrected with an adjustment that names its serials or batch.
 func (s *DefaultService) refuseTrackedLines(ctx context.Context, action string, lines []types.StockUpdateItem) error {
-	return s.refuseTracked(ctx, lines, action+" cannot say which serials or batches move; post a stock adjustment that names them")
-}
-
-// refuseTracked refuses the first line of a serial- or batch-tracked product
-// (or variant), saying why.
-func (s *DefaultService) refuseTracked(ctx context.Context, lines []types.StockUpdateItem, why string) error {
 	seen := map[types.StockKey]bool{}
 	for _, l := range lines {
 		key := types.StockKey{ProductID: l.ProductID, VariantID: l.VariantID}
@@ -92,7 +86,8 @@ func (s *DefaultService) refuseTracked(ctx context.Context, lines []types.StockU
 			return err
 		}
 		if t.serial || t.batch {
-			return apperr.Validation(t.name + " is serial- or batch-tracked: " + why)
+			return apperr.Validation(t.name + " is serial- or batch-tracked: " + action +
+				" cannot say which serials or batches move; post a stock adjustment that names them")
 		}
 	}
 	return nil

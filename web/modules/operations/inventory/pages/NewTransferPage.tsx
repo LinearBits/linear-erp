@@ -23,7 +23,8 @@ import {
   firstRepeatedSerial,
   type TransferTake,
 } from '../lib/stockInsights';
-import { text, TRACKING_UNKNOWN, useTracking } from './tracking';
+import { TRACKING_UNKNOWN, useTracking } from '@erp/components/productTracking';
+import { text } from './tracking';
 import { TransferLineRow, type TransferLine, type TransferProblem } from './TransferLineRow';
 
 const STOCK_PAGES = 10;

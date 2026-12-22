@@ -88,7 +88,7 @@ Schema `supply`, 5 modules.
 | Module | Name | What it owns |
 | --- | --- | --- |
 | [`forecasting`](internal/modules/forecasting) | Demand Forecasting | Forecast models and the demand predictions they produce. |
-| [`inventory`](internal/modules/inventory) | Inventory | Warehouses, stock levels, movements, goods receipts and transactional stock updates. Every movement of a batch-tracked product also moves the batch in its warehouse (`batch_stock`), so a batch can be traced from its supplier to its customers and held back from sale. |
+| [`inventory`](internal/modules/inventory) | Inventory | Warehouses, stock levels, movements, goods receipts and transactional stock updates. Every movement of a batch-tracked product also moves the batch in its warehouse (`batch_stock`), so a batch can be traced from its supplier to its customers and held back from sale. An invoice or credit note line for goods tracked by serial number or batch names the units it moves. |
 | [`purchasing`](internal/modules/purchasing) | Purchasing | Purchase orders, vendor quotations and procurement. |
 | [`receiving`](internal/modules/receiving) | Receiving & Putaway | Goods receipts against purchase orders and putaway into warehouse stock. |
 | [`vendors`](internal/modules/vendors) | Vendor Management | Vendor records and the contracts agreed with them. |
