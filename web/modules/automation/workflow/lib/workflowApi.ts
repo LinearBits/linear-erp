@@ -36,6 +36,11 @@ export interface WorkflowDocument extends BackendGraph {
   readonly enabled: boolean;
   /** RFC 3339 with microseconds; the version the next write sends. */
   readonly updatedAt: string;
+  readonly draftStatus: string;
+  readonly publishedRevisionId: string;
+  readonly publishedRevisionNumber: number;
+  readonly hasUnpublishedChanges: boolean;
+  readonly pendingRevisionId: string;
   readonly canChange: boolean;
   readonly issues: readonly WorkflowIssue[];
 }
@@ -86,6 +91,12 @@ export function parseWorkflowDocument(value: unknown): WorkflowDocument {
     name: text(row['name']),
     enabled: row['enabled'] === true,
     updatedAt: text(row['updatedAt']),
+    draftStatus: text(row['draftStatus']) || text(row['status']) || 'draft',
+    publishedRevisionId: text(row['publishedRevisionId']),
+    publishedRevisionNumber:
+      typeof row['publishedRevisionNumber'] === 'number' ? row['publishedRevisionNumber'] : 0,
+    hasUnpublishedChanges: row['hasUnpublishedChanges'] === true,
+    pendingRevisionId: text(row['pendingRevisionId']),
     canChange: row['canChange'] !== false,
     nodes: objects<BackendNode>(row['nodes']),
     edges: objects<BackendEdge>(row['edges']),

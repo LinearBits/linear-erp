@@ -11,7 +11,10 @@ import {
 import { KIND_TITLES } from '../lib/graph';
 import type { WorkflowNodeData } from '../lib/types';
 import { DecisionTablePicker } from './DecisionTablePicker';
+import { EdgeFunctionPicker } from './EdgeFunctionPicker';
+import { EntityTypePicker, type EntityCapability } from './EntityTypePicker';
 import { MONO_CLS, SELECT_CLS, type Patch } from './fieldKit';
+import { LifecycleActionPicker } from './LifecycleActionPicker';
 import { RulePicker } from './RulePicker';
 
 function jsonText(value: unknown): string {
@@ -31,16 +34,35 @@ function jsonProblem(f: ActionField, value: unknown): string | undefined {
   }
 }
 
+function entityCapability(actionId: string | undefined): EntityCapability {
+  switch (actionId) {
+    case 'create_record':
+      return 'create';
+    case 'update_record':
+      return 'update';
+    case 'delete_record':
+      return 'delete';
+    case 'record_action':
+      return 'action';
+    default:
+      return 'read';
+  }
+}
+
 function ActionFieldInput({
   field: f,
   value,
   stepId,
+  actionId,
+  entityType,
   onValue,
   onFillSample,
 }: {
   readonly field: ActionField;
   readonly value: unknown;
   readonly stepId?: string | undefined;
+  readonly actionId?: string | undefined;
+  readonly entityType?: string | undefined;
   readonly onValue: (value: unknown) => void;
   readonly onFillSample?: ((sample: Record<string, unknown>) => void) | undefined;
 }) {
@@ -66,6 +88,37 @@ function ActionFieldInput({
           stepId={stepId}
           onValue={onValue}
           onFillSample={onFillSample}
+        />
+      );
+    case 'edgeFunction':
+      return (
+        <EdgeFunctionPicker
+          label={f.label}
+          required={required}
+          value={value}
+          stepId={stepId}
+          onValue={onValue}
+        />
+      );
+    case 'entityType':
+      return (
+        <EntityTypePicker
+          label={f.label}
+          required={required}
+          value={value}
+          capability={entityCapability(actionId)}
+          placeholder={f.placeholder}
+          onValue={onValue}
+        />
+      );
+    case 'lifecycleAction':
+      return (
+        <LifecycleActionPicker
+          label={f.label}
+          required={required}
+          entityType={entityType ?? ''}
+          value={value}
+          onValue={onValue}
         />
       );
     case 'select':
@@ -184,7 +237,15 @@ export function ActionFields({
             field={f}
             value={params[f.name]}
             stepId={stepId}
-            onValue={(value) => onChange({ params: { ...params, [f.name]: value } })}
+            actionId={action.id}
+            entityType={typeof params['entityType'] === 'string' ? params['entityType'] : ''}
+            onValue={(value) => {
+              if (f.name === 'entityType' && action.id === 'record_action') {
+                onChange({ params: { ...params, entityType: value, action: '' } });
+                return;
+              }
+              onChange({ params: { ...params, [f.name]: value } });
+            }}
             onFillSample={
               f.kind === 'decisionTable'
                 ? (sample) => onChange({ params: { ...params, input: sample } })

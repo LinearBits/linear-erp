@@ -5,6 +5,7 @@ import { ConfirmDialog, Sheet } from '@erp/components/Sheet';
 import { isCustomRule } from '../lib/logicCatalog';
 import type { DecisionTableRow } from '../lib/logicStudio';
 import type { WorkflowRevision } from '../lib/workflowApi';
+import { WhereUsedPanel } from '../ui/WhereUsedPanel';
 
 /**
  * Confirmation dialogs owned by Logic Studio, including optional change summary
@@ -74,6 +75,14 @@ export function LogicStudioDialogs({
                 onChange={(e) => setSummary(e.target.value)}
               />
             </Field>
+            {ruleKey && (
+              <WhereUsedPanel
+                kind="rule"
+                id={ruleKey}
+                title="Live impact (workflows & modules)"
+                compact
+              />
+            )}
             <div className="flex justify-end gap-2">
               <Btn variant="ghost" disabled={busy} onClick={closePublish}>
                 Cancel

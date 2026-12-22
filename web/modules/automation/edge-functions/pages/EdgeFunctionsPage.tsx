@@ -12,6 +12,13 @@ import { ErpSwitch, SplitView } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { ConfirmDialog } from '@erp/components/Sheet';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
+import {
+  broadcastAutomationChange,
+  dependenciesKey,
+  fetchDependencies,
+  useAutomationChangeSync,
+} from '../../workflow/lib/automationCatalog';
+import { WhereUsedPanel } from '../../workflow/ui/WhereUsedPanel';
 import { FunctionEditor } from '../components/FunctionEditor';
 import { FunctionList } from '../components/FunctionList';
 import { TestRunner } from '../components/TestRunner';
@@ -71,11 +78,18 @@ export default function EdgeFunctionsPage() {
   const mayManage = draft.id ? canEdit : canCreate;
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmUnpublish, setConfirmUnpublish] = useState(false);
   const [wrap, setWrap] = useScreenPref<boolean>('wrapLines', true);
+  useAutomationChangeSync();
   const draftGeneration = useRef(0);
   const dirty = !sameDraft(draft, baseline);
   const atRisk = hasOwnEdits(draft, baseline);
   const target = draft.name.trim();
+  const impact = useErpResource(
+    target ? dependenciesKey('edge_function', target) : '',
+    (signal) => (target ? fetchDependencies('edge_function', target, signal) : Promise.resolve(null)),
+  );
+  const liveDependents = (impact.data?.workflows ?? []).filter((w) => w.inPublished);
   const unsaved = useUnsavedChanges(atRisk, {
     title: 'Discard unsaved changes?',
     body: `Your edits to ${target || 'this new function'} have not been saved and will be lost.`,
@@ -113,12 +127,22 @@ export default function EdgeFunctionsPage() {
     if (!(await runner.invoke(target))) payloadRef.current?.focus();
   };
 
-  const saveFn = async () => {
+  const saveFn = async (skipUnpublishGuard = false) => {
     const name = draft.name.trim();
     if (!mayManage || saving) return;
     if (!name) {
       const input = nameRef.current;
       if (input && !focusFirstInvalid(input.form)) input.focus();
+      return;
+    }
+    if (
+      !skipUnpublishGuard &&
+      baseline.id &&
+      baseline.active &&
+      !draft.active &&
+      liveDependents.length > 0
+    ) {
+      setConfirmUnpublish(true);
       return;
     }
     const saved = draft;
@@ -157,6 +181,8 @@ export default function EdgeFunctionsPage() {
         toast.push(done, 'success');
       }
       invalidateErpResources('entity:ServerlessFunction');
+      broadcastAutomationChange('edge_function', id);
+      setConfirmUnpublish(false);
     } catch (err) {
       toast.push(err instanceof Error ? err.message : 'Save failed', 'error');
     } finally {
@@ -182,6 +208,7 @@ export default function EdgeFunctionsPage() {
       setConfirmDelete(false);
       openDraft(EMPTY_DRAFT);
       invalidateErpResources('entity:ServerlessFunction');
+      broadcastAutomationChange('edge_function', draft.id);
     } catch (err) {
       toast.push(err instanceof Error ? err.message : 'Delete failed', 'error');
     } finally {
@@ -229,17 +256,27 @@ export default function EdgeFunctionsPage() {
           ) : undefined
         }
         inspector={
-          <TestRunner
-            target={target}
-            payload={runner.payload}
-            onPayloadChange={runner.setPayload}
-            payloadError={runner.payloadError}
-            payloadRef={payloadRef}
-            result={runner.result}
-            history={runner.history}
-            running={runner.running}
-            wrap={wrap}
-          />
+          <div className="flex flex-col gap-3">
+            <TestRunner
+              target={target}
+              payload={runner.payload}
+              onPayloadChange={runner.setPayload}
+              payloadError={runner.payloadError}
+              payloadRef={payloadRef}
+              result={runner.result}
+              history={runner.history}
+              running={runner.running}
+              wrap={wrap}
+            />
+            {target && (
+              <WhereUsedPanel
+                kind="edge_function"
+                id={target}
+                title="Where this function is used"
+                compact
+              />
+            )}
+          </div>
         }
       >
         <div className="@container">
@@ -280,9 +317,26 @@ export default function EdgeFunctionsPage() {
       </SplitView>
 
       <ConfirmDialog
+        open={confirmUnpublish}
+        title={`Unpublish ${target}?`}
+        body={
+          liveDependents.length > 0
+            ? `This function is used by ${liveDependents.length} published ${liveDependents.length === 1 ? 'workflow' : 'workflows'} (${liveDependents.map((w) => w.name).join(', ')}). Live runs will fail until the function is published again or those workflows are updated.`
+            : 'Unpublishing stops live workflows from executing this function.'
+        }
+        confirmLabel="Unpublish function"
+        busy={saving}
+        onConfirm={() => void saveFn(true)}
+        onClose={() => setConfirmUnpublish(false)}
+      />
+      <ConfirmDialog
         open={confirmDelete}
         title={`Delete ${draft.name}?`}
-        body="Any workflow step or webhook invoking this edge function will fail until updated."
+        body={
+          liveDependents.length > 0
+            ? `Referenced by ${liveDependents.length} published ${liveDependents.length === 1 ? 'workflow' : 'workflows'} (${liveDependents.map((w) => w.name).join(', ')}). Those runs will fail until updated.`
+            : 'Any workflow step or webhook invoking this edge function will fail until updated.'
+        }
         confirmLabel="Delete function"
         busy={saving}
         restoreFocusTo={afterDeleteRef}

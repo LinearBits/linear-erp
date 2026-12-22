@@ -38,6 +38,10 @@ func (s *Service) GetWorkflow(ctx context.Context, id string) (*wftypes.Workflow
 		return nil, err
 	}
 	wf.StepsVersion = wftypes.StepsVersion(wf.Nodes, wf.Edges)
+	hasUnpub, pubRevNum, pendingID := s.DescribeWorkflowChanges(ctx, wf)
+	wf.PublishedRevisionNumber = pubRevNum
+	wf.PendingRevisionID = pendingID
+	SetWorkflowDraftStatus(wf, hasUnpub)
 	return wf, nil
 }
 
@@ -241,6 +245,10 @@ func (s *Service) StoreWorkflowUpdate(ctx context.Context, id string, req wftype
 		return nil, s.describeVersionConflict(ctx, id, err)
 	}
 	existing.Issues = warnings
+	hasUnpub, pubRevNum, pendingID := s.DescribeWorkflowChanges(ctx, existing)
+	existing.PublishedRevisionNumber = pubRevNum
+	existing.PendingRevisionID = pendingID
+	SetWorkflowDraftStatus(existing, hasUnpub)
 	return existing, nil
 }
 
@@ -273,12 +281,16 @@ func (s *Service) SetEnabled(ctx context.Context, id string, enabled bool, expec
 			return err
 		}
 		wf.UpdatedAt = updatedAt
-		return s.syncTriggers(txCtx, wf)
+		target := s.publishedOrDraftForTriggers(txCtx, wf)
+		target.Enabled = enabled
+		return s.syncTriggers(txCtx, target)
 	})
 	if err != nil {
 		return time.Time{}, s.describeVersionConflict(ctx, id, err)
 	}
-	s.NotifyScheduleChange(wf)
+	schedTarget := s.publishedOrDraftForTriggers(ctx, wf)
+	schedTarget.Enabled = enabled
+	s.NotifyScheduleChange(schedTarget)
 	if enabled {
 		s.recordLiveVersion(ctx, wf, "Turned on")
 	}

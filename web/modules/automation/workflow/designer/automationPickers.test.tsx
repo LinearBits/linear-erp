@@ -1,0 +1,199 @@
+// @vitest-environment happy-dom
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { AutomationCatalog } from '../lib/automationCatalog';
+
+const state = vi.hoisted(() => ({
+  catalog: {
+    data: null as AutomationCatalog | null,
+    error: null as string | null,
+    loading: false,
+  },
+  deps: {
+    data: null as {
+      workflows: {
+        workflowId: string;
+        name: string;
+        enabled: boolean;
+        draftStatus: string;
+        inPublished: boolean;
+        inDraft: boolean;
+        nodeIds: string[];
+        matchedAs: string;
+        matchedValue: string;
+      }[];
+      entities: string[];
+      module: string;
+    } | null,
+    error: null as string | null,
+  },
+}));
+
+vi.mock('@erp-platform/api/useErpResource', () => ({
+  useErpResource: (key: string) => {
+    if (key.startsWith('workflow:dependencies:')) return state.deps;
+    return state.catalog;
+  },
+  invalidateErpResources: vi.fn(),
+}));
+
+import { WhereUsedPanel } from '../ui/WhereUsedPanel';
+import { EdgeFunctionPicker } from './EdgeFunctionPicker';
+import { EntityTypePicker } from './EntityTypePicker';
+import { LifecycleActionPicker } from './LifecycleActionPicker';
+
+const SAMPLE_CATALOG: AutomationCatalog = {
+  entities: [
+    {
+      type: 'PurchaseOrder',
+      module: 'purchasing',
+      moduleEnabled: true,
+      readable: true,
+      creatable: true,
+      updatable: true,
+      deletable: false,
+    },
+    {
+      type: 'LeaveRequest',
+      module: 'hr',
+      moduleEnabled: false,
+      readable: true,
+      creatable: false,
+      updatable: false,
+      deletable: false,
+    },
+  ],
+  actions: [
+    {
+      entityType: 'PurchaseOrder',
+      action: 'approve',
+      function: 'approvePurchaseOrder',
+      reason: 'optional',
+      module: 'purchasing',
+      moduleEnabled: true,
+    },
+    {
+      entityType: 'PurchaseOrder',
+      action: 'reject',
+      function: 'approvePurchaseOrder',
+      reason: 'required',
+      module: 'purchasing',
+      moduleEnabled: true,
+    },
+  ],
+  triggers: [],
+  rules: [],
+  decisionTables: [],
+  edgeFunctions: [
+    {
+      id: 'ef-1',
+      name: 'score_order',
+      description: 'Scores incoming orders',
+      active: true,
+      scriptSha256: '0123456789abcdef',
+      updatedAt: '2026-12-22T00:00:00Z',
+    },
+    {
+      id: 'ef-2',
+      name: 'draft_hook',
+      description: 'Unpublished draft',
+      active: false,
+      scriptSha256: 'fedcba9876543210',
+      updatedAt: '2026-12-22T00:00:00Z',
+    },
+  ],
+  modules: { purchasing: true, hr: false, edge_functions: true },
+  generatedAt: '2026-12-22T00:00:00Z',
+};
+
+afterEach(() => {
+  cleanup();
+  state.catalog = { data: null, error: null, loading: false };
+  state.deps = { data: null, error: null };
+});
+
+describe('dynamic automation pickers & WhereUsedPanel', () => {
+  it('lists published and draft edge functions with digest and warns on drafts', () => {
+    state.catalog = { data: SAMPLE_CATALOG, error: null, loading: false };
+    const onValue = vi.fn();
+    render(
+      <MemoryRouter>
+        <EdgeFunctionPicker
+          label="Edge function"
+          required
+          value="draft_hook"
+          stepId="step_fn"
+          onValue={onValue}
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText(/Draft only/i)).toBeTruthy();
+    expect(screen.getByText(/sha256:fedcba9876/)).toBeTruthy();
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'score_order' } });
+    expect(onValue).toHaveBeenCalledWith('score_order');
+  });
+
+  it('filters entities by capability and flags disabled modules', () => {
+    state.catalog = { data: SAMPLE_CATALOG, error: null, loading: false };
+    render(
+      <EntityTypePicker
+        label="Record type"
+        required
+        value="LeaveRequest"
+        capability="any"
+        onValue={vi.fn()}
+      />,
+    );
+    expect(screen.getByText(/Module "hr" is disabled/i)).toBeTruthy();
+  });
+
+  it('cascades lifecycle actions and shows underlying function + reason hint', () => {
+    state.catalog = { data: SAMPLE_CATALOG, error: null, loading: false };
+    const onValue = vi.fn();
+    render(
+      <LifecycleActionPicker
+        label="Action"
+        required
+        entityType="PurchaseOrder"
+        value="reject"
+        onValue={onValue}
+      />,
+    );
+    expect(screen.getByText('approvePurchaseOrder')).toBeTruthy();
+    expect(screen.getByText(/requires one/i)).toBeTruthy();
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'approve' } });
+    expect(onValue).toHaveBeenCalledWith('approve');
+  });
+
+  it('renders referencing workflows and module hooks in WhereUsedPanel', () => {
+    state.deps = {
+      data: {
+        module: 'sales',
+        entities: ['Customer', 'SalesOrder'],
+        workflows: [
+          {
+            workflowId: 'wf-live',
+            name: 'VIP Checkout Router',
+            enabled: true,
+            draftStatus: 'published',
+            inPublished: true,
+            inDraft: true,
+            nodeIds: ['n1'],
+            matchedAs: 'rule',
+            matchedValue: 'sales.credit_check',
+          },
+        ],
+      },
+      error: null,
+    };
+    render(
+      <MemoryRouter>
+        <WhereUsedPanel kind="rule" id="sales.credit_check" />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText('VIP Checkout Router')).toBeTruthy();
+    expect(screen.getByText('Live')).toBeTruthy();
+    expect(screen.getByText('Customer, SalesOrder')).toBeTruthy();
+  });
+});

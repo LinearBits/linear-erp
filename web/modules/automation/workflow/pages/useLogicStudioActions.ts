@@ -7,6 +7,7 @@ import { gridToJdm } from '../decision-table/jdm';
 import type { DecisionTableDoc } from '../decision-table/model';
 import type { useTableDraft } from '../decision-table/useTableDraft';
 import { isCustomRule, type LogicTemplate } from '../lib/logicCatalog';
+import { broadcastAutomationChange } from '../lib/automationCatalog';
 import { isVersionConflict, type WorkflowRevision } from '../lib/workflowApi';
 import {
   DECISION_TABLES_ALL_KEY,
@@ -133,6 +134,7 @@ export function useLogicStudioActions({
         toast.push(`Custom table "${name}" created`, 'success');
         invalidateErpResources(LOGIC_KEY);
         invalidateErpResources(DECISION_TABLES_ALL_KEY);
+        broadcastAutomationChange('decision_table', stored.id);
         draftRule.current = { chosen: logicKey, rule: logicKey };
         setChosenKey(logicKey);
         setTab('tables');
@@ -165,6 +167,7 @@ export function useLogicStudioActions({
           );
           invalidateErpResources(LOGIC_KEY);
           invalidateErpResources(DECISION_TABLES_ALL_KEY);
+          broadcastAutomationChange('logic', selectedKey);
         } catch (err) {
           if (err instanceof ErpApiError && err.status === 422 && err.details) {
             const report = parseValidationReport(err.details);
@@ -208,6 +211,7 @@ export function useLogicStudioActions({
         toast.push(id ? `${noun} updated` : `${noun} created`, 'success');
         invalidateErpResources(logicTablesKey(selectedKey));
         invalidateErpResources(DECISION_TABLES_ALL_KEY);
+        broadcastAutomationChange('decision_table', id || selectedKey);
       },
       'Could not save decision table',
     );
@@ -225,6 +229,7 @@ export function useLogicStudioActions({
         invalidateErpResources(logicTablesKey(selectedKey));
         invalidateErpResources(DECISION_TABLES_ALL_KEY);
         if (isCustomRule(selectedKey)) invalidateErpResources(LOGIC_KEY);
+        broadcastAutomationChange('decision_table', table.id);
       },
       'Could not delete decision table',
     );
@@ -237,6 +242,7 @@ export function useLogicStudioActions({
         toast.push(`${key} ${enabled ? 'enabled' : 'disabled'}`, 'success');
         invalidateErpResources(SETTINGS_INFO_KEY);
         invalidateErpResources(LOGIC_KEY);
+        broadcastAutomationChange('logic', key);
       },
       'Could not update rule switch',
     );
@@ -250,6 +256,7 @@ export function useLogicStudioActions({
         setPendingRestore(null);
         toast.push('Revision restored into draft', 'success');
         invalidateErpResources(LOGIC_KEY);
+        broadcastAutomationChange('logic', selectedKey);
       },
       'Restore failed',
     );
@@ -268,6 +275,7 @@ export function useLogicStudioActions({
         setPendingLiveRestore(null);
         toast.push(`Requested live rollback to v${revision.version}`, 'success');
         invalidateErpResources(LOGIC_KEY);
+        broadcastAutomationChange('logic', selectedKey);
       },
       'Live rollback request failed',
     );

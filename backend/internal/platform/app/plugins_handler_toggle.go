@@ -17,6 +17,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	"github.com/LinearBits/linear-erp/internal/domain/events"
+	"github.com/LinearBits/linear-erp/internal/platform/changenotify"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
@@ -283,6 +284,11 @@ func (h *pluginsHandler) setPluginState(ctx context.Context, tenantID, id string
 	if c, ok := h.enabled.(*pluginkit.CachingEnablementReader); ok {
 		c.Invalidate(tenantID)
 	}
+	changenotify.Publish(ctx, h.pool, changenotify.Event{
+		Kind:     changenotify.KindModule,
+		TenantID: tenantID,
+		ID:       id,
+	})
 	// Cross-instance invalidation is best-effort, but a failure means other
 	// replicas serve stale enablement until the cache TTL — log it so the silent
 	// staleness window is observable rather than swallowed.

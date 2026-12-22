@@ -10,6 +10,11 @@ import { Sheet } from '@erp/components/Sheet';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { useErpCan } from '@erp/hooks/useErpSession';
+import {
+  broadcastAutomationChange,
+  publishWorkflow,
+  useAutomationChangeSync,
+} from '../lib/automationCatalog';
 import { WorkflowGraphError } from '../lib/errors';
 import { backendGraphToCanvas, canvasGraphToBackend } from '../lib/graph';
 import type { BackendGraph, WorkflowNode } from '../lib/types';
@@ -94,7 +99,12 @@ export function WorkflowDesigner({
   }, []);
   const [issues, setIssues] = useState<readonly WorkflowIssue[]>(doc.issues);
   const [saving, setSaving] = useState(false);
+  const [publishing, setPublishing] = useState(false);
+  const [publishedRevisionNumber, setPublishedRevisionNumber] = useState(doc.publishedRevisionNumber);
+  const [hasUnpublishedChanges, setHasUnpublishedChanges] = useState(doc.hasUnpublishedChanges);
+  const [pendingRevisionId, setPendingRevisionId] = useState(doc.pendingRevisionId);
   const [toggling, setToggling] = useState(false);
+  useAutomationChangeSync();
   const [conflict, setConflict] = useState(false);
   const [problem, setProblem] = useState<{ nodeId: string | undefined; message: string } | null>(
     null,
@@ -178,13 +188,17 @@ export function WorkflowDesigner({
       adoptVersion(saved.updatedAt);
       setIssues(saved.issues);
       setEnabled(saved.enabled);
+      setPublishedRevisionNumber(saved.publishedRevisionNumber);
+      setHasUnpublishedChanges(saved.hasUnpublishedChanges);
+      setPendingRevisionId(saved.pendingRevisionId);
       if (settled) setDirty(false);
       setProblem(null);
       invalidateErpResources(WORKFLOWS_KEY);
+      broadcastAutomationChange('workflow', doc.id);
       toast.push(
         saved.issues.length > 0
-          ? `Saved. ${issueCount(saved.issues.length)} attention.`
-          : 'Workflow saved.',
+          ? `Draft saved. ${issueCount(saved.issues.length)} attention.`
+          : 'Draft saved.',
         saved.issues.length > 0 ? 'warn' : 'success',
       );
       return true;
@@ -231,7 +245,8 @@ export function WorkflowDesigner({
         if (answer.updatedAt) adoptVersion(answer.updatedAt);
         if (answer.issues.length > 0) setIssues(answer.issues);
         invalidateErpResources(WORKFLOWS_KEY);
-        const unsaved = next && dirty ? ' It runs the last saved version until you save.' : '';
+        broadcastAutomationChange('workflow', doc.id);
+        const unsaved = next && dirty ? ' It runs the last published version until you publish.' : '';
         const attention =
           answer.issues.length > 0 ? ` ${issueCount(answer.issues.length)} attention.` : '';
         toast.push(
@@ -247,6 +262,55 @@ export function WorkflowDesigner({
     },
     [adoptVersion, afterLastWrite, dirty, doc.id, toast],
   );
+
+  const publish = useCallback(async () => {
+    if (!editable || conflict || publishing) return;
+    setPublishing(true);
+    try {
+      if (dirty) {
+        const ok = await save();
+        if (!ok) return;
+      }
+      const outcome = await publishWorkflow(doc.id);
+      const updated = outcome.workflow;
+      adoptVersion(updated.updatedAt);
+      setPublishedRevisionNumber(updated.publishedRevisionNumber);
+      setHasUnpublishedChanges(updated.hasUnpublishedChanges);
+      setPendingRevisionId(updated.pendingRevisionId);
+      setIssues(updated.issues);
+      setProblem(null);
+      invalidateErpResources(WORKFLOWS_KEY);
+      broadcastAutomationChange('workflow', doc.id);
+      if (outcome.revisionStatus === 'pending_approval') {
+        toast.push(
+          'Submitted for approval. Live runs keep using the previous version until approved.',
+          'info',
+        );
+      } else {
+        toast.push(
+          `Published version ${outcome.revisionNumber ?? updated.publishedRevisionNumber}. Live runs now use it.`,
+          'success',
+        );
+      }
+    } catch (err) {
+      if (isVersionConflict(err)) {
+        setConflict(true);
+        return;
+      }
+      const refused = rejectedIssues(err, graphRef.current.nodes.find((n) => n.type === 'trigger')?.id);
+      if (refused) {
+        setIssues(refused);
+        const first = refused.find((issue) => issue.severity === 'error' && issue.nodeId);
+        if (first?.nodeId) {
+          setProblem({ nodeId: first.nodeId, message: first.message });
+          focusStep(first.nodeId);
+        }
+      }
+      toast.push(errorMessage(err, 'Could not publish the workflow.'), 'error');
+    } finally {
+      setPublishing(false);
+    }
+  }, [adoptVersion, conflict, dirty, doc.id, editable, focusStep, graphRef, publishing, save, toast]);
 
   const closeInspector = useCallback(() => {
     select(null);
@@ -285,6 +349,10 @@ export function WorkflowDesigner({
           conflict={conflict}
           dirty={dirty}
           saving={saving}
+          publishing={publishing}
+          publishedRevisionNumber={publishedRevisionNumber}
+          hasUnpublishedChanges={hasUnpublishedChanges}
+          pendingRevisionId={pendingRevisionId}
           canSave={canSave}
           canUndo={history.canUndo}
           canRedo={history.canRedo}
@@ -298,6 +366,7 @@ export function WorkflowDesigner({
           onToggle={(next) => void toggle(next)}
           onTest={() => void testRun.start(async () => !dirty || save())}
           onSave={() => void save()}
+          onPublish={() => void publish()}
           leaveVia={leaveVia}
         />
       }
@@ -407,6 +476,8 @@ export function WorkflowDesigner({
               <StepInspector
                 key={selected.id}
                 node={selected}
+                nodes={nodes}
+                edges={edges}
                 editable={editable}
                 problem={problem?.nodeId === selected.id ? problem.message : undefined}
                 exits={nextSteps}

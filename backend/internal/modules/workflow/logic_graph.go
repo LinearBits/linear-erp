@@ -92,8 +92,10 @@ func (t logicGraphTables) DecisionTableJDM(ctx context.Context, ref string) ([]b
 func (s *Service) logicGraphEnv(ctx context.Context) nodes.Env {
 	env := s.EnvForContext(ctx)
 	env.DecisionTables = logicGraphTables{logic: s.logic}
-	// A rule never decides another rule: that could call itself forever.
+	// A rule never decides another rule or executes custom edge JS: it stays
+	// deterministic and cannot recurse forever.
 	env.Rules = nil
+	env.EdgeFunctions = nil
 	return env
 }
 

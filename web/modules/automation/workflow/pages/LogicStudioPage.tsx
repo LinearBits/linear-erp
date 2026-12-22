@@ -12,6 +12,7 @@ import { humanize } from '@erp/kit/entity';
 import { STARTER_SCENARIO } from '../decision-graph/graphEdit';
 import { gridToJdm } from '../decision-table/jdm';
 import { useTableDraft } from '../decision-table/useTableDraft';
+import { useAutomationChangeSync } from '../lib/automationCatalog';
 import { groupByModule } from '../lib/logicCatalog';
 import {
   evaluateDecisionDraft,
@@ -28,6 +29,7 @@ import { RuleCatalogGate } from './RuleCatalogGate';
 import { useLogicStudioActions } from './useLogicStudioActions';
 import { useLogicStudioReads } from './useLogicStudioReads';
 import { rowIssuesFromReport, ValidationDiagnostics } from './ValidationDiagnostics';
+import { WhereUsedPanel } from '../ui/WhereUsedPanel';
 
 type StudioTab = 'tables' | 'simulator' | 'revisions' | 'executions' | 'switches';
 const STUDIO_TABS: readonly StudioTab[] = [
@@ -62,6 +64,7 @@ export default function LogicStudioPage() {
   const tablesList = useRef<HTMLDivElement>(null);
   const newTable = useRef<HTMLButtonElement>(null);
   useFocusRescue(tablesList, { fallback: newTable });
+  useAutomationChangeSync();
 
   const {
     catalog,
@@ -240,6 +243,15 @@ export default function LogicStudioPage() {
           <ValidationDiagnostics
             report={validationReport}
             onDismiss={() => setValidationReport(null)}
+          />
+        )}
+
+        {selectedKey && (
+          <WhereUsedPanel
+            kind="rule"
+            id={selectedKey}
+            title="Where this rule is used"
+            compact
           />
         )}
 
