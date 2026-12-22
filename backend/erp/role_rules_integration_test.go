@@ -492,7 +492,7 @@ func TestSavingRoleRules(t *testing.T) {
 
 	// Everything the role editor offers is accepted (web access/lib/fieldGroups.ts, roleRules.ts).
 	var fields, never []map[string]any
-	for _, entity := range []string{"product", "productvariant", "pricehistory", "stockmovement", "landedcost", "customer", "invoice", "receipt", "vendor", "employee"} {
+	for _, entity := range []string{"product", "productvariant", "pricehistory", "stockmovement", "landedcost", "vendoritem", "customer", "invoice", "receipt", "vendor", "employee"} {
 		fields = append(fields, map[string]any{"resource": entity, "field": "notes", "access": "hidden"})
 	}
 	for _, action := range []string{"delete", "edit", "create", "approve", "export", "import", "void", "manage", "view"} {

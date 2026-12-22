@@ -9,6 +9,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -31,7 +32,8 @@ type GetSupplierPricesRequest struct {
 }
 
 // GetSupplierPricesResult has one entry for each item asked about, in order:
-// null where the supplier's list has no price for it.
+// null where the supplier's list has no price for it, and everywhere for a
+// caller whose role does not show what products cost.
 type GetSupplierPricesResult struct {
 	Prices []*plugincaps.SupplierPrice `json:"prices"`
 }
@@ -40,6 +42,9 @@ type GetSupplierPricesResult struct {
 func (s *Service) GetSupplierPrices(ctx context.Context, req GetSupplierPricesRequest) (*GetSupplierPricesResult, error) {
 	if len(req.Items) > maxSupplierPriceItems {
 		return nil, apperr.Validation("ask for at most 500 prices at a time")
+	}
+	if !plugincaps.SeesProductCost(ctx, pluginkit.AuthorizationFromRegistry(s.deps.Registry)) {
+		return &GetSupplierPricesResult{Prices: make([]*plugincaps.SupplierPrice, len(req.Items))}, nil
 	}
 	companyID := tenant.FromContext(ctx).CompanyID
 	currency := strings.ToUpper(strings.TrimSpace(req.Currency))

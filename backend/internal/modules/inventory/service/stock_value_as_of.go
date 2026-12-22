@@ -89,6 +89,9 @@ func (s *DefaultService) GetStockValueAsOf(ctx context.Context, req types.GetSto
 	if plugincaps.SeesPartOfCompany(ctx, s.auth, "") {
 		return nil, apperr.Forbidden("the stock value covers the whole company, and your role sees only part of it")
 	}
+	if s.auth != nil && !plugincaps.SeesProductCost(ctx, s.auth) {
+		return nil, plugincaps.ErrProductCostHidden
+	}
 	day, err := time.Parse(time.DateOnly, strings.TrimSpace(req.AsOf))
 	if err != nil {
 		return nil, apperr.Validation("as_of must be a date (YYYY-MM-DD)")

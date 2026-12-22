@@ -347,6 +347,8 @@ func StripReadRestrictedFields(
 		if !HasPermissionCtx(ctx, "vendorbank", ActionView) {
 			record = withoutFields(record, entitypolicy.VendorBankFields)
 		}
+	case "auditlog", "auditlogs":
+		record = readableAuditEntry(ctx, record)
 	}
 	hidden := hiddenFields(ctx, scope, entityKey, ActionView, record)
 	if hidden == nil {
