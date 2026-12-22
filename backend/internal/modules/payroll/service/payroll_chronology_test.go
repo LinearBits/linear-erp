@@ -93,3 +93,26 @@ func TestPayrollCannotRemoveInputsConsumedByLaterPeriod(t *testing.T) {
 		})
 	}
 }
+
+// Money back for expenses, paid in an off-cycle run before the first salary,
+// is not taxed and does not make its month one the employee was paid for: that
+// would spread the salary over it and withhold too little tax.
+func TestPayrollYearToDateSkipsTheDaysOfUntaxedPayItems(t *testing.T) {
+	repo := testutil.NewMockEntityRepository()
+	repo.ListFilterFunc = equalityListFilter
+	repo.Seed("Payslip", map[string]any{
+		"id": "expenses", "employee_id": "e1", "tenant_id": "t1", "company_id": "c1", "payroll_run_id": "off-cycle",
+		"period_start": "2026-01-01", "period_end": "2026-01-31", "status": "paid",
+		"base_salary": 0.0, "gross_pay": 200.0, "taxable_pay": 0.0, "one_off_taxable": 0.0, "tax_amount": 0.0,
+	})
+	period := mustPeriod(t, "2026-06-01", "2026-06-30")
+	ytd, err := payrollYearToDate(context.Background(), crud.NewCRUDPort(repo), "t1", "c1", "current", period, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	previews, _ := mustPreviews(t, []map[string]any{{"id": "e1", "salary": 4000.0, "employment_status": "active", "hire_date": "2020-01-01"}}, nil,
+		payrollInputs{decimals: 2, taxBrackets: testBrackets, ytd: ytd}, period)
+	if len(previews) != 1 || previews[0].Tax != 362.5 {
+		t.Fatalf("payslips %+v, want 362.50 of tax on the first salary of the year", previews)
+	}
+}

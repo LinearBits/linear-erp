@@ -32,6 +32,9 @@ type approvedLeave struct {
 	approved map[string]map[time.Time]string
 	paid     map[string]map[time.Time]string
 	deducted map[string]map[time.Time]deductedLeaveDay
+	// from is the first day the requests were read from. A day before it, which
+	// only a final run settled, is not known to be cancelled.
+	from time.Time
 }
 
 type deductedLeaveDay struct {
@@ -124,7 +127,7 @@ func payrollApprovedLeave(
 	from, to time.Time,
 	cal workCalendar,
 ) (approvedLeave, error) {
-	out := approvedLeave{approved: map[string]map[time.Time]string{}, paid: map[string]map[time.Time]string{}, deducted: map[string]map[time.Time]deductedLeaveDay{}}
+	out := approvedLeave{from: from, approved: map[string]map[time.Time]string{}, paid: map[string]map[time.Time]string{}, deducted: map[string]map[time.Time]deductedLeaveDay{}}
 	scoped := func(f map[string]any) map[string]any {
 		f["company_id"] = companyID
 		if tenantID != "" {
@@ -284,7 +287,7 @@ func unpaidLeaveAdjustment(emp map[string]any, fullPeriodSalary, periodBase floa
 	deducted := inputs.unpaidLeave.deducted[id]
 
 	for _, day := range sortedDays(deducted) {
-		if day.After(period.end) {
+		if day.After(period.end) || day.Before(inputs.unpaidLeave.from) {
 			continue
 		}
 		if _, still := approved[day]; still {

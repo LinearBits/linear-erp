@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"math"
 	"time"
 
 	"github.com/google/uuid"
@@ -77,7 +78,7 @@ func hourlyDaysOff(
 			paid[emp] = map[time.Time]bool{}
 		}
 		paid[emp][day] = true
-		if _, still := leave[emp][day]; !still && mapString(row, "kind") == paidDayLeave && !day.After(period.end) {
+		if _, still := leave[emp][day]; !still && mapString(row, "kind") == paidDayLeave && !day.After(period.end) && !day.Before(inputs.unpaidLeave.from) {
 			out.recover[emp] = append(out.recover[emp], paidDay{id: mapString(row, "id"), day: day, amount: amount})
 		}
 		return nil
@@ -158,7 +159,8 @@ func hourlyDaysOff(
 // recordedHours sums, per employee and day, the hours any of their
 // timesheets holds, whatever its state: a day somebody already typed in is
 // paid by that timesheet, not a second time as leave. As in pay, a manual
-// entry replaces the day's clocked one.
+// entry replaces the day's clocked one, and hours corrected after payroll paid
+// them count as they were corrected.
 func recordedHours(ctx context.Context, crudPort plugincaps.CRUDPort, scope map[string]any, employeeIDs []any, from, to time.Time) (map[string]map[time.Time]float64, error) {
 	type hours struct {
 		manual, clocked float64
@@ -200,7 +202,26 @@ func recordedHours(ctx context.Context, crudPort plugincaps.CRUDPort, scope map[
 			}
 		}
 	}
-	return out, nil
+	err = scanEmployees(ctx, crudPort, types.EntityPayrollPayItem, scope, employeeIDs, map[string]any{
+		"source_type":     types.PayItemSourceTimesheet,
+		"correction_date": map[string]any{"$gte": from.Format(time.DateOnly), "$lte": to.Format(time.DateOnly)},
+	}, func(row map[string]any) error {
+		if mapString(row, "status") == types.PayItemCancelled || mapString(row, "split_from_id") != "" {
+			return nil
+		}
+		emp := mapString(row, "employee_id")
+		day, okDay := mapDate(row, "correction_date")
+		hours, okHours := mapFloatOK(row, "correction_hours")
+		if !okDay || !okHours {
+			return fmt.Errorf("correction %s has an invalid date or hours", mapString(row, "id"))
+		}
+		if out[emp] == nil {
+			out[emp] = map[time.Time]float64{}
+		}
+		out[emp][day] = math.Round((out[emp][day]+hours)*100) / 100
+		return nil
+	})
+	return out, err
 }
 
 // salariedPeriods are the periods live payslips paid the employees a salary for.
