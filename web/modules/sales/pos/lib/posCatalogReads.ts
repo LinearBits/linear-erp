@@ -169,9 +169,7 @@ export async function loadPosProducts(input: {
           often || query ? undefined : category,
         );
         const filtered =
-          often && !query
-            ? matched.filter((p) => oftenSold.includes(String(p.id ?? '')))
-            : matched;
+          often && !query ? matched.filter((p) => oftenSold.includes(String(p.id ?? ''))) : matched;
         const start = page * pageSize;
         return {
           items: filtered.slice(start, start + pageSize),

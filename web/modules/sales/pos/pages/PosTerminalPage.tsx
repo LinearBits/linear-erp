@@ -27,11 +27,7 @@ import {
   type TerminalCashier,
 } from '../lib/terminalAuth';
 import { isLikelyOfflineError } from '../lib/offlineQueue';
-import {
-  readPosSnapshot,
-  savePosSnapshotMeta,
-  type PosSnapshotMeta,
-} from '../lib/posSnapshot';
+import { readPosSnapshot, savePosSnapshotMeta, type PosSnapshotMeta } from '../lib/posSnapshot';
 import { useFullScreen } from '../lib/useFullScreen';
 import { TerminalPerson } from '../lib/tillHold';
 import { useIdleLock } from '../lib/useIdleLock';

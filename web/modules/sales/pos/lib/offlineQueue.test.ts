@@ -368,7 +368,11 @@ describe('POS offline queue', () => {
   });
 
   it('keeps Cashier A queued sale pending when Cashier B receives 403 on a shared terminal', async () => {
-    connectPosTerminalSession({ tenantId: 'tenant-1', companyId: 'company-1' }, 'tok-a', 'cashier-a');
+    connectPosTerminalSession(
+      { tenantId: 'tenant-1', companyId: 'company-1' },
+      'tok-a',
+      'cashier-a',
+    );
     await putOfflineEntry({
       id: 'off-cashier-a',
       kind: 'sale',
@@ -384,7 +388,11 @@ describe('POS offline queue', () => {
       attempts: 1,
     });
 
-    connectPosTerminalSession({ tenantId: 'tenant-1', companyId: 'company-1' }, 'tok-b', 'cashier-b');
+    connectPosTerminalSession(
+      { tenantId: 'tenant-1', companyId: 'company-1' },
+      'tok-b',
+      'cashier-b',
+    );
     vi.spyOn(erpClient, 'callErpFunction').mockRejectedValueOnce(new ErpApiError('Forbidden', 403));
 
     const result = await syncOfflineEntries('reg-1');

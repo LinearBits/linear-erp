@@ -50,46 +50,49 @@ export function OrderBills({
   const bills = useErpResource(
     receivingOn && financeOn ? `entity:PurchaseOrder:bills:${orderId}` : null,
     async (signal) => {
-    const receipts = await collectPages(
-      (page, size) =>
-        listEntities('GoodsReceipt', {
-          page,
-          size,
-          sort: 'created_at',
-          filter: { purchase_order_id: orderId, status: 'received' },
-          fields: ['id', 'receipt_number'],
-          signal,
-        }),
-      { maxPages: Infinity },
-    );
-    const ids = receipts.items.map((r) => `bill-${String(r.id)}`);
-    const rows = ids.length
-      ? (
-          await collectPages(
-            (page, size) =>
-              listEntities('Invoice', {
-                page,
-                size,
-                filter: { id: { $in: ids } },
-                fields: ['id', 'invoice_number', 'status', 'total', 'supplier_invoice_ref'],
-                signal,
-              }),
-            { maxPages: Infinity },
-          )
-        ).items
-      : [];
-    // A draft bill its approval chain holds stays a draft until the approvers decide it.
-    const draftIds = rows
-      .filter((row) => str(row['status']) === 'draft')
-      .map((row) => String(row.id));
-    const approvals = draftIds.length
-      ? await loadPendingApprovals('supplier_bill', draftIds, signal)
-      : undefined;
-    const byId = new Map(rows.map((row) => [String(row.id), withPendingApproval(row, approvals)]));
-    return receipts.items
-      .map((receipt) => ({ receipt, bill: byId.get(`bill-${String(receipt.id)}`) }))
-      .filter((pair): pair is { receipt: ErpRecord; bill: ErpRecord } => Boolean(pair.bill));
-  });
+      const receipts = await collectPages(
+        (page, size) =>
+          listEntities('GoodsReceipt', {
+            page,
+            size,
+            sort: 'created_at',
+            filter: { purchase_order_id: orderId, status: 'received' },
+            fields: ['id', 'receipt_number'],
+            signal,
+          }),
+        { maxPages: Infinity },
+      );
+      const ids = receipts.items.map((r) => `bill-${String(r.id)}`);
+      const rows = ids.length
+        ? (
+            await collectPages(
+              (page, size) =>
+                listEntities('Invoice', {
+                  page,
+                  size,
+                  filter: { id: { $in: ids } },
+                  fields: ['id', 'invoice_number', 'status', 'total', 'supplier_invoice_ref'],
+                  signal,
+                }),
+              { maxPages: Infinity },
+            )
+          ).items
+        : [];
+      // A draft bill its approval chain holds stays a draft until the approvers decide it.
+      const draftIds = rows
+        .filter((row) => str(row['status']) === 'draft')
+        .map((row) => String(row.id));
+      const approvals = draftIds.length
+        ? await loadPendingApprovals('supplier_bill', draftIds, signal)
+        : undefined;
+      const byId = new Map(
+        rows.map((row) => [String(row.id), withPendingApproval(row, approvals)]),
+      );
+      return receipts.items
+        .map((receipt) => ({ receipt, bill: byId.get(`bill-${String(receipt.id)}`) }))
+        .filter((pair): pair is { receipt: ErpRecord; bill: ErpRecord } => Boolean(pair.bill));
+    },
+  );
   const pairs = bills.data ?? [];
   const drafts = pairs.filter(({ bill }) => str(bill['status']) === 'draft');
   // billPurchaseOrder issues every draft together, and the server refuses while any waits.

@@ -150,14 +150,10 @@ export function ReceiptView({
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border border-warn/40 bg-warnbg/40 px-3 py-2">
           <p className={cn(chromeText.xs, 'm-0 text-ink2')}>
             OFFLINE — PENDING SYNC. Give this temporary reference{' '}
-            <strong className="font-mono text-ink">{receipt.invoiceNumber || 'Pending'}</strong>.
-            It syncs automatically once connected and receives its final invoice number.
+            <strong className="font-mono text-ink">{receipt.invoiceNumber || 'Pending'}</strong>. It
+            syncs automatically once connected and receives its final invoice number.
           </p>
-          <Btn
-            size="xs"
-            variant="ghost"
-            onClick={() => window.print()}
-          >
+          <Btn size="xs" variant="ghost" onClick={() => window.print()}>
             Print offline copy
           </Btn>
         </div>

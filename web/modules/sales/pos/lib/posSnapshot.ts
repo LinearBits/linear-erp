@@ -163,7 +163,8 @@ export async function mergePosSnapshotCatalog(
     catalog: {
       products: mergeById(prev.products, partial.products),
       variants: mergeById(prev.variants, partial.variants),
-      categories: partial.categories && partial.categories.length > 0 ? partial.categories : prev.categories,
+      categories:
+        partial.categories && partial.categories.length > 0 ? partial.categories : prev.categories,
       customers: mergeById(prev.customers, partial.customers),
       syncedAt: new Date().toISOString(),
     },
@@ -220,8 +221,12 @@ export function lookupSnapshotBarcode(
   const clean = code.trim().toLowerCase();
   if (!catalog || !clean) return null;
   for (const variant of catalog.variants) {
-    const vBarcode = String(variant['barcode'] ?? '').trim().toLowerCase();
-    const vSku = String(variant['sku'] ?? '').trim().toLowerCase();
+    const vBarcode = String(variant['barcode'] ?? '')
+      .trim()
+      .toLowerCase();
+    const vSku = String(variant['sku'] ?? '')
+      .trim()
+      .toLowerCase();
     if (vBarcode === clean || vSku === clean) {
       const product = catalog.products.find(
         (p) => String(p.id ?? '') === String(variant['product_id'] ?? ''),
@@ -230,8 +235,12 @@ export function lookupSnapshotBarcode(
     }
   }
   for (const product of catalog.products) {
-    const barcode = String(product['barcode'] ?? '').trim().toLowerCase();
-    const sku = String(product['sku'] ?? '').trim().toLowerCase();
+    const barcode = String(product['barcode'] ?? '')
+      .trim()
+      .toLowerCase();
+    const sku = String(product['sku'] ?? '')
+      .trim()
+      .toLowerCase();
     if (barcode === clean || sku === clean) return { product, variant: null };
   }
   return null;
@@ -245,8 +254,16 @@ const OFFLINE_RECEIPT_SEQ_PREFIX = 'linearbits:pos:offline-receipt-seq:';
  * and remain traceable until the server assigns its canonical invoice number.
  */
 export function nextOfflineReceiptNumber(registerId: string, idempotencyKey: string): string {
-  const regShort = registerId.replace(/[^a-zA-Z0-9]/g, '').slice(0, 4).toUpperCase() || 'POS';
-  const keyShort = idempotencyKey.replace(/[^a-zA-Z0-9]/g, '').slice(-4).toUpperCase() || '0000';
+  const regShort =
+    registerId
+      .replace(/[^a-zA-Z0-9]/g, '')
+      .slice(0, 4)
+      .toUpperCase() || 'POS';
+  const keyShort =
+    idempotencyKey
+      .replace(/[^a-zA-Z0-9]/g, '')
+      .slice(-4)
+      .toUpperCase() || '0000';
   let seq = 1;
   try {
     const storageKey = `${OFFLINE_RECEIPT_SEQ_PREFIX}${registerId}`;

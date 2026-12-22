@@ -86,9 +86,11 @@ export function usePosPwaInstall() {
         // Ignore malformed URLs.
       }
     };
-    document.querySelectorAll('script[src],link[rel="modulepreload"][href],link[rel="stylesheet"][href]').forEach((el) => {
-      collect(el.getAttribute('src') ?? el.getAttribute('href'));
-    });
+    document
+      .querySelectorAll('script[src],link[rel="modulepreload"][href],link[rel="stylesheet"][href]')
+      .forEach((el) => {
+        collect(el.getAttribute('src') ?? el.getAttribute('href'));
+      });
     const timer = window.setTimeout(() => {
       void (async () => {
         try {

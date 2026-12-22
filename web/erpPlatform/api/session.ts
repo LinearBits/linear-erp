@@ -29,7 +29,9 @@ const PERSONAL_SENTINEL = '__personal__';
 const POS_TERMINAL_OWNER = '__pos_terminal__';
 
 function isPosTerminalOwner(value: string | null): boolean {
-  return value === POS_TERMINAL_OWNER || (value !== null && value.startsWith(`${POS_TERMINAL_OWNER}:`));
+  return (
+    value === POS_TERMINAL_OWNER || (value !== null && value.startsWith(`${POS_TERMINAL_OWNER}:`))
+  );
 }
 
 let state: ErpSessionState = { status: 'idle' };
