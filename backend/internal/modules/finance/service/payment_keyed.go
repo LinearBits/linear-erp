@@ -97,7 +97,13 @@ func (p keyedPayments) recorded(ctx context.Context, id string, data map[string]
 	if err != nil {
 		return nil, fmt.Errorf("load payment: %w", err)
 	}
-	if !samePaymentRequest(stored, data) {
+	same := samePaymentRequest(stored, data)
+	if same {
+		if same, err = namesAccount(ctx, p.Repo(), crud.Stringify(data["payment_account_id"]), crud.Stringify(stored["payment_account_id"])); err != nil {
+			return nil, err
+		}
+	}
+	if !same {
 		return nil, apperr.Conflict("idempotency_key already belongs to a different payment")
 	}
 	return stored, nil

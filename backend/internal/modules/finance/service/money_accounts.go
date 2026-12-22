@@ -111,3 +111,23 @@ func (s *DefaultService) normalizePaymentAccount(ctx context.Context, data map[s
 	data["payment_account_id"] = crud.Stringify(account["id"])
 	return nil
 }
+
+// namesAccount reports whether a request that is sent again names the account
+// its first attempt was recorded on: by id or code, or not at all.
+func namesAccount(ctx context.Context, repo accountReader, ref, accountID string) (bool, error) {
+	if ref = strings.TrimSpace(ref); ref == "" || ref == accountID {
+		return true, nil
+	}
+	if accountID == "" {
+		return false, nil
+	}
+	account, err := repo.Get(ctx, "Account", accountID)
+	if err != nil {
+		return false, fmt.Errorf("load account: %w", err)
+	}
+	return crud.Stringify(account["account_code"]) == ref, nil
+}
+
+type accountReader interface {
+	Get(ctx context.Context, entity, id string) (map[string]any, error)
+}

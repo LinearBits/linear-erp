@@ -60,6 +60,24 @@ func TestPaymentNamesItsMoneyAccount(t *testing.T) {
 		}
 	}
 
+	keyed := func(account any) (map[string]any, error) {
+		return pay(map[string]any{"payment_type": "receipt", "customer_id": customer, "amount": 25.0, "payment_method": "bank_transfer",
+			"payment_account_id": account, "idempotency_key": "receipt-1"})
+	}
+	first, err := keyed("1015")
+	f.must("receipt with a key", err)
+	again, err := keyed(savings)
+	f.must("the same receipt sent again", err)
+	if again["id"] != first["id"] {
+		t.Fatalf("the receipt sent again is %v, want %v", again["id"], first["id"])
+	}
+	if _, err := keyed("1010"); !apperr.IsConflict(err) {
+		t.Fatalf("the same key into another account: %v", err)
+	}
+	f.wantBalance("a receipt sent three times", "1015", 125)
+	_, err = f.fin.VoidPaymentAccounting(f.ctx, financetypes.VoidPaymentAccountingRequest{PaymentID: crud.Stringify(first["id"]), Reason: "a test of the key"})
+	f.must("void the keyed receipt", err)
+
 	id := crud.Stringify(named["id"])
 	if _, err := f.fin.Payments().Update(f.ctx, id, map[string]any{"payment_account_id": f.account("1010")}); !apperr.IsConflict(err) {
 		t.Fatalf("moving a posted payment to another account: %v", err)
@@ -103,6 +121,10 @@ func TestTransferFundsAndVoid(t *testing.T) {
 	req["amount"] = 201
 	if err := f.call(f.ctx, "transferFunds", req, nil); !apperr.IsConflict(err) {
 		t.Fatalf("the key of another transfer: %v", err)
+	}
+	req["amount"], req["to_account_id"] = 200, "1000"
+	if err := f.call(f.ctx, "transferFunds", req, nil); !apperr.IsConflict(err) {
+		t.Fatalf("the key of a transfer into another account: %v", err)
 	}
 
 	// The list a person reads: the transfer is there, for this company only.

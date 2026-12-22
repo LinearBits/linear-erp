@@ -161,7 +161,16 @@ func (s *DefaultService) recordFundTransfer(ctx context.Context, tenantID, compa
 		return nil, fmt.Errorf("load transfer: %w", err)
 	}
 	if existing != nil {
-		if !in.sameAs(existing) {
+		same := in.sameAs(existing)
+		for _, a := range [][2]string{{in.from, existing.FromAccountID}, {in.to, existing.ToAccountID}} {
+			if !same {
+				break
+			}
+			if same, err = namesAccount(ctx, s.Repo(), a[0], a[1]); err != nil {
+				return nil, err
+			}
+		}
+		if !same {
 			return nil, apperr.Conflict("idempotency_key already belongs to a different transfer")
 		}
 		existing.AlreadyRecorded = true
