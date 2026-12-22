@@ -30,7 +30,8 @@ vi.mock('@erp/platform/bridgeApi', () => ({
   fetchErpHostContext: (...args: unknown[]) => fetchErpHostContext(...args),
 }));
 
-vi.mock('@erp-platform/api/session', () => ({
+vi.mock('@erp-platform/api/session', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@erp-platform/api/session')>()),
   connectPosTerminalSession: (...args: unknown[]) => connectPosTerminalSession(...args),
   clearPosTerminalSession: (...args: unknown[]) => clearPosTerminalSession(...args),
   updatePosTerminalBearerToken: (...args: unknown[]) => updatePosTerminalBearerToken(...args),
@@ -47,6 +48,11 @@ vi.mock('../lib/posApi', () => ({
 
 vi.mock('../components/GiftCardSale', () => ({
   useOnline: () => true,
+}));
+
+vi.mock('../lib/posCatalogReads', () => ({
+  CATALOG_REFRESH_MS: 1_800_000,
+  downloadPosCatalog: vi.fn(async () => undefined),
 }));
 
 vi.mock('../lib/usePosPwaInstall', () => ({
@@ -72,6 +78,7 @@ vi.mock('@linearbits/sdk/ui', async () => {
 });
 
 import { ErpApiError } from '@erp-platform/api/http';
+import { memoryIndexedDb } from '../lib/memoryIndexedDb.testkit';
 import PosTerminalPage from './PosTerminalPage';
 
 beforeEach(() => {
@@ -308,5 +315,93 @@ describe('PosTerminalPage', () => {
     fetchTerminalCashiers.mockRejectedValueOnce(new ErpApiError('device revoked', 401));
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
     expect(await screen.findByPlaceholderText('1234 5678')).toBeTruthy();
+  });
+
+  describe('started again with no connection', () => {
+    const till = {
+      deviceId: 'dev-1',
+      registerId: 'reg-dt-1',
+      registerName: 'Downtown Till 1',
+      warehouseId: 'wh',
+      tenantId: 't-1',
+      companyId: 'c-1',
+      expiresAt: 1,
+    };
+    const dana = {
+      userId: 'u-dana',
+      employeeId: 'e',
+      fullName: 'Dana',
+      roleTier: 'cashier',
+      role: 'cashier',
+      roleName: '',
+      badgeIds: [],
+    };
+    const signIn = {
+      sessionToken: 'jwt-dana',
+      expiresAt: 1,
+      userId: 'u-dana',
+      employeeId: 'e',
+      roleTier: 'cashier',
+      registerId: 'reg-dt-1',
+      companyId: 'c-1',
+      permissions: null,
+    };
+    const down = () => new ErpApiError('no server', 0);
+    const enterPin = async (pin: string) => {
+      fireEvent.change(await screen.findByLabelText('PIN'), { target: { value: pin } });
+      fireEvent.click(screen.getByRole('button', { name: /unlock/i }));
+    };
+
+    beforeEach(async () => {
+      const idb = memoryIndexedDb();
+      vi.stubGlobal('indexedDB', idb.indexedDB);
+      vi.stubGlobal('IDBKeyRange', idb.IDBKeyRange);
+      window.localStorage.clear();
+      cashierLogout.mockResolvedValue(undefined);
+      // One morning with a connection: paired, and Dana unlocked it.
+      verifyTerminal.mockResolvedValueOnce(till);
+      fetchTerminalCashiers.mockResolvedValueOnce([dana]);
+      cashierPinLogin.mockResolvedValueOnce(signIn);
+      const first = render(<PosTerminalPage />);
+      await enterPin('4821');
+      await screen.findByTestId('mock-sell-page');
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 400)));
+      first.unmount();
+      vi.clearAllMocks();
+      verifyTerminal.mockRejectedValue(down());
+      fetchTerminalCashiers.mockRejectedValue(down());
+      cashierPinLogin.mockRejectedValue(down());
+    });
+
+    it('opens for her PIN, then signs her in without a break once the server answers', async () => {
+      render(<PosTerminalPage />);
+      await enterPin('0000');
+      expect(await screen.findByText(/That PIN is not right/)).toBeTruthy();
+      expect(screen.queryByTestId('mock-sell-page')).toBeNull();
+      await enterPin('4821');
+      expect(await screen.findByTestId('mock-sell-page')).toBeTruthy();
+      expect(connectPosTerminalSession).toHaveBeenLastCalledWith(
+        { tenantId: 't-1', companyId: 'c-1' },
+        '',
+        'u-dana',
+      );
+
+      cashierPinLogin.mockResolvedValue({ ...signIn, sessionToken: 'jwt-back' });
+      fetchTerminalCashiers.mockResolvedValue([dana]);
+      await act(async () => void window.dispatchEvent(new Event('online')));
+      await waitFor(() => expect(updatePosTerminalBearerToken).toHaveBeenCalledWith('jwt-back'));
+      expect(cashierPinLogin).toHaveBeenLastCalledWith({ pin: '4821', userId: 'u-dana' });
+      expect(screen.getByTestId('mock-sell-page')).toBeTruthy();
+    });
+
+    it('locks when the server no longer takes the PIN', async () => {
+      render(<PosTerminalPage />);
+      await enterPin('4821');
+      await screen.findByTestId('mock-sell-page');
+      cashierPinLogin.mockRejectedValue(new ErpApiError('wrong pin', 401));
+      await act(async () => void window.dispatchEvent(new Event('online')));
+      await waitFor(() => expect(screen.queryByTestId('mock-sell-page')).toBeNull());
+      expect(toastPush).toHaveBeenCalledWith(expect.stringMatching(/PIN again/), 'warn');
+    });
   });
 });

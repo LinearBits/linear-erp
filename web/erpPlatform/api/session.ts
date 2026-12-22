@@ -29,7 +29,9 @@ const PERSONAL_SENTINEL = '__personal__';
 const POS_TERMINAL_OWNER = '__pos_terminal__';
 
 function isPosTerminalOwner(value: string | null): boolean {
-  return value === POS_TERMINAL_OWNER || (value !== null && value.startsWith(`${POS_TERMINAL_OWNER}:`));
+  return (
+    value === POS_TERMINAL_OWNER || (value !== null && value.startsWith(`${POS_TERMINAL_OWNER}:`))
+  );
 }
 
 let state: ErpSessionState = { status: 'idle' };
@@ -132,7 +134,8 @@ export function resetErpSession(): void {
  * on a paired shop device (without requiring a LinearBits back-office login).
  * Passing `cashierId` scopes offline queue ownership per cashier so another
  * cashier unlocking the same shared till cannot turn their queued sale into a
- * permanent conflict.
+ * permanent conflict. An empty token is a till unlocked with no connection:
+ * nothing is sent until `updatePosTerminalBearerToken` brings a real one.
  */
 export function connectPosTerminalSession(
   selection: ErpWorkspaceSelection,
@@ -165,6 +168,16 @@ export function clearPosTerminalSession(): void {
   if (isPosTerminalOwner(owner)) {
     resetErpSession();
   }
+}
+
+/** Whether this tab is a paired till with a cashier on it. */
+export function isTerminalSession(): boolean {
+  return state.status === 'ready' && isPosTerminalOwner(owner);
+}
+
+/** A till unlocked with no connection has not signed in with the server yet. */
+export function terminalAwaitsSignIn(): boolean {
+  return isTerminalSession() && !terminalBearerToken;
 }
 
 /** Returns the active POS terminal cashier bearer token, or null in back-office mode. */

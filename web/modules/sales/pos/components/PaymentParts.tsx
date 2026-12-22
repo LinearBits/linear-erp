@@ -4,8 +4,10 @@ import { Btn, chromeText, cn, Field, TextInput } from '@linearbits/sdk/ui';
 import { formatMoney } from '@erp/kit/format';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { Segments } from '@erp/components/Segments';
+import { useErpCompany } from '@erp/hooks/useErpSession';
 import { parseAmount, roundMoney } from '../lib/checkout';
 import { lineQuantityLabel } from '../lib/measured';
+import { printOfflineReceipt } from '../lib/offlineReceipt';
 import { verifyGiftCard, type VerifiedGiftCard } from '../lib/posApi';
 import type { TenderEntry } from '../lib/tender';
 import { PrintedReceipt } from './PrintedReceipt';
@@ -97,6 +99,34 @@ function Row({
   );
 }
 
+function OfflineCopyButton({
+  receipt,
+  currency,
+}: {
+  readonly receipt: SaleReceipt;
+  readonly currency: string;
+}) {
+  const company = useErpCompany();
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <>
+      <Btn
+        size="xs"
+        variant="ghost"
+        onClick={() => {
+          setError(null);
+          void printOfflineReceipt(receipt, company, currency).catch((err: unknown) =>
+            setError(errorText(err, 'The receipt did not print.')),
+          );
+        }}
+      >
+        Print offline copy
+      </Btn>
+      {error && <ErpFormError>{error}</ErpFormError>}
+    </>
+  );
+}
+
 /** The booked sale: what was bought, how it was paid, the change, and the printed copy. */
 export function ReceiptView({
   receipt,
@@ -150,16 +180,10 @@ export function ReceiptView({
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border border-warn/40 bg-warnbg/40 px-3 py-2">
           <p className={cn(chromeText.xs, 'm-0 text-ink2')}>
             OFFLINE — PENDING SYNC. Give this temporary reference{' '}
-            <strong className="font-mono text-ink">{receipt.invoiceNumber || 'Pending'}</strong>.
-            It syncs automatically once connected and receives its final invoice number.
+            <strong className="font-mono text-ink">{receipt.invoiceNumber || 'Pending'}</strong>. It
+            syncs automatically once connected and receives its final invoice number.
           </p>
-          <Btn
-            size="xs"
-            variant="ghost"
-            onClick={() => window.print()}
-          >
-            Print offline copy
-          </Btn>
+          <OfflineCopyButton receipt={receipt} currency={currency} />
         </div>
       )}
       {extra}

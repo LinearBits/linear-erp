@@ -1,9 +1,11 @@
 import type { EntityRecord, PermissionMap } from '@linearbits/sdk';
 import { ErpApiError, sendForm, sendJson, unwrapData, type HttpOptions } from './http';
+import { keptFunction, keptRead } from './terminalReads';
 import {
   currentSelection,
   currentSessionSeq,
   currentTerminalBearerToken,
+  terminalAwaitsSignIn,
   type ErpWorkspaceSelection,
 } from './session';
 
@@ -44,6 +46,10 @@ async function sendErp<T>(
   selection: ErpWorkspaceSelection | null,
   options: ErpRequestOptions,
 ): Promise<T> {
+  // Sent without a sign-in the server would refuse it, and the till would lock.
+  if (terminalAwaitsSignIn()) {
+    throw new ErpApiError('The till is not connected yet. It tries again by itself.', 0);
+  }
   const { read, idempotencyKey, ...http } = options;
   const method = http.method ?? (http.body === undefined ? 'GET' : 'POST');
   const key = WRITE_METHODS.has(method) && !read ? idempotencyKey || newIdempotencyKey() : null;
@@ -433,14 +439,16 @@ export async function callErpFunction<T>(
   signal?: AbortSignal,
   options: { readonly keepalive?: boolean | undefined } = {},
 ): Promise<T> {
-  return unwrapData<T>(
-    await erpRequest(`/api/v1/functions/${encodeURIComponent(name)}`, {
-      method: 'POST',
-      body: payload,
-      signal,
-      ...(options.keepalive ? { keepalive: true } : {}),
-    }),
-  );
+  const call = async () =>
+    unwrapData<T>(
+      await erpRequest(`/api/v1/functions/${encodeURIComponent(name)}`, {
+        method: 'POST',
+        body: payload,
+        signal,
+        ...(options.keepalive ? { keepalive: true } : {}),
+      }),
+    );
+  return keptFunction(name) ? keptRead(`${name}:${JSON.stringify(payload)}`, call) : call();
 }
 
 /* ── Bootstrap (`/api/v1/bootstrap/context`) ───────────────────────────── */
@@ -484,8 +492,10 @@ function asText(value: unknown): string | undefined {
 }
 
 export async function fetchErpBootstrap(signal?: AbortSignal): Promise<ErpBootstrap> {
-  const raw = unwrapData<Record<string, unknown> | null>(
-    await erpRequest('/api/v1/bootstrap/context', { signal, query: { surface: 'tenant' } }),
+  const raw = await keptRead('bootstrap', async () =>
+    unwrapData<Record<string, unknown> | null>(
+      await erpRequest('/api/v1/bootstrap/context', { signal, query: { surface: 'tenant' } }),
+    ),
   );
   const enabled = new Set<string>();
   const plugins = raw?.['plugins'];

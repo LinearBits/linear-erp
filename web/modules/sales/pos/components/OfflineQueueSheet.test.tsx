@@ -28,6 +28,19 @@ vi.mock('../lib/posResolutionApi', () => ({
   discardOfflineSale: queue.discardOfflineSale,
   resolveOfflineReturn: queue.resolveOfflineReturn,
 }));
+vi.mock('./ManagerApproval', () => ({
+  ManagerApproval: ({
+    need,
+    onApproved,
+  }: {
+    need: { action: string; resourceId: string; amount: number };
+    onApproved: (token: string) => void;
+  }) => (
+    <button type="button" onClick={() => onApproved('manager-token')}>
+      {`Manager: ${need.action} ${need.resourceId} ${need.amount}`}
+    </button>
+  ),
+}));
 vi.mock('@erp-platform/api/useErpResource', () => ({ invalidateErpResources: vi.fn() }));
 vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@linearbits/sdk/ui')>()),
@@ -122,8 +135,31 @@ describe('OfflineQueueSheet resolution', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Approve retry' }));
     await settle();
+    expect(queue.resolveOfflineReturn).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Manager: resolve_offline_return key-return 20' }),
+    );
+    await settle();
     expect(queue.resolveOfflineReturn).toHaveBeenCalledWith(
-      expect.objectContaining({ action: 'retry', reason: 'Price changed while offline' }),
+      expect.objectContaining({
+        action: 'retry',
+        reason: 'Price changed while offline',
+        approvalToken: 'manager-token',
+      }),
+    );
+  });
+
+  it('discards a sale with the approval of a manager, bound to that sale', async () => {
+    const reason = await openResolution('sale');
+    fireEvent.change(reason, { target: { value: 'Rung again' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Discard entry' }));
+    expect(queue.discardOfflineSale).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Manager: discard_offline_sale key-sale 20' }),
+    );
+    await settle();
+    expect(queue.discardOfflineSale).toHaveBeenCalledWith(
+      expect.objectContaining({ approvalToken: 'manager-token', amount: 20, reason: 'Rung again' }),
     );
   });
 
@@ -131,6 +167,7 @@ describe('OfflineQueueSheet resolution', () => {
     const reason = await openResolution('return');
     fireEvent.change(reason, { target: { value: 'Price changed while offline' } });
     fireEvent.click(screen.getByRole('button', { name: 'Approve retry' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Manager: / }));
     await settle();
     await act(async () => {
       await new Promise((resolve) => window.requestAnimationFrame(resolve));

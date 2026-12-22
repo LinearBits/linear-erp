@@ -4,6 +4,7 @@ import { Btn, chromeText, cn, EmptyState, Field, focusRing, TextInput } from '@l
 import { ErpApiError } from '@erp-platform/api/http';
 import { LoadFailed, Monogram } from '@erp/components/CommerceBlocks';
 import { errorText } from '../lib/errors';
+import { isLikelyOfflineError } from '../lib/offlineQueue';
 import { createWedgeDetector } from '../lib/scanner';
 import { cashierPinLogin, type CashierSignIn, type TerminalCashier } from '../lib/terminalAuth';
 import { terminalRoleName } from '../lib/tillStaff';
@@ -36,13 +37,22 @@ export function TerminalLock({
   problem,
   onRefresh,
   onSignedIn,
+  offlineUnlock,
 }: {
   readonly register: string;
   readonly cashiers: readonly TerminalCashier[];
   readonly loading: boolean;
   readonly problem: string | null;
   readonly onRefresh: () => void;
-  readonly onSignedIn: (signIn: CashierSignIn, name: string) => void;
+  readonly onSignedIn: (signIn: CashierSignIn, name: string, pin: string) => void;
+  /** Checks the PIN on this device when the server cannot be reached. */
+  readonly offlineUnlock?:
+    | ((input: {
+        readonly pin: string;
+        readonly userId?: string | undefined;
+        readonly badgeId?: string | undefined;
+      }) => Promise<CashierSignIn>)
+    | undefined;
 }) {
   const [picked, setPicked] = useState('');
   const [badge, setBadge] = useState('');
@@ -106,13 +116,18 @@ export function TerminalLock({
     setBusy(true);
     setRefused(null);
     try {
-      const result = await cashierPinLogin({
+      const input = {
         pin,
         ...(badge.trim() ? { badgeId: badge.trim() } : { userId: person?.userId }),
+      };
+      const result = await cashierPinLogin(input).catch((err: unknown) => {
+        if (offlineUnlock && isLikelyOfflineError(err)) return offlineUnlock(input);
+        throw err;
       });
       onSignedIn(
         result,
         cashiers.find((c) => c.userId === result.userId)?.fullName ?? person?.fullName ?? 'Cashier',
+        pin,
       );
     } catch (err) {
       setRefused(signInProblem(err));

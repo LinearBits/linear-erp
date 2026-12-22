@@ -166,10 +166,36 @@ export function useScanToSale({
             companyId: sel.companyId ?? '',
             registerId: 'shared',
           });
-          const hit = lookupSnapshotBarcode(snap?.catalog, code);
-          if (hit && isCurrent()) {
-            onItem({ product: hit.product, variant: hit.variant });
-            toast.push(`Offline match: ${pickRecordLabel(hit.variant ?? hit.product)}`, 'info');
+          if (!isCurrent()) return true;
+          const catalog = snap?.catalog;
+          const scale = parseScaleBarcode(code);
+          const exact = lookupSnapshotBarcode(catalog, code);
+          const hit =
+            exact ??
+            (scale &&
+              (lookupSnapshotBarcode(catalog, scale.blank) ??
+                lookupSnapshotBarcode(catalog, scale.plu)));
+          if (hit) {
+            const name = pickRecordLabel(hit.variant ?? hit.product);
+            if (!hit.variant && catalog?.variants.some((v) => v['product_id'] === hit.product.id)) {
+              if (quietMiss()) return false;
+              toast.push(`${name} has variants: scan the variant, or pick it in the list.`, 'warn');
+              return true;
+            }
+            const quantity =
+              exact || !scale
+                ? undefined
+                : kgIn(measuredUnit(hit.product['unit_of_measure']), scale.weightKg);
+            onItem({
+              product: hit.product,
+              variant: hit.variant,
+              ...(quantity === undefined ? {} : { quantity }),
+            });
+            return true;
+          }
+          if (catalog?.completeAt) {
+            if (quietMiss()) return false;
+            toast.push(`Nothing has the code ${code}.`, 'warn');
             return true;
           }
         }

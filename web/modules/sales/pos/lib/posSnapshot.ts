@@ -46,6 +46,8 @@ export interface PosSnapshotCatalog {
   readonly categories: readonly ErpRecord[];
   readonly customers: readonly ErpRecord[];
   readonly syncedAt: string;
+  /** When the whole catalog was last read, rather than the pages the till happened to show. */
+  readonly completeAt?: string | undefined;
 }
 
 interface StoredSnapshot {
@@ -103,17 +105,29 @@ async function readRecord(key: string): Promise<StoredSnapshot | null> {
   return memoryFallback.get(key) ?? null;
 }
 
-async function writeRecord(record: StoredSnapshot): Promise<void> {
-  memoryFallback.set(record.key, record);
+/** Reads, changes and writes one record in a single transaction, so two updates never lose each other. */
+async function updateRecord(
+  key: string,
+  change: (existing: StoredSnapshot) => StoredSnapshot,
+): Promise<void> {
+  memoryFallback.set(key, change(memoryFallback.get(key) ?? { key }));
   if (!hasIdb()) return;
   let db: IDBDatabase | undefined;
   try {
-    db = await openSnapshotDb();
+    const opened = await openSnapshotDb();
+    db = opened;
     await new Promise<void>((resolve, reject) => {
-      const tx = db!.transaction(STORE, 'readwrite');
-      tx.objectStore(STORE).put(record);
+      const tx = opened.transaction(STORE, 'readwrite');
+      const store = tx.objectStore(STORE);
+      const read = store.get(key);
+      read.onsuccess = () => {
+        const next = change((read.result as StoredSnapshot | undefined) ?? { key });
+        store.put(next);
+        memoryFallback.set(key, next);
+      };
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error ?? new Error('Failed to write POS snapshot.'));
+      tx.onabort = () => reject(tx.error ?? new Error('POS snapshot write was interrupted.'));
     });
   } catch {
     // Best-effort cache; keep the in-memory copy and never block live sales.
@@ -126,48 +140,64 @@ export async function savePosSnapshotMeta(
   scope: PosSnapshotKey,
   meta: PosSnapshotMeta,
 ): Promise<void> {
-  const key = scopeKey(scope);
-  const existing = (await readRecord(key)) ?? { key };
-  await writeRecord({ ...existing, key, meta });
+  await updateRecord(scopeKey(scope), (existing) => ({ ...existing, meta }));
 }
 
+const EMPTY_CATALOG: PosSnapshotCatalog = {
+  products: [],
+  variants: [],
+  categories: [],
+  customers: [],
+  syncedAt: '',
+};
+
+function mergeById(
+  base: readonly ErpRecord[],
+  incoming: readonly ErpRecord[] | undefined,
+): readonly ErpRecord[] {
+  if (!incoming || incoming.length === 0) return base;
+  const map = new Map<string, ErpRecord>();
+  for (const row of [...base, ...incoming]) {
+    const id = String(row.id ?? '');
+    if (id) map.set(id, row);
+  }
+  return [...map.values()];
+}
+
+/** Adds what a screen just read to what is kept. */
 export async function mergePosSnapshotCatalog(
   scope: PosSnapshotKey,
-  partial: Partial<Omit<PosSnapshotCatalog, 'syncedAt'>>,
+  partial: Partial<Omit<PosSnapshotCatalog, 'syncedAt' | 'completeAt'>>,
 ): Promise<void> {
-  const key = scopeKey(scope);
-  const existing = (await readRecord(key)) ?? { key };
-  const prev = existing.catalog ?? {
-    products: [],
-    variants: [],
-    categories: [],
-    customers: [],
-    syncedAt: '',
-  };
-  const mergeById = (base: readonly ErpRecord[], incoming?: readonly ErpRecord[]) => {
-    if (!incoming || incoming.length === 0) return base;
-    const map = new Map<string, ErpRecord>();
-    for (const row of base) {
-      const id = String(row.id ?? '');
-      if (id) map.set(id, row);
-    }
-    for (const row of incoming) {
-      const id = String(row.id ?? '');
-      if (id) map.set(id, row);
-    }
-    return [...map.values()];
-  };
-  await writeRecord({
-    ...existing,
-    key,
-    catalog: {
-      products: mergeById(prev.products, partial.products),
-      variants: mergeById(prev.variants, partial.variants),
-      categories: partial.categories && partial.categories.length > 0 ? partial.categories : prev.categories,
-      customers: mergeById(prev.customers, partial.customers),
-      syncedAt: new Date().toISOString(),
-    },
+  await updateRecord(scopeKey(scope), (existing) => {
+    const prev = existing.catalog ?? EMPTY_CATALOG;
+    return {
+      ...existing,
+      catalog: {
+        ...prev,
+        products: mergeById(prev.products, partial.products),
+        variants: mergeById(prev.variants, partial.variants),
+        categories:
+          partial.categories && partial.categories.length > 0
+            ? partial.categories
+            : prev.categories,
+        customers: mergeById(prev.customers, partial.customers),
+        syncedAt: new Date().toISOString(),
+      },
+    };
   });
+}
+
+/** Swaps in a catalog read whole, so what the shop stopped selling goes too. */
+export async function replacePosSnapshotCatalog(
+  scope: PosSnapshotKey,
+  whole: Pick<PosSnapshotCatalog, 'products' | 'variants' | 'categories'>,
+): Promise<void> {
+  const now = new Date().toISOString();
+  await updateRecord(scopeKey(scope), (existing) => ({
+    ...existing,
+    catalog: { ...(existing.catalog ?? EMPTY_CATALOG), ...whole, syncedAt: now, completeAt: now },
+  }));
 }
 
 export async function readPosSnapshot(scope: PosSnapshotKey): Promise<StoredSnapshot | null> {
@@ -194,45 +224,64 @@ export async function clearPosSnapshot(scope: PosSnapshotKey): Promise<void> {
   }
 }
 
+/** Every code printed on a product or variant that a scan may read. */
+function barcodesOf(row: ErpRecord): string[] {
+  const more = row['barcodes'];
+  return [row['barcode'], row['ean'], row['upc'], ...(Array.isArray(more) ? more : [])]
+    .map((code) =>
+      String(code ?? '')
+        .trim()
+        .toLowerCase(),
+    )
+    .filter(Boolean);
+}
+
+const lower = (value: unknown): string =>
+  String(value ?? '')
+    .trim()
+    .toLowerCase();
+
 export function searchSnapshotProducts(
   catalog: PosSnapshotCatalog | undefined,
   query: string,
   categoryId?: string,
 ): ErpRecord[] {
   if (!catalog) return [];
-  const q = query.trim().toLowerCase();
+  const q = lower(query);
   const cat = categoryId?.trim() ?? '';
-  return catalog.products.filter((product) => {
-    if (product['available_in_pos'] === false) return false;
-    if (cat && String(product['category_id'] ?? '') !== cat) return false;
-    if (!q) return true;
-    const name = String(product['name'] ?? '').toLowerCase();
-    const sku = String(product['sku'] ?? '').toLowerCase();
-    const barcode = String(product['barcode'] ?? '').toLowerCase();
-    return name.includes(q) || sku.includes(q) || barcode.includes(q);
-  });
+  return catalog.products
+    .filter((product) => {
+      if (product['available_in_pos'] === false) return false;
+      if (cat && String(product['category_id'] ?? '') !== cat) return false;
+      if (!q) return true;
+      return (
+        lower(product['name']).includes(q) ||
+        lower(product['sku']).includes(q) ||
+        barcodesOf(product).some((code) => code.includes(q))
+      );
+    })
+    .sort((a, b) => String(a['name'] ?? '').localeCompare(String(b['name'] ?? '')));
 }
 
+/** What a code names, in the server's order: a barcode, then a SKU or scale number. */
 export function lookupSnapshotBarcode(
   catalog: PosSnapshotCatalog | undefined,
   code: string,
 ): { readonly product: ErpRecord; readonly variant: ErpRecord | null } | null {
-  const clean = code.trim().toLowerCase();
+  const clean = lower(code);
   if (!catalog || !clean) return null;
-  for (const variant of catalog.variants) {
-    const vBarcode = String(variant['barcode'] ?? '').trim().toLowerCase();
-    const vSku = String(variant['sku'] ?? '').trim().toLowerCase();
-    if (vBarcode === clean || vSku === clean) {
-      const product = catalog.products.find(
-        (p) => String(p.id ?? '') === String(variant['product_id'] ?? ''),
-      );
+  const parentOf = (variant: ErpRecord) =>
+    catalog.products.find((p) => String(p.id ?? '') === String(variant['product_id'] ?? ''));
+  const named = (row: ErpRecord) =>
+    lower(row['sku']) === clean ||
+    (row['scale_number'] != null && lower(row['scale_number']) === clean);
+  for (const matches of [(row: ErpRecord) => barcodesOf(row).includes(clean), named]) {
+    for (const variant of catalog.variants) {
+      const product = matches(variant) ? parentOf(variant) : undefined;
       if (product) return { product, variant };
     }
-  }
-  for (const product of catalog.products) {
-    const barcode = String(product['barcode'] ?? '').trim().toLowerCase();
-    const sku = String(product['sku'] ?? '').trim().toLowerCase();
-    if (barcode === clean || sku === clean) return { product, variant: null };
+    const product = catalog.products.find(matches);
+    if (product) return { product, variant: null };
   }
   return null;
 }
@@ -245,8 +294,16 @@ const OFFLINE_RECEIPT_SEQ_PREFIX = 'linearbits:pos:offline-receipt-seq:';
  * and remain traceable until the server assigns its canonical invoice number.
  */
 export function nextOfflineReceiptNumber(registerId: string, idempotencyKey: string): string {
-  const regShort = registerId.replace(/[^a-zA-Z0-9]/g, '').slice(0, 4).toUpperCase() || 'POS';
-  const keyShort = idempotencyKey.replace(/[^a-zA-Z0-9]/g, '').slice(-4).toUpperCase() || '0000';
+  const regShort =
+    registerId
+      .replace(/[^a-zA-Z0-9]/g, '')
+      .slice(0, 4)
+      .toUpperCase() || 'POS';
+  const keyShort =
+    idempotencyKey
+      .replace(/[^a-zA-Z0-9]/g, '')
+      .slice(-4)
+      .toUpperCase() || '0000';
   let seq = 1;
   try {
     const storageKey = `${OFFLINE_RECEIPT_SEQ_PREFIX}${registerId}`;

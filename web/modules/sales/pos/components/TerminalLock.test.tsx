@@ -104,7 +104,7 @@ describe('TerminalLock', () => {
     await waitFor(() =>
       expect(cashierPinLogin).toHaveBeenCalledWith({ pin: '1234', badgeId: '7788001' }),
     );
-    expect(onSignedIn).toHaveBeenCalledWith({ userId: 'u-karim' }, 'Karim Cashier');
+    expect(onSignedIn).toHaveBeenCalledWith({ userId: 'u-karim' }, 'Karim Cashier', '1234');
   });
 
   it('clears a refused PIN and says what to do', async () => {

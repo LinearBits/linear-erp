@@ -27,15 +27,13 @@ import {
   type TerminalCashier,
 } from '../lib/terminalAuth';
 import { isLikelyOfflineError } from '../lib/offlineQueue';
-import {
-  readPosSnapshot,
-  savePosSnapshotMeta,
-  type PosSnapshotMeta,
-} from '../lib/posSnapshot';
+import { offlineCashiers, unlockOffline } from '../lib/offlineUnlock';
+import { lastTill, keepTill, forgetTill, tillSignedIn } from '../lib/keptTill';
 import { useFullScreen } from '../lib/useFullScreen';
 import { TerminalPerson } from '../lib/tillHold';
 import { useIdleLock } from '../lib/useIdleLock';
 import { usePosPwaInstall } from '../lib/usePosPwaInstall';
+import { useKeptCatalog, useTillReconnect } from '../lib/useTillReconnect';
 
 const SellPage = lazy(() => import('./SellPage'));
 
@@ -52,13 +50,13 @@ const BOOT_RETRY_MS = 15 * 1000;
 export default function PosTerminalPage() {
   const toast = useToast();
   const online = useOnline();
-  const pwa = usePosPwaInstall();
   const full = useFullScreen();
 
   const [booting, setBooting] = useState(true);
   /** The pairing could not be checked: nothing says this till is unpaired. */
   const [bootError, setBootError] = useState<string | null>(null);
-  const [offlineMeta, setOfflineMeta] = useState<PosSnapshotMeta | null>(null);
+  /** The pairing and staff come from this device: the server has not answered yet. */
+  const [fromDevice, setFromDevice] = useState(false);
   const [bootTry, setBootTry] = useState(0);
   const [hostInfo, setHostInfo] = useState<ErpHostContext | null>(null);
   const [terminal, setTerminal] = useState<PairedTerminal | null>(null);
@@ -70,33 +68,34 @@ export default function PosTerminalPage() {
     readonly signIn: CashierSignIn;
     readonly name: string;
   } | null>(null);
+  const pwa = usePosPwaInstall(activeCashier !== null);
+  /** Held only while the till is unlocked with no connection, to sign in once it is back. */
+  const pinRef = useRef('');
   const tokenRef = useRef<string | null>(null);
   const terminalRef = useRef<PairedTerminal | null>(null);
   terminalRef.current = terminal;
 
   const loadRoster = useCallback(async (paired?: PairedTerminal | null) => {
+    const target = paired ?? terminalRef.current;
     setLoadingCashiers(true);
     setRosterError(null);
     try {
       const list = await fetchTerminalCashiers();
       setCashiers(list);
-      const target = paired ?? terminalRef.current;
-      if (target) {
-        void savePosSnapshotMeta(target, {
-          deviceId: target.deviceId,
-          registerId: target.registerId,
-          registerName: target.registerName,
-          warehouseId: target.warehouseId,
-          tenantId: target.tenantId,
-          companyId: target.companyId,
-          cashiers: list.map((c) => ({ id: c.userId, name: c.fullName })),
-          syncedAt: new Date().toISOString(),
-        });
-      }
+      setFromDevice(false);
+      if (target) void keepTill(target, list);
     } catch (err) {
       // Unpaired from the back office while it stood locked.
-      if (err instanceof ErpApiError && err.status === 401) setTerminal(null);
-      else setRosterError(errorText(err, 'The server did not answer.'));
+      if (err instanceof ErpApiError && err.status === 401) {
+        if (target) void forgetTill(target);
+        setTerminal(null);
+        return;
+      }
+      const known = target && isLikelyOfflineError(err) ? await offlineCashiers(target) : [];
+      if (known.length > 0) {
+        setCashiers(known);
+        setFromDevice(true);
+      } else setRosterError(errorText(err, 'The server did not answer.'));
     } finally {
       setLoadingCashiers(false);
     }
@@ -115,42 +114,19 @@ export default function PosTerminalPage() {
       .then((verified) => {
         if (!active) return;
         setTerminal(verified);
-        setOfflineMeta(null);
-        if (verified) {
-          try {
-            window.localStorage.setItem(
-              'linearbits:pos:last-device',
-              JSON.stringify({
-                tenantId: verified.tenantId,
-                companyId: verified.companyId,
-                registerId: verified.registerId,
-              }),
-            );
-          } catch {
-            // Private mode.
-          }
-          void loadRoster(verified);
-        }
+        if (verified) void loadRoster(verified);
+        else void lastTill().then((till) => till && forgetTill(till));
       })
       .catch(async (err) => {
         if (!active) return;
-        if (isLikelyOfflineError(err)) {
-          try {
-            const raw = window.localStorage.getItem('linearbits:pos:last-device');
-            if (raw) {
-              const key = JSON.parse(raw) as {
-                tenantId: string;
-                companyId: string;
-                registerId: string;
-              };
-              const snap = await readPosSnapshot(key);
-              if (active && snap?.meta) setOfflineMeta(snap.meta);
-            }
-          } catch {
-            // Ignore unreadable cached metadata.
-          }
-        }
-        if (active) setBootError(errorText(err, 'Could not reach the server.'));
+        const till = isLikelyOfflineError(err) ? await lastTill() : null;
+        const known = till ? await offlineCashiers(till) : [];
+        if (!active) return;
+        if (till && known.length > 0) {
+          setTerminal(till);
+          setCashiers(known);
+          setFromDevice(true);
+        } else setBootError(errorText(err, 'Could not reach the server.'));
       })
       .finally(() => {
         if (active) setBooting(false);
@@ -236,11 +212,14 @@ export default function PosTerminalPage() {
   const paired = (next: PairedTerminal) => {
     setTerminal(next);
     toast.push(`Paired with ${next.registerName || 'the register'}.`, 'success');
-    void loadRoster();
+    void loadRoster(next);
   };
 
-  const signedIn = (signIn: CashierSignIn, name: string) => {
+  const signedIn = (signIn: CashierSignIn, name: string, pin: string) => {
     if (!terminal) return;
+    const cashier = cashiers.find((c) => c.userId === signIn.userId);
+    if (signIn.sessionToken && cashier) void tillSignedIn(terminal, signIn, cashier, pin);
+    pinRef.current = signIn.sessionToken ? '' : pin;
     connectPosTerminalSession(
       { tenantId: terminal.tenantId, companyId: signIn.companyId || terminal.companyId },
       signIn.sessionToken,
@@ -253,6 +232,7 @@ export default function PosTerminalPage() {
   const lock = async () => {
     const token = tokenRef.current ?? activeCashier?.signIn.sessionToken;
     tokenRef.current = null;
+    pinRef.current = '';
     withdrawTillRequests();
     clearPosTerminalSession();
     setActiveCashier(null);
@@ -261,6 +241,27 @@ export default function PosTerminalPage() {
     }
     void loadRoster();
   };
+
+  const awaiting = unlocked && activeCashier.signIn.sessionToken === '';
+  useTillReconnect({
+    awaiting,
+    waitingLocked: fromDevice && !unlocked,
+    signIn: () => ({ pin: pinRef.current, userId: activeCashier?.signIn.userId }),
+    onSignedIn: (next) => {
+      pinRef.current = '';
+      tokenRef.current = next.sessionToken;
+      updatePosTerminalBearerToken(next.sessionToken);
+      setActiveCashier((now) => now && { ...now, signIn: next });
+      invalidateErpResources('entity:', 'pos:', 'bootstrap:');
+      void loadRoster();
+    },
+    onRefused: () => {
+      void lock();
+      toast.push('The connection is back. Enter your PIN again to send the offline sales.', 'warn');
+    },
+    onServerBack: () => void loadRoster(),
+  });
+  useKeptCatalog(unlocked && !awaiting);
 
   useIdleLock(unlocked ? idleMinutes : 0, () => {
     void lock();
@@ -274,7 +275,7 @@ export default function PosTerminalPage() {
       <span className="min-w-0 truncate text-base font-semibold text-ink">
         {register || hostInfo?.tenantName || 'Till'}
       </span>
-      {!online && (
+      {(!online || fromDevice || awaiting) && (
         <Chip tone="warn" icon={null}>
           <span className="inline-flex items-center gap-1">
             <WifiOff className="size-3" aria-hidden="true" /> Offline
@@ -330,16 +331,11 @@ export default function PosTerminalPage() {
         </p>
       ) : bootError ? (
         <section role="alert" className="m-auto w-full max-w-md space-y-4 p-6">
-          <h1 className="text-xl font-semibold text-ink">
-            {offlineMeta?.registerName
-              ? `${offlineMeta.registerName} is offline`
-              : 'This till cannot reach the server'}
-          </h1>
+          <h1 className="text-xl font-semibold text-ink">This till cannot reach the server</h1>
           <p className="text-sm text-ink3">
-            {offlineMeta
-              ? `Device pairing is saved locally (last synced ${new Date(offlineMeta.syncedAt).toLocaleString()}). Reconnect to verify cashier PIN and sync queued sales.`
-              : 'Check that the shop server is running and this device is on the network. The till tries again every few seconds and keeps its pairing.'}{' '}
-            ({bootError})
+            Check that the shop server is running and this device is on the network. The till tries
+            again every few seconds and keeps its pairing. Somebody who has unlocked it in the last
+            3 days can also open it without a connection. ({bootError})
           </p>
           <Btn
             variant="primary"
@@ -360,6 +356,7 @@ export default function PosTerminalPage() {
           problem={rosterError}
           onRefresh={() => void loadRoster()}
           onSignedIn={signedIn}
+          offlineUnlock={(input) => unlockOffline(terminal, input)}
         />
       ) : (
         <Suspense
