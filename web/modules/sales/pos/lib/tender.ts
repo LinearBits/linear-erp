@@ -259,6 +259,8 @@ export function buildCheckoutPayload(input: {
   readonly couponCode?: string | undefined;
   readonly couponDiscount?: number | undefined;
   readonly notes?: string | undefined;
+  /** The age the cashier checked the buyer to have, when a line needs it. */
+  readonly verifiedAge?: number | undefined;
   readonly formatAmount: (n: number) => string;
   readonly idempotencyKey: string;
 }): Record<string, unknown> {
@@ -374,6 +376,7 @@ export function buildCheckoutPayload(input: {
     ...(points > 0 ? { loyalty_points_redeemed: points, loyalty_discount: summary.loyalty } : {}),
     payment_details: paymentDetails,
     ...(input.notes?.trim() ? { notes: input.notes.trim() } : {}),
+    ...(input.verifiedAge ? { verified_age: input.verifiedAge } : {}),
     idempotency_key: input.idempotencyKey,
   };
 }

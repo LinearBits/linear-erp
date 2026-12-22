@@ -119,6 +119,27 @@ describe('POS transaction acknowledgement', () => {
     }
   });
 
+  it('sends the age the cashier checked, and asks for one the server needs', async () => {
+    const onAgeNeeded = vi.fn();
+    const { result, rerender } = renderHook((props) => useCheckout(props), {
+      initialProps: { ...saleProps(), onAgeNeeded, verifiedAge: 0 },
+    });
+    api.call.mockRejectedValueOnce(
+      new ErpApiError('Beer may only be sold to buyers of 18 or older', 400, 'validation', {
+        reason: 'age_verification_required',
+        min_age: 18,
+        product_ids: ['p1'],
+      }),
+    );
+    await act(() => result.current.complete(tenders, summary, ''));
+    expect(api.call.mock.calls[0]?.[1]).not.toHaveProperty('verified_age');
+    expect(onAgeNeeded).toHaveBeenCalledWith(['p1'], 18);
+    rerender({ ...saleProps(), onAgeNeeded, verifiedAge: 18 });
+    api.call.mockResolvedValueOnce({ sale_id: 'sale-1', total: 10 });
+    await act(() => result.current.complete(tenders, summary, ''));
+    expect(api.call.mock.calls[1]?.[1]).toMatchObject({ verified_age: 18 });
+  });
+
   it('clears the unsettled state when the server refuses the same request', async () => {
     const { result } = renderHook(() => useCheckout(saleProps()));
     api.call.mockResolvedValueOnce(null);

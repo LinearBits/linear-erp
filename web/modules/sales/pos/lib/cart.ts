@@ -50,6 +50,8 @@ export interface CartLine {
   /** The catalog price when it was added: what the line sells for while the server is out of reach. */
   readonly listPrice?: number | undefined;
   readonly discount?: LineDiscount | null | undefined;
+  /** The age a buyer must have, for a product that needs an age check. */
+  readonly minAge?: number | undefined;
   /** The cashier's note on the line (prints under it on the receipt). */
   readonly note?: string | undefined;
   /** Hospitality modifiers with verified server price deltas. */

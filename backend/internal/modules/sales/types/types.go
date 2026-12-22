@@ -58,6 +58,10 @@ type ProcessSaleRequest struct {
 	TipAmount   decimal.Decimal `json:"tip_amount"`
 	WarehouseID string          `json:"warehouse_id"`
 	Notes       string          `json:"notes"`
+	// VerifiedAge is the age the cashier saw on an identity document that the
+	// buyer has at least. A product that needs an age check is refused without
+	// it. The buyer's birth date is never sent or kept.
+	VerifiedAge int `json:"verified_age,omitempty"`
 	// IdempotencyKey is required: a retried checkout with the same key
 	// returns the first attempt's sale instead of ringing it up again.
 	IdempotencyKey string `json:"idempotency_key"`

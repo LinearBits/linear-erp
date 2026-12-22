@@ -150,6 +150,7 @@ func (s *DefaultService) parseSaleParams(
 		TipAmount:             req.TipAmount,
 		WarehouseID:           req.WarehouseID,
 		Notes:                 req.Notes,
+		VerifiedAge:           req.VerifiedAge,
 		AppliedPromos:         req.AppliedPromos,
 		CouponCode:            strings.TrimSpace(req.CouponCode),
 		CouponDiscount:        req.CouponDiscount,
@@ -232,6 +233,9 @@ func (s *DefaultService) ProcessSaleTransaction(
 		if reconcileErr != nil {
 			return reconcileErr
 		}
+		if p, reconcileErr = checkSaleAge(p); reconcileErr != nil {
+			return reconcileErr
+		}
 		if p, reconcileErr = s.resolveSaleTendersChecked(txCtx, repo, p); reconcileErr != nil {
 			return reconcileErr
 		}
@@ -257,6 +261,7 @@ func (s *DefaultService) ProcessSaleTransaction(
 				}
 			}
 		}
+		s.auditSaleAge(txCtx, p)
 		issuedGiftCards, err := s.issueSaleGiftCards(txCtx, p)
 		if err != nil {
 			return err

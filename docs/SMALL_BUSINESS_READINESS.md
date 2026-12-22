@@ -99,6 +99,9 @@ selling when the connection drops. `[x]` is done and checked, `[ ]` is open.
   gift cards, points and store credit need the server, which holds the balance.
 - Mobile wallets, bank transfers and cheques show at the till once **Settings > POS** offers them.
   The cashier types the transaction or cheque number, and it prints on the receipt.
+- A product can ask for the buyer's age (**Catalog > Product > Check the buyer's age**). The till
+  asks the cashier to look at an ID, with or without a connection, and the sale keeps that it was
+  checked. The birth date is never typed or kept.
 - Offline sign-in works for a cashier who unlocked that till in the last 3 days.
 - A till paired before this version must be opened once while connected.
 - The back office needs the server; only the till works without it.

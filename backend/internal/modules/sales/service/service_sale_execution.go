@@ -57,6 +57,7 @@ func (s *DefaultService) createSaleRecordTyped(
 		RequestHash:    p.RequestHash,
 		LogicApplied:   p.LogicApplied,
 		LateSale:       p.LateSale,
+		AgeCheck:       p.AgeCheck,
 	}
 	if len(p.PaymentDetails) > 0 && string(p.PaymentDetails) != "null" {
 		sale.PaymentDetails = json.RawMessage(append(json.RawMessage(nil), p.PaymentDetails...))

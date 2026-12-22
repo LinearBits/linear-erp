@@ -205,6 +205,20 @@ export function paymentDetailsOf(
   return details && typeof details === 'object' ? (details as Record<string, unknown>) : null;
 }
 
+/** What a sale keeps of its buyer's age check, or null when it needed none. */
+export function saleAgeCheck(sale: ErpRecord): string | null {
+  const payload = sale['raw_payload'];
+  const check =
+    payload && typeof payload === 'object'
+      ? (payload as Record<string, unknown>)['age_check']
+      : null;
+  if (!check || typeof check !== 'object') return null;
+  const { min_age: minAge, verified } = check as Record<string, unknown>;
+  return verified === true
+    ? `Checked, ${String(minAge)} or older`
+    : `Not checked (sold offline, needs ${String(minAge)})`;
+}
+
 /** The tip on a sale, kept in its payment details. */
 export function saleTip(sale: ErpRecord): number {
   return num(paymentDetailsOf(sale)?.['tip_amount']);

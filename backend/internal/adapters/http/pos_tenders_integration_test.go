@@ -11,14 +11,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/shopspring/decimal"
 
-	finrepo "github.com/LinearBits/linear-erp/internal/modules/finance/repository"
-	posrepo "github.com/LinearBits/linear-erp/internal/modules/pos/repository"
-	posservice "github.com/LinearBits/linear-erp/internal/modules/pos/service"
 	salestypes "github.com/LinearBits/linear-erp/internal/modules/sales/types"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
-	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
-	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
-	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
 
@@ -26,37 +20,15 @@ import (
 // transfer and by cheque: each posts to its own account, keeps its reference,
 // counts in the shift's takings, stops at the credit limit, and comes undone.
 func TestPOSTendersIntegration(t *testing.T) {
-	db, ctx, cancel := openFlowIntegrationDB(t)
-	defer cancel()
-	tenantID, companyID := ensureFlowIntegrationFixtures(ctx, t, db)
-	testutil.SeedMinimalSaleFixtures(ctx, t, db, tenantID, companyID)
-	seedSaleJournalChart(ctx, t, db, tenantID, companyID, []saleJournalAccount{
-		{"1000", "Cash on Hand", "asset", "cash"},
-		{"1010", "Bank", "asset", "bank"},
-		{"1030", "Card Clearing", "asset", "card_clearing"},
-		{"1100", "Accounts Receivable", "asset", "accounts_receivable"},
-		{"1200", "Inventory", "asset", "inventory"},
-		{"2200", "Sales Tax Payable", "liability", "current_liability"},
-		{"4000", "Sales Revenue", "revenue", "sales_revenue"},
-		{"5000", "Cost of Goods Sold", "expense", "cost_of_goods_sold"},
-	})
-	productID, customerID := uuid.NewString(), uuid.NewString()
-	for _, stmt := range []struct {
-		sql  string
-		args []any
-	}{
-		{`INSERT INTO products (id, tenant_id, company_id, name, price, sku, is_active, cost_price, track_inventory) VALUES ($1, $2, $3, 'Tender Product', 10, $4, true, 0, false)`,
-			[]any{productID, tenantID, companyID, "TP-" + productID[:8]}},
-		{`INSERT INTO customers (id, tenant_id, company_id, full_name, allow_credit, credit_limit, account_balance) VALUES ($1, $2, $3, 'Tender Customer', true, 50, 0)`,
-			[]any{customerID, tenantID, companyID}},
-	} {
-		if _, err := db.Exec(ctx, stmt.sql, stmt.args...); err != nil {
-			t.Fatal(err)
-		}
+	till := newTillFixture(t)
+	db, ctx, scoped, services := till.db, till.ctx, till.scoped, till.services
+	tenantID, companyID, register, session := till.tenantID, till.companyID, till.register, till.session
+	productID := till.product(t, "Tender Product", 10)
+	customerID := uuid.NewString()
+	if _, err := db.Exec(ctx, `INSERT INTO customers (id, tenant_id, company_id, full_name, allow_credit, credit_limit, account_balance) VALUES ($1, $2, $3, 'Tender Customer', true, 50, 0)`,
+		customerID, tenantID, companyID); err != nil {
+		t.Fatal(err)
 	}
-	services := newPOSMoneyServices(t, db)
-	scoped := tenant.WithScope(ctx, tenant.Scope{TenantID: tenantID, CompanyID: companyID, UserID: "it-tender-user", Role: "tenant_admin"})
-	register, session := seedOpenRegisterSession(ctx, t, db, tenantID, companyID)
 	type part struct {
 		method, reference string
 		amount            int64
@@ -100,14 +72,9 @@ func TestPOSTendersIntegration(t *testing.T) {
 	balance := func() float64 {
 		return posMoneyScalar(ctx, t, db, `SELECT account_balance::float8 FROM customers WHERE id = $1`, customerID)
 	}
-	posSvc := posservice.NewService(httpTestDepsWith(services.crud, pluginkit.ServiceDeps{
-		Config: testutil.Config(), DB: db, TxMgr: services.txMgr,
-	}), posrepo.NewRepository(db).WithSalePayments(func(context.Context) (plugincaps.FinanceDocumentsPort, error) {
-		return finrepo.NewDocumentsPort(db), nil
-	}))
 	takings := func(ctx context.Context) map[string]float64 {
 		t.Helper()
-		out, err := posSvc.GetSessionSummaryFromPayload(ctx, session)
+		out, err := till.pos.GetSessionSummaryFromPayload(ctx, session)
 		if err != nil {
 			t.Fatalf("session summary: %v", err)
 		}

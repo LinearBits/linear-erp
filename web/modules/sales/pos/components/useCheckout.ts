@@ -94,9 +94,11 @@ export function useCheckout({
   decimals,
   money,
   shortOfStock = false,
+  verifiedAge = 0,
   kitchen,
   onCompleted,
   onRefused,
+  onAgeNeeded,
   onSavedOffline,
 }: {
   readonly session: ErpRecord | null;
@@ -115,12 +117,16 @@ export function useCheckout({
   readonly money: (n: number) => string;
   /** The cart holds more of something than the till last saw in stock. */
   readonly shortOfStock?: boolean | undefined;
+  /** The age the cashier checked the buyer to have, when a line needs it. */
+  readonly verifiedAge?: number | undefined;
   /** A hospitality order's tickets and table, kept with a sale that is queued offline. */
   readonly kitchen?: KitchenSettlement | undefined;
   /** Invoked once a sale is booked on the server with its confirmed `saleId`. */
   readonly onCompleted?: ((saleId: string) => void) | undefined;
   /** The server refused the sale: read prices and tax again for the next try. */
   readonly onRefused: () => void;
+  /** The server asks for the buyer's age on products this till did not know of. */
+  readonly onAgeNeeded?: ((productIds: readonly string[], minAge: number) => void) | undefined;
   /** The sale went to the offline queue: the till moves on to the next shopper. */
   readonly onSavedOffline: () => void;
 }) {
@@ -167,6 +173,7 @@ export function useCheckout({
           couponCode,
           couponDiscount,
           notes,
+          verifiedAge,
           formatAmount: money,
           idempotencyKey: '',
         })
@@ -329,10 +336,11 @@ export function useCheckout({
         err.status !== 408 &&
         err.status !== 429;
       const message = errorText(err, 'The sale was not completed.');
-      const reason =
+      const details =
         err instanceof ErpApiError && err.details && typeof err.details === 'object'
-          ? (err.details as Record<string, unknown>)['reason']
-          : null;
+          ? (err.details as Record<string, unknown>)
+          : {};
+      const reason = details['reason'];
       // A refusal booked nothing: reprice for the next try. Otherwise the sale may have
       // been booked, and only the same request (same key) can safely find out.
       const need = refused ? approvalNeedFrom(err) : null;
@@ -367,6 +375,9 @@ export function useCheckout({
             : message,
         );
         onRefused();
+        if (reason === 'age_verification_required' && Array.isArray(details['product_ids'])) {
+          onAgeNeeded?.(details['product_ids'].map(String), Number(details['min_age']) || 0);
+        }
       } else if (scope && isLikelyOfflineError(err) && lines.some(isGiftCardLine)) {
         // The server issues and loads the cards: a sale that sells one cannot wait offline.
         setPayError(

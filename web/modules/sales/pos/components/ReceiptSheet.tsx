@@ -27,7 +27,7 @@ import { Timestamp } from '@erp/components/Timestamp';
 import { errorText } from '../lib/errors';
 import { lineQuantityLabel } from '../lib/measured';
 import { taxIsIncluded } from '../lib/receiptTypes';
-import { paymentDetailsOf, receiptLines, saleTip } from '../lib/salesLedger';
+import { paymentDetailsOf, receiptLines, saleAgeCheck, saleTip } from '../lib/salesLedger';
 import { paymentLabel, tenderReferences } from '../lib/tender';
 import { salesSurface } from '../surfaces';
 import { useFieldErrors } from './focusHelpers';
@@ -106,6 +106,7 @@ function Receipt({
   const when = sale['sale_date'] ?? sale['created_at'];
   // The clock of the shop, as on the printed copy, not of whoever is looking.
   const zone = useErpCompany()?.timezone;
+  const age = saleAgeCheck(sale);
   const meta: [string, ReactNode][] = [
     ['Date', formatDateTime(when) ? <Timestamp value={when} timeZone={zone} /> : '—'],
     ['Register', readLabelsOnly(registers).get(registerId) ?? '—'],
@@ -123,6 +124,7 @@ function Receipt({
         'Walk-in customer'
       ),
     ],
+    ...(age ? ([['Buyer’s age', age]] satisfies [string, ReactNode][]) : []),
   ];
 
   return (
