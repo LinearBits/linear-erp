@@ -140,7 +140,6 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 		functions.WithPermission("invoice", plugincaps.ActionView), functions.WithReadOnly())
 	functions.RegisterTyped(registry, "refundCredit", svc.RefundCredit,
 		functions.WithPermission("payment", plugincaps.ActionCreate))
-	// What deferred invoices still owe as service and what was recognised.
 	// Tax returns: reports generates them, finance files and pays them.
 	// Recording the money also needs payment:create, taking it back payment:edit.
 	functions.RegisterTyped(registry, "submitTaxReport", svc.SubmitTaxReport,
@@ -153,6 +152,19 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 		functions.WithPermission("taxreport", plugincaps.ActionEdit))
 	functions.RegisterTyped(registry, "reverseTaxPayment", svc.ReverseTaxPayment,
 		functions.WithPermission("taxreport", plugincaps.ActionEdit))
+	// Opening balances: posting the documents among them also needs
+	// invoice:create.
+	functions.RegisterTyped(registry, "getOpeningBalances", svc.GetOpeningBalances,
+		functions.WithPermission("journalentry", plugincaps.ActionView), functions.WithReadOnly())
+	functions.RegisterTyped(registry, "saveOpeningBalances", svc.SaveOpeningBalances,
+		functions.WithPermission("journalentry", plugincaps.ActionCreate))
+	functions.RegisterTyped(registry, "discardOpeningBalances", svc.DiscardOpeningBalances,
+		functions.WithPermission("journalentry", plugincaps.ActionCreate))
+	functions.RegisterTyped(registry, "postOpeningBalances", svc.PostOpeningBalances,
+		functions.WithPermission("journalentry", plugincaps.ActionCreate))
+	functions.RegisterTyped(registry, "reverseOpeningBalances", svc.ReverseOpeningBalances,
+		functions.WithPermission("journalentry", plugincaps.ActionEdit))
+	// What deferred invoices still owe as service and what was recognised.
 	functions.RegisterTyped(registry, "getRevenueSchedule", svc.GetRevenueSchedule,
 		functions.WithPermission("invoice", plugincaps.ActionView), functions.WithReadOnly())
 	functions.RegisterTyped(registry, "revalueForeignCurrency", svc.RevalueForeignCurrency,

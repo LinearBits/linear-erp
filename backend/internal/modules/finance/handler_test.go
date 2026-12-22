@@ -171,6 +171,26 @@ func (m *mockFinanceService) ReverseTaxPayment(context.Context, financetypes.Rev
 	return nil, nil
 }
 
+func (m *mockFinanceService) GetOpeningBalances(context.Context, struct{}) (*financetypes.OpeningBalances, error) {
+	return nil, nil
+}
+
+func (m *mockFinanceService) SaveOpeningBalances(context.Context, financetypes.SaveOpeningBalancesRequest) (*financetypes.OpeningBalances, error) {
+	return nil, nil
+}
+
+func (m *mockFinanceService) DiscardOpeningBalances(context.Context, financetypes.DiscardOpeningBalancesRequest) (*financetypes.OpeningBalances, error) {
+	return nil, nil
+}
+
+func (m *mockFinanceService) PostOpeningBalances(context.Context, financetypes.PostOpeningBalancesRequest) (*financetypes.OpeningBalances, error) {
+	return nil, nil
+}
+
+func (m *mockFinanceService) ReverseOpeningBalances(context.Context, financetypes.ReverseOpeningBalancesRequest) (*financetypes.OpeningBalances, error) {
+	return nil, nil
+}
+
 func (m *mockFinanceService) RecognizeDueRevenue(context.Context, string, string, time.Time) (int, error) {
 	return 0, nil
 }

@@ -58,6 +58,9 @@ func (s *DefaultService) ProcessInvoiceAccounting(
 	if invoiceIsPOSSale(invoiceRaw) {
 		return &types.AccountingResponse{Success: true, Message: "POS sale invoice: the sale journal books its receivable, revenue and tax; no separate invoice journal"}, nil
 	}
+	if conv.ToBool(invoiceRaw["is_opening"]) {
+		return &types.AccountingResponse{Success: true, Message: "opening balance: posted with the company's opening balances; no separate invoice journal"}, nil
+	}
 	var invoice types.Invoice
 	if err := conv.ToStruct(invoiceRaw, &invoice); err != nil {
 		return nil, logging.LogInfraErrorAndReturn(ctx, "finance.accounting.convert_invoice_failed", "finance.service.ProcessInvoiceAccounting", "convert_invoice", err)

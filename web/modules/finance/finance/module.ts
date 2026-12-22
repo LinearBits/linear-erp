@@ -8,6 +8,7 @@ import {
   CalendarClock,
   Coins,
   CreditCard,
+  DoorOpen,
   FileBarChart,
   FileScan,
   FileSpreadsheet,
@@ -170,6 +171,13 @@ export default defineModule({
       permission: 'journalentry:view',
       icon: NotebookPen,
       load: () => import('./pages/JournalEntryPage'),
+    },
+    {
+      path: 'opening-balances',
+      title: 'Opening balances',
+      permission: 'journalentry:view',
+      icon: DoorOpen,
+      load: () => import('./pages/OpeningBalancesPage'),
     },
     {
       path: 'period-close',

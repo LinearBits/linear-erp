@@ -85,6 +85,13 @@ type Service interface {
 	ReopenTaxReport(ctx context.Context, req types.ReopenTaxReportRequest) (map[string]any, error)
 	PayTaxReturn(ctx context.Context, req types.PayTaxReturnRequest) (*types.TaxPaymentResult, error)
 	ReverseTaxPayment(ctx context.Context, req types.ReverseTaxPaymentRequest) (*types.TaxPaymentResult, error)
+	// What a company brings in from its old books: prepared in a draft, then
+	// posted or taken back as one.
+	GetOpeningBalances(ctx context.Context, _ struct{}) (*types.OpeningBalances, error)
+	SaveOpeningBalances(ctx context.Context, req types.SaveOpeningBalancesRequest) (*types.OpeningBalances, error)
+	DiscardOpeningBalances(ctx context.Context, req types.DiscardOpeningBalancesRequest) (*types.OpeningBalances, error)
+	PostOpeningBalances(ctx context.Context, req types.PostOpeningBalancesRequest) (*types.OpeningBalances, error)
+	ReverseOpeningBalances(ctx context.Context, req types.ReverseOpeningBalancesRequest) (*types.OpeningBalances, error)
 	// Revenue spread over a service period: the recognition job's run for
 	// one company, and a schedule read.
 	RecognizeDueRevenue(ctx context.Context, tenantID, companyID string, now time.Time) (int, error)

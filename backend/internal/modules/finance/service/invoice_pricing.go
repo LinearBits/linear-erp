@@ -113,6 +113,9 @@ func (s *DefaultService) invoiceNormalizeCreate(ctx context.Context, data map[st
 	if strings.TrimSpace(conv.AsString(data["sale_id"])) != "" {
 		return apperr.Conflict("sale_id is set by POS checkout")
 	}
+	if conv.ToBool(data["is_opening"]) || conv.AsString(data["opening_balance_id"]) != "" {
+		return errOpeningFieldsFixed
+	}
 	kind, err := invoiceKindOf(data)
 	if err != nil {
 		return err
@@ -177,7 +180,9 @@ func (s *DefaultService) invoiceNormalizeUpdate(ctx context.Context, id string, 
 	}
 	_, statusChange := patch["status"]
 	_, linked := patch["sales_order_id"]
-	needsReview := touches || statusChange || linked
+	_, opening := patch["is_opening"]
+	_, openingSet := patch["opening_balance_id"]
+	needsReview := touches || statusChange || linked || opening || openingSet
 	if !needsReview {
 		for _, f := range invoiceLockedAfterIssueFields {
 			if _, ok := patch[f]; ok {
@@ -205,6 +210,9 @@ func (s *DefaultService) invoiceNormalizeUpdate(ctx context.Context, id string, 
 	}
 	if len(entitypolicy.ChangedFields(stored, patch, []string{"sale_id"})) > 0 {
 		return apperr.Conflict("sale_id is set by POS checkout")
+	}
+	if len(entitypolicy.ChangedFields(stored, patch, []string{"is_opening", "opening_balance_id"})) > 0 {
+		return errOpeningFieldsFixed
 	}
 	if statusChange && ctx.Value(invoiceSettlementKey{}) != true {
 		status, oldStatus := invoiceStatusOf(merged), invoiceStatusOf(stored)

@@ -7,7 +7,7 @@ import (
 
 var financeManifest = pluginkit.New("finance").
 	Title("Finance").
-	Description("Journal entries, accounts receivable/payable, payments, reconciliation, budgets, and tax returns with their filing, payment and refund.").
+	Description("Journal entries, accounts receivable/payable, payments, reconciliation, budgets, opening balances, and tax returns with their filing, payment and refund.").
 	MountAtRoot().
 	EnabledByDefault().
 	Provides(
@@ -150,6 +150,9 @@ var financeManifest = pluginkit.New("finance").
 	// Money paid for a filed return or refunded on one (payTaxReturn).
 	EntityWithListPolicy("taxpayment", "tax_payments", pluginkit.FlagStandardIsolation, []string{"tax_report_id", "payment_date", "status"}, []string{"payment_date"}).
 	WithEntityReadOnly().
+	// The balances a company starts from, written by the functions below.
+	EntityWithPolicy("openingbalance", "opening_balances", pluginkit.FlagStandardIsolation).
+	WithEntityReadOnly().
 	EntityWithListPolicy("fiscalperiod", "fiscal_periods", pluginkit.FlagStandardIsolation, nil, []string{"start_date"}).
 	WithEntityLifecycle([]string{"open", "closed", "locked"}, "open", []string{"name"},
 		pluginkit.StatusTransition{From: "open", To: "closed"},
@@ -159,7 +162,7 @@ var financeManifest = pluginkit.New("finance").
 	EntityWithListPolicy("invoice", "invoices", pluginkit.FlagStandardIsolation, []string{
 		"supplier_id", "customer_id", "invoice_date", "due_at",
 		"invoice_number", "invoice_type", "sale_id", "sales_order_id", "credited_invoice_id",
-		"supplier_invoice_ref",
+		"supplier_invoice_ref", "is_opening",
 	}, []string{"invoice_date", "due_at", "paid_at"}).
 	WithEntityLifecycle([]string{"draft", "sent", "partially_paid", "paid", "overdue", "voided", "cancelled"}, "draft", []string{"invoice_number", "total", "customer_id"},
 		pluginkit.StatusTransition{From: "draft", To: "sent"},
@@ -196,6 +199,7 @@ var financeManifest = pluginkit.New("finance").
 		"getRefundableCredit", "refundCredit", "getRevenueSchedule",
 		"submitExpenseForApproval",
 		"submitTaxReport", "approveTaxReport", "reopenTaxReport", "payTaxReturn", "reverseTaxPayment",
+		"getOpeningBalances", "saveOpeningBalances", "discardOpeningBalances", "postOpeningBalances", "reverseOpeningBalances",
 	).
 	Routes("/finance").
 	Build()

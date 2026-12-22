@@ -309,7 +309,7 @@ func (s *DefaultReportService) GetBillMatching(ctx context.Context, req BillMatc
 	loc := s.companyLocation(ctx, resolved.CompanyID)
 	today := calendarDay(time.Now(), loc)
 
-	billFilters := map[string]any{"invoice_type": "purchase", "status": map[string]any{"$in": openBillStatuses}, "__fields": matchBillFields}
+	billFilters := map[string]any{"invoice_type": "purchase", "status": map[string]any{"$in": openBillStatuses}, "is_opening": false, "__fields": matchBillFields}
 	for k, v := range scope {
 		billFilters[k] = v
 	}

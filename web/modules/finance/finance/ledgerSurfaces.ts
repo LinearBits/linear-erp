@@ -94,6 +94,7 @@ export const JOURNAL_TYPES: readonly ErpFieldOption[] = [
   { value: 'payroll_remittance', label: 'Payroll remittance', tone: 'accent' },
   { value: 'tax_settlement', label: 'Tax return filed', tone: 'accent' },
   { value: 'tax_payment', label: 'Tax payment', tone: 'accent' },
+  { value: 'opening_balance', label: 'Opening balance', tone: 'accent' },
   { value: 'commission', label: 'Commission', tone: 'accent' },
   { value: 'depreciation', label: 'Depreciation', tone: 'accent' },
   { value: 'fixed_asset', label: 'Fixed asset', tone: 'accent' },

@@ -55,9 +55,11 @@ var protectedFieldRules = map[string][]protectedFieldRule{
 	"invoice": {
 		// The server prices an invoice from its lines (subtotal, tax, total),
 		// numbers it when it is issued, records the rate it was posted at, and
-		// payments set what is paid; a sale's invoice is written by the sale.
+		// payments set what is paid; a sale's invoice is written by the sale,
+		// and an opening one by postOpeningBalances.
 		{fields: []string{"subtotal", "tax", "total", "amount_paid", "balance_due", "payment_status", "paid_at",
-			"invoice_number", "sale_id", "exchange_rate", "voided_at", "voided_by_id", "void_reason", "voided"}, createStrip: true},
+			"invoice_number", "sale_id", "exchange_rate", "voided_at", "voided_by_id", "void_reason", "voided",
+			"is_opening", "opening_balance_id"}, createStrip: true},
 		// An issued invoice is journaled: what it posted (lines, party, kind,
 		// date) changes only by cancelling it or issuing a credit note.
 		{fields: []string{"discount", "items", "currency", "invoice_type", "invoice_date", "customer_id", "supplier_id", "warehouse_id"},
