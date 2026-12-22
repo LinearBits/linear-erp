@@ -8,6 +8,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/domain/events"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
+	"github.com/LinearBits/linear-erp/internal/platform/entitlements"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -89,6 +90,15 @@ func (h *pluginsHandler) handleList(w http.ResponseWriter, r *http.Request) {
 	tenantID := tenant.FromContext(ctx).TenantID
 	superAdmin := tenant.FromContext(ctx).IsSuperAdmin()
 
+	planModules := map[string]struct{}{}
+	if h.pool != nil && !superAdmin {
+		var err error
+		if planModules, err = entitlements.PlanModules(ctx, h.pool, tenantID); err != nil {
+			platformhttp.RespondError(w, r, err)
+			return
+		}
+	}
+
 	mans := h.host.Manifests()
 	surface := r.URL.Query().Get("surface")
 	mans = pluginkit.FilterManifestsBySurface(mans, surface)
@@ -103,11 +113,12 @@ func (h *pluginsHandler) handleList(w http.ResponseWriter, r *http.Request) {
 		// (promoted/scaffold/planned stay opt-in even if Spec still sets true).
 		m.EnabledByDefault = pluginkit.ShopModuleEnabledByDefault(m)
 		m.Core = pluginkit.IsEssentialShopModule(m)
+		_, inPlan := planModules[pluginkit.ModuleCodeFor(m.ID)]
 		entries = append(entries, pluginCatalogueEntry{
 			Manifest:  m,
 			Enabled:   on,
 			ShopRole:  pluginkit.ShopRole(m),
-			CanEnable: superAdmin || h.tenantMayEnable(m.ID),
+			CanEnable: superAdmin || inPlan || h.tenantMayEnable(m.ID),
 		})
 	}
 

@@ -75,6 +75,49 @@ func ApplyPlanModules(ctx context.Context, q db.DBTX, tenantID, planCode, create
 	return nil
 }
 
+// PlanIncludes reports whether the tenant's current, active platform plan
+// includes the module.
+func PlanIncludes(ctx context.Context, q db.DBTX, tenantID, moduleCode string) (bool, error) {
+	modules, err := PlanModules(ctx, q, tenantID)
+	if err != nil {
+		return false, err
+	}
+	_, ok := modules[strings.ToLower(strings.TrimSpace(moduleCode))]
+	return ok, nil
+}
+
+// PlanModules returns the module codes of the tenant's current, active
+// platform plan; none when the tenant has no such plan.
+func PlanModules(ctx context.Context, q db.DBTX, tenantID string) (map[string]struct{}, error) {
+	out := map[string]struct{}{}
+	if strings.TrimSpace(tenantID) == "" {
+		return out, nil
+	}
+	var raw []byte
+	err := q.QueryRow(ctx, `
+		SELECT p.included_modules
+		  FROM tenants t
+		  JOIN platform_plans p ON p.code = lower(btrim(t.subscription_plan)) AND p.is_active
+		 WHERE t.id = $1 AND t.deleted_at IS NULL`, tenantID).Scan(&raw)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return out, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("load tenant plan modules: %w", err)
+	}
+	var modules []string
+	if len(raw) == 0 {
+		return out, nil
+	}
+	if err := json.Unmarshal(raw, &modules); err != nil {
+		return nil, fmt.Errorf("parse tenant plan modules: %w", err)
+	}
+	for _, code := range modules {
+		out[strings.ToLower(strings.TrimSpace(code))] = struct{}{}
+	}
+	return out, nil
+}
+
 // alwaysOnModuleCodes stay enabled when a subscription lapses so the shop can
 // sell, recover billing, reach settings, and preserve platform/default-on providers.
 var alwaysOnModuleCodes = []string{
