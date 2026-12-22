@@ -275,9 +275,10 @@ func (e *LandedCostEngine) releaseLandedCost(ctx context.Context, resolved tenan
 }
 
 // stockLeftSince is the fraction of the stock on hand at a moment that is still
-// on hand, and how much stock that was. Units leave at the average cost, so
-// each issue takes its fraction of the value and a return brings it back;
-// other receipts change neither, and a transfer keeps its units' cost.
+// on hand, and how much stock that was. Units leave and come back at the
+// average cost, so an issue or a return leaves what each unit carries, also
+// when the last one was sold and came back; another receipt spreads it over
+// more units, and a transfer keeps its units' cost.
 func (e *LandedCostEngine) stockLeftSince(ctx context.Context, resolved tenant.ResolvedScope, share landedCostShare, since any, onHand float64) (left, onHandThen float64, err error) {
 	filters := map[string]any{
 		"tenant_id": resolved.TenantID, "company_id": resolved.CompanyID,
@@ -295,24 +296,24 @@ func (e *LandedCostEngine) stockLeftSince(ctx context.Context, resolved tenant.R
 	slices.SortFunc(movements, func(a, b map[string]any) int {
 		return cmp.Or(conv.ToTime(b["created_at"]).Compare(conv.ToTime(a["created_at"])), cmp.Compare(conv.AsString(b["id"]), conv.AsString(a["id"])))
 	})
-	left = 1
+	perUnit, now := 1.0, onHand
 	for _, movement := range movements {
 		quantity := conv.ToFloat64(movement["quantity"])
 		before := roundScale4(onHand - quantity)
 		switch movement["movement_type"] {
-		case "transfer_out", "transfer_in", "transfer_rollback":
-		case "void_reversal", "return_restock":
-			if before > 0 {
-				left *= onHand / before
-			}
+		case "transfer_out", "transfer_in", "transfer_rollback", "void_reversal", "return_restock":
 		default:
-			if quantity < 0 && onHand <= 0 {
-				left = 0
-			} else if quantity < 0 {
-				left *= onHand / before
+			if quantity > 0 && before <= 0 {
+				perUnit = 0
+			} else if quantity > 0 {
+				perUnit *= before / onHand
 			}
 		}
 		onHand = before
+	}
+	left = perUnit
+	if onHand > 0 {
+		left *= now / onHand
 	}
 	return math.Min(left, 1), onHand, nil
 }
