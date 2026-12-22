@@ -1,8 +1,19 @@
 import { useDeferredValue, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Calculator, PackageSearch, X } from 'lucide-react';
-import { Btn, Chip, chromeText, cn, EmptyState, focusRing, Skeleton } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  Chip,
+  chromeText,
+  cn,
+  EmptyState,
+  Field,
+  focusRing,
+  Skeleton,
+  TextInput,
+} from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
+import { dayMediumLabel, isIsoDay, localIsoDay } from '@erp/kit/days';
 import { countOf, formatCount, formatMoney, formatQuantity } from '@erp/kit/format';
 import { sortRowsBy } from '@erp/kit/sort';
 import { plural } from '@/lib/utils/plural';
@@ -22,11 +33,15 @@ import { Segments } from '@erp/components/Segments';
 import {
   countByStatus,
   filterValuation,
+  normalizeClosingValuation,
   normalizeValuation,
   valuationMethodLabel,
   valueByWarehouse,
+  type ClosingValuation,
+  type ValuationReport,
   type ValuationRow,
 } from '../lib/valuation';
+import { ClosingStockValue } from './ClosingStockValue';
 
 const STATUS_CHIP: Record<
   ValuationRow['status'],
@@ -48,8 +63,8 @@ const SORT_KEYS = {
 
 /**
  * `/erp/inventory/valuation`: stock on hand in each warehouse at the costing
- * method COGS posts with (linear-erp `ValuationReportContent`, reports
- * `getInventoryValuation`).
+ * method COGS posts with, now (reports `getInventoryValuation`) or as it stood
+ * when a day ended (inventory `getStockValueAsOf`).
  */
 export default function ValuationReportPage() {
   const can = useErpCan();
@@ -71,10 +86,20 @@ export default function ValuationReportPage() {
     setWarehouseId(null);
     setStatus(null);
   };
-  const report = useErpResource('entity:StockLevel:valuation', async (signal) =>
-    normalizeValuation(await callErpFunction<unknown>('getInventoryValuation', {}, signal)),
+  const today = localIsoDay();
+  const [rawDay, setDay] = useQueryParam('as_of', '');
+  const day = isIsoDay(rawDay) && rawDay <= today ? rawDay : '';
+  const report = useErpResource<ValuationReport | ClosingValuation>(
+    day ? `entity:StockMovement:valuation:${day}` : 'entity:StockLevel:valuation',
+    async (signal) =>
+      day
+        ? normalizeClosingValuation(
+            await callErpFunction<unknown>('getStockValueAsOf', { as_of: day }, signal),
+          )
+        : normalizeValuation(await callErpFunction<unknown>('getInventoryValuation', {}, signal)),
   );
   const data = report.data;
+  const closing = data && 'closing' in data ? data.closing : null;
   const filteredRows = useMemo(
     () => (data ? filterValuation(data.rows, filter) : []),
     [data, filter],
@@ -168,6 +193,32 @@ export default function ValuationReportPage() {
       }
     >
       <ErpStack>
+        <ErpToolbar
+          label="Valuation day"
+          align="end"
+          print="params"
+          start={
+            <>
+              <Field label="At the end of" dense className="w-40">
+                <TextInput
+                  type="date"
+                  value={day}
+                  max={today}
+                  onChange={(e) => setDay(e.target.value || null)}
+                />
+              </Field>
+              {day ? (
+                <Btn variant="quiet" size="sm" onClick={() => setDay(null)}>
+                  Show stock now
+                </Btn>
+              ) : (
+                <p className={cn(chromeText.xs, 'mb-1.5 text-ink3')}>
+                  Showing stock as it is now. Choose a day to see its closing value.
+                </p>
+              )}
+            </>
+          }
+        />
         {data?.incomplete && (
           <p className={cn(chromeText.xs, 'rounded-[var(--radius)] bg-warnbg px-3 py-2 text-warn')}>
             Part of the stock could not be valued just now; the total may be short.
@@ -195,7 +246,11 @@ export default function ValuationReportPage() {
             <StatTile
               label="Stock value"
               value={money(data.total)}
-              hint={valuationMethodLabel(data.method)}
+              hint={
+                closing
+                  ? `In warehouses, ${dayMediumLabel(day)}`
+                  : valuationMethodLabel(data.method)
+              }
             />
             <StatTile
               label="Stock lines"
@@ -217,6 +272,10 @@ export default function ValuationReportPage() {
           </KpiRow>
         )}
 
+        {closing && data && (
+          <ClosingStockValue closing={closing} inWarehouses={data.total} currency={currency} />
+        )}
+
         <SplitView
           inspectorTitle="By warehouse"
           width="20rem"
@@ -233,7 +292,7 @@ export default function ValuationReportPage() {
               ) : !data ? (
                 <Skeleton className="h-32" />
               ) : byWarehouse.length === 0 ? (
-                <EmptyState title="No stock to value yet" />
+                <EmptyState title={day ? 'No stock on this day' : 'No stock to value yet'} />
               ) : (
                 <ul className="flex flex-col gap-1" aria-label="Stock value by warehouse">
                   {byWarehouse.map((w) => {
@@ -324,10 +383,10 @@ export default function ValuationReportPage() {
               end={
                 can('inventory_reports:export') ? (
                   <ReportCsvButton
-                    title="Stock valuation"
+                    title={day ? `Stock valuation ${day}` : 'Stock valuation'}
                     label="Export CSV"
                     accessibleLabel="Export CSV"
-                    fileName="stock-valuation.csv"
+                    fileName={day ? `stock-valuation-${day}.csv` : 'stock-valuation.csv'}
                     header={['Product', 'Warehouse', 'Status', 'On hand', 'Unit cost', 'Value']}
                     rows={() =>
                       rows.map((r) => [
@@ -346,6 +405,7 @@ export default function ValuationReportPage() {
             />
             <p className={cn(chromeText.xs, 'hidden text-ink2 print:block')}>
               {[
+                day ? `At the end of ${dayMediumLabel(day)}` : '',
                 data ? valuationMethodLabel(data.method) : '',
                 warehouseName || 'Every warehouse',
                 filtered ? '' : countOf(rows.length, 'line'),
@@ -386,8 +446,10 @@ export default function ValuationReportPage() {
                     })
                   : {
                       icon: <PackageSearch />,
-                      title: 'No stock to value yet',
-                      hint: 'Receive goods or post opening stock to value it here.',
+                      title: day ? 'No stock on this day' : 'No stock to value yet',
+                      hint: day
+                        ? 'Nothing was in a warehouse when this day ended.'
+                        : 'Receive goods or post opening stock to value it here.',
                     }
               }
             />

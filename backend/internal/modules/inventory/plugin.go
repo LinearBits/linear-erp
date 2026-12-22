@@ -150,6 +150,7 @@ var inventoryManifest = pluginkit.New("inventory").
 		"getBatchTrace",
 		"setBatchHold",
 		"getCOGSReport",
+		"getStockValueAsOf",
 		"allocateLandedCosts",
 		"listRefusedStockPostings",
 		"retryRefusedStockPosting",

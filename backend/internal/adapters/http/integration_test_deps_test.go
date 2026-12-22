@@ -94,12 +94,19 @@ func (emptySalesPromotions) ListCoupons(context.Context, int) ([]map[string]any,
 // lookups, a CRUD-backed catalog product snapshot and empty promotions: enough
 // for the sale, inventory and return flows without the full plugin host.
 func newIntegrationRegistry(repo plugincaps.CRUDPort) pluginkit.ServiceRegistry {
+	reg := newIntegrationRegistryWithoutFinance(repo)
+	reg.Register(plugincaps.CapFinanceLookup, plugincaps.NewCRUDFinanceLookup(repo))
+	return reg
+}
+
+// newIntegrationRegistryWithoutFinance is for a test that registers the
+// finance module's own lookup instead of the CRUD stand-in.
+func newIntegrationRegistryWithoutFinance(repo plugincaps.CRUDPort) pluginkit.ServiceRegistry {
 	reg := pluginkit.NewServiceRegistry()
 	reg.Register(plugincaps.CapAuthorization, permissiveIntegrationAuthPort{})
 	reg.Register(plugincaps.CapCatalogLookup, plugincaps.NewCRUDCatalogLookup(repo))
 	reg.Register(plugincaps.CapCustomerLookup, plugincaps.NewCRUDCustomerLookup(repo))
 	reg.Register(plugincaps.CapInventoryLookup, plugincaps.NewCRUDInventoryLookup(repo))
-	reg.Register(plugincaps.CapFinanceLookup, plugincaps.NewCRUDFinanceLookup(repo))
 	reg.Register(plugincaps.CapSystemLookup, plugincaps.NewCRUDSystemLookup(repo))
 	reg.Register(plugincaps.CapHRLookup, plugincaps.NewCRUDHRLookup(repo))
 	reg.Register(plugincaps.CapCatalogProductSnapshot, catalogmodule.NewCatalogProductSnapshotPort(repo))

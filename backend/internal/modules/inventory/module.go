@@ -71,6 +71,22 @@ func (m *InventoryModule) RegisterJobs(jdeps pluginkit.BackgroundJobDeps, regist
 				})
 		},
 	})
+	stockValue := invrepo.NewStockValueJob(pool, m.svc, enabledFn)
+	register(pluginkit.BackgroundJobSpec{
+		Name: "stock-value-days",
+		Run: func(ctx context.Context) {
+			// Every quarter of an hour, so each company's day is recorded soon
+			// after it ends in the company's own time zone.
+			jobs.RunPeriodicLocked(ctx, pool, "stock-value-days", jobs.AdvisoryLockKeyStockValueDays, 15*time.Minute,
+				"job.stock_value_days.loop_started", "job.stock_value_days.loop_stopped",
+				func(lockCtx context.Context) {
+					if n, err := stockValue.RunOnce(lockCtx); err != nil {
+						logging.InfraEvent(lockCtx, slog.LevelWarn, "job.stock_value_days.failed",
+							logging.ErrorAttr(err), slog.Int("recorded", n))
+					}
+				})
+		},
+	})
 }
 
 func (m *InventoryModule) Name() string { return "inventory" }

@@ -68,6 +68,59 @@ export function normalizeValuation(raw: unknown): ValuationReport {
   };
 }
 
+/** One inventory account's ledger balance beside the stock carried in it. */
+export interface AccountComparison {
+  readonly id: string;
+  readonly name: string;
+  readonly stock: number;
+  readonly ledger: number;
+  readonly difference: number;
+}
+
+/** What stock was worth when a day ended (`getStockValueAsOf`). */
+export interface ClosingValuation extends ValuationReport {
+  readonly closing: {
+    readonly asOf: string;
+    /** Worked back from `valuedAt` instead of recorded when the day ended. */
+    readonly estimated: boolean;
+    readonly valuedAt: string;
+    readonly inTransit: number;
+    readonly lateCount: number;
+    readonly lateValue: number;
+    readonly total: number;
+    readonly accounts: readonly AccountComparison[];
+  };
+}
+
+export function normalizeClosingValuation(raw: unknown): ClosingValuation {
+  const body = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const late = (body['late_entries'] ?? {}) as Record<string, unknown>;
+  const accounts = Array.isArray(body['accounts'])
+    ? (body['accounts'] as Record<string, unknown>[])
+    : [];
+  return {
+    ...normalizeValuation(raw),
+    closing: {
+      asOf: str(body['as_of']),
+      estimated: body['estimated'] === true,
+      valuedAt: str(body['valued_at']),
+      inTransit: num(body['in_transit_value']),
+      lateCount: num(late['count']),
+      lateValue: num(late['value']),
+      total: num(body['closing_value']),
+      accounts: accounts.map((account) => ({
+        id: str(account['account_id']) || str(account['account_name']),
+        name: [str(account['account_code']), str(account['account_name'])]
+          .filter(Boolean)
+          .join(' '),
+        stock: num(account['stock_value']),
+        ledger: num(account['ledger_balance']),
+        difference: num(account['difference']),
+      })),
+    },
+  };
+}
+
 export interface WarehouseValue {
   readonly id: string;
   readonly name: string;

@@ -86,6 +86,9 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 	functions.RegisterTyped(registry, "getCOGSReport", func(ctx context.Context, req types.GetCOGSReportRequest) (any, error) {
 		return svc.GetCOGSReport(ctx, req)
 	}, functions.WithPermission("inventory_reports", plugincaps.ActionView), functions.WithReadOnly())
+	functions.RegisterTyped(registry, "getStockValueAsOf", func(ctx context.Context, req types.GetStockValueAsOfRequest) (any, error) {
+		return svc.GetStockValueAsOf(ctx, req)
+	}, functions.WithPermission("inventory_reports", plugincaps.ActionView), functions.WithReadOnly())
 
 	// Allocating landed costs capitalises amounts into the products' average
 	// cost and posts their journal: the landed cost grant, not stock editing.

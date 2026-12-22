@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"time"
 
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 
@@ -77,6 +78,8 @@ type Service interface {
 	// Batches and serials: what a line can be sold with, where a batch is,
 	// where it came from and went, and holding it back from sale.
 	GetSellableTracking(ctx context.Context, req types.GetSellableTrackingRequest) (*types.GetSellableTrackingResponse, error)
+	GetStockValueAsOf(ctx context.Context, req types.GetStockValueAsOfRequest) (*types.GetStockValueAsOfResponse, error)
+	RecordStockValueDay(ctx context.Context, now time.Time) (bool, error)
 	ListBatchStock(ctx context.Context, req types.ListBatchStockRequest) (*types.ListBatchStockResponse, error)
 	GetBatchTrace(ctx context.Context, req types.GetBatchTraceRequest) (*types.GetBatchTraceResponse, error)
 	SetBatchHold(ctx context.Context, req types.SetBatchHoldRequest) (*types.SetBatchHoldResponse, error)

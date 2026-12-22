@@ -59,6 +59,8 @@ var tableOwners = map[string]string{
 	"batch_stock":                                  "inventory",
 	"invoice_stock_documents":                      "inventory",
 	"stock_movement_batches":                       "inventory",
+	"stock_value_days":                             "inventory",
+	"stock_value_positions":                        "inventory",
 	"company_invitations":                          "invitations",
 	"platform_announcements":                       "platformadmin",
 	"platform_demo_requests":                       "platformadmin",

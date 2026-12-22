@@ -501,6 +501,7 @@ import MovementFlowPage from './MovementFlowPage';
 import BatchExpiryPage from './BatchExpiryPage';
 import LowStockPage from './LowStockPage';
 import ValuationReportPage from './ValuationReportPage';
+import { normalizeClosingValuation } from '../lib/valuation';
 import CogsReportPage from './CogsReportPage';
 import LandedCostPage from './LandedCostPage';
 import SerialTracePage from './SerialTracePage';
@@ -1004,6 +1005,53 @@ describe('ValuationReportPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
     expect(where()).toBe('/erp/inventory/valuation');
     expect(screen.getByRole('table', { name: /Stock valuation/ }).textContent).toContain('Bolt');
+  });
+
+  it('shows what stock was worth when a day ended, beside the inventory accounts', () => {
+    reads['entity:StockMovement:valuation:2026-11-30'] = {
+      data: normalizeClosingValuation({
+        as_of: '2026-11-30',
+        rows: [
+          {
+            product_id: 'p1',
+            product_name: 'Bolt',
+            warehouse_id: 'w1',
+            warehouse_name: 'Main',
+            quantity: 4,
+            unit_cost: 2,
+            total_value: 8,
+          },
+        ],
+        total_value: 8,
+        estimated: true,
+        valued_at: '2026-12-02T08:00:00Z',
+        in_transit_value: 3,
+        late_entries: { count: 1, quantity: 2, value: 4 },
+        closing_value: 15,
+        accounts: [
+          {
+            account_id: 'a1',
+            account_code: '1200',
+            account_name: 'Inventory',
+            stock_value: 15,
+            ledger_balance: 12,
+            difference: 3,
+          },
+        ],
+      }),
+      error: null,
+    };
+    show(ValuationReportPage, '/erp/inventory/valuation?as_of=2026-11-30');
+    const closing = screen.getByText('Closing value').closest('dl')!;
+    expect(closing.textContent).toContain('On the way between warehouses$3.00');
+    expect(closing.textContent).toContain('Entered after the day closed (1 movement)$4.00');
+    expect(closing.textContent).toContain('Closing value$15.00');
+    expect(screen.getByText(/^Estimated\. No closing value was recorded/)).toBeTruthy();
+    const accounts = screen.getByRole('table', { name: /inventory accounts/ });
+    expect(accounts.textContent).toContain('1200 Inventory$15.00$12.00$3.00');
+    fireEvent.click(screen.getByRole('button', { name: 'Show stock now' }));
+    expect(where()).toBe('/erp/inventory/valuation');
+    expect(screen.queryByText('Closing value')).toBeNull();
   });
 
   it('prints the search once, as a parameter', () => {

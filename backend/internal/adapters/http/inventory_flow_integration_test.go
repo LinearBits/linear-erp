@@ -29,6 +29,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil"
+	"github.com/LinearBits/linear-erp/internal/testutil/depstest"
 )
 
 // inventoryFlow serves the inventory functions over HTTP against the
@@ -51,10 +52,13 @@ func newInventoryFlow(t *testing.T) (*inventoryFlow, func()) {
 
 	entityRepo := repository.NewPostgresEntityRepository(db)
 	crudPort := crud.NewCRUDPort(entityRepo)
-	invDeps := httpTestDepsWith(crudPort, pluginkit.ServiceDeps{Config: testutil.Config(), EventBus: events.NewBus(), TxMgr: typedrepo.NewTxManager(db), DB: db})
+	invDeps := depstest.Complete(pluginkit.ServiceDeps{CRUD: crudPort, Registry: newIntegrationRegistryWithoutFinance(crudPort),
+		Config: testutil.Config(), EventBus: events.NewBus(), TxMgr: typedrepo.NewTxManager(db), DB: db})
 	invSvc := inventoryservice.NewService(invDeps)
-	financeSvc := financeservice.NewService(invDeps, finrepo.NewRepository(db))
+	financeRepo := finrepo.NewRepository(db)
+	financeSvc := financeservice.NewService(invDeps, financeRepo)
 	invDeps.Registry.Register(plugincaps.CapFinancePost, financemodule.NewFinancePostPort(financeSvc, crudPort))
+	invDeps.Registry.Register(plugincaps.CapFinanceLookup, financemodule.NewFinanceLookupPort(financeSvc, financeRepo, crudPort, nil))
 	// The standard chart maps the posting accounts stock movements post to.
 	adminCtx := tenant.WithScope(ctx, tenant.Scope{TenantID: tenantID, CompanyID: companyID, UserID: "it-inv-user", Role: "tenant_admin"})
 	if _, err := financeSvc.SeedChartOfAccounts(adminCtx, financetypes.SeedChartOfAccountsRequest{}); err != nil {
