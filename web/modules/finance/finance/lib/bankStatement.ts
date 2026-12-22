@@ -21,8 +21,19 @@ export interface BankStatementLine {
   readonly description: string;
   readonly reference: string;
   readonly amount: number;
+  /** The first ledger line it is matched to; `matches` has them all. */
   readonly ledger_id?: string | undefined;
   readonly matched_at?: string | undefined;
+  readonly matches?: readonly BankStatementMatch[] | undefined;
+}
+
+/** One ledger line a statement line is matched to; `difference` marks the one the match posted. */
+export interface BankStatementMatch {
+  readonly ledger_id: string;
+  readonly journal_id: string;
+  readonly journal_number: string;
+  readonly amount: number;
+  readonly difference?: boolean | undefined;
 }
 
 /** A posted ledger line on the bank account: debit less credit, money in positive. */
@@ -36,6 +47,8 @@ export interface BankLedgerLine {
   readonly reference: string;
   readonly amount: number;
   readonly matched_line_id?: string | undefined;
+  /** Cancelled out by another line of its document (a payment and its void): not awaited. */
+  readonly offset?: boolean | undefined;
 }
 
 export interface BankReconciliation {
@@ -44,6 +57,8 @@ export interface BankReconciliation {
   readonly to: string;
   readonly statement_lines: readonly BankStatementLine[] | null;
   readonly ledger_lines: readonly BankLedgerLine[] | null;
+  /** Ledger lines of the days before `from` that are on no statement yet. */
+  readonly earlier_lines?: readonly BankLedgerLine[] | null | undefined;
   readonly suggestions:
     | readonly { readonly statement_line_id: string; readonly ledger_id: string }[]
     | null;
@@ -335,7 +350,7 @@ export function reconciliationSummary(
     matched: matched.length,
     matchedAmount: matched.reduce((sum, l) => sum + (Number(l.amount) || 0), 0),
     unmatchedStatementLines: statement.length - matched.length,
-    unmatchedLedgerLines: ledger.filter((l) => !l.matched_line_id).length,
+    unmatchedLedgerLines: ledger.filter((l) => !l.matched_line_id && !l.offset).length,
     suggested: data?.suggestions?.length ?? 0,
   };
 }
@@ -350,7 +365,7 @@ export function ledgerCandidates(
   const target = Math.round(line.amount * scale);
   const day = Date.parse(line.statement_date.slice(0, 10));
   return (ledger ?? [])
-    .filter((l) => !l.matched_line_id && Math.round(l.amount * scale) === target)
+    .filter((l) => !l.matched_line_id && !l.offset && Math.round(l.amount * scale) === target)
     .sort(
       (a, b) =>
         Math.abs(Date.parse(a.date.slice(0, 10)) - day) -

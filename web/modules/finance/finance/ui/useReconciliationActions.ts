@@ -4,13 +4,18 @@ import { countOf, formatCount } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import type { BankReconciliation, BankStatementLine } from '../lib/bankStatement';
+import { TRANSFER_INVALIDATES } from './TransferForm';
 import { useBankStatementPreview } from './useBankStatementPreview';
 
-const refresh = () => invalidateErpResources('fn:getBankReconciliation:');
+/** What matching can change: the reconciliation, and the ledger when a fee is posted or reversed. */
+const MATCH_INVALIDATES = [...TRANSFER_INVALIDATES, 'fn:getUnsettledCardSales:'] as const;
+
+const refresh = () => MATCH_INVALIDATES.forEach((prefix) => invalidateErpResources(prefix));
 
 /**
  * Matching statement lines to ledger lines (`matchBankStatementLine`,
- * `unmatchBankStatementLine`), and reading then importing a bank statement
+ * `unmatchBankStatementLine`), removing lines imported by mistake
+ * (`removeBankStatementLines`), and reading then importing a bank statement
  * file (`importBankStatement`). Each line is busy on its own while it saves;
  * `accepting` holds while every suggestion is being accepted.
  */
@@ -72,6 +77,18 @@ export function useReconciliationActions({
     if (ok) {
       toast.push('Match removed', 'success');
       refresh();
+    }
+  };
+
+  const remove = async (ids: readonly string[]) => {
+    try {
+      await callErpFunction('removeBankStatementLines', { statement_line_ids: ids });
+      toast.push(`${countOf(ids.length, 'statement line')} removed`, 'success');
+      refresh();
+      return true;
+    } catch (err) {
+      toast.push(err instanceof Error && err.message ? err.message : 'That did not work.', 'error');
+      return false;
     }
   };
 
@@ -137,9 +154,12 @@ export function useReconciliationActions({
     importing,
     match,
     unmatch,
+    remove,
+    refresh,
     acceptAll,
     onFile,
     importPreview,
     cancelPreview: () => statement.cancelPreview(),
+    swapPreview: statement.swapPreview,
   } as const;
 }

@@ -180,7 +180,7 @@ func (s *DefaultService) GetBankReconciliation(ctx context.Context, req types.Ba
 		}
 	}
 	for _, l := range ledger {
-		if l.MatchedLineID == "" {
+		if l.MatchedLineID == "" && !l.Offset {
 			out.UnmatchedLedger += l.Amount
 		}
 	}

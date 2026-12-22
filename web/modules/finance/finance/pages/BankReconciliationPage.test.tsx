@@ -1,0 +1,314 @@
+// @vitest-environment happy-dom
+import type { ReactNode } from 'react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { BankLedgerLine, BankReconciliation, BankStatementLine } from '../lib/bankStatement';
+
+const mocks = vi.hoisted(() => ({
+  answers: {} as Record<string, unknown>,
+  keys: new Set<string>(),
+  denied: new Set<string>(),
+  call: vi.fn(async (_fn: string, _args: Record<string, unknown>): Promise<unknown> => ({})),
+  toast: vi.fn(),
+  refresh: vi.fn(),
+}));
+
+vi.mock('@erp-platform/api/useErpResource', () => ({
+  invalidateErpResources: mocks.refresh,
+  useErpResource: (key: string | null) => {
+    if (key) mocks.keys.add(key);
+    const name = Object.keys(mocks.answers).find((prefix) => key?.startsWith(prefix));
+    return {
+      data: name ? mocks.answers[name] : undefined,
+      error: null,
+      loading: false,
+      updatedAt: null,
+      reload: () => undefined,
+    };
+  },
+}));
+vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@linearbits/sdk/ui')>()),
+  useToast: () => ({ push: mocks.toast }),
+}));
+vi.mock('@erp-platform/api/client', () => ({ callErpFunction: mocks.call }));
+vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpCan: () => (permission: string) => !mocks.denied.has(permission),
+  useErpCurrency: () => 'USD',
+  useErpCompany: () => undefined,
+}));
+vi.mock('@erp/components/ErpPage', () => ({
+  ErpPage: (props: { readonly actions?: ReactNode; readonly children: ReactNode }) => (
+    <section>
+      {props.actions}
+      {props.children}
+    </section>
+  ),
+}));
+
+import BankReconciliationPage from './BankReconciliationPage';
+
+const account = (id: string, code: string, name: string, type: string, subtype: string) => ({
+  id,
+  account_code: code,
+  account_name: name,
+  account_type: type,
+  account_subtype: subtype,
+  is_active: true,
+});
+const statement = (id: string, amount: number, more: Partial<BankStatementLine> = {}) => ({
+  id,
+  account_id: 'bank',
+  statement_date: '2026-11-04T00:00:00Z',
+  description: `Line ${id}`,
+  reference: '',
+  amount,
+  ...more,
+});
+const ledger = (id: string, amount: number, more: Partial<BankLedgerLine> = {}) => ({
+  ledger_id: id,
+  account_id: 'bank',
+  journal_id: `j-${id}`,
+  journal_number: `JE-${id}`,
+  date: '2026-11-03T00:00:00Z',
+  description: `Receipt ${id}`,
+  reference: '',
+  amount,
+  ...more,
+});
+
+function reconciliation(data: Partial<BankReconciliation>) {
+  mocks.answers['fn:getBankReconciliation:'] = {
+    account_id: 'bank',
+    from: '2026-11-01',
+    to: '2026-11-30',
+    statement_lines: [],
+    ledger_lines: [],
+    earlier_lines: [],
+    suggestions: [],
+    book_balance: 0,
+    statement_total: 0,
+    unmatched_statement: 0,
+    unmatched_ledger: 0,
+    ...data,
+  };
+}
+
+function open(url = '/?account=bank&from=2026-11-01&to=2026-11-30') {
+  render(
+    <MemoryRouter initialEntries={[url]}>
+      <BankReconciliationPage />
+    </MemoryRouter>,
+  );
+}
+const sheet = () => within(screen.getByRole('dialog'));
+
+beforeEach(() => {
+  mocks.answers = {
+    'entity:Account:finance-all': {
+      items: [
+        account('bank', '1010', 'Bank', 'asset', 'cash'),
+        account('safe', '1060', 'Safe', 'asset', 'cash_in_transit'),
+        account('ar', '1100', 'Receivables', 'asset', 'accounts_receivable'),
+        account('visa', '2050', 'Company Visa', 'liability', 'credit_card'),
+        account('interest', '4900', 'Interest', 'revenue', 'other_income'),
+        account('fees', '6700', 'Bank Charges', 'expense', 'bank_charges'),
+      ],
+      truncated: false,
+    },
+    'fn:getPostingAccounts:': { items: [{ symbol: 'bank_charges', account_id: 'fees' }] },
+  };
+  mocks.keys.clear();
+  mocks.denied.clear();
+  mocks.call.mockReset().mockResolvedValue({});
+  mocks.toast.mockClear();
+  mocks.refresh.mockClear();
+});
+afterEach(cleanup);
+
+describe('Bank reconciliation', () => {
+  it('offers the accounts a statement comes for: banks, cash and company cards', () => {
+    reconciliation({});
+    open();
+    const names = within(screen.getByLabelText('Account')).getAllByRole('option');
+    expect(names.map((o) => o.textContent)).toEqual(['1010 Bank', '2050 Company Visa']);
+  });
+
+  it('matches one statement line to several ledger lines and posts the fee', async () => {
+    reconciliation({
+      statement_lines: [statement('s1', 985)],
+      ledger_lines: [ledger('a', 600), ledger('b', 400)],
+      earlier_lines: [ledger('old', 12, { date: '2026-10-28T00:00:00Z' })],
+    });
+    open();
+    fireEvent.click(screen.getByRole('button', { name: /^Match or post: Line s1/ }));
+    expect(sheet().getAllByRole('checkbox')).toHaveLength(3);
+    fireEvent.click(sheet().getByRole('checkbox', { name: /Receipt a/ }));
+    fireEvent.click(sheet().getByRole('checkbox', { name: /Receipt b/ }));
+    expect(sheet().getByRole('status').textContent).toContain('Difference to post-$15.00');
+    const postTo = sheet().getByLabelText(/^Post the difference to/) as HTMLSelectElement;
+    expect(postTo.value).toBe('fees');
+    expect(
+      within(postTo)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['Choose an account', '6700 Bank Charges', '4900 Interest']);
+    fireEvent.click(sheet().getByRole('button', { name: 'Match and post the difference' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(mocks.call).toHaveBeenCalledWith('matchBankStatementLines', {
+      statement_line_id: 's1',
+      ledger_ids: ['a', 'b'],
+      difference_account_id: 'fees',
+    });
+    expect(mocks.refresh).toHaveBeenCalledWith('fn:getBankReconciliation:');
+    expect(mocks.refresh).toHaveBeenCalledWith('entity:JournalEntry:');
+  });
+
+  it('posts a whole line only once an account is chosen, and keeps the sheet on an error', async () => {
+    reconciliation({ statement_lines: [statement('s1', 3.2, { description: 'Interest' })] });
+    open();
+    fireEvent.click(screen.getByRole('button', { name: /^Match or post/ }));
+    fireEvent.click(sheet().getByRole('button', { name: 'Post and match' }));
+    expect(await sheet().findByText('Choose the account.')).toBeTruthy();
+    expect(mocks.call).not.toHaveBeenCalled();
+    mocks.call.mockRejectedValueOnce(new Error('The period is closed.'));
+    fireEvent.change(sheet().getByLabelText(/^Post it to/), { target: { value: 'interest' } });
+    fireEvent.click(sheet().getByRole('button', { name: 'Post and match' }));
+    expect(await sheet().findByText('The period is closed.')).toBeTruthy();
+    const links = sheet().getAllByRole('link') as HTMLAnchorElement[];
+    const transfer = new URL(links[0]?.getAttribute('href') ?? '', 'http://x');
+    expect(transfer.pathname).toBe('/erp/finance/transfer-money');
+    expect(transfer.searchParams.get('to')).toBe('bank');
+    expect(transfer.searchParams.get('amount')).toBe('3.2');
+    expect(transfer.searchParams.get('reconcile')).toContain('from=2026-11-01');
+    expect(links[1]?.getAttribute('href')).toContain('kind=receipt');
+  });
+
+  it('settles a card payout with the likely days ticked and the fee worked out', async () => {
+    reconciliation({ statement_lines: [statement('s1', 970, { description: 'ACME PAY' })] });
+    mocks.answers['fn:getUnsettledCardSales:'] = {
+      lines: [
+        ledger('c1', 600, { date: '2026-11-01T00:00:00Z' }),
+        ledger('c2', 450, { date: '2026-11-02T00:00:00Z' }),
+        ledger('refund', -50, { date: '2026-11-02T00:00:00Z' }),
+        ledger('c3', 70),
+      ],
+      total: 1070,
+      truncated: false,
+    };
+    open();
+    fireEvent.click(screen.getByRole('button', { name: /^Match or post/ }));
+    fireEvent.click(sheet().getByRole('button', { name: 'Card payout' }));
+    expect(mocks.keys).toContain('fn:getUnsettledCardSales:2026-08-06:2026-11-04');
+    expect(sheet().getByRole('status').textContent).toContain('Fee kept by the card company$30.00');
+    fireEvent.click(sheet().getByRole('checkbox', { name: /Nov 1/ }));
+    expect(sheet().getByText(/more than the sales ticked/)).toBeTruthy();
+    fireEvent.click(sheet().getByRole('button', { name: 'Record payout' }));
+    expect(mocks.call).not.toHaveBeenCalled();
+    fireEvent.click(sheet().getByRole('checkbox', { name: /Nov 1/ }));
+    mocks.call.mockRejectedValueOnce(new Error('Offline'));
+    fireEvent.click(sheet().getByRole('button', { name: 'Record payout' }));
+    expect(await sheet().findByText('Offline')).toBeTruthy();
+    fireEvent.click(sheet().getByRole('button', { name: 'Record payout' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const [first, second] = mocks.call.mock.calls.map(([, args]) => args);
+    expect(first).toMatchObject({ statement_line_id: 's1', ledger_ids: ['c1', 'c2', 'refund'] });
+    expect(second).toEqual(first);
+    expect(first?.['idempotency_key']).toBeTruthy();
+  });
+
+  it('records a payout no statement shows yet', async () => {
+    reconciliation({});
+    mocks.answers['fn:getUnsettledCardSales:'] = {
+      lines: [ledger('c1', 100)],
+      total: 100,
+      truncated: false,
+    };
+    open();
+    fireEvent.click(screen.getByRole('button', { name: 'Card payout' }));
+    fireEvent.click(sheet().getByRole('button', { name: 'Record payout' }));
+    expect(await sheet().findByText('Enter what arrived in the bank.')).toBeTruthy();
+    fireEvent.change(sheet().getByLabelText(/^Amount that arrived/), { target: { value: '97.5' } });
+    fireEvent.click(sheet().getByRole('button', { name: 'Record payout' }));
+    await waitFor(() => expect(mocks.call).toHaveBeenCalled());
+    expect(mocks.call.mock.calls[0]?.[1]).toMatchObject({
+      bank_account_id: 'bank',
+      received_amount: 97.5,
+      ledger_ids: ['c1'],
+    });
+  });
+
+  it('shows what a line is matched to, earlier lines, and lines that cancel out', () => {
+    reconciliation({
+      statement_lines: [
+        statement('s1', 985, {
+          ledger_id: 'a',
+          matches: [
+            { ledger_id: 'a', journal_id: 'j1', journal_number: 'JE-1', amount: 600 },
+            { ledger_id: 'b', journal_id: 'j2', journal_number: 'JE-2', amount: 400 },
+            {
+              ledger_id: 'f',
+              journal_id: 'j3',
+              journal_number: 'JE-3',
+              amount: -15,
+              difference: true,
+            },
+          ],
+        }),
+      ],
+      ledger_lines: [ledger('void', 50, { offset: true })],
+      earlier_lines: [ledger('cheque', -80)],
+    });
+    open();
+    const lines = screen.getByRole('table', { name: 'Statement lines' });
+    expect(within(lines).getByRole('link', { name: 'JE-1' })).toBeTruthy();
+    expect(lines.textContent).toContain('and 1 more');
+    expect(
+      screen.getByRole('table', { name: 'Ledger lines on this account' }).textContent,
+    ).toContain('Cancelled out');
+    expect(
+      screen.getByRole('table', { name: 'Earlier ledger lines not on a statement yet' })
+        .textContent,
+    ).toContain('JE-cheque');
+  });
+
+  it('removes lines imported by mistake after asking', async () => {
+    reconciliation({ statement_lines: [statement('s1', 5), statement('s2', 6)] });
+    open('/?account=bank&from=2026-11-01&to=2026-11-30&lines=unmatched');
+    fireEvent.click(screen.getByRole('button', { name: 'Remove 2 lines' }));
+    expect(mocks.call).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove lines' }));
+    await waitFor(() =>
+      expect(mocks.call).toHaveBeenCalledWith('removeBankStatementLines', {
+        statement_line_ids: ['s1', 's2'],
+      }),
+    );
+  });
+
+  it('turns a card statement round before importing it', async () => {
+    reconciliation({});
+    open();
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    const file = new File(['Date,Description,Amount\n2026-11-02,Fuel,40'], 'visa.csv');
+    fireEvent.change(input, { target: { files: [file] } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Swap money in and out' }));
+    expect(screen.getByText(/money out \$40\.00/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Import to 1010 Bank' }));
+    await waitFor(() =>
+      expect(mocks.call).toHaveBeenCalledWith('importBankStatement', {
+        account_id: 'bank',
+        lines: [{ date: '2026-11-02', description: 'Fuel', reference: '', amount: -40 }],
+      }),
+    );
+  });
+
+  it('lets a viewer read and change nothing', () => {
+    mocks.denied.add('journalentry:create');
+    reconciliation({ statement_lines: [statement('s1', 5)] });
+    open('/?account=bank&from=2026-11-01&to=2026-11-30&lines=unmatched');
+    expect(
+      screen.queryByRole('button', { name: /^(Match or post|Remove|Card payout|Import)/ }),
+    ).toBeNull();
+  });
+});
