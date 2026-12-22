@@ -92,14 +92,14 @@ func hourlyDaysOff(
 	var ids, lateIDs []any
 	first := period.start
 	for _, emp := range employees {
-		if !isHourly(emp) {
+		if !everHourly(emp) {
 			continue
 		}
 		id := mapString(emp, "id")
 		var days []dayOff
 		late := false
 		for _, day := range sortedDays(leave[id]) {
-			if day.Before(leaveFrom) || day.After(period.end) || paid[id][day] || !employedOn(emp, day) {
+			if day.Before(leaveFrom) || day.After(period.end) || paid[id][day] || !employedOn(emp, day) || !isHourly(payOn(emp, day)) {
 				continue
 			}
 			before := day.Before(period.start)
@@ -112,7 +112,7 @@ func hourlyDaysOff(
 		if holidayPay != hrsettings.HolidayPayOff {
 			for _, day := range sortedDays(inputs.calendar.Holidays) {
 				if day.Before(period.start) || day.After(period.end) || inputs.calendar.Weekend[day.Weekday()] ||
-					paid[id][day] || !employedOn(emp, day) {
+					paid[id][day] || !employedOn(emp, day) || !isHourly(payOn(emp, day)) {
 					continue
 				}
 				days = append(days, dayOff{kind: paidDayHoliday, day: day})
@@ -304,11 +304,12 @@ type timeOffPay struct {
 	lines  []types.PayslipLineDTO
 }
 
-func payDaysOff(employeeID string, days []dayOff, rate float64, decimals int) timeOffPay {
+func payDaysOff(emp map[string]any, days []dayOff, decimals int) timeOffPay {
 	var out timeOffPay
 	add := func(name string, match func(dayOff) bool) {
 		var count, hours, total float64
 		for _, d := range days {
+			rate, _ := mapFloatOK(payOn(emp, d.day), "hourly_rate")
 			amount := money.Round(d.hours*rate, decimals)
 			if !match(d) || amount <= 0 {
 				continue
@@ -317,7 +318,7 @@ func payDaysOff(employeeID string, days []dayOff, rate float64, decimals int) ti
 			hours += d.hours
 			total += amount
 			out.days = append(out.days, types.PayrollPaidDayDTO{
-				EmployeeID: employeeID, Kind: d.kind, LeaveRequestID: d.requestID,
+				EmployeeID: mapString(emp, "id"), Kind: d.kind, LeaveRequestID: d.requestID,
 				Day: d.day.Format(time.DateOnly), Hours: d.hours, Amount: amount,
 			})
 		}

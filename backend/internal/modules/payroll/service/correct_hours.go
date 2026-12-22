@@ -140,8 +140,15 @@ func (p *payrollRunPort) correctedDay(ctx context.Context, readSheet listRows, t
 	if err != nil {
 		return out, err
 	}
-	rate, _ := mapFloatOK(employee, "hourly_rate")
-	if !isHourly(employee) || rate <= 0 {
+	segments, err := loadPaySegments(ctx, p.pool, scope.TenantID, scope.CompanyID, employeeID)
+	if err != nil {
+		return out, err
+	}
+	paid := payOn(map[string]any{
+		"salary_type": employee["salary_type"], "hourly_rate": employee["hourly_rate"], paySegmentsKey: segments[employeeID],
+	}, day)
+	rate, _ := mapFloatOK(paid, "hourly_rate")
+	if !isHourly(paid) || rate <= 0 {
 		return out, apperr.Validation(payrollEmployeeName(employee) + " is not paid by the hour; add a pay item instead")
 	}
 	currency, err := plugincaps.CompanyCurrency(ctx, p.crud, scope.CompanyID)
@@ -207,9 +214,10 @@ func (p *payrollRunPort) correctedDay(ctx context.Context, readSheet listRows, t
 }
 
 // ratePaid is what a run paid the employee for an hour. A payslip from before
-// payroll kept it leaves the rate they have now.
-func (p *payrollRunPort) ratePaid(ctx context.Context, company map[string]any, runID, employeeID string, now float64) (float64, error) {
-	rate := now
+// payroll kept it, or one that paid hours at two rates, leaves the rate of the
+// day.
+func (p *payrollRunPort) ratePaid(ctx context.Context, company map[string]any, runID, employeeID string, onDay float64) (float64, error) {
+	rate := onDay
 	err := scanRows(ctx, p.crud, "Payslip", company, map[string]any{"payroll_run_id": runID, "employee_id": employeeID}, func(row map[string]any) error {
 		if paid, ok := mapFloatOK(row, "hourly_rate"); ok && paid > 0 {
 			rate = paid

@@ -1,15 +1,11 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { Btn, chromeText, cn, Field, TextInput, useToast } from '@linearbits/sdk/ui';
+import { useState } from 'react';
+import { chromeText, cn, Field, TextInput } from '@linearbits/sdk/ui';
 import { localIsoDay } from '@erp/kit/days';
 import { callErpFunction } from '@erp-platform/api/client';
-import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
-import { Sheet } from '@erp/components/Sheet';
-import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
+import { SaveSheet } from '@erp/components/SaveSheet';
 import { currencyDecimals } from '../lib/liabilities';
 import { monthsToRepay } from '../lib/loans';
 import { PaymentFields, usePaymentDetails } from './PaymentFields';
-
-const FORM_ID = 'payroll-loan-form';
 
 interface LoanSheetProps {
   readonly loanId: string;
@@ -19,100 +15,6 @@ interface LoanSheetProps {
   readonly onClose: () => void;
   /** After it is recorded, before the sheet closes. */
   readonly onDone: () => void;
-}
-
-/** A small form about a loan: checks, saves, and says what went wrong. */
-export function LoanForm({
-  title,
-  subtitle,
-  saveLabel,
-  saved,
-  changed,
-  saving,
-  setSaving,
-  check,
-  save,
-  onClose,
-  onDone,
-  children,
-}: {
-  readonly title: string;
-  readonly subtitle: string;
-  readonly saveLabel: string;
-  readonly saved: string;
-  readonly changed: boolean;
-  readonly saving: boolean;
-  readonly setSaving: (saving: boolean) => void;
-  /** Marks what is wrong; true when nothing is. */
-  readonly check: () => boolean;
-  readonly save: () => Promise<unknown>;
-  readonly onClose: () => void;
-  readonly onDone: () => void;
-  readonly children: ReactNode;
-}) {
-  const toast = useToast();
-  const formRef = useRef<HTMLFormElement>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [failedTries, setFailedTries] = useState(0);
-  useEffect(() => {
-    if (failedTries > 0) focusFirstInvalid(formRef.current);
-  }, [failedTries]);
-  const { guard, prompt } = useUnsavedChanges(changed, {
-    body: 'What you typed here has not been saved.',
-  });
-  const close = () => {
-    if (!saving) guard(onClose);
-  };
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (saving) return;
-    setError(null);
-    if (!check()) {
-      setFailedTries((n) => n + 1);
-      return;
-    }
-    setSaving(true);
-    try {
-      await save();
-      toast.push(saved, 'success');
-      onDone();
-      onClose();
-    } catch (err) {
-      setError(err instanceof Error && err.message ? err.message : 'It did not save.');
-    } finally {
-      setSaving(false);
-    }
-  };
-  return (
-    <Sheet
-      open
-      onClose={close}
-      title={title}
-      subtitle={subtitle}
-      footer={
-        <>
-          <Btn variant="quiet" disabled={saving} onClick={close}>
-            Back
-          </Btn>
-          <Btn type="submit" form={FORM_ID} variant="primary" loading={saving}>
-            {saving ? 'Saving…' : saveLabel}
-          </Btn>
-        </>
-      }
-    >
-      <form
-        ref={formRef}
-        id={FORM_ID}
-        noValidate
-        onSubmit={(e) => void submit(e)}
-        className="flex flex-col gap-3"
-      >
-        {error && <ErpFormError>{error}</ErpFormError>}
-        {children}
-      </form>
-      {prompt}
-    </Sheet>
-  );
 }
 
 /** Hands an approved loan over. The server pays a loan once, however often it is sent. */
@@ -127,7 +29,7 @@ export function PayOutSheet({
   const payment = usePaymentDetails();
   const [saving, setSaving] = useState(false);
   return (
-    <LoanForm
+    <SaveSheet
       title={`Pay out: ${employee}`}
       subtitle="Records the payment and posts it to the ledger. It does not send money by itself."
       saveLabel={`Pay out ${money(amount)}`}
@@ -141,7 +43,7 @@ export function PayOutSheet({
       onDone={onDone}
     >
       <PaymentFields payment={payment} disabled={saving} />
-    </LoanForm>
+    </SaveSheet>
   );
 }
 
@@ -166,7 +68,7 @@ export function RepaymentSheet({
   const [saving, setSaving] = useState(false);
   const value = Number(amount);
   return (
-    <LoanForm
+    <SaveSheet
       title={`Record repayment: ${employee}`}
       subtitle="Money the employee paid back outside payroll. It comes off the last deductions first."
       saveLabel="Record repayment"
@@ -210,7 +112,7 @@ export function RepaymentSheet({
         />
       </Field>
       <PaymentFields payment={payment} disabled={saving} incoming />
-    </LoanForm>
+    </SaveSheet>
   );
 }
 
@@ -242,7 +144,7 @@ export function RescheduleSheet({
   const value = Number(amount);
   const months = monthsToRepay(planned, value);
   return (
-    <LoanForm
+    <SaveSheet
       title={`Change deductions: ${employee}`}
       subtitle="Changes what payroll has not taken yet. What is owed stays the same."
       saveLabel="Change deductions"
@@ -300,6 +202,6 @@ export function RescheduleSheet({
           {`Repaid in ${months}.`}
         </p>
       )}
-    </LoanForm>
+    </SaveSheet>
   );
 }

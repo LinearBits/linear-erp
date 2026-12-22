@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"strings"
+	"time"
 
 	types "github.com/LinearBits/linear-erp/internal/modules/payroll/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
@@ -52,6 +53,9 @@ type payrollInputs struct {
 	// the period; overtimeHours the part of them paid at the overtime rate.
 	approvedHours map[string]float64
 	overtimeHours map[string]float64
+	// hoursByDay are the same hours by day, for the employees whose pay
+	// changed on a date.
+	hoursByDay map[string]map[time.Time]dayHours
 	// settings are the company's payroll settings (overtime rate, unpaid
 	// leave day basis).
 	settings hrsettings.Settings
@@ -99,6 +103,17 @@ func overtimePay(hours, rate, multiplier float64, decimals int) overtimeLine {
 		return overtimeLine{}
 	}
 	return overtimeLine{hours: hours, multiplier: multiplier, amount: money.Round(hours*rate*multiplier, decimals)}
+}
+
+// plus adds overtime paid at another hourly rate.
+func (o overtimeLine) plus(other overtimeLine, decimals int) overtimeLine {
+	if other.amount <= 0 {
+		return o
+	}
+	return overtimeLine{
+		hours: math.Round((o.hours+other.hours)*100) / 100, multiplier: other.multiplier,
+		amount: money.Round(o.amount+other.amount, decimals),
+	}
 }
 
 func (o overtimeLine) name() string {

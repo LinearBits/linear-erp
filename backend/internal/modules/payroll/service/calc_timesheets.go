@@ -20,7 +20,11 @@ type timesheetHours struct {
 	// in a day (empty when overtime is off).
 	overtime map[string]float64
 	entries  map[string][]payrollHoursEntry // employee → paid entries
+	// byDay are the hours of the employees whose pay changed on a date.
+	byDay map[string]map[time.Time]dayHours
 }
+
+type dayHours struct{ hours, overtime float64 }
 
 type payrollHoursEntry struct {
 	id, employeeID, timesheetID string
@@ -52,12 +56,11 @@ func approvedTimesheetHours(
 	employees []map[string]any,
 	overtimeAfter float64,
 ) (timesheetHours, error) {
-	out := timesheetHours{hours: map[string]float64{}, overtime: map[string]float64{}, entries: map[string][]payrollHoursEntry{}}
-	hourly := map[string]time.Time{}
+	out := timesheetHours{hours: map[string]float64{}, overtime: map[string]float64{}, entries: map[string][]payrollHoursEntry{}, byDay: map[string]map[time.Time]dayHours{}}
+	hourly := map[string]map[string]any{}
 	for _, emp := range employees {
-		if isHourly(emp) {
-			left, _ := mapDate(emp, "termination_date")
-			hourly[mapString(emp, "id")] = left
+		if everHourly(emp) {
+			hourly[mapString(emp, "id")] = emp
 		}
 	}
 	if len(hourly) == 0 {
@@ -117,7 +120,7 @@ func approvedTimesheetHours(
 			}
 			for _, entry := range page {
 				emp := mapString(entry, "employee_id")
-				left, eligible := hourly[emp]
+				employee, eligible := hourly[emp]
 				if !eligible || mapString(entry, "paid_in_run_id") != "" || !timesheetEntryCounts(entry) {
 					continue
 				}
@@ -125,7 +128,11 @@ func approvedTimesheetHours(
 				if !ok {
 					return out, fmt.Errorf("timesheet entry %s has an invalid work date or hours", paidEntry.id)
 				}
-				if !left.IsZero() && paidEntry.day.After(left) {
+				if left, ok := mapDate(employee, "termination_date"); ok && paidEntry.day.After(left) {
+					continue
+				}
+				// A salary already pays the day.
+				if !isHourly(payOn(employee, paidEntry.day)) {
 					continue
 				}
 				out.entries[emp] = append(out.entries[emp], paidEntry)
@@ -144,9 +151,17 @@ func approvedTimesheetHours(
 		}
 	}
 	addDay := func(key dayKey, h float64) {
-		out.hours[key.emp] += h
+		day := dayHours{hours: h}
 		if overtimeAfter > 0 && h > overtimeAfter {
-			out.overtime[key.emp] += h - overtimeAfter
+			day.overtime = h - overtimeAfter
+			out.overtime[key.emp] += day.overtime
+		}
+		out.hours[key.emp] += h
+		if _, dated := hourly[key.emp][paySegmentsKey]; dated {
+			if out.byDay[key.emp] == nil {
+				out.byDay[key.emp] = map[time.Time]dayHours{}
+			}
+			out.byDay[key.emp][key.day] = day
 		}
 	}
 	for key, h := range manualHours {

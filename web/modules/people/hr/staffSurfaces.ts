@@ -87,7 +87,19 @@ export const employeesSurface = defineEntitySurface({
       label: 'Last working day',
       type: 'date',
       column: false,
-      hint: 'Terminated and resigned staff are paid up to this date.',
+      hint: 'Somebody leaving works, signs in and is paid until this day, then their access closes by itself. Clear it if they stay.',
+    },
+    {
+      key: 'leaving_status',
+      label: 'Leaving as',
+      type: 'enum',
+      column: false,
+      readOnly: true,
+      hint: 'Set by saving Terminated or Resigned with a last working day still ahead.',
+      options: [
+        { value: 'terminated', label: 'Terminated', tone: 'warn' },
+        { value: 'resigned', label: 'Resigned', tone: 'warn' },
+      ],
     },
     // Pay fields take no form default: the server refuses any pay value from a
     // role without compensation rights, and stores a blank pay basis as monthly.

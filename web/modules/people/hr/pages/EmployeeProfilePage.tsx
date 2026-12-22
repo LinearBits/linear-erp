@@ -259,7 +259,13 @@ function Profile({ id }: { readonly id: string }) {
         </ErpStack>
       ) : (
         <ErpStack>
-          <ProfileBanner record={record} name={name} today={today} />
+          <ProfileBanner
+            record={record}
+            name={name}
+            today={today}
+            canCloseAccess={can('employees:edit')}
+            onChanged={refresh}
+          />
 
           <KpiStrip
             label="At a glance"

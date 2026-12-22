@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { TextArea, Field } from '@linearbits/sdk/ui';
 import { callErpFunction } from '@erp-platform/api/client';
-import { LoanForm } from './LoanSheets';
+import { SaveSheet } from '@erp/components/SaveSheet';
 
 /** Undoes a repayment or a write-off: the amount is owed again. */
 export function UndoEntrySheet({
@@ -20,7 +20,7 @@ export function UndoEntrySheet({
   const [missing, setMissing] = useState(false);
   const [saving, setSaving] = useState(false);
   return (
-    <LoanForm
+    <SaveSheet
       title="Undo this entry"
       subtitle={`${what}. The amount is owed again, and is added after the last deduction. The ledger gets a correcting entry.`}
       saveLabel="Undo it"
@@ -51,6 +51,6 @@ export function UndoEntrySheet({
           }}
         />
       </Field>
-    </LoanForm>
+    </SaveSheet>
   );
 }

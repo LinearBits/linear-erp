@@ -18,6 +18,7 @@ import { num, text } from '../../lib/raw';
 import { EMPLOYMENT_TYPE, optionOf } from '../../lib/statuses';
 import { dayText } from '../format';
 import { BenefitsPanel } from './BenefitsPanel';
+import { ChangesSection } from './ChangesSection';
 import { EmployeeRolesPanel } from './EmployeeRolesPanel';
 
 const REPORTS_SHOWN = 8;
@@ -267,6 +268,12 @@ export function ProfileOverview({
         <ErpSection title="Job" description="Role, department, schedule, and pay." padded>
           <DetailList items={job} showEmpty={showEmpty} />
         </ErpSection>
+        <ChangesSection
+          record={record}
+          name={text(record['full_name']) || 'Employee'}
+          currency={currency}
+          canChange={!['terminated', 'resigned'].includes(text(record['employment_status']))}
+        />
         <ErpSection
           title="Contact"
           description="How to reach them, and who to call in an emergency."

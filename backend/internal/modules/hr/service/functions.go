@@ -39,6 +39,19 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 	// My Profile: the caller's own employee record and its self-service fields.
 	functions.RegisterTyped(registry, "getMyEmployeeProfile", svc.GetMyEmployeeProfile, functions.WithAllowAll(), functions.WithReadOnly())
 	functions.RegisterTyped(registry, "updateMyEmployeeProfile", svc.UpdateMyEmployeeProfile, functions.WithAllowAll())
+	// Pay and job changes that take effect on their date, their history, and
+	// leavers: somebody with a last working day ahead keeps their access until
+	// it is over, unless closeEmployeeAccess ends it now.
+	functions.RegisterTyped(registry, "changeEmployeePay", svc.ChangeEmployeePay,
+		functions.WithPermission("employeecompensation", plugincaps.ActionEdit))
+	functions.RegisterTyped(registry, "changeEmployeeJob", svc.ChangeEmployeeJob,
+		functions.WithPermission("employee", plugincaps.ActionEdit))
+	functions.RegisterTyped(registry, "cancelEmployeeChange", svc.CancelEmployeeChange,
+		functions.WithPermission("employee", plugincaps.ActionView))
+	functions.RegisterTyped(registry, "getEmployeeChanges", svc.GetEmployeeChanges,
+		functions.WithPermission("employee", plugincaps.ActionView), functions.WithReadOnly())
+	functions.RegisterTyped(registry, "closeEmployeeAccess", svc.CloseEmployeeAccess,
+		functions.WithPermission("employee", plugincaps.ActionEdit))
 	// Settings > HR & payroll: anyone in HR reads them; hr:configure
 	// (employee:configure, "hr" is its alias) saves them (the work week
 	// included, without company edit).

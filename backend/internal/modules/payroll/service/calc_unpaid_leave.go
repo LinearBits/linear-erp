@@ -273,13 +273,13 @@ func unpaidLeaveDayRate(fullPeriodSalary float64, period payrollPeriod, inputs p
 }
 
 // unpaidLeaveAdjustment is the salary an employee does not earn for unpaid
-// leave in this run. A day is priced at unpaidLeaveDayRate:
+// leave in this run. A day is priced at unpaidLeaveDayRate of its own salary:
 //   - this period's approved days while employed, up to the period's pay;
 //   - earlier approved days no run deducted (leave approved after its run),
 //     while the pay still covers them (the rest wait for the next run);
 //   - earlier deductions whose leave is no longer approved are refunded at
 //     the amount deducted.
-func unpaidLeaveAdjustment(emp map[string]any, fullPeriodSalary, periodBase float64, period payrollPeriod, inputs payrollInputs) leaveAdjustment {
+func unpaidLeaveAdjustment(emp map[string]any, periodBase float64, period payrollPeriod, inputs payrollInputs) leaveAdjustment {
 	d := inputs.decimals
 	adj := leaveAdjustment{decimals: d}
 	id := mapString(emp, "id")
@@ -299,14 +299,21 @@ func unpaidLeaveAdjustment(emp map[string]any, fullPeriodSalary, periodBase floa
 	}
 	adj.refundAmount = money.Round(adj.refundAmount, d)
 
-	rate := unpaidLeaveDayRate(fullPeriodSalary, period, inputs)
-	if rate <= 0 || periodBase <= 0 {
+	if periodBase <= 0 {
 		return adj
+	}
+	rateOn := func(day time.Time) float64 {
+		pay := payOn(emp, day)
+		salary, _ := mapFloatOK(pay, "salary")
+		if isHourly(pay) {
+			return 0
+		}
+		return unpaidLeaveDayRate(monthlySalary(salary, mapString(pay, "salary_type"))*period.months(), period, inputs)
 	}
 	from, to := period.employedWindow(emp)
 	var current, late []time.Time
 	for _, day := range sortedDays(approved) {
-		if _, done := deducted[day]; done || day.After(period.end) {
+		if _, done := deducted[day]; done || day.After(period.end) || !(rateOn(day) > 0) {
 			continue
 		}
 		switch {
@@ -320,11 +327,15 @@ func unpaidLeaveAdjustment(emp map[string]any, fullPeriodSalary, periodBase floa
 	}
 
 	// Cumulative rounding: n days cost round(n × rate), so a period of
-	// unpaid leave costs exactly its salary.
+	// unpaid leave costs exactly its salary. earlier is the exact cost of the
+	// days taken at the rates before this one.
 	var n int
-	var total float64
+	var rate, earlier, total float64
 	take := func(day time.Time, limit float64) bool {
-		amount := money.Round(money.Round(float64(n+1)*rate, d)-money.Round(float64(n)*rate, d), d)
+		if r := rateOn(day); r != rate {
+			earlier, n, rate = earlier+float64(n)*rate, 0, r
+		}
+		amount := money.Round(money.Round(earlier+float64(n+1)*rate, d)-money.Round(earlier+float64(n)*rate, d), d)
 		if amount <= 0 || money.ToMinor(total+amount, d) > money.ToMinor(limit, d) {
 			return false
 		}

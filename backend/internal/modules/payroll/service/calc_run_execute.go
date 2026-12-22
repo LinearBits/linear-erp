@@ -72,6 +72,12 @@ func (s *Service) calculatePayrollRun(ctx context.Context, run payrollRunRef) er
 		return err
 	}
 
+	paySegments, err := loadPaySegments(ctx, s.deps.DB, tenantID, companyID, "")
+	if err != nil {
+		return payrollInputError{"Pay changes could not be loaded", err}
+	}
+	employees = withPaySegments(employees, paySegments, period)
+
 	const componentPageSize int32 = 100
 	const maxSalaryComponents = 2000
 	var components []map[string]any
@@ -155,6 +161,7 @@ func (s *Service) calculatePayrollRun(ctx context.Context, run payrollRunRef) er
 	}
 	inputs.approvedHours = hours.hours
 	inputs.overtimeHours = hours.overtime
+	inputs.hoursByDay = hours.byDay
 	previews, skipped, err := buildPayrollPreviews(ctx, employees, components, inputs, period)
 	if err != nil {
 		return err

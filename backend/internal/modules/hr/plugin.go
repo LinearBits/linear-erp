@@ -80,6 +80,11 @@ var hrManifest = pluginkit.New("hr").
 		"getAttendanceNotOnTimesheet",
 		"getMyEmployeeProfile",
 		"updateMyEmployeeProfile",
+		"changeEmployeePay",
+		"changeEmployeeJob",
+		"cancelEmployeeChange",
+		"getEmployeeChanges",
+		"closeEmployeeAccess",
 		"getHRSettings",
 		"updateHRSettings",
 	).
