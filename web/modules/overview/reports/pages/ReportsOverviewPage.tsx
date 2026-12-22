@@ -11,6 +11,7 @@ import {
   Receipt,
   ScrollText,
   ShieldCheck,
+  Star,
   Wallet,
   type LucideIcon,
 } from 'lucide-react';
@@ -72,6 +73,9 @@ export default function ReportsOverviewPage() {
   const [showPivots, setShowPivots] = useScreenPref<boolean>(PIVOTS_PREF, true);
   const [view, setView] = useViewMode(LIBRARY_MODES, 'cards');
   const [query, setQuery] = useState('');
+  const [pinnedIds, setPinnedIds] = useScreenPref<readonly string[]>('pinnedReports', []);
+  const togglePin = (id: string) =>
+    setPinnedIds(pinnedIds.includes(id) ? pinnedIds.filter((x) => x !== id) : [...pinnedIds, id]);
   const areas = {
     sales: on(['sales', 'pos']) && can('reports:view') && can('sales:view'),
     finance: on(['accounting']) && can('reports:view'),
@@ -175,39 +179,64 @@ export default function ReportsOverviewPage() {
                 />
               ) : (
                 <ErpGrid as="ul" min={view === 'list' ? '100%' : '15rem'}>
-                  {visible.map((report) => {
-                    const Icon = LIBRARY_ICONS[report.id] ?? BarChart3;
-                    return (
-                      <li key={report.id} data-erp-hue={hueForCategory(report.category)}>
-                        <Link
-                          to={report.to}
-                          className={cn(
-                            focusRing,
-                            'erp-card flex h-full min-w-0 items-start gap-2.5 rounded-[var(--radius)] border',
-                            view === 'list' ? 'items-center px-3 py-2' : 'p-3',
-                          )}
+                  {[...visible]
+                    .sort((a, b) => Number(pinnedIds.includes(b.id)) - Number(pinnedIds.includes(a.id)))
+                    .map((report) => {
+                      const Icon = LIBRARY_ICONS[report.id] ?? BarChart3;
+                      const pinned = pinnedIds.includes(report.id);
+                      return (
+                        <li
+                          key={report.id}
+                          data-erp-hue={hueForCategory(report.category)}
+                          className="relative"
                         >
-                          <span aria-hidden="true" className="erp-chip size-8">
-                            <Icon className="size-4" />
-                          </span>
-                          <span
+                          <Link
+                            to={report.to}
                             className={cn(
-                              'min-w-0 flex-1',
-                              view === 'list' &&
-                                'md:grid md:grid-cols-[minmax(9rem,1fr)_3fr] md:items-center md:gap-4',
+                              focusRing,
+                              'erp-card flex h-full min-w-0 items-start gap-2.5 rounded-[var(--radius)] border pe-9',
+                              view === 'list' ? 'items-center px-3 py-2' : 'p-3',
                             )}
                           >
-                            <span className={cn(chromeText.sm, 'block font-semibold text-ink')}>
-                              {report.title}
+                            <span aria-hidden="true" className="erp-chip size-8">
+                              <Icon className="size-4" />
                             </span>
-                            <span className={cn(chromeText.xs, 'block text-ink3')}>
-                              {report.description}
+                            <span
+                              className={cn(
+                                'min-w-0 flex-1',
+                                view === 'list' &&
+                                  'md:grid md:grid-cols-[minmax(9rem,1fr)_3fr] md:items-center md:gap-4',
+                              )}
+                            >
+                              <span className={cn(chromeText.sm, 'block font-semibold text-ink')}>
+                                {report.title}
+                              </span>
+                              <span className={cn(chromeText.xs, 'block text-ink3')}>
+                                {report.description}
+                              </span>
                             </span>
-                          </span>
-                        </Link>
-                      </li>
-                    );
-                  })}
+                          </Link>
+                          <button
+                            type="button"
+                            aria-pressed={pinned}
+                            aria-label={`${pinned ? 'Unpin' : 'Pin'} ${report.title}`}
+                            title={pinned ? 'Unpin favorite report' : 'Pin favorite report'}
+                            onClick={() => togglePin(report.id)}
+                            className={cn(
+                              focusRing,
+                              'absolute end-2 top-2 grid size-6 place-items-center rounded text-ink3 transition-colors hover:bg-surface-200 hover:text-ink',
+                              pinned && 'text-accent-text',
+                            )}
+                          >
+                            <Star
+                              aria-hidden="true"
+                              className="size-3.5"
+                              fill={pinned ? 'currentColor' : 'none'}
+                            />
+                          </button>
+                        </li>
+                      );
+                    })}
                 </ErpGrid>
               )}
             </ErpStack>

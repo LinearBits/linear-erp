@@ -12,6 +12,7 @@ import { HubLink, KpiRow, LoadFailed } from '@erp/components/HubParts';
 import { OverviewLinks } from '@erp/components/OverviewLinks';
 import { ErpColumns, ErpSection, ErpStack } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
+import { StudioQuickActions, type StudioQuickAction } from '@erp/components/StudioStatBar';
 import { Timestamp } from '@erp/components/Timestamp';
 import { StatTile, StatTileSkeleton } from '@erp/components/charts/StatParts';
 import { readChainProgress, requestLabel } from '../lib/approvalChain';
@@ -207,6 +208,19 @@ export default function OperationsHubPage() {
       }
     >
       <ErpStack>
+        <StudioQuickActions
+          label="Operations quick actions"
+          actions={[
+            ...(canApprovals
+              ? [{ id: 'inbox', label: 'Approvals inbox', icon: Inbox, to: INBOX, primary: true }]
+              : []),
+            { id: 'import', label: 'Import wizard', icon: Upload, to: IMPORT_WIZARD },
+            ...(canImports
+              ? [{ id: 'monitor', label: 'Import monitor', icon: ListChecks, to: IMPORT_MONITOR }]
+              : []),
+            { id: 'export', label: 'Export data', icon: FileDown, to: EXPORT },
+          ] satisfies StudioQuickAction[]}
+        />
         <KpiRow label="Operations at a glance">
           {!canApprovals || pendingApprovals.data || pendingApprovals.error ? (
             <StatTile

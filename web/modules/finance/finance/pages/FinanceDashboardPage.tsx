@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, Banknote, BookOpenText, Clock, FileBarChart, Landmark } from 'lucide-react';
+import { AlertTriangle, Banknote, BookOpenText, Clock, FileBarChart, Landmark, Scale } from 'lucide-react';
 import { chromeText, cn, EmptyState, SegmentedBarSvg } from '@linearbits/sdk/ui';
 import { formatMoney } from '@erp/kit/format';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
@@ -11,6 +11,7 @@ import { ErpColumns, ErpSection, ErpStack } from '@erp/components/PageKit';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
+import { StudioQuickActions, type StudioQuickAction } from '@erp/components/StudioStatBar';
 import { financeAdvisors } from '../lib/advisors';
 import { bucketLabels } from '../lib/aging';
 import { financePath, journalPath, recordPaymentPath } from '../lib/links';
@@ -125,6 +126,35 @@ export default function FinanceDashboardPage() {
       }
     >
       <ErpStack>
+        <StudioQuickActions
+          label="Finance quick actions"
+          actions={[
+            ...(can('payment:create')
+              ? [{ id: 'pay', label: 'Record payment', icon: Banknote, to: recordPaymentPath('receivable'), primary: true }]
+              : []),
+            ...(canJournals
+              ? [{ id: 'je', label: 'Journal entry', icon: BookOpenText, to: financePath('journal-entry') }]
+              : []),
+            ...(canJournals
+              ? [{ id: 'bill', label: 'Enter bill', icon: AlertTriangle, to: financePath('read-bill') }]
+              : []),
+            ...(canJournals
+              ? [{ id: 'recon', label: 'Bank reconciliation', icon: Scale, to: financePath('bank-reconciliation') }]
+              : []),
+            ...(canInvoices
+              ? [{ id: 'ar', label: 'AR aging', icon: Clock, to: financePath('ar-aging') }]
+              : []),
+            ...(canInvoices
+              ? [{ id: 'ap', label: 'AP aging', icon: Clock, to: financePath('ap-aging') }]
+              : []),
+            ...(canJournals
+              ? [{ id: 'tb', label: 'Trial balance', icon: FileBarChart, to: financePath('trial-balance') }]
+              : []),
+            ...(canJournals
+              ? [{ id: 'close', label: 'Period close', icon: Landmark, to: financePath('period-close') }]
+              : []),
+          ] satisfies StudioQuickAction[]}
+        />
         <PanelBoundary what="the finance figures">
           <ErpStack>
             <HeadlineKpis overview={o} money={money} />
