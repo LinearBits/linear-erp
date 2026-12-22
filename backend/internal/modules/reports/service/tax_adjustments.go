@@ -3,12 +3,14 @@ package service
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/pkg/taxreturn"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -21,7 +23,14 @@ import (
 // filed periods less what their returns declared, which a later return's own
 // adjustments are part of, so each late posting is declared once. Returns
 // filed before settlements were booked declare nothing here and are left out.
+// The ledger is read on the accounts those returns were settled on as well as
+// on today's: after a change of tax account the earlier tax is still on the old.
 func (s *DefaultReportService) earlierPeriodAdjustments(ctx context.Context, resolved tenant.ResolvedScope, start time.Time, decimals int) (output, input float64, err error) {
+	profile, err := s.financeLookup.PostingAccounts(ctx, resolved.TenantID, resolved.CompanyID)
+	if err != nil {
+		return 0, 0, fmt.Errorf("posting accounts: %w", err)
+	}
+	outputs, inputs := map[string]bool{profile[postingOutputTax]: true}, map[string]bool{profile[postingInputTax]: true}
 	var periods []taxreturn.Period
 	pageSize := int32(pagination.InternalScanBatch)
 	for offset := int32(0); ; offset += pageSize {
@@ -40,6 +49,12 @@ func (s *DefaultReportService) earlierPeriodAdjustments(ctx context.Context, res
 			periods = append(periods, taxreturn.Period{Start: taxreturn.Day(conv.ToTime(row["period_start"])), End: taxreturn.Day(conv.ToTime(row["period_end"]))})
 			output -= conv.ToFloat64(row["output_tax_due"])
 			input -= conv.ToFloat64(row["input_tax_due"])
+			settled, err := conv.JSONObject(row["raw_payload"])
+			if err != nil {
+				return 0, 0, fmt.Errorf("read tax report %s: %w", crud.Stringify(row["report_code"]), err)
+			}
+			outputs[crud.Stringify(settled[taxreturn.OutputAccountKey])] = true
+			inputs[crud.Stringify(settled[taxreturn.InputAccountKey])] = true
 		}
 		if int32(len(rows)) < pageSize {
 			break
@@ -48,20 +63,17 @@ func (s *DefaultReportService) earlierPeriodAdjustments(ctx context.Context, res
 	if len(periods) == 0 {
 		return 0, 0, nil
 	}
-	profile, err := s.financeLookup.PostingAccounts(ctx, resolved.TenantID, resolved.CompanyID)
-	if err != nil {
-		return 0, 0, fmt.Errorf("posting accounts: %w", err)
-	}
+	accounts := slices.Concat(slices.Collect(maps.Keys(outputs)), slices.Collect(maps.Keys(inputs)))
 	for _, p := range taxreturn.Merge(periods) {
-		sources, err := s.taxLedgerSources(ctx, resolved, p.Start.Format(time.DateOnly), p.End.Format(time.DateOnly), profile)
+		sources, err := s.taxLedgerSources(ctx, resolved, p.Start.Format(time.DateOnly), p.End.Format(time.DateOnly), accounts...)
 		if err != nil {
 			return 0, 0, err
 		}
 		for _, src := range sources {
-			switch src.AccountID {
-			case profile[postingOutputTax]:
+			switch {
+			case outputs[src.AccountID]:
 				output += src.Credit - src.Debit
-			case profile[postingInputTax]:
+			case inputs[src.AccountID]:
 				input += src.Debit - src.Credit
 			}
 		}
@@ -69,17 +81,12 @@ func (s *DefaultReportService) earlierPeriodAdjustments(ctx context.Context, res
 	return money.Round(output, decimals), money.Round(input, decimals), nil
 }
 
-// taxLedgerSources sums the output- and input-tax accounts' posted lines over
-// a window per source document, without the entries that settle or pay a filed
-// return: they move tax already declared, and counted in the period they are
-// dated in they would lower the next return by what the last one paid.
-func (s *DefaultReportService) taxLedgerSources(ctx context.Context, resolved tenant.ResolvedScope, from, to string, profile map[string]string) ([]plugincaps.FinanceLedgerSourceRow, error) {
-	var accounts []string
-	for _, symbol := range []string{postingOutputTax, postingInputTax} {
-		if id := profile[symbol]; id != "" {
-			accounts = append(accounts, id)
-		}
-	}
+// taxLedgerSources sums the tax accounts' posted lines over a window per
+// source document, without the entries that settle or pay a filed return: they
+// move tax already declared, and counted in the period they are dated in they
+// would lower the next return by what the last one paid.
+func (s *DefaultReportService) taxLedgerSources(ctx context.Context, resolved tenant.ResolvedScope, from, to string, accounts ...string) ([]plugincaps.FinanceLedgerSourceRow, error) {
+	accounts = slices.DeleteFunc(slices.Clone(accounts), func(id string) bool { return id == "" })
 	rows, err := s.financeLookup.AggregateLedgerSources(ctx, resolved.TenantID, resolved.CompanyID, from, to, accounts)
 	if err != nil {
 		return nil, fmt.Errorf("aggregate tax ledger: %w", err)

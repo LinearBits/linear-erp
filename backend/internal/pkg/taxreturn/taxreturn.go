@@ -27,6 +27,14 @@ func IsSettlement(source string) bool {
 	return false
 }
 
+// OutputAccountKey and InputAccountKey name, in a filed return's raw_payload,
+// the output- and input-tax accounts it was settled on. The company may map
+// its tax to other accounts later; what the return declared stays on these.
+const (
+	OutputAccountKey = "output_tax_account_id"
+	InputAccountKey  = "input_tax_account_id"
+)
+
 // Day is the calendar day a stored period bound names: the columns hold
 // midnight UTC of the day.
 func Day(t time.Time) time.Time {

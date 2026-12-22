@@ -204,7 +204,8 @@ func ledgerWindowFilter(args []any, dateFrom, dateTo string) (string, []any, err
 // window per account and source document kind: the journal's reference type,
 // or for an invoice journal the invoice's type ("sales", "credit_note",
 // "purchase", "purchase_credit_note"). It covers exactly the lines
-// AggregateLedgers sums for those accounts.
+// AggregateLedgers sums for those accounts. An expense's journal is the only
+// record of what the tax on its receipt was paid on, so its cost comes along.
 func (r *PostgresRepository) AggregateLedgerSources(
 	ctx context.Context,
 	tenantID, companyID, dateFrom, dateTo string,
@@ -226,7 +227,11 @@ func (r *PostgresRepository) AggregateLedgerSources(
 		SELECT tl.account_id,
 			CASE WHEN lower(COALESCE(j.reference_type, '')) = 'invoice' AND i.invoice_type IS NOT NULL
 				THEN i.invoice_type ELSE lower(COALESCE(j.reference_type, '')) END AS source,
-			COALESCE(SUM(tl.debit), 0), COALESCE(SUM(tl.credit), 0)
+			COALESCE(SUM(tl.debit), 0), COALESCE(SUM(tl.credit), 0),
+			COALESCE(SUM(CASE WHEN lower(j.reference_type) = 'expense' THEN (
+				SELECT SUM(o.debit - o.credit) FROM transaction_ledgers o
+				WHERE o.tenant_id = tl.tenant_id AND o.journal_id = tl.journal_id AND o.id <> tl.id AND o.deleted_at IS NULL
+				  AND (o.debit > 0) = (tl.debit > 0)) END), 0)
 		FROM transaction_ledgers tl`+postedLedgerJoin+`
 		LEFT JOIN invoices i ON i.id = j.reference_id AND i.tenant_id = j.tenant_id AND lower(COALESCE(j.reference_type, '')) = 'invoice'
 		WHERE tl.tenant_id = $1 AND tl.company_id = $2 AND tl.deleted_at IS NULL AND tl.account_id = ANY($3::text[])%s
@@ -241,7 +246,7 @@ func (r *PostgresRepository) AggregateLedgerSources(
 	var out []LedgerSourceRow
 	for rows.Next() {
 		var row LedgerSourceRow
-		if err := rows.Scan(&row.AccountID, &row.Source, &row.Debit, &row.Credit); err != nil {
+		if err := rows.Scan(&row.AccountID, &row.Source, &row.Debit, &row.Credit, &row.Cost); err != nil {
 			return nil, err
 		}
 		out = append(out, row)

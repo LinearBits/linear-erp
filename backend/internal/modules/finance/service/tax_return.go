@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -40,6 +42,9 @@ func (s *DefaultService) SubmitTaxReport(ctx context.Context, req types.TaxRepor
 		}
 		id, period := crud.Stringify(report["id"]), taxReportPeriod(report)
 		if err := s.refuseFiledOverlap(txCtx, resolved, id, period); err != nil {
+			return nil, err
+		}
+		if err := s.refuseStaleAdjustment(txCtx, resolved, report, period); err != nil {
 			return nil, err
 		}
 		decimals, err := s.ledgerDecimals(txCtx, resolved.TenantID, resolved.CompanyID)
@@ -189,7 +194,15 @@ func declaredTax(report map[string]any, decimals int) (output, input float64) {
 
 // filedTaxReports lists the company's returns whose tax was settled.
 func (s *DefaultService) filedTaxReports(ctx context.Context, resolved tenant.ResolvedScope) ([]map[string]any, error) {
-	var filed []map[string]any
+	reports, err := s.taxReports(ctx, resolved)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(reports, func(row map[string]any) bool { return conv.ToTime(row["submitted_at"]).IsZero() }), nil
+}
+
+func (s *DefaultService) taxReports(ctx context.Context, resolved tenant.ResolvedScope) ([]map[string]any, error) {
+	var out []map[string]any
 	pageSize := int32(pagination.InternalScanBatch)
 	for offset := int32(0); ; offset += pageSize {
 		rows, _, err := s.Repo().List(ctx, taxReportEntity, map[string]any{
@@ -198,13 +211,9 @@ func (s *DefaultService) filedTaxReports(ctx context.Context, resolved tenant.Re
 		if err != nil {
 			return nil, fmt.Errorf("list tax reports: %w", err)
 		}
-		for _, row := range rows {
-			if !conv.ToTime(row["submitted_at"]).IsZero() {
-				filed = append(filed, row)
-			}
-		}
+		out = append(out, rows...)
 		if int32(len(rows)) < pageSize {
-			return filed, nil
+			return out, nil
 		}
 	}
 }
@@ -219,6 +228,33 @@ func (s *DefaultService) refuseFiledOverlap(ctx context.Context, resolved tenant
 	for _, other := range filed {
 		if crud.Stringify(other["id"]) != id && taxReportPeriod(other).Overlaps(period) {
 			return apperr.Conflict(fmt.Sprintf("Return %s already covers part of this period. Tax can be on one filed return only.", crud.Stringify(other["report_code"])))
+		}
+	}
+	return nil
+}
+
+// refuseStaleAdjustment refuses to file a draft that declares tax of an earlier
+// period when that period's return was reopened or filed again after the draft
+// was worked out: the earlier return may declare the same tax itself now.
+func (s *DefaultService) refuseStaleAdjustment(ctx context.Context, resolved tenant.ResolvedScope, report map[string]any, period taxreturn.Period) error {
+	if conv.ToFloat64(report["adjustment_output_tax"]) == 0 && conv.ToFloat64(report["adjustment_input_tax"]) == 0 {
+		return nil
+	}
+	reports, err := s.taxReports(ctx, resolved)
+	if err != nil {
+		return err
+	}
+	workedOut := conv.ToTime(report["updated_at"])
+	for _, other := range reports {
+		if !taxReportPeriod(other).End.Before(period.Start) || conv.ToInt(other["times_filed"]) == 0 {
+			continue
+		}
+		changed := conv.ToTime(other["submitted_at"])
+		if changed.IsZero() {
+			changed = conv.ToTime(other["updated_at"])
+		}
+		if changed.After(workedOut) {
+			return apperr.Conflict(fmt.Sprintf("Return %s was reopened or filed after this one was generated, and may declare the same late tax. Generate this return again, then file it.", crud.Stringify(other["report_code"])))
 		}
 	}
 	return nil
@@ -281,8 +317,15 @@ func (s *DefaultService) postTaxSettlement(
 	if err != nil {
 		return nil, err
 	}
+	payload, _ := conv.JSONObject(report["raw_payload"])
+	payload = maps.Clone(payload)
+	if payload == nil {
+		payload = map[string]any{}
+	}
+	payload[taxreturn.OutputAccountKey], payload[taxreturn.InputAccountKey] = taxAccounts["sales_tax_payable"], taxAccounts["input_tax"]
 	return map[string]any{
 		"settlement_journal_id": journalID, "settlement_account_id": settlement, "settlement_date": date.Format(time.DateOnly),
+		"raw_payload": payload,
 	}, nil
 }
 

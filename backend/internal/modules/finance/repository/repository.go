@@ -35,6 +35,8 @@ type LedgerSourceRow struct {
 	Source    string
 	Debit     float64
 	Credit    float64
+	// Cost is, for expenses, what else their journals charged beside these lines.
+	Cost float64
 }
 
 type FinanceRepository interface {

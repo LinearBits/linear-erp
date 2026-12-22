@@ -36,7 +36,8 @@ var (
 //     always add up to the headline. Entries that settle or pay an earlier
 //     return are not tax of the window.
 //  3. Split each issued invoice's net amount (after discounts, before tax)
-//     into taxable and exempt sales or purchases, and count the invoices.
+//     into taxable and exempt sales or purchases, and count the invoices. An
+//     expense whose receipt shows tax adds its cost to the taxable purchases.
 func (s *DefaultReportService) GetTaxSummary(ctx context.Context, req types.ReportRequest) (*types.TaxSummaryResponse, error) {
 	ctx, span := observability.StartServiceSpan(ctx, "service.DefaultReportService.GetTaxSummary")
 	defer span.End()
@@ -69,12 +70,12 @@ func (s *DefaultReportService) GetTaxSummary(ctx context.Context, req types.Repo
 		}
 	}
 
-	sources, err := s.taxLedgerSources(ctx, resolved, req.DateFrom, req.DateTo, profile)
+	sources, err := s.taxLedgerSources(ctx, resolved, req.DateFrom, req.DateTo, outputTaxAccount, inputTaxAccount)
 	if err != nil {
 		return nil, logging.LogAndReturn(ctx, "reports.tax.ledger_sources_failed", err)
 	}
 	var outputTaxCollected, inputTaxPaid float64
-	var invoiceTaxCollected, creditNoteTax, otherOutputTax, invoiceTaxPaid, otherInputTax float64
+	var invoiceTaxCollected, creditNoteTax, otherOutputTax, invoiceTaxPaid, otherInputTax, taxedExpenses float64
 	for _, src := range sources {
 		switch {
 		case outputTaxAccount != "" && src.AccountID == outputTaxAccount:
@@ -98,6 +99,7 @@ func (s *DefaultReportService) GetTaxSummary(ctx context.Context, req types.Repo
 			} else {
 				otherInputTax += amount
 			}
+			taxedExpenses += src.Cost
 		}
 	}
 
@@ -109,7 +111,10 @@ func (s *DefaultReportService) GetTaxSummary(ctx context.Context, req types.Repo
 		return nil, logging.LogAndReturn(ctx, "reports.tax.invoices_failed", fmt.Errorf("list invoices: %w", err))
 	}
 
-	var taxableSales, exemptSales, taxablePurchases, exemptPurchases float64
+	// Expenses with tax on their receipt are purchases too; one without tax
+	// was never on a return.
+	taxablePurchases := taxedExpenses
+	var taxableSales, exemptSales, exemptPurchases float64
 	var salesInvoiceCount, purchaseInvoiceCount, creditNoteCount int
 
 	// Each invoice's bases are rounded in its own currency (3 decimals for

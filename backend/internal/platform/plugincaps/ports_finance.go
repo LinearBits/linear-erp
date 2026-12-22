@@ -39,6 +39,9 @@ type FinanceLedgerSourceRow struct {
 	Source    string  `json:"source"`
 	Debit     float64 `json:"debit"`
 	Credit    float64 `json:"credit"`
+	// Cost is, for expenses, what else their journals charged beside these
+	// lines: the net cost the tax on their receipts was paid on.
+	Cost float64 `json:"cost,omitempty"`
 }
 
 // FinanceInvoiceInfo is a lightweight invoice record for cross-module reads.
