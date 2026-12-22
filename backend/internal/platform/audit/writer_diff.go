@@ -93,11 +93,12 @@ func RedactEntry(entry Entry) Entry {
 const redactedValue = "[redacted]"
 
 // payAmountFields are the figures of a payroll record that tell what a person
-// is paid.
+// is paid or owes the company.
 var payAmountFields = []string{
 	"amount", "rate", "max_base", "base_salary", "gross_pay", "net_pay", "taxable_pay", "tax_amount",
 	"total_earnings", "total_deductions", "unpaid_leave_deduction", "employer_contributions",
 	"benefit_deduction_pre_tax", "benefit_deduction_post_tax", "employer_benefit_contribution",
+	"principal", "installment_amount", "outstanding",
 }
 
 // privateFieldsByEntity lists, per entity, the fields whose values the audit
@@ -113,6 +114,11 @@ var privateFieldsByEntity = map[string]map[string]bool{
 	"employeesalarycomponent": fieldSet(payAmountFields),
 	"payslip":                 fieldSet(payAmountFields),
 	"payslipline":             fieldSet(payAmountFields),
+	"payrollpayitem":          fieldSet(payAmountFields),
+	"payrollpaidday":          fieldSet(payAmountFields),
+	"payrollpayment":          fieldSet(payAmountFields),
+	"employeeloan":            fieldSet(payAmountFields),
+	"employeeloanentry":       fieldSet(payAmountFields),
 }
 
 func fieldSet(fields []string) map[string]bool {
