@@ -21,6 +21,10 @@ vi.mock('../lib/terminalAuth', () => ({
   verifyTerminal: (...args: unknown[]) => verifyTerminal(...args),
   claimPairingCode: (...args: unknown[]) => claimPairingCode(...args),
   fetchTerminalCashiers: (...args: unknown[]) => fetchTerminalCashiers(...args),
+  fetchTerminalRoster: async () => ({
+    cashiers: await fetchTerminalCashiers(),
+    quickPinEnabled: false,
+  }),
   cashierPinLogin: (...args: unknown[]) => cashierPinLogin(...args),
   cashierLogout: (...args: unknown[]) => cashierLogout(...args),
   refreshCashierSession: (...args: unknown[]) => refreshCashierSession(...args),
@@ -37,7 +41,8 @@ vi.mock('@erp-platform/api/session', async (importOriginal) => ({
   updatePosTerminalBearerToken: (...args: unknown[]) => updatePosTerminalBearerToken(...args),
 }));
 
-vi.mock('@erp-platform/api/useErpResource', () => ({
+vi.mock('@erp-platform/api/useErpResource', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@erp-platform/api/useErpResource')>()),
   invalidateErpResources: vi.fn(),
 }));
 

@@ -112,7 +112,7 @@ export interface CashierSignIn {
   readonly permissions: Readonly<Record<string, Readonly<Record<string, boolean>>>> | null;
 }
 
-/** Signs a cashier in at this paired terminal: a PIN, with their user id or scanned badge. */
+/** Signs a cashier in at this paired terminal: PIN with user id, scanned badge, or quick PIN-only. */
 export async function cashierPinLogin(input: {
   readonly pin: string;
   readonly userId?: string | undefined;
@@ -122,7 +122,6 @@ export async function cashierPinLogin(input: {
   const userId = input.userId?.trim() ?? '';
   const badgeId = input.badgeId?.trim() ?? '';
   if (!pin) throw new ErpApiError('Enter the PIN.', 400);
-  if (!userId && !badgeId) throw new ErpApiError('Choose the cashier or scan their badge.', 400);
   const raw = await post<Record<string, unknown> | null>('/pos/sessions/cashier-login', {
     pin,
     ...(userId ? { user_id: userId } : {}),
@@ -174,11 +173,16 @@ export interface TerminalCashier {
   readonly badgeIds: readonly string[];
 }
 
-/** Lists PIN-enrolled cashiers eligible to sign in at this paired terminal. */
-export async function fetchTerminalCashiers(): Promise<readonly TerminalCashier[]> {
+export interface TerminalRoster {
+  readonly cashiers: readonly TerminalCashier[];
+  readonly quickPinEnabled: boolean;
+}
+
+/** Lists PIN-enrolled cashiers and terminal unlock capabilities for this paired device. */
+export async function fetchTerminalRoster(): Promise<TerminalRoster> {
   const raw = await post<Record<string, unknown> | null>('/pos/device/cashier-bundle');
   const list = Array.isArray(raw?.['cashiers']) ? raw['cashiers'] : [];
-  return list
+  const cashiers = list
     .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
     .map((item) => ({
       userId: text(item['user_id']),
@@ -192,4 +196,13 @@ export async function fetchTerminalCashiers(): Promise<readonly TerminalCashier[
         : [],
     }))
     .filter((c) => c.userId !== '');
+  return {
+    cashiers,
+    quickPinEnabled: Boolean(raw?.['quick_pin_enabled']),
+  };
+}
+
+/** Lists PIN-enrolled cashiers eligible to sign in at this paired terminal. */
+export async function fetchTerminalCashiers(): Promise<readonly TerminalCashier[]> {
+  return (await fetchTerminalRoster()).cashiers;
 }

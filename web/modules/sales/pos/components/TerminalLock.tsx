@@ -1,17 +1,28 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { DeleteIcon, IdCardIcon, LockOpenIcon, RefreshCwIcon, UsersIcon } from 'lucide-react';
+import {
+  CameraIcon,
+  IdCardIcon,
+  KeyRoundIcon,
+  NfcIcon,
+  RefreshCwIcon,
+  SearchIcon,
+  UsersIcon,
+  WifiOffIcon,
+} from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, Field, focusRing, TextInput } from '@linearbits/sdk/ui';
 import { ErpApiError } from '@erp-platform/api/http';
 import { LoadFailed, Monogram } from '@erp/components/CommerceBlocks';
 import { errorText } from '../lib/errors';
 import { isLikelyOfflineError } from '../lib/offlineQueue';
+import { isWebNfcSupported, parseBadgeScan, readNfcTagOnce } from '../lib/posScanInput';
 import { createWedgeDetector } from '../lib/scanner';
 import { cashierPinLogin, type CashierSignIn, type TerminalCashier } from '../lib/terminalAuth';
 import { terminalRoleName } from '../lib/tillStaff';
+import { isCameraScannerSupported, QrCodeScannerSheet } from './QrCodeScannerSheet';
+import { PIN_MIN, TerminalLockStatusBar, TerminalPinPad } from './TerminalLockParts';
 
-const DIGITS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'] as const;
-const PIN_MIN = 4;
-const PIN_MAX = 8;
+type UnlockMode = 'staff' | 'quick-pin' | 'badge';
+type RoleFilter = 'all' | 'managers' | 'cashiers';
 
 /** Why the till stayed locked, in words that say what to do next. */
 export function signInProblem(err: unknown): string {
@@ -25,27 +36,37 @@ export function signInProblem(err: unknown): string {
   return errorText(err, 'The till could not sign you in.');
 }
 
+function isManagerTier(c: TerminalCashier): boolean {
+  return c.roleTier === 'supervisor' || c.roleTier === 'pos_admin';
+}
+
 /**
- * The locked till: pick a name (or scan a badge), type the PIN. Nobody is
- * picked for you when there is a choice, so a PIN is never tried against
- * somebody else's name.
+ * Multi-method locked till screen (Supabase-Studio monochrome density):
+ * 1. Staff roster + PIN (with search, role filter, last cashier, offline dot)
+ * 2. Fast Quick PIN-only sign-in (when server fingerprint key or offline cache is ready)
+ * 3. Badge / QR card / NFC card + PIN (wedge scanner, camera QR, Web NFC, manual entry)
  */
 export function TerminalLock({
   register,
+  registerId,
   cashiers,
   loading,
   problem,
   onRefresh,
   onSignedIn,
   offlineUnlock,
+  quickPinEnabled = false,
+  offline = false,
+  offlineReadyIds,
+  lastCashierId,
 }: {
   readonly register: string;
+  readonly registerId?: string | undefined;
   readonly cashiers: readonly TerminalCashier[];
   readonly loading: boolean;
   readonly problem: string | null;
   readonly onRefresh: () => void;
   readonly onSignedIn: (signIn: CashierSignIn, name: string, pin: string) => void;
-  /** Checks the PIN on this device when the server cannot be reached. */
   readonly offlineUnlock?:
     | ((input: {
         readonly pin: string;
@@ -53,14 +74,30 @@ export function TerminalLock({
         readonly badgeId?: string | undefined;
       }) => Promise<CashierSignIn>)
     | undefined;
+  readonly quickPinEnabled?: boolean | undefined;
+  readonly offline?: boolean | undefined;
+  readonly offlineReadyIds?: ReadonlySet<string> | undefined;
+  readonly lastCashierId?: string | undefined;
 }) {
+  const [mode, setMode] = useState<UnlockMode>('staff');
   const [picked, setPicked] = useState('');
+  const [search, setSearch] = useState('');
+  const [roleFilter, setRoleFilter] = useState<RoleFilter>('all');
   const [badge, setBadge] = useState('');
   const [typingBadge, setTypingBadge] = useState(false);
   const [pin, setPin] = useState('');
+  const [showPin, setShowPin] = useState(false);
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
+  const [scanningQr, setScanningQr] = useState(false);
+  const [listeningNfc, setListeningNfc] = useState(false);
   const pinRef = useRef<HTMLInputElement>(null);
+  const nfcAbortRef = useRef<AbortController | null>(null);
+  const cameraReady = isCameraScannerSupported();
+  const nfcReady = isWebNfcSupported();
+  const allowQuickPin = quickPinEnabled || (offline && Boolean(offlineUnlock));
+
+  useEffect(() => () => nfcAbortRef.current?.abort(), []);
 
   const badgeOwner = useMemo(
     () => (badge ? cashiers.find((c) => c.badgeIds.includes(badge)) : undefined),
@@ -72,9 +109,31 @@ export function TerminalLock({
       ? undefined
       : (cashiers.find((c) => c.userId === picked) ??
         (cashiers.length === 1 ? cashiers[0] : undefined)));
-  const known = Boolean(person) || badge.trim() !== '';
+
+  const filteredCashiers = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return [...cashiers]
+      .filter((c) => {
+        if (roleFilter === 'managers' && !isManagerTier(c)) return false;
+        if (roleFilter === 'cashiers' && isManagerTier(c)) return false;
+        if (!q) return true;
+        return (
+          c.fullName.toLowerCase().includes(q) ||
+          terminalRoleName(c).toLowerCase().includes(q) ||
+          c.badgeIds.some((b) => b.toLowerCase().includes(q))
+        );
+      })
+      .sort((a, b) => {
+        if (lastCashierId && a.userId === lastCashierId) return -1;
+        if (lastCashierId && b.userId === lastCashierId) return 1;
+        return 0;
+      });
+  }, [cashiers, search, roleFilter, lastCashierId]);
+
+  const known = mode === 'quick-pin' ? allowQuickPin : Boolean(person) || badge.trim() !== '';
 
   const choose = (userId: string) => {
+    setMode('staff');
     setPicked(userId);
     setBadge('');
     setTypingBadge(false);
@@ -83,15 +142,17 @@ export function TerminalLock({
     pinRef.current?.focus();
   };
 
-  // A badge reader types like a barcode scanner; its Enter must not send what
-  // landed in the PIN box.
-  const scanned = useCallback((code: string) => {
-    setBadge(code.trim());
+  const applyBadge = useCallback((raw: string) => {
+    const parsed = parseBadgeScan(raw);
+    if (!parsed) return;
+    setBadge(parsed);
     setPicked('');
     setPin('');
     setRefused(null);
     pinRef.current?.focus();
   }, []);
+
+  // A badge/QR reader types like a barcode scanner; its Enter must not submit the PIN box.
   useEffect(() => {
     const wedge = createWedgeDetector();
     const onKey = (e: KeyboardEvent) => {
@@ -99,15 +160,32 @@ export function TerminalLock({
       if (code === null) return;
       e.preventDefault();
       e.stopPropagation();
-      scanned(code);
+      applyBadge(code);
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [scanned]);
+  }, [applyBadge]);
 
-  const press = (digit: string) => {
+  const handleNfcTap = async () => {
+    if (listeningNfc) {
+      nfcAbortRef.current?.abort();
+      setListeningNfc(false);
+      return;
+    }
+    const ctrl = new AbortController();
+    nfcAbortRef.current = ctrl;
+    setListeningNfc(true);
     setRefused(null);
-    setPin((now) => (now.length < PIN_MAX ? now + digit : now));
+    try {
+      const payload = await readNfcTagOnce(ctrl.signal);
+      setMode('badge');
+      setTypingBadge(true);
+      applyBadge(payload);
+    } catch (err) {
+      if (!ctrl.signal.aborted) setRefused(errorText(err, 'Could not read that NFC card.'));
+    } finally {
+      setListeningNfc(false);
+    }
   };
 
   const signIn = async (e: FormEvent) => {
@@ -116,10 +194,12 @@ export function TerminalLock({
     setBusy(true);
     setRefused(null);
     try {
-      const input = {
-        pin,
-        ...(badge.trim() ? { badgeId: badge.trim() } : { userId: person?.userId }),
-      };
+      const input =
+        mode === 'quick-pin'
+          ? { pin }
+          : badge.trim()
+            ? { pin, badgeId: badge.trim() }
+            : { pin, userId: person?.userId };
       const result = await cashierPinLogin(input).catch((err: unknown) => {
         if (offlineUnlock && isLikelyOfflineError(err)) return offlineUnlock(input);
         throw err;
@@ -137,164 +217,314 @@ export function TerminalLock({
     }
   };
 
-  const key = cn(
-    focusRing,
-    'grid min-h-14 touch-manipulation place-items-center rounded-[var(--radius)] border border-edge bg-panel text-xl font-semibold text-ink tabular-nums hover:border-border-control-hover active:bg-panel2',
-  );
+  const managerCount = cashiers.filter(isManagerTier).length;
+  const tabCls = (active: boolean) =>
+    cn(
+      focusRing,
+      chromeText.xs,
+      'inline-flex h-7 items-center gap-1.5 rounded-[calc(var(--radius)-2px)] px-2.5 font-medium',
+      active ? 'bg-surface-200 text-ink shadow-xs' : 'text-ink3 hover:text-ink',
+    );
 
   return (
-    <div className="m-auto grid w-full max-w-5xl gap-x-12 gap-y-6 p-4 sm:p-8 md:grid-cols-[minmax(0,1fr)_20rem]">
-      <section aria-label="Staff" className="min-w-0 space-y-4">
-        <header className="flex items-start justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-semibold text-ink">Who is selling?</h1>
-            <p className="text-sm text-ink3">{register}</p>
-          </div>
-          <Btn
-            variant="quiet"
-            className="min-h-10 pointer-coarse:min-h-11"
-            icon={<RefreshCwIcon className="size-4" />}
-            loading={loading}
-            onClick={onRefresh}
-          >
-            Refresh
-          </Btn>
-        </header>
+    <div className="m-auto flex w-full max-w-5xl flex-col gap-4 p-4 sm:p-6">
+      <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_20rem]">
+        <section aria-label="Staff" className="min-w-0 space-y-3">
+          <header className="flex flex-wrap items-start justify-between gap-2">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h1 className="text-xl font-semibold tracking-tight text-ink">Who is selling?</h1>
+                {offline && (
+                  <span className="inline-flex items-center gap-1 rounded border border-warn/40 bg-warnbg px-1.5 py-0.5 font-mono text-[0.625rem] text-warn uppercase">
+                    <WifiOffIcon aria-hidden="true" className="size-3" />
+                    Offline
+                  </span>
+                )}
+              </div>
+              <p className={cn(chromeText.xs, 'text-ink3')}>{register}</p>
+            </div>
+            <Btn
+              variant="quiet"
+              size="sm"
+              className="min-h-8 pointer-coarse:min-h-11"
+              icon={<RefreshCwIcon className="size-3.5" />}
+              loading={loading}
+              onClick={onRefresh}
+            >
+              Refresh
+            </Btn>
+          </header>
 
-        {problem ? (
-          <LoadFailed what="the staff" error={problem} onRetry={onRefresh} />
-        ) : cashiers.length === 0 && !loading ? (
-          <EmptyState
-            icon={<UsersIcon />}
-            title="Nobody can sell here yet"
-            hint="A manager adds till staff and their PINs in the back office, under Point of sale → Till staff."
-          />
-        ) : (
-          <ul
-            role="radiogroup"
-            aria-label="Who is selling"
-            className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-2 p-0"
+          <div
+            role="tablist"
+            aria-label="Sign-in method"
+            className="inline-flex flex-wrap gap-1 rounded-[var(--radius)] border border-border-default bg-surface-75 p-0.5"
           >
-            {cashiers.map((c) => {
-              const on = person?.userId === c.userId;
-              return (
-                <li key={c.userId} role="none">
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={on}
-                    onClick={() => choose(c.userId)}
-                    className={cn(
-                      focusRing,
-                      'flex min-h-16 w-full touch-manipulation items-center gap-3 rounded-[var(--radius)] border px-3 py-2 text-start transition-colors motion-reduce:transition-none',
-                      on
-                        ? 'border-[var(--eh-ink)] bg-[var(--eh-soft)]'
-                        : 'border-edge bg-panel hover:border-border-control-hover',
-                    )}
-                  >
-                    <Monogram name={c.fullName} size="lg" />
-                    <span className="min-w-0">
-                      <bdi className="block truncate text-base font-medium text-ink">
-                        {c.fullName}
-                      </bdi>
-                      <span className={cn(chromeText.sm, 'block truncate text-ink3')}>
-                        {terminalRoleName(c)}
-                      </span>
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-
-        {typingBadge ? (
-          <Field label="Badge number" dense className="max-w-xs">
-            <TextInput
-              value={badge}
-              autoFocus
-              autoComplete="off"
-              className="min-h-11"
-              onChange={(e) => {
-                setBadge(e.target.value);
-                setPicked('');
+            <button
+              tabIndex={0}
+              type="button"
+              role="tab"
+              aria-selected={mode === 'staff'}
+              onClick={() => {
+                setMode('staff');
                 setRefused(null);
               }}
-            />
-          </Field>
-        ) : (
-          <Btn
-            variant="quiet"
-            className="min-h-10 pointer-coarse:min-h-11"
-            icon={<IdCardIcon className="size-4" />}
-            onClick={() => setTypingBadge(true)}
-          >
-            Type a badge number
-          </Btn>
-        )}
-      </section>
-
-      <form onSubmit={(e) => void signIn(e)} className="space-y-3" aria-label="Unlock the till">
-        <p className="min-h-6 truncate text-base font-medium text-ink" aria-live="polite">
-          {person ? (
-            <bdi>{person.fullName}</bdi>
-          ) : badge ? (
-            `Badge ${badge}`
-          ) : (
-            <span className="text-ink3">Pick your name or scan your badge</span>
-          )}
-        </p>
-        <Field label="PIN" error={refused ?? undefined}>
-          <TextInput
-            ref={pinRef}
-            type="password"
-            inputMode="none"
-            value={pin}
-            onChange={(e) => {
-              setPin(e.target.value.replace(/\D/g, '').slice(0, PIN_MAX));
-              setRefused(null);
-            }}
-            className="min-h-14 text-center font-mono text-2xl tracking-[0.4em]"
-            autoComplete="off"
-            autoFocus
-          />
-        </Field>
-        <div className="grid grid-cols-3 gap-2" dir="ltr">
-          {DIGITS.map((digit) => (
-            <button key={digit} type="button" onClick={() => press(digit)} className={key}>
-              {digit}
+              className={tabCls(mode === 'staff')}
+            >
+              <UsersIcon aria-hidden="true" className="size-3.5" />
+              Staff + PIN
             </button>
-          ))}
-          <button
-            type="button"
-            onClick={() => setPin('')}
-            className={cn(key, 'text-sm font-medium text-ink2')}
-          >
-            Clear
-          </button>
-          <button type="button" onClick={() => press('0')} className={key}>
-            0
-          </button>
-          <button
-            type="button"
-            aria-label="Delete the last digit"
-            onClick={() => setPin((now) => now.slice(0, -1))}
-            className={cn(key, 'text-ink2')}
-          >
-            <DeleteIcon aria-hidden="true" className="size-5" />
-          </button>
-        </div>
-        <Btn
-          type="submit"
-          variant="primary"
-          className="min-h-14 w-full text-base"
-          loading={busy}
-          disabled={busy || !known || pin.length < PIN_MIN}
-          icon={<LockOpenIcon className="size-4" />}
-        >
-          {busy ? 'Checking…' : 'Unlock the till'}
-        </Btn>
-      </form>
+            {allowQuickPin && (
+              <button
+                tabIndex={0}
+                type="button"
+                role="tab"
+                aria-selected={mode === 'quick-pin'}
+                onClick={() => {
+                  setMode('quick-pin');
+                  setBadge('');
+                  setPin('');
+                  setRefused(null);
+                  pinRef.current?.focus();
+                }}
+                className={tabCls(mode === 'quick-pin')}
+              >
+                <KeyRoundIcon aria-hidden="true" className="size-3.5" />
+                Quick PIN
+              </button>
+            )}
+            <button
+              tabIndex={0}
+              type="button"
+              role="tab"
+              aria-selected={mode === 'badge'}
+              onClick={() => {
+                setMode('badge');
+                setTypingBadge(true);
+                setRefused(null);
+              }}
+              className={tabCls(mode === 'badge')}
+            >
+              <IdCardIcon aria-hidden="true" className="size-3.5" />
+              Badge / QR / NFC
+            </button>
+          </div>
+
+          {mode === 'quick-pin' && (
+            <div className="rounded-[var(--radius)] border border-border-default bg-surface-100 p-4 text-sm text-ink2">
+              <p className="font-medium text-ink">Enter your unique PIN on the keypad</p>
+              <p className={cn(chromeText.xs, 'mt-1 text-ink3')}>
+                Fast shift switch — no need to pick your name first. Repeated wrong attempts
+                temporarily lock this terminal.
+              </p>
+            </div>
+          )}
+
+          {mode !== 'quick-pin' && cashiers.length > 3 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative min-w-40 flex-1">
+                <SearchIcon
+                  aria-hidden="true"
+                  className="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-ink3"
+                />
+                <TextInput
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Find cashier or role…"
+                  aria-label="Filter staff"
+                  className="h-8 ps-8 text-xs"
+                />
+              </div>
+              {managerCount > 0 && (
+                <div className="inline-flex gap-1" role="group" aria-label="Filter by role">
+                  {(['all', 'managers', 'cashiers'] as const).map((r) => (
+                    <button
+                      tabIndex={0}
+                      key={r}
+                      type="button"
+                      aria-pressed={roleFilter === r}
+                      onClick={() => setRoleFilter(r)}
+                      className={cn(
+                        focusRing,
+                        chromeText.xs,
+                        'h-8 rounded-[var(--radius)] border px-2 font-medium capitalize',
+                        roleFilter === r
+                          ? 'border-border-strong bg-surface-200 text-ink'
+                          : 'border-border-default bg-surface-75 text-ink3 hover:text-ink',
+                      )}
+                    >
+                      {r}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {problem ? (
+            <LoadFailed what="the staff" error={problem} onRetry={onRefresh} />
+          ) : cashiers.length === 0 && !loading ? (
+            <EmptyState
+              icon={<UsersIcon />}
+              title="Nobody can sell here yet"
+              hint="A manager adds till staff and their PINs in the back office, under Point of sale → Till staff."
+            />
+          ) : mode === 'quick-pin' ? null : (
+            <ul
+              role="radiogroup"
+              aria-label="Who is selling"
+              className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(12.5rem,1fr))] gap-1.5 p-0"
+            >
+              {filteredCashiers.map((c) => {
+                const on = person?.userId === c.userId;
+                const isLast = lastCashierId === c.userId;
+                const offlineReady = offlineReadyIds?.has(c.userId) ?? false;
+                return (
+                  <li key={c.userId} role="none">
+                    <button
+                      tabIndex={0}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      onClick={() => choose(c.userId)}
+                      className={cn(
+                        focusRing,
+                        'flex min-h-14 w-full touch-manipulation items-center gap-2.5 rounded-[var(--radius)] border px-2.5 py-2 text-start transition-colors motion-reduce:transition-none',
+                        on
+                          ? 'border-accent bg-accent/10'
+                          : 'border-border-default bg-surface-100 hover:border-border-control-hover hover:bg-surface-200',
+                      )}
+                    >
+                      <Monogram name={c.fullName} size="md" />
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center gap-1.5">
+                          <bdi className="truncate text-sm font-medium text-ink">{c.fullName}</bdi>
+                          {offlineReady && (
+                            <span
+                              title="Ready for offline unlock (72h)"
+                              aria-label="Offline ready"
+                              className="size-1.5 shrink-0 rounded-full bg-good"
+                            />
+                          )}
+                        </span>
+                        <span
+                          className={cn(
+                            chromeText.xs,
+                            'flex items-center gap-1.5 truncate text-ink3',
+                          )}
+                        >
+                          <span className="truncate">{terminalRoleName(c)}</span>
+                          {isLast && (
+                            <span className="font-mono text-[0.625rem] text-accent-text uppercase">
+                              Last
+                            </span>
+                          )}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+
+          <div className="flex flex-wrap items-end gap-2 pt-1">
+            {typingBadge || mode === 'badge' ? (
+              <Field label="Badge number" dense className="max-w-xs min-w-44 flex-1">
+                <TextInput
+                  value={badge}
+                  autoFocus={mode === 'badge'}
+                  autoComplete="off"
+                  placeholder="Scan or type badge ID…"
+                  className="min-h-9 font-mono text-sm"
+                  onChange={(e) => {
+                    setBadge(parseBadgeScan(e.target.value));
+                    setPicked('');
+                    setRefused(null);
+                  }}
+                />
+              </Field>
+            ) : (
+              <Btn
+                variant="quiet"
+                size="sm"
+                className="min-h-9 pointer-coarse:min-h-11"
+                icon={<IdCardIcon className="size-3.5" />}
+                onClick={() => setTypingBadge(true)}
+              >
+                Type a badge number
+              </Btn>
+            )}
+            <Btn
+              variant="quiet"
+              size="sm"
+              className="min-h-9 pointer-coarse:min-h-11"
+              icon={<CameraIcon className="size-3.5" />}
+              title={cameraReady ? 'Scan a staff QR badge' : 'Camera QR scanning status'}
+              onClick={() => setScanningQr(true)}
+            >
+              Scan QR card
+            </Btn>
+            {nfcReady && (
+              <Btn
+                variant="quiet"
+                size="sm"
+                className="min-h-9 pointer-coarse:min-h-11"
+                icon={<NfcIcon className="size-3.5" />}
+                onClick={() => void handleNfcTap()}
+              >
+                {listeningNfc ? 'Tap NFC card…' : 'Tap NFC card'}
+              </Btn>
+            )}
+          </div>
+        </section>
+
+        <TerminalPinPad
+          heading={
+            mode === 'quick-pin' ? (
+              'Quick PIN unlock'
+            ) : person ? (
+              <bdi>{person.fullName}</bdi>
+            ) : badge ? (
+              `Badge ${badge}`
+            ) : (
+              <span className="text-ink3">Pick your name or scan your badge</span>
+            )
+          }
+          pin={pin}
+          setPin={setPin}
+          showPin={showPin}
+          setShowPin={setShowPin}
+          refused={refused}
+          setRefused={setRefused}
+          busy={busy}
+          canSubmit={known}
+          pinRef={pinRef}
+          onSubmit={(e) => void signIn(e)}
+        />
+      </div>
+
+      <TerminalLockStatusBar
+        offline={offline}
+        registerId={registerId}
+        offlineCount={offlineReadyIds?.size ?? 0}
+        allowQuickPin={allowQuickPin}
+        nfcReady={nfcReady}
+      />
+
+      {scanningQr && (
+        <QrCodeScannerSheet
+          title="Scan staff QR badge"
+          hint="Point the camera at the QR code on the staff card"
+          onClose={() => setScanningQr(false)}
+          onDetected={(raw) => {
+            setScanningQr(false);
+            setMode('badge');
+            setTypingBadge(true);
+            applyBadge(raw);
+          }}
+        />
+      )}
     </div>
   );
 }

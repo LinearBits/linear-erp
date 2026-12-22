@@ -145,7 +145,36 @@ export async function unlockOffline(
     readonly badgeId?: string | undefined;
   },
 ): Promise<CashierSignIn> {
-  const row = (await keptFor(till)).find((kept) =>
+  const rows = await keptFor(till);
+  // Quick PIN-only offline unlock: match against the sealed checks cached on this till.
+  if (!input.badgeId && !input.userId) {
+    if (rows.length === 0) {
+      throw new ErpApiError(
+        'There is no connection, and nobody has unlocked this till in the last 3 days.',
+        0,
+      );
+    }
+    const unlockedRows = rows.filter((r) => r.lockedUntil <= Date.now());
+    if (unlockedRows.length === 0) {
+      throw new ErpApiError('The PIN is locked.', 423);
+    }
+    for (const row of unlockedRows) {
+      if ((await checkValue(input.pin.trim(), row.salt)) === row.check) {
+        if (row.wrong > 0) await put({ ...row, wrong: 0, lockedUntil: 0 });
+        return { ...row.signIn, sessionToken: '', expiresAt: 0 };
+      }
+    }
+    for (const row of unlockedRows) {
+      const wrong = row.wrong + 1;
+      await put(
+        wrong >= MAX_WRONG
+          ? { ...row, wrong: 0, lockedUntil: Date.now() + LOCKED_MS }
+          : { ...row, wrong },
+      );
+    }
+    throw new ErpApiError('Wrong PIN.', 401);
+  }
+  const row = rows.find((kept) =>
     input.badgeId
       ? kept.cashier.badgeIds.includes(input.badgeId)
       : kept.cashier.userId === input.userId,

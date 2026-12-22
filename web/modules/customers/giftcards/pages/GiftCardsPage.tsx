@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Gift, LayoutGrid, ScrollText, Table2 } from 'lucide-react';
+import { Gift, LayoutGrid, ScrollText, ShoppingCart, Table2 } from 'lucide-react';
 import { Btn, chromeText, cn, Pager, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { localIsoDay } from '@erp/kit/days';
@@ -26,6 +26,7 @@ import {
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
 import { ConfirmDialog } from '@erp/components/Sheet';
+import { StudioQuickActions, type StudioQuickAction } from '@erp/components/StudioStatBar';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { BalanceCheck } from '../components/BalanceCheck';
 import { CardFigures } from '../components/CardFigures';
@@ -217,6 +218,40 @@ export default function GiftCardsPage() {
           />
         )}
 
+        <StudioQuickActions
+          label="Gift card shortcuts"
+          actions={
+            [
+              ...(mayIssue
+                ? [
+                    {
+                      id: 'issue',
+                      label: 'Issue gift card',
+                      icon: Gift,
+                      onClick: issue,
+                      primary: true,
+                    },
+                  ]
+                : []),
+              {
+                id: 'ledger',
+                label: 'Gift card ledger',
+                icon: ScrollText,
+                to: erpModulePath('giftcards', 'ledger'),
+              },
+              ...(can('sale:create')
+                ? [
+                    {
+                      id: 'till',
+                      label: 'Sell at till',
+                      icon: ShoppingCart,
+                      to: erpModulePath('pos', 'sell'),
+                    },
+                  ]
+                : []),
+            ] satisfies StudioQuickAction[]
+          }
+        />
         <CardFigures figures={figures} currency={currency} />
 
         <SplitView

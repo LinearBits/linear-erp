@@ -19,13 +19,13 @@ import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { KpiStripSkeleton, LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { ErpPage } from '@erp/components/ErpPage';
-import { HubLink, KpiRow, LoadFailed } from '@erp/components/HubParts';
+import { HubLink, LoadFailed } from '@erp/components/HubParts';
 import { NewButton } from '@erp/components/NewButton';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { OverviewLinks } from '@erp/components/OverviewLinks';
 import { ErpSection, ErpStack, SplitView } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
-import { StatTile } from '@erp/components/charts/StatParts';
+import { StudioStatBar } from '@erp/components/StudioStatBar';
 import { RatesByZone } from '../components/RatesByZone';
 import { TaxCalculator } from '../components/TaxCalculator';
 import { useTaxCalculatorInputs } from '../hooks/useTaxCalculatorInputs';
@@ -155,42 +155,48 @@ export default function TaxHubPage() {
         {loadFailed ? null : loading ? (
           <KpiStripSkeleton count={4} />
         ) : (
-          <KpiRow label="Tax setup" busy={zonesRes.loading || rulesRes.loading}>
-            <StatTile
-              icon={Star}
-              label="Default zone"
-              value={defaultZone ? formatPercent(defaultZone.generalRate) : 'None'}
-              hint={defaultZone ? defaultZone.zone.name : 'Mark a zone as the default'}
-              tone={defaultZone ? 'neutral' : 'bad'}
-            />
-            <StatTile
-              icon={MapPin}
-              label="Zones"
-              value={formatCount(zones.length)}
-              hint={
-                zonesWithoutRates > 0
-                  ? `${formatCount(zonesWithoutRates)} without a rate`
-                  : zones.length
-                    ? 'Each has a rate'
-                    : 'No zones configured'
-              }
-              tone={zonesWithoutRates > 0 ? 'warn' : 'neutral'}
-              to={can('taxzones:view') ? erpModulePath('tax', 'zones') : undefined}
-            />
-            <StatTile
-              icon={Percent}
-              label="Active rates"
-              value={formatCount(coverage.activeRates)}
-              hint={`${formatCount(rules.length - coverage.activeRates)} inactive`}
-              to={erpModulePath('tax', 'rates')}
-            />
-            <StatTile
-              icon={Layers}
-              label="Tax categories"
-              value={formatCount(categories.length)}
-              hint="With rates of their own"
-            />
-          </KpiRow>
+          <StudioStatBar
+            label="Tax setup"
+            items={[
+              {
+                id: 'default',
+                icon: Star,
+                label: 'Default zone',
+                value: defaultZone ? formatPercent(defaultZone.generalRate) : 'None',
+                hint: defaultZone ? defaultZone.zone.name : 'Set default',
+                tone: defaultZone ? 'good' : 'bad',
+              },
+              {
+                id: 'zones',
+                icon: MapPin,
+                label: 'Zones',
+                value: formatCount(zones.length),
+                hint:
+                  zonesWithoutRates > 0
+                    ? `${formatCount(zonesWithoutRates)} empty`
+                    : zones.length
+                      ? 'Covered'
+                      : 'None',
+                tone: zonesWithoutRates > 0 ? 'warn' : 'neutral',
+                to: can('taxzones:view') ? erpModulePath('tax', 'zones') : undefined,
+              },
+              {
+                id: 'rates',
+                icon: Percent,
+                label: 'Active rates',
+                value: formatCount(coverage.activeRates),
+                hint: `${formatCount(rules.length - coverage.activeRates)} off`,
+                to: erpModulePath('tax', 'rates'),
+              },
+              {
+                id: 'categories',
+                icon: Layers,
+                label: 'Tax categories',
+                value: formatCount(categories.length),
+                hint: 'Custom',
+              },
+            ]}
+          />
         )}
 
         {!loadFailed && refreshFailed.length > 0 && (

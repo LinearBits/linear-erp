@@ -181,6 +181,10 @@ func (tillStaffPINs) UserIDByBadge(context.Context, string, string, string) (str
 	return "", nil
 }
 
+func (tillStaffPINs) UserIDByPINFingerprint(context.Context, string, string, string) (string, error) {
+	return "", nil
+}
+
 func (tillStaffPINs) RecordTillSignIn(context.Context, string, string) error { return nil }
 
 // The till learns who set a PIN (who can approve there), never the hash. A

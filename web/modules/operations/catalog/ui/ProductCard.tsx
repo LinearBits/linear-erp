@@ -5,6 +5,7 @@ import { erpModulePath } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatMoney, formatQuantity } from '@erp/kit/format';
 import { HEALTH_LABEL, num, stockHealth, str } from '@erp/kit/supplyStock';
+import { CopyButton } from '@erp/components/CopyButton';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { healthChipTone, holdsStock, productTypeLabel } from '../lib/product';
 import { ProductThumb } from './ProductThumb';
@@ -209,7 +210,12 @@ export function ProductTable({
             >
               {view.name}
             </Link>
-            {view.sku && <span className="truncate font-mono text-ink3">{view.sku}</span>}
+            {view.sku && (
+              <span className="inline-flex min-w-0 items-center gap-1">
+                <span className="truncate font-mono text-ink3">{view.sku}</span>
+                <CopyButton value={view.sku} label={`Copy SKU ${view.sku}`} revealOnHover />
+              </span>
+            )}
           </span>
         </span>
       ),

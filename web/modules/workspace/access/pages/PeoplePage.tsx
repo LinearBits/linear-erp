@@ -1,12 +1,13 @@
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Users } from 'lucide-react';
+import { KeyRound, ShieldCheck, Users, Webhook } from 'lucide-react';
 import { Btn, Chip, chromeText, cn } from '@linearbits/sdk/ui';
 import { showingOf } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpBootstrap, useErpCan, useErpCompanyId, useErpRole } from '@erp/hooks/useErpSession';
 import { useQueryText } from '@erp/hooks/useQueryParam';
+import { CopyButton } from '@erp/components/CopyButton';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed, noMatchesEmpty, SearchField } from '@erp/components/HubParts';
@@ -14,6 +15,8 @@ import { NewButton } from '@erp/components/NewButton';
 import { ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { useListCursor } from '@erp/components/pageKeys';
 import { RefreshButton } from '@erp/components/RefreshButton';
+import { StudioQuickActions, type StudioQuickAction } from '@erp/components/StudioStatBar';
+import { erpModulePath } from '@erp/erpPaths';
 import { roleLabel } from '../roles';
 import { personPath } from '../lib/assignments';
 import { usePageParam } from '../lib/urlParams';
@@ -54,7 +57,15 @@ const peopleColumns = (
     key: 'email',
     header: 'Email',
     // A till-only person has no mailbox: the stored address is a placeholder.
-    render: (p) => (p.email.endsWith('@pos.local') ? 'Till only' : p.email),
+    render: (p) =>
+      p.email.endsWith('@pos.local') ? (
+        'Till only'
+      ) : (
+        <span className="inline-flex min-w-0 items-center gap-1">
+          <span className="truncate">{p.email}</span>
+          <CopyButton value={p.email} label={`Copy email ${p.email}`} revealOnHover />
+        </span>
+      ),
   },
   {
     key: 'role',
@@ -165,6 +176,53 @@ export default function PeoplePage() {
       }
     >
       <ErpStack>
+        <StudioQuickActions
+          label="Access shortcuts"
+          actions={
+            [
+              {
+                id: 'roles',
+                label: 'Roles',
+                icon: ShieldCheck,
+                to: erpModulePath('access', 'roles'),
+              },
+              {
+                id: 'matrix',
+                label: 'Permission matrix',
+                icon: ShieldCheck,
+                to: erpModulePath('access', 'matrix'),
+              },
+              {
+                id: 'sessions',
+                label: 'Sessions',
+                icon: Users,
+                to: erpModulePath('access', 'sessions'),
+              },
+              {
+                id: 'keys',
+                label: 'API keys',
+                icon: KeyRound,
+                to: erpModulePath('access', 'api-keys'),
+              },
+              {
+                id: 'webhooks',
+                label: 'Webhooks',
+                icon: Webhook,
+                to: erpModulePath('access', 'webhooks'),
+              },
+              ...(can('pos:manage')
+                ? [
+                    {
+                      id: 'till-staff',
+                      label: 'Till staff',
+                      icon: Users,
+                      to: erpModulePath('pos', 'staff'),
+                    },
+                  ]
+                : []),
+            ] satisfies StudioQuickAction[]
+          }
+        />
         <ErpStack tight>
           <ErpToolbar
             label="Find people"

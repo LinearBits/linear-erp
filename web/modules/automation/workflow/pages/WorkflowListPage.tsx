@@ -15,6 +15,7 @@ import { useListCursor } from '@erp/components/pageKeys';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments, type SegmentOption } from '@erp/components/Segments';
 import { ConfirmDialog } from '@erp/components/Sheet';
+import { StudioStatBar } from '@erp/components/StudioStatBar';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
@@ -257,6 +258,44 @@ export default function WorkflowListPage() {
       }
     >
       <ErpStack>
+        {resource.data && (
+          <StudioStatBar
+            label="Workflow status"
+            items={[
+              {
+                id: 'all',
+                label: 'Total',
+                value: counts.all,
+                icon: Workflow,
+                active: state === 'all',
+                onClick: () => setState('all'),
+              },
+              {
+                id: 'on',
+                label: 'Active',
+                value: counts.on,
+                tone: counts.on > 0 ? 'good' : 'neutral',
+                active: state === 'on',
+                onClick: () => setState('on'),
+              },
+              {
+                id: 'off',
+                label: 'Paused',
+                value: counts.off,
+                active: state === 'off',
+                onClick: () => setState('off'),
+              },
+              {
+                id: 'failing',
+                label: 'Last run failed',
+                value: counts.failing,
+                tone: counts.failing > 0 ? 'bad' : 'neutral',
+                active: state === 'failing',
+                onClick: () => setState('failing'),
+              },
+            ]}
+          />
+        )}
         <ErpToolbar
           label="Find workflows"
           sticky

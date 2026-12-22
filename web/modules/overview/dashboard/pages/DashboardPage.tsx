@@ -1,12 +1,24 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { Check, LayoutDashboard, Move, Settings2 } from 'lucide-react';
-import { Btn, chromeText, cn, ProgressRingSvg, Skeleton } from '@linearbits/sdk/ui';
+import {
+  BarChart3,
+  Boxes,
+  Check,
+  FilePlus2,
+  LayoutDashboard,
+  Move,
+  PackagePlus,
+  Settings2,
+  ShieldAlert,
+  ShoppingCart,
+} from 'lucide-react';
+import { Btn, chromeText, cn, LiveButton, ProgressRingSvg, Skeleton } from '@linearbits/sdk/ui';
 import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { useFocusRescue } from '@erp/components/focusRescue';
 import { ErpEmpty, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
+import { StudioQuickActions, type StudioQuickAction } from '@erp/components/StudioStatBar';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import {
   useErpBootstrap,
@@ -118,6 +130,7 @@ export default function DashboardPage() {
   const display = useDashboardDisplay();
   const [layout, updateLayout] = useDashboardLayout();
   const [customising, setCustomising] = useState(false);
+  const [live, setLive] = useState(false);
   const shown = visibleWidgets(layout);
   const arranging = arrangeFlag === '1' && shown.length > 0;
   const strandedArrange = arrangeFlag === '1' && shown.length === 0;
@@ -189,6 +202,59 @@ export default function DashboardPage() {
     invalidateErpResources('dashboard:custom:');
   };
 
+  const quickActions: StudioQuickAction[] = [
+    ...(on(['pos']) && can('sale:create')
+      ? [
+          {
+            id: 'sell',
+            label: 'Open till',
+            icon: ShoppingCart,
+            to: erpModulePath('pos', 'sell'),
+            primary: true,
+          },
+        ]
+      : []),
+    ...(on(['sales']) && can('quotations:create')
+      ? [
+          {
+            id: 'doc',
+            label: 'New document',
+            icon: FilePlus2,
+            to: erpModulePath('sales', 'compose'),
+          },
+        ]
+      : []),
+    ...(on(['catalog']) && can('product:create')
+      ? [
+          {
+            id: 'product',
+            label: 'Add product',
+            icon: PackagePlus,
+            to: `${erpModulePath('catalog', 'products')}?new=1`,
+          },
+        ]
+      : []),
+    ...(on(['inventory']) && can('stocklevel:edit')
+      ? [
+          {
+            id: 'adjust',
+            label: 'Adjust stock',
+            icon: Boxes,
+            to: erpModulePath('inventory', 'adjust'),
+          },
+        ]
+      : []),
+    ...(on(['reports']) && can('reports:view')
+      ? [{ id: 'reports', label: 'Reports', icon: BarChart3, to: erpModulePath('reports', '') }]
+      : []),
+    {
+      id: 'advisors',
+      label: 'Advisors',
+      icon: ShieldAlert,
+      to: erpModulePath('dashboard', 'advisors'),
+    },
+  ];
+
   let body: ReactNode;
   if (shown.length === 0) {
     body = <EmptyBoard onCustomise={() => setCustomising(true)} customiseRef={customiseRef} />;
@@ -225,11 +291,21 @@ export default function DashboardPage() {
       title="Dashboard"
       description="Takings, best sellers and what needs attention for the open company, arranged your way."
       actions={
-        <RefreshButton
-          loading={resource.loading}
-          onClick={refresh}
-          updatedAt={resource.updatedAt}
-        />
+        <div className="flex items-center gap-1.5">
+          <LiveButton
+            live={live}
+            onToggle={setLive}
+            onRefresh={refresh}
+            refreshOnStart={false}
+            intervalMs={30_000}
+            label={live ? 'Live (30s)' : 'Live'}
+          />
+          <RefreshButton
+            loading={resource.loading}
+            onClick={refresh}
+            updatedAt={resource.updatedAt}
+          />
+        </div>
       }
     >
       <ErpStack>
@@ -314,6 +390,7 @@ export default function DashboardPage() {
             onRetry={resource.reload}
           />
         )}
+        <StudioQuickActions actions={quickActions} label="Dashboard quick actions" />
         {body}
         <CustomWidgetsSection period={period} currency={currency} />
       </ErpStack>

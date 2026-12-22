@@ -1,5 +1,6 @@
 import { useId, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
+import { QrCodeIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, TextInput, useToast } from '@linearbits/sdk/ui';
 import { posPinProblem } from '@erp/kit/posPin';
 import { erpModulePath } from '@erp/erpPaths';
@@ -16,6 +17,7 @@ import {
   type TillStaffMember,
 } from '../lib/tillStaff';
 import { NO_PIN, PinFields, PlaceFields, TillRoleField } from './TillStaffFields';
+import { StaffBadgeCardSheet } from './StaffBadgeCardSheet';
 
 /** Whether a PIN is set, or how long wrong ones keep the person out. */
 export function PinState({ member }: { readonly member: TillStaffMember }) {
@@ -115,6 +117,7 @@ export function TillPersonSheet({
   const formId = useId();
   const [role, setRole] = useState(member.role);
   const [badgeId, setBadgeId] = useState(member.badgeId);
+  const [showingBadgeCard, setShowingBadgeCard] = useState(false);
   const [places, setPlaces] = useState({
     registerIds: member.registerIds,
     warehouseIds: member.warehouseIds,
@@ -213,12 +216,26 @@ export function TillPersonSheet({
                 </p>
               )}
               <Field label="Badge" hint="Scan it, or type its number. Leave empty for none.">
-                <TextInput
-                  value={badgeId}
-                  onChange={(e) => setBadgeId(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
-                  autoComplete="off"
-                />
+                <div className="flex items-center gap-2">
+                  <TextInput
+                    value={badgeId}
+                    onChange={(e) => setBadgeId(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
+                    autoComplete="off"
+                    className="flex-1"
+                  />
+                  {member.badgeId && (
+                    <Btn
+                      type="button"
+                      size="sm"
+                      variant="quiet"
+                      icon={<QrCodeIcon className="size-3.5" />}
+                      onClick={() => setShowingBadgeCard(true)}
+                    >
+                      QR card
+                    </Btn>
+                  )}
+                </div>
               </Field>
               <PlaceFields draft={places} onChange={setPlaces} />
               {error && <ErpFormError>{error}</ErpFormError>}
@@ -241,6 +258,9 @@ export function TillPersonSheet({
         }
         onClose={() => setRemoving(false)}
       />
+      {showingBadgeCard && (
+        <StaffBadgeCardSheet member={member} onClose={() => setShowingBadgeCard(false)} />
+      )}
     </>
   );
 }
