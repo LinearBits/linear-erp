@@ -1,0 +1,342 @@
+import { useId, useRef, useState, type FormEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  Btn,
+  chromeText,
+  cn,
+  Field,
+  INPUT_CLS,
+  TextArea,
+  TextInput,
+  useToast,
+} from '@linearbits/sdk/ui';
+import type { ErpRecord } from '@erp/kit/entity';
+import { formatMoney } from '@erp/kit/format';
+import { createEntity, updateEntity } from '@erp-platform/api/client';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useErpCan } from '@erp/hooks/useErpSession';
+import { FieldInput } from '@erp/components/EntityForm';
+import { ErpFormError } from '@erp/components/ErpFormError';
+import { ErpColumns, ErpSection, ErpStack } from '@erp/components/PageKit';
+import { PendingChangesBar } from '@erp/components/PendingChangesBar';
+import { RefPicker } from '@erp/components/RefPicker';
+import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
+import { composerFields, FIELD_PERMISSION } from '../lib/composerFields';
+import { documentPath, text } from '../lib/documents';
+import { errorText } from '../lib/format';
+import {
+  billsOrder,
+  createPayload,
+  currencyChoices,
+  discountError,
+  DOC_KINDS,
+  draftSignature,
+  emptyDraft,
+  hasProductLines,
+  lineAmount,
+  missingFrom,
+  updatePayload,
+  type DocKind,
+  type DocumentDraft,
+} from '../lib/orderComposer';
+import { ComposerLines } from './ComposerLines';
+import { DocumentTextTemplates } from './DocumentTextTemplates';
+import { useComposerLines } from './useComposerLines';
+
+function TotalRow({ label, value }: { readonly label: string; readonly value: string }) {
+  return (
+    <div className="flex justify-between gap-3">
+      <dt className="text-ink3">{label}</dt>
+      <dd className="erp-num m-0">{value}</dd>
+    </div>
+  );
+}
+
+/**
+ * The form that writes a quotation, a sales order or an invoice: a new one,
+ * a copy, or the changes to a saved one (`editing`). A save of a document
+ * someone else changed meanwhile is refused by the server; the form then keeps
+ * what was typed and offers the saved version (`onReload`).
+ */
+export function ComposerForm({
+  kind,
+  kinds,
+  onKind,
+  start,
+  editing,
+  company,
+  currency,
+  onReload,
+}: {
+  readonly kind: DocKind;
+  /** The kinds the role may create, to switch between; empty for an edit or a copy. */
+  readonly kinds: readonly DocKind[];
+  readonly onKind: (kind: DocKind) => void;
+  readonly start: DocumentDraft;
+  readonly editing: ErpRecord | null;
+  readonly company: Readonly<Record<string, unknown>> | null;
+  readonly currency: string;
+  readonly onReload: () => void;
+}) {
+  const toast = useToast();
+  const navigate = useNavigate();
+  const can = useErpCan();
+  const [draft, setDraft] = useState(start);
+  const [saved, setSaved] = useState(() => draftSignature(editing ? start : emptyDraft(currency)));
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [outdated, setOutdated] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  const reasonId = useId();
+  const set = (patch: Partial<DocumentDraft>) => setDraft((prev) => ({ ...prev, ...patch }));
+
+  const { label, page } = DOC_KINDS[kind];
+  const noun = label.toLowerCase();
+  const locked = billsOrder(kind, editing);
+  const money = (value: number) => formatMoney(value, draft.currency || currency);
+  const model = useComposerLines({
+    lines: draft.lines,
+    setLines: (next) => setDraft((prev) => ({ ...prev, lines: next(prev.lines) })),
+    customerId: draft.customerId,
+    listPrices: draft.currency === currency,
+  });
+  const subtotal = draft.lines.reduce((sum, line) => sum + lineAmount(line), 0);
+  const discount = Math.max(0, Number(draft.discount) || 0);
+  const dirty = draftSignature(draft) !== saved;
+  useUnsavedChanges(dirty);
+  const missing = missingFrom(kind, draft);
+  const reason = missing
+    ? `${missing} to ${editing ? 'save' : 'create'} it.`
+    : discountError(draft.lines);
+  const blocked = reason !== null || (editing !== null && !dirty);
+  const fields = composerFields(kind).filter((field) => {
+    const permission = FIELD_PERMISSION[field.key];
+    return !permission || can(permission);
+  });
+  const currencies = currencyChoices(company, currency, draft.currency);
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (saving || blocked) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const record = editing
+        ? await updateEntity(
+            kind,
+            String(editing.id),
+            updatePayload(kind, start, draft),
+            text(editing['updated_at']) || undefined,
+          )
+        : await createEntity(kind, createPayload(kind, draft));
+      invalidateErpResources(`entity:${kind}`);
+      toast.push(`${label} ${editing ? 'saved' : 'created'}`, 'success');
+      const id = text(record?.id) || text(editing?.id);
+      if (id) {
+        void navigate(documentPath(page, id));
+        return;
+      }
+      const fresh = { ...emptyDraft(currency), customerId: draft.customerId };
+      setDraft(fresh);
+      setSaved(draftSignature(fresh));
+    } catch (err) {
+      if ((err as { status?: unknown } | null)?.status === 412) setOutdated(true);
+      else setError(errorText(err, `Could not ${editing ? 'save' : 'create'} the ${noun}.`));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <>
+      <form ref={formRef} onSubmit={(e) => void submit(e)}>
+        {outdated && (
+          <div
+            role="alert"
+            className={cn(
+              chromeText.sm,
+              'mb-3 flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border border-edge bg-field p-3 text-ink',
+            )}
+          >
+            <span>
+              {`Someone else changed this ${noun} while you were editing. Your changes are not saved. Load their version, then make your changes again.`}
+            </span>
+            <Btn size="xs" variant="primary" onClick={onReload}>
+              Load the saved version
+            </Btn>
+          </div>
+        )}
+        {error && <ErpFormError>{error}</ErpFormError>}
+        <ErpColumns template="minmax(0, 1fr) 20rem">
+          <ErpStack className="min-w-0">
+            <ErpSection
+              id="header-customer"
+              title="Header and customer"
+              padded
+              landmark
+              bodyClassName="grid gap-[var(--erp-gap,0.5rem)] sm:grid-cols-2"
+            >
+              {kinds.length > 0 && (
+                <Field label="Document type" dense>
+                  <select
+                    className={cn(INPUT_CLS, 'erp-select')}
+                    value={kind}
+                    onChange={(e) =>
+                      onKind(kinds.find((option) => option === e.target.value) ?? kind)
+                    }
+                  >
+                    {kinds.map((option) => (
+                      <option key={option} value={option}>
+                        {DOC_KINDS[option].label}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              )}
+              {locked ? (
+                <Field label="Customer" dense>
+                  <TextInput value={text(editing?.['customer_name'])} readOnly />
+                </Field>
+              ) : (
+                <Field label="Customer" dense required>
+                  <RefPicker
+                    entity="Customer"
+                    value={draft.customerId}
+                    onChange={(customerId) => {
+                      set({ customerId });
+                      model.requote(customerId);
+                    }}
+                    name="customer_id"
+                    label="Customer"
+                    required
+                  />
+                </Field>
+              )}
+              {kind !== 'SalesOrder' && !locked && currencies.length > 1 && (
+                <Field
+                  label="Currency"
+                  dense
+                  hint={
+                    draft.currency !== currency
+                      ? `Type the prices in ${draft.currency}: price lists are in ${currency}.`
+                      : undefined
+                  }
+                >
+                  <select
+                    className={cn(INPUT_CLS, 'erp-select')}
+                    value={draft.currency}
+                    onChange={(e) => set({ currency: e.target.value })}
+                  >
+                    {currencies.map((code) => (
+                      <option key={code} value={code}>
+                        {code}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              )}
+              {fields.map((field) => (
+                <Field
+                  key={field.key}
+                  label={field.label}
+                  dense
+                  hint={field.hint}
+                  className={field.type === 'longtext' ? 'sm:col-span-2' : undefined}
+                >
+                  <FieldInput
+                    field={field}
+                    value={draft.fields[field.key] ?? ''}
+                    onChange={(value) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        fields: { ...prev.fields, [field.key]: String(value) },
+                      }))
+                    }
+                  />
+                </Field>
+              ))}
+            </ErpSection>
+            <ComposerLines
+              model={model}
+              requiresProduct={hasProductLines(kind)}
+              locked={locked}
+              money={money}
+            />
+          </ErpStack>
+
+          <ErpSection
+            id="summary-totals"
+            title="Summary and totals"
+            collapsible={false}
+            padded
+            landmark
+            className="lg:sticky lg:top-0"
+            bodyClassName={cn(chromeText.sm, 'flex flex-col gap-3')}
+          >
+            {!locked && (
+              <Field label="Discount amount" dense hint="Taken off the line subtotal.">
+                <TextInput
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  max={subtotal}
+                  step="any"
+                  value={draft.discount}
+                  onChange={(e) => set({ discount: e.target.value })}
+                />
+              </Field>
+            )}
+            <Field label="Notes" dense>
+              <TextArea
+                rows={3}
+                value={draft.notes}
+                onChange={(e) => set({ notes: e.target.value })}
+              />
+            </Field>
+            <DocumentTextTemplates value={draft.notes} onChange={(notes) => set({ notes })} />
+            <dl className={cn(chromeText.xs, 'm-0 flex flex-col gap-1 border-t border-edge pt-3')}>
+              <TotalRow label="Line subtotal" value={money(subtotal)} />
+              {discount > 0 && <TotalRow label="Discount" value={`−${money(discount)}`} />}
+            </dl>
+            <p className={cn(chromeText.xs, 'text-ink3')}>
+              Tax and the final total are calculated when you save.
+            </p>
+            <Btn
+              type="submit"
+              variant="primary"
+              loading={saving}
+              disabled={blocked}
+              aria-describedby={reason ? reasonId : undefined}
+            >
+              {editing ? `Save ${noun}` : `Create ${noun}`}
+            </Btn>
+            {reason && (
+              <p id={reasonId} className={cn(chromeText.xs, 'text-ink3')}>
+                {reason}
+              </p>
+            )}
+          </ErpSection>
+        </ErpColumns>
+      </form>
+      <PendingChangesBar
+        count={dirty ? 1 : 0}
+        message={
+          reason === null
+            ? `${editing ? 'Changed' : 'Draft'} ${noun} ready`
+            : 'Unsaved draft changes'
+        }
+        saveLabel={editing ? 'Save' : 'Submit'}
+        discardLabel="Reset"
+        isSaving={saving}
+        saveDisabled={blocked}
+        onDiscard={() => {
+          setDraft(start);
+          setError(null);
+        }}
+        onSave={() => {
+          formRef.current?.requestSubmit();
+        }}
+      />
+    </>
+  );
+}

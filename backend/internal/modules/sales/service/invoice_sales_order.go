@@ -139,7 +139,9 @@ func (s *DefaultService) InvoiceSalesOrder(ctx context.Context, req InvoiceSales
 		}
 		requested := strings.TrimSpace(req.WarehouseID)
 		if needsWarehouse && requested == "" {
-			requested = s.activeDefaultWarehouse(txCtx, order, settings.DefaultWarehouseID)
+			if requested, err = s.orderWarehouse(txCtx, order); err != nil {
+				return err
+			}
 		}
 		warehouseID, err := s.invoiceShipWarehouse(txCtx, order, requested, needsWarehouse)
 		if err != nil {
@@ -506,8 +508,7 @@ func (s *DefaultService) salesOrderPaymentTerms(ctx context.Context, order map[s
 	return salessettings.ResolvePaymentTerms(ctx, s.Repo(), conv.AsString(order["company_id"]), conv.AsString(order["customer_id"]))
 }
 
-// activeDefaultWarehouse is the company's default ship-from warehouse
-// (Settings > Sales & CRM) when it is still an active warehouse of the
+// activeDefaultWarehouse is id when it is still an active warehouse of the
 // order's company, else "" (the order's invoice then needs one named when
 // the company has several).
 func (s *DefaultService) activeDefaultWarehouse(ctx context.Context, order map[string]any, id string) string {

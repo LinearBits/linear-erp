@@ -218,8 +218,14 @@ func (s *DefaultService) invoiceNormalizeUpdate(ctx context.Context, id string, 
 	if stored == nil {
 		return apperr.NotFound("Invoice", id)
 	}
-	// Another supplier may charge tax where this one does not.
-	touches = touches || len(entitypolicy.ChangedFields(stored, patch, []string{"supplier_id"})) > 0
+	// Another supplier may charge tax where this one does not, and another
+	// customer may be exempt from it.
+	touches = touches || len(entitypolicy.ChangedFields(stored, patch, []string{"supplier_id", "customer_id"})) > 0
+	if invoiceStatusOf(stored) == "draft" {
+		if err := s.restampInvoiceCustomer(ctx, stored, patch); err != nil {
+			return err
+		}
+	}
 	merged := make(map[string]any, len(stored)+len(patch))
 	for k, v := range stored {
 		merged[k] = v
@@ -311,6 +317,20 @@ func (s *DefaultService) invoiceNormalizeUpdate(ctx context.Context, id string, 
 		}
 	}
 	return nil
+}
+
+// restampInvoiceCustomer names a draft's new customer, and drops the contact
+// details it copied from the one it had, unless the change brings its own.
+func (s *DefaultService) restampInvoiceCustomer(ctx context.Context, stored, patch map[string]any) error {
+	if len(entitypolicy.ChangedFields(stored, patch, []string{"customer_id"})) == 0 {
+		return nil
+	}
+	for _, field := range []string{"customer_name", "customer_email", "customer_phone", "customer_address"} {
+		if _, given := patch[field]; !given && stored[field] != nil {
+			patch[field] = nil
+		}
+	}
+	return s.stampPaymentPartyName(ctx, patch)
 }
 
 // priceInvoice derives an invoice's line and header amounts from its lines

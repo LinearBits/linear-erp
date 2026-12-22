@@ -10,12 +10,14 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/modules/inventory/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/pkg/defaultwarehouse"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/platform/catalogrow"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/salessettings"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -163,10 +165,11 @@ func (s *DefaultService) stockedInvoiceLines(ctx context.Context, companyID stri
 	return out, nil
 }
 
-// companyOnlyWarehouse is the warehouse a line ships from when neither it nor
-// its invoice names one: the company's only active warehouse. With several,
-// the invoice must say which.
-func (s *DefaultService) companyOnlyWarehouse(ctx context.Context, scope tenant.ResolvedScope) (string, error) {
+// invoiceDefaultWarehouse is the warehouse a line ships from when neither it
+// nor its invoice names one: the company's only active warehouse, else its
+// default ship-from warehouse (Settings, Sales & CRM), else the warehouse a
+// confirmed order's goods are set aside in.
+func (s *DefaultService) invoiceDefaultWarehouse(ctx context.Context, scope tenant.ResolvedScope) (string, error) {
 	rows, _, err := s.Repo().List(ctx, "Warehouse", map[string]any{
 		"tenant_id": scope.TenantID, "company_id": scope.CompanyID, "is_active": true, "__skip_total": true,
 	}, 2, 0)
@@ -179,7 +182,23 @@ func (s *DefaultService) companyOnlyWarehouse(ctx context.Context, scope tenant.
 	case 1:
 		return conv.AsString(rows[0]["id"]), nil
 	}
-	return "", apperr.Validation("choose the warehouse the invoice's goods ship from")
+	settings, err := salessettings.Load(ctx, s.Repo(), scope.CompanyID)
+	if err != nil {
+		return "", err
+	}
+	if settings.DefaultWarehouseID != "" {
+		chosen, _, err := s.Repo().List(ctx, "Warehouse", map[string]any{
+			"tenant_id": scope.TenantID, "company_id": scope.CompanyID, "is_active": true,
+			"id": settings.DefaultWarehouseID, "__skip_total": true,
+		}, 1, 0)
+		if err != nil {
+			return "", fmt.Errorf("load the default warehouse: %w", err)
+		}
+		if len(chosen) == 1 {
+			return settings.DefaultWarehouseID, nil
+		}
+	}
+	return defaultwarehouse.ID(ctx, scope.CompanyID, s.warehouses.List)
 }
 
 func (s *DefaultService) invoiceStockItems(ctx context.Context, scope tenant.ResolvedScope, lines []invoiceStockLine, direction float64) ([]types.StockUpdateItem, error) {
@@ -190,7 +209,7 @@ func (s *DefaultService) invoiceStockItems(ctx context.Context, scope tenant.Res
 		if warehouseID == "" {
 			if defaultWarehouse == "" {
 				var err error
-				defaultWarehouse, err = s.companyOnlyWarehouse(ctx, scope)
+				defaultWarehouse, err = s.invoiceDefaultWarehouse(ctx, scope)
 				if err != nil {
 					return nil, err
 				}

@@ -11,6 +11,13 @@ const { createEntity } = vi.hoisted(() => ({
     .mockResolvedValue({ id: 'saved' }),
 }));
 
+const { updateEntity, saved } = vi.hoisted(() => ({
+  updateEntity: vi.fn(async (_kind: string, id: string, _patch: unknown, _seen?: string) => ({
+    id,
+  })),
+  saved: { record: null as Record<string, unknown> | null },
+}));
+
 const { callErpFunction, can } = vi.hoisted(() => ({
   callErpFunction: vi.fn(
     async (_name: string, payload: Record<string, unknown>): Promise<Record<string, unknown>> => ({
@@ -24,8 +31,16 @@ const { callErpFunction, can } = vi.hoisted(() => ({
 
 vi.mock('@erp-platform/api/client', () => ({
   createEntity,
+  updateEntity,
   callErpFunction,
   getEntity: vi.fn(async () => ({ id: 'product', name: 'Shirt', price: 12.5 })),
+}));
+vi.mock('@erp/components/useReviewResource', () => ({
+  useReviewResource: (key: string | null) => {
+    if (key?.startsWith('entity:Company:'))
+      return { data: { settings: { document_currencies: ['EUR'] } }, loading: false, error: null };
+    return { data: saved.record ?? undefined, loading: false, error: null, reload: vi.fn() };
+  },
 }));
 vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: vi.fn(),
@@ -46,6 +61,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({
   useErpCan: () => can,
+  useErpCompany: () => ({ id: 'company', currency: 'USD' }),
   useErpCurrency: () => 'USD',
 }));
 vi.mock('@erp/components/RefPicker', () => ({
@@ -95,6 +111,8 @@ function renderComposer(path = '/') {
 
 afterEach(() => {
   createEntity.mockClear();
+  updateEntity.mockClear();
+  saved.record = null;
   callErpFunction.mockClear();
   can.mockImplementation(() => true);
 });
@@ -265,13 +283,22 @@ describe('OrderComposerPage', () => {
     await waitFor(() =>
       expect(screen.getByLabelText<HTMLInputElement>('Unit price').value).toBe('11'),
     );
+    fireEvent.change(screen.getByRole('combobox', { name: 'Variant' }), {
+      target: { value: 'variant' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Create invoice' }));
 
     await waitFor(() => expect(createEntity).toHaveBeenCalledOnce());
     expect(createEntity).toHaveBeenCalledWith(
       'Invoice',
       expect.objectContaining({
-        items: [expect.objectContaining({ product_id: 'product', description: 'Shirt' })],
+        items: [
+          expect.objectContaining({
+            product_id: 'product',
+            variant_id: 'variant',
+            description: 'Shirt',
+          }),
+        ],
       }),
     );
   });
@@ -286,6 +313,145 @@ describe('OrderComposerPage', () => {
     await waitFor(() =>
       expect(screen.getByLabelText<HTMLInputElement>('Unit price').value).toBe('14'),
     );
+  });
+
+  it('prices a line discount and sends the fields a sales order can hold', async () => {
+    renderComposer('/erp/sales/compose?type=order');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Product' }), {
+      target: { value: 'sole-product' },
+    });
+    await waitFor(() =>
+      expect(screen.getByLabelText<HTMLInputElement>('Unit price').value).toBe('14'),
+    );
+    fireEvent.change(screen.getByLabelText('Discount'), { target: { value: '50' } });
+    expect(screen.getByLabelText('Amount').textContent).toContain('7.00');
+    fireEvent.change(screen.getByLabelText('Deliver by'), { target: { value: '2026-12-30' } });
+    fireEvent.change(screen.getByLabelText(/^Payment terms/), { target: { value: 'net_15' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Ship-from warehouse' }), {
+      target: { value: 'w1' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Create sales order' }));
+    await waitFor(() => expect(createEntity).toHaveBeenCalledOnce());
+    expect(createEntity.mock.lastCall?.[1]).toMatchObject({
+      delivery_date: '2026-12-30',
+      payment_terms: 'net_15',
+      warehouse_id: 'w1',
+      items: [{ discount: 50, discount_type: 'percent' }],
+    });
+    // Left empty: the server's own defaults decide.
+    expect(createEntity.mock.lastCall?.[1]).not.toHaveProperty('sales_rep_id');
+  });
+
+  it('writes a quotation in another allowed currency at the prices typed', async () => {
+    renderComposer();
+    fireEvent.change(screen.getByLabelText(/^Currency/), { target: { value: 'EUR' } });
+    expect(screen.getByText('Type the prices in EUR: price lists are in USD.')).toBeTruthy();
+    callErpFunction.mockClear();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Product' }), {
+      target: { value: 'sole-product' },
+    });
+    fireEvent.change(screen.getByLabelText('Unit price'), { target: { value: '9' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create quotation' }));
+    await waitFor(() => expect(createEntity).toHaveBeenCalledOnce());
+    expect(createEntity.mock.lastCall?.[1]).toMatchObject({
+      currency: 'EUR',
+      items: [{ unit_price: 9 }],
+    });
+    expect(callErpFunction).not.toHaveBeenCalled();
+  });
+
+  describe('a saved document', () => {
+    const order = {
+      id: 'so1',
+      status: 'pending',
+      order_number: 'SO-1',
+      customer_id: 'customer',
+      updated_at: '2026-12-22T10:00:00Z',
+      items: [{ product_id: 'sole-product', product_name: 'Shirt', quantity: 2, unit_price: 9 }],
+    };
+    const open = (path: string) =>
+      render(
+        <MemoryRouter initialEntries={[path]}>
+          <OrderComposerPage />
+        </MemoryRouter>,
+      );
+
+    it('saves only what changed, naming the version it was read at', async () => {
+      saved.record = { ...order, items: [{ ...order.items[0], product_variant_id: 'variant' }] };
+      open('/erp/sales/compose?type=order&id=so1');
+      const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Save sales order' });
+      expect(save.disabled).toBe(true);
+      expect(screen.queryByLabelText('Document type')).toBeNull();
+      fireEvent.change(screen.getByLabelText('Deliver by'), { target: { value: '2026-12-31' } });
+      fireEvent.click(save);
+      await waitFor(() => expect(updateEntity).toHaveBeenCalledOnce());
+      expect(updateEntity).toHaveBeenCalledWith(
+        'SalesOrder',
+        'so1',
+        { delivery_date: '2026-12-31' },
+        '2026-12-22T10:00:00Z',
+      );
+      expect(createEntity).not.toHaveBeenCalled();
+    });
+
+    it('keeps what was typed when someone else saved it first, and offers their version', async () => {
+      saved.record = { ...order, items: [{ ...order.items[0], product_variant_id: 'variant' }] };
+      updateEntity.mockRejectedValueOnce(Object.assign(new Error('stale'), { status: 412 }));
+      open('/erp/sales/compose?type=order&id=so1');
+      fireEvent.change(screen.getByLabelText('Notes'), { target: { value: 'Mine' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save sales order' }));
+      expect((await screen.findByRole('alert')).textContent).toContain(
+        'Someone else changed this sales order while you were editing.',
+      );
+      expect(screen.getByLabelText<HTMLTextAreaElement>('Notes').value).toBe('Mine');
+      saved.record = { ...saved.record, notes: 'Theirs', updated_at: '2026-12-22T11:00:00Z' };
+      fireEvent.click(screen.getByRole('button', { name: 'Load the saved version' }));
+      expect(screen.getByLabelText<HTMLTextAreaElement>('Notes').value).toBe('Theirs');
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('starts a copy as a new document', async () => {
+      saved.record = {
+        ...order,
+        status: 'invoiced',
+        delivery_date: '2026-12-01',
+        items: [{ ...order.items[0], product_variant_id: 'variant' }],
+      };
+      open('/erp/sales/compose?type=order&copy=so1');
+      fireEvent.click(screen.getByRole('button', { name: 'Create sales order' }));
+      await waitFor(() => expect(createEntity).toHaveBeenCalledOnce());
+      expect(createEntity.mock.lastCall?.[1]).toMatchObject({
+        customer_id: 'customer',
+        items: [{ product_id: 'sole-product', quantity: 2, unit_price: 9 }],
+      });
+      expect(createEntity.mock.lastCall?.[1]).not.toHaveProperty('delivery_date');
+      expect(updateEntity).not.toHaveBeenCalled();
+    });
+
+    it('only shows the lines of an invoice that bills an order', () => {
+      saved.record = {
+        id: 'i1',
+        status: 'draft',
+        invoice_type: 'sales',
+        sales_order_id: 'so1',
+        customer_id: 'customer',
+        customer_name: 'Nile Trading',
+        items: [{ product_id: 'p', product_name: 'Shirt', quantity: 2, unit_price: 9 }],
+      };
+      open('/erp/sales/compose?type=invoice&id=i1');
+      expect(screen.getByText(/come from the sales order/)).toBeTruthy();
+      expect(screen.getByDisplayValue('Nile Trading')).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Add line' })).toBeNull();
+      expect(screen.queryByLabelText('Discount amount')).toBeNull();
+      expect(screen.getByLabelText(/^Due date/)).toBeTruthy();
+    });
+
+    it('says a confirmed order can no longer be edited', () => {
+      saved.record = { ...order, status: 'confirmed' };
+      open('/erp/sales/compose?type=order&id=so1');
+      expect(screen.getByText('This sales order can no longer be edited')).toBeTruthy();
+      expect(screen.queryByRole('button', { name: /^Save/ })).toBeNull();
+    });
   });
 
   it('says so instead of offering a form the server would refuse', () => {

@@ -220,6 +220,9 @@ func (h salesDocumentHooks) normalizeCreate(ctx context.Context, data map[string
 		return err
 	}
 	data["customer_name"] = name
+	if err := h.checkOrderReferences(ctx, resolved.TenantID, resolved.CompanyID, nil, data); err != nil {
+		return err
+	}
 	if err := h.price(ctx, resolved.CompanyID, data); err != nil {
 		return err
 	}
@@ -279,13 +282,9 @@ func (h salesDocumentHooks) normalizeUpdate(ctx context.Context, id string, patc
 		termsField = "terms"
 	}
 	_, termsChange := patch[termsField]
-	touches := false
-	for _, f := range salesDocumentPricedFields {
-		if _, ok := patch[f]; ok {
-			touches = true
-		}
-	}
-	if !touches && !statusChange && !termsChange {
+	touches := anyKey(patch, salesDocumentPricedFields)
+	references := h.doc.entity == entitySalesOrder && anyKey(patch, salesOrderReferenceFields)
+	if !touches && !statusChange && !termsChange && !references {
 		return nil
 	}
 	// Locked, as convertQuotation and invoiceSalesOrder lock it: a status
@@ -299,6 +298,9 @@ func (h salesDocumentHooks) normalizeUpdate(ctx context.Context, id string, patc
 	}
 	stored := locked[0]
 	current := conv.AsString(stored["status"])
+	if err := h.checkOrderReferences(ctx, conv.AsString(stored["tenant_id"]), conv.AsString(stored["company_id"]), stored, patch); err != nil {
+		return err
+	}
 	if termsChange && !h.doc.editable[current] {
 		if len(entitypolicy.ChangedFields(stored, patch, []string{termsField})) > 0 {
 			return apperr.Validation(fmt.Sprintf("the %s is %s; its terms can no longer change", h.doc.label(), current))

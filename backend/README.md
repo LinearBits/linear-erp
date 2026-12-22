@@ -79,7 +79,7 @@ Schema `commerce`, 10 modules.
 | [`promotions`](internal/modules/promotions) | Promotions Engine | Promotions that discount sales at the till. |
 | [`returns`](internal/modules/returns) | Returns & Exchanges | Customer returns, exchanges and refunds against the original sale. |
 | [`rma`](internal/modules/rma) | RMA Management | Return authorization requests and the items they cover. |
-| [`sales`](internal/modules/sales) | Sales | Sales orders, promotions, price lists, coupons, receipt templates, POS sales policies, the buyer's age check, order types and the service charge. |
+| [`sales`](internal/modules/sales) | Sales | Sales orders, promotions, price lists, coupons, receipt templates, POS sales policies, the buyer's age check, order types and the service charge. A draft quotation and a pending order can be changed until they are sent or confirmed; an order names the warehouse it ships from, who sold it and its payment terms. |
 
 ### Supply chain and inventory
 

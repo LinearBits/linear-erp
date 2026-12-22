@@ -1,4 +1,5 @@
 import { defineEntitySurface, type ErpEntityField } from '@erp/kit/entity';
+import { SALES_PAYMENT_TERMS } from './lib/composerFields';
 import { documentLines } from './lib/documents';
 import {
   CREDIT_NOTE_ACTIONS,
@@ -37,8 +38,8 @@ const documentItems: ErpEntityField = {
 
 /**
  * The sales documents' lists: quotations, orders, invoices, and credit notes.
- * Their line items are written only by the ERP's document editors, so the
- * tables are read-only here and each row opens its document page.
+ * Their line items are written only by the document composer, so the tables
+ * are read-only here and each row opens its document page.
  */
 export const DOCUMENT_SURFACES = [
   defineEntitySurface({
@@ -123,7 +124,27 @@ export const DOCUMENT_SURFACES = [
       { key: 'subtotal', label: 'Subtotal', type: 'money', column: false },
       { key: 'discount_amount', label: 'Discount', type: 'money', column: false },
       { key: 'tax_amount', label: 'Tax', type: 'money', column: false },
-      { key: 'payment_terms', label: 'Payment terms', type: 'text', column: false },
+      {
+        key: 'payment_terms',
+        label: 'Payment terms',
+        type: 'enum',
+        column: false,
+        options: SALES_PAYMENT_TERMS,
+      },
+      {
+        key: 'warehouse_id',
+        label: 'Ships from',
+        type: 'ref',
+        refEntity: 'Warehouse',
+        column: false,
+      },
+      {
+        key: 'sales_rep_id',
+        label: 'Sales rep',
+        type: 'ref',
+        refEntity: 'Employee',
+        column: false,
+      },
       {
         key: 'quotation_id',
         label: 'From quotation',

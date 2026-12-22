@@ -45,7 +45,7 @@ type tradeFixture struct {
 	finance             financeservice.Service
 	inventory           inventoryservice.Service
 	sales               salesservice.Service
-	handler             http.Handler
+	handler, entities   http.Handler
 	warehouse, customer string
 }
 
@@ -74,6 +74,8 @@ func newTradeFixture(t *testing.T, name string) *tradeFixture {
 	crud.SetDefaultRegistryForTest(crudRegistry)
 	t.Cleanup(func() { crud.SetDefaultRegistryForTest(oldRegistry) })
 	f.sales = salesservice.NewService(f.deps)
+	crudRegistry.Register("SalesOrder", f.sales.SalesOrders())
+	crudRegistry.Register("Quotation", f.sales.Quotations())
 	registry := functions.NewRegistry()
 	salesservice.RegisterFunctions(registry, f.sales)
 	fh, err := adaptershttp.NewFunctionHandlerWithDeps(adaptershttp.FunctionHandlerDeps{
@@ -81,6 +83,8 @@ func newTradeFixture(t *testing.T, name string) *tradeFixture {
 	})
 	f.must("function handler", err)
 	f.handler = testutil.NewIntegrationScopeMiddleware(f.tenantID, f.companyID, "it-trade", "tenant_admin")(fh.Routes())
+	f.entities = testutil.NewIntegrationScopeMiddleware(f.tenantID, f.companyID, "it-trade", "tenant_admin")(
+		adaptershttp.NewEntityHandler(f.port, txMgr, nil, testutil.BusOutbox{}, permissiveIntegrationAuthPort{}).WithRegistry(crudRegistry).Routes())
 	f.scope = tenant.WithScope(ctx, tenant.Scope{TenantID: f.tenantID, CompanyID: f.companyID, UserID: "it-trade", Role: "tenant_admin"})
 	_, err = f.finance.SeedChartOfAccounts(f.scope, financetypes.SeedChartOfAccountsRequest{})
 	f.must("seed chart", err)
@@ -180,6 +184,28 @@ func (f *tradeFixture) refused(step, name string, req any, want string) {
 	if code, out := f.post(name, req); code == http.StatusOK || !strings.Contains(conv.AsString(out["error"]), want) {
 		f.t.Fatalf("%s = %d %v, want a refusal saying %q", step, code, out, want)
 	}
+}
+
+// save writes a record over HTTP the way the screens do, naming the copy it
+// was edited from.
+func (f *tradeFixture) save(entity, id string, seen any, patch map[string]any) (int, map[string]any) {
+	f.t.Helper()
+	body := map[string]any{"__if_updated_at": seen}
+	for k, v := range patch {
+		body[k] = v
+	}
+	raw, err := json.Marshal(body)
+	f.must("encode", err)
+	httpReq := httptest.NewRequest(http.MethodPut, "/"+entity+"/"+id, bytes.NewReader(raw)).WithContext(f.ctx)
+	httpReq.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	f.entities.ServeHTTP(rec, httpReq)
+	var resp map[string]any
+	f.must("decode "+rec.Body.String(), json.Unmarshal(rec.Body.Bytes(), &resp))
+	if data, ok := resp["data"].(map[string]any); ok && rec.Code == http.StatusOK {
+		return rec.Code, data
+	}
+	return rec.Code, map[string]any{"error": rec.Body.String()}
 }
 
 // stock is what the company holds of a product and what of it is set aside.

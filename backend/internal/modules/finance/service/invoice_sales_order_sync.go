@@ -74,6 +74,9 @@ func (s *DefaultService) syncSalesOrderBilling(ctx context.Context, order map[st
 		held[k] = v
 	}
 	held["items"] = items
+	if own := strings.TrimSpace(conv.AsString(order["warehouse_id"])); own != "" {
+		return stock.HoldSalesOrderStock(ctx, held, own)
+	}
 	settings, err := salessettings.Load(ctx, s.Repo(), conv.AsString(order["company_id"]))
 	if err != nil {
 		return err

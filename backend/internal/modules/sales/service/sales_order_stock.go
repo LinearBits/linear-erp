@@ -36,11 +36,25 @@ func (s *DefaultService) salesOrderStockMove(ctx context.Context, order map[stri
 	if to == salesOrderCancelled {
 		return port.ReleaseSalesOrderStock(ctx, conv.AsString(order["id"]))
 	}
-	settings, err := salessettings.Load(ctx, s.Repo(), conv.AsString(order["company_id"]))
+	warehouseID, err := s.orderWarehouse(ctx, order)
 	if err != nil {
 		return err
 	}
-	return port.HoldSalesOrderStock(ctx, order, s.activeDefaultWarehouse(ctx, order, settings.DefaultWarehouseID))
+	return port.HoldSalesOrderStock(ctx, order, warehouseID)
+}
+
+// orderWarehouse is where the order's goods are set aside and ship from
+// unless a delivery or an invoice names another: the order's own warehouse,
+// else the company's default one (Settings, Sales & CRM), else "".
+func (s *DefaultService) orderWarehouse(ctx context.Context, order map[string]any) (string, error) {
+	if own := s.activeDefaultWarehouse(ctx, order, conv.AsString(order["warehouse_id"])); own != "" {
+		return own, nil
+	}
+	settings, err := salessettings.Load(ctx, s.Repo(), conv.AsString(order["company_id"]))
+	if err != nil {
+		return "", err
+	}
+	return s.activeDefaultWarehouse(ctx, order, settings.DefaultWarehouseID), nil
 }
 
 func (s *DefaultService) salesOrderStock(ctx context.Context) (plugincaps.SalesOrderStockPort, error) {

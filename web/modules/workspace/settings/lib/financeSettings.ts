@@ -1,3 +1,5 @@
+import { DEFAULT_DOCUMENT_CURRENCIES } from '@erp/kit/formDefaults';
+
 /**
  * Settings → Finance. Two stores back it:
  * - the company row: `fiscal_year_start`, `fx_rate_max_age_days`,
@@ -39,7 +41,6 @@ export const BUDGET_MODES = [
 export type BillTerms = (typeof BILL_TERMS)[number]['value'];
 export type BudgetMode = (typeof BUDGET_MODES)[number]['value'];
 
-export const DEFAULT_DOCUMENT_CURRENCIES = ['EGP', 'USD', 'EUR', 'GBP', 'SAR', 'AED'] as const;
 const DEFAULT_AGING_BUCKETS = [30, 60, 90] as const;
 const DEFAULT_FX_AGE = 31;
 const DEFAULT_GRACE_DAYS = 7;
