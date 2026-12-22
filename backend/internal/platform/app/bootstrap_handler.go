@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
@@ -11,6 +12,7 @@ import (
 
 	authtypes "github.com/LinearBits/linear-erp/internal/modules/auth/types"
 	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
+	"github.com/LinearBits/linear-erp/internal/platform/customfields"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
@@ -115,6 +117,7 @@ func (h *bootstrapHandler) handleContext(w http.ResponseWriter, r *http.Request)
 		plugins       []bootstrapPluginSummary
 		userRoleRows  []map[string]any
 		companies     = []map[string]any{}
+		customFields  = customfields.Fields{}
 	)
 
 	g, gCtx := errgroup.WithContext(ctx)
@@ -139,6 +142,11 @@ func (h *bootstrapHandler) handleContext(w http.ResponseWriter, r *http.Request)
 		return err
 	})
 	if !isPlatformBootstrap {
+		g.Go(func() error {
+			var err error
+			customFields, err = h.loadCustomFields(gCtx)
+			return err
+		})
 		g.Go(func() error {
 			var err error
 			companies, err = h.loadCompanies(gCtx, scope.UserID)
@@ -180,6 +188,7 @@ func (h *bootstrapHandler) handleContext(w http.ResponseWriter, r *http.Request)
 		"dataScope":            dataScope,
 		"hiddenFields":         platformauth.HiddenFields(ctx),
 		"readOnlyFields":       platformauth.ReadOnlyFields(ctx),
+		"customFields":         customFields,
 		"permissionRevision":   permissionRevision,
 		// The role this session acts as in its workspace and company, so a
 		// client's role checks read the server's answer, not a copy of it.
@@ -189,6 +198,15 @@ func (h *bootstrapHandler) handleContext(w http.ResponseWriter, r *http.Request)
 		"authMode":     h.authMode(),
 		"companyId":    bootstrapCompanyID(scope),
 	})
+}
+
+// loadCustomFields reads the company's own fields in use, those the caller sees.
+func (h *bootstrapHandler) loadCustomFields(ctx context.Context) (customfields.Fields, error) {
+	fields, err := customfields.Load(ctx, h.pool, "")
+	if err != nil {
+		return nil, apperr.Internal("load custom fields", err)
+	}
+	return platformauth.VisibleCustomFields(ctx, slices.DeleteFunc(fields, func(f customfields.Field) bool { return f.Retired })), nil
 }
 
 // bootstrapCompanyID is the company this session's requests work in: the one

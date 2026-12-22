@@ -12,6 +12,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/audit"
+	"github.com/LinearBits/linear-erp/internal/platform/authcore"
 	"github.com/LinearBits/linear-erp/internal/platform/customfields"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -78,9 +79,6 @@ func RegisterCustomFieldFunctions(registry *functions.Registry, pool db.Pool, au
 }
 
 func (s *customFieldAdmin) List(ctx context.Context, req ListCustomFieldsRequest) (*CustomFieldsResponse, error) {
-	if tenant.FromContext(ctx).IsCustomer() {
-		return &CustomFieldsResponse{Fields: customfields.Fields{}}, nil
-	}
 	entity := strings.TrimSpace(req.Entity)
 	if entity != "" {
 		name, ok := customfields.RecordName(entity)
@@ -93,18 +91,16 @@ func (s *customFieldAdmin) List(ctx context.Context, req ListCustomFieldsRequest
 	if err != nil {
 		return nil, err
 	}
-	out := customfields.Fields{}
-	manages := s.auth.CheckPermission(ctx, "customfield", plugincaps.ActionManage) == nil
-	sees := map[string]bool{}
-	for _, f := range fields {
-		if _, asked := sees[f.Entity]; !asked {
-			sees[f.Entity] = manages || s.auth.CheckPermission(ctx, f.Entity, plugincaps.ActionView) == nil
-		}
-		if sees[f.Entity] && (req.IncludeRetired || !f.Retired) {
-			out = append(out, f)
-		}
+	if !req.IncludeRetired {
+		fields = slices.DeleteFunc(fields, func(f customfields.Field) bool { return f.Retired })
 	}
-	return &CustomFieldsResponse{Fields: out}, nil
+	if s.auth.CheckPermission(plugincaps.WithSilentPermissionCheck(ctx), "customfield", plugincaps.ActionManage) != nil {
+		fields = authcore.VisibleCustomFields(ctx, fields)
+	}
+	if fields == nil {
+		fields = customfields.Fields{}
+	}
+	return &CustomFieldsResponse{Fields: fields}, nil
 }
 
 // checkScope refuses a change to a field every company has by anyone but an

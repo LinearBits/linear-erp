@@ -284,6 +284,15 @@ func TestCustomFieldsFollowRoleRulesIntegration(t *testing.T) {
 		t.Fatalf("create: %d %s", resp.Code, resp.Body.String())
 	}
 
+	// Their screens are not told the name of a field they do not see.
+	var labels []string
+	for _, field := range dataOf[systemservice.CustomFieldsResponse](t, f.call(t, customFieldSales, "listCustomFields", map[string]any{"include_retired": true})).Fields {
+		labels = append(labels, field.Label)
+	}
+	if !slices.Equal(labels, []string{"Area", "Floor"}) {
+		t.Fatalf("a sales rep is told of the fields %v", labels)
+	}
+
 	// A customer in the portal reads their record without the staff's notes.
 	row := platformauth.StripReadRestrictedFields(
 		tenant.WithScope(ctx, tenant.Scope{TenantID: f.tenantID, CompanyID: f.companyID, UserID: "it-portal", Role: "customer", CustomerID: id}),

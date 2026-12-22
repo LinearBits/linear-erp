@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/platform/customfields"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -138,6 +139,33 @@ func valuesOf(m map[string]bool) []bool {
 func MayWriteField(ctx context.Context, entityKey, field string, action Action) bool {
 	hidden := hiddenFields(ctx, tenant.FromContext(ctx), entityKey, action, nil)
 	return hidden == nil || !hidden(field)
+}
+
+// VisibleCustomFields are the ones of fields the caller's screens show: of the
+// record types they may open, without those their roles hide. Portal customers
+// have none.
+func VisibleCustomFields(ctx context.Context, fields customfields.Fields) customfields.Fields {
+	scope := tenant.FromContext(ctx)
+	out := customfields.Fields{}
+	if scope.IsCustomer() {
+		return out
+	}
+	quiet := plugincaps.WithSilentPermissionCheck(ctx)
+	hides := map[string]func(string) bool{}
+	for _, f := range fields {
+		hidden, asked := hides[f.Entity]
+		if !asked {
+			hidden = hiddenFields(ctx, scope, f.Entity, ActionView, nil)
+			if CheckPermission(quiet, f.Entity, ActionView) != nil {
+				hidden = func(string) bool { return true }
+			}
+			hides[f.Entity] = hidden
+		}
+		if hidden == nil || !hidden(f.Name()) {
+			out = append(out, f)
+		}
+	}
+	return out
 }
 
 // withoutCustomFields copies record without the company's own fields.
