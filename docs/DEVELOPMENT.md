@@ -103,11 +103,12 @@ Run these from the repository root. `make help` lists the targets.
 | `make ml-arch` | ML layers, task isolation, cycles, file sizes |
 | `make arch` | The three architecture checks |
 | `make generated` | Generated files match their sources |
+| `make backend-test-database` | The tests that need PostgreSQL, on the database `make backend-database` migrated |
 | `make check` | Vet, all architecture checks, short Go tests and generated files |
 
 `make check` is the one to run before a pull request. The Go targets prepare the native library first.
 
-CI also runs `golangci-lint` on new issues, the web tests, `ruff` and the ML tests. The commands are in [`check.yml`](../.github/workflows/check.yml).
+CI also runs the [database tests](#local-postgresql-tests), `golangci-lint` on new issues, the web tests, `ruff` and the ML tests. The commands are in [`check.yml`](../.github/workflows/check.yml).
 
 ## Go commands
 
@@ -172,29 +173,27 @@ Before you start:
 
 Test both table layouts, each on its own empty database: once with `ERP_SUITE_SCHEMAS` empty, then again with `ERP_SUITE_SCHEMAS=none`. Use the same value for the migration and the tests.
 
-Set `INTEGRATION_DATABASE_URL` to the disposable database URL, then run from the repository root:
+Create two disposable databases, then run from the repository root:
 
 ```bash
-export GOWORK=off
-export DATABASE_URL="${INTEGRATION_DATABASE_URL:?set a disposable database URL}"
-export OWNER_DATABASE_URL="$DATABASE_URL"
-MIGRATE_REQUIRE_INTEGRATION_DATABASE=true \
-  go -C ../linear-bits/backend run github.com/LinearBits/linear-erp/cmd/migrate
-POS_TEST_DATABASE_URL="$DATABASE_URL" \
-LOYALTY_TEST_DATABASE_URL="$DATABASE_URL" \
-PURCHASING_TEST_DATABASE_URL="$DATABASE_URL" \
-  go -C backend test -tags integration -count=1 -p 1 ./...
+createdb erp_integration_test
+createdb erp_openapi_integration_test
+export INTEGRATION_DATABASE_URL='postgres://localhost/erp_integration_test?sslmode=disable'
+export OPENAPI_CONTRACT_DATABASE_URL='postgres://localhost/erp_openapi_integration_test?sslmode=disable'
+make backend-database
+make backend-test-database
 ```
 
-Run the migration even when you create the database from a PostgreSQL template, so the database gets its own search path.
+`make backend-database` applies the host's migrations from `../linear-bits/backend/db/migrations` and refuses any database that does not look disposable. Run it even when you create the database from a PostgreSQL template, so the database gets its own search path. The API contract suite migrates its own database.
 
-The migration runs through the host's Go module, which needs `../linear-job` checked out and the host's own native library:
+`make backend-test-database` runs [`scripts/integration-tests.mjs`](../scripts/integration-tests.mjs), which tests only the packages that have database tests, one at a time. To run less, name packages or a shard:
 
 ```bash
-make -C ../linear-bits backend-native
+node scripts/integration-tests.mjs ./internal/modules/finance/...
+node scripts/integration-tests.mjs --shard=1/3
 ```
 
-`MIGRATE_REQUIRE_INTEGRATION_DATABASE=true` makes the migration refuse any database that does not look disposable.
+A test that skips because it found no database fails the run. CI runs both layouts on every pull request, in three shards each. When a change needs a new migration, push the linear-bits branch under the same name as the linear-erp branch: the `check-database` job migrates with that branch when it exists, and with `main` otherwise.
 
 ### Other test databases
 
@@ -205,7 +204,7 @@ make -C ../linear-bits backend-native
 | `OPENAPI_LIVE_BASE_URL` | Live API tests. Point it at a locally running, seeded backend. |
 | `SEED_PRIVATE_DATA_DIR` | Development seed checks, for maintainers. Point it at a separate local directory that holds the development bundle. Never commit that directory or its contents. |
 
-A test whose variable is missing is skipped with a message that names the variable.
+`make backend-test-database` needs `INTEGRATION_DATABASE_URL` and `OPENAPI_CONTRACT_DATABASE_URL`. With plain `go test`, a test whose variable is missing is skipped with a message that names the variable.
 
 ## Generated files
 

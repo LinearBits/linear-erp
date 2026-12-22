@@ -200,7 +200,7 @@ make backend-arch     # architecture, hygiene and suite boundary tests
 make backend-test     # go test -short ./...
 ```
 
-Tests behind the `integration` tag need a [disposable PostgreSQL database](../docs/DEVELOPMENT.md#local-postgresql-tests).
+Tests behind the `integration` tag need a [disposable PostgreSQL database](../docs/DEVELOPMENT.md#local-postgresql-tests): `make backend-database` migrates it and `make backend-test-database` runs them. CI runs them in both table layouts.
 
 ## API reference files
 
