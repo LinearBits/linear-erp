@@ -33,6 +33,8 @@ type BankRepository interface {
 	// dated before a day, oldest first.
 	UnmatchedBankLedgerLinesBefore(ctx context.Context, tenantID, companyID, accountID string, before time.Time, limit int) ([]financetypes.BankLedgerLine, error)
 
+	ActiveBankRules(ctx context.Context, tenantID, companyID, accountID string) ([]financetypes.BankRule, error)
+
 	// CompletedBankSignOffs are an account's first and last completed
 	// sign-offs, nil when it has none.
 	CompletedBankSignOffs(ctx context.Context, tenantID, companyID, accountID string) (first, last *financetypes.BankSignOff, err error)

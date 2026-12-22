@@ -94,3 +94,7 @@ func (bankNoOp) MarkBankSignOffReopened(context.Context, *financetypes.BankSignO
 func (bankNoOp) OutstandingBankLines(context.Context, string, string, financetypes.OutstandingBankLinesQuery) ([]financetypes.BankLedgerLine, error) {
 	return nil, nil
 }
+
+func (bankNoOp) ActiveBankRules(context.Context, string, string, string) ([]financetypes.BankRule, error) {
+	return nil, nil
+}

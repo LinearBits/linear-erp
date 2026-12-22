@@ -100,6 +100,12 @@ var financeManifest = pluginkit.New("finance").
 		"transfer_date", "from_account_id", "to_account_id", "kind",
 	}, []string{"transfer_date", "transfer_number", "amount"}).
 	WithEntityReadOnly().
+	// Which account a statement line with a given text is posted to; the bank
+	// reconciliation offers it. The entity's hooks check the accounts.
+	EntityWithListPolicy("bankrule", "bank_rules", pluginkit.FlagStandardIsolation, []string{
+		"account_id", "direction", "is_active",
+	}, []string{"name", "match_text"}).
+	WithEntityLifecycle(nil, "", []string{"name", "match_text", "target_account_id"}).
 	// Signed-off bank statements; completeBankSignOff and reopenBankSignOff
 	// write them.
 	EntityWithListPolicy("banksignoff", "bank_sign_offs", pluginkit.FlagStandardIsolation, []string{

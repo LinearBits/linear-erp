@@ -15,5 +15,6 @@ func RegisterCRUDServices(binder pluginkit.EntityCRUDBinder, svc service.Service
 	binder.Register("Budget", svc.Budgets())
 	binder.Register("Currency", svc.Currencies())
 	binder.Register("ExchangeRate", svc.ExchangeRates())
+	binder.Register("BankRule", svc.BankRules())
 	binder.Register("FiscalPeriod", svc.FiscalPeriods())
 }

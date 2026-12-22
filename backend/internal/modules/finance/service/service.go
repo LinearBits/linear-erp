@@ -24,6 +24,7 @@ type Service interface {
 	Budgets() crud.Service
 	Currencies() crud.Service
 	ExchangeRates() crud.Service
+	BankRules() crud.Service
 	FiscalPeriods() crud.Service
 
 	ProcessInvoiceAccounting(ctx context.Context, req types.ProcessInvoiceAccountingRequest) (*types.AccountingResponse, error)

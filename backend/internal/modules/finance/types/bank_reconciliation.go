@@ -54,6 +54,9 @@ type BankReconciliation struct {
 	// line is matched to yet: a cheque the bank paid a month later.
 	EarlierLines []BankLedgerLine      `json:"earlier_lines"`
 	Suggestions  []BankMatchSuggestion `json:"suggestions"`
+	// RuleMatches are the unmatched lines a bank rule says how to post, but
+	// for those whose amount an unmatched ledger line has.
+	RuleMatches []BankRuleMatch `json:"rule_matches"`
 	// SignedOffTo is the day the account's statements are signed off to
 	// (YYYY-MM-DD), empty when none is.
 	SignedOffTo        string  `json:"signed_off_to,omitempty"`
@@ -128,4 +131,33 @@ type SettleCardClearingRequest struct {
 // (unmatchBankStatementLine).
 type UnmatchBankStatementLineRequest struct {
 	StatementLineID string `json:"statement_line_id"`
+}
+
+// Directions of a bank rule: money in, money out, or either.
+const (
+	BankRuleAny = "any"
+	BankRuleIn  = "in"
+	BankRuleOut = "out"
+)
+
+// BankRule says which account a statement line whose text contains MatchText
+// is posted to.
+type BankRule struct {
+	ID              string
+	Name            string
+	MatchText       string
+	Direction       string
+	TargetAccountID string
+	TargetLabel     string
+	Note            string
+}
+
+// BankRuleMatch is a statement line a rule says how to post.
+type BankRuleMatch struct {
+	StatementLineID string `json:"statement_line_id"`
+	RuleID          string `json:"rule_id"`
+	RuleName        string `json:"rule_name"`
+	AccountID       string `json:"account_id"`
+	AccountLabel    string `json:"account_label"`
+	Note            string `json:"note,omitempty"`
 }

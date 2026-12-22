@@ -172,15 +172,25 @@ func (s *DefaultService) GetBankReconciliation(ctx context.Context, req types.Ba
 		return nil, fmt.Errorf("load sign-offs: %w", err)
 	}
 	markOffsetLines(decimals, earlier, ledger)
+	booked := append(slices.Clone(earlier), ledger...)
 	out := &types.BankReconciliation{
 		AccountID: accountID, From: from.Format("2006-01-02"), To: to.Format("2006-01-02"),
 		StatementLines: statement, LedgerLines: ledger, EarlierLines: earlier,
-		Suggestions: suggestBankMatches(statement, append(slices.Clone(earlier), ledger...), decimals),
+		Suggestions: suggestBankMatches(statement, booked, decimals),
 		BookBalance: money.Round(book, decimals),
 	}
+	rules, err := s.financeRepo.ActiveBankRules(ctx, resolved.TenantID, resolved.CompanyID, accountID)
+	if err != nil {
+		return nil, fmt.Errorf("list bank rules: %w", err)
+	}
+	open := statement
 	if signedOff != nil {
 		out.SignedOffTo = signedOff.StatementDate.Format(time.DateOnly)
+		open = slices.DeleteFunc(slices.Clone(statement), func(l types.BankStatementLine) bool {
+			return !l.StatementDate.After(signedOff.StatementDate)
+		})
 	}
+	out.RuleMatches = matchBankRules(open, booked, rules, decimals)
 	if out.StatementLines == nil {
 		out.StatementLines = []types.BankStatementLine{}
 	}

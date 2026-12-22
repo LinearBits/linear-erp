@@ -25,6 +25,7 @@ func (m *mockFinanceService) Payments() crud.Service      { return m }
 func (m *mockFinanceService) Budgets() crud.Service       { return m }
 func (m *mockFinanceService) Currencies() crud.Service    { return m }
 func (m *mockFinanceService) ExchangeRates() crud.Service { return m }
+func (m *mockFinanceService) BankRules() crud.Service     { return m }
 func (m *mockFinanceService) FiscalPeriods() crud.Service { return m }
 
 func (m *mockFinanceService) ProcessInvoiceAccounting(ctx context.Context, req financetypes.ProcessInvoiceAccountingRequest) (*financetypes.AccountingResponse, error) {
