@@ -82,15 +82,18 @@ type Payment struct {
 	SupplierID      string     `json:"supplier_id"            db:"supplier_id"`
 	PaymentMethod   string     `json:"payment_method"         db:"payment_method"`
 	BankAccount     string     `json:"bank_account"           db:"bank_account"`
-	Direction       string     `json:"direction"              db:"direction"`
-	Status          string     `json:"status"                 db:"status"`
-	Currency        string     `json:"currency"               db:"currency"`
-	Amount          float64    `json:"amount"                 db:"amount"`
-	Tags            []string   `json:"tags"                   db:"tags"`
-	Notes           string     `json:"notes"                  db:"notes"`
-	VoidedAt        *time.Time `json:"voided_at,omitempty"    db:"voided_at"`
-	VoidedByID      string     `json:"voided_by_id,omitempty" db:"voided_by_id"`
-	VoidReason      string     `json:"void_reason,omitempty"  db:"void_reason"`
+	// PaymentAccountID is the chart account the money goes into or comes out
+	// of. Empty: the posting account of the payment method.
+	PaymentAccountID string     `json:"payment_account_id,omitempty" db:"payment_account_id"`
+	Direction        string     `json:"direction"              db:"direction"`
+	Status           string     `json:"status"                 db:"status"`
+	Currency         string     `json:"currency"               db:"currency"`
+	Amount           float64    `json:"amount"                 db:"amount"`
+	Tags             []string   `json:"tags"                   db:"tags"`
+	Notes            string     `json:"notes"                  db:"notes"`
+	VoidedAt         *time.Time `json:"voided_at,omitempty"    db:"voided_at"`
+	VoidedByID       string     `json:"voided_by_id,omitempty" db:"voided_by_id"`
+	VoidReason       string     `json:"void_reason,omitempty"  db:"void_reason"`
 }
 
 type ChartOfAccounts struct {

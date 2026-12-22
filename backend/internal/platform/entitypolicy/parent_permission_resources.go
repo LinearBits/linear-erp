@@ -44,6 +44,8 @@ var parentPermissionResources = map[string][]string{
 	// Cashier ledger lines are listed from POS and from transaction reports.
 	// Generic writes are rejected; these parents only open list/view.
 	"cashierledger": {"pos", "report"},
+	// A transfer between own accounts is a journal with a form.
+	"fundtransfer": {"journalentry"},
 	// Journal lines are append-only and listed on the transaction report.
 	"transactionledger":      {"report"},
 	"workflowexecution":      {"workflow"},

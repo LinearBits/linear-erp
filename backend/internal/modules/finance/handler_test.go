@@ -73,6 +73,12 @@ func (m *mockFinanceService) CustomerStatement(context.Context, string, string, 
 func (m *mockFinanceService) ApplyPaymentToOpenInvoices(context.Context, financetypes.ApplyPaymentToOpenInvoicesRequest) (*financetypes.ApplyPaymentToOpenInvoicesResponse, error) {
 	return &financetypes.ApplyPaymentToOpenInvoicesResponse{}, nil
 }
+func (m *mockFinanceService) TransferFunds(context.Context, financetypes.TransferFundsRequest) (*financetypes.FundTransfer, error) {
+	return nil, nil
+}
+func (m *mockFinanceService) VoidFundTransfer(context.Context, financetypes.VoidFundTransferRequest) (*financetypes.FundTransfer, error) {
+	return nil, nil
+}
 func (m *mockFinanceService) ImportBankStatement(context.Context, financetypes.ImportBankStatementRequest) (*financetypes.ImportBankStatementResult, error) {
 	return nil, nil
 }

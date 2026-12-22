@@ -194,35 +194,11 @@ func (s *DefaultService) expensePaymentAccount(ctx context.Context, tenantID, co
 // cash or bank account of the company; wrongKind is the message for any
 // other account.
 func (s *DefaultService) cashOrBankAccount(ctx context.Context, tenantID, companyID, ref, wrongKind string) (map[string]any, error) {
-	var account map[string]any
-	row, err := s.Repo().Get(ctx, "Account", ref)
-	switch {
-	case err == nil:
-		if row != nil && rowInScope(row, tenantID, companyID) {
-			account = row
-		}
-	case !apperr.IsNotFound(err) && !apperr.IsBadRequest(err):
+	account, err := s.activeChartAccount(ctx, tenantID, companyID, ref, "payment account")
+	if err != nil {
 		return nil, err
 	}
-	if account == nil {
-		rows, err := s.Repo().ListData(ctx, "Account", map[string]any{
-			"tenant_id": tenantID, "company_id": companyID, "account_code": ref, "__skip_total": true,
-		}, 1, 0)
-		if err != nil {
-			return nil, err
-		}
-		if len(rows) > 0 {
-			account = rows[0]
-		}
-	}
-	if account == nil {
-		return nil, apperr.Validation(fmt.Sprintf("payment account %q is not in the chart of accounts", ref))
-	}
-	if v, ok := account["is_active"]; ok && v != nil && !conv.ToBool(v) {
-		return nil, apperr.Validation(fmt.Sprintf("payment account %q is inactive", ref))
-	}
-	if !strings.EqualFold(crud.Stringify(account["account_type"]), "asset") ||
-		!expensePaymentAccountSubtypes[strings.ToLower(strings.TrimSpace(crud.Stringify(account["account_subtype"])))] {
+	if !strings.EqualFold(crud.Stringify(account["account_type"]), "asset") || !expensePaymentAccountSubtypes[accountSubtype(account)] {
 		return nil, apperr.Validation(wrongKind)
 	}
 	return account, nil

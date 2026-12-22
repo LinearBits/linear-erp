@@ -358,7 +358,7 @@ func (s *DefaultService) recordRefund(ctx context.Context, tenantID, companyID, 
 		"id": refundID, "tenant_id": tenantID, "company_id": companyID,
 		"payment_type": rs.paymentType, "payment_number": number, "direction": rs.direction, "status": status,
 		"amount": in.amount, "currency": in.currency, "exchange_rate": fx.Rate, "paid_at": day,
-		"payment_method": method, "bank_account": accountID, "reference_number": in.reference,
+		"payment_method": method, "bank_account": accountID, "payment_account_id": accountID, "reference_number": in.reference,
 		rs.partyField: in.partyID,
 		"raw_payload": map[string]any{
 			"source": "credit_refund", "side": rs.side, "payment_account_id": accountID,

@@ -42,6 +42,9 @@ type Service interface {
 	GetBankReconciliation(ctx context.Context, req types.BankReconciliationRequest) (*types.BankReconciliation, error)
 	MatchBankStatementLine(ctx context.Context, req types.MatchBankStatementLineRequest) (*types.BankStatementLine, error)
 	UnmatchBankStatementLine(ctx context.Context, req types.UnmatchBankStatementLineRequest) (*types.BankStatementLine, error)
+	// Transfers between the company's own accounts.
+	TransferFunds(ctx context.Context, req types.TransferFundsRequest) (*types.FundTransfer, error)
+	VoidFundTransfer(ctx context.Context, req types.VoidFundTransferRequest) (*types.FundTransfer, error)
 	// The receivables and payables subledger.
 	ApplyCreditNote(ctx context.Context, req types.ApplyCreditNoteRequest) (*types.AllocationResponse, error)
 	AllocatePayment(ctx context.Context, req types.AllocatePaymentRequest) (*types.AllocationResponse, error)

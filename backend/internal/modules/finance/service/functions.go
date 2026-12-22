@@ -145,6 +145,11 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 		functions.WithPermission("invoice", plugincaps.ActionView), functions.WithReadOnly())
 	functions.RegisterTyped(registry, "revalueForeignCurrency", svc.RevalueForeignCurrency,
 		functions.WithPermission("journalentry", plugincaps.ActionCreate))
+	// Moving money between own accounts is a journal entry with a form.
+	functions.RegisterTyped(registry, "transferFunds", svc.TransferFunds,
+		functions.WithPermission("journalentry", plugincaps.ActionCreate))
+	functions.RegisterTyped(registry, "voidFundTransfer", svc.VoidFundTransfer,
+		functions.WithPermission("journalentry", plugincaps.ActionEdit))
 	// Bank reconciliation is accounting work: journal entry rights.
 	functions.RegisterTyped(registry, "importBankStatement", svc.ImportBankStatement,
 		functions.WithPermission("journalentry", plugincaps.ActionCreate))

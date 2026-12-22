@@ -132,6 +132,13 @@ const (
 	PaymentPrefix = "PAY"
 )
 
+// FundTransferSeries numbers a company's transfers between its own accounts
+// (TRF-000042).
+const (
+	FundTransferSeries = "fund_transfer"
+	FundTransferPrefix = "TRF"
+)
+
 // CustomerSeries numbers a company's customers (CUS-000042), whether staff,
 // the till or the store's signup created them.
 const (

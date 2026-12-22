@@ -120,6 +120,9 @@ func (s *DefaultService) paymentBeforeCreate(ctx context.Context, data map[strin
 	if err := requireWholeMinorUnits(data, decimals, "amount"); err != nil {
 		return err
 	}
+	if err := s.normalizePaymentAccount(ctx, data); err != nil {
+		return err
+	}
 	if err := s.holdSupplierPaymentForApproval(ctx, data); err != nil {
 		return err
 	}
@@ -253,6 +256,11 @@ func (s *DefaultService) paymentBeforeUpdate(ctx context.Context, id string, mer
 	if err := checkGenericPayment(merged); err != nil {
 		return err
 	}
+	if crud.Stringify(old["payment_account_id"]) != crud.Stringify(merged["payment_account_id"]) {
+		if err := s.normalizePaymentAccount(ctx, merged); err != nil {
+			return err
+		}
+	}
 	if oldStatus == "voided" && lowerStatus(merged["status"]) != "voided" {
 		return apperr.Conflict("a voided payment cannot be reopened")
 	}
@@ -281,7 +289,8 @@ func (s *DefaultService) paymentBeforeUpdate(ctx context.Context, id string, mer
 func paymentPostingFieldsChanged(old, merged map[string]any) bool {
 	for _, field := range []string{
 		"tenant_id", "company_id", "payment_type", "payment_number", "reference_type", "reference_id",
-		"reference_number", "customer_id", "supplier_id", "payment_method", "bank_account", "direction", "currency",
+		"reference_number", "customer_id", "supplier_id", "payment_method", "bank_account", "payment_account_id",
+		"direction", "currency",
 	} {
 		if crud.Stringify(old[field]) != crud.Stringify(merged[field]) {
 			return true

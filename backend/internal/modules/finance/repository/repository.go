@@ -118,6 +118,10 @@ type FinanceRepository interface {
 	ClearBankStatementMatchesOfJournal(ctx context.Context, tenantID, companyID, journalID string) error
 	BankLedgerLines(ctx context.Context, tenantID, companyID, accountID string, from, to time.Time) ([]financetypes.BankLedgerLine, error)
 	BankLedgerLine(ctx context.Context, tenantID, companyID, accountID, ledgerID string) (*financetypes.BankLedgerLine, error)
+	// Transfers between the company's own accounts.
+	InsertFundTransfer(ctx context.Context, t *financetypes.FundTransfer) error
+	LockFundTransfer(ctx context.Context, tenantID, companyID, id string) (*financetypes.FundTransfer, error)
+	MarkFundTransferVoided(ctx context.Context, t *financetypes.FundTransfer) error
 	UpdatePaymentStatus(ctx context.Context, tenantID, companyID, paymentID, status, reason string, voided bool, voidedByID string) error
 	// AggregateFinanceMetrics returns dashboard finance KPIs in a single scoped SQL pass
 	// instead of paginating entire Invoice/Payment/PurchaseOrder/Customer tables in Go.

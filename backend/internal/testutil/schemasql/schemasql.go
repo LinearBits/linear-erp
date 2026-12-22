@@ -75,14 +75,14 @@ func SQL(t testing.TB) string {
 }
 
 var (
-	createTable = regexp.MustCompile(`(?is)CREATE TABLE (?:IF NOT EXISTS )?(?:(?:public|kernel|commerce|supply|finance|people|crm_ops|analytics|automation)\.)?([a-z0-9_]+)\s*\((.*?)\n\);`)
+	createTable = regexp.MustCompile(`(?is)CREATE TABLE (?:IF NOT EXISTS )?(?:(?:public|kernel|commerce|supply|finance|people|crm_ops|analytics|automation)\.)?([a-z0-9_]+)\s*\((.*?)\n\s*\);`)
 	columnLine  = regexp.MustCompile(`^\s*"?([a-zA-Z_][a-zA-Z0-9_]*)"?\s+`)
 	alterTable  = regexp.MustCompile(`(?is)ALTER TABLE (?:ONLY )?(?:IF EXISTS )?(?:(?:public|kernel|commerce|supply|finance|people|crm_ops|analytics|automation)\.)?([a-z0-9_]+)\s+(.*?);`)
 	addColumn   = regexp.MustCompile(`(?i)ADD COLUMN (?:IF NOT EXISTS )?"?([a-z0-9_]+)"?`)
 	dropColumn  = regexp.MustCompile(`(?i)DROP COLUMN (?:IF EXISTS )?"?([a-z0-9_]+)"?`)
 	renameCol   = regexp.MustCompile(`(?i)RENAME COLUMN "?([a-z0-9_]+)"? TO "?([a-z0-9_]+)"?`)
 	dropTable   = regexp.MustCompile(`(?is)DROP TABLE (?:IF EXISTS )?(.*?)(?:CASCADE)?;`)
-	statement   = regexp.MustCompile(`(?is)CREATE TABLE .*?\n\);|ALTER TABLE .*?;|DROP TABLE .*?;`)
+	statement   = regexp.MustCompile(`(?is)CREATE TABLE .*?\n\s*\);|ALTER TABLE .*?;|DROP TABLE .*?;`)
 )
 
 // Columns replays the migrations' CREATE TABLE, ALTER TABLE ADD/DROP/RENAME
