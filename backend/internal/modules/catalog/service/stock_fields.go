@@ -64,6 +64,8 @@ func productOnCreate(_ context.Context, data map[string]any) error {
 		return err
 	}
 	if err := guardProductTracking(nil, data); err != nil {
+		return err
+	}
 	if err := rejectInvalidMinAge(data); err != nil {
 		return err
 	}
@@ -92,6 +94,8 @@ func (s *DefaultService) productOnUpdate(ctx context.Context, id string, data ma
 		return err
 	}
 	if err := rejectNegativePrices(data, reorderFields); err != nil {
+		return err
+	}
 	if err := rejectInvalidMinAge(data); err != nil {
 		return err
 	}

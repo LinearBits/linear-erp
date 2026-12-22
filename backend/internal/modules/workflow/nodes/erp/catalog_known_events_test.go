@@ -167,7 +167,7 @@ var knownEventEmitSites = map[events.Type]emitSite{
 	events.BillApproved:      {file: "modules/finance/service/invoice_bill_approval.go"},
 	events.BillPaid:          {file: "modules/finance/service/invoice_bill_approval.go"},
 	events.CreditNoteIssued:  {file: "modules/finance/service/invoice_bill_approval.go"},
-	events.AccountReconciled: {file: "modules/finance/service/bank_reconciliation.go"},
+	events.AccountReconciled: {file: "modules/finance/service/bank_match.go"},
 	events.PaymentFailed: {
 		file:  financeServices,
 		reach: "an edit of an unposted payment through the entity API may set status failed (entitypolicy payment rule) and is updated by this service",
