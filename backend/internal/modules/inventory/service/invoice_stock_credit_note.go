@@ -73,6 +73,10 @@ func (s *DefaultService) RestockCreditNote(ctx context.Context, note map[string]
 			if err != nil {
 				return err
 			}
+			if err := s.refuseTracked(txCtx, items, "this credit note does not say which serials or batches came back; "+
+				"credit it without putting it back in stock, then post a stock adjustment that names them"); err != nil {
+				return err
+			}
 			if _, err := s.AtomicStockUpdate(txCtx, types.AtomicStockUpdateRequest{
 				TenantID: scope.TenantID, CompanyID: scope.CompanyID, Items: items,
 				MovementType: "return_restock", ReferenceType: creditNoteStockReference, ReferenceID: noteID,

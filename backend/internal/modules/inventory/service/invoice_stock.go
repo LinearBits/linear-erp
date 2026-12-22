@@ -254,6 +254,10 @@ func (s *DefaultService) IssueInvoiceStock(ctx context.Context, invoice map[stri
 			if err != nil {
 				return err
 			}
+			if err := s.refuseTracked(txCtx, items, "this invoice does not say which serials or batches leave, so it cannot take them out of stock; "+
+				"sell it at the till, or leave the product off the invoice"); err != nil {
+				return err
+			}
 			// A sales order's invoice ships what the order set aside; finance
 			// releases what is left once the order is fully invoiced.
 			orderID := strings.TrimSpace(conv.AsString(invoice["sales_order_id"]))
