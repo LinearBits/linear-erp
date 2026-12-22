@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -195,4 +197,19 @@ func LatestRuns(ctx context.Context, db dbpkg.Pool) (map[string]LatestRun, error
 		out[run.JobKey] = run
 	}
 	return out, rows.Err()
+}
+
+// FailedRuns picks the runs an operator should look at, by job key: the last
+// run failed, and trying again did not help or is not going to happen.
+func FailedRuns(latest map[string]LatestRun) []LatestRun {
+	var failed []LatestRun
+	for key, run := range latest {
+		job := runnable(key)
+		retried := job != nil && job.at != nil
+		if run.Status == RunFailed && (!retried || run.Attempts > 1) {
+			failed = append(failed, run)
+		}
+	}
+	slices.SortFunc(failed, func(a, b LatestRun) int { return strings.Compare(a.JobKey, b.JobKey) })
+	return failed
 }

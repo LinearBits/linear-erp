@@ -53,7 +53,7 @@ The embedded runtime refuses to start without these.
 | `JWT_PRIVATE_KEY`, `JWT_PUBLIC_KEY` | Staging and production | A matching RSA pair in PEM format. |
 | `RLS_BYPASS_DATABASE_URL` | Outside local environments | See [Database](#database). |
 | `STORAGE_PROVIDER=s3` with `S3_BUCKET`, `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY` | Staging and production | `S3_REGION` defaults to `us-east-1`. Not needed when `SINGLE_UNIT=true`, the single-server setup that keeps uploads on a local volume. |
-| `METRICS_BEARER_TOKEN` | Staging and production | Protects the metrics endpoint. Not needed when `SINGLE_UNIT=true`. |
+| `METRICS_BEARER_TOKEN` | Staging and production | Protects `/workerz`, `/startupz` and, in the standalone server, `/metrics`. Not needed when `SINGLE_UNIT=true`. |
 
 ## Database
 

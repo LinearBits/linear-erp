@@ -31,6 +31,7 @@ func registerHealthChecksWithMode(
 	auditPool *audit.WorkerPool,
 	migrations fs.FS,
 	jobStatuses func() map[string]string,
+	operations *operationsReader,
 	draining *atomic.Bool,
 	metricsToken string,
 	embedded bool,
@@ -77,7 +78,7 @@ func registerHealthChecksWithMode(
 	}
 
 	ops := platformhttp.InternalOpsMiddleware(metricsToken)
-	router.With(ops).Get("/workerz", platformhttp.WorkerStatsHandler(func() map[string]any {
+	router.With(ops).Get("/workerz", platformhttp.WorkerStatsHandler(func(ctx context.Context) map[string]any {
 		stats := auditPool.Stats()
 		jobs := map[string]string{}
 		if jobHealth != nil {
@@ -112,6 +113,7 @@ func registerHealthChecksWithMode(
 				"queue_capacity": stats.QueueCapacity,
 				"drop_ratio":     stats.DropRatio,
 			},
+			"operations": operations.read(ctx),
 		}
 	}))
 	router.With(ops).Get("/startupz", platformhttp.StartupHandler(db, migrations))

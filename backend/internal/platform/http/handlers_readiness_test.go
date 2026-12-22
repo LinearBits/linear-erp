@@ -1,6 +1,7 @@
 package http
 
 import (
+	"context"
 	"encoding/json"
 	"net/http/httptest"
 	"testing"
@@ -48,7 +49,7 @@ func TestHasDegradedJobStatus(t *testing.T) {
 }
 
 func TestWorkerStatsHandler(t *testing.T) {
-	h := WorkerStatsHandler(func() map[string]any {
+	h := WorkerStatsHandler(func(context.Context) map[string]any {
 		return map[string]any{
 			"audit": map[string]any{
 				"queue_depth": 4,

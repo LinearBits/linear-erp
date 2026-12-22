@@ -353,6 +353,46 @@ describe('Scheduled jobs', () => {
   });
 });
 
+describe('Stopped work', () => {
+  const none = { count: 0 };
+  const calm = {
+    deadLetters: none,
+    journalRequests: none,
+    failedJobs: none,
+    oldestEventSeconds: 2,
+    auditRowsLost: 0,
+  };
+
+  it('names what waits for a person, and says so when nothing does', () => {
+    reads.set('platform:system-health', { data: { operations: calm } });
+    const view = render(<ErpPlatformConsole tab="health" />);
+    expect(screen.getByText('Nothing is stuck in any workspace.')).toBeTruthy();
+    reads.set('platform:system-health', {
+      data: {
+        operations: {
+          ...calm,
+          deadLetters: {
+            count: 1,
+            items: [{ id: 'd1', label: 'sale.completed', since: '2026-12-22T08:00:00Z' }],
+          },
+          journalRequests: { count: 7, items: [] },
+          oldestEventSeconds: 900,
+          auditRowsLost: 2,
+          unavailable: ['oldest_event'],
+        },
+      },
+    });
+    view.rerender(<ErpPlatformConsole tab="health" />);
+    expect(screen.getByText('1 follow-up step failed for good')).toBeTruthy();
+    expect(screen.getByText(/^sale\.completed · /)).toBeTruthy();
+    expect(screen.getByText('7 journals have waited over an hour')).toBeTruthy();
+    expect(screen.getByText('Follow-up steps are 15 minutes behind')).toBeTruthy();
+    expect(screen.getByText('2 audit entries were lost since this server started')).toBeTruthy();
+    expect(screen.getByText('Not checked: oldest event.')).toBeTruthy();
+    expect(screen.queryByText(/scheduled job/)).toBeNull();
+  });
+});
+
 describe('Tenant modules', () => {
   it('reads only the selected tenant catalog and sends canonical plugin IDs for mutable modules', async () => {
     reads.set('platform:tenants', { data: tenants });

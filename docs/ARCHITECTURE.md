@@ -210,6 +210,8 @@ Writes accept an `Idempotency-Key` header so a retried request is not applied tw
 
 Daily jobs (subscription renewals, revenue recognition, recurring journals, till reconciliation, depreciation) record each run in `job_runs`. A run the server missed because it was off is done when it starts, and a failed one is tried again after 5, 15 and 60 minutes. The platform console's Health tab shows the last and next run and can start one. A daily job must therefore cover everything due so far and be safe to repeat.
 
+What has stopped and waits for a person is one snapshot, `Runtime.Operations`: events that failed for good, journals refused for over an hour, failed jobs, the age of the oldest undelivered event, and lost audit entries. `/workerz` and the Health tab show it, and the host's alert worker reads it in process. What to do about each is in the host's [ERP incident runbook](https://github.com/LinearBits/linear-bits/blob/main/docs/RUNBOOK-ERP-INCIDENTS.md). Inside the host, internal errors and panics go to the host's error reporter.
+
 ## Tenancy and row-level security
 
 A **tenant** is one customer workspace. A tenant holds one or more **companies**, each with its own books. Three checks apply to a signed-in request to a workspace. Public pages, paired tills and operator routes have their own rules.

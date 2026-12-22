@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { Btn, Chip, cn, focusRing, Sheet, TextInput, useToast } from '@linearbits/sdk/ui';
+import { PlatformOperationsPanel } from './PlatformOperationsPanel';
 import { PlatformReadNotice, PlatformResults } from './PlatformResults';
 import { usePlatformRead } from './usePlatformRead';
 import {
@@ -158,6 +159,7 @@ export function PlatformHealthTab() {
           tone={attention?.length ? 'warn' : 'neutral'}
         />
       </dl>
+      {health.data?.operations && <PlatformOperationsPanel operations={health.data.operations} />}
       <ErpPanel
         title="Background Jobs & Workers"
         actions={

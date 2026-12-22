@@ -139,7 +139,7 @@ func HealthHandler(_ healthPGPool) http.HandlerFunc {
 type (
 	JobStatuses         func() map[string]string
 	ReadinessChecks     func() map[string]string
-	WorkerStatsSnapshot func() map[string]any
+	WorkerStatsSnapshot func(ctx context.Context) map[string]any
 )
 
 func hasDegradedJobStatus(jobs map[string]string) bool {
@@ -238,10 +238,10 @@ func ReadinessHandler(
 }
 
 func WorkerStatsHandler(snapshot WorkerStatsSnapshot) http.HandlerFunc {
-	return func(w http.ResponseWriter, _ *http.Request) {
+	return func(w http.ResponseWriter, r *http.Request) {
 		data := map[string]any{}
 		if snapshot != nil {
-			data = snapshot()
+			data = snapshot(r.Context())
 		}
 		RespondJSON(w, http.StatusOK, map[string]any{
 			"status": "ok",

@@ -87,3 +87,23 @@ type JournalRequestsPort interface {
 	// types, oldest first, up to limit.
 	RetryPending(ctx context.Context, sourceTypes []string, limit int) (retried, posted int, err error)
 }
+
+// LateJournalRequest is a request finance has kept too long.
+type LateJournalRequest struct {
+	ID         string    `json:"id"`
+	TenantID   string    `json:"tenant_id"`
+	SourceType string    `json:"source_type"`
+	CreatedAt  time.Time `json:"created_at"`
+}
+
+// LateJournalRequests is how many requests are late and the newest of them.
+type LateJournalRequests struct {
+	Count  int64                `json:"count"`
+	Newest []LateJournalRequest `json:"newest,omitempty"`
+}
+
+// JournalRequestBacklogPort is the operator's side of CapJournalRequests: the
+// requests of every tenant with finance on that are still not posted after age.
+type JournalRequestBacklogPort interface {
+	LateRequests(ctx context.Context, age time.Duration, limit int) (LateJournalRequests, error)
+}

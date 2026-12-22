@@ -156,6 +156,7 @@ func RegisterFunctions(registry *functions.Registry, db appdb.Pool, auditWriter 
 				logging.InfraEvent(ctx, slog.LevelError, "platformadmin.system_health.job_runs_failed", logging.ErrorAttr(err))
 			}
 			health["jobs"] = withRecordedRuns(listBackgroundJobs(), runs, time.Now())
+			addProbes(ctx, health)
 			return health, nil
 		}),
 		functions.WithPermission("platform_admin", plugincaps.ActionView),

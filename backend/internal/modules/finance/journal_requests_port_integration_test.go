@@ -430,3 +430,40 @@ func TestJournalRequests_StrictRequestFailsOnARefusal(t *testing.T) {
 		t.Fatalf("strict request while finance is off = %+v %v, want it kept", out, err)
 	}
 }
+
+func TestJournalRequests_LateRequestsCountsTenantsWithFinanceOn(t *testing.T) {
+	f := newLedgerFixture(t)
+	f.post.refuse = "period closed"
+	for _, id := range []string{"old", "older", "fresh"} {
+		if _, err := f.port.PostOrQueue(f.ctx, saleRequest(id)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tenantID := tenant.FromContext(f.ctx).TenantID
+	pool := testutil.OpenIntegrationPool(t, context.Background())
+	if _, err := pool.Exec(context.Background(), `UPDATE journal_post_requests SET created_at = now() - interval '2 hours'
+		WHERE tenant_id = $1 AND source_id <> 'fresh'`, tenantID); err != nil {
+		t.Fatal(err)
+	}
+	mine := func() (int, int64) {
+		t.Helper()
+		late, err := f.port.LateRequests(context.Background(), time.Hour, 1000)
+		if err != nil {
+			t.Fatal(err)
+		}
+		n := 0
+		for _, req := range late.Newest {
+			if req.TenantID == tenantID {
+				n++
+			}
+		}
+		return n, late.Count
+	}
+	if n, total := mine(); n != 2 || total < 2 {
+		t.Fatalf("%d late of this tenant, %d in all; want 2", n, total)
+	}
+	f.enabled = false
+	if n, total := mine(); n != 0 || total != 0 {
+		t.Fatalf("finance off: %d late, %d in all; want none", n, total)
+	}
+}
