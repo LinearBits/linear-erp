@@ -205,6 +205,22 @@
       "deletable": true
     },
     {
+      "type": "BankRule",
+      "module": "finance",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
+      "type": "BankSignOff",
+      "module": "finance",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
       "type": "Batch",
       "module": "inventory",
       "readable": true,
@@ -557,6 +573,14 @@
       "deletable": false
     },
     {
+      "type": "FundTransfer",
+      "module": "finance",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
       "type": "GiftCard",
       "module": "giftcards",
       "readable": true,
@@ -747,6 +771,14 @@
       "creatable": true,
       "updatable": true,
       "deletable": true
+    },
+    {
+      "type": "OpeningBalance",
+      "module": "finance",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
     },
     {
       "type": "POSKitchenTicket",
@@ -1269,6 +1301,14 @@
       "deletable": false
     },
     {
+      "type": "TaxPayment",
+      "module": "finance",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
       "type": "TaxReport",
       "module": "finance",
       "readable": true,
@@ -1477,6 +1517,14 @@
       "deletable": true
     },
     {
+      "type": "VendorItem",
+      "module": "vendors",
+      "readable": true,
+      "creatable": true,
+      "updatable": true,
+      "deletable": true
+    },
+    {
       "type": "VendorQuotation",
       "module": "purchasing",
       "readable": true,
@@ -1566,6 +1614,8 @@
     "Attendance",
     "B2bContract",
     "B2bTier",
+    "BankRule",
+    "BankSignOff",
     "Batch",
     "BenefitEnrollment",
     "BenefitPlan",
@@ -1609,6 +1659,7 @@
     "FixedAsset",
     "ForecastModel",
     "ForecastPrediction",
+    "FundTransfer",
     "GiftCard",
     "GiftCardTransaction",
     "GoodsReceipt",
@@ -1631,6 +1682,7 @@
     "Member",
     "MembershipTier",
     "Notification",
+    "OpeningBalance",
     "POSKitchenTicket",
     "POSKitchenTicketItem",
     "POSModifierGroup",
@@ -1691,6 +1743,7 @@
     "Task",
     "TaskTemplate",
     "TaxEntry",
+    "TaxPayment",
     "TaxReport",
     "TaxRule",
     "TaxZone",
@@ -1709,6 +1762,7 @@
     "UnitOfMeasure",
     "Vendor",
     "VendorContract",
+    "VendorItem",
     "VendorQuotation",
     "Warehouse",
     "Webhook",

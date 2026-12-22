@@ -518,7 +518,7 @@
           "Functions"
         ],
         "summary": "Invoke registered function",
-        "description": "Invokes a registered server function by name. The URL path sets `functionName` (see [HandleInvoke](https://github.com/linearbits/erp)). The JSON request body is the function payload. Requires `Content-Type: application/json`.\n\n**Registered function names (from codebase scan):**\n\n- `acceptInvitation`\n- `acknowledgePerformanceReview`\n- `acquireAsset`\n- `activateContract`\n- `activateDepreciationSchedule`\n- `activateMembership`\n- `activateSubscription`\n- `activateVendor`\n- `adjustLeaveBalance`\n- `adjustRegisterCash`\n- `adjustStock`\n- `allocateLandedCosts`\n- `allocatePayment`\n- `applyCreditNote`\n- `applyPaymentToOpenInvoices`\n- `applyPromotions`\n- `approveBudget`\n- `approveBudgetLine`\n- `approveCommissionEntries`\n- `approveExpense`\n- `approveLeaveRequest`\n- `approvePayrollRun`\n- `approvePerformanceReview`\n- `approvePurchaseOrder`\n- `approveRmaRequest`\n- `approveRoleChange`\n- `approveStockCount`\n- `approveTaxReport`\n- `approveTimesheet`\n- `assignDashboardToRole`\n- `assignSuperAdmin`\n- `assignTenantAdmin`\n- `assignUserRole`\n- `assignUserRoles`\n- `awardRfq`\n- `bulkUpdateProducts`\n- `bulkUpdateUserRoles`\n- `calculateCommission`\n- `calculateLoyaltyPoints`\n- `cancelBooking`\n- `cancelEvent`\n- `cancelExpense`\n- `cancelLeaveRequest`\n- `cancelPayrollRun`\n- `cancelPromotion`\n- `cancelReservation`\n- `cancelSchedule`\n- `cancelShift`\n- `cancelStockCount`\n- `cancelStockTransfer`\n- `cancelSubscription`\n- `cancelTrainingEnrollment`\n- `changeEmployeePIN`\n- `checkRoleSwitchRateLimit`\n- `checkSaleApproval`\n- `checkSchedule`\n- `checkTenantHostAvailability`\n- `claimPosRemoteApproval`\n- `clockAttendance`\n- `closeBudget`\n- `closeFiscalPeriod`\n- `closeSupportCase`\n- `closeTicket`\n- `completeEvent`\n- `completeTrainingEnrollment`\n- `confirmBooking`\n- `confirmReservation`\n- `convertCurrency`\n- `convertQuotation`\n- `createCustomRole`\n- `createLeaveRequest`\n- `createStockCount`\n- `createStockTransfer`\n- `createUserWithDetails`\n- `decideApprovalRequest`\n- `decidePosRemoteApproval`\n- `deleteCustomRole`\n- `deleteTenantSsoConfig`\n- `deleteTenantWorkspace`\n- `deleteUser`\n- `deleteWebhook`\n- `deleteWidgetInstance`\n- `depositStoreCredit`\n- `discardOfflineSale`\n- `disposeAsset`\n- `documentLocking`\n- `duplicateVariant`\n- `edgeFunctionsInvoke`\n- `emailPurchaseOrder`\n- `emailSaleReceipt`\n- `emailSalesDocument`\n- `escalateSupportCase`\n- `escalateTicket`\n- `evaluateDiscountApproval`\n- `evaluateOverringPolicy`\n- `evaluatePosCheckoutValidate`\n- `evaluatePosReturnPolicy`\n- `evaluatePosSessionClosePolicy`\n- `evaluatePosSessionOpenPolicy`\n- `executeWorkflow`\n- `expirePromotion`\n- `findShiftCover`\n- `generateTaxReport`\n- `getAPAgingReport`\n- `getARAgingReport`\n- `getBalanceSheet`\n- `getBankReconciliation`\n- `getBillMatching`\n- `getBudgetVsActual`\n- `getCOGSReport`\n- `getCashFlow`\n- `getCashForecast`\n- `getCollectionsWorklist`\n- `getCustomRolePermissions`\n- `getCustomer`\n- `getCustomerInsights`\n- `getCustomerStatement`\n- `getDashboardData`\n- `getDashboardSales`\n- `getFinanceMetrics`\n- `getForecastOutlook`\n- `getHRSettings`\n- `getInventoryHubStats`\n- `getInventoryValuation`\n- `getInvoiceMetrics`\n- `getKPIMetrics`\n- `getLeaveReviewDetails`\n- `getLedgerAnomalies`\n- `getLowStockItems`\n- `getModuleSettings`\n- `getMyApprovalRequests`\n- `getMyAttendance`\n- `getMyEmployeeProfile`\n- `getMyLeave`\n- `getMyPayslips`\n- `getMyReviews`\n- `getMySessions`\n- `getMyShifts`\n- `getMyTraining`\n- `getOpenItems`\n- `getOrderPromising`\n- `getPayrollBankFile`\n- `getPayrollYearSummary`\n- `getPendingApprovals`\n- `getPendingTimesheetApprovalIds`\n- `getPerformanceReviewActor`\n- `getPlatformAccessRows`\n- `getPlatformAuditLogs`\n- `getPlatformIntegrationStatus`\n- `getPlatformTenants`\n- `getPlatformUsers`\n- `getPosFeatureSwitches`\n- `getPosInitData`\n- `getPosTerminalConfig`\n- `getPosUsers`\n- `getPostingAccounts`\n- `getProductNavigation`\n- `getProductQuickStats`\n- `getProductVariants`\n- `getProfitLoss`\n- `getPurchaseOrderApproveOutcomes`\n- `getPurchaseOrderMetrics`\n- `getQuotationMetrics`\n- `getRecentSales`\n- `getRefundableCredit`\n- `getReturnMetrics`\n- `getSaleExchangeCredit`\n- `getSaleReceipt`\n- `getSaleTaxRates`\n- `getSalesAnalytics`\n- `getSalesOrderMetrics`\n- `getSessions`\n- `getSetupAdminEligibility`\n- `getShopDashboard`\n- `getShopSetupStatus`\n- `getSubledgerReconciliation`\n- `getSystemHealth`\n- `getTaxSummary`\n- `getTenantSsoConfig`\n- `getTenantWorkspacePolicies`\n- `getTopProducts`\n- `getTransactionReport`\n- `getTrialBalance`\n- `getUser`\n- `getUserCompanies`\n- `getUserRoles`\n- `getUsers`\n- `getVendorScorecards`\n- `getWarehouseStock`\n- `getWebhookLogs`\n- `getWorkflowSettingsInfo`\n- `hireApplicant`\n- `importBankStatement`\n- `importVariantsFromCsv`\n- `invoiceSalesOrder`\n- `issueCreditNote`\n- `issueGoodwillStoreCredit`\n- `issueTicket`\n- `launchPromotion`\n- `listAssignableMembers`\n- `listCompanyUserSessions`\n- `listDashboardTemplates`\n- `listDeadLetterLogs`\n- `listInteractions`\n- `listMentionableMembers`\n- `listPendingRefunds`\n- `listPendingSaleJournals`\n- `listReportDatasets`\n- `listReportFieldValues`\n- `listRoleAssignments`\n- `listUserAccessSummaries`\n- `listWebhooks`\n- `listWidgetInstances`\n- `listWidgetTypes`\n- `lockBudgetLine`\n- `lockFiscalPeriod`\n- `logInteraction`\n- `lookupBarcode`\n- `markCommissionEntriesPaid`\n- `markNoShow`\n- `markPendingRefundManual`\n- `markReservationNoShow`\n- `matchBankStatementLine`\n- `module_background_start`\n- `module_shutdown`\n- `openPosSession`\n- `pausePromotion`\n- `pauseSubscription`\n- `payPayrollRun`\n- `payoutTips`\n- `planReplenishment`\n- `platformDeleteTenant`\n- `platformListPlans`\n- `platformSavePlan`\n- `platformSetTenantActive`\n- `postDepreciationEntry`\n- `postJournal`\n- `previewCreditNote`\n- `previewLeaveRequest`\n- `previewReceiptTemplate`\n- `printSaleReceipt`\n- `processPayroll`\n- `processReturn`\n- `processSaleTransaction`\n- `processVoidTransaction`\n- `productEditHistory`\n- `provisionNewTenant`\n- `publicRegisterCustomer`\n- `publishEvent`\n- `publishForecast`\n- `publishSchedule`\n- `queryWidgetData`\n- `queryWidgetsData`\n- `quickReceive`\n- `receivePurchaseOrder`\n- `receiveStockTransfer`\n- `recordPaidExpense`\n- `recordPettyCashExpense`\n- `recordPosProductClick`\n- `redeemReward`\n- `redeemTicket`\n- `refundCredit`\n- `refundExchangeCredit`\n- `registerWebhook`\n- `reimburseExpense`\n- `rejectExpense`\n- `rejectLeaveRequest`\n- `rejectPerformanceReview`\n- `rejectRmaRequest`\n- `rejectTimesheet`\n- `releaseStockReservation`\n- `remitPayrollLiability`\n- `reopenFiscalPeriod`\n- `requestPasswordReset`\n- `requestPosRemoteApproval`\n- `resendVerificationEmail`\n- `reserveStock`\n- `resetPasswordWithToken`\n- `resetUserMFA`\n- `resetUserPassword`\n- `resolveBulkPrices`\n- `resolveDashboardForUser`\n- `resolveOfflineReturn`\n- `resolvePosRegisterContext`\n- `resolvePrice`\n- `resolveSupportCase`\n- `resolveTicket`\n- `resumePromotion`\n- `resumeSubscription`\n- `retryDeadLetter`\n- `retryPendingSaleJournals`\n- `revalueForeignCurrency`\n- `reverseJournal`\n- `reversePayrollRun`\n- `revokeUserRole`\n- `revokeUserRoles`\n- `revokeUserSessions`\n- `runDepreciation`\n- `runReport`\n- `saveDashboardTemplate`\n- `saveModuleSettings`\n- `saveWidgetInstance`\n- `scheduleEvent`\n- `seedChartOfAccounts`\n- `sendPasswordResetEmail`\n- `sendTestWebhook`\n- `sessionOperations`\n- `setPosFeatureSwitches`\n- `setPostingAccount`\n- `setWorkflowRuleSwitches`\n- `settleCustomerDue`\n- `setupAdmin`\n- `shipStockTransfer`\n- `startEvent`\n- `startMyTrainingEnrollment`\n- `startTrainingEnrollment`\n- `submitExpenseForApproval`\n- `submitPayrollRun`\n- `submitPerformanceReview`\n- `submitRmaRequest`\n- `submitTaxReport`\n- `submitTimesheet`\n- `suspendMembership`\n- `suspendVendor`\n- `terminateBenefitEnrollment`\n- `terminateContract`\n- `trackSession`\n- `trainForecastModel`\n- `unmatchBankStatementLine`\n- `updateCustomRolePermissions`\n- `updateHRSettings`\n- `updateMyEmployeeProfile`\n- `updateTenantSsoConfig`\n- `updateTenantWorkspacePolicies`\n- `updateUser`\n- `updateUserRoleAssignment`\n- `updateWebhook`\n- `validateBarcodesUnique`\n- `validateInvitationToken`\n- `validatePermission`\n- `validateReturn`\n- `validateRoleSwitch`\n- `validateSecurityAction`\n- `verifyEmail`\n- `verifyEmployeePIN`\n- `verifyManagerCredentials`\n- `voidCommissionEntries`\n- `voidPaymentAccounting`\n- `voidTicket`",
+        "description": "Invokes a registered server function by name. The URL path sets `functionName` (see [HandleInvoke](https://github.com/linearbits/erp)). The JSON request body is the function payload. Requires `Content-Type: application/json`.\n\n**Registered function names (from codebase scan):**\n\n- `acceptInvitation`\n- `acknowledgePerformanceReview`\n- `acquireAsset`\n- `activateContract`\n- `activateDepreciationSchedule`\n- `activateMembership`\n- `activateSubscription`\n- `activateVendor`\n- `adjustLeaveBalance`\n- `adjustRegisterCash`\n- `adjustStock`\n- `allocateLandedCosts`\n- `allocatePayment`\n- `applyCreditNote`\n- `applyPaymentToOpenInvoices`\n- `applyPromotions`\n- `approveBudget`\n- `approveBudgetLine`\n- `approveCommissionEntries`\n- `approveExpense`\n- `approveLeaveRequest`\n- `approvePayrollRun`\n- `approvePerformanceReview`\n- `approvePurchaseOrder`\n- `approveRmaRequest`\n- `approveRoleChange`\n- `approveStockCount`\n- `approveTaxReport`\n- `approveTimesheet`\n- `assignDashboardToRole`\n- `assignSuperAdmin`\n- `assignTenantAdmin`\n- `assignUserRole`\n- `assignUserRoles`\n- `awardRfq`\n- `bulkUpdateProducts`\n- `bulkUpdateUserRoles`\n- `calculateCommission`\n- `calculateLoyaltyPoints`\n- `cancelBooking`\n- `cancelEvent`\n- `cancelExpense`\n- `cancelLeaveRequest`\n- `cancelPayrollRun`\n- `cancelPromotion`\n- `cancelReservation`\n- `cancelSchedule`\n- `cancelShift`\n- `cancelStockCount`\n- `cancelStockTransfer`\n- `cancelSubscription`\n- `cancelTrainingEnrollment`\n- `changeEmployeePIN`\n- `checkRoleSwitchRateLimit`\n- `checkSaleApproval`\n- `checkSchedule`\n- `checkTenantHostAvailability`\n- `claimPosRemoteApproval`\n- `clockAttendance`\n- `closeBudget`\n- `closeFiscalPeriod`\n- `closeSupportCase`\n- `closeTicket`\n- `completeBankSignOff`\n- `completeEvent`\n- `completeTrainingEnrollment`\n- `confirmBooking`\n- `confirmReservation`\n- `convertCurrency`\n- `convertQuotation`\n- `createCustomRole`\n- `createLeaveRequest`\n- `createStockCount`\n- `createStockTransfer`\n- `createUserWithDetails`\n- `decideApprovalRequest`\n- `decidePosRemoteApproval`\n- `deleteCustomRole`\n- `deleteTenantSsoConfig`\n- `deleteTenantWorkspace`\n- `deleteUser`\n- `deleteWebhook`\n- `deleteWidgetInstance`\n- `depositStoreCredit`\n- `discardOfflineSale`\n- `discardOpeningBalances`\n- `disposeAsset`\n- `documentLocking`\n- `duplicateVariant`\n- `edgeFunctionsInvoke`\n- `emailPurchaseOrder`\n- `emailSaleReceipt`\n- `emailSalesDocument`\n- `escalateSupportCase`\n- `escalateTicket`\n- `evaluateDiscountApproval`\n- `evaluateOverringPolicy`\n- `evaluatePosCheckoutValidate`\n- `evaluatePosReturnPolicy`\n- `evaluatePosSessionClosePolicy`\n- `evaluatePosSessionOpenPolicy`\n- `executeWorkflow`\n- `expirePromotion`\n- `findShiftCover`\n- `generateTaxReport`\n- `getAPAgingReport`\n- `getARAgingReport`\n- `getBalanceSheet`\n- `getBankReconciliation`\n- `getBankSignOff`\n- `getBatchTrace`\n- `getBillMatching`\n- `getBudgetVsActual`\n- `getCOGSReport`\n- `getCashFlow`\n- `getCashForecast`\n- `getCollectionsWorklist`\n- `getCustomRolePermissions`\n- `getCustomer`\n- `getCustomerInsights`\n- `getCustomerStatement`\n- `getDashboardData`\n- `getDashboardSales`\n- `getFinanceMetrics`\n- `getForecastOutlook`\n- `getHRSettings`\n- `getInventoryHubStats`\n- `getInventoryValuation`\n- `getInvoiceMetrics`\n- `getJournalSchedules`\n- `getKPIMetrics`\n- `getLeaveReviewDetails`\n- `getLedgerAnomalies`\n- `getLowStockItems`\n- `getModuleSettings`\n- `getMyApprovalRequests`\n- `getMyAttendance`\n- `getMyEmployeeProfile`\n- `getMyLeave`\n- `getMyPayslips`\n- `getMyReviews`\n- `getMySessions`\n- `getMyShifts`\n- `getMyTraining`\n- `getOpenItems`\n- `getOpeningBalances`\n- `getOrderPromising`\n- `getPayrollBankFile`\n- `getPayrollYearSummary`\n- `getPendingApprovals`\n- `getPendingTimesheetApprovalIds`\n- `getPerformanceReviewActor`\n- `getPlatformAccessRows`\n- `getPlatformAuditLogs`\n- `getPlatformIntegrationStatus`\n- `getPlatformTenants`\n- `getPlatformUsers`\n- `getPosFeatureSwitches`\n- `getPosInitData`\n- `getPosTerminalConfig`\n- `getPosUsers`\n- `getPostingAccounts`\n- `getProductNavigation`\n- `getProductQuickStats`\n- `getProductVariants`\n- `getProfitLoss`\n- `getPurchaseOrderApproveOutcomes`\n- `getPurchaseOrderMetrics`\n- `getQuotationMetrics`\n- `getRecentSales`\n- `getRefundableCredit`\n- `getReturnMetrics`\n- `getSaleExchangeCredit`\n- `getSaleReceipt`\n- `getSaleTaxRates`\n- `getSalesAnalytics`\n- `getSalesOrderMetrics`\n- `getSellableTracking`\n- `getSessions`\n- `getSetupAdminEligibility`\n- `getShopDashboard`\n- `getShopSetupStatus`\n- `getStockValueAsOf`\n- `getSubledgerReconciliation`\n- `getSystemHealth`\n- `getTaxSummary`\n- `getTenantSsoConfig`\n- `getTenantWorkspacePolicies`\n- `getTopProducts`\n- `getTransactionReport`\n- `getTrialBalance`\n- `getUnsettledCardSales`\n- `getUser`\n- `getUserCompanies`\n- `getUserRoles`\n- `getUsers`\n- `getVendorScorecards`\n- `getWarehouseStock`\n- `getWebhookLogs`\n- `getWorkflowSettingsInfo`\n- `hireApplicant`\n- `importBankStatement`\n- `importVariantsFromCsv`\n- `invoiceSalesOrder`\n- `issueCreditNote`\n- `issueGoodwillStoreCredit`\n- `issueTicket`\n- `launchPromotion`\n- `listAssignableMembers`\n- `listBatchStock`\n- `listCompanyUserSessions`\n- `listDashboardTemplates`\n- `listDeadLetterLogs`\n- `listInteractions`\n- `listMentionableMembers`\n- `listPendingRefunds`\n- `listPendingSaleJournals`\n- `listReportDatasets`\n- `listReportFieldValues`\n- `listRoleAssignments`\n- `listUserAccessSummaries`\n- `listWebhooks`\n- `listWidgetInstances`\n- `listWidgetTypes`\n- `lockBudgetLine`\n- `lockFiscalPeriod`\n- `logInteraction`\n- `lookupBarcode`\n- `markCommissionEntriesPaid`\n- `markNoShow`\n- `markPendingRefundManual`\n- `markReservationNoShow`\n- `matchBankStatementLine`\n- `matchBankStatementLines`\n- `module_background_start`\n- `module_shutdown`\n- `openPosSession`\n- `pausePromotion`\n- `pauseSubscription`\n- `payPayrollRun`\n- `payTaxReturn`\n- `payoutTips`\n- `planReplenishment`\n- `platformDeleteTenant`\n- `platformListPlans`\n- `platformRunJob`\n- `platformSavePlan`\n- `platformSetTenantActive`\n- `postDepreciationEntry`\n- `postJournal`\n- `postOpeningBalances`\n- `previewCreditNote`\n- `previewLeaveRequest`\n- `previewReceiptTemplate`\n- `printSaleReceipt`\n- `processPayroll`\n- `processReturn`\n- `processSaleTransaction`\n- `processVoidTransaction`\n- `productEditHistory`\n- `provisionNewTenant`\n- `publicRegisterCustomer`\n- `publishEvent`\n- `publishForecast`\n- `publishSchedule`\n- `queryWidgetData`\n- `queryWidgetsData`\n- `quickReceive`\n- `receivePurchaseOrder`\n- `receiveStockTransfer`\n- `recordPaidExpense`\n- `recordPettyCashExpense`\n- `recordPosProductClick`\n- `redeemReward`\n- `redeemTicket`\n- `refundCredit`\n- `refundExchangeCredit`\n- `registerWebhook`\n- `reimburseExpense`\n- `rejectExpense`\n- `rejectLeaveRequest`\n- `rejectPerformanceReview`\n- `rejectRmaRequest`\n- `rejectTimesheet`\n- `releaseStockReservation`\n- `remitPayrollLiability`\n- `removeBankStatementLines`\n- `reopenBankSignOff`\n- `reopenFiscalPeriod`\n- `reopenTaxReport`\n- `requestPasswordReset`\n- `requestPosRemoteApproval`\n- `resendVerificationEmail`\n- `reserveStock`\n- `resetPasswordWithToken`\n- `resetUserMFA`\n- `resetUserPassword`\n- `resolveBulkPrices`\n- `resolveDashboardForUser`\n- `resolveOfflineReturn`\n- `resolvePosRegisterContext`\n- `resolvePrice`\n- `resolveSupportCase`\n- `resolveTicket`\n- `resumePromotion`\n- `resumeSubscription`\n- `retryDeadLetter`\n- `retryPendingSaleJournals`\n- `revalueForeignCurrency`\n- `reverseJournal`\n- `reverseLandedCost`\n- `reverseOpeningBalances`\n- `reversePayrollRun`\n- `reverseTaxPayment`\n- `revokeUserRole`\n- `revokeUserRoles`\n- `revokeUserSessions`\n- `runDepreciation`\n- `runReport`\n- `saveDashboardTemplate`\n- `saveModuleSettings`\n- `saveOpeningBalances`\n- `saveWidgetInstance`\n- `scheduleEvent`\n- `seedChartOfAccounts`\n- `sendPasswordResetEmail`\n- `sendTestWebhook`\n- `sessionOperations`\n- `setBatchHold`\n- `setJournalRecurrence`\n- `setJournalReversalDate`\n- `setPosFeatureSwitches`\n- `setPostingAccount`\n- `setWorkflowRuleSwitches`\n- `settleCardClearing`\n- `settleCustomerDue`\n- `setupAdmin`\n- `shipStockTransfer`\n- `startEvent`\n- `startMyTrainingEnrollment`\n- `startTrainingEnrollment`\n- `stopJournalRecurrence`\n- `submitExpenseForApproval`\n- `submitPayrollRun`\n- `submitPerformanceReview`\n- `submitRmaRequest`\n- `submitTaxReport`\n- `submitTimesheet`\n- `suspendMembership`\n- `suspendVendor`\n- `terminateBenefitEnrollment`\n- `terminateContract`\n- `trackSession`\n- `trainForecastModel`\n- `transferFunds`\n- `unmatchBankStatementLine`\n- `updateCustomRolePermissions`\n- `updateHRSettings`\n- `updateMyEmployeeProfile`\n- `updateTenantSsoConfig`\n- `updateTenantWorkspacePolicies`\n- `updateUser`\n- `updateUserRoleAssignment`\n- `updateWebhook`\n- `validateBarcodesUnique`\n- `validateInvitationToken`\n- `validatePermission`\n- `validateReturn`\n- `validateRoleSwitch`\n- `validateSecurityAction`\n- `verifyEmail`\n- `verifyEmployeePIN`\n- `verifyManagerCredentials`\n- `voidCommissionEntries`\n- `voidFundTransfer`\n- `voidPaymentAccounting`\n- `voidTicket`",
         "parameters": [
           {
             "name": "functionName",
@@ -22248,6 +22248,10 @@
       "Entity_Appointment": {
         "description": "Entity record for appointment",
         "properties": {
+          "application_id": {
+            "format": "uuid",
+            "type": "string"
+          },
           "appointment_end": {
             "format": "date-time",
             "type": "string"
@@ -22264,6 +22268,17 @@
             "type": "string"
           },
           "archived_by_id": {
+            "type": "string"
+          },
+          "billed_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "booker_profile_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "booking_origin": {
             "type": "string"
           },
           "cancellation_reason": {
@@ -22287,6 +22302,9 @@
           "created_by_id": {
             "type": "string"
           },
+          "currency": {
+            "type": "string"
+          },
           "customer_id": {
             "type": "string",
             "x-ref-entity": "customer"
@@ -22294,7 +22312,44 @@
           "description": {
             "type": "string"
           },
+          "erp_job_application_id": {
+            "type": "string",
+            "x-ref-entity": "jobapplication"
+          },
+          "event_type_id": {
+            "format": "uuid",
+            "type": "string"
+          },
           "id": {
+            "type": "string"
+          },
+          "interview_session_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "invitee_email": {
+            "type": "string"
+          },
+          "invitee_name": {
+            "type": "string"
+          },
+          "invitee_notes": {
+            "type": "string"
+          },
+          "invitee_phone": {
+            "type": "string"
+          },
+          "invitee_timezone": {
+            "type": "string"
+          },
+          "invoice_id": {
+            "type": "string"
+          },
+          "job_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "manage_token": {
             "type": "string"
           },
           "name": {
@@ -22302,6 +22357,17 @@
           },
           "no_show_at": {
             "format": "date-time",
+            "type": "string"
+          },
+          "owner_profile_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "price": {
+            "type": "number"
+          },
+          "raw_payload": {},
+          "sale_id": {
             "type": "string"
           },
           "service_id": {
@@ -22594,8 +22660,22 @@
             "format": "date-time",
             "type": "string"
           },
+          "clock_in_register_id": {
+            "type": "string",
+            "x-ref-entity": "register"
+          },
+          "clock_in_source": {
+            "type": "string"
+          },
           "clock_out": {
             "format": "date-time",
+            "type": "string"
+          },
+          "clock_out_register_id": {
+            "type": "string",
+            "x-ref-entity": "register"
+          },
+          "clock_out_source": {
             "type": "string"
           },
           "company_id": {
@@ -22662,9 +22742,20 @@
           "action": {
             "type": "string"
           },
+          "actor_email": {
+            "type": "string"
+          },
           "actor_id": {
             "type": "string"
           },
+          "actor_profile_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "actor_role": {
+            "type": "string"
+          },
+          "after_json": {},
           "archive_reason": {
             "type": "string"
           },
@@ -22678,6 +22769,7 @@
           "archived_by_id": {
             "type": "string"
           },
+          "before_json": {},
           "changes": {},
           "company_id": {
             "type": "string",
@@ -22729,6 +22821,9 @@
           "plugin_id": {
             "type": "string"
           },
+          "record_id": {
+            "type": "string"
+          },
           "request_id": {
             "type": "string"
           },
@@ -22744,13 +22839,22 @@
           "role_type": {
             "type": "string"
           },
+          "seq_id": {
+            "type": "integer"
+          },
           "session_id": {
             "type": "string"
           },
           "severity": {
             "type": "string"
           },
+          "source_domain": {
+            "type": "string"
+          },
           "status": {
+            "type": "string"
+          },
+          "summary": {
             "type": "string"
           },
           "tenant_id": {
@@ -22979,6 +23083,167 @@
         ],
         "type": "object"
       },
+      "Entity_Bankrule": {
+        "description": "Entity record for bankrule",
+        "properties": {
+          "account_id": {
+            "type": "string",
+            "x-ref-entity": "account"
+          },
+          "company_id": {
+            "type": "string",
+            "x-ref-entity": "company"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "created_by": {
+            "type": "string"
+          },
+          "created_by_id": {
+            "type": "string"
+          },
+          "deleted_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "direction": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "match_text": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "raw_payload": {},
+          "target_account_id": {
+            "type": "string",
+            "x-ref-entity": "account"
+          },
+          "tenant_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "match_text",
+          "target_account_id"
+        ],
+        "type": "object"
+      },
+      "Entity_Banksignoff": {
+        "description": "Entity record for banksignoff",
+        "properties": {
+          "account_id": {
+            "type": "string",
+            "x-ref-entity": "account"
+          },
+          "book_balance": {
+            "type": "number"
+          },
+          "closing_balance": {
+            "type": "number"
+          },
+          "company_id": {
+            "type": "string",
+            "x-ref-entity": "company"
+          },
+          "completed_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "completed_by_id": {
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "earlier_ledger_ids": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "opening_balance": {
+            "type": "number"
+          },
+          "outstanding": {},
+          "outstanding_total": {
+            "type": "number"
+          },
+          "period_start": {
+            "format": "date",
+            "type": "string"
+          },
+          "reopen_reason": {
+            "type": "string"
+          },
+          "reopened_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "reopened_by_id": {
+            "type": "string"
+          },
+          "statement_date": {
+            "format": "date",
+            "type": "string"
+          },
+          "statement_lines": {
+            "type": "integer"
+          },
+          "statement_total": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string"
+          },
+          "tenant_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "account_id",
+          "period_start",
+          "statement_date",
+          "opening_balance",
+          "closing_balance",
+          "statement_total",
+          "book_balance",
+          "outstanding_total"
+        ],
+        "type": "object"
+      },
       "Entity_Batch": {
         "description": "Entity record for batch",
         "properties": {
@@ -23014,7 +23279,7 @@
             "type": "string"
           },
           "expiry_date": {
-            "format": "date-time",
+            "format": "date",
             "type": "string"
           },
           "id": {
@@ -23032,7 +23297,8 @@
             "default": "active",
             "enum": [
               "active",
-              "depleted"
+              "depleted",
+              "on_hold"
             ],
             "type": "string"
           },
@@ -23292,6 +23558,9 @@
           },
           "price": {
             "type": "number"
+          },
+          "product_id": {
+            "type": "string"
           },
           "status": {
             "default": "active",
@@ -24758,6 +25027,9 @@
           "max_uses": {
             "type": "integer"
           },
+          "max_uses_per_customer": {
+            "type": "integer"
+          },
           "min_order_amount": {
             "type": "number"
           },
@@ -25110,6 +25382,10 @@
           "price_list_id": {
             "type": "string",
             "x-ref-entity": "pricelist"
+          },
+          "profile_id": {
+            "format": "uuid",
+            "type": "string"
           },
           "raw_payload": {},
           "referral_code": {
@@ -25475,6 +25751,10 @@
           "archived_by_id": {
             "type": "string"
           },
+          "billing_anchor": {
+            "format": "date",
+            "type": "string"
+          },
           "billing_cycle": {
             "type": "string"
           },
@@ -25538,6 +25818,7 @@
           "plan_name": {
             "type": "string"
           },
+          "raw_payload": {},
           "started_at": {
             "format": "date-time",
             "type": "string"
@@ -26028,6 +26309,9 @@
       "Entity_Document": {
         "description": "Entity record for document",
         "properties": {
+          "active_version_number": {
+            "type": "integer"
+          },
           "approval_history": {},
           "approval_status": {
             "type": "string"
@@ -26045,11 +26329,16 @@
           "archived_by_id": {
             "type": "string"
           },
+          "article_json": {},
           "author_id": {
             "type": "string",
             "x-ref-entity": "user"
           },
           "author_name": {
+            "type": "string"
+          },
+          "author_profile_id": {
+            "format": "uuid",
             "type": "string"
           },
           "category": {
@@ -26079,17 +26368,32 @@
             "format": "date-time",
             "type": "string"
           },
+          "difficulty": {
+            "type": "string"
+          },
+          "doc_kind": {
+            "type": "string"
+          },
           "entity_id": {
             "type": "string"
           },
           "entity_type": {
             "type": "string"
           },
+          "featured": {
+            "type": "boolean"
+          },
           "helpful_count": {
             "type": "integer"
           },
           "id": {
             "type": "string"
+          },
+          "invariant": {
+            "type": "string"
+          },
+          "is_bookmarked": {
+            "type": "boolean"
           },
           "is_public": {
             "type": "boolean"
@@ -26122,11 +26426,21 @@
             "type": "string",
             "x-ref-entity": "employee"
           },
+          "pattern": {
+            "type": "string"
+          },
           "publish_at": {
             "format": "date-time",
             "type": "string"
           },
+          "published_at": {
+            "format": "date-time",
+            "type": "string"
+          },
           "raw_payload": {},
+          "read_minutes": {
+            "type": "integer"
+          },
           "review_date": {
             "format": "date-time",
             "type": "string"
@@ -26143,6 +26457,9 @@
           "scheduled_by": {
             "type": "string"
           },
+          "slug": {
+            "type": "string"
+          },
           "status": {
             "type": "string"
           },
@@ -26150,9 +26467,16 @@
             "format": "date-time",
             "type": "string"
           },
+          "subtitle": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
           "tags": {
             "type": "string"
           },
+          "tags_json": {},
           "tenant_id": {
             "format": "uuid",
             "type": "string",
@@ -26193,6 +26517,13 @@
           "archived_by_id": {
             "type": "string"
           },
+          "article_slug": {
+            "type": "string"
+          },
+          "author_profile_id": {
+            "format": "uuid",
+            "type": "string"
+          },
           "change_summary": {
             "type": "string"
           },
@@ -26231,7 +26562,13 @@
           "is_sample": {
             "type": "boolean"
           },
+          "notes": {
+            "type": "string"
+          },
           "raw_payload": {},
+          "status": {
+            "type": "string"
+          },
           "tenant_id": {
             "format": "uuid",
             "type": "string",
@@ -26247,8 +26584,14 @@
           "version": {
             "type": "integer"
           },
+          "version_label": {
+            "type": "string"
+          },
           "version_number": {
             "type": "string"
+          },
+          "version_seq": {
+            "type": "integer"
           }
         },
         "required": [
@@ -26260,6 +26603,12 @@
         "description": "Entity record for employee",
         "properties": {
           "address": {
+            "type": "string"
+          },
+          "allowed_register_ids": {
+            "type": "string"
+          },
+          "allowed_warehouse_ids": {
             "type": "string"
           },
           "archive_reason": {
@@ -26403,6 +26752,9 @@
           "photo_url": {
             "type": "string"
           },
+          "pos_pin_fingerprint": {
+            "type": "string"
+          },
           "pos_pin_hash": {
             "type": "string"
           },
@@ -26414,6 +26766,10 @@
           },
           "probation_end_date": {
             "format": "date",
+            "type": "string"
+          },
+          "profile_id": {
+            "format": "uuid",
             "type": "string"
           },
           "salary": {
@@ -27039,6 +27395,15 @@
             ],
             "type": "string"
           },
+          "supplier_id": {
+            "type": "string"
+          },
+          "supplier_name": {
+            "type": "string"
+          },
+          "tax_amount": {
+            "type": "number"
+          },
           "tenant_id": {
             "format": "uuid",
             "type": "string",
@@ -27208,6 +27573,12 @@
             "type": "string"
           },
           "raw_payload": {},
+          "source_invoice_id": {
+            "type": "string"
+          },
+          "source_invoice_line": {
+            "type": "integer"
+          },
           "status": {
             "default": "draft",
             "enum": [
@@ -27232,7 +27603,10 @@
           }
         },
         "required": [
-          "id"
+          "id",
+          "asset_code",
+          "name",
+          "category"
         ],
         "type": "object"
       },
@@ -27481,6 +27855,109 @@
           "period_start",
           "period_end",
           "product_id"
+        ],
+        "type": "object"
+      },
+      "Entity_Fundtransfer": {
+        "description": "Entity record for fundtransfer",
+        "properties": {
+          "amount": {
+            "type": "number"
+          },
+          "company_id": {
+            "type": "string",
+            "x-ref-entity": "company"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "created_by_id": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "fee_account_id": {
+            "type": "string",
+            "x-ref-entity": "account"
+          },
+          "fee_amount": {
+            "type": "number"
+          },
+          "from_account_id": {
+            "type": "string",
+            "x-ref-entity": "account"
+          },
+          "id": {
+            "type": "string"
+          },
+          "journal_id": {
+            "type": "string",
+            "x-ref-entity": "journalentry"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "received_amount": {
+            "type": "number"
+          },
+          "received_currency": {
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "tenant_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "to_account_id": {
+            "type": "string",
+            "x-ref-entity": "account"
+          },
+          "transfer_date": {
+            "format": "date",
+            "type": "string"
+          },
+          "transfer_number": {
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "void_journal_id": {
+            "type": "string",
+            "x-ref-entity": "journalentry"
+          },
+          "void_reason": {
+            "type": "string"
+          },
+          "voided_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "voided_by_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "transfer_number",
+          "transfer_date",
+          "from_account_id",
+          "to_account_id",
+          "amount",
+          "currency",
+          "received_amount",
+          "received_currency"
         ],
         "type": "object"
       },
@@ -28058,6 +28535,12 @@
           "exchange_rate": {
             "type": "number"
           },
+          "external_ref": {
+            "type": "string"
+          },
+          "external_source": {
+            "type": "string"
+          },
           "goods_receipt_id": {
             "type": "string",
             "x-ref-entity": "goodsreceipt"
@@ -28078,6 +28561,9 @@
           "invoice_type": {
             "type": "string"
           },
+          "is_opening": {
+            "type": "boolean"
+          },
           "is_sample": {
             "type": "boolean"
           },
@@ -28091,6 +28577,10 @@
           "items": {},
           "notes": {
             "type": "string"
+          },
+          "opening_balance_id": {
+            "type": "string",
+            "x-ref-entity": "openingbalance"
           },
           "paid_at": {
             "format": "date-time",
@@ -28113,6 +28603,9 @@
           "reference": {
             "type": "string"
           },
+          "revenue_recognition": {
+            "type": "string"
+          },
           "sale_id": {
             "type": "string",
             "x-ref-entity": "sale"
@@ -28120,6 +28613,14 @@
           "sales_order_id": {
             "type": "string",
             "x-ref-entity": "salesorder"
+          },
+          "service_period_end": {
+            "format": "date",
+            "type": "string"
+          },
+          "service_period_start": {
+            "format": "date",
+            "type": "string"
           },
           "status": {
             "default": "draft",
@@ -28229,6 +28730,9 @@
           "created_by_id": {
             "type": "string"
           },
+          "currency": {
+            "type": "string"
+          },
           "customer_id": {
             "type": "string",
             "x-ref-entity": "customer"
@@ -28243,12 +28747,31 @@
           "id": {
             "type": "string"
           },
+          "invoice_id": {
+            "type": "string"
+          },
           "issued_at": {
             "format": "date-time",
             "type": "string"
           },
           "name": {
             "type": "string"
+          },
+          "refund_ref": {
+            "type": "string"
+          },
+          "refunded_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "sale_id": {
+            "type": "string"
+          },
+          "source_line": {
+            "type": "integer"
+          },
+          "source_unit": {
+            "type": "integer"
           },
           "status": {
             "default": "issued",
@@ -28270,6 +28793,9 @@
           "ticket_type_id": {
             "type": "string",
             "x-ref-entity": "tickettype"
+          },
+          "unit_price": {
+            "type": "number"
           },
           "updated_at": {
             "format": "date-time",
@@ -28340,6 +28866,12 @@
           "employee_id": {
             "type": "string",
             "x-ref-entity": "employee"
+          },
+          "external_id": {
+            "type": "string"
+          },
+          "external_source": {
+            "type": "string"
           },
           "hired_at": {
             "format": "date-time",
@@ -28444,6 +28976,12 @@
           "employment_type": {
             "type": "string"
           },
+          "external_id": {
+            "type": "string"
+          },
+          "external_source": {
+            "type": "string"
+          },
           "id": {
             "type": "string"
           },
@@ -28508,6 +29046,10 @@
       "Entity_Journalentry": {
         "description": "Entity record for journalentry",
         "properties": {
+          "auto_reverse_on": {
+            "format": "date",
+            "type": "string"
+          },
           "company_id": {
             "type": "string",
             "x-ref-entity": "company"
@@ -28572,12 +29114,18 @@
             "type": "string"
           },
           "raw_payload": {},
+          "recurring_auto_post": {
+            "type": "boolean"
+          },
           "recurring_end_date": {
             "format": "date",
             "type": "string"
           },
           "recurring_frequency": {
             "type": "string"
+          },
+          "recurring_last_amount": {
+            "type": "number"
           },
           "recurring_next_date": {
             "format": "date",
@@ -28597,6 +29145,9 @@
             "type": "string"
           },
           "reference_type": {
+            "type": "string"
+          },
+          "schedule_problem": {
             "type": "string"
           },
           "status": {
@@ -28703,6 +29254,9 @@
           "archived_by_id": {
             "type": "string"
           },
+          "bill_reference": {
+            "type": "string"
+          },
           "company_id": {
             "type": "string",
             "x-ref-entity": "company"
@@ -28726,6 +29280,16 @@
             "type": "string"
           },
           "raw_payload": {},
+          "reversal_reason": {
+            "type": "string"
+          },
+          "reversed_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "reversed_by_id": {
+            "type": "string"
+          },
           "status": {
             "type": "string"
           },
@@ -29694,6 +30258,9 @@
           "created_by_id": {
             "type": "string"
           },
+          "dedupe_key": {
+            "type": "string"
+          },
           "deleted_at": {
             "format": "date-time",
             "type": "string"
@@ -29705,6 +30272,9 @@
             "type": "string"
           },
           "entity_type": {
+            "type": "string"
+          },
+          "event_type": {
             "type": "string"
           },
           "id": {
@@ -29729,9 +30299,16 @@
           "priority": {
             "type": "string"
           },
+          "profile_id": {
+            "format": "uuid",
+            "type": "string"
+          },
           "raw_payload": {},
           "read_at": {
             "format": "date-time",
+            "type": "string"
+          },
+          "source_module": {
             "type": "string"
           },
           "status": {
@@ -29761,6 +30338,75 @@
         },
         "required": [
           "id"
+        ],
+        "type": "object"
+      },
+      "Entity_Openingbalance": {
+        "description": "Entity record for openingbalance",
+        "properties": {
+          "company_id": {
+            "type": "string",
+            "x-ref-entity": "company"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "created_by_id": {
+            "type": "string"
+          },
+          "cutover_date": {
+            "format": "date",
+            "type": "string"
+          },
+          "documents": {},
+          "id": {
+            "type": "string"
+          },
+          "journal_id": {
+            "type": "string",
+            "x-ref-entity": "journalentry"
+          },
+          "lines": {},
+          "posted_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "posted_by_id": {
+            "type": "string"
+          },
+          "reversal_journal_id": {
+            "type": "string",
+            "x-ref-entity": "journalentry"
+          },
+          "reverse_reason": {
+            "type": "string"
+          },
+          "reversed_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "reversed_by_id": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          },
+          "tenant_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "cutover_date"
         ],
         "type": "object"
       },
@@ -30014,6 +30660,9 @@
           },
           "paid_at": {
             "format": "date-time",
+            "type": "string"
+          },
+          "payment_account_id": {
             "type": "string"
           },
           "payment_method": {
@@ -30291,6 +30940,19 @@
           },
           "pay_date": {
             "format": "date",
+            "type": "string"
+          },
+          "payment_account_id": {
+            "type": "string"
+          },
+          "payment_account_reference": {
+            "type": "string"
+          },
+          "payment_date": {
+            "format": "date",
+            "type": "string"
+          },
+          "payment_journal_id": {
             "type": "string"
           },
           "period_end": {
@@ -30886,6 +31548,314 @@
         "required": [
           "id",
           "template_key",
+          "name"
+        ],
+        "type": "object"
+      },
+      "Entity_Poskitchenticket": {
+        "description": "Entity record for poskitchenticket",
+        "properties": {
+          "archived": {
+            "type": "boolean"
+          },
+          "company_id": {
+            "type": "string",
+            "x-ref-entity": "company"
+          },
+          "course": {
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deleted_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "fired_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "fired_by_name": {
+            "type": "string"
+          },
+          "guest_count": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "order_type": {
+            "type": "string"
+          },
+          "ready_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "register_id": {
+            "type": "string",
+            "x-ref-entity": "register"
+          },
+          "sale_id": {
+            "type": "string",
+            "x-ref-entity": "sale"
+          },
+          "served_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "session_id": {
+            "type": "string",
+            "x-ref-entity": "cashiersession"
+          },
+          "started_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "station": {
+            "type": "string"
+          },
+          "status": {
+            "default": "new",
+            "enum": [
+              "new",
+              "in_prep",
+              "ready",
+              "served",
+              "cancelled"
+            ],
+            "type": "string"
+          },
+          "table_label": {
+            "type": "string"
+          },
+          "table_layout_id": {
+            "type": "string",
+            "x-ref-entity": "tablelayout"
+          },
+          "tenant_id": {
+            "format": "uuid",
+            "type": "string",
+            "x-ref-entity": "tenant"
+          },
+          "ticket_number": {
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "ticket_number"
+        ],
+        "type": "object"
+      },
+      "Entity_Poskitchenticketitem": {
+        "description": "Entity record for poskitchenticketitem",
+        "properties": {
+          "archived": {
+            "type": "boolean"
+          },
+          "company_id": {
+            "type": "string",
+            "x-ref-entity": "company"
+          },
+          "course": {
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deleted_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kitchen_notes": {
+            "type": "string"
+          },
+          "modifiers": {},
+          "product_id": {
+            "type": "string",
+            "x-ref-entity": "product"
+          },
+          "product_name": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "seat_number": {
+            "type": "integer"
+          },
+          "status": {
+            "default": "new",
+            "enum": [
+              "new",
+              "in_prep",
+              "ready",
+              "served",
+              "cancelled"
+            ],
+            "type": "string"
+          },
+          "tenant_id": {
+            "format": "uuid",
+            "type": "string",
+            "x-ref-entity": "tenant"
+          },
+          "ticket_id": {
+            "type": "string",
+            "x-ref-entity": "poskitchenticket"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "variant_id": {
+            "type": "string",
+            "x-ref-entity": "productvariant"
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "ticket_id",
+          "product_id",
+          "product_name"
+        ],
+        "type": "object"
+      },
+      "Entity_Posmodifiergroup": {
+        "description": "Entity record for posmodifiergroup",
+        "properties": {
+          "archived": {
+            "type": "boolean"
+          },
+          "category_ids": {},
+          "company_id": {
+            "type": "string",
+            "x-ref-entity": "company"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deleted_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "display_order": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "max_select": {
+            "type": "integer"
+          },
+          "min_select": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "product_ids": {},
+          "required": {
+            "type": "boolean"
+          },
+          "selection_mode": {
+            "type": "string"
+          },
+          "tenant_id": {
+            "format": "uuid",
+            "type": "string",
+            "x-ref-entity": "tenant"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "Entity_Posmodifieroption": {
+        "description": "Entity record for posmodifieroption",
+        "properties": {
+          "archived": {
+            "type": "boolean"
+          },
+          "company_id": {
+            "type": "string",
+            "x-ref-entity": "company"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deleted_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "display_order": {
+            "type": "integer"
+          },
+          "group_id": {
+            "type": "string",
+            "x-ref-entity": "posmodifiergroup"
+          },
+          "id": {
+            "type": "string"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "price_delta": {
+            "type": "number"
+          },
+          "tenant_id": {
+            "format": "uuid",
+            "type": "string",
+            "x-ref-entity": "tenant"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "group_id",
           "name"
         ],
         "type": "object"
@@ -32025,6 +32995,9 @@
           "received_quantity": {
             "type": "number"
           },
+          "supplier_sku": {
+            "type": "string"
+          },
           "tax_amount": {
             "type": "number"
           },
@@ -32978,6 +33951,7 @@
           "priority": {
             "type": "string"
           },
+          "raw_payload": {},
           "reason": {
             "type": "string"
           },
@@ -33388,6 +34362,9 @@
           },
           "items": {},
           "notes": {
+            "type": "string"
+          },
+          "order_type": {
             "type": "string"
           },
           "payment_method": {
@@ -33901,6 +34878,9 @@
             "type": "string"
           },
           "id": {
+            "type": "string"
+          },
+          "invoice_id": {
             "type": "string"
           },
           "notes": {
@@ -34956,6 +35936,9 @@
             "type": "number"
           },
           "raw_payload": {},
+          "revenue_recognition": {
+            "type": "string"
+          },
           "status": {
             "default": "draft",
             "enum": [
@@ -35120,6 +36103,7 @@
           "priority": {
             "type": "string"
           },
+          "raw_payload": {},
           "resolution": {
             "type": "string"
           },
@@ -35357,6 +36341,10 @@
             "x-ref-entity": "employee"
           },
           "attachments": {
+            "type": "string"
+          },
+          "board_id": {
+            "format": "uuid",
             "type": "string"
           },
           "checklist": {},
@@ -35640,9 +36628,108 @@
         ],
         "type": "object"
       },
+      "Entity_Taxpayment": {
+        "description": "Entity record for taxpayment",
+        "properties": {
+          "amount": {
+            "type": "number"
+          },
+          "company_id": {
+            "type": "string",
+            "x-ref-entity": "company"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "created_by_id": {
+            "type": "string"
+          },
+          "direction": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "journal_id": {
+            "type": "string",
+            "x-ref-entity": "journalentry"
+          },
+          "payment_account_id": {
+            "type": "string",
+            "x-ref-entity": "account"
+          },
+          "payment_date": {
+            "format": "date",
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "reversal_journal_id": {
+            "type": "string",
+            "x-ref-entity": "journalentry"
+          },
+          "reverse_reason": {
+            "type": "string"
+          },
+          "reversed_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "reversed_by_id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "tax_report_id": {
+            "type": "string",
+            "x-ref-entity": "taxreport"
+          },
+          "tenant_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "tax_report_id",
+          "direction",
+          "amount",
+          "payment_date",
+          "payment_account_id",
+          "reference",
+          "journal_id"
+        ],
+        "type": "object"
+      },
       "Entity_Taxreport": {
         "description": "Entity record for taxreport",
         "properties": {
+          "adjustment_input_tax": {
+            "type": "number"
+          },
+          "adjustment_output_tax": {
+            "type": "number"
+          },
+          "amount_due": {
+            "type": "number"
+          },
+          "amount_paid": {
+            "type": "number"
+          },
+          "approved_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "approved_by_id": {
+            "type": "string"
+          },
           "archive_reason": {
             "type": "string"
           },
@@ -35668,11 +36755,25 @@
             "format": "date-time",
             "type": "string"
           },
+          "due_date": {
+            "format": "date",
+            "type": "string"
+          },
           "id": {
             "type": "string"
           },
+          "input_tax_due": {
+            "type": "number"
+          },
           "net_tax": {
             "type": "number"
+          },
+          "output_tax_due": {
+            "type": "number"
+          },
+          "paid_at": {
+            "format": "date-time",
+            "type": "string"
           },
           "period_end": {
             "format": "date-time",
@@ -35683,13 +36784,35 @@
             "type": "string"
           },
           "raw_payload": {},
+          "reopen_reason": {
+            "type": "string"
+          },
           "report_code": {
             "type": "string"
           },
           "report_type": {
             "type": "string"
           },
+          "settlement_account_id": {
+            "type": "string",
+            "x-ref-entity": "account"
+          },
+          "settlement_date": {
+            "format": "date",
+            "type": "string"
+          },
+          "settlement_journal_id": {
+            "type": "string",
+            "x-ref-entity": "journalentry"
+          },
           "status": {
+            "type": "string"
+          },
+          "submitted_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "submitted_by_id": {
             "type": "string"
           },
           "tax_collected": {
@@ -35705,6 +36828,9 @@
             "format": "uuid",
             "type": "string",
             "x-ref-entity": "tenant"
+          },
+          "times_filed": {
+            "type": "integer"
           },
           "total_purchases": {
             "type": "number"
@@ -36042,6 +37168,9 @@
             "format": "date-time",
             "type": "string"
           },
+          "audit_retention_days": {
+            "type": "integer"
+          },
           "code": {
             "type": "string"
           },
@@ -36106,6 +37235,10 @@
           "oidc_trust_provider_email": {
             "type": "boolean"
           },
+          "owner_profile_id": {
+            "format": "uuid",
+            "type": "string"
+          },
           "settings": {},
           "subscription_plan": {
             "type": "string"
@@ -36114,6 +37247,9 @@
             "type": "string"
           },
           "tags": {
+            "type": "string"
+          },
+          "tenant_type": {
             "type": "string"
           },
           "updated_at": {
@@ -36368,6 +37504,18 @@
       "Entity_Ticket": {
         "description": "Entity record for ticket",
         "properties": {
+          "admin_note": {
+            "type": "string"
+          },
+          "allow_contact": {
+            "type": "boolean"
+          },
+          "app": {
+            "type": "string"
+          },
+          "app_version": {
+            "type": "string"
+          },
           "archived": {
             "type": "boolean"
           },
@@ -36381,18 +37529,39 @@
           "assigned_to_id": {
             "type": "string"
           },
+          "assignee_profile_id": {
+            "format": "uuid",
+            "type": "string"
+          },
           "channel": {
+            "type": "string"
+          },
+          "client_ip": {
             "type": "string"
           },
           "company_id": {
             "type": "string",
             "x-ref-entity": "company"
           },
+          "contact_email": {
+            "type": "string"
+          },
+          "context": {},
           "created_at": {
             "format": "date-time",
             "type": "string"
           },
           "created_by_id": {
+            "type": "string"
+          },
+          "csat": {
+            "type": "integer"
+          },
+          "csat_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "csat_comment": {
             "type": "string"
           },
           "customer_id": {
@@ -36402,7 +37571,28 @@
           "description": {
             "type": "string"
           },
+          "duplicate_of": {
+            "type": "string",
+            "x-ref-entity": "ticket"
+          },
+          "first_response_at": {
+            "format": "date-time",
+            "type": "string"
+          },
           "id": {
+            "type": "string"
+          },
+          "is_internal": {
+            "type": "boolean"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "last_reply_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "last_reply_role": {
             "type": "string"
           },
           "name": {
@@ -36412,7 +37602,27 @@
             "format": "date-time",
             "type": "string"
           },
+          "page_title": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
           "priority": {
+            "type": "string"
+          },
+          "rating": {
+            "type": "integer"
+          },
+          "raw_payload": {},
+          "reference": {
+            "type": "string"
+          },
+          "reply_count": {
+            "type": "integer"
+          },
+          "reporter_profile_id": {
+            "format": "uuid",
             "type": "string"
           },
           "resolution": {
@@ -36420,6 +37630,16 @@
           },
           "resolved_at": {
             "format": "date-time",
+            "type": "string"
+          },
+          "resolved_by_profile_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "route": {
+            "type": "string"
+          },
+          "severity": {
             "type": "string"
           },
           "status": {
@@ -36435,6 +37655,18 @@
           "subject": {
             "type": "string"
           },
+          "tags": {
+            "type": "string"
+          },
+          "target_id": {
+            "type": "string"
+          },
+          "target_label": {
+            "type": "string"
+          },
+          "target_type": {
+            "type": "string"
+          },
           "tenant_id": {
             "format": "uuid",
             "type": "string",
@@ -36443,11 +37675,17 @@
           "ticket_number": {
             "type": "string"
           },
+          "ticket_origin": {
+            "type": "string"
+          },
           "updated_at": {
             "format": "date-time",
             "type": "string"
           },
           "updated_by_id": {
+            "type": "string"
+          },
+          "user_agent": {
             "type": "string"
           },
           "void_reason": {
@@ -36486,6 +37724,16 @@
           "author_id": {
             "type": "string"
           },
+          "author_name": {
+            "type": "string"
+          },
+          "author_profile_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "author_role": {
+            "type": "string"
+          },
           "body": {
             "type": "string"
           },
@@ -36503,7 +37751,17 @@
           "description": {
             "type": "string"
           },
+          "email_error": {
+            "type": "string"
+          },
+          "email_sent_at": {
+            "format": "date-time",
+            "type": "string"
+          },
           "id": {
+            "type": "string"
+          },
+          "idempotency_key": {
             "type": "string"
           },
           "internal": {
@@ -36592,6 +37850,9 @@
           },
           "price": {
             "type": "number"
+          },
+          "product_id": {
+            "type": "string"
           },
           "quantity_available": {
             "type": "integer"
@@ -36776,6 +38037,7 @@
             "format": "date",
             "type": "string"
           },
+          "raw_payload": {},
           "rejection_reason": {
             "type": "string"
           },
@@ -36837,6 +38099,9 @@
             "type": "string"
           },
           "archived_by_id": {
+            "type": "string"
+          },
+          "attendance_id": {
             "type": "string"
           },
           "clock_in": {
@@ -37574,6 +38839,9 @@
           "is_active": {
             "type": "boolean"
           },
+          "is_platform_operator": {
+            "type": "boolean"
+          },
           "is_service": {
             "type": "boolean"
           },
@@ -37592,6 +38860,9 @@
             "type": "string"
           },
           "layout_settings": {},
+          "linearbits_member": {
+            "type": "boolean"
+          },
           "manager_id": {
             "type": "string"
           },
@@ -37623,6 +38894,10 @@
           "onboarding_skipped": {
             "type": "boolean"
           },
+          "pad_profile_id": {
+            "format": "uuid",
+            "type": "string"
+          },
           "page_visits": {},
           "password_hash": {
             "type": "string"
@@ -37639,6 +38914,9 @@
             "type": "string"
           },
           "pos_config": {},
+          "pos_only": {
+            "type": "boolean"
+          },
           "pos_pin_hash": {
             "type": "string"
           },
@@ -37682,8 +38960,7 @@
         },
         "required": [
           "id",
-          "email",
-          "password_hash"
+          "email"
         ],
         "type": "object"
       },
@@ -37936,6 +39213,9 @@
       "Entity_Vendor": {
         "description": "Entity record for vendor",
         "properties": {
+          "address": {
+            "type": "string"
+          },
           "archived": {
             "type": "boolean"
           },
@@ -37946,11 +39226,23 @@
           "archived_by_id": {
             "type": "string"
           },
+          "bank_account_number": {
+            "type": "string"
+          },
+          "bank_name": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
           "company_id": {
             "type": "string",
             "x-ref-entity": "company"
           },
           "contact_name": {
+            "type": "string"
+          },
+          "country": {
             "type": "string"
           },
           "created_at": {
@@ -37972,6 +39264,9 @@
           "email": {
             "type": "string"
           },
+          "iban": {
+            "type": "string"
+          },
           "id": {
             "type": "string"
           },
@@ -37984,6 +39279,9 @@
           "phone": {
             "type": "string"
           },
+          "registration_number": {
+            "type": "string"
+          },
           "status": {
             "default": "active",
             "enum": [
@@ -37993,6 +39291,15 @@
               "pending",
               "suspended"
             ],
+            "type": "string"
+          },
+          "swift": {
+            "type": "string"
+          },
+          "tax_id": {
+            "type": "string"
+          },
+          "tax_treatment": {
             "type": "string"
           },
           "tenant_id": {
@@ -38124,6 +39431,82 @@
         "required": [
           "id",
           "name"
+        ],
+        "type": "object"
+      },
+      "Entity_Vendoritem": {
+        "description": "Entity record for vendoritem",
+        "properties": {
+          "company_id": {
+            "type": "string",
+            "x-ref-entity": "company"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "created_by_id": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "lead_time_days": {
+            "type": "integer"
+          },
+          "min_quantity": {
+            "type": "number"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "product_id": {
+            "type": "string",
+            "x-ref-entity": "product"
+          },
+          "product_variant_id": {
+            "type": "string",
+            "x-ref-entity": "productvariant"
+          },
+          "supplier_sku": {
+            "type": "string"
+          },
+          "tenant_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "unit_price": {
+            "type": "number"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updated_by_id": {
+            "type": "string"
+          },
+          "valid_from": {
+            "format": "date",
+            "type": "string"
+          },
+          "valid_to": {
+            "format": "date",
+            "type": "string"
+          },
+          "vendor_id": {
+            "type": "string",
+            "x-ref-entity": "vendor"
+          }
+        },
+        "required": [
+          "id",
+          "vendor_id",
+          "product_id",
+          "unit_price",
+          "currency"
         ],
         "type": "object"
       },
@@ -38447,6 +39830,9 @@
           },
           "id": {
             "type": "string"
+          },
+          "is_test": {
+            "type": "boolean"
           },
           "payload_snapshot": {},
           "status_code": {
@@ -38774,6 +40160,7 @@
     "closeFiscalPeriod",
     "closeSupportCase",
     "closeTicket",
+    "completeBankSignOff",
     "completeBooking",
     "completeEvent",
     "completeTrainingEnrollment",
@@ -38798,6 +40185,7 @@
     "deleteWidgetInstance",
     "depositStoreCredit",
     "discardOfflineSale",
+    "discardOpeningBalances",
     "dismissRefusedStockPosting",
     "disposeAsset",
     "documentLocking",
@@ -38824,6 +40212,8 @@
     "getActiveKitchenTickets",
     "getBalanceSheet",
     "getBankReconciliation",
+    "getBankSignOff",
+    "getBatchTrace",
     "getBillMatching",
     "getBudgetVsActual",
     "getCOGSReport",
@@ -38842,6 +40232,7 @@
     "getInventoryHubStats",
     "getInventoryValuation",
     "getInvoiceMetrics",
+    "getJournalSchedules",
     "getKPIMetrics",
     "getLeaveReviewDetails",
     "getLedgerAnomalies",
@@ -38857,6 +40248,7 @@
     "getMyShifts",
     "getMyTraining",
     "getOpenItems",
+    "getOpeningBalances",
     "getOrderPromising",
     "getPayrollBankFile",
     "getPayrollYearSummary",
@@ -38889,10 +40281,12 @@
     "getSaleTaxRates",
     "getSalesAnalytics",
     "getSalesOrderMetrics",
+    "getSellableTracking",
     "getSessions",
     "getSetupAdminEligibility",
     "getShopDashboard",
     "getShopSetupStatus",
+    "getStockValueAsOf",
     "getSubledgerReconciliation",
     "getSupplierPrices",
     "getSystemHealth",
@@ -38902,6 +40296,7 @@
     "getTopProducts",
     "getTransactionReport",
     "getTrialBalance",
+    "getUnsettledCardSales",
     "getUser",
     "getUserCompanies",
     "getUserRoles",
@@ -38920,6 +40315,7 @@
     "issueTicket",
     "launchPromotion",
     "listAssignableMembers",
+    "listBatchStock",
     "listCompanyUserSessions",
     "listDashboardTemplates",
     "listDeadLetterLogs",
@@ -38945,20 +40341,24 @@
     "markPendingRefundManual",
     "markReservationNoShow",
     "matchBankStatementLine",
+    "matchBankStatementLines",
     "module_background_start",
     "module_shutdown",
     "openPosSession",
     "pausePromotion",
     "pauseSubscription",
     "payPayrollRun",
+    "payTaxReturn",
     "payoutTips",
     "planReplenishment",
     "platformDeleteTenant",
     "platformListPlans",
+    "platformRunJob",
     "platformSavePlan",
     "platformSetTenantActive",
     "postDepreciationEntry",
     "postJournal",
+    "postOpeningBalances",
     "previewCreditNote",
     "previewLeaveRequest",
     "previewReceiptTemplate",
@@ -38997,8 +40397,11 @@
     "rejectTimesheet",
     "releaseStockReservation",
     "remitPayrollLiability",
+    "removeBankStatementLines",
     "removePosStaff",
+    "reopenBankSignOff",
     "reopenFiscalPeriod",
+    "reopenTaxReport",
     "requestPasswordReset",
     "requestPosRemoteApproval",
     "resendVerificationEmail",
@@ -39021,7 +40424,10 @@
     "returnToSupplier",
     "revalueForeignCurrency",
     "reverseJournal",
+    "reverseLandedCost",
+    "reverseOpeningBalances",
     "reversePayrollRun",
+    "reverseTaxPayment",
     "revokeUserRole",
     "revokeUserRoles",
     "revokeUserSessions",
@@ -39029,15 +40435,20 @@
     "runReport",
     "saveDashboardTemplate",
     "saveModuleSettings",
+    "saveOpeningBalances",
     "saveWidgetInstance",
     "scheduleEvent",
     "seedChartOfAccounts",
     "sendPasswordResetEmail",
     "sendTestWebhook",
     "sessionOperations",
+    "setBatchHold",
+    "setJournalRecurrence",
+    "setJournalReversalDate",
     "setPosFeatureSwitches",
     "setPostingAccount",
     "setWorkflowRuleSwitches",
+    "settleCardClearing",
     "settleCustomerDue",
     "settleKitchenTickets",
     "setupAdmin",
@@ -39046,6 +40457,7 @@
     "startEvent",
     "startMyTrainingEnrollment",
     "startTrainingEnrollment",
+    "stopJournalRecurrence",
     "submitExpenseForApproval",
     "submitPayrollRun",
     "submitPerformanceReview",
@@ -39058,6 +40470,7 @@
     "terminateContract",
     "trackSession",
     "trainForecastModel",
+    "transferFunds",
     "unmatchBankStatementLine",
     "updateCustomRolePermissions",
     "updateHRSettings",
@@ -39079,11 +40492,13 @@
     "verifyEmployeePIN",
     "verifyManagerCredentials",
     "voidCommissionEntries",
+    "voidFundTransfer",
     "voidPaymentAccounting",
     "voidTicket"
   ],
   "x-read-only-entities": [
     "auditlog",
+    "banksignoff",
     "cashierledger",
     "cashiersession",
     "cashmovement",
@@ -39094,6 +40509,7 @@
     "endofdaysnapshot",
     "entityrevisions",
     "forecastprediction",
+    "fundtransfer",
     "giftcardtransaction",
     "goodsreceipt",
     "idempotencyrecord",
@@ -39104,6 +40520,7 @@
     "leaverequest",
     "loyaltyledger",
     "module",
+    "openingbalance",
     "payrollleaveday",
     "payrollliability",
     "payrollremittance",
@@ -39125,6 +40542,7 @@
     "stockmovement",
     "stocktransferitem",
     "taxentry",
+    "taxpayment",
     "taxreport",
     "templatepartial",
     "tenant",
@@ -39191,7 +40609,8 @@
       "id",
       "name",
       "created_at",
-      "updated_at"
+      "updated_at",
+      "end_date"
     ],
     "b2btier": [
       "id",
@@ -39199,11 +40618,27 @@
       "created_at",
       "updated_at"
     ],
+    "bankrule": [
+      "id",
+      "name",
+      "created_at",
+      "updated_at",
+      "match_text"
+    ],
+    "banksignoff": [
+      "id",
+      "name",
+      "created_at",
+      "updated_at",
+      "statement_date",
+      "completed_at"
+    ],
     "batch": [
       "id",
       "name",
       "created_at",
-      "updated_at"
+      "updated_at",
+      "expiry_date"
     ],
     "benefitenrollment": [
       "id",
@@ -39457,7 +40892,8 @@
       "id",
       "name",
       "created_at",
-      "updated_at"
+      "updated_at",
+      "starts_at"
     ],
     "exchangerate": [
       "id",
@@ -39500,6 +40936,15 @@
       "name",
       "created_at",
       "updated_at"
+    ],
+    "fundtransfer": [
+      "id",
+      "name",
+      "created_at",
+      "updated_at",
+      "transfer_date",
+      "transfer_number",
+      "amount"
     ],
     "giftcard": [
       "id",
@@ -39659,6 +41104,12 @@
       "created_at",
       "updated_at"
     ],
+    "openingbalance": [
+      "id",
+      "name",
+      "created_at",
+      "updated_at"
+    ],
     "package": [
       "id",
       "name",
@@ -39813,7 +41264,8 @@
       "id",
       "name",
       "created_at",
-      "updated_at"
+      "updated_at",
+      "attribute_name"
     ],
     "productvariant": [
       "id",
@@ -39987,7 +41439,8 @@
       "id",
       "name",
       "created_at",
-      "updated_at"
+      "updated_at",
+      "shift_start"
     ],
     "stockadjustment": [
       "id",
@@ -40013,7 +41466,9 @@
       "name",
       "created_at",
       "updated_at",
-      "warehouse_id"
+      "warehouse_id",
+      "product_id",
+      "quantity_available"
     ],
     "stockmovement": [
       "id",
@@ -40090,12 +41545,20 @@
       "created_at",
       "updated_at"
     ],
+    "taxpayment": [
+      "id",
+      "name",
+      "created_at",
+      "updated_at",
+      "payment_date"
+    ],
     "taxreport": [
       "id",
       "name",
       "created_at",
       "updated_at",
-      "period_end"
+      "period_end",
+      "due_date"
     ],
     "taxrule": [
       "id",
@@ -40180,7 +41643,8 @@
       "id",
       "name",
       "created_at",
-      "updated_at"
+      "updated_at",
+      "work_date"
     ],
     "tipentry": [
       "id",
@@ -40256,7 +41720,17 @@
       "id",
       "name",
       "created_at",
-      "updated_at"
+      "updated_at",
+      "end_date"
+    ],
+    "vendoritem": [
+      "id",
+      "name",
+      "created_at",
+      "updated_at",
+      "unit_price",
+      "min_quantity",
+      "valid_from"
     ],
     "vendorquotation": [
       "id",
@@ -40328,6 +41802,8 @@
     "getActiveKitchenTickets",
     "getBalanceSheet",
     "getBankReconciliation",
+    "getBankSignOff",
+    "getBatchTrace",
     "getBillMatching",
     "getBudgetVsActual",
     "getCOGSReport",
@@ -40346,6 +41822,7 @@
     "getInventoryHubStats",
     "getInventoryValuation",
     "getInvoiceMetrics",
+    "getJournalSchedules",
     "getKPIMetrics",
     "getLeaveReviewDetails",
     "getLedgerAnomalies",
@@ -40361,6 +41838,7 @@
     "getMyShifts",
     "getMyTraining",
     "getOpenItems",
+    "getOpeningBalances",
     "getOrderPromising",
     "getPayrollBankFile",
     "getPayrollYearSummary",
@@ -40393,10 +41871,12 @@
     "getSaleTaxRates",
     "getSalesAnalytics",
     "getSalesOrderMetrics",
+    "getSellableTracking",
     "getSessions",
     "getSetupAdminEligibility",
     "getShopDashboard",
     "getShopSetupStatus",
+    "getStockValueAsOf",
     "getSubledgerReconciliation",
     "getSupplierPrices",
     "getSystemHealth",
@@ -40406,6 +41886,7 @@
     "getTopProducts",
     "getTransactionReport",
     "getTrialBalance",
+    "getUnsettledCardSales",
     "getUser",
     "getUserCompanies",
     "getUserRoles",
@@ -40415,6 +41896,7 @@
     "getWebhookLogs",
     "getWorkflowSettingsInfo",
     "listAssignableMembers",
+    "listBatchStock",
     "listCompanyUserSessions",
     "listDashboardTemplates",
     "listDeadLetterLogs",

@@ -633,6 +633,10 @@
   },
   {
     "method": "POST",
+    "pattern": "/api/v1/public/pos/sessions/clock"
+  },
+  {
+    "method": "POST",
     "pattern": "/api/v1/public/public-settings"
   },
   {

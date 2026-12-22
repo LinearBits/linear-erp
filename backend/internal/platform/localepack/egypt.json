@@ -241,6 +241,15 @@
       "parent": null
     },
     {
+      "code": "2210",
+      "nameEn": "VAT Due on Filed Returns",
+      "nameAr": "ضريبة القيمة المضافة المستحقة عن الإقرارات المقدمة",
+      "type": "liability",
+      "subtype": "tax_settlement",
+      "system": true,
+      "parent": null
+    },
+    {
       "code": "2300",
       "nameEn": "Unearned Revenue",
       "nameAr": "إيرادات مقدمة",
@@ -665,6 +674,10 @@
     {
       "symbol": "sales_tax_payable",
       "code": "2200"
+    },
+    {
+      "symbol": "tax_settlement",
+      "code": "2210"
     },
     {
       "symbol": "deferred_revenue",

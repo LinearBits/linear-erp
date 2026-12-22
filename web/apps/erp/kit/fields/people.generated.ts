@@ -18,6 +18,8 @@ const fields: ErpSuiteFields = {
       'number',
       'employee_id',
       'work_date',
+      'clock_in_source',
+      'clock_out_source',
     ],
     benefitenrollment: [
       'id',

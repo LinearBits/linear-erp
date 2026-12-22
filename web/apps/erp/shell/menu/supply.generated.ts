@@ -113,6 +113,15 @@ const menus: readonly ErpModuleMenu[] = [
         allowCreate: true,
       },
       {
+        id: 'supplier-prices',
+        title: 'Supplier prices',
+        description:
+          'What each supplier charges. New order lines take the price for their quantity and day.',
+        noun: 'Supplier price',
+        resource: 'purchaseorder',
+        allowCreate: true,
+      },
+      {
         id: 'rfqs',
         title: 'Requests for quotation',
         description:
@@ -175,6 +184,7 @@ const menus: readonly ErpModuleMenu[] = [
         icon: ClipboardCheck,
       },
       { path: 'expiry', title: 'Expiry', permission: 'batch:view', icon: CalendarClock },
+      { path: 'batch-trace', title: 'Trace a batch', permission: 'batch:view', icon: Boxes },
       {
         path: 'serial-trace',
         title: 'Trace a serial number',
@@ -295,7 +305,7 @@ const menus: readonly ErpModuleMenu[] = [
         id: 'batches',
         title: 'Batches',
         description:
-          'Lots recorded by goods receipts, with what is left and when they expire. Only the expiry date is edited here.',
+          'Lots recorded by goods receipts, with what is left and when they expire. Trace one to see who sent it and who received it.',
         noun: 'Batch',
         resource: 'batch',
       },

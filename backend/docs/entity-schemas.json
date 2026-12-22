@@ -217,6 +217,7 @@
         "price": {
           "type": "number"
         },
+        "raw_payload": {},
         "sale_id": {
           "type": "string"
         },
@@ -510,8 +511,22 @@
           "format": "date-time",
           "type": "string"
         },
+        "clock_in_register_id": {
+          "type": "string",
+          "x-ref-entity": "register"
+        },
+        "clock_in_source": {
+          "type": "string"
+        },
         "clock_out": {
           "format": "date-time",
+          "type": "string"
+        },
+        "clock_out_register_id": {
+          "type": "string",
+          "x-ref-entity": "register"
+        },
+        "clock_out_source": {
           "type": "string"
         },
         "company_id": {
@@ -919,6 +934,167 @@
       ],
       "type": "object"
     },
+    "Entity_Bankrule": {
+      "description": "Entity record for bankrule",
+      "properties": {
+        "account_id": {
+          "type": "string",
+          "x-ref-entity": "account"
+        },
+        "company_id": {
+          "type": "string",
+          "x-ref-entity": "company"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "created_by": {
+          "type": "string"
+        },
+        "created_by_id": {
+          "type": "string"
+        },
+        "deleted_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "direction": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "is_active": {
+          "type": "boolean"
+        },
+        "match_text": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "raw_payload": {},
+        "target_account_id": {
+          "type": "string",
+          "x-ref-entity": "account"
+        },
+        "tenant_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "version": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "match_text",
+        "target_account_id"
+      ],
+      "type": "object"
+    },
+    "Entity_Banksignoff": {
+      "description": "Entity record for banksignoff",
+      "properties": {
+        "account_id": {
+          "type": "string",
+          "x-ref-entity": "account"
+        },
+        "book_balance": {
+          "type": "number"
+        },
+        "closing_balance": {
+          "type": "number"
+        },
+        "company_id": {
+          "type": "string",
+          "x-ref-entity": "company"
+        },
+        "completed_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "completed_by_id": {
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "earlier_ledger_ids": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "opening_balance": {
+          "type": "number"
+        },
+        "outstanding": {},
+        "outstanding_total": {
+          "type": "number"
+        },
+        "period_start": {
+          "format": "date",
+          "type": "string"
+        },
+        "reopen_reason": {
+          "type": "string"
+        },
+        "reopened_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "reopened_by_id": {
+          "type": "string"
+        },
+        "statement_date": {
+          "format": "date",
+          "type": "string"
+        },
+        "statement_lines": {
+          "type": "integer"
+        },
+        "statement_total": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string"
+        },
+        "tenant_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "account_id",
+        "period_start",
+        "statement_date",
+        "opening_balance",
+        "closing_balance",
+        "statement_total",
+        "book_balance",
+        "outstanding_total"
+      ],
+      "type": "object"
+    },
     "Entity_Batch": {
       "description": "Entity record for batch",
       "properties": {
@@ -972,7 +1148,8 @@
           "default": "active",
           "enum": [
             "active",
-            "depleted"
+            "depleted",
+            "on_hold"
           ],
           "type": "string"
         },
@@ -3492,6 +3669,7 @@
         "plan_name": {
           "type": "string"
         },
+        "raw_payload": {},
         "started_at": {
           "format": "date-time",
           "type": "string"
@@ -4278,6 +4456,12 @@
         "address": {
           "type": "string"
         },
+        "allowed_register_ids": {
+          "type": "string"
+        },
+        "allowed_warehouse_ids": {
+          "type": "string"
+        },
         "archive_reason": {
           "type": "string"
         },
@@ -5062,6 +5246,15 @@
           ],
           "type": "string"
         },
+        "supplier_id": {
+          "type": "string"
+        },
+        "supplier_name": {
+          "type": "string"
+        },
+        "tax_amount": {
+          "type": "number"
+        },
         "tenant_id": {
           "format": "uuid",
           "type": "string",
@@ -5231,6 +5424,12 @@
           "type": "string"
         },
         "raw_payload": {},
+        "source_invoice_id": {
+          "type": "string"
+        },
+        "source_invoice_line": {
+          "type": "integer"
+        },
         "status": {
           "default": "draft",
           "enum": [
@@ -5255,7 +5454,10 @@
         }
       },
       "required": [
-        "id"
+        "id",
+        "asset_code",
+        "name",
+        "category"
       ],
       "type": "object"
     },
@@ -5504,6 +5706,109 @@
         "period_start",
         "period_end",
         "product_id"
+      ],
+      "type": "object"
+    },
+    "Entity_Fundtransfer": {
+      "description": "Entity record for fundtransfer",
+      "properties": {
+        "amount": {
+          "type": "number"
+        },
+        "company_id": {
+          "type": "string",
+          "x-ref-entity": "company"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "created_by_id": {
+          "type": "string"
+        },
+        "currency": {
+          "type": "string"
+        },
+        "fee_account_id": {
+          "type": "string",
+          "x-ref-entity": "account"
+        },
+        "fee_amount": {
+          "type": "number"
+        },
+        "from_account_id": {
+          "type": "string",
+          "x-ref-entity": "account"
+        },
+        "id": {
+          "type": "string"
+        },
+        "journal_id": {
+          "type": "string",
+          "x-ref-entity": "journalentry"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "received_amount": {
+          "type": "number"
+        },
+        "received_currency": {
+          "type": "string"
+        },
+        "reference": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "tenant_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "to_account_id": {
+          "type": "string",
+          "x-ref-entity": "account"
+        },
+        "transfer_date": {
+          "format": "date",
+          "type": "string"
+        },
+        "transfer_number": {
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "void_journal_id": {
+          "type": "string",
+          "x-ref-entity": "journalentry"
+        },
+        "void_reason": {
+          "type": "string"
+        },
+        "voided_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "voided_by_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "transfer_number",
+        "transfer_date",
+        "from_account_id",
+        "to_account_id",
+        "amount",
+        "currency",
+        "received_amount",
+        "received_currency"
       ],
       "type": "object"
     },
@@ -6107,6 +6412,9 @@
         "invoice_type": {
           "type": "string"
         },
+        "is_opening": {
+          "type": "boolean"
+        },
         "is_sample": {
           "type": "boolean"
         },
@@ -6120,6 +6428,10 @@
         "items": {},
         "notes": {
           "type": "string"
+        },
+        "opening_balance_id": {
+          "type": "string",
+          "x-ref-entity": "openingbalance"
         },
         "paid_at": {
           "format": "date-time",
@@ -6585,6 +6897,10 @@
     "Entity_Journalentry": {
       "description": "Entity record for journalentry",
       "properties": {
+        "auto_reverse_on": {
+          "format": "date",
+          "type": "string"
+        },
         "company_id": {
           "type": "string",
           "x-ref-entity": "company"
@@ -6649,12 +6965,18 @@
           "type": "string"
         },
         "raw_payload": {},
+        "recurring_auto_post": {
+          "type": "boolean"
+        },
         "recurring_end_date": {
           "format": "date",
           "type": "string"
         },
         "recurring_frequency": {
           "type": "string"
+        },
+        "recurring_last_amount": {
+          "type": "number"
         },
         "recurring_next_date": {
           "format": "date",
@@ -6674,6 +6996,9 @@
           "type": "string"
         },
         "reference_type": {
+          "type": "string"
+        },
+        "schedule_problem": {
           "type": "string"
         },
         "status": {
@@ -6780,6 +7105,9 @@
         "archived_by_id": {
           "type": "string"
         },
+        "bill_reference": {
+          "type": "string"
+        },
         "company_id": {
           "type": "string",
           "x-ref-entity": "company"
@@ -6803,6 +7131,16 @@
           "type": "string"
         },
         "raw_payload": {},
+        "reversal_reason": {
+          "type": "string"
+        },
+        "reversed_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "reversed_by_id": {
+          "type": "string"
+        },
         "status": {
           "type": "string"
         },
@@ -7854,6 +8192,75 @@
       ],
       "type": "object"
     },
+    "Entity_Openingbalance": {
+      "description": "Entity record for openingbalance",
+      "properties": {
+        "company_id": {
+          "type": "string",
+          "x-ref-entity": "company"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "created_by_id": {
+          "type": "string"
+        },
+        "cutover_date": {
+          "format": "date",
+          "type": "string"
+        },
+        "documents": {},
+        "id": {
+          "type": "string"
+        },
+        "journal_id": {
+          "type": "string",
+          "x-ref-entity": "journalentry"
+        },
+        "lines": {},
+        "posted_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "posted_by_id": {
+          "type": "string"
+        },
+        "reversal_journal_id": {
+          "type": "string",
+          "x-ref-entity": "journalentry"
+        },
+        "reverse_reason": {
+          "type": "string"
+        },
+        "reversed_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "reversed_by_id": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string"
+        },
+        "tenant_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "cutover_date"
+      ],
+      "type": "object"
+    },
     "Entity_Package": {
       "description": "Entity record for package",
       "properties": {
@@ -8104,6 +8511,9 @@
         },
         "paid_at": {
           "format": "date-time",
+          "type": "string"
+        },
+        "payment_account_id": {
           "type": "string"
         },
         "payment_method": {
@@ -9028,6 +9438,9 @@
           "type": "string"
         },
         "notes": {
+          "type": "string"
+        },
+        "order_type": {
           "type": "string"
         },
         "ready_at": {
@@ -10433,6 +10846,9 @@
         "received_quantity": {
           "type": "number"
         },
+        "supplier_sku": {
+          "type": "string"
+        },
         "tax_amount": {
           "type": "number"
         },
@@ -11386,6 +11802,7 @@
         "priority": {
           "type": "string"
         },
+        "raw_payload": {},
         "reason": {
           "type": "string"
         },
@@ -11796,6 +12213,9 @@
         },
         "items": {},
         "notes": {
+          "type": "string"
+        },
+        "order_type": {
           "type": "string"
         },
         "payment_method": {
@@ -12309,6 +12729,9 @@
           "type": "string"
         },
         "id": {
+          "type": "string"
+        },
+        "invoice_id": {
           "type": "string"
         },
         "notes": {
@@ -13531,6 +13954,7 @@
         "priority": {
           "type": "string"
         },
+        "raw_payload": {},
         "resolution": {
           "type": "string"
         },
@@ -14055,9 +14479,108 @@
       ],
       "type": "object"
     },
+    "Entity_Taxpayment": {
+      "description": "Entity record for taxpayment",
+      "properties": {
+        "amount": {
+          "type": "number"
+        },
+        "company_id": {
+          "type": "string",
+          "x-ref-entity": "company"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "created_by_id": {
+          "type": "string"
+        },
+        "direction": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "journal_id": {
+          "type": "string",
+          "x-ref-entity": "journalentry"
+        },
+        "payment_account_id": {
+          "type": "string",
+          "x-ref-entity": "account"
+        },
+        "payment_date": {
+          "format": "date",
+          "type": "string"
+        },
+        "reference": {
+          "type": "string"
+        },
+        "reversal_journal_id": {
+          "type": "string",
+          "x-ref-entity": "journalentry"
+        },
+        "reverse_reason": {
+          "type": "string"
+        },
+        "reversed_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "reversed_by_id": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "tax_report_id": {
+          "type": "string",
+          "x-ref-entity": "taxreport"
+        },
+        "tenant_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "tax_report_id",
+        "direction",
+        "amount",
+        "payment_date",
+        "payment_account_id",
+        "reference",
+        "journal_id"
+      ],
+      "type": "object"
+    },
     "Entity_Taxreport": {
       "description": "Entity record for taxreport",
       "properties": {
+        "adjustment_input_tax": {
+          "type": "number"
+        },
+        "adjustment_output_tax": {
+          "type": "number"
+        },
+        "amount_due": {
+          "type": "number"
+        },
+        "amount_paid": {
+          "type": "number"
+        },
+        "approved_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "approved_by_id": {
+          "type": "string"
+        },
         "archive_reason": {
           "type": "string"
         },
@@ -14083,11 +14606,25 @@
           "format": "date-time",
           "type": "string"
         },
+        "due_date": {
+          "format": "date",
+          "type": "string"
+        },
         "id": {
           "type": "string"
         },
+        "input_tax_due": {
+          "type": "number"
+        },
         "net_tax": {
           "type": "number"
+        },
+        "output_tax_due": {
+          "type": "number"
+        },
+        "paid_at": {
+          "format": "date-time",
+          "type": "string"
         },
         "period_end": {
           "format": "date-time",
@@ -14098,13 +14635,35 @@
           "type": "string"
         },
         "raw_payload": {},
+        "reopen_reason": {
+          "type": "string"
+        },
         "report_code": {
           "type": "string"
         },
         "report_type": {
           "type": "string"
         },
+        "settlement_account_id": {
+          "type": "string",
+          "x-ref-entity": "account"
+        },
+        "settlement_date": {
+          "format": "date",
+          "type": "string"
+        },
+        "settlement_journal_id": {
+          "type": "string",
+          "x-ref-entity": "journalentry"
+        },
         "status": {
+          "type": "string"
+        },
+        "submitted_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "submitted_by_id": {
           "type": "string"
         },
         "tax_collected": {
@@ -14120,6 +14679,9 @@
           "format": "uuid",
           "type": "string",
           "x-ref-entity": "tenant"
+        },
+        "times_filed": {
+          "type": "integer"
         },
         "total_purchases": {
           "type": "number"
@@ -14456,6 +15018,9 @@
         "archived_at": {
           "format": "date-time",
           "type": "string"
+        },
+        "audit_retention_days": {
+          "type": "integer"
         },
         "code": {
           "type": "string"
@@ -14900,6 +15465,7 @@
         "rating": {
           "type": "integer"
         },
+        "raw_payload": {},
         "reference": {
           "type": "string"
         },
@@ -15322,6 +15888,7 @@
           "format": "date",
           "type": "string"
         },
+        "raw_payload": {},
         "rejection_reason": {
           "type": "string"
         },
@@ -16198,6 +16765,9 @@
           "type": "string"
         },
         "pos_config": {},
+        "pos_only": {
+          "type": "boolean"
+        },
         "pos_pin_hash": {
           "type": "string"
         },
@@ -16494,6 +17064,9 @@
     "Entity_Vendor": {
       "description": "Entity record for vendor",
       "properties": {
+        "address": {
+          "type": "string"
+        },
         "archived": {
           "type": "boolean"
         },
@@ -16504,11 +17077,23 @@
         "archived_by_id": {
           "type": "string"
         },
+        "bank_account_number": {
+          "type": "string"
+        },
+        "bank_name": {
+          "type": "string"
+        },
+        "city": {
+          "type": "string"
+        },
         "company_id": {
           "type": "string",
           "x-ref-entity": "company"
         },
         "contact_name": {
+          "type": "string"
+        },
+        "country": {
           "type": "string"
         },
         "created_at": {
@@ -16530,6 +17115,9 @@
         "email": {
           "type": "string"
         },
+        "iban": {
+          "type": "string"
+        },
         "id": {
           "type": "string"
         },
@@ -16542,6 +17130,9 @@
         "phone": {
           "type": "string"
         },
+        "registration_number": {
+          "type": "string"
+        },
         "status": {
           "default": "active",
           "enum": [
@@ -16551,6 +17142,15 @@
             "pending",
             "suspended"
           ],
+          "type": "string"
+        },
+        "swift": {
+          "type": "string"
+        },
+        "tax_id": {
+          "type": "string"
+        },
+        "tax_treatment": {
           "type": "string"
         },
         "tenant_id": {
@@ -16682,6 +17282,82 @@
       "required": [
         "id",
         "name"
+      ],
+      "type": "object"
+    },
+    "Entity_Vendoritem": {
+      "description": "Entity record for vendoritem",
+      "properties": {
+        "company_id": {
+          "type": "string",
+          "x-ref-entity": "company"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "created_by_id": {
+          "type": "string"
+        },
+        "currency": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "lead_time_days": {
+          "type": "integer"
+        },
+        "min_quantity": {
+          "type": "number"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "product_id": {
+          "type": "string",
+          "x-ref-entity": "product"
+        },
+        "product_variant_id": {
+          "type": "string",
+          "x-ref-entity": "productvariant"
+        },
+        "supplier_sku": {
+          "type": "string"
+        },
+        "tenant_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "unit_price": {
+          "type": "number"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "updated_by_id": {
+          "type": "string"
+        },
+        "valid_from": {
+          "format": "date",
+          "type": "string"
+        },
+        "valid_to": {
+          "format": "date",
+          "type": "string"
+        },
+        "vendor_id": {
+          "type": "string",
+          "x-ref-entity": "vendor"
+        }
+      },
+      "required": [
+        "id",
+        "vendor_id",
+        "product_id",
+        "unit_price",
+        "currency"
       ],
       "type": "object"
     },
