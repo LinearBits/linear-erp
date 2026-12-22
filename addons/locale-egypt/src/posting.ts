@@ -34,6 +34,7 @@ const rows: readonly (readonly [symbol: string, code: AccountCode])[] = [
   ['customer_credit_liability', '2360'],
   ['opening_balance_equity', '3900'],
   ['sales_revenue', '4000'],
+  ['service_charge_revenue', '4000'],
   ['sales_returns', '4300'],
   ['gift_card_breakage', '4950'],
   ['cost_of_goods_sold', '5000'],

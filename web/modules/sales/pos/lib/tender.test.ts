@@ -266,6 +266,40 @@ describe('POS split tender', () => {
     ).toEqual(['Type the wallet’s transaction number.']);
   });
 
+  it('sends the order type, and the service charge apart from the goods', () => {
+    const line: CartLine = { key: 'p1:', productId: 'p1', name: 'Soup', quantity: 1, tax: null };
+    const totals = cartTotals([{ quantity: 1, unitPrice: 20, taxRate: 0 }], null, {
+      decimals: 2,
+      pricesIncludeTax: false,
+      serviceCharge: { pct: 10, taxRate: 0 },
+    });
+    const tenders: TenderEntry[] = [{ id: 'k', method: 'cash', amount: 22 }];
+    const request = (orderType?: 'dine_in' | 'takeaway') =>
+      buildCheckoutPayload({
+        session: { id: 's1', register_id: 'r1' },
+        customer: null,
+        lines: [{ line, unitPrice: 20 }],
+        totals: orderType === 'takeaway' ? { ...totals, serviceCharge: undefined } : totals,
+        currency: 'USD',
+        decimals: 2,
+        tenders,
+        summary: summarizeTenders(totals.total, tenders, 2, usd),
+        orderType,
+        formatAmount: usd,
+        idempotencyKey: 'k1',
+      });
+    expect(request('dine_in')).toMatchObject({
+      order_type: 'dine_in',
+      service_charge: 2,
+      subtotal: 20,
+      total: 22,
+    });
+    expect(request('dine_in')['items']).toHaveLength(1);
+    expect(request('takeaway')).toMatchObject({ order_type: 'takeaway' });
+    expect(request('takeaway')).not.toHaveProperty('service_charge');
+    expect(request()).not.toHaveProperty('order_type');
+  });
+
   it('prints the kept reference beside its payment', () => {
     const payments = [
       { status: 'completed', payment_method: 'check', amount: 15 },

@@ -1,5 +1,6 @@
 import type { ErpRecord } from '@erp/kit/entity';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
+import type { OrderType } from './tableService';
 
 export type KitchenCourse = 'drinks' | 'starter' | 'main' | 'dessert' | 'other';
 export type KitchenTicketStatus = 'new' | 'in_prep' | 'ready' | 'served' | 'cancelled';
@@ -46,6 +47,7 @@ export interface KitchenTicketRecord {
   readonly session_id?: string | undefined;
   readonly table_layout_id?: string | undefined;
   readonly table_label: string;
+  readonly order_type?: OrderType | null | undefined;
   readonly guest_count: number;
   readonly course: KitchenCourse;
   readonly status: KitchenTicketStatus;
@@ -143,6 +145,7 @@ export async function fireKitchenTicket(input: {
   readonly guestCount?: number | undefined;
   readonly course?: KitchenCourse | undefined;
   readonly station?: string | undefined;
+  readonly orderType?: OrderType | undefined;
   readonly notes?: string | undefined;
   readonly firedByName?: string | undefined;
   readonly items: readonly {
@@ -170,6 +173,7 @@ export async function fireKitchenTicket(input: {
       ...(input.guestCount ? { guest_count: input.guestCount } : {}),
       ...(input.course ? { course: input.course } : {}),
       ...(input.station ? { station: input.station } : {}),
+      ...(input.orderType ? { order_type: input.orderType } : {}),
       ...(input.notes ? { notes: input.notes } : {}),
       ...(input.firedByName ? { fired_by_name: input.firedByName } : {}),
       items: input.items,

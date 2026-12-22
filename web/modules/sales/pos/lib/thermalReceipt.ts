@@ -3,6 +3,7 @@ import type { EscPosReceiptData } from './hardware/receiptTemplate';
 import { measuredUnit } from './measured';
 import { taxIsIncluded, type SaleReceipt } from './receiptTypes';
 import { receiptLines, saleTip } from './salesLedger';
+import { parseOrderType } from './tableService';
 
 /** What a receipt prints, from the booked sale or from what the till itself just rang up. */
 export function buildStructuredThermalData(input: {
@@ -42,6 +43,7 @@ export function buildStructuredThermalData(input: {
       unit: l.unit,
       unitPrice: l.unitPrice,
       total: l.amount,
+      serviceCharge: l.serviceCharge,
     }));
     const change = Number(saleRecord['change_given']) || 0;
     const tip = saleTip(saleRecord);
@@ -60,6 +62,7 @@ export function buildStructuredThermalData(input: {
         timestampIso: typeof when === 'string' ? when : nowIso,
         cashier: String(saleRecord['cashier_name'] ?? '').trim() || undefined,
         customer: String(saleRecord['customer_name'] ?? '').trim() || undefined,
+        orderType: parseOrderType(saleRecord['order_type']),
       },
       items,
       totals: {
@@ -89,6 +92,7 @@ export function buildStructuredThermalData(input: {
         time: timeStr,
         timestampIso: nowIso,
         customer: receiptData.customer,
+        orderType: receiptData.orderType,
       },
       items: receiptData.lines.map((l) => ({
         name: l.name,
@@ -96,6 +100,7 @@ export function buildStructuredThermalData(input: {
         unit: measuredUnit(l.unit)?.id,
         unitPrice: l.quantity > 0 ? l.amount / l.quantity : l.amount,
         total: l.amount,
+        serviceCharge: l.serviceCharge,
       })),
       totals: {
         subtotal: receiptData.subtotal,

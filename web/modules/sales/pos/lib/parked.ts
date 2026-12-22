@@ -2,6 +2,7 @@ import type { TaxSettings } from './checkout';
 import type { CartDiscount, CartLine, CartModifier, GiftCardSale, LineDiscount } from './cart';
 import { GIFT_CARD_PRODUCT_ID, GIFT_CARD_TAX, normalizeCardNumber } from './giftCardSale';
 import { measuredUnit } from './measured';
+import { parseOrderType, type OrderType } from './tableService';
 
 /**
  * Parked carts (linear-erp terminal "hold / recall"): a cart put aside on one
@@ -48,6 +49,8 @@ export interface ParkedCart {
   readonly table?: ParkedTable | undefined;
   /** Kitchen tickets already fired for this order, settled when it is paid. */
   readonly ticketIds?: readonly string[] | undefined;
+  /** Dine in, takeaway or delivery, on a till that serves tables. */
+  readonly orderType?: OrderType | undefined;
   readonly server?:
     | {
         readonly state: 'pending' | 'confirmed';
@@ -214,7 +217,7 @@ function parseExchangeCredit(raw: unknown): ParkedExchangeCredit | undefined {
  */
 export function parkedOrderContext(
   raw: unknown,
-): Pick<ParkedCart, 'couponCode' | 'exchangeCredit' | 'table' | 'ticketIds'> {
+): Pick<ParkedCart, 'couponCode' | 'exchangeCredit' | 'table' | 'ticketIds' | 'orderType'> {
   if (!raw || typeof raw !== 'object') return {};
   const row = raw as Readonly<Record<string, unknown>>;
   const couponCode = text(row['couponCode']).trim();
@@ -223,11 +226,13 @@ export function parkedOrderContext(
   const ticketIds = Array.isArray(row['ticketIds'])
     ? row['ticketIds'].filter((id): id is string => typeof id === 'string' && id !== '')
     : [];
+  const orderType = parseOrderType(row['orderType']);
   return {
     ...(couponCode ? { couponCode } : {}),
     ...(exchangeCredit ? { exchangeCredit } : {}),
     ...(table ? { table } : {}),
     ...(ticketIds.length > 0 ? { ticketIds } : {}),
+    ...(orderType ? { orderType } : {}),
   };
 }
 

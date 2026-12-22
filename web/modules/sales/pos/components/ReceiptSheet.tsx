@@ -28,6 +28,7 @@ import { errorText } from '../lib/errors';
 import { lineQuantityLabel } from '../lib/measured';
 import { taxIsIncluded } from '../lib/receiptTypes';
 import { paymentDetailsOf, receiptLines, saleAgeCheck, saleTip } from '../lib/salesLedger';
+import { orderTypeLabel } from '../lib/tableService';
 import { paymentLabel, tenderReferences } from '../lib/tender';
 import { salesSurface } from '../surfaces';
 import { useFieldErrors } from './focusHelpers';
@@ -111,6 +112,9 @@ function Receipt({
     ['Date', formatDateTime(when) ? <Timestamp value={when} timeZone={zone} /> : '—'],
     ['Register', readLabelsOnly(registers).get(registerId) ?? '—'],
     ['Cashier', String(sale['cashier_name'] ?? '') || '—'],
+    ...(orderTypeLabel(sale['order_type'])
+      ? [['Order', orderTypeLabel(sale['order_type'])] as [string, ReactNode]]
+      : []),
     [
       'Customer',
       customerId ? (

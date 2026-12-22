@@ -60,6 +60,25 @@ describe('displayDraftOf', () => {
     expect(draft.received).toBeNull();
   });
 
+  it('lists the service charge, so the lines still add up', () => {
+    const charged = { ...totals, serviceCharge: { pct: 10, amount: 0.7, tax: 0 } };
+    const draft = displayDraftOf({
+      ...base,
+      receipt: null,
+      lines,
+      paying: false,
+      units,
+      totals: charged,
+    });
+    expect(draft.lines[2]).toEqual({
+      name: 'Service charge 10%',
+      quantity: 1,
+      unitPrice: null,
+      amount: 0.7,
+    });
+    expect(draft.subtotal).toBe(7.7);
+  });
+
   it('marks the payment step while the cashier takes payment', () => {
     expect(
       displayDraftOf({ ...base, receipt: null, lines, paying: true, units, totals }).phase,

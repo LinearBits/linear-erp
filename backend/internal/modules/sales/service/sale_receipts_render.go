@@ -66,6 +66,9 @@ func (s *DefaultService) saleReceiptContext(ctx context.Context, repo plugincaps
 	if issued.copyNumber > 0 {
 		document["copy_number"] = issued.copyNumber
 	}
+	if orderType := crud.Stringify(saleRow["order_type"]); orderType != "" {
+		document["order_type"] = labels["order_"+orderType]
+	}
 
 	templates, _, err := repo.List(ctx, "ReceiptTemplate", map[string]any{
 		"company_id": companyID, "is_default": true, "is_active": true, "__skip_total": true,
@@ -201,6 +204,10 @@ func (s *DefaultService) saleReceiptContext(ctx context.Context, repo plugincaps
 			}
 		}
 		name := snapshotItemName(item)
+		if item["is_service_charge"] == true {
+			// Stored as "Service charge 10%"; the wording follows the receipt's language.
+			name = conv.AsString(labels["service_charge"]) + strings.TrimPrefix(name, "Service charge")
+		}
 		if name == "" {
 			name = productNames[crud.Stringify(item["product_id"])]
 			if name == "" {

@@ -15,6 +15,7 @@ import { isGiftCardLine } from './giftCardSale';
 import { acceptedTenders, evaluateCartPromotions, loyaltyBalance } from './posApi';
 import { fetchPosInitData, resolvePosRegisterContext } from './posRegisterApi';
 import { tillAccount } from './tillMethods';
+import type { ServiceChargeRule } from './tableService';
 import { useRegisterStock } from './useRegisterStock';
 
 const NO_PRODUCTS: readonly string[] = [];
@@ -109,6 +110,7 @@ export function useTillPricing({
   lines,
   cartDiscount,
   couponCode = '',
+  serviceCharge = null,
   companyCurrency,
   shownProducts = NO_PRODUCTS,
 }: {
@@ -117,6 +119,8 @@ export function useTillPricing({
   readonly lines: readonly CartLine[];
   readonly cartDiscount: CartDiscount | null;
   readonly couponCode?: string | undefined;
+  /** What this order's type adds (`serviceChargeOn`). */
+  readonly serviceCharge?: ServiceChargeRule | null | undefined;
   readonly companyCurrency: string | undefined;
   /** The products on screen, whose stock is read along with the cart's. */
   readonly shownProducts?: readonly string[] | undefined;
@@ -217,6 +221,15 @@ export function useTillPricing({
   const currency = taxRates?.currency || companyCurrency || '';
   const decimals = currencyDecimals(currency);
   const exempt = customer.data?.['tax_exempt'] === true;
+  const chargePct = serviceCharge?.pct ?? 0;
+  const chargeTaxed = serviceCharge?.taxed === true;
+  const orderCharge = useMemo(
+    () =>
+      chargePct > 0 && taxRates
+        ? { pct: chargePct, taxRate: chargeTaxed ? lineTaxRate(null, taxRates, exempt) : 0 }
+        : null,
+    [chargePct, chargeTaxed, taxRates, exempt],
+  );
   const rawCredit = Number(customer.data?.['store_credit_balance'] ?? 0);
   const storeCreditBalance =
     customerId && Number.isFinite(rawCredit) && rawCredit > 0 ? rawCredit : 0;
@@ -401,10 +414,25 @@ export function useTillPricing({
         promotion: promoLines[i] ?? 0,
       })),
       cartDiscount,
-      { decimals, pricesIncludeTax: taxRates.pricesIncludeTax, promoDiscount },
+      {
+        decimals,
+        pricesIncludeTax: taxRates.pricesIncludeTax,
+        promoDiscount,
+        serviceCharge: orderCharge,
+      },
     );
     return { units: resolvedUnits.units, totals } as const;
-  }, [taxRates, resolvedUnits, lines, exempt, decimals, cartDiscount, promoDiscount, promoLines]);
+  }, [
+    taxRates,
+    resolvedUnits,
+    lines,
+    exempt,
+    decimals,
+    cartDiscount,
+    promoDiscount,
+    promoLines,
+    orderCharge,
+  ]);
   const totals = priced && 'totals' in priced ? priced.totals : null;
   const units = useMemo(() => (priced && 'units' in priced ? priced.units : []), [priced]);
 
@@ -460,6 +488,7 @@ export function useTillPricing({
           decimals,
           pricesIncludeTax: taxRates.pricesIncludeTax,
           promoDiscount: promoHolds ? promo.discount : 0,
+          serviceCharge: orderCharge,
         },
       ),
     };
@@ -473,6 +502,7 @@ export function useTillPricing({
     cartDiscount,
     customerId,
     trimmedCoupon,
+    orderCharge,
   ]);
   const appliedPromotions = promos.data?.appliedPromotions ?? [];
   const couponMatch = appliedPromotions.find((p) => p.coupon_code);

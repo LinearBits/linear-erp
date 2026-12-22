@@ -46,6 +46,8 @@ var receiptLabels = map[string]map[string]string{
 		"tender_loyalty": "Loyalty", "tender_exchange_credit": "Exchange credit",
 		"tender_mobile": "Mobile", "tender_bank_transfer": "Bank transfer",
 		"tender_mobile_payment": "Mobile wallet", "tender_check": "Cheque",
+		"order_type": "Order", "order_dine_in": "Dine in", "order_takeaway": "Takeaway", "order_delivery": "Delivery",
+		"service_charge": "Service charge",
 	},
 	"ar": {
 		"receipt": "إيصال", "tax_invoice": "فاتورة ضريبية", "copy": "نسخة", "voided": "ملغاة",
@@ -62,6 +64,8 @@ var receiptLabels = map[string]map[string]string{
 		"tender_mobile": "محفظة إلكترونية", "tender_bank_transfer": "تحويل بنكي",
 		"tender_mobile_payment": "محفظة إلكترونية", "tender_check": "شيك",
 		"tender_loyalty_points": "نقاط الولاء",
+		"order_type":            "نوع الطلب", "order_dine_in": "داخل المطعم", "order_takeaway": "سفري", "order_delivery": "توصيل",
+		"service_charge": "رسوم الخدمة",
 	},
 }
 
@@ -312,6 +316,7 @@ const StandardReceipt = `<!DOCTYPE html>
   <div class="receipt-row"><span>{{labels.invoice}}</span><span dir="ltr">{{document.number}}</span></div>
   <div class="receipt-row"><span>{{labels.date}}</span><span dir="ltr">{{formatDate document.date document.date_format}}</span></div>
   {{#unless document.hide_cashier}}{{#if document.cashier}}<div class="receipt-row"><span>{{labels.cashier}}</span><span>{{document.cashier}}</span></div>{{/if}}{{/unless}}
+  {{#if document.order_type}}<div class="receipt-row"><span>{{labels.order_type}}</span><span>{{document.order_type}}</span></div>{{/if}}
   {{#unless document.hide_customer}}{{#if party.name}}<div class="receipt-row"><span>{{labels.customer}}</span><span>{{party.name}}</span></div>{{/if}}
   {{#if party.tax_id}}<div class="receipt-row"><span>{{labels.customer_tax_id}}</span><span>{{party.tax_id}}</span></div>{{/if}}{{/unless}}
 </div>

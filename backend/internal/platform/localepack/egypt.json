@@ -687,6 +687,10 @@
       "code": "4000"
     },
     {
+      "symbol": "service_charge_revenue",
+      "code": "4000"
+    },
+    {
       "symbol": "sales_returns",
       "code": "4300"
     },

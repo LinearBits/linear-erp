@@ -15,13 +15,14 @@ import {
 import { Btn, chromeText, cn, EmptyState, Field, focusRing, TextInput } from '@linearbits/sdk/ui';
 import { countOf } from '@erp/kit/format';
 import { RefPicker } from '@erp/components/RefPicker';
-import { discountBadge, type CartDiscount, type CartLine, type CartTotals } from '../lib/cart';
+import type { CartDiscount, CartLine, CartTotals } from '../lib/cart';
 import type { PriceEstimate } from '../lib/useTillPricing';
 import type { PadKey } from '../lib/keypad';
 import type { AppliedPromotionMatch } from '../lib/posApi';
 import { POINTS_NOT_REDEEMABLE, pointsRedeemable } from '../lib/tender';
 import { CustomerQuickCreateSheet } from './CustomerQuickCreateSheet';
 import { GiftCardCartLine } from './GiftCardSale';
+import { OrderFigures } from './OrderFigures';
 import { OrderLine, type LineEdit } from './OrderLine';
 import { OrderPay, type PayWith } from './OrderPay';
 import type { TillLoyalty } from './PaymentSheet';
@@ -65,15 +66,6 @@ function OrderAction({
       {icon}
       <span className="max-w-full truncate">{label}</span>
     </button>
-  );
-}
-
-function Figure({ label, value }: { readonly label: string; readonly value: string }) {
-  return (
-    <div className="flex items-baseline gap-1.5">
-      <dt className="text-ink3">{label}</dt>
-      <dd className="m-0 tabular-nums text-ink2">{value}</dd>
-    </div>
   );
 }
 
@@ -532,25 +524,12 @@ export function CartPanel({
             aria-busy={updating || !settled || undefined}
             className={cn((updating || !settled) && 'opacity-60')}
           >
-            <dl className={cn(chromeText.xs, 'm-0 flex flex-wrap gap-x-4 gap-y-0.5')}>
-              <Figure label="Subtotal" value={shown ? money(shown.subtotal) : '…'} />
-              {shown && shown.lineDiscounts > 0 && (
-                <Figure label="Line discounts" value={`−${money(shown.lineDiscounts)}`} />
-              )}
-              {shown && cartDiscount && shown.cartDiscount > 0 && (
-                <Figure
-                  label={`Discount ${cartDiscount.kind === 'percent' ? discountBadge(cartDiscount, money) : ''}`.trim()}
-                  value={`−${money(shown.cartDiscount)}`}
-                />
-              )}
-              {shown && (shown.promoDiscount ?? 0) > 0 && (
-                <Figure label="Promotions" value={`−${money(shown.promoDiscount ?? 0)}`} />
-              )}
-              <Figure
-                label={pricesIncludeTax ? 'Tax included' : 'Tax'}
-                value={shown ? money(shown.tax) : '…'}
-              />
-            </dl>
+            <OrderFigures
+              totals={shown}
+              cartDiscount={cartDiscount}
+              pricesIncludeTax={pricesIncludeTax}
+              money={money}
+            />
             <p className="m-0 flex items-baseline justify-between gap-3">
               <span className={cn(chromeText.title, 'text-ink')}>
                 Total

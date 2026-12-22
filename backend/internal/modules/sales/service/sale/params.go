@@ -67,8 +67,12 @@ type Params struct {
 	Notes       string
 	// VerifiedAge is the age the cashier checked the buyer to have; AgeCheck
 	// is what the sale records of it, set only when a product needs the check.
-	VerifiedAge   int
-	AgeCheck      *types.SaleAgeCheck
+	VerifiedAge int
+	AgeCheck    *types.SaleAgeCheck
+	// OrderType is dine_in, takeaway, delivery or empty; ServiceCharge is the
+	// charge the till took on it, checked by serviceChargeFor.
+	OrderType     string
+	ServiceCharge decimal.Decimal
 	AppliedPromos []byte
 	// LogicApplied are the published rules that decided the sale, recorded
 	// server-side while it is checked; never read from the request.

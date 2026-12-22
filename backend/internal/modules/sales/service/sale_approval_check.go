@@ -34,6 +34,9 @@ func (s *DefaultService) CheckSaleApproval(ctx context.Context, req types.Proces
 
 	// A token in the request would be spent; what is asked is what is needed.
 	req.DiscountApprovalToken = ""
+	// The service charge comes after the discount is decided and needs no
+	// approval; left out, asking never adds the company's service charge product.
+	req.OrderType, req.ServiceCharge = "", nil
 	p, ctx, err := s.parseSaleParams(ctx, req)
 	if err != nil {
 		return nil, err

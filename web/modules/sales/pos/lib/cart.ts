@@ -198,6 +198,10 @@ export interface CartTotals {
   readonly discount: number;
   /** What a cart discount can come off: the discountable lines after their own discounts. */
   readonly discountable?: number | undefined;
+  /** What an order at a table (or the types the company chose) adds, and the tax on it. */
+  readonly serviceCharge?:
+    | { readonly pct: number; readonly amount: number; readonly tax: number }
+    | undefined;
   readonly tax: number;
   readonly total: number;
 }
@@ -209,9 +213,15 @@ export function cartTotals(
     readonly decimals: number;
     readonly pricesIncludeTax: boolean;
     readonly promoDiscount?: number | undefined;
+    /** A percentage of the goods after every discount, gift card value left out (`serviceChargeFor`). */
+    readonly serviceCharge?: { readonly pct: number; readonly taxRate: number } | null | undefined;
   },
 ): CartTotals {
-  const { decimals, pricesIncludeTax, promoDiscount = 0 } = pricing;
+  const { decimals, pricesIncludeTax, promoDiscount = 0, serviceCharge } = pricing;
+  const taxOn = (net: number, rate: number) =>
+    rate > 0
+      ? roundMoney(Math.max(0, net * (rate / (pricesIncludeTax ? 100 + rate : 100))), decimals)
+      : 0;
   const gross = lines.map((line) =>
     toMinor(roundMoney(line.quantity * line.unitPrice, decimals), decimals),
   );
@@ -259,9 +269,7 @@ export function cartTotals(
   const out = lines.map((line, i) => {
     const netMinor = (gross[i] ?? 0) - (own[i] ?? 0) - (shares[i] ?? 0);
     const net = fromMinor(netMinor, decimals);
-    const base = pricesIncludeTax ? 100 + line.taxRate : 100;
-    const tax =
-      line.taxRate > 0 ? roundMoney(Math.max(0, net * (line.taxRate / base)), decimals) : 0;
+    const tax = taxOn(net, line.taxRate);
     taxMinor += toMinor(tax, decimals);
     return {
       gross: fromMinor(gross[i] ?? 0, decimals),
@@ -272,7 +280,15 @@ export function cartTotals(
     };
   });
   const discountMinor = ownMinor + orderDiscountMinor;
-  const totalMinor = subtotalMinor - discountMinor + (pricesIncludeTax ? 0 : taxMinor);
+  const goodsMinor = left - orderDiscountMinor;
+  const charge =
+    serviceCharge && serviceCharge.pct > 0
+      ? roundMoney((fromMinor(goodsMinor, decimals) * serviceCharge.pct) / 100, decimals)
+      : 0;
+  const chargeTax = taxOn(charge, serviceCharge?.taxRate ?? 0);
+  taxMinor += toMinor(chargeTax, decimals);
+  const totalMinor =
+    subtotalMinor - discountMinor + toMinor(charge, decimals) + (pricesIncludeTax ? 0 : taxMinor);
   return {
     lines: out,
     subtotal: fromMinor(subtotalMinor, decimals),
@@ -281,6 +297,9 @@ export function cartTotals(
     ...(promoMinor > 0 ? { promoDiscount: fromMinor(promoMinor, decimals) } : {}),
     discount: fromMinor(discountMinor, decimals),
     discountable: fromMinor(left, decimals),
+    ...(serviceCharge && charge > 0
+      ? { serviceCharge: { pct: serviceCharge.pct, amount: charge, tax: chargeTax } }
+      : {}),
     tax: fromMinor(taxMinor, decimals),
     total: fromMinor(totalMinor, decimals),
   };

@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/pkg/possettings"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -48,6 +49,7 @@ type posKitchenTicket struct {
 	SaleID        string  `json:"sale_id,omitempty"`
 	TableLayoutID string  `json:"table_layout_id,omitempty"`
 	TableLabel    string  `json:"table_label"`
+	OrderType     string  `json:"order_type,omitempty"`
 	GuestCount    int     `json:"guest_count"`
 	Course        string  `json:"course"`
 	Status        string  `json:"status"`
@@ -196,6 +198,7 @@ type FireKitchenTicketRequest struct {
 	SaleID        string                       `json:"sale_id,omitempty"`
 	TableLayoutID string                       `json:"table_layout_id,omitempty"`
 	TableLabel    string                       `json:"table_label,omitempty"`
+	OrderType     string                       `json:"order_type,omitempty"`
 	GuestCount    int                          `json:"guest_count,omitempty"`
 	Course        string                       `json:"course,omitempty"`
 	Station       string                       `json:"station,omitempty"`
@@ -235,6 +238,10 @@ func (s *DefaultService) FireKitchenTicket(ctx context.Context, req FireKitchenT
 	}
 	if !validKitchenCourses[course] {
 		return nil, apperr.Validation("course must be drinks, starter, main, dessert, or other")
+	}
+	orderType, ok := possettings.OrderType(req.OrderType)
+	if !ok {
+		return nil, apperr.Validation("order_type must be dine_in, takeaway or delivery")
 	}
 	station := strings.TrimSpace(req.Station)
 	if station == "" {
@@ -277,6 +284,9 @@ func (s *DefaultService) FireKitchenTicket(ctx context.Context, req FireKitchenT
 		"notes":         strings.TrimSpace(req.Notes),
 		"fired_by_name": strings.TrimSpace(req.FiredByName),
 		"fired_at":      now,
+	}
+	if orderType != "" {
+		ticketPayload["order_type"] = orderType
 	}
 	if registerID != "" {
 		ticketPayload["register_id"] = registerID

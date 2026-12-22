@@ -102,6 +102,12 @@ type Settings struct {
 	// Payments the till shows a button for. They never refuse a sale:
 	// checkout has always taken these tenders from API callers.
 	OfferMobilePayment, OfferBankTransfer, OfferCheck bool
+
+	// Tables and kitchen (hospitality.go). KitchenPaperNarrow says the kitchen
+	// printers on the network print on 58 mm paper instead of 80 mm.
+	KitchenPrinters    KitchenPrinters
+	KitchenPaperNarrow bool
+	ServiceCharge      ServiceCharge
 }
 
 // Defaults are what a company that never saved anything gets: today's
@@ -111,6 +117,7 @@ var Defaults = Settings{
 	ReturnWindowDays: 60, ReturnFeeFreeDays: 14, ReturnChangeOfMindFeePct: 15,
 	VoidPinAboveCashier: 500, VoidPinAboveSupervisor: 2000, PriceOverridePinAbove: 100,
 	AcceptCash: true, AcceptCard: true, AcceptStoreCredit: true, AcceptAccountCredit: true,
+	ServiceCharge: ServiceCharge{Taxed: true, DineIn: true},
 }
 
 // TenderAccepted reports whether the company takes a tender class
@@ -214,6 +221,9 @@ func (s *Settings) apply(key string, value any) {
 		if n, ok := Amount(value); ok && n <= 100 {
 			*dst = Percent{Value: n, Set: true}
 		}
+	}
+	if s.applyHospitality(key, value) {
+		return
 	}
 	switch key {
 	case KeyVarianceReasonThreshold:
@@ -365,6 +375,9 @@ func ValidateRow(category, key string, raw any) error {
 		return nil
 	}
 	value := JSONValue(raw)
+	if known, err := validateHospitality(strings.TrimSpace(key), value); known {
+		return err
+	}
 	switch strings.TrimSpace(key) {
 	case KeyVarianceReasonThreshold, KeyVarianceApprovalThreshold, KeyCashOutApprovalThreshold,
 		KeyOpeningFloatApprovalAbove:

@@ -65,8 +65,14 @@ type ProcessSaleRequest struct {
 	// IdempotencyKey is required: a retried checkout with the same key
 	// returns the first attempt's sale instead of ringing it up again.
 	IdempotencyKey string `json:"idempotency_key"`
-	TenantID       string `json:"tenant_id"`
-	CompanyID      string `json:"company_id"`
+	// OrderType is how a table-service order leaves the kitchen: dine_in,
+	// takeaway or delivery. ServiceCharge is the charge the till took on it,
+	// before tax is added; it is part of Total and must be the company's own
+	// (Settings → POS).
+	OrderType     string           `json:"order_type,omitempty"`
+	ServiceCharge *decimal.Decimal `json:"service_charge,omitempty"`
+	TenantID      string           `json:"tenant_id"`
+	CompanyID     string           `json:"company_id"`
 }
 
 // SalePaymentDetails are the tender references a sale records beside its
@@ -144,6 +150,9 @@ type ProcessSaleItem struct {
 	// AppointmentID charges a booking on the line: the sale bills it, so
 	// completing the booking raises no invoice.
 	AppointmentID string `json:"appointment_id,omitempty"`
+	// IsServiceCharge marks the line the server adds for the sale's service
+	// charge; a request never sends one.
+	IsServiceCharge bool `json:"is_service_charge,omitempty"`
 }
 
 // SaleLineTax is one tax rule's part of a sale line's tax.

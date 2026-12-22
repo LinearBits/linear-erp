@@ -92,6 +92,7 @@ export default function SellPage({
   const [clearKey, setClearKey] = useState(0);
   const [offlinePendingCount, setOfflinePendingCount] = useOfflinePending(registerId);
   const kitchen = useKitchenOrder({
+    enabled: hospitalityMode,
     session,
     registerId,
     lines,
@@ -105,6 +106,7 @@ export default function SellPage({
     lines,
     cartDiscount: order.discount,
     couponCode,
+    serviceCharge: kitchen.serviceCharge,
     companyCurrency,
     shownProducts,
   });
@@ -224,6 +226,7 @@ export default function SellPage({
     money,
     shortOfStock: sellsPastStock(lines, stockOf),
     verifiedAge: age.verifiedAge,
+    orderType: kitchen.orderType,
     kitchen: hospitalityMode ? kitchen.settlement : undefined,
     onCompleted: (saleId) => {
       recordSold(
@@ -235,6 +238,7 @@ export default function SellPage({
     onRefused: () => {
       prices.reload();
       rates.reload();
+      kitchen.reloadService();
       reloadPromotions();
     },
     onAgeNeeded: (productIds, minAge) => {
@@ -256,6 +260,7 @@ export default function SellPage({
       exchangeCredit,
       table: kitchen.table,
       ticketIds: kitchen.ticketIds,
+      orderType: kitchen.orderType,
     },
     // A failed payment that may have booked is not kept: a reload would offer the
     // cart again under a new idempotency key and could book it twice.
@@ -295,6 +300,7 @@ export default function SellPage({
       exchangeCredit,
       table: kitchen.table,
       ticketIds: kitchen.ticketIds,
+      orderType: kitchen.orderType,
     },
     onRestore: resumeCart,
     onClear: clearCart,

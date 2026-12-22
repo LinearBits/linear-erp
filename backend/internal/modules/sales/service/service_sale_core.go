@@ -111,7 +111,6 @@ func (s *DefaultService) parseSaleParams(
 	if !saleAmountIsFinite(req.TipAmount) || req.TipAmount.IsNegative() {
 		return saleParams{}, ctx, apperr.Validation("tip_amount must be a non-negative finite number")
 	}
-	Total := resolvedSaleTotal(Subtotal, Tax, Discount, req.Total)
 	Currency := saleCurrencyOrDefault(req.Currency)
 	PaymentMethod := strings.TrimSpace(req.PaymentMethod)
 	PaymentDetails, err := salePaymentDetails(req)
@@ -122,6 +121,20 @@ func (s *DefaultService) parseSaleParams(
 	SaleID := saleID(resolved.TenantID, resolved.CompanyID, req.IdempotencyKey)
 
 	Items := req.Items
+	if err := withoutServiceChargeLines(Items); err != nil {
+		return saleParams{}, ctx, err
+	}
+	OrderType, err := saleOrderType(req.OrderType)
+	if err != nil {
+		return saleParams{}, ctx, err
+	}
+	var ServiceCharge decimal.Decimal
+	if req.ServiceCharge != nil {
+		if ServiceCharge = *req.ServiceCharge; !saleAmountIsFinite(ServiceCharge) || ServiceCharge.IsNegative() {
+			return saleParams{}, ctx, apperr.Validation("service_charge must be a non-negative finite number")
+		}
+	}
+	Total := resolvedSaleTotal(Subtotal.Add(ServiceCharge), Tax, Discount, req.Total)
 
 	return saleParams{
 		SaleID:                SaleID,
@@ -151,6 +164,8 @@ func (s *DefaultService) parseSaleParams(
 		WarehouseID:           req.WarehouseID,
 		Notes:                 req.Notes,
 		VerifiedAge:           req.VerifiedAge,
+		OrderType:             OrderType,
+		ServiceCharge:         ServiceCharge,
 		AppliedPromos:         req.AppliedPromos,
 		CouponCode:            strings.TrimSpace(req.CouponCode),
 		CouponDiscount:        req.CouponDiscount,

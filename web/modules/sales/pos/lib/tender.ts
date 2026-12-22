@@ -4,6 +4,7 @@ import { roundMoney } from './checkout';
 import { fromMinor, lineNote, toMinor, type CartLine, type CartTotals } from './cart';
 import { giftCardSaleItem } from './giftCardSale';
 import type { AppliedPromotionMatch } from './posApi';
+import type { OrderType } from './tableService';
 
 /**
  * How a sale is paid, checked the way checkout settles it (sales
@@ -261,6 +262,8 @@ export function buildCheckoutPayload(input: {
   readonly notes?: string | undefined;
   /** The age the cashier checked the buyer to have, when a line needs it. */
   readonly verifiedAge?: number | undefined;
+  /** How the order is served, on a till that serves tables. */
+  readonly orderType?: OrderType | undefined;
   readonly formatAmount: (n: number) => string;
   readonly idempotencyKey: string;
 }): Record<string, unknown> {
@@ -377,6 +380,10 @@ export function buildCheckoutPayload(input: {
     payment_details: paymentDetails,
     ...(input.notes?.trim() ? { notes: input.notes.trim() } : {}),
     ...(input.verifiedAge ? { verified_age: input.verifiedAge } : {}),
+    ...(input.orderType ? { order_type: input.orderType } : {}),
+    ...(input.orderType && totals.serviceCharge
+      ? { service_charge: totals.serviceCharge.amount }
+      : {}),
     idempotency_key: input.idempotencyKey,
   };
 }

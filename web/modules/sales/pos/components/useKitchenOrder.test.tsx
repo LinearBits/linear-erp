@@ -9,9 +9,19 @@ const api = vi.hoisted(() => ({
   fire: vi.fn(),
   settle: vi.fn(),
   invalidate: vi.fn(),
+  print: vi.fn(),
+  service: { data: undefined as unknown, reload: vi.fn() },
 }));
 vi.mock('@linearbits/sdk/ui', () => ({ useToast: () => ({ push: api.toast }) }));
-vi.mock('@erp-platform/api/useErpResource', () => ({ invalidateErpResources: api.invalidate }));
+vi.mock('@erp-platform/api/useErpResource', () => ({
+  invalidateErpResources: api.invalidate,
+  useErpResource: (key: string | null) =>
+    key ? api.service : { data: undefined, reload: vi.fn() },
+}));
+vi.mock('../lib/hardware/kitchenTicket', async (actual) => ({
+  ...(await actual<typeof import('../lib/hardware/kitchenTicket')>()),
+  printKitchenTicket: api.print,
+}));
 vi.mock('../lib/posHospitalityApi', () => ({
   fireKitchenTicket: api.fire,
   settleKitchenTickets: api.settle,
@@ -27,11 +37,17 @@ const line = (key: string, quantity: number, firedQuantity?: number): CartLine =
   ...(firedQuantity !== undefined ? { firedQuantity } : {}),
 });
 
-function order(lines: readonly CartLine[]) {
+const service = {
+  serviceCharge: { pct: 12, taxed: true, orderTypes: ['dine_in'] },
+  kitchenPrinters: { grill: '192.168.1.60' },
+  kitchenColumns: 48,
+};
+
+function order(lines: readonly CartLine[], enabled = false) {
   const onFired = vi.fn();
   const hook = renderHook(
     (props: { lines: readonly CartLine[] }) =>
-      useKitchenOrder({ session, registerId: 'r1', lines: props.lines, onFired }),
+      useKitchenOrder({ enabled, session, registerId: 'r1', lines: props.lines, onFired }),
     { initialProps: { lines } },
   );
   return { ...hook, onFired };
@@ -42,8 +58,80 @@ beforeEach(() => {
   api.fire.mockReset();
   api.settle.mockReset();
   api.invalidate.mockReset();
+  api.print.mockReset();
+  api.service.data = service;
 });
 afterEach(cleanup);
+
+describe('the type of an order', () => {
+  it('is dine in at a table and takeaway without one, until the cashier says otherwise', () => {
+    const { result } = order([line('soup', 1)], true);
+    expect(result.current.orderType).toBe('takeaway');
+    expect(result.current.serviceCharge).toBeNull();
+    act(() => result.current.setTable({ label: 'Table 4', guestCount: 2 }));
+    expect(result.current.orderType).toBe('dine_in');
+    expect(result.current.serviceCharge).toEqual({ pct: 12, taxed: true });
+    act(() => result.current.setOrderType('delivery'));
+    expect(result.current.orderType).toBe('delivery');
+    expect(result.current.serviceCharge).toBeNull();
+    act(() => result.current.setTable(null));
+    expect(result.current.orderType).toBe('takeaway');
+    act(() => result.current.restore({ orderType: 'delivery' }));
+    expect(result.current.orderType).toBe('delivery');
+    act(() => result.current.restore());
+    expect(result.current.orderType).toBe('takeaway');
+  });
+
+  it('is not asked, charged or printed on a till that serves no tables', async () => {
+    api.fire.mockResolvedValue({ ticket: { id: 'kt-1' }, items: [] });
+    const { result } = order([line('soup', 1)]);
+    act(() => result.current.setTable({ label: 'Table 4', guestCount: 2 }));
+    expect(result.current.orderType).toBeUndefined();
+    expect(result.current.serviceCharge).toBeNull();
+    await act(() => result.current.fire());
+    expect(api.print).not.toHaveBeenCalled();
+  });
+
+  it('goes to the kitchen and onto its paper ticket, and a ticket that did not print is not fired again', async () => {
+    const ticket = { id: 'kt-1', ticket_number: 'K-7', station: 'grill', order_type: 'delivery' };
+    api.fire.mockResolvedValue({ ticket, items: [{ product_name: 'Steak', quantity: 2 }] });
+    api.print.mockRejectedValue(new Error('The printer does not answer.'));
+    const { result, onFired } = order([line('steak', 2)], true);
+    act(() => result.current.setOrderType('delivery'));
+    act(() => result.current.setStation('grill'));
+    await act(() => result.current.fire());
+    expect(api.fire).toHaveBeenCalledWith(
+      expect.objectContaining({ orderType: 'delivery', tableLabel: 'Delivery', station: 'grill' }),
+    );
+    expect(api.print).toHaveBeenCalledWith(
+      expect.objectContaining({
+        number: 'K-7',
+        station: 'grill',
+        orderType: 'Delivery',
+        items: [expect.objectContaining({ name: 'Steak', quantity: 2 })],
+      }),
+      service,
+    );
+    expect(onFired).toHaveBeenCalledTimes(1);
+    expect(result.current.ticketIds).toEqual(['kt-1']);
+    expect(api.toast).toHaveBeenCalledWith(
+      expect.stringMatching(/has ticket K-7, but it did not print: .*Print it again/),
+      'warn',
+    );
+  });
+
+  it('says the kitchen needs a connection when the order cannot be sent', async () => {
+    api.fire.mockRejectedValue(new TypeError('Failed to fetch'));
+    const { result, onFired } = order([line('soup', 1)], true);
+    await act(() => result.current.fire());
+    expect(api.toast).toHaveBeenCalledWith(
+      expect.stringMatching(/Kitchen tickets need a connection/),
+      'error',
+    );
+    expect(onFired).not.toHaveBeenCalled();
+    expect(api.print).not.toHaveBeenCalled();
+  });
+});
 
 describe('useKitchenOrder', () => {
   it('fires only unfired quantities to the table and reports exactly what the ticket carried', async () => {

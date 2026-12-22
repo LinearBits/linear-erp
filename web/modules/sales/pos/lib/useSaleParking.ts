@@ -19,6 +19,7 @@ import {
   listServerParkedOrders,
   markServerParkedOrderRecalled,
 } from './posRegisterApi';
+import type { OrderType } from './tableService';
 import { useParkedCarts } from './useTillDevice';
 
 interface SaleInHand {
@@ -31,6 +32,7 @@ interface SaleInHand {
   readonly exchangeCredit?: ParkedExchangeCredit | null | undefined;
   readonly table?: ParkedTable | null | undefined;
   readonly ticketIds?: readonly string[] | undefined;
+  readonly orderType?: OrderType | undefined;
 }
 
 export function useSaleParking({
@@ -79,6 +81,7 @@ export function useSaleParking({
     ...(sale.exchangeCredit ? { exchangeCredit: sale.exchangeCredit } : {}),
     ...(sale.table ? { table: sale.table } : {}),
     ...(sale.ticketIds && sale.ticketIds.length > 0 ? { ticketIds: sale.ticketIds } : {}),
+    ...(sale.orderType ? { orderType: sale.orderType } : {}),
   });
   const working = (value: boolean) => {
     busyRef.current = value;

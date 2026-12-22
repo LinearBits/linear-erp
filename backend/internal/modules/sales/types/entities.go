@@ -54,6 +54,8 @@ type Sale struct {
 	// AgeCheck is the check of the buyer's age, for a sale that needed one,
 	// persisted in raw_payload under "age_check".
 	AgeCheck *SaleAgeCheck `json:"age_check,omitempty" db:"-"`
+	// OrderType is dine_in, takeaway or delivery for a table-service order.
+	OrderType string `json:"order_type,omitempty" db:"order_type"`
 }
 
 // SaleAgeCheck is what a sale keeps of the buyer's age check: the age the

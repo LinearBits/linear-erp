@@ -148,6 +148,8 @@ interface ReceiptLine {
   readonly unitPrice: number;
   readonly amount: number;
   readonly discount: number;
+  /** The company's service charge, which checkout books as a line. */
+  readonly serviceCharge?: boolean | undefined;
 }
 
 /**
@@ -191,6 +193,7 @@ export function receiptLines(items: unknown, pricesIncludeTax = false): readonly
         unitPrice,
         amount,
         discount,
+        serviceCharge: item['is_service_charge'] === true || undefined,
       };
     });
 }

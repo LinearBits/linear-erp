@@ -11,7 +11,7 @@ import {
   type ApprovalNeed,
 } from '../lib/approval';
 import { itemsInCart, type CartDiscount, type CartLine, type CartTotals } from '../lib/cart';
-import { newIdempotencyKey } from '../lib/checkout';
+import { newIdempotencyKey, roundMoney } from '../lib/checkout';
 import { isGiftCardLine, issuedGiftCards, type IssuedGiftCard } from '../lib/giftCardSale';
 import { saleTickets } from '../lib/receiptTypes';
 import { printerManager } from '../lib/hardware/printerManager';
@@ -33,6 +33,7 @@ import {
   type TenderEntry,
   type TenderSummary,
 } from '../lib/tender';
+import { serviceChargeLabel, type OrderType } from '../lib/tableService';
 import { needsServerBalance } from '../lib/tillMethods';
 import { useHoldIdleLock } from '../lib/useIdleLock';
 import { useAttemptKey } from '../lib/usePos';
@@ -95,6 +96,7 @@ export function useCheckout({
   money,
   shortOfStock = false,
   verifiedAge = 0,
+  orderType,
   kitchen,
   onCompleted,
   onRefused,
@@ -119,6 +121,8 @@ export function useCheckout({
   readonly shortOfStock?: boolean | undefined;
   /** The age the cashier checked the buyer to have, when a line needs it. */
   readonly verifiedAge?: number | undefined;
+  /** How the order is served; none on a till that serves no tables. */
+  readonly orderType?: OrderType | undefined;
   /** A hospitality order's tickets and table, kept with a sale that is queued offline. */
   readonly kitchen?: KitchenSettlement | undefined;
   /** Invoked once a sale is booked on the server with its confirmed `saleId`. */
@@ -174,6 +178,7 @@ export function useCheckout({
           couponDiscount,
           notes,
           verifiedAge,
+          orderType,
           formatAmount: money,
           idempotencyKey: '',
         })
@@ -249,22 +254,36 @@ export function useCheckout({
     const taken = (): SaleReceipt => ({
       saleId: '',
       invoiceNumber: '',
-      subtotal: totals.subtotal,
+      subtotal: roundMoney(totals.subtotal + (totals.serviceCharge?.amount ?? 0), decimals),
       discount: totals.discount,
       tax: totals.tax,
       ...(tipAmount > 0 ? { tip: tipAmount } : {}),
       total: totals.total,
       tenders: tenderLines(entries),
       change: summary.change,
-      lines: lines.map((l, i) => ({
-        name:
-          l.modifiers && l.modifiers.length > 0
-            ? `${l.name} (${l.modifiers.map((m) => `+${m.name}`).join(', ')})`
-            : l.name,
-        quantity: l.quantity,
-        ...(l.unit ? { unit: l.unit } : {}),
-        amount: totals.lines[i]?.gross ?? 0,
-      })),
+      lines: [
+        ...lines.map((l, i) => ({
+          name:
+            l.modifiers && l.modifiers.length > 0
+              ? `${l.name} (${l.modifiers.map((m) => `+${m.name}`).join(', ')})`
+              : l.name,
+          quantity: l.quantity,
+          ...(l.unit ? { unit: l.unit } : {}),
+          amount: totals.lines[i]?.gross ?? 0,
+        })),
+        // The server books the charge as a line of its own, so the receipt lists it as one.
+        ...(totals.serviceCharge
+          ? [
+              {
+                name: serviceChargeLabel(totals.serviceCharge.pct),
+                quantity: 1,
+                serviceCharge: true,
+                amount: totals.serviceCharge.amount,
+              },
+            ]
+          : []),
+      ],
+      ...(orderType ? { orderType } : {}),
       customer: customerName || 'Walk-in customer',
       warnings: [],
     });
