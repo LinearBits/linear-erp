@@ -87,18 +87,18 @@ func TestReturnToSupplierTakesSerialsAndBatchesOutOfStock(t *testing.T) {
 	if res.Value != 23 {
 		t.Fatalf("returned value = %v, want 23", res.Value)
 	}
-	if len(store.moves) != 2 {
-		t.Fatalf("tracking moves = %+v, want the serial and the batch line only", store.moves)
+	if len(store.moves) != 1 {
+		t.Fatalf("tracking moves = %+v, want the serial line only", store.moves)
 	}
-	serial, batch := store.moves[0], store.moves[1]
+	serial := store.moves[0]
 	if serial.ProductID != "p-1" || serial.WarehouseID != "wh-1" || !slices.Equal(serial.SerialNumbers, []string{"S2"}) {
 		t.Fatalf("serial move = %+v", serial)
 	}
-	if batch.ProductID != "p-2" || batch.BatchNumber != "B1" || batch.Quantity != 3 || len(batch.SerialNumbers) != 0 {
-		t.Fatalf("batch move = %+v", batch)
-	}
-	if len(f.inv.items) != 3 || f.inv.items[0].Delta != -1 || f.inv.items[1].Delta != -3 {
+	if len(f.inv.items) != 3 || f.inv.items[0].Delta != -1 || f.inv.items[1].Delta != -3 || len(f.inv.items[0].Batches) != 0 {
 		t.Fatalf("stock items = %+v", f.inv.items)
+	}
+	if got := f.inv.items[1].Batches; len(got) != 1 || got[0].BatchNumber != "B1" || got[0].Quantity != 3 {
+		t.Fatalf("batch line = %+v, want 3 units of B1", got)
 	}
 }
 

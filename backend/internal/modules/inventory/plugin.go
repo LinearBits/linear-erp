@@ -74,12 +74,13 @@ var inventoryManifest = pluginkit.New("inventory").
 		pluginkit.StatusTransition{From: "completed", To: "cancelled"},
 	).
 	// Receipts and sales move a batch. Quantity zero becomes depleted; receiving
-	// more of a depleted batch makes it active again. A generic write may only
-	// change the expiry date. Expiry is the date, not a status.
+	// more of a depleted batch makes it active again. setBatchHold holds one
+	// back from sale. A generic write may only change the expiry date. Expiry
+	// is the date, not a status.
 	EntityWithListPolicy("batch", "batches", pluginkit.FlagStandardIsolation, []string{
 		"expiry_date", "product_id", "quantity", "batch_number", "status",
 	}, []string{"expiry_date"}).
-	WithEntityLifecycle([]string{"active", "depleted"}, "active", []string{"product_id"}).
+	WithEntityLifecycle([]string{"active", "depleted", "on_hold"}, "active", []string{"product_id"}).
 	// allocateLandedCosts writes one allocation per received goods receipt.
 	// The entity is read-only. A generic write cannot change the amount.
 	EntityWithListPolicy("landedcost", "landed_costs", pluginkit.FlagStandardIsolation, []string{"goods_receipt_id"}, nil).
@@ -124,6 +125,7 @@ var inventoryManifest = pluginkit.New("inventory").
 	// their resource: stocklevel:edit is the stock-adjustment permission.
 	Perm("stocklevel", "view", "edit").
 	Perm("stockmovement", "view").
+	Perm("batch", "view", "edit").
 	// allocateLandedCosts capitalises costs into product cost and posts their journal.
 	Perm("landedcost", "view", "create").
 	// The cost reports (stock valuation, cost of goods sold): the grant of
@@ -143,6 +145,10 @@ var inventoryManifest = pluginkit.New("inventory").
 		"approveStockCount",
 		"cancelStockCount",
 		"getWarehouseStock",
+		"getSellableTracking",
+		"listBatchStock",
+		"getBatchTrace",
+		"setBatchHold",
 		"getCOGSReport",
 		"allocateLandedCosts",
 		"listRefusedStockPostings",

@@ -132,8 +132,8 @@ func checkTracking(lines []receiptLine, tracked map[productKey]lineTracking) err
 
 // recordTracking checks the lines' serials and batches and, in the receipt's
 // transaction, registers each serial number as available in the receiving
-// warehouse and adds each batch's quantity to its batch, so the goods can be
-// sold with them.
+// warehouse, so the goods can be sold with them. The batches come in with the
+// receipt's stock lines.
 func (r *receiver) recordTracking(ctx context.Context, scope receiptScope, head receiptHead, lines []receiptLine) error {
 	keys := make([]productKey, 0, len(lines))
 	for _, l := range lines {

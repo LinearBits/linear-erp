@@ -3,6 +3,8 @@ package service
 import (
 	"context"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/modules/inventory/types"
@@ -83,7 +85,7 @@ func stockKeyIDs(key types.StockKey) string {
 func shippedQuantities(lines []stockTransferLine) []types.StockUpdateItem {
 	out := make([]types.StockUpdateItem, 0, len(lines))
 	for _, line := range lines {
-		out = append(out, types.StockUpdateItem{ProductID: line.productID, VariantID: line.variantID, QuantityChange: line.shipped, SerialNumbers: line.serials})
+		out = append(out, types.StockUpdateItem{ProductID: line.productID, VariantID: line.variantID, QuantityChange: line.shipped, SerialNumbers: line.serials, Batches: line.batches(line.shipped)})
 	}
 	return out
 }
@@ -250,7 +252,16 @@ type stockTransferLine struct {
 	received        float64
 	serials         []string
 	batchID         string
+	batchNumber     string
 	receivedSerials []string
+}
+
+// batches is the line's batch as the stock movement of quantity carries it.
+func (l stockTransferLine) batches(quantity float64) []plugincaps.StockBatch {
+	if l.batchNumber == "" {
+		return nil
+	}
+	return []plugincaps.StockBatch{{BatchNumber: l.batchNumber, Quantity: quantity}}
 }
 
 // loadStockTransferLines reads every stock_transfer_items row of a transfer
@@ -291,5 +302,35 @@ func loadStockTransferLines(ctx context.Context, repo plugincaps.CRUDPort, resol
 	if len(lines) == 0 {
 		return nil, apperr.Validation("stock transfer has no lines")
 	}
-	return lines, nil
+	return lines, nameTransferBatches(ctx, repo, resolved, lines)
+}
+
+// nameTransferBatches sets the number of the batch each line moves.
+func nameTransferBatches(ctx context.Context, repo plugincaps.CRUDPort, resolved tenant.ResolvedScope, lines []stockTransferLine) error {
+	numbers := map[string]string{}
+	for _, line := range lines {
+		if line.batchID != "" {
+			numbers[line.batchID] = ""
+		}
+	}
+	for ids := range slices.Chunk(slices.Sorted(maps.Keys(numbers)), pagination.InternalScanBatch) {
+		rows, err := repo.ListData(ctx, "Batch", map[string]any{
+			"tenant_id": resolved.TenantID, "company_id": resolved.CompanyID, "id": map[string]any{"$in": ids},
+		}, int32(len(ids)), 0)
+		if err != nil {
+			return fmt.Errorf("load batches of stock transfer: %w", err)
+		}
+		for _, row := range rows {
+			numbers[conv.AsString(row["id"])] = conv.AsString(row["batch_number"])
+		}
+	}
+	for i := range lines {
+		if lines[i].batchID == "" {
+			continue
+		}
+		if lines[i].batchNumber = numbers[lines[i].batchID]; lines[i].batchNumber == "" {
+			return fmt.Errorf("batch of transfer line %s was not found", lines[i].id)
+		}
+	}
+	return nil
 }

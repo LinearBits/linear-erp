@@ -208,6 +208,7 @@ func stockUpdateItems(lines []plugincaps.StockItem) []types.StockUpdateItem {
 			UnitCostProvided: it.UnitCostProvided,
 			ReservationRef:   it.ReservationRef,
 			SerialNumbers:    movedSerials(it.SerialNumbers),
+			Batches:          it.Batches,
 		})
 	}
 	return items

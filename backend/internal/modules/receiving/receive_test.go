@@ -75,7 +75,6 @@ type stubStore struct {
 	quick        quickReceipt
 	tracking     map[string]lineTracking // by product
 	serials      map[string]bool
-	batches      map[string]float64
 	bills        []draftBill
 	badWarehouse bool
 	// defaultWarehouse is the company's oldest active warehouse.
@@ -95,7 +94,6 @@ func newStubStore(status string) *stubStore {
 		marked:       map[string][]receiptLine{},
 		tracking:     map[string]lineTracking{},
 		serials:      map[string]bool{},
-		batches:      map[string]float64{},
 	}
 }
 
@@ -197,9 +195,6 @@ func (s *stubStore) RecordTracking(_ context.Context, _ receiptScope, _ receiptH
 	for _, l := range lines {
 		for _, sn := range l.SerialNumbers {
 			s.serials[sn] = true
-		}
-		if l.BatchNumber != "" {
-			s.batches[l.BatchNumber] += l.Quantity
 		}
 	}
 	return nil
@@ -947,14 +942,17 @@ func TestReceivePurchaseOrder_RecordsSerialsAndBatches(t *testing.T) {
 	if _, err := f.port.ReceivePurchaseOrder(f.ctx, req); err != nil {
 		t.Fatal(err)
 	}
-	if !f.store.serials["S-1"] || !f.store.serials["S-2"] || f.store.batches["LOT-7"] != 3 {
-		t.Fatalf("serials %v batches %v", f.store.serials, f.store.batches)
+	if !f.store.serials["S-1"] || !f.store.serials["S-2"] {
+		t.Fatalf("serials %v", f.store.serials)
 	}
 	if got := f.store.marked["r-1"][0].SerialNumbers; len(got) != 2 {
 		t.Fatalf("the receipt keeps its serials: %+v", f.store.marked["r-1"])
 	}
 	if got := f.inv.items[0].SerialNumbers; !slices.Equal(got, []string{"S-1", "S-2"}) || len(f.inv.items[1].SerialNumbers) != 0 {
 		t.Fatalf("the stock lines carry the serials received: %+v", f.inv.items)
+	}
+	if got := f.inv.items[1].Batches; len(got) != 1 || got[0].BatchNumber != "LOT-7" || got[0].Quantity != 3 {
+		t.Fatalf("the stock line carries the batch received: %+v", got)
 	}
 	retry := req
 	retry.Lines = append([]receivingtypes.ReceivePurchaseOrderLine(nil), req.Lines...)

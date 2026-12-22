@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/modules/sales/types"
-	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -22,8 +21,6 @@ const (
 	serialStatusAvailable = "available"
 	serialStatusSold      = "sold"
 	serialStatusReturned  = "returned"
-	batchStatusActive     = "active"
-	batchStatusDepleted   = "depleted"
 	serialBatchEpsilon    = 1e-6
 )
 
@@ -164,12 +161,18 @@ type saleSerialLine struct {
 	productID, variantID, warehouseID string
 }
 
-type batchKey struct {
-	productID, batchNumber string
+// stockBatches are the picks as the sale's stock lines carry them; inventory
+// takes them out of their batches with the stock.
+func stockBatches(picks []types.SaleBatchPick) []plugincaps.StockBatch {
+	var out []plugincaps.StockBatch
+	for _, pick := range picks {
+		out = append(out, plugincaps.StockBatch{BatchNumber: pick.BatchNumber, Quantity: pick.Quantity})
+	}
+	return out
 }
 
-// allocateSaleSerialsAndBatches marks the serials a sale sells as sold to it
-// and takes the batch quantities it names, on rows locked in the sale
+// allocateSaleSerialsAndBatches checks what each tracked line names and marks
+// the serials a sale sells as sold to it, on rows locked in the sale
 // transaction.
 func (s *DefaultService) allocateSaleSerialsAndBatches(
 	ctx context.Context,
@@ -179,7 +182,6 @@ func (s *DefaultService) allocateSaleSerialsAndBatches(
 ) error {
 	serials := make(map[string]saleSerialLine)
 	var serialOrder []string
-	takes := make(map[batchKey]float64)
 	var lines []types.ProcessSaleItem
 	for _, item := range p.Items {
 		if item.IsGiftCard || item.ProductID == "" || item.Quantity <= 0 {
@@ -223,12 +225,8 @@ func (s *DefaultService) allocateSaleSerialsAndBatches(
 			if len(item.SerialNumbers) > 0 {
 				return apperr.Validation(fmt.Sprintf("product %s is batch-tracked: send batches, not serial_numbers", item.ProductID))
 			}
-			picks, err := checkLineBatches(item.ProductID, item.Quantity, item.Batches)
-			if err != nil {
+			if _, err := checkLineBatches(item.ProductID, item.Quantity, item.Batches); err != nil {
 				return err
-			}
-			for _, pick := range picks {
-				takes[batchKey{productID: item.ProductID, batchNumber: pick.BatchNumber}] += pick.Quantity
 			}
 		default:
 			if err := refuseUntrackedPicks(item.ProductID, item.SerialNumbers, item.Batches); err != nil {
@@ -236,13 +234,7 @@ func (s *DefaultService) allocateSaleSerialsAndBatches(
 			}
 		}
 	}
-	if err := s.sellSerials(ctx, repo, p, serials, serialOrder); err != nil {
-		return err
-	}
-	for k := range takes {
-		takes[k] = -takes[k]
-	}
-	return adjustBatchQuantities(ctx, repo, p.TenantID, p.CompanyID, takes, p.Now)
+	return s.sellSerials(ctx, repo, p, serials, serialOrder)
 }
 
 func (s *DefaultService) sellSerials(ctx context.Context, repo plugincaps.CRUDPort, p saleParams, lines map[string]saleSerialLine, order []string) error {
@@ -311,109 +303,12 @@ func lockSerialRows(ctx context.Context, repo plugincaps.CRUDPort, tenantID, com
 	return out, nil
 }
 
-// adjustBatchQuantities applies each delta (negative takes units) to its
-// batch row, locked FOR UPDATE. A take needs an active, unexpired batch with
-// enough quantity and depletes it at zero; a give-back reactivates a depleted
-// batch.
-func adjustBatchQuantities(ctx context.Context, repo plugincaps.CRUDPort, tenantID, companyID string, deltas map[batchKey]float64, now time.Time) error {
-	if len(deltas) == 0 {
-		return nil
-	}
-	if now.IsZero() {
-		now = time.Now()
-	}
-	keys := make([]batchKey, 0, len(deltas))
-	productSet := map[string]struct{}{}
-	numberSet := map[string]struct{}{}
-	for k := range deltas {
-		keys = append(keys, k)
-		productSet[k.productID] = struct{}{}
-		numberSet[k.batchNumber] = struct{}{}
-	}
-	sort.Slice(keys, func(i, j int) bool {
-		if keys[i].productID != keys[j].productID {
-			return keys[i].productID < keys[j].productID
-		}
-		return keys[i].batchNumber < keys[j].batchNumber
-	})
-	products := sortedKeys(productSet)
-	numbers := sortedKeys(numberSet)
-	rows, _, err := repo.ListForUpdate(ctx, "Batch", map[string]any{
-		"tenant_id":    tenantID,
-		"company_id":   companyID,
-		"product_id":   map[string]any{"$in": products},
-		"batch_number": map[string]any{"$in": numbers},
-	}, int32(len(products)*len(numbers)+1), 0)
-	if err != nil {
-		return logging.LogInfraErrorAndReturn(ctx, "sales.batch.lock_failed", "sales.service", "lock_batches", err)
-	}
-	byKey := make(map[batchKey][]map[string]any, len(rows))
-	for _, row := range rows {
-		k := batchKey{productID: crud.Stringify(row["product_id"]), batchNumber: strings.TrimSpace(crud.Stringify(row["batch_number"]))}
-		byKey[k] = append(byKey[k], row)
-	}
-	for _, k := range keys {
-		delta := deltas[k]
-		matches := byKey[k]
-		switch len(matches) {
-		case 0:
-			return apperr.Validation(fmt.Sprintf("batch %s of product %s is not registered", k.batchNumber, k.productID))
-		case 1:
-		default:
-			return apperr.Conflict(fmt.Sprintf("batch %s of product %s is registered more than once", k.batchNumber, k.productID))
-		}
-		row := matches[0]
-		status := strings.ToLower(strings.TrimSpace(crud.Stringify(row["status"])))
-		qty := conv.ToFloat64(row["quantity"])
-		update := map[string]any{"updated_at": now}
-		if delta < 0 {
-			if status != batchStatusActive {
-				return apperr.Validation(fmt.Sprintf("batch %s is not active (status %s)", k.batchNumber, status))
-			}
-			// expiry_date is a calendar day: the batch is expired from that
-			// day on the company's calendar (not from its UTC midnight).
-			if exp := conv.ToTime(row["expiry_date"]); !exp.IsZero() {
-				y, m, d := exp.UTC().Date()
-				if !time.Date(y, m, d, 0, 0, 0, 0, time.UTC).After(companyday.Today(ctx, repo, companyID, now)) {
-					return apperr.Validation(fmt.Sprintf("batch %s expired on %s", k.batchNumber, exp.UTC().Format("2006-01-02")))
-				}
-			}
-			if qty+delta < -serialBatchEpsilon {
-				return apperr.Validation(fmt.Sprintf("batch %s has only %v unit(s) left, %v requested", k.batchNumber, qty, -delta))
-			}
-		}
-		next := qty + delta
-		if next < serialBatchEpsilon {
-			next = 0
-		}
-		update["quantity"] = next
-		switch {
-		case delta < 0 && next == 0:
-			update["status"] = batchStatusDepleted
-		case delta > 0 && status == batchStatusDepleted:
-			update["status"] = batchStatusActive
-		}
-		if _, err := repo.Update(ctx, "Batch", crud.Stringify(row["id"]), update); err != nil {
-			return logging.LogInfraErrorAndReturn(ctx, "sales.batch.update_failed", "sales.service", "adjust_batches", err)
-		}
-	}
-	return nil
-}
-
-func sortedKeys(set map[string]struct{}) []string {
-	out := make([]string, 0, len(set))
-	for k := range set {
-		out = append(out, k)
-	}
-	sort.Strings(out)
-	return out
-}
-
 // soldLinePicks is the serial/batch record of one line of a sale's items JSON.
 type soldLinePicks struct {
 	ProductID        string                `json:"product_id"`
 	VariantID        string                `json:"variant_id"`
 	ProductVariantID string                `json:"product_variant_id"`
+	WarehouseID      string                `json:"warehouse_id"`
 	SerialNumbers    []string              `json:"serial_numbers"`
 	Batches          []types.SaleBatchPick `json:"batches"`
 }
@@ -446,10 +341,9 @@ func recordedLinePicks(items any) []soldLinePicks {
 	return out
 }
 
-// restoreVoidSerialsAndBatches reverses what the voided sale took: its serials
-// go back to available and its batch quantities back onto their batches. A
-// sale with returns cannot be voided, so the sale's picks are all still out.
-func (s *DefaultService) restoreVoidSerialsAndBatches(
+// restoreVoidSerials makes the voided sale's serials available again. A sale
+// with returns cannot be voided, so the sale's serials are all still out.
+func (s *DefaultService) restoreVoidSerials(
 	ctx context.Context,
 	repo plugincaps.CRUDPort,
 	existing map[string]any,
@@ -457,16 +351,10 @@ func (s *DefaultService) restoreVoidSerialsAndBatches(
 	now time.Time,
 ) error {
 	var serials []string
-	gives := make(map[batchKey]float64)
 	for _, line := range recordedLinePicks(existing["items"]) {
 		for _, sn := range line.SerialNumbers {
 			if sn = strings.TrimSpace(sn); sn != "" {
 				serials = append(serials, sn)
-			}
-		}
-		for _, b := range line.Batches {
-			if bn := strings.TrimSpace(b.BatchNumber); bn != "" && b.Quantity > 0 {
-				gives[batchKey{productID: strings.TrimSpace(line.ProductID), batchNumber: bn}] += b.Quantity
 			}
 		}
 	}
@@ -496,5 +384,43 @@ func (s *DefaultService) restoreVoidSerialsAndBatches(
 			}
 		}
 	}
-	return adjustBatchQuantities(ctx, repo, tenantID, companyID, gives, now)
+	return nil
+}
+
+// voidedBatches says which batches each of the sale's stock movements took,
+// so its reversal puts them back: a line's batches belong to the movement out
+// of the line's own warehouse, and those of a line that names none to
+// whichever movement of the product is not filled yet.
+func voidedBatches(items any, movements []map[string]any) map[string][]plugincaps.StockBatch {
+	type pick struct {
+		warehouse, number string
+		left              float64
+	}
+	picks := map[string][]*pick{}
+	for _, line := range recordedLinePicks(items) {
+		for _, b := range line.Batches {
+			if bn := strings.TrimSpace(b.BatchNumber); bn != "" && b.Quantity > 0 {
+				picks[line.key()] = append(picks[line.key()], &pick{strings.TrimSpace(line.WarehouseID), bn, b.Quantity})
+			}
+		}
+	}
+	out := map[string][]plugincaps.StockBatch{}
+	for _, own := range []bool{true, false} {
+		for _, m := range movements {
+			id := crud.Stringify(m["id"])
+			need := -conv.ToFloat64(m["quantity"])
+			for _, b := range out[id] {
+				need -= b.Quantity
+			}
+			for _, p := range picks[saleStockLineKey(crud.Stringify(m["product_id"]), crud.Stringify(m["product_variant_id"]))] {
+				take := math.Min(need, p.left)
+				if take <= serialBatchEpsilon || (own && p.warehouse != crud.Stringify(m["warehouse_id"])) || (!own && p.warehouse != "") {
+					continue
+				}
+				out[id] = append(out[id], plugincaps.StockBatch{BatchNumber: p.number, Quantity: take})
+				need, p.left = need-take, p.left-take
+			}
+		}
+	}
+	return out
 }

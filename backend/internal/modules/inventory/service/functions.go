@@ -66,6 +66,21 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 		return svc.GetWarehouseStock(ctx, req)
 	}, functions.WithPermission("stocklevel", plugincaps.ActionView), functions.WithReadOnly())
 
+	// getSellableTracking is what the till and the sales forms offer for a
+	// tracked line: whoever may see stock may see it.
+	functions.RegisterTyped(registry, "getSellableTracking", func(ctx context.Context, req types.GetSellableTrackingRequest) (any, error) {
+		return svc.GetSellableTracking(ctx, req)
+	}, functions.WithPermission("stocklevel", plugincaps.ActionView), functions.WithReadOnly())
+	functions.RegisterTyped(registry, "listBatchStock", func(ctx context.Context, req types.ListBatchStockRequest) (any, error) {
+		return svc.ListBatchStock(ctx, req)
+	}, functions.WithPermission("batch", plugincaps.ActionView), functions.WithReadOnly())
+	functions.RegisterTyped(registry, "getBatchTrace", func(ctx context.Context, req types.GetBatchTraceRequest) (any, error) {
+		return svc.GetBatchTrace(ctx, req)
+	}, functions.WithPermission("batch", plugincaps.ActionView), functions.WithReadOnly())
+	functions.RegisterTyped(registry, "setBatchHold", func(ctx context.Context, req types.SetBatchHoldRequest) (any, error) {
+		return svc.SetBatchHold(ctx, req)
+	}, functions.WithPermission("batch", plugincaps.ActionEdit))
+
 	// Cost of goods sold is cost data: the inventory reports grant (the
 	// report page's own), not the stock view every cashier holds.
 	functions.RegisterTyped(registry, "getCOGSReport", func(ctx context.Context, req types.GetCOGSReportRequest) (any, error) {

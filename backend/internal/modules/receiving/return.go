@@ -355,6 +355,7 @@ func (r *receiver) postReturnStockAndJournal(ctx context.Context, scope receiptS
 		if i, ok := index[key]; ok {
 			items[i].Delta = money.Round(items[i].Delta-p.Quantity, money.MaxDecimals)
 			items[i].SerialNumbers = append(items[i].SerialNumbers, p.SerialNumbers...)
+			items[i].Batches = append(items[i].Batches, l.batches(p.Quantity)...)
 			continue
 		}
 		index[key] = len(items)
@@ -365,7 +366,7 @@ func (r *receiver) postReturnStockAndJournal(ctx context.Context, scope receiptS
 			ProductID: l.ProductID, VariantID: l.VariantID, WarehouseID: key.warehouseID,
 			Delta: -p.Quantity, MovementType: supplierReturnMovementType,
 			ReferenceID: returnID, ReferenceNumber: rec.Number,
-			SerialNumbers: slices.Clone(p.SerialNumbers),
+			SerialNumbers: slices.Clone(p.SerialNumbers), Batches: l.batches(p.Quantity),
 		})
 	}
 	stock, err := r.inventory.AtomicStockUpdate(ctx, plugincaps.StockUpdateRequest{

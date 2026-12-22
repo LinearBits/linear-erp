@@ -24,6 +24,7 @@ const MOVEMENT_TYPES: Readonly<Record<string, { label: string; tone: ErpTone }>>
   sale: { label: 'Sale', tone: 'accent' },
   void_reversal: { label: 'Sale voided', tone: 'neutral' },
   return_restock: { label: 'Customer return', tone: 'good' },
+  supplier_return: { label: 'Returned to supplier', tone: 'warn' },
   transfer_out: { label: 'Transfer out', tone: 'warn' },
   transfer_in: { label: 'Transfer in', tone: 'good' },
   transfer_rollback: { label: 'Transfer cancelled', tone: 'neutral' },

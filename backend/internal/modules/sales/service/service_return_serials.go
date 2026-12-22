@@ -16,9 +16,9 @@ import (
 // sale sold and puts its units back. Serials must be sold to this sale; a
 // restocked serial becomes available again in the warehouse its sale line left
 // from (lineWarehouses, else warehouseID), one that is not restocked is marked
-// returned. Batches must be ones the sale line took,
-// up to what it took less earlier returns; restocked batch units go back onto
-// their batch. Rows are locked in the return transaction.
+// returned. Batches must be ones the sale line took, up to what it took less
+// earlier returns; restocked batch units go back onto their batch with the
+// return's stock lines. Rows are locked in the return transaction.
 func (s *DefaultService) returnSerialsAndBatches(
 	ctx context.Context,
 	repo plugincaps.CRUDPort,
@@ -66,7 +66,6 @@ func (s *DefaultService) returnSerialsAndBatches(
 	restockSerial := make(map[string]bool)
 	serialInto := make(map[string]string)
 	var serialOrder []string
-	gives := make(map[batchKey]float64)
 	for i, v := range validated {
 		var in ProcessReturnItem
 		if i < len(reqItems) {
@@ -121,9 +120,6 @@ func (s *DefaultService) returnSerialsAndBatches(
 					))
 				}
 				addReturnedBatch(returned, k, pick.BatchNumber, pick.Quantity)
-				if in.restock() {
-					gives[batchKey{productID: v.ProductID, batchNumber: pick.BatchNumber}] += pick.Quantity
-				}
 			}
 		default:
 			if err := refuseUntrackedPicks(v.ProductID, in.SerialNumbers, in.Batches); err != nil {
@@ -155,7 +151,7 @@ func (s *DefaultService) returnSerialsAndBatches(
 			}
 		}
 	}
-	return adjustBatchQuantities(ctx, repo, tenantID, companyID, gives, now)
+	return nil
 }
 
 func addReturnedBatch(returned map[string]map[string]float64, lineKey, batchNumber string, qty float64) {

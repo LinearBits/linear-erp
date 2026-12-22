@@ -5,9 +5,9 @@ import (
 	"testing"
 
 	"github.com/LinearBits/linear-erp/internal/modules/sales/types"
-	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
 
@@ -115,7 +115,6 @@ func TestProcessReturn_BatchReturnsLimitedToWhatTheSaleTook(t *testing.T) {
 		h := newTrackedReturnHarness(t, "track_batches", map[string]any{
 			"batches": []any{map[string]any{"batch_number": "B1", "quantity": 2.0}},
 		})
-		h.repo.Seed("Batch", map[string]any{"id": "b1", "tenant_id": "t1", "company_id": "c1", "product_id": "p1", "batch_number": "B1", "quantity": 0.0, "status": "depleted"})
 		h.repo.Seed("Return", map[string]any{
 			"id": "ret-0", "tenant_id": "t1", "company_id": "c1", "sale_id": "s1", "status": "completed", "total": 0.0,
 			"items": []any{map[string]any{"product_id": "p1", "quantity_returned": 1.0, "batches": []any{map[string]any{"batch_number": "B1", "quantity": 1.0}}}},
@@ -125,12 +124,12 @@ func TestProcessReturn_BatchReturnsLimitedToWhatTheSaleTook(t *testing.T) {
 
 	t.Run("restocked", func(t *testing.T) {
 		h := setup(t)
+		stock := recordStock(h.svc)
 		if err := h.processTrackedReturn(t, "k1", ProcessReturnItem{Batches: []types.SaleBatchPick{{BatchNumber: "B1", Quantity: 1}}}); err != nil {
 			t.Fatal(err)
 		}
-		b := listRows(t, h, "Batch", map[string]any{"id": "b1"})[0]
-		if conv.ToFloat64(b["quantity"]) != 1 || b["status"] != "active" {
-			t.Fatalf("batch after restock: %+v", b)
+		if len(stock.items) != 1 || len(stock.items[0].Batches) != 1 || stock.items[0].Batches[0] != (plugincaps.StockBatch{BatchNumber: "B1", Quantity: 1}) {
+			t.Fatalf("return stock lines = %+v, want one restock of a unit of B1", stock.items)
 		}
 		// Both units B1 gave the sale are back now.
 		if err := h.processTrackedReturn(t, "k2", ProcessReturnItem{Batches: []types.SaleBatchPick{{BatchNumber: "B1", Quantity: 1}}}); apperr.HTTPStatus(err) != 422 || !strings.Contains(err.Error(), "already returned") {
@@ -139,12 +138,13 @@ func TestProcessReturn_BatchReturnsLimitedToWhatTheSaleTook(t *testing.T) {
 	})
 	t.Run("not restocked", func(t *testing.T) {
 		h := setup(t)
+		stock := recordStock(h.svc)
 		no := false
 		if err := h.processTrackedReturn(t, "k1", ProcessReturnItem{Restock: &no, Batches: []types.SaleBatchPick{{BatchNumber: "B1", Quantity: 1}}}); err != nil {
 			t.Fatal(err)
 		}
-		if b := listRows(t, h, "Batch", map[string]any{"id": "b1"})[0]; conv.ToFloat64(b["quantity"]) != 0 {
-			t.Fatalf("damaged units went back onto the batch: %+v", b)
+		if len(stock.items) != 0 {
+			t.Fatalf("damaged units went back into stock: %+v", stock.items)
 		}
 	})
 	t.Run("batch not on the sale", func(t *testing.T) {

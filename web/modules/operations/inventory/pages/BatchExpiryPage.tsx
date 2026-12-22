@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { CalendarClock, PackageCheck } from 'lucide-react';
-import { Btn, Chip, chromeText, cn, focusRing, Skeleton } from '@linearbits/sdk/ui';
+import { Btn, Chip, chromeText, cn, focusRing, INPUT_CLS, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { dayRangeLabel, dayShortLabel, localIsoDay, addDays } from '@erp/kit/days';
 import type { ErpRecord } from '@erp/kit/entity';
@@ -32,6 +32,8 @@ import {
   inWindow,
   type ExpiryWindow,
 } from '../lib/stockInsights';
+import { TextLink } from '../components/links';
+import { batchPlaces, unitsPerPlace } from '../lib/batchReads';
 import { recordsById } from '../lib/stockNames';
 
 const PAGES = 4;
@@ -49,21 +51,27 @@ async function loadBatches(signal: AbortSignal) {
       size: 500,
       // Soonest expiry first: what a cut-off list leaves out expires last.
       sort: 'expiry_date',
-      filter: { status: 'active' },
-      fields: ['id', 'batch_number', 'product_id', 'quantity', 'expiry_date', 'created_at'],
+      filter: { status: { $in: ['active', 'on_hold'] } },
+      fields: ['id', 'batch_number', 'product_id', 'quantity', 'expiry_date', 'status'],
       signal,
     });
     items.push(...res.items);
     if (!res.hasMore || res.items.length === 0) break;
     if (page === PAGES) complete = false;
   }
-  const names = await recordsById(
-    'Product',
-    items.map((b) => str(b['product_id'])),
-    ['id', 'name', 'sku'],
-    signal,
-  );
-  return { items, complete, names };
+  const [names, places] = await Promise.all([
+    recordsById(
+      'Product',
+      items.map((b) => str(b['product_id'])),
+      ['id', 'name', 'sku'],
+      signal,
+    ),
+    batchPlaces(
+      items.map((b) => String(b.id)),
+      signal,
+    ),
+  ]);
+  return { items, complete, names, places };
 }
 
 const FILTERS = [
@@ -88,9 +96,34 @@ export default function BatchExpiryPage() {
   const today = localIsoDay();
   const [sort, setSort] = useState<string | undefined>(undefined);
   const data = useErpResource('entity:Batch:inventory-expiry', loadBatches);
-  const batches = useMemo(
-    () => (data.data?.items ?? []).filter((b) => num(b['quantity']) > 0),
+  const [warehouseId, setWarehouseId] = useQueryParam('warehouse', '');
+  const placesOf = useMemo(
+    () =>
+      new Map([...(data.data?.places ?? [])].map(([id, at]) => [id, unitsPerPlace(at)] as const)),
     [data.data],
+  );
+  const warehouses = useMemo(
+    () =>
+      [...new Map([...placesOf.values()].flat().map((p) => [p.id, p.name] as const))]
+        .filter(([id]) => id)
+        .sort((a, b) => a[1].localeCompare(b[1])),
+    [placesOf],
+  );
+  // With a warehouse chosen, a batch counts what that warehouse holds of it.
+  const batches = useMemo(
+    () =>
+      (data.data?.items ?? [])
+        .map((b) =>
+          warehouseId
+            ? {
+                ...b,
+                quantity:
+                  placesOf.get(String(b.id))?.find((p) => p.id === warehouseId)?.quantity ?? 0,
+              }
+            : b,
+        )
+        .filter((b) => num(b['quantity']) > 0),
+    [data.data, placesOf, warehouseId],
   );
   const totals = useMemo(() => expiryTotals(batches, today), [batches, today]);
   const weeks = useMemo(() => expiryTimeline(batches, today, 12), [batches, today]);
@@ -119,7 +152,16 @@ export default function BatchExpiryPage() {
       key: 'batch_number',
       sortable: true,
       header: 'Batch',
-      render: (b) => <span className="font-mono text-ink">{str(b['batch_number']) || '—'}</span>,
+      render: (b) => (
+        <span className="flex flex-wrap items-center gap-1.5">
+          <span className="font-mono text-ink">{str(b['batch_number']) || '—'}</span>
+          {str(b['status']) === 'on_hold' && (
+            <Chip tone="bad" icon={null}>
+              On hold
+            </Chip>
+          )}
+        </span>
+      ),
     },
     {
       key: 'product',
@@ -143,6 +185,17 @@ export default function BatchExpiryPage() {
       render: (b) => <span className="erp-num">{formatQuantity(num(b['quantity']))}</span>,
     },
     {
+      key: 'where',
+      header: 'Where',
+      render: (b) => {
+        const places = placesOf.get(String(b.id)) ?? [];
+        if (places.length === 0) return <span className="text-ink3">Between warehouses</span>;
+        return places.length === 1
+          ? places[0]?.name
+          : places.map((p) => `${p.name} ${formatQuantity(p.quantity)}`).join(', ');
+      },
+    },
+    {
       key: 'expiry_date',
       sortable: true,
       header: 'Expires',
@@ -163,6 +216,19 @@ export default function BatchExpiryPage() {
           </span>
         );
       },
+    },
+    {
+      key: 'trace',
+      header: 'History',
+      render: (b) => (
+        <span onClick={(e) => e.stopPropagation()} role="presentation">
+          <TextLink
+            to={`${erpModulePath('inventory', 'batch-trace')}?id=${encodeURIComponent(String(b.id))}`}
+          >
+            Trace
+          </TextLink>
+        </span>
+      ),
     },
   ];
 
@@ -278,8 +344,25 @@ export default function BatchExpiryPage() {
               }
               end={
                 data.data ? (
-                  <span className={cn(chromeText.xs, 'text-ink3')} aria-live="polite">
-                    {showingOf(shownRows.length, rows.length, 'batch', 'batches')}
+                  <span className="flex flex-wrap items-center gap-2">
+                    {warehouses.length > 1 && (
+                      <select
+                        aria-label="Warehouse"
+                        className={cn(INPUT_CLS, 'w-auto')}
+                        value={warehouseId}
+                        onChange={(e) => setWarehouseId(e.target.value || null, { push: true })}
+                      >
+                        <option value="">All warehouses</option>
+                        {warehouses.map(([id, name]) => (
+                          <option key={id} value={id}>
+                            {name}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                    <span className={cn(chromeText.xs, 'text-ink3')} aria-live="polite">
+                      {showingOf(shownRows.length, rows.length, 'batch', 'batches')}
+                    </span>
                   </span>
                 ) : undefined
               }

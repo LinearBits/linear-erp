@@ -13,6 +13,8 @@ type PurchaseReceiveLine struct {
 	UnitCost    float64 `json:"unit_cost,omitempty"`
 	// SerialNumbers are the serials the line brings in, for its stock movement.
 	SerialNumbers []string `json:"serial_numbers,omitempty"`
+	// Batches are the batch units the line brings in, for its stock movement.
+	Batches []StockBatch `json:"batches,omitempty"`
 }
 
 // PurchaseOrderMatchInfo is the procurement document slice used by finance three-way match.

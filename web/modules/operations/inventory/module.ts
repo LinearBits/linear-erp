@@ -115,6 +115,13 @@ export default defineModule({
       load: () => import('./pages/BatchExpiryPage'),
     },
     {
+      path: 'batch-trace',
+      title: 'Trace a batch',
+      permission: 'batch:view',
+      icon: Boxes,
+      load: () => import('./pages/BatchTracePage'),
+    },
+    {
       path: 'serial-trace',
       title: 'Trace a serial number',
       permission: 'serialnumber:view',

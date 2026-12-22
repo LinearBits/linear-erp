@@ -37,6 +37,20 @@ type StockItem struct {
 	// SerialNumbers are the units a serial-tracked line moves. The movement
 	// records them, so a serial's history lists the sale, return or receipt.
 	SerialNumbers []string
+	// Batches are the units of each batch a batch-tracked line moves; they add
+	// up to its quantity. Inventory moves the batches with the line: a caller
+	// only names them.
+	Batches []StockBatch
+}
+
+// StockBatch is how many units of one batch a stock line moves, always
+// positive: the line's Delta says which way.
+type StockBatch struct {
+	BatchNumber string  `json:"batch_number"`
+	Quantity    float64 `json:"quantity"`
+	// ExpiryDate (YYYY-MM-DD) is the day the batch expires, for goods coming
+	// in: it is kept on a batch that has none.
+	ExpiryDate string `json:"expiry_date,omitempty"`
 }
 
 // StockUpdateRequest is a transactional, multi-line stock mutation.

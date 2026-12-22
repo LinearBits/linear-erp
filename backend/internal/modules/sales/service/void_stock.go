@@ -25,7 +25,7 @@ func (s *DefaultService) restoreVoidStock(
 	if strings.TrimSpace(companyID) == "" {
 		return apperr.Forbidden("stock restore requires company scope")
 	}
-	if err := s.restoreVoidSerialsAndBatches(ctx, repo, existing, tenantID, companyID, saleID, now); err != nil {
+	if err := s.restoreVoidSerials(ctx, repo, existing, tenantID, companyID, saleID, now); err != nil {
 		return err
 	}
 	// A void puts back exactly what the sale's stock movements took out, into
@@ -36,6 +36,7 @@ func (s *DefaultService) restoreVoidStock(
 	if err != nil {
 		return logging.LogInfraErrorAndReturn(ctx, "sales.void.stock_movements_failed", "sales.service", "void_restore", err)
 	}
+	batches := voidedBatches(existing["items"], movements)
 	items := make([]plugincaps.StockItem, 0, len(movements))
 	for _, m := range movements {
 		qty := -conv.ToFloat64(m["quantity"])
@@ -54,6 +55,7 @@ func (s *DefaultService) restoreVoidStock(
 			// The cost the sale recorded, zero included, is what comes back.
 			UnitCostProvided: m["unit_cost"] != nil,
 			SerialNumbers:    movementSerials(m["serial_number"]),
+			Batches:          batches[crud.Stringify(m["id"])],
 		})
 	}
 	if len(items) == 0 {

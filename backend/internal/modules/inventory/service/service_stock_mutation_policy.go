@@ -34,6 +34,8 @@ type stockMutationCommand struct {
 	ReservationRef string
 	// SerialNumbers are the units the line moves (see StockUpdateItem).
 	SerialNumbers []string
+	// Batches are the batch units the line moves (see StockUpdateItem).
+	Batches []plugincaps.StockBatch
 }
 
 // enforceNegativeStockPolicy refuses a decrement that leaves the row's on

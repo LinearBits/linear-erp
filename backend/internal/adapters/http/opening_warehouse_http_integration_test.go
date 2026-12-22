@@ -12,8 +12,6 @@ import (
 
 	"github.com/google/uuid"
 
-	inventorymodule "github.com/LinearBits/linear-erp/internal/modules/inventory"
-	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 	"github.com/LinearBits/linear-erp/internal/testutil/schemasql"
 )
@@ -166,10 +164,8 @@ func TestOpeningWarehouseBatchExpiryHTTPFlow(t *testing.T) {
 	f.mustCall("adjustStock", opening("KNOWN", second, day))
 	f.mustCall("adjustStock", opening("UNDATED", first, ""))
 	f.mustCall("adjustStock", opening("UNDATED", second, day))
-	receipts := inventorymodule.NewInventoryTrackingPort(f.db, nil)
-	if err := receipts.RecordTracking(f.ctx, f.tenantID, f.companyID, "it-inv-user", plugincaps.InventoryTrackingHead{ID: uuid.NewString(), WarehouseID: first}, []plugincaps.InventoryTrackingLine{{ProductID: product, WarehouseID: first, Quantity: 1, BatchNumber: "KNOWN", ExpiryDate: day}}); err != nil {
-		t.Fatalf("receiving the same labeled lot: %v", err)
-	}
+	found := map[string]any{"product_id": product, "warehouse_id": first, "adjustment_type": "found", "quantity": 1, "batch_number": "KNOWN", "expiry_date": day}
+	f.mustCall("adjustStock", found)
 	rows, err := f.db.Query(f.ctx, `SELECT batch_number,expiry_date::text,quantity FROM batches WHERE product_id=$1 ORDER BY batch_number`, product)
 	if err != nil {
 		t.Fatal(err)
@@ -189,6 +185,19 @@ func TestOpeningWarehouseBatchExpiryHTTPFlow(t *testing.T) {
 	}
 	if err := rows.Err(); err != nil || quantities["KNOWN"] != 5 || quantities["UNDATED"] != 4 {
 		t.Fatalf("batch balances = %v (%v)", quantities, err)
+	}
+	sellable := f.mustCall("getSellableTracking", map[string]any{"product_id": product, "warehouse_id": second, "quantity": 3})
+	batches, _ := sellable["batches"].([]any)
+	if len(batches) != 2 || batches[0].(map[string]any)["quantity"] != 2.0 || batches[1].(map[string]any)["suggested_quantity"] != 1.0 {
+		t.Fatalf("sellable in the second warehouse = %v", sellable)
+	}
+	traced := f.mustCall("getBatchTrace", map[string]any{"batch_id": batches[0].(map[string]any)["batch_id"]})
+	if places, _ := traced["places"].([]any); len(places) != 2 {
+		t.Fatalf("batch trace = %v", traced)
+	}
+	f.mustCall("setBatchHold", map[string]any{"batch_id": batches[0].(map[string]any)["batch_id"], "hold": true, "reason": "recall"})
+	if held := f.mustCall("getSellableTracking", map[string]any{"product_id": product, "warehouse_id": second}); len(held["batches"].([]any)) != 1 {
+		t.Fatalf("a held batch is still offered: %v", held)
 	}
 }
 

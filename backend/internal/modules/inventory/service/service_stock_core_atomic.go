@@ -134,6 +134,11 @@ func (s *DefaultService) AtomicStockUpdate(
 				return err
 			}
 		}
+		batchParts, err := s.moveStockBatches(txCtx, resolved, parsedItems, appliedMovements, now)
+		if err != nil {
+			return err
+		}
+		carried := make(map[string][]batchPart, len(batchParts))
 		writes := &stockWrites{port: s.Repo()}
 		for _, cmd := range parsedItems {
 			if _, checked := warehouseNames[cmd.WarehouseID]; !checked {
@@ -180,6 +185,12 @@ func (s *DefaultService) AtomicStockUpdate(
 			movement := newStockMovement(resolved.TenantID, resolved.CompanyID, cmd, movedAt)
 			movement.ProductName = stockMovementItemName(productNames, cmd)
 			movement.WarehouseName = warehouseNames[cmd.WarehouseID]
+			if parts := batchParts[stockMovementDedupKey(cmd)]; len(parts) > 0 {
+				carried[movement.ID] = parts
+				if len(parts) == 1 {
+					movement.BatchID = parts[0].batchID
+				}
+			}
 			if movement.UnitCost == 0 && !inboundUsesProvidedCost(cmd) {
 				rows := itemRows
 				if rows == nil {
@@ -213,6 +224,9 @@ func (s *DefaultService) AtomicStockUpdate(
 			stockEvents = append(stockEvents, stockUpdatedEvent(cmd, before, level, movement.ProductName))
 		}
 		if err := writes.send(txCtx); err != nil {
+			return err
+		}
+		if err := recordMovementBatches(txCtx, resolved, carried); err != nil {
 			return err
 		}
 		if req.MeasureValuation {

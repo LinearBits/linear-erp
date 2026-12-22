@@ -119,7 +119,7 @@ func (s *DefaultService) receiveStockTransferLines(
 	for _, line := range lines {
 		shipped := shipment[stockLineKey(line.productID, line.variantID)]
 		if line.received > 0 {
-			received = append(received, types.StockUpdateItem{ProductID: line.productID, VariantID: line.variantID, QuantityChange: line.received, UnitCost: shipped.unitCost, UnitCostProvided: shipped.hasCost, SerialNumbers: line.receivedSerials})
+			received = append(received, types.StockUpdateItem{ProductID: line.productID, VariantID: line.variantID, QuantityChange: line.received, UnitCost: shipped.unitCost, UnitCostProvided: shipped.hasCost, SerialNumbers: line.receivedSerials, Batches: line.batches(line.received)})
 		}
 		if short := money.Round(line.shipped-line.received, money.MaxDecimals); short > 0 {
 			lost = append(lost, types.StockUpdateItem{ProductID: line.productID, VariantID: line.variantID, WarehouseID: to, QuantityChange: -short, UnitCost: shipped.unitCost})
@@ -235,14 +235,7 @@ func (s *DefaultService) transferShippedMovements(ctx context.Context, transferI
 // moves (the draft's lines are editable until the transfer ships).
 func (s *DefaultService) trackedLine(ctx context.Context, line stockTransferLine, warehouseID string) (productTracking, trackedMove, error) {
 	m := trackedMove{productID: line.productID, variantID: line.variantID, warehouseID: warehouseID,
-		delta: -line.shipped, serials: line.serials}
-	if line.batchID != "" {
-		batch, err := s.Repo().Get(ctx, "Batch", line.batchID)
-		if err != nil {
-			return productTracking{}, m, fmt.Errorf("load batch of transfer line %s: %w", line.id, err)
-		}
-		m.batchNumber = conv.AsString(batch["batch_number"])
-	}
+		delta: -line.shipped, serials: line.serials, batchNumber: line.batchNumber}
 	t, err := s.checkTrackedSelection(ctx, &m)
 	return t, m, err
 }
@@ -266,26 +259,17 @@ func cumulativeTransferBatchDemand(wanted map[transferBatchKey]float64, t produc
 	return nil
 }
 
-// shipTrackedLines puts the shipped serials in transit and checks each batch
-// still holds its line's quantity.
+// shipTrackedLines checks each line names what it moves and puts the shipped
+// serials in transit. The stock leg takes the batches out of the source.
 func (s *DefaultService) shipTrackedLines(ctx context.Context, resolved tenant.ResolvedScope, from string, lines []stockTransferLine) error {
 	now := time.Now()
-	batchWanted := map[transferBatchKey]float64{}
 	for _, line := range lines {
 		t, m, err := s.trackedLine(ctx, line, from)
 		if err != nil {
 			return err
 		}
-		if err := cumulativeTransferBatchDemand(batchWanted, t, &m); err != nil {
-			return err
-		}
 		if t.serial {
 			if err := s.takeSerials(ctx, resolved, m, serialInTransit, now); err != nil {
-				return err
-			}
-		}
-		if t.batch {
-			if _, err := s.checkTrackedAvailable(ctx, resolved, productTracking{batch: true}, m); err != nil {
 				return err
 			}
 		}
@@ -294,8 +278,7 @@ func (s *DefaultService) shipTrackedLines(ctx context.Context, resolved tenant.R
 }
 
 // returnTrackedLines makes the serials of a cancelled in-transit transfer
-// available in the source again. Batches are per company, so they are
-// unchanged.
+// available in the source again; the stock leg puts the batches back.
 func (s *DefaultService) returnTrackedLines(ctx context.Context, resolved tenant.ResolvedScope, from string, lines []stockTransferLine) error {
 	now := time.Now()
 	for _, line := range lines {
@@ -333,13 +316,8 @@ func (s *DefaultService) receiveTrackedLines(ctx context.Context, resolved tenan
 				return err
 			}
 		}
-		if short := line.shipped - line.received; line.batchID != "" && short > 0 {
-			_, m, err := s.trackedLine(ctx, line, to)
-			if err != nil {
-				return err
-			}
-			m.delta = -short
-			if err := s.moveBatch(ctx, resolved, m, now); err != nil {
+		if short := money.Round(line.shipped-line.received, money.MaxDecimals); line.batchNumber != "" && short > 0 {
+			if err := s.loseBatchUnits(ctx, resolved, batchRef{line.productID, line.batchNumber}, short, now); err != nil {
 				return err
 			}
 		}

@@ -7,30 +7,39 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
-// returnTrackingMove is what one returned line takes out of tracking: its
-// serials (each still an available unit of the product in the warehouse the
-// goods leave) or Quantity of its batch.
+// returnTrackingMove is the serials one returned line takes out of stock: each
+// is still an available unit of the product in the warehouse the goods leave.
 type returnTrackingMove struct {
 	ProductID, VariantID, WarehouseID string
 	SerialNumbers                     []string
-	BatchNumber                       string
-	Quantity                          float64
 }
 
-// returnTrackingMoves are the tracking moves of a return's picks: the
-// serials each pick names, and the batch its receipt line came in under.
+// batches is the line's batch as a stock line of quantity carries it: the one
+// its goods came in under. A serial-tracked line has none.
+func (l receiptLine) batches(quantity float64) []plugincaps.StockBatch {
+	number := strings.TrimSpace(l.BatchNumber)
+	if number == "" || len(l.SerialNumbers) > 0 {
+		return nil
+	}
+	return []plugincaps.StockBatch{{
+		BatchNumber: number, Quantity: money.Round(quantity, money.MaxDecimals), ExpiryDate: strings.TrimSpace(l.ExpiryDate),
+	}}
+}
+
+// returnTrackingMoves are the serials a return's picks name.
 func returnTrackingMoves(rec lockedReceipt, picks []returnedLine) []returnTrackingMove {
 	var out []returnTrackingMove
 	for _, p := range picks {
 		l := rec.Lines[p.Line]
-		if len(p.SerialNumbers) == 0 && strings.TrimSpace(l.BatchNumber) == "" {
+		if len(p.SerialNumbers) == 0 {
 			continue
 		}
 		out = append(out, returnTrackingMove{
 			ProductID: l.ProductID, VariantID: l.VariantID, WarehouseID: firstNonBlank(l.WarehouseID, rec.WarehouseID),
-			SerialNumbers: p.SerialNumbers, BatchNumber: strings.TrimSpace(l.BatchNumber), Quantity: p.Quantity,
+			SerialNumbers: p.SerialNumbers,
 		})
 	}
 	return out
@@ -48,28 +57,16 @@ const returnSerialsSQL = `UPDATE serial_numbers
 		raw_payload = COALESCE(raw_payload, '{}'::jsonb) || jsonb_build_object('supplier_return_id', $4::text)
 	WHERE tenant_id::text = $1 AND company_id = $2 AND serial = ANY($3) AND deleted_at IS NULL`
 
-const returnBatchSQL = `UPDATE batches
-	SET quantity = quantity - $5::numeric,
-		status = CASE WHEN quantity - $5::numeric <= 0 THEN 'depleted' ELSE status END,
-		updated_at = NOW()
-	WHERE tenant_id::text = $1 AND company_id = $2 AND product_id = $3 AND batch_number = $4
-		AND deleted_at IS NULL AND quantity >= $5::numeric`
-
 type returnSerialRow struct {
 	productID, variantID, warehouseID, status string
 }
 
-// ReturnTracking marks the serials sent back as returned (they leave stock
-// with the goods, so they can no longer be sold) and takes the returned
-// quantities out of their batches. A serial no longer available in the
-// warehouse, or a batch holding fewer units, is refused: those goods were
-// already sold or moved and cannot go back.
+// ReturnTracking marks the serials sent back as returned: they leave stock
+// with the goods, so they can no longer be sold. A serial no longer available
+// in the warehouse is refused: it was already sold or moved and cannot go back.
 func (s *postgresGoodsReceiptStore) ReturnTracking(ctx context.Context, scope receiptScope, returnID string, moves []returnTrackingMove) error {
 	q := s.q(ctx)
 	for _, m := range moves {
-		if len(m.SerialNumbers) == 0 {
-			continue
-		}
 		rows, err := q.Query(ctx, lockReturnSerialsSQL, scope.TenantID, scope.CompanyID, m.SerialNumbers)
 		if err != nil {
 			return fmt.Errorf("lock returned serial numbers: %w", err)
@@ -95,19 +92,6 @@ func (s *postgresGoodsReceiptStore) ReturnTracking(ctx context.Context, scope re
 		}
 		if _, err := q.Exec(ctx, returnSerialsSQL, scope.TenantID, scope.CompanyID, m.SerialNumbers, returnID); err != nil {
 			return fmt.Errorf("mark serial numbers returned: %w", err)
-		}
-	}
-	for _, m := range moves {
-		if m.BatchNumber == "" || len(m.SerialNumbers) > 0 {
-			continue
-		}
-		qty := money.Round(m.Quantity, money.MaxDecimals)
-		tag, err := q.Exec(ctx, returnBatchSQL, scope.TenantID, scope.CompanyID, m.ProductID, m.BatchNumber, qty)
-		if err != nil {
-			return fmt.Errorf("take returned units out of batch %s: %w", m.BatchNumber, err)
-		}
-		if tag.RowsAffected() != 1 {
-			return apperr.Conflict(fmt.Sprintf("batch %s no longer holds %s unit(s) to send back", m.BatchNumber, formatQuantity(qty)))
 		}
 	}
 	return nil

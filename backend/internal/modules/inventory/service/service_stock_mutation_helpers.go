@@ -125,6 +125,9 @@ func stockMovementWrite(movement types.StockMovement) plugincaps.EntityWrite {
 	if movement.SerialNumber != "" {
 		payload["serial_number"] = movement.SerialNumber
 	}
+	if movement.BatchID != "" {
+		payload["batch_id"] = movement.BatchID
+	}
 	zeroCostRecorded := (movement.MovementType == "goods_receipt" && movement.Quantity > 0) || movement.MovementType == "adjustment"
 	transferMovement := movement.MovementType == "transfer_out" || movement.MovementType == "transfer_in" || movement.MovementType == "transfer_rollback"
 	if movement.UnitCost != 0 || zeroCostRecorded || transferMovement {
@@ -203,6 +206,7 @@ func stockMutationCommands(req types.AtomicStockUpdateRequest) ([]stockMutationC
 			ReferenceNumber:  stringutil.FirstNonEmpty(item.ReferenceNumber, req.ReferenceNumber),
 			ReservationRef:   item.ReservationRef,
 			SerialNumbers:    item.SerialNumbers,
+			Batches:          item.Batches,
 		})
 	}
 	return cmds, nil
@@ -232,10 +236,11 @@ func mergeStockMutationCommands(cmds []stockMutationCommand) ([]stockMutationCom
 			}
 			out = append(out, cmd)
 			out[i].Delta = 0
-			out[i].SerialNumbers = nil
+			out[i].SerialNumbers, out[i].Batches = nil, nil
 		}
 		out[i].Delta += cmd.Delta
 		out[i].SerialNumbers = append(out[i].SerialNumbers, cmd.SerialNumbers...)
+		out[i].Batches = append(out[i].Batches, cmd.Batches...)
 		if cmd.Delta > 0 && (cmd.UnitCostProvided || cmd.UnitCost > 0 || cmd.MovementType == "goods_receipt") {
 			inboundValue[i] += cmd.Delta * cmd.UnitCost
 			inboundQty[i] += cmd.Delta

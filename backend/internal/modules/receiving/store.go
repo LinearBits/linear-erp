@@ -323,8 +323,7 @@ func (s *postgresGoodsReceiptStore) RecordTracking(ctx context.Context, scope re
 	capLines := make([]plugincaps.InventoryTrackingLine, 0, len(lines))
 	for _, l := range lines {
 		capLines = append(capLines, plugincaps.InventoryTrackingLine{
-			ProductID: l.ProductID, VariantID: l.VariantID, WarehouseID: l.WarehouseID,
-			Quantity: l.Quantity, SerialNumbers: l.SerialNumbers, BatchNumber: l.BatchNumber, ExpiryDate: l.ExpiryDate,
+			ProductID: l.ProductID, VariantID: l.VariantID, WarehouseID: l.WarehouseID, SerialNumbers: l.SerialNumbers,
 		})
 	}
 	return s.tracking.RecordTracking(ctx, scope.TenantID, scope.CompanyID, scope.UserID, plugincaps.InventoryTrackingHead{

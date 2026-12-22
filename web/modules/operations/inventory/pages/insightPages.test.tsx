@@ -193,6 +193,39 @@ const fixtures = (): Record<string, Read> => ({
       ],
       complete: true,
       names: new Map([['p1', { id: 'p1', name: 'Milk' }]]),
+      places: new Map([
+        [
+          'b1',
+          [
+            {
+              batch_id: 'b1',
+              warehouse_id: 'w1',
+              warehouse_name: 'Main',
+              variant_id: '',
+              quantity: 3,
+            },
+            {
+              batch_id: 'b1',
+              warehouse_id: 'w2',
+              warehouse_name: 'Annex',
+              variant_id: '',
+              quantity: 1,
+            },
+          ],
+        ],
+        [
+          'b2',
+          [
+            {
+              batch_id: 'b2',
+              warehouse_id: 'w1',
+              warehouse_name: 'Main',
+              variant_id: '',
+              quantity: 2,
+            },
+          ],
+        ],
+      ]),
     },
     error: null,
   },
@@ -885,6 +918,22 @@ describe('BatchExpiryPage', () => {
     expect(where()).toBe('/erp/inventory/expiry');
     fireEvent.click(screen.getByRole('button', { name: /^All batches/ }));
     expect(where()).toBe('/erp/inventory/expiry?window=');
+  });
+
+  it('says where each batch is and counts one warehouse on request', () => {
+    show(BatchExpiryPage, '/erp/inventory/expiry');
+    const table = screen.getByRole('table', { name: 'Batches' });
+    expect(within(table).getByText('Main 3, Annex 1')).toBeTruthy();
+    expect(within(table).getAllByRole('link', { name: 'Trace' })[0]?.getAttribute('href')).toBe(
+      '/erp/inventory/batch-trace?id=b1',
+    );
+    fireEvent.change(screen.getByRole('combobox', { name: 'Warehouse' }), {
+      target: { value: 'w2' },
+    });
+    expect(where()).toBe('/erp/inventory/expiry?warehouse=w2');
+    const rows = within(screen.getByRole('table', { name: 'Batches' })).getAllByRole('row');
+    expect(rows).toHaveLength(2);
+    expect(rows[1]?.textContent).toContain('L-1');
   });
 
   it('keeps the batches on screen when a refresh fails', () => {

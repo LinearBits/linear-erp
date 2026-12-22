@@ -144,12 +144,13 @@ func (r *receiver) postStockAndJournal(ctx context.Context, scope receiptScope, 
 			stock[i].UnitCost = (stock[i].UnitCost*stock[i].Quantity + cost*l.Quantity) / merged
 			stock[i].Quantity = merged
 			stock[i].SerialNumbers = append(stock[i].SerialNumbers, l.SerialNumbers...)
+			stock[i].Batches = append(stock[i].Batches, l.batches(l.Quantity)...)
 			continue
 		}
 		index[key] = len(stock)
 		stock = append(stock, plugincaps.PurchaseReceiveLine{
 			ProductID: l.ProductID, VariantID: l.VariantID, WarehouseID: l.WarehouseID, Quantity: l.Quantity, UnitCost: cost,
-			SerialNumbers: slices.Clone(l.SerialNumbers),
+			SerialNumbers: slices.Clone(l.SerialNumbers), Batches: l.batches(l.Quantity),
 		})
 	}
 	for i := range stock {

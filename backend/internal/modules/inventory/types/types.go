@@ -38,6 +38,9 @@ type StockUpdateItem struct {
 	// SerialNumbers are the units a serial-tracked line moves; the movement
 	// records them, so a serial's history lists it.
 	SerialNumbers []string
+	// Batches are the units of each batch a batch-tracked line moves; they add
+	// up to its quantity, and move with it (see plugincaps.StockItem).
+	Batches []plugincaps.StockBatch
 }
 
 // AtomicStockUpdateRequest is an in-process, transactional multi-line stock

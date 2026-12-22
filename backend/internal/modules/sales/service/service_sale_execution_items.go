@@ -45,6 +45,7 @@ func (s *DefaultService) processSaleItems(ctx context.Context, repo plugincaps.C
 		productID, variantID, warehouseID string
 		qty                               float64
 		serials                           []string
+		batches                           []plugincaps.StockBatch
 	}
 	var lines []*saleStockLine
 	lineByKey := make(map[string]*saleStockLine)
@@ -91,11 +92,12 @@ func (s *DefaultService) processSaleItems(ctx context.Context, repo plugincaps.C
 		if line, ok := lineByKey[key]; ok {
 			line.qty += item.Quantity
 			line.serials = append(line.serials, item.SerialNumbers...)
+			line.batches = append(line.batches, stockBatches(item.Batches)...)
 			continue
 		}
 		line := &saleStockLine{
 			productID: item.ProductID, variantID: item.VariantID, warehouseID: wid, qty: item.Quantity,
-			serials: slices.Clone(item.SerialNumbers),
+			serials: slices.Clone(item.SerialNumbers), batches: stockBatches(item.Batches),
 		}
 		lineByKey[key] = line
 		lines = append(lines, line)
@@ -119,6 +121,7 @@ func (s *DefaultService) processSaleItems(ctx context.Context, repo plugincaps.C
 			ReferenceNumber: p.InvoiceNumber,
 			ReservationRef:  plugincaps.POSHoldReference(p.SessionID, p.CartTabID),
 			SerialNumbers:   line.serials,
+			Batches:         line.batches,
 		})
 	}
 	if _, err := s.inventoryWrite.AtomicStockUpdate(ctx, plugincaps.StockUpdateRequest{

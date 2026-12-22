@@ -104,6 +104,9 @@ type StockMovement struct {
 	MovedAt         time.Time `json:"moved_at"          db:"moved_at"`
 	// SerialNumber lists the serials the movement carried, joined by ", ".
 	SerialNumber string `json:"serial_number" db:"serial_number"`
+	// BatchID is the batch the movement carried, when it was one; the units of
+	// every batch are in stock_movement_batches.
+	BatchID string `json:"batch_id" db:"batch_id"`
 }
 
 type StockAdjustment struct {

@@ -74,6 +74,13 @@ type Service interface {
 		req types.CalculateInventoryValuationRequest,
 	) (*types.CalculateInventoryValuationResponse, error)
 
+	// Batches and serials: what a line can be sold with, where a batch is,
+	// where it came from and went, and holding it back from sale.
+	GetSellableTracking(ctx context.Context, req types.GetSellableTrackingRequest) (*types.GetSellableTrackingResponse, error)
+	ListBatchStock(ctx context.Context, req types.ListBatchStockRequest) (*types.ListBatchStockResponse, error)
+	GetBatchTrace(ctx context.Context, req types.GetBatchTraceRequest) (*types.GetBatchTraceResponse, error)
+	SetBatchHold(ctx context.Context, req types.SetBatchHoldRequest) (*types.SetBatchHoldResponse, error)
+
 	GetCOGSReport(ctx context.Context, req types.GetCOGSReportRequest) (*types.GetCOGSReportResponse, error)
 
 	AllocateLandedCosts(ctx context.Context, req types.AllocateLandedCostsRequest) (*types.AllocateLandedCostsResponse, error)

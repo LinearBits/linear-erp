@@ -74,6 +74,8 @@ type saleCOGSLine struct {
 	Account string
 	// SerialNumbers are the units a returned line puts back, for its stock movement.
 	SerialNumbers []string
+	// Batches are the batch units a returned line puts back, for the same.
+	Batches []plugincaps.StockBatch
 	// WarehouseID is where a returned line goes back: the warehouse its sale
 	// line left from; empty means the sale's warehouse.
 	WarehouseID string

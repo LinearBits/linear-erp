@@ -89,6 +89,7 @@ func (s *DefaultService) restockReturnLines(ctx context.Context, tenantID, compa
 			// The cost the sale recorded, zero included, is what comes back.
 			UnitCostProvided: line.CostKnown,
 			SerialNumbers:    line.SerialNumbers,
+			Batches:          line.Batches,
 		})
 	}
 	_, err := s.inventoryWrite.AtomicStockUpdate(ctx, plugincaps.StockUpdateRequest{
@@ -239,7 +240,7 @@ func buildReturnLines(
 		if resellable {
 			restock = append(restock, returnCostLine{
 				ProductID: v.ProductID, VariantID: v.VariantID, Quantity: v.Quantity, SerialNumbers: in.SerialNumbers,
-				WarehouseID: into,
+				Batches: stockBatches(in.Batches), WarehouseID: into,
 			})
 		}
 	}
