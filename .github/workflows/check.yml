@@ -183,5 +183,7 @@ jobs:
           uv sync --locked --package linearml-erp --extra api --extra ui
           --extra orchestration --extra vector --extra polars --extra monitoring
           --extra hpo --extra tf
+      # ruff and pytest are in the workspace's dev group, which --package leaves out.
+      - run: uv sync --locked --inexact --only-group dev
       - run: uv run --no-sync ruff check .
       - run: uv run --no-sync pytest services/erp
