@@ -325,6 +325,28 @@ func (s *Service) ValidateWorkflowDependencies(ctx context.Context, wf *wftypes.
 				break
 			}
 		}
+		if !found && s.erpFunctions != nil {
+			if reg := s.erpFunctions(); reg != nil {
+				for _, lc := range reg.ListLifecycles() {
+					if entitypolicy.NormalizeEntity(lc.Entity) != norm {
+						continue
+					}
+					if len(lc.Actions) > 0 {
+						for _, v := range lc.Actions {
+							if strings.ToLower(strings.TrimSpace(v)) == ref.Action {
+								found = true
+								break
+							}
+						}
+					} else if strings.ToLower(strings.TrimSpace(lc.Verb)) == ref.Action {
+						found = true
+					}
+					if found {
+						break
+					}
+				}
+			}
+		}
 		if !found {
 			issues = append(issues, wftypes.GraphIssue{
 				NodeID:   ref.NodeID,

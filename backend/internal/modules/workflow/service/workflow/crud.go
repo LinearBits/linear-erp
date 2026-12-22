@@ -237,6 +237,9 @@ func (s *Service) StoreWorkflowUpdate(ctx context.Context, id string, req wftype
 		existing.UpdatedAt = previousUpdatedAt.Add(time.Microsecond)
 	}
 
+	if existing.PublishedRevisionID != "" && req.Status == "" {
+		existing.Status = "draft"
+	}
 	warnings, err := s.definitionWarnings(ctx, existing)
 	if err != nil {
 		return nil, err

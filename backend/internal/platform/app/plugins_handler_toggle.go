@@ -285,9 +285,10 @@ func (h *pluginsHandler) setPluginState(ctx context.Context, tenantID, id string
 		c.Invalidate(tenantID)
 	}
 	changenotify.Publish(ctx, h.pool, changenotify.Event{
-		Kind:     changenotify.KindModule,
-		TenantID: tenantID,
-		ID:       id,
+		Kind:      changenotify.KindModule,
+		TenantID:  tenantID,
+		CompanyID: tenant.FromContext(ctx).CompanyID,
+		ID:        id,
 	})
 	// Cross-instance invalidation is best-effort, but a failure means other
 	// replicas serve stale enablement until the cache TTL — log it so the silent

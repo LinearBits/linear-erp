@@ -86,9 +86,29 @@ type EntityCRUD interface {
 // ERPFunctions runs a named ERP function (approveExpense, getTopProducts, ...)
 // for the user the run acts for, under the function's own permission, and
 // returns its result in plain JSON shape. ERP nodes call it only with function
-// names from their own catalogs, never with a name a workflow author typed.
+// names from their own catalogs or verified live lifecycle registrations.
 type ERPFunctions interface {
 	Call(ctx context.Context, function string, payload map[string]any) (any, error)
+}
+
+// DynamicLifecycleSpec describes a lifecycle function resolved directly from
+// the live functions registry so newly registered module actions execute
+// without regenerating erp_catalog.gen.go.
+type DynamicLifecycleSpec struct {
+	Function       string
+	EntityType     string
+	Verb           string
+	IDKey          string
+	ReasonKey      string
+	ReasonRequired bool
+	ActionKey      string
+}
+
+// LifecycleResolver is optionally implemented by ERPFunctions so
+// erp-record-action can resolve lifecycle functions registered dynamically at
+// boot beyond the static erp_catalog.gen.go snapshot.
+type LifecycleResolver interface {
+	ResolveLifecycle(entityType, action string) (DynamicLifecycleSpec, bool)
 }
 
 // ERPTriggerData is set on Env.ERPTrigger when a workflow is executed in

@@ -303,6 +303,8 @@ export default function LogicStudioPage() {
                     : undefined
               }
               scenario={treeScenario}
+              inputFields={selectedRule?.inputs}
+              outputFields={selectedRule?.outputs}
               rowIssues={rowIssues}
             />
           )}
