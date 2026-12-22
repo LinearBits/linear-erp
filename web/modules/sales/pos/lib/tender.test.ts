@@ -266,6 +266,17 @@ describe('POS split tender', () => {
     ).toEqual(['Type the wallet’s transaction number.']);
   });
 
+  it('stops a reference the server would refuse, before an offline sale is queued with it', () => {
+    const transfer = (reference: string) =>
+      summarizeTenders(20, [{ id: 'b', method: 'bank_transfer', amount: 20, reference }], 2, usd);
+    expect(transfer('7'.repeat(64)).ready).toBe(true);
+    const pasted = transfer(`You received 20.00 from Mona. ${'7'.repeat(64)}`);
+    expect(pasted.ready).toBe(false);
+    expect(pasted.problems).toEqual([
+      'Type only the number: a payment reference has at most 64 characters.',
+    ]);
+  });
+
   it('sends the order type, and the service charge apart from the goods', () => {
     const line: CartLine = { key: 'p1:', productId: 'p1', name: 'Soup', quantity: 1, tax: null };
     const totals = cartTotals([{ quantity: 1, unitPrice: 20, taxRate: 0 }], null, {

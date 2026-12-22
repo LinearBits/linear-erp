@@ -112,6 +112,10 @@ export const REFERENCE_MISSING: Readonly<Record<ReferencedMethod, string>> = {
   check: 'Type the number on the cheque.',
 };
 
+/** The most the server keeps of one: a sale queued offline with more would never sync. */
+const REFERENCE_MAX = 64;
+export const REFERENCE_TOO_LONG = `Type only the number: a payment reference has at most ${REFERENCE_MAX} characters.`;
+
 export function summarizeTenders(
   due: number,
   entries: readonly TenderEntry[],
@@ -159,7 +163,9 @@ export function summarizeTenders(
       }
       account += amount;
     } else if (isReferencedEntry(entry)) {
-      if (!entry.reference.trim()) problems.push(REFERENCE_MISSING[entry.method]);
+      const reference = entry.reference.trim();
+      if (!reference) problems.push(REFERENCE_MISSING[entry.method]);
+      else if ([...reference].length > REFERENCE_MAX) problems.push(REFERENCE_TOO_LONG);
       referenced += amount;
     } else if (entry.method === 'cash') cash += amount;
     else card += amount;
