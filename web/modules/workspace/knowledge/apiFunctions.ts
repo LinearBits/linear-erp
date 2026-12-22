@@ -253,6 +253,7 @@ export const API_FUNCTIONS: readonly string[] = [
   'previewLeaveRequest',
   'previewReceiptTemplate',
   'printSaleReceipt',
+  'printToShopPrinter',
   'processPayroll',
   'processReturn',
   'processSaleTransaction',

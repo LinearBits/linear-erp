@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Barcode, CheckCircle2, Plug, Printer, Send, Unplug, Usb, Vault, Wifi } from 'lucide-react';
+import { Barcode, CheckCircle2, Plug, Printer, Send, Unplug, Vault, Wifi } from 'lucide-react';
 import {
   Btn,
   Chip,
@@ -14,7 +14,6 @@ import {
 import { ErpColumns, ErpSection, ErpSwitch } from '@erp/components/PageKit';
 import { Segments } from '@erp/components/Segments';
 import {
-  bestUsbMethod,
   isWebSerialSupported,
   isWebUsbSupported,
   loadSavedPrinterConfig,
@@ -22,14 +21,14 @@ import {
   savePrinterConfig,
   type PrinterConfig,
   type PrinterConnectionType,
+  type UsbConnectionMethod,
 } from '../lib/hardware/printerManager';
 import { useWedgeScanner } from '../lib/useTillDevice';
 import { errorText } from '../lib/errors';
 
 /**
- * Configures and tests ESC/POS thermal receipt printers (WebSerial, WebUSB,
- * HTTP CloudPRNT/ePOS, or WebSocket TCP bridge), cash drawer kick pulses, and
- * keyboard-wedge barcode scanners.
+ * Connects and tests the receipt printer (USB, serial, or on the shop's
+ * network), the cash drawer plugged into it, and a barcode scanner.
  */
 export function HardwarePrinterPanel({
   onScannerTest,
@@ -43,15 +42,10 @@ export function HardwarePrinterPanel({
   const [label, setLabel] = useState(saved?.label ?? 'Front counter printer');
   const [paperWidth, setPaperWidth] = useState<58 | 80>(saved?.paperWidth ?? 80);
   const [baudRate, setBaudRate] = useState(String(saved?.baudRate ?? 9600));
-  const [networkProtocol, setNetworkProtocol] = useState<'http' | 'raw'>(
-    saved?.networkProtocol ?? 'http',
+  const [usbMethod, setUsbMethod] = useState<UsbConnectionMethod>(
+    saved?.type === 'usb' ? (saved.usbMethod ?? 'webserial') : 'webusb',
   );
-  const [host, setHost] = useState(saved?.host ?? '192.168.1.100');
-  const [port, setPort] = useState(
-    String(saved?.port ?? (saved?.networkProtocol === 'raw' ? 9100 : 80)),
-  );
-  const [httpPath, setHttpPath] = useState(saved?.httpPath ?? '/print');
-  const [wsBridgeUrl, setWsBridgeUrl] = useState(saved?.wsBridgeUrl ?? 'ws://localhost:9101');
+  const [host, setHost] = useState(saved?.host ?? '');
   const [openDrawerOnCash, setOpenDrawerOnCash] = useState(saved?.openDrawerOnCash ?? true);
   const [autoPrintReceipt, setAutoPrintReceipt] = useState(saved?.autoPrintReceipt ?? false);
   const [connected, setConnected] = useState(printerManager.isConnected());
@@ -90,11 +84,8 @@ export function HardwarePrinterPanel({
     label: label.trim() || 'Receipt printer',
     paperWidth,
     baudRate: Number(baudRate) || 9600,
-    networkProtocol,
+    usbMethod,
     host: host.trim(),
-    port: Number(port) || (networkProtocol === 'raw' ? 9100 : 80),
-    httpPath: httpPath.trim() || '/print',
-    wsBridgeUrl: wsBridgeUrl.trim() || 'ws://localhost:9101',
     openDrawerOnCash,
     autoPrintReceipt,
     autoConnect: true,
@@ -106,10 +97,10 @@ export function HardwarePrinterPanel({
     try {
       const cfg = buildConfig();
       printerManager.configure(cfg);
-      savePrinterConfig(cfg);
       await printerManager.connect();
+      savePrinterConfig(cfg);
       setConnected(printerManager.isConnected());
-      toast.push('Thermal printer connected', 'success');
+      toast.push('Printer connected', 'success');
     } catch (err) {
       setConnected(false);
       setError(errorText(err, 'Could not connect to the printer.'));
@@ -157,13 +148,13 @@ export function HardwarePrinterPanel({
     }
   };
 
-  const usbSupport = bestUsbMethod();
+  const usbSupported = usbMethod === 'webusb' ? isWebUsbSupported() : isWebSerialSupported();
 
   return (
     <ErpColumns cols={2}>
       <ErpSection
         id="esc-pos-thermal-receipt-printer"
-        title="ESC/POS thermal receipt printer"
+        title="Receipt printer"
         icon={Printer}
         padded
         actions={
@@ -189,8 +180,8 @@ export function HardwarePrinterPanel({
               setError(null);
             }}
             options={[
-              { value: 'usb', label: 'USB (WebSerial / WebUSB)' },
-              { value: 'network', label: 'Network (HTTP / TCP Bridge)' },
+              { value: 'usb', label: 'USB' },
+              { value: 'network', label: 'Network' },
             ]}
           />
           <div className="grid gap-3 sm:grid-cols-2">
@@ -209,95 +200,48 @@ export function HardwarePrinterPanel({
             </Field>
           </div>
           {type === 'usb' ? (
-            <div className="flex flex-col gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <Chip
-                  tone={isWebSerialSupported() ? 'good' : 'default'}
-                  icon={<Usb className="size-3" />}
-                >
-                  WebSerial {isWebSerialSupported() ? 'available' : 'unavailable'}
-                </Chip>
-                <Chip
-                  tone={isWebUsbSupported() ? 'good' : 'default'}
-                  icon={<Usb className="size-3" />}
-                >
-                  WebUSB {isWebUsbSupported() ? 'available' : 'unavailable'}
-                </Chip>
-              </div>
-              {!usbSupport && (
-                <p className={cn(chromeText.xs, 'text-ink3')}>
-                  Use Chrome or Edge on desktop for direct USB thermal printing, or switch to
-                  Network mode.
-                </p>
-              )}
-              <Field
-                label="Serial baud rate"
-                hint="Used by WebSerial adapters (usually 9600 or 115200)."
-              >
-                <TextInput
-                  inputMode="numeric"
-                  value={baudRate}
-                  onChange={(e) => setBaudRate(e.target.value)}
-                />
-              </Field>
-            </div>
-          ) : (
             <div className="flex flex-col gap-3">
-              <Segments<'http' | 'raw'>
-                label="Network protocol"
-                value={networkProtocol}
+              <Segments<UsbConnectionMethod>
+                label="Kind of USB printer"
+                value={usbMethod}
                 onChange={(next) => {
-                  setNetworkProtocol(next);
-                  setPort(next === 'raw' ? '9100' : '80');
+                  setUsbMethod(next);
+                  setError(null);
                 }}
                 options={[
-                  { value: 'http', label: 'HTTP POST (CloudPRNT / ePOS)' },
-                  { value: 'raw', label: 'Raw TCP 9100 (WS bridge)' },
+                  { value: 'webusb', label: 'USB printer' },
+                  { value: 'webserial', label: 'Serial (COM) port' },
                 ]}
               />
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field
-                  label="Printer host / LAN IP"
-                  required
-                  hint="A port typed after the host (192.168.1.100:9100) is used instead of the Port box."
-                >
-                  <TextInput
-                    value={host}
-                    autoComplete="off"
-                    spellCheck={false}
-                    placeholder="192.168.1.100"
-                    onChange={(e) => setHost(e.target.value)}
-                  />
-                </Field>
-                <Field label="Port">
+              <p className={cn(chromeText.xs, 'text-ink3')}>
+                {usbSupported
+                  ? 'Most printers are USB printers. If yours is not in the list, try Serial. On Windows, a printer with its own driver installed may not open here: print through the driver instead.'
+                  : 'Use Chrome or Edge on a computer to print by USB, or connect the printer to the network.'}
+              </p>
+              {usbMethod === 'webserial' && (
+                <Field label="Baud rate" hint="Usually 9600 or 115200. The printer’s manual says.">
                   <TextInput
                     inputMode="numeric"
-                    autoComplete="off"
-                    value={port}
-                    onChange={(e) => setPort(e.target.value)}
-                  />
-                </Field>
-              </div>
-              {networkProtocol === 'http' ? (
-                <Field label="HTTP print path">
-                  <TextInput
-                    value={httpPath}
-                    placeholder="/print"
-                    onChange={(e) => setHttpPath(e.target.value)}
-                  />
-                </Field>
-              ) : (
-                <Field label="Local WebSocket bridge URL">
-                  <TextInput
-                    type="url"
-                    autoComplete="off"
-                    value={wsBridgeUrl}
-                    placeholder="ws://localhost:9101"
-                    onChange={(e) => setWsBridgeUrl(e.target.value)}
+                    value={baudRate}
+                    onChange={(e) => setBaudRate(e.target.value)}
                   />
                 </Field>
               )}
             </div>
+          ) : (
+            <Field
+              label="Printer address"
+              required
+              hint="Its IP address on the shop’s network. Works when LinearBits runs on a computer in the shop."
+            >
+              <TextInput
+                value={host}
+                autoComplete="off"
+                spellCheck={false}
+                placeholder="192.168.1.100"
+                onChange={(e) => setHost(e.target.value)}
+              />
+            </Field>
           )}
           <ErpSwitch
             checked={openDrawerOnCash}

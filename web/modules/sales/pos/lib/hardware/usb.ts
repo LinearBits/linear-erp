@@ -1,5 +1,7 @@
 /**
- * Browser USB thermal printer drivers via WebSerial (preferred) and WebUSB (fallback).
+ * Browser drivers for USB receipt printers. Most are USB printers (WebUSB); some
+ * show up as a serial (COM) port (WebSerial). Chrome on a computer has both, so
+ * the shop says which its printer is.
  */
 
 interface SerialPortLike {
@@ -31,12 +33,11 @@ interface UsbDeviceFilter {
   classCode?: number | undefined;
 }
 
-type UsbConnectionMethod = 'webserial' | 'webusb';
+export type UsbConnectionMethod = 'webserial' | 'webusb';
 
 interface UsbPrinterConfig {
   /** Reopen the printer this browser was already allowed to use, without asking. */
   readonly remembered?: boolean | undefined;
-  readonly preferredMethod?: UsbConnectionMethod | undefined;
   readonly baudRate?: number | undefined;
   readonly vendorId?: number | undefined;
 }
@@ -47,12 +48,6 @@ export function isWebSerialSupported(): boolean {
 
 export function isWebUsbSupported(): boolean {
   return typeof navigator !== 'undefined' && 'usb' in navigator;
-}
-
-export function bestUsbMethod(): UsbConnectionMethod | null {
-  if (isWebSerialSupported()) return 'webserial';
-  if (isWebUsbSupported()) return 'webusb';
-  return null;
 }
 
 /** With several allowed devices the printer cannot be told apart, so the user picks it again. */

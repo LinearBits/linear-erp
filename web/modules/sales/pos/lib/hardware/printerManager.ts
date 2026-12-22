@@ -1,32 +1,25 @@
 import { DOTS_PER_COLUMN, EscPosBuilder, type EscPosAlign, type EscPosSize } from './escpos';
-import { HttpNetworkPrinter, WsBridgePrinter } from './network';
-import { bestUsbMethod, WebSerialPrinter, WebUsbPrinter } from './usb';
+import { ShopNetworkPrinter } from './network';
+import {
+  isWebSerialSupported,
+  isWebUsbSupported,
+  type UsbConnectionMethod,
+  WebSerialPrinter,
+  WebUsbPrinter,
+} from './usb';
 
 export { EscPosBuilder, ESCPOS } from './escpos';
 export { buildEscPosReceipt } from './receiptTemplate';
-export {
-  HttpNetworkPrinter,
-  WsBridgePrinter,
-  validatePrinterHost,
-  validatePrinterHttpPath,
-} from './network';
-export {
-  WebSerialPrinter,
-  WebUsbPrinter,
-  bestUsbMethod,
-  isWebSerialSupported,
-  isWebUsbSupported,
-} from './usb';
+export { isWebSerialSupported, isWebUsbSupported, type UsbConnectionMethod } from './usb';
 
 export type PrinterConnectionType = 'usb' | 'network';
 
 export interface PrinterConfig {
   readonly type: PrinterConnectionType;
+  /** How a USB printer is reached. A till saved before this was asked used a serial port. */
+  readonly usbMethod?: UsbConnectionMethod | undefined;
+  /** A network printer's address, with `:port` when it is not 9100. */
   readonly host?: string | undefined;
-  readonly port?: number | undefined;
-  readonly networkProtocol?: 'raw' | 'http' | undefined;
-  readonly wsBridgeUrl?: string | undefined;
-  readonly httpPath?: string | undefined;
   readonly label?: string | undefined;
   readonly paperWidth?: 58 | 80 | undefined;
   readonly baudRate?: number | undefined;
@@ -75,9 +68,7 @@ export function savePrinterConfig(config: PrinterConfig | null): void {
 
 export class PrinterManager {
   private config: PrinterConfig | null = null;
-  private usbPrinter: WebSerialPrinter | WebUsbPrinter | null = null;
-  private networkPrinter: HttpNetworkPrinter | WsBridgePrinter | null = null;
-  private _isConnected = false;
+  private printer: WebSerialPrinter | WebUsbPrinter | ShopNetworkPrinter | null = null;
   private reconnecting: Promise<boolean> | null = null;
 
   configure(config: PrinterConfig): void {
@@ -123,46 +114,22 @@ export class PrinterManager {
     if (!this.config) throw new Error('Configure a receipt printer before connecting.');
     await this.disconnect().catch(() => undefined);
 
-    if (this.config.type === 'usb') {
-      const method = bestUsbMethod();
-      if (!method) {
-        throw new Error('Neither WebSerial nor WebUSB is supported in this browser.');
-      }
-      if (method === 'webserial') {
-        const printer = new WebSerialPrinter();
-        await printer.connect({ baudRate: this.config.baudRate, remembered });
-        this.usbPrinter = printer;
-      } else {
-        const printer = new WebUsbPrinter();
-        await printer.connect({ remembered });
-        this.usbPrinter = printer;
-      }
-      this._isConnected = true;
-      return;
-    }
-
-    const protocol = this.config.networkProtocol ?? 'http';
-    if (protocol === 'http') {
-      const printer = new HttpNetworkPrinter();
-      printer.configure({
-        host: this.config.host ?? '',
-        port: this.config.port,
-        protocol: 'http',
-        httpPath: this.config.httpPath,
-      });
-      this.networkPrinter = printer;
-      this._isConnected = true;
+    if (this.config.type === 'network') {
+      const printer = new ShopNetworkPrinter();
+      await printer.connect(this.config.host ?? '');
+      this.printer = printer;
+    } else if (this.config.usbMethod === 'webusb') {
+      if (!isWebUsbSupported()) throw new Error('Use Chrome or Edge to print to a USB printer.');
+      const printer = new WebUsbPrinter();
+      await printer.connect({ remembered });
+      this.printer = printer;
     } else {
-      const printer = new WsBridgePrinter();
-      printer.configure({
-        host: this.config.host ?? '',
-        port: this.config.port,
-        protocol: 'raw',
-        wsBridgeUrl: this.config.wsBridgeUrl,
-      });
-      await printer.connect();
-      this.networkPrinter = printer;
-      this._isConnected = true;
+      if (!isWebSerialSupported()) {
+        throw new Error('Use Chrome or Edge on a computer to print to a serial printer.');
+      }
+      const printer = new WebSerialPrinter();
+      await printer.connect({ baudRate: this.config.baudRate, remembered });
+      this.printer = printer;
     }
   }
 
@@ -182,13 +149,19 @@ export class PrinterManager {
     await this.sendRaw(b.build());
   }
 
+  /**
+   * Sends bytes to the printer. A USB printer that was switched off or
+   * unplugged is a new device when it is back, so one failed write opens it
+   * again and sends the job once more.
+   */
   async sendRaw(data: Uint8Array): Promise<void> {
-    if (this.usbPrinter) {
-      await this.usbPrinter.write(data);
-    } else if (this.networkPrinter) {
-      await this.networkPrinter.write(data);
-    } else {
-      throw new Error('No receipt printer is connected.');
+    if (!this.printer) throw new Error('No receipt printer is connected.');
+    try {
+      await this.printer.write(data);
+    } catch (err) {
+      if (this.printer instanceof ShopNetworkPrinter) throw err;
+      await this.connect({ remembered: true });
+      await this.printer.write(data);
     }
   }
 
@@ -207,28 +180,14 @@ export class PrinterManager {
     });
   }
 
-  async testConnection(): Promise<boolean> {
-    if (!this.config) return false;
-    if (this.networkPrinter instanceof HttpNetworkPrinter) {
-      return this.networkPrinter.testConnection();
-    }
-    if (this.usbPrinter) return this.usbPrinter.isConnected();
-    return this.isConnected();
-  }
-
   async disconnect(): Promise<void> {
-    const usb = this.usbPrinter;
-    const net = this.networkPrinter;
-    this.usbPrinter = null;
-    this.networkPrinter = null;
-    this._isConnected = false;
-    if (net instanceof WsBridgePrinter) net.disconnect();
-    if (usb) await usb.disconnect();
+    const printer = this.printer;
+    this.printer = null;
+    if (printer && !(printer instanceof ShopNetworkPrinter)) await printer.disconnect();
   }
 
   isConnected(): boolean {
-    if (this.networkPrinter instanceof WsBridgePrinter) return this.networkPrinter.isConnected();
-    return this._isConnected;
+    return this.printer !== null;
   }
 }
 

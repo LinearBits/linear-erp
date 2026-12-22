@@ -38900,6 +38900,7 @@
     "previewLeaveRequest",
     "previewReceiptTemplate",
     "printSaleReceipt",
+    "printToShopPrinter",
     "processPayroll",
     "processReturn",
     "processSaleTransaction",
