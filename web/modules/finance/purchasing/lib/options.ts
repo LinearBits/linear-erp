@@ -20,6 +20,13 @@ export const VENDOR_STATUSES: readonly EntityFieldOption[] = [
   { value: 'suspended', label: 'Suspended', tone: 'bad' },
 ];
 
+/** How a supplier charges tax: only a standard one puts tax on its orders and bills. */
+export const VENDOR_TAX_TREATMENTS: readonly EntityFieldOption[] = [
+  { value: 'standard', label: 'Charges tax' },
+  { value: 'exempt', label: 'Tax exempt' },
+  { value: 'not_registered', label: 'Not registered for tax' },
+];
+
 export const RFQ_STATUSES: readonly EntityFieldOption[] = [
   { value: 'draft', label: 'Draft' },
   { value: 'sent', label: 'Sent', tone: 'accent' },

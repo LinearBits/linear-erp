@@ -10,8 +10,12 @@ const api = vi.hoisted(() => ({
   getEntity: vi.fn(),
   createEntity: vi.fn(),
 }));
+const session = vi.hoisted(() => ({ can: (_permission: string) => false }));
 vi.mock('@erp-platform/api/client', () => api);
-vi.mock('@erp/hooks/useErpSession', () => ({ useErpCurrency: () => 'USD' }));
+vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpCan: () => session.can,
+  useErpCurrency: () => 'USD',
+}));
 vi.mock('@erp/components/ErpPage', () => ({
   ErpPage: ({ children }: { children: ReactNode }) => <main>{children}</main>,
 }));
@@ -29,6 +33,7 @@ vi.mock('@erp/components/RefPicker', () => ({
 
 afterEach(() => {
   cleanup();
+  session.can = () => false;
   vi.clearAllMocks();
 });
 
@@ -209,4 +214,48 @@ it('blocks a product with only inactive variants and identifies the affected row
     'disabled',
     true,
   );
+});
+
+it('delivers to a warehouse picked by name, or to the address typed', async () => {
+  session.can = (permission) => permission === 'warehouse:view';
+  api.getEntity.mockResolvedValue({ id: 'acme', currency: 'USD' });
+  api.listEntities.mockImplementation((entity: string) =>
+    Promise.resolve(
+      entity === 'Warehouse'
+        ? {
+            items: [
+              { id: 'w1', name: 'North warehouse', address: '4 Dock Road', city: 'Giza' },
+              { id: 'w2', name: 'No address yet' },
+            ],
+            total: 2,
+          }
+        : { items: [], total: 0 },
+    ),
+  );
+  api.createEntity.mockResolvedValue({ id: 'order', order_number: 'PO-3' });
+  render(
+    <MemoryRouter>
+      <NewPurchaseOrderPage />
+    </MemoryRouter>,
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'North warehouse' }));
+  expect(screen.queryByRole('button', { name: 'No address yet' })).toBeNull();
+  expect(screen.getByRole('textbox', { name: /Delivery address/ })).toHaveProperty(
+    'value',
+    'North warehouse, 4 Dock Road, Giza',
+  );
+  fireEvent.change(screen.getByRole('textbox', { name: 'Supplier' }), {
+    target: { value: 'acme' },
+  });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Product' }), { target: { value: 'box' } });
+  fireEvent.change(screen.getByRole('spinbutton', { name: /unit price/i }), {
+    target: { value: '3' },
+  });
+  const save = screen.getByRole('button', { name: 'Save draft purchase order' });
+  await waitFor(() => expect(save).toHaveProperty('disabled', false));
+  fireEvent.submit(save.closest('form')!);
+  await waitFor(() => expect(api.createEntity).toHaveBeenCalledTimes(1));
+  expect(api.createEntity.mock.calls[0]?.[1]).toMatchObject({
+    shipping_address: { address: 'North warehouse, 4 Dock Road, Giza' },
+  });
 });

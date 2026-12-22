@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   orders: { data: undefined as unknown, error: null as string | null },
   keys: [] as string[],
   credit: undefined as unknown,
+  denied: [] as string[],
 }));
 
 vi.mock('@erp-platform/api/client', () => ({ callErpFunction: vi.fn(), listEntities: vi.fn() }));
@@ -20,7 +21,19 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
     if (key === null) return { ...base, data: undefined, loading: false };
     mocks.keys.push(key);
     if (key.startsWith('entity:Vendor:detail:'))
-      return { ...base, data: { id: 's1', name: 'Acme Supplies', status: 'active' } };
+      return {
+        ...base,
+        data: {
+          id: 's1',
+          name: 'Acme Supplies',
+          status: 'active',
+          tax_id: '444-555',
+          address: '9 Factory Road',
+          city: 'Giza',
+          tax_treatment: 'not_registered',
+          iban: 'EG380019000500000000263180002',
+        },
+      };
     if (key.startsWith('entity:PurchaseOrder:supplier:'))
       return { ...base, ...mocks.orders, reload: mocks.reloadOrders };
     if (key.startsWith('finance:open-items:')) return { ...base, data: { items: [], total: 0 } };
@@ -31,7 +44,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({
   useErpBootstrap: () => ({ data: undefined }),
-  useErpCan: () => () => true,
+  useErpCan: () => (permission: string) => !mocks.denied.includes(permission),
   useErpCurrency: () => 'USD',
 }));
 vi.mock('@erp/components/ErpPage', () => ({
@@ -53,6 +66,7 @@ beforeEach(() => {
   mocks.orders.error = null;
   mocks.keys.length = 0;
   mocks.credit = undefined;
+  mocks.denied = [];
 });
 afterEach(() => {
   cleanup();
@@ -106,7 +120,7 @@ describe('SupplierOverviewPage', () => {
     renderPage();
     const aside = screen.getByRole('complementary', { name: 'Account and terms' });
     const sections = aside.querySelectorAll(':scope > .erp-section--flush');
-    expect(sections).toHaveLength(2);
+    expect(sections).toHaveLength(4);
     const first = aside.querySelector(':scope > header + .erp-section--flush');
     expect(first?.textContent).toContain('Open bills and credits');
     expect(sections[1]?.textContent).toContain('Contracts');
@@ -121,5 +135,20 @@ describe('SupplierOverviewPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Refund credit' }));
     expect(screen.getByText(/The supplier owes back \$75\.00/)).toBeTruthy();
     expect(screen.getByLabelText(/^Paid into/)).toBeTruthy();
+  });
+
+  it('shows the tax number and address to everyone, and the bank only with the right', () => {
+    renderPage();
+    const text = () => document.body.textContent ?? '';
+    expect(text()).toContain('444-555');
+    expect(text()).toContain('9 Factory Road, Giza');
+    expect(text()).toContain('Not registered for tax');
+    expect(text()).toContain('EG38 0019 0005');
+    cleanup();
+    mocks.denied = ['vendorbank:view'];
+    renderPage();
+    expect(text()).toContain('444-555');
+    expect(text()).not.toContain('EG38');
+    expect(text()).not.toContain('Bank details');
   });
 });

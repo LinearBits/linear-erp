@@ -223,6 +223,9 @@ func accountantRole() *RolePermissions {
 			"payrollrun":           {ActionView: true, ActionExport: true, ActionEdit: true},
 			"payslip":              {ActionView: true, ActionExport: true},
 			"employeecompensation": {ActionView: true},
+			// Whoever pays suppliers reads the account to pay; changing it
+			// stays with the managers who keep the suppliers.
+			"vendorbank": {ActionView: true},
 		}, sessionInfraView()),
 	}
 }

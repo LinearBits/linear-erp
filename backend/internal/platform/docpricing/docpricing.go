@@ -39,7 +39,7 @@ type Line struct {
 
 // Pricing is how a document is priced: in a currency with Decimals minor
 // units, with or without tax in its prices. A TaxExempt document (its
-// customer is tax exempt) taxes no line: every line is priced as an exempt
+// customer is tax exempt, or its supplier charges none) taxes no line: every line is priced as an exempt
 // product is, so with tax-inclusive prices the customer pays the price asked.
 type Pricing struct {
 	Decimals         int
@@ -78,6 +78,23 @@ func CustomerTaxExempt(ctx context.Context, crud plugincaps.CRUDPort, customerID
 		return false, err
 	}
 	return customer != nil && conv.ToBool(customer["tax_exempt"]), nil
+}
+
+// SupplierTaxExempt reports whether the supplier charges no tax
+// (vendors.tax_treatment). No supplier, or one not found, charges it.
+func SupplierTaxExempt(ctx context.Context, crud plugincaps.CRUDPort, supplierID string) (bool, error) {
+	supplierID = strings.TrimSpace(supplierID)
+	if supplierID == "" {
+		return false, nil
+	}
+	supplier, err := crud.Get(ctx, "Vendor", supplierID)
+	if err != nil {
+		if apperr.IsNotFound(err) {
+			return false, nil
+		}
+		return false, err
+	}
+	return !plugincaps.VendorChargesTax(conv.AsString(supplier["tax_treatment"])), nil
 }
 
 // PricedLine is a line's derived amounts.

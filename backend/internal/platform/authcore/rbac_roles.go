@@ -278,6 +278,7 @@ func managerRole() *RolePermissions {
 			"purchaseorder":   crud,
 			// Managers keep the suppliers they buy from, as they raise the POs.
 			"vendor":          crud,
+			"vendorbank":      {ActionView: true, ActionEdit: true},
 			"quotation":       {ActionView: true, ActionCreate: true, ActionEdit: true, ActionExport: true},
 			"rfq":             crud,
 			"vendorquotation": crud,

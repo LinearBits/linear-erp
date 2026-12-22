@@ -91,7 +91,7 @@ Schema `supply`, 5 modules.
 | [`inventory`](internal/modules/inventory) | Inventory | Warehouses, stock levels, movements, goods receipts and transactional stock updates. |
 | [`purchasing`](internal/modules/purchasing) | Purchasing | Purchase orders, vendor quotations and procurement. |
 | [`receiving`](internal/modules/receiving) | Receiving & Putaway | Goods receipts against purchase orders and putaway into warehouse stock. |
-| [`vendors`](internal/modules/vendors) | Vendor Management | Vendor records and the contracts agreed with them. |
+| [`vendors`](internal/modules/vendors) | Vendor Management | Vendor records (tax and registration numbers, address, how they charge tax, bank details behind the `vendorbank` permission) and the contracts agreed with them. |
 
 ### Finance and accounting
 

@@ -41,6 +41,21 @@ type PurchasingLookupPort interface {
 // vendors.lookup
 // ---------------------------------------------------------------------------
 
+// How a supplier charges tax (vendors.tax_treatment). A supplier that is
+// exempt or not registered for tax charges none, so its bills claim no input
+// tax.
+const (
+	VendorTaxStandard      = "standard"
+	VendorTaxExempt        = "exempt"
+	VendorTaxNotRegistered = "not_registered"
+)
+
+// VendorChargesTax reports whether bills from a supplier with this
+// tax_treatment carry tax. A record without one is standard.
+func VendorChargesTax(treatment string) bool {
+	return treatment != VendorTaxExempt && treatment != VendorTaxNotRegistered
+}
+
 // VendorInfo is essential vendor data for procurement workflows.
 type VendorInfo struct {
 	VendorID string `json:"vendor_id"`

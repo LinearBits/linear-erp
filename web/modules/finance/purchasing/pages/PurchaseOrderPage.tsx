@@ -37,6 +37,7 @@ import { useErpResource } from '@erp-platform/api/useErpResource';
 import { OrderBills, orderCanBeBilled } from '../components/OrderBills';
 import { BackLink, PanelFailed, PanelLink, PanelSkeleton } from '../components/parts';
 import { createRecordOnce } from '../lib/createPurchaseDraft';
+import { orderDeliveryAddress } from '../lib/deliveryAddress';
 import { errorText, mediumDay } from '../lib/format';
 import { chipTone, optionOf, PAYMENT_TERMS } from '../lib/options';
 import { orderStatus } from '../lib/procurement';
@@ -253,6 +254,7 @@ function OrderScreen({ id }: { readonly id: string }) {
               <Term label="Payment terms">
                 {optionOf(PAYMENT_TERMS, terms)?.label ?? (terms || '—')}
               </Term>
+              <Term label="Deliver to">{orderDeliveryAddress(po) || 'Your company address'}</Term>
               {notes && (
                 <Term label="Notes">
                   <span className="whitespace-pre-line">{notes}</span>

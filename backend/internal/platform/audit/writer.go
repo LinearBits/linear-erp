@@ -94,7 +94,9 @@ func (w *AsyncWriter) WriteCreate(ctx context.Context, entityType, entityID stri
 // sensitive fields (passwords, tokens, PII) are never written verbatim.
 func (w *AsyncWriter) WriteUpdate(ctx context.Context, entityType, entityID string, before, after map[string]any) {
 	entry := w.baseEntry(ctx, entityType, entityID, "update")
-	entry.Changes = computeDiff(redactSensitive(before), redactSensitive(after))
+	// Compared as written: two redacted values are equal, and a changed bank
+	// account would go unrecorded. persist redacts the values it keeps.
+	entry.Changes = computeDiff(before, after)
 	if len(entry.Changes) == 0 {
 		return
 	}

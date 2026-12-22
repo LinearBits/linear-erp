@@ -2,6 +2,8 @@ package audit
 
 import (
 	"context"
+	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -47,5 +49,25 @@ func TestNewWriterWithSink_SubmitsPreparedAuditWork(t *testing.T) {
 	}
 	if got, _ := sink.item.Payload["entity_type"].(string); got != "Product" {
 		t.Fatalf("entity_type=%q", got)
+	}
+}
+
+// A changed value the log never keeps is still a change it records: the
+// supplier's new account number is why someone reads the log.
+func TestWriteUpdate_RecordsAChangedRedactedField(t *testing.T) {
+	sink := &captureSink{ok: true}
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t", CompanyID: "c", UserID: "u"})
+	before := map[string]any{"iban": "EG380019000500000000263180002", "bank_name": "NBE", "phone": "123"}
+	NewWriterWithSink(sink).WriteUpdate(ctx, "Vendor", "v-1", before,
+		map[string]any{"iban": "GB82WEST12345698765432", "bank_name": "CIB", "phone": "123"})
+	changes, _ := json.Marshal(sink.item.Payload["changes"])
+	text := string(changes)
+	if !strings.Contains(text, `"iban"`) || !strings.Contains(text, `"bank_name"`) || strings.Contains(text, `"phone"`) {
+		t.Fatalf("changes = %s, want iban and bank_name only", text)
+	}
+	for _, value := range []string{"EG38", "GB82", "NBE", "CIB"} {
+		if strings.Contains(text, value) {
+			t.Errorf("the log keeps %s: %s", value, text)
+		}
 	}
 }
