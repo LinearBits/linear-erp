@@ -301,6 +301,16 @@ func TestPOSServiceChargeIntegration(t *testing.T) {
 		if row := saleRow(book(req).SaleID); row.total != 103.5 || row.tax != 4.5 {
 			t.Fatalf("sale with an untaxed charge = %+v", row)
 		}
+
+		// The charge stopped being taxed while a till was offline: its customers
+		// already paid the tax on it, and the order must still be booked as paid.
+		req = order("dine_in", &nine)
+		req.QueuedAt = &queued
+		if row := saleRow(book(req).SaleID); row.total != 103.95 || row.tax != 4.95 {
+			t.Fatalf("offline order with a charge taxed as it was = %+v", row)
+		}
+		online := order("dine_in", &nine)
+		refused(online, "Total does not match")
 	})
 
 	t.Run("a void takes it all back", func(t *testing.T) {

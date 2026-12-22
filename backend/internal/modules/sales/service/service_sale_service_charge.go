@@ -104,6 +104,15 @@ func (s *DefaultService) serviceChargeFor(ctx context.Context, repo plugincaps.C
 	return out, nil
 }
 
+// otherServiceChargeTax is the category of a charge taxed the other way: at
+// the company's own rate (no category), or not at all.
+func otherServiceChargeTax(category string) string {
+	if category == plugincaps.TaxCategoryExempt {
+		return ""
+	}
+	return plugincaps.TaxCategoryExempt
+}
+
 // saleItem is the charge's row in sale_items; reconcileSaleTotals fills in its
 // tax and total with the other lines.
 func (c *saleServiceCharge) saleItem(p saleParams) types.SaleItem {
