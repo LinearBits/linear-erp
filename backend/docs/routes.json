@@ -837,6 +837,10 @@
   },
   {
     "method": "GET",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/catalog"
+  },
+  {
+    "method": "GET",
     "pattern": "/api/v1/workflow/tenants/{tenantId}/decision-tables"
   },
   {
@@ -854,6 +858,14 @@
   {
     "method": "POST",
     "pattern": "/api/v1/workflow/tenants/{tenantId}/decision-tables/{id}/evaluate"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/dependencies"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/events/stream"
   },
   {
     "method": "GET",
@@ -1120,6 +1132,10 @@
     "pattern": "/api/v1/workflow/tenants/{tenantId}/workflows/{id}"
   },
   {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/workflows/{id}/dependencies"
+  },
+  {
     "method": "PATCH",
     "pattern": "/api/v1/workflow/tenants/{tenantId}/workflows/{id}/enabled"
   },
@@ -1134,6 +1150,10 @@
   {
     "method": "POST",
     "pattern": "/api/v1/workflow/tenants/{tenantId}/workflows/{id}/execute/dev"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/workflows/{id}/publish"
   },
   {
     "method": "GET",
