@@ -14,6 +14,10 @@ type mockFinanceService struct {
 	crud.Service
 }
 
+func (m *mockFinanceService) NameInvoiceUnits(context.Context, string, string, string, []plugincaps.InvoiceLineUnits) error {
+	return nil
+}
+
 func (m *mockFinanceService) BaseCurrencyRate(context.Context, plugincaps.BaseCurrencyRateRequest) (plugincaps.BaseCurrencyRate, error) {
 	return plugincaps.BaseCurrencyRate{Rate: 1}, nil
 }

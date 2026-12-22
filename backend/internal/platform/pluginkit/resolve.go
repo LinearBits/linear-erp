@@ -223,6 +223,7 @@ var (
 	WebhooksDeliveryCapability       = CapabilityRef[plugincaps.WebhooksDeliveryPort](plugincaps.CapWebhooksDelivery)
 	InventoryStockCapability         = CapabilityRef[plugincaps.InventoryPort](plugincaps.CapInventoryStock)
 	InvoiceStockCapability           = CapabilityRef[plugincaps.InvoiceStockPort](plugincaps.CapInvoiceStock)
+	InvoiceUnitsCapability           = CapabilityRef[plugincaps.InvoiceUnitsPort](plugincaps.CapInvoiceUnits)
 	SalesOrderStockCapability        = CapabilityRef[plugincaps.SalesOrderStockPort](plugincaps.CapSalesOrderStock)
 	TicketBillingCapability          = CapabilityRef[plugincaps.SourceBillingPort](plugincaps.CapTicketBilling)
 	BookingBillingCapability         = CapabilityRef[plugincaps.SourceBillingPort](plugincaps.CapBookingBilling)

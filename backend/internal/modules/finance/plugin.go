@@ -19,6 +19,8 @@ var financeManifest = pluginkit.New("finance").
 		pluginkit.Capability(plugincaps.CapFinanceLookup),
 		pluginkit.Capability(plugincaps.CapFinanceReceivables),
 		pluginkit.Capability(plugincaps.CapFinanceDocuments),
+		// The units an issued invoice moved, when they were named afterwards.
+		pluginkit.Capability(plugincaps.CapInvoiceUnits),
 	).
 	Requires(
 		// Invoices are taxed by the intra-suite tax engine.

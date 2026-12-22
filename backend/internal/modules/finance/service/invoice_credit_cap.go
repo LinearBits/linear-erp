@@ -96,9 +96,8 @@ func (s *DefaultService) guardCreditedInvoice(ctx context.Context, id string, do
 	if err != nil {
 		return err
 	}
-	if name, over := returnedBeyondInvoiced(original["items"], returned, doc["items"]); over {
-		return apperr.Validation(fmt.Sprintf("more %s would come back than %s sold; lower the returned quantity",
-			name, firstNonBlank(conv.AsString(original["invoice_number"]), "the invoice")))
+	if err := refuseReturnedBeyondInvoiced(original, returned, doc["items"]); err != nil {
+		return err
 	}
 	d := allocDecimals(original)
 	invoiceTotal := conv.ToFloat64(original["total"])

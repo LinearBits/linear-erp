@@ -159,6 +159,24 @@ func (p *reportsGenerationProxy) GenerateTransactionReport(ctx context.Context, 
 
 var _ plugincaps.ReportsGenerationPort = (*reportsGenerationProxy)(nil)
 
+// InvoiceUnitsFromRegistry returns an InvoiceUnitsPort that resolves CapInvoiceUnits through registry
+// on every call.
+func InvoiceUnitsFromRegistry(registry ServiceRegistry) plugincaps.InvoiceUnitsPort {
+	return &invoiceUnitsProxy{resolve: NewPort(registry, InvoiceUnitsCapability).Resolve}
+}
+
+type invoiceUnitsProxy struct {
+	resolve func(context.Context) (plugincaps.InvoiceUnitsPort, error)
+}
+
+func (p *invoiceUnitsProxy) NameInvoiceUnits(ctx context.Context, tenantID, companyID, invoiceID string, lines []plugincaps.InvoiceLineUnits) error {
+	port, err := p.resolve(ctx)
+	if err != nil {
+		return err
+	}
+	return port.NameInvoiceUnits(ctx, tenantID, companyID, invoiceID, lines)
+}
+
 // TaxCalculationFromRegistry returns a TaxCalculationPort that resolves CapTaxCalculation through registry
 // on every call.
 func TaxCalculationFromRegistry(registry ServiceRegistry) plugincaps.TaxCalculationPort {

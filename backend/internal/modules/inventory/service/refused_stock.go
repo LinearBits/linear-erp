@@ -30,6 +30,8 @@ type RefusedStockPosting struct {
 	Operation     string    `json:"operation"`
 	Reason        string    `json:"reason"`
 	FailedAt      time.Time `json:"failed_at"`
+	// Lines are those whose units a retry can name (see RefusedStockLine).
+	Lines []RefusedStockLine `json:"lines,omitempty"`
 }
 
 const refusedStockColumns = `id::text, COALESCE(entity_id, ''), COALESCE(payload_json->>'op', ''),
@@ -54,34 +56,44 @@ func (s *DefaultService) ListRefusedStockPostings(ctx context.Context, _ types.L
 	}
 	defer rows.Close()
 	out := []RefusedStockPosting{}
+	var documents []map[string]any
 	for rows.Next() {
-		posting, _, err := scanRefusedStock(rows)
+		posting, payload, err := scanRefusedStock(rows)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, posting)
+		document, _ := payload["document"].(map[string]any)
+		out, documents = append(out, posting), append(documents, document)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows.Close()
+	if err := s.addTrackedLines(ctx, scope, out, documents); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 // RetryRefusedStockPosting moves the invoice's stock now, in one transaction
-// with closing the posting; a refusal leaves it open with the reason.
+// with closing the posting; a refusal leaves it open with the reason. Goods
+// tracked by serial number or batch move as the units the request names.
 func (s *DefaultService) RetryRefusedStockPosting(ctx context.Context, req types.RefusedStockPostingRequest) (*RefusedStockPosting, error) {
-	return s.closeRefusedStock(ctx, req.ID, true)
+	return s.closeRefusedStock(ctx, req, true)
 }
 
 // DismissRefusedStockPosting closes the posting without moving stock, for
 // stock already put right by hand.
 func (s *DefaultService) DismissRefusedStockPosting(ctx context.Context, req types.RefusedStockPostingRequest) (*RefusedStockPosting, error) {
-	return s.closeRefusedStock(ctx, req.ID, false)
+	return s.closeRefusedStock(ctx, req, false)
 }
 
-func (s *DefaultService) closeRefusedStock(ctx context.Context, id string, apply bool) (*RefusedStockPosting, error) {
+func (s *DefaultService) closeRefusedStock(ctx context.Context, req types.RefusedStockPostingRequest, apply bool) (*RefusedStockPosting, error) {
 	scope, err := refusedStockTenant(ctx)
 	if err != nil {
 		return nil, err
 	}
-	id = strings.TrimSpace(id)
+	id := strings.TrimSpace(req.ID)
 	if id == "" {
 		return nil, apperr.Validation("id is required")
 	}
@@ -104,6 +116,9 @@ func (s *DefaultService) closeRefusedStock(ctx context.Context, id string, apply
 			return err
 		}
 		if apply {
+			if err := s.nameRefusedUnits(txCtx, scope, posting, payload, req); err != nil {
+				return err
+			}
 			ev := events.Event{
 				Type: stockpost.EventInvoiceStockRequested, TenantID: scope.TenantID,
 				CompanyID: scope.CompanyID, EntityID: posting.InvoiceID, Payload: payload,

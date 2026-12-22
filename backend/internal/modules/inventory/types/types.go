@@ -335,4 +335,17 @@ type ListRefusedStockPostingsRequest struct{}
 // RefusedStockPostingRequest names one refused stock posting.
 type RefusedStockPostingRequest struct {
 	ID string `json:"id"`
+	// WarehouseID is where a retry takes the goods from, or puts them back,
+	// when the document names no warehouse.
+	WarehouseID string `json:"warehouse_id,omitempty"`
+	// Lines are the units a retry moves, in place of what the document names.
+	Lines []RefusedStockLineUnits `json:"lines,omitempty"`
+}
+
+// RefusedStockLineUnits names the units of one line of the document, counted
+// from 0.
+type RefusedStockLineUnits struct {
+	Line          int                     `json:"line"`
+	SerialNumbers []string                `json:"serial_numbers,omitempty"`
+	Batches       []plugincaps.StockBatch `json:"batches,omitempty"`
 }
