@@ -54,6 +54,8 @@ var lifecycleStatusRules = map[string]lifecycleStatusRule{
 	// The entity is read-only, and its normalizer refuses a generic write that
 	// omits status (an empty status would otherwise pass this rule).
 	"payrollrun": {free: statusSet()},
+	// A payslip follows its run, and markPayslipPaymentFailed reopens a paid one.
+	"payslip": {free: statusSet()},
 	// approvePayrollPayItems and cancelPayrollPayItem move a pay item, and a
 	// payroll run puts it on a payslip. A generic write may only keep a draft.
 	"payrollpayitem": {free: statusSet("draft")},

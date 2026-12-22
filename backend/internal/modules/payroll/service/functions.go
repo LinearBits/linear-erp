@@ -14,6 +14,8 @@ type RunActions interface {
 	ApprovePayrollRun(context.Context, payrolltypes.PayrollRunRequest) (payrolltypes.PayrollRunResult, error)
 	CancelPayrollRun(context.Context, payrolltypes.CancelPayrollRunRequest) (payrolltypes.CancelPayrollRunResult, error)
 	PayPayrollRun(context.Context, payrolltypes.PayPayrollRunRequest) (payrolltypes.PayPayrollRunResult, error)
+	PayslipPaymentFailed(context.Context, payrolltypes.PayslipPaymentFailedRequest) (payrolltypes.PayslipPaymentFailedResult, error)
+	ChangeBookingDate(context.Context, payrolltypes.PayrollBookingDateRequest) (payrolltypes.PayrollBookingDateResult, error)
 	RemitPayrollLiability(context.Context, payrolltypes.RemitPayrollLiabilityRequest) (payrolltypes.RemitPayrollLiabilityResult, error)
 	ReversePayrollRun(context.Context, payrolltypes.ReversePayrollRunRequest) (payrolltypes.ReversePayrollRunResult, error)
 	PayrollBankFile(context.Context, payrolltypes.PayrollBankFileRequest) (payrolltypes.PayrollBankFile, error)
@@ -54,6 +56,15 @@ func RegisterFunctions(registry *functions.Registry, svc *Service, runs RunActio
 		return runs.PayPayrollRun(ctx, req)
 	}, functions.WithPermission("payrollrun", plugincaps.ActionEdit),
 		functions.WithLifecycle(functions.Lifecycle{Entity: "payrollRun", IDKey: "payroll_run_id"}))
+	// A payment that came back is recorded by whoever pays the run.
+	functions.RegisterTyped(registry, "markPayslipPaymentFailed", func(ctx context.Context, req payrolltypes.PayslipPaymentFailedRequest) (any, error) {
+		return runs.PayslipPaymentFailed(ctx, req)
+	}, functions.WithPermission("payrollrun", plugincaps.ActionEdit),
+		functions.WithLifecycle(functions.Lifecycle{Entity: "payslip", Verb: "return_payment", IDKey: "payslip_id", ReasonKey: "reason", ReasonRequired: true}))
+	// Which period bears the cost is decided with the approval.
+	functions.RegisterTyped(registry, "changePayrollBookingDate", func(ctx context.Context, req payrolltypes.PayrollBookingDateRequest) (any, error) {
+		return runs.ChangeBookingDate(ctx, req)
+	}, functions.WithPermission("payrollrun", plugincaps.ActionApprove))
 	// Undoing an approval is the approver's duty.
 	functions.RegisterTyped(registry, "reversePayrollRun", func(ctx context.Context, req payrolltypes.ReversePayrollRunRequest) (any, error) {
 		return runs.ReversePayrollRun(ctx, req)

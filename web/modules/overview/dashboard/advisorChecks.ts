@@ -192,12 +192,13 @@ export const ADVISOR_CHECKS: readonly AdvisorCheck[] = [
         fields: RUN_FIELDS,
         sort: 'period_start',
       });
-      const [calculated, approved, failed] = await Promise.all([
+      const [calculated, approved, partlyPaid, failed] = await Promise.all([
         optional(everyRow('PayrollRun', ctx, options('calculated'))),
         optional(everyRow('PayrollRun', ctx, options('approved'))),
+        optional(page('PayrollRun', ctx, options('partially_paid'))),
         optional(page('PayrollRun', ctx, options('error'))),
       ]);
-      return payrollFindings({ calculated, approved, failed }, ctx.today, ctx.currency);
+      return payrollFindings({ calculated, approved, partlyPaid, failed }, ctx.today, ctx.currency);
     },
   },
   {

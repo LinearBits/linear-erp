@@ -50,6 +50,8 @@ func (p *payrollRunPort) ReversePayrollRun(ctx context.Context, req payrolltypes
 		}
 		switch status {
 		case runApproved:
+		case runPartlyPaid:
+			return apperr.Validation("some employees of this run were paid already. Record their payments as failed if the money came back, or add a pay item to correct the run in the next one")
 		case runPaid:
 			return apperr.Validation("a paid payroll run cannot be reversed; add a pay item to correct it in the next run")
 		default:
@@ -132,11 +134,11 @@ func (p *payrollRunPort) ReversePayrollRun(ctx context.Context, req payrolltypes
 }
 
 // defaultReversalDate dates a reversal nobody dated: today for the company,
-// but never before the accrual it mirrors (a run is approved ahead of its pay
-// date, the date its accrual is posted on; a reversal dated earlier would
-// leave the ledger with negative payroll cost until then).
+// but never before the accrual it mirrors (a run is approved ahead of the day
+// its cost is booked on; a reversal dated earlier would leave the ledger with
+// negative payroll cost until then).
 func defaultReversalDate(run map[string]any, today time.Time) time.Time {
-	if accrued, err := time.Parse(time.DateOnly, dateOnly(run["pay_date"])); err == nil && accrued.After(today) {
+	if accrued, err := time.Parse(time.DateOnly, bookingDate(run)); err == nil && accrued.After(today) {
 		return accrued
 	}
 	return today

@@ -13,7 +13,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
-// When a payroll run is paid, every paid employee with a login is told their
+// When a payroll run is paid (or part of it is), every paid employee with a login is told their
 // payslip is ready: in the app, and by email (payslip notifications email by
 // default, see emailByDefault). The payslip itself is read and printed from
 // the employee's own HR page (HR → Me), so no salary figure leaves the app by
@@ -31,11 +31,20 @@ func RegisterPayslipNotifications(bus *events.Bus, deps pluginkit.ServiceDeps) {
 	}
 	n := payslipNotifier{deps: deps, notes: newNotificationService(deps)}
 	bus.Subscribe(events.PayrollRunPaid, "system.notify_payslips", n.onRunPaid)
+	bus.Subscribe(events.EntityStatusChanged, "system.notify_payslips_part", n.onStatusChanged)
 }
 
 type payslipNotifier struct {
 	deps  pluginkit.ServiceDeps
 	notes *crud.CompositeService
+}
+
+// onStatusChanged tells the employees a run paid in parts has paid so far.
+func (n payslipNotifier) onStatusChanged(ctx context.Context, e events.Event) error {
+	if e.Payload["entity_type"] != "PayrollRun" || e.Payload["status"] != "partially_paid" {
+		return nil
+	}
+	return n.onRunPaid(ctx, e)
 }
 
 func (n payslipNotifier) onRunPaid(ctx context.Context, e events.Event) error {

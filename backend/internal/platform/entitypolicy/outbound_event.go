@@ -56,7 +56,7 @@ var outboundPayrollKeys = map[string]bool{
 
 var outboundPayrollEntities = map[string]bool{
 	"payslip": true, "payrollrun": true, "payslipline": true, "salarycomponent": true,
-	"employeesalarycomponent": true, "payrollliability": true, "payrollremittance": true,
+	"employeesalarycomponent": true, "payrollliability": true, "payrollremittance": true, "payrollpayment": true,
 	"payrollleaveday": true, "payrollpaidday": true, "payrolltaxbracket": true, "payrollpayitem": true,
 }
 

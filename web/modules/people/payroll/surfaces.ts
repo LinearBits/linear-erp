@@ -1,6 +1,8 @@
 import { defineEntitySurface } from '@erp/kit/entity';
 import { LIABILITY_OPTIONS as LIABILITIES } from './lib/liabilities';
+import { PAYMENT_KIND, PAYMENT_METHOD } from './lib/payments';
 import { PAYSLIP_STATUS } from './lib/payslip';
+import { PAYSLIP_ACTIONS } from './payslipActions';
 import { PAYROLL_RUN_ACTIONS, PAYROLL_RUN_STATUS, PAYROLL_RUN_TYPE } from './runLifecycle';
 
 /**
@@ -21,7 +23,7 @@ export const runsSurface = defineEntitySurface({
   titleField: 'run_number',
   defaultSort: '-period_start',
   searchFields: ['run_number'],
-  statusTabs: ['calculated', 'approved', 'paid', 'error', 'cancelled'],
+  statusTabs: ['calculated', 'approved', 'partially_paid', 'paid', 'error', 'cancelled'],
   initialStatus: '',
   actions: PAYROLL_RUN_ACTIONS,
   fields: [
@@ -48,6 +50,8 @@ export const runsSurface = defineEntitySurface({
       type: 'money',
       column: false,
     },
+    { key: 'accrual_date', label: 'Cost booked on', type: 'date', column: false },
+    { key: 'payment_date', label: 'Last paid on', type: 'date', column: false },
     { key: 'notes', label: 'Notes', type: 'longtext', column: false },
     { key: 'approved_at', label: 'Approved at', type: 'datetime', column: false },
     { key: 'created_at', label: 'Calculated at', type: 'datetime', column: false },
@@ -65,6 +69,7 @@ export const payslipsSurface = defineEntitySurface({
   titleField: 'employee_name',
   defaultSort: '-period_end',
   searchFields: ['employee_name'],
+  actions: PAYSLIP_ACTIONS,
   fields: [
     { key: 'employee_name', label: 'Employee', type: 'text', column: true },
     { key: 'period_end', label: 'Period end', type: 'date', column: true },
@@ -123,6 +128,7 @@ export const payslipsSurface = defineEntitySurface({
       type: 'money',
       column: false,
     },
+    { key: 'paid_on', label: 'Paid on', type: 'date', column: false },
     { key: 'notes', label: 'Notes', type: 'longtext', column: false },
   ],
 });
@@ -165,6 +171,41 @@ export const remittancesSurface = defineEntitySurface({
       refEntity: 'Account',
       column: true,
     },
+  ],
+});
+
+export const paymentsSurface = defineEntitySurface({
+  id: 'payments',
+  entity: 'PayrollPayment',
+  title: 'Salary payments',
+  noun: 'Salary payment',
+  description: 'What payroll runs paid out, from which account, and the payments that came back.',
+  resource: 'payroll_runs',
+  titleField: 'payment_date',
+  defaultSort: '-payment_date',
+  searchFields: ['reference'],
+  statusField: 'kind',
+  allowCreate: false,
+  allowEdit: false,
+  allowDelete: false,
+  fields: [
+    { key: 'payment_date', label: 'Date', type: 'date', column: true },
+    { key: 'payroll_run_id', label: 'Run', type: 'ref', refEntity: 'PayrollRun', column: true },
+    { key: 'kind', label: 'Payment', type: 'enum', column: true, options: PAYMENT_KIND },
+    { key: 'method', label: 'How', type: 'enum', column: true, options: PAYMENT_METHOD },
+    { key: 'payslip_count', label: 'Employees', type: 'integer', column: true },
+    { key: 'amount', label: 'Amount', type: 'money', column: true },
+    { key: 'reference', label: 'Reference', type: 'text', column: true },
+    {
+      key: 'payment_account_id',
+      label: 'Paid from',
+      type: 'ref',
+      refEntity: 'Account',
+      column: false,
+    },
+    { key: 'payslip_id', label: 'Payslip', type: 'ref', refEntity: 'Payslip', column: false },
+    { key: 'reason', label: 'What went wrong', type: 'text', column: false },
+    { key: 'created_at', label: 'Recorded at', type: 'datetime', column: false },
   ],
 });
 

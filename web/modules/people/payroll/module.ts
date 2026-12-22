@@ -17,6 +17,7 @@ import {
 import {
   leaveDaysSurface,
   paidDaysSurface,
+  paymentsSurface,
   liabilitiesSurface,
   payslipsSurface,
   remittancesSurface,
@@ -93,6 +94,7 @@ export default defineModule({
   entities: [
     runsSurface,
     payslipsSurface,
+    paymentsSurface,
     payItemsSurface,
     salaryComponentsSurface,
     salaryAssignmentsSurface,

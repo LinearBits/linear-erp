@@ -141,6 +141,7 @@ func (s *Service) ProcessPayroll(
 		"period_start":      req.PeriodStart,
 		"period_end":        req.PeriodEnd,
 		"pay_date":          req.PayDate,
+		"accrual_date":      accrualDate(req.PayDate, period),
 		"status":            "processing",
 		"created_by_id":     startedBy,
 		"currency":          currency,

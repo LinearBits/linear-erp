@@ -37,8 +37,10 @@ import {
 } from '../lib/payslip';
 import { buildPayslipHtml } from '../lib/payslipPrint';
 import { num, text } from '../lib/values';
+import { PAYSLIP_ACTIONS } from '../payslipActions';
 import { PayDetails } from '../ui/PayDetails';
 import { RecordPicker } from '../ui/RecordPicker';
+import { RunSteps } from '../ui/RunSteps';
 import { StatementTable } from '../ui/StatementTable';
 
 const PICK_FIELDS = [
@@ -203,6 +205,15 @@ function Payslip({ id }: { readonly id: string }) {
           >
             Print or save as PDF
           </Btn>
+          {record && (
+            <RunSteps
+              record={record}
+              actions={PAYSLIP_ACTIONS}
+              resource="payslips"
+              onDone={refresh}
+              title={employee}
+            />
+          )}
           <RefreshButton
             loading={slip.loading || lines.loading || (Boolean(runId) && run.loading)}
             onClick={refresh}

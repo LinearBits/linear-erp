@@ -124,12 +124,13 @@ func (p *payrollRunPort) finalizeApproval(ctx context.Context, req payrolltypes.
 			ReferenceNumber: conv.FirstString(run, "run_number"),
 			JournalType:     "payroll",
 		}
-		if payDate, err := time.Parse("2006-01-02", dateOnly(run["pay_date"])); err == nil {
-			entry.Date = payDate
+		booked := bookingDate(run)
+		if date, err := time.Parse(time.DateOnly, booked); err == nil {
+			entry.Date = date
 		}
 		posted, err := p.postJournal(ctx, entry, "payroll journal")
 		if err != nil {
-			return payrolltypes.PayrollRunResult{}, err
+			return payrolltypes.PayrollRunResult{}, explainClosedPeriod(err, booked)
 		}
 		journalEntryID = posted
 	}

@@ -53,7 +53,7 @@ func checkPayrollChronology(ctx context.Context, crud plugincaps.CRUDPort, tenan
 			}
 			if checkEarlier && earlier {
 				switch strings.ToLower(strings.TrimSpace(mapString(row, "status"))) {
-				case runApproved, runPaid:
+				case runApproved, runPartlyPaid, runPaid:
 				default:
 					return apperr.Conflict("approve or cancel the earlier payroll run before calculating this period: " + mapString(row, "run_number"))
 				}

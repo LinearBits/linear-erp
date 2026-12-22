@@ -28,13 +28,15 @@ import (
 // submitPayrollRun asks for its approval through the workflow (an approval
 // chain, or the approval.route rules); the decision that closes the request
 // approves it or sends it back (cancelled). Approval posts the accrual
-// journal and finalizes the payslips ("approved"); payPayrollRun posts the
-// payment ("paid"). A processing, calculated or failed run may be cancelled,
+// journal and finalizes the payslips ("approved"); payPayrollRun posts each
+// payment ("partially_paid" until every payslip is paid, then "paid"), and a
+// payment that came back reopens its payslip. A processing, calculated or failed run may be cancelled,
 // which frees its period.
 const (
 	runProcessing = "processing"
 	runCalculated = "calculated"
 	runApproved   = "approved"
+	runPartlyPaid = "partially_paid"
 	runPaid       = "paid"
 	runError      = "error"
 	runCancelled  = "cancelled"

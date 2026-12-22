@@ -243,6 +243,8 @@ export interface PayrollPages {
   readonly calculated: AdvisorPage | null;
   /** Approved runs not paid yet. */
   readonly approved: AdvisorPage | null;
+  /** Runs that paid some of their employees. */
+  readonly partlyPaid?: AdvisorPage | null;
   /** Runs whose calculation failed. */
   readonly failed: AdvisorPage | null;
 }
@@ -273,7 +275,7 @@ export function payrollFindings(
 ): AdvisorFinding[] {
   const findings: AdvisorFinding[] = [];
   const runsLink = (status: string) => listLink('payroll', 'runs', { status });
-  const { failed, approved, calculated } = pages;
+  const { failed, approved, partlyPaid, calculated } = pages;
   if (failed && failed.total > 0) {
     findings.push({
       id: 'payroll-failed',
@@ -310,6 +312,25 @@ export function payrollFindings(
       countLabel: formatCount(approved.total),
       link: { label: 'Open approved runs', to: runsLink('approved') },
       samples: approved.items.slice(0, SAMPLE_LIMIT).map((row) => runSample(row, currency, today)),
+    });
+  }
+  if (partlyPaid && partlyPaid.total > 0) {
+    findings.push({
+      id: 'payroll-part-paid',
+      severity: 'critical',
+      area: 'People',
+      title:
+        partlyPaid.total === 1
+          ? 'A payroll run has employees who are not paid yet'
+          : `${formatCount(partlyPaid.total)} payroll runs have employees who are not paid yet`,
+      description:
+        'Part of the run is paid and the rest is still owed, or a payment came back. Open the run and pay the rest.',
+      count: partlyPaid.total,
+      countLabel: formatCount(partlyPaid.total),
+      link: { label: 'Open partly paid runs', to: runsLink('partially_paid') },
+      samples: partlyPaid.items
+        .slice(0, SAMPLE_LIMIT)
+        .map((row) => runSample(row, currency, today)),
     });
   }
   if (calculated && calculated.total > 0) {

@@ -41,6 +41,9 @@ func NewModule(deps pluginkit.ServiceDeps) *Module {
 				payrolltypes.EntityPayrollRemittance: payrollservice.LockCalculatedPayrollDocument(
 					"a remittance is recorded by payroll",
 				),
+				payrolltypes.EntityPayrollPayment: payrollservice.LockCalculatedPayrollDocument(
+					"a payment is recorded by payroll",
+				),
 				payrolltypes.EntityPayrollLeaveDay: payrollservice.LockCalculatedPayrollDocument(
 					"an unpaid-leave day changes only through payroll",
 				),

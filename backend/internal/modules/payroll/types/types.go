@@ -49,7 +49,7 @@ func PluginSpec() entityplugin.Spec {
 				AllowedFilterFields: []string{"run_type"},
 				AllowedSortFields:   []string{"period_start", "run_number"},
 				ReadOnly:            true,
-				AllowedStatuses:     []string{"processing", "calculated", "approved", "paid", "error", "cancelled"},
+				AllowedStatuses:     []string{"processing", "calculated", "approved", "partially_paid", "paid", "error", "cancelled"},
 				DefaultStatus:       "processing",
 				Transitions: []pluginkit.StatusTransition{
 					{From: "processing", To: "calculated"},
@@ -58,7 +58,13 @@ func PluginSpec() entityplugin.Spec {
 					{From: "calculated", To: "approved"},
 					{From: "calculated", To: "cancelled"},
 					{From: "error", To: "cancelled"},
+					{From: "approved", To: "partially_paid"},
 					{From: "approved", To: "paid"},
+					{From: "partially_paid", To: "paid"},
+					// A payment that came back.
+					{From: "partially_paid", To: "approved"},
+					{From: "paid", To: "partially_paid"},
+					{From: "paid", To: "approved"},
 					{From: "approved", To: "cancelled"},
 				},
 			},
@@ -68,6 +74,8 @@ func PluginSpec() entityplugin.Spec {
 			// Written by run approval and remitPayrollLiability.
 			{Name: EntityPayrollLiability, Table: "payroll_liabilities", PolicyFlags: pluginkit.FlagStandardIsolation, AllowedFilterFields: []string{"liability"}, ReadOnly: true},
 			{Name: EntityPayrollRemittance, Table: "payroll_remittances", PolicyFlags: pluginkit.FlagStandardIsolation, AllowedFilterFields: []string{"liability"}, AllowedSortFields: []string{"payment_date"}, ReadOnly: true},
+			// Payouts of a run, and the ones that came back.
+			{Name: EntityPayrollPayment, Table: "payroll_payments", PolicyFlags: pluginkit.FlagStandardIsolation, AllowedFilterFields: []string{"payroll_run_id", "kind", "method", "payslip_id"}, AllowedSortFields: []string{"payment_date"}, ReadOnly: true},
 			// Unpaid leave days deducted by the payroll calculation.
 			{Name: EntityPayrollLeaveDay, Table: "payroll_leave_days", PolicyFlags: pluginkit.FlagStandardIsolation, AllowedFilterFields: []string{"employee_id", "payroll_run_id", "refunded_in_run_id", "status", "leave_day"}, AllowedSortFields: []string{"leave_day"}, ReadOnly: true},
 			{Name: EntityPayrollPaidDay, Table: "payroll_paid_days", PolicyFlags: pluginkit.FlagStandardIsolation, AllowedFilterFields: []string{"employee_id", "kind", "payroll_run_id", "payslip_id", "leave_request_id", "recovered_in_run_id", "status", "paid_day"}, AllowedSortFields: []string{"paid_day"}, ReadOnly: true},
@@ -131,6 +139,8 @@ func PluginSpec() entityplugin.Spec {
 			"approvePayrollRun",
 			"cancelPayrollRun",
 			"payPayrollRun",
+			"markPayslipPaymentFailed",
+			"changePayrollBookingDate",
 			"remitPayrollLiability",
 			"reversePayrollRun",
 			"getPayrollBankFile",
@@ -201,10 +211,13 @@ type PayrollBankFileRequest struct {
 	TenantID     string `json:"tenant_id"`
 	CompanyID    string `json:"company_id"`
 	PayrollRunID string `json:"payroll_run_id"`
+	// PaymentID asks for one payment's transfers, made already.
+	PaymentID string `json:"payment_id,omitempty"`
 }
 
 // PayrollBankTransfer is one employee's net pay to their bank account.
 type PayrollBankTransfer struct {
+	PayslipID    string  `json:"payslip_id"`
 	EmployeeID   string  `json:"employee_id"`
 	EmployeeName string  `json:"employee_name"`
 	BankName     string  `json:"bank_name"`
@@ -255,25 +268,4 @@ type RemitPayrollLiabilityResult struct {
 	JournalID       string  `json:"journal_id,omitempty"`
 	Outstanding     float64 `json:"outstanding"`
 	AlreadyRecorded bool    `json:"already_recorded,omitempty"`
-}
-
-// PayPayrollRunRequest pays out an approved payroll run's net pay.
-type PayPayrollRunRequest struct {
-	TenantID     string `json:"tenant_id"`
-	CompanyID    string `json:"company_id"`
-	PayrollRunID string `json:"payroll_run_id"`
-	// PaymentAccountID is the bank/cash account paid from (id or account
-	// code); blank uses the company's payroll cash/bank account.
-	PaymentAccountID string `json:"payment_account_id,omitempty"`
-	// PaymentDate (YYYY-MM-DD) dates the payment journal; blank is today.
-	PaymentDate string `json:"payment_date,omitempty"`
-}
-
-// PayPayrollRunResult reports a payroll payment.
-type PayPayrollRunResult struct {
-	Paid           bool    `json:"paid"`
-	AlreadyPaid    bool    `json:"already_paid,omitempty"`
-	PayslipCount   int     `json:"payslip_count"`
-	TotalNetPay    float64 `json:"total_net_pay"`
-	JournalEntryID string  `json:"journal_entry_id,omitempty"`
 }

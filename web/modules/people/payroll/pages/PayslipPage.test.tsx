@@ -30,6 +30,7 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('@erp-platform/api/useErpResource', () => ({
+  invalidateErpResources: vi.fn(),
   useErpResource: (key: string | null) => {
     if (key) state.reads.push(key);
     if (key === 'entity:Payslip:payroll-pick:3')
@@ -60,7 +61,12 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
             : { data: undefined, error: null, errorStatus: null, loading: false, reload: vi.fn() };
   },
 }));
-vi.mock('@erp-platform/api/client', () => ({ getEntity: vi.fn(), listEntities: vi.fn() }));
+vi.mock('@erp-platform/api/client', () => ({
+  callErpFunction: vi.fn(),
+  getEntity: vi.fn(),
+  listEntities: vi.fn(),
+}));
+vi.mock('@erp/hooks/useErpActionContext', () => ({ useActionAvailable: () => () => true }));
 vi.mock('@erp/hooks/useErpSession', () => ({
   useErpCan: () => (permission: string) => permission !== 'payroll_runs:view' || state.canOpenRun,
   useErpCompany: () => ({ id: 'co-1', name: 'Acme Ltd', currency: 'USD' }),

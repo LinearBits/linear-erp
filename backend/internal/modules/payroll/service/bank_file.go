@@ -13,8 +13,9 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 )
 
-// PayrollBankFile lists what the bank pays each employee of an approved (or
-// paid) run: net pay to the employee's bank account. Employees without a bank
+// PayrollBankFile lists what the bank pays each employee of an approved run:
+// net pay to the employee's bank account, of the payslips not paid yet (of a
+// paid run, or for one payment: those paid already). Employees without a bank
 // account are listed apart, to be paid another way.
 func (p *payrollRunPort) PayrollBankFile(ctx context.Context, req payrolltypes.PayrollBankFileRequest) (payrolltypes.PayrollBankFile, error) {
 	if err := runScope(ctx, &req.TenantID, &req.CompanyID, &req.PayrollRunID); err != nil {
@@ -29,12 +30,18 @@ func (p *payrollRunPort) PayrollBankFile(ctx context.Context, req payrolltypes.P
 		return payrolltypes.PayrollBankFile{}, apperr.NotFound("PayrollRun", req.PayrollRunID)
 	}
 	status := strings.ToLower(conv.FirstString(run, "status"))
-	if status != runApproved && status != runPaid {
+	if status != runApproved && status != runPartlyPaid && status != runPaid {
 		return payrolltypes.PayrollBankFile{}, apperr.Validation(fmt.Sprintf("payroll run status %q has no bank file; approve the run first", status))
 	}
-	slips, err := listPayslipsPaged(ctx, crud, map[string]any{
-		"payroll_run_id": req.PayrollRunID, "company_id": req.CompanyID, "__skip_total": true,
-	})
+	all, err := approvedSlips(ctx, crud, run, req.CompanyID)
+	if err != nil {
+		return payrolltypes.PayrollBankFile{}, err
+	}
+	payments, err := runPayments(ctx, crud, req.CompanyID, req.PayrollRunID)
+	if err != nil {
+		return payrolltypes.PayrollBankFile{}, err
+	}
+	slips, err := bankFileSlips(status, strings.TrimSpace(req.PaymentID), all, payments)
 	if err != nil {
 		return payrolltypes.PayrollBankFile{}, err
 	}
@@ -44,32 +51,11 @@ func (p *payrollRunPort) PayrollBankFile(ctx context.Context, req payrolltypes.P
 		Transfers: []payrolltypes.PayrollBankTransfer{}, WithoutAccount: []payrolltypes.PayrollBankTransfer{},
 	}
 	decimals := runDecimals(run)
-	runNet, ok := conv.AsFloat64(run["total_net"])
-	expected, validTotal := money.ToMinorChecked(runNet, decimals)
-	if !ok || !validTotal || expected < 0 {
-		return payrolltypes.PayrollBankFile{}, apperr.Validation("payroll run has invalid total_net")
-	}
-	var total int64
-	payableStatus := "finalized"
-	if status == runPaid {
-		payableStatus = "paid"
-	}
 	payees := make([]payrolltypes.PayrollBankTransfer, 0, len(slips))
 	employeeIDs := make([]any, 0, len(slips))
 	seen := make(map[string]bool, len(slips))
 	for _, slip := range slips {
-		if strings.ToLower(conv.FirstString(slip, "status")) != payableStatus {
-			continue
-		}
-		net, ok := conv.AsFloat64(slip["net_pay"])
-		amount, validAmount := money.ToMinorChecked(net, decimals)
-		if !ok || !validAmount || net < 0 {
-			return payrolltypes.PayrollBankFile{}, apperr.Validation("payslip " + conv.FirstString(slip, "id") + " has invalid net pay")
-		}
-		if amount > expected-total {
-			return payrolltypes.PayrollBankFile{}, apperr.Conflict("bank file net pay does not match the payroll run")
-		}
-		total += amount
+		amount := money.Round(conv.ToFloat64(slip["net_pay"]), decimals)
 		if amount == 0 {
 			continue
 		}
@@ -77,17 +63,14 @@ func (p *payrollRunPort) PayrollBankFile(ctx context.Context, req payrolltypes.P
 		if employeeID == "" {
 			return payrolltypes.PayrollBankFile{}, apperr.Validation("payslip " + conv.FirstString(slip, "id") + " has no employee")
 		}
-		if employeeID != "" && !seen[employeeID] {
+		if !seen[employeeID] {
 			seen[employeeID] = true
 			employeeIDs = append(employeeIDs, employeeID)
 		}
 		payees = append(payees, payrolltypes.PayrollBankTransfer{
-			EmployeeID: employeeID, EmployeeName: conv.FirstString(slip, "employee_name"), Amount: money.Round(net, decimals),
+			PayslipID: conv.FirstString(slip, "id"), EmployeeID: employeeID, EmployeeName: conv.FirstString(slip, "employee_name"), Amount: amount,
 			Reference: strings.TrimSpace(out.RunNumber + " " + conv.FirstString(slip, "period_end")),
 		})
-	}
-	if total != expected {
-		return payrolltypes.PayrollBankFile{}, apperr.Conflict("bank file net pay does not match the payroll run")
 	}
 	type bankDetails struct{ name, account string }
 	accounts := make(map[string]bankDetails, len(employeeIDs))
@@ -99,6 +82,8 @@ func (p *payrollRunPort) PayrollBankFile(ctx context.Context, req payrolltypes.P
 		employees, _, err := crud.List(ctx, "Employee", map[string]any{
 			"id": map[string]any{"$in": part}, "tenant_id": req.TenantID, "company_id": req.CompanyID,
 			"include_archived": true, "__skip_total": true,
+			// A list of employees leaves the bank details out unless named.
+			"__fields": []string{"id", "bank_name", "bank_account_number"},
 		}, int32(len(part)), 0)
 		if err != nil {
 			return payrolltypes.PayrollBankFile{}, err
@@ -120,5 +105,28 @@ func (p *payrollRunPort) PayrollBankFile(ctx context.Context, req payrolltypes.P
 		out.Total = money.Round(out.Total+row.Amount, decimals)
 	}
 	sort.Slice(out.Transfers, func(i, j int) bool { return out.Transfers[i].EmployeeName < out.Transfers[j].EmployeeName })
+	return out, nil
+}
+
+// bankFileSlips are the payslips a bank file is for: one payment's, else the
+// run's unpaid ones, else (a paid run) those paid through the bank. Whoever
+// was paid in cash must not be paid again by the bank.
+func bankFileSlips(status, paymentID string, all runSlips, payments []map[string]any) ([]map[string]any, error) {
+	if paymentID == "" && status != runPaid {
+		return all.unpaid, nil
+	}
+	if paymentID != "" {
+		if payment := findRow(payments, paymentID); payment == nil || conv.FirstString(payment, "kind") != payrolltypes.PaymentKindPayment {
+			return nil, apperr.NotFound(payrolltypes.EntityPayrollPayment, paymentID)
+		}
+	}
+	var out []map[string]any
+	for _, slip := range all.paid {
+		by := conv.FirstString(slip, "payroll_payment_id")
+		payment := findRow(payments, by)
+		if (paymentID != "" && by == paymentID) || (paymentID == "" && (payment == nil || conv.FirstString(payment, "method") == payrolltypes.PaymentMethodBank)) {
+			out = append(out, slip)
+		}
+	}
 	return out, nil
 }

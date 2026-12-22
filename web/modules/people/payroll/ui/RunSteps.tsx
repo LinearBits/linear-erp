@@ -1,8 +1,14 @@
 import { useState } from 'react';
 import { Btn, chromeText, cn, Field, TextArea, useToast } from '@linearbits/sdk/ui';
-import type { ErpEntityAction, ErpRecord } from '@erp/kit/entity';
+import {
+  coerceFormValue,
+  type ErpActionInput,
+  type ErpEntityAction,
+  type ErpRecord,
+} from '@erp/kit/entity';
 import { useActionAvailable } from '@erp/hooks/useErpActionContext';
 import { useErpCan } from '@erp/hooks/useErpSession';
+import { FieldInput } from '@erp/components/EntityForm';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { Sheet } from '@erp/components/Sheet';
 
@@ -11,8 +17,8 @@ function errorText(err: unknown, fallback: string): string {
 }
 
 /**
- * A record's lifecycle steps as buttons. A step that asks first (a confirm or
- * a reason) opens a small sheet saying what it does before it runs.
+ * A record's lifecycle steps as buttons. A step that asks first (a confirm,
+ * a value, or a reason) opens a small sheet saying what it does before it runs.
  */
 export function RunSteps({
   record,
@@ -34,6 +40,7 @@ export function RunSteps({
   const toast = useToast();
   const [pending, setPending] = useState<ErpEntityAction | null>(null);
   const [reason, setReason] = useState('');
+  const [value, setValue] = useState<string | boolean>('');
   const [running, setRunning] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const status = String(record['status'] ?? '').toLowerCase();
@@ -46,11 +53,11 @@ export function RunSteps({
 
   const busy = running !== null;
 
-  const run = async (action: ErpEntityAction, typed: string) => {
+  const run = async (action: ErpEntityAction, input: ErpActionInput) => {
     setRunning(action.id);
     setError(null);
     try {
-      await action.run(record, typed.trim() ? { reason: typed.trim() } : {});
+      await action.run(record, input);
       toast.push(action.done, 'success');
       setPending(null);
       onDone();
@@ -64,7 +71,13 @@ export function RunSteps({
   };
 
   if (steps.length === 0) return null;
-  const missingReason = pending?.reason?.required === true && !reason.trim();
+  const missing =
+    (pending?.reason?.required === true && !reason.trim()) ||
+    (pending?.input?.required === true && String(value ?? '').trim() === '');
+  const typed = (action: ErpEntityAction): ErpActionInput => ({
+    ...(reason.trim() ? { reason: reason.trim() } : {}),
+    ...(action.input ? { value: coerceFormValue(action.input, value) } : {}),
+  });
 
   return (
     <>
@@ -80,8 +93,9 @@ export function RunSteps({
             onClick={() => {
               setError(null);
               setReason('');
-              if (action.confirm || action.reason) setPending(action);
-              else void run(action, '');
+              setValue('');
+              if (action.confirm || action.reason || action.input) setPending(action);
+              else void run(action, {});
             }}
           >
             {action.label}
@@ -100,9 +114,9 @@ export function RunSteps({
               </Btn>
               <Btn
                 variant={pending.danger ? 'danger' : 'primary'}
-                disabled={missingReason}
+                disabled={missing}
                 loading={busy}
-                onClick={() => void run(pending, reason)}
+                onClick={() => void run(pending, typed(pending))}
               >
                 {busy ? 'Working…' : pending.label}
               </Btn>
@@ -114,13 +128,22 @@ export function RunSteps({
           <div className="flex flex-col gap-3">
             {error && <ErpFormError>{error}</ErpFormError>}
             {pending.confirm && <p className={cn(chromeText.sm, 'text-ink2')}>{pending.confirm}</p>}
+            {pending.input && (
+              <Field
+                label={pending.input.label}
+                required={pending.input.required === true}
+                hint={pending.input.hint}
+              >
+                <FieldInput field={pending.input} value={value} onChange={setValue} />
+              </Field>
+            )}
             {pending.reason && (
               <Field label={pending.reason.label} required={pending.reason.required === true}>
                 <TextArea
                   value={reason}
                   rows={3}
                   required={pending.reason.required}
-                  autoFocus
+                  autoFocus={!pending.input}
                   onChange={(e) => setReason(e.target.value)}
                 />
               </Field>

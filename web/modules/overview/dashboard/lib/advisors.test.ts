@@ -132,6 +132,21 @@ describe('overdueInvoiceFindings', () => {
 });
 
 describe('payrollFindings', () => {
+  it('says when a run has paid only some of its employees', () => {
+    const findings = payrollFindings(
+      {
+        calculated: null,
+        approved: null,
+        failed: null,
+        partlyPaid: { items: [{ id: 'r-9', run_number: 'PR-9', total_net: 500 }], total: 1 },
+      },
+      TODAY,
+      'USD',
+    );
+    expect(findings.map((f) => [f.id, f.severity])).toEqual([['payroll-part-paid', 'critical']]);
+    expect(findings[0]?.link.to).toBe('/erp/payroll/runs?status=partially_paid');
+  });
+
   it('flags failed runs, unpaid approved runs past their pay date, and runs to approve', () => {
     const findings = payrollFindings(
       {

@@ -77,7 +77,7 @@ func payrollLeaveLookback(ctx context.Context, crudPort plugincaps.CRUDPort, ten
 	unpaid, paid = period.start, period.start
 	filter := map[string]any{
 		"company_id":   companyID,
-		"status":       map[string]any{"$in": []any{"calculated", "approved", "paid"}},
+		"status":       map[string]any{"$in": []any{runCalculated, runApproved, runPartlyPaid, runPaid}},
 		"period_start": map[string]any{"$lt": period.start.Format(time.DateOnly)},
 		"__skip_total": true,
 	}

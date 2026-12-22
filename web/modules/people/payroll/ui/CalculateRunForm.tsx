@@ -75,7 +75,7 @@ export function CalculateRunForm({
   const [runType, setRunType] = useState<RunType>('regular');
   const [periodStart, setPeriodStart] = useState(month.start);
   const [periodEnd, setPeriodEnd] = useState(month.end);
-  const [payDate, setPayDate] = useState(month.end);
+  const [payDate, setPayDate] = useState('');
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
   const [calculating, setCalculating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -148,7 +148,7 @@ export function CalculateRunForm({
         company_id: companyId,
         period_start: periodStart,
         period_end: periodEnd,
-        pay_date: payDate,
+        ...(payDate ? { pay_date: payDate } : {}),
         ...(runType === 'regular' ? {} : { run_type: runType }),
         ...(runType === 'final' ? { employee_ids: chosen } : {}),
       });
@@ -183,20 +183,17 @@ export function CalculateRunForm({
           disabled={calculating}
           onChange={(type) => {
             setRunType(type);
-            setPayDate(type === 'regular' ? periodEnd : localIsoDay());
+            setPayDate(type === 'regular' ? '' : localIsoDay());
             settle();
           }}
         />
         <div
           role="group"
-          aria-label="Fill pay period and pay date"
+          aria-label="Fill pay period"
           className="flex flex-wrap items-center gap-1"
         >
           {periods.map(({ name, start, end }) => {
-            const active =
-              periodStart === start &&
-              periodEnd === end &&
-              (payDate === end || runType !== 'regular');
+            const active = periodStart === start && periodEnd === end;
             return (
               <Btn
                 key={name}
@@ -204,16 +201,12 @@ export function CalculateRunForm({
                 size="sm"
                 variant={active ? 'quiet' : 'ghost'}
                 aria-pressed={active}
-                title={
-                  runType === 'regular'
-                    ? `${dayRangeLabel(start, end)} · Pay on ${dayMediumLabel(end)}`
-                    : dayRangeLabel(start, end)
-                }
+                title={dayRangeLabel(start, end)}
                 disabled={calculating}
                 onClick={() => {
                   setPeriodStart(start);
                   setPeriodEnd(end);
-                  if (runType === 'regular') setPayDate(end);
+                  if (runType === 'regular') setPayDate('');
                   settle();
                 }}
               >
@@ -251,13 +244,18 @@ export function CalculateRunForm({
                   required
                 />
               </Field>
-              <Field label="Pay date" required className={DATE_FIELD}>
+              <Field
+                label="Pay date"
+                required={runType !== 'regular'}
+                className={DATE_FIELD}
+                hint={runType === 'regular' && !payDate ? 'Blank: your usual pay day' : undefined}
+              >
                 <TextInput
                   type="date"
                   value={payDate}
                   disabled={calculating}
                   onChange={(e) => setPayDate(e.target.value)}
-                  required
+                  required={runType !== 'regular'}
                 />
               </Field>
             </>
@@ -319,9 +317,9 @@ export function CalculateRunForm({
             'flex flex-wrap items-center justify-between gap-2 border-t border-edge pt-3 text-ink2',
           )}
         >
-          {validRange && payDate && (
+          {validRange && (
             <span>
-              {dayRangeLabel(periodStart, periodEnd)} · Pay on {dayMediumLabel(payDate)}
+              {`${dayRangeLabel(periodStart, periodEnd)} · ${payDate ? `Pay on ${dayMediumLabel(payDate)}` : 'Pay on your usual pay day'}`}
             </span>
           )}
           {runType === 'off_cycle' && items.data && (
