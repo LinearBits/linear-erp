@@ -69,7 +69,10 @@ async function exportLabelPages(
   return doc.output('blob');
 }
 
-export function exportSingleLabelsPdf(items: readonly SheetItem[], ctx: ExportContext): Promise<Blob> {
+export function exportSingleLabelsPdf(
+  items: readonly SheetItem[],
+  ctx: ExportContext,
+): Promise<Blob> {
   return exportLabelPages(items, ctx, (label) => ({
     pageWidthMm: label.widthMm,
     pageHeightMm: label.heightMm,

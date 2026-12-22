@@ -40,8 +40,7 @@ export function TenantOnboardingPage() {
     currency: '',
   }));
   const [ownerPin, setOwnerPin] = useState('');
-  const pinError =
-    ownerPin && !/^\d{4,8}$/.test(ownerPin) ? 'Use 4 to 8 digits.' : undefined;
+  const pinError = ownerPin && !/^\d{4,8}$/.test(ownerPin) ? 'Use 4 to 8 digits.' : undefined;
   const incomplete = !storeName.trim() || !countryReady(place) || Boolean(pinError);
   const [phone, setPhone] = useState('');
   const [taxRate, setTaxRate] = useState('');

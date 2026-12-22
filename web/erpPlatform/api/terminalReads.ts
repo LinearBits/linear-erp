@@ -67,7 +67,8 @@ export async function keptRead<T>(name: string, load: () => Promise<T>): Promise
   } catch (err) {
     if (!unreachable(err)) throw err;
     const kept = (await withStore('readonly', (store) => store.get(key)).catch(() => undefined)) as
-      { readonly value: T } | undefined;
+      | { readonly value: T }
+      | undefined;
     if (!kept) throw err;
     return kept.value;
   }

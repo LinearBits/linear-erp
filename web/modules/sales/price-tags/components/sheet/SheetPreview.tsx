@@ -7,7 +7,14 @@ import {
   type JSX,
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
-import type { LabelData, PageSizeId, Product, ProjectSettings, ResolvedLabel, SheetConfig } from '../../types';
+import type {
+  LabelData,
+  PageSizeId,
+  Product,
+  ProjectSettings,
+  ResolvedLabel,
+  SheetConfig,
+} from '../../types';
 import { EmptySheet } from './EmptySheet';
 import { useProjectStore } from '../../store/projectStore';
 import {

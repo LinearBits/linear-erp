@@ -64,7 +64,8 @@ async function scanned(code: string) {
     expect(onItem.mock.calls.length + mocks.toast.mock.calls.length).toBeGreaterThan(0),
   );
   return onItem.mock.calls[0]?.[0] as
-    { product: { id: string }; variant?: { id: string } | null; quantity?: number } | undefined;
+    | { product: { id: string }; variant?: { id: string } | null; quantity?: number }
+    | undefined;
 }
 
 it('finds a second barcode and a variant nobody had opened before the outage', async () => {
