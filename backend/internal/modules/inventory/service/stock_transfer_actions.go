@@ -77,6 +77,15 @@ func (s *DefaultService) CreateStockTransfer(ctx context.Context, req types.Crea
 		// A tracked line names its serials (available in the source) or batch.
 		batchIDs := make([]string, len(req.Items))
 		batchWanted := map[transferBatchKey]float64{}
+		var serials []string
+		for _, line := range req.Items {
+			for _, sn := range line.SerialNumbers {
+				serials = append(serials, strings.TrimSpace(sn))
+			}
+		}
+		if _, err := s.lockSerials(txCtx, resolved, serials); err != nil {
+			return err
+		}
 		for i := range req.Items {
 			line := &req.Items[i]
 			m := trackedMove{productID: line.ProductID, variantID: line.VariantID, warehouseID: from,
@@ -245,6 +254,13 @@ func (s *DefaultService) transitionStockTransfer(
 				return err
 			}
 			return s.setStockTransferStatus(txCtx, transfer, target)
+		}
+		var serials []string
+		for _, line := range lines {
+			serials = append(serials, line.serials...)
+		}
+		if _, err := s.lockSerials(txCtx, resolved, serials); err != nil {
+			return err
 		}
 		switch target {
 		case stockTransferInTransit:

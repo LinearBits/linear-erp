@@ -138,7 +138,8 @@ func (s *DefaultService) checkTrackedSelection(ctx context.Context, m *trackedMo
 	return t, nil
 }
 
-// lockSerials locks the company's serial rows by serial number.
+// lockSerials locks the company's serial rows by serial number. A document
+// locks all of its serials at once, before any stock.
 func (s *DefaultService) lockSerials(ctx context.Context, resolved tenant.ResolvedScope, serials []string) (map[string]map[string]any, error) {
 	out := map[string]map[string]any{}
 	if len(serials) == 0 {

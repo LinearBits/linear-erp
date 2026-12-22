@@ -49,7 +49,7 @@ const lockReturnSerialsSQL = `SELECT serial, COALESCE(product_id, ''), COALESCE(
 		COALESCE(warehouse_id, ''), LOWER(COALESCE(status, ''))
 	FROM serial_numbers
 	WHERE tenant_id::text = $1 AND company_id = $2 AND serial = ANY($3) AND deleted_at IS NULL
-	ORDER BY serial
+	ORDER BY id
 	FOR UPDATE`
 
 const returnSerialsSQL = `UPDATE serial_numbers
@@ -66,33 +66,37 @@ type returnSerialRow struct {
 // in the warehouse is refused: it was already sold or moved and cannot go back.
 func (s *postgresGoodsReceiptStore) ReturnTracking(ctx context.Context, scope receiptScope, returnID string, moves []returnTrackingMove) error {
 	q := s.q(ctx)
+	var serials []string
 	for _, m := range moves {
-		rows, err := q.Query(ctx, lockReturnSerialsSQL, scope.TenantID, scope.CompanyID, m.SerialNumbers)
-		if err != nil {
-			return fmt.Errorf("lock returned serial numbers: %w", err)
+		serials = append(serials, m.SerialNumbers...)
+	}
+	// All at once and by id, as every document locks its serials.
+	rows, err := q.Query(ctx, lockReturnSerialsSQL, scope.TenantID, scope.CompanyID, serials)
+	if err != nil {
+		return fmt.Errorf("lock returned serial numbers: %w", err)
+	}
+	defer rows.Close()
+	found := make(map[string]returnSerialRow, len(serials))
+	for rows.Next() {
+		var sn string
+		var row returnSerialRow
+		if err := rows.Scan(&sn, &row.productID, &row.variantID, &row.warehouseID, &row.status); err != nil {
+			return fmt.Errorf("read returned serial number: %w", err)
 		}
-		found := make(map[string]returnSerialRow, len(m.SerialNumbers))
-		for rows.Next() {
-			var sn string
-			var row returnSerialRow
-			if err := rows.Scan(&sn, &row.productID, &row.variantID, &row.warehouseID, &row.status); err != nil {
-				rows.Close()
-				return fmt.Errorf("read returned serial number: %w", err)
-			}
-			found[sn] = row
-		}
-		rows.Close()
-		if err := rows.Err(); err != nil {
-			return fmt.Errorf("read returned serial numbers: %w", err)
-		}
+		found[sn] = row
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("read returned serial numbers: %w", err)
+	}
+	for _, m := range moves {
 		for _, sn := range m.SerialNumbers {
 			if err := checkReturnSerial(sn, found[sn], m); err != nil {
 				return err
 			}
 		}
-		if _, err := q.Exec(ctx, returnSerialsSQL, scope.TenantID, scope.CompanyID, m.SerialNumbers, returnID); err != nil {
-			return fmt.Errorf("mark serial numbers returned: %w", err)
-		}
+	}
+	if _, err := q.Exec(ctx, returnSerialsSQL, scope.TenantID, scope.CompanyID, serials, returnID); err != nil {
+		return fmt.Errorf("mark serial numbers returned: %w", err)
 	}
 	return nil
 }

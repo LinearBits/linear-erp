@@ -4,9 +4,12 @@ package receiving
 
 import (
 	"context"
+	"fmt"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -69,5 +72,87 @@ func TestReturnTrackingMarksSerials(t *testing.T) {
 	if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM serial_numbers WHERE company_id = $1 AND status = 'returned'
 		AND raw_payload->>'supplier_return_id' = 'ret-1'`, companyID).Scan(&returned); err != nil || returned != 2 {
 		t.Fatalf("returned serials = %d (%v), want 2", returned, err)
+	}
+}
+
+// A supplier return and a sale of the same serials lock them in one order.
+func TestReturnTrackingLocksSerialsInOneOrder(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	pool := testutil.OpenIntegrationPool(t, ctx)
+	tenantID, companyID := uuid.NewString(), "rto-"+uuid.NewString()
+	product, wh := "p-"+companyID, "wh-"+companyID
+	exec := func(query string, args ...any) {
+		t.Helper()
+		if _, err := pool.Exec(context.WithoutCancel(ctx), query, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec(`INSERT INTO tenants (id, name) VALUES ($1::uuid, 'Return Order')`, tenantID)
+	exec(`INSERT INTO companies (id, tenant_id, name, currency) VALUES ($1, $2::uuid, 'Return Order', 'USD')`, companyID, tenantID)
+	exec(`INSERT INTO products (id, tenant_id, company_id, name) VALUES ($1, $2::uuid, $3, 'Scanner')`, product, tenantID, companyID)
+	exec(`INSERT INTO warehouses (id, tenant_id, company_id, name) VALUES ($1, $2::uuid, $3, 'Main')`, wh, tenantID, companyID)
+	t.Cleanup(func() {
+		for _, table := range []string{"serial_numbers", "warehouses", "products", "companies"} {
+			exec(`DELETE FROM `+table+` WHERE tenant_id = $1::uuid`, tenantID)
+		}
+		exec(`DELETE FROM tenants WHERE id = $1::uuid`, tenantID)
+	})
+	// By id the rows are C, B, A; by number and by line A, B, C.
+	serials := []string{"A", "B", "C"}
+	for i, sn := range serials {
+		exec(`INSERT INTO serial_numbers (id, tenant_id, company_id, product_id, warehouse_id, serial, status)
+			VALUES ($1, $2::uuid, $3, $4, $5, $6, 'available')`, fmt.Sprintf("%d-%s", 3-i, companyID), tenantID, companyID, product, wh, sn)
+	}
+	begin := func() pgx.Tx {
+		t.Helper()
+		tx, err := pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = tx.Rollback(context.WithoutCancel(ctx)) })
+		return tx
+	}
+	const lockByID = `SELECT count(*) FROM (SELECT 1 FROM serial_numbers WHERE company_id = $1 AND serial = ANY($2) ORDER BY id FOR UPDATE) locked`
+	waits := func(n int) {
+		t.Helper()
+		for range 200 {
+			var waiting int
+			if err := pool.QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`).Scan(&waiting); err != nil {
+				t.Fatal(err)
+			}
+			if waiting >= n {
+				return
+			}
+			time.Sleep(25 * time.Millisecond)
+		}
+		t.Fatalf("never saw %d sessions waiting for a lock", n)
+	}
+	var n int
+	hold := begin()
+	if err := hold.QueryRow(ctx, lockByID, companyID, []string{"B"}).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	sale, back := begin(), begin()
+	returned, sold := make(chan error, 1), make(chan error, 1)
+	go func() {
+		err := (&postgresGoodsReceiptStore{pool: pool}).ReturnTracking(db.ContextWithTx(ctx, back), receiptScope{TenantID: tenantID, CompanyID: companyID}, "ret-1",
+			[]returnTrackingMove{{ProductID: product, WarehouseID: wh, SerialNumbers: []string{"A", "B"}}, {ProductID: product, WarehouseID: wh, SerialNumbers: []string{"C"}}})
+		if err == nil {
+			err = back.Commit(ctx)
+		}
+		returned <- err
+	}()
+	waits(1)
+	go func() {
+		var n int
+		sold <- sale.QueryRow(ctx, lockByID, companyID, []string{"A", "C"}).Scan(&n)
+	}()
+	waits(2)
+	if err := hold.Rollback(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if returnErr, saleErr := <-returned, <-sold; returnErr != nil || saleErr != nil {
+		t.Fatalf("return = %v, sale = %v; want both to get their serials in turn", returnErr, saleErr)
 	}
 }
