@@ -22,6 +22,8 @@ export interface WorkflowSummary {
   readonly name: string;
   readonly description: string;
   readonly enabled: boolean;
+  readonly status?: string | undefined;
+  readonly publishedRevisionId?: string | undefined;
   readonly trigger: string;
   readonly updatedAt: string;
   readonly canChange: boolean;
@@ -73,6 +75,10 @@ function parseWorkflowSummary(value: unknown): WorkflowSummary | null {
     name: text(row['name']) || 'Untitled workflow',
     description: text(row['description']),
     enabled: row['enabled'] === true,
+    ...(text(row['status']) ? { status: text(row['status']) } : {}),
+    ...(text(row['publishedRevisionId'])
+      ? { publishedRevisionId: text(row['publishedRevisionId']) }
+      : {}),
     trigger: text(row['trigger']),
     updatedAt: text(row['updatedAt']),
     canChange: row['canChange'] !== false,
