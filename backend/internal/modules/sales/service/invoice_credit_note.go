@@ -265,14 +265,12 @@ func creditLinesOf(items any, notes []map[string]any, d int) []creditLine {
 			if conv.ToBool(item["restock"]) {
 				restocked = qty
 			}
-			if index, ok := conv.AsFloat64(item["credited_invoice_line"]); ok && index >= 0 && index < float64(len(lines)) && index == math.Trunc(index) {
-				line := &lines[int(index)]
-				if creditLineKey(line.item) == key {
-					line.creditedNet += net
-					line.creditedQty += qty
-					line.restockedQty += restocked
-					continue
-				}
+			if index := creditedLineIndex(lines, item); index >= 0 {
+				line := &lines[index]
+				line.creditedNet += net
+				line.creditedQty += qty
+				line.restockedQty += restocked
+				continue
 			}
 			if pools[key] == nil {
 				pools[key] = &pool{}
@@ -300,6 +298,17 @@ func creditLinesOf(items any, notes []map[string]any, d int) []creditLine {
 	}
 	setShippedPicks(lines, notes)
 	return lines
+}
+
+// creditedLineIndex is the invoice line a credit note's item says it credits,
+// or -1 when it names none or sold something else.
+func creditedLineIndex(lines []creditLine, item map[string]any) int {
+	index, ok := conv.AsFloat64(item["credited_invoice_line"])
+	if !ok || index < 0 || index >= float64(len(lines)) || index != math.Trunc(index) ||
+		creditLineKey(lines[int(index)].item) != creditLineKey(item) {
+		return -1
+	}
+	return int(index)
 }
 
 // creditLineKey names what a line sold: its product and variant, or its
