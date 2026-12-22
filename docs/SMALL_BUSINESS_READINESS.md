@@ -77,20 +77,21 @@ selling when the connection drops. `[x]` is done and checked, `[ ]` is open.
 
 ## Install and run
 
-- [ ] 55. One command starts a shop server, with the ERP, on a clean machine
-- [ ] 56. The install guide matches what the installer does
-- [ ] 57. Backup and restore return the same data
-- [ ] 58. A shop server update keeps data and settings
+- [x] 55. One command starts a shop server, with the ERP, on a clean machine
+- [x] 56. The install guide matches what the installer does
+- [x] 57. Backup and restore return the same data
+- [x] 58. A shop server update keeps data and settings
 - [x] 59. A bad request from a user is not logged as a server error
 - [x] 60. A brand-new store runs its first day, online and offline, in a browser
 
 ## Still to check
 
-- 55, 56, 58: the Docker install and update were read through, not run. They need a machine with
-  Docker running.
-- 57: a PostgreSQL dump of a test server restored with the same companies, products, sales and
-  journals. `self-host.sh backup` and `restore` themselves, and uploaded files, were not run.
-- Receipt printers, cash drawers and barcode scanners were not tested with real hardware.
+- Items 55 to 58 ran on Docker on an Apple silicon Mac: install, restart, backup, restore, update,
+  going back, and recovery with only `.env` and a backup. The update tested had no database change.
+  Windows (WSL 2), Linux and Intel computers were not tested.
+- Printing, the cash drawer and scanning ran in a browser against a simulated USB printer, a
+  simulated network printer and scanner keystrokes. No real device was used: rehearse with the
+  shop's own hardware, as the install guide says.
 
 ## Known limits
 
@@ -100,4 +101,6 @@ selling when the connection drops. `[x]` is done and checked, `[ ]` is open.
 - The back office needs the server; only the till works without it.
 - Payroll needs income tax bands before its first run, including one 0% band where there is no
   income tax.
+- A network printer is reached through the server, so it prints only while the server runs. A USB
+  printer also prints offline.
 - The standard shop install serves one computer. Other devices need a server with HTTPS.

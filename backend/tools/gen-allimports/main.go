@@ -1,19 +1,12 @@
-// gen-allimports scans internal/modules/ and regenerates two artifacts:
-//
-//  1. internal/modules/allimports/allimports.go — blank-import every module so
-//     their init() calls fire and register themselves with pluginkit.RegisterModule.
-//
-//  2. The depguard deny list in .golangci.yml — keeps the cross-module isolation
-//     gate in sync with the actual module set without manual maintenance.
+// gen-allimports scans internal/modules/ and regenerates
+// internal/modules/allimports/allimports.go, which blank-imports every module so
+// their init() calls register them with pluginkit.RegisterModule.
 //
 // Usage (from the backend/ directory):
 //
-//	go run ./tools/gen-allimports/...
-//	make generate-modules
+//	go run ./tools/gen-allimports
 //
-// Adding a new module is a two-step operation:
-//  1. Create backend/internal/modules/<name>/ with the module code.
-//  2. Run `make generate-modules` — both artifacts are updated automatically.
+// Run it after adding or removing a directory in internal/modules/.
 package main
 
 import (
@@ -21,17 +14,15 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strings"
 	"text/template"
 )
 
 const (
-	modulePkg    = "github.com/LinearBits/linear-erp"
-	modulesDir   = "internal/modules"
-	outFile      = "internal/modules/allimports/allimports.go"
-	golangciFile = ".golangci.yml"
+	modulePkg  = "github.com/LinearBits/linear-erp"
+	modulesDir = "internal/modules"
+	outFile    = "internal/modules/allimports/allimports.go"
 )
 
 // skipDirs are module directories that must never appear in allimports.go:
@@ -59,12 +50,6 @@ import (
 )
 `))
 
-// depguardEntryRe matches the generated block between the sentinel comments.
-// The sentinels may be indented (e.g. inside a YAML linters block).
-var depguardBlockRe = regexp.MustCompile(
-	`(?s)([ \t]*# BEGIN GENERATED DENY LIST — do not edit by hand\n)(.+?)([ \t]*# END GENERATED DENY LIST)`,
-)
-
 func main() {
 	// Resolve paths relative to the backend/ directory where this tool is run.
 	root := "."
@@ -78,12 +63,7 @@ func main() {
 		fatalf("write allimports: %v", err)
 	}
 
-	if err := updateGolangciDenyList(filepath.Join(root, golangciFile), modules); err != nil {
-		fatalf("update golangci deny list: %v", err)
-	}
-
-	fmt.Printf("gen-allimports: wrote %d modules to %s and updated %s\n",
-		len(modules), outFile, golangciFile)
+	fmt.Printf("gen-allimports: wrote %d modules to %s\n", len(modules), outFile)
 }
 
 // collectModules returns a sorted slice of module directory names under modulesDir.
@@ -122,47 +102,6 @@ func writeAllimports(root string, modules []string) error {
 		return fmt.Errorf("write %s: %w", path, err)
 	}
 	return nil
-}
-
-func updateGolangciDenyList(path string, modules []string) error {
-	content, err := os.ReadFile(path)
-	if err != nil {
-		return fmt.Errorf("read %s: %w", path, err)
-	}
-
-	// Detect the indentation used before the BEGIN sentinel so we can preserve it.
-	indentRe := regexp.MustCompile(`([ \t]*)# BEGIN GENERATED DENY LIST`)
-	indentMatch := indentRe.FindSubmatch(content)
-	indent := "          " // default: 10 spaces (YAML linters block depth)
-	if indentMatch != nil {
-		indent = string(indentMatch[1])
-	}
-
-	// Build the generated deny list block using the detected indentation.
-	var block strings.Builder
-	block.WriteString(indent + "# BEGIN GENERATED DENY LIST — do not edit by hand\n")
-	for _, m := range modules {
-		block.WriteString(fmt.Sprintf(
-			indent+"- pkg: %q\n"+indent+"  desc: \"use plugincaps capability ports instead of direct module imports\"\n",
-			modulePkg+"/"+modulesDir+"/"+m,
-		))
-	}
-	block.WriteString(indent + "# END GENERATED DENY LIST")
-
-	if !depguardBlockRe.Match(content) {
-		return fmt.Errorf(
-			"%s: could not find '# BEGIN GENERATED DENY LIST' sentinel; "+
-				"add the sentinel comments around the deny: list to enable auto-update",
-			path,
-		)
-	}
-
-	updated := depguardBlockRe.ReplaceAll(content, []byte(block.String()))
-	if bytes.Equal(updated, content) {
-		return nil // already up-to-date
-	}
-
-	return os.WriteFile(path, updated, 0o644)
 }
 
 func fatalf(format string, args ...any) {

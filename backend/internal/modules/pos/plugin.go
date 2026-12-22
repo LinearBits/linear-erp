@@ -130,7 +130,7 @@ var posManifest = pluginkit.New("pos").
 		"getPosFeatureSwitches", "setPosFeatureSwitches",
 		"fireKitchenTicket", "updateKitchenTicketStatus", "bumpKitchenTicket",
 		"recallKitchenTicket", "getActiveKitchenTickets", "listTableChecks",
-		"splitCheckBySeat", "settleKitchenTickets",
+		"splitCheckBySeat", "settleKitchenTickets", "printToShopPrinter",
 	).
 	Publishes("pos.session.opened", "pos.session.closed", "pos.session.force_closed",
 		"pos.session.variance_exceeded", "pos.cash.adjusted").

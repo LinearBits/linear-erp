@@ -79,6 +79,7 @@ The ERP uses the host's database. `ERP_DATABASE_URL` is retired, and the host do
 | `ERP_MAX_OWNED_WORKSPACES` | `5` | Company workspaces one person may own. |
 | `ERP_API_DOCS_ENABLED` | `false` | Serves `/docs` and `/openapi.json` on the host. `API_DOCS_ENABLED` does the same on the host and the standalone server. |
 | `POS_DEVICE_TTL_DAYS` | `30` | How long a paired till stays paired. |
+| `POS_NETWORK_PRINTER` | off (Docker shop: `true`) | Lets a till print through this server to a receipt printer on its private network, ports 9100 to 9109. Turn it on only when the server runs inside the shop. |
 | `POS_SESSION_TTL_MINUTES` | `30` | How long a cashier's sign-in lasts without activity. The till renews it while the cashier is active. |
 | `RATE_LIMIT_PER_MIN` | `1200` | API requests allowed each minute from one client address. |
 
