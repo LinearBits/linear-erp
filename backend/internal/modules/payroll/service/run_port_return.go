@@ -111,9 +111,7 @@ func (p *payrollRunPort) returnPayslipPayment(ctx context.Context, scope tenant.
 	if amount <= 0 {
 		return none, apperr.Validation("this payslip paid nothing out")
 	}
-	// A payslip paid with its whole run before payments were kept: the run
-	// says from where and when.
-	account, method, paidOn := conv.FirstString(run, "payment_account_id"), payrolltypes.PaymentMethodBank, dateOnly(run["payment_date"])
+	account, method, paidOn := paidBeforePaymentsWereKept(run, payments)
 	payment := findRow(payments, conv.FirstString(slip, "payroll_payment_id"))
 	var returns any
 	if payment != nil {
@@ -165,6 +163,20 @@ func (p *payrollRunPort) returnPayslipPayment(ctx context.Context, scope tenant.
 		return none, err
 	}
 	return payrolltypes.PayslipPaymentFailedResult{ReturnID: req.ReturnID, PayrollRunID: runID, RunStatus: next, Amount: amount, JournalEntryID: journalID}, nil
+}
+
+// paidBeforePaymentsWereKept is how a payslip without a recorded payment was
+// paid: with its whole run, from the account and on the day the run says. Once
+// one such payslip came back and was paid again, the run says how that one was
+// paid, so the account is the one the first return went to and the day is no
+// longer known.
+func paidBeforePaymentsWereKept(run map[string]any, payments []map[string]any) (account, method, paidOn string) {
+	for _, row := range payments {
+		if conv.FirstString(row, "kind") == payrolltypes.PaymentKindReturn && conv.FirstString(row, "returns_payment_id") == "" {
+			return conv.FirstString(row, "payment_account_id"), conv.FirstString(row, "method"), ""
+		}
+	}
+	return conv.FirstString(run, "payment_account_id"), payrolltypes.PaymentMethodBank, dateOnly(run["payment_date"])
 }
 
 func (p *payrollRunPort) reopenPayslips(ctx context.Context, scope tenant.Scope, runID string, slips []map[string]any) error {

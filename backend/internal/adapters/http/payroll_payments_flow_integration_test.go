@@ -199,3 +199,29 @@ func TestPayslipPaymentFailedHTTP(t *testing.T) {
 	f.call(flowApprover, "reversePayrollRun", map[string]any{"payroll_run_id": id, "reason": "start over", "reversal_date": "2026-07-04"})
 	require.Equal(t, "cancelled", f.runStatus(id))
 }
+
+// Two transfers of a run paid whole before payments were kept come back one
+// after the other. The second still comes back to the bank it was paid from,
+// although the first was paid again in cash meanwhile.
+func TestPaymentsFromBeforeReturnToTheirOwnAccountHTTP(t *testing.T) {
+	f := newPayrollFlow(t)
+	hana := f.employee("Hana", map[string]any{"salary": 1000})
+	sami := f.employee("Sami", map[string]any{"salary": 2000})
+	run := f.run(map[string]any{"period_start": "2026-06-01", "period_end": "2026-06-30", "pay_date": "2026-06-30"})
+	id := run["id"].(string)
+	f.approveRun(id)
+	f.call(flowRunner, "payPayrollRun", map[string]any{"payroll_run_id": id, "payment_date": "2026-06-30", "payment_account_id": f.account("1020")})
+	f.exec(`UPDATE payslips SET payroll_payment_id = NULL, paid_on = NULL WHERE payroll_run_id = $1`, id)
+	f.exec(`DELETE FROM payroll_payments WHERE payroll_run_id = $1`, id)
+	back := func(employee, day string) string {
+		ret := uuid.NewString()
+		f.call(flowRunner, "markPayslipPaymentFailed", map[string]any{
+			"payslip_id": f.slip(id, employee)["id"], "return_id": ret, "reason": "account closed", "return_date": day,
+		})
+		return "payroll-payment-return:" + ret
+	}
+
+	require.Equal(t, map[string]float64{"1020": 1000, "2110": -1000}, f.journal(back(hana, "2026-07-02")))
+	f.call(flowRunner, "payPayrollRun", map[string]any{"payroll_run_id": id, "payment_id": uuid.NewString(), "payment_method": "cash", "payment_account_id": f.account("1000"), "payment_date": "2026-07-10"})
+	require.Equal(t, map[string]float64{"1020": 2000, "2110": -2000}, f.journal(back(sami, "2026-07-04")))
+}
