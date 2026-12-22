@@ -66,7 +66,7 @@ export default function DevicesPage() {
   }, [fleetFilter, nowMs, rows]);
   const mayManage = can('pos:manage');
   const listRef = useRef<HTMLDivElement>(null);
-  useFocusRescue(listRef);
+  useFocusRescue(listRef, { control: 'button[data-variant="danger"]' });
   const [scannerTest, setScannerTest] = useState(false);
   const pairKey = mayManage && !scannerTest;
   usePageKeys({ n: { run: () => setPairing(true), label: 'Pair a terminal' } }, pairKey);

@@ -1,6 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { HashIcon, NfcIcon, QrCodeIcon } from 'lucide-react';
-import { QRCodeSVG } from 'qrcode.react';
 import {
   Btn,
   Chip,
@@ -14,6 +13,7 @@ import {
 import { pickRecordLabel } from '@erp/kit/entity';
 import { CopyButton } from '@erp/components/CopyButton';
 import { ErpFormError } from '@erp/components/ErpFormError';
+import { QrSvg } from '@erp/components/QrSvg';
 import { Sheet } from '@erp/components/Sheet';
 import { revokePairingCode } from '../lib/posApi';
 import {
@@ -311,13 +311,7 @@ export function PairSheet({
                     !live && 'opacity-40 grayscale',
                   )}
                 >
-                  <QRCodeSVG
-                    value={qrHref}
-                    size={168}
-                    level="M"
-                    bgColor="#ffffff"
-                    fgColor="#0a0a0a"
-                  />
+                  <QrSvg value={qrHref} size={168} level="M" label="Terminal pairing QR code" />
                 </div>
                 <div className="flex w-full min-w-0 items-center gap-1 rounded-[var(--radius)] border border-border-default bg-surface-75 px-2 py-1">
                   <code className="min-w-0 flex-1 truncate font-mono text-[0.6875rem] text-ink3">

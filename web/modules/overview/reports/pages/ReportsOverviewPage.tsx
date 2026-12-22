@@ -73,9 +73,14 @@ export default function ReportsOverviewPage() {
   const [showPivots, setShowPivots] = useScreenPref<boolean>(PIVOTS_PREF, true);
   const [view, setView] = useViewMode(LIBRARY_MODES, 'cards');
   const [query, setQuery] = useState('');
-  const [pinnedIds, setPinnedIds] = useScreenPref<readonly string[]>('pinnedReports', []);
-  const togglePin = (id: string) =>
-    setPinnedIds(pinnedIds.includes(id) ? pinnedIds.filter((x) => x !== id) : [...pinnedIds, id]);
+  const [pinnedRaw, setPinnedRaw] = useScreenPref<string>('pinnedReports', '');
+  const pinnedIds = pinnedRaw ? pinnedRaw.split(',').filter(Boolean) : [];
+  const togglePin = (id: string) => {
+    const next = pinnedIds.includes(id)
+      ? pinnedIds.filter((x) => x !== id)
+      : [...pinnedIds, id];
+    setPinnedRaw(next.join(','));
+  };
   const areas = {
     sales: on(['sales', 'pos']) && can('reports:view') && can('sales:view'),
     finance: on(['accounting']) && can('reports:view'),

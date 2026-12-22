@@ -25,8 +25,10 @@ import { canReadModuleSettings } from '@erp/kit/settingsPermissions';
 import { normalizeText } from '../lib/settingsSearch';
 import { useErpCan, useErpCompany } from '@erp/hooks/useErpSession';
 import { useScreenPref, useViewMode } from '@erp/hooks/useScreenPref';
+import { CopyButton } from '@erp/components/CopyButton';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpPage } from '@erp/components/ErpPage';
+import { StudioQuickActions, type StudioQuickAction } from '@erp/components/StudioStatBar';
 import { NoMatches } from '@erp/components/HubParts';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import {
@@ -293,6 +295,37 @@ export default function SettingsHubPage() {
       }
     >
       <ErpStack>
+        {company?.id && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border border-border-default bg-surface-75 px-3 py-1.5">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[0.6875rem] text-ink3">
+              <span className="inline-flex items-center gap-1">
+                CO <span className="text-ink2">{company.id.slice(0, 12)}</span>
+                <CopyButton value={company.id} label="Copy company ID" />
+              </span>
+              {company.currency && (
+                <span>
+                  CUR <span className="text-ink2">{company.currency}</span>
+                </span>
+              )}
+              {company.timezone && (
+                <span>
+                  TZ <span className="text-ink2">{company.timezone}</span>
+                </span>
+              )}
+            </div>
+            <StudioQuickActions
+              label="Workspace admin shortcuts"
+              actions={[
+                ...(can('pos:manage')
+                  ? [{ id: 'devices', label: 'POS devices', icon: Store, to: erpModulePath('pos', 'devices') }]
+                  : []),
+                ...(can('users:view')
+                  ? [{ id: 'access', label: 'People & access', icon: Building2, to: erpModulePath('access', 'people') }]
+                  : []),
+              ] satisfies StudioQuickAction[]}
+            />
+          </div>
+        )}
         <ErpToolbar
           label="Find and arrange settings"
           sticky

@@ -1,7 +1,7 @@
 import { PrinterIcon } from 'lucide-react';
-import { QRCodeSVG } from 'qrcode.react';
 import { Btn, Chip, chromeText, cn } from '@linearbits/sdk/ui';
 import { CopyButton } from '@erp/components/CopyButton';
+import { QrSvg } from '@erp/components/QrSvg';
 import { Sheet } from '@erp/components/Sheet';
 import { tillRoleName, type TillStaffMember } from '../lib/tillStaff';
 
@@ -48,14 +48,7 @@ export function StaffBadgeCardSheet({
       ) : (
         <div className="mx-auto flex max-w-xs flex-col items-center gap-3 rounded-[var(--radius)] border border-border-default bg-surface-100 p-5 text-center">
           <div className="rounded-[var(--radius)] border border-border-default bg-white p-3">
-            <QRCodeSVG
-              value={payload}
-              size={168}
-              level="M"
-              includeMargin={false}
-              bgColor="#ffffff"
-              fgColor="#0a0a0a"
-            />
+            <QrSvg value={payload} size={168} level="M" label={`QR badge for ${member.name}`} />
           </div>
           <div className="space-y-1">
             <p className="text-base font-semibold text-ink">{member.name}</p>

@@ -65,7 +65,7 @@ export function PosSecurityPanel({ canManage }: { readonly canManage: boolean })
       title="Terminal security policy"
       icon={ShieldIcon}
       collapsible
-      defaultOpen={false}
+      defaultCollapsed
     >
       <form onSubmit={(e) => void save(e)} className="grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-3">
         {(error ?? policy.error) && (
