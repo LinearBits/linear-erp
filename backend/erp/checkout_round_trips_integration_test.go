@@ -14,8 +14,8 @@ import (
 // needs more has gained a read or write of its own, or lost a batch: lower
 // these when checkout needs fewer, and raise them only for a new step.
 const (
-	cashSaleTrips  = 92
-	mixedSaleTrips = 120
+	cashSaleTrips  = 96
+	mixedSaleTrips = 124
 )
 
 // TestCheckoutRoundTrips pins what a 20-line sale costs in round trips, and

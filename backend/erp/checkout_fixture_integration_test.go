@@ -138,6 +138,8 @@ func (s *checkoutShop) seedCatalog(ctx context.Context) {
 	stock("15", batch, "")
 	s.exec(ctx, `INSERT INTO batches (id, tenant_id, company_id, product_id, batch_number, quantity, status) VALUES ($1, $2::uuid, $3, $4, 'LOT-1', 100000, 'active')`,
 		s.id("batch"), s.tenantID, s.companyID, batch)
+	s.exec(ctx, `INSERT INTO batch_stock (tenant_id, company_id, batch_id, warehouse_id, quantity) VALUES ($1::uuid, $2, $3, $4, 100000)`,
+		s.tenantID, s.companyID, s.id("batch"), s.id("warehouse"))
 	stock("16", product(16, ""), "")
 	s.exec(ctx, `INSERT INTO pos_modifier_groups (id, tenant_id, company_id, name) VALUES ($1, $2::uuid, $3, 'Extras')`, s.id("modifier-group"), s.tenantID, s.companyID)
 	s.exec(ctx, `INSERT INTO pos_modifier_options (id, tenant_id, company_id, group_id, name, price_delta) VALUES ($1, $2::uuid, $3, $4, 'Gift wrap', 2)`,
