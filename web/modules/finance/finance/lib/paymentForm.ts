@@ -64,6 +64,13 @@ export const METHOD: ErpEntityField = {
   required: true,
   options: PAYMENT_METHODS,
 };
+/** The cheque or transfer number, kept as the payment's own reference. */
+export const REFERENCE: ErpEntityField = {
+  key: 'reference_number',
+  label: 'Cheque or transfer number',
+  type: 'text',
+  hint: 'Optional. Helps find the payment on the bank statement.',
+};
 export const STATUS: ErpEntityField = {
   key: 'status',
   label: 'Status',
@@ -79,6 +86,17 @@ export function partyField(kind: Kind): ErpEntityField {
   return kind === 'receipt'
     ? { key: 'customer_id', label: 'Customer', type: 'ref', refEntity: 'Customer' }
     : { key: 'supplier_id', label: 'Supplier', type: 'ref', refEntity: 'Vendor' };
+}
+
+/** The money account a payment moves; without one it is the usual account of its method. */
+export function accountField(kind: Kind): ErpEntityField {
+  return {
+    key: 'payment_account_id',
+    label: kind === 'receipt' ? 'Paid into' : 'Paid from',
+    type: 'ref',
+    refEntity: 'Account',
+    hint: 'Choose one when you have more than one bank account, safe or card.',
+  };
 }
 
 export function documentField(kind: Kind): ErpEntityField {

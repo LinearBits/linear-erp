@@ -21,38 +21,10 @@ func New(m *testutil.MockEntityRepository) *Repository {
 
 type Repository struct {
 	*testutil.MockEntityRepository
+	bankNoOp
 	postingAccounts map[string]string
 	allocations     []mockAllocation
 	refunds         []mockCreditRefund
-}
-
-// Bank reconciliation: nothing imported, nothing to match.
-func (r *Repository) InsertBankStatementLines(ctx context.Context, tid, cid string, lines []financetypes.BankStatementLine) (int, error) {
-	return NoOp{}.InsertBankStatementLines(ctx, tid, cid, lines)
-}
-
-func (r *Repository) BankStatementLines(context.Context, string, string, string, time.Time, time.Time) ([]financetypes.BankStatementLine, error) {
-	return nil, nil
-}
-
-func (r *Repository) LockBankStatementLine(context.Context, string, string, string) (*financetypes.BankStatementLine, error) {
-	return nil, nil
-}
-
-func (r *Repository) ClearBankStatementMatchesOfJournal(context.Context, string, string, string) error {
-	return nil
-}
-
-func (r *Repository) SetBankStatementMatch(context.Context, string, string, string, string, string) error {
-	return nil
-}
-
-func (r *Repository) BankLedgerLines(context.Context, string, string, string, time.Time, time.Time) ([]financetypes.BankLedgerLine, error) {
-	return nil, nil
-}
-
-func (r *Repository) BankLedgerLine(context.Context, string, string, string, string) (*financetypes.BankLedgerLine, error) {
-	return nil, nil
 }
 
 func (r *Repository) CompanyBaseCurrency(ctx context.Context, tenantID, companyID string) (string, error) {

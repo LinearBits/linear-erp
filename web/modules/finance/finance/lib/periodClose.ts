@@ -83,6 +83,8 @@ export interface CloseInputs {
   /** Active depreciation schedules, and the last month depreciation was posted for (`YYYY-MM`). */
   readonly activeSchedules?: number | undefined;
   readonly lastDepreciationMonth?: string | undefined;
+  /** The day each account's statements are signed off to, for accounts that have a sign-off. */
+  readonly signedOffTo?: readonly string[] | undefined;
   readonly links: {
     readonly journals: string;
     readonly saleJournals: string;
@@ -92,6 +94,18 @@ export interface CloseInputs {
     readonly depreciation: string;
     readonly bank: string;
   };
+}
+
+/** The day each account is signed off to, from completed sign-offs, latest first. */
+export function latestSignOffs(
+  items: readonly Readonly<Record<string, unknown>>[],
+): readonly string[] {
+  const latest = new Map<string, string>();
+  for (const row of items) {
+    const account = text(row['account_id']);
+    if (!latest.has(account)) latest.set(account, text(row['statement_date']).slice(0, 10));
+  }
+  return [...latest.values()];
 }
 
 export function closeChecklist(input: CloseInputs): CloseCheck[] {
@@ -238,13 +252,34 @@ export function closeChecklist(input: CloseInputs): CloseCheck[] {
     );
   }
 
-  checks.push({
-    key: 'bank',
-    title: 'Bank reconciliation',
-    detail: 'Match the bank statement for the period to the ledger.',
-    state: 'unknown',
-    to: links.bank,
-  });
+  const signedOff = input.signedOffTo ?? [];
+  const behind = signedOff.filter((day) => day < period.end).sort();
+  checks.push(
+    signedOff.length === 0
+      ? {
+          key: 'bank',
+          title: 'Bank reconciliation',
+          detail: 'Match the bank statement for the period to the ledger, then sign it off.',
+          state: 'unknown',
+          to: links.bank,
+        }
+      : behind.length > 0
+        ? {
+            key: 'bank',
+            title: 'Bank reconciliation',
+            detail: `${countOf(behind.length, 'account is', 'accounts are')} not signed off to the period end; the oldest stops at ${behind[0]}.`,
+            state: 'warn',
+            to: links.bank,
+            count: behind.length,
+          }
+        : {
+            key: 'bank',
+            title: 'Bank reconciliation',
+            detail: `${countOf(signedOff.length, 'account is', 'accounts are')} signed off through the period.`,
+            state: 'ok',
+            to: links.bank,
+          },
+  );
 
   if (period.end && period.end >= input.today) {
     checks.unshift({

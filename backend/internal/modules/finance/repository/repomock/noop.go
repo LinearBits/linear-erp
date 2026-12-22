@@ -8,35 +8,7 @@ import (
 	financetypes "github.com/LinearBits/linear-erp/internal/modules/finance/types"
 )
 
-type NoOp struct{}
-
-func (r NoOp) InsertBankStatementLines(_ context.Context, _, _ string, lines []financetypes.BankStatementLine) (int, error) {
-	return len(lines), nil
-}
-
-func (r NoOp) BankStatementLines(_ context.Context, _, _, _ string, _, _ time.Time) ([]financetypes.BankStatementLine, error) {
-	return nil, nil
-}
-
-func (r NoOp) LockBankStatementLine(_ context.Context, _, _, _ string) (*financetypes.BankStatementLine, error) {
-	return nil, nil
-}
-
-func (r NoOp) ClearBankStatementMatchesOfJournal(context.Context, string, string, string) error {
-	return nil
-}
-
-func (r NoOp) SetBankStatementMatch(_ context.Context, _, _, _, _, _ string) error {
-	return nil
-}
-
-func (r NoOp) BankLedgerLines(_ context.Context, _, _, _ string, _, _ time.Time) ([]financetypes.BankLedgerLine, error) {
-	return nil, nil
-}
-
-func (r NoOp) BankLedgerLine(_ context.Context, _, _, _, _ string) (*financetypes.BankLedgerLine, error) {
-	return nil, nil
-}
+type NoOp struct{ bankNoOp }
 
 func (r NoOp) CompanyBaseCurrency(_ context.Context, _, _ string) (string, error) {
 	return "", nil

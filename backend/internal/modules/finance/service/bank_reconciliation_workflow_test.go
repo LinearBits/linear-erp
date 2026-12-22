@@ -56,16 +56,37 @@ func (r *reconciliationReviewRepo) LockBankStatementLine(_ context.Context, tena
 	return r.line, r.failure("lock")
 }
 
-func (r *reconciliationReviewRepo) BankLedgerLine(_ context.Context, tenantID, companyID, accountID, ledgerID string) (*types.BankLedgerLine, error) {
-	r.queries = append(r.queries, []string{tenantID, companyID, accountID, ledgerID})
-	return r.entry, r.failure("entry")
+func (r *reconciliationReviewRepo) BankLedgerLinesByID(_ context.Context, tenantID, companyID, accountID string, ledgerIDs []string) ([]types.BankLedgerLine, error) {
+	r.queries = append(r.queries, append([]string{tenantID, companyID, accountID}, ledgerIDs...))
+	if r.entry == nil {
+		return nil, r.failure("entry")
+	}
+	return []types.BankLedgerLine{*r.entry}, r.failure("entry")
 }
 
-func (r *reconciliationReviewRepo) SetBankStatementMatch(_ context.Context, tenantID, companyID, lineID, ledgerID, userID string) error {
+func (r *reconciliationReviewRepo) BankStatementMatches(_ context.Context, _, _ string, lineIDs []string) (map[string][]types.BankStatementMatch, error) {
+	out := map[string][]types.BankStatementMatch{}
+	for _, id := range lineIDs {
+		if r.line != nil && r.line.ID == id {
+			out[id] = []types.BankStatementMatch{{LedgerID: r.line.LedgerID, JournalID: "journal"}}
+		}
+	}
+	return out, nil
+}
+
+func (r *reconciliationReviewRepo) SetBankStatementMatch(_ context.Context, tenantID, companyID, lineID string, ledgerIDs []string, differenceID, userID string) error {
 	if err := r.failure("write"); err != nil {
 		return err
 	}
-	r.writes = append(r.writes, []string{tenantID, companyID, lineID, ledgerID, userID})
+	r.writes = append(r.writes, []string{tenantID, companyID, lineID, strings.Join(ledgerIDs, "+"), differenceID, userID})
+	return nil
+}
+
+func (r *reconciliationReviewRepo) ClearBankStatementMatch(_ context.Context, tenantID, companyID, lineID string) error {
+	if err := r.failure("write"); err != nil {
+		return err
+	}
+	r.writes = append(r.writes, []string{tenantID, companyID, lineID})
 	return nil
 }
 
@@ -163,7 +184,7 @@ func TestMatchBankStatementLineUsesCurrencyPrecisionAndActor(t *testing.T) {
 	if out.LedgerID != "ledger" || out.MatchedBy != "u1" || out.MatchedAt == nil || out.MatchedAt.IsZero() {
 		t.Fatalf("match metadata = %+v", out)
 	}
-	if len(repo.writes) != 1 || strings.Join(repo.writes[0], ",") != "t1,c1,statement,ledger,u1" {
+	if len(repo.writes) != 1 || strings.Join(repo.writes[0], ",") != "t1,c1,statement,ledger,,u1" {
 		t.Fatalf("match write escaped scope or lost the actor: %v", repo.writes)
 	}
 	if len(repo.queries) != 2 || strings.Join(repo.queries[0], ",") != "t1,c1,statement" || strings.Join(repo.queries[1], ",") != "t1,c1,bank,ledger" {
@@ -176,9 +197,11 @@ func TestMatchBankStatementLineUsesCurrencyPrecisionAndActor(t *testing.T) {
 // like the check that lost the race.
 func TestMatchBankStatementLineConcurrentMatchIsConflict(t *testing.T) {
 	svc, ctx, repo := newReconciliationReviewService(t)
-	repo.fail, repo.err = "write", &pgconn.PgError{Code: "23505", ConstraintName: "uq_bank_statement_lines_ledger"}
-	if _, err := svc.MatchBankStatementLine(ctx, types.MatchBankStatementLineRequest{StatementLineID: "statement", LedgerID: "ledger"}); !apperr.IsConflict(err) {
-		t.Fatalf("concurrent match: got %v, want conflict", err)
+	for _, constraint := range []string{"uq_bank_statement_lines_ledger", "bank_statement_matches_ledger_key"} {
+		repo.fail, repo.err = "write", &pgconn.PgError{Code: "23505", ConstraintName: constraint}
+		if _, err := svc.MatchBankStatementLine(ctx, types.MatchBankStatementLineRequest{StatementLineID: "statement", LedgerID: "ledger"}); !apperr.IsConflict(err) {
+			t.Fatalf("concurrent match refused by %s: got %v, want conflict", constraint, err)
+		}
 	}
 }
 
@@ -232,7 +255,7 @@ func TestUnmatchBankStatementLineClearsAuditMetadataOnce(t *testing.T) {
 			t.Fatalf("unmatch attempt %d = %+v, %v", attempt, out, err)
 		}
 	}
-	if len(repo.writes) != 1 || strings.Join(repo.writes[0], ",") != "t1,c1,statement,," {
+	if len(repo.writes) != 1 || strings.Join(repo.writes[0], ",") != "t1,c1,statement" {
 		t.Fatalf("repeated unmatch added an accounting write: %v", repo.writes)
 	}
 }

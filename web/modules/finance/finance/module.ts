@@ -1,4 +1,5 @@
 import {
+  ArrowLeftRight,
   Banknote,
   BellRing,
   BookOpenText,
@@ -26,6 +27,7 @@ import {
   Waves,
 } from 'lucide-react';
 import { defineModule } from '@linearbits/sdk';
+import { bankRulesSurface, signOffsSurface, transfersSurface } from './cashSurfaces';
 import { accountsSurface, journalsSurface, ledgerSurface } from './ledgerSurfaces';
 import { billsSurface, expensesSurface, paymentsSurface } from './moneySurfaces';
 import {
@@ -206,6 +208,15 @@ export default defineModule({
       load: () => import('./pages/BankReconciliationPage'),
     },
     {
+      path: 'bank-sign-off',
+      title: 'Sign off a statement',
+      permission: 'journalentry:view',
+      icon: Landmark,
+      // Opened from the bank reconciliation and Signed-off statements.
+      nav: false,
+      load: () => import('./pages/BankSignOffPage'),
+    },
+    {
       path: 'tax-compliance',
       title: 'Tax compliance',
       permission: 'taxreport:view',
@@ -236,6 +247,15 @@ export default defineModule({
       load: () => import('./pages/RecordPaymentPage'),
     },
     {
+      path: 'transfer-money',
+      title: 'Transfer money',
+      permission: 'journalentry:create',
+      icon: ArrowLeftRight,
+      // Opened from Transfers, the overview and the bank reconciliation.
+      nav: false,
+      load: () => import('./pages/TransferMoneyPage'),
+    },
+    {
       path: 'generate-tax-return',
       title: 'Generate tax return',
       permission: 'taxreport:create',
@@ -248,6 +268,9 @@ export default defineModule({
     journalsSurface,
     ledgerSurface,
     paymentsSurface,
+    transfersSurface,
+    signOffsSurface,
+    bankRulesSurface,
     billsSurface,
     expensesSurface,
     costCentersSurface,

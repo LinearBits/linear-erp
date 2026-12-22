@@ -109,15 +109,7 @@ type FinanceRepository interface {
 	LatestExchangeRate(ctx context.Context, tenantID, companyID, from, to string, date time.Time) (float64, time.Time, bool, error)
 	GetPaymentByID(ctx context.Context, tenantID, companyID, paymentID string) (*financetypes.Payment, error)
 
-	// Bank reconciliation: statement lines imported per bank or cash account,
-	// matched to the posted ledger lines on it.
-	InsertBankStatementLines(ctx context.Context, tenantID, companyID string, lines []financetypes.BankStatementLine) (int, error)
-	BankStatementLines(ctx context.Context, tenantID, companyID, accountID string, from, to time.Time) ([]financetypes.BankStatementLine, error)
-	LockBankStatementLine(ctx context.Context, tenantID, companyID, id string) (*financetypes.BankStatementLine, error)
-	SetBankStatementMatch(ctx context.Context, tenantID, companyID, id, ledgerID, userID string) error
-	ClearBankStatementMatchesOfJournal(ctx context.Context, tenantID, companyID, journalID string) error
-	BankLedgerLines(ctx context.Context, tenantID, companyID, accountID string, from, to time.Time) ([]financetypes.BankLedgerLine, error)
-	BankLedgerLine(ctx context.Context, tenantID, companyID, accountID, ledgerID string) (*financetypes.BankLedgerLine, error)
+	BankRepository
 	UpdatePaymentStatus(ctx context.Context, tenantID, companyID, paymentID, status, reason string, voided bool, voidedByID string) error
 	// AggregateFinanceMetrics returns dashboard finance KPIs in a single scoped SQL pass
 	// instead of paginating entire Invoice/Payment/PurchaseOrder/Customer tables in Go.

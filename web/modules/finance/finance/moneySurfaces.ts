@@ -152,7 +152,22 @@ export const paymentsSurface = defineEntitySurface({
         { value: 'voided', label: 'Voided', tone: 'bad', selectable: false },
       ],
     },
-    { key: 'reference_number', label: 'For', type: 'text', column: true, readOnly: true },
+    {
+      key: 'reference_number',
+      label: 'Reference',
+      type: 'text',
+      column: true,
+      editableIn: PAYMENT_EDITABLE,
+    },
+    {
+      key: 'payment_account_id',
+      label: 'Paid from or into',
+      type: 'ref',
+      refEntity: 'Account',
+      column: false,
+      editableIn: PAYMENT_EDITABLE,
+      hint: 'A cash, bank, safe, card clearing or company card account. Blank uses the usual account for the method.',
+    },
     {
       key: 'direction',
       label: 'Direction',

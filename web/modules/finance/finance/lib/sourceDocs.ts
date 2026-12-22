@@ -20,6 +20,7 @@ const TARGETS: Readonly<Record<string, SourceTarget>> = {
   payroll_run: { module: 'payroll', surface: 'runs', noun: 'Payroll run' },
   payment: { module: 'finance', surface: 'payments', noun: 'Payment' },
   payment_void: { module: 'finance', surface: 'payments', noun: 'Voided payment' },
+  fund_transfer: { module: 'finance', surface: 'transfers', noun: 'Transfer' },
   expense: { module: 'finance', surface: 'expenses', noun: 'Expense' },
   fixed_asset: { module: 'assets', surface: 'register', noun: 'Fixed asset' },
   depreciation_entry: { module: 'assets', surface: 'depreciation', noun: 'Depreciation' },

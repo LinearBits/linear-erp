@@ -82,15 +82,18 @@ type Payment struct {
 	SupplierID      string     `json:"supplier_id"            db:"supplier_id"`
 	PaymentMethod   string     `json:"payment_method"         db:"payment_method"`
 	BankAccount     string     `json:"bank_account"           db:"bank_account"`
-	Direction       string     `json:"direction"              db:"direction"`
-	Status          string     `json:"status"                 db:"status"`
-	Currency        string     `json:"currency"               db:"currency"`
-	Amount          float64    `json:"amount"                 db:"amount"`
-	Tags            []string   `json:"tags"                   db:"tags"`
-	Notes           string     `json:"notes"                  db:"notes"`
-	VoidedAt        *time.Time `json:"voided_at,omitempty"    db:"voided_at"`
-	VoidedByID      string     `json:"voided_by_id,omitempty" db:"voided_by_id"`
-	VoidReason      string     `json:"void_reason,omitempty"  db:"void_reason"`
+	// PaymentAccountID is the chart account the money goes into or comes out
+	// of. Empty: the posting account of the payment method.
+	PaymentAccountID string     `json:"payment_account_id,omitempty" db:"payment_account_id"`
+	Direction        string     `json:"direction"              db:"direction"`
+	Status           string     `json:"status"                 db:"status"`
+	Currency         string     `json:"currency"               db:"currency"`
+	Amount           float64    `json:"amount"                 db:"amount"`
+	Tags             []string   `json:"tags"                   db:"tags"`
+	Notes            string     `json:"notes"                  db:"notes"`
+	VoidedAt         *time.Time `json:"voided_at,omitempty"    db:"voided_at"`
+	VoidedByID       string     `json:"voided_by_id,omitempty" db:"voided_by_id"`
+	VoidReason       string     `json:"void_reason,omitempty"  db:"void_reason"`
 }
 
 type ChartOfAccounts struct {
@@ -252,6 +255,19 @@ type BankStatementLine struct {
 	MatchedAt     *time.Time `json:"matched_at,omitempty"`
 	MatchedBy     string     `json:"matched_by,omitempty"`
 	CreatedBy     string     `json:"-"`
+	// Matches are all the ledger lines it is matched to; their amounts add up
+	// to Amount. LedgerID is the first.
+	Matches []BankStatementMatch `json:"matches,omitempty"`
+}
+
+// BankStatementMatch is one ledger line a statement line is matched to.
+// Difference marks the line the match itself posted: a fee, interest.
+type BankStatementMatch struct {
+	LedgerID      string  `json:"ledger_id"`
+	JournalID     string  `json:"journal_id"`
+	JournalNumber string  `json:"journal_number"`
+	Amount        float64 `json:"amount"`
+	Difference    bool    `json:"difference,omitempty"`
 }
 
 // BankLedgerLine is a posted ledger line on a bank or cash account: Amount is
@@ -267,6 +283,11 @@ type BankLedgerLine struct {
 	Reference     string    `json:"reference"`
 	Amount        float64   `json:"amount"`
 	MatchedLineID string    `json:"matched_line_id,omitempty"`
+	// DocumentID groups a posting with its reversal. Offset marks an unmatched
+	// line that others of its document cancel out (a payment and its void):
+	// nothing is expected on the statement for it.
+	DocumentID string `json:"-"`
+	Offset     bool   `json:"offset,omitempty"`
 }
 
 // UnmarshalJSON reads journal_date as the database returns it (a DATE,

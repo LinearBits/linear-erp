@@ -67,11 +67,26 @@ export function useBankStatementPreview(accountId: string, decimals: number) {
     );
   };
 
+  /** Card statements often list charges as positive amounts: turn every line round. */
+  const swapPreview = () =>
+    setState((current) =>
+      current.scope === scope && current.preview
+        ? {
+            ...current,
+            preview: {
+              ...current.preview,
+              lines: current.preview.lines.map((l) => ({ ...l, amount: -l.amount })),
+            },
+          }
+        : current,
+    );
+
   return {
     preview: state.scope === scope ? state.preview : null,
     parseError: state.scope === scope ? state.error : null,
     onFile,
     cancelPreview,
+    swapPreview,
     isCurrentScope: () => activeScope.current === activation,
   };
 }

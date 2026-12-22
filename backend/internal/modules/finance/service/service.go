@@ -24,6 +24,7 @@ type Service interface {
 	Budgets() crud.Service
 	Currencies() crud.Service
 	ExchangeRates() crud.Service
+	BankRules() crud.Service
 	FiscalPeriods() crud.Service
 
 	ProcessInvoiceAccounting(ctx context.Context, req types.ProcessInvoiceAccountingRequest) (*types.AccountingResponse, error)
@@ -41,7 +42,19 @@ type Service interface {
 	ImportBankStatement(ctx context.Context, req types.ImportBankStatementRequest) (*types.ImportBankStatementResult, error)
 	GetBankReconciliation(ctx context.Context, req types.BankReconciliationRequest) (*types.BankReconciliation, error)
 	MatchBankStatementLine(ctx context.Context, req types.MatchBankStatementLineRequest) (*types.BankStatementLine, error)
+	MatchBankStatementLines(ctx context.Context, req types.MatchBankStatementLinesRequest) (*types.BankStatementLine, error)
 	UnmatchBankStatementLine(ctx context.Context, req types.UnmatchBankStatementLineRequest) (*types.BankStatementLine, error)
+	RemoveBankStatementLines(ctx context.Context, req types.RemoveBankStatementLinesRequest) (*types.RemoveBankStatementLinesResult, error)
+	// A statement signed off against the books, and taken back.
+	GetBankSignOff(ctx context.Context, req types.BankSignOffRequest) (*types.BankSignOffPreview, error)
+	CompleteBankSignOff(ctx context.Context, req types.BankSignOffRequest) (*types.BankSignOff, error)
+	ReopenBankSignOff(ctx context.Context, req types.ReopenBankSignOffRequest) (*types.BankSignOff, error)
+	// Card sales waiting for the processor, and the payouts that settle them.
+	GetUnsettledCardSales(ctx context.Context, req types.UnsettledCardSalesRequest) (*types.UnsettledCardSales, error)
+	SettleCardClearing(ctx context.Context, req types.SettleCardClearingRequest) (*types.FundTransfer, error)
+	// Transfers between the company's own accounts.
+	TransferFunds(ctx context.Context, req types.TransferFundsRequest) (*types.FundTransfer, error)
+	VoidFundTransfer(ctx context.Context, req types.VoidFundTransferRequest) (*types.FundTransfer, error)
 	// The receivables and payables subledger.
 	ApplyCreditNote(ctx context.Context, req types.ApplyCreditNoteRequest) (*types.AllocationResponse, error)
 	AllocatePayment(ctx context.Context, req types.AllocatePaymentRequest) (*types.AllocationResponse, error)

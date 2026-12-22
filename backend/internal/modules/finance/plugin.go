@@ -7,7 +7,7 @@ import (
 
 var financeManifest = pluginkit.New("finance").
 	Title("Finance").
-	Description("Journal entries, accounts receivable/payable, payments, reconciliation, budgets and tax compliance.").
+	Description("Journal entries, accounts receivable/payable, payments, transfers between own accounts, bank reconciliation, budgets and tax compliance.").
 	MountAtRoot().
 	EnabledByDefault().
 	Provides(
@@ -89,10 +89,29 @@ var financeManifest = pluginkit.New("finance").
 	// journal and invoice application.
 	EntityWithListPolicy("payment", "payments", pluginkit.FlagStandardIsolation, []string{
 		"customer_id", "paid_at", "reference_id", "reference_type", "direction", "payment_type",
+		"payment_account_id",
 	}, []string{"paid_at"}).
 	// A payment is for an invoice (reference_type "invoice") or on account:
 	// the unapplied part is an open credit of the party until it is applied.
 	WithEntityLifecycle([]string{"pending", "completed", "failed", "refunded", "cancelled", "voided"}, "pending", []string{"amount"}).
+	// Money moved between the company's own accounts; transferFunds and
+	// voidFundTransfer write it with its journal.
+	EntityWithListPolicy("fundtransfer", "fund_transfers", pluginkit.FlagStandardIsolation, []string{
+		"transfer_date", "from_account_id", "to_account_id", "kind",
+	}, []string{"transfer_date", "transfer_number", "amount"}).
+	WithEntityReadOnly().
+	// Which account a statement line with a given text is posted to; the bank
+	// reconciliation offers it. The entity's hooks check the accounts.
+	EntityWithListPolicy("bankrule", "bank_rules", pluginkit.FlagStandardIsolation, []string{
+		"account_id", "direction", "is_active",
+	}, []string{"name", "match_text"}).
+	WithEntityLifecycle(nil, "", []string{"name", "match_text", "target_account_id"}).
+	// Signed-off bank statements; completeBankSignOff and reopenBankSignOff
+	// write them.
+	EntityWithListPolicy("banksignoff", "bank_sign_offs", pluginkit.FlagStandardIsolation, []string{
+		"account_id", "statement_date",
+	}, []string{"statement_date", "completed_at"}).
+	WithEntityReadOnly().
 	// Activation is the is_active flag. chart_of_accounts has no status column.
 	// An account with posted entries cannot change its code or type, or be deleted.
 	EntityWithListPolicy("account", "chart_of_accounts", pluginkit.FlagStandardIsolation, []string{"account_type", "account_subtype", "is_active"}, []string{"account_code"}).
@@ -186,9 +205,12 @@ var financeManifest = pluginkit.New("finance").
 		"closeFiscalPeriod", "lockFiscalPeriod", "reopenFiscalPeriod",
 		"convertCurrency", "getPostingAccounts", "setPostingAccount", "postJournal", "reverseJournal", "seedChartOfAccounts",
 		"getFinanceMetrics", "getInvoiceMetrics", "revalueForeignCurrency", "importBankStatement", "getBankReconciliation", "matchBankStatementLine", "unmatchBankStatementLine",
+		"matchBankStatementLines", "removeBankStatementLines", "getUnsettledCardSales", "settleCardClearing",
+		"getBankSignOff", "completeBankSignOff", "reopenBankSignOff",
 		"approveExpense", "rejectExpense", "reimburseExpense", "cancelExpense", "recordPettyCashExpense", "recordPaidExpense",
 		"voidPaymentAccounting",
 		"applyCreditNote", "allocatePayment", "applyPaymentToOpenInvoices", "getSubledgerReconciliation", "getOpenItems",
+		"transferFunds", "voidFundTransfer",
 		"getRefundableCredit", "refundCredit", "getRevenueSchedule",
 		"submitExpenseForApproval",
 	).

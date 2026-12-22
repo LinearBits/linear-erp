@@ -145,6 +145,11 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 		functions.WithPermission("invoice", plugincaps.ActionView), functions.WithReadOnly())
 	functions.RegisterTyped(registry, "revalueForeignCurrency", svc.RevalueForeignCurrency,
 		functions.WithPermission("journalentry", plugincaps.ActionCreate))
+	// Moving money between own accounts is a journal entry with a form.
+	functions.RegisterTyped(registry, "transferFunds", svc.TransferFunds,
+		functions.WithPermission("journalentry", plugincaps.ActionCreate))
+	functions.RegisterTyped(registry, "voidFundTransfer", svc.VoidFundTransfer,
+		functions.WithPermission("journalentry", plugincaps.ActionEdit))
 	// Bank reconciliation is accounting work: journal entry rights.
 	functions.RegisterTyped(registry, "importBankStatement", svc.ImportBankStatement,
 		functions.WithPermission("journalentry", plugincaps.ActionCreate))
@@ -152,7 +157,21 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 		functions.WithPermission("journalentry", plugincaps.ActionView), functions.WithReadOnly())
 	functions.RegisterTyped(registry, "matchBankStatementLine", svc.MatchBankStatementLine,
 		functions.WithPermission("journalentry", plugincaps.ActionCreate))
+	functions.RegisterTyped(registry, "matchBankStatementLines", svc.MatchBankStatementLines,
+		functions.WithPermission("journalentry", plugincaps.ActionCreate))
 	functions.RegisterTyped(registry, "unmatchBankStatementLine", svc.UnmatchBankStatementLine,
+		functions.WithPermission("journalentry", plugincaps.ActionCreate))
+	functions.RegisterTyped(registry, "removeBankStatementLines", svc.RemoveBankStatementLines,
+		functions.WithPermission("journalentry", plugincaps.ActionCreate))
+	functions.RegisterTyped(registry, "getBankSignOff", svc.GetBankSignOff,
+		functions.WithPermission("journalentry", plugincaps.ActionView), functions.WithReadOnly())
+	functions.RegisterTyped(registry, "completeBankSignOff", svc.CompleteBankSignOff,
+		functions.WithPermission("journalentry", plugincaps.ActionCreate))
+	functions.RegisterTyped(registry, "reopenBankSignOff", svc.ReopenBankSignOff,
+		functions.WithPermission("journalentry", plugincaps.ActionEdit))
+	functions.RegisterTyped(registry, "getUnsettledCardSales", svc.GetUnsettledCardSales,
+		functions.WithPermission("journalentry", plugincaps.ActionView), functions.WithReadOnly())
+	functions.RegisterTyped(registry, "settleCardClearing", svc.SettleCardClearing,
 		functions.WithPermission("journalentry", plugincaps.ActionCreate))
 
 	functions.RegisterTyped(registry, "convertCurrency", func(ctx context.Context, req types.ConvertCurrencyRequest) (any, error) {

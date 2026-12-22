@@ -216,10 +216,7 @@ func (s *DefaultService) markJournalLinesVoided(ctx context.Context, journalID s
 	}
 	// A statement line matched to one of them is unmatched again: the ledger
 	// line no longer counts, so the statement line is not reconciled.
-	if err := s.financeRepo.ClearBankStatementMatchesOfJournal(ctx, scope.TenantID, scope.CompanyID, journalID); err != nil {
-		return fmt.Errorf("unmatch bank statement lines: %w", err)
-	}
-	return nil
+	return s.unmatchLinesOfJournal(ctx, tenant.ResolvedScope{Scope: scope}, journalID)
 }
 
 // journalLines are all ledger lines of a journal.

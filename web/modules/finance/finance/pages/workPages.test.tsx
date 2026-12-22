@@ -138,9 +138,6 @@ function seed() {
         status: 'pending',
       },
     ]),
-    'entity:Account:finance-bank-accounts': page([
-      { id: 'b1', account_code: '1010', account_name: 'Main bank' },
-    ]),
     'fn:getBankReconciliation:': {
       account_id: 'b1',
       from: '2026-11-01',
@@ -180,6 +177,14 @@ function seed() {
           account_code: '1000',
           account_name: 'Cash',
           account_type: 'asset',
+          is_active: true,
+        },
+        {
+          id: 'b1',
+          account_code: '1010',
+          account_name: 'Main bank',
+          account_type: 'asset',
+          account_subtype: 'bank',
           is_active: true,
         },
       ],

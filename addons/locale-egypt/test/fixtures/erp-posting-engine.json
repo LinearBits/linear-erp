@@ -90,6 +90,7 @@
     "customer_goodwill_expense": "expense",
     "depreciation_expense": "expense",
     "asset_disposal_gain_loss": "expense",
+    "bank_charges": "expense",
     "cash_over_short": "expense",
     "general_expense": "expense",
     "exchange_gain_loss": "expense"

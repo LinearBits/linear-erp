@@ -3,6 +3,7 @@ import {
   closeChecklist,
   closeSummary,
   defaultClosePeriod,
+  latestSignOffs,
   periodActions,
   readPeriods,
   type CloseInputs,
@@ -118,6 +119,25 @@ describe('fiscal period close', () => {
       'trial',
       'bank',
     ]);
+  });
+
+  it('reads the bank statements signed off to the period end', () => {
+    const bank = (signedOffTo?: readonly string[]) =>
+      closeChecklist({ period: PERIODS[1]!, today: TODAY, links: LINKS, signedOffTo }).find(
+        (c) => c.key === 'bank',
+      );
+    expect(bank([])?.state).toBe('unknown');
+    expect(bank(['2026-10-31', '2026-11-05'])?.state).toBe('ok');
+    const behind = bank(['2026-10-31', '2026-09-30', '2026-10-15']);
+    expect(behind).toMatchObject({ state: 'warn', count: 2 });
+    expect(behind?.detail).toContain('2026-09-30');
+    expect(
+      latestSignOffs([
+        { account_id: 'a', statement_date: '2026-10-31T00:00:00Z' },
+        { account_id: 'b', statement_date: '2026-09-30' },
+        { account_id: 'a', statement_date: '2026-09-30' },
+      ]),
+    ).toEqual(['2026-10-31', '2026-09-30']);
   });
 
   it('warns before closing a period that has not ended', () => {

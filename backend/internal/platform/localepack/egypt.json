@@ -739,6 +739,10 @@
       "code": "6650"
     },
     {
+      "symbol": "bank_charges",
+      "code": "6700"
+    },
+    {
       "symbol": "cash_over_short",
       "code": "6710"
     },

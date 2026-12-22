@@ -73,6 +73,7 @@ var postingSymbols = []postingSymbol{
 	{"customer_goodwill_expense", "Customer goodwill expense", "expense", "6360"},
 	{"depreciation_expense", "Depreciation expense", "expense", "6600"},
 	{"asset_disposal_gain_loss", "Gain/loss on asset disposal", "expense", "6650"},
+	{"bank_charges", "Bank and card fees", "expense", "6700"},
 	{"cash_over_short", "Cash over/short", "expense", "6710"},
 	{"general_expense", "General expenses (bills and expense claims)", "expense", "6900"},
 	{"exchange_gain_loss", "Foreign exchange gain/loss", "expense", "6950"},

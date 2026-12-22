@@ -49,6 +49,8 @@ var tableOwners = map[string]string{
 	"import_file_metrics":                          "export",
 	"import_rejections":                            "export",
 	"bank_statement_lines":                         "finance",
+	"bank_statement_matches":                       "finance",
+	"card_settlement_lines":                        "finance",
 	"credit_refund_allocations":                    "finance",
 	"invoice_allocations":                          "finance",
 	"journal_post_requests":                        "finance",

@@ -1,10 +1,10 @@
 import { Link } from 'react-router-dom';
-import { Link2, Unlink } from 'lucide-react';
+import { BookCheckIcon, Link2Icon, ListPlusIcon, UnlinkIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, focusRing, INPUT_CLS } from '@linearbits/sdk/ui';
 import { dayMediumLabel } from '@erp/kit/days';
 import type { DataTableColumn } from '@erp/components/DataTable';
-import type { BankLedgerLine, BankStatementLine } from '../lib/bankStatement';
-import { financePath, journalPath } from '../lib/links';
+import type { BankLedgerLine, BankRuleMatch, BankStatementLine } from '../lib/bankStatement';
+import { journalPath } from '../lib/links';
 
 /** A journal number linking to the journal's lines. */
 function JournalLink({
@@ -116,6 +116,10 @@ export function ledgerLineColumns(
           <Chip tone="good" icon={null}>
             Matched
           </Chip>
+        ) : l.offset ? (
+          <Chip tone="muted" icon={null}>
+            Cancelled out
+          </Chip>
         ) : (
           <Chip tone="warn" icon={null}>
             Not yet
@@ -125,49 +129,77 @@ export function ledgerLineColumns(
   ];
 }
 
+/** The journals a statement line is matched to: two by number, the rest counted. */
+function MatchedJournals({ line }: { readonly line: BankStatementLine }) {
+  const matches = line.matches ?? [];
+  return (
+    <>
+      {matches.slice(0, 2).map((m) => (
+        <span key={m.ledger_id} className="inline-flex items-center gap-1">
+          <JournalLink journalId={m.journal_id} number={m.journal_number || 'Journal'} />
+          {m.difference && (
+            <span className={cn(chromeText.tight, 'text-ink3')}>posted with the match</span>
+          )}
+        </span>
+      ))}
+      {matches.length > 2 && (
+        <span className={cn(chromeText.xs, 'text-ink3')}>and {matches.length - 2} more</span>
+      )}
+    </>
+  );
+}
+
 /**
- * A statement line's match: the ledger line it is matched to (and an unmatch),
- * or the unmatched ledger lines of its amount to pick from, the server's
- * suggestion first.
+ * A statement line's match: the ledger lines it is matched to (and an
+ * unmatch), or the unmatched ledger lines of its amount to pick from, the
+ * server's suggestion first, and a way to match it to several or post it.
  */
 export function MatchCell({
   line,
-  matched,
   candidates,
   suggested,
   picked,
+  rule,
   pending,
+  signedOff,
   canWrite,
   money,
   onPick,
   onMatch,
+  onPostByRule,
+  onMore,
   onUnmatch,
 }: {
   readonly line: BankStatementLine;
-  /** The ledger line it is matched to, when it is and that line is on screen. */
-  readonly matched: BankLedgerLine | undefined;
   readonly candidates: readonly BankLedgerLine[];
   readonly suggested: string | undefined;
   readonly picked: string;
+  /** The bank rule that says which account the line is posted to. */
+  readonly rule: BankRuleMatch | undefined;
   readonly pending: boolean;
+  /** Its statement is signed off, so its match cannot change. */
+  readonly signedOff: boolean;
   readonly canWrite: boolean;
   readonly money: (value: number) => string;
   readonly onPick: (ledgerId: string) => void;
   readonly onMatch: (ledgerId: string) => void;
+  readonly onPostByRule: (rule: BankRuleMatch) => void;
+  /** Opens the sheet that matches several lines, posts a fee, or books a payout. */
+  readonly onMore: () => void;
   readonly onUnmatch: () => void;
 }) {
   if (line.ledger_id) {
     return (
       <span className="inline-flex flex-wrap items-center gap-1.5">
         <Chip tone="good" icon={null}>
-          Matched
+          {signedOff ? 'Signed off' : 'Matched'}
         </Chip>
-        {matched && <JournalLink journalId={matched.journal_id} number={matched.journal_number} />}
-        {canWrite && (
+        <MatchedJournals line={line} />
+        {canWrite && !signedOff && (
           <Btn
             size="xs"
             variant="quiet"
-            icon={<Unlink className="size-3" />}
+            icon={<UnlinkIcon className="size-3" />}
             loading={pending}
             data-print="hide"
             onClick={onUnmatch}
@@ -179,19 +211,57 @@ export function MatchCell({
       </span>
     );
   }
+  if (signedOff) {
+    return (
+      <span className={cn(chromeText.xs, 'text-ink3')}>Before the first signed-off statement</span>
+    );
+  }
+  const more = (label: string) => (
+    <Btn
+      size="xs"
+      variant="quiet"
+      icon={<ListPlusIcon className="size-3" />}
+      disabled={pending}
+      data-print="hide"
+      onClick={onMore}
+      aria-label={`${label}: ${line.description || 'statement line'} of ${money(line.amount)}`}
+    >
+      {label}
+    </Btn>
+  );
+  if (rule) {
+    return (
+      <span className="inline-flex flex-wrap items-center gap-1.5">
+        <Chip tone="accent" icon={null}>
+          Rule
+        </Chip>
+        <span className={cn(chromeText.xs, 'text-ink2')}>
+          {rule.rule_name}, to {rule.account_label}
+        </span>
+        {canWrite && (
+          <>
+            <Btn
+              size="xs"
+              variant="primary"
+              icon={<BookCheckIcon className="size-3" />}
+              loading={pending}
+              data-print="hide"
+              onClick={() => onPostByRule(rule)}
+              aria-label={`Post ${money(line.amount)} to ${rule.account_label}`}
+            >
+              {pending ? 'Posting…' : 'Post'}
+            </Btn>
+            {more('Other')}
+          </>
+        )}
+      </span>
+    );
+  }
   if (candidates.length === 0) {
     return (
       <span className={cn(chromeText.xs, 'inline-flex flex-wrap items-center gap-1.5 text-ink3')}>
         No unmatched ledger line of this amount
-        {canWrite && (
-          <Link
-            to={financePath('journal-entry')}
-            data-print="hide"
-            className={cn(focusRing, 'rounded font-medium text-[var(--eh-ink)] hover:underline')}
-          >
-            Post a journal
-          </Link>
-        )}
+        {canWrite && more('Match or post')}
       </span>
     );
   }
@@ -217,16 +287,19 @@ export function MatchCell({
         ))}
       </select>
       {canWrite && (
-        <Btn
-          size="xs"
-          variant={suggested ? 'primary' : 'quiet'}
-          icon={<Link2 className="size-3" />}
-          disabled={!picked}
-          loading={pending}
-          onClick={() => onMatch(picked)}
-        >
-          {pending ? 'Matching…' : 'Match'}
-        </Btn>
+        <>
+          <Btn
+            size="xs"
+            variant={suggested ? 'primary' : 'quiet'}
+            icon={<Link2Icon className="size-3" />}
+            disabled={!picked}
+            loading={pending}
+            onClick={() => onMatch(picked)}
+          >
+            {pending ? 'Matching…' : 'Match'}
+          </Btn>
+          {more('Other')}
+        </>
       )}
     </span>
   );

@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
+  ArrowLeftRight,
   Banknote,
   BookOpenText,
   Clock,
@@ -146,6 +147,16 @@ export default function FinanceDashboardPage() {
                       icon: Banknote,
                       to: recordPaymentPath('receivable'),
                       primary: true,
+                    },
+                  ]
+                : []),
+              ...(can('journalentry:create')
+                ? [
+                    {
+                      id: 'transfer',
+                      label: 'Transfer money',
+                      icon: ArrowLeftRight,
+                      to: financePath('transfer-money'),
                     },
                   ]
                 : []),
