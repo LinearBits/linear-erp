@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Braces, ChevronDown, ChevronRight, Copy } from 'lucide-react';
+import { BracesIcon, ChevronDownIcon, ChevronRightIcon, CopyIcon } from 'lucide-react';
 import { chromeText, cn, focusRing, RADIUS_CTRL, useToast } from '@linearbits/sdk/ui';
 import { useAutomationCatalog } from '../lib/automationCatalog';
 import type { WorkflowEdge, WorkflowNode } from '../lib/types';
@@ -130,12 +130,12 @@ export function TemplateHelper({
           'flex w-full items-center gap-1.5 px-2.5 py-2 font-medium text-ink2 hover:text-ink',
         )}
       >
-        <Braces aria-hidden="true" className="size-3.5 text-accent" />
+        <BracesIcon aria-hidden="true" className="size-3.5 text-accent" />
         <span className="flex-1 text-start">Available variables</span>
         {open ? (
-          <ChevronDown aria-hidden="true" className="size-3.5" />
+          <ChevronDownIcon aria-hidden="true" className="size-3.5" />
         ) : (
-          <ChevronRight aria-hidden="true" className="size-3.5" />
+          <ChevronRightIcon aria-hidden="true" className="size-3.5" />
         )}
       </button>
       {open && (
@@ -156,7 +156,7 @@ export function TemplateHelper({
                       'inline-flex items-center gap-1 border border-edge bg-panel px-1.5 py-0.5 font-mono text-[11px] text-ink hover:border-accent hover:text-accent',
                     )}
                   >
-                    <Copy aria-hidden="true" className="size-2.5 opacity-60" />
+                    <CopyIcon aria-hidden="true" className="size-2.5 opacity-60" />
                     {item.label}
                   </button>
                 ))}

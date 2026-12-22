@@ -1,4 +1,4 @@
-import { ArrowUpRight, Workflow } from 'lucide-react';
+import { ArrowUpRightIcon, WorkflowIcon } from 'lucide-react';
 import { Chip, chromeText, cn, RADIUS_CTRL } from '@linearbits/sdk/ui';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { ButtonLink } from '@erp/components/ButtonLink';
@@ -77,7 +77,7 @@ export function WhereUsedPanel({
               )}
             >
               <div className="flex min-w-0 items-center gap-1.5">
-                <Workflow aria-hidden="true" className="size-3.5 shrink-0 text-ink3" />
+                <WorkflowIcon aria-hidden="true" className="size-3.5 shrink-0 text-ink3" />
                 <span className={cn(chromeText.sm, 'truncate font-medium text-ink')}>
                   {wf.name}
                 </span>
@@ -95,7 +95,7 @@ export function WhereUsedPanel({
               <ButtonLink
                 to={erpModulePath('workflow', `canvas/${encodeURIComponent(wf.workflowId)}`)}
                 variant="quiet"
-                icon={<ArrowUpRight aria-hidden="true" className="size-3" />}
+                icon={<ArrowUpRightIcon aria-hidden="true" className="size-3" />}
               >
                 Open
               </ButtonLink>

@@ -1,4 +1,4 @@
-import { Copy } from 'lucide-react';
+import { CopyIcon } from 'lucide-react';
 import { Btn, Chip, Field, Hint, TextInput, useToast } from '@linearbits/sdk/ui';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { erpModulePath } from '@erp/erpPaths';
@@ -110,7 +110,7 @@ export function EdgeFunctionPicker({
             <Btn
               size="xs"
               variant="quiet"
-              icon={<Copy aria-hidden="true" className="size-3" />}
+              icon={<CopyIcon aria-hidden="true" className="size-3" />}
               onClick={() => {
                 void navigator.clipboard?.writeText(snippet).then(
                   () => toast.push('Branch condition copied', 'success'),
