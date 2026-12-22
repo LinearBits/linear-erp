@@ -3,7 +3,7 @@ import { useToast } from '@linearbits/sdk/ui';
 import { countOf, formatCount } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
-import type { BankReconciliation, BankStatementLine } from '../lib/bankStatement';
+import type { BankReconciliation, BankRuleMatch, BankStatementLine } from '../lib/bankStatement';
 import { TRANSFER_INVALIDATES } from './TransferForm';
 import { useBankStatementPreview } from './useBankStatementPreview';
 
@@ -14,7 +14,8 @@ const refresh = () => MATCH_INVALIDATES.forEach((prefix) => invalidateErpResourc
 
 /**
  * Matching statement lines to ledger lines (`matchBankStatementLine`,
- * `unmatchBankStatementLine`), removing lines imported by mistake
+ * `unmatchBankStatementLine`), posting lines by rule
+ * (`matchBankStatementLines`), removing lines imported by mistake
  * (`removeBankStatementLines`), and reading then importing a bank statement
  * file (`importBankStatement`). Each line is busy on its own while it saves;
  * `accepting` holds while every suggestion is being accepted.
@@ -92,26 +93,44 @@ export function useReconciliationActions({
     }
   };
 
-  const acceptAll = async () => {
-    const suggestions = data?.suggestions ?? [];
-    let done = 0;
-    setAccepting(true);
-    try {
-      for (const s of suggestions) {
-        const ok = await withBusy(s.statement_line_id, () =>
-          callErpFunction('matchBankStatementLine', {
-            statement_line_id: s.statement_line_id,
-            ledger_id: s.ledger_id,
-          }),
-        );
-        if (ok) done += 1;
-      }
-    } finally {
-      setAccepting(false);
+  const eachLine = async <T extends { readonly statement_line_id: string }>(
+    items: readonly T[],
+    save: (item: T) => Promise<unknown>,
+    done: string,
+  ) => {
+    let saved = 0;
+    for (const item of items) {
+      if (await withBusy(item.statement_line_id, () => save(item))) saved += 1;
     }
-    if (done > 0) toast.push(`${countOf(done, 'line')} matched`, 'success');
+    if (saved > 0) toast.push(`${countOf(saved, 'line')} ${done}`, 'success');
     refresh();
   };
+
+  const acceptAll = async () => {
+    setAccepting(true);
+    await eachLine(
+      data?.suggestions ?? [],
+      (s) =>
+        callErpFunction('matchBankStatementLine', {
+          statement_line_id: s.statement_line_id,
+          ledger_id: s.ledger_id,
+        }),
+      'matched',
+    );
+    setAccepting(false);
+  };
+
+  const postByRule = (matches: readonly BankRuleMatch[]) =>
+    eachLine(
+      matches,
+      (m) =>
+        callErpFunction('matchBankStatementLines', {
+          statement_line_id: m.statement_line_id,
+          difference_account_id: m.account_id,
+          ...(m.note ? { difference_note: m.note } : {}),
+        }),
+      'posted',
+    );
 
   const importPreview = async () => {
     if (!preview || !accountId) return;
@@ -165,6 +184,7 @@ export function useReconciliationActions({
     remove,
     refresh,
     acceptAll,
+    postByRule,
     onFile,
     importPreview,
     cancelPreview: () => statement.cancelPreview(),

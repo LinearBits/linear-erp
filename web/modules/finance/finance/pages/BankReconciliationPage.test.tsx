@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   keys: new Set<string>(),
   denied: new Set<string>(),
   call: vi.fn(async (_fn: string, _args: Record<string, unknown>): Promise<unknown> => ({})),
+  create: vi.fn(async (_entity: string, _row: Record<string, unknown>): Promise<unknown> => ({})),
   toast: vi.fn(),
   refresh: vi.fn(),
 }));
@@ -32,7 +33,10 @@ vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@linearbits/sdk/ui')>()),
   useToast: () => ({ push: mocks.toast }),
 }));
-vi.mock('@erp-platform/api/client', () => ({ callErpFunction: mocks.call }));
+vi.mock('@erp-platform/api/client', () => ({
+  callErpFunction: mocks.call,
+  createEntity: mocks.create,
+}));
 vi.mock('@erp/hooks/useErpSession', () => ({
   useErpCan: () => (permission: string) => !mocks.denied.has(permission),
   useErpCurrency: () => 'USD',
@@ -122,6 +126,7 @@ beforeEach(() => {
   mocks.keys.clear();
   mocks.denied.clear();
   mocks.call.mockReset().mockResolvedValue({});
+  mocks.create.mockReset().mockResolvedValue({});
   mocks.toast.mockClear();
   mocks.refresh.mockClear();
 });
@@ -143,7 +148,9 @@ describe('Bank reconciliation', () => {
     });
     open();
     fireEvent.click(screen.getByRole('button', { name: /^Match or post: Line s1/ }));
-    expect(sheet().getAllByRole('checkbox')).toHaveLength(3);
+    expect(
+      within(sheet().getByRole('group', { name: /^Ledger lines/ })).getAllByRole('checkbox'),
+    ).toHaveLength(3);
     fireEvent.click(sheet().getByRole('checkbox', { name: /Receipt a/ }));
     fireEvent.click(sheet().getByRole('checkbox', { name: /Receipt b/ }));
     expect(sheet().getByRole('status').textContent).toContain('Difference to post-$15.00');
@@ -284,6 +291,80 @@ describe('Bank reconciliation', () => {
         statement_line_ids: ['s1', 's2'],
       }),
     );
+  });
+
+  it('posts lines by rule, one at a time or all together', async () => {
+    const rule = (line: string, note?: string) => ({
+      statement_line_id: line,
+      rule_id: 'r1',
+      rule_name: 'Monthly fee',
+      account_id: 'fees',
+      account_label: '6700 Bank Charges',
+      note,
+    });
+    reconciliation({
+      statement_lines: [statement('s1', -5), statement('s2', -6), statement('s3', 7)],
+      rule_matches: [rule('s1', 'Account fee'), rule('s2')],
+    });
+    open();
+    fireEvent.click(screen.getByRole('button', { name: 'Post -$6.00 to 6700 Bank Charges' }));
+    await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith('1 line posted', 'success'));
+    expect(mocks.call.mock.calls).toEqual([
+      ['matchBankStatementLines', { statement_line_id: 's2', difference_account_id: 'fees' }],
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: 'Post 2 lines by rule' }));
+    const dialog = within(screen.getByRole('alertdialog'));
+    expect(dialog.getByText(/2 to 6700 Bank Charges/)).toBeTruthy();
+    expect(mocks.call).toHaveBeenCalledTimes(1);
+    fireEvent.click(dialog.getByRole('button', { name: 'Post lines' }));
+    await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith('2 lines posted', 'success'));
+    expect(mocks.call.mock.calls[1]).toEqual([
+      'matchBankStatementLines',
+      {
+        statement_line_id: 's1',
+        difference_account_id: 'fees',
+        difference_note: 'Account fee',
+      },
+    ]);
+    cleanup();
+    mocks.denied.add('journalentry:create');
+    open();
+    expect(screen.getAllByText('Monthly fee, to 6700 Bank Charges')).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: /^Post/ })).toBeNull();
+  });
+
+  it('remembers a posted line as a rule, and says so when only the rule fails', async () => {
+    reconciliation({
+      statement_lines: [statement('s1', -5, { description: '03/26 MONTHLY FEE 8841' })],
+    });
+    mocks.create.mockRejectedValueOnce(new Error('No connection.'));
+    open();
+    fireEvent.click(screen.getByRole('button', { name: /^Match or post/ }));
+    fireEvent.click(sheet().getByRole('checkbox', { name: /Offer this account/ }));
+    const says = sheet().getByLabelText(/^When the line says/) as HTMLInputElement;
+    expect(says.value).toBe('MONTHLY FEE');
+    fireEvent.change(says, { target: { value: 'ab' } });
+    fireEvent.click(sheet().getByRole('button', { name: 'Post and match' }));
+    expect(sheet().getByText(/Enter at least three letters/)).toBeTruthy();
+    expect(mocks.call).not.toHaveBeenCalled();
+    fireEvent.change(says, { target: { value: ' Monthly fee' } });
+    fireEvent.click(sheet().getByRole('button', { name: 'Post and match' }));
+    await waitFor(() =>
+      expect(mocks.toast).toHaveBeenCalledWith(
+        'The line is posted, but the rule was not saved. No connection.',
+        'error',
+      ),
+    );
+    expect(mocks.create).toHaveBeenCalledWith('BankRule', {
+      name: 'Monthly fee',
+      match_text: 'Monthly fee',
+      direction: 'out',
+      account_id: 'bank',
+      target_account_id: 'fees',
+      note: '',
+      is_active: true,
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('leaves the lines of a signed-off statement alone', () => {

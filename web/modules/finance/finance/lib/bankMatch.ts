@@ -2,7 +2,12 @@
  * Matching one bank statement line by hand: the ledger lines it can be, what
  * they leave to explain, and which card sales a processor's payout covers.
  */
-import type { BankLedgerLine, BankReconciliation, BankStatementLine } from './bankStatement';
+import type {
+  BankLedgerLine,
+  BankReconciliation,
+  BankRuleMatch,
+  BankStatementLine,
+} from './bankStatement';
 
 const dayOf = (value: string) => value.slice(0, 10);
 
@@ -49,6 +54,25 @@ export interface MatchTotals {
   readonly chosen: number;
   /** The statement line less the chosen lines: what is left to post. */
   readonly difference: number;
+}
+
+const isWord = (word: string) => /\p{L}/u.test(word) && !/\d/.test(word);
+
+/** The first run of plain words in a bank's text: what comes back every month beside dates and numbers. */
+export function ruleText(line: Pick<BankStatementLine, 'description' | 'reference'>): string {
+  const words = (line.description || line.reference).trim().split(/\s+/);
+  const start = words.findIndex(isWord);
+  if (start === -1) return '';
+  const rest = words.slice(start);
+  const end = rest.findIndex((word) => !isWord(word));
+  return (end === -1 ? rest : rest.slice(0, end)).join(' ');
+}
+
+/** "3 to 6700 Bank Charges, 1 to 4900 Other Income". */
+export function ruleSummary(matches: readonly Pick<BankRuleMatch, 'account_label'>[]): string {
+  const counts = new Map<string, number>();
+  for (const m of matches) counts.set(m.account_label, (counts.get(m.account_label) ?? 0) + 1);
+  return [...counts].map(([label, count]) => `${count} to ${label}`).join(', ');
 }
 
 const minor = (value: number, decimals: number) => Math.round(value * 10 ** decimals);

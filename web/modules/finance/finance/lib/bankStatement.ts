@@ -51,6 +51,15 @@ export interface BankLedgerLine {
   readonly offset?: boolean | undefined;
 }
 
+export interface BankRuleMatch {
+  readonly statement_line_id: string;
+  readonly rule_id: string;
+  readonly rule_name: string;
+  readonly account_id: string;
+  readonly account_label: string;
+  readonly note?: string | undefined;
+}
+
 export interface BankReconciliation {
   readonly account_id: string;
   readonly from: string;
@@ -59,6 +68,8 @@ export interface BankReconciliation {
   readonly ledger_lines: readonly BankLedgerLine[] | null;
   /** Ledger lines of the days before `from` that are on no statement yet. */
   readonly earlier_lines?: readonly BankLedgerLine[] | null | undefined;
+  /** Unmatched lines a bank rule says how to post. */
+  readonly rule_matches?: readonly BankRuleMatch[] | null | undefined;
   readonly suggestions:
     | readonly { readonly statement_line_id: string; readonly ledger_id: string }[]
     | null;

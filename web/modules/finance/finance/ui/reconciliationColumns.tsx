@@ -1,9 +1,9 @@
 import { Link } from 'react-router-dom';
-import { Link2Icon, ListPlusIcon, UnlinkIcon } from 'lucide-react';
+import { BookCheckIcon, Link2Icon, ListPlusIcon, UnlinkIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, focusRing, INPUT_CLS } from '@linearbits/sdk/ui';
 import { dayMediumLabel } from '@erp/kit/days';
 import type { DataTableColumn } from '@erp/components/DataTable';
-import type { BankLedgerLine, BankStatementLine } from '../lib/bankStatement';
+import type { BankLedgerLine, BankRuleMatch, BankStatementLine } from '../lib/bankStatement';
 import { journalPath } from '../lib/links';
 
 /** A journal number linking to the journal's lines. */
@@ -159,12 +159,14 @@ export function MatchCell({
   candidates,
   suggested,
   picked,
+  rule,
   pending,
   signedOff,
   canWrite,
   money,
   onPick,
   onMatch,
+  onPostByRule,
   onMore,
   onUnmatch,
 }: {
@@ -172,6 +174,8 @@ export function MatchCell({
   readonly candidates: readonly BankLedgerLine[];
   readonly suggested: string | undefined;
   readonly picked: string;
+  /** The bank rule that says which account the line is posted to. */
+  readonly rule: BankRuleMatch | undefined;
   readonly pending: boolean;
   /** Its statement is signed off, so its match cannot change. */
   readonly signedOff: boolean;
@@ -179,6 +183,7 @@ export function MatchCell({
   readonly money: (value: number) => string;
   readonly onPick: (ledgerId: string) => void;
   readonly onMatch: (ledgerId: string) => void;
+  readonly onPostByRule: (rule: BankRuleMatch) => void;
   /** Opens the sheet that matches several lines, posts a fee, or books a payout. */
   readonly onMore: () => void;
   readonly onUnmatch: () => void;
@@ -224,6 +229,34 @@ export function MatchCell({
       {label}
     </Btn>
   );
+  if (rule) {
+    return (
+      <span className="inline-flex flex-wrap items-center gap-1.5">
+        <Chip tone="accent" icon={null}>
+          Rule
+        </Chip>
+        <span className={cn(chromeText.xs, 'text-ink2')}>
+          {rule.rule_name}, to {rule.account_label}
+        </span>
+        {canWrite && (
+          <>
+            <Btn
+              size="xs"
+              variant="primary"
+              icon={<BookCheckIcon className="size-3" />}
+              loading={pending}
+              data-print="hide"
+              onClick={() => onPostByRule(rule)}
+              aria-label={`Post ${money(line.amount)} to ${rule.account_label}`}
+            >
+              {pending ? 'Posting…' : 'Post'}
+            </Btn>
+            {more('Other')}
+          </>
+        )}
+      </span>
+    );
+  }
   if (candidates.length === 0) {
     return (
       <span className={cn(chromeText.xs, 'inline-flex flex-wrap items-center gap-1.5 text-ink3')}>

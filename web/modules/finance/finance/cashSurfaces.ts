@@ -214,3 +214,69 @@ export const transfersSurface = defineEntitySurface({
     { key: 'void_reason', label: 'Void reason', type: 'text', column: false, readOnly: true },
   ],
 });
+
+/** How statement lines with a given text are posted; the bank reconciliation offers them. */
+export const bankRulesSurface = defineEntitySurface({
+  id: 'bank-rules',
+  entity: 'BankRule',
+  title: 'Bank rules',
+  noun: 'Bank rule',
+  description:
+    'Which account a statement line goes to when its text says what it is, such as a monthly fee. The bank reconciliation offers it; nothing posts by itself.',
+  resource: 'bankrule',
+  titleField: 'name',
+  defaultSort: 'name',
+  searchFields: ['name', 'match_text'],
+  allowCreate: true,
+  allowEdit: true,
+  allowDelete: true,
+  invalidates: ['fn:getBankReconciliation:'],
+  fields: [
+    { key: 'name', label: 'Name', type: 'text', required: true, column: true },
+    {
+      key: 'match_text',
+      label: 'When the line says',
+      type: 'text',
+      required: true,
+      column: true,
+      placeholder: 'monthly fee',
+      hint: 'At least three letters. Capitals do not matter; the longest text wins when two rules fit.',
+    },
+    {
+      key: 'direction',
+      label: 'Money',
+      type: 'enum',
+      column: true,
+      defaultValue: 'any',
+      options: [
+        { value: 'any', label: 'In or out' },
+        { value: 'out', label: 'Out' },
+        { value: 'in', label: 'In' },
+      ],
+    },
+    {
+      key: 'target_account_id',
+      label: 'Post it to',
+      type: 'ref',
+      refEntity: 'Account',
+      required: true,
+      column: true,
+      hint: 'A cost, income or tax account. Your own bank accounts take a transfer instead.',
+    },
+    {
+      key: 'account_id',
+      label: 'Only for',
+      type: 'ref',
+      refEntity: 'Account',
+      column: true,
+      hint: 'One bank or card account. Leave empty for all of them.',
+    },
+    {
+      key: 'note',
+      label: 'Description in the books',
+      type: 'text',
+      hint: 'The bank’s own text is used otherwise.',
+    },
+    { key: 'is_active', label: 'Active', type: 'boolean', column: true, defaultValue: true },
+  ],
+});

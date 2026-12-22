@@ -27,7 +27,7 @@ import {
   Waves,
 } from 'lucide-react';
 import { defineModule } from '@linearbits/sdk';
-import { signOffsSurface, transfersSurface } from './cashSurfaces';
+import { bankRulesSurface, signOffsSurface, transfersSurface } from './cashSurfaces';
 import { accountsSurface, journalsSurface, ledgerSurface } from './ledgerSurfaces';
 import { billsSurface, expensesSurface, paymentsSurface } from './moneySurfaces';
 import {
@@ -270,6 +270,7 @@ export default defineModule({
     paymentsSurface,
     transfersSurface,
     signOffsSurface,
+    bankRulesSurface,
     billsSurface,
     expensesSurface,
     costCentersSurface,

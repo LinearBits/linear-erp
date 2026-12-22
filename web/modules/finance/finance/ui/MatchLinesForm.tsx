@@ -2,10 +2,11 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { chromeText, cn, Field, TextInput, useToast } from '@linearbits/sdk/ui';
 import { dayMediumLabel } from '@erp/kit/days';
 import { countOf } from '@erp/kit/format';
-import { callErpFunction } from '@erp-platform/api/client';
+import { callErpFunction, createEntity } from '@erp-platform/api/client';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { focusFirstInvalid } from '@erp/components/ErpFormError';
 import { ErpGrid, ErpStack } from '@erp/components/PageKit';
-import { linesForMatch, matchTotals } from '../lib/bankMatch';
+import { linesForMatch, matchTotals, ruleText } from '../lib/bankMatch';
 import type { BankLedgerLine, BankStatementLine } from '../lib/bankStatement';
 import { Notice } from './Notice';
 import { PostToAccountSelect, useBankChargesAccount } from './PostToAccountSelect';
@@ -48,11 +49,15 @@ export function MatchLinesForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [accountError, setAccountError] = useState(false);
+  const [remember, setRemember] = useState(false);
+  const [text, setText] = useState(() => ruleText(line));
   const bankCharges = useBankChargesAccount();
 
   const lines = useMemo(() => linesForMatch(open, line, search), [open, line, search]);
   const picked = useMemo(() => open.filter((l) => chosen.has(l.ledger_id)), [open, chosen]);
   const { chosen: total, difference } = matchTotals(line.amount, picked, decimals);
+  const whole = picked.length === 0;
+  const saysText = text.trim().length >= 3;
   const postTo = account ?? (difference < 0 ? bankCharges : '');
   const submitLabel =
     picked.length === 0
@@ -73,11 +78,34 @@ export function MatchLinesForm({
       return next;
     });
 
+  // The line is posted by now, so a rule that does not save is only reported.
+  const saveRule = async () => {
+    try {
+      await createEntity('BankRule', {
+        name: text.trim(),
+        match_text: text.trim(),
+        direction: line.amount < 0 ? 'out' : 'in',
+        account_id: line.account_id,
+        target_account_id: postTo,
+        note: note.trim(),
+        is_active: true,
+      });
+      invalidateErpResources('entity:BankRule:');
+    } catch (err) {
+      const why = err instanceof Error && err.message ? ` ${err.message}` : '';
+      toast.push(`The line is posted, but the rule was not saved.${why}`, 'error');
+    }
+  };
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (busy) return;
     if (difference !== 0 && !postTo) {
       setAccountError(true);
+      return;
+    }
+    if (whole && remember && !saysText) {
+      focusFirstInvalid(formRef.current);
       return;
     }
     setBusy(true);
@@ -97,6 +125,7 @@ export function MatchLinesForm({
         difference === 0 ? 'Statement line matched' : `Matched, ${money(difference)} posted`,
         'success',
       );
+      if (whole && remember) await saveRule();
       onSaved();
     } catch (err) {
       setError(err instanceof Error && err.message ? err.message : 'Could not match the line.');
@@ -208,6 +237,33 @@ export function MatchLinesForm({
             <TextInput autoComplete="off" value={note} onChange={(e) => setNote(e.target.value)} />
           </Field>
         </ErpGrid>
+      )}
+      {whole && (
+        <div className="flex flex-col gap-2">
+          <label className={cn(chromeText.sm, 'flex cursor-pointer items-start gap-2 text-ink')}>
+            <input
+              type="checkbox"
+              className="erp-check mt-0.5 shrink-0 accent-[var(--eh)]"
+              checked={remember}
+              onChange={(e) => setRemember(e.target.checked)}
+            />
+            Offer this account for lines like it next time
+          </label>
+          {remember && (
+            <Field
+              label="When the line says"
+              required
+              error={saysText ? undefined : 'Enter at least three letters of the bank’s text.'}
+              hint="Leave out dates and numbers that change. Bank rules in the menu list what is remembered."
+            >
+              <TextInput
+                autoComplete="off"
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+              />
+            </Field>
+          )}
+        </div>
       )}
     </ErpStack>
   );

@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  BookCheckIcon,
   BookOpenTextIcon,
   CheckCheckIcon,
   CreditCardIcon,
@@ -41,7 +42,7 @@ import {
   type BankReconciliation,
   type BankStatementLine,
 } from '../lib/bankStatement';
-import { openLedgerLines } from '../lib/bankMatch';
+import { openLedgerLines, ruleSummary } from '../lib/bankMatch';
 import { financePath } from '../lib/links';
 import { accountLabel, moneyAccounts } from '../lib/moneyAccounts';
 import { companyDay } from '../lib/periods';
@@ -81,6 +82,7 @@ export default function BankReconciliationPage() {
   // The statement line being matched by hand, or a payout no statement shows yet.
   const [sheet, setSheet] = useState<BankStatementLine | 'payout' | null>(null);
   const [removing, setRemoving] = useState<'ask' | 'busy' | null>(null);
+  const [posting, setPosting] = useState<'ask' | 'busy' | null>(null);
   const filter: LineFilter =
     params.get('lines') === 'matched'
       ? 'matched'
@@ -117,6 +119,11 @@ export default function BankReconciliationPage() {
       new Map((data?.suggestions ?? []).map((s) => [s.statement_line_id, s.ledger_id] as const)),
     [data?.suggestions],
   );
+  const ruleMatches = data?.rule_matches ?? [];
+  const ruleFor = useMemo(
+    () => new Map((data?.rule_matches ?? []).map((m) => [m.statement_line_id, m] as const)),
+    [data?.rule_matches],
+  );
   const statementLines = useMemo(
     () =>
       (data?.statement_lines ?? []).filter((l) =>
@@ -152,12 +159,14 @@ export default function BankReconciliationPage() {
             picked={
               stillOpen(picks[line.id]) ?? stillOpen(suggested) ?? candidates[0]?.ledger_id ?? ''
             }
+            rule={ruleFor.get(line.id)}
             pending={busy.has(line.id)}
             signedOff={isSignedOff(data, line)}
             canWrite={canWrite}
             money={money}
             onPick={(ledgerId) => setPicks((p) => ({ ...p, [line.id]: ledgerId }))}
             onMatch={(ledgerId) => void actions.match(line, ledgerId)}
+            onPostByRule={(rule) => void actions.postByRule([rule])}
             onMore={() => setSheet(line)}
             onUnmatch={() => void actions.unmatch(line)}
           />
@@ -372,6 +381,16 @@ export default function BankReconciliationPage() {
                         Accept {countOf(summary.suggested, 'suggestion')}
                       </Btn>
                     )}
+                    {canWrite && ruleMatches.length > 1 && (
+                      <Btn
+                        size="xs"
+                        icon={<BookCheckIcon className="size-3" />}
+                        disabled={busy.size > 0}
+                        onClick={() => setPosting('ask')}
+                      >
+                        Post {countOf(ruleMatches.length, 'line')} by rule
+                      </Btn>
+                    )}
                     {canWrite && filter === 'unmatched' && unmatchedIds.length > 0 && (
                       <Btn
                         size="xs"
@@ -491,6 +510,19 @@ export default function BankReconciliationPage() {
           }}
         />
       )}
+      <ConfirmDialog
+        open={posting !== null}
+        title={`Post ${countOf(ruleMatches.length, 'statement line')} by rule?`}
+        body={`Each line is posted to the account its rule names and matched: ${ruleSummary(ruleMatches)}. Unmatching a line takes its posting back.`}
+        confirmLabel="Post lines"
+        busyLabel="Posting…"
+        busy={posting === 'busy'}
+        onClose={() => setPosting(null)}
+        onConfirm={() => {
+          setPosting('busy');
+          void actions.postByRule(ruleMatches).then(() => setPosting(null));
+        }}
+      />
       <ConfirmDialog
         open={removing !== null}
         title={`Remove ${countOf(unmatchedIds.length, 'unmatched statement line')}?`}

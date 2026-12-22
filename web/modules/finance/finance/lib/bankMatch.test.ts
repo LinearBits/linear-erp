@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { cardDays, linesForMatch, matchTotals, openLedgerLines, payoutDays } from './bankMatch';
+import {
+  cardDays,
+  linesForMatch,
+  matchTotals,
+  openLedgerLines,
+  payoutDays,
+  ruleSummary,
+  ruleText,
+} from './bankMatch';
 import type { BankLedgerLine } from './bankStatement';
 
 const ledger = (
@@ -47,6 +55,21 @@ describe('matching a statement line by hand', () => {
     expect(ids(linesForMatch(lines, line))).toEqual(['near', 'far', 'out', 'void']);
     expect(ids(linesForMatch(lines, line, ' inv-7 '))).toEqual(['near']);
     expect(ids(linesForMatch(lines, line, '900'))).toEqual(['near']);
+  });
+
+  it('takes the words that come back from a bank text', () => {
+    const text = (description: string, reference = '') => ruleText({ description, reference });
+    expect(text('03/26 MONTHLY  FEE 8841 REF')).toBe('MONTHLY FEE');
+    expect(text(' Account maintenance ')).toBe('Account maintenance');
+    expect(text('', 'رسوم شهرية 12')).toBe('رسوم شهرية');
+    expect(text('8841 03/26')).toBe('');
+  });
+
+  it('sums up what the rules will post', () => {
+    const to = (account_label: string) => ({ account_label });
+    expect(ruleSummary([to('6700 Fees'), to('4900 Interest'), to('6700 Fees')])).toBe(
+      '2 to 6700 Fees, 1 to 4900 Interest',
+    );
   });
 
   it('says what the chosen lines leave, to the minor unit', () => {

@@ -111,12 +111,14 @@ describe('busy finance buttons keep focus', () => {
         candidates={[]}
         suggested={undefined}
         picked=""
+        rule={undefined}
         pending
         signedOff={false}
         canWrite
         money={money}
         onPick={() => undefined}
         onMatch={() => undefined}
+        onPostByRule={() => undefined}
         onMore={() => undefined}
         onUnmatch={() => undefined}
       />,
