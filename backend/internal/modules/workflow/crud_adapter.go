@@ -303,3 +303,50 @@ func (a *erpAdapter) authorizeFunction(ctx context.Context, registry *functions.
 	}
 	return nil
 }
+
+// ResolveLifecycle implements nodes.LifecycleResolver over the host's live
+// functions.Registry so newly registered module lifecycle actions execute in
+// erp-record-action without regenerating erp_catalog.gen.go.
+func (a *erpAdapter) ResolveLifecycle(entityType, action string) (nodes.DynamicLifecycleSpec, bool) {
+	registry := a.functions()
+	if registry == nil {
+		return nodes.DynamicLifecycleSpec{}, false
+	}
+	targetEntity := entitypolicy.NormalizeEntity(entityType)
+	targetVerb := strings.ToLower(strings.TrimSpace(action))
+	if targetEntity == "" || targetVerb == "" {
+		return nodes.DynamicLifecycleSpec{}, false
+	}
+	for _, lc := range registry.ListLifecycles() {
+		if entitypolicy.NormalizeEntity(lc.Entity) != targetEntity {
+			continue
+		}
+		if len(lc.Actions) > 0 {
+			for _, v := range lc.Actions {
+				if strings.ToLower(strings.TrimSpace(v)) == targetVerb {
+					return nodes.DynamicLifecycleSpec{
+						Function:       lc.Name,
+						EntityType:     lc.Entity,
+						Verb:           targetVerb,
+						IDKey:          lc.IDKey,
+						ReasonKey:      lc.ReasonKey,
+						ReasonRequired: lc.ReasonRequired,
+						ActionKey:      lc.ActionKey,
+					}, true
+				}
+			}
+			continue
+		}
+		if strings.ToLower(strings.TrimSpace(lc.Verb)) == targetVerb {
+			return nodes.DynamicLifecycleSpec{
+				Function:       lc.Name,
+				EntityType:     lc.Entity,
+				Verb:           targetVerb,
+				IDKey:          lc.IDKey,
+				ReasonKey:      lc.ReasonKey,
+				ReasonRequired: lc.ReasonRequired,
+			}, true
+		}
+	}
+	return nodes.DynamicLifecycleSpec{}, false
+}

@@ -69,6 +69,8 @@ export function DecisionGraphEditor({
   saving,
   saveLabel,
   initialScenario,
+  inputFields,
+  outputFields,
   onEvaluate,
 }: {
   readonly name: string;
@@ -82,6 +84,8 @@ export function DecisionGraphEditor({
   readonly saving: boolean;
   readonly saveLabel: string;
   readonly initialScenario: Readonly<Record<string, unknown>>;
+  readonly inputFields?: readonly string[] | undefined;
+  readonly outputFields?: readonly string[] | undefined;
   /** Evaluates the document as drawn (unsaved) with the input, answering with its trace. */
   /** Decides a scenario on the tree as drawn; absent, scenarios cannot be run here. */
   readonly onEvaluate?:
@@ -369,6 +373,8 @@ export function DecisionGraphEditor({
             step={selected}
             readOnly={readOnly}
             matchedRows={path.rows.get(selected.id) ?? new Set()}
+            inputFields={inputFields}
+            outputFields={outputFields}
             onChange={(step) => onChange(replaceNode(graph, step))}
             onRemoveBranch={(step, branchId) => onChange(removeBranch(graph, step, branchId))}
             onDelete={deleteStep}

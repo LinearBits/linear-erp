@@ -635,6 +635,9 @@ func TestPluginsHandler_Toggle(t *testing.T) {
 			execArgs []any
 		)
 		dbMock.execFunc = func(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error) {
+			if strings.Contains(sql, "pg_notify") {
+				return pgconn.NewCommandTag("SELECT 1"), nil
+			}
 			execSql = sql
 			execArgs = args
 			return pgconn.NewCommandTag("UPDATE 1"), nil
@@ -711,6 +714,9 @@ func TestPluginsHandler_Toggle(t *testing.T) {
 
 		var execArgs []any
 		dbMock.execFunc = func(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error) {
+			if strings.Contains(sql, "pg_notify") {
+				return pgconn.NewCommandTag("SELECT 1"), nil
+			}
 			execArgs = args
 			return pgconn.NewCommandTag("UPDATE 1"), nil
 		}

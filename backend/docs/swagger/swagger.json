@@ -21615,6 +21615,136 @@
           }
         }
       }
+    },
+    "/api/v1/workflow/tenants/{tenantId}/catalog": {
+      "get": {
+        "tags": [
+          "Modules"
+        ],
+        "summary": "Modules REST endpoint",
+        "description": "Module REST route `/api/v1/workflow/tenants/{tenantId}/catalog`.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workflow/tenants/{tenantId}/dependencies": {
+      "get": {
+        "tags": [
+          "Modules"
+        ],
+        "summary": "Modules REST endpoint",
+        "description": "Module REST route `/api/v1/workflow/tenants/{tenantId}/dependencies`.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workflow/tenants/{tenantId}/events/stream": {
+      "get": {
+        "tags": [
+          "Modules"
+        ],
+        "summary": "Modules REST endpoint",
+        "description": "Module REST route `/api/v1/workflow/tenants/{tenantId}/events/stream`.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workflow/tenants/{tenantId}/workflows/{id}/dependencies": {
+      "get": {
+        "tags": [
+          "Modules"
+        ],
+        "summary": "Modules REST endpoint",
+        "description": "Module REST route `/api/v1/workflow/tenants/{tenantId}/workflows/{id}/dependencies`.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workflow/tenants/{tenantId}/workflows/{id}/publish": {
+      "post": {
+        "tags": [
+          "Modules"
+        ],
+        "summary": "Modules REST endpoint",
+        "description": "Module REST route `/api/v1/workflow/tenants/{tenantId}/workflows/{id}/publish`.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {

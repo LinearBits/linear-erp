@@ -66,6 +66,8 @@ const ACTION_ICONS: Readonly<Record<string, LucideIcon>> = {
   find_record: Database,
   business_rule: Scale,
   decision_table: Table2,
+  edge_function: Code,
+  record_action: CircleCheck,
   request_approval: CircleCheck,
   create_task: ListChecks,
   assign_task: ListChecks,

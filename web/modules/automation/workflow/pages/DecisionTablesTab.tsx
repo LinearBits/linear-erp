@@ -46,6 +46,8 @@ export function DecisionTablesTab({
   onToTree,
   onEvaluateDraft,
   scenario = {},
+  inputFields,
+  outputFields,
   rowIssues,
 }: {
   /** Changes whenever another table (or a new one) is loaded into the editor. */
@@ -87,6 +89,8 @@ export function DecisionTablesTab({
     | undefined;
   /** A request the rule accepts, to start a scenario from. */
   readonly scenario?: Readonly<Record<string, unknown>> | undefined;
+  readonly inputFields?: readonly string[] | undefined;
+  readonly outputFields?: readonly string[] | undefined;
   /** Row-level lint diagnostics keyed by 1-based row number. */
   readonly rowIssues?: ReadonlyMap<number, readonly LintIssue[]> | undefined;
 }) {
@@ -236,6 +240,8 @@ export function DecisionTablesTab({
             saving={saving}
             saveLabel={editingId ? 'Update tree' : 'Create tree'}
             initialScenario={scenario}
+            inputFields={inputFields}
+            outputFields={outputFields}
             onEvaluate={onEvaluateDraft}
           />
         ) : locked ? (

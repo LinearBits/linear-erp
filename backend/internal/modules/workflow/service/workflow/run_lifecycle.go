@@ -245,6 +245,10 @@ func (s *Service) reserveRun(ctx context.Context, req runRequest) (run *reserved
 		}
 		return nil, nil, apperr.BadRequest("workflow is disabled")
 	}
+	wf, err = s.resolveExecutionWorkflow(ctx, wf, mode)
+	if err != nil {
+		return nil, nil, err
+	}
 	var resume *wfexec.Resume
 	if req.resume != nil {
 		if resume, err = req.resume(wf); err != nil {

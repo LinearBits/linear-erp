@@ -255,9 +255,29 @@ func (RecordActionNode) Execute(nc nodes.NodeContext) (nodes.NodeResult, error) 
 	}
 	entityID := nodes.CoerceString(nc.Inputs["entityId"])
 	action := strings.ToLower(strings.TrimSpace(nodes.CoerceString(nc.Inputs["action"])))
-	entityType, spec, err := findRecordAction(nodes.CoerceString(nc.Inputs["entityType"]), action)
+	rawEntity := nodes.CoerceString(nc.Inputs["entityType"])
+	entityType, spec, err := findRecordAction(rawEntity, action)
 	if err != nil {
-		return notWritten(err), nil
+		if env, ok := nc.Env.(nodes.Env); ok {
+			if resolver, ok := env.Functions.(nodes.LifecycleResolver); ok {
+				if dyn, found := resolver.ResolveLifecycle(rawEntity, action); found {
+					entityType = dyn.EntityType
+					spec = recordAction{
+						function:       dyn.Function,
+						idKey:          dyn.IDKey,
+						reasonKey:      dyn.ReasonKey,
+						reasonRequired: dyn.ReasonRequired,
+					}
+					if dyn.ActionKey != "" {
+						spec.fixed = map[string]any{dyn.ActionKey: action}
+					}
+					err = nil
+				}
+			}
+		}
+		if err != nil {
+			return notWritten(err), nil
+		}
 	}
 	if entityID == "" {
 		return notWritten(errEntityIDRequired), nil

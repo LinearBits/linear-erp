@@ -1,5 +1,16 @@
-import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
-import { Btn, chromeText, cn, Field, INPUT_CLS, Notice, TextInput } from '@linearbits/sdk/ui';
+import { ArrowDown, ArrowUp, Copy, Plus, Trash2 } from 'lucide-react';
+import {
+  Btn,
+  chromeText,
+  cn,
+  Field,
+  focusRing,
+  INPUT_CLS,
+  Notice,
+  RADIUS_CTRL,
+  TextInput,
+  useToast,
+} from '@linearbits/sdk/ui';
 import { ErpStack, ErpSwitch } from '@erp/components/PageKit';
 import { DecisionTableGrid } from '../decision-table/DecisionTableGrid';
 import { HIT_POLICIES, type HitPolicy } from '../decision-table/model';
@@ -22,10 +33,48 @@ const asHitPolicy = (value: string): HitPolicy => (value === 'collect' ? 'collec
  * by kind, a switch's branches, an expression's fields, or a table's grid.
  * Every change goes to `onChange` as the whole step; nothing is kept here.
  */
+function SchemaFieldChips({
+  label,
+  fields,
+}: {
+  readonly label: string;
+  readonly fields: readonly string[];
+}) {
+  const toast = useToast();
+  if (fields.length === 0) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-1">
+      <span className={cn(chromeText.xs, 'text-ink3')}>{label}:</span>
+      {fields.map((field) => (
+        <button
+          key={field}
+          type="button"
+          onClick={() => {
+            void navigator.clipboard?.writeText(field).then(
+              () => toast.push(`Copied ${field}`, 'success'),
+              () => toast.push(field, 'info'),
+            );
+          }}
+          className={cn(
+            focusRing,
+            RADIUS_CTRL,
+            'inline-flex items-center gap-1 border border-edge bg-panel2 px-1.5 py-0.5 font-mono text-[11px] text-ink hover:border-accent hover:text-accent',
+          )}
+        >
+          <Copy aria-hidden="true" className="size-2.5 opacity-60" />
+          {field}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function StepInspector({
   step,
   readOnly,
   matchedRows,
+  inputFields = [],
+  outputFields = [],
   onChange,
   onRemoveBranch,
   onDelete,
@@ -34,6 +83,8 @@ export function StepInspector({
   readonly readOnly: boolean;
   /** Rows of this table the last scenario matched. */
   readonly matchedRows: ReadonlySet<string>;
+  readonly inputFields?: readonly string[] | undefined;
+  readonly outputFields?: readonly string[] | undefined;
   readonly onChange: (step: GraphNode) => void;
   readonly onRemoveBranch: (step: SwitchNode, branchId: string) => void;
   readonly onDelete: (step: GraphNode) => void;
@@ -60,27 +111,39 @@ export function StepInspector({
         )}
       </div>
       {step.kind === 'request' && (
-        <p className={cn(chromeText.xs, 'text-ink3')}>
-          The facts the ERP asks the rule about (the rule&apos;s input) enter here. Link it to the
-          first step.
-        </p>
+        <>
+          <p className={cn(chromeText.xs, 'text-ink3')}>
+            The facts the ERP asks the rule about (the rule&apos;s input) enter here. Link it to the
+            first step.
+          </p>
+          <SchemaFieldChips label="Rule inputs" fields={inputFields} />
+        </>
       )}
       {step.kind === 'response' && (
-        <p className={cn(chromeText.xs, 'text-ink3')}>
-          Whatever reaches this step is the rule&apos;s answer. When several branches lead here, the
-          one the decision took answers.
-        </p>
+        <>
+          <p className={cn(chromeText.xs, 'text-ink3')}>
+            Whatever reaches this step is the rule&apos;s answer. When several branches lead here,
+            the one the decision took answers.
+          </p>
+          <SchemaFieldChips label="Expected outputs" fields={outputFields} />
+        </>
       )}
       {step.kind === 'switch' && (
-        <SwitchFields
-          step={step}
-          readOnly={readOnly}
-          onChange={onChange}
-          onRemoveBranch={onRemoveBranch}
-        />
+        <>
+          <SchemaFieldChips label="Available inputs" fields={inputFields} />
+          <SwitchFields
+            step={step}
+            readOnly={readOnly}
+            onChange={onChange}
+            onRemoveBranch={onRemoveBranch}
+          />
+        </>
       )}
       {step.kind === 'expression' && (
-        <ExpressionFields step={step} readOnly={readOnly} onChange={onChange} />
+        <>
+          <SchemaFieldChips label="Available inputs" fields={inputFields} />
+          <ExpressionFields step={step} readOnly={readOnly} onChange={onChange} />
+        </>
       )}
       {step.kind === 'table' && (
         <TableFields

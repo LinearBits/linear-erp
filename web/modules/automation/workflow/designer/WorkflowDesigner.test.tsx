@@ -122,6 +122,11 @@ const DOC: WorkflowDocument = {
   name: 'Invoice reminders',
   enabled: false,
   updatedAt: '2026-11-30T09:00:00.000000Z',
+  draftStatus: 'draft',
+  publishedRevisionId: '',
+  publishedRevisionNumber: 0,
+  hasUnpublishedChanges: true,
+  pendingRevisionId: '',
   canChange: true,
   issues: [],
   ...newWorkflowGraph(),
@@ -153,7 +158,7 @@ afterEach(() => {
 describe('WorkflowDesigner', () => {
   it('adds a step from the palette, announces it, and saves with the version it opened', async () => {
     renderDesigner();
-    const save = screen.getByRole('button', { name: 'Save' });
+    const save = screen.getByRole('button', { name: 'Save draft' });
     expect(save).toHaveProperty('disabled', true);
     expect(screen.getByText('All changes saved')).toBeTruthy();
 
@@ -171,7 +176,7 @@ describe('WorkflowDesigner', () => {
         answer = resolve;
       }),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     expect(screen.getByRole('button', { name: /Saving/ }).getAttribute('aria-busy')).toBe('true');
     expect(mocks.saveWorkflow).toHaveBeenCalledWith(
       'w1',
@@ -192,7 +197,7 @@ describe('WorkflowDesigner', () => {
         answer = resolve;
       }),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     const settings = within(screen.getByRole('complementary', { name: 'Step settings' }));
     fireEvent.change(settings.getByRole('textbox', { name: 'Name' }), {
       target: { value: 'Final answer' },
@@ -208,7 +213,7 @@ describe('WorkflowDesigner', () => {
     });
     expect(settings.getByRole('textbox', { name: 'Name' })).toHaveProperty('value', 'Final answer');
     expect(screen.getByText('Unsaved changes')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', false);
+    expect(screen.getByRole('button', { name: 'Save draft' })).toHaveProperty('disabled', false);
   });
 
   it('keeps Test run focused and busy while the run starts', async () => {
@@ -262,7 +267,7 @@ describe('WorkflowDesigner', () => {
     );
     renderDesigner();
     fireEvent.click(palette().getByRole('button', { name: /^Output/ }));
-    const save = screen.getByRole('button', { name: 'Save' });
+    const save = screen.getByRole('button', { name: 'Save draft' });
     save.focus();
     await act(async () => {
       fireEvent.click(save);
@@ -274,7 +279,7 @@ describe('WorkflowDesigner', () => {
     await act(async () => {
       fail(new Error('Offline'));
     });
-    const again = screen.getByRole('button', { name: 'Save' });
+    const again = screen.getByRole('button', { name: 'Save draft' });
     expect(again.hasAttribute('disabled')).toBe(false);
     expect(document.activeElement).toBe(again);
     expect(screen.getByText('Unsaved changes')).toBeTruthy();
@@ -289,7 +294,7 @@ describe('WorkflowDesigner', () => {
     );
     renderDesigner();
     fireEvent.click(palette().getByRole('button', { name: /^Output/ }));
-    const save = screen.getByRole('button', { name: 'Save' });
+    const save = screen.getByRole('button', { name: 'Save draft' });
     save.focus();
     await act(async () => {
       fireEvent.click(save);
@@ -297,7 +302,7 @@ describe('WorkflowDesigner', () => {
     await act(async () => {
       fail(new ErpApiError('The workflow changed since you opened it.', 409));
     });
-    expect(screen.getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(true);
+    expect(screen.getByRole('button', { name: 'Save draft' }).hasAttribute('disabled')).toBe(true);
     expect(document.activeElement).toBe(
       screen.getByRole('button', { name: 'Reload their version' }),
     );
@@ -314,7 +319,7 @@ describe('WorkflowDesigner', () => {
     renderDesigner();
     fireEvent.click(palette().getByRole('button', { name: /^Output/ }));
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     });
     await act(async () => {
       fireEvent.click(screen.getByRole('switch', { name: 'Turn the workflow on' }));
@@ -338,7 +343,7 @@ describe('WorkflowDesigner', () => {
       }),
     );
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     });
     expect(screen.getByText('Result is bad')).toBeTruthy();
     expect(mocks.nodes.find((n) => n.id === output?.id)?.selected).toBe(true);
@@ -355,7 +360,7 @@ describe('WorkflowDesigner', () => {
     renderDesigner();
     fireEvent.click(palette().getByRole('button', { name: /^Output/ }));
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     });
     const revisions = screen.getByRole('button', { name: 'Revisions' });
     revisions.focus();

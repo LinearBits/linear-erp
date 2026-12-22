@@ -157,12 +157,18 @@ describe('loading a stored workflow', () => {
     expect(update('assign_task').data.actionType).toBe('assign_task');
   });
 
-  it('keeps a step without an editor as a read-only card', () => {
+  it('loads module lifecycle actions as record_action and keeps unknown nodes read-only', () => {
     const approval = backendNodeToCanvas(
       node('x', 'erp-record-action', { entityType: 'Invoice', action: 'approve' }),
     );
-    expect(approval.type).toBe('logic');
-    expect(approval.data.backendType).toBe('erp-record-action');
+    expect(approval.type).toBe('action');
+    expect(approval.data.actionType).toBe('record_action');
+
+    const unknown = backendNodeToCanvas(
+      node('y', 'vendor-custom-step', { key: 'val' }),
+    );
+    expect(unknown.type).toBe('logic');
+    expect(unknown.data.backendType).toBe('vendor-custom-step');
   });
 });
 

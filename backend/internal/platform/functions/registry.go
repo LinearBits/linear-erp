@@ -307,6 +307,30 @@ func (r *Registry) Names() []string {
 	return names
 }
 
+// ListLifecycles returns every registered lifecycle function descriptor sorted
+// by entity name and function name. Callers receive copies so mutations never
+// affect the registry.
+func (r *Registry) ListLifecycles() []LifecycleFunction {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	out := make([]LifecycleFunction, 0, len(r.lifecycles))
+	for _, lc := range r.lifecycles {
+		cp := lc
+		if len(lc.Actions) > 0 {
+			cp.Actions = make([]string, len(lc.Actions))
+			copy(cp.Actions, lc.Actions)
+		}
+		out = append(out, cp)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Entity != out[j].Entity {
+			return out[i].Entity < out[j].Entity
+		}
+		return out[i].Name < out[j].Name
+	})
+	return out
+}
+
 // IsReadOnly reports whether the named function was registered WithReadOnly.
 func (r *Registry) IsReadOnly(name string) bool {
 	r.mu.RLock()

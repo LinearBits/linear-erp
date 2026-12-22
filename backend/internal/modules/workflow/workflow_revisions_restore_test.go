@@ -42,8 +42,8 @@ func scanWorkflowRevision(resourceID string) func(dest ...any) error {
 
 func (p *revisionPool) QueryRow(ctx context.Context, sql string, args ...any) pgx.Row {
 	// A restore of a live workflow records the version it puts live: nothing
-	// is published yet, and it is the first version.
-	if strings.Contains(sql, "FROM code_revisions") && strings.Contains(sql, "status = 'published'") {
+	// is published or pending approval yet, and it is the first version.
+	if strings.Contains(sql, "FROM code_revisions") && (strings.Contains(sql, "status = 'published'") || strings.Contains(sql, "pending_approval") || strings.Contains(sql, "pending")) {
 		return mockRow{scanFunc: func(...any) error { return pgx.ErrNoRows }}
 	}
 	if strings.Contains(sql, "MAX(revision_number)") {

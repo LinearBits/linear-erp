@@ -19,6 +19,7 @@ import (
 	workflowplatform "github.com/LinearBits/linear-erp/internal/modules/workflow/logic/platform"
 	nodereg "github.com/LinearBits/linear-erp/internal/modules/workflow/nodes/nodereg"
 	workflowservice "github.com/LinearBits/linear-erp/internal/modules/workflow/service"
+	"github.com/LinearBits/linear-erp/internal/platform/changenotify"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/entityaccess"
@@ -28,6 +29,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/platform/rulecache"
 )
 
 // Handler is the HTTP adapter for workflow routes (embeds nested HTTP routes).
@@ -66,12 +68,38 @@ func (m *WorkflowModule) StartBackground(ctx context.Context) {
 	if err := m.svc.EnsurePlatformLogicTemplates(ctx); err != nil {
 		logging.LogInfraFailure(ctx, "workflow.logic.platform_templates_ensure_failed", "workflow.WorkflowModule.StartBackground", "ensure_platform_logic_templates", err)
 	}
+	// Wire cross-replica LISTEN/NOTIFY invalidation so rule publishes,
+	// workflow publishes, edge function changes, and module toggles invalidate
+	// caches and push live updates to all replicas immediately.
+	m.unsubChange = changenotify.Subscribe(func(ev changenotify.Event) {
+		switch ev.Kind {
+		case changenotify.KindLogic, changenotify.KindDecisionTable:
+			rulecache.InvalidateLocal(ev.TenantID, ev.CompanyID)
+		case changenotify.KindWorkflow, changenotify.KindModule:
+			if m.runtime != nil && m.runtime.EventListener != nil {
+				m.runtime.EventListener.InvalidateCache(ev.TenantID, ev.CompanyID)
+			}
+		}
+	})
+	rulecache.SetForgetNotifier(func(notifyCtx context.Context, tenantID, companyID string) {
+		changenotify.Publish(notifyCtx, m.deps.DB, changenotify.Event{
+			Kind:      changenotify.KindLogic,
+			TenantID:  tenantID,
+			CompanyID: companyID,
+		})
+	})
+	changenotify.StartListener(ctx, m.deps.DB)
 	m.runtime.Start(ctx)
 }
 
 // Shutdown implements [pluginkit.Shutdowner] and stops the workflow cron scheduler
 // and drains the async logic process worker.
 func (m *WorkflowModule) Shutdown(ctx context.Context) error {
+	if m.unsubChange != nil {
+		m.unsubChange()
+		m.unsubChange = nil
+	}
+	rulecache.SetForgetNotifier(nil)
 	if m.runtime != nil {
 		m.runtime.Stop()
 	}
@@ -84,11 +112,12 @@ func (m *WorkflowModule) Shutdown(ctx context.Context) error {
 // WorkflowModule implements pluginkit.Module for the workflow designer.
 type WorkflowModule struct {
 	pluginkit.NoOpMethods
-	deps     pluginkit.ServiceDeps
-	wireOnce sync.Once
-	handler  *Handler
-	runtime  *Runtime
-	svc      *Service
+	deps        pluginkit.ServiceDeps
+	wireOnce    sync.Once
+	handler     *Handler
+	runtime     *Runtime
+	svc         *Service
+	unsubChange func()
 	// functions is the host's function registry; ERP nodes run ERP functions
 	// (lifecycle actions, reports) through it.
 	functions atomic.Pointer[functions.Registry]

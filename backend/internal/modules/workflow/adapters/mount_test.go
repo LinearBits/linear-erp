@@ -23,6 +23,11 @@ func (stubCoreRoutes) TriggerWorkflowTest(http.ResponseWriter, *http.Request)   
 func (stubCoreRoutes) PreviewSchedule(http.ResponseWriter, *http.Request)                       {}
 func (stubCoreRoutes) GetWorkflowSchedule(http.ResponseWriter, *http.Request)                   {}
 func (stubCoreRoutes) SubmitWorkflowForApproval(http.ResponseWriter, *http.Request)             {}
+func (stubCoreRoutes) PublishWorkflow(http.ResponseWriter, *http.Request)                       {}
+func (stubCoreRoutes) GetAutomationCatalog(http.ResponseWriter, *http.Request)                  {}
+func (stubCoreRoutes) GetDependencies(http.ResponseWriter, *http.Request)                       {}
+func (stubCoreRoutes) GetWorkflowDependencies(http.ResponseWriter, *http.Request)               {}
+func (stubCoreRoutes) StreamAutomationChanges(http.ResponseWriter, *http.Request)               {}
 func (stubCoreRoutes) ListWorkflowRevisions(http.ResponseWriter, *http.Request)                 {}
 func (stubCoreRoutes) RestoreWorkflowDraftRevision(http.ResponseWriter, *http.Request)          {}
 func (stubCoreRoutes) ApproveWorkflowRevision(http.ResponseWriter, *http.Request)               {}
