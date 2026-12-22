@@ -41,6 +41,19 @@ describe('readPayItemFile', () => {
     expect(file.rows[0]).toMatchObject({ amount: 1250.5, name: 'Bonus, June', taxable: null });
   });
 
+  it('never reads a decimal comma as a thousands mark', () => {
+    const amounts = (typed: string) => {
+      const file = readPayItemFile(
+        csv('Employee;What for;Amount;Due from', `E-1;Bonus;${typed};2026-06-01`),
+      );
+      return file.rows[0]?.amount ?? file.problems[0]?.message;
+    };
+    expect(amounts('1250,00')).toContain('Amount is a number');
+    expect(amounts('99,5')).toContain('Amount is a number');
+    expect(amounts('1.250,00')).toContain('Amount is a number');
+    expect(amounts('12,345,678.90')).toBe(12345678.9);
+  });
+
   it('names each row that cannot be read and keeps none', () => {
     const file = readPayItemFile(
       csv(

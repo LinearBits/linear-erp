@@ -97,8 +97,11 @@ export function readPayItemFile(text: string): PayItemFile {
     const wrong: string[] = [];
     const effect = cell('kind').toLowerCase();
     if (!ADDS.has(effect) && !TAKES.has(effect)) wrong.push('Effect on pay is "add" or "take off"');
-    const amountText = cell('amount').replaceAll(',', '');
-    const amount = /^\d+(\.\d+)?$/.test(amountText) ? Number(amountText) : 0;
+    // Commas only group thousands: "1250,00" is a decimal comma, not 125000.
+    const amountText = cell('amount');
+    const amount = /^(\d+|\d{1,3}(,\d{3})+)(\.\d+)?$/.test(amountText)
+      ? Number(amountText.replaceAll(',', ''))
+      : 0;
     if (!(amount > 0)) wrong.push('Amount is a number above zero, like 1250.00');
     const date = cell('effective_date');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) wrong.push('Due from is a date like 2026-06-25');
