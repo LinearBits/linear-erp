@@ -82,17 +82,14 @@ export interface SplitCheckResponse {
   readonly seats: readonly SeatSplitResult[];
 }
 
+/** Fails when the server does not answer, so a till that lost its connection keeps the last answer. */
 export async function fetchPosHospitalityEnabled(signal?: AbortSignal): Promise<boolean> {
-  try {
-    const res = await callErpFunction<Record<string, unknown> | null>(
-      'getPosFeatureSwitches',
-      {},
-      signal,
-    );
-    return res?.['hospitality_mode'] === true;
-  } catch {
-    return false;
-  }
+  const res = await callErpFunction<Record<string, unknown> | null>(
+    'getPosFeatureSwitches',
+    {},
+    signal,
+  );
+  return res?.['hospitality_mode'] === true;
 }
 
 export async function listModifierCatalog(signal?: AbortSignal): Promise<{
