@@ -10,6 +10,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/taxsettings"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -114,8 +115,17 @@ func (s *DefaultService) guardCreditedInvoice(ctx context.Context, id string, do
 	if over := money.ToMinor(credited+this, d) - money.ToMinor(invoiceTotal, d); over > 0 &&
 		over <= int64(len(conv.ExtractItems(doc["items"]))) &&
 		money.ToMinor(creditedNet+conv.ToFloat64(doc["subtotal"]), d) <= money.ToMinor(conv.ToFloat64(original["subtotal"]), d) &&
-		!s.pricesIncludeTax(ctx, companyID) &&
+		!s.creditPricesIncludeTax(ctx, companyID, kind, doc) &&
 		trimCreditNoteTax(doc, money.FromMinor(over, d), d) {
+		this = conv.ToFloat64(doc["total"])
+	}
+	// The note that credits the last of a bill before tax gives back the tax
+	// that is left too: a bill priced with tax included backs it out of the
+	// prices, which can come to a minor unit more than the rate on the amount.
+	if short := money.ToMinor(invoiceTotal, d) - money.ToMinor(credited+this, d); kind == invoicekind.PurchaseCredit && short > 0 &&
+		short <= int64(len(conv.ExtractItems(doc["items"]))) &&
+		money.ToMinor(creditedNet+conv.ToFloat64(doc["subtotal"]), d) == money.ToMinor(conv.ToFloat64(original["subtotal"]), d) {
+		addCreditNoteTax(doc, money.FromMinor(short, d), d)
 		this = conv.ToFloat64(doc["total"])
 	}
 	if money.ToMinor(credited+this, d) > money.ToMinor(invoiceTotal, d) {
@@ -160,6 +170,52 @@ func (s *DefaultService) pricesIncludeTax(ctx context.Context, companyID string)
 		return true
 	}
 	return conv.ToBool(company["prices_include_tax"])
+}
+
+// creditPricesIncludeTax reports whether a credit note's prices include tax: a
+// supplier's as the note or the purchase setting says, a customer's as the
+// company's prices do.
+func (s *DefaultService) creditPricesIncludeTax(ctx context.Context, companyID string, kind invoicekind.Kind, doc map[string]any) bool {
+	if kind != invoicekind.PurchaseCredit {
+		return s.pricesIncludeTax(ctx, companyID)
+	}
+	if basis, stated := billPricesIncludeTax(doc); stated {
+		return basis
+	}
+	basis, err := taxsettings.PurchasePricesIncludeTax(ctx, s.Repo(), companyID)
+	return err != nil || basis
+}
+
+// addCreditNoteTax adds missing to a credit note's tax, on the line and the
+// rule that carry the most of it. A note without tax is left as it is.
+func addCreditNoteTax(doc map[string]any, missing float64, decimals int) {
+	items := conv.ExtractItems(doc["items"])
+	item := largestAmount(items, "tax_amount")
+	if item == nil {
+		return
+	}
+	item["tax_amount"] = money.Round(conv.ToFloat64(item["tax_amount"])+missing, decimals)
+	if rule := largestAmount(conv.ExtractItems(item["taxes"]), "amount"); rule != nil {
+		rule["amount"] = money.Round(conv.ToFloat64(rule["amount"])+missing, decimals)
+	}
+	doc["items"] = items
+	doc["tax"] = money.Round(conv.ToFloat64(doc["tax"])+missing, decimals)
+	doc["total"] = money.Round(conv.ToFloat64(doc["total"])+missing, decimals)
+	if _, has := doc["balance_due"]; has {
+		doc["balance_due"] = money.Round(conv.ToFloat64(doc["total"])-conv.ToFloat64(doc["amount_paid"]), decimals)
+	}
+}
+
+// largestAmount is the row with the most in field, nil when none has any.
+func largestAmount(rows []any, field string) map[string]any {
+	var out map[string]any
+	var most float64
+	for _, raw := range rows {
+		if row, ok := raw.(map[string]any); ok && conv.ToFloat64(row[field]) > most {
+			out, most = row, conv.ToFloat64(row[field])
+		}
+	}
+	return out
 }
 
 // trimCreditNoteTax takes excess off a credit note's tax (and so its total):

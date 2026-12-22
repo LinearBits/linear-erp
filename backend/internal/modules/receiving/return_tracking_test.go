@@ -199,8 +199,8 @@ func TestBillWithoutReturnedTakesTheReturnedLineAfterAnEarlierReturnTookOneOff(t
 	if len(items) != 2 || items[0]["quantity"] != 5.0 || items[1]["quantity"] != 3.0 || items[1]["subtotal"] != 36.0 {
 		t.Fatalf("bill = %v, want the 12.00 line down to 3", items)
 	}
-	if item := billItemFor(bill, lines, 2); item["unit_price"] != 12.0 {
-		t.Fatalf("credit note prices receipt line 2 from %v, want the 12.00 bill line", item)
+	if at := billItemFor(bill, lines, 2); at < 0 || bill[at]["unit_price"] != 12.0 {
+		t.Fatalf("credit note prices receipt line 2 from bill line %d, want the 12.00 one", at)
 	}
 }
 

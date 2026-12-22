@@ -24,7 +24,7 @@ const fixedAssetSymbol = "fixed_asset"
 // codeBillLines validates where a supplier document's lines are booked and
 // stamps the account each one names. A line of any other document books
 // nowhere of its own.
-func (s *DefaultService) codeBillLines(ctx context.Context, resolved tenant.ResolvedScope, kind invoicekind.Kind, rawItems any, lines []invoiceLine) error {
+func (s *DefaultService) codeBillLines(ctx context.Context, resolved tenant.ResolvedScope, kind invoicekind.Kind, creditedID string, rawItems any, lines []invoiceLine) error {
 	if !kind.IsPurchase() {
 		for i := range lines {
 			l := &lines[i]
@@ -33,10 +33,17 @@ func (s *DefaultService) codeBillLines(ctx context.Context, resolved tenant.Reso
 		}
 		return nil
 	}
+	credited, err := s.creditedBillCoding(ctx, resolved, creditedID, lines)
+	if err != nil {
+		return err
+	}
 	var stockless map[string]bool
 	accounts := map[string]string{}
 	assets := map[string]bool{}
 	for i := range lines {
+		if credited[i] {
+			continue
+		}
 		l := &lines[i]
 		l.AccountID, l.ExpenseCategory = strings.TrimSpace(l.AccountID), strings.TrimSpace(l.ExpenseCategory)
 		l.AssetCategory, l.AssetID = strings.TrimSpace(l.AssetCategory), strings.TrimSpace(l.AssetID)
@@ -64,6 +71,8 @@ func (s *DefaultService) codeBillLines(ctx context.Context, resolved tenant.Reso
 		switch {
 		case l.LandedCost:
 			return billLineError(i, "a landed cost is booked to the landed cost account; remove the account or clear landed cost")
+		case l.FixedAsset && kind == invoicekind.PurchaseCredit:
+			return billLineError(i, "credit the bill line that bought the fixed asset")
 		case l.FixedAsset:
 			if l.AccountID != "" || l.ExpenseCategory != "" {
 				return billLineError(i, "a fixed asset is booked to the fixed assets account; remove the other account")
@@ -251,6 +260,7 @@ func billLineCoding(l *billLine, index int, row map[string]any) {
 	l.Name = firstNonEmptyString(crud.Stringify(row["description"]), crud.Stringify(row["product_name"]))
 	if l.FixedAsset = conv.ToBool(row["fixed_asset"]); l.FixedAsset {
 		l.AssetID = crud.Stringify(row["asset_id"])
+		l.CreditedLine = int(conv.ToFloat64(row["credited_invoice_line"]))
 		l.AssetCategory = crud.Stringify(row["asset_category"])
 		return
 	}

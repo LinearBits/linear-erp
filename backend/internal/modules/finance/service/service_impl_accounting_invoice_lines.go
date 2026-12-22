@@ -96,12 +96,11 @@ func (s *DefaultService) buildInvoiceJournalLines(
 		}
 	}
 
-	var stockless map[string]bool
+	stockless, err := s.stocklessBillProducts(ctx, raw["items"])
+	if err != nil {
+		return nil, err
+	}
 	if kind == invoicekind.Purchase {
-		var err error
-		if stockless, err = s.stocklessBillProducts(ctx, raw["items"]); err != nil {
-			return nil, err
-		}
 		acc, accrued, err := s.loadReceiptAccrual(ctx, tenantID, companyID, raw)
 		if err != nil {
 			return nil, err
@@ -136,19 +135,16 @@ func (s *DefaultService) buildInvoiceJournalLines(
 	// A bill for goods or services that were never received into stock:
 	// Dr where its lines are booked (+ input tax) / Cr AP; a supplier credit
 	// note reverses it.
-	lines, err := billLinesFromItems(raw["items"], fx, stockless)
-	if err != nil {
-		return nil, err
-	}
 	decimals, err := plugincaps.CompanyDecimals(ctx, s.Repo(), companyID)
 	if err != nil {
 		return nil, err
 	}
-	// Freight or duty already allocated into stock clears the landed-cost
-	// account; only the rest is spent here.
-	landed := landedShare(lines, net, decimals)
+	spent, landed, err := s.spentBillLines(ctx, tenantID, companyID, kind, raw["items"], fx, stockless, net, decimals)
+	if err != nil {
+		return nil, err
+	}
 	entries, err := s.codedLedgerLines(ctx, tenantID, companyID, invoice.SupplierID, "Expense for purchase invoice "+invoiceNumber,
-		expensedLines(lines, false), money.Round(net-landed, decimals), decimals, assets)
+		spent, money.Round(net-landed, decimals), decimals, assets)
 	if err != nil {
 		return nil, logging.LogInfraErrorAndReturn(ctx, "finance.accounting.resolve_expense_account_failed", "finance.service.ProcessInvoiceAccounting", "resolve_account", err)
 	}
@@ -184,6 +180,29 @@ func (s *DefaultService) buildInvoiceJournalLines(
 		}
 	}
 	return entries, nil
+}
+
+// spentBillLines are the lines of a bill or supplier credit note without
+// received goods that are booked where each one says, and how much of net is
+// landed cost: freight or duty already allocated into stock clears the
+// landed-cost account instead. A credit on goods kept in stock corrects their
+// price, so it goes where their bill's price difference went.
+func (s *DefaultService) spentBillLines(ctx context.Context, tenantID, companyID string, kind invoicekind.Kind, items any, fx documentFX, stockless map[string]bool, net float64, decimals int) ([]billLine, float64, error) {
+	lines, err := billLinesFromItems(items, fx, stockless)
+	if err != nil {
+		return nil, 0, err
+	}
+	if kind == invoicekind.PurchaseCredit {
+		for i := range lines {
+			if strings.HasPrefix(lines[i].Key, billLineWithoutProduct) {
+				continue
+			}
+			if lines[i].AccountID, err = s.postingAccount(ctx, tenantID, companyID, plugincaps.PurchasePriceVarianceAccount); err != nil {
+				return nil, 0, err
+			}
+		}
+	}
+	return expensedLines(lines, false), landedShare(lines, net, decimals), nil
 }
 
 func buildSalesInvoiceLedgerEntries(

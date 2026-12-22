@@ -101,7 +101,7 @@ Schema `finance`, 4 modules.
 | --- | --- | --- |
 | [`assets`](internal/modules/assets) | Fixed Assets | Fixed asset register with depreciation schedules posted to the ledger. An asset bought on credit is put in use by its supplier's bill. |
 | [`budgeting`](internal/modules/budgeting) | Budget Planning | Budget lines per account and period, checked against actual spend. |
-| [`finance`](internal/modules/finance) | Finance | Journal entries, accounts receivable/payable, payments, reconciliation, budgets and tax compliance. A supplier bill line is booked to an expense category, an account, landed cost or a fixed asset, and can carry its own tax rate; an expense can name its supplier and the tax included. |
+| [`finance`](internal/modules/finance) | Finance | Journal entries, accounts receivable/payable, payments, reconciliation, budgets and tax compliance. A supplier bill line is booked to an expense category, an account, landed cost or a fixed asset, and can carry its own tax rate; an expense can name its supplier and the tax included. A supplier's credit against a bill (`createSupplierCreditNote`) is capped per line, carries the line's tax and is booked back where the line was. |
 | [`tax`](internal/modules/tax) | Tax Engine | Tax rates and zones that price tax on sales, purchases and the till. |
 
 ### People and HR

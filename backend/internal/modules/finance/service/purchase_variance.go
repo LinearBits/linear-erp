@@ -33,6 +33,8 @@ type billLine struct {
 	AccountID              string
 	FixedAsset             bool
 	AssetID, AssetCategory string
+	// CreditedLine is the bill line a supplier credit note's asset line credits.
+	CreditedLine int
 }
 
 // billLinesFromItems reads a bill's items as (product, quantity, net value in

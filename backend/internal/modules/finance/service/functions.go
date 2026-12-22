@@ -125,6 +125,10 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 		functions.WithPermission("invoice", plugincaps.ActionView),
 		functions.WithReadOnly(),
 	)
+	functions.RegisterTyped(registry, "createSupplierCreditNote", svc.CreateSupplierCreditNote,
+		functions.WithPermission("invoice", plugincaps.ActionCreate))
+	functions.RegisterTyped(registry, "previewSupplierCreditNote", svc.PreviewSupplierCreditNote,
+		functions.WithPermission("invoice", plugincaps.ActionView), functions.WithReadOnly())
 	functions.RegisterTyped(registry, "applyCreditNote", svc.ApplyCreditNote,
 		functions.WithPermission("invoice", plugincaps.ActionEdit))
 	functions.RegisterTyped(registry, "allocatePayment", svc.AllocatePayment,

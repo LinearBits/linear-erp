@@ -219,10 +219,14 @@ func (s *DefaultService) ProcessInvoiceAccounting(
 			return fmt.Errorf("create journal with entries: %w", err)
 		}
 		journalID = journal.ID
-		if kind == invoicekind.Purchase {
-			if err := s.putBillAssetsInUse(txCtx, resolved, invoiceID, invoiceNumber, journalDate, assets); err != nil {
-				return err
-			}
+		switch kind {
+		case invoicekind.Purchase:
+			err = s.putBillAssetsInUse(txCtx, resolved, invoiceID, invoiceNumber, journalDate, assets)
+		case invoicekind.PurchaseCredit:
+			err = s.adjustCreditedAssets(txCtx, resolved, invoiceRaw, assets, -1)
+		}
+		if err != nil {
+			return err
 		}
 		if err := s.recordInvoiceTaxEntries(txCtx, kind, invoiceID, invoiceRaw, fx); err != nil {
 			return err

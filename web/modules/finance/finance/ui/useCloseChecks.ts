@@ -64,6 +64,16 @@ export function useCloseChecks(period: FiscalPeriodRow | null | undefined, today
       return { pending, approved };
     },
   );
+  const supplierCredits = useErpResource<EntityPage>(
+    can('invoice:view') ? 'entity:Invoice:finance-close-supplier-credits' : null,
+    (signal) =>
+      listEntities('Invoice', {
+        filter: { invoice_type: 'purchase_credit_note', status: 'draft' },
+        size: 1,
+        fields: ['id'],
+        signal,
+      }),
+  );
   const trial = useStatement<TrialBalance>(
     'getTrialBalance',
     period && canJournals ? { to: end } : null,
@@ -113,6 +123,7 @@ export function useCloseChecks(period: FiscalPeriodRow | null | undefined, today
         : undefined,
       pendingExpenses: expenses.data?.pending,
       unpaidExpenses: expenses.data?.approved,
+      draftSupplierCredits: supplierCredits.data?.total,
       trialBalanced: trial.data ? trial.data.is_balanced : undefined,
       trialDifference: trial.data ? num(trial.data.difference) : undefined,
       subledgerBalanced:
@@ -127,6 +138,7 @@ export function useCloseChecks(period: FiscalPeriodRow | null | undefined, today
         journals: financePath('journals', { status: 'draft' }),
         saleJournals: financePath('journals'),
         expenses: financePath('expense-board'),
+        supplierCredits: financePath('supplier-credits', { status: 'draft' }),
         trialBalance: trialBalancePath('', end),
         subledger: financePath('receivables'),
         depreciation: erpModulePath('assets'),
@@ -139,6 +151,7 @@ export function useCloseChecks(period: FiscalPeriodRow | null | undefined, today
     journals.data,
     saleJournals.data,
     expenses.data,
+    supplierCredits.data,
     trial.data,
     subledger.data,
     schedules.data,
@@ -151,6 +164,7 @@ export function useCloseChecks(period: FiscalPeriodRow | null | undefined, today
     journals.reload();
     saleJournals.reload();
     expenses.reload();
+    supplierCredits.reload();
     trial.reload();
     subledger.reload();
     schedules.reload();

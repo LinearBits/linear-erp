@@ -342,14 +342,17 @@ func (s *DefaultService) priceInvoice(ctx context.Context, doc map[string]any) e
 	for i := range lines {
 		lines[i].ProductID = strings.TrimSpace(lines[i].ProductID)
 	}
-	if err := s.codeBillLines(ctx, resolved, kind, doc["items"], lines); err != nil {
+	creditedID := strings.TrimSpace(conv.AsString(doc["credited_invoice_id"]))
+	if !kind.IsCredit() || creditedID == "" {
+		for i := range lines {
+			lines[i].CreditLine = nil
+		}
+	}
+	if err := s.codeBillLines(ctx, resolved, kind, creditedID, doc["items"], lines); err != nil {
 		return err
 	}
 	inputs := make([]docpricing.Line, len(lines))
 	for i, l := range lines {
-		if kind != invoicekind.SalesCredit || strings.TrimSpace(conv.AsString(doc["credited_invoice_id"])) == "" {
-			lines[i].CreditLine = nil
-		}
 		if kind != invoicekind.Sales || strings.TrimSpace(conv.AsString(doc["sales_order_id"])) == "" {
 			lines[i].SalesOrderLine = nil
 		}
@@ -364,13 +367,13 @@ func (s *DefaultService) priceInvoice(ctx context.Context, doc map[string]any) e
 		if lines[i].ProductID == "" && strings.TrimSpace(l.Description+l.ProductName) == "" {
 			return apperr.Validation("each line needs a product or a description")
 		}
-		if l.LandedCost && (!kind.IsPurchase() || lines[i].ProductID != "") {
+		if lines[i].LandedCost && (!kind.IsPurchase() || lines[i].ProductID != "") {
 			return apperr.Validation("only a supplier bill line without a product can be a landed cost")
 		}
 		inputs[i] = docpricing.Line{
 			ProductID: lines[i].ProductID, VariantID: l.VariantID,
 			Quantity: l.Quantity, UnitPrice: l.UnitPrice, Discount: l.Discount, DiscountType: l.DiscountType,
-			TaxRate: l.TaxRate,
+			TaxRate: lines[i].TaxRate,
 		}
 	}
 	discount := 0.0
@@ -383,7 +386,7 @@ func (s *DefaultService) priceInvoice(ctx context.Context, doc map[string]any) e
 		doc["discount"] = discount
 	}
 	taxer := docpricing.Taxer(s.invoiceTaxer)
-	if kind == invoicekind.SalesCredit {
+	if kind.IsCredit() {
 		carried, err := s.creditedLineTaxes(ctx, resolved.TenantID, resolved.CompanyID, doc, lines)
 		if err != nil {
 			return err

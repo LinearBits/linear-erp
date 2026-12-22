@@ -65,6 +65,8 @@ type Service interface {
 	ExchangeRate(ctx context.Context, from, to string, date time.Time) (float64, error)
 	ConvertCurrency(ctx context.Context, amount float64, from, to string) (converted, rate float64, err error)
 	RecordPettyCashExpense(ctx context.Context, req types.RecordPettyCashExpenseRequest) (map[string]any, error)
+	CreateSupplierCreditNote(ctx context.Context, req types.SupplierCreditNoteRequest) (*types.SupplierCreditNoteResult, error)
+	PreviewSupplierCreditNote(ctx context.Context, req types.PreviewSupplierCreditNoteRequest) (*types.SupplierCreditPreview, error)
 	RecordPaidExpense(ctx context.Context, req types.RecordPaidExpenseRequest) (map[string]any, error)
 	PostJournal(ctx context.Context, req types.PostJournalRequest) (*types.AccountingResponse, error)
 	CloseFiscalPeriod(ctx context.Context, req types.FiscalPeriodRequest) (map[string]any, error)

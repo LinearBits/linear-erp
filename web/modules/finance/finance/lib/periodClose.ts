@@ -76,6 +76,8 @@ export interface CloseInputs {
   /** Expenses in the period waiting for approval, and approved but unpaid. */
   readonly pendingExpenses?: number | undefined;
   readonly unpaidExpenses?: number | undefined;
+  /** Supplier credit notes still in draft (any date), as a return to a supplier leaves one. */
+  readonly draftSupplierCredits?: number | undefined;
   readonly trialBalanced?: boolean | undefined;
   readonly trialDifference?: number | undefined;
   /** Receivables/payables subledger against their control accounts at the period end. */
@@ -87,6 +89,7 @@ export interface CloseInputs {
     readonly journals: string;
     readonly saleJournals: string;
     readonly expenses: string;
+    readonly supplierCredits: string;
     readonly trialBalance: string;
     readonly subledger: string;
     readonly depreciation: string;
@@ -168,6 +171,17 @@ export function closeChecklist(input: CloseInputs): CloseCheck[] {
             to: unpaid > 0 ? links.expenses : undefined,
           },
     );
+  }
+
+  if (input.draftSupplierCredits) {
+    checks.push({
+      key: 'supplier-credits',
+      title: 'Draft supplier credit notes',
+      detail: `${countOf(input.draftSupplierCredits, 'supplier credit note is', 'supplier credit notes are')} not issued, so what is owed to those suppliers is shown too high. Issue or cancel them.`,
+      state: 'warn',
+      to: links.supplierCredits,
+      count: input.draftSupplierCredits,
+    });
   }
 
   checks.push(
