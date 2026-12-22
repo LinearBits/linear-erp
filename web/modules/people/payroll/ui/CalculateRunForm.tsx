@@ -32,7 +32,7 @@ const RUN_TYPES: readonly { readonly value: RunType; readonly label: string }[] 
 
 const ABOUT: Readonly<Record<RunType, string>> = {
   regular:
-    'Draft payslips are made for active, probation, and on-leave staff. Hourly staff are paid their approved timesheet hours.',
+    'Draft payslips are made for active, probation, and on-leave staff. Hourly staff are paid their approved timesheet hours and paid leave.',
   off_cycle:
     'Pays the approved pay items that are due, and nothing else. The month’s salaries are paid by the regular run.',
   final:

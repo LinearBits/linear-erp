@@ -20,6 +20,7 @@ func TestPayrollEntityRepositoryMapping(t *testing.T) {
 		payrolltypes.EntitySalaryComponent:   "salary_components",
 		payrolltypes.EntityPayrollTaxBracket: "payroll_tax_brackets",
 		payrolltypes.EntityPayrollPayItem:    "payroll_pay_items",
+		payrolltypes.EntityPayrollPaidDay:    "payroll_paid_days",
 
 		payrolltypes.EntityEmployeeSalaryComponent: "employee_salary_components",
 	}

@@ -71,7 +71,7 @@ func newPayrollFlow(t *testing.T) *payrollFlow {
 	t.Cleanup(func() {
 		bg := context.Background()
 		for _, table := range []string{
-			"payroll_pay_items", "payroll_remittances", "payroll_liabilities", "payroll_leave_days", "transaction_ledgers", "journals",
+			"payroll_pay_items", "payroll_remittances", "payroll_liabilities", "payroll_leave_days", "payroll_paid_days", "system_settings", "transaction_ledgers", "journals",
 			"payslip_lines", "timesheet_entries", "timesheets", "attendance", "payslips", "payroll_runs", "leave_requests", "leave_types",
 			"employee_salary_components", "salary_components", "company_holidays", "payroll_tax_brackets", "employees", "users",
 			"posting_accounts", "chart_of_accounts", "event_outbox", "audit_logs",

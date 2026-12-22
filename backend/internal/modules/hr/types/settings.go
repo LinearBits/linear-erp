@@ -31,6 +31,8 @@ type HRSettings struct {
 	OvertimeAfterHours  float64 `json:"overtime_after_hours"`
 	OvertimeMultiplier  float64 `json:"overtime_multiplier"`
 	EnforcePayPeriod    bool    `json:"enforce_pay_period"`
+	StandardDailyHours  float64 `json:"standard_daily_hours"`
+	HourlyHolidayPay    string  `json:"hourly_holiday_pay"`
 
 	// Shown, edited on the company profile.
 	Timezone string `json:"timezone"`
@@ -60,6 +62,8 @@ type UpdateHRSettingsRequest struct {
 	OvertimeAfterHours  *float64 `json:"overtime_after_hours,omitempty"`
 	OvertimeMultiplier  *float64 `json:"overtime_multiplier,omitempty"`
 	EnforcePayPeriod    *bool    `json:"enforce_pay_period,omitempty"`
+	StandardDailyHours  *float64 `json:"standard_daily_hours,omitempty"`
+	HourlyHolidayPay    *string  `json:"hourly_holiday_pay,omitempty"`
 }
 
 // GetHRSettingsRequest reads the caller's company settings.

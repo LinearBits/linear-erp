@@ -154,7 +154,7 @@ func recordEventHint(entityType string) string {
 		return "employee.record"
 	case "payslip", "payslipline", "salarycomponent", "employeesalarycomponent":
 		return "payslip.record"
-	case "payrollrun", "payrollliability", "payrollremittance", "payrollleaveday", "payrolltaxbracket", "payrollpayitem":
+	case "payrollrun", "payrollliability", "payrollremittance", "payrollleaveday", "payrollpaidday", "payrolltaxbracket", "payrollpayitem":
 		return "payroll_run.record"
 	}
 	return ""

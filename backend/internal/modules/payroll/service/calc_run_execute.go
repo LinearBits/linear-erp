@@ -97,7 +97,7 @@ func (s *Service) calculatePayrollRun(ctx context.Context, run payrollRunRef) er
 		return payrollInputError{"Tax brackets", err}
 	}
 
-	leaveFrom, err := payrollLeaveLookback(ctx, crudPort, tenantID, companyID, runID, period)
+	leaveFrom, paidLeaveFrom, err := payrollLeaveLookback(ctx, crudPort, tenantID, companyID, runID, period)
 	if err != nil {
 		return payrollInputError{"Earlier payroll runs could not be loaded", err}
 	}
@@ -105,11 +105,11 @@ func (s *Service) calculatePayrollRun(ctx context.Context, run payrollRunRef) er
 	if err != nil {
 		return payrollInputError{"Company holidays could not be loaded", err}
 	}
-	unpaidLeave, err := payrollUnpaidLeave(ctx, crudPort, tenantID, companyID, leaveFrom, period.end, inputs.calendar)
+	leave, err := payrollApprovedLeave(ctx, crudPort, tenantID, companyID, leaveFrom, period.end, inputs.calendar)
 	if err != nil {
-		return payrollInputError{"Unpaid leave could not be loaded", err}
+		return payrollInputError{"Approved leave could not be loaded", err}
 	}
-	inputs.unpaidLeave = unpaidLeave
+	inputs.unpaidLeave = leave
 	inputs.salaryAssignments, err = payrollSalaryAssignments(ctx, crudPort, tenantID, companyID)
 	if err != nil {
 		return payrollInputError{"Salary component assignments could not be loaded", err}
@@ -145,6 +145,12 @@ func (s *Service) calculatePayrollRun(ctx context.Context, run payrollRunRef) er
 		hours, err = approvedTimesheetHours(ctx, crudPort, tenantID, companyID, period, employees, overtimeAfter)
 		if err != nil {
 			return payrollInputError{"Approved timesheet hours could not be loaded", err}
+		}
+	}
+	if !inputs.itemsOnly {
+		inputs.daysOff, err = hourlyDaysOff(ctx, crudPort, tenantID, companyID, employees, leave.paid, paidLeaveFrom, period, inputs)
+		if err != nil {
+			return payrollInputError{"Paid days off could not be loaded", err}
 		}
 	}
 	inputs.approvedHours = hours.hours
@@ -216,6 +222,7 @@ func (s *Service) calculatePayrollRun(ctx context.Context, run payrollRunRef) er
 				"one_off_taxable":               p.OneOffTaxable,
 				"cost_recovered":                p.CostRecovered,
 				"advance_recovered":             p.AdvanceRecovered,
+				"is_hourly":                     p.Hourly,
 				"status":                        "draft",
 			}); err != nil {
 				return fmt.Errorf("create payslip for %s: %w", p.EmployeeID, err)
@@ -224,6 +231,9 @@ func (s *Service) calculatePayrollRun(ctx context.Context, run payrollRunRef) er
 				return err
 			}
 			if err := recordLeaveDays(txCtx, txCrudPort, tenantID, companyID, runID, payslipID, p.LeaveDays, p.RefundedLeaveDays); err != nil {
+				return err
+			}
+			if err := recordPaidDays(txCtx, txCrudPort, tenantID, companyID, runID, payslipID, p.PaidDays, p.TakenBackDays); err != nil {
 				return err
 			}
 			for i, line := range p.Lines {

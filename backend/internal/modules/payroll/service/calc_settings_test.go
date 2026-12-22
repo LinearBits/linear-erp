@@ -24,7 +24,7 @@ func TestBuildPayrollPreviews_UnpaidLeaveOnThe30DayBasis(t *testing.T) {
 	in := payrollInputs{decimals: 2,
 		taxBrackets: testBrackets,
 		calendar:    workCalendar{Weekend: defaultWeekend},
-		unpaidLeave: unpaidLeave{approved: map[string]map[time.Time]string{
+		unpaidLeave: approvedLeave{approved: map[string]map[time.Time]string{
 			"full": unpaidDays(day(2026, 6, 2), day(2026, 6, 3)),
 		}},
 	}

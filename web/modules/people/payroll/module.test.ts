@@ -13,6 +13,7 @@ describe('payroll module', () => {
       'liabilities',
       'remittances',
       'leave-days',
+      'paid-days',
     ]);
   });
 

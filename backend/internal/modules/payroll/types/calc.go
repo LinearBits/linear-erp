@@ -56,6 +56,12 @@ type PayslipPreviewDTO struct {
 	// refunds; the run records both with the payslip.
 	LeaveDays         []PayrollLeaveDayDTO `json:"-"`
 	RefundedLeaveDays []string             `json:"-"`
+	// Hourly says how the period was paid; nil when it holds no regular pay.
+	Hourly *bool `json:"-"`
+	// PaidDays are the days off the payslip pays and TakenBackDays the earlier
+	// ones (payroll_paid_days ids) it takes back.
+	PaidDays      []PayrollPaidDayDTO `json:"-"`
+	TakenBackDays []string            `json:"-"`
 	// PayItems are the pay items the payslip pays or deducts; Carried says
 	// which deductions its pay did not cover.
 	PayItems []PayItemTakeDTO `json:"-"`
@@ -75,6 +81,16 @@ type PayrollLeaveDayDTO struct {
 	EmployeeID     string
 	LeaveRequestID string
 	Day            string // YYYY-MM-DD
+	Amount         float64
+}
+
+// PayrollPaidDayDTO is a day off a payslip pays an hourly employee.
+type PayrollPaidDayDTO struct {
+	EmployeeID     string
+	Kind           string
+	LeaveRequestID string
+	Day            string // YYYY-MM-DD
+	Hours          float64
 	Amount         float64
 }
 

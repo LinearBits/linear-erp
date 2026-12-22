@@ -44,6 +44,9 @@ func NewModule(deps pluginkit.ServiceDeps) *Module {
 				payrolltypes.EntityPayrollLeaveDay: payrollservice.LockCalculatedPayrollDocument(
 					"an unpaid-leave day changes only through payroll",
 				),
+				payrolltypes.EntityPayrollPaidDay: payrollservice.LockCalculatedPayrollDocument(
+					"a paid day off changes only through payroll",
+				),
 				payrolltypes.EntitySalaryComponent:         svc.SalaryComponentConfig(),
 				payrolltypes.EntityEmployeeSalaryComponent: svc.SalaryAssignmentConfig(),
 				payrolltypes.EntityPayrollPayItem:          svc.PayItemConfig(),

@@ -15,6 +15,7 @@ import {
 } from './setupSurfaces';
 import {
   leaveDaysSurface,
+  paidDaysSurface,
   liabilitiesSurface,
   payslipsSurface,
   remittancesSurface,
@@ -91,5 +92,6 @@ export default defineModule({
     liabilitiesSurface,
     remittancesSurface,
     leaveDaysSurface,
+    paidDaysSurface,
   ],
 });

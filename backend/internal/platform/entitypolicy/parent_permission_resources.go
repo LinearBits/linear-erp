@@ -25,6 +25,7 @@ var parentPermissionResources = map[string][]string{
 	"payrolltaxbracket":       {"payrollrun"},
 	"payslipline":             {"payrollrun"},
 	"payrollleaveday":         {"payrollrun"},
+	"payrollpaidday":          {"payrollrun"},
 	"payrollpayitem":          {"payrollrun"},
 	"payrollliability":        {"payrollrun"},
 	"payrollremittance":       {"payrollrun"},

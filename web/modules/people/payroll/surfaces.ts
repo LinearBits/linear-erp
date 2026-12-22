@@ -168,6 +168,62 @@ export const remittancesSurface = defineEntitySurface({
   ],
 });
 
+export const paidDaysSurface = defineEntitySurface({
+  id: 'paid-days',
+  entity: 'PayrollPaidDay',
+  title: 'Paid days off',
+  noun: 'Paid day off',
+  description: 'Leave and public holidays that payroll runs paid hourly staff, day by day.',
+  resource: 'payroll_runs',
+  titleField: 'paid_day',
+  defaultSort: '-paid_day',
+  allowCreate: false,
+  allowEdit: false,
+  allowDelete: false,
+  fields: [
+    { key: 'employee_id', label: 'Employee', type: 'ref', refEntity: 'Employee', column: true },
+    { key: 'paid_day', label: 'Date', type: 'date', column: true },
+    {
+      key: 'kind',
+      label: 'Paid for',
+      type: 'enum',
+      column: true,
+      options: [
+        { value: 'paid_leave', label: 'Paid leave', tone: 'neutral' },
+        { value: 'holiday', label: 'Public holiday', tone: 'neutral' },
+      ],
+    },
+    { key: 'hours', label: 'Hours', type: 'number', column: true },
+    { key: 'amount', label: 'Pay', type: 'money', column: true },
+    {
+      key: 'status',
+      label: 'Status',
+      type: 'enum',
+      column: true,
+      options: [
+        { value: 'paid', label: 'Paid', tone: 'good' },
+        { value: 'recovered', label: 'Taken back', tone: 'warn' },
+      ],
+    },
+    { key: 'payroll_run_id', label: 'Run', type: 'ref', refEntity: 'PayrollRun', column: true },
+    { key: 'payslip_id', label: 'Payslip', type: 'ref', refEntity: 'Payslip', column: false },
+    {
+      key: 'recovered_in_run_id',
+      label: 'Taken back in run',
+      type: 'ref',
+      refEntity: 'PayrollRun',
+      column: false,
+    },
+    {
+      key: 'leave_request_id',
+      label: 'Leave request',
+      type: 'ref',
+      refEntity: 'LeaveRequest',
+      column: false,
+    },
+  ],
+});
+
 export const leaveDaysSurface = defineEntitySurface({
   id: 'leave-days',
   entity: 'PayrollLeaveDay',

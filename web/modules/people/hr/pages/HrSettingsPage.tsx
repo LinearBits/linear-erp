@@ -27,6 +27,8 @@ interface HRSettings {
   readonly late_grace_minutes?: number;
   readonly pay_day?: number;
   readonly unpaid_leave_day_basis?: string;
+  readonly standard_daily_hours?: number;
+  readonly hourly_holiday_pay?: string;
 }
 
 export default function HrSettingsPage() {
@@ -176,7 +178,7 @@ export default function HrSettingsPage() {
 
           <ErpSection
             title="Payroll"
-            description="When staff are paid, and how unpaid leave comes off their pay."
+            description="When staff are paid, and how days off change their pay."
             padded
           >
             <ErpGrid min="12rem">
@@ -230,6 +232,35 @@ export default function HrSettingsPage() {
                 >
                   <option value="working_days">Salary ÷ working days in the period</option>
                   <option value="calendar_30">Monthly salary ÷ 30</option>
+                </select>
+              </Field>
+              <Field
+                label="Hours in a working day"
+                hint="What a day of approved paid leave pays hourly staff, less the hours their timesheet has for that day."
+              >
+                <TextInput
+                  type="number"
+                  min="1"
+                  max="24"
+                  step="0.25"
+                  disabled={!canEdit}
+                  value={String(cur.standard_daily_hours ?? 8)}
+                  onChange={(e) => set('standard_daily_hours', Number(e.target.value))}
+                />
+              </Field>
+              <Field
+                label="Public holidays for hourly staff"
+                hint="Holidays that fall on a day off of the week are not paid."
+              >
+                <select
+                  className={INPUT_CLS}
+                  disabled={!canEdit}
+                  value={cur.hourly_holiday_pay ?? 'off'}
+                  onChange={(e) => set('hourly_holiday_pay', e.target.value)}
+                >
+                  <option value="off">Not paid</option>
+                  <option value="when_not_worked">Paid, less the hours worked that day</option>
+                  <option value="always">Paid in full, on top of hours worked</option>
                 </select>
               </Field>
             </ErpGrid>

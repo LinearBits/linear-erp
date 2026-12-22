@@ -23,6 +23,7 @@ export const PARENT_PERMISSION_RESOURCES: Readonly<Record<string, readonly strin
   payslipline: ['payrollrun'],
   payrollpayitem: ['payrollrun'],
   payrollleaveday: ['payrollrun'],
+  payrollpaidday: ['payrollrun'],
   payrollliability: ['payrollrun'],
   payrollremittance: ['payrollrun'],
   budgetline: ['budget'],

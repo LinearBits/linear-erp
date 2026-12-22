@@ -57,7 +57,9 @@ type payrollInputs struct {
 	settings hrsettings.Settings
 	// unpaidLeave holds each employee's approved unpaid leave working days
 	// since payroll began and the days earlier runs deducted.
-	unpaidLeave unpaidLeave
+	unpaidLeave approvedLeave
+	// daysOff are the leave and holidays the run pays hourly staff.
+	daysOff daysOff
 	// calendar is the company's weekend and holidays in the period.
 	calendar workCalendar
 	// ytd is each employee's taxable pay and tax withheld by their earlier
