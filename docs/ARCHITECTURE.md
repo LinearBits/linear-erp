@@ -204,7 +204,7 @@ Most screens use two generic endpoints rather than one route per action:
 | `/api/v1/bootstrap/context` | What the web shell needs on load: the member's role, permissions, companies and enabled modules. |
 | `/api/v1/ws` | Live updates over a WebSocket. |
 
-Writes accept an `Idempotency-Key` header so a retried request is not applied twice. The OpenAPI description is [`backend/docs/swagger/swagger.json`](../backend/docs/swagger), and [`backend/docs/entity-schemas.json`](../backend/docs/entity-schemas.json) lists every entity's fields.
+Writes accept an `Idempotency-Key` header so a retried request is not applied twice. The answers are kept for a day in Redis, or in Postgres (`http_idempotency_keys`) without it. A `Payment` also accepts `idempotency_key` in its body, which records it once however late it is sent again. The OpenAPI description is [`backend/docs/swagger/swagger.json`](../backend/docs/swagger), and [`backend/docs/entity-schemas.json`](../backend/docs/entity-schemas.json) lists every entity's fields.
 
 ## Tenancy and row-level security
 

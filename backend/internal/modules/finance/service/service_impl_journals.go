@@ -135,7 +135,7 @@ func (s *DefaultService) Invoices() crud.Service {
 }
 
 func (s *DefaultService) Payments() crud.Service {
-	return s.payments
+	return keyedPayments{s.payments}
 }
 
 func (s *DefaultService) Budgets() crud.Service {

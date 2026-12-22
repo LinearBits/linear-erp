@@ -426,3 +426,23 @@ func purgeProcessedStripeEvents(ctx context.Context, db dbpkg.Pool) error {
 	}
 	return nil
 }
+
+// purgeExpiredIdempotencyKeys deletes the stored responses of keyed writes that
+// no longer replay. The middleware ignores them already; they hold response
+// bodies, so they do not stay.
+func purgeExpiredIdempotencyKeys(ctx context.Context, db dbpkg.Pool) error {
+	deleted, err := execBatchedDelete(ctx, db, "http_idempotency_keys", "expires_at < now()")
+	if err != nil {
+		logRetentionWarn(ctx, "job.retention.idempotency_key_purge_failed", err)
+		observability.RecordBackgroundJobFailure("retention_idempotency_keys")
+		return err
+	}
+	if deleted > 0 {
+		logging.InfraEvent(
+			ctx, slog.LevelInfo, "job.retention.idempotency_keys_purged",
+			slog.String("job_key", "retention"),
+			slog.Int64("deleted", deleted),
+		)
+	}
+	return nil
+}

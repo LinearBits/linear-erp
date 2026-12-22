@@ -65,7 +65,7 @@ The embedded runtime refuses to start without these.
 | `RLS_BYPASS_DB_MAX_CONNS` | `5` | Pool size for the bypass role. |
 | `DB_MAX_CONNS` | `50` | Pool size of the standalone server. When embedded, the ERP shares the host's pool, which `DATABASE_MAX_CONNS` sizes. |
 | `DB_STATEMENT_TIMEOUT_MS` | `30000` | Longest a statement may run on the pools the ERP opens itself. The host's shared pool has its own limit. |
-| `REDIS_URL` | none when embedded, `redis://localhost:6379` standalone | Shared cache, rate limits and idempotency records. |
+| `REDIS_URL` | none when embedded, `redis://localhost:6379` standalone | Shared cache, rate limits and idempotency records. Without it, idempotency records are kept in Postgres. |
 | `REDIS_REQUIRED` | `false` | `true` makes a missing Redis fatal. |
 
 The ERP uses the host's database. `ERP_DATABASE_URL` is retired, and the host does not start while it is set unless `ERP_ENABLED=false`.

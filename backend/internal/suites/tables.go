@@ -76,6 +76,7 @@ var tableOwners = map[string]string{
 	"document_locks":                               "system",
 	"document_sequences":                           "system",
 	"event_outbox":                                 "system",
+	"http_idempotency_keys":                        "system",
 	"event_outbox_dead":                            "system",
 	"event_outbox_deliveries":                      "system",
 	"tenant_erp_security":                          "system",

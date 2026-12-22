@@ -76,8 +76,8 @@ func (s redisIdempotencyStore) release(ctx context.Context, key string, pending 
 	return idempotencyReleaseScript.Run(ctx, s.rdb, []string{key}, pending).Err()
 }
 
-// memoryIdempotencyStore is the single-instance fallback used when Redis is not
-// configured (development and tests; production requires REDIS_URL).
+// memoryIdempotencyStore forgets its records on a restart: it serves only a
+// router built without Redis or a database.
 type memoryIdempotencyStore struct {
 	mu        sync.Mutex
 	entries   map[string]memoryIdempotencyEntry

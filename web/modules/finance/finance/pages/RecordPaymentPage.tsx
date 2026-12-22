@@ -34,6 +34,7 @@ import {
   type Mode,
 } from '../lib/paymentForm';
 import { LEDGER_CACHES } from '../lib/ledgerCaches';
+import { createPaymentAttempt } from '../lib/paymentAttempt';
 import { Notice } from '../ui/Notice';
 import { OpenDocumentSelect, openDocumentAmount } from '../ui/OpenDocumentSelect';
 import { useRetryKey } from '../ui/useRetryKey';
@@ -61,6 +62,7 @@ export default function RecordPaymentPage() {
   const errorId = useId();
   const formRef = useRef<HTMLFormElement>(null);
   const retry = useRetryKey();
+  const [attempt] = useState(createPaymentAttempt);
   // `?mode=&kind=&party=&invoice=&amount=` (from receivables and payables) fills the form in.
   const [params] = useSearchParams();
   const [mode, setMode] = useQueryParam<Mode>('mode', 'record', { allowed: MODE_VALUES });
@@ -175,8 +177,9 @@ export default function RecordPaymentPage() {
     setError(null);
     setFieldError(null);
     try {
-      const payment = await createEntity('Payment', payload, retry.keyFor(['record', payload]));
-      retry.settled();
+      const sent = attempt.payload(payload);
+      const payment = await createEntity('Payment', sent, attempt.headerKey(sent));
+      attempt.settle();
       setSaved(true);
       for (const prefix of PAYMENT_INVALIDATES) invalidateErpResources(prefix);
       // A supplier payment saved completed that an approval chain covers is kept pending for it.
@@ -190,6 +193,7 @@ export default function RecordPaymentPage() {
       );
       void navigate(erpModulePath('finance', 'payments'));
     } catch (err) {
+      attempt.settle(err);
       setError(err instanceof Error && err.message ? err.message : 'Could not record the payment.');
     } finally {
       setSaving(false);

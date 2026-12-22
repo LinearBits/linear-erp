@@ -84,6 +84,7 @@ func addRetentionFailure(result retentionRunResult, name string, err error) rete
 //   - Audit log retention: hard-deletes audit_logs older than AuditRetentionDays
 //   - Deleted documents: hard-deletes documents soft-deleted more than FileRetentionDays ago
 //   - Document locks: deletes locks that expired more than a day ago
+//   - Idempotency keys: deletes the stored answers of keyed writes once they expire
 //   - Soft-delete cleanup: hard-deletes rows with deleted_at older than SoftDeleteRetentionDays
 //   - Workflow run history: each company's finished runs older than its own
 //     window (Settings > Workflow); a company without one keeps every run
@@ -150,6 +151,9 @@ func StartRetentionJobs(ctx context.Context, db dbpkg.Pool, cfg RetentionConfig,
 				}},
 				{name: "stripe_events", run: func() error {
 					return purgeProcessedStripeEvents(lockCtx, db)
+				}},
+				{name: "idempotency_keys", run: func() error {
+					return purgeExpiredIdempotencyKeys(lockCtx, db)
 				}},
 			}
 			for _, extra := range cfg.ExtraSubjobs {

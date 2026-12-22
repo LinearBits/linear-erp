@@ -82,6 +82,7 @@ func wireApplicationHTTPRouter(
 		moduleRegistry:       moduleRegistry,
 		queries:              queries,
 		rdb:                  rdb,
+		dbPool:               dbPool,
 		functionRateLimitRPM: mergeFunctionRateLimits(defaultExpensiveFunctionLimits(), cfg.FunctionRateLimitRPM),
 		pluginsHandler: newPluginsHandler(services.Plugins, services.PluginEnabled, dbPool, rdb, pluginkit.AuthorizationFromRegistry(services.ServiceRegistry)).
 			withEventBus(eventBus).
