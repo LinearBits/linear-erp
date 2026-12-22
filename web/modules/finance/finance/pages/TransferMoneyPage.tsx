@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeftRight } from 'lucide-react';
+import { ArrowLeftRightIcon } from 'lucide-react';
 import { useErpCompany, useErpCurrency } from '@erp/hooks/useErpSession';
 import { ErpPage, ErpPanel } from '@erp/components/ErpPage';
 import { financePath, reconciliationReturnPath } from '../lib/links';
@@ -35,7 +35,7 @@ export default function TransferMoneyPage() {
 
   return (
     <ErpPage
-      icon={ArrowLeftRight}
+      icon={ArrowLeftRightIcon}
       eyebrow="Finance"
       title="Transfer money"
       description="Move money between your own accounts: cash taken to the bank, one bank to another, or a company card paid off."

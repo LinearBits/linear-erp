@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ReceiptText } from 'lucide-react';
+import { ReceiptTextIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, SkeletonText, TextArea, TextInput } from '@linearbits/sdk/ui';
 import { dayMediumLabel, localIsoDay } from '@erp/kit/days';
 import { currencyMinorUnits, formatMoney } from '@erp/kit/format';
@@ -62,7 +62,7 @@ export default function SupplierCreditPage() {
 
   return (
     <ErpPage
-      icon={ReceiptText}
+      icon={ReceiptTextIcon}
       eyebrow="Finance"
       title="Enter a supplier credit note"
       description="For a price correction, a rebate or a charge taken back. Goods you send back get their credit note from Return to supplier."

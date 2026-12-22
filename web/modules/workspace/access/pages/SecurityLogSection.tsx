@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ScrollText } from 'lucide-react';
+import { ScrollTextIcon } from 'lucide-react';
 import { Chip, chromeText, cn, Field, INPUT_CLS, useToast } from '@linearbits/sdk/ui';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { LoadFailed } from '@erp/components/HubParts';
@@ -44,7 +44,7 @@ export function LogRetentionSection({ canEdit }: { readonly canEdit: boolean }) 
   return (
     <SettingsSection
       title="Audit log"
-      icon={ScrollText}
+      icon={ScrollTextIcon}
       description="How long the record of who changed what is kept. Nobody can edit or delete an entry; it goes only when it is older than this."
       badge={
         current && (

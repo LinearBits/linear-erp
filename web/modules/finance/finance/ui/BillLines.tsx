@@ -1,4 +1,4 @@
-import { Plus, Trash2 } from 'lucide-react';
+import { PlusIcon, Trash2Icon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, INPUT_CLS, TextInput } from '@linearbits/sdk/ui';
 import {
   GENERAL_EXPENSE,
@@ -47,7 +47,7 @@ export function BillLines({
                 </Field>
                 <Btn
                   aria-label={`Remove line ${index + 1}`}
-                  icon={<Trash2 />}
+                  icon={<Trash2Icon />}
                   onClick={() => onChange(lines.filter((_, i) => i !== index))}
                 />
               </div>
@@ -118,7 +118,7 @@ export function BillLines({
         {note && ` ${note}`}
       </p>
       <div>
-        <Btn icon={<Plus />} onClick={() => onChange([...lines, EMPTY_LINE])}>
+        <Btn icon={<PlusIcon />} onClick={() => onChange([...lines, EMPTY_LINE])}>
           Add a line
         </Btn>
       </div>

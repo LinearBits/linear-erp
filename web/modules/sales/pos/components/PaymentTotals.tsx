@@ -1,4 +1,4 @@
-import { X } from 'lucide-react';
+import { XIcon } from 'lucide-react';
 import { Btn, chromeText, cn } from '@linearbits/sdk/ui';
 import { tenderLines, type TenderEntry, type TenderSummary } from '../lib/tender';
 import { METHOD_ICON } from './PaymentParts';
@@ -66,7 +66,7 @@ export function PaymentList({
               size="xs"
               variant="quiet"
               aria-label={`Remove ${label}`}
-              icon={<X className="size-3" />}
+              icon={<XIcon className="size-3" />}
               disabled={busy}
               onClick={() => onRemove(entry.id)}
             />

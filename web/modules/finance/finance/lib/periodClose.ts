@@ -351,7 +351,6 @@ export function closeChecklist(input: CloseInputs): CloseCheck[] {
     );
   }
 
-
   if (period.end && period.end >= input.today) {
     checks.unshift({
       key: 'ended',

@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRightIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, TextInput, useToast } from '@linearbits/sdk/ui';
 import { formatMoney } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
@@ -232,7 +232,7 @@ export function TransferForm({
                 {formatMoney(totals.leaves, currencies.from)}
               </strong>
             </span>
-            <ArrowRight className="size-3.5 text-ink3" aria-hidden="true" />
+            <ArrowRightIcon className="size-3.5 text-ink3" aria-hidden="true" />
             <span>
               {accountLabel(to)} receives{' '}
               <strong className="erp-num text-ink">

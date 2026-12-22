@@ -333,4 +333,3 @@ func (s *DefaultService) auditTaxReport(ctx context.Context, resolved tenant.Res
 	logging.LogAuditTrail(ctx, "finance.tax_report."+action, taxReportEntity, id, action, slog.String("company_id", resolved.CompanyID))
 	return s.recordAudit(ctx, resolved.TenantID, resolved.CompanyID, taxReportEntity, id, action, fields)
 }
-

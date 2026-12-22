@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   BadgeCheck,
-  Banknote,
+  BanknoteIcon,
   CalendarClock,
   FilePlus2,
   FileSpreadsheet,
@@ -334,7 +334,7 @@ export default function TaxCompliancePage() {
               value={formatCount(summary.awaitingAcceptance)}
             />
             <StatTile
-              icon={Banknote}
+              icon={BanknoteIcon}
               label="Tax to pay"
               value={filed.data ? money(dueTotals.toPay) : filed.error ? '—' : '…'}
               tone={dueTotals.overdue > 0 ? 'bad' : dueTotals.toPay > 0 ? 'warn' : 'neutral'}

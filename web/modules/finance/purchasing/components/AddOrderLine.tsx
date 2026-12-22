@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Plus } from 'lucide-react';
+import { PlusIcon } from 'lucide-react';
 import { Btn, cn, Field, INPUT_CLS, TextInput } from '@linearbits/sdk/ui';
 import { RefPicker } from '@erp/components/RefPicker';
 import { collectPages } from '@erp/kit/collectPages';
@@ -134,7 +134,7 @@ export function AddOrderLine({
           <ListPriceNote listed={listed} typed={typed} onUse={() => setTyped(null)} />
         </div>
       )}
-      <Btn type="submit" size="sm" icon={<Plus className="size-4" />} disabled={busy || !ready}>
+      <Btn type="submit" size="sm" icon={<PlusIcon className="size-4" />} disabled={busy || !ready}>
         {adding ? 'Adding…' : 'Add line'}
       </Btn>
     </form>

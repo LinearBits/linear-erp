@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { Boxes, History } from 'lucide-react';
+import { BoxesIcon, HistoryIcon } from 'lucide-react';
 import { Chip, chromeText, cn, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { dayMediumLabel, localIsoDay } from '@erp/kit/days';
@@ -114,7 +114,7 @@ export function BatchTraceView({ batchId }: { readonly batchId: string }) {
         className="erp-band flex flex-wrap items-center gap-3 rounded-[var(--radius)] border p-[var(--erp-panel-pad,0.75rem)]"
       >
         <span aria-hidden="true" className="erp-chip erp-chip--solid size-10">
-          <Boxes className="size-5" />
+          <BoxesIcon className="size-5" />
         </span>
         <div className="min-w-0 flex-1">
           <p className={cn(chromeText.sm, 'font-mono font-semibold text-ink')}>
@@ -211,7 +211,7 @@ export function BatchTraceView({ batchId }: { readonly batchId: string }) {
             rows={rows}
             rowKey={(m) => m.movement_id}
             empty={{
-              icon: <History />,
+              icon: <HistoryIcon />,
               title:
                 show === 'customers'
                   ? 'No customer has received this batch'

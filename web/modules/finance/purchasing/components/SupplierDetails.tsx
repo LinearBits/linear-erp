@@ -1,4 +1,4 @@
-import { Landmark, MapPin } from 'lucide-react';
+import { LandmarkIcon, MapPinIcon } from 'lucide-react';
 import { chromeText, cn, EmptyState } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { str } from '@erp/kit/supplyStock';
@@ -32,10 +32,10 @@ export function SupplierTaxDetails({ vendor }: { readonly vendor: ErpRecord }) {
     ] as const
   ).filter(([, value]) => value);
   return (
-    <ErpSection title="Tax and address" icon={MapPin} level={3} flush padded>
+    <ErpSection title="Tax and address" icon={MapPinIcon} level={3} flush padded>
       {rows.length === 0 && treatment === 'standard' ? (
         <EmptyState
-          icon={<MapPin />}
+          icon={<MapPinIcon />}
           title="No tax number or address"
           hint="Add them to the supplier so orders and bills carry them."
         />
@@ -59,10 +59,10 @@ export function SupplierBankDetails({ vendor }: { readonly vendor: ErpRecord }) 
     ] as const
   ).filter(([, value]) => value);
   return (
-    <ErpSection title="Bank details" icon={Landmark} level={3} flush padded>
+    <ErpSection title="Bank details" icon={LandmarkIcon} level={3} flush padded>
       {rows.length === 0 ? (
         <EmptyState
-          icon={<Landmark />}
+          icon={<LandmarkIcon />}
           title="No bank details"
           hint="Add the account you pay this supplier to."
         />

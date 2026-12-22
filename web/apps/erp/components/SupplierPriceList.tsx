@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { BadgeDollarSign } from 'lucide-react';
+import { BadgeDollarSignIcon } from 'lucide-react';
 import { Chip, chromeText, cn, EmptyState, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { dayMediumLabel, localIsoDay } from '@erp/kit/days';
@@ -93,7 +93,7 @@ export function SupplierPriceList({
   return (
     <ErpSection
       title={side === 'supplier' ? 'Price list' : 'Supplier prices'}
-      icon={BadgeDollarSign}
+      icon={BadgeDollarSignIcon}
       count={read.data ? prices.length : undefined}
       description={
         side === 'supplier'
@@ -132,7 +132,7 @@ export function SupplierPriceList({
         </div>
       ) : prices.length === 0 ? (
         <EmptyState
-          icon={<BadgeDollarSign />}
+          icon={<BadgeDollarSignIcon />}
           title="No prices yet"
           hint={
             side === 'supplier'

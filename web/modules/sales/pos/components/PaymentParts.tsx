@@ -4,11 +4,11 @@ import {
   CheckCircle2,
   CreditCard,
   Gift,
-  Landmark,
-  NotebookPen,
+  LandmarkIcon,
+  NotebookPenIcon,
   Repeat,
-  ScrollText,
-  Smartphone,
+  ScrollTextIcon,
+  SmartphoneIcon,
   Sparkles,
   Wallet,
 } from 'lucide-react';
@@ -38,10 +38,10 @@ export const METHOD_ICON: Readonly<Record<Method, ReactNode>> = {
   loyalty: <Sparkles className="size-3.5" />,
   store_credit: <Wallet className="size-3.5" />,
   exchange_credit: <Repeat className="size-3.5" />,
-  mobile_payment: <Smartphone className="size-3.5" />,
-  bank_transfer: <Landmark className="size-3.5" />,
-  check: <ScrollText className="size-3.5" />,
-  account_credit: <NotebookPen className="size-3.5" />,
+  mobile_payment: <SmartphoneIcon className="size-3.5" />,
+  bank_transfer: <LandmarkIcon className="size-3.5" />,
+  check: <ScrollTextIcon className="size-3.5" />,
+  account_credit: <NotebookPenIcon className="size-3.5" />,
 };
 
 export type TipSelection = 0 | 10 | 15 | 20 | 'custom';

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Boxes } from 'lucide-react';
+import { BoxesIcon } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { dayMediumLabel } from '@erp/kit/days';
@@ -101,7 +101,7 @@ export default function BatchTracePage() {
 
   return (
     <ErpPage
-      icon={Boxes}
+      icon={BoxesIcon}
       eyebrow="Inventory"
       title="Trace a batch"
       description="Find a batch by its number and see which supplier sent it, where it is now, and which customers received it."
@@ -145,7 +145,7 @@ export default function BatchTracePage() {
               </div>
             ) : recent.data.items.length === 0 ? (
               <EmptyState
-                icon={<Boxes />}
+                icon={<BoxesIcon />}
                 title="No batches yet"
                 hint="Products that track batches record them when goods are received."
               />
@@ -163,7 +163,7 @@ export default function BatchTracePage() {
           <Skeleton className="h-40" ariaLabel="Looking the batch up" />
         ) : matches.length === 0 ? (
           <EmptyState
-            icon={<Boxes />}
+            icon={<BoxesIcon />}
             title={`No batch has the number ${query}`}
             hint="Batch numbers match exactly; check the characters, or find it in the batches list."
             action={
