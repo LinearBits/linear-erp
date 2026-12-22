@@ -45,8 +45,18 @@ describe('loadReorder', () => {
       }
       return { items: [], total: 0, hasMore: false };
     });
+    mocks.callErpFunction.mockImplementation(async (name: string) =>
+      name === 'getSupplierPrices'
+        ? { prices: [{ unit_price: 2.5, currency: 'USD', min_quantity: 0, lead_time_days: 9 }] }
+        : {
+            count: 3,
+            items: [{ product_id: 'mug', name: 'Mug', sku: 'M', on_hand: 1, threshold: 10 }],
+          },
+    );
     const data = await loadReorder(new AbortController().signal);
     expect(data.suggestions[0]?.onOrder).toBe(4);
+    // The supplier's own price and delivery time, not the product's.
+    expect(data.suggestions[0]).toMatchObject({ unitCost: 2.5, listed: true, leadTimeDays: 9 });
     // Lines are never read product-first, where old orders crowd out open ones.
     const lineReads = mocks.listEntities.mock.calls.filter(([e]) => e === 'PurchaseOrderItem');
     expect(lineReads.every(([, q]) => (q as Query).filter?.['purchase_order_id'])).toBe(true);

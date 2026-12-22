@@ -10,10 +10,10 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
-// carriedTax is the tax a credited invoice line charged: a sales credit note
+// carriedTax is the tax a credited invoice line charged: a credit note
 // line that names the line it credits gives back tax at that rate and split
-// over the same rules, whatever the product's rate or the customer's
-// exemption is now, so crediting an invoice in full reverses exactly the tax
+// over the same rules, whatever the product's rate or the party's
+// tax treatment is now, so crediting an invoice in full reverses exactly the tax
 // it charged.
 type carriedTax struct {
 	rate  float64

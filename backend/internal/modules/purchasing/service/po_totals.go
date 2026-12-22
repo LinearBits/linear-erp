@@ -13,6 +13,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/taxsettings"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -93,6 +94,8 @@ type purchaseOrderHooks struct {
 	// catalog supplies each line's product (or variant) tax settings, so an
 	// exempt or own-rate product is taxed as on sales documents.
 	catalog plugincaps.CatalogLookupPort
+	// vendors has the suppliers' price lists.
+	vendors pluginkit.Port[plugincaps.VendorLookupPort]
 	// number allocates the next order number of the company.
 	number func(ctx context.Context, tenantID, companyID string) (string, error)
 }
@@ -212,6 +215,10 @@ func (h purchaseOrderHooks) normalizeOrderUpdate(ctx context.Context, id string,
 			return apperr.Validation("currency cannot change after lines are added to a purchase order")
 		}
 	}
+	// Another supplier may charge tax differently.
+	if _, moved := firstChangedField(patch, stored, []string{"supplier_id"}); moved {
+		touchesTotals = true
+	}
 	if !touchesTotals {
 		return nil
 	}
@@ -326,10 +333,17 @@ func (h purchaseOrderHooks) pricesIncludeTax(ctx context.Context, po map[string]
 }
 
 // purchaseOrderTax is the tax engine's total for the order's lines, added on
-// top of them or, when pricesIncludeTax, backed out of them. A missing engine
-// or empty order is zero: a client's tax_total is never trusted.
+// top of them or, when pricesIncludeTax, backed out of them. A missing engine,
+// an empty order or a supplier that charges no tax is zero: a client's tax_total is never trusted.
 func (h purchaseOrderHooks) purchaseOrderTax(ctx context.Context, po map[string]any, items []map[string]any, decimals int, pricesIncludeTax bool) (float64, []float64, error) {
 	if h.tax == nil || len(items) == 0 {
+		return 0, make([]float64, len(items)), nil
+	}
+	exempt, err := docpricing.SupplierTaxExempt(ctx, h.port, conv.AsString(po["supplier_id"]))
+	if err != nil {
+		return 0, nil, err
+	}
+	if exempt {
 		return 0, make([]float64, len(items)), nil
 	}
 	// The header discount is shared across the lines by their net value
@@ -340,7 +354,6 @@ func (h purchaseOrderHooks) purchaseOrderTax(ctx context.Context, po map[string]
 	}
 	taxable := docpricing.DiscountedNets(nets, money.ToMinor(conv.ToFloat64(po["discount_total"]), decimals), decimals)
 	var taxes []plugincaps.LineTax
-	var err error
 	if h.catalog != nil {
 		lines := make([]docpricing.Line, len(items))
 		for i, item := range items {

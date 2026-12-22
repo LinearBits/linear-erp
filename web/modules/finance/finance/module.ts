@@ -38,6 +38,7 @@ import {
   taxEntriesSurface,
   taxReturnsSurface,
 } from './setupSurfaces';
+import { supplierCreditsSurface } from './supplierCreditsSurface';
 
 /** Finance (linear-erp `domains/finance`; backend plugin `finance`, module code `accounting`). */
 export default defineModule({
@@ -92,6 +93,14 @@ export default defineModule({
       permission: 'invoice:create',
       icon: FileScan,
       load: () => import('./pages/ReadBillPage'),
+    },
+    {
+      path: 'supplier-credit',
+      title: 'Enter a supplier credit note',
+      permission: 'invoice:create',
+      icon: ReceiptText,
+      nav: false,
+      load: () => import('./pages/SupplierCreditPage'),
     },
     {
       path: 'bill-matching',
@@ -272,6 +281,7 @@ export default defineModule({
     signOffsSurface,
     bankRulesSurface,
     billsSurface,
+    supplierCreditsSurface,
     expensesSurface,
     costCentersSurface,
     currenciesSurface,

@@ -103,10 +103,11 @@ var payAmountFields = []string{
 // log never keeps. Audit rows are read by roles that may not see pay
 // (supervisors, stock managers), and nothing scrubs them per reader, so the
 // log records that the field changed, when and by whom, and not the value:
-// an employee's pay, bank and government-id fields, and the amounts of the
-// payroll records.
+// an employee's pay, bank and government-id fields, a supplier's bank details,
+// and the amounts of the payroll records.
 var privateFieldsByEntity = map[string]map[string]bool{
 	"employee":                fieldSet(entitypolicy.EmployeeCompensationFields),
+	"vendor":                  fieldSet(entitypolicy.VendorBankFields),
 	"salarycomponent":         fieldSet(payAmountFields),
 	"employeesalarycomponent": fieldSet(payAmountFields),
 	"payslip":                 fieldSet(payAmountFields),

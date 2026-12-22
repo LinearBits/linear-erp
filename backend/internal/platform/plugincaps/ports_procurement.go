@@ -43,6 +43,21 @@ type PurchasingLookupPort interface {
 // vendors.lookup
 // ---------------------------------------------------------------------------
 
+// How a supplier charges tax (vendors.tax_treatment). A supplier that is
+// exempt or not registered for tax charges none, so its bills claim no input
+// tax.
+const (
+	VendorTaxStandard      = "standard"
+	VendorTaxExempt        = "exempt"
+	VendorTaxNotRegistered = "not_registered"
+)
+
+// VendorChargesTax reports whether bills from a supplier with this
+// tax_treatment carry tax. A record without one is standard.
+func VendorChargesTax(treatment string) bool {
+	return treatment != VendorTaxExempt && treatment != VendorTaxNotRegistered
+}
+
 // VendorInfo is essential vendor data for procurement workflows.
 type VendorInfo struct {
 	VendorID string `json:"vendor_id"`
@@ -57,6 +72,29 @@ type VendorInfo struct {
 // module. A document's supplier_id is a vendors.id.
 type VendorLookupPort interface {
 	GetVendor(ctx context.Context, vendorID string) (*VendorInfo, error)
+	// SupplierPrices answers each query with the price on the supplier's list
+	// (VendorItem) that applies, or nil when the list has none.
+	SupplierPrices(ctx context.Context, queries []SupplierPriceQuery) ([]*SupplierPrice, error)
+}
+
+// SupplierPriceQuery asks what a supplier charges for a quantity of an item,
+// in one currency, on a day (YYYY-MM-DD).
+type SupplierPriceQuery struct {
+	VendorID, ProductID, VariantID string
+	Quantity                       float64
+	Currency, Day                  string
+}
+
+// SupplierPrice is a price on a supplier's list, for one unit.
+type SupplierPrice struct {
+	ID          string  `json:"id"`
+	SupplierSKU string  `json:"supplier_sku,omitempty"`
+	UnitPrice   float64 `json:"unit_price"`
+	Currency    string  `json:"currency"`
+	// MinQuantity is the quantity the price starts at.
+	MinQuantity  float64 `json:"min_quantity"`
+	LeadTimeDays int     `json:"lead_time_days,omitempty"`
+	ValidTo      string  `json:"valid_to,omitempty"`
 }
 
 // ---------------------------------------------------------------------------

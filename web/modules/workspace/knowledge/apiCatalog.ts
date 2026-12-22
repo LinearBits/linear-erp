@@ -491,6 +491,7 @@ export const API_ENTITIES: readonly string[] = [
   'usersession',
   'vendor',
   'vendorcontract',
+  'vendoritem',
   'vendorquotation',
   'warehouse',
   'webhook',

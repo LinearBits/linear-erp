@@ -16,6 +16,7 @@ import { LoadFailed } from '@erp/components/HubParts';
 import { ErpGrid, ErpStack, SplitView } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { RefundCreditSheet, useRefundableCredit } from '@erp/components/RefundCreditSheet';
+import { SupplierPriceList } from '@erp/components/SupplierPriceList';
 import { BackLink, PanelLink } from '../components/parts';
 import { SupplierKpis } from '../components/SupplierKpis';
 import { SupplierOrders } from '../components/SupplierOrders';
@@ -25,6 +26,7 @@ import {
   SupplierNotes,
   type OpenItem,
 } from '../components/SupplierInspector';
+import { SupplierBankDetails, SupplierTaxDetails } from '../components/SupplierDetails';
 import { MonthlySpend, SupplierBand, SupplierDeliveries } from '../components/SupplierPanels';
 import { contractState, spendByMonth } from '../lib/procurement';
 
@@ -44,6 +46,7 @@ export default function SupplierOverviewPage() {
   const enabled = useErpBootstrap().data?.enabledModules;
   const today = localIsoDay();
   const canSeeContracts = can('vendorcontracts:view');
+  const canSeeBank = can('vendorbank:view');
 
   const vendor = useErpResource(id ? `entity:Vendor:detail:${id}` : null, async (signal) => {
     const page = await listEntities('Vendor', {
@@ -62,6 +65,13 @@ export default function SupplierOverviewPage() {
         'status',
         'description',
         'created_at',
+        'tax_id',
+        'tax_treatment',
+        'registration_number',
+        'address',
+        'city',
+        'country',
+        ...(canSeeBank ? ['bank_name', 'bank_account_number', 'iban', 'swift'] : []),
       ],
       signal,
     });
@@ -209,7 +219,6 @@ export default function SupplierOverviewPage() {
   const currency = str(v['currency']) || companyCurrency;
   const ordersError = orders.data ? null : orders.error;
   const notes = str(v['description']);
-  const hasInspector = canSeeBills || canSeeContracts || Boolean(notes);
 
   const main = (
     <ErpStack>
@@ -223,6 +232,7 @@ export default function SupplierOverviewPage() {
         today={today}
         currency={currency}
       />
+      <SupplierPriceList side="supplier" id={id} />
       <ErpGrid min="20rem" fit align="start">
         <MonthlySpend
           months={months}
@@ -294,51 +304,49 @@ export default function SupplierOverviewPage() {
           contractStates={canSeeContracts && contractRows ? contractStates : undefined}
         />
 
-        {hasInspector ? (
-          <SplitView
-            inspectorTitle="Account and terms"
-            inspector={
-              <>
-                {canSeeBills && (
-                  <OpenBills
-                    items={openItems.data ? (openItems.data.items ?? []) : undefined}
-                    error={openItems.error}
-                    onRetry={openItems.reload}
-                    today={today}
-                    currency={companyCurrency}
-                    action={
-                      canRefund && hasRefundableCredit(refundable.data) ? (
-                        <Btn
-                          size="sm"
-                          variant="ghost"
-                          icon={<HandCoins className="size-3.5" />}
-                          onClick={() => setRefunding(true)}
-                        >
-                          Refund credit
-                        </Btn>
-                      ) : undefined
-                    }
-                  />
-                )}
-                {canSeeContracts && (
-                  <SupplierContracts
-                    contracts={contractRows}
-                    states={contractStates}
-                    error={contracts.error}
-                    onRetry={contracts.reload}
-                    currency={currency}
-                    canCreate={can('vendorcontracts:create')}
-                  />
-                )}
-                {notes && <SupplierNotes text={notes} />}
-              </>
-            }
-          >
-            {main}
-          </SplitView>
-        ) : (
-          main
-        )}
+        <SplitView
+          inspectorTitle="Account and terms"
+          inspector={
+            <>
+              {canSeeBills && (
+                <OpenBills
+                  items={openItems.data ? (openItems.data.items ?? []) : undefined}
+                  error={openItems.error}
+                  onRetry={openItems.reload}
+                  today={today}
+                  currency={companyCurrency}
+                  action={
+                    canRefund && hasRefundableCredit(refundable.data) ? (
+                      <Btn
+                        size="sm"
+                        variant="ghost"
+                        icon={<HandCoins className="size-3.5" />}
+                        onClick={() => setRefunding(true)}
+                      >
+                        Refund credit
+                      </Btn>
+                    ) : undefined
+                  }
+                />
+              )}
+              {canSeeContracts && (
+                <SupplierContracts
+                  contracts={contractRows}
+                  states={contractStates}
+                  error={contracts.error}
+                  onRetry={contracts.reload}
+                  currency={currency}
+                  canCreate={can('vendorcontracts:create')}
+                />
+              )}
+              <SupplierTaxDetails vendor={v} />
+              {canSeeBank && <SupplierBankDetails vendor={v} />}
+              {notes && <SupplierNotes text={notes} />}
+            </>
+          }
+        >
+          {main}
+        </SplitView>
       </ErpStack>
       {refunding && refundable.data && (
         <RefundCreditSheet

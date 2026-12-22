@@ -308,3 +308,37 @@ func TestRenderDocument_PurchaseOrderDiscountAddsUp(t *testing.T) {
 		t.Fatalf("purchase order prints the discounted subtotal as the subtotal:\n%s", got.HTML)
 	}
 }
+
+// A printed purchase order carries both parties' tax numbers and the delivery
+// address, and never the supplier's bank details.
+func TestRenderDocument_PurchaseOrderNamesTaxNumbersAndDelivery(t *testing.T) {
+	repo, svc := newRenderFixture(t)
+	repo.Seed("Vendor", map[string]any{
+		"id": "v-1", "tenant_id": "t1", "company_id": "c1", "name": "Delta Foods", "address": "9 Factory Road", "city": "Giza", "country": "Egypt",
+		"tax_id": "444-555", "registration_number": "CR 9", "iban": "EG380019000500000000263180002",
+	})
+	repo.Seed("PurchaseOrder", map[string]any{
+		"id": "po-1", "tenant_id": "t1", "company_id": "c1", "order_number": "PO-1", "supplier_id": "v-1", "currency": "EGP", "status": "approved",
+		"shipping_address": map[string]any{"address": "Gate 4, North warehouse"},
+	})
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "u1", Role: "admin"})
+	got, err := svc.RenderDocument(ctx, types.RenderDocumentRequest{Category: "purchase_order", EntityID: "po-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Tax ID: 123-456", "Tax ID: 444-555", "Reg. No: CR 9", "9 Factory Road", "Giza, Egypt", "Deliver to", "Gate 4, North warehouse"} {
+		if !strings.Contains(got.HTML, want) {
+			t.Errorf("purchase order lacks %q:\n%s", want, got.HTML)
+		}
+	}
+	if strings.Contains(got.HTML, "EG38") {
+		t.Error("the purchase order prints the supplier's IBAN")
+	}
+	invoice, err := svc.RenderDocument(ctx, types.RenderDocumentRequest{Category: "invoice", EntityID: "inv-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(invoice.HTML, "Deliver to") {
+		t.Error("an invoice prints a delivery address")
+	}
+}

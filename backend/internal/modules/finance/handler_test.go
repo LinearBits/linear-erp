@@ -147,6 +147,12 @@ func (m *mockFinanceService) ReimburseExpense(ctx context.Context, req financety
 func (m *mockFinanceService) RecordPettyCashExpense(context.Context, financetypes.RecordPettyCashExpenseRequest) (map[string]any, error) {
 	return map[string]any{}, nil
 }
+func (m *mockFinanceService) CreateSupplierCreditNote(context.Context, financetypes.SupplierCreditNoteRequest) (*financetypes.SupplierCreditNoteResult, error) {
+	return nil, nil
+}
+func (m *mockFinanceService) PreviewSupplierCreditNote(context.Context, financetypes.PreviewSupplierCreditNoteRequest) (*financetypes.SupplierCreditPreview, error) {
+	return nil, nil
+}
 func (m *mockFinanceService) RecordPaidExpense(context.Context, financetypes.RecordPaidExpenseRequest) (map[string]any, error) {
 	return map[string]any{}, nil
 }

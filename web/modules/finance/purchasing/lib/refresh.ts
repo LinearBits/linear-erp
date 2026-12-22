@@ -4,6 +4,7 @@ const PURCHASING_PREFIXES = [
   'entity:PurchaseOrder',
   'entity:RFQ:',
   'entity:VendorQuotation:',
+  'entity:VendorItem:',
   'purchasing:',
 ];
 

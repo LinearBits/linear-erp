@@ -354,6 +354,10 @@ func TestReceivingHTTPFlow(t *testing.T) {
 			noteType != "purchase_credit_note" || credited != secondBill {
 			t.Fatalf("credit note %s: %s crediting %s (%v)", creditID, noteType, credited, err)
 		}
+		var creditedLine string
+		if err := db.QueryRow(ctx, `SELECT COALESCE(items->0->>'credited_invoice_line', '') FROM invoices WHERE id = $1`, creditID).Scan(&creditedLine); err != nil || creditedLine != "0" {
+			t.Fatalf("the credit note's line credits bill line %q (%v), want 0", creditedLine, err)
+		}
 		if status, _, total := billOf(creditID); status != "draft" || total != 5 {
 			t.Fatalf("credit note: %s, %v", status, total)
 		}

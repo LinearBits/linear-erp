@@ -41,6 +41,7 @@ const LINKS: CloseInputs['links'] = {
   journals: '/j',
   saleJournals: '/s',
   expenses: '/e',
+  supplierCredits: '/c',
   trialBalance: '/t',
   subledger: '/r',
   depreciation: '/d',
@@ -74,6 +75,7 @@ describe('fiscal period close', () => {
       pendingSaleJournals: 1,
       pendingExpenses: 1,
       unpaidExpenses: 3,
+      draftSupplierCredits: 2,
       trialBalanced: false,
       trialDifference: -12.5,
       subledgerBalanced: false,
@@ -85,6 +87,7 @@ describe('fiscal period close', () => {
       ['journals', 'warn'],
       ['sale-journals', 'bad'],
       ['expenses', 'warn'],
+      ['supplier-credits', 'warn'],
       ['trial', 'bad'],
       ['subledger', 'warn'],
       ['depreciation', 'warn'],
@@ -94,7 +97,7 @@ describe('fiscal period close', () => {
     expect(checks.find((c) => c.key === 'depreciation')?.detail).toContain(
       'Run depreciation for 2026-10',
     );
-    expect(closeSummary(checks)).toEqual({ done: 0, total: 7, blockers: 2, warnings: 4 });
+    expect(closeSummary(checks)).toEqual({ done: 0, total: 8, blockers: 2, warnings: 5 });
   });
 
   it('passes a clean period and leaves out what it could not read', () => {

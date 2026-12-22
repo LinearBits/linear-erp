@@ -19,6 +19,7 @@ import { RefPicker } from '@erp/components/RefPicker';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { erpModulePath } from '@erp/erpPaths';
 import { useErpCurrency } from '@erp/hooks/useErpSession';
+import { DeliveryAddress } from '../components/DeliveryAddress';
 import { DraftLines } from '../components/DraftLines';
 import { DraftReview } from '../components/DraftReview';
 import { useDraftLines } from '../components/useDraftLines';
@@ -36,11 +37,10 @@ export default function NewPurchaseOrderPage() {
   const base = useErpCurrency();
   const [id] = useState(() => crypto.randomUUID());
   const [supplier, setSupplier] = useState('');
-  const draft = useDraftLines('purchase');
-  const { lines } = draft;
   const [expected, setExpected] = useState('');
   /** null follows the supplier's own terms. */
   const [terms, setTerms] = useState<string | null>(null);
+  const [deliverTo, setDeliverTo] = useState('');
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -48,6 +48,8 @@ export default function NewPurchaseOrderPage() {
     getEntity('Vendor', supplier, signal),
   );
   const currency = String(vendor.data?.['currency'] || base || '');
+  const draft = useDraftLines('purchase', { supplier: vendor.data ? supplier : '', currency });
+  const { lines } = draft;
   const supplierTerms = String(vendor.data?.['payment_terms'] ?? '');
   const termsValue =
     terms ?? (PAYMENT_TERMS.some((t) => t.value === supplierTerms) ? supplierTerms : '');
@@ -57,8 +59,9 @@ export default function NewPurchaseOrderPage() {
       supplier ||
       expected ||
       terms !== null ||
+      deliverTo.trim() ||
       notes.trim() ||
-      lines.some((line) => line.product || line.price || line.quantity !== '1'),
+      lines.some((line) => line.product || line.typed || line.quantity !== '1'),
     ),
   );
   async function submit(event: FormEvent) {
@@ -72,6 +75,7 @@ export default function NewPurchaseOrderPage() {
         currency,
         ...(expected ? { expected_at: expected } : {}),
         ...(termsValue ? { payment_terms: termsValue } : {}),
+        ...(deliverTo.trim() ? { shipping_address: { address: deliverTo.trim() } } : {}),
         ...(notes.trim() ? { notes: notes.trim() } : {}),
         items: lines.map((line) => ({
           product_id: line.product,
@@ -177,6 +181,7 @@ export default function NewPurchaseOrderPage() {
                     </select>
                   </Field>
                 </div>
+                <DeliveryAddress value={deliverTo} onChange={setDeliverTo} />
                 <div className="flex flex-col gap-1.5">
                   <Field label="Notes for the supplier">
                     <TextArea

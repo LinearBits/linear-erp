@@ -27,7 +27,8 @@ const MaxLines = 500
 // Line is what a document line says about its price. Discount is a fixed
 // amount, or a percentage of the line when DiscountType is "percent". A line
 // without a product (a service described in words) pays the company's
-// general tax.
+// general tax. TaxRate is the rate the document states for the line (0 charges
+// none), over its product's; nil when it states none.
 type Line struct {
 	ProductID    string
 	VariantID    string
@@ -35,12 +36,14 @@ type Line struct {
 	UnitPrice    float64
 	Discount     float64
 	DiscountType string
+	TaxRate      *float64
 }
 
 // Pricing is how a document is priced: in a currency with Decimals minor
 // units, with or without tax in its prices. A TaxExempt document (its
-// customer is tax exempt) taxes no line: every line is priced as an exempt
-// product is, so with tax-inclusive prices the customer pays the price asked.
+// customer is tax exempt, or its supplier charges none) taxes no line: every
+// line is priced as an exempt product is, so with tax-inclusive prices the
+// price asked is the price paid.
 type Pricing struct {
 	Decimals         int
 	PricesIncludeTax bool
@@ -78,6 +81,23 @@ func CustomerTaxExempt(ctx context.Context, crud plugincaps.CRUDPort, customerID
 		return false, err
 	}
 	return customer != nil && conv.ToBool(customer["tax_exempt"]), nil
+}
+
+// SupplierTaxExempt reports whether the supplier charges no tax
+// (vendors.tax_treatment). No supplier, or one not found, charges it.
+func SupplierTaxExempt(ctx context.Context, crud plugincaps.CRUDPort, supplierID string) (bool, error) {
+	supplierID = strings.TrimSpace(supplierID)
+	if supplierID == "" {
+		return false, nil
+	}
+	supplier, err := crud.Get(ctx, "Vendor", supplierID)
+	if err != nil {
+		if apperr.IsNotFound(err) {
+			return false, nil
+		}
+		return false, err
+	}
+	return !plugincaps.VendorChargesTax(conv.AsString(supplier["tax_treatment"])), nil
 }
 
 // PricedLine is a line's derived amounts.
@@ -252,7 +272,7 @@ func CatalogTaxer(catalog plugincaps.CatalogLookupPort, tax plugincaps.TaxCalcul
 		inputs := make([]plugincaps.LineTaxInput, len(lines))
 		for i, l := range lines {
 			if l.ProductID == "" {
-				inputs[i] = plugincaps.LineTaxInput{Net: nets[i], PriceIncludesTax: pricesIncludeTax}
+				inputs[i] = plugincaps.LineTaxInput{Net: nets[i], PriceIncludesTax: pricesIncludeTax, TaxRate: l.TaxRate}
 				continue
 			}
 			settings, ok := variantSettings[l.VariantID]
@@ -260,6 +280,9 @@ func CatalogTaxer(catalog plugincaps.CatalogLookupPort, tax plugincaps.TaxCalcul
 				if settings, ok = productSettings[l.ProductID]; !ok {
 					return nil, apperr.Validation(fmt.Sprintf("product %s was not found", l.ProductID))
 				}
+			}
+			if l.TaxRate != nil {
+				settings = TaxSettings{Rate: l.TaxRate}
 			}
 			inputs[i] = plugincaps.LineTaxInput{
 				Net: nets[i], PriceIncludesTax: pricesIncludeTax, TaxRate: settings.Rate, TaxCategory: settings.Category,

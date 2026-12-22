@@ -23,6 +23,11 @@ export function recordPath(moduleId: string, surfaceId: string, id: string): str
   return withQuery(erpModulePath(moduleId, surfaceId), { record: id });
 }
 
+/** The page that enters a supplier's credit against one of their bills. */
+export function supplierCreditPath(billId: string): string {
+  return financePath('supplier-credit', { bill: billId });
+}
+
 /** One account's ledger with a running balance over a period. */
 export function accountLedgerPath(accountId: string, from?: string, to?: string): string {
   return financePath('account-ledger', { account: accountId, from, to });
@@ -55,6 +60,8 @@ export function openItemPath(item: Pick<OpenItem, 'kind' | 'type' | 'id'>): stri
       return recordPath('sales', 'invoices', item.id);
     case 'credit_note':
       return recordPath('sales', 'credit-notes', item.id);
+    case 'purchase_credit_note':
+      return recordPath('finance', 'supplier-credits', item.id);
     default:
       return recordPath('finance', 'bills', item.id);
   }

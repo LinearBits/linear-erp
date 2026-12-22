@@ -396,8 +396,13 @@ func StripReadRestrictedFields(
 		return record
 	}
 	canon := NormalizeResource(strings.ToLower(strings.TrimSpace(entityKey)))
-	if canon == "employee" {
+	switch canon {
+	case "employee":
 		record = stripEmployeeCompensation(ctx, scope, record)
+	case "vendor":
+		if !HasPermissionCtx(ctx, "vendorbank", ActionView) {
+			record = withoutFields(record, entitypolicy.VendorBankFields)
+		}
 	}
 	policy := LoadRolePolicyForScope(ctx, scope.RoleID, scope.Role, scope.TenantID)
 	if policy == nil || len(policy.FieldPermissions) == 0 {
@@ -460,15 +465,18 @@ func stripEmployeeCompensation(ctx context.Context, scope tenant.Scope, record m
 	if own || HasPermissionCtx(ctx, "employeecompensation", ActionView) {
 		return record
 	}
+	return withoutFields(record, entitypolicy.EmployeeCompensationFields)
+}
+
+// withoutFields copies record without fields, in its JSON copies too.
+func withoutFields(record map[string]any, fields []string) map[string]any {
 	out := make(map[string]any, len(record))
 	for k, v := range record {
 		out[k] = v
 	}
-	for _, f := range entitypolicy.EmployeeCompensationFields {
+	for _, f := range fields {
 		delete(out, f)
 	}
-	stripNestedFields(out, func(field string) bool {
-		return slices.Contains(entitypolicy.EmployeeCompensationFields, field)
-	})
+	stripNestedFields(out, func(field string) bool { return slices.Contains(fields, field) })
 	return out
 }

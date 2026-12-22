@@ -36,6 +36,7 @@ func NewModule(deps pluginkit.ServiceDeps) *Module {
 					// the merged document, once.
 					cfg.BeforeUpdate = crud.UpdateHookFromHook(vendorsservice.NormalizeVendorContractUpdate)
 				},
+				vendorstypes.EntityVendorItem: svc.ConfigureItem,
 			},
 			Functions: entityplugin.WithFunctionRegistry(func(registry *functions.Registry) {
 				vendorsservice.RegisterFunctions(registry, svc)

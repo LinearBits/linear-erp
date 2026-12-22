@@ -14,6 +14,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/purchasing/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
+	"github.com/LinearBits/linear-erp/internal/pkg/postal"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -127,7 +128,7 @@ func (s *DomainService) emailLockedOrder(ctx context.Context, po map[string]any,
 	if err != nil {
 		return nil, err
 	}
-	html, number, err := renderPurchaseOrderEmail(po, items, conv.AsString(company["name"]), conv.AsString(supplier["name"]))
+	html, number, err := renderPurchaseOrderEmail(po, items, company, supplier)
 	if err != nil {
 		return nil, err
 	}
@@ -183,12 +184,37 @@ func lastOrderEmail(po map[string]any) (string, time.Time) {
 }
 
 // poEmailLine's Amount is net of its Discount, shown when it has one, so
-// each line reads quantity x unit cost less discount.
-type poEmailLine struct{ Name, Quantity, Unit, Price, Discount, Amount string }
+// each line reads quantity x unit cost less discount. Code is the supplier's
+// own code for the item.
+type poEmailLine struct{ Name, Code, Quantity, Unit, Price, Discount, Amount string }
+
+// poEmailParty is the buyer or the supplier: the tax and registration
+// numbers a tax invoice for the order must carry, and the address.
+type poEmailParty struct{ Name, Address, TaxID, Registration string }
+
+func orderParty(record map[string]any) poEmailParty {
+	field := func(key string) string { return strings.TrimSpace(conv.AsString(record[key])) }
+	return poEmailParty{
+		Name:         firstNonBlank(field("legal_name"), field("name")),
+		Address:      postal.Of(record),
+		TaxID:        field("tax_id"),
+		Registration: field("registration_number"),
+	}
+}
+
+func firstNonBlank(values ...string) string {
+	for _, v := range values {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
+}
 
 type poEmailView struct {
-	Company, Supplier, Number, Date, Expected, Terms, Notes string
-	Lines                                                   []poEmailLine
+	Buyer, Supplier                                 poEmailParty
+	Number, Date, Expected, Terms, DeliverTo, Notes string
+	Lines                                           []poEmailLine
 	// Discount is the order discount, shown when there is one: the lines
 	// add up to the subtotal before it.
 	Discount             string
@@ -201,15 +227,20 @@ type poEmailView struct {
 var purchaseOrderEmailTemplate = template.Must(template.New("po").Parse(`<!doctype html>
 <html><body style="font-family:Arial,sans-serif;font-size:14px;color:#111">
 <h2 style="margin:0 0 4px">Purchase order {{.Number}}</h2>
-<p style="margin:0 0 16px;color:#555">From {{.Company}} to {{.Supplier}}</p>
+<p style="margin:0 0 16px;color:#555">From {{.Buyer.Name}} to {{.Supplier.Name}}</p>
+<table style="margin-bottom:16px;font-size:13px;width:100%"><tr>
+<td style="vertical-align:top;padding-right:24px">{{template "party" .Buyer}}</td>
+<td style="vertical-align:top">{{template "party" .Supplier}}</td>
+</tr></table>
 <table style="margin-bottom:16px;font-size:13px">
 <tr><td style="padding-right:16px;color:#555">Order date</td><td>{{.Date}}</td></tr>
 {{if .Expected}}<tr><td style="padding-right:16px;color:#555">Deliver by</td><td>{{.Expected}}</td></tr>{{end}}
+{{if .DeliverTo}}<tr><td style="padding-right:16px;color:#555;vertical-align:top">Deliver to</td><td>{{.DeliverTo}}</td></tr>{{end}}
 {{if .Terms}}<tr><td style="padding-right:16px;color:#555">Payment terms</td><td>{{.Terms}}</td></tr>{{end}}
 </table>
 <table style="border-collapse:collapse;width:100%;font-size:13px">
 <thead><tr style="border-bottom:1px solid #ccc;text-align:left"><th style="padding:6px">Item</th><th style="padding:6px;text-align:right">Qty</th><th style="padding:6px;text-align:right">Unit cost</th><th style="padding:6px;text-align:right">Amount</th></tr></thead>
-<tbody>{{range .Lines}}<tr style="border-bottom:1px solid #eee"><td style="padding:6px">{{.Name}}</td><td style="padding:6px;text-align:right">{{.Quantity}} {{.Unit}}</td><td style="padding:6px;text-align:right">{{.Price}}</td><td style="padding:6px;text-align:right">{{.Amount}}{{if .Discount}}<br><span style="color:#555;font-size:12px">after {{.Discount}} off</span>{{end}}</td></tr>{{end}}</tbody>
+<tbody>{{range .Lines}}<tr style="border-bottom:1px solid #eee"><td style="padding:6px">{{.Name}}{{if .Code}}<br><span style="color:#555;font-size:12px">Your code {{.Code}}</span>{{end}}</td><td style="padding:6px;text-align:right">{{.Quantity}} {{.Unit}}</td><td style="padding:6px;text-align:right">{{.Price}}</td><td style="padding:6px;text-align:right">{{.Amount}}{{if .Discount}}<br><span style="color:#555;font-size:12px">after {{.Discount}} off</span>{{end}}</td></tr>{{end}}</tbody>
 </table>
 <table style="margin-top:12px;margin-left:auto;font-size:13px">
 {{if .Discount}}<tr><td style="padding:2px 12px;color:#555">Discount</td><td style="text-align:right">-{{.Discount}}</td></tr>{{end}}
@@ -218,9 +249,10 @@ var purchaseOrderEmailTemplate = template.Must(template.New("po").Parse(`<!docty
 <tr><td style="padding:2px 12px"><strong>Total</strong></td><td style="text-align:right"><strong>{{.Total}}</strong></td></tr>
 </table>
 {{if .Notes}}<p style="margin-top:16px">{{.Notes}}</p>{{end}}
-</body></html>`))
+</body></html>
+{{define "party"}}<strong>{{.Name}}</strong>{{if .Address}}<br>{{.Address}}{{end}}{{if .TaxID}}<br>Tax ID: {{.TaxID}}{{end}}{{if .Registration}}<br>Reg. No: {{.Registration}}{{end}}{{end}}`))
 
-func renderPurchaseOrderEmail(po map[string]any, items []map[string]any, company, supplier string) (string, string, error) {
+func renderPurchaseOrderEmail(po map[string]any, items []map[string]any, company, supplier map[string]any) (string, string, error) {
 	currency := strings.TrimSpace(conv.AsString(po["currency"]))
 	// Amounts in the order currency's own minor units (KWD 3, JPY 0).
 	decimals := money.Decimals(currency)
@@ -240,16 +272,17 @@ func renderPurchaseOrderEmail(po map[string]any, items []map[string]any, company
 	}
 	number := strings.TrimSpace(conv.AsString(po["order_number"]))
 	view := poEmailView{
-		Company:  company,
-		Supplier: supplier,
-		Number:   number,
-		Date:     poEmailDate(firstPresent(po["issued_at"], po["created_at"])),
-		Expected: poEmailDate(po["expected_at"]),
-		Terms:    poTermsLabel(conv.AsString(po["payment_terms"])),
-		Notes:    strings.TrimSpace(conv.AsString(po["notes"])),
-		Subtotal: amount(conv.ToFloat64(po["subtotal"])),
-		Tax:      amount(conv.ToFloat64(po["tax_total"])),
-		Total:    amount(conv.ToFloat64(po["total"])),
+		Buyer:     orderParty(company),
+		Supplier:  orderParty(supplier),
+		Number:    number,
+		Date:      poEmailDate(firstPresent(po["issued_at"], po["created_at"])),
+		Expected:  poEmailDate(po["expected_at"]),
+		Terms:     poTermsLabel(conv.AsString(po["payment_terms"])),
+		DeliverTo: postal.Delivery(po, company),
+		Notes:     strings.TrimSpace(conv.AsString(po["notes"])),
+		Subtotal:  amount(conv.ToFloat64(po["subtotal"])),
+		Tax:       amount(conv.ToFloat64(po["tax_total"])),
+		Total:     amount(conv.ToFloat64(po["total"])),
 	}
 	if discount := conv.ToFloat64(po["discount_total"]); discount > 0 {
 		view.Discount = amount(discount)
@@ -270,6 +303,7 @@ func renderPurchaseOrderEmail(po map[string]any, items []map[string]any, company
 		}
 		view.Lines = append(view.Lines, poEmailLine{
 			Name:     conv.AsString(it["description"]),
+			Code:     strings.TrimSpace(conv.AsString(it["supplier_sku"])),
 			Quantity: strconv.FormatFloat(conv.ToFloat64(it["quantity"]), 'f', -1, 64),
 			Unit:     unit,
 			Price:    unitPrice(conv.ToFloat64(it["unit_price"])),

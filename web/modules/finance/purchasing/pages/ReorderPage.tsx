@@ -37,7 +37,8 @@ import { loadReorder } from '../lib/reorderData';
  * `LowStockItemsPanel` → draft PO). Every item at or below its reorder level
  * with a quantity to order (its reorder quantity, up to max stock, or twice
  * the level, less what open orders bring), grouped by usual supplier. Each
- * group becomes one draft purchase order at cost price.
+ * group becomes one draft purchase order at the supplier's listed price, or
+ * the product's cost where there is none.
  */
 export default function ReorderPage() {
   const toast = useToast();
@@ -178,7 +179,7 @@ export default function ReorderPage() {
             <StatTile
               label="Estimated cost"
               value={formatMoney(estimate, currency)}
-              hint="At cost price"
+              hint="At the supplier’s price, else cost"
             />
             <StatTile
               label="Already on order"

@@ -183,7 +183,17 @@ func (s *DefaultService) reverseIssuedInvoice(ctx context.Context, id string, ol
 			return fmt.Errorf("reverse returned goods of cancelled credit note: %w", err)
 		}
 	}
-	if err := s.unbillInvoiceSources(ctx, kind, old); err != nil {
+	err := s.unbillInvoiceSources(ctx, kind, old)
+	if err != nil {
+		return err
+	}
+	switch kind {
+	case invoicekind.Purchase:
+		err = s.withdrawBillAssets(ctx, resolved, id)
+	case invoicekind.PurchaseCredit:
+		err = s.restoreCreditedAssets(ctx, resolved, old)
+	}
+	if err != nil {
 		return err
 	}
 	original, err := s.financeRepo.GetJournalByDedupeKey(ctx, resolved.TenantID, resolved.CompanyID, documentJournalKey("invoice", id))

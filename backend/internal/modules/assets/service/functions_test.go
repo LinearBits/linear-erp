@@ -65,13 +65,10 @@ func netByAccount(lines []plugincaps.JournalLine) map[string]float64 {
 }
 
 func TestAcquireAsset_CapitalisesAtCost(t *testing.T) {
-	cases := []struct {
-		method, credit string
-	}{{"", "bank"}, {"bank", "bank"}, {"credit", "accounts_payable"}}
-	for _, c := range cases {
-		t.Run(c.credit, func(t *testing.T) {
+	for _, method := range []string{"", "bank"} {
+		t.Run("method "+method, func(t *testing.T) {
 			svc, fin, port, ctx := assetTestService(t, map[string]any{"name": "Forklift", "status": "draft", "purchase_cost": 1200.0, "purchase_date": "2026-09-01"})
-			out, err := svc.AcquireAsset(ctx, AcquireAssetRequest{ID: "asset-1", PaymentMethod: c.method})
+			out, err := svc.AcquireAsset(ctx, AcquireAssetRequest{ID: "asset-1", PaymentMethod: method})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -80,7 +77,7 @@ func TestAcquireAsset_CapitalisesAtCost(t *testing.T) {
 			}
 			req := fin.requests[0]
 			net := netByAccount(req.Lines)
-			if net["fixed_asset"] != 1200 || net[c.credit] != -1200 || net["__balance"] != 0 || req.Date.Format("2006-01-02") != "2026-09-01" {
+			if net["fixed_asset"] != 1200 || net["bank"] != -1200 || net["__balance"] != 0 || req.Date.Format("2006-01-02") != "2026-09-01" {
 				t.Fatalf("journal = %+v", req)
 			}
 			stored, _ := port.Get(ctx, "FixedAsset", "asset-1")
@@ -104,6 +101,7 @@ func TestAcquireAsset_Refusals(t *testing.T) {
 		{"no cost", map[string]any{"status": "draft"}, AcquireAssetRequest{ID: "asset-1"}},
 		{"disposed", map[string]any{"status": "disposed", "purchase_cost": 10.0}, AcquireAssetRequest{ID: "asset-1"}},
 		{"bad method", map[string]any{"status": "draft", "purchase_cost": 10.0}, AcquireAssetRequest{ID: "asset-1", PaymentMethod: "cash"}},
+		{"on credit", map[string]any{"status": "draft", "purchase_cost": 10.0}, AcquireAssetRequest{ID: "asset-1", PaymentMethod: "credit"}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

@@ -25,10 +25,17 @@ var builtInPartials = map[string]string{
   <h4>{{document.party_label}}</h4>
   <strong>{{party.name}}</strong><br/>
   {{#if party.address}}{{party.address}}<br/>{{/if}}
+  {{#if party.city}}{{party.city}}{{#if party.country}}, {{party.country}}{{/if}}<br/>{{else}}{{#if party.country}}{{party.country}}<br/>{{/if}}{{/if}}
   {{#if party.email}}{{party.email}}<br/>{{/if}}
   {{#if party.phone}}{{party.phone}}<br/>{{/if}}
-  {{#if party.tax_id}}<small>Tax ID: {{party.tax_id}}</small>{{/if}}
+  {{#if party.tax_id}}<small>Tax ID: {{party.tax_id}}</small><br/>{{/if}}
+  {{#if party.registration_number}}<small>Reg. No: {{party.registration_number}}</small>{{/if}}
 </div>`,
+
+	"delivery_address": `{{#if document.delivery_address}}<div class="party-address">
+  <h4>Deliver to</h4>
+  {{document.delivery_address}}
+</div>{{/if}}`,
 
 	"line_items_table": `<table class="line-items">
   <thead>
@@ -116,6 +123,7 @@ const StandardDocument = `<!DOCTYPE html>
   {{#if document.payment_terms}}<span>Terms: {{document.payment_terms}}</span>{{/if}}
 </div>
 {{#if party.name}}{{> party_address}}{{/if}}
+{{> delivery_address}}
 {{> line_items_table}}
 {{> document_totals}}
 {{#if document.notes}}<div class="notes">{{document.notes}}</div>{{/if}}

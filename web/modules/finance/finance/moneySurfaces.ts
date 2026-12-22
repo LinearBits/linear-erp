@@ -17,8 +17,10 @@ import {
   VOIDABLE_PAYMENT_TYPES,
 } from './paymentOptions';
 import { heldForApproval } from './lib/approvalHold';
+import { billItemsField } from './lib/billItemsField';
 import { decideExpense } from './lib/expenseDecision';
 import { EXPENSE_PRESETS } from './lib/expensePresets';
+import { billCreditField } from './supplierCreditsSurface';
 
 const PAYMENT_EDITABLE = ['pending'];
 
@@ -281,6 +283,8 @@ export const billsSurface = defineEntitySurface({
       column: false,
     },
     { key: 'supplier_invoice_ref', label: 'Supplier’s reference', type: 'text', column: false },
+    billItemsField,
+    billCreditField,
     { key: 'amount_paid', label: 'Paid', type: 'money', column: false },
     { key: 'tax', label: 'Tax', type: 'money', column: false },
     { key: 'payment_terms', label: 'Terms', type: 'text', column: false },
@@ -305,7 +309,7 @@ export const expensesSurface = defineEntitySurface({
   resource: 'expense',
   titleField: 'description',
   defaultSort: '-expense_date',
-  searchFields: ['description', 'category'],
+  searchFields: ['description', 'category', 'supplier_name'],
   allowCreate: true,
   allowEdit: true,
   statusTabs: ['draft', 'pending', 'approved', 'paid'],
@@ -409,6 +413,22 @@ export const expensesSurface = defineEntitySurface({
       type: 'money',
       required: true,
       column: true,
+      editableIn: ['draft', 'rejected'],
+    },
+    {
+      key: 'tax_amount',
+      label: 'Tax included',
+      type: 'money',
+      column: false,
+      hint: 'The tax the receipt shows. It is claimed back instead of counted as cost.',
+      editableIn: ['draft', 'rejected'],
+    },
+    {
+      key: 'supplier_id',
+      label: 'Bought from',
+      type: 'ref',
+      refEntity: 'Vendor',
+      column: false,
       editableIn: ['draft', 'rejected'],
     },
     {

@@ -285,6 +285,33 @@ func TestPurchaseOrderTaxFromEngine(t *testing.T) {
 	}
 }
 
+// A supplier that is exempt or not registered for tax charges none, and
+// moving a draft to another supplier prices it as that one charges.
+func TestPurchaseOrderTaxFollowsTheSupplier(t *testing.T) {
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})
+	repo := testutil.NewMockEntityRepository()
+	repo.Seed("Company", map[string]any{"id": "c1", "tenant_id": "t1", "currency": "USD"})
+	repo.Seed("Vendor",
+		map[string]any{"id": "v-tax", "name": "Taxed", "tax_treatment": "standard"},
+		map[string]any{"id": "v-exempt", "name": "Exempt", "tax_treatment": "exempt"},
+		map[string]any{"id": "v-small", "name": "Small", "tax_treatment": "not_registered"})
+	repo.Seed("PurchaseOrder", map[string]any{"id": "po-1", "tenant_id": "t1", "company_id": "c1", "supplier_id": "v-tax", "status": "draft", "currency": "USD"})
+	repo.Seed("PurchaseOrderItem", map[string]any{"id": "poi-1", "tenant_id": "t1", "company_id": "c1", "purchase_order_id": "po-1", "product_id": "p1", "quantity": 2.0, "unit_price": 10.0})
+	h := purchaseOrderHooks{port: crud.NewCRUDPort(repo), tax: stubPOTax{rate: 0.1}}
+	for supplier, want := range map[string]float64{"v-small": 20, "v-exempt": 20, "v-tax": 22} {
+		if _, err := h.port.Update(ctx, "PurchaseOrder", "po-1", map[string]any{"supplier_id": "other"}); err != nil {
+			t.Fatal(err)
+		}
+		patch := map[string]any{"supplier_id": supplier}
+		if err := h.normalizeOrderUpdate(ctx, "po-1", patch); err != nil {
+			t.Fatal(err)
+		}
+		if patch["total"] != want || patch["tax_total"] != want-20 {
+			t.Errorf("%s: total %v tax %v, want %v", supplier, patch["total"], patch["tax_total"], want)
+		}
+	}
+}
+
 func TestPurchaseOrderTaxAfterHeaderDiscount(t *testing.T) {
 	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})
 	h := purchaseOrderHooks{port: crud.NewCRUDPort(testutil.NewMockEntityRepository()), tax: stubPOTax{rate: 0.14}}

@@ -15,6 +15,7 @@ const api = vi.hoisted(() => ({
   createEntity: vi.fn(),
   updateEntity: vi.fn(),
   deleteEntity: vi.fn(),
+  callErpFunction: vi.fn(async (): Promise<unknown> => ({ prices: [] })),
 }));
 const access = vi.hoisted(() => ({ edit: true }));
 vi.mock('@erp-platform/api/client', () => api);
@@ -270,6 +271,32 @@ describe('PurchaseOrderPage', () => {
       unit_price: 4,
     });
     await waitFor(() => expect(screen.getAllByRole('row')).toHaveLength(3));
+  });
+
+  it('adds a line at the supplier’s price', async () => {
+    serve(order('listed', 'draft'), [toner('l1')]);
+    api.callErpFunction.mockResolvedValueOnce({
+      prices: [{ unit_price: 7.25, currency: 'USD', min_quantity: 0 }],
+    });
+    renderPage('listed');
+    const form = await screen.findByRole('form', { name: 'Add a line' });
+    fireEvent.change(within(form).getByRole('textbox', { name: 'Product' }), {
+      target: { value: 'p1' },
+    });
+    await waitFor(() =>
+      expect(within(form).getByRole('spinbutton', { name: /unit price/i })).toHaveProperty(
+        'value',
+        '7.25',
+      ),
+    );
+    const add = within(form).getByRole('button', { name: 'Add line' });
+    await waitFor(() => expect(add).toHaveProperty('disabled', false));
+    fireEvent.submit(form);
+    await waitFor(() => expect(api.createEntity).toHaveBeenCalledTimes(1));
+    expect(api.createEntity.mock.calls[0]?.[1]).toMatchObject({
+      product_id: 'p1',
+      unit_price: 7.25,
+    });
   });
 
   it('keeps a draft read-only for a role that may not edit orders', async () => {

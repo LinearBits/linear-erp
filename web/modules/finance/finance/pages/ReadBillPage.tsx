@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
-import { CircleCheck, FileScan, Plus, Square, Trash2, TriangleAlert } from 'lucide-react';
+import { CircleCheck, FileScan, Square, TriangleAlert } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, Field, TextArea, TextInput } from '@linearbits/sdk/ui';
 import { localIsoDay } from '@erp/kit/days';
 import { formatMoney } from '@erp/kit/format';
@@ -15,7 +15,6 @@ import {
   draftOf,
   draftProblems,
   DUE_DATE,
-  EMPTY_LINE,
   emptyDraft,
   fileProblem,
   findDuplicate,
@@ -29,13 +28,17 @@ import {
   totalGap,
   type BillDraft,
   type BillReading,
-  type DraftLine,
   type ExistingBill,
   type PricesIncludeTax,
   type SavedBill,
   type SupplierMatch,
 } from '../lib/billReader';
+import { usableBookings } from '../lib/billBooking';
 import { financePath, recordPath } from '../lib/links';
+import { BillLines } from '../ui/BillLines';
+import { BillSupplierNotes } from '../ui/BillSupplierNotes';
+import { useBillSupplier } from '../ui/useBillSupplier';
+import { useBookingGroups } from '../ui/useBookingGroups';
 
 interface Read {
   readonly reading: BillReading;
@@ -127,6 +130,9 @@ export default function ReadBillPage() {
   useEffect(() => () => inFlight.current?.abort(), []);
 
   const bill = read?.reading.bill;
+  const supplier = useBillSupplier(draft?.supplierId ?? '');
+  const { groups, note } = useBookingGroups(draft !== null && (!bill || bill.is_bill));
+  const last = usableBookings(supplier?.last ?? [], groups);
   // Once there is a form, an empty currency means the company's own: that
   // is what the bill is saved in.
   const currency = draft
@@ -195,10 +201,6 @@ export default function ReadBillPage() {
     setProblems([]);
     setDuplicate(null);
   };
-  const changeLine = (index: number, patch: Partial<DraftLine>) => {
-    if (!draft) return;
-    change({ lines: draft.lines.map((line, i) => (i === index ? { ...line, ...patch } : line)) });
-  };
 
   const save = async (evenIfDuplicate: boolean) => {
     if (!draft || busy) return;
@@ -215,7 +217,7 @@ export default function ReadBillPage() {
           return;
         }
       }
-      setSaved(await saveBill(billPayload(draft, companyCurrency), read?.documentUrl));
+      setSaved(await saveBill(billPayload(draft, companyCurrency, last), read?.documentUrl));
     } catch (failure) {
       setError(readingError(failure));
     } finally {
@@ -387,107 +389,19 @@ export default function ReadBillPage() {
                     ))}
                   </div>
                 )}
-                <table aria-label="Lines" className="w-full border-separate border-spacing-y-1">
-                  <thead>
-                    <tr className={cn(chromeText.xs, 'text-start text-ink3')}>
-                      <th scope="col" className="font-medium">
-                        Description
-                      </th>
-                      <th scope="col" className="w-24 font-medium">
-                        Quantity
-                      </th>
-                      <th scope="col" className="w-32 font-medium">
-                        Unit price
-                      </th>
-                      <th scope="col" className="w-28 font-medium">
-                        Discount
-                      </th>
-                      <th scope="col" className="w-28 font-medium">
-                        Landed cost (freight, duty…)
-                      </th>
-                      <th scope="col" className="w-10">
-                        <span className="sr-only">Remove</span>
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {draft.lines.map((line, index) => (
-                      <tr key={index}>
-                        <td className="pe-2">
-                          <TextInput
-                            aria-label={`Line ${index + 1} description`}
-                            value={line.description}
-                            onChange={(event) =>
-                              changeLine(index, { description: event.target.value })
-                            }
-                          />
-                        </td>
-                        <td className="pe-2">
-                          <TextInput
-                            aria-label={`Line ${index + 1} quantity`}
-                            inputMode="decimal"
-                            value={line.quantity}
-                            onChange={(event) =>
-                              changeLine(index, { quantity: event.target.value })
-                            }
-                          />
-                        </td>
-                        <td className="pe-2">
-                          <TextInput
-                            aria-label={`Line ${index + 1} unit price`}
-                            inputMode="decimal"
-                            value={line.unitPrice}
-                            onChange={(event) =>
-                              changeLine(index, { unitPrice: event.target.value })
-                            }
-                          />
-                        </td>
-                        <td className="pe-2">
-                          <TextInput
-                            aria-label={`Line ${index + 1} discount`}
-                            inputMode="decimal"
-                            value={line.discount}
-                            onChange={(event) =>
-                              changeLine(index, { discount: event.target.value })
-                            }
-                          />
-                        </td>
-                        <td className="pe-2 text-center">
-                          <input
-                            type="checkbox"
-                            aria-label={`Line ${index + 1} is a landed cost`}
-                            className="size-4 accent-[var(--accent)]"
-                            checked={line.landedCost}
-                            onChange={(event) =>
-                              changeLine(index, { landedCost: event.target.checked })
-                            }
-                          />
-                        </td>
-                        <td>
-                          <Btn
-                            aria-label={`Remove line ${index + 1}`}
-                            icon={<Trash2 />}
-                            onClick={() =>
-                              change({ lines: draft.lines.filter((_, i) => i !== index) })
-                            }
-                          />
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                <p className={cn(chromeText.xs, 'm-0 text-ink3')}>
-                  A landed-cost line clears freight or duty already added to stock costs, instead of
-                  counting it as an expense.
-                </p>
-                <div>
-                  <Btn
-                    icon={<Plus />}
-                    onClick={() => change({ lines: [...draft.lines, EMPTY_LINE] })}
-                  >
-                    Add a line
-                  </Btn>
-                </div>
+                <BillSupplierNotes
+                  supplierId={draft.supplierId}
+                  supplier={supplier}
+                  printedTaxId={bill?.supplier_tax_id}
+                />
+                <BillLines
+                  lines={draft.lines}
+                  last={last}
+                  groups={groups}
+                  note={note}
+                  taxed={supplier?.chargesTax !== false}
+                  onChange={(lines) => change({ lines })}
+                />
                 <Field label="Notes">
                   <TextArea
                     aria-label="Notes"
@@ -558,9 +472,10 @@ export default function ReadBillPage() {
               {gap !== null && bill && bill.total !== null && (
                 <p className={cn(chromeText.sm, 'm-0 text-warn')}>
                   The document says {money(bill.total)}, which is {money(Math.abs(gap))}{' '}
-                  {gap > 0 ? 'less' : 'more'} than the ERP’s total: the ERP applies the company’s
-                  own tax rules to the lines. If the draft is wrong, cancel it under Supplier bills
-                  and read the bill again with the lines corrected.
+                  {gap > 0 ? 'less' : 'more'} than the ERP’s total: a line without a tax rate of its
+                  own is taxed by the company’s rules. If the draft is wrong, cancel it under
+                  Supplier bills and enter it again with each line’s tax rate, or 0 where none is
+                  charged.
                 </p>
               )}
               {gap === null && bill && bill.total !== null && (

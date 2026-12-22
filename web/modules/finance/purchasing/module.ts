@@ -4,8 +4,17 @@ import { defineEntitySurface, type ErpRecord } from '@erp/kit/entity';
 import { ISO_CURRENCY_OPTIONS } from '@erp/kit/formDefaults';
 import { defineModule } from '@linearbits/sdk';
 import { callErpFunction } from '@erp-platform/api/client';
-import { PAYMENT_TERMS, QUOTE_STATUSES, RFQ_STATUSES, VENDOR_STATUSES } from './lib/options';
+import {
+  PAYMENT_TERMS,
+  QUOTE_STATUSES,
+  RFQ_STATUSES,
+  VENDOR_STATUSES,
+  VENDOR_TAX_TREATMENTS,
+} from './lib/options';
 import type { OrderStep } from './lib/procurement';
+import { supplierPricesSurface } from './supplierPricesSurface';
+
+const BANK_HINT = 'Shown to and changed by people with supplier bank rights only.';
 
 /** `approvePurchaseOrder` runs every order step, named by `action`. */
 function orderStep(action: OrderStep) {
@@ -23,7 +32,8 @@ const OPEN_RFQ = ['draft', 'sent'];
  * comparison where quotes are logged and awarded (`rfqs/:id`). The scorecards
  * page ranks every supplier on delivery, price and quality. Reorder
  * suggestions turn low stock into draft purchase orders with their lines.
- * Buyers can also enter an order directly and submit it for approval.
+ * Buyers can also enter an order directly and submit it for approval. A
+ * supplier's price list fills in the prices of new orders and suggestions.
  */
 export default defineModule({
   id: 'purchasing',
@@ -109,7 +119,7 @@ export default defineModule({
       resource: 'vendor',
       titleField: 'name',
       defaultSort: 'name',
-      searchFields: ['name', 'vendor_code', 'contact_name', 'email', 'phone'],
+      searchFields: ['name', 'vendor_code', 'contact_name', 'email', 'phone', 'tax_id'],
       allowCreate: true,
       allowEdit: true,
       actions: [
@@ -177,6 +187,42 @@ export default defineModule({
           placeholder: 'USD',
           hint: 'The currency they quote and bill in. Leave empty to use the company currency.',
         },
+        {
+          key: 'tax_id',
+          label: 'Tax number',
+          type: 'text',
+          column: false,
+          hint: 'Their VAT or tax registration number. Printed on purchase orders.',
+        },
+        {
+          key: 'tax_treatment',
+          label: 'Tax',
+          type: 'enum',
+          column: false,
+          defaultValue: 'standard',
+          options: VENDOR_TAX_TREATMENTS,
+          hint: 'No tax is added to the orders and bills of an exempt or unregistered supplier.',
+        },
+        {
+          key: 'registration_number',
+          label: 'Registration number',
+          type: 'text',
+          column: false,
+          hint: 'Their commercial or company registration.',
+        },
+        { key: 'address', label: 'Address', type: 'text', column: false },
+        { key: 'city', label: 'City', type: 'text', column: false },
+        { key: 'country', label: 'Country', type: 'text', column: false },
+        { key: 'bank_name', label: 'Bank', type: 'text', column: false, hint: BANK_HINT },
+        {
+          key: 'bank_account_number',
+          label: 'Bank account number',
+          type: 'text',
+          column: false,
+          hint: BANK_HINT,
+        },
+        { key: 'iban', label: 'IBAN', type: 'text', column: false, hint: BANK_HINT },
+        { key: 'swift', label: 'SWIFT code', type: 'text', column: false, hint: BANK_HINT },
         { key: 'description', label: 'Notes', type: 'longtext', column: false },
       ],
     }),
@@ -348,6 +394,7 @@ export default defineModule({
         { key: 'description', label: 'Description', type: 'longtext', column: false },
       ],
     }),
+    supplierPricesSurface,
     defineEntitySurface({
       id: 'rfqs',
       entity: 'RFQ',

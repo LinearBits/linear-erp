@@ -69,12 +69,13 @@ var protectedFieldRules = map[string][]protectedFieldRule{
 	// paid an entry.
 	"timesheetentry": {{fields: []string{"source", "paid_in_run_id"}, createStrip: true}},
 	// Written only by approveExpense / rejectExpense / reimburseExpense. What
-	// the approver saw and the ledger booked (the amount, who is reimbursed,
-	// the category that picks the expense account, the day, and the payload
-	// that records a till payout) changes only on a draft or a rejected expense.
+	// the approver saw and the ledger booked (the amount and the tax in it, who
+	// is reimbursed, the supplier, the category that picks the expense account,
+	// the day, and the payload that records a till payout) changes only on a
+	// draft or a rejected expense.
 	"expense": {
 		{fields: []string{"approved_by", "rejection_reason", "paid_at", "reimbursed_by_id"}, createStrip: true},
-		{fields: []string{"amount", "paid_by", "category", "expense_date", "raw_payload"}, unlessStatus: statusSet("draft", "rejected")},
+		{fields: []string{"amount", "tax_amount", "supplier_id", "supplier_name", "paid_by", "category", "expense_date", "raw_payload"}, unlessStatus: statusSet("draft", "rejected")},
 	},
 	// Approved/locked budget lines and activated depreciation schedules are
 	// fixed; a draft is the only editable state. (Depreciation entries are
@@ -91,7 +92,7 @@ var protectedFieldRules = map[string][]protectedFieldRule{
 	// posts its book value and disposeAsset takes it off the books: once
 	// capitalised, what was journaled is fixed.
 	"fixedasset": {
-		{fields: []string{"current_value", "acquired_at", "disposed_at", "disposal_proceeds", "dispose_reason"}, createStrip: true},
+		{fields: []string{"current_value", "acquired_at", "disposed_at", "disposal_proceeds", "dispose_reason", "source_invoice_id", "source_invoice_line"}, createStrip: true},
 		{fields: []string{"purchase_cost", "purchase_date"}, unlessStatus: statusSet("draft", "pending")},
 	},
 	// Usage counters move only through the sale claim / coupon redemption / void
