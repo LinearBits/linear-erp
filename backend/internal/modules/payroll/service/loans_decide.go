@@ -95,14 +95,17 @@ func requireReason(reason string) (string, error) {
 // notForSelf refuses a decision on the caller's own loan, unless nobody else
 // in the company may approve payroll.
 func (p *payrollRunPort) notForSelf(ctx context.Context, scope tenant.Scope, loan map[string]any) error {
+	return p.notOwnPay(ctx, scope, conv.FirstString(loan, "employee_id"), "this money is for you; someone else must decide")
+}
+
+// notOwnPay refuses, with refusal, what the caller records about their own
+// money as an employee, with the same exception.
+func (p *payrollRunPort) notOwnPay(ctx context.Context, scope tenant.Scope, employeeID, refusal string) error {
 	own, err := p.ownEmployeeIDs(ctx, scope.CompanyID, scope.UserID)
-	if err != nil {
+	if err != nil || !own[employeeID] {
 		return err
 	}
-	if own[conv.FirstString(loan, "employee_id")] {
-		return p.soleApprover(ctx, "this money is for you; someone else must decide")
-	}
-	return nil
+	return p.soleApprover(ctx, refusal)
 }
 
 // setLoanStatus moves a loan that owes nothing.

@@ -24,7 +24,7 @@ const maxReturnReason = 500
 // PayslipPaymentFailed records that a paid payslip's money came back: it posts
 // the payment of that payslip the other way (Dr bank or cash / Cr payroll
 // payable), so the net pay is owed again, and reopens the payslip to be paid
-// another way.
+// another way. Nobody records it for their own pay, which would be paid twice.
 func (p *payrollRunPort) PayslipPaymentFailed(ctx context.Context, req payrolltypes.PayslipPaymentFailedRequest) (payrolltypes.PayslipPaymentFailedResult, error) {
 	var none payrolltypes.PayslipPaymentFailedResult
 	scope := tenant.FromContext(ctx)
@@ -106,6 +106,9 @@ func (p *payrollRunPort) returnPayslipPayment(ctx context.Context, scope tenant.
 	slip := findRow(slips.paid, req.PayslipID)
 	if slip == nil {
 		return none, apperr.Conflict("this payslip is not paid; there is no payment to take back")
+	}
+	if err := p.notOwnPay(ctx, scope, conv.FirstString(slip, "employee_id"), "this is your own pay; someone else must record that it came back"); err != nil {
+		return none, err
 	}
 	amount := money.Round(conv.ToFloat64(slip["net_pay"]), decimals)
 	if amount <= 0 {
