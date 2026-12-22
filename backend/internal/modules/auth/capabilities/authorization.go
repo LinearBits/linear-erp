@@ -90,8 +90,17 @@ func (p *authorizationPort) scopeForUser(ctx context.Context, userID, tenantID, 
 }
 
 // actingContext returns ctx carrying who's roles, as the user_roles rows give
-// them in who's company, or false when none is in effect.
+// them in who's company, or false when none is in effect. At a till, only the
+// roles that cover the till's branch count: a manager of another branch does
+// not approve here.
 func (p *authorizationPort) actingContext(ctx context.Context, who tenant.Scope, rows []map[string]any) (context.Context, bool) {
+	till := tenant.FromContext(ctx).TillRegisterID
+	if till == "" {
+		till = plugincaps.CallRegister(ctx)
+	}
+	if till != "" {
+		rows = rowsAtRegister(ctx, who, till, rows)
+	}
 	effective, _ := authrepo.EffectiveUserRoles(rows, who, time.Now().UTC())
 	identity := authrepo.ResolveRoleIdentity(effective, who.CompanyID)
 	if identity == nil || identity.RoleType == "" {
@@ -113,6 +122,13 @@ func (p *authorizationPort) actingContext(ctx context.Context, who tenant.Scope,
 		OtherRoles:   identity.Others,
 	}
 	return context.WithValue(tenant.WithScope(ctx, who), platformauth.ClaimsContextKey, claims), true
+}
+
+func rowsAtRegister(ctx context.Context, who tenant.Scope, registerID string, rows []map[string]any) []map[string]any {
+	return slices.DeleteFunc(slices.Clone(rows), func(row map[string]any) bool {
+		grant := []tenant.RoleGrant{{WarehouseIDs: conv.AsStringList(row["warehouse_ids"])}}
+		return len(platformauth.GrantsAtRegister(ctx, who.TenantID, who.CompanyID, registerID, grant)) == 0
+	})
 }
 
 // withBaseRoles gives each custom-role assignment stored without its own

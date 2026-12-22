@@ -21,10 +21,10 @@ type Receiver interface {
 func RegisterFunctions(registry *functions.Registry, receiver Receiver) {
 	functions.RegisterTyped(registry, "receivePurchaseOrder", func(ctx context.Context, req receivingtypes.ReceivePurchaseOrderRequest) (any, error) {
 		return receiver.ReceivePurchaseOrder(ctx, req)
-	}, functions.WithPermission("purchaseorder", "receive"))
+	}, functions.WithPermission("purchaseorder", "receive"), functions.WithBranchChoice())
 	functions.RegisterTyped(registry, "quickReceive", func(ctx context.Context, req receivingtypes.QuickReceiveRequest) (any, error) {
 		return receiver.QuickReceive(ctx, req)
-	}, functions.WithPermission("stocklevel", plugincaps.ActionEdit))
+	}, functions.WithPermission("stocklevel", plugincaps.ActionEdit), functions.WithBranchChoice())
 	// Sending goods back undoes receiving them: the same permission.
 	functions.RegisterTyped(registry, "returnToSupplier", func(ctx context.Context, req receivingtypes.ReturnToSupplierRequest) (any, error) {
 		return receiver.ReturnToSupplier(ctx, req)

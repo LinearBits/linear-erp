@@ -362,6 +362,9 @@ func (s *Service) mutateRoleAssignment(
 		// Changing a role changes what its branches give away, so both are
 		// judged together.
 		if roleChanged || req.WarehouseIDs != nil {
+			if missing := s.refuseMissingBranches(txCtx, roleID, branches); missing != nil {
+				return missing
+			}
 			if limitErr := refuseWiderBranches(txCtx, branches); limitErr != nil {
 				return limitErr
 			}

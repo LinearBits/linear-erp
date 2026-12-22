@@ -100,7 +100,7 @@ type PermissionSpec struct {
 }
 
 // CRUDActions are the standard actions declared on every entity resource, in
-// the canonical RBAC vocabulary (shared/rbac/manifest.yaml). Exported so
+// the canonical RBAC vocabulary (authcore/rbac_catalog.generated.go). Exported so
 // callers that build a manifest by hand (e.g. platformadmin) reuse the same set.
 var CRUDActions = []string{"view", "create", "edit", "delete"}
 

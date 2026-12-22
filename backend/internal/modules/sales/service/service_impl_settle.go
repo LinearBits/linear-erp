@@ -279,10 +279,10 @@ func (s *DefaultService) GetRecentSales(
 	if err != nil {
 		return nil, err
 	}
-	filters := map[string]any{
+	filters := plugincaps.RoleRecordFilters(ctx, s.auth, "Sale", map[string]any{
 		"tenant_id":  resolved.TenantID,
 		"company_id": resolved.CompanyID,
-	}
+	})
 
 	page := req.Page
 	size := req.Size

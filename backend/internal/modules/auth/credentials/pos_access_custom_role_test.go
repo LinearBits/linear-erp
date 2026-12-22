@@ -40,7 +40,7 @@ func TestCheckPOSRoleAccess_CustomRolesFollowPOSEditPermission(t *testing.T) {
 		"analyst-1":  false, // custom role without pos:edit
 		"none-1":     false, // no role at all
 	} {
-		if got := svc.checkPOSRoleAccess(ctx, user) == nil; got != want {
+		if got := svc.checkPOSRoleAccess(ctx, user, "") == nil; got != want {
 			t.Errorf("checkPOSRoleAccess(%s) allowed=%v, want %v", user, got, want)
 		}
 	}

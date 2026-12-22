@@ -50,14 +50,14 @@ func TestCashierLogin_QuickPinOnly(t *testing.T) {
 			},
 		}, true, nil
 	}
-	svc.loadPin = func(_ context.Context, tenantID, companyID, userID string) (*types.PinRecord, error) {
+	svc.loadPin = func(_ context.Context, till *types.DeviceRecord, userID string) (*types.PinRecord, error) {
 		if userID != "cashier-1" {
 			return nil, nil
 		}
 		return &types.PinRecord{
 			UserID:     "cashier-1",
 			EmployeeID: "emp-1",
-			TenantID:   tenantID,
+			TenantID:   till.TenantID,
 			RoleTier:   "cashier",
 			PinHash:    string(pinHash),
 		}, nil
@@ -172,11 +172,11 @@ func quickPinTill(t *testing.T, svc *service) func(pin string) error {
 	svc.store.Staff = func(context.Context) (plugincaps.HRTillStaffPort, bool, error) {
 		return &quickPinStaffFake{byFP: map[string]string{testTenantID + "|" + testCompanyID + "|" + fp: "cashier-1"}}, true, nil
 	}
-	svc.loadPin = func(_ context.Context, tenantID, _, userID string) (*types.PinRecord, error) {
+	svc.loadPin = func(_ context.Context, till *types.DeviceRecord, userID string) (*types.PinRecord, error) {
 		if userID != "cashier-1" {
 			return nil, nil
 		}
-		return &types.PinRecord{UserID: userID, EmployeeID: "emp-1", TenantID: tenantID, RoleTier: "cashier", PinHash: string(pinHash)}, nil
+		return &types.PinRecord{UserID: userID, EmployeeID: "emp-1", TenantID: till.TenantID, RoleTier: "cashier", PinHash: string(pinHash)}, nil
 	}
 	bind, err := svc.BindDevice(adminCtx(), testTenantID, "admin-1", types.BindDeviceRequest{
 		RegisterID: "reg-1",

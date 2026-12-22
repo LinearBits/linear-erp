@@ -1,6 +1,10 @@
 package plugincaps
 
-import "context"
+import (
+	"context"
+
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+)
 
 // SaleFigures is the entity name sales totals are scoped under
 // (ApplyDataScopeToFilters, DataScopeType). The sales list is company-wide for
@@ -39,6 +43,48 @@ func SeesPartOfCompany(ctx context.Context, port AuthorizationPort, resource str
 	return true
 }
 
+// SeesProductCost reports whether the caller's roles show them what a product
+// costs. A report worked out per product from its cost is refused, or left
+// without the cost, for a caller they hide it from.
+func SeesProductCost(ctx context.Context, port AuthorizationPort) bool {
+	const field = "cost_price"
+	_, shown := port.StripReadRestrictedFields(ctx, "Product", map[string]any{field: 0})[field]
+	return shown
+}
+
+// ErrProductCostHidden refuses a report of product costs to such a caller.
+var ErrProductCostHidden = apperr.Forbidden("Your role does not show what products cost, so this report is not available to you.")
+
+// RoleRecordScope is an optional extension of AuthorizationPort: the record
+// rules an administrator set on the caller's roles, for the reads that do not
+// apply the full record scope.
+type RoleRecordScope interface {
+	// BranchLimit are the branches (warehouses) the caller is held to for
+	// action on resource; limited is false when they reach the whole company.
+	BranchLimit(ctx context.Context, resource, action string) (warehouseIDs []string, limited bool)
+	// RoleRecordFilters narrows filters to what those rules leave of entity.
+	// Without such a rule filters come back as they are.
+	RoleRecordFilters(ctx context.Context, entity string, filters map[string]any) map[string]any
+}
+
+// BranchLimit is the caller's branch limit through port; a port without the
+// extension reports none.
+func BranchLimit(ctx context.Context, port AuthorizationPort, resource, action string) (warehouseIDs []string, limited bool) {
+	if scoped, ok := port.(RoleRecordScope); ok && scoped != nil {
+		return scoped.BranchLimit(ctx, resource, action)
+	}
+	return nil, false
+}
+
+// RoleRecordFilters narrows filters through port; a port without the extension
+// leaves them.
+func RoleRecordFilters(ctx context.Context, port AuthorizationPort, entity string, filters map[string]any) map[string]any {
+	if scoped, ok := port.(RoleRecordScope); ok && scoped != nil {
+		return scoped.RoleRecordFilters(ctx, entity, filters)
+	}
+	return filters
+}
+
 type recordActionKey struct{}
 
 // WithRecordAction says what a record is about to be judged for
@@ -71,4 +117,20 @@ func WithGate(ctx context.Context, gate Gate) context.Context {
 func GateFrom(ctx context.Context) Gate {
 	gate, _ := ctx.Value(gateKey{}).(Gate)
 	return gate
+}
+
+type callRegisterKey struct{}
+
+// WithCallRegister records how to read the register a running function call
+// names. The function registry sets it.
+func WithCallRegister(ctx context.Context, register func() string) context.Context {
+	return context.WithValue(ctx, callRegisterKey{}, register)
+}
+
+// CallRegister is the register the running function call names, or "".
+func CallRegister(ctx context.Context) string {
+	if register, ok := ctx.Value(callRegisterKey{}).(func() string); ok {
+		return register()
+	}
+	return ""
 }

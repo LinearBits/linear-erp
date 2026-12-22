@@ -7,6 +7,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/productfields"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -18,8 +19,9 @@ const (
 
 // lowStockItemsSQL lists the company's sellable stock items at or below their
 // reorder threshold (productfields.LowStockProductsCTE, catalog's items in $5),
-// lowest stock first, with the count of items and of their products.
-var lowStockItemsSQL = productfields.LowStockProductsCTE(5) + `
+// lowest stock first, over the caller's branches ($6), with the count of items
+// and of their products.
+var lowStockItemsSQL = productfields.LowStockProductsInCTE(5, 6) + `
 	SELECT product_id, COALESCE(variant_id, ''), name, COALESCE(variant_name, ''), sku,
 		on_hand::float8, threshold::float8, 0::bigint AS low_items, COUNT(*) OVER () AS item_count,
 		(SELECT COUNT(*) FROM low_products p WHERE cardinality($4::text[]) = 0 OR p.product_id = ANY($4::text[])) AS product_count
@@ -31,7 +33,7 @@ var lowStockItemsSQL = productfields.LowStockProductsCTE(5) + `
 
 // lowStockProductsSQL is one row per product with a low item, shown by its
 // lowest item, with how many of its items are low; the counts are the same.
-var lowStockProductsSQL = productfields.LowStockProductsCTE(5) + `
+var lowStockProductsSQL = productfields.LowStockProductsInCTE(5, 6) + `
 	SELECT product_id, COALESCE(variant_id, ''), name, COALESCE(variant_name, ''), sku,
 		on_hand::float8, threshold::float8, low_items, SUM(low_items) OVER ()::bigint AS item_count,
 		COUNT(*) OVER () AS product_count
@@ -86,7 +88,12 @@ func (s *DefaultService) GetLowStockItems(ctx context.Context, req types.GetLowS
 	if err != nil {
 		return nil, s.LogInfraError(ctx, "low_stock_items.encode", err)
 	}
-	rows, err := pool.Query(readCtx, query, resolved.TenantID, resolved.CompanyID, limit, productIDs, items)
+	// Whoever is held to some branches sees what is low there.
+	var branches []string
+	if held, limited := plugincaps.BranchLimit(ctx, s.auth, "stocklevel", plugincaps.ActionView); limited {
+		branches = append([]string{}, held...)
+	}
+	rows, err := pool.Query(readCtx, query, resolved.TenantID, resolved.CompanyID, limit, productIDs, items, branches)
 	if err != nil {
 		return nil, s.LogInfraError(ctx, "low_stock_items.query", err)
 	}

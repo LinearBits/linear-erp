@@ -20,6 +20,43 @@ type assignedRole struct {
 	// custom is false for a built-in role, named by its type whether or not
 	// the assignment also carries the built-in role's id.
 	custom bool
+	// inBranches is true for a role over chosen branches: an assignment of it
+	// names them.
+	inBranches bool
+}
+
+// requireBranches refuses an assignment of a role over chosen branches that
+// names none: the person would see nothing.
+func (r assignedRole) requireBranches(branches []string) error {
+	if r.inBranches && len(branches) == 0 {
+		return apperr.Validation("choose at least one branch for this role").
+			WithDetails(map[string]any{"field": "warehouse_ids"})
+	}
+	return nil
+}
+
+// refuseMissingBranches is requireBranches for a stored assignment of roleID.
+func (s *Service) refuseMissingBranches(ctx context.Context, roleID string, branches []string) error {
+	if roleID == "" || len(branches) > 0 {
+		return nil
+	}
+	role, err := s.crud.Get(ctx, "Role", roleID)
+	if err != nil {
+		return roleLookupError(roleID, err)
+	}
+	inBranches, err := overChosenBranches(role)
+	if err != nil {
+		return err
+	}
+	return assignedRole{inBranches: inBranches}.requireBranches(branches)
+}
+
+func overChosenBranches(role map[string]any) (bool, error) {
+	rules, err := platformauth.RoleRulesOf(role)
+	if err != nil {
+		return false, apperr.Internal("read role rules", err)
+	}
+	return rules.Scope == platformauth.DataScopeLocations, nil
 }
 
 // assignableRole checks that roleID (empty for a built-in role named by
@@ -63,7 +100,14 @@ func (s *Service) assignableRole(ctx context.Context, roleID, roleType, tenantID
 	if err := s.validateAssignerHoldsRoleGrants(ctx, role); err != nil {
 		return none, err
 	}
-	return assignedRole{roleType: roleType, roleID: roleID, name: strings.TrimSpace(conv.AsString(role["name"])), custom: !builtInRole(role)}, nil
+	inBranches, err := overChosenBranches(role)
+	if err != nil {
+		return none, err
+	}
+	return assignedRole{
+		roleType: roleType, roleID: roleID, name: strings.TrimSpace(conv.AsString(role["name"])),
+		custom: !builtInRole(role), inBranches: inBranches,
+	}, nil
 }
 
 func builtInRole(role map[string]any) bool {

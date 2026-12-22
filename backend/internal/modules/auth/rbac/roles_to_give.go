@@ -50,6 +50,9 @@ func (s *Service) CheckRolesToGive(ctx context.Context, companyID string, roles 
 		if err != nil {
 			return nil, err
 		}
+		if err := role.requireBranches(branches); err != nil {
+			return nil, err
+		}
 		if err := refuseWiderBranches(ctx, branches); err != nil {
 			return nil, err
 		}

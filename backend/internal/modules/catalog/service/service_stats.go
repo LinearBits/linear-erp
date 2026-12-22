@@ -35,10 +35,19 @@ func (s *DefaultService) GetProductQuickStats(ctx context.Context, productID str
 		MaxStock: product.MaxStockLevel,
 	}
 
+	inBranches := func(filters map[string]any) map[string]any { return filters }
+	if branches, limited := plugincaps.BranchLimit(ctx, s.authz, "stocklevel", plugincaps.ActionView); limited {
+		stats.BranchesOnly = true
+		inBranches = func(filters map[string]any) map[string]any {
+			filters["warehouse_id"] = map[string]any{"$in": branches}
+			return filters
+		}
+	}
+
 	// Stock from inventory.lookup: every level of the product (one per
 	// warehouse and variant).
 	items, err := pagination.ScanCapped(0, func(limit, offset int32) ([]map[string]any, error) {
-		page, _, err := s.inventoryLookup.ListStockLevels(ctx, map[string]any{"product_id": productID}, limit, offset)
+		page, _, err := s.inventoryLookup.ListStockLevels(ctx, inBranches(map[string]any{"product_id": productID}), limit, offset)
 		return page, err
 	})
 	if err != nil {
@@ -57,18 +66,22 @@ func (s *DefaultService) GetProductQuickStats(ctx context.Context, productID str
 	}
 	stats.ForecastedQty = stats.TotalStock - stats.TotalReserved
 
-	if n, err := s.repo.Count(ctx, "SerialNumber", map[string]any{"product_id": productID}); err == nil {
+	if n, err := s.repo.Count(ctx, "SerialNumber", inBranches(map[string]any{"product_id": productID})); err == nil {
 		stats.SerialCount = n
 	}
 
 	// A movement's quantity is signed: stock in is positive (receipts,
 	// returns, transfers in), stock out negative (sales, transfers out).
-	if n, err := s.repo.Count(ctx, "StockMovement", map[string]any{"product_id": productID, "quantity": map[string]any{"$gt": 0}}); err == nil {
+	if n, err := s.repo.Count(ctx, "StockMovement", inBranches(map[string]any{"product_id": productID, "quantity": map[string]any{"$gt": 0}})); err == nil {
 		stats.InCount = int(n)
 	}
 
-	if n, err := s.repo.Count(ctx, "StockMovement", map[string]any{"product_id": productID, "quantity": map[string]any{"$lt": 0}}); err == nil {
+	if n, err := s.repo.Count(ctx, "StockMovement", inBranches(map[string]any{"product_id": productID, "quantity": map[string]any{"$lt": 0}})); err == nil {
 		stats.OutCount = int(n)
+	}
+
+	if stats.BranchesOnly {
+		return stats, nil
 	}
 
 	// Sold is what left on sales that count, less what came back: a voided

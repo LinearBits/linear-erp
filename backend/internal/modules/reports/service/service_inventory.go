@@ -33,6 +33,9 @@ func (s *DefaultReportService) GetInventoryValuation(
 	if err := s.requireCompanyWideScope(ctx); err != nil {
 		return nil, err
 	}
+	if s.authz != nil && !plugincaps.SeesProductCost(ctx, s.authz) {
+		return nil, plugincaps.ErrProductCostHidden
+	}
 	resolved, err := resolveReportScope(ctx, req)
 	if err != nil {
 		return nil, logging.LogAndReturn(

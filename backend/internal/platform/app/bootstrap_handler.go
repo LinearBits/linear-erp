@@ -179,6 +179,7 @@ func (h *bootstrapHandler) handleContext(w http.ResponseWriter, r *http.Request)
 		"effectivePermissions": effectivePermissions,
 		"dataScope":            dataScope,
 		"hiddenFields":         platformauth.HiddenFields(ctx),
+		"readOnlyFields":       platformauth.ReadOnlyFields(ctx),
 		"permissionRevision":   permissionRevision,
 		// The role this session acts as in its workspace and company, so a
 		// client's role checks read the server's answer, not a copy of it.

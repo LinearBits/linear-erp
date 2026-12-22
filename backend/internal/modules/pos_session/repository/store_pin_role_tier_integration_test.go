@@ -5,6 +5,7 @@ package repository
 import (
 	"context"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -12,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/LinearBits/linear-erp/internal/modules/hr/identity"
+	"github.com/LinearBits/linear-erp/internal/modules/pos_session/types"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
@@ -62,7 +64,7 @@ func TestPINRoleTierCountsOnlyAccountRolesInForce(t *testing.T) {
 		CREATE TABLE user_roles (
 			id text PRIMARY KEY, auth_user_id text, tenant_id text, company_id text,
 			role_type text, base_role_type text, is_active boolean DEFAULT true, status text,
-			valid_from timestamptz, expires_at timestamptz, deleted_at timestamptz, role_id text,
+			valid_from timestamptz, expires_at timestamptz, deleted_at timestamptz, role_id text, warehouse_ids text[] NOT NULL DEFAULT '{}',
 			created_at timestamptz DEFAULT NOW()
 		);
 		CREATE TABLE roles (id text PRIMARY KEY, name text, deleted_at timestamptz);
@@ -123,7 +125,7 @@ func TestPINRoleTierCountsOnlyAccountRolesInForce(t *testing.T) {
 		"u-books-and-floor": "supervisor", "u-till-and-lead": "supervisor", "u-lost-one": "cashier",
 	}
 	for userID, tier := range want {
-		pin, err := store.LoadPin(ctx, "t1", "c1", userID)
+		pin, err := store.LoadPin(ctx, "t1", "c1", userID, "")
 		if err != nil {
 			t.Fatalf("LoadPin(%s): %v", userID, err)
 		}
@@ -162,6 +164,37 @@ func TestPINRoleTierCountsOnlyAccountRolesInForce(t *testing.T) {
 		}
 		if item.RoleName != name {
 			t.Errorf("cashier roster %s role name = %q, want %q", item.UserID, item.RoleName, name)
+		}
+	}
+
+	// Roles limited to branches count at the tills of those only.
+	if _, err := pool.Exec(ctx, `UPDATE user_roles SET warehouse_ids = '{north}' WHERE id IN ('b-lead', 'r-supervisor')`); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ user, branch, tier string }{
+		{"u-till-and-lead", "north", "supervisor"}, {"u-till-and-lead", "south", "cashier"}, {"u-till-and-lead", "", "cashier"},
+		{"u-supervisor", "north", "supervisor"}, {"u-supervisor", "south", ""}, {"u-supervisor", "", ""},
+		{"u-cashier", "south", "cashier"},
+	} {
+		pin, err := store.LoadPin(ctx, "t1", "c1", tc.user, tc.branch)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tier := ""
+		if pin != nil {
+			tier = pin.RoleTier
+		}
+		if tier != tc.tier {
+			t.Errorf("%s at a till in %q signs in as %q, want %q", tc.user, tc.branch, tier, tc.tier)
+		}
+	}
+	for branch, listed := range map[string]bool{"north": true, "south": false} {
+		bundle, err := store.LoadCashierBundleForRegister(ctx, "t1", "c1", branch, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := slices.ContainsFunc(bundle, func(c types.CashierBundleItem) bool { return c.UserID == "u-supervisor" }); got != listed {
+			t.Errorf("roster of a till in %s lists the supervisor of north = %t, want %t", branch, got, listed)
 		}
 	}
 }

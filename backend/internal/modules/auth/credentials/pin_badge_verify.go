@@ -85,7 +85,7 @@ func (s *Service) VerifyEmployeePIN(
 
 	// 3. Verify Access & Role — use the resolved session company, not the raw
 	// request field.
-	res, err := s.verifyEmployeeAccess(ctx, employee, scope.CompanyID)
+	res, err := s.verifyEmployeeAccess(ctx, employee, scope.CompanyID, req.RegisterID)
 	if err != nil {
 		return types.AuthActionResponse{}, err
 	}
@@ -97,7 +97,7 @@ func (s *Service) VerifyEmployeePIN(
 		if uid == "" {
 			return types.AuthActionResponse{}, apperr.Forbidden("insufficient_role: approver has no linked account")
 		}
-		if err := s.validateApproverAuthority(ctx, uid, req.ApproverRoleFilter); err != nil {
+		if err := s.validateApproverAuthority(ctx, uid, req.RegisterID, req.ApproverRoleFilter); err != nil {
 			return types.AuthActionResponse{}, err
 		}
 	}

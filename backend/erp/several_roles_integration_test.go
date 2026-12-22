@@ -112,7 +112,7 @@ func (s *rolesShop) may(companyID, email string, entities ...string) []string {
 	s.t.Helper()
 	var open []string
 	for _, entity := range entities {
-		code, body := s.callIn(companyID, email, http.MethodPost, "/api/v1/entities/"+entity+"/filter", map[string]any{"filter": map[string]any{}, "limit": 1})
+		code, body := s.callIn(companyID, email, http.MethodPost, "/api/v1/entities/"+entity+"/filter", map[string]any{"filters": map[string]any{}, "limit": 1})
 		switch code {
 		case http.StatusOK:
 			open = append(open, entity)
@@ -369,15 +369,19 @@ func TestASecondRoleDoesNotRaiseWhatACallerMayGive(t *testing.T) {
 	})
 }
 
-// customRole has the owner make a role of resource:action grants.
-func (s *rolesShop) customRole(name, base string, grants ...string) string {
-	s.t.Helper()
+func permissionList(grants ...string) []map[string]any {
 	perms := []map[string]any{}
 	for _, grant := range grants {
 		resource, action, _ := strings.Cut(grant, ":")
 		perms = append(perms, map[string]any{"resource": resource, "action": action, "granted": true})
 	}
-	code, body := s.fn(s.owner, "createCustomRole", map[string]any{"name": name, "base_role_type": base, "permissions": perms})
+	return perms
+}
+
+// customRole has the owner make a role of resource:action grants.
+func (s *rolesShop) customRole(name, base string, grants ...string) string {
+	s.t.Helper()
+	code, body := s.fn(s.owner, "createCustomRole", map[string]any{"name": name, "base_role_type": base, "permissions": permissionList(grants...)})
 	require.Equal(s.t, http.StatusOK, code, "%+v", body)
 	id := deepString(body, "role_id")
 	require.NotEmpty(s.t, id)

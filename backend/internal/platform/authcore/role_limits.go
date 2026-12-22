@@ -11,7 +11,7 @@ import (
 // RoleLimits defines operational limits per role for security-sensitive operations.
 // Port of shared/ROLE_LIMITS from the frontend.
 type RoleLimits struct {
-	MaxDiscountPercent float64 // Maximum manual discount percentage (shared/rbac/manifest.yaml)
+	MaxDiscountPercent float64 // Maximum manual discount percentage (rbac_catalog.generated.go)
 	CanVoidSale        bool    // Whether the role can void completed sales
 	CanRefund          bool    // Whether the role can process refunds
 	MaxRefundAmount    float64 // Maximum refund amount (0 = no limit)

@@ -521,6 +521,7 @@ func TestGetProductQuickStats_TotalsEveryStockLevel(t *testing.T) {
 	}
 	deps := depstest.Complete(pluginkit.ServiceDeps{CRUD: repo, EventBus: events.NewBus(), TxMgr: &stubTxManager{}})
 	deps.Registry.Register(plugincaps.CapInventoryLookup, plugincaps.NewCRUDInventoryLookup(repo))
+	deps.Registry.Register(plugincaps.CapAuthorization, allowAll{})
 	stats, err := NewService(deps).GetProductQuickStats(fixesTestCtx(), "p1")
 	if err != nil {
 		t.Fatal(err)

@@ -135,6 +135,7 @@ func (s *DefaultService) GetSessions(ctx context.Context, req types.GetSessionsR
 		filtersMap["cashier_id"] = cashierID
 	}
 
+	filtersMap = plugincaps.RoleRecordFilters(ctx, s.authz, "CashierSession", filtersMap)
 	res := pagination.Resolve(req.Page, req.Size)
 
 	items, total, err := s.sessions.ListTyped(ctx, pagination.IncludeTotal(filtersMap), int32(res.Size), int32(res.Offset))

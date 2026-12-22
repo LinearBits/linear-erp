@@ -64,6 +64,14 @@ func (realAuthorizationPort) ApplyDataScopeToFilters(ctx context.Context, entity
 	return platformauth.ApplyDataScopeToFilters(ctx, entity, filters)
 }
 
+func (realAuthorizationPort) BranchLimit(ctx context.Context, resource, action string) ([]string, bool) {
+	return platformauth.BranchLimit(ctx, resource, platformauth.NormalizeAction(action))
+}
+
+func (realAuthorizationPort) RoleRecordFilters(ctx context.Context, entity string, filters map[string]any) map[string]any {
+	return platformauth.RoleRecordFilters(ctx, entity, filters)
+}
+
 func (realAuthorizationPort) DataScopeType(ctx context.Context, resource string) string {
 	return platformauth.DataScopeType(ctx, resource)
 }

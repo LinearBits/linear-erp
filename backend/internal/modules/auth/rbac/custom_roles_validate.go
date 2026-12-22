@@ -51,7 +51,8 @@ func validateDelegatedPermissions(ctx context.Context, permissions []authtypes.C
 // validateAssignerHoldsRoleGrants refuses to assign a custom role that grants
 // a permission the caller does not hold. Its base role type passing the
 // hierarchy check is not enough: a custom role can grant more than its base
-// role, so assigning it would hand those extra permissions on.
+// role, so assigning it would hand those extra permissions on. Nor may it reach
+// further than the caller's own roles do (platformauth.RefuseWiderRules).
 func (s *Service) validateAssignerHoldsRoleGrants(ctx context.Context, role map[string]any) error {
 	if builtInRole(role) {
 		return nil
@@ -74,7 +75,11 @@ func (s *Service) validateAssignerHoldsRoleGrants(ctx context.Context, role map[
 	if err := validateDelegatedPermissions(ctx, grants); err != nil {
 		return apperr.Forbidden("cannot assign a role that grants a permission the caller does not hold")
 	}
-	return nil
+	rules, err := platformauth.RoleRulesOf(role)
+	if err != nil {
+		return apperr.Internal("read role rules", err)
+	}
+	return platformauth.RefuseWiderRules(ctx, rules, rolePermissions(conv.AsString(role["base_role_type"]), grants))
 }
 
 func validateCustomRoleHierarchy(callerRole, baseRoleType string) error {

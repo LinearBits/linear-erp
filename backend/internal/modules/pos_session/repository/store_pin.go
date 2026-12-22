@@ -32,9 +32,29 @@ func accountRoleInSQL(roles string) string {
 				AND (ur.valid_from IS NULL OR ur.valid_from <= NOW())
 				AND (ur.expires_at IS NULL OR ur.expires_at > NOW())
 				AND (COALESCE(ur.company_id, '') = '' OR ur.company_id = e.company_id)
+				AND ` + roleReachesTillSQL + `
 				AND LOWER(COALESCE(NULLIF(ur.base_role_type, ''), ur.role_type, '')) IN (` + roles + `)
 		)`
 }
+
+// roleReachesTillSQL is true for an assignment that covers the branch of the
+// till asking (e.till_warehouse_id, null when no till is asking): a role
+// limited to other branches gives nothing here.
+const roleReachesTillSQL = `(cardinality(ur.warehouse_ids) = 0 OR e.till_warehouse_id IS NULL
+				OR e.till_warehouse_id = ANY(ur.warehouse_ids))`
+
+// staffElsewhereSQL is true when every role in force the person's account (u)
+// holds in e's company covers other branches only. The HR record's pos_role
+// does not let such a person in either.
+const staffElsewhereSQL = `COALESCE((
+		SELECT NOT bool_or(` + roleReachesTillSQL + `) FROM user_roles ur
+		WHERE ur.auth_user_id = u.id AND ur.tenant_id = u.tenant_id AND ur.deleted_at IS NULL
+			AND COALESCE(ur.is_active, true)
+			AND LOWER(COALESCE(NULLIF(ur.status, ''), 'active')) = 'active'
+			AND (ur.valid_from IS NULL OR ur.valid_from <= NOW())
+			AND (ur.expires_at IS NULL OR ur.expires_at > NOW())
+			AND (COALESCE(ur.company_id, '') = '' OR ur.company_id = e.company_id)
+	), false)`
 
 const (
 	posAdminRolesSQL      = `'platform_admin', 'tenant_admin', 'company_admin', 'owner', 'admin'`
@@ -85,6 +105,7 @@ func tillAssignmentSQL(column string) string {
 			AND (ur.valid_from IS NULL OR ur.valid_from <= NOW())
 			AND (ur.expires_at IS NULL OR ur.expires_at > NOW())
 			AND (COALESCE(ur.company_id, '') = '' OR ur.company_id = e.company_id)
+			AND ` + roleReachesTillSQL + `
 		ORDER BY array_position(` + tillRoleOrderSQL + `, LOWER(COALESCE(NULLIF(ur.base_role_type, ''), ur.role_type, ''))),
 			(COALESCE(ur.company_id, '') = ''), ur.created_at, ur.id
 		LIMIT 1
@@ -117,7 +138,7 @@ END`
 // till as a cashier. u must be the employee's account.
 var activeEmployeeSQL = `e.deleted_at IS NULL
 	AND ` + identity.EmploymentWorksTillSQL("e.employment_status") + `
-	AND (LOWER(TRIM(COALESCE(e.pos_role, ''))) IN (` + posStaffRolesSQL + `)
+	AND ((LOWER(TRIM(COALESCE(e.pos_role, ''))) IN (` + posStaffRolesSQL + `) AND NOT ` + staffElsewhereSQL + `)
 		OR ` + accountRoleInSQL(posStaffRolesSQL) + `)`
 
 // activeUserSQL restricts u to accounts that may still sign in: not deleted
@@ -129,7 +150,11 @@ var activeUserSQL = `u.deleted_at IS NULL AND ` + identity.UsableAccountSQL("u")
 // change, a role change, a termination or a suspended account applies at once.
 // Returns nil when the user has no active employee in the company, may not
 // sign in, or has no PIN.
-func (s *Store) LoadPin(ctx context.Context, tenantID, companyID, userID string) (*types.PinRecord, error) {
+//
+// warehouseID is the branch of the till asking: only the roles that cover it
+// count. It is empty for a till that stands in none, where a role limited to
+// some branches does not count.
+func (s *Store) LoadPin(ctx context.Context, tenantID, companyID, userID, warehouseID string) (*types.PinRecord, error) {
 	if companyID == "" || userID == "" {
 		return nil, nil
 	}
@@ -141,7 +166,7 @@ func (s *Store) LoadPin(ctx context.Context, tenantID, companyID, userID string)
 	if len(staff) == 0 {
 		return nil, nil
 	}
-	staffJSON, err := json.Marshal(staff)
+	staffJSON, err := json.Marshal(staffAtTill(staff, &warehouseID))
 	if err != nil {
 		return nil, fmt.Errorf("pos: load pin: %w", err)
 	}

@@ -14,7 +14,7 @@ func RegisterFunctions(registry *functions.Registry, svc *Service) {
 	// planReplenishment takes the plan's settings and reads every published
 	// forecast: forecastmodel:view.
 	functions.RegisterTyped(registry, "planReplenishment", svc.PlanReplenishment,
-		functions.WithPermission("forecastmodel", plugincaps.ActionView), functions.WithReadOnly())
+		functions.WithPermission("forecastmodel", plugincaps.ActionView), functions.WithReadOnly(), functions.WithBranchChoice())
 	functions.RegisterTyped(registry, "trainForecastModel", svc.TrainForecastModel,
 		functions.WithPermission("forecastmodel", plugincaps.ActionEdit))
 	functions.RegisterTyped(registry, "publishForecast", svc.PublishForecast,

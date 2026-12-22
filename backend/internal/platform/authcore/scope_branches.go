@@ -4,9 +4,7 @@ import (
 	"context"
 	"slices"
 	"strings"
-	"sync"
 
-	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -15,18 +13,13 @@ import (
 // own-records role is (generatedDataScopeEntities), by entity name. Each names
 // who created it.
 var ownScopeEntities = map[string]bool{
-	"creditnote":       true,
-	"customer":         true,
-	"goodsreceipt":     true,
-	"payment":          true,
-	"purchaseorder":    true,
-	"quotation":        true,
-	"stockadjustment":  true,
-	"stockcount":       true,
-	"stocktransfer":    true,
-	"timesheet":        true,
-	"vendorbill":       true,
-	"vendorcreditnote": true,
+	"customer":        true,
+	"goodsreceipt":    true,
+	"payment":         true,
+	"stockadjustment": true,
+	"stockcount":      true,
+	"stocktransfer":   true,
+	"timesheet":       true,
 }
 
 // branchColumns say where an entity's records name a branch: the warehouse
@@ -68,39 +61,6 @@ var branchEntities = map[string]branchColumns{
 	"transactionledger":  {register: "register_id"},
 }
 
-// BranchRegisterLookup lists the registers standing in warehouseIDs.
-type BranchRegisterLookup func(ctx context.Context, tenantID string, warehouseIDs []string) ([]string, error)
-
-var (
-	branchRegistersMu sync.RWMutex
-	branchRegisters   BranchRegisterLookup
-)
-
-// SetBranchRegisterLookup registers how a branch's registers are found; the
-// module that owns registers sets it at startup.
-func SetBranchRegisterLookup(fn BranchRegisterLookup) {
-	branchRegistersMu.Lock()
-	branchRegisters = fn
-	branchRegistersMu.Unlock()
-}
-
-// registersIn are the registers in the branches. A branch whose registers
-// cannot be read shows no till records rather than all of them.
-func registersIn(ctx context.Context, tenantID string, warehouseIDs []string) []string {
-	branchRegistersMu.RLock()
-	lookup := branchRegisters
-	branchRegistersMu.RUnlock()
-	if lookup == nil || len(warehouseIDs) == 0 {
-		return nil
-	}
-	ids, err := lookup(ctx, tenantID, warehouseIDs)
-	if err != nil {
-		logging.LogInfraWarning(ctx, "auth.branch_registers.lookup_failed", "auth.registersIn", "lookup", err)
-		return nil
-	}
-	return ids
-}
-
 // grantBranches are the branches a role is held to. limited is false for a
 // role that covers the whole company; a role set to "chosen branches" on an
 // assignment that names none is limited to nothing.
@@ -137,7 +97,7 @@ func withinBranches(ctx context.Context, scope tenant.Scope, g tenant.RoleGrant,
 		unset = append(unset, rowTest{field: col, empty: true})
 	}
 	if columns.register != "" {
-		branch = append(branch, []rowTest{{field: columns.register, values: registersIn(ctx, scope.TenantID, warehouses)}})
+		branch = append(branch, []rowTest{{field: columns.register, values: registersIn(ctx, scope, warehouses)}})
 		unset = append(unset, rowTest{field: columns.register, empty: true})
 	}
 	if userID := strings.TrimSpace(scope.UserID); columns.owned && userID != "" {

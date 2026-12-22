@@ -49,6 +49,17 @@ func (s *Service) CreateCustomRole(
 	if err := validateDelegatedPermissions(ctx, req.Permissions); err != nil {
 		return nil, err
 	}
+	rules, err := applyRoleRules(platformauth.RoleRules{}, req.CustomRoleRules)
+	if err != nil {
+		return nil, err
+	}
+	if err := platformauth.RefuseWiderRules(ctx, rules, rolePermissions(req.BaseRoleType, req.Permissions)); err != nil {
+		return nil, err
+	}
+	ruleColumns, err := rules.Columns()
+	if err != nil {
+		return nil, fmt.Errorf("encode role rules: %w", err)
+	}
 
 	roleID := uuid.New().String()
 	now := time.Now()
@@ -72,6 +83,11 @@ func (s *Service) CreateCustomRole(
 			"is_active":      true,
 			"created_at":     now,
 			"updated_at":     now,
+		}
+		for column, value := range ruleColumns {
+			if value != nil {
+				roleData[column] = value
+			}
 		}
 		if _, err := repo.Create(ctx, "Role", roleData); err != nil {
 			return fmt.Errorf("create custom role: %w", err)
@@ -105,6 +121,7 @@ func (s *Service) CreateCustomRole(
 		"description":      req.Description,
 		"base_role_type":   req.BaseRoleType,
 		"permission_count": len(req.Permissions),
+		"rules":            describeRoleRules(rules),
 	})
 
 	platformauth.PublishRBACPolicyInvalidation(ctx, roleID)
@@ -115,6 +132,8 @@ func (s *Service) CreateCustomRole(
 		Description:  req.Description,
 		BaseRoleType: req.BaseRoleType,
 		Permissions:  req.Permissions,
+
+		CustomRoleRules: describeRoleRules(rules),
 	}, nil
 }
 
@@ -210,10 +229,34 @@ func (s *Service) UpdateCustomRolePermissions(
 	if err := validateDelegatedPermissions(ctx, req.Permissions); err != nil {
 		return nil, err
 	}
+	stored, err := platformauth.RoleRulesOf(role)
+	if err != nil {
+		return nil, fmt.Errorf("read role rules: %w", err)
+	}
+	rules, err := applyRoleRules(stored, req.CustomRoleRules)
+	if err != nil {
+		return nil, err
+	}
+	if err := platformauth.RefuseWiderRules(ctx, rules, rolePermissions(conv.AsString(role["base_role_type"]), req.Permissions)); err != nil {
+		return nil, err
+	}
+	ruleColumns, err := rules.Columns()
+	if err != nil {
+		return nil, fmt.Errorf("encode role rules: %w", err)
+	}
+	needsBranches := rules.Scope == platformauth.DataScopeLocations && stored.Scope != platformauth.DataScopeLocations
 
 	// Wrap delete-then-insert in a transaction so a partial failure cannot leave
 	// the role with empty or incomplete permissions (security-relevant invariant).
 	doUpdate := func(txCtx context.Context) error {
+		if needsBranches {
+			if err := s.refuseHoldersWithoutBranch(txCtx, req.RoleID); err != nil {
+				return err
+			}
+		}
+		if _, err := repo.Update(txCtx, "Role", req.RoleID, ruleColumns); err != nil {
+			return fmt.Errorf("save role rules: %w", err)
+		}
 		existingPerms, err := listRolePermissionsPaged(txCtx, repo, req.RoleID)
 		if err != nil {
 			return fmt.Errorf("list existing permissions: %w", err)
@@ -252,6 +295,8 @@ func (s *Service) UpdateCustomRolePermissions(
 
 	s.auditCustomRole(ctx, req.RoleID, "role.permissions_updated", map[string]any{
 		"permission_count": len(req.Permissions),
+		"rules_before":     describeRoleRules(stored),
+		"rules":            describeRoleRules(rules),
 	})
 
 	platformauth.PublishCustomRoleInvalidation(ctx, req.RoleID)
@@ -266,6 +311,8 @@ func (s *Service) UpdateCustomRolePermissions(
 		Description:  desc,
 		BaseRoleType: base,
 		Permissions:  req.Permissions,
+
+		CustomRoleRules: describeRoleRules(rules),
 	}, nil
 }
 
@@ -308,6 +355,10 @@ func (s *Service) GetCustomRolePermissions(ctx context.Context, roleID string) (
 	name, _ := role["name"].(string)
 	desc, _ := role["description"].(string)
 	base, _ := role["base_role_type"].(string)
+	rules, err := platformauth.RoleRulesOf(role)
+	if err != nil {
+		return nil, fmt.Errorf("read role rules: %w", err)
+	}
 
 	return &authtypes.CustomRoleResponse{
 		RoleID:       roleID,
@@ -315,6 +366,8 @@ func (s *Service) GetCustomRolePermissions(ctx context.Context, roleID string) (
 		Description:  desc,
 		BaseRoleType: base,
 		Permissions:  entries,
+
+		CustomRoleRules: describeRoleRules(rules),
 	}, nil
 }
 

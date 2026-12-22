@@ -2,7 +2,9 @@ package authcore
 
 import (
 	"context"
+	"maps"
 	"slices"
+	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -28,7 +30,7 @@ func hiddenFields(ctx context.Context, scope tenant.Scope, entityKey string, act
 	restricted := false
 	for i, g := range grants {
 		if policy := LoadRolePolicyForScope(ctx, g.RoleID, g.Role, scope.TenantID); policy != nil {
-			rules[i] = policy.FieldPermissions[e.canon]
+			rules[i] = policy.fieldRules(e.canon, action)
 			restricted = restricted || slices.Contains(valuesOf(rules[i]), false)
 		}
 	}
@@ -68,6 +70,22 @@ func hiddenFields(ctx context.Context, scope tenant.Scope, entityKey string, act
 	return func(field string) bool {
 		return !slices.ContainsFunc(showing, func(i int) bool { return !hides(rules[i], field) })
 	}
+}
+
+// fieldRules are the role's rules on the fields of a record type for action: a
+// write is also held to the fields it shows but does not let change.
+func (p *RolePolicy) fieldRules(canon string, action Action) map[string]bool {
+	hidden, readOnly := p.FieldPermissions[canon], p.FieldPermissions[canon+readOnlySuffix]
+	if len(readOnly) == 0 || (action != ActionCreate && action != ActionEdit) {
+		return hidden
+	}
+	merged := maps.Clone(readOnly)
+	for field, allowed := range hidden {
+		if was, named := merged[field]; !named || was {
+			merged[field] = allowed
+		}
+	}
+	return merged
 }
 
 // reaches reports whether the role's scope takes in the record a field is read
@@ -114,6 +132,25 @@ func valuesOf(m map[string]bool) []bool {
 // HiddenFields lists, for the session's screens, the fields each entity hides
 // from the caller when reading, whatever record they appear on.
 func HiddenFields(ctx context.Context) map[string][]string {
+	return keptFields(ctx, ActionView)
+}
+
+// ReadOnlyFields lists the fields each entity shows the caller but does not
+// let them change.
+func ReadOnlyFields(ctx context.Context) map[string][]string {
+	hidden := HiddenFields(ctx)
+	out := map[string][]string{}
+	for entity, fields := range keptFields(ctx, ActionEdit) {
+		for _, field := range fields {
+			if !slices.Contains(hidden[entity], field) {
+				out[entity] = append(out[entity], field)
+			}
+		}
+	}
+	return out
+}
+
+func keptFields(ctx context.Context, action Action) map[string][]string {
 	scope := tenant.FromContext(ctx)
 	if tenant.IsTenantAdminRole(scope.Role) {
 		return nil
@@ -124,7 +161,8 @@ func HiddenFields(ctx context.Context) map[string][]string {
 		if policy == nil {
 			continue
 		}
-		for entity, fields := range policy.FieldPermissions {
+		for key, fields := range policy.FieldPermissions {
+			entity := strings.TrimSuffix(key, readOnlySuffix)
 			for field, allowed := range fields {
 				if !allowed && !slices.Contains(named[entity], field) {
 					named[entity] = append(named[entity], field)
@@ -134,7 +172,7 @@ func HiddenFields(ctx context.Context) map[string][]string {
 	}
 	out := map[string][]string{}
 	for entity, fields := range named {
-		hidden := hiddenFields(ctx, scope, entity, ActionView, nil)
+		hidden := hiddenFields(ctx, scope, entity, action, nil)
 		if hidden == nil {
 			continue
 		}
@@ -144,6 +182,9 @@ func HiddenFields(ctx context.Context) map[string][]string {
 			}
 		}
 		slices.Sort(out[entity])
+		if len(out[entity]) == 0 {
+			delete(out, entity)
+		}
 	}
 	return out
 }

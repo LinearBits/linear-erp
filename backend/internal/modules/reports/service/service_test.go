@@ -15,6 +15,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil"
+	"github.com/LinearBits/linear-erp/internal/testutil/authztest"
 	"github.com/LinearBits/linear-erp/internal/testutil/depstest"
 )
 
@@ -23,6 +24,7 @@ func reportsTestDeps(repo plugincaps.CRUDPort) pluginkit.ServiceDeps {
 	reg.Register(plugincaps.CapFinanceLookup, mockLedgerLookup{repo: repo})
 	reg.Register(plugincaps.CapInventoryLookup, plugincaps.NewCRUDInventoryLookup(repo))
 	reg.Register(plugincaps.CapCatalogLookup, plugincaps.NewCRUDCatalogLookup(repo))
+	reg.Register(plugincaps.CapAuthorization, authztest.RealAuthorizationPort())
 	return depstest.Complete(pluginkit.ServiceDeps{CRUD: repo, Registry: reg})
 }
 
@@ -134,6 +136,7 @@ func (m mockLedgerLookup) windowLines(ctx context.Context, tenantID, companyID, 
 }
 
 func reportsTestDepsWithRegistry(reg pluginkit.ServiceRegistry) pluginkit.ServiceDeps {
+	reg.Register(plugincaps.CapAuthorization, authztest.RealAuthorizationPort())
 	return depstest.Complete(pluginkit.ServiceDeps{Registry: reg})
 }
 

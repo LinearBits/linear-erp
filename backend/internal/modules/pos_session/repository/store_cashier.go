@@ -65,7 +65,8 @@ func (s *Store) LoadCashierBundle(ctx context.Context, tenantID, companyID strin
 // LoadCashierBundleForRegister loads the eligible PIN-enrolled cashiers for a
 // specific terminal register & location (warehouse). Staff with non-empty
 // allowed_warehouse_ids or allowed_register_ids are excluded when the terminal
-// does not match their assignment.
+// does not match their assignment, and a role limited to other branches does not
+// count.
 func (s *Store) LoadCashierBundleForRegister(ctx context.Context, tenantID, companyID, warehouseID, registerID string) ([]types.CashierBundleItem, error) {
 	ctx = postgres.ReadQueryCtx(ctx, s.Db)
 	staff, err := s.tillStaff(ctx, plugincaps.TillStaffQuery{TenantID: tenantID, CompanyID: strings.TrimSpace(companyID)})
@@ -91,7 +92,11 @@ func (s *Store) LoadCashierBundleForRegister(ctx context.Context, tenantID, comp
 			return []types.CashierBundleItem{}, nil
 		}
 	}
-	staffJSON, err := json.Marshal(staff)
+	var till *string
+	if warehouseID != "" || registerID != "" {
+		till = &warehouseID
+	}
+	staffJSON, err := json.Marshal(staffAtTill(staff, till))
 	if err != nil {
 		return nil, fmt.Errorf("pos: cashier bundle staff: %w", err)
 	}

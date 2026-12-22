@@ -239,6 +239,9 @@ type ProductNavigationResponse struct {
 }
 
 type ProductQuickStats struct {
+	// BranchesOnly: the stock is that of the caller's branches, and what was
+	// sold or ordered, which is not kept by branch, is left out.
+	BranchesOnly   bool    `json:"branches_only,omitempty"`
 	Unit           string  `json:"unit"`
 	TotalStock     float64 `json:"stockQty"`
 	TotalReserved  float64 `json:"total_reserved"`

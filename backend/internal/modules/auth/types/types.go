@@ -191,6 +191,7 @@ type VerifyManagerCredentialsRequest struct {
 	Email              string `json:"email"`
 	Password           string `json:"password"`
 	CompanyID          string `json:"company_id"`
+	RegisterID         string `json:"register_id"`          // the till the approval is for
 	ApproverRoleFilter string `json:"approver_role_filter"` // "approver" | "manager_only"
 	// MFACode is required when the approver's account has MFA enabled.
 	MFACode string `json:"mfa_code"`

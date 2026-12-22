@@ -92,19 +92,29 @@ func useRoles(t *testing.T, roles fakeRoleDB) {
 	SetABACEvaluator(NewRolePolicyABACEvaluator())
 }
 
+type fakeRegisters map[string][]string
+
+func (f fakeRegisters) RegisterWarehouse(_ context.Context, _, _, registerID string) (string, bool, error) {
+	for warehouse, registers := range f {
+		if slices.Contains(registers, registerID) {
+			return warehouse, true, nil
+		}
+	}
+	return "", false, nil
+}
+
+func (f fakeRegisters) RegistersIn(_ context.Context, _, _ string, warehouses []string) ([]string, error) {
+	var out []string
+	for _, w := range warehouses {
+		out = append(out, f[w]...)
+	}
+	return out, nil
+}
+
 func useRegisters(t *testing.T, byWarehouse map[string][]string) {
 	t.Helper()
-	branchRegistersMu.RLock()
-	previous := branchRegisters
-	branchRegistersMu.RUnlock()
-	t.Cleanup(func() { SetBranchRegisterLookup(previous) })
-	SetBranchRegisterLookup(func(_ context.Context, _ string, warehouses []string) ([]string, error) {
-		var out []string
-		for _, w := range warehouses {
-			out = append(out, byWarehouse[w]...)
-		}
-		return out, nil
-	})
+	t.Cleanup(func() { SetBranchRegisters(nil) })
+	SetBranchRegisters(func(context.Context) (plugincaps.POSRegistersPort, error) { return fakeRegisters(byWarehouse), nil })
 }
 
 func grantOf(role string) tenant.RoleGrant { return tenant.RoleGrant{Role: role, CompanyID: "c1"} }

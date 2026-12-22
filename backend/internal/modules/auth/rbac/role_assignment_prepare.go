@@ -132,6 +132,9 @@ func (s *Service) prepareUserRoleAssignment(
 	if err != nil {
 		return preparedRoleAssignment{}, err
 	}
+	if err := role.requireBranches(branches); err != nil {
+		return preparedRoleAssignment{}, err
+	}
 	if err := refuseWiderBranches(ctx, branches); err != nil {
 		return preparedRoleAssignment{}, err
 	}

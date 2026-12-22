@@ -45,11 +45,12 @@ var authManifest = pluginkit.New("auth").
 	// their own and reset the owner's password.
 	WithEntityReadOnly().
 	// createCustomRole and updateCustomRolePermissions own grants.
-	// A generic save may still set the name, the data scope, and field permissions.
+	// A generic save may still set the name.
 	// A custom-role picker lists is_system_role=false only.
 	EntityWithRestrictedFieldsAndListPolicy("role", "roles", pluginkit.FlagTenantScoped|pluginkit.FlagCompanyScoped|pluginkit.FlagGlobal|pluginkit.FlagArchivable|pluginkit.FlagDefaultActive, []string{
 		"is_active", "base_role_type", "auth_user_id", "user_id",
 		"permissions", "is_system_role", "is_system", "page_access", "module_access", "restrictions",
+		"data_scope", "field_permissions",
 	}, []string{"is_system_role"}, nil).
 	// The custom-role functions store grants through the entity repository,
 	// which resolves only declared entities. role_permissions has no

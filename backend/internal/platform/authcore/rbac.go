@@ -85,7 +85,7 @@ var (
 )
 
 // resolveResource returns the canonical resource key for resource, applying the
-// catalog aliases generated from shared/rbac/manifest.yaml.
+// catalog aliases (rbac_catalog.generated.go).
 func resolveResource(resource string) string {
 	r := strings.ToLower(strings.TrimSpace(resource))
 	if canon, ok := generatedResourceAliases[r]; ok {

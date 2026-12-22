@@ -506,7 +506,7 @@ func withPIN(t *testing.T, svc *service, userID, pin, tier string) {
 		t.Fatalf("hash pin: %v", err)
 	}
 	hash := string(hashed)
-	svc.loadPin = func(_ context.Context, _, _, uid string) (*types.PinRecord, error) {
+	svc.loadPin = func(_ context.Context, _ *types.DeviceRecord, uid string) (*types.PinRecord, error) {
 		if uid != userID {
 			return nil, nil
 		}

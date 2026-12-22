@@ -13,6 +13,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/resilience"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 	"github.com/LinearBits/linear-erp/internal/testutil/authztest"
 )
@@ -75,9 +76,10 @@ func (acceptAllMailer) Send(context.Context, string, string, string) error { ret
 // interface.
 type fakeUsers struct {
 	authrepo.UserRepository
-	usersByID     map[string]*types.User
-	usersByEmail  map[string]*types.User
-	rolesByUserID map[string]string
+	usersByID        map[string]*types.User
+	usersByEmail     map[string]*types.User
+	branchesByUserID map[string][]string
+	rolesByUserID    map[string]string
 	// activeCompanyRoles lists company IDs (per user) for UserHasActiveRoleForCompany.
 	activeCompanyRoles map[string][]string
 }
@@ -126,6 +128,19 @@ func (f *fakeUsers) GetEffectiveRolesForUser(_ context.Context, userID string) (
 		return strings.Split(r, ","), nil
 	}
 	return []string{"viewer"}, nil
+}
+
+func (f *fakeUsers) GetResolvedRoleIdentity(ctx context.Context, userID string) (*authrepo.ResolvedRoleIdentity, error) {
+	roles, err := f.GetEffectiveRolesForUser(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	held := &authrepo.ResolvedRoleIdentity{WarehouseIDs: f.branchesByUserID[userID]}
+	held.RoleType = roles[0]
+	for _, role := range roles[1:] {
+		held.Others = append(held.Others, tenant.RoleGrant{Role: role})
+	}
+	return held, nil
 }
 
 func (f *fakeUsers) UserHasActiveRoleForCompany(_ context.Context, userID, companyID string) (bool, error) {

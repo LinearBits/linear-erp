@@ -61,7 +61,7 @@ func TestPINLoginRefusesAccountsThatMayNotSignIn(t *testing.T) {
 		CREATE TABLE user_roles (
 			id text PRIMARY KEY, auth_user_id text, tenant_id text, company_id text,
 			role_type text, base_role_type text, is_active boolean DEFAULT true, status text,
-			valid_from timestamptz, expires_at timestamptz, deleted_at timestamptz, role_id text,
+			valid_from timestamptz, expires_at timestamptz, deleted_at timestamptz, role_id text, warehouse_ids text[] NOT NULL DEFAULT '{}',
 			created_at timestamptz DEFAULT NOW()
 		);
 		CREATE TABLE roles (id text PRIMARY KEY, name text, deleted_at timestamptz);
@@ -90,7 +90,7 @@ func TestPINLoginRefusesAccountsThatMayNotSignIn(t *testing.T) {
 		// A viewer with a PIN is no till staff.
 		"u-viewer": false,
 	} {
-		pin, err := store.LoadPin(ctx, "t1", "c1", userID)
+		pin, err := store.LoadPin(ctx, "t1", "c1", userID, "")
 		if err != nil {
 			t.Fatalf("LoadPin(%s): %v", userID, err)
 		}
@@ -102,7 +102,7 @@ func TestPINLoginRefusesAccountsThatMayNotSignIn(t *testing.T) {
 	if _, err := pool.Exec(ctx, `UPDATE companies SET archived = true WHERE id = 'c1'`); err != nil {
 		t.Fatal(err)
 	}
-	if pin, err := store.LoadPin(ctx, "t1", "c1", "u-ok"); err != nil || pin != nil {
+	if pin, err := store.LoadPin(ctx, "t1", "c1", "u-ok", ""); err != nil || pin != nil {
 		t.Fatalf("LoadPin in an archived company = %v, %v; want no PIN", pin, err)
 	}
 	if _, err := pool.Exec(ctx, `UPDATE companies SET archived = false WHERE id = 'c1'`); err != nil {
