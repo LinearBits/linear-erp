@@ -223,10 +223,7 @@ export function useSaleParking({
         }
         parked.take(selected.id);
         onRestore(localCart);
-        toast.push(
-          'Offline: resumed locally saved cart. Verify orders once reconnected.',
-          'warn',
-        );
+        toast.push('Offline: resumed locally saved cart. Verify orders once reconnected.', 'warn');
         return;
       }
       report(err);

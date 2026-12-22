@@ -64,6 +64,7 @@ func (m *POSModule) RegisterNullCompanyCleanups(register func(pluginkit.NullComp
 func (m *POSModule) RegisterFunctions(registry any) {
 	reg := functions.MustRegistry(registry, "pos")
 	service.RegisterFunctions(reg, m.svc, m.deps)
+	service.RegisterShopPrinterFunctions(reg)
 	service.RegisterPosFeatureSwitchFunctions(reg, features.NewService(repository.NewPostgresEntityRepository(m.deps.DB)))
 }
 

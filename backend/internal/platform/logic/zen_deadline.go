@@ -55,13 +55,8 @@ func withZenDeadlineCleanup(onDone func(), eval func() (map[string]any, error)) 
 	return withGatedZenDeadline(nil, onDone, eval)
 }
 
-// withAuthorDeadline is withZenDeadline for an author's document: it first
-// takes an author slot, or fails with ErrDecisionBusy without waiting.
-func withAuthorDeadline(eval func() (map[string]any, error)) (map[string]any, error) {
-	return withGatedZenDeadline(authorSlots, nil, eval)
-}
-
-// withAuthorDeadlineCleanup is withAuthorDeadline with a cleanup callback.
+// withAuthorDeadlineCleanup is withZenDeadlineCleanup for an author's document:
+// it first takes an author slot, or fails with ErrDecisionBusy without waiting.
 func withAuthorDeadlineCleanup(onDone func(), eval func() (map[string]any, error)) (map[string]any, error) {
 	return withGatedZenDeadline(authorSlots, onDone, eval)
 }

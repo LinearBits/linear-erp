@@ -1,15 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ESCPOS, EscPosBuilder, encodeZatcaTlvBase64 } from './escpos';
 import { parsePrinterAddress } from './network';
-import {
-  buildEscPosReceipt,
-  createPrinterManager,
-  HttpNetworkPrinter,
-  validatePrinterHost,
-  validatePrinterHttpPath,
-  WsBridgePrinter,
-} from './printerManager';
+import { callErpFunction } from '@erp-platform/api/client';
+import { buildEscPosReceipt, createPrinterManager } from './printerManager';
 import { canvasRasterRenderer, type RasterRenderer, type RasterStrip } from './raster';
+
+vi.mock('@erp-platform/api/client', () => ({ callErpFunction: vi.fn(async () => ({ sent: 0 })) }));
 
 function indexOfBytes(haystack: Uint8Array, needle: readonly number[]): number {
   for (let at = 0; at + needle.length <= haystack.length; at += 1) {
@@ -92,46 +88,80 @@ describe('POS ESC/POS hardware drivers', () => {
     expect(decoded).toContain('Change');
   });
 
-  it('rejects SSRF and cloud metadata hosts and invalid HTTP paths', () => {
-    expect(validatePrinterHost('192.168.1.50')).toBe('192.168.1.50');
-    expect(() => validatePrinterHost('')).toThrow();
-    expect(() => validatePrinterHost('http://192.168.1.50')).toThrow();
-    expect(() => validatePrinterHost('192.168.1.50/admin')).toThrow();
-    expect(() => validatePrinterHost('169.254.169.254')).toThrow();
-    expect(() => validatePrinterHost('metadata.google.internal')).toThrow();
+  it('prints to a network printer through the server, and connects only when it answers', async () => {
+    const call = vi.mocked(callErpFunction);
+    call.mockClear();
+    const mgr = createPrinterManager();
+    mgr.configure({ type: 'network', host: '192.168.1.88', paperWidth: 58 });
+    await mgr.connect();
+    expect(call.mock.calls[0]).toEqual([
+      'printToShopPrinter',
+      { host: '192.168.1.88', port: 9100 },
+    ]);
+    expect(mgr.paperColumns()).toBe(32);
 
-    expect(validatePrinterHttpPath('/StarWebPRNT/SendMessage')).toBe('/StarWebPRNT/SendMessage');
-    expect(() => validatePrinterHttpPath('print')).toThrow();
-    expect(() => validatePrinterHttpPath('/foo@bar')).toThrow();
+    await mgr.openDrawer();
+    const sent = call.mock.calls[1]?.[1] as { data: string };
+    expect(Uint8Array.from(atob(sent.data), (c) => c.charCodeAt(0))).toEqual(
+      new EscPosBuilder().openDrawer('pin2').build(),
+    );
+
+    call.mockRejectedValueOnce(new Error('The printer does not answer.'));
+    const off = createPrinterManager();
+    off.configure({ type: 'network', host: '192.168.1.89:9101' });
+    await expect(off.connect()).rejects.toThrow('does not answer');
+    expect(off.isConnected()).toBe(false);
   });
 
-  it('connects and writes over HTTP network printer via PrinterManager', async () => {
-    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200, statusText: 'OK' });
-    vi.stubGlobal('fetch', fetchMock);
+  it('opens a USB printer as one even where the browser also has serial ports', async () => {
+    const transferOut = vi.fn(async () => undefined);
+    const device = () => ({
+      open: vi.fn(async () => undefined),
+      close: vi.fn(async () => undefined),
+      claimInterface: vi.fn(async () => undefined),
+      releaseInterface: vi.fn(async () => undefined),
+      transferOut,
+      configuration: {
+        interfaces: [
+          {
+            interfaceNumber: 0,
+            alternate: {
+              interfaceClass: 7,
+              endpoints: [
+                { direction: 'in', endpointNumber: 1 },
+                { direction: 'out', endpointNumber: 2 },
+              ],
+            },
+          },
+        ],
+      },
+    });
+    const requestPort = vi.fn();
+    const requestDevice = vi.fn(async () => device());
+    const getDevices = vi.fn(async () => [device()]);
+    vi.stubGlobal('navigator', {
+      serial: { requestPort, getPorts: vi.fn() },
+      usb: { requestDevice, getDevices },
+    });
     try {
       const mgr = createPrinterManager();
-      mgr.configure({
-        type: 'network',
-        networkProtocol: 'http',
-        host: '192.168.1.88',
-        port: 80,
-        httpPath: '/print',
-        paperWidth: 58,
-      });
+      mgr.configure({ type: 'usb', usbMethod: 'webusb' });
       await mgr.connect();
-      expect(mgr.isConnected()).toBe(true);
-      expect(mgr.paperColumns()).toBe(32);
-
+      expect(requestDevice).toHaveBeenCalledWith({ filters: [{ classCode: 7 }] });
+      expect(requestPort).not.toHaveBeenCalled();
       await mgr.printTestSlip();
-      expect(fetchMock).toHaveBeenCalledTimes(1);
-      expect(fetchMock.mock.calls[0]?.[0]).toBe('http://192.168.1.88:80/print');
+      expect(transferOut).toHaveBeenLastCalledWith(2, expect.anything());
 
-      const direct = new HttpNetworkPrinter();
-      direct.configure({ host: '192.168.1.88', protocol: 'http' });
-      expect(await direct.testConnection()).toBe(true);
+      // Switched off and on again: the browser hands out a new device for it.
+      transferOut.mockClear();
+      transferOut.mockRejectedValueOnce(new Error('The device was disconnected.'));
+      await mgr.openDrawer();
+      expect(getDevices).toHaveBeenCalledTimes(1);
+      expect(transferOut).toHaveBeenCalledTimes(2);
 
-      await mgr.disconnect();
-      expect(mgr.isConnected()).toBe(false);
+      transferOut.mockRejectedValueOnce(new Error('The device was disconnected.'));
+      getDevices.mockResolvedValueOnce([]);
+      await expect(mgr.openDrawer()).rejects.toThrow('Choose the receipt printer again');
     } finally {
       vi.unstubAllGlobals();
     }
@@ -170,73 +200,6 @@ describe('POS ESC/POS hardware drivers', () => {
       getPorts.mockClear();
       expect(await createPrinterManager().reconnectSaved()).toBe(false);
       expect(getPorts).not.toHaveBeenCalled();
-    } finally {
-      vi.unstubAllGlobals();
-    }
-  });
-
-  it('closes prior WsBridgePrinter socket on reconnect, ignores stale callbacks, and cleans up on error', async () => {
-    const sockets: FakeSocket[] = [];
-    class FakeSocket {
-      binaryType = 'blob';
-      onopen: (() => void) | null = null;
-      onmessage: ((e: { data: string }) => void) | null = null;
-      onerror: (() => void) | null = null;
-      onclose: (() => void) | null = null;
-      closed = false;
-      sent: string[] = [];
-
-      constructor(public url: string) {
-        sockets.push(this);
-      }
-
-      send(data: string): void {
-        this.sent.push(data);
-      }
-
-      close(): void {
-        this.closed = true;
-      }
-    }
-
-    vi.stubGlobal('WebSocket', FakeSocket);
-    try {
-      const printer = new WsBridgePrinter();
-      printer.configure({
-        host: '192.168.1.90',
-        protocol: 'raw',
-        wsBridgeUrl: 'ws://localhost:9101',
-        timeoutMs: 1000,
-      });
-
-      const firstAttempt = printer.connect();
-      const ws1 = sockets[0]!;
-      const savedOnClose = ws1.onclose;
-
-      // Reconnecting before the first handshake finishes should reject and close ws1.
-      const secondAttempt = printer.connect();
-      await expect(firstAttempt).rejects.toThrow('disconnected');
-      expect(ws1.closed).toBe(true);
-
-      const ws2 = sockets[1]!;
-      ws2.onopen?.();
-      expect(ws2.sent).toHaveLength(1);
-      ws2.onmessage?.({ data: JSON.stringify({ status: 'connected' }) });
-      await expect(secondAttempt).resolves.toBeUndefined();
-      expect(printer.isConnected()).toBe(true);
-
-      // Even if a stale close handler on ws1 fires later, it must not drop ws2's connection.
-      savedOnClose?.();
-      expect(printer.isConnected()).toBe(true);
-
-      // Error responses or socket errors on a new attempt should close the socket cleanly.
-      const thirdAttempt = printer.connect();
-      expect(ws2.closed).toBe(true);
-      const ws3 = sockets[2]!;
-      ws3.onerror?.();
-      await expect(thirdAttempt).rejects.toThrow('connection error');
-      expect(ws3.closed).toBe(true);
-      expect(printer.isConnected()).toBe(false);
     } finally {
       vi.unstubAllGlobals();
     }
@@ -392,36 +355,16 @@ describe('POS ESC/POS hardware drivers', () => {
     expect(() => new EscPosBuilder().barcode('A'.repeat(254))).toThrow(/too long to print/);
   });
 
-  it('takes a printer host typed with its port and builds a valid URL from it', async () => {
-    expect(parsePrinterAddress('192.168.1.50:9100')).toEqual({ host: '192.168.1.50', port: 9100 });
+  it('takes a printer address with or without its port', () => {
+    expect(parsePrinterAddress('192.168.1.50:9101')).toEqual({ host: '192.168.1.50', port: 9101 });
     expect(parsePrinterAddress(' printer.local ')).toEqual({
       host: 'printer.local',
       port: undefined,
     });
-    expect(parsePrinterAddress('[fe80::1]:631')).toEqual({ host: 'fe80::1', port: 631 });
-    expect(parsePrinterAddress('fe80::1')).toEqual({ host: 'fe80::1', port: undefined });
-    expect(validatePrinterHost('printer.local:9100')).toBe('printer.local');
-    expect(() => parsePrinterAddress('192.168.1.50:99999')).toThrow('between 1 and 65535');
+    expect(() => parsePrinterAddress('')).toThrow('Enter the printer');
+    expect(() => parsePrinterAddress('192.168.1.50:80')).toThrow('between 9100 and 9109');
     expect(() => parsePrinterAddress('printer.local:abc')).toThrow('hostname or IP address');
-    expect(() => parsePrinterAddress('http://printer.local')).toThrow('URL scheme');
-    expect(() => parsePrinterAddress('169.254.169.254:80')).toThrow('not allowed');
-
-    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200, statusText: 'OK' });
-    vi.stubGlobal('fetch', fetchMock);
-    try {
-      const mgr = createPrinterManager();
-      mgr.configure({
-        type: 'network',
-        networkProtocol: 'http',
-        host: 'printer.local:8008',
-        port: 80,
-        httpPath: '/print',
-      });
-      await mgr.connect();
-      await mgr.printTestSlip();
-      expect(fetchMock.mock.calls[0]?.[0]).toBe('http://printer.local:8008/print');
-    } finally {
-      vi.unstubAllGlobals();
-    }
+    expect(() => parsePrinterAddress('192.168.1.50/admin')).toThrow('hostname or IP address');
+    expect(() => parsePrinterAddress('http://printer.local')).toThrow('without http://');
   });
 });

@@ -163,7 +163,8 @@ export default function IndustryPacksPage() {
     setError(null);
     try {
       const language =
-        typeof document !== 'undefined' && document.documentElement.lang.toLowerCase().startsWith('ar')
+        typeof document !== 'undefined' &&
+        document.documentElement.lang.toLowerCase().startsWith('ar')
           ? 'ar'
           : 'en';
       const applied = readPackApplyResult(

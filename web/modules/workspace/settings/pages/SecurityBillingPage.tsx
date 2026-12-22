@@ -175,8 +175,7 @@ export default function SecurityBillingPage() {
     const id = String(plan['code'] ?? plan['id'] ?? idx);
     const hasMonthly = Number(plan['price_monthly_cents'] ?? 0) > 0;
     const hasYearly = Number(plan['price_yearly_cents'] ?? 0) > 0;
-    const cycle: 'monthly' | 'yearly' =
-      hasMonthly && hasYearly ? selectedCycle : planCycle(plan);
+    const cycle: 'monthly' | 'yearly' = hasMonthly && hasYearly ? selectedCycle : planCycle(plan);
     const included = Array.isArray(plan['included_modules']) ? plan['included_modules'].length : 0;
     return {
       id,
@@ -291,7 +290,11 @@ export default function SecurityBillingPage() {
           actions={
             <div className="flex items-center gap-1.5">
               {hasDualCycle && (
-                <div role="group" aria-label="Billing cycle" className="inline-flex rounded-[var(--radius)] border border-edge p-0.5 text-xs">
+                <div
+                  role="group"
+                  aria-label="Billing cycle"
+                  className="inline-flex rounded-[var(--radius)] border border-edge p-0.5 text-xs"
+                >
                   {(['monthly', 'yearly'] as const).map((c) => (
                     <button
                       key={c}
@@ -313,7 +316,13 @@ export default function SecurityBillingPage() {
                 variant="ghost"
                 icon={<CreditCard className="size-3.5" />}
                 disabled={!owner || !sub || (billingBusy !== null && billingBusy !== 'portal')}
-                title={!owner ? 'Only the workspace owner can open the billing portal.' : !sub ? 'No active Stripe subscription yet.' : undefined}
+                title={
+                  !owner
+                    ? 'Only the workspace owner can open the billing portal.'
+                    : !sub
+                      ? 'No active Stripe subscription yet.'
+                      : undefined
+                }
                 loading={billingBusy === 'portal'}
                 onClick={() => void openPortal()}
               >

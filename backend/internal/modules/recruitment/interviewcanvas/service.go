@@ -147,20 +147,8 @@ func truncateRunes(s string, limit int) string {
 }
 
 /* ------------------------------------------------------------------ */
-/* Op gating — mirrors INTERVIEWER_ONLY_OP_KINDS in canvas/types.ts    */
+/* Op gating: a guest may send only the kinds listed here              */
 /* ------------------------------------------------------------------ */
-
-var interviewerOnlyOpKinds = map[string]struct{}{
-	"timer":         {},
-	"lock":          {},
-	"locked":        {},
-	"follow":        {},
-	"clear":         {},
-	"ended":         {},
-	"session_ended": {},
-	"prompt":        {},
-	"language":      {},
-}
 
 var elementOpKinds = map[string]struct{}{
 	"upsert":      {},

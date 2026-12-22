@@ -56,18 +56,18 @@ export function RemitSheet({
   const accounts = useErpResource(
     financeOn && can('account:view') ? 'entity:Account:payroll-paid-from' : null,
     (signal) =>
-    listEntities('Account', {
-      filter: {
-        account_type: 'asset',
-        // The server compares the subtype lowercased; a stored "Bank" counts.
-        account_subtype: { $in: ['cash', 'bank', 'Cash', 'Bank', 'CASH', 'BANK'] },
-        is_active: true,
-      },
-      sort: 'account_code',
-      size: 100,
-      fields: ['id', 'account_code', 'account_name'],
-      signal,
-    }),
+      listEntities('Account', {
+        filter: {
+          account_type: 'asset',
+          // The server compares the subtype lowercased; a stored "Bank" counts.
+          account_subtype: { $in: ['cash', 'bank', 'Cash', 'Bank', 'CASH', 'BANK'] },
+          is_active: true,
+        },
+        sort: 'account_code',
+        size: 100,
+        fields: ['id', 'account_code', 'account_name'],
+        signal,
+      }),
   );
   const decimals = currencyDecimals(currency);
   const formRef = useRef<HTMLFormElement>(null);
