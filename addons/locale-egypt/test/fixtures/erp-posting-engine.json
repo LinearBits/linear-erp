@@ -81,6 +81,7 @@
     "customer_credit_liability": "liability",
     "opening_balance_equity": "equity",
     "sales_revenue": "revenue",
+    "service_charge_revenue": "revenue",
     "sales_returns": "revenue",
     "gift_card_breakage": "revenue",
     "cost_of_goods_sold": "expense",
