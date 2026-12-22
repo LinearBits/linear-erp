@@ -79,6 +79,16 @@ describe('parseOpenDocuments', () => {
     });
   });
 
+  it('keeps a supplier called Total, and leaves out the totals of a report', () => {
+    const { rows, skipped } = parseOpenDocuments(
+      'Supplier,Bill No.,Date,Balance\nTotal Fuels,88,2025-12-01,600\nTotal for Total Fuels,,,600\n',
+      'payable',
+      two,
+    );
+    expect(rows.map((r) => [r.label, r.number, r.amount])).toEqual([['Total Fuels', '88', '600']]);
+    expect(skipped).toBe(1);
+  });
+
   it('refuses a date that could be two days', () => {
     expect(() =>
       parseOpenDocuments('Supplier,Bill,Date,Balance\nX,1,03/04/2025,5\n', 'payable', two),

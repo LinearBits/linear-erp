@@ -470,7 +470,8 @@ export function parseOpenDocuments(
     const cell = (col: number) => (col === -1 ? '' : (cells[col] ?? '').trim());
     const party = cell(partyCol);
     const number = cell(numberCol);
-    if (TOTAL_ROW.test(party || number) || !cell(amountCol)) {
+    // A total has no date: "Total" can also start a supplier's name.
+    if ((TOTAL_ROW.test(party || number) && !cell(dateCol)) || !cell(amountCol)) {
       skipped += 1;
       return;
     }
