@@ -31,21 +31,25 @@ var expenseCategorySubtypes = map[string]string{
 // else the category's automatic account.
 func (s *DefaultService) expenseDebitLine(ctx context.Context, tenantID, companyID string, expense map[string]any, amount float64, note string) types.TransactionLedger {
 	line := types.TransactionLedger{AccountType: expenseAccountSymbol, Debit: amount, Notes: note}
-	category := strings.ToLower(strings.TrimSpace(crud.Stringify(expense["category"])))
-	if id := s.chosenExpenseAccount(ctx, tenantID, companyID, category); id != "" {
-		line.AccountType = ""
-		line.AccountID = id
-		return line
-	}
-	subtype := expenseCategorySubtypes[category]
-	if subtype == "" {
-		return line
-	}
-	if id := s.firstActiveAccountOfSubtype(ctx, tenantID, companyID, subtype); id != "" {
+	if id := s.expenseCategoryAccount(ctx, tenantID, companyID, crud.Stringify(expense["category"])); id != "" {
 		line.AccountType = ""
 		line.AccountID = id
 	}
 	return line
+}
+
+// expenseCategoryAccount is the account an expense category is booked to: the
+// one the company chose for it, else the category's automatic account; "" when
+// it has neither and is a general expense.
+func (s *DefaultService) expenseCategoryAccount(ctx context.Context, tenantID, companyID, category string) string {
+	category = strings.ToLower(strings.TrimSpace(category))
+	if id := s.chosenExpenseAccount(ctx, tenantID, companyID, category); id != "" {
+		return id
+	}
+	if subtype := expenseCategorySubtypes[category]; subtype != "" {
+		return s.firstActiveAccountOfSubtype(ctx, tenantID, companyID, subtype)
+	}
+	return ""
 }
 
 // firstActiveAccountOfSubtype is the company's active account of the subtype

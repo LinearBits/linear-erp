@@ -48,11 +48,13 @@ func (s *DefaultService) ProcessExpenseAccounting(
 		return nil, err
 	}
 
+	decimals, err := s.ledgerDecimals(ctx, resolved.TenantID, resolved.CompanyID)
+	if err != nil {
+		return nil, err
+	}
 	res, err := s.postDocumentJournalAs(ctx, resolved.TenantID, resolved.CompanyID, "expense", req.ExpenseID, "Expense", expenseDocumentNumber(expense), refNum, date,
-		[]types.TransactionLedger{
-			s.expenseDebitLine(ctx, resolved.TenantID, resolved.CompanyID, expense, amount, "Expense "+refNum),
-			{AccountType: expensePayableSymbol, Credit: amount, Notes: "Payable for expense " + refNum},
-		})
+		append(s.expenseDebitLines(ctx, resolved.TenantID, resolved.CompanyID, expense, decimals, "Expense "+refNum),
+			types.TransactionLedger{AccountType: expensePayableSymbol, Credit: amount, Notes: "Payable for expense " + refNum}))
 	if err != nil {
 		return nil, err
 	}

@@ -55,6 +55,18 @@ type invoiceLine struct {
 	// landed cost (freight, duty) allocated into stock: it clears the
 	// landed-cost account instead of being expensed.
 	LandedCost bool `json:"landed_cost,omitempty"`
+	// TaxRate is the tax rate the supplier's document charges on the line, 0
+	// for none; nil taxes it by the company's rules.
+	TaxRate *float64 `json:"tax_rate,omitempty"`
+	// Where a supplier document's line without stock is booked (bill_coding.go):
+	// an expense category or an account, or the fixed asset it buys, which is
+	// the draft AssetID or a new one of AssetCategory. AccountName is stamped.
+	AccountID       string `json:"account_id,omitempty"`
+	AccountName     string `json:"account_name,omitempty"`
+	ExpenseCategory string `json:"expense_category,omitempty"`
+	FixedAsset      bool   `json:"fixed_asset,omitempty"`
+	AssetCategory   string `json:"asset_category,omitempty"`
+	AssetID         string `json:"asset_id,omitempty"`
 }
 
 // invoicePricedFields are the inputs to an invoice's price.
@@ -196,6 +208,8 @@ func (s *DefaultService) invoiceNormalizeUpdate(ctx context.Context, id string, 
 	if stored == nil {
 		return apperr.NotFound("Invoice", id)
 	}
+	// Another supplier may charge tax where this one does not.
+	touches = touches || len(entitypolicy.ChangedFields(stored, patch, []string{"supplier_id"})) > 0
 	merged := make(map[string]any, len(stored)+len(patch))
 	for k, v := range stored {
 		merged[k] = v
@@ -291,7 +305,7 @@ func (s *DefaultService) invoiceNormalizeUpdate(ctx context.Context, id string, 
 // none). A sales invoice or credit note follows the company's
 // prices_include_tax setting and charges a tax-exempt customer no tax;
 // supplier prices on a bill follow the "supplier prices include tax" tax
-// setting (before tax by default).
+// setting (before tax by default), and a supplier that charges no tax adds none.
 func (s *DefaultService) priceInvoice(ctx context.Context, doc map[string]any) error {
 	resolved, err := tenant.ResolveScope(ctx, conv.AsString(doc["tenant_id"]), conv.AsString(doc["company_id"]))
 	if err != nil {
@@ -312,6 +326,9 @@ func (s *DefaultService) priceInvoice(ctx context.Context, doc map[string]any) e
 		if basis, stated := billPricesIncludeTax(doc); stated {
 			pricing.PricesIncludeTax = basis
 		}
+		if pricing.TaxExempt, err = docpricing.SupplierTaxExempt(ctx, s.Repo(), conv.AsString(doc["supplier_id"])); err != nil {
+			return err
+		}
 	} else if pricing.TaxExempt, err = docpricing.CustomerTaxExempt(ctx, s.Repo(), conv.AsString(doc["customer_id"])); err != nil {
 		return err
 	}
@@ -322,9 +339,14 @@ func (s *DefaultService) priceInvoice(ctx context.Context, doc map[string]any) e
 			return apperr.Validation("items must be a list of lines")
 		}
 	}
+	for i := range lines {
+		lines[i].ProductID = strings.TrimSpace(lines[i].ProductID)
+	}
+	if err := s.codeBillLines(ctx, resolved, kind, doc["items"], lines); err != nil {
+		return err
+	}
 	inputs := make([]docpricing.Line, len(lines))
 	for i, l := range lines {
-		lines[i].ProductID = strings.TrimSpace(l.ProductID)
 		if kind != invoicekind.SalesCredit || strings.TrimSpace(conv.AsString(doc["credited_invoice_id"])) == "" {
 			lines[i].CreditLine = nil
 		}
@@ -348,6 +370,7 @@ func (s *DefaultService) priceInvoice(ctx context.Context, doc map[string]any) e
 		inputs[i] = docpricing.Line{
 			ProductID: lines[i].ProductID, VariantID: l.VariantID,
 			Quantity: l.Quantity, UnitPrice: l.UnitPrice, Discount: l.Discount, DiscountType: l.DiscountType,
+			TaxRate: l.TaxRate,
 		}
 	}
 	discount := 0.0
@@ -379,6 +402,9 @@ func (s *DefaultService) priceInvoice(ctx context.Context, doc map[string]any) e
 		lines[i].Subtotal = priced.Lines[i].Subtotal
 		lines[i].TaxAmount = priced.Lines[i].Tax
 		lines[i].Taxes = priced.Lines[i].Taxes
+		if lines[i].FixedAsset && lines[i].Subtotal <= 0 {
+			return billLineError(i, "a fixed asset needs a cost")
+		}
 	}
 	rows, err := conv.ToMaps(lines)
 	if err != nil {

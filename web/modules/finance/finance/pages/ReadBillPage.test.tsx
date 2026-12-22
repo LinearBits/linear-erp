@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ErpApiError } from '@erp-platform/api/http';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { localIsoDay } from '@erp/kit/days';
 import type { BillReading, ExtractedBill } from '../lib/billReader';
 
@@ -12,6 +13,7 @@ const api = vi.hoisted(() => ({
   list: vi.fn<(entity: string, params: unknown) => Promise<unknown>>(),
   create: vi.fn<(entity: string, record: Record<string, unknown>) => Promise<unknown>>(),
   update: vi.fn<(entity: string, id: string, record: unknown) => Promise<unknown>>(),
+  get: vi.fn<(entity: string, id: string) => Promise<unknown>>(),
 }));
 
 vi.mock('@erp-platform/api/client', () => ({
@@ -20,8 +22,12 @@ vi.mock('@erp-platform/api/client', () => ({
   listEntities: (entity: string, params: unknown) => api.list(entity, params),
   createEntity: (entity: string, record: Record<string, unknown>) => api.create(entity, record),
   updateEntity: (entity: string, id: string, record: unknown) => api.update(entity, id, record),
+  getEntity: (entity: string, id: string) => api.get(entity, id),
 }));
-vi.mock('@erp/hooks/useErpSession', () => ({ useErpCurrency: () => 'USD' }));
+vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpCurrency: () => 'USD',
+  useErpCan: () => () => true,
+}));
 vi.mock('@erp/erpPaths', () => ({
   erpModulePath: (module: string, sub: string) => `/erp/${module}/${sub}`,
 }));
@@ -139,6 +145,8 @@ beforeEach(() => {
   );
   api.create.mockResolvedValue({ id: 'b-9', subtotal: 1300, tax: 182, total: 1482 });
   api.update.mockResolvedValue({ id: 'b-9' });
+  api.get.mockImplementation((_entity, id) => Promise.resolve({ id, name: 'The supplier' }));
+  invalidateErpResources('');
 });
 
 afterEach(cleanup);
@@ -360,8 +368,7 @@ describe('ReadBillPage', () => {
     fireEvent.change(field('Bill date'), { target: { value: '2026-12-01' } });
     fireEvent.change(field('Line 1 description'), { target: { value: 'Sea freight' } });
     fireEvent.change(field('Line 1 unit price'), { target: { value: '400' } });
-    fireEvent.click(field('Line 1 is a landed cost'));
-    expect(field('Line 1 is a landed cost').checked).toBe(true);
+    fireEvent.change(field('Line 1 booked to'), { target: { value: 'landed' } });
     fireEvent.change(field('Prices include tax'), { target: { value: 'no' } });
     fireEvent.click(button('Save as draft bill'));
     await waitFor(() => expect(screen.getByLabelText('Draft bill saved')).toBeTruthy());
@@ -410,7 +417,7 @@ describe('ReadBillPage', () => {
       'Line 1 needs a description.',
       'Line 1 needs a price.',
     ]);
-    expect(api.list).not.toHaveBeenCalled();
+    expect(api.list.mock.calls.filter(([entity]) => entity === 'Invoice')).toEqual([]);
 
     fireEvent.change(field('Supplier'), { target: { value: 'v-4' } });
     fireEvent.change(field('Supplier’s reference'), { target: { value: 'DU-1' } });
@@ -440,5 +447,74 @@ describe('ReadBillPage', () => {
     expect(screen.getByLabelText('Bill (PDF or picture)')).toBeTruthy();
     expect(screen.queryByLabelText('The bill to save')).toBeNull();
     expect(button('Read the bill').disabled).toBe(true);
+  });
+
+  it('books lines as the supplier’s last bill was, until the person changes one', async () => {
+    api.list.mockImplementation((entity, params) =>
+      Promise.resolve(
+        entity === 'Account'
+          ? {
+              items: [
+                {
+                  id: 'a-ins',
+                  account_code: '6500',
+                  account_name: 'Insurance',
+                  account_type: 'expense',
+                },
+              ],
+              total: 1,
+            }
+          : entity === 'Invoice' &&
+              !('supplier_invoice_ref' in (params as { filter: Record<string, unknown> }).filter)
+            ? {
+                items: [
+                  {
+                    id: 'b-1',
+                    status: 'paid',
+                    items: [{ description: 'Premium', account_id: 'a-ins' }],
+                  },
+                ],
+              }
+            : { items: [] },
+      ),
+    );
+    render(<ReadBillPage />);
+    fireEvent.click(button('Enter it by hand'));
+    fireEvent.change(field('Supplier'), { target: { value: 'v-5' } });
+    fireEvent.change(field('Line 1 description'), { target: { value: 'Premium 2027' } });
+    fireEvent.change(field('Line 1 unit price'), { target: { value: '100' } });
+    await waitFor(() => expect(field('Line 1 booked to').value).toBe('account:a-ins'));
+    fireEvent.click(button('Add a line'));
+    fireEvent.change(field('Line 2 description'), { target: { value: 'Safe' } });
+    fireEvent.change(field('Line 2 unit price'), { target: { value: '900' } });
+    fireEvent.change(field('Line 2 tax rate'), { target: { value: '5' } });
+    fireEvent.change(field('Line 2 booked to'), { target: { value: 'asset:equipment' } });
+    fireEvent.click(button('Save as draft bill'));
+    await waitFor(() => expect(api.create).toHaveBeenCalledTimes(1));
+    expect(api.create.mock.calls[0]?.[1]['items']).toEqual([
+      { description: 'Premium 2027', quantity: 1, unit_price: 100, account_id: 'a-ins' },
+      {
+        description: 'Safe',
+        quantity: 1,
+        unit_price: 900,
+        tax_rate: 5,
+        fixed_asset: true,
+        asset_category: 'equipment',
+      },
+    ]);
+  });
+
+  it('asks for no tax rate from a supplier that charges none, and keeps the tax number read', async () => {
+    api.get.mockImplementation((_entity, id) =>
+      Promise.resolve({ id, name: 'Corner shop', tax_treatment: 'not_registered' }),
+    );
+    render(<ReadBillPage />);
+    await readIt();
+    await waitFor(() => expect(screen.getByText(/Corner shop charges no tax/)).toBeTruthy());
+    expect(screen.queryByLabelText('Line 1 tax rate')).toBeNull();
+    fireEvent.click(button('Save it to the supplier'));
+    await waitFor(() =>
+      expect(api.update).toHaveBeenCalledWith('Vendor', 'v-1', { tax_id: '123-456' }),
+    );
   });
 });

@@ -94,7 +94,8 @@ func (s *DefaultService) ProcessInvoiceAccounting(
 	total = fx.toBase(total)
 	taxAmount = fx.toBase(taxAmount)
 
-	ledgerEntries, err := s.buildInvoiceJournalLines(ctx, tenantID, companyID, kind, invoiceRaw, &invoice, fx, total, taxAmount)
+	var assets []codedAmount
+	ledgerEntries, err := s.buildInvoiceJournalLines(ctx, tenantID, companyID, kind, invoiceRaw, &invoice, fx, total, taxAmount, &assets)
 	if err != nil {
 		return nil, err
 	}
@@ -171,7 +172,8 @@ func (s *DefaultService) ProcessInvoiceAccounting(
 		// transaction: read before it, two bills of one receipt issued at once
 		// both found no earlier bill and both cleared the accrual in full.
 		if kind == invoicekind.Purchase && crud.Stringify(invoiceRaw["goods_receipt_id"]) != "" {
-			rebuilt, err := s.buildInvoiceJournalLines(txCtx, tenantID, companyID, kind, invoiceRaw, &invoice, fx, total, taxAmount)
+			assets = nil
+			rebuilt, err := s.buildInvoiceJournalLines(txCtx, tenantID, companyID, kind, invoiceRaw, &invoice, fx, total, taxAmount, &assets)
 			if err != nil {
 				return err
 			}
@@ -217,6 +219,11 @@ func (s *DefaultService) ProcessInvoiceAccounting(
 			return fmt.Errorf("create journal with entries: %w", err)
 		}
 		journalID = journal.ID
+		if kind == invoicekind.Purchase {
+			if err := s.putBillAssetsInUse(txCtx, resolved, invoiceID, invoiceNumber, journalDate, assets); err != nil {
+				return err
+			}
+		}
 		if err := s.recordInvoiceTaxEntries(txCtx, kind, invoiceID, invoiceRaw, fx); err != nil {
 			return err
 		}

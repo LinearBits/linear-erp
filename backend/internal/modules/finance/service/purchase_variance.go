@@ -26,6 +26,13 @@ type billLine struct {
 	// Landed marks a line without a product that bills a landed cost (freight,
 	// duty) already allocated into stock: it clears the landed-cost account.
 	Landed bool
+	// Where a line without stock is booked (bill_coding.go): an account, or
+	// the fixed asset it buys. Index and Name are the line's own.
+	Index                  int
+	Name                   string
+	AccountID              string
+	FixedAsset             bool
+	AssetID, AssetCategory string
 }
 
 // billLinesFromItems reads a bill's items as (product, quantity, net value in
@@ -38,7 +45,7 @@ func billLinesFromItems(items any, fx documentFX, stockless map[string]bool) ([]
 		return nil, err
 	}
 	out := make([]billLine, 0, len(rows))
-	for _, r := range rows {
+	for i, r := range rows {
 		productID := strings.TrimSpace(crud.Stringify(r["product_id"]))
 		landed := false
 		if productID == "" {
@@ -58,12 +65,14 @@ func billLinesFromItems(items any, fx documentFX, stockless map[string]bool) ([]
 			}
 			net = qty*conv.ToFloat64(r["unit_price"]) - discount
 		}
-		out = append(out, billLine{
+		line := billLine{
 			Key:    productKey(productID, firstNonEmptyString(crud.Stringify(r["variant_id"]), crud.Stringify(r["product_variant_id"]))),
 			Qty:    qty,
 			Value:  fx.toBase(net),
 			Landed: landed,
-		})
+		}
+		billLineCoding(&line, i, r)
+		out = append(out, line)
 	}
 	return out, nil
 }
@@ -257,8 +266,8 @@ func storedBillFX(row map[string]any, base string) (documentFX, error) {
 // receivedGoodsBillLines posts a bill for goods received into stock: it
 // clears the goods received not invoiced accrual at the value booked at
 // receipt, the difference between the bill and that value goes to purchase
-// price variance, lines without a product to the purchase expense account and
-// tax to input tax; AP takes the bill total. The bill must list what it bills;
+// price variance, lines without a product to the accounts they are booked to
+// and tax to input tax; AP takes the bill total. The bill must list what it bills;
 // a product line billing goods that were not received, or were already
 // billed, is refused.
 func (s *DefaultService) receivedGoodsBillLines(
@@ -270,6 +279,7 @@ func (s *DefaultService) receivedGoodsBillLines(
 	lines []billLine,
 	net, taxAmount float64,
 	apAccount, inputTaxAccount string,
+	assets *[]codedAmount,
 ) ([]types.TransactionLedger, error) {
 	invoiceNumber := invoice.InvoiceNumber
 	if len(lines) == 0 {
@@ -323,11 +333,12 @@ func (s *DefaultService) receivedGoodsBillLines(
 		add(clearing, landedCostClearingAccount, landed, "Landed costs billed by purchase invoice "+invoiceNumber)
 	}
 	if expensed := money.Round(nonStock-landed, d); math.Abs(expensed) >= halfMinor(d) {
-		expenseAccount, expenseType, err := s.findPurchaseExpenseAccount(ctx, tenantID, companyID)
+		coded, err := s.codedLedgerLines(ctx, tenantID, companyID, invoice.SupplierID, "Non-stock lines of purchase invoice "+invoiceNumber,
+			expensedLines(lines, true), expensed, d, assets)
 		if err != nil {
 			return nil, err
 		}
-		add(expenseAccount, expenseType, expensed, "Non-stock lines of purchase invoice "+invoiceNumber)
+		entries = append(entries, coded...)
 	}
 	if math.Abs(variance) >= halfMinor(d) {
 		ppv, err := s.postingAccount(ctx, tenantID, companyID, "purchase_price_variance")

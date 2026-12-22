@@ -11,6 +11,15 @@ type ReimburseExpenseRequest struct {
 	PaymentDate string `json:"payment_date,omitempty"`
 }
 
+// ExpenseSupplier is who an expense was bought from (a supplier on file, or a
+// name) and the tax its receipt shows, which is part of the amount and is
+// claimed as input tax.
+type ExpenseSupplier struct {
+	SupplierID   string  `json:"supplier_id,omitempty"`
+	SupplierName string  `json:"supplier_name,omitempty"`
+	TaxAmount    float64 `json:"tax_amount,omitempty"`
+}
+
 // RecordPettyCashExpenseRequest books an expense paid in cash from an open
 // POS drawer (recordPettyCashExpense).
 type RecordPettyCashExpenseRequest struct {
@@ -20,6 +29,7 @@ type RecordPettyCashExpenseRequest struct {
 	Description     string  `json:"description"`
 	ReferenceNumber string  `json:"reference_number,omitempty"`
 	Notes           string  `json:"notes,omitempty"`
+	ExpenseSupplier
 	// IdempotencyKey identifies the recording: a retry returns the first one.
 	IdempotencyKey string `json:"idempotency_key"`
 	// ApprovalToken is a manager's approval (action petty_cash, resource the
@@ -47,6 +57,7 @@ type RecordPaidExpenseRequest struct {
 	// ReceiptURLs are uploaded receipt files (images or PDFs) kept on the expense.
 	ReceiptURLs []string `json:"receipt_urls,omitempty"`
 	Notes       string   `json:"notes,omitempty"`
+	ExpenseSupplier
 	// IdempotencyKey identifies the recording: a retry returns the first one.
 	IdempotencyKey string `json:"idempotency_key"`
 }

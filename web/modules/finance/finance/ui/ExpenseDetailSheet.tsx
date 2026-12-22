@@ -49,6 +49,8 @@ export function ExpenseDetailSheet({
   const receipts = receiptUrls(record);
   const status = String(record?.['status'] ?? '');
   const rejection = record?.['rejection_reason'];
+  const supplierName = typeof record?.['supplier_name'] === 'string' ? record['supplier_name'] : '';
+  const tax = Number(record?.['tax_amount'] ?? 0);
 
   return (
     <Sheet
@@ -85,6 +87,18 @@ export function ExpenseDetailSheet({
                 </Chip>
               </dd>
             </div>
+            {supplierName && (
+              <div>
+                <dt className={cn(chromeText.xs, 'text-ink3')}>Bought from</dt>
+                <dd className="m-0 text-ink">{supplierName}</dd>
+              </div>
+            )}
+            {tax > 0 && (
+              <div>
+                <dt className={cn(chromeText.xs, 'text-ink3')}>Tax included</dt>
+                <dd className="erp-num m-0 text-ink">{money(tax)}</dd>
+              </div>
+            )}
             {typeof rejection === 'string' && rejection && (
               <div className="col-span-2">
                 <dt className={cn(chromeText.xs, 'text-ink3')}>Why it was rejected</dt>

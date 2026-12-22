@@ -8,6 +8,7 @@ import {
 } from '@erp-platform/api/client';
 import type { ErpEntityField } from '@erp/kit/entity';
 import { ErpApiError, unwrapData } from '@erp-platform/api/http';
+import { bookingFields, suggestedBooking, type Booking, type LastBooking } from './billBooking';
 
 /** One line of a bill as printed. A figure the document does not show is null. */
 interface ExtractedBillLine {
@@ -113,8 +114,10 @@ export interface DraftLine {
   readonly quantity: string;
   readonly unitPrice: string;
   readonly discount: string;
-  /** Freight or duty already added to stock costs: it clears the landed-cost account. */
-  readonly landedCost: boolean;
+  /** The tax rate the supplier charges on the line, in percent; empty taxes it by the company's rules. */
+  readonly taxRate: string;
+  /** Where the line is booked; null books it as the supplier's last bill did. */
+  readonly booking: Booking | null;
 }
 
 /** Whether the line prices include tax for this bill, or as the company setting says. */
@@ -163,7 +166,8 @@ export const EMPTY_LINE: DraftLine = {
   quantity: '1',
   unitPrice: '',
   discount: '',
-  landedCost: false,
+  taxRate: '',
+  booking: null,
 };
 
 /** The form for a bill entered by hand: dated today, with one empty line. */
@@ -207,7 +211,8 @@ export function draftOf(bill: ExtractedBill): BillDraft {
         quantity: priced ? text(line.quantity ?? 1) : '1',
         unitPrice: priced ? text(line.unit_price) : text(line.amount),
         discount: priced ? text(line.discount) : '',
-        landedCost: false,
+        taxRate: '',
+        booking: null,
       };
     }),
   };
@@ -238,6 +243,9 @@ export function draftProblems(draft: BillDraft): readonly string[] {
     if (price === null || price < 0) problems.push(`Line ${index + 1} needs a price.`);
     if (discount === null || discount < 0)
       problems.push(`Line ${index + 1} has a discount that is not an amount.`);
+    const rate = line.taxRate.trim() === '' ? 0 : amountOf(line.taxRate);
+    if (rate === null || rate < 0 || rate > 100)
+      problems.push(`Line ${index + 1} has a tax rate that is not between 0 and 100.`);
   });
   return problems;
 }
@@ -247,10 +255,12 @@ export function draftProblems(draft: BillDraft): readonly string[] {
  * The ERP prices it from the lines with the company's tax rules, so no total
  * is sent. A currency is sent only when it is not the company's own, and
  * whether prices include tax only when the person chose it for this bill.
+ * `last` is how the supplier's last bill was booked, for the lines left as it was.
  */
 export function billPayload(
   draft: BillDraft,
   companyCurrency: string | undefined,
+  last: LastBooking = [],
 ): Record<string, unknown> {
   const currency = draft.currency.trim().toUpperCase();
   return {
@@ -267,12 +277,14 @@ export function billPayload(
       : {}),
     items: draft.lines.map((line) => {
       const discount = amountOf(line.discount) ?? 0;
+      const taxRate = amountOf(line.taxRate);
       return {
         description: line.description.trim(),
         quantity: amountOf(line.quantity) ?? 0,
         unit_price: amountOf(line.unitPrice) ?? 0,
         ...(discount > 0 ? { discount } : {}),
-        ...(line.landedCost ? { landed_cost: true } : {}),
+        ...(taxRate !== null ? { tax_rate: taxRate } : {}),
+        ...bookingFields(line.booking ?? suggestedBooking(last, line.description)),
       };
     }),
   };

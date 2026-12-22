@@ -5,7 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"math"
-	"strings"
+	"sort"
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
@@ -29,11 +29,11 @@ func (s *DefaultService) checkBudget(ctx context.Context, req plugincaps.BudgetC
 	return res.Warnings, nil
 }
 
-// purchaseInvoiceBudgetRequests charges what a bill expenses to the general
-// expense account it posts to: its share of the bill's net value that is
-// neither goods received into stock (the order was checked when approved, the
-// goods reached the ledger when received) nor landed costs already allocated
-// into stock. A receipt's bill is checked for its freight-like extras too.
+// purchaseInvoiceBudgetRequests charges what a bill spends to the accounts its
+// lines are booked to: their share of the bill's net value that is neither
+// goods received into stock (the order was checked when approved, the goods
+// reached the ledger when received) nor landed costs already allocated into
+// stock. A receipt's bill is checked for its freight-like extras too.
 func (s *DefaultService) purchaseInvoiceBudgetRequests(
 	ctx context.Context,
 	tenantID, companyID, invoiceID string,
@@ -53,12 +53,13 @@ func (s *DefaultService) purchaseInvoiceBudgetRequests(
 		return nil, err
 	}
 	forReceivedGoods := crud.Stringify(raw["goods_receipt_id"]) != "" || crud.Stringify(raw["purchase_order_id"]) != ""
+	spent := expensedLines(lines, forReceivedGoods)
 	var all, expensed float64
 	for _, l := range lines {
 		all += l.Value
-		if !l.Landed && (!forReceivedGoods || strings.HasPrefix(l.Key, billLineWithoutProduct)) {
-			expensed += l.Value
-		}
+	}
+	for _, l := range spent {
+		expensed += l.Value
 	}
 	amount := net
 	if all > 0 {
@@ -73,16 +74,33 @@ func (s *DefaultService) purchaseInvoiceBudgetRequests(
 	if amount = money.Round(amount, decimals); amount <= 0 {
 		return nil, nil
 	}
-	req := plugincaps.BudgetCheckRequest{
-		TenantID:     tenantID,
-		CompanyID:    companyID,
-		DocumentType: plugincaps.BudgetDocPurchaseInvoice,
-		DocumentID:   invoiceID,
-		AccountID:    s.budgetAccount(ctx, tenantID, companyID, expenseAccountSymbol),
-		Date:         date,
-		Amount:       amount,
+	var out []plugincaps.BudgetCheckRequest
+	byAccount := map[string]int{}
+	for _, coded := range codedAmounts(spent, amount, decimals) {
+		account := coded.AccountID
+		if coded.Asset != nil {
+			account = s.budgetAccount(ctx, tenantID, companyID, fixedAssetSymbol)
+		} else if account == "" {
+			account = s.budgetAccount(ctx, tenantID, companyID, expenseAccountSymbol)
+		}
+		if at, ok := byAccount[account]; ok {
+			out[at].Amount = money.Round(out[at].Amount+coded.Amount, decimals)
+			continue
+		}
+		byAccount[account] = len(out)
+		out = append(out, plugincaps.BudgetCheckRequest{
+			TenantID:     tenantID,
+			CompanyID:    companyID,
+			DocumentType: plugincaps.BudgetDocPurchaseInvoice,
+			DocumentID:   invoiceID,
+			AccountID:    account,
+			Date:         date,
+			Amount:       coded.Amount,
+		})
 	}
-	return []plugincaps.BudgetCheckRequest{req}, nil
+	// The same order for every bill: a check locks its account's budget.
+	sort.Slice(out, func(i, j int) bool { return out[i].AccountID < out[j].AccountID })
+	return out, nil
 }
 
 // Posting symbols of expenses: an approved expense claim, a petty cash
@@ -108,7 +126,7 @@ func (s *DefaultService) expenseBudgetRequest(ctx context.Context, tenantID, com
 		DocumentID:   expenseID,
 		AccountID:    account,
 		Date:         s.expenseAccountingDay(ctx, companyID, expense),
-		Amount:       expenseAmount(expense),
+		Amount:       expenseAmount(expense) - expenseTax(expense),
 	}
 }
 

@@ -90,6 +90,11 @@ func (s *DefaultService) RecordPaidExpense(ctx context.Context, req types.Record
 	if !(amount > 0) {
 		return nil, apperr.Validation("amount must be positive")
 	}
+	supplierID := strings.TrimSpace(req.SupplierID)
+	supplierName, err := s.expenseSupplier(ctx, resolved, supplierID, strings.TrimSpace(req.SupplierName), amount, req.TaxAmount, decimals)
+	if err != nil {
+		return nil, err
+	}
 	caller := strings.TrimSpace(tenant.FromContext(ctx).UserID)
 	now := time.Now().UTC()
 	expenseID := uuid.NewSHA1(uuid.NameSpaceOID, []byte(resolved.TenantID+"|"+resolved.CompanyID+"|paid-expense|"+key)).String()
@@ -102,7 +107,7 @@ func (s *DefaultService) RecordPaidExpense(ctx context.Context, req types.Record
 			return fmt.Errorf("load expense: %w", err)
 		}
 		if existing != nil {
-			if err := validateExpenseReplay(existing, amount, decimals, category, description, map[string]string{
+			if err := validateExpenseReplay(existing, amount, req.TaxAmount, decimals, category, description, supplierID, map[string]string{
 				"payment_method": method, "payment_account_id": strings.TrimSpace(req.PaymentAccountID),
 				"reference_number": strings.TrimSpace(req.ReferenceNumber), "notes": strings.TrimSpace(req.Notes),
 			}); err != nil {
@@ -136,6 +141,7 @@ func (s *DefaultService) RecordPaidExpense(ctx context.Context, req types.Record
 			"status":       "paid",
 			"approved_by":  caller,
 			"paid_at":      now,
+			"tax_amount":   money.Round(req.TaxAmount, decimals),
 			"raw_payload": map[string]any{
 				"payment_method":     method,
 				"payment_account_id": strings.TrimSpace(req.PaymentAccountID),
@@ -143,6 +149,7 @@ func (s *DefaultService) RecordPaidExpense(ctx context.Context, req types.Record
 				"notes":              strings.TrimSpace(req.Notes),
 			},
 		}
+		setExpenseSupplier(expense, supplierID, supplierName)
 		if receipts := cleanReceiptURLs(req.ReceiptURLs); len(receipts) > 0 {
 			expense["raw_payload"].(map[string]any)["receipt_urls"] = receipts
 		}
@@ -182,14 +189,16 @@ func (s *DefaultService) RecordPaidExpense(ctx context.Context, req types.Record
 	return out, nil
 }
 
-func validateExpenseReplay(existing map[string]any, amount float64, decimals int, category, description string, fields map[string]string) error {
+func validateExpenseReplay(existing map[string]any, amount, tax float64, decimals int, category, description, supplierID string, fields map[string]string) error {
 	conflict := func() error { return apperr.Conflict("idempotency_key already belongs to a different expense") }
 	storedAmount, ok := conv.AsFloat64(existing["amount"])
 	if !ok {
 		return conflict()
 	}
 	cmp, ok := money.CompareRounded(storedAmount, amount, decimals)
-	if !ok || cmp != 0 || !strings.EqualFold(strings.TrimSpace(crud.Stringify(existing["status"])), "paid") ||
+	taxCmp, taxOK := money.CompareRounded(expenseTax(existing), tax, decimals)
+	if !ok || cmp != 0 || !taxOK || taxCmp != 0 || strings.TrimSpace(crud.Stringify(existing["supplier_id"])) != supplierID ||
+		!strings.EqualFold(strings.TrimSpace(crud.Stringify(existing["status"])), "paid") ||
 		strings.TrimSpace(crud.Stringify(existing["category"])) != category ||
 		strings.TrimSpace(crud.Stringify(existing["description"])) != description {
 		return conflict()
@@ -235,15 +244,25 @@ func (s *DefaultService) bookPaidExpense(
 	if description != refNum {
 		debitNote += ": " + description
 	}
+	decimals, err := s.ledgerDecimals(txCtx, resolved.TenantID, resolved.CompanyID)
+	if err != nil {
+		return nil, nil, err
+	}
 	date, _ := expense["expense_date"].(time.Time)
 	if _, err := s.postDocumentJournalAs(txCtx, resolved.TenantID, resolved.CompanyID, "expense", expenseID, "Expense", expenseDocumentNumber(created), refNum, date,
-		[]types.TransactionLedger{
-			s.expenseDebitLine(txCtx, resolved.TenantID, resolved.CompanyID, created, credit.Credit, debitNote),
-			credit,
-		}); err != nil {
+		append(s.expenseDebitLines(txCtx, resolved.TenantID, resolved.CompanyID, created, decimals, debitNote), credit)); err != nil {
 		return nil, nil, err
 	}
 	return created, warnings, nil
+}
+
+func setExpenseSupplier(expense map[string]any, id, name string) {
+	if id != "" {
+		expense["supplier_id"] = id
+	}
+	if name != "" {
+		expense["supplier_name"] = name
+	}
 }
 
 // cleanReceiptURLs keeps the non-blank receipt file URLs, at most ten.

@@ -161,7 +161,8 @@ describe('draftOf', () => {
           quantity: '10',
           unitPrice: '120.5',
           discount: '5',
-          landedCost: false,
+          taxRate: '',
+          booking: null,
         },
         // Priced only by its amount: one unit at that amount.
         {
@@ -169,10 +170,18 @@ describe('draftOf', () => {
           quantity: '1',
           unitPrice: '95',
           discount: '',
-          landedCost: false,
+          taxRate: '',
+          booking: null,
         },
         // A price without a quantity is one unit.
-        { description: 'Pens', quantity: '1', unitPrice: '3', discount: '', landedCost: false },
+        {
+          description: 'Pens',
+          quantity: '1',
+          unitPrice: '3',
+          discount: '',
+          taxRate: '',
+          booking: null,
+        },
       ],
     });
   });
@@ -188,7 +197,9 @@ describe('emptyDraft', () => {
       currency: '',
       notes: '',
       pricesIncludeTax: 'company',
-      lines: [{ description: '', quantity: '1', unitPrice: '', discount: '', landedCost: false }],
+      lines: [
+        { description: '', quantity: '1', unitPrice: '', discount: '', taxRate: '', booking: null },
+      ],
     });
     expect(draftProblems(emptyDraft('2026-12-09'))).toEqual([
       'Choose the supplier.',
@@ -210,7 +221,14 @@ describe('draftProblems', () => {
         billDate: '',
         currency: 'E£',
         lines: [
-          { description: ' ', quantity: '0', unitPrice: 'ten', discount: '-1', landedCost: false },
+          {
+            description: ' ',
+            quantity: '0',
+            unitPrice: 'ten',
+            discount: '-1',
+            taxRate: '140',
+            booking: null,
+          },
         ],
       }),
     );
@@ -222,6 +240,7 @@ describe('draftProblems', () => {
       'Line 1 needs a quantity above zero.',
       'Line 1 needs a price.',
       'Line 1 has a discount that is not an amount.',
+      'Line 1 has a tax rate that is not between 0 and 100.',
     ]);
     expect(draftProblems(draft({ lines: [] }))).toEqual(['Add at least one line.']);
     expect(draftProblems(draft({ dueDate: '2026-11-01' }))).toEqual([
@@ -258,13 +277,44 @@ describe('billPayload', () => {
     expect(payload['notes']).toBe('Purchase order PO-77. Terms: Net 30');
   });
 
-  it('marks only a landed-cost line as one', () => {
+  it('says where each line is booked and the tax rate it states', () => {
     const base = draft();
-    const lines = base.lines.map((line, i) => (i === 1 ? { ...line, landedCost: true } : line));
+    const bookings = ['account:a-1', 'landed', 'asset:computers'];
+    const lines = base.lines.map((line, i) => ({
+      ...line,
+      booking: bookings[i] ?? null,
+      taxRate: i === 0 ? '0' : '',
+    }));
     expect(billPayload({ ...base, lines }, 'EGP')['items']).toEqual([
-      { description: 'A4 paper', quantity: 10, unit_price: 120.5, discount: 5 },
+      {
+        description: 'A4 paper',
+        quantity: 10,
+        unit_price: 120.5,
+        discount: 5,
+        tax_rate: 0,
+        account_id: 'a-1',
+      },
       { description: 'Delivery', quantity: 1, unit_price: 95, landed_cost: true },
-      { description: 'Pens', quantity: 1, unit_price: 3 },
+      {
+        description: 'Pens',
+        quantity: 1,
+        unit_price: 3,
+        fixed_asset: true,
+        asset_category: 'computers',
+      },
+    ]);
+  });
+
+  it('books lines left alone as the supplier’s last bill was', () => {
+    const last = [
+      { description: 'delivery', booking: 'category:transport' },
+      { description: 'toner', booking: 'account:a-9' },
+    ];
+    const items = billPayload(draft(), 'EGP', last)['items'];
+    expect(items).toMatchObject([
+      { description: 'A4 paper', expense_category: 'transport' },
+      { description: 'Delivery', expense_category: 'transport' },
+      { description: 'Pens', expense_category: 'transport' },
     ]);
   });
 

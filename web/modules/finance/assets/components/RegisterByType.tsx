@@ -8,7 +8,7 @@ import { NoMatches } from '@erp/components/HubParts';
 import { NewButton } from '@erp/components/NewButton';
 import { ErpSection, ErpSwitch } from '@erp/components/PageKit';
 import type { RegisterSummary } from '../lib/depreciation';
-import { ASSET_CATEGORIES } from '../options';
+import { ASSET_CATEGORIES } from '@erp/kit/assetCategories';
 import { CELL, HEAD_ROW, RowsSkeleton } from './ListParts';
 
 const CATEGORY_LABELS = new Map(ASSET_CATEGORIES.map((o) => [o.value, o.label]));

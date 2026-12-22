@@ -14,6 +14,12 @@ import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { pettyApprovalNeed, type PettyApprovalNeed } from '../lib/pettyApproval';
 import { LEDGER_CACHES } from '../lib/ledgerCaches';
 import { EXPENSE_CATEGORIES } from '../paymentOptions';
+import {
+  ExpenseSupplierFields,
+  expenseSupplierDetails,
+  expenseTaxProblem,
+  NO_EXPENSE_SUPPLIER,
+} from './ExpenseSupplierFields';
 import { Notice } from './Notice';
 import { PettyCashApproval } from './PettyCashApproval';
 
@@ -27,7 +33,7 @@ const MODES: readonly { readonly value: DirectExpenseMode; readonly label: strin
 /** What a booked expense changes, so the screens reading it refresh. */
 export const EXPENSE_INVALIDATES = ['entity:Expense:', ...LEDGER_CACHES] as const;
 
-type FieldKey = 'amount' | 'description' | 'session';
+type FieldKey = 'amount' | 'description' | 'session' | 'tax';
 
 /** A fresh idempotency key: `crypto.randomUUID` exists only in secure contexts. */
 function newIdempotencyKey(): string {
@@ -85,6 +91,7 @@ export function DirectExpenseSheet({
   const [method, setMethod] = useState('cash');
   const [date, setDate] = useState(() => localIsoDay());
   const [reference, setReference] = useState('');
+  const [supplier, setSupplier] = useState(NO_EXPENSE_SUPPLIER);
   const [sessionId, setSessionId] = useState('');
   const autoSessionPicked = useRef(false);
   const [notes, setNotes] = useState('');
@@ -121,7 +128,9 @@ export function DirectExpenseSheet({
     }
     return attempt.current.key;
   };
-  const dirty = [amount, description, reference, notes].some((v) => v.trim() !== '');
+  const dirty = [amount, description, reference, notes, ...Object.values(supplier)].some(
+    (v) => v.trim() !== '',
+  );
   const { guard, prompt } = useUnsavedChanges(mode !== null && dirty, {
     title: 'Discard this expense?',
     body: 'The details you typed have not been booked.',
@@ -166,6 +175,7 @@ export function DirectExpenseSheet({
     setAmount('');
     setDescription('');
     setReference('');
+    setSupplier(NO_EXPENSE_SUPPLIER);
     setNotes('');
     autoSessionPicked.current = false;
     onClose();
@@ -186,6 +196,11 @@ export function DirectExpenseSheet({
       setFieldError({ key: 'session', message: 'Select an open POS till session for petty cash.' });
       return;
     }
+    const taxProblem = expenseTaxProblem(supplier.tax, value);
+    if (taxProblem) {
+      setFieldError({ key: 'tax', message: taxProblem });
+      return;
+    }
     setBusy(true);
     setError(null);
     setFieldError(null);
@@ -198,6 +213,7 @@ export function DirectExpenseSheet({
           expense_date: date || undefined,
           payment_method: method,
           reference_number: reference.trim() || undefined,
+          ...expenseSupplierDetails(supplier),
           notes: notes.trim() || undefined,
         };
         await callErpFunction('recordPaidExpense', {
@@ -212,6 +228,7 @@ export function DirectExpenseSheet({
           category,
           description: description.trim(),
           reference_number: reference.trim() || undefined,
+          ...expenseSupplierDetails(supplier),
           notes: notes.trim() || undefined,
         };
         const held = approval.current;
@@ -231,6 +248,7 @@ export function DirectExpenseSheet({
       setAmount('');
       setDescription('');
       setReference('');
+      setSupplier(NO_EXPENSE_SUPPLIER);
       setNotes('');
       onClose();
     } catch (err) {
@@ -410,6 +428,14 @@ export function DirectExpenseSheet({
               </Field>
             </ErpGrid>
           )}
+          <ExpenseSupplierFields
+            value={supplier}
+            taxError={errorOf('tax')}
+            onChange={(next) => {
+              settles('tax');
+              setSupplier(next);
+            }}
+          />
           <Field label="Reference number">
             <TextInput
               value={reference}

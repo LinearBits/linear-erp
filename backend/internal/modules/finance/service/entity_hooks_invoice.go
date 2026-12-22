@@ -186,6 +186,11 @@ func (s *DefaultService) reverseIssuedInvoice(ctx context.Context, id string, ol
 	if err := s.unbillInvoiceSources(ctx, kind, old); err != nil {
 		return err
 	}
+	if kind == invoicekind.Purchase {
+		if err := s.withdrawBillAssets(ctx, resolved, id); err != nil {
+			return err
+		}
+	}
 	original, err := s.financeRepo.GetJournalByDedupeKey(ctx, resolved.TenantID, resolved.CompanyID, documentJournalKey("invoice", id))
 	if err != nil {
 		return fmt.Errorf("invoice journal lookup: %w", err)
