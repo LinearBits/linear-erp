@@ -162,11 +162,15 @@ export default function IndustryPacksPage() {
     setBusy(true);
     setError(null);
     try {
+      const language =
+        typeof document !== 'undefined' && document.documentElement.lang.toLowerCase().startsWith('ar')
+          ? 'ar'
+          : 'en';
       const applied = readPackApplyResult(
         unwrapData(
           await erpRequest(`/api/v1/plugins/packs/${encodeURIComponent(pack.id)}/apply`, {
             method: 'POST',
-            body: {},
+            body: { language },
           }),
         ),
       );

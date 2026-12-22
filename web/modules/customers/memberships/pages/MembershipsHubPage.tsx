@@ -73,7 +73,7 @@ async function loadMembers(monthStart: string, signal: AbortSignal) {
     size: 50,
     fields: ['id', 'name', 'discount_percent', 'points_required', 'status'],
     signal,
-  }).catch(() => ({ items: NO_RECORDS, total: 0, hasMore: false }));
+  });
   const [active, pending, all, fresh, statusCounts, tierCounts] = await Promise.all([
     listEntities('Member', {
       filter: { status: 'active' },

@@ -187,6 +187,7 @@ describe('PosTerminalPage', () => {
     expect(connectPosTerminalSession).toHaveBeenCalledWith(
       { tenantId: 't-1', companyId: 'c-1' },
       'jwt-dana',
+      'u-dana',
     );
 
     // Step 3: Active SellPage renders with Lock / Switch cashier button.

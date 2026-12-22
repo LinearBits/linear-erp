@@ -67,13 +67,13 @@ describe('GiftCardForm', () => {
 describe('ReceiptView for a sale taken without a connection', () => {
   afterEach(cleanup);
 
-  it('says it is saved, keeps the change in sight, and offers no printed copy yet', () => {
+  it('says it is saved offline with a provisional reference, keeps the change in sight, and offers an offline print copy', () => {
     render(
       <ReceiptView
         currency="USD"
         receipt={{
           saleId: '',
-          invoiceNumber: '',
+          invoiceNumber: 'OFF-REG1-0001-ABCD',
           subtotal: 30,
           discount: 0,
           tax: 0,
@@ -88,9 +88,9 @@ describe('ReceiptView for a sale taken without a connection', () => {
       />,
     );
     const status = screen.getByRole('status');
-    expect(status.textContent).toContain('Sale saved on this device');
+    expect(status.textContent).toContain('Saved offline (OFF-REG1-0001-ABCD)');
     expect(status.textContent).toContain('$20.00');
-    expect(screen.getByText(/sent by itself once it is back/)).toBeTruthy();
-    expect(screen.queryByText('Printed receipt')).toBeNull();
+    expect(screen.getByText(/OFFLINE — PENDING SYNC/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Print offline copy' })).toBeTruthy();
   });
 });

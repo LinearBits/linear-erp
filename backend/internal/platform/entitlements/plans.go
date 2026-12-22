@@ -76,18 +76,21 @@ func ApplyPlanModules(ctx context.Context, q db.DBTX, tenantID, planCode, create
 }
 
 // alwaysOnModuleCodes stay enabled when a subscription lapses so the shop can
-// sell, recover billing, and reach settings.
+// sell, recover billing, reach settings, and preserve platform/default-on providers.
 var alwaysOnModuleCodes = []string{
 	"pos", "inventory", "sales", "customers", "returns",
 	"finance", "accounting", "tax", "purchasing", "receiving", "workflow",
 	"auth", "catalog", "billing", "pos_session", "vendors", "invitations",
 	"dashboard", "core_dashboard", "coderevision",
 	"settings", "onboarding", "core", "hr", "reports",
+	"payroll", "collaboration", "knowledge",
+	"ai", "apikeys", "edge_functions", "export", "observability",
+	"platformadmin", "system", "templates", "webhooks",
 }
 
 func LapsedPlanStatus(status string) bool {
 	switch strings.ToLower(strings.TrimSpace(status)) {
-	case "canceled", "unpaid", "past_due", "incomplete_expired":
+	case "canceled", "cancelled", "suspended", "expired", "unpaid", "past_due", "incomplete_expired":
 		return true
 	}
 	return false

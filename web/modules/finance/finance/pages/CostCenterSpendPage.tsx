@@ -22,6 +22,7 @@ import {
   showingOf,
 } from '@erp/kit/format';
 import { listEntities, type EntityPage } from '@erp-platform/api/client';
+import { useErpBootstrap } from '@erp/hooks/useErpSession';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { ButtonLink } from '@erp/components/ButtonLink';
@@ -66,8 +67,10 @@ export default function CostCenterSpendPage() {
       signal,
     }),
   );
+  const enabled = useErpBootstrap().data?.enabledModules;
+  const hrOn = !enabled || enabled.size === 0 || enabled.has('hr');
   const departments = useErpResource<EntityPage>(
-    can('department:view') ? 'entity:Department:finance-cost-centers' : null,
+    hrOn && can('department:view') ? 'entity:Department:finance-cost-centers' : null,
     (signal) =>
       listEntities('Department', {
         sort: 'name',
@@ -77,7 +80,7 @@ export default function CostCenterSpendPage() {
       }),
   );
   const employees = useErpResource<readonly ErpRecord[]>(
-    can('employee:view') ? 'entity:Employee:finance-cost-centers' : null,
+    hrOn && can('employee:view') ? 'entity:Employee:finance-cost-centers' : null,
     async (signal) => {
       const out: ErpRecord[] = [];
       for (let page = 1; page <= 5; page += 1) {

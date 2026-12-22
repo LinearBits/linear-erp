@@ -165,6 +165,7 @@ func (r *Repository) TenantSummaries(ctx context.Context, activeEmployees map[st
 		    FROM tenant_modules tm
 		   WHERE tm.deleted_at IS NULL
 		     AND tm.company_id IS NULL
+		     AND COALESCE(tm.status, 'active') = 'active'
 		     AND tm.enabled
 		   GROUP BY tm.tenant_id
 		),

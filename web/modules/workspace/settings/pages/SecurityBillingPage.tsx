@@ -21,6 +21,7 @@ import {
 import { unwrapData } from '@erp-platform/api/http';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpRole, useErpSession } from '@erp/hooks/useErpSession';
+import { formatMinorUnits } from '@erp/kit/format';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
@@ -73,11 +74,25 @@ function openInNewTab(url: string | undefined) {
   if (url) window.open(url, '_blank', 'noopener,noreferrer');
 }
 
+function planPriceLabel(
+  plan: Readonly<Record<string, unknown>>,
+  cycle: 'monthly' | 'yearly',
+): string {
+  const cents = Number(
+    cycle === 'yearly' ? (plan['price_yearly_cents'] ?? 0) : (plan['price_monthly_cents'] ?? 0),
+  );
+  if (!(cents > 0)) return '';
+  const currency = String(plan['currency'] ?? 'usd').toUpperCase();
+  if (!/^[A-Z]{3}$/.test(currency)) return '';
+  return `${formatMinorUnits(cents, currency)} / ${cycle === 'yearly' ? 'yr' : 'mo'}`;
+}
+
 export default function SecurityBillingPage() {
   const toast = useToast();
   const session = useErpSession();
   const tenantId = session.status === 'ready' ? session.selection.tenantId : '';
   const owner = isWorkspaceOwner(useErpRole());
+  const [selectedCycle, setSelectedCycle] = useState<'monthly' | 'yearly'>('monthly');
 
   const allowlist = useErpResource(
     tenantId ? `settings:ip-allowlist:${tenantId}` : null,
@@ -158,13 +173,22 @@ export default function SecurityBillingPage() {
   const plans = (billing.data?.plans ?? []).map((raw, idx) => {
     const plan = asRecord(raw) ?? {};
     const id = String(plan['code'] ?? plan['id'] ?? idx);
+    const hasMonthly = Number(plan['price_monthly_cents'] ?? 0) > 0;
+    const hasYearly = Number(plan['price_yearly_cents'] ?? 0) > 0;
+    const cycle: 'monthly' | 'yearly' =
+      hasMonthly && hasYearly ? selectedCycle : planCycle(plan);
+    const included = Array.isArray(plan['included_modules']) ? plan['included_modules'].length : 0;
     return {
       id,
       name: String(plan['name'] ?? id),
       description: String(plan['description'] ?? ''),
-      cycle: planCycle(plan),
+      cycle,
+      price: planPriceLabel(plan, cycle),
+      included,
+      dualCycle: hasMonthly && hasYearly,
     };
   });
+  const hasDualCycle = plans.some((p) => p.dualCycle);
 
   return (
     <ErpPage
@@ -265,16 +289,37 @@ export default function SecurityBillingPage() {
           landmark
           padded
           actions={
-            <Btn
-              size="xs"
-              variant="ghost"
-              icon={<CreditCard className="size-3.5" />}
-              disabled={billingBusy !== null && billingBusy !== 'portal'}
-              loading={billingBusy === 'portal'}
-              onClick={() => void openPortal()}
-            >
-              Billing portal
-            </Btn>
+            <div className="flex items-center gap-1.5">
+              {hasDualCycle && (
+                <div role="group" aria-label="Billing cycle" className="inline-flex rounded-[var(--radius)] border border-edge p-0.5 text-xs">
+                  {(['monthly', 'yearly'] as const).map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      aria-pressed={selectedCycle === c}
+                      onClick={() => setSelectedCycle(c)}
+                      className={cn(
+                        'rounded px-2 py-0.5 font-medium capitalize',
+                        selectedCycle === c ? 'bg-panel2 text-ink' : 'text-ink3 hover:text-ink',
+                      )}
+                    >
+                      {c}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <Btn
+                size="xs"
+                variant="ghost"
+                icon={<CreditCard className="size-3.5" />}
+                disabled={!owner || !sub || (billingBusy !== null && billingBusy !== 'portal')}
+                title={!owner ? 'Only the workspace owner can open the billing portal.' : !sub ? 'No active Stripe subscription yet.' : undefined}
+                loading={billingBusy === 'portal'}
+                onClick={() => void openPortal()}
+              >
+                Billing portal
+              </Btn>
+            </div>
           }
         >
           {billing.error && !billing.data ? (
@@ -310,26 +355,37 @@ export default function SecurityBillingPage() {
               {plans.length === 0 ? (
                 <EmptyState
                   icon={<CreditCard />}
-                  title="No plans to choose from"
-                  hint="Open the billing portal to see your subscription and invoices."
+                  title="No self-serve plans available"
+                  hint="Billing plans are managed by your platform operator until Stripe billing is configured."
                 />
               ) : (
                 <ul aria-label="Plans" className="m-0 list-none divide-y divide-edge p-0">
                   {plans.map((plan) => (
                     <li key={plan.id} className="flex items-center justify-between gap-3 py-2">
                       <div className="min-w-0">
-                        <div className="font-medium text-ink">{plan.name}</div>
+                        <div className="flex flex-wrap items-baseline gap-2 font-medium text-ink">
+                          <span>{plan.name}</span>
+                          {plan.price && (
+                            <span className={cn(chromeText.xs, 'tabular-nums text-ink2')}>
+                              {plan.price}
+                            </span>
+                          )}
+                        </div>
                         <div className={cn(chromeText.xs, 'text-ink3')}>
-                          {plan.cycle === 'yearly'
-                            ? [plan.description, 'Billed yearly'].filter(Boolean).join(' · ')
-                            : plan.description}
+                          {[
+                            plan.description,
+                            plan.included > 0 ? `${plan.included} included modules` : '',
+                            plan.cycle === 'yearly' ? 'Billed yearly' : 'Billed monthly',
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
                         </div>
                       </div>
                       <Btn
                         size="xs"
                         variant="ghost"
                         aria-label={`Select ${plan.name}`}
-                        disabled={billingBusy !== null && billingBusy !== plan.id}
+                        disabled={!owner || (billingBusy !== null && billingBusy !== plan.id)}
                         loading={billingBusy === plan.id}
                         onClick={() => void checkout(plan.id, plan.cycle)}
                       >

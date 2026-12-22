@@ -22,6 +22,7 @@ import {
   scopeIsCurrent,
   type OfflineQueueScope,
 } from '../lib/offlineQueue';
+import { nextOfflineReceiptNumber } from '../lib/posSnapshot';
 import { confirmedTransactionId } from '../lib/transactionResult';
 import type { AppliedPromotionMatch } from '../lib/posApi';
 import type { KitchenSettlement } from '../lib/posHospitalityApi';
@@ -381,6 +382,7 @@ export function useCheckout({
         );
       } else if (scope && isLikelyOfflineError(err)) {
         try {
+          const offlineRef = nextOfflineReceiptNumber(registerId, idempotencyKey);
           await putOfflineEntry({
             id: newIdempotencyKey('offline-sale'),
             kind: 'sale',
@@ -389,7 +391,7 @@ export function useCheckout({
             sessionId: String(session.id ?? ''),
             amount: totals.total,
             currency,
-            summary: `${countOf(itemsInCart(lines), 'item')} · ${customerName || 'Walk-in'}`,
+            summary: `${offlineRef} · ${countOf(itemsInCart(lines), 'item')} · ${customerName || 'Walk-in'}`,
             payload: { ...payload, ...tokens },
             createdAt: new Date().toISOString(),
             status: 'pending',
@@ -404,7 +406,7 @@ export function useCheckout({
           retryRef.current = null;
           setHeld(null);
           openDrawer();
-          setReceipt({ ...taken(), offline: true });
+          setReceipt({ ...taken(), invoiceNumber: offlineRef, offline: true });
           onSavedOffline();
         } catch (storageError) {
           setPayError(

@@ -44,15 +44,17 @@ func (h *pluginsHandler) toggleCompanyModule(ctx context.Context, tx pgx.Tx, ten
 		return false, false, &toggleConflictError{err: err}
 	}
 	status, subscriptionType := tenantModuleToggleMeta(enabled)
+	moduleCode := pluginkit.ModuleCodeFor(pluginID)
 	result, err := tx.Exec(ctx, `UPDATE tenant_modules SET enabled = $1, status = $2,
+ module_code = COALESCE(NULLIF(module_code, ''), $7),
  subscription_type = CASE WHEN $1 THEN $3 ELSE subscription_type END, updated_at = NOW()
- WHERE tenant_id = $4 AND company_id = $5 AND module_id = $6 AND deleted_at IS NULL`, enabled, status, subscriptionType, tenantID, companyID, moduleID)
+ WHERE tenant_id = $4 AND company_id = $5 AND module_id = $6 AND deleted_at IS NULL`, enabled, status, subscriptionType, tenantID, companyID, moduleID, moduleCode)
 	if err != nil {
 		return false, false, err
 	}
 	if result.RowsAffected() == 0 {
 		_, err = tx.Exec(ctx, `INSERT INTO tenant_modules (id, tenant_id, company_id, module_id, module_code, enabled, status, subscription_type, raw_payload)
- VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'{}')`, uuid.NewString(), tenantID, companyID, moduleID, pluginkit.ModuleCodeFor(pluginID), enabled, status, subscriptionType)
+ VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'{}')`, uuid.NewString(), tenantID, companyID, moduleID, moduleCode, enabled, status, subscriptionType)
 		if err != nil {
 			return false, false, err
 		}

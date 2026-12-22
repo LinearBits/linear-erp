@@ -308,11 +308,9 @@ func TestPluginsHandler_ToggleEmptyJSONBodyUsesFlip(t *testing.T) {
 	}
 }
 
-// A bare flip (no JSON body) on an EnabledByDefault plugin with no
-// tenant_modules row must DISABLE it: the effective state is "enabled by
-// default", so the flip target is false. The pre-fix code seeded the old state
-// from the missing row (false) and wrote enabled=true — a silent no-op that
-// left the admin unable to disable the plugin on first toggle.
+// A bare flip (no JSON body) on a plugin matches ShopModuleEnabledByDefault:
+// an optional app not in shopDefaultOnIDs starts off (so a bare flip turns it ON),
+// while a shopDefaultOnIDs app starts on (so a bare flip turns it OFF).
 func TestPluginsHandler_ToggleFlipHonoursEnabledByDefault(t *testing.T) {
 	host, err := pluginkit.NewHost([]pluginkit.Manifest{
 		{ID: "default_on_plugin", Title: "Default On", Version: "1.0.0", EnabledByDefault: true},
@@ -364,8 +362,8 @@ func TestPluginsHandler_ToggleFlipHonoursEnabledByDefault(t *testing.T) {
 	if insertedEnabled == nil {
 		t.Fatal("expected an INSERT into tenant_modules")
 	}
-	if *insertedEnabled {
-		t.Fatal("bare flip on a default-enabled plugin must write enabled=false (disable), wrote true")
+	if !*insertedEnabled {
+		t.Fatal("bare flip on a shop-default-off optional plugin must write enabled=true (enable), wrote false")
 	}
 	var resp struct {
 		Data struct {
@@ -375,8 +373,8 @@ func TestPluginsHandler_ToggleFlipHonoursEnabledByDefault(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
-	if resp.Data.Enabled {
-		t.Fatal("response should report the plugin as disabled after the flip")
+	if !resp.Data.Enabled {
+		t.Fatal("response should report the shop-default-off plugin as enabled after the flip")
 	}
 }
 

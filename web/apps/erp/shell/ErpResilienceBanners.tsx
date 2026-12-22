@@ -26,6 +26,8 @@ export function ErpResilienceBanners({
   const showOffline = !isOnline;
   const showWsReconnecting = isOnline && wsDisconnected;
   const showReconnected = isOnline && !wsDisconnected && reconnectedRecently;
+  const onPosSell =
+    typeof window !== 'undefined' && /^\/erp\/pos(?:\/|$)/.test(window.location.pathname);
 
   if (!showOffline && !showWsReconnecting && !showReconnected && !showClockSkew) {
     return null;
@@ -38,11 +40,15 @@ export function ErpResilienceBanners({
     >
       {showOffline && (
         <Admonition
-          type="destructive"
+          type={onPosSell ? 'warning' : 'destructive'}
           role="alert"
           icon={<WifiOff aria-hidden="true" className="size-3.5" />}
           title="You’re offline."
-          description="Changes cannot be saved until your connection returns."
+          description={
+            onPosSell
+              ? 'Cash & card sales stay queued on this device and sync automatically when reconnected. Back-office changes wait until online.'
+              : 'Changes cannot be saved until your connection returns.'
+          }
           className="px-3 py-2"
           actions={
             <button

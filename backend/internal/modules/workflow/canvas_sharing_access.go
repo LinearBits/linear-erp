@@ -2,7 +2,6 @@ package workflow
 
 import (
 	"context"
-	"crypto/md5"
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
@@ -184,11 +183,7 @@ func nameFromEmail(email string) string {
 	return email[:at]
 }
 
-func avatarURLFromEmail(email string) string {
-	email = strings.ToLower(strings.TrimSpace(email))
-	if email == "" {
-		return ""
-	}
-	sum := md5.Sum([]byte(email))
-	return "https://www.gravatar.com/avatar/" + hex.EncodeToString(sum[:]) + "?d=identicon"
+func avatarURLFromEmail(_ string) string {
+	// Do not leak collaborator emails (even MD5-hashed) to third-party Gravatar.
+	return ""
 }

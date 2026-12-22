@@ -87,6 +87,7 @@ func (s *DefaultService) GetKPIMetrics(ctx context.Context, req types.DashboardR
 			prevRevenue float64
 			countErr    error
 			revenueErr  error
+			prevRevErr  error
 			wg          sync.WaitGroup
 		)
 		if useSQL {
@@ -95,11 +96,10 @@ func (s *DefaultService) GetKPIMetrics(ctx context.Context, req types.DashboardR
 				countErr = revenueErr
 			})
 			safe.GoWG(ctx, &wg, "erp.dashboard.kpi.prev_revenue", func(ctx context.Context) {
-				var sumErr error
-				prevRevenue, _, _, sumErr = s.periodNetRevenue(ctx, resolved.TenantID, resolved.CompanyID, prevStart, prevEnd, tz, sqlScope)
-				if sumErr != nil {
+				prevRevenue, _, _, prevRevErr = s.periodNetRevenue(ctx, resolved.TenantID, resolved.CompanyID, prevStart, prevEnd, tz, sqlScope)
+				if prevRevErr != nil {
 					logging.InfraEvent(ctx, slog.LevelWarn, "dashboard.kpi.previous_period_revenue_failed",
-						logging.ErrorAttr(sumErr),
+						logging.ErrorAttr(prevRevErr),
 						slog.String(logging.FieldFailureLocation, "dashboard.service.get_kpis.prev_revenue"),
 						slog.String("tenant_id", resolved.TenantID),
 						slog.String("company_id", resolved.CompanyID),
@@ -115,11 +115,10 @@ func (s *DefaultService) GetKPIMetrics(ctx context.Context, req types.DashboardR
 				revenue, revenueErr = s.repo.Sum(ctx, "Sale", "total", currentFilters)
 			})
 			safe.GoWG(ctx, &wg, "erp.dashboard.kpi.prev_revenue_fallback", func(ctx context.Context) {
-				var sumErr error
-				prevRevenue, sumErr = s.repo.Sum(ctx, "Sale", "total", prevFilters)
-				if sumErr != nil {
+				prevRevenue, prevRevErr = s.repo.Sum(ctx, "Sale", "total", prevFilters)
+				if prevRevErr != nil {
 					logging.InfraEvent(ctx, slog.LevelWarn, "dashboard.kpi.previous_period_revenue_failed",
-						logging.ErrorAttr(sumErr),
+						logging.ErrorAttr(prevRevErr),
 						slog.String(logging.FieldFailureLocation, "dashboard.service.get_kpis.prev_revenue"),
 						slog.String(logging.FieldErrorKind, string(logging.ErrorKindTransient)),
 						slog.String("tenant_id", resolved.TenantID),
@@ -153,10 +152,12 @@ func (s *DefaultService) GetKPIMetrics(ctx context.Context, req types.DashboardR
 		}
 
 		var growth float64
-		if prevRevenue > 0 {
-			growth = ((revenue - prevRevenue) / prevRevenue) * 100
-		} else if revenue > 0 {
-			growth = 100
+		if prevRevErr == nil {
+			if prevRevenue > 0 {
+				growth = ((revenue - prevRevenue) / prevRevenue) * 100
+			} else if revenue > 0 {
+				growth = 100
+			}
 		}
 
 		// The average sale is what a sale rang up, as on the reports page and

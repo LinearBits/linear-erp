@@ -1,7 +1,7 @@
 import { oldestRead, readTimeOf } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
 import { useReviewResource } from '@erp/components/useReviewResource';
-import { useErpCan } from '@erp/hooks/useErpSession';
+import { useErpBootstrap, useErpCan } from '@erp/hooks/useErpSession';
 import {
   loadBilled,
   loadOrders,
@@ -19,9 +19,11 @@ import {
  */
 export function useOverviewLoads(from: string) {
   const can = useErpCan();
+  const enabled = useErpBootstrap().data?.enabledModules;
+  const financeOn = !enabled || enabled.size === 0 || enabled.has('finance');
   const quotesOn = can('quotations:view');
   const ordersOn = can('sales_orders:view');
-  const invoicesOn = can('invoices:view');
+  const invoicesOn = financeOn && can('invoices:view');
 
   const quotes = useReviewResource(
     quotesOn ? `entity:Quotation:sales-overview:${from}` : null,

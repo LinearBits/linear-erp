@@ -126,18 +126,22 @@ func prospectivePredicate(host *pluginkit.Host, stored map[string]bool, override
 		if !ok {
 			return false
 		}
-		if m.Core {
+		if IsEssentialOrProvider(m) {
 			return true
 		}
 		// An empty stored map means "no explicit configuration": fall back to
-		// the effective default, matching Host.IsEnabled.
+		// the shop effective default, matching Host.IsModuleEnabled.
 		if len(stored) > 0 {
 			if v, present := stored[pluginID]; present {
 				return v
 			}
 		}
-		return pluginkit.EffectiveEnabledByDefault(m)
+		return pluginkit.ShopModuleEnabledByDefault(m)
 	}
+}
+
+func IsEssentialOrProvider(m pluginkit.Manifest) bool {
+	return pluginkit.IsEssentialShopModule(m) || pluginkit.IsShopProvider(m)
 }
 
 // Mount registers the catalogue routes under the parent group.

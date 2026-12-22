@@ -161,6 +161,9 @@ export default function GettingStartedPage() {
             onClick={checklist.reload}
             updatedAt={checklist.updatedAt}
           />
+          <ButtonLink to="/erp/templates/packs" variant="ghost">
+            Industry packs
+          </ButtonLink>
           <ButtonLink to={ERP_PATHS.home} variant="ghost">
             Go to workspace home
           </ButtonLink>

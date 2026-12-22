@@ -62,6 +62,54 @@ export function usePosPwaInstall() {
     };
   }, []);
 
+  useEffect(() => {
+    if (
+      typeof window === 'undefined' ||
+      typeof caches === 'undefined' ||
+      window.navigator.onLine === false
+    ) {
+      return;
+    }
+    const urls = new Set<string>([POS_MANIFEST_HREF]);
+    const collect = (raw: string | null) => {
+      if (!raw) return;
+      try {
+        const parsed = new URL(raw, window.location.origin);
+        if (
+          parsed.origin === window.location.origin &&
+          !parsed.search &&
+          /^\/assets\/.*\.(?:js|mjs|css|wasm)$/.test(parsed.pathname)
+        ) {
+          urls.add(parsed.pathname);
+        }
+      } catch {
+        // Ignore malformed URLs.
+      }
+    };
+    document.querySelectorAll('script[src],link[rel="modulepreload"][href],link[rel="stylesheet"][href]').forEach((el) => {
+      collect(el.getAttribute('src') ?? el.getAttribute('href'));
+    });
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        try {
+          const assetCache = await caches.open('linear-learn-lazy-assets-v2');
+          const manifestCache = await caches.open('linear-pos-manifest-v1');
+          for (const url of urls) {
+            const target = url === POS_MANIFEST_HREF ? manifestCache : assetCache;
+            if (await target.match(url)) continue;
+            const res = await fetch(url, { credentials: 'same-origin' });
+            if (res.ok && res.status === 200) {
+              await target.put(url, res);
+            }
+          }
+        } catch {
+          // Best-effort offline pre-warm; never interfere with the till.
+        }
+      })();
+    }, 1_500);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   const install = useCallback(async (): Promise<'accepted' | 'dismissed' | 'manual'> => {
     if (!deferredPrompt) return 'manual';
     await deferredPrompt.prompt();

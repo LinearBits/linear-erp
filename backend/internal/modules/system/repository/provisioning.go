@@ -198,7 +198,7 @@ func (r *PostgresRepository) FindOwnerWorkspace(ctx context.Context, userID stri
 }
 
 func (r *PostgresRepository) CreateWorkspace(ctx context.Context, w NewWorkspace) error {
-	code := workspaceCode(w.Name)
+	code := workspaceCode(w.Name, w.TenantID)
 	// A new workspace starts with a monogram logo picked from its name; the owner can change it.
 	logo := defaultimage.LogoForName(w.Name)
 	if _, err := r.Querier(ctx).Exec(ctx, `
@@ -222,8 +222,10 @@ func (r *PostgresRepository) CreateWorkspace(ctx context.Context, w NewWorkspace
 }
 
 // workspaceCode is the short code of a workspace and its first company: the
-// first ten letters and digits of the name, upper-cased.
-func workspaceCode(name string) string {
+// first ten ASCII letters and digits of the name, upper-cased. Non-ASCII names
+// (for example Arabic-only store names) get a short tenant-derived suffix so
+// distinct shops do not all collapse to "SHOP".
+func workspaceCode(name, tenantID string) string {
 	var b strings.Builder
 	for _, c := range strings.ToUpper(name) {
 		if (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') {
@@ -234,6 +236,18 @@ func workspaceCode(name string) string {
 		}
 	}
 	if b.Len() == 0 {
+		var suffix strings.Builder
+		for _, c := range strings.ToUpper(tenantID) {
+			if (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') {
+				suffix.WriteRune(c)
+				if suffix.Len() == 4 {
+					break
+				}
+			}
+		}
+		if suffix.Len() > 0 {
+			return "SHOP-" + suffix.String()
+		}
 		return "SHOP"
 	}
 	return b.String()

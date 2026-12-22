@@ -13,6 +13,7 @@ import { countOf, formatMoney } from '@erp/kit/format';
 import { withPendingApproval } from '@erp/kit/pendingApprovals';
 import { num, str } from '@erp/kit/supplyStock';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
+import { useErpBootstrap } from '@erp/hooks/useErpSession';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { errorText } from '../lib/format';
 import { refreshPurchasing } from '../lib/refresh';
@@ -43,7 +44,12 @@ export function OrderBills({
   readonly canIssue: boolean;
   readonly canReturn: boolean;
 }) {
-  const bills = useErpResource(`entity:PurchaseOrder:bills:${orderId}`, async (signal) => {
+  const enabled = useErpBootstrap().data?.enabledModules;
+  const receivingOn = !enabled || enabled.size === 0 || enabled.has('receiving');
+  const financeOn = !enabled || enabled.size === 0 || enabled.has('finance');
+  const bills = useErpResource(
+    receivingOn && financeOn ? `entity:PurchaseOrder:bills:${orderId}` : null,
+    async (signal) => {
     const receipts = await collectPages(
       (page, size) =>
         listEntities('GoodsReceipt', {

@@ -96,7 +96,7 @@ export function useErpResilience(): ErpResilienceState {
           retryTimerRef.current = null;
           setReconnectedRecently(false);
         }, 3500);
-      } else if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      } else {
         setIsOnline(false);
       }
       return reachable;

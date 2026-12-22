@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"strings"
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -94,8 +95,8 @@ func (s *Service) SendRaw(ctx context.Context, to, subject, htmlBody string) err
 	if !s.Available() {
 		logging.InfraEvent(
 			ctx, slog.LevelWarn, "email.send_raw.skipped_not_configured",
-			slog.String("to", to),
-			slog.String("subject", subject),
+			slog.Bool("has_recipient", strings.TrimSpace(to) != ""),
+			slog.Bool("has_subject", strings.TrimSpace(subject) != ""),
 		)
 		return nil
 	}

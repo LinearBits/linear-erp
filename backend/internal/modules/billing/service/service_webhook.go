@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/modules/billing/types"
+	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 )
 
@@ -164,7 +165,11 @@ func (s *DefaultService) handleSubscriptionEvent(ctx context.Context, data json.
 	if err := s.repo.UpsertSubscription(ctx, sub); err != nil {
 		return err
 	}
-	return s.repo.SyncTenantPlan(ctx, tenantID)
+	if err := s.repo.SyncTenantPlan(ctx, tenantID); err != nil {
+		return err
+	}
+	platformhttp.InvalidateTenantCache(tenantID)
+	return nil
 }
 
 // subscriptionPlanCode is the plan a subscription is on: the plan that sells

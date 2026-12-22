@@ -130,14 +130,19 @@ export function ProjectSettingsDialog({
     setNotice(`Duplicated as “${summary.name} copy”.`);
   };
 
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+
   const handleDeleteProject = (summary: ProjectSummary) => {
     if (summary.id === meta.id) {
-      alert('Cannot delete the currently open project from settings.');
+      setNotice('Cannot delete the currently open project from settings.');
       return;
     }
-    if (!confirm(`Delete project “${summary.name}”? This cannot be undone.`)) {
+    if (pendingDeleteId !== summary.id) {
+      setPendingDeleteId(summary.id);
+      setNotice(`Click Delete again to permanently remove “${summary.name}”.`);
       return;
     }
+    setPendingDeleteId(null);
     deleteProjectById(summary.id);
     setProjects(listProjects());
     setUsageBytes(estimateUsageBytes());

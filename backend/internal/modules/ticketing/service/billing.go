@@ -105,16 +105,22 @@ func (s *Service) lineTicketTypes(ctx context.Context, lines []plugincaps.Billin
 	if len(products) == 0 {
 		return out, nil
 	}
-	rows, _, err := s.deps.CRUD.List(ctx, "TicketType", map[string]any{"product_id": map[string]any{"$in": products}}, int32(len(products))*2+1, 0)
-	if err != nil {
-		return nil, err
-	}
 	byProduct := map[string]string{}
-	for _, row := range rows {
-		if conv.ToBool(row["archived"]) {
-			continue
+	const pageSize int32 = 200
+	for offset := int32(0); ; offset += pageSize {
+		rows, _, err := s.deps.CRUD.List(ctx, "TicketType", map[string]any{"product_id": map[string]any{"$in": products}}, pageSize, offset)
+		if err != nil {
+			return nil, err
 		}
-		byProduct[strings.TrimSpace(conv.AsString(row["product_id"]))] = conv.AsString(row["id"])
+		for _, row := range rows {
+			if conv.ToBool(row["archived"]) {
+				continue
+			}
+			byProduct[strings.TrimSpace(conv.AsString(row["product_id"]))] = conv.AsString(row["id"])
+		}
+		if int32(len(rows)) < pageSize {
+			break
+		}
 	}
 	for _, line := range lines {
 		if _, named := out[line.Line]; named || line.AppointmentID != "" {

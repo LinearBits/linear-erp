@@ -190,8 +190,8 @@ func (h *Host) ValidateCompanyModules(stored map[string]bool, overrideID string,
 		if !ok {
 			return false
 		}
-		// Required shared providers are not uninstalled by changing a workspace app.
-		if m.Core || EffectiveEnabledByDefault(m) {
+		// Required shared providers and essential apps stay on when changing a workspace app.
+		if IsEssentialShopModule(m) || IsShopProvider(m) {
 			return true
 		}
 		if id == overrideID {
@@ -200,6 +200,6 @@ func (h *Host) ValidateCompanyModules(stored map[string]bool, overrideID string,
 		if value, found := stored[id]; found {
 			return value
 		}
-		return false
+		return ShopModuleEnabledByDefault(m)
 	})
 }

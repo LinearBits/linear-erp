@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"unicode/utf8"
 
 	aitypes "github.com/LinearBits/linear-erp/internal/modules/ai/types"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -133,7 +134,7 @@ func (h *Routes) Mount(r interface {
 			return nil, apperr.BadRequest("chat messages are required")
 		}
 		for _, msg := range req.Messages {
-			if len(msg.Content) > maxChatMessageBytes {
+			if utf8.RuneCountInString(msg.Content) > maxChatMessageBytes {
 				return nil, apperr.Validation("Message exceeds maximum length of 4096 characters")
 			}
 		}

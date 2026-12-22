@@ -345,6 +345,18 @@ export function PlatformBillingTab() {
                   placeholder="accounting, inventory, pos, sales"
                 />
               </Field>
+              <Field label="Display order" hint="Lower numbers appear first." dense>
+                <TextInput
+                  type="number"
+                  value={String(editing.plan.display_order ?? 0)}
+                  onChange={(e) =>
+                    setEditing({
+                      ...editing,
+                      plan: { ...editing.plan, display_order: Number(e.target.value) || 0 },
+                    })
+                  }
+                />
+              </Field>
               <label className="flex items-center gap-2 text-sm text-ink">
                 <input
                   type="checkbox"

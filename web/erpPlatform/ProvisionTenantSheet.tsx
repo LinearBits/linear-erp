@@ -21,8 +21,8 @@ export function ProvisionTenantSheet({
   const [ownerEmail, setOwnerEmail] = useState('');
   const [host, setHost] = useState('');
   const [industry, setIndustry] = useState('retail');
-  const [country, setCountry] = useState('Egypt');
-  const [currency, setCurrency] = useState('EGP');
+  const [country, setCountry] = useState('');
+  const [currency, setCurrency] = useState('');
   const [phone, setPhone] = useState('');
   const [hostCheck, setHostCheck] = useState<{
     checked: string;
@@ -150,23 +150,28 @@ export function ProvisionTenantSheet({
               onChange={(e) => setIndustry(e.target.value)}
             >
               <option value="retail">Retail</option>
-              <option value="restaurant">Restaurant / Cafe</option>
-              <option value="clothing">Clothing / Apparel</option>
+              <option value="fnb">Café / Restaurant</option>
               <option value="wholesale">B2B Wholesale</option>
-              <option value="services">Professional Services</option>
+              <option value="ecommerce">E-commerce / Online</option>
+              <option value="services">Services & Bookings</option>
             </select>
           </Field>
-          <Field label="Currency">
+          <Field label="Currency" hint="Optional; auto from country.">
             <TextInput
               value={currency}
-              onChange={(e) => setCurrency(e.target.value)}
-              placeholder="EGP / USD"
+              maxLength={3}
+              onChange={(e) => setCurrency(e.target.value.toUpperCase())}
+              placeholder="Auto (e.g. USD, EGP)"
             />
           </Field>
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Country">
-            <TextInput value={country} onChange={(e) => setCountry(e.target.value)} />
+          <Field label="Country" hint="Sets currency, time zone & tax.">
+            <TextInput
+              value={country}
+              onChange={(e) => setCountry(e.target.value)}
+              placeholder="e.g. Egypt, United States"
+            />
           </Field>
           <Field label="Phone">
             <TextInput value={phone} onChange={(e) => setPhone(e.target.value)} />

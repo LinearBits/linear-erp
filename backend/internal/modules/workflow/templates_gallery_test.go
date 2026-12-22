@@ -39,8 +39,8 @@ var erpTemplateExpectations = map[string]struct {
 	"erp-low-stock-auto-po":         {"stock.low", "inventory", businessRuleType},
 	"erp-high-value-sale-alert":     {"sale.created", "sales", conditionType},
 	"erp-online-order-fulfillment":  {"sales_order.confirmed", "sales", conditionType},
-	"erp-rma-eligibility-triage":    {"rma.submitted", "returns", businessRuleType},
-	"erp-payment-failed-dunning":    {"payment.failed", "finance", businessRuleType},
+	"erp-rma-eligibility-triage":    {"rma.submitted", "rma", businessRuleType},
+	"erp-payment-failed-dunning":    {"payment.failed", "subscriptions", businessRuleType},
 	"erp-vip-customer-welcome":      {"customer.created", "customers", conditionType},
 }
 

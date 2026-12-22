@@ -111,12 +111,10 @@ function openDb(): Promise<IDBDatabase> {
 function readFallbackAll(): OfflineQueueEntry[] {
   try {
     const raw = globalThis.localStorage.getItem(FALLBACK_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) return parsed as OfflineQueueEntry[];
-      throw new Error('Invalid offline queue data');
-    }
-    return [];
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) return parsed as OfflineQueueEntry[];
+    throw new Error('Invalid offline queue data');
   } catch (cause) {
     throw new Error('Could not read the saved offline queue.', { cause });
   }
@@ -247,20 +245,34 @@ export async function putOfflineEntry(entry: OfflineQueueEntry): Promise<Offline
 }
 
 export async function removeOfflineEntry(id: string): Promise<void> {
+  let scope: OfflineQueueScope;
+  try {
+    scope = captureOfflineQueueScope();
+  } catch {
+    return;
+  }
   if (hasIndexedDb()) {
     let opened: IDBDatabase | undefined;
     try {
       const db = await openDb();
       opened = db;
+      let blocked = false;
       await new Promise<void>((resolve, reject) => {
         const tx = db.transaction(STORE_NAME, 'readwrite');
-        tx.objectStore(STORE_NAME).delete(id);
+        const store = tx.objectStore(STORE_NAME);
+        const existing = store.get(id);
+        existing.onsuccess = () => {
+          const row = existing.result as OfflineQueueEntry | undefined;
+          if (row && !inWorkspace(row.scope, scope)) blocked = true;
+          else store.delete(id);
+        };
         tx.oncomplete = () => resolve();
         tx.onerror = () => reject(tx.error ?? new Error('Failed to remove offline entry.'));
         tx.onabort = () => reject(tx.error ?? new Error('Offline queue deletion was interrupted.'));
       });
+      if (blocked) return;
       const fallback = readFallbackAll();
-      if (fallback.some((row) => row.id === id))
+      if (fallback.some((row) => row.id === id && inWorkspace(row.scope, scope)))
         writeFallbackAll(fallback.filter((row) => row.id !== id));
       return;
     } catch {
@@ -269,7 +281,10 @@ export async function removeOfflineEntry(id: string): Promise<void> {
       opened?.close();
     }
   }
-  writeFallbackAll(readFallbackAll().filter((e) => e.id !== id));
+  const fallback = readFallbackAll();
+  const match = fallback.find((e) => e.id === id);
+  if (match && !inWorkspace(match.scope, scope)) return;
+  writeFallbackAll(fallback.filter((e) => e.id !== id));
 }
 
 /**

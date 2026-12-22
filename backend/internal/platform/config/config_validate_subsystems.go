@@ -268,6 +268,9 @@ func validateProductionSecurityConfig(c *Config) error {
 	if strings.TrimSpace(c.StripeSecretKey) != "" && strings.TrimSpace(c.StripeWebhookSecret) == "" {
 		return fmt.Errorf("STRIPE_WEBHOOK_SECRET is required in production or staging when STRIPE_SECRET_KEY is set")
 	}
+	if strings.TrimSpace(c.StripeSecretKey) == "" && strings.TrimSpace(c.StripeWebhookSecret) != "" {
+		return fmt.Errorf("STRIPE_SECRET_KEY is required in production or staging when STRIPE_WEBHOOK_SECRET is set")
+	}
 	if !singleUnitEmbedded {
 		// Embedded mode does not mount ERP's standalone login/captcha endpoints.
 		if !c.EmbeddedMode && (strings.TrimSpace(c.TurnstileSiteKey) == "" || strings.TrimSpace(c.TurnstileSecret) == "") {
