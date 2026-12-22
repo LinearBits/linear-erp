@@ -17,6 +17,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
+	"github.com/LinearBits/linear-erp/internal/pkg/packs"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
@@ -37,6 +38,17 @@ type Line struct {
 	Discount     float64
 	DiscountType string
 	TaxRate      *float64
+	// PackQuantity and PackPrice price a line entered in packs: packs times the
+	// price of one, instead of quantity times unit price.
+	PackQuantity float64
+	PackPrice    float64
+}
+
+func (l Line) gross(decimals int) float64 {
+	if l.PackQuantity > 0 {
+		return money.Round(packs.Amount(l.PackQuantity, l.PackPrice), decimals)
+	}
+	return money.Round(l.Quantity*l.UnitPrice, decimals)
 }
 
 // Pricing is how a document is priced: in a currency with Decimals minor
@@ -218,7 +230,7 @@ func priceLine(l Line, d int) (PricedLine, error) {
 	case !(l.Discount >= 0) || math.IsInf(l.Discount, 0):
 		return PricedLine{}, apperr.Validation("line discount cannot be negative")
 	}
-	gross := money.Round(l.Quantity*l.UnitPrice, d)
+	gross := l.gross(d)
 	grossMinor, ok := money.ToMinorChecked(gross, d)
 	if !ok {
 		return PricedLine{}, apperr.Validation("line amount exceeds the supported range")

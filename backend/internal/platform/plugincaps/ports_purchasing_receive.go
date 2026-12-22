@@ -18,6 +18,10 @@ type PurchaseOrderReceiptLine struct {
 	ID, ProductID, VariantID, Description string
 	Ordered, Received, UnitCost           float64
 	BillUnitPrice                         float64
+	// Unit and UnitsPerPack are the pack the line was ordered in, empty and 0
+	// when it was ordered by the unit.
+	Unit         string
+	UnitsPerPack float64
 }
 
 // PurchasingReceivePort locks a purchase order and applies received quantities.

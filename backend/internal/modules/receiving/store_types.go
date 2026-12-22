@@ -20,6 +20,8 @@ type orderLine struct {
 	ID, ProductID, VariantID, Description string
 	Ordered, Received, UnitCost           float64
 	BillUnitPrice                         float64
+	Unit                                  string
+	UnitsPerPack                          float64
 }
 
 // Name labels the line in messages.

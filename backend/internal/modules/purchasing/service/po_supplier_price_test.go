@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/LinearBits/linear-erp/internal/pkg/packs"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
@@ -31,7 +32,7 @@ func TestApplySupplierPrice(t *testing.T) {
 		"not listed":    {map[string]any{"product_id": "p-2", "quantity": 2.0}, nil, nil},
 		"code is given": {map[string]any{"product_id": "p-1", "quantity": 2.0, "supplier_sku": "X"}, 4.25, "X"},
 	} {
-		if err := h.applySupplierPrice(context.Background(), order, tc.line); err != nil {
+		if err := h.applySupplierPrice(context.Background(), order, tc.line, packs.Packs{}); err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
 		if tc.line["unit_price"] != tc.price || tc.line["supplier_sku"] != tc.code {

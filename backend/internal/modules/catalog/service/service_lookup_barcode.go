@@ -6,6 +6,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/modules/catalog/types"
 
+	"github.com/LinearBits/linear-erp/internal/platform/catalogrow"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
@@ -41,10 +42,10 @@ func (s *DefaultService) LookupBarcode(
 		return nil, err
 	}
 	if hit.Variant != nil {
-		matches = append(matches, variantToBarcodeMatch(hit.Variant))
+		matches = append(matches, withPack(variantToBarcodeMatch(hit.Variant), scannedPack(nil, hit.Variant, code)))
 	}
 	if hit.Product != nil {
-		matches = append(matches, productToBarcodeMatch(hit.Product))
+		matches = append(matches, withPack(productToBarcodeMatch(hit.Product), scannedPack(hit.Product, nil, code)))
 	}
 
 	for _, spec := range barcodeEntitySpecs {
@@ -158,6 +159,13 @@ func productToBarcodeMatch(row map[string]any) types.BarcodeLookupMatch {
 		Sublabel:    stringutil.FirstNonEmpty(crud.Stringify(row["sku"]), crud.Stringify(row["barcode"])),
 		SourceField: "barcode",
 	}
+}
+
+func withPack(match types.BarcodeLookupMatch, pack *catalogrow.Pack) types.BarcodeLookupMatch {
+	if pack != nil {
+		match.PackName, match.PackUnits = pack.Name, pack.Units
+	}
+	return match
 }
 
 func entityToBarcodeMatch(entityType string, row map[string]any, field string) types.BarcodeLookupMatch {

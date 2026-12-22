@@ -36,4 +36,5 @@ type Service interface {
 	ImportProducts(ctx context.Context, req types.ImportProductsRequest) (*types.ProductImportResult, error)
 	ValidateBarcodes(ctx context.Context, req types.BarcodeValidationRequest) (*types.BarcodeValidationResponse, error)
 	LookupBarcode(ctx context.Context, req types.LookupBarcodeRequest) (*types.LookupBarcodeResponse, error)
+	GetItemUnits(ctx context.Context, req ItemUnitsRequest) (*ItemUnitsResponse, error)
 }

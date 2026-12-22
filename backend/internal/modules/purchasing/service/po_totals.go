@@ -7,6 +7,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
+	"github.com/LinearBits/linear-erp/internal/pkg/packs"
 	"github.com/LinearBits/linear-erp/internal/pkg/validate"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/docpricing"
@@ -19,13 +20,13 @@ import (
 )
 
 // purchaseOrderLineNet is a line's value net of its line discount:
-// quantity x unit_price − discount_amount, never below zero. The stored
+// quantity x unit_price − discount_amount (packs x pack_price for a line
+// ordered in packs), never below zero. The stored
 // line_total is this value (the line normalizers derive it), so a client
 // cannot price a line away from its own terms. It is rounded to the order
 // currency's decimals.
 func purchaseOrderLineNet(item map[string]any, decimals int) float64 {
-	gross := math.Max(conv.ToFloat64(item["quantity"])*conv.ToFloat64(item["unit_price"]), 0)
-	return money.Round(math.Max(gross-conv.ToFloat64(item["discount_amount"]), 0), decimals)
+	return money.Round(math.Max(packs.Gross(item)-conv.ToFloat64(item["discount_amount"]), 0), decimals)
 }
 
 // purchaseOrderTotals derives the header totals the way the PO form computes

@@ -83,6 +83,7 @@ func (s *postgresGoodsReceiptStore) LockPurchaseOrder(ctx context.Context, scope
 		out = append(out, orderLine{
 			ID: l.ID, ProductID: l.ProductID, VariantID: l.VariantID, Description: l.Description,
 			Ordered: l.Ordered, Received: l.Received, UnitCost: l.UnitCost, BillUnitPrice: l.BillUnitPrice,
+			Unit: l.Unit, UnitsPerPack: l.UnitsPerPack,
 		})
 	}
 	return po, out, nil

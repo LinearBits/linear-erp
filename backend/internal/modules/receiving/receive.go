@@ -81,6 +81,10 @@ type receiptLine struct {
 	UnitCost            float64  `json:"unit_cost"`
 	BillUnitPrice       float64  `json:"bill_unit_price,omitempty"`
 	BillAmount          *float64 `json:"bill_amount,omitempty"`
+	// How the line was counted when it came in packs, and the cost of one
+	// (a receipt without an order: an order's lines carry its own terms).
+	receivingtypes.InPacks
+	PackCost *float64 `json:"pack_cost,omitempty"`
 	// ReturnedQuantity is how much of the line went back to the supplier;
 	// ReturnedValue what the receipt had accrued for it, in the company
 	// currency. A bill of the receipt matches only what is left.
@@ -183,6 +187,9 @@ func (r *receiver) ReceivePurchaseOrder(ctx context.Context, req receivingtypes.
 	err = r.receipts.InTx(ctx, func(txCtx context.Context) error {
 		po, poLines, err := r.receipts.LockPurchaseOrder(txCtx, scope, req.PurchaseOrderID)
 		if err != nil {
+			return err
+		}
+		if err := r.unpackOrderLines(txCtx, req.Lines, poLines); err != nil {
 			return err
 		}
 		snapshot, alreadyPosted, err := r.receipts.PostedReceipt(txCtx, scope, req.ReceiptID, po.ID)
@@ -409,6 +416,7 @@ func resolvePurchaseOrderLines(requested []receivingtypes.ReceivePurchaseOrderLi
 			PurchaseOrderLineID: pl.ID, ProductID: pl.ProductID, VariantID: pl.VariantID, ProductName: pl.Description,
 			WarehouseID: warehouseID, Quantity: money.FromMinor(quantity, money.MaxDecimals), UnitCost: pl.UnitCost,
 			BillUnitPrice: pl.BillUnitPrice, Tracking: req.Tracking,
+			InPacks: orderedPacks(req.InPacks, pl, money.FromMinor(quantity, money.MaxDecimals)),
 		})
 	}
 	return out, nil

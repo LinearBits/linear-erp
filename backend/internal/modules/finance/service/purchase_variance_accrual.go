@@ -10,6 +10,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/finance/types" //nolint:depguard
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
+	"github.com/LinearBits/linear-erp/internal/pkg/packs"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
@@ -347,7 +348,7 @@ func (s *DefaultService) purchaseOrderLines(ctx context.Context, tenantID, compa
 		// unit price less the line discount.
 		cost := conv.ToFloat64(r["unit_price"])
 		if ordered > 0 {
-			gross := math.Max(ordered*cost, 0)
+			gross := packs.Gross(r)
 			net := gross - conv.ToFloat64(r["discount_amount"])
 			if lt := conv.ToFloat64(r["line_total"]); lt > 0 && money.ToMinor(lt, d) <= money.ToMinor(gross, d) {
 				net = lt

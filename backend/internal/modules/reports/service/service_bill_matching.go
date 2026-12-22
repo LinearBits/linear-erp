@@ -11,6 +11,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/modules/reports/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/pkg/packs"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -175,7 +176,7 @@ func billLines(row map[string]any) []MatchBillLine {
 			continue
 		}
 		quantity := conv.ToFloat64(item["quantity"])
-		gross := quantity * conv.ToFloat64(item["unit_price"])
+		gross := packs.Gross(item)
 		if discount := conv.ToFloat64(item["discount"]); discount > 0 {
 			if strings.EqualFold(crud.Stringify(item["discount_type"]), "percent") {
 				gross -= gross * discount / 100

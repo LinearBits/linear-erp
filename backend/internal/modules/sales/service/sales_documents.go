@@ -10,12 +10,14 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/domain/events"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/pkg/packs"
 	"github.com/LinearBits/linear-erp/internal/platform/approvalchain"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/docnumber"
 	"github.com/LinearBits/linear-erp/internal/platform/docpricing"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/itemunits"
 	"github.com/LinearBits/linear-erp/internal/platform/logicengine/route"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
@@ -160,7 +162,17 @@ func (h salesDocumentHooks) price(ctx context.Context, companyID string, doc map
 	if err := checkSalesDocumentLines(ctx, h.catalog, doc); err != nil {
 		return err
 	}
+	lines := conv.ExtractItems(doc["items"])
+	if err := itemunits.UnpackLines(ctx, h.port(), lines); err != nil {
+		return err
+	}
+	if lines != nil {
+		doc["items"] = lines
+	}
 	if err := h.fillListPrices(ctx, doc); err != nil {
+		return err
+	}
+	if err := itemunits.PriceLines(lines); err != nil {
 		return err
 	}
 	pricing, err := docpricing.CompanyPricing(ctx, h.port(), companyID, conv.AsString(doc["currency"]))
@@ -185,7 +197,7 @@ func (h salesDocumentHooks) fillListPrices(ctx context.Context, doc map[string]a
 	changed := false
 	for _, item := range items {
 		line, ok := item.(map[string]any)
-		if !ok || line["unit_price"] != nil {
+		if !ok || line["unit_price"] != nil || line[packs.FieldPrice] != nil {
 			continue
 		}
 		productID := strings.TrimSpace(conv.AsString(line["product_id"]))

@@ -55,3 +55,46 @@ func TestBestPrice(t *testing.T) {
 		}
 	}
 }
+
+// A price per case counts from one whole case, is taken before a price per
+// piece when the order is by the case, and says what one unit comes to.
+func TestBestPricePerPack(t *testing.T) {
+	row := func(id string, price, from float64, unit string, size float64) map[string]any {
+		out := map[string]any{"id": id, "unit_price": price, "min_quantity": from, "currency": "USD"}
+		if size > 0 {
+			out["unit_of_measure"], out["units_per_pack"] = unit, size
+		}
+		return out
+	}
+	rows := []map[string]any{
+		row("piece", 2.5, 0, "", 0), row("piece by the hundred", 1.9, 100, "", 0),
+		row("case", 25, 0, "Case", 12), row("ten cases", 24, 10, "Case", 12),
+	}
+	for name, tc := range map[string]struct {
+		quantity float64
+		unit     string
+		want     string
+	}{
+		"pieces":                  {24, "", "piece"},
+		"many pieces":             {240, "", "piece by the hundred"},
+		"one case":                {12, "case", "case"},
+		"ten cases":               {120, "Case", "ten cases"},
+		"a pack it does not list": {12, "Pallet", "case"},
+	} {
+		got := bestPrice(rows, plugincaps.SupplierPriceQuery{Quantity: tc.quantity, Unit: tc.unit, Currency: "USD", Day: "2026-06-01"})
+		if got == nil || got.ID != tc.want {
+			t.Errorf("%s: %+v, want %s", name, got, tc.want)
+		}
+	}
+	onlyCases := rows[2:]
+	if got := bestPrice(onlyCases, plugincaps.SupplierPriceQuery{Quantity: 5, Currency: "USD"}); got != nil {
+		t.Errorf("five pieces are not a case: %+v", got)
+	}
+	got := bestPrice(onlyCases, plugincaps.SupplierPriceQuery{Quantity: 12, Currency: "USD"})
+	if got == nil || got.UnitPrice != 2.0833 || got.PackPrice != 25 || got.UnitsPerPack != 12 {
+		t.Fatalf("price per case = %+v", got)
+	}
+	if got.PriceOf(12) != 25 || got.PriceOf(24) != 50 || got.PriceOf(6) != 12.5 {
+		t.Errorf("prices of packs = %v %v %v", got.PriceOf(12), got.PriceOf(24), got.PriceOf(6))
+	}
+}

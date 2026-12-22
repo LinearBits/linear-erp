@@ -71,7 +71,7 @@ Schema `commerce`, 10 modules.
 | Module | Name | What it owns |
 | --- | --- | --- |
 | [`b2b`](internal/modules/b2b) | B2B Wholesale | Wholesale contracts and price tiers for business customers. |
-| [`catalog`](internal/modules/catalog) | Product Catalog | Products, variants, categories, brands, attributes, units of measure and barcode management. |
+| [`catalog`](internal/modules/catalog) | Product Catalog | Products, variants, categories, brands, attributes, units of measure and barcode management. A product comes in packs (a case of 12), each with its own barcode and price; `getItemUnits` lists the units a document line can be entered in. |
 | [`giftcards`](internal/modules/giftcards) | Gift Cards | Sell, top up and redeem gift cards, with a ledger of every balance change. |
 | [`loyalty`](internal/modules/loyalty) | Loyalty Rewards | Loyalty programs: customers earn points on purchases and redeem them at the till. |
 | [`pos`](internal/modules/pos) | Point of Sale | Cashier sessions, registers, cash management, shift totals by way to pay, terminal config, and table service: kitchen tickets with their order type, and each station's printer. |
@@ -88,10 +88,10 @@ Schema `supply`, 5 modules.
 | Module | Name | What it owns |
 | --- | --- | --- |
 | [`forecasting`](internal/modules/forecasting) | Demand Forecasting | Forecast models and the demand predictions they produce. |
-| [`inventory`](internal/modules/inventory) | Inventory | Warehouses, stock levels, movements, goods receipts and transactional stock updates. Every movement of a batch-tracked product also moves the batch in its warehouse (`batch_stock`), so a batch can be traced from its supplier to its customers and held back from sale. An invoice or credit note line for goods tracked by serial number or batch names the units it moves. A background job records what each company's stock was worth when its day ended (`stock_value_days`, `stock_value_positions`); `getStockValueAsOf` reads it back and compares it with the inventory accounts. A receipt takes a landed cost per bill, and `reverseLandedCost` takes one back out of stock and cost of sales. |
-| [`purchasing`](internal/modules/purchasing) | Purchasing | Purchase orders, vendor quotations and procurement. An order line without a price takes the one on the supplier's list. |
-| [`receiving`](internal/modules/receiving) | Receiving & Putaway | Goods receipts against purchase orders and putaway into warehouse stock. |
-| [`vendors`](internal/modules/vendors) | Vendor Management | Vendor records (tax and registration numbers, address, how they charge tax, bank details behind the `vendorbank` permission), what they charge for each item by quantity and date (`VendorItem`, read with `getSupplierPrices`), and the contracts agreed with them. |
+| [`inventory`](internal/modules/inventory) | Inventory | Warehouses, stock levels, movements, goods receipts and transactional stock updates. Every movement of a batch-tracked product also moves the batch in its warehouse (`batch_stock`), so a batch can be traced from its supplier to its customers and held back from sale. An invoice or credit note line for goods tracked by serial number or batch names the units it moves. A background job records what each company's stock was worth when its day ended (`stock_value_days`, `stock_value_positions`); `getStockValueAsOf` reads it back and compares it with the inventory accounts. A receipt takes a landed cost per bill, and `reverseLandedCost` takes one back out of stock and cost of sales. A count line can be counted in packs plus loose pieces. |
+| [`purchasing`](internal/modules/purchasing) | Purchasing | Purchase orders, vendor quotations and procurement. An order line without a price takes the one on the supplier's list. A line ordered in packs keeps the pack's name, size and price; its `quantity` is always in the product's own unit. |
+| [`receiving`](internal/modules/receiving) | Receiving & Putaway | Goods receipts against purchase orders and putaway into warehouse stock, entered in pieces or in the packs they arrived in. |
+| [`vendors`](internal/modules/vendors) | Vendor Management | Vendor records (tax and registration numbers, address, how they charge tax, bank details behind the `vendorbank` permission), what they charge for each item, or each pack of it, by quantity and date (`VendorItem`, read with `getSupplierPrices`), and the contracts agreed with them. |
 
 ### Finance and accounting
 

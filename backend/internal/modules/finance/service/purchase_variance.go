@@ -12,6 +12,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/invoicekind"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
+	"github.com/LinearBits/linear-erp/internal/pkg/packs"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
@@ -65,7 +66,7 @@ func billLinesFromItems(items any, fx documentFX, stockless map[string]bool) ([]
 			if discount == 0 {
 				discount = conv.ToFloat64(r["discount_amount"])
 			}
-			net = qty*conv.ToFloat64(r["unit_price"]) - discount
+			net = packs.Gross(r) - discount
 		}
 		line := billLine{
 			Key:    productKey(productID, firstNonEmptyString(crud.Stringify(r["variant_id"]), crud.Stringify(r["product_variant_id"]))),

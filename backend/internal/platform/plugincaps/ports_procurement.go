@@ -2,6 +2,8 @@ package plugincaps
 
 import (
 	"context"
+
+	"github.com/LinearBits/linear-erp/internal/pkg/money"
 )
 
 // PurchaseReceiveLine is one received line of a goods receipt (stock at a unit cost).
@@ -81,20 +83,41 @@ type VendorLookupPort interface {
 // in one currency, on a day (YYYY-MM-DD).
 type SupplierPriceQuery struct {
 	VendorID, ProductID, VariantID string
-	Quantity                       float64
-	Currency, Day                  string
+	// Quantity is in the product's own unit; Unit is the pack it is ordered
+	// in, empty when it is ordered by the unit.
+	Quantity      float64
+	Unit          string
+	Currency, Day string
 }
 
-// SupplierPrice is a price on a supplier's list, for one unit.
+// SupplierPrice is a price on a supplier's list. UnitPrice is for one of the
+// product's own unit, to four decimals. When the list prices a pack, Unit,
+// UnitsPerPack and PackPrice are the pack and its price as listed.
 type SupplierPrice struct {
-	ID          string  `json:"id"`
-	SupplierSKU string  `json:"supplier_sku,omitempty"`
-	UnitPrice   float64 `json:"unit_price"`
-	Currency    string  `json:"currency"`
-	// MinQuantity is the quantity the price starts at.
+	ID           string  `json:"id"`
+	SupplierSKU  string  `json:"supplier_sku,omitempty"`
+	UnitPrice    float64 `json:"unit_price"`
+	Unit         string  `json:"unit_of_measure,omitempty"`
+	UnitsPerPack float64 `json:"units_per_pack,omitempty"`
+	PackPrice    float64 `json:"pack_price,omitempty"`
+	Currency     string  `json:"currency"`
+	// MinQuantity is the quantity the price starts at, in the unit it is for.
 	MinQuantity  float64 `json:"min_quantity"`
 	LeadTimeDays int     `json:"lead_time_days,omitempty"`
 	ValidTo      string  `json:"valid_to,omitempty"`
+}
+
+// PriceOf is the price of a pack of size units: the listed one for a pack of
+// that size, else that many units at the listed price.
+func (p SupplierPrice) PriceOf(size float64) float64 {
+	switch {
+	case p.UnitsPerPack == size && size > 0:
+		return p.PackPrice
+	case p.UnitsPerPack > 0:
+		return money.Round(p.PackPrice/p.UnitsPerPack*size, money.MaxDecimals)
+	default:
+		return money.Round(p.UnitPrice*size, money.MaxDecimals)
+	}
 }
 
 // ---------------------------------------------------------------------------

@@ -115,6 +115,10 @@ type BarcodeLookupMatch struct {
 	Sublabel    string `json:"sublabel,omitempty"`
 	SourceField string `json:"sourceField,omitempty"`
 	ProductID   string `json:"product_id,omitempty"`
+	// PackName and PackUnits are set when the code is a pack's: one scan is
+	// that many of the item's own unit.
+	PackName  string  `json:"pack_name,omitempty"`
+	PackUnits float64 `json:"pack_units,omitempty"`
 }
 
 // LookupBarcodeResponse is returned by the lookupBarcode function.
